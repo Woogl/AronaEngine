@@ -30,9 +30,9 @@
     "stars": {"count":26,"colors":["#ffd3e8","#fff8e8","#ffe27a"],"speed":14,"size":3}
   },
   "animations": {
-    "bee_hover": {"frames":["bee_a","bee_b"],"fps":10},
-    "bee_zoom": {"frames":["bee_a","bee_b"],"fps":18},
-    "wasp_fly": {"frames":["wasp_a","wasp_b"],"fps":14}
+    "bee_hover": {"frames":["bee_a","bee_b"],"frameMs":100},
+    "bee_zoom": {"frames":["bee_a","bee_b"],"frameMs":56},
+    "wasp_fly": {"frames":["wasp_a","wasp_b"],"frameMs":71}
   },
   "sounds": {
     "chime": {"wave":"triangle","freq":660,"freqEnd":990,"duration":0.18,"volume":0.12},

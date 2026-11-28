@@ -81,16 +81,16 @@
     }
   },
   "animations": {
-    "hero_idle": {"frames":["hero","hero","hero","hero_blink","hero_blink","hero_blink"],"fps":3},
-    "hero_run": {"frames":["hero_run1","hero_run2","hero_run3","hero_run4","hero_run5","hero_run6"],"fps":14},
-    "hero_air": {"frames":["hero_crouch","hero_rise","hero_rise","hero_jump"],"fps":12,"loop":false},
-    "grunt_walk": {"frames":["grunt1","grunt2","grunt3","grunt4"],"fps":7},
-    "turret_idle": {"frames":["turret","turret","turret","turret","turret","turret_fire"],"fps":6},
-    "boom_burst": {"frames":["boom1","boom2","boom3","boom4","boom5"],"fps":12,"loop":false},
-    "grunt_die": {"frames":["grunt_hit","grunt_hit","grunt_fall","grunt_down"],"fps":10,"loop":false},
-    "shot_fly": {"frames":["muzzle1","muzzle2","tracer"],"fps":30,"loop":false},
-    "boss_idle": {"frames":["boss1","boss2"],"fps":3},
-    "hero_drop": {"frames":["hero_jump","hero_fall"],"fps":8,"loop":false}
+    "hero_idle": {"frames":["hero","hero","hero","hero_blink","hero_blink","hero_blink"],"frameMs":333},
+    "hero_run": {"frames":["hero_run1","hero_run2","hero_run3","hero_run4","hero_run5","hero_run6"],"frameMs":71},
+    "hero_air": {"frames":["hero_crouch","hero_rise","hero_rise","hero_jump"],"frameMs":83,"loop":false},
+    "grunt_walk": {"frames":["grunt1","grunt2","grunt3","grunt4"],"frameMs":143},
+    "turret_idle": {"frames":["turret","turret","turret","turret","turret","turret_fire"],"frameMs":167},
+    "boom_burst": {"frames":["boom1","boom2","boom3","boom4","boom5"],"frameMs":83,"loop":false},
+    "grunt_die": {"frames":["grunt_hit","grunt_hit","grunt_fall","grunt_down"],"frameMs":100,"loop":false},
+    "shot_fly": {"frames":["muzzle1","muzzle2","tracer"],"frameMs":33,"loop":false},
+    "boss_idle": {"frames":["boss1","boss2"],"frameMs":333},
+    "hero_drop": {"frames":["hero_jump","hero_fall"],"frameMs":125,"loop":false}
   },
   "components": {
     "player": {},

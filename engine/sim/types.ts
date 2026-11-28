@@ -169,7 +169,8 @@ export interface TransitionDef {
 
 export interface AnimDef {
   frames: string[]; // sprites 이름들
-  fps: number;
+  /** 프레임 하나를 보여 주는 시간 (ms). 숫자면 모든 프레임이 같고, 배열이면 프레임마다 (frames 와 같은 길이, Aseprite 의 프레임별 길이) */
+  frameMs: number | number[];
   loop?: boolean; // 기본 true. false 면 마지막 프레임에서 멈춤
 }
 

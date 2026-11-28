@@ -59,7 +59,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   for (const [name, an] of Object.entries(def.animations ?? {})) {
     need(!sprites.has(name), `animations.${name}: 같은 이름의 스프라이트가 있음`);
     need(an.frames?.length > 0, `animations.${name}: frames 비어 있음`);
-    need(an.fps > 0, `animations.${name}: fps 양수 필요`);
+    const ms = an.frameMs;
+    need(typeof ms === "number" ? ms > 0 : Array.isArray(ms) && ms.length === an.frames?.length && ms.every((m) => typeof m === "number" && m > 0),
+      `animations.${name}: frameMs 는 양수 하나(모든 프레임) 또는 frames 와 같은 길이의 양수 배열 (프레임당 ms)`);
     for (const f of an.frames ?? []) need(sprites.has(f), `animations.${name}: 없는 스프라이트 "${f}"`);
   }
   // 컴포넌트: 선언은 { 필드: 기본값 }, 프리팹은 선언된 컴포넌트·필드만, 값 타입은 기본값과 같아야 함

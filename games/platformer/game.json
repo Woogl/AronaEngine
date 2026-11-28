@@ -60,12 +60,12 @@
     }
   },
   "animations": {
-    "hero_idle": {"frames":["hero","hero","hero","hero","hero","hero","hero_blink"],"fps":4},
-    "hero_run": {"frames":["hero_run1","hero","hero_run2","hero"],"fps":14},
-    "hero_air": {"frames":["hero_jump"],"fps":1},
-    "slime_walk": {"frames":["slime1","slime2"],"fps":4},
-    "coin_spin": {"frames":["coin","coin","coin","coin_thin","coin_edge","coin_thin"],"fps":8},
-    "flag_wave": {"frames":["flag1","flag2"],"fps":4}
+    "hero_idle": {"frames":["hero","hero","hero","hero","hero","hero","hero_blink"],"frameMs":250},
+    "hero_run": {"frames":["hero_run1","hero","hero_run2","hero"],"frameMs":71},
+    "hero_air": {"frames":["hero_jump"],"frameMs":1000},
+    "slime_walk": {"frames":["slime1","slime2"],"frameMs":250},
+    "coin_spin": {"frames":["coin","coin","coin","coin_thin","coin_edge","coin_thin"],"frameMs":125},
+    "flag_wave": {"frames":["flag1","flag2"],"frameMs":250}
   },
   "particles": {
     "sparkle": {

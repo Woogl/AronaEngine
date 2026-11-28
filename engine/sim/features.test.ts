@@ -62,7 +62,7 @@ const base = (): GameDef => ({
   save: { vars: ["best"] },
   pointer: true,
   sprites: { a: px("a"), b: px("b"), c: px("c") },
-  animations: { run: { frames: ["a", "b", "c"], fps: 5 }, once: { frames: ["a", "b"], fps: 10, loop: false } },
+  animations: { run: { frames: ["a", "b", "c"], frameMs: 200 }, once: { frames: ["a", "b"], frameMs: 100, loop: false }, beat: { frames: ["a", "b", "c"], frameMs: [100, 300, 200] } },
   components: { hero: {} },
   prefabs: { hero: { components: { hero: {} }, sprite: "a" } },
   initial: [{ prefab: "hero", pos: { x: 50, y: 50 } }],
@@ -358,12 +358,18 @@ test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 �
   assert.equal(e.sprite, "run");
   assert.equal(e.facing, 1);
   const start = Number(e.animStart);
-  // fps 5, tickRate 10 → 2틱마다 다음 프레임
+  // 프레임당 200ms, tickRate 10 → 2틱마다 다음 프레임
   assert.equal(currentSprite(d, "run", start, start), d.sprites!.a);
   assert.equal(currentSprite(d, "run", start, start + 2), d.sprites!.b);
   assert.equal(currentSprite(d, "run", start, start + 4), d.sprites!.c);
   assert.equal(currentSprite(d, "run", start, start + 6), d.sprites!.a, "루프");
   assert.equal(currentSprite(d, "once", start, start + 100), d.sprites!.b, "loop:false 는 마지막 프레임에서 멈춤");
+  // 프레임마다 다른 길이 [100, 300, 200]ms = 1틱·3틱·2틱, 6틱마다 되풀이
+  assert.deepEqual([0, 1, 3, 4, 5, 6, 7].map((t) => currentSprite(d, "beat", start, start + t)), ["a", "b", "b", "c", "c", "a", "b"].map((k) => d.sprites![k]));
+  d.animations!.beat.loop = false;
+  assert.equal(currentSprite(d, "beat", start, start + 60), d.sprites!.c, "프레임별 길이도 loop:false 면 마지막에서 멈춤");
+  d.animations!.beat.frameMs = [100, 300];
+  assert.ok(validateDef(d, systems).some((e) => e.includes("animations.beat") && e.includes("frameMs")), "길이가 frames 와 다르면 거부");
 });
 
 test("포인터: '@x,y' 토큰은 ctx.pointer 가 되고 액션이 아니다", () => {
