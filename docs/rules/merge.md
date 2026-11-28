@@ -5,16 +5,18 @@
 ## 동시 작업 (여러 AI·사람이 한 저장소에서)
 - **작업 하나 = 이슈 하나 = 브랜치 하나 = worktree 하나.** 다른 작업이 쓰는 폴더에서 브랜치를 바꾸거나 커밋하지 않는다. 최신 main 에서 새 폴더를 만든다: `git fetch origin && git worktree add ../AronaEngine-<짧은이름> -b <브랜치> origin/main` → 그 폴더에서 `npm ci`. 머지되면 `git worktree remove ../AronaEngine-<짧은이름>`.
 - **선점(claim):** 시작 전에 `gh issue list --label in-progress` 로 진행 중인 작업을 본다. 건드릴 영역이 겹치는 이슈가 열려 있으면 시작하지 말고 그 이슈에 댓글로 조율한다. 겹치지 않으면 이슈를 만든다: `gh issue create --label in-progress --title "[영역] 할 일" --body "브랜치: …, 건드릴 파일: …"`. 영역: `engine`(engine 코어·types·schema), `systems`(engine/sim/systems.ts), `render`(렌더·소리·입력·브라우저), `tools`, `ci`, `docs`(AGENTS·docs/rules·README·ROADMAP), `game:<id>`. PR 본문에 `Closes #<번호>` 를 넣어 머지 때 선점이 풀리게 한다. 그만두면 `in-progress` 라벨을 떼고 이유를 댓글로 남긴다.
-- **충돌 줄이기:** 공용 파일(`types.ts`·`schema.ts`·`systems.ts`·AGENTS.md·docs/rules)은 작게 따로 고친다. 생성물(`schema/`, `dist/`)은 커밋하지 않으니 충돌하지 않는다 (`npm ci`/`npm run schema` 가 만든다. pull·rebase 뒤에는 `npm run schema` 로 다시 만든다). JSON 충돌은 내용만 맞추고 `npm run format` 을 다시 돌린다.
+- **충돌 줄이기:** 공용 파일(`types.ts`·`schema.ts`·`systems.ts`·AGENTS.md·docs/rules)은 작게 따로 고친다. 생성물(`schema/`, `dist/`)은 커밋하지 않으니 충돌하지 않는다 (`npm ci`/`npm run schema` 가 만든다. main 을 merge 한 뒤에는 `npm run schema` 로 다시 만든다). JSON 충돌은 내용만 맞추고 `npm run format` 을 다시 돌린다.
 - **JSON 정규 포맷:** 키 순서는 쓴 그대로(정수 모양 키만 맨 앞), 한 줄(공백 없는 JSON)이 120자 안이면 한 줄 아니면 원소마다 한 줄, 스프라이트 `pixels`·타일맵 `rows` 는 항상 한 행씩. 손으로 맞추지 말고 `npm run format`. CI 가 `format:check` 로 막는다.
 
 ## PR 과 머지
-- PR 은 작게, 한 단계에 하나. CI(`check` 잡)가 통과하고 브랜치가 main 최신을 포함해야 머지할 수 있다 (main 브랜치 보호).
-- 머지 직전에 main 위로 다시 올린다: `git fetch origin && git rebase origin/main` → `npm run check` → `git push --force-with-lease` (자기 작업 브랜치에만).
+- PR 은 작게, 한 단계에 하나. CI(`check` 잡)가 통과해야 머지할 수 있다 (main 보호). 브랜치가 main 최신일 필요는 없다: 충돌이 없으면 그대로 머지되고, 머지 뒤 main CI 가 합친 결과를 다시 검사한다.
+- main 을 받아오는 건 **충돌이 날 때만**: `git fetch origin && git merge origin/main` → 충돌 해결 → `npm run check` → push. 충돌 없이 main 이 앞서갔다는 이유만으로 다시 올리지 않는다.
+- 같은 엔진 핵심 파일(`types.ts`·`schema.ts`·`engine/sim/systems.ts` 등)을 고치는 작업은 작업을 나눠 주는 쪽(코디네이터)이 차례로 돌린다 (한쪽이 머지된 뒤 다음을 시작).
 - 머지를 요청하기 전에 **작성자와 분리된 리뷰어**(새 서브에이전트, `/code-review` 등 작성자의 추론을 이어받지 않는 리뷰)가 diff 를 리뷰한다. 실제 문제는 고치고, 머지 요청에 리뷰 결과(찾은 것·고친 것·남긴 것)를 요약한다.
 - 리뷰어는 반드시 **검증 약화**를 따로 확인하고 결과를 보고한다 (없으면 "없음"): 테스트·단언의 삭제나 완화, 기준치·시드 수 축소, 검사 건너뛰기, CI 단계·린트 규칙·검사 코드(ci.yml·contract.ts·lint.ts·deps.ts·baseline.ts·package.json scripts) 변경 (바뀌었으면 "약화 없음" 인지 근거와 함께 명시), `continue-on-error`·`|| true` 같은 실패 숨기기. 또 **억지 끼워 맞추기**(기존 API 를 돌아가는 어색한 우회, 같은 일을 하는 두 번째 길)도 찾은 것으로 보고한다.
-- **AI 가 머지한다:** CI 통과 + 독립 리뷰에서 실제 문제가 없거나 모두 고침 + 검증 약화 없음이면 작성한 AI 가 머지하고, 사람에게 무엇이 들어갔는지 한 줄로 알린다. 문제가 보이면 사람이 "되돌려" 라고 하면 바로 되돌린다.
-- 예외 (사람 확인 후 머지): `baseline-change` 라벨이 필요한 PR (라벨은 사람만 붙인다), 방향을 바꾸는 변경 (원칙·큰 구조). ROADMAP 은 작업에 필요하면 AI 가 고치고 PR 과 알림에 무엇을 바꿨는지 적는다. 사람에게 확인을 요청할 때는 **어떤 규칙 때문인지**와 그 규칙에 걸린 변경을 함께 적는다.
+- **AI 가 머지한다 (자동 머지):** 독립 리뷰에서 실제 문제가 없거나 모두 고침 + 검증 약화 없음이 확인된 **뒤에만** 자동 머지를 켠다: `gh pr merge <번호> --auto --merge` (GitHub 도구라면 auto-merge 켜기, 방식은 merge commit). 그러면 CI 가 통과하는 순간 GitHub 가 머지하니 CI 를 기다리며 폴링하지 않는다 (PR 활동 알림이나 다음 확인 때 머지를 보고 사람에게 한 줄로 알린다). 켠 뒤 **무엇이든** 다시 push 해야 하면(리뷰 지적·CI 실패·충돌 해결 merge 포함) 먼저 끄고(`gh pr merge <번호> --disable-auto`) push → 새 diff 리뷰가 깨끗하면 다시 켠다. GitHub 는 CI 실패·충돌에도 자동 머지를 끄지 않으니 이 순서를 지킨다. 문제가 보이면 사람이 "되돌려" 라고 하면 바로 되돌린다.
+- 머지 뒤 main CI 가 깨지면 그 PR 작성자가 바로 고치는 PR 을 낸다 (다른 작업보다 먼저).
+- 예외 (사람 확인 후 머지, 자동 머지도 확인 뒤에 켠다): `baseline-change` 라벨이 필요한 PR (라벨은 사람만 붙인다), 방향을 바꾸는 변경 (원칙·큰 구조). ROADMAP 은 작업에 필요하면 AI 가 고치고 PR 과 알림에 무엇을 바꿨는지 적는다. 사람에게 확인을 요청할 때는 **어떤 규칙 때문인지**와 그 규칙에 걸린 변경을 함께 적는다.
 
 ## 배포
 main 에 머지되면 CI(`.github/workflows/ci.yml`)가 검사를 통과한 바로 그 빌드(게임·썸네일)를 `deploy` 작업으로 GitHub Pages 에 배포한다 (`/` = 게임 목록, `/<game>.html`). 배포가 따로 빌드하지 않으니 검사와 배포가 어긋나지 않는다.

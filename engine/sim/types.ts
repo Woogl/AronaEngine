@@ -262,6 +262,8 @@ export interface GameDef {
   dialogues?: Record<string, { lines: DialogueLine[] }>;
   /** 브라우저 localStorage 에 저장할 vars (최고 점수 등). 다음 판 시작 시 이 값으로 시작 */
   save?: { vars: string[] };
+  /** 소리 크기(0~100, 효과음·음악 전체)를 담은 vars 이름. 게임 시스템이 그 변수를 바꾸면 바로 따라간다 (설정 화면, save.vars 에 넣으면 남는다). 브라우저 전용 */
+  volume?: string;
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */
   pointer?: boolean;
   backdrop?: BackdropDef;

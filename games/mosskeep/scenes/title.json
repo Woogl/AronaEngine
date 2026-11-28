@@ -17,11 +17,15 @@
       "####################"
     ]
   },
-  "initial": [{"prefab":"dim","pos":{"x":480,"y":264}},{"prefab":"button_start","pos":{"x":480,"y":330}}],
+  "initial": [
+    {"prefab":"dim","pos":{"x":480,"y":264}},
+    {"prefab":"button_start","pos":{"x":480,"y":320}},
+    {"prefab":"button_settings","pos":{"x":480,"y":384}}
+  ],
   "vars": {"talk":0,"quest":0,"lantern":0},
   "systems": [
     {"use":"focus","with":{"confirm":"act","event":"select","tap":"tap","moveEvent":"move"}},
-    {"use":"menu","with":{"select":"select","scene":"play"}}
+    {"use":"menu","with":{"select":"select","play":"play","settings":"settings","title":"title","volumeStep":20}}
   ],
   "hud": [
     {"text":"MOSS KEEP","x":480,"y":200,"align":"center","size":64,"color":"#a7d98b"},

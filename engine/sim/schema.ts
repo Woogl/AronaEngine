@@ -231,6 +231,7 @@ export function gameSchema(registry: SystemRegistry): S {
           description: "대사: 이름 → 줄 목록 (빌트인 시스템 dialogue)",
         },
         save: obj({ vars: arr(str) }, ["vars"]),
+        volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
         pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
         backdrop,
         shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },

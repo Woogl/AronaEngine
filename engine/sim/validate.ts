@@ -251,6 +251,12 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if (typeof label.text === "string") textRefs(need, `prefabs.${name}.components.label.text`, label.text, def.vars);
     need(label.align === undefined || ["center", "left", "right"].includes(String(label.align)), `prefabs.${name}.components.label.align: center·left·right 중 하나 ("${label.align}")`);
   }
+  if (def.volume !== undefined) {
+    const vol = def.volume, own = typeof vol === "string" && Object.hasOwn(def.vars, vol);
+    need(own, `volume: vars 에 없는 변수 "${vol}" (소리 크기 0~100 을 담은 변수 이름을 적는다)`);
+    if (own) need(def.vars[vol] >= 0 && def.vars[vol] <= 100, `volume: vars.${vol} 의 값은 0~100 (${def.vars[vol]})`);
+    for (const [name, sc] of Object.entries(def.scenes ?? {})) need(!(own && sc?.vars && Object.hasOwn(sc.vars, vol)), `scenes.${name}.vars: 소리 크기 변수 "${vol}" 는 씬이 덮어쓰지 않는다 (설정이 씬을 넘어 남게)`);
+  }
   // 저장
   for (const v of def.save?.vars ?? []) need(v in def.vars, `save.vars: vars 에 없는 변수 "${v}"`);
   // 씬
