@@ -32,7 +32,7 @@ test(`쇼케이스: 숙련 봇 한 판 동안 화면의 적 탄이 ${MIN_PEAK}�
 
 test("피격: 맞으면 화면의 적 탄이 모두 사라지고, 무적 시간 동안은 다시 맞지 않는다", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.idle });
-  const hits = r.events.filter((e) => e.type === "hit").map((e) => e.tick);
+  const hits = r.events.filter((e) => e.type === "hurt").map((e) => e.tick);
   assert.ok(hits.length >= 2);
   for (let i = 1; i < hits.length; i++) assert.ok(hits[i] - hits[i - 1] >= BLINK, `연속 피격 간격 ${hits[i] - hits[i - 1]}틱`);
   const at = runHeadless(def, systems, { seed: 1, maxTicks: hits[0] + 1, policy: bots.idle });

@@ -51,7 +51,7 @@ test("피격: 두 개에 동시에 닿아도 한 번, 무적 동안은 다시 �
   assert.deepEqual(validateDef(def(), systems), []);
   const { s, hurts } = run(def(), 70);
   assert.equal(hurts.length, 3, `피격 틱 ${hurts.join(",")}`);
-  assert.ok(hurts[1] - hurts[0] >= 30 && hurts[2] - hurts[1] >= 30);
+  assert.deepEqual([hurts[1] - hurts[0], hurts[2] - hurts[1]], [30, 30], "맞은 틱에서 정확히 invulnTicks 뒤에 다시 맞는다");
   assert.ok(Number(hero(s).components.blink?.ticks) > 0, "깜빡이는 중");
   assert.ok(Number(hero(s).components.hurtable?.ticks) > 0, "무적 중");
 });

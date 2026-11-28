@@ -157,7 +157,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { cam?: Vec; shake?
       }
   }
   for (const e of entities(s)) {
-    if (Number(e.components.blink?.ticks ?? 0) > 0 && Math.floor(s.tick / 4) % 2 === 0) continue; // 무적 시간 깜빡임
+    if (Number(e.components.blink?.ticks ?? 0) > 0 && Math.floor(s.tick / 4) % 2 === 0) continue; // blink 깜빡임 (보이기만, 피격 무적은 hurt 모듈)
     const sp = currentSprite(def, e, s.tick);
     if (sp) {
       const d = e.drawSize ?? e.size; // 가로 가운데, 발(아래) 맞춤

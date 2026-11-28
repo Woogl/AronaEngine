@@ -88,15 +88,15 @@
     "sparkle": {"count":12,"speed":[40,140],"life":0.45,"size":3,"colors":["#4cc9f0","#ffffff","#bde0fe"]},
     "heal": {"count":18,"speed":[40,120],"life":0.6,"size":3,"colors":["#ef476f","#ffd1dc"],"angle":-90,"spread":120}
   },
-  "fx": {"hit":"explosion","pickup":"sparkle","heal":"heal"},
-  "shake": {"hit":9},
+  "fx": {"hurt":"explosion","pickup":"sparkle","heal":"heal"},
+  "shake": {"hurt":9},
   "sounds": {
     "hit": {"wave":"sawtooth","freq":200,"freqEnd":40,"duration":0.35,"volume":0.2},
     "coin": {"wave":"triangle","freq":1175,"freqEnd":1760,"duration":0.09,"volume":0.18},
     "heal": {"wave":"sine","freq":523,"freqEnd":1046,"duration":0.3,"volume":0.2},
     "start": {"wave":"triangle","freq":330,"freqEnd":990,"duration":0.3}
   },
-  "sfx": {"hit":"hit","pickup":"coin","heal":"heal","scene":"start"},
+  "sfx": {"hurt":"hit","pickup":"coin","heal":"heal","scene":"start"},
   "hud": [
     {"text":"","icon":"heart","repeat":"lives","x":12,"y":30,"size":18},
     {"text":"{score}","x":240,"y":32,"align":"center","size":24},
