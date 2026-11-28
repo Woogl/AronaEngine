@@ -30,7 +30,7 @@ games/platformer/  플랫포머 (타이틀+2스테이지 씬, 애니메이션, �
 games/barrage/     탄막 슈팅 (네온 벡터 그림 + 블룸, 보스 탄막 패턴 4개(shoot 모듈), 화면에 탄 1,500발 넘게, 규칙은 systems.ts)
 games/breakout/    벽돌깨기 (바닷속 산호 테마, 화면 후처리: 파문·스캔라인·블룸. 문서만 보고 새 AI 가 만든 게임)
 games/tinpot/      런앤건 (우주 기지 습격: 뛰며 쏘기·밟기·포탑·거대 메카 보스. 조작·순찰·밟기·탄막은 모듈, 사격·규칙은 systems.ts)
-                   그림: Open Gunner Starter Kit (CC-BY 3.0)·Explosion Set 1 (CC0), Master484, opengameart.org — 배경을 투명하게 하고 프레임을 잘라 씀, 보스·큰 폭발은 정수배 확대, 배경 띠는 타일을 이어 붙여 색·밝기 조정
+                   그림: Open Gunner Starter Kit — Master484, https://opengameart.org/content/open-gunner-starter-kit , CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/) / Explosion Set 1 — Master484, https://opengameart.org/content/explosion-set-1-m484-games , CC0. 수정: 배경을 투명하게, 프레임을 잘라 씀, 메카·큰 폭발 정수배 확대, 배경 띠는 타일을 이어 붙여 색·밝기 조정, 부서진 포탑은 포탑 그림을 어둡게 바꿈
 tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · gallery.ts(게임 목록 페이지, 배포·개발 서버 공용) · schema.ts(schema/ 생성, 커밋 안 함) · assemble.ts(game.json + 항목 폴더 → game.gen.json) · format.ts(JSON 정규 포맷) · deps.ts(의존 방향) · codemap.ts(코드 지도, `npm run map`) · layout.ts(폴더 구조 검사) · docs-size.ts(문서 예산·AGENTS.md 길이 상한) · browser-smoke.mjs(실브라우저 검증) · thumbnails.ts(게임 썸네일 캡처)
 .github/workflows/ ci.yml(PR 검증) · pages.yml(main → GitHub Pages)
 AGENTS.md          에이전트 작업 규칙: 핵심 원칙 + 목차 (원본. CLAUDE.md 는 이것을 가리킴)
