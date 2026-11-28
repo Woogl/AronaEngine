@@ -72,7 +72,6 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
   canvas.addEventListener("contextmenu", (e) => mouseToAction.has("right") && e.preventDefault());
-  if (def.pointer) canvas.style.touchAction = "none";
 
   return {
     held,

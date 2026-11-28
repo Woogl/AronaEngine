@@ -18,8 +18,8 @@ export function blockPageZoom() {
   document.documentElement.style.cssText += css;
   document.body.style.cssText += css;
   const stop = (e: Event) => e.preventDefault();
-  for (const t of ["gesturestart", "gesturechange", "gestureend", "dblclick"]) document.addEventListener(t, stop, { passive: false });
-  // 여러 손가락 터치(핀치)와 300ms 안의 두 번째 탭은 브라우저 기본 동작(확대)을 막는다
+  for (const t of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(t, stop, { passive: false });
+  // 여러 손가락 터치(핀치)와 300ms 안의 두 번째 탭(touch-action 을 모르는 iOS 12 이하 대비)은 브라우저 기본 동작(확대)을 막는다
   document.addEventListener("touchmove", (e) => e.touches.length > 1 && e.preventDefault(), { passive: false });
   let lastEnd = 0;
   document.addEventListener(
@@ -36,14 +36,14 @@ export function createTouchPad(def: GameDef, held: Set<string>, onTap: () => voi
   const root = document.createElement("div");
   root.dataset.touchpad = "";
   root.style.cssText =
-    "position:fixed;inset:auto 0 0 0;height:180px;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none;z-index:10";
+    "position:fixed;inset:auto 0 0 0;height:180px;pointer-events:none;z-index:10";
   const btn = (action: string, label: string, css: string) => {
     const b = document.createElement("div");
     b.textContent = label;
     b.dataset.action = action;
     b.style.cssText =
       "position:absolute;width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.35);" +
-      "color:#fff;font:bold 20px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;" +
+      "color:#fff;font:bold 20px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;pointer-events:auto;" +
       css;
     const down = (e: PointerEvent) => {
       e.preventDefault();

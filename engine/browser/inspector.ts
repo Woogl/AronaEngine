@@ -29,7 +29,8 @@ export function createInspector(host: InspectorHost) {
   panel.id = "arona-inspector";
   panel.style.cssText =
     "position:fixed;top:8px;right:8px;max-width:340px;max-height:90vh;overflow:auto;margin:0;padding:8px 10px;z-index:20;" +
-    "background:rgba(2,6,23,0.85);color:#e2e8f0;font:11px/1.4 ui-monospace,Consolas,monospace;border:1px solid #334155;border-radius:6px;white-space:pre-wrap";
+    "background:rgba(2,6,23,0.85);color:#e2e8f0;font:11px/1.4 ui-monospace,Consolas,monospace;border:1px solid #334155;border-radius:6px;white-space:pre-wrap;" +
+    "user-select:text;-webkit-user-select:text;touch-action:pan-y"; // 페이지는 선택·터치 이동을 막으므로(blockPageZoom) 패널만 다시 연다
   const show = () => {
     if (on && !panel.isConnected) document.body.append(panel);
     if (!on) panel.remove();
