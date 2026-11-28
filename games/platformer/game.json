@@ -175,8 +175,8 @@
       "with": {"tag":"player","idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_air","minSpeed":20}
     },
     {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hurt","bounce":420}},
-    {"use":"collide","with":{"a":"player","b":"coin","event":"pickup"}},
-    {"use":"collide","with":{"a":"player","b":"goal","event":"goal"}},
+    {"use":"overlap","with":{"a":"player","b":"coin","event":"pickup"}},
+    {"use":"overlap","with":{"a":"player","b":"goal","event":"goal"}},
     {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {"use":"countdown","with":{"tag":"squash","field":"life.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"respawn"}},

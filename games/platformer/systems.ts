@@ -19,7 +19,7 @@ function each(ctx: Ctx, type: string, f: (a: number | undefined, b: number | und
   for (const ev of ctx.state.events) if (ev.type === type) f(ev.a, ev.b);
 }
 
-/** 코인·밟기·죽음 (collide·stomp·jump 가 낸 이벤트) */
+/** 코인·밟기·죽음 (overlap·stomp·jump 가 낸 이벤트) */
 const rules = system(
   { corpse: ref("prefab"), ghost: ref("prefab"), coinValue: num(), deathLives: num() },
   "pickup: 코인 삭제·coins+coinValue / stomp: 적 자리에 corpse·적 삭제 / hurt·spiked·fell: 플레이어 자리에 ghost·플레이어 삭제·lives-deathLives (한 틱에 여러 번 죽어도 한 번)",
