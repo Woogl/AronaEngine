@@ -44,7 +44,7 @@ const idle = (n: number): string[][] => Array(n).fill([]);
 const bullets = (s: State) => entities(s).filter((e) => has(e, "bullet"));
 const base = { tag: "gun", shot: "bullet", speed: 100 };
 
-test("자동 고리: every 틱마다 count 발, 360 도로 고르게", () => {
+test("자동 고리: everyTicks 틱마다 count 발, 360 도로 고르게", () => {
   const def = world([{ use: "shoot", with: { ...base, count: 8, everyTicks: 10, spread: 360 } }]);
   assert.deepEqual(validateDef(def, systems), []);
   assert.equal(bullets(run(def, idle(1))).length, 8); // 0 틱에 한 번
@@ -65,7 +65,7 @@ test("나란히: gap 이면 기준 방향 옆으로 나란히, muzzle 만큼 앞
   assert.deepEqual(bullets(s).map((b) => [b.pos.x, b.pos.y, b.vel.x, b.vel.y]), [[94, 94, 0, -100], [106, 94, 0, -100]]);
 });
 
-test("버튼: 누르는 동안만, 엔티티마다 every 틱 간격으로, 바라보는 쪽(upAction 이면 위)", () => {
+test("버튼: 누르는 동안만, 엔티티마다 everyTicks 틱 간격으로, 바라보는 쪽(upAction 이면 위)", () => {
   const def = world([{ use: "shoot", with: { ...base, everyTicks: 10, action: "fire", aim: "facing", upAction: "up" } }]);
   assert.deepEqual(validateDef(def, systems), []);
   assert.equal(bullets(run(def, idle(30))).length, 0);

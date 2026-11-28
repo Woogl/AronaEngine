@@ -2,7 +2,7 @@
 import { componentFields, makeComponent, splitField } from "./components.ts";
 import { cloneState, compact, core, fieldCol, insertRow, numCol, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
 import { withDefaults } from "./params.ts";
-import { MAX_CHILD_DEPTH, resolvePrefab, DEFAULT_SIZE } from "./prefabs.ts";
+import { DEFAULT_SIZE, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
 import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vec } from "./types.ts";
