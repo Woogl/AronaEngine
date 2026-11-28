@@ -1,11 +1,11 @@
 // 실제 브라우저(Chromium)에서 빌드 결과를 열어 __engine API로 조작하고 스크린샷을 남긴다.
-//   node tools/browser-smoke.mjs dodge
+//   node tools/browser-smoke.mjs breakout
 // 확인하는 것: 페이지 오류 없음, 빈 화면 아님, 결정론적 스텝, 씬 전환(시작 버튼), 파티클, 게임패드 입력, 마우스 입력(followPointer 게임)
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"); // 처음 한 번: npx playwright install chromium
 import { resolve } from "node:path";
 import { blankReason, frameStats } from "./frame-stats.ts";
-const game = process.argv[2] ?? "dodge";
+const game = process.argv[2] ?? "breakout";
 // 렌더러는 WebGPU 하나다. CI(리눅스)는 Playwright Chromium 의 소프트웨어 WebGPU(SwiftShader), Windows 는 설치된 Edge 로 돈다
 // (Playwright 기본 headless 브라우저는 Windows 에서 WebGPU 장치를 만들지 못한다). ARONA_BROWSER=chrome 등으로 바꿀 수 있다
 const channel = process.env.ARONA_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
