@@ -18,7 +18,7 @@ export interface GameModule {
  * 이 파일의 기존 값이 PR 에서 바뀌면 CI 가 사람의 확인(`baseline-change` 라벨)을 요구한다 (tools/baseline.ts).
  */
 export function baseline(id: string) {
-  const all: unknown = JSON.parse(readFileSync(new URL("../../baseline.json", import.meta.url), "utf8"));
+  const all: unknown = JSON.parse(readFileSync(new URL("../baseline.json", import.meta.url), "utf8"));
   const mine: unknown = typeof all === "object" && all !== null ? (all as Record<string, unknown>)[id] : undefined;
   if (typeof mine !== "object" || mine === null) throw new Error(`baseline.json 에 "${id}" 가 없다`);
   const get = (key: string): unknown => {
