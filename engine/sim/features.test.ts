@@ -32,8 +32,11 @@ const systems = {
     if (ctx.pressed.has("right")) ctx.game.vars.pressed += 1;
     if (ctx.released.has("right")) ctx.game.vars.released += 1;
   }),
-  walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50", (ctx, p) => {
-    for (const t of ctx.tables(p.tag)) for (let r = 0; r < t.ids.length; r++) core(t).vx[r] = ctx.input.has("right") ? 50 : 0;
+  walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50·fsm 상태 run, 아니면 0·idle", (ctx, p) => {
+    for (const t of ctx.tables(p.tag)) for (let r = 0; r < t.ids.length; r++) {
+      core(t).vx[r] = ctx.input.has("right") ? 50 : 0;
+      ctx.setFsm(t.ids[r], ctx.input.has("right") ? "run" : "idle");
+    }
   }),
   toPointer: system(
     { tag: ref("component") },
@@ -70,7 +73,7 @@ const base = (): GameDef => ({
     { use: "toPointer", with: { tag: "hero" } },
     { use: "walk", with: { tag: "hero" } },
     { use: "move" },
-    { use: "animate", with: { tag: "hero", idle: "a", run: "run" } },
+    { use: "animate", with: { tag: "hero", state: "fsm.state", pictures: { idle: "a", run: "run" } } },
     { use: "scoreTick" },
     { use: "winAt", with: { var: "score", gte: 3 } },
   ],
@@ -99,11 +102,18 @@ test("검증: 벡터 그림은 size+shapes, 모양마다 line 또는 circle 하�
   const d = base();
   d.sprites!.v = { size: { x: 8, y: 8 }, shapes: [{ line: [0, 0, 1], color: "#fff" }, { line: [0, 0, 1, 1], circle: [1, 1, 1], color: "#fff" }, { circle: [1, 1, 0], color: "#fff" }] };
   d.sprites!.w = { size: { x: 0, y: 8 }, shapes: [] };
+  d.sprites!.p = { size: { x: 8, y: 8 }, shapes: [{ poly: [0, 0, 8, 0], color: "#fff" }, { poly: [0, 0, 8, 0, 8, 8], color: "#fff", width: 2 }, { line: [0, 0, 8, 8], color: "#fff", color2: "#000" }, { poly: [0, 0, 8, 0, 8, 8], color: "#fff", color2: "#000" }, { poly: [0, 0, 8, 0, 4, 4, 8, 8, 0, 8, 4, 4], color: "#fff" }, { poly: [0, 0, 0, 0, 8, 0, 8, 8, 0, 0], color: "#fff" }] };
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /shapes\[0\]\.line: \[x1,y1,x2,y2,...\] 점 2개 이상/);
-  assert.match(errs, /shapes\[1\]: line 과 circle 중 하나만/);
+  assert.match(errs, /shapes\[1\]: line·circle·poly 중 하나만/);
   assert.match(errs, /shapes\[2\]\.circle: \[cx,cy,r\]/);
   assert.match(errs, /sprites\.w: 벡터 그림은 size\(양수\)/);
+  assert.match(errs, /sprites\.p\.shapes\[0\]\.poly: \[x1,y1,x2,y2,...\] 점 3개 이상/);
+  assert.match(errs, /sprites\.p\.shapes\[1\]\.poly: .*width·closed 없음/);
+  assert.match(errs, /sprites\.p\.shapes\[2\]\.color2: poly 와 함께만/);
+  assert.match(errs, /sprites\.p\.shapes\[4\]\.poly: 이어지지 않은 두 점이 같은 자리/);
+  assert.doesNotMatch(errs, /sprites\.p\.shapes\[5\]/, "이어서 겹친 점(처음·끝 포함)은 괜찮다");
+  assert.doesNotMatch(errs, /sprites\.p\.shapes\[3\]/);
 });
 
 test("검증: PNG 조각 그림은 있는 이미지의 안쪽 frame 정수 4개", () => {
@@ -160,7 +170,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   d.systems = [
     { use: "outside", with: { tagg: "hero" } }, // 오타 + 필수 누락
     { use: "move", with: { tag: 3 } }, // 타입
-    { use: "animate", with: { tag: "hero", idle: "nope" } }, // 없는 스프라이트
+    { use: "animate", with: { tag: "hero", state: "fsm.state", pictures: { idle: "nope" } } }, // 없는 스프라이트
     { use: "winAt", with: { var: "scor", gte: 1 } },
     { use: "mark", with: { event: "boom", field: "hero.x" } },
     { use: "sceneChange", with: { action: ["start", "jmp"], scene: "play" } },
@@ -170,7 +180,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   assert.match(errs, /systems\[0\]\.with\.tag: 필수 파라미터/);
   assert.match(errs, /systems\[0\]\.with\.tagg: 모르는 파라미터 \(가능: tag, sides, margin, bounds, event, destroy\)/);
   assert.match(errs, /systems\[1\]\.with\.tag: component 또는 component\[\] 이어야 함/);
-  assert.match(errs, /systems\[2\]\.with\.idle: 없는 스프라이트\/애니메이션 "nope"/);
+  assert.match(errs, /systems\[2\]\.with\.pictures\.idle: 없는 스프라이트\/애니메이션 "nope"/);
   assert.match(errs, /systems\[3\]\.with\.var: vars 에 없는 변수 "scor"/);
   assert.match(errs, /systems\[4\]\.with\.field: 없는 컴포넌트 필드.*"hero\.x"/);
   assert.match(errs, /systems\[4\]\.with\.event: "boom" 를 발생시키는 시스템이 없음/);
@@ -392,7 +402,7 @@ test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 �
   s = step(d, systems, s, ["right"]);
   const e = entities(s)[0];
   assert.equal(e.sprite, "run");
-  assert.equal(e.facing, 1);
+  assert.equal(e.components.fsm.state, "run");
   const start = Number(e.animStart);
   // 프레임당 200ms, tickRate 10 → 2틱마다 다음 프레임
   assert.equal(currentSprite(d, "run", start, start), d.sprites!.a);

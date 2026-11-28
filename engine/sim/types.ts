@@ -32,7 +32,7 @@ export interface Entity {
   collider: Collider;
   color: string;
   sprite?: string; // def.sprites 또는 def.animations 의 이름. 있으면 collider 모양/color 대신 그림을 원래 크기로 그린다 (collider 의 가로 가운데·아래쪽 맞춤)
-  /** 바라보는 방향 -1|1. 없으면 렌더러가 vel.x 로 좌우 반전을 정한다 (animate·patrol 이 갱신) */
+  /** 바라보는 방향 -1|1. 없으면 렌더러가 vel.x 로 좌우 반전을 정한다 (motionState·patrol 이 갱신) */
   facing?: number;
   /** moveAndCollide 가 갱신. 바닥에 서 있으면 true */
   onGround?: boolean;
@@ -344,18 +344,21 @@ export interface PixelSpriteDef {
   palette: Record<string, string>;
 }
 
-/** 벡터 그림: size 상자(px) 좌표의 선·원. 그릴 크기로 늘어나고(선 굵기도 함께) 어떤 배율에서도 매끈하다 (네온·와이어프레임) */
+/** 벡터 그림: size 상자(px) 좌표의 선·원·채운 다각형. 그릴 크기로 늘어나고(선 굵기도 함께) 어떤 배율에서도 매끈하다 (네온·와이어프레임·플랫·종이 공예) */
 export interface VectorSpriteDef {
   size: Vec;
   shapes: VectorShape[];
 }
 
-/** line: 꺾은선 [x1,y1,x2,y2,...] (closed 면 처음으로 닫음). circle: [cx,cy,r], width 가 있으면 고리, 없으면 채움 */
+/** line: 꺾은선 [x1,y1,x2,y2,...] (closed 면 처음으로 닫음). circle: [cx,cy,r], width 가 있으면 고리, 없으면 채움. poly: 채운 다각형 [x1,y1,x2,y2,...] (점 3개 이상, 변이 서로 엇갈리지 않게) */
 export interface VectorShape {
   line?: number[];
   closed?: boolean;
   circle?: number[]; // [cx, cy, r]
+  poly?: number[];
   color: string;
+  /** poly 만: 아래 색. 있으면 size 상자 위(color)에서 아래(color2)로 세로 그라데이션 (그림과 함께 돈다) */
+  color2?: string;
   width?: number; // 선·고리 굵기 (size 상자 px), line 기본 1
 }
 

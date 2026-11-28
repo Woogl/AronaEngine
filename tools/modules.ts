@@ -2,7 +2,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { builtinSystems, type ModuleInfo } from "../engine/sim/systems.ts";
+import type { ModuleInfo } from "../engine/sim/catalog.ts";
+import { builtinSystems } from "../engine/sim/systems.ts";
 import type { SystemRegistry } from "../engine/sim/types.ts";
 
 export const MODULES_DIR = "modules";

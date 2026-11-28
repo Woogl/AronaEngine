@@ -44,6 +44,7 @@ docs/rules/        주제별 자세한 규칙 (game·code·naming·testing·merg
 | `shoot` | 버튼이나 일정 주기로 탄을 쏜다 (한 발·부채꼴·고리·나선, 조준·사거리·시야 거르기) |
 | `hurt` | 맞으면 잠깐 무적이 되어 깜빡이고 튕겨 나며 피격을 알린다 |
 | `phases` | 체력 같은 수치가 어느 구간에 있는지로 상태를 바꾼다 (보스 단계 등) |
+| `motion-state` | 속도로 움직임 상태(서 있기·달리기·점프·낙하)와 보는 방향을 정해 애니메이션에 잇는다 |
 
 ## 엔진 sim (`engine/sim/`)
 게임 규칙이 돌아가는 곳. 브라우저 없이도 똑같이 돌고, 같은 입력이면 늘 같은 결과가 나온다.
@@ -61,12 +62,14 @@ docs/rules/        주제별 자세한 규칙 (game·code·naming·testing·merg
 | `spatial` | 충돌 후보를 격자로 줄여 겹침 검사를 빠르게 |
 | `camera` | 카메라 따라가기·줌 |
 | `draw` | 무엇을 어디에 그릴지 목록을 만든다 (그리는 건 브라우저 렌더러) |
+| `picture` | 그림 하나(픽셀아트·PNG·벡터)를 뒤집기·돌리기·투명도·섞는 방식까지 그리기 명령으로 푼다 |
 | `ui` · `kit` | 버튼 고르기, 엔진이 주는 UI 부품(버튼·패널·대화창) |
 | `dialogue` | 대사를 한 줄씩 보여 주고 선택지를 받는다 |
 | `locale` | 다국어 글 고르기 |
 | `math` · `rng` | 어느 브라우저에서나 같은 결과가 나오는 삼각함수와 난수 |
 | `music` | 음표 문자열 읽기 |
 | `validate` · `schema` | game.json 오류를 실행 전에 찾고, 에디터 자동완성용 스키마를 만든다 |
+| `catalog` | 시스템마다 설정값·설명을 모아 `schema/systems.md` 를 만든다 |
 | `headless` | 브라우저 없이 봇으로 게임을 끝까지 돌린다 (자동 플레이테스트) |
 | `thumbnail` | 게임 목록 카드에 쓸 첫 화면 |
 
@@ -77,6 +80,8 @@ docs/rules/        주제별 자세한 규칙 (game·code·naming·testing·merg
 |---|---|
 | `browser` | 게임 루프, 저장, 디버그 API(`window.__engine`) |
 | `renderer` · `render-webgpu` | WebGPU 로 그리기 목록을 그린다 (유일한 렌더러) |
+| `render-atlas` | 그림들을 텍스처 한 장에 모은다 |
+| `render-shader` | 사각형·원·선·삼각형을 칠하는 셰이더 |
 | `render-post` | 화면 후처리: 블룸·비네트·스캔라인·파문 |
 | `text-layer` | HUD·UI 글자 |
 | `input` | 키보드·패드·마우스·터치를 액션 이름으로 모은다 |
