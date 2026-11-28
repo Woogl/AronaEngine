@@ -160,5 +160,10 @@ test("가방: 가진 물건만 버튼으로 놓고, 고른 물건의 설명을 �
   assert.equal(s.scene, "bag");
   assert.deepEqual(entities(s).filter((e) => has(e, C.button) && e.components.button.emit).map((e) => e.components.label.text), ["{@keyName} ×{key}"]);
   assert.equal(entities(s).find((e) => has(e, C.bag_text))!.components.label.text, "{@keyDesc}");
-  assert.equal(got.tap("bag").wait(2).tap("bag").wait(1).state.scene, "play", "가방 키로 닫는다");
+  assert.equal(got.fork().tap("bag").wait(2).tap("bag").wait(1).state.scene, "play", "가방 키로 닫는다");
+  // 일시정지 → 방 처음으로: 열쇠·상자가 처음 자리로 돌아오고 가진 열쇠도 0 (다시 주워도 하나)
+  const reset = got.tap("menu").wait(2).tap("down").tap("down").tap("act").wait(2).state;
+  assert.equal(reset.scene, "play");
+  assert.equal(vars(reset)[V.key], 0);
+  assert.deepEqual(crates(reset), [[5, 2], [7, 2]]);
 });
