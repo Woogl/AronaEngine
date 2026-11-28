@@ -2,7 +2,7 @@
 //   game.json thumbnail.image 가 있으면 games/<id>/thumbnail.png 를 복사하고,
 //   없으면 봇이 플레이한 입력(thumbnailPlan)을 실제 브라우저에서 재생해 캔버스를 찍는다. 헤드리스와 해시가 다르면 실패.
 // 처음 한 번: npx playwright install chromium
-import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { thumbnailPlan } from "../src/engine/thumbnail.ts";
@@ -19,6 +19,7 @@ interface EngineApi {
 type EngineWindow = Window & { __engine?: EngineApi };
 
 const games = process.argv[2] ? [process.argv[2]] : readdirSync("games").filter((g) => existsSync(`games/${g}/game.json`));
+if (!process.argv[2]) rmSync("dist/thumbs", { recursive: true, force: true }); // 지운/이름 바꾼 게임의 옛 썸네일 제거
 mkdirSync("dist/thumbs", { recursive: true });
 const browser = await chromium.launch();
 let failed = false;

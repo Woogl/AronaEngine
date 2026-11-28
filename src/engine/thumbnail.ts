@@ -26,9 +26,10 @@ export function thumbnailErrors(def: GameDef, bots: Record<string, Policy>): str
     return errs;
   }
   const bot = thumbnailBot(def, bots);
-  if (!bot || !bots[bot]) errs.push(`thumbnail.bot: 없는 봇 "${bot}" (가능: ${Object.keys(bots).join(", ")})`);
+  if (!bot) errs.push("thumbnail: 캡처할 봇이 없음 (bots.ts 에 봇 필요)");
+  else if (!bots[bot]) errs.push(`thumbnail.bot: 없는 봇 "${bot}" (가능: ${Object.keys(bots).join(", ")})`);
   if (t.seed !== undefined && !Number.isInteger(t.seed)) errs.push("thumbnail.seed: 정수 필요");
-  if (t.seconds !== undefined && !(t.seconds > 0)) errs.push("thumbnail.seconds: 양수 필요");
+  if (t.seconds !== undefined && !(Math.round(t.seconds * def.tickRate) >= 1)) errs.push("thumbnail.seconds: 1틱 이상 필요");
   return errs;
 }
 

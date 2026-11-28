@@ -23,8 +23,7 @@ export function gameContract(game: GameModule, opts: { bot: string; ticks?: numb
     const plan = thumbnailPlan(def, systems, game.bots);
     const r = runHeadless(def, systems, { seed: plan.seed, maxTicks: plan.inputs.length, inputs: plan.inputs });
     assert.ok(plan.inputs.length > 0, "캡처 프레임이 0틱");
-    assert.equal(r.status, "playing");
-    assert.equal(r.hash, plan.hash);
+    assert.equal(r.status, "playing"); // 결과 화면이 아니라 플레이 중 장면 (브라우저 해시 대조는 npm run thumbs)
   });
   test(`[${def.id}] 결정론: 같은 시드 + 같은 봇 = 같은 해시`, () => {
     const a = runHeadless(def, systems, { seed: 42, maxTicks, policy });
