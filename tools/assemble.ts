@@ -11,7 +11,7 @@ import { formatJson } from "./format.ts";
 /** 파일 하나씩으로 나눌 수 있는 game.json 의 맵 항목 (폴더 이름 = 항목 이름) */
 export const PART_DIRS = ["components", "prefabs", "scenes", "sprites", "animations", "sounds", "music", "particles"] as const;
 export const GEN_FILE = "game.gen.json";
-export const PART_NAME = /^[a-z0-9_]+$/; // 소문자 snake_case (AGENTS.md 이름 규칙, 대소문자만 다른 파일이 OS 마다 다르게 동작하지 않게)
+export const PART_NAME = /^[a-z0-9_]+$/; // 소문자 snake_case (docs/rules/naming.md, 대소문자만 다른 파일이 OS 마다 다르게 동작하지 않게)
 const BOM = /^﻿/;
 
 const readJson = (p: string): unknown => JSON.parse(readFileSync(p, "utf8").replace(BOM, ""));

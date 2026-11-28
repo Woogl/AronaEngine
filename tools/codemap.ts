@@ -12,7 +12,7 @@ const BOM = new RegExp("^" + String.fromCharCode(0xfeff)); // 일부 Windows 편
 const FOLDERS: Record<string, string> = {
   "engine": "엔진. [sim] 결정론 시뮬레이션(DOM 모름) · [browser] 렌더·소리·입력 · [test] 계약 테스트 (층 규칙: tools/deps.ts)",
   tools: "npm 스크립트로 돌리는 CLI·검사기 (package.json scripts)",
-  games: "게임 하나 = 폴더 하나 (구조: AGENTS.md 게임 폴더 구조)",
+  games: "게임 하나 = 폴더 하나 (구조: docs/rules/game.md 게임 폴더 구조)",
 };
 
 /** 첫 줄 `// 설명` (BOM 무시). 없으면 undefined */
@@ -62,7 +62,7 @@ export function codeMap(): MapResult {
     }
     out.push(`  ${id}/ — ${String(def.title)}: ${String(def.description)}`);
   }
-  out.push("  (게임 폴더 파일의 역할은 모든 게임이 같다: AGENTS.md 게임 폴더 구조)", "");
+  out.push("  (게임 폴더 파일의 역할은 모든 게임이 같다: docs/rules/game.md 게임 폴더 구조)", "");
   return { text: out.join("\n"), missing, big };
 }
 

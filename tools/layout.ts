@@ -1,4 +1,4 @@
-// games/<id>/ 폴더 구조 검사기 (`npm run layout`, CI 에서 실행). 규칙은 AGENTS.md "게임 폴더 구조".
+// games/<id>/ 폴더 구조 검사기 (`npm run layout`, CI 에서 실행). 규칙은 docs/rules/game.md "게임 폴더 구조".
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

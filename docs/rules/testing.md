@@ -1,0 +1,37 @@
+# 검사·테스트·디버그
+
+> 검사 명령, 검증 기준, 브라우저 스모크, 버그 재현이 필요할 때 읽는다. 핵심 원칙은 [AGENTS.md](../../AGENTS.md).
+
+## 작업 루프 (매 변경마다)
+```
+npm run typecheck          # 타입
+npm test                   # 정의 검증 + 결정론 + 리플레이 + 밸런스 계약
+npm run sim -- <game> --bot greedy --seeds 1-20   # 봇 플레이 통계
+npm run build              # dist/<game>.html 단일 파일
+npm run smoke -- <game>                           # 실제 브라우저에서 실행 + 스크린샷 (dist/<game>-smoke.png)
+npm run thumbs             # 게임 썸네일 dist/thumbs/<id>.png (봇 플레이를 브라우저에서 재생, 해시 일치 확인)
+npm run layout             # games/<id>/ 폴더 구조 검사
+npm run docs:size          # 에이전트 문서 크기 예산·AGENTS.md 길이 상한·목차 링크 검사
+npm run lint               # any·억제 주석·테스트 건너뛰기 금지
+npm run baseline -- --base origin/main            # 검증 기준(baseline.json·가드) 변경 확인 (CI 는 PR 마다)
+npm run naming             # 코드 이름 규칙 (타입 PascalCase, 함수·변수 camelCase, 파일 케밥)
+npm run deps               # 의존 방향 (sim 은 browser 를 모름, 게임은 엔진 공개 API 만)
+npm run map                # 코드 지도: 파일마다 하는 일 한 줄 (--check: 첫 줄 주석 검사, 큰 파일 경고)
+npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사만: npm run format:check)
+```
+한 번에: `npm run check` (`npm run schema` 로 생성물을 먼저 만든다). 사람이 볼 때는 `npm run dev` (http://localhost:8000, 저장하면 자동 새로고침).
+브라우저 스모크는 가짜 게임패드·마우스 입력과 시작 화면 통과까지 확인한다. 처음 한 번 `npx playwright install chromium` 이 필요하다. PR 마다 GitHub Actions CI 가 같은 검사를 돌리고 스크린샷을 아티팩트로 올린다. 스크린샷은 직접 열어 화면을 눈으로 확인한다.
+
+## 검증 기준 (약화 금지의 자세한 내용)
+- 테스트 기준치(봇 승률·시드·한계값)는 `baseline.json` 에 두고 테스트는 `baseline(id)`(`contract.ts`)로 읽는다.
+- 기존 값을 바꾸거나 지우거나 검증을 정하는 파일(`tools/baseline.ts` 의 `GUARDED`: ci.yml·contract.ts·lint.ts·deps.ts·package.json)을 고치면 CI 가 PR 의 `baseline-change` 라벨을 요구한다 (새 게임 값 추가는 그냥 통과).
+- **라벨은 사람만 붙인다** (AI 는 붙이지도 떼지도 않는다. 강제 장치가 아닌 약속이며, 테스트 파일의 단언 변경과 함께 리뷰어와 사람의 머지 승인이 최종 방어선이다).
+- 억제 주석(`@ts-…`, `eslint-disable`, `biome-ignore` 등)과 테스트 건너뛰기(`test.skip/only/todo`, `{ skip }`, `t.skip()`)는 `npm run lint` 가 막는다. 실패하면 코드를 고친다.
+
+## 버그 재현
+브라우저 콘솔에서 `copy(JSON.stringify(__engine.exportReplay()))` → 파일 저장 → `npm run sim -- <game> --replay file.json`.
+같은 해시가 나오면 재현 성공. 이 리플레이를 테스트로 박제한 뒤 고친다.
+
+## 브라우저 디버그 API (`window.__engine`)
+`pause() resume() reset(seed) step(n, actions) dump(id?) getState() hash() exportReplay() mute() music() particles() clearSave()`. 상태를 볼 때는 `dump()` (엔티티별 JSON), 헤드리스는 `npm run sim -- <game> --dump`.
+브라우저와 헤드리스는 같은 입력이면 같은 해시를 낸다 (검증됨).
