@@ -1,7 +1,7 @@
 // stomp 모듈 테스트: 위에서 떨어지면 밟기, 옆에서 닿으면 피격
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { has } from "../../engine/sim/components.ts";
+import { has, withSystemComponents } from "../../engine/sim/components.ts";
 import { entities, insertEntity } from "../../engine/sim/ecs.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import type { GameDef, State } from "../../engine/sim/types.ts";
@@ -44,4 +44,21 @@ test("밟기: 위에서 떨어지면 stomp, 옆에서 닿으면 hurt", () => {
   assert.deepEqual(top.events.map((e) => e.type), ["stomp"]);
   assert.equal(hero(top).vel.y, -400, "튕겨 오름");
   assert.deepEqual(make(62, 50, 0).events.map((e) => e.type), ["hurt"]);
+});
+
+test("밟기: 밟고 튕겨 오르는 다음 틱에 아직 겹쳐 있어도 피격이 아니다", () => {
+  const sys = [
+    { use: "stomp", with: { a: "hero", b: "enemy", stompEvent: "stomp", hitEvent: "hurt", bounce: 400 } },
+    { use: "move", with: { tag: "hero" } },
+  ];
+  const def = withSystemComponents(world([".....", "....."], { systems: sys }), systems).def;
+  let s = createState(def, 1);
+  // 머리(y=40) 속으로 10px 파고든 채 떨어지는 중
+  insertEntity(s, def, { id: 90, prefab: "hero", components: { hero: {} }, pos: { x: 80, y: 40 - 14 + 10 }, vel: { x: 0, y: 300 }, size: { x: 20, y: 28 }, shape: "rect", color: "#fff" });
+  insertEntity(s, def, { id: 91, prefab: "slime", components: { enemy: {} }, pos: { x: 80, y: 50 }, vel: { x: 0, y: 0 }, size: { x: 26, y: 20 }, shape: "rect", color: "#fff" });
+  s = step(def, systems, s, []);
+  assert.deepEqual(s.events.map((e) => e.type), ["stomp"]);
+  assert.ok(hero(s).pos.y + 14 > 40, "튕긴 뒤에도 아직 머리와 겹쳐 있다");
+  s = step(def, systems, s, []);
+  assert.deepEqual(s.events.map((e) => e.type), [], "피격 없음");
 });

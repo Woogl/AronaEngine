@@ -22,7 +22,7 @@ games/<id>/
 이 밖의 파일·폴더는 거부된다. 폴더 id 는 소문자·숫자·`-` 만.
 
 ## 새 게임 만들기
-1. `npm run new -- <id> --from <샘플> --title "제목"` 으로 만든다 (`dodge`: 탑다운/랜덤 스폰, `platformer`: 타일맵/중력/카메라/씬, `barrage`: 탄막·보스, `breakout`: 공·벽돌·포인터). 폴더 복사·이름을 해 주고 (샘플에 baseline.json 기준치가 있으면 복사), 만든 직후 `npm run check` 를 통과한다. 샘플의 프리팹·스프라이트·소리가 다 복사되니 안 쓰는 항목 파일과 시스템은 지운다 (`npm run sim -- <id>` 가 남은 참조를 알려 준다).
+1. `npm run new -- <id> --title "제목"` 으로 만든다. 기본은 **빈 템플릿**(타이틀 씬 + 움직이는 자리표시 플레이어, 분홍·검정 체커 그림과 삑 소리)이라 그림·배경·음악·효과음을 게임마다 새로 만든다 (샘플끼리 같아 보이지 않게). 만든 직후 `npm run check`·`smoke` 를 통과한다. 샘플의 시스템·구성을 통째로 이어받을 때만 `--from <샘플>` (`dodge`: 탑다운/랜덤 스폰, `platformer`: 타일맵/중력/카메라/씬, `barrage`: 탄막·보스, `breakout`: 공·벽돌): 폴더 복사·이름·baseline.json 기준치까지 해 주지만 그림·소리도 복사되니 전부 바꾸고 안 쓰는 항목 파일과 시스템은 지운다 (`npm run sim -- <id>` 가 남은 참조를 알려 준다).
 2. `game.json` 수정 → `npm run sim -- <id>` 가 정의 오류를 먼저 알려준다.
 3. `bots.ts` 에 게임을 플레이하는 봇 작성.
 4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이·썸네일 공통 계약) 한 줄과 그 게임만의 동작 계약을 작성.
@@ -38,9 +38,9 @@ games/<id>/
 - 프리팹 상속·자식: `"tank": { "extends": "enemy", "components": { "hp": { "v": 9 } } }` 처럼 이어받아 일부만 덮어쓴다 (components 는 필드별로 합침, 최대 2단계, 덤프의 `prefabs` 에 풀린 최종 값). `"children": [{ "prefab": "gun", "offset": { "x": 8, "y": 0 } }]` 은 부모와 함께 생성되어 빌트인 `parent` 컴포넌트를 받고, `followParent` 시스템(이동·충돌 뒤)이 부모 위치·facing 을 따라가게 하며 부모가 사라지면 함께 지운다.
 - 스키마: 필드 한눈에 보기는 `schema/game.schema.md`(자동 생성 요약). 각 game.json 첫 줄 `"$schema"` 로 에디터 자동완성 (`schema/` 는 생성물, 커밋 안 함). 타입(`types.ts`)을 바꾸면 `engine/sim/schema.ts` 도 고치고 `npm run schema`.
 - 입력: `actions` 하나로 키보드와 모바일 터치 패드가 함께 만들어진다 (left/right/up/down 은 방향 패드, 나머지는 버튼). `?touch=1` 로 데스크톱에서도 강제 표시. 액션마다 `keys`, `pad`(게임패드 A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStick*), `mouse`(left|middle|right). left/right/up/down 은 D-패드+왼쪽 스틱 자동. `"pointer": true` 면 마우스/터치 위치가 입력 토큰 `"@x,y"`(월드 좌표)로 들어와 `ctx.pointer` 가 된다 (`followPointer`). `__engine.step(n, ["steer", "@100,200"])` 처럼 테스트.
-- `sprites`: 문자 픽셀아트. `pixels` 의 각 문자는 `palette` 색, `.` 은 투명. 프리팹/타일의 `sprite` 로 참조하며 엔티티 `size` 로 확대된다. 왼쪽으로 움직이면 자동 좌우 반전.
+- `sprites`: 문자 픽셀아트(`pixels` 의 각 문자는 `palette` 색, `.` 은 투명) 또는 벡터(`size` 상자 + `shapes`: `{ "line": [x1,y1,x2,y2,...], "closed", "color", "width" }`·`{ "circle": [cx,cy,r], "color", "width"(있으면 고리) }`, 네온·와이어프레임용, `games/barrage`). 프리팹/타일의 `sprite` 로 참조하며 엔티티 `size`(`drawSize`) 로 확대된다. 왼쪽으로 움직이면 자동 좌우 반전.
 - `tilemap`: `rows` 문자열 그리드 + `legend`, 한 칸 `tileSize` px. 타일 속성 `solid`, `hazard`, `sprite`/`color`. `prefab` 이 있는 문자는 시작 시 그 칸 **중심**에 엔티티를 스폰하는 마커(코인, 플레이어 시작점 등, 엔티티 `pos` 는 중심). 열 수·줄 수 × `tileSize` = world 크기 (검증기가 확인). 칸과 크기가 다른 격자(작은 벽돌 등)는 타일맵 대신 프리팹을 `initial` 이나 게임 시스템으로 놓는다.
-- `view` + `camera.follow`: 화면이 월드보다 작으면 그 컴포넌트를 가진 엔티티를 따라 스크롤.
+- 화면 크기: `view`(없으면 `world`) 가 게임 좌표 크기다. 브라우저는 비율을 지키며 창에 꽉 차게 키우므로 작게 잡을 이유가 없다. 새 게임은 960×540(16:9, `npm run new` 기본) 정도로 넉넉히 잡고, 세로 게임은 540×960. `view` + `camera.follow`: 화면이 월드보다 작으면 그 컴포넌트를 가진 엔티티를 따라 스크롤.
 - `sounds` + `sfx`: 이벤트 타입 → 신스 효과음. 브라우저에서만 재생되고 시뮬레이션·해시에 영향 없음.
 - 물리: `gravity` → `platformerControl` → `moveAndCollide` 순서. 타일 충돌이 필요한 엔티티는 `move` 대신 `moveAndCollide` 로 움직인다.
 - `animations`: `{ frames: [스프라이트...], fps, loop? }`. 엔티티 `sprite` 에 스프라이트 대신 애니메이션 이름을 넣으면 재생된다. `animate` 시스템이 움직임(idle/run/jump/fall)에 따라 자동으로 바꾸고 엔티티 `facing`(-1|1) 으로 좌우 반전. 프레임은 `state.tick` 으로 정해지므로 결정론적.
@@ -49,6 +49,6 @@ games/<id>/
 - `particles` + `fx`: 이벤트 타입 → 파티클 버스트. 이벤트는 a 엔티티 위치(`x,y`)를 갖는다. 브라우저 전용, 시뮬레이션·해시와 무관.
 - `music` + `bgm`(게임/씬별): 음표 문자열 `"C4 E4 G4 - _"` (`-` 쉼표, `_` 늘임) 다성 루프. 브라우저 전용.
 - `save.vars`: 브라우저 localStorage 에 저장되어 다음 판 시작값이 된다(최고 기록 등, 게임 시스템이 `best = max(best, score)` 로 갱신). 시뮬레이션은 `createState(def, seed, saved)` 로 받고 리플레이에 `saved` 가 기록된다.
-- 연출(렌더 전용): `backdrop`(게임/씬별 하늘 그라데이션 `sky`, 시차 스크롤 `layers`, 흐르는 `stars`), `shake`(이벤트 → 화면 흔들림 px), `camera.lookahead`, 프리팹 `drawSize`(충돌 박스보다 큰 그림, 발 기준 정렬), HUD `icon`·`repeat`(하트 목숨), 빌트인 컴포넌트 `blink.ticks > 0` 이면 깜빡임. 카메라는 브라우저에서 부드럽게 따라간다.
+- 연출(렌더 전용): `backdrop`(게임/씬별 하늘 그라데이션 `sky`, 시차 스크롤 `layers`, 흐르는 `stars`), `shake`(이벤트 → 화면 흔들림 px), `camera.lookahead`, 프리팹 `drawSize`(충돌 박스보다 큰 그림, 발 기준 정렬), HUD `icon`·`repeat`(하트 목숨), 빌트인 컴포넌트 `blink.ticks > 0` 이면 깜빡임. 카메라는 브라우저에서 부드럽게 따라간다. 화면 후처리 `post`: `bloom`(밝은 부분 번짐 `strength`·`threshold`·`radius`), `vignette`, `scanlines`, `aberration`(색수차 px), `ripple`(이벤트 → 파문 세기 px) (`games/breakout`·`barrage`).
 - 플랫포머 조작감: `platformerControl` 의 `accel/decel/jumpCut` 과 내장 코요테 타임·점프 버퍼. 적은 `patrol` + `stomp`(밟기/피격), 무적은 `collide.skipIf` + `countdown`, 사망 연출은 유령 프리팹 + 게임 시스템(유령이 남아 있으면 패배를 미루고, 사라지면 `ctx.goto(ctx.state.scene)` 로 다시 시작). 승패도 게임 시스템이 `ctx.state.status` 로 정한다 (그 틱의 나머지 시스템은 돌지 않는다). 사라지는 엔티티 자리에 무언가를 만들려면 `ctx.destroy` 보다 먼저 `ctx.get` 으로 위치를 읽는다. 샘플 `games/platformer` 가 전부 사용한다 (규칙은 `systems.ts`).
 - 아트 품질: 스프라이트는 16x16 이상, 외곽선(어두운 색) + 2~3단 명암, 타일 32px 에 2배. 배경은 단색 대신 backdrop. 새 게임은 스크린샷으로 확인한다.

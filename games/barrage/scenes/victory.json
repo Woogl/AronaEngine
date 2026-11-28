@@ -5,9 +5,9 @@
   "result": "won",
   "bgm": "title",
   "hud": [
-    {"text":"BOSS DOWN!","x":240,"y":230,"align":"center","size":48,"color":"#ffd670"},
+    {"text":"BOSS DOWN!","x":240,"y":230,"align":"center","size":48,"color":"#ffe600"},
     {"text":"SCORE {score}","x":240,"y":280,"align":"center","size":24},
-    {"text":"BEST {best}","x":240,"y":312,"align":"center","size":16,"color":"#70d6ff"},
+    {"text":"BEST {best}","x":240,"y":312,"align":"center","size":16,"color":"#00f0ff"},
     {"text":"Space · A · 클릭으로 다시","x":240,"y":580,"align":"center","size":16}
   ]
 }
