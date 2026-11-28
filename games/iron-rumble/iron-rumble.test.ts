@@ -109,3 +109,21 @@ test("사격 자세: 쏜 직후 반동 그림, 위를 누르면 위로 겨눈 �
   assert.equal(hero(shootAt(["fire"])).sprite, p.shoot);
   assert.equal(hero(shootAt(["up"])).sprite, p.up);
 });
+
+test("숙이기: ↓ 를 누르면 멈춰서 몸이 낮아지고(발은 그대로) 숙인 그림, 떼면 원래 높이", () => {
+  const me = (st: State) => entities(st).find((e) => has(e, C.player))!;
+  const go = (n: number, keys: string[]) => runHeadless(def, systems, { seed: 1, maxTicks: n, policy: (s) => (s.scene !== "mission" ? ["jump"] : keys) }).final;
+  const stand = me(go(60, []));
+  const duck = me(go(60, ["down", "right"]));
+  const duckH = Number(def.systems.find((x) => x.use === "crouch")?.with?.duckHeight);
+  assert.equal(duck.collider.h, duckH);
+  assert.ok(Math.abs(duck.pos.y + duck.collider.h / 2 - (stand.pos.y + stand.collider.h / 2)) < 1e-6, "발 위치 그대로");
+  assert.equal(duck.vel.x, 0, "숙이면 멈춘다");
+  assert.equal(duck.sprite, def.systems.find((x) => x.use === "pose")!.with!.duck);
+});
+
+test("대각선 사격: ↑ 와 → 를 함께 누르고 쏘면 오른쪽 위 45° 로 나간다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 40, policy: (s) => (s.scene !== "mission" ? ["jump"] : s.tick % 2 ? ["up", "right", "fire"] : ["up", "right"]) });
+  const shots = entities(r.final).filter((e) => has(e, C.shot));
+  assert.ok(shots.length > 0 && shots.every((b) => b.vel.x > 0 && Math.abs(b.vel.x + b.vel.y) < 1e-6), "모두 오른쪽 위 45°");
+});
