@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "id": "tinpot",
+  "id": "iron-rumble",
   "title": "Iron Rumble: Run & Gun",
   "description": "우주 기지를 습격하는 런앤건. 녹색 병사와 돔 포탑을 뚫고(머리를 밟아도 된다) 끝에서 기다리는 거대 메카를 부숴라. 권총은 누를 때마다 한 발, 주황 상자는 기관총(탄약 150발), 하트는 목숨 +1. 그림: Open Gunner Starter Kit (Master484, opengameart.org/content/open-gunner-starter-kit, CC-BY 3.0 creativecommons.org/licenses/by/3.0) · Explosion Set 1 (Master484, CC0) — 배경 투명화·잘라내기·확대·색 조정해 씀.",
   "tickRate": 60,
