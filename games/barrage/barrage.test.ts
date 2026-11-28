@@ -2,10 +2,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fieldOf } from "../../engine/sim/components.ts";
-import { entitiesWith } from "../../engine/sim/ecs.ts";
+import { entities, entitiesWith } from "../../engine/sim/ecs.ts";
+import { scenario } from "../../engine/test/scenario.ts";
+import { has } from "../../engine/sim/components.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
 import { baseline, gameContract } from "../../engine/test/contract.ts";
-import { C, F, V } from "./components.gen.ts";
+import { C, F, V, vars } from "./components.gen.ts";
 import * as game from "./index.ts";
 import type { State } from "../../engine/sim/types.ts";
 
@@ -52,4 +54,50 @@ test("보스 단계: 피해가 쌓일수록 패턴이 늘어 탄이 많아진다
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy });
   assert.equal(r.events.filter((e) => e.type === "fsm").length, 2, "단계는 두 번 바뀐다");
   for (let i = 1; i < counts.length; i++) assert.ok(counts[i - 1] < counts[i], `단계별 최대 탄 ${counts.join(" / ")}`);
+});
+
+test("정밀 이동: Shift 를 누르는 동안 느리게 움직이고 판정 점이 보인다", () => {
+  const start = scenario(game).hold("start", 25).hold([], 5);
+  const fast = start.fork().hold("right", 20).state, slow = start.fork().hold(["right", "focus"], 20).state;
+  const player = (s: State) => entitiesWith(s, C.player)[0];
+  const dot = (s: State) => entitiesWith(s, C.hitbox)[0];
+  const x0 = player(start.state).pos.x;
+  const dFast = player(fast).pos.x - x0, dSlow = player(slow).pos.x - x0;
+  assert.ok(dSlow > 0 && dSlow < dFast * 0.6, `보통 ${dFast}px, 정밀 ${dSlow}px`);
+  assert.equal(fieldOf(dot(slow).components, F.look.alpha), 1);
+  assert.equal(fieldOf(dot(fast).components, F.look.alpha), 0);
+  assert.deepEqual(dot(slow).pos, player(slow).pos, "판정 점은 기체 가운데");
+});
+
+test("스치기: 적 탄이 가까이 지나가면 탄마다 한 번 점수가 오른다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.dodger });
+  const grazed = new Set(r.events.filter((e) => e.type === "graze").map((e) => e.b));
+  assert.ok(grazed.size > 0, "스친 탄이 없다");
+  assert.equal(vars(r.final).graze, grazed.size, "같은 탄은 한 번만");
+});
+
+test("단계 전환: 보스 단계가 올라가는 틱에 적 탄이 모두 사라지고 단계 이름이 뜬다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.dodger });
+  const ticks = r.events.filter((e) => e.type === "fsm").map((e) => e.tick);
+  assert.equal(ticks.length, 2);
+  for (const t of ticks) {
+    const at = runHeadless(def, systems, { seed: 1, maxTicks: t + 1, policy: bots.dodger });
+    assert.equal(bulletCount(at.final), 0, `${t} 틱에 탄이 남았다`);
+    assert.ok(entities(at.final).some((e) => has(e, "label") && e.components.label.text !== ""), "단계 이름이 없다");
+  }
+});
+
+test("격파: 보스 피해가 다 차면 보스가 잔해가 되어 폭발하고, 잠시 뒤 승리한다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.dodger });
+  assert.equal(r.status, "won");
+  const defeat = r.events.find((e) => e.type === "defeat");
+  assert.ok(defeat, "격파 이벤트가 없다");
+  const blasts = r.events.filter((e) => e.type === "blast" && e.tick > defeat.tick);
+  assert.ok(blasts.length >= 5, `폭발 ${blasts.length}번`);
+  const wait = Number(def.systems.find((x) => x.use === "rules")?.with?.defeatTicks);
+  assert.ok(r.final.tick - defeat.tick >= wait - 1, "격파 뒤 바로 끝나지 않는다");
+  const mid = runHeadless(def, systems, { seed: 1, maxTicks: defeat.tick + 30, policy: bots.dodger });
+  assert.equal(entitiesWith(mid.final, C.boss).length, 0, "보스는 사라졌다");
+  assert.equal(entitiesWith(mid.final, C.wreck).length, 1, "잔해가 있다");
+  assert.equal(bulletCount(mid.final), 0, "격파 뒤 탄이 없다");
 });

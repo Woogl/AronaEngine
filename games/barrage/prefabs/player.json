@@ -2,5 +2,6 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"player":{},"blink":{}},
   "collider": {"shape":"circle","w":6,"h":6},
-  "sprite": "ship_fly"
+  "sprite": "ship_fly",
+  "children": [{"prefab":"hitbox","offset":{"x":0,"y":0}},{"prefab":"grazer","offset":{"x":0,"y":0}}]
 }

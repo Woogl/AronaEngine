@@ -12,9 +12,10 @@
     "up": {"keys":["ArrowUp","w"]},
     "down": {"keys":["ArrowDown","s"]},
     "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]},
-    "steer": {"keys":[],"mouse":["left"]}
+    "steer": {"keys":[],"mouse":["left"]},
+    "focus": {"keys":["Shift"],"pad":["B","RB"],"label":"정밀"}
   },
-  "vars": {"score":0,"lives":3,"damage":0,"best":0},
+  "vars": {"score":0,"lives":3,"damage":0,"best":0,"graze":0,"bossHp":400,"bossMax":400,"phase":0,"defeat":0},
   "save": {"vars":["best"]},
   "startScene": "title",
   "backdrop": {
@@ -58,11 +59,12 @@
     "boss_spin_big": {"frames":["boss1_big","boss2_big","boss3_big","boss4_big"],"frameMs":100},
     "ship_fly_big": {"frames":["ship1_big","ship2_big"],"frameMs":83}
   },
-  "components": {"player":{},"boss":{},"shot":{},"bullet":{}},
+  "components": {"player":{},"boss":{},"shot":{},"bullet":{"grazed":0},"hitbox":{},"grazer":{},"wreck":{}},
   "initial": [{"prefab":"player","pos":{"x":240,"y":560}},{"prefab":"boss","pos":{"x":240,"y":110}}],
   "systems": [
     {"use":"inputMove","with":{"tag":"player","speed":240}},
     {"use":"followPointer","with":{"tag":"player","speed":300,"action":"steer"}},
+    {"use":"preciseMove","with":{"tag":"player","action":"focus","factor":0.45,"dot":"hitbox"}},
     {"use":"sway","with":{"tag":"boss","amplitude":150,"periodTicks":420}},
     {
       "use": "shoot",
@@ -126,13 +128,33 @@
     },
     {"use":"move"},
     {"use":"clampToWorld","with":{"tag":"player"}},
+    {"use":"followParent"},
     {"use":"outside","with":{"tag":["bullet","shot"],"margin":16,"destroy":true}},
     {"use":"overlap","with":{"a":"shot","b":"boss","event":"strike"}},
     {"use":"overlap","with":{"a":"player","b":"bullet","event":"hit"}},
+    {"use":"overlap","with":{"a":"grazer","b":"bullet","event":"graze"}},
     {"use":"hurt","with":{"on":"hit","invulnTicks":120,"event":"hurt"}},
-    {"use":"rules","with":{"strikeDamage":1,"strikeScore":10,"hitLives":1,"winDamage":400}},
     {"use":"phases","with":{"tag":"boss","var":"damage","states":["phase1","phase2","phase3"],"at":[120,260]}},
-    {"use":"countdown","with":{"field":"blink.ticks"}}
+    {
+      "use": "rules",
+      "with": {
+        "strikeDamage": 1,
+        "strikeScore": 10,
+        "grazeScore": 2,
+        "hitLives": 1,
+        "winDamage": 400,
+        "phaseStates": ["phase1","phase2","phase3"],
+        "phaseNames": ["","PHASE 2","FINAL PHASE"],
+        "banner": "banner",
+        "wreck": "wreck",
+        "defeatTicks": 150,
+        "blastEvery": 12,
+        "blastEvent": "blast",
+        "defeatEvent": "defeat"
+      }
+    },
+    {"use":"countdown","with":{"field":"blink.ticks"}},
+    {"use":"countdown","with":{"tag":"lifespan","field":"lifespan.ticks","destroyAtZero":true}}
   ],
   "particles": {
     "burst": {
@@ -143,20 +165,37 @@
       "colors": ["#00f0ff","#ff2bd6","#ffe600","#ffffff"],
       "blend": "add"
     },
+    "boom": {
+      "count": 40,
+      "speed": [60,280],
+      "lifespan": 0.7,
+      "size": 4,
+      "colors": ["#ffe600","#ff2bd6","#ffffff"],
+      "blend": "add"
+    },
+    "glint": {"count":2,"speed":[30,80],"lifespan":0.18,"size":2,"colors":["#ffffff","#00f0ff"],"blend":"add"},
     "spark": {"count":4,"speed":[60,160],"lifespan":0.22,"size":2,"colors":["#00f0ff","#ffffff"],"blend":"add"}
   },
-  "fx": {"hurt":"burst","strike":"spark"},
-  "shake": {"hurt":10},
+  "fx": {"hurt":"burst","strike":"spark","graze":"glint","blast":"boom","defeat":"burst"},
+  "shake": {"hurt":10,"blast":5,"defeat":16},
   "sounds": {
     "hit": {"wave":"square","freq":640,"freqEnd":60,"duration":0.32,"volume":0.16},
     "tick": {"wave":"sine","freq":2200,"freqEnd":1700,"duration":0.025,"volume":0.04},
+    "graze": {"wave":"triangle","freq":3200,"freqEnd":2600,"duration":0.03,"volume":0.03},
+    "blast": {"wave":"sawtooth","freq":180,"freqEnd":30,"duration":0.4,"volume":0.18},
     "start": {"wave":"sawtooth","freq":220,"freqEnd":880,"duration":0.25,"volume":0.12}
   },
-  "sfx": {"hurt":"hit","strike":"tick","scene":"start"},
+  "sfx": {"hurt":"hit","strike":"tick","graze":"graze","blast":"blast","defeat":"blast","scene":"start"},
   "hud": [
     {"icon":"heart","repeat":"lives","x":12,"y":30,"size":18},
     {"text":"{score}","x":240,"y":32,"align":"center","size":24},
-    {"text":"BOSS {damage}/400","x":468,"y":30,"align":"right","size":14,"color":"#ff2bd6"}
+    {"text":"GRAZE {graze}","x":468,"y":30,"align":"right","size":13,"color":"#00f0ff"},
+    {"bar":{"value":"bossHp","max":"bossMax","w":300,"h":4,"back":"#1a0628"},"x":90,"y":48,"color":"#b0207f"}
   ],
-  "post": {"bloom":{"strength":1.6,"threshold":0.3,"radius":12},"vignette":0.5,"aberration":1.2,"ripple":{"hurt":14}}
+  "post": {
+    "bloom": {"strength":1.6,"threshold":0.3,"radius":12},
+    "vignette": 0.5,
+    "aberration": 1.2,
+    "ripple": {"hurt":14,"defeat":40}
+  }
 }
