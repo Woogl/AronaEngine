@@ -103,3 +103,18 @@ test("lob: 중력 lob 으로 대상 거리에 떨어지는 속도로 던진다 (
   }
   assert.ok(vx(160).vel.x < vx(300).vel.x);
 });
+
+test("lineOfSight: aimAt 사이를 solid 타일이 가리면 쏘지 않는다", () => {
+  const sight = (wallCol: number) => {
+    const def = world([{ use: "shoot", with: { ...base, everyTicks: 10, aimAt: "hero", lineOfSight: true } }]);
+    const row = Array.from({ length: 16 }, (_, i) => (i === wallCol ? "#" : ".")).join("");
+    def.tilemap = { tileSize: 50, legend: { "#": { solid: true } }, rows: Array(8).fill(row) };
+    assert.deepEqual(validateDef(def, systems), []);
+    return bullets(run(def, idle(1))).length;
+  };
+  // 총 x 100, 대상 x 300, 칸 50px
+  assert.equal(sight(1), 1, "벽이 총 뒤(x 50~100)면 쏜다");
+  assert.equal(sight(3), 0, "사이(x 150~200)에 벽이 있으면 쏘지 않는다");
+  assert.equal(sight(4), 0, "사이(x 200~250)에 벽이 있으면 쏘지 않는다");
+  assert.equal(sight(10), 1, "벽이 대상 너머면 쏜다");
+});
