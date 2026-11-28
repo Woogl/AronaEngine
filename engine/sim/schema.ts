@@ -27,11 +27,11 @@ const backdrop = obj({
   ),
   stars: obj({ count: num, colors: arr(str), speed: num, size: num }, ["count", "colors"]),
 });
-const initial = arr(obj({ prefab: str, pos: vec }, ["prefab", "pos"]));
+const initial = arr(obj({ prefab: str, pos: vec, vel: { ...vec, description: "프리팹 vel 을 덮어씀" }, facing: { enum: [-1, 1], description: "프리팹 facing 을 덮어씀" } }, ["prefab", "pos"]));
 const tilemap = obj(
   {
     tileSize: num,
-    legend: map(obj({ solid: bool, slope: { enum: ["up", "down"], description: "45° 경사: up 은 오른쪽으로 갈수록 올라감, down 은 내려감" }, hazard: bool, color: str, sprite: str, prefab: str })),
+    legend: map(obj({ solid: bool, slope: { enum: ["up", "down"], description: "45° 경사: up 은 오른쪽으로 갈수록 올라감, down 은 내려감" }, hazard: bool, color: str, sprite: str, prefab: str, tags: { ...arr(str), description: "게임 규칙이 tileAt 으로 읽는 표시 (엔진은 안 씀)" } })),
     rows: arr(str),
   },
   ["tileSize", "legend", "rows"],
@@ -45,7 +45,23 @@ const systemsSchema = (registry: SystemRegistry) => arr({
   })),
 });
 const hud = arr(
-  obj({ text: str, x: num, y: num, align: { enum: ["left", "center", "right"] }, size: num, color: str, icon: str, repeat: { ...str, description: "이 변수 값만큼 icon 반복" } }, ["text", "x", "y"]),
+  obj(
+    {
+      text: { ...str, description: "\"{score}\" 같은 vars 템플릿. text·repeat·bar 중 하나" },
+      x: num,
+      y: num,
+      align: { enum: ["left", "center", "right"] },
+      size: num,
+      color: str,
+      icon: str,
+      repeat: { ...str, description: "이 변수 값만큼 icon 반복" },
+      bar: {
+        ...obj({ value: str, max: str, w: num, h: num, back: str }, ["value", "max", "w", "h"]),
+        description: "막대: x,y 왼쪽 위, 너비 w 중 vars[value]/vars[max] 만큼 color 로 채움 (back: 빈 부분 색)",
+      },
+    },
+    ["x", "y"],
+  ),
 );
 
 /** game.json 스키마. registry = 쓸 수 있는 시스템 (빌트인 + 기능 모듈. tools/schema.ts 가 모듈을 모아 넘긴다) */
@@ -120,6 +136,7 @@ export function gameSchema(registry: SystemRegistry): S {
             sprite: str,
             drawSize: { ...vec, description: "그림 크기 (충돌 박스 size 보다 크게 그릴 때)" },
             facing: { enum: [-1, 1], description: "바라보는 방향 (없으면 vel.x 로 좌우 반전)" },
+            z: { ...num, description: "그리는 순서: 클수록 위 (기본 0, 같으면 생성 순)" },
           }),
         ),
         initial,

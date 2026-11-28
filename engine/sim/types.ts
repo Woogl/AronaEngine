@@ -43,14 +43,17 @@ export interface PrefabDef {
   /** 함께 생성되는 자식들. 자식은 빌트인 parent 컴포넌트를 받고 followParent 가 부모를 따라가게 한다 */
   children?: { prefab: string; offset?: Vec; flip?: boolean }[];
   components?: Record<string, Component>;
-  pos?: Vec;
-  vel?: Vec;
-  size?: Vec;
+  /** 벡터는 축별로: 안 적은 축은 extends 부모 값, 없으면 기본값 (pos·vel 0, size 16) */
+  pos?: Partial<Vec>;
+  vel?: Partial<Vec>;
+  size?: Partial<Vec>;
   shape?: "rect" | "circle";
   color?: string;
   sprite?: string;
-  drawSize?: Vec;
+  drawSize?: Partial<Vec>;
   facing?: number;
+  /** 그리는 순서: 클수록 위에 그린다 (기본 0, 같으면 테이블 순서). 그리기 전용 (시뮬레이션·해시와 무관) */
+  z?: number;
 }
 
 export type Status = "playing" | "won" | "lost";
@@ -79,6 +82,7 @@ export interface State {
   /** ECS 저장소 (아키타입 테이블 + 열 배열). 읽을 때는 ecs.ts 의 entities()/dumpState() */
   ecs: EcsStore;
   events: GameEvent[]; // 이번 틱에 발생한 이벤트
+  held: string[]; // 지난 틱에 눌려 있던 액션 (이름 순). ctx.pressed·released 를 계산한다
 }
 
 export interface SystemRef {
@@ -87,14 +91,16 @@ export interface SystemRef {
 }
 
 export interface HudItem {
-  text: string; // "{score}" 같은 vars 템플릿
+  text?: string; // "{score}" 같은 vars 템플릿. text·repeat·bar 중 하나
   x: number;
   y: number;
   align?: "left" | "center" | "right";
   size?: number; // 글자 크기 px, 기본 16
   color?: string; // 기본 #fff
   icon?: string; // 글자 앞에 그릴 스프라이트 (글자 크기에 맞춤)
-  repeat?: string; // 이 vars 값만큼 icon 을 반복해서 그림 (하트 목숨 등). text 는 무시
+  repeat?: string; // 이 vars 값만큼 icon 을 반복해서 그림 (하트 목숨 등)
+  /** 막대 (남은 시간·체력): x,y 가 왼쪽 위, 너비 w 중 vars[value]/vars[max] 만큼 color 로 채움. back: 빈 부분 색 (없으면 안 그림) */
+  bar?: { value: string; max: string; w: number; h: number; back?: string };
 }
 
 /** 배경 (렌더 전용). 하늘 그라데이션 + 시차(parallax) 스크롤 레이어 + 별 */
@@ -185,7 +191,7 @@ export interface GameDef {
   /** 게임 전용 컴포넌트 선언: 이름 → { 필드: 기본값 }. 값의 타입이 필드 타입이다. {} 는 태그 */
   components?: Record<string, Component>;
   prefabs: Record<string, PrefabDef>;
-  initial: { prefab: string; pos: Vec }[];
+  initial: { prefab: string; pos: Vec; vel?: Partial<Vec>; facing?: number }[]; // vel·facing 은 프리팹 값을 덮어씀
   systems: SystemRef[]; // 매 틱 이 순서대로 실행
   hud?: HudItem[];
   /** 캔버스(화면) 크기. 없으면 world 크기. world 보다 작으면 camera 로 스크롤 */
@@ -258,6 +264,7 @@ export interface TileDef {
   color?: string;
   sprite?: string;
   prefab?: string; // 스폰 마커: 시작 시 이 칸 중앙에 프리팹 스폰, 타일 자체는 빈 칸
+  tags?: string[]; // 게임 규칙이 tileAt 으로 읽는 표시 (예: "water", "goal"). 엔진은 쓰지 않는다
 }
 
 /** rows 의 각 문자가 legend 의 타일. " " 과 "." 은 빈 칸 */
@@ -295,7 +302,9 @@ export interface Ctx {
   def: GameDef;
   /** 이번 판의 전역 데이터 (State 의 tick·scene·sceneTick·vars·status·events 등, 순수 데이터라 스냅샷·리플레이·해시 그대로). ecs 저장소는 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만 */
   game: Omit<State, "ecs">;
-  input: ReadonlySet<string>; // 이번 틱에 눌린 액션 이름
+  input: ReadonlySet<string>; // 이번 틱에 눌려 있는 액션 이름 (누르고 있으면 매 틱)
+  pressed: ReadonlySet<string>; // 이번 틱에 새로 눌린 액션 (지난 틱엔 안 눌림). 누르고 있어도 한 번 (한 칸 이동·메뉴 선택)
+  released: ReadonlySet<string>; // 이번 틱에 뗀 액션 (지난 틱엔 눌림)
   pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 는 화면 좌표, 이번 틱 시작의 state.camera 를 더한다)
   rng: Rng;
   dt: number;

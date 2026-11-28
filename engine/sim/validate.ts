@@ -291,7 +291,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
     if (d.camera) nd(hasComponent(d.camera.follow), `camera.follow: 어떤 프리팹에도 없는 컴포넌트 "${d.camera.follow}"`);
     for (const h of d.hud ?? []) {
-      for (const m of h.text.matchAll(/\{(\w+)\}/g)) nd(m[1] in d.vars, `hud: 없는 변수 {${m[1]}}`);
+      nd([h.text, h.repeat, h.bar].filter((x) => x !== undefined).length === 1, "hud: text·repeat·bar 중 하나만");
+      for (const m of (h.text ?? "").matchAll(/\{(\w+)\}/g)) nd(m[1] in d.vars, `hud: 없는 변수 {${m[1]}}`);
+      if (h.bar) for (const k of [h.bar.value, h.bar.max]) nd(k in d.vars, `hud: bar 에 없는 변수 "${k}"`);
       if (h.icon) nd(sprites.has(h.icon), `hud: 없는 스프라이트 icon "${h.icon}"`);
       if (h.repeat) nd(h.repeat in d.vars && h.icon, `hud: repeat 는 vars 변수와 icon 필요 ("${h.repeat}")`);
     }

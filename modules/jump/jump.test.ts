@@ -98,7 +98,7 @@ test("전용 컴포넌트 jumper: 조립(withSystemComponents)이 넣고, 없거
   assert.match(validateDef(raw, systems).join("\n"), /jump 의 전용 컴포넌트 components\.jumper 가 없거나 다르다/);
   const { def, errors } = withSystemComponents(raw, systems);
   assert.deepEqual(errors, []);
-  assert.deepEqual(def.components?.jumper, { coyote: 0, jumpBuf: 0, held: false });
+  assert.deepEqual(def.components?.jumper, { coyote: 0, jumpBuf: 0 });
   assert.deepEqual(validateDef(def, systems), []);
   assert.match(withSystemComponents(def, systems).errors.join("\n"), /components\.jumper: 시스템 jump 의 전용 컴포넌트다/);
 });
