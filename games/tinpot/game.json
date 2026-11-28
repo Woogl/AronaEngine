@@ -321,8 +321,8 @@
     {"use":"bossPhase","with":{"tag":"boss","phase2Hp":35,"phase3Hp":15,"guns":"bossgun"}},
     {"use":"countdown","with":{"field":["blink.ticks","kick.ticks"]}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
-    {"use":"despawnOutside","with":{"tag":"bullet","margin":16}},
-    {"use":"despawnOutside","with":{"tag":"shot","margin":16,"bounds":"view"}}
+    {"use":"outside","with":{"tag":"bullet","margin":16,"destroy":true}},
+    {"use":"outside","with":{"tag":"shot","margin":16,"bounds":"view","destroy":true}}
   ],
   "particles": {
     "spark": {"count":5,"speed":[40,140],"lifespan":0.2,"size":2,"colors":["#ffe066","#ffffff"]},

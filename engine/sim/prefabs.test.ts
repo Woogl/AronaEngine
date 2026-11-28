@@ -70,7 +70,7 @@ test("followParent: 부모를 따라 움직이고, facing 이 -1 이면 오프�
   assert.equal(gun.pos.x, ship.pos.x - 8);
   assert.equal(gun.facing, -1);
   // 부모 삭제 → 자식도 삭제 (orphan 기본 destroy)
-  const kill = def({ systems: [{ use: "despawnOutside", with: { tag: "ship", margin: -100 } }, { use: "followParent" }] });
+  const kill = def({ systems: [{ use: "outside", with: { tag: "ship", margin: -100, destroy: true } }, { use: "followParent" }] });
   s = step(kill, builtinSystems, createState(kill, 1), []);
   assert.equal(entities(s).length, 0);
 });
