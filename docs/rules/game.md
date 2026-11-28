@@ -10,7 +10,7 @@ games/<id>/
   main.ts        필수. 브라우저 진입점: boot(def, systems)
   bots.ts        필수. 봇 하나 이상
   <id>.test.ts   필수. gameContract + 게임별 계약
-  systems.ts     선택. 게임 전용 시스템만 (빌트인·모듈은 넣지 않는다. 조립이 systems.gen.ts 에서 합친다)
+  systems.ts     선택. 게임 전용 시스템만
   thumbnail.png  선택. game.json 에 "thumbnail": { "image": "thumbnail.png" } 로 선언했을 때만
   prefabs/ scenes/ sprites/ components/ animations/ sounds/ music/ particles/ dialogues/
                  선택. <이름>.json 하나에 항목 하나 (예: prefabs/enemy.json = 프리팹 "enemy"). 첫 줄
@@ -35,7 +35,7 @@ games/<id>/
 
 ## 레시피
 - **게임에 컴포넌트:** game.json `components` 에 `{ 필드: 기본값 }` → 프리팹 `components` 에 붙임 → 시스템 `tag`·`"이름.필드"` 로 사용 → `npm run sim -- <id>` (검증기가 오타를 잡는다).
-- **기능 모듈 켜기·끄기:** `schema/systems.md` "기능 모듈" 절의 시스템(조작·순찰·밟기·스폰 등)은 빌트인과 똑같이 game.json `systems` 에 `{ "use": "patrol", "with": {...} }` 를 적으면 켜지고 지우면 꺼진다. 코드는 고치지 않는다: `npm run assemble` 이 쓰는 모듈만 import 하는 `games/<id>/systems.gen.ts`(생성물, index.ts·main.ts 가 읽는다)를 만들어 쓰지 않는 모듈은 번들에 들어가지 않는다. 게임 코드는 모듈을 import 하지 않는다 (`npm run deps`).
-- **게임 전용 시스템:** `games/<id>/systems.ts` 에 `system(shape, 설명, run)` → `export const systems: SystemRegistry = { 이름 }` (게임 시스템만, 이름이 빌트인·모듈과 겹치면 `npm run deps` 가 막는다) → game.json `systems` 의 맞는 순서에 `{ "use", "with" }` → 게임 계약 테스트. 시스템 작성 규칙은 [code.md](code.md).
+- **기능 모듈 켜기·끄기:** 빌트인처럼 game.json `systems` 에 `{ "use": "patrol", "with": {...} }` 를 적으면 켜지고 지우면 꺼진다. 코드는 고치지 않는다 (조립이 쓰는 모듈만 `systems.gen.ts` 에 넣는다).
+- **게임 전용 시스템:** `games/<id>/systems.ts` 에 `system(shape, 설명, run)` → `export const systems: SystemRegistry = { 이름 }` (게임 시스템만) → game.json `systems` 의 맞는 순서에 `{ "use", "with" }` → 게임 계약 테스트. 시스템 작성 규칙은 [code.md](code.md).
 
 game.json 의 2D 기능(컴포넌트·프리팹·입력·타일맵·카메라·물리)은 [game-2d.md](game-2d.md), 그림·연출은 [game-art.md](game-art.md), 씬·씬 겹치기는 [game-flow.md](game-flow.md).
