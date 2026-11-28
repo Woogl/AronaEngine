@@ -252,7 +252,14 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
         return id;
       }),
     destroy: (id) => {
-      if (alive(id)) dead.add(id);
+      if (!alive(id)) return;
+      dead.add(id);
+      // 자식(parent.id 가 이 번호)도 함께: 다음 틱까지 남아 한 번 더 움직이거나 쏘지 않게. 손자는 재귀로
+      for (const t of store.tables) {
+        const pid = numCol(t, "parent.id");
+        if (pid) for (let r = 0; r < t.ids.length; r++) if (pid[r] === id) ctx.destroy(t.ids[r]);
+      }
+      for (const [kid, init] of pending) if (init.components.parent?.id === id) ctx.destroy(kid);
     },
     emit: (type, a = 0, b = 0) => {
       const at = locate(a);

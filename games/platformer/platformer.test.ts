@@ -5,7 +5,7 @@ import { gameContract } from "../../engine/test/contract.ts";
 import { scenario } from "../../engine/test/scenario.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
 import { entities } from "../../engine/sim/ecs.ts";
-import type { Entity, State } from "../../engine/sim/types.ts";
+import type { Entity, FrameAnimDef, State } from "../../engine/sim/types.ts";
 import * as game from "./index.ts";
 import { vars } from "./components.gen.ts";
 
@@ -270,8 +270,8 @@ test("6스테이지 카메라 줌: 땅에서는 가깝게, 뛰어오르면 넓�
 });
 
 test("그림: 주인공은 Aseprite 에서 가져온 애니메이션, 사막 먼 배경은 가져온 PNG 다", () => {
-  assert.deepEqual(def.animations?.hero_run?.frames, ["hero_2", "hero_3", "hero_4", "hero_5"]);
-  assert.deepEqual(def.animations?.hero_idle?.frameMs, [1500, 250]);
+  assert.deepEqual((def.animations?.hero_run as FrameAnimDef | undefined)?.frames, ["hero_2", "hero_3", "hero_4", "hero_5"]);
+  assert.deepEqual((def.animations?.hero_idle as FrameAnimDef | undefined)?.frameMs, [1500, 250]);
   assert.deepEqual(def.sprites?.hero_0, { image: "hero", frame: [0, 0, 32, 32] });
   assert.deepEqual(def.sprites?.mesa, { image: "mesa", frame: [0, 0, 256, 96] });
   assert.deepEqual(Object.keys(def.images ?? {}).sort(), ["dunes", "hero", "mesa"]);

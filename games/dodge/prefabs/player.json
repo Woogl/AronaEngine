@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"player":{},"blink":{}},
-  "collider": {"w":22,"h":24},
-  "sprite": "ship_fly"
-}
