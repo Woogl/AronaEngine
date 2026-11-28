@@ -164,8 +164,7 @@
     {"use":"inputMove","with":{"tag":"player","speed":200,"axes":"x","accel":1600,"decel":2400,"airControl":0.65}},
     {"use":"jump","with":{"tag":"player","jump":610,"jumpCut":0.45,"jumpEvent":"jump"}},
     {"use":"patrol","with":{"tag":"enemy","speed":45}},
-    {"use":"gravity","with":{"tag":"player","g":1500,"maxFall":760}},
-    {"use":"gravity","with":{"tag":"enemy","g":1500,"maxFall":760}},
+    {"use":"gravity","with":{"tag":["player","enemy"],"g":1500,"maxFall":760}},
     {"use":"gravity","with":{"tag":"ghost","g":1500}},
     {"use":"moveAndCollide","with":{"tag":"player","hazardEvent":"spiked","fallEvent":"fell","landEvent":"land"}},
     {"use":"moveAndCollide","with":{"tag":"enemy"}},
@@ -178,7 +177,7 @@
     {"use":"overlap","with":{"a":"player","b":"coin","event":"pickup"}},
     {"use":"overlap","with":{"a":"player","b":"goal","event":"goal"}},
     {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
-    {"use":"countdown","with":{"tag":"squash","field":"life.ticks","destroyAtZero":true}},
+    {"use":"countdown","with":{"field":"life.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"respawn"}},
     {"use":"stage","with":{"ghost":"ghost","timeEvery":60,"timeStep":1}}
   ],
