@@ -12,7 +12,7 @@ import * as spawner from "../../modules/spawner/index.ts";
 import * as shoot from "../../modules/shoot/index.ts";
 import * as stomp from "../../modules/stomp/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
-import { C, E, F, V } from "./components.gen.ts";
+import { C, E, F, V, vars } from "./components.gen.ts";
 
 /** 보스에 달린 포의 상태: 단계(fsm.state)는 phases 모듈이 보스에게 정하고, 포는 부모(parent.id) 보스의 상태를 따라간다 */
 const gunPhase = system(
@@ -65,7 +65,7 @@ const rules = system(
   },
   "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hurt: lives-1·맞힌 적 탄 삭제, lives 0 이면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / heal: lives+1 (maxLives 까지) / best=max(best,score)",
   (ctx, p) => {
-    const v = ctx.game.vars;
+    const v = vars(ctx.game);
     const damage = (id: number | undefined, d: number) => {
       if (id === undefined || !ctx.alive(id)) return;
       const l = ctx.locate(id);

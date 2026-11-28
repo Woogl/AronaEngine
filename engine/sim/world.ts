@@ -7,7 +7,7 @@ import { followCamera, screenToWorld } from "./camera.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { widgetSpawns } from "./kit.ts";
-import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vec } from "./types.ts";
+import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
 
@@ -40,7 +40,7 @@ export function sceneBgm(def: GameDef, state: Pick<State, "scene" | "below">): s
 }
 
 /** saved: 저장된 vars (def.save.vars 에 있는 것만 적용). 리플레이에도 함께 기록된다 */
-export function createState(def: GameDef, seed: number, saved: Record<string, number> = {}): State {
+export function createState(def: GameDef, seed: number, saved: Vars = {}): State {
   const state: State = {
     tick: 0,
     scene: def.startScene ?? "",
@@ -57,7 +57,7 @@ export function createState(def: GameDef, seed: number, saved: Record<string, nu
     held: [],
     touching: {},
   };
-  for (const k of def.save?.vars ?? []) if (typeof saved[k] === "number") state.vars[k] = saved[k];
+  for (const k of def.save?.vars ?? []) if (Object.hasOwn(saved, k) && typeof saved[k] === typeof def.vars[k]) state.vars[k] = saved[k]; // 같은 타입만 (옛 저장 값이 숫자였던 변수 등은 버린다)
   enterScene(def, state, state.scene);
   return state;
 }

@@ -42,6 +42,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(!name.startsWith("@"), `actions.${name}: "@" 로 시작하는 이름은 포인터 입력용으로 예약됨`);
     for (const m of a.mouse ?? []) need(["left", "middle", "right"].includes(m), `actions.${name}.mouse: left|middle|right 중 하나 ("${m}")`);
     for (const b of a.pad ?? []) need(PAD_BUTTONS.has(b), `actions.${name}.pad: 없는 버튼 "${b}" (가능: ${[...PAD_BUTTONS].join(" ")})`);
+    need(a.label === undefined || (typeof a.label === "string" && a.label !== ""), `actions.${name}.label: 비어 있지 않은 글`);
   }
   // 스프라이트 / 애니메이션
   const whole = (n: unknown) => typeof n === "number" && Number.isInteger(n);
@@ -220,7 +221,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(Array.isArray(langs) && langs.length > 0 && new Set(langs).size === langs.length && langs.every((l) => typeof l === "string" && l.trim() !== ""), "locale.langs: 서로 다른 언어 코드가 하나 이상 필요");
     const lv = def.locale.var;
     need(typeof lv === "string" && Object.hasOwn(def.vars, lv), `locale.var: vars 에 없는 변수 "${lv}"`);
-    if (typeof lv === "string" && Object.hasOwn(def.vars, lv)) need(Number.isInteger(def.vars[lv]) && def.vars[lv] >= 0 && def.vars[lv] < (langs?.length ?? 0), `locale.var: vars.${lv} 의 값은 langs 의 번호 (0..${(langs?.length ?? 1) - 1})`);
+    if (typeof lv === "string" && Object.hasOwn(def.vars, lv)) need(typeof def.vars[lv] === "string" && langs?.includes(String(def.vars[lv])), `locale.var: vars.${lv} 의 값은 langs 의 언어 코드 (${langs?.join("·")}) ("${def.vars[lv]}")`);
     for (const [name, sc] of Object.entries(def.scenes ?? {})) need(!(typeof lv === "string" && sc?.vars && Object.hasOwn(sc.vars, lv)), `scenes.${name}.vars: 언어 변수 "${lv}" 는 씬이 덮어쓰지 않는다 (고른 언어가 사라진다)`);
     for (const [k, texts] of Object.entries(table ?? {})) {
       strings.add(k);
@@ -248,6 +249,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   for (const e of uiErrs) need(false, e);
   for (const [k, part] of Object.entries(uiErrs.length ? {} : (def.ui ?? {})))
     for (const [f, v] of Object.entries(part ?? {})) if (typeof v === "number") need(v > 0 || (f === "gap" && v === 0), `ui.${k}.${f}: 양수 필요 (${v})`);
+  for (const [name, act] of Object.entries(def.actions ?? {})) if (typeof act.label === "string") textRefs(need, `actions.${name}.label`, act.label, def.vars);
   need(def.dialogues === undefined || isPlain(def.dialogues), "dialogues: { 이름: { lines } } 객체여야 함");
   for (const [name, d] of Object.entries(isPlain(def.dialogues) ? (def.dialogues ?? {}) : {})) {
     const lines = d?.lines;
@@ -279,9 +281,18 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   if (def.volume !== undefined) {
     const vol = def.volume, own = typeof vol === "string" && Object.hasOwn(def.vars, vol);
     need(own, `volume: vars 에 없는 변수 "${vol}" (소리 크기 0~100 을 담은 변수 이름을 적는다)`);
-    if (own) need(def.vars[vol] >= 0 && def.vars[vol] <= 100, `volume: vars.${vol} 의 값은 0~100 (${def.vars[vol]})`);
+    if (own) need(typeof def.vars[vol] === "number" && def.vars[vol] >= 0 && def.vars[vol] <= 100, `volume: vars.${vol} 의 값은 0~100 숫자 (${def.vars[vol]})`);
     for (const [name, sc] of Object.entries(def.scenes ?? {})) need(!(own && sc?.vars && Object.hasOwn(sc.vars, vol)), `scenes.${name}.vars: 소리 크기 변수 "${vol}" 는 씬이 덮어쓰지 않는다 (설정이 씬을 넘어 남게)`);
   }
+  // 변수의 타입: 처음 값(game.json vars, 씬에만 있는 변수는 처음 나온 씬)의 타입. 씬이 덮어쓰는 값도 같은 타입이어야 한다
+  const varTypes = new Map<string, string>(Object.entries(def.vars ?? {}).map(([k, v]) => [k, typeof v]));
+  for (const [name, sc] of Object.entries(def.scenes ?? {}))
+    for (const [k, v] of Object.entries(sc?.vars ?? {})) {
+      const t = varTypes.get(k);
+      if (t === undefined) varTypes.set(k, typeof v);
+      else need(t === typeof v, `scenes.${name}.vars.${k}: 변수의 타입은 처음 값과 같아야 한다 (${t}, 받은 값 ${JSON.stringify(v)})`);
+    }
+  const isNumberVar = (n: string) => varTypes.get(n) === "number";
   // 저장
   for (const v of def.save?.vars ?? []) need(v in def.vars, `save.vars: vars 에 없는 변수 "${v}"`);
   // 씬
@@ -294,6 +305,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   } else need(!def.startScene, "startScene: scenes 가 없음");
 
   const badEvents = new Set<string>();
+  const allEvents = new Set<string>(); // 어느 씬에서든 나는 이벤트
   for (const name of def.scenes ? Object.keys(def.scenes) : [""]) {
     const d = sceneDef(def, name);
     const at = name ? `scenes.${name}: ` : "";
@@ -344,6 +356,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       picture: [isPicture, "없는 스프라이트/애니메이션"],
       dialogue: [(n) => Object.hasOwn(def.dialogues ?? {}, n), "dialogues 에 없는 대사"],
       var: [(n) => allVars.has(n), "vars 에 없는 변수"],
+      numberVar: [isNumberVar, "숫자 vars 가 아님 (없는 변수이거나 처음 값이 number 가 아님)"],
     };
     d.systems?.forEach((s, n) => {
       const sys = Object.hasOwn(systems, s.use) ? systems[s.use] : undefined;
@@ -438,6 +451,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if (name) nd(!acts.some((b) => b.push === name), `버튼의 push: 지금 씬 "${name}" 을 다시 올릴 수 없다`);
     if (!def.scenes || name === def.startScene) nd(!acts.some((b) => b.pop === true), `버튼의 pop: 시작 씬 "${name}" 아래에는 깔린 씬이 없다 (pop 은 올린 씬에서만)`);
     for (const l of listens) nd(events.has(l.name), `${l.path}: "${l.name}" 를 발생시키는 시스템이 없음 (게임 전용 시스템이 emit 한다면 emits() 로 선언)`);
+    for (const e of events) allEvents.add(e);
     const tm = d.tilemap;
     if (tm) {
       nd(tm.tileSize > 0, "tilemap.tileSize: 양수 필요");
@@ -461,18 +475,22 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       nd(["fade", "wipe", "iris"].includes(d.transition.kind), `transition.kind: "fade"·"wipe"·"iris" 중 하나 ("${d.transition.kind}")`);
       nd(d.transition.seconds === undefined || d.transition.seconds > 0, `transition.seconds: 0 보다 커야 한다 (${d.transition.seconds})`);
     }
-    if (d.camera?.zoom !== undefined) nd(typeof d.camera.zoom === "string" && d.camera.zoom in d.vars, `camera.zoom: vars 에 없는 변수 "${d.camera.zoom}" (배율 숫자가 아니라 배율을 담은 변수 이름을 적는다)`);
+    if (d.camera?.zoom !== undefined) nd(typeof d.camera.zoom === "string" && d.camera.zoom in d.vars && isNumberVar(d.camera.zoom), `camera.zoom: 숫자 vars 가 아닌 "${d.camera.zoom}" (배율 숫자가 아니라 배율을 담은 숫자 변수 이름을 적는다)`);
     for (const h of d.hud ?? []) {
       nd([h.text, h.repeat, h.bar].filter((x) => x !== undefined).length === 1, "hud: text·repeat·bar 중 하나만");
       textRefs(nd, "hud", h.text ?? "", d.vars);
       if (h.bar) {
-        for (const k of [h.bar.value, h.bar.max]) nd(k in d.vars, `hud: bar 에 없는 변수 "${k}"`);
+        for (const k of [h.bar.value, h.bar.max]) nd(k in d.vars && isNumberVar(k), `hud: bar 에 숫자 vars 가 아닌 "${k}"`);
         nd(h.bar.w > 0 && h.bar.h > 0 && !h.icon, "hud: bar 는 w·h 가 양수이고 icon 을 쓰지 않는다");
       }
       if (h.icon) nd(sprites.has(h.icon), `hud: 없는 스프라이트 icon "${h.icon}"`);
-      if (h.repeat) nd(h.repeat in d.vars && h.icon, `hud: repeat 는 vars 변수와 icon 필요 ("${h.repeat}")`);
+      if (h.repeat) nd(h.repeat in d.vars && isNumberVar(h.repeat) && h.icon, `hud: repeat 는 숫자 vars 변수와 icon 필요 ("${h.repeat}")`);
     }
     for (const l of d.backdrop?.layers ?? []) nd(sprites.has(l.sprite), `backdrop.layers: 없는 스프라이트 "${l.sprite}"`);
+  }
+  if (def.keySettings !== undefined) {
+    if ((FIXED_EVENTS as readonly string[]).includes(String(def.keySettings))) need(false, `keySettings: "${def.keySettings}" 는 엔진이 내는 고정 이벤트라 쓸 수 없음 (설정 메뉴 버튼의 emit 에 적은 이벤트 이름을 적는다)`);
+    else need(typeof def.keySettings === "string" && allEvents.has(def.keySettings), `keySettings: "${def.keySettings}" 를 발생시키는 버튼·시스템이 없음 (설정 메뉴 버튼의 emit 에 적은 이벤트 이름을 적는다)`);
   }
   return errs;
 }
