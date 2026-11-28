@@ -43,8 +43,8 @@
   ],
   "hud": [
     {"text":"ARONA RUN","x":240,"y":92,"align":"center","size":48,"color":"#ffd166"},
-    {"text":"슬라임을 밟고 깃발까지 달려라!","x":240,"y":126,"align":"center","size":16,"color":"#1b1b2f"},
-    {"text":"Space · A · JUMP 버튼으로 시작","x":240,"y":160,"align":"center","size":16},
+    {"text":"{@tagline}","x":240,"y":126,"align":"center","size":16,"color":"#1b1b2f"},
+    {"text":"{@pressStart}","x":240,"y":160,"align":"center","size":16},
     {"text":"BEST {best}","icon":"coin","x":240,"y":300,"align":"center","size":14}
   ]
 }

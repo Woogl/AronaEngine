@@ -117,7 +117,7 @@ export interface SystemRef {
 }
 
 export interface HudItem {
-  text?: string; // "{score}" 같은 vars 템플릿. text·repeat·bar 중 하나
+  text?: string; // 글. "{score}" 는 vars 값, "{@title}" 은 locale.strings 의 지금 언어 글. text·repeat·bar 중 하나
   x: number;
   y: number;
   align?: "left" | "center" | "right";
@@ -251,6 +251,7 @@ export interface GameDef {
   bgm?: string; // 기본 배경음악 (music 이름)
   scenes?: Record<string, SceneDef>;
   startScene?: string; // scenes 가 있으면 필수
+  locale?: LocaleDef;
   /** 브라우저 localStorage 에 저장할 vars (최고 점수 등). 다음 판 시작 시 이 값으로 시작 */
   save?: { vars: string[] };
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */
@@ -261,6 +262,14 @@ export interface GameDef {
   /** 씬이 바뀔 때의 화면 전환 (씬마다 덮어쓸 수 있다). 브라우저 전용 */
   transition?: TransitionDef;
   post?: PostDef;
+}
+
+/** 다국어 글. 글(HUD text 등)에서 `{@키}` 로 쓰면 지금 언어의 문자열이 나온다. 문자열을 State 에 담지 않는다: 고른 언어는 숫자 변수(langs 의 번호)다 */
+export interface LocaleDef {
+  langs: string[]; // 언어 코드 (예: ["ko", "en"]). 첫 번째가 기본 언어
+  var: string; // 지금 언어의 번호(langs 의 몇 번째)를 담은 vars 이름. 게임 시스템이 바꾸고, save.vars 에 넣으면 다음에도 남는다
+  /** 키 → 언어별 글 (langs 와 같은 순서·같은 개수). 글 안에 `{변수}` 를 쓸 수 있다 */
+  strings: Record<string, string[]>;
 }
 
 /** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 또는 가져온 PNG 의 한 조각(image+frame) */
