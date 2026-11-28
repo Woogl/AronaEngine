@@ -14,6 +14,8 @@ import { blankReason, frameStats } from "./frame-stats.ts";
 const games = process.argv[2] ? [process.argv[2]] : readdirSync("games").filter((g) => existsSync(`games/${g}/game.json`));
 if (!process.argv[2]) rmSync("dist/thumbs", { recursive: true, force: true }); // 지운/이름 바꾼 게임의 옛 썸네일 제거
 mkdirSync("dist/thumbs", { recursive: true });
+/** 썸네일이 빈 화면이 아니게 될 때까지 기다리는 최대 시간 */
+const FIRST_FRAME_MS = 10_000;
 const browser = await launchBrowser();
 let firefox: Browser | undefined;
 
@@ -46,9 +48,14 @@ try {
       const plan = thumbnailPlan(game.def, game.systems, game.bots);
       from = plan.bot ? `봇 ${plan.bot} 시드 ${plan.seed} ${plan.inputs.length}틱` : "첫 화면";
       const shoot = async (r: Replay) => {
-        await r.page.waitForTimeout(100); // 리눅스 readback 출력은 비동기라 한 장만 찍는 썸네일은 여유를 더 둔다
-        const png = await r.page.locator("canvas").screenshot({ path: out });
-        const blank = blankReason(await frameStats(r.page, png));
+        // 첫 화면(0틱)은 첫 프레임이 화면에 오르기 전에 찍힐 수 있다 (CI 의 소프트웨어 WebGPU 는 첫 그리기가 느리고 readback 출력은 비동기).
+        // 그래서 빈 화면이 아닐 때까지 FIRST_FRAME_MS 동안 다시 찍는다. 그때까지 빈 화면이면 실패
+        let blank: string | undefined;
+        for (const start = performance.now(); ; ) {
+          await r.page.waitForTimeout(100);
+          blank = blankReason(await frameStats(r.page, await r.page.locator("canvas").screenshot({ path: out })));
+          if (!blank || performance.now() - start > FIRST_FRAME_MS) break;
+        }
         if (blank) problems.push(`썸네일 ${blank}`);
       };
       problems.push(...[await check(browser, "Chromium", id, plan, shoot), await check(firefox, "Firefox", id, plan)].filter((p) => p !== undefined).map((p) => `썸네일 ${p}`));
@@ -62,7 +69,7 @@ try {
     }
     failed ||= problems.length > 0;
     const bots = plans.map((p) => `${p.bot} ${p.inputs.length}틱`).join(", ");
-    console.log(`${out} (${from}; 해시 Node·Chromium·Firefox ${problems.length ? `실패: ${problems.join(" / ")}` : "일치"}: 시드 1 ${bots})`);
+    console.log(`${out} (${from}; ${problems.length ? `실패: ${problems.join(" / ")}` : "해시 Node·Chromium·Firefox 일치"}: 시드 1 ${bots})`);
   }
 } finally {
   await Promise.allSettled([browser.close(), firefox?.close()]);
