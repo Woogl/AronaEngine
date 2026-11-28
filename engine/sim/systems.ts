@@ -156,15 +156,16 @@ export const builtinSystems: SystemRegistry = {
           let ground = wasGround;
           for (let k = 1; k <= n; k++) {
             const stood = ground;
-            // 첫 조각이나 세로 이동이 있는 조각은 땅을 새로 찾는다. 앞 조각에서 착지해 세로 이동이 멈췄으면 그 땅을 그대로 딛고 있다
-            if (k === 1 || vel.y * dt + carry.y !== 0) ground = false;
+            ground = false;
+            // 앞 조각에서 착지해 세로 이동이 멈췄으면 이 조각은 STAND_EPS 만큼 아래로 더듬어 같은 판정으로 땅(바닥·경사·발판)을 다시 찾는다 (턱을 벗어났으면 공중)
+            const probe = k > 1 && stood && vel.y * dt + carry.y === 0 ? STAND_EPS : 0;
             const startBottom = pos.y + half.y;
             const back = (n - k) / n; // 이 조각 끝에서 틱 끝까지 남은 비율 (발판 위치를 그 시점으로)
             const subPlats = n === 1 ? plats : plats.map((q) => ({ ...q, x: q.x - q.dx * back, top: q.top - q.dy * back, dx: q.dx / n, dy: q.dy / n }));
-            const move = { x: (vel.x * dt + carry.x) / n, y: (vel.y * dt + carry.y) / n }; // 이 조각에 가려던 거리 (경사가 받칠 수 있는 깊이)
+            const move = { x: (vel.x * dt + carry.x) / n, y: (vel.y * dt + carry.y) / n + probe }; // 이 조각에 가려던 거리 (경사가 받칠 수 있는 깊이)
             // 2) 축 분리 이동: x 먼저, 그다음 y. 겹친 solid 타일 경계로 밀어낸다.
             for (const axis of ["x", "y"] as const) {
-              const d = (vel[axis] * dt + carry[axis]) / n;
+              const d = move[axis];
               if (!d) continue;
               pos[axis] += d;
               for (const [tx, ty] of overlappingTiles(def, pos, size)) {

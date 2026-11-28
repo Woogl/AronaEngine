@@ -304,3 +304,26 @@ test("터널링: 내려가는 발판에 앞 조각에서 착지하면 남은 조
     assert.ok(Math.abs(bottom(hero(s)) - (plat(s).pos.y - 4)) < 0.01, `틱 ${i}: 윗면에 붙어 있다 (발 ${bottom(hero(s))}, 윗면 ${plat(s).pos.y - 4})`);
   }
 });
+
+test("터널링: 조각으로 나눠 빠르게 언덕을 넘어도 내리막 표면에 붙고, 턱을 벗어난 틱에는 공중", () => {
+  const hill = ["................", "................", "....../##\\......", "################"];
+  for (const vx of [1500, -1500]) {
+    const def = world(hill, { initial: [{ prefab: "hero", pos: { x: vx > 0 ? 16 : 15 * TS + 16, y: 3 * TS - 14 } }], systems: physics });
+    const seen = walk(def, vx, 18); // 틱당 25px: 조각 2개
+    // 언덕 위(오르막·꼭대기·내리막 칸)에 있는 동안 내내 표면에 붙어 있다 (내리막 끝에서 평지로 내려설 때 한 틱 뜨는 것은 조각과 상관없는 예전 동작)
+    const onHill = seen.filter((e) => e.pos.x >= 6 * TS && e.pos.x <= 10 * TS);
+    assert.ok(onHill.length >= 4, `언덕 위 틱이 충분하다 (${onHill.length})`);
+    // 중심 아래 표면 높이: 오르막 칸(6)은 오른쪽으로 올라가고, 꼭대기(7·8)는 64, 내리막 칸(9)은 내려간다
+    const surface = (x: number) => Math.min(x < 7 * TS ? 3 * TS - (x - 6 * TS) : x < 9 * TS ? 2 * TS : 2 * TS + (x - 9 * TS), 3 * TS);
+    for (const e of onHill) {
+      assert.equal(e.onGround, true, `vx ${vx}: 언덕 위에서 땅에 붙어 있다 (x ${e.pos.x}, 발 ${bottom(e)})`);
+      assert.ok(Math.abs(bottom(e) - surface(e.pos.x)) < 0.01, `vx ${vx}: 발이 중심 아래 표면에 있다 (x ${e.pos.x}, 발 ${bottom(e)})`);
+    }
+    assert.equal(Math.min(...seen.map(bottom)), 2 * TS, `vx ${vx}: 언덕 꼭대기를 지났다`);
+  }
+  // 한 칸 높은 턱 위를 틱당 50px 로 달려 끝을 벗어나면 그 틱에 공중
+  const ledge = world(["................", "................", "####............", "################"], { initial: [{ prefab: "hero", pos: { x: 16, y: 2 * TS - 14 } }], systems: physics });
+  const off = walk(ledge, 3000, 4).find((e) => e.pos.x - 10 > 4 * TS);
+  assert.ok(off, "턱을 벗어났다");
+  assert.equal(off.onGround, false, `턱을 벗어난 틱에는 공중 (x ${off.pos.x})`);
+});
