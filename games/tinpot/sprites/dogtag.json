@@ -1,29 +1,24 @@
 {
   "$schema": "../../../schema/parts/sprites.schema.json",
-  "palette": {
-    "a": "#1a1423",
-    "b": "#8a8a94",
-    "c": "#44444c",
-    "d": "#ffffff",
-    "e": "#f1f1f6",
-    "f": "#d6d6e0",
-    "g": "#a0a0b0",
-    "h": "#7d8796"
-  },
+  "palette": {"a":"#1a1423","b":"#8a8a94","c":"#ffffff","d":"#f1f1f6","e":"#d6d6e0","f":"#a0a0b0","g":"#7d8796"},
   "pixels": [
-    "...aa.........",
-    "..abbaa.......",
-    "...abbba......",
-    "...aabcbaaaa..",
-    "..adeeeeeeeea.",
-    "..aefffffffga.",
-    "..aefffffffga.",
-    "..aefhhhhhfga.",
-    "..aefffffffga.",
-    "..aefhhhhffga.",
-    "..aefffffffga.",
-    "..aefffffffga.",
-    "..aegggggggga.",
-    "...aaaaaaaaa.."
+    "....aa............",
+    "...abba...........",
+    "....abbaa.........",
+    ".....abbba........",
+    "....aaaabbaaaaa...",
+    "...acdddddddddda..",
+    "...adeeeeeeeeefa..",
+    "...adeeeeeeeeefa..",
+    "...adeeeeeeeeefa..",
+    "...adegggggggefa..",
+    "...adeeeeeeeeefa..",
+    "...adeeeeeeeeefa..",
+    "...adegggggeeefa..",
+    "...adeeeeeeeeefa..",
+    "...adeeeeeeeeefa..",
+    "...adeeeeeeeeefa..",
+    "...adffffffffffa..",
+    "....aaaaaaaaaaa..."
   ]
 }
