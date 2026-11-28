@@ -40,7 +40,7 @@ const rules = system(
   (ctx, p) => {
     const v = ctx.state.vars;
     let hit = false;
-    for (const ev of ctx.state.events) {
+    for (const ev of ctx.events(E.strike, E.hurt)) {
       if (ev.type === E.strike && ev.a !== undefined && ctx.alive(ev.a) && v[V.damage] < p.winDamage) {
         ctx.destroy(ev.a);
         v[V.damage] += p.strikeDamage;

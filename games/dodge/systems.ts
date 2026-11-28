@@ -35,7 +35,7 @@ const rules = system(
   "hurt: 운석 삭제·lives-hitLives / pickup: 보석 삭제·score+gemScore / heal: 하트 삭제·lives+heartLives",
   (ctx, p) => {
     const v = ctx.state.vars;
-    for (const ev of ctx.state.events) {
+    for (const ev of ctx.events(E.hurt, E.pickup, E.heal)) {
       if (ev.b === undefined) continue;
       if (ev.type === E.hurt) {
         ctx.destroy(ev.b);

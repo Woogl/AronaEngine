@@ -1,5 +1,5 @@
 // 기능 모듈 spawner: 스포너 엔티티가 프리팹을 주기적으로 만든다 (월드 위쪽 무작위 위치나 스포너 자리에).
-import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
+import { fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { system } from "../../engine/sim/params.ts";
 import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
@@ -18,7 +18,6 @@ const spawner = system(
     for (const t of ctx.tables("spawner")) {
       const prefab = fieldCol(t, "spawner.prefab") as string[];
       const atSelf = fieldCol(t, "spawner.atSelf") as boolean[];
-      const c = core(t);
       const col = (f: string) => numCol(t, `spawner.${f}`)!;
       const [every, minEvery, ramp, yMin, yMax, xMin, xMax, tick, count] = ["everyTicks", "minEveryTicks", "rampPerSpawn", "speedYMin", "speedYMax", "speedXMin", "speedXMax", "t", "n"].map(col);
       for (let r = 0; r < t.ids.length; r++) {
@@ -30,10 +29,10 @@ const spawner = system(
         const name = names.length > 1 ? names[ctx.rng.int(0, names.length - 1)] : names[0];
         const w = resolvePrefab(ctx.def, name)?.size?.x ?? 16;
         // 난수 순서: (위쪽이면) x → speedY → speedX
-        const pos = atSelf[r] ? { x: c.x[r], y: c.y[r] } : { x: ctx.rng.range(w / 2, ctx.def.world.width - w / 2), y: -w };
+        const where = atSelf[r] ? { at: t.ids[r] } : { pos: { x: ctx.rng.range(w / 2, ctx.def.world.width - w / 2), y: -w } };
         const vy = yMin[r] || yMax[r] ? ctx.rng.range(yMin[r], yMax[r]) : undefined;
         const vx = xMin[r] || xMax[r] ? ctx.rng.range(xMin[r], xMax[r]) : undefined;
-        ctx.spawn(name, { pos, vel: { ...(vx !== undefined ? { x: vx } : {}), ...(vy !== undefined ? { y: vy } : {}) } });
+        ctx.spawn(name, { ...where, vel: { ...(vx !== undefined ? { x: vx } : {}), ...(vy !== undefined ? { y: vy } : {}) } });
       }
     }
   },

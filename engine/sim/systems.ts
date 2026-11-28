@@ -33,16 +33,27 @@ export const builtinSystems: SystemRegistry = {
     }
   }),
 
-  clampToWorld: system({ tag: tags() }, "tag 컴포넌트 엔티티를 월드 안에 가둠", (ctx, p) => {
-    const { width, height } = ctx.def.world;
-    for (const t of ctx.tables(p.tag)) {
-      const c = core(t);
-      for (let r = 0; r < t.ids.length; r++) {
-        c.x[r] = Math.min(width - c.w[r] / 2, Math.max(c.w[r] / 2, c.x[r]));
-        c.y[r] = Math.min(height - c.h[r] / 2, Math.max(c.h[r] / 2, c.y[r]));
+  clampToWorld: system(
+    { tag: tags(), sides: opt(arr(oneOf(["left", "right", "top", "bottom"] as const))), bounce: opt(bool()), event: opt(emits()) },
+    "tag 엔티티를 월드 안에 가둠 (sides 만, 기본 네 변). bounce 면 닿은 변에서 안쪽으로 튕김. 닿으면 event",
+    (ctx, p) => {
+      const { width, height } = ctx.def.world;
+      const on = (s: "left" | "right" | "top" | "bottom") => !p.sides || p.sides.includes(s);
+      for (const t of ctx.tables(p.tag)) {
+        const c = core(t);
+        for (let r = 0; r < t.ids.length; r++) {
+          const hw = c.w[r] / 2, hh = c.h[r] / 2;
+          let hit = false;
+          // 축마다 한 변만: 월드보다 커도 한쪽으로 정한다
+          if (on("left") && c.x[r] - hw < 0) [c.x[r], c.vx[r], hit] = [hw, p.bounce ? Math.abs(c.vx[r]) : c.vx[r], true];
+          else if (on("right") && c.x[r] + hw > width) [c.x[r], c.vx[r], hit] = [width - hw, p.bounce ? -Math.abs(c.vx[r]) : c.vx[r], true];
+          if (on("top") && c.y[r] - hh < 0) [c.y[r], c.vy[r], hit] = [hh, p.bounce ? Math.abs(c.vy[r]) : c.vy[r], true];
+          else if (on("bottom") && c.y[r] + hh > height) [c.y[r], c.vy[r], hit] = [height - hh, p.bounce ? -Math.abs(c.vy[r]) : c.vy[r], true];
+          if (hit && p.event) ctx.emit(p.event, t.ids[r]);
+        }
       }
-    }
-  }),
+    },
+  ),
 
   despawnOutside: system(
     { tag: tags(), margin: opt(num(), 32), bounds: opt(oneOf(["world", "view"]), "world"), event: opt(emits()) },

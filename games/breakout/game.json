@@ -55,7 +55,7 @@
     {"use":"inputMove","with":{"tag":"player","speed":420}},
     {"use":"move"},
     {"use":"clampToWorld","with":{"tag":"player"}},
-    {"use":"wallBounce","with":{"tag":"ball"}},
+    {"use":"clampToWorld","with":{"tag":"ball","sides":["left","right","top"],"bounce":true,"event":"wall"}},
     {"use":"overlap","with":{"a":"ball","b":"player","event":"paddle"}},
     {"use":"overlap","with":{"a":"ball","b":"brick","event":"brick"}},
     {"use":"despawnOutside","with":{"tag":"ball","margin":16,"event":"miss"}},
