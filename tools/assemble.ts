@@ -7,7 +7,8 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BUILTIN_COMPONENTS } from "../engine/sim/components.ts";
+import { BUILTIN_COMPONENTS, withSystemComponents } from "../engine/sim/components.ts";
+import type { GameDef } from "../engine/sim/types.ts";
 import type { Report } from "../engine/sim/params.ts";
 import { allSystems } from "./modules.ts";
 import { FIXED_EVENTS } from "../engine/sim/validate.ts";
@@ -66,7 +67,10 @@ export function assembleGame(dir: string): { def: Record<string, unknown>; error
     if (own !== undefined || Object.keys(merged).length) def[part] = merged; // 빈 폴더는 항목을 만들지 않는다
   }
   def.prefabs ??= {};
-  return { def, errors };
+  // 쓰는 시스템(모듈 포함)의 전용 컴포넌트를 넣는다 (예: platformerControl 의 jumper)
+  const sc = withSystemComponents(def as unknown as GameDef, allSystems);
+  for (const e of sc.errors) errors.push(`${dir}/game.json: ${e}`);
+  return { def: sc.def as unknown as Record<string, unknown>, errors };
 }
 
 export const gameDirs = (root = "games") =>

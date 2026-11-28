@@ -210,7 +210,11 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
           nd(known[ref.kind][0](ref.name), `${ref.path}: ${known[ref.kind][1]} "${ref.name}"`);
         }
       }
-      if (sys.needs?.pointer) nd(def.pointer, `systems[${n}]: ${s.use} 는 game.json 에 "pointer": true 필요`);
+      for (const [c, decl] of Object.entries(sys.components ?? {})) {
+        const have = def.components && Object.hasOwn(def.components, c) ? def.components[c] : undefined;
+        nd(have && JSON.stringify(have) === JSON.stringify(decl.fields), `systems[${n}]: ${s.use} 의 전용 컴포넌트 components.${c} 가 없거나 다르다 (npm run assemble 이 넣는다. 손으로 만든 정의는 withSystemComponents)`);
+      }
+      if (sys.pointer) nd(def.pointer, `systems[${n}]: ${s.use} 는 game.json 에 "pointer": true 필요`);
     });
     // 이 씬에서 생길 수 있는 프리팹 중 자식이 있으면 이 씬의 systems 에 followParent 가 있어야 한다
     const withKids = [...scenePrefabs].filter((n) => childrenOf(n).length);

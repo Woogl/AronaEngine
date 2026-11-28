@@ -3,7 +3,7 @@
 //   2) game.json 검증 (validateDef 가 systems[].with 를 실행 전에 검사, 이름 참조도 확인)
 //   3) 문서 (SYSTEM_DOCS 한 줄 요약, JSON Schema 자동완성)
 // 예: system({ tag: ref("tag"), speed: num(), margin: opt(num(), 32) }, "설명", (ctx, p) => { p.margin ... })
-import type { Ctx } from "./types.ts";
+import type { ComponentDecl, Ctx } from "./types.ts";
 
 type Json = Record<string, unknown>;
 
@@ -184,19 +184,23 @@ export interface SystemDef<T> {
   readonly params: Param<unknown>;
   readonly shape: Shape;
   readonly doc: string;
-  /** 이 시스템이 필요로 하는 게임 설정. pointer: game.json 에 "pointer": true 가 있어야 한다 (ctx.pointer 를 읽는다) */
-  readonly needs?: SystemNeeds;
+  /** true 면 game.json 에 "pointer": true 가 있어야 한다 (ctx.pointer 를 읽는다) */
+  readonly pointer?: boolean;
+  /** 이 시스템만 쓰는 내부 상태 컴포넌트. 조립(withSystemComponents)이 이 시스템을 쓰는 게임의 components 에 넣는다 */
+  readonly components?: Record<string, ComponentDecl>;
   /** 기본값을 채운 파라미터를 받는다 */
   run(ctx: Ctx, p: T): void;
 }
 
-export interface SystemNeeds {
+/** system() 의 선택 항목 (SystemDef 의 같은 이름 필드) */
+export interface SystemOptions {
   pointer?: boolean;
+  components?: Record<string, ComponentDecl>;
 }
 
 /** 시스템 하나를 정의한다. 파라미터 타입·검증·문서가 shape 하나에서 나온다. */
-export function system<S extends Shape>(shape: S, doc: string, run: (ctx: Ctx, p: Resolved<S>) => void, needs?: SystemNeeds): SystemDef<Resolved<S>> {
-  return { params: obj(shape), shape, doc, run, ...(needs ? { needs } : {}) };
+export function system<S extends Shape>(shape: S, doc: string, run: (ctx: Ctx, p: Resolved<S>) => void, options: SystemOptions = {}): SystemDef<Resolved<S>> {
+  return { params: obj(shape), shape, doc, run, ...options };
 }
 
 /** game.json 의 with 에 기본값을 채운다 (검증을 통과한 값이라고 가정). */
