@@ -33,7 +33,8 @@ const base = (): GameDef => ({
     { use: "followPointer", with: { tag: "hero", speed: 100, action: "steer" } },
     { use: "move" },
     { use: "animate", with: { tag: "hero", idle: "a", run: "run" } },
-    { use: "everyTicks", with: { every: 1, do: [{ op: "addVar", var: "score", value: 1 }, { op: "max", var: "best", from: "score" }] } },
+    { use: "addVarEvery", with: { every: 1, var: "score", value: 1 } },
+    { use: "keepMax", with: { var: "best", from: "score" } },
     { use: "winWhen", with: { var: "score", gte: 3 } },
   ],
   startScene: "menu",
@@ -63,8 +64,8 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
     { use: "controlVelocity", with: { tag: "hero", sped: 50 } }, // 오타 + 필수 누락
     { use: "move", with: { tag: 3 } }, // 타입
     { use: "animate", with: { tag: "hero", idle: "nope" } }, // 없는 스프라이트
-    { use: "everyTicks", with: { every: 1, do: [{ op: "addVar", var: "scor", value: 1 }, { op: "explode" }] } },
-    { use: "onEvent", with: { event: "boom", do: [] } },
+    { use: "addVarEvery", with: { every: 1, var: "scor", value: 1 } },
+    { use: "destroyOn", with: { event: "boom", target: "c" } },
     { use: "gotoOnAction", with: { action: ["start", "jmp"], scene: "play" } },
   ];
   const errs = validateDef(d, builtinSystems).join("\n");
@@ -72,8 +73,8 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   assert.match(errs, /systems\[0\]\.with\.sped: 모르는 파라미터 \(가능: tag, speed\)/);
   assert.match(errs, /systems\[1\]\.with\.tag: string 이어야 함/);
   assert.match(errs, /systems\[2\]\.with\.idle: 없는 스프라이트\/애니메이션 "nope"/);
-  assert.match(errs, /systems\[3\]\.with\.do\[0\]\.var: vars 에 없는 변수 "scor"/);
-  assert.match(errs, /systems\[3\]\.with\.do\[1\]\.op: 없는 Op "explode"/);
+  assert.match(errs, /systems\[3\]\.with\.var: vars 에 없는 변수 "scor"/);
+  assert.match(errs, /systems\[4\]\.with\.target: "a" \| "b" 중 하나여야 함 \(실제 "c"\)/);
   assert.match(errs, /systems\[4\]\.with\.event: "boom" 를 발생시키는 시스템이 없음/);
   assert.match(errs, /systems\[5\]\.with\.action\[1\]: 없는 액션 "jmp"/);
 });
@@ -99,7 +100,7 @@ test("검증: 컴포넌트 선언·프리팹 값·필드 참조를 검사한다"
   d.systems = [
     { use: "move", with: { tag: "heros" } },
     { use: "countdown", with: { tag: "hero", field: "health.hpp" } },
-    { use: "everyTicks", with: { every: 1, do: [{ op: "setField", target: "a", field: "health.hp", value: "x" }] } },
+    { use: "setFieldOn", with: { event: "hit", target: "a", field: "health.hp", value: "x" } },
   ];
   const errs = validateDef(d, builtinSystems).join("\n");
   assert.match(errs, /components\.blink: 빌트인 컴포넌트 이름과 겹침/);
@@ -109,7 +110,7 @@ test("검증: 컴포넌트 선언·프리팹 값·필드 참조를 검사한다"
   assert.match(errs, /prefabs\.hero\.facing: 1 또는 -1/);
   assert.match(errs, /systems\[0\]\.with\.tag: 어떤 프리팹에도 없는 컴포넌트 "heros"/);
   assert.match(errs, /systems\[1\]\.with\.field: 숫자 컴포넌트 필드가 아님.*"health\.hpp"/);
-  assert.match(errs, /systems\[2\]\.with\.do\[0\]\.value: health\.hp 는 number/);
+  assert.match(errs, /systems\[2\]\.with\.value: health\.hp 는 number/);
 });
 
 test("검증: 예약어 이름, 객체가 아닌 컴포넌트 값, 숫자가 아닌 countdown 필드를 거부한다", () => {
@@ -124,34 +125,40 @@ test("검증: 예약어 이름, 객체가 아닌 컴포넌트 값, 숫자가 아
   assert.match(errs, /systems\[0\]\.with\.field: 숫자 컴포넌트 필드가 아님.*"label\.on"/);
 });
 
-test("검증: setField 로만 붙는 컴포넌트도 시스템이 고를 수 있다", () => {
+test("검증: setFieldOn 으로만 붙는 컴포넌트도 시스템이 고를 수 있다", () => {
   const d = base();
   d.components = { hero: {}, marked: { n: 0 } };
   d.systems = [
-    { use: "everyTicks", with: { every: 1, do: [{ op: "setField", target: "a", field: "marked.n", value: 1 }] } },
+    { use: "collide", with: { a: "hero", b: "hero", event: "touch" } },
+    { use: "setFieldOn", with: { event: "touch", target: "a", field: "marked.n", value: 1 } },
     { use: "countdown", with: { tag: "marked", field: "marked.n" } },
   ];
   assert.deepEqual(validateDef(d, builtinSystems), []);
 });
 
-test("컴포넌트: 프리팹 값이 기본값을 덮어쓰고, setField 는 없는 컴포넌트를 기본값으로 붙인다", () => {
+test("컴포넌트: 프리팹 값이 기본값을 덮어쓰고, setFieldOn 은 없는 컴포넌트를 기본값으로 붙인다", () => {
   const d = base();
   delete d.scenes;
   delete d.startScene;
   d.components = { hero: {}, health: { hp: 3, armor: 1 } };
   d.prefabs.hero.components = { hero: {}, health: { hp: 5 } };
-  d.systems = [{ use: "everyTicks", with: { every: 1, do: [{ op: "setField", target: "a", field: "blink.ticks", value: 4 }] } }];
+  d.initial.push({ prefab: "hero", pos: { x: 50, y: 50 } });
+  d.systems = [
+    { use: "collide", with: { a: "hero", b: "hero", event: "touch" } },
+    { use: "setFieldOn", with: { event: "touch", target: "a", field: "blink.ticks", value: 4 } },
+  ];
   const s = createState(d, 1);
   assert.deepEqual(entities(s)[0].components, { hero: {}, health: { hp: 5, armor: 1 } });
   assert.deepEqual(validateDef(d, builtinSystems), []);
+  assert.deepEqual(entities(step(d, builtinSystems, s, []))[0].components.blink, { ticks: 4 });
 });
 
-test("검증: Object.prototype 이름(constructor 등)을 파라미터·Op 로 받지 않는다", () => {
+test("검증: Object.prototype 이름(constructor 등)을 파라미터·시스템 이름으로 받지 않는다", () => {
   const d = base();
-  d.systems = [{ use: "everyTicks", with: { every: 1, constructor: 5, do: [{ op: "toString" }] } }];
+  d.systems = [{ use: "addVarEvery", with: { every: 1, var: "score", value: 1, constructor: 5 } }, { use: "toString" }];
   const errs = validateDef(d, builtinSystems).join("\n");
   assert.match(errs, /with\.constructor: 모르는 파라미터/);
-  assert.match(errs, /do\[0\]\.op: 없는 Op "toString"/);
+  assert.match(errs, /systems\[1\]\.use: 없는 시스템 "toString"/);
 });
 
 test("씬: 메뉴 → 플레이 → (승리) 엔딩 → 메뉴", () => {

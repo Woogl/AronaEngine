@@ -24,7 +24,7 @@
 | 파일·타입·함수·game.json 항목 이름을 지을 때 | [docs/rules/naming.md](docs/rules/naming.md) |
 | 검사 명령·검증 기준·브라우저 스모크·버그 재현·디버그 API | [docs/rules/testing.md](docs/rules/testing.md) |
 | 작업 시작(선점·worktree)·PR·리뷰·머지·배포 | [docs/rules/merge.md](docs/rules/merge.md) |
-| 빌트인 시스템 파라미터·Op·빌트인 컴포넌트 | `schema/systems.md` (생성물, 없으면 `npm run schema`) |
+| 빌트인 시스템 파라미터·빌트인 컴포넌트 | `schema/systems.md` (생성물, 없으면 `npm run schema`) |
 | game.json 필드 한눈에 보기 | `schema/game.schema.md` (생성물) |
 
 ## 매번 지킬 것

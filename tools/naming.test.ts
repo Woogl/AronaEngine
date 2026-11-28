@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileNameError, namingErrors } from "./naming.ts";
 import { validateDef } from "../engine/sim/validate.ts";
-import { opParam } from "../engine/sim/systems.ts";
+import { builtinSystems } from "../engine/sim/systems.ts";
 import * as dodge from "../games/dodge/index.ts";
 import type { GameDef } from "../engine/sim/types.ts";
 
@@ -47,8 +47,8 @@ test("이름: game.json 데이터 이름 규칙을 validateDef 가 잡는다", (
   for (const bad of ["prefabs.rockBig", "vars.best_score", "actions.move_left", "sfx.big_hit"]) assert.ok(errs.some((e) => e.startsWith(bad)), `${bad} 를 잡아야 함: ${errs.join(" / ")}`);
 });
 
-test("이름: 빌트인 Op 이름은 camelCase", () => {
-  for (const op of Object.keys(opParam.cases)) assert.match(op, /^[a-z][a-zA-Z0-9]*$/);
+test("이름: 빌트인 시스템 이름은 camelCase", () => {
+  for (const name of Object.keys(builtinSystems)) assert.match(name, /^[a-z][a-zA-Z0-9]*$/);
 });
 
 test("이름: declare const 도 최상위 상수로 본다", () => {

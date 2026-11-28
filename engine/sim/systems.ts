@@ -3,10 +3,11 @@
 // 저장소는 아키타입 테이블 + 열 배열(ecs.ts). 시스템은 ctx.tables(컴포넌트) 의 열을 행 번호로 순회한다:
 //   for (const t of ctx.tables("player")) { const c = core(t); for (let r = 0; r < t.ids.length; r++) c.x[r] += c.vx[r] * ctx.dt; }
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
-import { arr, bool, either, emits, num, oneOf, opt, pair, ref, scalar, str, system, systemDoc, variant, variantDocs, type Infer } from "./params.ts";
+import { arr, bool, either, emits, num, oneOf, opt, pair, ref, scalar, str, system, systemDoc } from "./params.ts";
 import { BUILTIN_COMPONENTS } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { resolvePrefab } from "./prefabs.ts";
+import { reactionSystems } from "./reactions.ts";
 import { forEachCandidate } from "./spatial.ts";
 import { overlappingTiles, solidAt, tileAt } from "./tilemap.ts";
 import type { Ctx, SystemRegistry } from "./types.ts";
@@ -20,45 +21,9 @@ function overlaps(a: CoreCols, i: number, b: CoreCols, j: number) {
   return Math.abs(a.x[i] - b.x[j]) * 2 < a.w[i] + b.w[j] && Math.abs(a.y[i] - b.y[j]) * 2 < a.h[i] + b.h[j];
 }
 
-const target = oneOf(["a", "b"] as const);
-/** onEvent / everyTicks 의 do 에 들어가는 명령. a/b 는 이벤트의 두 엔티티 */
-export const opParam = variant("Op", "op", {
-  destroy: { target },
-  addVar: { var: ref("var"), value: num() },
-  setVar: { var: ref("var"), value: num() },
-  max: { var: ref("var"), from: ref("var") },
-  setStatus: { value: oneOf(["playing", "won", "lost"] as const) },
-  spawn: { prefab: ref("prefab"), at: opt(target) },
-  goto: { scene: ref("scene") },
-  restart: {},
-  setField: { target, field: ref("field"), value: scalar() },
-});
-type Op = Infer<typeof opParam>;
-const ops = arr(opParam);
-
-function runOps(ctx: Ctx, ops: Op[], a?: number, b?: number) {
-  for (const o of ops) {
-    if (o.op === "destroy") {
-      const id = o.target === "a" ? a : b;
-      if (id !== undefined) ctx.destroy(id);
-    } else if (o.op === "addVar") ctx.state.vars[o.var] = (ctx.state.vars[o.var] ?? 0) + o.value;
-    else if (o.op === "setStatus") ctx.state.status = o.value;
-    else if (o.op === "spawn") {
-      const id = o.at === "a" ? a : o.at === "b" ? b : undefined;
-      const src = id !== undefined ? ctx.get(id) : undefined;
-      ctx.spawn(o.prefab, src ? { pos: { ...src.pos }, facing: src.facing ?? 1 } : {});
-    } else if (o.op === "setVar") ctx.state.vars[o.var] = o.value;
-    else if (o.op === "max") ctx.state.vars[o.var] = Math.max(ctx.state.vars[o.var] ?? 0, ctx.state.vars[o.from] ?? 0);
-    else if (o.op === "goto") ctx.goto(o.scene);
-    else if (o.op === "restart") ctx.goto(ctx.state.scene);
-    else if (o.op === "setField") {
-      const id = o.target === "a" ? a : b;
-      if (id !== undefined) ctx.setField(id, o.field, o.value); // 컴포넌트가 없으면 기본값으로 붙인다
-    }
-  }
-}
-
 export const builtinSystems: SystemRegistry = {
+  ...reactionSystems,
+
   controlVelocity: system({ tag: ref("component"), speed: num() }, "액션 left/right/up/down 으로 tag 엔티티 속도 설정", (ctx, p) => {
     const i = ctx.input;
     const vx = ((i.has("right") ? 1 : 0) - (i.has("left") ? 1 : 0)) * p.speed;
@@ -143,7 +108,7 @@ export const builtinSystems: SystemRegistry = {
     { a: ref("component"), b: ref("component"), event: emits(), skipIf: opt(ref("numberField")) },
     "컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). skipIf: a 의 컴포넌트.필드 > 0 이면 무시 (무적 시간)",
     (ctx, p) => {
-      // 이벤트 순서가 Op 결과를 바꾸므로 엔티티 번호 순서로 짝을 맞춘다
+      // 이벤트 순서가 반응 결과를 바꾸므로 엔티티 번호 순서로 짝을 맞춘다
       const bs = ctx.rows(p.b);
       const as = ctx.rows(p.a).filter(({ t, row }) => !(p.skipIf && (numCol(t, p.skipIf)?.[row] ?? 0) > 0));
       // 공간 해시로 후보만 비교 (순서는 모든 쌍 비교와 같다)
@@ -153,14 +118,6 @@ export const builtinSystems: SystemRegistry = {
       });
     },
   ),
-
-  onEvent: system({ event: ref("event"), do: ops }, "이벤트마다 Op 실행", (ctx, p) => {
-    for (const ev of [...ctx.state.events]) if (ev.type === p.event) runOps(ctx, p.do, ev.a, ev.b);
-  }),
-
-  everyTicks: system({ every: num(), do: ops }, "N틱마다 Op 실행", (ctx, p) => {
-    if (ctx.state.tick % p.every === p.every - 1) runOps(ctx, p.do);
-  }),
 
   loseWhen: system({ var: ref("var"), lte: num(), unlessTag: opt(ref("component")) }, "vars[var] <= lte 이면 패배. unlessTag 엔티티가 남아 있으면 기다림 (사망 연출)", (ctx, p) => {
     if (p.unlessTag && ctx.tables(p.unlessTag).some((t) => t.ids.some((id) => ctx.alive(id)))) return; // 사망 연출이 끝날 때까지 대기
@@ -433,8 +390,6 @@ export const builtinSystems: SystemRegistry = {
 
 /** AI가 읽는 시스템 카탈로그 (시스템 정의에서 자동 생성, npm run schema → schema/systems.md) */
 export const SYSTEM_DOCS: Record<string, string> = Object.fromEntries(Object.entries(builtinSystems).map(([k, v]) => [k, systemDoc(v)]));
-/** Op 목록 한 줄 */
-export const OP_DOCS = variantDocs(opParam);
 
 /** schema/systems.md 내용 (npm run schema 가 쓴다. 손으로 고치지 않는다) */
 export function systemsMarkdown(): string {
@@ -442,11 +397,9 @@ export function systemsMarkdown(): string {
   return [
     "# 빌트인 시스템 카탈로그 (자동 생성: npm run schema)",
     "",
-    "game.json `systems: [{ use, with }]` 에 순서대로 적는다. 파라미터 표기: `키?` 선택, `=값` 기본값, `:component`·`:field`(\"컴포넌트.필드\", `numberField` 는 숫자 필드)·`:prefab`·`:scene`·`:action`·`:picture`·`:var` 는 그 이름이 실제로 있어야 함(검증됨), `:event` 는 이 시스템이 발생시키는 이벤트. 키 이름과 종류가 같으면 생략(`{scene}` = `scene:scene`). 원본은 engine/systems.ts 의 system() 정의.",
+    "game.json `systems: [{ use, with }]` 에 순서대로 적는다. 파라미터 표기: `키?` 선택, `=값` 기본값, `:component`·`:field`(\"컴포넌트.필드\", `numberField` 는 숫자 필드)·`:prefab`·`:scene`·`:action`·`:picture`·`:var` 는 그 이름이 실제로 있어야 함(검증됨), `:event` 는 이 시스템이 발생시키는 이벤트. 키 이름과 종류가 같으면 생략(`{scene}` = `scene:scene`). 원본은 engine/sim/systems.ts 의 system() 정의.",
     "",
     ...lines,
-    "",
-    `Op (onEvent·everyTicks 의 do, a/b 는 이벤트의 두 엔티티): ${OP_DOCS}`,
     "",
     `빌트인 컴포넌트 (선언 없이 사용): ${Object.entries(BUILTIN_COMPONENTS).map(([k, c]) => `${k}${JSON.stringify(c.fields)} ${c.doc}`).join(" / ")}`,
     "",

@@ -242,7 +242,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     goto: (scene) => void (next ??= scene),
   };
   for (const ref of def.systems) {
-    const sys = systems[ref.use];
+    const sys = Object.hasOwn(systems, ref.use) ? systems[ref.use] : undefined;
     if (!sys) throw new Error(`Unknown system "${ref.use}"`);
     sys.run(ctx, resolved(sys, ref));
     flush();
