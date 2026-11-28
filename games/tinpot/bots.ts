@@ -1,4 +1,4 @@
-// Tinpot Commando 봇. idle 은 하한(가만히 있으면 진다), commando 는 계속 쏘며 오른쪽으로 달리고,
+// Iron Rumble 봇. idle 은 하한(가만히 있으면 진다), commando 는 계속 쏘며 오른쪽으로 달리고,
 // 몇 가지 움직임(가기·서기·물러서기 × 점프)을 앞으로 몇 틱 굴려 보아 적 탄·적에 안 닿는 쪽(밟기는 괜찮음)을 고른다.
 import * as stomp from "../../modules/stomp/index.ts";
 import { entities } from "../../engine/sim/ecs.ts";
