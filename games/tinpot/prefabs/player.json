@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "extends": "hero_body",
-  "components": {"player":{},"cam":{},"gun":{},"blink":{},"kick":{},"fsm":{"state":"idle"}},
+  "components": {"player":{},"cam":{},"gun":{},"blink":{},"kick":{}},
   "facing": 1
 }

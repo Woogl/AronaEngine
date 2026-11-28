@@ -263,12 +263,13 @@ export const builtinSystems: SystemRegistry = {
   ),
 
   animate: system(
-    { tag: tags(), pictures: dict(ref("picture")) },
-    "tag 엔티티의 sprite 를 fsm.state 에 맞는 그림 pictures[상태](스프라이트/애니메이션 이름)로 바꾼다 (그림이 바뀌면 처음부터 재생, pictures 에 없는 상태면 그대로). 상태는 게임 시스템이나 모듈(예: motionState)이 ctx.setFsm 으로 정한다",
+    { tag: tags(), state: ref("field"), pictures: dict(ref("picture")) },
+    "tag 엔티티의 sprite 를 state 필드(\"컴포넌트.필드\", 예: fsm.state·motion.state) 값에 맞는 그림 pictures[값](스프라이트/애니메이션 이름)으로 바꾼다 (그림이 바뀌면 처음부터 재생, pictures 에 없는 값이면 그대로)",
     (ctx, p) => {
-      for (const t of ctx.tables(p.tag, "fsm")) {
+      for (const t of ctx.tables(p.tag, splitField(p.state)[0])) {
         const c = core(t);
-        const state = fieldCol(t, "fsm.state")!;
+        const state = fieldCol(t, p.state);
+        if (!state) continue;
         for (let r = 0; r < t.ids.length; r++) {
           const key = String(state[r]);
           if (!Object.hasOwn(p.pictures, key)) continue;

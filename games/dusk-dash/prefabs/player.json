@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"player":{},"fsm":{"state":"idle"}},
+  "components": {"player":{}},
   "collider": {"w":20,"h":40},
   "sprite": "hero_run",
   "facing": 1,

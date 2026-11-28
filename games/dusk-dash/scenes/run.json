@@ -46,7 +46,11 @@
     {"use":"motionState","with":{"tag":"player"}},
     {
       "use": "animate",
-      "with": {"tag":"player","pictures":{"idle":"hero_run","run":"hero_run","jump":"hero_jump","fall":"hero_fall"}}
+      "with": {
+        "tag": "player",
+        "state": "motion.state",
+        "pictures": {"idle":"hero_run","run":"hero_run","jump":"hero_jump","fall":"hero_fall"}
+      }
     },
     {"use":"overlap","with":{"a":"player","b":"ember","event":"pickup"}},
     {"use":"overlap","with":{"a":"player","b":"beacon","enterEvent":"goal"}},

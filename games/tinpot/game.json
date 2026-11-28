@@ -269,7 +269,11 @@
     {"use":"motionState","with":{"tag":"player","minSpeed":20}},
     {
       "use": "animate",
-      "with": {"tag":"player","pictures":{"idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_drop"}}
+      "with": {
+        "tag": "player",
+        "state": "motion.state",
+        "pictures": {"idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_drop"}
+      }
     },
     {
       "use": "pose",

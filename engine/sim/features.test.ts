@@ -32,7 +32,7 @@ const systems = {
     if (ctx.pressed.has("right")) ctx.game.vars.pressed += 1;
     if (ctx.released.has("right")) ctx.game.vars.released += 1;
   }),
-  walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50·fsm.state=run, 아니면 0·idle", (ctx, p) => {
+  walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50·fsm 상태 run, 아니면 0·idle", (ctx, p) => {
     for (const t of ctx.tables(p.tag)) for (let r = 0; r < t.ids.length; r++) {
       core(t).vx[r] = ctx.input.has("right") ? 50 : 0;
       ctx.setFsm(t.ids[r], ctx.input.has("right") ? "run" : "idle");
@@ -73,7 +73,7 @@ const base = (): GameDef => ({
     { use: "toPointer", with: { tag: "hero" } },
     { use: "walk", with: { tag: "hero" } },
     { use: "move" },
-    { use: "animate", with: { tag: "hero", pictures: { idle: "a", run: "run" } } },
+    { use: "animate", with: { tag: "hero", state: "fsm.state", pictures: { idle: "a", run: "run" } } },
     { use: "scoreTick" },
     { use: "winAt", with: { var: "score", gte: 3 } },
   ],
@@ -145,7 +145,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   d.systems = [
     { use: "outside", with: { tagg: "hero" } }, // 오타 + 필수 누락
     { use: "move", with: { tag: 3 } }, // 타입
-    { use: "animate", with: { tag: "hero", pictures: { idle: "nope" } } }, // 없는 스프라이트
+    { use: "animate", with: { tag: "hero", state: "fsm.state", pictures: { idle: "nope" } } }, // 없는 스프라이트
     { use: "winAt", with: { var: "scor", gte: 1 } },
     { use: "mark", with: { event: "boom", field: "hero.x" } },
     { use: "sceneChange", with: { action: ["start", "jmp"], scene: "play" } },

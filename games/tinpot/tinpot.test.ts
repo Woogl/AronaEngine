@@ -37,10 +37,8 @@ test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (�
   const chains = r.events.filter((e) => e.type === "chain" && e.tick > bossKill.tick).length;
   assert.ok(chains >= 5, `연쇄 폭발 ${chains}번`);
   assert.ok(r.events.some((e) => e.type === "bossdown"), "잔해가 다 탐");
-  // 플레이어의 움직임 상태(motionState)도 fsm 이벤트를 내므로 보스 쪽(보스·달린 포)만 센다
-  const hero = new Set(r.events.filter((e) => e.type === "fire").map((e) => e.a));
-  const changes = r.events.filter((e) => e.type === "fsm" && !hero.has(e.a));
-  const bossChanges = changes.filter((e) => e.a === bossKill.a).map((e) => e.tick);
+  const changes = r.events.filter((e) => e.type === "fsm");
+  const bossChanges = changes.filter((e) => e.a === changes[0].a).map((e) => e.tick);
   assert.equal(bossChanges.length, 2, "보스 단계가 phase2·phase3 로 바뀐다");
   const perTick = bossChanges.map((t) => changes.filter((e) => e.tick === t).length);
   assert.deepEqual(perTick, [3, 3], "보스와 달린 포 두 개가 같은 틱에 같이 바뀐다");
