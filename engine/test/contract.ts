@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runHeadless, type Policy } from "../sim/headless.ts";
 import { thumbnailErrors, thumbnailPlan } from "../sim/thumbnail.ts";
+import { uiProblems } from "../sim/ui.ts";
+import { createState, sceneDef, step } from "../sim/world.ts";
 import { validateDef } from "../sim/validate.ts";
 import type { GameDef, SystemRegistry } from "../sim/types.ts";
 
@@ -57,5 +59,16 @@ export function gameContract(game: GameModule, opts: { bot: string; ticks?: numb
     const a = runHeadless(def, systems, { seed: 7, maxTicks, policy });
     const b = runHeadless(def, systems, { seed: 7, maxTicks, inputs: a.replay.inputs });
     assert.equal(a.hash, b.hash);
+  });
+  test(`[${def.id}] UI 감사: 씬마다 첫 화면과 봇 플레이 중 버튼이 화면 안에 있고, 겹치지 않고, 방향 키로 모두 닿는다`, () => {
+    const found = new Set<string>();
+    const audit = (s: ReturnType<typeof createState>) => uiProblems(s, def).forEach((p) => found.add(p));
+    for (const scene of Object.keys(def.scenes ?? {})) {
+      const d = { ...def, startScene: scene };
+      audit(step(d, systems, createState(d, 1), [])); // 첫 틱이 끝나야 카메라·첫 포커스가 자리를 잡는다
+    }
+    let s = createState(def, 1);
+    for (let t = 0; t < maxTicks && s.status === "playing"; t++) audit((s = step(def, systems, s, policy(s, sceneDef(def, s.scene)))));
+    assert.deepEqual([...found], []);
   });
 }

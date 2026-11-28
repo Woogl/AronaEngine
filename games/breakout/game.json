@@ -51,7 +51,7 @@
   "components": {"player":{},"ball":{},"brick":{"points":10}},
   "initial": [],
   "systems": [
-    {"use":"inputMove","with":{"tag":"player","speed":420}},
+    {"use":"inputMove","with":{"tag":"player","speed":420,"axes":"x"}},
     {"use":"move"},
     {"use":"clampToWorld","with":{"tag":"player"}},
     {"use":"clampToWorld","with":{"tag":"ball","sides":["left","right","top"],"bounce":true,"event":"wall"}},
