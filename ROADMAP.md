@@ -86,7 +86,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 - 원웨이 플랫폼, 움직이는 발판(올라탄 엔티티가 같이 이동), 경사면. 움직이는 발판(위에서만 밟히는 원웨이 엔티티)과 45° 경사 타일은 `moveAndCollide` 에 있다 (platformer 1스테이지). 남은 것: 원웨이 타일, 다른 각도의 경사.
 - 레이캐스트, 트리거 영역(겹침 진입/이탈 이벤트).
 - **Tiled 맵 가져오기:** Tiled 가 내보낸 JSON 맵(타일 층·오브젝트 층)을 game.json 타일맵·프리팹 마커로. 쇼케이스 스테이지를 텍스트로도, Tiled 로도 만들 수 있게. Tiled JSON 을 쓰는 맵은 그 파일이 원본이고, `npm run assemble` 이 타일맵으로 바꿔 `game.gen.json` 에 합친다 (같은 맵을 두 형식으로 두지 않는다). 지금 타일맵은 한 글자가 타일 하나라 타일 종류가 많은 맵은 legend 표기를 이때 넓힌다.
-- 멀티플레이 대비 결정론 점검: 다른 브라우저·Node 에서 같은 해시가 나오는지 CI 로 확인 (sim 은 WebGPU 없이 도니, WebGPU 가 없는 브라우저(예: CI 의 Firefox)는 그리지 않고 리플레이 해시만 비교한다). 어긋나면 고정소수점 도입 검토.
+- 멀티플레이 대비 결정론 점검 (완료): CI 의 `npm run thumbs` 가 모든 게임 봇 플레이를 Node·Chromium·Firefox 에서 돌려 해시가 같은지 확인한다 (JS 엔진 V8·SpiderMonkey. Safari(JavaScriptCore)는 아직). 어긋나면 고정소수점 도입 검토.
 - **결정론 수학 (M1 마무리로 앞당겨 완료):** `Math.sin`·`exp`·`pow`·`hypot`·`**` 등은 명세상 엔진마다 결과가 다를 수 있어 sim·게임 코드에서 금지했고(`npm run deps`), 각도는 엔진의 `cosSin`(`engine/sim/math.ts`) 하나만 쓴다. 첫 사례는 탄막 쇼케이스가 `Math.cos` 때문에 브라우저와 Node 의 해시가 갈린 것. 새 함수(예: `atan2`)가 필요하면 같은 파일에 다항식으로 더한다.
 
 **완료 기준**
