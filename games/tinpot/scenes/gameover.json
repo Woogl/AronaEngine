@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "world": {"width":480,"height":320,"background":"#0d0a1a"},
+  "world": {"width":500,"height":350,"background":"#0d0a1a"},
   "initial": [],
   "result": "lost",
   "backdrop": {"sky":["#0d0a1a","#2d1b3d"],"stars":{"count":50,"colors":["#ffffff","#ffd6a5"],"size":2}},

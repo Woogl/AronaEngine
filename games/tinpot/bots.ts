@@ -1,4 +1,4 @@
-// Tinpot Commando 봇. idle 은 하한(가만히 있으면 진다), commando 는 계속 쏘며 오른쪽으로 달리고,
+// Iron Rumble 봇. idle 은 하한(가만히 있으면 진다), commando 는 계속 쏘며 오른쪽으로 달리고,
 // 몇 가지 움직임(가기·서기·물러서기 × 점프)을 앞으로 몇 틱 굴려 보아 적 탄·적에 안 닿는 쪽(밟기는 괜찮음)을 고른다.
 import * as stomp from "../../modules/stomp/index.ts";
 import { entities } from "../../engine/sim/ecs.ts";
@@ -88,7 +88,7 @@ export const commando: Policy = (s, def) => {
     const toward = Math.sign(boss.pos.x - p.pos.x) || 1;
     const dist = Math.abs(boss.pos.x - p.pos.x);
     want = dist > 220 || (p.facing ?? 1) !== toward ? toward : 0;
-  } else if (p.facing === 1 && all.some((e) => has(e, C.turret) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 6 && Math.abs(e.pos.y - p.pos.y) < ts)) want = 0;
+  } else if (p.facing === 1 && all.some((e) => has(e, C.turret) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 6 && Math.abs(e.pos.y - p.pos.y) < ts * 0.4)) want = 0;
   const feet = p.pos.y + p.collider.h / 2;
   // 앞에 벽이 있거나 볼트봇이 가까우면 뛰어 넘거나 밟는다
   const walker = all.some((e) => has(e, C.walker) && (e.pos.x - p.pos.x) * want > 0 && Math.abs(e.pos.x - p.pos.x) < ts * 1.6 && Math.abs(e.pos.y - p.pos.y) < ts);

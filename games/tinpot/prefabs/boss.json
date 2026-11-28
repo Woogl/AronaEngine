@@ -4,5 +4,5 @@
   "collider": {"w":160,"h":140},
   "sprite": "boss_idle",
   "facing": -1,
-  "children": [{"prefab":"boss_cannon","offset":{"x":99,"y":-28}},{"prefab":"boss_gatling","offset":{"x":94,"y":-71}}]
+  "children": [{"prefab":"boss_cannon","offset":{"x":110,"y":14}},{"prefab":"boss_gatling","offset":{"x":10,"y":-76}}]
 }

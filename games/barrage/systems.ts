@@ -1,4 +1,4 @@
-// Barrage 전용 시스템: 보스 좌우 흔들기·보스 단계·게임 규칙(보스 피해·피격). 수치는 전부 game.json 파라미터.
+// Barrage 전용 시스템: 보스 좌우 흔들기·게임 규칙(보스 피해·피격). 수치는 전부 game.json 파라미터.
 import { core } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
 import { num, opt, ref, system } from "../../engine/sim/params.ts";
@@ -7,6 +7,7 @@ import * as inputMove from "../../modules/input-move/index.ts";
 import * as followPointer from "../../modules/follow-pointer/index.ts";
 import * as shoot from "../../modules/shoot/index.ts";
 import * as hurt from "../../modules/hurt/index.ts";
+import * as phases from "../../modules/phases/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, V } from "./components.gen.ts";
 
@@ -18,17 +19,6 @@ const sway = system({ tag: ref("component"), amplitude: num(), periodTicks: num(
     for (let r = 0; r < t.ids.length; r++) c.x[r] = cx;
   }
 });
-
-/** 보스 단계: vars[var] (쌓인 피해) 가 phase2 이상이면 "phase2", phase3 이상이면 "phase3", 아니면 "phase1". 단계별 탄막은 shoot 의 states */
-const bossPhase = system(
-  { tag: ref("component"), var: ref("var"), phase2: num(), phase3: num() },
-  "vars[var] 가 phase3 이상이면 tag 엔티티 fsm.state=phase3, phase2 이상이면 phase2, 아니면 phase1 (rules 뒤에 둔다)",
-  (ctx, p) => {
-    const d = ctx.game.vars[p.var];
-    const name = d >= p.phase3 ? "phase3" : d >= p.phase2 ? "phase2" : "phase1";
-    for (const { t, row } of ctx.rows(p.tag)) ctx.setFsm(t.ids[row], name);
-  },
-);
 
 /**
  * 규칙: 플레이어 탄이 보스에 맞으면(strike, a=탄) 탄 삭제·damage·score 증가.
@@ -57,4 +47,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...followPointer.systems, ...shoot.systems, ...hurt.systems, sway, rules, bossPhase };
+export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...followPointer.systems, ...shoot.systems, ...hurt.systems, ...phases.systems, sway, rules };

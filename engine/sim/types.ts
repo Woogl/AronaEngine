@@ -330,6 +330,8 @@ export interface ImageDef {
 export interface ImageSpriteDef {
   image: string;
   frame: number[]; // [x, y, w, h] (game.gen.json 을 읽은 타입이 number[] 라 튜플로 좁히지 않는다. 검증기가 4개를 확인)
+  /** true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·고해상도 일러스트). 없으면 픽셀을 선명하게 (도트) */
+  smooth?: boolean;
 }
 
 /** 픽셀아트를 문자열로 정의. 각 문자는 palette 의 색, "." 은 투명. AI가 텍스트로 직접 그릴 수 있다 */

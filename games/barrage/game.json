@@ -20,7 +20,7 @@
   "backdrop": {
     "sky": ["#020108","#0a0424","#14062e"],
     "stars": {"count":60,"colors":["#00f0ff","#ff2bd6","#7a5cff"],"speed":160,"size":2},
-    "layers": [{"sprite":"grid","x":0,"y":0,"parallax":0}]
+    "layers": [{"sprite":"nebula","x":0,"y":0,"scale":4,"parallax":0},{"sprite":"grid","x":0,"y":0,"parallax":0}]
   },
   "bgm": "boss",
   "music": {
@@ -131,7 +131,7 @@
     {"use":"overlap","with":{"a":"player","b":"bullet","event":"hit"}},
     {"use":"hurt","with":{"on":"hit","invulnTicks":120,"event":"hurt"}},
     {"use":"rules","with":{"strikeDamage":1,"strikeScore":10,"hitLives":1,"winDamage":400}},
-    {"use":"bossPhase","with":{"tag":"boss","var":"damage","phase2":120,"phase3":260}},
+    {"use":"phases","with":{"tag":"boss","var":"damage","states":["phase1","phase2","phase3"],"at":[120,260]}},
     {"use":"countdown","with":{"field":"blink.ticks"}}
   ],
   "particles": {

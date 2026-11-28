@@ -9,8 +9,8 @@ import { C, E, F, V } from "./components.gen.ts";
 
 /** 규칙: overlap 가 낸 paddle·brick 이벤트(a=공, b=패들/벽돌)와 outside 의 miss 이벤트(a=공) */
 const rules = system(
-  { ballSpeed: num(), maxSideRatio: num(), serveSideRatio: num(), serveTicks: num(), serveOffsetY: num() },
-  "paddle: 맞은 위치에 따라 비스듬히 위로(가장자리에서 가로 비율 maxSideRatio) / brick: 벽돌 삭제·score+brick.points·겹친 쪽으로 반사(한 틱 한 번) / miss: lives-1·serveTicks 뒤 패들 위 serveOffsetY 에서 가로 비율 serveSideRatio 로 다시 서브 (첫 서브도 serveTicks 뒤). 벽돌이 없으면 승리, 목숨이 없으면 패배",
+  { ball: ref("prefab"), ballSpeed: num(), maxSideRatio: num(), serveSideRatio: num(), serveTicks: num(), serveOffsetY: num() },
+  "paddle: 맞은 위치에 따라 비스듬히 위로(가장자리에서 가로 비율 maxSideRatio) / brick: 벽돌 삭제·score+brick.points·겹친 쪽으로 반사(한 틱 한 번) / miss: lives-1·serveTicks 뒤 패들 위에 ball 을 serveOffsetY 에서 가로 비율 serveSideRatio 로 다시 서브 (첫 서브도 serveTicks 뒤). 벽돌이 없으면 승리, 목숨이 없으면 패배",
   (ctx, p) => {
     const v = ctx.game.vars;
     const reflected = new Set<number>(); // 이번 틱에 벽돌에 반사된 공 (두 벽돌에 동시에 닿아도 한 번만)
@@ -50,7 +50,7 @@ const rules = system(
     if (!pad) return;
     const c = core(pad.t);
     const vx = p.ballSpeed * p.serveSideRatio * (ctx.rng.next() < 0.5 ? -1 : 1);
-    ctx.spawn("ball", { pos: { x: c.x[pad.row], y: c.y[pad.row] - p.serveOffsetY }, vel: { x: vx, y: -Math.sqrt(p.ballSpeed * p.ballSpeed - vx * vx) } });
+    ctx.spawn(p.ball, { pos: { x: c.x[pad.row], y: c.y[pad.row] - p.serveOffsetY }, vel: { x: vx, y: -Math.sqrt(p.ballSpeed * p.ballSpeed - vx * vx) } });
   },
 );
 

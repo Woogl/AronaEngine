@@ -113,6 +113,7 @@ test("검증: PNG 조각 그림은 있는 이미지의 안쪽 frame 정수 4개"
   const d = base();
   d.images = { sheet: { src: "data:image/png;base64,AAAA", width: 32, height: 16 } };
   d.sprites!.ok = { image: "sheet", frame: [16, 0, 16, 16] };
+  d.sprites!.soft = { image: "sheet", frame: [0, 0, 16, 16], smooth: true };
   assert.deepEqual(validateDef(d, systems), []);
   d.sprites!.out = { image: "sheet", frame: [24, 0, 16, 16] };
   d.sprites!.zero = { image: "sheet", frame: [0, 0, 0, 16] };
@@ -120,6 +121,7 @@ test("검증: PNG 조각 그림은 있는 이미지의 안쪽 frame 정수 4개"
   d.sprites!.none = { image: "nope", frame: [0, 0, 8, 8] };
   d.images.bad = { src: "http://example.com/a.png", width: 8, height: 8 };
   d.sprites!.stray = Object.assign({ pixels: ["a"], palette: { a: "#fff" } }, { frame: [0, 0, 8, 8] }); // image 없는 frame
+  d.sprites!.crisp = Object.assign({ pixels: ["a"], palette: { a: "#fff" } }, { smooth: true }); // 픽셀아트는 늘 선명
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /sprites\.out\.frame: 이미지 "sheet" \(32×16\) 밖으로 나간다/);
   assert.match(errs, /sprites\.zero\.frame: \[x, y, w, h\] 정수/);
@@ -127,6 +129,8 @@ test("검증: PNG 조각 그림은 있는 이미지의 안쪽 frame 정수 4개"
   assert.match(errs, /sprites\.none\.image: 없는 이미지 "nope"/);
   assert.match(errs, /images\.bad: 조립이/);
   assert.match(errs, /sprites\.stray\.frame: image 와 함께만 쓴다/);
+  assert.match(errs, /sprites\.crisp\.smooth: image 와 함께만 쓴다/);
+  assert.doesNotMatch(errs, /sprites\.soft/);
 });
 
 test("검증: circle collider 는 w = h (extends 로 합친 값으로)", () => {

@@ -22,6 +22,7 @@ export function measurer(g: CanvasRenderingContext2D): MeasureText {
 export function drawText(g: CanvasRenderingContext2D, c: Extract<DrawCmd, { k: "text" }>) {
   g.font = font(c.size);
   g.textAlign = c.align;
+  g.globalAlpha = c.alpha ?? 1;
   if (c.shadow) {
     g.fillStyle = "rgba(0,0,0,0.55)"; // 그림자: 어떤 배경에서도 읽히게
     const o = Math.max(1, c.size / 10);
@@ -29,4 +30,5 @@ export function drawText(g: CanvasRenderingContext2D, c: Extract<DrawCmd, { k: "
   }
   g.fillStyle = c.color;
   g.fillText(c.text, c.x, c.y);
+  g.globalAlpha = 1;
 }

@@ -13,6 +13,7 @@ export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
   dialogue: { fields: { id: "", line: 0, choice: -1 }, doc: "대화창: dialogues 의 어느 대사(id)의 몇 번째 줄(line, 0부터. -1 이면 쉼)을 보여 주는지와 마지막으로 고른 선택지 번호(choice). label 과 함께 붙이고 dialogue 시스템이 글을 쓴다. 게임 시스템이 ctx.setField 로 id·line 을 바꿔 대사를 시작·분기한다" },
   fsm: { fields: { state: "", ticks: 0 }, doc: "상태 머신(FSM): 지금 상태 이름(state)과 그 상태로 지난 틱 수(ticks, 엔진이 매 틱 끝에 1씩 늘림). 바꾸기는 ctx.setFsm 하나로 (ticks=0·fsm 이벤트). 어떤 상태가 있고 언제 바뀌는지는 게임 TS 코드. 프리팹에 처음 상태를 둔다" },
   label: { fields: { text: "", size: 16, color: "#fff", align: "center", wrap: false }, doc: "글자: 엔티티 자리에 text 를 그린다 (HUD text 와 같이 {변수}·{@문자열 키}, 줄바꿈은 \\n). align 은 center(가운데)·left·right (collider 의 그 변에 맞춤). wrap 이 true 면 collider 폭에 맞춰 줄을 바꾸고 위에서부터 쓴다 (대화창·설명). 그림·색 상자 위에 그리며, 글자만 보이려면 프리팹 color 를 투명(#0000)으로" },
+  look: { fields: { angle: 0, scale: 1, alpha: 1 }, doc: "그리는 모습: 그림 가운데(그림이 없으면 pos)를 중심으로 angle 도 돌리고(시계 방향) scale 배로 키우고 alpha(0~1)로 비치게 그린다. 보이기만 한다 (collider·충돌은 그대로). 좌우 반전(facing) 뒤에 돌리고, 글자(label)는 돌지 않는다. 게임 시스템이 numCol(t, \"look.angle\") 로 바꾼다" },
   lifespan: { fields: { ticks: 0 }, doc: "수명: 남은 틱. countdown { field: lifespan.ticks, destroyAtZero: true } 로 줄이고 0 이면 지운다 (잠깐 남는 시체·연기·폭발)" },
   speaker: { fields: {}, doc: "말하는 이 이름표: dialogue 시스템이 지금 줄의 말하는 이를 이 엔티티의 label 에 쓴다 (label 과 함께 붙인다. 키트 프리팹 ui_speaker 에 붙어 있다)" },
   parent: { fields: { id: 0, ox: 0, oy: 0, flip: true }, doc: "부모 엔티티 번호, 오프셋, flip(부모 facing 이 -1 이면 ox 반전·facing 따라감). 프리팹 children 이 붙이고 followParent 가 부모를 따라가게 한다" },

@@ -1,18 +1,1 @@
-{
-  "$schema": "../../../schema/parts/sprites.schema.json",
-  "palette": {"a":"#4a0d0d","b":"#ff3b3b","c":"#fff3c4","d":"#ffb347"},
-  "pixels": [
-    "............",
-    "...aaaaaa...",
-    "..abbbbbba..",
-    ".abcccbbbba.",
-    ".abcccddbba.",
-    ".abcccddbba.",
-    ".abbddddbba.",
-    ".abbddddbba.",
-    ".abbbbbbbba.",
-    "..abbbbbba..",
-    "...aaaaaa...",
-    "............"
-  ]
-}
+{"$schema":"../../../schema/parts/sprites.schema.json","image":"og_enemies","frame":[162,187,6,6]}

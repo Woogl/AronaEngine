@@ -139,6 +139,19 @@ test("PNG 조각 그림: 크기는 frame, 픽셀아트와 같은 sprite 명령�
   assert.deepEqual(at(bx, by), [0, 255, 0, 255], "픽셀아트도 같은 아틀라스에");
 });
 
+test("smooth PNG 조각: 아틀라스에서 투명 픽셀 색을 이웃 불투명 색으로 채운다 (투명도 0 그대로), 선명한 조각은 그대로", () => {
+  // 3x1 시트: 가운데만 불투명 빨강, 양옆은 투명 검정
+  const data = new Uint8ClampedArray([0, 0, 0, 0, 200, 0, 0, 255, 0, 0, 0, 0]);
+  const soft = { image: "sheet", frame: [0, 0, 3, 1], smooth: true }, crisp = { image: "sheet", frame: [0, 0, 3, 1] };
+  const atlas = buildAtlas([soft, crisp], { sheet: { width: 3, height: 1, data } });
+  const row = (sp: typeof crisp) => {
+    const [ax, ay] = atlas.rects.get(sp)!;
+    return [0, 1, 2].map((x) => [...atlas.data.subarray((ay * atlas.W + ax + x) * 4, (ay * atlas.W + ax + x) * 4 + 4)]);
+  };
+  assert.deepEqual(row(soft), [[200, 0, 0, 0], [200, 0, 0, 255], [200, 0, 0, 0]]);
+  assert.deepEqual(row(crisp), [[0, 0, 0, 0], [200, 0, 0, 255], [0, 0, 0, 0]]);
+});
+
 test("배경 레이어: 줌으로 크기가 소수가 되어도 이어 붙인 그림 사이와 아래 채움 사이에 틈이 없다", () => {
   const d = def({ backdrop: { layers: [{ sprite: "b", y: 20, scale: 7, parallax: 0.4, fillBelow: "#456" }] } });
   for (const [x, zoom] of [[0, 1], [13, 1.1], [57.3, 1.37], [5, 0.83]]) {
@@ -155,4 +168,33 @@ test("배경 레이어: 줌으로 크기가 소수가 되어도 이어 붙인 �
     }
     assert.ok(tiles[0].x <= 0 && tiles[tiles.length - 1].x + tiles[tiles.length - 1].w >= 100, "화면을 다 덮는다");
   }
+});
+
+test("look: 그림 가운데를 중심으로 돌리고 키우고 비치게 그린다 (그림·상자·벡터), 기본값이면 명령이 그대로", () => {
+  const vec = { size: { x: 20, y: 20 }, shapes: [{ line: [10, 0, 10, 20], color: "#fff", width: 2 }, { circle: [20, 10, 2], color: "#fff" }] };
+  const d = def({
+    sprites: { a: px("a"), v: vec },
+    prefabs: {
+      pic: { components: { look: { angle: 90, scale: 2, alpha: 0.5 } }, sprite: "a", collider: { w: 2, h: 2 }, facing: 1 },
+      box: { components: { look: { angle: 30, alpha: 0.25 } }, collider: { w: 10, h: 4 }, color: "#0f0" },
+      vec: { components: { look: { angle: 90 } }, sprite: "v", collider: { w: 20, h: 20 }, facing: 1 },
+      same: { components: { look: {} }, sprite: "a", collider: { w: 2, h: 2 }, facing: 1 },
+      gone: { components: { look: { alpha: 0 } }, sprite: "a" },
+      tall: { components: { look: { angle: 180, scale: 2 } }, sprite: "a", collider: { w: 2, h: 40 }, facing: 1 },
+    },
+    initial: [{ prefab: "pic", pos: { x: 50, y: 40 } }, { prefab: "box", pos: { x: 20, y: 20 } }, { prefab: "vec", pos: { x: 70, y: 30 } }, { prefab: "same", pos: { x: 30, y: 60 } }, { prefab: "gone", pos: { x: 30, y: 30 } }, { prefab: "tall", pos: { x: 10, y: 50 } }],
+    hud: [],
+  });
+  const cmds = buildFrame(d, createState(d, 1)).cmds.slice(1);
+  assert.equal(cmds.length, 6, "alpha 0 은 그리지 않는다");
+  // 그림(2×2)이 collider(높이 40) 아래쪽에 맞춰져 있어도 그 그림 가운데 (10, 69) 에서 제자리로 돌고 커진다 (pos 둘레를 돌지 않는다)
+  assert.deepEqual(cmds[5], { k: "sprite", sprite: d.sprites!.a, x: 8, y: 67, w: 4, h: 4, flip: false, angle: 180 });
+  // 2×2 그림을 2배: pos 가운데의 4×4 상자, 가운데 기준으로 90°
+  assert.deepEqual(cmds[0], { k: "sprite", sprite: d.sprites!.a, x: 48, y: 38, w: 4, h: 4, flip: false, alpha: 0.5, angle: 90 });
+  assert.deepEqual(cmds[1], { k: "rect", x: 15, y: 18, w: 10, h: 4, color: "#0f0", alpha: 0.25, angle: 30 });
+  // 벡터: 세로선 (70,20)-(70,40) 이 90° 돌아 가로선 (80,30)-(60,30), 오른쪽 가운데 점 (80,30) 은 아래 (70,40)
+  const [line, dot] = [cmds[2], cmds[3]];
+  assert.ok(line.k === "line" && [line.x, line.y, line.x2, line.y2].every((v, i) => Math.abs(v - [80, 30, 60, 30][i]) < 1e-9));
+  assert.ok(dot.k === "circle" && Math.abs(dot.x - 70) < 1e-9 && Math.abs(dot.y - 40) < 1e-9);
+  assert.deepEqual(cmds[4], { k: "sprite", sprite: d.sprites!.a, x: 29, y: 59, w: 2, h: 2, flip: false });
 });
