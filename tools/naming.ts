@@ -1,5 +1,5 @@
 // 코드 이름 규칙 검사 (`npm run naming`, CI): 파일은 케밥, 타입은 PascalCase, 함수·변수는 camelCase, 모듈 최상위 상수만 UPPER_SNAKE.
-// game.json 데이터 이름(snake_case 등)은 validateDef 가 검사한다 (npm test·sim). 규칙 원본: AGENTS.md "이름".
+// game.json 데이터 이름(snake_case 등)은 validateDef 가 검사한다 (npm test·sim). 규칙 원본: docs/rules/naming.md.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61,7 +61,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   }
   if (errs.length) {
-    console.error(`이름 규칙 오류 ${errs.length}개 (AGENTS.md "이름"):\n` + errs.map((e) => `  - ${e}`).join("\n"));
+    console.error(`이름 규칙 오류 ${errs.length}개 (docs/rules/naming.md):\n` + errs.map((e) => `  - ${e}`).join("\n"));
     process.exit(1);
   }
   console.log("이름 규칙 OK");

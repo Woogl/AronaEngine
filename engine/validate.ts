@@ -259,7 +259,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   return errs;
 }
 
-/** 이름 규칙 (AGENTS.md "이름"). 코드 이름 검사(tools/naming.ts)도 같은 표를 쓴다 */
+/** 이름 규칙 (docs/rules/naming.md). 코드 이름 검사(tools/naming.ts)도 같은 표를 쓴다 */
 export const NAME_RULES = {
   snake: { re: /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/, doc: "소문자 snake_case (예: rock_big)" },
   camel: { re: /^[a-z][a-zA-Z0-9]*$/, doc: "camelCase (예: jumpBuf)" },
