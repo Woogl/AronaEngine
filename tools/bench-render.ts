@@ -3,7 +3,9 @@
 //   npm run bench:render -- 5000    그 크기만
 // 목표 (ROADMAP M3): 스프라이트 5,000개가 60fps. 게임과 같은 길(boot: step → buildFrame → WebGPU)로 그리고 requestAnimationFrame 간격을 잰다.
 // Windows·macOS 는 창을 띄워 실제 GPU 로 재고, 리눅스(CI·클라우드)는 소프트웨어 GPU 라 숫자만 보여 주고 판정하지 않는다.
-// 창을 띄울 때는 수직 동기와 프레임 속도 제한을 꺼서 모니터 주사율이 아니라 엔진이 낼 수 있는 속도를 잰다. 판정은 가장 느린 1% 프레임까지 60fps 인지로 한다.
+// 창을 띄울 때는 수직 동기와 프레임 속도 제한을 꺼서 모니터 주사율이 아니라 엔진이 낼 수 있는 속도를 잰다.
+// 판정은 60fps 한 프레임 시간(16.7ms)을 넘긴 프레임 수로 한다: 60fps 로 잰 프레임 수의 1% (5초에 3개) 까지만 봐준다.
+// rAF 간격은 브라우저가 프레임을 내보낸 속도이고 GPU 가 그리기를 끝낸 때를 직접 재지는 않는다.
 // 처음 한 번: npx playwright install chromium
 import { build } from "esbuild";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -54,7 +56,9 @@ const present = process.env.ARONA_PRESENT ?? (headless ? "&present=readback" : "
 const TIMEOUT_MS = WARMUP_MS + SECONDS * 1000 + 10000; // 창이 최소화·잠금되면 프레임이 오지 않는다: 기다리지 않고 실패
 // 수직 동기를 켜 두면 60Hz 가 안 되는 모니터에서는 엔진이 빨라도 목표에 닿지 못한다
 const browser = await launchBrowser("chromium", headless, headless ? [] : ["--disable-gpu-vsync", "--disable-frame-rate-limit"]);
-const rows: { sprites: number; fps: number; low1: number; cpuMs: number; cpuP99: number }[] = [];
+const SLOW_MS = 1000 / TARGET_FPS;
+const SLOW_ALLOWED = Math.floor(SECONDS * TARGET_FPS * 0.01);
+const rows: { sprites: number; fps: number; low1: number; slow: number; cpuMs: number; cpuP99: number }[] = [];
 let gpu = "";
 let software = false;
 // 실패해도 브라우저를 반드시 닫는다
@@ -133,15 +137,16 @@ try {
     const row = {
       sprites: n,
       fps: (m.gaps.length * 1000) / total,
-      low1: 1000 / quantile(gaps, 0.99), // 가장 느린 1% 프레임의 속도
+      low1: 1000 / quantile(gaps, 0.99), // 느린 1% 경계 프레임의 속도
+      slow: m.gaps.filter((g) => g > SLOW_MS).length, // 60fps 한 프레임 시간을 넘긴 프레임 수
       cpuMs: cpu.reduce((a, b) => a + b, 0) / Math.max(1, cpu.length),
       cpuP99: quantile(cpu, 0.99),
     };
     rows.push(row);
-    // 주사율 제한 없이 재므로 평균이 높아도 가끔 끊길 수 있다: 가장 느린 1% 프레임까지 목표 이상이어야 통과. 판정은 알림용이라 종료 코드는 늘 0
-    const verdict = !judged ? "" : row.low1 >= TARGET_FPS ? " ✓" : ` ✗ (느린 1% 가 ${TARGET_FPS}fps 미만)`;
+    // 주사율 제한 없이 재면 프레임이 많아 평균과 분위수가 끊김을 가린다: 느린 프레임 수로 판정. 판정은 알림용이라 종료 코드는 늘 0
+    const verdict = !judged ? "" : row.slow <= SLOW_ALLOWED ? " ✓" : ` ✗ (${SLOW_MS.toFixed(1)}ms 넘긴 프레임이 ${SLOW_ALLOWED}개보다 많다)`;
     console.log(
-      `${String(n).padStart(6)} 스프라이트: ${row.fps.toFixed(1)} fps (느린 1%: ${row.low1.toFixed(1)} fps), 프레임당 CPU ${row.cpuMs.toFixed(2)} ms (p99 ${row.cpuP99.toFixed(2)} ms)${verdict}`,
+      `${String(n).padStart(6)} 스프라이트: ${row.fps.toFixed(1)} fps (느린 1%: ${row.low1.toFixed(1)} fps, ${SLOW_MS.toFixed(1)}ms 넘긴 프레임 ${row.slow}개), 프레임당 CPU ${row.cpuMs.toFixed(2)} ms (p99 ${row.cpuP99.toFixed(2)} ms)${verdict}`,
     );
   }
 } finally {
