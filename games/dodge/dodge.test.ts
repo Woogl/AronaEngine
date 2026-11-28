@@ -38,7 +38,7 @@ test("포인터: 클릭으로 끌면 우주선이 따라간다", () => {
   assert.ok(p.pos.x < 120 && p.pos.y < 380, `위치 ${p.pos.x},${p.pos.y}`);
 });
 
-test("트윈 연출: 운석은 구르고, 먹은 보석 자리에 커지며 사라지는 잔상이 남았다 없어진다", () => {
+test("look 연출: 운석은 구르고, 먹은 보석 자리에 커지며 사라지는 잔상이 남았다 없어진다", () => {
   const full = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.greedy });
   const pickup = full.events.find((e) => e.type === "pickup")!;
   const at = (tick: number) => entities(runHeadless(def, systems, { seed: 1, maxTicks: tick, inputs: full.replay.inputs }).final);
@@ -46,6 +46,6 @@ test("트윈 연출: 운석은 구르고, 먹은 보석 자리에 커지며 사�
   assert.equal(pops.length, 1);
   assert.ok(Number(pops[0].components.look.scale) > 1 && Number(pops[0].components.look.alpha) < 1);
   assert.equal(at(pickup.tick + 30).filter((e) => has(e, C.pop)).length, 0, "수명이 끝나면 사라진다");
-  const rocks = at(pickup.tick).filter((e) => has(e, C.rock) || has(e, C.boulder));
+  const rocks = at(pickup.tick).filter((e) => has(e, C.spin));
   assert.ok(rocks.length > 0 && rocks.some((e) => e.components.look.angle !== 0));
 });

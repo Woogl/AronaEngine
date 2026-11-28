@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"heart":{},"look":{},"tween":{}},
+  "components": {"heart":{}},
   "collider": {"shape":"circle","w":20,"h":20},
   "sprite": "heart_big",
   "vel": {"x":0,"y":90}
