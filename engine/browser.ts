@@ -4,6 +4,7 @@ import { dumpState } from "./ecs.ts";
 import { createAudio } from "./audio.ts";
 import { createFx } from "./fx.ts";
 import { createInput } from "./input.ts";
+import { createInspector } from "./inspector.ts";
 import { buildFrame, cameraOffset, viewSize } from "./draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { createTouchPad, shouldShowTouch } from "./touch.ts";
@@ -146,11 +147,26 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     audio.setMusic(sceneDef(def, state.scene).bgm);
     if (!renderer) return;
     try {
-      renderer.draw(buildFrame(def, state, { cam: camPos, shake: fx.shakeOffset(), world: fx.cmds(), measure: renderer.measure }));
+      renderer.draw(buildFrame(def, state, { cam: camPos, shake: fx.shakeOffset(), world: [...fx.cmds(), ...inspector.worldCmds()], measure: renderer.measure }));
     } catch (e) {
       console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게
     }
   };
+  const inspector = createInspector({
+    def,
+    canvas,
+    state: () => state,
+    cam: () => camPos,
+    paused: () => paused,
+    setPaused: (p) => void (paused = p),
+    stepOnce: () => {
+      if (state.status !== "playing") return;
+      tick(input.read(cam()));
+      fx.update(1 / def.tickRate);
+      followCam(1 / def.tickRate);
+      draw();
+    },
+  });
   const dtMs = 1000 / def.tickRate;
   let acc = 0;
   let last = performance.now();
@@ -166,6 +182,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     if (paused) acc = 0;
     else (fx.update(elapsed / 1000), followCam(elapsed / 1000));
     draw();
+    inspector.update(now, rendererState);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -181,6 +198,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     hash: () => hashState(state),
     /** 렌더러 상태: "webgpu" | "pending"(만드는 중) | "unsupported"(이 브라우저에 WebGPU 없음) | "lost"(장치를 잃음) */
     renderer: () => rendererState,
+    /** 인스펙터(히트박스·상태 패널) 켜기/끄기. 인자 없으면 현재 상태 */
+    inspect: (on?: boolean) => (on === undefined ? inspector.enabled : (inspector.enabled = on)),
     pause: () => void (paused = true),
     resume: () => void (paused = false),
     reset: (s?: number) => reset(s),
