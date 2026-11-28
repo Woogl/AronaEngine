@@ -12,7 +12,7 @@ AI First 2D 게임 엔진.
 npm install
 npm run check                      # 생성물 + 타입체크 + 포맷 + 테스트 + 빌드
 open dist/platformer.html          # 브라우저에서 바로 플레이 (방향키/WASD, 점프=↑/Space, R=재시작)
-npm run sim -- dodge --seeds 1-20  # 봇 20판 플레이 통계
+npm run sim -- breakout --seeds 1-20  # 봇 20판 플레이 통계
 npm run dev                        # 개발 서버 (자동 새로고침), 모바일은 터치 패드 자동 표시
 ```
 
