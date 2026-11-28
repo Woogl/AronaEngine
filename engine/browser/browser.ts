@@ -48,22 +48,31 @@ function createSave(def: GameDef) {
   };
 }
 
+/** 캔버스 픽셀 수 상한 (2560×1440) */
+const MAX_CANVAS_PIXELS = 2560 * 1440;
+
 export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: number } = {}) {
   const canvas = document.createElement("canvas");
   const view = viewSize(def);
   canvas.width = view.width;
   canvas.height = view.height;
   canvas.id = "ruon-canvas";
-  canvas.style.cssText = "display:block;image-rendering:pixelated;outline:none";
+  canvas.style.cssText = "display:block;outline:none";
   canvas.tabIndex = 0;
   document.body.append(canvas);
-  // 화면 맞춤: 비율을 지키며 창(모바일은 보이는 영역)에 꽉 차게 키운다. 창 크기·방향이 바뀌면 다시 맞춘다
+  // 화면 맞춤: 비율을 지키며 창(모바일은 보이는 영역)에 꽉 차게 키운다. 창 크기·방향이 바뀌면 다시 맞춘다.
+  // 캔버스 픽셀 수는 화면에 보이는 크기 × 기기 픽셀 비율 (글자·도형이 선명하게). 게임 좌표는 그대로 view 크기다 (렌더러가 비율을 맞춘다)
   const fit = () => {
     const vv = window.visualViewport;
     const w = vv?.width ?? innerWidth, h = vv?.height ?? innerHeight;
     const s = Math.min(w / view.width, h / view.height);
-    canvas.style.width = `${Math.floor(view.width * s)}px`;
-    canvas.style.height = `${Math.floor(view.height * s)}px`;
+    const cssW = Math.max(1, Math.floor(view.width * s)), cssH = Math.max(1, Math.floor(view.height * s));
+    canvas.style.width = `${cssW}px`;
+    canvas.style.height = `${cssH}px`;
+    // 너무 큰 화면(4K·고배율)은 픽셀 수를 MAX_CANVAS_PIXELS 로 묶는다 (그리기·글자 올리기 비용)
+    const k = Math.min(devicePixelRatio || 1, Math.sqrt(MAX_CANVAS_PIXELS / (cssW * cssH)));
+    const pw = Math.max(1, Math.round(cssW * k)), ph = Math.max(1, Math.round(cssH * k));
+    if (canvas.width !== pw || canvas.height !== ph) (canvas.width = pw), (canvas.height = ph);
   };
   fit();
   addEventListener("resize", fit);
