@@ -6,12 +6,26 @@ import { builtinSystems } from "./systems.ts";
 import { createState, step } from "./world.ts";
 import type { Entity, GameDef } from "./types.ts";
 
-function overlapsView(a: Entity, b: Entity) {
+/** 모든 쌍 비교의 기준: a 중심이 b 중심에서 (dx, dy) 일 때 겹치는가 (원·사각 정확히, 원은 size.x 가 지름) */
+function shapesView(a: Entity, b: Entity, dx: number, dy: number) {
   if (a.shape === "circle" && b.shape === "circle") {
     const r = (a.size.x + b.size.x) / 2;
-    return (a.pos.x - b.pos.x) ** 2 + (a.pos.y - b.pos.y) ** 2 < r * r;
+    return dx ** 2 + dy ** 2 < r * r;
   }
-  return Math.abs(a.pos.x - b.pos.x) * 2 < a.size.x + b.size.x && Math.abs(a.pos.y - b.pos.y) * 2 < a.size.y + b.size.y;
+  if (a.shape !== "circle" && b.shape !== "circle") return Math.abs(dx) * 2 < a.size.x + b.size.x && Math.abs(dy) * 2 < a.size.y + b.size.y;
+  const [c, rect] = a.shape === "circle" ? [a, b] : [b, a];
+  const ex = Math.max(0, Math.abs(dx) - rect.size.x / 2), ey = Math.max(0, Math.abs(dy) - rect.size.y / 2);
+  return ex ** 2 + ey ** 2 < (c.size.x / 2) ** 2 || (ex === 0 && ey === 0 && Math.abs(dx) * 2 < rect.size.x && Math.abs(dy) * 2 < rect.size.y);
+}
+function overlapsView(a: Entity, b: Entity) {
+  return shapesView(a, b, a.pos.x - b.pos.x, a.pos.y - b.pos.y);
+}
+/** 쓸어 보기의 기준: 상대 이동을 가장 작은 변의 반보다 짧은 조각으로 나눠 조각 끝마다 */
+function sweptView(a: Entity, b: Entity, dt: number) {
+  const mx = (a.vel.x - b.vel.x) * dt, my = (a.vel.y - b.vel.y) * dt;
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(mx), Math.abs(my)) / (Math.min(a.size.x, a.size.y, b.size.x, b.size.y) / 2)));
+  for (let k = 1; k <= n; k++) if (shapesView(a, b, a.pos.x - b.pos.x - (mx * (n - k)) / n, a.pos.y - b.pos.y - (my * (n - k)) / n)) return true;
+  return false;
 }
 
 test("공간 해시: 충돌 이벤트가 모든 쌍 비교와 같은 쌍·같은 순서 (크기·모양이 섞여도)", () => {
@@ -82,4 +96,37 @@ test("공간 해시: 납작한 원·아주 큰 a·유한하지 않은 위치나 
   check(base({ components: { a: {} }, size: { x: 10, y: 10 } }, undefined, { x: Infinity, y: 1e300 })); // 멀리 날아간 a
   check(base({ components: { a: {} }, size: { x: 10, y: 10 } }, { components: { b: {} }, size: { x: Number.NaN, y: 4 } })); // 크기가 NaN 인 b
   check(base({ components: { a: {} }, size: { x: 10, y: 10 } }, { components: { b: {} }, size: { x: Infinity, y: 4 } })); // 크기가 무한인 b
+});
+
+test("공간 해시: 빠르게 움직이는 엔티티도 쓸어 본 경로의 쌍을 모든 쌍 비교와 같이 낸다", () => {
+  const h = (i: number, k: number) => (((i * 2654435761 + k * 40503) >>> 0) % 100000) / 100000;
+  const initial: GameDef["initial"] = [];
+  for (let i = 0; i < 100; i++) initial.push({ prefab: i % 4 === 0 ? "wall" : "a", pos: { x: h(i, 1) * 400, y: h(i, 2) * 300 } });
+  for (let i = 0; i < 200; i++) initial.push({ prefab: "b", pos: { x: h(i, 3) * 400, y: h(i, 4) * 300 } });
+  // 빠른 것은 이번 틱에 a 하나를 막 지나간 자리에 둔다 (지금 위치로는 멀어서 쓸어 봐야만 잡힌다)
+  for (let i = 0; i < 100; i++) {
+    const a = initial[i].pos;
+    initial.push({ prefab: "fast", pos: { x: a.x + 100 + (i % 7) - 3, y: a.y - 75 + (i % 5) - 2 } });
+  }
+  const def: GameDef = {
+    id: "t", title: "t", description: "t", thumbnail: {}, tickRate: 60,
+    world: { width: 400, height: 300, background: "#000" }, actions: {}, vars: {},
+    components: { a: {}, b: {} },
+    prefabs: {
+      a: { components: { a: {} }, shape: "circle", size: { x: 10, y: 10 }, vel: { x: -300, y: 120 } },
+      wall: { components: { a: {} }, size: { x: 4, y: 40 } },
+      b: { components: { b: {} }, shape: "circle", size: { x: 4, y: 4 }, vel: { x: 0, y: 60 } },
+      fast: { components: { b: {} }, size: { x: 3, y: 6 }, vel: { x: 6000, y: -4500 } },
+    },
+    initial,
+    systems: [{ use: "overlap", with: { a: "a", b: "b", event: "hit" } }],
+  };
+  const s0 = createState(def, 1);
+  const es = entities(s0);
+  const as = es.filter((e) => "a" in e.components), bs = es.filter((e) => "b" in e.components);
+  const expected: string[] = [];
+  for (const a of as) for (const b of bs) if (a.id !== b.id && sweptView(a, b, 1 / 60)) expected.push(`${a.id}-${b.id}`);
+  const still = as.flatMap((a) => bs.filter((b) => overlapsView(a, b)).map((b) => `${a.id}-${b.id}`));
+  assert.ok(expected.length > still.length + 50, `쓸어 봐서 더 잡히는 쌍이 충분해야 의미가 있다 (${still.length} → ${expected.length})`);
+  assert.deepEqual(step(def, builtinSystems, s0, []).events.map((e) => `${e.a}-${e.b}`), expected);
 });
