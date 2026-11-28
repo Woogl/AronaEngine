@@ -3,13 +3,16 @@
 import { has } from "./components.ts";
 import { entities } from "./ecs.ts";
 import { sceneDef } from "./world.ts";
-import type { BackdropDef, Entity, GameDef, HudItem, SpriteDef, State, Vec } from "./types.ts";
+import type { BackdropDef, Entity, GameDef, HudItem, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
 
 /** 그리기 명령. 좌표는 화면 px (world 층은 카메라가 이미 빠진 값) */
 export type DrawCmd =
   | { k: "rect"; x: number; y: number; w: number; h: number; color: string; alpha?: number }
-  | { k: "circle"; x: number; y: number; r: number; color: string }
-  | { k: "sprite"; sprite: SpriteDef; x: number; y: number; w: number; h: number; flip?: boolean }
+  | { k: "circle"; x: number; y: number; r: number; color: string; ring?: number } // ring: 고리 굵기 (없으면 채움)
+  | { k: "line"; x: number; y: number; x2: number; y2: number; width: number; color: string }
+  | { k: "sprite"; sprite: PixelSpriteDef; x: number; y: number; w: number; h: number; flip?: boolean }
+  /** 후처리 파문 (그리지 않고 post 가 화면을 일그러뜨린다). r: 지금 반지름 px, strength: 세기 px */
+  | { k: "ripple"; x: number; y: number; r: number; strength: number }
   | { k: "vgradient"; x: number; y: number; w: number; h: number; colors: string[] }
   | { k: "text"; text: string; x: number; y: number; size: number; color: string; align: "left" | "center"; shadow: boolean };
 
@@ -29,6 +32,31 @@ export function currentSprite(def: GameDef, e: Entity, tick: number): SpriteDef 
   const n = an.frames.length;
   const i = an.loop === false ? Math.min(f, n - 1) : ((f % n) + n) % n;
   return def.sprites?.[an.frames[i]];
+}
+
+/** 그림의 원본 크기 (px): 픽셀아트는 격자, 벡터는 size */
+export function spriteSize(sp: SpriteDef): Vec {
+  return "shapes" in sp ? sp.size : { x: sp.pixels[0].length, y: sp.pixels.length };
+}
+
+/** 그림을 (x,y,w,h) 상자에 그리는 명령. 픽셀아트는 sprite 하나, 벡터는 선·원으로 펼친다 (flip: 좌우 반전) */
+export function pictureCmds(out: DrawCmd[], sp: SpriteDef, x: number, y: number, w: number, h: number, flip = false) {
+  if (!("shapes" in sp)) return void out.push({ k: "sprite", sprite: sp, x, y, w, h, flip });
+  const sx = w / sp.size.x, sy = h / sp.size.y, sw = (sx + sy) / 2;
+  const px = (v: number) => x + (flip ? sp.size.x - v : v) * sx;
+  for (const s of sp.shapes) {
+    if (s.circle) {
+      const [cx, cy, r] = s.circle;
+      out.push({ k: "circle", x: px(cx), y: y + cy * sy, r: r * sw, color: s.color, ...(s.width ? { ring: s.width * sw } : {}) });
+      continue;
+    }
+    const p = s.line ?? [];
+    const n = p.length / 2;
+    for (let i = 0; i < (s.closed ? n : n - 1); i++) {
+      const j = (i + 1) % n;
+      out.push({ k: "line", x: px(p[i * 2]), y: y + p[i * 2 + 1] * sy, x2: px(p[j * 2]), y2: y + p[j * 2 + 1] * sy, width: (s.width ?? 1) * sw, color: s.color });
+    }
+  }
 }
 
 export function viewSize(def: GameDef) {
@@ -71,12 +99,13 @@ function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, t: nu
     const sp = def.sprites?.[l.sprite];
     if (!sp) continue;
     const scale = l.scale ?? 1;
-    const sw = sp.pixels[0].length * scale, sh = sp.pixels.length * scale;
+    const sz = spriteSize(sp);
+    const sw = sz.x * scale, sh = sz.y * scale;
     const period = sw + (l.gap ?? 0);
     const off = cam.x * (l.parallax ?? 0.5) - t * (l.drift ?? 0) - (l.x ?? 0);
     const start = -(((off % period) + period) % period);
     const y = Math.round(l.y - cam.y * (l.parallax ?? 0.5));
-    for (let x = start; x < w; x += period) out.push({ k: "sprite", sprite: sp, x: Math.round(x), y, w: sw, h: sh });
+    for (let x = start; x < w; x += period) pictureCmds(out, sp, Math.round(x), y, sw, sh);
     if (l.fillBelow) out.push({ k: "rect", x: 0, y: y + sh, w, h: h - y - sh, color: l.fillBelow });
   }
 }
@@ -93,14 +122,14 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
     const n = Math.max(0, Math.floor(s.vars[h.repeat] ?? 0));
     const total = n * (iconW + 2);
     let x = h.align === "right" ? h.x - total : h.align === "center" ? h.x - total / 2 : h.x;
-    for (let i = 0; i < n; i++, x += iconW + 2) out.push({ k: "sprite", sprite: icon, x: Math.round(x), y: Math.round(h.y - size), w: iconW, h: iconW });
+    for (let i = 0; i < n; i++, x += iconW + 2) pictureCmds(out, icon, Math.round(x), Math.round(h.y - size), iconW, iconW);
     return;
   }
   const text = h.text.replace(/\{(\w+)\}/g, (_, k) => String(Math.floor(s.vars[k] ?? 0)));
   const tw = measure(text, size) + (icon ? iconW + 4 : 0);
   let x = h.align === "right" ? h.x - tw : h.align === "center" ? h.x - tw / 2 : h.x;
   if (icon) {
-    out.push({ k: "sprite", sprite: icon, x: Math.round(x), y: Math.round(h.y - size), w: iconW, h: iconW });
+    pictureCmds(out, icon, Math.round(x), Math.round(h.y - size), iconW, iconW);
     x += iconW + 4;
   }
   out.push({ k: "text", text, x, y: h.y, size, color: h.color ?? "#fff", align: "left", shadow: true });
@@ -132,7 +161,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { cam?: Vec; shake?
         const tile = tm.legend[tm.rows[ty]?.[tx] ?? " "];
         if (!tile || tile.prefab) continue;
         const sp = tile.sprite && def.sprites?.[tile.sprite];
-        if (sp) world.push({ k: "sprite", sprite: sp, x: tx * ts, y: ty * ts, w: ts, h: ts });
+        if (sp) pictureCmds(world, sp, tx * ts, ty * ts, ts, ts);
         else if (tile.color) world.push({ k: "rect", x: tx * ts, y: ty * ts, w: ts, h: ts, color: tile.color });
       }
   }
@@ -143,7 +172,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { cam?: Vec; shake?
       const d = e.drawSize ?? e.size; // 가로 가운데, 발(아래) 맞춤
       const x = e.pos.x - d.x / 2, y = e.pos.y + e.size.y / 2 - d.y;
       const flip = e.facing !== undefined ? e.facing < 0 : e.vel.x < 0;
-      world.push({ k: "sprite", sprite: sp, x: Math.round(flip ? x + d.x : x) - (flip ? d.x : 0), y: Math.round(y), w: d.x, h: d.y, flip });
+      pictureCmds(world, sp, flip ? Math.round(x + d.x) - d.x : Math.round(x), Math.round(y), d.x, d.y, flip);
       continue;
     }
     if (e.shape === "circle") world.push({ k: "circle", x: e.pos.x, y: e.pos.y, r: e.size.x / 2, color: e.color });
@@ -164,5 +193,5 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { cam?: Vec; shake?
 }
 
 function shift(c: DrawCmd, dx: number, dy: number): DrawCmd {
-  return { ...c, x: c.x + dx, y: c.y + dy };
+  return c.k === "line" ? { ...c, x: c.x + dx, y: c.y + dy, x2: c.x2 + dx, y2: c.y2 + dy } : { ...c, x: c.x + dx, y: c.y + dy };
 }

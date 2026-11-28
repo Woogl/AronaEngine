@@ -209,12 +209,42 @@ export interface GameDef {
   backdrop?: BackdropDef;
   /** 이벤트 타입 → 화면 흔들림 세기(px). 브라우저 전용 */
   shake?: Record<string, number>;
+  post?: PostDef;
 }
 
+/** 그림 하나: 픽셀아트(pixels+palette) 또는 벡터(size+shapes) */
+export type SpriteDef = PixelSpriteDef | VectorSpriteDef;
+
 /** 픽셀아트를 문자열로 정의. 각 문자는 palette 의 색, "." 은 투명. AI가 텍스트로 직접 그릴 수 있다 */
-export interface SpriteDef {
+export interface PixelSpriteDef {
   pixels: string[];
   palette: Record<string, string>;
+}
+
+/** 벡터 그림: size 상자(px) 좌표의 선·원. 그릴 크기로 늘어나고(선 굵기도 함께) 어떤 배율에서도 매끈하다 (네온·와이어프레임) */
+export interface VectorSpriteDef {
+  size: Vec;
+  shapes: VectorShape[];
+}
+
+/** line: 꺾은선 [x1,y1,x2,y2,...] (closed 면 처음으로 닫음). circle: [cx,cy,r], width 가 있으면 고리, 없으면 채움 */
+export interface VectorShape {
+  line?: number[];
+  closed?: boolean;
+  circle?: number[]; // [cx, cy, r]
+  color: string;
+  width?: number; // 선·고리 굵기 (size 상자 px), line 기본 1
+}
+
+/** 화면 후처리 (렌더 전용, 시뮬레이션·해시와 무관). 없으면 후처리 없이 바로 그린다 */
+export interface PostDef {
+  /** 밝은 부분이 번지는 빛. threshold: 이 밝기(0..1) 넘는 부분만, radius: 번짐 px */
+  bloom?: { strength: number; threshold?: number; radius?: number };
+  vignette?: number; // 가장자리 어둡게 0..1
+  scanlines?: number; // CRT 가로줄 세기 0..1
+  aberration?: number; // 색수차: 가장자리에서 RGB 가 벌어지는 px
+  /** 이벤트 타입 → 그 위치에서 퍼지는 파문(화면 일그러짐) 세기 px */
+  ripple?: Record<string, number>;
 }
 
 export interface TileDef {

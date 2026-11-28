@@ -1,14 +1,8 @@
 {
   "$schema": "../../../schema/parts/sprites.schema.json",
-  "palette": {"o":"#ffd670","w":"#fff3c4","k":"#2b0033"},
-  "pixels": [
-    "..kkkk..",
-    ".koooook",
-    "kooowwok",
-    "koowwwok",
-    "koowwook",
-    "koooooko",
-    ".koooook",
-    "..kkkk.."
+  "size": {"x":16,"y":16},
+  "shapes": [
+    {"line":[8,1,15,8,8,15,1,8],"closed":true,"color":"#ffe600","width":1.8},
+    {"circle":[8,8,2],"color":"#ffffff"}
   ]
 }

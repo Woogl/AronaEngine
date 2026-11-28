@@ -1,5 +1,6 @@
-// 파티클 연출. 시뮬레이션 이벤트(위치 포함)를 보고 브라우저에서만 그린다. State 에 들어가지 않으므로 결정론·해시와 무관.
+// 파티클·파문 연출. 시뮬레이션 이벤트(위치 포함)를 보고 브라우저에서만 그린다. State 에 들어가지 않으므로 결정론·해시와 무관.
 // 그래도 스크린샷이 매번 같도록 자체 시드 난수를 쓴다.
+import { MAX_RIPPLES } from "./render-post.ts";
 import type { DrawCmd } from "../sim/draw.ts";
 import type { GameDef, GameEvent } from "../sim/types.ts";
 
@@ -8,8 +9,12 @@ interface P {
   age: number; life: number; size: number; color: string; g: number;
 }
 
+const RIPPLE_LIFE = 0.7; // 파문이 퍼지는 시간 (초)
+const RIPPLE_SPEED = 420; // 파문 반지름이 커지는 속도 (px/s)
+
 export function createFx(def: GameDef) {
   let ps: P[] = [];
+  let ripples: { x: number; y: number; age: number; strength: number }[] = [];
   let shake = 0; // 현재 흔들림 세기 px
   let seed = 0x9e3779b9;
   const rnd = () => {
@@ -38,10 +43,12 @@ export function createFx(def: GameDef) {
       for (const ev of events) {
         const name = def.fx?.[ev.type];
         if (name && ev.x !== undefined && ev.y !== undefined) burst(name, ev.x, ev.y);
+        const rip = def.post?.ripple?.[ev.type];
+        if (rip && ev.x !== undefined && ev.y !== undefined) ripples.push({ x: ev.x, y: ev.y, age: 0, strength: rip });
         shake = Math.max(shake, def.shake?.[ev.type] ?? 0);
       }
     },
-    clear: () => void ((ps = []), (shake = 0)),
+    clear: () => void ((ps = []), (ripples = []), (shake = 0)),
     /** 이번 프레임 화면 흔들림 오프셋 */
     shakeOffset: () => (shake < 0.5 ? { x: 0, y: 0 } : { x: (rnd() * 2 - 1) * shake, y: (rnd() * 2 - 1) * shake }),
     update(dt: number) {
@@ -53,10 +60,15 @@ export function createFx(def: GameDef) {
         p.y += p.vy * dt;
       }
       ps = ps.filter((p) => p.age < p.life);
+      for (const r of ripples) r.age += dt;
+      ripples = ripples.filter((r) => r.age < RIPPLE_LIFE);
     },
     /** 월드 좌표 그리기 명령 (draw.ts 의 world 층에 넣는다) */
     cmds(): DrawCmd[] {
-      return ps.map((p) => ({
+      const out: DrawCmd[] = ripples
+        .slice(-MAX_RIPPLES)
+        .map((r) => ({ k: "ripple", x: r.x, y: r.y, r: r.age * RIPPLE_SPEED, strength: r.strength * (1 - r.age / RIPPLE_LIFE) }));
+      return out.concat(ps.map((p) => ({
         k: "rect" as const,
         x: Math.round(p.x - p.size / 2),
         y: Math.round(p.y - p.size / 2),
@@ -64,7 +76,7 @@ export function createFx(def: GameDef) {
         h: p.size,
         color: p.color,
         alpha: Math.max(0, 1 - p.age / p.life),
-      }));
+      })));
     },
     get count() {
       return ps.length;

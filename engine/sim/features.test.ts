@@ -92,6 +92,17 @@ test("검증: 없는 씬/애니메이션 프레임/패드 버튼을 잡는다", 
   assert.match(errs, /없는 버튼 "Q"/);
 });
 
+test("검증: 벡터 그림은 size+shapes, 모양마다 line 또는 circle 하나", () => {
+  const d = base();
+  d.sprites!.v = { size: { x: 8, y: 8 }, shapes: [{ line: [0, 0, 1], color: "#fff" }, { line: [0, 0, 1, 1], circle: [1, 1, 1], color: "#fff" }, { circle: [1, 1, 0], color: "#fff" }] };
+  d.sprites!.w = { size: { x: 0, y: 8 }, shapes: [] };
+  const errs = validateDef(d, systems).join("\n");
+  assert.match(errs, /shapes\[0\]\.line: \[x1,y1,x2,y2,...\] 점 2개 이상/);
+  assert.match(errs, /shapes\[1\]: line 과 circle 중 하나만/);
+  assert.match(errs, /shapes\[2\]\.circle: \[cx,cy,r\]/);
+  assert.match(errs, /sprites\.w: 벡터 그림은 size\(양수\)/);
+});
+
 test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", () => {
   const d = base();
   d.systems = [
