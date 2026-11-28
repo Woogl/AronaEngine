@@ -23,6 +23,7 @@ test("npm run new: 빈 템플릿은 샘플을 복사하지 않고 구조·조립
     assert.ok(!("music" in def) && !("backdrop" in def), "템플릿은 샘플 음악·배경을 갖지 않는다");
     assert.deepEqual(assembleAll(join(root, "games")), []);
     assert.throws(() => newGame(root, "blank"), /이미 있다/);
+    assert.throws(() => newGame(root, "Bad_Id"), /소문자/);
     // 템플릿 TS 는 new.ts 안의 문자열이라 저장소 tsc 가 못 본다 → 만든 폴더를 엔진·모듈과 함께 타입 검사한다
     for (const d of ["engine", "modules", "node_modules"]) symlinkSync(resolve(d), join(root, d), "junction");
     writeFileSync(join(root, "package.json"), JSON.stringify({ type: "module" }));
