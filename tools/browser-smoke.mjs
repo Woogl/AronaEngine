@@ -6,11 +6,11 @@ const { chromium } = createRequire(import.meta.url)("playwright"); // 처음 한
 import { resolve } from "node:path";
 const game = process.argv[2] ?? "dodge";
 // 렌더러는 WebGPU 하나다. CI(리눅스)는 Playwright Chromium 의 소프트웨어 WebGPU(SwiftShader), Windows 는 설치된 Edge 로 돈다
-// (Playwright 기본 headless 브라우저는 Windows 에서 WebGPU 장치를 만들지 못한다). RUON_BROWSER=chrome 등으로 바꿀 수 있다
-const channel = process.env.RUON_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
+// (Playwright 기본 headless 브라우저는 Windows 에서 WebGPU 장치를 만들지 못한다). NOLDA_BROWSER=chrome 등으로 바꿀 수 있다
+const channel = process.env.NOLDA_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
 // 리눅스(CI) 헤드리스의 소프트웨어 GPU 는 WebGPU 캔버스 출력에서 장치를 잃는다 → 그리기는 WebGPU, 출력만 픽셀 읽기로
-const present = process.env.RUON_PRESENT ?? (process.platform === "linux" ? "&present=readback" : "");
-const extraArgs = (process.env.RUON_BROWSER_ARGS ?? "").split(" ").filter(Boolean);
+const present = process.env.NOLDA_PRESENT ?? (process.platform === "linux" ? "&present=readback" : "");
+const extraArgs = (process.env.NOLDA_BROWSER_ARGS ?? "").split(" ").filter(Boolean);
 const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu", ...extraArgs], ...(channel ? { channel } : {}) });
 // 실패해도 브라우저를 반드시 닫는다 (남은 브라우저가 CPU·메모리·소리를 쓰지 않게)
 const errors = [];
@@ -121,11 +121,11 @@ await page.screenshot({ path: `dist/${game}-smoke.png` });
 checks.inspector = await page.evaluate(async () => {
   window.__engine.inspect(true);
   await new Promise((r) => setTimeout(r, 250));
-  const text = document.querySelector("#ruon-inspector")?.textContent ?? "";
+  const text = document.querySelector("#nolda-inspector")?.textContent ?? "";
   return text.includes("인스펙터") && text.includes("엔티티");
 });
 await page.screenshot({ path: `dist/${game}-inspect.png` });
-checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false), !document.querySelector("#ruon-inspector")));
+checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false), !document.querySelector("#nolda-inspector")));
 console.log(JSON.stringify({ ...r, checks, errors }));
 } finally {
   await browser.close();

@@ -10,7 +10,7 @@ import { checkLayout } from "./layout.ts";
 import { newGame } from "./new.ts";
 
 test("npm run new: 테스트 파일 이름·baseline 이름·game.json id 를 바꾸고 기준치를 복사한다", () => {
-  const root = mkdtempSync(join(tmpdir(), "ruon-new-"));
+  const root = mkdtempSync(join(tmpdir(), "nolda-new-"));
   try {
     cpSync("games/barrage", join(root, "games/barrage"), { recursive: true, filter: (p) => !p.endsWith(".gen.json") && !p.endsWith(".gen.ts") });
     cpSync("baseline.json", join(root, "baseline.json"));
@@ -36,7 +36,7 @@ test("npm run new: 테스트 파일 이름·baseline 이름·game.json id 를 �
 });
 
 test("npm run new (기본): 빈 템플릿은 샘플을 복사하지 않고 구조·조립을 통과한다", () => {
-  const root = mkdtempSync(join(tmpdir(), "ruon-new-"));
+  const root = mkdtempSync(join(tmpdir(), "nolda-new-"));
   try {
     mkdirSync(join(root, "games"));
     const made = newGame(root, "blank", undefined, "Blank");

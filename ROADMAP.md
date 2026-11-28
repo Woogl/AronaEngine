@@ -1,6 +1,6 @@
-# RuonEngine 로드맵
+# NoldaEngine 로드맵
 
-RuonEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으로 키우는 계획이다.
+NoldaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으로 키우는 계획이다.
 2D 로 시작해 3D 로 넓힌다. **최종 목표:** M8 3D 뒤에 W1~W6 단계를 거쳐 "GTA 장르의 스타일라이즈드 미니 오픈월드"를 만들 수 있는 엔진. 근거·제약·선택지는 [docs/aaa-path.md](docs/aaa-path.md).
 **엔진은 하나:** 작은 게임용·큰 게임용 엔진을 따로 만들지 않는다. **공통 핵심**(ECS, 결정론, 시뮬레이션 루프, 렌더러, 입력)은 모든 게임이 같이 쓰고, 큰 게임에만 필요한 것(월드 스트리밍, 물리 라이브러리, 멀티스레드, 네이티브 빌드)은 **켜서 쓰는 선택 모듈**로 둔다. 작은 게임은 선택 모듈을 몰라도 된다. 선택 모듈은 핵심에 없는 일만 더하고 핵심과 같은 일을 하는 두 번째 길이 되지 않으며 (예: 멀티스레드도 같은 `step`·같은 해시), 모듈을 켜는 방법은 하나로 정한다. 렌더링 품질 기능(W4)은 렌더러 핵심을 키우는 것이다. 핵심 원칙(예: State 는 JSON)이 큰 게임과 정말 부딪히면 엔진을 나누지 않고 내부 저장 방식을 바꾸며 (겉 API 는 유지), 그에 맞춘 원칙 해석은 측정 후 사람과 정한다.
 사람용 에디터 대신 **AI가 읽는 정의(game.json + 스키마)와 AI가 돌리는 검증 루프**가 엔진의 인터페이스다.
@@ -23,12 +23,12 @@ RuonEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으로
 
 ## 현재
 결정론적 `step(state, input)`(새 State 를 돌려준다), game.json + 항목 폴더 SSOT, 정통 ECS(아키타입 + 열 배열, 명령 버퍼), 타입 있는 컴포넌트와 생성 상수(`C`·`F`·`V`·`E`), 프리팹 상속·부모/자식, 공간 해시 충돌, WebGPU 렌더러, 헤드리스 봇 시뮬레이션, 리플레이·해시, 스프라이트(문자 픽셀아트), 타일맵, 중력/점프, 카메라, 효과음·BGM(신스·음표 문자열), 키보드·터치·게임패드·마우스 입력, 애니메이션, 파티클, 씬, 저장, 인스펙터 1차, `npm run new`, CI, Pages 배포, 결정론 수학(엔진마다 다른 `Math` 함수·`**` 금지, 각도는 `cosSin`). 게임 규칙은 각 게임의 `systems.ts`(TypeScript)에 있다.
-샘플: `dodge`, `platformer`, `barrage`. 바로 플레이: https://woogl.github.io/RuonEngine/
+샘플: `dodge`, `platformer`, `barrage`. 바로 플레이: https://woogl.github.io/NoldaEngine/
 
 ---
 
 ## M1. 코어 강화와 규모 (완료)
-**쇼케이스:** [dodge](https://woogl.github.io/RuonEngine/dodge.html) · [platformer](https://woogl.github.io/RuonEngine/platformer.html) · [barrage](https://woogl.github.io/RuonEngine/barrage.html) (탄막). 마무리로 M2 의 결정론 수학을 앞당겼다 (M2 범위 참고).
+**쇼케이스:** [dodge](https://woogl.github.io/NoldaEngine/dodge.html) · [platformer](https://woogl.github.io/NoldaEngine/platformer.html) · [barrage](https://woogl.github.io/NoldaEngine/barrage.html) (탄막). 마무리로 M2 의 결정론 수학을 앞당겼다 (M2 범위 참고).
 
 **목표:** 데이터와 연결은 JSON, 규칙은 타입 검사되는 TypeScript 로 나누고, 정의 오류를 실행 전에 잡고, 정통 ECS 저장소로 엔티티 수만 개를 감당한다.
 

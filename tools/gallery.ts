@@ -12,11 +12,11 @@ export function galleryPage(games: GameDef[], head: string): string {
         `<li><a href="${g.id}.html"><img src="thumbs/${g.id}.png" alt="${escapeHtml(g.title)} 플레이 화면" loading="lazy" onerror="this.remove()"><b>${escapeHtml(g.title)}</b></a><p>${escapeHtml(g.description)}</p></li>`,
     )
     .join("");
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RuonEngine Games</title>
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NoldaEngine Games</title>
 ${head}
 <style>body{margin:0;padding:24px 16px;background:#020617;color:#e2e8f0;font:16px/1.5 system-ui,sans-serif}main{max-width:640px;margin:auto}
 ul{list-style:none;padding:0}li{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:16px;margin:12px 0}
 a{color:#38bdf8;font-size:20px;font-weight:600;text-decoration:none}a b{display:block}p{margin:4px 0 0;color:#94a3b8}
 img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;border-radius:8px;margin-bottom:12px;background:#000;image-rendering:pixelated}</style></head>
-<body><main><h1>RuonEngine Games</h1><ul>${items}</ul></main></body></html>`;
+<body><main><h1>NoldaEngine Games</h1><ul>${items}</ul></main></body></html>`;
 }

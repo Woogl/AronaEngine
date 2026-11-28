@@ -1,8 +1,8 @@
-# RuonEngine (v0)
+# NoldaEngine (v0)
 
-AI First 2D 게임 엔진.
+AI First 2D 게임 엔진. 이름은 우리말 "놀다"(to play)에서 왔다.
 
-**▶ 게임 목록 (바로 플레이): https://woogl.github.io/RuonEngine/**
+**▶ 게임 목록 (바로 플레이): https://woogl.github.io/NoldaEngine/**
 
 **▶ 내 PC 에서 플레이 (Windows):** 저장소 폴더의 `play.bat` 을 더블클릭하면 서버가 뜨고 브라우저에 게임 목록이 열린다 (Node.js 필요, 창을 닫으면 종료).
 

@@ -1,6 +1,6 @@
 // 각 게임을 단일 HTML 파일(dist/<game>.html)로 빌드. 서버 없이 더블클릭으로 플레이 가능.
 // 썸네일(dist/thumbs/<id>.png)은 `npm run thumbs` 가 만든다. 목록 카드와 og:image 가 그 경로를 가리킨다.
-// SITE_URL(예: https://woogl.github.io/RuonEngine/) 을 주면 og:image·og:url 을 절대 주소로 쓴다 (링크 미리보기는 절대 주소가 필요).
+// SITE_URL(예: https://woogl.github.io/NoldaEngine/) 을 주면 og:image·og:url 을 절대 주소로 쓴다 (링크 미리보기는 절대 주소가 필요).
 import { build } from "esbuild";
 import { mkdirSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import type { GameDef } from "../engine/sim/types.ts";
@@ -31,6 +31,6 @@ ${meta(def.title, def.description, `thumbs/${g}.png`, `${g}.html`)}
 // 게임 목록 페이지 (GitHub Pages 첫 화면)
 if (!process.argv[2]) {
   const first = built[0]?.id;
-  writeFileSync("dist/index.html", galleryPage(built, first ? meta("RuonEngine Games", "RuonEngine 으로 만든 브라우저 게임 모음", `thumbs/${first}.png`, "") : ""));
+  writeFileSync("dist/index.html", galleryPage(built, first ? meta("NoldaEngine Games", "NoldaEngine 으로 만든 브라우저 게임 모음", `thumbs/${first}.png`, "") : ""));
   console.log("dist/index.html");
 }
