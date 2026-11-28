@@ -105,8 +105,30 @@ test("검증: 컴포넌트 선언·프리팹 값·필드 참조를 검사한다"
   assert.match(errs, /prefabs\.hero\.components\.shield: 선언되지 않은 컴포넌트/);
   assert.match(errs, /prefabs\.hero\.facing: 1 또는 -1/);
   assert.match(errs, /systems\[0\]\.with\.tag: 어떤 프리팹에도 없는 컴포넌트 "heros"/);
-  assert.match(errs, /systems\[1\]\.with\.field: 없는 컴포넌트 필드/);
+  assert.match(errs, /systems\[1\]\.with\.field: 숫자 컴포넌트 필드가 아님.*"health\.hpp"/);
   assert.match(errs, /systems\[2\]\.with\.do\[0\]\.value: health\.hp 는 number/);
+});
+
+test("검증: 예약어 이름, 객체가 아닌 컴포넌트 값, 숫자가 아닌 countdown 필드를 거부한다", () => {
+  const d = base();
+  d.components = { hero: {}, constructor: {}, label: { on: true }, bad: true as unknown as Record<string, number> };
+  d.prefabs.hero.components = { hero: {}, label: 5 as unknown as Record<string, number> };
+  d.systems = [{ use: "countdown", with: { tag: "hero", field: "label.on" } }];
+  const errs = validateDef(d, builtinSystems).join("\n");
+  assert.match(errs, /components\.constructor: 쓸 수 없는 이름/);
+  assert.match(errs, /components\.bad: \{ 필드: 기본값 \} 객체여야 함/);
+  assert.match(errs, /prefabs\.hero\.components\.label: 객체여야 함/);
+  assert.match(errs, /systems\[0\]\.with\.field: 숫자 컴포넌트 필드가 아님.*"label\.on"/);
+});
+
+test("검증: setField 로만 붙는 컴포넌트도 시스템이 고를 수 있다", () => {
+  const d = base();
+  d.components = { hero: {}, marked: { n: 0 } };
+  d.systems = [
+    { use: "everyTicks", with: { every: 1, do: [{ op: "setField", target: "a", field: "marked.n", value: 1 }] } },
+    { use: "countdown", with: { tag: "marked", field: "marked.n" } },
+  ];
+  assert.deepEqual(validateDef(d, builtinSystems), []);
 });
 
 test("컴포넌트: 프리팹 값이 기본값을 덮어쓰고, setField 는 없는 컴포넌트를 기본값으로 붙인다", () => {

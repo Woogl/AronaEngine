@@ -27,7 +27,7 @@ export function splitField(path: string): [string, string] {
 /** 엔티티 컴포넌트 필드 값 (없으면 undefined) */
 export function fieldOf(components: Record<string, Component>, path: string) {
   const [c, f] = splitField(path);
-  return components[c]?.[f];
+  return Object.hasOwn(components, c) && Object.hasOwn(components[c], f) ? components[c][f] : undefined;
 }
 
 /** 엔티티가 이 컴포넌트를 가졌는가 (봇·테스트용 헬퍼) */

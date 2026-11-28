@@ -115,7 +115,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       state.events.push(src ? { tick: state.tick, type, a, b, x: Math.round(src.pos.x), y: Math.round(src.pos.y) } : { tick: state.tick, type, a, b });
     },
     query: (c) => state.entities.filter((e) => Object.hasOwn(e.components, c) && !dead.has(e.id)),
-    ensure: (e, c) => (e.components[c] ??= makeComponent(def, c)),
+    ensure: (e, c) => (Object.hasOwn(e.components, c) ? e.components[c] : (e.components[c] = makeComponent(def, c))),
     get,
     goto: (scene) => void (next ??= scene),
   };

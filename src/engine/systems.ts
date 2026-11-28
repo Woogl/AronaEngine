@@ -120,7 +120,7 @@ export const builtinSystems: SystemRegistry = {
     if (p.speedX) e.vel.x = ctx.rng.range(p.speedX[0], p.speedX[1]);
   }),
 
-  collide: system({ a: ref("component"), b: ref("component"), event: emits(), skipIf: opt(ref("field")) }, "컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). skipIf: a 의 컴포넌트.필드 > 0 이면 무시 (무적 시간)", (ctx, p) => {
+  collide: system({ a: ref("component"), b: ref("component"), event: emits(), skipIf: opt(ref("numberField")) }, "컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). skipIf: a 의 컴포넌트.필드 > 0 이면 무시 (무적 시간)", (ctx, p) => {
     for (const a of ctx.query(p.a)) {
       if (active(a, p.skipIf)) continue;
       for (const b of ctx.query(p.b)) if (a.id !== b.id && overlaps(a, b)) ctx.emit(p.event, a.id, b.id);
@@ -292,7 +292,7 @@ export const builtinSystems: SystemRegistry = {
   }),
 
   stomp: system(
-    { a: ref("component"), b: ref("component"), stompEvent: emits(), hitEvent: emits(), bounce: num(), skipIf: opt(ref("field")) },
+    { a: ref("component"), b: ref("component"), stompEvent: emits(), hitEvent: emits(), bounce: num(), skipIf: opt(ref("numberField")) },
     "a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf: a 의 컴포넌트.필드 > 0 이면 hitEvent 없음 (무적)",
     (ctx, p) => {
     for (const a of ctx.query(p.a)) {
@@ -309,14 +309,14 @@ export const builtinSystems: SystemRegistry = {
   }),
 
   countdown: system(
-    { tag: ref("component"), field: ref("field"), destroyAtZero: opt(bool()), event: opt(emits()) },
+    { tag: ref("component"), field: ref("numberField"), destroyAtZero: opt(bool()), event: opt(emits()) },
     "매 틱 field(컴포넌트.필드) 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거",
     (ctx, p) => {
     for (const e of ctx.query(p.tag)) {
       const [c, f] = splitField(p.field);
-      const comp = e.components[c];
+      const comp = Object.hasOwn(e.components, c) ? e.components[c] : undefined;
       const v = Number(comp?.[f] ?? 0);
-      if (v <= 0) continue;
+      if (!comp || v <= 0) continue;
       comp[f] = v - 1;
       if (v - 1 === 0) {
         if (p.event) ctx.emit(p.event, e.id);
@@ -337,7 +337,7 @@ export function systemsMarkdown(): string {
   return [
     "# 빌트인 시스템 카탈로그 (자동 생성: npm run schema)",
     "",
-    "game.json `systems: [{ use, with }]` 에 순서대로 적는다. 파라미터 표기: `키?` 선택, `=값` 기본값, `:component`·`:field`(\"컴포넌트.필드\")·`:prefab`·`:scene`·`:action`·`:picture`·`:var` 는 그 이름이 실제로 있어야 함(검증됨), `:event` 는 이 시스템이 발생시키는 이벤트. 키 이름과 종류가 같으면 생략(`{scene}` = `scene:scene`). 원본은 src/engine/systems.ts 의 system() 정의.",
+    "game.json `systems: [{ use, with }]` 에 순서대로 적는다. 파라미터 표기: `키?` 선택, `=값` 기본값, `:component`·`:field`(\"컴포넌트.필드\", `numberField` 는 숫자 필드)·`:prefab`·`:scene`·`:action`·`:picture`·`:var` 는 그 이름이 실제로 있어야 함(검증됨), `:event` 는 이 시스템이 발생시키는 이벤트. 키 이름과 종류가 같으면 생략(`{scene}` = `scene:scene`). 원본은 src/engine/systems.ts 의 system() 정의.",
     "",
     ...lines,
     "",

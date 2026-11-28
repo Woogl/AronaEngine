@@ -44,17 +44,36 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   }
   // 컴포넌트: 선언은 { 필드: 기본값 }, 프리팹은 선언된 컴포넌트·필드만, 값 타입은 기본값과 같아야 함
   const scalarType = (v: unknown) => (["number", "string", "boolean"].includes(typeof v) ? typeof v : undefined);
+  const isPlain = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
+  // Object.prototype 의 이름(constructor, __proto__ 등)은 컴포넌트·필드 이름으로 쓸 수 없다
+  const badName = (n: string) => n === "__proto__" || n in Object.prototype || n.includes(".");
   for (const [name, fields] of Object.entries(def.components ?? {})) {
     need(!Object.hasOwn(BUILTIN_COMPONENTS, name), `components.${name}: 빌트인 컴포넌트 이름과 겹침 (${Object.keys(BUILTIN_COMPONENTS).join(", ")})`);
-    need(!name.includes("."), `components.${name}: 이름에 "." 을 쓸 수 없음`);
-    for (const [f, v] of Object.entries(fields ?? {})) need(scalarType(v), `components.${name}.${f}: 기본값은 number|string|boolean`);
+    need(!badName(name), `components.${name}: 쓸 수 없는 이름 ("." 포함 또는 constructor 같은 예약어)`);
+    if (!isPlain(fields)) {
+      need(false, `components.${name}: { 필드: 기본값 } 객체여야 함 (태그는 {})`);
+      continue;
+    }
+    for (const [f, v] of Object.entries(fields)) {
+      need(!badName(f), `components.${name}.${f}: 쓸 수 없는 필드 이름`);
+      need(scalarType(v), `components.${name}.${f}: 기본값은 number|string|boolean`);
+    }
   }
+  // setField 로 런타임에 붙는 컴포넌트도 "쓰이는" 것으로 본다
   const usedComponents = new Set<string>();
+  for (const sys of [...(def.systems ?? []), ...Object.values(def.scenes ?? {}).flatMap((sc) => sc.systems ?? [])]) {
+    const ops: unknown = sys.with?.do;
+    if (Array.isArray(ops)) for (const op of ops as { op?: unknown; field?: unknown }[]) if (op?.op === "setField" && typeof op.field === "string") usedComponents.add(splitField(op.field)[0]);
+  }
   for (const [name, p] of Object.entries(def.prefabs ?? {})) {
     if (p.sprite) need(isPicture(p.sprite), `prefabs.${name}.sprite: 없는 스프라이트/애니메이션 "${p.sprite}"`);
     for (const [c, values] of Object.entries(p.components ?? {})) {
       usedComponents.add(c);
       const fields = componentFields(def, c);
+      if (!isPlain(values)) {
+        need(false, `prefabs.${name}.components.${c}: 객체여야 함 (기본값 그대로면 {})`);
+        continue;
+      }
       if (!fields) {
         need(false, `prefabs.${name}.components.${c}: 선언되지 않은 컴포넌트 (game.json components 에 추가. 가능: ${[...componentNames].join(", ")})`);
         continue;
@@ -116,6 +135,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     const known: Record<Exclude<RefKind, "event">, [(n: string) => boolean, string]> = {
       component: [hasComponent, "어떤 프리팹에도 없는 컴포넌트"],
       field: [(n) => fieldType(n) !== undefined, "없는 컴포넌트 필드 (\"컴포넌트.필드\" 형식)"],
+      numberField: [(n) => fieldType(n) === "number", "숫자 컴포넌트 필드가 아님 (\"컴포넌트.필드\", 기본값이 number)"],
       prefab: [(n) => prefabs.has(n), "없는 프리팹"],
       scene: [(n) => scenes.has(n), "없는 씬"],
       action: [(n) => Object.hasOwn(def.actions, n), "없는 액션"],

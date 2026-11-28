@@ -602,7 +602,7 @@
                     "event"
                   ],
                   "additionalProperties": false,
-                  "description": "{a:component, b:component, event, skipIf?:field} 컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). skipIf: a 의 컴포넌트.필드 > 0 이면 무시 (무적 시간)"
+                  "description": "{a:component, b:component, event, skipIf?:numberField} 컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). skipIf: a 의 컴포넌트.필드 > 0 이면 무시 (무적 시간)"
                 }
               }
             }
@@ -1481,7 +1481,7 @@
                     "bounce"
                   ],
                   "additionalProperties": false,
-                  "description": "{a:component, b:component, stompEvent:event, hitEvent:event, bounce, skipIf?:field} a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf: a 의 컴포넌트.필드 > 0 이면 hitEvent 없음 (무적)"
+                  "description": "{a:component, b:component, stompEvent:event, hitEvent:event, bounce, skipIf?:numberField} a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf: a 의 컴포넌트.필드 > 0 이면 hitEvent 없음 (무적)"
                 }
               }
             }
@@ -1520,7 +1520,7 @@
                     "field"
                   ],
                   "additionalProperties": false,
-                  "description": "{tag:component, field, destroyAtZero?, event?} 매 틱 field(컴포넌트.필드) 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거"
+                  "description": "{tag:component, field:numberField, destroyAtZero?, event?} 매 틱 field(컴포넌트.필드) 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거"
                 }
               }
             }
@@ -2063,7 +2063,7 @@
                           "event"
                         ],
                         "additionalProperties": false,
-                        "description": "{a:component, b:component, event, skipIf?:field} 컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). skipIf: a 의 컴포넌트.필드 > 0 이면 무시 (무적 시간)"
+                        "description": "{a:component, b:component, event, skipIf?:numberField} 컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). skipIf: a 의 컴포넌트.필드 > 0 이면 무시 (무적 시간)"
                       }
                     }
                   }
@@ -2942,7 +2942,7 @@
                           "bounce"
                         ],
                         "additionalProperties": false,
-                        "description": "{a:component, b:component, stompEvent:event, hitEvent:event, bounce, skipIf?:field} a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf: a 의 컴포넌트.필드 > 0 이면 hitEvent 없음 (무적)"
+                        "description": "{a:component, b:component, stompEvent:event, hitEvent:event, bounce, skipIf?:numberField} a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf: a 의 컴포넌트.필드 > 0 이면 hitEvent 없음 (무적)"
                       }
                     }
                   }
@@ -2981,7 +2981,7 @@
                           "field"
                         ],
                         "additionalProperties": false,
-                        "description": "{tag:component, field, destroyAtZero?, event?} 매 틱 field(컴포넌트.필드) 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거"
+                        "description": "{tag:component, field:numberField, destroyAtZero?, event?} 매 틱 field(컴포넌트.필드) 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거"
                       }
                     }
                   }
