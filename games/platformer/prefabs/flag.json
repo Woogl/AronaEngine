@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"goal":{}},
+  "size": {"x":24,"y":32},
+  "drawSize": {"x":32,"y":64},
+  "sprite": "flag_wave"
+}

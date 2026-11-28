@@ -1,0 +1,48 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":480,"height":320,"background":"#a9e4ff"},
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "#": {"solid":true,"sprite":"grass"},
+      "%": {"solid":true,"sprite":"dirt"},
+      "=": {"solid":true,"sprite":"brick"},
+      "^": {"hazard":true,"sprite":"spike"},
+      "P": {"prefab":"player"},
+      "o": {"prefab":"coin"},
+      "e": {"prefab":"slime"},
+      "F": {"prefab":"flag"}
+    },
+    "rows": [
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "###############",
+      "%%%%%%%%%%%%%%%"
+    ]
+  },
+  "initial": [{"prefab":"hero_demo","pos":{"x":240,"y":240}}],
+  "result": "won",
+  "bgm": "title",
+  "backdrop": {
+    "sky": ["#f77f00","#fcbf49","#ffe5b4"],
+    "layers": [
+      {"sprite":"cloud_dusk","y":40,"scale":3,"parallax":0.1,"gap":160,"drift":6},
+      {"sprite":"hill_far_dusk","y":150,"scale":6,"parallax":0.25,"fillBelow":"#e29578"},
+      {"sprite":"hill_near_dusk","y":205,"scale":4,"parallax":0.5,"fillBelow":"#b5677d"},
+      {"sprite":"water","y":282,"scale":2,"parallax":1,"drift":14,"fillBelow":"#1d4e89"}
+    ]
+  },
+  "systems": [{"use":"gotoOnAction","with":{"action":"jump","scene":"title","minTicks":60}}],
+  "hud": [
+    {"text":"STAGE CLEAR!","x":240,"y":92,"align":"center","size":44,"color":"#ffd166"},
+    {"text":"{coins}","icon":"coin","x":240,"y":136,"align":"center","size":24},
+    {"text":"BEST {best}","x":240,"y":166,"align":"center","size":14,"color":"#1b1b2f"},
+    {"text":"점프 버튼으로 타이틀로","x":240,"y":300,"align":"center","size":14}
+  ]
+}

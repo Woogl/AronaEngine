@@ -60,3 +60,14 @@ test("thumbnail.png 는 game.json 의 thumbnail.image 선언과 짝이 맞아야
     for (const r of [a, b, c]) rmSync(r, { recursive: true });
   }
 });
+
+test("항목 폴더(prefabs/ 등)와 game.gen.json 은 허용, 안에는 <이름>.json 만", () => {
+  const root = fixture({ ...ok("demo"), "demo/game.gen.json": "{}", "demo/prefabs/hero.json": "{}", "demo/scenes/title.json": "{}", "demo/prefabs/readme.md": "" });
+  try {
+    const errs = checkLayout(root);
+    assert.deepEqual(errs.length, 1);
+    assert.match(errs[0], /demo\/prefabs\/readme\.md: prefabs\/ 에는 <이름>\.json 파일만/);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "vars": {"score":0,"lives":3},
+  "onLose": "gameover",
+  "onWin": "victory"
+}

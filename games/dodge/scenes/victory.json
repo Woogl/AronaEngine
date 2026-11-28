@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "initial": [{"prefab":"ship_demo","pos":{"x":240,"y":440}}],
+  "systems": [{"use":"gotoOnAction","with":{"action":"start","scene":"play","minTicks":60}}],
+  "result": "won",
+  "bgm": "title",
+  "hud": [
+    {"text":"YOU SURVIVED!","x":240,"y":230,"align":"center","size":44,"color":"#ffd166"},
+    {"text":"SCORE {score}","x":240,"y":280,"align":"center","size":24},
+    {"text":"BEST {best}","x":240,"y":312,"align":"center","size":16,"color":"#c77dff"},
+    {"text":"Space · A · 클릭으로 다시","x":240,"y":580,"align":"center","size":16}
+  ]
+}

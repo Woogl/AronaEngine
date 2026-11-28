@@ -1,0 +1,50 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":480,"height":320,"background":"#a9e4ff"},
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "#": {"solid":true,"sprite":"grass"},
+      "%": {"solid":true,"sprite":"dirt"},
+      "=": {"solid":true,"sprite":"brick"},
+      "^": {"hazard":true,"sprite":"spike"},
+      "P": {"prefab":"player"},
+      "o": {"prefab":"coin"},
+      "e": {"prefab":"slime"},
+      "F": {"prefab":"flag"}
+    },
+    "rows": [
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "###############",
+      "%%%%%%%%%%%%%%%"
+    ]
+  },
+  "initial": [
+    {"prefab":"hero_demo","pos":{"x":120,"y":240}},
+    {"prefab":"slime","pos":{"x":360,"y":240}},
+    {"prefab":"coin","pos":{"x":200,"y":200}},
+    {"prefab":"coin","pos":{"x":240,"y":200}},
+    {"prefab":"coin","pos":{"x":280,"y":200}}
+  ],
+  "vars": {"coins":0,"lives":3},
+  "bgm": "title",
+  "systems": [
+    {"use":"patrol","with":{"tag":"enemy","speed":40}},
+    {"use":"gravity","with":{"tag":"enemy","g":1500}},
+    {"use":"moveAndCollide","with":{"tag":"enemy"}},
+    {"use":"gotoOnAction","with":{"action":"jump","scene":"level1"}}
+  ],
+  "hud": [
+    {"text":"RUON RUN","x":240,"y":92,"align":"center","size":48,"color":"#ffd166"},
+    {"text":"슬라임을 밟고 깃발까지 달려라!","x":240,"y":126,"align":"center","size":16,"color":"#1b1b2f"},
+    {"text":"Space · A · JUMP 버튼으로 시작","x":240,"y":160,"align":"center","size":16},
+    {"text":"BEST {best}","icon":"coin","x":240,"y":300,"align":"center","size":14}
+  ]
+}

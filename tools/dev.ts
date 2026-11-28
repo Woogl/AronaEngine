@@ -1,7 +1,8 @@
 // 개발 서버: 파일을 저장하면 다시 번들하고 브라우저가 자동 새로고침된다.
 //   npm run dev        → http://localhost:8000
 import { context } from "esbuild";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, watch, writeFileSync } from "node:fs";
+import { assembleAll, GEN_FILE } from "./assemble.ts";
 
 const games = readdirSync("games").filter((g) => existsSync(`games/${g}/main.ts`));
 mkdirSync("dist/dev", { recursive: true });
@@ -26,5 +27,11 @@ const ctx = await context({
   logLevel: "info",
 });
 await ctx.watch();
+// 항목 파일(prefabs/*.json 등)이나 game.json 을 고치면 game.gen.json 을 다시 조립한다 → esbuild 가 그 변화를 보고 새로고침
+watch("games", { recursive: true }, (_e, f) => {
+  if (f?.endsWith(GEN_FILE) || (f && /\.(ts|mjs|png)$/.test(f))) return; // .json 뿐 아니라 폴더 삭제·이름 바꾸기도 다시 조립
+  const errs = assembleAll();
+  if (errs.length) console.error("게임 정의 조립 오류:\n" + errs.map((e) => `  - ${e}`).join("\n"));
+});
 const { port } = await ctx.serve({ servedir: "dist/dev", port: Number(process.env.PORT ?? 8000) });
 console.log(`개발 서버: http://localhost:${port}  (게임: ${games.join(", ")})`);

@@ -154,7 +154,7 @@ export const gameSchema: S = {
       backdrop,
       shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
     },
-    ["id", "title", "description", "thumbnail", "tickRate", "world", "actions", "vars", "prefabs", "initial", "systems"],
+    ["id", "title", "description", "thumbnail", "tickRate", "world", "actions", "vars", "initial", "systems"],
   ),
 };
 

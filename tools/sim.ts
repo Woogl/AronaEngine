@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { dumpState } from "../src/engine/ecs.ts";
+import { assembleAll } from "./assemble.ts";
 import { runHeadless } from "../src/engine/headless.ts";
 import { thumbnailErrors } from "../src/engine/thumbnail.ts";
 import { validateDef } from "../src/engine/validate.ts";
@@ -21,6 +22,12 @@ const { positionals, values } = parseArgs({
 });
 const name = positionals[0];
 if (!name) throw new Error("사용법: npm run sim -- <game>");
+// npm run 없이 node tools/sim.ts 로 돌려도 최신 정의를 쓰게 먼저 조립한다
+const asmErrs = assembleAll();
+if (asmErrs.length) {
+  console.error("게임 정의 조립 오류:\n" + asmErrs.map((e) => " - " + e).join("\n"));
+  process.exit(1);
+}
 const game = await import(`../games/${name}/index.ts`);
 const errs = [...validateDef(game.def, game.systems), ...thumbnailErrors(game.def, game.bots)];
 if (errs.length) {

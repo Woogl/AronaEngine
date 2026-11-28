@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "rock",
+  "size": {"x":40,"y":40},
+  "drawSize": {"x":48,"y":48}
+}
