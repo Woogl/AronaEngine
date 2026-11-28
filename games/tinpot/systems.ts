@@ -1,4 +1,4 @@
-// Tinpot Commando 전용 시스템: 보스 단계와 게임 규칙(피해·처치·피격·아이템·승패). 조작·순찰·밟기·사격·탄막·피격·스폰은 기능 모듈, 수치는 game.json with.
+// Tinpot Commando 전용 시스템: 보스 단계와 게임 규칙(피해·처치와 사망 연출·피격·아이템·승패). 조작·순찰·밟기·사격·탄막·피격·스폰은 기능 모듈, 수치는 game.json with.
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
@@ -31,8 +31,10 @@ function each(ctx: Ctx, type: string, f: (a: number | undefined, b: number | und
 
 /**
  * 규칙. strike(a=탄, b=적): 탄 삭제·피해 1 / stomp(b=적): 피해 stompDamage. 피해는 health.hp 를 줄이고 잠깐 깜빡이며, 보스면 bossDmg 도 쌓는다.
- * hp 가 0 이 되면 그 자리에 폭발(boom, 보스는 bossBoom)·killEvent·삭제·score 증가 (보스면 bossScore 와 승리).
- * hurt(hurt 모듈이 낸 것, 무적·넉백은 모듈): lives-1, 맞힌 것이 적 탄이면 삭제. lives 0 이면 패배.
+ * hp 가 0 이 되면 삭제·score 증가와 사망 연출: 볼트봇(walker)은 downEvent 와 함께 플레이어 반대쪽으로 쓰러지는 corpse,
+ * 포탑은 killEvent·boom·turretWreck·scrap 파편, 보스는 killEvent·bossWreck(chainEvery 틱마다 bossBoom 연쇄 폭발, 적 탄 삭제)·bossScore.
+ * bossdown(bossWreck 의 fuse 가 다 탐)이면 승리. 잔해(wreck)는 땅에 닿으면 멈추고, 사라지기 fadeTicks 전부터 깜빡인다.
+ * hurt(hurt 모듈이 낸 것, 무적·넉백은 모듈): lives-1, 맞힌 것이 적 탄이면 삭제. lives 0 이면 패배 (보스 잔해가 타는 중이면 제외).
  * powerup: 상자 삭제·gun.power=heavyTicks / heal: 상자 삭제·lives+1 (maxLives 까지). best = max(best, score).
  */
 const rules = system(
@@ -58,7 +60,7 @@ const rules = system(
     downEvent: emits(),
     chainEvent: emits(),
   },
-  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도) → hp 0 이면 폭발·killEvent·score+killScore (보스는 bossScore·승리) / hurt: lives-1·맞힌 적 탄 삭제, lives 0 이면 패배 / powerup: gun.power=heavyTicks / heal: lives+1 (maxLives 까지) / best=max(best,score)",
+  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hurt: lives-1·맞힌 적 탄 삭제, lives 0 이면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.power=heavyTicks / heal: lives+1 (maxLives 까지) / best=max(best,score)",
   (ctx, p) => {
     const v = ctx.state.vars;
     const damage = (id: number | undefined, d: number) => {
@@ -127,14 +129,19 @@ const rules = system(
       ctx.emit(p.chainEvent, t.ids[row]);
     }
     if (ctx.state.events.some((e) => e.type === E.bossdown)) ctx.state.status = "won";
-    // 쓰러진 잔해는 사라지기 fadeTicks 전부터 깜빡인다
+    // 쓰러진 잔해는 땅에 닿으면 멈추고 (미끄러지지 않게), 사라지기 fadeTicks 전부터 깜빡인다
     for (const t of ctx.tables(C.wreck)) {
+      const c = core(t);
       const fuse = numCol(t, F.fuse.ticks);
-      if (!fuse) continue;
-      for (let r = 0; r < t.ids.length; r++) if (fuse[r] <= p.fadeTicks && fuse[r] > 0) ctx.setField(t.ids[r], F.blink.ticks, fuse[r]);
+      for (let r = 0; r < t.ids.length; r++) {
+        if (c.onGround[r]) c.vx[r] = 0;
+        if (fuse && fuse[r] <= p.fadeTicks && fuse[r] > 0) ctx.setField(t.ids[r], F.blink.ticks, fuse[r]);
+      }
     }
     v[V.best] = Math.max(v[V.best], v[V.score]);
-    if (v[V.lives] <= 0 && ctx.state.status === "playing") ctx.state.status = "lost"; // 보스를 부순 틱이면 승리가 먼저
+    // 보스 잔해가 타는 동안(승리 연출)에는 지지 않는다. bossdown 틱이면 승리가 먼저
+    const bossBurning = ctx.tables(C.bosswreck).some((t) => t.ids.some((id) => ctx.alive(id)));
+    if (v[V.lives] <= 0 && ctx.state.status === "playing" && !bossBurning) ctx.state.status = "lost";
   },
 );
 
