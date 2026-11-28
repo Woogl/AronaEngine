@@ -99,7 +99,12 @@ export const builtinSystems: SystemRegistry = {
         }
       }
     },
-    { check: (p) => (p.event === undefined && p.destroy !== true ? "event 나 destroy: true 중 하나 이상이 필요" : undefined) },
+    {
+      check: (p) =>
+        p.event === undefined && p.destroy !== true ? "event 나 destroy: true 중 하나 이상이 필요"
+        : Array.isArray(p.sides) && !p.sides.length ? "sides 가 비어 있다 (네 변 모두면 sides 를 뺀다)"
+        : undefined,
+    },
   ),
 
   touchHazard: system({ tag: tags(), event: emits() }, "hazard 타일에 닿아 있는 tag 엔티티마다 매 틱 event", (ctx, p) => {

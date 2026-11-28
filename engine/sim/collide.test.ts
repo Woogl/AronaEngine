@@ -433,6 +433,8 @@ test("검증: outside 는 event 나 destroy 중 하나 이상", () => {
   d.initial = [{ prefab: "hero", pos: { x: 50, y: 10 } }];
   d.systems = [{ use: "outside", with: { tag: "hero" } }];
   assert.match(validateDef(d, builtinSystems).join("\n"), /systems\[0\]: outside 의 event 나 destroy: true 중 하나 이상이 필요/);
+  d.systems = [{ use: "outside", with: { tag: "hero", destroy: true, sides: [] } }];
+  assert.match(validateDef(d, builtinSystems).join("\n"), /systems\[0\]: outside 의 sides 가 비어 있다/);
   d.systems = [{ use: "outside", with: { tag: "hero", destroy: true } }];
   assert.deepEqual(validateDef(d, builtinSystems), []);
 });
