@@ -367,7 +367,11 @@ export async function createWebGpuRenderer(
         gx0 = gy0 = Infinity;
         gx1 = gy1 = -Infinity;
       };
-      const overlapsText = (x: number, y: number, w: number, h: number) => x < gx1 && x + w > gx0 && y < gy1 && y + h > gy0;
+      // angle: 돌린 사각형은 가운데에서 대각선 절반보다 넉넉한 (w + h) / 2 만큼을 차지하는 것으로 본다
+      const overlapsText = (x: number, y: number, w: number, h: number, angle = 0) => {
+        const mx = angle ? h / 2 : 0, my = angle ? w / 2 : 0;
+        return x - mx < gx1 && x + w + mx > gx0 && y - my < gy1 && y + h + my > gy0;
+      };
       for (const c of frame.cmds) {
         if (c.k === "ripple") {
           if (ripples.length < MAX_RIPPLES * 4) ripples.push(c.x, c.y, c.r, c.strength);
@@ -384,7 +388,7 @@ export async function createWebGpuRenderer(
           continue;
         }
         if (c.k === "rect") {
-          if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
+          if (group.length && overlapsText(c.x, c.y, c.w, c.h, c.angle)) flushText();
           const col = parseColor(c.color);
           mark(bind);
           put(n++, c.x, c.y, c.w, c.h, 0, 0, 0, 0, col, col, 0, 0, c.alpha, c.angle);
@@ -402,7 +406,7 @@ export async function createWebGpuRenderer(
           mark(bind);
           put(n++, x, y, w, h, c.x, c.y, c.x2, c.y2, col, col, 3, c.width / 2, c.alpha);
         } else if (c.k === "sprite") {
-          if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
+          if (group.length && overlapsText(c.x, c.y, c.w, c.h, c.angle)) flushText();
           const [ax, ay, w, h] = atlas.rects.get(c.sprite)!;
           const u0 = ax / atlas.W, u1 = (ax + w) / atlas.W, v0 = ay / atlas.H, v1 = (ay + h) / atlas.H;
           mark(bind);

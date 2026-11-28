@@ -257,7 +257,7 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
   for (const i of order) {
     const t = tabs[i], r = rows[i], c = core(t);
     if (blinkOff && (numCol(t, "blink.ticks")?.[r] ?? 0) > 0) continue;
-    // look: 그리는 모습 (돌리기·배율·투명도). 중심은 엔티티 pos
+    // look: 그리는 모습 (돌리기·배율·투명도). 중심은 그림 상자의 가운데 (그림이 없으면 pos, drawBody 가 정한다)
     const scale = numCol(t, "look.scale")?.[r] ?? 1, alpha = Math.min(1, numCol(t, "look.alpha")?.[r] ?? 1);
     if (alpha <= 0 || scale <= 0) continue;
     const look: Look = { alpha, angle: numCol(t, "look.angle")?.[r] ?? 0, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom };
@@ -265,16 +265,18 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
   }
 }
 
-/** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 엔티티 pos 를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */
+/** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 그림 상자의 가운데(그림이 없으면 pos)를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */
 function drawBody(out: DrawCmd[], def: GameDef, c: ReturnType<typeof core>, r: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number, scale: number, look: Look): boolean {
   const sp = currentSprite(def, c.sprite[r], c.animStart[r], tick);
   const plain = look.alpha === 1 && look.angle === 0;
   if (sp) {
     const { x: wd, y: hd } = spriteSize(sp); // 그림은 원래 크기 (월드 px). collider 의 가로 가운데, 발(아래) 맞춤
     const dw = wd * zoom * scale, dh = hd * zoom * scale;
-    const x = (c.x[r] - (wd / 2) * scale - cx) * zoom, y = Math.round((c.y[r] + (c.h[r] / 2) * scale - hd * scale - cy) * zoom);
-    const m = look.angle !== 0 ? Math.max(dw, dh) : "shapes" in sp ? Math.max(dw, dh) / 2 : 1; // 벡터 그림은 선 굵기만큼, 돌린 그림은 돌아간 만큼 상자 밖으로 나간다: 넉넉히 남긴다
+    const mid = c.y[r] + c.h[r] / 2 - hd / 2; // 그림 상자 가운데의 월드 y: 키워도 돌려도 이 점은 그대로
+    const x = (c.x[r] - (wd / 2) * scale - cx) * zoom, y = Math.round((scale === 1 ? c.y[r] + c.h[r] / 2 - hd - cy : mid - (hd / 2) * scale - cy) * zoom);
+    const m = look.angle !== 0 ? (dw + dh) / 2 : "shapes" in sp ? Math.max(dw, dh) / 2 : 1; // 벡터 그림은 선 굵기만큼, 돌린 그림은 돌아간 만큼(대각선의 절반보다 넉넉히) 상자 밖으로 나간다
     if (x + dw < -m || x > width + m || y + dh < -m || y > height + m) return false;
+    look.py = (mid - cy) * zoom;
     const facing = c.facing[r];
     const flip = facing !== null ? facing < 0 : c.vx[r] < 0;
     pictureCmds(out, sp, flip ? Math.round(x + dw) - dw : Math.round(x), y, dw, dh, flip, plain ? undefined : look);

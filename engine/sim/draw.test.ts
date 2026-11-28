@@ -157,7 +157,7 @@ test("배경 레이어: 줌으로 크기가 소수가 되어도 이어 붙인 �
   }
 });
 
-test("look: pos 를 중심으로 돌리고 키우고 비치게 그린다 (그림·상자·벡터), 기본값이면 명령이 그대로", () => {
+test("look: 그림 가운데를 중심으로 돌리고 키우고 비치게 그린다 (그림·상자·벡터), 기본값이면 명령이 그대로", () => {
   const vec = { size: { x: 20, y: 20 }, shapes: [{ line: [10, 0, 10, 20], color: "#fff", width: 2 }, { circle: [20, 10, 2], color: "#fff" }] };
   const d = def({
     sprites: { a: px("a"), v: vec },
@@ -167,12 +167,15 @@ test("look: pos 를 중심으로 돌리고 키우고 비치게 그린다 (그림
       vec: { components: { look: { angle: 90 } }, sprite: "v", collider: { w: 20, h: 20 }, facing: 1 },
       same: { components: { look: {} }, sprite: "a", collider: { w: 2, h: 2 }, facing: 1 },
       gone: { components: { look: { alpha: 0 } }, sprite: "a" },
+      tall: { components: { look: { angle: 180, scale: 2 } }, sprite: "a", collider: { w: 2, h: 40 }, facing: 1 },
     },
-    initial: [{ prefab: "pic", pos: { x: 50, y: 40 } }, { prefab: "box", pos: { x: 20, y: 20 } }, { prefab: "vec", pos: { x: 70, y: 30 } }, { prefab: "same", pos: { x: 30, y: 60 } }, { prefab: "gone", pos: { x: 30, y: 30 } }],
+    initial: [{ prefab: "pic", pos: { x: 50, y: 40 } }, { prefab: "box", pos: { x: 20, y: 20 } }, { prefab: "vec", pos: { x: 70, y: 30 } }, { prefab: "same", pos: { x: 30, y: 60 } }, { prefab: "gone", pos: { x: 30, y: 30 } }, { prefab: "tall", pos: { x: 10, y: 50 } }],
     hud: [],
   });
   const cmds = buildFrame(d, createState(d, 1)).cmds.slice(1);
-  assert.equal(cmds.length, 5, "alpha 0 은 그리지 않는다");
+  assert.equal(cmds.length, 6, "alpha 0 은 그리지 않는다");
+  // 그림(2×2)이 collider(높이 40) 아래쪽에 맞춰져 있어도 그 그림 가운데 (10, 69) 에서 제자리로 돌고 커진다 (pos 둘레를 돌지 않는다)
+  assert.deepEqual(cmds[5], { k: "sprite", sprite: d.sprites!.a, x: 8, y: 67, w: 4, h: 4, flip: false, angle: 180 });
   // 2×2 그림을 2배: pos 가운데의 4×4 상자, 가운데 기준으로 90°
   assert.deepEqual(cmds[0], { k: "sprite", sprite: d.sprites!.a, x: 48, y: 38, w: 4, h: 4, flip: false, alpha: 0.5, angle: 90 });
   assert.deepEqual(cmds[1], { k: "rect", x: 15, y: 18, w: 10, h: 4, color: "#0f0", alpha: 0.25, angle: 30 });
