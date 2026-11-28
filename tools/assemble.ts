@@ -13,6 +13,7 @@ import type { Report } from "../engine/sim/params.ts";
 import { allSystems } from "./modules.ts";
 import { FIXED_EVENTS } from "../engine/sim/validate.ts";
 import { formatJson } from "./format.ts";
+import { asepriteToParts } from "./aseprite.ts";
 import { tiledToTilemap } from "./tiled.ts";
 
 /** 파일 하나씩으로 나눌 수 있는 game.json 의 맵 항목 (폴더 이름 = 항목 이름) */
@@ -20,7 +21,8 @@ export const PART_DIRS = ["components", "prefabs", "scenes", "sprites", "animati
 export const GEN_FILE = "game.gen.json";
 /** Tiled 맵 폴더: "tilemap": { "tiled": "<이름>" } 이 maps/<이름>.json (Tiled JSON) 을 가리킨다 (tools/tiled.ts 가 타일맵으로 바꾼다) */
 export const MAPS_DIR = "maps";
-/** 가져온 PNG 폴더: images/<이름>.png 를 sprites 의 { "image": "<이름>", "frame": [x,y,w,h] } 가 가리킨다. 조립이 data URI 와 크기를 정의의 images 에 넣는다 */
+/** 가져온 PNG 폴더: images/<이름>.png 를 sprites 의 { "image": "<이름>", "frame": [x,y,w,h] } 가 가리킨다. 조립이 data URI 와 크기를 정의의 images 에 넣는다.
+ * 옆에 Aseprite 가 내보낸 <이름>.json 이 있으면 그 프레임·태그로 스프라이트·애니메이션을 만든다 (tools/aseprite.ts) */
 export const IMAGES_DIR = "images";
 /** 이름 상수 (생성물). 게임 코드가 문자열 대신 C.player·F.health.hp·V.lives·E.hit 로 써서 오타·이름 바꾸기를 타입 오류로 잡는다 */
 export const COMPONENTS_FILE = "components.gen.ts";
@@ -116,19 +118,26 @@ function resolveTiled(dir: string, def: Record<string, unknown>, errors: string[
 
 const PNG_SIGNATURE = "89504e470d0a1a0a";
 
-/** images/<이름>.png 를 정의의 images 에 넣고 (data URI + 크기), frame 이 없는 image 스프라이트는 그림 전체로 채운다 */
+/** images/<이름>.png 를 정의의 images 에 넣고 (data URI + 크기), frame 이 없는 image 스프라이트는 그림 전체로 채운다. <이름>.json (Aseprite) 은 스프라이트·애니메이션으로 바꿔 넣는다 */
 function resolveImages(dir: string, def: Record<string, unknown>, errors: string[]) {
   if (def.images !== undefined) errors.push(`${dir}/game.json: images 는 직접 쓰지 않는다 (${IMAGES_DIR}/<이름>.png 를 두면 조립이 채운다)`);
   const images: Record<string, { src: string; width: number; height: number }> = {};
   const sub = join(dir, IMAGES_DIR);
+  const sheets: string[] = []; // Aseprite JSON 이 있는 이미지 이름
+  const pngs = new Set<string>(); // <이름>.png 파일이 있는 이름 (PNG 가 아니라고 이미 알린 것 포함)
   if (existsSync(sub))
     for (const file of readdirSync(sub).sort()) {
       const path = `${dir}/${IMAGES_DIR}/${file}`;
-      const name = file.replace(/\.png$/, "");
-      if (!file.endsWith(".png") || !PART_NAME.test(name) || !statSync(join(sub, file)).isFile()) {
-        errors.push(`${path}: ${IMAGES_DIR}/ 에는 <이름>.png 파일만 둔다 (이름은 소문자·숫자·_)`);
+      const name = file.replace(/\.(png|json)$/, "");
+      if (!/\.(png|json)$/.test(file) || !PART_NAME.test(name) || !statSync(join(sub, file)).isFile()) {
+        errors.push(`${path}: ${IMAGES_DIR}/ 에는 <이름>.png 와 Aseprite 가 내보낸 <이름>.json 만 둔다 (이름은 소문자·숫자·_)`);
         continue;
       }
+      if (file.endsWith(".json")) {
+        sheets.push(name);
+        continue;
+      }
+      pngs.add(name);
       const bytes = readFileSync(join(sub, file));
       // PNG: 서명 8바이트 뒤 첫 청크가 IHDR (너비·높이는 16·20번째 바이트부터 4바이트씩)
       if (bytes.length < 24 || bytes.subarray(0, 8).toString("hex") !== PNG_SIGNATURE || bytes.subarray(12, 16).toString("latin1") !== "IHDR") {
@@ -137,7 +146,34 @@ function resolveImages(dir: string, def: Record<string, unknown>, errors: string
       }
       images[name] = { src: `data:image/png;base64,${bytes.toString("base64")}`, width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
     }
-  const used = new Set<string>();
+  for (const name of sheets) {
+    const path = `${dir}/${IMAGES_DIR}/${name}.json`;
+    if (!Object.hasOwn(images, name)) {
+      if (!pngs.has(name)) errors.push(`${path}: 짝이 되는 ${name}.png 가 없다`);
+      continue;
+    }
+    let raw: unknown;
+    try {
+      raw = readJson(path);
+    } catch (e) {
+      errors.push(`${path}: JSON 파싱 실패 (${(e as Error).message})`);
+      continue;
+    }
+    const r = asepriteToParts(name, raw);
+    for (const e of r.errors) errors.push(`${path}: ${e}`);
+    // 만든 항목을 정의에 넣는다. 같은 이름을 game.json·항목 파일이 이미 쓰면 오류 (한 곳에만)
+    for (const [part, made] of [["sprites", r.sprites], ["animations", r.animations]] as const) {
+      const own = record(def[part]);
+      const other = record(def[part === "sprites" ? "animations" : "sprites"]);
+      for (const [k, v] of Object.entries(made)) {
+        if (Object.hasOwn(own, k)) errors.push(`${path}: ${part} "${k}" 이 game.json 이나 ${part}/ 에도 있다 (한 곳에만)`);
+        else if (Object.hasOwn(other, k)) errors.push(`${path}: "${k}" 이 스프라이트와 애니메이션 양쪽 이름이 된다 (태그 이름을 바꾼다)`);
+        else own[k] = v;
+      }
+      if (Object.keys(own).length) def[part] = own;
+    }
+  }
+  const used = new Set<string>(sheets);
   for (const [name, raw] of Object.entries(record(def.sprites))) {
     const sp = record(raw);
     if (typeof sp.image !== "string") continue;

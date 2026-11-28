@@ -140,9 +140,54 @@ test("images/: PNG 가 아닌 파일·없는 이미지·쓰지 않는 이미지�
     const errs = assembleGame(root).errors.join("\n");
     assert.match(errs, /game\.json: images 는 직접 쓰지 않는다/);
     assert.match(errs, /images\/fake\.png: PNG 파일이 아니다/);
-    assert.match(errs, /images\/notes\.txt: images\/ 에는 <이름>\.png 파일만/);
+    assert.match(errs, /images\/notes\.txt: images\/ 에는 <이름>\.png 와 Aseprite 가 내보낸 <이름>\.json 만/);
     assert.match(errs, /sprites\.a\.image "gone": .*images\/gone\.png 가 없다/);
     assert.match(errs, /images\/spare\.png: 어느 스프라이트도 쓰지 않는 이미지/);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test("images/<이름>.json (Aseprite): 프레임·태그가 스프라이트·애니메이션으로 들어가고, 그 이미지는 쓰는 것으로 친다", () => {
+  const ase = { frames: [0, 1].map((i) => ({ frame: { x: i * 16, y: 0, w: 16, h: 16 }, duration: 100 + i * 50 })), meta: { frameTags: [{ name: "run", from: 0, to: 1, direction: "forward" }] } };
+  const root = fixture({
+    "game.json": JSON.stringify({ id: "x", sprites: { dot: { pixels: ["a"], palette: { a: "#fff" } } }, prefabs: { hero: { sprite: "hero_run" } } }),
+    "images/hero.json": JSON.stringify(ase),
+  });
+  writeFileSync(join(root, "images", "hero.png"), pngHeader(32, 16));
+  try {
+    const { def, errors } = assembleGame(root);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(Object.keys(def.sprites as object), ["dot", "hero_0", "hero_1"]);
+    assert.deepEqual(def.animations, { hero_run: { frames: ["hero_0", "hero_1"], frameMs: [100, 150] } });
+    assert.deepEqual(Object.keys(def.images as object), ["hero"]);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test("images/<이름>.json: 짝 PNG 가 없거나, 만든 이름이 이미 있거나, 가져올 수 없는 내보내기면 오류", () => {
+  const frame = (trimmed: boolean) => ({ frames: [{ frame: { x: 0, y: 0, w: 8, h: 8 }, duration: 100, trimmed }] });
+  const root = fixture({
+    "game.json": JSON.stringify({ id: "x", sprites: { hero_0: { pixels: ["a"], palette: { a: "#fff" } } } }),
+    "images/hero.json": JSON.stringify(frame(false)),
+    "images/lone.json": JSON.stringify(frame(false)),
+    "images/cut.json": JSON.stringify(frame(true)),
+    "images/broken.json": "{",
+    "images/num.json": JSON.stringify({ ...frame(false), meta: { frameTags: [{ name: "0", from: 0, to: 0 }] } }),
+    "images/fake.json": JSON.stringify(frame(false)),
+    "images/fake.png": "not a png",
+  });
+  for (const n of ["hero", "cut", "broken", "num"]) writeFileSync(join(root, "images", `${n}.png`), pngHeader(8, 8));
+  try {
+    const errs = assembleGame(root).errors.join("\n");
+    assert.match(errs, /images\/hero\.json: sprites "hero_0" 이 game\.json 이나 sprites\/ 에도 있다/);
+    assert.match(errs, /images\/lone\.json: 짝이 되는 lone\.png 가 없다/);
+    assert.match(errs, /images\/cut\.json: frames\[0\]: 잘린\(Trim\) 프레임은 안 된다/);
+    assert.match(errs, /images\/broken\.json: JSON 파싱 실패/);
+    assert.match(errs, /images\/num\.json: "num_0" 이 스프라이트와 애니메이션 양쪽 이름이 된다/);
+    assert.match(errs, /images\/fake\.png: PNG 파일이 아니다/);
+    assert.doesNotMatch(errs, /fake\.png 가 없다/);
   } finally {
     rmSync(root, { recursive: true });
   }
