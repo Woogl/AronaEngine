@@ -18,10 +18,10 @@ export type EngineWindow = Window & { __engine?: EngineApi };
 
 /** 렌더러는 WebGPU 하나: Windows 는 설치된 Edge, 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU (browser-smoke.mjs 와 같음).
  *  "firefox" 는 WebGPU 를 꺼서 늘 시뮬레이션만 돈다 (openReplay 가 렌더러를 따지지 않는다). headless 가 false 면 창을 띄운다 (렌더 벤치: 실제 GPU·수직 동기) */
-export function launchBrowser(name: "chromium" | "firefox" = "chromium", headless = true): Promise<Browser> {
+export function launchBrowser(name: "chromium" | "firefox" = "chromium", headless = true, extraArgs: string[] = []): Promise<Browser> {
   if (name === "firefox") return firefox.launch({ firefoxUserPrefs: { "dom.webgpu.enabled": false } });
   const channel = process.env.ARONA_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
-  return chromium.launch({ headless, args: ["--enable-unsafe-webgpu", "--autoplay-policy=no-user-gesture-required"], ...(channel ? { channel } : {}) });
+  return chromium.launch({ headless, args: ["--enable-unsafe-webgpu", "--autoplay-policy=no-user-gesture-required", ...extraArgs], ...(channel ? { channel } : {}) });
 }
 
 export interface Replay {

@@ -2,7 +2,8 @@
 //   npm run bench:render            기본 크기들 (1000·5000·10000·20000), 크기마다 5초
 //   npm run bench:render -- 5000    그 크기만
 // 목표 (ROADMAP M3): 스프라이트 5,000개가 60fps. 게임과 같은 길(boot: step → buildFrame → WebGPU)로 그리고 requestAnimationFrame 간격을 잰다.
-// Windows·macOS 는 창을 띄워(실제 GPU·수직 동기) 재고, 리눅스(CI·클라우드)는 소프트웨어 GPU 라 숫자만 보여 주고 판정하지 않는다.
+// Windows·macOS 는 창을 띄워 실제 GPU 로 재고, 리눅스(CI·클라우드)는 소프트웨어 GPU 라 숫자만 보여 주고 판정하지 않는다.
+// 창을 띄울 때는 수직 동기와 프레임 속도 제한을 꺼서 모니터 주사율이 아니라 엔진이 낼 수 있는 속도를 잰다. 판정은 가장 느린 1% 프레임까지 60fps 인지로 한다.
 // 처음 한 번: npx playwright install chromium
 import { build } from "esbuild";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -51,7 +52,8 @@ writeFileSync(
 const headless = process.platform === "linux";
 const present = process.env.ARONA_PRESENT ?? (headless ? "&present=readback" : "");
 const TIMEOUT_MS = WARMUP_MS + SECONDS * 1000 + 10000; // 창이 최소화·잠금되면 프레임이 오지 않는다: 기다리지 않고 실패
-const browser = await launchBrowser("chromium", headless);
+// 수직 동기를 켜 두면 60Hz 가 안 되는 모니터에서는 엔진이 빨라도 목표에 닿지 못한다
+const browser = await launchBrowser("chromium", headless, headless ? [] : ["--disable-gpu-vsync", "--disable-frame-rate-limit"]);
 const rows: { sprites: number; fps: number; low1: number; cpuMs: number; cpuP99: number }[] = [];
 let gpu = "";
 let software = false;
@@ -136,9 +138,8 @@ try {
       cpuP99: quantile(cpu, 0.99),
     };
     rows.push(row);
-    // 화면 주사율(프레임 간격의 중앙값)이 목표보다 낮으면 엔진이 빨라도 목표에 닿지 못하니 판정하지 않는다. 판정은 알림용이라 종료 코드는 늘 0
-    const hz = 1000 / quantile(gaps, 0.5);
-    const verdict = !judged ? "" : hz < TARGET_FPS - 1 ? ` (화면 주사율 ${hz.toFixed(0)}Hz: 판정 불가)` : row.fps >= TARGET_FPS - 1 ? " ✓" : ` ✗ (${TARGET_FPS}fps 미만)`;
+    // 주사율 제한 없이 재므로 평균이 높아도 가끔 끊길 수 있다: 가장 느린 1% 프레임까지 목표 이상이어야 통과. 판정은 알림용이라 종료 코드는 늘 0
+    const verdict = !judged ? "" : row.low1 >= TARGET_FPS ? " ✓" : ` ✗ (느린 1% 가 ${TARGET_FPS}fps 미만)`;
     console.log(
       `${String(n).padStart(6)} 스프라이트: ${row.fps.toFixed(1)} fps (느린 1%: ${row.low1.toFixed(1)} fps), 프레임당 CPU ${row.cpuMs.toFixed(2)} ms (p99 ${row.cpuP99.toFixed(2)} ms)${verdict}`,
     );
