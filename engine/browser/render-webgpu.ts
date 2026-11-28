@@ -4,21 +4,23 @@
 // WebGPU 를 쓸 수 없으면 null (renderer.ts → 미지원 안내).
 import { createPost, MAX_RIPPLES } from "./render-post.ts";
 import { drawText, measurer } from "./text-layer.ts";
-import type { DrawCmd, Frame } from "../sim/draw.ts";
-import type { ImageSpriteDef, PixelSpriteDef, PostDef } from "../sim/types.ts";
+import { BLEND_MODES, type DrawCmd, type Frame } from "../sim/draw.ts";
+import type { Blend, ImageSpriteDef, PixelSpriteDef, PostDef } from "../sim/types.ts";
 
 const SHADER = /* wgsl */ `
 struct View { size: vec2f, scale: f32 }; // size: 게임 좌표 화면 크기, scale: 게임 1px 당 출력 픽셀 수
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var atlas: texture_2d<f32>;
-@group(0) @binding(2) var samp: sampler;
+@group(0) @binding(2) var samp: sampler;   // 가까운 픽셀 (도트를 선명하게)
+@group(0) @binding(3) var soft: sampler;  // 선형 보간 (smooth 그림을 부드럽게)
 
 struct Inst {
   @location(0) rect: vec4f,   // x, y, w, h (px)
   @location(1) uv: vec4f,     // u0, v0, u1, v1
   @location(2) color: vec4f,  // 위 색 (rgba 0..1)
   @location(3) color2: vec4f, // 아래 색 (세로 그라데이션)
-  @location(4) mode: vec2f,   // x: 0 단색, 1 텍스처, 2 원, 3 선 / y: 원 고리 굵기 (0 = 채움), 선 반폭 (px)
+  @location(4) mode: vec2f,   // x: 0 단색, 1 텍스처, 2 원, 3 선 / y: 원 고리 굵기 (0 = 채움), 선 반폭 (px), 텍스처는 1 이면 부드럽게
+  @location(5) turn: vec4f,   // x, y: 사각형을 가운데 기준으로 돌리는 cos, sin / z: 투명도 배수 / w: 1 이면 돌린 사각형 (가장자리를 부드럽게)
 };
 struct Out {
   @builtin(position) pos: vec4f,
@@ -30,16 +32,28 @@ struct Out {
   @location(5) @interpolate(flat) seg: vec4f, // 선: 끝점 x1, y1, x2, y2 (px) / 텍스처: 그림 칸 u0, v0, u1, v1
   @location(6) px: vec2f,
   @location(7) @interpolate(flat) param: f32,
+  @location(8) @interpolate(flat) half: vec2f, // 사각형 절반 크기 (px)
+  @location(9) @interpolate(flat) fade: vec2f, // x: 투명도 배수, y: 1 이면 가장자리를 부드럽게
 };
 
 @vertex fn vs(@builtin(vertex_index) vi: u32, i: Inst) -> Out {
   let corner = vec2f(f32(vi & 1u), f32((vi >> 1u) & 1u));
-  let px = i.rect.xy + corner * i.rect.zw;
+  var px = i.rect.xy + corner * i.rect.zw;
+  var local = (corner - 0.5) * i.rect.zw;
+  var at = corner;
+  if (i.turn.w > 0.5) {
+    // 돌린 사각형: 가장자리를 부드럽게 깎을 자리로 출력 1px 씩 넓히고 가운데 기준으로 돌린다 (uv 도 같이 늘려 그림 크기는 그대로)
+    local = (corner - 0.5) * (i.rect.zw + 2.0 / view.scale);
+    at = 0.5 + local / max(i.rect.zw, vec2f(0.000001));
+    px = i.rect.xy + i.rect.zw * 0.5 + vec2f(local.x * i.turn.x - local.y * i.turn.y, local.x * i.turn.y + local.y * i.turn.x);
+  }
   var o: Out;
   o.pos = vec4f(px.x / view.size.x * 2.0 - 1.0, 1.0 - px.y / view.size.y * 2.0, 0.0, 1.0);
-  o.uv = mix(i.uv.xy, i.uv.zw, corner);
+  o.uv = mix(i.uv.xy, i.uv.zw, at);
   o.color = mix(i.color, i.color2, corner.y);
-  o.local = (corner - 0.5) * i.rect.zw;
+  o.local = local;
+  o.half = i.rect.zw * 0.5;
+  o.fade = i.turn.zw;
   o.mode = i.mode.x;
   o.param = i.mode.y;
   o.radius = i.rect.z * 0.5;
@@ -49,37 +63,53 @@ struct Out {
 }
 
 @fragment fn fs(o: Out) -> @location(0) vec4f {
+  var col = o.color;
   if (o.mode > 2.5) {
     let pa = o.px - o.seg.xy;
     let ba = o.seg.zw - o.seg.xy;
     let h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.000001), 0.0, 1.0);
-    let a = clamp((o.param - length(pa - ba * h)) * view.scale + 0.5, 0.0, 1.0); // 선분까지 거리, 끝은 둥글게 (가장자리 출력 1px)
-    return vec4f(o.color.rgb, o.color.a * a);
-  }
-  if (o.mode > 1.5) {
+    col.a = col.a * clamp((o.param - length(pa - ba * h)) * view.scale + 0.5, 0.0, 1.0); // 선분까지 거리, 끝은 둥글게 (가장자리 출력 1px)
+  } else if (o.mode > 1.5) {
     let l = length(o.local);
     var a = clamp((o.radius - l) * view.scale + 0.5, 0.0, 1.0); // 원: 가장자리 출력 1px 부드럽게
     if (o.param > 0.0) {
       a = a * clamp((l - (o.radius - o.param)) * view.scale + 0.5, 0.0, 1.0); // 고리: 안쪽도 깎는다
     }
-    return vec4f(o.color.rgb, o.color.a * a);
-  }
-  if (o.mode > 0.5) {
+    col.a = col.a * a;
+  } else if (o.mode > 0.5) {
     // 그림 가장자리 픽셀에서 보간된 uv 가 칸 밖(아틀라스의 투명 여백)으로 넘지 않게 그림 칸 안쪽 반 텍셀로 묶는다.
     // 안 묶으면 출력 배율이 정수가 아닐 때 타일 경계에 여백(투명)이 찍혀 뒤 배경이 가는 선으로 보인다
     let half = 0.5 / vec2f(textureDimensions(atlas));
     let uv = clamp(o.uv, min(o.seg.xy, o.seg.zw) + half, max(o.seg.xy, o.seg.zw) - half);
-    return textureSampleLevel(atlas, samp, uv, 0.0);
+    if (o.param > 0.5) {
+      col = textureSampleLevel(atlas, soft, uv, 0.0);
+    } else {
+      col = textureSampleLevel(atlas, samp, uv, 0.0);
+    }
   }
-  return o.color;
+  if (o.fade.y > 0.5) {
+    let edge = clamp((o.half - abs(o.local)) * view.scale + 0.5, vec2f(0.0), vec2f(1.0)); // 돌린 사각형: 변까지 거리로 가장자리 출력 1px 을 부드럽게
+    col.a = col.a * edge.x * edge.y;
+  }
+  let a = col.a * o.fade.x;
+  return vec4f(col.rgb * a, a); // 미리 곱한 알파: 섞는 방식(blend)마다 파이프라인의 섞기 식만 바꾼다
 }
 `;
+
+/** 섞는 방식 (그리기 명령 blend, 없으면 normal) → 색 섞기 식. 원본 색은 미리 곱한 알파. 파이프라인은 BLEND_MODES 순서 */
+const BLEND_COLOR: Record<Blend, GPUBlendComponent> = {
+  normal: { srcFactor: "one", dstFactor: "one-minus-src-alpha" }, // 덮기
+  add: { srcFactor: "one", dstFactor: "one" }, // 더하기: 빛·네온·불꽃 (겹칠수록 밝다)
+  multiply: { srcFactor: "dst", dstFactor: "one-minus-src-alpha" }, // 곱하기: 그림자·물감 (겹칠수록 어둡다)
+  screen: { srcFactor: "one", dstFactor: "one-minus-src" }, // 스크린: 부드러운 빛 (하양을 넘지 않게 밝힌다)
+};
 
 // WebGPU 사용 플래그 (사양의 값. TS 표준 타입에 상수가 없어 여기 둔다)
 const BUF = { MAP_READ: 1, COPY_DST: 8, VERTEX: 32, UNIFORM: 64 };
 const TEX = { COPY_SRC: 1, COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
+const STAGE = { VERTEX: 1, FRAGMENT: 2 };
 
-const FLOATS = 18; // 인스턴스 하나: rect 4 + uv 4 + color 4 + color2 4 + mode 2
+const FLOATS = 22; // 인스턴스 하나: rect 4 + uv 4 + color 4 + color2 4 + mode 2 + turn 4
 
 /** CSS 색 → [r, g, b, a] (0..1). 16진수와 rgba(r, g, b, a) 는 직접, 그 밖은 2D 캔버스로 정규화  */
 const colorCache = new Map<string, [number, number, number, number]>();
@@ -116,7 +146,8 @@ export type AtlasSprite = PixelSpriteDef | ImageSpriteDef;
 /** 풀어 놓은 PNG (이름 → RGBA 픽셀). renderer.ts 가 정의의 images 를 풀어 넘긴다 */
 export type DecodedImages = Record<string, { width: number; height: number; data: Uint8ClampedArray }>;
 
-/** 스프라이트 아틀라스: 픽셀아트와 PNG 조각을 모두 한 텍스처에 (사이 1px 투명 여백, 가까운 픽셀 샘플링). PNG 는 조각마다 따로 복사해 옆 조각 색이 번지지 않는다 */
+/** 스프라이트 아틀라스: 픽셀아트와 PNG 조각을 모두 한 텍스처에 (사이 1px 투명 여백). PNG 는 조각마다 따로 복사해 옆 조각 색이 번지지 않는다.
+ *  smooth 조각은 투명 픽셀의 색을 이웃 불투명 색으로 채운다 (투명도는 0 그대로): 선형 보간이 투명 칸의 검정을 섞어 가장자리가 어둡게 번지지 않게 */
 export function buildAtlas(sprites: AtlasSprite[], images: DecodedImages) {
   const size = (sp: AtlasSprite) => ("image" in sp ? [sp.frame[2], sp.frame[3]] : [sp.pixels[0].length, sp.pixels.length]);
   const aw = Math.max(1024, ...sprites.map((sp) => size(sp)[0] + 2)); // 넓은 그림도 한 줄에 들어가게
@@ -138,6 +169,7 @@ export function buildAtlas(sprites: AtlasSprite[], images: DecodedImages) {
       if (!im) continue; // 풀지 못한 이미지는 투명하게 남긴다 (renderer.ts 가 오류를 알린다)
       const [fx, fy] = sp.frame;
       for (let py = 0; py < h; py++) data.set(im.data.subarray(((fy + py) * im.width + fx) * 4, ((fy + py) * im.width + fx + w) * 4), ((ay + py) * aw + ax) * 4);
+      if (sp.smooth) bleed(data, aw, ax, ay, w, h);
       continue;
     }
     sp.pixels.forEach((row, py) =>
@@ -150,6 +182,33 @@ export function buildAtlas(sprites: AtlasSprite[], images: DecodedImages) {
     );
   }
   return { W: aw, H: ah, data, rects };
+}
+
+/** 칸 (ax, ay, w, h) 안의 투명 픽셀 색을 불투명 이웃의 평균으로 채운다 (몇 번 퍼뜨린다, 투명도는 그대로) */
+const BLEED_PASSES = 4;
+function bleed(data: Uint8Array, aw: number, ax: number, ay: number, w: number, h: number) {
+  const done = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) done[y * w + x] = data[((ay + y) * aw + ax + x) * 4 + 3] > 0 ? 1 : 0;
+  for (let pass = 0; pass < BLEED_PASSES; pass++) {
+    const next = done.slice();
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (done[y * w + x]) continue;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx, ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h || !done[ny * w + nx]) continue;
+            const j = ((ay + ny) * aw + ax + nx) * 4;
+            r += data[j], g += data[j + 1], b += data[j + 2], n++;
+          }
+        if (!n) continue;
+        const i = ((ay + y) * aw + ax + x) * 4;
+        data[i] = Math.round(r / n), data[i + 1] = Math.round(g / n), data[i + 2] = Math.round(b / n);
+        next[y * w + x] = 1;
+      }
+    done.set(next);
+  }
 }
 
 /**
@@ -174,17 +233,27 @@ export async function createWebGpuRenderer(
   device.pushErrorScope("validation");
   const module = device.createShaderModule({ code: SHADER });
   const attrs: GPUVertexAttribute[] = [0, 1, 2, 3].map((l) => ({ shaderLocation: l, offset: l * 16, format: "float32x4" as GPUVertexFormat }));
-  attrs.push({ shaderLocation: 4, offset: 64, format: "float32x2" });
-  const pipeline = await device.createRenderPipelineAsync({
-    layout: "auto",
-    vertex: { module, entryPoint: "vs", buffers: [{ arrayStride: FLOATS * 4, stepMode: "instance", attributes: attrs }] },
-    fragment: {
-      module,
-      entryPoint: "fs",
-      targets: [{ format, blend: { color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } } }],
-    },
-    primitive: { topology: "triangle-strip" },
+  attrs.push({ shaderLocation: 4, offset: 64, format: "float32x2" }, { shaderLocation: 5, offset: 72, format: "float32x4" });
+  // 섞는 방식마다 파이프라인 하나 (셰이더·바인드 그룹은 같다). 셰이더가 미리 곱한 알파를 내므로 색 식만 다르다
+  const layout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: STAGE.VERTEX | STAGE.FRAGMENT, buffer: {} },
+      { binding: 1, visibility: STAGE.FRAGMENT, texture: {} },
+      { binding: 2, visibility: STAGE.FRAGMENT, sampler: {} },
+      { binding: 3, visibility: STAGE.FRAGMENT, sampler: {} },
+    ],
   });
+  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
+  const pipelines = await Promise.all(
+    BLEND_MODES.map((b) =>
+      device.createRenderPipelineAsync({
+        layout: pipelineLayout,
+        vertex: { module, entryPoint: "vs", buffers: [{ arrayStride: FLOATS * 4, stepMode: "instance", attributes: attrs }] },
+        fragment: { module, entryPoint: "fs", targets: [{ format, blend: { color: BLEND_COLOR[b], alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } } }] },
+        primitive: { topology: "triangle-strip" },
+      }),
+    ),
+  );
   const postFx = post ? await createPost(device, format, canvas.width, canvas.height, post) : null;
   const err = await device.popErrorScope();
   if (err) throw new Error(`WebGPU 파이프라인 오류: ${err.message}`);
@@ -212,6 +281,7 @@ export async function createWebGpuRenderer(
   let atlas = buildAtlas(sprites, images);
   let texture: GPUTexture;
   const sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
+  const smoothSampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
   const uniform = device.createBuffer({ size: 16, usage: BUF.UNIFORM | BUF.COPY_DST });
   let bind: GPUBindGroup;
   const upload = () => {
@@ -219,8 +289,8 @@ export async function createWebGpuRenderer(
     texture = device.createTexture({ size: [atlas.W, atlas.H], format: "rgba8unorm", usage: TEX.TEXTURE_BINDING | TEX.COPY_DST });
     device.queue.writeTexture({ texture }, atlas.data, { bytesPerRow: atlas.W * 4 }, [atlas.W, atlas.H]);
     bind = device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }],
+      layout,
+      entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }, { binding: 3, resource: smoothSampler }],
     });
   };
   upload();
@@ -258,8 +328,8 @@ export async function createWebGpuRenderer(
         usage: TEX.TEXTURE_BINDING | TEX.COPY_DST,
       });
       const tb = device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }],
+        layout,
+        entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }, { binding: 3, resource: smoothSampler }],
       });
       layers.push({ canvas: c, g: c.getContext("2d", { willReadFrequently: true })!, texture, bind: tb, key: "", box: null });
     }
@@ -269,7 +339,7 @@ export async function createWebGpuRenderer(
   const measureText = measurer(document.createElement("canvas").getContext("2d")!);
 
   // 인스턴스 하나를 쓴다. 명령마다 불리므로 배열을 새로 만들지 않게 값을 낱개로 받는다 (색만 parseColor 가 돌려준 배열 그대로)
-  const put = (n: number, x: number, y: number, w: number, h: number, u0: number, v0: number, u1: number, v1: number, c1: readonly number[], c2: readonly number[], mode: number, param: number) => {
+  const put = (n: number, x: number, y: number, w: number, h: number, u0: number, v0: number, u1: number, v1: number, c1: readonly number[], c2: readonly number[], mode: number, param: number, alpha = 1, angle = 0) => {
     if ((n + 1) * FLOATS > instances.length) {
       const bigger = new Float32Array(instances.length * 2);
       bigger.set(instances);
@@ -282,6 +352,9 @@ export async function createWebGpuRenderer(
     a[o + 12] = c2[0], a[o + 13] = c2[1], a[o + 14] = c2[2], a[o + 15] = c2[3];
     a[o + 16] = mode;
     a[o + 17] = param;
+    // 돌리기: 각도는 도 (시계 방향). 여기는 렌더러라 Math.cos 를 쓴다 (화면에만 쓰이고 상태·해시와 무관)
+    const rad = (angle * Math.PI) / 180;
+    a[o + 18] = angle ? Math.cos(rad) : 1, a[o + 19] = angle ? Math.sin(rad) : 0, a[o + 20] = alpha, a[o + 21] = angle ? 1 : 0;
   };
 
   return {
@@ -299,13 +372,13 @@ export async function createWebGpuRenderer(
         atlas = buildAtlas([...atlas.rects.keys(), ...missing], images);
         upload();
       }
-      // 명령 → 인스턴스. 바인드(아틀라스/글자 겹)가 바뀌는 곳에서 드로 콜을 나눈다
+      // 명령 → 인스턴스. 바인드(아틀라스/글자 겹)나 섞는 방식이 바뀌는 곳에서 드로 콜을 나눈다
       let n = 0;
-      const batches: { bind: GPUBindGroup; start: number; count: number }[] = [];
-      const mark = (b: GPUBindGroup) => {
-        const last = batches[batches.length - 1];
-        if (last && last.bind === b) last.count++;
-        else batches.push({ bind: b, start: n, count: 1 });
+      const batches: { bind: GPUBindGroup; pipe: GPURenderPipeline; start: number; count: number }[] = [];
+      const mark = (b: GPUBindGroup, blend?: Blend) => {
+        const pipe = pipelines[blend ? Math.max(0, BLEND_MODES.indexOf(blend)) : 0], last = batches[batches.length - 1];
+        if (last && last.bind === b && last.pipe === pipe) last.count++;
+        else batches.push({ bind: b, pipe, start: n, count: 1 });
       };
       const none = [0, 0, 0, 0];
       let layerIndex = 0;
@@ -349,7 +422,11 @@ export async function createWebGpuRenderer(
         gx0 = gy0 = Infinity;
         gx1 = gy1 = -Infinity;
       };
-      const overlapsText = (x: number, y: number, w: number, h: number) => x < gx1 && x + w > gx0 && y < gy1 && y + h > gy0;
+      // angle: 돌린 사각형은 가운데에서 대각선 절반보다 넉넉한 (w + h) / 2 만큼을 차지하는 것으로 본다
+      const overlapsText = (x: number, y: number, w: number, h: number, angle = 0) => {
+        const mx = angle ? h / 2 : 0, my = angle ? w / 2 : 0;
+        return x - mx < gx1 && x + w + mx > gx0 && y - my < gy1 && y + h + my > gy0;
+      };
       for (const c of frame.cmds) {
         if (c.k === "ripple") {
           if (ripples.length < MAX_RIPPLES * 4) ripples.push(c.x, c.y, c.r, c.strength);
@@ -366,30 +443,29 @@ export async function createWebGpuRenderer(
           continue;
         }
         if (c.k === "rect") {
-          if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
+          if (group.length && overlapsText(c.x, c.y, c.w, c.h, c.angle)) flushText();
           const col = parseColor(c.color);
-          const a = c.alpha === undefined ? col : [col[0], col[1], col[2], col[3] * c.alpha];
-          mark(bind);
-          put(n++, c.x, c.y, c.w, c.h, 0, 0, 0, 0, a, a, 0, 0);
+          mark(bind, c.blend);
+          put(n++, c.x, c.y, c.w, c.h, 0, 0, 0, 0, col, col, 0, 0, c.alpha, c.angle);
         } else if (c.k === "circle") {
           const d = c.r * 2;
           if (group.length && overlapsText(c.x - c.r, c.y - c.r, d, d)) flushText();
           const col = parseColor(c.color);
-          mark(bind);
-          put(n++, c.x - c.r, c.y - c.r, d, d, 0, 0, 0, 0, col, col, 2, c.ring ?? 0);
+          mark(bind, c.blend);
+          put(n++, c.x - c.r, c.y - c.r, d, d, 0, 0, 0, 0, col, col, 2, c.ring ?? 0, c.alpha);
         } else if (c.k === "line") {
           const hw = c.width / 2 + 1; // 끝점 상자 + 반폭 + 1px 여백
           const x = Math.min(c.x, c.x2) - hw, y = Math.min(c.y, c.y2) - hw, w = Math.abs(c.x2 - c.x) + hw * 2, h = Math.abs(c.y2 - c.y) + hw * 2;
           if (group.length && overlapsText(x, y, w, h)) flushText();
           const col = parseColor(c.color);
-          mark(bind);
-          put(n++, x, y, w, h, c.x, c.y, c.x2, c.y2, col, col, 3, c.width / 2);
+          mark(bind, c.blend);
+          put(n++, x, y, w, h, c.x, c.y, c.x2, c.y2, col, col, 3, c.width / 2, c.alpha);
         } else if (c.k === "sprite") {
-          if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
+          if (group.length && overlapsText(c.x, c.y, c.w, c.h, c.angle)) flushText();
           const [ax, ay, w, h] = atlas.rects.get(c.sprite)!;
           const u0 = ax / atlas.W, u1 = (ax + w) / atlas.W, v0 = ay / atlas.H, v1 = (ay + h) / atlas.H;
-          mark(bind);
-          put(n++, c.x, c.y, c.w, c.h, c.flip ? u1 : u0, v0, c.flip ? u0 : u1, v1, none, none, 1, 0);
+          mark(bind, c.blend);
+          put(n++, c.x, c.y, c.w, c.h, c.flip ? u1 : u0, v0, c.flip ? u0 : u1, v1, none, none, 1, "image" in c.sprite && c.sprite.smooth ? 1 : 0, c.alpha, c.angle);
         } else {
           if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
           const k = c.colors.length - 1;
@@ -417,9 +493,10 @@ export async function createWebGpuRenderer(
       const pass = enc.beginRenderPass({
         colorAttachments: [{ view: (postFx?.sceneFor(out.width, out.height) ?? out).createView(), loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
       });
-      pass.setPipeline(pipeline);
       pass.setVertexBuffer(0, vbuf);
+      let pipe: GPURenderPipeline | null = null;
       for (const b of batches) {
+        if (b.pipe !== pipe) pass.setPipeline((pipe = b.pipe));
         pass.setBindGroup(0, b.bind);
         pass.draw(4, b.count, 0, b.start);
       }

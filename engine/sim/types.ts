@@ -32,7 +32,7 @@ export interface Entity {
   collider: Collider;
   color: string;
   sprite?: string; // def.sprites 또는 def.animations 의 이름. 있으면 collider 모양/color 대신 그림을 원래 크기로 그린다 (collider 의 가로 가운데·아래쪽 맞춤)
-  /** 바라보는 방향 -1|1. 없으면 렌더러가 vel.x 로 좌우 반전을 정한다 (animate·patrol 이 갱신) */
+  /** 바라보는 방향 -1|1. 없으면 렌더러가 vel.x 로 좌우 반전을 정한다 (motionState·patrol 이 갱신) */
   facing?: number;
   /** moveAndCollide 가 갱신. 바닥에 서 있으면 true */
   onGround?: boolean;
@@ -227,7 +227,11 @@ export interface ParticleDef {
   gravity?: number; // px/s²
   angle?: number; // 발사 중심 각도(도), 기본 -90(위). spread 와 함께
   spread?: number; // 퍼짐 각도(도), 기본 360
+  blend?: Blend; // 섞는 방식, 기본 normal. add 면 겹칠수록 밝게 (불꽃·빛)
 }
+
+/** 섞는 방식: normal 덮기 (기본), add 더하기 (빛·네온, 겹칠수록 밝다), multiply 곱하기 (그림자·물감, 겹칠수록 어둡다), screen 스크린 (부드러운 빛) */
+export type Blend = "normal" | "add" | "multiply" | "screen";
 
 export interface MusicDef {
   bpm: number;
@@ -334,6 +338,8 @@ export interface ImageDef {
 export interface ImageSpriteDef {
   image: string;
   frame: number[]; // [x, y, w, h] (game.gen.json 을 읽은 타입이 number[] 라 튜플로 좁히지 않는다. 검증기가 4개를 확인)
+  /** true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·고해상도 일러스트). 없으면 픽셀을 선명하게 (도트) */
+  smooth?: boolean;
 }
 
 /** 픽셀아트를 문자열로 정의. 각 문자는 palette 의 색, "." 은 투명. AI가 텍스트로 직접 그릴 수 있다 */
@@ -374,7 +380,7 @@ export interface TileDef {
   slope?: "up" | "down";
   /** 위에서만 밟히는 타일 (moveAndCollide 의 platforms 발판과 같은 규칙: 아래·옆에서는 통과, 위에서 내려오면 윗면에 착지) */
   platform?: boolean;
-  hazard?: boolean; // 닿으면 moveAndCollide 가 hazardEvent 발생
+  hazard?: boolean; // 닿은 엔티티는 touchHazard 시스템이 이벤트로 알린다
   color?: string;
   sprite?: string;
   prefab?: string; // 스폰 마커: 시작 시 이 칸 중앙에 프리팹 스폰, 타일 자체는 빈 칸

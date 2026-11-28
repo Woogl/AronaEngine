@@ -57,8 +57,11 @@
     {"use":"clampToWorld","with":{"tag":"ball","sides":["left","right","top"],"bounce":true,"event":"wall"}},
     {"use":"overlap","with":{"a":"ball","b":"player","event":"paddle"}},
     {"use":"overlap","with":{"a":"ball","b":"brick","event":"brick"}},
-    {"use":"despawnOutside","with":{"tag":"ball","margin":16,"event":"miss"}},
-    {"use":"rules","with":{"ballSpeed":380,"maxSideRatio":0.8,"serveSideRatio":0.4,"serveTicks":45,"serveOffsetY":24}}
+    {"use":"outside","with":{"tag":"ball","margin":16,"destroy":true,"event":"miss"}},
+    {
+      "use": "rules",
+      "with": {"ball":"ball","ballSpeed":380,"maxSideRatio":0.8,"serveSideRatio":0.4,"serveTicks":45,"serveOffsetY":24}
+    }
   ],
   "particles": {
     "shards": {"count":14,"speed":[60,200],"lifespan":0.5,"size":3,"colors":["#ff6f61","#ffa62b","#ffe066","#ffffff"]},

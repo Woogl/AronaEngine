@@ -23,7 +23,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 
 ## 현재
 결정론적 `step(state, input)`(새 State 를 돌려준다), game.json + 항목 폴더 SSOT, 정통 ECS(아키타입 + 열 배열, 명령 버퍼), 타입 있는 컴포넌트와 생성 상수(`C`·`F`·`V`·`E`), 프리팹 상속·부모/자식, 공간 해시 충돌, WebGPU 렌더러, 헤드리스 봇 시뮬레이션, 리플레이·해시, 스프라이트(문자 픽셀아트·벡터 그림), 타일맵, 중력/점프, 카메라, 효과음·BGM(신스·음표 문자열), 키보드·터치·게임패드·마우스 입력, 애니메이션, 파티클, 화면 흔들림, 후처리(블룸·비네트 등), 패럴랙스 배경(`backdrop`), 씬, 저장, 인스펙터 1차, `npm run new`, CI, Pages 배포, 결정론 수학(엔진마다 다른 `Math` 함수·`**` 금지, 각도는 `cosSin`), 터널링 없는 이동·쓸어 보는 겹침·원/사각 정확 판정, 원웨이 타일, 레이캐스트(`raycast`), 겹침 진입/이탈 이벤트, Tiled 맵 가져오기, Node·Chromium·Firefox 해시 일치 CI. 기능 모듈: `inputMove`·`followPointer`·`jump`·`patrol`·`stomp`·`spawner`·`hurt`·`shoot`. 게임 규칙은 각 게임의 `systems.ts`(TypeScript)에 있다.
-샘플: `dodge`, `platformer`, `barrage`, `breakout`, `tinpot`. 바로 플레이: https://woogl.github.io/AronaEngine/
+샘플: `dodge`, `platformer`, `barrage`, `breakout`, `iron-rumble`. 바로 플레이: https://woogl.github.io/AronaEngine/
 
 ---
 
@@ -109,7 +109,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 - 스프라이트 5,000개가 브라우저에서 60fps. CI 는 소프트웨어 WebGPU 라 잴 수 없으므로, 실제 GPU 가 있는 사람 PC 에서 재는 브라우저 렌더 벤치 명령을 이 단계에서 만들고 그 결과로 판단한다 (AI 가 혼자 검증하지 못하는 예외. 잰 기계와 결과를 단계 완료 기록에 남긴다).
   - 측정: RTX 5080 · i7-14700KF · Windows 11 · Edge 158 창 모드 (모니터 59Hz). 수직 동기를 켠 첫 측정은 스프라이트 수와 상관없이 약 57fps 로 모니터가 상한이었다. 그래서 벤치가 수직 동기와 프레임 속도 제한을 끄고 재도록 바꿨고, 판정은 60fps 한 프레임 시간(16.7ms)을 넘긴 프레임 수로 한다 (5초에 3개까지). 결과: 5,000개 평균 1,391fps · 16.7ms 넘긴 프레임 0개 (프레임당 CPU 0.6ms), 20,000개 평균 402fps · 0개 (프레임당 CPU 2.4ms). 통과. 프레임 간격은 브라우저가 프레임을 내보낸 속도라 GPU 가 그리기를 끝낸 때를 직접 재지는 않는다.
 
-**쇼케이스:** [dusk-dash](https://woogl.github.io/AronaEngine/dusk-dash.html): 패럴랙스 배경이 있는 횡스크롤 러너. 주인공은 Aseprite 꼴로 가져온 애니메이션, 먼 배경은 가져온 PNG, 뛰면 카메라가 넓어지고 씬 사이는 wipe 전환.
+**쇼케이스:** [platformer](https://woogl.github.io/AronaEngine/platformer.html) 6스테이지(해 질 녘 사막 질주): 저절로 달리는 횡스크롤 구간. 주인공은 Aseprite 꼴로 가져온 애니메이션, 먼 배경은 가져온 PNG, 뛰면 카메라가 넓어지고 스테이지에 들어갈 때 wipe 전환. (처음엔 따로 만든 러너 Dusk Dash 였고, 샘플을 장르마다 하나로 줄이며 Arona Run 에 합쳤다)
 
 ## M4. UI와 게임 흐름
 **목표:** 메뉴·대화·인벤토리가 있는 "제대로 된 게임"의 껍데기를 만든다. 대사·UI 배치는 JSON 데이터, 분기 조건과 UI 동작은 TypeScript (JSON 에 조건 언어를 두지 않는다).

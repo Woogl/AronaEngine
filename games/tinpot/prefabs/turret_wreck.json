@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"wreck":{},"fuse":{"ticks":120}},
-  "collider": {"w":28,"h":22},
-  "sprite": "turret_wreck"
-}

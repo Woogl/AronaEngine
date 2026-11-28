@@ -4,11 +4,12 @@ import { STRING_REF, VAR_REF } from "./locale.ts";
 import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
+import { BLEND_MODES } from "./draw.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
-import type { RefKind, Ref, Report } from "./params.ts";
+import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
 import { checkSchema, uiSchema, widgetsSchema } from "./schema.ts";
-import type { GameDef, SystemRegistry, WidgetButton } from "./types.ts";
+import type { Blend, GameDef, SystemRegistry, WidgetButton } from "./types.ts";
 
 const PAD_BUTTONS = new Set(
   "A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStickLeft LStickRight LStickUp LStickDown".split(" "),
@@ -51,6 +52,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       const im = Object.hasOwn(def.images ?? {}, sp.image) ? def.images?.[sp.image] : undefined;
       need(!("pixels" in sp) && !("shapes" in sp), `sprites.${name}: image 는 pixels·shapes 와 함께 못 씀`);
       need(!!im, `sprites.${name}.image: 없는 이미지 "${sp.image}" (images/${sp.image}.png)`);
+      need(sp.smooth === undefined || typeof sp.smooth === "boolean", `sprites.${name}.smooth: true·false`);
       const f = sp.frame;
       const ok = Array.isArray(f) && f.length === 4 && f.every(whole) && f[0] >= 0 && f[1] >= 0 && f[2] > 0 && f[3] > 0;
       need(ok, `sprites.${name}.frame: [x, y, w, h] 정수 (w·h 양수)`);
@@ -58,6 +60,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       continue;
     }
     need(!("frame" in sp), `sprites.${name}.frame: image 와 함께만 쓴다`);
+    need(!("smooth" in sp), `sprites.${name}.smooth: image 와 함께만 쓴다 (픽셀아트는 늘 선명하게, 벡터는 늘 매끈하게 그린다)`);
     if ("shapes" in sp) {
       need(!("pixels" in sp) && sp.size?.x > 0 && sp.size?.y > 0 && sp.shapes.length > 0, `sprites.${name}: 벡터 그림은 size(양수)+shapes(1개 이상), pixels 와 함께 못 씀`);
       sp.shapes.forEach((s, i) => {
@@ -204,6 +207,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(p.count > 0 && p.lifespan > 0, `particles.${name}: count/lifespan 양수 필요`);
     need(p.colors?.length > 0, `particles.${name}.colors: 비어 있음`);
     need(p.speed?.length === 2 && p.speed[0] <= p.speed[1], `particles.${name}.speed: [min, max] 필요`);
+    need(p.blend === undefined || BLEND_MODES.includes(p.blend), `particles.${name}.blend: ${BLEND_MODES.join("·")} 중 하나 ("${p.blend}")`);
   }
   for (const [ev, pt] of Object.entries(def.fx ?? {})) need(def.particles?.[pt], `fx.${ev}: 없는 파티클 "${pt}"`);
   // 다국어 글
@@ -264,6 +268,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       need(id === undefined || id === "" || (typeof id === "string" && Object.hasOwn(def.dialogues ?? {}, id)), `prefabs.${name}.components.dialogue.id: dialogues 에 없는 대사 "${id}"`);
     }
     if (comps?.button) buttonRefs(need, `prefabs.${name}.components.button`, comps.button);
+    const blend = comps?.look?.blend;
+    need(blend === undefined || BLEND_MODES.includes(blend as Blend), `prefabs.${name}.components.look.blend: ${BLEND_MODES.join("·")} 중 하나 ("${blend}")`);
     if (!label) continue;
     if (typeof label.text === "string") textRefs(need, `prefabs.${name}.components.label.text`, label.text, def.vars);
     need(label.align === undefined || ["center", "left", "right"].includes(String(label.align)), `prefabs.${name}.components.label.align: center·left·right 중 하나 ("${label.align}")`);
@@ -382,6 +388,29 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
             nd(false, `systems[${n}]: 프리팹 ${pf} 를 move 와 moveAndCollide 가 둘 다 움직인다 (한 엔티티는 둘 중 하나로만)`);
         }
       });
+    // 실행 단계: 같은 엔티티(프리팹)를 다루는 시스템은 조종 → 이동 → 자리 잡기 → 감지 순서로 (params.ts STAGES)
+    const order = Object.keys(STAGES) as Stage[];
+    // 프리팹 children 으로 생기는 엔티티는 엔진이 parent 컴포넌트를 붙인다 (world.ts). 자식이 있는 프리팹은 CHILDREN_TAG 로 고른다
+    const kids = new Set<string>();
+    const addKids = (n: string) => childrenOf(n).forEach((k) => !kids.has(k) && (kids.add(k), addKids(k)));
+    scenePrefabs.forEach(addKids);
+    const staging = [...new Set([...scenePrefabs, ...kids])];
+    const prefabComps = new Map(staging.map((pf) => [pf, [...Object.keys(resolvePrefab(def, pf)?.components ?? {}), ...(kids.has(pf) ? ["parent"] : []), ...(childrenOf(pf).length ? [CHILDREN_TAG] : [])]]));
+    const touches = (tag: unknown) => (tag === undefined ? staging : staging.filter((pf) => prefabComps.get(pf)!.some((c) => tagList(tag).includes(c))));
+    const staged = (d.systems ?? []).flatMap((x, n) => {
+      const sys = Object.hasOwn(systems, x.use) ? systems[x.use] : undefined;
+      return (sys?.stages?.(x.with ?? {}) ?? []).map((u) => ({ n, use: x.use, stage: u.stage, prefabs: touches(u.tag) }));
+    });
+    // 늦게 적힌 시스템마다 첫 어긋남 하나만 알린다
+    const reported = new Set<number>();
+    for (const late of staged)
+      for (const early of staged) {
+        if (early.n >= late.n || order.indexOf(early.stage) <= order.indexOf(late.stage) || reported.has(late.n)) continue;
+        const both = late.prefabs.find((pf) => early.prefabs.includes(pf));
+        if (both === undefined) continue;
+        reported.add(late.n);
+        nd(false, `systems[${late.n}]: ${late.use} 는 systems[${early.n}] ${early.use} 앞에 둔다. 프리팹 ${both} 를 ${late.use} 는 ${late.stage}(${STAGES[late.stage]}), ${early.use} 는 ${early.stage}(${STAGES[early.stage]}) 단계에서 다룬다 (순서 ${order.join(" → ")})`);
+      }
     // overlap 은 event·enterEvent·exitEvent 중 하나 이상
     (d.systems ?? []).forEach((x, n) => {
       if (x.use === "overlap") nd(["event", "enterEvent", "exitEvent"].some((k) => x.with?.[k] !== undefined), `systems[${n}]: overlap 에는 event·enterEvent·exitEvent 중 하나 이상이 필요`);

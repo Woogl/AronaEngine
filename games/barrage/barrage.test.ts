@@ -40,7 +40,7 @@ test("피격: 맞으면 화면의 적 탄이 모두 사라지고, 무적 시간 
 });
 
 test("보스 단계: 피해가 쌓일수록 패턴이 늘어 탄이 많아진다", () => {
-  // 단계 = 보스의 fsm.state (bossPhase 가 피해에 따라 바꾼다)
+  // 단계 = 보스의 fsm.state (phases 모듈이 피해에 따라 바꾼다)
   const phases = ["phase1", "phase2", "phase3"];
   const counts: number[] = phases.map(() => 0);
   const policy: typeof bots.dodger = (s, d) => {

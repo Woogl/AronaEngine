@@ -35,7 +35,7 @@ const stomp = system(
       } else if (!((numCol(ta, "stomper.grace")?.[i] ?? 0) > 0)) ctx.emit(p.hitEvent, ta.ids[i], tb.ids[j]);
     });
   },
-  { components: { stomper: STOMPER } },
+  { components: { stomper: STOMPER }, stages: (p) => [{ stage: "sense", tag: [p.a, p.b] }] },
 );
 
 export const systems: SystemRegistry = { stomp };

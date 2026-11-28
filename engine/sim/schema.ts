@@ -152,6 +152,7 @@ export function gameSchema(registry: SystemRegistry): S {
             obj({
               image: { ...str, description: "가져온 PNG: images/<이름>.png 의 이름" },
               frame: { ...arr(num), description: "PNG 에서 쓸 조각 [x,y,w,h] px (빼면 그림 전체)" },
+              smooth: { ...bool, description: "PNG 조각만: true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·일러스트). 없으면 선명하게 (도트)" },
               pixels: { ...arr(str), description: "픽셀아트: 한 행씩, 문자 = palette 색, '.' 투명" },
               palette: map(str),
               size: { ...vec, description: "벡터 그림 상자 크기 (shapes 좌표계)" },
@@ -206,6 +207,7 @@ export function gameSchema(registry: SystemRegistry): S {
               gravity: num,
               angle: { ...num, description: "발사 중심 각도(도), -90 = 위" },
               spread: { ...num, description: "퍼짐 각도(도), 기본 360" },
+              blend: { enum: ["normal", "add", "multiply", "screen"], description: "섞는 방식, 기본 normal. add 면 겹칠수록 밝게 (불꽃·빛)" },
             },
             ["count", "speed", "lifespan", "colors"],
           ),

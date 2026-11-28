@@ -1,0 +1,414 @@
+{
+  "$schema": "../../schema/game.schema.json",
+  "id": "iron-rumble",
+  "title": "Iron Rumble: Run & Gun",
+  "description": "우주 기지를 습격하는 런앤건. 녹색 병사와 돔 포탑을 뚫고(머리를 밟아도 된다) 끝에서 기다리는 거대 메카를 부숴라. 권총은 누를 때마다 한 발, 주황 상자는 기관총(탄약 150발), 하트는 목숨 +1. 그림: Open Gunner Starter Kit (Master484, opengameart.org/content/open-gunner-starter-kit, CC-BY 3.0 creativecommons.org/licenses/by/3.0) · Explosion Set 1 (Master484, CC0) — 배경 투명화·잘라내기·확대·색 조정해 씀.",
+  "tickRate": 60,
+  "world": {"width":3500,"height":350,"background":"#0e1024"},
+  "view": {"width":480,"height":320},
+  "camera": {"follow":"cam","lookahead":96},
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "up": {"keys":["ArrowUp","w"]},
+    "jump": {"keys":["z"," ","k"],"pad":["A","Start"]},
+    "fire": {"keys":["x","j","Enter"],"pad":["X","B","RT"]}
+  },
+  "vars": {"score":0,"lives":3,"bossDmg":0,"best":0,"ammo":0},
+  "save": {"vars":["best"]},
+  "startScene": "title",
+  "backdrop": {
+    "sky": ["#0a0c1e","#1c2244","#2e2a52"],
+    "layers": [
+      {"sprite":"bg_far","y":40,"parallax":0.15},
+      {"sprite":"bg_mid","y":160,"parallax":0.45,"fillBelow":"#203a32"}
+    ]
+  },
+  "bgm": "march",
+  "music": {
+    "title": {
+      "bpm": 96,
+      "stepsPerBeat": 4,
+      "voices": [
+        {
+          "wave": "triangle",
+          "volume": 0.1,
+          "notes": "A4 _ _ _ D5 _ _ _ F5 _ _ E5 D5 _ _ _ C5 _ _ _ F5 _ _ _ A5 _ _ G5 F5 _ E5 _ D5 _ _ _ F5 _ A5 _ D6 _ _ _ C6 _ A5 _ A#5 _ _ _ A5 _ _ _ G5 _ _ _ A5 _ _ _"
+        },
+        {
+          "wave": "triangle",
+          "volume": 0.13,
+          "notes": "D2 _ _ _ _ _ _ _ A1 _ _ _ _ _ _ _ F2 _ _ _ _ _ _ _ C2 _ _ _ _ _ _ _ D2 _ _ _ _ _ _ _ F2 _ _ _ _ _ _ _ A#1 _ _ _ _ _ _ _ A1 _ _ _ _ _ _ _"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.12,
+          "notes": "C2 - - - - - - - C2 - - - - - C2 - C2 - - - - - - - C2 - - - - - C2 - C2 - - - - - - - C2 - - - - - C2 - C2 - - - - - - - C2 - - - - - C2 -"
+        }
+      ]
+    },
+    "march": {
+      "bpm": 148,
+      "stepsPerBeat": 4,
+      "voices": [
+        {
+          "wave": "square",
+          "volume": 0.035,
+          "notes": "D5 _ _ F5 _ G5 _ A5 _ _ _ G5 F5 _ D5 _ C5 _ _ D5 _ F5 _ G5 _ _ _ F5 _ D5 C5 _ D5 _ _ F5 _ G5 _ A5 _ C6 _ A5 G5 _ F5 _ G5 _ _ _ A5 _ _ _ E5 _ _ _ C#5 _ _ _ A5 _ A5 _ G5 _ A5 _ C6 _ A5 _ G5 F5 _ _ G5 _ G5 _ F5 _ G5 _ A#5 _ G5 _ F5 E5 _ _ F5 _ _ A5 _ D6 _ C6 _ A5 _ G5 _ F5 E5 _ D5 _ _ _ _ _ _ _ A4 _ C#5 _ E5 _ _ _"
+        },
+        {
+          "wave": "sawtooth",
+          "volume": 0.05,
+          "notes": "D2 - D3 - D2 D2 - D3 D2 - D3 - A2 - D3 - C2 - C3 - C2 C2 - C3 C2 - C3 - G2 - C3 - D2 - D3 - D2 D2 - D3 D2 - D3 - A2 - D3 - A2 - A3 - A2 A2 - A3 A2 - A3 - E2 - A3 - F2 - F3 - F2 F2 - F3 F2 - F3 - C2 - F3 - G2 - G3 - G2 G2 - G3 G2 - G3 - D2 - G3 - A#1 - A#2 - A#1 A#1 - A#2 A#1 - A#2 - F2 - A#2 - A2 - A3 - A2 A2 - A3 A2 - A3 - E2 - A3 -"
+        },
+        {
+          "wave": "triangle",
+          "volume": 0.06,
+          "notes": "- - F4 - - - A4 - - - F4 - - A4 - - - - E4 - - - G4 - - - E4 - - G4 - - - - F4 - - - A4 - - - F4 - - A4 - - - - C#4 - - - E4 - - - C#4 - - E4 - - - - A4 - - - C5 - - - A4 - - C5 - - - - A#4 - - - D5 - - - A#4 - - D5 - - - - D4 - - - F4 - - - D4 - - F4 - - - - C#4 - - - E4 - - - C#4 - - E4 - -"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.16,
+          "notes": "C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - -"
+        },
+        {
+          "wave": "square",
+          "volume": 0.008,
+          "notes": "- - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6"
+        }
+      ]
+    }
+  },
+  "animations": {
+    "hero_idle": {"frames":["hero"],"frameMs":1000},
+    "hero_run": {
+      "frames": ["hero_run1","hero_run2","hero_run3","hero_run4","hero_run5","hero_run6","hero_run7","hero_run8"],
+      "frameMs": 70
+    },
+    "hero_air": {"frames":["hero_jump"],"frameMs":1000},
+    "grunt_walk": {"frames":["grunt1","grunt2","grunt3","grunt4","grunt5","grunt6","grunt7","grunt8"],"frameMs":90},
+    "turret_idle": {"frames":["turret","turret","turret","turret","turret","turret_fire"],"frameMs":160},
+    "boom_burst": {"frames":["boom1","boom2","boom3","boom4","boom5","boom6","boom7"],"frameMs":60,"loop":false},
+    "grunt_die": {"frames":["grunt_hit"],"frameMs":1000},
+    "shot_fly": {"frames":["muzzle1","muzzle2","tracer"],"frameMs":33,"loop":false},
+    "boss_idle": {"frames":["boss1","boss1","boss2"],"frameMs":300},
+    "hero_drop": {"frames":["hero_jump"],"frameMs":1000},
+    "boom_burst_big": {
+      "frames": ["boom1_big","boom2_big","boom3_big","boom4_big","boom5_big","boom6_big","boom7_big"],
+      "frameMs": 70,
+      "loop": false
+    }
+  },
+  "components": {
+    "player": {},
+    "cam": {},
+    "enemy": {},
+    "walker": {},
+    "gunner": {},
+    "turret": {},
+    "boss": {},
+    "shot": {},
+    "bullet": {},
+    "heavy": {},
+    "medkit": {},
+    "health": {"hp":1},
+    "gun": {"ammo":0},
+    "wreck": {},
+    "bosswreck": {},
+    "fuse": {"ticks":0},
+    "bossgun": {},
+    "cannon": {},
+    "gatling": {},
+    "grenade": {},
+    "explosion": {},
+    "kick": {"ticks":0}
+  },
+  "initial": [],
+  "tilemap": {
+    "tileSize": 50,
+    "legend": {
+      "#": {"solid":true,"sprite":"sand"},
+      "%": {"solid":true,"sprite":"rock"},
+      "=": {"solid":true,"sprite":"crate"},
+      "X": {"solid":true,"sprite":"plate"},
+      "P": {"prefab":"player"},
+      "g": {"prefab":"grunt"},
+      "t": {"prefab":"turret"},
+      "B": {"prefab":"boss"},
+      "H": {"prefab":"heavy"},
+      "+": {"prefab":"medkit"},
+      "S": {"prefab":"hatch"}
+    },
+    "rows": [
+      "                                                                     X",
+      "                                                                     X",
+      "             H                                                   B   X",
+      "            ===                 g t                        S         X",
+      "  P    g  =g       =  t    g  ##### H g  +  g  t  =  g   + X         X",
+      "######################################################################",
+      "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%"
+    ]
+  },
+  "systems": [
+    {"use":"inputMove","with":{"tag":"player","speed":170,"axes":"x","accel":1500,"decel":2200,"airControl":0.65}},
+    {"use":"jump","with":{"tag":"player","jump":560,"jumpCut":0.45,"jumpEvent":"jump"}},
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "player",
+        "shot": "shot",
+        "speed": 520,
+        "action": "fire",
+        "aim": "facing",
+        "upAction": "up",
+        "muzzle": 14,
+        "everyTicks": 4,
+        "count": 1,
+        "spread": 0,
+        "onlyIf": "gun.ammo",
+        "fireEvent": "burst"
+      }
+    },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "player",
+        "shot": "shot",
+        "speed": 520,
+        "action": "fire",
+        "aim": "facing",
+        "upAction": "up",
+        "muzzle": 14,
+        "everyTicks": 8,
+        "skipIf": "gun.ammo",
+        "fireEvent": "fire",
+        "trigger": "press"
+      }
+    },
+    {"use":"spawner"},
+    {"use":"patrol","with":{"tag":"walker","speed":40}},
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "gunner",
+        "shot": "grenade",
+        "speed": 480,
+        "aimAt": "player",
+        "lift": 45,
+        "reach": 280,
+        "lineOfSight": true,
+        "muzzle": 10,
+        "everyTicks": 120,
+        "lob": 900
+      }
+    },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "turret",
+        "shot": "shell",
+        "speed": 210,
+        "aimAt": "player",
+        "reach": 340,
+        "lineOfSight": true,
+        "muzzle": 16,
+        "everyTicks": 110
+      }
+    },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "cannon",
+        "shot": "bullet_big",
+        "count": 3,
+        "everyTicks": 70,
+        "speed": 170,
+        "spread": 30,
+        "aimAt": "player",
+        "reach": 360
+      }
+    },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "gatling",
+        "shot": "bullet",
+        "count": 10,
+        "everyTicks": 55,
+        "speed": 110,
+        "turn": 9,
+        "aimAt": "player",
+        "reach": 360,
+        "states": ["phase2","phase3"],
+        "spread": 360
+      }
+    },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "cannon",
+        "shot": "bullet_big",
+        "count": 5,
+        "everyTicks": 60,
+        "speed": 200,
+        "spread": 50,
+        "jitter": 6,
+        "aimAt": "player",
+        "reach": 360,
+        "states": ["phase3"]
+      }
+    },
+    {"use":"gravity","with":{"tag":["player","enemy","wreck"],"g":1500,"maxFall":760}},
+    {"use":"gravity","with":{"tag":"grenade","g":900,"maxFall":600}},
+    {"use":"moveAndCollide","with":{"tag":"player","landEvent":"land"}},
+    {"use":"moveAndCollide","with":{"tag":["enemy","wreck"]}},
+    {"use":"moveAndCollide","with":{"tag":"grenade"}},
+    {"use":"move","with":{"tag":["shot","bullet"]}},
+    {"use":"followParent"},
+    {"use":"motionState","with":{"tag":"player","minSpeed":20}},
+    {
+      "use": "animate",
+      "with": {
+        "tag": "player",
+        "state": "motion.state",
+        "pictures": {"idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_drop"}
+      }
+    },
+    {
+      "use": "pose",
+      "with": {
+        "tag": "player",
+        "upAction": "up",
+        "shoot": "hero",
+        "up": "hero_up",
+        "upShoot": "hero_up",
+        "runUp": "hero_up",
+        "kickTicks": 6,
+        "runSpeed": 20
+      }
+    },
+    {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hit","bounce":380}},
+    {"use":"overlap","with":{"a":"shot","b":"enemy","event":"strike"}},
+    {"use":"overlap","with":{"a":"player","b":"bullet","event":"hit"}},
+    {"use":"overlap","with":{"a":"player","b":"explosion","event":"hit"}},
+    {"use":"hurt","with":{"on":"hit","invulnTicks":100,"knockback":320,"event":"hurt"}},
+    {"use":"overlap","with":{"a":"player","b":"heavy","event":"powerup"}},
+    {"use":"overlap","with":{"a":"player","b":"medkit","event":"heal"}},
+    {"use":"countdown","with":{"tag":"wreck","field":"fuse.ticks","destroyAtZero":true}},
+    {"use":"countdown","with":{"tag":"bosswreck","field":"fuse.ticks","destroyAtZero":true,"event":"bossdown"}},
+    {"use":"countdown","with":{"tag":"grenade","field":"fuse.ticks","destroyAtZero":true,"event":"blast"}},
+    {
+      "use": "rules",
+      "with": {
+        "boom": "boom",
+        "killEvent": "kill",
+        "bossBoom": "boom_big",
+        "stompDamage": 5,
+        "killScore": 100,
+        "bossScore": 5000,
+        "hitBlinkTicks": 6,
+        "maxLives": 5,
+        "corpse": "grunt_corpse",
+        "turretWreck": "turret_wreck",
+        "bossWreck": "boss_wreck",
+        "scrap": ["scrap_bolt","scrap_plate","scrap_gear"],
+        "scrapCount": 5,
+        "scrapSpeed": 160,
+        "knockback": 120,
+        "fadeTicks": 40,
+        "chainEveryTicks": 9,
+        "downEvent": "down",
+        "chainEvent": "chain",
+        "explosion": "explosion",
+        "heavyAmmo": 150,
+        "knockbackLift": 1.6,
+        "explosionRise": 8
+      }
+    },
+    {
+      "use": "phases",
+      "with": {"tag":"boss","field":"health.hp","falling":true,"states":["phase1","phase2","phase3"],"at":[35,15]}
+    },
+    {"use":"gunPhase","with":{"guns":"bossgun"}},
+    {"use":"countdown","with":{"field":["blink.ticks","kick.ticks"]}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
+    {"use":"outside","with":{"tag":"bullet","margin":16,"destroy":true}},
+    {"use":"outside","with":{"tag":"shot","margin":16,"bounds":"view","destroy":true}}
+  ],
+  "particles": {
+    "spark": {"count":5,"speed":[40,140],"lifespan":0.2,"size":2,"colors":["#ffe066","#ffffff"]},
+    "blast": {
+      "count": 26,
+      "speed": [60,240],
+      "lifespan": 0.6,
+      "size": 4,
+      "colors": ["#ff3b3b","#f4a259","#ffd23f","#6b6b6b"],
+      "gravity": 300
+    },
+    "dust": {"count":6,"speed":[30,90],"lifespan":0.3,"size":3,"colors":["#f3c677","#ffe0a3"],"angle":90,"spread":170},
+    "ouch": {"count":18,"speed":[80,220],"lifespan":0.5,"size":3,"colors":["#e4572e","#ffffff"],"gravity":300},
+    "glow": {
+      "count": 16,
+      "speed": [40,140],
+      "lifespan": 0.6,
+      "size": 3,
+      "colors": ["#8ecae6","#ffffff","#3a86ff"],
+      "angle": -90,
+      "spread": 160
+    },
+    "chip": {
+      "count": 8,
+      "speed": [40,140],
+      "lifespan": 0.35,
+      "size": 2,
+      "colors": ["#a9b8c6","#fff3c4","#f4a259"],
+      "gravity": 300
+    }
+  },
+  "fx": {
+    "strike": "spark",
+    "kill": "blast",
+    "stomp": "blast",
+    "land": "dust",
+    "jump": "dust",
+    "hurt": "ouch",
+    "powerup": "glow",
+    "heal": "glow",
+    "down": "chip",
+    "chain": "blast",
+    "blast": "blast"
+  },
+  "shake": {"kill":3,"stomp":3,"hurt":6,"land":1,"chain":4,"down":1.5,"blast":5},
+  "sounds": {
+    "shoot": {"wave":"square","freq":900,"freqEnd":300,"duration":0.06,"volume":0.06},
+    "clank": {"wave":"triangle","freq":2200,"freqEnd":1600,"duration":0.025,"volume":0.05},
+    "boom": {"wave":"sawtooth","freq":180,"freqEnd":30,"duration":0.35,"volume":0.18},
+    "hurt": {"wave":"square","freq":520,"freqEnd":110,"duration":0.28,"volume":0.14},
+    "jump": {"wave":"triangle","freq":260,"freqEnd":520,"duration":0.09,"volume":0.1},
+    "power": {"wave":"triangle","freq":440,"freqEnd":1320,"duration":0.3,"volume":0.18},
+    "start": {"wave":"square","freq":196,"freqEnd":784,"duration":0.45,"volume":0.1},
+    "thud": {"wave":"triangle","freq":160,"freqEnd":70,"duration":0.18,"volume":0.16},
+    "mg": {"wave":"square","freq":700,"freqEnd":220,"duration":0.04,"volume":0.05}
+  },
+  "sfx": {
+    "fire": "shoot",
+    "strike": "clank",
+    "kill": "boom",
+    "stomp": "boom",
+    "hurt": "hurt",
+    "jump": "jump",
+    "powerup": "power",
+    "heal": "power",
+    "scene": "start",
+    "down": "thud",
+    "chain": "boom",
+    "blast": "boom",
+    "burst": "mg"
+  },
+  "hud": [
+    {"icon":"dogtag","repeat":"lives","x":12,"y":28,"size":18},
+    {"text":"MG {ammo}","x":12,"y":54,"size":13,"color":"#8ecae6"},
+    {"text":"{score}","x":240,"y":30,"align":"center","size":20},
+    {"text":"MECH {bossDmg}/50","x":468,"y":28,"align":"right","size":13,"color":"#ffb347"}
+  ]
+}

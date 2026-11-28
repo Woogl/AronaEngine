@@ -9,7 +9,7 @@ import { emits, num, ref, system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
 import { createState, parseInput, sceneDef, step, hashState } from "./world.ts";
-import type { GameDef } from "./types.ts";
+import type { GameDef, ParticleDef, SpriteDef } from "./types.ts";
 
 // 테스트 전용 게임 시스템 (게임 규칙은 게임마다 TS 로 쓴다)
 const systems = {
@@ -32,8 +32,11 @@ const systems = {
     if (ctx.pressed.has("right")) ctx.game.vars.pressed += 1;
     if (ctx.released.has("right")) ctx.game.vars.released += 1;
   }),
-  walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50", (ctx, p) => {
-    for (const t of ctx.tables(p.tag)) for (let r = 0; r < t.ids.length; r++) core(t).vx[r] = ctx.input.has("right") ? 50 : 0;
+  walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50·fsm 상태 run, 아니면 0·idle", (ctx, p) => {
+    for (const t of ctx.tables(p.tag)) for (let r = 0; r < t.ids.length; r++) {
+      core(t).vx[r] = ctx.input.has("right") ? 50 : 0;
+      ctx.setFsm(t.ids[r], ctx.input.has("right") ? "run" : "idle");
+    }
   }),
   toPointer: system(
     { tag: ref("component") },
@@ -70,7 +73,7 @@ const base = (): GameDef => ({
     { use: "toPointer", with: { tag: "hero" } },
     { use: "walk", with: { tag: "hero" } },
     { use: "move" },
-    { use: "animate", with: { tag: "hero", idle: "a", run: "run" } },
+    { use: "animate", with: { tag: "hero", state: "fsm.state", pictures: { idle: "a", run: "run" } } },
     { use: "scoreTick" },
     { use: "winAt", with: { var: "score", gte: 3 } },
   ],
@@ -110,13 +113,16 @@ test("검증: PNG 조각 그림은 있는 이미지의 안쪽 frame 정수 4개"
   const d = base();
   d.images = { sheet: { src: "data:image/png;base64,AAAA", width: 32, height: 16 } };
   d.sprites!.ok = { image: "sheet", frame: [16, 0, 16, 16] };
+  d.sprites!.soft = { image: "sheet", frame: [0, 0, 16, 16], smooth: true };
   assert.deepEqual(validateDef(d, systems), []);
   d.sprites!.out = { image: "sheet", frame: [24, 0, 16, 16] };
+  d.sprites!.typo = JSON.parse('{ "image": "sheet", "frame": [0, 0, 16, 16], "smooth": "false" }') as SpriteDef; // 글자 "false" 는 참으로 읽힌다 (손으로 쓴 JSON)
   d.sprites!.zero = { image: "sheet", frame: [0, 0, 0, 16] };
   d.sprites!.half = { image: "sheet", frame: [0.5, 0, 8, 8] };
   d.sprites!.none = { image: "nope", frame: [0, 0, 8, 8] };
   d.images.bad = { src: "http://example.com/a.png", width: 8, height: 8 };
   d.sprites!.stray = Object.assign({ pixels: ["a"], palette: { a: "#fff" } }, { frame: [0, 0, 8, 8] }); // image 없는 frame
+  d.sprites!.crisp = Object.assign({ pixels: ["a"], palette: { a: "#fff" } }, { smooth: true }); // 픽셀아트는 늘 선명
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /sprites\.out\.frame: 이미지 "sheet" \(32×16\) 밖으로 나간다/);
   assert.match(errs, /sprites\.zero\.frame: \[x, y, w, h\] 정수/);
@@ -124,6 +130,21 @@ test("검증: PNG 조각 그림은 있는 이미지의 안쪽 frame 정수 4개"
   assert.match(errs, /sprites\.none\.image: 없는 이미지 "nope"/);
   assert.match(errs, /images\.bad: 조립이/);
   assert.match(errs, /sprites\.stray\.frame: image 와 함께만 쓴다/);
+  assert.match(errs, /sprites\.crisp\.smooth: image 와 함께만 쓴다/);
+  assert.doesNotMatch(errs, /sprites\.soft/);
+  assert.match(errs, /sprites\.typo\.smooth: true·false/);
+});
+
+test("검증기: look.blend·파티클 blend 는 normal·add·multiply·screen 중 하나", () => {
+  const d = base();
+  d.prefabs.glow = { components: { look: { blend: "add" } } };
+  assert.deepEqual(validateDef(d, systems), []);
+  d.prefabs.bad = { components: { look: { blend: "lighten" } } };
+  d.particles = { spark: { count: 1, speed: [1, 2], lifespan: 1, colors: ["#fff"], blend: "add" }, haze: JSON.parse('{ "count": 1, "speed": [1, 2], "lifespan": 1, "colors": ["#fff"], "blend": "lighten" }') as ParticleDef };
+  const errs = validateDef(d, systems).join("\n");
+  assert.match(errs, /prefabs\.bad\.components\.look\.blend: normal·add·multiply·screen 중 하나 \("lighten"\)/);
+  assert.match(errs, /particles\.haze\.blend: normal·add·multiply·screen 중 하나 \("lighten"\)/);
+  assert.doesNotMatch(errs, /particles\.spark/);
 });
 
 test("검증: circle collider 는 w = h (extends 로 합친 값으로)", () => {
@@ -140,9 +161,9 @@ test("검증: circle collider 는 w = h (extends 로 합친 값으로)", () => {
 test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", () => {
   const d = base();
   d.systems = [
-    { use: "despawnOutside", with: { tagg: "hero" } }, // 오타 + 필수 누락
+    { use: "outside", with: { tagg: "hero" } }, // 오타 + 필수 누락
     { use: "move", with: { tag: 3 } }, // 타입
-    { use: "animate", with: { tag: "hero", idle: "nope" } }, // 없는 스프라이트
+    { use: "animate", with: { tag: "hero", state: "fsm.state", pictures: { idle: "nope" } } }, // 없는 스프라이트
     { use: "winAt", with: { var: "scor", gte: 1 } },
     { use: "mark", with: { event: "boom", field: "hero.x" } },
     { use: "sceneChange", with: { action: ["start", "jmp"], scene: "play" } },
@@ -150,9 +171,9 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   ];
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /systems\[0\]\.with\.tag: 필수 파라미터/);
-  assert.match(errs, /systems\[0\]\.with\.tagg: 모르는 파라미터 \(가능: tag, margin, bounds, event\)/);
+  assert.match(errs, /systems\[0\]\.with\.tagg: 모르는 파라미터 \(가능: tag, sides, margin, bounds, event, destroy\)/);
   assert.match(errs, /systems\[1\]\.with\.tag: component 또는 component\[\] 이어야 함/);
-  assert.match(errs, /systems\[2\]\.with\.idle: 없는 스프라이트\/애니메이션 "nope"/);
+  assert.match(errs, /systems\[2\]\.with\.pictures\.idle: 없는 스프라이트\/애니메이션 "nope"/);
   assert.match(errs, /systems\[3\]\.with\.var: vars 에 없는 변수 "scor"/);
   assert.match(errs, /systems\[4\]\.with\.field: 없는 컴포넌트 필드.*"hero\.x"/);
   assert.match(errs, /systems\[4\]\.with\.event: "boom" 를 발생시키는 시스템이 없음/);
@@ -160,12 +181,12 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   assert.match(errs, /systems\[6\]\.with\.orphan: .* 중 하나여야 함 \(실제 "c"\)/);
 });
 
-test("시스템 파라미터 기본값이 run 에 채워진다 (despawnOutside margin=32)", () => {
+test("시스템 파라미터 기본값이 run 에 채워진다 (outside margin=32)", () => {
   const d = base();
   delete d.scenes;
   delete d.startScene;
   d.initial = [{ prefab: "hero", pos: { x: -31, y: 50 } }];
-  d.systems = [{ use: "despawnOutside", with: { tag: "hero" } }];
+  d.systems = [{ use: "outside", with: { tag: "hero", destroy: true } }];
   let s = step(d, systems, createState(d, 1), []);
   assert.equal(entities(s).length, 1);
   d.systems[0].with!.margin = 10; // 정의를 제자리에서 고쳐도 다음 스텝에 반영된다
@@ -263,7 +284,7 @@ test("ctx.events: 고른 종류만 난 순서대로, spawn at: 그 엔티티 자
   assert.throws(() => step(d, late, createState(d, 1), []), /at 엔티티 .* 가 없다/, "지운 뒤 at 은 조용히 엉뚱한 자리에 만들지 않는다");
 });
 
-test("despawnOutside bounds: view 면 카메라 화면(state.camera) 밖에서 지운다", () => {
+test("outside bounds: view 면 카메라 화면(state.camera) 밖에서 지운다", () => {
   const d = base();
   delete d.scenes;
   delete d.startScene;
@@ -275,11 +296,11 @@ test("despawnOutside bounds: view 면 카메라 화면(state.camera) 밖에서 �
   d.camera = { follow: "cam" };
   // 카메라는 x 500 중심 → 화면 [400, 600]. 380·620 은 margin 10 밖, 405·595 는 안
   d.initial = [{ prefab: "cam", pos: { x: 500, y: 50 } }, ...[380, 405, 595, 620].map((x) => ({ prefab: "rock", pos: { x, y: 50 } }))];
-  d.systems = [{ use: "despawnOutside", with: { tag: "rock", margin: 10, bounds: "view" } }];
+  d.systems = [{ use: "outside", with: { tag: "rock", margin: 10, bounds: "view", destroy: true } }];
   assert.deepEqual(validateDef(d, systems), []);
   const s = step(d, systems, createState(d, 1), []);
   assert.deepEqual(entities(s).filter((e) => "rock" in e.components).map((e) => e.pos.x), [405, 595]);
-  d.systems = [{ use: "despawnOutside", with: { tag: "rock", margin: 10 } }];
+  d.systems = [{ use: "outside", with: { tag: "rock", margin: 10, destroy: true } }];
   assert.equal(entities(step(d, systems, createState(d, 1), [])).length, 5, "기본(world)은 월드 안이면 남긴다");
 });
 
@@ -374,7 +395,7 @@ test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 �
   s = step(d, systems, s, ["right"]);
   const e = entities(s)[0];
   assert.equal(e.sprite, "run");
-  assert.equal(e.facing, 1);
+  assert.equal(e.components.fsm.state, "run");
   const start = Number(e.animStart);
   // 프레임당 200ms, tickRate 10 → 2틱마다 다음 프레임
   assert.equal(currentSprite(d, "run", start, start), d.sprites!.a);
@@ -490,7 +511,7 @@ test("카메라 줌: camera.zoom 변수 값으로 부드럽게 다가가고, 보
   d.prefabs.rock = { components: { rock: {} }, collider: { w: 2, h: 2 } };
   d.initial.push(...[440, 460, 540, 560].map((x) => ({ prefab: "rock", pos: { x, y: 50 } })));
   d.systems = [
-    { use: "despawnOutside", with: { tag: "rock", margin: 0, bounds: "view" } },
+    { use: "outside", with: { tag: "rock", margin: 0, bounds: "view", destroy: true } },
     { use: "toPointer", with: { tag: "hero" } },
     { use: "zoomOut", with: {} },
   ];

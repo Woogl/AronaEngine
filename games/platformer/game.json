@@ -2,7 +2,7 @@
   "$schema": "../../schema/game.schema.json",
   "id": "platformer",
   "title": "Arona Run",
-  "description": "슬라임을 밟고 코인을 모으며 두 스테이지를 달려 깃발까지! 목숨 3개, 스테이지마다 90초.",
+  "description": "슬라임을 밟고 코인을 모으며 여섯 스테이지를 달려 깃발까지! 마지막은 해 질 녘 사막을 멈추지 않고 내달리는 질주 스테이지. 목숨 3개, 스테이지마다 90초.",
   "tickRate": 60,
   "world": {"width":1920,"height":320,"background":"#a9e4ff"},
   "view": {"width":480,"height":320},
@@ -15,7 +15,7 @@
     "pause": {"keys":["Escape","p"],"pad":["Start"]},
     "tap": {"keys":[],"mouse":["left"]}
   },
-  "vars": {"coins":0,"time":90,"best":0,"lives":3,"checkX":0,"checkY":0,"lang":0},
+  "vars": {"coins":0,"time":90,"best":0,"lives":3,"checkX":0,"checkY":0,"lang":0,"dist":0,"goal":235,"camZoom":1},
   "save": {"vars":["best"]},
   "locale": {
     "langs": ["ko","en"],
@@ -44,6 +44,22 @@
   },
   "bgm": "level",
   "music": {
+    "dash": {
+      "bpm": 168,
+      "voices": [
+        {
+          "wave": "square",
+          "volume": 0.035,
+          "notes": "A4 - C5 - E5 D5 C5 - A4 - G4 - A4 - - - C5 - E5 - G5 E5 D5 - C5 - D5 - E5 - - - A4 - C5 - E5 D5 C5 - A4 - G4 - E4 - - - F4 - A4 - C5 A4 G4 - E4 - G4 - A4 - - -"
+        },
+        {
+          "wave": "triangle",
+          "volume": 0.13,
+          "notes": "A2 - A2 A2 - A2 E3 - A2 - A2 A2 - A2 G2 - C3 - C3 C3 - C3 G2 - C3 - C3 C3 - C3 E3 - A2 - A2 A2 - A2 E3 - A2 - A2 A2 - A2 G2 - F2 - F2 F2 - F2 C3 - E2 - E2 E2 - E2 A2 -"
+        },
+        {"wave":"sine","volume":0.05,"notes":"- - E4 - - - E4 - - - E4 - - - E4 -"}
+      ]
+    },
     "title": {
       "bpm": 100,
       "voices": [
@@ -77,9 +93,6 @@
     }
   },
   "animations": {
-    "hero_idle": {"frames":["hero","hero","hero","hero","hero","hero","hero_blink"],"frameMs":250},
-    "hero_run": {"frames":["hero_run1","hero","hero_run2","hero"],"frameMs":71},
-    "hero_air": {"frames":["hero_jump"],"frameMs":1000},
     "slime_walk": {"frames":["slime1","slime2"],"frameMs":250},
     "coin_spin": {"frames":["coin","coin","coin","coin_thin","coin_edge","coin_thin"],"frameMs":125},
     "flag_wave": {"frames":["flag1","flag2"],"frameMs":250}
@@ -207,15 +220,19 @@
     {"use":"patrol","with":{"tag":"enemy","speed":45}},
     {"use":"gravity","with":{"tag":["player","enemy"],"g":1500,"maxFall":760}},
     {"use":"gravity","with":{"tag":"ghost","g":1500}},
-    {
-      "use": "moveAndCollide",
-      "with": {"tag":"player","platforms":"platform","hazardEvent":"spiked","fallEvent":"fell","landEvent":"land"}
-    },
+    {"use":"moveAndCollide","with":{"tag":"player","platforms":"platform","landEvent":"land"}},
+    {"use":"touchHazard","with":{"tag":"player","event":"spiked"}},
+    {"use":"outside","with":{"tag":"player","sides":["bottom"],"margin":14,"event":"fell"}},
     {"use":"moveAndCollide","with":{"tag":"enemy"}},
     {"use":"move","with":{"tag":"ghost"}},
+    {"use":"motionState","with":{"tag":"player","minSpeed":20}},
     {
       "use": "animate",
-      "with": {"tag":"player","idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_air","minSpeed":20}
+      "with": {
+        "tag": "player",
+        "state": "motion.state",
+        "pictures": {"idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_air"}
+      }
     },
     {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hurt","bounce":420}},
     {"use":"overlap","with":{"a":"player","b":"coin","event":"pickup"}},
@@ -227,7 +244,7 @@
     },
     {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
-    {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"respawn"}},
+    {"use":"outside","with":{"tag":"ghost","margin":48,"destroy":true,"event":"respawn"}},
     {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}},
     {"use":"scenePush","with":{"scene":"pause","action":"pause"}}
   ],

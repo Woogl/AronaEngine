@@ -3,20 +3,24 @@
 import { viewSize } from "./camera.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
 import { renderText } from "./locale.ts";
+import { cosSin } from "./math.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { sceneDef } from "./world.ts";
-import type { AnimDef, BackdropDef, GameDef, HudItem, ImageSpriteDef, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
+import type { AnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
 
-/** 그리기 명령. 좌표는 화면 px (world 층은 카메라가 이미 빠진 값) */
+/** 섞는 방식 이름들 (Blend, 검증기·렌더러가 쓴다) */
+export const BLEND_MODES: readonly Blend[] = ["normal", "add", "multiply", "screen"];
+
+/** 그리기 명령. 좌표는 화면 px (world 층은 카메라가 이미 빠진 값). alpha: 투명도 0..1 (없으면 1), angle: 상자 가운데를 기준으로 돌리는 각도 (도, 시계 방향, 없으면 0), blend: 섞는 방식 (없으면 normal) */
 export type DrawCmd =
-  | { k: "rect"; x: number; y: number; w: number; h: number; color: string; alpha?: number }
-  | { k: "circle"; x: number; y: number; r: number; color: string; ring?: number } // ring: 고리 굵기 (없으면 채움)
-  | { k: "line"; x: number; y: number; x2: number; y2: number; width: number; color: string }
-  | { k: "sprite"; sprite: PixelSpriteDef | ImageSpriteDef; x: number; y: number; w: number; h: number; flip?: boolean }
+  | { k: "rect"; x: number; y: number; w: number; h: number; color: string; alpha?: number; angle?: number; blend?: Blend }
+  | { k: "circle"; x: number; y: number; r: number; color: string; ring?: number; alpha?: number; blend?: Blend } // ring: 고리 굵기 (없으면 채움)
+  | { k: "line"; x: number; y: number; x2: number; y2: number; width: number; color: string; alpha?: number; blend?: Blend }
+  | { k: "sprite"; sprite: PixelSpriteDef | ImageSpriteDef; x: number; y: number; w: number; h: number; flip?: boolean; alpha?: number; angle?: number; blend?: Blend }
   /** 후처리 파문 (그리지 않고 post 가 화면을 일그러뜨린다). r: 지금 반지름 px, strength: 세기 px */
   | { k: "ripple"; x: number; y: number; r: number; strength: number }
   | { k: "vgradient"; x: number; y: number; w: number; h: number; colors: string[] }
-  | { k: "text"; text: string; x: number; y: number; size: number; color: string; align: "left" | "center"; shadow: boolean };
+  | { k: "text"; text: string; x: number; y: number; size: number; color: string; align: "left" | "center"; shadow: boolean; alpha?: number };
 
 /** 한 프레임. 명령은 순서대로 그린다 (뒤가 위) */
 export interface Frame {
@@ -57,22 +61,46 @@ export function spriteSize(sp: SpriteDef): Vec {
   return "shapes" in sp ? sp.size : { x: sp.pixels[0].length, y: sp.pixels.length };
 }
 
-/** 그림을 (x,y,w,h) 상자에 그리는 명령. 픽셀아트·PNG 조각은 sprite 하나, 벡터는 선·원으로 펼친다 (flip: 좌우 반전) */
-export function pictureCmds(out: DrawCmd[], sp: SpriteDef, x: number, y: number, w: number, h: number, flip = false) {
-  if (!("shapes" in sp)) return void out.push({ k: "sprite", sprite: sp, x, y, w, h, flip });
+/** 엔티티의 look 을 그리기에 쓰는 꼴로: (px, py) 를 중심으로 angle 도 돌리고 alpha 로 비친다 */
+export interface Look {
+  alpha: number;
+  blend?: Blend;
+  angle: number;
+  px: number;
+  py: number;
+}
+
+/** 점 (x, y) 를 look 의 중심 둘레로 돌린 자리 */
+function turned(look: Look, cs: [number, number], x: number, y: number): [number, number] {
+  const dx = x - look.px, dy = y - look.py;
+  return [look.px + dx * cs[0] - dy * cs[1], look.py + dx * cs[1] + dy * cs[0]];
+}
+
+/** 그림을 (x,y,w,h) 상자에 그리는 명령. 픽셀아트·PNG 조각은 sprite 하나, 벡터는 선·원으로 펼친다 (flip: 좌우 반전, look: 돌리기·투명도, 반전한 뒤 돌린다) */
+export function pictureCmds(out: DrawCmd[], sp: SpriteDef, x: number, y: number, w: number, h: number, flip = false, look?: Look) {
+  const fade = { ...(look && look.alpha !== 1 ? { alpha: look.alpha } : {}), ...(look?.blend ? { blend: look.blend } : {}) };
+  const cs = look && look.angle !== 0 ? cosSin(look.angle) : undefined;
+  const at = (px: number, py: number): [number, number] => (look && cs ? turned(look, cs, px, py) : [px, py]);
+  if (!("shapes" in sp)) {
+    if (!look || !cs) return void out.push({ k: "sprite", sprite: sp, x, y, w, h, flip, ...fade });
+    const [mx, my] = at(x + w / 2, y + h / 2); // 상자 가운데를 옮기고, 상자는 그 자리에서 돈다
+    return void out.push({ k: "sprite", sprite: sp, x: mx - w / 2, y: my - h / 2, w, h, flip, ...fade, angle: look.angle });
+  }
   const sx = w / sp.size.x, sy = h / sp.size.y, sw = (sx + sy) / 2;
   const px = (v: number) => x + (flip ? sp.size.x - v : v) * sx;
   for (const s of sp.shapes) {
     if (s.circle) {
       const [cx, cy, r] = s.circle;
-      out.push({ k: "circle", x: px(cx), y: y + cy * sy, r: r * sw, color: s.color, ...(s.width ? { ring: s.width * sw } : {}) });
+      const [ax, ay] = at(px(cx), y + cy * sy);
+      out.push({ k: "circle", x: ax, y: ay, r: r * sw, color: s.color, ...(s.width ? { ring: s.width * sw } : {}), ...fade });
       continue;
     }
     const p = s.line ?? [];
     const n = p.length / 2;
     for (let i = 0; i < (s.closed ? n : n - 1); i++) {
       const j = (i + 1) % n;
-      out.push({ k: "line", x: px(p[i * 2]), y: y + p[i * 2 + 1] * sy, x2: px(p[j * 2]), y2: y + p[j * 2 + 1] * sy, width: (s.width ?? 1) * sw, color: s.color });
+      const [ax, ay] = at(px(p[i * 2]), y + p[i * 2 + 1] * sy), [bx, by] = at(px(p[j * 2]), y + p[j * 2 + 1] * sy);
+      out.push({ k: "line", x: ax, y: ay, x2: bx, y2: by, width: (s.width ?? 1) * sw, color: s.color, ...fade });
     }
   }
 }
@@ -233,48 +261,59 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
   for (const i of order) {
     const t = tabs[i], r = rows[i], c = core(t);
     if (blinkOff && (numCol(t, "blink.ticks")?.[r] ?? 0) > 0) continue;
-    if (drawBody(out, def, c, r, tick, cx, cy, zoom, width, height) && hasUi(t)) uiCmds(out, def, t, r, vars, measure, cx, cy, zoom);
+    // look: 그리는 모습 (돌리기·배율·투명도). 중심은 그림 상자의 가운데 (그림이 없으면 pos, drawBody 가 정한다)
+    const scale = numCol(t, "look.scale")?.[r] ?? 1, alpha = Math.min(1, numCol(t, "look.alpha")?.[r] ?? 1);
+    if (alpha <= 0 || scale <= 0) continue;
+    const b = fieldCol(t, "look.blend")?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
+    const look: Look = { alpha, blend, angle: numCol(t, "look.angle")?.[r] ?? 0, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom };
+    if (drawBody(out, def, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(out, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
   }
 }
 
-/** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. 화면 밖이라 건너뛰었으면 false */
-function drawBody(out: DrawCmd[], def: GameDef, c: ReturnType<typeof core>, r: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number): boolean {
+/** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 그림 상자의 가운데(그림이 없으면 pos)를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */
+function drawBody(out: DrawCmd[], def: GameDef, c: ReturnType<typeof core>, r: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number, scale: number, look: Look): boolean {
   const sp = currentSprite(def, c.sprite[r], c.animStart[r], tick);
+  const plain = look.alpha === 1 && look.angle === 0 && !look.blend;
   if (sp) {
     const { x: wd, y: hd } = spriteSize(sp); // 그림은 원래 크기 (월드 px). collider 의 가로 가운데, 발(아래) 맞춤
-    const dw = wd * zoom, dh = hd * zoom;
-    const x = (c.x[r] - wd / 2 - cx) * zoom, y = Math.round((c.y[r] + c.h[r] / 2 - hd - cy) * zoom);
-    const m = "shapes" in sp ? Math.max(dw, dh) / 2 : 1; // 벡터 그림은 선 굵기만큼 상자 밖으로 나간다: 넉넉히 남긴다
+    const dw = wd * zoom * scale, dh = hd * zoom * scale;
+    const mid = c.y[r] + c.h[r] / 2 - hd / 2; // 그림 상자 가운데의 월드 y: 키워도 돌려도 이 점은 그대로
+    const x = (c.x[r] - (wd / 2) * scale - cx) * zoom, y = Math.round((scale === 1 ? c.y[r] + c.h[r] / 2 - hd - cy : mid - (hd / 2) * scale - cy) * zoom);
+    const m = look.angle !== 0 ? (dw + dh) / 2 : "shapes" in sp ? Math.max(dw, dh) / 2 : 1; // 벡터 그림은 선 굵기만큼, 돌린 그림은 돌아간 만큼(대각선의 절반보다 넉넉히) 상자 밖으로 나간다
     if (x + dw < -m || x > width + m || y + dh < -m || y > height + m) return false;
+    look.py = (mid - cy) * zoom;
     const facing = c.facing[r];
     const flip = facing !== null ? facing < 0 : c.vx[r] < 0;
-    pictureCmds(out, sp, flip ? Math.round(x + dw) - dw : Math.round(x), y, dw, dh, flip);
+    pictureCmds(out, sp, flip ? Math.round(x + dw) - dw : Math.round(x), y, dw, dh, flip, plain ? undefined : look);
     return true;
   }
   const circle = c.shape[r] === "circle";
-  const hw = (c.w[r] / 2) * zoom, hh = circle ? hw : (c.h[r] / 2) * zoom, x = (c.x[r] - cx) * zoom, y = (c.y[r] - cy) * zoom; // 원은 반지름 w/2 로 그린다
-  if (x + hw < 0 || x - hw > width || y + hh < 0 || y - hh > height) return false;
-  if (circle) out.push({ k: "circle", x, y, r: hw, color: c.color[r] });
-  else out.push({ k: "rect", x: x - hw, y: y - hh, w: hw * 2, h: hh * 2, color: c.color[r] });
+  const hw = (c.w[r] / 2) * zoom * scale, hh = circle ? hw : (c.h[r] / 2) * zoom * scale, x = look.px, y = look.py; // 원은 반지름 w/2 로 그린다
+  const m = look.angle !== 0 ? Math.max(hw, hh) : 0;
+  if (x + hw < -m || x - hw > width + m || y + hh < -m || y - hh > height + m) return false;
+  const fade = { ...(look.alpha !== 1 ? { alpha: look.alpha } : {}), ...(look.blend ? { blend: look.blend } : {}) };
+  if (circle) out.push({ k: "circle", x, y, r: hw, color: c.color[r], ...fade });
+  else out.push({ k: "rect", x: x - hw, y: y - hh, w: hw * 2, h: hh * 2, color: c.color[r], ...fade, ...(look.angle !== 0 ? { angle: look.angle } : {}) });
   return true;
 }
 
 /** 포커스 테두리 굵기 (월드 px) */
 const OUTLINE = 3;
 
-/** UI 컴포넌트: 포커스된 버튼(button.focused)의 테두리와 글자(label). 몸 위에 그린다 */
-function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: State["vars"], measure: MeasureText, cx: number, cy: number, zoom: number) {
-  const c = core(t);
-  const x = (c.x[r] - cx) * zoom, y = (c.y[r] - cy) * zoom, hw = (c.w[r] / 2) * zoom, hh = (c.h[r] / 2) * zoom;
+/** UI 컴포넌트: 포커스된 버튼(button.focused)의 테두리와 글자(label). 몸 위에 그린다. look 의 배율(scale)·투명도(alpha)는 따르고, 돌리지는 않는다 */
+function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: State["vars"], measure: MeasureText, cx: number, cy: number, zoom: number, scale: number, alpha: number) {
+  const c = core(t), k = zoom * scale;
+  const x = (c.x[r] - cx) * zoom, y = (c.y[r] - cy) * zoom, hw = (c.w[r] / 2) * k, hh = (c.h[r] / 2) * k;
+  const fade = alpha !== 1 ? { alpha } : {};
   if (fieldCol(t, "button.focused")?.[r] === true) {
-    const color = String(fieldCol(t, "button.outline")?.[r]), o = OUTLINE * zoom;
-    out.push({ k: "rect", x: x - hw - o, y: y - hh - o, w: hw * 2 + o * 2, h: o, color }, { k: "rect", x: x - hw - o, y: y + hh, w: hw * 2 + o * 2, h: o, color });
-    out.push({ k: "rect", x: x - hw - o, y: y - hh, w: o, h: hh * 2, color }, { k: "rect", x: x + hw, y: y - hh, w: o, h: hh * 2, color });
+    const color = String(fieldCol(t, "button.outline")?.[r]), o = OUTLINE * k;
+    out.push({ k: "rect", x: x - hw - o, y: y - hh - o, w: hw * 2 + o * 2, h: o, color, ...fade }, { k: "rect", x: x - hw - o, y: y + hh, w: hw * 2 + o * 2, h: o, color, ...fade });
+    out.push({ k: "rect", x: x - hw - o, y: y - hh, w: o, h: hh * 2, color, ...fade }, { k: "rect", x: x + hw, y: y - hh, w: o, h: hh * 2, color, ...fade });
   }
   const text = fieldCol(t, "label.text")?.[r];
   if (typeof text !== "string" || text === "") return;
   const shown = renderText(def, vars, text);
-  const size = Number(fieldCol(t, "label.size")?.[r]) * zoom, align = fieldCol(t, "label.align")?.[r], wrap = fieldCol(t, "label.wrap")?.[r] === true;
+  const size = Number(fieldCol(t, "label.size")?.[r]) * k, align = fieldCol(t, "label.align")?.[r], wrap = fieldCol(t, "label.wrap")?.[r] === true;
   const pad = wrap ? size * LABEL_PAD : 0, gap = size * LINE_HEIGHT;
   const lines = shown.split("\n").flatMap((l) => (wrap ? wrapLine(l, size, hw * 2 - pad * 2, measure) : [l]));
   // 글자 y 는 기준선(아래쪽)이다. wrap 이면 상자 위에서부터, 아니면 줄 묶음을 상자 가운데에 (한 줄이면 대문자 높이의 절반쯤 내려 가운데)
@@ -282,7 +321,7 @@ function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: State["
   const color = String(fieldCol(t, "label.color")?.[r]);
   for (const [i, l] of lines.entries()) {
     const tx = align === "left" ? x - hw + pad : align === "right" ? x + hw - pad - measure(l, size) : x;
-    out.push({ k: "text", text: l, x: tx, y: top + i * gap, size, color, align: align === "left" || align === "right" ? "left" : "center", shadow: true });
+    out.push({ k: "text", text: l, x: tx, y: top + i * gap, size, color, align: align === "left" || align === "right" ? "left" : "center", shadow: true, ...fade });
   }
 }
 

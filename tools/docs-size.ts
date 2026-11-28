@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { gameSchema, schemaSummary } from "../engine/sim/schema.ts";
 import { allSystems, modules } from "./modules.ts";
-import { systemsMarkdown } from "../engine/sim/systems.ts";
+import { systemsMarkdown } from "../engine/sim/catalog.ts";
 
 export const BUDGET_TOKENS = 30_000;
 /** AGENTS.md 상한: 한 화면 남짓. 넘으면 자세한 내용을 주제 문서로 옮긴다 */

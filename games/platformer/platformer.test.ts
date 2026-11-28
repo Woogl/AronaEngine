@@ -8,11 +8,11 @@ import type { Entity, State } from "../../engine/sim/types.ts";
 import * as game from "./index.ts";
 
 const { bots, def, systems } = game;
-const MAX = 60 * 480; // 타이틀 + 스테이지 5개 (각 90초) + 재시작 여유
+const MAX = 60 * 570; // 타이틀 + 스테이지 6개 (각 90초) + 재시작 여유
 
 gameContract(game, { bot: "jumper" });
 
-test("레벨: 다섯 스테이지를 지나 클리어 화면에 도착할 수 있다 (밟기·코인·최고 기록)", () => {
+test("레벨: 여섯 스테이지를 지나 클리어 화면에 도착할 수 있다 (밟기·코인·최고 기록)", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.jumper });
   assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 씬 ${r.final.scene}`);
   assert.equal(r.final.scene, "clear");
@@ -127,7 +127,7 @@ test("체크포인트: 깃발 앞에 서 있어도 닿은 이벤트는 한 번, 
 
 test("3~5스테이지: 경사·원웨이 판자·움직이는 발판이 있고, 3스테이지는 Tiled 맵(maps/stage3.json)에서 조립된다", () => {
   const sc = def.scenes!;
-  assert.deepEqual(["level1", "level2", "level3", "level4", "level5"].map((n) => sc[n].onWin), ["level2", "level3", "level4", "level5", "clear"]);
+  assert.deepEqual(["level1", "level2", "level3", "level4", "level5", "level6"].map((n) => sc[n].onWin), ["level2", "level3", "level4", "level5", "level6", "clear"]);
   const legend = (n: string) => Object.values(sc[n].tilemap!.legend);
   const level3 = legend("level3");
   assert.ok(level3.some((t) => t.slope) && level3.some((t) => t.platform), "3: 경사와 원웨이");
@@ -230,4 +230,49 @@ test("일시정지 메뉴: 계속 버튼(처음 포커스)을 고르면 이어 �
   assert.equal(tapped.scene, "title");
   const missed = menu((t) => (t === at + 10 ? ["tap", "@240,60"] : []));
   assert.equal(missed.scene, "pause", "버튼 밖을 누르면 그대로");
+});
+
+test("6스테이지(사막 질주): 저절로 달리고, 점퍼 봇이 깃발까지 가며 진행 막대(dist)가 goal 에 닿는다", () => {
+  const sc = { ...def, startScene: "level6" };
+  const r = runHeadless(sc, systems, { seed: 1, maxTicks: 60 * 90, policy: bots.jumper });
+  assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, dist ${r.vars.dist}/${r.vars.goal}`);
+  assert.equal(r.vars.dist, r.vars.goal, "진행 막대가 끝까지 찬다");
+  assert.ok(r.vars.coins >= 20, `코인 ${r.vars.coins}`);
+  // 아무것도 누르지 않아도 앞으로 달려 첫 구덩이에 빠져 진다 (멈춰 설 수 없다)
+  const idle = runHeadless(sc, systems, { seed: 1, maxTicks: 60 * 90, policy: () => [] });
+  assert.equal(idle.status, "lost");
+  assert.equal(idle.final.scene, "gameover");
+  assert.ok(idle.events.some((e) => e.type === "fell"));
+});
+
+test("6스테이지: 첫 구덩이만 넘고 더 뛰지 않으면 가시덤불에 찔린다", () => {
+  let landed = false;
+  const r = runHeadless({ ...def, startScene: "level6" }, systems, {
+    seed: 1,
+    maxTicks: 60 * 10,
+    policy: (s, d) => {
+      if (s.events.some((e) => e.type === "land")) landed = true;
+      return landed ? [] : bots.jumper(s, d);
+    },
+  });
+  assert.ok(r.events.some((e) => e.type === "spiked"), `이벤트 ${[...new Set(r.events.map((e) => e.type))].join(",")}`);
+});
+
+test("6스테이지 카메라 줌: 땅에서는 가깝게, 뛰어오르면 넓게 본다", () => {
+  const sc = { ...def, startScene: "level6" };
+  const inputs = [...Array(40).fill([]), ...Array(14).fill(["jump"])];
+  const ground = runHeadless(sc, systems, { seed: 1, maxTicks: 40, inputs });
+  assert.equal(ground.vars.camZoom, 1.15);
+  const air = runHeadless(sc, systems, { seed: 1, maxTicks: inputs.length, inputs });
+  assert.equal(air.vars.camZoom, 1);
+  assert.ok(air.final.camera.zoom < ground.final.camera.zoom, "카메라가 따라 넓어진다");
+});
+
+test("그림: 주인공은 Aseprite 에서 가져온 애니메이션, 사막 먼 배경은 가져온 PNG 다", () => {
+  assert.deepEqual(def.animations?.hero_run?.frames, ["hero_2", "hero_3", "hero_4", "hero_5"]);
+  assert.deepEqual(def.animations?.hero_idle?.frameMs, [1500, 250]);
+  assert.deepEqual(def.sprites?.hero_0, { image: "hero", frame: [0, 0, 32, 32] });
+  assert.deepEqual(def.sprites?.mesa, { image: "mesa", frame: [0, 0, 256, 96] });
+  assert.deepEqual(Object.keys(def.images ?? {}).sort(), ["dunes", "hero", "mesa"]);
+  assert.equal(def.scenes?.level6.transition?.kind, "wipe");
 });
