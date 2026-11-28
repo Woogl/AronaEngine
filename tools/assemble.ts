@@ -124,6 +124,7 @@ function resolveImages(dir: string, def: Record<string, unknown>, errors: string
   const images: Record<string, { src: string; width: number; height: number }> = {};
   const sub = join(dir, IMAGES_DIR);
   const sheets: string[] = []; // Aseprite JSON 이 있는 이미지 이름
+  const pngs = new Set<string>(); // <이름>.png 파일이 있는 이름 (PNG 가 아니라고 이미 알린 것 포함)
   if (existsSync(sub))
     for (const file of readdirSync(sub).sort()) {
       const path = `${dir}/${IMAGES_DIR}/${file}`;
@@ -136,6 +137,7 @@ function resolveImages(dir: string, def: Record<string, unknown>, errors: string
         sheets.push(name);
         continue;
       }
+      pngs.add(name);
       const bytes = readFileSync(join(sub, file));
       // PNG: 서명 8바이트 뒤 첫 청크가 IHDR (너비·높이는 16·20번째 바이트부터 4바이트씩)
       if (bytes.length < 24 || bytes.subarray(0, 8).toString("hex") !== PNG_SIGNATURE || bytes.subarray(12, 16).toString("latin1") !== "IHDR") {
@@ -147,7 +149,7 @@ function resolveImages(dir: string, def: Record<string, unknown>, errors: string
   for (const name of sheets) {
     const path = `${dir}/${IMAGES_DIR}/${name}.json`;
     if (!Object.hasOwn(images, name)) {
-      errors.push(`${path}: 짝이 되는 ${name}.png 가 없다`);
+      if (!pngs.has(name)) errors.push(`${path}: 짝이 되는 ${name}.png 가 없다`);
       continue;
     }
     let raw: unknown;
@@ -162,8 +164,10 @@ function resolveImages(dir: string, def: Record<string, unknown>, errors: string
     // 만든 항목을 정의에 넣는다. 같은 이름을 game.json·항목 파일이 이미 쓰면 오류 (한 곳에만)
     for (const [part, made] of [["sprites", r.sprites], ["animations", r.animations]] as const) {
       const own = record(def[part]);
+      const other = record(def[part === "sprites" ? "animations" : "sprites"]);
       for (const [k, v] of Object.entries(made)) {
         if (Object.hasOwn(own, k)) errors.push(`${path}: ${part} "${k}" 이 game.json 이나 ${part}/ 에도 있다 (한 곳에만)`);
+        else if (Object.hasOwn(other, k)) errors.push(`${path}: "${k}" 이 스프라이트와 애니메이션 양쪽 이름이 된다 (태그 이름을 바꾼다)`);
         else own[k] = v;
       }
       if (Object.keys(own).length) def[part] = own;

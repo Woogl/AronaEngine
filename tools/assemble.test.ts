@@ -174,14 +174,20 @@ test("images/<이름>.json: 짝 PNG 가 없거나, 만든 이름이 이미 있�
     "images/lone.json": JSON.stringify(frame(false)),
     "images/cut.json": JSON.stringify(frame(true)),
     "images/broken.json": "{",
+    "images/num.json": JSON.stringify({ ...frame(false), meta: { frameTags: [{ name: "0", from: 0, to: 0 }] } }),
+    "images/fake.json": JSON.stringify(frame(false)),
+    "images/fake.png": "not a png",
   });
-  for (const n of ["hero", "cut", "broken"]) writeFileSync(join(root, "images", `${n}.png`), pngHeader(8, 8));
+  for (const n of ["hero", "cut", "broken", "num"]) writeFileSync(join(root, "images", `${n}.png`), pngHeader(8, 8));
   try {
     const errs = assembleGame(root).errors.join("\n");
     assert.match(errs, /images\/hero\.json: sprites "hero_0" 이 game\.json 이나 sprites\/ 에도 있다/);
     assert.match(errs, /images\/lone\.json: 짝이 되는 lone\.png 가 없다/);
     assert.match(errs, /images\/cut\.json: frames\[0\]: 잘린\(Trim\) 프레임은 안 된다/);
     assert.match(errs, /images\/broken\.json: JSON 파싱 실패/);
+    assert.match(errs, /images\/num\.json: "num_0" 이 스프라이트와 애니메이션 양쪽 이름이 된다/);
+    assert.match(errs, /images\/fake\.png: PNG 파일이 아니다/);
+    assert.doesNotMatch(errs, /fake\.png 가 없다/);
   } finally {
     rmSync(root, { recursive: true });
   }

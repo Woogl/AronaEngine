@@ -48,7 +48,7 @@ test("태그 방향: reverse 는 거꾸로, pingpong 은 양 끝을 한 번씩�
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.animations.fx_back, { frames: ["fx_2", "fx_1", "fx_0"], frameMs: [30, 20, 10] });
   assert.deepEqual(r.animations.fx_sway, { frames: ["fx_0", "fx_1", "fx_2", "fx_3", "fx_2", "fx_1"], frameMs: [10, 20, 30, 40, 30, 20] });
-  assert.deepEqual(r.animations.fx_yaws, { frames: ["fx_1", "fx_2", "fx_1", "fx_0"], frameMs: [20, 30, 20, 10] });
+  assert.deepEqual(r.animations.fx_yaws, { frames: ["fx_2", "fx_1", "fx_0", "fx_1"], frameMs: [30, 20, 10, 20] }, "끝 프레임에서 시작해 되돌아온다");
   assert.deepEqual(r.animations.fx_once, { frames: ["fx_2", "fx_3"], frameMs: [30, 40], loop: false });
   assert.deepEqual(r.animations.fx_plain, { frames: ["fx_1"], frameMs: [20] });
 });
@@ -63,6 +63,7 @@ test("지원하지 않는 내보내기는 이유와 함께 오류 (아무것도 
       { name: "thrice", from: 0, to: 1, direction: "forward", repeat: "3" },
       { name: "twin", from: 0, to: 0 },
       { name: "twin", from: 1, to: 1 },
+      { name: "bounce", from: 0, to: 2, direction: "pingpong", repeat: "1" },
     ],
     (frames) => {
       Object.assign(frames["hero 0.aseprite"], { trimmed: true, frame: { x: 0, y: 0, w: 12, h: 14 } });
@@ -80,6 +81,7 @@ test("지원하지 않는 내보내기는 이유와 함께 오류 (아무것도 
   assert.match(errs, /"spin": 모르는 direction "sideways"/);
   assert.match(errs, /"thrice": repeat 3 는 안 된다/);
   assert.match(errs, /\[5\] "twin": 같은 이름의 태그가 둘/);
+  assert.match(errs, /"bounce": pingpong 태그의 repeat 는 안 된다/);
   assert.match(asepriteToParts("hero", {}).errors.join("\n"), /frames: 프레임이 없다/);
   assert.match(asepriteToParts("hero", { frames: [{ frame: { x: 0, y: 0, w: 0, h: 16 }, duration: 100 }] }).errors.join("\n"), /frames\[0\]\.frame: \{ x, y, w, h \} 정수 필요/);
 });
