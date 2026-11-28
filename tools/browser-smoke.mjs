@@ -120,6 +120,8 @@ r = await page.evaluate(() => {
 });
 await page.waitForTimeout(100); // 마지막 프레임이 화면에 올라가게
 await page.screenshot({ path: `dist/${game}-smoke.png` });
+// 묶음 글꼴: 빌드가 넣은 Noto Sans KR 이 읽혀 게임 글자에 쓰인다 (시스템 글꼴로 떨어지면 기계마다 화면이 달라진다)
+checks.font = await page.evaluate(() => [...document.fonts].some((f) => f.family.includes("Noto Sans KR") && f.status === "loaded"));
 // 인스펙터: 켜면 패널이 뜨고 상태가 보인다 (스크린샷 뒤에 켜서 위 스크린샷은 그대로)
 checks.inspector = await page.evaluate(async () => {
   window.__engine.inspect(true);
@@ -142,6 +144,7 @@ const WHY = {
   keyHoldRight: MOVE,
   padRight: MOVE,
   mouseSteer: "followPointer 게임: 캔버스 위쪽을 누르고 있으면 player 엔티티가 위로(y 감소) 20px 넘게 움직여야 한다",
+  font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",
   inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
   inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",
 };

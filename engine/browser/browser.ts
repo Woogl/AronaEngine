@@ -8,6 +8,7 @@ import { createInspector } from "./inspector.ts";
 import { viewSize } from "../sim/camera.ts";
 import { buildFrame, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
+import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, sceneBgm, step } from "../sim/world.ts";
 import type { Replay } from "../sim/headless.ts";
@@ -88,7 +89,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const loadingNote = Object.keys(def.images ?? {}).length ? document.createElement("p") : undefined;
   if (loadingNote) {
     loadingNote.id = "arona-loading";
-    loadingNote.style.cssText = "position:fixed;inset:0;margin:0;display:flex;align-items:center;justify-content:center;color:#e2e8f0;font:16px system-ui,sans-serif;pointer-events:none";
+    loadingNote.style.cssText = `position:fixed;inset:0;margin:0;display:flex;align-items:center;justify-content:center;color:#e2e8f0;font:bold 16px ${FONT_FAMILY};pointer-events:none`;
     loadingNote.textContent = "불러오는 중…";
     document.body.append(loadingNote);
   }
@@ -101,7 +102,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     document.querySelectorAll("[data-touchpad]").forEach((el) => el.remove());
     const note = document.createElement("p");
     note.id = "arona-unsupported";
-    note.style.cssText = "color:#e2e8f0;font:16px/1.6 system-ui,sans-serif;text-align:center;max-width:420px;padding:24px";
+    note.style.cssText = `color:#e2e8f0;font:bold 16px/1.6 ${FONT_FAMILY};text-align:center;max-width:420px;padding:24px`;
     note.textContent = text;
     canvas.replaceWith(note);
   };
@@ -110,14 +111,14 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   let attempt = 0; // 시도 번호: 이전 시도의 늦은 결과·분실 알림은 무시한다
   const start = (): void => {
     const my = ++attempt;
-    void createRenderer(canvas, def, (reason) => {
+    void Promise.all([createRenderer(canvas, def, (reason) => {
       if (my !== attempt) return;
       renderer = undefined;
       rendererState = "pending";
       console.warn(reason);
       if (++retries <= 3) start();
       else showNotice("lost", reason, "그래픽 장치 연결이 끊겼습니다. 페이지를 새로고침해 주세요.");
-    }).then((r) => {
+    }), fontReady()]).then(([r]) => {
       if (my !== attempt) return; // 그 사이 장치를 잃어 새 시도가 시작됐다
       loading = false;
       loadingNote?.remove();
