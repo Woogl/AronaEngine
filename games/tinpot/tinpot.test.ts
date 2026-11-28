@@ -81,3 +81,16 @@ test("수류탄: 조준에 쓰는 중력(shoot lob)이 수류탄에 실제로 �
   assert.ok(typeof lob === "number" && lob > 0);
   assert.equal(lob, g, "둘이 다르면 수류탄이 대상 앞뒤로 빗나간다");
 });
+
+test("기관총: H 를 먹으면 탄약 heavyAmmo 발, 쏠 때마다 줄고 다 쓰면 권총으로 돌아간다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.commando });
+  const ammo = Number(def.systems.find((x) => x.use === "rules")?.with?.heavyAmmo);
+  const pick = r.events.find((e) => e.type === "powerup")!;
+  const bursts = r.events.filter((e) => e.type === "burst" && e.tick >= pick.tick);
+  assert.equal(r.events.filter((e) => e.type === "powerup").length, 1, "이 판에서는 H 를 한 번 먹는다");
+  assert.equal(bursts.length, ammo, "기관총은 탄약 수만큼만 쏜다");
+  const last = bursts[bursts.length - 1].tick;
+  assert.ok(r.events.some((e) => e.type === "fire" && e.tick > last), "탄약을 다 쓰면 권총(fire)으로 돌아간다");
+  const run = runHeadless(def, systems, { seed: 1, maxTicks: pick.tick + 1, policy: bots.commando });
+  assert.equal(run.vars.ammo, ammo, "먹은 틱에 탄약이 찬다");
+});
