@@ -32,10 +32,12 @@ export function baselineChanges(base: unknown, head: unknown): string[] {
 }
 
 type Pkg = { scripts?: Record<string, string> } & Record<string, unknown>;
-const LIFECYCLE = /^(pre|post)|^(install|prepare|prepublish|prepack|publish|start|stop|restart)$/;
+const LIFECYCLE = /^(pre|post)|^(install|prepare|prepublish|prepack|publish|start|stop|restart|dependencies|version|shrinkwrap)$/;
 
 /** package.json 이 검사를 더하기만 했는가: scripts 밖은 그대로, 기존 스크립트는 그대로(check 는 기존 단계를 같은 순서로 다 포함),
- *  새 스크립트는 npm 이 자동 실행하는 이름(pre*·post*·install 등)이 아니고, check 에 더한 단계는 `npm run <이름>` 뿐. 그러면 라벨 없이 통과 */
+ *  새 스크립트는 npm 이 자동 실행하는 이름(pre*·post*·install 등)이 아니고, check 에 더한 단계는 이번에 새로 만든 스크립트의
+ *  `npm run <이름>` 뿐 (기존 스크립트를 끼워 넣어 뒤 단계를 무력화하지 못하게). 그러면 라벨 없이 통과.
+ *  새 스크립트의 내용은 보지 않는다: 그건 리뷰어가 본다 (AGENTS.md) */
 export function packageOnlyAdds(base: Pkg, head: Pkg): boolean {
   const keys = new Set([...Object.keys(base), ...Object.keys(head)]);
   for (const k of keys) if (k !== "scripts" && JSON.stringify(base[k]) !== JSON.stringify(head[k])) return false;
@@ -50,7 +52,10 @@ export function packageOnlyAdds(base: Pkg, head: Pkg): boolean {
   let i = 0;
   for (const step of steps(hs.check)) {
     if (i < want.length && step === want[i]) i++;
-    else if (!/^npm run [\w:-]+( -- [\w:. -]+)?$/.test(step)) return false;
+    else {
+      const m = /^npm run ([\w:-]+)( -- [\w:. -]+)?$/.exec(step);
+      if (!m || Object.hasOwn(bs, m[1]) || !Object.hasOwn(hs, m[1])) return false;
+    }
   }
   return i === want.length;
 }
@@ -75,11 +80,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (baseText !== undefined) base = JSON.parse(baseText);
   const head: unknown = JSON.parse(git("show", `HEAD:${BASELINE_FILE}`));
   const changes = baselineChanges(base, head);
-  const showJson = (rev: string, f: string): Pkg => JSON.parse(git("show", `${rev}:${f}`));
+  // 읽을 수 없으면(삭제·잘못된 JSON) 검사를 더하기만 한 것으로 보지 않는다 → 라벨 필요
+  const onlyAdds = (f: string) => {
+    try {
+      return packageOnlyAdds(JSON.parse(git("show", `${ref}:${f}`)), JSON.parse(git("show", `HEAD:${f}`)));
+    } catch {
+      return false;
+    }
+  };
   const touched = git("diff", "--name-only", ref, "HEAD", "--", ...GUARDED.filter((f) => f !== BASELINE_FILE))
     .split("\n")
     .filter(Boolean)
-    .filter((f) => f !== "package.json" || !packageOnlyAdds(showJson(ref, f), showJson("HEAD", f)));
+    .filter((f) => f !== "package.json" || !onlyAdds(f));
   const problems = [...changes.map((c) => `기준치 변경 ${c}`), ...touched.map((f) => `가드 파일 변경 ${f}`)];
   if (!problems.length) {
     console.log("검증 기준 변경 없음");

@@ -8,7 +8,10 @@ test("package.json: 검사를 더하기만 하면 라벨 없이 통과, 빼거�
   const withScripts = (scripts: Record<string, string>) => ({ ...base, scripts: { ...base.scripts, ...scripts } });
   assert.ok(packageOnlyAdds(base, base));
   assert.ok(packageOnlyAdds(base, withScripts({ naming: "node naming.ts", check: "npm run lint && npm run naming && npm test" })));
-  assert.ok(packageOnlyAdds(base, withScripts({ check: "npm run lint && npm test && npm run map -- --check" })));
+  assert.ok(packageOnlyAdds(base, withScripts({ map: "node map.ts", check: "npm run lint && npm test && npm run map -- --check" })));
+  assert.equal(packageOnlyAdds(base, withScripts({ check: "npm run lint && npm run lint && npm test" })), false, "기존 스크립트를 끼워 넣음");
+  assert.equal(packageOnlyAdds(base, withScripts({ check: "npm run lint && npm run nope && npm test" })), false, "없는 스크립트");
+  assert.equal(packageOnlyAdds(base, withScripts({ version: "node x.ts" })), false, "npm version 훅");
   assert.equal(packageOnlyAdds(base, withScripts({ check: "npm test" })), false, "단계 삭제");
   assert.equal(packageOnlyAdds(base, withScripts({ check: "npm test && npm run lint" })), false, "순서 바꿈");
   assert.equal(packageOnlyAdds(base, withScripts({ check: "npm run lint && npm test || true" })), false, "단계를 바꿈");
