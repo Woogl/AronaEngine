@@ -23,8 +23,8 @@ const WALL = 90; // 벽에서 이만큼 안쪽을 선호
 /** 숙련 봇: 이동 후보 9개마다 몇 틱 뒤 탄 위치(직선 예측)와 거리를 재 가장 안전한 쪽으로, 비슷하면 보스 밑·아래쪽으로 */
 export const dodger: Policy = (s, def) => {
   if (s.scene === "title") return ["start"];
-  // 이동 속도·틱 길이·머물 높이는 game.json 에서 (controlVelocity speed, tickRate, 플레이어 시작 y)
-  const speed = Number(def.systems.find((x) => x.use === "controlVelocity")?.with?.speed ?? 0) / def.tickRate;
+  // 이동 속도·틱 길이·머물 높이는 game.json 에서 (inputMove speed, tickRate, 플레이어 시작 y)
+  const speed = Number(def.systems.find((x) => x.use === "inputMove")?.with?.speed ?? 0) / def.tickRate;
   const homeY = def.initial.find((i) => i.prefab === "player")?.pos?.y ?? def.world.height;
   // 탄은 1,000발이 넘으므로 엔티티 객체(entities)를 만들지 않고 열을 직접 읽는다
   let p: { x: number; y: number; r: number } | undefined;

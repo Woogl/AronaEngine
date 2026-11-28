@@ -1,0 +1,43 @@
+// 기능 모듈 inputMove: 방향 액션(left/right/up/down)으로 엔티티 속도를 정한다.
+import { core } from "../../engine/sim/ecs.ts";
+import { num, oneOf, opt, ref, system } from "../../engine/sim/params.ts";
+import type { SystemRegistry } from "../../engine/sim/types.ts";
+
+const inputMove = system(
+  {
+    tag: ref("component"),
+    speed: num(),
+    axes: opt(oneOf(["xy", "x"]), "xy"),
+    accel: opt(num()),
+    decel: opt(num()),
+    airControl: opt(num(), 1),
+  },
+  "액션 left/right(axes 가 xy 면 up/down 도)로 tag 엔티티 속도를 speed 로. accel 이 있으면 목표 속도로 서서히 (손 떼면 decel, 기본 accel), 땅에 없으면(onGround 아님) 그 비율에 airControl 을 곱한다. 플랫포머는 axes: x (세로는 중력·jump)",
+  (ctx, p) => {
+    const i = ctx.input;
+    const dx = (i.has("right") ? 1 : 0) - (i.has("left") ? 1 : 0);
+    const dy = (i.has("down") ? 1 : 0) - (i.has("up") ? 1 : 0);
+    const tx = dx * p.speed, ty = dy * p.speed;
+    const both = p.axes === "xy";
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t);
+      for (let r = 0; r < t.ids.length; r++) {
+        if (!p.accel) {
+          c.vx[r] = tx;
+          if (both) c.vy[r] = ty;
+          continue;
+        }
+        const k = c.onGround[r] ? 1 : p.airControl;
+        const toward = (v: number, target: number, pressed: boolean) => {
+          const rate = (pressed ? p.accel! : (p.decel ?? p.accel!)) * k * ctx.dt;
+          const dv = target - v;
+          return v + (Math.abs(dv) <= rate ? dv : Math.sign(dv) * rate);
+        };
+        c.vx[r] = toward(c.vx[r], tx, dx !== 0);
+        if (both) c.vy[r] = toward(c.vy[r], ty, dy !== 0);
+      }
+    }
+  },
+);
+
+export const systems: SystemRegistry = { inputMove };

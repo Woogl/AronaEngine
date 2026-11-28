@@ -161,10 +161,8 @@
     "scene": "start"
   },
   "systems": [
-    {
-      "use": "platformerControl",
-      "with": {"tag":"player","speed":200,"jump":610,"accel":1600,"decel":2400,"jumpCut":0.45,"jumpEvent":"jump"}
-    },
+    {"use":"inputMove","with":{"tag":"player","speed":200,"axes":"x","accel":1600,"decel":2400,"airControl":0.65}},
+    {"use":"jump","with":{"tag":"player","jump":610,"jumpCut":0.45,"jumpEvent":"jump"}},
     {"use":"patrol","with":{"tag":"enemy","speed":45}},
     {"use":"gravity","with":{"tag":"player","g":1500,"maxFall":760}},
     {"use":"gravity","with":{"tag":"enemy","g":1500,"maxFall":760}},

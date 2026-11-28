@@ -60,7 +60,7 @@
   "components": {"player":{},"boss":{},"shot":{},"bullet":{},"demo":{}},
   "initial": [{"prefab":"player","pos":{"x":240,"y":560}},{"prefab":"boss","pos":{"x":240,"y":110}}],
   "systems": [
-    {"use":"controlVelocity","with":{"tag":"player","speed":240}},
+    {"use":"inputMove","with":{"tag":"player","speed":240}},
     {"use":"followPointer","with":{"tag":"player","speed":300,"action":"steer"}},
     {"use":"sway","with":{"tag":"boss","amplitude":150,"period":420}},
     {
