@@ -4,7 +4,7 @@
 //   for (const t of ctx.tables("player")) { const c = core(t); for (let r = 0; r < t.ids.length; r++) c.x[r] += c.vx[r] * ctx.dt; }
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
 import { arr, bool, either, emits, num, oneOf, opt, ref, system, systemDoc, tags } from "./params.ts";
-import { cameraAt, viewSize } from "./camera.ts";
+import { viewSize } from "./camera.ts";
 import { BUILTIN_COMPONENTS, splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
@@ -57,19 +57,15 @@ export const builtinSystems: SystemRegistry = {
 
   despawnOutside: system(
     { tag: tags(), margin: opt(num(), 32), bounds: opt(oneOf(["world", "view"]), "world"), event: opt(emits()) },
-    "월드 밖(bounds: view 면 카메라 화면 밖)으로 margin 넘게 나간 엔티티 제거 (+이벤트). view 는 camera 목표 위치 기준, 가로는 돌아설 때를 위해 lookahead 의 두 배만큼 넓게 (그 밖의 늦음은 margin 으로)",
+    "월드 밖(bounds: view 면 지금 화면 state.camera 밖)으로 margin 넘게 나간 엔티티 제거 (+이벤트)",
     (ctx, p) => {
     const m = p.margin;
     // 남길 영역 [x0, x1] × [y0, y1]
     let [x0, y0, x1, y1] = [0, 0, ctx.def.world.width, ctx.def.world.height];
     if (p.bounds === "view") {
       const view = viewSize(ctx.def);
-      const f = ctx.def.camera && ctx.rows(ctx.def.camera.follow)[0];
-      const fc = f && core(f.t);
-      const cam = cameraAt(ctx.def, f && fc ? { x: fc.x[f.row], y: fc.y[f.row], facing: fc.facing[f.row] ?? 0 } : undefined, view);
-      // 돌아서면 목표가 lookahead 의 두 배만큼 바로 옮겨 가지만 브라우저 카메라는 늦게 따라가니 그만큼 가로로 넓게 본다
-      const turn = 2 * (ctx.def.camera?.lookahead ?? 0);
-      [x0, y0, x1, y1] = [cam.x - turn, cam.y, cam.x + view.width + turn, cam.y + view.height];
+      const cam = ctx.state.camera;
+      [x0, y0, x1, y1] = [cam.x, cam.y, cam.x + view.width, cam.y + view.height];
     }
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);

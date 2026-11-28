@@ -39,7 +39,8 @@ test("그리기 목록: 카메라는 월드 층만 옮기고, 끝난 판은 덮�
   const d = def({ view: { width: 50, height: 40 } });
   const s = createState(d, 1);
   s.status = "lost";
-  const f = buildFrame(d, s, { cam: { x: 20, y: 10 } });
+  s.camera = { x: 20, y: 10 };
+  const f = buildFrame(d, s);
   const circle = f.cmds.find((c) => c.k === "circle");
   assert.ok(circle && circle.x === 10 - 20 && circle.y === 10 - 10);
   assert.deepEqual(f.cmds.slice(-3).map((c) => c.k), ["rect", "text", "text"]);
@@ -48,7 +49,9 @@ test("그리기 목록: 카메라는 월드 층만 옮기고, 끝난 판은 덮�
 test("벡터 그림: 그릴 상자로 늘린 선·원(고리)으로 펼치고, 좌우 반전·카메라 이동은 선의 두 끝점에 함께", () => {
   const vec = { size: { x: 10, y: 10 }, shapes: [{ line: [0, 0, 10, 0, 10, 10], closed: true, color: "#0ff", width: 2 }, { circle: [5, 5, 2], color: "#f0f", width: 1 }] };
   const d = def({ sprites: { a: vec, b: px("b") } });
-  const f = buildFrame(d, createState(d, 1), { cam: { x: 5, y: 0 } });
+  const s = createState(d, 1);
+  s.camera = { x: 5, y: 0 };
+  const f = buildFrame(d, s);
   const lines = f.cmds.filter((c) => c.k === "line");
   // hero: 20x20 상자 (x 40..60, y 25..45), facing -1 → 좌우 반전, 카메라 x 5
   assert.equal(lines.length, 3); // 닫힌 꺾은선 = 선 3개

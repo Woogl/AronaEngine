@@ -68,6 +68,9 @@ export interface State {
   tick: number;
   scene: string; // 현재 씬 이름 (scenes 가 없으면 "")
   sceneTick: number; // 현재 씬에 들어온 뒤 지난 틱
+  /** 화면(카메라) 좌상단 월드 좌표. 매 틱 시스템이 끝난 뒤 엔진이 camera.follow 목표로 부드럽게 옮기고, 씬에 들어가면 바로 맞춘다.
+   *  화면에 보이는 것·화면 밖 판정·포인터 월드 좌표가 모두 이 값을 쓴다 (흔들림만 렌더 전용으로 더한다) */
+  camera: Vec;
   seed: number;
   rng: number; // RNG 내부 상태 (State에 포함 → 스냅샷만으로 완전 복원)
   nextId: number;
@@ -187,7 +190,7 @@ export interface GameDef {
   hud?: HudItem[];
   /** 캔버스(화면) 크기. 없으면 world 크기. world 보다 작으면 camera 로 스크롤 */
   view?: { width: number; height: number };
-  /** follow 컴포넌트를 가진 첫 엔티티를 따라감. lookahead: 바라보는 쪽(facing)으로 px 만큼 앞을 보여줌 */
+  /** follow 컴포넌트를 가진 엔티티(번호가 가장 작은 것)를 부드럽게 따라감 (state.camera). lookahead: 바라보는 쪽(facing)으로 px 만큼 앞을 보여줌 */
   camera?: { follow: string; lookahead?: number };
   sprites?: Record<string, SpriteDef>;
   tilemap?: TilemapDef;
@@ -291,7 +294,7 @@ export interface Ctx {
   /** 이번 틱 상태 (ecs 저장소는 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만) */
   state: Omit<State, "ecs">;
   input: ReadonlySet<string>; // 이번 틱에 눌린 액션 이름
-  pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 에서 파싱)
+  pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 는 화면 좌표, 이번 틱 시작의 state.camera 를 더한다)
   rng: Rng;
   dt: number;
   /** 프리팹 생성. 번호는 바로 정해지고, 테이블에는 이 시스템이 끝난 뒤 들어간다 */

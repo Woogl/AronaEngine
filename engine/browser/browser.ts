@@ -6,7 +6,7 @@ import { createFx } from "./fx.ts";
 import { createInput } from "./input.ts";
 import { createInspector } from "./inspector.ts";
 import { viewSize } from "../sim/camera.ts";
-import { buildFrame, cameraOffset } from "../sim/draw.ts";
+import { buildFrame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, sceneDef, step } from "../sim/world.ts";
@@ -133,7 +133,6 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     state = createState(def, seed, saved);
     inputs = [];
     fx.clear();
-    followCam(0);
   };
   const input = createInput(def, canvas, () => audio.unlock()); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리
   addEventListener("keydown", (e) => {
@@ -145,18 +144,6 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   });
   if (shouldShowTouch()) createTouchPad(def, input.held, () => audio.unlock());
 
-  // 부드러운 카메라: 목표 위치를 지수적으로 따라감 (렌더 전용, 시뮬레이션과 무관). 씬이 바뀌면 바로 이동
-  let camPos = cameraOffset(sceneDef(def, state.scene), state, view);
-  let camScene = state.scene;
-  const followCam = (dt: number) => {
-    const target = cameraOffset(sceneDef(def, state.scene), state, view);
-    if (camScene !== state.scene || dt <= 0) (camPos = target), (camScene = state.scene);
-    else {
-      const k = 1 - Math.exp(-dt * 10);
-      camPos = { x: camPos.x + (target.x - camPos.x) * k, y: camPos.y + (target.y - camPos.y) * k };
-    }
-  };
-  const cam = () => camPos;
   const tick = (actions: string[]) => {
     inputs.push(actions);
     state = step(def, systems, state, actions);
@@ -168,7 +155,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     audio.setMusic(sceneDef(def, state.scene).bgm);
     if (!renderer) return;
     try {
-      renderer.draw(buildFrame(def, state, { cam: camPos, shake: fx.shakeOffset(), world: fx.cmds().concat(inspector.worldCmds()), measure: renderer.measure }));
+      renderer.draw(buildFrame(def, state, { shake: fx.shakeOffset(), world: fx.cmds().concat(inspector.worldCmds()), measure: renderer.measure }));
     } catch (e) {
       console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게
     }
@@ -177,14 +164,12 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     def,
     canvas,
     state: () => state,
-    cam: () => camPos,
     paused: () => paused,
     setPaused: (p) => void (paused = p),
     stepOnce: () => {
       if (state.status !== "playing") return;
-      tick(input.read(cam()));
+      tick(input.read());
       fx.update(1 / def.tickRate);
-      followCam(1 / def.tickRate);
       draw();
     },
   });
@@ -196,12 +181,12 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     acc += elapsed;
     last = now;
     while (!paused && acc >= dtMs) {
-      if (state.status === "playing") tick(input.read(cam()));
+      if (state.status === "playing") tick(input.read());
       else if (input.anyPadButton() && state.tick > 0) reset((seed + 1) | 0);
       acc -= dtMs;
     }
     if (paused) acc = 0;
-    else (fx.update(elapsed / 1000), followCam(elapsed / 1000));
+    else fx.update(elapsed / 1000);
     draw();
     inspector.update(now, rendererState);
     requestAnimationFrame(frame);
@@ -224,12 +209,11 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     pause: () => void (paused = true),
     resume: () => void (paused = false),
     reset: (s?: number) => reset(s),
-    /** 일시정지 상태에서 n틱 진행 (AI가 결정론적으로 조작할 때). 포인터는 "@x,y" 액션으로 */
+    /** 일시정지 상태에서 n틱 진행 (AI가 결정론적으로 조작할 때). 포인터는 "@x,y" 액션으로 (화면 좌표) */
     step: (n = 1, actions: string[] = []) => {
       for (let i = 0; i < n && state.status === "playing"; i++) {
         tick(actions);
         fx.update(1 / def.tickRate);
-        followCam(1 / def.tickRate);
       }
       draw();
       return api.getState();

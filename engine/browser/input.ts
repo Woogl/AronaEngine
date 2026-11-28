@@ -76,8 +76,8 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
 
   return {
     held,
-    /** 이번 틱 액션. cam: 카메라 오프셋 (포인터를 월드 좌표로) */
-    read(cam: { x: number; y: number }): string[] {
+    /** 이번 틱 액션 (포인터는 화면 좌표 "@x,y": sim 이 state.camera 로 월드 좌표를 만든다) */
+    read(): string[] {
       const out = new Set([...held, ...mouseHeld, ...tapped]);
       tapped.clear();
       for (const gp of navigator.getGamepads?.() ?? []) {
@@ -88,7 +88,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
         }
       }
       const list = [...out].sort(); // 순서 고정 (리플레이 비교가 쉬움)
-      if (def.pointer && pointer) list.push(`@${Math.round(pointer.x + cam.x)},${Math.round(pointer.y + cam.y)}`);
+      if (def.pointer && pointer) list.push(`@${Math.round(pointer.x)},${Math.round(pointer.y)}`);
       return list;
     },
     /** 아무 게임패드 버튼이라도 눌렸는지 (게임 오버 화면 재시작용) */

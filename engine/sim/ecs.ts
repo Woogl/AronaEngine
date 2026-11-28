@@ -259,6 +259,7 @@ export function cloneState(s: State): State {
   return {
     ...s,
     vars: { ...s.vars },
+    camera: { ...s.camera },
     events: s.events.map((e) => ({ ...e })),
     ecs: {
       tables: s.ecs.tables.map((t) => {

@@ -10,7 +10,6 @@ export interface InspectorHost {
   def: GameDef;
   canvas: HTMLCanvasElement;
   state(): State;
-  cam(): Vec;
   paused(): boolean;
   setPaused(p: boolean): void;
   stepOnce(): void;
@@ -55,7 +54,7 @@ export function createInspector(host: InspectorHost) {
     e.stopPropagation();
     e.preventDefault();
     const r = host.canvas.getBoundingClientRect();
-    const cam = host.cam();
+    const cam = host.state().camera;
     const view = viewSize(host.def);
     const x = ((e.clientX - r.left) / r.width) * view.width + cam.x;
     const y = ((e.clientY - r.top) / r.height) * view.height + cam.y;
