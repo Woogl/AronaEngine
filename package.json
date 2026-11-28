@@ -30,6 +30,7 @@
     "prethumbs": "node tools/assemble.ts",
     "prerecord": "node tools/assemble.ts",
     "bench": "node tools/bench.ts",
+    "bench:render": "node tools/bench-render.ts",
     "new": "node tools/new.ts"
   },
   "devDependencies": {
