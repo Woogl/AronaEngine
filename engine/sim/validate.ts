@@ -207,8 +207,11 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const strings = new Set<string>();
   if (def.locale) {
     const { langs, strings: table } = def.locale;
-    need(Array.isArray(langs) && langs.length > 0 && new Set(langs).size === langs.length, "locale.langs: 서로 다른 언어 코드가 하나 이상 필요");
-    need(def.locale.var in def.vars, `locale.var: vars 에 없는 변수 "${def.locale.var}"`);
+    need(Array.isArray(langs) && langs.length > 0 && new Set(langs).size === langs.length && langs.every((l) => typeof l === "string" && l.trim() !== ""), "locale.langs: 서로 다른 언어 코드가 하나 이상 필요");
+    const lv = def.locale.var;
+    need(typeof lv === "string" && Object.hasOwn(def.vars, lv), `locale.var: vars 에 없는 변수 "${lv}"`);
+    if (typeof lv === "string" && Object.hasOwn(def.vars, lv)) need(Number.isInteger(def.vars[lv]) && def.vars[lv] >= 0 && def.vars[lv] < (langs?.length ?? 0), `locale.var: vars.${lv} 의 값은 langs 의 번호 (0..${(langs?.length ?? 1) - 1})`);
+    for (const [name, sc] of Object.entries(def.scenes ?? {})) need(!(typeof lv === "string" && sc?.vars && Object.hasOwn(sc.vars, lv)), `scenes.${name}.vars: 언어 변수 "${lv}" 는 씬이 덮어쓰지 않는다 (고른 언어가 사라진다)`);
     for (const [k, texts] of Object.entries(table ?? {})) {
       strings.add(k);
       need(Array.isArray(texts) && texts.length === langs?.length && texts.every((t) => typeof t === "string" && t !== ""), `locale.strings.${k}: 언어마다 글 하나씩 필요 (langs ${langs?.length}개)`);
@@ -339,6 +342,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       nd([h.text, h.repeat, h.bar].filter((x) => x !== undefined).length === 1, "hud: text·repeat·bar 중 하나만");
       for (const m of (h.text ?? "").matchAll(VAR_REF)) nd(m[1] in d.vars, `hud: 없는 변수 {${m[1]}}`);
       for (const m of (h.text ?? "").matchAll(STRING_REF)) nd(strings.has(m[1]), `hud: locale.strings 에 없는 문자열 {@${m[1]}}`);
+      nd((h.text ?? "").replace(STRING_REF, "").indexOf("{@") < 0, `hud: 잘못 쓴 문자열 참조 "${h.text}" ({@키} 꼴로)`);
       if (h.bar) {
         for (const k of [h.bar.value, h.bar.max]) nd(k in d.vars, `hud: bar 에 없는 변수 "${k}"`);
         nd(h.bar.w > 0 && h.bar.h > 0 && !h.icon, "hud: bar 는 w·h 가 양수이고 icon 을 쓰지 않는다");

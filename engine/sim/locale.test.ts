@@ -51,6 +51,9 @@ test("다국어: 저장된 언어로 시작하고, 번호가 범위를 벗어나
   assert.deepEqual(texts(d, createState(d, 1, { lang: 1 })), ["Arona Run", "3 coins / 3"]);
   assert.equal(renderText(d, { lang: 9, coins: 1 }, "{@title}"), "아로나 런");
   assert.equal(renderText(d, { lang: -1, coins: 1 }, "{@title}"), "아로나 런");
+  assert.equal(renderText(d, { lang: NaN, coins: 1 }, "{@title}{@toString}"), "아로나 런");
+  d.locale!.strings.money = ["$& $1 {coins}", "$$"];
+  assert.equal(renderText(d, { lang: 0, coins: 2 }, "{@money}"), "$& $1 2", "문자열의 $ 는 그대로");
   assert.equal(renderText({ ...d, locale: undefined }, { coins: 2 }, "x{coins}"), "x2", "locale 없는 게임의 글은 그대로");
 });
 
@@ -72,6 +75,22 @@ test("다국어 검증: 빠진 번역, 없는 키·변수, 겹친 언어, 이름
   assert.match(errs, /locale\.strings\.who: 없는 변수 \{ghost\}/);
   assert.match(errs, /hud: locale\.strings 에 없는 문자열 \{@missing\}/);
   assert.match(errs, /locale\.strings\.bad_key: 이름은 camelCase/);
+  const odd = base();
+  odd.vars.lang = 5;
+  odd.locale!.langs = ["ko", " "];
+  odd.scenes = { a: { vars: { lang: 1 } } };
+  odd.startScene = "a";
+  odd.hud = [{ text: "{@ti-tle} {@title", x: 0, y: 0 }];
+  const more = validateDef(odd, systems).join("\n");
+  assert.match(more, /locale\.langs: 서로 다른 언어 코드/);
+  assert.match(more, /locale\.var: vars\.lang 의 값은 langs 의 번호 \(0\.\.1\)/);
+  assert.match(more, /scenes\.a\.vars: 언어 변수 "lang" 는 씬이 덮어쓰지 않는다/);
+  assert.match(more, /hud: 잘못 쓴 문자열 참조/);
+  const proto = base();
+  proto.locale!.var = "constructor";
+  assert.match(validateDef(proto, systems).join("\n"), /locale\.var: vars 에 없는 변수 "constructor"/);
+  const shapes: unknown[] = ["x", [], 3, {}, { langs: "ko", var: 1, strings: [1] }, { langs: ["ko"], var: "lang", strings: { a: "x", b: null } }];
+  for (const bad of shapes) assert.ok(validateDef({ ...base(), locale: bad as GameDef["locale"] }, systems).length > 0, "모양이 틀린 locale 은 던지지 않고 오류로 보고");
   const none = base();
   delete none.locale;
   assert.match(validateDef(none, systems).join("\n"), /hud: locale\.strings 에 없는 문자열 \{@title\}/);

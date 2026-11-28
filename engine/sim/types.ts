@@ -264,7 +264,7 @@ export interface GameDef {
   post?: PostDef;
 }
 
-/** 다국어 글. 글(HUD text 등)에서 `{@키}` 로 쓰면 지금 언어의 문자열이 나온다. 문자열을 State 에 담지 않는다: 고른 언어는 숫자 변수(langs 의 번호)다 */
+/** 다국어 글. 글(HUD text)에서 `{@키}` 로 쓰면 지금 언어의 문자열이 나온다. 문자열을 State 에 담지 않는다: 고른 언어는 숫자 변수(langs 의 번호)다 */
 export interface LocaleDef {
   langs: string[]; // 언어 코드 (예: ["ko", "en"]). 첫 번째가 기본 언어
   var: string; // 지금 언어의 번호(langs 의 몇 번째)를 담은 vars 이름. 게임 시스템이 바꾸고, save.vars 에 넣으면 다음에도 남는다
