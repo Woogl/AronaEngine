@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"shot":{},"life":{"ticks":48}},
+  "components": {"shot":{}},
   "shape": "circle",
   "size": {"x":8,"y":8},
   "drawSize": {"x":12,"y":12},
