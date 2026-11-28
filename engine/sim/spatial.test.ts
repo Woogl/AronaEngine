@@ -108,7 +108,7 @@ test("공간 해시: 빠르게 움직이는 엔티티도 쓸어 본 경로의 �
     initial.push({ prefab: "fast", pos: { x: a.x + 100 + (i % 7) - 3, y: a.y - 75 + (i % 5) - 2 } });
   }
   const def: GameDef = {
-    id: "t", title: "t", description: "t", thumbnail: {}, tickRate: 60,
+    id: "t", title: "t", description: "t", tickRate: 60,
     world: { width: 400, height: 300, background: "#000" }, actions: {}, vars: {},
     components: { a: {}, b: {} },
     prefabs: {
