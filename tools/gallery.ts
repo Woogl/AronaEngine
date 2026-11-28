@@ -15,10 +15,10 @@ export function galleryPage(games: GameDef[], head: string): string {
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RuonEngine Games</title>
 ${head}
 <style>body{margin:0;padding:24px 16px;background:#020617;color:#e2e8f0;font:16px/1.5 system-ui,sans-serif}main{max-width:1600px;margin:auto}
-ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
-li{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;display:flex;flex-direction:column}li:hover{border-color:#38bdf8}
-a{color:#38bdf8;font-size:18px;font-weight:600;text-decoration:none}a b{display:block}p{margin:4px 0 0;color:#94a3b8;font-size:14px}
+ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px}
+li{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;position:relative;min-width:0;overflow-wrap:anywhere}li:hover{border-color:#38bdf8}
+a{color:#38bdf8;font-size:18px;font-weight:600;text-decoration:none}a b{display:block}a::after{content:"";position:absolute;inset:0}p{margin:4px 0 0;color:#94a3b8;font-size:14px}
 img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;border-radius:8px;margin-bottom:10px;background:#000;image-rendering:pixelated}
-@media (max-width:600px){ul{grid-template-columns:1fr 1fr;gap:10px}li{padding:8px}a{font-size:15px}p{font-size:12px}}</style></head>
+@media (max-width:600px){ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}li{padding:8px}a{font-size:15px}p{font-size:12px}}</style></head>
 <body><main><h1>RuonEngine Games</h1><ul>${items}</ul></main></body></html>`;
 }
