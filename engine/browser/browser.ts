@@ -5,6 +5,7 @@ import { createAudio } from "./audio.ts";
 import { createFx } from "./fx.ts";
 import { createInput } from "./input.ts";
 import { createInspector } from "./inspector.ts";
+import { createKeymap, openKeySettings } from "./keys.ts";
 import { viewSize } from "../sim/camera.ts";
 import { buildFrame, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
@@ -149,7 +150,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     fx.clear();
     shown = undefined; // 지난 판의 화면이 새 판의 화면 전환에 쓰이지 않게
   };
-  const input = createInput(def, canvas, () => audio.unlock()); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리
+  const keymap = createKeymap(def);
+  const input = createInput(def, canvas, keymap.actionOf, () => audio.unlock()); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리
   addEventListener("keydown", (e) => {
     if (e.key === "r" || e.key === "R") reset((seed + 1) | 0);
   });
@@ -201,8 +203,15 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     last = now;
     if (loading) acc = 0;
     while (!paused && acc >= dtMs) {
-      if (state.status === "playing") tick(input.read());
-      else if (input.anyPadButton() && state.tick > 0) reset((seed + 1) | 0);
+      if (state.status === "playing") {
+        tick(input.read());
+        // 키 설정 화면: game.json keySettings 이벤트가 나면 연다. 열려 있는 동안 시뮬레이션은 멈춘다 (사람이 실시간으로 할 때만: step() 으로 돌리는 도구·봇에는 뜨지 않는다)
+        if (def.keySettings && state.events.some((e) => e.type === def.keySettings)) {
+          paused = true;
+          input.clear();
+          openKeySettings(def, keymap, state.vars, () => (input.clear(), (paused = false))); // 열린 동안 __engine.pause() 를 불렀어도 닫으면 이어 간다 (사람이 연 화면이다)
+        }
+      } else if (input.anyPadButton() && state.tick > 0) reset((seed + 1) | 0);
       acc -= dtMs;
     }
     if (paused) acc = 0;
@@ -244,6 +253,12 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     /** 지금 재생 중인 배경음악 이름 (오디오가 잠겨 있으면 undefined) */
     music: () => audio.music,
     volume: () => audio.level,
+    /** 지금 키 표 (액션 → 키들). 키 설정에서 바꾼 값이 반영된다 */
+    keys: () => keymap.all(),
+    /** 액션의 키를 바꾼다 (키 설정 화면과 같은 동작, 이 브라우저에 저장) */
+    rebind: (action: string, key: string) => keymap.set(action, key),
+    /** 바꾼 키를 지우고 기본 키(game.json)로 */
+    resetKeys: () => keymap.reset(),
     /** 화면에 떠 있는 파티클 수 */
     particles: () => fx.count,
     /** 저장 데이터 삭제 (다음 reset 부터 기본값) */

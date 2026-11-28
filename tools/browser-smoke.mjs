@@ -73,6 +73,27 @@ if (startScene && !(await player())) {
   }
 }
 
+// 키 설정: right 의 키를 바꾸면 새 키로 움직이고 옛 키는 듣지 않는다. 끝나면 기본 키로 되돌린다
+{
+  const keys = await page.evaluate(() => window.__engine.keys());
+  await wait(600); // 앞 검사에서 움직이던 것이 멈춘 뒤에 잰다 (미끄러짐·한 칸 걷기)
+  const p0 = await player();
+  if (keys.right && p0) {
+    await page.evaluate(() => window.__engine.rebind("right", "F8"));
+    await page.keyboard.down(keyName(keys.right[0]));
+    await wait(300);
+    await page.keyboard.up(keyName(keys.right[0]));
+    const p1 = await player();
+    await page.keyboard.down("F8");
+    await wait(400);
+    await page.keyboard.up("F8");
+    const p2 = await player();
+    await page.evaluate(() => window.__engine.resetKeys());
+    const back = await page.evaluate(() => window.__engine.keys());
+    checks.rebind = !!p1 && !!p2 && p1.x <= p0.x && p2.x > p1.x && JSON.stringify(back) === JSON.stringify(keys);
+  }
+}
+
 // 1) 실시간 입력 검사 (게임패드 → 액션). 시작 화면이 있으면 A 버튼으로 시작
 await page.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
 if (startScene && !(await player())) {
@@ -144,6 +165,7 @@ const WHY = {
   keyHoldRight: MOVE,
   padRight: MOVE,
   mouseSteer: "followPointer 게임: 캔버스 위쪽을 누르고 있으면 player 엔티티가 위로(y 감소) 20px 넘게 움직여야 한다",
+  rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 player 엔티티가 오른쪽으로 움직이고, __engine.resetKeys() 가 기본 키로 되돌려야 한다",
   font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",
   inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
   inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",
