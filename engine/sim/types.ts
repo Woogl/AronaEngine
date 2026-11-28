@@ -179,6 +179,8 @@ export interface ActionDef {
   pad?: string[];
   /** 마우스 버튼 (left|middle|right). 터치 화면에서는 캔버스 터치가 left 다 */
   mouse?: string[]; // "left" | "middle" | "right"
+  /** 키 설정 화면에 보일 이름 ({@문자열 키} 를 쓸 수 있다). 없으면 액션 이름 */
+  label?: string;
 }
 
 /** 씬: 게임 정의의 일부를 덮어쓴다. 씬에 들어갈 때 엔티티를 새로 만들고 vars 를 덮어쓴다.
@@ -298,6 +300,8 @@ export interface GameDef {
   save?: { vars: string[] };
   /** 소리 크기(0~100, 효과음·음악 전체)를 담은 vars 이름. 게임 시스템이 그 변수를 바꾸면 바로 따라간다 (설정 화면, save.vars 에 넣으면 남는다). 브라우저 전용 */
   volume?: string;
+  /** 키 설정 화면을 여는 이벤트 이름 (보통 설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다 (시뮬레이션은 멈춰 있고, 입력은 여전히 액션 이름) */
+  keySettings?: string;
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */
   pointer?: boolean;
   backdrop?: BackdropDef;

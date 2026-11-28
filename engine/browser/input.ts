@@ -25,15 +25,14 @@ function padPressed(gp: Gamepad, b: string): boolean {
   return !!btn && (btn.pressed || btn.value > 0.5);
 }
 
-export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGesture: () => void) {
+/** keyAction: 키 → 액션 (키 설정에서 바꾼 키가 반영된 표, keys.ts) */
+export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: (key: string) => string | undefined, onUserGesture: () => void) {
   const held = new Set<string>(); // 키보드 + 터치 패드
   const mouseHeld = new Set<string>();
   // 한 틱보다 짧게 눌렀다 뗀 키·마우스·터치도 다음 틱에 한 번은 들어가게 기억한다 (빠른 탭이 사라지지 않게)
   const tapped = new Set<string>();
-  const keyToAction = new Map<string, string>();
   const mouseToAction = new Map<string, string[]>();
   for (const [name, a] of Object.entries(def.actions)) {
-    for (const k of a.keys) keyToAction.set(k, name);
     for (const m of a.mouse ?? []) mouseToAction.set(m, [...(mouseToAction.get(m) ?? []), name]);
   }
   const view = viewSize(def);
@@ -44,11 +43,11 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
 
   addEventListener("keydown", (e) => {
     onUserGesture();
-    const a = keyToAction.get(e.key);
+    const a = keyAction(e.key);
     if (a) (held.add(a), tapped.add(a), e.preventDefault());
   });
   addEventListener("keyup", (e) => {
-    const a = keyToAction.get(e.key);
+    const a = keyAction(e.key);
     if (a) held.delete(a);
   });
   addEventListener("blur", () => (held.clear(), mouseHeld.clear()));
