@@ -1,9 +1,10 @@
-// npm run new: 샘플을 복사해 이름·기준치를 바꾼 새 게임 폴더를 만든다.
+// npm run new: 빈 템플릿 또는 샘플을 복사해 이름·기준치를 바꾼 새 게임 폴더를 만든다.
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { assembleGame } from "./assemble.ts";
 import { checkLayout } from "./layout.ts";
 import { newGame } from "./new.ts";
 
@@ -28,6 +29,25 @@ test("npm run new: 테스트 파일 이름·baseline 이름·game.json id 를 �
     rmSync(dir, { recursive: true });
     assert.throws(() => newGame(root, "new-test-game", "barrage"), /baseline\.json 에 이미/);
     assert.ok(!existsSync(dir));
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test("npm run new (기본): 빈 템플릿은 샘플을 복사하지 않고 구조·조립을 통과한다", () => {
+  const root = mkdtempSync(join(tmpdir(), "ruon-new-"));
+  try {
+    mkdirSync(join(root, "games"));
+    const made = newGame(root, "blank", undefined, "Blank");
+    const dir = join(root, "games/blank");
+    assert.ok(made.some((p) => p.endsWith("blank.test.ts")));
+    assert.deepEqual(checkLayout(join(root, "games")), []);
+    const def = JSON.parse(readFileSync(join(dir, "game.json"), "utf8"));
+    assert.equal(def.id, "blank");
+    assert.equal(def.title, "Blank");
+    assert.ok(!("music" in def) && !("backdrop" in def), "템플릿은 샘플 음악·배경을 갖지 않는다");
+    assert.deepEqual(assembleGame(dir).errors, []);
+    assert.throws(() => newGame(root, "blank"), /이미 있다/);
   } finally {
     rmSync(root, { recursive: true });
   }
