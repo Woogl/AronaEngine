@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gameContract } from "../../engine/test/contract.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
+import { entities } from "../../engine/sim/ecs.ts";
+import type { Entity, State } from "../../engine/sim/types.ts";
 import * as game from "./index.ts";
 
 const { bots, def, systems } = game;
@@ -42,4 +44,51 @@ test("타이틀: 시작을 누르지 않으면 게임이 시작되지 않는다"
 test("저장: 이전 최고 기록보다 낮으면 유지된다", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.jumper, saved: { best: 99 } });
   assert.equal(r.vars.best, 99);
+});
+
+const find = (s: State, prefab: string): Entity | undefined => entities(s).find((e) => e.prefab === prefab);
+const onTitle = (s: State) => s.scene === "title";
+
+test("1스테이지 언덕: 오른쪽만 눌러도 경사를 오르내려 언덕을 넘고, 꼭대기 코인을 모은다", () => {
+  let top = Infinity;
+  let crossed = false;
+  const r = runHeadless(def, systems, {
+    seed: 1,
+    maxTicks: 300,
+    policy: (s) => {
+      if (onTitle(s)) return ["jump"];
+      if (crossed) return []; // 언덕을 넘은 뒤(슬라임 등)는 이 테스트 밖
+      const p = find(s, "player");
+      assert.ok(p, `틱 ${s.tick}: 살아 있다`);
+      if (p.pos.x > 11 * 32) return (crossed = true), [];
+      if (p.pos.x > 4 * 32 && p.pos.x < 10 * 32) assert.equal(p.onGround, true, `틱 ${s.tick}: 언덕 위에서 땅에 붙어 있다 (x ${p.pos.x})`);
+      top = Math.min(top, p.pos.y + p.size.y / 2);
+      return ["right"];
+    },
+  });
+  assert.ok(crossed, "언덕을 넘었다");
+  assert.equal(top, 7 * 32, "언덕 꼭대기에 올랐다");
+  assert.ok(r.vars.coins >= 4, `꼭대기 코인 (${r.vars.coins})`);
+});
+
+test("1스테이지 발판: 벽돌 끝에서 기다렸다 타면 발판과 함께 가시 위를 지나 코인을 모은다", () => {
+  let rode = 0;
+  const r = runHeadless(def, systems, {
+    seed: 1,
+    maxTicks: 900,
+    policy: (s) => {
+      if (onTitle(s)) return ["jump"];
+      const p = find(s, "player"), lift = find(s, "lift");
+      assert.ok(p && lift, `틱 ${s.tick}: 플레이어와 발판이 있다`);
+      const onLift = p.onGround && Math.abs(p.pos.y + p.size.y / 2 - (lift.pos.y - lift.size.y / 2)) < 0.01;
+      if (onLift) return rode++, []; // 발판 위: 가만히
+      if (p.onGround && p.pos.y < 170 && p.pos.x > 500 && lift.pos.x > 600) return []; // 벽돌 끝: 발판이 올 때까지 기다린다
+      if (p.pos.y > 200 && p.pos.x < 335) return ["right"];
+      if (p.pos.y > 200 && p.onGround) return ["right", "jump"]; // 벽돌로 뛰어오른다
+      return p.vel.y < 0 ? ["right", "jump"] : ["right"];
+    },
+  });
+  assert.ok(rode > 200, `발판 위에 ${rode}틱`);
+  assert.equal(r.vars.lives, 3, "죽지 않았다");
+  assert.ok(r.vars.coins >= 9, `발판 길 위 코인 (${r.vars.coins})`);
 });
