@@ -176,11 +176,11 @@
     {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hurt","bounce":420}},
     {"use":"collide","with":{"a":"player","b":"coin","event":"pickup"}},
     {"use":"collide","with":{"a":"player","b":"goal","event":"goal"}},
-    {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost"}},
+    {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {"use":"countdown","with":{"tag":"squash","field":"life.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"respawn"}},
     {"use":"loseWhen","with":{"var":"lives","lte":0,"unlessTag":"ghost"}},
-    {"use":"stage","with":{"timeEvery":60}},
+    {"use":"stage","with":{"timeEvery":60,"timeStep":1}},
     {"use":"loseWhen","with":{"var":"time","lte":0}}
   ],
   "hud": [

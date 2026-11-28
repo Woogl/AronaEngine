@@ -3,7 +3,7 @@ import { core } from "../../engine/sim/ecs.ts";
 import { num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
-import { F } from "./components.gen.ts";
+import { E, F, V } from "./components.gen.ts";
 
 const magnet = system(
   { tag: ref("component"), target: ref("component"), radius: num(), strength: num() },
@@ -27,22 +27,22 @@ const magnet = system(
 
 /** 규칙: 운석에 맞으면 목숨 -1 + 잠깐 무적, 보석은 점수, 하트는 목숨 +1 (collide 가 낸 hit·pickup·heal 이벤트, a=플레이어 b=부딪힌 것) */
 const rules = system(
-  { blinkTicks: num(), gemScore: num(), heartLives: num() },
-  "hit: 운석 삭제·lives-1·blink.ticks=blinkTicks / pickup: 보석 삭제·score+gemScore / heal: 하트 삭제·lives+heartLives",
+  { hitLives: num(), blinkTicks: num(), gemScore: num(), heartLives: num() },
+  "hit: 운석 삭제·lives-hitLives·blink.ticks=blinkTicks / pickup: 보석 삭제·score+gemScore / heal: 하트 삭제·lives+heartLives",
   (ctx, p) => {
     const v = ctx.state.vars;
     for (const ev of ctx.state.events) {
       if (ev.b === undefined) continue;
-      if (ev.type === "hit") {
+      if (ev.type === E.hit) {
         ctx.destroy(ev.b);
-        v.lives -= 1;
+        v[V.lives] -= p.hitLives;
         if (ev.a !== undefined) ctx.setField(ev.a, F.blink.ticks, p.blinkTicks);
-      } else if (ev.type === "pickup") {
+      } else if (ev.type === E.pickup) {
         ctx.destroy(ev.b);
-        v.score += p.gemScore;
-      } else if (ev.type === "heal") {
+        v[V.score] += p.gemScore;
+      } else if (ev.type === E.heal) {
         ctx.destroy(ev.b);
-        v.lives += p.heartLives;
+        v[V.lives] += p.heartLives;
       }
     }
   },
@@ -51,8 +51,8 @@ const rules = system(
 /** 버틴 시간 점수와 최고 기록 */
 const survival = system({ every: num(), points: num() }, "every 틱마다 score+points, best 는 score 의 최댓값", (ctx, p) => {
   const v = ctx.state.vars;
-  if (ctx.state.tick % p.every === p.every - 1) v.score += p.points;
-  v.best = Math.max(v.best, v.score);
+  if (ctx.state.tick % p.every === p.every - 1) v[V.score] += p.points;
+  v[V.best] = Math.max(v[V.best], v[V.score]);
 });
 
 export const systems: SystemRegistry = { ...builtinSystems, magnet, rules, survival };

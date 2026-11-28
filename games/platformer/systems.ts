@@ -2,10 +2,11 @@
 import { num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
+import { E, V } from "./components.gen.ts";
 
 /** id 엔티티 자리(위치·방향)에 prefab 생성 */
-function spawnAt(ctx: Ctx, prefab: string, id: number | undefined) {
-  const src = id !== undefined ? ctx.get(id) : undefined;
+function spawnAt(ctx: Ctx, prefab: string, id: number) {
+  const src = ctx.get(id);
   ctx.spawn(prefab, src ? { pos: { ...src.pos }, facing: src.facing ?? 1 } : {});
 }
 
@@ -16,36 +17,39 @@ function each(ctx: Ctx, type: string, f: (a: number | undefined, b: number | und
 
 /** 코인·밟기·죽음 (collide·stomp·platformerControl 이 낸 이벤트) */
 const rules = system(
-  { corpse: ref("prefab"), ghost: ref("prefab") },
-  "pickup: 코인 삭제·coins+1 / stomp: 적 자리에 corpse·적 삭제 / hurt·spiked·fell: 플레이어 자리에 ghost·플레이어 삭제·lives-1",
+  { corpse: ref("prefab"), ghost: ref("prefab"), coinValue: num(), deathLives: num() },
+  "pickup: 코인 삭제·coins+coinValue / stomp: 적 자리에 corpse·적 삭제 / hurt·spiked·fell: 플레이어 자리에 ghost·플레이어 삭제·lives-deathLives (한 틱에 여러 번 죽어도 한 번)",
   (ctx, p) => {
     const v = ctx.state.vars;
-    each(ctx, "pickup", (_a, b) => {
+    each(ctx, E.pickup, (_a, b) => {
       if (b !== undefined) ctx.destroy(b);
-      v.coins += 1;
+      v[V.coins] += p.coinValue;
     });
-    each(ctx, "stomp", (_a, b) => {
-      spawnAt(ctx, p.corpse, b); // 지우기 전에 (지운 엔티티는 바로 get 에서 사라진다)
-      if (b !== undefined) ctx.destroy(b);
+    // 지우기 전에 그 자리에 만든다 (지운 엔티티는 바로 get 에서 사라진다). 이미 지운 엔티티의 두 번째 이벤트는 무시
+    each(ctx, E.stomp, (_a, b) => {
+      if (b === undefined || !ctx.alive(b)) return;
+      spawnAt(ctx, p.corpse, b);
+      ctx.destroy(b);
     });
-    for (const death of ["hurt", "spiked", "fell"])
+    for (const death of [E.hurt, E.spiked, E.fell])
       each(ctx, death, (a) => {
+        if (a === undefined || !ctx.alive(a)) return;
         spawnAt(ctx, p.ghost, a);
-        if (a !== undefined) ctx.destroy(a);
-        v.lives -= 1;
+        ctx.destroy(a);
+        v[V.lives] -= p.deathLives;
       });
   },
 );
 
 /** 스테이지 진행: 유령 연출이 끝나면(respawn) 다시 시작, 골이면 최고 기록·승리, 1초마다 시간 감소 */
-const stage = system({ timeEvery: num() }, "respawn: 지금 씬 다시 시작 / goal: best=max(best,coins)·승리 / timeEvery 틱마다 time-1", (ctx, p) => {
+const stage = system({ timeEvery: num(), timeStep: num() }, "respawn: 지금 씬 다시 시작 / goal: best=max(best,coins)·승리 / timeEvery 틱마다 time-timeStep", (ctx, p) => {
   const v = ctx.state.vars;
-  each(ctx, "respawn", () => ctx.goto(ctx.state.scene));
-  each(ctx, "goal", () => {
-    v.best = Math.max(v.best, v.coins);
+  each(ctx, E.respawn, () => ctx.goto(ctx.state.scene));
+  each(ctx, E.goal, () => {
+    v[V.best] = Math.max(v[V.best], v[V.coins]);
     ctx.state.status = "won";
   });
-  if (ctx.state.tick % p.timeEvery === p.timeEvery - 1) v.time -= 1;
+  if (ctx.state.tick % p.timeEvery === p.timeEvery - 1) v[V.time] -= p.timeStep;
 });
 
 export const systems: SystemRegistry = { ...builtinSystems, rules, stage };
