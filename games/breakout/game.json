@@ -1,0 +1,92 @@
+{
+  "$schema": "../../schema/game.schema.json",
+  "id": "breakout",
+  "title": "벽돌깨기",
+  "description": "패들로 공을 튕겨 벽돌을 모두 깨는 벽돌깨기. 패들 가장자리에 맞히면 공이 비스듬히 튄다.",
+  "thumbnail": {"seconds":10},
+  "tickRate": 60,
+  "world": {"width":480,"height":640,"background":"#03071e"},
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]}
+  },
+  "vars": {"score":0,"lives":3,"best":0,"serveIn":0},
+  "save": {"vars":["best"]},
+  "startScene": "title",
+  "backdrop": {
+    "sky": ["#03071e","#10002b","#240046"],
+    "stars": {"count":70,"colors":["#ffffff","#bde0fe","#ffd6ff"],"speed":12,"size":2},
+    "layers": [{"sprite":"planet","x":380,"y":420,"scale":4,"parallax":0,"gap":600}]
+  },
+  "bgm": "space",
+  "music": {
+    "title": {
+      "bpm": 84,
+      "voices": [
+        {
+          "wave": "triangle",
+          "volume": 0.1,
+          "notes": "A4 C5 E5 A5 G5 E5 C5 E5 F4 A4 C5 F5 E5 C5 A4 C5 D4 F4 A4 D5 C5 A4 F4 A4 E4 G#4 B4 E5 D5 B4 G#4 B4"
+        },
+        {"wave":"sine","volume":0.12,"notes":"A2 _ _ _ _ _ _ _ F2 _ _ _ _ _ _ _ D2 _ _ _ _ _ _ _ E2 _ _ _ _ _ _ _"}
+      ]
+    },
+    "space": {
+      "bpm": 132,
+      "voices": [
+        {
+          "wave": "triangle",
+          "volume": 0.13,
+          "notes": "A2 - A2 A2 - A2 G2 - F2 - F2 F2 - F2 G2 - D2 - D2 D2 - D2 E2 - E2 - E2 E2 - G#2 B2 -"
+        },
+        {
+          "wave": "square",
+          "volume": 0.03,
+          "notes": "A4 - C5 E5 - A5 - G5 F5 - E5 - C5 - D5 E5 F5 - A5 - F5 - E5 D5 E5 - G#5 - B5 - E5 - A4 - C5 E5 - A5 - C6 B5 - A5 - G5 - E5 - D5 - F5 - A5 - D6 - C6 B5 G#5 - E5 - B4 -"
+        },
+        {"wave":"sine","volume":0.04,"notes":"- - E6 - - - E6 - - - E6 - - - E6 -"}
+      ]
+    }
+  },
+  "components": {"player":{},"demo":{},"ball":{},"brick":{"points":10}},
+  "initial": [],
+  "systems": [
+    {"use":"controlVelocity","with":{"tag":"player","speed":420}},
+    {"use":"move"},
+    {"use":"clampToWorld","with":{"tag":"player"}},
+    {"use":"wallBounce","with":{"tag":"ball"}},
+    {"use":"collide","with":{"a":"ball","b":"player","event":"paddle"}},
+    {"use":"collide","with":{"a":"ball","b":"brick","event":"brick"}},
+    {"use":"despawnOutside","with":{"tag":"ball","margin":16,"event":"miss"}},
+    {"use":"rules","with":{"ballSpeed":380,"maxAngle":0.8,"serveAngle":0.4,"serveTicks":45,"serveOffsetY":24}}
+  ],
+  "particles": {
+    "shards": {"count":14,"speed":[60,200],"life":0.45,"size":3,"colors":["#ffd166","#ef476f","#4cc9f0","#ffffff"]},
+    "spark": {"count":6,"speed":[40,120],"life":0.25,"size":2,"colors":["#e0aaff","#ffffff"]},
+    "lost": {
+      "count": 30,
+      "speed": [60,240],
+      "life": 0.7,
+      "size": 4,
+      "colors": ["#ef476f","#f77f00","#ffffff"],
+      "angle": -90,
+      "spread": 140
+    }
+  },
+  "fx": {"brick":"shards","paddle":"spark","miss":"lost"},
+  "shake": {"miss":8,"brick":2},
+  "sounds": {
+    "brick": {"wave":"square","freq":880,"freqEnd":1320,"duration":0.06,"volume":0.12},
+    "paddle": {"wave":"triangle","freq":440,"freqEnd":520,"duration":0.07,"volume":0.18},
+    "wall": {"wave":"triangle","freq":300,"duration":0.04,"volume":0.1},
+    "miss": {"wave":"sawtooth","freq":200,"freqEnd":40,"duration":0.4,"volume":0.2},
+    "start": {"wave":"triangle","freq":330,"freqEnd":990,"duration":0.3}
+  },
+  "sfx": {"brick":"brick","paddle":"paddle","wall":"wall","miss":"miss","scene":"start"},
+  "hud": [
+    {"text":"","icon":"heart","repeat":"lives","x":12,"y":30,"size":18},
+    {"text":"{score}","x":240,"y":32,"align":"center","size":24},
+    {"text":"BEST {best}","x":468,"y":30,"align":"right","size":14,"color":"#c77dff"}
+  ]
+}
