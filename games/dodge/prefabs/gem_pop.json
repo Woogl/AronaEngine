@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"look":{},"pop":{"grow":5,"ticks":18},"lifespan":{"ticks":18}},
+  "components": {"look":{},"pop":{},"tween":{},"lifespan":{"ticks":18}},
   "collider": {"shape":"circle","w":18,"h":18},
   "sprite": "gem1",
   "z": 1

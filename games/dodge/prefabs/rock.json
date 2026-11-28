@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"hazard":{},"look":{},"spin":{"speed":140}},
+  "components": {"hazard":{},"rock":{},"look":{},"tween":{}},
   "collider": {"shape":"circle","w":26,"h":26},
   "sprite": "rock0"
 }

@@ -57,7 +57,7 @@
     "gem_shine": {"frames":["gem1","gem1","gem2"],"frameMs":167},
     "ship_fly_big": {"frames":["ship1_big","ship2_big"],"frameMs":83}
   },
-  "components": {"player":{},"gem":{},"heart":{},"hazard":{},"spin":{"speed":0},"pop":{"grow":0,"ticks":1}},
+  "components": {"player":{},"gem":{},"heart":{},"hazard":{},"rock":{},"boulder":{},"pop":{}},
   "initial": [
     {"prefab":"player","pos":{"x":240,"y":560}},
     {"prefab":"spawner_rock","pos":{"x":0,"y":0}},
@@ -70,7 +70,20 @@
     {"use":"spawner"},
     {"use":"magnet","with":{"tag":"gem","target":"player","radius":100,"strength":240}},
     {"use":"move"},
-    {"use":"spin"},
+    {"use":"tween","with":{"tag":"rock","field":"look.angle","from":0,"to":360,"seconds":2.6,"repeat":"loop"}},
+    {"use":"tween","with":{"tag":"boulder","field":"look.angle","from":0,"to":-360,"seconds":4.5,"repeat":"loop"}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "heart",
+        "field": "look.scale",
+        "from": 1,
+        "to": 1.3,
+        "seconds": 0.45,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
     {"use":"clampToWorld","with":{"tag":"player"}},
     {"use":"outside","with":{"tag":"hazard","margin":64,"destroy":true}},
     {"use":"outside","with":{"tag":["gem","heart"],"destroy":true}},
@@ -79,7 +92,8 @@
     {"use":"overlap","with":{"a":"player","b":"heart","event":"heal"}},
     {"use":"hurt","with":{"on":"hit","invulnTicks":90,"event":"hurt"}},
     {"use":"rules","with":{"hitLives":1,"gemScore":10,"heartLives":1,"gemPop":"gem_pop"}},
-    {"use":"pop"},
+    {"use":"tween","with":{"tag":"pop","field":"look.scale","from":1,"to":2.6,"seconds":0.3,"ease":"outCubic"}},
+    {"use":"tween","with":{"tag":"pop","field":"look.alpha","from":1,"to":0,"seconds":0.3,"ease":"inQuad"}},
     {"use":"countdown","with":{"field":"blink.ticks"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"survival","with":{"everyTicks":30,"points":1,"winScore":500}}

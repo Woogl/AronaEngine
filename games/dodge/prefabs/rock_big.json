@@ -1,7 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "rock",
-  "components": {"spin":{"speed":-80}},
-  "collider": {"w":40,"h":40},
+  "components": {"hazard":{},"boulder":{},"look":{},"tween":{}},
+  "collider": {"shape":"circle","w":40,"h":40},
   "sprite": "rock0_big"
 }

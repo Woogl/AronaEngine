@@ -52,27 +52,6 @@ const rules = system(
   },
 );
 
-/** 운석이 구른다: spin.speed 도/초로 그림을 돌린다 (충돌 원은 그대로) */
-const spin = system({}, "spin 엔티티의 look.angle 을 spin.speed 도/초로 돌린다", (ctx) => {
-  for (const t of ctx.tables(C.spin, C.look)) {
-    const angle = numCol(t, F.look.angle), speed = numCol(t, F.spin.speed);
-    if (!angle || !speed) continue;
-    for (let r = 0; r < t.ids.length; r++) angle[r] = (angle[r] + speed[r] * ctx.dt) % 360;
-  }
-});
-
-/** 먹은 보석의 잔상: 커지면서 사라진다 (지우기는 lifespan) */
-const pop = system({}, "pop 엔티티가 pop.grow 배/초로 커지며 lifespan.ticks / pop.ticks 만큼 비친다", (ctx) => {
-  for (const t of ctx.tables(C.pop, C.look, C.lifespan)) {
-    const scale = numCol(t, F.look.scale), alpha = numCol(t, F.look.alpha), grow = numCol(t, F.pop.grow), ticks = numCol(t, F.pop.ticks), left = numCol(t, F.lifespan.ticks);
-    if (!scale || !alpha || !grow || !ticks || !left) continue;
-    for (let r = 0; r < t.ids.length; r++) {
-      scale[r] += grow[r] * ctx.dt;
-      alpha[r] = left[r] / ticks[r];
-    }
-  }
-});
-
 /** 버틴 시간 점수·최고 기록·승패 */
 const survival = system(
   { everyTicks: num(), points: num(), winScore: num() },
@@ -86,4 +65,4 @@ const survival = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...spawner.systems, ...inputMove.systems, ...followPointer.systems, ...hurt.systems, magnet, rules, survival, spin, pop };
+export const systems: SystemRegistry = { ...builtinSystems, ...spawner.systems, ...inputMove.systems, ...followPointer.systems, ...hurt.systems, magnet, rules, survival };
