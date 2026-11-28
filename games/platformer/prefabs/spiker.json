@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"spiker":{}},
+  "collider": {"w":30,"h":22},
+  "sprite": "spiker_walk",
+  "facing": -1
+}
