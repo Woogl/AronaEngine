@@ -50,7 +50,8 @@ test("children: 부모와 함께 생성되고 parent 컴포넌트로 이어진�
   const [ship, gun] = entities(s);
   assert.equal(ship.prefab, "ship");
   assert.equal(gun.prefab, "gun");
-  assert.deepEqual(gun.components.parent, { id: ship.id, ox: 8, oy: -2 });
+  assert.deepEqual(gun.components.parent, { id: ship.id, ox: 8, oy: -2, flip: true });
+  assert.equal(gun.facing, 1, "flip 이면 부모 facing 을 처음부터 따른다");
   assert.deepEqual(gun.pos, { x: 58, y: 48 });
 });
 
@@ -89,4 +90,31 @@ test("Op spawn 도 자식을 함께 만든다", () => {
     ["ship", "gun"],
   );
   assert.deepEqual(validateDef(d, builtinSystems), []);
+});
+
+test("extends: 벡터는 축별로 합친다", () => {
+  const d = def();
+  d.prefabs.tall = { extends: "base", size: { x: 4 } as { x: number; y: number } };
+  assert.deepEqual(resolvePrefab(d, "tall")?.size, { x: 4, y: 10 });
+});
+
+test("children: flip false 면 생성 위치와 followParent 위치가 같다 (첫 프레임에 튀지 않음)", () => {
+  const d = def();
+  d.prefabs.ship = { ...d.prefabs.ship, facing: -1, vel: { x: 0, y: 0 }, children: [{ prefab: "gun", offset: { x: 8, y: 0 }, flip: false }] };
+  const s0 = createState(d, 1);
+  const s1 = step(d, builtinSystems, s0, []);
+  assert.equal(entities(s0)[1].pos.x, 58);
+  assert.equal(entities(s1)[1].pos.x, 58);
+});
+
+test("검증: 잘못된 children 모양은 던지지 않고 오류로 보고, followParent 는 씬마다 검사", () => {
+  const d = def();
+  d.prefabs.bad1 = { children: {} as unknown as [] };
+  d.prefabs.bad2 = { children: [null] as unknown as [] };
+  let errs = validateDef(d, builtinSystems).join("\n");
+  assert.match(errs, /bad1\.children: 배열이어야 함/);
+  assert.match(errs, /bad2\.children\[0\]: \{ prefab, offset\?, flip\? \} 객체여야 함/);
+  const sc = def({ startScene: "a", scenes: { a: { systems: [{ use: "move" }] } } });
+  errs = validateDef(sc, builtinSystems).join("\n");
+  assert.match(errs, /scenes\.a: systems: 자식이 있는 프리팹\(ship\)이 생기므로 followParent 가 필요/);
 });

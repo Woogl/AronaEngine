@@ -34,7 +34,7 @@ export interface PrefabDef {
   /** 이 프리팹을 이어받는다. 적은 값만 덮어쓰고, components 는 컴포넌트별로 필드를 합친다 */
   extends?: string;
   /** 함께 생성되는 자식들. 자식은 빌트인 parent 컴포넌트를 받고 followParent 가 부모를 따라가게 한다 */
-  children?: { prefab: string; offset?: Vec }[];
+  children?: { prefab: string; offset?: Vec; flip?: boolean }[];
   components?: Record<string, Component>;
   pos?: Vec;
   vel?: Vec;

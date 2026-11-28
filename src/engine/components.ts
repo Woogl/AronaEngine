@@ -6,7 +6,7 @@ import type { Component, GameDef } from "./types.ts";
 export const BUILTIN_COMPONENTS: Record<string, { fields: Component; doc: string }> = {
   blink: { fields: { ticks: 0 }, doc: "ticks > 0 동안 렌더러가 깜빡여 그림 (무적 시간). countdown 으로 줄인다" },
   jumper: { fields: { coyote: 0, jumpBuf: 0, held: false }, doc: "platformerControl 내부 상태 (자동으로 붙음)" },
-  parent: { fields: { id: 0, ox: 0, oy: 0 }, doc: "부모 엔티티 번호와 오프셋. 프리팹 children 이 붙이고 followParent 가 부모를 따라가게 한다" },
+  parent: { fields: { id: 0, ox: 0, oy: 0, flip: true }, doc: "부모 엔티티 번호, 오프셋, flip(부모 facing 이 -1 이면 ox 반전·facing 따라감). 프리팹 children 이 붙이고 followParent 가 부모를 따라가게 한다" },
 };
 
 /** 컴포넌트 이름 → 필드 기본값 (빌트인 + 게임 선언). 없는 이름이면 undefined */

@@ -1,6 +1,7 @@
 import { parseNotes } from "./music.ts";
 import { sceneDef } from "./world.ts";
-import { extendsChain, resolvePrefab } from "./prefabs.ts";
+import { extendsChain, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
+import { tileSpawns } from "./tilemap.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField } from "./components.ts";
 import type { RefKind, Ref, Report } from "./params.ts";
 import type { GameDef, SystemRegistry } from "./types.ts";
@@ -92,31 +93,41 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         need(!cycle, `prefabs.${name}.extends: 순환 (${chain.join(" → ")} → ${chain[0]} …)`);
       }
     }
-    (p.children ?? []).forEach((ch, i) => need(prefabs.has(ch.prefab), `prefabs.${name}.children[${i}].prefab: 없는 프리팹 "${ch.prefab}"`));
+    if (p.children !== undefined) {
+      if (!Array.isArray(p.children)) need(false, `prefabs.${name}.children: 배열이어야 함`);
+      else
+        p.children.forEach((ch: unknown, i) => {
+          const c = ch as { prefab?: unknown } | null;
+          if (!isPlain(c) || typeof c?.prefab !== "string") need(false, `prefabs.${name}.children[${i}]: { prefab, offset?, flip? } 객체여야 함`);
+          else need(prefabs.has(c.prefab), `prefabs.${name}.children[${i}].prefab: 없는 프리팹 "${c.prefab}"`);
+        });
+    }
   }
-  // 자식 순환 (A 의 자식이 다시 A 를 낳는 경우) 은 끝없이 생성되므로 막는다
-  const childrenOf = (n: string) => {
+  // 자식 그래프: 순환(A 의 자식이 다시 A 를 낳음)과 너무 깊은 트리를 막는다 (한 번의 DFS, 3색 표시)
+  const childrenOf = (n: string): string[] => {
     try {
-      return (resolvePrefab(def, n)?.children ?? []).map((c) => c.prefab).filter((c) => prefabs.has(c));
+      const ch: unknown = resolvePrefab(def, n)?.children;
+      return Array.isArray(ch) ? ch.flatMap((c: { prefab?: unknown } | null) => (typeof c?.prefab === "string" && prefabs.has(c.prefab) ? [c.prefab] : [])) : [];
     } catch {
       return []; // extends 순환은 위에서 보고
     }
   };
-  for (const start of prefabs) {
-    const stack: [string, string[]][] = [[start, [start]]];
-    let found: string[] | undefined;
-    while (stack.length && !found) {
-      const [n, path] = stack.pop()!;
-      for (const c of childrenOf(n)) {
-        if (c === start) found = [...path, c];
-        else if (!path.includes(c)) stack.push([c, [...path, c]]);
-      }
+  const color = new Map<string, "grey" | "black">();
+  const depthOf = new Map<string, number>();
+  const visit = (n: string, path: string[]): number => {
+    if (color.get(n) === "black") return depthOf.get(n)!;
+    if (color.get(n) === "grey") {
+      need(false, `prefabs.${n}.children: 순환 (${[...path.slice(path.indexOf(n)), n].join(" → ")})`);
+      return 0;
     }
-    if (found) need(false, `prefabs.${start}.children: 순환 (${found.join(" → ")})`);
-  }
-  const usesFollow = [...(def.systems ?? []), ...Object.values(def.scenes ?? {}).flatMap((sc) => sc.systems ?? [])].some((x) => x.use === "followParent");
-  for (const [name, p] of Object.entries(def.prefabs ?? {}))
-    if (p.children?.length) need(usesFollow, `prefabs.${name}.children: 자식이 부모를 따라가려면 systems 에 followParent 가 필요 (이동·충돌 뒤에)`);
+    color.set(n, "grey");
+    let d = 0;
+    for (const c of childrenOf(n)) d = Math.max(d, 1 + visit(c, [...path, n]));
+    color.set(n, "black");
+    depthOf.set(n, d);
+    return d;
+  };
+  for (const n of prefabs) if (visit(n, []) > MAX_CHILD_DEPTH) need(false, `prefabs.${n}.children: 자식 깊이 ${depthOf.get(n)} 이 한도 ${MAX_CHILD_DEPTH} 를 넘음`);
   // 시스템이 고르는 컴포넌트는 선언되어 있고, 게임 컴포넌트라면 어떤 프리팹이 가지고 있어야 한다
   const hasComponent = (n: string) => Object.hasOwn(BUILTIN_COMPONENTS, n) || usedComponents.has(n);
   const fieldType = (path: string) => {
@@ -161,6 +172,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     d.initial?.forEach((i, n) => nd(prefabs.has(i.prefab), `initial[${n}].prefab: 없는 프리팹 "${i.prefab}"`));
     const events = new Set<string>(["jump", "scene"]); // 빌트인이 고정 이름으로 내는 이벤트
     const listens: Ref[] = [];
+    const scenePrefabs = new Set<string>([...(d.initial ?? []), ...tileSpawns(d)].map((i) => i.prefab).filter((n) => prefabs.has(n)));
     // vars 는 씬을 넘어 이어지므로 기본 vars + 모든 씬의 vars 를 받는다
     const allVars = new Set([...Object.keys(def.vars ?? {}), ...Object.values(def.scenes ?? {}).flatMap((sc) => Object.keys(sc.vars ?? {}))]);
     // 이름 참조 종류 → 있는지 확인. 시스템 파라미터 정의(params.ts 의 ref)가 무엇을 가리키는지 정한다.
@@ -184,7 +196,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       for (const ref of r.refs) {
         if (ref.kind === "emits") events.add(ref.name);
         else if (ref.kind === "event") listens.push(ref);
-        else nd(known[ref.kind][0](ref.name), `${ref.path}: ${known[ref.kind][1]} "${ref.name}"`);
+        else {
+          if (ref.kind === "prefab") scenePrefabs.add(ref.name);
+          nd(known[ref.kind][0](ref.name), `${ref.path}: ${known[ref.kind][1]} "${ref.name}"`);
+        }
       }
       const ops: unknown = (s.with ?? {}).do;
       if (Array.isArray(ops))
@@ -195,6 +210,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         });
       if (s.use === "followPointer") nd(def.pointer, `systems[${n}]: followPointer 는 game.json 에 "pointer": true 필요`);
     });
+    // 이 씬에서 생길 수 있는 프리팹 중 자식이 있으면 이 씬의 systems 에 followParent 가 있어야 한다
+    const withKids = [...scenePrefabs].filter((n) => childrenOf(n).length);
+    if (withKids.length) nd(d.systems?.some((x) => x.use === "followParent"), `systems: 자식이 있는 프리팹(${withKids.join(", ")})이 생기므로 followParent 가 필요 (이동·충돌 뒤에)`);
     for (const l of listens) nd(events.has(l.name), `${l.path}: "${l.name}" 를 발생시키는 시스템이 없음 (게임 전용 시스템이 emit 한다면 emits() 로 선언)`);
     const tm = d.tilemap;
     if (tm) {

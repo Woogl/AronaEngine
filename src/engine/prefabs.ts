@@ -1,6 +1,9 @@
 // 프리팹 상속(extends)과 자식(children). 정의(def)에서 "다 펼친" 프리팹을 계산한다.
 import type { Component, GameDef, PrefabDef } from "./types.ts";
 
+/** 자식 깊이 한도 (부모 → 자식 → 손자 …) */
+export const MAX_CHILD_DEPTH = 16;
+
 /** extends 를 따라가며 합친 프리팹. 없는 이름이면 undefined. 순환이면 오류 (validateDef 가 먼저 잡는다) */
 export function resolvePrefab(def: GameDef, name: string, seen: string[] = []): PrefabDef | undefined {
   if (!def.prefabs || !Object.hasOwn(def.prefabs, name)) return undefined;
@@ -12,7 +15,9 @@ export function resolvePrefab(def: GameDef, name: string, seen: string[] = []): 
   const { extends: _e, ...own } = p;
   const components: Record<string, Component> = { ...base.components };
   for (const [c, v] of Object.entries(own.components ?? {})) components[c] = { ...base.components?.[c], ...v };
-  return { ...base, ...own, components, ...(own.children ?? base.children ? { children: own.children ?? base.children } : {}) };
+  // 벡터는 축별로 합친다 (size: {x} 만 적으면 y 는 부모 값)
+  const vec = (k: "pos" | "vel" | "size" | "drawSize") => (base[k] || own[k] ? { [k]: { ...base[k], ...own[k] } } : {});
+  return { ...base, ...own, components, ...vec("pos"), ...vec("vel"), ...vec("size"), ...vec("drawSize") };
 }
 
 /** extends 체인 (자기 자신부터). 순환이면 순환이 시작되는 이름에서 멈추고 cycle=true */
