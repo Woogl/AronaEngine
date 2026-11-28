@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "bullet",
+  "drawSize": {"x":10,"y":10},
+  "sprite": "orb_blue"
+}

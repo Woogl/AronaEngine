@@ -1,0 +1,152 @@
+{
+  "$schema": "../../schema/game.schema.json",
+  "id": "barrage",
+  "title": "Barrage",
+  "description": "보스가 쏟아내는 수천 발의 탄막을 피하며 맞받아 쏘세요. 보스에게 400번 맞히면 승리. 키보드·게임패드, 또는 마우스/손가락으로 끌어서 조종.",
+  "thumbnail": {"seconds":40},
+  "tickRate": 60,
+  "world": {"width":480,"height":640,"background":"#0b0221"},
+  "pointer": true,
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "up": {"keys":["ArrowUp","w"]},
+    "down": {"keys":["ArrowDown","s"]},
+    "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]},
+    "steer": {"keys":[],"mouse":["left"]}
+  },
+  "vars": {"score":0,"lives":3,"damage":0,"best":0},
+  "save": {"vars":["best"]},
+  "startScene": "title",
+  "backdrop": {
+    "sky": ["#0b0221","#240046","#3c096c"],
+    "stars": {"count":90,"colors":["#ffffff","#c77dff","#70d6ff"],"speed":120,"size":2}
+  },
+  "bgm": "boss",
+  "music": {
+    "title": {
+      "bpm": 90,
+      "voices": [
+        {"wave":"triangle","volume":0.1,"notes":"E4 G4 B4 E5 D5 B4 G4 B4 C4 E4 G4 C5 B4 G4 E4 G4"},
+        {"wave":"sine","volume":0.12,"notes":"E2 _ _ _ _ _ _ _ C2 _ _ _ _ _ _ _"}
+      ]
+    },
+    "boss": {
+      "bpm": 150,
+      "voices": [
+        {
+          "wave": "triangle",
+          "volume": 0.13,
+          "notes": "E2 E2 - E2 G2 - E2 - D2 D2 - D2 F2 - D2 - C2 C2 - C2 E2 - C2 - B1 B1 - B1 D#2 - F#2 -"
+        },
+        {
+          "wave": "square",
+          "volume": 0.03,
+          "notes": "E5 - G5 - B5 - A5 G5 F#5 - A5 - D6 - C6 B5 C6 - G5 - E5 - G5 A5 B5 - D#5 - F#5 - B5 -"
+        }
+      ]
+    }
+  },
+  "animations": {"ship_fly":{"frames":["ship1","ship2"],"fps":12}},
+  "components": {"player":{},"boss":{},"shot":{},"bullet":{},"demo":{}},
+  "initial": [{"prefab":"player","pos":{"x":240,"y":560}},{"prefab":"boss","pos":{"x":240,"y":110}}],
+  "systems": [
+    {"use":"controlVelocity","with":{"tag":"player","speed":240}},
+    {"use":"followPointer","with":{"tag":"player","speed":300,"action":"steer"}},
+    {"use":"sway","with":{"tag":"boss","amplitude":150,"period":420}},
+    {"use":"autoFire","with":{"tag":"player","shot":"shot","every":6,"speed":720,"gap":12}},
+    {
+      "use": "bulletPattern",
+      "with": {
+        "emitter": "boss",
+        "bullet": "bullet",
+        "count": 14,
+        "every": 24,
+        "speed": 130,
+        "turn": 9,
+        "jitter": 10,
+        "whenVar": "damage",
+        "range": [0,400]
+      }
+    },
+    {
+      "use": "bulletPattern",
+      "with": {
+        "emitter": "boss",
+        "bullet": "bullet_gold",
+        "count": 5,
+        "every": 50,
+        "speed": 190,
+        "spread": 50,
+        "aimAt": "player",
+        "jitter": 6,
+        "whenVar": "damage",
+        "range": [0,400]
+      }
+    },
+    {
+      "use": "bulletPattern",
+      "with": {
+        "emitter": "boss",
+        "bullet": "bullet_blue",
+        "count": 6,
+        "every": 3,
+        "speed": 60,
+        "turn": 5,
+        "whenVar": "damage",
+        "range": [120,400]
+      }
+    },
+    {
+      "use": "bulletPattern",
+      "with": {
+        "emitter": "boss",
+        "bullet": "bullet_blue",
+        "count": 6,
+        "every": 3,
+        "speed": 60,
+        "turn": -5,
+        "whenVar": "damage",
+        "range": [260,400]
+      }
+    },
+    {
+      "use": "bulletPattern",
+      "with": {
+        "emitter": "boss",
+        "bullet": "bullet",
+        "count": 36,
+        "every": 30,
+        "speed": 70,
+        "turn": 5,
+        "whenVar": "damage",
+        "range": [260,400]
+      }
+    },
+    {"use":"move"},
+    {"use":"clampToWorld","with":{"tag":"player"}},
+    {"use":"despawnOutside","with":{"tag":"bullet","margin":16}},
+    {"use":"despawnOutside","with":{"tag":"shot","margin":16}},
+    {"use":"collide","with":{"a":"shot","b":"boss","event":"strike"}},
+    {"use":"collide","with":{"a":"player","b":"bullet","event":"hit","skipIf":"blink.ticks"}},
+    {"use":"rules","with":{"strikeDamage":1,"strikeScore":10,"hitLives":1,"blinkTicks":120,"winDamage":400}},
+    {"use":"countdown","with":{"tag":"player","field":"blink.ticks"}}
+  ],
+  "particles": {
+    "burst": {"count":40,"speed":[80,300],"life":0.8,"size":4,"colors":["#ff70a6","#ffd670","#ffffff","#c77dff"]},
+    "spark": {"count":4,"speed":[40,120],"life":0.25,"size":2,"colors":["#bde0fe","#ffffff"]}
+  },
+  "fx": {"hit":"burst","strike":"spark"},
+  "shake": {"hit":10},
+  "sounds": {
+    "hit": {"wave":"sawtooth","freq":220,"freqEnd":40,"duration":0.4,"volume":0.2},
+    "tick": {"wave":"square","freq":1400,"freqEnd":900,"duration":0.03,"volume":0.03},
+    "start": {"wave":"triangle","freq":330,"freqEnd":990,"duration":0.3}
+  },
+  "sfx": {"hit":"hit","strike":"tick","scene":"start"},
+  "hud": [
+    {"text":"","icon":"heart","repeat":"lives","x":12,"y":30,"size":18},
+    {"text":"{score}","x":240,"y":32,"align":"center","size":24},
+    {"text":"BOSS {damage}/400","x":468,"y":30,"align":"right","size":14,"color":"#ff70a6"}
+  ]
+}
