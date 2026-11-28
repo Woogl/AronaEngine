@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"player":{}},
+  "shape": "rect",
+  "size": {"x":72,"y":14},
+  "sprite": "paddle"
+}

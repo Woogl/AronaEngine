@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "vars": {"score":0,"lives":3,"serveIn":45},
+  "initial": [{"prefab":"paddle","pos":{"x":240,"y":600}}],
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "r": {"prefab":"brick_red"},
+      "o": {"prefab":"brick_orange"},
+      "y": {"prefab":"brick_yellow"},
+      "g": {"prefab":"brick_green"},
+      "b": {"prefab":"brick"}
+    },
+    "rows": [
+      "...............",
+      "...............",
+      "...............",
+      "rrrrrrrrrrrrrrr",
+      "ooooooooooooooo",
+      "yyyyyyyyyyyyyyy",
+      "ggggggggggggggg",
+      "bbbbbbbbbbbbbbb",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "..............."
+    ]
+  },
+  "onLose": "gameover",
+  "onWin": "victory"
+}
