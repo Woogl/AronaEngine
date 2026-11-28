@@ -101,6 +101,6 @@ export function render(ctx: CanvasRenderingContext2D, def: GameDef, s: State) {
     ctx.font = "bold 32px system-ui, sans-serif";
     ctx.fillText(s.status === "won" ? "YOU WIN" : "GAME OVER", width / 2, height / 2);
     ctx.font = "16px system-ui, sans-serif";
-    ctx.fillText("R 키로 재시작", width / 2, height / 2 + 32);
+    ctx.fillText("R 키 또는 탭하여 재시작", width / 2, height / 2 + 32);
   }
 }

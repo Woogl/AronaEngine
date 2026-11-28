@@ -49,6 +49,7 @@ export interface HudItem {
 }
 
 export interface GameDef {
+  $schema?: string; // 에디터용 JSON Schema 경로
   id: string;
   title: string;
   description?: string;

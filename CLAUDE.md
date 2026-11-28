@@ -16,9 +16,10 @@ npm run typecheck          # 타입
 npm test                   # 정의 검증 + 결정론 + 리플레이 + 밸런스 계약
 npm run sim -- <game> --bot greedy --seeds 1-20   # 봇 플레이 통계
 npm run build              # dist/<game>.html 단일 파일
-node tools/browser-smoke.mjs <game>               # 실제 브라우저에서 실행 + 스크린샷 (dist/<game>-smoke.png)
+npm run smoke -- <game>                           # 실제 브라우저에서 실행 + 스크린샷 (dist/<game>-smoke.png)
 ```
-한 번에: `npm run check`. 스크린샷은 직접 열어 화면을 눈으로 확인한다.
+한 번에: `npm run check`. 사람이 볼 때는 `npm run dev` (http://localhost:8000, 저장하면 자동 새로고침).
+브라우저 스모크는 처음 한 번 `npx playwright install chromium` 이 필요하다. PR 마다 GitHub Actions CI 가 같은 검사를 돌리고 스크린샷을 아티팩트로 올린다. 스크린샷은 직접 열어 화면을 눈으로 확인한다.
 
 ## 새 게임 만들기
 1. 비슷한 샘플을 복사해 `games/<id>` 생성, `game.json` 의 `id` 변경. (`dodge`: 탑다운/랜덤 스폰, `platformer`: 타일맵/중력/카메라)
@@ -27,6 +28,8 @@ node tools/browser-smoke.mjs <game>               # 실제 브라우저에서 �
 4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이 공통 계약) 한 줄과 게임별 계약(이겨야 하는 조건, 져야 하는 조건) 작성.
 
 ## game.json 2D 기능 요약
+- 스키마: 각 game.json 첫 줄 `"$schema"` 로 에디터 자동완성. 타입(`types.ts`)을 바꾸면 `src/engine/schema.ts` 도 고치고 `npm run schema`.
+- 입력: `actions` 하나로 키보드와 모바일 터치 패드가 함께 만들어진다 (left/right/up/down 은 방향 패드, 나머지는 버튼). `?touch=1` 로 데스크톱에서도 강제 표시.
 - `sprites`: 문자 픽셀아트. `pixels` 의 각 문자는 `palette` 색, `.` 은 투명. 프리팹/타일의 `sprite` 로 참조하며 엔티티 `size` 로 확대된다. 왼쪽으로 움직이면 자동 좌우 반전.
 - `tilemap`: `rows` 문자열 그리드 + `legend`. 타일 속성 `solid`, `hazard`, `sprite`/`color`. `prefab` 이 있는 문자는 시작 시 그 칸에 엔티티를 스폰하는 마커(코인, 플레이어 시작점 등). 타일맵 크기 = world 크기.
 - `view` + `camera.follow`: 화면이 월드보다 작으면 태그 엔티티를 따라 스크롤.
@@ -36,6 +39,12 @@ node tools/browser-smoke.mjs <game>               # 실제 브라우저에서 �
 ## 버그 재현
 브라우저 콘솔에서 `copy(JSON.stringify(__engine.exportReplay()))` → 파일 저장 → `npm run sim -- <game> --replay file.json`.
 같은 해시가 나오면 재현 성공. 이 리플레이를 테스트로 박제한 뒤 고친다.
+
+## 배포
+main 에 머지되면 `.github/workflows/pages.yml` 이 모든 게임을 GitHub Pages 로 배포한다 (`/` = 게임 목록, `/<game>.html`).
+
+## 멀티플레이 대비
+멀티플레이(락스텝/롤백)를 염두에 두고 있다. 그래서 입력은 반드시 액션 이름 배열로만 시뮬레이션에 들어가고, State 는 해시 가능해야 한다. 이 경계를 깨는 변경(시뮬레이션 안에서 DOM/시간/네트워크 직접 접근)은 금지.
 
 ## 브라우저 디버그 API (`window.__engine`)
 `pause() resume() reset(seed) step(n, actions) getState() hash() exportReplay()`

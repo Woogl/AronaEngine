@@ -2,6 +2,7 @@
 // __engine 은 AI가 브라우저 자동화(Playwright/Chrome)로 게임을 조작·관찰하기 위한 공식 인터페이스다.
 import { createAudio } from "./audio.ts";
 import { render, viewSize } from "./render-canvas.ts";
+import { createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, step } from "./world.ts";
 import type { Replay } from "./headless.ts";
 import type { GameDef, State, SystemRegistry } from "./types.ts";
@@ -43,6 +44,14 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     if (a) held.delete(a);
   });
   addEventListener("blur", () => held.clear());
+  // 터치: 가상 패드 + 게임 종료 화면에서 캔버스를 탭하면 재시작
+  if (shouldShowTouch()) {
+    createTouchPad(def, held, () => audio.unlock());
+    canvas.addEventListener("pointerdown", () => {
+      audio.unlock();
+      if (state.status !== "playing") reset((seed + 1) | 0);
+    });
+  }
 
   const tick = (input: string[]) => {
     inputs.push(input);

@@ -9,6 +9,7 @@ npm install
 npm run check                      # 타입체크 + 테스트 + 빌드
 open dist/platformer.html          # 브라우저에서 바로 플레이 (방향키/WASD, 점프=↑/Space, R=재시작)
 npm run sim -- dodge --seeds 1-20  # 봇 20판 플레이 통계
+npm run dev                        # 개발 서버 (자동 새로고침), 모바일은 터치 패드 자동 표시
 ```
 
 ## 구조
@@ -24,9 +25,12 @@ src/engine/
   validate.ts      game.json 정적 검증 (사람이 읽는 오류 메시지)
   headless.ts      runHeadless: 봇/리플레이로 끝까지 실행
   render-canvas.ts Canvas2D 렌더러 (상태를 읽기만 함)
+  touch.ts         모바일 가상 패드 (actions 에서 자동 생성)
+  schema.ts        game.json JSON Schema (+ schema/game.schema.json)
   browser.ts       고정 타임스텝 루프 + 키보드 + window.__engine
 games/dodge/       탑다운 회피 (랜덤 스폰, 게임 전용 시스템 예시)
 games/platformer/  플랫포머 (스프라이트, 타일맵, 중력, 카메라, 효과음. 빌트인만 사용)
-tools/             sim.ts(CLI) · build.ts(단일 HTML) · browser-smoke.mjs(실브라우저 검증)
+tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · schema.ts · browser-smoke.mjs(실브라우저 검증)
+.github/workflows/ ci.yml(PR 검증) · pages.yml(main → GitHub Pages)
 CLAUDE.md          에이전트 작업 규칙
 ```

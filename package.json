@@ -6,11 +6,15 @@
     "test": "node --test \"games/**/*.test.ts\" \"src/**/*.test.ts\"",
     "sim": "node tools/sim.ts",
     "build": "node tools/build.ts",
-    "check": "npm run typecheck && npm test && npm run build"
+    "check": "npm run typecheck && npm test && npm run build",
+    "dev": "node tools/dev.ts",
+    "smoke": "node tools/browser-smoke.mjs",
+    "schema": "node tools/schema.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
+    "playwright": "^1.63.0",
     "typescript": "^7.0.2"
   },
   "type": "module",

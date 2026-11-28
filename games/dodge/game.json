@@ -1,4 +1,5 @@
 {
+  "$schema": "../../schema/game.schema.json",
   "id": "dodge",
   "title": "Dodge",
   "description": "떨어지는 운석을 피하고 코인을 모으세요. 점수 300점이면 승리.",

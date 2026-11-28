@@ -1,4 +1,5 @@
 {
+  "$schema": "../../schema/game.schema.json",
   "id": "platformer",
   "title": "Ruon Run",
   "description": "코인을 모으며 깃발까지 달리세요. 가시와 구덩이를 조심! 60초 제한.",
