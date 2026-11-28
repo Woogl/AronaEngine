@@ -1,7 +1,8 @@
-// 빌드된 게임(dist/<id>.html)을 실제 브라우저(WebGPU)에서 열어 봇 입력을 틱마다 재생하는 공용 부분 (thumbnails.ts·record.ts).
-// 처음 한 번: npx playwright install chromium
+// 빌드된 게임(dist/<id>.html)을 실제 브라우저에서 열어 봇 입력을 틱마다 재생하는 공용 부분 (thumbnails.ts·record.ts).
+//   Chromium 은 WebGPU 로 그리며 재생하고, Firefox 는 시뮬레이션만 돌린다 (브라우저 JS 엔진마다 해시가 같은지 보는 용도).
+// 처음 한 번: npx playwright install chromium firefox
 import { resolve } from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, firefox, type Browser, type Page } from "playwright";
 
 interface EngineApi {
   pause(): void;
@@ -15,15 +16,17 @@ interface EngineApi {
 }
 export type EngineWindow = Window & { __engine?: EngineApi };
 
-/** 렌더러는 WebGPU 하나: Windows 는 설치된 Edge, 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU (browser-smoke.mjs 와 같음) */
-export function launchBrowser(): Promise<Browser> {
+/** 렌더러는 WebGPU 하나: Windows 는 설치된 Edge, 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU (browser-smoke.mjs 와 같음).
+ *  "firefox" 는 WebGPU 를 꺼서 늘 시뮬레이션만 돈다 (openReplay 의 render: false 와 함께 쓴다) */
+export function launchBrowser(name: "chromium" | "firefox" = "chromium"): Promise<Browser> {
+  if (name === "firefox") return firefox.launch({ firefoxUserPrefs: { "dom.webgpu.enabled": false } });
   const channel = process.env.ARONA_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
   return chromium.launch({ args: ["--enable-unsafe-webgpu", "--autoplay-policy=no-user-gesture-required"], ...(channel ? { channel } : {}) });
 }
 
 export interface Replay {
   page: Page;
-  errors: string[]; // 페이지 오류·콘솔 오류(WebGPU 검증 오류는 콘솔에만 나온다)·WebGPU 아님
+  errors: string[]; // 페이지 오류·콘솔 오류(WebGPU 검증 오류는 콘솔에만 나온다)·WebGPU 아님 (render: false 면 페이지 오류만)
   /** 틱마다 입력 하나씩 진행하고, 그린 프레임이 화면에 올라갈 때까지 기다린다 */
   play(inputs: string[][]): Promise<void>;
   /** 그린 프레임이 화면에 올라간 뒤 렌더러가 아직 WebGPU 인지 확인한다 (아니면 errors 에 넣는다) */
@@ -31,12 +34,14 @@ export interface Replay {
   hash(): Promise<string>;
 }
 
-/** 게임을 열고 일시정지·저장 삭제 후 seed 로 리셋한 상태에서 돌려준다. sound 가 아니면 음소거 */
-export async function openReplay(browser: Browser, id: string, seed: number, { scale = 1, sound = false } = {}): Promise<Replay> {
+/** 게임을 열고 일시정지·저장 삭제 후 seed 로 리셋한 상태에서 돌려준다. sound 가 아니면 음소거.
+ *  render: false 면 렌더러를 따지지 않는다 (WebGPU 없는 브라우저에서 시뮬레이션만 돌려 해시를 볼 때) */
+export async function openReplay(browser: Browser, id: string, seed: number, { scale = 1, sound = false, render = true } = {}): Promise<Replay> {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: scale });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  // render: false 면 WebGPU 미지원 안내(console.error)가 나오므로 콘솔 오류는 보지 않는다
+  if (render) page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   // 리눅스(CI) 헤드리스의 소프트웨어 GPU 는 WebGPU 캔버스 출력에서 장치를 잃는다 → 출력만 픽셀 읽기로 (browser-smoke.mjs 와 같음)
   const present = process.env.ARONA_PRESENT ?? (process.platform === "linux" ? "&present=readback" : "");
   await page.goto("file://" + resolve(`dist/${id}.html`) + `?seed=${seed}` + present);
@@ -49,8 +54,9 @@ export async function openReplay(browser: Browser, id: string, seed: number, { s
     e.reset(s);
     return e.renderer();
   }, { s: seed, sound });
-  if (kind !== "webgpu") errors.push(`렌더러 ${kind} (WebGPU 를 쓸 수 없다)`);
+  if (render && kind !== "webgpu") errors.push(`렌더러 ${kind} (WebGPU 를 쓸 수 없다)`);
   const shown = async () => {
+    if (!render) return;
     // 그린 뒤에 렌더러를 본다 (마지막 프레임을 그리다 장치를 잃은 경우까지)
     const now = await page.evaluate(() => new Promise<string>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r((window as EngineWindow).__engine!.renderer())))));
     if (now !== "webgpu" && !errors.some((m) => m.startsWith("렌더러 "))) errors.push(`렌더러 ${now} (재생 중 WebGPU 를 잃었다)`);
