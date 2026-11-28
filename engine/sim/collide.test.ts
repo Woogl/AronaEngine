@@ -168,3 +168,51 @@ test("발판: 천장 아래로 올라가는 발판은 탄 엔티티를 천장 �
     assert.ok(h.pos.y - h.size.y / 2 >= 2 * TS - 0.01, `틱 ${i}: 머리가 천장(y ${2 * TS}) 아래 (머리 ${h.pos.y - h.size.y / 2})`);
   }
 });
+
+// platform 타일: 발판 엔티티와 같은 규칙 (위에서만 밟힌다)
+const oneWay = (rows: string[], at: { x: number; y: number }, vel = { x: 0, y: 0 }) =>
+  world(rows, {
+    tilemap: { tileSize: TS, legend: { "#": { solid: true }, "-": { platform: true } }, rows },
+    prefabs: { ...world(rows).prefabs, hero: { components: { hero: {} }, size: { x: 20, y: 28 }, vel } },
+    initial: [{ prefab: "hero", pos: at }],
+    systems: physics,
+  });
+
+test("platform 타일: 위에서 떨어지면 윗면에 내려앉아 서 있는다", () => {
+  const def = oneWay(["........", "........", "..----..", "........", "########"], { x: 100, y: 20 });
+  const seen = walk(def, 0, 60);
+  const last = seen[seen.length - 1];
+  assert.equal(last.onGround, true);
+  assert.equal(bottom(last), 2 * TS, `윗면에 섰다 (발 ${bottom(last)})`);
+  assert.ok(seen.slice(-20).every((e) => e.onGround && bottom(e) === 2 * TS), "내려앉은 뒤에는 그대로 서 있다");
+});
+
+test("platform 타일: 아래에서 뛰어오르면 통과하고, 내려오며 윗면에 올라선다", () => {
+  const def = oneWay(["........", "........", "..----..", "........", "########"], { x: 100, y: 4 * TS - 14 }, { x: 0, y: -700 });
+  const seen = walk(def, 0, 90);
+  const rise = seen.findIndex((e) => e.vel.y >= 0);
+  assert.ok(seen.slice(0, rise).every((e) => !e.onGround), "올라가는 동안 붙잡지 않는다");
+  assert.ok(Math.min(...seen.map(bottom)) < 2 * TS, `윗면 위로 뚫고 올라갔다 (가장 높을 때 발 ${Math.min(...seen.map(bottom))})`);
+  const last = seen[seen.length - 1];
+  assert.equal(last.onGround, true);
+  assert.equal(bottom(last), 2 * TS, `내려오며 윗면에 섰다 (발 ${bottom(last)})`);
+});
+
+test("platform 타일: 옆에서 걸어 들어가면 막지 않고 지나간다", () => {
+  const def = oneWay(["........", "........", "...--...", "########"], { x: 16, y: 3 * TS - 14 });
+  const seen = walk(def, 120, 90);
+  for (let i = 1; i < seen.length; i++) assert.ok(seen[i].pos.x > seen[i - 1].pos.x, `틱 ${i}: 앞으로 간다 (x ${seen[i].pos.x})`);
+  assert.ok(seen.every((e) => bottom(e) === 3 * TS && e.onGround), "바닥 높이 그대로 (발판 위로 끌어올리지 않는다)");
+  assert.ok(seen[seen.length - 1].pos.x > 5 * TS, "platform 칸을 지나갔다");
+});
+
+test("검증: platform 은 solid·slope·prefab 과 함께 쓰지 않는다", () => {
+  for (const extra of [{ solid: true }, { slope: "up" as const }, { prefab: "hero" }]) {
+    const def = world(HILL);
+    def.tilemap!.legend["-"] = { platform: true, ...extra };
+    assert.match(validateDef(def, builtinSystems).join("\n"), /platform: solid·slope·prefab/, JSON.stringify(extra));
+  }
+  const ok = world(HILL);
+  ok.tilemap!.legend["-"] = { platform: true };
+  assert.deepEqual(validateDef(ok, builtinSystems), []);
+});
