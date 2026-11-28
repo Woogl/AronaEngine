@@ -19,10 +19,11 @@ test("이징: 모든 곡선이 0 에서 0, 1 에서 1 로 끝나고, in 은 느�
   assert.ok([0.6, 0.7, 0.8, 0.9].some((t) => EASES.outBack(t) > 1), "back 은 끝 값을 살짝 넘는다");
 });
 
-test("트윈 진행: once 는 끝에서 멈추고, loop 는 다시, pingpong 은 돌아온다", () => {
+test("트윈 진행: once 는 끝에서 멈추고, loop 는 다시, pingpong 은 돌아온다, 음수 시계는 기다림", () => {
   assert.deepEqual([0, 5, 10, 15].map((k) => tweenPhase(k, 10, "once")), [0, 0.5, 1, 1]);
   assert.deepEqual([0, 5, 10, 15].map((k) => tweenPhase(k, 10, "loop")), [0, 0.5, 0, 0.5]);
   assert.deepEqual([0, 5, 10, 15, 20].map((k) => tweenPhase(k, 10, "pingpong")), [0, 0.5, 1, 0.5, 0]);
+  assert.deepEqual([-5, -1].map((k) => tweenPhase(k, 10, "once")), [0, 0], "시계가 음수면 시작 값에서 기다린다");
 });
 
 const systems = {
