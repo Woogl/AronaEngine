@@ -53,11 +53,11 @@ export const quester: Policy = (s, def) => {
   return walk ? [walk] : []; // 길이 없으면 서 있는다
 };
 
-/** 메뉴에서 comp 컴포넌트가 붙은 버튼으로 포커스를 옮겨(위·아래) 고른다 */
-function choose(s: State, comp: string): string[] {
+/** 메뉴에서 button 의 field 값이 value 인 버튼으로 포커스를 옮겨(위·아래) 고른다 */
+function choose(s: State, field: "goto" | "push" | "pop" | "emit", value: string | boolean): string[] {
   if (s.tick % 2) return [];
   const buttons = entities(s).filter((e) => has(e, C.button));
-  const now = buttons.find((e) => e.components.button.focused === true), want = buttons.find((e) => has(e, comp));
+  const now = buttons.find((e) => e.components.button.focused === true), want = buttons.find((e) => e.components.button[field] === value);
   if (!now || !want) return [];
   return now.id === want.id ? ["act"] : [want.pos.y < now.pos.y ? "up" : "down"];
 }
@@ -68,9 +68,9 @@ const PAUSE_EVERY = 300;
 /** 메뉴를 한 바퀴 도는 봇: 타이틀 → 설정(언어·소리를 바꾼다) → 게임 → 일시정지 → 계속, 그 뒤로는 quester 처럼 끝까지 간다 */
 export const tourist: Policy = (s, def) => {
   const changed = s.vars[V.lang] !== 0;
-  if (s.scene === "title") return choose(s, changed ? C.to_play : C.to_settings);
-  if (s.scene === "settings") return choose(s, !changed ? C.set_lang : s.vars[V.volume] === s.vars[V.volumeMax] ? C.set_volume : C.do_close);
-  if (s.scene === "pause") return choose(s, C.do_close);
+  if (s.scene === "title") return changed ? choose(s, "goto", "play") : choose(s, "push", "settings");
+  if (s.scene === "settings") return !changed ? choose(s, "emit", "lang") : s.vars[V.volume] === s.vars[V.volumeMax] ? choose(s, "emit", "volume") : choose(s, "pop", true);
+  if (s.scene === "pause") return choose(s, "pop", true);
   if (s.scene === "play" && s.tick % PAUSE_EVERY === PAUSE_EVERY / 2) return ["menu"];
   return quester(s, def);
 };

@@ -38,20 +38,19 @@ const base = (): GameDef => ({
     name: { collider: { w: 80, h: 20 }, color: "#222", components: { label: {} } },
     pick: { collider: { w: 80, h: 20 }, color: "#333", components: { button: {}, label: {} } },
   },
-  components: { tag: {} },
   initial: [
     { prefab: "box", pos: { x: 200, y: 240 } },
     { prefab: "name", pos: { x: 60, y: 180 } },
   ],
   systems: [
     { use: "focus", with: { confirm: "ok", event: "select" } },
-    { use: "dialogue", with: { advance: "ok", endEvent: "ended", lineEvent: "line", speaker: "tag", choice: "pick", choiceAt: { x: 340, y: 100 }, choiceGap: 30, select: "select", choiceEvent: "chose" } },
+    { use: "dialogue", with: { advance: "ok", endEvent: "ended", lineEvent: "line", choice: "pick", choiceAt: { x: 340, y: 100 }, choiceGap: 30, select: "select", choiceEvent: "chose" } },
     { use: "branch", with: { chose: "chose", yes: "glad" } },
   ],
 });
 const withTag = (): GameDef => {
   const d = base();
-  d.prefabs.name.components = { tag: {}, label: {} };
+  d.prefabs.name.components = { speaker: {}, label: {} };
   return d;
 };
 const run = (d: GameDef, inputs: string[][]) => {

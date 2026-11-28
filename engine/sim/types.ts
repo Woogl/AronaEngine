@@ -114,6 +114,35 @@ export interface SystemRef {
   with?: Record<string, unknown>; // 시스템 파라미터
 }
 
+/** UI 스타일: 키트 프리팹(ui_button 등)과 widgets 의 모양. 안 적은 값은 엔진 기본값 */
+export interface UiStyle {
+  text?: { size?: number; color?: string }; // 버튼·대화창 글자
+  button?: { w?: number; h?: number; color?: string; outline?: string; gap?: number }; // outline: 포커스 테두리 색, gap: 메뉴에서 버튼 사이
+  panel?: { color?: string }; // 패널·대화창 바탕
+  dialogue?: { w?: number; h?: number; tag?: string; tagText?: string; choiceW?: number }; // tag: 말하는 이 이름표 색, tagText: 그 글자 색 (기본 text.color), choiceW: 선택지 버튼 너비
+}
+
+/** 버튼 위젯: 글 + 고르면 할 일 (goto·push·pop·emit 중 하나) */
+export interface WidgetButton {
+  text: string; // HUD text 처럼 {변수}·{@문자열 키}
+  goto?: string; // 이 씬으로 간다
+  push?: string; // 이 씬을 위에 올린다
+  pop?: boolean; // 이 화면(올린 씬)을 내린다
+  emit?: string; // 이 이벤트를 낸다 (a=버튼). 게임 시스템이 읽어 처리한다
+  w?: number; // 너비 (기본: ui.button.w)
+  focused?: boolean; // 처음 포커스 (menu 는 첫 버튼)
+}
+
+/** 위젯: 키트 프리팹을 한 줄로 놓는다 (x, y = 가운데, 월드 좌표). panel·button·menu·dialogue 중 하나 */
+export interface WidgetDef {
+  x: number;
+  y: number;
+  panel?: { w: number; h: number; color?: string }; // 색 상자 (color 를 주면 스타일 대신 그 색: 화면을 어둡게 덮을 때)
+  button?: WidgetButton;
+  menu?: WidgetButton[]; // 버튼 세로 목록: 첫 버튼이 (x, y), 아래로 이어진다
+  dialogue?: true; // 대화창(ui_dialogue) + 말하는 이 이름표(ui_speaker)
+}
+
 export interface HudItem {
   text?: string; // 글. "{score}" 는 vars 값, "{@title}" 은 locale.strings 의 지금 언어 글. text·repeat·bar 중 하나
   x: number;
@@ -161,6 +190,7 @@ export interface SceneDef {
   initial?: GameDef["initial"];
   systems?: SystemRef[];
   hud?: HudItem[];
+  widgets?: WidgetDef[];
   vars?: Record<string, number>; // 씬 진입 시 이 값들로 덮어씀 (나머지 vars 는 이어짐)
   bgm?: string; // music 이름. 없으면 게임의 bgm (다른 씬 위에 올린 씬이면 아래 씬의 음악이 이어진다)
   onWin?: string; // status 가 won 이 되면 이 씬으로 (없으면 게임 승리로 종료). 다른 씬 위에 올린 씬에서는 보지 않는다
@@ -237,6 +267,10 @@ export interface GameDef {
   initial: { prefab: string; pos: Vec; vel?: Partial<Vec>; facing?: number }[]; // vel·facing 은 프리팹 값을 덮어씀
   systems: SystemRef[]; // 매 틱 이 순서대로 실행
   hud?: HudItem[];
+  /** UI 스타일 (글자·버튼·패널·대화창의 크기와 색). 키트 프리팹과 widgets 가 이 모양으로 만들어진다 */
+  ui?: UiStyle;
+  /** 키트로 놓는 UI (패널·버튼·메뉴·대화창). 씬에 들어갈 때 initial 다음에 엔티티로 만든다 */
+  widgets?: WidgetDef[];
   /** 캔버스(화면) 크기. 없으면 world 크기. world 보다 작으면 camera 로 스크롤 */
   view?: { width: number; height: number };
   /** follow 컴포넌트를 가진 엔티티(번호가 가장 작은 것)를 부드럽게 따라감 (state.camera). lookahead: 바라보는 쪽(facing)으로 px 만큼 앞을 보여줌.

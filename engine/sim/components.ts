@@ -4,7 +4,10 @@ import type { Component, ComponentDecl, GameDef, SystemRegistry } from "./types.
 
 /** 엔진이 쓰는 컴포넌트 (선언 없이 쓸 수 있음, 게임이 같은 이름을 선언할 수 없음) */
 export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
-  button: { fields: { focused: false, outline: "#ffd166" }, doc: "버튼: focus 시스템이 이 중 하나에 포커스를 두고(focused), 포커스된 버튼은 collider 둘레에 outline 색 테두리로 그린다. 고르면 focus 의 event(a=버튼). 버튼이 하는 일은 게임 컴포넌트를 함께 붙여 구분한다" },
+  button: {
+    fields: { focused: false, outline: "#ffd166", goto: "", push: "", pop: false, emit: "" },
+    doc: "버튼: focus 시스템이 이 중 하나에 포커스를 두고(focused), 포커스된 버튼은 collider 둘레에 outline 색 테두리로 그린다. 고르면 focus 가 그 버튼의 할 일을 한다: goto(이 씬으로 간다)·push(이 씬을 올린다)·pop(이 화면을 내린다)·emit(이 이벤트를 낸다, a=버튼. 게임 시스템이 읽는다) 중 적은 것",
+  },
   blink: { fields: { ticks: 0 }, doc: "ticks > 0 동안 렌더러가 깜빡여 그림 (보이기만 한다. 피격 무적은 hurt 모듈). countdown 으로 줄인다" },
   choice: { fields: { index: 0, box: 0, of: "" }, doc: "선택지 버튼: dialogue 시스템이 만든 버튼에 붙이는 번호(index, 0부터)와 어느 대화창(box)의 어느 줄(of)의 선택지인지. 직접 붙이지 않는다" },
   dialogue: { fields: { id: "", line: 0, choice: -1 }, doc: "대화창: dialogues 의 어느 대사(id)의 몇 번째 줄(line, 0부터. -1 이면 쉼)을 보여 주는지와 마지막으로 고른 선택지 번호(choice). label 과 함께 붙이고 dialogue 시스템이 글을 쓴다. 게임 시스템이 ctx.setField 로 id·line 을 바꿔 대사를 시작·분기한다" },
@@ -12,6 +15,7 @@ export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
   label: { fields: { text: "", size: 16, color: "#fff", align: "center", wrap: false }, doc: "글자: 엔티티 자리에 text 를 그린다 (HUD text 와 같이 {변수}·{@문자열 키}, 줄바꿈은 \\n). align 은 center(가운데)·left·right (collider 의 그 변에 맞춤). wrap 이 true 면 collider 폭에 맞춰 줄을 바꾸고 위에서부터 쓴다 (대화창·설명). 그림·색 상자 위에 그리며, 글자만 보이려면 프리팹 color 를 투명(#0000)으로" },
   look: { fields: { angle: 0, scale: 1, alpha: 1 }, doc: "그리는 모습: pos 를 중심으로 angle 도 돌리고(시계 방향) scale 배로 키우고 alpha(0~1)로 비치게 그린다. 보이기만 한다 (collider·충돌은 그대로). 좌우 반전(facing) 뒤에 돌리고, 글자(label)는 돌지 않는다. 게임 시스템이 numCol(t, \"look.angle\") 로 바꾼다" },
   lifespan: { fields: { ticks: 0 }, doc: "수명: 남은 틱. countdown { field: lifespan.ticks, destroyAtZero: true } 로 줄이고 0 이면 지운다 (잠깐 남는 시체·연기·폭발)" },
+  speaker: { fields: {}, doc: "말하는 이 이름표: dialogue 시스템이 지금 줄의 말하는 이를 이 엔티티의 label 에 쓴다 (label 과 함께 붙인다. 키트 프리팹 ui_speaker 에 붙어 있다)" },
   parent: { fields: { id: 0, ox: 0, oy: 0, flip: true }, doc: "부모 엔티티 번호, 오프셋, flip(부모 facing 이 -1 이면 ox 반전·facing 따라감). 프리팹 children 이 붙이고 followParent 가 부모를 따라가게 한다" },
 };
 

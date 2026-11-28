@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "collider": {"w":180,"h":40},
-  "color": "#4f7d43",
-  "z": 1,
-  "components": {"speaker_tag":{},"label":{"text":"","size":20,"color":"#fff3b0"}}
-}

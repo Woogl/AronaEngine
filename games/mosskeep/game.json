@@ -51,15 +51,14 @@
     "player": {},
     "solid": {},
     "lantern": {},
-    "speaker_tag": {},
     "step": {"tx":0,"ty":0,"dx":0,"dy":1,"ready":false},
-    "npc": {"who":0},
-    "to_play": {},
-    "to_settings": {},
-    "to_title": {},
-    "do_close": {},
-    "set_lang": {},
-    "set_volume": {}
+    "npc": {"who":0}
+  },
+  "ui": {
+    "text": {"size":24,"color":"#ffffff"},
+    "button": {"w":300,"h":52,"color":"#2f3c38","outline":"#ffd166","gap":12},
+    "panel": {"color":"#1d2925f2"},
+    "dialogue": {"w":840,"h":150,"tag":"#4f7d43","tagText":"#fff3b0","choiceW":220}
   },
   "tilemap": {
     "tileSize": 48,

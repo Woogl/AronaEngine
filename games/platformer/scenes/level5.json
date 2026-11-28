@@ -36,8 +36,10 @@
     "sky": ["#1b1b3a","#3d2c5e","#6d597a"],
     "stars": {"count":50,"colors":["#ffffff","#ffd6a5"],"size":2},
     "layers": [
-      {"sprite":"hill_far_dusk","y":160,"scale":6,"parallax":0.25,"fillBelow":"#4a3f6b"},
-      {"sprite":"hill_near_dusk","y":210,"scale":4,"parallax":0.5,"fillBelow":"#2e2a4f"}
+      {"sprite":"mountains_night","y":104,"scale":4,"parallax":0.05,"fillBelow":"#5d5288"},
+      {"sprite":"hill_far_night","y":160,"scale":6,"parallax":0.2,"fillBelow":"#4a3f6b"},
+      {"sprite":"hill_near_night","y":210,"scale":4,"parallax":0.4,"fillBelow":"#2e2a4f"},
+      {"sprite":"treeline_night","y":226,"scale":3,"parallax":0.7,"fillBelow":"#1f1b3d"}
     ]
   }
 }

@@ -33,10 +33,12 @@
   "backdrop": {
     "sky": ["#4cc9f0","#a9e4ff","#e0f7ff"],
     "layers": [
+      {"sprite":"mountains","y":96,"scale":4,"parallax":0.05,"fillBelow":"#a3bde3"},
       {"sprite":"cloud","y":30,"scale":3,"parallax":0.1,"gap":140,"drift":6},
       {"sprite":"cloud","y":90,"scale":2,"parallax":0.2,"gap":230,"drift":10},
-      {"sprite":"hill_far","y":150,"scale":6,"parallax":0.25,"fillBelow":"#b7e4d4"},
-      {"sprite":"hill_near","y":205,"scale":4,"parallax":0.5,"fillBelow":"#86d19d"},
+      {"sprite":"hill_far","y":150,"scale":6,"parallax":0.2,"fillBelow":"#b7e4d4"},
+      {"sprite":"hill_near","y":205,"scale":4,"parallax":0.4,"fillBelow":"#86d19d"},
+      {"sprite":"treeline","y":226,"scale":3,"parallax":0.7,"fillBelow":"#4f9e6a"},
       {"sprite":"water","y":282,"scale":2,"parallax":1,"drift":14,"fillBelow":"#1d4e89"}
     ]
   },
@@ -142,10 +144,9 @@
     "checkpoint": {},
     "squash": {},
     "platform": {},
-    "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0},
-    "menu_resume": {},
-    "menu_quit": {}
+    "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0}
   },
+  "ui": {"text":{"size":18},"button":{"w":150,"h":40,"color":"#1e293b"}},
   "initial": [],
   "tilemap": {
     "tileSize": 32,
