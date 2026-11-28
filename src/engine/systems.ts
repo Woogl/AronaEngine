@@ -6,6 +6,7 @@
 import { arr, bool, either, emits, num, oneOf, opt, pair, ref, scalar, str, system, systemDoc, variant, variantDocs, type Infer } from "./params.ts";
 import { BUILTIN_COMPONENTS } from "./components.ts";
 import { core, numCol, type CoreCols } from "./ecs.ts";
+import { resolvePrefab } from "./prefabs.ts";
 import { overlappingTiles, solidAt, tileAt } from "./tilemap.ts";
 import type { Ctx, SystemRegistry } from "./types.ts";
 
@@ -128,7 +129,7 @@ export const builtinSystems: SystemRegistry = {
       vars[key + "_t"] = 0;
       vars[key + "_n"] = (vars[key + "_n"] ?? 0) + 1;
       const name = p.prefabs?.length ? p.prefabs[ctx.rng.int(0, p.prefabs.length - 1)] : p.prefab;
-      const w = ctx.def.prefabs[name]?.size?.x ?? 16;
+      const w = resolvePrefab(ctx.def, name)?.size?.x ?? 16;
       // 난수 순서: x → speedY → speedX (리플레이 호환)
       const x = ctx.rng.range(w / 2, ctx.def.world.width - w / 2);
       const vy = p.speedY ? ctx.rng.range(p.speedY[0], p.speedY[1]) : undefined;
@@ -377,6 +378,32 @@ export const builtinSystems: SystemRegistry = {
             ctx.emit(p.stompEvent, ta.ids[i], tb.ids[j]);
           } else if (!invincible) ctx.emit(p.hitEvent, ta.ids[i], tb.ids[j]);
         }
+      }
+    },
+  ),
+
+  followParent: system(
+    { flip: opt(bool(), true), orphan: opt(oneOf(["destroy", "keep"] as const), "destroy") },
+    "parent 컴포넌트(id, ox, oy)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감. flip 이면 부모 facing 이 -1 일 때 ox 를 뒤집고 facing 도 따라감. 부모가 사라지면 orphan=destroy 면 함께 삭제. 이동·충돌 시스템 뒤에 둔다",
+    (ctx, p) => {
+      // 번호 순: 부모(작은 번호)가 자식보다 먼저 갱신되어 손자까지 한 틱에 따라간다
+      for (const { t, row } of ctx.rows("parent")) {
+        const id = t.ids[row];
+        if (!ctx.alive(id)) continue;
+        const pid = numCol(t, "parent.id")![row];
+        const at = ctx.locate(pid);
+        if (!at) {
+          if (!ctx.alive(pid) && p.orphan === "destroy") ctx.destroy(id);
+          continue; // 부모가 아직 생성 대기 중이면 다음 틱에
+        }
+        const pc = core(at.t), c = core(t);
+        const pf = pc.facing[at.row];
+        const f = p.flip ? (pf ?? 1) : 1;
+        c.x[row] = pc.x[at.row] + numCol(t, "parent.ox")![row] * f;
+        c.y[row] = pc.y[at.row] + numCol(t, "parent.oy")![row];
+        c.vx[row] = pc.vx[at.row];
+        c.vy[row] = pc.vy[at.row];
+        if (p.flip && pf !== null) c.facing[row] = pf;
       }
     },
   ),

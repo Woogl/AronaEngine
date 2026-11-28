@@ -825,27 +825,10 @@
     "squash": {}, "life": {"ticks": 0}
   },
   "prefabs": {
-    "player": {
-      "components": {"player": {}, "cam": {}},
-      "size": {"x":20,"y":28},
-      "drawSize": {"x":32,"y":32},
-      "sprite": "hero_idle",
-      "facing": 1
-    },
-    "hero_demo": {
-      "components": {"demo": {}},
-      "size": {"x":20,"y":28},
-      "drawSize": {"x":32,"y":32},
-      "sprite": "hero_idle",
-      "facing": 1
-    },
-    "ghost": {
-      "components": {"ghost": {}, "cam": {}},
-      "size": {"x":20,"y":28},
-      "drawSize": {"x":32,"y":32},
-      "sprite": "hero_hurt",
-      "vel": {"x":0,"y":-480}
-    },
+    "hero_body": {"size": {"x":20,"y":28}, "drawSize": {"x":32,"y":32}, "sprite": "hero_idle"},
+    "player": {"extends": "hero_body", "components": {"player": {}, "cam": {}}, "facing": 1},
+    "hero_demo": {"extends": "hero_body", "components": {"demo": {}}, "facing": 1},
+    "ghost": {"extends": "hero_body", "components": {"ghost": {}, "cam": {}}, "sprite": "hero_hurt", "vel": {"x":0,"y":-480}},
     "slime": {
       "components": {"enemy": {}},
       "size": {"x":26,"y":20},

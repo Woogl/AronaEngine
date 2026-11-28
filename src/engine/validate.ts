@@ -1,5 +1,6 @@
 import { parseNotes } from "./music.ts";
 import { sceneDef } from "./world.ts";
+import { extendsChain, resolvePrefab } from "./prefabs.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField } from "./components.ts";
 import type { RefKind, Ref, Report } from "./params.ts";
 import type { GameDef, SystemRegistry } from "./types.ts";
@@ -84,7 +85,38 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       }
     }
     if (p.facing !== undefined) need(p.facing === 1 || p.facing === -1, `prefabs.${name}.facing: 1 또는 -1`);
+    if (p.extends !== undefined) {
+      if (!prefabs.has(p.extends)) need(false, `prefabs.${name}.extends: 없는 프리팹 "${p.extends}"`);
+      else {
+        const { chain, cycle } = extendsChain(def, name);
+        need(!cycle, `prefabs.${name}.extends: 순환 (${chain.join(" → ")} → ${chain[0]} …)`);
+      }
+    }
+    (p.children ?? []).forEach((ch, i) => need(prefabs.has(ch.prefab), `prefabs.${name}.children[${i}].prefab: 없는 프리팹 "${ch.prefab}"`));
   }
+  // 자식 순환 (A 의 자식이 다시 A 를 낳는 경우) 은 끝없이 생성되므로 막는다
+  const childrenOf = (n: string) => {
+    try {
+      return (resolvePrefab(def, n)?.children ?? []).map((c) => c.prefab).filter((c) => prefabs.has(c));
+    } catch {
+      return []; // extends 순환은 위에서 보고
+    }
+  };
+  for (const start of prefabs) {
+    const stack: [string, string[]][] = [[start, [start]]];
+    let found: string[] | undefined;
+    while (stack.length && !found) {
+      const [n, path] = stack.pop()!;
+      for (const c of childrenOf(n)) {
+        if (c === start) found = [...path, c];
+        else if (!path.includes(c)) stack.push([c, [...path, c]]);
+      }
+    }
+    if (found) need(false, `prefabs.${start}.children: 순환 (${found.join(" → ")})`);
+  }
+  const usesFollow = [...(def.systems ?? []), ...Object.values(def.scenes ?? {}).flatMap((sc) => sc.systems ?? [])].some((x) => x.use === "followParent");
+  for (const [name, p] of Object.entries(def.prefabs ?? {}))
+    if (p.children?.length) need(usesFollow, `prefabs.${name}.children: 자식이 부모를 따라가려면 systems 에 followParent 가 필요 (이동·충돌 뒤에)`);
   // 시스템이 고르는 컴포넌트는 선언되어 있고, 게임 컴포넌트라면 어떤 프리팹이 가지고 있어야 한다
   const hasComponent = (n: string) => Object.hasOwn(BUILTIN_COMPONENTS, n) || usedComponents.has(n);
   const fieldType = (path: string) => {

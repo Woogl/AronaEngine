@@ -21,8 +21,9 @@ game.json `systems: [{ use, with }]` 에 순서대로 적는다. 파라미터 �
 - **followPointer** `{tag:component, speed, action?, deadZone?=4}` 포인터(마우스/터치) 쪽으로 speed 로 이동. action 이 있으면 누르는 동안만. game.json 에 pointer: true 필요
 - **patrol** `{tag:component, speed, turnAtLedge?=true}` 좌우 순찰. 벽이나 (바닥 위일 때) 낭떠러지에서 돌아섬. facing 사용. gravity/moveAndCollide 앞에 둔다
 - **stomp** `{a:component, b:component, stompEvent:event, hitEvent:event, bounce, skipIf?:numberField}` a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf: a 의 컴포넌트.필드 > 0 이면 hitEvent 없음 (무적)
+- **followParent** `{flip?=true, orphan?:"destroy"|"keep"="destroy"}` parent 컴포넌트(id, ox, oy)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감. flip 이면 부모 facing 이 -1 일 때 ox 를 뒤집고 facing 도 따라감. 부모가 사라지면 orphan=destroy 면 함께 삭제. 이동·충돌 시스템 뒤에 둔다
 - **countdown** `{tag:component, field:numberField, destroyAtZero?, event?}` 매 틱 field(컴포넌트.필드) 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거
 
 Op (onEvent·everyTicks 의 do, a/b 는 이벤트의 두 엔티티): destroy{target:"a"|"b"} addVar{var, value} setVar{var, value} max{var, from:var} setStatus{value:"playing"|"won"|"lost"} spawn{prefab, at?:"a"|"b"} goto{scene} restart setField{target:"a"|"b", field, value:num|str|bool}
 
-빌트인 컴포넌트 (선언 없이 사용): blink{"ticks":0} ticks > 0 동안 렌더러가 깜빡여 그림 (무적 시간). countdown 으로 줄인다 / jumper{"coyote":0,"jumpBuf":0,"held":false} platformerControl 내부 상태 (자동으로 붙음)
+빌트인 컴포넌트 (선언 없이 사용): blink{"ticks":0} ticks > 0 동안 렌더러가 깜빡여 그림 (무적 시간). countdown 으로 줄인다 / jumper{"coyote":0,"jumpBuf":0,"held":false} platformerControl 내부 상태 (자동으로 붙음) / parent{"id":0,"ox":0,"oy":0} 부모 엔티티 번호와 오프셋. 프리팹 children 이 붙이고 followParent 가 부모를 따라가게 한다
