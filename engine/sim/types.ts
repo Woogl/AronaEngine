@@ -291,8 +291,8 @@ export interface SpawnOverrides {
 
 export interface Ctx {
   def: GameDef;
-  /** 이번 틱 상태 (ecs 저장소는 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만) */
-  state: Omit<State, "ecs">;
+  /** 이번 판의 전역 데이터 (State 의 tick·scene·sceneTick·vars·status·events 등, 순수 데이터라 스냅샷·리플레이·해시 그대로). ecs 저장소는 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만 */
+  game: Omit<State, "ecs">;
   input: ReadonlySet<string>; // 이번 틱에 눌린 액션 이름
   pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 는 화면 좌표, 이번 틱 시작의 state.camera 를 더한다)
   rng: Rng;

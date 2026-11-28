@@ -64,7 +64,7 @@ export const builtinSystems: SystemRegistry = {
     let [x0, y0, x1, y1] = [0, 0, ctx.def.world.width, ctx.def.world.height];
     if (p.bounds === "view") {
       const view = viewSize(ctx.def);
-      const cam = ctx.state.camera;
+      const cam = ctx.game.camera;
       [x0, y0, x1, y1] = [cam.x, cam.y, cam.x + view.width, cam.y + view.height];
     }
     for (const t of ctx.tables(p.tag)) {
@@ -166,7 +166,7 @@ export const builtinSystems: SystemRegistry = {
             : p.idle;
           if (c.sprite[r] !== name) {
             c.sprite[r] = name;
-            c.animStart[r] = ctx.state.tick;
+            c.animStart[r] = ctx.game.tick;
           }
         }
       }
@@ -177,7 +177,7 @@ export const builtinSystems: SystemRegistry = {
     { scene: ref("scene"), action: opt(either(ref("action"), arr(ref("action")))), afterTicks: opt(num(), 20) },
     "씬에 들어온 지 afterTicks 틱이 지나면 scene 으로 전환. action 이 있으면 그때부터 action 을 누를 때 (타이틀·결과 화면), 없으면 바로 (스플래시·컷신)",
     (ctx, p) => {
-      if (ctx.state.sceneTick < p.afterTicks) return; // action 이 있을 때: 이전 씬에서 누르고 있던 키로 바로 넘어가지 않도록
+      if (ctx.game.sceneTick < p.afterTicks) return; // action 이 있을 때: 이전 씬에서 누르고 있던 키로 바로 넘어가지 않도록
       const acts = p.action === undefined ? undefined : typeof p.action === "string" ? [p.action] : p.action;
       if (!acts || acts.some((a) => ctx.input.has(a))) ctx.goto(p.scene);
     },

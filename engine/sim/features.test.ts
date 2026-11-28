@@ -15,7 +15,7 @@ import type { GameDef } from "./types.ts";
 const systems = {
   ...builtinSystems,
   scoreTick: system({}, "테스트: 매 틱 score+1, best=max(best,score)", (ctx) => {
-    const v = ctx.state.vars;
+    const v = ctx.game.vars;
     v.score += 1;
     v.best = Math.max(v.best, v.score);
   }),
@@ -23,10 +23,10 @@ const systems = {
     for (const { t, row } of ctx.rows(p.tag)) ctx.emit(p.event, t.ids[row]);
   }),
   winAt: system({ var: ref("var"), gte: num() }, "테스트: vars[var] >= gte 이면 승리", (ctx, p) => {
-    if (ctx.state.vars[p.var] >= p.gte) ctx.state.status = "won";
+    if (ctx.game.vars[p.var] >= p.gte) ctx.game.status = "won";
   }),
   mark: system({ event: ref("event"), field: ref("field") }, "테스트: event 의 a 에 field=4", (ctx, p) => {
-    for (const ev of ctx.state.events) if (ev.type === p.event && ev.a !== undefined) ctx.setField(ev.a, p.field, 4);
+    for (const ev of ctx.game.events) if (ev.type === p.event && ev.a !== undefined) ctx.setField(ev.a, p.field, 4);
   }),
   walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50", (ctx, p) => {
     for (const t of ctx.tables(p.tag)) for (let r = 0; r < t.ids.length; r++) core(t).vx[r] = ctx.input.has("right") ? 50 : 0;
@@ -434,4 +434,16 @@ test("포인터: @x,y 는 화면 좌표이고 sim 이 이번 틱 시작의 state
   d.systems = [{ use: "toPointer", with: { tag: "hero" } }];
   const s = step(d, systems, createState(d, 1), ["@30,10"]);
   assert.deepEqual(entities(s).find((e) => "hero" in e.components)?.pos, { x: 430, y: 10 });
+});
+
+test("카메라: 씬을 다시 시작하면(ctx.goto) 새 대상 자리에 바로 맞춘다", () => {
+  const d = wide(500, 300);
+  d.systems = [
+    { use: "move", with: { tag: "cam" } },
+    { use: "restart", with: {} },
+  ];
+  const sys = { ...systems, restart: system({}, "테스트: 3틱째에 같은 씬 다시 시작", (ctx) => void (ctx.game.tick === 2 && ctx.goto(ctx.game.scene))) };
+  let s = createState(d, 1);
+  for (let i = 0; i < 3; i++) s = step(d, sys, s, []);
+  assert.deepEqual(s.camera, { x: 400, y: 0 }, "따라가던 중이었어도 다시 시작하면 시작 자리에 맞춘다");
 });

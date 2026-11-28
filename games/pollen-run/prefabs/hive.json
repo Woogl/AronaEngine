@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"hive":{}},
+  "size": {"x":40,"y":40},
+  "drawSize": {"x":48,"y":48},
+  "sprite": "hive"
+}

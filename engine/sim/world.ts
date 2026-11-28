@@ -217,7 +217,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
 
   const ctx: Ctx = {
     def,
-    state,
+    game: state,
     input: actions,
     pointer: baseDef.pointer && pointer ? { x: pointer.x + state.camera.x, y: pointer.y + state.camera.y } : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라)
     rng: createRng(state),

@@ -45,7 +45,7 @@ export function benchDef(n: number): GameDef {
 const systems = {
   ...builtinSystems,
   countHits: system({}, "bench: hit 이벤트마다 hits+1", (ctx) => {
-    for (const ev of ctx.state.events) if (ev.type === "hit") ctx.state.vars.hits += 1;
+    for (const ev of ctx.game.events) if (ev.type === "hit") ctx.game.vars.hits += 1;
   }),
 };
 

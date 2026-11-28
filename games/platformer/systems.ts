@@ -13,7 +13,7 @@ const rules = system(
   { corpse: ref("prefab"), ghost: ref("prefab"), coinValue: num(), deathLives: num() },
   "pickup: 코인 삭제·coins+coinValue / stomp: 적 자리에 corpse·적 삭제 / hurt·spiked·fell: 플레이어 자리에 ghost·플레이어 삭제·lives-deathLives (한 틱에 여러 번 죽어도 한 번)",
   (ctx, p) => {
-    const v = ctx.state.vars;
+    const v = ctx.game.vars;
     for (const { b } of ctx.events(E.pickup)) {
       if (b !== undefined) ctx.destroy(b);
       v[V.coins] += p.coinValue;
@@ -39,18 +39,18 @@ const stage = system(
   { ghost: ref("component"), timeEveryTicks: num(), timeStep: num() },
   "lives<=0 이고 ghost 가 없으면 패배 / respawn: 지금 씬 다시 시작 / goal: best=max(best,coins)·승리 / timeEveryTicks 틱마다 time-timeStep, time<=0 이면 패배. 목숨 패배면 그 틱의 나머지는 하지 않고, 다시 시작·승리한 틱에는 시간 패배를 보지 않는다",
   (ctx, p) => {
-    const v = ctx.state.vars;
+    const v = ctx.game.vars;
     const has = (type: string) => ctx.events(type).length > 0;
     const ghostAlive = ctx.tables(p.ghost).some((t) => t.ids.some((id) => ctx.alive(id)));
-    if (v[V.lives] <= 0 && !ghostAlive) return void (ctx.state.status = "lost");
+    if (v[V.lives] <= 0 && !ghostAlive) return void (ctx.game.status = "lost");
     const restart = has(E.respawn);
-    if (restart) ctx.goto(ctx.state.scene);
+    if (restart) ctx.goto(ctx.game.scene);
     if (has(E.goal)) {
       v[V.best] = Math.max(v[V.best], v[V.coins]);
-      ctx.state.status = "won";
+      ctx.game.status = "won";
     }
-    if (ctx.state.tick % p.timeEveryTicks === p.timeEveryTicks - 1) v[V.time] -= p.timeStep;
-    if (!restart && ctx.state.status === "playing" && v[V.time] <= 0) ctx.state.status = "lost";
+    if (ctx.game.tick % p.timeEveryTicks === p.timeEveryTicks - 1) v[V.time] -= p.timeStep;
+    if (!restart && ctx.game.status === "playing" && v[V.time] <= 0) ctx.game.status = "lost";
   },
 );
 

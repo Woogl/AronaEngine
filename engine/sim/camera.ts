@@ -10,7 +10,7 @@ export function viewSize(def: GameDef) {
 }
 
 /** 카메라 좌상단 월드 좌표(목표값). target(follow 대상) 중심 + 바라보는 쪽 lookahead, 월드 경계로 클램프. 대상이 없으면 (0,0) */
-export function cameraAt(def: GameDef, target: { x: number; y: number; facing?: number } | undefined, view = viewSize(def)): Vec {
+function cameraAt(def: GameDef, target: { x: number; y: number; facing?: number } | undefined, view = viewSize(def)): Vec {
   if (!target || !def.camera) return { x: 0, y: 0 };
   const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n));
   const look = (def.camera.lookahead ?? 0) * (target.facing ?? 0);
@@ -21,7 +21,7 @@ export function cameraAt(def: GameDef, target: { x: number; y: number; facing?: 
 }
 
 /** camera.follow 컴포넌트를 가진 엔티티 중 번호가 가장 작은 것을 따라갈 목표 위치. def 는 씬이 적용된 정의 */
-export function cameraTarget(def: GameDef, tables: readonly Table[]): Vec {
+function cameraTarget(def: GameDef, tables: readonly Table[]): Vec {
   const follow = def.camera?.follow;
   let best: { t: Table; row: number } | undefined;
   if (follow)

@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "palette": {"k":"#2a1606","y":"#f6c445","l":"#fff0a8","o":"#c9861c","w":"#f2fbff","v":"#9cc6e0","e":"#ffffff"},
+  "pixels": [
+    "................",
+    "....vvv..vvv....",
+    "...vwwwv.vwwwv..",
+    "...vwwwwvwwwwv..",
+    "....vwwwvwwwv...",
+    ".....vvvkvvv....",
+    "....kkkkkkkkk...",
+    "...kylkylkyllk..",
+    "..kyylkyykyleek.",
+    ".kkyyykyykyykkk.",
+    "..kyookyookyyk..",
+    "...kookookook...",
+    "....kkkkkkkkk...",
+    ".....k.....k....",
+    "................",
+    "................"
+  ]
+}
