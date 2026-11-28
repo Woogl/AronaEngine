@@ -31,7 +31,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: 브라우저 스모크 테스트
         run: for g in $(ls dist/*.html | xargs -n1 basename | sed 's/\.html$//' | grep -v '^index$'); do npm run smoke -- "$g"; done
+      - name: 썸네일 생성 (브라우저 재생 해시 = 헤드리스 해시)
+        run: npm run thumbs
       - uses: actions/upload-artifact@v4
         with:
           name: smoke-screenshots
-          path: dist/*-smoke.png
+          path: |
+            dist/*-smoke.png
+            dist/thumbs/*.png
