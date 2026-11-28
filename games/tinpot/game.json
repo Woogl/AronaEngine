@@ -88,10 +88,10 @@
     "hero_air": {"frames":["hero_jump"],"fps":1},
     "grunt_walk": {"frames":["grunt1","grunt2","grunt3","grunt4"],"fps":7},
     "turret_idle": {"frames":["turret","turret","turret","turret","turret","turret_fire"],"fps":6},
-    "boss_walk": {"frames":["boss1","boss2"],"fps":3},
     "boom_burst": {"frames":["boom1","boom2","boom3","boom4","boom5"],"fps":12,"loop":false},
     "grunt_die": {"frames":["grunt_hit","grunt_hit","grunt_fall","grunt_down"],"fps":10,"loop":false},
-    "shot_fly": {"frames":["muzzle1","muzzle2","tracer"],"fps":30,"loop":false}
+    "shot_fly": {"frames":["muzzle1","muzzle2","tracer"],"fps":30,"loop":false},
+    "boss_idle": {"frames":["boss1","boss2"],"fps":3}
   },
   "components": {
     "player": {},
