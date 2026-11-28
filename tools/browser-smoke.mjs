@@ -26,6 +26,16 @@ await page.addInitScript(() => {
 });
 await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42");
 await page.waitForFunction(() => window.__engine && window.__engine.renderer() !== "pending");
+{
+  const kind = await page.evaluate(() => window.__engine.renderer());
+  if (kind !== "webgpu") {
+    console.error(`스모크 실패: 렌더러가 ${kind} 다 (WebGPU 를 쓸 수 없다)
+` + errors.join("
+"));
+    await browser.close();
+    process.exit(1);
+  }
+}
 const wait = (ms) => page.waitForTimeout(ms);
 const player = () => page.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
 
