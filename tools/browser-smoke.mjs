@@ -1,11 +1,11 @@
 // 실제 브라우저(Chromium)에서 빌드 결과를 열어 __engine API로 조작하고 스크린샷을 남긴다.
-//   node tools/browser-smoke.mjs dodge
+//   node tools/browser-smoke.mjs breakout
 // 확인하는 것: 페이지 오류 없음, 빈 화면 아님, 결정론적 스텝, 씬 전환(시작 버튼), 파티클, 게임패드 입력, 마우스 입력(followPointer 게임)
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"); // 처음 한 번: npx playwright install chromium
 import { resolve } from "node:path";
 import { blankReason, frameStats } from "./frame-stats.ts";
-const game = process.argv[2] ?? "dodge";
+const game = process.argv[2] ?? "breakout";
 // 렌더러는 WebGPU 하나다. CI(리눅스)는 Playwright Chromium 의 소프트웨어 WebGPU(SwiftShader), Windows 는 설치된 Edge 로 돈다
 // (Playwright 기본 headless 브라우저는 Windows 에서 WebGPU 장치를 만들지 못한다). ARONA_BROWSER=chrome 등으로 바꿀 수 있다
 const channel = process.env.ARONA_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
@@ -25,9 +25,10 @@ page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 // 가짜 게임패드: window.__pad 에 누를 버튼 인덱스를 넣으면 navigator.getGamepads 가 돌려준다
 await page.addInitScript(() => {
   window.__pad = [];
+  window.__axes = [0, 0, 0, 0];
   navigator.getGamepads = () => [
     {
-      id: "smoke", index: 0, connected: true, mapping: "standard", axes: [0, 0, 0, 0],
+      id: "smoke", index: 0, connected: true, mapping: "standard", axes: window.__axes,
       buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: window.__pad.includes(i), value: window.__pad.includes(i) ? 1 : 0 })),
     },
   ];
@@ -109,6 +110,24 @@ await wait(400);
 await page.evaluate(() => (window.__pad = []));
 const after = await player();
 checks.padRight = !!before && !!after && after.x > before.x;
+// 게임패드 왼쪽 스틱을 살짝(0.4) 기울이면 아날로그 스틱 토큰 "~x,0" 과 같은 쪽 방향 액션 right 가 함께 들어간다 (데드존·8방향이 터치 조이스틱과 같다)
+{
+  const n0 = await page.evaluate(() => window.__engine.exportReplay().inputs.length);
+  const defActions = await page.evaluate(() => window.__engine.def.actions);
+  await page.evaluate(() => (window.__axes = [0.4, 0, 0, 0]));
+  await wait(200);
+  await page.evaluate(() => (window.__axes = [0, 0, 0, 0]));
+  const ins = await page.evaluate((n) => window.__engine.exportReplay().inputs.slice(n), n0);
+  checks.padStick = ins.some((i) => i.some((t) => /^~\d+,0$/.test(t)) && (!("right" in defActions) || i.includes("right")));
+  // 패드 D-패드로 방향을 누르는 중에는 쏠린 스틱(0.3)을 듣지 않는다: 토큰도 반대 방향 액션도 없다
+  if ("left" in defActions) checks.padDriftIgnored = false;
+  const n1 = await page.evaluate(() => window.__engine.exportReplay().inputs.length);
+  await page.evaluate(() => ((window.__pad = [14]), (window.__axes = [0.3, 0, 0, 0])));
+  await wait(200);
+  await page.evaluate(() => ((window.__pad = []), (window.__axes = [0, 0, 0, 0])));
+  const drift = await page.evaluate((n) => window.__engine.exportReplay().inputs.slice(n), n1);
+  if ("left" in defActions) checks.padDriftIgnored = drift.some((i) => i.includes("left")) && drift.every((i) => !i.includes("right") && !i.some((t) => t.startsWith("~")));
+}
 
 // 2) 마우스 입력 (followPointer 로 움직이는 게임): 캔버스 위쪽을 누르고 있으면 플레이어가 위로 이동. 포인터를 버튼 누르기(focus 의 tap)에만 쓰는 게임은 해당 없음
 const pointer = await page.evaluate(() => {
@@ -178,6 +197,7 @@ checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false),
   checks.touchShown = !!layout;
   if (layout && layout.move !== "none") {
     checks.touchMove = false;
+    if (layout.move === "stick") checks.touchStick = false;
     if (layout.buttons.length) checks.touchMulti = false;
   }
   const spot = await phone.evaluate(() => {
@@ -207,6 +227,7 @@ checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false),
     const p1 = await phonePlayer();
     const ins = await phone.evaluate((n) => window.__engine.exportReplay().inputs.slice(n), n0);
     checks.touchMove = !!p0 && !!p1 && p1.x > p0.x && ins.some((i) => i.includes("right"));
+    if (spot.kind === "stick") checks.touchStick = ins.some((i) => i.some((t) => /^~\d+,-?\d+$/.test(t) && Number(t.slice(1).split(",")[0]) > 0));
     if (spot.button) checks.touchMulti = ins.some((i) => i.includes("right") && i.includes(spot.button.action));
     checks.touchRelease = (await phone.evaluate(() => window.__engine.exportReplay().inputs.at(-1) ?? [])).filter((a) => !a.startsWith("@")).length === 0;
   }
@@ -230,6 +251,9 @@ const WHY = {
   notBlank: "스모크 스크린샷이 거의 한 색이면 안 된다 (tools/frame-stats.ts). 렌더러가 아무것도 그리지 않았거나 카메라가 빈 곳을 본다",
   inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
   inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",
+  padStick: "게임패드 왼쪽 스틱을 오른쪽으로 0.4 기울이면 같은 틱 입력에 스틱 토큰 \"~x,0\" 과 (게임에 있으면) right 가 함께 있어야 한다 (input.ts stickToken·stickDirs)",
+  padDriftIgnored: "패드 D-패드 왼쪽을 누른 채 스틱이 오른쪽으로 0.3 쏠려 있으면 입력에 left 만 있고 스틱 토큰·right 는 없어야 한다 (input.ts 다른 장치 방향 우선)",
+  touchStick: "?touch=1 조이스틱(stick)을 오른쪽으로 밀면 입력에 x 가 양수인 스틱 토큰 \"~x,y\" 이 들어가야 한다",
   touchShown: "?touch=1 휴대폰 화면에서 터치 조작이 만들어져야 한다 (__engine.touch() 가 배치를 돌려준다)",
   touchMove: "?touch=1 휴대폰 화면: 이동 조작이 있는 씬에 player 엔티티와 이동 조작([data-touch])이 있어야 하고, 그것을 오른쪽으로 밀면 입력에 right 가 들어가고 player 엔티티가 오른쪽으로 가야 한다 (touch.ts)",
   touchMulti: "?touch=1: 이동 조작을 민 채 다른 손가락으로 첫 버튼을 누르면 같은 틱 입력에 right 와 그 버튼 액션이 함께 있어야 한다 (멀티터치)",

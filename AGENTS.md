@@ -7,7 +7,7 @@
 
 ## 핵심 원칙
 1. **게임 정의는 `games/<id>/game.json` + 항목 폴더(`prefabs/` 등)가 단일 진실 원천(SSOT)이다** (`game.gen.json` 은 생성물). 수치·프리팹·시스템 순서·HUD 는 전부 여기. TS 코드에 매직 넘버를 두지 않는다.
-2. **시뮬레이션은 결정론적이다.** sim 층·게임 코드에서 `Math.random`·`Date`·`performance`·`setTimeout`/`setInterval`·DOM 금지 (`npm run deps`). 난수는 `ctx.rng`, 시간은 `ctx.dt`/`state.tick`·`sceneTick`. 입력은 액션 이름 배열로만 들어간다 (멀티플레이 대비, [code.md](docs/rules/code.md)).
+2. **시뮬레이션은 결정론적이다.** sim 층·게임 코드에서 `Math.random`·`Date`·`performance`·`setTimeout`/`setInterval`·DOM 금지 (`npm run deps`). 난수는 `ctx.rng`, 시간은 `ctx.dt`/`state.tick`·`sceneTick`. 입력은 액션 이름·정수 토큰(`@x,y`·`~x,y`) 배열로만 들어간다 (멀티플레이 대비, [code.md](docs/rules/code.md)).
 3. **상태(State)는 JSON 직렬화·해시 가능해야 한다.** 함수·클래스 인스턴스·Map/Set 금지. 엔티티는 `state.ecs` (아키타입 테이블 + 열 배열), 전역 값은 `state.vars`.
 4. **엔진 핵심 · 기능 모듈 · 게임 규칙 세 칸.** 나누는 기준은 쓰는 게임 수가 아니라 **장치냐 행동이냐**다. 엔진 핵심 = 어느 장르든 그 위에 짓는 장치(이동·충돌·중력·타일 충돌·애니메이션·부모 따라가기·`ctx.spawn`·그리기), 지금 쓰는 게임이 적어도 핵심에 둔다. 기능 모듈 = 게임 행동 하나씩(예: 점프 조작·순찰·밟기·스폰·탄막 패턴), `modules/<이름>/` 에 두고 게임이 import 해서 켜며 자유롭게 섞는다. 게임 규칙 = 그 게임만 쓰는 것(점수·승패·맞으면 생기는 일), `games/<id>/systems.ts` 에 쓴다 (수치는 game.json `with`·`vars`). 장르는 따지지 않는다. **처음엔 늘 게임에 쓰고, 두 번째 게임이 같은 기능을 쓸 때 모듈로 올린다** (미리 올리지 않는다, 올리면 `npm run schema`).
 5. **시뮬레이션과 렌더링을 분리한다.** 렌더러는 State 를 읽기만 하고, 시뮬레이션 코드는 Canvas/DOM 을 모른다. `engine/sim/draw.ts` 가 그리기 목록을 만들고 렌더러는 **WebGPU 하나**다 (폴백 없음, 미지원 브라우저는 안내). 새 그림은 draw.ts 의 기존 명령 조합으로. 3D 는 나중에 같은 WebGPU 위에.
@@ -20,7 +20,7 @@
 |---|---|
 | 게임을 만들거나 game.json·항목 파일을 고칠 때 (폴더 구조·새 게임·레시피) | [docs/rules/game.md](docs/rules/game.md) |
 | game.json 2D 기능(입력·타일맵·카메라·물리)을 쓸 때 | [docs/rules/game-2d.md](docs/rules/game-2d.md) |
-| 그림(스프라이트·벡터·look·트윈)·애니메이션·파티클·배경 연출을 쓸 때 | [docs/rules/game-art.md](docs/rules/game-art.md) |
+| 그림(스프라이트·벡터·look·트윈·뼈대)·애니메이션·파티클·배경 연출을 쓸 때 | [docs/rules/game-art.md](docs/rules/game-art.md) |
 | 씬(타이틀·스테이지·결과 화면)·씬 겹치기(일시정지·인벤토리)·UI(스타일·키트·버튼·글자)·모바일 터치 조작·대사·다국어 글을 쓸 때 | [docs/rules/game-flow.md](docs/rules/game-flow.md) |
 | engine·tools·systems.ts 코드를 고칠 때 (의존 방향·레시피·시스템 작성·ECS) | [docs/rules/code.md](docs/rules/code.md) |
 | 파일·타입·함수·game.json 항목 이름을 지을 때 | [docs/rules/naming.md](docs/rules/naming.md) |

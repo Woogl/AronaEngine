@@ -6,6 +6,7 @@ import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, res
 import { tileSpawns } from "./tilemap.ts";
 import { BLEND_MODES } from "./draw.ts";
 import { polyRing } from "./picture.ts";
+import { rigErrors } from "./rig.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
@@ -37,10 +38,11 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const music = new Set(Object.keys(def.music ?? {}));
   const componentNames = new Set([...Object.keys(BUILTIN_COMPONENTS), ...Object.keys(def.components ?? {})]);
   const isPicture = (n: string) => sprites.has(n) || anims.has(n);
+  const isRig = (n: string) => Object.hasOwn(def.sprites ?? {}, n) && "bones" in (def.sprites ?? {})[n];
 
   // 입력
   for (const [name, a] of Object.entries(def.actions ?? {})) {
-    need(!name.startsWith("@"), `actions.${name}: "@" 로 시작하는 이름은 포인터 입력용으로 예약됨`);
+    need(!name.startsWith("@") && !name.startsWith("~"), `actions.${name}: "@"·"~" 로 시작하는 이름은 포인터·스틱 입력용으로 예약됨`);
     for (const m of a.mouse ?? []) need(["left", "middle", "right"].includes(m), `actions.${name}.mouse: left|middle|right 중 하나 ("${m}")`);
     for (const b of a.pad ?? []) need(PAD_BUTTONS.has(b), `actions.${name}.pad: 없는 버튼 "${b}" (가능: ${[...PAD_BUTTONS].join(" ")})`);
     need(a.label === undefined || (typeof a.label === "string" && a.label !== ""), `actions.${name}.label: 비어 있지 않은 글`);
@@ -62,6 +64,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       continue;
     }
     need(!("frame" in sp), `sprites.${name}.frame: image 와 함께만 쓴다`);
+    if ("bones" in sp) continue; // 뼈대 그림은 rigErrors
     need(!("smooth" in sp), `sprites.${name}.smooth: image 와 함께만 쓴다 (픽셀아트는 늘 선명하게, 벡터는 늘 매끈하게 그린다)`);
     if ("shapes" in sp) {
       need(!("pixels" in sp) && sp.size?.x > 0 && sp.size?.y > 0 && sp.shapes.length > 0, `sprites.${name}: 벡터 그림은 size(양수)+shapes(1개 이상), pixels 와 함께 못 씀`);
@@ -85,13 +88,15 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   }
   for (const [name, an] of Object.entries(def.animations ?? {})) {
     need(!sprites.has(name), `animations.${name}: 같은 이름의 스프라이트가 있음`);
+    if ("rig" in an) continue; // 뼈대 애니메이션은 rigErrors
     need(an.frames?.length > 0, `animations.${name}: frames 비어 있음`);
     const ms = an.frameMs;
     const positive = (m: unknown) => typeof m === "number" && Number.isFinite(m) && m > 0;
     need(Array.isArray(ms) ? ms.length === an.frames?.length && ms.every(positive) : positive(ms),
       `animations.${name}: frameMs 는 양수 하나(모든 프레임) 또는 frames 와 같은 길이의 양수 배열 (프레임당 ms)`);
-    for (const f of an.frames ?? []) need(sprites.has(f), `animations.${name}: 없는 스프라이트 "${f}"`);
+    for (const f of an.frames ?? []) need(sprites.has(f) && !isRig(f), `animations.${name}: 없는 스프라이트 "${f}" (뼈대 그림은 뼈대 애니메이션 rig 로)`);
   }
+  for (const e of rigErrors(def)) need(false, e);
   // 컴포넌트: 선언은 { 필드: 기본값 }, 프리팹은 선언된 컴포넌트·필드만, 값 타입은 기본값과 같아야 함
   const scalarType = (v: unknown) => (["number", "string", "boolean"].includes(typeof v) ? typeof v : undefined);
   const isPlain = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -479,7 +484,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         `tilemap: 크기 ${w * tm.tileSize}x${tm.rows.length * tm.tileSize} ≠ world ${d.world.width}x${d.world.height}`);
       for (const [ch, t] of Object.entries(tm.legend)) {
         if (t.prefab) nd(prefabs.has(t.prefab), `tilemap.legend["${ch}"].prefab: 없는 프리팹 "${t.prefab}"`);
-        if (t.sprite) nd(sprites.has(t.sprite), `tilemap.legend["${ch}"].sprite: 없는 스프라이트 "${t.sprite}"`);
+        if (t.sprite) nd(sprites.has(t.sprite) && !isRig(t.sprite), `tilemap.legend["${ch}"].sprite: 없는 스프라이트 "${t.sprite}" (뼈대 그림은 엔티티 sprite 로만)`);
         if (t.prefab) nd(!t.solid && !t.hazard && !t.tags, `tilemap.legend["${ch}"]: 프리팹 마커 칸은 solid·hazard·tags 를 갖지 않는다 (sprite·color 로 바닥만 그린다)`);
         if (t.platform !== undefined) nd(!t.solid && !t.slope && !t.prefab, `tilemap.legend["${ch}"].platform: solid·slope·prefab 과 함께 쓰지 않는다`);
         if (t.slope !== undefined) nd((t.slope === "up" || t.slope === "down") && !t.solid && !t.prefab, `tilemap.legend["${ch}"].slope: "up" 또는 "down" 이고 solid·prefab 과 함께 쓰지 않는다`);
@@ -498,10 +503,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         for (const k of [h.bar.value, h.bar.max]) nd(k in d.vars && isNumberVar(k), `hud: bar 에 숫자 vars 가 아닌 "${k}"`);
         nd(h.bar.w > 0 && h.bar.h > 0 && !h.icon, "hud: bar 는 w·h 가 양수이고 icon 을 쓰지 않는다");
       }
-      if (h.icon) nd(sprites.has(h.icon), `hud: 없는 스프라이트 icon "${h.icon}"`);
+      if (h.icon) nd(sprites.has(h.icon) && !isRig(h.icon), `hud: 없는 스프라이트 icon "${h.icon}" (뼈대 그림은 엔티티 sprite 로만)`);
       if (h.repeat) nd(h.repeat in d.vars && isNumberVar(h.repeat) && h.icon, `hud: repeat 는 숫자 vars 변수와 icon 필요 ("${h.repeat}")`);
     }
-    for (const l of d.backdrop?.layers ?? []) nd(sprites.has(l.sprite), `backdrop.layers: 없는 스프라이트 "${l.sprite}"`);
+    for (const l of d.backdrop?.layers ?? []) nd(sprites.has(l.sprite) && !isRig(l.sprite), `backdrop.layers: 없는 스프라이트 "${l.sprite}" (뼈대 그림은 엔티티 sprite 로만)`);
   }
   if (def.keySettings !== undefined) {
     if ((FIXED_EVENTS as readonly string[]).includes(String(def.keySettings))) need(false, `keySettings: "${def.keySettings}" 는 엔진이 내는 고정 이벤트라 쓸 수 없음 (설정 메뉴 버튼의 emit 에 적은 이벤트 이름을 적는다)`);

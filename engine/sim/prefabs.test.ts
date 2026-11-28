@@ -69,10 +69,40 @@ test("followParent: 부모를 따라 움직이고, facing 이 -1 이면 오프�
   [ship, gun] = entities(s);
   assert.equal(gun.pos.x, ship.pos.x - 8);
   assert.equal(gun.facing, -1);
-  // 부모 삭제 → 자식도 삭제 (orphan 기본 destroy)
+  // 부모 삭제 → 자식도 삭제
   const kill = def({ systems: [{ use: "outside", with: { tag: "ship", margin: -100, destroy: true } }, { use: "followParent" }] });
   s = step(kill, builtinSystems, createState(kill, 1), []);
   assert.equal(entities(s).length, 0);
+  // parent.id 를 없는 번호로 바꾼 자식은 followParent 가 지운다
+  const lost = def({ systems: [{ use: "lose" }, { use: "followParent" }] });
+  const lose = system({}, "테스트: gun 의 parent.id 를 없는 번호로", (ctx) => {
+    for (const { t, row } of ctx.rows("gun")) ctx.setField(t.ids[row], "parent.id", 999);
+  });
+  s = step(lost, { ...builtinSystems, lose }, createState(lost, 1), []);
+  assert.deepEqual(entities(s).map((e) => e.prefab), ["ship"]);
+});
+
+test("ctx.destroy: 부모를 지우면 자식·손자도 그 자리에서 지워진다 (다음 시스템이 자식을 보지 않는다, 생성 대기 중인 자식도)", () => {
+  const seen: boolean[] = [];
+  const systems = {
+    ...builtinSystems,
+    killShips: system({}, "테스트: ship 을 모두 지운다", (ctx) => {
+      for (const { t, row } of ctx.rows("ship")) ctx.destroy(t.ids[row]);
+    }),
+    countGuns: system({}, "테스트: 살아 있는 gun 이 있는지", (ctx) => void seen.push(ctx.rows("gun").some(({ t, row }) => ctx.alive(t.ids[row])))),
+    spawnKill: system({}, "테스트: ship 을 만들고 바로 지운다", (ctx) => {
+      const id = ctx.spawn("ship");
+      ctx.destroy(id);
+    }),
+  };
+  const d = def({ systems: [{ use: "killShips" }, { use: "countGuns" }] });
+  d.prefabs.bolt = { components: { body: {} }, collider: { w: 2, h: 2 } };
+  d.prefabs.gun.children = [{ prefab: "bolt" }]; // 손자
+  const s = step(d, systems, createState(d, 1), []);
+  assert.deepEqual(seen, [false], "같은 틱의 다음 시스템에서 자식이 이미 없다");
+  assert.equal(entities(s).length, 0, "부모·자식·손자 모두");
+  const fresh = def({ initial: [], systems: [{ use: "spawnKill" }] });
+  assert.equal(entities(step(fresh, systems, createState(fresh, 1), [])).length, 0, "생성 대기 중인 자식도");
 });
 
 test("children: 자식 순환은 검증에서 거부", () => {

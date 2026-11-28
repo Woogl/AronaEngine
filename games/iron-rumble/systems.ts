@@ -90,8 +90,6 @@ const rules = system(
         ctx.emit(p.killEvent, id);
         ctx.spawn(p.bossWreck, { at: id, facing: c.facing[l.row] || -1 });
         for (const t of ctx.tables(C.bullet)) for (const b of t.ids) ctx.destroy(b);
-        // 달린 포도 같은 틱에 지운다 (followParent 가 다음 틱에 지우기 전에 한 번 더 쏘지 않게)
-        for (const g of ctx.rows(C.bossgun)) if (numCol(g.t, "parent.id")?.[g.row] === id) ctx.destroy(g.t.ids[g.row]);
       } else if (l.t.components.includes(C.trooper)) {
         // 병사: 총에 맞아 뒤로 튕기며 쓰러진다 (폭발 없음)
         ctx.emit(p.downEvent, id);
@@ -250,30 +248,6 @@ const pose = system(
   },
 );
 
-/** 날아가는 쪽을 향해 그린다: look.angle 을 속도 방향(정수 도)으로. atan 대신 cosSin 표에서 가장 가까운 각을 고른다 (결정론) */
-const faceVelocity = system(
-  { tag: ref("component") },
-  "tag 엔티티의 look.angle 을 속도 방향(시계 방향 도, 정수)으로. 멈춰 있으면 그대로",
-  (ctx, p) => {
-    for (const t of ctx.tables(p.tag)) {
-      const c = core(t);
-      const angle = numCol(t, "look.angle");
-      if (!angle) continue;
-      for (let r = 0; r < t.ids.length; r++) {
-        const len = Math.sqrt(c.vx[r] * c.vx[r] + c.vy[r] * c.vy[r]);
-        if (len === 0) continue;
-        let best = 0, err = Infinity;
-        for (let d = -179; d <= 180; d++) {
-          const [cs, sn] = cosSin(d);
-          const ex = cs - c.vx[r] / len, ey = sn - c.vy[r] / len, e = ex * ex + ey * ey;
-          if (e < err) [best, err] = [d, e];
-        }
-        angle[r] = best;
-      }
-    }
-  },
-);
-
 /** 플레이어와 가로 거리가 range 안이면 foe.awake=1 (적은 그 전까지 움직이거나 쏘지 않는다) */
 const wake = system(
   { tag: ref("component"), range: num() },
@@ -418,5 +392,4 @@ export const systems: SystemRegistry = {
   watch,
   trooper,
   hover,
-  faceVelocity,
 };

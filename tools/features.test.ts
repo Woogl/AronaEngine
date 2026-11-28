@@ -20,5 +20,5 @@ test("정의·파일에서 기능을 뽑는다", async () => {
   assert.ok(engineFeatures(await load("mosskeep"), gameFiles("mosskeep")).includes("대화"));
   assert.ok(engineFeatures(await load("barrage"), gameFiles("barrage")).some((f) => f.startsWith("후처리 (블룸")));
   // 카메라가 없는 화면 고정 게임의 배경 레이어는 패럴랙스가 아니다
-  assert.ok(!engineFeatures(await load("dodge"), gameFiles("dodge")).includes("패럴랙스 배경"));
+  assert.ok(!engineFeatures(await load("breakout"), gameFiles("breakout")).includes("패럴랙스 배경"));
 });

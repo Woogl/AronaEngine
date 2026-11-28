@@ -25,3 +25,24 @@ function turn(q: number, c: number, s: number): [number, number] {
   const [cos, sin] = k === 0 ? [c, s] : k === 1 ? [-s, c] : k === 2 ? [-c, -s] : [s, -c];
   return [cos + 0, sin + 0]; // -0 + 0 === +0: 상태를 바이트로 해시해도 0 과 -0 이 갈리지 않는다
 }
+
+/** 결정론 방향각: 벡터 (x, y) 의 각도를 가장 가까운 정수 도로 (-179~180, 0 = 오른쪽, 90 = 아래: 화면 좌표의 시계 방향).
+ *  atan2 대신 cosSin 으로 0~90° 를 이분 탐색한다. (0, 0)·무한·NaN 이면 0 */
+export function angleOf(x: number, y: number): number {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return 0;
+  const m = Math.max(Math.abs(x), Math.abs(y));
+  if (m === 0) return 0;
+  const a = Math.abs(x) / m, b = Math.abs(y) / m; // 크기를 1 로 맞춘다 (아주 작은 수에서 곱이 0 으로 잘리지 않게, 나눗셈은 IEEE 로 어디서나 같다)
+  // 첫 사분면에서 (a, b) 쪽 각 d: sin(d)*a - cos(d)*b 가 d 에 따라 늘어나니 0 을 넘는 곳을 찾는다
+  const cross = (d: number) => { const [c, s] = cosSin(d); return s * a - c * b; };
+  let lo = 0, hi = 90;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (cross(mid) < 0) lo = mid;
+    else hi = mid;
+  }
+  const d = Math.abs(cross(lo)) <= Math.abs(cross(hi)) ? lo : hi;
+  const q = x >= 0 ? d : 180 - d;
+  const deg = y >= 0 ? q : -q;
+  return deg === -180 ? 180 : deg + 0;
+}

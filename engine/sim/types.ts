@@ -227,11 +227,30 @@ export interface TransitionDef {
   color?: string; // 기본 #000
 }
 
-export interface AnimDef {
+/** 애니메이션: 그림을 차례로 바꾸는 프레임 애니메이션, 또는 뼈대 그림(rig)의 뼈를 움직이는 뼈대 애니메이션 */
+export type AnimDef = FrameAnimDef | RigAnimDef;
+
+export interface FrameAnimDef {
   frames: string[]; // sprites 이름들
   /** 프레임 하나를 보여 주는 시간 (ms). 숫자면 모든 프레임이 같고, 배열이면 프레임마다 (frames 와 같은 길이, Aseprite 의 프레임별 길이) */
   frameMs: number | number[];
   loop?: boolean; // 기본 true. false 면 마지막 프레임에서 멈춤
+}
+
+/** 뼈대 애니메이션: rig(뼈대 그림)의 뼈마다 angle(도)·x·y 를 쉬는 자세에 더한다. 키는 [시간(0..1, seconds 에 대한 비율), 값] 쌍들, 키 사이는 ease 곡선 (기본 inOutSine) */
+export interface RigAnimDef {
+  rig: string; // sprites 의 뼈대 그림 이름
+  seconds: number; // 한 바퀴 길이
+  loop?: boolean; // 기본 true. false 면 마지막 키에서 멈춤
+  ease?: string; // 키 사이 곡선 (tween 의 ease 이름)
+  bones: Record<string, RigKeys>;
+}
+
+/** 뼈 하나의 키: [시간(0..1), 값] 쌍들 (시간 순). 루프는 1 의 값을 0 과 같게 두면 매끈하다 */
+export interface RigKeys {
+  angle?: number[][];
+  x?: number[][];
+  y?: number[][];
 }
 
 export interface ParticleDef {
@@ -343,8 +362,25 @@ export interface LocaleDef {
   strings: Record<string, string[]>;
 }
 
-/** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 또는 가져온 PNG 의 한 조각(image+frame) */
-export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef;
+/** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 가져온 PNG 의 한 조각(image+frame), 또는 뼈대(size+bones) */
+export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef | RigSpriteDef;
+
+/** 뼈대(스켈레톤) 그림: size 상자 안에 뼈를 잇고, 뼈마다 조각 그림(픽셀아트·PNG·벡터)을 관절 둘레로 돌려 그린다. 뼈대 애니메이션(animations 의 rig)이 뼈를 움직인다. 엔티티 sprite 로만 쓴다 */
+export interface RigSpriteDef {
+  size: Vec;
+  bones: RigBone[]; // 부모가 자식보다 앞에
+}
+
+export interface RigBone {
+  name: string;
+  parent?: string; // 없으면 뿌리: x·y 는 size 상자 좌표
+  x: number; // 부모 관절에서 이 관절까지 (부모가 돌면 함께 돈다)
+  y: number;
+  angle?: number; // 쉬는 자세 각도 (도, 시계 방향, 부모에 더해짐)
+  sprite?: string; // 이 뼈에 붙는 조각 그림 (sprites 이름, 뼈대 그림은 안 됨)
+  pivot?: number[]; // 조각 그림에서 관절에 놓일 점 [x, y] (기본 가운데)
+  z?: number; // 그리는 순서 (클수록 위, 같으면 bones 순서)
+}
 
 /** 가져온 PNG 하나: src 는 data URI (게임은 HTML 파일 하나라 함께 싣는다), 크기는 px */
 export interface ImageDef {
@@ -448,11 +484,13 @@ export interface Ctx {
   pressed: ReadonlySet<string>; // 이번 틱에 새로 눌린 액션 (지난 틱엔 안 눌림). 누르고 있어도 한 번 (한 칸 이동·메뉴 선택)
   released: ReadonlySet<string>; // 이번 틱에 뗀 액션 (지난 틱엔 눌림)
   pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 는 화면 좌표, 이번 틱 시작의 state.camera 로 월드 좌표를 만든다)
+  /** 아날로그 스틱 (터치 조이스틱·게임패드 왼쪽 스틱을 기울인 방향과 세기, 길이 0~1, 아래가 +y). 기울이지 않았으면 undefined. 방향 액션(left/right/up/down)도 함께 눌린다 */
+  stick?: Vec;
   rng: Rng;
   dt: number;
   /** 프리팹 생성. 번호는 바로 정해지고, 테이블에는 이 시스템이 끝난 뒤 들어간다 */
   spawn(prefab: string, overrides?: SpawnOverrides): number;
-  /** 삭제. 바로 get/alive 에서 사라지고, 테이블에서는 이 시스템이 끝난 뒤 빠진다 */
+  /** 삭제. 자식·손자(parent.id)도 함께. 바로 get/alive 에서 사라지고, 테이블에서는 이 시스템이 끝난 뒤 빠진다 */
   destroy(id: number): void;
   emit(type: string, a?: number, b?: number): void;
   /** 이번 틱에 지금까지 난 이벤트 중 이 종류들(여럿이면 난 순서대로). 시스템은 이벤트를 이것으로만 읽는다 */

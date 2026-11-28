@@ -9,7 +9,7 @@ import { emits, num, ref, system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
 import { createState, parseInput, sceneDef, step, hashState } from "./world.ts";
-import type { GameDef, ParticleDef, SpriteDef } from "./types.ts";
+import type { FrameAnimDef, GameDef, ParticleDef, SpriteDef } from "./types.ts";
 import { numVar } from "./vars.ts";
 
 // 테스트 전용 게임 시스템 (게임 규칙은 게임마다 TS 로 쓴다)
@@ -91,7 +91,7 @@ test("기능 테스트용 정의가 유효하다", () => assert.deepEqual(valida
 test("검증: 없는 씬/애니메이션 프레임/패드 버튼을 잡는다", () => {
   const d = base();
   d.scenes!.menu.onWin = "nope";
-  d.animations!.run.frames.push("zzz");
+  (d.animations!.run as FrameAnimDef).frames.push("zzz");
   d.actions.start.pad = ["Q"];
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /onWin: 없는 씬 "nope"/);
@@ -175,7 +175,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
     { use: "winAt", with: { var: "scor", gte: 1 } },
     { use: "mark", with: { event: "boom", field: "hero.x" } },
     { use: "sceneChange", with: { action: ["start", "jmp"], scene: "play" } },
-    { use: "followParent", with: { orphan: "c" } },
+    { use: "outside", with: { tag: "hero", bounds: "c" } },
   ];
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /systems\[0\]\.with\.tag: 필수 파라미터/);
@@ -186,7 +186,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   assert.match(errs, /systems\[4\]\.with\.field: 없는 컴포넌트 필드.*"hero\.x"/);
   assert.match(errs, /systems\[4\]\.with\.event: "boom" 를 발생시키는 시스템이 없음/);
   assert.match(errs, /systems\[5\]\.with\.action\[1\]: 없는 액션 "jmp"/);
-  assert.match(errs, /systems\[6\]\.with\.orphan: .* 중 하나여야 함 \(실제 "c"\)/);
+  assert.match(errs, /systems\[6\]\.with\.bounds: .* 중 하나여야 함 \(실제 "c"\)/);
 });
 
 test("시스템 파라미터 기본값이 run 에 채워진다 (outside margin=32)", () => {
@@ -415,24 +415,32 @@ test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 �
   assert.deepEqual([0, 1, 3, 4, 5, 6, 7].map((t) => currentSprite(d, "beat", start, start + t)), ["a", "b", "b", "c", "c", "a", "b"].map((k) => d.sprites![k]));
   d.animations!.beat.loop = false;
   assert.equal(currentSprite(d, "beat", start, start + 60), d.sprites!.c, "프레임별 길이도 loop:false 면 마지막에서 멈춤");
-  d.animations!.beat.frameMs = [100, 300];
+  (d.animations!.beat as FrameAnimDef).frameMs = [100, 300];
   const rejected = () => validateDef(d, systems).some((e) => e.includes("animations.beat") && e.includes("frameMs"));
   assert.ok(rejected(), "길이가 frames 와 다르면 거부");
   for (const bad of [0, -1, Infinity, [100, 0, 200]]) {
-    d.animations!.beat.frameMs = bad;
+    (d.animations!.beat as FrameAnimDef).frameMs = bad;
     assert.ok(rejected(), `frameMs ${JSON.stringify(bad)} 는 거부`);
   }
-  d.animations!.beat.frameMs = [100, 300, 200];
+  (d.animations!.beat as FrameAnimDef).frameMs = [100, 300, 200];
   assert.ok(!rejected());
 });
 
 test("포인터: '@x,y' 토큰은 ctx.pointer 가 되고 액션이 아니다", () => {
-  assert.deepEqual(parseInput(["steer", "@30,40"]), { actions: new Set(["steer"]), pointer: { x: 30, y: 40 } });
+  assert.deepEqual(parseInput(["steer", "@30,40"]), { actions: new Set(["steer"]), pointer: { x: 30, y: 40 }, stick: undefined });
   const d = { ...base(), scenes: undefined, startScene: undefined };
   let s = createState(d, 1);
   s = step(d, systems, s, ["@30,10"]);
   assert.deepEqual(entities(s)[0].pos, { x: 30, y: 10 });
   assert.match(validateDef({ ...d, pointer: undefined }, systems).join("\n"), /systems\[0\]: toPointer 는 game.json 에 "pointer": true 필요/);
+});
+
+test("스틱: '~x,y' 토큰은 ctx.stick(길이 0~1, 넘으면 1 로 묶음)이 되고 액션이 아니다", () => {
+  assert.deepEqual(parseInput(["left", "~-60,80"]), { actions: new Set(["left"]), pointer: undefined, stick: { x: -0.6, y: 0.8 } });
+  const far = parseInput(["~300,400"]).stick!;
+  assert.ok(Math.abs(far.x - 0.6) < 1e-9 && Math.abs(far.y - 0.8) < 1e-9, `끝을 넘으면 길이 1: ${JSON.stringify(far)}`);
+  for (const bad of ["~x,1", "~,", "~0,0", "~0.5,0", "~5,5,9"]) assert.equal(parseInput([bad]).stick, undefined, `정수 둘이 아니거나 0,0 인 토큰은 무시: ${bad}`);
+  assert.match(validateDef({ ...base(), actions: { ...base().actions, "~go": { keys: [] } } }, systems).join("\n"), /actions\.~go: "@"·"~" 로 시작하는 이름은/);
 });
 
 test("저장: saved 값으로 시작하고 리플레이에 기록된다", () => {
@@ -631,4 +639,22 @@ test("입력: 누른 채 씬을 넘어오면 새 씬에서 새로 눌린 것이 
   s = step(d, systems, s, []);
   s = step(d, systems, s, ["right"]);
   assert.deepEqual([s.vars.pressed, s.vars.released], [1, 1]);
+});
+
+test("faceVelocity: 날아가는 쪽으로 look.angle (look 이 없으면 붙임), facing 1 로 좌우 반전 없이, 멈추면 그대로", () => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.components = { shot: {} };
+  d.prefabs = { s: { components: { shot: {} } } };
+  d.initial = [
+    { prefab: "s", pos: { x: 50, y: 50 }, vel: { x: -100, y: 0 } },
+    { prefab: "s", pos: { x: 50, y: 50 }, vel: { x: -70, y: -70 }, facing: -1 },
+    { prefab: "s", pos: { x: 50, y: 50 } },
+  ];
+  d.systems = [{ use: "faceVelocity", with: { tag: "shot" } }];
+  assert.deepEqual(validateDef(d, systems), []);
+  let s = createState(d, 1);
+  for (let i = 0; i < 2; i++) s = step(d, systems, s, []);
+  assert.deepEqual(entities(s).map((e) => [e.components.look?.angle, e.facing]), [[180, 1], [-135, 1], [undefined, undefined]]);
 });
