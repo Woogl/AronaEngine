@@ -1,7 +1,7 @@
 // Coral Break 전용 시스템: 패들 조작(키·마우스), 게임 규칙(반사·벽돌 체력·폭탄·아이템·콤보·서브·승패). 수치는 game.json 의 with 파라미터.
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
-import { num, ref, str, system, emits, arr } from "../../engine/sim/params.ts";
+import { num, ref, str, system, emits, arr, stageOf, tags } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as shoot from "../../modules/shoot/index.ts";
 import type { Ctx, SystemRegistry, Vec } from "../../engine/sim/types.ts";
@@ -9,21 +9,26 @@ import { C, E, F, V, vars } from "./components.gen.ts";
 
 const len = (x: number, y: number) => Math.sqrt(x * x + y * y);
 
-/** 패들: 방향 키를 누르면 keySpeed 로, 아니면 마우스·손가락 x 를 바로 따라간다 (한 틱에 pointerSpeed/tickRate 까지) */
+/** 패들: 방향 키를 누르면 keySpeed 로, 마우스·손가락을 움직이면 그 x 를 따라간다 (한 틱에 pointerSpeed/tickRate 까지) */
 const paddleControl = system(
-  { keySpeed: num(), pointerSpeed: num() },
-  "player 의 vx 를 정한다 (move 앞): left/right 를 누르면 ±keySpeed, 아니면 포인터 x 쪽으로 최대 pointerSpeed px/s (지나치지 않게)",
+  { tag: tags(), keySpeed: num(), pointerSpeed: num() },
+  "tag 의 vx 를 정한다 (move 앞): left/right 를 누르면 ±keySpeed 이고 포인터 따라가기를 멈춘다. 포인터 x 가 바뀌면 다시 그 x 쪽으로 최대 pointerSpeed px/s (지나치지 않게). vars pointerX·followPointer 를 쓴다",
   (ctx, p) => {
+    const v = vars(ctx.game);
     const k = (ctx.input.has("right") ? 1 : 0) - (ctx.input.has("left") ? 1 : 0);
-    for (const t of ctx.tables(C.player)) {
+    const pt = ctx.pointer;
+    if (pt && pt.x !== v[V.pointerX]) (v[V.pointerX] = pt.x), (v[V.followPointer] = 1);
+    if (k) v[V.followPointer] = 0;
+    for (const t of ctx.tables(p.tag)) {
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) {
         if (k) c.vx[r] = k * p.keySpeed;
-        else if (ctx.pointer) c.vx[r] = Math.max(-p.pointerSpeed, Math.min(p.pointerSpeed, (ctx.pointer.x - c.x[r]) * ctx.def.tickRate));
+        else if (pt && v[V.followPointer]) c.vx[r] = Math.max(-p.pointerSpeed, Math.min(p.pointerSpeed, (pt.x - c.x[r]) * ctx.def.tickRate));
         else c.vx[r] = 0;
       }
     }
   },
+  { pointer: true, stages: stageOf("steer") },
 );
 
 /** 방향 (vx, vy) 를 speed 크기 속도로, 너무 눕지 않게 (세로 비율이 minUp 아래면 세운다) */
@@ -45,15 +50,15 @@ function setBallVel(ctx: Ctx, id: number, vel: Vec) {
 
 const rules = system(
   {
-    bump: ref("event"), paddle: ref("event"), zap: ref("event"), catch: ref("event"), miss: ref("event"),
+    bump: ref("event"), paddle: ref("event"), zap: ref("event"), catch: ref("event"),
     ball: ref("prefab"), popup: ref("prefab"), padNormal: ref("prefab"), padWide: ref("prefab"),
     capsules: arr(ref("prefab")), lifeCapsule: ref("prefab"),
     ballSpeed: num(), stageSpeedUp: num(), speedUp: num(), maxSpeed: num(), slowFactor: num(), minUp: num(),
     maxSideRatio: num(), serveSideRatio: num(), serveTicks: num(), serveOffsetY: num(),
-    dropChance: num(), lifeChance: num(), wideTicks: num(), laserTicks: num(), slowTicks: num(), multiSpread: num(), maxBalls: num(),
+    dropChance: num(), lifeChance: num(), wideTicks: num(), laserTicks: num(), slowTicks: num(), multiSpread: num(), maxBalls: num(), popupLift: num(),
     bombRadius: num(), comboStep: num(), comboShow: num(),
     cracked: ref("picture"), padSprite: ref("picture"), wideSprite: ref("picture"), gunSprite: ref("picture"), wideGunSprite: ref("picture"),
-    powerNames: arr(str()), lifeName: str(), comboColor: str(), powerColor: str(),
+    wideName: str(), multiName: str(), laserName: str(), slowName: str(), lifeName: str(), comboColor: str(), powerColor: str(),
     crackEvent: emits(), breakEvent: emits(), boomEvent: emits(), clangEvent: emits(), powerEvent: emits(), serveEvent: emits(),
   },
   "bump(a=공, b=block): 겹친 쪽으로 반사(한 틱 한 번) / paddle(a=공): 맞은 자리로 각도, 속도 +speedUp, 콤보 0 / zap(a=레이저, b=block): 레이저 삭제 / " +
@@ -108,6 +113,9 @@ const rules = system(
       }
     };
 
+    // 멀티볼로 새로 만들 공 (spawn 은 시스템이 끝나야 보이므로 직접 센다)
+    const aliveBalls = ctx.rows(C.ball).filter(({ t, row }) => ctx.alive(t.ids[row])).length;
+    const newBalls: { pos: Vec; vel: Vec; slowed: boolean }[] = [];
     const reflected = new Set<number>(); // 이번 틱에 반사된 공 (두 벽돌에 동시에 닿아도 한 번만)
     for (const ev of ctx.events(p.bump, p.paddle, p.zap, p.catch)) {
       if (ev.a === undefined || ev.b === undefined || !ctx.alive(ev.a)) continue;
@@ -142,31 +150,37 @@ const rules = system(
         ctx.destroy(ev.b);
         const has = (tag: string) => cap.components[tag] !== undefined;
         let name = p.lifeName;
-        if (has(C.wide)) (v[V.wideT] = p.wideTicks), (name = p.powerNames[0]);
+        if (has(C.wide)) (v[V.wideT] = p.wideTicks), (name = p.wideName);
         if (has(C.multi)) {
-          name = p.powerNames[1];
+          name = p.multiName;
           for (const { t, row } of ctx.rows(C.ball)) {
-            if (ctx.rows(C.ball).length + 2 > p.maxBalls) break;
             const c = core(t), id = t.ids[row];
             if (!ctx.alive(id)) continue;
             for (const turn of [-p.multiSpread, p.multiSpread]) {
+              if (aliveBalls + newBalls.length >= p.maxBalls) break;
               const [cs, sn] = cosSin(turn);
               const vel = aimVel(c.vx[row] * cs - c.vy[row] * sn, c.vx[row] * sn + c.vy[row] * cs, len(c.vx[row], c.vy[row]), p.minUp);
-              ctx.spawn(p.ball, { pos: { x: c.x[row], y: c.y[row] }, vel });
+              newBalls.push({ pos: { x: c.x[row], y: c.y[row] }, vel, slowed: v[V.slowT] > 0 });
             }
           }
         }
-        if (has(C.laser)) (v[V.laserT] = p.laserTicks), (name = p.powerNames[2]);
+        if (has(C.laser)) (v[V.laserT] = p.laserTicks), (name = p.laserName);
         if (has(C.slow)) {
-          name = p.powerNames[3];
+          name = p.slowName;
           const was = v[V.slowT] > 0;
           v[V.slowT] = p.slowTicks;
           if (!was) for (const { t, row } of ctx.rows(C.ball)) (core(t).vx[row] *= p.slowFactor), (core(t).vy[row] *= p.slowFactor);
         }
         if (has(C.life)) v[V.lives] += 1;
-        if (padPos) pop(padPos.x, padPos.y - 24, name, p.powerColor);
+        if (padPos) pop(padPos.x, padPos.y - p.popupLift, name, p.powerColor);
         ctx.emit(p.powerEvent, ev.b);
       }
+    }
+
+    // 같은 틱에 느린 공을 받았으면 새 공도 느리게 (끝날 때 다른 공과 같이 되돌아간다)
+    for (const b of newBalls) {
+      const k = v[V.slowT] > 0 && !b.slowed ? p.slowFactor : 1;
+      ctx.spawn(p.ball, { pos: b.pos, vel: { x: b.vel.x * k, y: b.vel.y * k } });
     }
 
     // 아이템 시간
@@ -178,7 +192,7 @@ const rules = system(
     v[V.slowMax] = p.slowTicks;
 
     // 공을 다 놓치면 목숨 하나, 아이템 효과도 끝
-    const balls = ctx.rows(C.ball).filter(({ t, row }) => ctx.alive(t.ids[row])).length;
+    const balls = ctx.rows(C.ball).filter(({ t, row }) => ctx.alive(t.ids[row])).length + newBalls.length;
     if (balls === 0 && v[V.armed]) {
       v[V.armed] = 0;
       v[V.lives] -= 1;
@@ -191,17 +205,15 @@ const rules = system(
 
     // 패들 모양: 넓은 패들은 다른 프리팹 (그림·충돌 상자가 함께 바뀐다), 레이저면 포신 그림·gun.on
     if (pad) {
-      const id = pad.t.ids[pad.row], isWide = pad.t.components.includes(C.wide);
-      let cur = { t: pad.t, row: pad.row, id };
-      if (isWide !== v[V.wideT] > 0 && padPos) {
+      // 바꿔 만든 패들은 다음 틱부터 보이므로 그림·gun.on 은 다음 틱에 맞춘다
+      const id = pad.t.ids[pad.row], wide = v[V.wideT] > 0, gun = v[V.laserT] > 0;
+      if (pad.t.components.includes(C.wide) !== wide && padPos) {
         ctx.destroy(id);
-        const n = ctx.spawn(v[V.wideT] > 0 ? p.padWide : p.padNormal, { pos: padPos });
-        const l = ctx.locate(n);
-        if (l) cur = { t: l.t, row: l.row, id: n };
+        ctx.spawn(wide ? p.padWide : p.padNormal, { pos: padPos });
+      } else {
+        ctx.setField(id, F.gun.on, gun ? 1 : 0);
+        core(pad.t).sprite[pad.row] = wide ? (gun ? p.wideGunSprite : p.wideSprite) : gun ? p.gunSprite : p.padSprite;
       }
-      const wideNow = v[V.wideT] > 0, gun = v[V.laserT] > 0;
-      ctx.setField(cur.id, F.gun.on, gun ? 1 : 0);
-      if (ctx.alive(id) || cur.id !== id) core(cur.t).sprite[cur.row] = wideNow ? (gun ? p.wideGunSprite : p.wideSprite) : gun ? p.gunSprite : p.padSprite;
     }
 
     // 서브: 공이 없으면 serveTicks 뒤 패들 위에서

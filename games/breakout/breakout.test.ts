@@ -49,6 +49,8 @@ for (const seed of [1, 2]) {
       },
     });
     assert.equal(r.status, "won", `결과 ${r.status} (${r.final.scene})`);
+    assert.equal(r.final.scene, "victory");
+    assert.ok(vars(r.final).score > 0, "점수가 오른다");
     stages = new Set([...stages].filter((x) => x.startsWith("stage")));
     assert.equal(stages.size, 5, [...stages].join(","));
     const types = new Set(r.events.map((e) => e.type));
