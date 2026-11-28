@@ -155,7 +155,7 @@ function checkFields(shape: Shape, o: Record<string, unknown>, path: string, r: 
     } else p.check(o[k], `${path}.${k}`, r);
   }
   for (const k of Object.keys(o))
-    if (!(k in shape) && k !== skip) r.errors.push(`${path}.${k}: 모르는 파라미터 (가능: ${Object.keys(shape).join(", ") || "없음"})`);
+    if (!Object.hasOwn(shape, k) && k !== skip) r.errors.push(`${path}.${k}: 모르는 파라미터 (가능: ${Object.keys(shape).join(", ") || "없음"})`);
 }
 
 function shapeSchema(shape: Shape, extra: Json = {}, extraRequired: string[] = []): Json {
@@ -191,7 +191,7 @@ export function variant<K extends string, M extends Record<string, Shape>>(name:
       if (typeOf(v) !== "object") return void r.errors.push(`${path}: 객체여야 함 (실제 ${show(v)})`);
       const o = v as Record<string, unknown>;
       const c = o[key];
-      if (typeof c !== "string" || !(c in cases)) return void r.errors.push(`${path}.${key}: 없는 ${name} ${show(c)} (가능: ${Object.keys(cases).join(", ")})`);
+      if (typeof c !== "string" || !Object.hasOwn(cases, c)) return void r.errors.push(`${path}.${key}: 없는 ${name} ${show(c)} (가능: ${Object.keys(cases).join(", ")})`);
       checkFields(cases[c], o, path, r, key);
     },
   };

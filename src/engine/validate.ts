@@ -80,14 +80,16 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     d.initial?.forEach((i, n) => nd(prefabs.has(i.prefab), `initial[${n}].prefab: 없는 프리팹 "${i.prefab}"`));
     const events = new Set<string>(["jump", "scene"]); // 빌트인이 고정 이름으로 내는 이벤트
     const listens: Ref[] = [];
+    // vars 는 씬을 넘어 이어지므로 기본 vars + 모든 씬의 vars 를 받는다
+    const allVars = new Set([...Object.keys(def.vars ?? {}), ...Object.values(def.scenes ?? {}).flatMap((sc) => Object.keys(sc.vars ?? {}))]);
     // 이름 참조 종류 → 있는지 확인. 시스템 파라미터 정의(params.ts 의 ref)가 무엇을 가리키는지 정한다.
     const known: Record<Exclude<RefKind, "event">, [(n: string) => boolean, string]> = {
       tag: [(n) => tags.has(n), "어떤 프리팹에도 없는 태그"],
       prefab: [(n) => prefabs.has(n), "없는 프리팹"],
       scene: [(n) => scenes.has(n), "없는 씬"],
-      action: [(n) => n in def.actions, "없는 액션"],
+      action: [(n) => Object.hasOwn(def.actions, n), "없는 액션"],
       picture: [isPicture, "없는 스프라이트/애니메이션"],
-      var: [(n) => n in d.vars, "vars 에 없는 변수"],
+      var: [(n) => allVars.has(n), "vars 에 없는 변수"],
     };
     d.systems?.forEach((s, n) => {
       const sys = systems[s.use];

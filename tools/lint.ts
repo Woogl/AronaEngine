@@ -46,14 +46,15 @@ export function codeOnly(src: string): string {
     } else if (c === '"' || c === "'") {
       let j = i + 1;
       while (j < src.length && src[j] !== c && src[j] !== "\n") j += src[j] === "\\" ? 2 : 1;
-      out += c + blank(src.slice(i + 1, j)) + c;
-      i = j + 1;
+      out += c + blank(src.slice(i + 1, j));
+      if (src[j] === c) out += c; // 닫히지 않은 따옴표면 줄바꿈을 건너뛰지 않는다 (줄 번호 유지)
+      i = src[j] === c ? j + 1 : j;
       prev = c;
     } else if (c === "`") {
       out += "`";
       i++;
       template();
-    } else if (c === "/" && (prev === "" || "(,=:[!&|?{};+-*%<>~^".includes(prev))) {
+    } else if (c === "/" && (prev === "" || prev === "kw" || "(,=:[!&|?{};+-*%<>~^".includes(prev))) {
       // 정규식 리터럴
       let j = i + 1;
       let cls = false;
@@ -75,7 +76,17 @@ export function codeOnly(src: string): string {
       if (stack.length && c === "{") stack[stack.length - 1]++;
       if (stack.length && c === "}") stack[stack.length - 1]--;
       out += c;
-      if (!/\s/.test(c)) prev = /[\w$)\]]/.test(c) ? "w" : c;
+      if (/[\w$]/.test(c)) {
+        // 식별자 전체를 읽어 정규식 앞에 올 수 있는 키워드인지 본다
+        const word = /[\w$]+/y;
+        word.lastIndex = i;
+        const m = word.exec(src)![0];
+        out += m.slice(1);
+        i += m.length;
+        prev = /^(return|typeof|case|yield|await|void|delete|in|of|instanceof|new|else|do)$/.test(m) ? "kw" : "w";
+        continue;
+      }
+      if (!/\s/.test(c)) prev = /[)\]]/.test(c) ? "w" : c;
       i++;
     }
   }

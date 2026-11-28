@@ -85,12 +85,9 @@ export function parseInput(input: Iterable<string>): { actions: Set<string>; poi
   return { actions, pointer };
 }
 
-// 기본값을 채운 파라미터 (정의 객체마다 한 번만 계산)
-const resolvedCache = new WeakMap<object, Record<string, unknown>>();
+// 기본값을 채운 파라미터. 정의(with)를 테스트·도구가 고칠 수 있으므로 캐시하지 않는다.
 function resolved(sys: System, ref: SystemRef): Record<string, unknown> {
-  let r = resolvedCache.get(ref);
-  if (!r) resolvedCache.set(ref, (r = withDefaults(sys.shape, ref.with)));
-  return r;
+  return withDefaults(sys.shape, ref.with);
 }
 
 /** 순수 스텝: (state, input) → 다음 state. 입력 state는 변경하지 않는다. */

@@ -18,6 +18,11 @@ test("린트: 문자열·주석·정규식·템플릿 안의 any 와 비슷한 �
   assert.deepEqual(lint("const r = /[\"']/; let n = 1;"), []);
 });
 
+test("린트: 키워드 뒤 정규식·닫히지 않은 따옴표에서도 줄 번호가 맞다", () => {
+  assert.deepEqual(lint("function f(s: string) {\n  return /'`/.test(s);\n}\nconst x: any = 1;"), ["x.ts:4: any 금지 (unknown 으로 받고 좁히거나 정확한 타입을 쓴다)"]);
+  assert.deepEqual(lint("const s = 'oops\nconst x: any = 1;"), ["x.ts:2: any 금지 (unknown 으로 받고 좁히거나 정확한 타입을 쓴다)"]);
+});
+
 test("린트: @ts-ignore / @ts-nocheck 를 잡는다", () => {
   assert.equal(lint("// @ts-" + "ignore\nlet a = 1;").length, 1);
   assert.equal(lint("/* @ts-" + "nocheck */").length, 1);

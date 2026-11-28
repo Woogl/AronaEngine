@@ -82,9 +82,17 @@ test("시스템 파라미터 기본값이 run 에 채워진다 (despawnOutside m
   d.systems = [{ use: "despawnOutside", with: { tag: "hero" } }];
   let s = step(d, builtinSystems, createState(d, 1), []);
   assert.equal(s.entities.length, 1);
-  const d2 = { ...d, systems: [{ use: "despawnOutside", with: { tag: "hero", margin: 10 } }] };
-  s = step(d2, builtinSystems, s, []);
+  d.systems[0].with!.margin = 10; // 정의를 제자리에서 고쳐도 다음 스텝에 반영된다
+  s = step(d, builtinSystems, s, []);
   assert.equal(s.entities.length, 0);
+});
+
+test("검증: Object.prototype 이름(constructor 등)을 파라미터·Op 로 받지 않는다", () => {
+  const d = base();
+  d.systems = [{ use: "everyTicks", with: { every: 1, constructor: 5, do: [{ op: "toString" }] } }];
+  const errs = validateDef(d, builtinSystems).join("\n");
+  assert.match(errs, /with\.constructor: 모르는 파라미터/);
+  assert.match(errs, /do\[0\]\.op: 없는 Op "toString"/);
 });
 
 test("씬: 메뉴 → 플레이 → (승리) 엔딩 → 메뉴", () => {
