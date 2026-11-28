@@ -3,7 +3,7 @@
 // 저장소는 아키타입 테이블 + 열 배열(ecs.ts). 시스템은 ctx.tables(컴포넌트) 의 열을 행 번호로 순회한다:
 //   for (const t of ctx.tables("player")) { const c = core(t); for (let r = 0; r < t.ids.length; r++) c.x[r] += c.vx[r] * ctx.dt; }
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
-import { arr, bool, either, emits, num, oneOf, opt, ref, system, systemDoc, tags } from "./params.ts";
+import { arr, bool, dict, either, emits, num, oneOf, opt, ref, system, systemDoc, tags } from "./params.ts";
 import { visibleSize } from "./camera.ts";
 import { BUILTIN_COMPONENTS, splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
@@ -263,22 +263,17 @@ export const builtinSystems: SystemRegistry = {
   ),
 
   animate: system(
-    { tag: tags(), idle: ref("picture"), run: opt(ref("picture")), jump: opt(ref("picture")), fall: opt(ref("picture")), minSpeed: opt(num(), 1) },
-    "움직임에 따라 sprite 를 애니메이션/스프라이트 이름으로 바꿈, facing 갱신(좌우 반전). 이동 시스템 뒤에 둔다",
+    { tag: tags(), state: ref("field"), pictures: dict(ref("picture")) },
+    "tag 엔티티의 sprite 를 state 필드(\"컴포넌트.필드\", 예: fsm.state·motion.state) 값에 맞는 그림 pictures[값](스프라이트/애니메이션 이름)으로 바꾼다 (그림이 바뀌면 처음부터 재생, pictures 에 없는 값이면 그대로)",
     (ctx, p) => {
-      const min = p.minSpeed;
-      for (const t of ctx.tables(p.tag)) {
+      for (const t of ctx.tables(p.tag, splitField(p.state)[0])) {
         const c = core(t);
+        const state = fieldCol(t, p.state);
+        if (!state) continue;
         for (let r = 0; r < t.ids.length; r++) {
-          const vx = c.vx[r], vy = c.vy[r];
-          if (vx > min) c.facing[r] = 1;
-          else if (vx < -min) c.facing[r] = -1;
-          const air = c.onGround[r] === false;
-          const name =
-            air && vy < 0 && p.jump ? p.jump
-            : air && vy > 0 && p.fall ? p.fall
-            : Math.abs(vx) > min && p.run ? p.run
-            : p.idle;
+          const key = String(state[r]);
+          if (!Object.hasOwn(p.pictures, key)) continue;
+          const name = p.pictures[key];
           if (c.sprite[r] !== name) {
             c.sprite[r] = name;
             c.animStart[r] = ctx.game.sceneTick;
