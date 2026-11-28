@@ -48,8 +48,8 @@ export function triangulate(p: number[]): number[] {
     for (let i = 0; i < idx.length; i++) {
       const a = idx[(i + idx.length - 1) % idx.length], b = idx[i], c = idx[(i + 1) % idx.length];
       if (cross(a, b, c) * sign <= 0) continue; // 오목한 꼭짓점
-      // 다른 꼭짓점이 삼각형 안(변 위 포함)에 있으면 귀가 아니다 (한 점에서 맞닿은 다각형: 같은 자리 점은 다른 점으로 치지 않는다)
-      if (idx.some((q) => !same(q, a) && !same(q, b) && !same(q, c) && cross(a, b, q) * sign >= 0 && cross(b, c, q) * sign >= 0 && cross(c, a, q) * sign >= 0)) continue;
+      // 다른 꼭짓점이 삼각형 안(변 위 포함)에 있으면 귀가 아니다
+      if (idx.some((q) => q !== a && q !== b && q !== c && cross(a, b, q) * sign >= 0 && cross(b, c, q) * sign >= 0 && cross(c, a, q) * sign >= 0)) continue;
       out.push(a, b, c, outer(a, b) | (outer(b, c) << 1) | (outer(c, a) << 2));
       idx.splice(i, 1);
       cut = true;
