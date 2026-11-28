@@ -30,7 +30,7 @@ const ctx = await context({
 await ctx.watch();
 // 항목 파일(prefabs/*.json 등)이나 game.json 을 고치면 game.gen.json 을 다시 조립한다 → esbuild 가 그 변화를 보고 새로고침
 watch("games", { recursive: true }, (_e, f) => {
-  if (f?.endsWith(GEN_FILE) || (f && /\.(ts|mjs|png)$/.test(f))) return; // .json 뿐 아니라 폴더 삭제·이름 바꾸기도 다시 조립
+  if (f?.endsWith(GEN_FILE) || (f && /\.(ts|mjs)$/.test(f)) || f?.endsWith("thumbnail.png")) return; // .json·images/*.png 뿐 아니라 폴더 삭제·이름 바꾸기도 다시 조립
   const errs = assembleAll();
   if (errs.length) console.error("게임 정의 조립 오류:\n" + errs.map((e) => `  - ${e}`).join("\n"));
 });

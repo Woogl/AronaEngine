@@ -38,7 +38,20 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const b of a.pad ?? []) need(PAD_BUTTONS.has(b), `actions.${name}.pad: 없는 버튼 "${b}" (가능: ${[...PAD_BUTTONS].join(" ")})`);
   }
   // 스프라이트 / 애니메이션
+  const whole = (n: unknown) => typeof n === "number" && Number.isInteger(n);
+  for (const [name, im] of Object.entries(def.images ?? {}))
+    need(whole(im.width) && whole(im.height) && im.width > 0 && im.height > 0 && typeof im.src === "string" && im.src.startsWith("data:image/png;base64,"), `images.${name}: 조립이 images/${name}.png 에서 만드는 값이다 (직접 쓰지 않는다)`);
   for (const [name, sp] of Object.entries(def.sprites ?? {})) {
+    if ("image" in sp) {
+      const im = Object.hasOwn(def.images ?? {}, sp.image) ? def.images?.[sp.image] : undefined;
+      need(!("pixels" in sp) && !("shapes" in sp), `sprites.${name}: image 는 pixels·shapes 와 함께 못 씀`);
+      need(!!im, `sprites.${name}.image: 없는 이미지 "${sp.image}" (images/${sp.image}.png)`);
+      const f = sp.frame;
+      const ok = Array.isArray(f) && f.length === 4 && f.every(whole) && f[0] >= 0 && f[1] >= 0 && f[2] > 0 && f[3] > 0;
+      need(ok, `sprites.${name}.frame: [x, y, w, h] 정수 (w·h 양수)`);
+      if (ok && im) need(f[0] + f[2] <= im.width && f[1] + f[3] <= im.height, `sprites.${name}.frame: 이미지 "${sp.image}" (${im.width}×${im.height}) 밖으로 나간다`);
+      continue;
+    }
     if ("shapes" in sp) {
       need(!("pixels" in sp) && sp.size?.x > 0 && sp.size?.y > 0 && sp.shapes.length > 0, `sprites.${name}: 벡터 그림은 size(양수)+shapes(1개 이상), pixels 와 함께 못 씀`);
       sp.shapes.forEach((s, i) => {

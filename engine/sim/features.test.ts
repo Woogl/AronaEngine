@@ -106,6 +106,24 @@ test("검증: 벡터 그림은 size+shapes, 모양마다 line 또는 circle 하�
   assert.match(errs, /sprites\.w: 벡터 그림은 size\(양수\)/);
 });
 
+test("검증: PNG 조각 그림은 있는 이미지의 안쪽 frame 정수 4개", () => {
+  const d = base();
+  d.images = { sheet: { src: "data:image/png;base64,AAAA", width: 32, height: 16 } };
+  d.sprites!.ok = { image: "sheet", frame: [16, 0, 16, 16] };
+  assert.deepEqual(validateDef(d, systems), []);
+  d.sprites!.out = { image: "sheet", frame: [24, 0, 16, 16] };
+  d.sprites!.zero = { image: "sheet", frame: [0, 0, 0, 16] };
+  d.sprites!.half = { image: "sheet", frame: [0.5, 0, 8, 8] };
+  d.sprites!.none = { image: "nope", frame: [0, 0, 8, 8] };
+  d.images.bad = { src: "http://example.com/a.png", width: 8, height: 8 };
+  const errs = validateDef(d, systems).join("\n");
+  assert.match(errs, /sprites\.out\.frame: 이미지 "sheet" \(32×16\) 밖으로 나간다/);
+  assert.match(errs, /sprites\.zero\.frame: \[x, y, w, h\] 정수/);
+  assert.match(errs, /sprites\.half\.frame: \[x, y, w, h\] 정수/);
+  assert.match(errs, /sprites\.none\.image: 없는 이미지 "nope"/);
+  assert.match(errs, /images\.bad: 조립이/);
+});
+
 test("검증: circle collider 는 w = h, spriteScale 은 양수 (extends 로 합친 값으로)", () => {
   const d = base();
   d.prefabs.ball = { collider: { shape: "circle", w: 6, h: 8 } };

@@ -5,7 +5,7 @@
 import { createPost, MAX_RIPPLES } from "./render-post.ts";
 import { drawText, measurer } from "./text-layer.ts";
 import type { DrawCmd, Frame } from "../sim/draw.ts";
-import type { PixelSpriteDef, PostDef } from "../sim/types.ts";
+import type { ImageSpriteDef, PixelSpriteDef, PostDef } from "../sim/types.ts";
 
 const SHADER = /* wgsl */ `
 struct View { size: vec2f, scale: f32 }; // size: 게임 좌표 화면 크기, scale: 게임 1px 당 출력 픽셀 수
@@ -111,13 +111,19 @@ export function parseColor(css: string): [number, number, number, number] {
   return out;
 }
 
-/** 스프라이트 아틀라스: 모든 픽셀아트 스프라이트를 한 텍스처에 (사이 1px 투명 여백, 가까운 픽셀 샘플링) */
-function buildAtlas(sprites: PixelSpriteDef[]) {
-  const aw = Math.max(1024, ...sprites.map((sp) => sp.pixels[0].length + 2)); // 넓은 그림도 한 줄에 들어가게
-  const rects = new Map<PixelSpriteDef, [number, number, number, number]>();
+/** 아틀라스에 올리는 그림: 문자 픽셀아트, 또는 가져온 PNG 의 한 조각 */
+export type AtlasSprite = PixelSpriteDef | ImageSpriteDef;
+/** 풀어 놓은 PNG (이름 → RGBA 픽셀). renderer.ts 가 정의의 images 를 풀어 넘긴다 */
+export type DecodedImages = Record<string, { width: number; height: number; data: Uint8ClampedArray }>;
+
+/** 스프라이트 아틀라스: 픽셀아트와 PNG 조각을 모두 한 텍스처에 (사이 1px 투명 여백, 가까운 픽셀 샘플링). PNG 는 조각마다 따로 복사해 옆 조각 색이 번지지 않는다 */
+export function buildAtlas(sprites: AtlasSprite[], images: DecodedImages) {
+  const size = (sp: AtlasSprite) => ("frame" in sp ? [sp.frame[2], sp.frame[3]] : [sp.pixels[0].length, sp.pixels.length]);
+  const aw = Math.max(1024, ...sprites.map((sp) => size(sp)[0] + 2)); // 넓은 그림도 한 줄에 들어가게
+  const rects = new Map<AtlasSprite, [number, number, number, number]>();
   let x = 1, y = 1, rowH = 0;
   for (const sp of sprites) {
-    const w = sp.pixels[0].length, h = sp.pixels.length;
+    const [w, h] = size(sp);
     if (x + w + 1 > aw) (x = 1), (y += rowH + 1), (rowH = 0);
     rects.set(sp, [x, y, w, h]);
     x += w + 1;
@@ -126,7 +132,14 @@ function buildAtlas(sprites: PixelSpriteDef[]) {
   let ah = 1;
   while (ah < y + rowH + 1) ah *= 2;
   const data = new Uint8Array(aw * ah * 4);
-  for (const [sp, [ax, ay]] of rects)
+  for (const [sp, [ax, ay, w, h]] of rects) {
+    if ("frame" in sp) {
+      const im = images[sp.image];
+      if (!im) continue; // 풀지 못한 이미지는 투명하게 남긴다 (renderer.ts 가 오류를 알린다)
+      const [fx, fy] = sp.frame;
+      for (let py = 0; py < h; py++) data.set(im.data.subarray(((fy + py) * im.width + fx) * 4, ((fy + py) * im.width + fx + w) * 4), ((ay + py) * aw + ax) * 4);
+      continue;
+    }
     sp.pixels.forEach((row, py) =>
       [...row].forEach((ch, px) => {
         if (ch === ".") return;
@@ -135,6 +148,7 @@ function buildAtlas(sprites: PixelSpriteDef[]) {
         data.set([Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), Math.round(a * 255)], i);
       }),
     );
+  }
   return { W: aw, H: ah, data, rects };
 }
 
@@ -144,7 +158,8 @@ function buildAtlas(sprites: PixelSpriteDef[]) {
  */
 export async function createWebGpuRenderer(
   canvas: HTMLCanvasElement,
-  sprites: PixelSpriteDef[],
+  sprites: AtlasSprite[],
+  images: DecodedImages,
   onLost?: (reason: string) => void,
   present: "canvas" | "readback" = "canvas",
   post?: PostDef,
@@ -194,7 +209,7 @@ export async function createWebGpuRenderer(
     onLost?.(`WebGPU 장치를 잃었다: ${info.message}`);
   });
 
-  let atlas = buildAtlas(sprites);
+  let atlas = buildAtlas(sprites, images);
   let texture: GPUTexture;
   const sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
   const uniform = device.createBuffer({ size: 16, usage: BUF.UNIFORM | BUF.COPY_DST });
@@ -278,10 +293,10 @@ export async function createWebGpuRenderer(
       resize();
       const sx = cw / frame.width, sy = ch / frame.height; // 게임 좌표 → 출력 픽셀
       // 새 스프라이트(다른 씬 정의 등)가 나오면 아틀라스를 다시 만든다
-      const missing = new Set<PixelSpriteDef>();
+      const missing = new Set<AtlasSprite>();
       for (const c of frame.cmds) if (c.k === "sprite" && !atlas.rects.has(c.sprite)) missing.add(c.sprite);
       if (missing.size) {
-        atlas = buildAtlas([...atlas.rects.keys(), ...missing]);
+        atlas = buildAtlas([...atlas.rects.keys(), ...missing], images);
         upload();
       }
       // 명령 → 인스턴스. 바인드(아틀라스/글자 겹)가 바뀌는 곳에서 드로 콜을 나눈다

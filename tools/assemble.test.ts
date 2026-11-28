@@ -102,3 +102,48 @@ test("Tiled: game.json·씬의 tilemap.tiled 가 maps/<이름>.json 을 타일�
     rmSync(broken, { recursive: true, force: true });
   }
 });
+
+/** 헤더만 있는 PNG (조립은 서명과 IHDR 의 크기만 읽는다) */
+const pngHeader = (width: number, height: number) => {
+  const b = Buffer.alloc(33);
+  Buffer.from("89504e470d0a1a0a0000000d49484452", "hex").copy(b);
+  b.writeUInt32BE(width, 16);
+  b.writeUInt32BE(height, 20);
+  return b;
+};
+
+test("images/<이름>.png: 정의의 images 에 data URI 와 크기로 들어가고, frame 없는 image 스프라이트는 그림 전체가 된다", () => {
+  const png = pngHeader(48, 16);
+  const root = fixture({
+    "game.json": JSON.stringify({ id: "x", sprites: { whole: { image: "sheet" }, part: { image: "sheet", frame: [16, 0, 16, 16] } } }),
+  });
+  mkdirSync(join(root, "images"));
+  writeFileSync(join(root, "images", "sheet.png"), png);
+  try {
+    const { def, errors } = assembleGame(root);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(def.images, { sheet: { src: `data:image/png;base64,${png.toString("base64")}`, width: 48, height: 16 } });
+    assert.deepEqual(def.sprites, { whole: { image: "sheet", frame: [0, 0, 48, 16] }, part: { image: "sheet", frame: [16, 0, 16, 16] } });
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test("images/: PNG 가 아닌 파일·없는 이미지·쓰지 않는 이미지·game.json 에 직접 쓴 images 는 오류", () => {
+  const root = fixture({
+    "game.json": JSON.stringify({ id: "x", images: {}, sprites: { a: { image: "gone" } } }),
+    "images/fake.png": "not a png",
+    "images/notes.txt": "",
+  });
+  writeFileSync(join(root, "images", "spare.png"), pngHeader(8, 8));
+  try {
+    const errs = assembleGame(root).errors.join("\n");
+    assert.match(errs, /game\.json: images 는 직접 쓰지 않는다/);
+    assert.match(errs, /images\/fake\.png: PNG 파일이 아니다/);
+    assert.match(errs, /images\/notes\.txt: images\/ 에는 <이름>\.png 파일만/);
+    assert.match(errs, /sprites\.a\.image "gone": .*images\/gone\.png 가 없다/);
+    assert.match(errs, /images\/spare\.png: 어느 스프라이트도 쓰지 않는 이미지/);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
