@@ -3,24 +3,13 @@
 //   봇 입력을 헤드리스로 만들고, 실제 브라우저(WebGPU)에서 같은 입력을 재생하며 프레임마다 캔버스를 찍어 GIF 로 묶는다.
 //   끝 상태 해시가 헤드리스와 다르면 실패. 봇이 판을 먼저 끝내면 거기서 멈추고, 마지막 화면은 늘 2초 보여 준다.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname } from "node:path";
 import { parseArgs } from "node:util";
-import { chromium } from "playwright";
 import { runHeadless } from "../engine/sim/headless.ts";
 import { thumbnailBot } from "../engine/sim/thumbnail.ts";
 import type { GameModule } from "../engine/test/contract.ts";
+import { launchBrowser, openReplay } from "./browser-replay.ts";
 import { decodePng, encodeGif, type Rgba } from "./gif.ts";
-
-interface EngineApi {
-  pause(): void;
-  mute(): void;
-  clearSave(): void;
-  reset(seed: number): void;
-  step(n: number, actions: string[]): unknown;
-  hash(): string;
-  renderer(): string;
-}
-type EngineWindow = Window & { __engine?: EngineApi };
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -49,44 +38,28 @@ const run = runHeadless(game.def, game.systems, { seed, maxTicks: Math.round(Num
 const inputs = run.replay.inputs;
 const out = values.out ?? `dist/records/${id}.gif`;
 
-const channel = process.env.RUON_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined); // thumbnails.ts 와 같은 브라우저 선택
-const present = process.env.RUON_PRESENT ?? (process.platform === "linux" ? "&present=readback" : "");
-const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"], ...(channel ? { channel } : {}) });
+const browser = await launchBrowser();
 const frames: Rgba[] = [];
 const delays: number[] = [];
-const errors: string[] = [];
+let errors: string[] = [];
 let hash = "";
 try {
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: Number(values.scale) });
-  page.on("pageerror", (e) => errors.push(String(e)));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await page.goto("file://" + resolve(`dist/${id}.html`) + `?seed=${seed}` + present);
-  await page.waitForFunction(() => !!(window as EngineWindow).__engine && (window as EngineWindow).__engine!.renderer() !== "pending");
-  const kind = await page.evaluate(() => (window as EngineWindow).__engine!.renderer());
-  if (kind !== "webgpu") throw new Error(`렌더러 ${kind} (WebGPU 를 쓸 수 없다)`);
-  await page.evaluate((s) => {
-    const e = (window as EngineWindow).__engine!;
-    e.pause();
-    e.mute();
-    e.clearSave();
-    e.reset(s);
-  }, seed);
-  const canvas = page.locator("canvas");
+  const replay = await openReplay(browser, id, seed, Number(values.scale));
+  errors = replay.errors;
+  if (errors.length) throw new Error(errors.join("\n"));
+  const canvas = replay.page.locator("canvas");
   const capture = async (ms: number) => {
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // 그린 프레임이 화면에 올라가게
     frames.push(decodePng(await canvas.screenshot()));
     delays.push(ms);
   };
+  await replay.play([]);
   await capture(delay);
   for (let t = 0; t < inputs.length; t += ticksPerFrame) {
-    await page.evaluate((chunk) => {
-      const e = (window as EngineWindow).__engine!;
-      for (const a of chunk) e.step(1, a);
-    }, inputs.slice(t, t + ticksPerFrame));
+    await replay.play(inputs.slice(t, t + ticksPerFrame));
     await capture(t + ticksPerFrame >= inputs.length ? 200 : delay);
   }
-  hash = await page.evaluate(() => (window as EngineWindow).__engine!.hash());
-  await page.close();
+  hash = await replay.hash();
+  await replay.page.close();
 } finally {
   await browser.close();
 }
