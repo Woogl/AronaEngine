@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runHeadless } from "../../engine/sim/headless.ts";
 import { gameContract } from "../../engine/test/contract.ts";
+import { scenario } from "../../engine/test/scenario.ts";
 import { has } from "../../engine/sim/components.ts";
 import { C, vars } from "./components.gen.ts";
 import { entities } from "../../engine/sim/ecs.ts";
@@ -38,9 +39,8 @@ test("벽돌을 모두 깨면 승리 화면으로 간다", () => {
 });
 
 test("좌우 키로 패들이 움직이고 화면 밖으로 나가지 않는다", () => {
-  const inputs = [...Array(25).fill(["start"]), ...Array(120).fill(["left"])];
-  const r = runHeadless(def, systems, { seed: 1, maxTicks: inputs.length, inputs });
-  const p = entities(r.final).find((e) => has(e, C.player))!;
+  const s = scenario(game).hold("start", 25).hold("left", 120).state;
+  const p = entities(s).find((e) => has(e, C.player))!;
   assert.equal(p.pos.x, p.collider.w / 2);
   assert.equal(p.pos.y, 600);
 });

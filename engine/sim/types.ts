@@ -174,6 +174,9 @@ export interface BackdropDef {
   stars?: { count: number; colors: string[]; speed?: number; size?: number }; // speed: 세로 흐름 px/s
 }
 
+/** 방향 액션: 터치 이동 조작(touch.move)이 누르는 이름 (게임패드 D-패드·스틱도 같은 이름에 자동 매핑된다) */
+export const DIR_ACTIONS: readonly string[] = ["left", "right", "up", "down"];
+
 export interface ActionDef {
   keys: string[]; // 키보드 KeyboardEvent.key
   /** 게임패드 버튼: A B X Y LB RB LT RT Back Start LS RS Up Down Left Right, 스틱: LStickLeft/Right/Up/Down.
@@ -183,6 +186,15 @@ export interface ActionDef {
   mouse?: string[]; // "left" | "middle" | "right"
   /** 키 설정 화면에 보일 이름 ({@문자열 키} 를 쓸 수 있다). 없으면 액션 이름 */
   label?: string;
+}
+
+/** 모바일 터치 조작 (터치 기기·?touch=1 에서만 보인다). 누르면 그 액션 이름이 입력에 들어간다 (키보드와 같은 길) */
+export interface TouchDef {
+  /** 이동: stick = 왼쪽 아래 아무 데나 대면 생기는 조이스틱, dpad = 고정 방향키, none = 없음 (캔버스 탭·끌기만). 둘 다 8방향으로 left/right/up/down 을 누른다.
+   *  없으면 방향 액션이 있고 pointer 게임이 아닐 때 stick */
+  move?: "stick" | "dpad" | "none";
+  /** 오른쪽 아래 버튼으로 둘 액션 (첫 번째가 구석의 큰 버튼, 나머지는 둘레). 이름은 액션 label. 없으면 방향도 마우스도 아닌 액션 모두 */
+  buttons?: string[];
 }
 
 /** 씬: 게임 정의의 일부를 덮어쓴다. 씬에 들어갈 때 엔티티를 새로 만들고 vars 를 덮어쓴다.
@@ -203,6 +215,8 @@ export interface SceneDef {
   result?: "won" | "lost";
   backdrop?: BackdropDef;
   transition?: TransitionDef; // 이 씬에 들어올 때의 화면 전환 (없으면 게임의 transition)
+  /** 이 씬의 터치 조작 (없으면 게임의 touch. 버튼 위젯이 있는 씬은 없음: 탭으로 고른다) */
+  touch?: TouchDef;
 }
 
 /** 화면 전환 효과 (렌더 전용, 시뮬레이션·해시와 무관). 씬이 바뀌면 앞 절반 동안 지난 화면을 덮고, 뒤 절반 동안 새 씬을 연다 (같은 씬을 다시 시작할 때도) */
@@ -309,6 +323,8 @@ export interface GameDef {
   volume?: string;
   /** 키 설정 화면을 여는 이벤트 이름 (보통 설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다 (시뮬레이션은 멈춰 있고, 입력은 여전히 액션 이름) */
   keySettings?: string;
+  /** 모바일 터치 조작 (조이스틱·방향키·버튼). 없으면 actions 에서 자동으로 만든다 */
+  touch?: TouchDef;
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */
   pointer?: boolean;
   backdrop?: BackdropDef;

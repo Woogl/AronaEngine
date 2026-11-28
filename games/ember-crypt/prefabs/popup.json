@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"label":{"text":"","size":20,"color":"#fff"},"lifespan":{"ticks":42}},
+  "collider": {"w":80,"h":22},
+  "color": "#0000",
+  "vel": {"x":0,"y":-46},
+  "z": 9
+}

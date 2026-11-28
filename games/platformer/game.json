@@ -2,7 +2,7 @@
   "$schema": "../../schema/game.schema.json",
   "id": "platformer",
   "title": "Arona Run",
-  "description": "슬라임을 밟고 코인을 모으며 여섯 스테이지를 달려 깃발까지! 마지막은 해 질 녘 사막을 멈추지 않고 내달리는 질주 스테이지. 목숨 3개, 스테이지마다 90초.",
+  "description": "슬라임을 밟고 코인을 모으며 여섯 스테이지를 달리는 플랫포머.",
   "tickRate": 60,
   "world": {"width":1920,"height":320,"background":"#a9e4ff"},
   "view": {"width":480,"height":320},
@@ -11,10 +11,11 @@
   "actions": {
     "left": {"keys":["ArrowLeft","a"]},
     "right": {"keys":["ArrowRight","d"]},
-    "jump": {"keys":["ArrowUp","w"," ","z","Enter"],"pad":["A","B"]},
-    "pause": {"keys":["Escape","p"],"pad":["Start"]},
+    "jump": {"keys":["ArrowUp","w"," ","z","Enter"],"pad":["A","B"],"label":"{@btnJump}"},
+    "pause": {"keys":["Escape","p"],"pad":["Start"],"label":"{@btnPause}"},
     "tap": {"keys":[],"mouse":["left"]}
   },
+  "touch": {"move":"stick","buttons":["jump","pause"]},
   "vars": {"coins":0,"time":90,"best":0,"lives":3,"checkX":0,"checkY":0,"lang":"ko","dist":0,"goal":235,"camZoom":1},
   "save": {"vars":["best"]},
   "locale": {
@@ -22,11 +23,13 @@
     "var": "lang",
     "strings": {
       "tagline": ["슬라임을 밟고 깃발까지 달려라!","Stomp the slimes and run to the flag!"],
-      "pressStart": ["Space · A · JUMP 버튼으로 시작","Press Space · A · JUMP to start"],
+      "pressStart": ["Space · A · 점프 버튼으로 시작","Press Space · A · JUMP to start"],
       "paused": ["일시정지","PAUSED"],
       "resume": ["계속","Resume"],
       "quit": ["타이틀로","Title"],
-      "toTitle": ["점프 버튼으로 타이틀로","Press jump for the title screen"]
+      "toTitle": ["점프 버튼으로 타이틀로","Press jump for the title screen"],
+      "btnJump": ["점프","Jump"],
+      "btnPause": ["멈춤","Pause"]
     }
   },
   "startScene": "title",
@@ -243,6 +246,19 @@
       "with": {"reach":"reach","flag":"checkpoint","lit":"checkpoint_on","player":"player","event":"checkpoint"}
     },
     {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "coin",
+        "field": "look.scale",
+        "from": 1,
+        "to": 1.2,
+        "seconds": 0.6,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
+    {"use":"tween","with":{"tag":"squash","field":"look.alpha","from":1,"to":0,"seconds":0.5,"ease":"inQuad"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"outside","with":{"tag":"ghost","margin":48,"destroy":true,"event":"respawn"}},
     {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}},
