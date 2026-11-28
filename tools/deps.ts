@@ -4,6 +4,7 @@
 //   - engine 은 games·tools·npm 패키지를 모르고, node: 모듈은 test 층(계약·테스트)만 쓴다
 //   - 게임은 엔진 공개 API(GAME_API, main.ts 는 MAIN_API)만 쓰고 다른 게임·tools 를 모른다
 //   - 엔진 우회 금지: sim 층과 게임 코드는 난수·시계·타이머·DOM 을 직접 쓰지 않는다 (ctx.rng, ctx.dt/state.tick, 시스템, 렌더러를 쓴다)
+//   - 결정론 수학: sim 층과 게임 코드는 엔진마다 결과가 다른 Math 함수(sin·exp·pow·hypot 등)와 ** 를 쓰지 않는다 (engine/sim/math.ts)
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,13 +21,16 @@ export function layerOf(path: string): Layer | undefined {
   return (LAYER_DIRS as readonly string[]).includes(dir) && path.split("/").length === 3 ? (dir as Layer) : undefined;
 }
 /** 게임 폴더(main.ts 제외)가 import 할 수 있는 엔진 모듈 */
-export const GAME_API = ["sim/types.ts", "sim/params.ts", "sim/systems.ts", "sim/ecs.ts", "sim/components.ts", "sim/headless.ts", "sim/tilemap.ts"];
+export const GAME_API = ["sim/types.ts", "sim/params.ts", "sim/systems.ts", "sim/ecs.ts", "sim/math.ts", "sim/components.ts", "sim/headless.ts", "sim/tilemap.ts"];
 /** 게임 테스트(<id>.test.ts)만 추가로 쓸 수 있는 엔진 모듈 */
 export const GAME_TEST_API = ["test/contract.ts"];
 /** sim 층 코드에 나오면 안 되는 브라우저 전역 */
 export const DOM_GLOBALS = /\b(window|document|localStorage|sessionStorage|navigator|requestAnimationFrame|AudioContext|HTMLElement|HTMLCanvasElement|CanvasRenderingContext2D|fetch|WebSocket)\b/;
 /** 엔진 기능을 건너뛰는 호출 (결정론·리플레이·멀티플레이를 깬다). sim 층과 games/ 전부에서 금지. 객체 키·타입 멤버 이름(`performance: 1`)은 괜찮다 */
-export const BYPASS = /(?<![\w$.])(Math\s*\.\s*random\b|Math\s*\[|=\s*Math(?![\w$])(?!\s*\.)|(?:Date|performance|setTimeout|setInterval|setImmediate|queueMicrotask|requestIdleCallback|crypto|globalThis|process)(?![\w$])(?!\s*\??:))/;
+export const BYPASS = /(?<![\w$.])(Math\s*\??\.\s*random\b|Math\s*\[|=\s*Math(?![\w$])(?!\s*\.)|(?:Date|performance|setTimeout|setInterval|setImmediate|queueMicrotask|requestIdleCallback|crypto|globalThis|process)(?![\w$])(?!\s*\??:))/;
+/** 명세가 정확도를 정하지 않아 JS 엔진(브라우저·Node 버전)마다 마지막 자리가 다른 연산 (리플레이 해시가 갈린다). sim 층과 games/ 전부에서 금지.
+ *  사칙연산·floor·round·abs·min·max 는 IEEE 754 로 같고 Math.sqrt 는 모든 주요 엔진이 정확히 반올림한다. 삼각함수는 engine/sim/math.ts */
+export const NONDET_MATH = /((?<![\w$.])Math\s*\??\.\s*(?:sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log1p|log2|log10|pow|cbrt|hypot)\b|\*\*)/;
 /** games/<id>/main.ts 가 import 할 수 있는 엔진 모듈 */
 export const MAIN_API = ["browser/browser.ts", "sim/types.ts"];
 
@@ -102,6 +106,8 @@ export function checkDeps(): string[] {
       if (dom) errs.push(`${f}: ${who}가 브라우저 전역 ${dom[1]} 을 쓴다 (${sim ? "browser 층으로 옮긴다" : "렌더러·입력 액션·save.vars 같은 엔진 기능을 쓴다"})`);
       const by = BYPASS.exec(code);
       if (by) errs.push(`${f}: ${who}가 엔진을 우회한다 (${by[1]}): 난수는 ctx.rng, 시간은 ctx.dt/state.tick, 지연은 countdown 같은 시스템으로`);
+      const nd = NONDET_MATH.exec(code);
+      if (nd) errs.push(`${f}: ${who}가 엔진마다 결과가 다른 연산 ${nd[1]} 을 쓴다 (리플레이 해시가 갈린다): 곱셈·Math.sqrt 로 풀거나 engine/sim/math.ts 의 cosSin 을 쓴다`);
     }
     for (const spec of importsOf(src)) {
       const why = violation(f, spec);

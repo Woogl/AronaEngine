@@ -54,13 +54,14 @@ export const dodger: Policy = (s, def) => {
         const bx = b.x + (b.vx * k) / def.tickRate;
         const by = b.y + (b.vy * k) / def.tickRate;
         const reach = b.r + p.r + 6;
-        const d = Math.hypot(bx - x, by - y);
-        if (d < reach * 2) cost += ((reach * 2 - d) / reach) ** 2 * (k <= 6 ? 60 : 10) / k;
+        const d = Math.sqrt((bx - x) * (bx - x) + (by - y) * (by - y));
+        const near2 = (reach * 2 - d) / reach;
+        if (d < reach * 2) cost += near2 * near2 * (k <= 6 ? 60 : 10) / k;
       }
     }
     const x = p.x + mx * speed * 6;
     const y = p.y + my * speed * 6;
-    const wall = (d: number) => (d < WALL ? ((WALL - d) / WALL) ** 2 * 60 : 0); // 벽에 몰리면 피할 곳이 없다
+    const wall = (d: number) => (d < WALL ? ((WALL - d) / WALL) * ((WALL - d) / WALL) * 60 : 0); // 벽에 몰리면 피할 곳이 없다
     cost += (bossX !== undefined ? Math.abs(bossX - x) * 0.02 : 0) + Math.abs(homeY - y) * 0.01 + wall(x) + wall(width - x) + wall(height - y);
     if (cost < bestCost) {
       bestCost = cost;
