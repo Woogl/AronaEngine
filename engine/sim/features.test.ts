@@ -32,8 +32,11 @@ const systems = {
     if (ctx.pressed.has("right")) ctx.game.vars.pressed += 1;
     if (ctx.released.has("right")) ctx.game.vars.released += 1;
   }),
-  walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50", (ctx, p) => {
-    for (const t of ctx.tables(p.tag)) for (let r = 0; r < t.ids.length; r++) core(t).vx[r] = ctx.input.has("right") ? 50 : 0;
+  walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50·fsm 상태 run, 아니면 0·idle", (ctx, p) => {
+    for (const t of ctx.tables(p.tag)) for (let r = 0; r < t.ids.length; r++) {
+      core(t).vx[r] = ctx.input.has("right") ? 50 : 0;
+      ctx.setFsm(t.ids[r], ctx.input.has("right") ? "run" : "idle");
+    }
   }),
   toPointer: system(
     { tag: ref("component") },
@@ -70,7 +73,7 @@ const base = (): GameDef => ({
     { use: "toPointer", with: { tag: "hero" } },
     { use: "walk", with: { tag: "hero" } },
     { use: "move" },
-    { use: "animate", with: { tag: "hero", idle: "a", run: "run" } },
+    { use: "animate", with: { tag: "hero", state: "fsm.state", pictures: { idle: "a", run: "run" } } },
     { use: "scoreTick" },
     { use: "winAt", with: { var: "score", gte: 3 } },
   ],
@@ -160,7 +163,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   d.systems = [
     { use: "outside", with: { tagg: "hero" } }, // 오타 + 필수 누락
     { use: "move", with: { tag: 3 } }, // 타입
-    { use: "animate", with: { tag: "hero", idle: "nope" } }, // 없는 스프라이트
+    { use: "animate", with: { tag: "hero", state: "fsm.state", pictures: { idle: "nope" } } }, // 없는 스프라이트
     { use: "winAt", with: { var: "scor", gte: 1 } },
     { use: "mark", with: { event: "boom", field: "hero.x" } },
     { use: "sceneChange", with: { action: ["start", "jmp"], scene: "play" } },
@@ -170,7 +173,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   assert.match(errs, /systems\[0\]\.with\.tag: 필수 파라미터/);
   assert.match(errs, /systems\[0\]\.with\.tagg: 모르는 파라미터 \(가능: tag, sides, margin, bounds, event, destroy\)/);
   assert.match(errs, /systems\[1\]\.with\.tag: component 또는 component\[\] 이어야 함/);
-  assert.match(errs, /systems\[2\]\.with\.idle: 없는 스프라이트\/애니메이션 "nope"/);
+  assert.match(errs, /systems\[2\]\.with\.pictures\.idle: 없는 스프라이트\/애니메이션 "nope"/);
   assert.match(errs, /systems\[3\]\.with\.var: vars 에 없는 변수 "scor"/);
   assert.match(errs, /systems\[4\]\.with\.field: 없는 컴포넌트 필드.*"hero\.x"/);
   assert.match(errs, /systems\[4\]\.with\.event: "boom" 를 발생시키는 시스템이 없음/);
@@ -392,7 +395,7 @@ test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 �
   s = step(d, systems, s, ["right"]);
   const e = entities(s)[0];
   assert.equal(e.sprite, "run");
-  assert.equal(e.facing, 1);
+  assert.equal(e.components.fsm.state, "run");
   const start = Number(e.animStart);
   // 프레임당 200ms, tickRate 10 → 2틱마다 다음 프레임
   assert.equal(currentSprite(d, "run", start, start), d.sprites!.a);

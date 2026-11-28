@@ -3,6 +3,7 @@ import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as hurt from "../../modules/hurt/index.ts";
+import * as motionState from "../../modules/motion-state/index.ts";
 import * as patrol from "../../modules/patrol/index.ts";
 import * as phases from "../../modules/phases/index.ts";
 import * as inputMove from "../../modules/input-move/index.ts";
@@ -193,6 +194,7 @@ const pose = system(
 export const systems: SystemRegistry = {
   ...builtinSystems,
   ...inputMove.systems, ...jump.systems,
+  ...motionState.systems,
   ...patrol.systems,
   ...stomp.systems,
   ...spawner.systems,

@@ -32,7 +32,7 @@ export interface Entity {
   collider: Collider;
   color: string;
   sprite?: string; // def.sprites 또는 def.animations 의 이름. 있으면 collider 모양/color 대신 그림을 원래 크기로 그린다 (collider 의 가로 가운데·아래쪽 맞춤)
-  /** 바라보는 방향 -1|1. 없으면 렌더러가 vel.x 로 좌우 반전을 정한다 (animate·patrol 이 갱신) */
+  /** 바라보는 방향 -1|1. 없으면 렌더러가 vel.x 로 좌우 반전을 정한다 (motionState·patrol 이 갱신) */
   facing?: number;
   /** moveAndCollide 가 갱신. 바닥에 서 있으면 true */
   onGround?: boolean;
