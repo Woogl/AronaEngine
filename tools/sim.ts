@@ -76,7 +76,7 @@ let dump: ReturnType<typeof dumpState> | undefined;
 for (let seed = lo; seed <= hi; seed++) {
   const r = runHeadless(game.def, game.systems, { seed, maxTicks, policy });
   runs.push({ seed, status: r.status, ticks: r.ticks, seconds: +(r.ticks / game.def.tickRate).toFixed(1), vars: r.vars, hash: r.hash, ...(values.trace ? { events: r.events } : {}) });
-  if (values.trace && !values.json) for (const e of r.events) console.log(`  [seed ${seed} t${e.tick}] ${e.type} a=${e.a ?? ""} b=${e.b ?? ""}`);
+  if (values.trace && !values.json) for (const e of r.events) console.log(`  [seed ${seed} t${e.tick}] ${e.type} a=${e.a} b=${e.b}`);
   if (values.dump && seed === lo) {
     dump = dumpState(r.final, game.def);
     if (!values.json) console.log(JSON.stringify(dump, null, 2)); // 사람용: 첫 시드의 트레이스 바로 뒤

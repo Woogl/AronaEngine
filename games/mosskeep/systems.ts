@@ -86,7 +86,7 @@ const gridWalk = system(
 /** 줍기: 등불·열쇠에 닿으면 가방에 넣는다 */
 const collect = system({ pickup: ref("event") }, "pickup 이벤트(b=줍는 것)마다 그것을 지우고, key 컴포넌트면 key 를 1 올리고 아니면(등불) lantern 을 1 로", (ctx, p) => {
   for (const { b } of ctx.events(p.pickup)) {
-    const e = b === undefined ? undefined : ctx.get(b);
+    const e = ctx.get(b);
     if (!e) continue;
     ctx.destroy(e.id);
     if (C.key in e.components) vars(ctx.game)[V.key] += 1;
@@ -174,13 +174,13 @@ const talk = system(
     if (ctx.game.sceneTick === 0)
       for (const { t, row } of ctx.rows(C.dialogue)) say(t.ids[row], v[V.talk] !== p.elder ? p.sign : v[V.quest] === "none" ? p.ask : v[V.lantern] > 0 ? p.thanks : p.wait);
     for (const { a } of ctx.events(p.choice)) {
-      const box = a === undefined ? undefined : ctx.get(a);
+      const box = ctx.get(a);
       if (!box) continue;
       if (box.components.dialogue.choice === 0) (v[V.quest] = "accepted"), say(box.id, p.accept);
       else say(box.id, p.decline);
     }
     for (const { a } of ctx.events(p.end)) {
-      const box = a === undefined ? undefined : ctx.get(a);
+      const box = ctx.get(a);
       if (!box) continue;
       if (box.components.dialogue.id === p.thanks) (v[V.quest] = "done"), ctx.goto(p.clear);
       else ctx.pop();

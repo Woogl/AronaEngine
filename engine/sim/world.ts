@@ -132,17 +132,30 @@ function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowIni
   };
 }
 
-/** 입력 토큰 "@x,y" = 포인터 화면 좌표 (step 이 카메라를 더해 월드 좌표로). 나머지는 액션 이름 */
-export function parseInput(input: Iterable<string>): { actions: Set<string>; pointer?: Vec } {
+/** 스틱 토큰 "~x,y" 의 1 (끝까지 기울임) */
+export const STICK_SCALE = 100;
+const STICK_TOKEN = /^~(-?\d+),(-?\d+)$/;
+
+/** 입력 토큰: "@x,y" = 포인터 화면 좌표 (step 이 카메라를 더해 월드 좌표로), "~x,y" = 아날로그 스틱 (-100~100 정수, 아래가 +y, 0,0 이나 정수가 아니면 무시). 나머지는 액션 이름 */
+export function parseInput(input: Iterable<string>): { actions: Set<string>; pointer?: Vec; stick?: Vec } {
   const actions = new Set<string>();
   let pointer: Vec | undefined;
+  let stick: Vec | undefined;
   for (const a of input) {
     if (a.startsWith("@")) {
       const [x, y] = a.slice(1).split(",").map(Number);
       if (Number.isFinite(x) && Number.isFinite(y)) pointer = { x, y };
+    } else if (a.startsWith("~")) {
+      const m = STICK_TOKEN.exec(a);
+      const x = m ? Number(m[1]) : 0, y = m ? Number(m[2]) : 0;
+      if (x === 0 && y === 0) continue;
+      // 길이 1 을 넘지 않게 (정수 토큰이라 리플레이·기계마다 같은 값)
+      const len = Math.sqrt(x * x + y * y) / STICK_SCALE;
+      const k = len > 1 ? 1 / len : 1;
+      stick = { x: (x / STICK_SCALE) * k, y: (y / STICK_SCALE) * k };
     } else actions.add(a);
   }
-  return { actions, pointer };
+  return { actions, pointer, stick };
 }
 
 // 기본값을 채운 파라미터. 정의(with)를 테스트·도구가 고칠 수 있으므로 캐시하지 않는다.
@@ -157,7 +170,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   const def = sceneDef(baseDef, state.scene);
   state.events = [];
   let next: { kind: "goto" | "push"; scene: string } | { kind: "pop" } | undefined; // 씬 명령 (이번 틱에 먼저 부른 하나)
-  const { actions, pointer } = parseInput(input);
+  const { actions, pointer, stick } = parseInput(input);
   const store = state.ecs;
 
   // 번호 → 위치 색인 (State 밖, 이 스텝 동안 유지)
@@ -243,6 +256,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     pressed: new Set([...actions].filter((a) => !state.held.includes(a))),
     released: new Set(state.held.filter((a) => !actions.has(a))),
     pointer: baseDef.pointer && pointer ? screenToWorld(state.camera, pointer) : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라)
+    stick,
     rng: createRng(state),
     dt: 1 / def.tickRate,
     spawn: (prefab, o) =>
@@ -252,11 +266,18 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
         return id;
       }),
     destroy: (id) => {
-      if (alive(id)) dead.add(id);
+      if (!alive(id)) return;
+      dead.add(id);
+      // 자식(parent.id 가 이 번호)도 함께: 다음 틱까지 남아 한 번 더 움직이거나 쏘지 않게. 손자는 재귀로
+      for (const t of store.tables) {
+        const pid = numCol(t, "parent.id");
+        if (pid) for (let r = 0; r < t.ids.length; r++) if (pid[r] === id) ctx.destroy(t.ids[r]);
+      }
+      for (const [kid, init] of pending) if (init.components.parent?.id === id) ctx.destroy(kid);
     },
-    emit: (type, a, b) => {
-      const at = a !== undefined ? locate(a) : undefined;
-      const p = a !== undefined && !at && !dead.has(a) ? pending.get(a)?.core : undefined;
+    emit: (type, a = 0, b = 0) => {
+      const at = locate(a);
+      const p = !at && !dead.has(a) ? pending.get(a)?.core : undefined;
       const src = at ? { x: core(at.t).x[at.row], y: core(at.t).y[at.row] } : p;
       state.events.push(src ? { tick: state.tick, type, a, b, x: Math.round(src.x), y: Math.round(src.y) } : { tick: state.tick, type, a, b });
     },
@@ -327,7 +348,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     const events = state.events;
     state.below = [];
     enterScene(baseDef, state, next.scene);
-    state.events = [...events, { tick: state.tick - 1, type: "scene" }];
+    state.events = [...events, { tick: state.tick - 1, type: "scene", a: 0, b: 0 }];
   } else if (next?.kind === "push") {
     const events = state.events;
     state.below.push({ scene: state.scene, sceneTick: state.sceneTick, camera: state.camera, ecs: state.ecs, touching: state.touching, held: state.held });
