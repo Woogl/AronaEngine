@@ -239,90 +239,6 @@
         "......kkkkk....."
       ]
     },
-    "lava0": {
-      "palette": {"k":"#2b0f0f","r":"#c1121f","R":"#780000","l":"#ffb703","c":"#fb8500"},
-      "pixels": [
-        "................",
-        ".....kkkkkk.....",
-        "...kkrrrrrlkk...",
-        "..krrrrrrrrllk..",
-        ".krrRRrrrrrrlk..",
-        ".krRccRrrrrrrk..",
-        "krrRccRrrrrrrrk.",
-        "krrrRRrrrrRRrrk.",
-        "krrrrrrrrRccRrk.",
-        "kRrrrrrrrRccRrk.",
-        "kRRrrrrrrrRRrrk.",
-        ".kRRrrrrrrrrrk..",
-        ".kRRRrrrrrrRk...",
-        "..kkRRRRRRRkk...",
-        "....kkkkkkk.....",
-        "................"
-      ]
-    },
-    "lava1": {
-      "palette": {"k":"#2b0f0f","r":"#c1121f","R":"#780000","l":"#ffb703","c":"#fb8500"},
-      "pixels": [
-        ".....kkkkk......",
-        "...kkRRrrrkk....",
-        "..kRRRrrrrrrk...",
-        "..kRRrrrrRRrrk..",
-        ".kRRrrrrRccRrk..",
-        ".kRrrrrrRccRrrk.",
-        ".kRrrrrrrRRrrrk.",
-        ".kRrrrrrrrrrrrk.",
-        ".kRrrrrrrrrrrrk.",
-        ".kRrrrRRrrrrrrk.",
-        ".kRrrRccRrrrrlk.",
-        "..kRrRccRrrrlk..",
-        "..kkrrRRrrrllk..",
-        "....krrrrrkkk...",
-        ".....kkkkk......",
-        "................"
-      ]
-    },
-    "lava2": {
-      "palette": {"k":"#2b0f0f","r":"#c1121f","R":"#780000","l":"#ffb703","c":"#fb8500"},
-      "pixels": [
-        "................",
-        ".....kkkkkkk....",
-        "...kkRRRRRRRkk..",
-        "...kRrrrrrrRRRk.",
-        "..krrrrrrrrrRRk.",
-        ".krrRRrrrrrrrRRk",
-        ".krRccRrrrrrrrRk",
-        ".krRccRrrrrrrrrk",
-        ".krrRRrrrrRRrrrk",
-        ".krrrrrrrRccRrrk",
-        "..krrrrrrRccRrk.",
-        "..klrrrrrrRRrrk.",
-        "..kllrrrrrrrrk..",
-        "...kklrrrrrkk...",
-        ".....kkkkkk.....",
-        "................"
-      ]
-    },
-    "lava3": {
-      "palette": {"k":"#2b0f0f","r":"#c1121f","R":"#780000","l":"#ffb703","c":"#fb8500"},
-      "pixels": [
-        "................",
-        "......kkkkk.....",
-        "...kkkrrrrrk....",
-        "..kllrrrRRrrkk..",
-        "..klrrrRccRrRk..",
-        ".klrrrrRccRrrRk.",
-        ".krrrrrrRRrrrRk.",
-        ".krrrrrrrrrrrRk.",
-        ".krrrrrrrrrrrRk.",
-        ".krrrRRrrrrrrRk.",
-        ".krrRccRrrrrrRk.",
-        "..krRccRrrrrRRk.",
-        "..krrRRrrrrRRk..",
-        "...krrrrrrRRRk..",
-        "....kkrrrRRkk...",
-        "......kkkkk....."
-      ]
-    },
     "gem1": {
       "palette": {"k":"#0b132b","w":"#ffffff","c":"#4cc9f0","b":"#4361ee"},
       "pixels": [
@@ -384,7 +300,6 @@
   "animations": {
     "ship_fly": {"frames":["ship1","ship2"],"fps":12},
     "rock_spin": {"frames":["rock0","rock1","rock2","rock3"],"fps":4},
-    "lava_spin": {"frames":["lava0","lava1","lava2","lava3"],"fps":8},
     "gem_shine": {"frames":["gem1","gem1","gem2"],"fps":6}
   },
   "prefabs": {
@@ -419,13 +334,6 @@
       "size": {"x":40,"y":40},
       "drawSize": {"x":48,"y":48},
       "sprite": "rock_spin"
-    },
-    "rock_small": {
-      "tags": ["hazard"],
-      "shape": "circle",
-      "size": {"x":16,"y":16},
-      "drawSize": {"x":20,"y":20},
-      "sprite": "lava_spin"
     }
   },
   "initial": [{"prefab":"player","pos":{"x":240,"y":560}}],
@@ -436,7 +344,7 @@
       "use": "spawner",
       "with": {
         "prefab": "rock",
-        "prefabs": ["rock","rock","rock_big","rock_small"],
+        "prefabs": ["rock","rock","rock_big"],
         "everyTicks": 38,
         "minEveryTicks": 14,
         "rampPerSpawn": 0.2,
