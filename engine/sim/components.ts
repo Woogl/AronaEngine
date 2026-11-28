@@ -4,8 +4,10 @@ import type { Component, ComponentDecl, GameDef, SystemRegistry } from "./types.
 
 /** 엔진이 쓰는 컴포넌트 (선언 없이 쓸 수 있음, 게임이 같은 이름을 선언할 수 없음) */
 export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
+  button: { fields: { focused: false, outline: "#ffd166" }, doc: "버튼: focus 시스템이 이 중 하나에 포커스를 두고(focused), 포커스된 버튼은 collider 둘레에 outline 색 테두리로 그린다. 고르면 focus 의 event(a=버튼). 버튼이 하는 일은 게임 컴포넌트를 함께 붙여 구분한다" },
   blink: { fields: { ticks: 0 }, doc: "ticks > 0 동안 렌더러가 깜빡여 그림 (보이기만 한다. 피격 무적은 hurt 모듈). countdown 으로 줄인다" },
   fsm: { fields: { state: "", ticks: 0 }, doc: "상태 머신(FSM): 지금 상태 이름(state)과 그 상태로 지난 틱 수(ticks, 엔진이 매 틱 끝에 1씩 늘림). 바꾸기는 ctx.setFsm 하나로 (ticks=0·fsm 이벤트). 어떤 상태가 있고 언제 바뀌는지는 게임 TS 코드. 프리팹에 처음 상태를 둔다" },
+  label: { fields: { text: "", size: 16, color: "#fff", align: "center" }, doc: "글자: 엔티티 자리에 text 를 그린다 (HUD text 와 같이 {변수}·{@문자열 키}). align 은 center(가운데)·left·right (collider 의 그 변에 맞춤). 그림·색 상자 위에 그리며, 글자만 보이려면 프리팹 color 를 투명(#0000)으로" },
   lifespan: { fields: { ticks: 0 }, doc: "수명: 남은 틱. countdown { field: lifespan.ticks, destroyAtZero: true } 로 줄이고 0 이면 지운다 (잠깐 남는 시체·연기·폭발)" },
   parent: { fields: { id: 0, ox: 0, oy: 0, flip: true }, doc: "부모 엔티티 번호, 오프셋, flip(부모 facing 이 -1 이면 ox 반전·facing 따라감). 프리팹 children 이 붙이고 followParent 가 부모를 따라가게 한다" },
 };

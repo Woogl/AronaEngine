@@ -9,6 +9,7 @@ import { BUILTIN_COMPONENTS, splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
 import { overlappingTiles, platformTiles, slopeStep, slopeSurface, STAND_EPS, tileAt, type PlatformTop } from "./tilemap.ts";
+import { uiSystems } from "./ui.ts";
 import type { SystemRegistry } from "./types.ts";
 
 /** 두 행이 겹치는가 (원·사각 모든 조합 정확히, 원은 w 가 지름).
@@ -345,6 +346,8 @@ export const builtinSystems: SystemRegistry = {
       }
     },
   ),
+
+  ...uiSystems,
 };
 
 /** 기능 모듈 하나 (modules/<name>/index.ts). 엔진은 모듈을 모르고, tools 가 모아서 넘긴다 */

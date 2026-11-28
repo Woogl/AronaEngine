@@ -28,7 +28,7 @@ function padPressed(gp: Gamepad, b: string): boolean {
 export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGesture: () => void) {
   const held = new Set<string>(); // 키보드 + 터치 패드
   const mouseHeld = new Set<string>();
-  // 한 틱보다 짧게 눌렀다 뗀 키도 다음 틱에 한 번은 들어가게 기억한다 (빠른 탭이 사라지지 않게)
+  // 한 틱보다 짧게 눌렀다 뗀 키·마우스·터치도 다음 틱에 한 번은 들어가게 기억한다 (빠른 탭이 사라지지 않게)
   const tapped = new Set<string>();
   const keyToAction = new Map<string, string>();
   const mouseToAction = new Map<string, string[]>();
@@ -39,6 +39,8 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
   const view = viewSize(def);
   /** 화면(view) 좌표 (카메라 적용 전). 캔버스가 창에 맞게 커져도 게임 좌표는 view 크기 그대로다 */
   let pointer: { x: number; y: number } | undefined;
+  /** 마지막으로 누른 자리: 한 틱보다 짧은 터치(누르자마자 떼어 pointer 가 사라짐)도 다음 틱에 누른 자리와 함께 들어가게 기억한다 */
+  let tapPoint: { x: number; y: number } | undefined;
 
   addEventListener("keydown", (e) => {
     onUserGesture();
@@ -58,10 +60,10 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
   canvas.addEventListener("pointermove", (e) => void (pointer = toCanvas(e)));
   canvas.addEventListener("pointerdown", (e) => {
     onUserGesture();
-    pointer = toCanvas(e);
+    pointer = tapPoint = toCanvas(e);
     canvas.setPointerCapture?.(e.pointerId);
     const btn = e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left";
-    for (const a of (btn && mouseToAction.get(btn)) ?? []) mouseHeld.add(a);
+    for (const a of (btn && mouseToAction.get(btn)) ?? []) (mouseHeld.add(a), tapped.add(a));
     if (mouseToAction.size || def.pointer) e.preventDefault();
   });
   const up = (e: PointerEvent) => {
@@ -87,7 +89,9 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
         }
       }
       const list = [...out].sort(); // 순서 고정 (리플레이 비교가 쉬움)
-      if (def.pointer && pointer) list.push(`@${Math.round(pointer.x)},${Math.round(pointer.y)}`);
+      const at = pointer ?? tapPoint;
+      tapPoint = undefined;
+      if (def.pointer && at) list.push(`@${Math.round(at.x)},${Math.round(at.y)}`);
       return list;
     },
     /** 아무 게임패드 버튼이라도 눌렸는지 (게임 오버 화면 재시작용) */
@@ -98,6 +102,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
       held.clear();
       tapped.clear();
       mouseHeld.clear();
+      tapPoint = undefined;
     },
   };
 }

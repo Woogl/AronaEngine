@@ -1,6 +1,6 @@
 // 실제 브라우저(Chromium)에서 빌드 결과를 열어 __engine API로 조작하고 스크린샷을 남긴다.
 //   node tools/browser-smoke.mjs dodge
-// 확인하는 것: 페이지 오류 없음, 결정론적 스텝, 씬 전환(시작 버튼), 파티클, 게임패드 입력, 마우스 입력(def.pointer 게임)
+// 확인하는 것: 페이지 오류 없음, 결정론적 스텝, 씬 전환(시작 버튼), 파티클, 게임패드 입력, 마우스 입력(followPointer 게임)
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"); // 처음 한 번: npx playwright install chromium
 import { resolve } from "node:path";
@@ -88,8 +88,11 @@ await page.evaluate(() => (window.__pad = []));
 const after = await player();
 checks.padRight = !!before && !!after && after.x > before.x;
 
-// 2) 마우스 입력 (pointer 게임): 캔버스 위쪽을 누르고 있으면 플레이어가 위로 이동
-const pointer = await page.evaluate(() => !!window.__engine.def.pointer);
+// 2) 마우스 입력 (followPointer 로 움직이는 게임): 캔버스 위쪽을 누르고 있으면 플레이어가 위로 이동. 포인터를 버튼 누르기(focus 의 tap)에만 쓰는 게임은 해당 없음
+const pointer = await page.evaluate(() => {
+  const { def } = window.__engine;
+  return [def.systems, ...Object.values(def.scenes ?? {}).map((sc) => sc.systems ?? [])].some((list) => list.some((s) => s.use === "followPointer"));
+});
 if (pointer) {
   const box = await page.locator("canvas").boundingBox();
   const p0 = await player();
@@ -138,7 +141,7 @@ const WHY = {
   keyTapStart: "시작 화면(player 엔티티가 없는 씬)에서 액션 키를 한 틱보다 짧게 탭하면 씬이 바뀌어야 한다 (sceneChange)",
   keyHoldRight: MOVE,
   padRight: MOVE,
-  mouseSteer: "pointer 게임: 캔버스 위쪽을 누르고 있으면 player 엔티티가 위로(y 감소) 20px 넘게 움직여야 한다",
+  mouseSteer: "followPointer 게임: 캔버스 위쪽을 누르고 있으면 player 엔티티가 위로(y 감소) 20px 넘게 움직여야 한다",
   inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
   inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",
 };
