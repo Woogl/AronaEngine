@@ -16,10 +16,13 @@ npm run dev                        # 개발 서버 (자동 새로고침), 모바
 ```
 src/engine/
   types.ts         데이터 타입 (State 는 순수 JSON)
-  world.ts         createState / step(순수 함수) / hashState
+  world.ts         createState / step(순수 함수) / hashState / sceneDef(씬 적용)
   tilemap.ts       타일 조회/충돌 헬퍼, 프리팹 마커 스폰
   contract.ts      모든 게임 공통 계약 테스트 (gameContract)
-  audio.ts         WebAudio 신스 효과음 (브라우저 전용)
+  audio.ts         WebAudio 효과음 + 배경음악 시퀀서 (브라우저 전용)
+  music.ts         음표 문자열 파서 (검증·재생 공용)
+  fx.ts            이벤트 파티클 (브라우저 전용, State 밖)
+  input.ts         키보드·게임패드·마우스·포인터 → 액션 이름
   rng.ts           시드 RNG (상태가 State 안에 있음)
   systems.ts       빌트인 시스템 + SYSTEM_DOCS(AI용 카탈로그)
   validate.ts      game.json 정적 검증 (사람이 읽는 오류 메시지)
@@ -27,9 +30,9 @@ src/engine/
   render-canvas.ts Canvas2D 렌더러 (상태를 읽기만 함)
   touch.ts         모바일 가상 패드 (actions 에서 자동 생성)
   schema.ts        game.json JSON Schema (+ schema/game.schema.json)
-  browser.ts       고정 타임스텝 루프 + 키보드 + window.__engine
-games/dodge/       탑다운 회피 (랜덤 스폰, 게임 전용 시스템 예시)
-games/platformer/  플랫포머 (스프라이트, 타일맵, 중력, 카메라, 효과음. 빌트인만 사용)
+  browser.ts       고정 타임스텝 루프 + 입력/오디오/파티클/저장 + window.__engine
+games/dodge/       탑다운 회피 (랜덤 스폰, 마우스 조종, 최고점 저장, 게임 전용 시스템 예시)
+games/platformer/  플랫포머 (타이틀+2스테이지 씬, 애니메이션, 파티클, 배경음악, 타일맵, 카메라. 빌트인만 사용)
 tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · schema.ts · browser-smoke.mjs(실브라우저 검증)
 .github/workflows/ ci.yml(PR 검증) · pages.yml(main → GitHub Pages)
 CLAUDE.md          에이전트 작업 규칙

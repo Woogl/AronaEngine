@@ -1,0 +1,98 @@
+// 브라우저 입력 → 액션 이름 배열. 키보드·게임패드·마우스·터치가 모두 같은 액션으로 모인다.
+// 시뮬레이션에는 액션 이름(과 def.pointer 일 때 "@x,y" 포인터 토큰)만 들어간다 (멀티플레이/리플레이 경계).
+import type { GameDef } from "./types.ts";
+
+/** 표준 게임패드 매핑 (https://w3c.github.io/gamepad/#remapping) */
+const PAD_INDEX: Record<string, number> = {
+  A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, Back: 8, Start: 9, LS: 10, RS: 11, Up: 12, Down: 13, Left: 14, Right: 15,
+};
+const DEFAULT_PAD: Record<string, string[]> = {
+  left: ["Left", "LStickLeft"],
+  right: ["Right", "LStickRight"],
+  up: ["Up", "LStickUp"],
+  down: ["Down", "LStickDown"],
+};
+const MOUSE_BUTTON = ["left", "middle", "right"] as const;
+
+export function padPressed(gp: Gamepad, b: string): boolean {
+  const ax = (i: number) => gp.axes[i] ?? 0;
+  if (b === "LStickLeft") return ax(0) < -0.5;
+  if (b === "LStickRight") return ax(0) > 0.5;
+  if (b === "LStickUp") return ax(1) < -0.5;
+  if (b === "LStickDown") return ax(1) > 0.5;
+  const btn = gp.buttons[PAD_INDEX[b]];
+  return !!btn && (btn.pressed || btn.value > 0.5);
+}
+
+export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGesture: () => void) {
+  const held = new Set<string>(); // 키보드 + 터치 패드
+  const mouseHeld = new Set<string>();
+  const keyToAction = new Map<string, string>();
+  const mouseToAction = new Map<string, string[]>();
+  for (const [name, a] of Object.entries(def.actions)) {
+    for (const k of a.keys) keyToAction.set(k, name);
+    for (const m of a.mouse ?? []) mouseToAction.set(m, [...(mouseToAction.get(m) ?? []), name]);
+  }
+  /** 캔버스 픽셀 좌표 (카메라 적용 전) */
+  let pointer: { x: number; y: number } | undefined;
+
+  addEventListener("keydown", (e) => {
+    onUserGesture();
+    const a = keyToAction.get(e.key);
+    if (a) (held.add(a), e.preventDefault());
+  });
+  addEventListener("keyup", (e) => {
+    const a = keyToAction.get(e.key);
+    if (a) held.delete(a);
+  });
+  addEventListener("blur", () => (held.clear(), mouseHeld.clear()));
+
+  const toCanvas = (e: PointerEvent) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * canvas.width, y: ((e.clientY - r.top) / r.height) * canvas.height };
+  };
+  canvas.addEventListener("pointermove", (e) => void (pointer = toCanvas(e)));
+  canvas.addEventListener("pointerdown", (e) => {
+    onUserGesture();
+    pointer = toCanvas(e);
+    canvas.setPointerCapture?.(e.pointerId);
+    const btn = e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left";
+    for (const a of (btn && mouseToAction.get(btn)) ?? []) mouseHeld.add(a);
+    if (mouseToAction.size || def.pointer) e.preventDefault();
+  });
+  const up = (e: PointerEvent) => {
+    const btn = e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left";
+    for (const a of (btn && mouseToAction.get(btn)) ?? []) mouseHeld.delete(a);
+    if (e.pointerType !== "mouse") pointer = undefined; // 손가락을 떼면 포인터 없음
+  };
+  canvas.addEventListener("pointerup", up);
+  canvas.addEventListener("pointercancel", up);
+  canvas.addEventListener("contextmenu", (e) => mouseToAction.has("right") && e.preventDefault());
+  if (def.pointer) canvas.style.touchAction = "none";
+
+  return {
+    held,
+    /** 이번 틱 액션. cam: 카메라 오프셋 (포인터를 월드 좌표로) */
+    read(cam: { x: number; y: number }): string[] {
+      const out = new Set([...held, ...mouseHeld]);
+      for (const gp of navigator.getGamepads?.() ?? []) {
+        if (!gp) continue;
+        for (const [name, a] of Object.entries(def.actions)) {
+          const buttons = a.pad ?? DEFAULT_PAD[name] ?? [];
+          if (buttons.some((b) => padPressed(gp, b))) out.add(name);
+        }
+      }
+      const list = [...out].sort(); // 순서 고정 (리플레이 비교가 쉬움)
+      if (def.pointer && pointer) list.push(`@${Math.round(pointer.x + cam.x)},${Math.round(pointer.y + cam.y)}`);
+      return list;
+    },
+    /** 아무 게임패드 버튼이라도 눌렸는지 (게임 오버 화면 재시작용) */
+    anyPadButton(): boolean {
+      return (navigator.getGamepads?.() ?? []).some((gp) => gp?.buttons.some((b) => b.pressed));
+    },
+    clear() {
+      held.clear();
+      mouseHeld.clear();
+    },
+  };
+}

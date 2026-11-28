@@ -9,6 +9,23 @@ const obj = (properties: S, required: string[] = []): S => ({ type: "object", pr
 const map = (value: S): S => ({ type: "object", additionalProperties: value });
 const arr = (items: S): S => ({ type: "array", items });
 
+const wave = { enum: ["sine", "square", "triangle", "sawtooth"] };
+const world = obj({ width: num, height: num, background: str }, ["width", "height", "background"]);
+const camera = obj({ follow: { ...str, description: "따라갈 엔티티 태그" } }, ["follow"]);
+const initial = arr(obj({ prefab: str, pos: vec }, ["prefab", "pos"]));
+const tilemap = obj(
+  {
+    tileSize: num,
+    legend: map(obj({ solid: bool, hazard: bool, color: str, sprite: str, prefab: str })),
+    rows: arr(str),
+  },
+  ["tileSize", "legend", "rows"],
+);
+const systems = arr(obj({ use: str, with: { type: "object" } }, ["use"]));
+const hud = arr(
+  obj({ text: str, x: num, y: num, align: { enum: ["left", "center", "right"] }, size: num, color: str }, ["text", "x", "y"]),
+);
+
 export const gameSchema: S = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   title: "RuonEngine game definition",
@@ -19,10 +36,19 @@ export const gameSchema: S = {
       title: str,
       description: str,
       tickRate: { ...num, description: "초당 시뮬레이션 틱 수" },
-      world: obj({ width: num, height: num, background: str }, ["width", "height", "background"]),
+      world,
       view: obj({ width: num, height: num }, ["width", "height"]),
-      camera: obj({ follow: { ...str, description: "따라갈 엔티티 태그" } }, ["follow"]),
-      actions: map(obj({ keys: arr(str) }, ["keys"])),
+      camera,
+      actions: map(
+        obj(
+          {
+            keys: arr(str),
+            pad: { ...arr(str), description: "게임패드: A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStickLeft/Right/Up/Down" },
+            mouse: arr({ enum: ["left", "middle", "right"] }),
+          },
+          ["keys"],
+        ),
+      ),
       vars: map(num),
       sprites: map(obj({ pixels: arr(str), palette: map(str) }, ["pixels", "palette"])),
       prefabs: map(
@@ -37,24 +63,58 @@ export const gameSchema: S = {
           data: map({ type: ["number", "string", "boolean"] }),
         }),
       ),
-      initial: arr(obj({ prefab: str, pos: vec }, ["prefab", "pos"])),
-      tilemap: obj(
-        {
-          tileSize: num,
-          legend: map(obj({ solid: bool, hazard: bool, color: str, sprite: str, prefab: str })),
-          rows: arr(str),
-        },
-        ["tileSize", "legend", "rows"],
-      ),
-      sounds: map(
+      initial,
+      tilemap,
+      sounds: map(obj({ wave, freq: num, freqEnd: num, duration: num, volume: num }, ["wave", "freq", "duration"])),
+      sfx: map(str),
+      systems,
+      hud,
+      animations: map(obj({ frames: arr(str), fps: num, loop: bool }, ["frames", "fps"])),
+      particles: map(
         obj(
-          { wave: { enum: ["sine", "square", "triangle", "sawtooth"] }, freq: num, freqEnd: num, duration: num, volume: num },
-          ["wave", "freq", "duration"],
+          {
+            count: num,
+            speed: arr(num),
+            life: { ...num, description: "초" },
+            size: num,
+            colors: arr(str),
+            gravity: num,
+            angle: { ...num, description: "발사 중심 각도(도), -90 = 위" },
+            spread: { ...num, description: "퍼짐 각도(도), 기본 360" },
+          },
+          ["count", "speed", "life", "colors"],
         ),
       ),
-      sfx: map(str),
-      systems: arr(obj({ use: str, with: { type: "object" } }, ["use"])),
-      hud: arr(obj({ text: str, x: num, y: num, align: { enum: ["left", "center", "right"] } }, ["text", "x", "y"])),
+      fx: { ...map(str), description: "이벤트 타입 → 파티클 이름" },
+      music: map(
+        obj(
+          {
+            bpm: num,
+            stepsPerBeat: num,
+            loop: bool,
+            voices: arr(obj({ wave, notes: { ...str, description: "C4 E4 G4 - _ (- 쉼표, _ 늘임)" }, volume: num }, ["wave", "notes"])),
+          },
+          ["bpm", "voices"],
+        ),
+      ),
+      bgm: str,
+      scenes: map(
+        obj({
+          world,
+          camera,
+          tilemap,
+          initial,
+          systems,
+          hud,
+          vars: map(num),
+          bgm: str,
+          onWin: str,
+          onLose: str,
+        }),
+      ),
+      startScene: str,
+      save: obj({ vars: arr(str) }, ["vars"]),
+      pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
     },
     ["id", "title", "tickRate", "world", "actions", "vars", "prefabs", "initial", "systems"],
   ),

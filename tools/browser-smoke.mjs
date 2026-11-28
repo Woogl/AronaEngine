@@ -1,5 +1,6 @@
 // 실제 브라우저(Chromium)에서 빌드 결과를 열어 __engine API로 조작하고 스크린샷을 남긴다.
 //   node tools/browser-smoke.mjs dodge
+// 확인하는 것: 페이지 오류 없음, 결정론적 스텝, 씬 전환(시작 버튼), 파티클, 게임패드 입력, 마우스 입력(def.pointer 게임)
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"); // 처음 한 번: npx playwright install chromium
 import { resolve } from "node:path";
@@ -8,19 +9,69 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 520, height: 680 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
+// 가짜 게임패드: window.__pad 에 누를 버튼 인덱스를 넣으면 navigator.getGamepads 가 돌려준다
+await page.addInitScript(() => {
+  window.__pad = [];
+  navigator.getGamepads = () => [
+    {
+      id: "smoke", index: 0, connected: true, mapping: "standard", axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: window.__pad.includes(i), value: window.__pad.includes(i) ? 1 : 0 })),
+    },
+  ];
+});
 await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42");
 await page.waitForFunction(() => window.__engine);
+const wait = (ms) => page.waitForTimeout(ms);
+const player = () => page.evaluate(() => window.__engine.getState().entities.find((e) => e.tags.includes("player"))?.pos);
+
+// 1) 실시간 입력 검사 (게임패드 → 액션). 시작 화면이 있으면 A 버튼으로 시작
+await page.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
+const checks = {};
+const startScene = await page.evaluate(() => window.__engine.getState().scene);
+if (startScene && !(await player())) {
+  await page.evaluate(() => (window.__pad = [0]));
+  await wait(600);
+  await page.evaluate(() => (window.__pad = []));
+  checks.padStart = await page.evaluate(() => window.__engine.getState().scene);
+}
+const before = await player();
+await page.evaluate(() => (window.__pad = [15])); // D-패드 오른쪽
+await wait(400);
+await page.evaluate(() => (window.__pad = []));
+const after = await player();
+checks.padRight = !!before && !!after && after.x > before.x;
+
+// 2) 마우스 입력 (pointer 게임): 캔버스 위쪽을 누르고 있으면 플레이어가 위로 이동
+const pointer = await page.evaluate(() => !!window.__engine.def.pointer);
+if (pointer) {
+  const box = await page.locator("canvas").boundingBox();
+  const y0 = (await player()).y;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.3);
+  await page.mouse.down();
+  await wait(400);
+  await page.mouse.up();
+  checks.mouseSteer = (await player()).y < y0 - 20;
+}
+
+// 3) 결정론적 스텝 (스크린샷용). 시작 화면이면 시작 액션부터
 const r = await page.evaluate(() => {
   const e = window.__engine;
   e.pause();
   e.reset(42);
-  e.mute();
+  const start = Object.keys(e.def.actions).filter((a) => !["left", "right", "up", "down"].includes(a));
+  if (e.getState().scene) e.step(25, start);
   // 게임별 기본 입력: 오른쪽으로 이동 후 점프 (없는 액션 이름은 무시됨)
   e.step(100, ["right"]);
   e.step(8, ["right", "jump"]);
   const s = e.getState();
-  return { tick: s.tick, status: s.status, vars: s.vars, entities: s.entities.length, hash: e.hash() };
+  const kept = s.vars;
+  return { tick: s.tick, scene: s.scene, status: s.status, vars: kept, entities: s.entities.length, particles: e.particles(), hash: e.hash() };
 });
 await page.screenshot({ path: `dist/${game}-smoke.png` });
-console.log(JSON.stringify({ ...r, errors }));
+console.log(JSON.stringify({ ...r, checks, errors }));
 await browser.close();
+const failed = Object.entries(checks).filter(([, v]) => v === false);
+if (errors.length || failed.length) {
+  console.error("스모크 실패:", failed.map(([k]) => k).join(", "), errors.join("\n"));
+  process.exit(1);
+}

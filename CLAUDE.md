@@ -19,7 +19,7 @@ npm run build              # dist/<game>.html 단일 파일
 npm run smoke -- <game>                           # 실제 브라우저에서 실행 + 스크린샷 (dist/<game>-smoke.png)
 ```
 한 번에: `npm run check`. 사람이 볼 때는 `npm run dev` (http://localhost:8000, 저장하면 자동 새로고침).
-브라우저 스모크는 처음 한 번 `npx playwright install chromium` 이 필요하다. PR 마다 GitHub Actions CI 가 같은 검사를 돌리고 스크린샷을 아티팩트로 올린다. 스크린샷은 직접 열어 화면을 눈으로 확인한다.
+브라우저 스모크는 가짜 게임패드·마우스 입력과 시작 화면 통과까지 확인한다. 처음 한 번 `npx playwright install chromium` 이 필요하다. PR 마다 GitHub Actions CI 가 같은 검사를 돌리고 스크린샷을 아티팩트로 올린다. 스크린샷은 직접 열어 화면을 눈으로 확인한다.
 
 ## 새 게임 만들기
 1. 비슷한 샘플을 복사해 `games/<id>` 생성, `game.json` 의 `id` 변경. (`dodge`: 탑다운/랜덤 스폰, `platformer`: 타일맵/중력/카메라)
@@ -35,7 +35,12 @@ npm run smoke -- <game>                           # 실제 브라우저에서 �
 - `view` + `camera.follow`: 화면이 월드보다 작으면 태그 엔티티를 따라 스크롤.
 - `sounds` + `sfx`: 이벤트 타입 → 신스 효과음. 브라우저에서만 재생되고 시뮬레이션·해시에 영향 없음.
 - 물리: `gravity` → `platformerControl` → `moveAndCollide` 순서. 타일 충돌이 필요한 태그는 `move` 대신 `moveAndCollide` 로 움직인다.
-
+- `animations`: `{ frames: [스프라이트...], fps, loop? }`. 엔티티 `sprite` 에 스프라이트 대신 애니메이션 이름을 넣으면 재생된다. `animate` 시스템이 움직임(idle/run/jump/fall)에 따라 자동으로 바꾸고 `data.facing` 으로 좌우 반전. 프레임은 `state.tick` 으로 정해지므로 결정론적.
+- `scenes` + `startScene`: 씬은 `world/tilemap/initial/systems/hud/camera/bgm` 을 덮어쓰고, 들어갈 때 엔티티를 새로 만들고 `vars` 를 덮어쓴다(나머지 vars 는 이어짐). 전환: `gotoOnAction`(타이틀/메뉴), `gotoAfter`(스플래시), Op `goto`, 씬의 `onWin`/`onLose`. 전환 시 `scene` 이벤트 발생. 봇은 `state.scene` 을 보고 시작 버튼을 누른다.
+- `particles` + `fx`: 이벤트 타입 → 파티클 버스트. 이벤트는 a 엔티티 위치(`x,y`)를 갖는다. 브라우저 전용, 시뮬레이션·해시와 무관.
+- `music` + `bgm`(게임/씬별): 음표 문자열 `"C4 E4 G4 - _"` (`-` 쉼표, `_` 늘임) 다성 루프. 브라우저 전용.
+- `save.vars`: 브라우저 localStorage 에 저장되어 다음 판 시작값이 된다(최고 기록 등, Op `max` 와 함께). 시뮬레이션은 `createState(def, seed, saved)` 로 받고 리플레이에 `saved` 가 기록된다.
+- 입력: 액션마다 `keys`, `pad`(게임패드 A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStick*), `mouse`(left|middle|right). left/right/up/down 은 D-패드+왼쪽 스틱 자동. `"pointer": true` 면 마우스/터치 위치가 입력 토큰 `"@x,y"`(월드 좌표)로 들어와 `ctx.pointer` 가 된다 (`followPointer`). `__engine.step(n, ["steer", "@100,200"])` 처럼 테스트.
 ## 버그 재현
 브라우저 콘솔에서 `copy(JSON.stringify(__engine.exportReplay()))` → 파일 저장 → `npm run sim -- <game> --replay file.json`.
 같은 해시가 나오면 재현 성공. 이 리플레이를 테스트로 박제한 뒤 고친다.
@@ -47,7 +52,7 @@ main 에 머지되면 `.github/workflows/pages.yml` 이 모든 게임을 GitHub 
 멀티플레이(락스텝/롤백)를 염두에 두고 있다. 그래서 입력은 반드시 액션 이름 배열로만 시뮬레이션에 들어가고, State 는 해시 가능해야 한다. 이 경계를 깨는 변경(시뮬레이션 안에서 DOM/시간/네트워크 직접 접근)은 금지.
 
 ## 브라우저 디버그 API (`window.__engine`)
-`pause() resume() reset(seed) step(n, actions) getState() hash() exportReplay()`
+`pause() resume() reset(seed) step(n, actions) getState() hash() exportReplay() mute() music() particles() clearSave()`
 브라우저와 헤드리스는 같은 입력이면 같은 해시를 낸다 (검증됨).
 
 ## 빌트인 시스템 카탈로그

@@ -1,4 +1,4 @@
-// 헤드리스 시뮬레이션 CLI. AI가 게임을 "플레이"하고 결과를 숫자로 읽는 도구.
+﻿// 헤드리스 시뮬레이션 CLI. AI가 게임을 "플레이"하고 결과를 숫자로 읽는 도구.
 //   npm run sim -- <game> [--bot greedy] [--seeds 1-20] [--ticks 7200] [--replay file.json] [--trace]
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -27,7 +27,7 @@ const maxTicks = Number(values.ticks);
 
 if (values.replay) {
   const rep = JSON.parse(readFileSync(values.replay, "utf8"));
-  const r = runHeadless(game.def, game.systems, { seed: rep.seed, maxTicks: rep.inputs.length, inputs: rep.inputs });
+  const r = runHeadless(game.def, game.systems, { seed: rep.seed, maxTicks: rep.inputs.length, inputs: rep.inputs, saved: rep.saved });
   console.log(JSON.stringify({ status: r.status, ticks: r.ticks, vars: r.vars, hash: r.hash }, null, 2));
   process.exit(0);
 }

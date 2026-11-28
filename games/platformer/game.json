@@ -2,27 +2,97 @@
   "$schema": "../../schema/game.schema.json",
   "id": "platformer",
   "title": "Ruon Run",
-  "description": "코인을 모으며 깃발까지 달리세요. 가시와 구덩이를 조심! 60초 제한.",
+  "description": "코인을 모으며 두 스테이지를 달려 깃발까지! 가시와 구덩이를 조심. 스테이지마다 60초.",
   "tickRate": 60,
   "world": { "width": 1280, "height": 320, "background": "#7dd3fc" },
   "view": { "width": 480, "height": 320 },
   "camera": { "follow": "player" },
   "actions": {
-    "left": {
-      "keys": ["ArrowLeft", "a"]
+    "left": { "keys": ["ArrowLeft", "a"] },
+    "right": { "keys": ["ArrowRight", "d"] },
+    "jump": { "keys": ["ArrowUp", "w", " ", "z", "Enter"], "pad": ["A", "B", "Start"] }
+  },
+  "vars": { "coins": 0, "time": 60, "best": 0 },
+  "save": { "vars": ["best"] },
+  "startScene": "title",
+  "scenes": {
+    "title": {
+      "world": { "width": 480, "height": 320, "background": "#0c4a6e" },
+      "initial": [],
+      "bgm": "title",
+      "systems": [{ "use": "gotoOnAction", "with": { "action": "jump", "scene": "level1" } }],
+      "hud": [
+        { "text": "RUON RUN", "x": 240, "y": 120, "align": "center", "size": 40, "color": "#facc15" },
+        { "text": "Space · A · JUMP 버튼으로 시작", "x": 240, "y": 180, "align": "center" },
+        { "text": "Best {best} coins", "x": 240, "y": 220, "align": "center", "size": 14, "color": "#bae6fd" }
+      ]
     },
-    "right": {
-      "keys": ["ArrowRight", "d"]
-    },
-    "jump": {
-      "keys": ["ArrowUp", "w", " ", "z"]
+    "level1": { "vars": { "coins": 0, "time": 60 }, "onWin": "level2" },
+    "level2": {
+      "vars": { "time": 60 },
+      "tilemap": {
+        "tileSize": 32,
+        "legend": {
+          "#": { "solid": true, "sprite": "ground" },
+          "%": { "solid": true, "sprite": "dirt" },
+          "=": { "solid": true, "sprite": "brick" },
+          "^": { "hazard": true, "sprite": "spike" },
+          "P": { "prefab": "player" },
+          "o": { "prefab": "coin" },
+          "F": { "prefab": "flag" }
+        },
+        "rows": [
+          "                                        ",
+          "                                        ",
+          "                                        ",
+          "                                        ",
+          "                         o              ",
+          "          o             ===      o      ",
+          "         ===                   ##       ",
+          " P    o        ^    o     ^^   ##     F ",
+          "#######  #############  ################",
+          "%%%%%%%  %%%%%%%%%%%%%  %%%%%%%%%%%%%%%%"
+        ]
+      }
     }
   },
-  "vars": { "coins": 0, "time": 60 },
+  "bgm": "level",
+  "music": {
+    "title": {
+      "bpm": 96,
+      "voices": [
+        { "wave": "triangle", "volume": 0.1, "notes": "C5 E5 G5 E5 A4 C5 E5 C5 F4 A4 C5 A4 G4 B4 D5 B4" },
+        { "wave": "sine", "volume": 0.12, "notes": "C3 _ _ _ A2 _ _ _ F2 _ _ _ G2 _ _ _" }
+      ]
+    },
+    "level": {
+      "bpm": 140,
+      "voices": [
+        { "wave": "square", "volume": 0.04, "notes": "E5 - G5 - A5 G5 E5 - D5 - E5 G5 E5 - C5 - E5 - G5 - A5 C6 A5 - G5 - E5 D5 C5 - - -" },
+        { "wave": "triangle", "volume": 0.12, "notes": "C3 - C3 - G2 - G2 - A2 - A2 - F2 - G2 - C3 - C3 - G2 - G2 - F2 - F2 - G2 - G2 -" }
+      ]
+    }
+  },
   "sprites": {
     "hero": {
       "palette": { "h": "#7c2d12", "s": "#fcd34d", "b": "#2563eb", "k": "#111827", "w": "#ffffff" },
       "pixels": ["..hhhh..", ".hhhhhh.", ".ssswks.", ".ssssss.", "..bbbb..", ".bbbbbb.", ".s.bb.s.", "..k..k.."]
+    },
+    "hero_blink": {
+      "palette": { "h": "#7c2d12", "s": "#fcd34d", "b": "#2563eb", "k": "#111827" },
+      "pixels": ["..hhhh..", ".hhhhhh.", ".ssskks.", ".ssssss.", "..bbbb..", ".bbbbbb.", ".s.bb.s.", "..k..k.."]
+    },
+    "hero_run1": {
+      "palette": { "h": "#7c2d12", "s": "#fcd34d", "b": "#2563eb", "k": "#111827", "w": "#ffffff" },
+      "pixels": ["..hhhh..", ".hhhhhh.", ".ssswks.", ".ssssss.", "..bbbb..", "sbbbbbb.", "...bb..s", ".k....k."]
+    },
+    "hero_run2": {
+      "palette": { "h": "#7c2d12", "s": "#fcd34d", "b": "#2563eb", "k": "#111827", "w": "#ffffff" },
+      "pixels": ["..hhhh..", ".hhhhhh.", ".ssswks.", ".ssssss.", "..bbbb..", ".bbbbbbs", "s..bb...", "...kk..."]
+    },
+    "hero_jump": {
+      "palette": { "h": "#7c2d12", "s": "#fcd34d", "b": "#2563eb", "k": "#111827", "w": "#ffffff" },
+      "pixels": ["..hhhh..", ".hhhhhh.", ".ssswks.", ".ssssss.","s.bbbb.s", ".bbbbbb.", "..b..b..", ".k....k."]
     },
     "ground": {
       "palette": { "g": "#22c55e", "d": "#a16207", "e": "#854d0e" },
@@ -44,26 +114,51 @@
       "palette": { "y": "#facc15", "o": "#ca8a04" },
       "pixels": ["..yyyy..", ".yyooyy.", "yyoyyoyy", "yyoyyoyy", "yyoyyoyy", "yyoyyoyy", ".yyooyy.", "..yyyy.."]
     },
+    "coin_thin": {
+      "palette": { "y": "#facc15", "o": "#ca8a04" },
+      "pixels": ["...yy...", "..yoyy..", "..yoyy..", "..yoyy..", "..yoyy..", "..yoyy..", "..yoyy..", "...yy..."]
+    },
+    "coin_edge": {
+      "palette": { "y": "#facc15", "o": "#ca8a04" },
+      "pixels": ["...yy...", "...oy...", "...oy...", "...oy...", "...oy...", "...oy...", "...oy...", "...yy..."]
+    },
     "flag": {
       "palette": { "p": "#e5e7eb", "r": "#ef4444" },
       "pixels": ["prrrr...", "prrrrrr.", "prrrr...", "p.......", "p.......", "p.......", "p.......", "p......."]
+    },
+    "flag2": {
+      "palette": { "p": "#e5e7eb", "r": "#ef4444" },
+      "pixels": ["prrr....", "prrrrr..", "prrrrrrr", "p.......", "p.......", "p.......", "p.......", "p......."]
     }
   },
+  "animations": {
+    "hero_idle": { "frames": ["hero", "hero", "hero", "hero", "hero", "hero_blink"], "fps": 3 },
+    "hero_run": { "frames": ["hero_run1", "hero", "hero_run2", "hero"], "fps": 12 },
+    "hero_air": { "frames": ["hero_jump"], "fps": 1 },
+    "coin_spin": { "frames": ["coin", "coin_thin", "coin_edge", "coin_thin"], "fps": 8 },
+    "flag_wave": { "frames": ["flag", "flag2"], "fps": 4 }
+  },
+  "particles": {
+    "sparkle": { "count": 12, "speed": [60, 160], "life": 0.5, "size": 3, "colors": ["#facc15", "#fde68a", "#ffffff"], "gravity": 200 },
+    "dust": { "count": 6, "speed": [30, 80], "life": 0.3, "size": 3, "colors": ["#e5e7eb", "#d1d5db"], "angle": 90, "spread": 160 },
+    "burst": { "count": 24, "speed": [80, 220], "life": 0.7, "size": 4, "colors": ["#ef4444", "#f97316", "#fcd34d"], "gravity": 300 }
+  },
+  "fx": { "pickup": "sparkle", "jump": "dust", "spiked": "burst", "goal": "sparkle" },
   "prefabs": {
     "player": {
       "tags": ["player"],
       "size": { "x": 22, "y": 28 },
-      "sprite": "hero"
+      "sprite": "hero_idle"
     },
     "coin": {
       "tags": ["coin"],
       "size": { "x": 18, "y": 18 },
-      "sprite": "coin"
+      "sprite": "coin_spin"
     },
     "flag": {
       "tags": ["goal"],
       "size": { "x": 32, "y": 32 },
-      "sprite": "flag"
+      "sprite": "flag_wave"
     }
   },
   "initial": [],
@@ -95,30 +190,17 @@
     "jump": { "wave": "square", "freq": 330, "freqEnd": 660, "duration": 0.12, "volume": 0.15 },
     "coin": { "wave": "triangle", "freq": 880, "freqEnd": 1320, "duration": 0.1 },
     "hurt": { "wave": "sawtooth", "freq": 220, "freqEnd": 55, "duration": 0.4 },
-    "win": { "wave": "square", "freq": 523, "freqEnd": 1046, "duration": 0.5 }
+    "win": { "wave": "square", "freq": 523, "freqEnd": 1046, "duration": 0.5 },
+    "start": { "wave": "triangle", "freq": 440, "freqEnd": 880, "duration": 0.25 }
   },
-  "sfx": { "jump": "jump", "pickup": "coin", "spiked": "hurt", "fell": "hurt", "goal": "win" },
+  "sfx": { "jump": "jump", "pickup": "coin", "spiked": "hurt", "fell": "hurt", "goal": "win", "scene": "start" },
   "systems": [
-    {
-      "use": "platformerControl",
-      "with": { "tag": "player", "speed": 180, "jump": 560 }
-    },
-    {
-      "use": "gravity",
-      "with": { "tag": "player", "g": 1400, "maxFall": 700 }
-    },
-    {
-      "use": "moveAndCollide",
-      "with": { "tag": "player", "hazardEvent": "spiked", "fallEvent": "fell" }
-    },
-    {
-      "use": "collide",
-      "with": { "a": "player", "b": "coin", "event": "pickup" }
-    },
-    {
-      "use": "collide",
-      "with": { "a": "player", "b": "goal", "event": "goal" }
-    },
+    { "use": "platformerControl", "with": { "tag": "player", "speed": 180, "jump": 560 } },
+    { "use": "gravity", "with": { "tag": "player", "g": 1400, "maxFall": 700 } },
+    { "use": "moveAndCollide", "with": { "tag": "player", "hazardEvent": "spiked", "fallEvent": "fell" } },
+    { "use": "animate", "with": { "tag": "player", "idle": "hero_idle", "run": "hero_run", "jump": "hero_air", "fall": "hero_air" } },
+    { "use": "collide", "with": { "a": "player", "b": "coin", "event": "pickup" } },
+    { "use": "collide", "with": { "a": "player", "b": "goal", "event": "goal" } },
     {
       "use": "onEvent",
       "with": {
@@ -129,58 +211,24 @@
         ]
       }
     },
-    {
-      "use": "onEvent",
-      "with": {
-        "event": "spiked",
-        "do": [
-          { "op": "setStatus", "value": "lost" }
-        ]
-      }
-    },
-    {
-      "use": "onEvent",
-      "with": {
-        "event": "fell",
-        "do": [
-          { "op": "setStatus", "value": "lost" }
-        ]
-      }
-    },
+    { "use": "onEvent", "with": { "event": "spiked", "do": [{ "op": "setStatus", "value": "lost" }] } },
+    { "use": "onEvent", "with": { "event": "fell", "do": [{ "op": "setStatus", "value": "lost" }] } },
     {
       "use": "onEvent",
       "with": {
         "event": "goal",
         "do": [
+          { "op": "max", "var": "best", "from": "coins" },
           { "op": "setStatus", "value": "won" }
         ]
       }
     },
-    {
-      "use": "everyTicks",
-      "with": {
-        "every": 60,
-        "do": [
-          { "op": "addVar", "var": "time", "value": -1 }
-        ]
-      }
-    },
-    {
-      "use": "loseWhen",
-      "with": { "var": "time", "lte": 0 }
-    }
+    { "use": "everyTicks", "with": { "every": 60, "do": [{ "op": "addVar", "var": "time", "value": -1 }] } },
+    { "use": "loseWhen", "with": { "var": "time", "lte": 0 } }
   ],
   "hud": [
-    {
-      "text": "Coins {coins}",
-      "x": 12,
-      "y": 24
-    },
-    {
-      "text": "Time {time}",
-      "x": 468,
-      "y": 24,
-      "align": "right"
-    }
+    { "text": "Coins {coins}", "x": 12, "y": 24 },
+    { "text": "Best {best}", "x": 240, "y": 24, "align": "center", "size": 14, "color": "#0c4a6e" },
+    { "text": "Time {time}", "x": 468, "y": 24, "align": "right" }
   ]
 }
