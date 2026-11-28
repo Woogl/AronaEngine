@@ -63,6 +63,7 @@ function spawnInto(def: GameDef, state: State, prefab: string, overrides: Partia
     shape: p.shape ?? "rect",
     color: p.color ?? "#fff",
     ...(p.sprite ? { sprite: p.sprite } : {}),
+    ...(p.drawSize ? { drawSize: { ...p.drawSize } } : {}),
     data: { ...p.data },
     ...structuredClone(overrides),
   };

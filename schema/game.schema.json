@@ -62,6 +62,10 @@
         "follow": {
           "type": "string",
           "description": "따라갈 엔티티 태그"
+        },
+        "lookahead": {
+          "type": "number",
+          "description": "바라보는 쪽으로 앞을 보여줄 px"
         }
       },
       "required": [
@@ -193,6 +197,19 @@
           },
           "sprite": {
             "type": "string"
+          },
+          "drawSize": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false,
+            "description": "그림 크기 (충돌 박스 size 보다 크게 그릴 때)"
           },
           "data": {
             "type": "object",
@@ -366,6 +383,13 @@
           },
           "color": {
             "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "string",
+            "description": "이 변수 값만큼 icon 반복"
           }
         },
         "required": [
@@ -540,6 +564,10 @@
               "follow": {
                 "type": "string",
                 "description": "따라갈 엔티티 태그"
+              },
+              "lookahead": {
+                "type": "number",
+                "description": "바라보는 쪽으로 앞을 보여줄 px"
               }
             },
             "required": [
@@ -664,6 +692,13 @@
                 },
                 "color": {
                   "type": "string"
+                },
+                "icon": {
+                  "type": "string"
+                },
+                "repeat": {
+                  "type": "string",
+                  "description": "이 변수 값만큼 icon 반복"
                 }
               },
               "required": [
@@ -688,6 +723,91 @@
           },
           "onLose": {
             "type": "string"
+          },
+          "result": {
+            "enum": [
+              "won",
+              "lost"
+            ],
+            "description": "결과 화면 씬: 헤드리스는 여기서 판 종료"
+          },
+          "backdrop": {
+            "type": "object",
+            "properties": {
+              "sky": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "위→아래 그라데이션 색"
+              },
+              "layers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sprite": {
+                      "type": "string"
+                    },
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "scale": {
+                      "type": "number"
+                    },
+                    "parallax": {
+                      "type": "number",
+                      "description": "0 고정 ~ 1 월드와 같이"
+                    },
+                    "gap": {
+                      "type": "number"
+                    },
+                    "drift": {
+                      "type": "number",
+                      "description": "자동 가로 흐름 px/s"
+                    },
+                    "fillBelow": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "sprite",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "stars": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "colors": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "speed": {
+                    "type": "number"
+                  },
+                  "size": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "count",
+                  "colors"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [],
+            "additionalProperties": false
           }
         },
         "required": [],
@@ -715,6 +835,91 @@
     "pointer": {
       "type": "boolean",
       "description": "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달"
+    },
+    "backdrop": {
+      "type": "object",
+      "properties": {
+        "sky": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "위→아래 그라데이션 색"
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sprite": {
+                "type": "string"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "scale": {
+                "type": "number"
+              },
+              "parallax": {
+                "type": "number",
+                "description": "0 고정 ~ 1 월드와 같이"
+              },
+              "gap": {
+                "type": "number"
+              },
+              "drift": {
+                "type": "number",
+                "description": "자동 가로 흐름 px/s"
+              },
+              "fillBelow": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sprite",
+              "y"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "stars": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "colors": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "speed": {
+              "type": "number"
+            },
+            "size": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "count",
+            "colors"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "shake": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      },
+      "description": "이벤트 타입 → 화면 흔들림 px"
     }
   },
   "required": [

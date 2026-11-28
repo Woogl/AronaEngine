@@ -1,4 +1,4 @@
-﻿// 헤드리스 러너: 브라우저 없이 게임을 끝까지 돌린다. AI의 자동 플레이테스트/회귀 테스트의 핵심.
+// 헤드리스 러너: 브라우저 없이 게임을 끝까지 돌린다. AI의 자동 플레이테스트/회귀 테스트의 핵심.
 import { createState, hashState, sceneDef, step } from "./world.ts";
 import type { GameDef, GameEvent, State, SystemRegistry } from "./types.ts";
 
@@ -30,14 +30,15 @@ export function runHeadless(
   let state = createState(def, opts.seed, opts.saved);
   const events: GameEvent[] = [];
   const inputs: string[][] = [];
-  while (state.status === "playing" && state.tick < opts.maxTicks) {
+  const result = (s: State) => def.scenes?.[s.scene]?.result; // 결과 화면 씬에 들어가면 판 종료
+  while (state.status === "playing" && !result(state) && state.tick < opts.maxTicks) {
     const input = opts.inputs ? (opts.inputs[state.tick] ?? []) : (opts.policy?.(state, sceneDef(def, state.scene)) ?? []);
     inputs.push(input);
     state = step(def, systems, state, input);
     events.push(...state.events);
   }
   return {
-    status: state.status,
+    status: result(state) ?? state.status,
     ticks: state.tick,
     vars: state.vars,
     hash: hashState(state),

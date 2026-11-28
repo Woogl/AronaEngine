@@ -2,66 +2,409 @@
   "$schema": "../../schema/game.schema.json",
   "id": "dodge",
   "title": "Dodge",
-  "description": "떨어지는 운석을 피하고 코인을 모으세요. 점수 300점이면 승리. 키보드·게임패드, 또는 마우스/손가락으로 끌어서 이동.",
+  "description": "쏟아지는 운석을 피하고 보석을 모으세요. 500점이면 승리. 키보드·게임패드, 또는 마우스/손가락으로 끌어서 조종.",
   "tickRate": 60,
-  "world": { "width": 480, "height": 640, "background": "#0f172a" },
+  "world": {"width":480,"height":640,"background":"#03071e"},
   "pointer": true,
   "actions": {
-    "left": { "keys": ["ArrowLeft", "a"] },
-    "right": { "keys": ["ArrowRight", "d"] },
-    "up": { "keys": ["ArrowUp", "w"] },
-    "down": { "keys": ["ArrowDown", "s"] },
-    "steer": { "keys": [], "mouse": ["left"] }
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "up": {"keys":["ArrowUp","w"]},
+    "down": {"keys":["ArrowDown","s"]},
+    "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]},
+    "steer": {"keys":[],"mouse":["left"]}
   },
-  "vars": { "score": 0, "lives": 3, "best": 0 },
-  "save": { "vars": ["best"] },
-  "prefabs": {
-    "player": { "tags": ["player"], "shape": "rect", "size": { "x": 28, "y": 28 }, "color": "#38bdf8" },
-    "rock": { "tags": ["hazard"], "shape": "circle", "size": { "x": 26, "y": 26 }, "color": "#f97316" },
-    "coin": { "tags": ["coin"], "shape": "circle", "size": { "x": 16, "y": 16 }, "color": "#facc15", "vel": { "x": 0, "y": 120 } }
+  "vars": {"score":0,"lives":3,"best":0},
+  "save": {"vars":["best"]},
+  "startScene": "title",
+  "backdrop": {
+    "sky": ["#03071e","#10002b","#240046"],
+    "stars": {"count":70,"colors":["#ffffff","#bde0fe","#ffd6ff"],"speed":70,"size":2},
+    "layers": [{"sprite":"planet","x":330,"y":70,"scale":4,"parallax":0,"gap":600}]
   },
-  "initial": [{ "prefab": "player", "pos": { "x": 240, "y": 580 } }],
-  "systems": [
-    { "use": "controlVelocity", "with": { "tag": "player", "speed": 260 } },
-    { "use": "followPointer", "with": { "tag": "player", "speed": 260, "action": "steer" } },
-    { "use": "spawner", "with": { "prefab": "rock", "everyTicks": 40, "minEveryTicks": 16, "rampPerSpawn": 0.35, "speedY": [140, 260] } },
-    { "use": "spawner", "with": { "prefab": "coin", "everyTicks": 90 } },
-    { "use": "magnet", "with": { "tag": "coin", "target": "player", "radius": 90, "strength": 220 } },
-    { "use": "move" },
-    { "use": "clampToWorld", "with": { "tag": "player" } },
-    { "use": "despawnOutside", "with": { "tag": "hazard" } },
-    { "use": "despawnOutside", "with": { "tag": "coin" } },
-    { "use": "collide", "with": { "a": "player", "b": "hazard", "event": "hit" } },
-    { "use": "collide", "with": { "a": "player", "b": "coin", "event": "pickup" } },
-    { "use": "onEvent", "with": { "event": "hit", "do": [{ "op": "destroy", "target": "b" }, { "op": "addVar", "var": "lives", "value": -1 }] } },
-    { "use": "onEvent", "with": { "event": "pickup", "do": [{ "op": "destroy", "target": "b" }, { "op": "addVar", "var": "score", "value": 10 }] } },
-    { "use": "everyTicks", "with": { "every": 30, "do": [{ "op": "addVar", "var": "score", "value": 1 }, { "op": "max", "var": "best", "from": "score" }] } },
-    { "use": "loseWhenZero", "with": { "var": "lives" } },
-    { "use": "winWhen", "with": { "var": "score", "gte": 300 } }
-  ],
-  "particles": {
-    "explosion": { "count": 28, "speed": [60, 240], "life": 0.6, "size": 4, "colors": ["#f97316", "#ef4444", "#fde047"] },
-    "sparkle": { "count": 10, "speed": [40, 120], "life": 0.4, "size": 3, "colors": ["#facc15", "#ffffff"] }
-  },
-  "fx": { "hit": "explosion", "pickup": "sparkle" },
-  "sounds": {
-    "hit": { "wave": "sawtooth", "freq": 180, "freqEnd": 40, "duration": 0.3, "volume": 0.2 },
-    "coin": { "wave": "triangle", "freq": 990, "freqEnd": 1480, "duration": 0.08 }
-  },
-  "sfx": { "hit": "hit", "pickup": "coin" },
   "bgm": "space",
-  "music": {
-    "space": {
-      "bpm": 120,
-      "voices": [
-        { "wave": "triangle", "volume": 0.12, "notes": "A2 - A2 - A2 - G2 - F2 - F2 - F2 - G2 -" },
-        { "wave": "square", "volume": 0.03, "notes": "A4 C5 E5 C5 A4 C5 E5 C5 F4 A4 C5 A4 G4 B4 D5 B4" }
+  "scenes": {
+    "title": {
+      "initial": [{"prefab":"ship_demo","pos":{"x":240,"y":420}}],
+      "systems": [{"use":"gotoOnAction","with":{"action":"start","scene":"play"}}],
+      "bgm": "title",
+      "hud": [
+        {"text":"DODGE","x":240,"y":230,"align":"center","size":64,"color":"#ffd166"},
+        {"text":"운석을 피하고 보석을 모아라","x":240,"y":270,"align":"center","size":16,"color":"#bde0fe"},
+        {"text":"Space · A · 클릭으로 시작","x":240,"y":540,"align":"center","size":16},
+        {"text":"BEST {best}","x":240,"y":580,"align":"center","size":14,"color":"#c77dff"}
+      ]
+    },
+    "play": {"vars":{"score":0,"lives":3},"onLose":"gameover","onWin":"victory"},
+    "gameover": {
+      "initial": [],
+      "systems": [{"use":"gotoOnAction","with":{"action":"start","scene":"play","minTicks":45}}],
+      "result": "lost",
+      "bgm": "title",
+      "hud": [
+        {"text":"GAME OVER","x":240,"y":250,"align":"center","size":48,"color":"#ef476f"},
+        {"text":"SCORE {score}","x":240,"y":300,"align":"center","size":24},
+        {"text":"BEST {best}","x":240,"y":332,"align":"center","size":16,"color":"#c77dff"},
+        {"text":"Space · A · 클릭으로 다시","x":240,"y":540,"align":"center","size":16}
+      ]
+    },
+    "victory": {
+      "initial": [{"prefab":"ship_demo","pos":{"x":240,"y":440}}],
+      "systems": [{"use":"gotoOnAction","with":{"action":"start","scene":"play","minTicks":60}}],
+      "result": "won",
+      "bgm": "title",
+      "hud": [
+        {"text":"YOU SURVIVED!","x":240,"y":230,"align":"center","size":44,"color":"#ffd166"},
+        {"text":"SCORE {score}","x":240,"y":280,"align":"center","size":24},
+        {"text":"BEST {best}","x":240,"y":312,"align":"center","size":16,"color":"#c77dff"},
+        {"text":"Space · A · 클릭으로 다시","x":240,"y":580,"align":"center","size":16}
       ]
     }
   },
+  "music": {
+    "title": {
+      "bpm": 84,
+      "voices": [
+        {
+          "wave": "triangle",
+          "volume": 0.1,
+          "notes": "A4 C5 E5 A5 G5 E5 C5 E5 F4 A4 C5 F5 E5 C5 A4 C5 D4 F4 A4 D5 C5 A4 F4 A4 E4 G#4 B4 E5 D5 B4 G#4 B4"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.12,
+          "notes": "A2 _ _ _ _ _ _ _ F2 _ _ _ _ _ _ _ D2 _ _ _ _ _ _ _ E2 _ _ _ _ _ _ _"
+        }
+      ]
+    },
+    "space": {
+      "bpm": 132,
+      "voices": [
+        {
+          "wave": "triangle",
+          "volume": 0.13,
+          "notes": "A2 - A2 A2 - A2 G2 - F2 - F2 F2 - F2 G2 - D2 - D2 D2 - D2 E2 - E2 - E2 E2 - G#2 B2 -"
+        },
+        {
+          "wave": "square",
+          "volume": 0.03,
+          "notes": "A4 - C5 E5 - A5 - G5 F5 - E5 - C5 - D5 E5 F5 - A5 - F5 - E5 D5 E5 - G#5 - B5 - E5 - A4 - C5 E5 - A5 - C6 B5 - A5 - G5 - E5 - D5 - F5 - A5 - D6 - C6 B5 G#5 - E5 - B4 -"
+        },
+        {"wave":"sine","volume":0.04,"notes":"- - E6 - - - E6 - - - E6 - - - E6 -"}
+      ]
+    }
+  },
+  "sprites": {
+    "ship1": {
+      "palette": {
+        "k": "#0b132b",
+        "w": "#e0fbfc",
+        "b": "#3a86ff",
+        "B": "#1d4ed8",
+        "c": "#90e0ef",
+        "r": "#ef476f",
+        "y": "#ffd166",
+        "o": "#f77f00"
+      },
+      "pixels": [
+        ".......kk.......",
+        "......kwwk......",
+        "......kwwk......",
+        ".....kwccwk.....",
+        ".....kwccwk.....",
+        "....kwwccwwk....",
+        "....kwwwwwwk....",
+        "...kbwwwwwwbk...",
+        "..kbbwwrrwwbbk..",
+        ".kbbbwwrrwwbbbk.",
+        "kbbBbwwwwwwbBbbk",
+        "kbBBkwwwwwwkBBbk",
+        "kBBk.kwwwwk.kBBk",
+        "kkk..kkkkkk..kkk",
+        "......yooy......",
+        ".......yy......."
+      ]
+    },
+    "ship2": {
+      "palette": {
+        "k": "#0b132b",
+        "w": "#e0fbfc",
+        "b": "#3a86ff",
+        "B": "#1d4ed8",
+        "c": "#90e0ef",
+        "r": "#ef476f",
+        "y": "#ffd166",
+        "o": "#f77f00"
+      },
+      "pixels": [
+        ".......kk.......",
+        "......kwwk......",
+        "......kwwk......",
+        ".....kwccwk.....",
+        ".....kwccwk.....",
+        "....kwwccwwk....",
+        "....kwwwwwwk....",
+        "...kbwwwwwwbk...",
+        "..kbbwwrrwwbbk..",
+        ".kbbbwwrrwwbbbk.",
+        "kbbBbwwwwwwbBbbk",
+        "kbBBkwwwwwwkBBbk",
+        "kBBk.kwwwwk.kBBk",
+        "kkk..kkkkkk..kkk",
+        ".....yoooy......",
+        "......yooy......"
+      ]
+    },
+    "rock0": {
+      "palette": {"k":"#1c1410","r":"#8d6e63","R":"#5d4037","l":"#d7ccc8","c":"#4e342e"},
+      "pixels": [
+        "................",
+        ".....kkkkkk.....",
+        "...kkrrrrrlkk...",
+        "..krrrrrrrrllk..",
+        ".krrRRrrrrrrlk..",
+        ".krRccRrrrrrrk..",
+        "krrRccRrrrrrrrk.",
+        "krrrRRrrrrRRrrk.",
+        "krrrrrrrrRccRrk.",
+        "kRrrrrrrrRccRrk.",
+        "kRRrrrrrrrRRrrk.",
+        ".kRRrrrrrrrrrk..",
+        ".kRRRrrrrrrRk...",
+        "..kkRRRRRRRkk...",
+        "....kkkkkkk.....",
+        "................"
+      ]
+    },
+    "rock1": {
+      "palette": {"k":"#1c1410","r":"#8d6e63","R":"#5d4037","l":"#d7ccc8","c":"#4e342e"},
+      "pixels": [
+        ".....kkkkk......",
+        "...kkRRrrrkk....",
+        "..kRRRrrrrrrk...",
+        "..kRRrrrrRRrrk..",
+        ".kRRrrrrRccRrk..",
+        ".kRrrrrrRccRrrk.",
+        ".kRrrrrrrRRrrrk.",
+        ".kRrrrrrrrrrrrk.",
+        ".kRrrrrrrrrrrrk.",
+        ".kRrrrRRrrrrrrk.",
+        ".kRrrRccRrrrrlk.",
+        "..kRrRccRrrrlk..",
+        "..kkrrRRrrrllk..",
+        "....krrrrrkkk...",
+        ".....kkkkk......",
+        "................"
+      ]
+    },
+    "rock2": {
+      "palette": {"k":"#1c1410","r":"#8d6e63","R":"#5d4037","l":"#d7ccc8","c":"#4e342e"},
+      "pixels": [
+        "................",
+        ".....kkkkkkk....",
+        "...kkRRRRRRRkk..",
+        "...kRrrrrrrRRRk.",
+        "..krrrrrrrrrRRk.",
+        ".krrRRrrrrrrrRRk",
+        ".krRccRrrrrrrrRk",
+        ".krRccRrrrrrrrrk",
+        ".krrRRrrrrRRrrrk",
+        ".krrrrrrrRccRrrk",
+        "..krrrrrrRccRrk.",
+        "..klrrrrrrRRrrk.",
+        "..kllrrrrrrrrk..",
+        "...kklrrrrrkk...",
+        ".....kkkkkk.....",
+        "................"
+      ]
+    },
+    "rock3": {
+      "palette": {"k":"#1c1410","r":"#8d6e63","R":"#5d4037","l":"#d7ccc8","c":"#4e342e"},
+      "pixels": [
+        "................",
+        "......kkkkk.....",
+        "...kkkrrrrrk....",
+        "..kllrrrRRrrkk..",
+        "..klrrrRccRrRk..",
+        ".klrrrrRccRrrRk.",
+        ".krrrrrrRRrrrRk.",
+        ".krrrrrrrrrrrRk.",
+        ".krrrrrrrrrrrRk.",
+        ".krrrRRrrrrrrRk.",
+        ".krrRccRrrrrrRk.",
+        "..krRccRrrrrRRk.",
+        "..krrRRrrrrRRk..",
+        "...krrrrrrRRRk..",
+        "....kkrrrRRkk...",
+        "......kkkkk....."
+      ]
+    },
+    "gem1": {
+      "palette": {"k":"#0b132b","w":"#ffffff","c":"#4cc9f0","b":"#4361ee"},
+      "pixels": [
+        "...kk...",
+        "..kwck..",
+        ".kwccck.",
+        "kwccccbk",
+        "kcccccbk",
+        ".kccbbk.",
+        "..kbbk..",
+        "...kk..."
+      ]
+    },
+    "gem2": {
+      "palette": {"k":"#0b132b","w":"#ffffff","c":"#4cc9f0","b":"#4361ee"},
+      "pixels": [
+        "...kk...",
+        "..kcck..",
+        ".kcwcck.",
+        "kccwccbk",
+        "kcccwcbk",
+        ".kccbbk.",
+        "..kbbk..",
+        "...kk..."
+      ]
+    },
+    "heart": {
+      "palette": {"k":"#0b132b","r":"#ef476f","w":"#ffd1dc"},
+      "pixels": [
+        ".kk.kk..",
+        "krrkrrk.",
+        "krwrrrk.",
+        "krrrrrk.",
+        ".krrrk..",
+        "..krk...",
+        "...k....",
+        "........"
+      ]
+    },
+    "planet": {
+      "palette": {"k":"#3c096c","p":"#c77dff","P":"#7b2cbf","r":"#ffd6ff"},
+      "pixels": [
+        "........kkkkkkkk........",
+        "......kkppppppppkk......",
+        ".....kppppPPppppppk.....",
+        "....kpppPPPPPpppppPk....",
+        "...kpppppPPPpppppPPPk...",
+        "..kpppppppppppppPPPPPk..",
+        "rrrrrrppppppppppPPPPPkrr",
+        "..rrrrrrrrrppppPPPPPrrr.",
+        "...kpPPpprrrrrrrrrrrrk..",
+        "....kpPPPPPPPPPPPPPPk...",
+        ".....kPPPPPPPPPPPPPk....",
+        "......kkPPPPPPPPkk......",
+        "........kkkkkkkk........"
+      ]
+    }
+  },
+  "animations": {
+    "ship_fly": {"frames":["ship1","ship2"],"fps":12},
+    "rock_spin": {"frames":["rock0","rock1","rock2","rock3"],"fps":4},
+    "gem_shine": {"frames":["gem1","gem1","gem2"],"fps":6}
+  },
+  "prefabs": {
+    "player": {"tags":["player"],"shape":"rect","size":{"x":22,"y":24},"drawSize":{"x":40,"y":40},"sprite":"ship_fly"},
+    "ship_demo": {"tags":["demo"],"size":{"x":22,"y":24},"drawSize":{"x":64,"y":64},"sprite":"ship_fly"},
+    "gem": {
+      "tags": ["gem"],
+      "shape": "circle",
+      "size": {"x":18,"y":18},
+      "drawSize": {"x":24,"y":24},
+      "sprite": "gem_shine",
+      "vel": {"x":0,"y":120}
+    },
+    "heart": {
+      "tags": ["heart"],
+      "shape": "circle",
+      "size": {"x":20,"y":20},
+      "drawSize": {"x":28,"y":28},
+      "sprite": "heart",
+      "vel": {"x":0,"y":90}
+    },
+    "rock": {
+      "tags": ["hazard"],
+      "shape": "circle",
+      "size": {"x":26,"y":26},
+      "drawSize": {"x":32,"y":32},
+      "sprite": "rock_spin"
+    },
+    "rock_big": {
+      "tags": ["hazard"],
+      "shape": "circle",
+      "size": {"x":40,"y":40},
+      "drawSize": {"x":48,"y":48},
+      "sprite": "rock_spin"
+    }
+  },
+  "initial": [{"prefab":"player","pos":{"x":240,"y":560}}],
+  "systems": [
+    {"use":"controlVelocity","with":{"tag":"player","speed":280}},
+    {"use":"followPointer","with":{"tag":"player","speed":340,"action":"steer"}},
+    {
+      "use": "spawner",
+      "with": {
+        "prefab": "rock",
+        "prefabs": ["rock","rock","rock_big"],
+        "everyTicks": 38,
+        "minEveryTicks": 14,
+        "rampPerSpawn": 0.2,
+        "speedY": [150,290],
+        "speedX": [-40,40]
+      }
+    },
+    {"use":"spawner","with":{"prefab":"gem","everyTicks":75}},
+    {"use":"spawner","with":{"prefab":"heart","everyTicks":1500}},
+    {"use":"magnet","with":{"tag":"gem","target":"player","radius":100,"strength":240}},
+    {"use":"move"},
+    {"use":"clampToWorld","with":{"tag":"player"}},
+    {"use":"despawnOutside","with":{"tag":"hazard","margin":64}},
+    {"use":"despawnOutside","with":{"tag":"gem"}},
+    {"use":"despawnOutside","with":{"tag":"heart"}},
+    {"use":"collide","with":{"a":"player","b":"hazard","event":"hit","skipIf":"blink"}},
+    {"use":"collide","with":{"a":"player","b":"gem","event":"pickup"}},
+    {"use":"collide","with":{"a":"player","b":"heart","event":"heal"}},
+    {
+      "use": "onEvent",
+      "with": {
+        "event": "hit",
+        "do": [
+          {"op":"destroy","target":"b"},
+          {"op":"addVar","var":"lives","value":-1},
+          {"op":"setData","target":"a","key":"blink","value":90}
+        ]
+      }
+    },
+    {
+      "use": "onEvent",
+      "with": {"event":"pickup","do":[{"op":"destroy","target":"b"},{"op":"addVar","var":"score","value":10}]}
+    },
+    {
+      "use": "onEvent",
+      "with": {"event":"heal","do":[{"op":"destroy","target":"b"},{"op":"addVar","var":"lives","value":1}]}
+    },
+    {"use":"countdown","with":{"tag":"player","key":"blink"}},
+    {"use":"everyTicks","with":{"every":30,"do":[{"op":"addVar","var":"score","value":1}]}},
+    {"use":"everyTicks","with":{"every":1,"do":[{"op":"max","var":"best","from":"score"}]}},
+    {"use":"loseWhen","with":{"var":"lives","lte":0}},
+    {"use":"winWhen","with":{"var":"score","gte":500}}
+  ],
+  "particles": {
+    "explosion": {"count":30,"speed":[60,260],"life":0.7,"size":4,"colors":["#f77f00","#ef476f","#ffd166","#ffffff"]},
+    "sparkle": {"count":12,"speed":[40,140],"life":0.45,"size":3,"colors":["#4cc9f0","#ffffff","#bde0fe"]},
+    "heal": {"count":18,"speed":[40,120],"life":0.6,"size":3,"colors":["#ef476f","#ffd1dc"],"angle":-90,"spread":120}
+  },
+  "fx": {"hit":"explosion","pickup":"sparkle","heal":"heal"},
+  "shake": {"hit":9},
+  "sounds": {
+    "hit": {"wave":"sawtooth","freq":200,"freqEnd":40,"duration":0.35,"volume":0.2},
+    "coin": {"wave":"triangle","freq":1175,"freqEnd":1760,"duration":0.09,"volume":0.18},
+    "heal": {"wave":"sine","freq":523,"freqEnd":1046,"duration":0.3,"volume":0.2},
+    "start": {"wave":"triangle","freq":330,"freqEnd":990,"duration":0.3}
+  },
+  "sfx": {"hit":"hit","pickup":"coin","heal":"heal","scene":"start"},
   "hud": [
-    { "text": "Score {score}", "x": 12, "y": 24 },
-    { "text": "Best {best}", "x": 240, "y": 24, "align": "center", "size": 14, "color": "#94a3b8" },
-    { "text": "Lives {lives}", "x": 468, "y": 24, "align": "right" }
+    {"text":"","icon":"heart","repeat":"lives","x":12,"y":30,"size":18},
+    {"text":"{score}","x":240,"y":32,"align":"center","size":24},
+    {"text":"BEST {best}","x":468,"y":30,"align":"right","size":14,"color":"#c77dff"}
   ]
 }

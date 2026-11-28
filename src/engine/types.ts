@@ -13,7 +13,9 @@ export interface Entity {
   shape: "rect" | "circle";
   color: string;
   sprite?: string; // def.sprites 또는 def.animations 의 이름. 있으면 shape/color 대신 그림을 size 크기로 그린다
-  data: Record<string, Scalar>; // 엔진 예약 키: onGround, facing(-1|1), animStart(애니메이션 시작 틱)
+  /** 그림 크기 (없으면 size). 충돌 박스(size)보다 크게 그릴 때. 가로 가운데·아래쪽 맞춤 */
+  drawSize?: Vec;
+  data: Record<string, Scalar>; // 엔진 예약 키: onGround, facing(-1|1), animStart(애니메이션 시작 틱), blink(>0 이면 깜빡임), coyote/jumpBuf/jumpHeld
 }
 
 export type Status = "playing" | "won" | "lost";
@@ -52,6 +54,24 @@ export interface HudItem {
   align?: "left" | "center" | "right";
   size?: number; // 글자 크기 px, 기본 16
   color?: string; // 기본 #fff
+  icon?: string; // 글자 앞에 그릴 스프라이트 (글자 크기에 맞춤)
+  repeat?: string; // 이 vars 값만큼 icon 을 반복해서 그림 (하트 목숨 등). text 는 무시
+}
+
+/** 배경 (렌더 전용). 하늘 그라데이션 + 시차(parallax) 스크롤 레이어 + 별 */
+export interface BackdropDef {
+  sky?: string[]; // 위→아래 그라데이션 색 (1개면 단색)
+  layers?: {
+    sprite: string;
+    x?: number; // 첫 그림의 화면 x 오프셋 (px), 기본 0
+    y: number; // 화면 y (px)
+    scale?: number; // 스프라이트 확대 배율, 기본 1
+    parallax?: number; // 카메라 대비 이동 비율 0(고정)~1(월드와 같이), 기본 0.5
+    gap?: number; // 반복 간격 px
+    drift?: number; // 자동 가로 흐름 px/s (구름)
+    fillBelow?: string; // 레이어 아래를 채울 색 (언덕 아래 땅)
+  }[];
+  stars?: { count: number; colors: string[]; speed?: number; size?: number }; // speed: 세로 흐름 px/s
 }
 
 export interface ActionDef {
@@ -75,6 +95,9 @@ export interface SceneDef {
   bgm?: string; // music 이름. 없으면 게임의 bgm
   onWin?: string; // status 가 won 이 되면 이 씬으로 (없으면 게임 승리로 종료)
   onLose?: string; // status 가 lost 가 되면 이 씬으로 (없으면 게임 패배로 종료)
+  /** 결과 화면 씬. 헤드리스/봇/sim 은 이 씬에 들어가면 판이 끝난 것으로 보고 이 값을 status 로 보고한다 */
+  result?: "won" | "lost";
+  backdrop?: BackdropDef;
 }
 
 export interface AnimDef {
@@ -116,7 +139,8 @@ export interface GameDef {
   hud?: HudItem[];
   /** 캔버스(화면) 크기. 없으면 world 크기. world 보다 작으면 camera 로 스크롤 */
   view?: { width: number; height: number };
-  camera?: { follow: string }; // 이 태그를 가진 첫 엔티티를 따라감
+  /** follow 태그를 가진 첫 엔티티를 따라감. lookahead: 바라보는 쪽(data.facing)으로 px 만큼 앞을 보여줌 */
+  camera?: { follow: string; lookahead?: number };
   sprites?: Record<string, SpriteDef>;
   tilemap?: TilemapDef;
   sounds?: Record<string, SoundDef>;
@@ -134,6 +158,9 @@ export interface GameDef {
   save?: { vars: string[] };
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */
   pointer?: boolean;
+  backdrop?: BackdropDef;
+  /** 이벤트 타입 → 화면 흔들림 세기(px). 브라우저 전용 */
+  shake?: Record<string, number>;
 }
 
 /** 픽셀아트를 문자열로 정의. 각 문자는 palette 의 색, "." 은 투명. AI가 텍스트로 직접 그릴 수 있다 */

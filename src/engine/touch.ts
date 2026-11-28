@@ -47,8 +47,8 @@ export function createTouchPad(def: GameDef, held: Set<string>, onTap: () => voi
     left: "left:16px;bottom:56px",
     right: "left:152px;bottom:56px",
   };
-  // 키가 없고 마우스에 매핑된 액션(예: 끌어서 조종)은 캔버스 터치로 하므로 버튼을 만들지 않는다
-  const others = Object.keys(def.actions).filter((a) => !(a in DIRS) && !(def.actions[a].keys.length === 0 && def.actions[a].mouse?.length));
+  // 마우스에 매핑된 액션(끌어서 조종, 탭으로 시작 등)은 캔버스 터치가 곧 마우스 left 이므로 버튼을 만들지 않는다
+  const others = Object.keys(def.actions).filter((a) => !(a in DIRS) && !def.actions[a].mouse?.length);
   for (const a of Object.keys(def.actions)) if (a in DIRS) btn(a, DIRS[a], pos[a]);
   others.forEach((a, i) => btn(a, a.slice(0, 4).toUpperCase(), `right:${16 + (i % 2) * 80}px;bottom:${24 + Math.floor(i / 2) * 80}px;font-size:14px`));
   document.body.append(root);

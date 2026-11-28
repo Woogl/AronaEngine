@@ -84,7 +84,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       for (const k of ["tag", "a", "b"]) if (typeof w[k] === "string") nd(tags.has(w[k]), `systems[${n}].with.${k}: 어떤 프리팹에도 없는 태그 "${w[k]}"`);
       if (typeof w.prefab === "string") nd(prefabs.has(w.prefab), `systems[${n}].with.prefab: 없는 프리팹 "${w.prefab}"`);
       if (typeof w.scene === "string") nd(scenes.has(w.scene), `systems[${n}].with.scene: 없는 씬 "${w.scene}"`);
-      if (typeof w.action === "string") nd(w.action in def.actions, `systems[${n}].with.action: 없는 액션 "${w.action}"`);
+      for (const a of [w.action].flat()) if (typeof a === "string") nd(a in def.actions, `systems[${n}].with.action: 없는 액션 "${a}"`);
       if (s.use === "animate") for (const k of ["idle", "run", "jump", "fall"]) if (typeof w[k] === "string") nd(isPicture(w[k]), `systems[${n}].with.${k}: 없는 스프라이트/애니메이션 "${w[k]}"`);
       if (s.use === "followPointer") nd(def.pointer, `systems[${n}]: followPointer 는 game.json 에 "pointer": true 필요`);
       // event, hazardEvent, fallEvent 처럼 "event"로 끝나는 파라미터는 이 시스템이 발생시키는 이벤트
@@ -115,7 +115,12 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       }
     }
     if (d.camera) nd(tags.has(d.camera.follow), `camera.follow: 없는 태그 "${d.camera.follow}"`);
-    for (const h of d.hud ?? []) for (const m of h.text.matchAll(/\{(\w+)\}/g)) nd(m[1] in d.vars, `hud: 없는 변수 {${m[1]}}`);
+    for (const h of d.hud ?? []) {
+      for (const m of h.text.matchAll(/\{(\w+)\}/g)) nd(m[1] in d.vars, `hud: 없는 변수 {${m[1]}}`);
+      if (h.icon) nd(sprites.has(h.icon), `hud: 없는 스프라이트 icon "${h.icon}"`);
+      if (h.repeat) nd(h.repeat in d.vars && h.icon, `hud: repeat 는 vars 변수와 icon 필요 ("${h.repeat}")`);
+    }
+    for (const l of d.backdrop?.layers ?? []) nd(sprites.has(l.sprite), `backdrop.layers: 없는 스프라이트 "${l.sprite}"`);
   }
   return errs;
 }

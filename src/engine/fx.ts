@@ -9,6 +9,7 @@ interface P {
 
 export function createFx(def: GameDef) {
   let ps: P[] = [];
+  let shake = 0; // 현재 흔들림 세기 px
   let seed = 0x9e3779b9;
   const rnd = () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -36,10 +37,14 @@ export function createFx(def: GameDef) {
       for (const ev of events) {
         const name = def.fx?.[ev.type];
         if (name && ev.x !== undefined && ev.y !== undefined) burst(name, ev.x, ev.y);
+        shake = Math.max(shake, def.shake?.[ev.type] ?? 0);
       }
     },
-    clear: () => void (ps = []),
+    clear: () => void ((ps = []), (shake = 0)),
+    /** 이번 프레임 화면 흔들림 오프셋 */
+    shakeOffset: () => (shake < 0.5 ? { x: 0, y: 0 } : { x: (rnd() * 2 - 1) * shake, y: (rnd() * 2 - 1) * shake }),
     update(dt: number) {
+      shake *= Math.exp(-dt * 12);
       for (const p of ps) {
         p.age += dt;
         p.vy += p.g * dt;
