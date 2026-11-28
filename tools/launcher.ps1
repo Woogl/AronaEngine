@@ -2,6 +2,7 @@
 # Windows PowerShell 5.1 이 한글을 읽도록 이 파일은 UTF-8 BOM 으로 저장한다.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
+$ProgressPreference = "SilentlyContinue" # 5.1 의 Invoke-WebRequest 진행 표시가 느리다
 
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -14,10 +15,15 @@ function Test-Server {
 }
 
 # 게임 목록: games/<id>/main.ts 가 있는 폴더의 game.json 제목·설명
-$games = foreach ($dir in Get-ChildItem (Join-Path $root "games") -Directory) {
-  if (-not (Test-Path (Join-Path $dir.FullName "main.ts"))) { continue }
-  $def = Get-Content (Join-Path $dir.FullName "game.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-  [pscustomobject]@{ Id = $dir.Name; Title = $def.title; Description = $def.description }
+try {
+  $games = foreach ($dir in Get-ChildItem (Join-Path $root "games") -Directory) {
+    if (-not (Test-Path (Join-Path $dir.FullName "main.ts"))) { continue }
+    $def = Get-Content (Join-Path $dir.FullName "game.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+    [pscustomobject]@{ Id = $dir.Name; Title = $def.title; Description = $def.description }
+  }
+} catch {
+  [System.Windows.Forms.MessageBox]::Show("게임 목록을 읽지 못했어요.`n$($_.Exception.Message)", "RuonEngine 런처") | Out-Null
+  exit 1
 }
 
 # 서버: 이미 떠 있으면(다른 런처) 그것을 쓰고, 아니면 숨겨서 켠다
@@ -105,7 +111,7 @@ $timer.Interval = 700
 $timer.Add_Tick({
   if (Test-Server) {
     $timer.Stop()
-    $status.Text = "준비됐어요. 게임을 눌러 실행하세요. 이 창을 닫으면 서버도 꺼져요."
+    $status.Text = if ($server) { "준비됐어요. 게임을 눌러 실행하세요. 이 창을 닫으면 서버도 꺼져요." } else { "준비됐어요. 이미 켜져 있던 서버를 써요 (이 창을 닫아도 그 서버는 계속 돌아요)." }
     foreach ($c in $cards) { $c.Enabled = $true }
     $footer.Enabled = $true
   } elseif ($server -and $server.HasExited) {
