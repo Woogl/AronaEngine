@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"boss":{}},
+  "components": {"boss":{},"mode":{"name":"phase1"}},
   "shape": "rect",
   "size": {"x":72,"y":44},
   "drawSize": {"x":96,"y":96},

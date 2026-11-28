@@ -13,7 +13,10 @@ const systems = {
   // 테스트: 씬 틱이 at 이상이면 tag 엔티티를 name 상태로 (매 틱 부른다)
   switchAt: system({ tag: ref("component"), at: num(), name: str() }, "테스트: sceneTick>=at 이면 tag 엔티티 mode=name", (ctx, p) => {
     if (ctx.state.sceneTick < p.at) return;
-    for (const { t, row } of ctx.rows(p.tag)) ctx.setMode(t.ids[row], p.name);
+    for (const { t, row } of ctx.rows(p.tag)) {
+      ctx.setMode(t.ids[row], p.name);
+      ctx.setMode(t.ids[row], p.name); // 같은 시스템에서 두 번 불러도 이벤트는 한 번 (mode 가 없던 엔티티도)
+    }
   }),
 };
 

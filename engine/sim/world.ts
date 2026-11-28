@@ -240,7 +240,9 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     addComponent,
     setMode: (id, name) => {
       const e = get(id);
-      if (!e || (Object.hasOwn(e.components, "mode") && e.components.mode.name === name)) return;
+      const queued = adds.get(id)?.mode; // 이 시스템에서 처음 붙여 아직 대기 중인 mode
+      const now = queued && Object.hasOwn(queued, "name") ? queued.name : Object.hasOwn(e?.components ?? {}, "mode") ? e?.components.mode.name : undefined;
+      if (!e || now === name) return;
       ctx.setField(id, "mode.name", name);
       ctx.setField(id, "mode.ticks", 0);
       ctx.emit("mode", id);

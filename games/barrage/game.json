@@ -69,18 +69,7 @@
     },
     {
       "use": "shoot",
-      "with": {
-        "tag": "boss",
-        "shot": "bullet",
-        "count": 14,
-        "every": 24,
-        "speed": 130,
-        "turn": 9,
-        "jitter": 10,
-        "whenVar": "damage",
-        "range": [0,400],
-        "spread": 360
-      }
+      "with": {"tag":"boss","shot":"bullet","count":14,"every":24,"speed":130,"turn":9,"jitter":10,"spread":360}
     },
     {
       "use": "shoot",
@@ -92,9 +81,7 @@
         "speed": 190,
         "spread": 50,
         "aimAt": "player",
-        "jitter": 6,
-        "whenVar": "damage",
-        "range": [0,400]
+        "jitter": 6
       }
     },
     {
@@ -106,8 +93,7 @@
         "every": 3,
         "speed": 60,
         "turn": 5,
-        "whenVar": "damage",
-        "range": [120,400],
+        "modes": ["phase2","phase3"],
         "spread": 360
       }
     },
@@ -120,24 +106,13 @@
         "every": 3,
         "speed": 60,
         "turn": -5,
-        "whenVar": "damage",
-        "range": [260,400],
+        "modes": ["phase3"],
         "spread": 360
       }
     },
     {
       "use": "shoot",
-      "with": {
-        "tag": "boss",
-        "shot": "bullet",
-        "count": 36,
-        "every": 30,
-        "speed": 70,
-        "turn": 5,
-        "whenVar": "damage",
-        "range": [260,400],
-        "spread": 360
-      }
+      "with": {"tag":"boss","shot":"bullet","count":36,"every":30,"speed":70,"turn":5,"modes":["phase3"],"spread":360}
     },
     {"use":"move"},
     {"use":"clampToWorld","with":{"tag":"player"}},
@@ -147,6 +122,7 @@
     {"use":"collide","with":{"a":"player","b":"bullet","event":"hit","skipIf":"blink.ticks"}},
     {"use":"hurt","with":{"on":"hit","blinkTicks":120,"event":"hurt"}},
     {"use":"rules","with":{"strikeDamage":1,"strikeScore":10,"hitLives":1,"winDamage":400}},
+    {"use":"bossPhase","with":{"tag":"boss","var":"damage","phase2":120,"phase3":260}},
     {"use":"countdown","with":{"tag":"player","field":"blink.ticks"}}
   ],
   "particles": {

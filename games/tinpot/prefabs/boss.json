@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"enemy":{},"boss":{},"health":{"hp":50},"blink":{}},
+  "components": {"enemy":{},"boss":{},"health":{"hp":50},"blink":{},"mode":{"name":"phase1"}},
   "shape": "rect",
   "size": {"x":64,"y":60},
   "drawSize": {"x":96,"y":96},

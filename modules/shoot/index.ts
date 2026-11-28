@@ -1,7 +1,7 @@
 // 기능 모듈 shoot: 엔티티가 발사체를 버튼이나 일정 주기로 단일·부채꼴·고리·나선 모양으로 쏜다.
-import { core, numCol } from "../../engine/sim/ecs.ts";
+import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
-import { emits, num, oneOf, opt, pair, ref, system } from "../../engine/sim/params.ts";
+import { arr, emits, num, oneOf, opt, ref, str, system } from "../../engine/sim/params.ts";
 import type { ComponentDecl, Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 
 /** 이 모듈 전용 컴포넌트: 버튼 사격의 마지막 발사 틱 (조립이 이 시스템을 쓰는 게임에 넣는다) */
@@ -37,18 +37,13 @@ const shoot = system(
     reach: opt(num()),
     onlyIf: opt(ref("numberField")),
     skipIf: opt(ref("numberField")),
-    whenVar: opt(ref("var")),
-    range: opt(pair(num())),
+    modes: opt(arr(str())),
     fireEvent: opt(emits()),
   },
   "tag 엔티티가 shot 을 speed 로 쏜다. 언제: action 이 있으면 누르는 동안 엔티티마다 every 틱 간격(shooter.last), 없으면 every 틱마다 자동. " +
     "방향: aimAt 엔티티 쪽, 아니면 aim(down·up·left·right·facing), upAction 을 누르면 위. 모양: count 발을 spread 도 부채꼴(360 이면 고리)로, turn 도씩 회전(나선, every 틱마다 한 단계), ±jitter 도 흔들림, gap 이면 나란히. " +
-    "muzzle px 앞에서 나온다. 거르기: reach(aimAt 이 그 거리 안), onlyIf/skipIf(엔티티의 컴포넌트.필드 > 0 일 때만/아닐 때만), whenVar·range 를 함께 주면 vars[whenVar] 가 range 안일 때만. 쏘면 fireEvent",
+    "muzzle px 앞에서 나온다. 거르기: reach(aimAt 이 그 거리 안), onlyIf/skipIf(엔티티의 컴포넌트.필드 > 0 일 때만/아닐 때만), modes 면 엔티티의 mode.name 이 그중 하나일 때만 (보스 단계. 단계는 게임 코드가 ctx.setMode 로 바꾸고, 이름은 검증하지 않으니 오타면 쏘지 않는다). 쏘면 fireEvent",
   (ctx, p) => {
-    if (p.whenVar !== undefined && p.range) {
-      const v = ctx.state.vars[p.whenVar] ?? 0;
-      if (v < p.range[0] || v >= p.range[1]) return;
-    }
     const tick = ctx.state.tick;
     if (p.action ? !ctx.input.has(p.action) : tick % p.every !== 0) return;
     const volley = Math.floor(tick / p.every);
@@ -60,6 +55,7 @@ const shoot = system(
     for (const { t, row } of ctx.rows(p.tag)) {
       if (p.onlyIf !== undefined && !((numCol(t, p.onlyIf)?.[row] ?? 0) > 0)) continue;
       if (p.skipIf !== undefined && (numCol(t, p.skipIf)?.[row] ?? 0) > 0) continue;
+      if (p.modes && !p.modes.includes(String(fieldCol(t, "mode.name")?.[row]))) continue;
       const last = numCol(t, "shooter.last");
       if (p.action && last && tick - last[row] < p.every) continue;
       const c = core(t);

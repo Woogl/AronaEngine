@@ -188,9 +188,7 @@
         "speed": 170,
         "spread": 30,
         "aimAt": "player",
-        "reach": 440,
-        "whenVar": "bossDmg",
-        "range": [0,50]
+        "reach": 440
       }
     },
     {
@@ -204,8 +202,7 @@
         "turn": 9,
         "aimAt": "player",
         "reach": 440,
-        "whenVar": "bossDmg",
-        "range": [15,50],
+        "modes": ["phase2","phase3"],
         "spread": 360
       }
     },
@@ -221,8 +218,7 @@
         "jitter": 6,
         "aimAt": "player",
         "reach": 440,
-        "whenVar": "bossDmg",
-        "range": [35,50]
+        "modes": ["phase3"]
       }
     },
     {"use":"gravity","with":{"tag":"player","g":1500,"maxFall":760}},
@@ -258,6 +254,7 @@
         "maxLives": 5
       }
     },
+    {"use":"bossPhase","with":{"tag":"boss","phase2Hp":35,"phase3Hp":15}},
     {"use":"countdown","with":{"tag":"player","field":"blink.ticks"}},
     {"use":"countdown","with":{"tag":"enemy","field":"blink.ticks"}},
     {"use":"countdown","with":{"tag":"player","field":"gun.power"}},
