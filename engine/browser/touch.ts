@@ -14,6 +14,8 @@ const DEAD = 0.28;
 export interface TouchSink {
   press(action: string): void;
   release(action: string): void;
+  /** 조이스틱 기울기 (반지름 = 1, 아래가 +y): dead 안쪽이면 안 기울인 것. 아날로그 스틱 토큰 "~x,y" 가 된다 (방향 액션과 함께) */
+  stick(x: number, y: number, dead: number): void;
   /** 조이스틱 영역을 움직이지 않고 짧게 탭: 그 자리 캔버스를 탭한 것으로 (마우스 left 액션·포인터) */
   tap(clientX: number, clientY: number): void;
 }
@@ -199,7 +201,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
       (dx = x - moveCenter.x), (dy = y - moveCenter.y);
     }
     setDirs(stickDirs(dx, dy, layout.move === "dpad" ? r * 1.15 : r, has));
-    if (layout.move === "stick") placeKnob(dx, dy);
+    if (layout.move === "stick") (sink.stick(dx / r, dy / r, DEAD), placeKnob(dx, dy));
     else showArms();
   };
   zone?.addEventListener("pointerdown", (e) => {
@@ -239,6 +241,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
     owners.delete(e.pointerId);
     if (o.kind === "move") {
       setDirs([]);
+      sink.stick(0, 0, DEAD);
       if (layout.move === "stick" && !o.moved && e.type === "pointerup" && e.timeStamp - o.at < TAP_MS) sink.tap(e.clientX, e.clientY);
       if (layout.move === "stick") (moveCenter = restCenter), placeKnob(0, 0);
       else showArms();
@@ -263,6 +266,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
     /** 누르던 것을 모두 떼고 DOM·리스너를 치운다 */
     destroy() {
       setDirs([]);
+      sink.stick(0, 0, DEAD);
       for (const a of new Set([...owners.values()].flatMap((o) => (o.kind === "button" ? [o.action] : [])))) sink.release(a);
       owners.clear();
       removeEventListener("pointermove", onMove);

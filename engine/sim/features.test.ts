@@ -435,6 +435,14 @@ test("포인터: '@x,y' 토큰은 ctx.pointer 가 되고 액션이 아니다", (
   assert.match(validateDef({ ...d, pointer: undefined }, systems).join("\n"), /systems\[0\]: toPointer 는 game.json 에 "pointer": true 필요/);
 });
 
+test("스틱: '~x,y' 토큰은 ctx.stick(길이 0~1, 넘으면 1 로 묶음)이 되고 액션이 아니다", () => {
+  assert.deepEqual(parseInput(["left", "~-60,80"]), { actions: new Set(["left"]), pointer: undefined, stick: { x: -0.6, y: 0.8 } });
+  const far = parseInput(["~300,400"]).stick!;
+  assert.ok(Math.abs(far.x - 0.6) < 1e-9 && Math.abs(far.y - 0.8) < 1e-9, `끝을 넘으면 길이 1: ${JSON.stringify(far)}`);
+  assert.equal(parseInput(["~x,1"]).stick, undefined, "깨진 토큰은 무시");
+  assert.match(validateDef({ ...base(), actions: { ...base().actions, "~go": { keys: [] } } }, systems).join("\n"), /actions\.~go: "@"·"~" 로 시작하는 이름은/);
+});
+
 test("저장: saved 값으로 시작하고 리플레이에 기록된다", () => {
   const d = { ...base(), scenes: undefined, startScene: undefined };
   assert.equal(createState(d, 1, { best: 42, score: 999 }).vars.best, 42);
