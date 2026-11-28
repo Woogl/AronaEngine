@@ -93,6 +93,7 @@ test("Tiled: 지원하지 않는 것은 이유와 함께 오류 (타일맵을 �
   bad({ tilesets: [{ ...tilesets[0], tiles: [{ id: 0, properties: [prop("sprite", "grass.png", "file")] }] }] }, /모르는 속성 sprite.*file 형/);
   bad({ tilesets: [{ ...tilesets[0], tiles: [{ id: 0, properties: [prop("solid", 1, "int")] }] }] }, /모르는 속성 solid.*int 형/);
   bad({ layers: [{ ...ground, visible: false }] }, /숨긴 층/);
+  bad({ layers: [ground, { ...things, objects: [{ id: 9, type: "coin", x: 8, y: 8, point: true, visible: false }] }] }, /숨긴 오브젝트/);
   bad({ layers: [ground, { ...things, offsetx: 16 }] }, /층 오프셋/);
   bad({ layers: [ground, { ...things, objects: [{ id: 9, type: "coin", x: 8, y: 8, width: 16, height: 16, rotation: 45 }] }] }, /회전한 오브젝트/);
   bad({ layers: [{ ...ground, data: [...GROUND.slice(0, 17), 0x10000001] }] }, /뒤집거나 돌렸다/);

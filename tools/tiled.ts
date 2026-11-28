@@ -96,6 +96,10 @@ export function tiledToTilemap(raw: unknown): { tilemap?: TilemapDef; errors: st
           errors.push(`${what}: type(클래스)에 프리팹 이름이 없다`);
           continue;
         }
+        if (o.visible === false) {
+          errors.push(`${what}: 숨긴 오브젝트는 안 된다 (지우거나 보이게)`);
+          continue;
+        }
         if (Number(o.rotation ?? 0) !== 0) {
           errors.push(`${what}: 회전한 오브젝트는 안 된다`);
           continue;
