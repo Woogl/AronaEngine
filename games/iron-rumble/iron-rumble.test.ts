@@ -175,8 +175,13 @@ test("부채꼴(F): 먹으면 기관총은 끝나고 spreadAmmo 번 3갈래로 �
 test("병사: 깨기 전엔 서 있다가, 플레이어 쪽으로 달려와 멈춰 서서·숙여서 쏜다 (숙이면 낮아진다)", () => {
   const d = stage(["", "", "", "", "  P      g"]);
   const seen = new Map<string, number>();
+  const feet = new Set<number>();
   const policy = (s: State) => {
-    for (const e of entities(s)) if (has(e, C.trooper)) seen.set(String(e.components.fsm?.state), e.collider.h);
+    for (const e of entities(s))
+      if (has(e, C.trooper)) {
+        seen.set(String(e.components.fsm?.state), e.collider.h);
+        if (s.tick > 30) feet.add(Math.round(e.pos.y + e.collider.h / 2));
+      }
     return s.scene !== "mission" ? ["jump"] : [];
   };
   const r = runHeadless(d, systems, { seed: 3, maxTicks: 60 * 20, policy });
@@ -184,6 +189,7 @@ test("병사: 깨기 전엔 서 있다가, 플레이어 쪽으로 달려와 멈�
   const t = def.systems.find((x) => x.use === "trooper")!.with!;
   assert.equal(seen.get("duck"), t.duckHeight);
   assert.ok(r.events.some((e) => e.type === "hurt"), "가만히 있으면 병사 탄에 맞는다");
+  assert.ok(feet.size === 1, `평지에서 병사는 뛰지 않는다 (멈췄다 다시 달릴 때 막힌 것으로 보지 않게): 발 높이 ${[...feet]}`);
 });
 
 test("비행 로봇은 머리 위로 따라와 폭탄을 떨어뜨리고, 보너스 운반기는 위로 쏴 부수면 아이템을 남긴다", () => {

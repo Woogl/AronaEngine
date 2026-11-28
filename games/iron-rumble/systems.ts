@@ -251,7 +251,7 @@ const pose = system(
 /** 플레이어와 가로 거리가 range 안이면 foe.awake=1 (적은 그 전까지 움직이거나 쏘지 않는다) */
 const wake = system(
   { tag: ref("component"), range: num() },
-  "tag 엔티티의 foe.awake 를 플레이어(player)와 가로 거리가 range 안이면 1, 아니면 0 으로. 한 번 깨면 계속 1",
+  "tag 엔티티의 foe.awake 를 플레이어(player)와 가로 거리가 range 안에 들면 1 로 (한 번 깨면 계속 1)",
   (ctx, p) => {
     const pl = ctx.rows(C.player)[0];
     if (!pl) return;
@@ -286,34 +286,29 @@ const watch = system(
  */
 const trooper = system(
   { tag: ref("component"), runSpeed: num(), stopRange: num(), holdTicks: num(), runTicks: num(), duckChance: num(), duckHeight: num(), jumpSpeed: num() },
-  "병사 행동: wait(깨기 전) → run(플레이어 쪽으로) → stopRange 안이면 aim 또는 duck(duckChance) 으로 holdTicks 멈춤 → runTicks 달리기. 막히면 jump. 숙이면 높이 duckHeight",
+  "병사 행동: wait(깨기 전) → run(플레이어 쪽으로) → stopRange 안이면 aim 또는 duck(duckChance) 으로 holdTicks 멈춤 → 적어도 runTicks 달리기. 달리는데 제자리면 jump. 숙이면 높이 duckHeight. 시간은 fsm.ticks",
   (ctx, p) => {
     const pl = ctx.rows(C.player)[0];
     if (!pl) return;
     const px = core(pl.t).x[pl.row];
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
-      const awake = numCol(t, F.foe.awake), left = numCol(t, F.trooper.ticks), lastX = numCol(t, F.trooper.lastX), full = numCol(t, F.trooper.h);
-      const state = fieldCol(t, "fsm.state");
-      if (!awake || !left || !lastX || !full || !state) continue;
+      const awake = numCol(t, F.foe.awake), lastX = numCol(t, F.trooper.lastX), full = numCol(t, F.trooper.h);
+      const state = fieldCol(t, "fsm.state"), ticks = numCol(t, "fsm.ticks");
+      if (!awake || !lastX || !full || !state || !ticks) continue;
       for (let r = 0; r < t.ids.length; r++) {
         const id = t.ids[r];
         if (full[r] === 0) full[r] = c.h[r];
-        const stand = () => {
-          if (c.h[r] !== full[r]) [c.y[r], c.h[r]] = [c.y[r] + (c.h[r] - full[r]) / 2, full[r]];
-        };
+        if (!awake[r]) continue;
         const dx = px - c.x[r];
         const face = dx < 0 ? -1 : 1;
         const now = String(state[r]);
-        if (left[r] > 0) left[r] -= 1;
-        if (!awake[r]) continue;
+        c.facing[r] = face;
         if (now === "aim" || now === "duck") {
           c.vx[r] = 0;
-          c.facing[r] = face;
-          if (left[r] === 0) {
-            stand();
+          if (ticks[r] >= p.holdTicks) {
+            if (c.h[r] !== full[r]) [c.y[r], c.h[r]] = [c.y[r] + (c.h[r] - full[r]) / 2, full[r]]; // 일어선다 (발은 그대로)
             ctx.setFsm(id, "run");
-            left[r] = p.runTicks;
           }
           continue;
         }
@@ -321,20 +316,18 @@ const trooper = system(
           if (now !== "jump") ctx.setFsm(id, "jump");
           continue;
         }
-        // 땅 위: 달린다. 막혀서 제자리면 뛰어넘는다
-        const stuck = now === "run" && Math.abs(c.x[r] - lastX[r]) < 0.01;
-        lastX[r] = c.x[r];
-        if (left[r] === 0 && Math.abs(dx) < p.stopRange) {
+        // 멈춰 쏘기: 깬 직후나 착지 직후, 또는 runTicks 넘게 달렸을 때 가까우면
+        if (Math.abs(dx) < p.stopRange && (now !== "run" || ticks[r] >= p.runTicks)) {
           const duck = ctx.rng.next() < p.duckChance;
           ctx.setFsm(id, duck ? "duck" : "aim");
-          left[r] = p.holdTicks;
           c.vx[r] = 0;
-          c.facing[r] = face;
           if (duck) [c.y[r], c.h[r]] = [c.y[r] + (c.h[r] - p.duckHeight) / 2, p.duckHeight];
           continue;
         }
+        // 달린다. 달린 지 한 틱 넘었는데 제자리면 막힌 것이라 뛰어넘는다
+        const stuck = now === "run" && ticks[r] > 1 && Math.abs(c.x[r] - lastX[r]) < 0.01;
+        lastX[r] = c.x[r];
         if (now !== "run") ctx.setFsm(id, "run");
-        c.facing[r] = face;
         c.vx[r] = face * p.runSpeed;
         if (stuck) c.vy[r] = -p.jumpSpeed;
       }
@@ -343,31 +336,32 @@ const trooper = system(
 );
 
 /**
- * 하늘에 뜬 적 (비행 로봇·보너스 운반기): 깨면 처음 높이 둘레를 bob px 로 bobTicks 주기로 오르내리고,
+ * 하늘에 뜬 적 (비행 로봇·보너스 운반기): 깨면 bob px 로 bobTicks 주기로 오르내리고,
  * chase 면 플레이어 위로 speed 로 따라가고 아니면 바라보는 쪽으로 speed 로 흘러간다. 플레이어 위 overRange 안이면 flyer.over=1 (폭탄을 떨어뜨린다)
  */
 const hover = system(
   { tag: ref("component"), speed: num(), chase: num(), bob: num(), bobTicks: num(), overRange: num() },
-  "flyer: 깨면(foe.awake) 처음 높이(flyer.baseY)에서 bob px·bobTicks 주기로 오르내림, chase 면 플레이어 쪽으로 아니면 facing 쪽으로 speed. 플레이어 위 overRange 안이면 flyer.over=1",
+  "flyer: 깨면(foe.awake) bob px·bobTicks 주기로 오르내림, chase 면 플레이어 쪽으로 아니면 facing 쪽으로 speed. 플레이어 위 overRange 안이면 flyer.over=1",
   (ctx, p) => {
     const pl = ctx.rows(C.player)[0];
     if (!pl) return;
     const px = core(pl.t).x[pl.row];
-    const [, sn] = cosSin((ctx.game.sceneTick * 360) / p.bobTicks);
+    // 오르내림: y = 기준 + bob·sin(θ) 의 속도 (θ 는 sceneTick 으로 bobTicks 주기)
+    const [cs] = cosSin((ctx.game.sceneTick * 360) / p.bobTicks);
+    const bobVy = (p.bob * cs * 2 * Math.PI) / (p.bobTicks * ctx.dt);
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
-      const awake = numCol(t, F.foe.awake), base = numCol(t, F.flyer.baseY), over = numCol(t, F.flyer.over);
-      if (!awake || !base || !over) continue;
+      const awake = numCol(t, F.foe.awake), over = numCol(t, F.flyer.over);
+      if (!awake || !over) continue;
       for (let r = 0; r < t.ids.length; r++) {
-        if (base[r] === 0) base[r] = c.y[r];
         if (!awake[r]) continue;
         const dx = px - c.x[r];
         if (p.chase > 0) {
           const face = dx < 0 ? -1 : 1;
           c.facing[r] = face;
-          c.vx[r] = Math.abs(dx) < 4 ? 0 : face * p.speed;
+          c.vx[r] = Math.abs(dx) < p.speed * ctx.dt ? 0 : face * p.speed; // 바로 위면 멈춘다 (지나쳐 떨리지 않게)
         } else c.vx[r] = (c.facing[r] || -1) * p.speed;
-        c.vy[r] = (base[r] + sn * p.bob - c.y[r]) * 4;
+        c.vy[r] = bobVy;
         over[r] = Math.abs(dx) < p.overRange ? 1 : 0;
       }
     }

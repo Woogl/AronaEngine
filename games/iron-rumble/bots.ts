@@ -92,9 +92,9 @@ export const commando: Policy = (s, def) => {
     want = dist > 220 || (p.facing ?? 1) !== toward ? toward : 0;
   } else if (p.facing === 1 && all.some((e) => has(e, C.turret) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 6 && Math.abs(e.pos.y - p.pos.y) < ts * 0.4)) want = 0;
   const feet = p.pos.y + p.collider.h / 2;
-  // 앞에 벽이 있거나 볼트봇이 가까우면 뛰어 넘거나 밟는다
-  const walker = all.some((e) => has(e, C.trooper) && (e.pos.x - p.pos.x) * want > 0 && Math.abs(e.pos.x - p.pos.x) < ts * 1.6 && Math.abs(e.pos.y - p.pos.y) < ts);
-  const wall = want !== 0 && (walker || solidAt(def, p.pos.x + want * (p.collider.w / 2 + ts * 0.5), feet - 4));
+  // 앞에 벽이 있거나 병사가 가까우면 뛰어 넘거나 밟는다
+  const trooper = all.some((e) => has(e, C.trooper) && (e.pos.x - p.pos.x) * want > 0 && Math.abs(e.pos.x - p.pos.x) < ts * 1.6 && Math.abs(e.pos.y - p.pos.y) < ts);
+  const wall = want !== 0 && (trooper || solidAt(def, p.pos.x + want * (p.collider.w / 2 + ts * 0.5), feet - 4));
   // 후보: (원하는 쪽, 점프?) 를 먼저, 그다음 서기·물러서기. 가장 늦게 닿는(안 닿으면 최고) 것, 같으면 앞 후보
   const back = want === 0 ? -1 : -want;
   const cands: [number, boolean, boolean][] = [[want, wall, false], [want, !wall, false], [0, false, true], [0, false, false], [0, true, false], [back, false, false], [back, true, false]];

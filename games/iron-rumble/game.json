@@ -126,10 +126,10 @@
     "enemy": {},
     "walker": {},
     "foe": {"awake":0},
-    "trooper": {"ticks":0,"lastX":0,"h":0},
+    "trooper": {"lastX":0,"h":0},
     "watch": {},
     "wallgun": {},
-    "flyer": {"baseY":0,"over":0},
+    "flyer": {"over":0},
     "carrier": {},
     "drone": {},
     "turret": {},
@@ -176,7 +176,7 @@
       "                                                                     X",
       "                 c      f                   f                        X",
       "             H                                                   B   X",
-      "            ===                 g t                                  X",
+      "            ===                 g t                        S         X",
       "  P    g  =g       =  t    g  ##### H g F+  g  t     w   + X         X",
       "######################################################################",
       "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%"
@@ -315,6 +315,7 @@
         "lineOfSight": true,
         "muzzle": 22,
         "pivot": [0,-1],
+        "onlyIf": "foe.awake",
         "everyTicks": 110
       }
     },
@@ -451,6 +452,7 @@
     {"use":"countdown","with":{"field":["blink.ticks","kick.ticks"]}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"outside","with":{"tag":"bullet","margin":16,"destroy":true}},
+    {"use":"outside","with":{"tag":"carrier","margin":64,"destroy":true}},
     {"use":"outside","with":{"tag":"shot","margin":16,"bounds":"view","destroy":true}}
   ],
   "particles": {
