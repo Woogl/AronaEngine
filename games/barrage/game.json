@@ -2,7 +2,7 @@
   "$schema": "../../schema/game.schema.json",
   "id": "barrage",
   "title": "Barrage",
-  "description": "보스가 쏟아내는 1,500발의 탄막을 피하며 맞받아 쏘는 탄막 슈팅.",
+  "description": "보스가 쏟아내는 탄막을 피하며 맞받아 쏘는 탄막 슈팅.",
   "tickRate": 60,
   "world": {"width":480,"height":640,"background":"#04020c"},
   "pointer": true,

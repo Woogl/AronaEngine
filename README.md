@@ -57,7 +57,7 @@ docs/rules/        주제별 자세한 규칙 (game·code·naming·testing·merg
 | `systems` | 기본 시스템: 이동·충돌·중력·애니메이션·씬 전환처럼 어느 장르든 쓰는 장치 |
 | `params` | 시스템 설정값 정의: 한 번 적으면 타입 검사·game.json 검증·문서가 함께 나온다 |
 | `prefabs` | 프리팹 이어받기(extends)와 함께 생기는 자식 엔티티 |
-| `tilemap` | 타일맵 조회: 벽·발판·가시, 시야 선(raycast), 벽을 돌아가는 길 찾기(findPath) |
+| `tilemap` | 타일맵 조회: 벽·발판·가시, 경사면, 시야 선(raycast) |
 | `spatial` | 충돌 후보를 격자로 줄여 겹침 검사를 빠르게 |
 | `camera` | 카메라 따라가기·줌 |
 | `draw` | 무엇을 어디에 그릴지 목록을 만든다 (그리는 건 브라우저 렌더러) |
@@ -82,5 +82,5 @@ docs/rules/        주제별 자세한 규칙 (game·code·naming·testing·merg
 | `input` | 키보드·패드·마우스·터치를 액션 이름으로 모은다 |
 | `touch` | 모바일 가상 패드 (actions 에서 자동으로 만든다) |
 | `audio` | 효과음과 배경음악 |
-| `fx` | 파티클 연출 |
+| `fx` | 파티클·파문 연출 |
 | `inspector` | 히트박스·상태 패널·한 틱씩 진행 (F2) |
