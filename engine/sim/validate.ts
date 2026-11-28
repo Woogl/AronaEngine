@@ -6,7 +6,7 @@ import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, res
 import { tileSpawns } from "./tilemap.ts";
 import { BLEND_MODES } from "./draw.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
-import type { RefKind, Ref, Report } from "./params.ts";
+import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
 import { checkSchema, uiSchema, widgetsSchema } from "./schema.ts";
 import type { Blend, GameDef, SystemRegistry, WidgetButton } from "./types.ts";
@@ -385,6 +385,29 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
             nd(false, `systems[${n}]: 프리팹 ${pf} 를 move 와 moveAndCollide 가 둘 다 움직인다 (한 엔티티는 둘 중 하나로만)`);
         }
       });
+    // 실행 단계: 같은 엔티티(프리팹)를 다루는 시스템은 조종 → 이동 → 자리 잡기 → 감지 순서로 (params.ts STAGES)
+    const order = Object.keys(STAGES) as Stage[];
+    // 프리팹 children 으로 생기는 엔티티는 엔진이 parent 컴포넌트를 붙인다 (world.ts). 자식이 있는 프리팹은 CHILDREN_TAG 로 고른다
+    const kids = new Set<string>();
+    const addKids = (n: string) => childrenOf(n).forEach((k) => !kids.has(k) && (kids.add(k), addKids(k)));
+    scenePrefabs.forEach(addKids);
+    const staging = [...new Set([...scenePrefabs, ...kids])];
+    const prefabComps = new Map(staging.map((pf) => [pf, [...Object.keys(resolvePrefab(def, pf)?.components ?? {}), ...(kids.has(pf) ? ["parent"] : []), ...(childrenOf(pf).length ? [CHILDREN_TAG] : [])]]));
+    const touches = (tag: unknown) => (tag === undefined ? staging : staging.filter((pf) => prefabComps.get(pf)!.some((c) => tagList(tag).includes(c))));
+    const staged = (d.systems ?? []).flatMap((x, n) => {
+      const sys = Object.hasOwn(systems, x.use) ? systems[x.use] : undefined;
+      return (sys?.stages?.(x.with ?? {}) ?? []).map((u) => ({ n, use: x.use, stage: u.stage, prefabs: touches(u.tag) }));
+    });
+    // 늦게 적힌 시스템마다 첫 어긋남 하나만 알린다
+    const reported = new Set<number>();
+    for (const late of staged)
+      for (const early of staged) {
+        if (early.n >= late.n || order.indexOf(early.stage) <= order.indexOf(late.stage) || reported.has(late.n)) continue;
+        const both = late.prefabs.find((pf) => early.prefabs.includes(pf));
+        if (both === undefined) continue;
+        reported.add(late.n);
+        nd(false, `systems[${late.n}]: ${late.use} 는 systems[${early.n}] ${early.use} 앞에 둔다. 프리팹 ${both} 를 ${late.use} 는 ${late.stage}(${STAGES[late.stage]}), ${early.use} 는 ${early.stage}(${STAGES[early.stage]}) 단계에서 다룬다 (순서 ${order.join(" → ")})`);
+      }
     // overlap 은 event·enterEvent·exitEvent 중 하나 이상
     (d.systems ?? []).forEach((x, n) => {
       if (x.use === "overlap") nd(["event", "enterEvent", "exitEvent"].some((k) => x.with?.[k] !== undefined), `systems[${n}]: overlap 에는 event·enterEvent·exitEvent 중 하나 이상이 필요`);

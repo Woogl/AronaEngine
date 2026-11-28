@@ -3,9 +3,9 @@
 // 저장소는 아키타입 테이블 + 열 배열(ecs.ts). 시스템은 ctx.tables(컴포넌트) 의 열을 행 번호로 순회한다:
 //   for (const t of ctx.tables("player")) { const c = core(t); for (let r = 0; r < t.ids.length; r++) c.x[r] += c.vx[r] * ctx.dt; }
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
-import { arr, bool, dict, either, emits, num, oneOf, opt, ref, system, systemDoc, tags } from "./params.ts";
+import { arr, bool, CHILDREN_TAG, dict, either, emits, num, oneOf, opt, ref, stageOf, system, tags } from "./params.ts";
 import { visibleSize } from "./camera.ts";
-import { BUILTIN_COMPONENTS, splitField } from "./components.ts";
+import { splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
 import { overlappingTiles, platformTiles, slopeStep, slopeSurface, STAND_EPS, tileAt, type PlatformTop } from "./tilemap.ts";
@@ -43,16 +43,21 @@ function shapesOverlap(a: CoreCols, i: number, b: CoreCols, j: number, dx: numbe
 }
 
 export const builtinSystems: SystemRegistry = {
-  move: system({ tag: opt(tags()) }, "엔티티 pos += vel*dt (타일 충돌 없음). tag 가 없으면 모든 엔티티. moveAndCollide 가 움직이는 엔티티는 고르지 않는다 (검증기가 막는다)", (ctx, p) => {
-    const dt = ctx.dt;
-    for (const t of p.tag ? ctx.tables(p.tag) : ctx.tables()) {
-      const c = core(t);
-      for (let r = 0; r < t.ids.length; r++) {
-        c.x[r] += c.vx[r] * dt;
-        c.y[r] += c.vy[r] * dt;
+  move: system(
+    { tag: opt(tags()) },
+    "엔티티 pos += vel*dt (타일 충돌 없음). tag 가 없으면 모든 엔티티. moveAndCollide 가 움직이는 엔티티는 고르지 않는다 (검증기가 막는다)",
+    (ctx, p) => {
+      const dt = ctx.dt;
+      for (const t of p.tag ? ctx.tables(p.tag) : ctx.tables()) {
+        const c = core(t);
+        for (let r = 0; r < t.ids.length; r++) {
+          c.x[r] += c.vx[r] * dt;
+          c.y[r] += c.vy[r] * dt;
+        }
       }
-    }
-  }),
+    },
+    { stages: stageOf("move") },
+  ),
 
   clampToWorld: system(
     { tag: tags(), sides: opt(arr(oneOf(["left", "right", "top", "bottom"] as const))), bounce: opt(bool()), event: opt(emits()) },
@@ -74,6 +79,7 @@ export const builtinSystems: SystemRegistry = {
         }
       }
     },
+    { stages: stageOf("place") },
   ),
 
   outside: system(
@@ -100,6 +106,7 @@ export const builtinSystems: SystemRegistry = {
       }
     },
     {
+      stages: stageOf("sense"),
       check: (p) =>
         p.event === undefined && p.destroy !== true ? "event 나 destroy: true 중 하나 이상이 필요"
         : Array.isArray(p.sides) && !p.sides.length ? "sides 가 비어 있다 (네 변 모두면 sides 를 뺀다)"
@@ -114,11 +121,11 @@ export const builtinSystems: SystemRegistry = {
         if (overlappingTiles(ctx.def, { x: c.x[r], y: c.y[r] }, { x: c.w[r], y: c.h[r] }).some(([tx, ty]) => tileAt(ctx.def, tx, ty).hazard)) ctx.emit(p.event, t.ids[r]);
       }
     }
-  }),
+  }, { stages: stageOf("sense") }),
 
   overlap: system(
     { a: ref("component"), b: ref("component"), event: opt(emits()), enterEvent: opt(emits()), exitEvent: opt(emits()) },
-    "컴포넌트 a·b 를 가진 엔티티가 겹치면 매 틱 event(a.id, b.id), 겹치기 시작한 틱에 enterEvent, 지난 틱에 겹쳤는데 이번 틱에 떨어졌거나 한쪽이 사라졌으면 exitEvent (셋 중 하나 이상. 지난 틱 쌍은 state.touching 에 JSON 으로, 씬에 들어가면 비운다). 원·사각 조합은 정확히 판정하고, 이번 틱 이동 경로(pos - vel*dt → pos)를 쓸어 보므로 빠른 총알도 얇은 상대를 건너뛰지 않는다 (vel 을 이번 틱 실제 이동으로 보니 move 뒤에 둔다). 무적 같은 거르기는 이벤트를 받는 쪽(hurt·게임 규칙)이 한다",
+    "컴포넌트 a·b 를 가진 엔티티가 겹치면 매 틱 event(a.id, b.id), 겹치기 시작한 틱에 enterEvent, 지난 틱에 겹쳤는데 이번 틱에 떨어졌거나 한쪽이 사라졌으면 exitEvent (셋 중 하나 이상. 지난 틱 쌍은 state.touching 에 JSON 으로, 씬에 들어가면 비운다). 원·사각 조합은 정확히 판정하고, 이번 틱 이동 경로(pos - vel*dt → pos)를 쓸어 보므로 빠른 총알도 얇은 상대를 건너뛰지 않는다 (vel 을 이번 틱 실제 이동으로 본다). 무적 같은 거르기는 이벤트를 받는 쪽(hurt·게임 규칙)이 한다",
     (ctx, p) => {
       // 이벤트 순서가 반응 결과를 바꾸므로 엔티티 번호 순서로 짝을 맞춘다
       const bs = ctx.rows(p.b);
@@ -144,6 +151,7 @@ export const builtinSystems: SystemRegistry = {
       if (now.length) ctx.game.touching[key] = now;
       else delete ctx.game.touching[key];
     },
+    { stages: (p) => [{ stage: "sense", tag: [p.a, p.b] }] },
   ),
 
   gravity: system({ tag: tags(), g: num(), maxFall: opt(num()) }, "아래로 가속 (px/s²)", (ctx, p) => {
@@ -153,11 +161,11 @@ export const builtinSystems: SystemRegistry = {
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) c.vy[r] = Math.min(max, c.vy[r] + dv);
     }
-  }),
+  }, { stages: stageOf("steer") }),
 
   moveAndCollide: system(
     { tag: tags(), platforms: opt(tags()), landEvent: opt(emits()), landSpeed: opt(num(), 200) },
-    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (위에서 내려오거나 낮은 쪽에서 걸어 올라올 때만 받친다. 올라가는 중이거나 아래·옆에서는 통과). platforms 컴포넌트 엔티티와 platform 타일은 위에서만 밟히는 발판 (아래·옆에서는 통과, 위에서 내려오면 윗면에 착지): 올라탄 엔티티는 발판이 이번 틱 움직인 만큼(vel*dt) 같이 간다 (발판은 이 시스템 앞에서 move 로 움직인다. 발판 위로 올렸을 때 solid 와 겹치면 올리지 않는다). landSpeed px/s 보다 빠르게 떨어지다 착지하면 landEvent (닿은 타일·낙사는 touchHazard·outside). 같은 엔티티를 move 로도 움직이면 검증기가 거부한다",
+    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (위에서 내려오거나 낮은 쪽에서 걸어 올라올 때만 받친다. 올라가는 중이거나 아래·옆에서는 통과). platforms 컴포넌트 엔티티와 platform 타일은 위에서만 밟히는 발판 (아래·옆에서는 통과, 위에서 내려오면 윗면에 착지): 올라탄 엔티티는 발판이 이번 틱 움직인 만큼(vel*dt) 같이 간다 (발판 위로 올렸을 때 solid 와 겹치면 올리지 않는다). landSpeed px/s 보다 빠르게 떨어지다 착지하면 landEvent (닿은 타일·낙사는 touchHazard·outside). 같은 엔티티를 move 로도 움직이면 검증기가 거부한다",
     (ctx, p) => {
       const def = ctx.def;
       const dt = ctx.dt;
@@ -260,6 +268,7 @@ export const builtinSystems: SystemRegistry = {
         }
       }
     },
+    { stages: (p) => [{ stage: "move", tag: p.tag }, { stage: "sense", tag: p.platforms ?? [] }] }, // 발판은 이미 움직인 뒤여야 한다
   ),
 
   animate: system(
@@ -311,7 +320,7 @@ export const builtinSystems: SystemRegistry = {
 
   followParent: system(
     { orphan: opt(oneOf(["destroy", "keep"] as const), "destroy") },
-    "parent 컴포넌트(id, ox, oy, flip)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감. flip 이면 부모 facing 이 -1 일 때 ox 를 뒤집고 facing 도 따라감. 부모가 사라지면 orphan=destroy 면 함께 삭제. 이동·충돌 시스템 뒤에 둔다. 부모 번호가 자식보다 크면(실행 중에 parent.id 를 바꾼 경우) 한 틱 늦게 따라감",
+    "parent 컴포넌트(id, ox, oy, flip)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감. flip 이면 부모 facing 이 -1 일 때 ox 를 뒤집고 facing 도 따라감. 부모가 사라지면 orphan=destroy 면 함께 삭제. 부모 번호가 자식보다 크면(실행 중에 parent.id 를 바꾼 경우) 한 틱 늦게 따라감",
     (ctx, p) => {
       // 번호 순: 부모(작은 번호)가 자식보다 먼저 갱신되어 손자까지 한 틱에 따라간다
       for (const { t, row } of ctx.rows("parent")) {
@@ -334,6 +343,7 @@ export const builtinSystems: SystemRegistry = {
         if (flip && pf !== null) c.facing[row] = pf;
       }
     },
+    { stages: () => [{ stage: "place", tag: "parent" }, { stage: "sense", tag: CHILDREN_TAG }] }, // 자식의 자리를 고치고, 그러려고 다 움직인 부모의 위치를 읽는다
   ),
 
   countdown: system(
@@ -361,34 +371,3 @@ export const builtinSystems: SystemRegistry = {
   ...uiSystems,
   ...dialogueSystems,
 };
-
-/** 기능 모듈 하나 (modules/<name>/index.ts). 엔진은 모듈을 모르고, tools 가 모아서 넘긴다 */
-export interface ModuleInfo {
-  name: string;
-  doc: string;
-  systems: SystemRegistry;
-}
-
-/** schema/systems.md 내용 (npm run schema 가 쓴다. 손으로 고치지 않는다) */
-export function systemsMarkdown(modules: ModuleInfo[]): string {
-  const own = (v: SystemRegistry[string]) => Object.entries(v.components ?? {}).map(([c, d]) => ` (전용 컴포넌트 ${c}${JSON.stringify(d.fields)}: ${d.doc})`).join("");
-  const line = ([k, v]: [string, SystemRegistry[string]]) => `- **${k}** \`${systemDoc({ ...v, doc: "" }).trim()}\` ${v.doc}${own(v)}`;
-  const lines = Object.entries(builtinSystems).map(line);
-  const mods = modules.flatMap((m) => [`### ${m.name} (\`modules/${m.name}\`) ${m.doc}`, ...Object.entries(m.systems).map(line)]);
-  return [
-    "# 빌트인 시스템 카탈로그 (자동 생성: npm run schema)",
-    "",
-    "game.json `systems: [{ use, with }]` 에 순서대로 적는다. 파라미터 표기: `키?` 선택, `=값` 기본값, `:component`·`:field`(\"컴포넌트.필드\", `numberField` 는 숫자 필드)·`:prefab`·`:scene`·`:action`·`:picture`·`:var` 는 그 이름이 실제로 있어야 함(검증됨), `:event` 는 이 시스템이 발생시키는 이벤트. 키 이름과 종류가 같으면 생략(`{scene}` = `scene:scene`). 원본은 engine/sim/systems.ts 의 system() 정의.",
-    "",
-    ...lines,
-    "",
-    "## 기능 모듈",
-    "",
-    "게임이 골라 켠다: `games/<id>/systems.ts` 에서 `import * as 이름 from \"../../modules/<모듈>/index.ts\"` 후 `{ ...builtinSystems, ...이름.systems, ... }`.",
-    "",
-    ...mods,
-    "",
-    `빌트인 컴포넌트 (선언 없이 사용): ${Object.entries(BUILTIN_COMPONENTS).map(([k, c]) => `${k}${JSON.stringify(c.fields)} ${c.doc}`).join(" / ")}`,
-    "",
-  ].join("\n");
-}

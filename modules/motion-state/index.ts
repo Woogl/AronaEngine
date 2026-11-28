@@ -1,6 +1,6 @@
 // 기능 모듈 motionState: 속도와 onGround 로 엔티티의 움직임 상태(motion.state: idle·run·jump·fall, 보는 방향 facing)를 정한다.
 import { core, fieldCol } from "../../engine/sim/ecs.ts";
-import { bool, num, opt, system, tags } from "../../engine/sim/params.ts";
+import { bool, num, opt, stageOf, system, tags } from "../../engine/sim/params.ts";
 import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
 
 /** 이 모듈 전용 컴포넌트: 움직임 상태 (조립이 이 시스템을 쓰는 게임에 넣는다. 게임의 fsm 과 따로라 보스 단계 같은 게임 상태와 부딪히지 않는다) */
@@ -25,7 +25,7 @@ const motionState = system(
       }
     }
   },
-  { components: { motion: MOTION } },
+  { components: { motion: MOTION }, stages: stageOf("sense") },
 );
 
 export const systems: SystemRegistry = { motionState };
