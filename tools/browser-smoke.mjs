@@ -22,7 +22,7 @@ await page.addInitScript(() => {
 await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42");
 await page.waitForFunction(() => window.__engine);
 const wait = (ms) => page.waitForTimeout(ms);
-const player = () => page.evaluate(() => window.__engine.getState().entities.find((e) => e.tags.includes("player"))?.pos);
+const player = () => page.evaluate(() => window.__engine.getState().entities.find((e) => "player" in e.components)?.pos);
 
 // 1) 실시간 입력 검사 (게임패드 → 액션). 시작 화면이 있으면 A 버튼으로 시작
 await page.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));

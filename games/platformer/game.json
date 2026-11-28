@@ -820,44 +820,47 @@
     "goal": "confetti"
   },
   "shake": {"stomp":3,"hurt":7,"spiked":7,"fell":5,"land":1.5},
+  "components": {
+    "player": {}, "cam": {}, "demo": {}, "ghost": {}, "enemy": {}, "coin": {}, "goal": {},
+    "squash": {}, "life": {"ticks": 0}
+  },
   "prefabs": {
     "player": {
-      "tags": ["player","cam"],
+      "components": {"player": {}, "cam": {}},
       "size": {"x":20,"y":28},
       "drawSize": {"x":32,"y":32},
       "sprite": "hero_idle",
-      "data": {"facing":1}
+      "facing": 1
     },
     "hero_demo": {
-      "tags": ["demo"],
+      "components": {"demo": {}},
       "size": {"x":20,"y":28},
       "drawSize": {"x":32,"y":32},
       "sprite": "hero_idle",
-      "data": {"facing":1}
+      "facing": 1
     },
     "ghost": {
-      "tags": ["ghost","cam"],
+      "components": {"ghost": {}, "cam": {}},
       "size": {"x":20,"y":28},
       "drawSize": {"x":32,"y":32},
       "sprite": "hero_hurt",
       "vel": {"x":0,"y":-480}
     },
     "slime": {
-      "tags": ["enemy"],
+      "components": {"enemy": {}},
       "size": {"x":26,"y":20},
       "drawSize": {"x":32,"y":32},
       "sprite": "slime_walk",
-      "data": {"facing":-1}
+      "facing": -1
     },
     "slime_dead": {
-      "tags": ["squash"],
+      "components": {"squash": {}, "life": {"ticks": 30}},
       "size": {"x":26,"y":8},
       "drawSize": {"x":32,"y":32},
-      "sprite": "slime_flat",
-      "data": {"life":30}
+      "sprite": "slime_flat"
     },
-    "coin": {"tags":["coin"],"size":{"x":16,"y":16},"sprite":"coin_spin"},
-    "flag": {"tags":["goal"],"size":{"x":24,"y":32},"drawSize":{"x":32,"y":64},"sprite":"flag_wave"}
+    "coin": {"components":{"coin":{}},"size":{"x":16,"y":16},"sprite":"coin_spin"},
+    "flag": {"components":{"goal":{}},"size":{"x":24,"y":32},"drawSize":{"x":32,"y":64},"sprite":"flag_wave"}
   },
   "initial": [],
   "tilemap": {
@@ -968,7 +971,7 @@
         ]
       }
     },
-    {"use":"countdown","with":{"tag":"squash","key":"life","destroyAtZero":true}},
+    {"use":"countdown","with":{"tag":"squash","field":"life.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"ghostGone"}},
     {"use":"loseWhen","with":{"var":"lives","lte":0,"unlessTag":"ghost"}},
     {"use":"onEvent","with":{"event":"ghostGone","do":[{"op":"restart"}]}},

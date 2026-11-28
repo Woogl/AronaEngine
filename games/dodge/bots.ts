@@ -1,5 +1,6 @@
 // 플레이테스트 봇. 실제 플레이어 실력의 하한/상한을 흉내내 밸런스를 수치로 검증한다.
 // 타이틀(플레이어가 없는 씬)에서는 start 로 시작한다.
+import { has } from "../../src/engine/components.ts";
 import type { Policy } from "../../src/engine/headless.ts";
 
 /** 시작만 누르고 아무것도 안 함 — "가만히 있으면 진다"를 검증 */
@@ -8,10 +9,10 @@ export const idle: Policy = (s) => (s.scene === "title" ? ["start"] : []);
 /** 탐욕적 회피 봇: 좌/정지/우 후보 위치의 위험도를 계산해 가장 안전한 쪽으로 이동, 안전하면 보석 쪽으로 */
 export const greedy: Policy = (s, def) => {
   if (s.scene === "title") return ["start"];
-  const p = s.entities.find((e) => e.tags.includes("player"));
+  const p = s.entities.find((e) => has(e, "player"));
   if (!p) return [];
-  const rocks = s.entities.filter((e) => e.tags.includes("hazard"));
-  const gems = s.entities.filter((e) => e.tags.includes("gem") || e.tags.includes("heart"));
+  const rocks = s.entities.filter((e) => has(e, "hazard"));
+  const gems = s.entities.filter((e) => has(e, "gem") || has(e, "heart"));
   const W = def.world.width;
   const danger = (x: number) =>
     rocks.reduce((sum, r) => {

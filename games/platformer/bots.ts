@@ -2,9 +2,10 @@
 // 메뉴 씬(플레이어가 없는 씬)에서는 jump 로 시작한다.
 import type { Policy } from "../../src/engine/headless.ts";
 import { hazardAt, solidAt } from "../../src/engine/tilemap.ts";
+import { has } from "../../src/engine/components.ts";
 import type { Entity, State } from "../../src/engine/types.ts";
 
-const player = (s: State) => s.entities.find((e) => e.tags.includes("player"));
+const player = (s: State) => s.entities.find((e) => has(e, "player"));
 const onMenu = (s: State) => s.scene === "title";
 
 /** 시작만 누르고 아무것도 안 함 — 시간 초과로 져야 한다 */
@@ -18,7 +19,7 @@ export const jumper: Policy = (s, def) => {
   if (onMenu(s)) return ["jump"];
   const p = player(s);
   if (!p) return [];
-  if (p.vel.y < 0 && !p.data.onGround) return ["right", "jump"]; // 가변 점프: 끝까지 누름
+  if (p.vel.y < 0 && !p.onGround) return ["right", "jump"]; // 가변 점프: 끝까지 누름
   const ts = def.tilemap!.tileSize;
   const front = p.pos.x + p.size.x / 2;
   const feet = p.pos.y + p.size.y / 2;
@@ -29,9 +30,9 @@ export const jumper: Policy = (s, def) => {
   for (let y = feet + 4; y < def.world.height; y += ts / 2) if (solidAt(def, ahead(ts * 0.4), y)) gap = false;
   const spike = hazardAt(def, ahead(ts * 0.6), feet - 4) || hazardAt(def, ahead(ts * 1.1), feet - 4);
   const enemy = s.entities.some(
-    (e: Entity) => e.tags.includes("enemy") && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 2.2 && Math.abs(e.pos.y - p.pos.y) < ts,
+    (e: Entity) => has(e, "enemy") && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 2.2 && Math.abs(e.pos.y - p.pos.y) < ts,
   );
-  return p.data.onGround && (wall || gap || spike || enemy) ? ["right", "jump"] : ["right"];
+  return p.onGround && (wall || gap || spike || enemy) ? ["right", "jump"] : ["right"];
 };
 
 export const bots = { idle, runner, jumper };

@@ -8,7 +8,7 @@ import type { Ctx } from "./types.ts";
 type Json = Record<string, unknown>;
 
 /** 파라미터 값이 가리키는 이름의 종류. validateDef 가 실제로 있는 이름인지 확인한다. */
-export type RefKind = "tag" | "prefab" | "scene" | "action" | "picture" | "var" | "event";
+export type RefKind = "component" | "field" | "prefab" | "scene" | "action" | "picture" | "var" | "event";
 export interface Ref {
   kind: RefKind | "emits";
   name: string;
@@ -65,7 +65,7 @@ function prim<T>(type: "number" | "string" | "boolean", hint: string, descriptio
 export const num = (description?: string) => prim<number>("number", "num", description);
 export const str = (description?: string) => prim<string>("string", "str", description);
 export const bool = (description?: string) => prim<boolean>("boolean", "bool", description);
-/** 다른 정의의 이름 (태그·프리팹·씬·액션·스프라이트/애니메이션·변수·이벤트). 없는 이름이면 validateDef 가 거부한다. */
+/** 다른 정의의 이름 (컴포넌트·"컴포넌트.필드"·프리팹·씬·액션·스프라이트/애니메이션·변수·이벤트). 없는 이름이면 validateDef 가 거부한다. */
 export const ref = (kind: RefKind, description?: string) => prim<string>("string", kind, description, (name, path, r) => void r.refs.push({ kind, name, path }));
 /** 이 시스템이 발생시키는 이벤트 이름 (onEvent 가 받을 수 있게 된다) */
 export const emits = (description?: string) => prim<string>("string", "event", description, (name, path, r) => void r.refs.push({ kind: "emits", name, path }));

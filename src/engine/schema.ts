@@ -7,6 +7,7 @@ type S = Record<string, unknown>;
 const num = { type: "number" };
 const str = { type: "string" };
 const bool = { type: "boolean" };
+const scalarS = { type: ["number", "string", "boolean"] };
 const vec = { type: "object", properties: { x: num, y: num }, additionalProperties: false };
 const obj = (properties: S, required: string[] = []): S => ({ type: "object", properties, required, additionalProperties: false });
 const map = (value: S): S => ({ type: "object", additionalProperties: value });
@@ -14,7 +15,7 @@ const arr = (items: S): S => ({ type: "array", items });
 
 const wave = { enum: ["sine", "square", "triangle", "sawtooth"] };
 const world = obj({ width: num, height: num, background: str }, ["width", "height", "background"]);
-const camera = obj({ follow: { ...str, description: "따라갈 엔티티 태그" }, lookahead: { ...num, description: "바라보는 쪽으로 앞을 보여줄 px" } }, ["follow"]);
+const camera = obj({ follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름" }, lookahead: { ...num, description: "바라보는 쪽으로 앞을 보여줄 px" } }, ["follow"]);
 const backdrop = obj({
   sky: { ...arr(str), description: "위→아래 그라데이션 색" },
   layers: arr(
@@ -70,10 +71,11 @@ export const gameSchema: S = {
         ),
       ),
       vars: map(num),
+      components: { ...map(map(scalarS)), description: "게임 컴포넌트 선언: 이름 → { 필드: 기본값 } (기본값 타입이 필드 타입). {} 는 태그. 빌트인: blink{ticks}, jumper" },
       sprites: map(obj({ pixels: arr(str), palette: map(str) }, ["pixels", "palette"])),
       prefabs: map(
         obj({
-          tags: arr(str),
+          components: { ...map(map(scalarS)), description: "컴포넌트 이름 → 필드 값 (선언된 기본값을 덮어씀). {} 는 태그" },
           pos: vec,
           vel: vec,
           size: vec,
@@ -81,7 +83,7 @@ export const gameSchema: S = {
           color: str,
           sprite: str,
           drawSize: { ...vec, description: "그림 크기 (충돌 박스 size 보다 크게 그릴 때)" },
-          data: map({ type: ["number", "string", "boolean"] }),
+          facing: { enum: [-1, 1], description: "바라보는 방향 (없으면 vel.x 로 좌우 반전)" },
         }),
       ),
       initial,
