@@ -1,0 +1,71 @@
+// 게임이 쓰는 엔진 기능 목록: game.json(조립된 정의)·게임 폴더 파일에서 뽑는다. 게임 목록 카드에 칩으로 보여 준다 (tools/gallery.ts).
+// 손으로 적는 목록이 아니라 정의에서 뽑으므로 게임을 고치면 저절로 맞는다. 모든 게임이 쓰는 기능(글꼴·소리)은 빼고 눈에 띄는 것만.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import type { GameDef, PostDef, SceneDef, SystemRef, TransitionDef } from "../engine/sim/types.ts";
+import { IMAGES_DIR, MAPS_DIR } from "./assemble.ts";
+
+const TRANSITION: Record<TransitionDef["kind"], string> = { fade: "페이드", wipe: "와이프", iris: "아이리스" };
+const POST: Record<keyof PostDef, string> = { bloom: "블룸", vignette: "비네트", aberration: "색수차", scanlines: "스캔라인", ripple: "파문" };
+
+/** 게임 폴더 파일에서만 알 수 있는 것 (게임 목록을 만드는 도구가 읽는다) */
+export interface GameFiles {
+  tiledMaps: boolean; // maps/*.json (Tiled 맵)
+  aseprite: boolean; // images/*.json (Aseprite 내보내기)
+  pushInCode: boolean; // 게임 코드(games/<id>/*.ts)에 ctx.push( 가 있다 (글자로 찾는 추정: 모듈 안에서 부르는 push 는 못 본다)
+}
+
+export function gameFiles(id: string): GameFiles {
+  const json = (dir: string) => existsSync(`games/${id}/${dir}`) && readdirSync(`games/${id}/${dir}`).some((f) => f.endsWith(".json"));
+  const code = readdirSync(`games/${id}`)
+    .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+    .map((f) => readFileSync(`games/${id}/${f}`, "utf8"))
+    .join("\n");
+  return { tiledMaps: json(MAPS_DIR), aseprite: json(IMAGES_DIR), pushInCode: /\bctx\.push\(/.test(code) };
+}
+
+/** 게임이 쓰는 엔진 기능 이름들 (목록에 보이는 순서) */
+export function engineFeatures(def: GameDef, files: GameFiles): string[] {
+  const scenes: SceneDef[] = [def, ...Object.values(def.scenes ?? {})];
+  const systems: SystemRef[] = scenes.flatMap((s) => s.systems ?? []);
+  const uses = (name: string) => systems.some((s) => s.use === name);
+  /** 빌트인 시스템 use 의 파라미터 key 를 쓰는가 */
+  const withs = (use: string, key: string, ok: (v: unknown) => boolean = (v) => v !== undefined && v !== false) =>
+    systems.some((s) => s.use === use && s.with && ok(s.with[key]));
+  // 씬의 카메라는 없으면 게임의 camera 를 쓴다. 패럴랙스는 카메라가 움직이는 씬의 배경에서만 보인다
+  const cameras = scenes.map((s) => s.camera ?? def.camera).filter((c) => !!c);
+  const parallax = scenes.some(
+    (s) => (s.camera ?? def.camera) && (s.backdrop ?? def.backdrop)?.layers?.some((l) => (l.parallax ?? 0.5) > 0 && (l.parallax ?? 0.5) < 1),
+  );
+  const legend = scenes.flatMap((s) => Object.values(s.tilemap?.legend ?? {}));
+  const transitions = [...new Set(scenes.map((s) => s.transition?.kind).filter((k) => !!k))];
+
+  const out: string[] = [];
+  const add = (cond: boolean, name: string) => cond && out.push(name);
+  // 화면
+  add(parallax, "패럴랙스 배경");
+  add(cameras.length > 0, "스크롤 카메라");
+  add(cameras.some((c) => c.zoom), "카메라 줌");
+  add(!!def.shake && Object.keys(def.shake).length > 0, "화면 흔들림");
+  add(!!def.particles && !!def.fx && Object.keys(def.fx).length > 0, "파티클");
+  const post = Object.entries(POST)
+    .filter(([k]) => def.post?.[k as keyof PostDef] !== undefined)
+    .map(([, n]) => n);
+  add(post.length > 0, `후처리 (${post.join("·")})`);
+  add(transitions.length > 0, `화면 전환 (${transitions.map((k) => TRANSITION[k]).join("·")})`);
+  // 물리·맵
+  add(legend.some((t) => t.slope), "경사로");
+  add(legend.some((t) => t.platform), "한쪽 통과 발판");
+  add(withs("moveAndCollide", "platforms"), "올라타는 발판");
+  add(files.tiledMaps, "Tiled 맵");
+  add(withs("overlap", "enterEvent") || withs("overlap", "exitEvent"), "트리거 영역");
+  add(withs("shoot", "lineOfSight", (v) => v === true), "시야 판정");
+  // 흐름·UI
+  add(uses("scenePush") || files.pushInCode, "겹치는 씬 (일시정지·메뉴)");
+  add(uses("focus"), "UI 버튼");
+  add(uses("dialogue"), "대화");
+  add(!!def.locale && def.locale.langs.length > 1, "다국어");
+  // 에셋
+  add(!!def.images && Object.keys(def.images).length > 0, "PNG 가져오기");
+  add(files.aseprite, "Aseprite 애니메이션");
+  return out;
+}

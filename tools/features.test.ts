@@ -1,0 +1,26 @@
+// tools/features.ts: 게임 정의에서 엔진 기능 목록을 뽑는다.
+import assert from "node:assert/strict";
+import { existsSync, readdirSync } from "node:fs";
+import { test } from "node:test";
+import type { GameDef } from "../engine/sim/types.ts";
+import { engineFeatures, gameFiles } from "./features.ts";
+
+const load = async (id: string) => (await import(`../games/${id}/index.ts`)).def as GameDef;
+
+test("샘플 게임마다 엔진 기능을 하나 이상 보여 준다", async () => {
+  for (const id of readdirSync("games").filter((g) => existsSync(`games/${g}/main.ts`))) {
+    assert.ok(engineFeatures(await load(id), gameFiles(id)).length > 0, `[${id}] 목록에 보일 엔진 기능이 없다`);
+  }
+});
+
+test("정의·파일에서 기능을 뽑는다", async () => {
+  const platformer = engineFeatures(await load("platformer"), gameFiles("platformer"));
+  for (const f of ["패럴랙스 배경", "경사로", "한쪽 통과 발판", "올라타는 발판", "Tiled 맵", "트리거 영역", "겹치는 씬 (일시정지·메뉴)", "UI 버튼", "다국어"]) assert.ok(platformer.includes(f), `platformer: ${f}`);
+  const dusk = engineFeatures(await load("dusk-dash"), gameFiles("dusk-dash"));
+  for (const f of ["카메라 줌", "PNG 가져오기", "Aseprite 애니메이션"]) assert.ok(dusk.includes(f), `dusk-dash: ${f}`);
+  assert.ok(engineFeatures(await load("tinpot"), gameFiles("tinpot")).includes("시야 판정"));
+  assert.ok(engineFeatures(await load("mosskeep"), gameFiles("mosskeep")).includes("대화"));
+  assert.ok(engineFeatures(await load("barrage"), gameFiles("barrage")).some((f) => f.startsWith("후처리 (블룸")));
+  // 카메라가 없는 화면 고정 게임의 배경 레이어는 패럴랙스가 아니다
+  assert.ok(!engineFeatures(await load("dodge"), gameFiles("dodge")).includes("패럴랙스 배경"));
+});
