@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { BUILTIN_COMPONENTS } from "../engine/sim/components.ts";
 import type { Report } from "../engine/sim/params.ts";
 import { builtinSystems } from "../engine/sim/systems.ts";
+import { FIXED_EVENTS } from "../engine/sim/validate.ts";
 import { formatJson } from "./format.ts";
 
 /** 파일 하나씩으로 나눌 수 있는 game.json 의 맵 항목 (폴더 이름 = 항목 이름) */
@@ -84,13 +85,14 @@ function varNames(def: Record<string, unknown>): string[] {
   return [...names].sort();
 }
 
-/** 빌트인 시스템이 발생시키는 이벤트 이름 (with 의 emits 파라미터, 씬 포함) + 씬 전환 이벤트 "scene" */
+/** 빌트인 시스템이 발생시키는 이벤트 이름 (with 의 emits 파라미터, 씬 포함) + 고정 이름 이벤트(jump·scene) */
 function eventNames(def: Record<string, unknown>): string[] {
-  const names = new Set(["scene"]);
+  const names = new Set<string>(FIXED_EVENTS);
   const lists = [def.systems, ...Object.values(record(def.scenes)).map((sc) => record(sc).systems)];
   for (const list of lists) {
     if (!Array.isArray(list)) continue;
-    for (const s of list as LooseSystem[]) {
+    for (const item of list as unknown[]) {
+      const s: LooseSystem = record(item);
       const sys = typeof s.use === "string" && Object.hasOwn(builtinSystems, s.use) ? builtinSystems[s.use] : undefined;
       if (!sys) continue;
       const r: Report = { errors: [], refs: [] };

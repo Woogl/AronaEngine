@@ -25,7 +25,7 @@ const magnet = system(
   },
 );
 
-/** 규칙: 운석에 맞으면 목숨 -1 + 잠깐 무적, 보석은 점수, 하트는 목숨 +1 (collide 가 낸 hit·pickup·heal 이벤트, a=플레이어 b=부딪힌 것) */
+/** 규칙: 운석에 맞으면 목숨이 줄고 잠깐 무적, 보석은 점수, 하트는 목숨 (collide 가 낸 hit·pickup·heal 이벤트, a=플레이어 b=부딪힌 것) */
 const rules = system(
   { hitLives: num(), blinkTicks: num(), gemScore: num(), heartLives: num() },
   "hit: 운석 삭제·lives-hitLives·blink.ticks=blinkTicks / pickup: 보석 삭제·score+gemScore / heal: 하트 삭제·lives+heartLives",

@@ -11,6 +11,9 @@ const PAD_BUTTONS = new Set(
   "A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStickLeft LStickRight LStickUp LStickDown".split(" "),
 );
 
+/** 빌트인이 파라미터 없이 고정 이름으로 내는 이벤트 (platformerControl 의 jump, 씬 전환의 scene) */
+export const FIXED_EVENTS = ["jump", "scene"] as const;
+
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const errs: string[] = nameErrors(def, systems);
@@ -172,7 +175,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     nd(d.world?.width > 0 && d.world?.height > 0, "world.width/height: 양수 필요");
     nd(Array.isArray(d.initial) && Array.isArray(d.systems), "initial/systems: 배열 필요");
     d.initial?.forEach((i, n) => nd(prefabs.has(i.prefab), `initial[${n}].prefab: 없는 프리팹 "${i.prefab}"`));
-    const events = new Set<string>(["jump", "scene"]); // 빌트인이 고정 이름으로 내는 이벤트
+    const events = new Set<string>(FIXED_EVENTS);
     const listens: Ref[] = [];
     const scenePrefabs = new Set<string>([...(d.initial ?? []), ...tileSpawns(d)].map((i) => i.prefab).filter((n) => prefabs.has(n)));
     // vars 는 씬을 넘어 이어지므로 기본 vars + 모든 씬의 vars 를 받는다
