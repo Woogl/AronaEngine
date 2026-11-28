@@ -13,7 +13,7 @@ export function galleryPage(games: GameDef[], head: string): string {
       const chips = engineFeatures(g, gameFiles(g.id))
         .map((f) => `<span>${escapeHtml(f)}</span>`)
         .join("");
-      return `<li><a href="${g.id}.html"><img src="thumbs/${g.id}.png" alt="${escapeHtml(g.title)} 플레이 화면" loading="lazy" onerror="this.remove()"><b>${escapeHtml(g.title)}</b></a><p>${escapeHtml(g.description)}</p>${chips ? `<div class="f" title="이 게임에서 볼 수 있는 엔진 기능">${chips}</div>` : ""}</li>`;
+      return `<li><a href="${g.id}.html"><img src="thumbs/${g.id}.png" alt="${escapeHtml(g.title)} 플레이 화면" loading="lazy" onerror="this.remove()"><b>${escapeHtml(g.title)}</b></a><p>${escapeHtml(g.description)}</p>${chips ? `<div class="f">${chips}</div>` : ""}</li>`;
     })
     .join("");
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AronaEngine Games</title>
