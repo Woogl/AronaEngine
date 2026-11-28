@@ -10,9 +10,9 @@ import * as hurt from "../../modules/hurt/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, V } from "./components.gen.ts";
 
-/** 보스 좌우 흔들기: x = 월드 가운데 + amplitude·sin(2π·tick/period) */
-const sway = system({ tag: ref("component"), amplitude: num(), period: num() }, "tag 엔티티를 월드 가운데 기준 좌우로 amplitude 만큼 period 틱 주기로 흔든다", (ctx, p) => {
-  const cx = ctx.def.world.width / 2 + p.amplitude * cosSin((360 * (ctx.state.tick % p.period)) / p.period)[1];
+/** 보스 좌우 흔들기: x = 월드 가운데 + amplitude·sin(2π·tick/periodTicks) */
+const sway = system({ tag: ref("component"), amplitude: num(), periodTicks: num() }, "tag 엔티티를 월드 가운데 기준 좌우로 amplitude 만큼 periodTicks 틱 주기로 흔든다", (ctx, p) => {
+  const cx = ctx.def.world.width / 2 + p.amplitude * cosSin((360 * (ctx.state.tick % p.periodTicks)) / p.periodTicks)[1];
   for (const t of ctx.tables(p.tag)) {
     const c = core(t);
     for (let r = 0; r < t.ids.length; r++) c.x[r] = cx;

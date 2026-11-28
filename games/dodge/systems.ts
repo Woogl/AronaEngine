@@ -53,11 +53,11 @@ const rules = system(
 
 /** 버틴 시간 점수·최고 기록·승패 */
 const survival = system(
-  { every: num(), points: num(), winScore: num() },
-  "every 틱마다 score+points, best 는 score 의 최댓값. 목숨이 없으면 패배, score 가 winScore 이상이면 승리",
+  { everyTicks: num(), points: num(), winScore: num() },
+  "everyTicks 틱마다 score+points, best 는 score 의 최댓값. 목숨이 없으면 패배, score 가 winScore 이상이면 승리",
   (ctx, p) => {
     const v = ctx.state.vars;
-    if (ctx.state.tick % p.every === p.every - 1) v[V.score] += p.points;
+    if (ctx.state.tick % p.everyTicks === p.everyTicks - 1) v[V.score] += p.points;
     v[V.best] = Math.max(v[V.best], v[V.score]);
     if (v[V.lives] <= 0) return void (ctx.state.status = "lost"); // 판이 끝나면 승리 판정은 하지 않는다
     if (v[V.score] >= p.winScore) ctx.state.status = "won";

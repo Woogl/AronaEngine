@@ -2,7 +2,7 @@
 import { componentFields, makeComponent, splitField } from "./components.ts";
 import { cloneState, compact, core, fieldCol, insertRow, numCol, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
 import { withDefaults } from "./params.ts";
-import { MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
+import { MAX_CHILD_DEPTH, resolvePrefab, DEFAULT_SIZE } from "./prefabs.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
 import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vec } from "./types.ts";
@@ -85,7 +85,7 @@ function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowIni
   if (!p) throw new Error(`Unknown prefab "${prefab}"`);
   const pos = { x: 0, y: 0, ...p.pos, ...o.pos };
   const vel = { x: 0, y: 0, ...p.vel, ...o.vel };
-  const size = { x: 16, y: 16, ...p.size };
+  const size = { x: DEFAULT_SIZE, y: DEFAULT_SIZE, ...p.size };
   return {
     prefab,
     core: {

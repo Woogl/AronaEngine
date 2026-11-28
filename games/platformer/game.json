@@ -103,7 +103,7 @@
     "goal": "confetti"
   },
   "shake": {"stomp":3,"hurt":7,"spiked":7,"fell":5,"land":1.5},
-  "components": {"player":{},"cam":{},"demo":{},"ghost":{},"enemy":{},"coin":{},"goal":{},"squash":{}},
+  "components": {"player":{},"cam":{},"ghost":{},"enemy":{},"coin":{},"goal":{},"squash":{}},
   "initial": [],
   "tilemap": {
     "tileSize": 32,
@@ -169,7 +169,7 @@
     {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {"use":"countdown","with":{"field":"life.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"respawn"}},
-    {"use":"stage","with":{"ghost":"ghost","timeEvery":60,"timeStep":1}}
+    {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}}
   ],
   "hud": [
     {"text":"","icon":"heart","repeat":"lives","x":12,"y":28,"size":18},

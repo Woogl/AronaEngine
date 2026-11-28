@@ -1,7 +1,7 @@
 // 기능 모듈 spawner: 스포너 엔티티가 프리팹을 주기적으로 만든다 (월드 위쪽 무작위 위치나 스포너 자리에).
 import { fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { system } from "../../engine/sim/params.ts";
-import { resolvePrefab } from "../../engine/sim/prefabs.ts";
+import { resolvePrefab, DEFAULT_SIZE } from "../../engine/sim/prefabs.ts";
 import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
 
 /** 스포너 엔티티의 설정과 상태. 스포너마다 따로라 같은 프리팹을 쓰는 스포너끼리 겹치지 않는다 */
@@ -27,9 +27,9 @@ const spawner = system(
         count[r] += 1;
         const names = prefab[r].split(/\s+/).filter(Boolean);
         const name = names.length > 1 ? names[ctx.rng.int(0, names.length - 1)] : names[0];
-        const w = resolvePrefab(ctx.def, name)?.size?.x ?? 16;
+        const w = resolvePrefab(ctx.def, name)?.size?.x ?? DEFAULT_SIZE;
         // 난수 순서: (위쪽이면) x → speedY → speedX
-        const where = atSelf[r] ? { at: t.ids[r] } : { pos: { x: ctx.rng.range(w / 2, ctx.def.world.width - w / 2), y: -w } };
+        const where = atSelf[r] ? { at: t.ids[r] } : { pos: { x: ctx.rng.range(w / 2, ctx.def.world.width - w / 2), y: -w } } // 위쪽 가장자리에서 자기 폭만큼 위 (화면 밖);
         const vy = yMin[r] || yMax[r] ? ctx.rng.range(yMin[r], yMax[r]) : undefined;
         const vx = xMin[r] || xMax[r] ? ctx.rng.range(xMin[r], xMax[r]) : undefined;
         ctx.spawn(name, { ...where, vel: { ...(vx !== undefined ? { x: vx } : {}), ...(vy !== undefined ? { y: vy } : {}) } });
