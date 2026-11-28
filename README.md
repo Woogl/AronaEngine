@@ -8,7 +8,7 @@ AI First 2D 게임 엔진.
 
 ```
 npm install
-npm run check                      # 타입체크 + 테스트 + 빌드
+npm run check                      # 생성물 + 타입체크 + 포맷 + 테스트 + 빌드
 open dist/platformer.html          # 브라우저에서 바로 플레이 (방향키/WASD, 점프=↑/Space, R=재시작)
 npm run sim -- dodge --seeds 1-20  # 봇 20판 플레이 통계
 npm run dev                        # 개발 서버 (자동 새로고침), 모바일은 터치 패드 자동 표시
@@ -38,7 +38,7 @@ src/engine/
   browser.ts       고정 타임스텝 루프 + 입력/오디오/파티클/저장 + window.__engine
 games/dodge/       탑다운 회피 (랜덤 스폰, 마우스 조종, 최고점 저장, 게임 전용 시스템 예시)
 games/platformer/  플랫포머 (타이틀+2스테이지 씬, 애니메이션, 파티클, 배경음악, 타일맵, 카메라. 빌트인만 사용)
-tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · schema.ts(+요약 game.schema.md) · layout.ts(폴더 구조 검사) · docs-size.ts(문서 예산) · browser-smoke.mjs(실브라우저 검증) · thumbnails.ts(게임 썸네일 캡처)
+tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · schema.ts(schema/ 생성, 커밋 안 함) · format.ts(JSON 정규 포맷) · layout.ts(폴더 구조 검사) · docs-size.ts(문서 예산) · browser-smoke.mjs(실브라우저 검증) · thumbnails.ts(게임 썸네일 캡처)
 .github/workflows/ ci.yml(PR 검증) · pages.yml(main → GitHub Pages)
 AGENTS.md          에이전트 작업 규칙 (원본. CLAUDE.md 는 이것을 가리킴)
 ```

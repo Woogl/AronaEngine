@@ -71,11 +71,7 @@
           "volume": 0.1,
           "notes": "A4 C5 E5 A5 G5 E5 C5 E5 F4 A4 C5 F5 E5 C5 A4 C5 D4 F4 A4 D5 C5 A4 F4 A4 E4 G#4 B4 E5 D5 B4 G#4 B4"
         },
-        {
-          "wave": "sine",
-          "volume": 0.12,
-          "notes": "A2 _ _ _ _ _ _ _ F2 _ _ _ _ _ _ _ D2 _ _ _ _ _ _ _ E2 _ _ _ _ _ _ _"
-        }
+        {"wave":"sine","volume":0.12,"notes":"A2 _ _ _ _ _ _ _ F2 _ _ _ _ _ _ _ D2 _ _ _ _ _ _ _ E2 _ _ _ _ _ _ _"}
       ]
     },
     "space": {
@@ -303,14 +299,18 @@
     "rock_spin": {"frames":["rock0","rock1","rock2","rock3"],"fps":4},
     "gem_shine": {"frames":["gem1","gem1","gem2"],"fps":6}
   },
-  "components": {
-    "player": {}, "demo": {}, "gem": {}, "heart": {}, "hazard": {}
-  },
+  "components": {"player":{},"demo":{},"gem":{},"heart":{},"hazard":{}},
   "prefabs": {
-    "player": {"components":{"player":{},"blink":{}},"shape":"rect","size":{"x":22,"y":24},"drawSize":{"x":40,"y":40},"sprite":"ship_fly"},
+    "player": {
+      "components": {"player":{},"blink":{}},
+      "shape": "rect",
+      "size": {"x":22,"y":24},
+      "drawSize": {"x":40,"y":40},
+      "sprite": "ship_fly"
+    },
     "ship_demo": {"components":{"demo":{}},"size":{"x":22,"y":24},"drawSize":{"x":64,"y":64},"sprite":"ship_fly"},
     "gem": {
-      "components": {"gem": {}},
+      "components": {"gem":{}},
       "shape": "circle",
       "size": {"x":18,"y":18},
       "drawSize": {"x":24,"y":24},
@@ -318,7 +318,7 @@
       "vel": {"x":0,"y":120}
     },
     "heart": {
-      "components": {"heart": {}},
+      "components": {"heart":{}},
       "shape": "circle",
       "size": {"x":20,"y":20},
       "drawSize": {"x":28,"y":28},
@@ -326,13 +326,13 @@
       "vel": {"x":0,"y":90}
     },
     "rock": {
-      "components": {"hazard": {}},
+      "components": {"hazard":{}},
       "shape": "circle",
       "size": {"x":26,"y":26},
       "drawSize": {"x":32,"y":32},
       "sprite": "rock_spin"
     },
-    "rock_big": {"extends": "rock", "size": {"x":40,"y":40}, "drawSize": {"x":48,"y":48}}
+    "rock_big": {"extends":"rock","size":{"x":40,"y":40},"drawSize":{"x":48,"y":48}}
   },
   "initial": [{"prefab":"player","pos":{"x":240,"y":560}}],
   "systems": [
