@@ -218,9 +218,9 @@
       }
     },
     {"use":"countdown","with":{"tag":"squash","field":"life.ticks","destroyAtZero":true}},
-    {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"ghostGone"}},
+    {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"dead"}},
     {"use":"loseWhen","with":{"var":"lives","lte":0,"unlessTag":"ghost"}},
-    {"use":"onEvent","with":{"event":"ghostGone","do":[{"op":"restart"}]}},
+    {"use":"onEvent","with":{"event":"dead","do":[{"op":"restart"}]}},
     {
       "use": "onEvent",
       "with": {"event":"goal","do":[{"op":"max","var":"best","from":"coins"},{"op":"setStatus","value":"won"}]}

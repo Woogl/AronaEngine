@@ -18,7 +18,7 @@
 ## 코드 구조 규칙
 - **어디를 볼지 모르면 먼저 `npm run map`.** engine·tools 의 새 파일은 첫 줄에 `// 하는 일` 한 줄 주석을 쓴다 (없으면 CI 실패). 400줄을 넘으면 경고: 역할별로 쪼갠다.
 - **의존 방향** (`tools/deps.ts`, CI): 엔진 파일은 `ENGINE` 표에 층(sim/browser/test)으로 분류한다. sim 은 sim 만 import 하고 DOM 전역(window·document…)을 쓰지 않는다. engine → games·tools·npm 패키지 금지, `node:` 는 test 층만. 게임은 `GAME_API`(main.ts 는 `MAIN_API`, 테스트는 `contract.ts` 도)만 import 하고 다른 게임·tools 를 모른다. 넓혀야 하면 그 표만 고치는 작은 PR 을 따로 연다.
-- **이름:** 파일은 소문자 케밥(`render-canvas.ts`), 테스트는 대상 옆 `<대상>.test.ts`. 시스템·Op 은 camelCase(`moveAndCollide`), game.json 의 컴포넌트·프리팹·스프라이트·애니메이션·씬은 소문자 snake_case(`rock_big`), 컴포넌트 필드·vars 는 camelCase(`jumpBuf`), 액션·이벤트는 소문자 한 단어. 같은 개념은 엔진·game.json·문서에서 같은 이름을 쓴다 (검색 한 번에 다 나오게).
+- **이름:** 파일은 소문자 케밥(`render-canvas.ts`), 테스트는 대상 옆 `<대상>.test.ts`. 코드: 타입·인터페이스는 PascalCase(`GameDef`), 함수·변수·시스템·Op 은 camelCase(`moveAndCollide`), 모듈 최상위의 고정 표·한계값·정규식 const 만 UPPER_SNAKE(`MAX_EXTENDS_DEPTH`). game.json: 정의 항목(컴포넌트·프리팹·스프라이트·애니메이션·씬·사운드·음악·파티클, 항목 파일 이름도)은 snake_case(`rock_big`), 컴포넌트 필드·vars 는 코드에서 `"health.hp"` 처럼 쓰므로 camelCase(`jumpBuf`), 액션·이벤트는 소문자 한 단어. 데이터 이름을 snake_case 로 두는 건 코드 식별자와 눈으로 구분되고 에셋 이름의 흔한 관례라서다. 코드는 `npm run naming`, game.json 은 검증기가 검사한다. 같은 개념은 엔진·game.json·문서에서 같은 이름을 쓴다 (검색 한 번에 다 나오게).
 
 ## 자주 하는 작업 (레시피)
 - **게임에 컴포넌트:** game.json `components` 에 `{ 필드: 기본값 }` → 프리팹 `components` 에 붙임 → 시스템 `tag`·`"이름.필드"` 로 사용 → `npm run sim -- <id>` (검증기가 오타를 잡는다).
@@ -40,6 +40,7 @@ npm run layout             # games/<id>/ 폴더 구조 검사
 npm run docs:size          # 에이전트 문서 크기 예산 검사
 npm run lint               # any·억제 주석·테스트 건너뛰기 금지
 npm run baseline -- --base origin/main            # 검증 기준(baseline.json·가드) 변경 확인 (CI 는 PR 마다)
+npm run naming             # 코드 이름 규칙 (타입 PascalCase, 함수·변수 camelCase, 파일 케밥)
 npm run deps               # 의존 방향 (sim 은 browser 를 모름, 게임은 엔진 공개 API 만)
 npm run map                # 코드 지도: 파일마다 하는 일 한 줄 (--check: 첫 줄 주석 검사, 큰 파일 경고)
 npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사만: npm run format:check)
