@@ -11,6 +11,8 @@ export type Component = Record<string, Scalar>;
 export interface ComponentDecl {
   fields: Component;
   doc: string;
+  /** 프리팹 이름 목록 필드 (공백으로 나눈 이름들, 예 "rock rock rock_big"). 검증기가 각 이름이 있는 프리팹인지 확인한다 */
+  prefabFields?: string[];
 }
 
 export interface Entity {

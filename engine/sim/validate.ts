@@ -3,7 +3,7 @@ import { parseNotes } from "./music.ts";
 import { sceneDef } from "./world.ts";
 import { extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
-import { BUILTIN_COMPONENTS, componentFields, splitField } from "./components.ts";
+import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import type { RefKind, Ref, Report } from "./params.ts";
 import type { GameDef, SystemRegistry } from "./types.ts";
 
@@ -70,7 +70,19 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
   }
   const usedComponents = new Set<string>();
+  // 시스템 전용 컴포넌트의 프리팹 목록 필드 (예: spawner.prefab = "rock rock rock_big")
+  const prefabFields = new Map<string, string[]>();
+  for (const use of usedSystems(def))
+    for (const [c, decl] of Object.entries((Object.hasOwn(systems, use) ? systems[use].components : undefined) ?? {})) if (decl.prefabFields) prefabFields.set(c, decl.prefabFields);
   for (const [name, p] of Object.entries(def.prefabs ?? {})) {
+    for (const [c, fs] of prefabFields) {
+      if (!p.components || !Object.hasOwn(p.components, c)) continue;
+      for (const f of fs) {
+        const names = String(p.components[c]?.[f] ?? componentFields(def, c)?.[f] ?? "").split(/\s+/).filter(Boolean);
+        need(names.length > 0, `prefabs.${name}.components.${c}.${f}: 프리팹 이름이 하나 이상 필요 (공백으로 나눈 목록)`);
+        for (const n of names) need(prefabs.has(n), `prefabs.${name}.components.${c}.${f}: 없는 프리팹 "${n}"`);
+      }
+    }
     if (p.sprite) need(isPicture(p.sprite), `prefabs.${name}.sprite: 없는 스프라이트/애니메이션 "${p.sprite}"`);
     for (const [c, values] of Object.entries(p.components ?? {})) {
       usedComponents.add(c);

@@ -1,36 +1,41 @@
-// 기능 모듈 spawner: 프리팹을 월드 위쪽 무작위 위치에 주기적으로 만든다.
-import { arr, num, opt, pair, ref, system } from "../../engine/sim/params.ts";
+// 기능 모듈 spawner: 스포너 엔티티가 프리팹을 월드 위쪽 무작위 위치에 주기적으로 만든다.
+import { fieldCol, numCol } from "../../engine/sim/ecs.ts";
+import { system } from "../../engine/sim/params.ts";
 import { resolvePrefab } from "../../engine/sim/prefabs.ts";
-import type { SystemRegistry } from "../../engine/sim/types.ts";
+import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
+
+/** 스포너 엔티티의 설정과 상태. 스포너마다 따로라 같은 프리팹을 쓰는 스포너끼리 겹치지 않는다 */
+const SPAWNER: ComponentDecl = {
+  fields: { prefab: "", everyTicks: 60, minEveryTicks: 1, rampPerSpawn: 0, speedYMin: 0, speedYMax: 0, speedXMin: 0, speedXMax: 0, t: 0, n: 0 },
+  doc: "스포너 설정과 상태. prefab = 공백으로 나눈 프리팹 이름(그중 무작위, 예 \"rock rock rock_big\"), everyTicks 틱마다 하나, 만들 때마다 간격이 rampPerSpawn 씩 줄되 minEveryTicks 아래로는 안 줄어듦. speedY/X Min·Max 범위의 무작위 속도 (둘 다 0 이면 프리팹 속도). t·n 은 내부 상태(지난 틱 수·만든 수)",
+  prefabFields: ["prefab"],
+};
 
 const spawner = system(
-  {
-    prefab: ref("prefab"),
-    prefabs: opt(arr(ref("prefab"))),
-    everyTicks: num(),
-    minEveryTicks: opt(num(), 1),
-    rampPerSpawn: opt(num(), 0),
-    y: opt(num()),
-    speedY: opt(pair(num())),
-    speedX: opt(pair(num())),
+  {},
+  "spawner 컴포넌트를 가진 엔티티(스포너)마다 설정대로 월드 위쪽 무작위 x 에 프리팹을 만든다. 스포너 엔티티는 씬 initial 에 둔다 (보이지 않게 size 0)",
+  (ctx) => {
+    for (const t of ctx.tables("spawner")) {
+      const prefab = fieldCol(t, "spawner.prefab") as string[];
+      const col = (f: string) => numCol(t, `spawner.${f}`)!;
+      const [every, minEvery, ramp, yMin, yMax, xMin, xMax, tick, count] = ["everyTicks", "minEveryTicks", "rampPerSpawn", "speedYMin", "speedYMax", "speedXMin", "speedXMax", "t", "n"].map(col);
+      for (let r = 0; r < t.ids.length; r++) {
+        tick[r] += 1;
+        if (tick[r] < Math.max(minEvery[r], every[r] - count[r] * ramp[r])) continue;
+        tick[r] = 0;
+        count[r] += 1;
+        const names = prefab[r].split(/\s+/).filter(Boolean);
+        const name = names.length > 1 ? names[ctx.rng.int(0, names.length - 1)] : names[0];
+        const w = resolvePrefab(ctx.def, name)?.size?.x ?? 16;
+        // 난수 순서: x → speedY → speedX
+        const x = ctx.rng.range(w / 2, ctx.def.world.width - w / 2);
+        const vy = yMin[r] || yMax[r] ? ctx.rng.range(yMin[r], yMax[r]) : undefined;
+        const vx = xMin[r] || xMax[r] ? ctx.rng.range(xMin[r], xMax[r]) : undefined;
+        ctx.spawn(name, { pos: { x, y: -w }, vel: { ...(vx !== undefined ? { x: vx } : {}), ...(vy !== undefined ? { y: vy } : {}) } });
+      }
+    }
   },
-  "상단 랜덤 x에 주기적 스폰(prefabs 가 있으면 그중 랜덤), 스폰할 때마다 간격이 rampPerSpawn 씩 줄어듦",
-  (ctx, p) => {
-    const key = `__spawn_${p.prefab}`;
-    const vars = ctx.state.vars;
-    vars[key + "_t"] = (vars[key + "_t"] ?? 0) + 1;
-    const interval = Math.max(p.minEveryTicks, p.everyTicks - (vars[key + "_n"] ?? 0) * p.rampPerSpawn);
-    if (vars[key + "_t"] < interval) return;
-    vars[key + "_t"] = 0;
-    vars[key + "_n"] = (vars[key + "_n"] ?? 0) + 1;
-    const name = p.prefabs?.length ? p.prefabs[ctx.rng.int(0, p.prefabs.length - 1)] : p.prefab;
-    const w = resolvePrefab(ctx.def, name)?.size?.x ?? 16;
-    // 난수 순서: x → speedY → speedX (리플레이 호환)
-    const x = ctx.rng.range(w / 2, ctx.def.world.width - w / 2);
-    const vy = p.speedY ? ctx.rng.range(p.speedY[0], p.speedY[1]) : undefined;
-    const vx = p.speedX ? ctx.rng.range(p.speedX[0], p.speedX[1]) : undefined;
-    ctx.spawn(name, { pos: { x, y: p.y ?? -w }, vel: { ...(vx !== undefined ? { x: vx } : {}), ...(vy !== undefined ? { y: vy } : {}) } });
-  },
+  { components: { spawner: SPAWNER } },
 );
 
 export const systems: SystemRegistry = { spawner };

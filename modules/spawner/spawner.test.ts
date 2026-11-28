@@ -1,6 +1,7 @@
-// spawner 모듈 테스트: everyTicks 마다 위쪽에 스폰, rampPerSpawn 만큼 간격이 줄고 minEveryTicks 아래로는 안 준다.
+// spawner 모듈 테스트: 스포너 엔티티마다 everyTicks 마다 위쪽에 스폰, rampPerSpawn 만큼 간격이 줄고 minEveryTicks 아래로는 안 준다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { has, withSystemComponents } from "../../engine/sim/components.ts";
 import { entities } from "../../engine/sim/ecs.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import type { GameDef, State } from "../../engine/sim/types.ts";
@@ -9,7 +10,7 @@ import { createState, step } from "../../engine/sim/world.ts";
 import { systems as mod } from "./index.ts";
 
 const systems = { ...builtinSystems, ...mod };
-const def: GameDef = {
+const raw = (spawners: Record<string, unknown>[]): GameDef => ({
   id: "t",
   title: "t",
   description: "t",
@@ -19,10 +20,16 @@ const def: GameDef = {
   actions: {},
   vars: {},
   components: { rock: {} },
-  prefabs: { rock: { components: { rock: {} }, size: { x: 10, y: 10 } } },
-  initial: [],
-  systems: [{ use: "spawner", with: { prefab: "rock", everyTicks: 4, rampPerSpawn: 1, minEveryTicks: 2, speedY: [5, 5] } }],
-};
+  prefabs: {
+    rock: { components: { rock: {} }, size: { x: 10, y: 10 } },
+    ...Object.fromEntries(spawners.map((c, i) => [`sp${i}`, { components: { spawner: c }, size: { x: 0, y: 0 } }])),
+  },
+  initial: spawners.map((_, i) => ({ prefab: `sp${i}`, pos: { x: 0, y: 0 } })),
+  systems: [{ use: "spawner" }],
+});
+const build = (spawners: Record<string, unknown>[]) => withSystemComponents(raw(spawners), systems).def;
+const def = build([{ prefab: "rock", everyTicks: 4, rampPerSpawn: 1, minEveryTicks: 2, speedYMin: 5, speedYMax: 5 }]);
+const rocks = (s: State) => entities(s).filter((e) => has(e, "rock"));
 
 test("spawner: 정의가 유효하다", () => assert.deepEqual(validateDef(def, systems), []));
 
@@ -30,14 +37,27 @@ test("spawner: 간격 4 → 3 → 2 → 2 틱, 월드 위쪽 안의 x 에 speedY
   let s: State = createState(def, 7);
   const at: number[] = [];
   for (let t = 1; t <= 12; t++) {
-    const before = entities(s).length;
+    const before = rocks(s).length;
     s = step(def, systems, s, []);
-    if (entities(s).length > before) at.push(t);
+    if (rocks(s).length > before) at.push(t);
   }
   assert.deepEqual(at, [4, 7, 9, 11]);
-  for (const e of entities(s)) {
+  for (const e of rocks(s)) {
     assert.ok(e.pos.x >= 5 && e.pos.x <= 195, `x=${e.pos.x}`);
     assert.equal(e.pos.y, -10);
     assert.equal(e.vel.y, 5);
   }
+});
+
+test("spawner: 같은 프리팹을 쓰는 스포너 둘은 상태를 따로 갖는다", () => {
+  const d = build([{ prefab: "rock", everyTicks: 3 }, { prefab: "rock", everyTicks: 5 }]);
+  let s: State = createState(d, 1);
+  for (let t = 0; t < 15; t++) s = step(d, systems, s, []);
+  assert.equal(rocks(s).length, 5 + 3, "3틱마다 5개 + 5틱마다 3개");
+});
+
+test("spawner: prefab 목록의 이름이 없거나 비면 검증기가 거부한다", () => {
+  const errs = validateDef(build([{ prefab: "rock rok", everyTicks: 3 }, { everyTicks: 3 }]), systems).join("\n");
+  assert.match(errs, /prefabs\.sp0\.components\.spawner\.prefab: 없는 프리팹 "rok"/);
+  assert.match(errs, /prefabs\.sp1\.components\.spawner\.prefab: 프리팹 이름이 하나 이상 필요/);
 });
