@@ -3,6 +3,5 @@
   "components": {"lantern":{}},
   "collider": {"w":24,"h":40},
   "sprite": "lantern",
-  "spriteScale": 3,
   "z": 1
 }
