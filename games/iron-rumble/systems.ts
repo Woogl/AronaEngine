@@ -169,13 +169,14 @@ const rules = system(
  */
 const crouch = system(
   { tag: ref("component"), downAction: ref("action"), duckHeight: num() },
-  "땅에서 downAction 을 누르는 동안 가로 속도 0·충돌 높이 duckHeight (발 위치 그대로), 떼면 원래 높이. inputMove 뒤에 둔다",
+  "땅에서 downAction 을 누르는 동안 가로 속도 0·충돌 높이 duckHeight (발 위치 그대로), 떼면 원래 높이. 숙인 동안 crouch.on=1. inputMove 뒤에 둔다",
   (ctx, p) => {
     const down = ctx.input.has(p.downAction);
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
       const full = numCol(t, F.crouch.h);
-      if (!full) continue;
+      const on = numCol(t, F.crouch.on);
+      if (!full || !on) continue;
       for (let r = 0; r < t.ids.length; r++) {
         if (full[r] === 0) full[r] = c.h[r]; // 처음 볼 때 원래 높이를 기억한다
         const want = down && c.onGround[r] ? p.duckHeight : full[r];
@@ -183,7 +184,8 @@ const crouch = system(
           c.y[r] += (c.h[r] - want) / 2; // 발(아래쪽)은 그대로
           c.h[r] = want;
         }
-        if (down && c.onGround[r]) c.vx[r] = 0;
+        on[r] = down && c.onGround[r] ? 1 : 0; // 숙인 동안 1 (shoot upSkipIf 가 위로 겨누기를 막는다)
+        if (on[r]) c.vx[r] = 0;
       }
     }
   },

@@ -137,3 +137,12 @@ test("diagonalUp: 위와 옆을 함께 누르면 바라보는 쪽 위 45°, 위�
   assert.equal(u.vel.x, 0);
   assert.equal(u.vel.y, -100);
 });
+
+test("upSkipIf: 그 필드가 0 보다 크면 upAction 을 눌러도 위로 겨누지 않는다", () => {
+  const def = world([{ use: "shoot", with: { ...base, everyTicks: 4, action: "fire", aim: "facing", upAction: "up", upSkipIf: "power.ticks" } }]);
+  def.prefabs.gun.components = { gun: {}, power: { ticks: 5 } };
+  assert.deepEqual(validateDef(def, systems), []);
+  const [b] = bullets(run(def, [["fire", "up"]]));
+  assert.equal(b.vel.y, 0);
+  assert.equal(b.vel.x, -100);
+});

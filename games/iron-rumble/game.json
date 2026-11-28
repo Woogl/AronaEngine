@@ -136,7 +136,7 @@
     "grenade": {},
     "explosion": {},
     "kick": {"ticks":0},
-    "crouch": {"h":0}
+    "crouch": {"h":0,"on":0}
   },
   "initial": [],
   "tilemap": {
@@ -183,7 +183,8 @@
         "spread": 0,
         "onlyIf": "gun.ammo",
         "fireEvent": "burst",
-        "diagonalUp": true
+        "diagonalUp": true,
+        "upSkipIf": "crouch.on"
       }
     },
     {
@@ -200,7 +201,8 @@
         "skipIf": "gun.ammo",
         "fireEvent": "fire",
         "trigger": "press",
-        "diagonalUp": true
+        "diagonalUp": true,
+        "upSkipIf": "crouch.on"
       }
     },
     {"use":"spawner"},

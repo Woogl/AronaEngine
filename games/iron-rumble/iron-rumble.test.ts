@@ -127,3 +127,10 @@ test("대각선 사격: ↑ 와 → 를 함께 누르고 쏘면 오른쪽 위 45
   const shots = entities(r.final).filter((e) => has(e, C.shot));
   assert.ok(shots.length > 0 && shots.every((b) => b.vel.x > 0 && Math.abs(b.vel.x + b.vel.y) < 1e-6), "모두 오른쪽 위 45°");
 });
+
+test("숙인 채 ↑ 를 눌러도 위로 쏘지 않고 앞으로 낮게 쏜다", () => {
+  // 출격 직후 떨어지는 동안은 숙일 수 없으니 착지해 숙인 뒤(30틱)부터, 첫 적 수류탄이 오기 전(50틱)까지 쏜다
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 52, policy: (s) => (s.scene !== "mission" ? ["jump"] : s.tick > 30 && s.tick % 2 ? ["down", "up", "fire"] : ["down", "up"]) });
+  const shots = entities(r.final).filter((e) => has(e, C.shot));
+  assert.ok(shots.length > 0 && shots.every((b) => b.vel.y === 0 && b.vel.x !== 0), "모두 수평");
+});
