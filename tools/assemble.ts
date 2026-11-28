@@ -13,10 +13,13 @@ import type { Report } from "../engine/sim/params.ts";
 import { allSystems } from "./modules.ts";
 import { FIXED_EVENTS } from "../engine/sim/validate.ts";
 import { formatJson } from "./format.ts";
+import { tiledToTilemap } from "./tiled.ts";
 
 /** 파일 하나씩으로 나눌 수 있는 game.json 의 맵 항목 (폴더 이름 = 항목 이름) */
 export const PART_DIRS = ["components", "prefabs", "scenes", "sprites", "animations", "sounds", "music", "particles"] as const;
 export const GEN_FILE = "game.gen.json";
+/** Tiled 맵 폴더: "tilemap": { "tiled": "<이름>" } 이 maps/<이름>.json (Tiled JSON) 을 가리킨다 (tools/tiled.ts 가 타일맵으로 바꾼다) */
+export const MAPS_DIR = "maps";
 /** 이름 상수 (생성물). 게임 코드가 문자열 대신 C.player·F.health.hp·V.lives·E.hit 로 써서 오타·이름 바꾸기를 타입 오류로 잡는다 */
 export const COMPONENTS_FILE = "components.gen.ts";
 export const PART_NAME = /^[a-z0-9_]+$/; // 소문자 snake_case (docs/rules/naming.md, 대소문자만 다른 파일이 OS 마다 다르게 동작하지 않게)
@@ -66,11 +69,42 @@ export function assembleGame(dir: string): { def: Record<string, unknown>; error
     }
     if (own !== undefined || Object.keys(merged).length) def[part] = merged; // 빈 폴더는 항목을 만들지 않는다
   }
+  resolveTiled(dir, def, errors);
   def.prefabs ??= {};
   // 쓰는 시스템(모듈 포함)의 전용 컴포넌트를 넣는다 (예: jump 의 jumper)
   const sc = withSystemComponents(def as unknown as GameDef, allSystems);
   for (const e of sc.errors) errors.push(`${dir}/game.json: ${e}`);
   return { def: sc.def as unknown as Record<string, unknown>, errors };
+}
+
+/** game.json·씬의 "tilemap": { "tiled": "<이름>" } 을 maps/<이름>.json 을 바꾼 타일맵으로 바꿔 넣는다 */
+function resolveTiled(dir: string, def: Record<string, unknown>, errors: string[]) {
+  const holders: [string, Record<string, unknown>][] = [["game.json", def]];
+  for (const [name, sc] of Object.entries(record(def.scenes))) holders.push([`scenes.${name}`, record(sc)]);
+  for (const [where, holder] of holders) {
+    const tm = record(holder.tilemap);
+    if (!Object.hasOwn(tm, "tiled")) continue;
+    const name = tm.tiled;
+    if (typeof name !== "string" || !PART_NAME.test(name) || Object.keys(tm).length !== 1) {
+      errors.push(`${dir}/game.json: ${where}.tilemap.tiled 는 ${MAPS_DIR}/<이름>.json 의 이름 하나만 쓴다 (예: "tilemap": {"tiled": "stage3"})`);
+      continue;
+    }
+    const path = `${dir}/${MAPS_DIR}/${name}.json`;
+    if (!existsSync(path)) {
+      errors.push(`${dir}/game.json: ${where}.tilemap.tiled "${name}": ${path} 가 없다`);
+      continue;
+    }
+    let raw: unknown;
+    try {
+      raw = readJson(path);
+    } catch (e) {
+      errors.push(`${path}: JSON 파싱 실패 (${(e as Error).message})`);
+      continue;
+    }
+    const r = tiledToTilemap(raw);
+    for (const e of r.errors) errors.push(`${path}: ${e}`);
+    if (r.tilemap) holder.tilemap = r.tilemap;
+  }
 }
 
 export const gameDirs = (root = "games") =>

@@ -71,3 +71,15 @@ test("항목 폴더(prefabs/ 등)와 game.gen.json 은 허용, 안에는 <이름
     rmSync(root, { recursive: true });
   }
 });
+
+test("Tiled 맵 폴더 maps/ 는 허용, 안에는 <이름>.json 만 (.tmx·.tsx 는 안 된다)", () => {
+  const root = fixture({ ...ok("demo"), "demo/maps/stage3.json": "{}", "demo/maps/stage3.tmx": "", "demo/maps/Bad.json": "{}" });
+  try {
+    assert.deepEqual(checkLayout(root).sort(), [
+      `${root}/demo/maps/Bad.json: maps/ 에는 <이름>.json 파일만 둔다 (이름은 소문자·숫자·_)`.replaceAll("\\", "/"),
+      `${root}/demo/maps/stage3.tmx: maps/ 에는 <이름>.json 파일만 둔다 (이름은 소문자·숫자·_)`.replaceAll("\\", "/"),
+    ].map((e) => e.replace(root.replaceAll("\\", "/"), root)).sort());
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

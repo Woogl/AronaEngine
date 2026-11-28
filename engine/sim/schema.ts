@@ -28,7 +28,7 @@ const backdrop = obj({
   stars: obj({ count: num, colors: arr(str), speed: num, size: num }, ["count", "colors"]),
 });
 const initial = arr(obj({ prefab: str, pos: vec, vel: { ...vec, description: "프리팹 vel 을 덮어씀" }, facing: { enum: [-1, 1], description: "프리팹 facing 을 덮어씀" } }, ["prefab", "pos"]));
-const tilemap = obj(
+const tilemapRows = obj(
   {
     tileSize: num,
     legend: map(obj({ solid: bool, slope: { enum: ["up", "down"], description: "45° 경사: up 은 오른쪽으로 갈수록 올라감, down 은 내려감" }, platform: { type: "boolean", description: "위에서만 밟히는 타일: 아래·옆에서는 통과, 위에서 내려오면 윗면에 착지 (moveAndCollide 의 platforms 발판과 같은 규칙)" }, hazard: bool, color: str, sprite: str, prefab: str, tags: { ...arr(str), description: "게임 규칙이 tileAt 으로 읽는 표시 (엔진은 안 씀)" } })),
@@ -36,6 +36,8 @@ const tilemap = obj(
   },
   ["tileSize", "legend", "rows"],
 );
+// Tiled 맵: npm run assemble 이 games/<id>/maps/<이름>.json 을 위 꼴로 바꿔 넣는다 (game.gen.json 에는 늘 rows 꼴)
+const tilemap = { oneOf: [tilemapRows, obj({ tiled: { ...str, description: "maps/<이름>.json (Tiled JSON 맵) 의 이름" } }, ["tiled"])] };
 // 시스템의 with 는 시스템 정의(params.ts)에서 스키마를 만든다 (에디터 자동완성용, 타입과 같은 원천)
 const systemsSchema = (registry: SystemRegistry) => arr({
   ...obj({ use: { ...str, description: "시스템 이름 (schema/systems.md)" }, with: { type: "object" } }, ["use"]),
