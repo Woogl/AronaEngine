@@ -131,7 +131,7 @@
     {"use":"overlap","with":{"a":"player","b":"bullet","event":"hit"}},
     {"use":"hurt","with":{"on":"hit","invulnTicks":120,"event":"hurt"}},
     {"use":"rules","with":{"strikeDamage":1,"strikeScore":10,"hitLives":1,"winDamage":400}},
-    {"use":"bossPhase","with":{"tag":"boss","var":"damage","phase2":120,"phase3":260}},
+    {"use":"phases","with":{"tag":"boss","var":"damage","states":["phase1","phase2","phase3"],"at":[120,260]}},
     {"use":"countdown","with":{"field":"blink.ticks"}}
   ],
   "particles": {
