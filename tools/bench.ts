@@ -8,20 +8,20 @@ import { createState, step } from "../engine/world.ts";
 import type { GameDef } from "../engine/types.ts";
 
 export function benchDef(n: number): GameDef {
-  const W = 2000, H = 2000;
+  const width = 2000, height = 2000;
   const enemies = 50;
-  const initial: GameDef["initial"] = [{ prefab: "player", pos: { x: W / 2, y: H - 40 } }];
+  const initial: GameDef["initial"] = [{ prefab: "player", pos: { x: width / 2, y: height - 40 } }];
   // 결정론적 배치 (난수 대신 간단한 해시)
   const h = (i: number, k: number) => (((i * 2654435761 + k * 40503) >>> 0) % 100000) / 100000;
-  for (let i = 0; i < enemies; i++) initial.push({ prefab: "enemy", pos: { x: h(i, 1) * W, y: h(i, 2) * H * 0.3 } });
-  for (let i = 0; i < n; i++) initial.push({ prefab: "bullet", pos: { x: h(i, 3) * W, y: h(i, 4) * H } });
+  for (let i = 0; i < enemies; i++) initial.push({ prefab: "enemy", pos: { x: h(i, 1) * width, y: h(i, 2) * height * 0.3 } });
+  for (let i = 0; i < n; i++) initial.push({ prefab: "bullet", pos: { x: h(i, 3) * width, y: h(i, 4) * height } });
   return {
     id: "bench",
     title: "bench",
     description: "bench",
     thumbnail: {},
     tickRate: 60,
-    world: { width: W, height: H, background: "#000" },
+    world: { width, height, background: "#000" },
     actions: {},
     vars: { hits: 0 },
     components: { player: {}, enemy: {}, bullet: {}, hp: { v: 1000000 } },
