@@ -60,8 +60,10 @@ export const quester: Policy = (s, def) => {
     } else if (key) {
       const [kx, ky] = at(key);
       if (blocked.has(`${kx},${ky + 1}`)) {
-        if (is(kx + 1, ky + 1)) return ["left"]; // 열쇠 아래를 막은 상자를 왼쪽으로 민다
-        goal = [kx + 1, ky + 1];
+        // 열쇠 아래를 막은 상자를 비어 있는 옆으로 민다 (오른쪽이 비었으면 왼쪽에 서서 오른쪽으로)
+        const [side, push]: [number, string] = blocked.has(`${kx + 1},${ky + 1}`) || tileAt(def, kx + 1, ky + 1).solid ? [1, "left"] : [-1, "right"];
+        if (is(kx + side, ky + 1)) return [push];
+        goal = [kx + side, ky + 1];
       } else goal = [kx, ky];
     }
   }

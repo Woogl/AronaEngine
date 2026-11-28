@@ -128,14 +128,14 @@ test("저장: 언어와 소리는 저장되어 다음 판의 시작값이 된다
 const crates = (s: State) => entities(s).filter((e) => has(e, C.crate)).map((e) => [Math.floor(e.pos.x / CELL), Math.floor(e.pos.y / CELL)]);
 
 test("상자: 걸어 들어가면 한 칸 밀리고, 너머에 상자·벽이 있으면 밀리지 않는다", () => {
-  assert.deepEqual(crates(play().state), [[11, 9], [13, 9]]);
-  // 시작 칸(10,8)에서 아래로 한 칸(10,9), 오른쪽으로 민다
-  const one = play().hold("down", 8).tap("right").wait(10);
-  assert.deepEqual(crates(one.state), [[12, 9], [13, 9]]);
-  assert.deepEqual(cellOf(one.state), [11, 9], "민 자리로 들어간다");
+  assert.deepEqual(crates(play().state), [[5, 2], [7, 2]]);
+  // 시작 칸(10,8)에서 왼쪽 6칸(4,8), 위로 6칸(4,2), 오른쪽으로 민다
+  const one = play().hold("left", 48).hold("up", 48).tap("right").wait(10);
+  assert.deepEqual(crates(one.state), [[6, 2], [7, 2]]);
+  assert.deepEqual(cellOf(one.state), [5, 2], "민 자리로 들어간다");
   const stuck = one.hold("right", 30).state;
-  assert.deepEqual(crates(stuck), [[12, 9], [13, 9]], "상자는 상자를 밀지 못한다");
-  assert.deepEqual(cellOf(stuck), [11, 9]);
+  assert.deepEqual(crates(stuck), [[6, 2], [7, 2]], "상자는 상자를 밀지 못한다");
+  assert.deepEqual(cellOf(stuck), [5, 2]);
 });
 
 test("열쇠 문: 열쇠 없이는 막히고, 퀘스트 봇은 상자를 밀어 열쇠를 줍고 문을 연다", () => {
@@ -153,8 +153,8 @@ test("가방: 가진 물건만 버튼으로 놓고, 고른 물건의 설명을 �
   const empty = play().tap("bag").wait(1).state;
   assert.equal(empty.scene, "bag");
   assert.equal(entities(empty).find((e) => has(e, C.bag_text))!.components.label.text, "{@bagEmpty}");
-  // 상자를 밀고 열쇠를 줍는다: 위로 2칸(10,6), 오른쪽 6칸(16,6), 아래로 3칸(16,9), 왼쪽 3칸(마지막은 상자를 밀며 13,9), 위로 열쇠(13,8)
-  const got = play().hold("up", 16).hold("right", 48).hold("down", 24).hold("left", 24).hold("up", 10).wait(4);
+  // 상자를 밀고 열쇠를 줍는다: 왼쪽 4칸(6,8), 위로 6칸(6,2), 오른쪽(상자를 밀며 7,2), 위로 열쇠(7,1)
+  const got = play().hold("left", 32).hold("up", 48).hold("right", 8).hold("up", 10).wait(4);
   assert.equal(vars(got.state)[V.key], 1);
   const s = got.fork().tap("bag").wait(2).state;
   assert.equal(s.scene, "bag");
