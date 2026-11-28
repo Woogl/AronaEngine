@@ -66,6 +66,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         const at = `sprites.${name}.shapes[${i}]`;
         need([s.line, s.circle, s.poly].filter((v) => v !== undefined).length === 1, `${at}: line·circle·poly 중 하나만`);
         if (s.poly) need(s.poly.length >= 6 && s.poly.length % 2 === 0 && s.width === undefined && s.closed === undefined, `${at}.poly: [x1,y1,x2,y2,...] 점 3개 이상 (채우기라 width·closed 없음)`);
+        if (s.poly) need(!touches(s.poly), `${at}.poly: 이어지지 않은 두 점이 같은 자리 (한 점에서 맞닿은 모양은 다각형 두 개로 나눈다)`);
         need(s.color2 === undefined || s.poly !== undefined, `${at}.color2: poly 와 함께만 (그라데이션 아래 색)`);
         if (s.line) need(s.line.length >= (s.closed ? 6 : 4) && s.line.length % 2 === 0, `${at}.line: [x1,y1,x2,y2,...] 점 2개 이상 (closed 는 3개 이상)`);
         if (s.circle) need(s.circle.length === 3 && s.circle[2] > 0, `${at}.circle: [cx,cy,r] (r 양수)`);
@@ -478,4 +479,13 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
   for (const k of ["sfx", "fx", "shake"] as const) check(k, keys(def[k]), "word");
   check("post.ripple", keys(def.post?.ripple), "word");
   return errs;
+}
+
+/** 다각형에서 이어지지 않은 두 점이 같은 자리인가 (이어서 겹친 점은 하나로 친다) */
+function touches(p: number[]): boolean {
+  const n = p.length / 2, same = (i: number, j: number) => p[i * 2] === p[j * 2] && p[i * 2 + 1] === p[j * 2 + 1];
+  const ring: number[] = [];
+  for (let i = 0; i < n; i++) if (ring.length === 0 || !same(ring[ring.length - 1], i)) ring.push(i);
+  while (ring.length > 1 && same(ring[0], ring[ring.length - 1])) ring.pop();
+  return ring.some((a, i) => ring.some((b, j) => j > i && same(a, b)));
 }

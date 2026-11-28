@@ -102,7 +102,7 @@ test("검증: 벡터 그림은 size+shapes, 모양마다 line 또는 circle 하�
   const d = base();
   d.sprites!.v = { size: { x: 8, y: 8 }, shapes: [{ line: [0, 0, 1], color: "#fff" }, { line: [0, 0, 1, 1], circle: [1, 1, 1], color: "#fff" }, { circle: [1, 1, 0], color: "#fff" }] };
   d.sprites!.w = { size: { x: 0, y: 8 }, shapes: [] };
-  d.sprites!.p = { size: { x: 8, y: 8 }, shapes: [{ poly: [0, 0, 8, 0], color: "#fff" }, { poly: [0, 0, 8, 0, 8, 8], color: "#fff", width: 2 }, { line: [0, 0, 8, 8], color: "#fff", color2: "#000" }, { poly: [0, 0, 8, 0, 8, 8], color: "#fff", color2: "#000" }] };
+  d.sprites!.p = { size: { x: 8, y: 8 }, shapes: [{ poly: [0, 0, 8, 0], color: "#fff" }, { poly: [0, 0, 8, 0, 8, 8], color: "#fff", width: 2 }, { line: [0, 0, 8, 8], color: "#fff", color2: "#000" }, { poly: [0, 0, 8, 0, 8, 8], color: "#fff", color2: "#000" }, { poly: [0, 0, 8, 0, 4, 4, 8, 8, 0, 8, 4, 4], color: "#fff" }, { poly: [0, 0, 0, 0, 8, 0, 8, 8, 0, 0], color: "#fff" }] };
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /shapes\[0\]\.line: \[x1,y1,x2,y2,...\] 점 2개 이상/);
   assert.match(errs, /shapes\[1\]: line·circle·poly 중 하나만/);
@@ -111,6 +111,8 @@ test("검증: 벡터 그림은 size+shapes, 모양마다 line 또는 circle 하�
   assert.match(errs, /sprites\.p\.shapes\[0\]\.poly: \[x1,y1,x2,y2,...\] 점 3개 이상/);
   assert.match(errs, /sprites\.p\.shapes\[1\]\.poly: .*width·closed 없음/);
   assert.match(errs, /sprites\.p\.shapes\[2\]\.color2: poly 와 함께만/);
+  assert.match(errs, /sprites\.p\.shapes\[4\]\.poly: 이어지지 않은 두 점이 같은 자리/);
+  assert.doesNotMatch(errs, /sprites\.p\.shapes\[5\]/, "이어서 겹친 점(처음·끝 포함)은 괜찮다");
   assert.doesNotMatch(errs, /sprites\.p\.shapes\[3\]/);
 });
 
