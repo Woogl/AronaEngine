@@ -1,28 +1,14 @@
-// Barrage 전용 시스템: 자동 사격·보스 좌우 흔들기·게임 규칙(보스 피해·피격). 수치는 전부 game.json 파라미터.
+// Barrage 전용 시스템: 보스 좌우 흔들기·게임 규칙(보스 피해·피격). 수치는 전부 game.json 파라미터.
 import { core } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
 import { num, opt, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as controlVelocity from "../../modules/control-velocity/index.ts";
 import * as followPointer from "../../modules/follow-pointer/index.ts";
-import * as bulletPattern from "../../modules/bullet-pattern/index.ts";
+import * as shoot from "../../modules/shoot/index.ts";
 import * as hurt from "../../modules/hurt/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, V } from "./components.gen.ts";
-
-/** 플레이어 자동 사격: every 틱마다 tag 엔티티 위치에서 위로 */
-const autoFire = system(
-  { tag: ref("component"), shot: ref("prefab"), every: num(), speed: num(), gap: opt(num(), 0) },
-  "tag 엔티티가 every 틱마다 shot 을 위로 speed 로 발사 (gap 이 있으면 좌우 두 발, 간격 gap)",
-  (ctx, p) => {
-    if (ctx.state.tick % p.every !== 0) return;
-    for (const { t, row } of ctx.rows(p.tag)) {
-      const c = core(t);
-      const xs = p.gap ? [c.x[row] - p.gap / 2, c.x[row] + p.gap / 2] : [c.x[row]];
-      for (const x of xs) ctx.spawn(p.shot, { pos: { x, y: c.y[row] - c.h[row] }, vel: { x: 0, y: -p.speed } });
-    }
-  },
-);
 
 /** 보스 좌우 흔들기: x = 월드 가운데 + amplitude·sin(2π·tick/period) */
 const sway = system({ tag: ref("component"), amplitude: num(), period: num() }, "tag 엔티티를 월드 가운데 기준 좌우로 amplitude 만큼 period 틱 주기로 흔든다", (ctx, p) => {
@@ -60,4 +46,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...controlVelocity.systems, ...followPointer.systems, ...bulletPattern.systems, ...hurt.systems, autoFire, sway, rules };
+export const systems: SystemRegistry = { ...builtinSystems, ...controlVelocity.systems, ...followPointer.systems, ...shoot.systems, ...hurt.systems, sway, rules };

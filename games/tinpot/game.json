@@ -79,7 +79,7 @@
     "heavy": {},
     "medkit": {},
     "health": {"hp":1},
-    "gun": {"cool":0,"power":0},
+    "gun": {"power":0},
     "life": {"ticks":0}
   },
   "initial": [],
@@ -117,17 +117,34 @@
       "with": {"tag":"player","speed":170,"jump":560,"accel":1500,"decel":2200,"jumpCut":0.45,"jumpEvent":"jump"}
     },
     {
-      "use": "gunFire",
+      "use": "shoot",
       "with": {
         "tag": "player",
         "shot": "shot",
-        "action": "fire",
-        "aimUp": "up",
         "speed": 520,
-        "every": 10,
-        "heavyEvery": 6,
-        "heavySpread": 12,
+        "action": "fire",
+        "aim": "facing",
+        "upAction": "up",
         "muzzle": 14,
+        "every": 6,
+        "count": 3,
+        "spread": 24,
+        "onlyIf": "gun.power",
+        "fireEvent": "fire"
+      }
+    },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "player",
+        "shot": "shot",
+        "speed": 520,
+        "action": "fire",
+        "aim": "facing",
+        "upAction": "up",
+        "muzzle": 14,
+        "every": 10,
+        "skipIf": "gun.power",
         "fireEvent": "fire"
       }
     },
@@ -135,10 +152,10 @@
     {"use":"patrol","with":{"tag":"walker","speed":40}},
     {"use":"patrol","with":{"tag":"boss","speed":34}},
     {
-      "use": "bulletPattern",
+      "use": "shoot",
       "with": {
-        "emitter": "gunner",
-        "bullet": "bullet",
+        "tag": "gunner",
+        "shot": "bullet",
         "count": 1,
         "every": 100,
         "speed": 150,
@@ -149,10 +166,10 @@
       }
     },
     {
-      "use": "bulletPattern",
+      "use": "shoot",
       "with": {
-        "emitter": "turret",
-        "bullet": "bullet",
+        "tag": "turret",
+        "shot": "bullet",
         "count": 3,
         "every": 120,
         "speed": 140,
@@ -162,10 +179,10 @@
       }
     },
     {
-      "use": "bulletPattern",
+      "use": "shoot",
       "with": {
-        "emitter": "boss",
-        "bullet": "bullet_big",
+        "tag": "boss",
+        "shot": "bullet_big",
         "count": 3,
         "every": 70,
         "speed": 170,
@@ -177,10 +194,10 @@
       }
     },
     {
-      "use": "bulletPattern",
+      "use": "shoot",
       "with": {
-        "emitter": "boss",
-        "bullet": "bullet",
+        "tag": "boss",
+        "shot": "bullet",
         "count": 10,
         "every": 55,
         "speed": 110,
@@ -188,14 +205,15 @@
         "aimAt": "player",
         "reach": 440,
         "whenVar": "bossDmg",
-        "range": [15,50]
+        "range": [15,50],
+        "spread": 360
       }
     },
     {
-      "use": "bulletPattern",
+      "use": "shoot",
       "with": {
-        "emitter": "boss",
-        "bullet": "bullet_big",
+        "tag": "boss",
+        "shot": "bullet_big",
         "count": 5,
         "every": 60,
         "speed": 200,
@@ -242,7 +260,6 @@
     },
     {"use":"countdown","with":{"tag":"player","field":"blink.ticks"}},
     {"use":"countdown","with":{"tag":"enemy","field":"blink.ticks"}},
-    {"use":"countdown","with":{"tag":"player","field":"gun.cool"}},
     {"use":"countdown","with":{"tag":"player","field":"gun.power"}},
     {"use":"countdown","with":{"tag":"life","field":"life.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"bullet","margin":16}},

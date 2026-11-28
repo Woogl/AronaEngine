@@ -63,26 +63,30 @@
     {"use":"controlVelocity","with":{"tag":"player","speed":240}},
     {"use":"followPointer","with":{"tag":"player","speed":300,"action":"steer"}},
     {"use":"sway","with":{"tag":"boss","amplitude":150,"period":420}},
-    {"use":"autoFire","with":{"tag":"player","shot":"shot","every":6,"speed":720,"gap":12}},
     {
-      "use": "bulletPattern",
+      "use": "shoot",
+      "with": {"tag":"player","shot":"shot","speed":720,"every":6,"aim":"up","count":2,"gap":12,"muzzle":6}
+    },
+    {
+      "use": "shoot",
       "with": {
-        "emitter": "boss",
-        "bullet": "bullet",
+        "tag": "boss",
+        "shot": "bullet",
         "count": 14,
         "every": 24,
         "speed": 130,
         "turn": 9,
         "jitter": 10,
         "whenVar": "damage",
-        "range": [0,400]
+        "range": [0,400],
+        "spread": 360
       }
     },
     {
-      "use": "bulletPattern",
+      "use": "shoot",
       "with": {
-        "emitter": "boss",
-        "bullet": "bullet_gold",
+        "tag": "boss",
+        "shot": "bullet_gold",
         "count": 5,
         "every": 50,
         "speed": 190,
@@ -94,42 +98,45 @@
       }
     },
     {
-      "use": "bulletPattern",
+      "use": "shoot",
       "with": {
-        "emitter": "boss",
-        "bullet": "bullet_blue",
+        "tag": "boss",
+        "shot": "bullet_blue",
         "count": 6,
         "every": 3,
         "speed": 60,
         "turn": 5,
         "whenVar": "damage",
-        "range": [120,400]
+        "range": [120,400],
+        "spread": 360
       }
     },
     {
-      "use": "bulletPattern",
+      "use": "shoot",
       "with": {
-        "emitter": "boss",
-        "bullet": "bullet_blue",
+        "tag": "boss",
+        "shot": "bullet_blue",
         "count": 6,
         "every": 3,
         "speed": 60,
         "turn": -5,
         "whenVar": "damage",
-        "range": [260,400]
+        "range": [260,400],
+        "spread": 360
       }
     },
     {
-      "use": "bulletPattern",
+      "use": "shoot",
       "with": {
-        "emitter": "boss",
-        "bullet": "bullet",
+        "tag": "boss",
+        "shot": "bullet",
         "count": 36,
         "every": 30,
         "speed": 70,
         "turn": 5,
         "whenVar": "damage",
-        "range": [260,400]
+        "range": [260,400],
+        "spread": 360
       }
     },
     {"use":"move"},
