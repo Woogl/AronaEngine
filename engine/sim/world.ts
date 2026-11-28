@@ -9,10 +9,10 @@ import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, Sy
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
 
-/** 씬이 적용된 유효 게임 정의. 시스템·렌더러·봇은 항상 이것을 본다. scenes 가 없으면 def 그대로 */
 /** 테이블이 컴포넌트를 가졌는가 (배열이면 그중 하나라도) */
 const hasAny = (t: Table, c: string | readonly string[]) => (typeof c === "string" ? t.components.includes(c) : c.some((x) => t.components.includes(x)));
 
+/** 씬이 적용된 유효 게임 정의. 시스템·렌더러·봇은 항상 이것을 본다. scenes 가 없으면 def 그대로 */
 export function sceneDef(def: GameDef, scene: string): GameDef {
   const sc = def.scenes?.[scene];
   if (!sc) return def;

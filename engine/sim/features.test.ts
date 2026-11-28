@@ -166,6 +166,8 @@ test("countdown: 필드 배열은 각 필드를 가진 모든 엔티티, tag 는
   };
   assert.deepEqual(ticks([{ use: "countdown", with: { field: ["fuse.ticks", "buff.left"] } }]), [[4, 4], [4, undefined]]);
   assert.deepEqual(ticks([{ use: "countdown", with: { field: "fuse.ticks", tag: "hero" } }]), [[5, 5], [4, undefined]]);
+  d.systems = [{ use: "countdown", with: { field: ["fuse.ticks", "buff.left"] } }, { use: "countdown", with: { field: "fuse.ticks", tag: "hero" } }];
+  assert.match(validateDef(d, systems).join("\n"), /systems\[1\]: countdown 이 fuse\.ticks 를 두 번 줄인다/);
 });
 
 test("검증: 한 엔티티를 move 와 moveAndCollide 가 둘 다 움직이면 거부한다", () => {

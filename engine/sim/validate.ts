@@ -256,12 +256,22 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         if (x.use !== "move") return;
         const moveTags = tagList(x.with?.tag);
         if (!moveTags.length) return void nd(false, `systems[${n}]: tag 없는 move 는 모든 엔티티를 움직이는데 moveAndCollide(${solidTags.join(", ")})도 있다. move 에 tag 를 준다`);
-        for (const pf of prefabs) {
+        for (const pf of scenePrefabs) {
           const comps = Object.keys(resolvePrefab(def, pf)?.components ?? {});
           if (comps.some((c) => moveTags.includes(c)) && comps.some((c) => solidTags.includes(c)))
             nd(false, `systems[${n}]: 프리팹 ${pf} 를 move 와 moveAndCollide 가 둘 다 움직인다 (한 엔티티는 둘 중 하나로만)`);
         }
       });
+    // countdown 이 같은 필드를 두 번 줄이지 않게 (tag 로 나눈 것끼리만 같은 필드를 함께 쓸 수 있다)
+    const counted = new Map<string, boolean>(); // 필드 → tag 없이 쓰였나
+    (d.systems ?? []).forEach((x, n) => {
+      if (x.use !== "countdown") return;
+      const untagged = x.with?.tag === undefined;
+      for (const f of tagList(x.with?.field)) {
+        if (counted.has(f) && (untagged || counted.get(f))) nd(false, `systems[${n}]: countdown 이 ${f} 를 두 번 줄인다 (한 번만, 엔티티마다 다르게 끝내려면 둘 다 tag 로 나눈다)`);
+        counted.set(f, untagged || (counted.get(f) ?? false));
+      }
+    });
     for (const l of listens) nd(events.has(l.name), `${l.path}: "${l.name}" 를 발생시키는 시스템이 없음 (게임 전용 시스템이 emit 한다면 emits() 로 선언)`);
     const tm = d.tilemap;
     if (tm) {
