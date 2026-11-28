@@ -52,7 +52,7 @@ export function animFrame(an: AnimDef, ms: number): number {
 
 /** 그림의 원본 크기 (px): 픽셀아트는 격자, 벡터는 size, PNG 조각은 frame */
 export function spriteSize(sp: SpriteDef): Vec {
-  if ("frame" in sp) return { x: sp.frame[2], y: sp.frame[3] };
+  if ("image" in sp) return { x: sp.frame[2], y: sp.frame[3] };
   return "shapes" in sp ? sp.size : { x: sp.pixels[0].length, y: sp.pixels.length };
 }
 

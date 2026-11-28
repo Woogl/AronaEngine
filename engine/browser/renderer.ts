@@ -27,15 +27,21 @@ async function decodeImages(def: GameDef): Promise<DecodedImages> {
   return out;
 }
 
-/** WebGPU 렌더러를 만든다. 이 브라우저에서 쓸 수 없으면 이유와 함께 renderer: null */
-export async function createRenderer(canvas: HTMLCanvasElement, def: GameDef, onLost?: (reason: string) => void): Promise<{ renderer: Renderer } | { renderer: null; reason: string }> {
+/** WebGPU 렌더러를 만든다. 이 브라우저에서 쓸 수 없으면 이유와 함께 renderer: null (cause "images" = 게임 그림을 풀지 못함, "webgpu" = WebGPU 를 못 씀) */
+export async function createRenderer(canvas: HTMLCanvasElement, def: GameDef, onLost?: (reason: string) => void): Promise<{ renderer: Renderer } | { renderer: null; reason: string; cause: "webgpu" | "images" }> {
+  let images: DecodedImages;
+  try {
+    images = await decodeImages(def);
+  } catch (e) {
+    return { renderer: null, reason: `이미지를 풀지 못했다 (images/ 의 PNG 가 깨졌는지 확인): ${String(e)}`, cause: "images" };
+  }
   try {
     // ?present=readback: 캔버스 출력이 안 되는 소프트웨어 GPU(CI 헤드리스)용. 그리기는 똑같이 WebGPU
     const present = new URLSearchParams(location.search).get("present") === "readback" ? "readback" : "canvas";
     const sprites = Object.values(def.sprites ?? {}).flatMap((sp) => ("shapes" in sp ? [] : [sp]));
-    const r = await createWebGpuRenderer(canvas, sprites, await decodeImages(def), onLost, present, def.post);
-    return r ? { renderer: r } : { renderer: null, reason: navigator.gpu ? "WebGPU 어댑터를 얻지 못했다" : "이 브라우저에 WebGPU 가 없다" };
+    const r = await createWebGpuRenderer(canvas, sprites, images, onLost, present, def.post);
+    return r ? { renderer: r } : { renderer: null, reason: navigator.gpu ? "WebGPU 어댑터를 얻지 못했다" : "이 브라우저에 WebGPU 가 없다", cause: "webgpu" };
   } catch (e) {
-    return { renderer: null, reason: `WebGPU 초기화 실패: ${String(e)}` };
+    return { renderer: null, reason: `WebGPU 초기화 실패: ${String(e)}`, cause: "webgpu" };
   }
 }

@@ -52,6 +52,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       if (ok && im) need(f[0] + f[2] <= im.width && f[1] + f[3] <= im.height, `sprites.${name}.frame: 이미지 "${sp.image}" (${im.width}×${im.height}) 밖으로 나간다`);
       continue;
     }
+    need(!("frame" in sp), `sprites.${name}.frame: image 와 함께만 쓴다`);
     if ("shapes" in sp) {
       need(!("pixels" in sp) && sp.size?.x > 0 && sp.size?.y > 0 && sp.shapes.length > 0, `sprites.${name}: 벡터 그림은 size(양수)+shapes(1개 이상), pixels 와 함께 못 씀`);
       sp.shapes.forEach((s, i) => {

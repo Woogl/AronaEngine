@@ -118,7 +118,7 @@ export type DecodedImages = Record<string, { width: number; height: number; data
 
 /** 스프라이트 아틀라스: 픽셀아트와 PNG 조각을 모두 한 텍스처에 (사이 1px 투명 여백, 가까운 픽셀 샘플링). PNG 는 조각마다 따로 복사해 옆 조각 색이 번지지 않는다 */
 export function buildAtlas(sprites: AtlasSprite[], images: DecodedImages) {
-  const size = (sp: AtlasSprite) => ("frame" in sp ? [sp.frame[2], sp.frame[3]] : [sp.pixels[0].length, sp.pixels.length]);
+  const size = (sp: AtlasSprite) => ("image" in sp ? [sp.frame[2], sp.frame[3]] : [sp.pixels[0].length, sp.pixels.length]);
   const aw = Math.max(1024, ...sprites.map((sp) => size(sp)[0] + 2)); // 넓은 그림도 한 줄에 들어가게
   const rects = new Map<AtlasSprite, [number, number, number, number]>();
   let x = 1, y = 1, rowH = 0;
@@ -133,7 +133,7 @@ export function buildAtlas(sprites: AtlasSprite[], images: DecodedImages) {
   while (ah < y + rowH + 1) ah *= 2;
   const data = new Uint8Array(aw * ah * 4);
   for (const [sp, [ax, ay, w, h]] of rects) {
-    if ("frame" in sp) {
+    if ("image" in sp) {
       const im = images[sp.image];
       if (!im) continue; // 풀지 못한 이미지는 투명하게 남긴다 (renderer.ts 가 오류를 알린다)
       const [fx, fy] = sp.frame;

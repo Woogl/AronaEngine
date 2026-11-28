@@ -125,7 +125,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
         renderer = r.renderer;
         rendererState = "webgpu";
         draw();
-      } else showNotice("unsupported", r.reason, "이 브라우저는 WebGPU 를 지원하지 않아 게임을 표시할 수 없습니다. 최신 Chrome·Edge·Safari 로 열어 주세요.");
+      } else showNotice("unsupported", r.reason, r.cause === "images" ? "게임 그림을 불러오지 못해 게임을 표시할 수 없습니다." : "이 브라우저는 WebGPU 를 지원하지 않아 게임을 표시할 수 없습니다. 최신 Chrome·Edge·Safari 로 열어 주세요.");
     });
   };
   start();

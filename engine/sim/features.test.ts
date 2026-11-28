@@ -116,12 +116,14 @@ test("검증: PNG 조각 그림은 있는 이미지의 안쪽 frame 정수 4개"
   d.sprites!.half = { image: "sheet", frame: [0.5, 0, 8, 8] };
   d.sprites!.none = { image: "nope", frame: [0, 0, 8, 8] };
   d.images.bad = { src: "http://example.com/a.png", width: 8, height: 8 };
+  d.sprites!.stray = Object.assign({ pixels: ["a"], palette: { a: "#fff" } }, { frame: [0, 0, 8, 8] }); // image 없는 frame
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /sprites\.out\.frame: 이미지 "sheet" \(32×16\) 밖으로 나간다/);
   assert.match(errs, /sprites\.zero\.frame: \[x, y, w, h\] 정수/);
   assert.match(errs, /sprites\.half\.frame: \[x, y, w, h\] 정수/);
   assert.match(errs, /sprites\.none\.image: 없는 이미지 "nope"/);
   assert.match(errs, /images\.bad: 조립이/);
+  assert.match(errs, /sprites\.stray\.frame: image 와 함께만 쓴다/);
 });
 
 test("검증: circle collider 는 w = h, spriteScale 은 양수 (extends 로 합친 값으로)", () => {
