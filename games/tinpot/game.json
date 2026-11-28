@@ -2,9 +2,9 @@
   "$schema": "../../schema/game.schema.json",
   "id": "tinpot",
   "title": "Tinpot Commando",
-  "description": "사막 고철장을 달리며 쏘고 뛰는 런앤건. 볼트봇과 포탑을 쓸어버리고(머리를 밟아도 된다) 끝에서 기다리는 보행 전차 기어헐크의 탄막을 뛰어넘어 부숴라. H 상자는 기관총(탄약 150발), 권총은 누를 때마다 한 발, 구급상자는 목숨 +1.",
+  "description": "우주 기지를 습격하는 런앤건. 녹색 병사와 돔 포탑을 뚫고(머리를 밟아도 된다) 끝에서 기다리는 거대 메카의 포화를 견디며 부숴라. 권총은 누를 때마다 한 발, 주황 상자는 기관총(탄약 150발), 하트는 목숨 +1. 그림: Open Gunner·Explosion Set 1 (Master484, opengameart.org, CC-BY 3.0 / CC0).",
   "tickRate": 60,
-  "world": {"width":3520,"height":320,"background":"#2d1b3d"},
+  "world": {"width":3500,"height":350,"background":"#0e1024"},
   "view": {"width":480,"height":320},
   "camera": {"follow":"cam","lookahead":96},
   "actions": {
@@ -18,11 +18,10 @@
   "save": {"vars":["best"]},
   "startScene": "title",
   "backdrop": {
-    "sky": ["#2d1b3d","#a23e48","#f28f3b"],
+    "sky": ["#0a0c1e","#1c2244","#2e2a52"],
     "layers": [
-      {"sprite":"plume","y":136,"scale":1,"parallax":0.1,"gap":300},
-      {"sprite":"ruins","y":146,"scale":1,"parallax":0.2,"fillBelow":"#4a2c44"},
-      {"sprite":"warfront","y":184,"scale":1,"parallax":0.5,"gap":60}
+      {"sprite":"bg_far","y":40,"parallax":0.15},
+      {"sprite":"bg_mid","y":160,"parallax":0.45,"fillBelow":"#203a32"}
     ]
   },
   "bgm": "march",
@@ -81,19 +80,22 @@
     }
   },
   "animations": {
-    "hero_idle": {"frames":["hero","hero","hero","hero_blink","hero_blink","hero_blink"],"frameMs":333},
-    "hero_run": {"frames":["hero_run1","hero_run2","hero_run3","hero_run4","hero_run5","hero_run6"],"frameMs":71},
-    "hero_air": {"frames":["hero_crouch","hero_rise","hero_rise","hero_jump"],"frameMs":83,"loop":false},
-    "grunt_walk": {"frames":["grunt1","grunt2","grunt3","grunt4"],"frameMs":143},
-    "turret_idle": {"frames":["turret","turret","turret","turret","turret","turret_fire"],"frameMs":167},
-    "boom_burst": {"frames":["boom1","boom2","boom3","boom4","boom5"],"frameMs":83,"loop":false},
-    "grunt_die": {"frames":["grunt_hit","grunt_hit","grunt_fall","grunt_down"],"frameMs":100,"loop":false},
+    "hero_idle": {"frames":["hero"],"frameMs":1000},
+    "hero_run": {
+      "frames": ["hero_run1","hero_run2","hero_run3","hero_run4","hero_run5","hero_run6","hero_run7","hero_run8"],
+      "frameMs": 70
+    },
+    "hero_air": {"frames":["hero_jump"],"frameMs":1000},
+    "grunt_walk": {"frames":["grunt1","grunt2","grunt3","grunt4","grunt5","grunt6","grunt7","grunt8"],"frameMs":90},
+    "turret_idle": {"frames":["turret","turret","turret","turret","turret","turret_fire"],"frameMs":160},
+    "boom_burst": {"frames":["boom1","boom2","boom3","boom4","boom5","boom6","boom7"],"frameMs":60,"loop":false},
+    "grunt_die": {"frames":["grunt_hit"],"frameMs":1000},
     "shot_fly": {"frames":["muzzle1","muzzle2","tracer"],"frameMs":33,"loop":false},
-    "boss_idle": {"frames":["boss1","boss2"],"frameMs":333},
-    "hero_drop": {"frames":["hero_jump","hero_fall"],"frameMs":125,"loop":false},
+    "boss_idle": {"frames":["boss1","boss1","boss2"],"frameMs":300},
+    "hero_drop": {"frames":["hero_jump"],"frameMs":1000},
     "boom_burst_big": {
-      "frames": ["boom1_big","boom2_big","boom3_big","boom4_big","boom5_big"],
-      "frameMs": 83,
+      "frames": ["boom1_big","boom2_big","boom3_big","boom4_big","boom5_big","boom6_big","boom7_big"],
+      "frameMs": 70,
       "loop": false
     }
   },
@@ -123,7 +125,7 @@
   },
   "initial": [],
   "tilemap": {
-    "tileSize": 32,
+    "tileSize": 50,
     "legend": {
       "#": {"solid":true,"sprite":"sand"},
       "%": {"solid":true,"sprite":"rock"},
@@ -138,16 +140,13 @@
       "S": {"prefab":"hatch"}
     },
     "rows": [
-      "                                                                                                             X",
-      "                                                                                                             X",
-      "                                                                                                             X",
-      "                                                                                                             X",
-      "                         H                                             g                               B     X",
-      "                        ===                     g  t                  ===                                    X",
-      "                  =               =           #######           =                            S               X",
-      "  P      g    =   =  g        t   ==  g   g   %%%%%%%     g  g  =  +       t  =  g  t     H  X   +           X",
-      "##############################################################################################################",
-      "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%"
+      "                                                                     X",
+      "                                                                     X",
+      "             H                                                   B   X",
+      "            ===                 g t                        S         X",
+      "  P    g  =g       =  t    g  ##### H g  +  g  t  =  g   + X         X",
+      "######################################################################",
+      "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%"
     ]
   },
   "systems": [
@@ -275,10 +274,10 @@
       "with": {
         "tag": "player",
         "upAction": "up",
-        "shoot": "hero_shoot",
+        "shoot": "hero",
         "up": "hero_up",
-        "upShoot": "hero_upshot",
-        "runUp": "hero_runup",
+        "upShoot": "hero_up",
+        "runUp": "hero_up",
         "kickTicks": 6
       }
     },
