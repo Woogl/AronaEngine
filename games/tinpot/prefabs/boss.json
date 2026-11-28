@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"enemy":{},"boss":{},"health":{"hp":50},"blink":{}},
+  "shape": "rect",
+  "size": {"x":64,"y":60},
+  "drawSize": {"x":96,"y":96},
+  "sprite": "boss_walk",
+  "facing": -1
+}
