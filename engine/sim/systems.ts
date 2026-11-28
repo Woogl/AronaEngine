@@ -72,13 +72,13 @@ export const builtinSystems: SystemRegistry = {
     }
   }),
 
-  collide: system(
-    { a: ref("component"), b: ref("component"), event: emits(), skipIf: opt(ref("numberField")) },
-    "컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). skipIf: a 의 컴포넌트.필드 > 0 이면 무시 (무적 시간)",
+  overlap: system(
+    { a: ref("component"), b: ref("component"), event: emits() },
+    "컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). 무적 같은 거르기는 이벤트를 받는 쪽(hurt·게임 규칙)이 한다",
     (ctx, p) => {
       // 이벤트 순서가 반응 결과를 바꾸므로 엔티티 번호 순서로 짝을 맞춘다
       const bs = ctx.rows(p.b);
-      const as = ctx.rows(p.a).filter(({ t, row }) => !(p.skipIf && (numCol(t, p.skipIf)?.[row] ?? 0) > 0));
+      const as = ctx.rows(p.a);
       // 공간 해시로 후보만 비교 (순서는 모든 쌍 비교와 같다)
       forEachCandidate(as, bs, ({ t: ta, row: i }, k) => {
         const { t: tb, row: j } = bs[k];

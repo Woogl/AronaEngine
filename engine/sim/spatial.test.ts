@@ -36,7 +36,7 @@ test("공간 해시: 충돌 이벤트가 모든 쌍 비교와 같은 쌍·같은
       rectB: { components: { b: {} }, size: { x: 30, y: 4 } },
     },
     initial,
-    systems: [{ use: "collide", with: { a: "a", b: "b", event: "hit" } }],
+    systems: [{ use: "overlap", with: { a: "a", b: "b", event: "hit" } }],
   };
   const s0 = createState(def, 1);
   const es = entities(s0);
@@ -66,7 +66,7 @@ test("공간 해시: 납작한 원·아주 큰 a·유한하지 않은 위치나 
         ...(bExtra ? { bx: bExtra } : {}),
       },
       initial,
-      systems: [{ use: "collide", with: { a: "a", b: "b", event: "hit" } }],
+      systems: [{ use: "overlap", with: { a: "a", b: "b", event: "hit" } }],
     };
   };
   const check = (def: GameDef) => {
