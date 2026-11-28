@@ -68,23 +68,37 @@
     "flag_wave": {"frames":["flag1","flag2"],"fps":4}
   },
   "particles": {
-    "sparkle": {"count":12,"speed":[60,160],"life":0.5,"size":3,"colors":["#fcd34d","#fffbeb","#ffffff"],"gravity":200},
-    "dust": {"count":8,"speed":[30,90],"life":0.3,"size":3,"colors":["#f8fafc","#e2e8f0"],"angle":90,"spread":170},
+    "sparkle": {
+      "count": 12,
+      "speed": [60,160],
+      "lifespan": 0.5,
+      "size": 3,
+      "colors": ["#fcd34d","#fffbeb","#ffffff"],
+      "gravity": 200
+    },
+    "dust": {"count":8,"speed":[30,90],"lifespan":0.3,"size":3,"colors":["#f8fafc","#e2e8f0"],"angle":90,"spread":170},
     "pop": {
       "count": 16,
       "speed": [60,200],
-      "life": 0.5,
+      "lifespan": 0.5,
       "size": 4,
       "colors": ["#8ac926","#e9ffd0","#5a9216"],
       "gravity": 400,
       "angle": -90,
       "spread": 200
     },
-    "burst": {"count":28,"speed":[80,240],"life":0.8,"size":4,"colors":["#ef476f","#ffd166","#ffffff"],"gravity":300},
+    "burst": {
+      "count": 28,
+      "speed": [80,240],
+      "lifespan": 0.8,
+      "size": 4,
+      "colors": ["#ef476f","#ffd166","#ffffff"],
+      "gravity": 300
+    },
     "confetti": {
       "count": 40,
       "speed": [120,320],
-      "life": 1.2,
+      "lifespan": 1.2,
       "size": 4,
       "colors": ["#ef476f","#ffd166","#06d6a0","#118ab2"],
       "gravity": 300,
@@ -193,7 +207,7 @@
       "with": {"reach":"reach","flag":"checkpoint","lit":"checkpoint_on","player":"player","event":"checkpoint"}
     },
     {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
-    {"use":"countdown","with":{"field":"life.ticks","destroyAtZero":true}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"respawn"}},
     {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}}
   ],

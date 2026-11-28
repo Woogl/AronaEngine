@@ -6,7 +6,7 @@ import type { GameDef, GameEvent } from "../sim/types.ts";
 
 interface P {
   x: number; y: number; vx: number; vy: number;
-  age: number; life: number; size: number; color: string; g: number;
+  age: number; lifespan: number; size: number; color: string; g: number;
 }
 
 const RIPPLE_LIFE = 0.7; // 파문이 퍼지는 시간 (초)
@@ -33,7 +33,7 @@ export function createFx(def: GameDef) {
       const sp = d.speed[0] + rnd() * ((d.speed[1] ?? d.speed[0]) - d.speed[0]);
       ps.push({
         x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-        age: 0, life: d.life * (0.6 + rnd() * 0.4), size: d.size ?? 4,
+        age: 0, lifespan: d.lifespan * (0.6 + rnd() * 0.4), size: d.size ?? 4,
         color: d.colors[Math.floor(rnd() * d.colors.length)], g: d.gravity ?? 0,
       });
     }
@@ -59,7 +59,7 @@ export function createFx(def: GameDef) {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
       }
-      ps = ps.filter((p) => p.age < p.life);
+      ps = ps.filter((p) => p.age < p.lifespan);
       for (const r of ripples) r.age += dt;
       ripples = ripples.filter((r) => r.age < RIPPLE_LIFE);
     },
@@ -75,7 +75,7 @@ export function createFx(def: GameDef) {
         w: p.size,
         h: p.size,
         color: p.color,
-        alpha: Math.max(0, 1 - p.age / p.life),
+        alpha: Math.max(0, 1 - p.age / p.lifespan),
       })));
     },
     get count() {

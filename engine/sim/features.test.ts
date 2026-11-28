@@ -106,6 +106,19 @@ test("검증: 벡터 그림은 size+shapes, 모양마다 line 또는 circle 하�
   assert.match(errs, /sprites\.w: 벡터 그림은 size\(양수\)/);
 });
 
+test("검증: circle collider 는 w = h, spriteScale 은 양수 (extends 로 합친 값으로)", () => {
+  const d = base();
+  d.prefabs.ball = { collider: { shape: "circle", w: 6, h: 8 } };
+  d.prefabs.round = { collider: { shape: "circle", w: 6, h: 6 } };
+  d.prefabs.wide = { extends: "round", collider: { w: 10 } };
+  d.prefabs.tiny = { spriteScale: 0 };
+  const errs = validateDef(d, systems).join("\n");
+  assert.match(errs, /prefabs\.ball\.collider: circle 은 w = h = 지름/);
+  assert.match(errs, /prefabs\.wide\.collider: circle 은 w = h = 지름/);
+  assert.doesNotMatch(errs, /prefabs\.round\./);
+  assert.match(errs, /prefabs\.tiny\.spriteScale: 양수/);
+});
+
 test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", () => {
   const d = base();
   d.systems = [
@@ -191,7 +204,7 @@ test("clampToWorld: sides 만 가두고, bounce 면 안쪽으로 튕기며 event
   const d = base();
   delete d.scenes;
   delete d.startScene;
-  d.prefabs.hero.size = { x: 10, y: 10 };
+  d.prefabs.hero.collider = { w: 10, h: 10 };
   d.initial = [{ prefab: "hero", pos: { x: 2, y: 2 } }, { prefab: "hero", pos: { x: 50, y: 99 } }];
   d.systems = [{ use: "clampToWorld", with: { tag: "hero", sides: ["left", "right", "top"], bounce: true, event: "wall" } }];
   assert.deepEqual(validateDef(d, systems), []);
@@ -239,8 +252,8 @@ test("despawnOutside bounds: view 면 카메라 화면(state.camera) 밖에서 �
   d.world = { width: 1000, height: 100, background: "#000" };
   d.view = { width: 200, height: 100 };
   d.components = { ...d.components, cam: {}, rock: {} };
-  d.prefabs.cam = { components: { cam: {} }, size: { x: 2, y: 2 } };
-  d.prefabs.rock = { components: { rock: {} }, size: { x: 2, y: 2 } };
+  d.prefabs.cam = { components: { cam: {} }, collider: { w: 2, h: 2 } };
+  d.prefabs.rock = { components: { rock: {} }, collider: { w: 2, h: 2 } };
   d.camera = { follow: "cam" };
   // 카메라는 x 500 중심 → 화면 [400, 600]. 380·620 은 margin 10 밖, 405·595 는 안
   d.initial = [{ prefab: "cam", pos: { x: 500, y: 50 } }, ...[380, 405, 595, 620].map((x) => ({ prefab: "rock", pos: { x, y: 50 } }))];
@@ -409,7 +422,7 @@ const wide = (camAt: number, camVel = 0): GameDef => {
   d.world = { width: 1000, height: 100, background: "#000" };
   d.view = { width: 200, height: 100 };
   d.components = { ...d.components, cam: {} };
-  d.prefabs.cam = { components: { cam: {} }, size: { x: 2, y: 2 }, vel: { x: camVel, y: 0 } };
+  d.prefabs.cam = { components: { cam: {} }, collider: { w: 2, h: 2 }, vel: { x: camVel, y: 0 } };
   d.camera = { follow: "cam" };
   d.initial = [{ prefab: "cam", pos: { x: camAt, y: 50 } }, { prefab: "hero", pos: { x: 50, y: 50 } }];
   return d;

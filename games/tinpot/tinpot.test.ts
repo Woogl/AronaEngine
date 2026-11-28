@@ -54,7 +54,7 @@ test("밟기: 오른쪽으로 뛰어가기만 해도 앞의 볼트봇을 밟아 
 });
 
 test("쓰러짐: 볼트봇은 폭발 대신 뒤로 넘어간 잔해를 남기고, 잔해는 깜빡이다 사라진다", () => {
-  const corpses = (st: State) => entities(st).filter((e) => has(e, C.wreck) && e.size.x === def.prefabs.grunt_corpse.size?.x);
+  const corpses = (st: State) => entities(st).filter((e) => has(e, C.wreck) && e.collider.w === def.prefabs.grunt_corpse.collider?.w);
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 20, policy: hopRight });
   const down = r.events.find((e) => e.type === "down")!;
   const at = (t: number) => runHeadless(def, systems, { seed: 1, maxTicks: t, policy: hopRight }).final;

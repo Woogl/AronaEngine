@@ -6,16 +6,16 @@ import { builtinSystems } from "./systems.ts";
 import { createState, step } from "./world.ts";
 import type { Entity, GameDef } from "./types.ts";
 
-/** 모든 쌍 비교의 기준: a 중심이 b 중심에서 (dx, dy) 일 때 겹치는가 (원·사각 정확히, 원은 size.x 가 지름) */
+/** 모든 쌍 비교의 기준: a 중심이 b 중심에서 (dx, dy) 일 때 겹치는가 (원·사각 정확히, 원은 collider.w 가 지름) */
 function shapesView(a: Entity, b: Entity, dx: number, dy: number) {
-  if (a.shape === "circle" && b.shape === "circle") {
-    const r = (a.size.x + b.size.x) / 2;
+  if (a.collider.shape === "circle" && b.collider.shape === "circle") {
+    const r = (a.collider.w + b.collider.w) / 2;
     return dx ** 2 + dy ** 2 < r * r;
   }
-  if (a.shape !== "circle" && b.shape !== "circle") return Math.abs(dx) * 2 < a.size.x + b.size.x && Math.abs(dy) * 2 < a.size.y + b.size.y;
-  const [c, rect] = a.shape === "circle" ? [a, b] : [b, a];
-  const ex = Math.max(0, Math.abs(dx) - rect.size.x / 2), ey = Math.max(0, Math.abs(dy) - rect.size.y / 2);
-  return ex ** 2 + ey ** 2 < (c.size.x / 2) ** 2 || (ex === 0 && ey === 0 && Math.abs(dx) * 2 < rect.size.x && Math.abs(dy) * 2 < rect.size.y);
+  if (a.collider.shape !== "circle" && b.collider.shape !== "circle") return Math.abs(dx) * 2 < a.collider.w + b.collider.w && Math.abs(dy) * 2 < a.collider.h + b.collider.h;
+  const [c, rect] = a.collider.shape === "circle" ? [a, b] : [b, a];
+  const ex = Math.max(0, Math.abs(dx) - rect.collider.w / 2), ey = Math.max(0, Math.abs(dy) - rect.collider.h / 2);
+  return ex ** 2 + ey ** 2 < (c.collider.w / 2) ** 2 || (ex === 0 && ey === 0 && Math.abs(dx) * 2 < rect.collider.w && Math.abs(dy) * 2 < rect.collider.h);
 }
 function overlapsView(a: Entity, b: Entity) {
   return shapesView(a, b, a.pos.x - b.pos.x, a.pos.y - b.pos.y);
@@ -23,7 +23,7 @@ function overlapsView(a: Entity, b: Entity) {
 /** 쓸어 보기의 기준: 상대 이동을 가장 작은 변의 반보다 짧은 조각으로 나눠 조각 끝마다 */
 function sweptView(a: Entity, b: Entity, dt: number) {
   const mx = (a.vel.x - b.vel.x) * dt, my = (a.vel.y - b.vel.y) * dt;
-  const n = Math.max(1, Math.ceil(Math.max(Math.abs(mx), Math.abs(my)) / (Math.min(a.size.x, a.size.y, b.size.x, b.size.y) / 2)));
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(mx), Math.abs(my)) / (Math.min(a.collider.w, a.collider.h, b.collider.w, b.collider.h) / 2)));
   for (let k = 1; k <= n; k++) if (shapesView(a, b, a.pos.x - b.pos.x - (mx * (n - k)) / n, a.pos.y - b.pos.y - (my * (n - k)) / n)) return true;
   return false;
 }
@@ -43,10 +43,10 @@ test("공간 해시: 충돌 이벤트가 모든 쌍 비교와 같은 쌍·같은
     vars: {},
     components: { a: {}, b: {} },
     prefabs: {
-      a: { components: { a: {} }, shape: "circle", size: { x: 10, y: 10 } },
-      bigA: { components: { a: {} }, size: { x: 60, y: 14 } },
-      b: { components: { b: {} }, shape: "circle", size: { x: 6, y: 6 } },
-      rectB: { components: { b: {} }, size: { x: 30, y: 4 } },
+      a: { components: { a: {} }, collider: { shape: "circle", w: 10, h: 10 } },
+      bigA: { components: { a: {} }, collider: { w: 60, h: 14 } },
+      b: { components: { b: {} }, collider: { shape: "circle", w: 6, h: 6 } },
+      rectB: { components: { b: {} }, collider: { w: 30, h: 4 } },
     },
     initial,
     systems: [{ use: "overlap", with: { a: "a", b: "b", event: "hit" } }],
@@ -74,8 +74,8 @@ test("공간 해시: 납작한 원·아주 큰 a·유한하지 않은 위치나 
       components: { a: {}, b: {} },
       prefabs: {
         a: aPrefab,
-        a2: { components: { a: {} }, shape: "circle", size: { x: 8, y: 8 } },
-        b: { components: { b: {} }, shape: "circle", size: { x: 8, y: 8 } },
+        a2: { components: { a: {} }, collider: { shape: "circle", w: 8, h: 8 } },
+        b: { components: { b: {} }, collider: { shape: "circle", w: 8, h: 8 } },
         ...(bExtra ? { bx: bExtra } : {}),
       },
       initial,
@@ -90,11 +90,11 @@ test("공간 해시: 납작한 원·아주 큰 a·유한하지 않은 위치나 
     for (const a of as) for (const b of bs) if (a.id !== b.id && overlapsView(a, b)) expected.push(`${a.id}-${b.id}`);
     assert.deepEqual(step(def, builtinSystems, s0, []).events.map((e) => `${e.a}-${e.b}`), expected);
   };
-  check(base({ components: { a: {} }, shape: "circle", size: { x: 120, y: 2 } }, undefined)); // 납작한 원 (지름은 w)
-  check(base({ components: { a: {} }, size: { x: 5000, y: 4000 } }, undefined)); // 화면보다 큰 a
-  check(base({ components: { a: {} }, size: { x: 10, y: 10 } }, undefined, { x: Infinity, y: 1e300 })); // 멀리 날아간 a
-  check(base({ components: { a: {} }, size: { x: 10, y: 10 } }, { components: { b: {} }, size: { x: Number.NaN, y: 4 } })); // 크기가 NaN 인 b
-  check(base({ components: { a: {} }, size: { x: 10, y: 10 } }, { components: { b: {} }, size: { x: Infinity, y: 4 } })); // 크기가 무한인 b
+  check(base({ components: { a: {} }, collider: { shape: "circle", w: 120, h: 2 } }, undefined)); // 납작한 원 (지름은 w)
+  check(base({ components: { a: {} }, collider: { w: 5000, h: 4000 } }, undefined)); // 화면보다 큰 a
+  check(base({ components: { a: {} }, collider: { w: 10, h: 10 } }, undefined, { x: Infinity, y: 1e300 })); // 멀리 날아간 a
+  check(base({ components: { a: {} }, collider: { w: 10, h: 10 } }, { components: { b: {} }, collider: { w: Number.NaN, h: 4 } })); // 크기가 NaN 인 b
+  check(base({ components: { a: {} }, collider: { w: 10, h: 10 } }, { components: { b: {} }, collider: { w: Infinity, h: 4 } })); // 크기가 무한인 b
 });
 
 test("공간 해시: 빠르게 움직이는 엔티티도 쓸어 본 경로의 쌍을 모든 쌍 비교와 같이 낸다", () => {
@@ -112,10 +112,10 @@ test("공간 해시: 빠르게 움직이는 엔티티도 쓸어 본 경로의 �
     world: { width: 400, height: 300, background: "#000" }, actions: {}, vars: {},
     components: { a: {}, b: {} },
     prefabs: {
-      a: { components: { a: {} }, shape: "circle", size: { x: 10, y: 10 }, vel: { x: -300, y: 120 } },
-      wall: { components: { a: {} }, size: { x: 4, y: 40 } },
-      b: { components: { b: {} }, shape: "circle", size: { x: 4, y: 4 }, vel: { x: 0, y: 60 } },
-      fast: { components: { b: {} }, size: { x: 3, y: 6 }, vel: { x: 6000, y: -4500 } },
+      a: { components: { a: {} }, collider: { shape: "circle", w: 10, h: 10 }, vel: { x: -300, y: 120 } },
+      wall: { components: { a: {} }, collider: { w: 4, h: 40 } },
+      b: { components: { b: {} }, collider: { shape: "circle", w: 4, h: 4 }, vel: { x: 0, y: 60 } },
+      fast: { components: { b: {} }, collider: { w: 3, h: 6 }, vel: { x: 6000, y: -4500 } },
     },
     initial,
     systems: [{ use: "overlap", with: { a: "a", b: "b", event: "hit" } }],

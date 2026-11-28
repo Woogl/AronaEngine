@@ -19,8 +19,8 @@ const world = (rows: string[], extra: Partial<GameDef> = {}): GameDef => ({
   vars: { lives: 3 },
   components: { hero: {}, enemy: {} },
   prefabs: {
-    hero: { components: { hero: {} }, size: { x: 20, y: 28 } },
-    slime: { components: { enemy: {} }, size: { x: 26, y: 20 }, facing: 1 },
+    hero: { components: { hero: {} }, collider: { w: 20, h: 28 } },
+    slime: { components: { enemy: {} }, collider: { w: 26, h: 20 }, facing: 1 },
   },
   initial: [],
   tilemap: { tileSize: 32, legend: { "#": { solid: true }, P: { prefab: "hero" }, e: { prefab: "slime" } }, rows },
@@ -30,7 +30,7 @@ const world = (rows: string[], extra: Partial<GameDef> = {}): GameDef => ({
 test("countdown: 매 틱 1씩 줄고 0 이 되는 틱에 event 와 destroyAtZero", () => {
   const def = world([".....", "....."], {
     components: { hero: { t: 0 }, enemy: {} },
-    prefabs: { hero: { components: { hero: { t: 3 } }, size: { x: 20, y: 28 } } },
+    prefabs: { hero: { components: { hero: { t: 3 } }, collider: { w: 20, h: 28 } } },
     initial: [{ prefab: "hero", pos: { x: 40, y: 40 } }],
     systems: [{ use: "countdown", with: { tag: "hero", field: "hero.t", destroyAtZero: true, event: "done" } }],
   });

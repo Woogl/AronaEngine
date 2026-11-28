@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"ball":{}},
-  "shape": "circle",
-  "size": {"x":12,"y":12},
-  "sprite": "pearl"
+  "collider": {"shape":"circle","w":12,"h":12},
+  "sprite": "pearl",
+  "spriteScale": 1.5
 }

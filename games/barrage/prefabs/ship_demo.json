@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "size": {"x":22,"y":24},
-  "drawSize": {"x":64,"y":64},
+  "collider": {"w":22,"h":24},
+  "spriteScale": 2.6667,
   "sprite": "ship_fly"
 }

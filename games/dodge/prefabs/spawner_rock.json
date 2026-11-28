@@ -12,5 +12,5 @@
       "speedXMax": 40
     }
   },
-  "size": {"x":0,"y":0}
+  "collider": {"w":0,"h":0}
 }

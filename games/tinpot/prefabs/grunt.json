@@ -1,8 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"enemy":{},"walker":{},"gunner":{},"health":{"hp":2},"blink":{}},
-  "size": {"x":20,"y":28},
-  "drawSize": {"x":40,"y":40},
+  "collider": {"w":20,"h":28},
   "sprite": "grunt_walk",
   "facing": -1
 }

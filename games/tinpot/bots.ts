@@ -36,12 +36,12 @@ function firstHit(def: GameDef, p: Entity, danger: Entity[], dir: number, jump: 
   const { speed, jump: jv, g, maxFall, headMargin } = physics(def);
   const dt = 1 / def.tickRate;
   const grenadeG = Number(def.systems.find((x) => x.use === "gravity" && x.with?.tag === C.grenade)?.with?.g ?? 0);
-  const blast = { x: 0, y: 0, ...def.prefabs.explosion?.size };
-  const [blastW, blastH] = [blast.x, blast.y];
+  const blast = { w: 0, h: 0, ...def.prefabs.explosion?.collider };
+  const [blastW, blastH] = [blast.w, blast.h];
   let x = p.pos.x, y = p.pos.y;
   let vy = jump && p.onGround ? -jv : p.vel.y;
   let ground = !!p.onGround && !jump;
-  const hw = p.size.x / 2, hh = p.size.y / 2;
+  const hw = p.collider.w / 2, hh = p.collider.h / 2;
   for (let k = 1; k <= HORIZON; k++) {
     const nx = x + dir * speed * dt;
     if (!solidAt(def, nx + dir * hw, y)) x = nx;
@@ -53,7 +53,7 @@ function firstHit(def: GameDef, p: Entity, danger: Entity[], dir: number, jump: 
     } else if (!solidAt(def, x, y + hh + 2)) ground = false;
     for (const e of danger) {
       let ex = e.pos.x + e.vel.x * dt * k, ey = e.pos.y + e.vel.y * dt * k;
-      let ew = e.size.x, eh = e.size.y;
+      let ew = e.collider.w, eh = e.collider.h;
       if (has(e, C.grenade)) {
         // 수류탄: 중력으로 떨어지다 땅에서 멈추고, 신관이 다 타면 폭발 크기로 커진다
         const t = dt * k;
@@ -64,7 +64,7 @@ function firstHit(def: GameDef, p: Entity, danger: Entity[], dir: number, jump: 
       }
       if (Math.abs(ex - x) >= hw + ew / 2 + 2 || Math.abs(ey - y) >= hh + eh / 2 + 2) continue;
       // 적 몸통에 위에서 떨어지며 닿으면 밟기라 안전하다
-      if (has(e, C.enemy) && vy > 0 && y + hh - vy * dt <= ey - e.size.y / 2 + headMargin) continue;
+      if (has(e, C.enemy) && vy > 0 && y + hh - vy * dt <= ey - e.collider.h / 2 + headMargin) continue;
       return k;
     }
   }
@@ -89,10 +89,10 @@ export const commando: Policy = (s, def) => {
     const dist = Math.abs(boss.pos.x - p.pos.x);
     want = dist > 220 || (p.facing ?? 1) !== toward ? toward : 0;
   } else if (p.facing === 1 && all.some((e) => has(e, C.turret) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 6 && Math.abs(e.pos.y - p.pos.y) < ts)) want = 0;
-  const feet = p.pos.y + p.size.y / 2;
+  const feet = p.pos.y + p.collider.h / 2;
   // 앞에 벽이 있거나 볼트봇이 가까우면 뛰어 넘거나 밟는다
   const walker = all.some((e) => has(e, C.walker) && (e.pos.x - p.pos.x) * want > 0 && Math.abs(e.pos.x - p.pos.x) < ts * 1.6 && Math.abs(e.pos.y - p.pos.y) < ts);
-  const wall = want !== 0 && (walker || solidAt(def, p.pos.x + want * (p.size.x / 2 + ts * 0.5), feet - 4));
+  const wall = want !== 0 && (walker || solidAt(def, p.pos.x + want * (p.collider.w / 2 + ts * 0.5), feet - 4));
   // 후보: (원하는 쪽, 점프?) 를 먼저, 그다음 서기·물러서기. 가장 늦게 닿는(안 닿으면 최고) 것, 같으면 앞 후보
   const back = want === 0 ? -1 : -want;
   const cands: [number, boolean][] = [[want, wall], [want, !wall], [0, false], [0, true], [back, false], [back, true]];

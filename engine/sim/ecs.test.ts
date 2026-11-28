@@ -119,7 +119,7 @@ test("ECS: dumpState 는 엔티티별로 읽기 쉬운 JSON 과 아키타입 요
   const d = def([]);
   const dump = dumpState(createState(d, 1));
   assert.deepEqual(dump.archetypes, [{ components: ["a"], count: 4 }]);
-  assert.deepEqual(dump.entities[0], { id: 1, prefab: "a", components: { a: {} }, pos: { x: 1, y: 0 }, vel: { x: 0, y: 0 }, size: { x: 16, y: 16 }, shape: "rect", color: "#fff" });
+  assert.deepEqual(dump.entities[0], { id: 1, prefab: "a", components: { a: {} }, pos: { x: 1, y: 0 }, vel: { x: 0, y: 0 }, collider: { shape: "rect", w: 16, h: 16 }, color: "#fff" });
 });
 
 test("ECS: cloneState 는 structuredClone 과 같은 값을 만들고 원본과 공유하지 않는다", () => {

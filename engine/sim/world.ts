@@ -2,7 +2,7 @@
 import { componentFields, makeComponent, splitField } from "./components.ts";
 import { cloneState, compact, core, fieldCol, insertRow, numCol, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
 import { withDefaults } from "./params.ts";
-import { DEFAULT_SIZE, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
+import { DEFAULT_COLLIDER, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { followCamera } from "./camera.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
@@ -91,7 +91,7 @@ function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowIni
   if (!p) throw new Error(`Unknown prefab "${prefab}"`);
   const pos = { x: 0, y: 0, ...p.pos, ...o.pos };
   const vel = { x: 0, y: 0, ...p.vel, ...o.vel };
-  const size = { x: DEFAULT_SIZE, y: DEFAULT_SIZE, ...p.size };
+  const col = { ...DEFAULT_COLLIDER, ...p.collider };
   return {
     prefab,
     core: {
@@ -99,13 +99,11 @@ function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowIni
       y: pos.y,
       vx: vel.x,
       vy: vel.y,
-      w: size.x,
-      h: size.y,
-      shape: p.shape ?? "rect",
+      w: col.w,
+      h: col.h,
+      shape: col.shape,
       color: p.color ?? "#fff",
       sprite: p.sprite ?? null,
-      dw: p.drawSize ? (p.drawSize.x ?? size.x) : null, // 안 적은 축은 충돌 크기
-      dh: p.drawSize ? (p.drawSize.y ?? size.y) : null,
       facing: o.facing ?? p.facing ?? null,
       onGround: null,
       animStart: null,

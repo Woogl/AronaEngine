@@ -22,9 +22,9 @@ const world = (uses: SystemRef[], targetX = 300): GameDef =>
       vars: {},
       components: { gun: {}, hero: {}, bullet: {}, power: { ticks: 0 } },
       prefabs: {
-        gun: { components: { gun: {} }, size: { x: 10, y: 10 }, facing: -1 },
-        hero: { components: { hero: {} }, size: { x: 10, y: 10 } },
-        bullet: { components: { bullet: {} }, size: { x: 2, y: 2 } },
+        gun: { components: { gun: {} }, collider: { w: 10, h: 10 }, facing: -1 },
+        hero: { components: { hero: {} }, collider: { w: 10, h: 10 } },
+        bullet: { components: { bullet: {} }, collider: { w: 2, h: 2 } },
       },
       initial: [
         { prefab: "gun", pos: { x: 100, y: 100 } },

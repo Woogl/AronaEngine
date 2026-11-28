@@ -18,7 +18,7 @@ const rules = system(
       if (ev.type === E.paddle && ev.a !== undefined && ev.b !== undefined) {
         const ball = ctx.get(ev.a), pad = ctx.get(ev.b);
         if (!ball || !pad || ball.vel.y < 0) continue; // 이미 올라가는 공은 무시
-        const off = Math.max(-1, Math.min(1, (ball.pos.x - pad.pos.x) / (pad.size.x / 2)));
+        const off = Math.max(-1, Math.min(1, (ball.pos.x - pad.pos.x) / (pad.collider.w / 2)));
         const vx = off * p.maxSideRatio * p.ballSpeed;
         const l = ctx.locate(ev.a);
         if (l) [core(l.t).vx[l.row], core(l.t).vy[l.row]] = [vx, -Math.sqrt(p.ballSpeed * p.ballSpeed - vx * vx)];
@@ -29,8 +29,8 @@ const rules = system(
         v[V.score] += Number(fieldOf(brick.components, F.brick.points));
         if (reflected.has(ev.a)) continue;
         reflected.add(ev.a);
-        const dx = (ball.pos.x - brick.pos.x) / (brick.size.x / 2 + ball.size.x / 2);
-        const dy = (ball.pos.y - brick.pos.y) / (brick.size.y / 2 + ball.size.x / 2);
+        const dx = (ball.pos.x - brick.pos.x) / (brick.collider.w / 2 + ball.collider.w / 2);
+        const dy = (ball.pos.y - brick.pos.y) / (brick.collider.h / 2 + ball.collider.w / 2);
         const l = ctx.locate(ev.a);
         if (!l) continue;
         // 겹친 쪽 축의 속도만 바깥으로 뒤집는다

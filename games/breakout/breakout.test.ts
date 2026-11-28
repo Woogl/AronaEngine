@@ -41,6 +41,6 @@ test("좌우 키로 패들이 움직이고 화면 밖으로 나가지 않는다"
   const inputs = [...Array(25).fill(["start"]), ...Array(120).fill(["left"])];
   const r = runHeadless(def, systems, { seed: 1, maxTicks: inputs.length, inputs });
   const p = entities(r.final).find((e) => has(e, C.player))!;
-  assert.equal(p.pos.x, p.size.x / 2);
+  assert.equal(p.pos.x, p.collider.w / 2);
   assert.equal(p.pos.y, 600);
 });

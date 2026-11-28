@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"squash":{},"life":{"ticks":30}},
-  "size": {"x":26,"y":8},
-  "drawSize": {"x":32,"y":32},
+  "components": {"squash":{},"lifespan":{"ticks":30}},
+  "collider": {"w":26,"h":8},
+  "spriteScale": 2,
   "sprite": "slime_flat"
 }

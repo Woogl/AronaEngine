@@ -1,1 +1,7 @@
-{"$schema":"../../../schema/parts/prefabs.schema.json","size":{"x":96,"y":96},"sprite":"bee_hover","facing":1}
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "collider": {"w":96,"h":96},
+  "sprite": "bee_hover",
+  "spriteScale": 6,
+  "facing": 1
+}

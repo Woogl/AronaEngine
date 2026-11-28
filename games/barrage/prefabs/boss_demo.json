@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "size": {"x":72,"y":44},
-  "drawSize": {"x":160,"y":160},
+  "collider": {"w":72,"h":44},
+  "spriteScale": 1.6667,
   "sprite": "boss_spin"
 }
