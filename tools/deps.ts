@@ -23,7 +23,7 @@ export function layerOf(path: string): Layer | undefined {
   return (LAYER_DIRS as readonly string[]).includes(dir) && path.split("/").length === 3 ? (dir as Layer) : undefined;
 }
 /** 게임 폴더(main.ts 제외)가 import 할 수 있는 엔진 모듈 */
-export const GAME_API = ["sim/types.ts", "sim/params.ts", "sim/systems.ts", "sim/ecs.ts", "sim/math.ts", "sim/spatial.ts", "sim/prefabs.ts", "sim/components.ts", "sim/headless.ts", "sim/tilemap.ts"];
+export const GAME_API = ["sim/types.ts", "sim/params.ts", "sim/systems.ts", "sim/ecs.ts", "sim/math.ts", "sim/spatial.ts", "sim/prefabs.ts", "sim/components.ts", "sim/headless.ts", "sim/tilemap.ts", "sim/vars.ts"];
 /** 게임 테스트(<id>.test.ts)만 추가로 쓸 수 있는 엔진 모듈 */
 export const GAME_TEST_API = ["test/contract.ts"];
 /** 모듈 테스트(modules/<이름>/*.test.ts)가 추가로 쓸 수 있는 엔진 모듈 (시스템 단위 테스트: 한 틱씩 돌리고 정의를 검증한다) */

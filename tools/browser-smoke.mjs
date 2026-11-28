@@ -1,9 +1,10 @@
 // 실제 브라우저(Chromium)에서 빌드 결과를 열어 __engine API로 조작하고 스크린샷을 남긴다.
 //   node tools/browser-smoke.mjs dodge
-// 확인하는 것: 페이지 오류 없음, 결정론적 스텝, 씬 전환(시작 버튼), 파티클, 게임패드 입력, 마우스 입력(followPointer 게임)
+// 확인하는 것: 페이지 오류 없음, 빈 화면 아님, 결정론적 스텝, 씬 전환(시작 버튼), 파티클, 게임패드 입력, 마우스 입력(followPointer 게임)
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"); // 처음 한 번: npx playwright install chromium
 import { resolve } from "node:path";
+import { blankReason, frameStats } from "./frame-stats.ts";
 const game = process.argv[2] ?? "dodge";
 // 렌더러는 WebGPU 하나다. CI(리눅스)는 Playwright Chromium 의 소프트웨어 WebGPU(SwiftShader), Windows 는 설치된 Edge 로 돈다
 // (Playwright 기본 headless 브라우저는 Windows 에서 WebGPU 장치를 만들지 못한다). ARONA_BROWSER=chrome 등으로 바꿀 수 있다
@@ -73,6 +74,27 @@ if (startScene && !(await player())) {
   }
 }
 
+// 키 설정: right 의 키를 바꾸면 새 키로 움직이고 옛 키는 듣지 않는다. 끝나면 기본 키로 되돌린다
+{
+  const keys = await page.evaluate(() => window.__engine.keys());
+  await wait(600); // 앞 검사에서 움직이던 것이 멈춘 뒤에 잰다 (미끄러짐·한 칸 걷기)
+  const p0 = await player();
+  if (keys.right && p0) {
+    await page.evaluate(() => window.__engine.rebind("right", "F8"));
+    await page.keyboard.down(keyName(keys.right[0]));
+    await wait(300);
+    await page.keyboard.up(keyName(keys.right[0]));
+    const p1 = await player();
+    await page.keyboard.down("F8");
+    await wait(400);
+    await page.keyboard.up("F8");
+    const p2 = await player();
+    await page.evaluate(() => window.__engine.resetKeys());
+    const back = await page.evaluate(() => window.__engine.keys());
+    checks.rebind = !!p1 && !!p2 && p1.x <= p0.x && p2.x > p1.x && JSON.stringify(back) === JSON.stringify(keys);
+  }
+}
+
 // 1) 실시간 입력 검사 (게임패드 → 액션). 시작 화면이 있으면 A 버튼으로 시작
 await page.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
 if (startScene && !(await player())) {
@@ -119,7 +141,11 @@ r = await page.evaluate(() => {
   return { renderer: e.renderer(), tick: s.tick, scene: s.scene, status: s.status, vars: kept, entities: e.dump().entities.length, particles: e.particles(), hash: e.hash() };
 });
 await page.waitForTimeout(100); // 마지막 프레임이 화면에 올라가게
-await page.screenshot({ path: `dist/${game}-smoke.png` });
+const shot = await page.screenshot({ path: `dist/${game}-smoke.png` });
+// 빈 화면(거의 한 색)이면 실패: 그리기가 안 된 화면을 사람 눈 확인 전에 기계가 거른다
+const blank = blankReason(await frameStats(page, shot));
+checks.notBlank = !blank;
+if (blank) errors.push(`dist/${game}-smoke.png ${blank}`);
 // 묶음 글꼴: 빌드가 넣은 Noto Sans KR 이 읽혀 게임 글자에 쓰인다 (시스템 글꼴로 떨어지면 기계마다 화면이 달라진다)
 checks.font = await page.evaluate(() => [...document.fonts].some((f) => f.family.includes("Noto Sans KR") && f.status === "loaded"));
 // 인스펙터: 켜면 패널이 뜨고 상태가 보인다 (스크린샷 뒤에 켜서 위 스크린샷은 그대로)
@@ -144,7 +170,9 @@ const WHY = {
   keyHoldRight: MOVE,
   padRight: MOVE,
   mouseSteer: "followPointer 게임: 캔버스 위쪽을 누르고 있으면 player 엔티티가 위로(y 감소) 20px 넘게 움직여야 한다",
+  rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 player 엔티티가 오른쪽으로 움직이고, __engine.resetKeys() 가 기본 키로 되돌려야 한다",
   font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",
+  notBlank: "스모크 스크린샷이 거의 한 색이면 안 된다 (tools/frame-stats.ts). 렌더러가 아무것도 그리지 않았거나 카메라가 빈 곳을 본다",
   inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
   inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",
 };

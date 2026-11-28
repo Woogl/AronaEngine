@@ -8,10 +8,11 @@ import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
 import { createState, hashState, sceneBgm, step } from "./world.ts";
 import type { GameDef, State, SystemRegistry } from "./types.ts";
+import { numVar } from "./vars.ts";
 
 const systems: SystemRegistry = {
   ...builtinSystems,
-  count: system({ var: ref("var") }, "테스트: 매 틱 var 를 1 올린다", (ctx, p) => void (ctx.game.vars[p.var] += 1)),
+  count: system({ var: ref("numberVar") }, "테스트: 매 틱 var 를 1 올린다", (ctx, p) => void (ctx.game.vars[p.var] = numVar(ctx.game.vars, p.var) + 1)),
   on: system({ action: ref("action"), do: ref("scene") }, "테스트: action 을 새로 누르면 do 씬으로 goto", (ctx, p) => {
     if (ctx.pressed.has(p.action)) ctx.goto(p.do);
   }),

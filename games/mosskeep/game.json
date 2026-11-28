@@ -2,20 +2,20 @@
   "$schema": "../../schema/game.schema.json",
   "id": "mosskeep",
   "title": "Moss Keep",
-  "description": "이끼 낀 옛 성채에서 장로의 부탁을 듣고 등불을 찾아 주는 짧은 퍼즐 RPG. 한 칸씩 걷고, 말을 걸고, 고른다.",
+  "description": "이끼 낀 성채에서 장로의 부탁을 들어주는 짧은 퍼즐 RPG.",
   "tickRate": 60,
   "world": {"width":960,"height":528,"background":"#141a18"},
   "pointer": true,
   "actions": {
-    "left": {"keys":["ArrowLeft","a"]},
-    "right": {"keys":["ArrowRight","d"]},
-    "up": {"keys":["ArrowUp","w"]},
-    "down": {"keys":["ArrowDown","s"]},
-    "act": {"keys":[" ","Enter","z"],"pad":["A"]},
+    "left": {"keys":["ArrowLeft","a"],"label":"{@keyLeft}"},
+    "right": {"keys":["ArrowRight","d"],"label":"{@keyRight}"},
+    "up": {"keys":["ArrowUp","w"],"label":"{@keyUp}"},
+    "down": {"keys":["ArrowDown","s"],"label":"{@keyDown}"},
+    "act": {"keys":[" ","Enter","z"],"pad":["A"],"label":"{@keyAct}"},
     "tap": {"keys":[],"mouse":["left"]},
-    "menu": {"keys":["Escape","p"],"pad":["Start"]}
+    "menu": {"keys":["Escape","p"],"pad":["Start"],"label":"{@keyMenu}"}
   },
-  "vars": {"lang":0,"talk":0,"quest":0,"lantern":0,"volume":100,"volumeMax":100},
+  "vars": {"lang":"ko","talk":"","quest":"none","lantern":0,"volume":100,"volumeMax":100},
   "locale": {
     "langs": ["ko","en"],
     "var": "lang",
@@ -43,7 +43,14 @@
       "toTitle": ["타이틀로","Title"],
       "back": ["돌아가기","Back"],
       "langName": ["언어: 한국어","Language: English"],
-      "sound": ["소리 {volume}","Sound {volume}"]
+      "sound": ["소리 {volume}","Sound {volume}"],
+      "keys": ["키 설정","Key settings"],
+      "keyLeft": ["왼쪽","Left"],
+      "keyRight": ["오른쪽","Right"],
+      "keyUp": ["위","Up"],
+      "keyDown": ["아래","Down"],
+      "keyAct": ["말 걸기 · 고르기","Talk · Confirm"],
+      "keyMenu": ["메뉴","Menu"]
     }
   },
   "startScene": "title",
@@ -52,7 +59,7 @@
     "solid": {},
     "lantern": {},
     "step": {"tx":0,"ty":0,"dx":0,"dy":1,"ready":false},
-    "npc": {"who":0}
+    "npc": {"who":""}
   },
   "ui": {
     "text": {"size":24,"color":"#ffffff"},
@@ -115,5 +122,6 @@
   "bgm": "keep",
   "hud": [{"icon":"lantern","repeat":"lantern","x":16,"y":44,"size":28}],
   "save": {"vars":["lang","volume"]},
-  "volume": "volume"
+  "volume": "volume",
+  "keySettings": "keys"
 }

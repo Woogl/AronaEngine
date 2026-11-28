@@ -3,7 +3,7 @@ import type { Policy } from "../../engine/sim/headless.ts";
 import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { fieldOf, has } from "../../engine/sim/components.ts";
 import { entities } from "../../engine/sim/ecs.ts";
-import { C, F, V } from "./components.gen.ts";
+import { C, F, V, vars } from "./components.gen.ts";
 
 /** 시작만 누르고 아무것도 안 함 */
 export const idle: Policy = (s) => (s.scene === "title" ? ["start"] : []);
@@ -54,7 +54,7 @@ export const forager: Policy = (s: State, def: GameDef) => {
   const cellOf = (e: Entity): Cell => [Math.floor(e.pos.x / ts), Math.floor(e.pos.y / ts)];
   const flowers = all.filter((e) => has(e, C.flower) && fieldOf(e.components, F.flower.regrow) === 0);
   const hive = all.find((e) => has(e, C.hive));
-  const full = s.vars[V.carry] >= s.vars[V.cap] || (s.vars[V.carry] > 0 && (flowers.length === 0 || s.vars[V.carry] + s.vars[V.honey] >= s.vars[V.goal]));
+  const full = vars(s)[V.carry] >= vars(s)[V.cap] || (vars(s)[V.carry] > 0 && (flowers.length === 0 || vars(s)[V.carry] + vars(s)[V.honey] >= vars(s)[V.goal]));
   const target = full ? hive : flowers.sort((a, b) => dist2(bee, a) - dist2(bee, b))[0];
   if (!target) return [];
   const blocked = new Set<string>();

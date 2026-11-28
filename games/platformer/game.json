@@ -2,7 +2,7 @@
   "$schema": "../../schema/game.schema.json",
   "id": "platformer",
   "title": "Arona Run",
-  "description": "슬라임을 밟고 코인을 모으며 여섯 스테이지를 달려 깃발까지! 마지막은 해 질 녘 사막을 멈추지 않고 내달리는 질주 스테이지. 목숨 3개, 스테이지마다 90초.",
+  "description": "슬라임을 밟고 코인을 모으며 여섯 스테이지를 달리는 플랫포머.",
   "tickRate": 60,
   "world": {"width":1920,"height":320,"background":"#a9e4ff"},
   "view": {"width":480,"height":320},
@@ -15,7 +15,7 @@
     "pause": {"keys":["Escape","p"],"pad":["Start"]},
     "tap": {"keys":[],"mouse":["left"]}
   },
-  "vars": {"coins":0,"time":90,"best":0,"lives":3,"checkX":0,"checkY":0,"lang":0,"dist":0,"goal":235,"camZoom":1},
+  "vars": {"coins":0,"time":90,"best":0,"lives":3,"checkX":0,"checkY":0,"lang":"ko","dist":0,"goal":235,"camZoom":1},
   "save": {"vars":["best"]},
   "locale": {
     "langs": ["ko","en"],

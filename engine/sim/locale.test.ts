@@ -12,7 +12,7 @@ import type { GameDef, State, SystemRegistry } from "./types.ts";
 const systems: SystemRegistry = {
   ...builtinSystems,
   nextLang: system({}, "테스트: lang 을 누르면 다음 언어로", (ctx) => {
-    if (ctx.pressed.has("lang")) ctx.game.vars.lang = (ctx.game.vars.lang + 1) % 2;
+    if (ctx.pressed.has("lang")) ctx.game.vars.lang = ctx.game.vars.lang === "ko" ? "en" : "ko";
   }),
 };
 
@@ -23,7 +23,7 @@ const base = (): GameDef => ({
   tickRate: 10,
   world: { width: 100, height: 100, background: "#000" },
   actions: { lang: { keys: ["l"] } },
-  vars: { lang: 0, coins: 3.7 },
+  vars: { lang: "ko", coins: 3.7 },
   save: { vars: ["lang"] },
   locale: { langs: ["ko", "en"], var: "lang", strings: { title: ["아로나 런", "Arona Run"], coins: ["코인 {coins}개", "{coins} coins"] } },
   prefabs: {},
@@ -42,24 +42,26 @@ test("다국어: 정의가 유효하고, HUD 의 {@키} 는 지금 언어의 글
   let s = createState(d, 1);
   assert.deepEqual(texts(d, s), ["아로나 런", "코인 3개 / 3"]);
   s = step(d, systems, s, ["lang"]);
-  assert.equal(s.vars.lang, 1);
+  assert.equal(s.vars.lang, "en");
   assert.deepEqual(texts(d, s), ["Arona Run", "3 coins / 3"]);
 });
 
-test("다국어: 저장된 언어로 시작하고, 번호가 범위를 벗어나면 첫 언어", () => {
+test("다국어: 저장된 언어로 시작하고, langs 에 없는 코드면 첫 언어. 저장 값의 타입이 다르면 버린다", () => {
   const d = base();
-  assert.deepEqual(texts(d, createState(d, 1, { lang: 1 })), ["Arona Run", "3 coins / 3"]);
-  assert.equal(renderText(d, { lang: 9, coins: 1 }, "{@title}"), "아로나 런");
-  assert.equal(renderText(d, { lang: -1, coins: 1 }, "{@title}"), "아로나 런");
-  assert.equal(renderText(d, { lang: NaN, coins: 1 }, "{@title}{@toString}"), "아로나 런");
+  assert.deepEqual(texts(d, createState(d, 1, { lang: "en" })), ["Arona Run", "3 coins / 3"]);
+  assert.deepEqual(texts(d, createState(d, 1, { lang: 1 })), ["아로나 런", "코인 3개 / 3"], "옛 저장 값(번호)은 버리고 처음 값으로");
+  assert.equal(renderText(d, { lang: "fr", coins: 1 }, "{@title}"), "아로나 런");
+  assert.equal(renderText(d, { lang: 1, coins: 1 }, "{@title}"), "아로나 런");
+  assert.equal(renderText(d, { lang: "toString", coins: 1 }, "{@title}{@toString}"), "아로나 런");
   d.locale!.strings.money = ["$& $1 {coins}", "$$"];
-  assert.equal(renderText(d, { lang: 0, coins: 2 }, "{@money}"), "$& $1 2", "문자열의 $ 는 그대로");
+  assert.equal(renderText(d, { lang: "ko", coins: 2 }, "{@money}"), "$& $1 2", "문자열의 $ 는 그대로");
+  assert.equal(renderText(d, { lang: "ko", coins: 2, who: "elder", on: true }, "{who} {on} {coins}"), "elder true 2", "문자열·참거짓 변수는 그대로");
   assert.equal(renderText({ ...d, locale: undefined }, { coins: 2 }, "x{coins}"), "x2", "locale 없는 게임의 글은 그대로");
 });
 
-test("다국어: 언어는 State 의 숫자 변수라 해시에 들어간다 (리플레이가 같은 화면을 재현)", () => {
+test("다국어: 언어는 State 의 문자열 변수라 해시에 들어간다 (리플레이가 같은 화면을 재현)", () => {
   const d = base();
-  assert.notEqual(hashState(createState(d, 1)), hashState(createState(d, 1, { lang: 1 })));
+  assert.notEqual(hashState(createState(d, 1)), hashState(createState(d, 1, { lang: "en" })));
 });
 
 test("다국어 검증: 빠진 번역, 없는 키·변수, 겹친 언어, 이름 규칙", () => {
@@ -76,14 +78,17 @@ test("다국어 검증: 빠진 번역, 없는 키·변수, 겹친 언어, 이름
   assert.match(errs, /hud: locale\.strings 에 없는 문자열 \{@missing\}/);
   assert.match(errs, /locale\.strings\.bad_key: 이름은 camelCase/);
   const odd = base();
-  odd.vars.lang = 5;
+  odd.vars.lang = "fr";
   odd.locale!.langs = ["ko", " "];
-  odd.scenes = { a: { vars: { lang: 1 } } };
+  odd.scenes = { a: { vars: { lang: "en" } } };
   odd.startScene = "a";
   odd.hud = [{ text: "{@ti-tle} {@title", x: 0, y: 0 }];
   const more = validateDef(odd, systems).join("\n");
   assert.match(more, /locale\.langs: 서로 다른 언어 코드/);
-  assert.match(more, /locale\.var: vars\.lang 의 값은 langs 의 번호 \(0\.\.1\)/);
+  assert.match(more, /locale\.var: vars\.lang 의 값은 langs 의 언어 코드 \(ko· \) \("fr"\)/);
+  const num = base();
+  num.vars.lang = 0;
+  assert.match(validateDef(num, systems).join("\n"), /locale\.var: vars\.lang 의 값은 langs 의 언어 코드/, "번호는 받지 않는다");
   assert.match(more, /scenes\.a\.vars: 언어 변수 "lang" 는 씬이 덮어쓰지 않는다/);
   assert.match(more, /hud: 잘못 쓴 문자열 참조/);
   const proto = base();

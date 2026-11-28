@@ -1,6 +1,7 @@
 // 카메라: 화면 크기, 따라갈 목표 위치·배율, State 의 camera 를 매 틱 부드럽게 옮기기. sim 이 계산해 판정(화면 밖·포인터)과 화면이 같은 값을 쓴다.
 import { core, type Table } from "./ecs.ts";
 import type { Camera, GameDef, State, Vec } from "./types.ts";
+import { numVar } from "./vars.ts";
 
 /** 목표로 다가가는 빠르기 (초당). 한 틱에 남은 거리의 rate*dt/(1+rate*dt) 만큼 간다 (지수 함수 없이 결정론) */
 const FOLLOW_RATE = 10;
@@ -52,7 +53,7 @@ function cameraTarget(def: GameDef, tables: readonly Table[], zoom: number): Vec
 export function followCamera(def: GameDef, state: Pick<State, "camera" | "ecs" | "vars">, snap = false) {
   const k = FOLLOW_RATE / def.tickRate / (1 + FOLLOW_RATE / def.tickRate);
   const cam = state.camera;
-  const v = def.camera?.zoom ? (state.vars[def.camera.zoom] ?? 1) : 1;
+  const v = def.camera?.zoom ? numVar(state.vars, def.camera.zoom, 1) : 1;
   const zoomTo = v >= MIN_ZOOM ? Math.min(v, MAX_ZOOM) : MIN_ZOOM; // NaN 은 비교가 거짓이라 하한이 된다
   const eased = cam.zoom + (zoomTo - cam.zoom) * k;
   const zoom = snap || Math.abs(zoomTo - eased) < ZOOM_SNAP ? zoomTo : eased;
