@@ -1,5 +1,6 @@
 // 브라우저 입력 → 액션 이름 배열. 키보드·게임패드·마우스·터치가 모두 같은 액션으로 모인다.
 // 시뮬레이션에는 액션 이름(과 def.pointer 일 때 "@x,y" 포인터 토큰)만 들어간다 (멀티플레이/리플레이 경계).
+import { viewSize } from "../sim/draw.ts";
 import type { GameDef } from "../sim/types.ts";
 
 /** 표준 게임패드 매핑 (https://w3c.github.io/gamepad/#remapping) */
@@ -35,7 +36,8 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
     for (const k of a.keys) keyToAction.set(k, name);
     for (const m of a.mouse ?? []) mouseToAction.set(m, [...(mouseToAction.get(m) ?? []), name]);
   }
-  /** 캔버스 픽셀 좌표 (카메라 적용 전) */
+  const view = viewSize(def);
+  /** 화면(view) 좌표 (카메라 적용 전). 캔버스가 창에 맞게 커져도 게임 좌표는 view 크기 그대로다 */
   let pointer: { x: number; y: number } | undefined;
 
   addEventListener("keydown", (e) => {
@@ -51,7 +53,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
 
   const toCanvas = (e: PointerEvent) => {
     const r = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * canvas.width, y: ((e.clientY - r.top) / r.height) * canvas.height };
+    return { x: ((e.clientX - r.left) / r.width) * view.width, y: ((e.clientY - r.top) / r.height) * view.height };
   };
   canvas.addEventListener("pointermove", (e) => void (pointer = toCanvas(e)));
   canvas.addEventListener("pointerdown", (e) => {

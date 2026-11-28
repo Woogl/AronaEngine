@@ -40,7 +40,7 @@ games/<id>/
 - 입력: `actions` 하나로 키보드와 모바일 터치 패드가 함께 만들어진다 (left/right/up/down 은 방향 패드, 나머지는 버튼). `?touch=1` 로 데스크톱에서도 강제 표시. 액션마다 `keys`, `pad`(게임패드 A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStick*), `mouse`(left|middle|right). left/right/up/down 은 D-패드+왼쪽 스틱 자동. `"pointer": true` 면 마우스/터치 위치가 입력 토큰 `"@x,y"`(월드 좌표)로 들어와 `ctx.pointer` 가 된다 (`followPointer`). `__engine.step(n, ["steer", "@100,200"])` 처럼 테스트.
 - `sprites`: 문자 픽셀아트. `pixels` 의 각 문자는 `palette` 색, `.` 은 투명. 프리팹/타일의 `sprite` 로 참조하며 엔티티 `size` 로 확대된다. 왼쪽으로 움직이면 자동 좌우 반전.
 - `tilemap`: `rows` 문자열 그리드 + `legend`, 한 칸 `tileSize` px. 타일 속성 `solid`, `hazard`, `sprite`/`color`. `prefab` 이 있는 문자는 시작 시 그 칸 **중심**에 엔티티를 스폰하는 마커(코인, 플레이어 시작점 등, 엔티티 `pos` 는 중심). 열 수·줄 수 × `tileSize` = world 크기 (검증기가 확인). 칸과 크기가 다른 격자(작은 벽돌 등)는 타일맵 대신 프리팹을 `initial` 이나 게임 시스템으로 놓는다.
-- `view` + `camera.follow`: 화면이 월드보다 작으면 그 컴포넌트를 가진 엔티티를 따라 스크롤.
+- 화면 크기: `view`(없으면 `world`) 가 게임 좌표 크기다. 브라우저는 비율을 지키며 창에 꽉 차게 키우므로 작게 잡을 이유가 없다. 새 게임은 960×540(16:9, `npm run new` 기본) 정도로 넉넉히 잡고, 세로 게임은 540×960. `view` + `camera.follow`: 화면이 월드보다 작으면 그 컴포넌트를 가진 엔티티를 따라 스크롤.
 - `sounds` + `sfx`: 이벤트 타입 → 신스 효과음. 브라우저에서만 재생되고 시뮬레이션·해시에 영향 없음.
 - 물리: `gravity` → `platformerControl` → `moveAndCollide` 순서. 타일 충돌이 필요한 엔티티는 `move` 대신 `moveAndCollide` 로 움직인다.
 - `animations`: `{ frames: [스프라이트...], fps, loop? }`. 엔티티 `sprite` 에 스프라이트 대신 애니메이션 이름을 넣으면 재생된다. `animate` 시스템이 움직임(idle/run/jump/fall)에 따라 자동으로 바꾸고 엔티티 `facing`(-1|1) 으로 좌우 반전. 프레임은 `state.tick` 으로 정해지므로 결정론적.

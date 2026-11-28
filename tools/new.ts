@@ -23,7 +23,7 @@ function templateFiles(id: string, title: string): Record<string, string> {
       description: `${title}: 빈 템플릿에서 시작한 새 게임 (설명을 고친다)`,
       thumbnail: {},
       tickRate: 60,
-      world: { width: 480, height: 640, background: "#202020" },
+      world: { width: 960, height: 540, background: "#202020" },
       actions: {
         left: { keys: ["ArrowLeft", "a"] },
         right: { keys: ["ArrowRight", "d"] },
@@ -35,7 +35,7 @@ function templateFiles(id: string, title: string): Record<string, string> {
       startScene: "title",
       components: { player: {} },
       initial: [],
-      systems: [{ use: "controlVelocity", with: { tag: "player", speed: 240 } }, { use: "move" }, { use: "clampToWorld", with: { tag: "player" } }],
+      systems: [{ use: "controlVelocity", with: { tag: "player", speed: 360 } }, { use: "move" }, { use: "clampToWorld", with: { tag: "player" } }],
       sounds: { placeholder: { wave: "square", freq: 440, duration: 0.08, volume: 0.1 } },
       sfx: { scene: "placeholder" },
       hud: [],
@@ -45,13 +45,13 @@ function templateFiles(id: string, title: string): Record<string, string> {
       initial: [],
       systems: [{ use: "gotoOnAction", with: { action: "start", scene: "play" } }],
       hud: [
-        { text: title, x: 240, y: 260, align: "center", size: 40 },
-        { text: "(빈 템플릿: 그림·소리·규칙을 바꾼다)", x: 240, y: 300, align: "center", size: 14, color: "#ff00ff" },
-        { text: "Space · A · 클릭으로 시작", x: 240, y: 540, align: "center", size: 16 },
+        { text: title, x: 480, y: 230, align: "center", size: 56 },
+        { text: "(빈 템플릿: 그림·소리·규칙을 바꾼다)", x: 480, y: 280, align: "center", size: 18, color: "#ff00ff" },
+        { text: "Space · A · 클릭으로 시작", x: 480, y: 460, align: "center", size: 22 },
       ],
     }),
-    "scenes/play.json": json({ $schema: part("scenes"), initial: [{ prefab: "player", pos: { x: 240, y: 320 } }] }),
-    "prefabs/player.json": json({ $schema: part("prefabs"), components: { player: {} }, shape: "rect", size: { x: 32, y: 32 }, sprite: "placeholder" }),
+    "scenes/play.json": json({ $schema: part("scenes"), initial: [{ prefab: "player", pos: { x: 480, y: 270 } }] }),
+    "prefabs/player.json": json({ $schema: part("prefabs"), components: { player: {} }, shape: "rect", size: { x: 48, y: 48 }, sprite: "placeholder" }),
     // 자리표시 그림: "텍스처 없음" 체커 무늬 (분홍·검정). 게임 그림으로 바꾼다
     "sprites/placeholder.json": json({
       $schema: part("sprites"),
@@ -108,7 +108,7 @@ test("조작: 시작 후 right 를 누르면 플레이어가 오른쪽으로 움
   const inputs = [...Array(25).fill(["start"]), ...Array(30).fill(["right"])];
   const r = runHeadless(def, systems, { seed: 1, maxTicks: inputs.length, inputs });
   const p = entities(r.final).find((e) => has(e, C.player));
-  assert.ok(p && p.pos.x > 240, \`위치 \${p?.pos.x}\`);
+  assert.ok(p && p.pos.x > 480, \`위치 \${p?.pos.x}\`);
 });
 `,
   };
