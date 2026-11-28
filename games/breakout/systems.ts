@@ -12,7 +12,7 @@ const rules = system(
   { ballSpeed: num(), maxSideRatio: num(), serveSideRatio: num(), serveTicks: num(), serveOffsetY: num() },
   "paddle: 맞은 위치에 따라 비스듬히 위로(가장자리에서 가로 비율 maxSideRatio) / brick: 벽돌 삭제·score+brick.points·겹친 쪽으로 반사(한 틱 한 번) / miss: lives-1·serveTicks 뒤 패들 위 serveOffsetY 에서 가로 비율 serveSideRatio 로 다시 서브 (첫 서브도 serveTicks 뒤). 벽돌이 없으면 승리, 목숨이 없으면 패배",
   (ctx, p) => {
-    const v = ctx.state.vars;
+    const v = ctx.game.vars;
     const reflected = new Set<number>(); // 이번 틱에 벽돌에 반사된 공 (두 벽돌에 동시에 닿아도 한 번만)
     for (const ev of ctx.events(E.paddle, E.brick, E.miss)) {
       if (ev.type === E.paddle && ev.a !== undefined && ev.b !== undefined) {
@@ -42,8 +42,8 @@ const rules = system(
       }
     }
     v[V.best] = Math.max(v[V.best], v[V.score]);
-    if (v[V.lives] <= 0) return void (ctx.state.status = "lost");
-    if (ctx.rows(C.brick).every(({ t, row }) => !ctx.alive(t.ids[row]))) return void (ctx.state.status = "won");
+    if (v[V.lives] <= 0) return void (ctx.game.status = "lost");
+    if (ctx.rows(C.brick).every(({ t, row }) => !ctx.alive(t.ids[row]))) return void (ctx.game.status = "won");
     if (ctx.rows(C.ball).length > 0) return;
     if (v[V.serveIn] < p.serveTicks) return void (v[V.serveIn] += 1);
     const pad = ctx.rows(C.player)[0];

@@ -15,7 +15,7 @@ import type { GameDef } from "./types.ts";
 const systems = {
   ...builtinSystems,
   scoreTick: system({}, "테스트: 매 틱 score+1, best=max(best,score)", (ctx) => {
-    const v = ctx.state.vars;
+    const v = ctx.game.vars;
     v.score += 1;
     v.best = Math.max(v.best, v.score);
   }),
@@ -23,10 +23,10 @@ const systems = {
     for (const { t, row } of ctx.rows(p.tag)) ctx.emit(p.event, t.ids[row]);
   }),
   winAt: system({ var: ref("var"), gte: num() }, "테스트: vars[var] >= gte 이면 승리", (ctx, p) => {
-    if (ctx.state.vars[p.var] >= p.gte) ctx.state.status = "won";
+    if (ctx.game.vars[p.var] >= p.gte) ctx.game.status = "won";
   }),
   mark: system({ event: ref("event"), field: ref("field") }, "테스트: event 의 a 에 field=4", (ctx, p) => {
-    for (const ev of ctx.state.events) if (ev.type === p.event && ev.a !== undefined) ctx.setField(ev.a, p.field, 4);
+    for (const ev of ctx.game.events) if (ev.type === p.event && ev.a !== undefined) ctx.setField(ev.a, p.field, 4);
   }),
   walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50", (ctx, p) => {
     for (const t of ctx.tables(p.tag)) for (let r = 0; r < t.ids.length; r++) core(t).vx[r] = ctx.input.has("right") ? 50 : 0;

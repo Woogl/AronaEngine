@@ -12,7 +12,7 @@ const systems = {
   ...builtinSystems,
   // 테스트: 씬 틱이 at 이상이면 tag 엔티티를 name 상태로 (매 틱 부른다)
   switchAt: system({ tag: ref("component"), at: num(), name: str() }, "테스트: sceneTick>=at 이면 tag 엔티티 fsm.state=name", (ctx, p) => {
-    if (ctx.state.sceneTick < p.at) return;
+    if (ctx.game.sceneTick < p.at) return;
     for (const { t, row } of ctx.rows(p.tag)) {
       ctx.setFsm(t.ids[row], p.name);
       ctx.setFsm(t.ids[row], p.name); // 같은 시스템에서 두 번 불러도 이벤트는 한 번 (fsm 이 없던 엔티티도)

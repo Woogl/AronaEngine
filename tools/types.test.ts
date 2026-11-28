@@ -33,7 +33,7 @@ test("명령 버퍼 강제: 열 값 쓰기는 되고, 행·테이블 구조를 �
     `core(ctx.tables("a")[0]).x.push(1);`,
     `core(ctx.tables("a")[0]).x = [];`,
     `ctx.tables("a")[0].cols.x.length = 0;`,
-    `(ctx.state.ecs.tables).length = 0;`,
+    `(ctx.game.ecs.tables).length = 0;`,
   ]) {
     const errs = typeErrors(bad);
     // 엉뚱한 오류(경로 등)가 아니라 "없는 속성"·"읽기 전용" 오류여야 한다

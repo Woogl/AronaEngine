@@ -60,7 +60,7 @@ const rules = system(
   },
   "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hurt: lives-1·맞힌 적 탄 삭제, lives 0 이면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.power=heavyTicks / heal: lives+1 (maxLives 까지) / best=max(best,score)",
   (ctx, p) => {
-    const v = ctx.state.vars;
+    const v = ctx.game.vars;
     const damage = (id: number | undefined, d: number) => {
       if (id === undefined || !ctx.alive(id)) return;
       const l = ctx.locate(id);
@@ -122,12 +122,12 @@ const rules = system(
     }
     // 보스 잔해: chainEveryTicks 틱마다 몸 위 무작위 자리에서 폭발, 다 타면(bossdown) 승리
     for (const { t, row } of ctx.rows(C.bosswreck)) {
-      if (ctx.state.tick % p.chainEveryTicks !== 0) continue;
+      if (ctx.game.tick % p.chainEveryTicks !== 0) continue;
       const c = core(t);
       ctx.spawn(p.bossBoom, { pos: { x: c.x[row] + ctx.rng.range(-c.w[row] / 2, c.w[row] / 2), y: c.y[row] + ctx.rng.range(-c.h[row] / 2, c.h[row] / 2) } });
       ctx.emit(p.chainEvent, t.ids[row]);
     }
-    if (ctx.events(E.bossdown).length) ctx.state.status = "won";
+    if (ctx.events(E.bossdown).length) ctx.game.status = "won";
     // 쓰러진 잔해는 땅에 닿으면 멈추고 (미끄러지지 않게), 사라지기 fadeTicks 전부터 깜빡인다
     for (const t of ctx.tables(C.wreck)) {
       const c = core(t);
@@ -140,7 +140,7 @@ const rules = system(
     v[V.best] = Math.max(v[V.best], v[V.score]);
     // 보스 잔해가 타는 동안(승리 연출)에는 지지 않는다. bossdown 틱이면 승리가 먼저
     const bossBurning = ctx.tables(C.bosswreck).some((t) => t.ids.some((id) => ctx.alive(id)));
-    if (v[V.lives] <= 0 && ctx.state.status === "playing" && !bossBurning) ctx.state.status = "lost";
+    if (v[V.lives] <= 0 && ctx.game.status === "playing" && !bossBurning) ctx.game.status = "lost";
   },
 );
 

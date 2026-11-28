@@ -214,7 +214,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
 
   const ctx: Ctx = {
     def,
-    state,
+    game: state,
     input: actions,
     pointer: baseDef.pointer ? pointer : undefined,
     rng: createRng(state),
