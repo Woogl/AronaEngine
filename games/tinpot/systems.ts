@@ -1,6 +1,6 @@
 // Tinpot Commando 전용 시스템: 보스 단계와 게임 규칙(피해·처치·피격·아이템·승패). 조작·순찰·밟기·사격·탄막·피격·스폰은 기능 모듈, 수치는 game.json with.
 import { core, numCol } from "../../engine/sim/ecs.ts";
-import { emits, num, ref, system } from "../../engine/sim/params.ts";
+import { arr, emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as hurt from "../../modules/hurt/index.ts";
 import * as patrol from "../../modules/patrol/index.ts";
@@ -46,6 +46,17 @@ const rules = system(
     hitBlink: num(),
     heavyTicks: num(),
     maxLives: num(),
+    corpse: ref("prefab"),
+    turretWreck: ref("prefab"),
+    bossWreck: ref("prefab"),
+    scrap: arr(ref("prefab")),
+    scrapCount: num(),
+    scrapSpeed: num(),
+    knockback: num(),
+    fadeTicks: num(),
+    chainEvery: num(),
+    downEvent: emits(),
+    chainEvent: emits(),
   },
   "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도) → hp 0 이면 폭발·killEvent·score+killScore (보스는 bossScore·승리) / hurt: lives-1·맞힌 적 탄 삭제, lives 0 이면 패배 / powerup: gun.power=heavyTicks / heal: lives+1 (maxLives 까지) / best=max(best,score)",
   (ctx, p) => {
@@ -61,11 +72,29 @@ const rules = system(
       if (boss) v[V.bossDmg] += dealt;
       if (hp[l.row] > 0) return void ctx.setField(id, F.blink.ticks, p.hitBlink);
       const c = core(l.t);
-      ctx.emit(p.killEvent, id);
-      ctx.spawn(boss ? p.bossBoom : p.boom, { pos: { x: c.x[l.row], y: c.y[l.row] } });
-      ctx.destroy(id);
+      const pos = { x: c.x[l.row], y: c.y[l.row] };
+      // 플레이어 반대쪽으로 넘어간다 (잔해는 플레이어를 바라본다)
+      const pl = ctx.rows(C.player)[0];
+      const away = pl && core(pl.t).x[pl.row] > pos.x ? -1 : 1;
       v[V.score] += boss ? p.bossScore : p.killScore;
-      if (boss) ctx.state.status = "won";
+      if (boss) {
+        // 보스: 잔해가 연쇄 폭발하다가 bossdown 에 승리. 화면의 적 탄은 지운다
+        ctx.emit(p.killEvent, id);
+        ctx.spawn(p.bossWreck, { pos, facing: c.facing[l.row] || -1 });
+        for (const t of ctx.tables(C.bullet)) for (const b of t.ids) ctx.destroy(b);
+      } else if (l.t.components.includes(C.walker)) {
+        // 볼트봇: 총에 맞아 뒤로 튕기며 쓰러진다 (폭발 없음)
+        ctx.emit(p.downEvent, id);
+        ctx.spawn(p.corpse, { pos, facing: -away, vel: { x: away * p.knockback, y: -p.knockback * 1.6 } });
+      } else {
+        // 포탑: 폭발하며 고철을 흩뿌리고 잔해가 남는다
+        ctx.emit(p.killEvent, id);
+        ctx.spawn(p.boom, { pos });
+        ctx.spawn(p.turretWreck, { pos });
+        for (let i = 0; i < p.scrapCount; i++)
+          ctx.spawn(p.scrap[i % p.scrap.length], { pos, vel: { x: ctx.rng.range(-p.scrapSpeed, p.scrapSpeed), y: -ctx.rng.range(p.scrapSpeed, p.scrapSpeed * 2) } });
+      }
+      ctx.destroy(id);
     };
     each(ctx, E.strike, (a, b) => {
       if (a === undefined || !ctx.alive(a)) return; // 한 발은 한 번만 맞는다
@@ -90,6 +119,20 @@ const rules = system(
       ctx.destroy(b);
       v[V.lives] = Math.min(p.maxLives, v[V.lives] + 1);
     });
+    // 보스 잔해: chainEvery 틱마다 몸 위 무작위 자리에서 폭발, 다 타면(bossdown) 승리
+    for (const { t, row } of ctx.rows(C.bosswreck)) {
+      if (ctx.state.tick % p.chainEvery !== 0) continue;
+      const c = core(t);
+      ctx.spawn(p.bossBoom, { pos: { x: c.x[row] + ctx.rng.range(-c.w[row] / 2, c.w[row] / 2), y: c.y[row] + ctx.rng.range(-c.h[row] / 2, c.h[row] / 2) } });
+      ctx.emit(p.chainEvent, t.ids[row]);
+    }
+    if (ctx.state.events.some((e) => e.type === E.bossdown)) ctx.state.status = "won";
+    // 쓰러진 잔해는 사라지기 fadeTicks 전부터 깜빡인다
+    for (const t of ctx.tables(C.wreck)) {
+      const fuse = numCol(t, F.fuse.ticks);
+      if (!fuse) continue;
+      for (let r = 0; r < t.ids.length; r++) if (fuse[r] <= p.fadeTicks && fuse[r] > 0) ctx.setField(t.ids[r], F.blink.ticks, fuse[r]);
+    }
     v[V.best] = Math.max(v[V.best], v[V.score]);
     if (v[V.lives] <= 0 && ctx.state.status === "playing") ctx.state.status = "lost"; // 보스를 부순 틱이면 승리가 먼저
   },

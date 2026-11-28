@@ -1,8 +1,12 @@
-// 게임 계약 테스트: 공통 계약 + 런앤건 동작 (사격으로 처치·밟기·보스·가만히 있으면 패배)
+// 게임 계약 테스트: 공통 계약 + 런앤건 동작 (사격으로 처치·밟기·쓰러짐 연출·보스 연쇄 폭발·가만히 있으면 패배)
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { has } from "../../engine/sim/components.ts";
+import { entities } from "../../engine/sim/ecs.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
+import type { State } from "../../engine/sim/types.ts";
 import { gameContract } from "../../engine/test/contract.ts";
+import { C } from "./components.gen.ts";
 import * as game from "./index.ts";
 
 const { bots, def, systems } = game;
@@ -22,7 +26,12 @@ test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (�
   assert.equal(r.final.scene, "victory");
   const boss = def.prefabs.boss.components?.health?.hp;
   assert.equal(r.vars.bossDmg, boss, "보스 피해 = 보스 hp");
-  assert.ok(r.events.filter((e) => e.type === "kill").length >= 10, "적을 쓰러뜨린다");
+  assert.ok(r.events.filter((e) => e.type === "kill" || e.type === "down").length >= 10, "적을 쓰러뜨린다 (포탑·보스 kill, 볼트봇 down)");
+  // 보스는 바로 사라지지 않고 연쇄 폭발한 뒤(chain) 잔해가 다 타면(bossdown) 승리
+  const bossKill = r.events.find((e) => e.type === "kill" && e.a !== undefined && r.events.some((c) => c.type === "chain" && c.tick > e.tick))!;
+  const chains = r.events.filter((e) => e.type === "chain" && e.tick > bossKill.tick).length;
+  assert.ok(chains >= 5, `연쇄 폭발 ${chains}번`);
+  assert.ok(r.events.some((e) => e.type === "bossdown"), "잔해가 다 탐");
   assert.equal(r.events.filter((e) => e.type === "mode").length, 2, "보스 단계가 phase2·phase3 로 바뀐다");
   for (const type of ["powerup", "heal", "fire"]) assert.ok(r.events.some((e) => e.type === type), `${type} 이벤트`);
   assert.equal(r.vars.best, r.vars.score, "최고 기록 갱신");
@@ -32,7 +41,20 @@ test("밟기: 제자리에서 뛰기만 해도 다가오는 볼트봇을 밟아 
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 20, policy: () => ["jump"] });
   const stomp = r.events.find((e) => e.type === "stomp");
   assert.ok(stomp, "밟기");
-  assert.ok(r.events.some((e) => e.type === "kill" && e.a === stomp.b), "밟힌 볼트봇이 쓰러진다");
+  assert.ok(r.events.some((e) => e.type === "down" && e.a === stomp.b), "밟힌 볼트봇이 쓰러진다");
+});
+
+test("쓰러짐: 볼트봇은 폭발 대신 뒤로 넘어간 잔해를 남기고, 잔해는 깜빡이다 사라진다", () => {
+  const corpses = (st: State) => entities(st).filter((e) => has(e, C.wreck) && e.size.x === def.prefabs.grunt_corpse.size?.x);
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 20, policy: () => ["jump"] });
+  const down = r.events.find((e) => e.type === "down")!;
+  const at = (t: number) => runHeadless(def, systems, { seed: 1, maxTicks: t, policy: () => ["jump"] }).final;
+  assert.equal(corpses(at(down.tick + 2)).length, 1, "잔해가 생긴다");
+  assert.ok(!r.events.some((e) => e.type === "kill" && e.a === down.a), "볼트봇은 폭발(kill) 하지 않는다");
+  const fuse = Number(def.prefabs.grunt_corpse.components?.fuse?.ticks);
+  const late = corpses(at(down.tick + fuse - 10))[0];
+  assert.ok(late && Number(late.components.blink?.ticks) > 0, "사라지기 전에 깜빡인다");
+  assert.equal(corpses(at(down.tick + fuse + 5)).length, 0, "그리고 사라진다");
 });
 
 test("가만히 있으면 맞기만 하고 이기지 못한다 (무적 시간 동안은 다시 맞지 않는다)", () => {
