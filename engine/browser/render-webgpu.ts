@@ -27,7 +27,7 @@ struct Out {
   @location(2) local: vec2f,
   @location(3) @interpolate(flat) mode: f32,
   @location(4) @interpolate(flat) radius: f32,
-  @location(5) @interpolate(flat) seg: vec4f, // 선: 끝점 x1, y1, x2, y2 (px)
+  @location(5) @interpolate(flat) seg: vec4f, // 선: 끝점 x1, y1, x2, y2 (px) / 텍스처: 그림 칸 u0, v0, u1, v1
   @location(6) px: vec2f,
   @location(7) @interpolate(flat) param: f32,
 };
@@ -65,7 +65,11 @@ struct Out {
     return vec4f(o.color.rgb, o.color.a * a);
   }
   if (o.mode > 0.5) {
-    return textureSampleLevel(atlas, samp, o.uv, 0.0);
+    // 그림 가장자리 픽셀에서 보간된 uv 가 칸 밖(아틀라스 여백·옆 그림)으로 넘지 않게 그림 칸 안쪽 반 텍셀로 묶는다.
+    // 안 묶으면 출력 배율이 정수가 아닐 때 타일 경계에 여백(투명)이 찍혀 뒤 배경이 가는 선으로 보인다
+    let half = 0.5 / vec2f(textureDimensions(atlas));
+    let uv = clamp(o.uv, min(o.seg.xy, o.seg.zw) + half, max(o.seg.xy, o.seg.zw) - half);
+    return textureSampleLevel(atlas, samp, uv, 0.0);
   }
   return o.color;
 }
