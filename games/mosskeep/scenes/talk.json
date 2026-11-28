@@ -1,7 +1,8 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "world": {"width":960,"height":528,"background":"#141a18"},
-  "initial": [{"prefab":"dialogue_box","pos":{"x":480,"y":430}},{"prefab":"speaker_tag","pos":{"x":150,"y":336}}],
+  "initial": [],
+  "widgets": [{"dialogue":true,"x":480,"y":430}],
   "systems": [
     {"use":"focus","with":{"confirm":"act","event":"select","tap":"tap","moveEvent":"move"}},
     {
@@ -10,8 +11,8 @@
         "advance": ["act","tap"],
         "endEvent": "ended",
         "lineEvent": "line",
-        "speaker": "speaker_tag",
-        "choice": "choice_button",
+        "speaker": "speaker",
+        "choice": "ui_choice",
         "choiceAt": {"x":790,"y":270},
         "choiceGap": 58,
         "select": "select",

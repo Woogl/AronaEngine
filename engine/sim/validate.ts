@@ -6,7 +6,8 @@ import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, res
 import { tileSpawns } from "./tilemap.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import type { RefKind, Ref, Report } from "./params.ts";
-import type { GameDef, SystemRegistry } from "./types.ts";
+import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
+import type { GameDef, SystemRegistry, WidgetButton } from "./types.ts";
 
 const PAD_BUTTONS = new Set(
   "A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStickLeft LStickRight LStickUp LStickDown".split(" "),
@@ -24,7 +25,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   // 기본 데이터: 게임 목록·링크 미리보기에 쓰인다 (thumbnail 은 선택이고 검사는 봇이 필요해 gameContract 에서)
   need(typeof def.title === "string" && def.title.trim(), "title: 비어 있지 않은 문자열 필요");
   need(typeof def.description === "string" && def.description.trim(), "description: 비어 있지 않은 문자열 필요");
-  const prefabs = new Set(Object.keys(def.prefabs ?? {}));
+  for (const k of KIT_PREFABS) need(!Object.hasOwn(def.prefabs ?? {}, k), `prefabs.${k}: 키트 프리팹 이름이다 (엔진이 ui 스타일로 만든다. 다른 이름으로 만들고 extends 로 이어받는다)`);
+  const prefabs = new Set([...Object.keys(def.prefabs ?? {}), ...KIT_PREFABS]);
   const sprites = new Set(Object.keys(def.sprites ?? {}));
   const anims = new Set(Object.keys(def.animations ?? {}));
   const scenes = new Set(Object.keys(def.scenes ?? {}));
@@ -227,6 +229,14 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const m of text.matchAll(STRING_REF)) ok(strings.has(m[1]), `${where}: locale.strings 에 없는 문자열 {@${m[1]}}`);
     ok(text.replace(STRING_REF, "").indexOf("{@") < 0, `${where}: 잘못 쓴 문자열 참조 "${text}" ({@키} 꼴로)`);
   };
+  /** 버튼의 할 일(goto·push·pop·emit): 있는 씬·이벤트 이름 규칙, 씬으로 가는 일은 하나만 */
+  const buttonRefs = (ok: (cond: unknown, msg: string) => void, where: string, b: { goto?: unknown; push?: unknown; pop?: unknown; emit?: unknown }) => {
+    for (const k of ["goto", "push"] as const) if (typeof b[k] === "string" && b[k] !== "") ok(scenes.has(b[k]), `${where}.${k}: 없는 씬 "${b[k]}"`);
+    ok([b.goto, b.push, b.pop].filter((v) => v !== undefined && v !== "" && v !== false).length <= 1, `${where}: goto·push·pop 은 하나만`);
+    if (typeof b.emit === "string" && b.emit !== "") ok(NAME_RULES.word.re.test(b.emit), `${where}.emit: 이벤트 이름 "${b.emit}" 은 ${NAME_RULES.word.doc}`);
+  };
+  for (const [k, part] of Object.entries(isPlain(def.ui) ? (def.ui ?? {}) : {}))
+    for (const [f, v] of Object.entries(isPlain(part) ? part : {})) if (typeof v === "number") need(v > 0 || (f === "gap" && v === 0), `ui.${k}.${f}: 양수 필요 (${v})`);
   need(def.dialogues === undefined || isPlain(def.dialogues), "dialogues: { 이름: { lines } } 객체여야 함");
   for (const [name, d] of Object.entries(isPlain(def.dialogues) ? (def.dialogues ?? {}) : {})) {
     const lines = d?.lines;
@@ -248,6 +258,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       need(label, `prefabs.${name}: dialogue 컴포넌트에는 label 이 함께 필요하다 (대사를 쓸 곳)`);
       need(id === undefined || id === "" || (typeof id === "string" && Object.hasOwn(def.dialogues ?? {}, id)), `prefabs.${name}.components.dialogue.id: dialogues 에 없는 대사 "${id}"`);
     }
+    if (comps?.button) buttonRefs(need, `prefabs.${name}.components.button`, comps.button);
     if (!label) continue;
     if (typeof label.text === "string") textRefs(need, `prefabs.${name}.components.label.text`, label.text, def.vars);
     need(label.align === undefined || ["center", "left", "right"].includes(String(label.align)), `prefabs.${name}.components.label.align: center·left·right 중 하나 ("${label.align}")`);
@@ -282,6 +293,27 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     const scenePrefabs = new Set<string>([...(d.initial ?? []), ...tileSpawns(d)].map((i) => i.prefab).filter((n) => prefabs.has(n)));
     // 이 씬의 엔티티가 가진 프리팹 목록 필드(스포너가 만드는 것)도 이 씬에서 생길 수 있다
     for (const n of [...scenePrefabs]) for (const [, names] of prefabLists(n)) for (const m of names) if (prefabs.has(m)) scenePrefabs.add(m);
+    // 위젯: 키트 프리팹으로 만들어진다
+    const widgetButtons: WidgetButton[] = [];
+    (Array.isArray(d.widgets) ? d.widgets : []).forEach((w, n) => {
+      const at2 = `widgets[${n}]`;
+      nd([w.panel, w.button, w.menu, w.dialogue].filter((x) => x !== undefined).length === 1, `${at2}: panel·button·menu·dialogue 중 하나만`);
+      if (w.panel) nd(w.panel.w > 0 && w.panel.h > 0, `${at2}.panel: w·h 양수 필요`);
+      if (w.menu) nd(Array.isArray(w.menu) && w.menu.length > 0, `${at2}.menu: 버튼이 하나 이상 필요`);
+      for (const [i, b] of [...(w.button ? [w.button] : []), ...(Array.isArray(w.menu) ? w.menu : [])].entries()) {
+        const where = w.button ? `${at2}.button` : `${at2}.menu[${i}]`;
+        widgetButtons.push(b);
+        nd(typeof b.text === "string" && b.text !== "", `${where}.text: 글이 필요`);
+        if (typeof b.text === "string") textRefs(nd, `${where}.text`, b.text, d.vars);
+        nd(b.w === undefined || b.w > 0, `${where}.w: 양수 필요`);
+        nd(b.goto !== undefined || b.push !== undefined || b.pop === true || b.emit !== undefined, `${where}: 고르면 할 일이 없다 (goto·push·pop·emit 중 하나)`);
+        buttonRefs(nd, where, b);
+      }
+    });
+    for (const w of Array.isArray(d.widgets) ? widgetSpawns(d) : []) scenePrefabs.add(w.prefab);
+    if (widgetButtons.length) nd(d.systems?.some((x) => x.use === "focus"), "widgets: 버튼이 있으므로 systems 에 focus 가 필요");
+    // 버튼이 고르면 내는 이벤트 (위젯·이 씬에서 생길 수 있는 프리팹의 button.emit)
+    for (const b of widgetButtons) if (typeof b.emit === "string" && b.emit !== "") events.add(b.emit);
     // vars 는 씬을 넘어 이어지므로 기본 vars + 모든 씬의 vars 를 받는다
     const allVars = new Set([...Object.keys(def.vars ?? {}), ...Object.values(def.scenes ?? {}).flatMap((sc) => Object.keys(sc.vars ?? {}))]);
     // 이름 참조 종류 → 있는지 확인. 시스템 파라미터 정의(params.ts 의 ref)가 무엇을 가리키는지 정한다.
@@ -354,6 +386,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         counted.set(f, untagged || (counted.get(f) ?? false));
       }
     });
+    for (const pf of scenePrefabs) {
+      const emit = extendsChain(def, pf).cycle ? undefined : resolvePrefab(def, pf)?.components?.button?.emit;
+      if (typeof emit === "string" && emit !== "") events.add(emit);
+    }
     for (const l of listens) nd(events.has(l.name), `${l.path}: "${l.name}" 를 발생시키는 시스템이 없음 (게임 전용 시스템이 emit 한다면 emits() 로 선언)`);
     const tm = d.tilemap;
     if (tm) {

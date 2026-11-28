@@ -1,17 +1,23 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "world": {"width":960,"height":528,"background":"#141a18"},
-  "initial": [
-    {"prefab":"dim","pos":{"x":480,"y":264}},
-    {"prefab":"panel","pos":{"x":480,"y":270}},
-    {"prefab":"button_resume","pos":{"x":480,"y":240}},
-    {"prefab":"button_settings","pos":{"x":480,"y":304}},
-    {"prefab":"button_title","pos":{"x":480,"y":368}}
+  "initial": [],
+  "widgets": [
+    {"panel":{"w":960,"h":528,"color":"#0b100eaa"},"x":480,"y":264},
+    {"panel":{"w":420,"h":330},"x":480,"y":270},
+    {
+      "menu": [
+        {"text":"{@resume}","pop":true},
+        {"text":"{@settings}","push":"settings"},
+        {"text":"{@toTitle}","goto":"title"}
+      ],
+      "x": 480,
+      "y": 240
+    }
   ],
   "systems": [
     {"use":"scenePop","with":{"action":"menu"}},
-    {"use":"focus","with":{"confirm":"act","event":"select","tap":"tap","moveEvent":"move"}},
-    {"use":"menu","with":{"select":"select","play":"play","settings":"settings","title":"title","volumeStep":20}}
+    {"use":"focus","with":{"confirm":"act","event":"select","tap":"tap","moveEvent":"move"}}
   ],
   "hud": [{"text":"{@paused}","x":480,"y":180,"align":"center","size":36,"color":"#a7d98b"}]
 }

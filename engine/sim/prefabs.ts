@@ -1,4 +1,5 @@
 // 프리팹 상속(extends)과 자식(children). 정의(def)에서 "다 펼친" 프리팹을 계산한다.
+import { kitPrefab } from "./kit.ts";
 import type { Collider, Component, GameDef, PrefabDef } from "./types.ts";
 
 /** extends 깊이 한도: 기본 → 파생 → 파생의 파생 까지 (AI 가 최종 값을 추적하기 쉽게) */
@@ -9,9 +10,9 @@ export const MAX_CHILD_DEPTH = 16;
 /** 프리팹 collider 에 w·h 가 없을 때의 값 (px) */
 export const DEFAULT_COLLIDER: Readonly<Collider> = { shape: "rect", w: 16, h: 16 };
 
-/** extends 를 따라가며 합친 프리팹. 없는 이름이면 undefined. 순환이면 오류 (validateDef 가 먼저 잡는다) */
+/** extends 를 따라가며 합친 프리팹 (게임 프리팹이 아니면 키트 프리팹 ui_*). 없는 이름이면 undefined. 순환이면 오류 (validateDef 가 먼저 잡는다) */
 export function resolvePrefab(def: GameDef, name: string, seen: string[] = []): PrefabDef | undefined {
-  if (!def.prefabs || !Object.hasOwn(def.prefabs, name)) return undefined;
+  if (!def.prefabs || !Object.hasOwn(def.prefabs, name)) return kitPrefab(def, name);
   const p = def.prefabs[name];
   if (p.extends === undefined) return p;
   if (seen.includes(name)) throw new Error(`prefab extends 순환: ${[...seen, name].join(" → ")}`);

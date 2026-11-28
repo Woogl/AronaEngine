@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "menu_button",
-  "components": {"to_title":{},"label":{"text":"{@toTitle}"}}
-}

@@ -1,5 +1,4 @@
-// Moss Keep 전용 시스템: 한 칸씩 걷기, 줍기, 말 걸기, 메뉴, 대화의 분기. 수치·이름은 game.json 의 with.
-import { has } from "../../engine/sim/components.ts";
+// Moss Keep 전용 시스템: 한 칸씩 걷기, 줍기, 말 걸기, 설정, 대화의 분기. 수치·이름은 game.json 의 with.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
@@ -70,23 +69,14 @@ const interact = system(
   },
 );
 
-/** 메뉴: 고른 버튼에 붙은 컴포넌트로 할 일을 정한다 (타이틀·일시정지·설정 화면이 함께 쓴다) */
-const menu = system(
-  { select: ref("event"), play: ref("scene"), settings: ref("scene"), title: ref("scene"), volumeStep: num() },
-  "select 이벤트(a=고른 버튼)마다 버튼의 컴포넌트를 본다: to_play 면 play 씬으로, to_title 이면 title 씬으로, to_settings 면 settings 씬을 올리고, do_close 면 이 화면을 내린다. " +
-    "set_lang 은 다음 언어로, set_volume 은 volume 을 volumeStep 만큼 올리고 volumeMax 를 넘으면 0 으로",
+/** 설정 화면: 버튼이 낸 이벤트로 언어와 소리 크기를 바꾼다 (씬 전환은 버튼의 goto·push·pop 이 한다) */
+const settings = system(
+  { lang: ref("event"), volume: ref("event"), volumeStep: num() },
+  "lang 이벤트마다 다음 언어로, volume 이벤트마다 volume 을 volumeStep 만큼 올리고 volumeMax 를 넘으면 0 으로. focus 뒤에 둔다",
   (ctx, p) => {
     const v = ctx.game.vars;
-    for (const { a } of ctx.events(p.select)) {
-      const button = a === undefined ? undefined : ctx.get(a);
-      if (!button) continue;
-      if (has(button, C.to_play)) ctx.goto(p.play);
-      else if (has(button, C.to_title)) ctx.goto(p.title);
-      else if (has(button, C.to_settings)) ctx.push(p.settings);
-      else if (has(button, C.do_close)) ctx.pop();
-      else if (has(button, C.set_lang)) v[V.lang] = (v[V.lang] + 1) % (ctx.def.locale?.langs.length ?? 1);
-      else if (has(button, C.set_volume)) v[V.volume] = v[V.volume] + p.volumeStep > v[V.volumeMax] ? 0 : v[V.volume] + p.volumeStep;
-    }
+    ctx.events(p.lang).forEach(() => (v[V.lang] = (v[V.lang] + 1) % (ctx.def.locale?.langs.length ?? 1)));
+    ctx.events(p.volume).forEach(() => (v[V.volume] = v[V.volume] + p.volumeStep > v[V.volumeMax] ? 0 : v[V.volume] + p.volumeStep));
   },
 );
 
@@ -126,4 +116,4 @@ const talk = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, gridWalk, collect, interact, menu, talk };
+export const systems: SystemRegistry = { ...builtinSystems, gridWalk, collect, interact, settings, talk };
