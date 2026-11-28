@@ -24,16 +24,22 @@ function turned(look: Look, cs: [number, number], x: number, y: number): [number
   return [look.px + dx * cs[0] - dy * cs[1], look.py + dx * cs[1] + dy * cs[0]];
 }
 
+/** 다각형 점 번호를 차례로, 이어서 겹친 점(처음·끝 포함)은 하나로 친다 */
+export function polyRing(p: number[]): number[] {
+  const same = (a: number, b: number) => p[a * 2] === p[b * 2] && p[a * 2 + 1] === p[b * 2 + 1];
+  const ring: number[] = [];
+  for (let i = 0; i < p.length / 2; i++) if (ring.length === 0 || !same(ring[ring.length - 1], i)) ring.push(i);
+  while (ring.length > 1 && same(ring[0], ring[ring.length - 1])) ring.pop();
+  return ring;
+}
+
 /** 다각형 [x1,y1,...] 을 삼각형으로 나눈다 (귀 자르기, 변이 엇갈리지 않는 다각형). [i, j, k, edges] 묶음 (edges 는 DrawCmd tri 와 같은 비트). 모양마다 한 번만 계산한다 */
 const triCache = new WeakMap<number[], number[]>();
 export function triangulate(p: number[]): number[] {
   const hit = triCache.get(p);
   if (hit) return hit;
   const n = p.length / 2, out: number[] = [];
-  const same = (a: number, b: number) => p[a * 2] === p[b * 2] && p[a * 2 + 1] === p[b * 2 + 1];
-  const ring: number[] = []; // 이어서 겹친 꼭짓점(처음·끝 포함)은 하나로 친다
-  for (let i = 0; i < n; i++) if (ring.length === 0 || !same(ring[ring.length - 1], i)) ring.push(i);
-  while (ring.length > 1 && same(ring[0], ring[ring.length - 1])) ring.pop();
+  const ring = polyRing(p);
   const m = ring.length, pos: number[] = Array(n).fill(-1);
   ring.forEach((v, i) => (pos[v] = i));
   const cross = (a: number, b: number, c: number) => (p[b * 2] - p[a * 2]) * (p[c * 2 + 1] - p[a * 2 + 1]) - (p[b * 2 + 1] - p[a * 2 + 1]) * (p[c * 2] - p[a * 2]);

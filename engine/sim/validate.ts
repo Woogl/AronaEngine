@@ -5,6 +5,7 @@ import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { BLEND_MODES } from "./draw.ts";
+import { polyRing } from "./picture.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
@@ -504,11 +505,8 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
   return errs;
 }
 
-/** 다각형에서 이어지지 않은 두 점이 같은 자리인가 (이어서 겹친 점은 하나로 친다) */
+/** 다각형에서 이어지지 않은 두 점이 같은 자리인가 */
 function touches(p: number[]): boolean {
-  const n = p.length / 2, same = (i: number, j: number) => p[i * 2] === p[j * 2] && p[i * 2 + 1] === p[j * 2 + 1];
-  const ring: number[] = [];
-  for (let i = 0; i < n; i++) if (ring.length === 0 || !same(ring[ring.length - 1], i)) ring.push(i);
-  while (ring.length > 1 && same(ring[0], ring[ring.length - 1])) ring.pop();
-  return ring.some((a, i) => ring.some((b, j) => j > i && same(a, b)));
+  const ring = polyRing(p), key = ring.map((i) => `${p[i * 2]},${p[i * 2 + 1]}`);
+  return new Set(key).size !== key.length;
 }
