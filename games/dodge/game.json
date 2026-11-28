@@ -59,24 +59,16 @@
     "gem_shine": {"frames":["gem1","gem1","gem2"],"fps":6}
   },
   "components": {"player":{},"demo":{},"gem":{},"heart":{},"hazard":{}},
-  "initial": [{"prefab":"player","pos":{"x":240,"y":560}}],
+  "initial": [
+    {"prefab":"player","pos":{"x":240,"y":560}},
+    {"prefab":"spawner_rock","pos":{"x":0,"y":0}},
+    {"prefab":"spawner_gem","pos":{"x":0,"y":0}},
+    {"prefab":"spawner_heart","pos":{"x":0,"y":0}}
+  ],
   "systems": [
     {"use":"controlVelocity","with":{"tag":"player","speed":280}},
     {"use":"followPointer","with":{"tag":"player","speed":340,"action":"steer"}},
-    {
-      "use": "spawner",
-      "with": {
-        "prefab": "rock",
-        "prefabs": ["rock","rock","rock_big"],
-        "everyTicks": 38,
-        "minEveryTicks": 14,
-        "rampPerSpawn": 0.2,
-        "speedY": [150,290],
-        "speedX": [-40,40]
-      }
-    },
-    {"use":"spawner","with":{"prefab":"gem","everyTicks":75}},
-    {"use":"spawner","with":{"prefab":"heart","everyTicks":1500}},
+    {"use":"spawner"},
     {"use":"magnet","with":{"tag":"gem","target":"player","radius":100,"strength":240}},
     {"use":"move"},
     {"use":"clampToWorld","with":{"tag":"player"}},

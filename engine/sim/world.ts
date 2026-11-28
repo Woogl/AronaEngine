@@ -50,7 +50,6 @@ function enterScene(def: GameDef, state: State, scene: string) {
   state.sceneTick = 0;
   state.status = "playing";
   state.ecs = { tables: [] };
-  for (const k of Object.keys(state.vars)) if (k.startsWith("__")) delete state.vars[k]; // 시스템 내부 타이머 초기화
   Object.assign(state.vars, def.scenes?.[scene]?.vars);
   for (const init of [...d.initial, ...tileSpawns(d)])
     spawnTree(d, prefabRow(d, init.prefab, { pos: init.pos }), (r) => {

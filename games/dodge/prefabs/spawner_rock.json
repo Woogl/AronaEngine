@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "spawner": {
+      "prefab": "rock rock rock_big",
+      "everyTicks": 38,
+      "minEveryTicks": 14,
+      "rampPerSpawn": 0.2,
+      "speedYMin": 150,
+      "speedYMax": 290,
+      "speedXMin": -40,
+      "speedXMax": 40
+    }
+  },
+  "size": {"x":0,"y":0}
+}
