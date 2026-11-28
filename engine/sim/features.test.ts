@@ -74,7 +74,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   assert.match(errs, /systems\[1\]\.with\.tag: string 이어야 함/);
   assert.match(errs, /systems\[2\]\.with\.idle: 없는 스프라이트\/애니메이션 "nope"/);
   assert.match(errs, /systems\[3\]\.with\.var: vars 에 없는 변수 "scor"/);
-  assert.match(errs, /systems\[4\]\.with\.target: /);
+  assert.match(errs, /systems\[4\]\.with\.target: "a" \| "b" 중 하나여야 함 \(실제 "c"\)/);
   assert.match(errs, /systems\[4\]\.with\.event: "boom" 를 발생시키는 시스템이 없음/);
   assert.match(errs, /systems\[5\]\.with\.action\[1\]: 없는 액션 "jmp"/);
 });
