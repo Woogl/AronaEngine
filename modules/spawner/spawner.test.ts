@@ -74,3 +74,12 @@ test("spawner: 스포너가 만드는 프리팹에 자식이 있으면 그 씬�
   d.prefabs.rock_tail = { size: { x: 4, y: 4 } };
   assert.match(validateDef(d, systems).join("\n"), /자식이 있는 프리팹\(rock\)이 생기므로 followParent 가 필요/);
 });
+
+test("spawner: atSelf 면 스포너 엔티티 자리에 만든다", () => {
+  const d = build([{ prefab: "rock", everyTicks: 2, atSelf: true }]);
+  d.initial[0].pos = { x: 150, y: 60 };
+  let s: State = createState(d, 3);
+  for (let t = 0; t < 4; t++) s = step(d, systems, s, []);
+  assert.equal(rocks(s).length, 2);
+  for (const e of rocks(s)) assert.deepEqual(e.pos, { x: 150, y: 60 });
+});
