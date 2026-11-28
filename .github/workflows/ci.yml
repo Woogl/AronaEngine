@@ -1,0 +1,31 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: 봇 플레이 통계
+        run: |
+          npm run sim -- dodge --bot greedy --seeds 1-20 | tail -1
+          npm run sim -- platformer --bot jumper --seeds 1-5 | tail -1
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: 브라우저 스모크 테스트
+        run: for g in $(ls dist/*.html | xargs -n1 basename | sed 's/\.html$//' | grep -v '^index$'); do npm run smoke -- "$g"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: dist/*-smoke.png

@@ -1,0 +1,369 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RuonEngine game definition",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "description": "게임 id (= games/<id> 폴더 이름)"
+    },
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "tickRate": {
+      "type": "number",
+      "description": "초당 시뮬레이션 틱 수"
+    },
+    "world": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "background": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "background"
+      ],
+      "additionalProperties": false
+    },
+    "view": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "camera": {
+      "type": "object",
+      "properties": {
+        "follow": {
+          "type": "string",
+          "description": "따라갈 엔티티 태그"
+        }
+      },
+      "required": [
+        "follow"
+      ],
+      "additionalProperties": false
+    },
+    "actions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "vars": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "sprites": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "pixels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "palette": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "pixels",
+          "palette"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "prefabs": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pos": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          },
+          "vel": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          },
+          "size": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          },
+          "shape": {
+            "enum": [
+              "rect",
+              "circle"
+            ]
+          },
+          "color": {
+            "type": "string"
+          },
+          "sprite": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "string",
+                "boolean"
+              ]
+            }
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    "initial": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "prefab": {
+            "type": "string"
+          },
+          "pos": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "prefab",
+          "pos"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "tilemap": {
+      "type": "object",
+      "properties": {
+        "tileSize": {
+          "type": "number"
+        },
+        "legend": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "solid": {
+                "type": "boolean"
+              },
+              "hazard": {
+                "type": "boolean"
+              },
+              "color": {
+                "type": "string"
+              },
+              "sprite": {
+                "type": "string"
+              },
+              "prefab": {
+                "type": "string"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "tileSize",
+        "legend",
+        "rows"
+      ],
+      "additionalProperties": false
+    },
+    "sounds": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "wave": {
+            "enum": [
+              "sine",
+              "square",
+              "triangle",
+              "sawtooth"
+            ]
+          },
+          "freq": {
+            "type": "number"
+          },
+          "freqEnd": {
+            "type": "number"
+          },
+          "duration": {
+            "type": "number"
+          },
+          "volume": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "wave",
+          "freq",
+          "duration"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "sfx": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "systems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "use": {
+            "type": "string"
+          },
+          "with": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "use"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "hud": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "align": {
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ]
+          }
+        },
+        "required": [
+          "text",
+          "x",
+          "y"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "tickRate",
+    "world",
+    "actions",
+    "vars",
+    "prefabs",
+    "initial",
+    "systems"
+  ],
+  "additionalProperties": false
+}

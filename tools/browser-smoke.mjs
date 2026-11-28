@@ -1,7 +1,7 @@
 // 실제 브라우저(Chromium)에서 빌드 결과를 열어 __engine API로 조작하고 스크린샷을 남긴다.
 //   node tools/browser-smoke.mjs dodge
 import { createRequire } from "node:module";
-const { chromium } = createRequire(import.meta.url)("playwright"); // devDependency 또는 전역 설치 (NODE_PATH)
+const { chromium } = createRequire(import.meta.url)("playwright"); // 처음 한 번: npx playwright install chromium
 import { resolve } from "node:path";
 const game = process.argv[2] ?? "dodge";
 const browser = await chromium.launch();
