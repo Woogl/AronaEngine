@@ -58,7 +58,7 @@
     "text": {"size":24,"color":"#ffffff"},
     "button": {"w":300,"h":52,"color":"#2f3c38","outline":"#ffd166","gap":12},
     "panel": {"color":"#1d2925f2"},
-    "dialogue": {"w":840,"h":150,"tag":"#4f7d43","choiceW":220}
+    "dialogue": {"w":840,"h":150,"tag":"#4f7d43","tagText":"#fff3b0","choiceW":220}
   },
   "tilemap": {
     "tileSize": 48,

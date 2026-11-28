@@ -81,7 +81,8 @@ const widgetButton = obj(
   },
   ["text"],
 );
-const widgets = {
+/** widgets 의 꼴 (검증기도 이것으로 값의 타입을 본다) */
+export const widgetsSchema = {
   ...arr(
     obj(
       {
@@ -97,12 +98,13 @@ const widgets = {
   ),
   description: "키트로 놓는 UI: panel·button·menu·dialogue 중 하나씩 (x, y = 가운데). 씬에 들어갈 때 키트 프리팹(ui_*) 엔티티로 만든다. 버튼이 있으면 systems 에 focus",
 };
-const ui = {
+/** ui(스타일)의 꼴 (검증기도 이것으로 값의 타입을 본다) */
+export const uiSchema = {
   ...obj({
     text: obj({ size: num, color: str }),
     button: obj({ w: num, h: num, color: str, outline: { ...str, description: "포커스 테두리 색" }, gap: { ...num, description: "menu 에서 버튼 사이 간격" } }),
     panel: obj({ color: str }),
-    dialogue: obj({ w: num, h: num, tag: { ...str, description: "말하는 이 이름표 색" }, choiceW: { ...num, description: "선택지 버튼(ui_choice) 너비" } }),
+    dialogue: obj({ w: num, h: num, tag: { ...str, description: "말하는 이 이름표 색" }, tagText: { ...str, description: "이름표 글자 색 (기본 text.color)" }, choiceW: { ...num, description: "선택지 버튼(ui_choice) 너비" } }),
   }),
   description: "UI 스타일: 키트 프리팹(ui_button·ui_panel·ui_dialogue·ui_speaker·ui_choice)과 widgets 의 크기·색. 안 적은 값은 엔진 기본값",
 };
@@ -190,8 +192,8 @@ export function gameSchema(registry: SystemRegistry): S {
         sfx: map(str),
         systems,
         hud,
-        ui,
-        widgets,
+        ui: uiSchema,
+        widgets: widgetsSchema,
         animations: map(obj({ frames: arr(str), frameMs: { oneOf: [num, arr(num)], description: "프레임 하나를 보여 주는 ms: 숫자(모든 프레임) 또는 프레임마다의 배열" }, loop: bool }, ["frames", "frameMs"])),
         particles: map(
           obj(
@@ -229,7 +231,7 @@ export function gameSchema(registry: SystemRegistry): S {
             initial,
             systems,
             hud,
-            widgets,
+            widgets: widgetsSchema,
             vars: map(num),
             bgm: str,
             onWin: str,

@@ -1,5 +1,5 @@
 // 프리팹 상속(extends)과 자식(children). 정의(def)에서 "다 펼친" 프리팹을 계산한다.
-import { kitPrefab } from "./kit.ts";
+import { KIT_PREFABS, kitPrefab } from "./kit.ts";
 import type { Collider, Component, GameDef, PrefabDef } from "./types.ts";
 
 /** extends 깊이 한도: 기본 → 파생 → 파생의 파생 까지 (AI 가 최종 값을 추적하기 쉽게) */
@@ -26,7 +26,7 @@ export function resolvePrefab(def: GameDef, name: string, seen: string[] = []): 
   return { ...base, ...own, components, ...part("pos"), ...part("vel"), ...part("collider") };
 }
 
-/** extends 체인 (자기 자신부터). 순환이면 순환이 시작되는 이름에서 멈추고 cycle=true */
+/** extends 체인 (자기 자신부터, 키트 프리팹을 이어받았으면 그 이름까지). 순환이면 순환이 시작되는 이름에서 멈추고 cycle=true */
 export function extendsChain(def: GameDef, name: string): { chain: string[]; cycle: boolean } {
   const chain: string[] = [];
   let cur: string | undefined = name;
@@ -35,5 +35,6 @@ export function extendsChain(def: GameDef, name: string): { chain: string[]; cyc
     chain.push(cur);
     cur = def.prefabs[cur].extends;
   }
+  if (cur !== undefined && (KIT_PREFABS as readonly string[]).includes(cur)) chain.push(cur);
   return { chain, cycle: false };
 }

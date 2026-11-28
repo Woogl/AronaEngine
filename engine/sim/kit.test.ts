@@ -83,6 +83,7 @@ test("키트: dialogue 위젯은 대화창과 그 왼쪽 위의 이름표를 만
   const d = base();
   d.ui = { text: { size: 20 }, dialogue: { w: 300, h: 100 } };
   d.scenes!.play.widgets = [{ dialogue: true, x: 200, y: 200 }];
+  d.scenes!.play.systems = [{ use: "dialogue", with: { advance: "ok", endEvent: "ended" } }];
   d.startScene = "play";
   assert.deepEqual(validateDef(d, builtinSystems), []);
   const [box, tag] = entities(createState(d, 1));
@@ -103,7 +104,20 @@ test("검증: widgets 와 버튼의 할 일, 스타일, 키트 이름", () => {
   assert.match(bad((d) => (title(d).widgets![1].menu![0] = { text: "a" })), /고르면 할 일이 없다/);
   assert.match(bad((d) => (title(d).widgets![1].menu![0] = { text: "a", goto: "play", pop: true })), /goto·push·pop 은 하나만/);
   assert.match(bad((d) => (title(d).widgets![0].button = { text: "a", pop: true })), /panel·button·menu·dialogue 중 하나만/);
-  assert.match(bad((d) => (title(d).systems = [])), /widgets: 버튼이 있으므로 systems 에 focus 가 필요/);
+  assert.match(bad((d) => (title(d).systems = [])), /할 일\(goto·push·pop·emit\)이 있는 버튼이 생기므로 focus 가 필요/);
+  assert.match(bad((d) => ((d.prefabs.b = { extends: "ui_button", components: { button: { goto: "title" } } }), (d.scenes!.play.initial = [{ prefab: "b", pos: { x: 0, y: 0 } }]))), /scenes\.play: systems: 할 일.*focus 가 필요/);
+  assert.match(bad((d) => (title(d).widgets![1].menu![1].push = "title")), /지금 씬 "title" 을 다시 올릴 수 없다/);
+  assert.match(bad((d) => (title(d).widgets![1].menu![1] = { text: "a", pop: true })), /시작 씬 "title" 아래에는 깔린 씬이 없다/);
+  assert.match(bad((d) => title(d).widgets!.push({ button: { text: "a", pop: true, focused: true }, x: 0, y: 0 })), /처음 포커스는 하나만/);
+  assert.match(bad((d) => (d.scenes!.play.widgets = [{ dialogue: true, x: 0, y: 0 }])), /대화창이 있으므로 systems 에 dialogue 가 필요/);
+  // 꼴: 타입이 틀리거나 없는 키는 실행 전에 걸러진다 (State 에 잘못된 값이 들어가지 않게)
+  const loose = (v: unknown) => v as never;
+  assert.match(bad((d) => (title(d).widgets![1].menu![0].goto = loose(5))), /widgets\[1\]\.menu\[0\]\.goto: string 이어야 함/);
+  assert.match(bad((d) => (title(d).widgets = loose([null]))), /widgets\[0\]: object 이어야 함/);
+  assert.match(bad((d) => (title(d).widgets = loose([{ panel: { w: 10, h: 10 } }]))), /widgets\[0\]\.x: 필수/);
+  assert.match(bad((d) => (d.ui = loose({ text: { size: "big" } }))), /ui\.text\.size: number 이어야 함/);
+  assert.match(bad((d) => (d.ui = loose({ buton: {} }))), /ui\.buton: 스키마에 없는 필드/);
+  assert.match(bad((d) => ((d.prefabs.a = { extends: "ui_button" }), (d.prefabs.b = { extends: "a" }), (d.prefabs.c = { extends: "b" }))), /prefabs\.c\.extends: 상속이 3단계/);
   assert.match(bad((d) => (d.ui = { button: { w: 0 } })), /ui\.button\.w: 양수 필요/);
   assert.match(bad((d) => (d.prefabs.ui_button = {})), /prefabs\.ui_button: 키트 프리팹 이름/);
   assert.match(bad((d) => (d.prefabs.b = { components: { button: { push: "nope" } } })), /prefabs\.b\.components\.button\.push: 없는 씬 "nope"/);

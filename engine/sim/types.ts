@@ -121,7 +121,7 @@ export interface UiStyle {
   text?: { size?: number; color?: string }; // 버튼·대화창 글자
   button?: { w?: number; h?: number; color?: string; outline?: string; gap?: number }; // outline: 포커스 테두리 색, gap: 메뉴에서 버튼 사이
   panel?: { color?: string }; // 패널·대화창 바탕
-  dialogue?: { w?: number; h?: number; tag?: string; choiceW?: number }; // tag: 말하는 이 이름표 색, choiceW: 선택지 버튼 너비
+  dialogue?: { w?: number; h?: number; tag?: string; tagText?: string; choiceW?: number }; // tag: 말하는 이 이름표 색, tagText: 그 글자 색 (기본 text.color), choiceW: 선택지 버튼 너비
 }
 
 /** 버튼 위젯: 글 + 고르면 할 일 (goto·push·pop·emit 중 하나) */

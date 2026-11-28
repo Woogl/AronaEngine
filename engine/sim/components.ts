@@ -14,7 +14,7 @@ export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
   fsm: { fields: { state: "", ticks: 0 }, doc: "상태 머신(FSM): 지금 상태 이름(state)과 그 상태로 지난 틱 수(ticks, 엔진이 매 틱 끝에 1씩 늘림). 바꾸기는 ctx.setFsm 하나로 (ticks=0·fsm 이벤트). 어떤 상태가 있고 언제 바뀌는지는 게임 TS 코드. 프리팹에 처음 상태를 둔다" },
   label: { fields: { text: "", size: 16, color: "#fff", align: "center", wrap: false }, doc: "글자: 엔티티 자리에 text 를 그린다 (HUD text 와 같이 {변수}·{@문자열 키}, 줄바꿈은 \\n). align 은 center(가운데)·left·right (collider 의 그 변에 맞춤). wrap 이 true 면 collider 폭에 맞춰 줄을 바꾸고 위에서부터 쓴다 (대화창·설명). 그림·색 상자 위에 그리며, 글자만 보이려면 프리팹 color 를 투명(#0000)으로" },
   lifespan: { fields: { ticks: 0 }, doc: "수명: 남은 틱. countdown { field: lifespan.ticks, destroyAtZero: true } 로 줄이고 0 이면 지운다 (잠깐 남는 시체·연기·폭발)" },
-  speaker: { fields: {}, doc: "말하는 이 이름표: dialogue 시스템의 speaker 에 이 이름을 적으면 지금 줄의 말하는 이를 이 엔티티의 label 에 쓴다 (키트 프리팹 ui_speaker 에 붙어 있다)" },
+  speaker: { fields: {}, doc: "말하는 이 이름표: dialogue 시스템이 지금 줄의 말하는 이를 이 엔티티의 label 에 쓴다 (label 과 함께 붙인다. 키트 프리팹 ui_speaker 에 붙어 있다)" },
   parent: { fields: { id: 0, ox: 0, oy: 0, flip: true }, doc: "부모 엔티티 번호, 오프셋, flip(부모 facing 이 -1 이면 ox 반전·facing 따라감). 프리팹 children 이 붙이고 followParent 가 부모를 따라가게 한다" },
 };
 

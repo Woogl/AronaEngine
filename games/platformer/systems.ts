@@ -98,5 +98,4 @@ const stage = system(
   },
 );
 
-
 export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...patrol.systems, ...stomp.systems, shuttle, rules, checkpoint, stage };

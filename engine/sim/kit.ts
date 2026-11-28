@@ -10,13 +10,13 @@ const DEFAULT_STYLE = {
 };
 
 /** 적은 값 + 기본값으로 채운 스타일 */
-export function uiStyle(def: GameDef): typeof DEFAULT_STYLE {
+export function uiStyle(def: GameDef): typeof DEFAULT_STYLE & { dialogue: { tagText: string } } {
   const s: UiStyle = def.ui ?? {};
   return {
     text: { ...DEFAULT_STYLE.text, ...s.text },
     button: { ...DEFAULT_STYLE.button, ...s.button },
     panel: { ...DEFAULT_STYLE.panel, ...s.panel },
-    dialogue: { ...DEFAULT_STYLE.dialogue, ...s.dialogue },
+    dialogue: { ...DEFAULT_STYLE.dialogue, tagText: s.text?.color ?? DEFAULT_STYLE.text.color, ...s.dialogue },
   };
 }
 
@@ -24,7 +24,7 @@ export function uiStyle(def: GameDef): typeof DEFAULT_STYLE {
 export const KIT_PREFABS = ["ui_button", "ui_panel", "ui_dialogue", "ui_speaker", "ui_choice"] as const;
 
 /** 이름표(ui_speaker)의 크기: 글자 크기의 배수 */
-const TAG_W = 7.5, TAG_H = 1.7;
+const TAG_W = 7.5, TAG_H = 1.75;
 
 /** 키트 프리팹: 이 게임의 스타일로 만든 프리팹 값. 키트 이름이 아니면 undefined */
 export function kitPrefab(def: GameDef, name: string): PrefabDef | undefined {
@@ -41,7 +41,7 @@ export function kitPrefab(def: GameDef, name: string): PrefabDef | undefined {
     case "ui_dialogue":
       return { collider: { w: s.dialogue.w, h: s.dialogue.h }, color: s.panel.color, components: { dialogue: {}, label: { ...label, align: "left", wrap: true } } };
     case "ui_speaker":
-      return { collider: { w: Math.round(s.text.size * TAG_W), h: Math.round(s.text.size * TAG_H) }, color: s.dialogue.tag, z: 1, components: { speaker: {}, label: { size: Math.round(s.text.size * 0.85), color: s.text.color } } };
+      return { collider: { w: Math.round(s.text.size * TAG_W), h: Math.round(s.text.size * TAG_H) }, color: s.dialogue.tag, z: 1, components: { speaker: {}, label: { size: Math.round(s.text.size * 0.85), color: s.dialogue.tagText } } };
     default:
       return undefined;
   }
