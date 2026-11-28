@@ -1,18 +1,18 @@
 // 헤드리스 시뮬레이션 CLI. AI가 게임을 "플레이"하고 결과를 숫자로 읽는 도구.
-//   npm run sim -- <game> [--bot greedy] [--seeds 1-20] [--ticks 7200] [--replay file.json] [--trace] [--dump]
+//   npm run sim -- <game> [--bot <이름>]  (봇을 안 주면 썸네일 봇: thumbnail.bot, 없으면 idle 이 아닌 마지막 봇) [--seeds 1-20] [--ticks 7200] [--replay file.json] [--trace] [--dump]
 //   --dump: 첫 시드의 마지막 상태를 엔티티별 JSON 으로 출력 (AI 디버깅용. 리플레이와 함께 쓰면 그 끝 상태)
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { dumpState } from "../engine/sim/ecs.ts";
 import { assembleAll } from "./assemble.ts";
 import { runHeadless } from "../engine/sim/headless.ts";
-import { thumbnailErrors } from "../engine/sim/thumbnail.ts";
+import { thumbnailBot, thumbnailErrors } from "../engine/sim/thumbnail.ts";
 import { validateDef } from "../engine/sim/validate.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
-    bot: { type: "string", default: "greedy" },
+    bot: { type: "string" },
     seeds: { type: "string", default: "1-10" },
     ticks: { type: "string", default: "7200" },
     replay: { type: "string" },
@@ -44,8 +44,9 @@ if (values.replay) {
   process.exit(0);
 }
 
-const policy = game.bots[values.bot!];
-if (!policy) throw new Error(`없는 봇 "${values.bot}" (가능: ${Object.keys(game.bots).join(", ")})`);
+const botName = values.bot ?? thumbnailBot(game.def, game.bots) ?? "";
+const policy = game.bots[botName];
+if (!policy) throw new Error(`없는 봇 "${botName}" (가능: ${Object.keys(game.bots).join(", ")})`);
 const [lo, hi = lo] = values.seeds!.split("-").map(Number);
 const rows = [];
 for (let seed = lo; seed <= hi; seed++) {
@@ -57,4 +58,4 @@ for (let seed = lo; seed <= hi; seed++) {
 const visible = rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith("__"))));
 console.table(visible);
 const wins = rows.filter((r) => r.status === "won").length;
-console.log(`봇=${values.bot} 승률 ${wins}/${rows.length}, 평균 생존 ${(rows.reduce((s, r) => s + r.seconds, 0) / rows.length).toFixed(1)}초`);
+console.log(`봇=${botName} 승률 ${wins}/${rows.length}, 평균 생존 ${(rows.reduce((s, r) => s + r.seconds, 0) / rows.length).toFixed(1)}초`);

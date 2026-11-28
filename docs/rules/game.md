@@ -22,7 +22,7 @@ games/<id>/
 이 밖의 파일·폴더는 거부된다. 폴더 id 는 소문자·숫자·`-` 만.
 
 ## 새 게임 만들기
-1. `npm run new -- <id> --from <샘플> --title "제목"` 으로 만든다 (`dodge`: 탑다운/랜덤 스폰, `platformer`: 타일맵/중력/카메라). 폴더 복사·이름·기준치(baseline.json)까지 해 주고, 만든 직후 `npm run check` 를 통과한다.
+1. `npm run new -- <id> --from <샘플> --title "제목"` 으로 만든다 (`dodge`: 탑다운/랜덤 스폰, `platformer`: 타일맵/중력/카메라/씬, `barrage`: 탄막·보스, `breakout`: 공·벽돌·포인터). 폴더 복사·이름을 해 주고 (샘플에 baseline.json 기준치가 있으면 복사), 만든 직후 `npm run check` 를 통과한다. 샘플의 프리팹·스프라이트·소리가 다 복사되니 안 쓰는 항목 파일과 시스템은 지운다 (`npm run sim -- <id>` 가 남은 참조를 알려 준다).
 2. `game.json` 수정 → `npm run sim -- <id>` 가 정의 오류를 먼저 알려준다.
 3. `bots.ts` 에 게임을 플레이하는 봇 작성.
 4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이·썸네일 공통 계약) 한 줄과 그 게임만의 동작 계약을 작성.
@@ -38,7 +38,7 @@ games/<id>/
 - 스키마: 필드 한눈에 보기는 `schema/game.schema.md`(자동 생성 요약). 각 game.json 첫 줄 `"$schema"` 로 에디터 자동완성 (`schema/` 는 생성물, 커밋 안 함). 타입(`types.ts`)을 바꾸면 `engine/sim/schema.ts` 도 고치고 `npm run schema`.
 - 입력: `actions` 하나로 키보드와 모바일 터치 패드가 함께 만들어진다 (left/right/up/down 은 방향 패드, 나머지는 버튼). `?touch=1` 로 데스크톱에서도 강제 표시. 액션마다 `keys`, `pad`(게임패드 A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStick*), `mouse`(left|middle|right). left/right/up/down 은 D-패드+왼쪽 스틱 자동. `"pointer": true` 면 마우스/터치 위치가 입력 토큰 `"@x,y"`(월드 좌표)로 들어와 `ctx.pointer` 가 된다 (`followPointer`). `__engine.step(n, ["steer", "@100,200"])` 처럼 테스트.
 - `sprites`: 문자 픽셀아트. `pixels` 의 각 문자는 `palette` 색, `.` 은 투명. 프리팹/타일의 `sprite` 로 참조하며 엔티티 `size` 로 확대된다. 왼쪽으로 움직이면 자동 좌우 반전.
-- `tilemap`: `rows` 문자열 그리드 + `legend`. 타일 속성 `solid`, `hazard`, `sprite`/`color`. `prefab` 이 있는 문자는 시작 시 그 칸에 엔티티를 스폰하는 마커(코인, 플레이어 시작점 등). 타일맵 크기 = world 크기.
+- `tilemap`: `rows` 문자열 그리드 + `legend`, 한 칸 `tileSize` px. 타일 속성 `solid`, `hazard`, `sprite`/`color`. `prefab` 이 있는 문자는 시작 시 그 칸 **중심**에 엔티티를 스폰하는 마커(코인, 플레이어 시작점 등, 엔티티 `pos` 는 중심). 열 수·줄 수 × `tileSize` = world 크기 (검증기가 확인). 칸과 크기가 다른 격자(작은 벽돌 등)는 타일맵 대신 프리팹을 `initial` 이나 게임 시스템으로 놓는다.
 - `view` + `camera.follow`: 화면이 월드보다 작으면 그 컴포넌트를 가진 엔티티를 따라 스크롤.
 - `sounds` + `sfx`: 이벤트 타입 → 신스 효과음. 브라우저에서만 재생되고 시뮬레이션·해시에 영향 없음.
 - 물리: `gravity` → `platformerControl` → `moveAndCollide` 순서. 타일 충돌이 필요한 엔티티는 `move` 대신 `moveAndCollide` 로 움직인다.

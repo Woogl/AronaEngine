@@ -1,7 +1,7 @@
 // 새 게임 만들기 (`npm run new -- <id> --from <샘플> [--title "제목"]`): 샘플 게임 폴더를 복사해 바로 `npm run check` 를 통과하는 게임을 만든다.
 //   - games/<샘플> 을 games/<id> 로 복사 (생성물 game.gen.json·components.gen.ts 는 빼고 다시 조립)
 //   - <샘플>.test.ts → <id>.test.ts, 테스트 안 baseline("<샘플>") → baseline("<id>")
-//   - game.json 의 id·title·description, baseline.json 에 <id> 기준치 (샘플 값 복사. 새 키 추가라 사람 확인이 필요 없다)
+//   - game.json 의 id·title·description, 샘플에 baseline.json 기준치가 있으면 <id> 로 복사 (새 키 추가라 사람 확인이 필요 없다)
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -70,7 +70,7 @@ export function newGame(root: string, id: string, from: string, title?: string):
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { positionals, values } = parseArgs({ allowPositionals: true, options: { from: { type: "string", default: "dodge" }, title: { type: "string" } } });
   const id = positionals[0];
-  if (!id) throw new Error('사용법: npm run new -- <id> --from <dodge|platformer|barrage> [--title "제목"]');
+  if (!id) throw new Error(`사용법: npm run new -- <id> --from <${readdirSync("games").join("|")}> [--title "제목"]`);
   const baseBefore = readFileSync("baseline.json", "utf8");
   newGame(".", id, values.from!, values.title);
   const errs = assembleAll();
