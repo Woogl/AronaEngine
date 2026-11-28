@@ -52,7 +52,7 @@
   "components": {"player":{},"demo":{},"ball":{},"brick":{"points":10}},
   "initial": [],
   "systems": [
-    {"use":"controlVelocity","with":{"tag":"player","speed":420}},
+    {"use":"inputMove","with":{"tag":"player","speed":420}},
     {"use":"move"},
     {"use":"clampToWorld","with":{"tag":"player"}},
     {"use":"wallBounce","with":{"tag":"ball"}},

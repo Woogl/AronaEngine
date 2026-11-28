@@ -112,10 +112,8 @@
     ]
   },
   "systems": [
-    {
-      "use": "platformerControl",
-      "with": {"tag":"player","speed":170,"jump":560,"accel":1500,"decel":2200,"jumpCut":0.45,"jumpEvent":"jump"}
-    },
+    {"use":"inputMove","with":{"tag":"player","speed":170,"axes":"x","accel":1500,"decel":2200,"airControl":0.65}},
+    {"use":"jump","with":{"tag":"player","jump":560,"jumpCut":0.45,"jumpEvent":"jump"}},
     {
       "use": "shoot",
       "with": {

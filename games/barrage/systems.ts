@@ -3,7 +3,7 @@ import { core } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
 import { num, opt, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as controlVelocity from "../../modules/control-velocity/index.ts";
+import * as inputMove from "../../modules/input-move/index.ts";
 import * as followPointer from "../../modules/follow-pointer/index.ts";
 import * as shoot from "../../modules/shoot/index.ts";
 import * as hurt from "../../modules/hurt/index.ts";
@@ -57,4 +57,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...controlVelocity.systems, ...followPointer.systems, ...shoot.systems, ...hurt.systems, sway, rules, bossPhase };
+export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...followPointer.systems, ...shoot.systems, ...hurt.systems, sway, rules, bossPhase };

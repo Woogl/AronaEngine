@@ -4,7 +4,8 @@ import { emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as hurt from "../../modules/hurt/index.ts";
 import * as patrol from "../../modules/patrol/index.ts";
-import * as platformerControl from "../../modules/platformer-control/index.ts";
+import * as inputMove from "../../modules/input-move/index.ts";
+import * as jump from "../../modules/jump/index.ts";
 import * as spawner from "../../modules/spawner/index.ts";
 import * as shoot from "../../modules/shoot/index.ts";
 import * as stomp from "../../modules/stomp/index.ts";
@@ -96,7 +97,7 @@ const rules = system(
 
 export const systems: SystemRegistry = {
   ...builtinSystems,
-  ...platformerControl.systems,
+  ...inputMove.systems, ...jump.systems,
   ...patrol.systems,
   ...stomp.systems,
   ...spawner.systems,

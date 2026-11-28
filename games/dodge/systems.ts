@@ -3,7 +3,7 @@ import { core } from "../../engine/sim/ecs.ts";
 import { num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as spawner from "../../modules/spawner/index.ts";
-import * as controlVelocity from "../../modules/control-velocity/index.ts";
+import * as inputMove from "../../modules/input-move/index.ts";
 import * as followPointer from "../../modules/follow-pointer/index.ts";
 import * as hurt from "../../modules/hurt/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
@@ -64,4 +64,4 @@ const survival = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...spawner.systems, ...controlVelocity.systems, ...followPointer.systems, ...hurt.systems, magnet, rules, survival };
+export const systems: SystemRegistry = { ...builtinSystems, ...spawner.systems, ...inputMove.systems, ...followPointer.systems, ...hurt.systems, magnet, rules, survival };

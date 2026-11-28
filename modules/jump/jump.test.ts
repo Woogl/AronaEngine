@@ -1,4 +1,4 @@
-// platformerControl 모듈 테스트: 한 번만 점프, 코요테 타임, 점프 버퍼, 가변 점프
+// jump 모듈 테스트: 한 번만 점프, 코요테 타임, 점프 버퍼, 가변 점프
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { has, withSystemComponents } from "../../engine/sim/components.ts";
@@ -39,7 +39,7 @@ const run = (raw: GameDef, inputs: string[][], s?: State) => {
 const hero = (s: State) => entities(s).find((e) => has(e, "hero"))!;
 const idle = (n: number) => Array(n).fill([]);
 const physics = (p: Record<string, unknown> = {}) => [
-  { use: "platformerControl", with: { tag: "hero", speed: 200, jump: 600, jumpEvent: "jump", ...p } },
+  { use: "jump", with: { tag: "hero", jump: 600, jumpEvent: "jump", ...p } },
   { use: "gravity", with: { tag: "hero", g: 1500 } },
   { use: "moveAndCollide", with: { tag: "hero" } },
 ];
@@ -59,10 +59,11 @@ test("점프: 누르고 있으면 한 번만 뛴다 (매 틱 재점프 없음)",
 
 test("코요테 타임: 발판을 벗어난 직후에도 점프할 수 있다", () => {
   const def = world(["......", "......", "P.....", "#....."], { systems: physics({ coyoteTicks: 6 }) });
-  let s = run(def, idle(5));
-  // 오른쪽으로 걸어서 발판 끝을 벗어남
-  while (hero(s).onGround) s = run(def, [["right"]], s);
-  s = run(def, [["right"], ["right", "jump"]], s);
+  def.prefabs.hero.vel = { x: 200, y: 0 }; // 오른쪽으로 미끄러져 발판 끝을 벗어남 (좌우 조작은 inputMove 몫)
+  let s = run(def, idle(5)); // 착지
+  assert.equal(hero(s).onGround, true);
+  while (hero(s).onGround) s = run(def, idle(1), s);
+  s = run(def, [[], ["jump"]], s);
   assert.ok(hero(s).vel.y < -500, `점프 안 됨 vel.y=${hero(s).vel.y}`);
 });
 
@@ -94,10 +95,10 @@ test("가변 점프: 일찍 떼면 낮게 뛴다", () => {
 
 test("전용 컴포넌트 jumper: 조립(withSystemComponents)이 넣고, 없거나 게임이 직접 선언하면 거부한다", () => {
   const raw = world([".....", "..P..", "#####"], { systems: physics() });
-  assert.match(validateDef(raw, systems).join("\n"), /platformerControl 의 전용 컴포넌트 components\.jumper 가 없거나 다르다/);
+  assert.match(validateDef(raw, systems).join("\n"), /jump 의 전용 컴포넌트 components\.jumper 가 없거나 다르다/);
   const { def, errors } = withSystemComponents(raw, systems);
   assert.deepEqual(errors, []);
   assert.deepEqual(def.components?.jumper, { coyote: 0, jumpBuf: 0, held: false });
   assert.deepEqual(validateDef(def, systems), []);
-  assert.match(withSystemComponents(def, systems).errors.join("\n"), /components\.jumper: 시스템 platformerControl 의 전용 컴포넌트다/);
+  assert.match(withSystemComponents(def, systems).errors.join("\n"), /components\.jumper: 시스템 jump 의 전용 컴포넌트다/);
 });
