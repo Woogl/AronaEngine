@@ -103,8 +103,14 @@ export function lintSource(file: string, src: string): string[] {
     .split("\n")
     .forEach((line, n) => {
       if (/(?<![\w$.])any(?![\w$])/.test(line)) errs.push(`${file}:${n + 1}: any 금지 (unknown 으로 받고 좁히거나 정확한 타입을 쓴다)`);
-      if (/(?<![\w$.])class\s+[\w$]+[^{;]*\bextends\b/.test(line)) errs.push(`${file}:${n + 1}: 클래스 상속 금지 (ECS: 컴포넌트는 데이터, 시스템은 함수. 데이터 기본값은 프리팹 extends)`);
     });
+  // 클래스 상속: 여러 줄·익명 클래스·제네릭 매개변수(<T extends X> 는 상속 아님)까지 전체 코드에서 찾는다
+  const code = codeOnly(src);
+  const classExtends = /(?<![\w$.])class(?:\s+[\w$]+)?\s*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?\s*extends\b/g;
+  for (const m of code.matchAll(classExtends)) {
+    const line = code.slice(0, m.index).split("\n").length;
+    errs.push(`${file}:${line}: 클래스 상속 금지 (ECS: 컴포넌트는 데이터, 시스템은 함수. 데이터 기본값은 프리팹 extends)`);
+  }
   return errs;
 }
 
