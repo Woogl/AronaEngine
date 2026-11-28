@@ -30,7 +30,7 @@
       "%%%%%%%%%%%%%%%%%%%%%%%%          %%%%%%%%%%%%%%%%%%%%%%%%%%"
     ]
   },
-  "onWin": "clear",
+  "onWin": "level6",
   "onLose": "gameover",
   "backdrop": {
     "sky": ["#1b1b3a","#3d2c5e","#6d597a"],

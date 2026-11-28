@@ -1,4 +1,4 @@
-// Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
+// Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간)과 6스테이지의 저절로 달리기(dash). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
@@ -23,6 +23,23 @@ const shuttle = system({}, "shuttle 컴포넌트(vx·vy·turnTicks·ticks)의 �
     }
   }
 });
+
+/** 6스테이지(사막 질주) 저절로 달리기: 버튼은 점프 하나뿐이다. 달린 거리(칸)를 dist 에 적고, 땅에서는 가까이 공중에서는 넓게 보이도록 camZoom 을 정한다 */
+const dash = system(
+  { tag: ref("component"), speed: num(), groundZoom: num(), airZoom: num() },
+  "tag 엔티티의 가로 속도를 speed 로 두고, dist = 지나온 타일 칸 수, camZoom = 땅에 있으면 groundZoom·공중이면 airZoom (카메라가 부드럽게 따라간다). jump·gravity 앞에 둔다",
+  (ctx, p) => {
+    const ts = ctx.def.tilemap?.tileSize ?? 1;
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t);
+      for (let r = 0; r < t.ids.length; r++) {
+        c.vx[r] = p.speed;
+        ctx.game.vars[V.dist] = Math.floor(c.x[r] / ts);
+        ctx.game.vars[V.camZoom] = c.onGround[r] ? p.groundZoom : p.airZoom;
+      }
+    }
+  },
+);
 
 /** 코인·밟기·죽음 (overlap·stomp·jump 가 낸 이벤트) */
 const rules = system(
@@ -99,4 +116,4 @@ const stage = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...motionState.systems, ...patrol.systems, ...stomp.systems, shuttle, rules, checkpoint, stage };
+export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...motionState.systems, ...patrol.systems, ...stomp.systems, shuttle, dash, rules, checkpoint, stage };

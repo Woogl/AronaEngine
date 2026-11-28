@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/game.schema.json",
   "id": "tinpot",
-  "title": "Iron Rumble",
+  "title": "Iron Rumble: Run & Gun",
   "description": "우주 기지를 습격하는 런앤건. 녹색 병사와 돔 포탑을 뚫고(머리를 밟아도 된다) 끝에서 기다리는 거대 메카를 부숴라. 권총은 누를 때마다 한 발, 주황 상자는 기관총(탄약 150발), 하트는 목숨 +1. 그림: Open Gunner Starter Kit (Master484, opengameart.org/content/open-gunner-starter-kit, CC-BY 3.0 creativecommons.org/licenses/by/3.0) · Explosion Set 1 (Master484, CC0) — 배경 투명화·잘라내기·확대·색 조정해 씀.",
   "tickRate": 60,
   "world": {"width":3500,"height":350,"background":"#0e1024"},
@@ -283,7 +283,8 @@
         "up": "hero_up",
         "upShoot": "hero_up",
         "runUp": "hero_up",
-        "kickTicks": 6
+        "kickTicks": 6,
+        "runSpeed": 20
       }
     },
     {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hit","bounce":380}},
@@ -319,10 +320,16 @@
         "downEvent": "down",
         "chainEvent": "chain",
         "explosion": "explosion",
-        "heavyAmmo": 150
+        "heavyAmmo": 150,
+        "knockbackLift": 1.6,
+        "explosionRise": 8
       }
     },
-    {"use":"bossPhase","with":{"tag":"boss","phase2Hp":35,"phase3Hp":15,"guns":"bossgun"}},
+    {
+      "use": "phases",
+      "with": {"tag":"boss","field":"health.hp","falling":true,"states":["phase1","phase2","phase3"],"at":[35,15]}
+    },
+    {"use":"gunPhase","with":{"guns":"bossgun"}},
     {"use":"countdown","with":{"field":["blink.ticks","kick.ticks"]}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"outside","with":{"tag":"bullet","margin":16,"destroy":true}},
