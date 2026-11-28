@@ -7,6 +7,7 @@ import * as bulletPattern from "../../modules/bullet-pattern/index.ts";
 import * as hurt from "../../modules/hurt/index.ts";
 import * as patrol from "../../modules/patrol/index.ts";
 import * as platformerControl from "../../modules/platformer-control/index.ts";
+import * as spawner from "../../modules/spawner/index.ts";
 import * as stomp from "../../modules/stomp/index.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V } from "./components.gen.ts";
@@ -132,6 +133,7 @@ export const systems: SystemRegistry = {
   ...platformerControl.systems,
   ...patrol.systems,
   ...stomp.systems,
+  ...spawner.systems,
   ...bulletPattern.systems,
   ...hurt.systems,
   gunFire,

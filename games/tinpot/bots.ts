@@ -1,45 +1,93 @@
-// Tinpot Commando 봇. idle 은 하한(가만히 있으면 진다), commando 는 계속 쏘며 오른쪽으로 달리고 벽·적·날아오는 탄을 뛰어넘고 보스와는 거리를 둔다.
+// Tinpot Commando 봇. idle 은 하한(가만히 있으면 진다), commando 는 계속 쏘며 오른쪽으로 달리고,
+// 몇 가지 움직임(가기·서기·물러서기 × 점프)을 앞으로 몇 틱 굴려 보아 적 탄·적에 안 닿는 쪽(밟기는 괜찮음)을 고른다.
 import { entities } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
 import { has } from "../../engine/sim/components.ts";
 import { solidAt } from "../../engine/sim/tilemap.ts";
-import type { Entity, State } from "../../engine/sim/types.ts";
+import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { C } from "./components.gen.ts";
 
 const onMenu = (s: State) => s.scene !== "mission";
+const HORIZON = 45; // 몇 틱 앞을 볼지
 
 /** 시작만 누르고 아무것도 안 함 */
 export const idle: Policy = (s) => (onMenu(s) ? ["jump"] : []);
+
+/** game.json 의 조작·중력 수치 */
+function physics(def: GameDef) {
+  const ctl = def.systems.find((x) => x.use === "platformerControl")?.with ?? {};
+  const grav = def.systems.find((x) => x.use === "gravity" && x.with?.tag === C.player)?.with ?? {};
+  return { speed: Number(ctl.speed), jump: Number(ctl.jump), g: Number(grav.g), maxFall: Number(grav.maxFall) };
+}
+
+/** dir(-1·0·1) 로 움직이고 jump 하면 몇 틱 뒤 처음 위험한 것에 닿는지 (안 닿으면 Infinity) */
+function firstHit(def: GameDef, p: Entity, danger: Entity[], dir: number, jump: boolean): number {
+  const { speed, jump: jv, g, maxFall } = physics(def);
+  const dt = 1 / def.tickRate;
+  let x = p.pos.x, y = p.pos.y;
+  let vy = jump && p.onGround ? -jv : p.vel.y;
+  let ground = !!p.onGround && !jump;
+  const hw = p.size.x / 2, hh = p.size.y / 2;
+  for (let k = 1; k <= HORIZON; k++) {
+    const nx = x + dir * speed * dt;
+    if (!solidAt(def, nx + dir * hw, y)) x = nx;
+    if (!ground) {
+      vy = Math.min(maxFall, vy + g * dt);
+      const ny = y + vy * dt;
+      if (vy > 0 && (solidAt(def, x - hw + 1, ny + hh) || solidAt(def, x + hw - 1, ny + hh))) ground = true;
+      else y = ny;
+    } else if (!solidAt(def, x, y + hh + 2)) ground = false;
+    for (const e of danger) {
+      const ex = e.pos.x + e.vel.x * dt * k, ey = e.pos.y + e.vel.y * dt * k;
+      if (Math.abs(ex - x) >= hw + e.size.x / 2 + 2 || Math.abs(ey - y) >= hh + e.size.y / 2 + 2) continue;
+      // 적 몸통에 위에서 떨어지며 닿으면 밟기라 안전하다
+      if (has(e, C.enemy) && vy > 0 && y + hh - vy * dt <= ey - e.size.y / 2 + 6) continue;
+      return k;
+    }
+  }
+  return Infinity;
+}
 
 export const commando: Policy = (s, def) => {
   if (onMenu(s)) return ["jump"];
   const all = entities(s);
   const p = all.find((e) => has(e, C.player));
   if (!p) return [];
-  const out = ["fire"];
-  if (p.vel.y < 0 && !p.onGround) out.push("jump"); // 올라가는 동안 끝까지 누름
   const ts = def.tilemap!.tileSize;
-  const feet = p.pos.y + p.size.y / 2;
-  /** 몸 높이로 날아오는 적 탄이 range px 안에 있다 */
-  const incoming = (range: number) =>
-    all.some((e: Entity) => has(e, C.bullet) && Math.abs(e.pos.y - p.pos.y) < 24 && Math.abs(e.pos.x - p.pos.x) < range && e.vel.x * (p.pos.x - e.pos.x) > 0);
-  const boss = all.find((e) => has(e, C.boss));
-  if (boss && Math.abs(boss.pos.x - p.pos.x) < 420) {
-    const dir = Math.sign(boss.pos.x - p.pos.x) || 1;
+  const near = (e: Entity, r: number) => Math.abs(e.pos.x - p.pos.x) < r && Math.abs(e.pos.y - p.pos.y) < r;
+  const blinking = Number(p.components.blink?.ticks ?? 0) > 0;
+  // 위험: 근처 적 탄, 그리고 (무적이 아니면) 적 몸통
+  const danger = all.filter((e) => (has(e, C.bullet) && near(e, 260)) || (!blinking && has(e, C.enemy) && near(e, 200)));
+  // 하고 싶은 쪽: 보스가 가까우면 거리를 두고 마주 보며 쏘고, 포탑 앞에서는 멈춰 쏘고, 아니면 오른쪽
+  const boss = all.find((e) => has(e, C.boss) && Math.abs(e.pos.x - p.pos.x) < 420);
+  let want = 1;
+  if (boss) {
+    const toward = Math.sign(boss.pos.x - p.pos.x) || 1;
     const dist = Math.abs(boss.pos.x - p.pos.x);
-    const key = dir > 0 ? "right" : "left";
-    if (dist > 220 || (p.facing ?? 1) !== dir) out.push(key);
-    if (p.onGround && (incoming(50) || dist < 90)) out.push("jump", key);
-    return out;
+    want = dist > 220 || (p.facing ?? 1) !== toward ? toward : 0;
+  } else if (p.facing === 1 && all.some((e) => has(e, C.turret) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 6 && Math.abs(e.pos.y - p.pos.y) < ts)) want = 0;
+  const feet = p.pos.y + p.size.y / 2;
+  // 앞에 벽이 있거나 볼트봇이 가까우면 뛰어 넘거나 밟는다
+  const walker = all.some((e) => has(e, C.walker) && (e.pos.x - p.pos.x) * want > 0 && Math.abs(e.pos.x - p.pos.x) < ts * 1.6 && Math.abs(e.pos.y - p.pos.y) < ts);
+  const wall = want !== 0 && (walker || solidAt(def, p.pos.x + want * (p.size.x / 2 + ts * 0.5), feet - 4));
+  // 후보: (원하는 쪽, 점프?) 를 먼저, 그다음 서기·물러서기. 가장 늦게 닿는(안 닿으면 최고) 것, 같으면 앞 후보
+  const back = want === 0 ? -1 : -want;
+  const cands: [number, boolean][] = [[want, wall], [want, !wall], [0, false], [0, true], [back, false], [back, true]];
+  let best = cands[0];
+  let bestT = -1;
+  for (const [dir, jump] of cands) {
+    if (jump && !p.onGround) continue;
+    const t = firstHit(def, p, danger, dir, jump);
+    if (t > bestT) {
+      best = [dir, jump];
+      bestT = t;
+    }
+    if (t === Infinity) break;
   }
-  const front = p.pos.x + p.size.x / 2;
-  const ahead = (e: Entity, tiles: number) => e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * tiles && Math.abs(e.pos.y - p.pos.y) < ts;
-  // 포탑 앞에서는 멈춰 서서 쏴 부순다
-  const turretAhead = p.onGround && p.facing === 1 && all.some((e) => has(e, C.turret) && ahead(e, 6));
-  if (!turretAhead) out.push("right");
-  const wall = solidAt(def, front + ts * 0.5, feet - 4);
-  const enemy = all.some((e) => has(e, C.walker) && ahead(e, 1.6));
-  if (p.onGround && (wall || enemy || incoming(110))) out.push("jump");
+  const out = ["fire"];
+  if (best[0] > 0) out.push("right");
+  if (best[0] < 0) out.push("left");
+  if (best[1] || (p.vel.y < 0 && !p.onGround)) out.push("jump"); // 올라가는 동안 끝까지 누름
   return out;
 };
 
