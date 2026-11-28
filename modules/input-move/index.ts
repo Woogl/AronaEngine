@@ -1,11 +1,11 @@
 // 기능 모듈 inputMove: 방향 액션(left/right/up/down)으로 엔티티 속도를 정한다.
 import { core } from "../../engine/sim/ecs.ts";
-import { num, oneOf, opt, ref, system } from "../../engine/sim/params.ts";
+import { num, oneOf, opt, ref, system, tags } from "../../engine/sim/params.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 
 const inputMove = system(
   {
-    tag: ref("component"),
+    tag: tags(),
     speed: num(),
     axes: opt(oneOf(["xy", "x"]), "xy"),
     accel: opt(num()),

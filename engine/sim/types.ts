@@ -297,11 +297,11 @@ export interface Ctx {
   /** 삭제. 바로 get/alive 에서 사라지고, 테이블에서는 이 시스템이 끝난 뒤 빠진다 */
   destroy(id: number): void;
   emit(type: string, a?: number, b?: number): void;
-  /** 이 컴포넌트들을 모두 가진 테이블들. 시스템은 열(core(t).x, numCol(t, "health.hp"))을 행 번호로 순회한다.
+  /** 이 컴포넌트들을 모두 가진 테이블들 (배열 인자는 "그중 하나라도", tags() 파라미터를 그대로 넘긴다). 시스템은 열(core(t).x, numCol(t, "health.hp"))을 행 번호로 순회한다.
    *  테이블 안은 번호 순, 테이블끼리는 아키타입 생성 순. 같은 시스템에서 destroy 한 행도 아직 들어 있다 (ctx.alive 로 확인) */
-  tables(...components: string[]): SystemTable[];
+  tables(...components: (string | readonly string[])[]): SystemTable[];
   /** 같은 조건의 행들을 엔티티 번호(생성) 순서로. 순서가 결과를 바꾸는 시스템(충돌 쌍, 첫 번째 대상)에 쓴다 */
-  rows(...components: string[]): { t: SystemTable; row: number }[];
+  rows(...components: (string | readonly string[])[]): { t: SystemTable; row: number }[];
   /** 엔티티 위치 (살아 있을 때) */
   locate(id: number): { t: SystemTable; row: number } | undefined;
   /** 읽기 쉬운 엔티티 복사본 (살아 있을 때). 고쳐도 저장소에 반영되지 않는다 */
