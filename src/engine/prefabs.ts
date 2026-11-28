@@ -1,6 +1,9 @@
 // 프리팹 상속(extends)과 자식(children). 정의(def)에서 "다 펼친" 프리팹을 계산한다.
 import type { Component, GameDef, PrefabDef } from "./types.ts";
 
+/** extends 깊이 한도: 기본 → 파생 → 파생의 파생 까지 (AI 가 최종 값을 추적하기 쉽게) */
+export const MAX_EXTENDS_DEPTH = 2;
+
 /** 자식 깊이 한도 (부모 → 자식 → 손자 …) */
 export const MAX_CHILD_DEPTH = 16;
 

@@ -28,3 +28,9 @@ test("린트: @ts-ignore / @ts-nocheck 를 잡는다", () => {
   assert.equal(lint("/* @ts-" + "nocheck */").length, 1);
   assert.deepEqual(lint("// @ts-expect-error 이유\nlet a = 1;"), []);
 });
+
+test("린트: 클래스 상속을 잡는다 (ECS: 컴포넌트는 데이터, 시스템은 함수)", () => {
+  assert.equal(lint("class Tank extends Enemy {}").length, 1);
+  assert.equal(lint("export class A<T> extends B<T> {").length, 1);
+  assert.deepEqual(lint('const s = "class A extends B"; type X<T extends string> = T;'), []);
+});

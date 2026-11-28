@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { dumpState } from "../src/engine/ecs.ts";
+import { sceneDef } from "../src/engine/world.ts";
 import { runHeadless } from "../src/engine/headless.ts";
 import { thumbnailErrors } from "../src/engine/thumbnail.ts";
 import { validateDef } from "../src/engine/validate.ts";
@@ -33,7 +34,7 @@ if (values.replay) {
   const rep = JSON.parse(readFileSync(values.replay, "utf8"));
   const r = runHeadless(game.def, game.systems, { seed: rep.seed, maxTicks: rep.inputs.length, inputs: rep.inputs, saved: rep.saved });
   console.log(JSON.stringify({ status: r.status, ticks: r.ticks, vars: r.vars, hash: r.hash }, null, 2));
-  if (values.dump) console.log(JSON.stringify(dumpState(r.final), null, 2));
+  if (values.dump) console.log(JSON.stringify(dumpState(r.final, sceneDef(game.def, r.final.scene)), null, 2));
   process.exit(0);
 }
 
@@ -45,7 +46,7 @@ for (let seed = lo; seed <= hi; seed++) {
   const r = runHeadless(game.def, game.systems, { seed, maxTicks, policy });
   rows.push({ seed, status: r.status, seconds: +(r.ticks / game.def.tickRate).toFixed(1), ...r.vars, hash: r.hash });
   if (values.trace) for (const e of r.events) console.log(`  [seed ${seed} t${e.tick}] ${e.type} a=${e.a ?? ""} b=${e.b ?? ""}`);
-  if (values.dump && seed === lo) console.log(JSON.stringify(dumpState(r.final), null, 2));
+  if (values.dump && seed === lo) console.log(JSON.stringify(dumpState(r.final, sceneDef(game.def, r.final.scene)), null, 2));
 }
 const visible = rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith("__"))));
 console.table(visible);

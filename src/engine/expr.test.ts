@@ -113,3 +113,24 @@ test("검증: 모르는 수식·없는 변수·문자열 필드에 수식·잘�
   assert.match(errs, /do\[2\]\.cond\.of: "a" 또는 "b"/);
   assert.match(errs, /do\[3\]\.value\.field: 숫자 컴포넌트 필드가 아님/);
 });
+
+test("수식: 넘침·NaN 은 0 으로 막아 State 가 JSON 그대로 유지된다", () => {
+  const big = { mul: [1e200, 1e200] };
+  const d = def([
+    {
+      use: "everyTicks",
+      with: {
+        every: 1,
+        do: [
+          { op: "setVar", var: "a", value: big },
+          { op: "setVar", var: "b", value: { sin: big } },
+          { op: "setVar", var: "n", value: 1e308 },
+          { op: "addVar", var: "n", value: 1e308 },
+        ],
+      },
+    },
+  ]);
+  const s = step(d, builtinSystems, createState(d, 1), []);
+  assert.deepEqual([s.vars.a, s.vars.b, s.vars.n], [0, 0, 0]);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.vars)), s.vars);
+});

@@ -1,6 +1,6 @@
 import { parseNotes } from "./music.ts";
 import { sceneDef } from "./world.ts";
-import { extendsChain, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
+import { extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField } from "./components.ts";
 import type { RefKind, Ref, Report } from "./params.ts";
@@ -108,6 +108,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       else {
         const { chain, cycle } = extendsChain(def, name);
         need(!cycle, `prefabs.${name}.extends: 순환 (${chain.join(" → ")} → ${chain[0]} …)`);
+        if (!cycle) need(chain.length - 1 <= MAX_EXTENDS_DEPTH, `prefabs.${name}.extends: 상속이 ${chain.length - 1}단계 (${chain.join(" → ")}). 최대 ${MAX_EXTENDS_DEPTH}단계까지 (값을 추적하기 쉽게 기본 프리팹을 평평하게)`);
       }
     }
     if (p.children !== undefined) {

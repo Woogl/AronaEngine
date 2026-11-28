@@ -50,13 +50,16 @@ export const opParam: Param<Op> & { cases: Record<string, Shape> } = variant("Op
   if: { cond: cond(), then: ops, else: opt(ops) },
 });
 
+/** 무한/NaN 은 0 (State 를 JSON 으로 저장·해시할 수 있게) */
+const fin = (v: number) => (Number.isFinite(v) ? v : 0);
+
 function runOps(ctx: Ctx, ops: Op[], a?: number, b?: number) {
   const ev = (e: Expr) => evalExpr(ctx, e, a, b);
   for (const o of ops) {
     if (o.op === "destroy") {
       const id = o.target === "a" ? a : b;
       if (id !== undefined) ctx.destroy(id);
-    } else if (o.op === "addVar") ctx.state.vars[o.var] = (ctx.state.vars[o.var] ?? 0) + ev(o.value);
+    } else if (o.op === "addVar") ctx.state.vars[o.var] = fin((ctx.state.vars[o.var] ?? 0) + ev(o.value));
     else if (o.op === "setStatus") ctx.state.status = o.value;
     else if (o.op === "spawn") {
       const id = o.at === "a" ? a : o.at === "b" ? b : undefined;

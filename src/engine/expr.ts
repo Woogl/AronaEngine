@@ -87,28 +87,35 @@ function entityId(of: Who, a?: number, b?: number) {
   return of === "a" ? a : b;
 }
 
+/** 수식 값. 결과가 NaN/Infinity 면 0 (State 가 JSON 그대로 저장·해시되도록. 노드마다 적용) */
 export function evalExpr(ctx: Ctx, e: Expr, a?: number, b?: number): number {
+  const v = evalRaw(ctx, e, a, b);
+  return Number.isFinite(v) ? v : 0;
+}
+
+function evalRaw(ctx: Ctx, e: Expr, a?: number, b?: number): number {
   if (typeof e === "number") return e;
   const ev = (x: Expr) => evalExpr(ctx, x, a, b);
   if ("var" in e) return ctx.state.vars[e.var] ?? 0;
-  if ("field" in e) {
+  if ("field" in e || "prop" in e) {
+    // 이벤트 엔티티 (같은 시스템에서 destroy 됐으면 없음 → 0, 생성 대기 중이면 그 값)
     const id = entityId(e.of, a, b);
-    const at = id !== undefined ? ctx.locate(id) : undefined;
-    const v = at ? fieldCol(at.t, e.field)?.[at.row] : id !== undefined ? undefined : undefined;
-    if (v === undefined && id !== undefined) {
-      const view = ctx.get(id); // 생성 대기 중인 엔티티
+    const view = id !== undefined && ctx.alive(id) ? id : undefined;
+    if (view === undefined) return 0;
+    const at = ctx.locate(view);
+    if ("field" in e) {
+      const col = at && fieldCol(at.t, e.field);
+      if (at) return Number(col?.[at.row] ?? 0);
       const [c, f] = e.field.split(".");
-      return Number(view?.components[c]?.[f] ?? 0);
+      return Number(ctx.get(view)?.components[c]?.[f] ?? 0);
     }
-    return Number(v ?? 0);
-  }
-  if ("prop" in e) {
-    const id = entityId(e.of, a, b);
-    const at = id !== undefined ? ctx.locate(id) : undefined;
-    if (at) return Number(core(at.t)[e.prop][at.row] ?? 0);
-    const view = id !== undefined ? ctx.get(id) : undefined;
-    if (!view) return 0;
-    return e.prop === "x" ? view.pos.x : e.prop === "y" ? view.pos.y : e.prop === "vx" ? view.vel.x : e.prop === "vy" ? view.vel.y : (view.facing ?? 0);
+    if (at) {
+      const v = core(at.t)[e.prop][at.row];
+      return e.prop === "facing" ? Number(v ?? 1) : Number(v ?? 0);
+    }
+    const g = ctx.get(view);
+    if (!g) return 0;
+    return e.prop === "x" ? g.pos.x : e.prop === "y" ? g.pos.y : e.prop === "vx" ? g.vel.x : e.prop === "vy" ? g.vel.y : (g.facing ?? 1);
   }
   if ("state" in e) return ctx.state[e.state];
   if ("add" in e) return e.add.reduce((s: number, x) => s + ev(x), 0);
@@ -286,5 +293,5 @@ export function exprSchemaDefs(): Record<string, unknown> {
 }
 
 export const EXPR_DOCS =
-  "Expr: 숫자 | {var} | {field:\"컴포넌트.필드\", of:a|b} | {prop:x|y|vx|vy|facing, of:a|b} | {state:tick|sceneTick} | {add|mul|min|max:[..]} | {sub|div|mod|atan2|rand:[a,b]} | {neg|abs|floor|sqrt|sin|cos:Expr} (각도는 도, 0 으로 나누면 0). " +
+  "Expr: 숫자 | {var} | {field:\"컴포넌트.필드\", of:a|b} | {prop:x|y|vx|vy|facing, of:a|b} | {state:tick|sceneTick} | {add|mul|min|max:[..]} | {sub|div|mod|atan2|rand:[a,b]} | {neg|abs|floor|sqrt|sin|cos:Expr} (각도는 도, 0 으로 나누면 0, mod 는 JS 나머지라 음수가 나올 수 있음, 결과가 무한/NaN 이면 0. facing 이 없으면 1). " +
   "Cond: {gt|gte|lt|lte|eq|ne:[a,b]} | {and|or:[..]} | {not:Cond} | {chance:확률} | {has:컴포넌트, of:a|b}";

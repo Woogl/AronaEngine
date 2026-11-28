@@ -102,4 +102,5 @@ main 에 머지되면 `.github/workflows/pages.yml` 이 모든 게임을 GitHub 
 ## 시스템 작성 (타입 강제)
 - 시스템은 `system(shape, 설명, run)` 으로 만든다 (`src/engine/params.ts`). shape 하나가 run 의 `p` 타입, game.json `with` 검증, 카탈로그 문서, JSON Schema 를 모두 만든다. 문서를 따로 적지 않는다.
 - 파라미터: `num() str() bool() scalar() oneOf([...]) arr(p) pair(p) either(a, b) obj({...}) opt(p, 기본값?)`. 다른 정의의 이름은 `ref("tag"|"prefab"|"scene"|"action"|"picture"|"var"|"event")` (없는 이름이면 실행 전에 거부), 시스템이 내는 이벤트는 `emits()`.
+- 클래스 상속(`class X extends Y`) 금지 (`npm run lint`): 컴포넌트는 순수 데이터, 시스템은 함수. 데이터 기본값 공유는 프리팹 `extends` (최대 2단계, 덤프의 `prefabs` 에 풀린 최종 값).
 - `any` 금지 (`npm run lint`, CI). `@ts-ignore`/`@ts-nocheck` 도 금지. 모르는 값은 `unknown` 으로 받고 좁힌다.
