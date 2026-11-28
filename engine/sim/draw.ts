@@ -6,8 +6,9 @@ import { renderText } from "./locale.ts";
 import { pictureCmds, spriteSize, type Look } from "./picture.ts";
 import { numVar } from "./vars.ts";
 import { resolvePrefab } from "./prefabs.ts";
+import { rigCmds, rigPose, type Pose } from "./rig.ts";
 import { sceneDef } from "./world.ts";
-import type { AnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
+import type { FrameAnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
 
 /** 섞는 방식 이름들 (Blend, 검증기·렌더러가 쓴다) */
 export const BLEND_MODES: readonly Blend[] = ["normal", "add", "multiply", "screen"];
@@ -37,11 +38,18 @@ export function currentSprite(def: GameDef, sprite: string | null, animStart: nu
   if (!sprite) return undefined;
   const an = def.animations?.[sprite];
   if (!an) return def.sprites?.[sprite];
+  if ("rig" in an) return def.sprites?.[an.rig]; // 뼈대 애니메이션: 그림은 뼈대, 자세는 currentPose
   return def.sprites?.[an.frames[animFrame(an, ((tick - (animStart ?? 0)) * 1000) / def.tickRate)]];
 }
 
+/** sprite 가 뼈대 애니메이션이면 지금 자세 (아니면 undefined: 뼈대 그림은 쉬는 자세) */
+export function currentPose(def: GameDef, sprite: string | null, animStart: number | null, tick: number): Pose | undefined {
+  const an = sprite ? def.animations?.[sprite] : undefined;
+  return an && "rig" in an ? rigPose(an, (tick - (animStart ?? 0)) / def.tickRate) : undefined;
+}
+
 /** 애니메이션을 시작한 지 ms 가 지났을 때의 프레임 번호. loop 가 false 면 마지막 프레임에서 멈춘다 */
-export function animFrame(an: AnimDef, ms: number): number {
+export function animFrame(an: FrameAnimDef, ms: number): number {
   const n = an.frames.length, d = an.frameMs;
   if (typeof d === "number") {
     const f = Math.floor(ms / d);
@@ -232,12 +240,14 @@ function drawBody(out: DrawCmd[], def: GameDef, c: ReturnType<typeof core>, r: n
     const dw = wd * zoom * scale, dh = hd * zoom * scale;
     const mid = c.y[r] + c.h[r] / 2 - hd / 2; // 그림 상자 가운데의 월드 y: 키워도 돌려도 이 점은 그대로
     const x = (c.x[r] - (wd / 2) * scale - cx) * zoom, y = Math.round((scale === 1 ? c.y[r] + c.h[r] / 2 - hd - cy : mid - (hd / 2) * scale - cy) * zoom);
-    const m = look.angle !== 0 ? (dw + dh) / 2 : "shapes" in sp ? Math.max(dw, dh) / 2 : 1; // 벡터 그림은 선 굵기만큼, 돌린 그림은 돌아간 만큼(대각선의 절반보다 넉넉히) 상자 밖으로 나간다
+    const m = look.angle !== 0 ? (dw + dh) / 2 : "shapes" in sp || "bones" in sp ? Math.max(dw, dh) / 2 : 1; // 벡터 그림은 선 굵기만큼, 돌린 그림은 돌아간 만큼(대각선의 절반보다 넉넉히) 상자 밖으로 나간다
     if (x + dw < -m || x > width + m || y + dh < -m || y > height + m) return false;
     look.py = (mid - cy) * zoom;
     const facing = c.facing[r];
     const flip = facing !== null ? facing < 0 : c.vx[r] < 0;
-    pictureCmds(out, sp, flip ? Math.round(x + dw) - dw : Math.round(x), y, dw, dh, flip, plain ? undefined : look);
+    const bx = flip ? Math.round(x + dw) - dw : Math.round(x);
+    if ("bones" in sp) rigCmds(out, def.sprites ?? {}, sp, currentPose(def, c.sprite[r], c.animStart[r], tick), bx, y, dw, dh, flip, look);
+    else pictureCmds(out, sp, bx, y, dw, dh, flip, plain ? undefined : look);
     return true;
   }
   const circle = c.shape[r] === "circle";

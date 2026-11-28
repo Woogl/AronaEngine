@@ -2,9 +2,12 @@
 // types.ts 의 GameDef 를 바꾸면 여기도 같이 바꾼다. schema.test.ts 가 샘플 게임으로 어긋남을 잡는다.
 import { systemDoc } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
+import { EASES } from "./tween.ts";
 import type { SystemRegistry } from "./types.ts";
 
 type S = Record<string, unknown>;
+
+const EASE_NAMES = Object.keys(EASES);
 const num = { type: "number" };
 const str = { type: "string" };
 const bool = { type: "boolean" };
@@ -163,6 +166,24 @@ export function gameSchema(registry: SystemRegistry): S {
               smooth: { ...bool, description: "PNG 조각만: true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·일러스트). 없으면 선명하게 (도트)" },
               pixels: { ...arr(str), description: "픽셀아트: 한 행씩, 문자 = palette 색, '.' 투명" },
               palette: map(str),
+              bones: {
+                ...arr(
+                  obj(
+                    {
+                      name: str,
+                      parent: { ...str, description: "부모 뼈 (앞에 나온 뼈). 없으면 뿌리: x·y 는 size 상자 좌표" },
+                      x: num,
+                      y: num,
+                      angle: { ...num, description: "쉬는 자세 각도 (도, 시계 방향, 부모에 더해짐)" },
+                      sprite: { ...str, description: "이 뼈에 붙는 조각 그림 (뼈대 그림은 안 됨)" },
+                      pivot: { ...arr(num), description: "조각 그림에서 관절에 놓일 점 [x,y] (기본 가운데)" },
+                      z: { ...num, description: "그리는 순서 (클수록 위)" },
+                    },
+                    ["name", "x", "y"],
+                  ),
+                ),
+                description: "뼈대 그림: size 상자 안의 뼈들 (부모가 앞에). 뼈대 애니메이션(animations 의 rig)이 움직인다. 엔티티 sprite 로만",
+              },
               size: { ...vec, description: "벡터 그림 상자 크기 (shapes 좌표계)" },
               shapes: arr(
                 obj(
@@ -180,7 +201,7 @@ export function gameSchema(registry: SystemRegistry): S {
               ),
             }),
           ),
-          description: "그림: 픽셀아트(pixels+palette), 벡터(size+shapes), 또는 PNG 조각(image+frame)",
+          description: "그림: 픽셀아트(pixels+palette), 벡터(size+shapes), PNG 조각(image+frame), 또는 뼈대(size+bones)",
         },
         images: { ...map(obj({ src: str, width: num, height: num }, ["src", "width", "height"])), description: "생성물: npm run assemble 이 images/<이름>.png 에서 채운다 (game.json 에 쓰지 않는다)" },
         prefabs: map(
@@ -205,7 +226,21 @@ export function gameSchema(registry: SystemRegistry): S {
         hud,
         ui: uiSchema,
         widgets: widgetsSchema,
-        animations: map(obj({ frames: arr(str), frameMs: { oneOf: [num, arr(num)], description: "프레임 하나를 보여 주는 ms: 숫자(모든 프레임) 또는 프레임마다의 배열" }, loop: bool }, ["frames", "frameMs"])),
+        animations: map({
+          oneOf: [
+            obj({ frames: arr(str), frameMs: { oneOf: [num, arr(num)], description: "프레임 하나를 보여 주는 ms: 숫자(모든 프레임) 또는 프레임마다의 배열" }, loop: bool }, ["frames", "frameMs"]),
+            obj(
+              {
+                rig: { ...str, description: "뼈대 그림(sprites 의 bones) 이름" },
+                seconds: { ...num, description: "한 바퀴 길이 (초)" },
+                loop: bool,
+                ease: { enum: EASE_NAMES, description: "키 사이 곡선 (기본 inOutSine)" },
+                bones: { ...map(obj({ angle: arr(arr(num)), x: arr(arr(num)), y: arr(arr(num)) })), description: "뼈 이름 → 쉬는 자세에 더할 angle(도)·x·y 키 [[시간 0..1, 값], ...]" },
+              },
+              ["rig", "seconds", "bones"],
+            ),
+          ],
+        }),
         particles: map(
           obj(
             {
