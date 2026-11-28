@@ -1,0 +1,279 @@
+// WebGPU 렌더러: 그리기 목록(draw.ts)을 인스턴스 사각형 하나의 드로 콜로 그린다. 스프라이트는 아틀라스 텍스처 한 장.
+// 글자(HUD)는 2D 캔버스에 그려 텍스처로 올리고, 명령 순서 그대로 화면 크기 사각형으로 겹친다 (뒤 명령이 글자를 덮을 수 있게).
+// 초기화에 실패하면 null 을 돌려 Canvas2D 로 폴백한다 (renderer.ts).
+import { drawCmd } from "./render-canvas.ts";
+import type { DrawCmd, Frame } from "./draw.ts";
+import type { SpriteDef } from "./types.ts";
+
+const SHADER = /* wgsl */ `
+struct View { size: vec2f };
+@group(0) @binding(0) var<uniform> view: View;
+@group(0) @binding(1) var atlas: texture_2d<f32>;
+@group(0) @binding(2) var samp: sampler;
+
+struct Inst {
+  @location(0) rect: vec4f,   // x, y, w, h (px)
+  @location(1) uv: vec4f,     // u0, v0, u1, v1
+  @location(2) color: vec4f,  // 위 색 (rgba 0..1)
+  @location(3) color2: vec4f, // 아래 색 (세로 그라데이션)
+  @location(4) mode: f32,     // 0 단색, 1 텍스처, 2 원
+};
+struct Out {
+  @builtin(position) pos: vec4f,
+  @location(0) uv: vec2f,
+  @location(1) color: vec4f,
+  @location(2) local: vec2f,
+  @location(3) @interpolate(flat) mode: f32,
+  @location(4) @interpolate(flat) radius: f32,
+};
+
+@vertex fn vs(@builtin(vertex_index) vi: u32, i: Inst) -> Out {
+  let corner = vec2f(f32(vi & 1u), f32((vi >> 1u) & 1u));
+  let px = i.rect.xy + corner * i.rect.zw;
+  var o: Out;
+  o.pos = vec4f(px.x / view.size.x * 2.0 - 1.0, 1.0 - px.y / view.size.y * 2.0, 0.0, 1.0);
+  o.uv = mix(i.uv.xy, i.uv.zw, corner);
+  o.color = mix(i.color, i.color2, corner.y);
+  o.local = (corner - 0.5) * i.rect.zw;
+  o.mode = i.mode;
+  o.radius = i.rect.z * 0.5;
+  return o;
+}
+
+@fragment fn fs(o: Out) -> @location(0) vec4f {
+  if (o.mode > 1.5) {
+    let a = clamp(o.radius - length(o.local) + 0.5, 0.0, 1.0); // 원: 가장자리 1px 부드럽게
+    return vec4f(o.color.rgb, o.color.a * a);
+  }
+  if (o.mode > 0.5) {
+    return textureSampleLevel(atlas, samp, o.uv, 0.0);
+  }
+  return o.color;
+}
+`;
+
+// WebGPU 사용 플래그 (사양의 값. TS 표준 타입에 상수가 없어 여기 둔다)
+const BUF = { COPY_DST: 8, VERTEX: 32, UNIFORM: 64 };
+const TEX = { COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
+
+const FLOATS = 17; // 인스턴스 하나: rect 4 + uv 4 + color 4 + color2 4 + mode 1
+
+/** CSS 색 → [r, g, b, a] (0..1). #rgb #rgba #rrggbb #rrggbbaa rgb() rgba(), 그 밖은 2D 캔버스로 정규화 */
+const colorCache = new Map<string, [number, number, number, number]>();
+let probe: CanvasRenderingContext2D | null = null;
+export function parseColor(css: string): [number, number, number, number] {
+  const hit = colorCache.get(css);
+  if (hit) return hit;
+  let out: [number, number, number, number] = [0, 0, 0, 1];
+  const s = css.trim();
+  const hex = /^#([0-9a-f]{3,8})$/i.exec(s)?.[1];
+  const fn = /^rgba?\(([^)]*)\)$/i.exec(s)?.[1];
+  if (hex && [3, 4, 6, 8].includes(hex.length)) {
+    const full = hex.length <= 4 ? [...hex].map((c) => c + c).join("") : hex;
+    const n = (i: number) => parseInt(full.slice(i * 2, i * 2 + 2), 16) / 255;
+    out = [n(0), n(1), n(2), full.length === 8 ? n(3) : 1];
+  } else if (fn) {
+    const p = fn.split(/[,\s/]+/).filter(Boolean).map(Number);
+    out = [p[0] / 255, p[1] / 255, p[2] / 255, p[3] ?? 1];
+  } else {
+    probe ??= document.createElement("canvas").getContext("2d");
+    if (probe) {
+      probe.fillStyle = "#000";
+      probe.fillStyle = s; // 브라우저가 이름 있는 색 등을 #rrggbb / rgba() 로 정규화
+      const norm = String(probe.fillStyle);
+      if (norm !== s) out = parseColor(norm);
+    }
+  }
+  colorCache.set(css, out);
+  return out;
+}
+
+/** 스프라이트 아틀라스: 모든 스프라이트를 한 텍스처에 (사이 1px 투명 여백, 가까운 픽셀 샘플링) */
+function buildAtlas(sprites: SpriteDef[]) {
+  const W = 1024;
+  const rects = new Map<SpriteDef, [number, number, number, number]>();
+  let x = 1, y = 1, rowH = 0;
+  for (const sp of sprites) {
+    const w = sp.pixels[0].length, h = sp.pixels.length;
+    if (x + w + 1 > W) (x = 1), (y += rowH + 1), (rowH = 0);
+    rects.set(sp, [x, y, w, h]);
+    x += w + 1;
+    rowH = Math.max(rowH, h);
+  }
+  let H = 1;
+  while (H < y + rowH + 1) H *= 2;
+  const data = new Uint8Array(W * H * 4);
+  for (const [sp, [ax, ay]] of rects)
+    sp.pixels.forEach((row, py) =>
+      [...row].forEach((ch, px) => {
+        if (ch === ".") return;
+        const [r, g, b, a] = parseColor(sp.palette[ch]);
+        const i = ((ay + py) * W + ax + px) * 4;
+        data.set([r * 255, g * 255, b * 255, a * 255], i);
+      }),
+    );
+  return { W, H, data, rects };
+}
+
+export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: SpriteDef[]) {
+  const gpu = navigator.gpu;
+  if (!gpu) return null;
+  const adapter = await gpu.requestAdapter();
+  if (!adapter) return null;
+  const device = await adapter.requestDevice();
+  const ctx = canvas.getContext("webgpu") as GPUCanvasContext | null;
+  if (!ctx) return null;
+  const format = gpu.getPreferredCanvasFormat();
+  ctx.configure({ device, format, alphaMode: "opaque" });
+
+  const module = device.createShaderModule({ code: SHADER });
+  const attrs: GPUVertexAttribute[] = [0, 1, 2, 3].map((l) => ({ shaderLocation: l, offset: l * 16, format: "float32x4" as GPUVertexFormat }));
+  attrs.push({ shaderLocation: 4, offset: 64, format: "float32" });
+  const pipeline = device.createRenderPipeline({
+    layout: "auto",
+    vertex: { module, entryPoint: "vs", buffers: [{ arrayStride: FLOATS * 4, stepMode: "instance", attributes: attrs }] },
+    fragment: {
+      module,
+      entryPoint: "fs",
+      targets: [{ format, blend: { color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } } }],
+    },
+    primitive: { topology: "triangle-strip" },
+  });
+
+  let atlas = buildAtlas(sprites);
+  let texture: GPUTexture;
+  const sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
+  const uniform = device.createBuffer({ size: 16, usage: BUF.UNIFORM | BUF.COPY_DST });
+  let bind: GPUBindGroup;
+  const upload = () => {
+    texture?.destroy();
+    texture = device.createTexture({ size: [atlas.W, atlas.H], format: "rgba8unorm", usage: TEX.TEXTURE_BINDING | TEX.COPY_DST });
+    device.queue.writeTexture({ texture }, atlas.data, { bytesPerRow: atlas.W * 4 }, [atlas.W, atlas.H]);
+    bind = device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }],
+    });
+  };
+  upload();
+
+  let instances = new Float32Array(FLOATS * 1024);
+  let vbuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
+
+  // 글자 겹: 글자 묶음마다 화면 크기 2D 캔버스 하나 → 텍스처 하나 (보통 1~2개)
+  const W = canvas.width, H = canvas.height;
+  const layers: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; texture: GPUTexture; bind: GPUBindGroup }[] = [];
+  const textLayer = (i: number) => {
+    while (layers.length <= i) {
+      const c = document.createElement("canvas");
+      c.width = W;
+      c.height = H;
+      const texture = device.createTexture({
+        size: [W, H],
+        format: "rgba8unorm",
+        usage: TEX.TEXTURE_BINDING | TEX.COPY_DST | TEX.RENDER_ATTACHMENT,
+      });
+      const tb = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }],
+      });
+      layers.push({ canvas: c, g: c.getContext("2d")!, texture, bind: tb });
+    }
+    return layers[i];
+  };
+  const measureCtx = textLayer(0).g;
+
+  const put = (n: number, rect: number[], uv: number[], c1: number[], c2: number[], mode: number) => {
+    if ((n + 1) * FLOATS > instances.length) {
+      const bigger = new Float32Array(instances.length * 2);
+      bigger.set(instances);
+      instances = bigger;
+    }
+    instances.set([...rect, ...uv, ...c1, ...c2, mode], n * FLOATS);
+  };
+
+  return {
+    kind: "webgpu" as const,
+    measure: (t: string, size: number) => {
+      measureCtx.font = `bold ${size}px system-ui, sans-serif`;
+      return measureCtx.measureText(t).width;
+    },
+    draw(frame: Frame) {
+      // 새 스프라이트(다른 씬 정의 등)가 나오면 아틀라스를 다시 만든다
+      const missing = new Set<SpriteDef>();
+      for (const c of frame.cmds) if (c.k === "sprite" && !atlas.rects.has(c.sprite)) missing.add(c.sprite);
+      if (missing.size) {
+        atlas = buildAtlas([...atlas.rects.keys(), ...missing]);
+        upload();
+      }
+      // 명령 → 인스턴스. 바인드(아틀라스/글자 겹)가 바뀌는 곳에서 드로 콜을 나눈다
+      let n = 0;
+      const batches: { bind: GPUBindGroup; start: number; count: number }[] = [];
+      const mark = (b: GPUBindGroup) => {
+        const last = batches[batches.length - 1];
+        if (last && last.bind === b) last.count++;
+        else batches.push({ bind: b, start: n, count: 1 });
+      };
+      const none = [0, 0, 0, 0];
+      let layerIndex = 0;
+      let group: DrawCmd[] = [];
+      const flushText = () => {
+        if (!group.length) return;
+        const L = textLayer(layerIndex++);
+        L.g.clearRect(0, 0, W, H);
+        for (const c of group) drawCmd(L.g, c);
+        device.queue.copyExternalImageToTexture({ source: L.canvas }, { texture: L.texture, premultipliedAlpha: false }, [W, H]);
+        mark(L.bind);
+        put(n++, [0, 0, frame.width, frame.height], [0, 0, 1, 1], none, none, 1);
+        group = [];
+      };
+      for (const c of frame.cmds) {
+        if (c.k === "text") {
+          group.push(c);
+          continue;
+        }
+        flushText();
+        if (c.k === "rect") {
+          const col = parseColor(c.color);
+          const a = [col[0], col[1], col[2], col[3] * (c.alpha ?? 1)];
+          mark(bind);
+          put(n++, [c.x, c.y, c.w, c.h], none, a, a, 0);
+        } else if (c.k === "circle") {
+          const col = parseColor(c.color);
+          mark(bind);
+          put(n++, [c.x - c.r, c.y - c.r, c.r * 2, c.r * 2], none, col, col, 2);
+        } else if (c.k === "sprite") {
+          const [ax, ay, w, h] = atlas.rects.get(c.sprite)!;
+          const u0 = ax / atlas.W, u1 = (ax + w) / atlas.W, v0 = ay / atlas.H, v1 = (ay + h) / atlas.H;
+          mark(bind);
+          put(n++, [c.x, c.y, c.w, c.h], c.flip ? [u1, v0, u0, v1] : [u0, v0, u1, v1], none, none, 1);
+        } else {
+          const k = c.colors.length - 1;
+          for (let i = 0; i < k; i++) {
+            const y0 = c.y + (c.h * i) / k, y1 = c.y + (c.h * (i + 1)) / k;
+            mark(bind);
+            put(n++, [c.x, y0, c.w, y1 - y0], none, parseColor(c.colors[i]), parseColor(c.colors[i + 1]), 0);
+          }
+        }
+      }
+      flushText();
+      if (vbuf.size < n * FLOATS * 4) {
+        vbuf.destroy();
+        vbuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
+      }
+      device.queue.writeBuffer(uniform, 0, new Float32Array([frame.width, frame.height, 0, 0]));
+      if (n) device.queue.writeBuffer(vbuf, 0, instances, 0, n * FLOATS);
+      const enc = device.createCommandEncoder();
+      const pass = enc.beginRenderPass({
+        colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+      });
+      pass.setPipeline(pipeline);
+      pass.setVertexBuffer(0, vbuf);
+      for (const b of batches) {
+        pass.setBindGroup(0, b.bind);
+        pass.draw(4, b.count, 0, b.start);
+      }
+      pass.end();
+      device.queue.submit([enc.finish()]);
+    },
+  };
+}

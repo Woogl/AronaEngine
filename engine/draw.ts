@@ -1,0 +1,168 @@
+// 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). Canvas2D·WebGPU 렌더러가 같은 목록을 그린다.
+// 렌더러를 바꿔도 화면이 같게, 그리고 나중에 3D 백엔드가 같은 계약을 쓰게 하는 경계다. DOM 을 모른다.
+import { has } from "./components.ts";
+import { entities } from "./ecs.ts";
+import { sceneDef } from "./world.ts";
+import type { BackdropDef, Entity, GameDef, HudItem, SpriteDef, State, Vec } from "./types.ts";
+
+/** 그리기 명령. 좌표는 화면 px (world 층은 카메라가 이미 빠진 값) */
+export type DrawCmd =
+  | { k: "rect"; x: number; y: number; w: number; h: number; color: string; alpha?: number }
+  | { k: "circle"; x: number; y: number; r: number; color: string }
+  | { k: "sprite"; sprite: SpriteDef; x: number; y: number; w: number; h: number; flip?: boolean }
+  | { k: "vgradient"; x: number; y: number; w: number; h: number; colors: string[] }
+  | { k: "text"; text: string; x: number; y: number; size: number; color: string; align: "left" | "center"; shadow: boolean };
+
+/** 한 프레임. 명령은 순서대로 그린다 (뒤가 위) */
+export interface Frame {
+  width: number;
+  height: number;
+  cmds: DrawCmd[];
+}
+
+/** 엔티티가 지금 그려야 할 스프라이트. sprite 가 애니메이션 이름이면 틱으로 프레임을 고른다 (State 만 읽음) */
+export function currentSprite(def: GameDef, e: Entity, tick: number): SpriteDef | undefined {
+  if (!e.sprite) return undefined;
+  const an = def.animations?.[e.sprite];
+  if (!an) return def.sprites?.[e.sprite];
+  const f = Math.floor(((tick - (e.animStart ?? 0)) * an.fps) / def.tickRate);
+  const n = an.frames.length;
+  const i = an.loop === false ? Math.min(f, n - 1) : ((f % n) + n) % n;
+  return def.sprites?.[an.frames[i]];
+}
+
+export function viewSize(def: GameDef) {
+  return def.view ?? { width: def.world.width, height: def.world.height };
+}
+
+/** 카메라 좌상단 월드 좌표(목표값). follow 대상 중심 + lookahead, 월드 경계로 클램프. def 는 씬이 적용된 정의, view 는 화면 크기 */
+export function cameraOffset(def: GameDef, s: State, view = viewSize(def)): Vec {
+  const t = def.camera && entities(s).find((e) => has(e, def.camera!.follow));
+  if (!t) return { x: 0, y: 0 };
+  const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n));
+  const look = (def.camera!.lookahead ?? 0) * (t.facing ?? 0);
+  return {
+    x: clamp(t.pos.x + look - view.width / 2, def.world.width - view.width),
+    y: clamp(t.pos.y - view.height / 2, def.world.height - view.height),
+  };
+}
+
+/** 0..1 결정론적 해시 (별 위치 등) */
+const hash01 = (n: number) => {
+  let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+
+function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, t: number, w: number, h: number) {
+  const sky = bd.sky ?? [def.world.background];
+  out.push(sky.length > 1 ? { k: "vgradient", x: 0, y: 0, w, h, colors: sky } : { k: "rect", x: 0, y: 0, w, h, color: sky[0] });
+  if (bd.stars) {
+    const { count, colors, speed = 0, size = 2 } = bd.stars;
+    for (let i = 0; i < count; i++) {
+      const depth = 0.3 + hash01(i * 3 + 2) * 0.7; // 가까운 별일수록 빠르고 크게
+      const x = hash01(i * 3) * w;
+      const y = (((hash01(i * 3 + 1) * h + t * speed * depth) % h) + h) % h;
+      const s = Math.max(1, Math.round(size * depth));
+      out.push({ k: "rect", x: Math.round(x), y: Math.round(y), w: s, h: s, color: colors[i % colors.length] });
+    }
+  }
+  for (const l of bd.layers ?? []) {
+    const sp = def.sprites?.[l.sprite];
+    if (!sp) continue;
+    const scale = l.scale ?? 1;
+    const sw = sp.pixels[0].length * scale, sh = sp.pixels.length * scale;
+    const period = sw + (l.gap ?? 0);
+    const off = cam.x * (l.parallax ?? 0.5) - t * (l.drift ?? 0) - (l.x ?? 0);
+    const start = -(((off % period) + period) % period);
+    const y = Math.round(l.y - cam.y * (l.parallax ?? 0.5));
+    for (let x = start; x < w; x += period) out.push({ k: "sprite", sprite: sp, x: Math.round(x), y, w: sw, h: sh });
+    if (l.fillBelow) out.push({ k: "rect", x: 0, y: y + sh, w, h: h - y - sh, color: l.fillBelow });
+  }
+}
+
+/** HUD 글자 너비 측정기 (브라우저가 준다. 없으면 대략값) */
+export type MeasureText = (text: string, size: number) => number;
+const roughMeasure: MeasureText = (text, size) => text.length * size * 0.6;
+
+function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: MeasureText) {
+  const size = h.size ?? 16;
+  const icon = h.icon && def.sprites?.[h.icon];
+  const iconW = icon ? size * 1.25 : 0;
+  if (h.repeat && icon) {
+    const n = Math.max(0, Math.floor(s.vars[h.repeat] ?? 0));
+    const total = n * (iconW + 2);
+    let x = h.align === "right" ? h.x - total : h.align === "center" ? h.x - total / 2 : h.x;
+    for (let i = 0; i < n; i++, x += iconW + 2) out.push({ k: "sprite", sprite: icon, x: Math.round(x), y: Math.round(h.y - size), w: iconW, h: iconW });
+    return;
+  }
+  const text = h.text.replace(/\{(\w+)\}/g, (_, k) => String(Math.floor(s.vars[k] ?? 0)));
+  const tw = measure(text, size) + (icon ? iconW + 4 : 0);
+  let x = h.align === "right" ? h.x - tw : h.align === "center" ? h.x - tw / 2 : h.x;
+  if (icon) {
+    out.push({ k: "sprite", sprite: icon, x: Math.round(x), y: Math.round(h.y - size), w: iconW, h: iconW });
+    x += iconW + 4;
+  }
+  out.push({ k: "text", text, x, y: h.y, size, color: h.color ?? "#fff", align: "left", shadow: true });
+}
+
+/**
+ * 상태 → 그리기 목록 (읽기 전용). opts.cam: 브라우저가 부드럽게 따라가는 카메라 (없으면 목표 위치),
+ * opts.shake: 화면 흔들림 오프셋, opts.world: 월드 좌표로 추가할 명령 (파티클), opts.measure: 글자 너비
+ */
+export function buildFrame(baseDef: GameDef, s: State, opts: { cam?: Vec; shake?: Vec; world?: DrawCmd[]; measure?: MeasureText } = {}): Frame {
+  const { width, height } = viewSize(baseDef);
+  const def = sceneDef(baseDef, s.scene);
+  const t = s.tick / def.tickRate;
+  const cam = opts.cam ?? cameraOffset(def, s, { width, height });
+  const cx = Math.round(cam.x + (opts.shake?.x ?? 0)), cy = Math.round(cam.y + (opts.shake?.y ?? 0));
+  const out: DrawCmd[] = [];
+  if (def.backdrop) backdrop(out, def, def.backdrop, { x: cx, y: cy }, t, width, height);
+  else out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: def.world.background });
+
+  // 월드 층: 카메라를 뺀 화면 좌표로
+  const world: DrawCmd[] = [];
+  const tm = def.tilemap;
+  if (tm) {
+    const ts = tm.tileSize;
+    const x0 = Math.floor(cx / ts), x1 = Math.ceil((cx + width) / ts);
+    const y0 = Math.floor(cy / ts), y1 = Math.ceil((cy + height) / ts);
+    for (let ty = y0; ty < y1; ty++)
+      for (let tx = x0; tx < x1; tx++) {
+        const tile = tm.legend[tm.rows[ty]?.[tx] ?? " "];
+        if (!tile || tile.prefab) continue;
+        const sp = tile.sprite && def.sprites?.[tile.sprite];
+        if (sp) world.push({ k: "sprite", sprite: sp, x: tx * ts, y: ty * ts, w: ts, h: ts });
+        else if (tile.color) world.push({ k: "rect", x: tx * ts, y: ty * ts, w: ts, h: ts, color: tile.color });
+      }
+  }
+  for (const e of entities(s)) {
+    if (Number(e.components.blink?.ticks ?? 0) > 0 && Math.floor(s.tick / 4) % 2 === 0) continue; // 무적 시간 깜빡임
+    const sp = currentSprite(def, e, s.tick);
+    if (sp) {
+      const d = e.drawSize ?? e.size; // 가로 가운데, 발(아래) 맞춤
+      const x = e.pos.x - d.x / 2, y = e.pos.y + e.size.y / 2 - d.y;
+      const flip = e.facing !== undefined ? e.facing < 0 : e.vel.x < 0;
+      world.push({ k: "sprite", sprite: sp, x: Math.round(flip ? x + d.x : x) - (flip ? d.x : 0), y: Math.round(y), w: d.x, h: d.y, flip });
+      continue;
+    }
+    if (e.shape === "circle") world.push({ k: "circle", x: e.pos.x, y: e.pos.y, r: e.size.x / 2, color: e.color });
+    else world.push({ k: "rect", x: e.pos.x - e.size.x / 2, y: e.pos.y - e.size.y / 2, w: e.size.x, h: e.size.y, color: e.color });
+  }
+  world.push(...(opts.world ?? []));
+  for (const c of world) out.push(shift(c, -cx, -cy));
+
+  // 화면 층: HUD, 결과 문구
+  const measure = opts.measure ?? roughMeasure;
+  for (const h of def.hud ?? []) hud(out, def, s, h, measure);
+  if (s.status !== "playing") {
+    out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: "#000", alpha: 0.6 });
+    out.push({ k: "text", text: s.status === "won" ? "YOU WIN" : "GAME OVER", x: width / 2, y: height / 2, size: 32, color: "#fff", align: "center", shadow: true });
+    out.push({ k: "text", text: "R 키 또는 탭하여 재시작", x: width / 2, y: height / 2 + 32, size: 16, color: "#fff", align: "center", shadow: true });
+  }
+  return { width, height, cmds: out };
+}
+
+function shift(c: DrawCmd, dx: number, dy: number): DrawCmd {
+  return { ...c, x: c.x + dx, y: c.y + dy };
+}

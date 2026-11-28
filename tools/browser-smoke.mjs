@@ -5,7 +5,9 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"); // 처음 한 번: npx playwright install chromium
 import { resolve } from "node:path";
 const game = process.argv[2] ?? "dodge";
-const browser = await chromium.launch();
+// --renderer canvas|webgpu 로 강제 (기본: 엔진이 고름 = WebGPU 가 되면 WebGPU). WebGPU 를 쓸 수 있게 플래그를 켠다
+const renderer = process.argv.includes("--renderer") ? process.argv[process.argv.indexOf("--renderer") + 1] : "";
+const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"] });
 const page = await browser.newPage({ viewport: { width: 520, height: 680 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
@@ -19,8 +21,8 @@ await page.addInitScript(() => {
     },
   ];
 });
-await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42");
-await page.waitForFunction(() => window.__engine);
+await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42" + (renderer ? `&renderer=${renderer}` : ""));
+await page.waitForFunction(() => window.__engine && window.__engine.renderer() !== "pending");
 const wait = (ms) => page.waitForTimeout(ms);
 const player = () => page.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
 
@@ -65,9 +67,10 @@ const r = await page.evaluate(() => {
   e.step(8, ["right", "jump"]);
   const s = e.getState();
   const kept = s.vars;
-  return { tick: s.tick, scene: s.scene, status: s.status, vars: kept, entities: e.dump().entities.length, particles: e.particles(), hash: e.hash() };
+  return { renderer: e.renderer(), tick: s.tick, scene: s.scene, status: s.status, vars: kept, entities: e.dump().entities.length, particles: e.particles(), hash: e.hash() };
 });
-await page.screenshot({ path: `dist/${game}-smoke.png` });
+await page.waitForTimeout(100); // 마지막 프레임이 화면에 올라가게
+await page.screenshot({ path: `dist/${game}-smoke${renderer ? "-" + renderer : ""}.png` });
 console.log(JSON.stringify({ ...r, checks, errors }));
 await browser.close();
 const failed = Object.entries(checks).filter(([, v]) => v === false);

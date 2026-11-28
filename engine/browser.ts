@@ -4,7 +4,8 @@ import { dumpState } from "./ecs.ts";
 import { createAudio } from "./audio.ts";
 import { createFx } from "./fx.ts";
 import { createInput } from "./input.ts";
-import { cameraOffset, render, viewSize } from "./render-canvas.ts";
+import { buildFrame, cameraOffset, viewSize } from "./draw.ts";
+import { createRenderer, type Renderer } from "./renderer.ts";
 import { createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, sceneDef, step } from "./world.ts";
 import type { Replay } from "./headless.ts";
@@ -51,11 +52,17 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const view = viewSize(def);
   canvas.width = view.width;
   canvas.height = view.height;
+  canvas.id = "ruon-canvas";
   canvas.style.cssText = "max-width:100%;max-height:100vh;image-rendering:pixelated;outline:none";
   canvas.tabIndex = 0;
   document.body.append(canvas);
   canvas.focus();
-  const g = canvas.getContext("2d")!;
+  // 렌더러는 비동기로 고른다 (WebGPU → 안 되면 Canvas2D). 고르기 전에는 시뮬레이션만 돈다
+  let renderer: Renderer | undefined;
+  void createRenderer(canvas, def).then((r) => {
+    renderer = r;
+    draw();
+  });
 
   const urlSeed = Number(new URLSearchParams(location.search).get("seed"));
   let seed = opts.seed ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
@@ -106,7 +113,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   const draw = () => {
     audio.setMusic(sceneDef(def, state.scene).bgm);
-    render(g, def, state, { cam: camPos, shake: fx.shakeOffset(), drawWorld: (c) => fx.draw(c) });
+    if (renderer) renderer.draw(buildFrame(def, state, { cam: camPos, shake: fx.shakeOffset(), world: fx.cmds(), measure: renderer.measure }));
   };
   const dtMs = 1000 / def.tickRate;
   let acc = 0;
@@ -136,6 +143,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       return id === undefined ? d : d.entities.find((e) => e.id === id);
     },
     hash: () => hashState(state),
+    /** 지금 쓰는 렌더러: "webgpu" | "canvas2d" | "pending"(고르는 중) */
+    renderer: () => renderer?.kind ?? "pending",
     pause: () => void (paused = true),
     resume: () => void (paused = false),
     reset: (s?: number) => reset(s),

@@ -15,13 +15,14 @@ interface EngineApi {
   reset(seed: number): void;
   step(n: number, actions: string[]): unknown;
   hash(): string;
+  renderer(): string;
 }
 type EngineWindow = Window & { __engine?: EngineApi };
 
 const games = process.argv[2] ? [process.argv[2]] : readdirSync("games").filter((g) => existsSync(`games/${g}/game.json`));
 if (!process.argv[2]) rmSync("dist/thumbs", { recursive: true, force: true }); // 지운/이름 바꾼 게임의 옛 썸네일 제거
 mkdirSync("dist/thumbs", { recursive: true });
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"] });
 let failed = false;
 for (const id of games) {
   const out = `dist/thumbs/${id}.png`;
@@ -37,7 +38,7 @@ for (const id of games) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto("file://" + resolve(`dist/${id}.html`) + `?seed=${plan.seed}`);
-  await page.waitForFunction(() => !!(window as EngineWindow).__engine);
+  await page.waitForFunction(() => !!(window as EngineWindow).__engine && (window as EngineWindow).__engine!.renderer() !== "pending");
   const hash = await page.evaluate(({ seed, inputs }) => {
     const e = (window as EngineWindow).__engine!;
     e.pause();
@@ -47,6 +48,7 @@ for (const id of games) {
     for (const input of inputs) e.step(1, input);
     return e.hash();
   }, plan);
+  await page.waitForTimeout(100); // 마지막 프레임이 화면에 올라가게
   await page.locator("canvas").screenshot({ path: out });
   await page.close();
   const ok = hash === plan.hash && errors.length === 0;
