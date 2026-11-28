@@ -1,6 +1,6 @@
 // 검증 기준 변경 가드 (CI 의 pull_request 에서 실행). AI 가 기준을 낮춰 통과시키지 못하게 사람의 확인을 요구한다.
 //   - baseline.json 의 기존 값이 바뀌거나 지워졌다 (새 키 추가는 괜찮다)
-//   - 가드 자체(GUARDED 파일)가 바뀌었다
+//   - 가드 자체(GUARDED 파일)가 바뀌었다. 단 package.json 이 검사를 더하기만 했으면 통과 (packageOnlyAdds)
 // 이 중 하나라도 있으면 PR 에 `baseline-change` 라벨이 있어야 통과한다 (CI 가 BASELINE_ACK=true 로 알려 준다).
 // CI 는 PR 머지 커밋의 첫 부모(HEAD^1 = 정확한 기준)와 비교한다. 로컬: npm run baseline -- --base origin/main
 // 한계: pull_request 는 PR 쪽 ci.yml·이 파일을 실행하므로 가드를 지우는 PR 은 스스로 통과할 수 있다. 그래서 가드 파일 변경도 라벨을 요구하고, 리뷰어가 따로 확인하며, 머지는 사람이 승인한다.
@@ -31,6 +31,30 @@ export function baselineChanges(base: unknown, head: unknown): string[] {
   return out;
 }
 
+type Pkg = { scripts?: Record<string, string> } & Record<string, unknown>;
+const LIFECYCLE = /^(pre|post)|^(install|prepare|prepublish|prepack|publish|start|stop|restart)$/;
+
+/** package.json 이 검사를 더하기만 했는가: scripts 밖은 그대로, 기존 스크립트는 그대로(check 는 기존 단계를 같은 순서로 다 포함),
+ *  새 스크립트는 npm 이 자동 실행하는 이름(pre*·post*·install 등)이 아니고, check 에 더한 단계는 `npm run <이름>` 뿐. 그러면 라벨 없이 통과 */
+export function packageOnlyAdds(base: Pkg, head: Pkg): boolean {
+  const keys = new Set([...Object.keys(base), ...Object.keys(head)]);
+  for (const k of keys) if (k !== "scripts" && JSON.stringify(base[k]) !== JSON.stringify(head[k])) return false;
+  const bs = base.scripts ?? {};
+  const hs = head.scripts ?? {};
+  for (const [name, cmd] of Object.entries(bs)) if (name !== "check" && hs[name] !== cmd) return false;
+  if (Object.keys(hs).some((n) => !Object.hasOwn(bs, n) && LIFECYCLE.test(n))) return false;
+  if (bs.check === undefined) return hs.check === undefined;
+  if (typeof hs.check !== "string") return false;
+  const steps = (s: string) => s.split("&&").map((x) => x.trim());
+  const want = steps(bs.check);
+  let i = 0;
+  for (const step of steps(hs.check)) {
+    if (i < want.length && step === want[i]) i++;
+    else if (!/^npm run [\w:-]+( -- [\w:. -]+)?$/.test(step)) return false;
+  }
+  return i === want.length;
+}
+
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -51,7 +75,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (baseText !== undefined) base = JSON.parse(baseText);
   const head: unknown = JSON.parse(git("show", `HEAD:${BASELINE_FILE}`));
   const changes = baselineChanges(base, head);
-  const touched = git("diff", "--name-only", ref, "HEAD", "--", ...GUARDED.filter((f) => f !== BASELINE_FILE)).split("\n").filter(Boolean);
+  const showJson = (rev: string, f: string): Pkg => JSON.parse(git("show", `${rev}:${f}`));
+  const touched = git("diff", "--name-only", ref, "HEAD", "--", ...GUARDED.filter((f) => f !== BASELINE_FILE))
+    .split("\n")
+    .filter(Boolean)
+    .filter((f) => f !== "package.json" || !packageOnlyAdds(showJson(ref, f), showJson("HEAD", f)));
   const problems = [...changes.map((c) => `기준치 변경 ${c}`), ...touched.map((f) => `가드 파일 변경 ${f}`)];
   if (!problems.length) {
     console.log("검증 기준 변경 없음");
