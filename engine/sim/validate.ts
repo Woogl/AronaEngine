@@ -4,11 +4,12 @@ import { STRING_REF, VAR_REF } from "./locale.ts";
 import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
+import { BLEND_MODES } from "./draw.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import type { RefKind, Ref, Report } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
 import { checkSchema, uiSchema, widgetsSchema } from "./schema.ts";
-import type { GameDef, SystemRegistry, WidgetButton } from "./types.ts";
+import type { Blend, GameDef, SystemRegistry, WidgetButton } from "./types.ts";
 
 const PAD_BUTTONS = new Set(
   "A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStickLeft LStickRight LStickUp LStickDown".split(" "),
@@ -50,6 +51,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       const im = Object.hasOwn(def.images ?? {}, sp.image) ? def.images?.[sp.image] : undefined;
       need(!("pixels" in sp) && !("shapes" in sp), `sprites.${name}: image 는 pixels·shapes 와 함께 못 씀`);
       need(!!im, `sprites.${name}.image: 없는 이미지 "${sp.image}" (images/${sp.image}.png)`);
+      need(sp.smooth === undefined || typeof sp.smooth === "boolean", `sprites.${name}.smooth: true·false`);
       const f = sp.frame;
       const ok = Array.isArray(f) && f.length === 4 && f.every(whole) && f[0] >= 0 && f[1] >= 0 && f[2] > 0 && f[3] > 0;
       need(ok, `sprites.${name}.frame: [x, y, w, h] 정수 (w·h 양수)`);
@@ -204,6 +206,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(p.count > 0 && p.lifespan > 0, `particles.${name}: count/lifespan 양수 필요`);
     need(p.colors?.length > 0, `particles.${name}.colors: 비어 있음`);
     need(p.speed?.length === 2 && p.speed[0] <= p.speed[1], `particles.${name}.speed: [min, max] 필요`);
+    need(p.blend === undefined || BLEND_MODES.includes(p.blend), `particles.${name}.blend: ${BLEND_MODES.join("·")} 중 하나 ("${p.blend}")`);
   }
   for (const [ev, pt] of Object.entries(def.fx ?? {})) need(def.particles?.[pt], `fx.${ev}: 없는 파티클 "${pt}"`);
   // 다국어 글
@@ -263,6 +266,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       need(id === undefined || id === "" || (typeof id === "string" && Object.hasOwn(def.dialogues ?? {}, id)), `prefabs.${name}.components.dialogue.id: dialogues 에 없는 대사 "${id}"`);
     }
     if (comps?.button) buttonRefs(need, `prefabs.${name}.components.button`, comps.button);
+    const blend = comps?.look?.blend;
+    need(blend === undefined || BLEND_MODES.includes(blend as Blend), `prefabs.${name}.components.look.blend: ${BLEND_MODES.join("·")} 중 하나 ("${blend}")`);
     if (!label) continue;
     if (typeof label.text === "string") textRefs(need, `prefabs.${name}.components.label.text`, label.text, def.vars);
     need(label.align === undefined || ["center", "left", "right"].includes(String(label.align)), `prefabs.${name}.components.label.align: center·left·right 중 하나 ("${label.align}")`);

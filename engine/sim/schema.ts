@@ -206,6 +206,7 @@ export function gameSchema(registry: SystemRegistry): S {
               gravity: num,
               angle: { ...num, description: "발사 중심 각도(도), -90 = 위" },
               spread: { ...num, description: "퍼짐 각도(도), 기본 360" },
+              blend: { enum: ["normal", "add", "multiply", "screen"], description: "섞는 방식, 기본 normal. add 면 겹칠수록 밝게 (불꽃·빛)" },
             },
             ["count", "speed", "lifespan", "colors"],
           ),

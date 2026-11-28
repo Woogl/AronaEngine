@@ -4,8 +4,8 @@
 // WebGPU 를 쓸 수 없으면 null (renderer.ts → 미지원 안내).
 import { createPost, MAX_RIPPLES } from "./render-post.ts";
 import { drawText, measurer } from "./text-layer.ts";
-import type { DrawCmd, Frame } from "../sim/draw.ts";
-import type { ImageSpriteDef, PixelSpriteDef, PostDef } from "../sim/types.ts";
+import { BLEND_MODES, type DrawCmd, type Frame } from "../sim/draw.ts";
+import type { Blend, ImageSpriteDef, PixelSpriteDef, PostDef } from "../sim/types.ts";
 
 const SHADER = /* wgsl */ `
 struct View { size: vec2f, scale: f32 }; // size: 게임 좌표 화면 크기, scale: 게임 1px 당 출력 픽셀 수
@@ -91,13 +91,23 @@ struct Out {
     let edge = clamp((o.half - abs(o.local)) * view.scale + 0.5, vec2f(0.0), vec2f(1.0)); // 돌린 사각형: 변까지 거리로 가장자리 출력 1px 을 부드럽게
     col.a = col.a * edge.x * edge.y;
   }
-  return vec4f(col.rgb, col.a * o.fade.x);
+  let a = col.a * o.fade.x;
+  return vec4f(col.rgb * a, a); // 미리 곱한 알파: 섞는 방식(blend)마다 파이프라인의 섞기 식만 바꾼다
 }
 `;
+
+/** 섞는 방식 (그리기 명령 blend, 없으면 normal) → 색 섞기 식. 원본 색은 미리 곱한 알파. 파이프라인은 BLEND_MODES 순서 */
+const BLEND_COLOR: Record<Blend, GPUBlendComponent> = {
+  normal: { srcFactor: "one", dstFactor: "one-minus-src-alpha" }, // 덮기
+  add: { srcFactor: "one", dstFactor: "one" }, // 더하기: 빛·네온·불꽃 (겹칠수록 밝다)
+  multiply: { srcFactor: "dst", dstFactor: "one-minus-src-alpha" }, // 곱하기: 그림자·물감 (겹칠수록 어둡다)
+  screen: { srcFactor: "one", dstFactor: "one-minus-src" }, // 스크린: 부드러운 빛 (하양을 넘지 않게 밝힌다)
+};
 
 // WebGPU 사용 플래그 (사양의 값. TS 표준 타입에 상수가 없어 여기 둔다)
 const BUF = { MAP_READ: 1, COPY_DST: 8, VERTEX: 32, UNIFORM: 64 };
 const TEX = { COPY_SRC: 1, COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
+const STAGE = { VERTEX: 1, FRAGMENT: 2 };
 
 const FLOATS = 22; // 인스턴스 하나: rect 4 + uv 4 + color 4 + color2 4 + mode 2 + turn 4
 
@@ -224,16 +234,26 @@ export async function createWebGpuRenderer(
   const module = device.createShaderModule({ code: SHADER });
   const attrs: GPUVertexAttribute[] = [0, 1, 2, 3].map((l) => ({ shaderLocation: l, offset: l * 16, format: "float32x4" as GPUVertexFormat }));
   attrs.push({ shaderLocation: 4, offset: 64, format: "float32x2" }, { shaderLocation: 5, offset: 72, format: "float32x4" });
-  const pipeline = await device.createRenderPipelineAsync({
-    layout: "auto",
-    vertex: { module, entryPoint: "vs", buffers: [{ arrayStride: FLOATS * 4, stepMode: "instance", attributes: attrs }] },
-    fragment: {
-      module,
-      entryPoint: "fs",
-      targets: [{ format, blend: { color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } } }],
-    },
-    primitive: { topology: "triangle-strip" },
+  // 섞는 방식마다 파이프라인 하나 (셰이더·바인드 그룹은 같다). 셰이더가 미리 곱한 알파를 내므로 색 식만 다르다
+  const layout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: STAGE.VERTEX | STAGE.FRAGMENT, buffer: {} },
+      { binding: 1, visibility: STAGE.FRAGMENT, texture: {} },
+      { binding: 2, visibility: STAGE.FRAGMENT, sampler: {} },
+      { binding: 3, visibility: STAGE.FRAGMENT, sampler: {} },
+    ],
   });
+  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
+  const pipelines = await Promise.all(
+    BLEND_MODES.map((b) =>
+      device.createRenderPipelineAsync({
+        layout: pipelineLayout,
+        vertex: { module, entryPoint: "vs", buffers: [{ arrayStride: FLOATS * 4, stepMode: "instance", attributes: attrs }] },
+        fragment: { module, entryPoint: "fs", targets: [{ format, blend: { color: BLEND_COLOR[b], alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } } }] },
+        primitive: { topology: "triangle-strip" },
+      }),
+    ),
+  );
   const postFx = post ? await createPost(device, format, canvas.width, canvas.height, post) : null;
   const err = await device.popErrorScope();
   if (err) throw new Error(`WebGPU 파이프라인 오류: ${err.message}`);
@@ -269,7 +289,7 @@ export async function createWebGpuRenderer(
     texture = device.createTexture({ size: [atlas.W, atlas.H], format: "rgba8unorm", usage: TEX.TEXTURE_BINDING | TEX.COPY_DST });
     device.queue.writeTexture({ texture }, atlas.data, { bytesPerRow: atlas.W * 4 }, [atlas.W, atlas.H]);
     bind = device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
+      layout,
       entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }, { binding: 3, resource: smoothSampler }],
     });
   };
@@ -308,7 +328,7 @@ export async function createWebGpuRenderer(
         usage: TEX.TEXTURE_BINDING | TEX.COPY_DST,
       });
       const tb = device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
+        layout,
         entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }, { binding: 3, resource: smoothSampler }],
       });
       layers.push({ canvas: c, g: c.getContext("2d", { willReadFrequently: true })!, texture, bind: tb, key: "", box: null });
@@ -352,13 +372,13 @@ export async function createWebGpuRenderer(
         atlas = buildAtlas([...atlas.rects.keys(), ...missing], images);
         upload();
       }
-      // 명령 → 인스턴스. 바인드(아틀라스/글자 겹)가 바뀌는 곳에서 드로 콜을 나눈다
+      // 명령 → 인스턴스. 바인드(아틀라스/글자 겹)나 섞는 방식이 바뀌는 곳에서 드로 콜을 나눈다
       let n = 0;
-      const batches: { bind: GPUBindGroup; start: number; count: number }[] = [];
-      const mark = (b: GPUBindGroup) => {
-        const last = batches[batches.length - 1];
-        if (last && last.bind === b) last.count++;
-        else batches.push({ bind: b, start: n, count: 1 });
+      const batches: { bind: GPUBindGroup; pipe: GPURenderPipeline; start: number; count: number }[] = [];
+      const mark = (b: GPUBindGroup, blend?: Blend) => {
+        const pipe = pipelines[blend ? Math.max(0, BLEND_MODES.indexOf(blend)) : 0], last = batches[batches.length - 1];
+        if (last && last.bind === b && last.pipe === pipe) last.count++;
+        else batches.push({ bind: b, pipe, start: n, count: 1 });
       };
       const none = [0, 0, 0, 0];
       let layerIndex = 0;
@@ -425,26 +445,26 @@ export async function createWebGpuRenderer(
         if (c.k === "rect") {
           if (group.length && overlapsText(c.x, c.y, c.w, c.h, c.angle)) flushText();
           const col = parseColor(c.color);
-          mark(bind);
+          mark(bind, c.blend);
           put(n++, c.x, c.y, c.w, c.h, 0, 0, 0, 0, col, col, 0, 0, c.alpha, c.angle);
         } else if (c.k === "circle") {
           const d = c.r * 2;
           if (group.length && overlapsText(c.x - c.r, c.y - c.r, d, d)) flushText();
           const col = parseColor(c.color);
-          mark(bind);
+          mark(bind, c.blend);
           put(n++, c.x - c.r, c.y - c.r, d, d, 0, 0, 0, 0, col, col, 2, c.ring ?? 0, c.alpha);
         } else if (c.k === "line") {
           const hw = c.width / 2 + 1; // 끝점 상자 + 반폭 + 1px 여백
           const x = Math.min(c.x, c.x2) - hw, y = Math.min(c.y, c.y2) - hw, w = Math.abs(c.x2 - c.x) + hw * 2, h = Math.abs(c.y2 - c.y) + hw * 2;
           if (group.length && overlapsText(x, y, w, h)) flushText();
           const col = parseColor(c.color);
-          mark(bind);
+          mark(bind, c.blend);
           put(n++, x, y, w, h, c.x, c.y, c.x2, c.y2, col, col, 3, c.width / 2, c.alpha);
         } else if (c.k === "sprite") {
           if (group.length && overlapsText(c.x, c.y, c.w, c.h, c.angle)) flushText();
           const [ax, ay, w, h] = atlas.rects.get(c.sprite)!;
           const u0 = ax / atlas.W, u1 = (ax + w) / atlas.W, v0 = ay / atlas.H, v1 = (ay + h) / atlas.H;
-          mark(bind);
+          mark(bind, c.blend);
           put(n++, c.x, c.y, c.w, c.h, c.flip ? u1 : u0, v0, c.flip ? u0 : u1, v1, none, none, 1, "image" in c.sprite && c.sprite.smooth ? 1 : 0, c.alpha, c.angle);
         } else {
           if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
@@ -473,9 +493,10 @@ export async function createWebGpuRenderer(
       const pass = enc.beginRenderPass({
         colorAttachments: [{ view: (postFx?.sceneFor(out.width, out.height) ?? out).createView(), loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
       });
-      pass.setPipeline(pipeline);
       pass.setVertexBuffer(0, vbuf);
+      let pipe: GPURenderPipeline | null = null;
       for (const b of batches) {
+        if (b.pipe !== pipe) pass.setPipeline((pipe = b.pipe));
         pass.setBindGroup(0, b.bind);
         pass.draw(4, b.count, 0, b.start);
       }
