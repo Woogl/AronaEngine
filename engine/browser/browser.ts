@@ -8,7 +8,7 @@ import { createInspector } from "./inspector.ts";
 import { viewSize } from "../sim/camera.ts";
 import { buildFrame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
-import { createTouchPad, shouldShowTouch } from "./touch.ts";
+import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, sceneDef, step } from "../sim/world.ts";
 import type { Replay } from "../sim/headless.ts";
 import type { GameDef, State, SystemRegistry } from "../sim/types.ts";
@@ -61,6 +61,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   canvas.style.cssText = "display:block;outline:none";
   canvas.tabIndex = 0;
   document.body.append(canvas);
+  blockPageZoom();
   // 화면 맞춤: 비율을 지키며 창(모바일은 보이는 영역)에 꽉 차게 키운다. 창 크기·방향이 바뀌면 다시 맞춘다.
   // 캔버스 픽셀 수는 화면에 보이는 크기 × 기기 픽셀 비율 (글자·도형이 선명하게). 게임 좌표는 그대로 view 크기다 (렌더러가 비율을 맞춘다)
   const fit = () => {

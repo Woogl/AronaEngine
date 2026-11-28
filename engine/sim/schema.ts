@@ -31,7 +31,7 @@ const initial = arr(obj({ prefab: str, pos: vec, vel: { ...vec, description: "�
 const tilemap = obj(
   {
     tileSize: num,
-    legend: map(obj({ solid: bool, slope: { enum: ["up", "down"], description: "45° 경사: up 은 오른쪽으로 갈수록 올라감, down 은 내려감" }, hazard: bool, color: str, sprite: str, prefab: str, tags: { ...arr(str), description: "게임 규칙이 tileAt 으로 읽는 표시 (엔진은 안 씀)" } })),
+    legend: map(obj({ solid: bool, slope: { enum: ["up", "down"], description: "45° 경사: up 은 오른쪽으로 갈수록 올라감, down 은 내려감" }, platform: { type: "boolean", description: "위에서만 밟히는 타일: 아래·옆에서는 통과, 위에서 내려오면 윗면에 착지 (moveAndCollide 의 platforms 발판과 같은 규칙)" }, hazard: bool, color: str, sprite: str, prefab: str, tags: { ...arr(str), description: "게임 규칙이 tileAt 으로 읽는 표시 (엔진은 안 씀)" } })),
     rows: arr(str),
   },
   ["tileSize", "legend", "rows"],

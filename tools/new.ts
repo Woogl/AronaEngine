@@ -74,6 +74,18 @@ import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as inputMove from "../../modules/input-move/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 
+// 게임 규칙 예시 (ctx 멤버는 docs/rules/code.md "시스템 작성"). game.json 에 vars.score 와 overlap 이벤트를 두고
+// systems 에 { "use": "collect", "with": { "on": "pickup" } } 로 켠다:
+//   import { ref, system } from "../../engine/sim/params.ts";
+//   import { V } from "./components.gen.ts";
+//   const collect = system({ on: ref("event") }, "on 이벤트(a=플레이어, b=코인)마다 b 를 지우고 score+1", (ctx, p) => {
+//     for (const { b } of ctx.events(p.on)) {
+//       if (b !== undefined) ctx.destroy(b);
+//       ctx.game.vars[V.score] += 1;
+//     }
+//   });
+//   그리고 아래 systems 에 collect 를 더한다.
+
 export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems };
 `,
     "bots.ts": `// 플레이테스트 봇 (하한 → 상한 순). 타이틀(플레이어가 없는 씬)에서는 start 로 시작한다. 게임 규칙을 만들면 숙련 봇으로 바꾼다.

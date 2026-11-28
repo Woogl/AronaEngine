@@ -32,12 +32,32 @@ export function solidAt(def: GameDef, x: number, y: number): boolean {
   return !!tileAt(def, Math.floor(x / ts), Math.floor(y / ts)).solid;
 }
 
-/** 월드 좌표에 발을 디딜 수 있는지: solid 타일 안이거나 경사 표면 아래 (낭떠러지 판단용. 벽 판단은 solidAt) */
+/** 월드 좌표에 발을 디딜 수 있는지: solid·platform 타일 안이거나 경사 표면 아래 (낭떠러지 판단용. 벽 판단은 solidAt) */
 export function groundAt(def: GameDef, x: number, y: number): boolean {
   const ts = def.tilemap?.tileSize ?? 1;
   const tx = Math.floor(x / ts), ty = Math.floor(y / ts);
   const s = slopeSurface(def, tx, ty, x);
-  return s === undefined ? solidAt(def, x, y) : y >= s;
+  return s === undefined ? solidAt(def, x, y) || !!tileAt(def, tx, ty).platform : y >= s;
+}
+
+/** 위에서만 밟히는 면: 발판 엔티티와 platform 타일이 같이 쓴다. x 는 가운데, top 은 윗면, dx·dy 는 이번 틱 이동량 */
+export interface PlatformTop {
+  id: number;
+  x: number;
+  top: number;
+  half: number;
+  dx: number;
+  dy: number;
+}
+
+/** 가로 [left, right] 와 겹치고 윗면이 [fromY, toY] 안에 있는 platform 타일들 (움직이지 않으니 dx·dy 0, id -1) */
+export function platformTiles(def: GameDef, left: number, right: number, fromY: number, toY: number): PlatformTop[] {
+  if (!def.tilemap) return [];
+  const ts = def.tilemap.tileSize;
+  const out: PlatformTop[] = [];
+  for (let ty = Math.ceil(fromY / ts); ty * ts <= toY; ty++)
+    for (let tx = Math.floor(left / ts); tx * ts < right; tx++) if (tileAt(def, tx, ty).platform) out.push({ id: -1, x: (tx + 0.5) * ts, top: ty * ts, half: ts / 2, dx: 0, dy: 0 });
+  return out;
 }
 
 /** 경사 칸 (tx, ty) 의 표면 높이(월드 y). 칸 안 가로 위치는 월드 x 로 준다 (칸 밖이면 끝 높이). 경사가 아니면 undefined */

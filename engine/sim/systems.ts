@@ -8,7 +8,7 @@ import { viewSize } from "./camera.ts";
 import { BUILTIN_COMPONENTS, splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
-import { overlappingTiles, slopeStep, slopeSurface, STAND_EPS, tileAt } from "./tilemap.ts";
+import { overlappingTiles, platformTiles, slopeStep, slopeSurface, STAND_EPS, tileAt, type PlatformTop } from "./tilemap.ts";
 import type { SystemRegistry } from "./types.ts";
 
 /** 두 행이 겹치는가. 원끼리는 정확히, 그 외에는 중심 기준 AABB 로 근사 */
@@ -104,14 +104,14 @@ export const builtinSystems: SystemRegistry = {
 
   moveAndCollide: system(
     { tag: tags(), platforms: opt(tags()), hazardEvent: opt(emits()), fallEvent: opt(emits()), landEvent: opt(emits()), landSpeed: opt(num(), 200) },
-    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (위에서 내려오거나 낮은 쪽에서 걸어 올라올 때만 받친다. 올라가는 중이거나 아래·옆에서는 통과). platforms 컴포넌트 엔티티는 위에서만 밟히는 발판: 올라탄 엔티티는 발판이 이번 틱 움직인 만큼(vel*dt) 같이 간다 (발판은 이 시스템 앞에서 move 로 움직인다. 발판 위로 올렸을 때 solid 와 겹치면 올리지 않는다). hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, landSpeed px/s 보다 빠르게 떨어지다 착지하면 landEvent. 같은 엔티티를 move 로도 움직이면 검증기가 거부한다",
+    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (위에서 내려오거나 낮은 쪽에서 걸어 올라올 때만 받친다. 올라가는 중이거나 아래·옆에서는 통과). platforms 컴포넌트 엔티티와 platform 타일은 위에서만 밟히는 발판 (아래·옆에서는 통과, 위에서 내려오면 윗면에 착지): 올라탄 엔티티는 발판이 이번 틱 움직인 만큼(vel*dt) 같이 간다 (발판은 이 시스템 앞에서 move 로 움직인다. 발판 위로 올렸을 때 solid 와 겹치면 올리지 않는다). hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, landSpeed px/s 보다 빠르게 떨어지다 착지하면 landEvent. 같은 엔티티를 move 로도 움직이면 검증기가 거부한다",
     (ctx, p) => {
       const def = ctx.def;
       const dt = ctx.dt;
       const ts = def.tilemap?.tileSize ?? 1;
 
       // 발판: 이번 틱 위치와 이번 틱 이동량. 지난 틱 위치 = 지금 - 이동량
-      const plats = (p.platforms ? ctx.rows(p.platforms) : []).map(({ t, row }) => {
+      const plats: PlatformTop[] = (p.platforms ? ctx.rows(p.platforms) : []).map(({ t, row }) => {
         const c = core(t);
         return { id: t.ids[row], x: c.x[row], top: c.y[row] - c.h[row] / 2, half: c.w[row] / 2, dx: c.vx[row] * dt, dy: c.vy[row] * dt };
       });
@@ -166,11 +166,12 @@ export const builtinSystems: SystemRegistry = {
             }
             if (surface !== undefined) (pos.y = surface - half.y), (vel.y = 0), (ground = true);
           }
-          // 4) 발판 착지: 위에서 내려와 윗면을 지났으면 올린다 (아래에서는 통과). 더 높은 바닥에 섰거나 올린 자리가 solid 와 겹치면(천장) 올리지 않는다
-          if (vel.y >= 0 && plats.length) {
+          // 4) 발판 착지 (발판 엔티티·platform 타일): 위에서 내려와 윗면을 지났으면 올린다 (아래에서는 통과). 더 높은 바닥에 섰거나 올린 자리가 solid 와 겹치면(천장) 올리지 않는다
+          const tilePlats = vel.y >= 0 ? platformTiles(def, pos.x - half.x, pos.x + half.x, startBottom - STAND_EPS, pos.y + half.y + STAND_EPS) : [];
+          if (vel.y >= 0 && (plats.length || tilePlats.length)) {
             const bottom = pos.y + half.y;
             let top: number | undefined;
-            for (const q of plats) {
+            for (const q of plats.concat(tilePlats)) {
               if (q.id === id || Math.abs(pos.x - q.x) >= q.half + half.x) continue;
               const before = startBottom - (q.top - q.dy); // 지난 틱 윗면 기준 높이 (탄 발판이면 0)
               if (before <= STAND_EPS && bottom >= q.top - STAND_EPS && (top === undefined || q.top < top)) top = q.top;
@@ -257,7 +258,7 @@ export const builtinSystems: SystemRegistry = {
 
   countdown: system(
     { field: either(ref("numberField"), arr(ref("numberField"))), tag: opt(tags()), destroyAtZero: opt(bool()), event: opt(emits()) },
-    "그 컴포넌트를 가진 모든 엔티티의 field(컴포넌트.필드, 여럿이면 배열) 를 매 틱 1씩 줄임 (깜빡임·수명·버프 시간). 0 이 되면 event / 제거. tag 는 같은 필드를 엔티티마다 다르게 끝낼 때만 (예: 보스만 event), 겹치게 두 번 줄이지 않는다",
+    "그 컴포넌트를 가진 모든 엔티티의 field(컴포넌트.필드, 여럿이면 배열) 를 매 틱 1씩 줄임 (깜빡임·수명·버프 시간). 0 이 되는 틱에 event(a=엔티티) / 제거 (field 가 여럿이면 필드마다 0 이 될 때 같은 event). tag 는 같은 필드를 엔티티마다 다르게 끝낼 때만 (예: 보스만 event), 겹치게 두 번 줄이지 않는다",
     (ctx, p) => {
       for (const field of typeof p.field === "string" ? [p.field] : p.field) {
         for (const t of p.tag ? ctx.tables(splitField(field)[0], p.tag) : ctx.tables(splitField(field)[0])) {
