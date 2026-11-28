@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"bullet":{}},
+  "components": {"bullet":{},"look":{"blend":"add"}},
   "collider": {"shape":"circle","w":4,"h":4},
   "sprite": "orb_pink"
 }

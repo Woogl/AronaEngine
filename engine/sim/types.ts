@@ -225,7 +225,11 @@ export interface ParticleDef {
   gravity?: number; // px/s²
   angle?: number; // 발사 중심 각도(도), 기본 -90(위). spread 와 함께
   spread?: number; // 퍼짐 각도(도), 기본 360
+  blend?: Blend; // 섞는 방식, 기본 normal. add 면 겹칠수록 밝게 (불꽃·빛)
 }
+
+/** 섞는 방식: normal 덮기 (기본), add 더하기 (빛·네온, 겹칠수록 밝다), multiply 곱하기 (그림자·물감, 겹칠수록 어둡다), screen 스크린 (부드러운 빛) */
+export type Blend = "normal" | "add" | "multiply" | "screen";
 
 export interface MusicDef {
   bpm: number;

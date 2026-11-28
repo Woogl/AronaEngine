@@ -9,7 +9,7 @@ import { emits, num, ref, system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
 import { createState, parseInput, sceneDef, step, hashState } from "./world.ts";
-import type { GameDef } from "./types.ts";
+import type { GameDef, SpriteDef } from "./types.ts";
 
 // 테스트 전용 게임 시스템 (게임 규칙은 게임마다 TS 로 쓴다)
 const systems = {
@@ -113,6 +113,7 @@ test("검증: PNG 조각 그림은 있는 이미지의 안쪽 frame 정수 4개"
   d.sprites!.soft = { image: "sheet", frame: [0, 0, 16, 16], smooth: true };
   assert.deepEqual(validateDef(d, systems), []);
   d.sprites!.out = { image: "sheet", frame: [24, 0, 16, 16] };
+  d.sprites!.typo = JSON.parse('{ "image": "sheet", "frame": [0, 0, 16, 16], "smooth": "false" }') as SpriteDef; // 글자 "false" 는 참으로 읽힌다 (손으로 쓴 JSON)
   d.sprites!.zero = { image: "sheet", frame: [0, 0, 0, 16] };
   d.sprites!.half = { image: "sheet", frame: [0.5, 0, 8, 8] };
   d.sprites!.none = { image: "nope", frame: [0, 0, 8, 8] };
@@ -128,6 +129,15 @@ test("검증: PNG 조각 그림은 있는 이미지의 안쪽 frame 정수 4개"
   assert.match(errs, /sprites\.stray\.frame: image 와 함께만 쓴다/);
   assert.match(errs, /sprites\.crisp\.smooth: image 와 함께만 쓴다/);
   assert.doesNotMatch(errs, /sprites\.soft/);
+  assert.match(errs, /sprites\.typo\.smooth: true·false/);
+});
+
+test("검증기: look.blend 는 normal·add·multiply·screen 중 하나", () => {
+  const d = base();
+  d.prefabs.glow = { components: { look: { blend: "add" } } };
+  assert.deepEqual(validateDef(d, systems), []);
+  d.prefabs.bad = { components: { look: { blend: "lighten" } } };
+  assert.match(validateDef(d, systems).join("\n"), /prefabs\.bad\.components\.look\.blend: normal·add·multiply·screen 중 하나 \("lighten"\)/);
 });
 
 test("검증: circle collider 는 w = h (extends 로 합친 값으로)", () => {
