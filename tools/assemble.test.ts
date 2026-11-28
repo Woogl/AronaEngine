@@ -66,3 +66,39 @@ test("빈 항목 폴더는 항목을 만들지 않고, game.json 의 항목이 �
     rmSync(root, { recursive: true });
   }
 });
+
+test("Tiled: game.json·씬의 tilemap.tiled 가 maps/<이름>.json 을 타일맵으로 바꿔 넣는다", () => {
+  const tiled = {
+    width: 2, height: 1, tilewidth: 8, tileheight: 8, orientation: "orthogonal", infinite: false,
+    tilesets: [{ firstgid: 1, tiles: [{ id: 0, properties: [{ name: "solid", type: "bool", value: true }] }] }],
+    layers: [{ type: "tilelayer", name: "t", width: 2, height: 1, data: [1, 0] }, { type: "objectgroup", name: "o", objects: [{ id: 1, type: "hero", x: 12, y: 4, point: true }] }],
+  };
+  const root = fixture({
+    "game.json": JSON.stringify({ id: "x", tilemap: { tiled: "start" } }),
+    "scenes/two.json": JSON.stringify({ tilemap: { tiled: "start" } }),
+    "maps/start.json": JSON.stringify(tiled),
+  });
+  try {
+    const { def, errors } = assembleGame(root);
+    assert.deepEqual(errors, []);
+    const want = { tileSize: 8, legend: { "!": { solid: true }, "#": { prefab: "hero" } }, rows: ["!#"] };
+    assert.deepEqual(def.tilemap, want);
+    assert.deepEqual((def.scenes as Record<string, { tilemap: unknown }>).two.tilemap, want);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  const broken = fixture({
+    "game.json": JSON.stringify({ id: "x", tilemap: { tiled: "nope" }, scenes: { a: { tilemap: { tiled: "bad", rows: [] } }, b: { tilemap: { tiled: "inf" } } } }),
+    "maps/inf.json": JSON.stringify({ ...tiled, infinite: true }),
+    "maps/spare.json": JSON.stringify(tiled),
+  });
+  try {
+    const errs = assembleGame(broken).errors.join("\n");
+    assert.match(errs, /maps\/nope\.json 가 없다/);
+    assert.match(errs, /game\.json scenes\.a: tilemap\.tiled 는 maps\/<이름>\.json 의 이름 하나만/);
+    assert.match(errs, /maps\/inf\.json: infinite/);
+    assert.match(errs, /maps\/spare\.json: 어느 tilemap 도 쓰지 않는 맵/);
+  } finally {
+    rmSync(broken, { recursive: true, force: true });
+  }
+});
