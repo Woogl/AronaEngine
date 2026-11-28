@@ -57,3 +57,16 @@ jobs:
           path: |
             dist/*-smoke.png
             dist/thumbs/*.png
+  gpu-debug: # (임시) CI 에서 WebGPU 장치를 잃는 원인 찾기
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: DEBUG=pw:browser node tools/browser-smoke.mjs dodge 2>&1 | grep -iE "gpu|webgpu|dawn|vulkan|swiftshader|lost|crash|error|스모크|renderer" | head -80
+        continue-on-error: true
