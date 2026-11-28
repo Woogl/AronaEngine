@@ -13,7 +13,7 @@ const def = (): GameDef => ({
   tickRate: 60,
   world: { width: 100, height: 80, background: "#000" },
   actions: { left: { keys: ["ArrowLeft", "a"] }, jump: { keys: [" "], label: "{@jump}" }, ok: { keys: ["Enter"] }, tap: { keys: [], mouse: ["left"] } },
-  vars: { lang: 0 },
+  vars: { lang: "ko" },
   locale: { langs: ["ko", "en"], var: "lang", strings: { jump: ["뛰기", "Jump"] } },
   prefabs: {},
   initial: [],
