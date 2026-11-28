@@ -15,9 +15,9 @@ export const idle: Policy = (s) => (onMenu(s) ? ["jump"] : []);
 
 /** game.json 의 조작·중력 수치 */
 function physics(def: GameDef) {
-  const ctl = def.systems.find((x) => x.use === "platformerControl")?.with ?? {};
-  const grav = def.systems.find((x) => x.use === "gravity" && x.with?.tag === C.player)?.with ?? {};
-  return { speed: Number(ctl.speed), jump: Number(ctl.jump), g: Number(grav.g), maxFall: Number(grav.maxFall) };
+  const mine = (use: string) => def.systems.find((x) => x.use === use && x.with?.tag === C.player)?.with ?? {};
+  const grav = mine("gravity");
+  return { speed: Number(mine("inputMove").speed), jump: Number(mine("jump").jump), g: Number(grav.g), maxFall: Number(grav.maxFall) };
 }
 
 /** dir(-1·0·1) 로 움직이고 jump 하면 몇 틱 뒤 처음 위험한 것에 닿는지 (안 닿으면 Infinity) */
