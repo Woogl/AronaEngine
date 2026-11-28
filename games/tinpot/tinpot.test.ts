@@ -23,8 +23,15 @@ test("임무: 쏘고 밟으며 끝까지 달려 기어헐크를 부수면 승리
   const boss = def.prefabs.boss.components?.health?.hp;
   assert.equal(r.vars.bossDmg, boss, "보스 피해 = 보스 hp");
   assert.ok(r.events.filter((e) => e.type === "kill").length >= 10, "적을 쓰러뜨린다");
-  for (const type of ["stomp", "powerup", "heal", "fire"]) assert.ok(r.events.some((e) => e.type === type), `${type} 이벤트`);
+  for (const type of ["powerup", "heal", "fire"]) assert.ok(r.events.some((e) => e.type === type), `${type} 이벤트`);
   assert.equal(r.vars.best, r.vars.score, "최고 기록 갱신");
+});
+
+test("밟기: 제자리에서 뛰기만 해도 다가오는 볼트봇을 밟아 쓰러뜨린다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 20, policy: () => ["jump"] });
+  const stomp = r.events.find((e) => e.type === "stomp");
+  assert.ok(stomp, "밟기");
+  assert.ok(r.events.some((e) => e.type === "kill" && e.a === stomp.b), "밟힌 볼트봇이 쓰러진다");
 });
 
 test("가만히 있으면 맞기만 하고 이기지 못한다 (무적 시간 동안은 다시 맞지 않는다)", () => {
