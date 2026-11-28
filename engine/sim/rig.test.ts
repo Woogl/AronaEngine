@@ -101,13 +101,23 @@ test("뼈대 검증: 뼈 이름·부모 순서·조각·키 모양·없는 뼈, 
   assert.match(errs, /animations\.lost\.rig: 뼈대 그림\(bones\)이 아님 "body"/);
   d.animations!.nulls = { rig: "bot", seconds: 1, bones: JSON.parse('{"arm": null}') };
   d.sprites!.loose = JSON.parse('{"size": {"x": 1, "y": 1}, "bones": {"a": 1}}');
+  d.sprites!.holes = JSON.parse('{"size": {"x": 1, "y": 1}, "bones": [null]}');
+  d.animations!.onLoose = { rig: "loose", seconds: 1, bones: {} };
   const more = rigErrors(d).join("\n");
   assert.match(more, /animations\.nulls\.bones\.arm: \{ angle·x·y: 키 \} 객체/, "던지지 않고 오류로");
   assert.match(more, /sprites\.loose: 뼈대 그림은 size\(양수\)\+bones\(1개 이상\)/);
+  assert.match(more, /sprites\.holes\.bones\[0\]: 뼈 \{ name, x, y, \.\.\. \}/);
 });
 
-test("뼈대 그림은 엔티티 sprite 로만: 타일·HUD 아이콘·배경 레이어에 쓰면 거부", () => {
+test("뼈대 그림은 엔티티 sprite 로만: 타일·HUD 아이콘·배경 레이어·프레임 애니메이션에 쓰면 거부", () => {
   const d = def();
   d.hud = [{ icon: "bot", x: 0, y: 0 }];
-  assert.match(validateDef(d, builtinSystems).join("\n"), /hud: 없는 스프라이트 icon "bot" \(뼈대 그림은 엔티티 sprite 로만\)/);
+  d.tilemap = { tileSize: 10, legend: { "#": { solid: true, sprite: "bot" } }, rows: Array(10).fill("#".repeat(10)) };
+  d.backdrop = { layers: [{ sprite: "bot", y: 0 }] };
+  d.animations!.flick = { frames: ["body", "bot"], frameMs: 100 };
+  const errs = validateDef(d, builtinSystems).join("\n");
+  assert.match(errs, /hud: 없는 스프라이트 icon "bot" \(뼈대 그림은 엔티티 sprite 로만\)/);
+  assert.match(errs, /tilemap\.legend\["#"\]\.sprite: 없는 스프라이트 "bot" \(뼈대 그림은 엔티티 sprite 로만\)/);
+  assert.match(errs, /backdrop\.layers: 없는 스프라이트 "bot" \(뼈대 그림은 엔티티 sprite 로만\)/);
+  assert.match(errs, /animations\.flick: 없는 스프라이트 "bot" \(뼈대 그림은 뼈대 애니메이션 rig 로\)/);
 });

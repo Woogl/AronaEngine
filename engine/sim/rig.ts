@@ -87,6 +87,7 @@ export function rigErrors(def: GameDef): string[] {
     const seen = new Set<string>();
     (Array.isArray(sp.bones) ? sp.bones : []).forEach((b, i) => {
       const at = `sprites.${name}.bones[${i}]`;
+      if (typeof b !== "object" || b === null) return void need(false, `${at}: 뼈 { name, x, y, ... }`);
       need(typeof b.name === "string" && b.name !== "" && !seen.has(b.name), `${at}.name: 비어 있지 않고 뼈마다 다른 이름`);
       need(b.parent === undefined || seen.has(b.parent), `${at}.parent: 앞에 나온 뼈 이름 ("${b.parent}")`);
       need(num(b.x) && num(b.y) && (b.angle === undefined || num(b.angle)) && (b.z === undefined || num(b.z)), `${at}: x·y(·angle·z) 는 숫자`);
@@ -107,7 +108,7 @@ export function rigErrors(def: GameDef): string[] {
     need(!("frames" in an), `animations.${name}: rig 와 frames 는 함께 못 씀`);
     need(num(an.seconds) && an.seconds > 0, `animations.${name}.seconds: 양수`);
     need(an.ease === undefined || Object.hasOwn(EASES, an.ease), `animations.${name}.ease: ${Object.keys(EASES).join("·")} 중 하나`);
-    const bones = rig && "bones" in rig ? new Set(rig.bones.map((b) => b.name)) : undefined;
+    const bones = rig && "bones" in rig && Array.isArray(rig.bones) ? new Set(rig.bones.map((b) => b?.name)) : undefined;
     for (const [bone, keys] of Object.entries(an.bones ?? {})) {
       need(!bones || bones.has(bone), `animations.${name}.bones.${bone}: 뼈대 "${an.rig}" 에 없는 뼈`);
       if (typeof keys !== "object" || keys === null) {
