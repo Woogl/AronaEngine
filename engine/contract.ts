@@ -1,5 +1,6 @@
 // 모든 게임이 공통으로 지켜야 하는 계약 테스트. 각 게임 테스트 파일에서 gameContract(game) 한 줄로 등록한다.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runHeadless, type Policy } from "./headless.ts";
 import { thumbnailErrors, thumbnailPlan } from "./thumbnail.ts";
@@ -10,6 +11,32 @@ export interface GameModule {
   def: GameDef;
   systems: SystemRegistry;
   bots: Record<string, Policy>;
+}
+
+/**
+ * 저장소 루트 baseline.json 의 게임별 테스트 기준치(승률·시드·한계값). 테스트에 숫자를 직접 쓰지 않고 여기서 읽는다.
+ * 이 파일의 기존 값이 PR 에서 바뀌면 CI 가 사람의 확인(`baseline-change` 라벨)을 요구한다 (tools/baseline.ts).
+ */
+export function baseline(id: string) {
+  const all: unknown = JSON.parse(readFileSync(new URL("../../baseline.json", import.meta.url), "utf8"));
+  const mine: unknown = typeof all === "object" && all !== null ? (all as Record<string, unknown>)[id] : undefined;
+  if (typeof mine !== "object" || mine === null) throw new Error(`baseline.json 에 "${id}" 가 없다`);
+  const get = (key: string): unknown => {
+    if (!Object.hasOwn(mine, key)) throw new Error(`baseline.json "${id}.${key}" 가 없다`);
+    return (mine as Record<string, unknown>)[key];
+  };
+  return {
+    num(key: string): number {
+      const v = get(key);
+      if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`baseline.json "${id}.${key}" 는 숫자여야 한다`);
+      return v;
+    },
+    seeds(key: string): number[] {
+      const v = get(key);
+      if (!Array.isArray(v) || v.length === 0 || !v.every((x) => Number.isInteger(x))) throw new Error(`baseline.json "${id}.${key}" 는 정수 시드 배열이어야 한다`);
+      return v as number[];
+    },
+  };
 }
 
 export function gameContract(game: GameModule, opts: { bot: string; ticks?: number }) {
