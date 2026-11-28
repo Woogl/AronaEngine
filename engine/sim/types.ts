@@ -172,7 +172,7 @@ export interface BackdropDef {
   stars?: { count: number; colors: string[]; speed?: number; size?: number }; // speed: 세로 흐름 px/s
 }
 
-/** 방향 액션: 게임패드 D-패드·스틱과 터치 이동 조작(touch.move)이 누르는 이름 */
+/** 방향 액션: 터치 이동 조작(touch.move)이 누르는 이름 (게임패드 D-패드·스틱도 같은 이름에 자동 매핑된다) */
 export const DIR_ACTIONS: readonly string[] = ["left", "right", "up", "down"];
 
 export interface ActionDef {
