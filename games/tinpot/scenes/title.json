@@ -24,7 +24,7 @@
     {"use":"patrol","with":{"tag":"walker","speed":40}},
     {"use":"gravity","with":{"tag":"walker","g":1500}},
     {"use":"moveAndCollide","with":{"tag":"walker"}},
-    {"use":"gotoOnAction","with":{"action":["jump","fire"],"scene":"mission"}}
+    {"use":"sceneChange","with":{"action":["jump","fire"],"scene":"mission"}}
   ],
   "hud": [
     {"text":"TINPOT COMMANDO","x":240,"y":84,"align":"center","size":40,"color":"#ffd23f"},
