@@ -1,11 +1,10 @@
 // 모바일 터치 조작: 가상 조이스틱·방향키·버튼 + 페이지 확대 막기. game.json touch (없으면 actions 에서 자동) 로 만든다.
 // 누른 것은 키보드와 같이 액션 이름으로만 입력에 들어간다 (봇·리플레이·결정론과 같은 길). 게임마다 터치 코드를 쓰지 않는다.
 import { renderText } from "../sim/locale.ts";
-import type { GameDef, State, TouchDef } from "../sim/types.ts";
+import { DIR_ACTIONS as DIRS, type GameDef, type State, type TouchDef } from "../sim/types.ts";
 import { sceneDef } from "../sim/world.ts";
 import { FONT_FAMILY } from "./text-layer.ts";
 
-const DIRS = ["left", "right", "up", "down"];
 /** 8방향 칸 (오른쪽부터 시계 방향, 화면 y 는 아래로) → 누를 방향 액션 */
 const SECTORS = [["right"], ["right", "down"], ["down"], ["down", "left"], ["left"], ["left", "up"], ["up"], ["up", "right"]];
 /** 중심에서 이 비율(반지름 대비) 안쪽은 아무 방향도 아니다 */
@@ -15,7 +14,11 @@ const DEAD = 0.28;
 export interface TouchSink {
   press(action: string): void;
   release(action: string): void;
+  /** 조이스틱 영역을 움직이지 않고 짧게 탭: 그 자리 캔버스를 탭한 것으로 (마우스 left 액션·포인터) */
+  tap(clientX: number, clientY: number): void;
 }
+/** 조이스틱 영역에서 이 시간(ms) 안에 움직이지 않고 떼면 캔버스 탭으로 넘긴다 (시작 화면 탭·대화 넘기기가 왼쪽 아래에서도 되게) */
+const TAP_MS = 300;
 
 export function shouldShowTouch(): boolean {
   const q = new URLSearchParams(location.search).get("touch");
@@ -46,14 +49,14 @@ export function blockPageZoom() {
 }
 
 /** 이 씬의 터치 조작: 씬의 touch → (버튼 위젯이 있는 씬이면 없음: 탭으로 고르는 화면을 조이스틱이 가리지 않게) → 게임의 touch.
- *  안 적은 값은 actions 에서: 방향 액션이 있으면 조이스틱, 버튼은 방향도 마우스도 아닌 액션 (마우스 액션은 캔버스 터치가 곧 마우스 left 다) */
+ *  안 적은 move 는 방향 액션이 있고 pointer 게임이 아니면 조이스틱 (pointer 게임은 손가락 자리로 조종한다). 안 적은 buttons 는 방향도 마우스도 아닌 액션 (마우스 액션은 캔버스 터치가 곧 마우스 left 다) */
 export function touchLayout(def: GameDef, scene = ""): Required<TouchDef> {
   const d = sceneDef(def, scene);
   const own = scene ? def.scenes?.[scene]?.touch : undefined;
   const menu = (d.widgets ?? []).some((w) => w.button !== undefined || w.menu !== undefined);
   const t: TouchDef = own ?? (menu ? { move: "none", buttons: [] } : (def.touch ?? {}));
   return {
-    move: t.move ?? (DIRS.some((a) => a in def.actions) ? "stick" : "none"),
+    move: t.move ?? (DIRS.some((a) => a in def.actions) && !def.pointer ? "stick" : "none"),
     buttons: t.buttons ?? Object.keys(def.actions).filter((a) => !DIRS.includes(a) && !def.actions[a].mouse?.length),
   };
 }
@@ -76,7 +79,7 @@ export function buttonSpot(i: number): { dx: number; dy: number } {
   return { dx: -Math.cos(rad) * ring, dy: Math.sin(rad) * ring };
 }
 
-type Owner = { kind: "move" } | { kind: "button"; action: string };
+type Owner = { kind: "move"; at: number; moved: boolean } | { kind: "button"; action: string };
 
 /** 한 배치(이동 + 버튼)의 DOM 과 손가락 처리. 씬이 바뀌어 배치가 달라지면 버리고 새로 만든다 */
 function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, sink: TouchSink, onTap: () => void) {
@@ -156,7 +159,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
 
   /** 긴 이름은 글자를 줄여 두 줄까지 원 안에 넣는다 */
   function fitLabels() {
-    for (const b of buttons) b.node.style.fontSize = `${Math.round(b.size * Math.min(0.26, 1.6 / Math.max(1, b.node.textContent?.length ?? 1)))}px`;
+    for (const b of buttons) b.node.style.fontSize = `${Math.round(b.size * Math.max(0.15, Math.min(0.26, 1.6 / Math.max(1, b.node.textContent?.length ?? 1))))}px`;
   }
   const place = () => {
     const vw = innerWidth, vh = innerHeight;
@@ -203,7 +206,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
     e.preventDefault();
     onTap();
     if ([...owners.values()].some((o) => o.kind === "move")) return; // 이동은 손가락 하나만
-    owners.set(e.pointerId, { kind: "move" });
+    owners.set(e.pointerId, { kind: "move", at: e.timeStamp, moved: false });
     if (layout.move === "stick") moveCenter = { x: e.clientX, y: e.clientY };
     moveTo(e.clientX, e.clientY);
   });
@@ -219,7 +222,10 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
   const onMove = (e: PointerEvent) => {
     const o = owners.get(e.pointerId);
     if (!o) return;
-    if (o.kind === "move") return moveTo(e.clientX, e.clientY);
+    if (o.kind === "move") {
+      o.moved ||= Math.hypot(e.clientX - moveCenter.x, e.clientY - moveCenter.y) >= moveRadius * DEAD;
+      return moveTo(e.clientX, e.clientY);
+    }
     const now = buttonAt(e.clientX, e.clientY); // 옆 버튼으로 밀면 그 버튼으로 바뀐다
     if (!now || now === o.action) return;
     owners.set(e.pointerId, { kind: "button", action: now });
@@ -233,6 +239,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
     owners.delete(e.pointerId);
     if (o.kind === "move") {
       setDirs([]);
+      if (layout.move === "stick" && !o.moved && e.type === "pointerup" && e.timeStamp - o.at < TAP_MS) sink.tap(e.clientX, e.clientY);
       if (layout.move === "stick") (moveCenter = restCenter), placeKnob(0, 0);
       else showArms();
     } else if (!held(o.action)) (sink.release(o.action), lit(o.action, false));
@@ -276,10 +283,22 @@ export function createTouchPad(def: GameDef, sink: TouchSink, onTap: () => void)
   document.body.append(root);
   let key = "";
   let pad: ReturnType<typeof buildPad> | undefined;
+  /** 누르던 것을 모두 놓는다 (다음 update 가 새로 만든다): 창이 포커스를 잃어 손가락 뗌이 오지 않을 때, 입력을 비울 때 */
+  const reset = () => {
+    pad?.destroy();
+    pad = undefined;
+    key = "";
+  };
+  addEventListener("blur", reset);
+  let current: Required<TouchDef> | undefined;
   return {
+    reset,
+    /** 지금 보이는 배치 (디버그 API·스모크) */
+    layout: () => current,
     update(state: State) {
       // 판이 끝나면 숨긴다 (게임 종료 화면의 재시작 탭을 막지 않게)
       const layout = state.status === "playing" ? touchLayout(def, state.scene) : { move: "none" as const, buttons: [] };
+      current = layout;
       const next = JSON.stringify(layout);
       if (next !== key) {
         key = next;

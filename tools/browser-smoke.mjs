@@ -168,13 +168,20 @@ checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false),
     await phone.evaluate((ks) => ks.forEach((key) => (dispatchEvent(new KeyboardEvent("keydown", { key })), dispatchEvent(new KeyboardEvent("keyup", { key })))), keys);
     await phone.waitForTimeout(400);
   }
+  // 보여야 할 배치는 엔진이 알려 준다: 이동 조작이 있으면 아래 검사가 반드시 돌아야 한다 (조작이 안 그려지면 건너뛰지 않고 실패)
+  const layout = await phone.evaluate(() => window.__engine.touch());
+  checks.touchShown = !!layout;
+  if (layout && layout.move !== "none") {
+    checks.touchMove = false;
+    if (layout.buttons.length) checks.touchMulti = false;
+  }
   const spot = await phone.evaluate(() => {
     const rect = (q) => document.querySelector(q)?.getBoundingClientRect();
     const m = rect("[data-touch]"), b = document.querySelector("[data-touchpad] [data-action]");
     const br = b?.getBoundingClientRect();
     return m && { kind: document.querySelector("[data-touch]").dataset.touch, m: { x: m.x, y: m.y, w: m.width, h: m.height }, button: b && { action: b.dataset.action, x: br.x + br.width / 2, y: br.y + br.height / 2 } };
   });
-  if (spot && (await hasPlayer())) {
+  if (layout && layout.move !== "none" && spot && (await hasPlayer())) {
     const cdp = await phone.context().newCDPSession(phone);
     const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
     // stick: 영역 안 아무 데나 대고 오른쪽으로 민다. dpad: 가운데에서 오른쪽 팔
@@ -217,7 +224,8 @@ const WHY = {
   font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",
   inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
   inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",
-  touchMove: "?touch=1 휴대폰 화면: 이동 조작(stick·dpad)을 오른쪽으로 밀면 입력에 right 가 들어가고 player 엔티티가 오른쪽으로 가야 한다 (touch.ts)",
+  touchShown: "?touch=1 휴대폰 화면에서 터치 조작이 만들어져야 한다 (__engine.touch() 가 배치를 돌려준다)",
+  touchMove: "?touch=1 휴대폰 화면: 이동 조작이 있는 씬에 player 엔티티와 이동 조작([data-touch])이 있어야 하고, 그것을 오른쪽으로 밀면 입력에 right 가 들어가고 player 엔티티가 오른쪽으로 가야 한다 (touch.ts)",
   touchMulti: "?touch=1: 이동 조작을 민 채 다른 손가락으로 첫 버튼을 누르면 같은 틱 입력에 right 와 그 버튼 액션이 함께 있어야 한다 (멀티터치)",
   touchRelease: "?touch=1: 손가락을 모두 떼면 다음 틱 입력에 누른 액션이 남지 않아야 한다",
 };

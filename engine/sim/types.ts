@@ -172,6 +172,9 @@ export interface BackdropDef {
   stars?: { count: number; colors: string[]; speed?: number; size?: number }; // speed: 세로 흐름 px/s
 }
 
+/** 방향 액션: 게임패드 D-패드·스틱과 터치 이동 조작(touch.move)이 누르는 이름 */
+export const DIR_ACTIONS: readonly string[] = ["left", "right", "up", "down"];
+
 export interface ActionDef {
   keys: string[]; // 키보드 KeyboardEvent.key
   /** 게임패드 버튼: A B X Y LB RB LT RT Back Start LS RS Up Down Left Right, 스틱: LStickLeft/Right/Up/Down.
@@ -186,7 +189,7 @@ export interface ActionDef {
 /** 모바일 터치 조작 (터치 기기·?touch=1 에서만 보인다). 누르면 그 액션 이름이 입력에 들어간다 (키보드와 같은 길) */
 export interface TouchDef {
   /** 이동: stick = 왼쪽 아래 아무 데나 대면 생기는 조이스틱, dpad = 고정 방향키, none = 없음 (캔버스 탭·끌기만). 둘 다 8방향으로 left/right/up/down 을 누른다.
-   *  없으면 방향 액션이 있을 때 stick */
+   *  없으면 방향 액션이 있고 pointer 게임이 아닐 때 stick */
   move?: "stick" | "dpad" | "none";
   /** 오른쪽 아래 버튼으로 둘 액션 (첫 번째가 구석의 큰 버튼, 나머지는 둘레). 이름은 액션 label. 없으면 방향도 마우스도 아닌 액션 모두 */
   buttons?: string[];

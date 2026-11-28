@@ -101,7 +101,7 @@ export const widgetsSchema = {
 /** touch(모바일 터치 조작)의 꼴 (검증기도 이것으로 값의 타입을 본다) */
 export const touchSchema = {
   ...obj({
-    move: { enum: ["stick", "dpad", "none"], description: "이동: stick(대면 생기는 조이스틱)·dpad(고정 방향키)·none. 8방향으로 left/right/up/down. 없으면 방향 액션이 있을 때 stick" },
+    move: { enum: ["stick", "dpad", "none"], description: "이동: stick(대면 생기는 조이스틱)·dpad(고정 방향키)·none. 8방향으로 left/right/up/down. 없으면 방향 액션이 있고 pointer 게임이 아닐 때 stick" },
     buttons: { ...arr(str), description: "오른쪽 아래 버튼으로 둘 액션 (첫 번째가 큰 버튼). 이름은 액션 label. 없으면 방향도 마우스도 아닌 액션 모두" },
   }),
   description: "모바일 터치 조작 (터치 기기·?touch=1 에서만 보임). 누르면 그 액션이 입력에 들어간다. 없으면 actions 에서 자동",

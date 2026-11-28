@@ -43,6 +43,8 @@ test("touchLayout: 안 적으면 방향 액션은 조이스틱, 방향도 마우
   assert.deepEqual(touchLayout(def()), { move: "stick", buttons: ["jump", "fire"] });
   assert.deepEqual(touchLayout(def({ actions: { go: { keys: ["z"] } } })), { move: "none", buttons: ["go"] });
   assert.deepEqual(touchLayout(def({ touch: { move: "dpad", buttons: ["fire"] } })), { move: "dpad", buttons: ["fire"] });
+  assert.deepEqual(touchLayout(def({ pointer: true })).move, "none", "pointer 게임은 손가락 자리로 조종하니 조이스틱을 자동으로 두지 않는다");
+  assert.deepEqual(touchLayout(def({ pointer: true, touch: { move: "stick" } })).move, "stick");
 });
 
 test("buttonSpot: 첫 버튼이 구석, 나머지는 서로 겹치지 않게 둘레에", () => {

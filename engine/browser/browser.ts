@@ -210,6 +210,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
         if (def.keySettings && state.events.some((e) => e.type === def.keySettings)) {
           paused = true;
           input.clear();
+          touchPad?.reset();
           openKeySettings(def, keymap, state.vars, () => (input.clear(), (paused = false))); // 열린 동안 __engine.pause() 를 불렀어도 닫으면 이어 간다 (사람이 연 화면이다)
         }
       } else if (input.anyPadButton() && state.tick > 0) reset((seed + 1) | 0);
@@ -260,6 +261,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     rebind: (action: string, key: string) => keymap.set(action, key),
     /** 바꾼 키를 지우고 기본 키(game.json)로 */
     resetKeys: () => keymap.reset(),
+    /** 지금 보이는 터치 조작 배치 { move, buttons } (터치 화면이 아니면 undefined, ?touch=1 로 켠다) */
+    touch: () => touchPad?.layout(),
     /** 화면에 떠 있는 파티클 수 */
     particles: () => fx.count,
     /** 저장 데이터 삭제 (다음 reset 부터 기본값) */
