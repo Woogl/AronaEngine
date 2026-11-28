@@ -32,6 +32,6 @@ test("가만히 있으면 맞기만 하고 이기지 못한다 (무적 시간 �
   assert.notEqual(r.status, "won");
   const hurts = r.events.filter((e) => e.type === "hurt").map((e) => e.tick);
   assert.ok(hurts.length >= 2 && r.vars.lives < 3, `피격 ${hurts.length}번, 목숨 ${r.vars.lives}`);
-  const blink = Number(def.systems.find((x) => x.use === "rules")?.with?.hurtBlink);
+  const blink = Number(def.systems.find((x) => x.use === "hurt")?.with?.blinkTicks);
   for (let i = 1; i < hurts.length; i++) assert.ok(hurts[i] - hurts[i - 1] >= blink, `연속 피격 간격 ${hurts[i] - hurts[i - 1]}틱`);
 });

@@ -35,7 +35,7 @@ export const commando: Policy = (s, def) => {
   const front = p.pos.x + p.size.x / 2;
   const ahead = (e: Entity, tiles: number) => e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * tiles && Math.abs(e.pos.y - p.pos.y) < ts;
   // 포탑 앞에서는 멈춰 서서 쏴 부순다
-  const turretAhead = p.onGround && p.facing === 1 && all.some((e) => has(e, C.turret) && ahead(e, 3.5));
+  const turretAhead = p.onGround && p.facing === 1 && all.some((e) => has(e, C.turret) && ahead(e, 6));
   if (!turretAhead) out.push("right");
   const wall = solidAt(def, front + ts * 0.5, feet - 4);
   const enemy = all.some((e) => has(e, C.walker) && ahead(e, 1.6));

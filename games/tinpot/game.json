@@ -217,10 +217,11 @@
     },
     {
       "use": "stomp",
-      "with": {"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hurt","bounce":380,"skipIf":"blink.ticks"}
+      "with": {"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hit","bounce":380,"skipIf":"blink.ticks"}
     },
     {"use":"collide","with":{"a":"shot","b":"enemy","event":"strike"}},
-    {"use":"collide","with":{"a":"player","b":"bullet","event":"hurt","skipIf":"blink.ticks"}},
+    {"use":"collide","with":{"a":"player","b":"bullet","event":"hit","skipIf":"blink.ticks"}},
+    {"use":"hurt","with":{"on":"hit","blinkTicks":100,"knockback":320,"event":"hurt"}},
     {"use":"collide","with":{"a":"player","b":"heavy","event":"powerup"}},
     {"use":"collide","with":{"a":"player","b":"medkit","event":"heal"}},
     {
@@ -230,12 +231,9 @@
         "killEvent": "kill",
         "bossBoom": "boom_big",
         "stompDamage": 5,
-        "stompGrace": 12,
         "killScore": 100,
         "bossScore": 5000,
-        "hurtBlink": 100,
         "hitBlink": 6,
-        "knockback": 320,
         "heavyTicks": 900,
         "maxLives": 5
       }
