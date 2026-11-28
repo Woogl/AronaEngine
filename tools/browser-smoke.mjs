@@ -119,6 +119,13 @@ checks.padRight = !!before && !!after && after.x > before.x;
   await page.evaluate(() => (window.__axes = [0, 0, 0, 0]));
   const ins = await page.evaluate((n) => window.__engine.exportReplay().inputs.slice(n), n0);
   checks.padStick = ins.some((i) => i.some((t) => /^~\d+,0$/.test(t)) && (!("right" in defActions) || i.includes("right")));
+  // 패드 D-패드로 방향을 누르는 중에는 쏠린 스틱(0.3)을 듣지 않는다: 토큰도 반대 방향 액션도 없다
+  const n1 = await page.evaluate(() => window.__engine.exportReplay().inputs.length);
+  await page.evaluate(() => ((window.__pad = [14]), (window.__axes = [0.3, 0, 0, 0])));
+  await wait(200);
+  await page.evaluate(() => ((window.__pad = []), (window.__axes = [0, 0, 0, 0])));
+  const drift = await page.evaluate((n) => window.__engine.exportReplay().inputs.slice(n), n1);
+  if ("left" in defActions) checks.padDriftIgnored = drift.some((i) => i.includes("left")) && drift.every((i) => !i.includes("right") && !i.some((t) => t.startsWith("~")));
 }
 
 // 2) 마우스 입력 (followPointer 로 움직이는 게임): 캔버스 위쪽을 누르고 있으면 플레이어가 위로 이동. 포인터를 버튼 누르기(focus 의 tap)에만 쓰는 게임은 해당 없음
@@ -244,6 +251,7 @@ const WHY = {
   inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
   inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",
   padStick: "게임패드 왼쪽 스틱을 오른쪽으로 0.4 기울이면 같은 틱 입력에 스틱 토큰 \"~x,0\" 과 (게임에 있으면) right 가 함께 있어야 한다 (input.ts stickToken·stickDirs)",
+  padDriftIgnored: "패드 D-패드 왼쪽을 누른 채 스틱이 오른쪽으로 0.3 쏠려 있으면 입력에 left 만 있고 스틱 토큰·right 는 없어야 한다 (input.ts 다른 장치 방향 우선)",
   touchStick: "?touch=1 조이스틱(stick)을 오른쪽으로 밀면 입력에 x 가 양수인 스틱 토큰 \"~x,y\" 이 들어가야 한다",
   touchShown: "?touch=1 휴대폰 화면에서 터치 조작이 만들어져야 한다 (__engine.touch() 가 배치를 돌려준다)",
   touchMove: "?touch=1 휴대폰 화면: 이동 조작이 있는 씬에 player 엔티티와 이동 조작([data-touch])이 있어야 하고, 그것을 오른쪽으로 밀면 입력에 right 가 들어가고 player 엔티티가 오른쪽으로 가야 한다 (touch.ts)",

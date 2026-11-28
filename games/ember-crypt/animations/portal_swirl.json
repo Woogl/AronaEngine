@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/animations.schema.json",
+  "frames": ["portal_0","portal_1","portal_2"],
+  "frameMs": [160,160,160]
+}
