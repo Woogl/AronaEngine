@@ -190,6 +190,7 @@
         "aimAt": "player",
         "lift": 45,
         "reach": 280,
+        "lineOfSight": true,
         "muzzle": 10,
         "everyTicks": 120,
         "lob": 900
@@ -197,7 +198,16 @@
     },
     {
       "use": "shoot",
-      "with": {"tag":"turret","shot":"shell","speed":210,"aimAt":"player","reach":340,"muzzle":16,"everyTicks":110}
+      "with": {
+        "tag": "turret",
+        "shot": "shell",
+        "speed": 210,
+        "aimAt": "player",
+        "reach": 340,
+        "lineOfSight": true,
+        "muzzle": 16,
+        "everyTicks": 110
+      }
     },
     {
       "use": "shoot",

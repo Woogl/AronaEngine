@@ -79,6 +79,29 @@ export function slopeStep(def: GameDef, tx: number, ty: number, bottom: number, 
   return top && bottom <= ty * ts + halfWidth + STAND_EPS;
 }
 
+/** from → to 선분이 처음 지나는 solid 타일 (시작 칸부터 지나는 칸 순서대로 본다). 맞으면 그 칸과 선분이 칸에 들어간 점, 막히지 않으면 undefined.
+ *  사칙연산·floor 만 써서 결정론. 칸 모서리를 정확히 지나면 세로로 이웃한 칸을 먼저 본다 (대각선 틈으로 새지 않는다) */
+export function raycast(def: GameDef, from: Vec, to: Vec): { x: number; y: number; tx: number; ty: number } | undefined {
+  if (!def.tilemap) return undefined;
+  const dx = to.x - from.x, dy = to.y - from.y;
+  if (!Number.isFinite(from.x + from.y + dx + dy)) return undefined;
+  const ts = def.tilemap.tileSize;
+  let tx = Math.floor(from.x / ts), ty = Math.floor(from.y / ts);
+  const sx = Math.sign(dx), sy = Math.sign(dy);
+  // 다음 세로선·가로선까지의 비율 t (0..1) 와 한 칸 건널 때 늘어나는 t
+  let nextX = sx > 0 ? ((tx + 1) * ts - from.x) / dx : sx < 0 ? (tx * ts - from.x) / dx : Infinity;
+  let nextY = sy > 0 ? ((ty + 1) * ts - from.y) / dy : sy < 0 ? (ty * ts - from.y) / dy : Infinity;
+  const stepX = sx ? ts / Math.abs(dx) : Infinity, stepY = sy ? ts / Math.abs(dy) : Infinity;
+  const cells = Math.abs(Math.floor(to.x / ts) - tx) + Math.abs(Math.floor(to.y / ts) - ty); // 끝 칸까지 건너는 칸 수
+  let t = 0;
+  for (let i = 0; ; i++) {
+    if (tileAt(def, tx, ty).solid) return { x: from.x + dx * t, y: from.y + dy * t, tx, ty };
+    if (i >= cells) return undefined;
+    if (nextX < nextY) (t = nextX), (nextX += stepX), (tx += sx);
+    else (t = nextY), (nextY += stepY), (ty += sy);
+  }
+}
+
 export function hazardAt(def: GameDef, x: number, y: number): boolean {
   const ts = def.tilemap?.tileSize ?? 1;
   return !!tileAt(def, Math.floor(x / ts), Math.floor(y / ts)).hazard;
