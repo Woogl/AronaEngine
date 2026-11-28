@@ -59,7 +59,7 @@
     {"use":"collide","with":{"a":"ball","b":"player","event":"paddle"}},
     {"use":"collide","with":{"a":"ball","b":"brick","event":"brick"}},
     {"use":"despawnOutside","with":{"tag":"ball","margin":16,"event":"miss"}},
-    {"use":"rules","with":{"ballSpeed":380,"maxAngle":0.8,"serveTicks":45,"serveOffsetY":24}}
+    {"use":"rules","with":{"ballSpeed":380,"maxAngle":0.8,"serveAngle":0.4,"serveTicks":45,"serveOffsetY":24}}
   ],
   "particles": {
     "shards": {"count":14,"speed":[60,200],"life":0.45,"size":3,"colors":["#ffd166","#ef476f","#4cc9f0","#ffffff"]},

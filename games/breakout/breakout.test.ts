@@ -29,7 +29,7 @@ test("공은 벽과 패들에 튕기고 벽돌을 깨면 점수가 오른다", (
 });
 
 test("벽돌을 모두 깨면 승리 화면으로 간다", () => {
-  // 플레이 씬에 들어간 뒤 벽돌만 남기지 않은 상태를 만들기 어려우므로, 서브 직전 벽돌을 지우는 대신 정의에서 한 줄만 남긴다
+  // 벽돌 하나(7번째 줄 첫 칸)만 남긴 정의로 끝까지 플레이
   const rows = def.scenes!.play.tilemap!.rows.map((row, i) => (i === 7 ? row.slice(0, 1) + ".".repeat(row.length - 1) : ".".repeat(row.length)));
   const one = { ...def, scenes: { ...def.scenes, play: { ...def.scenes!.play, tilemap: { ...def.scenes!.play.tilemap!, rows } } } };
   const r = runHeadless(one, systems, { seed: 1, maxTicks: MAX, policy: bots.tracker });

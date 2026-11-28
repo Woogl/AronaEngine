@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "vars": {"score":0,"lives":3,"serveIn":45},
+  "vars": {"score":0,"lives":3,"serveIn":0},
   "initial": [{"prefab":"paddle","pos":{"x":240,"y":600}}],
   "tilemap": {
     "tileSize": 32,
