@@ -163,7 +163,8 @@ export function openKeySettings(def: GameDef, keymap: ReturnType<typeof createKe
   const onKey = (e: KeyboardEvent) => {
     e.stopImmediatePropagation(); // 게임 입력·R(다시 시작)이 이 키를 보지 않게
     e.preventDefault();
-    if (leaving || e.repeat) return; // 연 키(예: 확인 Enter)를 누른 채면 자동 반복만 들어온다
+    if (e.repeat) return; // 연 키(예: 확인 Enter)를 누른 채면 자동 반복만 들어온다
+    if (leaving) return e.key === "Escape" ? close() : undefined; // 패드로 닫는 중: 패드 버튼을 못 떼도 Esc 로는 닫힌다
     if (capturing) {
       capturing = false;
       if (e.key !== "Escape") keymap.set(rows[at], e.key); // Esc 는 바꾸기를 그만둔다
@@ -178,10 +179,8 @@ export function openKeySettings(def: GameDef, keymap: ReturnType<typeof createKe
   let padWas = new Set<string>(["a", "b", "start", "up", "down"]);
   const pollPad = () => {
     const now = new Set<string>();
-    let down = false;
     for (const gp of navigator.getGamepads?.() ?? []) {
       if (!gp) continue;
-      down ||= gp.buttons.some((b) => b.pressed);
       for (const [name, i] of Object.entries(padButtons)) if (gp.buttons[i]?.pressed) now.add(name);
       if ((gp.axes[1] ?? 0) < -0.5) now.add("up");
       if ((gp.axes[1] ?? 0) > 0.5) now.add("down");
@@ -190,7 +189,7 @@ export function openKeySettings(def: GameDef, keymap: ReturnType<typeof createKe
     const hit = (n: string) => fresh.has(n);
     padWas = now;
     if (leaving) {
-      if (!down && !now.size) return close(); // 스틱도 가운데로 돌아온 뒤
+      if (!now.size) return close(); // 이 화면이 듣는 버튼·스틱을 다 뗀 뒤 (다른 버튼이 눌려 있어도 갇히지 않게)
     } else if (hit("b") || hit("start")) {
       if (capturing) capturing = false;
       else leaving = true;

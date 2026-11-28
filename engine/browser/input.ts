@@ -44,7 +44,10 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
   addEventListener("keydown", (e) => {
     onUserGesture();
     const a = keyAction(e.key);
-    if (a) (held.add(a), tapped.add(a), e.preventDefault());
+    if (!a) return;
+    e.preventDefault();
+    // 자동 반복은 새로 누른 것이 아니다 (키 설정 화면을 Esc 를 누른 채 닫으면 반복이 게임에 새로 눌린 것으로 들어가지 않게)
+    if (!e.repeat) (held.add(a), tapped.add(a));
   });
   addEventListener("keyup", (e) => {
     const a = keyAction(e.key);
