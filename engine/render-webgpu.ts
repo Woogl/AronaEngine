@@ -90,29 +90,29 @@ export function parseColor(css: string): [number, number, number, number] {
 
 /** 스프라이트 아틀라스: 모든 스프라이트를 한 텍스처에 (사이 1px 투명 여백, 가까운 픽셀 샘플링) */
 function buildAtlas(sprites: SpriteDef[]) {
-  const W = Math.max(1024, ...sprites.map((sp) => sp.pixels[0].length + 2)); // 넓은 그림도 한 줄에 들어가게
+  const aw = Math.max(1024, ...sprites.map((sp) => sp.pixels[0].length + 2)); // 넓은 그림도 한 줄에 들어가게
   const rects = new Map<SpriteDef, [number, number, number, number]>();
   let x = 1, y = 1, rowH = 0;
   for (const sp of sprites) {
     const w = sp.pixels[0].length, h = sp.pixels.length;
-    if (x + w + 1 > W) (x = 1), (y += rowH + 1), (rowH = 0);
+    if (x + w + 1 > aw) (x = 1), (y += rowH + 1), (rowH = 0);
     rects.set(sp, [x, y, w, h]);
     x += w + 1;
     rowH = Math.max(rowH, h);
   }
-  let H = 1;
-  while (H < y + rowH + 1) H *= 2;
-  const data = new Uint8Array(W * H * 4);
+  let ah = 1;
+  while (ah < y + rowH + 1) ah *= 2;
+  const data = new Uint8Array(aw * ah * 4);
   for (const [sp, [ax, ay]] of rects)
     sp.pixels.forEach((row, py) =>
       [...row].forEach((ch, px) => {
         if (ch === ".") return;
         const [r, g, b, a] = parseColor(sp.palette[ch]);
-        const i = ((ay + py) * W + ax + px) * 4;
+        const i = ((ay + py) * aw + ax + px) * 4;
         data.set([Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), Math.round(a * 255)], i);
       }),
     );
-  return { W, H, data, rects };
+  return { W: aw, H: ah, data, rects };
 }
 
 export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: SpriteDef[]) {
@@ -170,15 +170,15 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
   let vbuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
 
   // 글자 겹: 글자 묶음마다 화면 크기 2D 캔버스 하나 → 텍스처 하나 (보통 1~2개)
-  const W = canvas.width, H = canvas.height;
+  const cw = canvas.width, ch = canvas.height;
   const layers: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; texture: GPUTexture; bind: GPUBindGroup; key: string }[] = [];
   const textLayer = (i: number) => {
     while (layers.length <= i) {
       const c = document.createElement("canvas");
-      c.width = W;
-      c.height = H;
+      c.width = cw;
+      c.height = ch;
       const texture = device.createTexture({
-        size: [W, H],
+        size: [cw, ch],
         format: "rgba8unorm",
         usage: TEX.TEXTURE_BINDING | TEX.COPY_DST | TEX.RENDER_ATTACHMENT,
       });
@@ -236,16 +236,16 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
       let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
       const flushText = () => {
         if (!group.length) return;
-        const L = textLayer(layerIndex++);
+        const layer = textLayer(layerIndex++);
         const key = JSON.stringify(group);
-        if (L.key !== key) {
+        if (layer.key !== key) {
           // 바뀐 글자만 다시 그려 올린다 (보통 HUD 는 점수가 바뀔 때만)
-          L.g.clearRect(0, 0, W, H);
-          for (const c of group) if (c.k === "text") drawText(L.g, c);
-          device.queue.copyExternalImageToTexture({ source: L.canvas }, { texture: L.texture, premultipliedAlpha: false }, [W, H]);
-          L.key = key;
+          layer.g.clearRect(0, 0, cw, ch);
+          for (const c of group) if (c.k === "text") drawText(layer.g, c);
+          device.queue.copyExternalImageToTexture({ source: layer.canvas }, { texture: layer.texture, premultipliedAlpha: false }, [cw, ch]);
+          layer.key = key;
         }
-        mark(L.bind);
+        mark(layer.bind);
         put(n++, [0, 0, frame.width, frame.height], [0, 0, 1, 1], none, none, 1);
         group = [];
         gx0 = gy0 = Infinity;
