@@ -28,6 +28,10 @@ const systems = {
   mark: system({ event: ref("event"), field: ref("field") }, "테스트: event 의 a 에 field=4", (ctx, p) => {
     for (const ev of ctx.game.events) if (ev.type === p.event && ev.a !== undefined) ctx.setField(ev.a, p.field, 4);
   }),
+  edges: system({}, "테스트: 새로 눌림·뗌 횟수를 vars 에", (ctx) => {
+    if (ctx.pressed.has("right")) ctx.game.vars.pressed += 1;
+    if (ctx.released.has("right")) ctx.game.vars.released += 1;
+  }),
   walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50", (ctx, p) => {
     for (const t of ctx.tables(p.tag)) for (let r = 0; r < t.ids.length; r++) core(t).vx[r] = ctx.input.has("right") ? 50 : 0;
   }),
@@ -446,4 +450,38 @@ test("카메라: 씬을 다시 시작하면(ctx.goto) 새 대상 자리에 바�
   let s = createState(d, 1);
   for (let i = 0; i < 3; i++) s = step(d, sys, s, []);
   assert.deepEqual(s.camera, { x: 400, y: 0 }, "따라가던 중이었어도 다시 시작하면 시작 자리에 맞춘다");
+});
+
+test("입력: ctx.pressed 는 지난 틱에 안 눌렸던 액션만 (누르고 있어도 한 번), ctx.released 는 뗀 틱에", () => {
+  const d: GameDef = { ...base(), vars: { pressed: 0, released: 0 }, save: undefined, startScene: undefined, scenes: undefined, systems: [{ use: "edges" }] };
+  let s = createState(d, 1);
+  for (const input of [["right"], ["right"], ["right"], [], ["right"]]) s = step(d, systems, s, input);
+  assert.deepEqual(s.vars, { pressed: 2, released: 1 });
+  assert.deepEqual(s.held, ["right"], "지난 틱 입력은 State 에 (스냅샷·리플레이 그대로)");
+});
+
+test("씬 초기 목록: vel·facing 으로 프리팹 값을 덮어쓴다", () => {
+  const d: GameDef = { ...base(), startScene: undefined, scenes: undefined, systems: [], initial: [{ prefab: "hero", pos: { x: 1, y: 2 }, vel: { x: -30 }, facing: -1 }] };
+  const [e] = entities(createState(d, 1));
+  assert.deepEqual([e.vel, e.facing], [{ x: -30, y: 0 }, -1]);
+});
+
+test("검증: HUD 항목은 text·repeat·bar 중 하나, bar 의 변수는 vars 에 있어야 한다", () => {
+  const errs = validateDef({ ...base(), hud: [{ x: 0, y: 0 }, { x: 0, y: 0, bar: { value: "nope", max: "time", w: 1, h: 1 } }] }, systems);
+  assert.ok(errs.some((e) => e.includes("text·repeat·bar")), errs.join());
+  assert.ok(errs.some((e) => e.includes('bar 에 없는 변수 "nope"')), errs.join());
+});
+
+test("입력: 누른 채 씬을 넘어오면 새 씬에서 새로 눌린 것이 아니다 (State.held 가 이어짐)", () => {
+  const d = base();
+  d.vars = { ...d.vars, pressed: 0, released: 0 };
+  d.scenes!.play.systems = [{ use: "edges" }];
+  let s = createState(d, 1);
+  for (let i = 0; i < 3; i++) s = step(d, systems, s, ["start", "right"]);
+  assert.equal(s.scene, "play");
+  for (let i = 0; i < 3; i++) s = step(d, systems, s, ["right"]);
+  assert.equal(s.vars.pressed, 0, "메뉴에서부터 누르고 있던 right");
+  s = step(d, systems, s, []);
+  s = step(d, systems, s, ["right"]);
+  assert.deepEqual([s.vars.pressed, s.vars.released], [1, 1]);
 });

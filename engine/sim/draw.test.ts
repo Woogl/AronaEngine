@@ -65,3 +65,21 @@ test("WebGPU 색 해석: #rgb #rrggbb #rrggbbaa rgba()", () => {
   assert.deepEqual(parseColor("#ff000080").map((v) => Math.round(v * 255)), [255, 0, 0, 128]);
   assert.deepEqual(parseColor("rgba(0, 0, 0, 0.55)"), [0, 0, 0, 0.55]);
 });
+
+test("그리기 순서: 프리팹 z 가 클수록 나중에(위에) 그리고, 같으면 생성 순", () => {
+  const base = def();
+  const d = def({ prefabs: { ...base.prefabs, dot: { ...base.prefabs.dot, z: -1 } } });
+  const f = buildFrame(d, createState(d, 1), { measure: (t) => t.length * 5 });
+  assert.deepEqual(f.cmds.map((c) => c.k), ["rect", "circle", "sprite", "text"]);
+});
+
+test("HUD 막대: vars[value]/vars[max] 만큼 채우고 back 은 전체, 0 이면 채움 없음", () => {
+  const d = def({ vars: { time: 30, timeMax: 120 }, hud: [{ x: 5, y: 6, color: "#0f0", bar: { value: "time", max: "timeMax", w: 40, h: 4, back: "#000" } }] });
+  const s = createState(d, 1);
+  assert.deepEqual(buildFrame(d, s).cmds.slice(-2), [
+    { k: "rect", x: 5, y: 6, w: 40, h: 4, color: "#000" },
+    { k: "rect", x: 5, y: 6, w: 10, h: 4, color: "#0f0" },
+  ]);
+  s.vars.time = 0;
+  assert.deepEqual(buildFrame(d, s).cmds.at(-1), { k: "rect", x: 5, y: 6, w: 40, h: 4, color: "#000" });
+});

@@ -43,6 +43,7 @@ export function createState(def: GameDef, seed: number, saved: Record<string, nu
     vars: structuredClone(def.vars),
     ecs: { tables: [] },
     events: [],
+    held: [],
   };
   for (const k of def.save?.vars ?? []) if (typeof saved[k] === "number") state.vars[k] = saved[k];
   enterScene(def, state, state.scene);
@@ -57,7 +58,7 @@ function enterScene(def: GameDef, state: State, scene: string) {
   state.ecs = { tables: [] };
   Object.assign(state.vars, def.scenes?.[scene]?.vars);
   for (const init of [...d.initial, ...tileSpawns(d)])
-    spawnTree(d, prefabRow(d, init.prefab, { pos: init.pos }), (r) => {
+    spawnTree(d, prefabRow(d, init.prefab, { pos: init.pos, vel: init.vel, facing: init.facing }), (r) => {
       const id = state.nextId++;
       pushRow(tableFor(state.ecs, d, Object.keys(r.components)), d, id, r);
       return id;
@@ -101,8 +102,8 @@ function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowIni
       shape: p.shape ?? "rect",
       color: p.color ?? "#fff",
       sprite: p.sprite ?? null,
-      dw: p.drawSize?.x ?? null,
-      dh: p.drawSize?.y ?? null,
+      dw: p.drawSize ? (p.drawSize.x ?? size.x) : null, // 안 적은 축은 충돌 크기
+      dh: p.drawSize ? (p.drawSize.y ?? size.y) : null,
       facing: o.facing ?? p.facing ?? null,
       onGround: null,
       animStart: null,
@@ -219,6 +220,8 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     def,
     game: state,
     input: actions,
+    pressed: new Set([...actions].filter((a) => !state.held.includes(a))),
+    released: new Set(state.held.filter((a) => !actions.has(a))),
     pointer: baseDef.pointer && pointer ? { x: pointer.x + state.camera.x, y: pointer.y + state.camera.y } : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라)
     rng: createRng(state),
     dt: 1 / def.tickRate,
@@ -284,6 +287,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   const status = state.status as Status; // 시스템이 바꿨을 수 있음
   if (status === "won" && sc?.onWin) next ??= sc.onWin;
   if (status === "lost" && sc?.onLose) next ??= sc.onLose;
+  state.held = [...actions].sort(); // 씬이 바뀌어도 이어진다 (누른 채 넘어온 키는 새로 눌린 게 아니다)
   state.tick++;
   state.sceneTick++;
   if (next !== undefined) {

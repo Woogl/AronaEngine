@@ -85,7 +85,7 @@
   },
   "sfx": {"brick":"brick","paddle":"paddle","wall":"wall","miss":"miss","scene":"start"},
   "hud": [
-    {"text":"","icon":"pearl","repeat":"lives","x":12,"y":30,"size":18},
+    {"icon":"pearl","repeat":"lives","x":12,"y":30,"size":18},
     {"text":"{score}","x":240,"y":32,"align":"center","size":24},
     {"text":"BEST {best}","x":468,"y":30,"align":"right","size":14,"color":"#ffe066"}
   ],

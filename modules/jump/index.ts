@@ -3,8 +3,8 @@ import { core, numCol } from "../../engine/sim/ecs.ts";
 import { emits, num, opt, ref, system, tags } from "../../engine/sim/params.ts";
 import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
 
-/** 이 모듈 전용 컴포넌트: 코요테 타임·점프 버퍼·지난 틱 버튼 (조립이 이 시스템을 쓰는 게임에 넣는다) */
-const JUMPER: ComponentDecl = { fields: { coyote: 0, jumpBuf: 0, held: false }, doc: "jump 내부 상태 (자동으로 붙음)" };
+/** 이 모듈 전용 컴포넌트: 코요테 타임·점프 버퍼 (조립이 이 시스템을 쓰는 게임에 넣는다) */
+const JUMPER: ComponentDecl = { fields: { coyote: 0, jumpBuf: 0 }, doc: "jump 내부 상태 (자동으로 붙음)" };
 
 const jump = system(
   {
@@ -17,20 +17,18 @@ const jump = system(
   },
   "jump 액션으로 위로 jump px/s. 땅(onGround, moveAndCollide 가 정함)에 있거나 막 벗어난 지 coyoteTicks 안이면 뛰고, 착지 bufferTicks 전에 누른 것도 기억한다. jumpCut(0~1) 이면 올라가는 중에 떼면 속도에 곱해 낮게 뛴다. 뛰면 jumpEvent. 좌우 이동은 inputMove",
   (ctx, p) => {
-    const held = ctx.input.has("jump");
+    const pressed = ctx.pressed.has("jump"), released = ctx.released.has("jump");
     const init = JUMPER.fields;
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
       // 내부 상태는 전용 컴포넌트 jumper. 없으면 기본값으로 계산하고 붙인다
       const coyoteCol = numCol(t, "jumper.coyote");
       const bufCol = numCol(t, "jumper.jumpBuf");
-      const heldCol = t.cols["jumper.held"] as boolean[] | undefined;
       for (let r = 0; r < t.ids.length; r++) {
         const ground = !!c.onGround[r];
         // 코요테 타임(발판을 막 벗어나도 잠깐 점프 가능) + 점프 버퍼(착지 직전 입력 기억)
-        const wasHeld = heldCol ? heldCol[r] : Boolean(init.held);
         let coyote = ground ? p.coyoteTicks : Math.max(0, (coyoteCol ? coyoteCol[r] : Number(init.coyote)) - 1);
-        let buf = held && !wasHeld ? p.bufferTicks : Math.max(0, (bufCol ? bufCol[r] : Number(init.jumpBuf)) - 1);
+        let buf = pressed ? p.bufferTicks : Math.max(0, (bufCol ? bufCol[r] : Number(init.jumpBuf)) - 1);
         if (buf > 0 && coyote > 0) {
           c.vy[r] = -p.jump;
           c.onGround[r] = false;
@@ -39,12 +37,11 @@ const jump = system(
           if (p.jumpEvent) ctx.emit(p.jumpEvent, t.ids[r]);
         }
         // 가변 점프: 올라가는 중에 버튼을 떼면 속도를 줄인다
-        if (!held && wasHeld && c.vy[r] < 0 && p.jumpCut !== undefined) c.vy[r] *= p.jumpCut;
-        if (coyoteCol && bufCol && heldCol) {
+        if (released && c.vy[r] < 0 && p.jumpCut !== undefined) c.vy[r] *= p.jumpCut;
+        if (coyoteCol && bufCol) {
           coyoteCol[r] = coyote;
           bufCol[r] = buf;
-          heldCol[r] = held;
-        } else ctx.addComponent(t.ids[r], "jumper", { coyote, jumpBuf: buf, held });
+        } else ctx.addComponent(t.ids[r], "jumper", { coyote, jumpBuf: buf });
       }
     }
   },
