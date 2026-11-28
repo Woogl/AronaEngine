@@ -38,8 +38,8 @@ test("피격: 맞으면 화면의 적 탄이 모두 사라지고, 무적 시간 
 });
 
 test("보스 단계: 피해가 쌓일수록 패턴이 늘어 탄이 많아진다", () => {
-  // 단계 경계 = bulletPattern 들의 range 시작값 (game.json)
-  const starts = [...new Set(def.systems.filter((x) => x.use === "bulletPattern").map((x) => (x.with?.range as number[])[0]))].sort((a, b) => a - b);
+  // 단계 경계 = shoot 들의 range 시작값 (game.json)
+  const starts = [...new Set(def.systems.filter((x) => x.use === "shoot" && x.with?.range).map((x) => (x.with?.range as number[])[0]))].sort((a, b) => a - b);
   const counts: number[] = starts.map(() => 0);
   const policy: typeof bots.dodger = (s, d) => {
     const n = bulletCount(s);

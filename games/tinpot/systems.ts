@@ -1,61 +1,15 @@
-// Tinpot Commando 전용 시스템: 버튼 사격(바라보는 쪽·위)과 게임 규칙(피해·처치·피격·아이템·승패). 조작·순찰·밟기·탄막은 기능 모듈, 수치는 game.json with.
+// Tinpot Commando 전용 시스템: 게임 규칙(피해·처치·피격·아이템·승패). 조작·순찰·밟기·사격·탄막·피격·스폰은 기능 모듈, 수치는 game.json with.
 import { core, numCol } from "../../engine/sim/ecs.ts";
-import { cosSin } from "../../engine/sim/math.ts";
-import { emits, num, opt, ref, system } from "../../engine/sim/params.ts";
+import { emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as bulletPattern from "../../modules/bullet-pattern/index.ts";
 import * as hurt from "../../modules/hurt/index.ts";
 import * as patrol from "../../modules/patrol/index.ts";
 import * as platformerControl from "../../modules/platformer-control/index.ts";
 import * as spawner from "../../modules/spawner/index.ts";
+import * as shoot from "../../modules/shoot/index.ts";
 import * as stomp from "../../modules/stomp/index.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V } from "./components.gen.ts";
-
-/**
- * 버튼 사격: action 을 누르고 있고 gun.cool 이 0 이면 바라보는 쪽(aimUp 을 누르면 위)으로 shot 을 쏜다.
- * gun.power > 0 (헤비 상자) 이면 ±heavySpread 도 3갈래, 간격 heavyEvery. 쿨다운·헤비 시간은 countdown 이 줄인다.
- */
-const gunFire = system(
-  {
-    tag: ref("component"),
-    shot: ref("prefab"),
-    action: ref("action"),
-    aimUp: ref("action"),
-    speed: num(),
-    every: num(),
-    heavyEvery: num(),
-    heavySpread: num(),
-    muzzle: num(),
-    fireEvent: opt(emits()),
-  },
-  "action 을 누르는 동안 gun.cool 이 0 이면 바라보는 쪽(aimUp 이면 위)으로 shot 발사, gun.cool=every. gun.power > 0 이면 ±heavySpread 도 3갈래·gun.cool=heavyEvery. 쏘면 fireEvent",
-  (ctx, p) => {
-    if (!ctx.input.has(p.action)) return;
-    const up = ctx.input.has(p.aimUp);
-    for (const t of ctx.tables(p.tag)) {
-      const c = core(t);
-      const cool = numCol(t, F.gun.cool);
-      const power = numCol(t, F.gun.power);
-      if (!cool || !power) continue;
-      for (let r = 0; r < t.ids.length; r++) {
-        if (cool[r] > 0) continue;
-        const fx = up ? 0 : c.facing[r] || 1;
-        const fy = up ? -1 : 0;
-        const heavy = power[r] > 0;
-        for (const deg of heavy ? [-p.heavySpread, 0, p.heavySpread] : [0]) {
-          const [cs, sn] = cosSin(deg);
-          ctx.spawn(p.shot, {
-            pos: { x: c.x[r] + fx * p.muzzle, y: c.y[r] + (up ? -p.muzzle : -2) },
-            vel: { x: (fx * cs - fy * sn) * p.speed, y: (fx * sn + fy * cs) * p.speed },
-          });
-        }
-        cool[r] = heavy ? p.heavyEvery : p.every;
-        if (p.fireEvent) ctx.emit(p.fireEvent, t.ids[r]);
-      }
-    }
-  },
-);
 
 /** 이번 틱의 type 이벤트마다 f (a, b) */
 function each(ctx: Ctx, type: string, f: (a: number | undefined, b: number | undefined) => void) {
@@ -134,8 +88,7 @@ export const systems: SystemRegistry = {
   ...patrol.systems,
   ...stomp.systems,
   ...spawner.systems,
-  ...bulletPattern.systems,
+  ...shoot.systems,
   ...hurt.systems,
-  gunFire,
   rules,
 };

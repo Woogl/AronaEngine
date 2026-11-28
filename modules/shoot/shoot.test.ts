@@ -1,0 +1,85 @@
+// shoot 모듈 테스트: 자동·버튼, 고리·조준·나란히·바라보는 쪽, 단계(whenVar)·사거리(reach)·onlyIf
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { has, withSystemComponents } from "../../engine/sim/components.ts";
+import { entities } from "../../engine/sim/ecs.ts";
+import { builtinSystems } from "../../engine/sim/systems.ts";
+import type { GameDef, State, SystemRef } from "../../engine/sim/types.ts";
+import { validateDef } from "../../engine/sim/validate.ts";
+import { createState, step } from "../../engine/sim/world.ts";
+import { systems as mod } from "./index.ts";
+
+const systems = { ...builtinSystems, ...mod };
+const world = (uses: SystemRef[], targetX = 300): GameDef =>
+  withSystemComponents(
+    {
+      id: "g",
+      title: "g",
+      description: "g",
+      thumbnail: {},
+      tickRate: 60,
+      world: { width: 800, height: 400, background: "#000" },
+      actions: { fire: { keys: [] }, up: { keys: [] } },
+      vars: { phase: 0 },
+      components: { gun: {}, hero: {}, bullet: {}, power: { ticks: 0 } },
+      prefabs: {
+        gun: { components: { gun: {} }, size: { x: 10, y: 10 }, facing: -1 },
+        hero: { components: { hero: {} }, size: { x: 10, y: 10 } },
+        bullet: { components: { bullet: {} }, size: { x: 2, y: 2 } },
+      },
+      initial: [
+        { prefab: "gun", pos: { x: 100, y: 100 } },
+        { prefab: "hero", pos: { x: targetX, y: 100 } },
+      ],
+      systems: uses,
+    },
+    systems,
+  ).def;
+const run = (def: GameDef, inputs: string[][]) => {
+  let s: State = createState(def, 1);
+  for (const i of inputs) s = step(def, systems, s, i);
+  return s;
+};
+const idle = (n: number): string[][] => Array(n).fill([]);
+const bullets = (s: State) => entities(s).filter((e) => has(e, "bullet"));
+const base = { tag: "gun", shot: "bullet", speed: 100 };
+
+test("자동 고리: every 틱마다 count 발, 360 도로 고르게", () => {
+  const def = world([{ use: "shoot", with: { ...base, count: 8, every: 10, spread: 360 } }]);
+  assert.deepEqual(validateDef(def, systems), []);
+  assert.equal(bullets(run(def, idle(1))).length, 8); // 0 틱에 한 번
+  assert.equal(bullets(run(def, idle(11))).length, 16);
+  assert.ok(bullets(run(def, idle(1))).every((b) => Math.round(Math.sqrt(b.vel.x * b.vel.x + b.vel.y * b.vel.y)) === 100));
+});
+
+test("조준: aimAt 쪽, reach 밖이면 쏘지 않는다", () => {
+  const [b] = bullets(run(world([{ use: "shoot", with: { ...base, every: 10, aimAt: "hero" } }]), idle(1)));
+  assert.ok(Math.abs(b.vel.x - 100) < 1e-9 && Math.abs(b.vel.y) < 1e-9, `vel ${b.vel.x},${b.vel.y}`);
+  const reach = (x: number) => bullets(run(world([{ use: "shoot", with: { ...base, every: 10, aimAt: "hero", reach: 150 } }], x), idle(30))).length;
+  assert.equal(reach(500), 0);
+  assert.equal(reach(200), 3);
+});
+
+test("나란히: gap 이면 기준 방향 옆으로 나란히, muzzle 만큼 앞에서", () => {
+  const s = run(world([{ use: "shoot", with: { ...base, every: 10, aim: "up", count: 2, gap: 12, muzzle: 6 } }]), idle(1));
+  assert.deepEqual(bullets(s).map((b) => [b.pos.x, b.pos.y, b.vel.x, b.vel.y]), [[94, 94, 0, -100], [106, 94, 0, -100]]);
+});
+
+test("버튼: 누르는 동안만, 엔티티마다 every 틱 간격으로, 바라보는 쪽(upAction 이면 위)", () => {
+  const def = world([{ use: "shoot", with: { ...base, every: 10, action: "fire", aim: "facing", upAction: "up" } }]);
+  assert.deepEqual(validateDef(def, systems), []);
+  assert.equal(bullets(run(def, idle(30))).length, 0);
+  const s = run(def, Array(25).fill(["fire"]));
+  assert.equal(bullets(s).length, 3, "0·10·20 틱");
+  assert.ok(bullets(s).every((b) => b.vel.x === -100), "facing -1 쪽");
+  const [u] = bullets(run(def, [["fire", "up"]]));
+  assert.equal(u.vel.y, -100);
+});
+
+test("거르기: whenVar·range 밖이면 안 쏘고, onlyIf 필드가 0 이면 안 쏜다", () => {
+  const phased = world([{ use: "shoot", with: { ...base, every: 10, whenVar: "phase", range: [1, 3] } }]);
+  assert.equal(bullets(run(phased, idle(30))).length, 0);
+  assert.ok(bullets(run({ ...phased, vars: { phase: 1 } }, idle(30))).length > 0);
+  assert.equal(bullets(run(world([{ use: "shoot", with: { ...base, every: 10, onlyIf: "power.ticks" } }]), idle(30))).length, 0);
+  assert.equal(bullets(run(world([{ use: "shoot", with: { ...base, every: 10, skipIf: "power.ticks" } }]), idle(30))).length, 3);
+});
