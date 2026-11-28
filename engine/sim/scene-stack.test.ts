@@ -18,6 +18,14 @@ const systems: SystemRegistry = {
   winOn: system({ action: ref("action") }, "테스트: action 을 새로 누르면 승리", (ctx, p) => {
     if (ctx.pressed.has(p.action)) ctx.game.status = "won";
   }),
+  edges: system({}, "테스트: 새로 누른·뗀 액션을 이벤트로 낸다", (ctx) => {
+    for (const a of ctx.pressed) ctx.emit(`down_${a}`);
+    for (const a of ctx.released) ctx.emit(`up_${a}`);
+  }),
+  pushLose: system({ scene: ref("scene") }, "테스트: 올리면서 같은 틱에 패배", (ctx, p) => {
+    ctx.push(p.scene);
+    ctx.game.status = "lost";
+  }),
   popNow: system({}, "테스트: 무조건 내린다", (ctx) => ctx.pop()),
   pushNow: system({ scene: ref("scene") }, "테스트: 무조건 올린다", (ctx, p) => ctx.push(p.scene)),
 };
@@ -189,4 +197,28 @@ test("씬 겹치기: 화면은 아래 씬부터 덧그린다 (씬마다 자기 �
   assert.equal(s.below[0].camera.x, 251);
   assert.equal(heroCmd.x, 50, "아래 씬은 멈춘 순간의 자기 카메라로 (화면 가운데)");
   assert.equal(card.x, 40, "올린 씬은 자기 카메라(0,0)로");
+});
+
+test("씬 겹치기: 멈춘 동안 뗀 키는 내린 뒤 released 가 나고, 누른 채 돌아온 키는 새로 눌린 게 아니다", () => {
+  const d = base();
+  d.scenes!.play.systems = [{ use: "edges" }, ...d.scenes!.play.systems!];
+  const types = (s: State) => s.events.map((e) => e.type);
+  let s = run(d, createState(d, 1), [["win"], ["win", "pause"]]); // win 을 누른 채 멈춘다
+  assert.equal(s.scene, "pause");
+  s = run(d, s, [["quit"], ["quit", "pause"]]); // 멈춘 동안 win 을 떼고 quit 를 누른 채 내린다
+  assert.equal(s.scene, "play");
+  s = run(d, s, [["quit", "pause"]]);
+  assert.deepEqual(types(s), ["up_win"], "win 은 뗀 것으로, 누른 채 돌아온 quit·pause 는 새로 눌린 게 아니다");
+  assert.equal(s.scene, "play");
+  s = run(d, s, [[]]);
+  assert.deepEqual(types(s).sort(), ["up_pause", "up_quit"]);
+});
+
+test("씬 겹치기: 승패가 난 틱의 올리기는 버린다 (승패가 사라지지 않는다)", () => {
+  const d = base();
+  d.scenes!.play.systems = [{ use: "pushLose", with: { scene: "pause" } }];
+  d.scenes!.play.onLose = "end";
+  const s = step(d, systems, createState(d, 1), []);
+  assert.equal(s.scene, "end");
+  assert.deepEqual(s.below, []);
 });

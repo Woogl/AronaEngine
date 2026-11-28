@@ -304,6 +304,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   followCamera(def, state, state.sceneTick === 0); // 화면이 이번 틱 결과를 따라간다 (다음 틱의 화면 밖 판정·포인터가 이 값을 쓴다). 씬 첫 틱은 바로 맞춘다 (시스템이 그 틱에 옮긴 시작 위치에)
   const sc = baseDef.scenes?.[state.scene];
   const status = state.status as Status; // 시스템이 바꿨을 수 있음
+  if (status !== "playing" && next?.kind !== "goto") next = undefined; // 승패가 난 틱의 올리기·내리기는 버린다 (승패가 먼저다)
   // 승패에 따른 씬 전환은 맨 아래 씬(올린 씬이 없을 때)에서만 본다
   if (!state.below.length && status === "won" && sc?.onWin) next ??= { kind: "goto", scene: sc.onWin };
   if (!state.below.length && status === "lost" && sc?.onLose) next ??= { kind: "goto", scene: sc.onLose };
@@ -317,7 +318,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     state.events = [...events, { tick: state.tick - 1, type: "scene" }];
   } else if (next?.kind === "push") {
     const events = state.events;
-    state.below.push({ scene: state.scene, sceneTick: state.sceneTick, camera: state.camera, ecs: state.ecs, touching: state.touching });
+    state.below.push({ scene: state.scene, sceneTick: state.sceneTick, camera: state.camera, ecs: state.ecs, touching: state.touching, held: state.held });
     enterScene(baseDef, state, next.scene);
     state.events = events;
   } else if (next?.kind === "pop") {
@@ -326,6 +327,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     state.sceneTick = b.sceneTick;
     state.camera = { ...b.camera };
     state.touching = cloneTouching(b.touching);
+    state.held = [...new Set([...b.held, ...state.held])].sort(); // 멈춘 동안 뗀 키는 다음 틱에 released 가 나고, 누른 채 돌아온 키는 새로 눌린 게 아니다
     state.ecs = cloneStore(b.ecs); // 멈춘 씬은 이전 State 들과 함께 쓰던 것이라, 다음 틱이 고치기 전에 복사한다
   }
   return state;

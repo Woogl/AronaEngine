@@ -108,6 +108,7 @@ export interface SceneBelow {
   camera: Camera;
   ecs: EcsStore;
   touching: Record<string, number[]>;
+  held: string[]; // 멈추는 틱에 눌려 있던 액션. 이어 갈 때 멈춘 동안 뗀 키가 released 로 나게 한다 (점프를 누른 채 멈췄다 떼고 돌아오면 뗀 것으로)
 }
 
 export interface SystemRef {
@@ -356,8 +357,8 @@ export interface SpawnOverrides {
 
 export interface Ctx {
   def: GameDef;
-  /** 이번 판의 전역 데이터 (State 의 tick·scene·sceneTick·vars·status·events 등, 순수 데이터라 스냅샷·리플레이·해시 그대로). ecs 저장소는 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만 */
-  game: Omit<State, "ecs">;
+  /** 이번 판의 전역 데이터 (State 의 tick·scene·sceneTick·vars·status·events 등, 순수 데이터라 스냅샷·리플레이·해시 그대로). ecs 저장소와 멈춘 씬(below)은 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만 */
+  game: Omit<State, "ecs" | "below">;
   input: ReadonlySet<string>; // 이번 틱에 눌려 있는 액션 이름 (누르고 있으면 매 틱)
   pressed: ReadonlySet<string>; // 이번 틱에 새로 눌린 액션 (지난 틱엔 안 눌림). 누르고 있어도 한 번 (한 칸 이동·메뉴 선택)
   released: ReadonlySet<string>; // 이번 틱에 뗀 액션 (지난 틱엔 눌림)
