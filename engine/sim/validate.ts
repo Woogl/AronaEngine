@@ -57,6 +57,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       continue;
     }
     need(!("frame" in sp), `sprites.${name}.frame: image 와 함께만 쓴다`);
+    need(!("smooth" in sp), `sprites.${name}.smooth: image 와 함께만 쓴다 (픽셀아트는 늘 선명하게, 벡터는 늘 매끈하게 그린다)`);
     if ("shapes" in sp) {
       need(!("pixels" in sp) && sp.size?.x > 0 && sp.size?.y > 0 && sp.shapes.length > 0, `sprites.${name}: 벡터 그림은 size(양수)+shapes(1개 이상), pixels 와 함께 못 씀`);
       sp.shapes.forEach((s, i) => {
