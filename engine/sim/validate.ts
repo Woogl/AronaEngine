@@ -293,7 +293,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const h of d.hud ?? []) {
       nd([h.text, h.repeat, h.bar].filter((x) => x !== undefined).length === 1, "hud: text·repeat·bar 중 하나만");
       for (const m of (h.text ?? "").matchAll(/\{(\w+)\}/g)) nd(m[1] in d.vars, `hud: 없는 변수 {${m[1]}}`);
-      if (h.bar) for (const k of [h.bar.value, h.bar.max]) nd(k in d.vars, `hud: bar 에 없는 변수 "${k}"`);
+      if (h.bar) {
+        for (const k of [h.bar.value, h.bar.max]) nd(k in d.vars, `hud: bar 에 없는 변수 "${k}"`);
+        nd(h.bar.w > 0 && h.bar.h > 0 && !h.icon, "hud: bar 는 w·h 가 양수이고 icon 을 쓰지 않는다");
+      }
       if (h.icon) nd(sprites.has(h.icon), `hud: 없는 스프라이트 icon "${h.icon}"`);
       if (h.repeat) nd(h.repeat in d.vars && h.icon, `hud: repeat 는 vars 변수와 icon 필요 ("${h.repeat}")`);
     }

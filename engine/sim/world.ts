@@ -102,8 +102,8 @@ function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowIni
       shape: p.shape ?? "rect",
       color: p.color ?? "#fff",
       sprite: p.sprite ?? null,
-      dw: p.drawSize?.x ?? null,
-      dh: p.drawSize?.y ?? null,
+      dw: p.drawSize ? (p.drawSize.x ?? size.x) : null, // 안 적은 축은 충돌 크기
+      dh: p.drawSize ? (p.drawSize.y ?? size.y) : null,
       facing: o.facing ?? p.facing ?? null,
       onGround: null,
       animStart: null,

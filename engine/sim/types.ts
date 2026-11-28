@@ -52,7 +52,7 @@ export interface PrefabDef {
   sprite?: string;
   drawSize?: Partial<Vec>;
   facing?: number;
-  /** 그리는 순서: 클수록 위에 그린다 (기본 0, 같으면 테이블 순서). 그리기 전용 (시뮬레이션·해시와 무관) */
+  /** 그리는 순서: 클수록 위에 그린다 (기본 0, 같으면 생성 순). 그리기 전용 (시뮬레이션·해시와 무관) */
   z?: number;
 }
 

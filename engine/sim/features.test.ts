@@ -471,3 +471,17 @@ test("검증: HUD 항목은 text·repeat·bar 중 하나, bar 의 변수는 vars
   assert.ok(errs.some((e) => e.includes("text·repeat·bar")), errs.join());
   assert.ok(errs.some((e) => e.includes('bar 에 없는 변수 "nope"')), errs.join());
 });
+
+test("입력: 누른 채 씬을 넘어오면 새 씬에서 새로 눌린 것이 아니다 (State.held 가 이어짐)", () => {
+  const d = base();
+  d.vars = { ...d.vars, pressed: 0, released: 0 };
+  d.scenes!.play.systems = [{ use: "edges" }];
+  let s = createState(d, 1);
+  for (let i = 0; i < 3; i++) s = step(d, systems, s, ["start", "right"]);
+  assert.equal(s.scene, "play");
+  for (let i = 0; i < 3; i++) s = step(d, systems, s, ["right"]);
+  assert.equal(s.vars.pressed, 0, "메뉴에서부터 누르고 있던 right");
+  s = step(d, systems, s, []);
+  s = step(d, systems, s, ["right"]);
+  assert.deepEqual([s.vars.pressed, s.vars.released], [1, 1]);
+});
