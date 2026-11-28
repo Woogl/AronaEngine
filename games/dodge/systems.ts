@@ -1,5 +1,5 @@
 // Dodge 전용 시스템: 게임 규칙(피격·점수·목숨)과 보석 자석. 수치는 game.json 의 with 파라미터.
-import { core } from "../../engine/sim/ecs.ts";
+import { core, numCol } from "../../engine/sim/ecs.ts";
 import { num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as spawner from "../../modules/spawner/index.ts";
@@ -7,7 +7,7 @@ import * as inputMove from "../../modules/input-move/index.ts";
 import * as followPointer from "../../modules/follow-pointer/index.ts";
 import * as hurt from "../../modules/hurt/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
-import { E, V } from "./components.gen.ts";
+import { C, E, F, V } from "./components.gen.ts";
 
 const magnet = system(
   { tag: ref("component"), target: ref("component"), radius: num(), strength: num() },
@@ -31,8 +31,8 @@ const magnet = system(
 
 /** 규칙: 운석에 맞으면(hurt 모듈이 낸 hurt, 무적은 모듈) 운석이 깨지고 목숨이 준다, 보석은 점수, 하트는 목숨 (a=플레이어 b=부딪힌 것) */
 const rules = system(
-  { hitLives: num(), gemScore: num(), heartLives: num() },
-  "hurt: 운석 삭제·lives-hitLives / pickup: 보석 삭제·score+gemScore / heal: 하트 삭제·lives+heartLives",
+  { hitLives: num(), gemScore: num(), heartLives: num(), gemPop: ref("prefab") },
+  "hurt: 운석 삭제·lives-hitLives / pickup: 보석 삭제·score+gemScore, 그 자리에 gemPop / heal: 하트 삭제·lives+heartLives",
   (ctx, p) => {
     const v = ctx.game.vars;
     for (const ev of ctx.events(E.hurt, E.pickup, E.heal)) {
@@ -41,6 +41,7 @@ const rules = system(
         ctx.destroy(ev.b);
         v[V.lives] -= p.hitLives;
       } else if (ev.type === E.pickup) {
+        ctx.spawn(p.gemPop, { at: ev.b });
         ctx.destroy(ev.b);
         v[V.score] += p.gemScore;
       } else if (ev.type === E.heal) {
@@ -50,6 +51,27 @@ const rules = system(
     }
   },
 );
+
+/** 운석이 구른다: spin.speed 도/초로 그림을 돌린다 (충돌 원은 그대로) */
+const spin = system({}, "spin 엔티티의 look.angle 을 spin.speed 도/초로 돌린다", (ctx) => {
+  for (const t of ctx.tables(C.spin, C.look)) {
+    const angle = numCol(t, F.look.angle), speed = numCol(t, F.spin.speed);
+    if (!angle || !speed) continue;
+    for (let r = 0; r < t.ids.length; r++) angle[r] = (angle[r] + speed[r] * ctx.dt) % 360;
+  }
+});
+
+/** 먹은 보석의 잔상: 커지면서 사라진다 (지우기는 lifespan) */
+const pop = system({}, "pop 엔티티가 pop.grow 배/초로 커지며 lifespan.ticks / pop.ticks 만큼 비친다", (ctx) => {
+  for (const t of ctx.tables(C.pop, C.look, C.lifespan)) {
+    const scale = numCol(t, F.look.scale), alpha = numCol(t, F.look.alpha), grow = numCol(t, F.pop.grow), ticks = numCol(t, F.pop.ticks), left = numCol(t, F.lifespan.ticks);
+    if (!scale || !alpha || !grow || !ticks || !left) continue;
+    for (let r = 0; r < t.ids.length; r++) {
+      scale[r] += grow[r] * ctx.dt;
+      alpha[r] = left[r] / ticks[r];
+    }
+  }
+});
 
 /** 버틴 시간 점수·최고 기록·승패 */
 const survival = system(
@@ -64,4 +86,4 @@ const survival = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...spawner.systems, ...inputMove.systems, ...followPointer.systems, ...hurt.systems, magnet, rules, survival };
+export const systems: SystemRegistry = { ...builtinSystems, ...spawner.systems, ...inputMove.systems, ...followPointer.systems, ...hurt.systems, magnet, rules, survival, spin, pop };

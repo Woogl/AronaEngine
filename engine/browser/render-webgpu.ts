@@ -19,6 +19,7 @@ struct Inst {
   @location(2) color: vec4f,  // 위 색 (rgba 0..1)
   @location(3) color2: vec4f, // 아래 색 (세로 그라데이션)
   @location(4) mode: vec2f,   // x: 0 단색, 1 텍스처, 2 원, 3 선 / y: 원 고리 굵기 (0 = 채움), 선 반폭 (px)
+  @location(5) turn: vec4f,   // x, y: 사각형을 가운데 기준으로 돌리는 cos, sin / z: 투명도 배수 / w: 1 이면 돌린 사각형 (가장자리를 부드럽게)
 };
 struct Out {
   @builtin(position) pos: vec4f,
@@ -30,16 +31,28 @@ struct Out {
   @location(5) @interpolate(flat) seg: vec4f, // 선: 끝점 x1, y1, x2, y2 (px) / 텍스처: 그림 칸 u0, v0, u1, v1
   @location(6) px: vec2f,
   @location(7) @interpolate(flat) param: f32,
+  @location(8) @interpolate(flat) half: vec2f, // 사각형 절반 크기 (px)
+  @location(9) @interpolate(flat) fade: vec2f, // x: 투명도 배수, y: 1 이면 가장자리를 부드럽게
 };
 
 @vertex fn vs(@builtin(vertex_index) vi: u32, i: Inst) -> Out {
   let corner = vec2f(f32(vi & 1u), f32((vi >> 1u) & 1u));
-  let px = i.rect.xy + corner * i.rect.zw;
+  var px = i.rect.xy + corner * i.rect.zw;
+  var local = (corner - 0.5) * i.rect.zw;
+  var at = corner;
+  if (i.turn.w > 0.5) {
+    // 돌린 사각형: 가장자리를 부드럽게 깎을 자리로 출력 1px 씩 넓히고 가운데 기준으로 돌린다 (uv 도 같이 늘려 그림 크기는 그대로)
+    local = (corner - 0.5) * (i.rect.zw + 2.0 / view.scale);
+    at = 0.5 + local / max(i.rect.zw, vec2f(0.000001));
+    px = i.rect.xy + i.rect.zw * 0.5 + vec2f(local.x * i.turn.x - local.y * i.turn.y, local.x * i.turn.y + local.y * i.turn.x);
+  }
   var o: Out;
   o.pos = vec4f(px.x / view.size.x * 2.0 - 1.0, 1.0 - px.y / view.size.y * 2.0, 0.0, 1.0);
-  o.uv = mix(i.uv.xy, i.uv.zw, corner);
+  o.uv = mix(i.uv.xy, i.uv.zw, at);
   o.color = mix(i.color, i.color2, corner.y);
-  o.local = (corner - 0.5) * i.rect.zw;
+  o.local = local;
+  o.half = i.rect.zw * 0.5;
+  o.fade = i.turn.zw;
   o.mode = i.mode.x;
   o.param = i.mode.y;
   o.radius = i.rect.z * 0.5;
@@ -49,29 +62,31 @@ struct Out {
 }
 
 @fragment fn fs(o: Out) -> @location(0) vec4f {
+  var col = o.color;
   if (o.mode > 2.5) {
     let pa = o.px - o.seg.xy;
     let ba = o.seg.zw - o.seg.xy;
     let h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.000001), 0.0, 1.0);
-    let a = clamp((o.param - length(pa - ba * h)) * view.scale + 0.5, 0.0, 1.0); // 선분까지 거리, 끝은 둥글게 (가장자리 출력 1px)
-    return vec4f(o.color.rgb, o.color.a * a);
-  }
-  if (o.mode > 1.5) {
+    col.a = col.a * clamp((o.param - length(pa - ba * h)) * view.scale + 0.5, 0.0, 1.0); // 선분까지 거리, 끝은 둥글게 (가장자리 출력 1px)
+  } else if (o.mode > 1.5) {
     let l = length(o.local);
     var a = clamp((o.radius - l) * view.scale + 0.5, 0.0, 1.0); // 원: 가장자리 출력 1px 부드럽게
     if (o.param > 0.0) {
       a = a * clamp((l - (o.radius - o.param)) * view.scale + 0.5, 0.0, 1.0); // 고리: 안쪽도 깎는다
     }
-    return vec4f(o.color.rgb, o.color.a * a);
-  }
-  if (o.mode > 0.5) {
+    col.a = col.a * a;
+  } else if (o.mode > 0.5) {
     // 그림 가장자리 픽셀에서 보간된 uv 가 칸 밖(아틀라스의 투명 여백)으로 넘지 않게 그림 칸 안쪽 반 텍셀로 묶는다.
     // 안 묶으면 출력 배율이 정수가 아닐 때 타일 경계에 여백(투명)이 찍혀 뒤 배경이 가는 선으로 보인다
     let half = 0.5 / vec2f(textureDimensions(atlas));
     let uv = clamp(o.uv, min(o.seg.xy, o.seg.zw) + half, max(o.seg.xy, o.seg.zw) - half);
-    return textureSampleLevel(atlas, samp, uv, 0.0);
+    col = textureSampleLevel(atlas, samp, uv, 0.0);
   }
-  return o.color;
+  if (o.fade.y > 0.5) {
+    let edge = clamp((o.half - abs(o.local)) * view.scale + 0.5, vec2f(0.0), vec2f(1.0)); // 돌린 사각형: 변까지 거리로 가장자리 출력 1px 을 부드럽게
+    col.a = col.a * edge.x * edge.y;
+  }
+  return vec4f(col.rgb, col.a * o.fade.x);
 }
 `;
 
@@ -79,7 +94,7 @@ struct Out {
 const BUF = { MAP_READ: 1, COPY_DST: 8, VERTEX: 32, UNIFORM: 64 };
 const TEX = { COPY_SRC: 1, COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
 
-const FLOATS = 18; // 인스턴스 하나: rect 4 + uv 4 + color 4 + color2 4 + mode 2
+const FLOATS = 22; // 인스턴스 하나: rect 4 + uv 4 + color 4 + color2 4 + mode 2 + turn 4
 
 /** CSS 색 → [r, g, b, a] (0..1). 16진수와 rgba(r, g, b, a) 는 직접, 그 밖은 2D 캔버스로 정규화  */
 const colorCache = new Map<string, [number, number, number, number]>();
@@ -174,7 +189,7 @@ export async function createWebGpuRenderer(
   device.pushErrorScope("validation");
   const module = device.createShaderModule({ code: SHADER });
   const attrs: GPUVertexAttribute[] = [0, 1, 2, 3].map((l) => ({ shaderLocation: l, offset: l * 16, format: "float32x4" as GPUVertexFormat }));
-  attrs.push({ shaderLocation: 4, offset: 64, format: "float32x2" });
+  attrs.push({ shaderLocation: 4, offset: 64, format: "float32x2" }, { shaderLocation: 5, offset: 72, format: "float32x4" });
   const pipeline = await device.createRenderPipelineAsync({
     layout: "auto",
     vertex: { module, entryPoint: "vs", buffers: [{ arrayStride: FLOATS * 4, stepMode: "instance", attributes: attrs }] },
@@ -269,7 +284,7 @@ export async function createWebGpuRenderer(
   const measureText = measurer(document.createElement("canvas").getContext("2d")!);
 
   // 인스턴스 하나를 쓴다. 명령마다 불리므로 배열을 새로 만들지 않게 값을 낱개로 받는다 (색만 parseColor 가 돌려준 배열 그대로)
-  const put = (n: number, x: number, y: number, w: number, h: number, u0: number, v0: number, u1: number, v1: number, c1: readonly number[], c2: readonly number[], mode: number, param: number) => {
+  const put = (n: number, x: number, y: number, w: number, h: number, u0: number, v0: number, u1: number, v1: number, c1: readonly number[], c2: readonly number[], mode: number, param: number, alpha = 1, angle = 0) => {
     if ((n + 1) * FLOATS > instances.length) {
       const bigger = new Float32Array(instances.length * 2);
       bigger.set(instances);
@@ -282,6 +297,9 @@ export async function createWebGpuRenderer(
     a[o + 12] = c2[0], a[o + 13] = c2[1], a[o + 14] = c2[2], a[o + 15] = c2[3];
     a[o + 16] = mode;
     a[o + 17] = param;
+    // 돌리기: 각도는 도 (시계 방향). 여기는 렌더러라 Math.cos 를 쓴다 (화면에만 쓰이고 상태·해시와 무관)
+    const rad = (angle * Math.PI) / 180;
+    a[o + 18] = angle ? Math.cos(rad) : 1, a[o + 19] = angle ? Math.sin(rad) : 0, a[o + 20] = alpha, a[o + 21] = angle ? 1 : 0;
   };
 
   return {
@@ -349,7 +367,11 @@ export async function createWebGpuRenderer(
         gx0 = gy0 = Infinity;
         gx1 = gy1 = -Infinity;
       };
-      const overlapsText = (x: number, y: number, w: number, h: number) => x < gx1 && x + w > gx0 && y < gy1 && y + h > gy0;
+      // angle: 돌린 사각형은 가운데에서 대각선 절반보다 넉넉한 (w + h) / 2 만큼을 차지하는 것으로 본다
+      const overlapsText = (x: number, y: number, w: number, h: number, angle = 0) => {
+        const mx = angle ? h / 2 : 0, my = angle ? w / 2 : 0;
+        return x - mx < gx1 && x + w + mx > gx0 && y - my < gy1 && y + h + my > gy0;
+      };
       for (const c of frame.cmds) {
         if (c.k === "ripple") {
           if (ripples.length < MAX_RIPPLES * 4) ripples.push(c.x, c.y, c.r, c.strength);
@@ -366,30 +388,29 @@ export async function createWebGpuRenderer(
           continue;
         }
         if (c.k === "rect") {
-          if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
+          if (group.length && overlapsText(c.x, c.y, c.w, c.h, c.angle)) flushText();
           const col = parseColor(c.color);
-          const a = c.alpha === undefined ? col : [col[0], col[1], col[2], col[3] * c.alpha];
           mark(bind);
-          put(n++, c.x, c.y, c.w, c.h, 0, 0, 0, 0, a, a, 0, 0);
+          put(n++, c.x, c.y, c.w, c.h, 0, 0, 0, 0, col, col, 0, 0, c.alpha, c.angle);
         } else if (c.k === "circle") {
           const d = c.r * 2;
           if (group.length && overlapsText(c.x - c.r, c.y - c.r, d, d)) flushText();
           const col = parseColor(c.color);
           mark(bind);
-          put(n++, c.x - c.r, c.y - c.r, d, d, 0, 0, 0, 0, col, col, 2, c.ring ?? 0);
+          put(n++, c.x - c.r, c.y - c.r, d, d, 0, 0, 0, 0, col, col, 2, c.ring ?? 0, c.alpha);
         } else if (c.k === "line") {
           const hw = c.width / 2 + 1; // 끝점 상자 + 반폭 + 1px 여백
           const x = Math.min(c.x, c.x2) - hw, y = Math.min(c.y, c.y2) - hw, w = Math.abs(c.x2 - c.x) + hw * 2, h = Math.abs(c.y2 - c.y) + hw * 2;
           if (group.length && overlapsText(x, y, w, h)) flushText();
           const col = parseColor(c.color);
           mark(bind);
-          put(n++, x, y, w, h, c.x, c.y, c.x2, c.y2, col, col, 3, c.width / 2);
+          put(n++, x, y, w, h, c.x, c.y, c.x2, c.y2, col, col, 3, c.width / 2, c.alpha);
         } else if (c.k === "sprite") {
-          if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
+          if (group.length && overlapsText(c.x, c.y, c.w, c.h, c.angle)) flushText();
           const [ax, ay, w, h] = atlas.rects.get(c.sprite)!;
           const u0 = ax / atlas.W, u1 = (ax + w) / atlas.W, v0 = ay / atlas.H, v1 = (ay + h) / atlas.H;
           mark(bind);
-          put(n++, c.x, c.y, c.w, c.h, c.flip ? u1 : u0, v0, c.flip ? u0 : u1, v1, none, none, 1, 0);
+          put(n++, c.x, c.y, c.w, c.h, c.flip ? u1 : u0, v0, c.flip ? u0 : u1, v1, none, none, 1, 0, c.alpha, c.angle);
         } else {
           if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
           const k = c.colors.length - 1;
