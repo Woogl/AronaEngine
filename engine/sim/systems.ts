@@ -3,9 +3,9 @@
 // 저장소는 아키타입 테이블 + 열 배열(ecs.ts). 시스템은 ctx.tables(컴포넌트) 의 열을 행 번호로 순회한다:
 //   for (const t of ctx.tables("player")) { const c = core(t); for (let r = 0; r < t.ids.length; r++) c.x[r] += c.vx[r] * ctx.dt; }
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
-import { arr, bool, either, emits, num, oneOf, opt, ref, system, systemDoc } from "./params.ts";
+import { arr, bool, either, emits, num, oneOf, opt, ref, system, systemDoc, tags } from "./params.ts";
 import { cameraAt, viewSize } from "./camera.ts";
-import { BUILTIN_COMPONENTS } from "./components.ts";
+import { BUILTIN_COMPONENTS, splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
 import { overlappingTiles, tileAt } from "./tilemap.ts";
@@ -22,10 +22,9 @@ export function overlaps(a: CoreCols, i: number, b: CoreCols, j: number) {
 }
 
 export const builtinSystems: SystemRegistry = {
-  move: system({ tag: opt(ref("component")), exceptTag: opt(ref("component")) }, "엔티티 pos += vel*dt (타일 충돌 없음)", (ctx, p) => {
+  move: system({ tag: opt(tags()) }, "엔티티 pos += vel*dt (타일 충돌 없음). tag 가 없으면 모든 엔티티. moveAndCollide 가 움직이는 엔티티는 고르지 않는다 (검증기가 막는다)", (ctx, p) => {
     const dt = ctx.dt;
     for (const t of p.tag ? ctx.tables(p.tag) : ctx.tables()) {
-      if (p.exceptTag && t.components.includes(p.exceptTag)) continue;
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) {
         c.x[r] += c.vx[r] * dt;
@@ -34,7 +33,7 @@ export const builtinSystems: SystemRegistry = {
     }
   }),
 
-  clampToWorld: system({ tag: ref("component") }, "tag 컴포넌트 엔티티를 월드 안에 가둠", (ctx, p) => {
+  clampToWorld: system({ tag: tags() }, "tag 컴포넌트 엔티티를 월드 안에 가둠", (ctx, p) => {
     const { width, height } = ctx.def.world;
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
@@ -46,7 +45,7 @@ export const builtinSystems: SystemRegistry = {
   }),
 
   despawnOutside: system(
-    { tag: ref("component"), margin: opt(num(), 32), bounds: opt(oneOf(["world", "view"]), "world"), event: opt(emits()) },
+    { tag: tags(), margin: opt(num(), 32), bounds: opt(oneOf(["world", "view"]), "world"), event: opt(emits()) },
     "월드 밖(bounds: view 면 카메라 화면 밖)으로 margin 넘게 나간 엔티티 제거 (+이벤트). view 는 camera 목표 위치 기준, 가로는 돌아설 때를 위해 lookahead 의 두 배만큼 넓게 (그 밖의 늦음은 margin 으로)",
     (ctx, p) => {
     const m = p.margin;
@@ -87,7 +86,7 @@ export const builtinSystems: SystemRegistry = {
     },
   ),
 
-  gravity: system({ tag: ref("component"), g: num(), maxFall: opt(num()) }, "아래로 가속 (px/s²)", (ctx, p) => {
+  gravity: system({ tag: tags(), g: num(), maxFall: opt(num()) }, "아래로 가속 (px/s²)", (ctx, p) => {
     const max = p.maxFall ?? Infinity;
     const dv = p.g * ctx.dt;
     for (const t of ctx.tables(p.tag)) {
@@ -97,8 +96,8 @@ export const builtinSystems: SystemRegistry = {
   }),
 
   moveAndCollide: system(
-    { tag: ref("component"), hazardEvent: opt(emits()), fallEvent: opt(emits()), landEvent: opt(emits()) },
-    "solid 타일과 충돌하며 이동, onGround 갱신. hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, 세게 착지하면 landEvent. 이 태그는 move 에서 exceptTag 로 빼야 함",
+    { tag: tags(), hazardEvent: opt(emits()), fallEvent: opt(emits()), landEvent: opt(emits()) },
+    "solid 타일과 충돌하며 이동, onGround 갱신. hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, 세게 착지하면 landEvent. 같은 엔티티를 move 로도 움직이면 검증기가 거부한다",
     (ctx, p) => {
       const def = ctx.def;
       const ts = def.tilemap?.tileSize ?? 1;
@@ -142,7 +141,7 @@ export const builtinSystems: SystemRegistry = {
   ),
 
   animate: system(
-    { tag: ref("component"), idle: ref("picture"), run: opt(ref("picture")), jump: opt(ref("picture")), fall: opt(ref("picture")), minSpeed: opt(num(), 1) },
+    { tag: tags(), idle: ref("picture"), run: opt(ref("picture")), jump: opt(ref("picture")), fall: opt(ref("picture")), minSpeed: opt(num(), 1) },
     "움직임에 따라 sprite 를 애니메이션/스프라이트 이름으로 바꿈, facing 갱신(좌우 반전). 이동 시스템 뒤에 둔다",
     (ctx, p) => {
       const min = p.minSpeed;
@@ -210,19 +209,21 @@ export const builtinSystems: SystemRegistry = {
   ),
 
   countdown: system(
-    { tag: ref("component"), field: ref("numberField"), destroyAtZero: opt(bool()), event: opt(emits()) },
-    "매 틱 field(컴포넌트.필드) 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거",
+    { field: either(ref("numberField"), arr(ref("numberField"))), tag: opt(tags()), destroyAtZero: opt(bool()), event: opt(emits()) },
+    "그 컴포넌트를 가진 모든 엔티티의 field(컴포넌트.필드, 여럿이면 배열) 를 매 틱 1씩 줄임 (깜빡임·수명·버프 시간). 0 이 되면 event / 제거. tag 는 같은 필드를 엔티티마다 다르게 끝낼 때만 (예: 보스만 event), 겹치게 두 번 줄이지 않는다",
     (ctx, p) => {
-      for (const t of ctx.tables(p.tag)) {
-        const col = numCol(t, p.field);
-        if (!col) continue;
-        for (let r = 0; r < t.ids.length; r++) {
-          const v = col[r];
-          if (v <= 0) continue;
-          col[r] = v - 1;
-          if (v - 1 === 0) {
-            if (p.event) ctx.emit(p.event, t.ids[r]);
-            if (p.destroyAtZero) ctx.destroy(t.ids[r]);
+      for (const field of typeof p.field === "string" ? [p.field] : p.field) {
+        for (const t of p.tag ? ctx.tables(splitField(field)[0], p.tag) : ctx.tables(splitField(field)[0])) {
+          const col = numCol(t, field);
+          if (!col) continue;
+          for (let r = 0; r < t.ids.length; r++) {
+            const v = col[r];
+            if (v <= 0) continue;
+            col[r] = v - 1;
+            if (v - 1 === 0) {
+              if (p.event) ctx.emit(p.event, t.ids[r]);
+              if (p.destroyAtZero && ctx.alive(t.ids[r])) ctx.destroy(t.ids[r]);
+            }
           }
         }
       }

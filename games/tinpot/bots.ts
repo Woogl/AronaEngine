@@ -15,7 +15,8 @@ export const idle: Policy = (s) => (onMenu(s) ? ["jump"] : []);
 
 /** game.json 의 조작·중력 수치 */
 function physics(def: GameDef) {
-  const mine = (use: string) => def.systems.find((x) => x.use === use && x.with?.tag === C.player)?.with ?? {};
+  const targets = (tag: unknown) => tag === C.player || (Array.isArray(tag) && tag.includes(C.player));
+  const mine = (use: string) => def.systems.find((x) => x.use === use && targets(x.with?.tag))?.with ?? {};
   const grav = mine("gravity");
   return { speed: Number(mine("inputMove").speed), jump: Number(mine("jump").jump), g: Number(grav.g), maxFall: Number(grav.maxFall) };
 }

@@ -1,7 +1,7 @@
 // 기능 모듈 shoot: 엔티티가 발사체를 버튼이나 일정 주기로 단일·부채꼴·고리·나선 모양으로 쏜다.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
-import { arr, emits, num, oneOf, opt, ref, str, system } from "../../engine/sim/params.ts";
+import { arr, emits, num, oneOf, opt, ref, str, system, tags } from "../../engine/sim/params.ts";
 import type { ComponentDecl, Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 
 /** 이 모듈 전용 컴포넌트: 버튼 사격의 마지막 발사 틱 (조립이 이 시스템을 쓰는 게임에 넣는다) */
@@ -20,7 +20,7 @@ function firstPos(ctx: Ctx, component: string): { x: number; y: number } | undef
 
 const shoot = system(
   {
-    tag: ref("component"),
+    tag: tags(),
     shot: ref("prefab"),
     speed: num(),
     every: num(),

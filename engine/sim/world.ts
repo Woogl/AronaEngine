@@ -9,6 +9,9 @@ import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, Sy
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
 
+/** 테이블이 컴포넌트를 가졌는가 (배열이면 그중 하나라도) */
+const hasAny = (t: Table, c: string | readonly string[]) => (typeof c === "string" ? t.components.includes(c) : c.some((x) => t.components.includes(x)));
+
 /** 씬이 적용된 유효 게임 정의. 시스템·렌더러·봇은 항상 이것을 본다. scenes 가 없으면 def 그대로 */
 export function sceneDef(def: GameDef, scene: string): GameDef {
   const sc = def.scenes?.[scene];
@@ -223,8 +226,8 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       const src = at ? { x: core(at.t).x[at.row], y: core(at.t).y[at.row] } : p;
       state.events.push(src ? { tick: state.tick, type, a, b, x: Math.round(src.x), y: Math.round(src.y) } : { tick: state.tick, type, a, b });
     },
-    rows: (...comps) => rowsById(store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => t.components.includes(c)))),
-    tables: (...comps) => store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => t.components.includes(c))),
+    rows: (...comps) => rowsById(store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => hasAny(t, c)))),
+    tables: (...comps) => store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => hasAny(t, c))),
     locate,
     get,
     alive,

@@ -73,14 +73,13 @@
     {"use":"move"},
     {"use":"clampToWorld","with":{"tag":"player"}},
     {"use":"despawnOutside","with":{"tag":"hazard","margin":64}},
-    {"use":"despawnOutside","with":{"tag":"gem"}},
-    {"use":"despawnOutside","with":{"tag":"heart"}},
+    {"use":"despawnOutside","with":{"tag":["gem","heart"]}},
     {"use":"overlap","with":{"a":"player","b":"hazard","event":"hit"}},
     {"use":"overlap","with":{"a":"player","b":"gem","event":"pickup"}},
     {"use":"overlap","with":{"a":"player","b":"heart","event":"heal"}},
     {"use":"hurt","with":{"on":"hit","invulnTicks":90,"event":"hurt"}},
     {"use":"rules","with":{"hitLives":1,"gemScore":10,"heartLives":1}},
-    {"use":"countdown","with":{"tag":"player","field":"blink.ticks"}},
+    {"use":"countdown","with":{"field":"blink.ticks"}},
     {"use":"survival","with":{"every":30,"points":1,"winScore":500}}
   ],
   "particles": {
