@@ -289,7 +289,7 @@ test("이벤트: emit 은 a 엔티티 위치를 기록 (파티클용)", () => {
     components: { hero: {}, coin: {} },
     prefabs: { hero: { components: { hero: {} } }, coin: { components: { coin: {} } } },
     initial: [{ prefab: "hero", pos: { x: 20, y: 30 } }, { prefab: "coin", pos: { x: 20, y: 30 } }],
-    systems: [{ use: "collide", with: { a: "hero", b: "coin", event: "got" } }],
+    systems: [{ use: "overlap", with: { a: "hero", b: "coin", event: "got" } }],
   };
   const s = step(d, systems, createState(d, 1), []);
   assert.deepEqual(

@@ -14,7 +14,7 @@ const { bots, def, systems } = game;
 const B = baseline("barrage"); // 기준치는 baseline.json (바꾸면 CI 가 사람 확인을 요구)
 const MIN_PEAK = B.num("minPeakBullets");
 const MAX = 60 * 180; // 3분
-const BLINK = Number(def.systems.find((x) => x.use === "hurt")?.with?.blinkTicks); // 피격 뒤 무적 틱
+const BLINK = Number(def.systems.find((x) => x.use === "hurt")?.with?.invulnTicks); // 피격 뒤 무적 틱
 /** 화면의 적 탄 수 (엔티티 객체를 만들지 않고 테이블 길이만 센다) */
 const bulletCount = (s: State) => s.ecs.tables.reduce((n, t) => n + (t.components.includes(C.bullet) ? t.ids.length : 0), 0);
 

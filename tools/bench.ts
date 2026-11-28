@@ -34,8 +34,8 @@ export function benchDef(n: number): GameDef {
     initial,
     systems: [
       { use: "move" },
-      { use: "collide", with: { a: "player", b: "bullet", event: "hit" } },
-      { use: "collide", with: { a: "enemy", b: "bullet", event: "hit" } },
+      { use: "overlap", with: { a: "player", b: "bullet", event: "hit" } },
+      { use: "overlap", with: { a: "enemy", b: "bullet", event: "hit" } },
       { use: "countHits" },
     ],
   };

@@ -118,9 +118,9 @@
     {"use":"clampToWorld","with":{"tag":"player"}},
     {"use":"despawnOutside","with":{"tag":"bullet","margin":16}},
     {"use":"despawnOutside","with":{"tag":"shot","margin":16}},
-    {"use":"collide","with":{"a":"shot","b":"boss","event":"strike"}},
-    {"use":"collide","with":{"a":"player","b":"bullet","event":"hit","skipIf":"blink.ticks"}},
-    {"use":"hurt","with":{"on":"hit","blinkTicks":120,"event":"hurt"}},
+    {"use":"overlap","with":{"a":"shot","b":"boss","event":"strike"}},
+    {"use":"overlap","with":{"a":"player","b":"bullet","event":"hit"}},
+    {"use":"hurt","with":{"on":"hit","invulnTicks":120,"event":"hurt"}},
     {"use":"rules","with":{"strikeDamage":1,"strikeScore":10,"hitLives":1,"winDamage":400}},
     {"use":"bossPhase","with":{"tag":"boss","var":"damage","phase2":120,"phase3":260}},
     {"use":"countdown","with":{"tag":"player","field":"blink.ticks"}}
