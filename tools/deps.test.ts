@@ -50,6 +50,6 @@ test("엔진 우회 호출을 잡는다 (주석·문자열·속성 이름은 무
 
 test("엔진마다 결과가 다른 Math 함수와 ** 를 잡는다 (sqrt·floor·상수·주석은 괜찮다)", () => {
   const hit = (src: string) => NONDET_MATH.exec(codeOnly(src))?.[1];
-  for (const s of ["Math.sin(a)", "Math.cos(a)", "Math.atan2(y, x)", "Math.exp(x)", "Math.pow(2, x)", "Math.hypot(x, y)", "Math . log(x)", "x ** 2", "x **= 2"]) assert.ok(hit(s), s);
+  for (const s of ["Math.sin(a)", "Math.cos(a)", "Math.atan2(y, x)", "Math.exp(x)", "Math.pow(2, x)", "Math.hypot(x, y)", "Math . log(x)", "Math?.sin(a)", "x ** 2", "x **= 2"]) assert.ok(hit(s), s);
   assert.equal(hit('// Math.sin\nconst s = "Math.cos"; Math.sqrt(x * x); Math.floor(Math.PI * Math.SQRT1_2); Math.round(x); o.sin(1); /** x ** 2 */'), undefined);
 });
