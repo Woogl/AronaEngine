@@ -632,3 +632,21 @@ test("입력: 누른 채 씬을 넘어오면 새 씬에서 새로 눌린 것이 
   s = step(d, systems, s, ["right"]);
   assert.deepEqual([s.vars.pressed, s.vars.released], [1, 1]);
 });
+
+test("faceVelocity: 날아가는 쪽으로 look.angle (look 이 없으면 붙임), facing 1 로 좌우 반전 없이, 멈추면 그대로", () => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.components = { shot: {} };
+  d.prefabs = { s: { components: { shot: {} } } };
+  d.initial = [
+    { prefab: "s", pos: { x: 50, y: 50 }, vel: { x: -100, y: 0 } },
+    { prefab: "s", pos: { x: 50, y: 50 }, vel: { x: -70, y: -70 }, facing: -1 },
+    { prefab: "s", pos: { x: 50, y: 50 } },
+  ];
+  d.systems = [{ use: "faceVelocity", with: { tag: "shot" } }];
+  assert.deepEqual(validateDef(d, systems), []);
+  let s = createState(d, 1);
+  for (let i = 0; i < 2; i++) s = step(d, systems, s, []);
+  assert.deepEqual(entities(s).map((e) => [e.components.look?.angle, e.facing]), [[180, 1], [-135, 1], [undefined, undefined]]);
+});
