@@ -119,12 +119,12 @@ await page.screenshot({ path: `dist/${game}-smoke.png` });
 // 인스펙터: 켜면 패널이 뜨고 상태가 보인다 (스크린샷 뒤에 켜서 위 스크린샷은 그대로)
 checks.inspector = await page.evaluate(async () => {
   window.__engine.inspect(true);
-  window.__engine.step(1, []);
   await new Promise((r) => setTimeout(r, 250));
   const text = document.querySelector("#ruon-inspector")?.textContent ?? "";
   return text.includes("인스펙터") && text.includes("엔티티");
 });
 await page.screenshot({ path: `dist/${game}-inspect.png` });
+checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false), !document.querySelector("#ruon-inspector")));
 console.log(JSON.stringify({ ...r, checks, errors }));
 } finally {
   await browser.close();
