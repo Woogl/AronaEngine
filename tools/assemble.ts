@@ -80,12 +80,12 @@ export function componentsSource(def: Record<string, unknown>): string {
   for (const [name, fields] of Object.entries(own)) all[name] = Object.keys(fields ?? {});
   const names = Object.keys(all).sort();
   const lines = [
-    "// 생성물 (npm run assemble, 커밋 안 함): 이 게임의 컴포넌트 이름(C)과 필드 경로(F). 문자열 대신 쓰면 오타가 타입 오류가 된다.",
+    "// 생성물 (npm run assemble, 커밋 안 함): 이 게임의 컴포넌트 이름(C)과 필드 경로(F). 문자열 대신 쓰면 오타가 타입 오류가 된다. 키는 이름이 규칙에 어긋나도 깨지지 않게 따옴표로 쓴다.",
     "export const C = {",
-    ...names.map((n) => `  ${n}: ${JSON.stringify(n)},`),
+    ...names.map((n) => `  ${JSON.stringify(n)}: ${JSON.stringify(n)},`),
     "} as const;",
     "export const F = {",
-    ...names.map((n) => `  ${n}: {${all[n].length ? ` ${all[n].map((f) => `${f}: ${JSON.stringify(`${n}.${f}`)}`).join(", ")} ` : ""}},`),
+    ...names.map((n) => `  ${JSON.stringify(n)}: {${all[n].length ? ` ${all[n].map((f) => `${JSON.stringify(f)}: ${JSON.stringify(`${n}.${f}`)}`).join(", ")} ` : ""}},`),
     "} as const;",
     "",
   ];
