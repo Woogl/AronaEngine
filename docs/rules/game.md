@@ -26,7 +26,7 @@ games/<id>/
 2. `game.json` 수정 → `npm run sim -- <id>` 가 정의 오류를 먼저 알려준다.
 3. `bots.ts` 에 게임을 플레이하는 봇 작성.
 4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이·썸네일 공통 계약) 한 줄과 그 게임만의 동작 계약을 작성.
-5. 기본 데이터 `title`·`description`·`thumbnail` 은 필수다 (게임 목록 카드와 링크 미리보기 og:image). `thumbnail` 은 보통 자동 캡처: `{}` 면 idle 이 아닌 마지막 봇이 시드 1 로 3초 플레이한 화면, `{ "bot", "seed", "seconds" }` 로 조정. `npm run thumbs` 후 `dist/thumbs/<id>.png` 를 직접 열어 확인한다.
+5. 기본 데이터 `title`·`description` 은 필수다 (게임 목록 카드와 링크 미리보기). 썸네일(og:image)은 `thumbnail` 을 안 쓰면 **게임 첫 화면**이고, 배포 때마다 현재 게임에서 다시 찍는다. 사용자가 원할 때만 `{ "bot", "seed", "seconds" }`(봇 플레이 화면, 기본 idle 이 아닌 마지막 봇·시드 1·3초) 나 `{ "image": "thumbnail.png" }` 로 바꾼다. `npm run thumbs` 후 `dist/thumbs/<id>.png` 를 직접 열어 확인한다.
 
 ## 레시피
 - **게임에 컴포넌트:** game.json `components` 에 `{ 필드: 기본값 }` → 프리팹 `components` 에 붙임 → 시스템 `tag`·`"이름.필드"` 로 사용 → `npm run sim -- <id>` (검증기가 오타를 잡는다).

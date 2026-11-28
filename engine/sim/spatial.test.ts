@@ -23,7 +23,6 @@ test("공간 해시: 충돌 이벤트가 모든 쌍 비교와 같은 쌍·같은
     id: "t",
     title: "t",
     description: "t",
-    thumbnail: {},
     tickRate: 60,
     world: { width: 400, height: 300, background: "#000" },
     actions: {},
@@ -56,7 +55,7 @@ test("공간 해시: 납작한 원·아주 큰 a·유한하지 않은 위치나 
     for (let i = 0; i < 300; i++) initial.push({ prefab: "b", pos: { x: h(i, 3) * 400, y: h(i, 4) * 300 } });
     if (bExtra) initial.push({ prefab: "bx", pos: { x: 100, y: 100 } });
     return {
-      id: "t", title: "t", description: "t", thumbnail: {}, tickRate: 60,
+      id: "t", title: "t", description: "t", tickRate: 60,
       world: { width: 400, height: 300, background: "#000" }, actions: {}, vars: {},
       components: { a: {}, b: {} },
       prefabs: {

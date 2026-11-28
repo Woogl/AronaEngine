@@ -3,7 +3,6 @@
   "id": "breakout",
   "title": "벽돌깨기",
   "description": "패들로 공을 튕겨 벽돌을 모두 깨는 벽돌깨기. 패들 가장자리에 맞히면 공이 비스듬히 튄다.",
-  "thumbnail": {"seconds":10},
   "tickRate": 60,
   "world": {"width":480,"height":640,"background":"#021a24"},
   "actions": {

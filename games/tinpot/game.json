@@ -3,7 +3,6 @@
   "id": "tinpot",
   "title": "Tinpot Commando",
   "description": "사막 고철장을 달리며 쏘고 뛰는 런앤건. 볼트봇과 포탑을 쓸어버리고(머리를 밟아도 된다) 끝에서 기다리는 보행 전차 기어헐크의 탄막을 뛰어넘어 부숴라. 헤비 상자는 3갈래 연사, 구급상자는 목숨 +1.",
-  "thumbnail": {"bot":"commando","seconds":7},
   "tickRate": 60,
   "world": {"width":3520,"height":320,"background":"#2d1b3d"},
   "view": {"width":480,"height":320},

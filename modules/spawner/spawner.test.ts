@@ -14,7 +14,6 @@ const raw = (spawners: Record<string, unknown>[]): GameDef => ({
   id: "t",
   title: "t",
   description: "t",
-  thumbnail: {},
   tickRate: 10,
   world: { width: 200, height: 100, background: "#000" },
   actions: {},

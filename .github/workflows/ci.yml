@@ -1,14 +1,20 @@
+# 검사 + 배포 한 곳: main 에 들어오면 검사를 통과한 바로 그 dist(게임·썸네일)를 GitHub Pages 에 배포한다
+#   (저장소 공개 + Settings > Pages > Source: GitHub Actions 필요). 배포가 따로 빌드하면 설치 단계가 어긋나 배포만 깨진다.
 name: CI
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled] # 라벨을 붙이거나 떼면 기준 변경 확인을 다시 돈다
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read # main 에서 배포 주소(SITE_URL) 읽기
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,7 +51,12 @@ jobs:
         run: |
           npm run sim -- dodge --bot greedy --seeds 1-20 | tail -1
           npm run sim -- platformer --bot jumper --seeds 1-5 | tail -1
+      - id: pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v5
       - run: npm run build
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }} # og:image·og:url 절대 주소 (PR 에서는 비어 상대 주소)
       - run: npx playwright install --with-deps chromium firefox
       - name: 브라우저 스모크 테스트
         run: for g in $(ls dist/*.html | xargs -n1 basename | sed 's/\.html$//' | grep -v '^index$'); do npm run smoke -- "$g"; done
@@ -57,3 +68,26 @@ jobs:
           path: |
             dist/*-smoke.png
             dist/thumbs/*.png
+      - name: 배포할 dist (스모크 스크린샷 제외)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: rm -f dist/*.png
+      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

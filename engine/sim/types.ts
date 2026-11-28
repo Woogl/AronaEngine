@@ -163,7 +163,7 @@ export interface MusicDef {
   voices: { wave: SoundDef["wave"]; notes: string; volume?: number }[]; // notes: "C4 E4 G4 - _ ..." (- 쉼표, _ 앞 음 늘이기)
 }
 
-/** image 가 있으면 그 파일, 없으면 bot 이 seed 로 seconds 초 플레이한 화면을 캡처 (기본: idle 이 아닌 마지막 봇, 시드 1, 3초) */
+/** image 면 그 파일, bot·seed·seconds 중 하나라도 쓰면 bot 이 seed 로 seconds 초 플레이한 화면을 캡처 (기본: idle 이 아닌 마지막 봇, 시드 1, 3초) */
 export interface ThumbnailDef {
   image?: "thumbnail.png";
   bot?: string;
@@ -176,8 +176,8 @@ export interface GameDef {
   id: string;
   title: string;
   description: string;
-  /** 게임 목록·링크 미리보기용 썸네일. 직접 이미지(games/<id>/thumbnail.png) 또는 봇 플레이 자동 캡처 */
-  thumbnail: ThumbnailDef;
+  /** 게임 목록·링크 미리보기용 썸네일. 없으면 게임 첫 화면을 찍는다. 직접 이미지(games/<id>/thumbnail.png) 또는 봇 플레이 캡처로 바꾼다 */
+  thumbnail?: ThumbnailDef;
   tickRate: number;
   world: { width: number; height: number; background: string };
   actions: Record<string, ActionDef>; // 액션 이름 → 키보드/게임패드/마우스

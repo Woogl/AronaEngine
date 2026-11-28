@@ -11,7 +11,6 @@ const def = (systems: GameDef["systems"]): GameDef => ({
   id: "t",
   title: "t",
   description: "t",
-  thumbnail: {},
   tickRate: 10,
   world: { width: 100, height: 100, background: "#000" },
   actions: {},

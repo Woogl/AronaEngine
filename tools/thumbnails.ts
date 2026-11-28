@@ -1,49 +1,66 @@
 // 게임 썸네일 생성 + 브라우저 결정론 확인: dist/thumbs/<id>.png (`npm run build` 다음에 `npm run thumbs`).
-//   게임마다 봇이 플레이한 입력(thumbnailPlan)을 Chromium(WebGPU 로 그림)과 Firefox(시뮬레이션만)에서 재생해,
+//   썸네일: game.json thumbnail 이 없으면 게임 첫 화면, { bot, seed, seconds } 면 봇 플레이 화면을 Chromium(WebGPU) 캔버스에서 찍고,
+//   { image } 면 games/<id>/thumbnail.png 를 복사한다.
+//   결정론: 썸네일 계획 + 봇마다 긴 플레이(replayPlans)를 Chromium(그리며)·Firefox(시뮬레이션만)에서 재생해,
 //   끝 해시가 헤드리스(Node)와 셋 다 같은지 본다. 하나라도 다르면 실패.
-//   game.json thumbnail.image 가 있으면 games/<id>/thumbnail.png 를 복사하고, 없으면 Chromium 캔버스를 찍는다.
 // 처음 한 번: npx playwright install chromium firefox
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
-import { thumbnailPlan } from "../engine/sim/thumbnail.ts";
+import { replayPlans, thumbnailPlan, type ThumbnailPlan } from "../engine/sim/thumbnail.ts";
 import type { GameModule } from "../engine/test/contract.ts";
 import type { Browser } from "playwright";
-import { launchBrowser, openReplay } from "./browser-replay.ts";
+import { launchBrowser, openReplay, type Replay } from "./browser-replay.ts";
 
 const games = process.argv[2] ? [process.argv[2]] : readdirSync("games").filter((g) => existsSync(`games/${g}/game.json`));
 if (!process.argv[2]) rmSync("dist/thumbs", { recursive: true, force: true }); // 지운/이름 바꾼 게임의 옛 썸네일 제거
 mkdirSync("dist/thumbs", { recursive: true });
 const browser = await launchBrowser();
 let firefox: Browser | undefined;
+
+/** 계획을 브라우저에서 재생해 해시를 비교한다. 결과 문자열이 없으면 통과. shoot 은 페이지를 닫기 전에 부른다 */
+async function check(b: Browser, name: string, id: string, plan: ThumbnailPlan, shoot?: (r: Replay) => Promise<void>): Promise<string | undefined> {
+  const r = await openReplay(b, id, plan.seed);
+  await r.play(plan.inputs);
+  const hash = await r.hash();
+  await shoot?.(r);
+  await r.page.close();
+  if (hash !== plan.hash) return `${name} 해시 ${hash} ≠ Node ${plan.hash}`;
+  if (r.errors.length) return `${name}: ${r.errors.join(" ")}`;
+}
+
 // 실패해도 브라우저를 반드시 닫는다 (남은 브라우저가 CPU·메모리·소리를 쓰지 않게)
 let failed = false;
 try {
-firefox = await launchBrowser("firefox");
-for (const id of games) {
-  const out = `dist/thumbs/${id}.png`;
-  const game = (await import(`../games/${id}/index.ts`)) as GameModule;
-  if (!existsSync(`dist/${id}.html`)) throw new Error(`dist/${id}.html 없음: 먼저 npm run build`);
-  const plan = thumbnailPlan(game.def, game.systems, game.bots);
-  const replay = await openReplay(browser, id, plan.seed);
-  await replay.play(plan.inputs);
-  const hash = await replay.hash();
-  if (game.def.thumbnail.image) copyFileSync(`games/${id}/${game.def.thumbnail.image}`, out);
-  else {
-    await replay.page.waitForTimeout(100); // 리눅스 readback 출력은 비동기라 한 장만 찍는 썸네일은 여유를 더 둔다
-    await replay.page.locator("canvas").screenshot({ path: out });
+  firefox = await launchBrowser("firefox");
+  for (const id of games) {
+    const out = `dist/thumbs/${id}.png`;
+    const game = (await import(`../games/${id}/index.ts`)) as GameModule;
+    if (!existsSync(`dist/${id}.html`)) throw new Error(`dist/${id}.html 없음: 먼저 npm run build`);
+    const problems: string[] = [];
+    const image = game.def.thumbnail?.image;
+    let from: string;
+    if (image) {
+      copyFileSync(`games/${id}/${image}`, out);
+      from = `games/${id}/${image} 복사`;
+    } else {
+      const plan = thumbnailPlan(game.def, game.systems, game.bots);
+      from = plan.bot ? `봇 ${plan.bot} 시드 ${plan.seed} ${plan.inputs.length}틱` : "첫 화면";
+      const shoot = async (r: Replay) => {
+        await r.page.waitForTimeout(100); // 리눅스 readback 출력은 비동기라 한 장만 찍는 썸네일은 여유를 더 둔다
+        await r.page.locator("canvas").screenshot({ path: out });
+      };
+      problems.push(...[await check(browser, "Chromium", id, plan, shoot), await check(firefox, "Firefox", id, plan)].filter((p) => p !== undefined).map((p) => `썸네일 ${p}`));
+    }
+    const plans = replayPlans(game.def, game.systems, game.bots);
+    for (const plan of plans) {
+      for (const [name, b] of [["Chromium", browser], ["Firefox", firefox]] as const) {
+        const p = await check(b, name, id, plan);
+        if (p) problems.push(`봇 ${plan.bot}: ${p}`);
+      }
+    }
+    failed ||= problems.length > 0;
+    const bots = plans.map((p) => `${p.bot} ${p.inputs.length}틱`).join(", ");
+    console.log(`${out} (${from}; 해시 Node·Chromium·Firefox ${problems.length ? `실패: ${problems.join(" / ")}` : "일치"}: 시드 1 ${bots})`);
   }
-  const errors = replay.errors;
-  await replay.page.close();
-  const ff = await openReplay(firefox, id, plan.seed);
-  await ff.play(plan.inputs);
-  const ffHash = await ff.hash();
-  errors.push(...ff.errors.map((e) => `Firefox: ${e}`));
-  await ff.page.close();
-  const ok = hash === plan.hash && ffHash === plan.hash && errors.length === 0;
-  failed ||= !ok;
-  const from = game.def.thumbnail.image ? `games/${id}/${game.def.thumbnail.image} 복사, ` : "";
-  const result = ok ? `해시 ${plan.hash} = Node·Chromium·Firefox` : `실패: Node ${plan.hash} · Chromium ${hash} · Firefox ${ffHash} ${errors.join(" ")}`;
-  console.log(`${out} (${from}봇 ${plan.bot}, 시드 ${plan.seed}, ${plan.inputs.length}틱, ${result})`);
-}
 } finally {
   await Promise.allSettled([browser.close(), firefox?.close()]);
 }

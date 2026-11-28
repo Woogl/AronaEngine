@@ -17,4 +17,4 @@
 - 예외 (사람 확인 후 머지): `baseline-change` 라벨이 필요한 PR (라벨은 사람만 붙인다), 방향을 바꾸는 변경 (원칙·큰 구조). ROADMAP 은 작업에 필요하면 AI 가 고치고 PR 과 알림에 무엇을 바꿨는지 적는다. 사람에게 확인을 요청할 때는 **어떤 규칙 때문인지**와 그 규칙에 걸린 변경을 함께 적는다.
 
 ## 배포
-main 에 머지되면 `.github/workflows/pages.yml` 이 모든 게임을 GitHub Pages 로 배포한다 (`/` = 게임 목록, `/<game>.html`).
+main 에 머지되면 CI(`.github/workflows/ci.yml`)가 검사를 통과한 바로 그 빌드(게임·썸네일)를 `deploy` 작업으로 GitHub Pages 에 배포한다 (`/` = 게임 목록, `/<game>.html`). 배포가 따로 빌드하지 않으니 검사와 배포가 어긋나지 않는다.

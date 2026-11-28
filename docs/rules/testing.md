@@ -10,7 +10,7 @@ npm run sim -- <game> --seeds 1-20   # 봇 플레이 통계 (--bot <이름>, 없
 npm run build              # dist/<game>.html 단일 파일
 npm run smoke -- <game>                           # 실제 브라우저에서 실행 + 스크린샷 (dist/<game>-smoke.png)
 npm run bench              # 엔티티 수별 헤드리스 한 틱 시간 (목표: 10,000 개 16ms 안)
-npm run thumbs             # 게임 썸네일 dist/thumbs/<id>.png + 모든 게임 봇 플레이 해시가 Node = Chromium = Firefox 인지 확인
+npm run thumbs             # 게임 썸네일 dist/thumbs/<id>.png + 모든 게임·모든 봇 플레이 해시가 Node = Chromium = Firefox 인지 확인
 npm run layout             # games/<id>/ 폴더 구조 검사
 npm run docs:size          # 에이전트 문서 크기 예산·AGENTS.md 길이 상한·목차 링크 검사
 npm run lint               # any·억제 주석·테스트 건너뛰기 금지

@@ -3,7 +3,6 @@
   "id": "pollen-run",
   "title": "Pollen Run",
   "description": "Pollen Run: 꽃밭을 날아다니며 꽃가루를 모아 벌집으로 나르는 꿀벌. 순찰하는 말벌과 벌집에서 날아오는 침을 피해 꿀 12병을 채우면 승리. 꽃가루는 3개까지 들 수 있고, 쏘이면 들고 있던 꽃가루를 잃는다.",
-  "thumbnail": {"bot":"forager","seconds":6},
   "tickRate": 60,
   "world": {"width":960,"height":544,"background":"#5ea653"},
   "actions": {

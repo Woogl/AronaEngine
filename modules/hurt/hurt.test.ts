@@ -13,7 +13,6 @@ const raw = (knockback?: number): GameDef => ({
   id: "g",
   title: "g",
   description: "g",
-  thumbnail: {},
   tickRate: 60,
   world: { width: 400, height: 200, background: "#000" },
   actions: {},

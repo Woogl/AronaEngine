@@ -16,7 +16,6 @@ const world = (uses: SystemRef[], targetX = 300): GameDef =>
       id: "g",
       title: "g",
       description: "g",
-      thumbnail: {},
       tickRate: 60,
       world: { width: 800, height: 400, background: "#000" },
       actions: { fire: { keys: [] }, up: { keys: [] } },
