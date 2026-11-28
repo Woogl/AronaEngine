@@ -72,7 +72,7 @@ import { systems } from "./systems.ts";
 
 boot(def as GameDef, systems);
 `,
-    "systems.ts": `// ${title} 시스템 목록: 빌트인 + 쓰는 기능 모듈. 게임 전용 시스템은 여기에 system(...) 으로 더한다.
+    "systems.ts": `// ${title.replace(/\s+/g, " ")} 시스템 목록: 빌트인 + 쓰는 기능 모듈. 게임 전용 시스템은 여기에 system(...) 으로 더한다.
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as controlVelocity from "../../modules/control-velocity/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
