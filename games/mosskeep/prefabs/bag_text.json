@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"bag_text":{},"label":{"text":"","size":20,"color":"#e6ccb2","wrap":true}},
+  "collider": {"w":460,"h":90},
+  "color": "#0000",
+  "z": 30
+}
