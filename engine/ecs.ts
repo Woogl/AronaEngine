@@ -44,21 +44,21 @@ export interface SystemTable {
 }
 
 export interface CoreCols {
-  prefab: Column<string>;
-  x: Column<number>;
-  y: Column<number>;
-  vx: Column<number>;
-  vy: Column<number>;
-  w: Column<number>; // 충돌 크기 (rect: 너비/높이, circle: w = 지름)
-  h: Column<number>;
-  shape: Column<"rect" | "circle">;
-  color: Column<string>;
-  sprite: Column<string | null>;
-  dw: Column<number | null>; // 그림 크기 (없으면 w/h)
-  dh: Column<number | null>;
-  facing: Column<number | null>;
-  onGround: Column<boolean | null>;
-  animStart: Column<number | null>;
+  readonly prefab: Column<string>;
+  readonly x: Column<number>;
+  readonly y: Column<number>;
+  readonly vx: Column<number>;
+  readonly vy: Column<number>;
+  readonly w: Column<number>; // 충돌 크기 (rect: 너비/높이, circle: w = 지름)
+  readonly h: Column<number>;
+  readonly shape: Column<"rect" | "circle">;
+  readonly color: Column<string>;
+  readonly sprite: Column<string | null>;
+  readonly dw: Column<number | null>; // 그림 크기 (없으면 w/h)
+  readonly dh: Column<number | null>;
+  readonly facing: Column<number | null>;
+  readonly onGround: Column<boolean | null>;
+  readonly animStart: Column<number | null>;
 }
 export const CORE_COLS: readonly (keyof CoreCols)[] = ["prefab", "x", "y", "vx", "vy", "w", "h", "shape", "color", "sprite", "dw", "dh", "facing", "onGround", "animStart"];
 

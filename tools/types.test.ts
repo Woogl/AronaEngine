@@ -31,7 +31,12 @@ test("명령 버퍼 강제: 열 값 쓰기는 되고, 행·테이블 구조를 �
   for (const bad of [
     `ctx.tables("a")[0].ids.push(1);`,
     `core(ctx.tables("a")[0]).x.push(1);`,
+    `core(ctx.tables("a")[0]).x = [];`,
     `ctx.tables("a")[0].cols.x.length = 0;`,
     `(ctx.state.ecs.tables).length = 0;`,
-  ]) assert.ok(typeErrors(bad).length > 0, `막혀야 한다: ${bad}`);
+  ]) {
+    const errs = typeErrors(bad);
+    // 엉뚱한 오류(경로 등)가 아니라 "없는 속성"·"읽기 전용" 오류여야 한다
+    assert.ok(errs.length > 0 && errs.every((e) => /TS2339|TS2540/.test(e)), `막혀야 한다: ${bad}\n${errs.join("\n")}`);
+  }
 });
