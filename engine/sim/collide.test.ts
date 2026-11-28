@@ -173,7 +173,7 @@ test("발판: 천장 아래로 올라가는 발판은 탄 엔티티를 천장 �
 // platform 타일: 발판 엔티티와 같은 규칙 (위에서만 밟힌다)
 const oneWay = (rows: string[], at: { x: number; y: number }, vel = { x: 0, y: 0 }) =>
   world(rows, {
-    tilemap: { tileSize: TS, legend: { "#": { solid: true }, "-": { platform: true } }, rows },
+    tilemap: { tileSize: TS, legend: { "#": { solid: true }, "-": { platform: true }, "/": { slope: "up" } }, rows },
     prefabs: { ...world(rows).prefabs, hero: { components: { hero: {} }, size: { x: 20, y: 28 }, vel } },
     initial: [{ prefab: "hero", pos: at }],
     systems: physics,
@@ -216,4 +216,68 @@ test("검증: platform 은 solid·slope·prefab 과 함께 쓰지 않는다", ()
   const ok = world(HILL);
   ok.tilemap!.legend["-"] = { platform: true };
   assert.deepEqual(validateDef(ok, builtinSystems), []);
+});
+
+// 터널링: 한 틱 이동이 타일·몸보다 길어도 뚫지 않는다
+test("터널링: 아주 빠르게 떨어져도 한 칸 두께 바닥·platform 타일을 뚫지 않는다", () => {
+  for (const floor of ["#", "-"]) {
+    const rows = ["........", "........", "........", "........", floor.repeat(8), "........", "........", "........"];
+    const def = oneWay(rows, { x: 100, y: 4 * TS - 24 }, { x: 0, y: 6000 }); // 바닥 10px 위에서 한 틱 100px: 바닥(32px)+몸(28px)보다 길다
+    const seen = walk(def, 0, 10);
+    for (const [i, e] of seen.entries()) assert.ok(bottom(e) <= 4 * TS + 0.01, `${floor} 틱 ${i}: 바닥 아래로 빠지지 않는다 (발 ${bottom(e)})`);
+    assert.equal(bottom(seen[seen.length - 1]), 4 * TS, `${floor}: 바닥 윗면에 섰다`);
+    assert.equal(seen[seen.length - 1].onGround, true);
+  }
+});
+
+test("터널링: 아주 빠르게 옆으로 달려도 한 칸 두께 벽을 뚫지 않는다", () => {
+  for (const vx of [6000, -6000]) {
+    const def = oneWay(["........", "....#...", "....#...", "########"], { x: vx > 0 ? 48 : 7 * TS - 16, y: 3 * TS - 14 });
+    const seen = walk(def, vx, 10);
+    for (const [i, e] of seen.entries()) assert.ok(vx > 0 ? e.pos.x + 10 <= 4 * TS + 0.01 : e.pos.x - 10 >= 5 * TS - 0.01, `vx ${vx} 틱 ${i}: 벽 앞에 멈춘다 (x ${e.pos.x})`);
+  }
+});
+
+test("터널링: 아주 빠르게 떨어져도 경사를 뚫지 않고 표면에 내려앉는다", () => {
+  const def = oneWay(["........", "........", "........", "........", "..../...", "########"], { x: 4 * TS + 16, y: 20 }, { x: 0, y: 6000 });
+  const last = walk(def, 0, 10).at(-1)!;
+  assert.equal(last.onGround, true);
+  assert.ok(Math.abs(bottom(last) - (5 * TS - 16)) < 0.01, `경사 표면 위 (발 ${bottom(last)})`);
+});
+
+// overlap: 원·사각 정확 판정과 빠른 총알
+const hits = (prefabs: GameDef["prefabs"], initial: GameDef["initial"], ticks = 1) => {
+  const def = world(["........"], { world: { width: 2000, height: 2000, background: "#000" }, tilemap: undefined, components: { shot: {}, foe: {} }, prefabs, initial, systems: [{ use: "move" }, { use: "overlap", with: { a: "shot", b: "foe", event: "hit" } }] });
+  let s = createState(def, 1);
+  let n = 0;
+  for (let i = 0; i < ticks; i++) (s = step(def, builtinSystems, s, [])), (n += s.events.filter((e) => e.type === "hit").length);
+  return n;
+};
+
+test("overlap: 빠른 총알이 한 틱에 얇은 적을 건너뛰지 않는다", () => {
+  const prefabs = {
+    shot: { components: { shot: {} }, shape: "circle" as const, size: { x: 4, y: 4 }, vel: { x: 1800, y: 0 } }, // 한 틱 30px
+    foe: { components: { foe: {} }, size: { x: 4, y: 40 } },
+  };
+  // 총알이 적 바로 앞(왼쪽 20px)에서 출발: 다음 틱 끝에는 적 오른쪽 10px 에 있다
+  assert.equal(hits(prefabs, [{ prefab: "shot", pos: { x: 80, y: 100 } }, { prefab: "foe", pos: { x: 100, y: 100 } }], 3), 1, "지나가며 한 번 맞는다");
+  // 비껴가는 총알은 맞지 않는다
+  assert.equal(hits(prefabs, [{ prefab: "shot", pos: { x: 80, y: 125 } }, { prefab: "foe", pos: { x: 100, y: 100 } }], 3), 0, "비껴가면 안 맞는다");
+});
+
+test("overlap: 원과 사각형은 모서리 근처에서 정확히 판정한다", () => {
+  const prefabs = {
+    shot: { components: { shot: {} }, shape: "circle" as const, size: { x: 20, y: 20 } }, // 반지름 10
+    foe: { components: { foe: {} }, size: { x: 40, y: 40 } }, // 모서리 (120, 120)
+  };
+  const at = (x: number, y: number) => hits(prefabs, [{ prefab: "shot", pos: { x, y } }, { prefab: "foe", pos: { x: 100, y: 100 } }]);
+  assert.equal(at(128, 128), 0, "모서리에서 대각선 11.3px: AABB 로는 겹치지만 원은 닿지 않는다");
+  assert.equal(at(127, 127), 1, "모서리에서 대각선 9.9px: 닿는다");
+  assert.equal(at(129, 100), 1, "변 바로 옆 9px: 닿는다");
+  assert.equal(at(131, 100), 0, "변에서 11px: 안 닿는다");
+  assert.equal(at(100, 100), 1, "원 중심이 사각형 안");
+  // 순서를 바꿔도 같다 (a 가 사각, b 가 원)
+  const swapped = { shot: { components: { shot: {} }, size: { x: 40, y: 40 } }, foe: { components: { foe: {} }, shape: "circle" as const, size: { x: 20, y: 20 } } };
+  assert.equal(hits(swapped, [{ prefab: "shot", pos: { x: 100, y: 100 } }, { prefab: "foe", pos: { x: 128, y: 128 } }]), 0);
+  assert.equal(hits(swapped, [{ prefab: "shot", pos: { x: 100, y: 100 } }, { prefab: "foe", pos: { x: 127, y: 127 } }]), 1);
 });
