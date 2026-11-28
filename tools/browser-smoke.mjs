@@ -8,8 +8,10 @@ const game = process.argv[2] ?? "dodge";
 // 렌더러는 WebGPU 하나다. CI(리눅스)는 Playwright Chromium 의 소프트웨어 WebGPU(SwiftShader), Windows 는 설치된 Edge 로 돈다
 // (Playwright 기본 headless 브라우저는 Windows 에서 WebGPU 장치를 만들지 못한다). RUON_BROWSER=chrome 등으로 바꿀 수 있다
 const channel = process.env.RUON_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
+// 리눅스(CI) 헤드리스의 소프트웨어 GPU 는 WebGPU 캔버스 출력에서 장치를 잃는다 → 그리기는 WebGPU, 출력만 픽셀 읽기로
+const present = process.env.RUON_PRESENT ?? (process.platform === "linux" ? "&present=readback" : "");
 const extraArgs = (process.env.RUON_BROWSER_ARGS ?? "").split(" ").filter(Boolean);
-const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu", ...extraArgs], headless: !process.env.RUON_HEADED, ...(channel ? { channel } : {}) });
+const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu", ...extraArgs], ...(channel ? { channel } : {}) });
 // 실패해도 브라우저를 반드시 닫는다 (남은 브라우저가 CPU·메모리·소리를 쓰지 않게)
 const errors = [];
 const checks = {};
@@ -29,7 +31,7 @@ await page.addInitScript(() => {
     },
   ];
 });
-await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42");
+await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42" + present);
 await page.waitForFunction(() => window.__engine && window.__engine.renderer() !== "pending");
 {
   const kind = await page.evaluate(() => window.__engine.renderer());

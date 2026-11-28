@@ -53,8 +53,8 @@ struct Out {
 `;
 
 // WebGPU 사용 플래그 (사양의 값. TS 표준 타입에 상수가 없어 여기 둔다)
-const BUF = { COPY_DST: 8, VERTEX: 32, UNIFORM: 64 };
-const TEX = { COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
+const BUF = { MAP_READ: 1, COPY_DST: 8, VERTEX: 32, UNIFORM: 64 };
+const TEX = { COPY_SRC: 1, COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
 
 const FLOATS = 17; // 인스턴스 하나: rect 4 + uv 4 + color 4 + color2 4 + mode 1
 
@@ -115,13 +115,17 @@ function buildAtlas(sprites: SpriteDef[]) {
   return { W: aw, H: ah, data, rects };
 }
 
-export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: SpriteDef[], onLost?: (reason: string) => void) {
+/**
+ * present: "canvas" = WebGPU 캔버스에 바로 출력 (기본). "readback" = WebGPU 로 텍스처에 그린 뒤 픽셀을 읽어 2D 캔버스에 옮긴다.
+ * readback 은 캔버스 출력이 안 되는 소프트웨어 GPU 환경(CI 의 헤드리스 브라우저)용이다. 그리기는 똑같이 WebGPU 가 한다.
+ */
+export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: SpriteDef[], onLost?: (reason: string) => void, present: "canvas" | "readback" = "canvas") {
   const gpu = navigator.gpu;
   if (!gpu) return null;
   const adapter = await gpu.requestAdapter();
   if (!adapter) return null;
   const device = await adapter.requestDevice();
-  const format = gpu.getPreferredCanvasFormat();
+  const format: GPUTextureFormat = present === "readback" ? "rgba8unorm" : gpu.getPreferredCanvasFormat();
   // 실패할 수 있는 준비(셰이더·파이프라인)를 캔버스를 잡기 전에 끝낸다
   device.pushErrorScope("validation");
   const module = device.createShaderModule({ code: SHADER });
@@ -139,12 +143,19 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
   });
   const err = await device.popErrorScope();
   if (err) throw new Error(`WebGPU 파이프라인 오류: ${err.message}`);
-  const ctx = canvas.getContext("webgpu") as GPUCanvasContext | null;
-  if (!ctx) {
+  // 출력: WebGPU 캔버스, 또는 (readback) 텍스처 → 버퍼 → 2D 캔버스
+  const ctx = present === "canvas" ? (canvas.getContext("webgpu") as GPUCanvasContext | null) : null;
+  const ctx2d = present === "readback" ? canvas.getContext("2d") : null;
+  if (present === "canvas" ? !ctx : !ctx2d) {
     device.destroy();
-    throw new Error("캔버스에서 WebGPU 컨텍스트를 얻지 못했다");
+    throw new Error(`캔버스에서 ${present === "canvas" ? "WebGPU" : "2D"} 컨텍스트를 얻지 못했다`);
   }
-  ctx.configure({ device, format, alphaMode: "opaque" });
+  ctx?.configure({ device, format, alphaMode: "opaque" });
+  const rowBytes = Math.ceil((canvas.width * 4) / 256) * 256; // copyTextureToBuffer 는 줄 길이가 256 의 배수여야 한다
+  const target =
+    present === "readback" ? device.createTexture({ size: [canvas.width, canvas.height], format, usage: TEX.RENDER_ATTACHMENT | TEX.COPY_SRC }) : null;
+  const readBuf = target ? device.createBuffer({ size: rowBytes * canvas.height, usage: BUF.MAP_READ | BUF.COPY_DST }) : null;
+  let reading = false; // 읽는 중이면 다음 프레임은 건너뛴다
   device.addEventListener("uncapturederror", (e) => console.error("WebGPU 오류:", (e as GPUUncapturedErrorEvent).error.message));
   let lost = false;
   void device.lost.then((info) => {
@@ -217,7 +228,7 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
     adapter, // 어댑터를 붙잡아 둔다 (일부 구현에서 참조가 사라지면 장치를 잃는다)
     measure: measureText,
     draw(frame: Frame) {
-      if (lost) return;
+      if (lost || reading) return;
       // 새 스프라이트(다른 씬 정의 등)가 나오면 아틀라스를 다시 만든다
       const missing = new Set<SpriteDef>();
       for (const c of frame.cmds) if (c.k === "sprite" && !atlas.rects.has(c.sprite)) missing.add(c.sprite);
@@ -307,7 +318,7 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
       if (n) device.queue.writeBuffer(vbuf, 0, instances, 0, n * FLOATS);
       const enc = device.createCommandEncoder();
       const pass = enc.beginRenderPass({
-        colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+        colorAttachments: [{ view: (target ?? ctx!.getCurrentTexture()).createView(), loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
       });
       pass.setPipeline(pipeline);
       pass.setVertexBuffer(0, vbuf);
@@ -316,7 +327,19 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
         pass.draw(4, b.count, 0, b.start);
       }
       pass.end();
+      if (target && readBuf) enc.copyTextureToBuffer({ texture: target }, { buffer: readBuf, bytesPerRow: rowBytes }, [canvas.width, canvas.height]);
       device.queue.submit([enc.finish()]);
+      if (target && readBuf && ctx2d) {
+        reading = true;
+        void readBuf.mapAsync(1 /* GPUMapMode.READ */).then(() => {
+          const src = new Uint8Array(readBuf.getMappedRange());
+          const img = ctx2d.createImageData(canvas.width, canvas.height);
+          for (let y = 0; y < canvas.height; y++) img.data.set(src.subarray(y * rowBytes, y * rowBytes + canvas.width * 4), y * canvas.width * 4);
+          readBuf.unmap();
+          ctx2d.putImageData(img, 0, 0);
+          reading = false;
+        });
+      }
     },
   };
 }

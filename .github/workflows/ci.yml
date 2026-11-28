@@ -57,23 +57,3 @@ jobs:
           path: |
             dist/*-smoke.png
             dist/thumbs/*.png
-  gpu-debug: # (임시) CI 에서 WebGPU 장치를 잃는 원인 찾기
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: try configs
-        continue-on-error: true
-        run: |
-          for cfg in "headed|" "headed|--enable-unsafe-swiftshader" "headedchromium|" "headedchromium|--enable-unsafe-swiftshader --use-angle=swiftshader"; do
-            ch="${cfg%%|*}"; args="${cfg#*|}"
-            unset RUON_BROWSER; if [ "$ch" = "headedchromium" ]; then export RUON_BROWSER=chromium; fi
-            echo "=== $cfg"
-            RUON_HEADED=1 RUON_BROWSER_ARGS="$args" xvfb-run -a node tools/browser-smoke.mjs dodge 2>&1 | tail -4 | cut -c1-200
-          done

@@ -24,6 +24,8 @@ if (!process.argv[2]) rmSync("dist/thumbs", { recursive: true, force: true }); /
 mkdirSync("dist/thumbs", { recursive: true });
 // 렌더러는 WebGPU 하나: Windows 는 설치된 Edge, 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU (browser-smoke.mjs 와 같음)
 const channel = process.env.RUON_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
+// 리눅스(CI) 헤드리스의 소프트웨어 GPU 는 WebGPU 캔버스 출력에서 장치를 잃는다 → 출력만 픽셀 읽기로 (browser-smoke.mjs 와 같음)
+const present = process.env.RUON_PRESENT ?? (process.platform === "linux" ? "&present=readback" : "");
 const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"], ...(channel ? { channel } : {}) });
 // 실패해도 브라우저를 반드시 닫는다 (남은 브라우저가 CPU·메모리·소리를 쓰지 않게)
 let failed = false;
@@ -42,7 +44,7 @@ for (const id of games) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text())); // WebGPU 검증 오류는 콘솔에만 나온다
-  await page.goto("file://" + resolve(`dist/${id}.html`) + `?seed=${plan.seed}`);
+  await page.goto("file://" + resolve(`dist/${id}.html`) + `?seed=${plan.seed}` + present);
   await page.waitForFunction(() => !!(window as EngineWindow).__engine && (window as EngineWindow).__engine!.renderer() !== "pending");
   const hash = await page.evaluate(({ seed, inputs }) => {
     const e = (window as EngineWindow).__engine!;

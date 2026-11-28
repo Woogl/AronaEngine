@@ -14,7 +14,9 @@ export interface Renderer {
 /** WebGPU 렌더러를 만든다. 이 브라우저에서 쓸 수 없으면 이유와 함께 renderer: null */
 export async function createRenderer(canvas: HTMLCanvasElement, def: GameDef, onLost?: (reason: string) => void): Promise<{ renderer: Renderer } | { renderer: null; reason: string }> {
   try {
-    const r = await createWebGpuRenderer(canvas, Object.values(def.sprites ?? {}), onLost);
+    // ?present=readback: 캔버스 출력이 안 되는 소프트웨어 GPU(CI 헤드리스)용. 그리기는 똑같이 WebGPU
+    const present = new URLSearchParams(location.search).get("present") === "readback" ? "readback" : "canvas";
+    const r = await createWebGpuRenderer(canvas, Object.values(def.sprites ?? {}), onLost, present);
     return r ? { renderer: r } : { renderer: null, reason: navigator.gpu ? "WebGPU 어댑터를 얻지 못했다" : "이 브라우저에 WebGPU 가 없다" };
   } catch (e) {
     return { renderer: null, reason: `WebGPU 초기화 실패: ${String(e)}` };
