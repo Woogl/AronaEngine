@@ -83,6 +83,8 @@ export interface State {
   ecs: EcsStore;
   events: GameEvent[]; // 이번 틱에 발생한 이벤트
   held: string[]; // 지난 틱에 눌려 있던 액션 (이름 순). ctx.pressed·released 를 계산한다
+  /** 진입·이탈 이벤트를 쓰는 overlap 마다 지난 틱에 겹친 쌍 [a, b, a, b, …] (번호 순). 키는 "a>b>enterEvent>exitEvent". 씬에 들어가면 비운다 */
+  touching: Record<string, number[]>;
 }
 
 export interface SystemRef {

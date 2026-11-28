@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {},
+  "size": {"x":16,"y":32},
+  "drawSize": {"x":32,"y":64},
+  "sprite": "checkpoint_on",
+  "z": -1
+}

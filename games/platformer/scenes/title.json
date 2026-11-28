@@ -33,7 +33,7 @@
     {"prefab":"coin","pos":{"x":240,"y":200}},
     {"prefab":"coin","pos":{"x":280,"y":200}}
   ],
-  "vars": {"coins":0,"lives":3},
+  "vars": {"coins":0,"lives":3,"checkX":0,"checkY":0},
   "bgm": "title",
   "systems": [
     {"use":"patrol","with":{"tag":"enemy","speed":40}},

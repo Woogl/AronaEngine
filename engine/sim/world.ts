@@ -44,6 +44,7 @@ export function createState(def: GameDef, seed: number, saved: Record<string, nu
     ecs: { tables: [] },
     events: [],
     held: [],
+    touching: {},
   };
   for (const k of def.save?.vars ?? []) if (typeof saved[k] === "number") state.vars[k] = saved[k];
   enterScene(def, state, state.scene);
@@ -56,6 +57,7 @@ function enterScene(def: GameDef, state: State, scene: string) {
   state.sceneTick = 0;
   state.status = "playing";
   state.ecs = { tables: [] };
+  state.touching = {}; // 이전 씬 엔티티와의 겹침은 잊는다 (새 씬에서 다시 겹치면 진입)
   Object.assign(state.vars, def.scenes?.[scene]?.vars);
   for (const init of [...d.initial, ...tileSpawns(d)])
     spawnTree(d, prefabRow(d, init.prefab, { pos: init.pos, vel: init.vel, facing: init.facing }), (r) => {

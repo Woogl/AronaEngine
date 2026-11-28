@@ -261,6 +261,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
             nd(false, `systems[${n}]: 프리팹 ${pf} 를 move 와 moveAndCollide 가 둘 다 움직인다 (한 엔티티는 둘 중 하나로만)`);
         }
       });
+    // overlap 은 event·enterEvent·exitEvent 중 하나 이상
+    (d.systems ?? []).forEach((x, n) => {
+      if (x.use === "overlap") nd(["event", "enterEvent", "exitEvent"].some((k) => x.with?.[k] !== undefined), `systems[${n}]: overlap 에는 event·enterEvent·exitEvent 중 하나 이상이 필요`);
+    });
     // countdown 이 같은 필드를 두 번 줄이지 않게 (tag 로 나눈 것끼리만 같은 필드를 함께 쓸 수 있다)
     const counted = new Map<string, boolean>(); // 필드 → tag 없이 쓰였나
     (d.systems ?? []).forEach((x, n) => {

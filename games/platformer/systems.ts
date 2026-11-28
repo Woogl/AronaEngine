@@ -49,10 +49,42 @@ const rules = system(
   },
 );
 
+/** 체크포인트: 처음 닿으면(overlap enterEvent) 그 자리를 기억하고 켜진 깃발로 바꾼다. 다시 시작한 씬의 첫 틱에 플레이어를 그 자리에 세운다 */
+const checkpoint = system(
+  { lit: ref("prefab"), player: ref("component") },
+  "checkpoint 이벤트(b=깃발): checkX·checkY 에 깃발 가운데·바닥을 적고 그 자리에 lit 을 만들고 깃발 삭제 / 씬 첫 틱에 checkX>0 이면 player 를 그 자리에 세우고(발이 바닥에) 그 x 의 깃발을 lit 으로 바꾸고 화면을 바로 옮긴다. checkX 는 goal 때 stage 가, 새 판은 title 씬 vars 가 0 으로 되돌린다. overlap 뒤에 둔다",
+  (ctx, p) => {
+    const v = ctx.game.vars;
+    for (const { b } of ctx.events(E.checkpoint)) {
+      const flag = b === undefined ? undefined : ctx.get(b);
+      if (!flag || b === undefined) continue;
+      v[V.checkX] = flag.pos.x;
+      v[V.checkY] = flag.pos.y + flag.size.y / 2;
+      ctx.spawn(p.lit, { at: b });
+      ctx.destroy(b);
+    }
+    if (ctx.game.sceneTick !== 0 || !(v[V.checkX] > 0)) return;
+    for (const { t, row } of ctx.rows(C.checkpoint)) {
+      if (core(t).x[row] !== v[V.checkX]) continue;
+      ctx.spawn(p.lit, { at: t.ids[row] });
+      ctx.destroy(t.ids[row]);
+    }
+    for (const { t, row } of ctx.rows(p.player)) {
+      const c = core(t);
+      c.x[row] = v[V.checkX];
+      c.y[row] = v[V.checkY] - c.h[row] / 2;
+    }
+    // 처음부터 다시 따라가며 화면이 레벨을 가로질러 흐르지 않게, 플레이어 쪽에 바로 둔다 (위치 계산은 엔진 카메라와 같은 규칙: 가운데, 월드 안)
+    const view = ctx.def.view ?? ctx.def.world;
+    const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n));
+    ctx.game.camera = { x: clamp(v[V.checkX] - view.width / 2, ctx.def.world.width - view.width), y: clamp(v[V.checkY] - view.height / 2, ctx.def.world.height - view.height) };
+  },
+);
+
 /** 스테이지 진행: 목숨이 없으면(유령 연출이 끝난 뒤) 패배, 유령 연출이 끝나면(respawn) 다시 시작, 골이면 최고 기록·승리, 시간이 흐르고 다 되면 패배 */
 const stage = system(
   { ghost: ref("component"), timeEveryTicks: num(), timeStep: num() },
-  "lives<=0 이고 ghost 가 없으면 패배 / respawn: 지금 씬 다시 시작 / goal: best=max(best,coins)·승리 / timeEveryTicks 틱마다 time-timeStep, time<=0 이면 패배. 목숨 패배면 그 틱의 나머지는 하지 않고, 다시 시작·승리한 틱에는 시간 패배를 보지 않는다",
+  "lives<=0 이고 ghost 가 없으면 패배 / respawn: 지금 씬 다시 시작 / goal: best=max(best,coins)·checkX·checkY=0·승리 / timeEveryTicks 틱마다 time-timeStep, time<=0 이면 패배. 목숨 패배면 그 틱의 나머지는 하지 않고, 다시 시작·승리한 틱에는 시간 패배를 보지 않는다",
   (ctx, p) => {
     const v = ctx.game.vars;
     const has = (type: string) => ctx.events(type).length > 0;
@@ -62,6 +94,7 @@ const stage = system(
     if (restart) ctx.goto(ctx.game.scene);
     if (has(E.goal)) {
       v[V.best] = Math.max(v[V.best], v[V.coins]);
+      v[V.checkX] = v[V.checkY] = 0; // 다음 스테이지는 처음부터
       ctx.game.status = "won";
     }
     if (ctx.game.tick % p.timeEveryTicks === p.timeEveryTicks - 1) v[V.time] -= p.timeStep;
@@ -69,4 +102,4 @@ const stage = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...patrol.systems, ...stomp.systems, shuttle, rules, stage };
+export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...patrol.systems, ...stomp.systems, shuttle, rules, checkpoint, stage };
