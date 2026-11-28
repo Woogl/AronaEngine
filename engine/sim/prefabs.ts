@@ -6,6 +6,8 @@ export const MAX_EXTENDS_DEPTH = 2;
 
 /** 자식 깊이 한도 (부모 → 자식 → 손자 …) */
 export const MAX_CHILD_DEPTH = 16;
+/** 프리팹에 size 가 없을 때의 가로·세로 (px) */
+export const DEFAULT_SIZE = 16;
 
 /** extends 를 따라가며 합친 프리팹. 없는 이름이면 undefined. 순환이면 오류 (validateDef 가 먼저 잡는다) */
 export function resolvePrefab(def: GameDef, name: string, seen: string[] = []): PrefabDef | undefined {

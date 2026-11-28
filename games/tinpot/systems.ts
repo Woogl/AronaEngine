@@ -27,7 +27,7 @@ const bossPhase = system(
 /**
  * 규칙. strike(a=탄, b=적): 탄 삭제·피해 1 / stomp(b=적): 피해 stompDamage. 피해는 health.hp 를 줄이고 잠깐 깜빡이며, 보스면 bossDmg 도 쌓는다.
  * hp 가 0 이 되면 삭제·score 증가와 사망 연출: 볼트봇(walker)은 downEvent 와 함께 플레이어 반대쪽으로 쓰러지는 corpse,
- * 포탑은 killEvent·boom·turretWreck·scrap 파편, 보스는 killEvent·bossWreck(chainEvery 틱마다 bossBoom 연쇄 폭발, 적 탄 삭제)·bossScore.
+ * 포탑은 killEvent·boom·turretWreck·scrap 파편, 보스는 killEvent·bossWreck(chainEveryTicks 틱마다 bossBoom 연쇄 폭발, 적 탄 삭제)·bossScore.
  * bossdown(bossWreck 의 fuse 가 다 탐)이면 승리. 잔해(wreck)는 땅에 닿으면 멈추고, 사라지기 fadeTicks 전부터 깜빡인다.
  * hurt(hurt 모듈이 낸 것, 무적·넉백은 모듈): lives-1, 맞힌 것이 적 탄이면 삭제. lives 0 이면 패배 (보스 잔해가 타는 중이면 제외).
  * powerup: 상자 삭제·gun.power=heavyTicks / heal: 상자 삭제·lives+1 (maxLives 까지). best = max(best, score).
@@ -40,7 +40,7 @@ const rules = system(
     stompDamage: num(),
     killScore: num(),
     bossScore: num(),
-    hitBlink: num(),
+    hitBlinkTicks: num(),
     heavyTicks: num(),
     maxLives: num(),
     corpse: ref("prefab"),
@@ -51,7 +51,7 @@ const rules = system(
     scrapSpeed: num(),
     knockback: num(),
     fadeTicks: num(),
-    chainEvery: num(),
+    chainEveryTicks: num(),
     downEvent: emits(),
     chainEvent: emits(),
   },
@@ -67,7 +67,7 @@ const rules = system(
       const dealt = Math.min(d, hp[l.row]);
       hp[l.row] -= dealt;
       if (boss) v[V.bossDmg] += dealt;
-      if (hp[l.row] > 0) return void ctx.setField(id, F.blink.ticks, p.hitBlink);
+      if (hp[l.row] > 0) return void ctx.setField(id, F.blink.ticks, p.hitBlinkTicks);
       const c = core(l.t);
       // 플레이어 반대쪽으로 넘어간다 (잔해는 플레이어를 바라본다)
       const pl = ctx.rows(C.player)[0];
@@ -115,9 +115,9 @@ const rules = system(
       ctx.destroy(b);
       v[V.lives] = Math.min(p.maxLives, v[V.lives] + 1);
     }
-    // 보스 잔해: chainEvery 틱마다 몸 위 무작위 자리에서 폭발, 다 타면(bossdown) 승리
+    // 보스 잔해: chainEveryTicks 틱마다 몸 위 무작위 자리에서 폭발, 다 타면(bossdown) 승리
     for (const { t, row } of ctx.rows(C.bosswreck)) {
-      if (ctx.state.tick % p.chainEvery !== 0) continue;
+      if (ctx.state.tick % p.chainEveryTicks !== 0) continue;
       const c = core(t);
       ctx.spawn(p.bossBoom, { pos: { x: c.x[row] + ctx.rng.range(-c.w[row] / 2, c.w[row] / 2), y: c.y[row] + ctx.rng.range(-c.h[row] / 2, c.h[row] / 2) } });
       ctx.emit(p.chainEvent, t.ids[row]);

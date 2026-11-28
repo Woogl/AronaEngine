@@ -107,8 +107,8 @@ export const builtinSystems: SystemRegistry = {
   }),
 
   moveAndCollide: system(
-    { tag: tags(), hazardEvent: opt(emits()), fallEvent: opt(emits()), landEvent: opt(emits()) },
-    "solid 타일과 충돌하며 이동, onGround 갱신. hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, 세게 착지하면 landEvent. 같은 엔티티를 move 로도 움직이면 검증기가 거부한다",
+    { tag: tags(), hazardEvent: opt(emits()), fallEvent: opt(emits()), landEvent: opt(emits()), landSpeed: opt(num(), 200) },
+    "solid 타일과 충돌하며 이동, onGround 갱신. hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, landSpeed px/s 보다 빠르게 떨어지다 착지하면 landEvent. 같은 엔티티를 move 로도 움직이면 검증기가 거부한다",
     (ctx, p) => {
       const def = ctx.def;
       const ts = def.tilemap?.tileSize ?? 1;
@@ -143,7 +143,7 @@ export const builtinSystems: SystemRegistry = {
           c.vx[r] = vel.x;
           c.vy[r] = vel.y;
           c.onGround[r] = ground;
-          if (p.landEvent && !wasGround && ground && fallSpeed > 200) ctx.emit(p.landEvent, id);
+          if (p.landEvent && !wasGround && ground && fallSpeed > p.landSpeed) ctx.emit(p.landEvent, id);
           if (p.hazardEvent && overlappingTiles(def, pos, size).some(([tx, ty]) => tileAt(def, tx, ty).hazard)) ctx.emit(p.hazardEvent, id);
           if (p.fallEvent && pos.y - size.y / 2 > def.world.height) ctx.emit(p.fallEvent, id);
         }

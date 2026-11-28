@@ -44,8 +44,8 @@ const idle = (n: number): string[][] => Array(n).fill([]);
 const bullets = (s: State) => entities(s).filter((e) => has(e, "bullet"));
 const base = { tag: "gun", shot: "bullet", speed: 100 };
 
-test("자동 고리: every 틱마다 count 발, 360 도로 고르게", () => {
-  const def = world([{ use: "shoot", with: { ...base, count: 8, every: 10, spread: 360 } }]);
+test("자동 고리: everyTicks 틱마다 count 발, 360 도로 고르게", () => {
+  const def = world([{ use: "shoot", with: { ...base, count: 8, everyTicks: 10, spread: 360 } }]);
   assert.deepEqual(validateDef(def, systems), []);
   assert.equal(bullets(run(def, idle(1))).length, 8); // 0 틱에 한 번
   assert.equal(bullets(run(def, idle(11))).length, 16);
@@ -53,20 +53,20 @@ test("자동 고리: every 틱마다 count 발, 360 도로 고르게", () => {
 });
 
 test("조준: aimAt 쪽, reach 밖이면 쏘지 않는다", () => {
-  const [b] = bullets(run(world([{ use: "shoot", with: { ...base, every: 10, aimAt: "hero" } }]), idle(1)));
+  const [b] = bullets(run(world([{ use: "shoot", with: { ...base, everyTicks: 10, aimAt: "hero" } }]), idle(1)));
   assert.ok(Math.abs(b.vel.x - 100) < 1e-9 && Math.abs(b.vel.y) < 1e-9, `vel ${b.vel.x},${b.vel.y}`);
-  const reach = (x: number) => bullets(run(world([{ use: "shoot", with: { ...base, every: 10, aimAt: "hero", reach: 150 } }], x), idle(30))).length;
+  const reach = (x: number) => bullets(run(world([{ use: "shoot", with: { ...base, everyTicks: 10, aimAt: "hero", reach: 150 } }], x), idle(30))).length;
   assert.equal(reach(500), 0);
   assert.equal(reach(200), 3);
 });
 
 test("나란히: gap 이면 기준 방향 옆으로 나란히, muzzle 만큼 앞에서", () => {
-  const s = run(world([{ use: "shoot", with: { ...base, every: 10, aim: "up", count: 2, gap: 12, muzzle: 6 } }]), idle(1));
+  const s = run(world([{ use: "shoot", with: { ...base, everyTicks: 10, aim: "up", count: 2, gap: 12, muzzle: 6 } }]), idle(1));
   assert.deepEqual(bullets(s).map((b) => [b.pos.x, b.pos.y, b.vel.x, b.vel.y]), [[94, 94, 0, -100], [106, 94, 0, -100]]);
 });
 
-test("버튼: 누르는 동안만, 엔티티마다 every 틱 간격으로, 바라보는 쪽(upAction 이면 위)", () => {
-  const def = world([{ use: "shoot", with: { ...base, every: 10, action: "fire", aim: "facing", upAction: "up" } }]);
+test("버튼: 누르는 동안만, 엔티티마다 everyTicks 틱 간격으로, 바라보는 쪽(upAction 이면 위)", () => {
+  const def = world([{ use: "shoot", with: { ...base, everyTicks: 10, action: "fire", aim: "facing", upAction: "up" } }]);
   assert.deepEqual(validateDef(def, systems), []);
   assert.equal(bullets(run(def, idle(30))).length, 0);
   const s = run(def, Array(25).fill(["fire"]));
@@ -77,12 +77,12 @@ test("버튼: 누르는 동안만, 엔티티마다 every 틱 간격으로, 바�
 });
 
 test("거르기: mode.name 이 modes 밖이면(mode 가 없어도) 안 쏘고, onlyIf 필드가 0 이면 안 쏜다", () => {
-  const phased = world([{ use: "shoot", with: { ...base, every: 10, modes: ["angry", "fury"] } }]);
+  const phased = world([{ use: "shoot", with: { ...base, everyTicks: 10, modes: ["angry", "fury"] } }]);
   assert.deepEqual(validateDef(phased, systems), []);
   assert.equal(bullets(run(phased, idle(30))).length, 0);
   const gun = (name: string): GameDef => ({ ...phased, prefabs: { ...phased.prefabs, gun: { ...phased.prefabs.gun, components: { gun: {}, mode: { name } } } } });
   assert.equal(bullets(run(gun("calm"), idle(30))).length, 0);
   assert.equal(bullets(run(gun("fury"), idle(30))).length, 3);
-  assert.equal(bullets(run(world([{ use: "shoot", with: { ...base, every: 10, onlyIf: "power.ticks" } }]), idle(30))).length, 0);
-  assert.equal(bullets(run(world([{ use: "shoot", with: { ...base, every: 10, skipIf: "power.ticks" } }]), idle(30))).length, 3);
+  assert.equal(bullets(run(world([{ use: "shoot", with: { ...base, everyTicks: 10, onlyIf: "power.ticks" } }]), idle(30))).length, 0);
+  assert.equal(bullets(run(world([{ use: "shoot", with: { ...base, everyTicks: 10, skipIf: "power.ticks" } }]), idle(30))).length, 3);
 });

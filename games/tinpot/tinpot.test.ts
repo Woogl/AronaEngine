@@ -31,7 +31,7 @@ test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (�
   const firstChain = r.events.find((e) => e.type === "chain")!;
   const bossKill = r.events.filter((e) => e.type === "kill" && e.tick <= firstChain.tick).at(-1)!; // 연쇄 폭발 직전의 kill = 보스
   assert.equal(r.events.filter((e) => e.type === "bossdown").length, 1);
-  assert.ok(firstChain.tick - bossKill.tick < Number(def.systems.find((x) => x.use === "rules")?.with?.chainEvery) + 1, "보스를 부수자마자 연쇄 폭발");
+  assert.ok(firstChain.tick - bossKill.tick < Number(def.systems.find((x) => x.use === "rules")?.with?.chainEveryTicks) + 1, "보스를 부수자마자 연쇄 폭발");
   const chains = r.events.filter((e) => e.type === "chain" && e.tick > bossKill.tick).length;
   assert.ok(chains >= 5, `연쇄 폭발 ${chains}번`);
   assert.ok(r.events.some((e) => e.type === "bossdown"), "잔해가 다 탐");
