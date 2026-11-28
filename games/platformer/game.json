@@ -2,233 +2,986 @@
   "$schema": "../../schema/game.schema.json",
   "id": "platformer",
   "title": "Ruon Run",
-  "description": "코인을 모으며 두 스테이지를 달려 깃발까지! 가시와 구덩이를 조심. 스테이지마다 60초.",
+  "description": "슬라임을 밟고 코인을 모으며 두 스테이지를 달려 깃발까지! 목숨 3개, 스테이지마다 90초.",
   "tickRate": 60,
-  "world": { "width": 1280, "height": 320, "background": "#7dd3fc" },
-  "view": { "width": 480, "height": 320 },
-  "camera": { "follow": "player" },
+  "world": {"width":1920,"height":320,"background":"#a9e4ff"},
+  "view": {"width":480,"height":320},
+  "camera": {"follow":"cam","lookahead":48},
   "actions": {
-    "left": { "keys": ["ArrowLeft", "a"] },
-    "right": { "keys": ["ArrowRight", "d"] },
-    "jump": { "keys": ["ArrowUp", "w", " ", "z", "Enter"], "pad": ["A", "B", "Start"] }
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "jump": {"keys":["ArrowUp","w"," ","z","Enter"],"pad":["A","B","Start"]}
   },
-  "vars": { "coins": 0, "time": 60, "best": 0 },
-  "save": { "vars": ["best"] },
+  "vars": {"coins":0,"time":90,"best":0,"lives":3},
+  "save": {"vars":["best"]},
   "startScene": "title",
   "scenes": {
     "title": {
-      "world": { "width": 480, "height": 320, "background": "#0c4a6e" },
-      "initial": [],
-      "bgm": "title",
-      "systems": [{ "use": "gotoOnAction", "with": { "action": "jump", "scene": "level1" } }],
-      "hud": [
-        { "text": "RUON RUN", "x": 240, "y": 120, "align": "center", "size": 40, "color": "#facc15" },
-        { "text": "Space · A · JUMP 버튼으로 시작", "x": 240, "y": 180, "align": "center" },
-        { "text": "Best {best} coins", "x": 240, "y": 220, "align": "center", "size": 14, "color": "#bae6fd" }
-      ]
-    },
-    "level1": { "vars": { "coins": 0, "time": 60 }, "onWin": "level2" },
-    "level2": {
-      "vars": { "time": 60 },
+      "world": {"width":480,"height":320,"background":"#a9e4ff"},
       "tilemap": {
         "tileSize": 32,
         "legend": {
-          "#": { "solid": true, "sprite": "ground" },
-          "%": { "solid": true, "sprite": "dirt" },
-          "=": { "solid": true, "sprite": "brick" },
-          "^": { "hazard": true, "sprite": "spike" },
-          "P": { "prefab": "player" },
-          "o": { "prefab": "coin" },
-          "F": { "prefab": "flag" }
+          "#": {"solid":true,"sprite":"grass"},
+          "%": {"solid":true,"sprite":"dirt"},
+          "=": {"solid":true,"sprite":"brick"},
+          "^": {"hazard":true,"sprite":"spike"},
+          "P": {"prefab":"player"},
+          "o": {"prefab":"coin"},
+          "e": {"prefab":"slime"},
+          "F": {"prefab":"flag"}
         },
         "rows": [
-          "                                        ",
-          "                                        ",
-          "                                        ",
-          "                                        ",
-          "                         o              ",
-          "          o             ===      o      ",
-          "         ===                   ##       ",
-          " P    o        ^    o     ^^   ##     F ",
-          "#######  #############  ################",
-          "%%%%%%%  %%%%%%%%%%%%%  %%%%%%%%%%%%%%%%"
+          "               ",
+          "               ",
+          "               ",
+          "               ",
+          "               ",
+          "               ",
+          "               ",
+          "               ",
+          "###############",
+          "%%%%%%%%%%%%%%%"
+        ]
+      },
+      "initial": [
+        {"prefab":"hero_demo","pos":{"x":120,"y":240}},
+        {"prefab":"slime","pos":{"x":360,"y":240}},
+        {"prefab":"coin","pos":{"x":200,"y":200}},
+        {"prefab":"coin","pos":{"x":240,"y":200}},
+        {"prefab":"coin","pos":{"x":280,"y":200}}
+      ],
+      "vars": {"coins":0,"lives":3},
+      "bgm": "title",
+      "systems": [
+        {"use":"patrol","with":{"tag":"enemy","speed":40}},
+        {"use":"gravity","with":{"tag":"enemy","g":1500}},
+        {"use":"moveAndCollide","with":{"tag":"enemy"}},
+        {"use":"gotoOnAction","with":{"action":"jump","scene":"level1"}}
+      ],
+      "hud": [
+        {"text":"RUON RUN","x":240,"y":92,"align":"center","size":48,"color":"#ffd166"},
+        {"text":"슬라임을 밟고 깃발까지 달려라!","x":240,"y":126,"align":"center","size":16,"color":"#1b1b2f"},
+        {"text":"Space · A · JUMP 버튼으로 시작","x":240,"y":160,"align":"center","size":16},
+        {"text":"BEST {best}","icon":"coin","x":240,"y":300,"align":"center","size":14}
+      ]
+    },
+    "level1": {"vars":{"time":90},"onWin":"level2","onLose":"gameover"},
+    "level2": {
+      "vars": {"time":90},
+      "tilemap": {
+        "tileSize": 32,
+        "legend": {
+          "#": {"solid":true,"sprite":"grass"},
+          "%": {"solid":true,"sprite":"dirt"},
+          "=": {"solid":true,"sprite":"brick"},
+          "^": {"hazard":true,"sprite":"spike"},
+          "P": {"prefab":"player"},
+          "o": {"prefab":"coin"},
+          "e": {"prefab":"slime"},
+          "F": {"prefab":"flag"}
+        },
+        "rows": [
+          "                                                            ",
+          "                                                           =",
+          "                                                           =",
+          "                                              ooo          =",
+          "        ooo   oo                               e           =",
+          "        ===  o  o                      oo    =====         =",
+          "                           #                           oo  =",
+          " P   e        ^^  o  e     %    ^      ^^                F =",
+          "#######################   #%#######################   ######",
+          "%%%%%%%%%%%%%%%%%%%%%%%   %%%%%%%%%%%%%%%%%%%%%%%%%   %%%%%%"
+        ]
+      },
+      "onWin": "clear",
+      "onLose": "gameover",
+      "backdrop": {
+        "sky": ["#f77f00","#fcbf49","#ffe5b4"],
+        "layers": [
+          {"sprite":"cloud_dusk","y":40,"scale":3,"parallax":0.1,"gap":160,"drift":6},
+          {"sprite":"hill_far_dusk","y":150,"scale":6,"parallax":0.25,"fillBelow":"#e29578"},
+          {"sprite":"hill_near_dusk","y":205,"scale":4,"parallax":0.5,"fillBelow":"#b5677d"},
+          {"sprite":"water","y":282,"scale":2,"parallax":1,"drift":14,"fillBelow":"#1d4e89"}
         ]
       }
+    },
+    "gameover": {
+      "world": {"width":480,"height":320,"background":"#1b1b2f"},
+      "initial": [],
+      "result": "lost",
+      "backdrop": {"sky":["#1b1b2f","#3d2c5e"],"stars":{"count":40,"colors":["#ffffff","#ffd6a5"],"size":2}},
+      "systems": [{"use":"gotoOnAction","with":{"action":"jump","scene":"title","minTicks":45}}],
+      "hud": [
+        {"text":"GAME OVER","x":240,"y":120,"align":"center","size":44,"color":"#ef476f"},
+        {"text":"{coins}","icon":"coin","x":240,"y":170,"align":"center","size":20},
+        {"text":"BEST {best}","x":240,"y":200,"align":"center","size":14,"color":"#cbd5e1"},
+        {"text":"점프 버튼으로 타이틀로","x":240,"y":260,"align":"center","size":14,"color":"#cbd5e1"}
+      ]
+    },
+    "clear": {
+      "world": {"width":480,"height":320,"background":"#a9e4ff"},
+      "tilemap": {
+        "tileSize": 32,
+        "legend": {
+          "#": {"solid":true,"sprite":"grass"},
+          "%": {"solid":true,"sprite":"dirt"},
+          "=": {"solid":true,"sprite":"brick"},
+          "^": {"hazard":true,"sprite":"spike"},
+          "P": {"prefab":"player"},
+          "o": {"prefab":"coin"},
+          "e": {"prefab":"slime"},
+          "F": {"prefab":"flag"}
+        },
+        "rows": [
+          "               ",
+          "               ",
+          "               ",
+          "               ",
+          "               ",
+          "               ",
+          "               ",
+          "               ",
+          "###############",
+          "%%%%%%%%%%%%%%%"
+        ]
+      },
+      "initial": [{"prefab":"hero_demo","pos":{"x":240,"y":240}}],
+      "result": "won",
+      "bgm": "title",
+      "backdrop": {
+        "sky": ["#f77f00","#fcbf49","#ffe5b4"],
+        "layers": [
+          {"sprite":"cloud_dusk","y":40,"scale":3,"parallax":0.1,"gap":160,"drift":6},
+          {"sprite":"hill_far_dusk","y":150,"scale":6,"parallax":0.25,"fillBelow":"#e29578"},
+          {"sprite":"hill_near_dusk","y":205,"scale":4,"parallax":0.5,"fillBelow":"#b5677d"},
+          {"sprite":"water","y":282,"scale":2,"parallax":1,"drift":14,"fillBelow":"#1d4e89"}
+        ]
+      },
+      "systems": [{"use":"gotoOnAction","with":{"action":"jump","scene":"title","minTicks":60}}],
+      "hud": [
+        {"text":"STAGE CLEAR!","x":240,"y":92,"align":"center","size":44,"color":"#ffd166"},
+        {"text":"{coins}","icon":"coin","x":240,"y":136,"align":"center","size":24},
+        {"text":"BEST {best}","x":240,"y":166,"align":"center","size":14,"color":"#1b1b2f"},
+        {"text":"점프 버튼으로 타이틀로","x":240,"y":300,"align":"center","size":14}
+      ]
     }
+  },
+  "backdrop": {
+    "sky": ["#4cc9f0","#a9e4ff","#e0f7ff"],
+    "layers": [
+      {"sprite":"cloud","y":30,"scale":3,"parallax":0.1,"gap":140,"drift":6},
+      {"sprite":"cloud","y":90,"scale":2,"parallax":0.2,"gap":230,"drift":10},
+      {"sprite":"hill_far","y":150,"scale":6,"parallax":0.25,"fillBelow":"#b7e4d4"},
+      {"sprite":"hill_near","y":205,"scale":4,"parallax":0.5,"fillBelow":"#86d19d"},
+      {"sprite":"water","y":282,"scale":2,"parallax":1,"drift":14,"fillBelow":"#1d4e89"}
+    ]
   },
   "bgm": "level",
   "music": {
     "title": {
-      "bpm": 96,
+      "bpm": 100,
       "voices": [
-        { "wave": "triangle", "volume": 0.1, "notes": "C5 E5 G5 E5 A4 C5 E5 C5 F4 A4 C5 A4 G4 B4 D5 B4" },
-        { "wave": "sine", "volume": 0.12, "notes": "C3 _ _ _ A2 _ _ _ F2 _ _ _ G2 _ _ _" }
+        {
+          "wave": "triangle",
+          "volume": 0.1,
+          "notes": "E5 G5 C6 G5 D5 G5 B5 G5 C5 E5 A5 E5 D5 F5 B5 _ E5 G5 C6 G5 F5 A5 C6 A5 E5 G5 C6 E6 D6 _ C6 _"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.13,
+          "notes": "C3 _ _ _ G2 _ _ _ A2 _ _ _ G2 _ _ _ C3 _ _ _ F2 _ _ _ C3 _ G2 _ C3 _ _ _"
+        }
       ]
     },
     "level": {
-      "bpm": 140,
+      "bpm": 150,
       "voices": [
-        { "wave": "square", "volume": 0.04, "notes": "E5 - G5 - A5 G5 E5 - D5 - E5 G5 E5 - C5 - E5 - G5 - A5 C6 A5 - G5 - E5 D5 C5 - - -" },
-        { "wave": "triangle", "volume": 0.12, "notes": "C3 - C3 - G2 - G2 - A2 - A2 - F2 - G2 - C3 - C3 - G2 - G2 - F2 - F2 - G2 - G2 -" }
+        {
+          "wave": "square",
+          "volume": 0.035,
+          "notes": "C5 - E5 G5 - E5 C5 - D5 - F5 A5 - F5 D5 - E5 - G5 C6 - G5 E5 - F5 E5 D5 C5 - - G4 - C5 - E5 G5 - E5 C5 - D5 - F5 A5 - C6 A5 - G5 - E5 C5 - D5 - C5 - - - - - - -"
+        },
+        {
+          "wave": "triangle",
+          "volume": 0.13,
+          "notes": "C3 - C3 - G2 - G2 - D3 - D3 - A2 - A2 - E3 - E3 - C3 - C3 - F2 - G2 - C3 - - - C3 - C3 - G2 - G2 - D3 - D3 - A2 - A2 - G2 - G2 - G2 - G2 - C3 - G2 - C3 - - -"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.05,
+          "notes": "- - C4 - - - C4 - - - C4 - - - C4 - - - C4 - - - C4 - - - C4 - - - C4 -"
+        }
       ]
     }
   },
   "sprites": {
     "hero": {
-      "palette": { "h": "#7c2d12", "s": "#fcd34d", "b": "#2563eb", "k": "#111827", "w": "#ffffff" },
-      "pixels": ["..hhhh..", ".hhhhhh.", ".ssswks.", ".ssssss.", "..bbbb..", ".bbbbbb.", ".s.bb.s.", "..k..k.."]
+      "palette": {
+        "k": "#1b1b2f",
+        "t": "#2ec4b6",
+        "T": "#1a8f84",
+        "s": "#ffd6a5",
+        "e": "#1b1b2f",
+        "r": "#ef476f",
+        "b": "#3d5a98",
+        "g": "#6b3e26"
+      },
+      "pixels": [
+        "................",
+        "....kkkkkk......",
+        "...kttttttkk....",
+        "..kttttttttTk...",
+        "..kttTkkkkkTk...",
+        "..ktTkssssskk...",
+        "..ktkssesseskk..",
+        "..ktkssssssk....",
+        "...kkrrrrrrk....",
+        "..rkrrrrrrrk....",
+        ".rrkbbbbbbbk....",
+        "...kbbbbbbbsk...",
+        "...kbbbbbbbk....",
+        "...kkbbkkbbk....",
+        "...kggk..kggk...",
+        "...kkkk..kkkk..."
+      ]
     },
     "hero_blink": {
-      "palette": { "h": "#7c2d12", "s": "#fcd34d", "b": "#2563eb", "k": "#111827" },
-      "pixels": ["..hhhh..", ".hhhhhh.", ".ssskks.", ".ssssss.", "..bbbb..", ".bbbbbb.", ".s.bb.s.", "..k..k.."]
+      "palette": {
+        "k": "#1b1b2f",
+        "t": "#2ec4b6",
+        "T": "#1a8f84",
+        "s": "#ffd6a5",
+        "e": "#1b1b2f",
+        "r": "#ef476f",
+        "b": "#3d5a98",
+        "g": "#6b3e26"
+      },
+      "pixels": [
+        "................",
+        "....kkkkkk......",
+        "...kttttttkk....",
+        "..kttttttttTk...",
+        "..kttTkkkkkTk...",
+        "..ktTkssssskk...",
+        "..ktkssssssskk..",
+        "..ktkssssssk....",
+        "...kkrrrrrrk....",
+        "..rkrrrrrrrk....",
+        ".rrkbbbbbbbk....",
+        "...kbbbbbbbsk...",
+        "...kbbbbbbbk....",
+        "...kkbbkkbbk....",
+        "...kggk..kggk...",
+        "...kkkk..kkkk..."
+      ]
     },
     "hero_run1": {
-      "palette": { "h": "#7c2d12", "s": "#fcd34d", "b": "#2563eb", "k": "#111827", "w": "#ffffff" },
-      "pixels": ["..hhhh..", ".hhhhhh.", ".ssswks.", ".ssssss.", "..bbbb..", "sbbbbbb.", "...bb..s", ".k....k."]
+      "palette": {
+        "k": "#1b1b2f",
+        "t": "#2ec4b6",
+        "T": "#1a8f84",
+        "s": "#ffd6a5",
+        "e": "#1b1b2f",
+        "r": "#ef476f",
+        "b": "#3d5a98",
+        "g": "#6b3e26"
+      },
+      "pixels": [
+        "................",
+        "....kkkkkk......",
+        "...kttttttkk....",
+        "..kttttttttTk...",
+        "..kttTkkkkkTk...",
+        "..ktTkssssskk...",
+        "..ktkssesseskk..",
+        "..ktkssssssk....",
+        "...kkrrrrrrk....",
+        "..rkrrrrrrrk....",
+        ".rrkbbbbbbbk....",
+        "...kbbbbbbbsk...",
+        "...kbbbbbbbk....",
+        "..kbbk..kbbk....",
+        ".kggk....kggk...",
+        ".kkk......kkkk.."
+      ]
     },
     "hero_run2": {
-      "palette": { "h": "#7c2d12", "s": "#fcd34d", "b": "#2563eb", "k": "#111827", "w": "#ffffff" },
-      "pixels": ["..hhhh..", ".hhhhhh.", ".ssswks.", ".ssssss.", "..bbbb..", ".bbbbbbs", "s..bb...", "...kk..."]
+      "palette": {
+        "k": "#1b1b2f",
+        "t": "#2ec4b6",
+        "T": "#1a8f84",
+        "s": "#ffd6a5",
+        "e": "#1b1b2f",
+        "r": "#ef476f",
+        "b": "#3d5a98",
+        "g": "#6b3e26"
+      },
+      "pixels": [
+        "................",
+        "....kkkkkk......",
+        "...kttttttkk....",
+        "..kttttttttTk...",
+        "..kttTkkkkkTk...",
+        "..ktTkssssskk...",
+        "..ktkssesseskk..",
+        "..ktkssssssk....",
+        "...kkrrrrrrk....",
+        "..rkrrrrrrrk....",
+        ".rrkbbbbbbbk....",
+        "...kbbbbbbbsk...",
+        "...kbbbbbbbk....",
+        "....kbbk........",
+        "....kggkk.......",
+        "....kkkk........"
+      ]
     },
     "hero_jump": {
-      "palette": { "h": "#7c2d12", "s": "#fcd34d", "b": "#2563eb", "k": "#111827", "w": "#ffffff" },
-      "pixels": ["..hhhh..", ".hhhhhh.", ".ssswks.", ".ssssss.","s.bbbb.s", ".bbbbbb.", "..b..b..", ".k....k."]
+      "palette": {
+        "k": "#1b1b2f",
+        "t": "#2ec4b6",
+        "T": "#1a8f84",
+        "s": "#ffd6a5",
+        "e": "#1b1b2f",
+        "r": "#ef476f",
+        "b": "#3d5a98",
+        "g": "#6b3e26"
+      },
+      "pixels": [
+        "................",
+        "....kkkkkk......",
+        "...kttttttkk....",
+        "..kttttttttTk...",
+        "..kttTkkkkkTk...",
+        "..ktTkssssskk...",
+        "..ktkssesseskk..",
+        "..ktkssssssk....",
+        "...kkrrrrrrk....",
+        "..rkrrrrrrrk....",
+        ".rrkbbbbbbbk....",
+        "..skbbbbbbbk....",
+        "...kbbbbbbbk....",
+        "...kbbbbbbk.....",
+        "...kggkkggk.....",
+        "....kk..kk......"
+      ]
     },
-    "ground": {
-      "palette": { "g": "#22c55e", "d": "#a16207", "e": "#854d0e" },
-      "pixels": ["gggggggg", "gggggggg", "dddddddd", "ddeddddd", "dddddedd", "dedddddd", "ddddddde", "dddedddd"]
+    "hero_hurt": {
+      "palette": {
+        "k": "#1b1b2f",
+        "t": "#2ec4b6",
+        "T": "#1a8f84",
+        "s": "#ffd6a5",
+        "e": "#1b1b2f",
+        "r": "#ef476f",
+        "b": "#3d5a98",
+        "g": "#6b3e26"
+      },
+      "pixels": [
+        "................",
+        "....kkkkkk......",
+        "...kttttttkk....",
+        "..kttttttttTk...",
+        "..kttTkkkkkTk...",
+        "..ktTkssssskk...",
+        "..ktkssssssskk..",
+        "..ktkssssssk....",
+        "...kkrrrrrrk....",
+        "..rkrrrrrrrk....",
+        ".rrkbbbbbbbk....",
+        "..skbbbbbbbk....",
+        "...kbbbbbbbk....",
+        "...kbbbbbbk.....",
+        "...kggkkggk.....",
+        "....kk..kk......"
+      ]
+    },
+    "slime1": {
+      "palette": {"k":"#1b1b2f","g":"#8ac926","G":"#5a9216","l":"#e9ffd0","w":"#ffffff"},
+      "pixels": [
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "......kkkk......",
+        "....kkglggkk....",
+        "...kglggggggk...",
+        "..kgggggggggGk..",
+        "..kggwkggwkgGk..",
+        "..kggwkggwkgGk..",
+        ".kgggggggggggGk.",
+        ".kgggggkkggggGk.",
+        ".kGGGGGGGGGGGGk.",
+        "..kkkkkkkkkkkk.."
+      ]
+    },
+    "slime2": {
+      "palette": {"k":"#1b1b2f","g":"#8ac926","G":"#5a9216","l":"#e9ffd0","w":"#ffffff"},
+      "pixels": [
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        ".....kkkkkk.....",
+        "...kkglgggGkk...",
+        "..kgggggggggGk..",
+        ".kggwkggwkggGGk.",
+        ".kggwkggwkggGGk.",
+        ".kgggggggggggGk.",
+        "kgggggkkgggggGGk",
+        "kGGGGGGGGGGGGGGk",
+        ".kkkkkkkkkkkkkk."
+      ]
+    },
+    "slime_flat": {
+      "palette": {"k":"#1b1b2f","g":"#8ac926","G":"#5a9216","l":"#e9ffd0","w":"#ffffff"},
+      "pixels": [
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "..kkkkkkkkkkkk..",
+        ".kggkkggggkkgGk.",
+        ".kGGGGGGGGGGGGk.",
+        ".kkkkkkkkkkkkkk."
+      ]
+    },
+    "grass": {
+      "palette": {"G":"#7ee06f","g":"#3fae49","k":"#1e6b30","d":"#c07a45","D":"#8a5230","s":"#e0a96d"},
+      "pixels": [
+        "GGGGGGGGGGGGGGGG",
+        "GgGGGGgGGGGGGgGG",
+        "ggggGggggggGgggg",
+        "gggggggggggggggg",
+        "kgkggkggkgggkggk",
+        "dkdkkdkddkdkkddk",
+        "dddddddddddddddd",
+        "ddDdddddddsddddd",
+        "dddddDdddddddDdd",
+        "dsdddddddDdddddd",
+        "ddddDdddddddsddd",
+        "dddddddsdddddddD",
+        "dDdddddddDdddddd",
+        "ddddsdddddddddsd",
+        "dddddddDdddddddd",
+        "ddDddddddddDdddd"
+      ]
     },
     "dirt": {
-      "palette": { "d": "#a16207", "e": "#854d0e" },
-      "pixels": ["dddedddd", "ddddddde", "dedddddd", "ddddeddd", "dddddddd", "ddeddddd", "dddddded", "dddddddd"]
+      "palette": {"G":"#7ee06f","g":"#3fae49","k":"#1e6b30","d":"#c07a45","D":"#8a5230","s":"#e0a96d"},
+      "pixels": [
+        "dddddddddddddddd",
+        "ddDdddddddsddddd",
+        "dddddDdddddddDdd",
+        "dsdddddddDdddddd",
+        "ddddDdddddddsddd",
+        "dddddddsdddddddD",
+        "dDdddddddDdddddd",
+        "ddddsdddddddddsd",
+        "dddddddDdddddddd",
+        "ddDddddddddDdddd",
+        "dddddddddddddddd",
+        "ddDdddddddsddddd",
+        "dddddDdddddddDdd",
+        "dsdddddddDdddddd",
+        "ddddDdddddddsddd",
+        "dddddddsdddddddD"
+      ]
     },
     "brick": {
-      "palette": { "r": "#b45309", "m": "#fde68a" },
-      "pixels": ["rrrmrrrr", "rrrmrrrr", "mmmmmmmm", "rmrrrrmr", "rmrrrrmr", "mmmmmmmm", "rrrmrrrr", "rrrmrrrr"]
+      "palette": {"k":"#4a2511","o":"#c97b3c","O":"#8f4f24","l":"#f2b880"},
+      "pixels": [
+        "kkkkkkkkkkkkkkkk",
+        "klllllllkllllllk",
+        "kooooooOkoooooOk",
+        "kOOOOOOOkOOOOOOk",
+        "kkkkkkkkkkkkkkkk",
+        "ooOklooooooOkloo",
+        "oOOkooooooOOkooo",
+        "OOOkOOOOOOOOkOOO",
+        "kkkkkkkkkkkkkkkk",
+        "klllllllkllllllk",
+        "kooooooOkoooooOk",
+        "kOOOOOOOkOOOOOOk",
+        "kkkkkkkkkkkkkkkk",
+        "ooOklooooooOkloo",
+        "oOOkooooooOOkooo",
+        "OOOkOOOOOOOOkOOO"
+      ]
     },
     "spike": {
-      "palette": { "s": "#9ca3af", "l": "#e5e7eb" },
-      "pixels": ["........", "...l....", "...ls...", "..lss...", "..lsss..", ".lssss..", ".lsssss.", "lsssssss"]
+      "palette": {"k":"#374151","l":"#f3f4f6","s":"#9ca3af","b":"#4b5563"},
+      "pixels": [
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "...kk......kk...",
+        "...lk......lk...",
+        "..klsk....klsk..",
+        "..klsk....klsk..",
+        ".kllssk..kllssk.",
+        ".klsssk..klsssk.",
+        "kllsssskkllssssk",
+        "klssssskklsssssk",
+        "kkkkkkkkkkkkkkkk",
+        "bbbbbbbbbbbbbbbb"
+      ]
     },
     "coin": {
-      "palette": { "y": "#facc15", "o": "#ca8a04" },
-      "pixels": ["..yyyy..", ".yyooyy.", "yyoyyoyy", "yyoyyoyy", "yyoyyoyy", "yyoyyoyy", ".yyooyy.", "..yyyy.."]
+      "palette": {"k":"#92400e","y":"#fcd34d","w":"#fffbeb","o":"#f59e0b"},
+      "pixels": [
+        "..kkkk..",
+        ".kyyyyk.",
+        "kyywyyok",
+        "kywyyyok",
+        "kyyyyyok",
+        "kyyyyyok",
+        ".kooook.",
+        "..kkkk.."
+      ]
     },
     "coin_thin": {
-      "palette": { "y": "#facc15", "o": "#ca8a04" },
-      "pixels": ["...yy...", "..yoyy..", "..yoyy..", "..yoyy..", "..yoyy..", "..yoyy..", "..yoyy..", "...yy..."]
+      "palette": {"k":"#92400e","y":"#fcd34d","w":"#fffbeb","o":"#f59e0b"},
+      "pixels": [
+        "...kk...",
+        "..kyyk..",
+        "..kwyk..",
+        "..kyok..",
+        "..kyok..",
+        "..kyok..",
+        "..kook..",
+        "...kk..."
+      ]
     },
     "coin_edge": {
-      "palette": { "y": "#facc15", "o": "#ca8a04" },
-      "pixels": ["...yy...", "...oy...", "...oy...", "...oy...", "...oy...", "...oy...", "...oy...", "...yy..."]
+      "palette": {"k":"#92400e","y":"#fcd34d","w":"#fffbeb","o":"#f59e0b"},
+      "pixels": [
+        "...kk...",
+        "...kk...",
+        "...yk...",
+        "...yk...",
+        "...yk...",
+        "...yk...",
+        "...kk...",
+        "...kk..."
+      ]
     },
-    "flag": {
-      "palette": { "p": "#e5e7eb", "r": "#ef4444" },
-      "pixels": ["prrrr...", "prrrrrr.", "prrrr...", "p.......", "p.......", "p.......", "p.......", "p......."]
+    "heart": {
+      "palette": {"k":"#1b1b2f","r":"#ef476f","w":"#ffd1dc"},
+      "pixels": [
+        ".kk.kk..",
+        "krrkrrk.",
+        "krwrrrk.",
+        "krrrrrk.",
+        ".krrrk..",
+        "..krk...",
+        "...k....",
+        "........"
+      ]
+    },
+    "flag1": {
+      "palette": {"y":"#facc15","p":"#f3f4f6","P":"#9ca3af","f":"#ef476f","F":"#b5179e","w":"#ffffff","k":"#4b5563"},
+      "pixels": [
+        ".......yy.......",
+        "......yyyy......",
+        ".......yy.......",
+        ".......pPffffffF",
+        ".......pPfffffFF",
+        ".......pPffwffFF",
+        ".......pPffffffF",
+        ".......pPfffffF.",
+        ".......pPFFF....",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".....kkkkkk....."
+      ]
     },
     "flag2": {
-      "palette": { "p": "#e5e7eb", "r": "#ef4444" },
-      "pixels": ["prrr....", "prrrrr..", "prrrrrrr", "p.......", "p.......", "p.......", "p.......", "p......."]
+      "palette": {"y":"#facc15","p":"#f3f4f6","P":"#9ca3af","f":"#ef476f","F":"#b5179e","w":"#ffffff","k":"#4b5563"},
+      "pixels": [
+        ".......yy.......",
+        "......yyyy......",
+        ".......yy.......",
+        ".......pPfffffF.",
+        ".......pPffffffF",
+        ".......pPfffwffF",
+        ".......pPffffffF",
+        ".......pPFFfffF.",
+        ".......pP..FFF..",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".......pP.......",
+        ".....kkkkkk....."
+      ]
+    },
+    "hill_far": {
+      "palette": {"m":"#b7e4d4"},
+      "pixels": [
+        "............mmmmmm..............",
+        ".........mmmmmmmmmmmm...........",
+        ".......mmmmmmmmmmmmmmmm.........",
+        ".....mmmmmmmmmmmmmmmmmmmm.......",
+        "....mmmmmmmmmmmmmmmmmmmmmm......",
+        "...mmmmmmmmmmmmmmmmmmmmmmmm.....",
+        "..mmmmmmmmmmmmmmmmmmmmmmmmmm....",
+        ".mmmmmmmmmmmmmmmmmmmmmmmmmmmm...",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm..",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+      ]
+    },
+    "hill_near": {
+      "palette": {"m":"#86d19d"},
+      "pixels": [
+        "............mmmmmm..............",
+        ".........mmmmmmmmmmmm...........",
+        ".......mmmmmmmmmmmmmmmm.........",
+        ".....mmmmmmmmmmmmmmmmmmmm.......",
+        "....mmmmmmmmmmmmmmmmmmmmmm......",
+        "...mmmmmmmmmmmmmmmmmmmmmmmm.....",
+        "..mmmmmmmmmmmmmmmmmmmmmmmmmm....",
+        ".mmmmmmmmmmmmmmmmmmmmmmmmmmmm...",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm..",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+      ]
+    },
+    "cloud": {
+      "palette": {"w":"#ffffff","b":"#d6efff"},
+      "pixels": [
+        "........wwww............",
+        "......wwwwwww...........",
+        "...wwwwwwwwwwww.........",
+        "..wwwwwwwwwwwwwwwww.....",
+        ".wwwwwwwwwwwwwwwwwwwww..",
+        "wwwwwwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwwwwwww",
+        ".bbbbbbbbbbbbbbbbbbbbbb.",
+        "..bbbbbbbbbbbbbbbbbbbb.."
+      ]
+    },
+    "cloud_dusk": {
+      "palette": {"w":"#fff1e0","b":"#ffc8a2"},
+      "pixels": [
+        "........wwww............",
+        "......wwwwwww...........",
+        "...wwwwwwwwwwww.........",
+        "..wwwwwwwwwwwwwwwww.....",
+        ".wwwwwwwwwwwwwwwwwwwww..",
+        "wwwwwwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwwwwwww",
+        ".bbbbbbbbbbbbbbbbbbbbbb.",
+        "..bbbbbbbbbbbbbbbbbbbb.."
+      ]
+    },
+    "hill_far_dusk": {
+      "palette": {"m":"#e29578"},
+      "pixels": [
+        "............mmmmmm..............",
+        ".........mmmmmmmmmmmm...........",
+        ".......mmmmmmmmmmmmmmmm.........",
+        ".....mmmmmmmmmmmmmmmmmmmm.......",
+        "....mmmmmmmmmmmmmmmmmmmmmm......",
+        "...mmmmmmmmmmmmmmmmmmmmmmmm.....",
+        "..mmmmmmmmmmmmmmmmmmmmmmmmmm....",
+        ".mmmmmmmmmmmmmmmmmmmmmmmmmmmm...",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm..",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+      ]
+    },
+    "hill_near_dusk": {
+      "palette": {"m":"#b5677d"},
+      "pixels": [
+        "............mmmmmm..............",
+        ".........mmmmmmmmmmmm...........",
+        ".......mmmmmmmmmmmmmmmm.........",
+        ".....mmmmmmmmmmmmmmmmmmmm.......",
+        "....mmmmmmmmmmmmmmmmmmmmmm......",
+        "...mmmmmmmmmmmmmmmmmmmmmmmm.....",
+        "..mmmmmmmmmmmmmmmmmmmmmmmmmm....",
+        ".mmmmmmmmmmmmmmmmmmmmmmmmmmmm...",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm..",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+        "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+      ]
+    },
+    "water": {
+      "palette": {"w":"#bde0fe","b":"#3a86ff","d":"#1d4e89"},
+      "pixels": [
+        "................",
+        "..ww......ww....",
+        ".wbbw....wbbw...",
+        "wbbbbwwwwbbbbwww",
+        "bbbbbbbbbbbbbbbb",
+        "dbdbdbdbdbdbdbdb",
+        "dddddddddddddddd"
+      ]
     }
   },
   "animations": {
-    "hero_idle": { "frames": ["hero", "hero", "hero", "hero", "hero", "hero_blink"], "fps": 3 },
-    "hero_run": { "frames": ["hero_run1", "hero", "hero_run2", "hero"], "fps": 12 },
-    "hero_air": { "frames": ["hero_jump"], "fps": 1 },
-    "coin_spin": { "frames": ["coin", "coin_thin", "coin_edge", "coin_thin"], "fps": 8 },
-    "flag_wave": { "frames": ["flag", "flag2"], "fps": 4 }
+    "hero_idle": {"frames":["hero","hero","hero","hero","hero","hero","hero_blink"],"fps":4},
+    "hero_run": {"frames":["hero_run1","hero","hero_run2","hero"],"fps":14},
+    "hero_air": {"frames":["hero_jump"],"fps":1},
+    "slime_walk": {"frames":["slime1","slime2"],"fps":4},
+    "coin_spin": {"frames":["coin","coin","coin","coin_thin","coin_edge","coin_thin"],"fps":8},
+    "flag_wave": {"frames":["flag1","flag2"],"fps":4}
   },
   "particles": {
-    "sparkle": { "count": 12, "speed": [60, 160], "life": 0.5, "size": 3, "colors": ["#facc15", "#fde68a", "#ffffff"], "gravity": 200 },
-    "dust": { "count": 6, "speed": [30, 80], "life": 0.3, "size": 3, "colors": ["#e5e7eb", "#d1d5db"], "angle": 90, "spread": 160 },
-    "burst": { "count": 24, "speed": [80, 220], "life": 0.7, "size": 4, "colors": ["#ef4444", "#f97316", "#fcd34d"], "gravity": 300 }
+    "sparkle": {"count":12,"speed":[60,160],"life":0.5,"size":3,"colors":["#fcd34d","#fffbeb","#ffffff"],"gravity":200},
+    "dust": {"count":8,"speed":[30,90],"life":0.3,"size":3,"colors":["#f8fafc","#e2e8f0"],"angle":90,"spread":170},
+    "pop": {
+      "count": 16,
+      "speed": [60,200],
+      "life": 0.5,
+      "size": 4,
+      "colors": ["#8ac926","#e9ffd0","#5a9216"],
+      "gravity": 400,
+      "angle": -90,
+      "spread": 200
+    },
+    "burst": {"count":28,"speed":[80,240],"life":0.8,"size":4,"colors":["#ef476f","#ffd166","#ffffff"],"gravity":300},
+    "confetti": {
+      "count": 40,
+      "speed": [120,320],
+      "life": 1.2,
+      "size": 4,
+      "colors": ["#ef476f","#ffd166","#06d6a0","#118ab2"],
+      "gravity": 300,
+      "angle": -90,
+      "spread": 120
+    }
   },
-  "fx": { "pickup": "sparkle", "jump": "dust", "spiked": "burst", "goal": "sparkle" },
+  "fx": {
+    "pickup": "sparkle",
+    "jump": "dust",
+    "land": "dust",
+    "stomp": "pop",
+    "hurt": "burst",
+    "spiked": "burst",
+    "goal": "confetti"
+  },
+  "shake": {"stomp":3,"hurt":7,"spiked":7,"fell":5,"land":1.5},
   "prefabs": {
     "player": {
-      "tags": ["player"],
-      "size": { "x": 22, "y": 28 },
-      "sprite": "hero_idle"
+      "tags": ["player","cam"],
+      "size": {"x":20,"y":28},
+      "drawSize": {"x":32,"y":32},
+      "sprite": "hero_idle",
+      "data": {"facing":1}
     },
-    "coin": {
-      "tags": ["coin"],
-      "size": { "x": 18, "y": 18 },
-      "sprite": "coin_spin"
+    "hero_demo": {
+      "tags": ["demo"],
+      "size": {"x":20,"y":28},
+      "drawSize": {"x":32,"y":32},
+      "sprite": "hero_idle",
+      "data": {"facing":1}
     },
-    "flag": {
-      "tags": ["goal"],
-      "size": { "x": 32, "y": 32 },
-      "sprite": "flag_wave"
-    }
+    "ghost": {
+      "tags": ["ghost","cam"],
+      "size": {"x":20,"y":28},
+      "drawSize": {"x":32,"y":32},
+      "sprite": "hero_hurt",
+      "vel": {"x":0,"y":-480}
+    },
+    "slime": {
+      "tags": ["enemy"],
+      "size": {"x":26,"y":20},
+      "drawSize": {"x":32,"y":32},
+      "sprite": "slime_walk",
+      "data": {"facing":-1}
+    },
+    "slime_dead": {
+      "tags": ["squash"],
+      "size": {"x":26,"y":8},
+      "drawSize": {"x":32,"y":32},
+      "sprite": "slime_flat",
+      "data": {"life":30}
+    },
+    "coin": {"tags":["coin"],"size":{"x":16,"y":16},"sprite":"coin_spin"},
+    "flag": {"tags":["goal"],"size":{"x":24,"y":32},"drawSize":{"x":32,"y":64},"sprite":"flag_wave"}
   },
   "initial": [],
   "tilemap": {
     "tileSize": 32,
     "legend": {
-      "#": { "solid": true, "sprite": "ground" },
-      "%": { "solid": true, "sprite": "dirt" },
-      "=": { "solid": true, "sprite": "brick" },
-      "^": { "hazard": true, "sprite": "spike" },
-      "P": { "prefab": "player" },
-      "o": { "prefab": "coin" },
-      "F": { "prefab": "flag" }
+      "#": {"solid":true,"sprite":"grass"},
+      "%": {"solid":true,"sprite":"dirt"},
+      "=": {"solid":true,"sprite":"brick"},
+      "^": {"hazard":true,"sprite":"spike"},
+      "P": {"prefab":"player"},
+      "o": {"prefab":"coin"},
+      "e": {"prefab":"slime"},
+      "F": {"prefab":"flag"}
     },
     "rows": [
-      "                                        ",
-      "                                        ",
-      "                                        ",
-      "                                        ",
-      "               o                        ",
-      "              ===         o      o      ",
-      "                               #        ",
-      " P    ooo            ^^        #      F ",
-      "############  ###########   ############",
-      "%%%%%%%%%%%%  %%%%%%%%%%%   %%%%%%%%%%%%"
+      "                                                            ",
+      "                                                           =",
+      "                                                           =",
+      "                 o                                         =",
+      "             ooo                         o o o             =",
+      "            =====                o      =======       o o  =",
+      "                                 #                         =",
+      " P   o o o     e           ^^    %  o o              e    F=",
+      "####################  ###########%##############   #########",
+      "%%%%%%%%%%%%%%%%%%%%  %%%%%%%%%%%%%%%%%%%%%%%%%%   %%%%%%%%%"
     ]
   },
   "sounds": {
-    "jump": { "wave": "square", "freq": 330, "freqEnd": 660, "duration": 0.12, "volume": 0.15 },
-    "coin": { "wave": "triangle", "freq": 880, "freqEnd": 1320, "duration": 0.1 },
-    "hurt": { "wave": "sawtooth", "freq": 220, "freqEnd": 55, "duration": 0.4 },
-    "win": { "wave": "square", "freq": 523, "freqEnd": 1046, "duration": 0.5 },
-    "start": { "wave": "triangle", "freq": 440, "freqEnd": 880, "duration": 0.25 }
+    "jump": {"wave":"square","freq":320,"freqEnd":700,"duration":0.12,"volume":0.12},
+    "coin": {"wave":"triangle","freq":988,"freqEnd":1568,"duration":0.12,"volume":0.2},
+    "stomp": {"wave":"square","freq":600,"freqEnd":150,"duration":0.12,"volume":0.15},
+    "hurt": {"wave":"sawtooth","freq":300,"freqEnd":60,"duration":0.5,"volume":0.18},
+    "land": {"wave":"sine","freq":120,"freqEnd":60,"duration":0.08,"volume":0.15},
+    "win": {"wave":"square","freq":523,"freqEnd":1568,"duration":0.6,"volume":0.15},
+    "start": {"wave":"triangle","freq":440,"freqEnd":880,"duration":0.25}
   },
-  "sfx": { "jump": "jump", "pickup": "coin", "spiked": "hurt", "fell": "hurt", "goal": "win", "scene": "start" },
+  "sfx": {
+    "jump": "jump",
+    "pickup": "coin",
+    "stomp": "stomp",
+    "hurt": "hurt",
+    "spiked": "hurt",
+    "fell": "hurt",
+    "land": "land",
+    "goal": "win",
+    "scene": "start"
+  },
   "systems": [
-    { "use": "platformerControl", "with": { "tag": "player", "speed": 180, "jump": 560 } },
-    { "use": "gravity", "with": { "tag": "player", "g": 1400, "maxFall": 700 } },
-    { "use": "moveAndCollide", "with": { "tag": "player", "hazardEvent": "spiked", "fallEvent": "fell" } },
-    { "use": "animate", "with": { "tag": "player", "idle": "hero_idle", "run": "hero_run", "jump": "hero_air", "fall": "hero_air" } },
-    { "use": "collide", "with": { "a": "player", "b": "coin", "event": "pickup" } },
-    { "use": "collide", "with": { "a": "player", "b": "goal", "event": "goal" } },
+    {
+      "use": "platformerControl",
+      "with": {"tag":"player","speed":200,"jump":610,"accel":1600,"decel":2400,"jumpCut":0.45}
+    },
+    {"use":"patrol","with":{"tag":"enemy","speed":45}},
+    {"use":"gravity","with":{"tag":"player","g":1500,"maxFall":760}},
+    {"use":"gravity","with":{"tag":"enemy","g":1500,"maxFall":760}},
+    {"use":"gravity","with":{"tag":"ghost","g":1500}},
+    {
+      "use": "moveAndCollide",
+      "with": {"tag":"player","hazardEvent":"spiked","fallEvent":"fell","landEvent":"land"}
+    },
+    {"use":"moveAndCollide","with":{"tag":"enemy"}},
+    {"use":"move","with":{"tag":"ghost"}},
+    {
+      "use": "animate",
+      "with": {"tag":"player","idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_air","minSpeed":20}
+    },
+    {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hurt","bounce":420}},
+    {"use":"collide","with":{"a":"player","b":"coin","event":"pickup"}},
+    {"use":"collide","with":{"a":"player","b":"goal","event":"goal"}},
+    {
+      "use": "onEvent",
+      "with": {"event":"pickup","do":[{"op":"destroy","target":"b"},{"op":"addVar","var":"coins","value":1}]}
+    },
+    {
+      "use": "onEvent",
+      "with": {"event":"stomp","do":[{"op":"spawn","prefab":"slime_dead","at":"b"},{"op":"destroy","target":"b"}]}
+    },
     {
       "use": "onEvent",
       "with": {
-        "event": "pickup",
+        "event": "hurt",
         "do": [
-          { "op": "destroy", "target": "b" },
-          { "op": "addVar", "var": "coins", "value": 1 }
+          {"op":"spawn","prefab":"ghost","at":"a"},
+          {"op":"destroy","target":"a"},
+          {"op":"addVar","var":"lives","value":-1}
         ]
       }
     },
-    { "use": "onEvent", "with": { "event": "spiked", "do": [{ "op": "setStatus", "value": "lost" }] } },
-    { "use": "onEvent", "with": { "event": "fell", "do": [{ "op": "setStatus", "value": "lost" }] } },
     {
       "use": "onEvent",
       "with": {
-        "event": "goal",
+        "event": "spiked",
         "do": [
-          { "op": "max", "var": "best", "from": "coins" },
-          { "op": "setStatus", "value": "won" }
+          {"op":"spawn","prefab":"ghost","at":"a"},
+          {"op":"destroy","target":"a"},
+          {"op":"addVar","var":"lives","value":-1}
         ]
       }
     },
-    { "use": "everyTicks", "with": { "every": 60, "do": [{ "op": "addVar", "var": "time", "value": -1 }] } },
-    { "use": "loseWhen", "with": { "var": "time", "lte": 0 } }
+    {
+      "use": "onEvent",
+      "with": {
+        "event": "fell",
+        "do": [
+          {"op":"spawn","prefab":"ghost","at":"a"},
+          {"op":"destroy","target":"a"},
+          {"op":"addVar","var":"lives","value":-1}
+        ]
+      }
+    },
+    {"use":"countdown","with":{"tag":"squash","key":"life","destroyAtZero":true}},
+    {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"ghostGone"}},
+    {"use":"loseWhen","with":{"var":"lives","lte":0,"unlessTag":"ghost"}},
+    {"use":"onEvent","with":{"event":"ghostGone","do":[{"op":"restart"}]}},
+    {
+      "use": "onEvent",
+      "with": {"event":"goal","do":[{"op":"max","var":"best","from":"coins"},{"op":"setStatus","value":"won"}]}
+    },
+    {"use":"everyTicks","with":{"every":60,"do":[{"op":"addVar","var":"time","value":-1}]}},
+    {"use":"loseWhen","with":{"var":"time","lte":0}}
   ],
   "hud": [
-    { "text": "Coins {coins}", "x": 12, "y": 24 },
-    { "text": "Best {best}", "x": 240, "y": 24, "align": "center", "size": 14, "color": "#0c4a6e" },
-    { "text": "Time {time}", "x": 468, "y": 24, "align": "right" }
+    {"text":"","icon":"heart","repeat":"lives","x":12,"y":28,"size":18},
+    {"text":"{coins}","icon":"coin","x":240,"y":28,"align":"center","size":18},
+    {"text":"TIME {time}","x":468,"y":28,"align":"right","size":16}
   ]
 }

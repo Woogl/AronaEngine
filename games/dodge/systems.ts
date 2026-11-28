@@ -2,6 +2,7 @@
 import { builtinSystems } from "../../src/engine/systems.ts";
 import type { System, SystemRegistry } from "../../src/engine/types.ts";
 
+/** 보석이 가까운 플레이어 쪽으로 끌려옴 (x 방향만) */
 const magnet: System = (ctx, p: { tag: string; target: string; radius: number; strength: number }) => {
   const target = ctx.byTag(p.target)[0];
   if (!target) return;
@@ -13,8 +14,4 @@ const magnet: System = (ctx, p: { tag: string; target: string; radius: number; s
   }
 };
 
-const loseWhenZero: System = (ctx, p: { var: string }) => {
-  if ((ctx.state.vars[p.var] ?? 0) <= 0) ctx.state.status = "lost";
-};
-
-export const systems: SystemRegistry = { ...builtinSystems, magnet, loseWhenZero };
+export const systems: SystemRegistry = { ...builtinSystems, magnet };

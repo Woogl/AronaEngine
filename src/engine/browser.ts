@@ -72,6 +72,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     state = createState(def, seed, saved);
     inputs = [];
     fx.clear();
+    followCam(0);
   };
   const input = createInput(def, canvas, () => audio.unlock()); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리
   addEventListener("keydown", (e) => {
@@ -83,7 +84,18 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   });
   if (shouldShowTouch()) createTouchPad(def, input.held, () => audio.unlock());
 
-  const cam = () => cameraOffset({ ...sceneDef(def, state.scene), view }, state);
+  // 부드러운 카메라: 목표 위치를 지수적으로 따라감 (렌더 전용, 시뮬레이션과 무관). 씬이 바뀌면 바로 이동
+  let camPos = cameraOffset(sceneDef(def, state.scene), state, view);
+  let camScene = state.scene;
+  const followCam = (dt: number) => {
+    const target = cameraOffset(sceneDef(def, state.scene), state, view);
+    if (camScene !== state.scene || dt <= 0) (camPos = target), (camScene = state.scene);
+    else {
+      const k = 1 - Math.exp(-dt * 10);
+      camPos = { x: camPos.x + (target.x - camPos.x) * k, y: camPos.y + (target.y - camPos.y) * k };
+    }
+  };
+  const cam = () => camPos;
   const tick = (actions: string[]) => {
     inputs.push(actions);
     state = step(def, systems, state, actions);
@@ -93,7 +105,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   const draw = () => {
     audio.setMusic(sceneDef(def, state.scene).bgm);
-    render(g, def, state, (c) => fx.draw(c));
+    render(g, def, state, { cam: camPos, shake: fx.shakeOffset(), drawWorld: (c) => fx.draw(c) });
   };
   const dtMs = 1000 / def.tickRate;
   let acc = 0;
@@ -108,7 +120,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       acc -= dtMs;
     }
     if (paused) acc = 0;
-    else fx.update(elapsed / 1000);
+    else (fx.update(elapsed / 1000), followCam(elapsed / 1000));
     draw();
     requestAnimationFrame(frame);
   };
@@ -126,6 +138,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       for (let i = 0; i < n && state.status === "playing"; i++) {
         tick(actions);
         fx.update(1 / def.tickRate);
+        followCam(1 / def.tickRate);
       }
       draw();
       return api.getState();

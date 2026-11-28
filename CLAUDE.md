@@ -40,6 +40,10 @@ npm run smoke -- <game>                           # 실제 브라우저에서 �
 - `particles` + `fx`: 이벤트 타입 → 파티클 버스트. 이벤트는 a 엔티티 위치(`x,y`)를 갖는다. 브라우저 전용, 시뮬레이션·해시와 무관.
 - `music` + `bgm`(게임/씬별): 음표 문자열 `"C4 E4 G4 - _"` (`-` 쉼표, `_` 늘임) 다성 루프. 브라우저 전용.
 - `save.vars`: 브라우저 localStorage 에 저장되어 다음 판 시작값이 된다(최고 기록 등, Op `max` 와 함께). 시뮬레이션은 `createState(def, seed, saved)` 로 받고 리플레이에 `saved` 가 기록된다.
+- 연출(렌더 전용): `backdrop`(게임/씬별 하늘 그라데이션 `sky`, 시차 스크롤 `layers`, 흐르는 `stars`), `shake`(이벤트 → 화면 흔들림 px), `camera.lookahead`, 프리팹 `drawSize`(충돌 박스보다 큰 그림, 발 기준 정렬), HUD `icon`·`repeat`(하트 목숨), 엔티티 `data.blink > 0` 이면 깜빡임. 카메라는 브라우저에서 부드럽게 따라간다.
+- 플랫포머 조작감: `platformerControl` 의 `accel/decel/jumpCut` 과 내장 코요테 타임·점프 버퍼. 적은 `patrol` + `stomp`(밟기/피격), 무적은 `collide.skipIf` + `countdown`, 사망 연출은 유령 프리팹 + `loseWhen.unlessTag` + Op `restart`. 샘플 `games/platformer` 가 전부 사용한다.
+- 결과 화면: 씬에 `result: "won"|"lost"` 를 주면 헤드리스/봇/sim 은 그 씬에서 판을 끝내고 그 값을 status 로 보고한다 (게임오버·클리어 화면을 씬으로 만들 때).
+- 아트 품질: 스프라이트는 16x16 이상, 외곽선(어두운 색) + 2~3단 명암, 타일 32px 에 2배. 배경은 단색 대신 backdrop. 새 게임은 스크린샷으로 확인한다.
 - 입력: 액션마다 `keys`, `pad`(게임패드 A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStick*), `mouse`(left|middle|right). left/right/up/down 은 D-패드+왼쪽 스틱 자동. `"pointer": true` 면 마우스/터치 위치가 입력 토큰 `"@x,y"`(월드 좌표)로 들어와 `ctx.pointer` 가 된다 (`followPointer`). `__engine.step(n, ["steer", "@100,200"])` 처럼 테스트.
 ## 버그 재현
 브라우저 콘솔에서 `copy(JSON.stringify(__engine.exportReplay()))` → 파일 저장 → `npm run sim -- <game> --replay file.json`.

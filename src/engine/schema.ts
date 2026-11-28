@@ -11,7 +11,17 @@ const arr = (items: S): S => ({ type: "array", items });
 
 const wave = { enum: ["sine", "square", "triangle", "sawtooth"] };
 const world = obj({ width: num, height: num, background: str }, ["width", "height", "background"]);
-const camera = obj({ follow: { ...str, description: "따라갈 엔티티 태그" } }, ["follow"]);
+const camera = obj({ follow: { ...str, description: "따라갈 엔티티 태그" }, lookahead: { ...num, description: "바라보는 쪽으로 앞을 보여줄 px" } }, ["follow"]);
+const backdrop = obj({
+  sky: { ...arr(str), description: "위→아래 그라데이션 색" },
+  layers: arr(
+    obj(
+      { sprite: str, x: num, y: num, scale: num, parallax: { ...num, description: "0 고정 ~ 1 월드와 같이" }, gap: num, drift: { ...num, description: "자동 가로 흐름 px/s" }, fillBelow: str },
+      ["sprite", "y"],
+    ),
+  ),
+  stars: obj({ count: num, colors: arr(str), speed: num, size: num }, ["count", "colors"]),
+});
 const initial = arr(obj({ prefab: str, pos: vec }, ["prefab", "pos"]));
 const tilemap = obj(
   {
@@ -23,7 +33,7 @@ const tilemap = obj(
 );
 const systems = arr(obj({ use: str, with: { type: "object" } }, ["use"]));
 const hud = arr(
-  obj({ text: str, x: num, y: num, align: { enum: ["left", "center", "right"] }, size: num, color: str }, ["text", "x", "y"]),
+  obj({ text: str, x: num, y: num, align: { enum: ["left", "center", "right"] }, size: num, color: str, icon: str, repeat: { ...str, description: "이 변수 값만큼 icon 반복" } }, ["text", "x", "y"]),
 );
 
 export const gameSchema: S = {
@@ -60,6 +70,7 @@ export const gameSchema: S = {
           shape: { enum: ["rect", "circle"] },
           color: str,
           sprite: str,
+          drawSize: { ...vec, description: "그림 크기 (충돌 박스 size 보다 크게 그릴 때)" },
           data: map({ type: ["number", "string", "boolean"] }),
         }),
       ),
@@ -110,11 +121,15 @@ export const gameSchema: S = {
           bgm: str,
           onWin: str,
           onLose: str,
+          result: { enum: ["won", "lost"], description: "결과 화면 씬: 헤드리스는 여기서 판 종료" },
+          backdrop,
         }),
       ),
       startScene: str,
       save: obj({ vars: arr(str) }, ["vars"]),
       pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
+      backdrop,
+      shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
     },
     ["id", "title", "tickRate", "world", "actions", "vars", "prefabs", "initial", "systems"],
   ),
