@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "palette": {"g":"#5aa84c","G":"#3d8a3a","l":"#86cf6a"},
+  "pixels": [
+    "....l.....l.....",
+    "..l.g..l..g.l...",
+    "..g.gl.g.lg.g...",
+    ".lgGgg.gGgg.gGl."
+  ]
+}
