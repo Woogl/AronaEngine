@@ -3,10 +3,11 @@
 import type { Policy } from "../../engine/headless.ts";
 import { hazardAt, solidAt } from "../../engine/tilemap.ts";
 import { has } from "../../engine/components.ts";
+import { C } from "./components.gen.ts";
 import { entities } from "../../engine/ecs.ts";
 import type { Entity, State } from "../../engine/types.ts";
 
-const player = (s: State) => entities(s).find((e) => has(e, "player"));
+const player = (s: State) => entities(s).find((e) => has(e, C.player));
 const onMenu = (s: State) => s.scene === "title";
 
 /** 시작만 누르고 아무것도 안 함 — 시간 초과로 져야 한다 */
@@ -31,7 +32,7 @@ export const jumper: Policy = (s, def) => {
   for (let y = feet + 4; y < def.world.height; y += ts / 2) if (solidAt(def, ahead(ts * 0.4), y)) gap = false;
   const spike = hazardAt(def, ahead(ts * 0.6), feet - 4) || hazardAt(def, ahead(ts * 1.1), feet - 4);
   const enemy = entities(s).some(
-    (e: Entity) => has(e, "enemy") && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 2.2 && Math.abs(e.pos.y - p.pos.y) < ts,
+    (e: Entity) => has(e, C.enemy) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 2.2 && Math.abs(e.pos.y - p.pos.y) < ts,
   );
   return p.onGround && (wall || gap || spike || enemy) ? ["right", "jump"] : ["right"];
 };

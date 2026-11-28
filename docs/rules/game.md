@@ -16,12 +16,13 @@ games/<id>/
                  선택. <이름>.json 하나에 항목 하나 (예: prefabs/enemy.json = 프리팹 "enemy"). 첫 줄
                  "$schema": "../../../schema/parts/prefabs.schema.json" 로 자동완성
   game.gen.json  생성물 (커밋 안 함). npm run assemble 이 game.json + 항목 폴더를 합친 것. index.ts·main.ts 가 읽는다
+  components.gen.ts 생성물 (커밋 안 함). 컴포넌트 이름 `C.player`·필드 경로 `F.health.hp` 상수. 게임 코드(봇·시스템·테스트)는 문자열 대신 이것을 써서 오타를 타입 오류로 잡는다
 ```
 같은 이름이 game.json 과 항목 파일 양쪽에 있으면 오류. 새 프리팹·씬·스프라이트는 항목 파일로 만든다 (다른 작업과 충돌하지 않게). `npm test`·`sim`·`build`·`dev` 는 먼저 자동으로 조립한다.
 이 밖의 파일·폴더는 거부된다. 폴더 id 는 소문자·숫자·`-` 만.
 
 ## 새 게임 만들기
-1. 비슷한 샘플을 복사해 `games/<id>` 생성, `game.json` 의 `id` 변경. (`dodge`: 탑다운/랜덤 스폰, `platformer`: 타일맵/중력/카메라)
+1. `npm run new -- <id> --from <샘플> --title "제목"` 으로 만든다 (`dodge`: 탑다운/랜덤 스폰, `platformer`: 타일맵/중력/카메라). 폴더 복사·이름·기준치(baseline.json)까지 해 주고, 만든 직후 `npm run check` 를 통과한다.
 2. `game.json` 수정 → `npm run sim -- <id>` 가 정의 오류를 먼저 알려준다.
 3. `bots.ts` 에 최소 `idle`(하한) 과 숙련 봇(상한) 작성.
 4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이·썸네일 공통 계약) 한 줄과 게임별 계약(이겨야 하는 조건, 져야 하는 조건) 작성.

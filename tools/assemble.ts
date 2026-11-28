@@ -1,16 +1,20 @@
 // 게임 정의 조립 (`npm run assemble`, install·test·sim·build·check 앞에서 자동으로 돈다).
 // games/<id>/game.json + 항목 폴더(prefabs/·scenes/·sprites/ … 의 <이름>.json 하나씩)를 합쳐 games/<id>/game.gen.json 을 만든다.
+// 함께 games/<id>/components.gen.ts (컴포넌트 이름·필드 경로 상수)도 만든다.
 // 항목을 파일 하나씩으로 나누면 여러 작업이 다른 프리팹·씬을 고쳐도 충돌하지 않는다. game.gen.json 은 생성물이라 커밋하지 않는다.
 //   npm run assemble            모든 게임 조립
 //   npm run assemble -- --check 조립 결과가 game.gen.json 과 같은지만 검사 (다르면 실패)
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BUILTIN_COMPONENTS } from "../engine/components.ts";
 import { formatJson } from "./format.ts";
 
 /** 파일 하나씩으로 나눌 수 있는 game.json 의 맵 항목 (폴더 이름 = 항목 이름) */
 export const PART_DIRS = ["components", "prefabs", "scenes", "sprites", "animations", "sounds", "music", "particles"] as const;
 export const GEN_FILE = "game.gen.json";
+/** 컴포넌트 이름·필드 경로 상수 (생성물). 게임 코드가 문자열 대신 C.player, F.health.hp 로 써서 오타를 타입 오류로 잡는다 */
+export const COMPONENTS_FILE = "components.gen.ts";
 export const PART_NAME = /^[a-z0-9_]+$/; // 소문자 snake_case (docs/rules/naming.md, 대소문자만 다른 파일이 OS 마다 다르게 동작하지 않게)
 const BOM = /^﻿/;
 
@@ -68,6 +72,33 @@ export const gameDirs = (root = "games") =>
     .filter((g) => existsSync(join(root, g, "game.json")))
     .map((g) => `${root}/${g}`);
 
+/** 조립된 정의 → components.gen.ts 내용 (게임 컴포넌트 + 빌트인 컴포넌트) */
+export function componentsSource(def: Record<string, unknown>): string {
+  const own = (typeof def.components === "object" && def.components !== null ? def.components : {}) as Record<string, Record<string, unknown>>;
+  const all: Record<string, string[]> = {};
+  for (const [name, c] of Object.entries(BUILTIN_COMPONENTS)) all[name] = Object.keys(c.fields);
+  for (const [name, fields] of Object.entries(own)) all[name] = Object.keys(fields ?? {});
+  const names = Object.keys(all).sort();
+  const lines = [
+    "// 생성물 (npm run assemble, 커밋 안 함): 이 게임의 컴포넌트 이름(C)과 필드 경로(F). 문자열 대신 쓰면 오타가 타입 오류가 된다. 키는 이름이 규칙에 어긋나도 깨지지 않게 따옴표로 쓴다.",
+    "export const C = {",
+    ...names.map((n) => `  ${JSON.stringify(n)}: ${JSON.stringify(n)},`),
+    "} as const;",
+    "export const F = {",
+    ...names.map((n) => `  ${JSON.stringify(n)}: {${all[n].length ? ` ${all[n].map((f) => `${JSON.stringify(f)}: ${JSON.stringify(`${n}.${f}`)}`).join(", ")} ` : ""}},`),
+    "} as const;",
+    "",
+  ];
+  return lines.join("\n");
+}
+
+const writeIfChanged = (path: string, text: string, check: boolean, errs: string[], what: string) => {
+  const cur = existsSync(path) ? readFileSync(path, "utf8") : "";
+  if (cur === text) return;
+  if (check) errs.push(`${path.replaceAll("\\", "/")}: ${what}`);
+  else writeFileSync(path, text);
+};
+
 /** 모든 게임을 조립해 game.gen.json 을 쓴다 (check 면 쓰지 않고 다른지만 본다). 오류 목록을 돌려준다 */
 export function assembleAll(root = "games", check = false): string[] {
   const errs: string[] = [];
@@ -75,12 +106,8 @@ export function assembleAll(root = "games", check = false): string[] {
     const { def, errors } = assembleGame(dir);
     errs.push(...errors);
     if (errors.length) continue;
-    const text = formatJson(def);
-    const out = join(dir, GEN_FILE);
-    const cur = existsSync(out) ? readFileSync(out, "utf8") : "";
-    if (cur === text) continue;
-    if (check) errs.push(`${dir}/${GEN_FILE}: 조립 결과와 다르다 (npm run assemble)`);
-    else writeFileSync(out, text);
+    writeIfChanged(join(dir, GEN_FILE), formatJson(def), check, errs, "조립 결과와 다르다 (npm run assemble)");
+    writeIfChanged(join(dir, COMPONENTS_FILE), componentsSource(def), check, errs, "컴포넌트 상수가 정의와 다르다 (npm run assemble)");
   }
   return errs;
 }

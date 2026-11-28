@@ -2,10 +2,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GEN_FILE, PART_DIRS, PART_NAME } from "./assemble.ts";
+import { COMPONENTS_FILE, GEN_FILE, PART_DIRS, PART_NAME } from "./assemble.ts";
+
+/** 게임 폴더 id: 소문자·숫자·- (npm run new 도 같은 규칙) */
+export const GAME_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export const requiredFiles = (id: string) => ["game.json", "index.ts", "main.ts", "bots.ts", `${id}.test.ts`];
-export const optionalFiles = ["systems.ts", "thumbnail.png", GEN_FILE]; // thumbnail.png 는 game.json 에 thumbnail.image 로 선언했을 때만. game.gen.json 은 조립 생성물
+export const optionalFiles = ["systems.ts", "thumbnail.png", GEN_FILE, COMPONENTS_FILE]; // thumbnail.png 는 game.json 에 thumbnail.image 로 선언했을 때만. game.gen.json 은 조립 생성물
 /** 항목별 파일 폴더 (prefabs/ 등). 안에는 <이름>.json 만 (npm run assemble 이 검사) */
 export const optionalDirs: readonly string[] = PART_DIRS;
 
@@ -19,7 +22,7 @@ export function checkLayout(gamesDir = "games"): string[] {
       errs.push(`${gamesDir}/${id}: games/ 에는 게임 폴더만 둔다`);
       continue;
     }
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) errs.push(`${gamesDir}/${id}: 게임 id 는 소문자·숫자·'-' 만 쓴다`);
+    if (!GAME_ID.test(id)) errs.push(`${gamesDir}/${id}: 게임 id 는 소문자·숫자·'-' 만 쓴다`);
     const required = requiredFiles(id);
     const present = readdirSync(dir);
     for (const f of required) if (!present.includes(f)) errs.push(`${gamesDir}/${id}/${f}: 필수 파일이 없음`);
