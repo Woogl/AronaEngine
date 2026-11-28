@@ -179,6 +179,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
   } else need(!def.startScene, "startScene: scenes 가 없음");
 
+  const badEvents = new Set<string>();
   for (const name of def.scenes ? Object.keys(def.scenes) : [""]) {
     const d = sceneDef(def, name);
     const at = name ? `scenes.${name}: ` : "";
@@ -210,7 +211,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       sys.params.check(s.with ?? {}, `systems[${n}].with`, r);
       for (const e of r.errors) nd(false, `${e} (${s.use})`);
       for (const ref of r.refs) {
-        if (ref.kind === "emits" || ref.kind === "event") nd(NAME_RULES.word.re.test(ref.name), `${ref.path}: 이벤트 이름 "${ref.name}" 은 ${NAME_RULES.word.doc}`);
+        if ((ref.kind === "emits" || ref.kind === "event") && !NAME_RULES.word.re.test(ref.name) && !badEvents.has(ref.name)) {
+          badEvents.add(ref.name); // 씬·사용처마다 반복하지 않고 이름당 한 번
+          nd(false, `${ref.path}: 이벤트 이름 "${ref.name}" 은 ${NAME_RULES.word.doc}`);
+        }
         if (ref.kind === "emits") events.add(ref.name);
         else if (ref.kind === "event") listens.push(ref);
         else {

@@ -50,3 +50,7 @@ test("이름: game.json 데이터 이름 규칙을 validateDef 가 잡는다", (
 test("이름: 빌트인 Op 이름은 camelCase", () => {
   for (const op of Object.keys(opParam.cases)) assert.match(op, /^[a-z][a-zA-Z0-9]*$/);
 });
+
+test("이름: declare const 도 최상위 상수로 본다", () => {
+  assert.deepEqual(names("declare const MAX_X: number;\nexport declare const LIMIT: number;"), []);
+});

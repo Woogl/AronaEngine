@@ -28,9 +28,9 @@ export function namingErrors(file: string, src: string): string[] {
     if (!CAMEL.test(m[1])) bad(m.index, m[1], "camelCase 함수 이름이어야 함 (예: moveAndCollide)");
   }
   // 변수 (const 타입 매개변수 <const T> 제외): 모듈 최상위 const 만 UPPER_SNAKE 허용 (고정 표·한계값·정규식), 나머지는 camelCase. 구조 분해는 건너뜀
-  for (const m of code.matchAll(/(^|(?<![\w$.]|[<,]\s*))(export\s+)?(const|let|var)\s+([\w$]+)/gm)) {
-    const name = m[4];
-    const topConst = m[3] === "const" && (m.index === 0 || code[m.index - 1] === "\n");
+  for (const m of code.matchAll(/(^|(?<![\w$.]|[<,]\s*))(export\s+)?(declare\s+)?(const|let|var)\s+([\w$]+)/gm)) {
+    const name = m[5];
+    const topConst = m[4] === "const" && (m.index === 0 || code[m.index - 1] === "\n");
     if (CAMEL.test(name) || (topConst && UPPER_SNAKE.test(name))) continue;
     bad(m.index, name, topConst ? "camelCase 또는 (고정 상수면) UPPER_SNAKE 여야 함" : "camelCase 여야 함 (UPPER_SNAKE 는 모듈 최상위 const 만)");
   }
