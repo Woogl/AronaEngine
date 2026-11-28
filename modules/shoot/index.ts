@@ -1,7 +1,7 @@
 // 기능 모듈 shoot: 엔티티가 발사체를 버튼이나 일정 주기로 단일·부채꼴·고리·나선 모양으로 쏜다.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
-import { arr, bool, emits, num, oneOf, opt, ref, str, system, tags } from "../../engine/sim/params.ts";
+import { arr, bool, emits, num, oneOf, opt, pair, ref, str, system, tags } from "../../engine/sim/params.ts";
 import { raycast } from "../../engine/sim/tilemap.ts";
 import type { ComponentDecl, Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 
@@ -40,6 +40,7 @@ const shoot = system(
     jitter: opt(num(), 0),
     gap: opt(num(), 0),
     muzzle: opt(num(), 0),
+    pivot: opt(pair(num()), [0, 0]),
     reach: opt(num()),
     lineOfSight: opt(bool()),
     onlyIf: opt(ref("numberField")),
@@ -49,7 +50,7 @@ const shoot = system(
   },
   "tag 엔티티가 shot 을 speed 로 쏜다. 언제: action 이 있으면 누르는 동안(trigger: press 면 새로 누른 틱에만, 누르고 있어도 연사 안 됨) 엔티티마다 everyTicks 틱 간격(shooter.last), 없으면 everyTicks 틱마다 자동 (모든 엔티티가 씬의 시계 sceneTick 으로 같은 박자, 나선 단계도 sceneTick 기준). " +
     "방향: aimAt 엔티티 쪽, 아니면 aim(down·up·left·right·facing), upAction 을 누르면 위 (diagonalUp 이면 액션 left·right 도 누를 때 바라보는 쪽 위 45°, 그 이름의 액션이 없으면 대각선 없음. upSkipIf 필드 > 0 인 엔티티는 위로 못 겨눔). lift 면 그 방향을 위로 lift 도 들어 올림 (오른쪽·왼쪽 모두 위로). lob(탄의 중력 px/s²) 이 있으면 aimAt 쪽 수평에서 lift 도로, 대상 거리에 떨어지는 속도로 던짐 (최대 speed). 모양: count 발을 spread 도 부채꼴(360 이면 고리)로, turn 도씩 회전(나선, everyTicks 틱마다 한 단계), ±jitter 도 흔들림, gap 이면 나란히. " +
-    "muzzle px 앞에서 나온다. 거르기: reach(aimAt 이 그 거리 안), lineOfSight 면 aimAt 까지 solid 타일이 가리지 않을 때만 (벽 너머는 보지 못한다), onlyIf/skipIf(엔티티의 컴포넌트.필드 > 0 일 때만/아닐 때만), states 면 엔티티의 fsm.state 가 그중 하나일 때만 (보스 단계. 단계는 게임 코드가 ctx.setFsm 으로 바꾸고, 이름은 검증하지 않으니 오타면 쏘지 않는다). 쏘면 fireEvent",
+    "muzzle px 앞에서 나온다 (pivot [x,y] 면 몸 가운데가 아니라 그만큼 옮긴 총 자리에서 재고, x 는 바라보는 쪽으로 뒤집힌다: 손에 든 총의 어깨 자리). 거르기: reach(aimAt 이 그 거리 안), lineOfSight 면 aimAt 까지 solid 타일이 가리지 않을 때만 (벽 너머는 보지 못한다), onlyIf/skipIf(엔티티의 컴포넌트.필드 > 0 일 때만/아닐 때만), states 면 엔티티의 fsm.state 가 그중 하나일 때만 (보스 단계. 단계는 게임 코드가 ctx.setFsm 으로 바꾸고, 이름은 검증하지 않으니 오타면 쏘지 않는다). 쏘면 fireEvent",
   (ctx, p) => {
     const tick = ctx.game.sceneTick;
     if (p.action ? !(p.trigger === "press" ? ctx.pressed : ctx.input).has(p.action) : tick % p.everyTicks !== 0) return;
@@ -66,7 +67,8 @@ const shoot = system(
       const last = numCol(t, "shooter.last");
       if (p.action && last && tick - last[row] < p.everyTicks) continue;
       const c = core(t);
-      const x = c.x[row], y = c.y[row];
+      // 총 자리: 몸 가운데에서 pivot 만큼 (x 는 바라보는 쪽). 조준·시야도 여기서 잰다
+      const x = c.x[row] + p.pivot[0] * (c.facing[row] || 1), y = c.y[row] + p.pivot[1];
       // 기준 방향 (ux, uy): 조준이면 대상 쪽 단위 벡터 (sqrt 는 IEEE 로 어디서나 같다), 아니면 aim
       const dx = target ? target.x - x : 0, dy = target ? target.y - y : 0;
       const len = Math.sqrt(dx * dx + dy * dy) || 1;
