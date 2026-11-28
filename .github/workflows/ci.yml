@@ -47,6 +47,9 @@ jobs:
           npm run sim -- platformer --bot jumper --seeds 1-5 | tail -1
       - run: npm run build
       - run: npx playwright install --with-deps chromium
+      - name: (임시) WebGPU 가능 여부 탐색
+        continue-on-error: true
+        run: node tools/gpu-probe.mjs
       - name: 브라우저 스모크 테스트
         run: for g in $(ls dist/*.html | xargs -n1 basename | sed 's/\.html$//' | grep -v '^index$'); do npm run smoke -- "$g"; done
       - name: 썸네일 생성 (브라우저 재생 해시 = 헤드리스 해시)
