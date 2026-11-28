@@ -1,6 +1,6 @@
 # AronaEngine (v0)
 
-AI First 2D 게임 엔진. 이름은 AI 가 만드는 엔진답게 AI 비서 아로나(블루 아카이브)에서 따왔다.
+AI First 2D 게임 엔진.
 
 **▶ 게임 목록 (바로 플레이): https://woogl.github.io/AronaEngine/**
 
