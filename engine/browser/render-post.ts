@@ -55,7 +55,7 @@ fn blur(uv: vec2f, dir: vec2f) -> vec4f {
   var c = vec3f(tap(uv + off).r, tap(uv).g, tap(uv - off).b) + textureSampleLevel(glow, samp, uv, 0.0).rgb * u.strength;
   let v = uv - 0.5;
   c *= 1.0 - u.vignette * smoothstep(0.1, 0.5, dot(v, v));
-  c *= 1.0 - u.scanlines * (0.5 + 0.5 * sin(o.pos.y * 2.0944)); // 3px 주기
+  c *= 1.0 - u.scanlines * (0.5 + 0.5 * sin(o.uv.y * u.size.y * 2.0944)); // 게임 좌표 3px 주기 (출력 해상도와 무관하게 같은 모양)
   return vec4f(c, 1.0);
 }
 `;
