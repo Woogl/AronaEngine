@@ -1,7 +1,6 @@
 // Iron Rumble 전용 시스템: 보스 단계와 게임 규칙(피해·처치와 사망 연출·피격·아이템·승패). 조작·순찰·밟기·사격·탄막·피격·스폰은 기능 모듈, 수치는 game.json with.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, ref, system } from "../../engine/sim/params.ts";
-import { cosSin } from "../../engine/sim/math.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as hurt from "../../modules/hurt/index.ts";
 import * as motionState from "../../modules/motion-state/index.ts";
@@ -89,8 +88,6 @@ const rules = system(
         ctx.emit(p.killEvent, id);
         ctx.spawn(p.bossWreck, { at: id, facing: c.facing[l.row] || -1 });
         for (const t of ctx.tables(C.bullet)) for (const b of t.ids) ctx.destroy(b);
-        // 달린 포도 같은 틱에 지운다 (followParent 가 다음 틱에 지우기 전에 한 번 더 쏘지 않게)
-        for (const g of ctx.rows(C.bossgun)) if (numCol(g.t, "parent.id")?.[g.row] === id) ctx.destroy(g.t.ids[g.row]);
       } else if (l.t.components.includes(C.walker)) {
         // 볼트봇: 총에 맞아 뒤로 튕기며 쓰러진다 (폭발 없음)
         ctx.emit(p.downEvent, id);
@@ -247,30 +244,6 @@ const pose = system(
   },
 );
 
-/** 날아가는 쪽을 향해 그린다: look.angle 을 속도 방향(정수 도)으로. atan 대신 cosSin 표에서 가장 가까운 각을 고른다 (결정론) */
-const faceVelocity = system(
-  { tag: ref("component") },
-  "tag 엔티티의 look.angle 을 속도 방향(시계 방향 도, 정수)으로. 멈춰 있으면 그대로",
-  (ctx, p) => {
-    for (const t of ctx.tables(p.tag)) {
-      const c = core(t);
-      const angle = numCol(t, "look.angle");
-      if (!angle) continue;
-      for (let r = 0; r < t.ids.length; r++) {
-        const len = Math.sqrt(c.vx[r] * c.vx[r] + c.vy[r] * c.vy[r]);
-        if (len === 0) continue;
-        let best = 0, err = Infinity;
-        for (let d = -179; d <= 180; d++) {
-          const [cs, sn] = cosSin(d);
-          const ex = cs - c.vx[r] / len, ey = sn - c.vy[r] / len, e = ex * ex + ey * ey;
-          if (e < err) [best, err] = [d, e];
-        }
-        angle[r] = best;
-      }
-    }
-  },
-);
-
 export const systems: SystemRegistry = {
   ...builtinSystems,
   ...inputMove.systems, ...jump.systems,
@@ -285,5 +258,4 @@ export const systems: SystemRegistry = {
   gunPhase,
   pose,
   crouch,
-  faceVelocity,
 };

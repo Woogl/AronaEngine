@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { fileNameError, namingErrors } from "./naming.ts";
 import { validateDef } from "../engine/sim/validate.ts";
 import { builtinSystems } from "../engine/sim/systems.ts";
-import * as dodge from "../games/dodge/index.ts";
+import * as crypt from "../games/ember-crypt/index.ts";
 import type { GameDef } from "../engine/sim/types.ts";
 
 const names = (src: string) => namingErrors("x.ts", src).map((e) => e.replace(/^x\.ts:\d+: /, ""));
@@ -38,13 +38,13 @@ test("이름: 소스 파일은 소문자 케밥", () => {
 });
 
 test("이름: game.json 데이터 이름 규칙을 validateDef 가 잡는다", () => {
-  const def: GameDef = structuredClone(dodge.def);
-  def.prefabs.rockBig = def.prefabs.rock_big; // snake_case 여야 함
+  const def: GameDef = structuredClone(crypt.def);
+  def.prefabs.chestOpen = def.prefabs.chest_open; // snake_case 여야 함
   def.vars.best_score = 0; // camelCase 여야 함
   def.actions.move_left = { keys: ["KeyQ"] }; // 한 단어
   def.sfx = { ...def.sfx, big_hit: "hit" }; // 이벤트도 한 단어
-  const errs = validateDef(def, dodge.systems).filter((e) => e.includes("이름은"));
-  for (const bad of ["prefabs.rockBig", "vars.best_score", "actions.move_left", "sfx.big_hit"]) assert.ok(errs.some((e) => e.startsWith(bad)), `${bad} 를 잡아야 함: ${errs.join(" / ")}`);
+  const errs = validateDef(def, crypt.systems).filter((e) => e.includes("이름은"));
+  for (const bad of ["prefabs.chestOpen", "vars.best_score", "actions.move_left", "sfx.big_hit"]) assert.ok(errs.some((e) => e.startsWith(bad)), `${bad} 를 잡아야 함: ${errs.join(" / ")}`);
 });
 
 test("이름: 빌트인 시스템 이름은 camelCase", () => {

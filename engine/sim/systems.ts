@@ -5,6 +5,7 @@
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
 import { arr, bool, CHILDREN_TAG, dict, either, emits, num, oneOf, opt, ref, stageOf, system, tags } from "./params.ts";
 import { visibleSize } from "./camera.ts";
+import { angleOf } from "./math.ts";
 import { splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
@@ -319,10 +320,29 @@ export const builtinSystems: SystemRegistry = {
     },
   ),
 
-  followParent: system(
-    { orphan: opt(oneOf(["destroy", "keep"] as const), "destroy") },
-    "parent 컴포넌트(id, ox, oy, flip)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감. flip 이면 부모 facing 이 -1 일 때 ox 를 뒤집고 facing 도 따라감. 부모가 사라지면 orphan=destroy 면 함께 삭제. 부모 번호가 자식보다 크면(실행 중에 parent.id 를 바꾼 경우) 한 틱 늦게 따라감",
+  faceVelocity: system(
+    { tag: tags() },
+    "tag 엔티티를 날아가는 쪽으로 돌려 그린다: look.angle 을 속도 방향(정수 도, 시계 방향, 0 = 오른쪽)으로 (look 이 없으면 붙인다), facing 은 1 (좌우 반전 없이 돌리기만으로 방향). 멈춰 있으면 그대로. 그림은 오른쪽을 보게 그린다. facing 을 덮어쓰니 날아가기만 하는 것(탄)에 쓴다 (걷는 몸·motionState 와 함께 쓰지 않는다)",
     (ctx, p) => {
+      for (const t of ctx.tables(p.tag)) {
+        const c = core(t);
+        const angle = numCol(t, "look.angle");
+        for (let r = 0; r < t.ids.length; r++) {
+          if (c.vx[r] === 0 && c.vy[r] === 0) continue;
+          const deg = angleOf(c.vx[r], c.vy[r]);
+          c.facing[r] = 1;
+          if (angle) angle[r] = deg;
+          else ctx.addComponent(t.ids[r], "look", { angle: deg });
+        }
+      }
+    },
+    { stages: stageOf("sense") },
+  ),
+
+  followParent: system(
+    {},
+    "parent 컴포넌트(id, ox, oy, flip)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감. flip 이면 부모 facing 이 -1 일 때 ox 를 뒤집고 facing 도 따라감. 부모를 지우면(ctx.destroy) 자식도 같은 때 지워진다 (parent.id 를 없는 번호로 바꾼 자식은 여기서 삭제). 부모 번호가 자식보다 크면(실행 중에 parent.id 를 바꾼 경우) 한 틱 늦게 따라감",
+    (ctx) => {
       // 번호 순: 부모(작은 번호)가 자식보다 먼저 갱신되어 손자까지 한 틱에 따라간다
       for (const { t, row } of ctx.rows("parent")) {
         const id = t.ids[row];
@@ -330,7 +350,7 @@ export const builtinSystems: SystemRegistry = {
         const pid = numCol(t, "parent.id")![row];
         const at = ctx.locate(pid);
         if (!at) {
-          if (!ctx.alive(pid) && p.orphan === "destroy") ctx.destroy(id);
+          if (!ctx.alive(pid)) ctx.destroy(id);
           continue; // 부모가 아직 생성 대기 중이면 다음 틱에
         }
         const pc = core(at.t), c = core(t);

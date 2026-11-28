@@ -30,7 +30,7 @@ test("규칙 위반을 잡는다 (층은 폴더로)", () => {
   assert.equal(violation("games/a/a.test.ts", "../../engine/test/contract.ts"), undefined);
   assert.match(violation("engine/sim/world.ts", "node:fs") ?? "", /test 층만/);
   assert.equal(violation("engine/sim/world.test.ts", "node:fs"), undefined);
-  assert.match(violation("engine/sim/world.ts", "../../games/dodge/index.ts") ?? "", /engine 밖/);
+  assert.match(violation("engine/sim/world.ts", "../../games/ember-crypt/index.ts") ?? "", /engine 밖/);
   assert.match(violation("engine/sim/world.ts", "esbuild") ?? "", /npm 패키지/);
   assert.match(violation("games/a/bots.ts", "../b/bots.ts") ?? "", /다른 게임/);
   assert.match(violation("games/a/bots.ts", "../../engine/sim/world.ts") ?? "", /공개 API 가 아니다/);
@@ -58,11 +58,11 @@ test("기능 모듈: 엔진 공개 API 만 쓰고, 다른 모듈·게임을 모�
   assert.equal(violation("modules/patrol/index.ts", "../../engine/sim/ecs.ts"), undefined);
   assert.equal(violation("modules/patrol/index.ts", "./helper.ts"), undefined);
   assert.match(violation("modules/patrol/index.ts", "../stomp/index.ts") ?? "", /모듈끼리/);
-  assert.match(violation("modules/patrol/index.ts", "../../games/dodge/systems.ts") ?? "", /엔진\(engine\)만/);
+  assert.match(violation("modules/patrol/index.ts", "../../games/ember-crypt/systems.ts") ?? "", /엔진\(engine\)만/);
   assert.match(violation("modules/patrol/index.ts", "../../engine/sim/world.ts") ?? "", /공개 API 가 아니다/);
   assert.equal(violation("modules/patrol/patrol.test.ts", "../../engine/sim/world.ts"), undefined);
   assert.match(violation("modules/patrol/index.ts", "node:fs") ?? "", /node:/);
   assert.match(violation("engine/sim/systems.ts", "../../modules/patrol/index.ts") ?? "", /engine 밖/);
-  assert.equal(violation("games/dodge/systems.ts", "../../modules/spawner/index.ts"), undefined);
-  assert.match(violation("games/dodge/systems.ts", "../../modules/spawner/other.ts") ?? "", /index\.ts 만/);
+  assert.equal(violation("games/ember-crypt/systems.ts", "../../modules/spawner/index.ts"), undefined);
+  assert.match(violation("games/ember-crypt/systems.ts", "../../modules/spawner/other.ts") ?? "", /index\.ts 만/);
 });
