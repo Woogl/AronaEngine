@@ -17,7 +17,7 @@ call npm install
 if errorlevel 1 goto fail
 :installed
 
-if exist dist\thumbs\ goto thumbs_ready
+if exist dist\thumbs\*.png goto thumbs_ready
 echo 게임 목록 썸네일을 만드는 중입니다. 처음 한 번만 합니다...
 call npm run build >nul 2>nul && call npm run thumbs >nul 2>nul
 if errorlevel 1 echo 썸네일을 만들지 못했습니다. 그림 없이 목록만 보입니다.
