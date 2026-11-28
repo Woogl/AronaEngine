@@ -120,6 +120,8 @@ r = await page.evaluate(() => {
 });
 await page.waitForTimeout(100); // 마지막 프레임이 화면에 올라가게
 await page.screenshot({ path: `dist/${game}-smoke.png` });
+// 묶음 글꼴: 빌드가 넣은 Noto Sans KR 이 읽혀 게임 글자에 쓰인다 (시스템 글꼴로 떨어지면 기계마다 화면이 달라진다)
+checks.font = await page.evaluate(() => [...document.fonts].some((f) => f.family.includes("Noto Sans KR") && f.status === "loaded"));
 // 인스펙터: 켜면 패널이 뜨고 상태가 보인다 (스크린샷 뒤에 켜서 위 스크린샷은 그대로)
 checks.inspector = await page.evaluate(async () => {
   window.__engine.inspect(true);

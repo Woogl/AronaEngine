@@ -4,17 +4,19 @@ import { context } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, watch, writeFileSync } from "node:fs";
 import type { GameDef } from "../engine/sim/types.ts";
 import { assembleAll, GEN_FILE } from "./assemble.ts";
+import { FONT_FILE, fontFace } from "./font.ts";
 import { escapeHtml, galleryPage } from "./gallery.ts";
 
 const games = readdirSync("games").filter((g) => existsSync(`games/${g}/main.ts`));
 mkdirSync("dist/dev", { recursive: true });
 const page = (g: string, title: string) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${escapeHtml(title)}</title>
-<style>html,body{margin:0;height:100%;background:#020617;display:flex;align-items:center;justify-content:center}</style></head>
+<style>${fontFace("url(font.ttf)")}html,body{margin:0;height:100%;background:#020617;display:flex;align-items:center;justify-content:center}</style></head>
 <body><script src="${g}.js"></script><script>new EventSource("/esbuild").addEventListener("change", () => location.reload())</script></body></html>`;
 // 첫 화면은 배포 사이트와 같은 목록 페이지. 썸네일은 `npm run thumbs` 가 만든 dist/thumbs 가 있으면 복사해 쓴다
 const defs: GameDef[] = [];
 for (const g of games) defs.push((await import(`../games/${g}/index.ts`)).def as GameDef);
 for (const [i, g] of games.entries()) writeFileSync(`dist/dev/${g}.html`, page(g, defs[i].title));
+cpSync(FONT_FILE, "dist/dev/font.ttf");
 if (existsSync("dist/thumbs")) cpSync("dist/thumbs", "dist/dev/thumbs", { recursive: true });
 writeFileSync("dist/dev/index.html", galleryPage(defs, ""));
 

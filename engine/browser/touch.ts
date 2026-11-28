@@ -1,6 +1,7 @@
 // 모바일 터치: 가상 패드 + 페이지 확대 막기. 가상 패드는 game.json 의 actions 에서 자동 생성되므로 게임마다 따로 작성할 필요가 없다.
 // left/right/up/down 은 왼쪽 아래 방향 패드, 나머지 액션은 오른쪽 아래 버튼이 된다.
 import type { GameDef } from "../sim/types.ts";
+import { FONT_FAMILY } from "./text-layer.ts";
 
 const DIRS: Record<string, string> = { up: "▲", left: "◀", right: "▶", down: "▼" };
 
@@ -43,7 +44,7 @@ export function createTouchPad(def: GameDef, held: Set<string>, onTap: () => voi
     b.dataset.action = action;
     b.style.cssText =
       "position:absolute;width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.35);" +
-      "color:#fff;font:bold 20px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;pointer-events:auto;" +
+      `color:#fff;font:bold 20px ${FONT_FAMILY};display:flex;align-items:center;justify-content:center;pointer-events:auto;` +
       css;
     const down = (e: PointerEvent) => {
       e.preventDefault();
