@@ -71,9 +71,9 @@ jobs:
       - name: try configs
         continue-on-error: true
         run: |
-          for cfg in "default|" "chromium|" "default|--use-angle=swiftshader --enable-unsafe-swiftshader" "chromium|--use-angle=swiftshader --enable-unsafe-swiftshader" "default|--use-gl=angle --use-angle=swiftshader-webgl --enable-unsafe-swiftshader" "chromium|--enable-features=Vulkan --use-vulkan=swiftshader --use-angle=vulkan --enable-unsafe-swiftshader"; do
+          for cfg in "chromium|" "chromium|--use-angle=swiftshader --enable-unsafe-swiftshader" "chromium|--headless=new"; do
             ch="${cfg%%|*}"; args="${cfg#*|}"
             if [ "$ch" = "default" ]; then unset RUON_BROWSER; else export RUON_BROWSER="$ch"; fi
             echo "=== $cfg"
-            RUON_BROWSER_ARGS="$args" node tools/browser-smoke.mjs dodge 2>&1 | grep -E "renderer|스모크 실패" | cut -c1-160
+            RUON_BROWSER_ARGS="$args" node tools/browser-smoke.mjs dodge 2>&1 | tail -4 | cut -c1-200
           done
