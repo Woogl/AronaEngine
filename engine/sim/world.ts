@@ -250,14 +250,14 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       else addComponent(id, comp, { [field]: value });
     },
     addComponent,
-    setMode: (id, name) => {
+    setFsm: (id, to) => {
       const e = get(id);
-      const queued = adds.get(id)?.mode; // 이 시스템에서 처음 붙여 아직 대기 중인 mode
-      const now = queued && Object.hasOwn(queued, "name") ? queued.name : Object.hasOwn(e?.components ?? {}, "mode") ? e?.components.mode.name : undefined;
-      if (!e || now === name) return;
-      ctx.setField(id, "mode.name", name);
-      ctx.setField(id, "mode.ticks", 0);
-      ctx.emit("mode", id);
+      const queued = adds.get(id)?.fsm; // 이 시스템에서 처음 붙여 아직 대기 중인 fsm
+      const now = queued && Object.hasOwn(queued, "state") ? queued.state : Object.hasOwn(e?.components ?? {}, "fsm") ? e?.components.fsm.state : undefined;
+      if (!e || now === to) return;
+      ctx.setField(id, "fsm.state", to);
+      ctx.setField(id, "fsm.ticks", 0);
+      ctx.emit("fsm", id);
     },
     goto: (scene) => void (next ??= scene),
   };
@@ -272,7 +272,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   }
   // 상태 머신: 이번 틱을 그 상태로 지냈다 (바꾼 틱이 끝나면 1)
   for (const t of store.tables) {
-    const ticks = numCol(t, "mode.ticks");
+    const ticks = numCol(t, "fsm.ticks");
     if (ticks) for (let r = 0; r < ticks.length; r++) ticks[r] += 1;
   }
   store.tables = store.tables.filter((t) => t.ids.length > 0); // 빈 아키타입은 버린다 (해시·덤프를 작게)

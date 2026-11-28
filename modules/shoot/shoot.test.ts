@@ -1,4 +1,4 @@
-// shoot 모듈 테스트: 자동·버튼, 고리·조준·나란히·바라보는 쪽, 단계(modes)·사거리(reach)·onlyIf
+// shoot 모듈 테스트: 자동·버튼, 고리·조준·나란히·바라보는 쪽, 단계(states)·사거리(reach)·onlyIf
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { has, withSystemComponents } from "../../engine/sim/components.ts";
@@ -76,11 +76,11 @@ test("버튼: 누르는 동안만, 엔티티마다 everyTicks 틱 간격으로, 
   assert.equal(u.vel.y, -100);
 });
 
-test("거르기: mode.name 이 modes 밖이면(mode 가 없어도) 안 쏘고, onlyIf 필드가 0 이면 안 쏜다", () => {
-  const phased = world([{ use: "shoot", with: { ...base, everyTicks: 10, modes: ["angry", "fury"] } }]);
+test("거르기: fsm.state 가 states 밖이면(fsm 이 없어도) 안 쏘고, onlyIf 필드가 0 이면 안 쏜다", () => {
+  const phased = world([{ use: "shoot", with: { ...base, everyTicks: 10, states: ["angry", "fury"] } }]);
   assert.deepEqual(validateDef(phased, systems), []);
   assert.equal(bullets(run(phased, idle(30))).length, 0);
-  const gun = (name: string): GameDef => ({ ...phased, prefabs: { ...phased.prefabs, gun: { ...phased.prefabs.gun, components: { gun: {}, mode: { name } } } } });
+  const gun = (name: string): GameDef => ({ ...phased, prefabs: { ...phased.prefabs, gun: { ...phased.prefabs.gun, components: { gun: {}, fsm: { state: name } } } } });
   assert.equal(bullets(run(gun("calm"), idle(30))).length, 0);
   assert.equal(bullets(run(gun("fury"), idle(30))).length, 3);
   assert.equal(bullets(run(world([{ use: "shoot", with: { ...base, everyTicks: 10, onlyIf: "power.ticks" } }]), idle(30))).length, 0);

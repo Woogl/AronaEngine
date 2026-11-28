@@ -19,14 +19,14 @@ const sway = system({ tag: ref("component"), amplitude: num(), periodTicks: num(
   }
 });
 
-/** 보스 단계: vars[var] (쌓인 피해) 가 phase2 이상이면 "phase2", phase3 이상이면 "phase3", 아니면 "phase1". 단계별 탄막은 shoot 의 modes */
+/** 보스 단계: vars[var] (쌓인 피해) 가 phase2 이상이면 "phase2", phase3 이상이면 "phase3", 아니면 "phase1". 단계별 탄막은 shoot 의 states */
 const bossPhase = system(
   { tag: ref("component"), var: ref("var"), phase2: num(), phase3: num() },
-  "vars[var] 가 phase3 이상이면 tag 엔티티 mode=phase3, phase2 이상이면 phase2, 아니면 phase1 (rules 뒤에 둔다)",
+  "vars[var] 가 phase3 이상이면 tag 엔티티 fsm.state=phase3, phase2 이상이면 phase2, 아니면 phase1 (rules 뒤에 둔다)",
   (ctx, p) => {
     const d = ctx.state.vars[p.var];
     const name = d >= p.phase3 ? "phase3" : d >= p.phase2 ? "phase2" : "phase1";
-    for (const { t, row } of ctx.rows(p.tag)) ctx.setMode(t.ids[row], name);
+    for (const { t, row } of ctx.rows(p.tag)) ctx.setFsm(t.ids[row], name);
   },
 );
 

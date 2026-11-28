@@ -231,7 +231,7 @@
         "turn": 9,
         "aimAt": "player",
         "reach": 360,
-        "modes": ["phase2","phase3"],
+        "states": ["phase2","phase3"],
         "spread": 360
       }
     },
@@ -247,7 +247,7 @@
         "jitter": 6,
         "aimAt": "player",
         "reach": 360,
-        "modes": ["phase3"]
+        "states": ["phase3"]
       }
     },
     {"use":"gravity","with":{"tag":["player","enemy","wreck"],"g":1500,"maxFall":760}},
