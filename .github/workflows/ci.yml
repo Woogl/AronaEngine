@@ -16,6 +16,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - name: 게임 폴더 구조
+        run: npm run layout
+      - name: 에이전트 문서 크기 예산
+        run: npm run docs:size
       - run: npm test
       - name: 봇 플레이 통계
         run: |

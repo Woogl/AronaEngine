@@ -1,0 +1,47 @@
+// games/<id>/ 폴더 구조 검사기 (`npm run layout`, CI 에서 실행). 규칙은 AGENTS.md "게임 폴더 구조".
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const requiredFiles = (id: string) => ["game.json", "index.ts", "main.ts", "bots.ts", `${id}.test.ts`];
+export const optionalFiles = ["systems.ts"];
+
+/** 규칙 위반 목록을 돌려준다 (없으면 []). */
+export function checkLayout(gamesDir = "games"): string[] {
+  const errs: string[] = [];
+  if (!existsSync(gamesDir)) return [`${gamesDir}/ 폴더가 없음`];
+  for (const id of readdirSync(gamesDir).sort()) {
+    const dir = join(gamesDir, id);
+    if (!statSync(dir).isDirectory()) {
+      errs.push(`${gamesDir}/${id}: games/ 에는 게임 폴더만 둔다`);
+      continue;
+    }
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) errs.push(`${gamesDir}/${id}: 게임 id 는 소문자·숫자·'-' 만 쓴다`);
+    const required = requiredFiles(id);
+    const present = readdirSync(dir);
+    for (const f of required) if (!present.includes(f)) errs.push(`${gamesDir}/${id}/${f}: 필수 파일이 없음`);
+    for (const f of present) {
+      if (required.includes(f) || optionalFiles.includes(f)) continue;
+      const kind = statSync(join(dir, f)).isDirectory() ? "폴더" : "파일";
+      errs.push(`${gamesDir}/${id}/${f}: 모르는 ${kind} (허용: ${[...required, ...optionalFiles].join(", ")})`);
+    }
+    if (present.includes("game.json")) {
+      try {
+        const def = JSON.parse(readFileSync(join(dir, "game.json"), "utf8")) as { id?: unknown };
+        if (def.id !== id) errs.push(`${gamesDir}/${id}/game.json: "id" 는 폴더 이름 "${id}" 와 같아야 함 (현재 ${JSON.stringify(def.id)})`);
+      } catch (e) {
+        errs.push(`${gamesDir}/${id}/game.json: JSON 파싱 실패 (${(e as Error).message})`);
+      }
+    }
+  }
+  return errs;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const errs = checkLayout(process.argv[2] ?? "games");
+  if (errs.length) {
+    console.error(`게임 폴더 구조 오류 ${errs.length}개:\n` + errs.map((e) => `  - ${e}`).join("\n"));
+    process.exit(1);
+  }
+  console.log(`게임 폴더 구조 OK (${readdirSync(process.argv[2] ?? "games").length}개)`);
+}

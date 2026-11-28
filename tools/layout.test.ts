@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { checkLayout, requiredFiles } from "./layout.ts";
+
+test("저장소의 games/ 가 폴더 구조 규칙을 지킨다", () => {
+  assert.deepEqual(checkLayout("games"), []);
+});
+
+function fixture(files: Record<string, string>): string {
+  const root = mkdtempSync(join(tmpdir(), "ruon-layout-"));
+  for (const [path, body] of Object.entries(files)) {
+    mkdirSync(join(root, path, ".."), { recursive: true });
+    writeFileSync(join(root, path), body);
+  }
+  return root;
+}
+const ok = (id: string) => Object.fromEntries(requiredFiles(id).map((f) => [`${id}/${f}`, f === "game.json" ? JSON.stringify({ id }) : ""]));
+
+test("규칙대로면 통과, systems.ts 는 선택", () => {
+  const root = fixture({ ...ok("demo"), "demo/systems.ts": "" });
+  try {
+    assert.deepEqual(checkLayout(root), []);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test("빠진 필수 파일, 모르는 파일/폴더, id 불일치, 잘못된 폴더 이름을 잡는다", () => {
+  const files = ok("demo");
+  delete files["demo/bots.ts"];
+  const root = fixture({ ...files, "demo/helpers.ts": "", "demo/assets/x.txt": "", "Bad_Name/game.json": "{}", "stray.txt": "" });
+  writeFileSync(join(root, "demo/game.json"), JSON.stringify({ id: "other" }));
+  try {
+    const errs = checkLayout(root).join("\n");
+    assert.match(errs, /demo\/bots\.ts: 필수 파일이 없음/);
+    assert.match(errs, /demo\/helpers\.ts: 모르는 파일/);
+    assert.match(errs, /demo\/assets: 모르는 폴더/);
+    assert.match(errs, /demo\/game\.json: "id" 는 폴더 이름/);
+    assert.match(errs, /Bad_Name: 게임 id 는/);
+    assert.match(errs, /stray\.txt: games\/ 에는 게임 폴더만/);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});

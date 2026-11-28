@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkSchema, gameSchema } from "./schema.ts";
+import { checkSchema, gameSchema, schemaSummary } from "./schema.ts";
 
 for (const g of readdirSync("games").filter((g) => existsSync(`games/${g}/game.json`))) {
   test(`[${g}] game.json 이 JSON Schema 를 만족한다`, () => {
@@ -11,4 +11,8 @@ for (const g of readdirSync("games").filter((g) => existsSync(`games/${g}/game.j
 
 test("schema/game.schema.json 이 최신이다 (아니면 npm run schema)", () => {
   assert.equal(readFileSync("schema/game.schema.json", "utf8"), JSON.stringify(gameSchema, null, 2) + "\n");
+});
+
+test("schema/game.schema.md 가 최신이다 (아니면 npm run schema)", () => {
+  assert.equal(readFileSync("schema/game.schema.md", "utf8"), schemaSummary());
 });
