@@ -1,7 +1,7 @@
 // stomp 모듈 테스트: 위에서 떨어지면 밟기, 옆에서 닿으면 피격
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { has } from "../../engine/sim/components.ts";
+import { has, withSystemComponents } from "../../engine/sim/components.ts";
 import { entities, insertEntity } from "../../engine/sim/ecs.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import type { GameDef, State } from "../../engine/sim/types.ts";
@@ -51,7 +51,7 @@ test("밟기: 밟고 튕겨 오르는 다음 틱에 아직 겹쳐 있어도 피�
     { use: "stomp", with: { a: "hero", b: "enemy", stompEvent: "stomp", hitEvent: "hurt", bounce: 400 } },
     { use: "move", with: { tag: "hero" } },
   ];
-  const def = world([".....", "....."], { systems: sys });
+  const def = withSystemComponents(world([".....", "....."], { systems: sys }), systems).def;
   let s = createState(def, 1);
   // 머리(y=40) 속으로 10px 파고든 채 떨어지는 중
   insertEntity(s, def, { id: 90, prefab: "hero", components: { hero: {} }, pos: { x: 80, y: 40 - 14 + 10 }, vel: { x: 0, y: 300 }, size: { x: 20, y: 28 }, shape: "rect", color: "#fff" });
