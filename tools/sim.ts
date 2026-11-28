@@ -52,7 +52,7 @@ const rows = [];
 for (let seed = lo; seed <= hi; seed++) {
   const r = runHeadless(game.def, game.systems, { seed, maxTicks, policy });
   rows.push({ seed, status: r.status, seconds: +(r.ticks / game.def.tickRate).toFixed(1), ...r.vars, hash: r.hash });
-  if (values.trace) for (const e of r.events) console.log(`  [seed ${seed} t${e.tick}] ${e.type} a=${e.a ?? ""} b=${e.b ?? ""}`);
+  if (values.trace) for (const e of r.events) console.log(`  [seed ${seed} t${e.tick}] ${e.type} a=${e.a} b=${e.b}`);
   if (values.dump && seed === lo) console.log(JSON.stringify(dumpState(r.final, game.def), null, 2));
 }
 console.table(rows);
