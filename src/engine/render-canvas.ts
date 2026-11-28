@@ -1,3 +1,4 @@
+// Canvas2D 렌더러: State 를 읽기만 해서 스프라이트·타일맵·배경·HUD 를 그린다 (시뮬레이션에 영향 없음).
 import { sceneDef } from "./world.ts";
 import { has } from "./components.ts";
 import { entities } from "./ecs.ts";

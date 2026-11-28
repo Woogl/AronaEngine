@@ -1,4 +1,4 @@
-﻿// 헤드리스 시뮬레이션 CLI. AI가 게임을 "플레이"하고 결과를 숫자로 읽는 도구.
+// 헤드리스 시뮬레이션 CLI. AI가 게임을 "플레이"하고 결과를 숫자로 읽는 도구.
 //   npm run sim -- <game> [--bot greedy] [--seeds 1-20] [--ticks 7200] [--replay file.json] [--trace] [--dump]
 //   --dump: 첫 시드의 마지막 상태를 엔티티별 JSON 으로 출력 (AI 디버깅용. 리플레이와 함께 쓰면 그 끝 상태)
 import { readFileSync } from "node:fs";

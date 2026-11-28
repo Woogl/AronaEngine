@@ -12,6 +12,19 @@
 5. **시뮬레이션과 렌더링을 분리한다.** 렌더러는 State 를 읽기만 하고, 시뮬레이션 코드는 Canvas/DOM 을 모른다. 지금은 2D(Canvas2D)만 지원하지만 나중에 3D 렌더러를 같은 코어 위에 추가할 예정이다.
 6. **"재밌다/밸런스 맞다"는 봇 수치로 말한다.** 밸런스 변경 시 `npm run sim` 결과(승률·생존시간)를 전후로 보고한다.
 
+## 코드 구조 규칙
+- **어디를 볼지 모르면 먼저 `npm run map`.** src·tools 의 새 파일은 첫 줄에 `// 하는 일` 한 줄 주석을 쓴다 (없으면 CI 실패). 400줄을 넘으면 경고: 역할별로 쪼갠다.
+- **의존 방향** (`tools/deps.ts`, CI): 엔진 파일은 `ENGINE` 표에 층(sim/browser/test)으로 분류한다. sim → browser import 금지, src → games·tools·npm 패키지 금지, `node:` 는 test 층만. 게임은 `GAME_API`(main.ts 는 `MAIN_API`)만 import 하고 다른 게임·tools 를 모른다. 넓혀야 하면 그 표만 고치는 작은 PR 을 따로 연다.
+- **이름:** 파일은 소문자 케밥(`render-canvas.ts`), 테스트는 대상 옆 `<대상>.test.ts`. 시스템·Op 은 camelCase(`moveAndCollide`), game.json 의 컴포넌트·프리팹·스프라이트·씬은 소문자 snake_case(`rock_big`). 같은 개념은 엔진·game.json·문서에서 같은 이름을 쓴다 (검색 한 번에 다 나오게).
+
+## 자주 하는 작업 (레시피)
+- **게임에 컴포넌트:** game.json `components` 에 `{ 필드: 기본값 }` → 프리팹 `components` 에 붙임 → 시스템 `tag`·`"이름.필드"` 로 사용 → `npm run sim -- <id>` (검증기가 오타를 잡는다).
+- **빌트인 컴포넌트:** `src/engine/components.ts` `BUILTIN_COMPONENTS` 에 fields·doc → 쓰는 시스템 → `npm run schema` (카탈로그에 나온다) → 테스트.
+- **게임 전용 시스템:** `games/<id>/systems.ts` 에 `system(shape, 설명, run)` → `export const systems = { ...builtinSystems, 이름 }` → game.json `systems` 의 맞는 순서에 `{ "use", "with" }` → 게임 계약 테스트.
+- **빌트인 시스템(승격):** `src/engine/systems.ts` `builtinSystems` 에 추가 (shape 가 문서·스키마를 만든다) → `gameplay.test.ts`·`features.test.ts` 에 단위 테스트 → `npm run schema` → `npm run docs:size`.
+- **game.json 필드:** `types.ts` → `schema.ts` → 필요하면 `validate.ts` → `npm run schema` → 테스트.
+- **새 게임:** 아래 "새 게임 만들기".
+
 ## 작업 루프 (매 변경마다)
 ```
 npm run typecheck          # 타입
@@ -23,6 +36,8 @@ npm run thumbs             # 게임 썸네일 dist/thumbs/<id>.png (봇 플레�
 npm run layout             # games/<id>/ 폴더 구조 검사
 npm run docs:size          # 에이전트 문서 크기 예산 검사
 npm run lint               # any 금지
+npm run deps               # 의존 방향 (sim 은 browser 를 모름, 게임은 엔진 공개 API 만)
+npm run map                # 코드 지도: 파일마다 하는 일 한 줄 (--check: 첫 줄 주석 검사, 큰 파일 경고)
 npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사만: npm run format:check)
 ```
 한 번에: `npm run check` (`npm run schema` 로 생성물을 먼저 만든다). 사람이 볼 때는 `npm run dev` (http://localhost:8000, 저장하면 자동 새로고침).

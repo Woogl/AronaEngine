@@ -1,3 +1,4 @@
+// game.json 들이 JSON Schema(schema.ts)를 만족하는지 검사한다.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
