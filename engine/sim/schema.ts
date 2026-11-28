@@ -98,6 +98,14 @@ export const widgetsSchema = {
   ),
   description: "키트로 놓는 UI: panel·button·menu·dialogue 중 하나씩 (x, y = 가운데). 씬에 들어갈 때 키트 프리팹(ui_*) 엔티티로 만든다. 버튼이 있으면 systems 에 focus",
 };
+/** touch(모바일 터치 조작)의 꼴 (검증기도 이것으로 값의 타입을 본다) */
+export const touchSchema = {
+  ...obj({
+    move: { enum: ["stick", "dpad", "none"], description: "이동: stick(대면 생기는 조이스틱)·dpad(고정 방향키)·none. 8방향으로 left/right/up/down. 없으면 방향 액션이 있고 pointer 게임이 아닐 때 stick" },
+    buttons: { ...arr(str), description: "오른쪽 아래 버튼으로 둘 액션 (첫 번째가 큰 버튼). 이름은 액션 label. 없으면 방향도 마우스도 아닌 액션 모두" },
+  }),
+  description: "모바일 터치 조작 (터치 기기·?touch=1 에서만 보임). 누르면 그 액션이 입력에 들어간다. 없으면 actions 에서 자동",
+};
 /** ui(스타일)의 꼴 (검증기도 이것으로 값의 타입을 본다) */
 export const uiSchema = {
   ...obj({
@@ -243,6 +251,7 @@ export function gameSchema(registry: SystemRegistry): S {
             result: { enum: ["won", "lost"], description: "결과 화면 씬: 헤드리스는 여기서 판 종료" },
             backdrop,
             transition,
+            touch: { ...touchSchema, description: "이 씬의 터치 조작 (없으면 게임의 touch, 버튼 위젯이 있는 씬은 없음)" },
           }),
         ),
         startScene: str,
@@ -280,6 +289,7 @@ export function gameSchema(registry: SystemRegistry): S {
         save: obj({ vars: arr(str) }, ["vars"]),
         volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
         keySettings: { ...str, description: "키 설정 화면을 여는 이벤트 이름 (설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다" },
+        touch: touchSchema,
         pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
         backdrop,
         shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
