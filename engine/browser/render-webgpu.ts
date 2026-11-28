@@ -298,7 +298,7 @@ export async function createWebGpuRenderer(
       const flushText = () => {
         if (!group.length) return;
         const layer = textLayer(layerIndex++);
-        const key = JSON.stringify(group);
+        const key = `${sx},${sy}:${JSON.stringify(group)}`; // 배율이 바뀌어도 다시 그린다
         if (layer.key !== key) {
           // 바뀐 글자만 다시 그려 올린다 (보통 HUD 는 점수가 바뀔 때만). 출력 해상도로 그려 글자가 선명하다
           // 올리는 영역은 지난번 영역 ∪ 이번 영역만 (출력이 커도 HUD 점수 한 줄이면 작은 사각형 하나)
