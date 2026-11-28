@@ -121,14 +121,16 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
           if (buttons.some((b) => padPressed(gp, b))) out.add(name);
         }
       const otherDir = DIR_ACTIONS.some((d) => out.has(d));
+      // 방향 액션에 pad 를 직접 정한 게임은 패드 스틱을 이동에 쓰지 않는다 (토큰도 방향 액션도 없음)
+      const padOwnsDirs = DIR_ACTIONS.some((d) => def.actions[d]?.pad);
       let stick = touchStick;
       for (const gp of pads) {
         const x = gp.axes[0] ?? 0, y = gp.axes[1] ?? 0;
-        const token = stick || otherDir ? undefined : stickToken(x, y);
+        const token = stick || otherDir || padOwnsDirs ? undefined : stickToken(x, y);
         if (!token) continue;
         stick = token;
-        // 방향 액션도 같은 데드존·8방향으로 (터치 조이스틱과 같은 규칙). pad 를 직접 정한 방향 액션은 그 버튼만 듣는다
-        for (const d of stickDirs(x, y, 1, (n) => Object.hasOwn(def.actions, n) && !def.actions[n].pad, STICK_DEAD)) out.add(d);
+        // 방향 액션도 같은 데드존·8방향으로 (터치 조이스틱과 같은 규칙)
+        for (const d of stickDirs(x, y, 1, (n) => Object.hasOwn(def.actions, n), STICK_DEAD)) out.add(d);
       }
       const list = [...out].sort(); // 순서 고정 (리플레이 비교가 쉬움)
       const at = tapPoint ?? pointer; // 방금 눌렀으면 누른 자리 (그 뒤로 움직였어도)

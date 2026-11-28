@@ -120,6 +120,7 @@ checks.padRight = !!before && !!after && after.x > before.x;
   const ins = await page.evaluate((n) => window.__engine.exportReplay().inputs.slice(n), n0);
   checks.padStick = ins.some((i) => i.some((t) => /^~\d+,0$/.test(t)) && (!("right" in defActions) || i.includes("right")));
   // 패드 D-패드로 방향을 누르는 중에는 쏠린 스틱(0.3)을 듣지 않는다: 토큰도 반대 방향 액션도 없다
+  if ("left" in defActions) checks.padDriftIgnored = false;
   const n1 = await page.evaluate(() => window.__engine.exportReplay().inputs.length);
   await page.evaluate(() => ((window.__pad = [14]), (window.__axes = [0.3, 0, 0, 0])));
   await wait(200);
