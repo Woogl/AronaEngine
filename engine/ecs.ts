@@ -75,7 +75,7 @@ export const archetypeKey = (components: string[]) => [...components].sort().joi
 /** 한 행의 초기값. 코어 + 컴포넌트 값 */
 export interface RowInit {
   prefab: string;
-  core: Omit<{ [K in keyof CoreCols]: CoreCols[K][number] }, "prefab">;
+  core: Omit<{ -readonly [K in keyof CoreCols]: CoreCols[K][number] }, "prefab">;
   components: Record<string, Component>;
 }
 
