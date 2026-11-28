@@ -139,6 +139,19 @@ test("PNG 조각 그림: 크기는 frame, 픽셀아트와 같은 sprite 명령�
   assert.deepEqual(at(bx, by), [0, 255, 0, 255], "픽셀아트도 같은 아틀라스에");
 });
 
+test("smooth PNG 조각: 아틀라스에서 투명 픽셀 색을 이웃 불투명 색으로 채운다 (투명도 0 그대로), 선명한 조각은 그대로", () => {
+  // 3x1 시트: 가운데만 불투명 빨강, 양옆은 투명 검정
+  const data = new Uint8ClampedArray([0, 0, 0, 0, 200, 0, 0, 255, 0, 0, 0, 0]);
+  const soft = { image: "sheet", frame: [0, 0, 3, 1], smooth: true }, crisp = { image: "sheet", frame: [0, 0, 3, 1] };
+  const atlas = buildAtlas([soft, crisp], { sheet: { width: 3, height: 1, data } });
+  const row = (sp: typeof crisp) => {
+    const [ax, ay] = atlas.rects.get(sp)!;
+    return [0, 1, 2].map((x) => [...atlas.data.subarray((ay * atlas.W + ax + x) * 4, (ay * atlas.W + ax + x) * 4 + 4)]);
+  };
+  assert.deepEqual(row(soft), [[200, 0, 0, 0], [200, 0, 0, 255], [200, 0, 0, 0]]);
+  assert.deepEqual(row(crisp), [[0, 0, 0, 0], [200, 0, 0, 255], [0, 0, 0, 0]]);
+});
+
 test("배경 레이어: 줌으로 크기가 소수가 되어도 이어 붙인 그림 사이와 아래 채움 사이에 틈이 없다", () => {
   const d = def({ backdrop: { layers: [{ sprite: "b", y: 20, scale: 7, parallax: 0.4, fillBelow: "#456" }] } });
   for (const [x, zoom] of [[0, 1], [13, 1.1], [57.3, 1.37], [5, 0.83]]) {

@@ -20,7 +20,7 @@
   "backdrop": {
     "sky": ["#020108","#0a0424","#14062e"],
     "stars": {"count":60,"colors":["#00f0ff","#ff2bd6","#7a5cff"],"speed":160,"size":2},
-    "layers": [{"sprite":"grid","x":0,"y":0,"parallax":0}]
+    "layers": [{"sprite":"nebula","x":0,"y":0,"scale":4,"parallax":0},{"sprite":"grid","x":0,"y":0,"parallax":0}]
   },
   "bgm": "boss",
   "music": {

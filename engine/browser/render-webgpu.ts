@@ -11,14 +11,15 @@ const SHADER = /* wgsl */ `
 struct View { size: vec2f, scale: f32 }; // size: 게임 좌표 화면 크기, scale: 게임 1px 당 출력 픽셀 수
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var atlas: texture_2d<f32>;
-@group(0) @binding(2) var samp: sampler;
+@group(0) @binding(2) var samp: sampler;   // 가까운 픽셀 (도트를 선명하게)
+@group(0) @binding(3) var soft: sampler;  // 선형 보간 (smooth 그림을 부드럽게)
 
 struct Inst {
   @location(0) rect: vec4f,   // x, y, w, h (px)
   @location(1) uv: vec4f,     // u0, v0, u1, v1
   @location(2) color: vec4f,  // 위 색 (rgba 0..1)
   @location(3) color2: vec4f, // 아래 색 (세로 그라데이션)
-  @location(4) mode: vec2f,   // x: 0 단색, 1 텍스처, 2 원, 3 선 / y: 원 고리 굵기 (0 = 채움), 선 반폭 (px)
+  @location(4) mode: vec2f,   // x: 0 단색, 1 텍스처, 2 원, 3 선 / y: 원 고리 굵기 (0 = 채움), 선 반폭 (px), 텍스처는 1 이면 부드럽게
   @location(5) turn: vec4f,   // x, y: 사각형을 가운데 기준으로 돌리는 cos, sin / z: 투명도 배수 / w: 1 이면 돌린 사각형 (가장자리를 부드럽게)
 };
 struct Out {
@@ -80,7 +81,11 @@ struct Out {
     // 안 묶으면 출력 배율이 정수가 아닐 때 타일 경계에 여백(투명)이 찍혀 뒤 배경이 가는 선으로 보인다
     let half = 0.5 / vec2f(textureDimensions(atlas));
     let uv = clamp(o.uv, min(o.seg.xy, o.seg.zw) + half, max(o.seg.xy, o.seg.zw) - half);
-    col = textureSampleLevel(atlas, samp, uv, 0.0);
+    if (o.param > 0.5) {
+      col = textureSampleLevel(atlas, soft, uv, 0.0);
+    } else {
+      col = textureSampleLevel(atlas, samp, uv, 0.0);
+    }
   }
   if (o.fade.y > 0.5) {
     let edge = clamp((o.half - abs(o.local)) * view.scale + 0.5, vec2f(0.0), vec2f(1.0)); // 돌린 사각형: 변까지 거리로 가장자리 출력 1px 을 부드럽게
@@ -131,7 +136,8 @@ export type AtlasSprite = PixelSpriteDef | ImageSpriteDef;
 /** 풀어 놓은 PNG (이름 → RGBA 픽셀). renderer.ts 가 정의의 images 를 풀어 넘긴다 */
 export type DecodedImages = Record<string, { width: number; height: number; data: Uint8ClampedArray }>;
 
-/** 스프라이트 아틀라스: 픽셀아트와 PNG 조각을 모두 한 텍스처에 (사이 1px 투명 여백, 가까운 픽셀 샘플링). PNG 는 조각마다 따로 복사해 옆 조각 색이 번지지 않는다 */
+/** 스프라이트 아틀라스: 픽셀아트와 PNG 조각을 모두 한 텍스처에 (사이 1px 투명 여백). PNG 는 조각마다 따로 복사해 옆 조각 색이 번지지 않는다.
+ *  smooth 조각은 투명 픽셀의 색을 이웃 불투명 색으로 채운다 (투명도는 0 그대로): 선형 보간이 투명 칸의 검정을 섞어 가장자리가 어둡게 번지지 않게 */
 export function buildAtlas(sprites: AtlasSprite[], images: DecodedImages) {
   const size = (sp: AtlasSprite) => ("image" in sp ? [sp.frame[2], sp.frame[3]] : [sp.pixels[0].length, sp.pixels.length]);
   const aw = Math.max(1024, ...sprites.map((sp) => size(sp)[0] + 2)); // 넓은 그림도 한 줄에 들어가게
@@ -153,6 +159,7 @@ export function buildAtlas(sprites: AtlasSprite[], images: DecodedImages) {
       if (!im) continue; // 풀지 못한 이미지는 투명하게 남긴다 (renderer.ts 가 오류를 알린다)
       const [fx, fy] = sp.frame;
       for (let py = 0; py < h; py++) data.set(im.data.subarray(((fy + py) * im.width + fx) * 4, ((fy + py) * im.width + fx + w) * 4), ((ay + py) * aw + ax) * 4);
+      if (sp.smooth) bleed(data, aw, ax, ay, w, h);
       continue;
     }
     sp.pixels.forEach((row, py) =>
@@ -165,6 +172,33 @@ export function buildAtlas(sprites: AtlasSprite[], images: DecodedImages) {
     );
   }
   return { W: aw, H: ah, data, rects };
+}
+
+/** 칸 (ax, ay, w, h) 안의 투명 픽셀 색을 불투명 이웃의 평균으로 채운다 (몇 번 퍼뜨린다, 투명도는 그대로) */
+const BLEED_PASSES = 4;
+function bleed(data: Uint8Array, aw: number, ax: number, ay: number, w: number, h: number) {
+  const done = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) done[y * w + x] = data[((ay + y) * aw + ax + x) * 4 + 3] > 0 ? 1 : 0;
+  for (let pass = 0; pass < BLEED_PASSES; pass++) {
+    const next = done.slice();
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (done[y * w + x]) continue;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx, ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h || !done[ny * w + nx]) continue;
+            const j = ((ay + ny) * aw + ax + nx) * 4;
+            r += data[j], g += data[j + 1], b += data[j + 2], n++;
+          }
+        if (!n) continue;
+        const i = ((ay + y) * aw + ax + x) * 4;
+        data[i] = Math.round(r / n), data[i + 1] = Math.round(g / n), data[i + 2] = Math.round(b / n);
+        next[y * w + x] = 1;
+      }
+    done.set(next);
+  }
 }
 
 /**
@@ -227,6 +261,7 @@ export async function createWebGpuRenderer(
   let atlas = buildAtlas(sprites, images);
   let texture: GPUTexture;
   const sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
+  const smoothSampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
   const uniform = device.createBuffer({ size: 16, usage: BUF.UNIFORM | BUF.COPY_DST });
   let bind: GPUBindGroup;
   const upload = () => {
@@ -235,7 +270,7 @@ export async function createWebGpuRenderer(
     device.queue.writeTexture({ texture }, atlas.data, { bytesPerRow: atlas.W * 4 }, [atlas.W, atlas.H]);
     bind = device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }],
+      entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }, { binding: 3, resource: smoothSampler }],
     });
   };
   upload();
@@ -274,7 +309,7 @@ export async function createWebGpuRenderer(
       });
       const tb = device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }],
+        entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }, { binding: 3, resource: smoothSampler }],
       });
       layers.push({ canvas: c, g: c.getContext("2d", { willReadFrequently: true })!, texture, bind: tb, key: "", box: null });
     }
@@ -410,7 +445,7 @@ export async function createWebGpuRenderer(
           const [ax, ay, w, h] = atlas.rects.get(c.sprite)!;
           const u0 = ax / atlas.W, u1 = (ax + w) / atlas.W, v0 = ay / atlas.H, v1 = (ay + h) / atlas.H;
           mark(bind);
-          put(n++, c.x, c.y, c.w, c.h, c.flip ? u1 : u0, v0, c.flip ? u0 : u1, v1, none, none, 1, 0, c.alpha, c.angle);
+          put(n++, c.x, c.y, c.w, c.h, c.flip ? u1 : u0, v0, c.flip ? u0 : u1, v1, none, none, 1, "image" in c.sprite && c.sprite.smooth ? 1 : 0, c.alpha, c.angle);
         } else {
           if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
           const k = c.colors.length - 1;
