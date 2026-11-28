@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "initial": [{"prefab":"ship_demo","pos":{"x":240,"y":440}}],
+  "systems": [{"use":"gotoOnAction","with":{"action":"start","scene":"play","minTicks":60}}],
+  "result": "won",
+  "bgm": "title",
+  "hud": [
+    {"text":"BOSS DOWN!","x":240,"y":230,"align":"center","size":48,"color":"#ffd670"},
+    {"text":"SCORE {score}","x":240,"y":280,"align":"center","size":24},
+    {"text":"BEST {best}","x":240,"y":312,"align":"center","size":16,"color":"#70d6ff"},
+    {"text":"Space · A · 클릭으로 다시","x":240,"y":580,"align":"center","size":16}
+  ]
+}

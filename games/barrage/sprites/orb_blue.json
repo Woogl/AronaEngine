@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "palette": {"o":"#70d6ff","w":"#e0f7ff","k":"#2b0033"},
+  "pixels": [
+    "..kkkk..",
+    ".koooook",
+    "kooowwok",
+    "koowwwok",
+    "koowwook",
+    "koooooko",
+    ".koooook",
+    "..kkkk.."
+  ]
+}

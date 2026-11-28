@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"boss":{}},
+  "shape": "rect",
+  "size": {"x":72,"y":44},
+  "drawSize": {"x":96,"y":96},
+  "sprite": "boss"
+}

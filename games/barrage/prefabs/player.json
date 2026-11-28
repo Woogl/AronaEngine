@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"player":{},"blink":{}},
+  "shape": "circle",
+  "size": {"x":6,"y":6},
+  "drawSize": {"x":36,"y":36},
+  "sprite": "ship_fly"
+}

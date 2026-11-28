@@ -8,7 +8,7 @@ games/<id>/
   game.json      필수. "id" 는 폴더 이름과 같아야 한다
   index.ts       필수. 헤드리스/테스트 진입점: { def, systems, bots } export
   main.ts        필수. 브라우저 진입점: boot(def, systems)
-  bots.ts        필수. 최소 idle + 숙련 봇
+  bots.ts        필수. 봇 하나 이상
   <id>.test.ts   필수. gameContract + 게임별 계약
   systems.ts     선택. 게임 전용 시스템
   thumbnail.png  선택. game.json 에 "thumbnail": { "image": "thumbnail.png" } 로 선언했을 때만
@@ -24,8 +24,8 @@ games/<id>/
 ## 새 게임 만들기
 1. `npm run new -- <id> --from <샘플> --title "제목"` 으로 만든다 (`dodge`: 탑다운/랜덤 스폰, `platformer`: 타일맵/중력/카메라). 폴더 복사·이름·기준치(baseline.json)까지 해 주고, 만든 직후 `npm run check` 를 통과한다.
 2. `game.json` 수정 → `npm run sim -- <id>` 가 정의 오류를 먼저 알려준다.
-3. `bots.ts` 에 최소 `idle`(하한) 과 숙련 봇(상한) 작성.
-4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이·썸네일 공통 계약) 한 줄과 게임별 계약(이겨야 하는 조건, 져야 하는 조건) 작성.
+3. `bots.ts` 에 게임을 플레이하는 봇 작성.
+4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이·썸네일 공통 계약) 한 줄과 그 게임만의 동작 계약을 작성.
 5. 기본 데이터 `title`·`description`·`thumbnail` 은 필수다 (게임 목록 카드와 링크 미리보기 og:image). `thumbnail` 은 보통 자동 캡처: `{}` 면 idle 이 아닌 마지막 봇이 시드 1 로 3초 플레이한 화면, `{ "bot", "seed", "seconds" }` 로 조정. `npm run thumbs` 후 `dist/thumbs/<id>.png` 를 직접 열어 확인한다.
 
 ## 레시피
