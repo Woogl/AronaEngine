@@ -21,9 +21,10 @@
   "backdrop": {
     "sky": ["#2d1b3d","#a23e48","#f28f3b"],
     "layers": [
-      {"sprite":"smoke","y":40,"scale":4,"parallax":0.1,"gap":180,"drift":5},
-      {"sprite":"dune_far","y":170,"scale":6,"parallax":0.2,"fillBelow":"#e8a87c"},
-      {"sprite":"mesa","y":150,"scale":5,"parallax":0.4,"gap":120,"fillBelow":"#8c3f22"}
+      {"sprite":"smoke","y":30,"scale":2,"parallax":0.05,"gap":140,"drift":6},
+      {"sprite":"towers","y":132,"scale":2,"parallax":0.15,"gap":60,"fillBelow":"#5b3550"},
+      {"sprite":"dune_far","y":206,"scale":2,"parallax":0.25,"fillBelow":"#e8a87c"},
+      {"sprite":"mesa","y":196,"scale":2,"parallax":0.45,"gap":80,"fillBelow":"#a84f30"}
     ]
   },
   "bgm": "march",
@@ -57,13 +58,13 @@
     }
   },
   "animations": {
-    "hero_idle": {"frames":["hero","hero","hero","hero","hero","hero_blink"],"fps":4},
-    "hero_run": {"frames":["hero_run1","hero","hero_run2","hero"],"fps":14},
+    "hero_idle": {"frames":["hero","hero","hero","hero_blink","hero_blink","hero_blink"],"fps":3},
+    "hero_run": {"frames":["hero_run1","hero_run2","hero_run3","hero_run4","hero_run5","hero_run6"],"fps":14},
     "hero_air": {"frames":["hero_jump"],"fps":1},
-    "grunt_walk": {"frames":["grunt1","grunt2"],"fps":5},
+    "grunt_walk": {"frames":["grunt1","grunt2","grunt3","grunt4"],"fps":7},
     "turret_idle": {"frames":["turret","turret","turret","turret","turret","turret_fire"],"fps":6},
     "boss_walk": {"frames":["boss1","boss2"],"fps":3},
-    "boom_burst": {"frames":["boom1","boom2","boom3"],"fps":8,"loop":false},
+    "boom_burst": {"frames":["boom1","boom2","boom3","boom4","boom5"],"fps":12,"loop":false},
     "grunt_die": {"frames":["grunt_hit","grunt_hit","grunt_fall","grunt_down"],"fps":10,"loop":false}
   },
   "components": {
