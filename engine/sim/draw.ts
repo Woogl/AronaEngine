@@ -2,6 +2,7 @@
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
 import { viewSize } from "./camera.ts";
 import { entities } from "./ecs.ts";
+import { resolvePrefab } from "./prefabs.ts";
 import { sceneDef } from "./world.ts";
 import type { BackdropDef, Entity, GameDef, HudItem, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
 
@@ -109,7 +110,14 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
     for (let i = 0; i < n; i++, x += iconW + 2) pictureCmds(out, icon, Math.round(x), Math.round(h.y - size), iconW, iconW);
     return;
   }
-  const text = h.text.replace(/\{(\w+)\}/g, (_, k) => String(Math.floor(s.vars[k] ?? 0)));
+  if (h.bar) {
+    const b = h.bar, max = s.vars[b.max] ?? 0;
+    const f = max > 0 ? Math.min(1, Math.max(0, (s.vars[b.value] ?? 0) / max)) : 0;
+    if (b.back) out.push({ k: "rect", x: h.x, y: h.y, w: b.w, h: b.h, color: b.back });
+    if (f > 0) out.push({ k: "rect", x: h.x, y: h.y, w: b.w * f, h: b.h, color: h.color ?? "#fff" });
+    return;
+  }
+  const text = (h.text ?? "").replace(/\{(\w+)\}/g, (_, k) => String(Math.floor(s.vars[k] ?? 0)));
   const tw = measure(text, size) + (icon ? iconW + 4 : 0);
   let x = h.align === "right" ? h.x - tw : h.align === "center" ? h.x - tw / 2 : h.x;
   if (icon) {
@@ -148,7 +156,9 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
         else if (tile.color) world.push({ k: "rect", x: tx * ts, y: ty * ts, w: ts, h: ts, color: tile.color });
       }
   }
-  for (const e of entities(s)) {
+  const zOf = new Map<string, number>(); // 프리팹 → z (이 프레임 동안)
+  const z = (e: Entity) => zOf.get(e.prefab) ?? (zOf.set(e.prefab, resolvePrefab(def, e.prefab)?.z ?? 0), zOf.get(e.prefab) ?? 0);
+  for (const e of entities(s).sort((a, b) => z(a) - z(b))) {
     if (Number(e.components.blink?.ticks ?? 0) > 0 && Math.floor(s.tick / 4) % 2 === 0) continue; // blink 깜빡임 (보이기만, 피격 무적은 hurt 모듈)
     const sp = currentSprite(def, e, s.tick);
     if (sp) {

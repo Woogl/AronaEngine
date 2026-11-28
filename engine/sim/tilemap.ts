@@ -85,10 +85,10 @@ export function hazardAt(def: GameDef, x: number, y: number): boolean {
 }
 
 /** 프리팹 마커 목록 (createState 가 사용) */
-export function tileSpawns(def: GameDef): { prefab: string; pos: { x: number; y: number } }[] {
+export function tileSpawns(def: GameDef): GameDef["initial"] {
   const tm = def.tilemap;
   if (!tm) return [];
-  const out: { prefab: string; pos: { x: number; y: number } }[] = [];
+  const out: GameDef["initial"] = [];
   tm.rows.forEach((row, ty) =>
     [...row].forEach((ch, tx) => {
       const p = tm.legend[ch]?.prefab;

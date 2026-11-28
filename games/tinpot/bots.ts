@@ -36,7 +36,7 @@ function firstHit(def: GameDef, p: Entity, danger: Entity[], dir: number, jump: 
   const { speed, jump: jv, g, maxFall, headMargin } = physics(def);
   const dt = 1 / def.tickRate;
   const grenadeG = Number(def.systems.find((x) => x.use === "gravity" && x.with?.tag === C.grenade)?.with?.g ?? 0);
-  const blast = def.prefabs.explosion?.size ?? { x: 0, y: 0 };
+  const blast = { x: 0, y: 0, ...def.prefabs.explosion?.size };
   const [blastW, blastH] = [blast.x, blast.y];
   let x = p.pos.x, y = p.pos.y;
   let vy = jump && p.onGround ? -jv : p.vel.y;

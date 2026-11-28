@@ -4,3 +4,4 @@ dist/
 schema/
 games/*/game.gen.json
 games/*/components.gen.ts
+tmp/
