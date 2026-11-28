@@ -108,8 +108,10 @@ function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, zoom:
     const off = (cam.x * par - t * (l.drift ?? 0) - (l.x ?? 0) + w / 2) * ze - w / 2;
     const start = -(((off % period) + period) % period);
     const y = Math.round((l.y - cam.y * par - h / 2) * ze + h / 2);
-    for (let x = start; x < w; x += period) pictureCmds(out, sp, Math.round(x), y, sw, sh);
-    if (l.fillBelow) out.push({ k: "rect", x: 0, y: y + sh, w, h: h - y - sh, color: l.fillBelow });
+    // 양 끝을 따로 반올림한다: 줌으로 크기가 소수가 되어도 이어 붙인 그림 사이·그림과 아래 채움 사이에 틈(뒤 레이어가 비치는 줄)이 없다
+    const bottom = Math.round(y + sh);
+    for (let x = start; x < w; x += period) pictureCmds(out, sp, Math.round(x), y, Math.round(x + sw) - Math.round(x), bottom - y);
+    if (l.fillBelow) out.push({ k: "rect", x: 0, y: bottom, w, h: h - bottom, color: l.fillBelow });
   }
 }
 

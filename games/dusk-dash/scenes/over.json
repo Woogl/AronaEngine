@@ -1,0 +1,51 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":960,"height":544,"background":"#2b1b4f"},
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "#": {"solid":true,"sprite":"sand_top"},
+      "%": {"solid":true,"sprite":"sand"},
+      "^": {"hazard":true,"sprite":"thorn"},
+      "=": {"platform":true,"sprite":"ledge"},
+      "o": {"prefab":"ember"}
+    },
+    "rows": [
+      "                              ",
+      "                              ",
+      "                              ",
+      "                              ",
+      "                              ",
+      "                              ",
+      "                              ",
+      "                              ",
+      "                              ",
+      "                              ",
+      "                              ",
+      "                              ",
+      "                              ",
+      "##############################",
+      "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
+      "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
+      "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%"
+    ]
+  },
+  "initial": [],
+  "result": "lost",
+  "bgm": "camp",
+  "backdrop": {
+    "sky": ["#120b24","#2b1b4f","#5a2a6e"],
+    "stars": {"count":46,"colors":["#fff7d6","#ffd6a5","#c9b6ff"],"size":2},
+    "layers": [
+      {"sprite":"mesa","y":150,"scale":3,"parallax":0.12,"fillBelow":"#3b2358"},
+      {"sprite":"dunes","y":318,"scale":2,"parallax":0.4,"fillBelow":"#6e2f45"}
+    ]
+  },
+  "systems": [{"use":"sceneChange","with":{"action":"jump","scene":"title","afterTicks":45}}],
+  "hud": [
+    {"text":"어둠에 삼켜졌다","x":480,"y":170,"align":"center","size":64,"color":"#ff7a5c"},
+    {"text":"{embers}","icon":"ember1","x":480,"y":230,"align":"center","size":28},
+    {"text":"BEST {best}","x":480,"y":268,"align":"center","size":18,"color":"#f3d9b1"},
+    {"text":"점프 버튼으로 타이틀로","x":480,"y":520,"align":"center","size":18,"color":"#f3d9b1"}
+  ]
+}
