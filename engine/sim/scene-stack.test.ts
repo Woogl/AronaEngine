@@ -39,7 +39,7 @@ const base = (): GameDef => ({
   world: { width: 400, height: 100, background: "#123" },
   view: { width: 100, height: 100 },
   camera: { follow: "hero" },
-  actions: { pause: { keys: ["Escape"] }, bag: { keys: ["i"] }, quit: { keys: ["q"] }, win: { keys: ["w"] } },
+  actions: { pause: { keys: ["Escape"] }, bag: { keys: ["i"] }, quit: { keys: ["q"] }, win: { keys: ["w"] }, jump: { keys: [" "] } },
   vars: { play: 0, menu: 0, picked: 0 },
   sprites: { a: px("a"), b: px("b") },
   animations: { run: { frames: ["a", "b"], frameMs: 100 } },
@@ -205,13 +205,13 @@ test("씬 겹치기: 멈춘 동안 뗀 키는 내린 뒤 released 가 나고, �
   const types = (s: State) => s.events.map((e) => e.type);
   let s = run(d, createState(d, 1), [["win"], ["win", "pause"]]); // win 을 누른 채 멈춘다
   assert.equal(s.scene, "pause");
-  s = run(d, s, [["quit"], ["quit", "pause"]]); // 멈춘 동안 win 을 떼고 quit 를 누른 채 내린다
+  s = run(d, s, [["jump"], ["jump", "pause"]]); // 멈춘 동안 win 을 떼고 jump 를 누른 채 내린다
   assert.equal(s.scene, "play");
-  s = run(d, s, [["quit", "pause"]]);
-  assert.deepEqual(types(s), ["up_win"], "win 은 뗀 것으로, 누른 채 돌아온 quit·pause 는 새로 눌린 게 아니다");
+  s = run(d, s, [["jump", "pause"]]);
+  assert.deepEqual(types(s), ["up_win"], "win 은 뗀 것으로, 누른 채 돌아온 jump·pause 는 새로 눌린 게 아니다");
   assert.equal(s.scene, "play");
   s = run(d, s, [[]]);
-  assert.deepEqual(types(s).sort(), ["up_pause", "up_quit"]);
+  assert.deepEqual(types(s).sort(), ["up_jump", "up_pause"]);
 });
 
 test("씬 겹치기: 승패가 난 틱의 올리기는 버린다 (승패가 사라지지 않는다)", () => {
