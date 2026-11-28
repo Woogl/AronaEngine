@@ -6,7 +6,7 @@ import { entities } from "../../engine/sim/ecs.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
 import type { State } from "../../engine/sim/types.ts";
 import { gameContract } from "../../engine/test/contract.ts";
-import { C } from "./components.gen.ts";
+import { C, vars } from "./components.gen.ts";
 import * as game from "./index.ts";
 
 const { bots, def, systems } = game;
@@ -24,10 +24,10 @@ test("타이틀: 시작을 누르지 않으면 출격하지 않는다", () => {
 
 test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (헤비·구급상자·최고 기록)", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.commando });
-  assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 씬 ${r.final.scene}, 보스 피해 ${r.vars.bossDmg}`);
+  assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 씬 ${r.final.scene}, 보스 피해 ${vars(r).bossDmg}`);
   assert.equal(r.final.scene, "victory");
   const boss = def.prefabs.boss.components?.health?.hp;
-  assert.equal(r.vars.bossDmg, boss, "보스 피해 = 보스 hp");
+  assert.equal(vars(r).bossDmg, boss, "보스 피해 = 보스 hp");
   assert.ok(r.events.filter((e) => e.type === "kill" || e.type === "down").length >= 10, "적을 쓰러뜨린다 (포탑·보스 kill, 볼트봇 down)");
   // 보스는 바로 사라지지 않고 연쇄 폭발한 뒤(chain) 잔해가 다 타면(bossdown) 승리
   const firstChain = r.events.find((e) => e.type === "chain")!;
@@ -43,7 +43,7 @@ test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (�
   const perTick = bossChanges.map((t) => changes.filter((e) => e.tick === t).length);
   assert.deepEqual(perTick, [3, 3], "보스와 달린 포 두 개가 같은 틱에 같이 바뀐다");
   for (const type of ["powerup", "heal", "fire"]) assert.ok(r.events.some((e) => e.type === type), `${type} 이벤트`);
-  assert.equal(r.vars.best, r.vars.score, "최고 기록 갱신");
+  assert.equal(vars(r).best, vars(r).score, "최고 기록 갱신");
 });
 
 test("밟기: 오른쪽으로 뛰어가기만 해도 앞의 볼트봇을 밟아 쓰러뜨린다", () => {
@@ -70,7 +70,7 @@ test("가만히 있으면 맞기만 하고 이기지 못한다 (무적 시간 �
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.idle });
   assert.notEqual(r.status, "won");
   const hurts = r.events.filter((e) => e.type === "hurt").map((e) => e.tick);
-  assert.ok(hurts.length >= 2 && r.vars.lives < 3, `피격 ${hurts.length}번, 목숨 ${r.vars.lives}`);
+  assert.ok(hurts.length >= 2 && vars(r).lives < 3, `피격 ${hurts.length}번, 목숨 ${vars(r).lives}`);
   const blink = Number(def.systems.find((x) => x.use === "hurt")?.with?.invulnTicks);
   for (let i = 1; i < hurts.length; i++) assert.ok(hurts[i] - hurts[i - 1] >= blink, `연속 피격 간격 ${hurts[i] - hurts[i - 1]}틱`);
 });
@@ -92,7 +92,7 @@ test("기관총: H 를 먹으면 탄약 heavyAmmo 발, 쏠 때마다 줄고 다 
   const last = bursts[bursts.length - 1].tick;
   assert.ok(r.events.some((e) => e.type === "fire" && e.tick > last), "탄약을 다 쓰면 권총(fire)으로 돌아간다");
   const run = runHeadless(def, systems, { seed: 1, maxTicks: pick.tick + 1, policy: bots.commando });
-  assert.equal(run.vars.ammo, ammo, "먹은 틱에 탄약이 찬다");
+  assert.equal(vars(run).ammo, ammo, "먹은 틱에 탄약이 찬다");
 });
 
 test("권총: 꾹 누르고 있어도 한 발, 기관총이 없을 때 연사되지 않는다", () => {
@@ -108,4 +108,29 @@ test("사격 자세: 쏜 직후 반동 그림, 위를 누르면 위로 겨눈 �
   const p = def.systems.find((x) => x.use === "pose")!.with!;
   assert.equal(hero(shootAt(["fire"])).sprite, p.shoot);
   assert.equal(hero(shootAt(["up"])).sprite, p.up);
+});
+
+test("숙이기: ↓ 를 누르면 멈춰서 몸이 낮아지고(발은 그대로) 숙인 그림, 떼면 원래 높이", () => {
+  const me = (st: State) => entities(st).find((e) => has(e, C.player))!;
+  const go = (n: number, keys: string[]) => runHeadless(def, systems, { seed: 1, maxTicks: n, policy: (s) => (s.scene !== "mission" ? ["jump"] : keys) }).final;
+  const stand = me(go(60, []));
+  const duck = me(go(60, ["down", "right"]));
+  const duckH = Number(def.systems.find((x) => x.use === "crouch")?.with?.duckHeight);
+  assert.equal(duck.collider.h, duckH);
+  assert.ok(Math.abs(duck.pos.y + duck.collider.h / 2 - (stand.pos.y + stand.collider.h / 2)) < 1e-6, "발 위치 그대로");
+  assert.equal(duck.vel.x, 0, "숙이면 멈춘다");
+  assert.equal(duck.sprite, def.systems.find((x) => x.use === "pose")!.with!.duck);
+});
+
+test("대각선 사격: ↑ 와 → 를 함께 누르고 쏘면 오른쪽 위 45° 로 나간다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 40, policy: (s) => (s.scene !== "mission" ? ["jump"] : s.tick % 2 ? ["up", "right", "fire"] : ["up", "right"]) });
+  const shots = entities(r.final).filter((e) => has(e, C.shot));
+  assert.ok(shots.length > 0 && shots.every((b) => b.vel.x > 0 && Math.abs(b.vel.x + b.vel.y) < 1e-6), "모두 오른쪽 위 45°");
+});
+
+test("숙인 채 ↑ 를 눌러도 위로 쏘지 않고 앞으로 낮게 쏜다", () => {
+  // 출격 직후 떨어지는 동안은 숙일 수 없으니 착지해 숙인 뒤(30틱)부터, 첫 적 수류탄이 오기 전(50틱)까지 쏜다
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 52, policy: (s) => (s.scene !== "mission" ? ["jump"] : s.tick > 30 && s.tick % 2 ? ["down", "up", "fire"] : ["down", "up"]) });
+  const shots = entities(r.final).filter((e) => has(e, C.shot));
+  assert.ok(shots.length > 0 && shots.every((b) => b.vel.y === 0 && b.vel.x !== 0), "모두 수평");
 });

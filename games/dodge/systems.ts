@@ -7,7 +7,7 @@ import * as inputMove from "../../modules/input-move/index.ts";
 import * as followPointer from "../../modules/follow-pointer/index.ts";
 import * as hurt from "../../modules/hurt/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
-import { C, E, F, V } from "./components.gen.ts";
+import { C, E, F, V, vars } from "./components.gen.ts";
 
 const magnet = system(
   { tag: ref("component"), target: ref("component"), radius: num(), strength: num() },
@@ -34,7 +34,7 @@ const rules = system(
   { hitLives: num(), gemScore: num(), heartLives: num(), gemPop: ref("prefab") },
   "hurt: 운석 삭제·lives-hitLives / pickup: 보석 삭제·score+gemScore, 그 자리에 gemPop / heal: 하트 삭제·lives+heartLives",
   (ctx, p) => {
-    const v = ctx.game.vars;
+    const v = vars(ctx.game);
     for (const ev of ctx.events(E.hurt, E.pickup, E.heal)) {
       if (ev.b === undefined) continue;
       if (ev.type === E.hurt) {
@@ -78,7 +78,7 @@ const survival = system(
   { everyTicks: num(), points: num(), winScore: num() },
   "everyTicks 틱마다 score+points, best 는 score 의 최댓값. 목숨이 없으면 패배, score 가 winScore 이상이면 승리",
   (ctx, p) => {
-    const v = ctx.game.vars;
+    const v = vars(ctx.game);
     if (ctx.game.sceneTick % p.everyTicks === p.everyTicks - 1) v[V.score] += p.points;
     v[V.best] = Math.max(v[V.best], v[V.score]);
     if (v[V.lives] <= 0) return void (ctx.game.status = "lost"); // 판이 끝나면 승리 판정은 하지 않는다

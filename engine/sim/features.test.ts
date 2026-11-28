@@ -10,30 +10,34 @@ import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
 import { createState, parseInput, sceneDef, step, hashState } from "./world.ts";
 import type { GameDef, ParticleDef, SpriteDef } from "./types.ts";
+import { numVar } from "./vars.ts";
 
 // 테스트 전용 게임 시스템 (게임 규칙은 게임마다 TS 로 쓴다)
 const systems = {
   ...builtinSystems,
   scoreTick: system({}, "테스트: 매 틱 score+1, best=max(best,score)", (ctx) => {
     const v = ctx.game.vars;
-    v.score += 1;
-    v.best = Math.max(v.best, v.score);
+    v.score = numVar(v, "score") + 1;
+    v.best = Math.max(numVar(v, "best"), numVar(v, "score"));
   }),
   touch: system({ tag: ref("component"), event: emits() }, "테스트: tag 엔티티마다 event(a=그 엔티티)", (ctx, p) => {
     for (const { t, row } of ctx.rows(p.tag)) ctx.emit(p.event, t.ids[row]);
   }),
-  winAt: system({ var: ref("var"), gte: num() }, "테스트: vars[var] >= gte 이면 승리", (ctx, p) => {
-    if (ctx.game.vars[p.var] >= p.gte) ctx.game.status = "won";
+  winAt: system({ var: ref("numberVar"), gte: num() }, "테스트: vars[var] >= gte 이면 승리", (ctx, p) => {
+    if (numVar(ctx.game.vars, p.var) >= p.gte) ctx.game.status = "won";
   }),
   mark: system({ event: ref("event"), field: ref("field") }, "테스트: event 의 a 에 field=4", (ctx, p) => {
     for (const ev of ctx.game.events) if (ev.type === p.event && ev.a !== undefined) ctx.setField(ev.a, p.field, 4);
   }),
   edges: system({}, "테스트: 새로 눌림·뗌 횟수를 vars 에", (ctx) => {
-    if (ctx.pressed.has("right")) ctx.game.vars.pressed += 1;
-    if (ctx.released.has("right")) ctx.game.vars.released += 1;
+    if (ctx.pressed.has("right")) ctx.game.vars.pressed = numVar(ctx.game.vars, "pressed") + 1;
+    if (ctx.released.has("right")) ctx.game.vars.released = numVar(ctx.game.vars, "released") + 1;
   }),
-  walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50", (ctx, p) => {
-    for (const t of ctx.tables(p.tag)) for (let r = 0; r < t.ids.length; r++) core(t).vx[r] = ctx.input.has("right") ? 50 : 0;
+  walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50·fsm 상태 run, 아니면 0·idle", (ctx, p) => {
+    for (const t of ctx.tables(p.tag)) for (let r = 0; r < t.ids.length; r++) {
+      core(t).vx[r] = ctx.input.has("right") ? 50 : 0;
+      ctx.setFsm(t.ids[r], ctx.input.has("right") ? "run" : "idle");
+    }
   }),
   toPointer: system(
     { tag: ref("component") },
@@ -70,7 +74,7 @@ const base = (): GameDef => ({
     { use: "toPointer", with: { tag: "hero" } },
     { use: "walk", with: { tag: "hero" } },
     { use: "move" },
-    { use: "animate", with: { tag: "hero", idle: "a", run: "run" } },
+    { use: "animate", with: { tag: "hero", state: "fsm.state", pictures: { idle: "a", run: "run" } } },
     { use: "scoreTick" },
     { use: "winAt", with: { var: "score", gte: 3 } },
   ],
@@ -99,11 +103,18 @@ test("검증: 벡터 그림은 size+shapes, 모양마다 line 또는 circle 하�
   const d = base();
   d.sprites!.v = { size: { x: 8, y: 8 }, shapes: [{ line: [0, 0, 1], color: "#fff" }, { line: [0, 0, 1, 1], circle: [1, 1, 1], color: "#fff" }, { circle: [1, 1, 0], color: "#fff" }] };
   d.sprites!.w = { size: { x: 0, y: 8 }, shapes: [] };
+  d.sprites!.p = { size: { x: 8, y: 8 }, shapes: [{ poly: [0, 0, 8, 0], color: "#fff" }, { poly: [0, 0, 8, 0, 8, 8], color: "#fff", width: 2 }, { line: [0, 0, 8, 8], color: "#fff", color2: "#000" }, { poly: [0, 0, 8, 0, 8, 8], color: "#fff", color2: "#000" }, { poly: [0, 0, 8, 0, 4, 4, 8, 8, 0, 8, 4, 4], color: "#fff" }, { poly: [0, 0, 0, 0, 8, 0, 8, 8, 0, 0], color: "#fff" }] };
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /shapes\[0\]\.line: \[x1,y1,x2,y2,...\] 점 2개 이상/);
-  assert.match(errs, /shapes\[1\]: line 과 circle 중 하나만/);
+  assert.match(errs, /shapes\[1\]: line·circle·poly 중 하나만/);
   assert.match(errs, /shapes\[2\]\.circle: \[cx,cy,r\]/);
   assert.match(errs, /sprites\.w: 벡터 그림은 size\(양수\)/);
+  assert.match(errs, /sprites\.p\.shapes\[0\]\.poly: \[x1,y1,x2,y2,...\] 점 3개 이상/);
+  assert.match(errs, /sprites\.p\.shapes\[1\]\.poly: .*width·closed 없음/);
+  assert.match(errs, /sprites\.p\.shapes\[2\]\.color2: poly 와 함께만/);
+  assert.match(errs, /sprites\.p\.shapes\[4\]\.poly: 이어지지 않은 두 점이 같은 자리/);
+  assert.doesNotMatch(errs, /sprites\.p\.shapes\[5\]/, "이어서 겹친 점(처음·끝 포함)은 괜찮다");
+  assert.doesNotMatch(errs, /sprites\.p\.shapes\[3\]/);
 });
 
 test("검증: PNG 조각 그림은 있는 이미지의 안쪽 frame 정수 4개", () => {
@@ -160,7 +171,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   d.systems = [
     { use: "outside", with: { tagg: "hero" } }, // 오타 + 필수 누락
     { use: "move", with: { tag: 3 } }, // 타입
-    { use: "animate", with: { tag: "hero", idle: "nope" } }, // 없는 스프라이트
+    { use: "animate", with: { tag: "hero", state: "fsm.state", pictures: { idle: "nope" } } }, // 없는 스프라이트
     { use: "winAt", with: { var: "scor", gte: 1 } },
     { use: "mark", with: { event: "boom", field: "hero.x" } },
     { use: "sceneChange", with: { action: ["start", "jmp"], scene: "play" } },
@@ -170,8 +181,8 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   assert.match(errs, /systems\[0\]\.with\.tag: 필수 파라미터/);
   assert.match(errs, /systems\[0\]\.with\.tagg: 모르는 파라미터 \(가능: tag, sides, margin, bounds, event, destroy\)/);
   assert.match(errs, /systems\[1\]\.with\.tag: component 또는 component\[\] 이어야 함/);
-  assert.match(errs, /systems\[2\]\.with\.idle: 없는 스프라이트\/애니메이션 "nope"/);
-  assert.match(errs, /systems\[3\]\.with\.var: vars 에 없는 변수 "scor"/);
+  assert.match(errs, /systems\[2\]\.with\.pictures\.idle: 없는 스프라이트\/애니메이션 "nope"/);
+  assert.match(errs, /systems\[3\]\.with\.var: 숫자 vars 가 아님 \(없는 변수이거나 처음 값이 number 가 아님\) "scor"/);
   assert.match(errs, /systems\[4\]\.with\.field: 없는 컴포넌트 필드.*"hero\.x"/);
   assert.match(errs, /systems\[4\]\.with\.event: "boom" 를 발생시키는 시스템이 없음/);
   assert.match(errs, /systems\[5\]\.with\.action\[1\]: 없는 액션 "jmp"/);
@@ -392,7 +403,7 @@ test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 �
   s = step(d, systems, s, ["right"]);
   const e = entities(s)[0];
   assert.equal(e.sprite, "run");
-  assert.equal(e.facing, 1);
+  assert.equal(e.components.fsm.state, "run");
   const start = Number(e.animStart);
   // 프레임당 200ms, tickRate 10 → 2틱마다 다음 프레임
   assert.equal(currentSprite(d, "run", start, start), d.sprites!.a);
@@ -539,6 +550,9 @@ test("카메라 줌: camera.zoom 변수 값으로 부드럽게 다가가고, 보
   }
   d.camera = { follow: "cam", zoom: "nope" };
   assert.ok(validateDef(d, sys).some((e) => e.includes("camera.zoom")), "없는 변수는 거부");
+  d.vars = { ...d.vars, mode: "far" };
+  d.camera = { follow: "cam", zoom: "mode" };
+  assert.ok(validateDef(d, sys).some((e) => e.includes("camera.zoom")), "문자열 변수는 거부");
 });
 
 test("카메라: 씬을 다시 시작하면(ctx.goto) 새 대상 자리에 바로 맞춘다", () => {
@@ -567,10 +581,42 @@ test("씬 초기 목록: vel·facing 으로 프리팹 값을 덮어쓴다", () =
   assert.deepEqual([e.vel, e.facing], [{ x: -30, y: 0 }, -1]);
 });
 
-test("검증: HUD 항목은 text·repeat·bar 중 하나, bar 의 변수는 vars 에 있어야 한다", () => {
+test("검증: HUD 항목은 text·repeat·bar 중 하나, bar·repeat 의 변수는 숫자 vars 여야 한다", () => {
   const errs = validateDef({ ...base(), hud: [{ x: 0, y: 0 }, { x: 0, y: 0, bar: { value: "nope", max: "time", w: 1, h: 1 } }] }, systems);
   assert.ok(errs.some((e) => e.includes("text·repeat·bar")), errs.join());
-  assert.ok(errs.some((e) => e.includes('bar 에 없는 변수 "nope"')), errs.join());
+  assert.ok(errs.some((e) => e.includes('bar 에 숫자 vars 가 아닌 "nope"')), errs.join());
+  const d = base();
+  d.vars = { ...d.vars, who: "elder" };
+  d.sprites = { ...d.sprites, heart: { size: { x: 2, y: 2 }, shapes: [{ circle: [1, 1, 1], color: "#f00" }] } };
+  d.hud = [{ x: 0, y: 0, bar: { value: "who", max: "time", w: 1, h: 1 } }, { x: 0, y: 0, repeat: "who", icon: "heart" }];
+  const str = validateDef(d, systems).join("\n");
+  assert.match(str, /bar 에 숫자 vars 가 아닌 "who"/, "문자열 변수는 막대로 그리지 않는다");
+  assert.match(str, /repeat 는 숫자 vars 변수와 icon 필요 \("who"\)/);
+  const scoped = base(); // 다른 씬에만 있는 숫자 변수는 이 씬의 HUD 가 쓸 수 없다
+  scoped.scenes!.end.vars = { bossHp: 3 };
+  scoped.scenes!.play.hud = [{ x: 0, y: 0, bar: { value: "bossHp", max: "time", w: 1, h: 1 } }];
+  assert.match(validateDef(scoped, systems).join("\n"), /scenes\.play: hud: bar 에 숫자 vars 가 아닌 "bossHp"/);
+});
+
+test("검증: 변수 타입은 처음 값이 정하고, 씬이 다른 타입으로 덮어쓰면 거부한다. 숫자 자리(numberVar)에 문자열 변수는 안 된다", () => {
+  const d = base();
+  d.vars = { ...d.vars, who: "", on: false };
+  assert.deepEqual(validateDef(d, systems), []);
+  d.scenes!.play.vars = { score: "high", who: "elder", on: true };
+  assert.match(validateDef(d, systems).join("\n"), /scenes\.play\.vars\.score: 변수의 타입은 처음 값과 같아야 한다 \(number, 받은 값 "high"\)/);
+  const n = base(); // sceneDef 는 정의마다 씬 정의를 기억하므로 새 정의로
+  n.vars = { ...n.vars, who: "" };
+  n.scenes!.play.systems = [{ use: "winAt", with: { var: "who", gte: 1 } }];
+  assert.match(validateDef(n, systems).join("\n"), /with\.var: 숫자 vars 가 아님 .*"who"/);
+});
+
+test("vars: 저장 값은 같은 타입일 때만 쓰고, 문자열·참거짓 변수도 해시·리플레이에 그대로 들어간다", () => {
+  const d = base();
+  d.vars = { ...d.vars, who: "", on: false };
+  d.save = { vars: ["who", "on", "best"] };
+  const s = createState(d, 1, { who: "elder", on: true, best: "9" });
+  assert.deepEqual([s.vars.who, s.vars.on, s.vars.best], ["elder", true, 0], "타입이 다른 저장 값(best)은 버린다");
+  assert.notEqual(hashState(s), hashState(createState(d, 1)));
 });
 
 test("입력: 누른 채 씬을 넘어오면 새 씬에서 새로 눌린 것이 아니다 (State.held 가 이어짐)", () => {

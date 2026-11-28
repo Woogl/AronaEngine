@@ -13,15 +13,16 @@ import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, sceneBgm, step } from "../sim/world.ts";
 import type { Replay } from "../sim/headless.ts";
-import type { GameDef, State, SystemRegistry } from "../sim/types.ts";
+import type { GameDef, State, SystemRegistry, Vars } from "../sim/types.ts";
+import { numVar } from "../sim/vars.ts";
 
 /** def.save.vars 를 localStorage 에 보관. 시뮬레이션은 시작할 때 값만 받는다 (리플레이에도 기록) */
 function createSave(def: GameDef) {
   const key = `arona:${def.id}`;
   const keys = def.save?.vars ?? [];
-  const pick = (vars: Record<string, number>) => Object.fromEntries(keys.filter((k) => k in vars).map((k) => [k, vars[k]]));
+  const pick = (vars: Vars) => Object.fromEntries(keys.filter((k) => k in vars).map((k) => [k, vars[k]]));
   let last = "";
-  const load = (): Record<string, number> => {
+  const load = (): Vars => {
     if (!keys.length) return {};
     try {
       return pick(JSON.parse(localStorage.getItem(key) ?? "{}"));
@@ -32,7 +33,7 @@ function createSave(def: GameDef) {
   return {
     load,
     pick,
-    write(vars: Record<string, number>) {
+    write(vars: Vars) {
       if (!keys.length) return;
       const s = JSON.stringify(pick(vars));
       if (s === last) return;
@@ -172,7 +173,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   const draw = () => {
     audio.setMusic(sceneBgm(def, state));
-    if (def.volume) audio.setVolume(state.vars[def.volume]);
+    if (def.volume) audio.setVolume(numVar(state.vars, def.volume));
     touchPad?.update(state);
     if (!renderer) return;
     try {

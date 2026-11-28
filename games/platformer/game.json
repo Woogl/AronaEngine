@@ -16,7 +16,7 @@
     "tap": {"keys":[],"mouse":["left"]}
   },
   "touch": {"move":"stick","buttons":["jump","pause"]},
-  "vars": {"coins":0,"time":90,"best":0,"lives":3,"checkX":0,"checkY":0,"lang":0,"dist":0,"goal":235,"camZoom":1},
+  "vars": {"coins":0,"time":90,"best":0,"lives":3,"checkX":0,"checkY":0,"lang":"ko","dist":0,"goal":235,"camZoom":1},
   "save": {"vars":["best"]},
   "locale": {
     "langs": ["ko","en"],
@@ -228,9 +228,14 @@
     {"use":"outside","with":{"tag":"player","sides":["bottom"],"margin":14,"event":"fell"}},
     {"use":"moveAndCollide","with":{"tag":"enemy"}},
     {"use":"move","with":{"tag":"ghost"}},
+    {"use":"motionState","with":{"tag":"player","minSpeed":20}},
     {
       "use": "animate",
-      "with": {"tag":"player","idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_air","minSpeed":20}
+      "with": {
+        "tag": "player",
+        "state": "motion.state",
+        "pictures": {"idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_air"}
+      }
     },
     {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hurt","bounce":420}},
     {"use":"overlap","with":{"a":"player","b":"coin","event":"pickup"}},

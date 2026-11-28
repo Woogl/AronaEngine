@@ -8,7 +8,7 @@ import type { ComponentDecl, Ctx, GameDef } from "./types.ts";
 type Json = Record<string, unknown>;
 
 /** 파라미터 값이 가리키는 이름의 종류. validateDef 가 실제로 있는 이름인지 확인한다. */
-export type RefKind = "component" | "field" | "numberField" | "prefab" | "scene" | "action" | "picture" | "var" | "event" | "dialogue";
+export type RefKind = "component" | "field" | "numberField" | "prefab" | "scene" | "action" | "picture" | "var" | "numberVar" | "event" | "dialogue";
 export interface Ref {
   kind: RefKind | "emits";
   name: string;
@@ -119,6 +119,19 @@ export function pair<T>(item: Param<T>, description?: string): Param<[T, T]> {
   };
 }
 
+/** 이름 → 값 표 (예: 상태 이름 → 그림). 키는 자유, 값은 모두 item */
+export function dict<T>(item: Param<T>, description?: string): Param<Record<string, T>> {
+  return {
+    hint: `{이름:${item.hint}}`,
+    description,
+    schema: () => desc({ type: "object", additionalProperties: item.schema() }, description),
+    check(v, path, r) {
+      if (typeOf(v) !== "object") return void r.errors.push(`${path}: 객체여야 함 (실제 ${show(v)})`);
+      for (const [k, x] of Object.entries(v as Record<string, unknown>)) item.check(x, `${path}.${k}`, r);
+    },
+  };
+}
+
 /** a 또는 b (예: 액션 이름 하나 또는 배열) */
 export function either<A, B>(a: Param<A>, b: Param<B>, description?: string): Param<A | B> {
   return {
@@ -181,6 +194,24 @@ export function obj<S extends Shape>(shape: S, description?: string): Param<Infe
   };
 }
 
+/** 실행 단계: 같은 엔티티를 다루는 시스템은 이 순서로 적는다 (검증기가 막는다). 단계가 없는 시스템(게임 규칙 등)은 자유 */
+export const STAGES = {
+  steer: "속도를 정한다",
+  move: "위치를 옮긴다",
+  place: "옮긴 위치를 고친다",
+  sense: "옮긴 뒤의 위치·속도를 읽는다",
+} as const;
+export type Stage = keyof typeof STAGES;
+/** StageUse.tag 에서 "자식(프리팹 children)이 있는 엔티티" (컴포넌트 이름은 snake_case 라 겹치지 않는다) */
+export const CHILDREN_TAG = "@children";
+/** 시스템이 어느 단계에서 어떤 엔티티를 다루는가. tag 는 game.json 에 적은 tag 값 그대로 (컴포넌트 이름 하나·배열, undefined 면 모든 엔티티, CHILDREN_TAG) */
+export interface StageUse {
+  stage: Stage;
+  tag: unknown;
+}
+/** tag 파라미터로 고른 엔티티를 그 단계에서 다루는 시스템의 stages (대부분의 시스템) */
+export const stageOf = (stage: Stage) => (p: Record<string, unknown>): StageUse[] => [{ stage, tag: p.tag }];
+
 export interface SystemDef<T> {
   /** game.json 의 with 검사기 */
   readonly params: Param<unknown>;
@@ -192,6 +223,8 @@ export interface SystemDef<T> {
   readonly components?: Record<string, ComponentDecl>;
   /** 파라미터 하나하나의 타입으로는 못 잡는 조건 (파라미터끼리·game.json 과의 관계). game.json 의 with 를 그대로 받아 문제를 글로 돌려주면 검증 오류가 된다 */
   readonly check?: (p: Record<string, unknown>, def: GameDef) => string | undefined;
+  /** 실행 단계 (STAGES). game.json 의 with 를 받아 단계와 다루는 엔티티를 돌려준다. 같은 엔티티를 다루는 시스템이 단계 순서와 어긋나게 적히면 검증 오류 */
+  readonly stages?: (p: Record<string, unknown>) => StageUse[];
   /** 기본값을 채운 파라미터를 받는다 */
   run(ctx: Ctx, p: T): void;
 }
@@ -201,6 +234,7 @@ export interface SystemOptions {
   pointer?: boolean;
   components?: Record<string, ComponentDecl>;
   check?: (p: Record<string, unknown>, def: GameDef) => string | undefined;
+  stages?: (p: Record<string, unknown>) => StageUse[];
 }
 
 /** 시스템 하나를 정의한다. 파라미터 타입·검증·문서가 shape 하나에서 나온다. */

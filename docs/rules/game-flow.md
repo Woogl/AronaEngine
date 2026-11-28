@@ -24,9 +24,9 @@
 - 대사 내용은 데이터: `dialogues/<이름>.json` 에 `{ "lines": [{ "speaker": "{@elder}", "text": "{@ask1}" }, { "text": "{@ask2}", "choices": ["{@yes}", "{@no}"] }] }` (글은 `{변수}`·`{@키}`).
 - 대화창은 엔티티: 보통 올린 씬(`ctx.push`)의 `widgets` 에 `{ "dialogue": true, "x", "y" }` 로 놓는다 (키트 `ui_dialogue` + `ui_speaker`, 시스템에 `"choice": "ui_choice"`). 직접 만들려면 프리팹에 빌트인 `dialogue: {}` 와 `label`(긴 글은 `"wrap": true, "align": "left"`: collider 폭에 맞춰 줄을 바꿔 위에서부터 쓴다, `\n` 도 줄바꿈)을 붙인다. 시스템 `dialogue { advance, endEvent, lineEvent?, choice?, choiceAt?, choiceGap?, select?, choiceEvent? }` 가 `dialogue.id` 대사의 `dialogue.line` 번째 줄을 대화창 label 에(말하는 이는 빌트인 `speaker` 컴포넌트 엔티티의 label 에) 쓰고, `advance` 를 새로 누르면 다음 줄, 마지막 줄 다음에는 `endEvent`(a=대화창)를 한 번 낸다.
 - 선택지가 있는 줄은 `choice` 프리팹(`button`·`label`)을 `choiceAt` 부터 아래로 `choiceGap` 간격으로 만들고 `focus` 의 이벤트(`select`)를 기다린다. 고르면 `dialogue.choice` 에 번호(0부터)를 적고 `choiceEvent`. 글은 줄이 바뀐 다음 틱에 보인다. 시스템 순서는 `focus` → `dialogue` → 게임 시스템.
-- **분기는 게임 TS**: 게임 시스템이 씬 첫 틱에 `ctx.setField(대화창, "dialogue.id", 이름)`·`"dialogue.line", 0` 으로 대사를 걸고, `choiceEvent`·`endEvent` 를 보고 다른 대사로 바꾸거나 `ctx.pop()` 한다. 올린 씬에는 문자열을 넘길 수 없으니 "누구와 말하는지" 는 숫자 변수로 넘기고, 대사 이름은 그 시스템의 `with` 에 `ref("dialogue")` 로 적는다. 예: mosskeep `scenes/talk.json`·`talk`.
+- **분기는 게임 TS**: 게임 시스템이 씬 첫 틱에 `ctx.setField(대화창, "dialogue.id", 이름)`·`"dialogue.line", 0` 으로 대사를 걸고, `choiceEvent`·`endEvent` 를 보고 다른 대사로 바꾸거나 `ctx.pop()` 한다. "누구와 말하는지" 는 문자열 변수(예: `talk` = npc 의 `who`)로 넘기고, 대사 이름은 그 시스템의 `with` 에 `ref("dialogue")` 로 적는다. 예: mosskeep `scenes/talk.json`·`talk`.
 
 ## 다국어 글
 - `locale: { "langs": ["ko", "en"], "var": "lang", "strings": { "paused": ["일시정지", "PAUSED"] } }`: 문자열마다 언어별 글을 `langs` 순서로 나란히 적는다 (빠진 번역은 검증 오류). 글(HUD `text`·`label.text`·대사)에서 `{@paused}` 로 쓰면 지금 언어의 글이 나오고, 문자열 안에도 `{변수}` 를 쓸 수 있다 (`"best": ["최고 {best}", "BEST {best}"]`, 문자열 안에서 다른 `{@키}` 는 못 쓴다). 엔진이 직접 그리는 글(씬 없는 게임의 YOU WIN·GAME OVER 덮개, 터치 버튼 이름)은 아직 번역되지 않는다.
-- 지금 언어는 숫자 변수 `vars[locale.var]` (`langs` 의 번호, 기본 0 = 첫 언어)다. 게임 시스템이 그 변수를 바꾸면 화면의 글이 바뀌고, `save.vars` 에 넣으면 다음에도 남는다. 씬 `vars` 로 덮어쓰지 않는다.
+- 지금 언어는 문자열 변수 `vars[locale.var]` (`langs` 의 언어 코드, 처음 값도 그중 하나)다. 게임 시스템이 그 변수를 바꾸면 화면의 글이 바뀌고, `save.vars` 에 넣으면 다음에도 남는다. 씬 `vars` 로 덮어쓰지 않는다.
 - **문자열은 `vars` 에 담지 않는다** (`vars` 는 숫자만): 고른 언어·선택지·인벤토리 칸은 번호나 개수로 두고, 엔티티에 딸린 문자열은 컴포넌트 필드에 둔다 (예: `fsm.state`).

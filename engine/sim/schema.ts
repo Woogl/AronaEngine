@@ -153,7 +153,7 @@ export function gameSchema(registry: SystemRegistry): S {
             ["keys"],
           ),
         ),
-        vars: map(num),
+        vars: map(scalarS),
         components: { ...map(map(scalarS)), description: "게임 컴포넌트 선언: 이름 → { 필드: 기본값 } (기본값 타입이 필드 타입). {} 는 태그. 빌트인(schema/systems.md 끝의 blink·fsm·lifespan·parent 등)과 시스템 전용 컴포넌트(schema/systems.md)는 선언하지 않는다" },
         sprites: {
           ...map(
@@ -170,7 +170,9 @@ export function gameSchema(registry: SystemRegistry): S {
                     line: { ...arr(num), description: "꺾은선 [x1,y1,x2,y2,...]" },
                     closed: bool,
                     circle: { ...arr(num), description: "[cx,cy,r]" },
+                    poly: { ...arr(num), description: "채운 다각형 [x1,y1,x2,y2,...] (점 3개 이상, 변이 엇갈리지 않게)" },
                     color: str,
+                    color2: { ...str, description: "poly 만: 아래 색. size 상자 위(color)→아래(color2) 세로 그라데이션" },
                     width: { ...num, description: "선·고리 굵기 (circle 에 없으면 채움)" },
                   },
                   ["color"],
@@ -242,7 +244,7 @@ export function gameSchema(registry: SystemRegistry): S {
             systems,
             hud,
             widgets: widgetsSchema,
-            vars: map(num),
+            vars: map(scalarS),
             bgm: str,
             onWin: str,
             onLose: str,
@@ -257,7 +259,7 @@ export function gameSchema(registry: SystemRegistry): S {
           ...obj(
             {
               langs: { ...arr(str), description: "언어 코드 (예: [\"ko\", \"en\"]). 첫 번째가 기본 언어" },
-              var: { ...str, description: "지금 언어의 번호(langs 의 몇 번째)를 담은 vars 이름" },
+              var: { ...str, description: "지금 언어 코드(langs 의 하나)를 담은 문자열 vars 이름" },
               strings: { ...map(arr(str)), description: "키 → 언어별 글 (langs 와 같은 순서). 글에서 {@키} 로 쓴다" },
             },
             ["langs", "var", "strings"],

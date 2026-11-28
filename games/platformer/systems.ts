@@ -4,10 +4,11 @@ import { emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as inputMove from "../../modules/input-move/index.ts";
 import * as jump from "../../modules/jump/index.ts";
+import * as motionState from "../../modules/motion-state/index.ts";
 import * as patrol from "../../modules/patrol/index.ts";
 import * as stomp from "../../modules/stomp/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
-import { C, E, F, V } from "./components.gen.ts";
+import { C, E, F, V, vars } from "./components.gen.ts";
 
 /** 움직이는 발판: shuttle 속도로 가다가 turnTicks 틱마다 되돌아온다 (위치는 뒤의 move 가 옮긴다) */
 const shuttle = system({}, "shuttle 컴포넌트(vx·vy·turnTicks·ticks)의 속도를 vel 로 두고, ticks 가 turnTicks(0 이면 안 함)에 닿으면 0 으로 돌리고 방향을 뒤집는다. move 앞에 둔다", (ctx) => {
@@ -33,8 +34,8 @@ const dash = system(
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) {
         c.vx[r] = p.speed;
-        ctx.game.vars[V.dist] = Math.floor(c.x[r] / ts);
-        ctx.game.vars[V.camZoom] = c.onGround[r] ? p.groundZoom : p.airZoom;
+        vars(ctx.game)[V.dist] = Math.floor(c.x[r] / ts);
+        vars(ctx.game)[V.camZoom] = c.onGround[r] ? p.groundZoom : p.airZoom;
       }
     }
   },
@@ -45,7 +46,7 @@ const rules = system(
   { corpse: ref("prefab"), ghost: ref("prefab"), coinValue: num(), deathLives: num() },
   "pickup: 코인 삭제·coins+coinValue / stomp: 적 자리에 corpse·적 삭제 / hurt·spiked·fell: 플레이어 자리에 ghost·플레이어 삭제·lives-deathLives (한 틱에 여러 번 죽어도 한 번)",
   (ctx, p) => {
-    const v = ctx.game.vars;
+    const v = vars(ctx.game);
     for (const { b } of ctx.events(E.pickup)) {
       if (b !== undefined) ctx.destroy(b);
       v[V.coins] += p.coinValue;
@@ -71,7 +72,7 @@ const checkpoint = system(
   { reach: ref("event"), flag: ref("component"), lit: ref("picture"), player: ref("component"), event: emits() },
   "reach 이벤트(b=깃발)마다 그 깃발이 아직 lit 그림이 아니면 lit 으로 바꾸고 checkX·checkY 에 깃발 가운데·바닥을 적고 event / 씬 첫 틱에 checkX>0 이면 그 x 의 flag 깃발을 lit 으로 바꾸고 player 를 그 자리에 세운다 (발이 바닥에, 화면은 엔진이 씬 첫 틱 끝에 바로 맞춘다). checkX 는 goal 때 stage 가, 새 판은 title 씬 vars 가 0 으로 되돌린다. overlap 뒤에 둔다",
   (ctx, p) => {
-    const v = ctx.game.vars;
+    const v = vars(ctx.game);
     for (const { b } of ctx.events(p.reach)) {
       const at = b === undefined ? undefined : ctx.locate(b);
       if (!at) continue;
@@ -99,7 +100,7 @@ const stage = system(
   { ghost: ref("component"), timeEveryTicks: num(), timeStep: num() },
   "lives<=0 이고 ghost 가 없으면 패배 / respawn: 지금 씬 다시 시작 / goal: best=max(best,coins)·checkX·checkY=0·승리 / timeEveryTicks 틱마다 time-timeStep, time<=0 이면 패배. 목숨 패배면 그 틱의 나머지는 하지 않고, 다시 시작·승리한 틱에는 시간 패배를 보지 않는다",
   (ctx, p) => {
-    const v = ctx.game.vars;
+    const v = vars(ctx.game);
     const has = (type: string) => ctx.events(type).length > 0;
     const ghostAlive = ctx.tables(p.ghost).some((t) => t.ids.some((id) => ctx.alive(id)));
     if (v[V.lives] <= 0 && !ghostAlive) return void (ctx.game.status = "lost");
@@ -115,4 +116,4 @@ const stage = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...patrol.systems, ...stomp.systems, shuttle, dash, rules, checkpoint, stage };
+export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...motionState.systems, ...patrol.systems, ...stomp.systems, shuttle, dash, rules, checkpoint, stage };

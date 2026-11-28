@@ -2,13 +2,14 @@
 import { numCol } from "../../engine/sim/ecs.ts";
 import { arr, bool, num, opt, ref, str, system, tags } from "../../engine/sim/params.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
+import { numVar } from "../../engine/sim/vars.ts";
 
 const phases = system(
-  { tag: tags(), var: opt(ref("var")), field: opt(ref("numberField")), states: arr(str()), at: arr(num()), falling: opt(bool(), false) },
+  { tag: tags(), var: opt(ref("numberVar")), field: opt(ref("numberField")), states: arr(str()), at: arr(num()), falling: opt(bool(), false) },
   "tag 엔티티마다 값(var 면 그 변수, field 면 엔티티의 그 필드)이 at[i] 에 닿으면 states[i+1], 아니면 states[0] 으로 ctx.setFsm (보스 단계 등). falling 이면 값이 at[i] 이하로 내려갈 때 (남은 체력), 아니면 이상으로 올라갈 때 (쌓인 피해). var·field 중 하나, states 는 at 보다 하나 많게. 값을 바꾸는 시스템 뒤에 둔다",
   (ctx, p) => {
     for (const { t, row } of ctx.rows(p.tag)) {
-      const value = p.var !== undefined ? ctx.game.vars[p.var] : p.field !== undefined ? numCol(t, p.field)?.[row] : undefined;
+      const value = p.var !== undefined ? numVar(ctx.game.vars, p.var) : p.field !== undefined ? numCol(t, p.field)?.[row] : undefined;
       if (value === undefined) continue;
       let i = 0;
       while (i < p.at.length && (p.falling ? value <= p.at[i] : value >= p.at[i])) i++;

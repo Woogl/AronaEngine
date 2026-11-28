@@ -51,10 +51,10 @@ test("대화: 선택지에서 첫 번째를 고르면 부탁을 받고, 두 번�
   const choosing = play(ask).final;
   assert.deepEqual(entities(choosing).filter((e) => has(e, C.choice)).map((e) => e.components.label.text), ["{@yes}", "{@no}"]);
   const yes = play([...ask, ...tap("act"), [], ...tap("act"), []]).final;
-  assert.equal(yes.vars.quest, 1);
+  assert.equal(yes.vars.quest, "accepted");
   assert.equal(yes.scene, "play", "수락 대사를 넘기면 방으로");
   const no = play([...ask, ...tap("down"), ...tap("act"), []]).final;
-  assert.equal(no.vars.quest, 0);
+  assert.equal(no.vars.quest, "none");
   assert.equal(entities(no).find((e) => has(e, C.dialogue))!.components.dialogue.id, "elder_decline");
   const back = play([...ask, ...tap("down"), ...tap("act"), [], ...tap("act"), []]).final;
   assert.equal(back.scene, "play");
@@ -80,14 +80,14 @@ test("클리어: 퀘스트 봇이 부탁을 받고 등불을 주워 돌려주면
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 1200, policy: bots.quester });
   assert.equal(r.status, "won", `씬 ${r.final.scene}, ${r.ticks}틱, quest ${r.vars.quest}, lantern ${r.vars.lantern}`);
   assert.equal(r.final.scene, "clear");
-  assert.equal(r.vars.quest, 2);
+  assert.equal(r.vars.quest, "done");
   assert.ok(r.events.some((e) => e.type === "pickup"));
 });
 
 test("가만히 있으면 아무 일도 일어나지 않는다", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 600, policy: bots.idle });
   assert.equal(r.status, "playing");
-  assert.equal(r.vars.quest, 0);
+  assert.equal(r.vars.quest, "none");
 });
 
 test("메뉴 흐름: 봇이 타이틀 → 설정(언어·소리 변경) → 게임 → 일시정지 → 계속을 메뉴만으로 지나 끝까지 간다", () => {
@@ -103,7 +103,7 @@ test("메뉴 흐름: 봇이 타이틀 → 설정(언어·소리 변경) → 게�
   });
   const menus = visited.filter((v, i) => v !== "play>talk" && !(v === "play" && visited[i - 1] === "play>talk")); // 대화는 빼고 메뉴만 본다
   assert.deepEqual(menus.slice(0, 6), ["title", "title>settings", "title", "play", "play>pause", "play"], visited.join(" / "));
-  assert.equal(r.vars.lang, 1, "언어를 바꿨다");
+  assert.equal(r.vars.lang, "en", "언어를 바꿨다");
   assert.equal(r.vars.volume, 0, "소리 100 에서 한 번 더 올리면 0");
   assert.equal(r.status, "won", `씬 ${r.final.scene}`);
 });
@@ -113,9 +113,9 @@ test("설정: 소리는 volumeStep 씩 오르다 최대를 넘으면 0, 언어�
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 20, inputs: [["down"], [], ["act"], [], ["down"], [], ["act"], [], ["act"], []] });
   assert.equal(r.final.scene, "settings");
   assert.equal(r.vars.volume, 20);
-  assert.equal(r.vars.lang, 0);
+  assert.equal(r.vars.lang, "ko");
   const lang = runHeadless(def, systems, { seed: 1, maxTicks: 20, inputs: [["down"], [], ["act"], [], ["act"], [], ["act"], [], ["act"], []] });
-  assert.equal(lang.vars.lang, 1, "세 번 바꾸면 ko → en → ko → en");
+  assert.equal(lang.vars.lang, "en", "세 번 바꾸면 ko → en → ko → en");
   const nested = play([["menu"], [], ["down"], [], ["act"], [], ["menu"], []]).final;
   assert.deepEqual([...nested.below.map((b) => b.scene), nested.scene], ["play", "pause"], "설정에서 menu 를 누르면 설정만 닫힌다");
   const quit = play([["menu"], [], ["down"], [], ["down"], [], ["act"], []]).final;
@@ -125,7 +125,7 @@ test("설정: 소리는 volumeStep 씩 오르다 최대를 넘으면 0, 언어�
 
 test("저장: 언어와 소리는 저장되어 다음 판의 시작값이 된다", () => {
   assert.deepEqual(def.save?.vars, ["lang", "volume"]);
-  const r = runHeadless(def, systems, { seed: 1, maxTicks: 4, saved: { lang: 1, volume: 40 }, inputs: [[], []] });
-  assert.equal(r.vars.lang, 1);
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 4, saved: { lang: "en", volume: 40 }, inputs: [[], []] });
+  assert.equal(r.vars.lang, "en");
   assert.equal(r.vars.volume, 40, "타이틀 씬이 덮어쓰지 않는다");
 });

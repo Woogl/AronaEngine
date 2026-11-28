@@ -5,8 +5,9 @@ import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { BLEND_MODES } from "./draw.ts";
+import { polyRing } from "./picture.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
-import type { RefKind, Ref, Report } from "./params.ts";
+import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
 import { checkSchema, touchSchema, uiSchema, widgetsSchema } from "./schema.ts";
 import type { Blend, GameDef, SystemRegistry, TouchDef, WidgetButton } from "./types.ts";
@@ -66,7 +67,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       need(!("pixels" in sp) && sp.size?.x > 0 && sp.size?.y > 0 && sp.shapes.length > 0, `sprites.${name}: 벡터 그림은 size(양수)+shapes(1개 이상), pixels 와 함께 못 씀`);
       sp.shapes.forEach((s, i) => {
         const at = `sprites.${name}.shapes[${i}]`;
-        need((s.line === undefined) !== (s.circle === undefined), `${at}: line 과 circle 중 하나만`);
+        need([s.line, s.circle, s.poly].filter((v) => v !== undefined).length === 1, `${at}: line·circle·poly 중 하나만`);
+        if (s.poly) need(s.poly.length >= 6 && s.poly.length % 2 === 0 && s.width === undefined && s.closed === undefined, `${at}.poly: [x1,y1,x2,y2,...] 점 3개 이상 (채우기라 width·closed 없음)`);
+        if (s.poly) need(!touches(s.poly), `${at}.poly: 이어지지 않은 두 점이 같은 자리 (한 점에서 맞닿은 모양은 다각형 두 개로 나눈다)`);
+        need(s.color2 === undefined || s.poly !== undefined, `${at}.color2: poly 와 함께만 (그라데이션 아래 색)`);
         if (s.line) need(s.line.length >= (s.closed ? 6 : 4) && s.line.length % 2 === 0, `${at}.line: [x1,y1,x2,y2,...] 점 2개 이상 (closed 는 3개 이상)`);
         if (s.circle) need(s.circle.length === 3 && s.circle[2] > 0, `${at}.circle: [cx,cy,r] (r 양수)`);
         need(s.width === undefined || s.width > 0, `${at}.width: 양수`);
@@ -218,7 +222,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(Array.isArray(langs) && langs.length > 0 && new Set(langs).size === langs.length && langs.every((l) => typeof l === "string" && l.trim() !== ""), "locale.langs: 서로 다른 언어 코드가 하나 이상 필요");
     const lv = def.locale.var;
     need(typeof lv === "string" && Object.hasOwn(def.vars, lv), `locale.var: vars 에 없는 변수 "${lv}"`);
-    if (typeof lv === "string" && Object.hasOwn(def.vars, lv)) need(Number.isInteger(def.vars[lv]) && def.vars[lv] >= 0 && def.vars[lv] < (langs?.length ?? 0), `locale.var: vars.${lv} 의 값은 langs 의 번호 (0..${(langs?.length ?? 1) - 1})`);
+    if (typeof lv === "string" && Object.hasOwn(def.vars, lv)) need(typeof def.vars[lv] === "string" && langs?.includes(String(def.vars[lv])), `locale.var: vars.${lv} 의 값은 langs 의 언어 코드 (${langs?.join("·")}) ("${def.vars[lv]}")`);
     for (const [name, sc] of Object.entries(def.scenes ?? {})) need(!(typeof lv === "string" && sc?.vars && Object.hasOwn(sc.vars, lv)), `scenes.${name}.vars: 언어 변수 "${lv}" 는 씬이 덮어쓰지 않는다 (고른 언어가 사라진다)`);
     for (const [k, texts] of Object.entries(table ?? {})) {
       strings.add(k);
@@ -243,8 +247,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   };
   // 터치 조작: 게임과 씬마다 (모양 → 버튼 액션 → 누를 방향 액션)
   const dirAction = DIR_ACTIONS.some((d) => Object.hasOwn(def.actions ?? {}, d));
-  const touches: [string, TouchDef | undefined][] = [["touch", def.touch], ...Object.entries(def.scenes ?? {}).map(([n, sc]): [string, TouchDef | undefined] => [`scenes.${n}.touch`, sc.touch])];
-  for (const [where, t] of touches) {
+  const touchDefs: [string, TouchDef | undefined][] = [["touch", def.touch], ...Object.entries(def.scenes ?? {}).map(([n, sc]): [string, TouchDef | undefined] => [`scenes.${n}.touch`, sc.touch])];
+  for (const [where, t] of touchDefs) {
     if (t === undefined) continue;
     const bad = checkSchema(touchSchema, t, where);
     for (const e of bad) need(false, e);
@@ -292,9 +296,18 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   if (def.volume !== undefined) {
     const vol = def.volume, own = typeof vol === "string" && Object.hasOwn(def.vars, vol);
     need(own, `volume: vars 에 없는 변수 "${vol}" (소리 크기 0~100 을 담은 변수 이름을 적는다)`);
-    if (own) need(def.vars[vol] >= 0 && def.vars[vol] <= 100, `volume: vars.${vol} 의 값은 0~100 (${def.vars[vol]})`);
+    if (own) need(typeof def.vars[vol] === "number" && def.vars[vol] >= 0 && def.vars[vol] <= 100, `volume: vars.${vol} 의 값은 0~100 숫자 (${def.vars[vol]})`);
     for (const [name, sc] of Object.entries(def.scenes ?? {})) need(!(own && sc?.vars && Object.hasOwn(sc.vars, vol)), `scenes.${name}.vars: 소리 크기 변수 "${vol}" 는 씬이 덮어쓰지 않는다 (설정이 씬을 넘어 남게)`);
   }
+  // 변수의 타입: 처음 값(game.json vars, 씬에만 있는 변수는 처음 나온 씬)의 타입. 씬이 덮어쓰는 값도 같은 타입이어야 한다
+  const varTypes = new Map<string, string>(Object.entries(def.vars ?? {}).map(([k, v]) => [k, typeof v]));
+  for (const [name, sc] of Object.entries(def.scenes ?? {}))
+    for (const [k, v] of Object.entries(sc?.vars ?? {})) {
+      const t = varTypes.get(k);
+      if (t === undefined) varTypes.set(k, typeof v);
+      else need(t === typeof v, `scenes.${name}.vars.${k}: 변수의 타입은 처음 값과 같아야 한다 (${t}, 받은 값 ${JSON.stringify(v)})`);
+    }
+  const isNumberVar = (n: string) => varTypes.get(n) === "number";
   // 저장
   for (const v of def.save?.vars ?? []) need(v in def.vars, `save.vars: vars 에 없는 변수 "${v}"`);
   // 씬
@@ -358,6 +371,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       picture: [isPicture, "없는 스프라이트/애니메이션"],
       dialogue: [(n) => Object.hasOwn(def.dialogues ?? {}, n), "dialogues 에 없는 대사"],
       var: [(n) => allVars.has(n), "vars 에 없는 변수"],
+      numberVar: [isNumberVar, "숫자 vars 가 아님 (없는 변수이거나 처음 값이 number 가 아님)"],
     };
     d.systems?.forEach((s, n) => {
       const sys = Object.hasOwn(systems, s.use) ? systems[s.use] : undefined;
@@ -403,6 +417,29 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
             nd(false, `systems[${n}]: 프리팹 ${pf} 를 move 와 moveAndCollide 가 둘 다 움직인다 (한 엔티티는 둘 중 하나로만)`);
         }
       });
+    // 실행 단계: 같은 엔티티(프리팹)를 다루는 시스템은 조종 → 이동 → 자리 잡기 → 감지 순서로 (params.ts STAGES)
+    const order = Object.keys(STAGES) as Stage[];
+    // 프리팹 children 으로 생기는 엔티티는 엔진이 parent 컴포넌트를 붙인다 (world.ts). 자식이 있는 프리팹은 CHILDREN_TAG 로 고른다
+    const kids = new Set<string>();
+    const addKids = (n: string) => childrenOf(n).forEach((k) => !kids.has(k) && (kids.add(k), addKids(k)));
+    scenePrefabs.forEach(addKids);
+    const staging = [...new Set([...scenePrefabs, ...kids])];
+    const prefabComps = new Map(staging.map((pf) => [pf, [...Object.keys(resolvePrefab(def, pf)?.components ?? {}), ...(kids.has(pf) ? ["parent"] : []), ...(childrenOf(pf).length ? [CHILDREN_TAG] : [])]]));
+    const touches = (tag: unknown) => (tag === undefined ? staging : staging.filter((pf) => prefabComps.get(pf)!.some((c) => tagList(tag).includes(c))));
+    const staged = (d.systems ?? []).flatMap((x, n) => {
+      const sys = Object.hasOwn(systems, x.use) ? systems[x.use] : undefined;
+      return (sys?.stages?.(x.with ?? {}) ?? []).map((u) => ({ n, use: x.use, stage: u.stage, prefabs: touches(u.tag) }));
+    });
+    // 늦게 적힌 시스템마다 첫 어긋남 하나만 알린다
+    const reported = new Set<number>();
+    for (const late of staged)
+      for (const early of staged) {
+        if (early.n >= late.n || order.indexOf(early.stage) <= order.indexOf(late.stage) || reported.has(late.n)) continue;
+        const both = late.prefabs.find((pf) => early.prefabs.includes(pf));
+        if (both === undefined) continue;
+        reported.add(late.n);
+        nd(false, `systems[${late.n}]: ${late.use} 는 systems[${early.n}] ${early.use} 앞에 둔다. 프리팹 ${both} 를 ${late.use} 는 ${late.stage}(${STAGES[late.stage]}), ${early.use} 는 ${early.stage}(${STAGES[early.stage]}) 단계에서 다룬다 (순서 ${order.join(" → ")})`);
+      }
     // overlap 은 event·enterEvent·exitEvent 중 하나 이상
     (d.systems ?? []).forEach((x, n) => {
       if (x.use === "overlap") nd(["event", "enterEvent", "exitEvent"].some((k) => x.with?.[k] !== undefined), `systems[${n}]: overlap 에는 event·enterEvent·exitEvent 중 하나 이상이 필요`);
@@ -453,16 +490,16 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       nd(["fade", "wipe", "iris"].includes(d.transition.kind), `transition.kind: "fade"·"wipe"·"iris" 중 하나 ("${d.transition.kind}")`);
       nd(d.transition.seconds === undefined || d.transition.seconds > 0, `transition.seconds: 0 보다 커야 한다 (${d.transition.seconds})`);
     }
-    if (d.camera?.zoom !== undefined) nd(typeof d.camera.zoom === "string" && d.camera.zoom in d.vars, `camera.zoom: vars 에 없는 변수 "${d.camera.zoom}" (배율 숫자가 아니라 배율을 담은 변수 이름을 적는다)`);
+    if (d.camera?.zoom !== undefined) nd(typeof d.camera.zoom === "string" && d.camera.zoom in d.vars && isNumberVar(d.camera.zoom), `camera.zoom: 숫자 vars 가 아닌 "${d.camera.zoom}" (배율 숫자가 아니라 배율을 담은 숫자 변수 이름을 적는다)`);
     for (const h of d.hud ?? []) {
       nd([h.text, h.repeat, h.bar].filter((x) => x !== undefined).length === 1, "hud: text·repeat·bar 중 하나만");
       textRefs(nd, "hud", h.text ?? "", d.vars);
       if (h.bar) {
-        for (const k of [h.bar.value, h.bar.max]) nd(k in d.vars, `hud: bar 에 없는 변수 "${k}"`);
+        for (const k of [h.bar.value, h.bar.max]) nd(k in d.vars && isNumberVar(k), `hud: bar 에 숫자 vars 가 아닌 "${k}"`);
         nd(h.bar.w > 0 && h.bar.h > 0 && !h.icon, "hud: bar 는 w·h 가 양수이고 icon 을 쓰지 않는다");
       }
       if (h.icon) nd(sprites.has(h.icon), `hud: 없는 스프라이트 icon "${h.icon}"`);
-      if (h.repeat) nd(h.repeat in d.vars && h.icon, `hud: repeat 는 vars 변수와 icon 필요 ("${h.repeat}")`);
+      if (h.repeat) nd(h.repeat in d.vars && isNumberVar(h.repeat) && h.icon, `hud: repeat 는 숫자 vars 변수와 icon 필요 ("${h.repeat}")`);
     }
     for (const l of d.backdrop?.layers ?? []) nd(sprites.has(l.sprite), `backdrop.layers: 없는 스프라이트 "${l.sprite}"`);
   }
@@ -499,4 +536,10 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
   for (const k of ["sfx", "fx", "shake"] as const) check(k, keys(def[k]), "word");
   check("post.ripple", keys(def.post?.ripple), "word");
   return errs;
+}
+
+/** 다각형에서 이어지지 않은 두 점이 같은 자리인가 */
+function touches(p: number[]): boolean {
+  const ring = polyRing(p), key = ring.map((i) => `${p[i * 2]},${p[i * 2 + 1]}`);
+  return new Set(key).size !== key.length;
 }

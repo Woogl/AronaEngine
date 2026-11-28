@@ -18,7 +18,7 @@ const base = (): GameDef => ({
   world: { width: 200, height: 200, background: "#000" },
   pointer: true,
   actions: { left: { keys: [] }, right: { keys: [] }, up: { keys: [] }, down: { keys: [] }, ok: { keys: [] }, tap: { keys: [], mouse: ["left"] } },
-  vars: { lang: 0, coins: 3 },
+  vars: { lang: "ko", coins: 3 },
   locale: { langs: ["ko", "en"], var: "lang", strings: { start: ["시작", "Start"] } },
   prefabs: {
     btn: { collider: { w: 60, h: 20 }, color: "#333", components: { button: {}, label: { text: "{@start} {coins}" } } },
@@ -138,7 +138,7 @@ test("그리기: 포커스된 버튼만 outline 색 테두리(상자 바깥 네 
   assert.ok(outline(seen[1]).every((c) => c.k === "rect" && c.color === "#f00"), "옮긴 버튼의 outline 색");
   const text = (s: State) => buildFrame(d, s).cmds.flatMap((c) => (c.k === "text" ? [c] : []));
   assert.deepEqual(text(seen[0]).map((c) => [c.text, c.x, c.align]), [["시작 3", 50, "center"]]);
-  seen[1].vars.lang = 1;
+  seen[1].vars.lang = "en";
   assert.deepEqual(text(seen[1]).map((c) => c.text), ["Start 3"]);
 });
 
@@ -174,6 +174,8 @@ test("검증: volume 은 vars 에 있는 변수 이름이어야 한다", () => {
   d.volume = "coins";
   d.vars.coins = 101;
   assert.match(validateDef(d, builtinSystems).join("\n"), /volume: vars\.coins 의 값은 0~100/);
+  d.vars.coins = "loud";
+  assert.match(validateDef(d, builtinSystems).join("\n"), /volume: vars\.coins 의 값은 0~100 숫자/, "문자열 변수는 거부");
   d.vars.coins = 3;
   d.scenes = { a: { vars: { coins: 5 } } };
   d.startScene = "a";
