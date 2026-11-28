@@ -131,7 +131,17 @@ console.log(JSON.stringify({ ...r, checks, errors }));
 }
 if (r.renderer !== "webgpu") errors.push(`렌더러가 ${r.renderer} 다 (이 브라우저에서 WebGPU 를 쓸 수 없다)`);
 const failed = Object.entries(checks).filter(([, v]) => v === false);
+// 스모크 계약 (docs/rules/testing.md): 조종하는 엔티티는 player 컴포넌트를 갖고, player 엔티티가 없으면 시작 화면으로 본다
+const MOVE = "player 컴포넌트를 가진 첫 엔티티가 right 액션(키·D-패드)으로 오른쪽(x 증가)으로 움직여야 한다. 그런 엔티티가 없거나, 시작 화면의 데모 엔티티에 player 가 붙어 시작 버튼을 누르지 않았을 수 있다";
+const WHY = {
+  keyTapStart: "시작 화면(player 엔티티가 없는 씬)에서 액션 키를 한 틱보다 짧게 탭하면 씬이 바뀌어야 한다 (gotoOnAction)",
+  keyHoldRight: MOVE,
+  padRight: MOVE,
+  mouseSteer: "pointer 게임: 캔버스 위쪽을 누르고 있으면 player 엔티티가 위로(y 감소) 20px 넘게 움직여야 한다",
+  inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
+  inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",
+};
 if (errors.length || failed.length) {
-  console.error("스모크 실패:", failed.map(([k]) => k).join(", "), errors.join("\n"));
+  console.error(["스모크 실패:", ...failed.map(([k]) => ` - ${k}: ${WHY[k] ?? ""}`), ...errors].join("\n"));
   process.exit(1);
 }
