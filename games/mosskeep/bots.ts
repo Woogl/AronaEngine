@@ -40,18 +40,17 @@ export const quester: Policy = (s, def) => {
   if (s.scene !== "play") return tapAct(s);
   const all = entities(s), cell = def.tilemap?.tileSize ?? 1;
   const at = (e: Entity): [number, number] => [Math.floor(e.pos.x / cell), Math.floor(e.pos.y / cell)];
-  const me = all.find((e) => has(e, C.player)), elder = all.find((e) => has(e, C.npc) && e.components.npc.who === 1), lantern = all.find((e) => has(e, C.lantern));
+  const me = all.find((e) => has(e, C.player)), elder = all.find((e) => e.prefab === "elder"), lantern = all.find((e) => has(e, C.lantern));
   if (!me || !elder) return [];
   const step = me.components.step;
   if (step.ready === true && (me.pos.x !== step.tx || me.pos.y !== step.ty)) return []; // 걷는 중
   const blocked = new Set(all.filter((e) => has(e, C.solid)).map((e) => at(e).join(",")));
   const [ex, ey] = at(elder);
   const seeking = s.vars[V.quest] === 1 && s.vars[V.lantern] === 0 && lantern;
+  if (at(me)[0] === ex && at(me)[1] === ey + 1 && !seeking) return step.dx === 0 && step.dy === -1 ? tapAct(s) : ["up"]; // 장로 아래 칸: 위를 보고 말을 건다
   const goal: [number, number] = seeking ? at(lantern) : [ex, ey + 1];
   const walk = firstStep(def, blocked, at(me), goal);
-  if (walk) return [walk];
-  if (seeking) return [];
-  return step.dx === 0 && step.dy === -1 ? tapAct(s) : ["up"]; // 장로 아래 칸: 위를 보고 말을 건다
+  return walk ? [walk] : []; // 길이 없으면 서 있는다
 };
 
 export const bots = { idle, quester };

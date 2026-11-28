@@ -6,7 +6,7 @@ import type { Component, ComponentDecl, GameDef, SystemRegistry } from "./types.
 export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
   button: { fields: { focused: false, outline: "#ffd166" }, doc: "버튼: focus 시스템이 이 중 하나에 포커스를 두고(focused), 포커스된 버튼은 collider 둘레에 outline 색 테두리로 그린다. 고르면 focus 의 event(a=버튼). 버튼이 하는 일은 게임 컴포넌트를 함께 붙여 구분한다" },
   blink: { fields: { ticks: 0 }, doc: "ticks > 0 동안 렌더러가 깜빡여 그림 (보이기만 한다. 피격 무적은 hurt 모듈). countdown 으로 줄인다" },
-  choice: { fields: { index: 0 }, doc: "선택지 버튼: dialogue 시스템이 만든 버튼에 붙이는 번호 (0부터). 직접 붙이지 않는다" },
+  choice: { fields: { index: 0, box: 0, of: "" }, doc: "선택지 버튼: dialogue 시스템이 만든 버튼에 붙이는 번호(index, 0부터)와 어느 대화창(box)의 어느 줄(of)의 선택지인지. 직접 붙이지 않는다" },
   dialogue: { fields: { id: "", line: 0, choice: -1 }, doc: "대화창: dialogues 의 어느 대사(id)의 몇 번째 줄(line, 0부터. -1 이면 쉼)을 보여 주는지와 마지막으로 고른 선택지 번호(choice). label 과 함께 붙이고 dialogue 시스템이 글을 쓴다. 게임 시스템이 ctx.setField 로 id·line 을 바꿔 대사를 시작·분기한다" },
   fsm: { fields: { state: "", ticks: 0 }, doc: "상태 머신(FSM): 지금 상태 이름(state)과 그 상태로 지난 틱 수(ticks, 엔진이 매 틱 끝에 1씩 늘림). 바꾸기는 ctx.setFsm 하나로 (ticks=0·fsm 이벤트). 어떤 상태가 있고 언제 바뀌는지는 게임 TS 코드. 프리팹에 처음 상태를 둔다" },
   label: { fields: { text: "", size: 16, color: "#fff", align: "center", wrap: false }, doc: "글자: 엔티티 자리에 text 를 그린다 (HUD text 와 같이 {변수}·{@문자열 키}, 줄바꿈은 \\n). align 은 center(가운데)·left·right (collider 의 그 변에 맞춤). wrap 이 true 면 collider 폭에 맞춰 줄을 바꾸고 위에서부터 쓴다 (대화창·설명). 그림·색 상자 위에 그리며, 글자만 보이려면 프리팹 color 를 투명(#0000)으로" },

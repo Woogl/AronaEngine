@@ -306,7 +306,7 @@ function wrapLine(text: string, size: number, w: number, measure: MeasureText): 
     }
     line += ch;
   }
-  out.push(line);
+  if (line !== "" || !out.length) out.push(line); // 넘친 끝의 띄어쓰기는 빈 줄을 만들지 않는다
   return out;
 }
 

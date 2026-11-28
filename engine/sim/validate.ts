@@ -227,7 +227,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const m of text.matchAll(STRING_REF)) ok(strings.has(m[1]), `${where}: locale.strings 에 없는 문자열 {@${m[1]}}`);
     ok(text.replace(STRING_REF, "").indexOf("{@") < 0, `${where}: 잘못 쓴 문자열 참조 "${text}" ({@키} 꼴로)`);
   };
-  for (const [name, d] of Object.entries(def.dialogues ?? {})) {
+  need(def.dialogues === undefined || isPlain(def.dialogues), "dialogues: { 이름: { lines } } 객체여야 함");
+  for (const [name, d] of Object.entries(isPlain(def.dialogues) ? (def.dialogues ?? {}) : {})) {
     const lines = d?.lines;
     need(Array.isArray(lines) && lines.length > 0, `dialogues.${name}.lines: 줄이 하나 이상 필요`);
     for (const [i, l] of (Array.isArray(lines) ? lines : []).entries()) {
@@ -235,12 +236,18 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       need(typeof l?.text === "string" && l.text !== "", `${at}.text: 글이 필요`);
       need(l?.choices === undefined || (Array.isArray(l.choices) && l.choices.length > 0), `${at}.choices: 선택지가 하나 이상 필요 (없으면 choices 를 뺀다)`);
       for (const [k, text] of [["text", l?.text], ["speaker", l?.speaker], ...(Array.isArray(l?.choices) ? l.choices : []).map((c, j): [string, unknown] => [`choices[${j}]`, c])] as [string, unknown][])
-        if (typeof text === "string") textRefs(need, `${at}.${k}`, text, def.vars);
+        if (typeof text === "string") need(text !== "" || k === "speaker", `${at}.${k}: 빈 글`), textRefs(need, `${at}.${k}`, text, def.vars);
         else need(text === undefined, `${at}.${k}: 글(문자열)이어야 한다`);
     }
   }
   for (const name of prefabs) {
-    const label = extendsChain(def, name).cycle ? undefined : resolvePrefab(def, name)?.components?.label;
+    const comps = extendsChain(def, name).cycle ? undefined : resolvePrefab(def, name)?.components;
+    const label = comps?.label;
+    if (comps?.dialogue) {
+      const id = comps.dialogue.id;
+      need(label, `prefabs.${name}: dialogue 컴포넌트에는 label 이 함께 필요하다 (대사를 쓸 곳)`);
+      need(id === undefined || id === "" || (typeof id === "string" && Object.hasOwn(def.dialogues ?? {}, id)), `prefabs.${name}.components.dialogue.id: dialogues 에 없는 대사 "${id}"`);
+    }
     if (!label) continue;
     if (typeof label.text === "string") textRefs(need, `prefabs.${name}.components.label.text`, label.text, def.vars);
     need(label.align === undefined || ["center", "left", "right"].includes(String(label.align)), `prefabs.${name}.components.label.align: center·left·right 중 하나 ("${label.align}")`);
@@ -355,6 +362,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       for (const [ch, t] of Object.entries(tm.legend)) {
         if (t.prefab) nd(prefabs.has(t.prefab), `tilemap.legend["${ch}"].prefab: 없는 프리팹 "${t.prefab}"`);
         if (t.sprite) nd(sprites.has(t.sprite), `tilemap.legend["${ch}"].sprite: 없는 스프라이트 "${t.sprite}"`);
+        if (t.prefab) nd(!t.solid && !t.hazard && !t.tags, `tilemap.legend["${ch}"]: 프리팹 마커 칸은 solid·hazard·tags 를 갖지 않는다 (sprite·color 로 바닥만 그린다)`);
         if (t.platform !== undefined) nd(!t.solid && !t.slope && !t.prefab, `tilemap.legend["${ch}"].platform: solid·slope·prefab 과 함께 쓰지 않는다`);
         if (t.slope !== undefined) nd((t.slope === "up" || t.slope === "down") && !t.solid && !t.prefab, `tilemap.legend["${ch}"].slope: "up" 또는 "down" 이고 solid·prefab 과 함께 쓰지 않는다`);
       }
@@ -394,7 +402,7 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
     for (const n of names) if (!NAME_RULES[rule].re.test(n)) errs.push(`${path}.${n}: 이름은 ${NAME_RULES[rule].doc}`);
   };
   const keys = (o: object | undefined) => (o && typeof o === "object" ? Object.keys(o) : []);
-  for (const k of ["components", "prefabs", "sprites", "animations", "scenes", "sounds", "music", "particles"] as const) check(k, keys(def[k]), "snake");
+  for (const k of ["components", "prefabs", "sprites", "animations", "scenes", "sounds", "music", "particles", "dialogues"] as const) check(k, keys(def[k]), "snake");
   check("components", keys(BUILTIN_COMPONENTS), "snake");
   for (const [c, b] of Object.entries(BUILTIN_COMPONENTS)) check(`components.${c}`, keys(b.fields), "camel");
   for (const [c, fields] of Object.entries(def.components ?? {})) check(`components.${c}`, keys(fields), "camel");

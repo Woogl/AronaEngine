@@ -4,7 +4,7 @@ import { emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import { tileAt } from "../../engine/sim/tilemap.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
-import { F, V } from "./components.gen.ts";
+import { C, F, V } from "./components.gen.ts";
 
 const DIRS: [string, number, number][] = [
   ["left", -1, 0],
@@ -21,7 +21,7 @@ const gridWalk = system(
     const cell = ctx.def.tilemap?.tileSize ?? 1;
     const blocked = (x: number, y: number) =>
       tileAt(ctx.def, Math.floor(x / cell), Math.floor(y / cell)).solid === true || ctx.rows(p.blocker).some(({ t, row }) => core(t).x[row] === x && core(t).y[row] === y);
-    for (const t of ctx.tables(p.tag, "step")) {
+    for (const t of ctx.tables(p.tag, C.step)) {
       const c = core(t);
       const tx = numCol(t, F.step.tx), ty = numCol(t, F.step.ty), dx = numCol(t, F.step.dx), dy = numCol(t, F.step.dy), ready = fieldCol(t, F.step.ready);
       if (!tx || !ty || !dx || !dy || !ready) continue;
@@ -57,7 +57,7 @@ const interact = system(
   (ctx, p) => {
     if (!ctx.pressed.has(p.action)) return;
     const cell = ctx.def.tilemap?.tileSize ?? 1;
-    for (const { t, row } of ctx.rows(p.tag, "step")) {
+    for (const { t, row } of ctx.rows(p.tag, C.step)) {
       const c = core(t);
       if (c.x[row] !== numCol(t, F.step.tx)?.[row] || c.y[row] !== numCol(t, F.step.ty)?.[row]) continue;
       const x = c.x[row] + (numCol(t, F.step.dx)?.[row] ?? 0) * cell, y = c.y[row] + (numCol(t, F.step.dy)?.[row] ?? 0) * cell;
@@ -88,13 +88,13 @@ const talk = system(
     end: ref("event"),
     clear: ref("scene"),
   },
-  "씬 첫 틱: talk 가 elderWho 면 등불이 있을 때 thanks, 부탁을 받았으면 wait, 아니면 ask 대사를, 그 밖에는 sign 대사를 대화창에 건다. " +
+  "씬 첫 틱: talk 가 elderWho 면 부탁을 받기 전에는 ask, 받은 뒤 등불이 있으면 thanks, 없으면 wait 대사를, 그 밖에는 sign 대사를 대화창에 건다. " +
     "choice 이벤트: 첫 선택지(0)면 quest=1·accept, 아니면 decline 대사로. end 이벤트: thanks 가 끝났으면 quest=2·clear 씬으로, 아니면 대화 씬을 내린다 (ctx.pop). dialogue 뒤에 둔다",
   (ctx, p) => {
     const v = ctx.game.vars;
     const say = (box: number, id: string) => (ctx.setField(box, F.dialogue.id, id), ctx.setField(box, F.dialogue.line, 0));
     if (ctx.game.sceneTick === 0)
-      for (const { t, row } of ctx.rows("dialogue")) say(t.ids[row], v[V.talk] !== p.elderWho ? p.sign : v[V.lantern] > 0 ? p.thanks : v[V.quest] > 0 ? p.wait : p.ask);
+      for (const { t, row } of ctx.rows(C.dialogue)) say(t.ids[row], v[V.talk] !== p.elderWho ? p.sign : v[V.quest] === 0 ? p.ask : v[V.lantern] > 0 ? p.thanks : p.wait);
     for (const { a } of ctx.events(p.choice)) {
       const box = a === undefined ? undefined : ctx.get(a);
       if (!box) continue;

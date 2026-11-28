@@ -18,7 +18,7 @@
 ## 대사
 - 대사 내용은 데이터: `dialogues/<이름>.json` 에 `{ "lines": [{ "speaker": "{@elder}", "text": "{@ask1}" }, { "text": "{@ask2}", "choices": ["{@yes}", "{@no}"] }] }` (글은 `{변수}`·`{@키}`).
 - 대화창은 엔티티: 프리팹에 빌트인 `dialogue: {}` 와 `label`(긴 글은 `"wrap": true, "align": "left"`: collider 폭에 맞춰 줄을 바꿔 위에서부터 쓴다, `\n` 도 줄바꿈)을 붙이고, 보통 올린 씬(`ctx.push`)의 `initial` 에 놓는다. 시스템 `dialogue { advance, endEvent, lineEvent?, speaker?, choice?, choiceAt?, choiceGap?, select?, choiceEvent? }` 가 `dialogue.id` 대사의 `dialogue.line` 번째 줄을 대화창 label 에(말하는 이는 `speaker` 컴포넌트 엔티티의 label 에) 쓰고, `advance` 를 새로 누르면 다음 줄, 마지막 줄 다음에는 `endEvent`(a=대화창)를 한 번 낸다.
-- 선택지가 있는 줄은 `choice` 프리팹(`button`·`label`)을 `choiceAt` 부터 아래로 `choiceGap` 간격으로 만들고 `focus` 의 이벤트(`select`)를 기다린다. 고르면 `dialogue.choice` 에 번호(0부터)를 적고 `choiceEvent`. 시스템 순서는 `focus` → `dialogue` → 게임 시스템.
+- 선택지가 있는 줄은 `choice` 프리팹(`button`·`label`)을 `choiceAt` 부터 아래로 `choiceGap` 간격으로 만들고 `focus` 의 이벤트(`select`)를 기다린다. 고르면 `dialogue.choice` 에 번호(0부터)를 적고 `choiceEvent`. 글은 줄이 바뀐 다음 틱에 보인다. 시스템 순서는 `focus` → `dialogue` → 게임 시스템.
 - **분기는 게임 TS**: 게임 시스템이 씬 첫 틱에 `ctx.setField(대화창, "dialogue.id", 이름)`·`"dialogue.line", 0` 으로 대사를 걸고, `choiceEvent`·`endEvent` 를 보고 다른 대사로 바꾸거나 `ctx.pop()` 한다. 올린 씬에는 문자열을 넘길 수 없으니 "누구와 말하는지" 는 숫자 변수로 넘기고, 대사 이름은 그 시스템의 `with` 에 `ref("dialogue")` 로 적는다. 예: mosskeep `scenes/talk.json`·`talk`.
 
 ## 다국어 글

@@ -10,7 +10,7 @@ import { C } from "./components.gen.ts";
 import * as game from "./index.ts";
 
 const { bots, def, systems } = game;
-const CELL = 48;
+const CELL = def.tilemap!.tileSize;
 const player = (s: State) => entities(s).find((e) => has(e, C.player))!;
 const cellOf = (s: State) => [Math.floor(player(s).pos.x / CELL), Math.floor(player(s).pos.y / CELL)];
 /** 타이틀에서 시작 버튼을 고른 뒤 inputs 를 이어서 넣는다 */
@@ -25,7 +25,7 @@ gameContract(game, { bot: "quester" });
 test("걷기: 방향을 누르면 한 칸씩 가고, 벽과 사람은 지나가지 못한다", () => {
   const start = play([]).final;
   assert.deepEqual(cellOf(start), [10, 8]);
-  const one = play(tap("right").concat(hold("", 10))).final;
+  const one = play([...tap("right"), ...Array<string[]>(10).fill([])]).final;
   assert.deepEqual(cellOf(one), [11, 8], "짧게 눌러도 한 칸을 끝까지 간다");
   assert.equal(player(one).pos.x, 11 * CELL + CELL / 2);
   const wall = play(hold("down", 60)).final;
