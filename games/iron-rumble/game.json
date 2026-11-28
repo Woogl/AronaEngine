@@ -452,7 +452,7 @@
     {"use":"countdown","with":{"field":["blink.ticks","kick.ticks"]}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"outside","with":{"tag":"bullet","margin":16,"destroy":true}},
-    {"use":"outside","with":{"tag":"carrier","margin":64,"destroy":true}},
+    {"use":"outside","with":{"tag":"carrier","margin":64,"bounds":"view","sides":["left"],"destroy":true}},
     {"use":"outside","with":{"tag":"shot","margin":16,"bounds":"view","destroy":true}}
   ],
   "particles": {

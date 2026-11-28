@@ -205,3 +205,10 @@ test("비행 로봇은 머리 위로 따라와 폭탄을 떨어뜨리고, 보너
   assert.ok(r.events.some((e) => e.type === "kill"), "운반기를 부순다");
   assert.equal(items, 1, "아이템이 하나 떨어진다");
 });
+
+test("보너스 운반기: 못 맞히고 지나가면 화면 왼쪽 밖에서 사라진다", () => {
+  const d = stage(["", "", "                               c", "", "                         P"]);
+  const carriers = (n: number) => entities(runHeadless(d, systems, { seed: 1, maxTicks: n, policy: (s) => (s.scene !== "mission" ? ["jump"] : []) }).final).filter((e) => has(e, C.carrier)).length;
+  assert.equal(carriers(60), 1);
+  assert.equal(carriers(60 * 20), 0);
+});
