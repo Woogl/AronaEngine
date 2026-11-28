@@ -1,10 +1,10 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그리고, 나중에 3D 백엔드도 같은 계약을 쓴다.
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
 import { viewSize } from "./camera.ts";
-import { entities } from "./ecs.ts";
+import { core, numCol, type Table } from "./ecs.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { sceneDef } from "./world.ts";
-import type { BackdropDef, Entity, GameDef, HudItem, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
+import type { BackdropDef, GameDef, HudItem, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
 
 /** 그리기 명령. 좌표는 화면 px (world 층은 카메라가 이미 빠진 값) */
 export type DrawCmd =
@@ -24,12 +24,12 @@ export interface Frame {
   cmds: DrawCmd[];
 }
 
-/** 엔티티가 지금 그려야 할 스프라이트. sprite 가 애니메이션 이름이면 틱으로 프레임을 고른다 (State 만 읽음) */
-export function currentSprite(def: GameDef, e: Entity, tick: number): SpriteDef | undefined {
-  if (!e.sprite) return undefined;
-  const an = def.animations?.[e.sprite];
-  if (!an) return def.sprites?.[e.sprite];
-  const f = Math.floor(((tick - (e.animStart ?? 0)) * an.fps) / def.tickRate);
+/** 엔티티(코어 열 sprite·animStart)가 지금 그려야 할 스프라이트. sprite 가 애니메이션 이름이면 틱으로 프레임을 고른다 (State 만 읽음) */
+export function currentSprite(def: GameDef, sprite: string | null, animStart: number | null, tick: number): SpriteDef | undefined {
+  if (!sprite) return undefined;
+  const an = def.animations?.[sprite];
+  if (!an) return def.sprites?.[sprite];
+  const f = Math.floor(((tick - (animStart ?? 0)) * an.fps) / def.tickRate);
   const n = an.frames.length;
   const i = an.loop === false ? Math.min(f, n - 1) : ((f % n) + n) % n;
   return def.sprites?.[an.frames[i]];
@@ -140,8 +140,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
   if (def.backdrop) backdrop(out, def, def.backdrop, { x: cx, y: cy }, t, width, height);
   else out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: def.world.background });
 
-  // 월드 층: 카메라를 뺀 화면 좌표로
-  const world: DrawCmd[] = [];
+  // 월드 층: 카메라를 뺀 화면 좌표로 바로 넣는다 (명령을 다시 복사하지 않는다)
   const tm = def.tilemap;
   if (tm) {
     const ts = tm.tileSize;
@@ -152,37 +151,12 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
         const tile = tm.legend[tm.rows[ty]?.[tx] ?? " "];
         if (!tile || tile.prefab) continue;
         const sp = tile.sprite && def.sprites?.[tile.sprite];
-        if (sp) pictureCmds(world, sp, tx * ts, ty * ts, ts, ts);
-        else if (tile.color) world.push({ k: "rect", x: tx * ts, y: ty * ts, w: ts, h: ts, color: tile.color });
+        if (sp) pictureCmds(out, sp, tx * ts - cx, ty * ts - cy, ts, ts);
+        else if (tile.color) out.push({ k: "rect", x: tx * ts - cx, y: ty * ts - cy, w: ts, h: ts, color: tile.color });
       }
   }
-  const look = new Map<string, { z: number; scale: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
-  const lookOf = (e: Entity) => {
-    let v = look.get(e.prefab);
-    if (!v) {
-      const p = resolvePrefab(def, e.prefab);
-      look.set(e.prefab, (v = { z: p?.z ?? 0, scale: p?.spriteScale ?? 1 }));
-    }
-    return v;
-  };
-  const z = (e: Entity) => lookOf(e).z;
-  for (const e of entities(s).sort((a, b) => z(a) - z(b))) {
-    if (Number(e.components.blink?.ticks ?? 0) > 0 && Math.floor(s.tick / 4) % 2 === 0) continue; // blink 깜빡임 (보이기만, 피격 무적은 hurt 모듈)
-    const sp = currentSprite(def, e, s.tick);
-    if (sp) {
-      const n = spriteSize(sp), k = lookOf(e).scale;
-      const d = { x: Math.round(n.x * k), y: Math.round(n.y * k) }; // 원래 크기 × spriteScale. collider 의 가로 가운데, 발(아래) 맞춤
-      const x = e.pos.x - d.x / 2, y = e.pos.y + e.collider.h / 2 - d.y;
-      const flip = e.facing !== undefined ? e.facing < 0 : e.vel.x < 0;
-      pictureCmds(world, sp, flip ? Math.round(x + d.x) - d.x : Math.round(x), Math.round(y), d.x, d.y, flip);
-      continue;
-    }
-    const c = e.collider;
-    if (c.shape === "circle") world.push({ k: "circle", x: e.pos.x, y: e.pos.y, r: c.w / 2, color: e.color });
-    else world.push({ k: "rect", x: e.pos.x - c.w / 2, y: e.pos.y - c.h / 2, w: c.w, h: c.h, color: e.color });
-  }
-  for (const c of opts.world ?? []) world.push(c); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
-  for (const c of world) out.push(shift(c, -cx, -cy));
+  entityCmds(out, def, s, cx, cy, width, height);
+  for (const c of opts.world ?? []) out.push(shift(c, -cx, -cy)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
 
   // 화면 층: HUD, 결과 문구
   const measure = opts.measure ?? roughMeasure;
@@ -193,6 +167,54 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     out.push({ k: "text", text: "R 키 또는 탭하여 재시작", x: width / 2, y: height / 2 + 32, size: 16, color: "#fff", align: "center", shadow: true });
   }
   return { width, height, cmds: out };
+}
+
+/** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다 */
+function entityCmds(out: DrawCmd[], def: GameDef, s: State, cx: number, cy: number, width: number, height: number) {
+  const look = new Map<string, { z: number; scale: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
+  const lookOf = (prefab: string) => {
+    let v = look.get(prefab);
+    if (!v) {
+      const p = resolvePrefab(def, prefab);
+      look.set(prefab, (v = { z: p?.z ?? 0, scale: p?.spriteScale ?? 1 }));
+    }
+    return v;
+  };
+  // 행마다 (테이블, 행, z, 번호)를 나란한 배열에 모으고 순서 색인만 정렬한다. 이미 순서대로면(테이블 하나·z 하나) 정렬하지 않는다
+  const tabs: Table[] = [], rows: number[] = [], zs: number[] = [], ids: number[] = [];
+  let sorted = true;
+  for (const t of s.ecs.tables) {
+    const prefab = core(t).prefab;
+    for (let r = 0; r < t.ids.length; r++) {
+      const z = lookOf(prefab[r]).z, id = t.ids[r], n = ids.length;
+      if (n && (zs[n - 1] > z || (zs[n - 1] === z && ids[n - 1] > id))) sorted = false;
+      tabs.push(t), rows.push(r), zs.push(z), ids.push(id);
+    }
+  }
+  const order = ids.map((_, i) => i);
+  if (!sorted) order.sort((a, b) => zs[a] - zs[b] || ids[a] - ids[b]);
+  const blinkOff = Math.floor(s.tick / 4) % 2 === 0; // blink 깜빡임 (보이기만, 피격 무적은 hurt 모듈)
+  for (const i of order) {
+    const t = tabs[i], r = rows[i], c = core(t);
+    if (blinkOff && (numCol(t, "blink.ticks")?.[r] ?? 0) > 0) continue;
+    const sp = currentSprite(def, c.sprite[r], c.animStart[r], s.tick);
+    if (sp) {
+      const n = spriteSize(sp), k = lookOf(c.prefab[r]).scale;
+      const dw = Math.round(n.x * k), dh = Math.round(n.y * k); // 원래 크기 × spriteScale. collider 의 가로 가운데, 발(아래) 맞춤
+      const x = c.x[r] - dw / 2 - cx, y = Math.round(c.y[r] + c.h[r] / 2 - dh - cy);
+      const m = "shapes" in sp ? Math.max(dw, dh) / 2 : 1; // 벡터 그림은 선 굵기만큼 상자 밖으로 나간다: 넉넉히 남긴다
+      if (x + dw < -m || x > width + m || y + dh < -m || y > height + m) continue;
+      const facing = c.facing[r];
+      const flip = facing !== null ? facing < 0 : c.vx[r] < 0;
+      pictureCmds(out, sp, flip ? Math.round(x + dw) - dw : Math.round(x), y, dw, dh, flip);
+      continue;
+    }
+    const circle = c.shape[r] === "circle";
+    const hw = c.w[r] / 2, hh = circle ? hw : c.h[r] / 2, x = c.x[r] - cx, y = c.y[r] - cy; // 원은 반지름 w/2 로 그린다
+    if (x + hw < 0 || x - hw > width || y + hh < 0 || y - hh > height) continue;
+    if (circle) out.push({ k: "circle", x, y, r: hw, color: c.color[r] });
+    else out.push({ k: "rect", x: x - hw, y: y - hh, w: c.w[r], h: c.h[r], color: c.color[r] });
+  }
 }
 
 function shift(c: DrawCmd, dx: number, dy: number): DrawCmd {

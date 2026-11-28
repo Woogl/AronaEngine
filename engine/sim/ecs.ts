@@ -163,7 +163,7 @@ export function compact(t: Table, dead: ReadonlySet<number>): number {
   return n - w;
 }
 
-/** 읽기 쉬운 엔티티 객체 (복사본). 디버깅·봇·렌더러·테스트용 */
+/** 읽기 쉬운 엔티티 객체 (복사본). 디버깅·봇·테스트용 (그리기는 열을 바로 읽는다: draw.ts) */
 export const viewRow = (t: Table, row: number): Entity => viewInit(t.ids[row], readRow(t, row));
 
 /** 행 초기값 → 읽기 쉬운 엔티티 객체 */
@@ -184,7 +184,7 @@ export function viewInit(id: number, r: RowInit): Entity {
   };
 }
 
-/** 모든 엔티티를 생성 순서(id)대로 읽기 쉬운 객체로. 렌더 순서도 이것이다 */
+/** 모든 엔티티를 생성 순서(id)대로 읽기 쉬운 객체로 */
 export function entities(state: Pick<State, "ecs">): Entity[] {
   const out: Entity[] = [];
   for (const t of state.ecs.tables) for (let r = 0; r < t.ids.length; r++) out.push(viewRow(t, r));
