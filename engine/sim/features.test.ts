@@ -359,12 +359,11 @@ test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 �
   assert.equal(e.facing, 1);
   const start = Number(e.animStart);
   // fps 5, tickRate 10 → 2틱마다 다음 프레임
-  assert.equal(currentSprite(d, e, start), d.sprites!.a);
-  assert.equal(currentSprite(d, e, start + 2), d.sprites!.b);
-  assert.equal(currentSprite(d, e, start + 4), d.sprites!.c);
-  assert.equal(currentSprite(d, e, start + 6), d.sprites!.a, "루프");
-  const once = { ...e, sprite: "once" };
-  assert.equal(currentSprite(d, once, start + 100), d.sprites!.b, "loop:false 는 마지막 프레임에서 멈춤");
+  assert.equal(currentSprite(d, "run", start, start), d.sprites!.a);
+  assert.equal(currentSprite(d, "run", start, start + 2), d.sprites!.b);
+  assert.equal(currentSprite(d, "run", start, start + 4), d.sprites!.c);
+  assert.equal(currentSprite(d, "run", start, start + 6), d.sprites!.a, "루프");
+  assert.equal(currentSprite(d, "once", start, start + 100), d.sprites!.b, "loop:false 는 마지막 프레임에서 멈춤");
 });
 
 test("포인터: '@x,y' 토큰은 ctx.pointer 가 되고 액션이 아니다", () => {

@@ -253,21 +253,20 @@ export async function createWebGpuRenderer(
   // 글자 너비는 글꼴 크기만으로 정해진다 (변환·캔버스 크기와 무관) → 따로 둔 작은 캔버스로 잰다
   const measureText = measurer(document.createElement("canvas").getContext("2d")!);
 
-  const put = (n: number, rect: number[], uv: number[], c1: number[], c2: number[], mode: number, param: number) => {
+  // 인스턴스 하나를 쓴다. 명령마다 불리므로 배열을 새로 만들지 않게 값을 낱개로 받는다 (색만 parseColor 가 돌려준 배열 그대로)
+  const put = (n: number, x: number, y: number, w: number, h: number, u0: number, v0: number, u1: number, v1: number, c1: readonly number[], c2: readonly number[], mode: number, param: number) => {
     if ((n + 1) * FLOATS > instances.length) {
       const bigger = new Float32Array(instances.length * 2);
       bigger.set(instances);
       instances = bigger;
     }
-    const o = n * FLOATS;
-    for (let i = 0; i < 4; i++) {
-      instances[o + i] = rect[i];
-      instances[o + 4 + i] = uv[i];
-      instances[o + 8 + i] = c1[i];
-      instances[o + 12 + i] = c2[i];
-    }
-    instances[o + 16] = mode;
-    instances[o + 17] = param;
+    const o = n * FLOATS, a = instances;
+    a[o] = x, a[o + 1] = y, a[o + 2] = w, a[o + 3] = h;
+    a[o + 4] = u0, a[o + 5] = v0, a[o + 6] = u1, a[o + 7] = v1;
+    a[o + 8] = c1[0], a[o + 9] = c1[1], a[o + 10] = c1[2], a[o + 11] = c1[3];
+    a[o + 12] = c2[0], a[o + 13] = c2[1], a[o + 14] = c2[2], a[o + 15] = c2[3];
+    a[o + 16] = mode;
+    a[o + 17] = param;
   };
 
   return {
@@ -330,12 +329,12 @@ export async function createWebGpuRenderer(
           layer.key = key;
         }
         mark(layer.bind);
-        put(n++, [0, 0, frame.width, frame.height], [0, 0, 1, 1], none, none, 1, 0);
+        put(n++, 0, 0, frame.width, frame.height, 0, 0, 1, 1, none, none, 1, 0);
         group = [];
         gx0 = gy0 = Infinity;
         gx1 = gy1 = -Infinity;
       };
-      const overlapsText = (x: number, y: number, w: number, h: number) => group.length > 0 && x < gx1 && x + w > gx0 && y < gy1 && y + h > gy0;
+      const overlapsText = (x: number, y: number, w: number, h: number) => x < gx1 && x + w > gx0 && y < gy1 && y + h > gy0;
       for (const c of frame.cmds) {
         if (c.k === "ripple") {
           if (ripples.length < MAX_RIPPLES * 4) ripples.push(c.x, c.y, c.r, c.strength);
@@ -351,36 +350,38 @@ export async function createWebGpuRenderer(
           group.push(c);
           continue;
         }
-        const hw = c.k === "line" ? c.width / 2 + 1 : 0; // 선: 끝점 상자 + 반폭 + 1px 여백
-        const r =
-          c.k === "circle" ? [c.x - c.r, c.y - c.r, c.r * 2, c.r * 2]
-          : c.k === "line" ? [Math.min(c.x, c.x2) - hw, Math.min(c.y, c.y2) - hw, Math.abs(c.x2 - c.x) + hw * 2, Math.abs(c.y2 - c.y) + hw * 2]
-          : [c.x, c.y, c.w, c.h];
-        if (overlapsText(r[0], r[1], r[2], r[3])) flushText();
         if (c.k === "rect") {
+          if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
           const col = parseColor(c.color);
-          const a = [col[0], col[1], col[2], col[3] * (c.alpha ?? 1)];
+          const a = c.alpha === undefined ? col : [col[0], col[1], col[2], col[3] * c.alpha];
           mark(bind);
-          put(n++, [c.x, c.y, c.w, c.h], none, a, a, 0, 0);
+          put(n++, c.x, c.y, c.w, c.h, 0, 0, 0, 0, a, a, 0, 0);
         } else if (c.k === "circle") {
+          const d = c.r * 2;
+          if (group.length && overlapsText(c.x - c.r, c.y - c.r, d, d)) flushText();
           const col = parseColor(c.color);
           mark(bind);
-          put(n++, r, none, col, col, 2, c.ring ?? 0);
+          put(n++, c.x - c.r, c.y - c.r, d, d, 0, 0, 0, 0, col, col, 2, c.ring ?? 0);
         } else if (c.k === "line") {
+          const hw = c.width / 2 + 1; // 끝점 상자 + 반폭 + 1px 여백
+          const x = Math.min(c.x, c.x2) - hw, y = Math.min(c.y, c.y2) - hw, w = Math.abs(c.x2 - c.x) + hw * 2, h = Math.abs(c.y2 - c.y) + hw * 2;
+          if (group.length && overlapsText(x, y, w, h)) flushText();
           const col = parseColor(c.color);
           mark(bind);
-          put(n++, r, [c.x, c.y, c.x2, c.y2], col, col, 3, c.width / 2);
+          put(n++, x, y, w, h, c.x, c.y, c.x2, c.y2, col, col, 3, c.width / 2);
         } else if (c.k === "sprite") {
+          if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
           const [ax, ay, w, h] = atlas.rects.get(c.sprite)!;
           const u0 = ax / atlas.W, u1 = (ax + w) / atlas.W, v0 = ay / atlas.H, v1 = (ay + h) / atlas.H;
           mark(bind);
-          put(n++, [c.x, c.y, c.w, c.h], c.flip ? [u1, v0, u0, v1] : [u0, v0, u1, v1], none, none, 1, 0);
+          put(n++, c.x, c.y, c.w, c.h, c.flip ? u1 : u0, v0, c.flip ? u0 : u1, v1, none, none, 1, 0);
         } else {
+          if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
           const k = c.colors.length - 1;
           for (let i = 0; i < k; i++) {
             const y0 = c.y + (c.h * i) / k, y1 = c.y + (c.h * (i + 1)) / k;
             mark(bind);
-            put(n++, [c.x, y0, c.w, y1 - y0], none, parseColor(c.colors[i]), parseColor(c.colors[i + 1]), 0, 0);
+            put(n++, c.x, y0, c.w, y1 - y0, 0, 0, 0, 0, parseColor(c.colors[i]), parseColor(c.colors[i + 1]), 0, 0);
           }
         }
       }

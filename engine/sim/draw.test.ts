@@ -38,11 +38,24 @@ test("그리기 목록: 카메라는 월드 층만 옮기고, 끝난 판은 덮�
   const d = def({ view: { width: 50, height: 40 } });
   const s = createState(d, 1);
   s.status = "lost";
-  s.camera = { x: 20, y: 10 };
+  s.camera = { x: 5, y: 4 };
   const f = buildFrame(d, s);
   const circle = f.cmds.find((c) => c.k === "circle");
-  assert.ok(circle && circle.x === 10 - 20 && circle.y === 10 - 10);
+  assert.ok(circle && circle.x === 10 - 5 && circle.y === 10 - 4);
   assert.deepEqual(f.cmds.slice(-3).map((c) => c.k), ["rect", "text", "text"]);
+});
+
+test("그리기 목록: 화면 밖 엔티티는 건너뛰고, 가장자리에 걸친 것은 그린다", () => {
+  const d = def({ view: { width: 50, height: 40 } });
+  const s = createState(d, 1);
+  const kinds = (x: number, y: number) => ((s.camera = { x, y }), buildFrame(d, s).cmds.map((c) => c.k).filter((k) => k !== "text"));
+  // dot: 중심 (10,10) 지름 6, hero: 그림 20x20 (x 40..60, y 25..45)
+  assert.deepEqual(kinds(0, 0), ["rect", "sprite", "circle"]);
+  assert.deepEqual(kinds(12, 0), ["rect", "sprite", "circle"], "원이 왼쪽 가장자리에 1px 걸침");
+  assert.deepEqual(kinds(14, 0), ["rect", "sprite"], "원이 화면 왼쪽 밖");
+  assert.deepEqual(kinds(0, 14), ["rect", "sprite"], "원이 화면 위쪽 밖");
+  assert.deepEqual(kinds(50, 0), ["rect", "sprite"], "그림이 왼쪽 가장자리에 걸침");
+  assert.deepEqual(kinds(62, 0), ["rect"], "그림도 화면 밖");
 });
 
 test("벡터 그림: 그릴 상자로 늘린 선·원(고리)으로 펼치고, 좌우 반전·카메라 이동은 선의 두 끝점에 함께", () => {
