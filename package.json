@@ -1,5 +1,5 @@
 {
-  "name": "ruon-engine",
+  "name": "arona-engine",
   "version": "1.0.0",
   "scripts": {
     "postinstall": "node tools/schema.ts && node tools/assemble.ts",

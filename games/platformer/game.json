@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/game.schema.json",
   "id": "platformer",
-  "title": "Ruon Run",
+  "title": "Arona Run",
   "description": "슬라임을 밟고 코인을 모으며 두 스테이지를 달려 깃발까지! 목숨 3개, 스테이지마다 90초.",
   "thumbnail": {"bot":"jumper","seconds":4},
   "tickRate": 60,

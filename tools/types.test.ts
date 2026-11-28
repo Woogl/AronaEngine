@@ -11,7 +11,7 @@ const tsc = resolve("node_modules/typescript/bin/tsc");
 
 /** 코드 조각을 엔진 타입과 함께 타입 검사해 오류 줄을 돌려준다 */
 function typeErrors(body: string): string[] {
-  const dir = mkdtempSync(join(tmpdir(), "ruon-types-"));
+  const dir = mkdtempSync(join(tmpdir(), "arona-types-"));
   try {
     const file = join(dir, "fixture.ts");
     writeFileSync(file, `import { system } from "${engine}/sim/params.ts";\nimport { core } from "${engine}/sim/ecs.ts";\nexport const s = system({}, "", (ctx) => {\n${body}\n});\n`);

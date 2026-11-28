@@ -27,7 +27,7 @@ export function createInspector(host: InspectorHost) {
     show();
   };
   const panel = document.createElement("pre");
-  panel.id = "ruon-inspector";
+  panel.id = "arona-inspector";
   panel.style.cssText =
     "position:fixed;top:8px;right:8px;max-width:340px;max-height:90vh;overflow:auto;margin:0;padding:8px 10px;z-index:20;" +
     "background:rgba(2,6,23,0.85);color:#e2e8f0;font:11px/1.4 ui-monospace,Consolas,monospace;border:1px solid #334155;border-radius:6px;white-space:pre-wrap";
@@ -117,7 +117,7 @@ export function createInspector(host: InspectorHost) {
       if (!sel) selected = undefined;
       const d = { tick: s.tick, scene: s.scene, status: s.status, vars: s.vars };
       panel.textContent = [
-        `RuonEngine 인스펙터  (F2 닫기 · P ${host.paused() ? "재개" : "일시정지"} · N 한 틱 · Alt+클릭 선택)`,
+        `AronaEngine 인스펙터  (F2 닫기 · P ${host.paused() ? "재개" : "일시정지"} · N 한 틱 · Alt+클릭 선택)`,
         `렌더러 ${renderer} · 틱 ${d.tick} · 씬 ${d.scene || "-"} · ${d.status}${host.paused() ? " · 일시정지" : ""}`,
         `vars ${JSON.stringify(d.vars)}`,
         `엔티티 ${count}`,

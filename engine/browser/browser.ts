@@ -15,7 +15,7 @@ import type { GameDef, State, SystemRegistry } from "../sim/types.ts";
 
 /** def.save.vars 를 localStorage 에 보관. 시뮬레이션은 시작할 때 값만 받는다 (리플레이에도 기록) */
 function createSave(def: GameDef) {
-  const key = `ruon:${def.id}`;
+  const key = `arona:${def.id}`;
   const keys = def.save?.vars ?? [];
   const pick = (vars: Record<string, number>) => Object.fromEntries(keys.filter((k) => k in vars).map((k) => [k, vars[k]]));
   let last = "";
@@ -57,7 +57,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const view = viewSize(def);
   canvas.width = view.width;
   canvas.height = view.height;
-  canvas.id = "ruon-canvas";
+  canvas.id = "arona-canvas";
   canvas.style.cssText = "display:block;outline:none";
   canvas.tabIndex = 0;
   document.body.append(canvas);
@@ -90,7 +90,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     audio.setMuted(true);
     document.querySelectorAll("[data-touchpad]").forEach((el) => el.remove());
     const note = document.createElement("p");
-    note.id = "ruon-unsupported";
+    note.id = "arona-unsupported";
     note.style.cssText = "color:#e2e8f0;font:16px/1.6 system-ui,sans-serif;text-align:center;max-width:420px;padding:24px";
     note.textContent = text;
     canvas.replaceWith(note);

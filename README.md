@@ -1,8 +1,8 @@
-# RuonEngine (v0)
+# AronaEngine (v0)
 
-AI First 2D 게임 엔진.
+AI First 2D 게임 엔진. 이름은 AI 가 만드는 엔진답게 AI 비서 아로나(블루 아카이브)에서 따왔다.
 
-**▶ 게임 목록 (바로 플레이): https://woogl.github.io/RuonEngine/**
+**▶ 게임 목록 (바로 플레이): https://woogl.github.io/AronaEngine/**
 
 **▶ 내 PC 에서 플레이 (Windows):** 저장소 폴더의 `play.bat` 을 더블클릭하면 서버가 뜨고 브라우저에 게임 목록이 열린다 (Node.js 필요, 창을 닫으면 종료).
 

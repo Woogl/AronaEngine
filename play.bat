@@ -4,7 +4,7 @@ rem 더블클릭으로 로컬 플레이: 필요하면 npm ci, 개발 서버(npm 
 rem 이 창을 닫거나 Ctrl+C 를 누르면 서버가 꺼진다.
 setlocal
 cd /d "%~dp0"
-title RuonEngine 로컬 플레이
+title AronaEngine 로컬 플레이
 
 where node >nul 2>nul
 if errorlevel 1 goto no_node

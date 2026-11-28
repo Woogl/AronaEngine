@@ -11,7 +11,7 @@ test("저장소 게임의 game.gen.json 이 항목 파일과 일치한다 (아�
 });
 
 function fixture(files: Record<string, string>): string {
-  const root = mkdtempSync(join(tmpdir(), "ruon-asm-"));
+  const root = mkdtempSync(join(tmpdir(), "arona-asm-"));
   for (const [p, body] of Object.entries(files)) {
     mkdirSync(join(root, p, ".."), { recursive: true });
     writeFileSync(join(root, p), body);
