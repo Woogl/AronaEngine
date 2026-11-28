@@ -76,25 +76,37 @@ export const builtinSystems: SystemRegistry = {
     },
   ),
 
-  despawnOutside: system(
-    { tag: tags(), margin: opt(num(), 32), bounds: opt(oneOf(["world", "view"]), "world"), event: opt(emits()) },
-    "월드 밖(bounds: view 면 지금 화면 state.camera 밖)으로 margin 넘게 나간 엔티티 제거 (+이벤트)",
+  outside: system(
+    { tag: tags(), sides: opt(arr(oneOf(["left", "right", "top", "bottom"] as const))), margin: opt(num(), 32), bounds: opt(oneOf(["world", "view"]), "world"), event: opt(emits()), destroy: opt(bool()) },
+    "중심이 월드 밖(bounds: view 면 지금 화면 state.camera 밖)으로 margin 넘게 나가 있는 tag 엔티티마다 매 틱 event, destroy 면 제거 (둘 중 하나 이상). sides 를 주면 그 변으로 나간 것만 (예: 낙사는 bottom)",
     (ctx, p) => {
-    const m = p.margin;
-    // 남길 영역 [x0, x1] × [y0, y1]
-    let [x0, y0, x1, y1] = [0, 0, ctx.def.world.width, ctx.def.world.height];
-    if (p.bounds === "view") {
-      const cam = ctx.game.camera;
-      const view = visibleSize(ctx.def, cam.zoom);
-      [x0, y0, x1, y1] = [cam.x, cam.y, cam.x + view.width, cam.y + view.height];
-    }
+      const m = p.margin;
+      // 남길 영역 [x0, x1] × [y0, y1]
+      let [x0, y0, x1, y1] = [0, 0, ctx.def.world.width, ctx.def.world.height];
+      if (p.bounds === "view") {
+        const cam = ctx.game.camera;
+        const view = visibleSize(ctx.def, cam.zoom);
+        [x0, y0, x1, y1] = [cam.x, cam.y, cam.x + view.width, cam.y + view.height];
+      }
+      const on = (s: "left" | "right" | "top" | "bottom") => !p.sides || p.sides.includes(s);
+      for (const t of ctx.tables(p.tag)) {
+        const c = core(t);
+        for (let r = 0; r < t.ids.length; r++) {
+          if ((on("left") && c.x[r] < x0 - m) || (on("top") && c.y[r] < y0 - m) || (on("right") && c.x[r] > x1 + m) || (on("bottom") && c.y[r] > y1 + m)) {
+            if (p.destroy) ctx.destroy(t.ids[r]);
+            if (p.event) ctx.emit(p.event, t.ids[r]);
+          }
+        }
+      }
+    },
+    { check: (p) => (p.event === undefined && p.destroy !== true ? "event 나 destroy: true 중 하나 이상이 필요" : undefined) },
+  ),
+
+  touchHazard: system({ tag: tags(), event: emits() }, "hazard 타일에 닿아 있는 tag 엔티티마다 매 틱 event", (ctx, p) => {
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) {
-        if (c.x[r] < x0 - m || c.y[r] < y0 - m || c.x[r] > x1 + m || c.y[r] > y1 + m) {
-          ctx.destroy(t.ids[r]);
-          if (p.event) ctx.emit(p.event, t.ids[r]);
-        }
+        if (overlappingTiles(ctx.def, { x: c.x[r], y: c.y[r] }, { x: c.w[r], y: c.h[r] }).some(([tx, ty]) => tileAt(ctx.def, tx, ty).hazard)) ctx.emit(p.event, t.ids[r]);
       }
     }
   }),
@@ -139,8 +151,8 @@ export const builtinSystems: SystemRegistry = {
   }),
 
   moveAndCollide: system(
-    { tag: tags(), platforms: opt(tags()), hazardEvent: opt(emits()), fallEvent: opt(emits()), landEvent: opt(emits()), landSpeed: opt(num(), 200) },
-    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (위에서 내려오거나 낮은 쪽에서 걸어 올라올 때만 받친다. 올라가는 중이거나 아래·옆에서는 통과). platforms 컴포넌트 엔티티와 platform 타일은 위에서만 밟히는 발판 (아래·옆에서는 통과, 위에서 내려오면 윗면에 착지): 올라탄 엔티티는 발판이 이번 틱 움직인 만큼(vel*dt) 같이 간다 (발판은 이 시스템 앞에서 move 로 움직인다. 발판 위로 올렸을 때 solid 와 겹치면 올리지 않는다). hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, landSpeed px/s 보다 빠르게 떨어지다 착지하면 landEvent. 같은 엔티티를 move 로도 움직이면 검증기가 거부한다",
+    { tag: tags(), platforms: opt(tags()), landEvent: opt(emits()), landSpeed: opt(num(), 200) },
+    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (위에서 내려오거나 낮은 쪽에서 걸어 올라올 때만 받친다. 올라가는 중이거나 아래·옆에서는 통과). platforms 컴포넌트 엔티티와 platform 타일은 위에서만 밟히는 발판 (아래·옆에서는 통과, 위에서 내려오면 윗면에 착지): 올라탄 엔티티는 발판이 이번 틱 움직인 만큼(vel*dt) 같이 간다 (발판은 이 시스템 앞에서 move 로 움직인다. 발판 위로 올렸을 때 solid 와 겹치면 올리지 않는다). landSpeed px/s 보다 빠르게 떨어지다 착지하면 landEvent (닿은 타일·낙사는 touchHazard·outside). 같은 엔티티를 move 로도 움직이면 검증기가 거부한다",
     (ctx, p) => {
       const def = ctx.def;
       const dt = ctx.dt;
@@ -240,8 +252,6 @@ export const builtinSystems: SystemRegistry = {
           c.vy[r] = vel.y;
           c.onGround[r] = ground;
           if (p.landEvent && !wasGround && ground && fallSpeed > p.landSpeed) ctx.emit(p.landEvent, id);
-          if (p.hazardEvent && overlappingTiles(def, pos, size).some(([tx, ty]) => tileAt(def, tx, ty).hazard)) ctx.emit(p.hazardEvent, id);
-          if (p.fallEvent && pos.y - size.y / 2 > def.world.height) ctx.emit(p.fallEvent, id);
         }
       }
     },

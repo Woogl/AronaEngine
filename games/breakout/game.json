@@ -57,7 +57,7 @@
     {"use":"clampToWorld","with":{"tag":"ball","sides":["left","right","top"],"bounce":true,"event":"wall"}},
     {"use":"overlap","with":{"a":"ball","b":"player","event":"paddle"}},
     {"use":"overlap","with":{"a":"ball","b":"brick","event":"brick"}},
-    {"use":"despawnOutside","with":{"tag":"ball","margin":16,"event":"miss"}},
+    {"use":"outside","with":{"tag":"ball","margin":16,"destroy":true,"event":"miss"}},
     {"use":"rules","with":{"ballSpeed":380,"maxSideRatio":0.8,"serveSideRatio":0.4,"serveTicks":45,"serveOffsetY":24}}
   ],
   "particles": {

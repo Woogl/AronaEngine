@@ -140,7 +140,7 @@ test("검증: circle collider 는 w = h (extends 로 합친 값으로)", () => {
 test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", () => {
   const d = base();
   d.systems = [
-    { use: "despawnOutside", with: { tagg: "hero" } }, // 오타 + 필수 누락
+    { use: "outside", with: { tagg: "hero" } }, // 오타 + 필수 누락
     { use: "move", with: { tag: 3 } }, // 타입
     { use: "animate", with: { tag: "hero", idle: "nope" } }, // 없는 스프라이트
     { use: "winAt", with: { var: "scor", gte: 1 } },
@@ -150,7 +150,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   ];
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /systems\[0\]\.with\.tag: 필수 파라미터/);
-  assert.match(errs, /systems\[0\]\.with\.tagg: 모르는 파라미터 \(가능: tag, margin, bounds, event\)/);
+  assert.match(errs, /systems\[0\]\.with\.tagg: 모르는 파라미터 \(가능: tag, sides, margin, bounds, event, destroy\)/);
   assert.match(errs, /systems\[1\]\.with\.tag: component 또는 component\[\] 이어야 함/);
   assert.match(errs, /systems\[2\]\.with\.idle: 없는 스프라이트\/애니메이션 "nope"/);
   assert.match(errs, /systems\[3\]\.with\.var: vars 에 없는 변수 "scor"/);
@@ -160,12 +160,12 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   assert.match(errs, /systems\[6\]\.with\.orphan: .* 중 하나여야 함 \(실제 "c"\)/);
 });
 
-test("시스템 파라미터 기본값이 run 에 채워진다 (despawnOutside margin=32)", () => {
+test("시스템 파라미터 기본값이 run 에 채워진다 (outside margin=32)", () => {
   const d = base();
   delete d.scenes;
   delete d.startScene;
   d.initial = [{ prefab: "hero", pos: { x: -31, y: 50 } }];
-  d.systems = [{ use: "despawnOutside", with: { tag: "hero" } }];
+  d.systems = [{ use: "outside", with: { tag: "hero", destroy: true } }];
   let s = step(d, systems, createState(d, 1), []);
   assert.equal(entities(s).length, 1);
   d.systems[0].with!.margin = 10; // 정의를 제자리에서 고쳐도 다음 스텝에 반영된다
@@ -263,7 +263,7 @@ test("ctx.events: 고른 종류만 난 순서대로, spawn at: 그 엔티티 자
   assert.throws(() => step(d, late, createState(d, 1), []), /at 엔티티 .* 가 없다/, "지운 뒤 at 은 조용히 엉뚱한 자리에 만들지 않는다");
 });
 
-test("despawnOutside bounds: view 면 카메라 화면(state.camera) 밖에서 지운다", () => {
+test("outside bounds: view 면 카메라 화면(state.camera) 밖에서 지운다", () => {
   const d = base();
   delete d.scenes;
   delete d.startScene;
@@ -275,11 +275,11 @@ test("despawnOutside bounds: view 면 카메라 화면(state.camera) 밖에서 �
   d.camera = { follow: "cam" };
   // 카메라는 x 500 중심 → 화면 [400, 600]. 380·620 은 margin 10 밖, 405·595 는 안
   d.initial = [{ prefab: "cam", pos: { x: 500, y: 50 } }, ...[380, 405, 595, 620].map((x) => ({ prefab: "rock", pos: { x, y: 50 } }))];
-  d.systems = [{ use: "despawnOutside", with: { tag: "rock", margin: 10, bounds: "view" } }];
+  d.systems = [{ use: "outside", with: { tag: "rock", margin: 10, bounds: "view", destroy: true } }];
   assert.deepEqual(validateDef(d, systems), []);
   const s = step(d, systems, createState(d, 1), []);
   assert.deepEqual(entities(s).filter((e) => "rock" in e.components).map((e) => e.pos.x), [405, 595]);
-  d.systems = [{ use: "despawnOutside", with: { tag: "rock", margin: 10 } }];
+  d.systems = [{ use: "outside", with: { tag: "rock", margin: 10, destroy: true } }];
   assert.equal(entities(step(d, systems, createState(d, 1), [])).length, 5, "기본(world)은 월드 안이면 남긴다");
 });
 
@@ -490,7 +490,7 @@ test("카메라 줌: camera.zoom 변수 값으로 부드럽게 다가가고, 보
   d.prefabs.rock = { components: { rock: {} }, collider: { w: 2, h: 2 } };
   d.initial.push(...[440, 460, 540, 560].map((x) => ({ prefab: "rock", pos: { x, y: 50 } })));
   d.systems = [
-    { use: "despawnOutside", with: { tag: "rock", margin: 0, bounds: "view" } },
+    { use: "outside", with: { tag: "rock", margin: 0, bounds: "view", destroy: true } },
     { use: "toPointer", with: { tag: "hero" } },
     { use: "zoomOut", with: {} },
   ];
