@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "menu_button",
+  "components": {"do_close":{},"label":{"text":"{@resume}"},"button":{"focused":true}}
+}

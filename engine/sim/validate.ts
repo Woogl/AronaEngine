@@ -252,6 +252,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if (typeof label.text === "string") textRefs(need, `prefabs.${name}.components.label.text`, label.text, def.vars);
     need(label.align === undefined || ["center", "left", "right"].includes(String(label.align)), `prefabs.${name}.components.label.align: center·left·right 중 하나 ("${label.align}")`);
   }
+  if (def.volume !== undefined) need(typeof def.volume === "string" && Object.hasOwn(def.vars, def.volume), `volume: vars 에 없는 변수 "${def.volume}" (소리 크기 0~100 을 담은 변수 이름을 적는다)`);
   // 저장
   for (const v of def.save?.vars ?? []) need(v in def.vars, `save.vars: vars 에 없는 변수 "${v}"`);
   // 씬

@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":960,"height":528,"background":"#141a18"},
+  "initial": [
+    {"prefab":"dim","pos":{"x":480,"y":264}},
+    {"prefab":"panel","pos":{"x":480,"y":270}},
+    {"prefab":"button_resume","pos":{"x":480,"y":240}},
+    {"prefab":"button_settings","pos":{"x":480,"y":304}},
+    {"prefab":"button_title","pos":{"x":480,"y":368}}
+  ],
+  "systems": [
+    {"use":"scenePop","with":{"action":"menu"}},
+    {"use":"focus","with":{"confirm":"act","event":"select","tap":"tap","moveEvent":"move"}},
+    {"use":"menu","with":{"select":"select","play":"play","settings":"settings","title":"title","volumeStep":20}}
+  ],
+  "hud": [{"text":"{@paused}","x":480,"y":180,"align":"center","size":36,"color":"#a7d98b"}]
+}
