@@ -139,6 +139,23 @@ test("PNG 조각 그림: 크기는 frame, 픽셀아트와 같은 sprite 명령�
   assert.deepEqual(at(bx, by), [0, 255, 0, 255], "픽셀아트도 같은 아틀라스에");
 });
 
+test("look.blend: 그림·벡터·상자 명령에 섞는 방식이 실리고, normal 이면 싣지 않는다", () => {
+  const vec = { size: { x: 4, y: 4 }, shapes: [{ circle: [2, 2, 2], color: "#fff" }] };
+  const d = def({
+    sprites: { a: px("a"), v: vec },
+    prefabs: {
+      glow: { components: { look: { blend: "add" } }, sprite: "a", collider: { w: 2, h: 2 }, facing: 1 },
+      neon: { components: { look: { blend: "screen" } }, sprite: "v", collider: { w: 4, h: 4 }, facing: 1 },
+      shade: { components: { look: { blend: "multiply" } }, collider: { w: 4, h: 4 }, color: "#000" },
+      flat: { components: { look: { blend: "normal" } }, collider: { w: 4, h: 4 }, color: "#000" },
+    },
+    initial: [{ prefab: "glow", pos: { x: 10, y: 10 } }, { prefab: "neon", pos: { x: 20, y: 10 } }, { prefab: "shade", pos: { x: 30, y: 10 } }, { prefab: "flat", pos: { x: 40, y: 10 } }],
+    hud: [],
+  });
+  const cmds = buildFrame(d, createState(d, 1)).cmds.slice(1);
+  assert.deepEqual(cmds.map((c) => ("blend" in c ? c.blend : undefined)), ["add", "screen", "multiply", undefined]);
+});
+
 test("smooth PNG 조각: 아틀라스에서 투명 픽셀 색을 이웃 불투명 색으로 채운다 (투명도 0 그대로), 선명한 조각은 그대로", () => {
   // 3x1 시트: 가운데만 불투명 빨강, 양옆은 투명 검정
   const data = new Uint8ClampedArray([0, 0, 0, 0, 200, 0, 0, 255, 0, 0, 0, 0]);

@@ -135,8 +135,15 @@
     {"use":"countdown","with":{"field":"blink.ticks"}}
   ],
   "particles": {
-    "burst": {"count":48,"speed":[80,340],"lifespan":0.8,"size":3,"colors":["#00f0ff","#ff2bd6","#ffe600","#ffffff"]},
-    "spark": {"count":4,"speed":[60,160],"lifespan":0.22,"size":2,"colors":["#00f0ff","#ffffff"]}
+    "burst": {
+      "count": 48,
+      "speed": [80,340],
+      "lifespan": 0.8,
+      "size": 3,
+      "colors": ["#00f0ff","#ff2bd6","#ffe600","#ffffff"],
+      "blend": "add"
+    },
+    "spark": {"count":4,"speed":[60,160],"lifespan":0.22,"size":2,"colors":["#00f0ff","#ffffff"],"blend":"add"}
   },
   "fx": {"hurt":"burst","strike":"spark"},
   "shake": {"hurt":10},

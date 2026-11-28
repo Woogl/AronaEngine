@@ -6,14 +6,17 @@ import { renderText } from "./locale.ts";
 import { cosSin } from "./math.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { sceneDef } from "./world.ts";
-import type { AnimDef, BackdropDef, GameDef, HudItem, ImageSpriteDef, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
+import type { AnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
 
-/** 그리기 명령. 좌표는 화면 px (world 층은 카메라가 이미 빠진 값). alpha: 투명도 0..1 (없으면 1), angle: 상자 가운데를 기준으로 돌리는 각도 (도, 시계 방향, 없으면 0) */
+/** 섞는 방식 이름들 (Blend, 검증기·렌더러가 쓴다) */
+export const BLEND_MODES: readonly Blend[] = ["normal", "add", "multiply", "screen"];
+
+/** 그리기 명령. 좌표는 화면 px (world 층은 카메라가 이미 빠진 값). alpha: 투명도 0..1 (없으면 1), angle: 상자 가운데를 기준으로 돌리는 각도 (도, 시계 방향, 없으면 0), blend: 섞는 방식 (없으면 normal) */
 export type DrawCmd =
-  | { k: "rect"; x: number; y: number; w: number; h: number; color: string; alpha?: number; angle?: number }
-  | { k: "circle"; x: number; y: number; r: number; color: string; ring?: number; alpha?: number } // ring: 고리 굵기 (없으면 채움)
-  | { k: "line"; x: number; y: number; x2: number; y2: number; width: number; color: string; alpha?: number }
-  | { k: "sprite"; sprite: PixelSpriteDef | ImageSpriteDef; x: number; y: number; w: number; h: number; flip?: boolean; alpha?: number; angle?: number }
+  | { k: "rect"; x: number; y: number; w: number; h: number; color: string; alpha?: number; angle?: number; blend?: Blend }
+  | { k: "circle"; x: number; y: number; r: number; color: string; ring?: number; alpha?: number; blend?: Blend } // ring: 고리 굵기 (없으면 채움)
+  | { k: "line"; x: number; y: number; x2: number; y2: number; width: number; color: string; alpha?: number; blend?: Blend }
+  | { k: "sprite"; sprite: PixelSpriteDef | ImageSpriteDef; x: number; y: number; w: number; h: number; flip?: boolean; alpha?: number; angle?: number; blend?: Blend }
   /** 후처리 파문 (그리지 않고 post 가 화면을 일그러뜨린다). r: 지금 반지름 px, strength: 세기 px */
   | { k: "ripple"; x: number; y: number; r: number; strength: number }
   | { k: "vgradient"; x: number; y: number; w: number; h: number; colors: string[] }
@@ -61,6 +64,7 @@ export function spriteSize(sp: SpriteDef): Vec {
 /** 엔티티의 look 을 그리기에 쓰는 꼴로: (px, py) 를 중심으로 angle 도 돌리고 alpha 로 비친다 */
 export interface Look {
   alpha: number;
+  blend?: Blend;
   angle: number;
   px: number;
   py: number;
@@ -74,7 +78,7 @@ function turned(look: Look, cs: [number, number], x: number, y: number): [number
 
 /** 그림을 (x,y,w,h) 상자에 그리는 명령. 픽셀아트·PNG 조각은 sprite 하나, 벡터는 선·원으로 펼친다 (flip: 좌우 반전, look: 돌리기·투명도, 반전한 뒤 돌린다) */
 export function pictureCmds(out: DrawCmd[], sp: SpriteDef, x: number, y: number, w: number, h: number, flip = false, look?: Look) {
-  const fade = look && look.alpha !== 1 ? { alpha: look.alpha } : {};
+  const fade = { ...(look && look.alpha !== 1 ? { alpha: look.alpha } : {}), ...(look?.blend ? { blend: look.blend } : {}) };
   const cs = look && look.angle !== 0 ? cosSin(look.angle) : undefined;
   const at = (px: number, py: number): [number, number] => (look && cs ? turned(look, cs, px, py) : [px, py]);
   if (!("shapes" in sp)) {
@@ -260,7 +264,8 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     // look: 그리는 모습 (돌리기·배율·투명도). 중심은 그림 상자의 가운데 (그림이 없으면 pos, drawBody 가 정한다)
     const scale = numCol(t, "look.scale")?.[r] ?? 1, alpha = Math.min(1, numCol(t, "look.alpha")?.[r] ?? 1);
     if (alpha <= 0 || scale <= 0) continue;
-    const look: Look = { alpha, angle: numCol(t, "look.angle")?.[r] ?? 0, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom };
+    const b = fieldCol(t, "look.blend")?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
+    const look: Look = { alpha, blend, angle: numCol(t, "look.angle")?.[r] ?? 0, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom };
     if (drawBody(out, def, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(out, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
   }
 }
@@ -268,7 +273,7 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
 /** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 그림 상자의 가운데(그림이 없으면 pos)를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */
 function drawBody(out: DrawCmd[], def: GameDef, c: ReturnType<typeof core>, r: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number, scale: number, look: Look): boolean {
   const sp = currentSprite(def, c.sprite[r], c.animStart[r], tick);
-  const plain = look.alpha === 1 && look.angle === 0;
+  const plain = look.alpha === 1 && look.angle === 0 && !look.blend;
   if (sp) {
     const { x: wd, y: hd } = spriteSize(sp); // 그림은 원래 크기 (월드 px). collider 의 가로 가운데, 발(아래) 맞춤
     const dw = wd * zoom * scale, dh = hd * zoom * scale;
@@ -286,7 +291,7 @@ function drawBody(out: DrawCmd[], def: GameDef, c: ReturnType<typeof core>, r: n
   const hw = (c.w[r] / 2) * zoom * scale, hh = circle ? hw : (c.h[r] / 2) * zoom * scale, x = look.px, y = look.py; // 원은 반지름 w/2 로 그린다
   const m = look.angle !== 0 ? Math.max(hw, hh) : 0;
   if (x + hw < -m || x - hw > width + m || y + hh < -m || y - hh > height + m) return false;
-  const fade = look.alpha !== 1 ? { alpha: look.alpha } : {};
+  const fade = { ...(look.alpha !== 1 ? { alpha: look.alpha } : {}), ...(look.blend ? { blend: look.blend } : {}) };
   if (circle) out.push({ k: "circle", x, y, r: hw, color: c.color[r], ...fade });
   else out.push({ k: "rect", x: x - hw, y: y - hh, w: hw * 2, h: hh * 2, color: c.color[r], ...fade, ...(look.angle !== 0 ? { angle: look.angle } : {}) });
   return true;
