@@ -4,12 +4,12 @@ import { builtinSystems } from "../../src/engine/systems.ts";
 import type { SystemRegistry } from "../../src/engine/types.ts";
 
 const magnet = system(
-  { tag: ref("tag"), target: ref("tag"), radius: num(), strength: num() },
+  { tag: ref("component"), target: ref("component"), radius: num(), strength: num() },
   "tag 엔티티가 radius 안의 target 쪽으로 x 방향만 끌려옴 (보석 자석)",
   (ctx, p) => {
-    const target = ctx.byTag(p.target)[0];
+    const target = ctx.query(p.target)[0];
     if (!target) return;
-    for (const e of ctx.byTag(p.tag)) {
+    for (const e of ctx.query(p.tag)) {
       const dx = target.pos.x - e.pos.x;
       const dy = target.pos.y - e.pos.y;
       const d = Math.hypot(dx, dy);

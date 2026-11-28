@@ -22,7 +22,8 @@ const base = (): GameDef => ({
   pointer: true,
   sprites: { a: px("a"), b: px("b"), c: px("c") },
   animations: { run: { frames: ["a", "b", "c"], fps: 5 }, once: { frames: ["a", "b"], fps: 10, loop: false } },
-  prefabs: { hero: { tags: ["hero"], sprite: "a" } },
+  components: { hero: {} },
+  prefabs: { hero: { components: { hero: {} }, sprite: "a" } },
   initial: [{ prefab: "hero", pos: { x: 50, y: 50 } }],
   systems: [
     { use: "controlVelocity", with: { tag: "hero", speed: 50 } },
@@ -87,6 +88,61 @@ test("시스템 파라미터 기본값이 run 에 채워진다 (despawnOutside m
   assert.equal(s.entities.length, 0);
 });
 
+test("검증: 컴포넌트 선언·프리팹 값·필드 참조를 검사한다", () => {
+  const d = base();
+  d.components = { hero: {}, health: { hp: 3 }, blink: {} };
+  d.prefabs.hero.components = { hero: {}, health: { hp: "lots", mana: 1 }, shield: {} };
+  d.prefabs.hero.facing = 2;
+  d.systems = [
+    { use: "move", with: { tag: "heros" } },
+    { use: "countdown", with: { tag: "hero", field: "health.hpp" } },
+    { use: "everyTicks", with: { every: 1, do: [{ op: "setField", target: "a", field: "health.hp", value: "x" }] } },
+  ];
+  const errs = validateDef(d, builtinSystems).join("\n");
+  assert.match(errs, /components\.blink: 빌트인 컴포넌트 이름과 겹침/);
+  assert.match(errs, /prefabs\.hero\.components\.health\.hp: number 이어야 함/);
+  assert.match(errs, /prefabs\.hero\.components\.health\.mana: 없는 필드 \(가능: hp\)/);
+  assert.match(errs, /prefabs\.hero\.components\.shield: 선언되지 않은 컴포넌트/);
+  assert.match(errs, /prefabs\.hero\.facing: 1 또는 -1/);
+  assert.match(errs, /systems\[0\]\.with\.tag: 어떤 프리팹에도 없는 컴포넌트 "heros"/);
+  assert.match(errs, /systems\[1\]\.with\.field: 숫자 컴포넌트 필드가 아님.*"health\.hpp"/);
+  assert.match(errs, /systems\[2\]\.with\.do\[0\]\.value: health\.hp 는 number/);
+});
+
+test("검증: 예약어 이름, 객체가 아닌 컴포넌트 값, 숫자가 아닌 countdown 필드를 거부한다", () => {
+  const d = base();
+  d.components = { hero: {}, constructor: {}, label: { on: true }, bad: true as unknown as Record<string, number> };
+  d.prefabs.hero.components = { hero: {}, label: 5 as unknown as Record<string, number> };
+  d.systems = [{ use: "countdown", with: { tag: "hero", field: "label.on" } }];
+  const errs = validateDef(d, builtinSystems).join("\n");
+  assert.match(errs, /components\.constructor: 쓸 수 없는 이름/);
+  assert.match(errs, /components\.bad: \{ 필드: 기본값 \} 객체여야 함/);
+  assert.match(errs, /prefabs\.hero\.components\.label: 객체여야 함/);
+  assert.match(errs, /systems\[0\]\.with\.field: 숫자 컴포넌트 필드가 아님.*"label\.on"/);
+});
+
+test("검증: setField 로만 붙는 컴포넌트도 시스템이 고를 수 있다", () => {
+  const d = base();
+  d.components = { hero: {}, marked: { n: 0 } };
+  d.systems = [
+    { use: "everyTicks", with: { every: 1, do: [{ op: "setField", target: "a", field: "marked.n", value: 1 }] } },
+    { use: "countdown", with: { tag: "marked", field: "marked.n" } },
+  ];
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+});
+
+test("컴포넌트: 프리팹 값이 기본값을 덮어쓰고, setField 는 없는 컴포넌트를 기본값으로 붙인다", () => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.components = { hero: {}, health: { hp: 3, armor: 1 } };
+  d.prefabs.hero.components = { hero: {}, health: { hp: 5 } };
+  d.systems = [{ use: "everyTicks", with: { every: 1, do: [{ op: "setField", target: "a", field: "blink.ticks", value: 4 }] } }];
+  const s = createState(d, 1);
+  assert.deepEqual(s.entities[0].components, { hero: {}, health: { hp: 5, armor: 1 } });
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+});
+
 test("검증: Object.prototype 이름(constructor 등)을 파라미터·Op 로 받지 않는다", () => {
   const d = base();
   d.systems = [{ use: "everyTicks", with: { every: 1, constructor: 5, do: [{ op: "toString" }] } }];
@@ -130,8 +186,8 @@ test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 �
   s = step(d, builtinSystems, s, ["right"]);
   const e = s.entities[0];
   assert.equal(e.sprite, "run");
-  assert.equal(e.data.facing, 1);
-  const start = Number(e.data.animStart);
+  assert.equal(e.facing, 1);
+  const start = Number(e.animStart);
   // fps 5, tickRate 10 → 2틱마다 다음 프레임
   assert.equal(currentSprite(d, e, start), d.sprites!.a);
   assert.equal(currentSprite(d, e, start + 2), d.sprites!.b);
@@ -167,7 +223,8 @@ test("이벤트: emit 은 a 엔티티 위치를 기록 (파티클용)", () => {
     ...base(),
     scenes: undefined,
     startScene: undefined,
-    prefabs: { hero: { tags: ["hero"] }, coin: { tags: ["coin"] } },
+    components: { hero: {}, coin: {} },
+    prefabs: { hero: { components: { hero: {} } }, coin: { components: { coin: {} } } },
     initial: [{ prefab: "hero", pos: { x: 20, y: 30 } }, { prefab: "coin", pos: { x: 20, y: 30 } }],
     systems: [{ use: "collide", with: { a: "hero", b: "coin", event: "got" } }],
   };

@@ -1,5 +1,6 @@
 import { parseNotes } from "./music.ts";
 import { sceneDef } from "./world.ts";
+import { BUILTIN_COMPONENTS, componentFields, splitField } from "./components.ts";
 import type { RefKind, Ref, Report } from "./params.ts";
 import type { GameDef, SystemRegistry } from "./types.ts";
 
@@ -18,6 +19,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const anims = new Set(Object.keys(def.animations ?? {}));
   const scenes = new Set(Object.keys(def.scenes ?? {}));
   const music = new Set(Object.keys(def.music ?? {}));
+  const componentNames = new Set([...Object.keys(BUILTIN_COMPONENTS), ...Object.keys(def.components ?? {})]);
   const isPicture = (n: string) => sprites.has(n) || anims.has(n);
 
   // 입력
@@ -40,8 +42,56 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(an.fps > 0, `animations.${name}: fps 양수 필요`);
     for (const f of an.frames ?? []) need(sprites.has(f), `animations.${name}: 없는 스프라이트 "${f}"`);
   }
-  for (const [name, p] of Object.entries(def.prefabs ?? {}))
+  // 컴포넌트: 선언은 { 필드: 기본값 }, 프리팹은 선언된 컴포넌트·필드만, 값 타입은 기본값과 같아야 함
+  const scalarType = (v: unknown) => (["number", "string", "boolean"].includes(typeof v) ? typeof v : undefined);
+  const isPlain = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
+  // Object.prototype 의 이름(constructor, __proto__ 등)은 컴포넌트·필드 이름으로 쓸 수 없다
+  const badName = (n: string) => n === "__proto__" || n in Object.prototype || n.includes(".");
+  for (const [name, fields] of Object.entries(def.components ?? {})) {
+    need(!Object.hasOwn(BUILTIN_COMPONENTS, name), `components.${name}: 빌트인 컴포넌트 이름과 겹침 (${Object.keys(BUILTIN_COMPONENTS).join(", ")})`);
+    need(!badName(name), `components.${name}: 쓸 수 없는 이름 ("." 포함 또는 constructor 같은 예약어)`);
+    if (!isPlain(fields)) {
+      need(false, `components.${name}: { 필드: 기본값 } 객체여야 함 (태그는 {})`);
+      continue;
+    }
+    for (const [f, v] of Object.entries(fields)) {
+      need(!badName(f), `components.${name}.${f}: 쓸 수 없는 필드 이름`);
+      need(scalarType(v), `components.${name}.${f}: 기본값은 number|string|boolean`);
+    }
+  }
+  // setField 로 런타임에 붙는 컴포넌트도 "쓰이는" 것으로 본다
+  const usedComponents = new Set<string>();
+  for (const sys of [...(def.systems ?? []), ...Object.values(def.scenes ?? {}).flatMap((sc) => sc.systems ?? [])]) {
+    const ops: unknown = sys.with?.do;
+    if (Array.isArray(ops)) for (const op of ops as { op?: unknown; field?: unknown }[]) if (op?.op === "setField" && typeof op.field === "string") usedComponents.add(splitField(op.field)[0]);
+  }
+  for (const [name, p] of Object.entries(def.prefabs ?? {})) {
     if (p.sprite) need(isPicture(p.sprite), `prefabs.${name}.sprite: 없는 스프라이트/애니메이션 "${p.sprite}"`);
+    for (const [c, values] of Object.entries(p.components ?? {})) {
+      usedComponents.add(c);
+      const fields = componentFields(def, c);
+      if (!isPlain(values)) {
+        need(false, `prefabs.${name}.components.${c}: 객체여야 함 (기본값 그대로면 {})`);
+        continue;
+      }
+      if (!fields) {
+        need(false, `prefabs.${name}.components.${c}: 선언되지 않은 컴포넌트 (game.json components 에 추가. 가능: ${[...componentNames].join(", ")})`);
+        continue;
+      }
+      for (const [f, v] of Object.entries(values ?? {})) {
+        if (!Object.hasOwn(fields, f)) need(false, `prefabs.${name}.components.${c}.${f}: 없는 필드 (가능: ${Object.keys(fields).join(", ") || "없음"})`);
+        else need(scalarType(v) === typeof fields[f], `prefabs.${name}.components.${c}.${f}: ${typeof fields[f]} 이어야 함 (실제 ${JSON.stringify(v)})`);
+      }
+    }
+    if (p.facing !== undefined) need(p.facing === 1 || p.facing === -1, `prefabs.${name}.facing: 1 또는 -1`);
+  }
+  // 시스템이 고르는 컴포넌트는 선언되어 있고, 게임 컴포넌트라면 어떤 프리팹이 가지고 있어야 한다
+  const hasComponent = (n: string) => Object.hasOwn(BUILTIN_COMPONENTS, n) || usedComponents.has(n);
+  const fieldType = (path: string) => {
+    const [c, f] = splitField(path);
+    const fields = componentFields(def, c);
+    return fields && Object.hasOwn(fields, f) ? typeof fields[f] : undefined;
+  };
   // 사운드 / 음악 / 파티클
   for (const [ev, snd] of Object.entries(def.sfx ?? {})) need(def.sounds?.[snd], `sfx.${ev}: 없는 사운드 "${snd}"`);
   for (const [name, m] of Object.entries(def.music ?? {})) {
@@ -70,7 +120,6 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
   } else need(!def.startScene, "startScene: scenes 가 없음");
 
-  const tags = new Set(Object.values(def.prefabs ?? {}).flatMap((p) => p.tags ?? []));
   for (const name of def.scenes ? Object.keys(def.scenes) : [""]) {
     const d = sceneDef(def, name);
     const at = name ? `scenes.${name}: ` : "";
@@ -84,7 +133,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     const allVars = new Set([...Object.keys(def.vars ?? {}), ...Object.values(def.scenes ?? {}).flatMap((sc) => Object.keys(sc.vars ?? {}))]);
     // 이름 참조 종류 → 있는지 확인. 시스템 파라미터 정의(params.ts 의 ref)가 무엇을 가리키는지 정한다.
     const known: Record<Exclude<RefKind, "event">, [(n: string) => boolean, string]> = {
-      tag: [(n) => tags.has(n), "어떤 프리팹에도 없는 태그"],
+      component: [hasComponent, "어떤 프리팹에도 없는 컴포넌트"],
+      field: [(n) => fieldType(n) !== undefined, "없는 컴포넌트 필드 (\"컴포넌트.필드\" 형식)"],
+      numberField: [(n) => fieldType(n) === "number", "숫자 컴포넌트 필드가 아님 (\"컴포넌트.필드\", 기본값이 number)"],
       prefab: [(n) => prefabs.has(n), "없는 프리팹"],
       scene: [(n) => scenes.has(n), "없는 씬"],
       action: [(n) => Object.hasOwn(def.actions, n), "없는 액션"],
@@ -103,6 +154,13 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         else if (ref.kind === "event") listens.push(ref);
         else nd(known[ref.kind][0](ref.name), `${ref.path}: ${known[ref.kind][1]} "${ref.name}"`);
       }
+      const ops: unknown = (s.with ?? {}).do;
+      if (Array.isArray(ops))
+        ops.forEach((op: { op?: unknown; field?: unknown; value?: unknown }, i) => {
+          if (op?.op !== "setField" || typeof op.field !== "string") return;
+          const t = fieldType(op.field);
+          if (t) nd(typeof op.value === t, `systems[${n}].with.do[${i}].value: ${op.field} 는 ${t} (실제 ${JSON.stringify(op.value)})`);
+        });
       if (s.use === "followPointer") nd(def.pointer, `systems[${n}]: followPointer 는 game.json 에 "pointer": true 필요`);
     });
     for (const l of listens) nd(events.has(l.name), `${l.path}: "${l.name}" 를 발생시키는 시스템이 없음 (게임 전용 시스템이 emit 한다면 emits() 로 선언)`);
@@ -121,7 +179,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         if (t.sprite) nd(sprites.has(t.sprite), `tilemap.legend["${ch}"].sprite: 없는 스프라이트 "${t.sprite}"`);
       }
     }
-    if (d.camera) nd(tags.has(d.camera.follow), `camera.follow: 없는 태그 "${d.camera.follow}"`);
+    if (d.camera) nd(hasComponent(d.camera.follow), `camera.follow: 어떤 프리팹에도 없는 컴포넌트 "${d.camera.follow}"`);
     for (const h of d.hud ?? []) {
       for (const m of h.text.matchAll(/\{(\w+)\}/g)) nd(m[1] in d.vars, `hud: 없는 변수 {${m[1]}}`);
       if (h.icon) nd(sprites.has(h.icon), `hud: 없는 스프라이트 icon "${h.icon}"`);

@@ -61,7 +61,7 @@
       "properties": {
         "follow": {
           "type": "string",
-          "description": "따라갈 엔티티 태그"
+          "description": "따라갈 엔티티의 컴포넌트 이름"
         },
         "lookahead": {
           "type": "number",
@@ -114,6 +114,20 @@
         "type": "number"
       }
     },
+    "components": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": [
+            "number",
+            "string",
+            "boolean"
+          ]
+        }
+      },
+      "description": "게임 컴포넌트 선언: 이름 → { 필드: 기본값 } (기본값 타입이 필드 타입). {} 는 태그. 빌트인: blink{ticks}, jumper"
+    },
     "sprites": {
       "type": "object",
       "additionalProperties": {
@@ -144,11 +158,19 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "tags": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "components": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "string",
+                  "boolean"
+                ]
+              }
+            },
+            "description": "컴포넌트 이름 → 필드 값 (선언된 기본값을 덮어씀). {} 는 태그"
           },
           "pos": {
             "type": "object",
@@ -211,15 +233,12 @@
             "additionalProperties": false,
             "description": "그림 크기 (충돌 박스 size 보다 크게 그릴 때)"
           },
-          "data": {
-            "type": "object",
-            "additionalProperties": {
-              "type": [
-                "number",
-                "string",
-                "boolean"
-              ]
-            }
+          "facing": {
+            "enum": [
+              -1,
+              1
+            ],
+            "description": "바라보는 방향 (없으면 vel.x 로 좌우 반전)"
           }
         },
         "required": [],
@@ -385,7 +404,7 @@
                     "speed"
                   ],
                   "additionalProperties": false,
-                  "description": "{tag, speed} 액션 left/right/up/down 으로 tag 엔티티 속도 설정"
+                  "description": "{tag:component, speed} 액션 left/right/up/down 으로 tag 엔티티 속도 설정"
                 }
               }
             }
@@ -415,7 +434,7 @@
                   },
                   "required": [],
                   "additionalProperties": false,
-                  "description": "{tag?, exceptTag?:tag} 엔티티 pos += vel*dt (타일 충돌 없음)"
+                  "description": "{tag?:component, exceptTag?:component} 엔티티 pos += vel*dt (타일 충돌 없음)"
                 }
               }
             }
@@ -444,7 +463,7 @@
                     "tag"
                   ],
                   "additionalProperties": false,
-                  "description": "{tag} tag 엔티티를 월드 안에 가둠"
+                  "description": "{tag:component} tag 컴포넌트 엔티티를 월드 안에 가둠"
                 }
               }
             }
@@ -479,7 +498,7 @@
                     "tag"
                   ],
                   "additionalProperties": false,
-                  "description": "{tag, margin?=32, event?} 월드 밖으로 나간 엔티티 제거 (+이벤트)"
+                  "description": "{tag:component, margin?=32, event?} 월드 밖으로 나간 엔티티 제거 (+이벤트)"
                 }
               }
             }
@@ -583,7 +602,7 @@
                     "event"
                   ],
                   "additionalProperties": false,
-                  "description": "{a:tag, b:tag, event, skipIf?} 태그 a·b 겹치면 event(a.id, b.id). skipIf: a.data[키] > 0 이면 무시 (무적 시간)"
+                  "description": "{a:component, b:component, event, skipIf?:numberField} 컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). skipIf: a 의 컴포넌트.필드 > 0 이면 무시 (무적 시간)"
                 }
               }
             }
@@ -764,7 +783,7 @@
                             "type": "object",
                             "properties": {
                               "op": {
-                                "const": "setData"
+                                "const": "setField"
                               },
                               "target": {
                                 "enum": [
@@ -772,7 +791,7 @@
                                   "b"
                                 ]
                               },
-                              "key": {
+                              "field": {
                                 "type": "string"
                               },
                               "value": {
@@ -786,7 +805,7 @@
                             "required": [
                               "op",
                               "target",
-                              "key",
+                              "field",
                               "value"
                             ],
                             "additionalProperties": false
@@ -981,7 +1000,7 @@
                             "type": "object",
                             "properties": {
                               "op": {
-                                "const": "setData"
+                                "const": "setField"
                               },
                               "target": {
                                 "enum": [
@@ -989,7 +1008,7 @@
                                   "b"
                                 ]
                               },
-                              "key": {
+                              "field": {
                                 "type": "string"
                               },
                               "value": {
@@ -1003,7 +1022,7 @@
                             "required": [
                               "op",
                               "target",
-                              "key",
+                              "field",
                               "value"
                             ],
                             "additionalProperties": false
@@ -1053,7 +1072,7 @@
                     "lte"
                   ],
                   "additionalProperties": false,
-                  "description": "{var, lte, unlessTag?:tag} vars[var] <= lte 이면 패배. unlessTag 엔티티가 남아 있으면 기다림 (사망 연출)"
+                  "description": "{var, lte, unlessTag?:component} vars[var] <= lte 이면 패배. unlessTag 엔티티가 남아 있으면 기다림 (사망 연출)"
                 }
               }
             }
@@ -1089,7 +1108,7 @@
                     "g"
                   ],
                   "additionalProperties": false,
-                  "description": "{tag, g, maxFall?} 아래로 가속 (px/s²)"
+                  "description": "{tag:component, g, maxFall?} 아래로 가속 (px/s²)"
                 }
               }
             }
@@ -1144,7 +1163,7 @@
                     "jump"
                   ],
                   "additionalProperties": false,
-                  "description": "{tag, speed, jump, accel?, decel?, airControl?=0.65, coyoteTicks?=6, bufferTicks?=6, jumpCut?} 좌우 이동(accel 있으면 가감속, decel 기본 accel)과 점프. 코요테 타임·점프 버퍼 내장, jumpCut(0~1) 이면 일찍 떼면 낮게 점프. 'jump' 이벤트"
+                  "description": "{tag:component, speed, jump, accel?, decel?, airControl?=0.65, coyoteTicks?=6, bufferTicks?=6, jumpCut?} 좌우 이동(accel 있으면 가감속, decel 기본 accel)과 점프. 코요테 타임·점프 버퍼 내장, jumpCut(0~1) 이면 일찍 떼면 낮게 점프. 'jump' 이벤트"
                 }
               }
             }
@@ -1182,7 +1201,7 @@
                     "tag"
                   ],
                   "additionalProperties": false,
-                  "description": "{tag, hazardEvent?:event, fallEvent?:event, landEvent?:event} solid 타일과 충돌하며 이동, data.onGround 갱신. hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, 세게 착지하면 landEvent. 이 태그는 move 에서 exceptTag 로 빼야 함"
+                  "description": "{tag:component, hazardEvent?:event, fallEvent?:event, landEvent?:event} solid 타일과 충돌하며 이동, onGround 갱신. hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, 세게 착지하면 landEvent. 이 태그는 move 에서 exceptTag 로 빼야 함"
                 }
               }
             }
@@ -1260,7 +1279,7 @@
                     "idle"
                   ],
                   "additionalProperties": false,
-                  "description": "{tag, idle:picture, run?:picture, jump?:picture, fall?:picture, minSpeed?=1} 움직임에 따라 sprite 를 애니메이션/스프라이트 이름으로 바꿈, data.facing 갱신(좌우 반전). 이동 시스템 뒤에 둔다"
+                  "description": "{tag:component, idle:picture, run?:picture, jump?:picture, fall?:picture, minSpeed?=1} 움직임에 따라 sprite 를 애니메이션/스프라이트 이름으로 바꿈, facing 갱신(좌우 반전). 이동 시스템 뒤에 둔다"
                 }
               }
             }
@@ -1378,7 +1397,7 @@
                     "speed"
                   ],
                   "additionalProperties": false,
-                  "description": "{tag, speed, action?, deadZone?=4} 포인터(마우스/터치) 쪽으로 speed 로 이동. action 이 있으면 누르는 동안만. game.json 에 pointer: true 필요"
+                  "description": "{tag:component, speed, action?, deadZone?=4} 포인터(마우스/터치) 쪽으로 speed 로 이동. action 이 있으면 누르는 동안만. game.json 에 pointer: true 필요"
                 }
               }
             }
@@ -1414,7 +1433,7 @@
                     "speed"
                   ],
                   "additionalProperties": false,
-                  "description": "{tag, speed, turnAtLedge?=true} 좌우 순찰. 벽이나 (바닥 위일 때) 낭떠러지에서 돌아섬. data.facing 사용. gravity/moveAndCollide 앞에 둔다"
+                  "description": "{tag:component, speed, turnAtLedge?=true} 좌우 순찰. 벽이나 (바닥 위일 때) 낭떠러지에서 돌아섬. facing 사용. gravity/moveAndCollide 앞에 둔다"
                 }
               }
             }
@@ -1462,7 +1481,7 @@
                     "bounce"
                   ],
                   "additionalProperties": false,
-                  "description": "{a:tag, b:tag, stompEvent:event, hitEvent:event, bounce, skipIf?} a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf 는 a 무적 키"
+                  "description": "{a:component, b:component, stompEvent:event, hitEvent:event, bounce, skipIf?:numberField} a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf: a 의 컴포넌트.필드 > 0 이면 hitEvent 없음 (무적)"
                 }
               }
             }
@@ -1486,7 +1505,7 @@
                     "tag": {
                       "type": "string"
                     },
-                    "key": {
+                    "field": {
                       "type": "string"
                     },
                     "destroyAtZero": {
@@ -1498,10 +1517,10 @@
                   },
                   "required": [
                     "tag",
-                    "key"
+                    "field"
                   ],
                   "additionalProperties": false,
-                  "description": "{tag, key, destroyAtZero?, event?} 매 틱 data[key] 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거"
+                  "description": "{tag:component, field:numberField, destroyAtZero?, event?} 매 틱 field(컴포넌트.필드) 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거"
                 }
               }
             }
@@ -1715,7 +1734,7 @@
             "properties": {
               "follow": {
                 "type": "string",
-                "description": "따라갈 엔티티 태그"
+                "description": "따라갈 엔티티의 컴포넌트 이름"
               },
               "lookahead": {
                 "type": "number",
@@ -1846,7 +1865,7 @@
                           "speed"
                         ],
                         "additionalProperties": false,
-                        "description": "{tag, speed} 액션 left/right/up/down 으로 tag 엔티티 속도 설정"
+                        "description": "{tag:component, speed} 액션 left/right/up/down 으로 tag 엔티티 속도 설정"
                       }
                     }
                   }
@@ -1876,7 +1895,7 @@
                         },
                         "required": [],
                         "additionalProperties": false,
-                        "description": "{tag?, exceptTag?:tag} 엔티티 pos += vel*dt (타일 충돌 없음)"
+                        "description": "{tag?:component, exceptTag?:component} 엔티티 pos += vel*dt (타일 충돌 없음)"
                       }
                     }
                   }
@@ -1905,7 +1924,7 @@
                           "tag"
                         ],
                         "additionalProperties": false,
-                        "description": "{tag} tag 엔티티를 월드 안에 가둠"
+                        "description": "{tag:component} tag 컴포넌트 엔티티를 월드 안에 가둠"
                       }
                     }
                   }
@@ -1940,7 +1959,7 @@
                           "tag"
                         ],
                         "additionalProperties": false,
-                        "description": "{tag, margin?=32, event?} 월드 밖으로 나간 엔티티 제거 (+이벤트)"
+                        "description": "{tag:component, margin?=32, event?} 월드 밖으로 나간 엔티티 제거 (+이벤트)"
                       }
                     }
                   }
@@ -2044,7 +2063,7 @@
                           "event"
                         ],
                         "additionalProperties": false,
-                        "description": "{a:tag, b:tag, event, skipIf?} 태그 a·b 겹치면 event(a.id, b.id). skipIf: a.data[키] > 0 이면 무시 (무적 시간)"
+                        "description": "{a:component, b:component, event, skipIf?:numberField} 컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). skipIf: a 의 컴포넌트.필드 > 0 이면 무시 (무적 시간)"
                       }
                     }
                   }
@@ -2225,7 +2244,7 @@
                                   "type": "object",
                                   "properties": {
                                     "op": {
-                                      "const": "setData"
+                                      "const": "setField"
                                     },
                                     "target": {
                                       "enum": [
@@ -2233,7 +2252,7 @@
                                         "b"
                                       ]
                                     },
-                                    "key": {
+                                    "field": {
                                       "type": "string"
                                     },
                                     "value": {
@@ -2247,7 +2266,7 @@
                                   "required": [
                                     "op",
                                     "target",
-                                    "key",
+                                    "field",
                                     "value"
                                   ],
                                   "additionalProperties": false
@@ -2442,7 +2461,7 @@
                                   "type": "object",
                                   "properties": {
                                     "op": {
-                                      "const": "setData"
+                                      "const": "setField"
                                     },
                                     "target": {
                                       "enum": [
@@ -2450,7 +2469,7 @@
                                         "b"
                                       ]
                                     },
-                                    "key": {
+                                    "field": {
                                       "type": "string"
                                     },
                                     "value": {
@@ -2464,7 +2483,7 @@
                                   "required": [
                                     "op",
                                     "target",
-                                    "key",
+                                    "field",
                                     "value"
                                   ],
                                   "additionalProperties": false
@@ -2514,7 +2533,7 @@
                           "lte"
                         ],
                         "additionalProperties": false,
-                        "description": "{var, lte, unlessTag?:tag} vars[var] <= lte 이면 패배. unlessTag 엔티티가 남아 있으면 기다림 (사망 연출)"
+                        "description": "{var, lte, unlessTag?:component} vars[var] <= lte 이면 패배. unlessTag 엔티티가 남아 있으면 기다림 (사망 연출)"
                       }
                     }
                   }
@@ -2550,7 +2569,7 @@
                           "g"
                         ],
                         "additionalProperties": false,
-                        "description": "{tag, g, maxFall?} 아래로 가속 (px/s²)"
+                        "description": "{tag:component, g, maxFall?} 아래로 가속 (px/s²)"
                       }
                     }
                   }
@@ -2605,7 +2624,7 @@
                           "jump"
                         ],
                         "additionalProperties": false,
-                        "description": "{tag, speed, jump, accel?, decel?, airControl?=0.65, coyoteTicks?=6, bufferTicks?=6, jumpCut?} 좌우 이동(accel 있으면 가감속, decel 기본 accel)과 점프. 코요테 타임·점프 버퍼 내장, jumpCut(0~1) 이면 일찍 떼면 낮게 점프. 'jump' 이벤트"
+                        "description": "{tag:component, speed, jump, accel?, decel?, airControl?=0.65, coyoteTicks?=6, bufferTicks?=6, jumpCut?} 좌우 이동(accel 있으면 가감속, decel 기본 accel)과 점프. 코요테 타임·점프 버퍼 내장, jumpCut(0~1) 이면 일찍 떼면 낮게 점프. 'jump' 이벤트"
                       }
                     }
                   }
@@ -2643,7 +2662,7 @@
                           "tag"
                         ],
                         "additionalProperties": false,
-                        "description": "{tag, hazardEvent?:event, fallEvent?:event, landEvent?:event} solid 타일과 충돌하며 이동, data.onGround 갱신. hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, 세게 착지하면 landEvent. 이 태그는 move 에서 exceptTag 로 빼야 함"
+                        "description": "{tag:component, hazardEvent?:event, fallEvent?:event, landEvent?:event} solid 타일과 충돌하며 이동, onGround 갱신. hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, 세게 착지하면 landEvent. 이 태그는 move 에서 exceptTag 로 빼야 함"
                       }
                     }
                   }
@@ -2721,7 +2740,7 @@
                           "idle"
                         ],
                         "additionalProperties": false,
-                        "description": "{tag, idle:picture, run?:picture, jump?:picture, fall?:picture, minSpeed?=1} 움직임에 따라 sprite 를 애니메이션/스프라이트 이름으로 바꿈, data.facing 갱신(좌우 반전). 이동 시스템 뒤에 둔다"
+                        "description": "{tag:component, idle:picture, run?:picture, jump?:picture, fall?:picture, minSpeed?=1} 움직임에 따라 sprite 를 애니메이션/스프라이트 이름으로 바꿈, facing 갱신(좌우 반전). 이동 시스템 뒤에 둔다"
                       }
                     }
                   }
@@ -2839,7 +2858,7 @@
                           "speed"
                         ],
                         "additionalProperties": false,
-                        "description": "{tag, speed, action?, deadZone?=4} 포인터(마우스/터치) 쪽으로 speed 로 이동. action 이 있으면 누르는 동안만. game.json 에 pointer: true 필요"
+                        "description": "{tag:component, speed, action?, deadZone?=4} 포인터(마우스/터치) 쪽으로 speed 로 이동. action 이 있으면 누르는 동안만. game.json 에 pointer: true 필요"
                       }
                     }
                   }
@@ -2875,7 +2894,7 @@
                           "speed"
                         ],
                         "additionalProperties": false,
-                        "description": "{tag, speed, turnAtLedge?=true} 좌우 순찰. 벽이나 (바닥 위일 때) 낭떠러지에서 돌아섬. data.facing 사용. gravity/moveAndCollide 앞에 둔다"
+                        "description": "{tag:component, speed, turnAtLedge?=true} 좌우 순찰. 벽이나 (바닥 위일 때) 낭떠러지에서 돌아섬. facing 사용. gravity/moveAndCollide 앞에 둔다"
                       }
                     }
                   }
@@ -2923,7 +2942,7 @@
                           "bounce"
                         ],
                         "additionalProperties": false,
-                        "description": "{a:tag, b:tag, stompEvent:event, hitEvent:event, bounce, skipIf?} a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf 는 a 무적 키"
+                        "description": "{a:component, b:component, stompEvent:event, hitEvent:event, bounce, skipIf?:numberField} a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf: a 의 컴포넌트.필드 > 0 이면 hitEvent 없음 (무적)"
                       }
                     }
                   }
@@ -2947,7 +2966,7 @@
                           "tag": {
                             "type": "string"
                           },
-                          "key": {
+                          "field": {
                             "type": "string"
                           },
                           "destroyAtZero": {
@@ -2959,10 +2978,10 @@
                         },
                         "required": [
                           "tag",
-                          "key"
+                          "field"
                         ],
                         "additionalProperties": false,
-                        "description": "{tag, key, destroyAtZero?, event?} 매 틱 data[key] 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거"
+                        "description": "{tag:component, field:numberField, destroyAtZero?, event?} 매 틱 field(컴포넌트.필드) 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거"
                       }
                     }
                   }

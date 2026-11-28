@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runHeadless } from "../../src/engine/headless.ts";
 import { gameContract } from "../../src/engine/contract.ts";
+import { has } from "../../src/engine/components.ts";
 import * as game from "./index.ts";
 
 const { bots, def, systems } = game;
@@ -36,6 +37,6 @@ test("포인터: 클릭으로 끌면 우주선이 따라간다", () => {
   // 타이틀에서 시작 → 플레이 씬에서 화면 왼쪽 위를 누르고 있음
   const inputs = [...Array(25).fill(["start"]), ...Array(60).fill(["steer", "@60,300"])];
   const r = runHeadless(def, systems, { seed: 1, maxTicks: inputs.length, inputs });
-  const p = r.final.entities.find((e) => e.tags.includes("player"))!;
+  const p = r.final.entities.find((e) => has(e, "player"))!;
   assert.ok(p.pos.x < 120 && p.pos.y < 380, `위치 ${p.pos.x},${p.pos.y}`);
 });

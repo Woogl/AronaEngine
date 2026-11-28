@@ -1,4 +1,5 @@
 import { sceneDef } from "./world.ts";
+import { has } from "./components.ts";
 import type { BackdropDef, Entity, GameDef, HudItem, SpriteDef, State, Vec } from "./types.ts";
 
 const spriteCache = new WeakMap<SpriteDef, HTMLCanvasElement>();
@@ -27,7 +28,7 @@ export function currentSprite(def: GameDef, e: Entity, tick: number): SpriteDef 
   if (!e.sprite) return undefined;
   const an = def.animations?.[e.sprite];
   if (!an) return def.sprites?.[e.sprite];
-  const f = Math.floor(((tick - Number(e.data.animStart ?? 0)) * an.fps) / def.tickRate);
+  const f = Math.floor(((tick - (e.animStart ?? 0)) * an.fps) / def.tickRate);
   const n = an.frames.length;
   const i = an.loop === false ? Math.min(f, n - 1) : ((f % n) + n) % n;
   return def.sprites?.[an.frames[i]];
@@ -39,10 +40,10 @@ export function viewSize(def: GameDef) {
 
 /** 카메라 좌상단 월드 좌표(목표값). follow 대상 중심 + lookahead, 월드 경계로 클램프. def 는 씬이 적용된 정의, view 는 화면 크기 */
 export function cameraOffset(def: GameDef, s: State, view = viewSize(def)): Vec {
-  const t = def.camera && s.entities.find((e) => e.tags.includes(def.camera!.follow));
+  const t = def.camera && s.entities.find((e) => has(e, def.camera!.follow));
   if (!t) return { x: 0, y: 0 };
   const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n));
-  const look = (def.camera!.lookahead ?? 0) * Number(t.data.facing ?? 0);
+  const look = (def.camera!.lookahead ?? 0) * (t.facing ?? 0);
   return {
     x: clamp(t.pos.x + look - view.width / 2, def.world.width - view.width),
     y: clamp(t.pos.y - view.height / 2, def.world.height - view.height),
@@ -166,14 +167,14 @@ export function render(
   }
 
   for (const e of s.entities) {
-    if (Number(e.data.blink ?? 0) > 0 && Math.floor(s.tick / 4) % 2 === 0) continue; // 무적 시간 깜빡임
+    if (Number(e.components.blink?.ticks ?? 0) > 0 && Math.floor(s.tick / 4) % 2 === 0) continue; // 무적 시간 깜빡임
     const sp = currentSprite(def, e, s.tick);
     let x = e.pos.x - e.size.x / 2, y = e.pos.y - e.size.y / 2;
     if (sp) {
       const d = e.drawSize ?? e.size; // 가로 가운데, 발(아래) 맞춤
       x = e.pos.x - d.x / 2;
       y = e.pos.y + e.size.y / 2 - d.y;
-      const flip = e.data.facing !== undefined ? Number(e.data.facing) < 0 : e.vel.x < 0;
+      const flip = e.facing !== undefined ? e.facing < 0 : e.vel.x < 0;
       if (flip) {
         ctx.save();
         ctx.translate(Math.round(x + d.x), Math.round(y));

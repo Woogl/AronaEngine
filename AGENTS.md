@@ -7,7 +7,7 @@
 ## 핵심 원칙
 1. **게임 정의는 `games/<id>/game.json` 이 단일 진실 원천(SSOT)이다.** 수치·프리팹·시스템 순서·HUD는 전부 여기. TS 코드에 매직 넘버를 두지 않는다.
 2. **시뮬레이션은 결정론적이다.** `Math.random`, `Date`, `performance` 금지 (테스트가 막는다). 난수는 `ctx.rng`, 시간은 `ctx.dt`/`state.tick`.
-3. **상태(State)는 JSON 직렬화 가능해야 한다.** 함수·클래스 인스턴스·Map/Set 금지. 엔티티 커스텀 값은 `entity.data`, 전역 값은 `state.vars`.
+3. **상태(State)는 JSON 직렬화 가능해야 한다.** 함수·클래스 인스턴스·Map/Set 금지. 엔티티 값은 타입 있는 컴포넌트(`entity.components`), 전역 값은 `state.vars`.
 4. **빌트인 시스템으로 먼저 표현하고**, 불가능할 때만 `games/<id>/systems.ts` 에 게임 전용 시스템을 추가한다. 여러 게임에 쓸 만하면 `src/engine/systems.ts` 로 올리고 `npm run schema` 로 카탈로그를 다시 만든다.
 5. **시뮬레이션과 렌더링을 분리한다.** 렌더러는 State 를 읽기만 하고, 시뮬레이션 코드는 Canvas/DOM 을 모른다. 지금은 2D(Canvas2D)만 지원하지만 나중에 3D 렌더러를 같은 코어 위에 추가할 예정이다.
 6. **"재밌다/밸런스 맞다"는 봇 수치로 말한다.** 밸런스 변경 시 `npm run sim` 결과(승률·생존시간)를 전후로 보고한다.
@@ -53,19 +53,20 @@ games/<id>/
 4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이 공통 계약) 한 줄과 게임별 계약(이겨야 하는 조건, 져야 하는 조건) 작성.
 
 ## game.json 2D 기능 요약
+- 컴포넌트: `components: { "health": { "hp": 3 }, "player": {} }` 로 선언 (값 = 기본값, 그 타입이 필드 타입, `{}` 는 태그). 프리팹은 `"components": { "player": {}, "health": { "hp": 5 } }` 처럼 붙이고 일부 필드만 덮어쓴다. 시스템의 `tag`·`a`·`b` 파라미터는 컴포넌트 이름, 필드는 `"health.hp"` 처럼 쓴다 (`countdown.field`, `skipIf`, Op `setField`). 선언 안 된 컴포넌트·필드, 타입이 틀린 값은 검증기가 거부한다. 빌트인 컴포넌트(선언 불필요)는 `schema/systems.md` 참고. 엔티티 고정 필드: `pos vel size shape color sprite drawSize facing onGround animStart`. 게임 코드에서는 `ctx.query(이름)`, `ctx.ensure(e, 이름)`, `has(e, 이름)`.
 - 스키마: 필드 한눈에 보기는 `schema/game.schema.md`(자동 생성 요약). 각 game.json 첫 줄 `"$schema"` 로 에디터 자동완성. 타입(`types.ts`)을 바꾸면 `src/engine/schema.ts` 도 고치고 `npm run schema`.
 - 입력: `actions` 하나로 키보드와 모바일 터치 패드가 함께 만들어진다 (left/right/up/down 은 방향 패드, 나머지는 버튼). `?touch=1` 로 데스크톱에서도 강제 표시.
 - `sprites`: 문자 픽셀아트. `pixels` 의 각 문자는 `palette` 색, `.` 은 투명. 프리팹/타일의 `sprite` 로 참조하며 엔티티 `size` 로 확대된다. 왼쪽으로 움직이면 자동 좌우 반전.
 - `tilemap`: `rows` 문자열 그리드 + `legend`. 타일 속성 `solid`, `hazard`, `sprite`/`color`. `prefab` 이 있는 문자는 시작 시 그 칸에 엔티티를 스폰하는 마커(코인, 플레이어 시작점 등). 타일맵 크기 = world 크기.
-- `view` + `camera.follow`: 화면이 월드보다 작으면 태그 엔티티를 따라 스크롤.
+- `view` + `camera.follow`: 화면이 월드보다 작으면 그 컴포넌트를 가진 엔티티를 따라 스크롤.
 - `sounds` + `sfx`: 이벤트 타입 → 신스 효과음. 브라우저에서만 재생되고 시뮬레이션·해시에 영향 없음.
-- 물리: `gravity` → `platformerControl` → `moveAndCollide` 순서. 타일 충돌이 필요한 태그는 `move` 대신 `moveAndCollide` 로 움직인다.
-- `animations`: `{ frames: [스프라이트...], fps, loop? }`. 엔티티 `sprite` 에 스프라이트 대신 애니메이션 이름을 넣으면 재생된다. `animate` 시스템이 움직임(idle/run/jump/fall)에 따라 자동으로 바꾸고 `data.facing` 으로 좌우 반전. 프레임은 `state.tick` 으로 정해지므로 결정론적.
+- 물리: `gravity` → `platformerControl` → `moveAndCollide` 순서. 타일 충돌이 필요한 엔티티는 `move` 대신 `moveAndCollide` 로 움직인다.
+- `animations`: `{ frames: [스프라이트...], fps, loop? }`. 엔티티 `sprite` 에 스프라이트 대신 애니메이션 이름을 넣으면 재생된다. `animate` 시스템이 움직임(idle/run/jump/fall)에 따라 자동으로 바꾸고 엔티티 `facing`(-1|1) 으로 좌우 반전. 프레임은 `state.tick` 으로 정해지므로 결정론적.
 - `scenes` + `startScene`: 씬은 `world/tilemap/initial/systems/hud/camera/bgm` 을 덮어쓰고, 들어갈 때 엔티티를 새로 만들고 `vars` 를 덮어쓴다(나머지 vars 는 이어짐). 전환: `gotoOnAction`(타이틀/메뉴), `gotoAfter`(스플래시), Op `goto`, 씬의 `onWin`/`onLose`. 전환 시 `scene` 이벤트 발생. 봇은 `state.scene` 을 보고 시작 버튼을 누른다.
 - `particles` + `fx`: 이벤트 타입 → 파티클 버스트. 이벤트는 a 엔티티 위치(`x,y`)를 갖는다. 브라우저 전용, 시뮬레이션·해시와 무관.
 - `music` + `bgm`(게임/씬별): 음표 문자열 `"C4 E4 G4 - _"` (`-` 쉼표, `_` 늘임) 다성 루프. 브라우저 전용.
 - `save.vars`: 브라우저 localStorage 에 저장되어 다음 판 시작값이 된다(최고 기록 등, Op `max` 와 함께). 시뮬레이션은 `createState(def, seed, saved)` 로 받고 리플레이에 `saved` 가 기록된다.
-- 연출(렌더 전용): `backdrop`(게임/씬별 하늘 그라데이션 `sky`, 시차 스크롤 `layers`, 흐르는 `stars`), `shake`(이벤트 → 화면 흔들림 px), `camera.lookahead`, 프리팹 `drawSize`(충돌 박스보다 큰 그림, 발 기준 정렬), HUD `icon`·`repeat`(하트 목숨), 엔티티 `data.blink > 0` 이면 깜빡임. 카메라는 브라우저에서 부드럽게 따라간다.
+- 연출(렌더 전용): `backdrop`(게임/씬별 하늘 그라데이션 `sky`, 시차 스크롤 `layers`, 흐르는 `stars`), `shake`(이벤트 → 화면 흔들림 px), `camera.lookahead`, 프리팹 `drawSize`(충돌 박스보다 큰 그림, 발 기준 정렬), HUD `icon`·`repeat`(하트 목숨), 빌트인 컴포넌트 `blink.ticks > 0` 이면 깜빡임. 카메라는 브라우저에서 부드럽게 따라간다.
 - 플랫포머 조작감: `platformerControl` 의 `accel/decel/jumpCut` 과 내장 코요테 타임·점프 버퍼. 적은 `patrol` + `stomp`(밟기/피격), 무적은 `collide.skipIf` + `countdown`, 사망 연출은 유령 프리팹 + `loseWhen.unlessTag` + Op `restart`. 샘플 `games/platformer` 가 전부 사용한다.
 - 결과 화면: 씬에 `result: "won"|"lost"` 를 주면 헤드리스/봇/sim 은 그 씬에서 판을 끝내고 그 값을 status 로 보고한다 (게임오버·클리어 화면을 씬으로 만들 때).
 - 아트 품질: 스프라이트는 16x16 이상, 외곽선(어두운 색) + 2~3단 명암, 타일 32px 에 2배. 배경은 단색 대신 backdrop. 새 게임은 스크린샷으로 확인한다.

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { runHeadless } from "./headless.ts";
 import { builtinSystems } from "./systems.ts";
 import { createState, step } from "./world.ts";
+import { has } from "./components.ts";
 import type { GameDef, State } from "./types.ts";
 
 // 5x4 타일(32px) 바닥 한 줄짜리 월드
@@ -14,9 +15,10 @@ const world = (rows: string[], extra: Partial<GameDef> = {}): GameDef => ({
   world: { width: rows[0].length * 32, height: rows.length * 32, background: "#000" },
   actions: { left: { keys: [] }, right: { keys: [] }, jump: { keys: [] } },
   vars: { lives: 3 },
+  components: { hero: {}, enemy: {} },
   prefabs: {
-    hero: { tags: ["hero"], size: { x: 20, y: 28 } },
-    slime: { tags: ["enemy"], size: { x: 26, y: 20 }, data: { facing: 1 } },
+    hero: { components: { hero: {} }, size: { x: 20, y: 28 } },
+    slime: { components: { enemy: {} }, size: { x: 26, y: 20 }, facing: 1 },
   },
   initial: [],
   tilemap: { tileSize: 32, legend: { "#": { solid: true }, P: { prefab: "hero" }, e: { prefab: "slime" } }, rows },
@@ -27,7 +29,7 @@ const run = (def: GameDef, inputs: string[][], s: State = createState(def, 1)) =
   for (const i of inputs) s = step(def, builtinSystems, s, i);
   return s;
 };
-const hero = (s: State) => s.entities.find((e) => e.tags.includes("hero"))!;
+const hero = (s: State) => s.entities.find((e) => has(e, "hero"))!;
 const physics = (p: Record<string, unknown> = {}) => [
   { use: "platformerControl", with: { tag: "hero", speed: 200, jump: 600, ...p } },
   { use: "gravity", with: { tag: "hero", g: 1500 } },
@@ -38,21 +40,21 @@ const idle = (n: number) => Array(n).fill([]);
 test("점프: 누르고 있으면 한 번만 뛴다 (매 틱 재점프 없음)", () => {
   const def = world([".....", ".....", "..P..", "#####"], { systems: physics() });
   let s = run(def, idle(5));
-  assert.equal(hero(s).data.onGround, true);
+  assert.equal(hero(s).onGround, true);
   let jumps = 0;
   for (let t = 0; t < 120; t++) {
     s = run(def, [["jump"]], s);
     jumps += s.events.filter((e) => e.type === "jump").length;
   }
   assert.equal(jumps, 1, "120틱 동안 계속 눌러도 착지 후 다시 뛰지 않음");
-  assert.equal(hero(s).data.onGround, true);
+  assert.equal(hero(s).onGround, true);
 });
 
 test("코요테 타임: 발판을 벗어난 직후에도 점프할 수 있다", () => {
   const def = world(["......", "......", "P.....", "#....."], { systems: physics({ coyoteTicks: 6 }) });
   let s = run(def, idle(5));
   // 오른쪽으로 걸어서 발판 끝을 벗어남
-  while (hero(s).data.onGround) s = run(def, [["right"]], s);
+  while (hero(s).onGround) s = run(def, [["right"]], s);
   s = run(def, [["right"], ["right", "jump"]], s);
   assert.ok(hero(s).vel.y < -500, `점프 안 됨 vel.y=${hero(s).vel.y}`);
 });
@@ -66,7 +68,7 @@ test("점프 버퍼: 착지 직전에 누른 점프가 착지 순간 실행된�
   let t = 0;
   while (hero(s).pos.y < 4 * 32 - 14 - 8 && t++ < 200) s = run(def, [[]], s);
   s = run(def, [["jump"], [], [], [], []], s);
-  assert.ok(hero(s).vel.y < 0 || !hero(s).data.onGround, "버퍼된 점프가 실행되어야 함");
+  assert.ok(hero(s).vel.y < 0 || !hero(s).onGround, "버퍼된 점프가 실행되어야 함");
 });
 
 test("가변 점프: 일찍 떼면 낮게 뛴다", () => {
@@ -103,8 +105,8 @@ test("밟기: 위에서 떨어지면 stomp, 옆에서 닿으면 hurt", () => {
   const make = (hx: number, hy: number, vy: number) => {
     const s = createState(def, 1);
     s.entities.push(
-      { id: 90, prefab: "hero", tags: ["hero"], pos: { x: hx, y: hy }, vel: { x: 0, y: vy }, size: { x: 20, y: 28 }, shape: "rect", color: "#fff", data: {} },
-      { id: 91, prefab: "slime", tags: ["enemy"], pos: { x: 80, y: 50 }, vel: { x: 0, y: 0 }, size: { x: 26, y: 20 }, shape: "rect", color: "#fff", data: {} },
+      { id: 90, prefab: "hero", components: { hero: {} }, pos: { x: hx, y: hy }, vel: { x: 0, y: vy }, size: { x: 20, y: 28 }, shape: "rect", color: "#fff" },
+      { id: 91, prefab: "slime", components: { enemy: {} }, pos: { x: 80, y: 50 }, vel: { x: 0, y: 0 }, size: { x: 26, y: 20 }, shape: "rect", color: "#fff" },
     );
     return step(def, builtinSystems, s, []);
   };
@@ -118,9 +120,9 @@ test("무적: collide skipIf 와 countdown", () => {
   const def = world([".....", "....."], {
     initial: [{ prefab: "hero", pos: { x: 40, y: 40 } }, { prefab: "slime", pos: { x: 40, y: 40 } }],
     systems: [
-      { use: "collide", with: { a: "hero", b: "enemy", event: "hit", skipIf: "blink" } },
-      { use: "onEvent", with: { event: "hit", do: [{ op: "addVar", var: "lives", value: -1 }, { op: "setData", target: "a", key: "blink", value: 3 }] } },
-      { use: "countdown", with: { tag: "hero", key: "blink" } },
+      { use: "collide", with: { a: "hero", b: "enemy", event: "hit", skipIf: "blink.ticks" } },
+      { use: "onEvent", with: { event: "hit", do: [{ op: "addVar", var: "lives", value: -1 }, { op: "setField", target: "a", field: "blink.ticks", value: 3 }] } },
+      { use: "countdown", with: { tag: "hero", field: "blink.ticks" } },
     ],
   });
   const s = run(def, idle(8));

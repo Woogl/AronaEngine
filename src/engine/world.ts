@@ -1,5 +1,6 @@
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
+import { makeComponent } from "./components.ts";
 import { withDefaults } from "./params.ts";
 import type { Ctx, Entity, GameDef, State, Status, System, SystemRef, SystemRegistry, Vec } from "./types.ts";
 
@@ -51,13 +52,13 @@ function enterScene(def: GameDef, state: State, scene: string) {
   for (const init of [...d.initial, ...tileSpawns(d)]) spawnInto(d, state, init.prefab, { pos: { ...init.pos } });
 }
 
-function spawnInto(def: GameDef, state: State, prefab: string, overrides: Partial<Entity> = {}): Entity {
+function spawnInto(def: GameDef, state: State, prefab: string, overrides: Partial<Pick<Entity, "pos" | "vel" | "facing">> = {}): Entity {
   const p = def.prefabs[prefab];
   if (!p) throw new Error(`Unknown prefab "${prefab}"`);
   const e: Entity = {
     id: state.nextId++,
     prefab,
-    tags: [...(p.tags ?? [])],
+    components: Object.fromEntries(Object.entries(p.components ?? {}).map(([k, v]) => [k, makeComponent(def, k, v)])),
     pos: { x: 0, y: 0, ...p.pos },
     vel: { x: 0, y: 0, ...p.vel },
     size: { x: 16, y: 16, ...p.size },
@@ -65,7 +66,7 @@ function spawnInto(def: GameDef, state: State, prefab: string, overrides: Partia
     color: p.color ?? "#fff",
     ...(p.sprite ? { sprite: p.sprite } : {}),
     ...(p.drawSize ? { drawSize: { ...p.drawSize } } : {}),
-    data: { ...p.data },
+    ...(p.facing !== undefined ? { facing: p.facing } : {}),
     ...structuredClone(overrides),
   };
   state.entities.push(e);
@@ -113,7 +114,8 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       const src = a !== undefined ? get(a) : undefined;
       state.events.push(src ? { tick: state.tick, type, a, b, x: Math.round(src.pos.x), y: Math.round(src.pos.y) } : { tick: state.tick, type, a, b });
     },
-    byTag: (tag) => state.entities.filter((e) => e.tags.includes(tag) && !dead.has(e.id)),
+    query: (c) => state.entities.filter((e) => Object.hasOwn(e.components, c) && !dead.has(e.id)),
+    ensure: (e, c) => (Object.hasOwn(e.components, c) ? e.components[c] : (e.components[c] = makeComponent(def, c))),
     get,
     goto: (scene) => void (next ??= scene),
   };

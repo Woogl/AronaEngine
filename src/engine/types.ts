@@ -4,10 +4,14 @@ import type { SystemDef } from "./params.ts";
 export type Vec = { x: number; y: number };
 export type Scalar = number | string | boolean;
 
+/** 컴포넌트 하나의 값. 필드 이름 → 값. 필드와 타입은 game.json components (또는 빌트인 컴포넌트) 가 정한다 */
+export type Component = Record<string, Scalar>;
+
 export interface Entity {
   id: number;
   prefab: string;
-  tags: string[];
+  /** 컴포넌트 이름 → 값. 필드 없는 컴포넌트({})는 태그 역할 (시스템의 tag 파라미터로 고른다) */
+  components: Record<string, Component>;
   pos: Vec;
   vel: Vec; // 초당 픽셀
   size: Vec; // rect: w/h, circle: x = 지름
@@ -16,7 +20,25 @@ export interface Entity {
   sprite?: string; // def.sprites 또는 def.animations 의 이름. 있으면 shape/color 대신 그림을 size 크기로 그린다
   /** 그림 크기 (없으면 size). 충돌 박스(size)보다 크게 그릴 때. 가로 가운데·아래쪽 맞춤 */
   drawSize?: Vec;
-  data: Record<string, Scalar>; // 엔진 예약 키: onGround, facing(-1|1), animStart(애니메이션 시작 틱), blink(>0 이면 깜빡임), coyote/jumpBuf/jumpHeld
+  /** 바라보는 방향 -1|1. 없으면 렌더러가 vel.x 로 좌우 반전을 정한다 (animate·patrol 이 갱신) */
+  facing?: number;
+  /** moveAndCollide 가 갱신. 바닥에 서 있으면 true */
+  onGround?: boolean;
+  /** 현재 애니메이션 시작 틱 (animate 가 갱신) */
+  animStart?: number;
+}
+
+/** 프리팹: 엔티티 기본값. components 의 각 값은 컴포넌트 기본값을 덮어쓴다 */
+export interface PrefabDef {
+  components?: Record<string, Component>;
+  pos?: Vec;
+  vel?: Vec;
+  size?: Vec;
+  shape?: "rect" | "circle";
+  color?: string;
+  sprite?: string;
+  drawSize?: Vec;
+  facing?: number;
 }
 
 export type Status = "playing" | "won" | "lost";
@@ -134,13 +156,15 @@ export interface GameDef {
   world: { width: number; height: number; background: string };
   actions: Record<string, ActionDef>; // 액션 이름 → 키보드/게임패드/마우스
   vars: Record<string, number>;
-  prefabs: Record<string, Partial<Omit<Entity, "id" | "prefab">>>;
+  /** 게임 전용 컴포넌트 선언: 이름 → { 필드: 기본값 }. 값의 타입이 필드 타입이다. {} 는 태그 */
+  components?: Record<string, Component>;
+  prefabs: Record<string, PrefabDef>;
   initial: { prefab: string; pos: Vec }[];
   systems: SystemRef[]; // 매 틱 이 순서대로 실행
   hud?: HudItem[];
   /** 캔버스(화면) 크기. 없으면 world 크기. world 보다 작으면 camera 로 스크롤 */
   view?: { width: number; height: number };
-  /** follow 태그를 가진 첫 엔티티를 따라감. lookahead: 바라보는 쪽(data.facing)으로 px 만큼 앞을 보여줌 */
+  /** follow 컴포넌트를 가진 첫 엔티티를 따라감. lookahead: 바라보는 쪽(facing)으로 px 만큼 앞을 보여줌 */
   camera?: { follow: string; lookahead?: number };
   sprites?: Record<string, SpriteDef>;
   tilemap?: TilemapDef;
@@ -207,10 +231,13 @@ export interface Ctx {
   pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 에서 파싱)
   rng: Rng;
   dt: number;
-  spawn(prefab: string, overrides?: Partial<Entity>): Entity;
+  spawn(prefab: string, overrides?: Partial<Pick<Entity, "pos" | "vel" | "facing">>): Entity;
   destroy(id: number): void;
   emit(type: string, a?: number, b?: number): void;
-  byTag(tag: string): Entity[];
+  /** 이 컴포넌트를 가진 (살아 있는) 엔티티들 */
+  query(component: string): Entity[];
+  /** 엔티티의 컴포넌트. 없으면 기본값으로 붙여서 돌려준다 */
+  ensure(e: Entity, component: string): Component;
   get(id: number): Entity | undefined;
   goto(scene: string): void; // 이번 틱이 끝나면 씬 전환
 }

@@ -302,11 +302,14 @@
     "rock_spin": {"frames":["rock0","rock1","rock2","rock3"],"fps":4},
     "gem_shine": {"frames":["gem1","gem1","gem2"],"fps":6}
   },
+  "components": {
+    "player": {}, "demo": {}, "gem": {}, "heart": {}, "hazard": {}
+  },
   "prefabs": {
-    "player": {"tags":["player"],"shape":"rect","size":{"x":22,"y":24},"drawSize":{"x":40,"y":40},"sprite":"ship_fly"},
-    "ship_demo": {"tags":["demo"],"size":{"x":22,"y":24},"drawSize":{"x":64,"y":64},"sprite":"ship_fly"},
+    "player": {"components":{"player":{},"blink":{}},"shape":"rect","size":{"x":22,"y":24},"drawSize":{"x":40,"y":40},"sprite":"ship_fly"},
+    "ship_demo": {"components":{"demo":{}},"size":{"x":22,"y":24},"drawSize":{"x":64,"y":64},"sprite":"ship_fly"},
     "gem": {
-      "tags": ["gem"],
+      "components": {"gem": {}},
       "shape": "circle",
       "size": {"x":18,"y":18},
       "drawSize": {"x":24,"y":24},
@@ -314,7 +317,7 @@
       "vel": {"x":0,"y":120}
     },
     "heart": {
-      "tags": ["heart"],
+      "components": {"heart": {}},
       "shape": "circle",
       "size": {"x":20,"y":20},
       "drawSize": {"x":28,"y":28},
@@ -322,14 +325,14 @@
       "vel": {"x":0,"y":90}
     },
     "rock": {
-      "tags": ["hazard"],
+      "components": {"hazard": {}},
       "shape": "circle",
       "size": {"x":26,"y":26},
       "drawSize": {"x":32,"y":32},
       "sprite": "rock_spin"
     },
     "rock_big": {
-      "tags": ["hazard"],
+      "components": {"hazard": {}},
       "shape": "circle",
       "size": {"x":40,"y":40},
       "drawSize": {"x":48,"y":48},
@@ -360,7 +363,7 @@
     {"use":"despawnOutside","with":{"tag":"hazard","margin":64}},
     {"use":"despawnOutside","with":{"tag":"gem"}},
     {"use":"despawnOutside","with":{"tag":"heart"}},
-    {"use":"collide","with":{"a":"player","b":"hazard","event":"hit","skipIf":"blink"}},
+    {"use":"collide","with":{"a":"player","b":"hazard","event":"hit","skipIf":"blink.ticks"}},
     {"use":"collide","with":{"a":"player","b":"gem","event":"pickup"}},
     {"use":"collide","with":{"a":"player","b":"heart","event":"heal"}},
     {
@@ -370,7 +373,7 @@
         "do": [
           {"op":"destroy","target":"b"},
           {"op":"addVar","var":"lives","value":-1},
-          {"op":"setData","target":"a","key":"blink","value":90}
+          {"op":"setField","target":"a","field":"blink.ticks","value":90}
         ]
       }
     },
@@ -382,7 +385,7 @@
       "use": "onEvent",
       "with": {"event":"heal","do":[{"op":"destroy","target":"b"},{"op":"addVar","var":"lives","value":1}]}
     },
-    {"use":"countdown","with":{"tag":"player","key":"blink"}},
+    {"use":"countdown","with":{"tag":"player","field":"blink.ticks"}},
     {"use":"everyTicks","with":{"every":30,"do":[{"op":"addVar","var":"score","value":1}]}},
     {"use":"everyTicks","with":{"every":1,"do":[{"op":"max","var":"best","from":"score"}]}},
     {"use":"loseWhen","with":{"var":"lives","lte":0}},
