@@ -44,7 +44,7 @@ const shoot = system(
     "방향: aimAt 엔티티 쪽, 아니면 aim(down·up·left·right·facing), upAction 을 누르면 위. 모양: count 발을 spread 도 부채꼴(360 이면 고리)로, turn 도씩 회전(나선, everyTicks 틱마다 한 단계), ±jitter 도 흔들림, gap 이면 나란히. " +
     "muzzle px 앞에서 나온다. 거르기: reach(aimAt 이 그 거리 안), onlyIf/skipIf(엔티티의 컴포넌트.필드 > 0 일 때만/아닐 때만), states 면 엔티티의 fsm.state 가 그중 하나일 때만 (보스 단계. 단계는 게임 코드가 ctx.setFsm 으로 바꾸고, 이름은 검증하지 않으니 오타면 쏘지 않는다). 쏘면 fireEvent",
   (ctx, p) => {
-    const tick = ctx.state.tick;
+    const tick = ctx.game.tick;
     if (p.action ? !ctx.input.has(p.action) : tick % p.everyTicks !== 0) return;
     const volley = Math.floor(tick / p.everyTicks);
     const target = p.aimAt ? firstPos(ctx, p.aimAt) : undefined;

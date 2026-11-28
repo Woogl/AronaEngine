@@ -27,12 +27,12 @@ const probe: SystemRegistry = {
   ...builtinSystems,
   spawnOne: system({ prefab: ref("prefab") }, "", (ctx, p) => {
     const id = ctx.spawn(p.prefab, { pos: { x: 50 } });
-    ctx.state.vars.n = entityCountOf(ctx.tables()); // 아직 테이블에 없음
-    ctx.state.vars.seen = ctx.alive(id) && ctx.get(id)?.pos.x === 50 ? 1 : 0; // 하지만 get/alive 로는 보임
+    ctx.game.vars.n = entityCountOf(ctx.tables()); // 아직 테이블에 없음
+    ctx.game.vars.seen = ctx.alive(id) && ctx.get(id)?.pos.x === 50 ? 1 : 0; // 하지만 get/alive 로는 보임
   }),
   destroyId: system({ id: num() }, "", (ctx, p) => {
     ctx.destroy(p.id);
-    ctx.state.vars.gone = ctx.get(p.id) === undefined ? 1 : 0;
+    ctx.game.vars.gone = ctx.get(p.id) === undefined ? 1 : 0;
   }),
   setHp: system({ id: num(), field: str() }, "", (ctx, p) => ctx.setField(p.id, p.field, 9)),
 };
