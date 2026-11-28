@@ -67,7 +67,7 @@ export const str = (description?: string) => prim<string>("string", "str", descr
 export const bool = (description?: string) => prim<boolean>("boolean", "bool", description);
 /** 다른 정의의 이름 (컴포넌트·"컴포넌트.필드"·프리팹·씬·액션·스프라이트/애니메이션·변수·이벤트). 없는 이름이면 validateDef 가 거부한다. */
 export const ref = (kind: RefKind, description?: string) => prim<string>("string", kind, description, (name, path, r) => void r.refs.push({ kind, name, path }));
-/** 이 시스템이 발생시키는 이벤트 이름 (destroyOn 등 반응 시스템이 받을 수 있게 된다) */
+/** 이 시스템이 발생시키는 이벤트 이름 (ref("event") 로 받는 시스템의 검증이 이 이름을 찾는다) */
 export const emits = (description?: string) => prim<string>("string", "event", description, (name, path, r) => void r.refs.push({ kind: "emits", name, path }));
 
 export function scalar(description?: string): Param<number | string | boolean> {

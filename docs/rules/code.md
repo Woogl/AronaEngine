@@ -16,7 +16,7 @@
 ## 시스템 작성 (타입 강제)
 - 시스템은 `system(shape, 설명, run)` 으로 만든다 (`engine/sim/params.ts`). shape 하나가 run 의 `p` 타입, game.json `with` 검증, 카탈로그 문서, JSON Schema 를 모두 만든다. 문서를 따로 적지 않는다.
 - 파라미터: `num() str() bool() scalar() oneOf([...]) arr(p) pair(p) either(a, b) obj({...}) opt(p, 기본값?)`. 다른 정의의 이름은 `ref("tag"|"prefab"|"scene"|"action"|"picture"|"var"|"event")` (없는 이름이면 실행 전에 거부), 시스템이 내는 이벤트는 `emits()`.
-- 게임 규칙의 조건·계산은 TypeScript 시스템으로 쓴다. game.json 은 순수 데이터다: 명령 목록(Op)·조건문·수식 언어를 두지 않는다 (2026-11-28 결정). 흔한 반응(이벤트 때 삭제·변수 더하기·필드 쓰기·생성·씬 전환·결과)은 평범한 파라미터의 빌트인 시스템(`destroyOn`·`addVarOn`·`setFieldOn`·`spawnOn`·`gotoOn`·`setStatusOn`·`addVarEvery`·`keepMax`)을 한 줄에 하나씩 적고, 그 밖은 게임 전용 TS 시스템으로 쓴다.
+- 게임 규칙의 조건·계산은 TypeScript 시스템으로 쓴다. game.json 은 순수 데이터다: 명령 목록(Op)·조건문·수식 언어를 두지 않는다 (2026-11-28 결정). 게임 규칙(이벤트에 대한 반응: 삭제·점수·목숨·필드 쓰기·생성·씬 전환·승패)은 간단해도 전부 `games/<id>/systems.ts` 의 TS 시스템으로 쓴다 (2026-11-28 결정, 반응용 빌트인은 두지 않는다). 수치·프리팹 이름은 그 시스템의 `with` 파라미터나 `vars` 로 빼서 game.json 에서 고친다. 빌트인은 메커니즘(이동·충돌·물리·스폰·애니메이션·씬 전환 장치)만.
 - 클래스 상속(`class X extends Y`) 금지 (`npm run lint`): 컴포넌트는 순수 데이터, 시스템은 함수. 데이터 기본값 공유는 프리팹 `extends` (최대 2단계, 덤프의 `prefabs` 에 풀린 최종 값).
 - `any` 금지 (`npm run lint`, CI). 억제 주석(`@ts-…`·`eslint-disable` 등)도 금지. 모르는 값은 `unknown` 으로 받고 좁힌다.
 - 빌트인 시스템 파라미터는 전부 `schema/systems.md` (자동 생성, 커밋 안 함. 없으면 `npm run schema`).

@@ -35,7 +35,6 @@ export function benchDef(n: number): GameDef {
       { use: "move" },
       { use: "collide", with: { a: "player", b: "bullet", event: "hit" } },
       { use: "collide", with: { a: "enemy", b: "bullet", event: "hit" } },
-      { use: "addVarOn", with: { event: "hit", var: "hits", value: 1 } },
     ],
   };
 }

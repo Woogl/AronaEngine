@@ -66,12 +66,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       need(scalarType(v), `components.${name}.${f}: 기본값은 number|string|boolean`);
     }
   }
-  // setFieldOn 으로 런타임에 붙는 컴포넌트도 "쓰이는" 것으로 본다
   const usedComponents = new Set<string>();
-  for (const sys of [...(def.systems ?? []), ...Object.values(def.scenes ?? {}).flatMap((sc) => sc.systems ?? [])]) {
-    const field = sys.use === "setFieldOn" ? sys.with?.field : undefined;
-    if (typeof field === "string") usedComponents.add(splitField(field)[0]);
-  }
   for (const [name, p] of Object.entries(def.prefabs ?? {})) {
     if (p.sprite) need(isPicture(p.sprite), `prefabs.${name}.sprite: 없는 스프라이트/애니메이션 "${p.sprite}"`);
     for (const [c, values] of Object.entries(p.components ?? {})) {
@@ -211,10 +206,6 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
           if (ref.kind === "prefab") scenePrefabs.add(ref.name);
           nd(known[ref.kind][0](ref.name), `${ref.path}: ${known[ref.kind][1]} "${ref.name}"`);
         }
-      }
-      if (s.use === "setFieldOn" && typeof s.with?.field === "string") {
-        const t = fieldType(s.with.field);
-        if (t) nd(typeof s.with.value === t, `systems[${n}].with.value: ${s.with.field} 는 ${t} (실제 ${JSON.stringify(s.with.value)})`);
       }
       if (s.use === "followPointer") nd(def.pointer, `systems[${n}]: followPointer 는 game.json 에 "pointer": true 필요`);
     });
