@@ -228,7 +228,8 @@ export interface ModuleInfo {
 
 /** schema/systems.md 내용 (npm run schema 가 쓴다. 손으로 고치지 않는다) */
 export function systemsMarkdown(modules: ModuleInfo[]): string {
-  const line = ([k, v]: [string, SystemRegistry[string]]) => `- **${k}** \`${systemDoc({ ...v, doc: "" }).trim()}\` ${v.doc}`;
+  const own = (v: SystemRegistry[string]) => Object.entries(v.components ?? {}).map(([c, d]) => ` (전용 컴포넌트 ${c}${JSON.stringify(d.fields)}: ${d.doc})`).join("");
+  const line = ([k, v]: [string, SystemRegistry[string]]) => `- **${k}** \`${systemDoc({ ...v, doc: "" }).trim()}\` ${v.doc}${own(v)}`;
   const lines = Object.entries(builtinSystems).map(line);
   const mods = modules.flatMap((m) => [`### ${m.name} (\`modules/${m.name}\`) ${m.doc}`, ...Object.entries(m.systems).map(line)]);
   return [

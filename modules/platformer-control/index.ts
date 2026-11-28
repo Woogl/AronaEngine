@@ -1,8 +1,10 @@
 // 기능 모듈 platformerControl: 플랫포머 캐릭터를 방향 액션과 jump 액션으로 조종한다.
-import { BUILTIN_COMPONENTS } from "../../engine/sim/components.ts";
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { emits, num, opt, ref, system } from "../../engine/sim/params.ts";
-import type { SystemRegistry } from "../../engine/sim/types.ts";
+import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
+
+/** 이 모듈 전용 컴포넌트: 코요테 타임·점프 버퍼·지난 틱 버튼 (조립이 이 시스템을 쓰는 게임에 넣는다) */
+const JUMPER: ComponentDecl = { fields: { coyote: 0, jumpBuf: 0, held: false }, doc: "platformerControl 내부 상태 (자동으로 붙음)" };
 
 const platformerControl = system(
   {
@@ -23,10 +25,10 @@ const platformerControl = system(
     const held = i.has("jump");
     const dir = (i.has("right") ? 1 : 0) - (i.has("left") ? 1 : 0);
     const target = dir * p.speed;
-    const init = BUILTIN_COMPONENTS.jumper.fields;
+    const init = JUMPER.fields;
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
-      // 내부 상태는 빌트인 컴포넌트 jumper. 없으면 기본값으로 계산하고 붙인다
+      // 내부 상태는 전용 컴포넌트 jumper. 없으면 기본값으로 계산하고 붙인다
       const coyoteCol = numCol(t, "jumper.coyote");
       const bufCol = numCol(t, "jumper.jumpBuf");
       const heldCol = t.cols["jumper.held"] as boolean[] | undefined;
@@ -59,6 +61,7 @@ const platformerControl = system(
       }
     }
   },
+  { components: { jumper: JUMPER } },
 );
 
 export const systems: SystemRegistry = { platformerControl };

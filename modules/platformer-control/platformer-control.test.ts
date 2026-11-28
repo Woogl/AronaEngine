@@ -1,10 +1,11 @@
 // platformerControl 모듈 테스트: 한 번만 점프, 코요테 타임, 점프 버퍼, 가변 점프
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { has } from "../../engine/sim/components.ts";
+import { has, withSystemComponents } from "../../engine/sim/components.ts";
 import { entities } from "../../engine/sim/ecs.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import type { GameDef, State } from "../../engine/sim/types.ts";
+import { validateDef } from "../../engine/sim/validate.ts";
 import { createState, step } from "../../engine/sim/world.ts";
 import { systems as mod } from "./index.ts";
 
@@ -29,7 +30,9 @@ const world = (rows: string[], extra: Partial<GameDef> = {}): GameDef => ({
   ...extra,
 });
 const systems = { ...builtinSystems, ...mod };
-const run = (def: GameDef, inputs: string[][], s: State = createState(def, 1)) => {
+const run = (raw: GameDef, inputs: string[][], s?: State) => {
+  const def = withSystemComponents(raw, systems).def; // 조립처럼 jumper 를 넣는다
+  s ??= createState(def, 1);
   for (const i of inputs) s = step(def, systems, s, i);
   return s;
 };
@@ -87,4 +90,14 @@ test("가변 점프: 일찍 떼면 낮게 뛴다", () => {
     return top;
   };
   assert.ok(peak(4) > peak(40) + 30, `짧게 ${peak(4)} vs 길게 ${peak(40)}`);
+});
+
+test("전용 컴포넌트 jumper: 조립(withSystemComponents)이 넣고, 없거나 게임이 직접 선언하면 거부한다", () => {
+  const raw = world([".....", "..P..", "#####"], { systems: physics() });
+  assert.match(validateDef(raw, systems).join("\n"), /platformerControl 의 전용 컴포넌트 components\.jumper 가 없거나 다르다/);
+  const { def, errors } = withSystemComponents(raw, systems);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(def.components?.jumper, { coyote: 0, jumpBuf: 0, held: false });
+  assert.deepEqual(validateDef(def, systems), []);
+  assert.match(withSystemComponents(def, systems).errors.join("\n"), /components\.jumper: 시스템 platformerControl 의 전용 컴포넌트다/);
 });

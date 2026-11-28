@@ -1,11 +1,10 @@
 // 컴포넌트: 엔티티에 붙는 타입 있는 데이터. game.json components 에 { 필드: 기본값 } 으로 선언하고,
 // 기본값의 타입(number|string|boolean)이 필드 타입이다. 필드 없는 {} 는 태그. 검증기가 이름·필드·타입을 실행 전에 확인한다.
-import type { Component, GameDef } from "./types.ts";
+import type { Component, ComponentDecl, GameDef, SystemRegistry } from "./types.ts";
 
 /** 엔진이 쓰는 컴포넌트 (선언 없이 쓸 수 있음, 게임이 같은 이름을 선언할 수 없음) */
-export const BUILTIN_COMPONENTS: Record<string, { fields: Component; doc: string }> = {
+export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
   blink: { fields: { ticks: 0 }, doc: "ticks > 0 동안 렌더러가 깜빡여 그림 (무적 시간). countdown 으로 줄인다" },
-  jumper: { fields: { coyote: 0, jumpBuf: 0, held: false }, doc: "platformerControl 내부 상태 (자동으로 붙음)" },
   parent: { fields: { id: 0, ox: 0, oy: 0, flip: true }, doc: "부모 엔티티 번호, 오프셋, flip(부모 facing 이 -1 이면 ox 반전·facing 따라감). 프리팹 children 이 붙이고 followParent 가 부모를 따라가게 한다" },
 };
 
@@ -33,3 +32,38 @@ export function fieldOf(components: Record<string, Component>, path: string) {
 
 /** 엔티티가 이 컴포넌트를 가졌는가 (봇·테스트용 헬퍼) */
 export const has = (e: { components: Record<string, Component> }, name: string) => Object.hasOwn(e.components, name);
+
+/** 정의가 쓰는 시스템 이름 (씬 포함). 조립은 검증 전에 부르므로 모양이 틀린 값은 건너뛴다 (검증기가 따로 거부한다) */
+export function usedSystems(def: GameDef): string[] {
+  const names = new Set<string>();
+  const scenes: unknown[] = typeof def.scenes === "object" && def.scenes !== null ? Object.values(def.scenes) : [];
+  const lists: unknown[] = [def.systems, ...scenes.map((sc) => (typeof sc === "object" && sc !== null ? (sc as { systems?: unknown }).systems : undefined))];
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const s of list as unknown[]) {
+      const use = typeof s === "object" && s !== null ? (s as { use?: unknown }).use : undefined;
+      if (typeof use === "string") names.add(use);
+    }
+  }
+  return [...names];
+}
+
+/** 쓰는 시스템의 전용 컴포넌트(system() 의 components)를 components 에 넣은 정의. 조립(npm run assemble)과 손으로 만든 정의(테스트)가 쓴다.
+ *  게임이 같은 이름을 선언했거나 두 시스템의 컴포넌트 이름이 겹치면 errors */
+export function withSystemComponents(def: GameDef, systems: SystemRegistry): { def: GameDef; errors: string[] } {
+  const components = { ...def.components };
+  const owner = new Map<string, string>();
+  const errors: string[] = [];
+  for (const use of usedSystems(def)) {
+    const decls = Object.hasOwn(systems, use) ? systems[use].components : undefined;
+    for (const [name, decl] of Object.entries(decls ?? {})) {
+      if (owner.has(name)) errors.push(`components.${name}: 시스템 ${owner.get(name)} 와 ${use} 의 전용 컴포넌트 이름이 겹친다`);
+      else if (Object.hasOwn(components, name)) errors.push(`components.${name}: 시스템 ${use} 의 전용 컴포넌트다 (게임에서 선언하지 않는다)`);
+      else {
+        owner.set(name, use);
+        components[name] = { ...decl.fields };
+      }
+    }
+  }
+  return { def: owner.size ? { ...def, components } : def, errors };
+}

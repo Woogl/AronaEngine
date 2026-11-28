@@ -7,6 +7,11 @@ export type Scalar = number | string | boolean;
 
 /** 컴포넌트 하나의 값. 필드 이름 → 값. 필드와 타입은 game.json components (또는 빌트인 컴포넌트) 가 정한다 */
 export type Component = Record<string, Scalar>;
+/** 컴포넌트 선언: 필드 기본값 + 한 줄 설명 (빌트인 컴포넌트와 시스템 전용 컴포넌트) */
+export interface ComponentDecl {
+  fields: Component;
+  doc: string;
+}
 
 export interface Entity {
   id: number;
