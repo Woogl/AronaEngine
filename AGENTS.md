@@ -7,7 +7,7 @@
 ## 핵심 원칙
 1. **게임 정의는 `games/<id>/game.json` 이 단일 진실 원천(SSOT)이다.** 수치·프리팹·시스템 순서·HUD는 전부 여기. TS 코드에 매직 넘버를 두지 않는다.
 2. **시뮬레이션은 결정론적이다.** `Math.random`, `Date`, `performance` 금지 (테스트가 막는다). 난수는 `ctx.rng`, 시간은 `ctx.dt`/`state.tick`.
-3. **상태(State)는 JSON 직렬화 가능해야 한다.** 함수·클래스 인스턴스·Map/Set 금지. 엔티티 값은 타입 있는 컴포넌트(`entity.components`), 전역 값은 `state.vars`.
+3. **상태(State)는 JSON 직렬화 가능해야 한다.** 함수·클래스 인스턴스·Map/Set 금지. 엔티티는 `state.ecs` (아키타입 테이블 + 열 배열), 전역 값은 `state.vars`.
 4. **빌트인 시스템으로 먼저 표현하고**, 불가능할 때만 `games/<id>/systems.ts` 에 게임 전용 시스템을 추가한다. 여러 게임에 쓸 만하면 `src/engine/systems.ts` 로 올리고 `npm run schema` 로 카탈로그를 다시 만든다.
 5. **시뮬레이션과 렌더링을 분리한다.** 렌더러는 State 를 읽기만 하고, 시뮬레이션 코드는 Canvas/DOM 을 모른다. 지금은 2D(Canvas2D)만 지원하지만 나중에 3D 렌더러를 같은 코어 위에 추가할 예정이다.
 6. **"재밌다/밸런스 맞다"는 봇 수치로 말한다.** 밸런스 변경 시 `npm run sim` 결과(승률·생존시간)를 전후로 보고한다.
@@ -53,7 +53,7 @@ games/<id>/
 4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이 공통 계약) 한 줄과 게임별 계약(이겨야 하는 조건, 져야 하는 조건) 작성.
 
 ## game.json 2D 기능 요약
-- 컴포넌트: `components: { "health": { "hp": 3 }, "player": {} }` 로 선언 (값 = 기본값, 그 타입이 필드 타입, `{}` 는 태그). 프리팹은 `"components": { "player": {}, "health": { "hp": 5 } }` 처럼 붙이고 일부 필드만 덮어쓴다. 시스템의 `tag`·`a`·`b` 파라미터는 컴포넌트 이름, 필드는 `"health.hp"` 처럼 쓴다 (`countdown.field`, `skipIf`, Op `setField`). 선언 안 된 컴포넌트·필드, 타입이 틀린 값은 검증기가 거부한다. 빌트인 컴포넌트(선언 불필요)는 `schema/systems.md` 참고. 엔티티 고정 필드: `pos vel size shape color sprite drawSize facing onGround animStart`. 게임 코드에서는 `ctx.query(이름)`, `ctx.ensure(e, 이름)`, `has(e, 이름)`.
+- 컴포넌트: `components: { "health": { "hp": 3 }, "player": {} }` 로 선언 (값 = 기본값, 그 타입이 필드 타입, `{}` 는 태그). 프리팹은 `"components": { "player": {}, "health": { "hp": 5 } }` 처럼 붙이고 일부 필드만 덮어쓴다. 시스템의 `tag`·`a`·`b` 파라미터는 컴포넌트 이름, 필드는 `"health.hp"` 처럼 쓴다 (`countdown.field`, `skipIf`, Op `setField`). 선언 안 된 컴포넌트·필드, 타입이 틀린 값은 검증기가 거부한다. 빌트인 컴포넌트(선언 불필요)는 `schema/systems.md` 참고. 엔티티 고정 필드: `pos vel size shape color sprite drawSize facing onGround animStart`. 엔티티 고정 필드는 저장소에서 코어 열 `x y vx vy w h shape color sprite dw dh facing onGround animStart prefab` 이다.
 - 스키마: 필드 한눈에 보기는 `schema/game.schema.md`(자동 생성 요약). 각 game.json 첫 줄 `"$schema"` 로 에디터 자동완성. 타입(`types.ts`)을 바꾸면 `src/engine/schema.ts` 도 고치고 `npm run schema`.
 - 입력: `actions` 하나로 키보드와 모바일 터치 패드가 함께 만들어진다 (left/right/up/down 은 방향 패드, 나머지는 버튼). `?touch=1` 로 데스크톱에서도 강제 표시.
 - `sprites`: 문자 픽셀아트. `pixels` 의 각 문자는 `palette` 색, `.` 은 투명. 프리팹/타일의 `sprite` 로 참조하며 엔티티 `size` 로 확대된다. 왼쪽으로 움직이면 자동 좌우 반전.
@@ -82,11 +82,17 @@ main 에 머지되면 `.github/workflows/pages.yml` 이 모든 게임을 GitHub 
 멀티플레이(락스텝/롤백)를 염두에 두고 있다. 그래서 입력은 반드시 액션 이름 배열로만 시뮬레이션에 들어가고, State 는 해시 가능해야 한다. 이 경계를 깨는 변경(시뮬레이션 안에서 DOM/시간/네트워크 직접 접근)은 금지.
 
 ## 브라우저 디버그 API (`window.__engine`)
-`pause() resume() reset(seed) step(n, actions) getState() hash() exportReplay() mute() music() particles() clearSave()`
+`pause() resume() reset(seed) step(n, actions) dump(id?) getState() hash() exportReplay() mute() music() particles() clearSave()`. 상태를 볼 때는 `dump()` (엔티티별 JSON), 헤드리스는 `npm run sim -- <game> --dump`.
 브라우저와 헤드리스는 같은 입력이면 같은 해시를 낸다 (검증됨).
 
 ## 빌트인 시스템 카탈로그
 `schema/systems.md` (자동 생성). 시스템 파라미터·Op 이 전부 여기 있다.
+
+## ECS 저장소 (정통 ECS)
+- 같은 컴포넌트 조합의 엔티티는 같은 테이블(아키타입)에, 필드마다 배열 하나(SoA). 코드는 `src/engine/ecs.ts`.
+- 시스템은 열을 행 번호로 순회한다: `for (const t of ctx.tables("enemy")) { const c = core(t); const hp = numCol(t, "health.hp"); for (let r = 0; r < t.ids.length; r++) ... }`. 엔티티 번호는 `t.ids[r]`. 테이블 안은 번호 순, 테이블끼리는 아키타입 생성 순이다. 순서가 결과를 바꾸면(충돌 쌍, "첫 번째" 대상) `ctx.rows(...)` 로 번호 순 `{ t, row }` 를 받는다. 같은 시스템에서 destroy 한 행은 아직 테이블에 있으니 필요하면 `ctx.alive(id)` 로 거른다.
+- 생성(`ctx.spawn` → 번호)·삭제(`ctx.destroy`)·컴포넌트 추가(`ctx.addComponent`, 없는 컴포넌트에 `ctx.setField`)는 명령 버퍼에 쌓였다가 시스템이 끝날 때 반영된다. 그 전에도 `ctx.get(id)`·`ctx.alive(id)` 는 최신 상태를 보여 준다. 순회 중에 테이블 구조가 바뀌지 않는다.
+- 엔티티 번호는 재사용하지 않는다. 테이블 안 순서는 생성 순서. 봇·테스트는 `entities(state)`, `entitiesWith(state, 이름)`, `has(e, 이름)` 로 읽는다 (읽기 전용 복사본).
 
 ## 시스템 작성 (타입 강제)
 - 시스템은 `system(shape, 설명, run)` 으로 만든다 (`src/engine/params.ts`). shape 하나가 run 의 `p` 타입, game.json `with` 검증, 카탈로그 문서, JSON Schema 를 모두 만든다. 문서를 따로 적지 않는다.

@@ -1,4 +1,5 @@
 // 엔진의 모든 데이터 타입. 상태(State)는 반드시 JSON 직렬화 가능해야 한다 (결정론/리플레이/해시의 기반).
+import type { EcsStore, Table } from "./ecs.ts";
 import type { SystemDef } from "./params.ts";
 
 export type Vec = { x: number; y: number };
@@ -61,7 +62,8 @@ export interface State {
   nextId: number;
   status: Status;
   vars: Record<string, number>;
-  entities: Entity[];
+  /** ECS 저장소 (아키타입 테이블 + 열 배열). 읽을 때는 ecs.ts 의 entities()/dumpState() */
+  ecs: EcsStore;
   events: GameEvent[]; // 이번 틱에 발생한 이벤트
 }
 
@@ -224,6 +226,13 @@ export interface Rng {
   range(min: number, max: number): number;
 }
 
+/** spawn 때 프리팹 값을 덮어쓸 수 있는 것 */
+export interface SpawnOverrides {
+  pos?: Partial<Vec>;
+  vel?: Partial<Vec>;
+  facing?: number;
+}
+
 export interface Ctx {
   def: GameDef;
   state: State;
@@ -231,14 +240,25 @@ export interface Ctx {
   pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 에서 파싱)
   rng: Rng;
   dt: number;
-  spawn(prefab: string, overrides?: Partial<Pick<Entity, "pos" | "vel" | "facing">>): Entity;
+  /** 프리팹 생성. 번호는 바로 정해지고, 테이블에는 이 시스템이 끝난 뒤 들어간다 */
+  spawn(prefab: string, overrides?: SpawnOverrides): number;
+  /** 삭제. 바로 get/alive 에서 사라지고, 테이블에서는 이 시스템이 끝난 뒤 빠진다 */
   destroy(id: number): void;
   emit(type: string, a?: number, b?: number): void;
-  /** 이 컴포넌트를 가진 (살아 있는) 엔티티들 */
-  query(component: string): Entity[];
-  /** 엔티티의 컴포넌트. 없으면 기본값으로 붙여서 돌려준다 */
-  ensure(e: Entity, component: string): Component;
+  /** 이 컴포넌트들을 모두 가진 테이블들. 시스템은 열(core(t).x, numCol(t, "health.hp"))을 행 번호로 순회한다.
+   *  테이블 안은 번호 순, 테이블끼리는 아키타입 생성 순. 같은 시스템에서 destroy 한 행도 아직 들어 있다 (ctx.alive 로 확인) */
+  tables(...components: string[]): Table[];
+  /** 같은 조건의 행들을 엔티티 번호(생성) 순서로. 순서가 결과를 바꾸는 시스템(충돌 쌍, 첫 번째 대상)에 쓴다 */
+  rows(...components: string[]): { t: Table; row: number }[];
+  /** 엔티티 위치 (살아 있을 때) */
+  locate(id: number): { t: Table; row: number } | undefined;
+  /** 읽기 쉬운 엔티티 복사본 (살아 있을 때). 고쳐도 저장소에 반영되지 않는다 */
   get(id: number): Entity | undefined;
+  alive(id: number): boolean;
+  /** "컴포넌트.필드" 에 값을 쓴다. 컴포넌트가 없으면 기본값으로 붙인다 (이 시스템이 끝난 뒤 반영) */
+  setField(id: number, path: string, value: Scalar): void;
+  /** 컴포넌트를 붙인다 (이미 있으면 값만 덮어씀). 테이블 이동은 이 시스템이 끝난 뒤 */
+  addComponent(id: number, component: string, values?: Component): void;
   goto(scene: string): void; // 이번 틱이 끝나면 씬 전환
 }
 

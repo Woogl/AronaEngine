@@ -1,5 +1,6 @@
 // 브라우저 런타임: 고정 타임스텝 루프 + 입력 + 오디오/파티클 + 저장 + window.__engine 디버그 API.
 // __engine 은 AI가 브라우저 자동화(Playwright/Chrome)로 게임을 조작·관찰하기 위한 공식 인터페이스다.
+import { dumpState } from "./ecs.ts";
 import { createAudio } from "./audio.ts";
 import { createFx } from "./fx.ts";
 import { createInput } from "./input.ts";
@@ -129,6 +130,11 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const api = {
     def,
     getState: () => structuredClone(state),
+    /** AI 디버깅용: 저장소(열 배열) 대신 엔티티별로 읽기 쉬운 JSON. id 를 주면 그 엔티티만 */
+    dump: (id?: number) => {
+      const d = dumpState(state);
+      return id === undefined ? d : d.entities.find((e) => e.id === id);
+    },
     hash: () => hashState(state),
     pause: () => void (paused = true),
     resume: () => void (paused = false),

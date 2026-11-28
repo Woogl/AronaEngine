@@ -1,7 +1,9 @@
 ﻿// 헤드리스 시뮬레이션 CLI. AI가 게임을 "플레이"하고 결과를 숫자로 읽는 도구.
-//   npm run sim -- <game> [--bot greedy] [--seeds 1-20] [--ticks 7200] [--replay file.json] [--trace]
+//   npm run sim -- <game> [--bot greedy] [--seeds 1-20] [--ticks 7200] [--replay file.json] [--trace] [--dump]
+//   --dump: 첫 시드의 마지막 상태를 엔티티별 JSON 으로 출력 (AI 디버깅용. 리플레이와 함께 쓰면 그 끝 상태)
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { dumpState } from "../src/engine/ecs.ts";
 import { runHeadless } from "../src/engine/headless.ts";
 import { validateDef } from "../src/engine/validate.ts";
 
@@ -13,6 +15,7 @@ const { positionals, values } = parseArgs({
     ticks: { type: "string", default: "7200" },
     replay: { type: "string" },
     trace: { type: "boolean", default: false },
+    dump: { type: "boolean", default: false },
   },
 });
 const name = positionals[0];
@@ -29,6 +32,7 @@ if (values.replay) {
   const rep = JSON.parse(readFileSync(values.replay, "utf8"));
   const r = runHeadless(game.def, game.systems, { seed: rep.seed, maxTicks: rep.inputs.length, inputs: rep.inputs, saved: rep.saved });
   console.log(JSON.stringify({ status: r.status, ticks: r.ticks, vars: r.vars, hash: r.hash }, null, 2));
+  if (values.dump) console.log(JSON.stringify(dumpState(r.final), null, 2));
   process.exit(0);
 }
 
@@ -40,6 +44,7 @@ for (let seed = lo; seed <= hi; seed++) {
   const r = runHeadless(game.def, game.systems, { seed, maxTicks, policy });
   rows.push({ seed, status: r.status, seconds: +(r.ticks / game.def.tickRate).toFixed(1), ...r.vars, hash: r.hash });
   if (values.trace) for (const e of r.events) console.log(`  [seed ${seed} t${e.tick}] ${e.type} a=${e.a ?? ""} b=${e.b ?? ""}`);
+  if (values.dump && seed === lo) console.log(JSON.stringify(dumpState(r.final), null, 2));
 }
 const visible = rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith("__"))));
 console.table(visible);

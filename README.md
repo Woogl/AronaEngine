@@ -19,6 +19,8 @@ npm run dev                        # 개발 서버 (자동 새로고침), 모바
 src/engine/
   types.ts         데이터 타입 (State 는 순수 JSON)
   world.ts         createState / step(순수 함수) / hashState / sceneDef(씬 적용)
+  ecs.ts           정통 ECS 저장소: 아키타입 테이블 + SoA 열, 읽기 쉬운 덤프(entities/dumpState)
+  components.ts    컴포넌트 선언·빌트인 컴포넌트
   tilemap.ts       타일 조회/충돌 헬퍼, 프리팹 마커 스폰
   contract.ts      모든 게임 공통 계약 테스트 (gameContract)
   audio.ts         WebAudio 효과음 + 배경음악 시퀀서 (브라우저 전용)

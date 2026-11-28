@@ -5,6 +5,7 @@ import { runHeadless } from "./headless.ts";
 import { builtinSystems } from "./systems.ts";
 import { createState, step } from "./world.ts";
 import { has } from "./components.ts";
+import { entities, insertEntity } from "./ecs.ts";
 import type { GameDef, State } from "./types.ts";
 
 // 5x4 타일(32px) 바닥 한 줄짜리 월드
@@ -29,7 +30,7 @@ const run = (def: GameDef, inputs: string[][], s: State = createState(def, 1)) =
   for (const i of inputs) s = step(def, builtinSystems, s, i);
   return s;
 };
-const hero = (s: State) => s.entities.find((e) => has(e, "hero"))!;
+const hero = (s: State) => entities(s).find((e) => has(e, "hero"))!;
 const physics = (p: Record<string, unknown> = {}) => [
   { use: "platformerControl", with: { tag: "hero", speed: 200, jump: 600, ...p } },
   { use: "gravity", with: { tag: "hero", g: 1500 } },
@@ -94,7 +95,7 @@ test("순찰: 벽과 낭떠러지에서 돌아선다", () => {
     ],
   });
   const s = run(def, idle(600));
-  const e = s.entities[0];
+  const e = entities(s)[0];
   assert.ok(e.pos.x > 32 && e.pos.x < 96, `낭떠러지(3번 칸)로 떨어지지 않음 x=${e.pos.x}`);
   assert.ok(e.pos.y < 64, "바닥 위에 있음");
 });
@@ -104,10 +105,8 @@ test("밟기: 위에서 떨어지면 stomp, 옆에서 닿으면 hurt", () => {
   const def = world([".....", "....."], { systems: sys });
   const make = (hx: number, hy: number, vy: number) => {
     const s = createState(def, 1);
-    s.entities.push(
-      { id: 90, prefab: "hero", components: { hero: {} }, pos: { x: hx, y: hy }, vel: { x: 0, y: vy }, size: { x: 20, y: 28 }, shape: "rect", color: "#fff" },
-      { id: 91, prefab: "slime", components: { enemy: {} }, pos: { x: 80, y: 50 }, vel: { x: 0, y: 0 }, size: { x: 26, y: 20 }, shape: "rect", color: "#fff" },
-    );
+    insertEntity(s, def, { id: 90, prefab: "hero", components: { hero: {} }, pos: { x: hx, y: hy }, vel: { x: 0, y: vy }, size: { x: 20, y: 28 }, shape: "rect", color: "#fff" });
+    insertEntity(s, def, { id: 91, prefab: "slime", components: { enemy: {} }, pos: { x: 80, y: 50 }, vel: { x: 0, y: 0 }, size: { x: 26, y: 20 }, shape: "rect", color: "#fff" });
     return step(def, builtinSystems, s, []);
   };
   const top = make(80, 50 - 10 - 14 + 4, 300);

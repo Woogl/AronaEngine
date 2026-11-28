@@ -1,0 +1,122 @@
+// ECS 저장소 계약: 명령 버퍼, 안정적 삭제, 아키타입 이동, 번호 비재사용, JSON 왕복.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { core, dumpState, entities, entityCount } from "./ecs.ts";
+import { num, ref, str, system } from "./params.ts";
+import { builtinSystems } from "./systems.ts";
+import { createState, hashState, step } from "./world.ts";
+import type { GameDef, SystemRegistry } from "./types.ts";
+
+const def = (systems: GameDef["systems"]): GameDef => ({
+  id: "t",
+  title: "t",
+  tickRate: 10,
+  world: { width: 100, height: 100, background: "#000" },
+  actions: {},
+  vars: { n: 0 },
+  components: { a: {}, hp: { v: 3 } },
+  prefabs: { a: { components: { a: {} } }, b: { components: { a: {}, hp: { v: 5 } } } },
+  initial: [1, 2, 3, 4].map((x) => ({ prefab: "a", pos: { x, y: 0 } })),
+  systems,
+});
+
+/** 테스트용 시스템: 지정한 일을 하고, 같은 시스템 안에서 본 것을 vars 에 기록 */
+const probe: SystemRegistry = {
+  ...builtinSystems,
+  spawnOne: system({ prefab: ref("prefab") }, "", (ctx, p) => {
+    const id = ctx.spawn(p.prefab, { pos: { x: 50 } });
+    ctx.state.vars.n = entityCountOf(ctx.tables()); // 아직 테이블에 없음
+    ctx.state.vars.seen = ctx.alive(id) && ctx.get(id)?.pos.x === 50 ? 1 : 0; // 하지만 get/alive 로는 보임
+  }),
+  destroyId: system({ id: num() }, "", (ctx, p) => {
+    ctx.destroy(p.id);
+    ctx.state.vars.gone = ctx.get(p.id) === undefined ? 1 : 0;
+  }),
+  setHp: system({ id: num(), field: str() }, "", (ctx, p) => ctx.setField(p.id, p.field, 9)),
+};
+const entityCountOf = (ts: { ids: number[] }[]) => ts.reduce((n, t) => n + t.ids.length, 0);
+
+test("ECS: 생성은 시스템이 끝난 뒤 테이블에 들어가고, 그 전에도 get/alive 로 보인다", () => {
+  const d = def([{ use: "spawnOne", with: { prefab: "b" } }]);
+  const s = step(d, probe, createState(d, 1), []);
+  assert.equal(s.vars.n, 4);
+  assert.equal(s.vars.seen, 1);
+  assert.equal(entityCount(s), 5);
+  assert.deepEqual(entities(s).at(-1)?.components, { a: {}, hp: { v: 5 } });
+});
+
+test("ECS: 삭제는 바로 get 에서 사라지고, 테이블의 나머지 순서는 유지된다", () => {
+  const d = def([{ use: "destroyId", with: { id: 2 } }]);
+  const s = step(d, probe, createState(d, 1), []);
+  assert.equal(s.vars.gone, 1);
+  const t = s.ecs.tables[0];
+  assert.deepEqual(t.ids, [1, 3, 4]);
+  assert.deepEqual(core(t).x, [1, 3, 4], "열도 같은 순서로 압축");
+});
+
+test("ECS: 없는 컴포넌트에 setField 하면 다른 아키타입으로 옮겨지고 번호·값은 유지된다", () => {
+  const d = def([{ use: "setHp", with: { id: 2, field: "hp.v" } }]);
+  const s = step(d, probe, createState(d, 1), []);
+  assert.deepEqual(
+    s.ecs.tables.map((t) => [t.key, t.ids]),
+    [["a", [1, 3, 4]], ["a+hp", [2]]],
+  );
+  const e = entities(s).find((x) => x.id === 2)!;
+  assert.equal(e.pos.x, 2);
+  assert.deepEqual(e.components, { a: {}, hp: { v: 9 } });
+  // 이미 있으면 같은 테이블에서 값만 바뀐다
+  const s2 = step(d, probe, s, []);
+  assert.equal(s2.ecs.tables.length, 2);
+});
+
+test("ECS: 다른 아키타입으로 옮겨져도 테이블 안은 번호 순이고, 충돌 쌍은 번호 순으로 처리된다", () => {
+  const d = def([{ use: "setHp", with: { id: 3, field: "hp.v" } }]);
+  let s = step(d, probe, createState(d, 1), []); // 3 → a+hp
+  s = step(def([{ use: "setHp", with: { id: 1, field: "hp.v" } }]), probe, s, []); // 1 → a+hp (3 보다 앞에)
+  assert.deepEqual(s.ecs.tables.find((t) => t.key === "a+hp")?.ids, [1, 3]);
+  // 모든 엔티티가 한 점에 겹치게 하고 collide: 이벤트 a/b 쌍이 번호 순서여야 한다
+  for (const t of s.ecs.tables) core(t).x.fill(0);
+  const c = def([{ use: "collide", with: { a: "a", b: "a", event: "hit" } }]);
+  const out = step(c, probe, s, []);
+  const pairs = out.events.map((e) => `${e.a}-${e.b}`);
+  assert.deepEqual(pairs.slice(0, 3), ["1-2", "1-3", "1-4"]);
+  assert.equal(pairs[3], "2-1");
+});
+
+test("ECS: setField 에 없는 필드를 주면 분명한 오류", () => {
+  const d = def([{ use: "setHp", with: { id: 1, field: "hp.nope" } }]);
+  assert.throws(() => step(d, probe, createState(d, 1), []), /없는 컴포넌트 필드 "hp\.nope"/);
+});
+
+test("ECS: 번호는 재사용하지 않고, 빈 아키타입은 버린다", () => {
+  const d = def([{ use: "destroyId", with: { id: 4 } }, { use: "spawnOne", with: { prefab: "b" } }]);
+  const s = step(d, probe, createState(d, 1), []);
+  assert.deepEqual(
+    entities(s).map((e) => e.id),
+    [1, 2, 3, 5],
+  );
+  const d2 = def([{ use: "destroyId", with: { id: 5 } }]);
+  const s2 = step(d2, probe, s, []);
+  assert.deepEqual(
+    s2.ecs.tables.map((t) => t.key),
+    ["a"],
+  );
+});
+
+test("ECS: State 는 JSON 왕복 후에도 같은 결과를 낸다 (저장·리플레이·멀티플레이 대비)", () => {
+  const d = def([{ use: "move" }, { use: "spawnOne", with: { prefab: "b" } }, { use: "setHp", with: { id: 1, field: "hp.v" } }]);
+  let a = createState(d, 7);
+  let b = JSON.parse(JSON.stringify(a));
+  for (let i = 0; i < 5; i++) {
+    a = step(d, probe, a, []);
+    b = JSON.parse(JSON.stringify(step(d, probe, b, [])));
+  }
+  assert.equal(hashState(a), hashState(b));
+});
+
+test("ECS: dumpState 는 엔티티별로 읽기 쉬운 JSON 과 아키타입 요약을 준다", () => {
+  const d = def([]);
+  const dump = dumpState(createState(d, 1));
+  assert.deepEqual(dump.archetypes, [{ components: ["a"], count: 4 }]);
+  assert.deepEqual(dump.entities[0], { id: 1, prefab: "a", components: { a: {} }, pos: { x: 1, y: 0 }, vel: { x: 0, y: 0 }, size: { x: 16, y: 16 }, shape: "rect", color: "#fff" });
+});

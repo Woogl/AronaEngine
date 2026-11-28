@@ -22,7 +22,7 @@ await page.addInitScript(() => {
 await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42");
 await page.waitForFunction(() => window.__engine);
 const wait = (ms) => page.waitForTimeout(ms);
-const player = () => page.evaluate(() => window.__engine.getState().entities.find((e) => "player" in e.components)?.pos);
+const player = () => page.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
 
 // 1) 실시간 입력 검사 (게임패드 → 액션). 시작 화면이 있으면 A 버튼으로 시작
 await page.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
@@ -65,7 +65,7 @@ const r = await page.evaluate(() => {
   e.step(8, ["right", "jump"]);
   const s = e.getState();
   const kept = s.vars;
-  return { tick: s.tick, scene: s.scene, status: s.status, vars: kept, entities: s.entities.length, particles: e.particles(), hash: e.hash() };
+  return { tick: s.tick, scene: s.scene, status: s.status, vars: kept, entities: e.dump().entities.length, particles: e.particles(), hash: e.hash() };
 });
 await page.screenshot({ path: `dist/${game}-smoke.png` });
 console.log(JSON.stringify({ ...r, checks, errors }));
