@@ -1,4 +1,4 @@
-// Tinpot Commando 전용 시스템: 게임 규칙(피해·처치·피격·아이템·승패). 조작·순찰·밟기·사격·탄막·피격·스폰은 기능 모듈, 수치는 game.json with.
+// Tinpot Commando 전용 시스템: 보스 단계와 게임 규칙(피해·처치·피격·아이템·승패). 조작·순찰·밟기·사격·탄막·피격·스폰은 기능 모듈, 수치는 game.json with.
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
@@ -10,6 +10,18 @@ import * as shoot from "../../modules/shoot/index.ts";
 import * as stomp from "../../modules/stomp/index.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V } from "./components.gen.ts";
+
+/** 보스 단계: tag 엔티티의 health.hp 가 phase3Hp 이하면 "phase3", phase2Hp 이하면 "phase2", 아니면 "phase1". 단계별 탄막은 shoot 의 modes */
+const bossPhase = system(
+  { tag: ref("component"), phase2Hp: num(), phase3Hp: num() },
+  "tag 엔티티의 health.hp 가 phase3Hp 이하면 mode=phase3, phase2Hp 이하면 phase2, 아니면 phase1 (rules 뒤에 둔다)",
+  (ctx, p) => {
+    for (const { t, row } of ctx.rows(p.tag)) {
+      const hp = numCol(t, F.health.hp);
+      if (hp) ctx.setMode(t.ids[row], hp[row] <= p.phase3Hp ? "phase3" : hp[row] <= p.phase2Hp ? "phase2" : "phase1");
+    }
+  },
+);
 
 /** 이번 틱의 type 이벤트마다 f (a, b) */
 function each(ctx: Ctx, type: string, f: (a: number | undefined, b: number | undefined) => void) {
@@ -91,4 +103,5 @@ export const systems: SystemRegistry = {
   ...shoot.systems,
   ...hurt.systems,
   rules,
+  bossPhase,
 };

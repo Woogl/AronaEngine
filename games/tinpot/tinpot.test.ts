@@ -23,6 +23,7 @@ test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (�
   const boss = def.prefabs.boss.components?.health?.hp;
   assert.equal(r.vars.bossDmg, boss, "보스 피해 = 보스 hp");
   assert.ok(r.events.filter((e) => e.type === "kill").length >= 10, "적을 쓰러뜨린다");
+  assert.equal(r.events.filter((e) => e.type === "mode").length, 2, "보스 단계가 phase2·phase3 로 바뀐다");
   for (const type of ["powerup", "heal", "fire"]) assert.ok(r.events.some((e) => e.type === type), `${type} 이벤트`);
   assert.equal(r.vars.best, r.vars.score, "최고 기록 갱신");
 });
