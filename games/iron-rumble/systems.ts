@@ -1,16 +1,6 @@
 // Iron Rumble 전용 시스템: 보스 단계와 게임 규칙(피해·처치와 사망 연출·피격·아이템·승패). 조작·순찰·밟기·사격·탄막·피격·스폰은 기능 모듈, 수치는 game.json with.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, ref, system } from "../../engine/sim/params.ts";
-import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as hurt from "../../modules/hurt/index.ts";
-import * as motionState from "../../modules/motion-state/index.ts";
-import * as patrol from "../../modules/patrol/index.ts";
-import * as phases from "../../modules/phases/index.ts";
-import * as inputMove from "../../modules/input-move/index.ts";
-import * as jump from "../../modules/jump/index.ts";
-import * as spawner from "../../modules/spawner/index.ts";
-import * as shoot from "../../modules/shoot/index.ts";
-import * as stomp from "../../modules/stomp/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
@@ -224,15 +214,6 @@ const pose = system(
 );
 
 export const systems: SystemRegistry = {
-  ...builtinSystems,
-  ...inputMove.systems, ...jump.systems,
-  ...motionState.systems,
-  ...patrol.systems,
-  ...stomp.systems,
-  ...spawner.systems,
-  ...phases.systems,
-  ...shoot.systems,
-  ...hurt.systems,
   rules,
   gunPhase,
   pose,

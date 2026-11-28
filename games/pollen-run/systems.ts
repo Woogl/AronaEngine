@@ -1,14 +1,8 @@
-// Pollen Run 시스템 목록: 빌트인 + 쓰는 기능 모듈 + 게임 규칙 (꽃가루 모으기·꿀 나르기·쏘임·승패).
-import { builtinSystems } from "../../engine/sim/systems.ts";
+// Pollen Run 전용 시스템: 게임 규칙 (꽃가루 모으기·꿀 나르기·쏘임·승패). 기능 모듈은 game.json 의 use 로 켠다.
 import { has } from "../../engine/sim/components.ts";
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { emits, num, ref, system } from "../../engine/sim/params.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
-import * as hurt from "../../modules/hurt/index.ts";
-import * as inputMove from "../../modules/input-move/index.ts";
-import * as motionState from "../../modules/motion-state/index.ts";
-import * as patrol from "../../modules/patrol/index.ts";
-import * as shoot from "../../modules/shoot/index.ts";
 import { F, V, vars } from "./components.gen.ts";
 
 /** 꽃에 닿으면 꽃가루를 하나 들고(최대 cap) 꽃은 시들어 regrowTicks 뒤에 다시 핀다 */
@@ -64,12 +58,6 @@ const judge = system({}, "honey >= goal 이면 won, lives <= 0 이면 lost", (ct
 });
 
 export const systems: SystemRegistry = {
-  ...builtinSystems,
-  ...inputMove.systems,
-  ...motionState.systems,
-  ...patrol.systems,
-  ...shoot.systems,
-  ...hurt.systems,
   sipNectar,
   rebloom,
   deliverHoney,

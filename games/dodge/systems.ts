@@ -1,11 +1,6 @@
 // Dodge 전용 시스템: 게임 규칙(피격·점수·목숨)과 보석 자석. 수치는 game.json 의 with 파라미터.
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { num, ref, system } from "../../engine/sim/params.ts";
-import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as spawner from "../../modules/spawner/index.ts";
-import * as inputMove from "../../modules/input-move/index.ts";
-import * as followPointer from "../../modules/follow-pointer/index.ts";
-import * as hurt from "../../modules/hurt/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
@@ -86,4 +81,4 @@ const survival = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...spawner.systems, ...inputMove.systems, ...followPointer.systems, ...hurt.systems, magnet, rules, survival, spin, pop };
+export const systems: SystemRegistry = { magnet, rules, survival, spin, pop };

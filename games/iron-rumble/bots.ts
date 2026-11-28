@@ -1,6 +1,6 @@
 // Iron Rumble 봇. idle 은 하한(가만히 있으면 진다), commando 는 계속 쏘며 오른쪽으로 달리고,
 // 몇 가지 움직임(가기·서기·물러서기 × 점프)을 앞으로 몇 틱 굴려 보아 적 탄·적에 안 닿는 쪽(밟기는 괜찮음)을 고른다.
-import * as stomp from "../../modules/stomp/index.ts";
+import { systems } from "./systems.gen.ts";
 import { entities } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
 import { has } from "../../engine/sim/components.ts";
@@ -20,7 +20,7 @@ function physics(def: GameDef) {
   const mine = (use: string) => def.systems.find((x) => x.use === use && targets(x.with?.tag))?.with ?? {};
   const grav = mine("gravity");
   const stompWith = def.systems.find((x) => x.use === "stomp")?.with ?? {};
-  const headMargin = Number(stompWith.headMargin ?? stomp.systems.stomp.shape.headMargin.default);
+  const headMargin = Number(stompWith.headMargin ?? systems.stomp.shape.headMargin.default);
   return { speed: Number(mine("inputMove").speed), jump: Number(mine("jump").jump), g: Number(grav.g), maxFall: Number(grav.maxFall), headMargin };
 }
 

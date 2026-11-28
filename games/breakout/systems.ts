@@ -2,8 +2,6 @@
 import { core } from "../../engine/sim/ecs.ts";
 import { fieldOf } from "../../engine/sim/components.ts";
 import { num, ref, system } from "../../engine/sim/params.ts";
-import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as inputMove from "../../modules/input-move/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
@@ -54,4 +52,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, rules };
+export const systems: SystemRegistry = { rules };

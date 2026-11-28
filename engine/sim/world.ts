@@ -343,9 +343,26 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   return state;
 }
 
-/** 상태 해시 (FNV-1a). 결정론 검증·리플레이 비교·버그 리포트에 사용. */
+/** 상태에서 처음 나오는 NaN·Infinity 의 경로 (없으면 undefined). JSON 은 이것을 null 로 바꿔 버리므로 상태에 있으면 안 된다 */
+function nonFinitePath(v: unknown, path: string): string | undefined {
+  if (typeof v === "number") return Number.isFinite(v) ? undefined : path;
+  if (typeof v !== "object" || v === null) return undefined;
+  for (const [k, x] of Object.entries(v)) {
+    const found = nonFinitePath(x, Array.isArray(v) ? `${path}[${k}]` : `${path}.${k}`);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** 상태 해시 (FNV-1a). 결정론 검증·리플레이 비교·버그 리포트에 사용.
+ *  상태에 NaN·Infinity 가 있으면 오류: 대개 없는 값을 읽어 계산한 것이다 (예: ctx.game.tickRate → ctx.def.tickRate). 해시가 조용히 null 로 넘어가지 않게 막는다 */
 export function hashState(state: State): string {
-  const s = JSON.stringify(state);
+  let bad = false;
+  const s = JSON.stringify(state, (_k, v: unknown) => {
+    if (typeof v === "number" && !Number.isFinite(v)) bad = true;
+    return v;
+  });
+  if (bad) throw new Error(`상태에 숫자가 아닌 값(NaN·Infinity)이 있다: ${nonFinitePath(state, "state")}. 없는 값을 읽어 계산했는지 본다 (npm run sim·node --test 는 타입을 검사하지 않으니 npm run typecheck)`);
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);

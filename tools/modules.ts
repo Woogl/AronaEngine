@@ -54,3 +54,26 @@ export async function moduleErrors(root = "."): Promise<string[]> {
   }
   return errs;
 }
+
+/** 게임 전용 시스템(games/<id>/systems.ts 의 systems) 이름이 빌트인·기능 모듈 시스템과 겹치지 않는가 (겹치면 systems.gen.ts 에서 조용히 덮어쓴다) */
+export async function gameSystemErrors(root = "."): Promise<string[]> {
+  const errs: string[] = [];
+  const games = join(root, "games");
+  if (!existsSync(games)) return errs;
+  const owner = new Map<string, string>(Object.keys(builtinSystems).map((k) => [k, "빌트인"]));
+  for (const m of await load(root)) for (const k of Object.keys(m.systems)) owner.set(k, `modules/${m.name}`);
+  for (const id of readdirSync(games).sort()) {
+    const entry = join(games, id, "systems.ts");
+    if (!existsSync(entry)) continue;
+    const mod = (await import(pathToFileURL(entry).href)) as { systems?: SystemRegistry };
+    if (!mod.systems) {
+      errs.push(`games/${id}/systems.ts: 게임 전용 시스템을 systems 로 export 한다 (빌트인·모듈은 넣지 않는다, assemble 이 systems.gen.ts 에서 합친다)`);
+      continue;
+    }
+    for (const k of Object.keys(mod.systems)) {
+      const prev = owner.get(k);
+      if (prev) errs.push(`games/${id}/systems.ts: 시스템 이름 "${k}" 가 ${prev} 와 겹친다 (빌트인·모듈은 game.json 의 use 만으로 켜진다. 게임 시스템이면 이름을 바꾼다)`);
+    }
+  }
+  return errs;
+}

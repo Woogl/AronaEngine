@@ -24,7 +24,7 @@ engine/            폴더가 곧 의존 층 (tools/deps.ts 가 검사)
                    validate · headless(봇·리플레이) · schema · music · thumbnail · draw(그리기 목록) + 테스트
   browser/         브라우저 전용: browser(루프·__engine) · renderer·render-webgpu·text-layer(WebGPU) · audio · fx · input · touch · inspector
   test/            contract(모든 게임 공통 계약 테스트)
-modules/           기능 모듈 (게임 행동 하나씩: 점프 조작·순찰·밟기·스폰 등, 게임이 import 해서 켠다): input-move · jump · follow-pointer · patrol · stomp · spawner · shoot · hurt
+modules/           기능 모듈 (게임 행동 하나씩: 점프 조작·순찰·밟기·스폰 등, game.json 의 use 로 켠다): input-move · jump · follow-pointer · patrol · stomp · spawner · shoot · hurt
 games/dodge/       탑다운 회피 (랜덤 스폰, 마우스 조종, 최고점 저장, 게임 전용 시스템 예시)
 games/platformer/  플랫포머 (타이틀+2스테이지 씬, 애니메이션, 파티클, 배경음악, 타일맵, 카메라. 규칙은 systems.ts)
 games/barrage/     탄막 슈팅 (네온 벡터 그림 + 블룸, 보스 탄막 패턴 4개(shoot 모듈), 화면에 탄 1,500발 넘게, 규칙은 systems.ts)

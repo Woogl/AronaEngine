@@ -2,12 +2,6 @@
 import { core } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
 import { num, opt, ref, system } from "../../engine/sim/params.ts";
-import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as inputMove from "../../modules/input-move/index.ts";
-import * as followPointer from "../../modules/follow-pointer/index.ts";
-import * as shoot from "../../modules/shoot/index.ts";
-import * as hurt from "../../modules/hurt/index.ts";
-import * as phases from "../../modules/phases/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, V, vars } from "./components.gen.ts";
 
@@ -47,4 +41,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...followPointer.systems, ...shoot.systems, ...hurt.systems, ...phases.systems, sway, rules };
+export const systems: SystemRegistry = { sway, rules };

@@ -147,3 +147,9 @@ test("ECS: 타입을 우회해 열 길이를 바꾼 시스템은 바로 오류�
   const d = def([{ use: "grow" }]);
   assert.throws(() => step(d, bad, createState(d, 1), []), /grow 가 테이블 a 의 열 x 길이를 직접 바꿨다/);
 });
+
+test("상태에 NaN·Infinity 가 있으면 해시가 경로와 함께 오류 (JSON 이 null 로 바꿔 조용히 넘어가지 않게)", () => {
+  const s = createState(def([]), 1);
+  s.vars.speed = Number.NaN;
+  assert.throws(() => hashState(s), /state\.vars\.speed/);
+});
