@@ -22,7 +22,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 3. 쇼케이스가 GitHub Pages 에 배포된다.
 
 ## 현재
-결정론적 `step(state, input)`(새 State 를 돌려준다), game.json + 항목 폴더 SSOT, 정통 ECS(아키타입 + 열 배열, 명령 버퍼), 타입 있는 컴포넌트와 생성 상수(`C`·`F`·`V`·`E`), 프리팹 상속·부모/자식, 공간 해시 충돌, WebGPU 렌더러, 헤드리스 봇 시뮬레이션, 리플레이·해시, 스프라이트(문자 픽셀아트·벡터 그림), 타일맵, 중력/점프, 카메라, 효과음·BGM(신스·음표 문자열), 키보드·터치·게임패드·마우스 입력, 애니메이션, 파티클, 화면 흔들림, 후처리(블룸·비네트 등), 패럴랙스 배경(`backdrop`), 씬, 저장, 인스펙터 1차, `npm run new`, CI, Pages 배포, 결정론 수학(엔진마다 다른 `Math` 함수·`**` 금지, 각도는 `cosSin`). 기능 모듈: `inputMove`·`followPointer`·`jump`·`patrol`·`stomp`·`spawner`·`hurt`·`shoot`. 게임 규칙은 각 게임의 `systems.ts`(TypeScript)에 있다.
+결정론적 `step(state, input)`(새 State 를 돌려준다), game.json + 항목 폴더 SSOT, 정통 ECS(아키타입 + 열 배열, 명령 버퍼), 타입 있는 컴포넌트와 생성 상수(`C`·`F`·`V`·`E`), 프리팹 상속·부모/자식, 공간 해시 충돌, WebGPU 렌더러, 헤드리스 봇 시뮬레이션, 리플레이·해시, 스프라이트(문자 픽셀아트·벡터 그림), 타일맵, 중력/점프, 카메라, 효과음·BGM(신스·음표 문자열), 키보드·터치·게임패드·마우스 입력, 애니메이션, 파티클, 화면 흔들림, 후처리(블룸·비네트 등), 패럴랙스 배경(`backdrop`), 씬, 저장, 인스펙터 1차, `npm run new`, CI, Pages 배포, 결정론 수학(엔진마다 다른 `Math` 함수·`**` 금지, 각도는 `cosSin`), 터널링 없는 이동·쓸어 보는 겹침·원/사각 정확 판정, 원웨이 타일, 레이캐스트(`raycast`), 겹침 진입/이탈 이벤트, Tiled 맵 가져오기, Node·Chromium·Firefox 해시 일치 CI. 기능 모듈: `inputMove`·`followPointer`·`jump`·`patrol`·`stomp`·`spawner`·`hurt`·`shoot`. 게임 규칙은 각 게임의 `systems.ts`(TypeScript)에 있다.
 샘플: `dodge`, `platformer`, `barrage`, `breakout`, `tinpot`. 바로 플레이: https://woogl.github.io/AronaEngine/
 
 ---
@@ -76,24 +76,20 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 - 새 AI 가 문서만 보고 새 게임을 만들 때, 이미 있는 엔진이나 모듈 기능을 다시 짜지 않는다. 다섯 번째 게임 실험으로 확인한다. (충족. 문서만 본 AI 가 탑다운 채집 게임 `pollen-run` 을 만들며 빌트인 7개·모듈 4개를 그대로 썼다. 다시 짠 것은 이벤트 종류로 거르는 헬퍼 하나뿐인데, platformer·tinpot 에 이어 세 번째였고 지금은 `ctx.events` 로 대신한다. `Ctx` 멤버 목록이 문서에 없어 엔진 소스를 엿본 점은 남은 문서 과제다)
 - 봇이 사람과 같은 Controller 경로(액션 배열 → `step`)로 조종한다. `gameContract` 의 리플레이 테스트가 기록된 입력으로 같은 해시를 확인한다. (충족)
 
-## M2. 물리와 충돌
+## M2. 물리와 충돌 (완료)
+**쇼케이스:** [platformer](https://woogl.github.io/AronaEngine/platformer.html) 5스테이지 (경사·움직이는 발판·원웨이 판자·체크포인트, 3스테이지는 Tiled 맵).
+
 **목표:** 액션 게임에 필요한 충돌을 믿을 수 있게 만든다.
 
 **방침:** 충돌 판정(겹침·타일·공간 해시)은 결정론과 AI 가 읽기 쉬운 코드를 위해 직접 만든다. 관절·래그돌·쌓기 같은 진짜 강체 물리가 필요해지면 직접 만들지 않고, 검증된 무료 라이브러리(예: Rapier, 결정론 모드)를 들여온다.
 
-**범위**
-- 스윕 충돌 (고속 물체가 벽을 뚫지 않음), 원/사각 정확 판정.
-- 원웨이 플랫폼, 움직이는 발판(올라탄 엔티티가 같이 이동), 경사면. 움직이는 발판(위에서만 밟히는 원웨이 엔티티)과 45° 경사 타일은 `moveAndCollide` 에 있다 (platformer 1스테이지). 남은 것: 원웨이 타일, 다른 각도의 경사.
-- 레이캐스트, 트리거 영역(겹침 진입/이탈 이벤트).
-- **Tiled 맵 가져오기:** Tiled 가 내보낸 JSON 맵(타일 층·오브젝트 층)을 game.json 타일맵·프리팹 마커로. 쇼케이스 스테이지를 텍스트로도, Tiled 로도 만들 수 있게. Tiled JSON 을 쓰는 맵은 그 파일이 원본이고, `npm run assemble` 이 타일맵으로 바꿔 `game.gen.json` 에 합친다 (같은 맵을 두 형식으로 두지 않는다). 지금 타일맵은 한 글자가 타일 하나라 타일 종류가 많은 맵은 legend 표기를 이때 넓힌다.
-- 멀티플레이 대비 결정론 점검 (완료): CI 의 `npm run thumbs` 가 모든 게임 봇 플레이를 Node·Chromium·Firefox 에서 돌려 해시가 같은지 확인한다 (JS 엔진 V8·SpiderMonkey. Safari(JavaScriptCore)는 아직). 어긋나면 고정소수점 도입 검토.
-- **결정론 수학 (M1 마무리로 앞당겨 완료):** `Math.sin`·`exp`·`pow`·`hypot`·`**` 등은 명세상 엔진마다 결과가 다를 수 있어 sim·게임 코드에서 금지했고(`npm run deps`), 각도는 엔진의 `cosSin`(`engine/sim/math.ts`) 하나만 쓴다. 첫 사례는 탄막 쇼케이스가 `Math.cos` 때문에 브라우저와 Node 의 해시가 갈린 것. 새 함수(예: `atan2`)가 필요하면 같은 파일에 다항식으로 더한다.
+**한 것 (PR 하나씩):** 1) 결정론 점검: CI 의 `npm run thumbs` 가 모든 게임 봇 플레이를 Node·Chromium·Firefox 에서 돌려 해시가 같은지 확인 (JS 엔진 V8·SpiderMonkey. Safari 는 아직, 어긋나면 고정소수점 검토) 2) 원웨이 타일 (legend `platform`, 움직이는 발판과 같은 착지 경로) 3) 터널링 막기 (`moveAndCollide` 조각 이동, `overlap` 이동 경로 쓸기) + 원/사각 정확 판정 4) 레이캐스트 (`raycast`, shoot `lineOfSight`, tinpot) 5) 트리거 진입/이탈 (`overlap` 의 `enterEvent`·`exitEvent`, platformer 체크포인트) 6) Tiled 맵 가져오기 (`"tilemap": {"tiled": "<이름>"}` → `maps/<이름>.json`, `npm run assemble` 이 바꾼다) 7) platformer 5스테이지. 앞서 M1 에서 움직이는 발판·45° 경사와 결정론 수학(`cosSin`, 엔진마다 다른 `Math` 함수 금지)을 앞당겼다.
 
-**완료 기준**
-- 터널링·원웨이·발판·경사 각각에 대한 시나리오 테스트 통과.
-- Chromium·Firefox·Node 의 리플레이 해시 일치.
+**완료 기준 (확인함)**
+- 터널링·원웨이·발판·경사 각각에 대한 시나리오 테스트 통과 (`engine/sim/collide.test.ts`).
+- Chromium·Firefox·Node 의 리플레이 해시 일치 (CI `npm run thumbs`).
 
-**쇼케이스:** 발판·경사·원웨이가 있는 액션 플랫포머 5스테이지.
+**미룬 것 (쓰는 게임이 생기면):** 45° 말고 다른 각도의 경사, 씬을 다시 시작할 때 첫 1프레임이 기본 시작 위치로 그려지는 것.
 
 ## M3. 렌더러와 에셋
 **목표:** 많은 오브젝트를 빠르게, 더 보기 좋게 그린다. 3D 렌더러가 들어올 경계를 확정한다.

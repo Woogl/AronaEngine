@@ -1,0 +1,43 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "vars": {"time":90},
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "#": {"solid":true,"sprite":"grass"},
+      "%": {"solid":true,"sprite":"dirt"},
+      "^": {"hazard":true,"sprite":"spike"},
+      "/": {"slope":"up","sprite":"grass_up"},
+      "\\": {"slope":"down","sprite":"grass_down"},
+      "-": {"platform":true,"sprite":"plank"},
+      "P": {"prefab":"player"},
+      "o": {"prefab":"coin"},
+      "e": {"prefab":"slime"},
+      "F": {"prefab":"flag"},
+      "C": {"prefab":"checkpoint"},
+      "B": {"prefab":"ferry"}
+    },
+    "rows": [
+      "                                                            ",
+      "                                                            ",
+      "                                              ooo           ",
+      "                          ooo                 ---           ",
+      "                                           o                ",
+      "                 oo                        ---              ",
+      "                /##\\   B                          /#\\       ",
+      "  P     e   ^^ /####\\ C             e   ^^       /###\\   F  ",
+      "########################          ##########################",
+      "%%%%%%%%%%%%%%%%%%%%%%%%          %%%%%%%%%%%%%%%%%%%%%%%%%%"
+    ]
+  },
+  "onWin": "clear",
+  "onLose": "gameover",
+  "backdrop": {
+    "sky": ["#1b1b3a","#3d2c5e","#6d597a"],
+    "stars": {"count":50,"colors":["#ffffff","#ffd6a5"],"size":2},
+    "layers": [
+      {"sprite":"hill_far_dusk","y":160,"scale":6,"parallax":0.25,"fillBelow":"#4a3f6b"},
+      {"sprite":"hill_near_dusk","y":210,"scale":4,"parallax":0.5,"fillBelow":"#2e2a4f"}
+    ]
+  }
+}
