@@ -223,6 +223,8 @@ export interface GameDef {
    *  zoom: 배율을 담은 vars 이름 (값 2 = 두 배로 크게, 게임 시스템이 그 변수를 바꾸면 부드럽게 따라간다. 없으면 1) */
   camera?: { follow: string; lookahead?: number; zoom?: string };
   sprites?: Record<string, SpriteDef>;
+  /** 가져온 PNG (생성물: `npm run assemble` 이 `images/<이름>.png` 에서 채운다. game.json 에 직접 쓰지 않는다) */
+  images?: Record<string, ImageDef>;
   tilemap?: TilemapDef;
   sounds?: Record<string, SoundDef>;
   /** 이벤트 타입 → 사운드 이름. 브라우저에서만 재생 (시뮬레이션에 영향 없음) */
@@ -247,8 +249,21 @@ export interface GameDef {
   post?: PostDef;
 }
 
-/** 그림 하나: 픽셀아트(pixels+palette) 또는 벡터(size+shapes) */
-export type SpriteDef = PixelSpriteDef | VectorSpriteDef;
+/** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 또는 가져온 PNG 의 한 조각(image+frame) */
+export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef;
+
+/** 가져온 PNG 하나: src 는 data URI (게임은 HTML 파일 하나라 함께 싣는다), 크기는 px */
+export interface ImageDef {
+  src: string;
+  width: number;
+  height: number;
+}
+
+/** PNG `images/<image>.png` 의 frame [x, y, w, h] (px) 조각. 항목 파일에서 frame 을 빼면 조립이 그림 전체로 채운다 */
+export interface ImageSpriteDef {
+  image: string;
+  frame: [number, number, number, number];
+}
 
 /** 픽셀아트를 문자열로 정의. 각 문자는 palette 의 색, "." 은 투명. AI가 텍스트로 직접 그릴 수 있다 */
 export interface PixelSpriteDef {

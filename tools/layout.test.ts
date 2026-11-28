@@ -72,6 +72,18 @@ test("항목 폴더(prefabs/ 등)와 game.gen.json 은 허용, 안에는 <이름
   }
 });
 
+test("가져온 PNG 폴더 images/ 는 허용, 안에는 <이름>.png 만", () => {
+  const root = fixture({ ...ok("demo"), "demo/images/hero.png": "", "demo/images/hero.json": "{}", "demo/images/Bad.png": "" });
+  try {
+    const errs = checkLayout(root).sort();
+    assert.equal(errs.length, 2);
+    assert.match(errs[0], /demo\/images\/Bad\.png: images\/ 에는 <이름>\.png 파일만/);
+    assert.match(errs[1], /demo\/images\/hero\.json: images\/ 에는 <이름>\.png 파일만/);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
 test("Tiled 맵 폴더 maps/ 는 허용, 안에는 <이름>.json 만 (.tmx·.tsx 는 안 된다)", () => {
   const root = fixture({ ...ok("demo"), "demo/maps/stage3.json": "{}", "demo/maps/stage3.tmx": "", "demo/maps/Bad.json": "{}" });
   try {

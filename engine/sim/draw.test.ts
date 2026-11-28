@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildFrame } from "./draw.ts";
-import { parseColor } from "../browser/render-webgpu.ts";
+import { buildAtlas, parseColor } from "../browser/render-webgpu.ts";
 import { createState } from "./world.ts";
 import type { GameDef } from "./types.ts";
 
@@ -117,4 +117,25 @@ test("HUD 막대: vars[value]/vars[max] 만큼 채우고 back 은 전체, 0 이�
   ]);
   s.vars.time = 0;
   assert.deepEqual(buildFrame(d, s).cmds.at(-1), { k: "rect", x: 5, y: 6, w: 40, h: 4, color: "#000" });
+});
+
+test("PNG 조각 그림: 크기는 frame, 픽셀아트와 같은 sprite 명령으로 나가고 아틀라스에 조각만 복사된다", () => {
+  const src = "data:image/png;base64,";
+  const piece = { image: "sheet", frame: [2, 1, 2, 2] as [number, number, number, number] };
+  const d = def({ images: { sheet: { src, width: 4, height: 3 } }, sprites: { a: piece, b: px("b") } });
+  d.prefabs.hero.spriteScale = 5; // 2x2 조각 → 10x10
+  const f = buildFrame(d, createState(d, 1));
+  assert.deepEqual(f.cmds.find((c) => c.k === "sprite"), { k: "sprite", sprite: piece, x: 45, y: 35, w: 10, h: 10, flip: true });
+  // 4x3 시트: 픽셀 값 = 칸 번호 (r), 불투명
+  const data = new Uint8ClampedArray(4 * 3 * 4);
+  for (let i = 0; i < 12; i++) data.set([i, 0, 0, 255], i * 4);
+  const atlas = buildAtlas([d.sprites!.b as ReturnType<typeof px>, piece], { sheet: { width: 4, height: 3, data } });
+  const [ax, ay, w, h] = atlas.rects.get(piece)!;
+  assert.deepEqual([w, h], [2, 2]);
+  const at = (x: number, y: number) => [...atlas.data.subarray((y * atlas.W + x) * 4, (y * atlas.W + x) * 4 + 4)];
+  assert.deepEqual([at(ax, ay), at(ax + 1, ay), at(ax, ay + 1), at(ax + 1, ay + 1)], [[6, 0, 0, 255], [7, 0, 0, 255], [10, 0, 0, 255], [11, 0, 0, 255]]);
+  assert.deepEqual(at(ax + 2, ay), [0, 0, 0, 0], "조각 밖 (옆 칸 5·8 등) 은 복사하지 않는다: 여백은 투명");
+  assert.deepEqual(at(ax - 1, ay), [0, 0, 0, 0]);
+  const [bx, by] = atlas.rects.get(d.sprites!.b as ReturnType<typeof px>)!;
+  assert.deepEqual(at(bx, by), [0, 255, 0, 255], "픽셀아트도 같은 아틀라스에");
 });

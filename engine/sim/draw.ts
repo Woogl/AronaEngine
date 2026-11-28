@@ -4,14 +4,14 @@ import { viewSize } from "./camera.ts";
 import { core, numCol, type Table } from "./ecs.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { sceneDef } from "./world.ts";
-import type { AnimDef, BackdropDef, GameDef, HudItem, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
+import type { AnimDef, BackdropDef, GameDef, HudItem, ImageSpriteDef, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
 
 /** 그리기 명령. 좌표는 화면 px (world 층은 카메라가 이미 빠진 값) */
 export type DrawCmd =
   | { k: "rect"; x: number; y: number; w: number; h: number; color: string; alpha?: number }
   | { k: "circle"; x: number; y: number; r: number; color: string; ring?: number } // ring: 고리 굵기 (없으면 채움)
   | { k: "line"; x: number; y: number; x2: number; y2: number; width: number; color: string }
-  | { k: "sprite"; sprite: PixelSpriteDef; x: number; y: number; w: number; h: number; flip?: boolean }
+  | { k: "sprite"; sprite: PixelSpriteDef | ImageSpriteDef; x: number; y: number; w: number; h: number; flip?: boolean }
   /** 후처리 파문 (그리지 않고 post 가 화면을 일그러뜨린다). r: 지금 반지름 px, strength: 세기 px */
   | { k: "ripple"; x: number; y: number; r: number; strength: number }
   | { k: "vgradient"; x: number; y: number; w: number; h: number; colors: string[] }
@@ -50,12 +50,13 @@ export function animFrame(an: AnimDef, ms: number): number {
   return n - 1;
 }
 
-/** 그림의 원본 크기 (px): 픽셀아트는 격자, 벡터는 size */
+/** 그림의 원본 크기 (px): 픽셀아트는 격자, 벡터는 size, PNG 조각은 frame */
 export function spriteSize(sp: SpriteDef): Vec {
+  if ("image" in sp) return { x: sp.frame[2], y: sp.frame[3] };
   return "shapes" in sp ? sp.size : { x: sp.pixels[0].length, y: sp.pixels.length };
 }
 
-/** 그림을 (x,y,w,h) 상자에 그리는 명령. 픽셀아트는 sprite 하나, 벡터는 선·원으로 펼친다 (flip: 좌우 반전) */
+/** 그림을 (x,y,w,h) 상자에 그리는 명령. 픽셀아트·PNG 조각은 sprite 하나, 벡터는 선·원으로 펼친다 (flip: 좌우 반전) */
 export function pictureCmds(out: DrawCmd[], sp: SpriteDef, x: number, y: number, w: number, h: number, flip = false) {
   if (!("shapes" in sp)) return void out.push({ k: "sprite", sprite: sp, x, y, w, h, flip });
   const sx = w / sp.size.x, sy = h / sp.size.y, sw = (sx + sy) / 2;

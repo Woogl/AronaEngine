@@ -80,9 +80,18 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   addEventListener("resize", fit);
   window.visualViewport?.addEventListener("resize", fit);
   canvas.focus();
-  // 렌더러(WebGPU)는 비동기로 만든다. 만들기 전에는 시뮬레이션만 돈다. 이 브라우저가 WebGPU 를 못 쓰면 안내를 띄운다
+  // 렌더러(WebGPU)는 비동기로 만든다 (가져온 PNG 도 이때 푼다). 처음 준비될 때까지 게임은 시작하지 않는다 (loading). 이 브라우저가 WebGPU 를 못 쓰면 안내를 띄운다
   let renderer: Renderer | undefined;
   let rendererState: "pending" | "webgpu" | "unsupported" | "lost" = "pending";
+  let loading = true; // 첫 렌더러 결과(성공·미지원)가 나올 때까지. 그동안 틱은 __engine.step 으로만 진행한다
+  // 로딩 화면: 풀 이미지가 있는 게임만 띄운다 (없으면 준비가 바로 끝나 깜빡이기만 한다)
+  const loadingNote = Object.keys(def.images ?? {}).length ? document.createElement("p") : undefined;
+  if (loadingNote) {
+    loadingNote.id = "arona-loading";
+    loadingNote.style.cssText = "position:fixed;inset:0;margin:0;display:flex;align-items:center;justify-content:center;color:#e2e8f0;font:16px system-ui,sans-serif;pointer-events:none";
+    loadingNote.textContent = "불러오는 중…";
+    document.body.append(loadingNote);
+  }
   // 화면을 못 그리면 안내를 띄우고 소리·터치 패드를 끈다 (시뮬레이션과 __engine 은 계속: 테스트·디버깅용)
   const showNotice = (state: "unsupported" | "lost", reason: string, text: string) => {
     rendererState = state;
@@ -110,11 +119,13 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       else showNotice("lost", reason, "그래픽 장치 연결이 끊겼습니다. 페이지를 새로고침해 주세요.");
     }).then((r) => {
       if (my !== attempt) return; // 그 사이 장치를 잃어 새 시도가 시작됐다
+      loading = false;
+      loadingNote?.remove();
       if (r.renderer) {
         renderer = r.renderer;
         rendererState = "webgpu";
         draw();
-      } else showNotice("unsupported", r.reason, "이 브라우저는 WebGPU 를 지원하지 않아 게임을 표시할 수 없습니다. 최신 Chrome·Edge·Safari 로 열어 주세요.");
+      } else showNotice("unsupported", r.reason, r.cause === "images" ? "게임 그림을 불러오지 못해 게임을 표시할 수 없습니다." : "이 브라우저는 WebGPU 를 지원하지 않아 게임을 표시할 수 없습니다. 최신 Chrome·Edge·Safari 로 열어 주세요.");
     });
   };
   start();
@@ -184,6 +195,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     const elapsed = Math.min(250, now - last);
     acc += elapsed;
     last = now;
+    if (loading) acc = 0;
     while (!paused && acc >= dtMs) {
       if (state.status === "playing") tick(input.read());
       else if (input.anyPadButton() && state.tick > 0) reset((seed + 1) | 0);

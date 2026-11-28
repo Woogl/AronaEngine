@@ -110,6 +110,8 @@ export function gameSchema(registry: SystemRegistry): S {
         sprites: {
           ...map(
             obj({
+              image: { ...str, description: "가져온 PNG: images/<이름>.png 의 이름" },
+              frame: { ...arr(num), description: "PNG 에서 쓸 조각 [x,y,w,h] px (빼면 그림 전체)" },
               pixels: { ...arr(str), description: "픽셀아트: 한 행씩, 문자 = palette 색, '.' 투명" },
               palette: map(str),
               size: { ...vec, description: "벡터 그림 상자 크기 (shapes 좌표계)" },
@@ -127,8 +129,9 @@ export function gameSchema(registry: SystemRegistry): S {
               ),
             }),
           ),
-          description: "그림: 픽셀아트(pixels+palette) 또는 벡터(size+shapes)",
+          description: "그림: 픽셀아트(pixels+palette), 벡터(size+shapes), 또는 PNG 조각(image+frame)",
         },
+        images: { ...map(obj({ src: str, width: num, height: num }, ["src", "width", "height"])), description: "생성물: npm run assemble 이 images/<이름>.png 에서 채운다 (game.json 에 쓰지 않는다)" },
         prefabs: map(
           obj({
             extends: { ...str, description: "이어받을 프리팹. 적은 값만 덮어쓰고 components 는 필드별로 합침" },

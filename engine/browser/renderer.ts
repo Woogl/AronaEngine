@@ -1,6 +1,6 @@
 // 렌더러 인터페이스와 만들기. 지금 백엔드는 WebGPU 하나다 (2026-11-28 결정: 그리기를 한 번만 구현한다).
 // WebGPU 가 없는 브라우저는 renderer: null → browser.ts 가 미지원 안내를 띄운다. 3D 는 나중에 같은 인터페이스·WebGPU 위에 올린다.
-import { createWebGpuRenderer } from "./render-webgpu.ts";
+import { createWebGpuRenderer, type DecodedImages } from "./render-webgpu.ts";
 import type { Frame, MeasureText } from "../sim/draw.ts";
 import type { GameDef } from "../sim/types.ts";
 
@@ -11,15 +11,37 @@ export interface Renderer {
   draw(frame: Frame): void;
 }
 
-/** WebGPU 렌더러를 만든다. 이 브라우저에서 쓸 수 없으면 이유와 함께 renderer: null */
-export async function createRenderer(canvas: HTMLCanvasElement, def: GameDef, onLost?: (reason: string) => void): Promise<{ renderer: Renderer } | { renderer: null; reason: string }> {
+/** 정의의 images (PNG data URI) 를 RGBA 픽셀로 푼다. 브라우저의 PNG 디코더를 쓴다 */
+async function decodeImages(def: GameDef): Promise<DecodedImages> {
+  const out: DecodedImages = {};
+  await Promise.all(
+    Object.entries(def.images ?? {}).map(async ([name, im]) => {
+      const bitmap = await createImageBitmap(await (await fetch(im.src)).blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+      const g = new OffscreenCanvas(im.width, im.height).getContext("2d", { willReadFrequently: true });
+      if (!g) throw new Error(`이미지 "${name}" 를 풀 2D 캔버스를 얻지 못했다`);
+      g.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      out[name] = { width: im.width, height: im.height, data: g.getImageData(0, 0, im.width, im.height).data };
+    }),
+  );
+  return out;
+}
+
+/** WebGPU 렌더러를 만든다. 이 브라우저에서 쓸 수 없으면 이유와 함께 renderer: null (cause "images" = 게임 그림을 풀지 못함, "webgpu" = WebGPU 를 못 씀) */
+export async function createRenderer(canvas: HTMLCanvasElement, def: GameDef, onLost?: (reason: string) => void): Promise<{ renderer: Renderer } | { renderer: null; reason: string; cause: "webgpu" | "images" }> {
+  let images: DecodedImages;
+  try {
+    images = await decodeImages(def);
+  } catch (e) {
+    return { renderer: null, reason: `이미지를 풀지 못했다 (images/ 의 PNG 가 깨졌는지 확인): ${String(e)}`, cause: "images" };
+  }
   try {
     // ?present=readback: 캔버스 출력이 안 되는 소프트웨어 GPU(CI 헤드리스)용. 그리기는 똑같이 WebGPU
     const present = new URLSearchParams(location.search).get("present") === "readback" ? "readback" : "canvas";
-    const pixelSprites = Object.values(def.sprites ?? {}).flatMap((sp) => ("pixels" in sp ? [sp] : []));
-    const r = await createWebGpuRenderer(canvas, pixelSprites, onLost, present, def.post);
-    return r ? { renderer: r } : { renderer: null, reason: navigator.gpu ? "WebGPU 어댑터를 얻지 못했다" : "이 브라우저에 WebGPU 가 없다" };
+    const sprites = Object.values(def.sprites ?? {}).flatMap((sp) => ("shapes" in sp ? [] : [sp]));
+    const r = await createWebGpuRenderer(canvas, sprites, images, onLost, present, def.post);
+    return r ? { renderer: r } : { renderer: null, reason: navigator.gpu ? "WebGPU 어댑터를 얻지 못했다" : "이 브라우저에 WebGPU 가 없다", cause: "webgpu" };
   } catch (e) {
-    return { renderer: null, reason: `WebGPU 초기화 실패: ${String(e)}` };
+    return { renderer: null, reason: `WebGPU 초기화 실패: ${String(e)}`, cause: "webgpu" };
   }
 }

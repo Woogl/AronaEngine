@@ -20,6 +20,8 @@ export const PART_DIRS = ["components", "prefabs", "scenes", "sprites", "animati
 export const GEN_FILE = "game.gen.json";
 /** Tiled 맵 폴더: "tilemap": { "tiled": "<이름>" } 이 maps/<이름>.json (Tiled JSON) 을 가리킨다 (tools/tiled.ts 가 타일맵으로 바꾼다) */
 export const MAPS_DIR = "maps";
+/** 가져온 PNG 폴더: images/<이름>.png 를 sprites 의 { "image": "<이름>", "frame": [x,y,w,h] } 가 가리킨다. 조립이 data URI 와 크기를 정의의 images 에 넣는다 */
+export const IMAGES_DIR = "images";
 /** 이름 상수 (생성물). 게임 코드가 문자열 대신 C.player·F.health.hp·V.lives·E.hit 로 써서 오타·이름 바꾸기를 타입 오류로 잡는다 */
 export const COMPONENTS_FILE = "components.gen.ts";
 export const PART_NAME = /^[a-z0-9_]+$/; // 소문자 snake_case (docs/rules/naming.md, 대소문자만 다른 파일이 OS 마다 다르게 동작하지 않게)
@@ -70,6 +72,7 @@ export function assembleGame(dir: string): { def: Record<string, unknown>; error
     if (own !== undefined || Object.keys(merged).length) def[part] = merged; // 빈 폴더는 항목을 만들지 않는다
   }
   resolveTiled(dir, def, errors);
+  resolveImages(dir, def, errors);
   def.prefabs ??= {};
   // 쓰는 시스템(모듈 포함)의 전용 컴포넌트를 넣는다 (예: jump 의 jumper)
   const sc = withSystemComponents(def as unknown as GameDef, allSystems);
@@ -109,6 +112,42 @@ function resolveTiled(dir: string, def: Record<string, unknown>, errors: string[
   }
   const maps = join(dir, MAPS_DIR);
   if (existsSync(maps)) for (const f of readdirSync(maps).sort()) if (!used.has(f)) errors.push(`${dir}/${MAPS_DIR}/${f}: 어느 tilemap 도 쓰지 않는 맵 (쓰지 않으면 지운다)`);
+}
+
+const PNG_SIGNATURE = "89504e470d0a1a0a";
+
+/** images/<이름>.png 를 정의의 images 에 넣고 (data URI + 크기), frame 이 없는 image 스프라이트는 그림 전체로 채운다 */
+function resolveImages(dir: string, def: Record<string, unknown>, errors: string[]) {
+  if (def.images !== undefined) errors.push(`${dir}/game.json: images 는 직접 쓰지 않는다 (${IMAGES_DIR}/<이름>.png 를 두면 조립이 채운다)`);
+  const images: Record<string, { src: string; width: number; height: number }> = {};
+  const sub = join(dir, IMAGES_DIR);
+  if (existsSync(sub))
+    for (const file of readdirSync(sub).sort()) {
+      const path = `${dir}/${IMAGES_DIR}/${file}`;
+      const name = file.replace(/\.png$/, "");
+      if (!file.endsWith(".png") || !PART_NAME.test(name) || !statSync(join(sub, file)).isFile()) {
+        errors.push(`${path}: ${IMAGES_DIR}/ 에는 <이름>.png 파일만 둔다 (이름은 소문자·숫자·_)`);
+        continue;
+      }
+      const bytes = readFileSync(join(sub, file));
+      // PNG: 서명 8바이트 뒤 첫 청크가 IHDR (너비·높이는 16·20번째 바이트부터 4바이트씩)
+      if (bytes.length < 24 || bytes.subarray(0, 8).toString("hex") !== PNG_SIGNATURE || bytes.subarray(12, 16).toString("latin1") !== "IHDR") {
+        errors.push(`${path}: PNG 파일이 아니다`);
+        continue;
+      }
+      images[name] = { src: `data:image/png;base64,${bytes.toString("base64")}`, width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+    }
+  const used = new Set<string>();
+  for (const [name, raw] of Object.entries(record(def.sprites))) {
+    const sp = record(raw);
+    if (typeof sp.image !== "string") continue;
+    used.add(sp.image);
+    const im = Object.hasOwn(images, sp.image) ? images[sp.image] : undefined;
+    if (!im) errors.push(`${dir}: sprites.${name}.image "${sp.image}": ${dir}/${IMAGES_DIR}/${sp.image}.png 가 없다`);
+    else if (sp.frame === undefined) sp.frame = [0, 0, im.width, im.height];
+  }
+  for (const name of Object.keys(images)) if (!used.has(name)) errors.push(`${dir}/${IMAGES_DIR}/${name}.png: 어느 스프라이트도 쓰지 않는 이미지 (쓰지 않으면 지운다)`);
+  if (Object.keys(images).length) def.images = images;
 }
 
 export const gameDirs = (root = "games") =>
