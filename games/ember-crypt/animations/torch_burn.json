@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/animations.schema.json",
+  "frames": ["torch_0","torch_1","torch_2"],
+  "frameMs": [120,140,110]
+}

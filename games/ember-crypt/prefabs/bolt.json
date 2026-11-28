@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"bolt":{"dmg":0},"lifespan":{"ticks":60}},
+  "collider": {"shape":"circle","w":18,"h":18},
+  "sprite": "fireball_spin",
+  "z": 6
+}

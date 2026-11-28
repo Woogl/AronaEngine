@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"foe":{"hp":900,"maxHp":900,"dmg":20,"xp":300,"speed":78,"reach":56,"gold":120,"rate":70},"warden":{}},
+  "collider": {"w":46,"h":20},
+  "sprite": "warden_walk",
+  "z": 4
+}
