@@ -1,8 +1,9 @@
 // 파티클·파문 연출. 시뮬레이션 이벤트(위치 포함)를 보고 브라우저에서만 그린다. State 에 들어가지 않으므로 결정론·해시와 무관.
 // 그래도 스크린샷이 매번 같도록 자체 시드 난수를 쓴다.
 import { MAX_RIPPLES } from "./render-post.ts";
-import type { DrawCmd } from "../sim/draw.ts";
-import type { GameDef, GameEvent } from "../sim/types.ts";
+import type { DrawCmd, Frame } from "../sim/draw.ts";
+import { sceneDef } from "../sim/world.ts";
+import type { GameDef, GameEvent, TransitionDef } from "../sim/types.ts";
 
 interface P {
   x: number; y: number; vx: number; vy: number;
@@ -11,9 +12,28 @@ interface P {
 
 const RIPPLE_LIFE = 0.7; // 파문이 퍼지는 시간 (초)
 const RIPPLE_SPEED = 420; // 파문 반지름이 커지는 속도 (px/s)
+const TRANSITION_SECONDS = 0.5; // 화면 전환 기본 길이
+
+/** 화면 전환의 덮개 명령 (화면 좌표). cover: 0 = 안 덮음 … 1 = 다 덮음. closing: 덮는 중(앞 절반)인지 여는 중(뒤 절반)인지 */
+export function transitionCmds(t: TransitionDef, cover: number, closing: boolean, width: number, height: number): DrawCmd[] {
+  const color = t.color ?? "#000";
+  if (cover <= 0) return [];
+  if (t.kind === "fade") return [{ k: "rect", x: 0, y: 0, w: width, h: height, color, alpha: Math.min(1, cover) }];
+  if (t.kind === "wipe") {
+    // 막이 왼쪽에서 들어와 덮고, 오른쪽으로 빠져나가며 연다
+    const w = width * Math.min(1, cover);
+    return [{ k: "rect", x: closing ? 0 : width - w, y: 0, w, h: height, color }];
+  }
+  // iris: 화면 가운데에 뚫린 구멍(반지름 hole)만 남기고 덮는 큰 고리
+  const reach = Math.sqrt(width * width + height * height) / 2; // 가운데에서 모서리까지
+  const hole = reach * (1 - Math.min(1, cover));
+  return [{ k: "circle", x: width / 2, y: height / 2, r: reach * 2, color, ring: reach * 2 - hole }];
+}
 
 export function createFx(def: GameDef) {
   let ps: P[] = [];
+  // 화면 전환: 씬이 바뀌기 직전에 그린 화면(from)을 앞 절반 동안 덮고, 뒤 절반 동안 새 씬을 연다
+  let transition: { def: TransitionDef; age: number; from: Frame | undefined } | undefined;
   let ripples: { x: number; y: number; age: number; strength: number }[] = [];
   let shake = 0; // 현재 흔들림 세기 px
   let seed = 0x9e3779b9;
@@ -39,8 +59,14 @@ export function createFx(def: GameDef) {
     }
   };
   return {
-    onEvents(events: GameEvent[]) {
+    /** scene: 이번 틱이 끝난 뒤의 씬, shown: 지금 화면에 보이는 프레임 (씬이 바뀌었으면 지난 씬의 마지막 화면) */
+    onEvents(events: GameEvent[], scene: string, shown: Frame | undefined) {
       for (const ev of events) {
+        if (ev.type === "scene") {
+          const t = sceneDef(def, scene).transition;
+          // 전환 중에 또 바뀌면 덮인 채로 새 씬을 연다 (덮다 만 옛 화면으로 돌아가지 않는다)
+          transition = t && { def: t, age: transition ? (t.seconds ?? TRANSITION_SECONDS) / 2 : 0, from: transition ? undefined : shown };
+        }
         const name = def.fx?.[ev.type];
         if (name && ev.x !== undefined && ev.y !== undefined) burst(name, ev.x, ev.y);
         const rip = def.post?.ripple?.[ev.type];
@@ -48,10 +74,20 @@ export function createFx(def: GameDef) {
         shake = Math.max(shake, def.shake?.[ev.type] ?? 0);
       }
     },
-    clear: () => void ((ps = []), (ripples = []), (shake = 0)),
+    clear: () => void ((ps = []), (ripples = []), (shake = 0), (transition = undefined)),
+    /** 화면 전환을 입힌 프레임: 앞 절반은 지난 화면 + 덮개, 뒤 절반은 새 화면 + 덮개. 전환 중이 아니면 frame 그대로 */
+    withTransition(frame: Frame): Frame {
+      if (!transition) return frame;
+      const p = transition.age / (transition.def.seconds ?? TRANSITION_SECONDS); // 0..1
+      const closing = p < 0.5 && !!transition.from;
+      const base = closing ? transition.from! : frame;
+      const cover = closing ? p * 2 : (1 - p) * 2;
+      return { ...frame, cmds: base.cmds.concat(transitionCmds(transition.def, cover, closing, frame.width, frame.height)) };
+    },
     /** 이번 프레임 화면 흔들림 오프셋 */
     shakeOffset: () => (shake < 0.5 ? { x: 0, y: 0 } : { x: (rnd() * 2 - 1) * shake, y: (rnd() * 2 - 1) * shake }),
     update(dt: number) {
+      if (transition && (transition.age += dt) >= (transition.def.seconds ?? TRANSITION_SECONDS)) transition = undefined;
       shake *= Math.exp(-dt * 12);
       for (const p of ps) {
         p.age += dt;
