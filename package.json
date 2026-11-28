@@ -11,6 +11,7 @@
     "dev": "node tools/dev.ts",
     "smoke": "node tools/browser-smoke.mjs",
     "thumbs": "node tools/thumbnails.ts",
+    "record": "node tools/record.ts",
     "schema": "node tools/schema.ts",
     "layout": "node tools/layout.ts",
     "docs:size": "node tools/docs-size.ts",
@@ -27,6 +28,7 @@
     "prebuild": "node tools/assemble.ts",
     "predev": "node tools/assemble.ts",
     "prethumbs": "node tools/assemble.ts",
+    "prerecord": "node tools/assemble.ts",
     "bench": "node tools/bench.ts",
     "new": "node tools/new.ts"
   },
