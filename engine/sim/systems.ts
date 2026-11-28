@@ -258,7 +258,7 @@ export const builtinSystems: SystemRegistry = {
 
   countdown: system(
     { field: either(ref("numberField"), arr(ref("numberField"))), tag: opt(tags()), destroyAtZero: opt(bool()), event: opt(emits()) },
-    "그 컴포넌트를 가진 모든 엔티티의 field(컴포넌트.필드, 여럿이면 배열) 를 매 틱 1씩 줄임 (깜빡임·수명·버프 시간). 0 이 되면 event / 제거. tag 는 같은 필드를 엔티티마다 다르게 끝낼 때만 (예: 보스만 event), 겹치게 두 번 줄이지 않는다",
+    "그 컴포넌트를 가진 모든 엔티티의 field(컴포넌트.필드, 여럿이면 배열) 를 매 틱 1씩 줄임 (깜빡임·수명·버프 시간). 0 이 되는 틱에 event(a=엔티티) / 제거 (field 가 여럿이면 필드마다 0 이 될 때 같은 event). tag 는 같은 필드를 엔티티마다 다르게 끝낼 때만 (예: 보스만 event), 겹치게 두 번 줄이지 않는다",
     (ctx, p) => {
       for (const field of typeof p.field === "string" ? [p.field] : p.field) {
         for (const t of p.tag ? ctx.tables(splitField(field)[0], p.tag) : ctx.tables(splitField(field)[0])) {
