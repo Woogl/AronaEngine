@@ -47,9 +47,6 @@ jobs:
           npm run sim -- platformer --bot jumper --seeds 1-5 | tail -1
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - name: (임시) WebGPU 가능 여부 탐색
-        continue-on-error: true
-        run: node tools/gpu-probe.mjs
       - name: 브라우저 스모크 테스트
         run: for g in $(ls dist/*.html | xargs -n1 basename | sed 's/\.html$//' | grep -v '^index$'); do npm run smoke -- "$g"; done
       - name: 썸네일 생성 (브라우저 재생 해시 = 헤드리스 해시)
@@ -60,3 +57,15 @@ jobs:
           path: |
             dist/*-smoke.png
             dist/thumbs/*.png
+  gpu-probe: # (임시) CI 브라우저에서 WebGPU 가 되는지 탐색
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/gpu-probe.mjs

@@ -58,7 +58,7 @@ const TEX = { COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
 
 const FLOATS = 17; // 인스턴스 하나: rect 4 + uv 4 + color 4 + color2 4 + mode 1
 
-/** CSS 색 → [r, g, b, a] (0..1). #rgb #rgba #rrggbb #rrggbbaa rgb() rgba(), 그 밖은 2D 캔버스로 정규화 */
+/** CSS 색 → [r, g, b, a] (0..1). 16진수와 rgba(r, g, b, a) 는 직접, 그 밖은 2D 캔버스로 정규화 (Canvas2D 와 같은 해석) */
 const colorCache = new Map<string, [number, number, number, number]>();
 let probe: CanvasRenderingContext2D | null = null;
 export function parseColor(css: string): [number, number, number, number] {
@@ -67,14 +67,14 @@ export function parseColor(css: string): [number, number, number, number] {
   let out: [number, number, number, number] = [0, 0, 0, 1];
   const s = css.trim();
   const hex = /^#([0-9a-f]{3,8})$/i.exec(s)?.[1];
-  const fn = /^rgba?\(([^)]*)\)$/i.exec(s)?.[1];
+  // 브라우저 정규형 "rgba(r, g, b, a)" 만 직접 읽고, 나머지(이름·hsl·CSS4 문법)는 2D 캔버스로 정규화
+  const fn = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(s);
   if (hex && [3, 4, 6, 8].includes(hex.length)) {
     const full = hex.length <= 4 ? [...hex].map((c) => c + c).join("") : hex;
     const n = (i: number) => parseInt(full.slice(i * 2, i * 2 + 2), 16) / 255;
     out = [n(0), n(1), n(2), full.length === 8 ? n(3) : 1];
   } else if (fn) {
-    const p = fn.split(/[,\s/]+/).filter(Boolean).map(Number);
-    out = [p[0] / 255, p[1] / 255, p[2] / 255, p[3] ?? 1];
+    out = [Number(fn[1]) / 255, Number(fn[2]) / 255, Number(fn[3]) / 255, fn[4] === undefined ? 1 : Number(fn[4])];
   } else {
     probe ??= document.createElement("canvas").getContext("2d");
     if (probe) {
@@ -90,7 +90,7 @@ export function parseColor(css: string): [number, number, number, number] {
 
 /** 스프라이트 아틀라스: 모든 스프라이트를 한 텍스처에 (사이 1px 투명 여백, 가까운 픽셀 샘플링) */
 function buildAtlas(sprites: SpriteDef[]) {
-  const W = 1024;
+  const W = Math.max(1024, ...sprites.map((sp) => sp.pixels[0].length + 2)); // 넓은 그림도 한 줄에 들어가게
   const rects = new Map<SpriteDef, [number, number, number, number]>();
   let x = 1, y = 1, rowH = 0;
   for (const sp of sprites) {
@@ -109,7 +109,7 @@ function buildAtlas(sprites: SpriteDef[]) {
         if (ch === ".") return;
         const [r, g, b, a] = parseColor(sp.palette[ch]);
         const i = ((ay + py) * W + ax + px) * 4;
-        data.set([r * 255, g * 255, b * 255, a * 255], i);
+        data.set([Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), Math.round(a * 255)], i);
       }),
     );
   return { W, H, data, rects };
@@ -121,15 +121,13 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
   const adapter = await gpu.requestAdapter();
   if (!adapter) return null;
   const device = await adapter.requestDevice();
-  const ctx = canvas.getContext("webgpu") as GPUCanvasContext | null;
-  if (!ctx) return null;
   const format = gpu.getPreferredCanvasFormat();
-  ctx.configure({ device, format, alphaMode: "opaque" });
-
+  // 실패할 수 있는 준비(셰이더·파이프라인)를 캔버스를 잡기 전에 끝낸다: 실패하면 같은 캔버스로 Canvas2D 폴백이 가능하다
+  device.pushErrorScope("validation");
   const module = device.createShaderModule({ code: SHADER });
   const attrs: GPUVertexAttribute[] = [0, 1, 2, 3].map((l) => ({ shaderLocation: l, offset: l * 16, format: "float32x4" as GPUVertexFormat }));
   attrs.push({ shaderLocation: 4, offset: 64, format: "float32" });
-  const pipeline = device.createRenderPipeline({
+  const pipeline = await device.createRenderPipelineAsync({
     layout: "auto",
     vertex: { module, entryPoint: "vs", buffers: [{ arrayStride: FLOATS * 4, stepMode: "instance", attributes: attrs }] },
     fragment: {
@@ -138,6 +136,17 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
       targets: [{ format, blend: { color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } } }],
     },
     primitive: { topology: "triangle-strip" },
+  });
+  const err = await device.popErrorScope();
+  if (err) throw new Error(`WebGPU 파이프라인 오류: ${err.message}`);
+  const ctx = canvas.getContext("webgpu") as GPUCanvasContext | null;
+  if (!ctx) return null;
+  ctx.configure({ device, format, alphaMode: "opaque" });
+  device.addEventListener("uncapturederror", (e) => console.error("WebGPU 오류:", (e as GPUUncapturedErrorEvent).error.message));
+  let lost = false;
+  void device.lost.then((info) => {
+    lost = true;
+    console.error("WebGPU 장치를 잃었다 (새로고침하면 다시 시도):", info.message);
   });
 
   let atlas = buildAtlas(sprites);
@@ -188,7 +197,14 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
       bigger.set(instances);
       instances = bigger;
     }
-    instances.set([...rect, ...uv, ...c1, ...c2, mode], n * FLOATS);
+    const o = n * FLOATS;
+    for (let i = 0; i < 4; i++) {
+      instances[o + i] = rect[i];
+      instances[o + 4 + i] = uv[i];
+      instances[o + 8 + i] = c1[i];
+      instances[o + 12 + i] = c2[i];
+    }
+    instances[o + 16] = mode;
   };
 
   return {
