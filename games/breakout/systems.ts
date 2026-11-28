@@ -118,7 +118,7 @@ const rules = system(
     const newBalls: { pos: Vec; vel: Vec; slowed: boolean }[] = [];
     const reflected = new Set<number>(); // 이번 틱에 반사된 공 (두 벽돌에 동시에 닿아도 한 번만)
     for (const ev of ctx.events(p.bump, p.paddle, p.zap, p.catch)) {
-      if (ev.a === undefined || ev.b === undefined || !ctx.alive(ev.a)) continue;
+      if (!ctx.alive(ev.a)) continue;
       if (ev.type === p.paddle) {
         const ball = ctx.get(ev.a), padE = ctx.get(ev.b);
         if (!ball || !padE || ball.vel.y < 0) continue; // 이미 올라가는 공은 무시
