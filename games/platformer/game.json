@@ -103,17 +103,7 @@
     "goal": "confetti"
   },
   "shake": {"stomp":3,"hurt":7,"spiked":7,"fell":5,"land":1.5},
-  "components": {
-    "player": {},
-    "cam": {},
-    "demo": {},
-    "ghost": {},
-    "enemy": {},
-    "coin": {},
-    "goal": {},
-    "squash": {},
-    "life": {"ticks":0}
-  },
+  "components": {"player":{},"cam":{},"demo":{},"ghost":{},"enemy":{},"coin":{},"goal":{},"squash":{}},
   "initial": [],
   "tilemap": {
     "tileSize": 32,

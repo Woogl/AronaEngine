@@ -15,12 +15,9 @@ const hurt = system(
       const left = numCol(t, "hurtable.ticks");
       if (left) for (let r = 0; r < t.ids.length; r++) if (left[r] > 0) left[r] -= 1;
     }
-    const events = ctx.state.events;
-    const n = events.length; // 이 시스템이 내는 이벤트는 보지 않는다
     const done: number[] = [];
-    for (let i = 0; i < n; i++) {
-      const ev = events[i];
-      if (ev.type !== p.on || ev.a === undefined || done.includes(ev.a)) continue;
+    for (const ev of ctx.events(p.on)) {
+      if (ev.a === undefined || done.includes(ev.a)) continue;
       const l = ctx.locate(ev.a);
       if (!l) continue;
       const left = numCol(l.t, "hurtable.ticks");

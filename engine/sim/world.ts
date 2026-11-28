@@ -204,6 +204,13 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     }
   };
 
+  // spawn 의 at: 그 엔티티 자리·방향을 기본으로 (pos·facing 을 주면 그것이 이긴다)
+  const withAt = (o: SpawnOverrides | undefined): SpawnOverrides | undefined => {
+    const src = o?.at === undefined ? undefined : get(o.at);
+    if (!o || !src) return o;
+    return { ...o, pos: { ...src.pos, ...o.pos }, facing: o.facing ?? src.facing ?? undefined };
+  };
+
   const ctx: Ctx = {
     def,
     state,
@@ -212,7 +219,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     rng: createRng(state),
     dt: 1 / def.tickRate,
     spawn: (prefab, o) =>
-      spawnTree(def, prefabRow(def, prefab, o), (r) => {
+      spawnTree(def, prefabRow(def, prefab, withAt(o)), (r) => {
         const id = state.nextId++;
         pending.set(id, r);
         return id;
@@ -226,6 +233,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       const src = at ? { x: core(at.t).x[at.row], y: core(at.t).y[at.row] } : p;
       state.events.push(src ? { tick: state.tick, type, a, b, x: Math.round(src.x), y: Math.round(src.y) } : { tick: state.tick, type, a, b });
     },
+    events: (...types) => state.events.filter((e) => types.includes(e.type)),
     rows: (...comps) => rowsById(store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => hasAny(t, c)))),
     tables: (...comps) => store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => hasAny(t, c))),
     locate,
