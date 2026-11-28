@@ -1,10 +1,9 @@
 // 게임 계약 테스트: 공통 계약 + 탄막 쇼케이스 동작.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fieldOf } from "../../engine/sim/components.ts";
+import { fieldOf, has } from "../../engine/sim/components.ts";
 import { entities, entitiesWith } from "../../engine/sim/ecs.ts";
 import { scenario } from "../../engine/test/scenario.ts";
-import { has } from "../../engine/sim/components.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
 import { baseline, gameContract } from "../../engine/test/contract.ts";
 import { C, F, V, vars } from "./components.gen.ts";
@@ -58,7 +57,7 @@ test("보스 단계: 피해가 쌓일수록 패턴이 늘어 탄이 많아진다
 
 test("정밀 이동: Shift 를 누르는 동안 느리게 움직이고 판정 점이 보인다", () => {
   const start = scenario(game).hold("start", 25).hold([], 5);
-  const fast = start.fork().hold("right", 20).state, slow = start.fork().hold(["right", "focus"], 20).state;
+  const fast = start.fork().hold("right", 20).state, slow = start.fork().hold(["right", "precise"], 20).state;
   const player = (s: State) => entitiesWith(s, C.player)[0];
   const dot = (s: State) => entitiesWith(s, C.hitbox)[0];
   const x0 = player(start.state).pos.x;

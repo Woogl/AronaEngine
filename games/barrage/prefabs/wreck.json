@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"wreck":{},"blink":{"ticks":150},"look":{"blend":"add"}},
+  "components": {"wreck":{},"blink":{},"look":{"blend":"add"}},
   "collider": {"w":72,"h":44},
   "sprite": "boss_spin"
 }

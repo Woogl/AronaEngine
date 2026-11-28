@@ -1,7 +1,7 @@
 // Barrage 전용 시스템: 보스 좌우 흔들기·정밀 이동(느리게·판정 점 보이기)·게임 규칙(보스 피해·스치기·단계 전환·격파·피격). 수치는 전부 game.json 파라미터.
 import { core } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
-import { arr, emits, num, ref, stageOf, str, system, tags } from "../../engine/sim/params.ts";
+import { dict, emits, num, ref, stageOf, str, system, tags } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as inputMove from "../../modules/input-move/index.ts";
 import * as followPointer from "../../modules/follow-pointer/index.ts";
@@ -44,11 +44,11 @@ const preciseMove = system(
 const rules = system(
   {
     strikeDamage: num(), strikeScore: num(), grazeScore: num(), hitLives: num(), winDamage: num(),
-    phaseStates: arr(str()), phaseNames: arr(str()), banner: ref("prefab"), wreck: ref("prefab"), defeatTicks: num(), blastEvery: num(),
+    phaseNames: dict(str()), banner: ref("prefab"), wreck: ref("prefab"), defeatTicks: num(), blastEvery: num(),
     blastEvent: emits(), defeatEvent: emits(),
   },
-  "strike: 탄 삭제·damage+strikeDamage·score+strikeScore / graze(b=적 탄): 처음 스친 탄이면 graze+1·score+grazeScore / 보스 fsm.state 가 phaseStates[i] (i > phase) 가 되면 phase=i·적 탄 전부 삭제·banner 에 phaseNames[i] / " +
-    "hurt: lives-hitLives·적 탄 전부 삭제 / damage 가 winDamage 이상이면 보스 → wreck·탄 삭제·defeatEvent, blastEvery 틱마다 blastEvent(a=잔해), defeatTicks 뒤 승리 / 목숨이 없으면 패배. bossHp = winDamage - damage",
+  "strike: 탄 삭제·damage+strikeDamage·score+strikeScore / graze(b=적 탄): 처음 스친 탄이면 graze+1·score+grazeScore / fsm(a=보스): 적 탄 전부 삭제·banner 에 phaseNames[새 상태] (없으면 글자 없이) / " +
+    "hurt: lives-hitLives·적 탄 전부 삭제 / damage 가 winDamage 이상이면 damage=winDamage·보스 → wreck(blink 는 defeatTicks)·탄 삭제·defeatEvent, blastEvery 틱마다 blastEvent(a=잔해), defeatTicks 뒤 승리 / 목숨이 없으면 패배. bossHp = winDamage - damage, bossMax = winDamage (HUD 막대)",
   (ctx, p) => {
     const v = vars(ctx.game);
     const clearBullets = () => {
@@ -58,35 +58,31 @@ const rules = system(
       const n = ctx.spawn(p.banner, { pos: { x: ctx.def.world.width / 2, y: ctx.def.world.height / 2 } });
       ctx.setField(n, F.label.text, text);
     };
-    let hit = false;
-    for (const ev of ctx.events(E.strike, E.graze, E.hurt)) {
+    // 맞은 틱에는 스치기를 세지 않는다 (hurt 모듈이 한 틱에 한 번만 낸다)
+    const hit = ctx.events(E.hurt).length > 0;
+    if (hit) v[V.lives] -= p.hitLives;
+    for (const ev of ctx.events(E.strike, E.graze, E.fsm)) {
       if (ev.type === E.strike && ctx.alive(ev.a) && v[V.defeat] === 0) {
         ctx.destroy(ev.a);
         v[V.damage] += p.strikeDamage;
         v[V.score] += p.strikeScore;
-      } else if (ev.type === E.graze && ctx.get(ev.b)?.components.bullet?.grazed === 0) {
+      } else if (ev.type === E.graze && !hit && ctx.get(ev.b)?.components.bullet?.grazed === 0) {
         ctx.setField(ev.b, F.bullet.grazed, 1);
         v[V.graze] += 1;
         v[V.score] += p.grazeScore;
-      } else if (ev.type === E.hurt) {
-        hit = true; // hurt 모듈이 한 틱에 한 번만 낸다
-        v[V.lives] -= p.hitLives;
+      } else if (ev.type === E.fsm && ctx.get(ev.a)?.components.boss) {
+        // 보스 단계가 바뀌면(phases 모듈의 setFsm) 탄을 지우고 단계 이름을 띄운다
+        clearBullets();
+        const name = p.phaseNames[String(ctx.get(ev.a)?.components.fsm?.state)];
+        if (name) bannerText(name);
       }
     }
     if (hit) clearBullets();
 
-    // 보스 단계가 올라가면(phases 모듈이 fsm.state 를 phaseStates 다음 것으로) 탄을 지우고 단계 이름을 띄운다
-    for (const t of ctx.tables(C.boss))
-      for (const id of t.ids) {
-        const i = p.phaseStates.indexOf(String(ctx.get(id)?.components.fsm?.state));
-        if (i > v[V.phase]) {
-          v[V.phase] = i;
-          clearBullets();
-          bannerText(p.phaseNames[i]);
-        }
-      }
     v[V.best] = Math.max(v[V.best], v[V.score]);
-    v[V.bossHp] = Math.max(0, p.winDamage - v[V.damage]);
+    v[V.damage] = Math.min(v[V.damage], p.winDamage);
+    v[V.bossHp] = p.winDamage - v[V.damage];
+    v[V.bossMax] = p.winDamage;
     if (v[V.lives] <= 0) return void (ctx.game.status = "lost");
 
     // 격파: 보스를 잔해로 바꾸고 잠시 폭발한 뒤 승리
@@ -95,7 +91,7 @@ const rules = system(
         for (let r = 0; r < t.ids.length; r++) {
           const c = core(t), id = t.ids[r];
           ctx.emit(p.defeatEvent, id);
-          ctx.spawn(p.wreck, { pos: { x: c.x[r], y: c.y[r] } });
+          ctx.setField(ctx.spawn(p.wreck, { pos: { x: c.x[r], y: c.y[r] } }), F.blink.ticks, p.defeatTicks);
           ctx.destroy(id);
         }
       clearBullets();

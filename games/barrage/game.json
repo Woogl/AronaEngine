@@ -13,9 +13,9 @@
     "down": {"keys":["ArrowDown","s"]},
     "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]},
     "steer": {"keys":[],"mouse":["left"]},
-    "focus": {"keys":["Shift"],"pad":["B","RB"],"label":"정밀"}
+    "precise": {"keys":["Shift"],"pad":["B","RB"],"label":"정밀"}
   },
-  "vars": {"score":0,"lives":3,"damage":0,"best":0,"graze":0,"bossHp":400,"bossMax":400,"phase":0,"defeat":0},
+  "vars": {"score":0,"lives":3,"damage":0,"best":0,"graze":0,"bossHp":400,"bossMax":400,"defeat":0},
   "save": {"vars":["best"]},
   "startScene": "title",
   "backdrop": {
@@ -64,7 +64,7 @@
   "systems": [
     {"use":"inputMove","with":{"tag":"player","speed":240}},
     {"use":"followPointer","with":{"tag":"player","speed":300,"action":"steer"}},
-    {"use":"preciseMove","with":{"tag":"player","action":"focus","factor":0.45,"dot":"hitbox"}},
+    {"use":"preciseMove","with":{"tag":"player","action":"precise","factor":0.45,"dot":"hitbox"}},
     {"use":"sway","with":{"tag":"boss","amplitude":150,"periodTicks":420}},
     {
       "use": "shoot",
@@ -143,8 +143,7 @@
         "grazeScore": 2,
         "hitLives": 1,
         "winDamage": 400,
-        "phaseStates": ["phase1","phase2","phase3"],
-        "phaseNames": ["","PHASE 2","FINAL PHASE"],
+        "phaseNames": {"phase2":"PHASE 2","phase3":"FINAL PHASE"},
         "banner": "banner",
         "wreck": "wreck",
         "defeatTicks": 150,
