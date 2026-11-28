@@ -2,7 +2,7 @@
   "$schema": "../../schema/game.schema.json",
   "id": "tinpot",
   "title": "Tinpot Commando",
-  "description": "사막 고철장을 달리며 쏘고 뛰는 런앤건. 볼트봇과 포탑을 쓸어버리고(머리를 밟아도 된다) 끝에서 기다리는 보행 전차 기어헐크의 탄막을 뛰어넘어 부숴라. 헤비 상자는 3갈래 연사, 구급상자는 목숨 +1.",
+  "description": "사막 고철장을 달리며 쏘고 뛰는 런앤건. 볼트봇과 포탑을 쓸어버리고(머리를 밟아도 된다) 끝에서 기다리는 보행 전차 기어헐크의 탄막을 뛰어넘어 부숴라. H 상자는 기관총(탄약 150발), 권총은 누를 때마다 한 발, 구급상자는 목숨 +1.",
   "tickRate": 60,
   "world": {"width":3520,"height":320,"background":"#2d1b3d"},
   "view": {"width":480,"height":320},
@@ -83,13 +83,14 @@
   "animations": {
     "hero_idle": {"frames":["hero","hero","hero","hero_blink","hero_blink","hero_blink"],"fps":3},
     "hero_run": {"frames":["hero_run1","hero_run2","hero_run3","hero_run4","hero_run5","hero_run6"],"fps":14},
-    "hero_air": {"frames":["hero_jump"],"fps":1},
+    "hero_air": {"frames":["hero_crouch","hero_rise","hero_rise","hero_jump"],"fps":12,"loop":false},
     "grunt_walk": {"frames":["grunt1","grunt2","grunt3","grunt4"],"fps":7},
     "turret_idle": {"frames":["turret","turret","turret","turret","turret","turret_fire"],"fps":6},
     "boom_burst": {"frames":["boom1","boom2","boom3","boom4","boom5"],"fps":12,"loop":false},
     "grunt_die": {"frames":["grunt_hit","grunt_hit","grunt_fall","grunt_down"],"fps":10,"loop":false},
     "shot_fly": {"frames":["muzzle1","muzzle2","tracer"],"fps":30,"loop":false},
-    "boss_idle": {"frames":["boss1","boss2"],"fps":3}
+    "boss_idle": {"frames":["boss1","boss2"],"fps":3},
+    "hero_drop": {"frames":["hero_jump","hero_fall"],"fps":8,"loop":false}
   },
   "components": {
     "player": {},
@@ -112,7 +113,8 @@
     "cannon": {},
     "gatling": {},
     "grenade": {},
-    "explosion": {}
+    "explosion": {},
+    "kick": {"ticks":0}
   },
   "initial": [],
   "tilemap": {
@@ -160,8 +162,7 @@
         "count": 1,
         "spread": 0,
         "onlyIf": "gun.ammo",
-        "fireEvent": "burst",
-        "jitter": 3
+        "fireEvent": "burst"
       }
     },
     {
@@ -174,9 +175,10 @@
         "aim": "facing",
         "upAction": "up",
         "muzzle": 14,
-        "everyTicks": 16,
+        "everyTicks": 8,
         "skipIf": "gun.ammo",
-        "fireEvent": "fire"
+        "fireEvent": "fire",
+        "trigger": "press"
       }
     },
     {"use":"spawner"},
@@ -261,7 +263,19 @@
     {"use":"followParent"},
     {
       "use": "animate",
-      "with": {"tag":"player","idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_air","minSpeed":20}
+      "with": {"tag":"player","idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_drop","minSpeed":20}
+    },
+    {
+      "use": "pose",
+      "with": {
+        "tag": "player",
+        "upAction": "up",
+        "shoot": "hero_shoot",
+        "up": "hero_up",
+        "upShoot": "hero_upshot",
+        "runUp": "hero_runup",
+        "kickTicks": 6
+      }
     },
     {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hit","bounce":380}},
     {"use":"overlap","with":{"a":"shot","b":"enemy","event":"strike"}},
@@ -300,7 +314,7 @@
       }
     },
     {"use":"bossPhase","with":{"tag":"boss","phase2Hp":35,"phase3Hp":15,"guns":"bossgun"}},
-    {"use":"countdown","with":{"field":"blink.ticks"}},
+    {"use":"countdown","with":{"field":["blink.ticks","kick.ticks"]}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"bullet","margin":16}},
     {"use":"despawnOutside","with":{"tag":"shot","margin":16,"bounds":"view"}}

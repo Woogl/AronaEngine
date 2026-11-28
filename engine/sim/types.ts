@@ -75,7 +75,7 @@ export interface State {
   tick: number;
   scene: string; // 현재 씬 이름 (scenes 가 없으면 "")
   sceneTick: number; // 현재 씬에 들어온 뒤 지난 틱
-  /** 화면(카메라) 좌상단 월드 좌표. 매 틱 시스템이 끝난 뒤 엔진이 camera.follow 목표로 부드럽게 옮기고, 씬에 들어가면 바로 맞춘다.
+  /** 화면(카메라) 좌상단 월드 좌표. 매 틱 시스템이 끝난 뒤 엔진이 camera.follow 목표로 부드럽게 옮기고, 씬에 들어갈 때와 씬 첫 틱이 끝날 때는 바로 맞춘다 (첫 틱에 게임 규칙이 시작 위치를 옮길 수 있다).
    *  화면에 보이는 것·화면 밖 판정·포인터 월드 좌표가 모두 이 값을 쓴다 (흔들림만 렌더 전용으로 더한다) */
   camera: Vec;
   seed: number;
@@ -87,6 +87,8 @@ export interface State {
   ecs: EcsStore;
   events: GameEvent[]; // 이번 틱에 발생한 이벤트
   held: string[]; // 지난 틱에 눌려 있던 액션 (이름 순). ctx.pressed·released 를 계산한다
+  /** 진입·이탈 이벤트를 쓰는 overlap 마다 지난 틱에 겹친 쌍 [a, b, a, b, …] (번호 순). 키는 "a>b>event>enterEvent>exitEvent". 씬에 들어가면 비운다 */
+  touching: Record<string, number[]>;
 }
 
 export interface SystemRef {

@@ -6,7 +6,7 @@ import { core, entities } from "./ecs.ts";
 import { system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
-import { createState, step } from "./world.ts";
+import { createState, hashState, step } from "./world.ts";
 import type { Entity, GameDef, State, SystemRef } from "./types.ts";
 
 const TS = 32;
@@ -325,4 +325,73 @@ test("터널링: 조각으로 나눠 빠르게 언덕을 넘어도 내리막 표
   const off = walk(ledge, 3000, 4).find((e) => e.pos.x - 10 > 4 * TS);
   assert.ok(off, "턱을 벗어났다");
   assert.equal(off.onGround, false, `턱을 벗어난 틱에는 공중 (x ${off.pos.x})`);
+});
+
+// overlap 진입·이탈: 지난 틱 쌍을 state.touching 에 두고 비교한다
+const zoneWorld = (heroVel: number, extra: Partial<GameDef> = {}) =>
+  world(["........"], {
+    world: { width: 400, height: 100, background: "#000" },
+    tilemap: undefined,
+    components: { hero: {}, zone: {} },
+    prefabs: { hero: { components: { hero: {} }, collider: { w: 10, h: 10 }, vel: { x: heroVel, y: 0 } }, zone: { components: { zone: {} }, collider: { w: 40, h: 40 } } },
+    initial: [{ prefab: "hero", pos: { x: 20, y: 50 } }, { prefab: "zone", pos: { x: 100, y: 50 } }],
+    systems: [{ use: "move" }, { use: "overlap", with: { a: "hero", b: "zone", event: "inside", enterEvent: "enter", exitEvent: "exit" } }],
+    ...extra,
+  });
+const timeline = (def: GameDef, ticks: number) => {
+  let s = createState(def, 1);
+  const out: string[] = [];
+  for (let i = 0; i < ticks; i++) {
+    s = step(def, builtinSystems, s, []);
+    for (const e of s.events) out.push(`${i}:${e.type}`);
+  }
+  return { s, out };
+};
+
+test("overlap 진입·이탈: 들어간 틱에 enter 한 번, 겹친 동안 매 틱 event, 나간 틱에 exit 한 번", () => {
+  const { out } = timeline(zoneWorld(600), 30); // 틱당 10px: x 75~125 구간(가장자리 포함 75 < x < 125)을 지난다
+  const enters = out.filter((e) => e.endsWith(":enter")), exits = out.filter((e) => e.endsWith(":exit")), inside = out.filter((e) => e.endsWith(":inside"));
+  assert.equal(enters.length, 1, out.join(" "));
+  assert.equal(exits.length, 1, out.join(" "));
+  assert.ok(inside.length >= 4, `안에 있는 동안 매 틱 (${inside.length})`);
+  const tick = (e: string) => Number(e.split(":")[0]);
+  assert.equal(tick(enters[0]), tick(inside[0]), "enter 는 처음 겹친 틱");
+  assert.equal(tick(exits[0]), tick(inside[inside.length - 1]) + 1, "exit 는 처음 떨어진 틱");
+});
+
+test("overlap 진입·이탈: 한쪽이 사라져도 exit, 씬에 다시 들어가면 겹침을 잊고 다시 enter", () => {
+  const still = zoneWorld(0, { initial: [{ prefab: "hero", pos: { x: 100, y: 50 } }, { prefab: "zone", pos: { x: 100, y: 50 } }] });
+  const killer = { ...builtinSystems, kill: system({}, "3틱째 zone 삭제", (ctx) => { if (ctx.game.tick === 3) for (const { t, row } of ctx.rows("zone")) ctx.destroy(t.ids[row]); }) };
+  const d = { ...still, systems: [{ use: "kill" }, ...still.systems] };
+  let s = createState(d, 1);
+  const types: string[] = [];
+  for (let i = 0; i < 6; i++) (s = step(d, killer, s, [])), types.push(s.events.map((e) => e.type).join("+") || "-");
+  assert.deepEqual(types, ["inside+enter", "inside", "inside", "exit", "-", "-"]);
+  assert.deepEqual(s.touching, {}, "쌍이 없으면 키를 지운다");
+  // 씬: 같은 씬으로 다시 들어가면 겹친 채 시작해도 다시 enter
+  const scened: GameDef = { ...still, scenes: { a: {} }, startScene: "a", systems: [{ use: "again" }, ...still.systems] };
+  const again = { ...builtinSystems, again: system({}, "2틱째 같은 씬 다시", (ctx) => { if (ctx.game.tick === 2) ctx.goto("a"); }) };
+  s = createState(scened, 1);
+  const seen: string[] = [];
+  for (let i = 0; i < 5; i++) (s = step(scened, again, s, [])), seen.push(s.events.map((e) => e.type).join("+") || "-");
+  assert.ok(seen[0].includes("enter") && seen.slice(3).some((x) => x.includes("enter")), `씬 다시 들어간 뒤 enter (${seen.join(" ")})`);
+  assert.ok(!seen.some((x) => x.includes("exit")), "씬이 바뀌어도 exit 는 내지 않는다");
+});
+
+test("overlap 진입·이탈: state.touching 은 JSON 으로 저장했다 이어도 같은 결과 (스냅샷·리플레이)", () => {
+  const def = zoneWorld(600);
+  let s = createState(def, 1);
+  for (let i = 0; i < 8; i++) s = step(def, builtinSystems, s, []);
+  assert.ok(Object.keys(s.touching).length === 1, `겹친 채 멈춘다 (${JSON.stringify(s.touching)})`);
+  let copy = JSON.parse(JSON.stringify(s)) as State;
+  for (let i = 0; i < 10; i++) (s = step(def, builtinSystems, s, [])), (copy = step(def, builtinSystems, copy, []));
+  assert.equal(hashState(copy), hashState(s));
+});
+
+test("검증: overlap 은 event·enterEvent·exitEvent 중 하나 이상", () => {
+  const def = zoneWorld(0);
+  def.systems = [{ use: "overlap", with: { a: "hero", b: "zone" } }];
+  assert.match(validateDef(def, builtinSystems).join("\n"), /event·enterEvent·exitEvent 중 하나 이상/);
+  def.systems = [{ use: "overlap", with: { a: "hero", b: "zone", enterEvent: "enter" } }];
+  assert.deepEqual(validateDef(def, builtinSystems), []);
 });

@@ -118,3 +118,11 @@ test("lineOfSight: aimAt 사이를 solid 타일이 가리면 쏘지 않는다", 
   assert.equal(sight(4), 0, "사이(x 200~250)에 벽이 있으면 쏘지 않는다");
   assert.equal(sight(10), 1, "벽이 대상 너머면 쏜다");
 });
+
+test("trigger press: 누르고 있어도 한 발, 뗐다 다시 눌러야 또 쏜다", () => {
+  const def = world([{ use: "shoot", with: { ...base, everyTicks: 4, action: "fire", aim: "facing", trigger: "press" } }]);
+  assert.deepEqual(validateDef(def, systems), []);
+  assert.equal(bullets(run(def, Array(30).fill(["fire"]))).length, 1, "꾹 누르면 한 발");
+  const taps = Array.from({ length: 30 }, (_, i) => (i % 6 < 3 ? ["fire"] : []));
+  assert.equal(bullets(run(def, taps)).length, 5, "6틱마다 다시 누르면 5발");
+});

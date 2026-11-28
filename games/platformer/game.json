@@ -12,7 +12,7 @@
     "right": {"keys":["ArrowRight","d"]},
     "jump": {"keys":["ArrowUp","w"," ","z","Enter"],"pad":["A","B","Start"]}
   },
-  "vars": {"coins":0,"time":90,"best":0,"lives":3},
+  "vars": {"coins":0,"time":90,"best":0,"lives":3,"checkX":0,"checkY":0},
   "save": {"vars":["best"]},
   "startScene": "title",
   "backdrop": {
@@ -123,6 +123,7 @@
     "enemy": {},
     "coin": {},
     "goal": {},
+    "checkpoint": {},
     "squash": {},
     "platform": {},
     "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0}
@@ -139,6 +140,7 @@
       "o": {"prefab":"coin"},
       "e": {"prefab":"slime"},
       "F": {"prefab":"flag"},
+      "C": {"prefab":"checkpoint"},
       "/": {"slope":"up","sprite":"grass_up"},
       "\\": {"slope":"down","sprite":"grass_down"},
       "L": {"prefab":"lift"}
@@ -151,7 +153,7 @@
       "             ooo    o o o o              o o o             =",
       "            ===== L              o      =======       o o  =",
       "     oooo                        #                         =",
-      " P  /####\\     e           ^^    %  o o              e    F=",
+      " P  /####\\     e           ^^  C %  o o              e    F=",
       "####################  ###########%##############   #########",
       "%%%%%%%%%%%%%%%%%%%%  %%%%%%%%%%%%%%%%%%%%%%%%%%   %%%%%%%%%"
     ]
@@ -162,6 +164,7 @@
     "stomp": {"wave":"square","freq":600,"freqEnd":150,"duration":0.12,"volume":0.15},
     "hurt": {"wave":"sawtooth","freq":300,"freqEnd":60,"duration":0.5,"volume":0.18},
     "land": {"wave":"sine","freq":120,"freqEnd":60,"duration":0.08,"volume":0.15},
+    "flag": {"wave":"triangle","freq":523,"freqEnd":1046,"duration":0.3,"volume":0.18},
     "win": {"wave":"square","freq":523,"freqEnd":1568,"duration":0.6,"volume":0.15},
     "start": {"wave":"triangle","freq":440,"freqEnd":880,"duration":0.25}
   },
@@ -174,6 +177,7 @@
     "fell": "hurt",
     "land": "land",
     "goal": "win",
+    "checkpoint": "flag",
     "scene": "start"
   },
   "systems": [
@@ -197,6 +201,11 @@
     {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hurt","bounce":420}},
     {"use":"overlap","with":{"a":"player","b":"coin","event":"pickup"}},
     {"use":"overlap","with":{"a":"player","b":"goal","event":"goal"}},
+    {"use":"overlap","with":{"a":"player","b":"checkpoint","enterEvent":"reach"}},
+    {
+      "use": "checkpoint",
+      "with": {"reach":"reach","flag":"checkpoint","lit":"checkpoint_on","player":"player","event":"checkpoint"}
+    },
     {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"respawn"}},

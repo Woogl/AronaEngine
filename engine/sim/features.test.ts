@@ -415,7 +415,7 @@ const wide = (camAt: number, camVel = 0): GameDef => {
   return d;
 };
 
-test("카메라: State 에 있고, 씬에 들어가면 대상에 바로 맞추며, 대상이 움직이면 매 틱 남은 거리의 일정 비율씩 따라간다", () => {
+test("카메라: State 에 있고, 씬에 들어가면 대상에 바로 맞추고 씬 첫 틱 끝에도 바로 맞추며, 그 뒤 대상이 움직이면 매 틱 남은 거리의 일정 비율씩 따라간다", () => {
   const d = wide(500, 100);
   d.systems = [{ use: "move", with: { tag: "cam" } }];
   let s = createState(d, 1);
@@ -425,9 +425,9 @@ test("카메라: State 에 있고, 씬에 들어가면 대상에 바로 맞추�
   for (let i = 1; i <= 5; i++) {
     s = step(d, systems, s, []);
     const target = 500 + 10 * i - 100; // 100px/s × 0.1s
-    expect += (target - expect) * k;
+    expect = i === 1 ? target : expect + (target - expect) * k; // 씬 첫 틱은 그 틱에 옮긴 자리에 바로 (게임 규칙이 시작 위치를 옮길 수 있다)
     assert.ok(Math.abs(s.camera.x - expect) < 1e-9, `틱 ${i}: ${s.camera.x} ≈ ${expect}`);
-    assert.ok(s.camera.x < target, "목표보다 늦게 따라간다");
+    if (i > 1) assert.ok(s.camera.x < target, "목표보다 늦게 따라간다");
   }
   assert.equal(hashState(step(d, systems, s, [])), hashState(step(d, systems, s, [])), "결정론");
 });

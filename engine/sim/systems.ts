@@ -98,17 +98,32 @@ export const builtinSystems: SystemRegistry = {
   }),
 
   overlap: system(
-    { a: ref("component"), b: ref("component"), event: emits() },
-    "컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). 원·사각 조합은 정확히 판정하고, 이번 틱 이동 경로(pos - vel*dt → pos)를 쓸어 보므로 빠른 총알도 얇은 상대를 건너뛰지 않는다 (vel 을 이번 틱 실제 이동으로 보니 move 뒤에 둔다). 무적 같은 거르기는 이벤트를 받는 쪽(hurt·게임 규칙)이 한다",
+    { a: ref("component"), b: ref("component"), event: opt(emits()), enterEvent: opt(emits()), exitEvent: opt(emits()) },
+    "컴포넌트 a·b 를 가진 엔티티가 겹치면 매 틱 event(a.id, b.id), 겹치기 시작한 틱에 enterEvent, 지난 틱에 겹쳤는데 이번 틱에 떨어졌거나 한쪽이 사라졌으면 exitEvent (셋 중 하나 이상. 지난 틱 쌍은 state.touching 에 JSON 으로, 씬에 들어가면 비운다). 원·사각 조합은 정확히 판정하고, 이번 틱 이동 경로(pos - vel*dt → pos)를 쓸어 보므로 빠른 총알도 얇은 상대를 건너뛰지 않는다 (vel 을 이번 틱 실제 이동으로 보니 move 뒤에 둔다). 무적 같은 거르기는 이벤트를 받는 쪽(hurt·게임 규칙)이 한다",
     (ctx, p) => {
       // 이벤트 순서가 반응 결과를 바꾸므로 엔티티 번호 순서로 짝을 맞춘다
       const bs = ctx.rows(p.b);
       const as = ctx.rows(p.a);
       // 공간 해시로 후보만 비교 (순서는 모든 쌍 비교와 같다)
+      const key = p.enterEvent || p.exitEvent ? `${p.a}>${p.b}>${p.event ?? ""}>${p.enterEvent ?? ""}>${p.exitEvent ?? ""}` : undefined;
+      const before = new Set<string>();
+      const was = key ? (ctx.game.touching[key] ?? []) : [];
+      for (let i = 0; i < was.length; i += 2) before.add(`${was[i]},${was[i + 1]}`);
+      const now: number[] = [];
       forEachCandidate(as, bs, ({ t: ta, row: i }, k) => {
         const { t: tb, row: j } = bs[k];
-        if (ta.ids[i] !== tb.ids[j] && overlaps(core(ta), i, core(tb), j, ctx.dt)) ctx.emit(p.event, ta.ids[i], tb.ids[j]);
+        const a = ta.ids[i], b = tb.ids[j];
+        if (a === b || !overlaps(core(ta), i, core(tb), j, ctx.dt)) return;
+        if (p.event) ctx.emit(p.event, a, b);
+        if (!key) return;
+        now.push(a, b);
+        if (!before.delete(`${a},${b}`) && p.enterEvent) ctx.emit(p.enterEvent, a, b);
       }, ctx.dt);
+      if (!key) return;
+      // 지난 틱 쌍 중 이번에 겹치지 않은 것 (지난 틱 순서대로)
+      if (p.exitEvent) for (let i = 0; i < was.length; i += 2) if (before.has(`${was[i]},${was[i + 1]}`)) ctx.emit(p.exitEvent, was[i], was[i + 1]);
+      if (now.length) ctx.game.touching[key] = now;
+      else delete ctx.game.touching[key];
     },
   ),
 

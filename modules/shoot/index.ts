@@ -26,6 +26,7 @@ const shoot = system(
     speed: num(),
     everyTicks: num(),
     action: opt(ref("action")),
+    trigger: opt(oneOf(["hold", "press"]), "hold"),
     aim: opt(oneOf(["down", "up", "left", "right", "facing"]), "down"),
     aimAt: opt(ref("component")),
     lift: opt(num(), 0),
@@ -44,12 +45,12 @@ const shoot = system(
     states: opt(arr(str())),
     fireEvent: opt(emits()),
   },
-  "tag 엔티티가 shot 을 speed 로 쏜다. 언제: action 이 있으면 누르는 동안 엔티티마다 everyTicks 틱 간격(shooter.last), 없으면 everyTicks 틱마다 자동 (모든 엔티티가 전역 틱으로 같은 박자, 나선 단계도 전역 틱 기준). " +
+  "tag 엔티티가 shot 을 speed 로 쏜다. 언제: action 이 있으면 누르는 동안(trigger: press 면 새로 누른 틱에만, 누르고 있어도 연사 안 됨) 엔티티마다 everyTicks 틱 간격(shooter.last), 없으면 everyTicks 틱마다 자동 (모든 엔티티가 전역 틱으로 같은 박자, 나선 단계도 전역 틱 기준). " +
     "방향: aimAt 엔티티 쪽, 아니면 aim(down·up·left·right·facing), upAction 을 누르면 위. lift 면 그 방향을 위로 lift 도 들어 올림 (오른쪽·왼쪽 모두 위로). lob(탄의 중력 px/s²) 이 있으면 aimAt 쪽 수평에서 lift 도로, 대상 거리에 떨어지는 속도로 던짐 (최대 speed). 모양: count 발을 spread 도 부채꼴(360 이면 고리)로, turn 도씩 회전(나선, everyTicks 틱마다 한 단계), ±jitter 도 흔들림, gap 이면 나란히. " +
     "muzzle px 앞에서 나온다. 거르기: reach(aimAt 이 그 거리 안), lineOfSight 면 aimAt 까지 solid 타일이 가리지 않을 때만 (벽 너머는 보지 못한다), onlyIf/skipIf(엔티티의 컴포넌트.필드 > 0 일 때만/아닐 때만), states 면 엔티티의 fsm.state 가 그중 하나일 때만 (보스 단계. 단계는 게임 코드가 ctx.setFsm 으로 바꾸고, 이름은 검증하지 않으니 오타면 쏘지 않는다). 쏘면 fireEvent",
   (ctx, p) => {
     const tick = ctx.game.tick;
-    if (p.action ? !ctx.input.has(p.action) : tick % p.everyTicks !== 0) return;
+    if (p.action ? !(p.trigger === "press" ? ctx.pressed : ctx.input).has(p.action) : tick % p.everyTicks !== 0) return;
     const volley = Math.floor(tick / p.everyTicks);
     const target = p.aimAt ? firstPos(ctx, p.aimAt) : undefined;
     if (p.aimAt && p.reach !== undefined && !target) return;
