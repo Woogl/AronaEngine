@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"explosion":{},"life":{"ticks":16}},
+  "size": {"x":34,"y":30},
+  "drawSize": {"x":40,"y":40},
+  "sprite": "boom_burst"
+}

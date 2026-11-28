@@ -86,3 +86,21 @@ test("거르기: fsm.state 가 states 밖이면(fsm 이 없어도) 안 쏘고, o
   assert.equal(bullets(run(world([{ use: "shoot", with: { ...base, everyTicks: 10, onlyIf: "power.ticks" } }]), idle(30))).length, 0);
   assert.equal(bullets(run(world([{ use: "shoot", with: { ...base, everyTicks: 10, skipIf: "power.ticks" } }]), idle(30))).length, 3);
 });
+
+test("lift: 조준 방향을 왼쪽·오른쪽 어느 쪽이든 위로 들어 올린다", () => {
+  const right = bullets(run(world([{ use: "shoot", with: { ...base, everyTicks: 10, aimAt: "hero", lift: 45 } }], 300), idle(1)))[0];
+  assert.ok(right.vel.x > 0 && right.vel.y < 0 && Math.abs(right.vel.x + right.vel.y) < 1e-6, `오른쪽 ${right.vel.x},${right.vel.y}`);
+  const left = bullets(run(world([{ use: "shoot", with: { ...base, everyTicks: 10, aimAt: "hero", lift: 45 } }], 0), idle(1)))[0];
+  assert.ok(left.vel.x < 0 && left.vel.y < 0 && Math.abs(left.vel.x - left.vel.y) < 1e-6, `왼쪽 ${left.vel.x},${left.vel.y}`);
+});
+
+test("lob: 중력 lob 으로 대상 거리에 떨어지는 속도로 던진다 (가까우면 느리게, 멀면 빠르게)", () => {
+  const vx = (x: number) => bullets(run(world([{ use: "shoot", with: { ...base, speed: 1000, everyTicks: 10, aimAt: "hero", lift: 45, lob: 900 } }], x), idle(1)))[0];
+  for (const tx of [160, 300]) {
+    const b = vx(tx);
+    // 45° 로 던지면 비행 시간 t = 2·vy/g, 수평 거리 = vx·t 가 대상까지 거리와 같다
+    const range = (b.vel.x * 2 * -b.vel.y) / 900;
+    assert.ok(Math.abs(range - (tx - 100)) < 1e-6, `대상 ${tx - 100}px, 낙하 ${range}`);
+  }
+  assert.ok(vx(160).vel.x < vx(300).vel.x);
+});
