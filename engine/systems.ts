@@ -7,6 +7,7 @@ import { arr, bool, either, emits, num, oneOf, opt, pair, ref, scalar, str, syst
 import { BUILTIN_COMPONENTS } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { resolvePrefab } from "./prefabs.ts";
+import { forEachCandidate } from "./spatial.ts";
 import { overlappingTiles, solidAt, tileAt } from "./tilemap.ts";
 import type { Ctx, SystemRegistry } from "./types.ts";
 
@@ -144,11 +145,12 @@ export const builtinSystems: SystemRegistry = {
     (ctx, p) => {
       // 이벤트 순서가 Op 결과를 바꾸므로 엔티티 번호 순서로 짝을 맞춘다
       const bs = ctx.rows(p.b);
-      for (const { t: ta, row: i } of ctx.rows(p.a)) {
-        if (p.skipIf && (numCol(ta, p.skipIf)?.[i] ?? 0) > 0) continue;
-        const ca = core(ta);
-        for (const { t: tb, row: j } of bs) if (ta.ids[i] !== tb.ids[j] && overlaps(ca, i, core(tb), j)) ctx.emit(p.event, ta.ids[i], tb.ids[j]);
-      }
+      const as = ctx.rows(p.a).filter(({ t, row }) => !(p.skipIf && (numCol(t, p.skipIf)?.[row] ?? 0) > 0));
+      // 공간 해시로 후보만 비교 (순서는 모든 쌍 비교와 같다)
+      forEachCandidate(as, bs, ({ t: ta, row: i }, k) => {
+        const { t: tb, row: j } = bs[k];
+        if (ta.ids[i] !== tb.ids[j] && overlaps(core(ta), i, core(tb), j)) ctx.emit(p.event, ta.ids[i], tb.ids[j]);
+      });
     },
   ),
 
@@ -365,20 +367,19 @@ export const builtinSystems: SystemRegistry = {
     (ctx, p) => {
       // 첫 번째로 밟힌 상대만 밟기가 되므로 엔티티 번호 순서로 짝을 맞춘다
       const bs = ctx.rows(p.b);
-      for (const { t: ta, row: i } of ctx.rows(p.a)) {
+      forEachCandidate(ctx.rows(p.a), bs, ({ t: ta, row: i }, k) => {
         const a = core(ta);
         const invincible = p.skipIf !== undefined && (numCol(ta, p.skipIf)?.[i] ?? 0) > 0;
-        for (const { t: tb, row: j } of bs) {
-          const b = core(tb);
-          if (!overlaps(a, i, b, j)) continue;
-          // 떨어지는 중이고 지난 틱의 발 위치가 상대 머리 근처보다 위였으면 밟기 (빠르게 떨어져도 놓치지 않게)
-          const prevFeet = a.y[i] + a.h[i] / 2 - a.vy[i] * ctx.dt;
-          if (a.vy[i] > 0 && prevFeet <= b.y[j] - b.h[j] / 2 + 6) {
-            a.vy[i] = -p.bounce;
-            ctx.emit(p.stompEvent, ta.ids[i], tb.ids[j]);
-          } else if (!invincible) ctx.emit(p.hitEvent, ta.ids[i], tb.ids[j]);
-        }
-      }
+        const { t: tb, row: j } = bs[k];
+        const b = core(tb);
+        if (!overlaps(a, i, b, j)) return;
+        // 떨어지는 중이고 지난 틱의 발 위치가 상대 머리 근처보다 위였으면 밟기 (빠르게 떨어져도 놓치지 않게)
+        const prevFeet = a.y[i] + a.h[i] / 2 - a.vy[i] * ctx.dt;
+        if (a.vy[i] > 0 && prevFeet <= b.y[j] - b.h[j] / 2 + 6) {
+          a.vy[i] = -p.bounce;
+          ctx.emit(p.stompEvent, ta.ids[i], tb.ids[j]);
+        } else if (!invincible) ctx.emit(p.hitEvent, ta.ids[i], tb.ids[j]);
+      });
     },
   ),
 

@@ -13,7 +13,7 @@ type Layer = "sim" | "browser" | "test";
 export const ENGINE: Record<string, Layer> = {
   "types.ts": "sim", "ecs.ts": "sim", "components.ts": "sim", "params.ts": "sim", "prefabs.ts": "sim",
   "tilemap.ts": "sim", "rng.ts": "sim", "world.ts": "sim", "systems.ts": "sim", "music.ts": "sim",
-  "validate.ts": "sim", "headless.ts": "sim", "schema.ts": "sim", "thumbnail.ts": "sim", "draw.ts": "sim",
+  "validate.ts": "sim", "headless.ts": "sim", "schema.ts": "sim", "thumbnail.ts": "sim", "draw.ts": "sim", "spatial.ts": "sim",
   "contract.ts": "test",
   "browser.ts": "browser", "text-layer.ts": "browser", "render-webgpu.ts": "browser", "renderer.ts": "browser", "audio.ts": "browser", "fx.ts": "browser",
   "input.ts": "browser", "touch.ts": "browser",
