@@ -5,7 +5,7 @@
 ## 코드 구조
 - **어디를 볼지 모르면 먼저 `npm run map`.** engine·tools 의 새 파일은 첫 줄에 `// 하는 일` 한 줄 주석을 쓴다 (없으면 CI 실패). 400줄을 넘으면 경고: 역할별로 쪼갠다.
 - **의존 방향** (`tools/deps.ts`, CI): 엔진 파일의 층(sim/browser/test)은 `engine/` 아래 폴더다. sim 은 sim 만 import 하고 DOM 전역(window·document…)을 쓰지 않는다. engine → modules·games·tools·npm 패키지 금지, `node:` 는 test 층만. 기능 모듈(`modules/<이름>/`)은 `GAME_API`(테스트는 `MODULE_TEST_API` 도)만 쓰고 다른 모듈·게임을 모른다. 게임은 `GAME_API`(main.ts 는 `MAIN_API`, 테스트는 `contract.ts` 도)와 모듈의 `index.ts` 만 import 하고 다른 게임·tools 를 모른다. 넓혀야 하면 그 표만 고치는 작은 PR 을 따로 연다.
-- **멀티플레이 대비:** 락스텝/롤백을 염두에 둔다. 입력은 반드시 액션 이름 배열로만 시뮬레이션에 들어가고, State 는 해시 가능해야 한다. 이 경계를 깨는 변경(시뮬레이션 안에서 DOM/시간/네트워크 직접 접근)은 금지.
+- **멀티플레이 대비:** 락스텝/롤백을 염두에 둔다. 입력은 반드시 액션 이름 배열로만 시뮬레이션에 들어가고 (사람·봇·리플레이 모두 같은 길 = Controller, 조종 대상 = 조작 모듈의 `tag` = Pawn), State 는 해시 가능해야 한다. 이 경계를 깨는 변경(시뮬레이션 안에서 DOM/시간/네트워크 직접 접근)은 금지.
 
 ## 레시피
 - **빌트인 컴포넌트 (엔진 핵심이 쓰는 것만):** `engine/sim/components.ts` `BUILTIN_COMPONENTS` 에 fields·doc → 쓰는 시스템 → `npm run schema` (카탈로그에 나온다) → 테스트.
