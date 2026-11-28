@@ -33,7 +33,7 @@ export const DOM_GLOBALS = /\b(window|document|localStorage|sessionStorage|navig
 /** 엔진 기능을 건너뛰는 호출 (결정론·리플레이·멀티플레이를 깬다). sim 층과 games/ 전부에서 금지. 객체 키·타입 멤버 이름(`performance: 1`)은 괜찮다 */
 export const BYPASS = /(?<![\w$.])(Math\s*\??\.\s*random\b|Math\s*\[|=\s*Math(?![\w$])(?!\s*\.)|(?:Date|performance|setTimeout|setInterval|setImmediate|queueMicrotask|requestIdleCallback|crypto|globalThis|process)(?![\w$])(?!\s*\??:))/;
 /** 명세가 정확도를 정하지 않아 JS 엔진(브라우저·Node 버전)마다 마지막 자리가 다른 연산 (리플레이 해시가 갈린다). sim 층과 games/ 전부에서 금지.
- *  사칙연산·floor·round·abs·min·max 는 IEEE 754 로 같고 Math.sqrt 는 모든 주요 엔진이 정확히 반올림한다. 삼각함수는 engine/sim/math.ts */
+ *  사칙연산·floor·round·abs·min·max 는 IEEE 754 로 같고 Math.sqrt 는 명세가 아니라 관행으로 모든 주요 엔진이 정확히 반올림한다. 삼각함수는 engine/sim/math.ts */
 export const NONDET_MATH = /((?<![\w$.])Math\s*\??\.\s*(?:sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log1p|log2|log10|pow|cbrt|hypot)\b|\*\*)/;
 /** games/<id>/main.ts 가 import 할 수 있는 엔진 모듈 */
 export const MAIN_API = ["browser/browser.ts", "sim/types.ts"];
