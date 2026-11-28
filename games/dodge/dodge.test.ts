@@ -14,6 +14,15 @@ const MAX = 60 * 180; // 3분
 
 gameContract(game, { bot: "greedy" });
 
+test("게임 오버·승리: 가만히 있으면 결국 지고, 숙련 봇은 이길 수 있다", () => {
+  const lose = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.idle });
+  assert.equal(lose.status, "lost");
+  assert.equal(lose.final.scene, "gameover");
+  const win = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.greedy });
+  assert.equal(win.status, "won");
+  assert.equal(win.final.scene, "victory");
+});
+
 test("무적 시간: 맞은 직후 90틱 동안은 다시 맞지 않는다", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.idle });
   const hits = r.events.filter((e) => e.type === "hit").map((e) => e.tick);

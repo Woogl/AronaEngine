@@ -70,7 +70,7 @@ export function newGame(root: string, id: string, from: string, title?: string):
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { positionals, values } = parseArgs({ allowPositionals: true, options: { from: { type: "string", default: "dodge" }, title: { type: "string" } } });
   const id = positionals[0];
-  if (!id) throw new Error('사용법: npm run new -- <id> --from <dodge|platformer> [--title "제목"]');
+  if (!id) throw new Error('사용법: npm run new -- <id> --from <dodge|platformer|barrage> [--title "제목"]');
   const baseBefore = readFileSync("baseline.json", "utf8");
   newGame(".", id, values.from!, values.title);
   const errs = assembleAll();
