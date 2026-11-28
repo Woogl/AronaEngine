@@ -35,7 +35,7 @@ test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (�
   const chains = r.events.filter((e) => e.type === "chain" && e.tick > bossKill.tick).length;
   assert.ok(chains >= 5, `연쇄 폭발 ${chains}번`);
   assert.ok(r.events.some((e) => e.type === "bossdown"), "잔해가 다 탐");
-  assert.equal(r.events.filter((e) => e.type === "mode").length, 2, "보스 단계가 phase2·phase3 로 바뀐다");
+  assert.equal(new Set(r.events.filter((e) => e.type === "mode").map((e) => e.tick)).size, 2, "보스 단계가 phase2·phase3 로 바뀐다 (보스와 달린 포가 같은 틱에)");
   for (const type of ["powerup", "heal", "fire"]) assert.ok(r.events.some((e) => e.type === type), `${type} 이벤트`);
   assert.equal(r.vars.best, r.vars.score, "최고 기록 갱신");
 });
