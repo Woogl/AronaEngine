@@ -169,6 +169,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   const draw = () => {
     audio.setMusic(sceneBgm(def, state));
+    if (def.volume) audio.setVolume(state.vars[def.volume]);
     if (!renderer) return;
     try {
       shown = buildFrame(def, state, { shake: fx.shakeOffset(), world: fx.cmds().concat(inspector.worldCmds()), measure: renderer.measure });
@@ -241,6 +242,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     audioStream: () => audio.stream(),
     /** 지금 재생 중인 배경음악 이름 (오디오가 잠겨 있으면 undefined) */
     music: () => audio.music,
+    volume: () => audio.level,
     /** 화면에 떠 있는 파티클 수 */
     particles: () => fx.count,
     /** 저장 데이터 삭제 (다음 reset 부터 기본값) */
