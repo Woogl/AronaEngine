@@ -11,15 +11,16 @@
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
       "e": {"prefab":"slime"},
-      "F": {"prefab":"flag"}
+      "F": {"prefab":"flag"},
+      "-": {"platform":true,"sprite":"plank"}
     },
     "rows": [
       "                                                            ",
       "                                                           =",
       "                                                           =",
-      "                                              ooo          =",
-      "        ooo   oo                               e           =",
-      "        ===  o  o                      oo    =====         =",
+      "                  oo                          ooo          =",
+      "        ooo   oo ----         oo               e           =",
+      "        ===  o  o            ----      oo    =====         =",
       "                           #                           oo  =",
       " P   e        ^^  o  e     %    ^      ^^                F =",
       "#######################   #%#######################   ######",
