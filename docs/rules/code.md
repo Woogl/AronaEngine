@@ -9,8 +9,8 @@
 
 ## 레시피
 - **빌트인 컴포넌트 (엔진 핵심이 쓰는 것만):** `engine/sim/components.ts` `BUILTIN_COMPONENTS` 에 fields·doc → 쓰는 시스템 → `npm run schema` (카탈로그에 나온다) → 테스트.
-- **기능 모듈(두 번째 게임이 같은 기능을 쓸 때 올리기):** `modules/<케밥 이름>/index.ts` 첫 줄 `// 기능 모듈 <시스템 이름>: 하는 일 한 문장` ("그리고" 없이), 시스템을 옮기고 `export const systems: SystemRegistry = { 이름 }` → 옆에 `<이름>.test.ts` 단위 테스트 → 쓰는 게임마다 `systems.ts` 에서 `import * as 이름 from "../../modules/<이름>/index.ts"` 후 `{ ...builtinSystems, ...이름.systems, ... }` (import = 켜기) → 게임 코드의 옛 시스템을 지운다 → `npm run schema` (카탈로그 "기능 모듈" 절에 나온다). 이벤트 이름은 고정하지 않고 `emits()` 파라미터로 받는다. 모듈 시스템만 쓰는 내부 상태 컴포넌트는 `system(shape, 설명, run, { components: { 이름: { fields, doc } } })` 로 시스템에 둔다 (조립이 그 시스템을 쓰는 게임의 `components` 에 넣는다, 손으로 만든 정의는 `withSystemComponents`). 포인터를 읽는 시스템은 `{ pointer: true }`.
-- **빌트인 시스템:** 모든 게임이 쓰는 장치만 `engine/sim/systems.ts` `builtinSystems` 에 둔다 (shape 가 문서·스키마를 만든다) → `gameplay.test.ts`·`features.test.ts` 에 단위 테스트 → `npm run schema` → `npm run docs:size`.
+- **기능 모듈(두 번째 게임이 같은 기능을 쓸 때 올리기):** `modules/<케밥 이름>/index.ts` 첫 줄 `// 기능 모듈 <시스템 이름>: 하는 일 한 문장` ("그리고" 없이), 시스템을 옮기고 `export const systems: SystemRegistry = { 이름 }` → 옆에 `<이름>.test.ts` 단위 테스트 → 쓰는 게임마다 `systems.ts` 에서 `import * as 이름 from "../../modules/<이름>/index.ts"` 후 `{ ...builtinSystems, ...이름.systems, ... }` (import = 켜기) → 게임 코드의 옛 시스템을 지운다 → `npm run schema` (카탈로그 "기능 모듈" 절에 나온다). 게임 행동(점프 조작·순찰·밟기·스폰 등)이 모듈이다. 이벤트 이름은 고정하지 않고 `emits()` 파라미터로 받는다. 모듈 시스템만 쓰는 내부 상태 컴포넌트는 `system(shape, 설명, run, { components: { 이름: { fields, doc } } })` 로 시스템에 둔다 (조립이 그 시스템을 쓰는 게임의 `components` 에 넣는다, 손으로 만든 정의는 `withSystemComponents`). 포인터를 읽는 시스템은 `{ pointer: true }`.
+- **빌트인 시스템 (엔진 핵심):** 기준은 쓰는 게임 수가 아니라 장치냐 행동이냐다. 어느 장르든 그 위에 짓는 장치(이동·충돌·중력·`moveAndCollide`·`animate`·`followParent`·씬 전환)만 `engine/sim/systems.ts` `builtinSystems` 에 둔다 (shape 가 문서·스키마를 만든다) → `gameplay.test.ts`·`features.test.ts` 에 단위 테스트 → `npm run schema` → `npm run docs:size`.
 - **game.json 필드:** `types.ts` → `schema.ts` → 필요하면 `validate.ts` → `npm run schema` → 테스트.
 - 게임 쪽 레시피(게임 컴포넌트·게임 전용 시스템·새 게임)는 [game.md](game.md).
 

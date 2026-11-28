@@ -18,7 +18,7 @@ npm run dev                        # 개발 서버 (자동 새로고침), 모바
 ```
 engine/            폴더가 곧 의존 층 (tools/deps.ts 가 검사)
   sim/             결정론 시뮬레이션 (DOM·난수·시계 모름): types · world(step·hash) · ecs(아키타입+SoA, 덤프) · components ·
-                   params(시스템 파라미터 DSL) · systems(빌트인 시스템: 모든 게임이 쓰는 장치) · spatial(공간 해시) · prefabs · tilemap · rng ·
+                   params(시스템 파라미터 DSL) · systems(빌트인 시스템: 어느 장르든 쓰는 장치) · spatial(공간 해시) · prefabs · tilemap · rng ·
                    validate · headless(봇·리플레이) · schema · music · thumbnail · draw(그리기 목록) + 테스트
   browser/         브라우저 전용: browser(루프·__engine) · renderer·render-webgpu·text-layer(WebGPU) · audio · fx · input · touch · inspector
   test/            contract(모든 게임 공통 계약 테스트)
