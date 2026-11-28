@@ -18,7 +18,7 @@ const magnet = system(
       for (let r = 0; r < t.ids.length; r++) {
         const dx = tx - c.x[r];
         const dy = ty - c.y[r];
-        const d = Math.hypot(dx, dy);
+        const d = Math.sqrt(dx * dx + dy * dy);
         c.vx[r] = d < p.radius && d > 0 ? (dx / d) * p.strength : 0;
       }
     }

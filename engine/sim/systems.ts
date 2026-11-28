@@ -15,7 +15,8 @@ import type { Ctx, SystemRegistry } from "./types.ts";
 function overlaps(a: CoreCols, i: number, b: CoreCols, j: number) {
   if (a.shape[i] === "circle" && b.shape[j] === "circle") {
     const r = (a.w[i] + b.w[j]) / 2;
-    return (a.x[i] - b.x[j]) ** 2 + (a.y[i] - b.y[j]) ** 2 < r * r;
+    const dx = a.x[i] - b.x[j], dy = a.y[i] - b.y[j];
+    return dx * dx + dy * dy < r * r;
   }
   return Math.abs(a.x[i] - b.x[j]) * 2 < a.w[i] + b.w[j] && Math.abs(a.y[i] - b.y[j]) * 2 < a.h[i] + b.h[j];
 }
@@ -276,7 +277,7 @@ export const builtinSystems: SystemRegistry = {
         const c = core(t);
         for (let r = 0; r < t.ids.length; r++) {
           const dx = pt.x - c.x[r], dy = pt.y - c.y[r];
-          const d = Math.hypot(dx, dy);
+          const d = Math.sqrt(dx * dx + dy * dy);
           const k = d > p.deadZone ? Math.min(p.speed, d / ctx.dt) / d : 0;
           c.vx[r] = dx * k;
           c.vy[r] = dy * k;

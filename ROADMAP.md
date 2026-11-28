@@ -22,15 +22,17 @@ RuonEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으로
 3. 쇼케이스가 GitHub Pages 에 배포된다.
 
 ## 현재
-결정론적 `step(state, input)`(새 State 를 돌려준다), game.json + 항목 폴더 SSOT, 정통 ECS(아키타입 + 열 배열, 명령 버퍼), 타입 있는 컴포넌트와 생성 상수(`C`·`F`·`V`·`E`), 프리팹 상속·부모/자식, 공간 해시 충돌, WebGPU 렌더러, 헤드리스 봇 시뮬레이션, 리플레이·해시, 스프라이트(문자 픽셀아트), 타일맵, 중력/점프, 카메라, 효과음·BGM(신스·음표 문자열), 키보드·터치·게임패드·마우스 입력, 애니메이션, 파티클, 씬, 저장, 인스펙터 1차, `npm run new`, CI, Pages 배포. 게임 규칙은 각 게임의 `systems.ts`(TypeScript)에 있다.
-샘플: `dodge`, `platformer`.
+결정론적 `step(state, input)`(새 State 를 돌려준다), game.json + 항목 폴더 SSOT, 정통 ECS(아키타입 + 열 배열, 명령 버퍼), 타입 있는 컴포넌트와 생성 상수(`C`·`F`·`V`·`E`), 프리팹 상속·부모/자식, 공간 해시 충돌, WebGPU 렌더러, 헤드리스 봇 시뮬레이션, 리플레이·해시, 스프라이트(문자 픽셀아트), 타일맵, 중력/점프, 카메라, 효과음·BGM(신스·음표 문자열), 키보드·터치·게임패드·마우스 입력, 애니메이션, 파티클, 씬, 저장, 인스펙터 1차, `npm run new`, CI, Pages 배포, 결정론 수학(엔진마다 다른 `Math` 함수·`**` 금지, 각도는 `cosSin`). 게임 규칙은 각 게임의 `systems.ts`(TypeScript)에 있다.
+샘플: `dodge`, `platformer`, `barrage`. 바로 플레이: https://woogl.github.io/RuonEngine/
 
 ---
 
-## M1. 코어 강화와 규모
+## M1. 코어 강화와 규모 (완료)
+**쇼케이스:** [dodge](https://woogl.github.io/RuonEngine/dodge.html) · [platformer](https://woogl.github.io/RuonEngine/platformer.html) · [barrage](https://woogl.github.io/RuonEngine/barrage.html) (탄막). 마무리로 M2 의 결정론 수학을 앞당겼다 (M2 범위 참고).
+
 **목표:** 데이터와 연결은 JSON, 규칙은 타입 검사되는 TypeScript 로 나누고, 정의 오류를 실행 전에 잡고, 정통 ECS 저장소로 엔티티 수만 개를 감당한다.
 
-**순서 (PR 하나씩):** 1) AGENTS.md·문서 예산·폴더 구조 검사 2) any 금지·시스템 파라미터 단일 정의 3) 타입 있는 컴포넌트 4) 정통 ECS 저장소 + JSON 덤프 5) 프리팹 상속·부모/자식 6) 상속 규칙·덤프 개선 (Op 조건·수식은 하지 않기로 결정, 이후 Op 자체를 없앰) 7) game.json 쪼개기 7b) `src/engine` → `engine/` 이동 8) WebGPU 렌더러 (M3 에서 앞당김) 9) 성능(공간 해시·`npm run bench`) 10) `npm run new`·인스펙터 1차, 컴포넌트 선언 → TS 타입 자동 생성 11) 탄막 쇼케이스. M1 다음은 M1.5 게임플레이 프레임워크.
+**순서 (PR 하나씩):** 1) AGENTS.md·문서 예산·폴더 구조 검사 2) any 금지·시스템 파라미터 단일 정의 3) 타입 있는 컴포넌트 4) 정통 ECS 저장소 + JSON 덤프 5) 프리팹 상속·부모/자식 6) 상속 규칙·덤프 개선 (Op 조건·수식은 하지 않기로 결정, 이후 Op 자체를 없앰) 7) game.json 쪼개기 7b) `src/engine` → `engine/` 이동 8) WebGPU 렌더러 (M3 에서 앞당김) 9) 성능(공간 해시·`npm run bench`) 10) `npm run new`·인스펙터 1차, 컴포넌트 선언 → TS 타입 자동 생성 11) 탄막 쇼케이스 12) 결정론 수학 (M2 에서 앞당김). M1 다음은 M1.5 게임플레이 프레임워크.
 
 **범위**
 - **타입 있는 컴포넌트:** `tags` + `data` 자루를 `components: { health: { hp: 3 }, ... }` 로 전환. 컴포넌트마다 스키마가 있어 검증기가 오타·잘못된 값을 잡는다. 기존 샘플 두 개를 함께 옮긴다.
@@ -86,7 +88,7 @@ RuonEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으로
 - 레이캐스트, 트리거 영역(겹침 진입/이탈 이벤트).
 - **Tiled 맵 가져오기:** Tiled 가 내보낸 JSON 맵(타일 층·오브젝트 층)을 game.json 타일맵·프리팹 마커로. 쇼케이스 스테이지를 텍스트로도, Tiled 로도 만들 수 있게.
 - 멀티플레이 대비 결정론 점검: 다른 브라우저·Node 에서 같은 해시가 나오는지 CI 로 확인. 어긋나면 고정소수점 도입 검토.
-- **결정론 수학 함수 하나 (오픈월드 대비):** `Math.sin`·`exp`·`hypot` 등은 명세상 엔진마다 결과가 다를 수 있으니 sim 에서 금지하고(`npm run deps` 에 패턴 추가) 엔진이 주는 함수 하나만 쓴다. 첫 사례: 탄막 쇼케이스가 `Math.cos` 때문에 브라우저와 Node 의 해시가 갈려 게임 안에 다항식 `cosSin` 을 두었다. 지금 남은 `Math.hypot`(dodge 자석·followPointer)도 이때 옮긴다.
+- **결정론 수학 (M1 마무리로 앞당겨 완료):** `Math.sin`·`exp`·`pow`·`hypot`·`**` 등은 명세상 엔진마다 결과가 다를 수 있어 sim·게임 코드에서 금지했고(`npm run deps`), 각도는 엔진의 `cosSin`(`engine/sim/math.ts`) 하나만 쓴다. 첫 사례는 탄막 쇼케이스가 `Math.cos` 때문에 브라우저와 Node 의 해시가 갈린 것. 새 함수(예: `atan2`)가 필요하면 같은 파일에 다항식으로 더한다.
 
 **완료 기준**
 - 터널링·원웨이·발판·경사 각각에 대한 시나리오 테스트 통과.
