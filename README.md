@@ -2,6 +2,8 @@
 
 AI First 2D 게임 엔진.
 
+**▶ 게임 목록 (바로 플레이): https://woogl.github.io/RuonEngine/**
+
 자연어 요청만으로 AI가 게임을 만들고, 스스로 플레이·검증하는 브라우저 게임 엔진. 의존성은 TypeScript·esbuild뿐이다.
 
 ```
