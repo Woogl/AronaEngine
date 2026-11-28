@@ -2,27 +2,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runHeadless } from "../../src/engine/headless.ts";
-import { validateDef } from "../../src/engine/validate.ts";
-import { bots, def, systems } from "./index.ts";
+import { gameContract } from "../../src/engine/contract.ts";
+import * as game from "./index.ts";
+
+const { bots, def, systems } = game;
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const MAX = 60 * 120; // 2분
 
-test("게임 정의가 유효하다", () => {
-  assert.deepEqual(validateDef(def, systems), []);
-});
-
-test("결정론: 같은 시드 + 같은 봇 = 같은 해시", () => {
-  const a = runHeadless(def, systems, { seed: 42, maxTicks: 1200, policy: bots.greedy });
-  const b = runHeadless(def, systems, { seed: 42, maxTicks: 1200, policy: bots.greedy });
-  assert.equal(a.hash, b.hash);
-});
-
-test("리플레이: 기록된 입력으로 같은 결과 재현", () => {
-  const a = runHeadless(def, systems, { seed: 7, maxTicks: 1200, policy: bots.greedy });
-  const b = runHeadless(def, systems, { seed: 7, maxTicks: 1200, inputs: a.replay.inputs });
-  assert.equal(a.hash, b.hash);
-});
+gameContract(game, { bot: "greedy" });
 
 test("밸런스: 가만히 있으면 40초 안에 진다", () => {
   for (const seed of SEEDS) {

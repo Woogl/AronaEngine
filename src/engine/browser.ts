@@ -1,14 +1,16 @@
 // 브라우저 런타임: 고정 타임스텝 루프 + 키보드 입력 + window.__engine 디버그 API.
 // __engine 은 AI가 브라우저 자동화(Playwright/Chrome)로 게임을 조작·관찰하기 위한 공식 인터페이스다.
-import { render } from "./render-canvas.ts";
+import { createAudio } from "./audio.ts";
+import { render, viewSize } from "./render-canvas.ts";
 import { createState, hashState, step } from "./world.ts";
 import type { Replay } from "./headless.ts";
 import type { GameDef, State, SystemRegistry } from "./types.ts";
 
 export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: number } = {}) {
   const canvas = document.createElement("canvas");
-  canvas.width = def.world.width;
-  canvas.height = def.world.height;
+  const view = viewSize(def);
+  canvas.width = view.width;
+  canvas.height = view.height;
   canvas.style.cssText = "max-width:100%;max-height:100vh;image-rendering:pixelated;outline:none";
   canvas.tabIndex = 0;
   document.body.append(canvas);
@@ -20,6 +22,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   let state: State = createState(def, seed);
   let inputs: string[][] = [];
   let paused = false;
+  const audio = createAudio(def);
   const held = new Set<string>();
   const keyToAction = new Map<string, string>();
   for (const [name, a] of Object.entries(def.actions)) for (const k of a.keys) keyToAction.set(k, name);
@@ -30,6 +33,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     inputs = [];
   };
   addEventListener("keydown", (e) => {
+    audio.unlock(); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리
     if (e.key === "r" || e.key === "R") return reset((seed + 1) | 0);
     const a = keyToAction.get(e.key);
     if (a) (held.add(a), e.preventDefault());
@@ -43,6 +47,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const tick = (input: string[]) => {
     inputs.push(input);
     state = step(def, systems, state, input);
+    if (!paused) audio.onEvents(state.events);
   };
   const dtMs = 1000 / def.tickRate;
   let acc = 0;
@@ -74,6 +79,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       return api.getState();
     },
     /** 사람이 플레이한 판을 리플레이로 저장 → `npm run sim -- <game> --replay file.json` 으로 재현 */
+    mute: (m = true) => audio.setMuted(m),
     exportReplay: (): Replay => ({ game: def.id, seed, inputs: structuredClone(inputs) }),
   };
   (window as any).__engine = api;
