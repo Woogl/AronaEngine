@@ -103,27 +103,27 @@ const rules = system(
       ctx.destroy(id);
     };
     for (const { a, b } of ctx.events(E.strike)) {
-      if (a === undefined || !ctx.alive(a)) continue; // 한 발은 한 번만 맞는다
+      if (!ctx.alive(a)) continue; // 한 발은 한 번만 맞는다
       ctx.destroy(a);
       damage(b, 1);
     }
     for (const { b } of ctx.events(E.stomp)) damage(b, p.stompDamage);
     for (const { b } of ctx.events(E.hurt)) {
       v[V.lives] -= 1;
-      const lb = b === undefined ? undefined : ctx.locate(b);
-      if (b !== undefined && lb && lb.t.components.includes(C.bullet)) ctx.destroy(b);
+      const lb = ctx.locate(b);
+      if (lb && lb.t.components.includes(C.bullet)) ctx.destroy(b);
     }
     for (const { a, b } of ctx.events(E.powerup)) {
-      if (b === undefined || !ctx.alive(b)) continue;
+      if (!ctx.alive(b)) continue;
       ctx.destroy(b);
-      const l = a === undefined ? undefined : ctx.locate(a);
+      const l = ctx.locate(a);
       const power = l && numCol(l.t, F.gun.ammo);
       if (l && power) power[l.row] = p.heavyAmmo;
       const spread = l && numCol(l.t, F.gun.fanAmmo);
       if (l && spread) spread[l.row] = 0; // 무기는 하나만: 기관총을 먹으면 부채꼴은 끝
     }
     for (const { b } of ctx.events(E.heal)) {
-      if (b === undefined || !ctx.alive(b)) continue;
+      if (!ctx.alive(b)) continue;
       ctx.destroy(b);
       v[V.lives] = Math.min(p.maxLives, v[V.lives] + 1);
     }
@@ -152,21 +152,21 @@ const rules = system(
     }
     // F 상자: 부채꼴 3갈래 spreadAmmo 번 (기관총은 끝), 쏠 때(fan)마다 하나씩
     for (const { a, b } of ctx.events(E.spreadup)) {
-      if (b === undefined || !ctx.alive(b)) continue;
+      if (!ctx.alive(b)) continue;
       ctx.destroy(b);
-      const l = a === undefined ? undefined : ctx.locate(a);
+      const l = ctx.locate(a);
       const spread = l && numCol(l.t, F.gun.fanAmmo);
       const ammo = l && numCol(l.t, F.gun.ammo);
       if (l && spread && ammo) [spread[l.row], ammo[l.row]] = [p.spreadAmmo, 0];
     }
     for (const { a } of ctx.events(E.fan)) {
-      const l = a === undefined ? undefined : ctx.locate(a);
+      const l = ctx.locate(a);
       const spread = l && numCol(l.t, F.gun.fanAmmo);
       if (l && spread) spread[l.row] = Math.max(0, spread[l.row] - 1);
     }
     // 기관총 탄약: 쏠 때(burst)마다 한 발
     for (const { a } of ctx.events(E.burst)) {
-      const l = a === undefined ? undefined : ctx.locate(a);
+      const l = ctx.locate(a);
       const ammo = l && numCol(l.t, F.gun.ammo);
       if (l && ammo) ammo[l.row] = Math.max(0, ammo[l.row] - 1);
     }
@@ -221,7 +221,7 @@ const pose = system(
   "쏘면 kick.ticks=kickTicks 동안 반동 그림(shoot), downAction 이면 숙인 그림(duck), upAction+옆이면 대각선(diag·달리면 runDiag), upAction 만이면 위로 겨눈 그림(up·쏘는 중 upShoot·|vx| > runSpeed 면 runUp). 땅에 있을 때만, animate 뒤에 둔다",
   (ctx, p) => {
     for (const ev of [...ctx.events(E.fire), ...ctx.events(E.burst)]) {
-      const l = ev.a === undefined ? undefined : ctx.locate(ev.a);
+      const l = ctx.locate(ev.a);
       const kick = l && numCol(l.t, F.kick.ticks);
       if (l && kick) kick[l.row] = p.kickTicks;
     }
