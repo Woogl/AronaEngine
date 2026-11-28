@@ -262,7 +262,7 @@ export interface ImageDef {
 /** PNG `images/<image>.png` 의 frame [x, y, w, h] (px) 조각. 항목 파일에서 frame 을 빼면 조립이 그림 전체로 채운다 */
 export interface ImageSpriteDef {
   image: string;
-  frame: [number, number, number, number];
+  frame: number[]; // [x, y, w, h] (game.gen.json 을 읽은 타입이 number[] 라 튜플로 좁히지 않는다. 검증기가 4개를 확인)
 }
 
 /** 픽셀아트를 문자열로 정의. 각 문자는 palette 의 색, "." 은 투명. AI가 텍스트로 직접 그릴 수 있다 */

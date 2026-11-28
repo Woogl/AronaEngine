@@ -121,7 +121,7 @@ test("HUD 막대: vars[value]/vars[max] 만큼 채우고 back 은 전체, 0 이�
 
 test("PNG 조각 그림: 크기는 frame, 픽셀아트와 같은 sprite 명령으로 나가고 아틀라스에 조각만 복사된다", () => {
   const src = "data:image/png;base64,";
-  const piece = { image: "sheet", frame: [2, 1, 2, 2] as [number, number, number, number] };
+  const piece = { image: "sheet", frame: [2, 1, 2, 2] };
   const d = def({ images: { sheet: { src, width: 4, height: 3 } }, sprites: { a: piece, b: px("b") } });
   d.prefabs.hero.spriteScale = 5; // 2x2 조각 → 10x10
   const f = buildFrame(d, createState(d, 1));
@@ -138,4 +138,22 @@ test("PNG 조각 그림: 크기는 frame, 픽셀아트와 같은 sprite 명령�
   assert.deepEqual(at(ax - 1, ay), [0, 0, 0, 0]);
   const [bx, by] = atlas.rects.get(d.sprites!.b as ReturnType<typeof px>)!;
   assert.deepEqual(at(bx, by), [0, 255, 0, 255], "픽셀아트도 같은 아틀라스에");
+});
+
+test("배경 레이어: 줌으로 크기가 소수가 되어도 이어 붙인 그림 사이와 아래 채움 사이에 틈이 없다", () => {
+  const d = def({ backdrop: { layers: [{ sprite: "b", y: 20, scale: 7, parallax: 0.4, fillBelow: "#456" }] } });
+  for (const [x, zoom] of [[0, 1], [13, 1.1], [57.3, 1.37], [5, 0.83]]) {
+    const s = createState(d, 1);
+    s.camera = { x, y: 0, zoom };
+    const f = buildFrame(d, s);
+    const tiles = f.cmds.flatMap((c) => (c.k === "sprite" && c.sprite === d.sprites!.b ? [c] : []));
+    const fill = f.cmds.find((c) => c.k === "rect" && c.color === "#456");
+    assert.ok(tiles.length > 3 && fill && fill.k === "rect");
+    for (const [i, c] of tiles.entries()) {
+      if (i) assert.equal(c.x, tiles[i - 1].x + tiles[i - 1].w, `줌 ${zoom}: 그림 ${i} 가 앞 그림에 바로 붙는다`);
+      assert.equal(c.y + c.h, fill.y, `줌 ${zoom}: 그림 아래가 채움 위에 바로 붙는다`);
+      assert.ok(Number.isInteger(c.x) && Number.isInteger(c.w) && Number.isInteger(c.h));
+    }
+    assert.ok(tiles[0].x <= 0 && tiles[tiles.length - 1].x + tiles[tiles.length - 1].w >= 100, "화면을 다 덮는다");
+  }
 });

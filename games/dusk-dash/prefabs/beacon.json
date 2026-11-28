@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"beacon":{}},
+  "collider": {"w":48,"h":96},
+  "sprite": "beacon_burn",
+  "spriteScale": 3
+}

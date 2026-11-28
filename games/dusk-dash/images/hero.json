@@ -1,0 +1,87 @@
+{
+  "frames": [
+    {
+      "filename": "hero 0.aseprite",
+      "frame": {"x":0,"y":0,"w":24,"h":24},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":24,"h":24},
+      "sourceSize": {"w":24,"h":24},
+      "duration": 70
+    },
+    {
+      "filename": "hero 1.aseprite",
+      "frame": {"x":24,"y":0,"w":24,"h":24},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":24,"h":24},
+      "sourceSize": {"w":24,"h":24},
+      "duration": 90
+    },
+    {
+      "filename": "hero 2.aseprite",
+      "frame": {"x":48,"y":0,"w":24,"h":24},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":24,"h":24},
+      "sourceSize": {"w":24,"h":24},
+      "duration": 70
+    },
+    {
+      "filename": "hero 3.aseprite",
+      "frame": {"x":72,"y":0,"w":24,"h":24},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":24,"h":24},
+      "sourceSize": {"w":24,"h":24},
+      "duration": 70
+    },
+    {
+      "filename": "hero 4.aseprite",
+      "frame": {"x":96,"y":0,"w":24,"h":24},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":24,"h":24},
+      "sourceSize": {"w":24,"h":24},
+      "duration": 90
+    },
+    {
+      "filename": "hero 5.aseprite",
+      "frame": {"x":120,"y":0,"w":24,"h":24},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":24,"h":24},
+      "sourceSize": {"w":24,"h":24},
+      "duration": 70
+    },
+    {
+      "filename": "hero 6.aseprite",
+      "frame": {"x":144,"y":0,"w":24,"h":24},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":24,"h":24},
+      "sourceSize": {"w":24,"h":24},
+      "duration": 100
+    },
+    {
+      "filename": "hero 7.aseprite",
+      "frame": {"x":168,"y":0,"w":24,"h":24},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":24,"h":24},
+      "sourceSize": {"w":24,"h":24},
+      "duration": 100
+    }
+  ],
+  "meta": {
+    "image": "hero.png",
+    "format": "RGBA8888",
+    "size": {"w":192,"h":24},
+    "scale": "1",
+    "frameTags": [
+      {"name":"run","from":0,"to":5,"direction":"forward"},
+      {"name":"jump","from":6,"to":6,"direction":"forward"},
+      {"name":"fall","from":7,"to":7,"direction":"forward"}
+    ]
+  }
+}
