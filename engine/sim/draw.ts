@@ -227,10 +227,16 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
   const order = ids.map((_, i) => i);
   if (!sorted) order.sort((a, b) => zs[a] - zs[b] || ids[a] - ids[b]);
   const blinkOff = Math.floor(tick / 4) % 2 === 0; // blink 깜빡임 (보이기만, 피격 무적은 hurt 모듈)
+  const ui = new Map<Table, boolean>(); // 테이블 → button·label 이 있는가 (엔티티마다 다시 찾지 않게)
+  const hasUi = (t: Table) => {
+    let v = ui.get(t);
+    if (v === undefined) ui.set(t, (v = fieldCol(t, "button.focused") !== undefined || fieldCol(t, "label.text") !== undefined));
+    return v;
+  };
   for (const i of order) {
     const t = tabs[i], r = rows[i], c = core(t);
     if (blinkOff && (numCol(t, "blink.ticks")?.[r] ?? 0) > 0) continue;
-    if (drawBody(out, def, c, r, lookOf(c.prefab[r]).scale, tick, cx, cy, zoom, width, height)) uiCmds(out, def, t, r, vars, measure, cx, cy, zoom);
+    if (drawBody(out, def, c, r, lookOf(c.prefab[r]).scale, tick, cx, cy, zoom, width, height) && hasUi(t)) uiCmds(out, def, t, r, vars, measure, cx, cy, zoom);
   }
 }
 

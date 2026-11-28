@@ -89,7 +89,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
         }
       }
       const list = [...out].sort(); // 순서 고정 (리플레이 비교가 쉬움)
-      const at = pointer ?? tapPoint;
+      const at = tapPoint ?? pointer; // 방금 눌렀으면 누른 자리 (그 뒤로 움직였어도)
       tapPoint = undefined;
       if (def.pointer && at) list.push(`@${Math.round(at.x)},${Math.round(at.y)}`);
       return list;

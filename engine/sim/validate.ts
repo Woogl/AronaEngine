@@ -294,6 +294,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         nd(have && JSON.stringify(have) === JSON.stringify(decl.fields), `systems[${n}]: ${s.use} 의 전용 컴포넌트 components.${c} 가 없거나 다르다 (빌트인·모듈 시스템의 전용 컴포넌트는 npm run assemble 이 넣는다. 손으로 만든 정의는 withSystemComponents)`);
       }
       if (sys.pointer) nd(def.pointer, `systems[${n}]: ${s.use} 는 game.json 에 "pointer": true 필요`);
+      const problem = r.errors.length ? undefined : sys.check?.(s.with ?? {}, def);
+      nd(!problem, `systems[${n}]: ${s.use} 의 ${problem}`);
     });
     // 이 씬에서 생길 수 있는 프리팹 중 자식이 있으면 이 씬의 systems 에 followParent 가 있어야 한다
     const withKids = [...scenePrefabs].filter((n) => childrenOf(n).length);

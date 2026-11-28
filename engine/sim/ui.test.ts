@@ -93,10 +93,34 @@ test("focus: 프리팹에 focused: true 를 준 버튼부터 시작하고, 포�
   assert.equal(hashState(one[3]), hashState(two[3]));
 });
 
-test("focus: tap 을 쓰는데 pointer 가 없으면 오류로 알려 준다", () => {
+test("검증: tap 을 쓰는데 pointer 가 없거나, tap 이 confirm 과 같은 액션이면 거부한다", () => {
   const d = base();
   delete d.pointer;
-  assert.throws(() => run(d, [[]]), /pointer/);
+  assert.match(validateDef(d, builtinSystems).join("\n"), /focus 의 tap 을 쓰려면 game\.json 에 "pointer": true/);
+  for (const confirm of ["tap", ["ok", "tap"]]) {
+    const same = base();
+    same.systems = [{ use: "focus", with: { confirm, event: "select", tap: "tap" } }];
+    assert.match(validateDef(same, builtinSystems).join("\n"), /tap 은 confirm 과 다른 액션/);
+  }
+  const keys = base();
+  delete keys.pointer;
+  keys.systems = [{ use: "focus", with: { confirm: "ok", event: "select" } }];
+  assert.deepEqual(validateDef(keys, builtinSystems), [], "tap 없이 키로만 쓰면 pointer 가 필요 없다");
+});
+
+test("focus: 넓은 버튼은 그 폭 아래 어디서든 위로 눌러 갈 수 있다 (옆 거리는 상대 버튼의 변까지 잰다)", () => {
+  const d = base();
+  d.prefabs.wide = { collider: { w: 180, h: 20 }, color: "#333", components: { button: {} } };
+  d.prefabs.small = { collider: { w: 40, h: 20 }, color: "#333", components: { button: { focused: true } } };
+  d.prefabs.other = { collider: { w: 40, h: 20 }, color: "#333", components: { button: {} } };
+  d.initial = [
+    { prefab: "wide", pos: { x: 100, y: 60 } },
+    { prefab: "small", pos: { x: 30, y: 100 } },
+    { prefab: "other", pos: { x: 100, y: 100 } },
+  ];
+  const seen = run(d, [[], ["up"], ["down"]]);
+  const [wide, small, other] = entities(seen[0]).map((e) => e.id);
+  assert.deepEqual(seen.map((s) => focused(s)[0]), [small, wide, other], "내려올 때는 가운데가 가장 가까운 버튼");
 });
 
 test("그리기: 포커스된 버튼만 outline 색 테두리(상자 바깥 네 변)를 두르고, label 은 지금 언어·변수로 상자 가운데에 쓴다", () => {

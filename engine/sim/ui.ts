@@ -20,6 +20,8 @@ interface Button {
   focused: boolean;
 }
 
+const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : [v]);
+
 function buttons(ctx: Ctx): Button[] {
   return ctx.rows("button").map(({ t, row }) => {
     const c = core(t);
@@ -27,13 +29,14 @@ function buttons(ctx: Ctx): Button[] {
   });
 }
 
-/** from 에서 (dx, dy) 쪽으로 가장 가까운 버튼: 그 방향으로 떨어진 거리가 옆으로 벗어난 거리보다 크거나 같은 것 중, 거리 + 옆으로 벗어난 만큼이 가장 작은 것 (같으면 번호가 작은 것) */
+/** from 에서 (dx, dy) 쪽으로 가장 가까운 버튼: 그 방향으로 떨어진 거리(가운데끼리)가 옆으로 벗어난 거리보다 크거나 같은 것 중, 거리 + 옆으로 벗어난 만큼이 가장 작은 것 (같으면 번호가 작은 것) */
 function nextIn(list: Button[], from: Button, dx: number, dy: number): Button | undefined {
   let best: Button | undefined, bestCost = Infinity;
   for (const b of list) {
     if (b.id === from.id) continue;
     const along = (b.x - from.x) * dx + (b.y - from.y) * dy;
-    const side = Math.abs((b.x - from.x) * dy) + Math.abs((b.y - from.y) * dx);
+    // 옆으로 벗어난 거리는 상대 버튼의 변까지 잰다 (넓은 버튼은 그 폭 어디서든 바로 위·아래다)
+    const side = Math.max(0, Math.abs((b.x - from.x) * dy) - (b.w / 2) * Math.abs(dy)) + Math.max(0, Math.abs((b.y - from.y) * dx) - (b.h / 2) * Math.abs(dx));
     if (along <= 0 || side > along) continue;
     const cost = along + side;
     if (cost < bestCost) (best = b), (bestCost = cost);
@@ -45,12 +48,11 @@ export const uiSystems: SystemRegistry = {
   focus: system(
     { confirm: either(ref("action"), arr(ref("action"))), event: emits(), tap: opt(ref("action")), moveEvent: opt(emits()) },
     "button 컴포넌트 엔티티(버튼) 중 하나에 포커스를 둔다 (button.focused, 화면에 테두리). 방향 액션 left/right/up/down 을 새로 누르면 그쪽으로 가장 가까운 버튼으로 옮기고(moveEvent), " +
-      "confirm 을 새로 누르면 event(a=포커스된 버튼). tap(마우스·터치에 매핑한 액션, game.json 에 pointer: true 필요)을 새로 누른 자리가 버튼 안이면 그 버튼으로 옮기고 바로 event. " +
+      "confirm 을 새로 누르면 event(a=포커스된 버튼). tap(마우스·터치에만 매핑한 액션, confirm 과 달라야 한다. game.json 에 pointer: true 필요)을 새로 누른 자리가 버튼 안이면 그 버튼으로 옮기고 바로 event. " +
       "포커스가 없으면 번호가 가장 작은 버튼에 둔다 (프리팹에 focused: true 를 주면 그 버튼부터). 무엇을 할지는 게임 시스템이 event 의 버튼 엔티티(그 컴포넌트)를 보고 정한다",
     (ctx, p) => {
       const list = buttons(ctx);
       if (!list.length) return;
-      if (p.tap !== undefined && !ctx.def.pointer) throw new Error('focus: tap 을 쓰려면 game.json 에 "pointer": true 가 필요하다');
       let now = list.find((b) => b.focused) ?? list[0];
       let to = now;
       let chosen = false;
@@ -66,6 +68,13 @@ export const uiSystems: SystemRegistry = {
       if (to.id !== now.id && p.moveEvent) ctx.emit(p.moveEvent, to.id);
       now = to;
       if (chosen) ctx.emit(p.event, now.id);
+    },
+    {
+      check: (p, def) =>
+        p.tap === undefined ? undefined
+        : !def.pointer ? 'tap 을 쓰려면 game.json 에 "pointer": true 가 필요하다'
+        : asList(p.confirm).includes(p.tap) ? `tap 은 confirm 과 다른 액션이어야 한다 ("${p.tap}": 버튼 밖을 눌러도 포커스된 버튼이 골라진다)`
+        : undefined,
     },
   ),
 };
