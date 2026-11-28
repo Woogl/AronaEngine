@@ -135,6 +135,16 @@ export function either<A, B>(a: Param<A>, b: Param<B>, description?: string): Pa
   };
 }
 
+/** 재귀 정의용 (Op 안의 Op[]). 처음 검사할 때 만든다. 스키마는 $defs/<defName> 를 가리킨다 */
+export function lazy<T>(f: () => Param<T>, defName: string): Param<T> {
+  let p: Param<T> | undefined;
+  return {
+    hint: defName,
+    schema: () => ({ $ref: `#/$defs/${defName}` }),
+    check: (v, path, r) => (p ??= f()).check(v, path, r),
+  };
+}
+
 /** 선택 파라미터. 기본값을 주면 run 은 항상 값을 받는다 (최상위 파라미터만 적용). */
 export function opt<T>(p: Param<T>): OptParam<T>;
 export function opt<T>(p: Param<T>, dflt: T): DefaultParam<T>;

@@ -1,6 +1,734 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "RuonEngine game definition",
+  "$defs": {
+    "Op": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "destroy"
+            },
+            "target": {
+              "enum": [
+                "a",
+                "b"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "addVar"
+            },
+            "var": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Expr"
+            }
+          },
+          "required": [
+            "op",
+            "var",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "setVar"
+            },
+            "var": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Expr"
+            }
+          },
+          "required": [
+            "op",
+            "var",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "max"
+            },
+            "var": {
+              "type": "string"
+            },
+            "from": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "var",
+            "from"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "setStatus"
+            },
+            "value": {
+              "enum": [
+                "playing",
+                "won",
+                "lost"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "spawn"
+            },
+            "prefab": {
+              "type": "string"
+            },
+            "at": {
+              "enum": [
+                "a",
+                "b"
+              ]
+            },
+            "pos": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "y": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            "vel": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "y": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "op",
+            "prefab"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "goto"
+            },
+            "scene": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "scene"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "restart"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "setField"
+            },
+            "target": {
+              "enum": [
+                "a",
+                "b"
+              ]
+            },
+            "field": {
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": [
+                    "number",
+                    "string",
+                    "boolean"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/Expr"
+                }
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "target",
+            "field",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "if"
+            },
+            "cond": {
+              "$ref": "#/$defs/Cond"
+            },
+            "then": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Op"
+              }
+            },
+            "else": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Op"
+              }
+            }
+          },
+          "required": [
+            "op",
+            "cond",
+            "then"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Expr": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "var": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "var"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "of": {
+              "enum": [
+                "a",
+                "b"
+              ]
+            }
+          },
+          "required": [
+            "field",
+            "of"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "prop": {
+              "enum": [
+                "x",
+                "y",
+                "vx",
+                "vy",
+                "facing"
+              ]
+            },
+            "of": {
+              "enum": [
+                "a",
+                "b"
+              ]
+            }
+          },
+          "required": [
+            "prop",
+            "of"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "tick",
+                "sceneTick"
+              ]
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "add": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "add"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mul": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "mul"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "min"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "max": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sub": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "sub"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "div": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "div"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mod": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "mod"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "atan2": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "atan2"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rand": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "rand"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "neg": {
+              "$ref": "#/$defs/Expr"
+            }
+          },
+          "required": [
+            "neg"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "abs": {
+              "$ref": "#/$defs/Expr"
+            }
+          },
+          "required": [
+            "abs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "floor": {
+              "$ref": "#/$defs/Expr"
+            }
+          },
+          "required": [
+            "floor"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sqrt": {
+              "$ref": "#/$defs/Expr"
+            }
+          },
+          "required": [
+            "sqrt"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sin": {
+              "$ref": "#/$defs/Expr"
+            }
+          },
+          "required": [
+            "sin"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "cos": {
+              "$ref": "#/$defs/Expr"
+            }
+          },
+          "required": [
+            "cos"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Cond": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "gt": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "gt"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "gte": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "gte"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lt": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "lt"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lte": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "lte"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eq": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "eq"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ne": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "ne"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "and": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Cond"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "and"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "or": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Cond"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "or"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/Cond"
+            }
+          },
+          "required": [
+            "not"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "chance": {
+              "$ref": "#/$defs/Expr"
+            }
+          },
+          "required": [
+            "chance"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "has": {
+              "type": "string"
+            },
+            "of": {
+              "enum": [
+                "a",
+                "b"
+              ]
+            }
+          },
+          "required": [
+            "has",
+            "of"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
   "type": "object",
   "properties": {
     "$schema": {
@@ -692,188 +1420,7 @@
                     "do": {
                       "type": "array",
                       "items": {
-                        "oneOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "destroy"
-                              },
-                              "target": {
-                                "enum": [
-                                  "a",
-                                  "b"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "target"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "addVar"
-                              },
-                              "var": {
-                                "type": "string"
-                              },
-                              "value": {
-                                "type": "number"
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "var",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "setVar"
-                              },
-                              "var": {
-                                "type": "string"
-                              },
-                              "value": {
-                                "type": "number"
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "var",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "max"
-                              },
-                              "var": {
-                                "type": "string"
-                              },
-                              "from": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "var",
-                              "from"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "setStatus"
-                              },
-                              "value": {
-                                "enum": [
-                                  "playing",
-                                  "won",
-                                  "lost"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "spawn"
-                              },
-                              "prefab": {
-                                "type": "string"
-                              },
-                              "at": {
-                                "enum": [
-                                  "a",
-                                  "b"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "prefab"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "goto"
-                              },
-                              "scene": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "scene"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "restart"
-                              }
-                            },
-                            "required": [
-                              "op"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "setField"
-                              },
-                              "target": {
-                                "enum": [
-                                  "a",
-                                  "b"
-                                ]
-                              },
-                              "field": {
-                                "type": "string"
-                              },
-                              "value": {
-                                "type": [
-                                  "number",
-                                  "string",
-                                  "boolean"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "target",
-                              "field",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          }
-                        ]
+                        "$ref": "#/$defs/Op"
                       }
                     }
                   },
@@ -909,188 +1456,7 @@
                     "do": {
                       "type": "array",
                       "items": {
-                        "oneOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "destroy"
-                              },
-                              "target": {
-                                "enum": [
-                                  "a",
-                                  "b"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "target"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "addVar"
-                              },
-                              "var": {
-                                "type": "string"
-                              },
-                              "value": {
-                                "type": "number"
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "var",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "setVar"
-                              },
-                              "var": {
-                                "type": "string"
-                              },
-                              "value": {
-                                "type": "number"
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "var",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "max"
-                              },
-                              "var": {
-                                "type": "string"
-                              },
-                              "from": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "var",
-                              "from"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "setStatus"
-                              },
-                              "value": {
-                                "enum": [
-                                  "playing",
-                                  "won",
-                                  "lost"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "spawn"
-                              },
-                              "prefab": {
-                                "type": "string"
-                              },
-                              "at": {
-                                "enum": [
-                                  "a",
-                                  "b"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "prefab"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "goto"
-                              },
-                              "scene": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "scene"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "restart"
-                              }
-                            },
-                            "required": [
-                              "op"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "op": {
-                                "const": "setField"
-                              },
-                              "target": {
-                                "enum": [
-                                  "a",
-                                  "b"
-                                ]
-                              },
-                              "field": {
-                                "type": "string"
-                              },
-                              "value": {
-                                "type": [
-                                  "number",
-                                  "string",
-                                  "boolean"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "op",
-                              "target",
-                              "field",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          }
-                        ]
+                        "$ref": "#/$defs/Op"
                       }
                     }
                   },
@@ -2183,188 +2549,7 @@
                           "do": {
                             "type": "array",
                             "items": {
-                              "oneOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "destroy"
-                                    },
-                                    "target": {
-                                      "enum": [
-                                        "a",
-                                        "b"
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "target"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "addVar"
-                                    },
-                                    "var": {
-                                      "type": "string"
-                                    },
-                                    "value": {
-                                      "type": "number"
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "var",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "setVar"
-                                    },
-                                    "var": {
-                                      "type": "string"
-                                    },
-                                    "value": {
-                                      "type": "number"
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "var",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "max"
-                                    },
-                                    "var": {
-                                      "type": "string"
-                                    },
-                                    "from": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "var",
-                                    "from"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "setStatus"
-                                    },
-                                    "value": {
-                                      "enum": [
-                                        "playing",
-                                        "won",
-                                        "lost"
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "spawn"
-                                    },
-                                    "prefab": {
-                                      "type": "string"
-                                    },
-                                    "at": {
-                                      "enum": [
-                                        "a",
-                                        "b"
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "prefab"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "goto"
-                                    },
-                                    "scene": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "scene"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "restart"
-                                    }
-                                  },
-                                  "required": [
-                                    "op"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "setField"
-                                    },
-                                    "target": {
-                                      "enum": [
-                                        "a",
-                                        "b"
-                                      ]
-                                    },
-                                    "field": {
-                                      "type": "string"
-                                    },
-                                    "value": {
-                                      "type": [
-                                        "number",
-                                        "string",
-                                        "boolean"
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "target",
-                                    "field",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
-                                }
-                              ]
+                              "$ref": "#/$defs/Op"
                             }
                           }
                         },
@@ -2400,188 +2585,7 @@
                           "do": {
                             "type": "array",
                             "items": {
-                              "oneOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "destroy"
-                                    },
-                                    "target": {
-                                      "enum": [
-                                        "a",
-                                        "b"
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "target"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "addVar"
-                                    },
-                                    "var": {
-                                      "type": "string"
-                                    },
-                                    "value": {
-                                      "type": "number"
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "var",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "setVar"
-                                    },
-                                    "var": {
-                                      "type": "string"
-                                    },
-                                    "value": {
-                                      "type": "number"
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "var",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "max"
-                                    },
-                                    "var": {
-                                      "type": "string"
-                                    },
-                                    "from": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "var",
-                                    "from"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "setStatus"
-                                    },
-                                    "value": {
-                                      "enum": [
-                                        "playing",
-                                        "won",
-                                        "lost"
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "spawn"
-                                    },
-                                    "prefab": {
-                                      "type": "string"
-                                    },
-                                    "at": {
-                                      "enum": [
-                                        "a",
-                                        "b"
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "prefab"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "goto"
-                                    },
-                                    "scene": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "scene"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "restart"
-                                    }
-                                  },
-                                  "required": [
-                                    "op"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "op": {
-                                      "const": "setField"
-                                    },
-                                    "target": {
-                                      "enum": [
-                                        "a",
-                                        "b"
-                                      ]
-                                    },
-                                    "field": {
-                                      "type": "string"
-                                    },
-                                    "value": {
-                                      "type": [
-                                        "number",
-                                        "string",
-                                        "boolean"
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "op",
-                                    "target",
-                                    "field",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
-                                }
-                              ]
+                              "$ref": "#/$defs/Op"
                             }
                           }
                         },

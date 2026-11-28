@@ -10,6 +10,18 @@ const PAD_BUTTONS = new Set(
   "A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStickLeft LStickRight LStickUp LStickDown".split(" "),
 );
 
+type LooseOp = { op?: unknown; field?: unknown; value?: unknown; then?: unknown; else?: unknown };
+/** Op 배열을 if 의 then/else 까지 따라가며 방문 */
+function walkOps(ops: unknown, path: string, f: (op: LooseOp, path: string) => void) {
+  if (!Array.isArray(ops)) return;
+  ops.forEach((op: LooseOp | null, i) => {
+    if (typeof op !== "object" || op === null) return;
+    f(op, `${path}[${i}]`);
+    walkOps(op.then, `${path}[${i}].then`, f);
+    walkOps(op.else, `${path}[${i}].else`, f);
+  });
+}
+
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const errs: string[] = [];
@@ -68,8 +80,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   // setField 로 런타임에 붙는 컴포넌트도 "쓰이는" 것으로 본다
   const usedComponents = new Set<string>();
   for (const sys of [...(def.systems ?? []), ...Object.values(def.scenes ?? {}).flatMap((sc) => sc.systems ?? [])]) {
-    const ops: unknown = sys.with?.do;
-    if (Array.isArray(ops)) for (const op of ops as { op?: unknown; field?: unknown }[]) if (op?.op === "setField" && typeof op.field === "string") usedComponents.add(splitField(op.field)[0]);
+    walkOps(sys.with?.do, "", (op) => {
+      if (op.op === "setField" && typeof op.field === "string") usedComponents.add(splitField(op.field)[0]);
+    });
   }
   for (const [name, p] of Object.entries(def.prefabs ?? {})) {
     if (p.sprite) need(isPicture(p.sprite), `prefabs.${name}.sprite: 없는 스프라이트/애니메이션 "${p.sprite}"`);
@@ -205,13 +218,13 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
           nd(known[ref.kind][0](ref.name), `${ref.path}: ${known[ref.kind][1]} "${ref.name}"`);
         }
       }
-      const ops: unknown = (s.with ?? {}).do;
-      if (Array.isArray(ops))
-        ops.forEach((op: { op?: unknown; field?: unknown; value?: unknown }, i) => {
-          if (op?.op !== "setField" || typeof op.field !== "string") return;
-          const t = fieldType(op.field);
-          if (t) nd(typeof op.value === t, `systems[${n}].with.do[${i}].value: ${op.field} 는 ${t} (실제 ${JSON.stringify(op.value)})`);
-        });
+      walkOps((s.with ?? {}).do, `systems[${n}].with.do`, (op, path) => {
+        if (op.op !== "setField" || typeof op.field !== "string") return;
+        const t = fieldType(op.field);
+        // 수식(객체)은 숫자를 내므로 숫자 필드에만 쓸 수 있다
+        const vt = typeof op.value === "object" && op.value !== null ? "number" : typeof op.value;
+        if (t) nd(vt === t, `${path}.value: ${op.field} 는 ${t} (실제 ${JSON.stringify(op.value)})`);
+      });
       if (s.use === "followPointer") nd(def.pointer, `systems[${n}]: followPointer 는 game.json 에 "pointer": true 필요`);
     });
     // 이 씬에서 생길 수 있는 프리팹 중 자식이 있으면 이 씬의 systems 에 followParent 가 있어야 한다

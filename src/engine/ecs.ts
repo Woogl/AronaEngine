@@ -4,7 +4,7 @@
 // - 엔티티 번호는 재사용하지 않는다 (nextId 증가). 번호 → (테이블, 행) 색인은 State 밖에서 만든다.
 // - 테이블 안의 행은 항상 엔티티 번호(= 생성) 순서다 (삭제는 안정적 압축, 이동은 정렬 삽입).
 //   테이블끼리의 순서는 아키타입이 만들어진 순서다. 번호 순서가 필요하면 rowsById / ctx.rows.
-// 사람이/AI가 읽을 때는 entities()/dumpState() 로 엔티티별 JSON 으로 바꿔 본다.
+// AI 가 디버깅할 때는 entities()/dumpState() 로 열을 엔티티별 JSON 으로 다시 묶어 본다.
 import { componentFields } from "./components.ts";
 import type { Component, Entity, GameDef, Scalar, State } from "./types.ts";
 

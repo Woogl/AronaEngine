@@ -24,6 +24,8 @@ game.json `systems: [{ use, with }]` 에 순서대로 적는다. 파라미터 �
 - **followParent** `{orphan?:"destroy"|"keep"="destroy"}` parent 컴포넌트(id, ox, oy, flip)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감. flip 이면 부모 facing 이 -1 일 때 ox 를 뒤집고 facing 도 따라감. 부모가 사라지면 orphan=destroy 면 함께 삭제. 이동·충돌 시스템 뒤에 둔다. 부모 번호가 자식보다 크면(실행 중에 parent.id 를 바꾼 경우) 한 틱 늦게 따라감
 - **countdown** `{tag:component, field:numberField, destroyAtZero?, event?}` 매 틱 field(컴포넌트.필드) 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거
 
-Op (onEvent·everyTicks 의 do, a/b 는 이벤트의 두 엔티티): destroy{target:"a"|"b"} addVar{var, value} setVar{var, value} max{var, from:var} setStatus{value:"playing"|"won"|"lost"} spawn{prefab, at?:"a"|"b"} goto{scene} restart setField{target:"a"|"b", field, value:num|str|bool}
+Op (onEvent·everyTicks 의 do, a/b 는 이벤트의 두 엔티티, 값 자리에 Expr): destroy{target:"a"|"b"} addVar{var, value:Expr} setVar{var, value:Expr} max{var, from:var} setStatus{value:"playing"|"won"|"lost"} spawn{prefab, at?:"a"|"b", pos?:{x?:Expr, y?:Expr}, vel?:{x?:Expr, y?:Expr}} goto{scene} restart setField{target:"a"|"b", field, value:num|str|bool|Expr} if{cond:Cond, then:Op[], else?:Op[]}
+
+Expr: 숫자 | {var} | {field:"컴포넌트.필드", of:a|b} | {prop:x|y|vx|vy|facing, of:a|b} | {state:tick|sceneTick} | {add|mul|min|max:[..]} | {sub|div|mod|atan2|rand:[a,b]} | {neg|abs|floor|sqrt|sin|cos:Expr} (각도는 도, 0 으로 나누면 0). Cond: {gt|gte|lt|lte|eq|ne:[a,b]} | {and|or:[..]} | {not:Cond} | {chance:확률} | {has:컴포넌트, of:a|b}
 
 빌트인 컴포넌트 (선언 없이 사용): blink{"ticks":0} ticks > 0 동안 렌더러가 깜빡여 그림 (무적 시간). countdown 으로 줄인다 / jumper{"coyote":0,"jumpBuf":0,"held":false} platformerControl 내부 상태 (자동으로 붙음) / parent{"id":0,"ox":0,"oy":0,"flip":true} 부모 엔티티 번호, 오프셋, flip(부모 facing 이 -1 이면 ox 반전·facing 따라감). 프리팹 children 이 붙이고 followParent 가 부모를 따라가게 한다
