@@ -1,0 +1,78 @@
+// 코드 지도 (`npm run map`): 폴더·파일마다 하는 일 한 줄. 코드를 다 읽지 말고 이걸 보고 어디를 열지 정한다.
+// 파일 설명은 각 파일 첫 줄 `// …` 주석에서 뽑는다 (생성물이라 커밋하지 않는다). `--check` 는 첫 줄 주석이 없으면 실패하고 큰 파일을 경고한다 (CI).
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { ENGINE, SOURCE_FILE } from "./deps.ts";
+
+/** 이 줄 수를 넘으면 쪼개라고 경고한다 (실패는 아님) */
+export const BIG_FILE_LINES = 400;
+const BOM = new RegExp("^" + String.fromCharCode(0xfeff)); // 일부 Windows 편집기가 붙이는 BOM
+
+const FOLDERS: Record<string, string> = {
+  "src/engine": "엔진. [sim] 결정론 시뮬레이션(DOM 모름) · [browser] 렌더·소리·입력 · [test] 계약 테스트 (층 규칙: tools/deps.ts)",
+  tools: "npm 스크립트로 돌리는 CLI·검사기 (package.json scripts)",
+  games: "게임 하나 = 폴더 하나 (구조: AGENTS.md 게임 폴더 구조)",
+};
+
+/** 첫 줄 `// 설명` (BOM 무시). 없으면 undefined */
+export function headerOf(src: string): string | undefined {
+  const first = src.replace(BOM, "").split("\n", 1)[0].trim();
+  const m = /^\/\/\s*(\S.*)$/.exec(first);
+  return m ? m[1] : undefined;
+}
+
+function files(dir: string): string[] {
+  return readdirSync(dir).sort().flatMap((n) => {
+    const p = join(dir, n).replaceAll("\\", "/");
+    return statSync(p).isDirectory() ? files(p) : SOURCE_FILE.test(n) ? [p] : [];
+  });
+}
+
+export interface MapResult { text: string; missing: string[]; big: string[] }
+
+export function codeMap(): MapResult {
+  const out = ["# 코드 지도 (npm run map 이 만든다. 설명 = 각 파일 첫 줄 주석)", ""];
+  const missing: string[] = [];
+  const big: string[] = [];
+  const section = (dir: string, title: string) => {
+    out.push(`${dir}/ — ${title}`);
+    for (const f of files(dir)) {
+      const src = readFileSync(f, "utf8");
+      const lines = src.split("\n").length - (src.endsWith("\n") ? 1 : 0);
+      const head = headerOf(src);
+      if (!head) missing.push(f);
+      if (lines > BIG_FILE_LINES) big.push(`${f} (${lines}줄)`);
+      const name = f.slice(dir.length + 1);
+      const layer = dir === "src/engine" ? (f.endsWith(".test.ts") ? "test" : ENGINE[name]) : undefined;
+      out.push(`  ${name}${layer ? ` [${layer}]` : ""} (${lines}) ${head ?? "⚠ 첫 줄 설명 주석 없음"}`);
+    }
+  };
+  section("src/engine", FOLDERS["src/engine"]);
+  section("tools", FOLDERS.tools);
+  out.push(`games/ — ${FOLDERS.games}`);
+  for (const id of readdirSync("games").sort()) {
+    const json = `games/${id}/game.json`;
+    if (!existsSync(json)) continue;
+    let def: { title?: unknown; description?: unknown };
+    try {
+      def = JSON.parse(readFileSync(json, "utf8").replace(BOM, "")) as typeof def;
+    } catch {
+      def = { title: "⚠ game.json 을 읽을 수 없음", description: "npm run format 으로 확인" };
+    }
+    out.push(`  ${id}/ — ${String(def.title)}: ${String(def.description)}`);
+  }
+  out.push("  (게임 폴더 파일의 역할은 모든 게임이 같다: AGENTS.md 게임 폴더 구조)", "");
+  return { text: out.join("\n"), missing, big };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { text, missing, big } = codeMap();
+  if (!process.argv.includes("--check")) console.log(text);
+  for (const b of big) console.warn(`경고: ${b} 가 ${BIG_FILE_LINES}줄을 넘는다. 역할별로 쪼개는 것을 고려한다.`);
+  if (missing.length) {
+    console.error(`첫 줄에 '// 하는 일' 주석이 없는 파일:\n  ${missing.join("\n  ")}`);
+    process.exit(1);
+  }
+  if (process.argv.includes("--check")) console.log("코드 지도 OK (모든 파일에 설명 주석)");
+}

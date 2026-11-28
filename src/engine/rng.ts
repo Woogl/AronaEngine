@@ -1,3 +1,4 @@
+// 결정론 난수 (mulberry32). 상태가 State.rng 에 있어 스냅샷·리플레이에서 이어진다.
 import type { Rng, State } from "./types.ts";
 
 // mulberry32. 상태를 State.rng에 저장하므로 스냅샷에서 이어서 재현된다.

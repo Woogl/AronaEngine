@@ -1,3 +1,4 @@
+// 게임 폴더 구조 검사기 테스트.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
