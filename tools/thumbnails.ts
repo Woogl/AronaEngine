@@ -5,8 +5,8 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
-import { thumbnailPlan } from "../engine/thumbnail.ts";
-import type { GameModule } from "../engine/contract.ts";
+import { thumbnailPlan } from "../engine/sim/thumbnail.ts";
+import type { GameModule } from "../engine/test/contract.ts";
 
 interface EngineApi {
   pause(): void;

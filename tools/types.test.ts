@@ -14,7 +14,7 @@ function typeErrors(body: string): string[] {
   const dir = mkdtempSync(join(tmpdir(), "ruon-types-"));
   try {
     const file = join(dir, "fixture.ts");
-    writeFileSync(file, `import { system } from "${engine}/params.ts";\nimport { core } from "${engine}/ecs.ts";\nexport const s = system({}, "", (ctx) => {\n${body}\n});\n`);
+    writeFileSync(file, `import { system } from "${engine}/sim/params.ts";\nimport { core } from "${engine}/sim/ecs.ts";\nexport const s = system({}, "", (ctx) => {\n${body}\n});\n`);
     try {
       execFileSync(process.execPath, [tsc, "--ignoreConfig", "--noEmit", "--strict", "--skipLibCheck", "--allowImportingTsExtensions", "--module", "nodenext", "--moduleResolution", "nodenext", "--target", "es2022", "--lib", "es2022,dom", "--types", "node", file], { encoding: "utf8" });
       return [];

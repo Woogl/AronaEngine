@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildFrame } from "./draw.ts";
-import { parseColor } from "./render-webgpu.ts";
+import { parseColor } from "../browser/render-webgpu.ts";
 import { createState } from "./world.ts";
 import type { GameDef } from "./types.ts";
 

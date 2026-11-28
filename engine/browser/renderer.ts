@@ -1,8 +1,8 @@
 // 렌더러 인터페이스와 만들기. 지금 백엔드는 WebGPU 하나다 (2026-11-28 결정: 그리기를 한 번만 구현한다).
 // WebGPU 가 없는 브라우저는 renderer: null → browser.ts 가 미지원 안내를 띄운다. 3D 는 나중에 같은 인터페이스·WebGPU 위에 올린다.
 import { createWebGpuRenderer } from "./render-webgpu.ts";
-import type { Frame, MeasureText } from "./draw.ts";
-import type { GameDef } from "./types.ts";
+import type { Frame, MeasureText } from "../sim/draw.ts";
+import type { GameDef } from "../sim/types.ts";
 
 export interface Renderer {
   readonly kind: "webgpu";

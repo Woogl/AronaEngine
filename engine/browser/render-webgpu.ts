@@ -2,8 +2,8 @@
 // 글자(HUD)는 2D 캔버스에 그려 텍스처로 올리고, 명령 순서 그대로 화면 크기 사각형으로 겹친다 (뒤 명령이 글자를 덮을 수 있게).
 // WebGPU 를 쓸 수 없으면 null (renderer.ts → 미지원 안내).
 import { drawText, measurer } from "./text-layer.ts";
-import type { DrawCmd, Frame } from "./draw.ts";
-import type { SpriteDef } from "./types.ts";
+import type { DrawCmd, Frame } from "../sim/draw.ts";
+import type { SpriteDef } from "../sim/types.ts";
 
 const SHADER = /* wgsl */ `
 struct View { size: vec2f };

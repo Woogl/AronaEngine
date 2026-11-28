@@ -3,14 +3,14 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ENGINE, SOURCE_FILE } from "./deps.ts";
+import { layerOf, SOURCE_FILE } from "./deps.ts";
 
 /** 이 줄 수를 넘으면 쪼개라고 경고한다 (실패는 아님) */
 export const BIG_FILE_LINES = 400;
 const BOM = new RegExp("^" + String.fromCharCode(0xfeff)); // 일부 Windows 편집기가 붙이는 BOM
 
 const FOLDERS: Record<string, string> = {
-  "engine": "엔진. [sim] 결정론 시뮬레이션(DOM 모름) · [browser] 렌더·소리·입력 · [test] 계약 테스트 (층 규칙: tools/deps.ts)",
+  "engine": "엔진. 폴더가 곧 층: sim/ 결정론 시뮬레이션(DOM 모름) · browser/ 렌더·소리·입력 · test/ 계약 테스트 (tools/deps.ts)",
   tools: "npm 스크립트로 돌리는 CLI·검사기 (package.json scripts)",
   games: "게임 하나 = 폴더 하나 (구조: docs/rules/game.md 게임 폴더 구조)",
 };
@@ -44,7 +44,7 @@ export function codeMap(): MapResult {
       if (!head) missing.push(f);
       if (lines > BIG_FILE_LINES) big.push(`${f} (${lines}줄)`);
       const name = f.slice(dir.length + 1);
-      const layer = dir === "engine" ? (f.endsWith(".test.ts") ? "test" : ENGINE[name]) : undefined;
+      const layer = dir === "engine" ? layerOf(f) : undefined;
       out.push(`  ${name}${layer ? ` [${layer}]` : ""} (${lines}) ${head ?? "⚠ 첫 줄 설명 주석 없음"}`);
     }
   };

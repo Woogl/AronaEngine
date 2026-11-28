@@ -1,16 +1,16 @@
 // 브라우저 런타임: 고정 타임스텝 루프 + 입력 + 오디오/파티클 + 저장 + window.__engine 디버그 API.
 // __engine 은 AI가 브라우저 자동화(Playwright/Chrome)로 게임을 조작·관찰하기 위한 공식 인터페이스다.
-import { dumpState } from "./ecs.ts";
+import { dumpState } from "../sim/ecs.ts";
 import { createAudio } from "./audio.ts";
 import { createFx } from "./fx.ts";
 import { createInput } from "./input.ts";
 import { createInspector } from "./inspector.ts";
-import { buildFrame, cameraOffset, viewSize } from "./draw.ts";
+import { buildFrame, cameraOffset, viewSize } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { createTouchPad, shouldShowTouch } from "./touch.ts";
-import { createState, hashState, sceneDef, step } from "./world.ts";
-import type { Replay } from "./headless.ts";
-import type { GameDef, State, SystemRegistry } from "./types.ts";
+import { createState, hashState, sceneDef, step } from "../sim/world.ts";
+import type { Replay } from "../sim/headless.ts";
+import type { GameDef, State, SystemRegistry } from "../sim/types.ts";
 
 /** def.save.vars 를 localStorage 에 보관. 시뮬레이션은 시작할 때 값만 받는다 (리플레이에도 기록) */
 function createSave(def: GameDef) {

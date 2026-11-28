@@ -3,9 +3,9 @@
 //   npm run bench -- 10000      그 크기만
 // 목표 (ROADMAP M1): 10,000 엔티티가 한 틱 16ms 안.
 import { performance } from "node:perf_hooks";
-import { builtinSystems } from "../engine/systems.ts";
-import { createState, step } from "../engine/world.ts";
-import type { GameDef } from "../engine/types.ts";
+import { builtinSystems } from "../engine/sim/systems.ts";
+import { createState, step } from "../engine/sim/world.ts";
+import type { GameDef } from "../engine/sim/types.ts";
 
 export function benchDef(n: number): GameDef {
   const width = 2000, height = 2000;
