@@ -149,7 +149,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { cam?: Vec; shake?
     if (e.shape === "circle") world.push({ k: "circle", x: e.pos.x, y: e.pos.y, r: e.size.x / 2, color: e.color });
     else world.push({ k: "rect", x: e.pos.x - e.size.x / 2, y: e.pos.y - e.size.y / 2, w: e.size.x, h: e.size.y, color: e.color });
   }
-  world.push(...(opts.world ?? []));
+  for (const c of opts.world ?? []) world.push(c); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
   for (const c of world) out.push(shift(c, -cx, -cy));
 
   // 화면 층: HUD, 결과 문구
