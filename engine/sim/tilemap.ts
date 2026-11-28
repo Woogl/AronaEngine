@@ -93,12 +93,22 @@ export function raycast(def: GameDef, from: Vec, to: Vec): { x: number; y: numbe
   let nextY = sy > 0 ? ((ty + 1) * ts - from.y) / dy : sy < 0 ? (ty * ts - from.y) / dy : Infinity;
   const stepX = sx ? ts / Math.abs(dx) : Infinity, stepY = sy ? ts / Math.abs(dy) : Infinity;
   const cells = Math.abs(Math.floor(to.x / ts) - tx) + Math.abs(Math.floor(to.y / ts) - ty); // 끝 칸까지 건너는 칸 수
-  let t = 0;
+  let entered: "x" | "y" | undefined; // 마지막으로 건넌 선 (들어간 점은 그 선 위에서 다시 계산해 오차가 쌓이지 않게)
   for (let i = 0; ; i++) {
-    if (tileAt(def, tx, ty).solid) return { x: from.x + dx * t, y: from.y + dy * t, tx, ty };
+    if (tileAt(def, tx, ty).solid) {
+      if (entered === "x") {
+        const x = (sx > 0 ? tx : tx + 1) * ts;
+        return { x, y: from.y + (dy * (x - from.x)) / dx, tx, ty };
+      }
+      if (entered === "y") {
+        const y = (sy > 0 ? ty : ty + 1) * ts;
+        return { x: from.x + (dx * (y - from.y)) / dy, y, tx, ty };
+      }
+      return { x: from.x, y: from.y, tx, ty };
+    }
     if (i >= cells) return undefined;
-    if (nextX < nextY) (t = nextX), (nextX += stepX), (tx += sx);
-    else (t = nextY), (nextY += stepY), (ty += sy);
+    if (nextX < nextY) (nextX += stepX), (tx += sx), (entered = "x");
+    else (nextY += stepY), (ty += sy), (entered = "y");
   }
 }
 

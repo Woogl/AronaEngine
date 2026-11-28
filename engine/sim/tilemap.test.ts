@@ -14,6 +14,8 @@ test("raycast: 가로·세로·대각선으로 처음 만나는 solid 칸과 들
   assert.deepEqual(raycast(m, { x: 45, y: 35 }, { x: 45, y: 5 }), { x: 45, y: 20, tx: 4, ty: 1 }, "위로");
   assert.equal(raycast(m, { x: 5, y: 25 }, { x: 95, y: 25 }), undefined, "빈 줄은 막히지 않는다");
   assert.equal(raycast(m, { x: 5, y: 15 }, { x: 35, y: 15 }), undefined, "벽 앞에서 끝나면 막히지 않는다");
+  assert.deepEqual(raycast(m, { x: 5, y: 5 }, { x: 45, y: 5 }), undefined, "칸 경계를 여러 번 건너도");
+  assert.equal(raycast(map(["....#"]), { x: 3, y: 5 }, { x: 49, y: 5 })?.x, 40, "들어간 점은 칸 경계 그대로 (건넌 칸 수만큼 오차가 쌓이지 않는다)");
   const hit = raycast(m, { x: 5, y: 5 }, { x: 95, y: 25 }); // x 40 에서 y 12.8: 칸 (4, 1) 왼쪽 면
   assert.ok(hit && hit.tx === 4 && hit.ty === 1 && hit.x === 40 && Math.abs(hit.y - (5 + (35 * 20) / 90)) < 1e-9, `비스듬히 (${JSON.stringify(hit)})`);
   assert.equal(raycast(m, { x: 5, y: 5 }, { x: 95, y: 45 }), undefined, "칸 (4, 1) 아래·칸 (4, 4) 위로 지나가면 막히지 않는다");
