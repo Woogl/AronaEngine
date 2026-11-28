@@ -2,7 +2,7 @@
 // render-webgpu.ts 가 화면을 scene 텍스처에 그린 뒤 run() 으로 최종 출력에 옮긴다. 렌더 전용이라 시뮬레이션·해시와 무관.
 import type { PostDef } from "../sim/types.ts";
 
-export const MAX_RIPPLES = 8; // 동시에 보이는 파문 수 (넘치면 오래된 것부터 그린다)
+export const MAX_RIPPLES = 8; // 동시에 보이는 파문 수 (넘치면 최근 것만)
 
 const SHADER = /* wgsl */ `
 struct Post {

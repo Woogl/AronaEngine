@@ -41,11 +41,11 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   // 스프라이트 / 애니메이션
   for (const [name, sp] of Object.entries(def.sprites ?? {})) {
     if ("shapes" in sp) {
-      need(!("pixels" in sp) && sp.size?.x > 0 && sp.size?.y > 0, `sprites.${name}: 벡터 그림은 size(양수)+shapes, pixels 와 함께 못 씀`);
+      need(!("pixels" in sp) && sp.size?.x > 0 && sp.size?.y > 0 && sp.shapes.length > 0, `sprites.${name}: 벡터 그림은 size(양수)+shapes(1개 이상), pixels 와 함께 못 씀`);
       sp.shapes.forEach((s, i) => {
         const at = `sprites.${name}.shapes[${i}]`;
         need((s.line === undefined) !== (s.circle === undefined), `${at}: line 과 circle 중 하나만`);
-        if (s.line) need(s.line.length >= 4 && s.line.length % 2 === 0, `${at}.line: [x1,y1,x2,y2,...] 점 2개 이상`);
+        if (s.line) need(s.line.length >= (s.closed ? 6 : 4) && s.line.length % 2 === 0, `${at}.line: [x1,y1,x2,y2,...] 점 2개 이상 (closed 는 3개 이상)`);
         if (s.circle) need(s.circle.length === 3 && s.circle[2] > 0, `${at}.circle: [cx,cy,r] (r 양수)`);
         need(s.width === undefined || s.width > 0, `${at}.width: 양수`);
       });
