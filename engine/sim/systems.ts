@@ -1,5 +1,5 @@
 // 빌트인 시스템. 각 시스템은 system(파라미터 shape, 설명, run) 으로 정의한다.
-// shape 하나가 TS 타입·game.json 검증·SYSTEM_DOCS 를 모두 만든다 (params.ts). 따로 문서를 적지 않는다.
+// shape 하나가 TS 타입·game.json 검증·schema/systems.md 를 모두 만든다 (params.ts). 따로 문서를 적지 않는다.
 // 저장소는 아키타입 테이블 + 열 배열(ecs.ts). 시스템은 ctx.tables(컴포넌트) 의 열을 행 번호로 순회한다:
 //   for (const t of ctx.tables("player")) { const c = core(t); for (let r = 0; r < t.ids.length; r++) c.x[r] += c.vx[r] * ctx.dt; }
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
@@ -215,9 +215,6 @@ export const builtinSystems: SystemRegistry = {
     },
   ),
 };
-
-/** AI가 읽는 시스템 카탈로그 (시스템 정의에서 자동 생성, npm run schema → schema/systems.md) */
-export const SYSTEM_DOCS: Record<string, string> = Object.fromEntries(Object.entries(builtinSystems).map(([k, v]) => [k, systemDoc(v)]));
 
 /** 기능 모듈 하나 (modules/<name>/index.ts). 엔진은 모듈을 모르고, tools 가 모아서 넘긴다 */
 export interface ModuleInfo {

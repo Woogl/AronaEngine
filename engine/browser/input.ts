@@ -14,7 +14,7 @@ const DEFAULT_PAD: Record<string, string[]> = {
 };
 const MOUSE_BUTTON = ["left", "middle", "right"] as const;
 
-export function padPressed(gp: Gamepad, b: string): boolean {
+function padPressed(gp: Gamepad, b: string): boolean {
   const ax = (i: number) => gp.axes[i] ?? 0;
   if (b === "LStickLeft") return ax(0) < -0.5;
   if (b === "LStickRight") return ax(0) > 0.5;

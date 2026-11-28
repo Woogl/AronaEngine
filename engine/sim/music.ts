@@ -5,7 +5,7 @@ const SEMI: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11
 export type Note = { midi: number; steps: number } | { rest: true; steps: number };
 
 /** MIDI 음 번호 (A4 = 69). 잘못된 토큰이면 undefined. 주파수(거듭제곱)는 브라우저가 계산한다 (sim 은 결정론 수학만) */
-export function noteMidi(tok: string): number | undefined {
+function noteMidi(tok: string): number | undefined {
   const m = /^([A-G])(#|b)?(-?\d)$/.exec(tok);
   if (!m) return undefined;
   const semis = SEMI[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) + (Number(m[3]) + 1) * 12;
@@ -29,4 +29,3 @@ export function parseNotes(notes: string): Note[] | { error: string } {
   return out;
 }
 
-export const noteSteps = (n: Note[]) => n.reduce((s, x) => s + x.steps, 0);

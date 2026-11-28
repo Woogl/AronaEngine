@@ -60,7 +60,7 @@ export interface CoreCols {
   readonly onGround: Column<boolean | null>;
   readonly animStart: Column<number | null>;
 }
-export const CORE_COLS: readonly (keyof CoreCols)[] = ["prefab", "x", "y", "vx", "vy", "w", "h", "shape", "color", "sprite", "dw", "dh", "facing", "onGround", "animStart"];
+const CORE_COLS: readonly (keyof CoreCols)[] = ["prefab", "x", "y", "vx", "vy", "w", "h", "shape", "color", "sprite", "dw", "dh", "facing", "onGround", "animStart"];
 
 /** 테이블의 코어 열 (타입 있는 배열로) */
 export const core = (t: SystemTable) => t.cols as unknown as CoreCols;
@@ -68,9 +68,8 @@ export const core = (t: SystemTable) => t.cols as unknown as CoreCols;
 export const fieldCol = (t: SystemTable, path: string): Column<Cell> | undefined => (Object.hasOwn(t.cols, path) ? t.cols[path] : undefined);
 /** 숫자 필드 열 (검증기가 숫자 필드임을 보장한 경로에만 쓴다) */
 export const numCol = (t: SystemTable, path: string) => fieldCol(t, path) as Column<number> | undefined;
-export const hasComp = (t: SystemTable, c: string) => t.components.includes(c);
 
-export const archetypeKey = (components: string[]) => [...components].sort().join("+");
+const archetypeKey = (components: string[]) => [...components].sort().join("+");
 
 /** 한 행의 초기값. 코어 + 컴포넌트 값 */
 export interface RowInit {
@@ -215,7 +214,7 @@ export function dumpState(state: State, def?: GameDef) {
   };
 }
 
-export function resolvedPrefabs(def: GameDef) {
+function resolvedPrefabs(def: GameDef) {
   const out: Record<string, { from: string[] } & PrefabDef> = {};
   for (const name of Object.keys(def.prefabs ?? {})) {
     if (def.prefabs[name].extends === undefined) continue;

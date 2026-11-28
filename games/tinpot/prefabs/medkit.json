@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"medkit":{}},
+  "size": {"x":20,"y":18},
+  "drawSize": {"x":24,"y":24},
+  "sprite": "medkit"
+}

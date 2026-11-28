@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":480,"height":320,"background":"#2d1b3d"},
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {"#":{"solid":true,"sprite":"sand"},"%":{"solid":true,"sprite":"rock"}},
+    "rows": [
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "               ",
+      "###############",
+      "%%%%%%%%%%%%%%%"
+    ]
+  },
+  "initial": [{"prefab":"hero_demo","pos":{"x":240,"y":240}}],
+  "result": "won",
+  "bgm": "title",
+  "systems": [{"use":"gotoOnAction","with":{"action":["jump","fire"],"scene":"title","minTicks":60}}],
+  "hud": [
+    {"text":"MISSION COMPLETE","x":240,"y":96,"align":"center","size":40,"color":"#ffd23f"},
+    {"text":"SCORE {score}","x":240,"y":136,"align":"center","size":22},
+    {"text":"BEST {best}","x":240,"y":164,"align":"center","size":14,"color":"#fff3c4"},
+    {"text":"버튼을 눌러 타이틀로","x":240,"y":300,"align":"center","size":14}
+  ]
+}

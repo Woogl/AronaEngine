@@ -29,7 +29,7 @@ npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사�
 테스트용으로 띄운 브라우저·탭·개발 서버·백그라운드 프로세스는 테스트가 끝나면 닫는다 (남으면 CPU·메모리를 쓰고 소리가 난다). 스크립트는 실패해도 `finally` 에서 브라우저를 닫는다.
 
 ## 검증 기준 (약화 금지의 자세한 내용)
-- 테스트 기준치(봇 승률·시드·한계값)는 `baseline.json` 에 두고 테스트는 `baseline(id)`(`contract.ts`)로 읽는다.
+- 테스트 기준치(한계값 등)는 `baseline.json` 에 두고 테스트는 `baseline(id)`(`contract.ts`)로 읽는다.
 - 기존 값을 바꾸거나 지우면 CI 가 PR 의 `baseline-change` 라벨을 요구한다 (새 게임 값 추가는 그냥 통과). **라벨은 사람만 붙인다** (AI 는 붙이지도 떼지도 않는다).
 - 검증을 정하는 코드(ci.yml·`engine/test/contract.ts`·`tools/lint.ts`·`tools/deps.ts`·`tools/baseline.ts`·package.json scripts)는 라벨 없이 고칠 수 있다. 대신 독립 리뷰가 그 변경이 검사를 약화하지 않는지 따로 확인하고 결과를 적는다 ([merge.md](merge.md)). 테스트 파일의 단언 변경도 같다.
 - 억제 주석(`@ts-…`, `eslint-disable`, `biome-ignore` 등)과 테스트 건너뛰기(`test.skip/only/todo`, `{ skip }`, `t.skip()`)는 `npm run lint` 가 막는다. 실패하면 코드를 고친다.
