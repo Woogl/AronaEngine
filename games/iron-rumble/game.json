@@ -2,7 +2,7 @@
   "$schema": "../../schema/game.schema.json",
   "id": "iron-rumble",
   "title": "Iron Rumble: Run & Gun",
-  "description": "우주 기지를 습격하는 런앤건. 녹색 병사와 돔 포탑을 뚫고(머리를 밟아도 된다) 끝에서 기다리는 거대 메카를 부숴라. 권총은 누를 때마다 한 발, 주황 상자는 기관총(탄약 150발), 하트는 목숨 +1. 그림: Open Gunner Starter Kit (Master484, opengameart.org/content/open-gunner-starter-kit, CC-BY 3.0 creativecommons.org/licenses/by/3.0) · Explosion Set 1 (Master484, CC0) — 배경 투명화·잘라내기·확대·색 조정해 씀.",
+  "description": "우주 기지를 뚫고 들어가는 런앤건.",
   "tickRate": 60,
   "world": {"width":3500,"height":350,"background":"#0e1024"},
   "view": {"width":480,"height":320},
@@ -12,7 +12,8 @@
     "right": {"keys":["ArrowRight","d"]},
     "up": {"keys":["ArrowUp","w"]},
     "jump": {"keys":["z"," ","k"],"pad":["A","Start"]},
-    "fire": {"keys":["x","j","Enter"],"pad":["X","B","RT"]}
+    "fire": {"keys":["x","j","Enter"],"pad":["X","B","RT"]},
+    "down": {"keys":["ArrowDown","s"]}
   },
   "vars": {"score":0,"lives":3,"bossDmg":0,"best":0,"ammo":0},
   "save": {"vars":["best"]},
@@ -97,6 +98,19 @@
       "frames": ["boom1_big","boom2_big","boom3_big","boom4_big","boom5_big","boom6_big","boom7_big"],
       "frameMs": 70,
       "loop": false
+    },
+    "hero_rundiag": {
+      "frames": [
+        "hero_rundiag1",
+        "hero_rundiag2",
+        "hero_rundiag3",
+        "hero_rundiag4",
+        "hero_rundiag5",
+        "hero_rundiag6",
+        "hero_rundiag7",
+        "hero_rundiag8"
+      ],
+      "frameMs": 70
     }
   },
   "components": {
@@ -121,7 +135,8 @@
     "gatling": {},
     "grenade": {},
     "explosion": {},
-    "kick": {"ticks":0}
+    "kick": {"ticks":0},
+    "crouch": {"h":0,"on":0}
   },
   "initial": [],
   "tilemap": {
@@ -151,6 +166,7 @@
   },
   "systems": [
     {"use":"inputMove","with":{"tag":"player","speed":170,"axes":"x","accel":1500,"decel":2200,"airControl":0.65}},
+    {"use":"crouch","with":{"tag":"player","downAction":"down","duckHeight":18}},
     {"use":"jump","with":{"tag":"player","jump":560,"jumpCut":0.45,"jumpEvent":"jump"}},
     {
       "use": "shoot",
@@ -166,7 +182,9 @@
         "count": 1,
         "spread": 0,
         "onlyIf": "gun.ammo",
-        "fireEvent": "burst"
+        "fireEvent": "burst",
+        "diagonalUp": true,
+        "upSkipIf": "crouch.on"
       }
     },
     {
@@ -182,7 +200,9 @@
         "everyTicks": 8,
         "skipIf": "gun.ammo",
         "fireEvent": "fire",
-        "trigger": "press"
+        "trigger": "press",
+        "diagonalUp": true,
+        "upSkipIf": "crouch.on"
       }
     },
     {"use":"spawner"},
@@ -284,7 +304,11 @@
         "upShoot": "hero_up",
         "runUp": "hero_up",
         "kickTicks": 6,
-        "runSpeed": 20
+        "runSpeed": 20,
+        "downAction": "down",
+        "duck": "hero_duck",
+        "diag": "hero_diag",
+        "runDiag": "hero_rundiag"
       }
     },
     {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hit","bounce":380}},

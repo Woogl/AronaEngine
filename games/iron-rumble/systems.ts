@@ -164,12 +164,40 @@ const rules = system(
 );
 
 /**
+ * 숙이기: 땅에서 downAction 을 누르고 있으면 멈춰 서서 몸(충돌 상자)을 duckHeight 로 낮춘다 (발 위치 그대로, 낮은 탄을 피하고 앉아서 낮게 쏜다).
+ * 떼면 원래 높이(crouch.h 에 기억)로. inputMove 뒤, 중력·충돌 앞에 둔다.
+ */
+const crouch = system(
+  { tag: ref("component"), downAction: ref("action"), duckHeight: num() },
+  "땅에서 downAction 을 누르는 동안 가로 속도 0·충돌 높이 duckHeight (발 위치 그대로), 떼면 원래 높이. 숙인 동안 crouch.on=1. inputMove 뒤에 둔다",
+  (ctx, p) => {
+    const down = ctx.input.has(p.downAction);
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t);
+      const full = numCol(t, F.crouch.h);
+      const on = numCol(t, F.crouch.on);
+      if (!full || !on) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        if (full[r] === 0) full[r] = c.h[r]; // 처음 볼 때 원래 높이를 기억한다
+        const want = down && c.onGround[r] ? p.duckHeight : full[r];
+        if (want !== c.h[r]) {
+          c.y[r] += (c.h[r] - want) / 2; // 발(아래쪽)은 그대로
+          c.h[r] = want;
+        }
+        on[r] = down && c.onGround[r] ? 1 : 0; // 숙인 동안 1 (shoot upSkipIf 가 위로 겨누기를 막는다)
+        if (on[r]) c.vx[r] = 0;
+      }
+    }
+  },
+);
+
+/**
  * 사격 자세: animate 뒤에 돌며 쏠 때의 그림으로 바꾼다. 쏘면(fire·burst) kick.ticks=kickTicks 동안 반동 자세,
  * upAction 을 누르고 있으면 위로 겨눈 자세(쏘는 중이면 upShoot, 달리는 중이면 runUp). 점프·낙하 중에는 animate 그림을 그대로 둔다.
  */
 const pose = system(
-  { tag: ref("component"), upAction: ref("action"), shoot: ref("picture"), up: ref("picture"), upShoot: ref("picture"), runUp: ref("picture"), kickTicks: num(), runSpeed: num() },
-  "쏘면 kick.ticks=kickTicks 동안 반동 그림(shoot), upAction 을 누르면 위로 겨눈 그림(up·쏘는 중 upShoot·|vx| > runSpeed 면 runUp). 땅에 있을 때만, animate 뒤에 둔다",
+  { tag: ref("component"), upAction: ref("action"), downAction: ref("action"), shoot: ref("picture"), up: ref("picture"), upShoot: ref("picture"), runUp: ref("picture"), duck: ref("picture"), diag: ref("picture"), runDiag: ref("picture"), kickTicks: num(), runSpeed: num() },
+  "쏘면 kick.ticks=kickTicks 동안 반동 그림(shoot), downAction 이면 숙인 그림(duck), upAction+옆이면 대각선(diag·달리면 runDiag), upAction 만이면 위로 겨눈 그림(up·쏘는 중 upShoot·|vx| > runSpeed 면 runUp). 땅에 있을 때만, animate 뒤에 둔다",
   (ctx, p) => {
     for (const ev of [...ctx.events(E.fire), ...ctx.events(E.burst)]) {
       const l = ev.a === undefined ? undefined : ctx.locate(ev.a);
@@ -177,6 +205,8 @@ const pose = system(
       if (l && kick) kick[l.row] = p.kickTicks;
     }
     const up = ctx.input.has(p.upAction);
+    const down = ctx.input.has(p.downAction);
+    const sideways = ctx.input.has("left") || ctx.input.has("right");
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
       const kick = numCol(t, F.kick.ticks);
@@ -184,7 +214,9 @@ const pose = system(
         if (!c.onGround[r]) continue;
         const kicking = (kick?.[r] ?? 0) > 0;
         const running = Math.abs(c.vx[r]) > p.runSpeed;
-        if (up) c.sprite[r] = kicking ? p.upShoot : running ? p.runUp : p.up;
+        if (down) c.sprite[r] = p.duck;
+        else if (up && sideways) c.sprite[r] = running ? p.runDiag : p.diag;
+        else if (up) c.sprite[r] = kicking ? p.upShoot : running ? p.runUp : p.up;
         else if (kicking && !running) c.sprite[r] = p.shoot;
       }
     }
@@ -204,4 +236,5 @@ export const systems: SystemRegistry = {
   rules,
   gunPhase,
   pose,
+  crouch,
 };
