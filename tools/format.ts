@@ -1,6 +1,6 @@
 // JSON 정규 포맷 (`npm run format` 이 고치고, `npm run format:check` 가 CI 에서 검사한다).
 // 대상: games/ 아래 모든 .json. 규칙은 값만 보고 정해지므로 누가 어떤 편집기로 고쳐도 같은 바이트가 나온다.
-//   - 키 순서는 파일에 쓴 순서 그대로 (작성자가 묶은 순서를 지킨다. 다시 정렬하지 않는다)
+//   - 키 순서는 파일에 쓴 순서 그대로 (다시 정렬하지 않는다). 단 "2" 같은 정수 모양 키는 JSON.parse 규칙대로 맨 앞에 오름차순
 //   - 객체·배열은 한 줄로 쓴 결과(공백 없는 JSON)가 들여쓰기 포함 WIDTH 글자 안에 들어가면 한 줄, 아니면 원소마다 한 줄
 //   - 그림 격자(GRID_KEYS: 스프라이트 pixels, 타일맵 rows)는 짧아도 항상 한 줄에 한 행
 //   - 들여쓰기 2칸, LF, 파일 끝 줄바꿈 하나
@@ -53,7 +53,13 @@ export function formatFiles(files: string[], fix: boolean): string[] {
   const bad: string[] = [];
   for (const f of files) {
     const src = readFileSync(f, "utf8");
-    const want = formatJson(JSON.parse(src));
+    let value: unknown;
+    try {
+      value = JSON.parse(src.replace(/^﻿/, ""));
+    } catch (e) {
+      throw new Error(`${f}: JSON 이 아니다 (${e instanceof Error ? e.message : String(e)})`);
+    }
+    const want = formatJson(value);
     if (src === want) continue;
     bad.push(f);
     if (fix) writeFileSync(f, want);
