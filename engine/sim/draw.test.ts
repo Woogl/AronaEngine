@@ -71,6 +71,11 @@ test("벡터 그림: 그릴 상자로 늘린 선·원(고리)으로 펼치고, �
   assert.deepEqual(lines[0], { k: "line", x: 60 - 5, y: 25, x2: 40 - 5, y2: 25, width: 4, color: "#0ff" });
   assert.deepEqual(f.cmds.find((c) => c.k === "circle" && c.color === "#f0f"), { k: "circle", x: 50 - 5, y: 35, r: 4, color: "#f0f", ring: 2 });
   assert.ok(!f.cmds.some((c) => c.k === "sprite" && c.sprite === (vec as unknown)));
+  // 화면 가장자리: 벡터 그림은 선 굵기만큼 상자(y 25..45) 밖으로 나가므로, 상자가 화면을 막 벗어나도 그린다
+  s.camera = { x: 0, y: 46 };
+  assert.equal(buildFrame(d, s).cmds.filter((c) => c.k === "line").length, 3, "오른쪽 변 선(굵기 4)의 둥근 끝이 아직 화면에 걸친다");
+  s.camera = { x: 0, y: 70 };
+  assert.equal(buildFrame(d, s).cmds.filter((c) => c.k === "line").length, 0, "충분히 벗어나면 건너뛴다");
 });
 
 test("WebGPU 색 해석: #rgb #rrggbb #rrggbbaa rgba()", () => {

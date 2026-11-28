@@ -202,15 +202,17 @@ function entityCmds(out: DrawCmd[], def: GameDef, s: State, cx: number, cy: numb
       const n = spriteSize(sp), k = lookOf(c.prefab[r]).scale;
       const dw = Math.round(n.x * k), dh = Math.round(n.y * k); // 원래 크기 × spriteScale. collider 의 가로 가운데, 발(아래) 맞춤
       const x = c.x[r] - dw / 2 - cx, y = Math.round(c.y[r] + c.h[r] / 2 - dh - cy);
-      if (x + dw < -1 || x > width + 1 || y + dh < 0 || y > height) continue;
+      const m = "shapes" in sp ? Math.max(dw, dh) / 2 : 1; // 벡터 그림은 선 굵기만큼 상자 밖으로 나간다: 넉넉히 남긴다
+      if (x + dw < -m || x > width + m || y + dh < -m || y > height + m) continue;
       const facing = c.facing[r];
       const flip = facing !== null ? facing < 0 : c.vx[r] < 0;
       pictureCmds(out, sp, flip ? Math.round(x + dw) - dw : Math.round(x), y, dw, dh, flip);
       continue;
     }
-    const hw = c.w[r] / 2, hh = c.h[r] / 2, x = c.x[r] - cx, y = c.y[r] - cy;
+    const circle = c.shape[r] === "circle";
+    const hw = c.w[r] / 2, hh = circle ? hw : c.h[r] / 2, x = c.x[r] - cx, y = c.y[r] - cy; // 원은 반지름 w/2 로 그린다
     if (x + hw < 0 || x - hw > width || y + hh < 0 || y - hh > height) continue;
-    if (c.shape[r] === "circle") out.push({ k: "circle", x, y, r: hw, color: c.color[r] });
+    if (circle) out.push({ k: "circle", x, y, r: hw, color: c.color[r] });
     else out.push({ k: "rect", x: x - hw, y: y - hh, w: c.w[r], h: c.h[r], color: c.color[r] });
   }
 }
