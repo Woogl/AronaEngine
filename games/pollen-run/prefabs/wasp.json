@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"wasp":{}},
-  "collider": {"w":24,"h":20},
-  "sprite": "wasp_fly",
-  "facing": 1
-}
