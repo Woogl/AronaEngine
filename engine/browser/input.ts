@@ -1,6 +1,6 @@
 // 브라우저 입력 → 액션 이름 배열. 키보드·게임패드·마우스·터치가 모두 같은 액션으로 모인다.
 // 시뮬레이션에는 액션 이름(과 def.pointer 일 때 "@x,y" 포인터 토큰)만 들어간다 (멀티플레이/리플레이 경계).
-import { viewSize } from "../sim/draw.ts";
+import { viewSize } from "../sim/camera.ts";
 import type { GameDef } from "../sim/types.ts";
 
 /** 표준 게임패드 매핑 (https://w3c.github.io/gamepad/#remapping) */

@@ -258,7 +258,7 @@
     {"use":"countdown","with":{"tag":"player","field":"gun.power"}},
     {"use":"countdown","with":{"tag":"life","field":"life.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"bullet","margin":16}},
-    {"use":"despawnOutside","with":{"tag":"shot","margin":16}}
+    {"use":"despawnOutside","with":{"tag":"shot","margin":16,"bounds":"view"}}
   ],
   "particles": {
     "spark": {"count":5,"speed":[40,140],"life":0.2,"size":2,"colors":["#ffe066","#ffffff"]},

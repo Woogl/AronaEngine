@@ -4,6 +4,7 @@
 //   for (const t of ctx.tables("player")) { const c = core(t); for (let r = 0; r < t.ids.length; r++) c.x[r] += c.vx[r] * ctx.dt; }
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
 import { arr, bool, either, emits, num, oneOf, opt, ref, system, systemDoc } from "./params.ts";
+import { cameraAt, viewSize } from "./camera.ts";
 import { BUILTIN_COMPONENTS } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
@@ -44,13 +45,24 @@ export const builtinSystems: SystemRegistry = {
     }
   }),
 
-  despawnOutside: system({ tag: ref("component"), margin: opt(num(), 32), event: opt(emits()) }, "월드 밖으로 나간 엔티티 제거 (+이벤트)", (ctx, p) => {
+  despawnOutside: system(
+    { tag: ref("component"), margin: opt(num(), 32), bounds: opt(oneOf(["world", "view"]), "world"), event: opt(emits()) },
+    "월드 밖(bounds: view 면 카메라 화면 밖)으로 margin 넘게 나간 엔티티 제거 (+이벤트). view 는 camera 목표 위치 기준 (브라우저의 부드러운 카메라는 조금 늦으니 margin 으로 여유)",
+    (ctx, p) => {
     const m = p.margin;
-    const { width, height } = ctx.def.world;
+    // 남길 영역 [x0, x1] × [y0, y1]
+    let [x0, y0, x1, y1] = [0, 0, ctx.def.world.width, ctx.def.world.height];
+    if (p.bounds === "view") {
+      const view = viewSize(ctx.def);
+      const f = ctx.def.camera && ctx.rows(ctx.def.camera.follow)[0];
+      const fc = f && core(f.t);
+      const cam = cameraAt(ctx.def, f && fc ? { x: fc.x[f.row], y: fc.y[f.row], facing: fc.facing[f.row] ?? 0 } : undefined, view);
+      [x0, y0, x1, y1] = [cam.x, cam.y, cam.x + view.width, cam.y + view.height];
+    }
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) {
-        if (c.x[r] < -m || c.y[r] < -m || c.x[r] > width + m || c.y[r] > height + m) {
+        if (c.x[r] < x0 - m || c.y[r] < y0 - m || c.x[r] > x1 + m || c.y[r] > y1 + m) {
           ctx.destroy(t.ids[r]);
           if (p.event) ctx.emit(p.event, t.ids[r]);
         }
