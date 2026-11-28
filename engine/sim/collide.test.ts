@@ -395,3 +395,46 @@ test("검증: overlap 은 event·enterEvent·exitEvent 중 하나 이상", () =>
   def.systems = [{ use: "overlap", with: { a: "hero", b: "zone", enterEvent: "enter" } }];
   assert.deepEqual(validateDef(def, builtinSystems), []);
 });
+
+test("touchHazard: hazard 타일에 닿아 있는 동안 매 틱 이벤트, 떨어지면 없다", () => {
+  const d = world(["....", "..^.", "####"]);
+  d.tilemap!.legend["^"] = { hazard: true };
+  d.systems = [{ use: "touchHazard", with: { tag: "hero", event: "spiked" } }];
+  // 바닥 위(아래 변 64): x 40 은 가시 칸(64~96)과 떨어져 있고, x 60 은 오른쪽 변 70 이 걸친다
+  d.initial = [{ prefab: "hero", pos: { x: 40, y: 50 } }];
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  assert.deepEqual(step(d, builtinSystems, createState(d, 1), []).events, []);
+  d.initial = [{ prefab: "hero", pos: { x: 60, y: 50 } }];
+  let s = step(d, builtinSystems, createState(d, 1), []);
+  const id = hero(s).id;
+  assert.deepEqual(s.events.map((e) => [e.type, e.a]), [["spiked", id]]);
+  s = step(d, builtinSystems, s, []);
+  assert.deepEqual(s.events.map((e) => [e.type, e.a]), [["spiked", id]], "닿아 있는 동안 매 틱");
+});
+
+test("outside: sides 로 고른 변으로 나간 것만, destroy 없이는 지우지 않고 매 틱 이벤트 (낙사)", () => {
+  const d = world(["....", "....", "...."]); // 128×96
+  d.systems = [{ use: "outside", with: { tag: "hero", sides: ["bottom"], margin: 14, event: "fell" } }];
+  // 키 28: 중심이 96+14 를 넘으면 몸 전체가 월드 아래. 왼쪽으로 나간 것은 bottom 이 아니라 세지 않는다
+  d.initial = [{ prefab: "hero", pos: { x: 50, y: 110 } }, { prefab: "hero", pos: { x: 50, y: 110.5 } }, { prefab: "hero", pos: { x: -100, y: 50 } }];
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  let s = step(d, builtinSystems, createState(d, 1), []);
+  const fallen = entities(s).find((e) => e.pos.y === 110.5);
+  assert.deepEqual(s.events.map((e) => [e.type, e.a]), [["fell", fallen?.id]]);
+  s = step(d, builtinSystems, s, []);
+  assert.equal(s.events.length, 1, "남아 있으니 다음 틱에도");
+  assert.equal(entities(s).length, 3, "destroy 가 없으면 지우지 않는다");
+  d.systems = [{ use: "outside", with: { tag: "hero", sides: ["left"], destroy: true } }];
+  assert.deepEqual(entities(step(d, builtinSystems, createState(d, 1), [])).map((e) => e.pos.x), [50, 50], "left 로 나간 것만 지운다");
+});
+
+test("검증: outside 는 event 나 destroy 중 하나 이상", () => {
+  const d = world(["....", "####"]);
+  d.initial = [{ prefab: "hero", pos: { x: 50, y: 10 } }];
+  d.systems = [{ use: "outside", with: { tag: "hero" } }];
+  assert.match(validateDef(d, builtinSystems).join("\n"), /systems\[0\]: outside 의 event 나 destroy: true 중 하나 이상이 필요/);
+  d.systems = [{ use: "outside", with: { tag: "hero", destroy: true, sides: [] } }];
+  assert.match(validateDef(d, builtinSystems).join("\n"), /systems\[0\]: outside 의 sides 가 비어 있다/);
+  d.systems = [{ use: "outside", with: { tag: "hero", destroy: true } }];
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+});

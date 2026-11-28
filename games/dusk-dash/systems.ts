@@ -23,7 +23,7 @@ const dash = system(
   },
 );
 
-/** 불씨·죽음·도착 (overlap·moveAndCollide 가 낸 이벤트) */
+/** 불씨·죽음·도착 (overlap·touchHazard·outside 가 낸 이벤트) */
 const rules = system(
   { tag: ref("component") },
   "pickup: 불씨 삭제·embers+1 / spiked·fell: tag 엔티티 삭제·패배 / goal: best=max(best,embers)·승리. overlap 뒤에 둔다",

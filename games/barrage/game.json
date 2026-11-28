@@ -126,7 +126,7 @@
     },
     {"use":"move"},
     {"use":"clampToWorld","with":{"tag":"player"}},
-    {"use":"despawnOutside","with":{"tag":["bullet","shot"],"margin":16}},
+    {"use":"outside","with":{"tag":["bullet","shot"],"margin":16,"destroy":true}},
     {"use":"overlap","with":{"a":"shot","b":"boss","event":"strike"}},
     {"use":"overlap","with":{"a":"player","b":"bullet","event":"hit"}},
     {"use":"hurt","with":{"on":"hit","invulnTicks":120,"event":"hurt"}},

@@ -207,10 +207,9 @@
     {"use":"patrol","with":{"tag":"enemy","speed":45}},
     {"use":"gravity","with":{"tag":["player","enemy"],"g":1500,"maxFall":760}},
     {"use":"gravity","with":{"tag":"ghost","g":1500}},
-    {
-      "use": "moveAndCollide",
-      "with": {"tag":"player","platforms":"platform","hazardEvent":"spiked","fallEvent":"fell","landEvent":"land"}
-    },
+    {"use":"moveAndCollide","with":{"tag":"player","platforms":"platform","landEvent":"land"}},
+    {"use":"touchHazard","with":{"tag":"player","event":"spiked"}},
+    {"use":"outside","with":{"tag":"player","sides":["bottom"],"margin":14,"event":"fell"}},
     {"use":"moveAndCollide","with":{"tag":"enemy"}},
     {"use":"move","with":{"tag":"ghost"}},
     {
@@ -227,7 +226,7 @@
     },
     {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
-    {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"respawn"}},
+    {"use":"outside","with":{"tag":"ghost","margin":48,"destroy":true,"event":"respawn"}},
     {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}},
     {"use":"scenePush","with":{"scene":"pause","action":"pause"}}
   ],

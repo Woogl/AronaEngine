@@ -370,7 +370,7 @@ export interface TileDef {
   slope?: "up" | "down";
   /** 위에서만 밟히는 타일 (moveAndCollide 의 platforms 발판과 같은 규칙: 아래·옆에서는 통과, 위에서 내려오면 윗면에 착지) */
   platform?: boolean;
-  hazard?: boolean; // 닿으면 moveAndCollide 가 hazardEvent 발생
+  hazard?: boolean; // 닿은 엔티티는 touchHazard 시스템이 이벤트로 알린다
   color?: string;
   sprite?: string;
   prefab?: string; // 스폰 마커: 시작 시 이 칸 중앙에 프리팹 스폰, 타일 자체는 빈 칸
