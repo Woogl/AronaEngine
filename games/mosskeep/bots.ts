@@ -53,4 +53,27 @@ export const quester: Policy = (s, def) => {
   return walk ? [walk] : []; // 길이 없으면 서 있는다
 };
 
-export const bots = { idle, quester };
+/** 메뉴에서 comp 컴포넌트가 붙은 버튼으로 포커스를 옮겨(위·아래) 고른다 */
+function choose(s: State, comp: string): string[] {
+  if (s.tick % 2) return [];
+  const buttons = entities(s).filter((e) => has(e, C.button));
+  const now = buttons.find((e) => e.components.button.focused === true), want = buttons.find((e) => has(e, comp));
+  if (!now || !want) return [];
+  return now.id === want.id ? ["act"] : [want.pos.y < now.pos.y ? "up" : "down"];
+}
+
+/** tourist 가 게임 중에 일시정지를 여는 간격 (틱) */
+const PAUSE_EVERY = 300;
+
+/** 메뉴를 한 바퀴 도는 봇: 타이틀 → 설정(언어·소리를 바꾼다) → 게임 → 일시정지 → 계속, 그 뒤로는 quester 처럼 끝까지 간다 */
+export const tourist: Policy = (s, def) => {
+  const changed = s.vars[V.lang] !== 0;
+  if (s.scene === "title") return choose(s, changed ? C.to_play : C.to_settings);
+  if (s.scene === "settings") return choose(s, !changed ? C.set_lang : s.vars[V.volume] === s.vars[V.volumeMax] ? C.set_volume : C.do_close);
+  if (s.scene === "pause") return choose(s, C.do_close);
+  if (s.scene === "play" && s.tick % PAUSE_EVERY === PAUSE_EVERY / 2) return ["menu"];
+  return quester(s, def);
+};
+
+// 마지막 봇이 기본이다 (sim·썸네일·녹화): 소리를 끄지 않는 quester 를 마지막에 둔다
+export const bots = { idle, tourist, quester };

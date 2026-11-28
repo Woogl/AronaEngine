@@ -6,6 +6,8 @@ export function createAudio(def: GameDef) {
   let ac: AudioContext | undefined;
   let master: GainNode | undefined;
   let muted = false;
+  let volume = 1; // 0~1 (def.volume 변수)
+  const level = () => (muted ? 0 : volume);
   let wanted: string | undefined; // 지금 틀어야 하는 곡
   let playing: { name: string; stop(): void } | undefined;
 
@@ -14,7 +16,7 @@ export function createAudio(def: GameDef) {
       ac = new AudioContext();
       master = ac.createGain();
       master.connect(ac.destination);
-      master.gain.value = muted ? 0 : 1;
+      master.gain.value = level();
     }
     if (ac.state === "suspended") void ac.resume();
     sync();
@@ -101,12 +103,23 @@ export function createAudio(def: GameDef) {
     },
     setMuted(m: boolean) {
       muted = m;
-      if (master) master.gain.value = m ? 0 : 1;
+      if (master) master.gain.value = level();
+    },
+    /** 소리 크기 0~100 (def.volume 변수의 값). 범위를 벗어나면 잘라 쓴다 */
+    setVolume(percent: number) {
+      const v = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) / 100 : volume; // 숫자가 아니면 그대로 둔다
+      if (v === volume) return;
+      volume = v;
+      if (master) master.gain.value = level();
     },
     /** 틀어야 할 곡 이름 (씬 bgm 또는 게임 bgm). 같은 곡이면 이어서 재생 */
     setMusic(name: string | undefined) {
       wanted = name;
       sync();
+    },
+    /** 지금 나가는 소리 크기 0~1 (음소거면 0) */
+    get level() {
+      return level();
     },
     get music() {
       return playing?.name;

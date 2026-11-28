@@ -12,9 +12,10 @@
     "up": {"keys":["ArrowUp","w"]},
     "down": {"keys":["ArrowDown","s"]},
     "act": {"keys":[" ","Enter","z"],"pad":["A"]},
-    "tap": {"keys":[],"mouse":["left"]}
+    "tap": {"keys":[],"mouse":["left"]},
+    "menu": {"keys":["Escape","p"],"pad":["Start"]}
   },
-  "vars": {"lang":0,"talk":0,"quest":0,"lantern":0},
+  "vars": {"lang":0,"talk":0,"quest":0,"lantern":0,"volume":100,"volumeMax":100},
   "locale": {
     "langs": ["ko","en"],
     "var": "lang",
@@ -35,7 +36,14 @@
       "thanks2": ["덕분에 오늘 밤은 성채가 환하겠어.","Thanks to you, the keep will be bright tonight."],
       "found": ["이끼 등불을 찾았다!","Found the moss lantern!"],
       "clear": ["성채에 불이 켜졌다","The keep is lit again"],
-      "again": ["Space · A 로 처음으로","Press Space · A for the title"]
+      "again": ["Space · A 로 처음으로","Press Space · A for the title"],
+      "settings": ["설정","Settings"],
+      "paused": ["잠시 멈춤","Paused"],
+      "resume": ["계속","Resume"],
+      "toTitle": ["타이틀로","Title"],
+      "back": ["돌아가기","Back"],
+      "langName": ["언어: 한국어","Language: English"],
+      "sound": ["소리 {volume}","Sound {volume}"]
     }
   },
   "startScene": "title",
@@ -45,7 +53,13 @@
     "lantern": {},
     "speaker_tag": {},
     "step": {"tx":0,"ty":0,"dx":0,"dy":1,"ready":false},
-    "npc": {"who":0}
+    "npc": {"who":0},
+    "to_play": {},
+    "to_settings": {},
+    "to_title": {},
+    "do_close": {},
+    "set_lang": {},
+    "set_volume": {}
   },
   "tilemap": {
     "tileSize": 48,
@@ -76,7 +90,8 @@
     {"use":"gridWalk","with":{"tag":"player","speed":6,"blocker":"solid","stepEvent":"step"}},
     {"use":"overlap","with":{"a":"player","b":"lantern","event":"pickup"}},
     {"use":"collect","with":{"pickup":"pickup"}},
-    {"use":"interact","with":{"action":"act","tag":"player","npc":"npc","scene":"talk"}}
+    {"use":"interact","with":{"action":"act","tag":"player","npc":"npc","scene":"talk"}},
+    {"use":"scenePush","with":{"scene":"pause","action":"menu"}}
   ],
   "sounds": {
     "step": {"wave":"triangle","freq":140,"freqEnd":90,"duration":0.05,"volume":0.06},
@@ -99,5 +114,7 @@
     }
   },
   "bgm": "keep",
-  "hud": [{"icon":"lantern","repeat":"lantern","x":16,"y":44,"size":28}]
+  "hud": [{"icon":"lantern","repeat":"lantern","x":16,"y":44,"size":28}],
+  "save": {"vars":["lang","volume"]},
+  "volume": "volume"
 }
