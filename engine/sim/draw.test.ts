@@ -194,6 +194,17 @@ test("채운 다각형: 이어서 겹친 점(처음·끝 포함)은 하나로 �
   }
 });
 
+test("채운 다각형: 한 점에서 맞닿은 다각형도 넓이를 모두 채운다", () => {
+  const p = [0, 0, 10, 0, 5, 5, 10, 10, 0, 10, 5, 5]; // 두 삼각형이 (5,5) 에서 맞닿았다
+  const t = triangulate(p);
+  let area = 0;
+  for (let i = 0; i < t.length; i += 4) {
+    const [a, b, c] = [t[i], t[i + 1], t[i + 2]].map((k) => [p[k * 2], p[k * 2 + 1]]);
+    area += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+  }
+  assert.equal(area, 50);
+});
+
 test("채운 다각형 그리기: 삼각형 명령, color2 면 꼭짓점마다 세로 위치(0..1), 좌우 반전·돌리기는 꼭짓점에", () => {
   const vec = { size: { x: 10, y: 10 }, shapes: [{ poly: [0, 0, 10, 0, 10, 10], color: "#f00", color2: "#00f" }] };
   const d = def({
