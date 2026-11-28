@@ -1,0 +1,64 @@
+// 빌드된 게임(dist/<id>.html)을 실제 브라우저(WebGPU)에서 열어 봇 입력을 틱마다 재생하는 공용 부분 (thumbnails.ts·record.ts).
+// 처음 한 번: npx playwright install chromium
+import { resolve } from "node:path";
+import { chromium, type Browser, type Page } from "playwright";
+
+interface EngineApi {
+  pause(): void;
+  mute(): void;
+  clearSave(): void;
+  reset(seed: number): void;
+  step(n: number, actions: string[]): unknown;
+  hash(): string;
+  renderer(): string;
+}
+type EngineWindow = Window & { __engine?: EngineApi };
+
+/** 렌더러는 WebGPU 하나: Windows 는 설치된 Edge, 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU (browser-smoke.mjs 와 같음) */
+export function launchBrowser(): Promise<Browser> {
+  const channel = process.env.RUON_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
+  return chromium.launch({ args: ["--enable-unsafe-webgpu"], ...(channel ? { channel } : {}) });
+}
+
+export interface Replay {
+  page: Page;
+  errors: string[]; // 페이지 오류·콘솔 오류(WebGPU 검증 오류는 콘솔에만 나온다)·WebGPU 아님
+  /** 틱마다 입력 하나씩 진행하고, 그린 프레임이 화면에 올라갈 때까지 기다린다 */
+  play(inputs: string[][]): Promise<void>;
+  hash(): Promise<string>;
+}
+
+/** 게임을 열고 일시정지·음소거·저장 삭제 후 seed 로 리셋한 상태에서 돌려준다 */
+export async function openReplay(browser: Browser, id: string, seed: number, scale = 1): Promise<Replay> {
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: scale });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  // 리눅스(CI) 헤드리스의 소프트웨어 GPU 는 WebGPU 캔버스 출력에서 장치를 잃는다 → 출력만 픽셀 읽기로 (browser-smoke.mjs 와 같음)
+  const present = process.env.RUON_PRESENT ?? (process.platform === "linux" ? "&present=readback" : "");
+  await page.goto("file://" + resolve(`dist/${id}.html`) + `?seed=${seed}` + present);
+  await page.waitForFunction(() => !!(window as EngineWindow).__engine && (window as EngineWindow).__engine!.renderer() !== "pending");
+  const kind = await page.evaluate((s) => {
+    const e = (window as EngineWindow).__engine!;
+    e.pause();
+    e.mute();
+    e.clearSave();
+    e.reset(s);
+    return e.renderer();
+  }, seed);
+  if (kind !== "webgpu") errors.push(`렌더러 ${kind} (WebGPU 를 쓸 수 없다)`);
+  return {
+    page,
+    errors,
+    async play(inputs) {
+      await page.evaluate((chunk) => {
+        const e = (window as EngineWindow).__engine!;
+        for (const a of chunk) e.step(1, a);
+      }, inputs);
+      // 그린 뒤에 렌더러를 본다 (마지막 프레임을 그리다 장치를 잃은 경우까지)
+      const now = await page.evaluate(() => new Promise<string>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r((window as EngineWindow).__engine!.renderer())))));
+      if (now !== "webgpu" && !errors.some((m) => m.startsWith("렌더러 "))) errors.push(`렌더러 ${now} (재생 중 WebGPU 를 잃었다)`);
+    },
+    hash: () => page.evaluate(() => (window as EngineWindow).__engine!.hash()),
+  };
+}
