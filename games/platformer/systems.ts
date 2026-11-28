@@ -1,6 +1,9 @@
 // Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
 import { num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
+import * as platformerControl from "../../modules/platformer-control/index.ts";
+import * as patrol from "../../modules/patrol/index.ts";
+import * as stomp from "../../modules/stomp/index.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { E, V } from "./components.gen.ts";
 
@@ -61,4 +64,4 @@ const stage = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, rules, stage };
+export const systems: SystemRegistry = { ...builtinSystems, ...platformerControl.systems, ...patrol.systems, ...stomp.systems, rules, stage };

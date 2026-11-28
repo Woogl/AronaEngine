@@ -11,6 +11,7 @@ const BOM = new RegExp("^" + String.fromCharCode(0xfeff)); // 일부 Windows 편
 
 const FOLDERS: Record<string, string> = {
   "engine": "엔진. 폴더가 곧 층: sim/ 결정론 시뮬레이션(DOM 모름) · browser/ 렌더·소리·입력 · test/ 계약 테스트 (tools/deps.ts)",
+  modules: "기능 모듈: 두 게임 이상이 쓰는 기능 하나씩, 게임이 import 해서 켠다 (docs/rules/code.md)",
   tools: "npm 스크립트로 돌리는 CLI·검사기 (package.json scripts)",
   games: "게임 하나 = 폴더 하나 (구조: docs/rules/game.md 게임 폴더 구조)",
 };
@@ -49,6 +50,7 @@ export function codeMap(): MapResult {
     }
   };
   section("engine", FOLDERS["engine"]);
+  if (existsSync("modules")) section("modules", FOLDERS.modules);
   section("tools", FOLDERS.tools);
   out.push(`games/ — ${FOLDERS.games}`);
   for (const id of readdirSync("games").sort()) {

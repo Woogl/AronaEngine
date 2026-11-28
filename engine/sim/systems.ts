@@ -3,16 +3,15 @@
 // 저장소는 아키타입 테이블 + 열 배열(ecs.ts). 시스템은 ctx.tables(컴포넌트) 의 열을 행 번호로 순회한다:
 //   for (const t of ctx.tables("player")) { const c = core(t); for (let r = 0; r < t.ids.length; r++) c.x[r] += c.vx[r] * ctx.dt; }
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
-import { arr, bool, either, emits, num, oneOf, opt, pair, ref, scalar, str, system, systemDoc } from "./params.ts";
+import { arr, bool, either, emits, num, oneOf, opt, ref, system, systemDoc } from "./params.ts";
 import { BUILTIN_COMPONENTS } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
-import { resolvePrefab } from "./prefabs.ts";
 import { forEachCandidate } from "./spatial.ts";
-import { overlappingTiles, solidAt, tileAt } from "./tilemap.ts";
-import type { Ctx, SystemRegistry } from "./types.ts";
+import { overlappingTiles, tileAt } from "./tilemap.ts";
+import type { SystemRegistry } from "./types.ts";
 
 /** 두 행이 겹치는가. 원끼리는 정확히, 그 외에는 중심 기준 AABB 로 근사 */
-function overlaps(a: CoreCols, i: number, b: CoreCols, j: number) {
+export function overlaps(a: CoreCols, i: number, b: CoreCols, j: number) {
   if (a.shape[i] === "circle" && b.shape[j] === "circle") {
     const r = (a.w[i] + b.w[j]) / 2;
     const dx = a.x[i] - b.x[j], dy = a.y[i] - b.y[j];
@@ -22,19 +21,6 @@ function overlaps(a: CoreCols, i: number, b: CoreCols, j: number) {
 }
 
 export const builtinSystems: SystemRegistry = {
-  controlVelocity: system({ tag: ref("component"), speed: num() }, "액션 left/right/up/down 으로 tag 엔티티 속도 설정", (ctx, p) => {
-    const i = ctx.input;
-    const vx = ((i.has("right") ? 1 : 0) - (i.has("left") ? 1 : 0)) * p.speed;
-    const vy = ((i.has("down") ? 1 : 0) - (i.has("up") ? 1 : 0)) * p.speed;
-    for (const t of ctx.tables(p.tag)) {
-      const c = core(t);
-      for (let r = 0; r < t.ids.length; r++) {
-        c.vx[r] = vx;
-        c.vy[r] = vy;
-      }
-    }
-  }),
-
   move: system({ tag: opt(ref("component")), exceptTag: opt(ref("component")) }, "엔티티 pos += vel*dt (타일 충돌 없음)", (ctx, p) => {
     const dt = ctx.dt;
     for (const t of p.tag ? ctx.tables(p.tag) : ctx.tables()) {
@@ -72,36 +58,6 @@ export const builtinSystems: SystemRegistry = {
     }
   }),
 
-  spawner: system(
-    {
-      prefab: ref("prefab"),
-      prefabs: opt(arr(ref("prefab"))),
-      everyTicks: num(),
-      minEveryTicks: opt(num(), 1),
-      rampPerSpawn: opt(num(), 0),
-      y: opt(num()),
-      speedY: opt(pair(num())),
-      speedX: opt(pair(num())),
-    },
-    "상단 랜덤 x에 주기적 스폰(prefabs 가 있으면 그중 랜덤), 스폰할 때마다 간격이 rampPerSpawn 씩 줄어듦",
-    (ctx, p) => {
-      const key = `__spawn_${p.prefab}`;
-      const vars = ctx.state.vars;
-      vars[key + "_t"] = (vars[key + "_t"] ?? 0) + 1;
-      const interval = Math.max(p.minEveryTicks, p.everyTicks - (vars[key + "_n"] ?? 0) * p.rampPerSpawn);
-      if (vars[key + "_t"] < interval) return;
-      vars[key + "_t"] = 0;
-      vars[key + "_n"] = (vars[key + "_n"] ?? 0) + 1;
-      const name = p.prefabs?.length ? p.prefabs[ctx.rng.int(0, p.prefabs.length - 1)] : p.prefab;
-      const w = resolvePrefab(ctx.def, name)?.size?.x ?? 16;
-      // 난수 순서: x → speedY → speedX (리플레이 호환)
-      const x = ctx.rng.range(w / 2, ctx.def.world.width - w / 2);
-      const vy = p.speedY ? ctx.rng.range(p.speedY[0], p.speedY[1]) : undefined;
-      const vx = p.speedX ? ctx.rng.range(p.speedX[0], p.speedX[1]) : undefined;
-      ctx.spawn(name, { pos: { x, y: p.y ?? -w }, vel: { ...(vx !== undefined ? { x: vx } : {}), ...(vy !== undefined ? { y: vy } : {}) } });
-    },
-  ),
-
   collide: system(
     { a: ref("component"), b: ref("component"), event: emits(), skipIf: opt(ref("numberField")) },
     "컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). skipIf: a 의 컴포넌트.필드 > 0 이면 무시 (무적 시간)",
@@ -125,62 +81,6 @@ export const builtinSystems: SystemRegistry = {
       for (let r = 0; r < t.ids.length; r++) c.vy[r] = Math.min(max, c.vy[r] + dv);
     }
   }),
-
-  platformerControl: system(
-    {
-      tag: ref("component"),
-      speed: num(),
-      jump: num(),
-      accel: opt(num()),
-      decel: opt(num()),
-      airControl: opt(num(), 0.65),
-      coyoteTicks: opt(num(), 6),
-      bufferTicks: opt(num(), 6),
-      jumpCut: opt(num()),
-    },
-    "좌우 이동(accel 있으면 가감속, decel 기본 accel)과 점프. 코요테 타임·점프 버퍼 내장, jumpCut(0~1) 이면 일찍 떼면 낮게 점프. 'jump' 이벤트",
-    (ctx, p) => {
-      const i = ctx.input;
-      const held = i.has("jump");
-      const dir = (i.has("right") ? 1 : 0) - (i.has("left") ? 1 : 0);
-      const target = dir * p.speed;
-      const init = BUILTIN_COMPONENTS.jumper.fields;
-      for (const t of ctx.tables(p.tag)) {
-        const c = core(t);
-        // 내부 상태는 빌트인 컴포넌트 jumper. 없으면 기본값으로 계산하고 붙인다
-        const coyoteCol = numCol(t, "jumper.coyote");
-        const bufCol = numCol(t, "jumper.jumpBuf");
-        const heldCol = t.cols["jumper.held"] as boolean[] | undefined;
-        for (let r = 0; r < t.ids.length; r++) {
-          const ground = !!c.onGround[r];
-          if (p.accel) {
-            // 가속/감속: 목표 속도로 서서히. 공중에서는 airControl 배율
-            const rate = (dir ? p.accel : (p.decel ?? p.accel)) * (ground ? 1 : p.airControl) * ctx.dt;
-            const dv = target - c.vx[r];
-            c.vx[r] += Math.abs(dv) <= rate ? dv : Math.sign(dv) * rate;
-          } else c.vx[r] = target;
-          // 코요테 타임(발판을 막 벗어나도 잠깐 점프 가능) + 점프 버퍼(착지 직전 입력 기억)
-          const wasHeld = heldCol ? heldCol[r] : Boolean(init.held);
-          let coyote = ground ? p.coyoteTicks : Math.max(0, (coyoteCol ? coyoteCol[r] : Number(init.coyote)) - 1);
-          let buf = held && !wasHeld ? p.bufferTicks : Math.max(0, (bufCol ? bufCol[r] : Number(init.jumpBuf)) - 1);
-          if (buf > 0 && coyote > 0) {
-            c.vy[r] = -p.jump;
-            c.onGround[r] = false;
-            coyote = 0;
-            buf = 0;
-            ctx.emit("jump", t.ids[r]);
-          }
-          // 가변 점프: 올라가는 중에 버튼을 떼면 속도를 줄인다
-          if (!held && wasHeld && c.vy[r] < 0 && p.jumpCut !== undefined) c.vy[r] *= p.jumpCut;
-          if (coyoteCol && bufCol && heldCol) {
-            coyoteCol[r] = coyote;
-            bufCol[r] = buf;
-            heldCol[r] = held;
-          } else ctx.addComponent(t.ids[r], "jumper", { coyote, jumpBuf: buf, held });
-        }
-      }
-    },
-  ),
 
   moveAndCollide: system(
     { tag: ref("component"), hazardEvent: opt(emits()), fallEvent: opt(emits()), landEvent: opt(emits()) },
@@ -267,67 +167,6 @@ export const builtinSystems: SystemRegistry = {
     if (ctx.state.sceneTick >= p.ticks) ctx.goto(p.scene);
   }),
 
-  followPointer: system(
-    { tag: ref("component"), speed: num(), action: opt(ref("action")), deadZone: opt(num(), 4) },
-    "포인터(마우스/터치) 쪽으로 speed 로 이동. action 이 있으면 누르는 동안만. game.json 에 pointer: true 필요",
-    (ctx, p) => {
-      const pt = ctx.pointer;
-      if (!pt || (p.action && !ctx.input.has(p.action))) return;
-      for (const t of ctx.tables(p.tag)) {
-        const c = core(t);
-        for (let r = 0; r < t.ids.length; r++) {
-          const dx = pt.x - c.x[r], dy = pt.y - c.y[r];
-          const d = Math.sqrt(dx * dx + dy * dy);
-          const k = d > p.deadZone ? Math.min(p.speed, d / ctx.dt) / d : 0;
-          c.vx[r] = dx * k;
-          c.vy[r] = dy * k;
-        }
-      }
-    },
-  ),
-
-  patrol: system(
-    { tag: ref("component"), speed: num(), turnAtLedge: opt(bool(), true) },
-    "좌우 순찰. 벽이나 (바닥 위일 때) 낭떠러지에서 돌아섬. facing 사용. gravity/moveAndCollide 앞에 둔다",
-    (ctx, p) => {
-      const def = ctx.def;
-      for (const t of ctx.tables(p.tag)) {
-        const c = core(t);
-        for (let r = 0; r < t.ids.length; r++) {
-          let dir = c.facing[r] || -1;
-          const front = c.x[r] + dir * (c.w[r] / 2 + 1);
-          const feet = c.y[r] + c.h[r] / 2;
-          const wall = solidAt(def, front, c.y[r]) || front < 0 || front > def.world.width;
-          const ledge = p.turnAtLedge && c.onGround[r] === true && !solidAt(def, front, feet + 2);
-          if (wall || ledge) dir = -dir;
-          c.facing[r] = dir;
-          c.vx[r] = dir * p.speed;
-        }
-      }
-    },
-  ),
-
-  stomp: system(
-    { a: ref("component"), b: ref("component"), stompEvent: emits(), hitEvent: emits(), bounce: num(), skipIf: opt(ref("numberField")) },
-    "a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf: a 의 컴포넌트.필드 > 0 이면 hitEvent 없음 (무적)",
-    (ctx, p) => {
-      // 첫 번째로 밟힌 상대만 밟기가 되므로 엔티티 번호 순서로 짝을 맞춘다
-      const bs = ctx.rows(p.b);
-      forEachCandidate(ctx.rows(p.a), bs, ({ t: ta, row: i }, k) => {
-        const a = core(ta);
-        const invincible = p.skipIf !== undefined && (numCol(ta, p.skipIf)?.[i] ?? 0) > 0;
-        const { t: tb, row: j } = bs[k];
-        const b = core(tb);
-        if (!overlaps(a, i, b, j)) return;
-        // 떨어지는 중이고 지난 틱의 발 위치가 상대 머리 근처보다 위였으면 밟기 (빠르게 떨어져도 놓치지 않게)
-        const prevFeet = a.y[i] + a.h[i] / 2 - a.vy[i] * ctx.dt;
-        if (a.vy[i] > 0 && prevFeet <= b.y[j] - b.h[j] / 2 + 6) {
-          a.vy[i] = -p.bounce;
-          ctx.emit(p.stompEvent, ta.ids[i], tb.ids[j]);
-        } else if (!invincible) ctx.emit(p.hitEvent, ta.ids[i], tb.ids[j]);
-      });
-    },
-  ),
 
   followParent: system(
     { orphan: opt(oneOf(["destroy", "keep"] as const), "destroy") },
@@ -380,15 +219,30 @@ export const builtinSystems: SystemRegistry = {
 /** AI가 읽는 시스템 카탈로그 (시스템 정의에서 자동 생성, npm run schema → schema/systems.md) */
 export const SYSTEM_DOCS: Record<string, string> = Object.fromEntries(Object.entries(builtinSystems).map(([k, v]) => [k, systemDoc(v)]));
 
+/** 기능 모듈 하나 (modules/<name>/index.ts). 엔진은 모듈을 모르고, tools 가 모아서 넘긴다 */
+export interface ModuleInfo {
+  name: string;
+  doc: string;
+  systems: SystemRegistry;
+}
+
 /** schema/systems.md 내용 (npm run schema 가 쓴다. 손으로 고치지 않는다) */
-export function systemsMarkdown(): string {
-  const lines = Object.entries(builtinSystems).map(([k, v]) => `- **${k}** \`${systemDoc({ ...v, doc: "" }).trim()}\` ${v.doc}`);
+export function systemsMarkdown(modules: ModuleInfo[]): string {
+  const line = ([k, v]: [string, SystemRegistry[string]]) => `- **${k}** \`${systemDoc({ ...v, doc: "" }).trim()}\` ${v.doc}`;
+  const lines = Object.entries(builtinSystems).map(line);
+  const mods = modules.flatMap((m) => [`### ${m.name} (\`modules/${m.name}\`) ${m.doc}`, ...Object.entries(m.systems).map(line)]);
   return [
     "# 빌트인 시스템 카탈로그 (자동 생성: npm run schema)",
     "",
     "game.json `systems: [{ use, with }]` 에 순서대로 적는다. 파라미터 표기: `키?` 선택, `=값` 기본값, `:component`·`:field`(\"컴포넌트.필드\", `numberField` 는 숫자 필드)·`:prefab`·`:scene`·`:action`·`:picture`·`:var` 는 그 이름이 실제로 있어야 함(검증됨), `:event` 는 이 시스템이 발생시키는 이벤트. 키 이름과 종류가 같으면 생략(`{scene}` = `scene:scene`). 원본은 engine/sim/systems.ts 의 system() 정의.",
     "",
     ...lines,
+    "",
+    "## 기능 모듈",
+    "",
+    "게임이 골라 켠다: `games/<id>/systems.ts` 에서 `import * as 이름 from \"../../modules/<모듈>/index.ts\"` 후 `{ ...builtinSystems, ...이름.systems, ... }`.",
+    "",
+    ...mods,
     "",
     `빌트인 컴포넌트 (선언 없이 사용): ${Object.entries(BUILTIN_COMPONENTS).map(([k, c]) => `${k}${JSON.stringify(c.fields)} ${c.doc}`).join(" / ")}`,
     "",

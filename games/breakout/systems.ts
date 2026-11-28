@@ -3,6 +3,7 @@ import { core } from "../../engine/sim/ecs.ts";
 import { fieldOf } from "../../engine/sim/components.ts";
 import { num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
+import * as controlVelocity from "../../modules/control-velocity/index.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, F, V } from "./components.gen.ts";
 
@@ -77,4 +78,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, wallBounce, rules };
+export const systems: SystemRegistry = { ...builtinSystems, ...controlVelocity.systems, wallBounce, rules };

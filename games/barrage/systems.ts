@@ -3,6 +3,8 @@ import { core } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
 import { num, opt, pair, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
+import * as controlVelocity from "../../modules/control-velocity/index.ts";
+import * as followPointer from "../../modules/follow-pointer/index.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V } from "./components.gen.ts";
 
@@ -108,4 +110,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, bulletPattern, autoFire, sway, rules };
+export const systems: SystemRegistry = { ...builtinSystems, ...controlVelocity.systems, ...followPointer.systems, bulletPattern, autoFire, sway, rules };

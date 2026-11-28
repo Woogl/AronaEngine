@@ -11,8 +11,8 @@ const PAD_BUTTONS = new Set(
   "A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStickLeft LStickRight LStickUp LStickDown".split(" "),
 );
 
-/** 빌트인이 파라미터 없이 고정 이름으로 내는 이벤트 (platformerControl 의 jump, 씬 전환의 scene) */
-export const FIXED_EVENTS = ["jump", "scene"] as const;
+/** 엔진이 파라미터 없이 고정 이름으로 내는 이벤트 (씬 전환의 scene) */
+export const FIXED_EVENTS = ["scene"] as const;
 
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
@@ -210,7 +210,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
           nd(known[ref.kind][0](ref.name), `${ref.path}: ${known[ref.kind][1]} "${ref.name}"`);
         }
       }
-      if (s.use === "followPointer") nd(def.pointer, `systems[${n}]: followPointer 는 game.json 에 "pointer": true 필요`);
+      if (sys.needs?.pointer) nd(def.pointer, `systems[${n}]: ${s.use} 는 game.json 에 "pointer": true 필요`);
     });
     // 이 씬에서 생길 수 있는 프리팹 중 자식이 있으면 이 씬의 systems 에 followParent 가 있어야 한다
     const withKids = [...scenePrefabs].filter((n) => childrenOf(n).length);

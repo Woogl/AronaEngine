@@ -3,17 +3,19 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { gameSchema, schemaSummary } from "../engine/sim/schema.ts";
 import { systemsMarkdown } from "../engine/sim/systems.ts";
 import { PART_DIRS } from "./assemble.ts";
+import { allSystems, modules } from "./modules.ts";
+const schema = gameSchema(allSystems);
 mkdirSync("schema", { recursive: true });
-writeFileSync("schema/game.schema.json", JSON.stringify(gameSchema, null, 2) + "\n");
-writeFileSync("schema/game.schema.md", schemaSummary());
-writeFileSync("schema/systems.md", systemsMarkdown());
+writeFileSync("schema/game.schema.json", JSON.stringify(schema, null, 2) + "\n");
+writeFileSync("schema/game.schema.md", schemaSummary(schema));
+writeFileSync("schema/systems.md", systemsMarkdown(modules));
 // 항목별 파일(games/<id>/prefabs/x.json 등)용 스키마: 각 파일 첫 줄 "$schema": "../../../schema/parts/prefabs.schema.json"
 mkdirSync("schema/parts", { recursive: true });
-const props = gameSchema.properties as Record<string, { additionalProperties?: Record<string, unknown> }>;
+const props = schema.properties as Record<string, { additionalProperties?: Record<string, unknown> }>;
 for (const part of PART_DIRS) {
   const item = props[part]?.additionalProperties;
   if (!item) continue;
   const withSchema = item.properties ? { ...item, properties: { $schema: { type: "string" }, ...(item.properties as object) } } : item;
-  writeFileSync(`schema/parts/${part}.schema.json`, JSON.stringify({ $schema: gameSchema.$schema, title: `RuonEngine ${part} item`, ...withSchema }, null, 2) + "\n");
+  writeFileSync(`schema/parts/${part}.schema.json`, JSON.stringify({ $schema: schema.$schema, title: `RuonEngine ${part} item`, ...withSchema }, null, 2) + "\n");
 }
 console.log("schema/game.schema.json schema/game.schema.md schema/systems.md schema/parts/*.schema.json");

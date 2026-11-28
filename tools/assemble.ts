@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BUILTIN_COMPONENTS } from "../engine/sim/components.ts";
 import type { Report } from "../engine/sim/params.ts";
-import { builtinSystems } from "../engine/sim/systems.ts";
+import { allSystems } from "./modules.ts";
 import { FIXED_EVENTS } from "../engine/sim/validate.ts";
 import { formatJson } from "./format.ts";
 
@@ -85,7 +85,7 @@ function varNames(def: Record<string, unknown>): string[] {
   return [...names].sort();
 }
 
-/** 빌트인 시스템이 발생시키는 이벤트 이름 (with 의 emits 파라미터, 씬 포함) + 고정 이름 이벤트(jump·scene) */
+/** 빌트인·기능 모듈 시스템이 발생시키는 이벤트 이름 (with 의 emits 파라미터, 씬 포함) + 고정 이름 이벤트(scene) */
 function eventNames(def: Record<string, unknown>): string[] {
   const names = new Set<string>(FIXED_EVENTS);
   const lists = [def.systems, ...Object.values(record(def.scenes)).map((sc) => record(sc).systems)];
@@ -93,7 +93,7 @@ function eventNames(def: Record<string, unknown>): string[] {
     if (!Array.isArray(list)) continue;
     for (const item of list as unknown[]) {
       const s: LooseSystem = record(item);
-      const sys = typeof s.use === "string" && Object.hasOwn(builtinSystems, s.use) ? builtinSystems[s.use] : undefined;
+      const sys = typeof s.use === "string" && Object.hasOwn(allSystems, s.use) ? allSystems[s.use] : undefined;
       if (!sys) continue;
       const r: Report = { errors: [], refs: [] };
       sys.params.check(s.with ?? {}, "", r);

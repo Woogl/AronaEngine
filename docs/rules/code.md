@@ -4,19 +4,20 @@
 
 ## 코드 구조
 - **어디를 볼지 모르면 먼저 `npm run map`.** engine·tools 의 새 파일은 첫 줄에 `// 하는 일` 한 줄 주석을 쓴다 (없으면 CI 실패). 400줄을 넘으면 경고: 역할별로 쪼갠다.
-- **의존 방향** (`tools/deps.ts`, CI): 엔진 파일은 `ENGINE` 표에 층(sim/browser/test)으로 분류한다. sim 은 sim 만 import 하고 DOM 전역(window·document…)을 쓰지 않는다. engine → games·tools·npm 패키지 금지, `node:` 는 test 층만. 게임은 `GAME_API`(main.ts 는 `MAIN_API`, 테스트는 `contract.ts` 도)만 import 하고 다른 게임·tools 를 모른다. 넓혀야 하면 그 표만 고치는 작은 PR 을 따로 연다.
+- **의존 방향** (`tools/deps.ts`, CI): 엔진 파일의 층(sim/browser/test)은 `engine/` 아래 폴더다. sim 은 sim 만 import 하고 DOM 전역(window·document…)을 쓰지 않는다. engine → modules·games·tools·npm 패키지 금지, `node:` 는 test 층만. 기능 모듈(`modules/<이름>/`)은 `GAME_API`(테스트는 `MODULE_TEST_API` 도)만 쓰고 다른 모듈·게임을 모른다. 게임은 `GAME_API`(main.ts 는 `MAIN_API`, 테스트는 `contract.ts` 도)와 모듈의 `index.ts` 만 import 하고 다른 게임·tools 를 모른다. 넓혀야 하면 그 표만 고치는 작은 PR 을 따로 연다.
 - **멀티플레이 대비:** 락스텝/롤백을 염두에 둔다. 입력은 반드시 액션 이름 배열로만 시뮬레이션에 들어가고, State 는 해시 가능해야 한다. 이 경계를 깨는 변경(시뮬레이션 안에서 DOM/시간/네트워크 직접 접근)은 금지.
 
 ## 레시피
 - **빌트인 컴포넌트:** `engine/sim/components.ts` `BUILTIN_COMPONENTS` 에 fields·doc → 쓰는 시스템 → `npm run schema` (카탈로그에 나온다) → 테스트.
-- **빌트인 시스템(승격):** `engine/sim/systems.ts` `builtinSystems` 에 추가 (shape 가 문서·스키마를 만든다) → `gameplay.test.ts`·`features.test.ts` 에 단위 테스트 → `npm run schema` → `npm run docs:size`.
+- **기능 모듈(두 번째 게임이 같은 기능을 쓸 때 올리기):** `modules/<케밥 이름>/index.ts` 첫 줄 `// 기능 모듈 <시스템 이름>: 하는 일 한 문장` ("그리고" 없이), 시스템을 옮기고 `export const systems: SystemRegistry = { 이름 }` → 옆에 `<이름>.test.ts` 단위 테스트 → 쓰는 게임마다 `systems.ts` 에서 `import * as 이름 from "../../modules/<이름>/index.ts"` 후 `{ ...builtinSystems, ...이름.systems, ... }` (import = 켜기) → 게임 코드의 옛 시스템을 지운다 → `npm run schema` (카탈로그 "기능 모듈" 절에 나온다). 이벤트 이름은 고정하지 않고 `emits()` 파라미터로 받는다.
+- **빌트인 시스템:** 모든 게임이 쓰는 장치만 `engine/sim/systems.ts` `builtinSystems` 에 둔다 (shape 가 문서·스키마를 만든다) → `gameplay.test.ts`·`features.test.ts` 에 단위 테스트 → `npm run schema` → `npm run docs:size`.
 - **game.json 필드:** `types.ts` → `schema.ts` → 필요하면 `validate.ts` → `npm run schema` → 테스트.
 - 게임 쪽 레시피(게임 컴포넌트·게임 전용 시스템·새 게임)는 [game.md](game.md).
 
 ## 시스템 작성 (타입 강제)
 - 시스템은 `system(shape, 설명, run)` 으로 만든다 (`engine/sim/params.ts`). shape 하나가 run 의 `p` 타입, game.json `with` 검증, 카탈로그 문서, JSON Schema 를 모두 만든다. 문서를 따로 적지 않는다.
 - 파라미터: `num() str() bool() scalar() oneOf([...]) arr(p) pair(p) either(a, b) obj({...}) opt(p, 기본값?)`. 다른 정의의 이름은 `ref("tag"|"prefab"|"scene"|"action"|"picture"|"var"|"event")` (없는 이름이면 실행 전에 거부), 시스템이 내는 이벤트는 `emits()`.
-- 게임 규칙의 조건·계산은 TypeScript 시스템으로 쓴다. game.json 은 순수 데이터다: 명령 목록(Op)·조건문·수식 언어를 두지 않는다. 게임 규칙(이벤트에 대한 반응: 삭제·점수·목숨·필드 쓰기·생성·씬 전환·승패)은 간단해도 전부 `games/<id>/systems.ts` 의 TS 시스템으로 쓴다 (반응용 빌트인은 두지 않는다). 수치·프리팹 이름은 그 시스템의 `with` 파라미터나 `vars` 로 빼서 game.json 에서 고친다. 빌트인은 메커니즘(이동·충돌·물리·스폰·애니메이션·씬 전환 장치)만. 세 칸(엔진 핵심·기능 모듈·게임 규칙)과 올리는 순서는 AGENTS.md 원칙 4. 지금 빌트인 중 모든 게임이 쓰지는 않아 M1.5 기능 모듈로 옮길 후보: `platformerControl`(점프)·`patrol`(순찰)·`stomp`(밟기)·`spawner`(위에서 떨어지는 스폰). 게임 코드는 이벤트·변수 이름을 `components.gen.ts` 의 `E`·`V` 로 쓴다. 게임 시스템이 `ctx.setField` 로 실행 중에만 붙이는 게임 컴포넌트는 빌트인의 `tag` 로 고를 수 없다 (검증기는 프리팹에 붙은 컴포넌트만 안다). 그럴 땐 프리팹에 기본값으로 붙여 둔다.
+- 게임 규칙의 조건·계산은 TypeScript 시스템으로 쓴다. game.json 은 순수 데이터다: 명령 목록(Op)·조건문·수식 언어를 두지 않는다. 게임 규칙(이벤트에 대한 반응: 삭제·점수·목숨·필드 쓰기·생성·씬 전환·승패)은 간단해도 전부 `games/<id>/systems.ts` 의 TS 시스템으로 쓴다 (반응용 빌트인은 두지 않는다). 수치·프리팹 이름은 그 시스템의 `with` 파라미터나 `vars` 로 빼서 game.json 에서 고친다. 빌트인은 메커니즘(이동·충돌·물리·스폰·애니메이션·씬 전환 장치)만. 세 칸(엔진 핵심·기능 모듈·게임 규칙)과 올리는 순서는 AGENTS.md 원칙 4. 게임 코드는 이벤트·변수 이름을 `components.gen.ts` 의 `E`·`V` 로 쓴다. 게임 시스템이 `ctx.setField` 로 실행 중에만 붙이는 게임 컴포넌트는 빌트인의 `tag` 로 고를 수 없다 (검증기는 프리팹에 붙은 컴포넌트만 안다). 그럴 땐 프리팹에 기본값으로 붙여 둔다.
 - **결정론 수학** (`npm run deps`): sim 층·게임 코드는 엔진마다 마지막 자리가 다른 `Math.sin`·`cos`·`atan2`·`exp`·`log`·`pow`·`hypot` 등과 `**` 를 쓰지 않는다 (리플레이 해시가 갈린다). 사칙연산·`Math.sqrt`·`floor`·`round`·`abs`·`min`·`max` 로 풀고, 각도는 `engine/sim/math.ts` 의 `cosSin(도)` 를 쓴다.
 - 클래스 상속(`class X extends Y`) 금지 (`npm run lint`): 컴포넌트는 순수 데이터, 시스템은 함수. 데이터 기본값 공유는 프리팹 `extends` (최대 2단계, 덤프의 `prefabs` 에 풀린 최종 값).
 - `any` 금지 (`npm run lint`, CI). 억제 주석(`@ts-…`·`eslint-disable` 등)도 금지. 모르는 값은 `unknown` 으로 받고 좁힌다.
