@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BUILTIN_COMPONENTS } from "../engine/components.ts";
+import { BUILTIN_COMPONENTS } from "../engine/sim/components.ts";
 import { formatJson } from "./format.ts";
 
 /** 파일 하나씩으로 나눌 수 있는 game.json 의 맵 항목 (폴더 이름 = 항목 이름) */

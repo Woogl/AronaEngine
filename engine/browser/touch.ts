@@ -1,6 +1,6 @@
 // 모바일 터치 가상 패드. game.json 의 actions 에서 자동 생성되므로 게임마다 따로 작성할 필요가 없다.
 // left/right/up/down 은 왼쪽 아래 방향 패드, 나머지 액션은 오른쪽 아래 버튼이 된다.
-import type { GameDef } from "./types.ts";
+import type { GameDef } from "../sim/types.ts";
 
 const DIRS: Record<string, string> = { up: "▲", left: "◀", right: "▶", down: "▼" };
 

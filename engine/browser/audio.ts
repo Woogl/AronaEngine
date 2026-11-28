@@ -1,6 +1,6 @@
 // 브라우저 전용 오디오. 시뮬레이션은 이벤트만 내고, 효과음(def.sfx)과 배경음악(def.music)은 여기서 재생한다.
-import { parseNotes, type Note } from "./music.ts";
-import type { GameDef, GameEvent, MusicDef, SoundDef } from "./types.ts";
+import { parseNotes, type Note } from "../sim/music.ts";
+import type { GameDef, GameEvent, MusicDef, SoundDef } from "../sim/types.ts";
 
 export function createAudio(def: GameDef) {
   let ac: AudioContext | undefined;

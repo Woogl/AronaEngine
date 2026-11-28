@@ -1,8 +1,8 @@
 // Dodge 전용 시스템. 빌트인으로 표현하기 어려운 로직만 여기에 TS로 작성한다.
-import { core } from "../../engine/ecs.ts";
-import { num, ref, system } from "../../engine/params.ts";
-import { builtinSystems } from "../../engine/systems.ts";
-import type { SystemRegistry } from "../../engine/types.ts";
+import { core } from "../../engine/sim/ecs.ts";
+import { num, ref, system } from "../../engine/sim/params.ts";
+import { builtinSystems } from "../../engine/sim/systems.ts";
+import type { SystemRegistry } from "../../engine/sim/types.ts";
 
 const magnet = system(
   { tag: ref("component"), target: ref("component"), radius: num(), strength: num() },

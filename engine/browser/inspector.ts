@@ -1,9 +1,9 @@
 // 인스펙터 1차 (브라우저 전용, 시뮬레이션에 영향 없음): 히트박스, 상태 패널(vars·아키타입·선택한 엔티티), 일시정지·한 틱씩.
 //   켜기: F2 또는 주소에 ?inspect. 켠 동안 P = 일시정지/재개, N = 한 틱 진행(일시정지 중), Alt+클릭 = 엔티티 선택.
 //   AI 는 같은 정보를 __engine.dump() 로 읽는다. 이 화면은 사람이 확인할 때 쓴다.
-import { core, entities, viewRow } from "./ecs.ts";
-import type { DrawCmd } from "./draw.ts";
-import type { GameDef, State, Vec } from "./types.ts";
+import { core, entities, viewRow } from "../sim/ecs.ts";
+import type { DrawCmd } from "../sim/draw.ts";
+import type { GameDef, State, Vec } from "../sim/types.ts";
 
 export interface InspectorHost {
   def: GameDef;

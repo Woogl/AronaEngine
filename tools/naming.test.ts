@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileNameError, namingErrors } from "./naming.ts";
-import { validateDef } from "../engine/validate.ts";
-import { opParam } from "../engine/systems.ts";
+import { validateDef } from "../engine/sim/validate.ts";
+import { opParam } from "../engine/sim/systems.ts";
 import * as dodge from "../games/dodge/index.ts";
-import type { GameDef } from "../engine/types.ts";
+import type { GameDef } from "../engine/sim/types.ts";
 
 const names = (src: string) => namingErrors("x.ts", src).map((e) => e.replace(/^x\.ts:\d+: /, ""));
 

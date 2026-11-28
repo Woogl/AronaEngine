@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { codeOnly } from "./lint.ts";
-import { NAME_RULES } from "../engine/validate.ts";
+import { NAME_RULES } from "../engine/sim/validate.ts";
 
 const PASCAL = /^[A-Z][a-zA-Z0-9]*$/;
 const UPPER_SNAKE = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;

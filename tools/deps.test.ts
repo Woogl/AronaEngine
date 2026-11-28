@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { codeOnly } from "./lint.ts";
-import { BYPASS, checkDeps, importsOf, violation } from "./deps.ts";
+import { BYPASS, checkDeps, importsOf, layerOf, violation } from "./deps.ts";
 
 test("저장소가 의존 방향 규칙을 지킨다", () => {
   assert.deepEqual(checkDeps(), []);
@@ -14,24 +14,30 @@ test("import 문을 찾는다 (여러 줄·type·재수출·동적)", () => {
   assert.deepEqual(importsOf('import a from "./a.ts"; import b from "./b.ts";\n/* x */ import c from "./c.ts";\nexport * from "./e.ts";').sort(), ["./a.ts", "./b.ts", "./c.ts", "./e.ts"]);
 });
 
-test("규칙 위반을 잡는다", () => {
-  assert.match(violation("engine/world.ts", "./render-webgpu.ts") ?? "", /sim 층이 browser 층/);
-  assert.equal(violation("engine/browser.ts", "./world.ts"), undefined);
-  assert.match(violation("engine/world.ts", "./contract.ts") ?? "", /sim 은 sim 만/);
-  assert.match(violation("engine/world.ts", "./render-webgpu.js") ?? "", /ENGINE 표에 없는/);
-  assert.match(violation("games/a/bots.ts", "../../engine/contract.ts") ?? "", /공개 API 가 아니다/);
-  assert.equal(violation("games/a/a.test.ts", "../../engine/contract.ts"), undefined);
-  assert.match(violation("engine/new.ts", "./types.ts") ?? "", /ENGINE 표에 없다/);
-  assert.match(violation("engine/world.ts", "node:fs") ?? "", /test 층만/);
-  assert.equal(violation("engine/world.test.ts", "node:fs"), undefined);
-  assert.match(violation("engine/world.ts", "../../games/dodge/index.ts") ?? "", /engine 밖/);
-  assert.match(violation("engine/world.ts", "esbuild") ?? "", /npm 패키지/);
+test("규칙 위반을 잡는다 (층은 폴더로)", () => {
+  assert.equal(layerOf("engine/sim/world.ts"), "sim");
+  assert.equal(layerOf("engine/browser/input.ts"), "browser");
+  assert.equal(layerOf("engine/sim/world.test.ts"), "test");
+  assert.equal(layerOf("engine/world.ts"), undefined);
+  assert.equal(layerOf("engine/sim/deep/x.ts"), undefined);
+  assert.match(violation("engine/sim/world.ts", "../browser/render-webgpu.ts") ?? "", /sim 층이 browser 층/);
+  assert.equal(violation("engine/browser/browser.ts", "../sim/world.ts"), undefined);
+  assert.match(violation("engine/sim/world.ts", "../test/contract.ts") ?? "", /sim 은 sim 만/);
+  assert.match(violation("engine/browser/fx.ts", "../test/contract.ts") ?? "", /browser 층이 test 층/);
+  assert.match(violation("engine/sim/world.ts", "../world.ts") ?? "", /층 폴더 밖/);
+  assert.match(violation("engine/new.ts", "./sim/types.ts") ?? "", /바로 아래에 둔다/);
+  assert.match(violation("games/a/bots.ts", "../../engine/test/contract.ts") ?? "", /공개 API 가 아니다/);
+  assert.equal(violation("games/a/a.test.ts", "../../engine/test/contract.ts"), undefined);
+  assert.match(violation("engine/sim/world.ts", "node:fs") ?? "", /test 층만/);
+  assert.equal(violation("engine/sim/world.test.ts", "node:fs"), undefined);
+  assert.match(violation("engine/sim/world.ts", "../../games/dodge/index.ts") ?? "", /engine 밖/);
+  assert.match(violation("engine/sim/world.ts", "esbuild") ?? "", /npm 패키지/);
   assert.match(violation("games/a/bots.ts", "../b/bots.ts") ?? "", /다른 게임/);
-  assert.match(violation("games/a/bots.ts", "../../engine/world.ts") ?? "", /공개 API 가 아니다/);
-  assert.match(violation("games/a/systems.ts", "../../engine/browser.ts") ?? "", /공개 API 가 아니다/);
-  assert.equal(violation("games/a/main.ts", "../../engine/browser.ts"), undefined);
+  assert.match(violation("games/a/bots.ts", "../../engine/sim/world.ts") ?? "", /공개 API 가 아니다/);
+  assert.match(violation("games/a/systems.ts", "../../engine/browser/browser.ts") ?? "", /공개 API 가 아니다/);
+  assert.equal(violation("games/a/main.ts", "../../engine/browser/browser.ts"), undefined);
   assert.match(violation("games/a/bots.ts", "../../tools/sim.ts") ?? "", /엔진\(engine\) 외에/);
-  assert.equal(violation("tools/sim.ts", "../engine/world.ts"), undefined);
+  assert.equal(violation("tools/sim.ts", "../engine/sim/world.ts"), undefined);
 });
 
 test("엔진 우회 호출을 잡는다 (주석·문자열·속성 이름은 무시)", () => {

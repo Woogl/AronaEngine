@@ -1,7 +1,7 @@
 // 파티클 연출. 시뮬레이션 이벤트(위치 포함)를 보고 브라우저에서만 그린다. State 에 들어가지 않으므로 결정론·해시와 무관.
 // 그래도 스크린샷이 매번 같도록 자체 시드 난수를 쓴다.
-import type { DrawCmd } from "./draw.ts";
-import type { GameDef, GameEvent } from "./types.ts";
+import type { DrawCmd } from "../sim/draw.ts";
+import type { GameDef, GameEvent } from "../sim/types.ts";
 
 interface P {
   x: number; y: number; vx: number; vy: number;

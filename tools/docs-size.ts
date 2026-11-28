@@ -5,8 +5,8 @@
 // 토큰 수는 의존성 없는 근사치다: ASCII 4글자 = 1토큰, 그 밖의 글자(한글 등) 1글자 = 1토큰. 실제 토크나이저보다 약간 넉넉하게(크게) 잡힌다.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { schemaSummary } from "../engine/schema.ts";
-import { systemsMarkdown } from "../engine/systems.ts";
+import { schemaSummary } from "../engine/sim/schema.ts";
+import { systemsMarkdown } from "../engine/sim/systems.ts";
 
 export const BUDGET_TOKENS = 30_000;
 /** AGENTS.md 상한: 한 화면 남짓. 넘으면 자세한 내용을 주제 문서로 옮긴다 */

@@ -1,11 +1,11 @@
 // 게임 계약 테스트. AI는 게임을 수정할 때마다 이 테스트가 통과하는지 확인한다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { runHeadless } from "../../engine/headless.ts";
-import { baseline, gameContract } from "../../engine/contract.ts";
-import { has } from "../../engine/components.ts";
+import { runHeadless } from "../../engine/sim/headless.ts";
+import { baseline, gameContract } from "../../engine/test/contract.ts";
+import { has } from "../../engine/sim/components.ts";
 import { C } from "./components.gen.ts";
-import { entities } from "../../engine/ecs.ts";
+import { entities } from "../../engine/sim/ecs.ts";
 import * as game from "./index.ts";
 
 const { bots, def, systems } = game;
