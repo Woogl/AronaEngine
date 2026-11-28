@@ -582,6 +582,10 @@ test("검증: HUD 항목은 text·repeat·bar 중 하나, bar·repeat 의 변수
   const str = validateDef(d, systems).join("\n");
   assert.match(str, /bar 에 숫자 vars 가 아닌 "who"/, "문자열 변수는 막대로 그리지 않는다");
   assert.match(str, /repeat 는 숫자 vars 변수와 icon 필요 \("who"\)/);
+  const scoped = base(); // 다른 씬에만 있는 숫자 변수는 이 씬의 HUD 가 쓸 수 없다
+  scoped.scenes!.end.vars = { bossHp: 3 };
+  scoped.scenes!.play.hud = [{ x: 0, y: 0, bar: { value: "bossHp", max: "time", w: 1, h: 1 } }];
+  assert.match(validateDef(scoped, systems).join("\n"), /scenes\.play: hud: bar 에 숫자 vars 가 아닌 "bossHp"/);
 });
 
 test("검증: 변수 타입은 처음 값이 정하고, 씬이 다른 타입으로 덮어쓰면 거부한다. 숫자 자리(numberVar)에 문자열 변수는 안 된다", () => {

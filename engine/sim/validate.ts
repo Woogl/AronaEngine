@@ -444,16 +444,16 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       nd(["fade", "wipe", "iris"].includes(d.transition.kind), `transition.kind: "fade"·"wipe"·"iris" 중 하나 ("${d.transition.kind}")`);
       nd(d.transition.seconds === undefined || d.transition.seconds > 0, `transition.seconds: 0 보다 커야 한다 (${d.transition.seconds})`);
     }
-    if (d.camera?.zoom !== undefined) nd(typeof d.camera.zoom === "string" && isNumberVar(d.camera.zoom), `camera.zoom: 숫자 vars 가 아닌 "${d.camera.zoom}" (배율 숫자가 아니라 배율을 담은 숫자 변수 이름을 적는다)`);
+    if (d.camera?.zoom !== undefined) nd(typeof d.camera.zoom === "string" && d.camera.zoom in d.vars && isNumberVar(d.camera.zoom), `camera.zoom: 숫자 vars 가 아닌 "${d.camera.zoom}" (배율 숫자가 아니라 배율을 담은 숫자 변수 이름을 적는다)`);
     for (const h of d.hud ?? []) {
       nd([h.text, h.repeat, h.bar].filter((x) => x !== undefined).length === 1, "hud: text·repeat·bar 중 하나만");
       textRefs(nd, "hud", h.text ?? "", d.vars);
       if (h.bar) {
-        for (const k of [h.bar.value, h.bar.max]) nd(isNumberVar(k), `hud: bar 에 숫자 vars 가 아닌 "${k}"`);
+        for (const k of [h.bar.value, h.bar.max]) nd(k in d.vars && isNumberVar(k), `hud: bar 에 숫자 vars 가 아닌 "${k}"`);
         nd(h.bar.w > 0 && h.bar.h > 0 && !h.icon, "hud: bar 는 w·h 가 양수이고 icon 을 쓰지 않는다");
       }
       if (h.icon) nd(sprites.has(h.icon), `hud: 없는 스프라이트 icon "${h.icon}"`);
-      if (h.repeat) nd(isNumberVar(h.repeat) && h.icon, `hud: repeat 는 숫자 vars 변수와 icon 필요 ("${h.repeat}")`);
+      if (h.repeat) nd(h.repeat in d.vars && isNumberVar(h.repeat) && h.icon, `hud: repeat 는 숫자 vars 변수와 icon 필요 ("${h.repeat}")`);
     }
     for (const l of d.backdrop?.layers ?? []) nd(sprites.has(l.sprite), `backdrop.layers: 없는 스프라이트 "${l.sprite}"`);
   }

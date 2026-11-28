@@ -238,11 +238,11 @@ export function componentsSource(def: Record<string, unknown>): string {
     "} as const;",
     ...constMap("V", varTypes(def).map(([k]) => k)),
     "/** 이 게임의 vars 와 타입 (처음 값의 타입) */",
-    "export type Vars = {",
+    "export type GameVars = {",
     ...varTypes(def).map(([k, t]) => `  ${JSON.stringify(k)}: ${t};`),
     "};",
     "/** 이 게임의 vars 를 타입이 붙은 채로 읽고 쓴다: 시스템은 const v = vars(ctx.game); v[V.score] += 1, 봇·테스트는 vars(state) */",
-    "export const vars = (s: { vars: object }): Vars => s.vars as Vars;",
+    "export const vars = (s: { vars: object }): GameVars => s.vars as GameVars;",
     ...constMap("E", eventNames(def)),
     "",
   ];
