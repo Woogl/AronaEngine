@@ -25,7 +25,7 @@ jobs:
       - name: 코드 지도 (파일 첫 줄 설명 주석, 큰 파일 경고)
         run: npm run map -- --check
       - name: 생성물이 커밋되지 않았다
-        run: test -z "$(git ls-files schema dist)"
+        run: test -z "$(git ls-files schema dist 'games/*/game.gen.json')"
       - name: 게임 폴더 구조
         run: npm run layout
       - name: 에이전트 문서 크기 예산

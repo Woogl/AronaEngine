@@ -5,7 +5,7 @@
 이 저장소는 **AI가 100% 작성·검증하는** 브라우저 게임 엔진이다. 사람은 자연어로 요청하고, AI는 아래 루프로 작업한다.
 
 ## 핵심 원칙
-1. **게임 정의는 `games/<id>/game.json` 이 단일 진실 원천(SSOT)이다.** 수치·프리팹·시스템 순서·HUD는 전부 여기. TS 코드에 매직 넘버를 두지 않는다.
+1. **게임 정의는 `games/<id>/game.json` + 항목 폴더(`prefabs/` 등)가 단일 진실 원천(SSOT)이다** (조립 결과 `game.gen.json` 은 생성물). 수치·프리팹·시스템 순서·HUD는 전부 여기. TS 코드에 매직 넘버를 두지 않는다.
 2. **시뮬레이션은 결정론적이다.** `Math.random`, `Date`, `performance` 금지 (테스트가 막는다). 난수는 `ctx.rng`, 시간은 `ctx.dt`/`state.tick`.
 3. **상태(State)는 JSON 직렬화 가능해야 한다.** 함수·클래스 인스턴스·Map/Set 금지. 엔티티는 `state.ecs` (아키타입 테이블 + 열 배열), 전역 값은 `state.vars`.
 4. **빌트인 시스템으로 먼저 표현하고**, 불가능할 때만 `games/<id>/systems.ts` 에 게임 전용 시스템을 추가한다. 여러 게임에 쓸 만하면 `src/engine/systems.ts` 로 올리고 `npm run schema` 로 카탈로그를 다시 만든다.

@@ -11,13 +11,14 @@ import { formatJson } from "./format.ts";
 /** 파일 하나씩으로 나눌 수 있는 game.json 의 맵 항목 (폴더 이름 = 항목 이름) */
 export const PART_DIRS = ["components", "prefabs", "scenes", "sprites", "animations", "sounds", "music", "particles"] as const;
 export const GEN_FILE = "game.gen.json";
-export const PART_NAME = /^[A-Za-z0-9_-]+$/;
+export const PART_NAME = /^[a-z0-9_]+$/; // 소문자 snake_case (AGENTS.md 이름 규칙, 대소문자만 다른 파일이 OS 마다 다르게 동작하지 않게)
 const BOM = /^﻿/;
 
 const readJson = (p: string): unknown => JSON.parse(readFileSync(p, "utf8").replace(BOM, ""));
 
 /** 한 게임 폴더를 조립한다. 오류가 있으면 errors 에 (파일 경로와 함께) */
 export function assembleGame(dir: string): { def: Record<string, unknown>; errors: string[] } {
+  dir = dir.replaceAll("\\", "/");
   const errors: string[] = [];
   let def: Record<string, unknown> = {};
   try {
@@ -31,12 +32,16 @@ export function assembleGame(dir: string): { def: Record<string, unknown>; error
     const sub = join(dir, part);
     if (!existsSync(sub) || !statSync(sub).isDirectory()) continue;
     const own = def[part];
+    if (own !== undefined && (typeof own !== "object" || own === null || Array.isArray(own))) {
+      errors.push(`${dir}/game.json: ${part} 는 { 이름: 값 } 객체여야 함`);
+      continue;
+    }
     const merged: Record<string, unknown> = typeof own === "object" && own !== null && !Array.isArray(own) ? { ...(own as Record<string, unknown>) } : {};
     for (const file of readdirSync(sub).sort()) {
       const path = `${dir}/${part}/${file}`.replaceAll("\\", "/");
       const name = file.replace(/\.json$/, "");
-      if (!file.endsWith(".json") || !PART_NAME.test(name)) {
-        errors.push(`${path}: ${part}/ 에는 <이름>.json 만 둔다 (이름은 영문·숫자·_·-)`);
+      if (!file.endsWith(".json") || !PART_NAME.test(name) || !statSync(join(sub, file)).isFile()) {
+        errors.push(`${path}: ${part}/ 에는 <이름>.json 파일만 둔다 (이름은 소문자·숫자·_)`);
         continue;
       }
       if (Object.hasOwn(merged, name)) {
@@ -51,7 +56,7 @@ export function assembleGame(dir: string): { def: Record<string, unknown>; error
         errors.push(`${path}: JSON 파싱 실패 (${(e as Error).message})`);
       }
     }
-    def[part] = merged;
+    if (own !== undefined || Object.keys(merged).length) def[part] = merged; // 빈 폴더는 항목을 만들지 않는다
   }
   def.prefabs ??= {};
   return { def, errors };

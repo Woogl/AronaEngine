@@ -66,7 +66,7 @@ test("항목 폴더(prefabs/ 등)와 game.gen.json 은 허용, 안에는 <이름
   try {
     const errs = checkLayout(root);
     assert.deepEqual(errs.length, 1);
-    assert.match(errs[0], /demo\/prefabs\/readme\.md: prefabs\/ 에는 <이름>\.json 만/);
+    assert.match(errs[0], /demo\/prefabs\/readme\.md: prefabs\/ 에는 <이름>\.json 파일만/);
   } finally {
     rmSync(root, { recursive: true });
   }

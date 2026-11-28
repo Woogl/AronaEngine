@@ -27,7 +27,8 @@ export function checkLayout(gamesDir = "games"): string[] {
       if (required.includes(f) || optionalFiles.includes(f)) continue;
       if (optionalDirs.includes(f) && statSync(join(dir, f)).isDirectory()) {
         for (const x of readdirSync(join(dir, f)))
-          if (!x.endsWith(".json") || !PART_NAME.test(x.slice(0, -5))) errs.push(`${gamesDir}/${id}/${f}/${x}: ${f}/ 에는 <이름>.json 만 둔다 (이름은 영문·숫자·_·-)`);
+          if (!x.endsWith(".json") || !PART_NAME.test(x.slice(0, -5)) || !statSync(join(dir, f, x)).isFile())
+            errs.push(`${gamesDir}/${id}/${f}/${x}: ${f}/ 에는 <이름>.json 파일만 둔다 (이름은 소문자·숫자·_)`);
         continue;
       }
       const kind = statSync(join(dir, f)).isDirectory() ? "폴더" : "파일";

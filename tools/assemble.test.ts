@@ -46,9 +46,22 @@ test("같은 이름이 두 곳에 있거나, 잘못된 파일·JSON 이면 오�
   try {
     const errs = assembleGame(root).errors.join("\n");
     assert.match(errs, /prefabs\/a\.json: "a" 이 game\.json 의 prefabs 에도 있다/);
-    assert.match(errs, /prefabs\/bad name\.json: prefabs\/ 에는 <이름>\.json 만/);
+    assert.match(errs, /prefabs\/bad name\.json: prefabs\/ 에는 <이름>\.json 파일만/);
     assert.match(errs, /prefabs\/notes\.txt: prefabs\/ 에는/);
     assert.match(errs, /sprites\/broken\.json: JSON 파싱 실패/);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test("빈 항목 폴더는 항목을 만들지 않고, game.json 의 항목이 객체가 아니면 오류", () => {
+  const root = fixture({ "game.json": JSON.stringify({ id: "x", sprites: [1] }), "scenes/.keep": "" });
+  rmSync(join(root, "scenes/.keep"));
+  mkdirSync(join(root, "sprites"));
+  try {
+    const { def, errors } = assembleGame(root);
+    assert.equal(def.scenes, undefined);
+    assert.match(errors.join("\n"), /game\.json: sprites 는 \{ 이름: 값 \} 객체여야 함/);
   } finally {
     rmSync(root, { recursive: true });
   }
