@@ -216,7 +216,6 @@ export const builtinSystems: SystemRegistry = {
   ),
 };
 
-
 /** 기능 모듈 하나 (modules/<name>/index.ts). 엔진은 모듈을 모르고, tools 가 모아서 넘긴다 */
 export interface ModuleInfo {
   name: string;
