@@ -93,7 +93,7 @@
         "everyTicks": 3,
         "speed": 60,
         "turn": 5,
-        "modes": ["phase2","phase3"],
+        "states": ["phase2","phase3"],
         "spread": 360
       }
     },
@@ -106,7 +106,7 @@
         "everyTicks": 3,
         "speed": 60,
         "turn": -5,
-        "modes": ["phase3"],
+        "states": ["phase3"],
         "spread": 360
       }
     },
@@ -119,7 +119,7 @@
         "everyTicks": 30,
         "speed": 70,
         "turn": 5,
-        "modes": ["phase3"],
+        "states": ["phase3"],
         "spread": 360
       }
     },
