@@ -1,5 +1,6 @@
 // 빌트인 시스템. 각 시스템은 (ctx, params) → void 이며 JSON의 systems[].with 로 파라미터를 받는다.
 // 새 시스템을 추가하면 SYSTEM_DOCS 에도 반드시 한 줄 설명과 파라미터를 적는다 (AI가 읽는 카탈로그).
+import { overlappingTiles, tileAt } from "./tilemap.ts";
 import type { Ctx, Entity, Status, System, SystemRegistry } from "./types.ts";
 
 const overlaps = (a: Entity, b: Entity) => {
@@ -40,8 +41,10 @@ export const builtinSystems: SystemRegistry = {
     }
   }) as System,
 
-  move: ((ctx) => {
+  move: ((ctx, p: { tag?: string; exceptTag?: string }) => {
     for (const e of ctx.state.entities) {
+      if (p.tag && !e.tags.includes(p.tag)) continue;
+      if (p.exceptTag && e.tags.includes(p.exceptTag)) continue;
       e.pos.x += e.vel.x * ctx.dt;
       e.pos.y += e.vel.y * ctx.dt;
     }
@@ -95,6 +98,52 @@ export const builtinSystems: SystemRegistry = {
     if (ctx.state.tick % p.every === p.every - 1) runOps(ctx, p.do);
   }) as System,
 
+  loseWhen: ((ctx, p: { var: string; lte: number }) => {
+    if ((ctx.state.vars[p.var] ?? 0) <= p.lte) ctx.state.status = "lost";
+  }) as System,
+
+  gravity: ((ctx, p: { tag: string; g: number; maxFall?: number }) => {
+    for (const e of ctx.byTag(p.tag)) e.vel.y = Math.min(p.maxFall ?? Infinity, e.vel.y + p.g * ctx.dt);
+  }) as System,
+
+  platformerControl: ((ctx, p: { tag: string; speed: number; jump: number }) => {
+    const i = ctx.input;
+    for (const e of ctx.byTag(p.tag)) {
+      e.vel.x = ((i.has("right") ? 1 : 0) - (i.has("left") ? 1 : 0)) * p.speed;
+      if (i.has("jump") && e.data.onGround) {
+        e.vel.y = -p.jump;
+        e.data.onGround = false;
+        ctx.emit("jump", e.id);
+      }
+    }
+  }) as System,
+
+  moveAndCollide: ((ctx, p: { tag: string; hazardEvent?: string; fallEvent?: string }) => {
+    const def = ctx.def;
+    const ts = def.tilemap?.tileSize ?? 1;
+    for (const e of ctx.byTag(p.tag)) {
+      e.data.onGround = false;
+      // 축 분리 이동: x 먼저, 그다음 y. 겹친 solid 타일 경계로 밀어낸다.
+      for (const axis of ["x", "y"] as const) {
+        const d = e.vel[axis] * ctx.dt;
+        if (!d) continue;
+        e.pos[axis] += d;
+        const half = e.size[axis] / 2;
+        for (const [tx, ty] of overlappingTiles(def, e)) {
+          if (!tileAt(def, tx, ty).solid) continue;
+          const t = axis === "x" ? tx : ty;
+          if (d > 0) e.pos[axis] = Math.min(e.pos[axis], t * ts - half);
+          else e.pos[axis] = Math.max(e.pos[axis], (t + 1) * ts + half);
+          if (axis === "y" && d > 0) e.data.onGround = true;
+          e.vel[axis] = 0;
+        }
+      }
+      e.pos.x = Math.min(def.world.width - e.size.x / 2, Math.max(e.size.x / 2, e.pos.x));
+      if (p.hazardEvent && overlappingTiles(def, e).some(([tx, ty]) => tileAt(def, tx, ty).hazard)) ctx.emit(p.hazardEvent, e.id);
+      if (p.fallEvent && e.pos.y - e.size.y / 2 > def.world.height) ctx.emit(p.fallEvent, e.id);
+    }
+  }) as System,
+
   winWhen: ((ctx, p: { var: string; gte: number }) => {
     if ((ctx.state.vars[p.var] ?? 0) >= p.gte) ctx.state.status = "won";
   }) as System,
@@ -102,12 +151,16 @@ export const builtinSystems: SystemRegistry = {
 
 export const SYSTEM_DOCS: Record<string, string> = {
   controlVelocity: "{tag, speed} 액션 left/right/up/down 으로 tag 엔티티 속도 설정",
-  move: "{} 모든 엔티티 pos += vel*dt",
+  move: "{tag?, exceptTag?} 엔티티 pos += vel*dt (타일 충돌 없음)",
   clampToWorld: "{tag} tag 엔티티를 월드 안에 가둠",
   despawnOutside: "{tag, margin?, event?} 월드 밖으로 나간 엔티티 제거 (+이벤트)",
   spawner: "{prefab, everyTicks, minEveryTicks?, rampPerSpawn?, y?, speedY?:[min,max]} 상단 랜덤 x에 주기적 스폰, 점점 빨라짐",
   collide: "{a, b, event} 태그 a·b 겹치면 event(a.id, b.id) 발생",
   onEvent: "{event, do: Op[]} 이벤트마다 Op 실행. Op: destroy{target:a|b} addVar{var,value} setStatus{value} spawn{prefab,at?}",
   everyTicks: "{every, do: Op[]} N틱마다 Op 실행",
+  loseWhen: "{var, lte} vars[var] <= lte 이면 패배",
+  gravity: "{tag, g, maxFall?} 아래로 가속 (px/s²)",
+  platformerControl: "{tag, speed, jump} 액션 left/right 로 x 속도, jump 액션은 바닥(data.onGround)일 때만 점프. 'jump' 이벤트 발생",
+  moveAndCollide: "{tag, hazardEvent?, fallEvent?} solid 타일과 충돌하며 이동, data.onGround 갱신. hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent. 이 태그는 move 에서 exceptTag 로 빼야 함",
   winWhen: "{var, gte} vars[var] >= gte 이면 승리",
 };

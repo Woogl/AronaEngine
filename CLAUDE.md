@@ -7,7 +7,8 @@
 2. **시뮬레이션은 결정론적이다.** `Math.random`, `Date`, `performance` 금지 (테스트가 막는다). 난수는 `ctx.rng`, 시간은 `ctx.dt`/`state.tick`.
 3. **상태(State)는 JSON 직렬화 가능해야 한다.** 함수·클래스 인스턴스·Map/Set 금지. 엔티티 커스텀 값은 `entity.data`, 전역 값은 `state.vars`.
 4. **빌트인 시스템으로 먼저 표현하고**, 불가능할 때만 `games/<id>/systems.ts` 에 게임 전용 시스템을 추가한다. 여러 게임에 쓸 만하면 `src/engine/systems.ts` 로 올리고 `SYSTEM_DOCS` 를 갱신한다.
-5. **"재밌다/밸런스 맞다"는 봇 수치로 말한다.** 밸런스 변경 시 `npm run sim` 결과(승률·생존시간)를 전후로 보고한다.
+5. **시뮬레이션과 렌더링을 분리한다.** 렌더러는 State 를 읽기만 하고, 시뮬레이션 코드는 Canvas/DOM 을 모른다. 지금은 2D(Canvas2D)만 지원하지만 나중에 3D 렌더러를 같은 코어 위에 추가할 예정이다.
+6. **"재밌다/밸런스 맞다"는 봇 수치로 말한다.** 밸런스 변경 시 `npm run sim` 결과(승률·생존시간)를 전후로 보고한다.
 
 ## 작업 루프 (매 변경마다)
 ```
@@ -20,10 +21,17 @@ node tools/browser-smoke.mjs <game>               # 실제 브라우저에서 �
 한 번에: `npm run check`. 스크린샷은 직접 열어 화면을 눈으로 확인한다.
 
 ## 새 게임 만들기
-1. `games/dodge` 를 복사해 `games/<id>` 생성, `game.json` 의 `id` 변경.
+1. 비슷한 샘플을 복사해 `games/<id>` 생성, `game.json` 의 `id` 변경. (`dodge`: 탑다운/랜덤 스폰, `platformer`: 타일맵/중력/카메라)
 2. `game.json` 수정 → `npm run sim -- <id>` 가 정의 오류를 먼저 알려준다.
 3. `bots.ts` 에 최소 `idle`(하한) 과 숙련 봇(상한) 작성.
-4. `<id>.test.ts` 에 게임 계약(이겨야 하는 조건, 져야 하는 조건) 작성.
+4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이 공통 계약) 한 줄과 게임별 계약(이겨야 하는 조건, 져야 하는 조건) 작성.
+
+## game.json 2D 기능 요약
+- `sprites`: 문자 픽셀아트. `pixels` 의 각 문자는 `palette` 색, `.` 은 투명. 프리팹/타일의 `sprite` 로 참조하며 엔티티 `size` 로 확대된다. 왼쪽으로 움직이면 자동 좌우 반전.
+- `tilemap`: `rows` 문자열 그리드 + `legend`. 타일 속성 `solid`, `hazard`, `sprite`/`color`. `prefab` 이 있는 문자는 시작 시 그 칸에 엔티티를 스폰하는 마커(코인, 플레이어 시작점 등). 타일맵 크기 = world 크기.
+- `view` + `camera.follow`: 화면이 월드보다 작으면 태그 엔티티를 따라 스크롤.
+- `sounds` + `sfx`: 이벤트 타입 → 신스 효과음. 브라우저에서만 재생되고 시뮬레이션·해시에 영향 없음.
+- 물리: `gravity` → `platformerControl` → `moveAndCollide` 순서. 타일 충돌이 필요한 태그는 `move` 대신 `moveAndCollide` 로 움직인다.
 
 ## 버그 재현
 브라우저 콘솔에서 `copy(JSON.stringify(__engine.exportReplay()))` → 파일 저장 → `npm run sim -- <game> --replay file.json`.

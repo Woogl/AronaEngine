@@ -1,0 +1,52 @@
+// 타일맵 조회. 타일맵은 정적 데이터(def)이므로 State 에 들어가지 않는다.
+// 바뀌어야 하는 것(코인, 문 등)은 타일 대신 legend 의 prefab 마커로 엔티티를 스폰한다.
+import type { Entity, GameDef, TileDef } from "./types.ts";
+
+const EMPTY: TileDef = {};
+
+export function tileAt(def: GameDef, tx: number, ty: number): TileDef {
+  const tm = def.tilemap;
+  if (!tm) return EMPTY;
+  const row = tm.rows[ty];
+  if (row === undefined || tx < 0 || tx >= row.length) return EMPTY;
+  const t = tm.legend[row[tx]];
+  return !t || t.prefab ? EMPTY : t;
+}
+
+/** 엔티티 AABB 와 겹치는 타일 좌표들 */
+export function overlappingTiles(def: GameDef, e: Pick<Entity, "pos" | "size">): [number, number][] {
+  const ts = def.tilemap?.tileSize ?? 1;
+  const eps = 0.001;
+  const x0 = Math.floor((e.pos.x - e.size.x / 2) / ts);
+  const x1 = Math.floor((e.pos.x + e.size.x / 2 - eps) / ts);
+  const y0 = Math.floor((e.pos.y - e.size.y / 2) / ts);
+  const y1 = Math.floor((e.pos.y + e.size.y / 2 - eps) / ts);
+  const out: [number, number][] = [];
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) out.push([tx, ty]);
+  return out;
+}
+
+/** 월드 좌표가 solid 타일 안인지 */
+export function solidAt(def: GameDef, x: number, y: number): boolean {
+  const ts = def.tilemap?.tileSize ?? 1;
+  return !!tileAt(def, Math.floor(x / ts), Math.floor(y / ts)).solid;
+}
+
+export function hazardAt(def: GameDef, x: number, y: number): boolean {
+  const ts = def.tilemap?.tileSize ?? 1;
+  return !!tileAt(def, Math.floor(x / ts), Math.floor(y / ts)).hazard;
+}
+
+/** 프리팹 마커 목록 (createState 가 사용) */
+export function tileSpawns(def: GameDef): { prefab: string; pos: { x: number; y: number } }[] {
+  const tm = def.tilemap;
+  if (!tm) return [];
+  const out: { prefab: string; pos: { x: number; y: number } }[] = [];
+  tm.rows.forEach((row, ty) =>
+    [...row].forEach((ch, tx) => {
+      const p = tm.legend[ch]?.prefab;
+      if (p) out.push({ prefab: p, pos: { x: (tx + 0.5) * tm.tileSize, y: (ty + 0.5) * tm.tileSize } });
+    }),
+  );
+  return out;
+}

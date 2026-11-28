@@ -1,0 +1,185 @@
+{
+  "id": "platformer",
+  "title": "Ruon Run",
+  "description": "코인을 모으며 깃발까지 달리세요. 가시와 구덩이를 조심! 60초 제한.",
+  "tickRate": 60,
+  "world": { "width": 1280, "height": 320, "background": "#7dd3fc" },
+  "view": { "width": 480, "height": 320 },
+  "camera": { "follow": "player" },
+  "actions": {
+    "left": {
+      "keys": ["ArrowLeft", "a"]
+    },
+    "right": {
+      "keys": ["ArrowRight", "d"]
+    },
+    "jump": {
+      "keys": ["ArrowUp", "w", " ", "z"]
+    }
+  },
+  "vars": { "coins": 0, "time": 60 },
+  "sprites": {
+    "hero": {
+      "palette": { "h": "#7c2d12", "s": "#fcd34d", "b": "#2563eb", "k": "#111827", "w": "#ffffff" },
+      "pixels": ["..hhhh..", ".hhhhhh.", ".ssswks.", ".ssssss.", "..bbbb..", ".bbbbbb.", ".s.bb.s.", "..k..k.."]
+    },
+    "ground": {
+      "palette": { "g": "#22c55e", "d": "#a16207", "e": "#854d0e" },
+      "pixels": ["gggggggg", "gggggggg", "dddddddd", "ddeddddd", "dddddedd", "dedddddd", "ddddddde", "dddedddd"]
+    },
+    "dirt": {
+      "palette": { "d": "#a16207", "e": "#854d0e" },
+      "pixels": ["dddedddd", "ddddddde", "dedddddd", "ddddeddd", "dddddddd", "ddeddddd", "dddddded", "dddddddd"]
+    },
+    "brick": {
+      "palette": { "r": "#b45309", "m": "#fde68a" },
+      "pixels": ["rrrmrrrr", "rrrmrrrr", "mmmmmmmm", "rmrrrrmr", "rmrrrrmr", "mmmmmmmm", "rrrmrrrr", "rrrmrrrr"]
+    },
+    "spike": {
+      "palette": { "s": "#9ca3af", "l": "#e5e7eb" },
+      "pixels": ["........", "...l....", "...ls...", "..lss...", "..lsss..", ".lssss..", ".lsssss.", "lsssssss"]
+    },
+    "coin": {
+      "palette": { "y": "#facc15", "o": "#ca8a04" },
+      "pixels": ["..yyyy..", ".yyooyy.", "yyoyyoyy", "yyoyyoyy", "yyoyyoyy", "yyoyyoyy", ".yyooyy.", "..yyyy.."]
+    },
+    "flag": {
+      "palette": { "p": "#e5e7eb", "r": "#ef4444" },
+      "pixels": ["prrrr...", "prrrrrr.", "prrrr...", "p.......", "p.......", "p.......", "p.......", "p......."]
+    }
+  },
+  "prefabs": {
+    "player": {
+      "tags": ["player"],
+      "size": { "x": 22, "y": 28 },
+      "sprite": "hero"
+    },
+    "coin": {
+      "tags": ["coin"],
+      "size": { "x": 18, "y": 18 },
+      "sprite": "coin"
+    },
+    "flag": {
+      "tags": ["goal"],
+      "size": { "x": 32, "y": 32 },
+      "sprite": "flag"
+    }
+  },
+  "initial": [],
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "#": { "solid": true, "sprite": "ground" },
+      "%": { "solid": true, "sprite": "dirt" },
+      "=": { "solid": true, "sprite": "brick" },
+      "^": { "hazard": true, "sprite": "spike" },
+      "P": { "prefab": "player" },
+      "o": { "prefab": "coin" },
+      "F": { "prefab": "flag" }
+    },
+    "rows": [
+      "                                        ",
+      "                                        ",
+      "                                        ",
+      "                                        ",
+      "               o                        ",
+      "              ===         o      o      ",
+      "                               #        ",
+      " P    ooo            ^^        #      F ",
+      "############  ###########   ############",
+      "%%%%%%%%%%%%  %%%%%%%%%%%   %%%%%%%%%%%%"
+    ]
+  },
+  "sounds": {
+    "jump": { "wave": "square", "freq": 330, "freqEnd": 660, "duration": 0.12, "volume": 0.15 },
+    "coin": { "wave": "triangle", "freq": 880, "freqEnd": 1320, "duration": 0.1 },
+    "hurt": { "wave": "sawtooth", "freq": 220, "freqEnd": 55, "duration": 0.4 },
+    "win": { "wave": "square", "freq": 523, "freqEnd": 1046, "duration": 0.5 }
+  },
+  "sfx": { "jump": "jump", "pickup": "coin", "spiked": "hurt", "fell": "hurt", "goal": "win" },
+  "systems": [
+    {
+      "use": "platformerControl",
+      "with": { "tag": "player", "speed": 180, "jump": 560 }
+    },
+    {
+      "use": "gravity",
+      "with": { "tag": "player", "g": 1400, "maxFall": 700 }
+    },
+    {
+      "use": "moveAndCollide",
+      "with": { "tag": "player", "hazardEvent": "spiked", "fallEvent": "fell" }
+    },
+    {
+      "use": "collide",
+      "with": { "a": "player", "b": "coin", "event": "pickup" }
+    },
+    {
+      "use": "collide",
+      "with": { "a": "player", "b": "goal", "event": "goal" }
+    },
+    {
+      "use": "onEvent",
+      "with": {
+        "event": "pickup",
+        "do": [
+          { "op": "destroy", "target": "b" },
+          { "op": "addVar", "var": "coins", "value": 1 }
+        ]
+      }
+    },
+    {
+      "use": "onEvent",
+      "with": {
+        "event": "spiked",
+        "do": [
+          { "op": "setStatus", "value": "lost" }
+        ]
+      }
+    },
+    {
+      "use": "onEvent",
+      "with": {
+        "event": "fell",
+        "do": [
+          { "op": "setStatus", "value": "lost" }
+        ]
+      }
+    },
+    {
+      "use": "onEvent",
+      "with": {
+        "event": "goal",
+        "do": [
+          { "op": "setStatus", "value": "won" }
+        ]
+      }
+    },
+    {
+      "use": "everyTicks",
+      "with": {
+        "every": 60,
+        "do": [
+          { "op": "addVar", "var": "time", "value": -1 }
+        ]
+      }
+    },
+    {
+      "use": "loseWhen",
+      "with": { "var": "time", "lte": 0 }
+    }
+  ],
+  "hud": [
+    {
+      "text": "Coins {coins}",
+      "x": 12,
+      "y": 24
+    },
+    {
+      "text": "Time {time}",
+      "x": 468,
+      "y": 24,
+      "align": "right"
+    }
+  ]
+}

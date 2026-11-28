@@ -14,8 +14,10 @@ const r = await page.evaluate(() => {
   const e = window.__engine;
   e.pause();
   e.reset(42);
-  e.step(120, ["left"]);
-  e.step(60, []);
+  e.mute();
+  // 게임별 기본 입력: 오른쪽으로 이동 후 점프 (없는 액션 이름은 무시됨)
+  e.step(100, ["right"]);
+  e.step(8, ["right", "jump"]);
   const s = e.getState();
   return { tick: s.tick, status: s.status, vars: s.vars, entities: s.entities.length, hash: e.hash() };
 });

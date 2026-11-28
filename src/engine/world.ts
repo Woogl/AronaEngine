@@ -1,4 +1,5 @@
 import { createRng } from "./rng.ts";
+import { tileSpawns } from "./tilemap.ts";
 import type { Ctx, Entity, GameDef, State, SystemRegistry } from "./types.ts";
 
 export function createState(def: GameDef, seed: number): State {
@@ -12,7 +13,7 @@ export function createState(def: GameDef, seed: number): State {
     entities: [],
     events: [],
   };
-  for (const init of def.initial) spawnInto(def, state, init.prefab, { pos: { ...init.pos } });
+  for (const init of [...def.initial, ...tileSpawns(def)]) spawnInto(def, state, init.prefab, { pos: { ...init.pos } });
   return state;
 }
 
@@ -28,6 +29,7 @@ function spawnInto(def: GameDef, state: State, prefab: string, overrides: Partia
     size: { x: 16, y: 16, ...p.size },
     shape: p.shape ?? "rect",
     color: p.color ?? "#fff",
+    ...(p.sprite ? { sprite: p.sprite } : {}),
     data: { ...p.data },
     ...structuredClone(overrides),
   };
