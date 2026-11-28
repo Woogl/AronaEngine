@@ -103,7 +103,18 @@
     "goal": "confetti"
   },
   "shake": {"stomp":3,"hurt":7,"spiked":7,"fell":5,"land":1.5},
-  "components": {"player":{},"cam":{},"demo":{},"ghost":{},"enemy":{},"coin":{},"goal":{},"squash":{}},
+  "components": {
+    "player": {},
+    "cam": {},
+    "demo": {},
+    "ghost": {},
+    "enemy": {},
+    "coin": {},
+    "goal": {},
+    "squash": {},
+    "platform": {},
+    "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0}
+  },
   "initial": [],
   "tilemap": {
     "tileSize": 32,
@@ -115,17 +126,20 @@
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
       "e": {"prefab":"slime"},
-      "F": {"prefab":"flag"}
+      "F": {"prefab":"flag"},
+      "/": {"slope":"up","sprite":"grass_up"},
+      "\\": {"slope":"down","sprite":"grass_down"},
+      "L": {"prefab":"lift"}
     },
     "rows": [
       "                                                            ",
       "                                                           =",
       "                                                           =",
       "                 o                                         =",
-      "             ooo                         o o o             =",
-      "            =====                o      =======       o o  =",
-      "                                 #                         =",
-      " P   o o o     e           ^^    %  o o              e    F=",
+      "             ooo    o o o o              o o o             =",
+      "            ===== L              o      =======       o o  =",
+      "     oooo                        #                         =",
+      " P  /####\\     e           ^^    %  o o              e    F=",
       "####################  ###########%##############   #########",
       "%%%%%%%%%%%%%%%%%%%%  %%%%%%%%%%%%%%%%%%%%%%%%%%   %%%%%%%%%"
     ]
@@ -151,12 +165,17 @@
     "scene": "start"
   },
   "systems": [
+    {"use":"shuttle"},
+    {"use":"move","with":{"tag":"shuttle"}},
     {"use":"inputMove","with":{"tag":"player","speed":200,"axes":"x","accel":1600,"decel":2400,"airControl":0.65}},
     {"use":"jump","with":{"tag":"player","jump":610,"jumpCut":0.45,"jumpEvent":"jump"}},
     {"use":"patrol","with":{"tag":"enemy","speed":45}},
     {"use":"gravity","with":{"tag":["player","enemy"],"g":1500,"maxFall":760}},
     {"use":"gravity","with":{"tag":"ghost","g":1500}},
-    {"use":"moveAndCollide","with":{"tag":"player","hazardEvent":"spiked","fallEvent":"fell","landEvent":"land"}},
+    {
+      "use": "moveAndCollide",
+      "with": {"tag":"player","platforms":"platform","hazardEvent":"spiked","fallEvent":"fell","landEvent":"land"}
+    },
     {"use":"moveAndCollide","with":{"tag":"enemy"}},
     {"use":"move","with":{"tag":"ghost"}},
     {

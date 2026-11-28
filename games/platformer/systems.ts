@@ -1,4 +1,5 @@
 // Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
+import { core, numCol } from "../../engine/sim/ecs.ts";
 import { num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as inputMove from "../../modules/input-move/index.ts";
@@ -6,7 +7,21 @@ import * as jump from "../../modules/jump/index.ts";
 import * as patrol from "../../modules/patrol/index.ts";
 import * as stomp from "../../modules/stomp/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
-import { E, V } from "./components.gen.ts";
+import { C, E, F, V } from "./components.gen.ts";
+
+/** 움직이는 발판: shuttle 속도로 가다가 turnTicks 틱마다 되돌아온다 (위치는 뒤의 move 가 옮긴다) */
+const shuttle = system({}, "shuttle 컴포넌트(vx·vy·turnTicks·ticks)의 속도를 vel 로 두고, ticks 가 turnTicks 에 닿으면 0 으로 돌리고 방향을 뒤집는다. move 앞에 둔다", (ctx) => {
+  for (const t of ctx.tables(C.shuttle)) {
+    const c = core(t);
+    const vx = numCol(t, F.shuttle.vx), vy = numCol(t, F.shuttle.vy), turn = numCol(t, F.shuttle.turnTicks), ticks = numCol(t, F.shuttle.ticks);
+    if (!vx || !vy || !turn || !ticks) continue;
+    for (let r = 0; r < t.ids.length; r++) {
+      if (++ticks[r] >= turn[r]) (ticks[r] = 0), (vx[r] = -vx[r]), (vy[r] = -vy[r]);
+      c.vx[r] = vx[r];
+      c.vy[r] = vy[r];
+    }
+  }
+});
 
 /** 코인·밟기·죽음 (overlap·stomp·jump 가 낸 이벤트) */
 const rules = system(
@@ -54,4 +69,4 @@ const stage = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...patrol.systems, ...stomp.systems, rules, stage };
+export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...patrol.systems, ...stomp.systems, shuttle, rules, stage };

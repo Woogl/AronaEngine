@@ -249,6 +249,8 @@ export interface PostDef {
 
 export interface TileDef {
   solid?: boolean; // 통과 불가
+  /** 45° 경사: up 은 오른쪽으로 갈수록 올라감, down 은 내려감. moveAndCollide 가 표면을 따라 오르내린다 (아래·옆에서는 통과) */
+  slope?: "up" | "down";
   hazard?: boolean; // 닿으면 moveAndCollide 가 hazardEvent 발생
   color?: string;
   sprite?: string;

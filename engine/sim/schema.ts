@@ -31,7 +31,7 @@ const initial = arr(obj({ prefab: str, pos: vec }, ["prefab", "pos"]));
 const tilemap = obj(
   {
     tileSize: num,
-    legend: map(obj({ solid: bool, hazard: bool, color: str, sprite: str, prefab: str })),
+    legend: map(obj({ solid: bool, slope: { enum: ["up", "down"], description: "45° 경사: up 은 오른쪽으로 갈수록 올라감, down 은 내려감" }, hazard: bool, color: str, sprite: str, prefab: str })),
     rows: arr(str),
   },
   ["tileSize", "legend", "rows"],

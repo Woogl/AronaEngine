@@ -32,6 +32,28 @@ export function solidAt(def: GameDef, x: number, y: number): boolean {
   return !!tileAt(def, Math.floor(x / ts), Math.floor(y / ts)).solid;
 }
 
+/** 월드 좌표에 발을 디딜 수 있는지: solid 타일 안이거나 경사 표면 아래 (낭떠러지 판단용. 벽 판단은 solidAt) */
+export function groundAt(def: GameDef, x: number, y: number): boolean {
+  const ts = def.tilemap?.tileSize ?? 1;
+  const tx = Math.floor(x / ts), ty = Math.floor(y / ts);
+  const s = slopeSurface(def, tx, ty, x);
+  return s === undefined ? solidAt(def, x, y) : y >= s;
+}
+
+/** 경사 칸 (tx, ty) 의 표면 높이(월드 y). 칸 안 가로 위치는 월드 x 로 준다 (칸 밖이면 끝 높이). 경사가 아니면 undefined */
+export function slopeSurface(def: GameDef, tx: number, ty: number, x: number): number | undefined {
+  const slope = tileAt(def, tx, ty).slope;
+  if (!slope) return undefined;
+  const ts = def.tilemap?.tileSize ?? 1;
+  const fx = Math.min(ts, Math.max(0, x - tx * ts));
+  return ty * ts + (slope === "up" ? ts - fx : fx);
+}
+
+/** 경사 꼭대기에 붙은 solid 칸인가 (경사를 오르내리는 엔티티가 이 칸 모서리에 걸리지 않게 moveAndCollide 가 쓴다) */
+export function isSlopeTop(def: GameDef, tx: number, ty: number): boolean {
+  return tileAt(def, tx - 1, ty).slope === "up" || tileAt(def, tx + 1, ty).slope === "down";
+}
+
 export function hazardAt(def: GameDef, x: number, y: number): boolean {
   const ts = def.tilemap?.tileSize ?? 1;
   return !!tileAt(def, Math.floor(x / ts), Math.floor(y / ts)).hazard;
