@@ -1,6 +1,6 @@
 // 결정론 수학: JS 엔진(브라우저·Node 버전)마다 결과가 같은 삼각함수. sim·게임 코드는 Math.sin·cos 대신 이것을 쓴다.
 //   Math.sin·cos·atan2·exp·pow·hypot·** 등은 명세가 정확도를 정하지 않아 마지막 자리가 엔진마다 다르고 리플레이 해시가 갈린다 (`npm run deps` 가 막는다).
-//   사칙연산·Math.sqrt·floor·round·abs·min·max 는 IEEE 754 로 어디서나 같다.
+//   사칙연산·floor·round·abs·min·max 는 IEEE 754 로 어디서나 같고, Math.sqrt 도 모든 주요 엔진이 정확히 반올림한다.
 
 const DEG = Math.PI / 180;
 
