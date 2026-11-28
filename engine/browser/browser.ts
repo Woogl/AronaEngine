@@ -6,7 +6,7 @@ import { createFx } from "./fx.ts";
 import { createInput } from "./input.ts";
 import { createInspector } from "./inspector.ts";
 import { viewSize } from "../sim/camera.ts";
-import { buildFrame } from "../sim/draw.ts";
+import { buildFrame, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, sceneDef, step } from "../sim/world.ts";
@@ -127,6 +127,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   let paused = false;
   const audio = createAudio(def);
   const fx = createFx(def);
+  let shown: Frame | undefined; // 마지막으로 만든 프레임 (화면 전환이 지난 씬의 마지막 화면으로 쓴다)
 
   const reset = (s = seed) => {
     seed = s;
@@ -134,6 +135,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     state = createState(def, seed, saved);
     inputs = [];
     fx.clear();
+    shown = undefined; // 지난 판의 화면이 새 판의 화면 전환에 쓰이지 않게
   };
   const input = createInput(def, canvas, () => audio.unlock()); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리
   addEventListener("keydown", (e) => {
@@ -149,14 +151,15 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     inputs.push(actions);
     state = step(def, systems, state, actions);
     audio.onEvents(state.events); // step() 으로 진행해도 소리를 낸다 (녹화). 조용히 돌릴 도구는 mute() 한다
-    fx.onEvents(state.events);
+    fx.onEvents(state.events, state.scene, shown);
     save.write(state.vars);
   };
   const draw = () => {
     audio.setMusic(sceneDef(def, state.scene).bgm);
     if (!renderer) return;
     try {
-      renderer.draw(buildFrame(def, state, { shake: fx.shakeOffset(), world: fx.cmds().concat(inspector.worldCmds()), measure: renderer.measure }));
+      shown = buildFrame(def, state, { shake: fx.shakeOffset(), world: fx.cmds().concat(inspector.worldCmds()), measure: renderer.measure });
+      renderer.draw(fx.withTransition(shown));
     } catch (e) {
       console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게
     }
@@ -232,6 +235,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       saved = {};
       state = createState(def, seed, {});
       inputs = [];
+      fx.clear();
+      shown = undefined;
     },
     /** 사람이 플레이한 판을 리플레이로 저장 → `npm run sim -- <game> --replay file.json` 으로 재현 */
     exportReplay: (): Replay => ({ game: def.id, seed, inputs: structuredClone(inputs), ...(Object.keys(saved).length ? { saved } : {}) }),

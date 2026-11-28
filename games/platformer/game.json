@@ -116,6 +116,7 @@
     "goal": "confetti"
   },
   "shake": {"stomp":3,"hurt":7,"spiked":7,"fell":5,"land":1.5},
+  "transition": {"kind":"iris","seconds":0.6,"color":"#0f172a"},
   "components": {
     "player": {},
     "cam": {},

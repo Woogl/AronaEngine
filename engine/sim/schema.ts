@@ -27,6 +27,10 @@ const backdrop = obj({
   ),
   stars: obj({ count: num, colors: arr(str), speed: num, size: num }, ["count", "colors"]),
 });
+const transition = {
+  ...obj({ kind: { enum: ["fade", "wipe", "iris"] }, seconds: { ...num, description: "전체 길이, 기본 0.5" }, color: { ...str, description: "기본 #000" } }, ["kind"]),
+  description: "씬이 바뀔 때의 화면 전환 (렌더 전용): 앞 절반은 지난 화면을 덮고 뒤 절반은 새 씬을 연다",
+};
 const initial = arr(obj({ prefab: str, pos: vec, vel: { ...vec, description: "프리팹 vel 을 덮어씀" }, facing: { enum: [-1, 1], description: "프리팹 facing 을 덮어씀" } }, ["prefab", "pos"]));
 const tilemapRows = obj(
   {
@@ -189,6 +193,7 @@ export function gameSchema(registry: SystemRegistry): S {
             onLose: str,
             result: { enum: ["won", "lost"], description: "결과 화면 씬: 헤드리스는 여기서 판 종료" },
             backdrop,
+            transition,
           }),
         ),
         startScene: str,
@@ -196,6 +201,7 @@ export function gameSchema(registry: SystemRegistry): S {
         pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
         backdrop,
         shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
+        transition,
         post: {
           ...obj({
             bloom: obj({ strength: num, threshold: { ...num, description: "0..1, 기본 0.6" }, radius: { ...num, description: "번짐 px, 기본 8" } }, ["strength"]),

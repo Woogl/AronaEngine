@@ -156,6 +156,15 @@ export interface SceneDef {
   /** 결과 화면 씬. 헤드리스/봇/sim 은 이 씬에 들어가면 판이 끝난 것으로 보고 이 값을 status 로 보고한다 */
   result?: "won" | "lost";
   backdrop?: BackdropDef;
+  transition?: TransitionDef; // 이 씬에 들어올 때의 화면 전환 (없으면 게임의 transition)
+}
+
+/** 화면 전환 효과 (렌더 전용, 시뮬레이션·해시와 무관). 씬이 바뀌면 앞 절반 동안 지난 화면을 덮고, 뒤 절반 동안 새 씬을 연다 (같은 씬을 다시 시작할 때도) */
+export interface TransitionDef {
+  /** fade: color 로 어두워졌다 밝아짐, wipe: color 막이 왼쪽에서 덮고 오른쪽으로 빠짐, iris: 화면 가운데로 원이 닫혔다 열림 */
+  kind: "fade" | "wipe" | "iris";
+  seconds?: number; // 전체 길이, 기본 0.5
+  color?: string; // 기본 #000
 }
 
 export interface AnimDef {
@@ -232,6 +241,8 @@ export interface GameDef {
   backdrop?: BackdropDef;
   /** 이벤트 타입 → 화면 흔들림 세기(px). 브라우저 전용 */
   shake?: Record<string, number>;
+  /** 씬이 바뀔 때의 화면 전환 (씬마다 덮어쓸 수 있다). 브라우저 전용 */
+  transition?: TransitionDef;
   post?: PostDef;
 }
 
