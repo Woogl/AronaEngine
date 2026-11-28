@@ -321,7 +321,7 @@ export const builtinSystems: SystemRegistry = {
 
   faceVelocity: system(
     { tag: tags() },
-    "tag 엔티티를 날아가는 쪽으로 돌려 그린다: look.angle 을 속도 방향(정수 도, 시계 방향, 0 = 오른쪽)으로 (look 이 없으면 붙인다), facing 은 1 (좌우 반전 없이 돌리기만으로 방향). 멈춰 있으면 그대로. 그림은 오른쪽을 보게 그린다",
+    "tag 엔티티를 날아가는 쪽으로 돌려 그린다: look.angle 을 속도 방향(정수 도, 시계 방향, 0 = 오른쪽)으로 (look 이 없으면 붙인다), facing 은 1 (좌우 반전 없이 돌리기만으로 방향). 멈춰 있으면 그대로. 그림은 오른쪽을 보게 그린다. facing 을 덮어쓰니 날아가기만 하는 것(탄)에 쓴다 (걷는 몸·motionState 와 함께 쓰지 않는다)",
     (ctx, p) => {
       for (const t of ctx.tables(p.tag)) {
         const c = core(t);
@@ -335,6 +335,7 @@ export const builtinSystems: SystemRegistry = {
         }
       }
     },
+    { stages: stageOf("sense") },
   ),
 
   followParent: system(
