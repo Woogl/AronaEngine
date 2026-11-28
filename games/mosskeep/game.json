@@ -15,7 +15,7 @@
     "tap": {"keys":[],"mouse":["left"]},
     "menu": {"keys":["Escape","p"],"pad":["Start"]}
   },
-  "vars": {"lang":0,"talk":0,"quest":0,"lantern":0,"volume":100,"volumeMax":100},
+  "vars": {"lang":"ko","talk":"","quest":"none","lantern":0,"volume":100,"volumeMax":100},
   "locale": {
     "langs": ["ko","en"],
     "var": "lang",
@@ -52,7 +52,7 @@
     "solid": {},
     "lantern": {},
     "step": {"tx":0,"ty":0,"dx":0,"dy":1,"ready":false},
-    "npc": {"who":0}
+    "npc": {"who":""}
   },
   "ui": {
     "text": {"size":24,"color":"#ffffff"},

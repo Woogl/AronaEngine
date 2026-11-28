@@ -195,11 +195,12 @@ export const gameDirs = (root = "games") =>
 type LooseSystem = { use?: unknown; with?: unknown };
 const record = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
-/** 정의의 vars 이름 (씬 vars 포함) */
-function varNames(def: Record<string, unknown>): string[] {
-  const names = new Set(Object.keys(record(def.vars)));
-  for (const sc of Object.values(record(def.scenes))) for (const k of Object.keys(record(record(sc).vars))) names.add(k);
-  return [...names].sort();
+/** 정의의 vars 이름 → 타입 (처음 값의 타입. 씬에만 있는 변수는 처음 나온 씬의 값, 이름 순) */
+function varTypes(def: Record<string, unknown>): [string, string][] {
+  const types = new Map<string, string>();
+  for (const [k, v] of Object.entries(record(def.vars))) types.set(k, typeof v);
+  for (const sc of Object.values(record(def.scenes))) for (const [k, v] of Object.entries(record(record(sc).vars))) if (!types.has(k)) types.set(k, typeof v);
+  return [...types].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 /** 빌트인·기능 모듈 시스템이 발생시키는 이벤트 이름 (with 의 emits 파라미터, 씬 포함) + 고정 이름 이벤트(scene) */
@@ -230,12 +231,18 @@ export function componentsSource(def: Record<string, unknown>): string {
   for (const [name, fields] of Object.entries(own)) all[name] = Object.keys(fields ?? {});
   const names = Object.keys(all).sort();
   const lines = [
-    "// 생성물 (npm run assemble, 커밋 안 함): 이 게임의 컴포넌트 이름(C)·필드 경로(F)·변수(V)·빌트인 시스템이 내는 이벤트(E). 문자열 대신 쓰면 오타·이름 바꾸기가 타입 오류가 된다. 키는 이름이 규칙에 어긋나도 깨지지 않게 따옴표로 쓴다.",
+    "// 생성물 (npm run assemble, 커밋 안 함): 이 게임의 컴포넌트 이름(C)·필드 경로(F)·변수(V, 타입이 붙은 vars(ctx.game))·빌트인 시스템이 내는 이벤트(E). 문자열 대신 쓰면 오타·이름 바꾸기가 타입 오류가 된다. 키는 이름이 규칙에 어긋나도 깨지지 않게 따옴표로 쓴다.",
     ...constMap("C", names),
     "export const F = {",
     ...names.map((n) => `  ${JSON.stringify(n)}: {${all[n].length ? ` ${all[n].map((f) => `${JSON.stringify(f)}: ${JSON.stringify(`${n}.${f}`)}`).join(", ")} ` : ""}},`),
     "} as const;",
-    ...constMap("V", varNames(def)),
+    ...constMap("V", varTypes(def).map(([k]) => k)),
+    "/** 이 게임의 vars 와 타입 (처음 값의 타입) */",
+    "export type Vars = {",
+    ...varTypes(def).map(([k, t]) => `  ${JSON.stringify(k)}: ${t};`),
+    "};",
+    "/** 이 게임의 vars 를 타입이 붙은 채로 읽고 쓴다: 시스템은 const v = vars(ctx.game); v[V.score] += 1, 봇·테스트는 vars(state) */",
+    "export const vars = (s: { vars: object }): Vars => s.vars as Vars;",
     ...constMap("E", eventNames(def)),
     "",
   ];

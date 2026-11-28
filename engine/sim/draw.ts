@@ -3,6 +3,7 @@
 import { viewSize } from "./camera.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
 import { renderText } from "./locale.ts";
+import { numVar } from "./vars.ts";
 import { cosSin } from "./math.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { sceneDef } from "./world.ts";
@@ -153,15 +154,15 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
   const icon = h.icon && def.sprites?.[h.icon];
   const iconW = icon ? size * 1.25 : 0;
   if (h.repeat && icon) {
-    const n = Math.max(0, Math.floor(s.vars[h.repeat] ?? 0));
+    const n = Math.max(0, Math.floor(numVar(s.vars, h.repeat)));
     const total = n * (iconW + 2);
     let x = h.align === "right" ? h.x - total : h.align === "center" ? h.x - total / 2 : h.x;
     for (let i = 0; i < n; i++, x += iconW + 2) pictureCmds(out, icon, Math.round(x), Math.round(h.y - size), iconW, iconW);
     return;
   }
   if (h.bar) {
-    const b = h.bar, max = s.vars[b.max] ?? 0;
-    const f = max > 0 ? Math.min(1, Math.max(0, (s.vars[b.value] ?? 0) / max)) : 0;
+    const b = h.bar, max = numVar(s.vars, b.max);
+    const f = max > 0 ? Math.min(1, Math.max(0, numVar(s.vars, b.value) / max)) : 0;
     if (b.back) out.push({ k: "rect", x: h.x, y: h.y, w: b.w, h: b.h, color: b.back });
     if (f > 0) out.push({ k: "rect", x: h.x, y: h.y, w: b.w * f, h: b.h, color: h.color ?? "#fff" });
     return;

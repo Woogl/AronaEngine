@@ -144,7 +144,7 @@ export function gameSchema(registry: SystemRegistry): S {
             ["keys"],
           ),
         ),
-        vars: map(num),
+        vars: map(scalarS),
         components: { ...map(map(scalarS)), description: "게임 컴포넌트 선언: 이름 → { 필드: 기본값 } (기본값 타입이 필드 타입). {} 는 태그. 빌트인(schema/systems.md 끝의 blink·fsm·lifespan·parent 등)과 시스템 전용 컴포넌트(schema/systems.md)는 선언하지 않는다" },
         sprites: {
           ...map(
@@ -233,7 +233,7 @@ export function gameSchema(registry: SystemRegistry): S {
             systems,
             hud,
             widgets: widgetsSchema,
-            vars: map(num),
+            vars: map(scalarS),
             bgm: str,
             onWin: str,
             onLose: str,
@@ -247,7 +247,7 @@ export function gameSchema(registry: SystemRegistry): S {
           ...obj(
             {
               langs: { ...arr(str), description: "언어 코드 (예: [\"ko\", \"en\"]). 첫 번째가 기본 언어" },
-              var: { ...str, description: "지금 언어의 번호(langs 의 몇 번째)를 담은 vars 이름" },
+              var: { ...str, description: "지금 언어 코드(langs 의 하나)를 담은 문자열 vars 이름" },
               strings: { ...map(arr(str)), description: "키 → 언어별 글 (langs 와 같은 순서). 글에서 {@키} 로 쓴다" },
             },
             ["langs", "var", "strings"],
