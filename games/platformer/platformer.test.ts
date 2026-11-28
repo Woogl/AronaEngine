@@ -185,3 +185,29 @@ test("원웨이 판자는 사람이 오를 수 있다: 세 칸 안의 디딜 곳
     });
   }
 });
+
+test("일시정지: pause 로 멈추면 스테이지가 그대로 남고, 다시 누르면 멈춘 자리에서 이어 간다", () => {
+  const at = 200, wait = 90;
+  const paused = (t: number) => (t === at || t === at + wait ? ["pause"] : []);
+  const play = (s: State) => (onTitle(s) ? ["jump"] : ["right"]);
+  const plain = runHeadless(def, systems, { seed: 1, maxTicks: at + 30, policy: play });
+  let frozen: Entity | undefined;
+  const r = runHeadless(def, systems, {
+    seed: 1,
+    maxTicks: at + wait + 30,
+    policy: (s) => {
+      if (s.scene === "pause") {
+        assert.deepEqual(s.below.map((b) => b.scene), ["level1"]);
+        frozen ??= entities({ ecs: s.below[0].ecs }).find((e) => e.prefab === "player");
+        assert.deepEqual(entities({ ecs: s.below[0].ecs }).find((e) => e.prefab === "player"), frozen, "멈춘 동안 플레이어는 그대로");
+        return paused(s.tick);
+      }
+      return [...play(s), ...paused(s.tick)];
+    },
+  });
+  assert.ok(frozen, "일시정지 화면에 들어갔다");
+  assert.equal(r.final.scene, "level1");
+  assert.deepEqual(r.final.below, []);
+  assert.equal(r.vars.time, plain.vars.time, "멈춘 동안 시간이 줄지 않는다");
+  assert.deepEqual(find(r.final, "player")!.pos, find(plain.final, "player")!.pos, "멈추지 않은 판과 같은 자리");
+});

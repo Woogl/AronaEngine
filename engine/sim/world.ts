@@ -1,6 +1,6 @@
 // 시뮬레이션 코어: createState(초기 상태)·step(한 틱: 시스템 실행, 명령 버퍼 반영, 씬 전환)·시스템 컨텍스트(ctx).
 import { componentFields, makeComponent, splitField } from "./components.ts";
-import { cloneState, compact, core, fieldCol, insertRow, numCol, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
+import { cloneState, cloneStore, cloneTouching, compact, core, fieldCol, insertRow, numCol, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
 import { withDefaults } from "./params.ts";
 import { DEFAULT_COLLIDER, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { followCamera, screenToWorld } from "./camera.ts";
@@ -29,12 +29,22 @@ export function sceneDef(def: GameDef, scene: string): GameDef {
   return d;
 }
 
+/** 지금 틀 음악: 맨 위 씬부터 내려가며 bgm 을 직접 적은 첫 씬의 것, 없으면 게임의 bgm (올린 씬에 bgm 이 없으면 아래 씬 음악이 이어진다) */
+export function sceneBgm(def: GameDef, state: Pick<State, "scene" | "below">): string | undefined {
+  for (const name of [state.scene, ...state.below.map((b) => b.scene).reverse()]) {
+    const bgm = def.scenes?.[name]?.bgm;
+    if (bgm) return bgm;
+  }
+  return def.bgm;
+}
+
 /** saved: 저장된 vars (def.save.vars 에 있는 것만 적용). 리플레이에도 함께 기록된다 */
 export function createState(def: GameDef, seed: number, saved: Record<string, number> = {}): State {
   const state: State = {
     tick: 0,
     scene: def.startScene ?? "",
     sceneTick: 0,
+    below: [],
     camera: { x: 0, y: 0, zoom: 1 },
     seed,
     rng: seed | 0,
@@ -136,7 +146,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   if (state.status !== "playing") return state;
   const def = sceneDef(baseDef, state.scene);
   state.events = [];
-  let next: string | undefined;
+  let next: { kind: "goto" | "push"; scene: string } | { kind: "pop" } | undefined; // 씬 명령 (이번 틱에 먼저 부른 하나)
   const { actions, pointer } = parseInput(input);
   const store = state.ecs;
 
@@ -265,7 +275,16 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       ctx.setField(id, "fsm.ticks", 0);
       ctx.emit("fsm", id);
     },
-    goto: (scene) => void (next ??= scene),
+    goto: (scene) => void (next ??= { kind: "goto", scene }),
+    push: (scene) => {
+      if (!baseDef.scenes || !Object.hasOwn(baseDef.scenes, scene)) throw new Error(`push: 없는 씬 "${scene}"`);
+      if (scene === state.scene || state.below.some((b) => b.scene === scene)) throw new Error(`push: 씬 "${scene}" 은 이미 열려 있다`);
+      next ??= { kind: "push", scene };
+    },
+    pop: () => {
+      if (!state.below.length) throw new Error(`pop: 씬 "${state.scene}" 아래에 깔린 씬이 없다 (ctx.push 로 올린 씬에서만 내린다)`);
+      next ??= { kind: "pop" };
+    },
   };
   for (const ref of def.systems) {
     const sys = Object.hasOwn(systems, ref.use) ? systems[ref.use] : undefined;
@@ -285,15 +304,31 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   followCamera(def, state, state.sceneTick === 0); // 화면이 이번 틱 결과를 따라간다 (다음 틱의 화면 밖 판정·포인터가 이 값을 쓴다). 씬 첫 틱은 바로 맞춘다 (시스템이 그 틱에 옮긴 시작 위치에)
   const sc = baseDef.scenes?.[state.scene];
   const status = state.status as Status; // 시스템이 바꿨을 수 있음
-  if (status === "won" && sc?.onWin) next ??= sc.onWin;
-  if (status === "lost" && sc?.onLose) next ??= sc.onLose;
+  if (status !== "playing" && next?.kind !== "goto") next = undefined; // 승패가 난 틱의 올리기·내리기는 버린다 (승패가 먼저다)
+  // 승패에 따른 씬 전환은 맨 아래 씬(올린 씬이 없을 때)에서만 본다
+  if (!state.below.length && status === "won" && sc?.onWin) next ??= { kind: "goto", scene: sc.onWin };
+  if (!state.below.length && status === "lost" && sc?.onLose) next ??= { kind: "goto", scene: sc.onLose };
   state.held = [...actions].sort(); // 씬이 바뀌어도 이어진다 (누른 채 넘어온 키는 새로 눌린 게 아니다)
   state.tick++;
   state.sceneTick++;
-  if (next !== undefined) {
+  if (next?.kind === "goto") {
     const events = state.events;
-    enterScene(baseDef, state, next);
+    state.below = [];
+    enterScene(baseDef, state, next.scene);
     state.events = [...events, { tick: state.tick - 1, type: "scene" }];
+  } else if (next?.kind === "push") {
+    const events = state.events;
+    state.below.push({ scene: state.scene, sceneTick: state.sceneTick, camera: state.camera, ecs: state.ecs, touching: state.touching, held: state.held });
+    enterScene(baseDef, state, next.scene);
+    state.events = events;
+  } else if (next?.kind === "pop") {
+    const b = state.below.pop()!;
+    state.scene = b.scene;
+    state.sceneTick = b.sceneTick;
+    state.camera = { ...b.camera };
+    state.touching = cloneTouching(b.touching);
+    state.held = [...new Set([...b.held, ...state.held])].sort(); // 멈춘 동안 뗀 키는 다음 틱에 released 가 나고, 누른 채 돌아온 키는 새로 눌린 게 아니다
+    state.ecs = cloneStore(b.ecs); // 멈춘 씬은 이전 State 들과 함께 쓰던 것이라, 다음 틱이 고치기 전에 복사한다
   }
   return state;
 }

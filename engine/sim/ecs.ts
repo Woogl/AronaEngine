@@ -201,6 +201,7 @@ export function dumpState(state: State, def?: GameDef) {
   return {
     tick: state.tick,
     scene: state.scene,
+    below: state.below.map((b) => b.scene), // 아래에 깔려 멈춘 씬 (맨 아래부터). entities 는 현재 씬 것만
     status: state.status,
     vars: state.vars,
     touching: state.touching, // overlap 진입·이탈이 기억하는 지난 틱 겹친 쌍
@@ -256,13 +257,20 @@ export function cloneState(s: State): State {
     vars: { ...s.vars },
     camera: { ...s.camera },
     events: s.events.map((e) => ({ ...e })),
-    touching: Object.fromEntries(Object.entries(s.touching).map(([k, v]) => [k, v.slice()])),
-    ecs: {
-      tables: s.ecs.tables.map((t) => {
-        const cols: Record<string, Cell[]> = {};
-        for (const k in t.cols) cols[k] = t.cols[k].slice();
-        return { key: t.key, components: t.components.slice(), ids: t.ids.slice(), cols };
-      }),
-    },
+    touching: cloneTouching(s.touching),
+    ecs: cloneStore(s.ecs),
+    below: s.below.slice(), // 멈춘 씬은 내릴 때까지 아무도 고치지 않으므로 함께 쓴다 (step 은 꺼낼 때 복사한다)
+  };
+}
+
+export const cloneTouching = (t: State["touching"]): State["touching"] => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v.slice()]));
+
+export function cloneStore(ecs: EcsStore): EcsStore {
+  return {
+    tables: ecs.tables.map((t) => {
+      const cols: Record<string, Cell[]> = {};
+      for (const k in t.cols) cols[k] = t.cols[k].slice();
+      return { key: t.key, components: t.components.slice(), ids: t.ids.slice(), cols };
+    }),
   };
 }

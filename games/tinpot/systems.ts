@@ -124,7 +124,7 @@ const rules = system(
     }
     // 보스 잔해: chainEveryTicks 틱마다 몸 위 무작위 자리에서 폭발, 다 타면(bossdown) 승리
     for (const { t, row } of ctx.rows(C.bosswreck)) {
-      if (ctx.game.tick % p.chainEveryTicks !== 0) continue;
+      if (ctx.game.sceneTick % p.chainEveryTicks !== 0) continue;
       const c = core(t);
       ctx.spawn(p.bossBoom, { pos: { x: c.x[row] + ctx.rng.range(-c.w[row] / 2, c.w[row] / 2), y: c.y[row] + ctx.rng.range(-c.h[row] / 2, c.h[row] / 2) } });
       ctx.emit(p.chainEvent, t.ids[row]);

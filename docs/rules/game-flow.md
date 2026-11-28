@@ -1,0 +1,10 @@
+# 씬과 화면 흐름
+
+> game.json 의 씬(타이틀·스테이지·결과 화면)과 씬 겹치기(일시정지·인벤토리·대화창)를 쓸 때 읽는다. 그 밖의 2D 기능은 [game-2d.md](game-2d.md), 핵심 원칙은 [AGENTS.md](../../AGENTS.md).
+
+## 씬
+- `scenes` + `startScene`: 씬은 `world/tilemap/initial/systems/hud/camera/bgm` 을 덮어쓰고, 들어갈 때 엔티티를 새로 만들고 `vars` 를 덮어쓴다(나머지 vars 는 이어짐). 전환: `sceneChange`(타이틀·메뉴는 `action`, 스플래시는 `action` 없이 `afterTicks`. 씬에 들어온 뒤 `afterTicks`(기본 20) 틱 동안은 `action` 도 받지 않으므로 테스트·봇은 그 뒤에 누른다), 게임 시스템의 `ctx.goto`, 씬의 `onWin`/`onLose`. 전환 시 `scene` 이벤트 발생. 봇은 `state.scene` 을 보고 시작 버튼을 누른다.
+- 결과 화면: 씬에 `result: "won"|"lost"` 를 주면 헤드리스/봇/sim 은 그 씬에서 판을 끝내고 그 값을 status 로 보고한다 (게임오버·클리어 화면을 씬으로 만들 때).
+
+## 씬 겹치기
+- `scenePush`(action 을 새로 누르면)·`ctx.push(씬)` 이 지금 씬을 멈춰 둔 채 그 위에 씬을 올리고, `scenePop`·`ctx.pop()` 이 내려서 멈춘 자리에서 이어 간다 (`ctx.goto` 는 깔린 씬까지 모두 버린다). 올린 씬의 엔티티·시스템만 돌고, 아래 씬(`state.below`, 맨 아래부터)은 엔티티·카메라·`sceneTick` 이 멈춘 채 화면에 그대로 보인다. `vars` 는 씬끼리 함께 써서 올린 씬이 고른 값을 아래 씬이 읽는다. 올린 씬도 보통 씬처럼 `initial`·`systems` 를 직접 적고 (게임에 `tilemap` 이 있으면 `world` 를 적어 떼어 낸다), 화면에는 그 씬에 직접 적은 `backdrop`·`tilemap`·`hud` 만 덧그린다 (어둡게 깔려면 반투명 색 `#rrggbbaa` 프리팹). `bgm` 이 없으면 아래 씬 음악이 이어지고 `onWin`·`onLose` 는 보지 않는다 (올린 씬에서 승패가 나면 그 자리에서 판이 끝난다). 승패가 난 틱의 올리기·내리기는 버린다. `scenePop`·`ctx.pop()` 은 올린 씬에서만: `goto` 로 들어온 씬에서 부르면 오류. 씬 안의 주기·시각 기록은 멈춘 동안 흐르지 않는 `sceneTick` 으로 센다 (`tick` 은 판 전체 시계). 예: platformer `scenes/pause.json`.

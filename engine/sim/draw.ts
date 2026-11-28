@@ -24,7 +24,7 @@ export interface Frame {
   cmds: DrawCmd[];
 }
 
-/** 엔티티(코어 열 sprite·animStart)가 지금 그려야 할 스프라이트. sprite 가 애니메이션 이름이면 틱으로 프레임을 고른다 (State 만 읽음) */
+/** 엔티티(코어 열 sprite·animStart)가 지금 그려야 할 스프라이트. sprite 가 애니메이션 이름이면 tick(그 씬의 sceneTick)으로 프레임을 고른다 (State 만 읽음) */
 export function currentSprite(def: GameDef, sprite: string | null, animStart: number | null, tick: number): SpriteDef | undefined {
   if (!sprite) return undefined;
   const an = def.animations?.[sprite];
@@ -148,44 +148,51 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
 }
 
 /**
- * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.shake: 화면 흔들림 오프셋, opts.world: 월드 좌표로 추가할 명령 (파티클), opts.measure: 글자 너비
+ * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.measure: 글자 너비.
+ * 아래에 깔린 씬(s.below)부터 차례로 그리고 현재 씬을 맨 위에 덧그린다. 씬마다 자기 카메라와 자기 시계(sceneTick)를 쓰므로 멈춘 씬의 애니메이션은 멈춘 프레임에 서 있다
  */
 export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; world?: DrawCmd[]; measure?: MeasureText } = {}): Frame {
   const { width, height } = viewSize(baseDef);
-  const def = sceneDef(baseDef, s.scene);
-  const t = s.tick / def.tickRate;
-  const cam = s.camera, zoom = cam.zoom;
-  // 화면 px = (월드 − 카메라) × zoom. 흔들림은 화면 px 이다. 배율 1 이면 카메라를 정수로 맞춰 픽셀아트가 번지지 않는다
-  const sx = opts.shake?.x ?? 0, sy = opts.shake?.y ?? 0;
-  const cx = zoom === 1 ? Math.round(cam.x + sx) : cam.x + sx / zoom, cy = zoom === 1 ? Math.round(cam.y + sy) : cam.y + sy / zoom;
   const out: DrawCmd[] = [];
-  if (def.backdrop) backdrop(out, def, def.backdrop, { x: cx + (width / zoom - width) / 2, y: cy + (height / zoom - height) / 2 }, zoom, t, width, height);
-  else out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: def.world.background });
-
-  // 월드 층: 화면 좌표로 바로 넣는다 (명령을 다시 복사하지 않는다)
-  const tm = def.tilemap;
-  if (tm) {
-    const ts = tm.tileSize;
-    const x0 = Math.floor(cx / ts), x1 = Math.ceil((cx + width / zoom) / ts);
-    const y0 = Math.floor(cy / ts), y1 = Math.ceil((cy + height / zoom) / ts);
-    for (let ty = y0; ty < y1; ty++)
-      for (let tx = x0; tx < x1; tx++) {
-        const tile = tm.legend[tm.rows[ty]?.[tx] ?? " "];
-        if (!tile || tile.prefab) continue;
-        const sp = tile.sprite && def.sprites?.[tile.sprite];
-        // 칸의 두 끝을 따로 반올림한다: 배율이 정수가 아니어도 이웃 칸과 틈·겹침이 없다
-        const x = Math.round((tx * ts - cx) * zoom), y = Math.round((ty * ts - cy) * zoom);
-        const w = Math.round(((tx + 1) * ts - cx) * zoom) - x, h = Math.round(((ty + 1) * ts - cy) * zoom) - y;
-        if (sp) pictureCmds(out, sp, x, y, w, h);
-        else if (tile.color) out.push({ k: "rect", x, y, w, h, color: tile.color });
-      }
-  }
-  entityCmds(out, def, s, cx, cy, zoom, width, height);
-  for (const c of opts.world ?? []) out.push(toScreen(c, cx, cy, zoom)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
-
-  // 화면 층: HUD, 결과 문구
   const measure = opts.measure ?? roughMeasure;
-  for (const h of def.hud ?? []) hud(out, def, s, h, measure);
+  const layers = [...s.below, s];
+  layers.forEach((l, i) => {
+    const top = i === layers.length - 1;
+    // 맨 아래 씬은 씬이 적용된 정의대로 전부, 올린 씬은 바탕을 칠하지 않고 backdrop·tilemap·hud 를 이 씬에 직접 적은 것만 (게임에서 물려받은 것으로 아래 씬을 덮지 않게)
+    const def = sceneDef(baseDef, l.scene), own = i === 0 ? def : (baseDef.scenes?.[l.scene] ?? {});
+    const cam = l.camera, zoom = cam.zoom;
+    // 화면 px = (월드 − 카메라) × zoom. 흔들림은 화면 px 이다. 배율 1 이면 카메라를 정수로 맞춰 픽셀아트가 번지지 않는다
+    const sx = opts.shake?.x ?? 0, sy = opts.shake?.y ?? 0;
+    const cx = zoom === 1 ? Math.round(cam.x + sx) : cam.x + sx / zoom, cy = zoom === 1 ? Math.round(cam.y + sy) : cam.y + sy / zoom;
+    // 배경은 판 전체 시계(s.tick)로 흐른다: 씬을 다시 시작해도 구름·별이 튀지 않고, 멈춘 씬 뒤에서도 흐른다. 엔티티 애니메이션은 씬의 시계
+    if (own.backdrop) backdrop(out, def, own.backdrop, { x: cx + (width / zoom - width) / 2, y: cy + (height / zoom - height) / 2 }, zoom, s.tick / def.tickRate, width, height);
+    else if (i === 0) out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: def.world.background });
+
+    // 월드 층: 화면 좌표로 바로 넣는다 (명령을 다시 복사하지 않는다)
+    const tm = own.tilemap;
+    if (tm) {
+      const ts = tm.tileSize;
+      const x0 = Math.floor(cx / ts), x1 = Math.ceil((cx + width / zoom) / ts);
+      const y0 = Math.floor(cy / ts), y1 = Math.ceil((cy + height / zoom) / ts);
+      for (let ty = y0; ty < y1; ty++)
+        for (let tx = x0; tx < x1; tx++) {
+          const tile = tm.legend[tm.rows[ty]?.[tx] ?? " "];
+          if (!tile || tile.prefab) continue;
+          const sp = tile.sprite && def.sprites?.[tile.sprite];
+          // 칸의 두 끝을 따로 반올림한다: 배율이 정수가 아니어도 이웃 칸과 틈·겹침이 없다
+          const x = Math.round((tx * ts - cx) * zoom), y = Math.round((ty * ts - cy) * zoom);
+          const w = Math.round(((tx + 1) * ts - cx) * zoom) - x, h = Math.round(((ty + 1) * ts - cy) * zoom) - y;
+          if (sp) pictureCmds(out, sp, x, y, w, h);
+          else if (tile.color) out.push({ k: "rect", x, y, w, h, color: tile.color });
+        }
+    }
+    entityCmds(out, def, l.ecs, l.sceneTick, cx, cy, zoom, width, height);
+    if (top) for (const c of opts.world ?? []) out.push(toScreen(c, cx, cy, zoom)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
+
+    // 화면 층: HUD (값은 지금의 vars)
+    for (const h of own.hud ?? []) hud(out, def, s, h, measure);
+  });
+  // 결과 문구
   if (s.status !== "playing") {
     out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: "#000", alpha: 0.6 });
     out.push({ k: "text", text: s.status === "won" ? "YOU WIN" : "GAME OVER", x: width / 2, y: height / 2, size: 32, color: "#fff", align: "center", shadow: true });
@@ -194,8 +201,8 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
   return { width, height, cmds: out };
 }
 
-/** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다 */
-function entityCmds(out: DrawCmd[], def: GameDef, s: State, cx: number, cy: number, zoom: number, width: number, height: number) {
+/** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick */
+function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, cx: number, cy: number, zoom: number, width: number, height: number) {
   const look = new Map<string, { z: number; scale: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
   const lookOf = (prefab: string) => {
     let v = look.get(prefab);
@@ -208,7 +215,7 @@ function entityCmds(out: DrawCmd[], def: GameDef, s: State, cx: number, cy: numb
   // 행마다 (테이블, 행, z, 번호)를 나란한 배열에 모으고 순서 색인만 정렬한다. 이미 순서대로면(테이블 하나·z 하나) 정렬하지 않는다
   const tabs: Table[] = [], rows: number[] = [], zs: number[] = [], ids: number[] = [];
   let sorted = true;
-  for (const t of s.ecs.tables) {
+  for (const t of ecs.tables) {
     const prefab = core(t).prefab;
     for (let r = 0; r < t.ids.length; r++) {
       const z = lookOf(prefab[r]).z, id = t.ids[r], n = ids.length;
@@ -218,11 +225,11 @@ function entityCmds(out: DrawCmd[], def: GameDef, s: State, cx: number, cy: numb
   }
   const order = ids.map((_, i) => i);
   if (!sorted) order.sort((a, b) => zs[a] - zs[b] || ids[a] - ids[b]);
-  const blinkOff = Math.floor(s.tick / 4) % 2 === 0; // blink 깜빡임 (보이기만, 피격 무적은 hurt 모듈)
+  const blinkOff = Math.floor(tick / 4) % 2 === 0; // blink 깜빡임 (보이기만, 피격 무적은 hurt 모듈)
   for (const i of order) {
     const t = tabs[i], r = rows[i], c = core(t);
     if (blinkOff && (numCol(t, "blink.ticks")?.[r] ?? 0) > 0) continue;
-    const sp = currentSprite(def, c.sprite[r], c.animStart[r], s.tick);
+    const sp = currentSprite(def, c.sprite[r], c.animStart[r], tick);
     if (sp) {
       const n = spriteSize(sp), k = lookOf(c.prefab[r]).scale;
       const wd = Math.round(n.x * k), hd = Math.round(n.y * k); // 원래 크기 × spriteScale (월드 px). collider 의 가로 가운데, 발(아래) 맞춤

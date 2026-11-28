@@ -36,7 +36,7 @@ export interface Entity {
   facing?: number;
   /** moveAndCollide 가 갱신. 바닥에 서 있으면 true */
   onGround?: boolean;
-  /** 현재 애니메이션 시작 틱 (animate 가 갱신) */
+  /** 현재 애니메이션을 시작한 sceneTick (animate 가 갱신) */
   animStart?: number;
 }
 
@@ -80,8 +80,11 @@ export interface GameEvent {
 
 export interface State {
   tick: number;
-  scene: string; // 현재 씬 이름 (scenes 가 없으면 "")
-  sceneTick: number; // 현재 씬에 들어온 뒤 지난 틱
+  scene: string; // 현재 씬 이름 (scenes 가 없으면 ""). 씬을 올렸으면(ctx.push) 맨 위 씬
+  /** 현재 씬에 들어온 뒤 지난 틱 = 씬의 시계. 아래에 깔려 멈춘 동안은 흐르지 않으므로, 씬 안의 주기(N틱마다)·시각 기록(animStart 등)은 tick 이 아니라 이것으로 센다 */
+  sceneTick: number;
+  /** 현재 씬 아래에 깔려 멈춘 씬들 (맨 아래부터). ctx.push 가 지금 씬을 여기에 넣고 ctx.pop 이 꺼내 이어 간다 */
+  below: SceneBelow[];
   /** 화면(카메라) 좌상단 월드 좌표와 배율. 매 틱 시스템이 끝난 뒤 엔진이 camera.follow 목표와 camera.zoom 변수 값으로 부드럽게 옮기고, 씬에 들어갈 때와 씬 첫 틱이 끝날 때는 바로 맞춘다 (첫 틱에 게임 규칙이 시작 위치를 옮길 수 있다).
    *  화면에 보이는 것·화면 밖 판정·포인터 월드 좌표가 모두 이 값을 쓴다 (흔들림만 렌더 전용으로 더한다) */
   camera: Camera;
@@ -96,6 +99,16 @@ export interface State {
   held: string[]; // 지난 틱에 눌려 있던 액션 (이름 순). ctx.pressed·released 를 계산한다
   /** 진입·이탈 이벤트를 쓰는 overlap 마다 지난 틱에 겹친 쌍 [a, b, a, b, …] (번호 순). 키는 "a>b>event>enterEvent>exitEvent". 씬에 들어가면 비운다 */
   touching: Record<string, number[]>;
+}
+
+/** 다른 씬 아래에 깔려 멈춘 씬 하나: 올리는 순간의 값 그대로 (엔티티·카메라·겹침 기억). vars·status·rng 는 씬끼리 함께 쓴다 */
+export interface SceneBelow {
+  scene: string;
+  sceneTick: number;
+  camera: Camera;
+  ecs: EcsStore;
+  touching: Record<string, number[]>;
+  held: string[]; // 멈추는 틱에 눌려 있던 액션. 이어 갈 때 멈춘 동안 뗀 키가 released 로 나게 한다 (점프를 누른 채 멈췄다 떼고 돌아오면 뗀 것으로)
 }
 
 export interface SystemRef {
@@ -141,7 +154,8 @@ export interface ActionDef {
   mouse?: string[]; // "left" | "middle" | "right"
 }
 
-/** 씬: 게임 정의의 일부를 덮어쓴다. 씬에 들어갈 때 엔티티를 새로 만들고 vars 를 덮어쓴다 */
+/** 씬: 게임 정의의 일부를 덮어쓴다. 씬에 들어갈 때 엔티티를 새로 만들고 vars 를 덮어쓴다.
+ *  다른 씬 위에 올린 씬(ctx.push)은 아래 씬 화면 위에 덧그린다: 바탕색은 칠하지 않고 backdrop·tilemap·hud 는 이 씬에 직접 적은 것만 그린다 */
 export interface SceneDef {
   world?: GameDef["world"];
   camera?: GameDef["camera"];
@@ -150,9 +164,9 @@ export interface SceneDef {
   systems?: SystemRef[];
   hud?: HudItem[];
   vars?: Record<string, number>; // 씬 진입 시 이 값들로 덮어씀 (나머지 vars 는 이어짐)
-  bgm?: string; // music 이름. 없으면 게임의 bgm
-  onWin?: string; // status 가 won 이 되면 이 씬으로 (없으면 게임 승리로 종료)
-  onLose?: string; // status 가 lost 가 되면 이 씬으로 (없으면 게임 패배로 종료)
+  bgm?: string; // music 이름. 없으면 게임의 bgm (다른 씬 위에 올린 씬이면 아래 씬의 음악이 이어진다)
+  onWin?: string; // status 가 won 이 되면 이 씬으로 (없으면 게임 승리로 종료). 다른 씬 위에 올린 씬에서는 보지 않는다
+  onLose?: string; // status 가 lost 가 되면 이 씬으로 (없으면 게임 패배로 종료). 다른 씬 위에 올린 씬에서는 보지 않는다
   /** 결과 화면 씬. 헤드리스/봇/sim 은 이 씬에 들어가면 판이 끝난 것으로 보고 이 값을 status 로 보고한다 */
   result?: "won" | "lost";
   backdrop?: BackdropDef;
@@ -343,8 +357,8 @@ export interface SpawnOverrides {
 
 export interface Ctx {
   def: GameDef;
-  /** 이번 판의 전역 데이터 (State 의 tick·scene·sceneTick·vars·status·events 등, 순수 데이터라 스냅샷·리플레이·해시 그대로). ecs 저장소는 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만 */
-  game: Omit<State, "ecs">;
+  /** 이번 판의 전역 데이터 (State 의 tick·scene·sceneTick·vars·status·events 등, 순수 데이터라 스냅샷·리플레이·해시 그대로). ecs 저장소와 멈춘 씬(below)은 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만 */
+  game: Omit<State, "ecs" | "below">;
   input: ReadonlySet<string>; // 이번 틱에 눌려 있는 액션 이름 (누르고 있으면 매 틱)
   pressed: ReadonlySet<string>; // 이번 틱에 새로 눌린 액션 (지난 틱엔 안 눌림). 누르고 있어도 한 번 (한 칸 이동·메뉴 선택)
   released: ReadonlySet<string>; // 이번 틱에 뗀 액션 (지난 틱엔 눌림)
@@ -374,7 +388,12 @@ export interface Ctx {
   addComponent(id: number, component: string, values?: Component): void;
   /** 상태 머신: fsm.state 를 바꾸고 fsm.ticks=0, "fsm" 이벤트(a=id). 지금과 같은 상태면 아무것도 하지 않는다 (매 틱 불러도 된다). fsm 컴포넌트가 없으면 붙인다 */
   setFsm(id: number, state: string): void;
-  goto(scene: string): void; // 이번 틱이 끝나면 씬 전환
+  /** 이번 틱이 끝나면 씬 전환 (아래에 깔린 씬도 모두 버린다). goto·push·pop 은 한 틱에 먼저 부른 하나만 따른다 */
+  goto(scene: string): void;
+  /** 이번 틱이 끝나면 지금 씬을 멈춰 둔 채 그 위에 scene 을 올린다 (일시정지·인벤토리·대화창). 올린 씬의 시스템만 돌고 아래 씬은 화면에 그대로 보인다. 이미 열려 있는 씬은 올릴 수 없다 */
+  push(scene: string): void;
+  /** 이번 틱이 끝나면 지금 씬(과 그 엔티티)을 버리고 바로 아래 씬을 멈춘 자리에서 이어 간다. 아래에 씬이 없으면 오류 */
+  pop(): void;
 }
 
 /** 시스템 하나. params.ts 의 system() 으로 만든다 (파라미터 타입·검증·문서가 한 곳에서 나옴). */

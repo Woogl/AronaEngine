@@ -93,7 +93,7 @@ const stage = system(
       v[V.checkX] = v[V.checkY] = 0; // 다음 스테이지는 처음부터
       ctx.game.status = "won";
     }
-    if (ctx.game.tick % p.timeEveryTicks === p.timeEveryTicks - 1) v[V.time] -= p.timeStep;
+    if (ctx.game.sceneTick % p.timeEveryTicks === p.timeEveryTicks - 1) v[V.time] -= p.timeStep;
     if (!restart && ctx.game.status === "playing" && v[V.time] <= 0) ctx.game.status = "lost";
   },
 );
