@@ -6,8 +6,11 @@ import { FONT_FAMILY } from "./text-layer.ts";
 /** 액션 → 키 목록 */
 export type Keymap = Record<string, string[]>;
 
-/** 엔진이 쓰는 키 (R: 다시 시작). 액션에 줄 수 없다 */
-const RESERVED = ["r", "R"];
+/** 엔진이 쓰는 키 (R: 다시 시작)와 글자가 아닌 키(조합 키·한글 입력 중·데드 키). 액션에 줄 수 없다 */
+const RESERVED = ["r", "R", "Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock", "Process", "Dead", "Unidentified", "HangulMode", "HanjaMode"];
+
+/** 바꿀 때 받은 키: 글자 하나는 소문자로 (Shift·CapsLock 이 켜져 있어도 game.json 처럼 소문자로 듣게) */
+const normalize = (key: string) => (key.length === 1 ? key.toLowerCase() : key);
 
 /** game.json 의 키 (키보드로 누르는 액션만) */
 export function defaultKeys(def: GameDef): Keymap {
@@ -16,6 +19,7 @@ export function defaultKeys(def: GameDef): Keymap {
 
 /** action 의 키를 key 하나로 바꾼 새 표. 그 키를 쓰던 다른 액션은 그 키를 잃고, 키가 하나도 안 남으면 action 이 쓰던 키를 받는다 (맞바꾸기). 없는 액션·예약된 키면 그대로 */
 export function rebind(map: Keymap, action: string, key: string): Keymap {
+  key = normalize(key);
   if (!Object.hasOwn(map, action) || RESERVED.includes(key)) return map;
   const old = map[action];
   const out: Keymap = {};
@@ -25,6 +29,18 @@ export function rebind(map: Keymap, action: string, key: string): Keymap {
       const rest = keys.filter((k) => k !== key);
       out[name] = rest.length ? rest : old.filter((k) => k !== key);
     }
+  }
+  return out;
+}
+
+/** 저장된 키를 game.json 의 키 위에 덮는다. 지금 있는 액션의 맞는 값만 쓰고, 게임이 바뀌어 새 액션의 기본 키가 저장된 키와 겹치면 그 키는 저장된 쪽이 갖는다. 그래서 키가 하나도 없는 액션이 생기면 저장된 값을 버린다 */
+export function merged(base: Keymap, saved: Record<string, unknown>, valid: (v: unknown) => v is string[]): Keymap {
+  const mine = new Set(Object.keys(base).filter((n) => valid(saved[n])));
+  const taken = new Set([...mine].flatMap((n) => saved[n] as string[]));
+  const out: Keymap = {};
+  for (const [name, keys] of Object.entries(base)) {
+    out[name] = mine.has(name) ? [...(saved[name] as string[])] : keys.filter((k) => !taken.has(k));
+    if (!out[name].length) return base;
   }
   return out;
 }
@@ -44,7 +60,7 @@ export function createKeymap(def: GameDef) {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
     const valid = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every((k) => typeof k === "string" && !RESERVED.includes(k));
     // 저장된 값은 지금 있는 액션의 것만 쓴다 (게임이 바뀌어 사라진 액션·깨진 값은 버린다)
-    if (typeof saved === "object" && saved !== null) map = Object.fromEntries(Object.entries(base).map(([name, keys]) => [name, valid((saved as Record<string, unknown>)[name]) ? (saved as Record<string, string[]>)[name] : keys]));
+    if (typeof saved === "object" && saved !== null) map = merged(base, saved as Record<string, unknown>, valid);
   } catch {
     /* 저장 불가 환경·깨진 값은 기본 키로 */
   }
@@ -69,6 +85,7 @@ export function createKeymap(def: GameDef) {
     actionOf: (key: string) => byKey.get(key),
     all: (): Keymap => structuredClone(map),
     set: (action: string, key: string) => store(rebind(map, action, key)),
+    /** 기본 키(game.json)로 */
     reset: () => store(base),
   };
 }
@@ -90,6 +107,8 @@ export function openKeySettings(def: GameDef, keymap: ReturnType<typeof createKe
   const rows = [...actions, "reset", "close"];
   let at = 0;
   let capturing = false;
+  // 연 키(예: 확인 Enter)를 누른 채라 자동 반복이 들어온다: 키를 한 번 다 뗀 뒤부터 받는다
+  let armed = false;
   const root = document.createElement("div");
   root.id = "arona-keys";
   root.style.cssText = `position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(2,6,23,.8);color:#e2e8f0;font:bold 16px ${FONT_FAMILY}`;
@@ -124,9 +143,11 @@ export function openKeySettings(def: GameDef, keymap: ReturnType<typeof createKe
     hint.style.cssText = "font-size:12px;text-align:center;margin-top:12px;color:#94a3b8";
     panel.append(hint);
   };
+  let padFrame = 0;
   const close = () => {
     removeEventListener("keydown", onKey, true);
-    removeEventListener("keyup", swallow, true);
+    removeEventListener("keyup", onUp, true);
+    cancelAnimationFrame(padFrame);
     root.remove();
     onClose();
   };
@@ -136,10 +157,14 @@ export function openKeySettings(def: GameDef, keymap: ReturnType<typeof createKe
     else capturing = true;
     render();
   };
-  const swallow = (e: KeyboardEvent) => e.stopImmediatePropagation();
+  const onUp = (e: KeyboardEvent) => {
+    e.stopImmediatePropagation();
+    armed = true;
+  };
   const onKey = (e: KeyboardEvent) => {
     e.stopImmediatePropagation(); // 게임 입력·R(다시 시작)이 이 키를 보지 않게
     e.preventDefault();
+    if (!armed || e.repeat) return;
     if (capturing) {
       capturing = false;
       if (e.key !== "Escape") keymap.set(rows[at], e.key); // Esc 는 바꾸기를 그만둔다
@@ -149,8 +174,35 @@ export function openKeySettings(def: GameDef, keymap: ReturnType<typeof createKe
     else if (e.key === "Enter" || e.key === " ") return choose();
     render();
   };
+  // 게임패드: 위·아래로 고르고 A 로 고르기, B·Start 로 닫기 (누른 순간만. 연 버튼을 뗀 뒤부터). 키를 바꾸는 것은 키보드로만
+  const PAD = { up: 12, down: 13, a: 0, b: 1, start: 9 };
+  let padWas = new Set<string>(["a", "b", "start", "up", "down"]);
+  const pollPad = () => {
+    const now = new Set<string>();
+    for (const gp of navigator.getGamepads?.() ?? []) {
+      if (!gp) continue;
+      for (const [name, i] of Object.entries(PAD)) if (gp.buttons[i]?.pressed) now.add(name);
+      if ((gp.axes[1] ?? 0) < -0.5) now.add("up");
+      if ((gp.axes[1] ?? 0) > 0.5) now.add("down");
+    }
+    const fresh = new Set([...now].filter((n) => !padWas.has(n)));
+    const hit = (n: string) => fresh.has(n);
+    padWas = now;
+    if (hit("b") || hit("start")) {
+      if (!capturing) return close();
+      capturing = false;
+    } else if (hit("up")) at = (at + rows.length - 1) % rows.length;
+    else if (hit("down")) at = (at + 1) % rows.length;
+    else if (hit("a") && (rows[at] === "close" || rows[at] === "reset")) {
+      if (rows[at] === "close") return close();
+      keymap.reset();
+    }
+    if (fresh.size) render();
+    padFrame = requestAnimationFrame(pollPad);
+  };
   addEventListener("keydown", onKey, true);
-  addEventListener("keyup", swallow, true);
+  addEventListener("keyup", onUp, true);
+  padFrame = requestAnimationFrame(pollPad);
   render();
   document.body.append(root);
 }

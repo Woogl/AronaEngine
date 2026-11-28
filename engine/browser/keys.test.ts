@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { builtinSystems } from "../sim/systems.ts";
 import { validateDef } from "../sim/validate.ts";
 import type { GameDef } from "../sim/types.ts";
-import { defaultKeys, keyLabel, rebind } from "./keys.ts";
+import { defaultKeys, keyLabel, merged, rebind } from "./keys.ts";
 
 const def = (): GameDef => ({
   id: "t",
@@ -34,7 +34,18 @@ test("키 설정: 키를 바꾸면 그 액션은 새 키 하나, 그 키를 쓰�
   assert.deepEqual(rebind(base, "jump", " "), base, "같은 키면 그대로");
   assert.equal(rebind(base, "jump", "r"), base, "R 은 다시 시작 키라 줄 수 없다");
   assert.equal(rebind(base, "nope", "x"), base);
+  assert.equal(rebind(base, "jump", "Shift"), base, "조합 키·한글 입력 중(Process)은 줄 수 없다");
+  assert.equal(rebind(base, "jump", "Process"), base);
+  assert.deepEqual(rebind(base, "jump", "X").jump, ["x"], "글자는 소문자로 (CapsLock·Shift)");
   assert.deepEqual(base, defaultKeys(def()), "원래 표는 바뀌지 않는다");
+});
+
+test("키 설정: 저장된 키는 지금 있는 액션의 맞는 값만 덮고, 새 액션의 기본 키와 겹치면 저장된 쪽이 갖는다", () => {
+  const base = defaultKeys(def());
+  const valid = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every((k) => typeof k === "string");
+  assert.deepEqual(merged(base, { jump: ["x"], gone: ["y"], ok: 5 }, valid), { left: ["ArrowLeft", "a"], jump: ["x"], ok: ["Enter"] });
+  assert.deepEqual(merged(base, { jump: ["a"] }, valid), { left: ["ArrowLeft"], jump: ["a"], ok: ["Enter"] }, "겹친 키는 저장된 액션이 갖는다");
+  assert.equal(merged(base, { jump: ["Enter"] }, valid), base, "그래서 키가 없어지는 액션이 생기면 저장된 값을 버린다");
 });
 
 test("키 설정: 화면에 보일 키 이름", () => {
@@ -46,6 +57,8 @@ test("검증: keySettings 는 어디선가 나는 이벤트, 액션 label 은 �
   assert.deepEqual(validateDef(d, builtinSystems), []);
   d.keySettings = "nope";
   assert.match(validateDef(d, builtinSystems).join("\n"), /keySettings: "nope" 를 발생시키는 버튼·시스템이 없음/);
+  d.keySettings = "scene";
+  assert.match(validateDef(d, builtinSystems).join("\n"), /keySettings: "scene"/, "엔진 고정 이벤트는 안 된다");
   d.keySettings = "keys";
   d.actions.jump.label = "{@nope}";
   assert.match(validateDef(d, builtinSystems).join("\n"), /actions\.jump\.label: locale\.strings 에 없는 문자열/);

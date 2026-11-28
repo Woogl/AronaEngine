@@ -445,7 +445,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
     for (const l of d.backdrop?.layers ?? []) nd(sprites.has(l.sprite), `backdrop.layers: 없는 스프라이트 "${l.sprite}"`);
   }
-  if (def.keySettings !== undefined) need(typeof def.keySettings === "string" && allEvents.has(def.keySettings), `keySettings: "${def.keySettings}" 를 발생시키는 버튼·시스템이 없음 (설정 메뉴 버튼의 emit 에 적은 이벤트 이름을 적는다)`);
+  if (def.keySettings !== undefined) need(typeof def.keySettings === "string" && allEvents.has(def.keySettings) && !(FIXED_EVENTS as readonly string[]).includes(def.keySettings), `keySettings: "${def.keySettings}" 를 발생시키는 버튼·시스템이 없음 (설정 메뉴 버튼의 emit 에 적은 이벤트 이름을 적는다)`);
   return errs;
 }
 

@@ -88,7 +88,7 @@ if (startScene && !(await player())) {
     await wait(400);
     await page.keyboard.up("F8");
     const p2 = await player();
-    await page.evaluate(() => window.__engine.rebind());
+    await page.evaluate(() => window.__engine.resetKeys());
     const back = await page.evaluate(() => window.__engine.keys());
     checks.rebind = !!p1 && !!p2 && p1.x <= p0.x && p2.x > p1.x && JSON.stringify(back) === JSON.stringify(keys);
   }
@@ -165,7 +165,7 @@ const WHY = {
   keyHoldRight: MOVE,
   padRight: MOVE,
   mouseSteer: "followPointer 게임: 캔버스 위쪽을 누르고 있으면 player 엔티티가 위로(y 감소) 20px 넘게 움직여야 한다",
-  rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 player 엔티티가 오른쪽으로 움직이고, __engine.rebind() 가 기본 키로 되돌려야 한다",
+  rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 player 엔티티가 오른쪽으로 움직이고, __engine.resetKeys() 가 기본 키로 되돌려야 한다",
   font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",
   inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
   inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",

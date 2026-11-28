@@ -209,7 +209,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
         if (def.keySettings && state.events.some((e) => e.type === def.keySettings)) {
           paused = true;
           input.clear();
-          openKeySettings(def, keymap, state.vars, () => (input.clear(), (paused = false)));
+          openKeySettings(def, keymap, state.vars, () => (input.clear(), (paused = false))); // 열린 동안 __engine.pause() 를 불렀어도 닫으면 이어 간다 (사람이 연 화면이다)
         }
       } else if (input.anyPadButton() && state.tick > 0) reset((seed + 1) | 0);
       acc -= dtMs;
@@ -255,8 +255,10 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     volume: () => audio.level,
     /** 지금 키 표 (액션 → 키들). 키 설정에서 바꾼 값이 반영된다 */
     keys: () => keymap.all(),
-    /** 액션의 키를 바꾼다 (키 설정 화면과 같은 동작, 이 브라우저에 저장). 인자 없이 부르면 기본 키로 */
-    rebind: (action?: string, key?: string) => (action !== undefined && key !== undefined ? keymap.set(action, key) : keymap.reset()),
+    /** 액션의 키를 바꾼다 (키 설정 화면과 같은 동작, 이 브라우저에 저장) */
+    rebind: (action: string, key: string) => keymap.set(action, key),
+    /** 바꾼 키를 지우고 기본 키(game.json)로 */
+    resetKeys: () => keymap.reset(),
     /** 화면에 떠 있는 파티클 수 */
     particles: () => fx.count,
     /** 저장 데이터 삭제 (다음 reset 부터 기본값) */
