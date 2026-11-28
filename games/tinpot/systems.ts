@@ -1,4 +1,4 @@
-// Tinpot Commando 전용 시스템: 보스 단계와 게임 규칙(피해·처치와 사망 연출·피격·아이템·승패). 조작·순찰·밟기·사격·탄막·피격·스폰은 기능 모듈, 수치는 game.json with.
+// Iron Rumble 전용 시스템: 보스 단계와 게임 규칙(피해·처치와 사망 연출·피격·아이템·승패). 조작·순찰·밟기·사격·탄막·피격·스폰은 기능 모듈, 수치는 game.json with.
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
