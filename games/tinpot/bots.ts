@@ -107,7 +107,8 @@ export const commando: Policy = (s, def) => {
     }
     if (t === Infinity) break;
   }
-  const out = ["fire"];
+  // 권총은 누를 때마다 한 발이라 손가락으로 연타하듯 한 틱씩 떼었다 누른다 (기관총은 누르고 있으면 계속 나간다)
+  const out = s.tick % 2 === 0 || Number(p.components.gun?.ammo ?? 0) > 0 ? ["fire"] : [];
   if (best[0] > 0) out.push("right");
   if (best[0] < 0) out.push("left");
   if (best[1] || (p.vel.y < 0 && !p.onGround)) out.push("jump"); // 올라가는 동안 끝까지 누름
