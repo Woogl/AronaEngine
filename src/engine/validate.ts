@@ -1,5 +1,6 @@
 import { parseNotes } from "./music.ts";
 import { sceneDef } from "./world.ts";
+import type { RefKind, Ref, Report } from "./params.ts";
 import type { GameDef, SystemRegistry } from "./types.ts";
 
 const PAD_BUTTONS = new Set(
@@ -78,27 +79,33 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     nd(Array.isArray(d.initial) && Array.isArray(d.systems), "initial/systems: 배열 필요");
     d.initial?.forEach((i, n) => nd(prefabs.has(i.prefab), `initial[${n}].prefab: 없는 프리팹 "${i.prefab}"`));
     const events = new Set<string>(["jump", "scene"]); // 빌트인이 고정 이름으로 내는 이벤트
+    const listens: Ref[] = [];
+    // vars 는 씬을 넘어 이어지므로 기본 vars + 모든 씬의 vars 를 받는다
+    const allVars = new Set([...Object.keys(def.vars ?? {}), ...Object.values(def.scenes ?? {}).flatMap((sc) => Object.keys(sc.vars ?? {}))]);
+    // 이름 참조 종류 → 있는지 확인. 시스템 파라미터 정의(params.ts 의 ref)가 무엇을 가리키는지 정한다.
+    const known: Record<Exclude<RefKind, "event">, [(n: string) => boolean, string]> = {
+      tag: [(n) => tags.has(n), "어떤 프리팹에도 없는 태그"],
+      prefab: [(n) => prefabs.has(n), "없는 프리팹"],
+      scene: [(n) => scenes.has(n), "없는 씬"],
+      action: [(n) => Object.hasOwn(def.actions, n), "없는 액션"],
+      picture: [isPicture, "없는 스프라이트/애니메이션"],
+      var: [(n) => allVars.has(n), "vars 에 없는 변수"],
+    };
     d.systems?.forEach((s, n) => {
-      nd(systems[s.use], `systems[${n}].use: 없는 시스템 "${s.use}" (가능: ${Object.keys(systems).join(", ")})`);
-      const w = (s.with ?? {}) as Record<string, any>;
-      for (const k of ["tag", "a", "b"]) if (typeof w[k] === "string") nd(tags.has(w[k]), `systems[${n}].with.${k}: 어떤 프리팹에도 없는 태그 "${w[k]}"`);
-      if (typeof w.prefab === "string") nd(prefabs.has(w.prefab), `systems[${n}].with.prefab: 없는 프리팹 "${w.prefab}"`);
-      if (typeof w.scene === "string") nd(scenes.has(w.scene), `systems[${n}].with.scene: 없는 씬 "${w.scene}"`);
-      for (const a of [w.action].flat()) if (typeof a === "string") nd(a in def.actions, `systems[${n}].with.action: 없는 액션 "${a}"`);
-      if (s.use === "animate") for (const k of ["idle", "run", "jump", "fall"]) if (typeof w[k] === "string") nd(isPicture(w[k]), `systems[${n}].with.${k}: 없는 스프라이트/애니메이션 "${w[k]}"`);
-      if (s.use === "followPointer") nd(def.pointer, `systems[${n}]: followPointer 는 game.json 에 "pointer": true 필요`);
-      // event, hazardEvent, fallEvent 처럼 "event"로 끝나는 파라미터는 이 시스템이 발생시키는 이벤트
-      if (s.use !== "onEvent") for (const [k, v] of Object.entries(w)) if (/event$/i.test(k) && typeof v === "string") events.add(v);
-      for (const op of w.do ?? []) {
-        if (op.op === "spawn") nd(prefabs.has(op.prefab), `systems[${n}].do: 없는 프리팹 "${op.prefab}"`);
-        if (op.op === "goto") nd(scenes.has(op.scene), `systems[${n}].do: 없는 씬 "${op.scene}"`);
-        for (const k of ["var", "from"]) if (typeof op[k] === "string") nd(op[k] in d.vars, `systems[${n}].do: vars 에 없는 변수 "${op[k]}"`);
+      const sys = systems[s.use];
+      nd(sys, `systems[${n}].use: 없는 시스템 "${s.use}" (가능: ${Object.keys(systems).join(", ")})`);
+      if (!sys) return;
+      const r: Report = { errors: [], refs: [] };
+      sys.params.check(s.with ?? {}, `systems[${n}].with`, r);
+      for (const e of r.errors) nd(false, `${e} (${s.use})`);
+      for (const ref of r.refs) {
+        if (ref.kind === "emits") events.add(ref.name);
+        else if (ref.kind === "event") listens.push(ref);
+        else nd(known[ref.kind][0](ref.name), `${ref.path}: ${known[ref.kind][1]} "${ref.name}"`);
       }
+      if (s.use === "followPointer") nd(def.pointer, `systems[${n}]: followPointer 는 game.json 에 "pointer": true 필요`);
     });
-    d.systems?.forEach((s, n) => {
-      const ev = (s.with as any)?.event;
-      if (s.use === "onEvent") nd(events.has(ev), `systems[${n}]: onEvent "${ev}" 를 발생시키는 시스템이 없음 (게임 전용 시스템이 emit 한다면 무시 가능)`);
-    });
+    for (const l of listens) nd(events.has(l.name), `${l.path}: "${l.name}" 를 발생시키는 시스템이 없음 (게임 전용 시스템이 emit 한다면 emits() 로 선언)`);
     const tm = d.tilemap;
     if (tm) {
       nd(tm.tileSize > 0, "tilemap.tileSize: 양수 필요");

@@ -1,4 +1,5 @@
 // 엔진의 모든 데이터 타입. 상태(State)는 반드시 JSON 직렬화 가능해야 한다 (결정론/리플레이/해시의 기반).
+import type { SystemDef } from "./params.ts";
 
 export type Vec = { x: number; y: number };
 export type Scalar = number | string | boolean;
@@ -214,5 +215,6 @@ export interface Ctx {
   goto(scene: string): void; // 이번 틱이 끝나면 씬 전환
 }
 
-export type System = (ctx: Ctx, params: any) => void;
+/** 시스템 하나. params.ts 의 system() 으로 만든다 (파라미터 타입·검증·문서가 한 곳에서 나옴). */
+export type System = SystemDef<unknown>;
 export type SystemRegistry = Record<string, System>;
