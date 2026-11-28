@@ -291,9 +291,8 @@ function ownSystems(dir: string, errs: string[]): SystemRegistry {
   const path = join(dir, "systems.ts");
   if (!existsSync(path)) return {};
   try {
-    const abs = resolve(path);
-    delete requireHere.cache[abs]; // 개발 서버처럼 오래 도는 프로세스가 다시 조립할 때 고친 systems.ts 를 읽는다
-    const mod = requireHere(abs) as { systems?: SystemRegistry };
+    // 한 프로세스에서는 처음 읽은 systems.ts 가 남는다 (require(esm) 캐시는 지울 수 없다): 개발 서버를 켠 채 emits 시스템을 더하면 서버를 다시 켜야 E 에 생긴다
+    const mod = requireHere(resolve(path)) as { systems?: SystemRegistry };
     return mod.systems ?? {};
   } catch (e) {
     errs.push(`${path.replaceAll("\\", "/")}: 읽지 못했다 (${(e as Error).message})`);
