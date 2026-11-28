@@ -370,17 +370,15 @@ export const builtinSystems: SystemRegistry = {
       forEachCandidate(ctx.rows(p.a), bs, ({ t: ta, row: i }, k) => {
         const a = core(ta);
         const invincible = p.skipIf !== undefined && (numCol(ta, p.skipIf)?.[i] ?? 0) > 0;
-        {
-          const { t: tb, row: j } = bs[k];
-          const b = core(tb);
-          if (!overlaps(a, i, b, j)) return;
-          // 떨어지는 중이고 지난 틱의 발 위치가 상대 머리 근처보다 위였으면 밟기 (빠르게 떨어져도 놓치지 않게)
-          const prevFeet = a.y[i] + a.h[i] / 2 - a.vy[i] * ctx.dt;
-          if (a.vy[i] > 0 && prevFeet <= b.y[j] - b.h[j] / 2 + 6) {
-            a.vy[i] = -p.bounce;
-            ctx.emit(p.stompEvent, ta.ids[i], tb.ids[j]);
-          } else if (!invincible) ctx.emit(p.hitEvent, ta.ids[i], tb.ids[j]);
-        }
+        const { t: tb, row: j } = bs[k];
+        const b = core(tb);
+        if (!overlaps(a, i, b, j)) return;
+        // 떨어지는 중이고 지난 틱의 발 위치가 상대 머리 근처보다 위였으면 밟기 (빠르게 떨어져도 놓치지 않게)
+        const prevFeet = a.y[i] + a.h[i] / 2 - a.vy[i] * ctx.dt;
+        if (a.vy[i] > 0 && prevFeet <= b.y[j] - b.h[j] / 2 + 6) {
+          a.vy[i] = -p.bounce;
+          ctx.emit(p.stompEvent, ta.ids[i], tb.ids[j]);
+        } else if (!invincible) ctx.emit(p.hitEvent, ta.ids[i], tb.ids[j]);
       });
     },
   ),

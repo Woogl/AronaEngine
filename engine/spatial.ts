@@ -23,9 +23,14 @@ export function forEachCandidate(as: RowRef[], bs: RowRef[], visit: (a: RowRef, 
   for (const b of bs) {
     const c = core(b.t);
     maxB = Math.max(maxB, c.w[b.row], c.h[b.row]);
+    // 위치·크기가 유한하지 않은 b 가 있으면 격자를 쓰지 않는다 (모든 쌍 비교와 결과가 같도록)
+    if (!Number.isFinite(c.x[b.row] + c.y[b.row] + c.w[b.row] + c.h[b.row])) {
+      for (const a of as) for (let j = 0; j < bs.length; j++) visit(a, j);
+      return;
+    }
   }
   const cell = maxB;
-  const key = (cx: number, cy: number) => cx * 1000003 + cy; // 정수 칸 좌표 → 키 (충돌 없이 넉넉한 범위)
+  const key = (cx: number, cy: number) => cx * 1000003 + cy; // 칸 좌표 → 키 (아주 먼 칸끼리 겹쳐도 후보만 늘 뿐 빠지지 않는다)
   const grid = new Map<number, number[]>();
   bs.forEach((b, j) => {
     const c = core(b.t);
@@ -40,9 +45,16 @@ export function forEachCandidate(as: RowRef[], bs: RowRef[], visit: (a: RowRef, 
   const half = maxB / 2;
   for (const a of as) {
     const c = core(a.t);
-    const x = c.x[a.row], y = c.y[a.row], hw = c.w[a.row] / 2 + half, hh = c.h[a.row] / 2 + half;
-    const x0 = Math.floor((x - hw) / cell), x1 = Math.floor((x + hw) / cell);
-    const y0 = Math.floor((y - hh) / cell), y1 = Math.floor((y + hh) / cell);
+    // 원끼리는 w 를 지름으로 보므로 넓은 쪽 크기로 양쪽을 덮는다
+    const r = Math.max(c.w[a.row], c.h[a.row]) / 2 + half;
+    const x = c.x[a.row], y = c.y[a.row];
+    const x0 = Math.floor((x - r) / cell), x1 = Math.floor((x + r) / cell);
+    const y0 = Math.floor((y - r) / cell), y1 = Math.floor((y + r) / cell);
+    // 훑을 칸이 b 수보다 많거나(아주 큰 a) 유한하지 않으면 모든 b 를 차례로 (같은 결과, 무한 반복 없음)
+    if (!((x1 - x0 + 1) * (y1 - y0 + 1) <= bs.length)) {
+      for (let j = 0; j < bs.length; j++) visit(a, j);
+      continue;
+    }
     stamp++;
     found.length = 0;
     for (let cy = y0; cy <= y1; cy++)
