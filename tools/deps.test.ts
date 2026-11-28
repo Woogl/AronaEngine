@@ -1,7 +1,8 @@
 // 의존 방향 검사 테스트: 저장소가 규칙을 지키고, 규칙 위반을 잡는다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkDeps, importsOf, violation } from "./deps.ts";
+import { codeOnly } from "./lint.ts";
+import { BYPASS, checkDeps, importsOf, violation } from "./deps.ts";
 
 test("저장소가 의존 방향 규칙을 지킨다", () => {
   assert.deepEqual(checkDeps(), []);
@@ -31,4 +32,12 @@ test("규칙 위반을 잡는다", () => {
   assert.equal(violation("games/a/main.ts", "../../src/engine/browser.ts"), undefined);
   assert.match(violation("games/a/bots.ts", "../../tools/sim.ts") ?? "", /엔진\(src\/engine\) 외에/);
   assert.equal(violation("tools/sim.ts", "../src/engine/world.ts"), undefined);
+});
+
+test("엔진 우회 호출을 잡는다 (주석·문자열·속성 이름은 무시)", () => {
+  const hit = (src: string) => BYPASS.exec(codeOnly(src))?.[1];
+  for (const s of ["Math.random()", "Date.now()", "new Date()", "performance.now()", "setTimeout(f, 1)", "setInterval(f)", "queueMicrotask(f)", "crypto.getRandomValues(a)", "globalThis.x", "process.env.X", "Math\n  .random()", "Math[k]()", "const { random } = Math;"])
+    assert.ok(hit(s), s);
+  assert.equal(hit('// Math.random\nconst s = "setTimeout"; o.performance = 1; const Dates = 2; ctx.rng.next(); Math.floor(1);'), undefined);
+  assert.equal(hit("const o = { performance: 1, process: 2 }; type T = { Date?: number };"), undefined);
 });

@@ -2,30 +2,33 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runHeadless } from "../../src/engine/headless.ts";
-import { gameContract } from "../../src/engine/contract.ts";
+import { baseline, gameContract } from "../../src/engine/contract.ts";
 import { has } from "../../src/engine/components.ts";
 import { entities } from "../../src/engine/ecs.ts";
 import * as game from "./index.ts";
 
 const { bots, def, systems } = game;
 
-const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
+const B = baseline("dodge"); // 기준치는 baseline.json (바꾸면 CI 가 사람 확인을 요구)
+const SEEDS = B.seeds("seeds");
+const IDLE_MAX_TICKS = 60 * B.num("idleLosesWithinSeconds");
+const MIN_WIN_RATE = B.num("greedyMinWinRate");
 const MAX = 60 * 180; // 3분
 
 gameContract(game, { bot: "greedy" });
 
-test("밸런스: 가만히 있으면 50초 안에 진다", () => {
+test(`밸런스: 가만히 있으면 ${IDLE_MAX_TICKS / 60}초 안에 진다`, () => {
   for (const seed of SEEDS) {
     const r = runHeadless(def, systems, { seed, maxTicks: MAX, policy: bots.idle });
     assert.equal(r.status, "lost", `seed ${seed}`);
     assert.equal(r.final.scene, "gameover");
-    assert.ok(r.ticks < 60 * 50, `seed ${seed}: idle 이 ${r.ticks}틱 생존`);
+    assert.ok(r.ticks < IDLE_MAX_TICKS, `seed ${seed}: idle 이 ${r.ticks}틱 생존`);
   }
 });
 
-test("밸런스: 숙련 봇은 대부분 이긴다 (75% 이상)", () => {
+test(`밸런스: 숙련 봇은 대부분 이긴다 (${MIN_WIN_RATE * 100}% 이상)`, () => {
   const wins = SEEDS.filter((seed) => runHeadless(def, systems, { seed, maxTicks: MAX, policy: bots.greedy }).status === "won");
-  assert.ok(wins.length / SEEDS.length >= 0.75, `승률 ${wins.length}/${SEEDS.length}`);
+  assert.ok(wins.length / SEEDS.length >= MIN_WIN_RATE, `승률 ${wins.length}/${SEEDS.length}`);
 });
 
 test("무적 시간: 맞은 직후 90틱 동안은 다시 맞지 않는다", () => {

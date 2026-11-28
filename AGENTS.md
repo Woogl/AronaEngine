@@ -6,11 +6,14 @@
 
 ## 핵심 원칙
 1. **게임 정의는 `games/<id>/game.json` + 항목 폴더(`prefabs/` 등)가 단일 진실 원천(SSOT)이다** (조립 결과 `game.gen.json` 은 생성물). 수치·프리팹·시스템 순서·HUD는 전부 여기. TS 코드에 매직 넘버를 두지 않는다.
-2. **시뮬레이션은 결정론적이다.** `Math.random`, `Date`, `performance` 금지 (테스트가 막는다). 난수는 `ctx.rng`, 시간은 `ctx.dt`/`state.tick`.
+2. **시뮬레이션은 결정론적이다.** sim 층·게임 코드에서 `Math.random`, `Date`, `performance`, `setTimeout`/`setInterval`, DOM 금지 (`npm run deps` 가 막는다). 난수는 `ctx.rng`, 시간은 `ctx.dt`/`state.tick`.
 3. **상태(State)는 JSON 직렬화 가능해야 한다.** 함수·클래스 인스턴스·Map/Set 금지. 엔티티는 `state.ecs` (아키타입 테이블 + 열 배열), 전역 값은 `state.vars`.
 4. **빌트인 시스템으로 먼저 표현하고**, 불가능할 때만 `games/<id>/systems.ts` 에 게임 전용 시스템을 추가한다. 여러 게임에 쓸 만하면 `src/engine/systems.ts` 로 올리고 `npm run schema` 로 카탈로그를 다시 만든다.
 5. **시뮬레이션과 렌더링을 분리한다.** 렌더러는 State 를 읽기만 하고, 시뮬레이션 코드는 Canvas/DOM 을 모른다. 지금은 2D(Canvas2D)만 지원하지만 나중에 3D 렌더러를 같은 코어 위에 추가할 예정이다.
 6. **"재밌다/밸런스 맞다"는 봇 수치로 말한다.** 밸런스 변경 시 `npm run sim` 결과(승률·생존시간)를 전후로 보고한다.
+7. **한 가지 일에는 한 가지 방법.** 엔진 공개 API 는 기본 동작(생성·삭제, 이벤트, 타이머, 입력 읽기 등)마다 길이 하나다. 별칭·편의 함수·같은 일을 하는 두 번째 API 를 만들지 않는다. 1.0 전에는 새 방식이 옛 방식을 대신하면 **같은 PR 에서 모든 사용처를 옮기고 옛 방식을 지운다** (호환 코드 없음). 게임 고유 로직은 자유다.
+   - **기존 방식이 틀렸거나 확장을 막을 때:** 억지로 끼워 맞추지도, 나란히 새 길을 내지도 않는다. 막히는 구체적 사례와 함께 대체안을 이슈로 제안하고, 승인되면 대체 PR 이 사용처를 모두 옮기고 옛 방식을 지운다.
+8. **검증을 약화해서 통과시키지 않는다.** 테스트 기준치(봇 승률·시드·한계값)는 `baseline.json` 에 두고 테스트는 `baseline(id)`(`contract.ts`)로 읽는다. 기존 값을 바꾸거나 지우거나 검증을 정하는 파일(`tools/baseline.ts` 의 `GUARDED`: ci.yml·contract.ts·lint.ts·deps.ts·package.json)을 고치면 CI 가 PR 의 `baseline-change` 라벨을 요구한다 (새 게임 값 추가는 그냥 통과). **라벨은 사람만 붙인다** (AI 는 붙이지도 떼지도 않는다. 강제 장치가 아닌 약속이며, 테스트 파일의 단언 변경과 함께 리뷰어와 사람의 머지 승인이 최종 방어선이다). 억제 주석(`@ts-…`, `eslint-disable`, `biome-ignore` 등)과 테스트 건너뛰기(`test.skip/only/todo`, `{ skip }`, `t.skip()`)는 `npm run lint` 가 막는다. 실패하면 코드를 고친다.
 
 ## 코드 구조 규칙
 - **어디를 볼지 모르면 먼저 `npm run map`.** src·tools 의 새 파일은 첫 줄에 `// 하는 일` 한 줄 주석을 쓴다 (없으면 CI 실패). 400줄을 넘으면 경고: 역할별로 쪼갠다.
@@ -35,7 +38,8 @@ npm run smoke -- <game>                           # 실제 브라우저에서 �
 npm run thumbs             # 게임 썸네일 dist/thumbs/<id>.png (봇 플레이를 브라우저에서 재생, 해시 일치 확인)
 npm run layout             # games/<id>/ 폴더 구조 검사
 npm run docs:size          # 에이전트 문서 크기 예산 검사
-npm run lint               # any 금지
+npm run lint               # any·억제 주석·테스트 건너뛰기 금지
+npm run baseline -- --base origin/main            # 검증 기준(baseline.json·가드) 변경 확인 (CI 는 PR 마다)
 npm run deps               # 의존 방향 (sim 은 browser 를 모름, 게임은 엔진 공개 API 만)
 npm run map                # 코드 지도: 파일마다 하는 일 한 줄 (--check: 첫 줄 주석 검사, 큰 파일 경고)
 npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사만: npm run format:check)
@@ -47,6 +51,7 @@ npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사�
 - PR 은 작게, 한 단계에 하나. CI(`check` 잡)가 통과하고 브랜치가 main 최신을 포함해야 머지할 수 있다 (main 브랜치 보호).
 - 머지 직전에 main 위로 다시 올린다: `git fetch origin && git rebase origin/main` → `npm run check` → `git push --force-with-lease` (자기 작업 브랜치에만).
 - 머지를 요청하기 전에 **작성자와 분리된 리뷰어**(새 서브에이전트, `/code-review` 등 작성자의 추론을 이어받지 않는 리뷰)가 diff 를 리뷰한다. 실제 문제는 고치고, 머지 요청에 리뷰 결과(찾은 것·고친 것·남긴 것)를 요약한다.
+- 리뷰어는 반드시 **검증 약화**를 따로 확인하고 결과를 보고한다 (없으면 "없음"): 테스트·단언의 삭제나 완화, 기준치·시드 수 축소, 검사 건너뛰기, CI 단계·린트 규칙·가드 파일 변경, `continue-on-error`·`|| true` 같은 실패 숨기기. 또 **억지 끼워 맞추기**(기존 API 를 돌아가는 어색한 우회, 같은 일을 하는 두 번째 길)도 찾은 것으로 보고한다.
 - 머지는 사람이 승인한 뒤에만 한다.
 
 ## 동시 작업 (여러 AI·사람이 한 저장소에서)
@@ -131,4 +136,4 @@ main 에 머지되면 `.github/workflows/pages.yml` 이 모든 게임을 GitHub 
 - 파라미터: `num() str() bool() scalar() oneOf([...]) arr(p) pair(p) either(a, b) obj({...}) opt(p, 기본값?)`. 다른 정의의 이름은 `ref("tag"|"prefab"|"scene"|"action"|"picture"|"var"|"event")` (없는 이름이면 실행 전에 거부), 시스템이 내는 이벤트는 `emits()`.
 - 게임 규칙의 조건·계산은 TypeScript 시스템으로 쓴다. game.json 의 Op 는 짧은 연결(삭제·변수 더하기·필드 쓰기·생성·씬 전환)만 맡고, 조건문·수식 언어는 두지 않는다 (2026-11-28 결정).
 - 클래스 상속(`class X extends Y`) 금지 (`npm run lint`): 컴포넌트는 순수 데이터, 시스템은 함수. 데이터 기본값 공유는 프리팹 `extends` (최대 2단계, 덤프의 `prefabs` 에 풀린 최종 값).
-- `any` 금지 (`npm run lint`, CI). `@ts-ignore`/`@ts-nocheck` 도 금지. 모르는 값은 `unknown` 으로 받고 좁힌다.
+- `any` 금지 (`npm run lint`, CI). 억제 주석(`@ts-…`·`eslint-disable` 등)도 금지. 모르는 값은 `unknown` 으로 받고 좁힌다.
