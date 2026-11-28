@@ -9,7 +9,7 @@ import * as jump from "../../modules/jump/index.ts";
 import * as spawner from "../../modules/spawner/index.ts";
 import * as shoot from "../../modules/shoot/index.ts";
 import * as stomp from "../../modules/stomp/index.ts";
-import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
+import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V } from "./components.gen.ts";
 
 /** 보스 단계: tag 엔티티의 health.hp 가 phase3Hp 이하면 "phase3", phase2Hp 이하면 "phase2", 아니면 "phase1". 단계별 탄막은 shoot 의 modes */
@@ -23,11 +23,6 @@ const bossPhase = system(
     }
   },
 );
-
-/** 이번 틱의 type 이벤트마다 f (a, b) */
-function each(ctx: Ctx, type: string, f: (a: number | undefined, b: number | undefined) => void) {
-  for (const ev of ctx.state.events) if (ev.type === type) f(ev.a, ev.b);
-}
 
 /**
  * 규칙. strike(a=탄, b=적): 탄 삭제·피해 1 / stomp(b=적): 피해 stompDamage. 피해는 health.hp 를 줄이고 잠깐 깜빡이며, 보스면 bossDmg 도 쌓는다.
@@ -74,53 +69,52 @@ const rules = system(
       if (boss) v[V.bossDmg] += dealt;
       if (hp[l.row] > 0) return void ctx.setField(id, F.blink.ticks, p.hitBlink);
       const c = core(l.t);
-      const pos = { x: c.x[l.row], y: c.y[l.row] };
       // 플레이어 반대쪽으로 넘어간다 (잔해는 플레이어를 바라본다)
       const pl = ctx.rows(C.player)[0];
-      const away = pl && core(pl.t).x[pl.row] > pos.x ? -1 : 1;
+      const away = pl && core(pl.t).x[pl.row] > c.x[l.row] ? -1 : 1;
       v[V.score] += boss ? p.bossScore : p.killScore;
       if (boss) {
         // 보스: 잔해가 연쇄 폭발하다가 bossdown 에 승리. 화면의 적 탄은 지운다
         ctx.emit(p.killEvent, id);
-        ctx.spawn(p.bossWreck, { pos, facing: c.facing[l.row] || -1 });
+        ctx.spawn(p.bossWreck, { at: id, facing: c.facing[l.row] || -1 });
         for (const t of ctx.tables(C.bullet)) for (const b of t.ids) ctx.destroy(b);
       } else if (l.t.components.includes(C.walker)) {
         // 볼트봇: 총에 맞아 뒤로 튕기며 쓰러진다 (폭발 없음)
         ctx.emit(p.downEvent, id);
-        ctx.spawn(p.corpse, { pos, facing: -away, vel: { x: away * p.knockback, y: -p.knockback * 1.6 } });
+        ctx.spawn(p.corpse, { at: id, facing: -away, vel: { x: away * p.knockback, y: -p.knockback * 1.6 } });
       } else {
         // 포탑: 폭발하며 고철을 흩뿌리고 잔해가 남는다
         ctx.emit(p.killEvent, id);
-        ctx.spawn(p.boom, { pos });
-        ctx.spawn(p.turretWreck, { pos });
+        ctx.spawn(p.boom, { at: id });
+        ctx.spawn(p.turretWreck, { at: id });
         for (let i = 0; i < p.scrapCount; i++)
-          ctx.spawn(p.scrap[i % p.scrap.length], { pos, vel: { x: ctx.rng.range(-p.scrapSpeed, p.scrapSpeed), y: -ctx.rng.range(p.scrapSpeed, p.scrapSpeed * 2) } });
+          ctx.spawn(p.scrap[i % p.scrap.length], { at: id, vel: { x: ctx.rng.range(-p.scrapSpeed, p.scrapSpeed), y: -ctx.rng.range(p.scrapSpeed, p.scrapSpeed * 2) } });
       }
       ctx.destroy(id);
     };
-    each(ctx, E.strike, (a, b) => {
-      if (a === undefined || !ctx.alive(a)) return; // 한 발은 한 번만 맞는다
+    for (const { a, b } of ctx.events(E.strike)) {
+      if (a === undefined || !ctx.alive(a)) continue; // 한 발은 한 번만 맞는다
       ctx.destroy(a);
       damage(b, 1);
-    });
-    each(ctx, E.stomp, (_a, b) => damage(b, p.stompDamage));
-    each(ctx, E.hurt, (_a, b) => {
+    }
+    for (const { b } of ctx.events(E.stomp)) damage(b, p.stompDamage);
+    for (const { b } of ctx.events(E.hurt)) {
       v[V.lives] -= 1;
       const lb = b === undefined ? undefined : ctx.locate(b);
       if (b !== undefined && lb && lb.t.components.includes(C.bullet)) ctx.destroy(b);
-    });
-    each(ctx, E.powerup, (a, b) => {
-      if (b === undefined || !ctx.alive(b)) return;
+    }
+    for (const { a, b } of ctx.events(E.powerup)) {
+      if (b === undefined || !ctx.alive(b)) continue;
       ctx.destroy(b);
       const l = a === undefined ? undefined : ctx.locate(a);
       const power = l && numCol(l.t, F.gun.power);
       if (l && power) power[l.row] = p.heavyTicks;
-    });
-    each(ctx, E.heal, (_a, b) => {
-      if (b === undefined || !ctx.alive(b)) return;
+    }
+    for (const { b } of ctx.events(E.heal)) {
+      if (b === undefined || !ctx.alive(b)) continue;
       ctx.destroy(b);
       v[V.lives] = Math.min(p.maxLives, v[V.lives] + 1);
-    });
+    }
     // 보스 잔해: chainEvery 틱마다 몸 위 무작위 자리에서 폭발, 다 타면(bossdown) 승리
     for (const { t, row } of ctx.rows(C.bosswreck)) {
       if (ctx.state.tick % p.chainEvery !== 0) continue;
@@ -128,7 +122,7 @@ const rules = system(
       ctx.spawn(p.bossBoom, { pos: { x: c.x[row] + ctx.rng.range(-c.w[row] / 2, c.w[row] / 2), y: c.y[row] + ctx.rng.range(-c.h[row] / 2, c.h[row] / 2) } });
       ctx.emit(p.chainEvent, t.ids[row]);
     }
-    if (ctx.state.events.some((e) => e.type === E.bossdown)) ctx.state.status = "won";
+    if (ctx.events(E.bossdown).length) ctx.state.status = "won";
     // 쓰러진 잔해는 땅에 닿으면 멈추고 (미끄러지지 않게), 사라지기 fadeTicks 전부터 깜빡인다
     for (const t of ctx.tables(C.wreck)) {
       const c = core(t);

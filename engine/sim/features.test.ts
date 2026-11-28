@@ -184,6 +184,51 @@ test("검증: 한 엔티티를 move 와 moveAndCollide 가 둘 다 움직이면 
   assert.match(validateDef(d, systems).join("\n"), /systems\[1\]: 프리팹 hero 를 move 와 moveAndCollide 가 둘 다 움직인다/);
 });
 
+test("clampToWorld: sides 만 가두고, bounce 면 안쪽으로 튕기며 event", () => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.prefabs.hero.size = { x: 10, y: 10 };
+  d.initial = [{ prefab: "hero", pos: { x: 2, y: 2 } }, { prefab: "hero", pos: { x: 50, y: 99 } }];
+  d.systems = [{ use: "clampToWorld", with: { tag: "hero", sides: ["left", "right", "top"], bounce: true, event: "wall" } }];
+  assert.deepEqual(validateDef(d, systems), []);
+  const s0 = createState(d, 1);
+  for (const t of s0.ecs.tables) for (let r = 0; r < t.ids.length; r++) [core(t).vx[r], core(t).vy[r]] = [-30, -40];
+  const s = step(d, systems, s0, []);
+  const [a, b] = entities(s);
+  assert.deepEqual([a.pos, a.vel], [{ x: 5, y: 5 }, { x: 30, y: 40 }]);
+  assert.deepEqual([b.pos, b.vel], [{ x: 50, y: 99 }, { x: -30, y: -40 }], "아래쪽은 열려 있다");
+  assert.deepEqual(s.events.filter((e) => e.type === "wall").map((e) => e.a), [a.id]);
+});
+
+test("ctx.events: 고른 종류만 난 순서대로, spawn at: 그 엔티티 자리·방향에", () => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.prefabs.hero.facing = -1;
+  d.prefabs.puff = { components: {} };
+  d.initial = [{ prefab: "hero", pos: { x: 30, y: 40 } }];
+  let seen: string[] = [];
+  const sys = {
+    ...systems,
+    fire: system({}, "테스트", (ctx) => ["b", "a", "c", "b"].forEach((t) => ctx.emit(t))),
+    read: system({}, "테스트", (ctx) => {
+      seen = ctx.events("b", "c").map((e) => e.type);
+      for (const { t, row } of ctx.rows("hero")) {
+        ctx.spawn("puff", { at: t.ids[row] });
+        ctx.spawn("puff", { at: t.ids[row], pos: { y: 0 }, facing: 1 });
+      }
+    }),
+  };
+  d.systems = [{ use: "fire" }, { use: "read" }];
+  const s = step(d, sys, createState(d, 1), []);
+  assert.deepEqual(seen, ["b", "c", "b"]);
+  const puffs = entities(s).filter((e) => e.prefab === "puff");
+  assert.deepEqual(puffs.map((e) => [e.pos, e.facing]), [[{ x: 30, y: 40 }, -1], [{ x: 30, y: 0 }, 1]]);
+  const late = { ...sys, read: system({}, "테스트", (ctx) => ctx.rows("hero").forEach(({ t, row }) => (ctx.destroy(t.ids[row]), ctx.spawn("puff", { at: t.ids[row] })))) };
+  assert.throws(() => step(d, late, createState(d, 1), []), /at 엔티티 .* 가 없다/, "지운 뒤 at 은 조용히 엉뚱한 자리에 만들지 않는다");
+});
+
 test("despawnOutside bounds: view 면 카메라 화면(목표 위치) 밖에서 지운다", () => {
   const d = base();
   delete d.scenes;

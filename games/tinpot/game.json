@@ -108,7 +108,6 @@
     "medkit": {},
     "health": {"hp":1},
     "gun": {"power":0},
-    "life": {"ticks":0},
     "wreck": {},
     "bosswreck": {},
     "fuse": {"ticks":0}

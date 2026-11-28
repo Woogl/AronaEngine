@@ -279,6 +279,8 @@ export interface Rng {
 
 /** spawn 때 프리팹 값을 덮어쓸 수 있는 것 */
 export interface SpawnOverrides {
+  /** 이 엔티티 자리(pos·facing)에 만든다 (지우기 전에 부른다). 함께 준 pos·facing 이 이긴다 */
+  at?: number;
   pos?: Partial<Vec>;
   vel?: Partial<Vec>;
   facing?: number;
@@ -297,6 +299,8 @@ export interface Ctx {
   /** 삭제. 바로 get/alive 에서 사라지고, 테이블에서는 이 시스템이 끝난 뒤 빠진다 */
   destroy(id: number): void;
   emit(type: string, a?: number, b?: number): void;
+  /** 이번 틱에 지금까지 난 이벤트 중 이 종류들(여럿이면 난 순서대로). 시스템은 이벤트를 이것으로만 읽는다 */
+  events(...types: string[]): GameEvent[];
   /** 이 컴포넌트들을 모두 가진 테이블들 (배열 인자는 "그중 하나라도", tags() 파라미터를 그대로 넘긴다). 시스템은 열(core(t).x, numCol(t, "health.hp"))을 행 번호로 순회한다.
    *  테이블 안은 번호 순, 테이블끼리는 아키타입 생성 순. 같은 시스템에서 destroy 한 행도 아직 들어 있다 (ctx.alive 로 확인) */
   tables(...components: (string | readonly string[])[]): SystemTable[];
