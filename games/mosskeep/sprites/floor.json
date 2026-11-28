@@ -1,22 +1,16 @@
 {
   "$schema": "../../../schema/parts/sprites.schema.json",
-  "palette": {"a":"#3b4a45","b":"#46584f","c":"#33403c","m":"#5f8f4e","n":"#7fb069"},
-  "pixels": [
-    "aaaaaaacaaaaaaaa",
-    "abbbbbacabbbbbba",
-    "abbbbbacabbbbbba",
-    "abbbmbacabbbbbba",
-    "abbbbbacabbnbbba",
-    "aaaaaaacaaaaaaaa",
-    "cccccccccccccccc",
-    "aaacaaaaaaaacaaa",
-    "bbacabbbbbbacabb",
-    "bbacabbbbbbacabb",
-    "bbacabbmbbbacabb",
-    "bbacabbbbbbacabb",
-    "aaacaaaaaaaacaaa",
-    "cccccccccccccccc",
-    "aaaaaaacaaaaaaaa",
-    "abbbbbacabbbbbba"
+  "size": {"x":48,"y":48},
+  "shapes": [
+    {"poly":[0,0,48,0,48,48,0,48],"color":"#22352e"},
+    {"poly":[4.87,6.92,20.67,4.53,24.65,15.56,19.19,21.9,6.65,21.64,3.3,12.24],"color":"#263a32","color2":"#24372f"},
+    {
+      "poly": [26.45,26.64,41.38,23.47,45.5,35.65,38.52,43.6,25.5,42.22,24.29,32.41],
+      "color": "#253930",
+      "color2": "#23362e"
+    },
+    {"poly":[8.83,31.84,14.93,31.14,16.01,35.61,9.69,37.84],"color":"#284035"},
+    {"circle":[36,11,2.2],"color":"#4c7a44"},
+    {"circle":[39.5,13,1.4],"color":"#5f8f4e"}
   ]
 }
