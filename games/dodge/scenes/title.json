@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "initial": [{"prefab":"ship_demo","pos":{"x":240,"y":420}}],
-  "systems": [{"use":"gotoOnAction","with":{"action":"start","scene":"play"}}],
+  "systems": [{"use":"sceneChange","with":{"action":"start","scene":"play"}}],
   "bgm": "title",
   "hud": [
     {"text":"DODGE","x":240,"y":230,"align":"center","size":64,"color":"#ffd166"},

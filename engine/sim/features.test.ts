@@ -73,9 +73,9 @@ const base = (): GameDef => ({
   ],
   startScene: "menu",
   scenes: {
-    menu: { initial: [], systems: [{ use: "gotoOnAction", with: { action: "start", scene: "play", minTicks: 2 } }] },
+    menu: { initial: [], systems: [{ use: "sceneChange", with: { action: "start", scene: "play", afterTicks: 2 } }] },
     play: { vars: { score: 0 }, onWin: "end" },
-    end: { initial: [], systems: [{ use: "gotoAfter", with: { ticks: 3, scene: "menu" } }] },
+    end: { initial: [], systems: [{ use: "sceneChange", with: { afterTicks: 3, scene: "menu" } }] },
   },
 });
 
@@ -111,7 +111,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
     { use: "animate", with: { tag: "hero", idle: "nope" } }, // 없는 스프라이트
     { use: "winAt", with: { var: "scor", gte: 1 } },
     { use: "mark", with: { event: "boom", field: "hero.x" } },
-    { use: "gotoOnAction", with: { action: ["start", "jmp"], scene: "play" } },
+    { use: "sceneChange", with: { action: ["start", "jmp"], scene: "play" } },
     { use: "followParent", with: { orphan: "c" } },
   ];
   const errs = validateDef(d, systems).join("\n");
@@ -265,7 +265,7 @@ test("씬: 메뉴 → 플레이 → (승리) 엔딩 → 메뉴", () => {
   let s = createState(d, 1);
   assert.equal(s.scene, "menu");
   assert.equal(entities(s).length, 0);
-  s = step(d, systems, s, ["start"]); // minTicks 전이라 무시
+  s = step(d, systems, s, ["start"]); // afterTicks 전이라 무시
   assert.equal(s.scene, "menu");
   s = step(d, systems, s, []);
   s = step(d, systems, s, ["start"]);

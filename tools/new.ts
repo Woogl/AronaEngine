@@ -43,7 +43,7 @@ function templateFiles(id: string, title: string): Record<string, string> {
     "scenes/title.json": json({
       $schema: part("scenes"),
       initial: [],
-      systems: [{ use: "gotoOnAction", with: { action: "start", scene: "play" } }],
+      systems: [{ use: "sceneChange", with: { action: "start", scene: "play" } }],
       hud: [
         { text: title, x: 480, y: 230, align: "center", size: 56 },
         { text: "(빈 템플릿: 그림·소리·규칙을 바꾼다)", x: 480, y: 280, align: "center", size: 18, color: "#ff00ff" },
