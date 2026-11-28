@@ -23,7 +23,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   // 기본 데이터: 게임 목록·링크 미리보기에 쓰인다 (thumbnail 은 선택이고 검사는 봇이 필요해 gameContract 에서)
   need(typeof def.title === "string" && def.title.trim(), "title: 비어 있지 않은 문자열 필요");
   need(typeof def.description === "string" && def.description.trim(), "description: 비어 있지 않은 문자열 필요");
-   const prefabs = new Set(Object.keys(def.prefabs ?? {}));
+  const prefabs = new Set(Object.keys(def.prefabs ?? {}));
   const sprites = new Set(Object.keys(def.sprites ?? {}));
   const anims = new Set(Object.keys(def.animations ?? {}));
   const scenes = new Set(Object.keys(def.scenes ?? {}));

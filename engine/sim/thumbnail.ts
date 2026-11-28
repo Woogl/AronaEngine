@@ -11,6 +11,9 @@ export interface ThumbnailPlan {
   hash: string; // 그 프레임의 상태 해시 (브라우저 재생과 비교)
 }
 
+/** 브라우저 결정론 확인용 재생: 봇이 seed 로 플레이한 입력과 끝 해시 */
+export type ReplayPlan = Required<ThumbnailPlan>;
+
 /** 브라우저 결정론 확인에 봇마다 돌리는 최대 시간(초). 판이 먼저 끝나면 거기까지 */
 export const REPLAY_SECONDS = 40;
 
@@ -59,7 +62,7 @@ export function thumbnailPlan(def: GameDef, systems: SystemRegistry, bots: Recor
 }
 
 /** 브라우저 결정론 확인 계획: bots.ts 의 봇마다 시드 1 로 REPLAY_SECONDS 초(판이 끝나면 거기까지) 플레이한 입력과 끝 해시 */
-export function replayPlans(def: GameDef, systems: SystemRegistry, bots: Record<string, Policy>): Required<ThumbnailPlan>[] {
+export function replayPlans(def: GameDef, systems: SystemRegistry, bots: Record<string, Policy>): ReplayPlan[] {
   const seed = 1;
   return Object.entries(bots).map(([bot, policy]) => {
     const r = runHeadless(def, systems, { seed, maxTicks: Math.round(REPLAY_SECONDS * def.tickRate), policy });
