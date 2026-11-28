@@ -3,6 +3,7 @@ import { componentFields, makeComponent, splitField } from "./components.ts";
 import { cloneState, compact, core, fieldCol, insertRow, numCol, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
 import { withDefaults } from "./params.ts";
 import { DEFAULT_SIZE, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
+import { followCamera } from "./camera.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
 import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vec } from "./types.ts";
@@ -34,6 +35,7 @@ export function createState(def: GameDef, seed: number, saved: Record<string, nu
     tick: 0,
     scene: def.startScene ?? "",
     sceneTick: 0,
+    camera: { x: 0, y: 0 },
     seed,
     rng: seed | 0,
     nextId: 1,
@@ -60,6 +62,7 @@ function enterScene(def: GameDef, state: State, scene: string) {
       pushRow(tableFor(state.ecs, d, Object.keys(r.components)), d, id, r);
       return id;
     });
+  followCamera(d, state, true); // 새 씬은 따라갈 대상에 바로 맞춘다
 }
 
 /** 행과 그 자식들(프리팹 children, 재귀)을 add 로 넣는다. 부모가 먼저라 부모 번호가 더 작다.
@@ -108,7 +111,7 @@ function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowIni
   };
 }
 
-/** 입력 토큰 "@x,y" = 포인터 월드 좌표. 나머지는 액션 이름 */
+/** 입력 토큰 "@x,y" = 포인터 화면 좌표 (step 이 카메라를 더해 월드 좌표로). 나머지는 액션 이름 */
 export function parseInput(input: Iterable<string>): { actions: Set<string>; pointer?: Vec } {
   const actions = new Set<string>();
   let pointer: Vec | undefined;
@@ -216,7 +219,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     def,
     game: state,
     input: actions,
-    pointer: baseDef.pointer ? pointer : undefined,
+    pointer: baseDef.pointer && pointer ? { x: pointer.x + state.camera.x, y: pointer.y + state.camera.y } : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라)
     rng: createRng(state),
     dt: 1 / def.tickRate,
     spawn: (prefab, o) =>
@@ -276,6 +279,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     if (ticks) for (let r = 0; r < ticks.length; r++) ticks[r] += 1;
   }
   store.tables = store.tables.filter((t) => t.ids.length > 0); // 빈 아키타입은 버린다 (해시·덤프를 작게)
+  followCamera(def, state); // 화면이 이번 틱 결과를 따라간다 (다음 틱의 화면 밖 판정·포인터가 이 값을 쓴다)
   const sc = baseDef.scenes?.[state.scene];
   const status = state.status as Status; // 시스템이 바꿨을 수 있음
   if (status === "won" && sc?.onWin) next ??= sc.onWin;
