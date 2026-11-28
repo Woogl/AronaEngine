@@ -4,9 +4,10 @@
   "initial": [],
   "widgets": [
     {"panel":{"w":960,"h":528,"color":"#0b100eaa"},"x":480,"y":264},
-    {"panel":{"w":420,"h":330},"x":480,"y":270},
-    {"menu":[{"text":"{@langName}","emit":"lang"},{"text":"{@sound}","emit":"volume"}],"x":480,"y":220},
-    {"button":{"text":"{@back}","pop":true},"x":480,"y":392}
+    {"panel":{"w":420,"h":410},"x":480,"y":272},
+    {"menu":[{"text":"{@langName}","emit":"lang"},{"text":"{@sound}","emit":"volume"}],"x":480,"y":184},
+    {"button":{"text":"{@keys}","emit":"keys"},"x":480,"y":336},
+    {"button":{"text":"{@back}","pop":true},"x":480,"y":426}
   ],
   "systems": [
     {"use":"scenePop","with":{"action":"menu"}},
@@ -14,7 +15,7 @@
     {"use":"settings","with":{"lang":"lang","volume":"volume","volumeStep":20}}
   ],
   "hud": [
-    {"text":"{@settings}","x":480,"y":160,"align":"center","size":36,"color":"#a7d98b"},
-    {"bar":{"value":"volume","max":"volumeMax","w":300,"h":10,"back":"#2f3c38"},"x":330,"y":322,"color":"#a7d98b"}
+    {"text":"{@settings}","x":480,"y":124,"align":"center","size":36,"color":"#a7d98b"},
+    {"bar":{"value":"volume","max":"volumeMax","w":300,"h":10,"back":"#2f3c38"},"x":330,"y":286,"color":"#a7d98b"}
   ]
 }
