@@ -3,13 +3,12 @@
 // 저장소는 아키타입 테이블 + 열 배열(ecs.ts). 시스템은 ctx.tables(컴포넌트) 의 열을 행 번호로 순회한다:
 //   for (const t of ctx.tables("player")) { const c = core(t); for (let r = 0; r < t.ids.length; r++) c.x[r] += c.vx[r] * ctx.dt; }
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
-import { cond, evalCond, evalExpr, expr, EXPR_DOCS, type Cond, type Expr } from "./expr.ts";
-import { arr, bool, either, emits, lazy, num, obj, oneOf, opt, pair, ref, scalar, system, systemDoc, variant, variantDocs, type Param, type Shape } from "./params.ts";
+import { arr, bool, either, emits, num, oneOf, opt, pair, ref, scalar, str, system, systemDoc, variant, variantDocs, type Infer } from "./params.ts";
 import { BUILTIN_COMPONENTS } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { overlappingTiles, solidAt, tileAt } from "./tilemap.ts";
-import type { Ctx, Scalar, Status, SystemRegistry } from "./types.ts";
+import type { Ctx, SystemRegistry } from "./types.ts";
 
 /** 두 행이 겹치는가. 원끼리는 정확히, 그 외에는 중심 기준 AABB 로 근사 */
 function overlaps(a: CoreCols, i: number, b: CoreCols, j: number) {
@@ -21,61 +20,40 @@ function overlaps(a: CoreCols, i: number, b: CoreCols, j: number) {
 }
 
 const target = oneOf(["a", "b"] as const);
-const vecExpr = obj({ x: opt(expr()), y: opt(expr()) });
-
-/** Op: onEvent / everyTicks 의 do 에 들어가는 명령. a/b 는 이벤트의 두 엔티티. 값 자리에는 수식(Expr)을 쓸 수 있다 */
-export type Op =
-  | { op: "destroy"; target: "a" | "b" }
-  | { op: "addVar"; var: string; value: Expr }
-  | { op: "setVar"; var: string; value: Expr }
-  | { op: "max"; var: string; from: string }
-  | { op: "setStatus"; value: Status }
-  | { op: "spawn"; prefab: string; at?: "a" | "b"; pos?: { x?: Expr; y?: Expr }; vel?: { x?: Expr; y?: Expr } }
-  | { op: "goto"; scene: string }
-  | { op: "restart" }
-  | { op: "setField"; target: "a" | "b"; field: string; value: Scalar | Expr }
-  | { op: "if"; cond: Cond; then: Op[]; else?: Op[] };
-
-const ops: Param<Op[]> = arr(lazy(() => opParam, "Op"));
-export const opParam: Param<Op> & { cases: Record<string, Shape> } = variant("Op", "op", {
+/** onEvent / everyTicks 의 do 에 들어가는 명령. a/b 는 이벤트의 두 엔티티 */
+export const opParam = variant("Op", "op", {
   destroy: { target },
-  addVar: { var: ref("var"), value: expr() },
-  setVar: { var: ref("var"), value: expr() },
+  addVar: { var: ref("var"), value: num() },
+  setVar: { var: ref("var"), value: num() },
   max: { var: ref("var"), from: ref("var") },
   setStatus: { value: oneOf(["playing", "won", "lost"] as const) },
-  spawn: { prefab: ref("prefab"), at: opt(target), pos: opt(vecExpr), vel: opt(vecExpr) },
+  spawn: { prefab: ref("prefab"), at: opt(target) },
   goto: { scene: ref("scene") },
   restart: {},
-  setField: { target, field: ref("field"), value: either(scalar(), expr()) },
-  if: { cond: cond(), then: ops, else: opt(ops) },
+  setField: { target, field: ref("field"), value: scalar() },
 });
-
-/** 무한/NaN 은 0 (State 를 JSON 으로 저장·해시할 수 있게) */
-const fin = (v: number) => (Number.isFinite(v) ? v : 0);
+type Op = Infer<typeof opParam>;
+const ops = arr(opParam);
 
 function runOps(ctx: Ctx, ops: Op[], a?: number, b?: number) {
-  const ev = (e: Expr) => evalExpr(ctx, e, a, b);
   for (const o of ops) {
     if (o.op === "destroy") {
       const id = o.target === "a" ? a : b;
       if (id !== undefined) ctx.destroy(id);
-    } else if (o.op === "addVar") ctx.state.vars[o.var] = fin((ctx.state.vars[o.var] ?? 0) + ev(o.value));
+    } else if (o.op === "addVar") ctx.state.vars[o.var] = (ctx.state.vars[o.var] ?? 0) + o.value;
     else if (o.op === "setStatus") ctx.state.status = o.value;
     else if (o.op === "spawn") {
       const id = o.at === "a" ? a : o.at === "b" ? b : undefined;
       const src = id !== undefined ? ctx.get(id) : undefined;
-      const pos = { ...src?.pos, ...(o.pos?.x !== undefined ? { x: ev(o.pos.x) } : {}), ...(o.pos?.y !== undefined ? { y: ev(o.pos.y) } : {}) };
-      const vel = { ...(o.vel?.x !== undefined ? { x: ev(o.vel.x) } : {}), ...(o.vel?.y !== undefined ? { y: ev(o.vel.y) } : {}) };
-      ctx.spawn(o.prefab, { pos, ...(o.vel ? { vel } : {}), ...(src ? { facing: src.facing ?? 1 } : {}) });
-    } else if (o.op === "setVar") ctx.state.vars[o.var] = ev(o.value);
+      ctx.spawn(o.prefab, src ? { pos: { ...src.pos }, facing: src.facing ?? 1 } : {});
+    } else if (o.op === "setVar") ctx.state.vars[o.var] = o.value;
     else if (o.op === "max") ctx.state.vars[o.var] = Math.max(ctx.state.vars[o.var] ?? 0, ctx.state.vars[o.from] ?? 0);
     else if (o.op === "goto") ctx.goto(o.scene);
     else if (o.op === "restart") ctx.goto(ctx.state.scene);
     else if (o.op === "setField") {
       const id = o.target === "a" ? a : b;
-      const v = typeof o.value === "object" ? ev(o.value) : o.value;
-      if (id !== undefined) ctx.setField(id, o.field, v); // 컴포넌트가 없으면 기본값으로 붙인다
-    } else if (o.op === "if") runOps(ctx, evalCond(ctx, o.cond, a, b) ? o.then : (o.else ?? []), a, b);
+      if (id !== undefined) ctx.setField(id, o.field, o.value); // 컴포넌트가 없으면 기본값으로 붙인다
+    }
   }
 }
 
@@ -467,9 +445,7 @@ export function systemsMarkdown(): string {
     "",
     ...lines,
     "",
-    `Op (onEvent·everyTicks 의 do, a/b 는 이벤트의 두 엔티티, 값 자리에 Expr): ${OP_DOCS}`,
-    "",
-    EXPR_DOCS,
+    `Op (onEvent·everyTicks 의 do, a/b 는 이벤트의 두 엔티티): ${OP_DOCS}`,
     "",
     `빌트인 컴포넌트 (선언 없이 사용): ${Object.entries(BUILTIN_COMPONENTS).map(([k, c]) => `${k}${JSON.stringify(c.fields)} ${c.doc}`).join(" / ")}`,
     "",

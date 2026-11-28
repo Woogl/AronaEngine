@@ -10,15 +10,12 @@ const PAD_BUTTONS = new Set(
   "A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStickLeft LStickRight LStickUp LStickDown".split(" "),
 );
 
-type LooseOp = { op?: unknown; field?: unknown; value?: unknown; then?: unknown; else?: unknown };
-/** Op 배열을 if 의 then/else 까지 따라가며 방문 */
+type LooseOp = { op?: unknown; field?: unknown; value?: unknown };
+/** Op 배열의 각 Op 를 방문 (모양이 잘못된 항목은 건너뜀. 모양 오류는 시스템 파라미터 검사가 보고) */
 function walkOps(ops: unknown, path: string, f: (op: LooseOp, path: string) => void) {
   if (!Array.isArray(ops)) return;
   ops.forEach((op: LooseOp | null, i) => {
-    if (typeof op !== "object" || op === null) return;
-    f(op, `${path}[${i}]`);
-    walkOps(op.then, `${path}[${i}].then`, f);
-    walkOps(op.else, `${path}[${i}].else`, f);
+    if (typeof op === "object" && op !== null) f(op, `${path}[${i}]`);
   });
 }
 
@@ -222,9 +219,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       walkOps((s.with ?? {}).do, `systems[${n}].with.do`, (op, path) => {
         if (op.op !== "setField" || typeof op.field !== "string") return;
         const t = fieldType(op.field);
-        // 수식(객체)은 숫자를 내므로 숫자 필드에만 쓸 수 있다
-        const vt = typeof op.value === "object" && op.value !== null ? "number" : typeof op.value;
-        if (t) nd(vt === t, `${path}.value: ${op.field} 는 ${t} (실제 ${JSON.stringify(op.value)})`);
+        if (t) nd(typeof op.value === t, `${path}.value: ${op.field} 는 ${t} (실제 ${JSON.stringify(op.value)})`);
       });
       if (s.use === "followPointer") nd(def.pointer, `systems[${n}]: followPointer 는 game.json 에 "pointer": true 필요`);
     });

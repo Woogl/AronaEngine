@@ -65,7 +65,6 @@ games/<id>/
 
 ## game.json 2D 기능 요약
 - 컴포넌트: `components: { "health": { "hp": 3 }, "player": {} }` 로 선언 (값 = 기본값, 그 타입이 필드 타입, `{}` 는 태그). 프리팹은 `"components": { "player": {}, "health": { "hp": 5 } }` 처럼 붙이고 일부 필드만 덮어쓴다. 시스템의 `tag`·`a`·`b` 파라미터는 컴포넌트 이름, 필드는 `"health.hp"` 처럼 쓴다 (`countdown.field`, `skipIf`, Op `setField`). 선언 안 된 컴포넌트·필드, 타입이 틀린 값은 검증기가 거부한다. 빌트인 컴포넌트(선언 불필요)는 `schema/systems.md` 참고. 엔티티 고정 필드: `pos vel size shape color sprite drawSize facing onGround animStart`. 엔티티 고정 필드는 저장소에서 코어 열 `x y vx vy w h shape color sprite dw dh facing onGround animStart prefab` 이다.
-- Op 조건·수식: `{ "op": "if", "cond": { "gt": [{ "var": "score" }, 100] }, "then": [...], "else": [...] }`, 값 자리(`addVar`·`setVar`·`setField`·`spawn` 의 `pos`/`vel`)에 `{ "mul": [{ "cos": 45 }, 200] }` 같은 수식. 문법은 `schema/systems.md` 끝. 반복문·함수는 없다: 그 이상은 `systems.ts` 에 시스템으로. 각도는 도, 삼각함수는 결정론 구현.
 - 프리팹 상속·자식: `"tank": { "extends": "enemy", "components": { "hp": { "v": 9 } } }` 처럼 이어받아 일부만 덮어쓴다 (components 는 필드별로 합침). `"children": [{ "prefab": "gun", "offset": { "x": 8, "y": 0 } }]` 은 부모와 함께 생성되어 빌트인 `parent` 컴포넌트를 받고, `followParent` 시스템(이동·충돌 뒤)이 부모 위치·facing 을 따라가게 하며 부모가 사라지면 함께 지운다.
 - 스키마: 필드 한눈에 보기는 `schema/game.schema.md`(자동 생성 요약). 각 game.json 첫 줄 `"$schema"` 로 에디터 자동완성 (`schema/` 는 생성물, 커밋 안 함). 타입(`types.ts`)을 바꾸면 `src/engine/schema.ts` 도 고치고 `npm run schema`.
 - 입력: `actions` 하나로 키보드와 모바일 터치 패드가 함께 만들어진다 (left/right/up/down 은 방향 패드, 나머지는 버튼). `?touch=1` 로 데스크톱에서도 강제 표시.
@@ -110,5 +109,6 @@ main 에 머지되면 `.github/workflows/pages.yml` 이 모든 게임을 GitHub 
 ## 시스템 작성 (타입 강제)
 - 시스템은 `system(shape, 설명, run)` 으로 만든다 (`src/engine/params.ts`). shape 하나가 run 의 `p` 타입, game.json `with` 검증, 카탈로그 문서, JSON Schema 를 모두 만든다. 문서를 따로 적지 않는다.
 - 파라미터: `num() str() bool() scalar() oneOf([...]) arr(p) pair(p) either(a, b) obj({...}) opt(p, 기본값?)`. 다른 정의의 이름은 `ref("tag"|"prefab"|"scene"|"action"|"picture"|"var"|"event")` (없는 이름이면 실행 전에 거부), 시스템이 내는 이벤트는 `emits()`.
+- 게임 규칙의 조건·계산은 TypeScript 시스템으로 쓴다. game.json 의 Op 는 짧은 연결(삭제·변수 더하기·필드 쓰기·생성·씬 전환)만 맡고, 조건문·수식 언어는 두지 않는다 (2026-11-28 결정).
 - 클래스 상속(`class X extends Y`) 금지 (`npm run lint`): 컴포넌트는 순수 데이터, 시스템은 함수. 데이터 기본값 공유는 프리팹 `extends` (최대 2단계, 덤프의 `prefabs` 에 풀린 최종 값).
 - `any` 금지 (`npm run lint`, CI). `@ts-ignore`/`@ts-nocheck` 도 금지. 모르는 값은 `unknown` 으로 받고 좁힌다.

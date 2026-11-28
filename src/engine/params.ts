@@ -130,20 +130,8 @@ export function either<A, B>(a: Param<A>, b: Param<B>, description?: string): Pa
       const rb: Report = { errors: [], refs: [] };
       b.check(v, path, rb);
       if (!rb.errors.length) return void r.refs.push(...rb.refs);
-      // 모양이 더 가까운(오류가 적은) 쪽의 자세한 오류를 함께 보여 준다
-      const near = ra.errors.length <= rb.errors.length ? ra : rb;
-      r.errors.push(`${path}: ${a.hint} 또는 ${b.hint} 이어야 함 (실제 ${show(v)})`, ...(typeOf(v) === "object" ? near.errors : []));
+      r.errors.push(`${path}: ${a.hint} 또는 ${b.hint} 이어야 함 (실제 ${show(v)})`);
     },
-  };
-}
-
-/** 재귀 정의용 (Op 안의 Op[]). 처음 검사할 때 만든다. 스키마는 $defs/<defName> 를 가리킨다 */
-export function lazy<T>(f: () => Param<T>, defName: string): Param<T> {
-  let p: Param<T> | undefined;
-  return {
-    hint: defName,
-    schema: () => ({ $ref: `#/$defs/${defName}` }),
-    check: (v, path, r) => (p ??= f()).check(v, path, r),
   };
 }
 

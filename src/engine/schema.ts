@@ -1,8 +1,7 @@
 // game.json 의 JSON Schema. 에디터 자동완성/검증용 (`npm run schema` 로 schema/game.schema.json 생성).
 // types.ts 의 GameDef 를 바꾸면 여기도 같이 바꾼다. schema.test.ts 가 샘플 게임으로 어긋남을 잡는다.
 import { systemDoc } from "./params.ts";
-import { exprSchemaDefs } from "./expr.ts";
-import { builtinSystems, opParam } from "./systems.ts";
+import { builtinSystems } from "./systems.ts";
 
 type S = Record<string, unknown>;
 const num = { type: "number" };
@@ -51,8 +50,6 @@ const hud = arr(
 export const gameSchema: S = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   title: "RuonEngine game definition",
-  // Op·Expr·Cond 는 재귀라 $defs 로 (시스템 with 스키마가 $ref 로 가리킴)
-  $defs: { Op: opParam.schema(), ...exprSchemaDefs() },
   ...obj(
     {
       $schema: str,
