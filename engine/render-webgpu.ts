@@ -338,7 +338,7 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
           readBuf.unmap();
           ctx2d.putImageData(img, 0, 0);
           reading = false;
-        });
+        }, () => void (reading = false)); // 장치를 잃으면 거부된다 (그때는 lost 가 그리기를 막는다)
       }
     },
   };
