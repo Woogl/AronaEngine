@@ -2,6 +2,5 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"enemy":{},"turret":{},"health":{"hp":5},"blink":{}},
   "collider": {"w":28,"h":18},
-  "drawSize": {"x":32,"y":32},
   "sprite": "turret_idle"
 }

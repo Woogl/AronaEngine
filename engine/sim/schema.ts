@@ -133,7 +133,7 @@ export function gameSchema(registry: SystemRegistry): S {
             collider: { ...obj({ shape: { enum: ["rect", "circle"] }, w: num, h: num }), description: "충돌 모양 (pos 가 가운데). rect: 가로 w·세로 h, circle: w = h = 지름. 기본 rect 16×16" },
             color: str,
             sprite: str,
-            drawSize: { ...vec, description: "그림 크기 (없으면 collider w·h)" },
+            spriteScale: { ...num, description: "그림 배율 (기본 1): 스프라이트 원래 크기 × 이 값, collider 의 가로 가운데·아래쪽 맞춤" },
             facing: { enum: [-1, 1], description: "바라보는 방향 (없으면 vel.x 로 좌우 반전)" },
             z: { ...num, description: "그리는 순서: 클수록 위 (기본 0, 같으면 생성 순)" },
           }),

@@ -2,6 +2,5 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"lifespan":{"ticks":24}},
   "collider": {"w":2,"h":2},
-  "drawSize": {"x":40,"y":40},
   "sprite": "boom_burst"
 }

@@ -156,13 +156,22 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
         else if (tile.color) world.push({ k: "rect", x: tx * ts, y: ty * ts, w: ts, h: ts, color: tile.color });
       }
   }
-  const zOf = new Map<string, number>(); // 프리팹 → z (이 프레임 동안)
-  const z = (e: Entity) => zOf.get(e.prefab) ?? (zOf.set(e.prefab, resolvePrefab(def, e.prefab)?.z ?? 0), zOf.get(e.prefab) ?? 0);
+  const look = new Map<string, { z: number; scale: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
+  const lookOf = (e: Entity) => {
+    let v = look.get(e.prefab);
+    if (!v) {
+      const p = resolvePrefab(def, e.prefab);
+      look.set(e.prefab, (v = { z: p?.z ?? 0, scale: p?.spriteScale ?? 1 }));
+    }
+    return v;
+  };
+  const z = (e: Entity) => lookOf(e).z;
   for (const e of entities(s).sort((a, b) => z(a) - z(b))) {
     if (Number(e.components.blink?.ticks ?? 0) > 0 && Math.floor(s.tick / 4) % 2 === 0) continue; // blink 깜빡임 (보이기만, 피격 무적은 hurt 모듈)
     const sp = currentSprite(def, e, s.tick);
     if (sp) {
-      const d = e.drawSize ?? { x: e.collider.w, y: e.collider.h }; // 가로 가운데, 발(아래) 맞춤
+      const n = spriteSize(sp), k = lookOf(e).scale;
+      const d = { x: Math.round(n.x * k), y: Math.round(n.y * k) }; // 원래 크기 × spriteScale. collider 의 가로 가운데, 발(아래) 맞춤
       const x = e.pos.x - d.x / 2, y = e.pos.y + e.collider.h / 2 - d.y;
       const flip = e.facing !== undefined ? e.facing < 0 : e.vel.x < 0;
       pictureCmds(world, sp, flip ? Math.round(x + d.x) - d.x : Math.round(x), Math.round(y), d.x, d.y, flip);

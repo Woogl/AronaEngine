@@ -17,14 +17,14 @@ const def = (patch: Partial<GameDef> = {}): GameDef => ({
   vars: { score: 7 },
   components: { hero: {} },
   sprites: { a: px("a"), b: px("b") },
-  prefabs: { hero: { components: { hero: {} }, sprite: "a", collider: { w: 10, h: 10 }, drawSize: { x: 20, y: 20 }, facing: -1 }, dot: { collider: { shape: "circle", w: 6, h: 6 }, color: "#0f0" } },
+  prefabs: { hero: { components: { hero: {} }, sprite: "a", collider: { w: 10, h: 10 }, spriteScale: 10, facing: -1 }, dot: { collider: { shape: "circle", w: 6, h: 6 }, color: "#0f0" } },
   initial: [{ prefab: "hero", pos: { x: 50, y: 40 } }, { prefab: "dot", pos: { x: 10, y: 10 } }],
   systems: [],
   hud: [{ text: "SCORE {score}", x: 90, y: 12, align: "right", size: 10 }],
   ...patch,
 });
 
-test("그리기 목록: 배경 → 월드(스프라이트·원) → HUD 순서, 좌우 반전 스프라이트는 같은 칸에", () => {
+test("그리기 목록: 배경 → 월드(스프라이트·원) → HUD 순서, 좌우 반전 스프라이트는 같은 칸에, 그림은 원래 크기 × spriteScale", () => {
   const f = buildFrame(def(), createState(def(), 1), { measure: (t) => t.length * 5 });
   assert.deepEqual(f.cmds.map((c) => c.k), ["rect", "sprite", "circle", "text"]);
   assert.deepEqual(f.cmds[0], { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#123" });
@@ -48,6 +48,7 @@ test("그리기 목록: 카메라는 월드 층만 옮기고, 끝난 판은 덮�
 test("벡터 그림: 그릴 상자로 늘린 선·원(고리)으로 펼치고, 좌우 반전·카메라 이동은 선의 두 끝점에 함께", () => {
   const vec = { size: { x: 10, y: 10 }, shapes: [{ line: [0, 0, 10, 0, 10, 10], closed: true, color: "#0ff", width: 2 }, { circle: [5, 5, 2], color: "#f0f", width: 1 }] };
   const d = def({ sprites: { a: vec, b: px("b") } });
+  d.prefabs.hero.spriteScale = 2; // 10x10 벡터 → 20x20
   const s = createState(d, 1);
   s.camera = { x: 5, y: 0 };
   const f = buildFrame(d, s);

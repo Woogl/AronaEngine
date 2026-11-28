@@ -21,8 +21,8 @@ export function resolvePrefab(def: GameDef, name: string, seen: string[] = []): 
   const components: Record<string, Component> = { ...base.components };
   for (const [c, v] of Object.entries(own.components ?? {})) components[c] = { ...base.components?.[c], ...v };
   // 벡터·collider 는 항목별로 합친다 (collider: {w} 만 적으면 h·shape 는 부모 값)
-  const part = (k: "pos" | "vel" | "collider" | "drawSize") => (base[k] || own[k] ? { [k]: { ...base[k], ...own[k] } } : {});
-  return { ...base, ...own, components, ...part("pos"), ...part("vel"), ...part("collider"), ...part("drawSize") };
+  const part = (k: "pos" | "vel" | "collider") => (base[k] || own[k] ? { [k]: { ...base[k], ...own[k] } } : {});
+  return { ...base, ...own, components, ...part("pos"), ...part("vel"), ...part("collider") };
 }
 
 /** extends 체인 (자기 자신부터). 순환이면 순환이 시작되는 이름에서 멈추고 cycle=true */

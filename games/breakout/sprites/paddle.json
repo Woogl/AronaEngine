@@ -2,11 +2,12 @@
   "$schema": "../../../schema/parts/sprites.schema.json",
   "palette": {"k":"#031a22","w":"#f8fbff","s":"#c7d6e0","t":"#2ec4b6","y":"#ffe066"},
   "pixels": [
-    "..kkkkkkkkkkkkkkkkkkkk..",
-    ".kwwwwwwwyykwyykwwwwwwk.",
-    "kwwwwwwwwyykwyykwwwwwwwk",
-    "kttttttttttttttttttttttk",
-    ".ksssssssssssssssssssssk",
-    "..kkkkkkkkkkkkkkkkkkkk.."
+    "..kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk..",
+    ".kwwwwwwwwwwwwyykwyykwwwwwwwwwwwwwk.",
+    "kwwwwwwwwwwwwwyykwyykwwwwwwwwwwwwwwk",
+    "kttttttttttttttttttttttttttttttttttk",
+    "kttttttttttttttttttttttttttttttttttk",
+    ".kssssssssssssssssssssssssssssssssk.",
+    "..kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.."
   ]
 }

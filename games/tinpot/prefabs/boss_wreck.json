@@ -2,6 +2,5 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"bosswreck":{},"fuse":{"ticks":110},"blink":{"ticks":110}},
   "collider": {"w":160,"h":140},
-  "drawSize": {"x":200,"y":170},
   "sprite": "boss1"
 }

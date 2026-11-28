@@ -1,6 +1,1 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "collider": {"w":18,"h":28},
-  "drawSize": {"x":40,"y":40},
-  "sprite": "hero_idle"
-}
+{"$schema":"../../../schema/parts/prefabs.schema.json","collider":{"w":18,"h":28},"sprite":"hero_idle"}

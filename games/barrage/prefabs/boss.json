@@ -2,6 +2,5 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"boss":{},"fsm":{"state":"phase1"}},
   "collider": {"w":72,"h":44},
-  "drawSize": {"x":96,"y":96},
   "sprite": "boss_spin"
 }

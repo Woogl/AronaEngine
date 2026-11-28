@@ -47,7 +47,7 @@ function templateFiles(id: string, title: string): Record<string, string> {
       ],
     }),
     "scenes/play.json": json({ $schema: part("scenes"), initial: [{ prefab: "player", pos: { x: 480, y: 270 } }] }),
-    "prefabs/player.json": json({ $schema: part("prefabs"), components: { player: {} }, collider: { w: 48, h: 48 }, sprite: "placeholder" }),
+    "prefabs/player.json": json({ $schema: part("prefabs"), components: { player: {} }, collider: { w: 48, h: 48 }, sprite: "placeholder", spriteScale: 3 }),
     // 자리표시 그림: "텍스처 없음" 체커 무늬 (분홍·검정). 게임 그림으로 바꾼다
     "sprites/placeholder.json": json({
       $schema: part("sprites"),

@@ -2,5 +2,6 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"player":{}},
   "collider": {"w":72,"h":14},
-  "sprite": "paddle"
+  "sprite": "paddle",
+  "spriteScale": 2
 }

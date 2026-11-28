@@ -54,13 +54,11 @@ export interface CoreCols {
   readonly shape: Column<"rect" | "circle">;
   readonly color: Column<string>;
   readonly sprite: Column<string | null>;
-  readonly dw: Column<number | null>; // 그림 크기 (없으면 w/h)
-  readonly dh: Column<number | null>;
   readonly facing: Column<number | null>;
   readonly onGround: Column<boolean | null>;
   readonly animStart: Column<number | null>;
 }
-const CORE_COLS: readonly (keyof CoreCols)[] = ["prefab", "x", "y", "vx", "vy", "w", "h", "shape", "color", "sprite", "dw", "dh", "facing", "onGround", "animStart"];
+const CORE_COLS: readonly (keyof CoreCols)[] = ["prefab", "x", "y", "vx", "vy", "w", "h", "shape", "color", "sprite", "facing", "onGround", "animStart"];
 
 /** 테이블의 코어 열 (타입 있는 배열로) */
 export const core = (t: SystemTable) => t.cols as unknown as CoreCols;
@@ -142,7 +140,7 @@ export function readRow(t: Table, row: number): RowInit {
   }
   return {
     prefab: c.prefab[row],
-    core: { x: c.x[row], y: c.y[row], vx: c.vx[row], vy: c.vy[row], w: c.w[row], h: c.h[row], shape: c.shape[row], color: c.color[row], sprite: c.sprite[row], dw: c.dw[row], dh: c.dh[row], facing: c.facing[row], onGround: c.onGround[row], animStart: c.animStart[row] },
+    core: { x: c.x[row], y: c.y[row], vx: c.vx[row], vy: c.vy[row], w: c.w[row], h: c.h[row], shape: c.shape[row], color: c.color[row], sprite: c.sprite[row], facing: c.facing[row], onGround: c.onGround[row], animStart: c.animStart[row] },
     components,
   };
 }
@@ -180,7 +178,6 @@ export function viewInit(id: number, r: RowInit): Entity {
     collider: { shape: k.shape, w: k.w, h: k.h },
     color: k.color,
     ...(k.sprite !== null ? { sprite: k.sprite } : {}),
-    ...(k.dw !== null && k.dh !== null ? { drawSize: { x: k.dw, y: k.dh } } : {}),
     ...(k.facing !== null ? { facing: k.facing } : {}),
     ...(k.onGround !== null ? { onGround: k.onGround } : {}),
     ...(k.animStart !== null ? { animStart: k.animStart } : {}),
@@ -238,8 +235,6 @@ export function insertEntity(state: Pick<State, "ecs" | "nextId">, def: GameDef,
       shape: e.collider.shape,
       color: e.color,
       sprite: e.sprite ?? null,
-      dw: e.drawSize?.x ?? null,
-      dh: e.drawSize?.y ?? null,
       facing: e.facing ?? null,
       onGround: e.onGround ?? null,
       animStart: e.animStart ?? null,

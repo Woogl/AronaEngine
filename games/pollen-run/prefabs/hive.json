@@ -2,6 +2,6 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"hive":{}},
   "collider": {"w":40,"h":40},
-  "drawSize": {"x":48,"y":48},
+  "spriteScale": 2,
   "sprite": "hive"
 }

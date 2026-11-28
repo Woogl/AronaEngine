@@ -2,7 +2,7 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"heart":{}},
   "collider": {"shape":"circle","w":20,"h":20},
-  "drawSize": {"x":28,"y":28},
+  "spriteScale": 3.5,
   "sprite": "heart",
   "vel": {"x":0,"y":90}
 }

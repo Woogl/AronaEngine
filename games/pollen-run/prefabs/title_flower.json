@@ -1,1 +1,1 @@
-{"$schema":"../../../schema/parts/prefabs.schema.json","collider":{"w":64,"h":64},"sprite":"flower"}
+{"$schema":"../../../schema/parts/prefabs.schema.json","collider":{"w":64,"h":64},"sprite":"flower","spriteScale":4}

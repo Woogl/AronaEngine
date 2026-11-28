@@ -116,6 +116,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
     if (p.facing !== undefined) need(p.facing === 1 || p.facing === -1, `prefabs.${name}.facing: 1 또는 -1`);
     const col = { ...DEFAULT_COLLIDER, ...(extendsChain(def, name).cycle ? p : resolvePrefab(def, name))?.collider };
+    if (p.spriteScale !== undefined) need(typeof p.spriteScale === "number" && p.spriteScale > 0, `prefabs.${name}.spriteScale: 양수 (스프라이트 원래 크기의 배율)`);
     if (col.shape === "circle") need(col.w === col.h, `prefabs.${name}.collider: circle 은 w = h = 지름 (실제 w ${col.w}, h ${col.h})`);
     if (p.extends !== undefined) {
       if (!prefabs.has(p.extends)) need(false, `prefabs.${name}.extends: 없는 프리팹 "${p.extends}"`);

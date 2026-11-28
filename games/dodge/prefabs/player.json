@@ -2,6 +2,6 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"player":{},"blink":{}},
   "collider": {"w":22,"h":24},
-  "drawSize": {"x":40,"y":40},
+  "spriteScale": 2.5,
   "sprite": "ship_fly"
 }
