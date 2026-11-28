@@ -92,12 +92,13 @@ checks.padRight = !!before && !!after && after.x > before.x;
 const pointer = await page.evaluate(() => !!window.__engine.def.pointer);
 if (pointer) {
   const box = await page.locator("canvas").boundingBox();
-  const y0 = (await player()).y;
+  const p0 = await player();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.3);
   await page.mouse.down();
   await wait(400);
   await page.mouse.up();
-  checks.mouseSteer = (await player()).y < y0 - 20;
+  const p1 = await player();
+  checks.mouseSteer = !!p0 && !!p1 && p1.y < p0.y - 20;
 }
 
 // 3) 결정론적 스텝 (스크린샷용). 시작 화면이면 시작 액션부터
