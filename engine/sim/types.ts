@@ -72,8 +72,8 @@ export interface Camera {
 export interface GameEvent {
   tick: number;
   type: string;
-  a?: number;
-  b?: number;
+  a: number; // 이벤트의 엔티티 번호 (없으면 0: 엔티티 번호는 1 부터라 ctx.alive·locate·get 이 늘 없음으로 본다)
+  b: number; // 상대 엔티티 번호 (충돌·밟기 등의 짝, 없으면 0)
   x?: number; // 이벤트 위치 (a 엔티티의 위치). 파티클 등 연출용
   y?: number;
 }
@@ -438,6 +438,7 @@ export interface Ctx {
   spawn(prefab: string, overrides?: SpawnOverrides): number;
   /** 삭제. 바로 get/alive 에서 사라지고, 테이블에서는 이 시스템이 끝난 뒤 빠진다 */
   destroy(id: number): void;
+  /** 이벤트를 낸다. a·b 는 엔티티 번호 (안 주면 0 = 없음) */
   emit(type: string, a?: number, b?: number): void;
   /** 이번 틱에 지금까지 난 이벤트 중 이 종류들(여럿이면 난 순서대로). 시스템은 이벤트를 이것으로만 읽는다 */
   events(...types: string[]): GameEvent[];

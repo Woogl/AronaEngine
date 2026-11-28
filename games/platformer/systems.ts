@@ -48,18 +48,18 @@ const rules = system(
   (ctx, p) => {
     const v = vars(ctx.game);
     for (const { b } of ctx.events(E.pickup)) {
-      if (b !== undefined) ctx.destroy(b);
+      ctx.destroy(b);
       v[V.coins] += p.coinValue;
     }
     // 지우기 전에 그 자리에 만든다 (지운 엔티티는 바로 get 에서 사라진다). 이미 지운 엔티티의 두 번째 이벤트는 무시
     for (const { b } of ctx.events(E.stomp)) {
-      if (b === undefined || !ctx.alive(b)) continue;
+      if (!ctx.alive(b)) continue;
       ctx.spawn(p.corpse, { at: b });
       ctx.destroy(b);
     }
     for (const death of [E.hurt, E.spiked, E.fell])
       for (const { a } of ctx.events(death)) {
-        if (a === undefined || !ctx.alive(a)) continue;
+        if (!ctx.alive(a)) continue;
         ctx.spawn(p.ghost, { at: a });
         ctx.destroy(a);
         v[V.lives] -= p.deathLives;
@@ -74,7 +74,7 @@ const checkpoint = system(
   (ctx, p) => {
     const v = vars(ctx.game);
     for (const { b } of ctx.events(p.reach)) {
-      const at = b === undefined ? undefined : ctx.locate(b);
+      const at = ctx.locate(b);
       if (!at) continue;
       const c = core(at.t);
       if (c.sprite[at.row] === p.lit) continue; // 이미 켠 깃발 (다시 지나가거나 그 자리에서 다시 시작)

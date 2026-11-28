@@ -13,7 +13,7 @@ const systems: SystemRegistry = {
   ...builtinSystems,
   branch: system({ chose: ref("event"), yes: ref("dialogue") }, "테스트: 첫 선택지를 고르면 yes 대사로", (ctx, p) => {
     for (const { a } of ctx.events(p.chose)) {
-      const box = a === undefined ? undefined : ctx.get(a);
+      const box = ctx.get(a);
       if (box?.components.dialogue.choice !== 0) continue;
       ctx.setField(box.id, "dialogue.id", p.yes);
       ctx.setField(box.id, "dialogue.line", 0);

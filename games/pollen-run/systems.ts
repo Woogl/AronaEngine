@@ -17,7 +17,7 @@ const sipNectar = system(
   "꽃(b)에 닿은 꿀벌이 꽃가루 칸이 남았고 꽃이 피어 있으면 carry+1·event(a=꿀벌, b=꽃), 꽃은 bare 그림으로 regrowTicks 동안 시든다",
   (ctx, p) => {
     for (const ev of ctx.events(p.on)) {
-      if (ev.b === undefined || vars(ctx.game)[V.carry] >= vars(ctx.game)[V.cap]) continue;
+      if (vars(ctx.game)[V.carry] >= vars(ctx.game)[V.cap]) continue;
       const l = ctx.locate(ev.b);
       const regrow = l && numCol(l.t, F.flower.regrow);
       if (!l || !regrow || regrow[l.row] > 0) continue;
@@ -32,7 +32,7 @@ const sipNectar = system(
 /** 다시 핀 꽃의 그림을 되돌린다 */
 const rebloom = system({ on: ref("event"), picture: ref("picture") }, "on 이벤트(a=꽃)의 그림을 picture 로 되돌린다", (ctx, p) => {
   for (const ev of ctx.events(p.on)) {
-    const l = ev.a === undefined ? undefined : ctx.locate(ev.a);
+    const l = ctx.locate(ev.a);
     if (l) core(l.t).sprite[l.row] = p.picture;
   }
 });
@@ -51,7 +51,6 @@ const stung = system({ on: ref("event"), shot: ref("component") }, "on 이벤트
   for (const ev of ctx.events(p.on)) {
     vars(ctx.game)[V.lives] -= 1;
     vars(ctx.game)[V.carry] = 0;
-    if (ev.b === undefined) continue;
     const b = ctx.get(ev.b);
     if (b && has(b, p.shot)) ctx.destroy(ev.b);
   }

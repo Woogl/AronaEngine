@@ -254,9 +254,9 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     destroy: (id) => {
       if (alive(id)) dead.add(id);
     },
-    emit: (type, a, b) => {
-      const at = a !== undefined ? locate(a) : undefined;
-      const p = a !== undefined && !at && !dead.has(a) ? pending.get(a)?.core : undefined;
+    emit: (type, a = 0, b = 0) => {
+      const at = locate(a);
+      const p = !at && !dead.has(a) ? pending.get(a)?.core : undefined;
       const src = at ? { x: core(at.t).x[at.row], y: core(at.t).y[at.row] } : p;
       state.events.push(src ? { tick: state.tick, type, a, b, x: Math.round(src.x), y: Math.round(src.y) } : { tick: state.tick, type, a, b });
     },
@@ -325,7 +325,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     const events = state.events;
     state.below = [];
     enterScene(baseDef, state, next.scene);
-    state.events = [...events, { tick: state.tick - 1, type: "scene" }];
+    state.events = [...events, { tick: state.tick - 1, type: "scene", a: 0, b: 0 }];
   } else if (next?.kind === "push") {
     const events = state.events;
     state.below.push({ scene: state.scene, sceneTick: state.sceneTick, camera: state.camera, ecs: state.ecs, touching: state.touching, held: state.held });

@@ -36,7 +36,6 @@ const rules = system(
   (ctx, p) => {
     const v = vars(ctx.game);
     for (const ev of ctx.events(E.hurt, E.pickup, E.heal)) {
-      if (ev.b === undefined) continue;
       if (ev.type === E.hurt) {
         ctx.destroy(ev.b);
         v[V.lives] -= p.hitLives;

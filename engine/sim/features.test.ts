@@ -27,7 +27,7 @@ const systems = {
     if (numVar(ctx.game.vars, p.var) >= p.gte) ctx.game.status = "won";
   }),
   mark: system({ event: ref("event"), field: ref("field") }, "테스트: event 의 a 에 field=4", (ctx, p) => {
-    for (const ev of ctx.game.events) if (ev.type === p.event && ev.a !== undefined) ctx.setField(ev.a, p.field, 4);
+    for (const ev of ctx.game.events) if (ev.type === p.event && ev.a) ctx.setField(ev.a, p.field, 4);
   }),
   edges: system({}, "테스트: 새로 눌림·뗌 횟수를 vars 에", (ctx) => {
     if (ctx.pressed.has("right")) ctx.game.vars.pressed = numVar(ctx.game.vars, "pressed") + 1;
