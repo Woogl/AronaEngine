@@ -5,6 +5,7 @@
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
 import { arr, bool, CHILDREN_TAG, dict, either, emits, num, oneOf, opt, ref, stageOf, system, tags } from "./params.ts";
 import { visibleSize } from "./camera.ts";
+import { angleOf } from "./math.ts";
 import { splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
@@ -315,6 +316,24 @@ export const builtinSystems: SystemRegistry = {
     "action 을 새로 누르면 지금 씬을 내리고 아래 씬을 멈춘 자리에서 이어 간다 (scenePush·ctx.push 로 올린 씬에 둔다)",
     (ctx, p) => {
       if ((typeof p.action === "string" ? [p.action] : p.action).some((a) => ctx.pressed.has(a))) ctx.pop();
+    },
+  ),
+
+  faceVelocity: system(
+    { tag: tags() },
+    "tag 엔티티를 날아가는 쪽으로 돌려 그린다: look.angle 을 속도 방향(정수 도, 시계 방향, 0 = 오른쪽)으로 (look 이 없으면 붙인다), facing 은 1 (좌우 반전 없이 돌리기만으로 방향). 멈춰 있으면 그대로. 그림은 오른쪽을 보게 그린다",
+    (ctx, p) => {
+      for (const t of ctx.tables(p.tag)) {
+        const c = core(t);
+        const angle = numCol(t, "look.angle");
+        for (let r = 0; r < t.ids.length; r++) {
+          if (c.vx[r] === 0 && c.vy[r] === 0) continue;
+          const deg = angleOf(c.vx[r], c.vy[r]);
+          c.facing[r] = 1;
+          if (angle) angle[r] = deg;
+          else ctx.addComponent(t.ids[r], "look", { angle: deg });
+        }
+      }
     },
   ),
 
