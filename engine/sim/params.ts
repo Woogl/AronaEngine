@@ -1,7 +1,7 @@
 // 시스템 파라미터 정의 DSL. 한 번 적으면 세 가지가 나온다:
 //   1) TS 타입 (system() 의 run 이 받는 p 의 타입)
 //   2) game.json 검증 (validateDef 가 systems[].with 를 실행 전에 검사, 이름 참조도 확인)
-//   3) 문서 (SYSTEM_DOCS 한 줄 요약, JSON Schema 자동완성)
+//   3) 문서 (schema/systems.md 한 줄 요약, JSON Schema 자동완성)
 // 예: system({ tag: ref("tag"), speed: num(), margin: opt(num(), 32) }, "설명", (ctx, p) => { p.margin ... })
 import type { ComponentDecl, Ctx } from "./types.ts";
 
@@ -210,5 +210,5 @@ export function withDefaults(shape: Shape, w: Record<string, unknown> | undefine
   return out;
 }
 
-/** SYSTEM_DOCS 한 줄: "{tag, speed, margin?=32} 설명" */
+/** 시스템 문서 한 줄 (schema/systems.md·스키마 설명): "{tag, speed, margin?=32} 설명" */
 export const systemDoc = (s: { shape: Shape; doc: string }) => `{${Object.entries(s.shape).map(([k, p]) => fieldHint(k, p)).join(", ")}} ${s.doc}`;
