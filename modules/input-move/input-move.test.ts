@@ -44,3 +44,27 @@ test("inputMove: axes x 는 가로만, accel 이면 서서히 빨라지고 decel
   s = step(d, systems, s, []);
   assert.equal(entities(s)[0].vel.x, 15, "decel 100 × 0.5 × 0.1");
 });
+
+test("inputMove: 아날로그 스틱 토큰 \"~x,y\" 은 기울인 방향·세기로 (360도), 방향 액션보다 우선", () => {
+  const vel = (input: string[], d = def) => entities(step(d, systems, createState(d, 1), input))[0].vel;
+  assert.deepEqual(vel(["right", "~100,0"]), { x: 20, y: 0 }, "끝까지 기울이면 speed");
+  assert.deepEqual(vel(["~0,-50"]), { x: 0, y: -10 }, "반만 기울이면 반 속도");
+  const v = vel(["right", "down", "~100,100"]);
+  assert.ok(Math.abs(Math.sqrt(v.x * v.x + v.y * v.y) - 20) < 1e-9, `대각선도 길이 1 로 묶인다 (방향 액션 대각선은 더 빠르다): ${JSON.stringify(v)}`);
+  const sx = vel(["~60,-80"]);
+  assert.ok(Math.abs(sx.x - 12) < 1e-9 && Math.abs(sx.y + 16) < 1e-9, "8방향 사이 각도로도 간다");
+  const xOnly = { ...def, systems: [{ use: "inputMove", with: { tag: "hero", speed: 20, axes: "x" } }, { use: "move" }] };
+  assert.deepEqual(vel(["right", "~30,-90"], xOnly), { x: 20, y: 0 }, "axes x 는 스틱이 있어도 방향 액션 (비스듬히 밀어도 걷는 속도 그대로)");
+  assert.deepEqual(vel(["~abc"]), { x: 0, y: 0 }, "깨진 토큰은 무시");
+  assert.deepEqual(vel(["right", "~0,0"]), { x: 20, y: 0 }, "0,0 토큰은 없는 것 (방향 액션을 막지 않는다)");
+});
+
+test("inputMove: 스틱 토큰은 리플레이·해시를 지킨다 (같은 입력 = 같은 상태, held 에는 액션만)", () => {
+  const run = () => {
+    let s = createState(def, 1);
+    for (let i = 0; i < 10; i++) s = step(def, systems, s, ["right", `~${70 + i},${-30 + i * 3}`]);
+    return s;
+  };
+  assert.deepEqual(run(), run());
+  assert.deepEqual(run().held, ["right"]);
+});
