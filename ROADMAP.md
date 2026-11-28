@@ -1,6 +1,6 @@
-# NoldaEngine 로드맵
+# AronaEngine 로드맵
 
-NoldaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으로 키우는 계획이다.
+AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으로 키우는 계획이다.
 2D 로 시작해 3D 로 넓힌다. **최종 목표:** M8 3D 뒤에 W1~W6 단계를 거쳐 "GTA 장르의 스타일라이즈드 미니 오픈월드"를 만들 수 있는 엔진. 근거·제약·선택지는 [docs/aaa-path.md](docs/aaa-path.md).
 **엔진은 하나:** 작은 게임용·큰 게임용 엔진을 따로 만들지 않는다. **공통 핵심**(ECS, 결정론, 시뮬레이션 루프, 렌더러, 입력)은 모든 게임이 같이 쓰고, 큰 게임에만 필요한 것(월드 스트리밍, 물리 라이브러리, 멀티스레드, 네이티브 빌드)은 **켜서 쓰는 선택 모듈**로 둔다. 작은 게임은 선택 모듈을 몰라도 된다. 선택 모듈은 핵심에 없는 일만 더하고 핵심과 같은 일을 하는 두 번째 길이 되지 않으며 (예: 멀티스레드도 같은 `step`·같은 해시), 모듈을 켜는 방법은 하나로 정한다. 렌더링 품질 기능(W4)은 렌더러 핵심을 키우는 것이다. 핵심 원칙(예: State 는 JSON)이 큰 게임과 정말 부딪히면 엔진을 나누지 않고 내부 저장 방식을 바꾸며 (겉 API 는 유지), 그에 맞춘 원칙 해석은 측정 후 사람과 정한다.
 사람용 에디터 대신 **AI가 읽는 정의(game.json + 스키마)와 AI가 돌리는 검증 루프**가 엔진의 인터페이스다.
@@ -23,12 +23,12 @@ NoldaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 
 ## 현재
 결정론적 `step(state, input)`(새 State 를 돌려준다), game.json + 항목 폴더 SSOT, 정통 ECS(아키타입 + 열 배열, 명령 버퍼), 타입 있는 컴포넌트와 생성 상수(`C`·`F`·`V`·`E`), 프리팹 상속·부모/자식, 공간 해시 충돌, WebGPU 렌더러, 헤드리스 봇 시뮬레이션, 리플레이·해시, 스프라이트(문자 픽셀아트), 타일맵, 중력/점프, 카메라, 효과음·BGM(신스·음표 문자열), 키보드·터치·게임패드·마우스 입력, 애니메이션, 파티클, 씬, 저장, 인스펙터 1차, `npm run new`, CI, Pages 배포, 결정론 수학(엔진마다 다른 `Math` 함수·`**` 금지, 각도는 `cosSin`). 게임 규칙은 각 게임의 `systems.ts`(TypeScript)에 있다.
-샘플: `dodge`, `platformer`, `barrage`. 바로 플레이: https://woogl.github.io/NoldaEngine/
+샘플: `dodge`, `platformer`, `barrage`. 바로 플레이: https://woogl.github.io/AronaEngine/
 
 ---
 
 ## M1. 코어 강화와 규모 (완료)
-**쇼케이스:** [dodge](https://woogl.github.io/NoldaEngine/dodge.html) · [platformer](https://woogl.github.io/NoldaEngine/platformer.html) · [barrage](https://woogl.github.io/NoldaEngine/barrage.html) (탄막). 마무리로 M2 의 결정론 수학을 앞당겼다 (M2 범위 참고).
+**쇼케이스:** [dodge](https://woogl.github.io/AronaEngine/dodge.html) · [platformer](https://woogl.github.io/AronaEngine/platformer.html) · [barrage](https://woogl.github.io/AronaEngine/barrage.html) (탄막). 마무리로 M2 의 결정론 수학을 앞당겼다 (M2 범위 참고).
 
 **목표:** 데이터와 연결은 JSON, 규칙은 타입 검사되는 TypeScript 로 나누고, 정의 오류를 실행 전에 잡고, 정통 ECS 저장소로 엔티티 수만 개를 감당한다.
 
@@ -44,7 +44,7 @@ NoldaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 - **게임 규칙은 TypeScript:** JSON 에 조건·수식 언어를 만들지 않는다. AI 가 가장 잘 쓰는 TypeScript 시스템으로 규칙을 쓰고, game.json 은 순수 데이터(시스템 순서·평범한 파라미터)만 맡는다. 명령 목록(Op)도 없앴고, 간단한 반응(점수·목숨·승패)도 게임마다 `systems.ts` 에 쓴다 (빌트인은 메커니즘만). 대신 컴포넌트 선언에서 TS 타입을 자동 생성해 시스템 코드의 오타를 컴파일 단계에서 잡는다.
 - **game.json 쪼개기 (동시 작업 대비):** 게임 정의를 `games/<id>/prefabs/*.json`, `scenes/*.json`, `sprites/*.json` 등 항목별 파일로 나누고 `npm run assemble` 이 `game.gen.json` 으로 합친다. 여러 AI·사람이 다른 항목을 고쳐도 충돌이 나지 않게. 폴더 구조 검사기도 함께 고친다.
 - **WebGPU 렌더러 (M3 에서 앞당김):** 렌더러 인터페이스(State 를 읽기만 함) 뒤에 WebGPU 배치 렌더러 하나만 둔다 (Canvas2D 폴백 없음: 그리기를 한 번만 구현. WebGPU 없는 브라우저는 안내 화면). CI 는 소프트웨어 WebGPU 로 스모크·썸네일을 돌린다. 시뮬레이션·게임 코드·봇 해시는 그대로. 3D 단계도 같은 WebGPU 위에 올린다.
-- **성능:** 매 틱 전체 클론 제거(열 배열 복사), 공간 해시 충돌. 충돌 레이어/마스크는 따로 만들지 않는다: `collide { a, b }` 가 고르는 컴포넌트가 곧 충돌 층이다 (한 가지 일에 한 가지 방법).
+- **성능:** 매 틱 전체 클론 제거(열 배열 복사), 공간 해시 충돌. 충돌 레이어/마스크는 따로 만들지 않는다: `overlap { a, b }` 가 고르는 컴포넌트가 곧 충돌 층이다 (한 가지 일에 한 가지 방법).
 - **`npm run bench`:** 엔티티 수별 틱 시간 측정.
 - **도구 중립 문서:** 작업 규칙을 `AGENTS.md` 로 옮기고 `CLAUDE.md` 는 그것을 가리키게 한다. 문서 크기를 재는 `npm run docs:size` 를 추가하고 예산을 넘으면 CI 가 실패한다.
 - **게임 폴더 구조 강제(가볍게):** `games/<id>/` 아래 파일 이름과 위치를 고정한다. `game.json`(필수), `index.ts`·`main.ts`(진입점), `bots.ts`, `<id>.test.ts`, `systems.ts`(선택). 검사기가 빠진 필수 파일과 모르는 파일을 CI 에서 막는다. 게임이 커졌을 때 시스템을 여러 파일로 나누는 방식 같은 세부는 강제하지 않는다.
@@ -64,9 +64,9 @@ NoldaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 
 **범위** (클래스 상속이 아니라 ECS 컴포넌트·시스템·기본 프리팹 묶음. 기본 프리팹은 `extends` 로 이어받는다)
 - **기능 모듈:** 엔진 핵심(어느 장르든 쓰는 장치)과 게임 규칙(그 게임만, 게임 TS) 사이의 층. 기능 하나씩 작은 모듈(예: 점프·순찰·밟기·탄막 패턴)로 두고, 게임이 필요한 것만 골라 켜며 자유롭게 섞는다 (플랫포머 슈팅이면 점프 + 탄막 패턴). 장르로 묶지 않는다. 두 번째 게임이 같은 기능을 쓸 때만 게임 코드에서 올린다. 첫 모듈은 아래 폴더 구조 항목.
-- **폴더 구조 (적용됨):** `engine/`(엔진 핵심: sim/·browser/·test/), `modules/<이름>/`(기능 모듈 하나당 폴더 하나, `index.ts` + 테스트), `games/<id>/`(게임 규칙). `npm run deps` 가 폴더로 검사한다: 엔진 핵심은 모듈·게임을 모르고, 모듈은 엔진 공개 API 만 쓰며 모듈끼리 부르지 않고, 게임은 엔진 핵심과 import 한 모듈(= 켠 모듈)을 쓴다. 첫 모듈: 두 게임 이상이 쓰는 `controlVelocity`·`followPointer`, 그리고 게임 행동이라 엔진 핵심에서 나간 `platformerControl`·`patrol`·`stomp`·`spawner` (지금은 한 게임만 쓰지만 이미 테스트가 있어 게임으로 되돌리지 않았다. 원칙 4 의 "두 번째 게임이 쓸 때 올린다" 의 예외). 모듈만 쓰는 내부 상태 컴포넌트는 시스템 정의에 두고 조립이 그 시스템을 쓰는 게임에 넣는다 (`platformerControl` 의 `jumper`).
+- **폴더 구조 (적용됨):** `engine/`(엔진 핵심: sim/·browser/·test/), `modules/<이름>/`(기능 모듈 하나당 폴더 하나, `index.ts` + 테스트), `games/<id>/`(게임 규칙). `npm run deps` 가 폴더로 검사한다: 엔진 핵심은 모듈·게임을 모르고, 모듈은 엔진 공개 API 만 쓰며 모듈끼리 부르지 않고, 게임은 엔진 핵심과 import 한 모듈(= 켠 모듈)을 쓴다. 첫 모듈: 두 게임 이상이 쓰는 `inputMove`(옛 controlVelocity)·`followPointer`, 그리고 게임 행동이라 엔진 핵심에서 나간 `jump`(옛 platformerControl 에서 좌우 이동은 inputMove 로 나눔)·`patrol`·`stomp`·`spawner` (지금은 한 게임만 쓰지만 이미 테스트가 있어 게임으로 되돌리지 않았다. 원칙 4 의 "두 번째 게임이 쓸 때 올린다" 의 예외). 모듈만 쓰는 내부 상태 컴포넌트는 시스템 정의에 두고 조립이 그 시스템을 쓰는 게임에 넣는다 (`jump` 의 `jumper`).
 - **모듈 하나 = 하는 일 하나 (함수 하나가 아니다):** 그 일에 필요한 컴포넌트·시스템·스키마와 생성 상수·테스트·짧은 문서를 함께 담는다. 경계 기준: "그리고" 없이 한 문장으로 설명되는가 ("캐릭터가 점프한다" = `jump` 하나, "점프하고 적을 밟는다" = `jump`·`stomp` 둘).
-- **Pawn / Controller (규칙으로 정함):** 조종 주체(controller)는 틱마다 액션 이름 배열을 만드는 쪽이다: 키보드·터치·게임패드·봇(`Policy`)·리플레이가 모두 같은 `step(state, input)` 으로 들어간다. 조종 대상(pawn)은 조작 모듈(`controlVelocity`·`platformerControl`·`followPointer`)의 `tag` 로 고른다. 새 API 는 없다. 플레이어별 입력(토큰에 플레이어 번호, `pawn { player }`)은 두 명이 하는 첫 게임과 함께 M7 에서.
+- **Pawn / Controller (규칙으로 정함):** 조종 주체(controller)는 틱마다 액션 이름 배열을 만드는 쪽이다: 키보드·터치·게임패드·봇(`Policy`)·리플레이가 모두 같은 `step(state, input)` 으로 들어간다. 조종 대상(pawn)은 조작 모듈(`inputMove`·`jump`·`followPointer`)의 `tag` 로 고른다. 새 API 는 없다. 플레이어별 입력(토큰에 플레이어 번호, `pawn { player }`)은 두 명이 하는 첫 게임과 함께 M7 에서.
 - **GameMode 는 만들지 않는다:** 승패·점수·목숨·리스폰은 게임 규칙이라 각 게임의 TS 에 둔다. 여러 게임이 같은 기능을 쓰게 되면 그 기능만 두 번째 게임 기준으로 기능 모듈로 올린다.
 - **미룬 것 (항목마다 적은 때에):** PlayerState(플레이어별 점수·목숨, `vars` 와 나란한 두 번째 자리가 되지 않게 M7 에서), 카메라 매니저(대상 전환·줌, M3), 스포너 확장(웨이브·위치 목록). 피격은 세 번째 게임(tinpot)이 쓸 때 `hurt` 모듈로 올렸다 (무적·깜빡임·넉백·피격 이벤트만, 목숨·패배·탄 지우기는 게임 규칙).
 - 피할 것: 깊은 상속 구조.

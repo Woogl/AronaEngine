@@ -1,4 +1,4 @@
-// 엔진 기능 단위 테스트: 씬 전환, 애니메이션 프레임, 포인터 입력, 저장, 음표 파서, 이벤트 위치.
+// 엔진 기능 단위 테스트: 씬 전환, tag 여럿·countdown·move 검증, 애니메이션 프레임, 포인터 입력, 저장, 음표 파서, 이벤트 위치.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { core, entities } from "./ecs.ts";
@@ -73,9 +73,9 @@ const base = (): GameDef => ({
   ],
   startScene: "menu",
   scenes: {
-    menu: { initial: [], systems: [{ use: "gotoOnAction", with: { action: "start", scene: "play", minTicks: 2 } }] },
+    menu: { initial: [], systems: [{ use: "sceneChange", with: { action: "start", scene: "play", afterTicks: 2 } }] },
     play: { vars: { score: 0 }, onWin: "end" },
-    end: { initial: [], systems: [{ use: "gotoAfter", with: { ticks: 3, scene: "menu" } }] },
+    end: { initial: [], systems: [{ use: "sceneChange", with: { afterTicks: 3, scene: "menu" } }] },
   },
 });
 
@@ -111,13 +111,13 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
     { use: "animate", with: { tag: "hero", idle: "nope" } }, // 없는 스프라이트
     { use: "winAt", with: { var: "scor", gte: 1 } },
     { use: "mark", with: { event: "boom", field: "hero.x" } },
-    { use: "gotoOnAction", with: { action: ["start", "jmp"], scene: "play" } },
+    { use: "sceneChange", with: { action: ["start", "jmp"], scene: "play" } },
     { use: "followParent", with: { orphan: "c" } },
   ];
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /systems\[0\]\.with\.tag: 필수 파라미터/);
-  assert.match(errs, /systems\[0\]\.with\.tagg: 모르는 파라미터 \(가능: tag, margin, event\)/);
-  assert.match(errs, /systems\[1\]\.with\.tag: string 이어야 함/);
+  assert.match(errs, /systems\[0\]\.with\.tagg: 모르는 파라미터 \(가능: tag, margin, bounds, event\)/);
+  assert.match(errs, /systems\[1\]\.with\.tag: component 또는 component\[\] 이어야 함/);
   assert.match(errs, /systems\[2\]\.with\.idle: 없는 스프라이트\/애니메이션 "nope"/);
   assert.match(errs, /systems\[3\]\.with\.var: vars 에 없는 변수 "scor"/);
   assert.match(errs, /systems\[4\]\.with\.field: 없는 컴포넌트 필드.*"hero\.x"/);
@@ -137,6 +137,71 @@ test("시스템 파라미터 기본값이 run 에 채워진다 (despawnOutside m
   d.systems[0].with!.margin = 10; // 정의를 제자리에서 고쳐도 다음 스텝에 반영된다
   s = step(d, systems, s, []);
   assert.equal(entities(s).length, 0);
+});
+
+test("tag 파라미터: 여럿이면 그중 하나라도 가진 엔티티를, 둘 다 가져도 한 번만", () => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.components = { hero: {}, foe: {} };
+  d.prefabs = { hero: { components: { hero: {} } }, foe: { components: { foe: {} } }, both: { components: { hero: {}, foe: {} } }, other: {} };
+  d.initial = ["hero", "foe", "both", "other"].map((prefab) => ({ prefab, pos: { x: 50, y: 50 } }));
+  d.systems = [{ use: "gravity", with: { tag: ["hero", "foe"], g: 10 } }];
+  assert.deepEqual(validateDef(d, systems), []);
+  const s = step(d, systems, createState(d, 1), []);
+  assert.deepEqual(entities(s).map((e) => e.vel.y), [1, 1, 1, 0]);
+});
+
+test("countdown: 필드 배열은 각 필드를 가진 모든 엔티티, tag 는 그중 일부만", () => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.components = { hero: {}, fuse: { ticks: 0 }, buff: { left: 0 } };
+  d.prefabs = { a: { components: { fuse: { ticks: 5 }, buff: { left: 5 } } }, b: { components: { hero: {}, fuse: { ticks: 5 } } } };
+  d.initial = [{ prefab: "a", pos: { x: 50, y: 50 } }, { prefab: "b", pos: { x: 50, y: 50 } }];
+  const ticks = (sys: GameDef["systems"]) => {
+    d.systems = sys;
+    assert.deepEqual(validateDef(d, systems), []);
+    return entities(step(d, systems, createState(d, 1), [])).map((e) => [e.components.fuse.ticks, e.components.buff?.left]);
+  };
+  assert.deepEqual(ticks([{ use: "countdown", with: { field: ["fuse.ticks", "buff.left"] } }]), [[4, 4], [4, undefined]]);
+  assert.deepEqual(ticks([{ use: "countdown", with: { field: "fuse.ticks", tag: "hero" } }]), [[5, 5], [4, undefined]]);
+  d.systems = [{ use: "countdown", with: { field: ["fuse.ticks", "buff.left"] } }, { use: "countdown", with: { field: "fuse.ticks", tag: "hero" } }];
+  assert.match(validateDef(d, systems).join("\n"), /systems\[1\]: countdown 이 fuse\.ticks 를 두 번 줄인다/);
+});
+
+test("검증: 한 엔티티를 move 와 moveAndCollide 가 둘 다 움직이면 거부한다", () => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.components = { hero: {}, foe: {} };
+  d.prefabs = { hero: { components: { hero: {} } }, foe: { components: { foe: {} } } };
+  d.systems = [{ use: "moveAndCollide", with: { tag: "hero" } }, { use: "move", with: { tag: "foe" } }];
+  assert.deepEqual(validateDef(d, systems), []);
+  d.systems[1] = { use: "move" };
+  assert.match(validateDef(d, systems).join("\n"), /systems\[1\]: tag 없는 move 는 모든 엔티티를 움직이는데 moveAndCollide/);
+  d.systems[1] = { use: "move", with: { tag: ["foe", "hero"] } };
+  assert.match(validateDef(d, systems).join("\n"), /systems\[1\]: 프리팹 hero 를 move 와 moveAndCollide 가 둘 다 움직인다/);
+});
+
+test("despawnOutside bounds: view 면 카메라 화면(목표 위치) 밖에서 지운다", () => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.world = { width: 1000, height: 100, background: "#000" };
+  d.view = { width: 200, height: 100 };
+  d.components = { ...d.components, cam: {}, rock: {} };
+  d.prefabs.cam = { components: { cam: {} }, size: { x: 2, y: 2 } };
+  d.prefabs.rock = { components: { rock: {} }, size: { x: 2, y: 2 } };
+  d.camera = { follow: "cam" };
+  // 카메라는 x 500 중심 → 화면 [400, 600]. 380·620 은 margin 10 밖, 405·595 는 안
+  d.initial = [{ prefab: "cam", pos: { x: 500, y: 50 } }, ...[380, 405, 595, 620].map((x) => ({ prefab: "rock", pos: { x, y: 50 } }))];
+  d.systems = [{ use: "despawnOutside", with: { tag: "rock", margin: 10, bounds: "view" } }];
+  assert.deepEqual(validateDef(d, systems), []);
+  const s = step(d, systems, createState(d, 1), []);
+  assert.deepEqual(entities(s).filter((e) => "rock" in e.components).map((e) => e.pos.x), [405, 595]);
+  d.systems = [{ use: "despawnOutside", with: { tag: "rock", margin: 10 } }];
+  assert.equal(entities(step(d, systems, createState(d, 1), [])).length, 5, "기본(world)은 월드 안이면 남긴다");
 });
 
 test("검증: 컴포넌트 선언·프리팹 값·필드 참조를 검사한다", () => {
@@ -200,7 +265,7 @@ test("씬: 메뉴 → 플레이 → (승리) 엔딩 → 메뉴", () => {
   let s = createState(d, 1);
   assert.equal(s.scene, "menu");
   assert.equal(entities(s).length, 0);
-  s = step(d, systems, s, ["start"]); // minTicks 전이라 무시
+  s = step(d, systems, s, ["start"]); // afterTicks 전이라 무시
   assert.equal(s.scene, "menu");
   s = step(d, systems, s, []);
   s = step(d, systems, s, ["start"]);
@@ -269,7 +334,7 @@ test("이벤트: emit 은 a 엔티티 위치를 기록 (파티클용)", () => {
     components: { hero: {}, coin: {} },
     prefabs: { hero: { components: { hero: {} } }, coin: { components: { coin: {} } } },
     initial: [{ prefab: "hero", pos: { x: 20, y: 30 } }, { prefab: "coin", pos: { x: 20, y: 30 } }],
-    systems: [{ use: "collide", with: { a: "hero", b: "coin", event: "got" } }],
+    systems: [{ use: "overlap", with: { a: "hero", b: "coin", event: "got" } }],
   };
   const s = step(d, systems, createState(d, 1), []);
   assert.deepEqual(

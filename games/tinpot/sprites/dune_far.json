@@ -1,12 +1,30 @@
 {
   "$schema": "../../../schema/parts/sprites.schema.json",
-  "palette": {"m":"#e8a87c"},
+  "palette": {"a":"#f6c49a","b":"#e8a87c","c":"#d9946a"},
   "pixels": [
-    "..........mmmmmm................",
-    "......mmmmmmmmmmmmm.............",
-    "...mmmmmmmmmmmmmmmmmmmm.........",
-    ".mmmmmmmmmmmmmmmmmmmmmmmmmm.....",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm..",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "................................................................................................",
+    "................................................................................................",
+    "................................................................................................",
+    "................................................................................................",
+    "................................................................................................",
+    ".......................................................aaaaaaaaaaa.............aaaaaaaaaaa......",
+    ".....................................................aaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaa....",
+    "...................................................aaaabbbbbbbbbbbaaaaaaaaaaaaabbbbbbbbbbbaaaa..",
+    "..................................................aaabbbbbbbbbbbbbbbbbbbabbbbbbbbbbbbbbbbbbbaaa.",
+    ".................................................aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa",
+    "aa.............................................aaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba",
+    "aaa...........................................aaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "bbaaa.......................................aaabbbbbbbbbbbbbbbbbbcbbbbbbbbbbbbbbbbbbbbbcbbbbbbbb",
+    "bbbaaaa...........aaaaaaaaaaaaa...........aaaabbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbb",
+    "bbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbb",
+    "bbbbbbbaaaaaaaaaaabbbbbbbbbbbbbaaaaaaaaaaabbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbb",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcb",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbb",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbb",
+    "bbbcbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbb",
+    "bbcbbbbbbbbbbbbbbbbbbbbbcbbbbbbbbbbbbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbb",
+    "bcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbb",
+    "cbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbb",
+    "bbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbbbbcbbbbbbbb"
   ]
 }

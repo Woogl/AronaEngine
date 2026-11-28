@@ -60,7 +60,7 @@
   "components": {"player":{},"boss":{},"shot":{},"bullet":{},"demo":{}},
   "initial": [{"prefab":"player","pos":{"x":240,"y":560}},{"prefab":"boss","pos":{"x":240,"y":110}}],
   "systems": [
-    {"use":"controlVelocity","with":{"tag":"player","speed":240}},
+    {"use":"inputMove","with":{"tag":"player","speed":240}},
     {"use":"followPointer","with":{"tag":"player","speed":300,"action":"steer"}},
     {"use":"sway","with":{"tag":"boss","amplitude":150,"period":420}},
     {
@@ -69,18 +69,7 @@
     },
     {
       "use": "shoot",
-      "with": {
-        "tag": "boss",
-        "shot": "bullet",
-        "count": 14,
-        "every": 24,
-        "speed": 130,
-        "turn": 9,
-        "jitter": 10,
-        "whenVar": "damage",
-        "range": [0,400],
-        "spread": 360
-      }
+      "with": {"tag":"boss","shot":"bullet","count":14,"every":24,"speed":130,"turn":9,"jitter":10,"spread":360}
     },
     {
       "use": "shoot",
@@ -92,9 +81,7 @@
         "speed": 190,
         "spread": 50,
         "aimAt": "player",
-        "jitter": 6,
-        "whenVar": "damage",
-        "range": [0,400]
+        "jitter": 6
       }
     },
     {
@@ -106,8 +93,7 @@
         "every": 3,
         "speed": 60,
         "turn": 5,
-        "whenVar": "damage",
-        "range": [120,400],
+        "modes": ["phase2","phase3"],
         "spread": 360
       }
     },
@@ -120,51 +106,40 @@
         "every": 3,
         "speed": 60,
         "turn": -5,
-        "whenVar": "damage",
-        "range": [260,400],
+        "modes": ["phase3"],
         "spread": 360
       }
     },
     {
       "use": "shoot",
-      "with": {
-        "tag": "boss",
-        "shot": "bullet",
-        "count": 36,
-        "every": 30,
-        "speed": 70,
-        "turn": 5,
-        "whenVar": "damage",
-        "range": [260,400],
-        "spread": 360
-      }
+      "with": {"tag":"boss","shot":"bullet","count":36,"every":30,"speed":70,"turn":5,"modes":["phase3"],"spread":360}
     },
     {"use":"move"},
     {"use":"clampToWorld","with":{"tag":"player"}},
-    {"use":"despawnOutside","with":{"tag":"bullet","margin":16}},
-    {"use":"despawnOutside","with":{"tag":"shot","margin":16}},
-    {"use":"collide","with":{"a":"shot","b":"boss","event":"strike"}},
-    {"use":"collide","with":{"a":"player","b":"bullet","event":"hit","skipIf":"blink.ticks"}},
-    {"use":"hurt","with":{"on":"hit","blinkTicks":120,"event":"hurt"}},
+    {"use":"despawnOutside","with":{"tag":["bullet","shot"],"margin":16}},
+    {"use":"overlap","with":{"a":"shot","b":"boss","event":"strike"}},
+    {"use":"overlap","with":{"a":"player","b":"bullet","event":"hit"}},
+    {"use":"hurt","with":{"on":"hit","invulnTicks":120,"event":"hurt"}},
     {"use":"rules","with":{"strikeDamage":1,"strikeScore":10,"hitLives":1,"winDamage":400}},
-    {"use":"countdown","with":{"tag":"player","field":"blink.ticks"}}
+    {"use":"bossPhase","with":{"tag":"boss","var":"damage","phase2":120,"phase3":260}},
+    {"use":"countdown","with":{"field":"blink.ticks"}}
   ],
   "particles": {
     "burst": {"count":48,"speed":[80,340],"life":0.8,"size":3,"colors":["#00f0ff","#ff2bd6","#ffe600","#ffffff"]},
     "spark": {"count":4,"speed":[60,160],"life":0.22,"size":2,"colors":["#00f0ff","#ffffff"]}
   },
-  "fx": {"hit":"burst","strike":"spark"},
-  "shake": {"hit":10},
+  "fx": {"hurt":"burst","strike":"spark"},
+  "shake": {"hurt":10},
   "sounds": {
     "hit": {"wave":"square","freq":640,"freqEnd":60,"duration":0.32,"volume":0.16},
     "tick": {"wave":"sine","freq":2200,"freqEnd":1700,"duration":0.025,"volume":0.04},
     "start": {"wave":"sawtooth","freq":220,"freqEnd":880,"duration":0.25,"volume":0.12}
   },
-  "sfx": {"hit":"hit","strike":"tick","scene":"start"},
+  "sfx": {"hurt":"hit","strike":"tick","scene":"start"},
   "hud": [
     {"text":"","icon":"heart","repeat":"lives","x":12,"y":30,"size":18},
     {"text":"{score}","x":240,"y":32,"align":"center","size":24},
     {"text":"BOSS {damage}/400","x":468,"y":30,"align":"right","size":14,"color":"#ff2bd6"}
   ],
-  "post": {"bloom":{"strength":1.6,"threshold":0.3,"radius":12},"vignette":0.5,"aberration":1.2,"ripple":{"hit":14}}
+  "post": {"bloom":{"strength":1.6,"threshold":0.3,"radius":12},"vignette":0.5,"aberration":1.2,"ripple":{"hurt":14}}
 }

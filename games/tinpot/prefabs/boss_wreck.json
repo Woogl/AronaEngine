@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"bosswreck":{},"fuse":{"ticks":110},"blink":{"ticks":110}},
+  "shape": "rect",
+  "size": {"x":64,"y":60},
+  "drawSize": {"x":96,"y":96},
+  "sprite": "boss1"
+}

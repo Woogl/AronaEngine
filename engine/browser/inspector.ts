@@ -1,8 +1,9 @@
-// 인스펙터 1차 (브라우저 전용, 시뮬레이션에 영향 없음): 히트박스, 상태 패널(vars·아키타입·선택한 엔티티), 일시정지·한 틱씩.
+// 인스펙터 1차 (브라우저 전용, 시뮬레이션에 영향 없음): 히트박스, 상태 패널(vars·아키타입·mode·선택한 엔티티), 일시정지·한 틱씩.
 //   켜기: F2 또는 주소에 ?inspect. 켠 동안 P = 일시정지/재개, N = 한 틱 진행(일시정지 중), Alt+클릭 = 엔티티 선택.
 //   AI 는 같은 정보를 __engine.dump() 로 읽는다. 이 화면은 사람이 확인할 때 쓴다.
-import { core, entities, viewRow } from "../sim/ecs.ts";
-import { viewSize, type DrawCmd } from "../sim/draw.ts";
+import { core, entities, fieldCol, numCol, viewRow } from "../sim/ecs.ts";
+import { viewSize } from "../sim/camera.ts";
+import type { DrawCmd } from "../sim/draw.ts";
 import type { GameDef, State, Vec } from "../sim/types.ts";
 
 export interface InspectorHost {
@@ -26,7 +27,7 @@ export function createInspector(host: InspectorHost) {
     show();
   };
   const panel = document.createElement("pre");
-  panel.id = "nolda-inspector";
+  panel.id = "arona-inspector";
   panel.style.cssText =
     "position:fixed;top:8px;right:8px;max-width:340px;max-height:90vh;overflow:auto;margin:0;padding:8px 10px;z-index:20;" +
     "background:rgba(2,6,23,0.85);color:#e2e8f0;font:11px/1.4 ui-monospace,Consolas,monospace;border:1px solid #334155;border-radius:6px;white-space:pre-wrap";
@@ -100,6 +101,12 @@ export function createInspector(host: InspectorHost) {
       last = now;
       const s = host.state();
       const arche = s.ecs.tables.map((t) => `  ${t.components.join("+") || "(컴포넌트 없음)"}: ${t.ids.length}`);
+      // 상태 머신(mode): 엔티티마다 지금 상태와 그 상태로 지난 틱
+      const modes: string[] = [];
+      for (const t of s.ecs.tables) {
+        const name = fieldCol(t, "mode.name"), ticks = numCol(t, "mode.ticks");
+        if (name && ticks) t.ids.forEach((id, r) => modes.push(`#${id} ${String(name[r])} (${ticks[r]}틱)`));
+      }
       const count = s.ecs.tables.reduce((n, t) => n + t.ids.length, 0);
       // 선택한 엔티티만 읽기 쉬운 JSON 으로 (전체 덤프를 만들지 않게). 사라졌으면 선택 해제
       let sel: ReturnType<typeof viewRow> | undefined;
@@ -110,11 +117,12 @@ export function createInspector(host: InspectorHost) {
       if (!sel) selected = undefined;
       const d = { tick: s.tick, scene: s.scene, status: s.status, vars: s.vars };
       panel.textContent = [
-        `NoldaEngine 인스펙터  (F2 닫기 · P ${host.paused() ? "재개" : "일시정지"} · N 한 틱 · Alt+클릭 선택)`,
+        `AronaEngine 인스펙터  (F2 닫기 · P ${host.paused() ? "재개" : "일시정지"} · N 한 틱 · Alt+클릭 선택)`,
         `렌더러 ${renderer} · 틱 ${d.tick} · 씬 ${d.scene || "-"} · ${d.status}${host.paused() ? " · 일시정지" : ""}`,
         `vars ${JSON.stringify(d.vars)}`,
         `엔티티 ${count}`,
         ...arche,
+        ...(modes.length ? [`모드 ${modes.join(" · ")}`] : []),
         sel ? `선택 #${sel.id}\n${JSON.stringify(sel, null, 1)}` : "선택 없음",
       ].join("\n");
     },

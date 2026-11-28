@@ -4,7 +4,7 @@
   "initial": [],
   "result": "lost",
   "backdrop": {"sky":["#1b1b2f","#3d2c5e"],"stars":{"count":40,"colors":["#ffffff","#ffd6a5"],"size":2}},
-  "systems": [{"use":"gotoOnAction","with":{"action":"jump","scene":"title","minTicks":45}}],
+  "systems": [{"use":"sceneChange","with":{"action":"jump","scene":"title","afterTicks":45}}],
   "hud": [
     {"text":"GAME OVER","x":240,"y":120,"align":"center","size":44,"color":"#ef476f"},
     {"text":"{coins}","icon":"coin","x":240,"y":170,"align":"center","size":20},

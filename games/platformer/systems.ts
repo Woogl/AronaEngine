@@ -1,7 +1,8 @@
 // Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
 import { num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as platformerControl from "../../modules/platformer-control/index.ts";
+import * as inputMove from "../../modules/input-move/index.ts";
+import * as jump from "../../modules/jump/index.ts";
 import * as patrol from "../../modules/patrol/index.ts";
 import * as stomp from "../../modules/stomp/index.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
@@ -18,7 +19,7 @@ function each(ctx: Ctx, type: string, f: (a: number | undefined, b: number | und
   for (const ev of ctx.state.events) if (ev.type === type) f(ev.a, ev.b);
 }
 
-/** 코인·밟기·죽음 (collide·stomp·platformerControl 이 낸 이벤트) */
+/** 코인·밟기·죽음 (overlap·stomp·jump 가 낸 이벤트) */
 const rules = system(
   { corpse: ref("prefab"), ghost: ref("prefab"), coinValue: num(), deathLives: num() },
   "pickup: 코인 삭제·coins+coinValue / stomp: 적 자리에 corpse·적 삭제 / hurt·spiked·fell: 플레이어 자리에 ghost·플레이어 삭제·lives-deathLives (한 틱에 여러 번 죽어도 한 번)",
@@ -64,4 +65,4 @@ const stage = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...platformerControl.systems, ...patrol.systems, ...stomp.systems, rules, stage };
+export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...patrol.systems, ...stomp.systems, rules, stage };

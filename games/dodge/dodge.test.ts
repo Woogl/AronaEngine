@@ -25,7 +25,8 @@ test("게임 오버·승리: 가만히 있으면 결국 지고, 숙련 봇은 �
 
 test("무적 시간: 맞은 직후 90틱 동안은 다시 맞지 않는다", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.idle });
-  const hits = r.events.filter((e) => e.type === "hit").map((e) => e.tick);
+  const hits = r.events.filter((e) => e.type === "hurt").map((e) => e.tick);
+  assert.ok(hits.length >= 2, `피격 ${hits.length}번`);
   for (let i = 1; i < hits.length; i++) assert.ok(hits[i] - hits[i - 1] >= 90, `연속 피격 간격 ${hits[i] - hits[i - 1]}틱`);
 });
 

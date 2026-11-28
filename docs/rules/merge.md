@@ -3,7 +3,7 @@
 > 작업을 시작하거나(선점·브랜치) PR 을 열고 머지할 때 읽는다. 핵심 원칙은 [AGENTS.md](../../AGENTS.md).
 
 ## 동시 작업 (여러 AI·사람이 한 저장소에서)
-- **작업 하나 = 이슈 하나 = 브랜치 하나 = worktree 하나.** 다른 작업이 쓰는 폴더에서 브랜치를 바꾸거나 커밋하지 않는다. 최신 main 에서 새 폴더를 만든다: `git fetch origin && git worktree add ../NoldaEngine-<짧은이름> -b <브랜치> origin/main` → 그 폴더에서 `npm ci`. 머지되면 `git worktree remove ../NoldaEngine-<짧은이름>`.
+- **작업 하나 = 이슈 하나 = 브랜치 하나 = worktree 하나.** 다른 작업이 쓰는 폴더에서 브랜치를 바꾸거나 커밋하지 않는다. 최신 main 에서 새 폴더를 만든다: `git fetch origin && git worktree add ../AronaEngine-<짧은이름> -b <브랜치> origin/main` → 그 폴더에서 `npm ci`. 머지되면 `git worktree remove ../AronaEngine-<짧은이름>`.
 - **선점(claim):** 시작 전에 `gh issue list --label in-progress` 로 진행 중인 작업을 본다. 건드릴 영역이 겹치는 이슈가 열려 있으면 시작하지 말고 그 이슈에 댓글로 조율한다. 겹치지 않으면 이슈를 만든다: `gh issue create --label in-progress --title "[영역] 할 일" --body "브랜치: …, 건드릴 파일: …"`. 영역: `engine`(engine 코어·types·schema), `systems`(engine/sim/systems.ts), `render`(렌더·소리·입력·브라우저), `tools`, `ci`, `docs`(AGENTS·docs/rules·README·ROADMAP), `game:<id>`. PR 본문에 `Closes #<번호>` 를 넣어 머지 때 선점이 풀리게 한다. 그만두면 `in-progress` 라벨을 떼고 이유를 댓글로 남긴다.
 - **충돌 줄이기:** 공용 파일(`types.ts`·`schema.ts`·`systems.ts`·AGENTS.md·docs/rules)은 작게 따로 고친다. 생성물(`schema/`, `dist/`)은 커밋하지 않으니 충돌하지 않는다 (`npm ci`/`npm run schema` 가 만든다. pull·rebase 뒤에는 `npm run schema` 로 다시 만든다). JSON 충돌은 내용만 맞추고 `npm run format` 을 다시 돌린다.
 - **JSON 정규 포맷:** 키 순서는 쓴 그대로(정수 모양 키만 맨 앞), 한 줄(공백 없는 JSON)이 120자 안이면 한 줄 아니면 원소마다 한 줄, 스프라이트 `pixels`·타일맵 `rows` 는 항상 한 행씩. 손으로 맞추지 말고 `npm run format`. CI 가 `format:check` 로 막는다.

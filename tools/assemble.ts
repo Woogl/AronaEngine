@@ -67,7 +67,7 @@ export function assembleGame(dir: string): { def: Record<string, unknown>; error
     if (own !== undefined || Object.keys(merged).length) def[part] = merged; // 빈 폴더는 항목을 만들지 않는다
   }
   def.prefabs ??= {};
-  // 쓰는 시스템(모듈 포함)의 전용 컴포넌트를 넣는다 (예: platformerControl 의 jumper)
+  // 쓰는 시스템(모듈 포함)의 전용 컴포넌트를 넣는다 (예: jump 의 jumper)
   const sc = withSystemComponents(def as unknown as GameDef, allSystems);
   for (const e of sc.errors) errors.push(`${dir}/game.json: ${e}`);
   return { def: sc.def as unknown as Record<string, unknown>, errors };

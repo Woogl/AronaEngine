@@ -21,9 +21,10 @@
   "backdrop": {
     "sky": ["#2d1b3d","#a23e48","#f28f3b"],
     "layers": [
-      {"sprite":"smoke","y":40,"scale":4,"parallax":0.1,"gap":180,"drift":5},
-      {"sprite":"dune_far","y":170,"scale":6,"parallax":0.2,"fillBelow":"#e8a87c"},
-      {"sprite":"mesa","y":150,"scale":5,"parallax":0.4,"gap":120,"fillBelow":"#8c3f22"}
+      {"sprite":"smoke","y":30,"scale":2,"parallax":0.05,"gap":140,"drift":6},
+      {"sprite":"towers","y":132,"scale":2,"parallax":0.15,"gap":60,"fillBelow":"#5b3550"},
+      {"sprite":"dune_far","y":206,"scale":2,"parallax":0.25,"fillBelow":"#e8a87c"},
+      {"sprite":"mesa","y":196,"scale":2,"parallax":0.45,"gap":80,"fillBelow":"#a84f30"}
     ]
   },
   "bgm": "march",
@@ -57,13 +58,15 @@
     }
   },
   "animations": {
-    "hero_idle": {"frames":["hero","hero","hero","hero","hero","hero_blink"],"fps":4},
-    "hero_run": {"frames":["hero_run1","hero","hero_run2","hero"],"fps":14},
+    "hero_idle": {"frames":["hero","hero","hero","hero_blink","hero_blink","hero_blink"],"fps":3},
+    "hero_run": {"frames":["hero_run1","hero_run2","hero_run3","hero_run4","hero_run5","hero_run6"],"fps":14},
     "hero_air": {"frames":["hero_jump"],"fps":1},
-    "grunt_walk": {"frames":["grunt1","grunt2"],"fps":5},
+    "grunt_walk": {"frames":["grunt1","grunt2","grunt3","grunt4"],"fps":7},
     "turret_idle": {"frames":["turret","turret","turret","turret","turret","turret_fire"],"fps":6},
     "boss_walk": {"frames":["boss1","boss2"],"fps":3},
-    "boom_burst": {"frames":["boom1","boom2","boom3"],"fps":8,"loop":false}
+    "boom_burst": {"frames":["boom1","boom2","boom3","boom4","boom5"],"fps":12,"loop":false},
+    "grunt_die": {"frames":["grunt_hit","grunt_hit","grunt_fall","grunt_down"],"fps":10,"loop":false},
+    "shot_fly": {"frames":["muzzle1","muzzle2","tracer"],"fps":30,"loop":false}
   },
   "components": {
     "player": {},
@@ -80,7 +83,10 @@
     "medkit": {},
     "health": {"hp":1},
     "gun": {"power":0},
-    "life": {"ticks":0}
+    "life": {"ticks":0},
+    "wreck": {},
+    "bosswreck": {},
+    "fuse": {"ticks":0}
   },
   "initial": [],
   "tilemap": {
@@ -112,10 +118,8 @@
     ]
   },
   "systems": [
-    {
-      "use": "platformerControl",
-      "with": {"tag":"player","speed":170,"jump":560,"accel":1500,"decel":2200,"jumpCut":0.45,"jumpEvent":"jump"}
-    },
+    {"use":"inputMove","with":{"tag":"player","speed":170,"axes":"x","accel":1500,"decel":2200,"airControl":0.65}},
+    {"use":"jump","with":{"tag":"player","jump":560,"jumpCut":0.45,"jumpEvent":"jump"}},
     {
       "use": "shoot",
       "with": {
@@ -188,9 +192,7 @@
         "speed": 170,
         "spread": 30,
         "aimAt": "player",
-        "reach": 440,
-        "whenVar": "bossDmg",
-        "range": [0,50]
+        "reach": 440
       }
     },
     {
@@ -204,8 +206,7 @@
         "turn": 9,
         "aimAt": "player",
         "reach": 440,
-        "whenVar": "bossDmg",
-        "range": [15,50],
+        "modes": ["phase2","phase3"],
         "spread": 360
       }
     },
@@ -221,29 +222,25 @@
         "jitter": 6,
         "aimAt": "player",
         "reach": 440,
-        "whenVar": "bossDmg",
-        "range": [35,50]
+        "modes": ["phase3"]
       }
     },
-    {"use":"gravity","with":{"tag":"player","g":1500,"maxFall":760}},
-    {"use":"gravity","with":{"tag":"enemy","g":1500,"maxFall":760}},
+    {"use":"gravity","with":{"tag":["player","enemy","wreck"],"g":1500,"maxFall":760}},
     {"use":"moveAndCollide","with":{"tag":"player","landEvent":"land"}},
-    {"use":"moveAndCollide","with":{"tag":"enemy"}},
-    {"use":"move","with":{"tag":"shot"}},
-    {"use":"move","with":{"tag":"bullet"}},
+    {"use":"moveAndCollide","with":{"tag":["enemy","wreck"]}},
+    {"use":"move","with":{"tag":["shot","bullet"]}},
     {
       "use": "animate",
       "with": {"tag":"player","idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_air","minSpeed":20}
     },
-    {
-      "use": "stomp",
-      "with": {"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hit","bounce":380,"skipIf":"blink.ticks"}
-    },
-    {"use":"collide","with":{"a":"shot","b":"enemy","event":"strike"}},
-    {"use":"collide","with":{"a":"player","b":"bullet","event":"hit","skipIf":"blink.ticks"}},
-    {"use":"hurt","with":{"on":"hit","blinkTicks":100,"knockback":320,"event":"hurt"}},
-    {"use":"collide","with":{"a":"player","b":"heavy","event":"powerup"}},
-    {"use":"collide","with":{"a":"player","b":"medkit","event":"heal"}},
+    {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hit","bounce":380}},
+    {"use":"overlap","with":{"a":"shot","b":"enemy","event":"strike"}},
+    {"use":"overlap","with":{"a":"player","b":"bullet","event":"hit"}},
+    {"use":"hurt","with":{"on":"hit","invulnTicks":100,"knockback":320,"event":"hurt"}},
+    {"use":"overlap","with":{"a":"player","b":"heavy","event":"powerup"}},
+    {"use":"overlap","with":{"a":"player","b":"medkit","event":"heal"}},
+    {"use":"countdown","with":{"tag":"wreck","field":"fuse.ticks","destroyAtZero":true}},
+    {"use":"countdown","with":{"tag":"bosswreck","field":"fuse.ticks","destroyAtZero":true,"event":"bossdown"}},
     {
       "use": "rules",
       "with": {
@@ -255,15 +252,25 @@
         "bossScore": 5000,
         "hitBlink": 6,
         "heavyTicks": 900,
-        "maxLives": 5
+        "maxLives": 5,
+        "corpse": "grunt_corpse",
+        "turretWreck": "turret_wreck",
+        "bossWreck": "boss_wreck",
+        "scrap": ["scrap_bolt","scrap_plate","scrap_gear"],
+        "scrapCount": 5,
+        "scrapSpeed": 160,
+        "knockback": 120,
+        "fadeTicks": 40,
+        "chainEvery": 9,
+        "downEvent": "down",
+        "chainEvent": "chain"
       }
     },
-    {"use":"countdown","with":{"tag":"player","field":"blink.ticks"}},
-    {"use":"countdown","with":{"tag":"enemy","field":"blink.ticks"}},
-    {"use":"countdown","with":{"tag":"player","field":"gun.power"}},
-    {"use":"countdown","with":{"tag":"life","field":"life.ticks","destroyAtZero":true}},
+    {"use":"bossPhase","with":{"tag":"boss","phase2Hp":35,"phase3Hp":15}},
+    {"use":"countdown","with":{"field":["blink.ticks","gun.power"]}},
+    {"use":"countdown","with":{"field":"life.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"bullet","margin":16}},
-    {"use":"despawnOutside","with":{"tag":"shot","margin":16}}
+    {"use":"despawnOutside","with":{"tag":"shot","margin":16,"bounds":"view"}}
   ],
   "particles": {
     "spark": {"count":5,"speed":[40,140],"life":0.2,"size":2,"colors":["#ffe066","#ffffff"]},
@@ -285,7 +292,8 @@
       "colors": ["#8ecae6","#ffffff","#3a86ff"],
       "angle": -90,
       "spread": 160
-    }
+    },
+    "chip": {"count":8,"speed":[40,140],"life":0.35,"size":2,"colors":["#a9b8c6","#fff3c4","#f4a259"],"gravity":300}
   },
   "fx": {
     "strike": "spark",
@@ -295,9 +303,11 @@
     "jump": "dust",
     "hurt": "ouch",
     "powerup": "glow",
-    "heal": "glow"
+    "heal": "glow",
+    "down": "chip",
+    "chain": "blast"
   },
-  "shake": {"kill":3,"stomp":3,"hurt":6,"land":1},
+  "shake": {"kill":3,"stomp":3,"hurt":6,"land":1,"chain":4,"down":1.5},
   "sounds": {
     "shoot": {"wave":"square","freq":900,"freqEnd":300,"duration":0.06,"volume":0.06},
     "clank": {"wave":"triangle","freq":2200,"freqEnd":1600,"duration":0.025,"volume":0.05},
@@ -305,7 +315,8 @@
     "hurt": {"wave":"square","freq":520,"freqEnd":110,"duration":0.28,"volume":0.14},
     "jump": {"wave":"triangle","freq":260,"freqEnd":520,"duration":0.09,"volume":0.1},
     "power": {"wave":"triangle","freq":440,"freqEnd":1320,"duration":0.3,"volume":0.18},
-    "start": {"wave":"square","freq":196,"freqEnd":784,"duration":0.45,"volume":0.1}
+    "start": {"wave":"square","freq":196,"freqEnd":784,"duration":0.45,"volume":0.1},
+    "thud": {"wave":"triangle","freq":160,"freqEnd":70,"duration":0.18,"volume":0.16}
   },
   "sfx": {
     "fire": "shoot",
@@ -316,7 +327,9 @@
     "jump": "jump",
     "powerup": "power",
     "heal": "power",
-    "scene": "start"
+    "scene": "start",
+    "down": "thud",
+    "chain": "boom"
   },
   "hud": [
     {"text":"","icon":"dogtag","repeat":"lives","x":12,"y":28,"size":18},

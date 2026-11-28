@@ -16,6 +16,6 @@ for (const part of PART_DIRS) {
   const item = props[part]?.additionalProperties;
   if (!item) continue;
   const withSchema = item.properties ? { ...item, properties: { $schema: { type: "string" }, ...(item.properties as object) } } : item;
-  writeFileSync(`schema/parts/${part}.schema.json`, JSON.stringify({ $schema: schema.$schema, title: `NoldaEngine ${part} item`, ...withSchema }, null, 2) + "\n");
+  writeFileSync(`schema/parts/${part}.schema.json`, JSON.stringify({ $schema: schema.$schema, title: `AronaEngine ${part} item`, ...withSchema }, null, 2) + "\n");
 }
 console.log("schema/game.schema.json schema/game.schema.md schema/systems.md schema/parts/*.schema.json");

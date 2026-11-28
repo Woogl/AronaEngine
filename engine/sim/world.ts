@@ -1,6 +1,6 @@
 // 시뮬레이션 코어: createState(초기 상태)·step(한 틱: 시스템 실행, 명령 버퍼 반영, 씬 전환)·시스템 컨텍스트(ctx).
 import { componentFields, makeComponent, splitField } from "./components.ts";
-import { cloneState, compact, core, fieldCol, insertRow, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
+import { cloneState, compact, core, fieldCol, insertRow, numCol, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
 import { withDefaults } from "./params.ts";
 import { MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { createRng } from "./rng.ts";
@@ -8,6 +8,9 @@ import { tileSpawns } from "./tilemap.ts";
 import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vec } from "./types.ts";
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
+
+/** 테이블이 컴포넌트를 가졌는가 (배열이면 그중 하나라도) */
+const hasAny = (t: Table, c: string | readonly string[]) => (typeof c === "string" ? t.components.includes(c) : c.some((x) => t.components.includes(x)));
 
 /** 씬이 적용된 유효 게임 정의. 시스템·렌더러·봇은 항상 이것을 본다. scenes 가 없으면 def 그대로 */
 export function sceneDef(def: GameDef, scene: string): GameDef {
@@ -223,8 +226,8 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       const src = at ? { x: core(at.t).x[at.row], y: core(at.t).y[at.row] } : p;
       state.events.push(src ? { tick: state.tick, type, a, b, x: Math.round(src.x), y: Math.round(src.y) } : { tick: state.tick, type, a, b });
     },
-    rows: (...comps) => rowsById(store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => t.components.includes(c)))),
-    tables: (...comps) => store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => t.components.includes(c))),
+    rows: (...comps) => rowsById(store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => hasAny(t, c)))),
+    tables: (...comps) => store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => hasAny(t, c))),
     locate,
     get,
     alive,
@@ -238,6 +241,15 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       else addComponent(id, comp, { [field]: value });
     },
     addComponent,
+    setMode: (id, name) => {
+      const e = get(id);
+      const queued = adds.get(id)?.mode; // 이 시스템에서 처음 붙여 아직 대기 중인 mode
+      const now = queued && Object.hasOwn(queued, "name") ? queued.name : Object.hasOwn(e?.components ?? {}, "mode") ? e?.components.mode.name : undefined;
+      if (!e || now === name) return;
+      ctx.setField(id, "mode.name", name);
+      ctx.setField(id, "mode.ticks", 0);
+      ctx.emit("mode", id);
+    },
     goto: (scene) => void (next ??= scene),
   };
   for (const ref of def.systems) {
@@ -248,6 +260,11 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     // 열 길이가 행 수와 같아야 한다 (타입을 우회한 구조 변경을 바로 잡아낸다: 명령 버퍼로만 생성·삭제)
     for (const t of store.tables) for (const k in t.cols) if (t.cols[k].length !== t.ids.length) throw new Error(`시스템 ${ref.use} 가 테이블 ${t.key} 의 열 ${k} 길이를 직접 바꿨다 (생성·삭제는 ctx.spawn·destroy 로)`);
     if (state.status !== "playing" || next) break;
+  }
+  // 상태 머신: 이번 틱을 그 상태로 지냈다 (바꾼 틱이 끝나면 1)
+  for (const t of store.tables) {
+    const ticks = numCol(t, "mode.ticks");
+    if (ticks) for (let r = 0; r < ticks.length; r++) ticks[r] += 1;
   }
   store.tables = store.tables.filter((t) => t.ids.length > 0); // 빈 아키타입은 버린다 (해시·덤프를 작게)
   const sc = baseDef.scenes?.[state.scene];

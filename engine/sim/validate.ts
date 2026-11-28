@@ -12,7 +12,7 @@ const PAD_BUTTONS = new Set(
 );
 
 /** 엔진이 파라미터 없이 고정 이름으로 내는 이벤트 (씬 전환의 scene) */
-export const FIXED_EVENTS = ["scene"] as const;
+export const FIXED_EVENTS = ["scene", "mode"] as const;
 
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
@@ -248,6 +248,30 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     // 이 씬에서 생길 수 있는 프리팹 중 자식이 있으면 이 씬의 systems 에 followParent 가 있어야 한다
     const withKids = [...scenePrefabs].filter((n) => childrenOf(n).length);
     if (withKids.length) nd(d.systems?.some((x) => x.use === "followParent"), `systems: 자식이 있는 프리팹(${withKids.join(", ")})이 생기므로 followParent 가 필요 (이동·충돌 뒤에)`);
+    // move 와 moveAndCollide 가 같은 엔티티를 두 번 움직이지 않게 (tag 가 없는 move 는 모든 엔티티)
+    const tagList = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    const solidTags = (d.systems ?? []).filter((x) => x.use === "moveAndCollide").flatMap((x) => tagList(x.with?.tag));
+    if (solidTags.length)
+      (d.systems ?? []).forEach((x, n) => {
+        if (x.use !== "move") return;
+        const moveTags = tagList(x.with?.tag);
+        if (!moveTags.length) return void nd(false, `systems[${n}]: tag 없는 move 는 모든 엔티티를 움직이는데 moveAndCollide(${solidTags.join(", ")})도 있다. move 에 tag 를 준다`);
+        for (const pf of scenePrefabs) {
+          const comps = Object.keys(resolvePrefab(def, pf)?.components ?? {});
+          if (comps.some((c) => moveTags.includes(c)) && comps.some((c) => solidTags.includes(c)))
+            nd(false, `systems[${n}]: 프리팹 ${pf} 를 move 와 moveAndCollide 가 둘 다 움직인다 (한 엔티티는 둘 중 하나로만)`);
+        }
+      });
+    // countdown 이 같은 필드를 두 번 줄이지 않게 (tag 로 나눈 것끼리만 같은 필드를 함께 쓸 수 있다)
+    const counted = new Map<string, boolean>(); // 필드 → tag 없이 쓰였나
+    (d.systems ?? []).forEach((x, n) => {
+      if (x.use !== "countdown") return;
+      const untagged = x.with?.tag === undefined;
+      for (const f of tagList(x.with?.field)) {
+        if (counted.has(f) && (untagged || counted.get(f))) nd(false, `systems[${n}]: countdown 이 ${f} 를 두 번 줄인다 (한 번만, 엔티티마다 다르게 끝내려면 둘 다 tag 로 나눈다)`);
+        counted.set(f, untagged || (counted.get(f) ?? false));
+      }
+    });
     for (const l of listens) nd(events.has(l.name), `${l.path}: "${l.name}" 를 발생시키는 시스템이 없음 (게임 전용 시스템이 emit 한다면 emits() 로 선언)`);
     const tm = d.tilemap;
     if (tm) {

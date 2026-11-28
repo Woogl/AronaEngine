@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "initial": [],
-  "systems": [{"use":"gotoOnAction","with":{"action":"start","scene":"play","minTicks":45}}],
+  "systems": [{"use":"sceneChange","with":{"action":"start","scene":"play","afterTicks":45}}],
   "result": "lost",
   "bgm": "title",
   "hud": [

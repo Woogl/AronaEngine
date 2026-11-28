@@ -76,9 +76,9 @@ test("ECS: 다른 아키타입으로 옮겨져도 테이블 안은 번호 순이
   let s = step(d, probe, createState(d, 1), []); // 3 → a+hp
   s = step(def([{ use: "setHp", with: { id: 1, field: "hp.v" } }]), probe, s, []); // 1 → a+hp (3 보다 앞에)
   assert.deepEqual(s.ecs.tables.find((t) => t.key === "a+hp")?.ids, [1, 3]);
-  // 모든 엔티티가 한 점에 겹치게 하고 collide: 이벤트 a/b 쌍이 번호 순서여야 한다
+  // 모든 엔티티가 한 점에 겹치게 하고 overlap: 이벤트 a/b 쌍이 번호 순서여야 한다
   for (const t of s.ecs.tables) for (let r = 0; r < t.ids.length; r++) core(t).x[r] = 0;
-  const c = def([{ use: "collide", with: { a: "a", b: "a", event: "hit" } }]);
+  const c = def([{ use: "overlap", with: { a: "a", b: "a", event: "hit" } }]);
   const out = step(c, probe, s, []);
   const pairs = out.events.map((e) => `${e.a}-${e.b}`);
   assert.deepEqual(pairs.slice(0, 3), ["1-2", "1-3", "1-4"]);

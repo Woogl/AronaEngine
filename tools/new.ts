@@ -35,7 +35,7 @@ function templateFiles(id: string, title: string): Record<string, string> {
       startScene: "title",
       components: { player: {} },
       initial: [],
-      systems: [{ use: "controlVelocity", with: { tag: "player", speed: 360 } }, { use: "move" }, { use: "clampToWorld", with: { tag: "player" } }],
+      systems: [{ use: "inputMove", with: { tag: "player", speed: 360 } }, { use: "move" }, { use: "clampToWorld", with: { tag: "player" } }],
       sounds: { placeholder: { wave: "square", freq: 440, duration: 0.08, volume: 0.1 } },
       sfx: { scene: "placeholder" },
       hud: [],
@@ -43,7 +43,7 @@ function templateFiles(id: string, title: string): Record<string, string> {
     "scenes/title.json": json({
       $schema: part("scenes"),
       initial: [],
-      systems: [{ use: "gotoOnAction", with: { action: "start", scene: "play" } }],
+      systems: [{ use: "sceneChange", with: { action: "start", scene: "play" } }],
       hud: [
         { text: title, x: 480, y: 230, align: "center", size: 56 },
         { text: "(빈 템플릿: 그림·소리·규칙을 바꾼다)", x: 480, y: 280, align: "center", size: 18, color: "#ff00ff" },
@@ -74,10 +74,10 @@ boot(def as GameDef, systems);
 `,
     "systems.ts": `// ${title.replace(/\s+/g, " ")} 시스템 목록: 빌트인 + 쓰는 기능 모듈. 게임 전용 시스템은 여기에 system(...) 으로 더한다.
 import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as controlVelocity from "../../modules/control-velocity/index.ts";
+import * as inputMove from "../../modules/input-move/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 
-export const systems: SystemRegistry = { ...builtinSystems, ...controlVelocity.systems };
+export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems };
 `,
     "bots.ts": `// 플레이테스트 봇 (하한 → 상한 순). 타이틀(플레이어가 없는 씬)에서는 start 로 시작한다. 게임 규칙을 만들면 숙련 봇으로 바꾼다.
 import type { Policy } from "../../engine/sim/headless.ts";

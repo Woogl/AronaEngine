@@ -53,7 +53,7 @@ export function gameSchema(registry: SystemRegistry): S {
   const systems = systemsSchema(registry);
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
-    title: "NoldaEngine game definition",
+    title: "AronaEngine game definition",
     ...obj(
       {
         $schema: str,

@@ -1,10 +1,10 @@
 @echo off
 chcp 65001 >nul
-rem 더블클릭으로 로컬 플레이: 필요하면 npm install, 개발 서버(npm run dev)를 띄우고 브라우저로 게임 목록을 연다.
+rem 더블클릭으로 로컬 플레이: 필요하면 npm ci, 개발 서버(npm run dev)를 띄우고 브라우저로 게임 목록을 연다.
 rem 이 창을 닫거나 Ctrl+C 를 누르면 서버가 꺼진다.
 setlocal
 cd /d "%~dp0"
-title NoldaEngine 로컬 플레이
+title AronaEngine 로컬 플레이
 
 where node >nul 2>nul
 if errorlevel 1 goto no_node
@@ -13,7 +13,7 @@ if errorlevel 1 goto old_node
 
 if exist node_modules\ goto installed
 echo 처음 실행이라 필요한 파일을 내려받습니다. 1~2분 걸릴 수 있습니다...
-call npm install
+call npm ci
 if errorlevel 1 goto fail
 :installed
 

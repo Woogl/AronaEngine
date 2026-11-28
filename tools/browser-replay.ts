@@ -17,7 +17,7 @@ export type EngineWindow = Window & { __engine?: EngineApi };
 
 /** 렌더러는 WebGPU 하나: Windows 는 설치된 Edge, 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU (browser-smoke.mjs 와 같음) */
 export function launchBrowser(): Promise<Browser> {
-  const channel = process.env.NOLDA_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
+  const channel = process.env.ARONA_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
   return chromium.launch({ args: ["--enable-unsafe-webgpu", "--autoplay-policy=no-user-gesture-required"], ...(channel ? { channel } : {}) });
 }
 
@@ -38,7 +38,7 @@ export async function openReplay(browser: Browser, id: string, seed: number, { s
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   // 리눅스(CI) 헤드리스의 소프트웨어 GPU 는 WebGPU 캔버스 출력에서 장치를 잃는다 → 출력만 픽셀 읽기로 (browser-smoke.mjs 와 같음)
-  const present = process.env.NOLDA_PRESENT ?? (process.platform === "linux" ? "&present=readback" : "");
+  const present = process.env.ARONA_PRESENT ?? (process.platform === "linux" ? "&present=readback" : "");
   await page.goto("file://" + resolve(`dist/${id}.html`) + `?seed=${seed}` + present);
   await page.waitForFunction(() => !!(window as EngineWindow).__engine && (window as EngineWindow).__engine!.renderer() !== "pending");
   const kind = await page.evaluate(({ s, sound }) => {

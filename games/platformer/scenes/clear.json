@@ -38,7 +38,7 @@
       {"sprite":"water","y":282,"scale":2,"parallax":1,"drift":14,"fillBelow":"#1d4e89"}
     ]
   },
-  "systems": [{"use":"gotoOnAction","with":{"action":"jump","scene":"title","minTicks":60}}],
+  "systems": [{"use":"sceneChange","with":{"action":"jump","scene":"title","afterTicks":60}}],
   "hud": [
     {"text":"STAGE CLEAR!","x":240,"y":92,"align":"center","size":44,"color":"#ffd166"},
     {"text":"{coins}","icon":"coin","x":240,"y":136,"align":"center","size":24},

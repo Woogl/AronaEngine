@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"spawner":{"prefab":"grunt","everyTicks":480,"atSelf":true}},
+  "components": {"spawner":{"prefab":"grunt","everyTicks":600,"atSelf":true}},
   "size": {"x":1,"y":1},
   "drawSize": {"x":32,"y":32},
   "sprite": "hatch"

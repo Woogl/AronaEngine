@@ -11,7 +11,7 @@ test("저장소의 games/ 가 폴더 구조 규칙을 지킨다", () => {
 });
 
 function fixture(files: Record<string, string>): string {
-  const root = mkdtempSync(join(tmpdir(), "nolda-layout-"));
+  const root = mkdtempSync(join(tmpdir(), "arona-layout-"));
   for (const [path, body] of Object.entries(files)) {
     mkdirSync(join(root, path, ".."), { recursive: true });
     writeFileSync(join(root, path), body);

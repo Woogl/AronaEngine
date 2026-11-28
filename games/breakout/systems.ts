@@ -3,7 +3,7 @@ import { core } from "../../engine/sim/ecs.ts";
 import { fieldOf } from "../../engine/sim/components.ts";
 import { num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as controlVelocity from "../../modules/control-velocity/index.ts";
+import * as inputMove from "../../modules/input-move/index.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, F, V } from "./components.gen.ts";
 
@@ -35,7 +35,7 @@ const wallBounce = system(
   },
 );
 
-/** 규칙: collide 가 낸 paddle·brick 이벤트(a=공, b=패들/벽돌)와 despawnOutside 의 miss 이벤트(a=공) */
+/** 규칙: overlap 가 낸 paddle·brick 이벤트(a=공, b=패들/벽돌)와 despawnOutside 의 miss 이벤트(a=공) */
 const rules = system(
   { ballSpeed: num(), maxAngle: num(), serveAngle: num(), serveTicks: num(), serveOffsetY: num() },
   "paddle: 맞은 위치에 따라 비스듬히 위로(가장자리에서 가로 비율 maxAngle) / brick: 벽돌 삭제·score+brick.points·겹친 쪽으로 반사(한 틱 한 번) / miss: lives-1·serveTicks 뒤 패들 위 serveOffsetY 에서 가로 비율 serveAngle 로 다시 서브 (첫 서브도 serveTicks 뒤). 벽돌이 없으면 승리, 목숨이 없으면 패배",
@@ -78,4 +78,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...controlVelocity.systems, wallBounce, rules };
+export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, wallBounce, rules };
