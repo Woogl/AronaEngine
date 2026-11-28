@@ -11,13 +11,14 @@ interface EngineApi {
   step(n: number, actions: string[]): unknown;
   hash(): string;
   renderer(): string;
+  audioStream(): MediaStream;
 }
-type EngineWindow = Window & { __engine?: EngineApi };
+export type EngineWindow = Window & { __engine?: EngineApi };
 
 /** 렌더러는 WebGPU 하나: Windows 는 설치된 Edge, 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU (browser-smoke.mjs 와 같음) */
 export function launchBrowser(): Promise<Browser> {
   const channel = process.env.RUON_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
-  return chromium.launch({ args: ["--enable-unsafe-webgpu"], ...(channel ? { channel } : {}) });
+  return chromium.launch({ args: ["--enable-unsafe-webgpu", "--autoplay-policy=no-user-gesture-required"], ...(channel ? { channel } : {}) });
 }
 
 export interface Replay {
@@ -28,8 +29,8 @@ export interface Replay {
   hash(): Promise<string>;
 }
 
-/** 게임을 열고 일시정지·음소거·저장 삭제 후 seed 로 리셋한 상태에서 돌려준다 */
-export async function openReplay(browser: Browser, id: string, seed: number, scale = 1): Promise<Replay> {
+/** 게임을 열고 일시정지·저장 삭제 후 seed 로 리셋한 상태에서 돌려준다. sound 가 아니면 음소거 */
+export async function openReplay(browser: Browser, id: string, seed: number, { scale = 1, sound = false } = {}): Promise<Replay> {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: scale });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -38,14 +39,14 @@ export async function openReplay(browser: Browser, id: string, seed: number, sca
   const present = process.env.RUON_PRESENT ?? (process.platform === "linux" ? "&present=readback" : "");
   await page.goto("file://" + resolve(`dist/${id}.html`) + `?seed=${seed}` + present);
   await page.waitForFunction(() => !!(window as EngineWindow).__engine && (window as EngineWindow).__engine!.renderer() !== "pending");
-  const kind = await page.evaluate((s) => {
+  const kind = await page.evaluate(({ s, sound }) => {
     const e = (window as EngineWindow).__engine!;
     e.pause();
-    e.mute();
+    if (!sound) e.mute();
     e.clearSave();
     e.reset(s);
     return e.renderer();
-  }, seed);
+  }, { s: seed, sound });
   if (kind !== "webgpu") errors.push(`렌더러 ${kind} (WebGPU 를 쓸 수 없다)`);
   return {
     page,

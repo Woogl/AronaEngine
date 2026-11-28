@@ -150,7 +150,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const tick = (actions: string[]) => {
     inputs.push(actions);
     state = step(def, systems, state, actions);
-    if (!paused) audio.onEvents(state.events);
+    audio.onEvents(state.events); // step() 으로 진행해도 소리를 낸다 (녹화). 조용히 돌릴 도구는 mute() 한다
     fx.onEvents(state.events);
     save.write(state.vars);
   };
@@ -225,6 +225,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       return api.getState();
     },
     mute: (m = true) => audio.setMuted(m),
+    /** 게임 소리(효과음+음악)를 MediaStream 으로 (npm run record 가 화면과 함께 녹화) */
+    audioStream: () => audio.stream(),
     /** 지금 재생 중인 배경음악 이름 (오디오가 잠겨 있으면 undefined) */
     music: () => audio.music,
     /** 화면에 떠 있는 파티클 수 */

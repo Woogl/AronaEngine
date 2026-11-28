@@ -90,8 +90,15 @@ export function createAudio(def: GameDef) {
     if (ac && m) playing = startMusic(wanted!, m);
   };
 
+  let tap: MediaStreamAudioDestinationNode | undefined;
   return {
     unlock,
+    /** 게임 소리 출력(효과음+음악)을 MediaStream 으로 (녹화용). 오디오를 켠다 */
+    stream(): MediaStream {
+      unlock();
+      if (!tap) master!.connect((tap = ac!.createMediaStreamDestination()));
+      return tap.stream;
+    },
     setMuted(m: boolean) {
       muted = m;
       if (master) master.gain.value = m ? 0 : 1;
