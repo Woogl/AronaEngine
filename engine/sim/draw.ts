@@ -1,7 +1,6 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그리고, 나중에 3D 백엔드도 같은 계약을 쓴다.
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
-import { cameraAt, viewSize } from "./camera.ts";
-import { has } from "./components.ts";
+import { viewSize } from "./camera.ts";
 import { entities } from "./ecs.ts";
 import { sceneDef } from "./world.ts";
 import type { BackdropDef, Entity, GameDef, HudItem, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
@@ -58,12 +57,6 @@ export function pictureCmds(out: DrawCmd[], sp: SpriteDef, x: number, y: number,
       out.push({ k: "line", x: px(p[i * 2]), y: y + p[i * 2 + 1] * sy, x2: px(p[j * 2]), y2: y + p[j * 2 + 1] * sy, width: (s.width ?? 1) * sw, color: s.color });
     }
   }
-}
-
-/** 카메라 좌상단 월드 좌표(목표값, camera.ts). def 는 씬이 적용된 정의, view 는 화면 크기 */
-export function cameraOffset(def: GameDef, s: State, view = viewSize(def)): Vec {
-  const t = def.camera && entities(s).find((e) => has(e, def.camera!.follow));
-  return cameraAt(def, t && { x: t.pos.x, y: t.pos.y, facing: t.facing }, view);
 }
 
 /** 0..1 결정론적 해시 (별 위치 등) */
@@ -127,14 +120,13 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
 }
 
 /**
- * 상태 → 그리기 목록 (읽기 전용). opts.cam: 브라우저가 부드럽게 따라가는 카메라 (없으면 목표 위치),
- * opts.shake: 화면 흔들림 오프셋, opts.world: 월드 좌표로 추가할 명령 (파티클), opts.measure: 글자 너비
+ * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.shake: 화면 흔들림 오프셋, opts.world: 월드 좌표로 추가할 명령 (파티클), opts.measure: 글자 너비
  */
-export function buildFrame(baseDef: GameDef, s: State, opts: { cam?: Vec; shake?: Vec; world?: DrawCmd[]; measure?: MeasureText } = {}): Frame {
+export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; world?: DrawCmd[]; measure?: MeasureText } = {}): Frame {
   const { width, height } = viewSize(baseDef);
   const def = sceneDef(baseDef, s.scene);
   const t = s.tick / def.tickRate;
-  const cam = opts.cam ?? cameraOffset(def, s, { width, height });
+  const cam = s.camera;
   const cx = Math.round(cam.x + (opts.shake?.x ?? 0)), cy = Math.round(cam.y + (opts.shake?.y ?? 0));
   const out: DrawCmd[] = [];
   if (def.backdrop) backdrop(out, def, def.backdrop, { x: cx, y: cy }, t, width, height);

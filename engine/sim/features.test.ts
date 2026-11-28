@@ -8,7 +8,7 @@ import { currentSprite } from "./draw.ts";
 import { emits, num, ref, system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
-import { createState, parseInput, sceneDef, step } from "./world.ts";
+import { createState, parseInput, sceneDef, step, hashState } from "./world.ts";
 import type { GameDef } from "./types.ts";
 
 // 테스트 전용 게임 시스템 (게임 규칙은 게임마다 TS 로 쓴다)
@@ -229,7 +229,7 @@ test("ctx.events: 고른 종류만 난 순서대로, spawn at: 그 엔티티 자
   assert.throws(() => step(d, late, createState(d, 1), []), /at 엔티티 .* 가 없다/, "지운 뒤 at 은 조용히 엉뚱한 자리에 만들지 않는다");
 });
 
-test("despawnOutside bounds: view 면 카메라 화면(목표 위치) 밖에서 지운다", () => {
+test("despawnOutside bounds: view 면 카메라 화면(state.camera) 밖에서 지운다", () => {
   const d = base();
   delete d.scenes;
   delete d.startScene;
@@ -396,4 +396,54 @@ test("음표: 파싱과 오류", () => {
   assert.ok("midi" in n[2] && n[2].midi === 72);
   assert.ok("error" in parseNotes("H4"));
   assert.ok("error" in parseNotes("_ C4"));
+});
+
+/** 가로로 긴 월드 (1000x100) 에 화면 200x100, cam 컴포넌트 엔티티를 따라가는 카메라 */
+const wide = (camAt: number, camVel = 0): GameDef => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.world = { width: 1000, height: 100, background: "#000" };
+  d.view = { width: 200, height: 100 };
+  d.components = { ...d.components, cam: {} };
+  d.prefabs.cam = { components: { cam: {} }, size: { x: 2, y: 2 }, vel: { x: camVel, y: 0 } };
+  d.camera = { follow: "cam" };
+  d.initial = [{ prefab: "cam", pos: { x: camAt, y: 50 } }, { prefab: "hero", pos: { x: 50, y: 50 } }];
+  return d;
+};
+
+test("카메라: State 에 있고, 씬에 들어가면 대상에 바로 맞추며, 대상이 움직이면 매 틱 남은 거리의 일정 비율씩 따라간다", () => {
+  const d = wide(500, 100);
+  d.systems = [{ use: "move", with: { tag: "cam" } }];
+  let s = createState(d, 1);
+  assert.deepEqual(s.camera, { x: 400, y: 0 }, "시작하면 바로 맞춘다");
+  const r = 10 / d.tickRate, k = r / (1 + r);
+  let expect = 400;
+  for (let i = 1; i <= 5; i++) {
+    s = step(d, systems, s, []);
+    const target = 500 + 10 * i - 100; // 100px/s × 0.1s
+    expect += (target - expect) * k;
+    assert.ok(Math.abs(s.camera.x - expect) < 1e-9, `틱 ${i}: ${s.camera.x} ≈ ${expect}`);
+    assert.ok(s.camera.x < target, "목표보다 늦게 따라간다");
+  }
+  assert.equal(hashState(step(d, systems, s, [])), hashState(step(d, systems, s, [])), "결정론");
+});
+
+test("포인터: @x,y 는 화면 좌표이고 sim 이 이번 틱 시작의 state.camera 를 더해 ctx.pointer(월드) 로 만든다", () => {
+  const d = wide(500);
+  d.systems = [{ use: "toPointer", with: { tag: "hero" } }];
+  const s = step(d, systems, createState(d, 1), ["@30,10"]);
+  assert.deepEqual(entities(s).find((e) => "hero" in e.components)?.pos, { x: 430, y: 10 });
+});
+
+test("카메라: 씬을 다시 시작하면(ctx.goto) 새 대상 자리에 바로 맞춘다", () => {
+  const d = wide(500, 300);
+  d.systems = [
+    { use: "move", with: { tag: "cam" } },
+    { use: "restart", with: {} },
+  ];
+  const sys = { ...systems, restart: system({}, "테스트: 3틱째에 같은 씬 다시 시작", (ctx) => void (ctx.game.tick === 2 && ctx.goto(ctx.game.scene))) };
+  let s = createState(d, 1);
+  for (let i = 0; i < 3; i++) s = step(d, sys, s, []);
+  assert.deepEqual(s.camera, { x: 400, y: 0 }, "따라가던 중이었어도 다시 시작하면 시작 자리에 맞춘다");
 });
