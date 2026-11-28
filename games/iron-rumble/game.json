@@ -11,9 +11,10 @@
     "left": {"keys":["ArrowLeft","a"]},
     "right": {"keys":["ArrowRight","d"]},
     "up": {"keys":["ArrowUp","w"]},
-    "jump": {"keys":["z"," ","k"],"pad":["A","Start"]},
-    "fire": {"keys":["x","j","Enter"],"pad":["X","B","RT"]}
+    "jump": {"keys":["z"," ","k"],"pad":["A","Start"],"label":"점프"},
+    "fire": {"keys":["x","j","Enter"],"pad":["X","B","RT"],"label":"사격"}
   },
+  "touch": {"move":"dpad","buttons":["jump","fire"]},
   "vars": {"score":0,"lives":3,"bossDmg":0,"best":0,"ammo":0},
   "save": {"vars":["best"]},
   "startScene": "title",

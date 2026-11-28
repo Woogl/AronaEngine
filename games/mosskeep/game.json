@@ -15,6 +15,7 @@
     "tap": {"keys":[],"mouse":["left"]},
     "menu": {"keys":["Escape","p"],"pad":["Start"],"label":"{@keyMenu}"}
   },
+  "touch": {"move":"stick","buttons":["act","menu"]},
   "vars": {"lang":0,"talk":0,"quest":0,"lantern":0,"volume":100,"volumeMax":100},
   "locale": {
     "langs": ["ko","en"],

@@ -159,7 +159,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   canvas.addEventListener("pointerdown", () => {
     if (state.status !== "playing") reset((seed + 1) | 0);
   });
-  if (shouldShowTouch()) createTouchPad(def, input.held, () => audio.unlock());
+  const touchPad = shouldShowTouch() ? createTouchPad(def, input.touch, () => audio.unlock()) : undefined;
 
   const tick = (actions: string[]) => {
     inputs.push(actions);
@@ -173,6 +173,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const draw = () => {
     audio.setMusic(sceneBgm(def, state));
     if (def.volume) audio.setVolume(state.vars[def.volume]);
+    touchPad?.update(state);
     if (!renderer) return;
     try {
       shown = buildFrame(def, state, { shake: fx.shakeOffset(), world: fx.cmds().concat(inspector.worldCmds()), measure: renderer.measure });

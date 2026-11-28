@@ -152,6 +152,54 @@ checks.inspector = await page.evaluate(async () => {
 });
 await page.screenshot({ path: `dist/${game}-inspect.png` });
 checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false), !document.querySelector("#arona-inspector")));
+// 4) 터치 조작 (?touch=1, 휴대폰 가로 화면, 실제 터치 이벤트): 이동 조작을 오른쪽으로 밀고 첫 버튼을 다른 손가락으로 함께 누르면
+//    player 가 오른쪽으로 가고 같은 틱 입력에 right 와 그 버튼 액션이 함께 들어간다 (멀티터치). 이동 조작이 없는 게임(move: none)은 해당 없음
+{
+  const phone = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
+  phone.on("pageerror", (e) => errors.push(String(e)));
+  phone.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await phone.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42&touch=1" + present);
+  await phone.waitForFunction(() => window.__engine && window.__engine.renderer() !== "pending");
+  await phone.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
+  const hasPlayer = () => phone.evaluate(() => window.__engine.dump().entities.some((e) => "player" in e.components));
+  if (startScene && !(await hasPlayer())) {
+    await phone.waitForTimeout(600);
+    const keys = await phone.evaluate(() => Object.entries(window.__engine.def.actions).filter(([n]) => !["left", "right", "up", "down"].includes(n)).map(([, a]) => a.keys[0]).filter(Boolean));
+    await phone.evaluate((ks) => ks.forEach((key) => (dispatchEvent(new KeyboardEvent("keydown", { key })), dispatchEvent(new KeyboardEvent("keyup", { key })))), keys);
+    await phone.waitForTimeout(400);
+  }
+  const spot = await phone.evaluate(() => {
+    const rect = (q) => document.querySelector(q)?.getBoundingClientRect();
+    const m = rect("[data-touch]"), b = document.querySelector("[data-touchpad] [data-action]");
+    const br = b?.getBoundingClientRect();
+    return m && { kind: document.querySelector("[data-touch]").dataset.touch, m: { x: m.x, y: m.y, w: m.width, h: m.height }, button: b && { action: b.dataset.action, x: br.x + br.width / 2, y: br.y + br.height / 2 } };
+  });
+  if (spot && (await hasPlayer())) {
+    const cdp = await phone.context().newCDPSession(phone);
+    const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+    // stick: 영역 안 아무 데나 대고 오른쪽으로 민다. dpad: 가운데에서 오른쪽 팔
+    const from = spot.kind === "stick" ? { x: spot.m.x + spot.m.w * 0.3, y: spot.m.y + spot.m.h * 0.7 } : { x: spot.m.x + spot.m.w / 2, y: spot.m.y + spot.m.h / 2 };
+    const to = { x: from.x + (spot.kind === "stick" ? 70 : spot.m.w * 0.4), y: from.y };
+    const phonePlayer = () => phone.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
+    const p0 = await phonePlayer();
+    const n0 = await phone.evaluate(() => window.__engine.exportReplay().inputs.length);
+    await touch("touchStart", [{ x: from.x, y: from.y, id: 1 }]);
+    await touch("touchMove", [{ x: to.x, y: to.y, id: 1 }]);
+    const both = spot.button ? [{ x: to.x, y: to.y, id: 1 }, { x: spot.button.x, y: spot.button.y, id: 2 }] : [{ x: to.x, y: to.y, id: 1 }];
+    await touch("touchStart", both);
+    await phone.waitForTimeout(150);
+    await phone.screenshot({ path: `dist/${game}-touch.png` });
+    await phone.waitForTimeout(250);
+    await touch("touchEnd", []);
+    await phone.waitForTimeout(100);
+    const p1 = await phonePlayer();
+    const ins = await phone.evaluate((n) => window.__engine.exportReplay().inputs.slice(n), n0);
+    checks.touchMove = !!p0 && !!p1 && p1.x > p0.x && ins.some((i) => i.includes("right"));
+    if (spot.button) checks.touchMulti = ins.some((i) => i.includes("right") && i.includes(spot.button.action));
+    checks.touchRelease = (await phone.evaluate(() => window.__engine.exportReplay().inputs.at(-1) ?? [])).filter((a) => !a.startsWith("@")).length === 0;
+  }
+  await phone.close();
+}
 console.log(JSON.stringify({ ...r, checks, errors }));
 } finally {
   await browser.close();
@@ -169,6 +217,9 @@ const WHY = {
   font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",
   inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
   inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",
+  touchMove: "?touch=1 휴대폰 화면: 이동 조작(stick·dpad)을 오른쪽으로 밀면 입력에 right 가 들어가고 player 엔티티가 오른쪽으로 가야 한다 (touch.ts)",
+  touchMulti: "?touch=1: 이동 조작을 민 채 다른 손가락으로 첫 버튼을 누르면 같은 틱 입력에 right 와 그 버튼 액션이 함께 있어야 한다 (멀티터치)",
+  touchRelease: "?touch=1: 손가락을 모두 떼면 다음 틱 입력에 누른 액션이 남지 않아야 한다",
 };
 if (errors.length || failed.length) {
   console.error(["스모크 실패:", ...failed.map(([k]) => ` - ${k}: ${WHY[k] ?? ""}`), ...errors].join("\n"));
