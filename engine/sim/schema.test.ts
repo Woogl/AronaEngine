@@ -12,3 +12,20 @@ for (const g of readdirSync("games").filter((g) => existsSync(`games/${g}/game.j
     assert.deepEqual(checkSchema(gameSchema(builtinSystems), JSON.parse(readFileSync(`games/${g}/game.gen.json`, "utf8"))), []);
   });
 }
+
+test("tilemap 은 rows 꼴과 {tiled} 꼴 중 하나: 꼴 안의 잘못된 필드도 잡고, 조립 결과에는 rows 꼴만 남는다", () => {
+  const schema = gameSchema(builtinSystems);
+  const def = JSON.parse(readFileSync("games/platformer/game.gen.json", "utf8"));
+  const bad = structuredClone(def);
+  bad.tilemap.legend["#"].soild = true; // 오타
+  assert.match(checkSchema(schema, bad).join("\n"), /soild: 스키마에 없는 필드/);
+  bad.tilemap = { tileSize: "x", legend: {}, rows: [] };
+  assert.match(checkSchema(schema, bad).join("\n"), /tileSize: number 이어야 함/);
+  bad.tilemap = { tiled: "stage3", rows: [] };
+  assert.ok(checkSchema(schema, bad).length > 0, "두 꼴을 섞으면 거부");
+  for (const g of readdirSync("games").filter((g) => existsSync(`games/${g}/game.json`))) {
+    const d = JSON.parse(readFileSync(`games/${g}/game.gen.json`, "utf8"));
+    for (const tm of [d.tilemap, ...Object.values(d.scenes ?? {}).map((s) => (s as { tilemap?: unknown }).tilemap)])
+      assert.ok(tm === undefined || (typeof tm === "object" && tm !== null && "rows" in tm && !("tiled" in tm)), `[${g}] 조립 결과 tilemap 은 rows 꼴`);
+  }
+});

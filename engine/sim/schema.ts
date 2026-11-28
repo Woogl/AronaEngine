@@ -28,7 +28,7 @@ const backdrop = obj({
   stars: obj({ count: num, colors: arr(str), speed: num, size: num }, ["count", "colors"]),
 });
 const initial = arr(obj({ prefab: str, pos: vec, vel: { ...vec, description: "프리팹 vel 을 덮어씀" }, facing: { enum: [-1, 1], description: "프리팹 facing 을 덮어씀" } }, ["prefab", "pos"]));
-const tilemap = obj(
+const tilemapRows = obj(
   {
     tileSize: num,
     legend: map(obj({ solid: bool, slope: { enum: ["up", "down"], description: "45° 경사: up 은 오른쪽으로 갈수록 올라감, down 은 내려감" }, platform: { type: "boolean", description: "위에서만 밟히는 타일: 아래·옆에서는 통과, 위에서 내려오면 윗면에 착지 (moveAndCollide 의 platforms 발판과 같은 규칙)" }, hazard: bool, color: str, sprite: str, prefab: str, tags: { ...arr(str), description: "게임 규칙이 tileAt 으로 읽는 표시 (엔진은 안 씀)" } })),
@@ -36,6 +36,8 @@ const tilemap = obj(
   },
   ["tileSize", "legend", "rows"],
 );
+// Tiled 맵: npm run assemble 이 games/<id>/maps/<이름>.json 을 위 꼴로 바꿔 넣는다 (game.gen.json 에는 늘 rows 꼴)
+const tilemap = { oneOf: [tilemapRows, obj({ tiled: { ...str, description: "maps/<이름>.json (Tiled JSON 맵) 의 이름" } }, ["tiled"])] };
 // 시스템의 with 는 시스템 정의(params.ts)에서 스키마를 만든다 (에디터 자동완성용, 타입과 같은 원천)
 const systemsSchema = (registry: SystemRegistry) => arr({
   ...obj({ use: { ...str, description: "시스템 이름 (schema/systems.md)" }, with: { type: "object" } }, ["use"]),
@@ -213,6 +215,14 @@ export function gameSchema(registry: SystemRegistry): S {
 
 /** 이 스키마가 쓰는 부분집합만 지원하는 작은 검증기 (의존성 없이 테스트용) */
 export function checkSchema(schema: S, value: unknown, path = "$"): string[] {
+  if (schema.oneOf) {
+    // 꼴 가운데 정확히 하나만 맞아야 한다. 아니면 가장 가까운 꼴(오류가 가장 적은)의 오류를 보여 준다
+    const results = (schema.oneOf as S[]).map((alt) => checkSchema(alt, value, path));
+    const ok = results.filter((r) => r.length === 0).length;
+    if (ok === 1) return [];
+    if (ok > 1) return [`${path}: 여러 꼴에 동시에 맞는다`];
+    return results.reduce((a, b) => (b.length < a.length ? b : a));
+  }
   const errs: string[] = [];
   const t = schema.type as string | string[] | undefined;
   const typeOf = (v: unknown) => (Array.isArray(v) ? "array" : v === null ? "null" : typeof v);
@@ -234,10 +244,11 @@ export function checkSchema(schema: S, value: unknown, path = "$"): string[] {
 
 /**
  * 스키마를 AI가 읽기 좋은 짧은 텍스트로 요약한다 (`npm run schema` → schema/game.schema.md).
- * 표기: `키?` 선택, `T[]` 배열, `{[이름]: T}` 맵, `"a"|"b"` 열거, `# 설명`.
+ * 표기: `키?` 선택, `T[]` 배열, `{[이름]: T}` 맵, `"a"|"b"` 열거, `A | B` 둘 중 한 꼴, `# 설명`.
  */
 export function schemaSummary(schema: S): string {
   const t = (s: S): string => {
+    if (s.oneOf) return (s.oneOf as S[]).map((alt) => t(alt)).join(" | ");
     if (s.enum) return (s.enum as unknown[]).map((v) => JSON.stringify(v)).join("|");
     if (s.type === "array") return `${wrap(t(s.items as S))}[]`;
     if (s.type === "object" && s.properties) return `{${fields(s).join(", ")}}`;
