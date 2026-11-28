@@ -31,7 +31,7 @@ const gunPhase = system(
 
 /**
  * 규칙. strike(a=탄, b=적): 탄 삭제·피해 1 / stomp(b=적): 피해 stompDamage. 피해는 health.hp 를 줄이고 잠깐 깜빡이며, 보스면 bossDmg 도 쌓는다.
- * hp 가 0 이 되면 삭제·score 증가와 사망 연출: 볼트봇(walker)은 downEvent 와 함께 플레이어 반대쪽으로 쓰러지는 corpse,
+ * hp 가 0 이 되면 삭제·score 증가와 사망 연출: 병사(trooper)는 downEvent 와 함께 플레이어 반대쪽으로 쓰러지는 corpse,
  * 포탑은 killEvent·boom·turretWreck·scrap 파편, 보스는 killEvent·bossWreck(chainEveryTicks 틱마다 bossBoom 연쇄 폭발, 적 탄 삭제)·bossScore.
  * bossdown(bossWreck 의 fuse 가 다 탐)이면 승리. 잔해(wreck)는 땅에 닿으면 멈추고, 사라지기 fadeTicks 전부터 깜빡인다.
  * hurt(hurt 모듈이 낸 것, 무적·넉백은 모듈): lives-1, 맞힌 것이 적 탄이면 삭제. lives 0 이면 패배 (보스 잔해가 타는 중이면 제외).
@@ -50,6 +50,7 @@ const rules = system(
     hitBlinkTicks: num(),
     heavyAmmo: num(),
     spreadAmmo: num(),
+    drops: arr(ref("prefab")),
     maxLives: num(),
     corpse: ref("prefab"),
     explosion: ref("prefab"),
@@ -91,12 +92,14 @@ const rules = system(
         for (const t of ctx.tables(C.bullet)) for (const b of t.ids) ctx.destroy(b);
         // 달린 포도 같은 틱에 지운다 (followParent 가 다음 틱에 지우기 전에 한 번 더 쏘지 않게)
         for (const g of ctx.rows(C.bossgun)) if (numCol(g.t, "parent.id")?.[g.row] === id) ctx.destroy(g.t.ids[g.row]);
-      } else if (l.t.components.includes(C.walker)) {
-        // 볼트봇: 총에 맞아 뒤로 튕기며 쓰러진다 (폭발 없음)
+      } else if (l.t.components.includes(C.trooper)) {
+        // 병사: 총에 맞아 뒤로 튕기며 쓰러진다 (폭발 없음)
         ctx.emit(p.downEvent, id);
         ctx.spawn(p.corpse, { at: id, facing: -away, vel: { x: away * p.knockback, y: -p.knockback * p.knockbackLift } });
       } else {
-        // 포탑: 폭발하며 고철을 흩뿌리고 잔해가 남는다
+        // 보너스 운반기: 터지며 아이템 하나 (drops 중 무작위)
+        if (l.t.components.includes(C.carrier)) ctx.spawn(p.drops[ctx.rng.int(0, p.drops.length - 1)], { at: id });
+        // 포탑·비행 로봇·운반기: 폭발하며 고철을 흩뿌리고 잔해가 남는다
         ctx.emit(p.killEvent, id);
         ctx.spawn(p.boom, { at: id });
         ctx.spawn(p.turretWreck, { at: id });
@@ -271,6 +274,132 @@ const faceVelocity = system(
   },
 );
 
+/** 플레이어와 가로 거리가 range 안이면 foe.awake=1 (적은 그 전까지 움직이거나 쏘지 않는다) */
+const wake = system(
+  { tag: ref("component"), range: num() },
+  "tag 엔티티의 foe.awake 를 플레이어(player)와 가로 거리가 range 안이면 1, 아니면 0 으로. 한 번 깨면 계속 1",
+  (ctx, p) => {
+    const pl = ctx.rows(C.player)[0];
+    if (!pl) return;
+    const px = core(pl.t).x[pl.row];
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t);
+      const awake = numCol(t, F.foe.awake);
+      if (awake) for (let r = 0; r < t.ids.length; r++) if (Math.abs(px - c.x[r]) < p.range) awake[r] = 1;
+    }
+  },
+);
+
+/** 플레이어 쪽을 바라본다 (돔 포탑: 그림이 플레이어 쪽으로 돈다) */
+const watch = system(
+  { tag: ref("component") },
+  "tag 엔티티의 facing 을 플레이어(player) 쪽으로",
+  (ctx, p) => {
+    const pl = ctx.rows(C.player)[0];
+    if (!pl) return;
+    const px = core(pl.t).x[pl.row];
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t);
+      for (let r = 0; r < t.ids.length; r++) c.facing[r] = px < c.x[r] ? -1 : 1;
+    }
+  },
+);
+
+/**
+ * 병사: 깨면(foe.awake) 플레이어 쪽으로 달리다가(run) 가로 거리 stopRange 안에 들면 멈춰 서서(aim) 또는 숙여서(duck, duckChance 확률) holdTicks 동안 쏜다.
+ * 쏜 뒤에는 runTicks 동안 다시 달린다. 달리다 벽에 막히면(제자리) 뛰어넘는다(jump). 상태는 fsm.state (wait·run·aim·duck·jump),
+ * 쏘기는 shoot 의 states, 그림은 animate. 숙이면 충돌 높이 duckHeight (발 위치 그대로).
+ */
+const trooper = system(
+  { tag: ref("component"), runSpeed: num(), stopRange: num(), holdTicks: num(), runTicks: num(), duckChance: num(), duckHeight: num(), jumpSpeed: num() },
+  "병사 행동: wait(깨기 전) → run(플레이어 쪽으로) → stopRange 안이면 aim 또는 duck(duckChance) 으로 holdTicks 멈춤 → runTicks 달리기. 막히면 jump. 숙이면 높이 duckHeight",
+  (ctx, p) => {
+    const pl = ctx.rows(C.player)[0];
+    if (!pl) return;
+    const px = core(pl.t).x[pl.row];
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t);
+      const awake = numCol(t, F.foe.awake), left = numCol(t, F.trooper.ticks), lastX = numCol(t, F.trooper.lastX), full = numCol(t, F.trooper.h);
+      const state = fieldCol(t, "fsm.state");
+      if (!awake || !left || !lastX || !full || !state) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        const id = t.ids[r];
+        if (full[r] === 0) full[r] = c.h[r];
+        const stand = () => {
+          if (c.h[r] !== full[r]) [c.y[r], c.h[r]] = [c.y[r] + (c.h[r] - full[r]) / 2, full[r]];
+        };
+        const dx = px - c.x[r];
+        const face = dx < 0 ? -1 : 1;
+        const now = String(state[r]);
+        if (left[r] > 0) left[r] -= 1;
+        if (!awake[r]) continue;
+        if (now === "aim" || now === "duck") {
+          c.vx[r] = 0;
+          c.facing[r] = face;
+          if (left[r] === 0) {
+            stand();
+            ctx.setFsm(id, "run");
+            left[r] = p.runTicks;
+          }
+          continue;
+        }
+        if (!c.onGround[r]) {
+          if (now !== "jump") ctx.setFsm(id, "jump");
+          continue;
+        }
+        // 땅 위: 달린다. 막혀서 제자리면 뛰어넘는다
+        const stuck = now === "run" && Math.abs(c.x[r] - lastX[r]) < 0.01;
+        lastX[r] = c.x[r];
+        if (left[r] === 0 && Math.abs(dx) < p.stopRange) {
+          const duck = ctx.rng.next() < p.duckChance;
+          ctx.setFsm(id, duck ? "duck" : "aim");
+          left[r] = p.holdTicks;
+          c.vx[r] = 0;
+          c.facing[r] = face;
+          if (duck) [c.y[r], c.h[r]] = [c.y[r] + (c.h[r] - p.duckHeight) / 2, p.duckHeight];
+          continue;
+        }
+        if (now !== "run") ctx.setFsm(id, "run");
+        c.facing[r] = face;
+        c.vx[r] = face * p.runSpeed;
+        if (stuck) c.vy[r] = -p.jumpSpeed;
+      }
+    }
+  },
+);
+
+/**
+ * 하늘에 뜬 적 (비행 로봇·보너스 운반기): 깨면 처음 높이 둘레를 bob px 로 bobTicks 주기로 오르내리고,
+ * chase 면 플레이어 위로 speed 로 따라가고 아니면 바라보는 쪽으로 speed 로 흘러간다. 플레이어 위 overRange 안이면 flyer.over=1 (폭탄을 떨어뜨린다)
+ */
+const hover = system(
+  { tag: ref("component"), speed: num(), chase: num(), bob: num(), bobTicks: num(), overRange: num() },
+  "flyer: 깨면(foe.awake) 처음 높이(flyer.baseY)에서 bob px·bobTicks 주기로 오르내림, chase 면 플레이어 쪽으로 아니면 facing 쪽으로 speed. 플레이어 위 overRange 안이면 flyer.over=1",
+  (ctx, p) => {
+    const pl = ctx.rows(C.player)[0];
+    if (!pl) return;
+    const px = core(pl.t).x[pl.row];
+    const [, sn] = cosSin((ctx.game.sceneTick * 360) / p.bobTicks);
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t);
+      const awake = numCol(t, F.foe.awake), base = numCol(t, F.flyer.baseY), over = numCol(t, F.flyer.over);
+      if (!awake || !base || !over) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        if (base[r] === 0) base[r] = c.y[r];
+        if (!awake[r]) continue;
+        const dx = px - c.x[r];
+        if (p.chase > 0) {
+          const face = dx < 0 ? -1 : 1;
+          c.facing[r] = face;
+          c.vx[r] = Math.abs(dx) < 4 ? 0 : face * p.speed;
+        } else c.vx[r] = (c.facing[r] || -1) * p.speed;
+        c.vy[r] = (base[r] + sn * p.bob - c.y[r]) * 4;
+        over[r] = Math.abs(dx) < p.overRange ? 1 : 0;
+      }
+    }
+  },
+);
+
 export const systems: SystemRegistry = {
   ...builtinSystems,
   ...inputMove.systems, ...jump.systems,
@@ -285,5 +414,9 @@ export const systems: SystemRegistry = {
   gunPhase,
   pose,
   crouch,
+  wake,
+  watch,
+  trooper,
+  hover,
   faceVelocity,
 };

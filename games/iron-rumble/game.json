@@ -89,7 +89,13 @@
     },
     "hero_air": {"frames":["hero_jump"],"frameMs":1000},
     "grunt_walk": {"frames":["grunt1","grunt2","grunt3","grunt4","grunt5","grunt6","grunt7","grunt8"],"frameMs":90},
-    "turret_idle": {"frames":["turret","turret","turret","turret","turret","turret_fire"],"frameMs":160},
+    "dome_idle": {"frames":["dome","dome","dome","dome","dome","dome_fire"],"frameMs":160},
+    "wallgun_idle": {
+      "frames": ["wallgun","wallgun_blink","wallgun","wallgun_fire1","wallgun_fire2","wallgun_fire3","wallgun_fire4"],
+      "frameMs": 110
+    },
+    "flyer_hover": {"frames":["flyer1","flyer2"],"frameMs":90},
+    "carrier_spin": {"frames":["carrier1","carrier2"],"frameMs":200},
     "boom_burst": {"frames":["boom1","boom2","boom3","boom4","boom5","boom6","boom7"],"frameMs":60,"loop":false},
     "grunt_die": {"frames":["grunt_hit"],"frameMs":1000},
     "shot_fly": {"frames":["muzzle1","muzzle2","tracer"],"frameMs":33,"loop":false},
@@ -119,7 +125,13 @@
     "cam": {},
     "enemy": {},
     "walker": {},
-    "gunner": {},
+    "foe": {"awake":0},
+    "trooper": {"ticks":0,"lastX":0,"h":0},
+    "watch": {},
+    "wallgun": {},
+    "flyer": {"baseY":0,"over":0},
+    "carrier": {},
+    "drone": {},
     "turret": {},
     "boss": {},
     "shot": {},
@@ -149,7 +161,10 @@
       "=": {"solid":true,"sprite":"crate"},
       "X": {"solid":true,"sprite":"plate"},
       "P": {"prefab":"player"},
-      "g": {"prefab":"grunt"},
+      "g": {"prefab":"trooper"},
+      "w": {"prefab":"wallgun"},
+      "f": {"prefab":"flyer"},
+      "c": {"prefab":"carrier"},
       "t": {"prefab":"turret"},
       "B": {"prefab":"boss"},
       "H": {"prefab":"heavy"},
@@ -159,10 +174,10 @@
     },
     "rows": [
       "                                                                     X",
-      "                                                                     X",
+      "                 c      f                   f                        X",
       "             H                                                   B   X",
-      "            ===                 g t                        S         X",
-      "  P    g  =g       =  t    g  ##### H g  +  g  t F   g   + X         X",
+      "            ===                 g t                                  X",
+      "  P    g  =g       =  t    g  ##### H g F+  g  t     w   + X         X",
       "######################################################################",
       "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%"
     ]
@@ -232,22 +247,63 @@
       }
     },
     {"use":"spawner"},
-    {"use":"patrol","with":{"tag":"walker","speed":40}},
+    {"use":"wake","with":{"tag":"foe","range":420}},
+    {
+      "use": "trooper",
+      "with": {
+        "tag": "trooper",
+        "runSpeed": 70,
+        "stopRange": 230,
+        "holdTicks": 80,
+        "runTicks": 50,
+        "duckChance": 0.4,
+        "duckHeight": 28,
+        "jumpSpeed": 520
+      }
+    },
+    {"use":"watch","with":{"tag":"watch"}},
+    {"use":"hover","with":{"tag":"drone","speed":70,"chase":1,"bob":8,"bobTicks":90,"overRange":30}},
+    {"use":"hover","with":{"tag":"carrier","speed":45,"chase":0,"bob":14,"bobTicks":120,"overRange":0}},
     {
       "use": "shoot",
       "with": {
-        "tag": "gunner",
-        "shot": "grenade",
-        "speed": 480,
-        "aimAt": "player",
-        "lift": 45,
-        "reach": 280,
-        "lineOfSight": true,
-        "muzzle": 10,
-        "everyTicks": 120,
-        "lob": 900
+        "tag": "trooper",
+        "shot": "bullet",
+        "speed": 160,
+        "aim": "facing",
+        "muzzle": 24,
+        "pivot": [-3,-12],
+        "everyTicks": 60,
+        "states": ["aim"]
       }
     },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "trooper",
+        "shot": "bullet",
+        "speed": 160,
+        "aim": "facing",
+        "muzzle": 24,
+        "pivot": [-3,-10],
+        "everyTicks": 60,
+        "states": ["duck"]
+      }
+    },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "wallgun",
+        "shot": "shell",
+        "speed": 230,
+        "aim": "facing",
+        "muzzle": 22,
+        "pivot": [0,-5],
+        "everyTicks": 77,
+        "onlyIf": "foe.awake"
+      }
+    },
+    {"use":"shoot","with":{"tag":"drone","shot":"bomb","speed":40,"muzzle":14,"everyTicks":50,"onlyIf":"flyer.over"}},
     {
       "use": "shoot",
       "with": {
@@ -257,7 +313,8 @@
         "aimAt": "player",
         "reach": 340,
         "lineOfSight": true,
-        "muzzle": 16,
+        "muzzle": 22,
+        "pivot": [0,-1],
         "everyTicks": 110
       }
     },
@@ -304,10 +361,17 @@
         "states": ["phase3"]
       }
     },
-    {"use":"gravity","with":{"tag":["player","enemy","wreck"],"g":1500,"maxFall":760}},
+    {
+      "use": "gravity",
+      "with": {
+        "tag": ["player","trooper","turret","wallgun","boss","wreck","heavy","fan","medkit"],
+        "g": 1500,
+        "maxFall": 760
+      }
+    },
     {"use":"gravity","with":{"tag":"grenade","g":900,"maxFall":600}},
     {"use":"moveAndCollide","with":{"tag":"player","landEvent":"land"}},
-    {"use":"moveAndCollide","with":{"tag":["enemy","wreck"]}},
+    {"use":"moveAndCollide","with":{"tag":["enemy","wreck","heavy","fan","medkit"]}},
     {"use":"moveAndCollide","with":{"tag":"grenade"}},
     {"use":"move","with":{"tag":["shot","bullet"]}},
     {"use":"faceVelocity","with":{"tag":"shot"}},
@@ -375,7 +439,8 @@
         "heavyAmmo": 150,
         "knockbackLift": 1.6,
         "explosionRise": 8,
-        "spreadAmmo": 40
+        "spreadAmmo": 40,
+        "drops": ["heavy","fan","medkit"]
       }
     },
     {

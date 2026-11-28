@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"enemy":{},"foe":{},"flyer":{},"carrier":{},"health":{"hp":3},"blink":{}},
+  "collider": {"w":30,"h":30},
+  "sprite": "carrier_spin",
+  "facing": -1
+}
