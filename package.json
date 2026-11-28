@@ -4,7 +4,7 @@
   "scripts": {
     "postinstall": "node tools/schema.ts && node tools/assemble.ts",
     "typecheck": "tsc",
-    "test": "node --test \"games/**/*.test.ts\" \"src/**/*.test.ts\" \"tools/**/*.test.ts\"",
+    "test": "node --test \"games/**/*.test.ts\" \"engine/**/*.test.ts\" \"tools/**/*.test.ts\"",
     "sim": "node tools/sim.ts",
     "build": "node tools/build.ts",
     "check": "npm run schema && npm run assemble && npm run typecheck && npm run lint && npm run format:check && npm run deps && npm run map -- --check && npm run layout && npm run docs:size && npm test && npm run build",

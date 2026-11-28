@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { baseline, gameContract } from "../../src/engine/contract.ts";
-import { runHeadless } from "../../src/engine/headless.ts";
+import { baseline, gameContract } from "../../engine/contract.ts";
+import { runHeadless } from "../../engine/headless.ts";
 import * as game from "./index.ts";
 
 const { bots, def, systems } = game;

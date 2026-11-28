@@ -10,7 +10,7 @@ export const BIG_FILE_LINES = 400;
 const BOM = new RegExp("^" + String.fromCharCode(0xfeff)); // 일부 Windows 편집기가 붙이는 BOM
 
 const FOLDERS: Record<string, string> = {
-  "src/engine": "엔진. [sim] 결정론 시뮬레이션(DOM 모름) · [browser] 렌더·소리·입력 · [test] 계약 테스트 (층 규칙: tools/deps.ts)",
+  "engine": "엔진. [sim] 결정론 시뮬레이션(DOM 모름) · [browser] 렌더·소리·입력 · [test] 계약 테스트 (층 규칙: tools/deps.ts)",
   tools: "npm 스크립트로 돌리는 CLI·검사기 (package.json scripts)",
   games: "게임 하나 = 폴더 하나 (구조: AGENTS.md 게임 폴더 구조)",
 };
@@ -44,11 +44,11 @@ export function codeMap(): MapResult {
       if (!head) missing.push(f);
       if (lines > BIG_FILE_LINES) big.push(`${f} (${lines}줄)`);
       const name = f.slice(dir.length + 1);
-      const layer = dir === "src/engine" ? (f.endsWith(".test.ts") ? "test" : ENGINE[name]) : undefined;
+      const layer = dir === "engine" ? (f.endsWith(".test.ts") ? "test" : ENGINE[name]) : undefined;
       out.push(`  ${name}${layer ? ` [${layer}]` : ""} (${lines}) ${head ?? "⚠ 첫 줄 설명 주석 없음"}`);
     }
   };
-  section("src/engine", FOLDERS["src/engine"]);
+  section("engine", FOLDERS["engine"]);
   section("tools", FOLDERS.tools);
   out.push(`games/ — ${FOLDERS.games}`);
   for (const id of readdirSync("games").sort()) {

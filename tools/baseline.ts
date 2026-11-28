@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 export const BASELINE_FILE = "baseline.json";
 /** 검증 자체를 정하는 파일. 바뀌면 사람 확인 (테스트 파일의 단언 변경은 리뷰어가 본다: AGENTS.md) */
-export const GUARDED = [BASELINE_FILE, "tools/baseline.ts", ".github/workflows/ci.yml", "src/engine/contract.ts", "tools/lint.ts", "tools/deps.ts", "package.json"];
+export const GUARDED = [BASELINE_FILE, "tools/baseline.ts", ".github/workflows/ci.yml", "engine/contract.ts", "tools/lint.ts", "tools/deps.ts", "package.json"];
 export const LABEL = "baseline-change";
 
 /** 값 하나하나의 경로 → JSON 문자열 (배열은 통째로 한 값) */

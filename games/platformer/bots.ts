@@ -1,10 +1,10 @@
 // 플랫포머 봇. 타일맵과 적을 읽어 앞을 보고 점프 여부를 정한다.
 // 메뉴 씬(플레이어가 없는 씬)에서는 jump 로 시작한다.
-import type { Policy } from "../../src/engine/headless.ts";
-import { hazardAt, solidAt } from "../../src/engine/tilemap.ts";
-import { has } from "../../src/engine/components.ts";
-import { entities } from "../../src/engine/ecs.ts";
-import type { Entity, State } from "../../src/engine/types.ts";
+import type { Policy } from "../../engine/headless.ts";
+import { hazardAt, solidAt } from "../../engine/tilemap.ts";
+import { has } from "../../engine/components.ts";
+import { entities } from "../../engine/ecs.ts";
+import type { Entity, State } from "../../engine/types.ts";
 
 const player = (s: State) => entities(s).find((e) => has(e, "player"));
 const onMenu = (s: State) => s.scene === "title";
