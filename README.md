@@ -42,7 +42,3 @@ tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버)
 .github/workflows/ ci.yml(PR 검증) · pages.yml(main → GitHub Pages)
 AGENTS.md          에이전트 작업 규칙 (원본. CLAUDE.md 는 이것을 가리킴)
 ```
-
-## 라이선스
-
-[MIT](LICENSE)
