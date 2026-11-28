@@ -53,9 +53,9 @@
     }
   },
   "animations": {
-    "ship_fly": {"frames":["ship1","ship2"],"fps":12},
-    "rock_spin": {"frames":["rock0","rock1","rock2","rock3"],"fps":4},
-    "gem_shine": {"frames":["gem1","gem1","gem2"],"fps":6}
+    "ship_fly": {"frames":["ship1","ship2"],"frameMs":83},
+    "rock_spin": {"frames":["rock0","rock1","rock2","rock3"],"frameMs":250},
+    "gem_shine": {"frames":["gem1","gem1","gem2"],"frameMs":167}
   },
   "components": {"player":{},"gem":{},"heart":{},"hazard":{}},
   "initial": [

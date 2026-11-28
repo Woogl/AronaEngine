@@ -150,7 +150,7 @@ export function gameSchema(registry: SystemRegistry): S {
         sfx: map(str),
         systems,
         hud,
-        animations: map(obj({ frames: arr(str), fps: num, loop: bool }, ["frames", "fps"])),
+        animations: map(obj({ frames: arr(str), frameMs: { oneOf: [num, arr(num)], description: "프레임 하나를 보여 주는 ms: 숫자(모든 프레임) 또는 프레임마다의 배열" }, loop: bool }, ["frames", "frameMs"])),
         particles: map(
           obj(
             {

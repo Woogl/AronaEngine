@@ -4,7 +4,7 @@ import { viewSize } from "./camera.ts";
 import { core, numCol, type Table } from "./ecs.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { sceneDef } from "./world.ts";
-import type { BackdropDef, GameDef, HudItem, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
+import type { AnimDef, BackdropDef, GameDef, HudItem, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
 
 /** 그리기 명령. 좌표는 화면 px (world 층은 카메라가 이미 빠진 값) */
 export type DrawCmd =
@@ -29,10 +29,25 @@ export function currentSprite(def: GameDef, sprite: string | null, animStart: nu
   if (!sprite) return undefined;
   const an = def.animations?.[sprite];
   if (!an) return def.sprites?.[sprite];
-  const f = Math.floor(((tick - (animStart ?? 0)) * an.fps) / def.tickRate);
-  const n = an.frames.length;
-  const i = an.loop === false ? Math.min(f, n - 1) : ((f % n) + n) % n;
-  return def.sprites?.[an.frames[i]];
+  return def.sprites?.[an.frames[animFrame(an, ((tick - (animStart ?? 0)) * 1000) / def.tickRate)]];
+}
+
+/** 애니메이션을 시작한 지 ms 가 지났을 때의 프레임 번호. loop 가 false 면 마지막 프레임에서 멈춘다 */
+export function animFrame(an: AnimDef, ms: number): number {
+  const n = an.frames.length, d = an.frameMs;
+  if (typeof d === "number") {
+    const f = Math.floor(ms / d);
+    return an.loop === false ? Math.max(0, Math.min(f, n - 1)) : ((f % n) + n) % n;
+  }
+  let total = 0;
+  for (let i = 0; i < n; i++) total += d[i];
+  if (an.loop === false && ms >= total) return n - 1;
+  let t = an.loop === false ? Math.max(0, ms) : ((ms % total) + total) % total;
+  for (let i = 0; i < n - 1; i++) {
+    if (t < d[i]) return i;
+    t -= d[i];
+  }
+  return n - 1;
 }
 
 /** 그림의 원본 크기 (px): 픽셀아트는 격자, 벡터는 size */
