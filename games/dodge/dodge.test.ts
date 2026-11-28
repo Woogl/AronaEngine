@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runHeadless } from "../../engine/sim/headless.ts";
 import { gameContract } from "../../engine/test/contract.ts";
+import { scenario } from "../../engine/test/scenario.ts";
 import { has } from "../../engine/sim/components.ts";
 import { C } from "./components.gen.ts";
 import { entities } from "../../engine/sim/ecs.ts";
@@ -32,9 +33,8 @@ test("무적 시간: 맞은 직후 90틱 동안은 다시 맞지 않는다", () 
 
 test("포인터: 클릭으로 끌면 우주선이 따라간다", () => {
   // 타이틀에서 시작 → 플레이 씬에서 화면 왼쪽 위를 누르고 있음
-  const inputs = [...Array(25).fill(["start"]), ...Array(60).fill(["steer", "@60,300"])];
-  const r = runHeadless(def, systems, { seed: 1, maxTicks: inputs.length, inputs });
-  const p = entities(r.final).find((e) => has(e, C.player))!;
+  const s = scenario(game).hold("start", 25).hold(["steer", "@60,300"], 60).state;
+  const p = entities(s).find((e) => has(e, C.player))!;
   assert.ok(p.pos.x < 120 && p.pos.y < 380, `위치 ${p.pos.x},${p.pos.y}`);
 });
 
