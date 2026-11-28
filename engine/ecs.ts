@@ -233,3 +233,22 @@ export function insertEntity(state: Pick<State, "ecs" | "nextId">, def: GameDef,
   pushRow(tableFor(state.ecs, def, Object.keys(e.components)), def, e.id, init);
   state.nextId = Math.max(state.nextId, e.id + 1);
 }
+
+/**
+ * State 복사 (step 이 입력 State 를 바꾸지 않게). structuredClone 보다 훨씬 빠르다: 열은 숫자·문자열 배열이라 slice 로 충분하다.
+ * State 의 모양(types.ts)이 바뀌면 여기도 맞춘다 (ecs.test.ts 가 structuredClone 과 결과를 비교한다).
+ */
+export function cloneState(s: State): State {
+  return {
+    ...s,
+    vars: { ...s.vars },
+    events: s.events.map((e) => ({ ...e })),
+    ecs: {
+      tables: s.ecs.tables.map((t) => {
+        const cols: Record<string, Cell[]> = {};
+        for (const k in t.cols) cols[k] = t.cols[k].slice();
+        return { key: t.key, components: t.components.slice(), ids: t.ids.slice(), cols };
+      }),
+    },
+  };
+}

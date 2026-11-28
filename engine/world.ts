@@ -1,6 +1,6 @@
 // 시뮬레이션 코어: createState(초기 상태)·step(한 틱: 시스템 실행, 명령 버퍼 반영, 씬 전환)·시스템 컨텍스트(ctx).
 import { componentFields, makeComponent, splitField } from "./components.ts";
-import { compact, core, fieldCol, insertRow, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
+import { cloneState, compact, core, fieldCol, insertRow, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
 import { withDefaults } from "./params.ts";
 import { MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { createRng } from "./rng.ts";
@@ -126,7 +126,7 @@ function resolved(sys: System, ref: SystemRef): Record<string, unknown> {
 
 /** 순수 스텝: (state, input) → 다음 state. 입력 state는 변경하지 않는다. */
 export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, input: Iterable<string>): State {
-  const state = structuredClone(prev);
+  const state = cloneState(prev); // 입력 State 는 그대로 둔다 (열 배열 복사라 빠르다)
   if (state.status !== "playing") return state;
   const def = sceneDef(baseDef, state.scene);
   state.events = [];

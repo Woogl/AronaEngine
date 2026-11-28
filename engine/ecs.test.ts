@@ -1,7 +1,7 @@
 // ECS 저장소 계약: 명령 버퍼, 안정적 삭제, 아키타입 이동, 번호 비재사용, JSON 왕복.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { core, dumpState, entities, entityCount } from "./ecs.ts";
+import { cloneState, core, dumpState, entities, entityCount } from "./ecs.ts";
 import { num, ref, str, system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { createState, hashState, step } from "./world.ts";
@@ -121,4 +121,16 @@ test("ECS: dumpState 는 엔티티별로 읽기 쉬운 JSON 과 아키타입 요
   const dump = dumpState(createState(d, 1));
   assert.deepEqual(dump.archetypes, [{ components: ["a"], count: 4 }]);
   assert.deepEqual(dump.entities[0], { id: 1, prefab: "a", components: { a: {} }, pos: { x: 1, y: 0 }, vel: { x: 0, y: 0 }, size: { x: 16, y: 16 }, shape: "rect", color: "#fff" });
+});
+
+test("ECS: cloneState 는 structuredClone 과 같은 값을 만들고 원본과 공유하지 않는다", () => {
+  const d = def([{ use: "spawnOne", with: { prefab: "b" } }, { use: "setHp", with: { id: 1, field: "hp.v" } }]);
+  let s = createState(d, 3);
+  s = step(d, probe, s, []);
+  const c = cloneState(s);
+  assert.deepEqual(c, structuredClone(s));
+  core(c.ecs.tables[0]).x[0] = 999;
+  c.vars.n = 42;
+  assert.notEqual(core(s.ecs.tables[0]).x[0], 999);
+  assert.notEqual(s.vars.n, 42);
 });

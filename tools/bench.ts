@@ -1,0 +1,58 @@
+// 성능 측정 (`npm run bench`): 엔티티 수별 헤드리스 한 틱 시간. 탄막처럼 총알 N 발이 움직이고, 적·플레이어와 충돌 검사한다.
+//   npm run bench               기본 크기들 (500·2000·5000·10000)
+//   npm run bench -- 10000      그 크기만
+// 목표 (ROADMAP M1): 10,000 엔티티가 한 틱 16ms 안.
+import { performance } from "node:perf_hooks";
+import { builtinSystems } from "../engine/systems.ts";
+import { createState, step } from "../engine/world.ts";
+import type { GameDef } from "../engine/types.ts";
+
+export function benchDef(n: number): GameDef {
+  const W = 2000, H = 2000;
+  const enemies = 50;
+  const initial: GameDef["initial"] = [{ prefab: "player", pos: { x: W / 2, y: H - 40 } }];
+  // 결정론적 배치 (난수 대신 간단한 해시)
+  const h = (i: number, k: number) => (((i * 2654435761 + k * 40503) >>> 0) % 100000) / 100000;
+  for (let i = 0; i < enemies; i++) initial.push({ prefab: "enemy", pos: { x: h(i, 1) * W, y: h(i, 2) * H * 0.3 } });
+  for (let i = 0; i < n; i++) initial.push({ prefab: "bullet", pos: { x: h(i, 3) * W, y: h(i, 4) * H } });
+  return {
+    id: "bench",
+    title: "bench",
+    description: "bench",
+    thumbnail: {},
+    tickRate: 60,
+    world: { width: W, height: H, background: "#000" },
+    actions: {},
+    vars: { hits: 0 },
+    components: { player: {}, enemy: {}, bullet: {}, hp: { v: 1000000 } },
+    prefabs: {
+      player: { components: { player: {}, hp: {} }, size: { x: 12, y: 12 } },
+      enemy: { components: { enemy: {}, hp: {} }, size: { x: 24, y: 24 } },
+      bullet: { components: { bullet: {} }, shape: "circle", size: { x: 6, y: 6 }, vel: { x: 30, y: 40 } },
+    },
+    initial,
+    systems: [
+      { use: "move" },
+      { use: "collide", with: { a: "player", b: "bullet", event: "hit" } },
+      { use: "collide", with: { a: "enemy", b: "bullet", event: "hit" } },
+      { use: "onEvent", with: { event: "hit", do: [{ op: "addVar", var: "hits", value: 1 }] } },
+    ],
+  };
+}
+
+export function benchTick(n: number, ticks = 60): { msPerTick: number; entities: number } {
+  const def = benchDef(n);
+  let s = createState(def, 1);
+  for (let i = 0; i < 5; i++) s = step(def, builtinSystems, s, []); // 준비 운동
+  const t0 = performance.now();
+  for (let i = 0; i < ticks; i++) s = step(def, builtinSystems, s, []);
+  return { msPerTick: (performance.now() - t0) / ticks, entities: n + 51 };
+}
+
+if (process.argv[1]?.endsWith("bench.ts")) {
+  const sizes = process.argv[2] ? [Number(process.argv[2])] : [500, 2000, 5000, 10000];
+  for (const n of sizes) {
+    const r = benchTick(n, n >= 5000 ? 20 : 60);
+    console.log(`${String(r.entities).padStart(6)} 엔티티: ${r.msPerTick.toFixed(2)} ms/틱 ${r.msPerTick <= 16 ? "✓" : "✗ (16ms 초과)"}`);
+  }
+}
