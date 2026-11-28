@@ -1,3 +1,4 @@
+// game.json 정적 검증기: 이름 참조·컴포넌트·시스템 파라미터 오류를 실행 전에 문자열 목록으로 돌려준다.
 import { parseNotes } from "./music.ts";
 import { sceneDef } from "./world.ts";
 import { extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";

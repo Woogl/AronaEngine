@@ -55,7 +55,7 @@ export function formatFiles(files: string[], fix: boolean): string[] {
     const src = readFileSync(f, "utf8");
     let value: unknown;
     try {
-      value = JSON.parse(src.replace(/^﻿/, ""));
+      value = JSON.parse(src.replace(new RegExp("^" + String.fromCharCode(0xfeff)), ""));
     } catch (e) {
       throw new Error(`${f}: JSON 이 아니다 (${e instanceof Error ? e.message : String(e)})`);
     }

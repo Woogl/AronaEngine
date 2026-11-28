@@ -1,3 +1,4 @@
+// JSON 정규 포맷 테스트: 값·키 순서 보존, 멱등, 한 줄/여러 줄 규칙.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";

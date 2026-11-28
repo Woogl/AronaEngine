@@ -1,3 +1,4 @@
+// 썸네일 정의(캡처 봇·시드·시간·이미지) 검증 테스트.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { thumbnailBot, thumbnailErrors } from "./thumbnail.ts";

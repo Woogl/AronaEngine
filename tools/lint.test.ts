@@ -1,3 +1,4 @@
+// 강타입 린트(any·@ts-ignore 금지) 테스트.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lintSource } from "./lint.ts";

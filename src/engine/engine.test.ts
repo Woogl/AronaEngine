@@ -1,3 +1,4 @@
+// 결정론 가드 테스트: 시뮬레이션 코드에 Math.random·Date·performance 를 쓰지 못하게 막는다.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
