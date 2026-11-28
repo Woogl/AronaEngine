@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { builtinSystems } from "../sim/systems.ts";
 import { validateDef } from "../sim/validate.ts";
 import type { GameDef } from "../sim/types.ts";
-import { defaultKeys, keyLabel, merged, rebind } from "./keys.ts";
+import { createKeymap, defaultKeys, keyLabel, merged, rebind } from "./keys.ts";
 
 const def = (): GameDef => ({
   id: "t",
@@ -46,6 +46,16 @@ test("키 설정: 저장된 키는 지금 있는 액션의 맞는 값만 덮고,
   assert.deepEqual(merged(base, { jump: ["x"], gone: ["y"], ok: 5 }, valid), { left: ["ArrowLeft", "a"], jump: ["x"], ok: ["Enter"] });
   assert.deepEqual(merged(base, { jump: ["a"] }, valid), { left: ["ArrowLeft"], jump: ["a"], ok: ["Enter"] }, "겹친 키는 저장된 액션이 갖는다");
   assert.equal(merged(base, { jump: ["Enter"] }, valid), base, "그래서 키가 없어지는 액션이 생기면 저장된 값을 버린다");
+  assert.equal(merged(base, { jump: ["x"], ok: ["x"] }, valid), base, "저장된 값끼리 키가 겹치면 버린다");
+  assert.deepEqual(merged(base, { jump: ["X"] }, valid).jump, ["x"], "저장된 글자도 소문자로");
+});
+
+test("키 설정: 글자 키는 대소문자 없이 찾는다 (CapsLock, 누른 채 Shift 를 누르고 뗄 때)", () => {
+  const keys = createKeymap(def()); // localStorage 없는 환경: 기본 키
+  assert.equal(keys.actionOf("a"), "left");
+  assert.equal(keys.actionOf("A"), "left");
+  assert.equal(keys.actionOf("ArrowLeft"), "left");
+  assert.equal(keys.actionOf("arrowleft"), undefined, "글자 하나가 아닌 키 이름은 그대로");
 });
 
 test("키 설정: 화면에 보일 키 이름", () => {
@@ -58,7 +68,7 @@ test("검증: keySettings 는 어디선가 나는 이벤트, 액션 label 은 �
   d.keySettings = "nope";
   assert.match(validateDef(d, builtinSystems).join("\n"), /keySettings: "nope" 를 발생시키는 버튼·시스템이 없음/);
   d.keySettings = "scene";
-  assert.match(validateDef(d, builtinSystems).join("\n"), /keySettings: "scene"/, "엔진 고정 이벤트는 안 된다");
+  assert.match(validateDef(d, builtinSystems).join("\n"), /keySettings: "scene" 는 엔진이 내는 고정 이벤트라 쓸 수 없음/, "엔진 고정 이벤트는 안 된다");
   d.keySettings = "keys";
   d.actions.jump.label = "{@nope}";
   assert.match(validateDef(d, builtinSystems).join("\n"), /actions\.jump\.label: locale\.strings 에 없는 문자열/);
