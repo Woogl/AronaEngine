@@ -12,14 +12,17 @@ import * as stomp from "../../modules/stomp/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V } from "./components.gen.ts";
 
-/** 보스 단계: tag 엔티티의 health.hp 가 phase3Hp 이하면 "phase3", phase2Hp 이하면 "phase2", 아니면 "phase1". 단계별 탄막은 shoot 의 modes */
+/** 보스 단계 (보스에 달린 포도 같은 단계): tag 엔티티의 health.hp 가 phase3Hp 이하면 "phase3", phase2Hp 이하면 "phase2", 아니면 "phase1". 단계별 탄막은 shoot 의 modes */
 const bossPhase = system(
-  { tag: ref("component"), phase2Hp: num(), phase3Hp: num() },
-  "tag 엔티티의 health.hp 가 phase3Hp 이하면 mode=phase3, phase2Hp 이하면 phase2, 아니면 phase1 (rules 뒤에 둔다)",
+  { tag: ref("component"), guns: ref("component"), phase2Hp: num(), phase3Hp: num() },
+  "tag 엔티티의 health.hp 가 phase3Hp 이하면 mode=phase3, phase2Hp 이하면 phase2, 아니면 phase1. guns 엔티티(보스에 달린 포)도 같은 mode 로 (rules 뒤에 둔다)",
   (ctx, p) => {
     for (const { t, row } of ctx.rows(p.tag)) {
       const hp = numCol(t, F.health.hp);
-      if (hp) ctx.setMode(t.ids[row], hp[row] <= p.phase3Hp ? "phase3" : hp[row] <= p.phase2Hp ? "phase2" : "phase1");
+      if (!hp) continue;
+      const mode = hp[row] <= p.phase3Hp ? "phase3" : hp[row] <= p.phase2Hp ? "phase2" : "phase1";
+      ctx.setMode(t.ids[row], mode);
+      for (const g of ctx.rows(p.guns)) if (numCol(g.t, "parent.id")?.[g.row] === t.ids[row]) ctx.setMode(g.t.ids[g.row], mode); // 이 보스에 달린 포만
     }
   },
 );
@@ -78,6 +81,8 @@ const rules = system(
         ctx.emit(p.killEvent, id);
         ctx.spawn(p.bossWreck, { at: id, facing: c.facing[l.row] || -1 });
         for (const t of ctx.tables(C.bullet)) for (const b of t.ids) ctx.destroy(b);
+        // 달린 포도 같은 틱에 지운다 (followParent 가 다음 틱에 지우기 전에 한 번 더 쏘지 않게)
+        for (const g of ctx.rows(C.bossgun)) if (numCol(g.t, "parent.id")?.[g.row] === id) ctx.destroy(g.t.ids[g.row]);
       } else if (l.t.components.includes(C.walker)) {
         // 볼트봇: 총에 맞아 뒤로 튕기며 쓰러진다 (폭발 없음)
         ctx.emit(p.downEvent, id);

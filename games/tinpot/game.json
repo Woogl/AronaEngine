@@ -88,10 +88,10 @@
     "hero_air": {"frames":["hero_jump"],"fps":1},
     "grunt_walk": {"frames":["grunt1","grunt2","grunt3","grunt4"],"fps":7},
     "turret_idle": {"frames":["turret","turret","turret","turret","turret","turret_fire"],"fps":6},
-    "boss_walk": {"frames":["boss1","boss2"],"fps":3},
     "boom_burst": {"frames":["boom1","boom2","boom3","boom4","boom5"],"fps":12,"loop":false},
     "grunt_die": {"frames":["grunt_hit","grunt_hit","grunt_fall","grunt_down"],"fps":10,"loop":false},
-    "shot_fly": {"frames":["muzzle1","muzzle2","tracer"],"fps":30,"loop":false}
+    "shot_fly": {"frames":["muzzle1","muzzle2","tracer"],"fps":30,"loop":false},
+    "boss_idle": {"frames":["boss1","boss2"],"fps":3}
   },
   "components": {
     "player": {},
@@ -109,7 +109,10 @@
     "gun": {"power":0},
     "wreck": {},
     "bosswreck": {},
-    "fuse": {"ticks":0}
+    "fuse": {"ticks":0},
+    "bossgun": {},
+    "cannon": {},
+    "gatling": {}
   },
   "initial": [],
   "tilemap": {
@@ -132,10 +135,10 @@
       "                                                                                                             X",
       "                                                                                                             X",
       "                                                                                                             X",
-      "                         H                                             g                                     X",
+      "                         H                                             g                               B     X",
       "                        ===                     g  t                  ===                                    X",
-      "                  =               =           #######           =                       X            B    S  X",
-      "  P      g    =   =  g        t   ==  g   g   %%%%%%%     g  g  =  +       t  =  g  t   X  + H               X",
+      "                  =               =           #######           =                            S               X",
+      "  P      g    =   =  g        t   ==  g   g   %%%%%%%     g  g  =  +       t  =  g  t     H  X   +           X",
       "##############################################################################################################",
       "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%"
     ]
@@ -177,7 +180,6 @@
     },
     {"use":"spawner"},
     {"use":"patrol","with":{"tag":"walker","speed":40}},
-    {"use":"patrol","with":{"tag":"boss","speed":34}},
     {
       "use": "shoot",
       "with": {
@@ -208,27 +210,27 @@
     {
       "use": "shoot",
       "with": {
-        "tag": "boss",
+        "tag": "cannon",
         "shot": "bullet_big",
         "count": 3,
         "everyTicks": 70,
         "speed": 170,
         "spread": 30,
         "aimAt": "player",
-        "reach": 440
+        "reach": 360
       }
     },
     {
       "use": "shoot",
       "with": {
-        "tag": "boss",
+        "tag": "gatling",
         "shot": "bullet",
         "count": 10,
         "everyTicks": 55,
         "speed": 110,
         "turn": 9,
         "aimAt": "player",
-        "reach": 440,
+        "reach": 360,
         "modes": ["phase2","phase3"],
         "spread": 360
       }
@@ -236,7 +238,7 @@
     {
       "use": "shoot",
       "with": {
-        "tag": "boss",
+        "tag": "cannon",
         "shot": "bullet_big",
         "count": 5,
         "everyTicks": 60,
@@ -244,7 +246,7 @@
         "spread": 50,
         "jitter": 6,
         "aimAt": "player",
-        "reach": 440,
+        "reach": 360,
         "modes": ["phase3"]
       }
     },
@@ -252,6 +254,7 @@
     {"use":"moveAndCollide","with":{"tag":"player","landEvent":"land"}},
     {"use":"moveAndCollide","with":{"tag":["enemy","wreck"]}},
     {"use":"move","with":{"tag":["shot","bullet"]}},
+    {"use":"followParent"},
     {
       "use": "animate",
       "with": {"tag":"player","idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_air","minSpeed":20}
@@ -289,7 +292,7 @@
         "chainEvent": "chain"
       }
     },
-    {"use":"bossPhase","with":{"tag":"boss","phase2Hp":35,"phase3Hp":15}},
+    {"use":"bossPhase","with":{"tag":"boss","phase2Hp":35,"phase3Hp":15,"guns":"bossgun"}},
     {"use":"countdown","with":{"field":["blink.ticks","gun.power"]}},
     {"use":"countdown","with":{"field":"life.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"bullet","margin":16}},

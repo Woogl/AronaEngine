@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"bossgun":{},"cannon":{},"mode":{"name":"phase1"}},
+  "size": {"x":1,"y":1},
+  "sprite": "blank"
+}
