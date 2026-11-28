@@ -311,6 +311,8 @@ export interface Ctx {
   setField(id: number, path: string, value: Scalar): void;
   /** 컴포넌트를 붙인다 (이미 있으면 값만 덮어씀). 테이블 이동은 이 시스템이 끝난 뒤 */
   addComponent(id: number, component: string, values?: Component): void;
+  /** 상태 머신: mode.name 을 바꾸고 mode.ticks=0, "mode" 이벤트(a=id). 지금과 같은 이름이면 아무것도 하지 않는다 (매 틱 불러도 된다). mode 컴포넌트가 없으면 붙인다 */
+  setMode(id: number, name: string): void;
   goto(scene: string): void; // 이번 틱이 끝나면 씬 전환
 }
 
