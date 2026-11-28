@@ -154,3 +154,34 @@ test("4스테이지: 가시밭은 뛰어서 못 건널 만큼 넓고, 점퍼 봇
   assert.ok(r.events.some((e) => e.type === "goal"), "4스테이지 골");
   assert.ok(rode > 60, `발판 위에 ${rode}틱`);
 });
+
+test("원웨이 판자는 사람이 오를 수 있다: 세 칸 안의 디딜 곳(땅·언덕·다른 판자)에서 점프 높이(약 119px) 안", () => {
+  const rise = 112; // 끝까지 누른 점프는 발이 약 119px 오른다 (틱 단위 계산), 약간 여유
+  for (const [name, sc] of Object.entries(def.scenes!)) {
+    const tm = sc.tilemap;
+    if (!tm) continue;
+    const at = (tx: number, ty: number) => tm.legend[tm.rows[ty]?.[tx] ?? " "] ?? {};
+    const top = (tx: number, ty: number) => {
+      const t = at(tx, ty);
+      const free = !at(tx, ty - 1).solid && !at(tx, ty - 1).platform;
+      return (t.solid || t.platform) && free ? ty * tm.tileSize : t.slope ? ty * tm.tileSize : undefined; // 경사는 칸 윗면을 가장 높은 곳으로
+    };
+    // 판자 한 줄(이어진 칸)마다: 그 줄 양옆 세 칸까지 아래쪽 디딜 곳 중 하나가 점프 높이 안이면 오를 수 있다
+    tm.rows.forEach((row, ty) => {
+      for (const m of row.matchAll(/./g)) {
+        const tx = m.index;
+        if (!at(tx, ty).platform || at(tx - 1, ty).platform) continue; // 줄의 왼쪽 끝에서만
+        let end = tx;
+        while (at(end + 1, ty).platform) end++;
+        const plank = ty * tm.tileSize;
+        let ok = false;
+        for (let x = tx - 3; x <= end + 3 && !ok; x++)
+          for (let y = ty + 1; y < tm.rows.length && !ok; y++) {
+            const t = top(x, y);
+            if (t !== undefined && t > plank && t - plank <= rise) ok = true;
+          }
+        assert.ok(ok, `${name}: 판자 줄 (${tx}~${end}, ${ty}) 는 디딜 곳에서 ${rise}px 넘게 높다`);
+      }
+    });
+  }
+});
