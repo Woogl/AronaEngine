@@ -29,9 +29,7 @@ await page.waitForFunction(() => window.__engine && window.__engine.renderer() !
 {
   const kind = await page.evaluate(() => window.__engine.renderer());
   if (kind !== "webgpu") {
-    console.error(`스모크 실패: 렌더러가 ${kind} 다 (WebGPU 를 쓸 수 없다)
-` + errors.join("
-"));
+    console.error(`스모크 실패: 렌더러가 ${kind} 다 (WebGPU 를 쓸 수 없다)\n` + errors.join("\n"));
     await browser.close();
     process.exit(1);
   }
