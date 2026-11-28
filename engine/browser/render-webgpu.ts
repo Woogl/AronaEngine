@@ -8,7 +8,7 @@ import type { DrawCmd, Frame } from "../sim/draw.ts";
 import type { PixelSpriteDef, PostDef } from "../sim/types.ts";
 
 const SHADER = /* wgsl */ `
-struct View { size: vec2f };
+struct View { size: vec2f, scale: f32 }; // size: 게임 좌표 화면 크기, scale: 게임 1px 당 출력 픽셀 수
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var atlas: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;
@@ -53,14 +53,14 @@ struct Out {
     let pa = o.px - o.seg.xy;
     let ba = o.seg.zw - o.seg.xy;
     let h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.000001), 0.0, 1.0);
-    let a = clamp(o.param - length(pa - ba * h) + 0.5, 0.0, 1.0); // 선분까지 거리, 끝은 둥글게
+    let a = clamp((o.param - length(pa - ba * h)) * view.scale + 0.5, 0.0, 1.0); // 선분까지 거리, 끝은 둥글게 (가장자리 출력 1px)
     return vec4f(o.color.rgb, o.color.a * a);
   }
   if (o.mode > 1.5) {
     let l = length(o.local);
-    var a = clamp(o.radius - l + 0.5, 0.0, 1.0); // 원: 가장자리 1px 부드럽게
+    var a = clamp((o.radius - l) * view.scale + 0.5, 0.0, 1.0); // 원: 가장자리 출력 1px 부드럽게
     if (o.param > 0.0) {
-      a = a * clamp(l - (o.radius - o.param) + 0.5, 0.0, 1.0); // 고리: 안쪽도 깎는다
+      a = a * clamp((l - (o.radius - o.param)) * view.scale + 0.5, 0.0, 1.0); // 고리: 안쪽도 깎는다
     }
     return vec4f(o.color.rgb, o.color.a * a);
   }
@@ -177,10 +177,11 @@ export async function createWebGpuRenderer(
     throw new Error(`캔버스에서 ${present === "canvas" ? "WebGPU" : "2D"} 컨텍스트를 얻지 못했다`);
   }
   ctx?.configure({ device, format, alphaMode: "opaque" });
-  const rowBytes = Math.ceil((canvas.width * 4) / 256) * 256; // copyTextureToBuffer 는 줄 길이가 256 의 배수여야 한다
-  const target =
-    present === "readback" ? device.createTexture({ size: [canvas.width, canvas.height], format, usage: TEX.RENDER_ATTACHMENT | TEX.COPY_SRC }) : null;
-  const readBuf = target ? device.createBuffer({ size: rowBytes * canvas.height, usage: BUF.MAP_READ | BUF.COPY_DST }) : null;
+  // 캔버스(출력) 크기는 창에 맞춰 바뀐다 (browser.ts). 출력 크기에 묶인 자원은 크기가 바뀌면 다시 만든다
+  let cw = 0, ch = 0;
+  let rowBytes = 0; // copyTextureToBuffer 는 줄 길이가 256 의 배수여야 한다
+  let target: GPUTexture | null = null;
+  let readBuf: GPUBuffer | null = null;
   let reading = false; // 읽는 중이면 다음 프레임은 건너뛴다
   device.addEventListener("uncapturederror", (e) => console.error("WebGPU 오류:", (e as GPUUncapturedErrorEvent).error.message));
   let lost = false;
@@ -209,9 +210,24 @@ export async function createWebGpuRenderer(
   let instances = new Float32Array(FLOATS * 1024);
   let vbuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
 
-  // 글자 겹: 글자 묶음마다 화면 크기 2D 캔버스 하나 → 텍스처 하나 (보통 1~2개)
-  const cw = canvas.width, ch = canvas.height;
-  const layers: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; texture: GPUTexture; bind: GPUBindGroup; key: string }[] = [];
+  // 글자 겹: 글자 묶음마다 출력 크기 2D 캔버스 하나 → 텍스처 하나 (보통 1~2개). box: 지난번에 그린 영역 (출력 px)
+  type Box = [number, number, number, number];
+  const layers: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; texture: GPUTexture; bind: GPUBindGroup; key: string; box: Box | null }[] = [];
+  const resize = () => {
+    if (canvas.width === cw && canvas.height === ch) return;
+    cw = canvas.width;
+    ch = canvas.height;
+    for (const l of layers) l.texture.destroy();
+    layers.length = 0;
+    if (present === "readback") {
+      target?.destroy();
+      readBuf?.destroy();
+      rowBytes = Math.ceil((cw * 4) / 256) * 256;
+      target = device.createTexture({ size: [cw, ch], format, usage: TEX.RENDER_ATTACHMENT | TEX.COPY_SRC });
+      readBuf = device.createBuffer({ size: rowBytes * ch, usage: BUF.MAP_READ | BUF.COPY_DST });
+    }
+  };
+  resize();
   const textLayer = (i: number) => {
     while (layers.length <= i) {
       const c = document.createElement("canvas");
@@ -226,12 +242,12 @@ export async function createWebGpuRenderer(
         layout: pipeline.getBindGroupLayout(0),
         entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }],
       });
-      layers.push({ canvas: c, g: c.getContext("2d", { willReadFrequently: true })!, texture, bind: tb, key: "" });
+      layers.push({ canvas: c, g: c.getContext("2d", { willReadFrequently: true })!, texture, bind: tb, key: "", box: null });
     }
     return layers[i];
   };
-  const measureCtx = textLayer(0).g;
-  const measureText = measurer(measureCtx);
+  // 글자 너비는 글꼴 크기만으로 정해진다 (변환·캔버스 크기와 무관) → 따로 둔 작은 캔버스로 잰다
+  const measureText = measurer(document.createElement("canvas").getContext("2d")!);
 
   const put = (n: number, rect: number[], uv: number[], c1: number[], c2: number[], mode: number, param: number) => {
     if ((n + 1) * FLOATS > instances.length) {
@@ -256,6 +272,8 @@ export async function createWebGpuRenderer(
     measure: measureText,
     draw(frame: Frame) {
       if (lost || reading) return;
+      resize();
+      const sx = cw / frame.width, sy = ch / frame.height; // 게임 좌표 → 출력 픽셀
       // 새 스프라이트(다른 씬 정의 등)가 나오면 아틀라스를 다시 만든다
       const missing = new Set<PixelSpriteDef>();
       for (const c of frame.cmds) if (c.k === "sprite" && !atlas.rects.has(c.sprite)) missing.add(c.sprite);
@@ -282,12 +300,29 @@ export async function createWebGpuRenderer(
         const layer = textLayer(layerIndex++);
         const key = JSON.stringify(group);
         if (layer.key !== key) {
-          // 바뀐 글자만 다시 그려 올린다 (보통 HUD 는 점수가 바뀔 때만)
-          layer.g.clearRect(0, 0, cw, ch);
-          for (const c of group) if (c.k === "text") drawText(layer.g, c);
-          // 픽셀을 CPU 로 읽어 올린다. copyExternalImageToTexture 는 일부 환경(소프트웨어 GPU 등)에서 장치를 잃게 만든다
-          const img = layer.g.getImageData(0, 0, cw, ch);
-          device.queue.writeTexture({ texture: layer.texture }, img.data, { bytesPerRow: cw * 4 }, [cw, ch]);
+          // 바뀐 글자만 다시 그려 올린다 (보통 HUD 는 점수가 바뀔 때만). 출력 해상도로 그려 글자가 선명하다
+          // 올리는 영역은 지난번 영역 ∪ 이번 영역만 (출력이 커도 HUD 점수 한 줄이면 작은 사각형 하나)
+          const x0 = Math.max(0, Math.floor((gx0 - 4) * sx)), y0 = Math.max(0, Math.floor((gy0 - 4) * sy));
+          const x1 = Math.min(cw, Math.ceil((gx1 + 4) * sx)), y1 = Math.min(ch, Math.ceil((gy1 + 4) * sy));
+          const box: Box | null = x1 > x0 && y1 > y0 ? [x0, y0, x1, y1] : null;
+          const prev = layer.box;
+          const u = prev && box ? [Math.min(prev[0], box[0]), Math.min(prev[1], box[1]), Math.max(prev[2], box[2]), Math.max(prev[3], box[3])] : (prev ?? box);
+          if (u) {
+            const [ux, uy, uw, uh] = [u[0], u[1], u[2] - u[0], u[3] - u[1]];
+            const g = layer.g;
+            g.save();
+            g.clearRect(ux, uy, uw, uh);
+            g.beginPath();
+            g.rect(ux, uy, uw, uh);
+            g.clip(); // 올리는 영역 밖에는 그리지 않는다 (캔버스와 텍스처가 늘 같게)
+            g.setTransform(sx, 0, 0, sy, 0, 0);
+            for (const c of group) if (c.k === "text") drawText(g, c);
+            g.restore();
+            // 픽셀을 CPU 로 읽어 올린다. copyExternalImageToTexture 는 일부 환경(소프트웨어 GPU 등)에서 장치를 잃게 만든다
+            const img = layer.g.getImageData(ux, uy, uw, uh);
+            device.queue.writeTexture({ texture: layer.texture, origin: [ux, uy] }, img.data, { bytesPerRow: uw * 4 }, [uw, uh]);
+          }
+          layer.box = box;
           layer.key = key;
         }
         mark(layer.bind);
@@ -350,9 +385,10 @@ export async function createWebGpuRenderer(
         vbuf.destroy();
         vbuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
       }
-      if (frame.width !== size[0] || frame.height !== size[1]) {
+      if (frame.width !== size[0] || frame.height !== size[1] || sx !== size[2]) {
         size[0] = frame.width;
         size[1] = frame.height;
+        size[2] = sx;
         device.queue.writeBuffer(uniform, 0, size);
       }
       if (n) device.queue.writeBuffer(vbuf, 0, instances, 0, n * FLOATS);
@@ -369,15 +405,16 @@ export async function createWebGpuRenderer(
       }
       pass.end();
       postFx?.run(enc, out, frame.width, frame.height, ripples);
-      if (target && readBuf) enc.copyTextureToBuffer({ texture: target }, { buffer: readBuf, bytesPerRow: rowBytes }, [canvas.width, canvas.height]);
+      if (target && readBuf) enc.copyTextureToBuffer({ texture: target }, { buffer: readBuf, bytesPerRow: rowBytes }, [cw, ch]);
       device.queue.submit([enc.finish()]);
       if (target && readBuf && ctx2d) {
         reading = true;
-        void readBuf.mapAsync(1 /* GPUMapMode.READ */).then(() => {
-          const src = new Uint8Array(readBuf.getMappedRange());
-          const img = ctx2d.createImageData(canvas.width, canvas.height);
-          for (let y = 0; y < canvas.height; y++) img.data.set(src.subarray(y * rowBytes, y * rowBytes + canvas.width * 4), y * canvas.width * 4);
-          readBuf.unmap();
+        const buf = readBuf, w = cw, h = ch, row = rowBytes; // 읽는 사이 크기가 바뀌어도 이번 결과는 이번 크기로
+        void buf.mapAsync(1 /* GPUMapMode.READ */).then(() => {
+          const src = new Uint8Array(buf.getMappedRange());
+          const img = ctx2d.createImageData(w, h);
+          for (let y = 0; y < h; y++) img.data.set(src.subarray(y * row, y * row + w * 4), y * w * 4);
+          buf.unmap();
           ctx2d.putImageData(img, 0, 0);
           reading = false;
         }, () => void (reading = false)); // 장치를 잃으면 거부된다 (그때는 lost 가 그리기를 막는다)
