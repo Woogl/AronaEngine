@@ -1,5 +1,6 @@
 // game.json 정적 검증기: 이름 참조·컴포넌트·시스템 파라미터 오류를 실행 전에 문자열 목록으로 돌려준다.
 import { parseNotes } from "./music.ts";
+import { STRING_REF, VAR_REF } from "./locale.ts";
 import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
@@ -202,6 +203,24 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(p.speed?.length === 2 && p.speed[0] <= p.speed[1], `particles.${name}.speed: [min, max] 필요`);
   }
   for (const [ev, pt] of Object.entries(def.fx ?? {})) need(def.particles?.[pt], `fx.${ev}: 없는 파티클 "${pt}"`);
+  // 다국어 글
+  const strings = new Set<string>();
+  if (def.locale) {
+    const { langs, strings: table } = def.locale;
+    need(Array.isArray(langs) && langs.length > 0 && new Set(langs).size === langs.length && langs.every((l) => typeof l === "string" && l.trim() !== ""), "locale.langs: 서로 다른 언어 코드가 하나 이상 필요");
+    const lv = def.locale.var;
+    need(typeof lv === "string" && Object.hasOwn(def.vars, lv), `locale.var: vars 에 없는 변수 "${lv}"`);
+    if (typeof lv === "string" && Object.hasOwn(def.vars, lv)) need(Number.isInteger(def.vars[lv]) && def.vars[lv] >= 0 && def.vars[lv] < (langs?.length ?? 0), `locale.var: vars.${lv} 의 값은 langs 의 번호 (0..${(langs?.length ?? 1) - 1})`);
+    for (const [name, sc] of Object.entries(def.scenes ?? {})) need(!(typeof lv === "string" && sc?.vars && Object.hasOwn(sc.vars, lv)), `scenes.${name}.vars: 언어 변수 "${lv}" 는 씬이 덮어쓰지 않는다 (고른 언어가 사라진다)`);
+    for (const [k, texts] of Object.entries(table ?? {})) {
+      strings.add(k);
+      need(Array.isArray(texts) && texts.length === langs?.length && texts.every((t) => typeof t === "string" && t !== ""), `locale.strings.${k}: 언어마다 글 하나씩 필요 (langs ${langs?.length}개)`);
+      for (const t of Array.isArray(texts) ? texts : []) {
+        need(typeof t !== "string" || !t.includes("{@"), `locale.strings.${k}: 문자열 안에서 다른 문자열({@키})을 쓰지 않는다`);
+        for (const m of typeof t === "string" ? t.matchAll(VAR_REF) : []) need(m[1] in def.vars, `locale.strings.${k}: 없는 변수 {${m[1]}}`);
+      }
+    }
+  }
   // 저장
   for (const v of def.save?.vars ?? []) need(v in def.vars, `save.vars: vars 에 없는 변수 "${v}"`);
   // 씬
@@ -321,7 +340,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if (d.camera?.zoom !== undefined) nd(typeof d.camera.zoom === "string" && d.camera.zoom in d.vars, `camera.zoom: vars 에 없는 변수 "${d.camera.zoom}" (배율 숫자가 아니라 배율을 담은 변수 이름을 적는다)`);
     for (const h of d.hud ?? []) {
       nd([h.text, h.repeat, h.bar].filter((x) => x !== undefined).length === 1, "hud: text·repeat·bar 중 하나만");
-      for (const m of (h.text ?? "").matchAll(/\{(\w+)\}/g)) nd(m[1] in d.vars, `hud: 없는 변수 {${m[1]}}`);
+      for (const m of (h.text ?? "").matchAll(VAR_REF)) nd(m[1] in d.vars, `hud: 없는 변수 {${m[1]}}`);
+      for (const m of (h.text ?? "").matchAll(STRING_REF)) nd(strings.has(m[1]), `hud: locale.strings 에 없는 문자열 {@${m[1]}}`);
+      nd((h.text ?? "").replace(STRING_REF, "").indexOf("{@") < 0, `hud: 잘못 쓴 문자열 참조 "${h.text}" ({@키} 꼴로)`);
       if (h.bar) {
         for (const k of [h.bar.value, h.bar.max]) nd(k in d.vars, `hud: bar 에 없는 변수 "${k}"`);
         nd(h.bar.w > 0 && h.bar.h > 0 && !h.icon, "hud: bar 는 w·h 가 양수이고 icon 을 쓰지 않는다");
@@ -353,6 +374,7 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
   for (const [c, b] of Object.entries(BUILTIN_COMPONENTS)) check(`components.${c}`, keys(b.fields), "camel");
   for (const [c, fields] of Object.entries(def.components ?? {})) check(`components.${c}`, keys(fields), "camel");
   check("vars", keys(def.vars), "camel");
+  check("locale.strings", keys(def.locale?.strings), "camel");
   for (const [s, sc] of Object.entries(def.scenes ?? {})) check(`scenes.${s}.vars`, keys(sc?.vars), "camel");
   check("systems", keys(systems), "camel");
   check("actions", keys(def.actions), "word");

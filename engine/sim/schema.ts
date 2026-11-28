@@ -53,7 +53,7 @@ const systemsSchema = (registry: SystemRegistry) => arr({
 const hud = arr(
   obj(
     {
-      text: { ...str, description: "\"{score}\" 같은 vars 템플릿. text·repeat·bar 중 하나" },
+      text: { ...str, description: "글. \"{score}\" 는 vars 값, \"{@title}\" 은 locale.strings 의 지금 언어 글. text·repeat·bar 중 하나" },
       x: num,
       y: num,
       align: { enum: ["left", "center", "right"] },
@@ -200,6 +200,17 @@ export function gameSchema(registry: SystemRegistry): S {
           }),
         ),
         startScene: str,
+        locale: {
+          ...obj(
+            {
+              langs: { ...arr(str), description: "언어 코드 (예: [\"ko\", \"en\"]). 첫 번째가 기본 언어" },
+              var: { ...str, description: "지금 언어의 번호(langs 의 몇 번째)를 담은 vars 이름" },
+              strings: { ...map(arr(str)), description: "키 → 언어별 글 (langs 와 같은 순서). 글에서 {@키} 로 쓴다" },
+            },
+            ["langs", "var", "strings"],
+          ),
+          description: "다국어 글",
+        },
         save: obj({ vars: arr(str) }, ["vars"]),
         pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
         backdrop,

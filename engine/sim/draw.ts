@@ -2,6 +2,7 @@
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
 import { viewSize } from "./camera.ts";
 import { core, numCol, type Table } from "./ecs.ts";
+import { renderText } from "./locale.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { sceneDef } from "./world.ts";
 import type { AnimDef, BackdropDef, GameDef, HudItem, ImageSpriteDef, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
@@ -137,7 +138,7 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
     if (f > 0) out.push({ k: "rect", x: h.x, y: h.y, w: b.w * f, h: b.h, color: h.color ?? "#fff" });
     return;
   }
-  const text = (h.text ?? "").replace(/\{(\w+)\}/g, (_, k) => String(Math.floor(s.vars[k] ?? 0)));
+  const text = renderText(def, s.vars, h.text ?? "");
   const tw = measure(text, size) + (icon ? iconW + 4 : 0);
   let x = h.align === "right" ? h.x - tw : h.align === "center" ? h.x - tw / 2 : h.x;
   if (icon) {

@@ -43,6 +43,6 @@
     {"text":"STAGE CLEAR!","x":240,"y":92,"align":"center","size":44,"color":"#ffd166"},
     {"text":"{coins}","icon":"coin","x":240,"y":136,"align":"center","size":24},
     {"text":"BEST {best}","x":240,"y":166,"align":"center","size":14,"color":"#1b1b2f"},
-    {"text":"점프 버튼으로 타이틀로","x":240,"y":300,"align":"center","size":14}
+    {"text":"{@toTitle}","x":240,"y":300,"align":"center","size":14}
   ]
 }
