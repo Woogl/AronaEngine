@@ -2,7 +2,8 @@
 // - 같은 컴포넌트 조합을 가진 엔티티는 같은 테이블(아키타입)에 모인다.
 // - 테이블은 열(column)마다 배열 하나: 코어 열(x, y, vx, ...) + 컴포넌트 필드 열("health.hp").
 // - 엔티티 번호는 재사용하지 않는다 (nextId 증가). 번호 → (테이블, 행) 색인은 State 밖에서 만든다.
-// - 테이블 안의 행 순서는 생성 순서를 유지한다 (삭제는 안정적 압축). 결정론과 렌더 순서를 위해.
+// - 테이블 안의 행은 항상 엔티티 번호(= 생성) 순서다 (삭제는 안정적 압축, 이동은 정렬 삽입).
+//   테이블끼리의 순서는 아키타입이 만들어진 순서다. 번호 순서가 필요하면 rowsById / ctx.rows.
 // 사람이/AI가 읽을 때는 entities()/dumpState() 로 엔티티별 JSON 으로 바꿔 본다.
 import { componentFields } from "./components.ts";
 import type { Component, Entity, GameDef, Scalar, State } from "./types.ts";
@@ -84,6 +85,30 @@ export function pushRow(t: Table, def: GameDef, id: number, init: RowInit): numb
     for (const f of Object.keys(componentFields(def, comp) ?? {})) c[`${comp}.${f}`].push(vals[f] ?? null);
   }
   return t.ids.length - 1;
+}
+
+/** 번호 순서를 지키며 행을 끼워 넣는다 (다른 테이블에서 옮겨 온 엔티티용). 새 행 번호를 돌려준다 */
+export function insertRow(t: Table, def: GameDef, id: number, init: RowInit): number {
+  let lo = 0, hi = t.ids.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (t.ids[mid] < id) lo = mid + 1;
+    else hi = mid;
+  }
+  const end = pushRow(t, def, id, init);
+  if (lo === end) return end;
+  // 끝에 붙인 값을 lo 자리로 옮긴다 (모든 열을 같은 방식으로)
+  t.ids.splice(lo, 0, t.ids.pop()!);
+  for (const col of Object.values(t.cols)) col.splice(lo, 0, col.pop()!);
+  return lo;
+}
+
+/** 여러 테이블의 행을 엔티티 번호(생성) 순서로. 순서가 결과를 바꾸는 시스템(충돌 쌍, 첫 번째 대상)용 */
+export function rowsById(tables: Table[]): { t: Table; row: number }[] {
+  const out: { t: Table; row: number }[] = [];
+  for (const t of tables) for (let row = 0; row < t.ids.length; row++) out.push({ t, row });
+  if (tables.length > 1) out.sort((a, b) => a.t.ids[a.row] - b.t.ids[b.row]);
+  return out;
 }
 
 /** 행 하나의 모든 값을 RowInit 으로 읽는다 (테이블 이동용) */

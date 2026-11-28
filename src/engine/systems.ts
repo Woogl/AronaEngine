@@ -141,17 +141,12 @@ export const builtinSystems: SystemRegistry = {
     { a: ref("component"), b: ref("component"), event: emits(), skipIf: opt(ref("numberField")) },
     "컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). skipIf: a 의 컴포넌트.필드 > 0 이면 무시 (무적 시간)",
     (ctx, p) => {
-      const tbs = ctx.tables(p.b);
-      for (const ta of ctx.tables(p.a)) {
+      // 이벤트 순서가 Op 결과를 바꾸므로 엔티티 번호 순서로 짝을 맞춘다
+      const bs = ctx.rows(p.b);
+      for (const { t: ta, row: i } of ctx.rows(p.a)) {
+        if (p.skipIf && (numCol(ta, p.skipIf)?.[i] ?? 0) > 0) continue;
         const ca = core(ta);
-        const skip = p.skipIf ? numCol(ta, p.skipIf) : undefined;
-        for (let i = 0; i < ta.ids.length; i++) {
-          if (skip && skip[i] > 0) continue;
-          for (const tb of tbs) {
-            const cb = core(tb);
-            for (let j = 0; j < tb.ids.length; j++) if (ta.ids[i] !== tb.ids[j] && overlaps(ca, i, cb, j)) ctx.emit(p.event, ta.ids[i], tb.ids[j]);
-          }
-        }
+        for (const { t: tb, row: j } of bs) if (ta.ids[i] !== tb.ids[j] && overlaps(ca, i, core(tb), j)) ctx.emit(p.event, ta.ids[i], tb.ids[j]);
       }
     },
   ),
@@ -367,23 +362,20 @@ export const builtinSystems: SystemRegistry = {
     { a: ref("component"), b: ref("component"), stompEvent: emits(), hitEvent: emits(), bounce: num(), skipIf: opt(ref("numberField")) },
     "a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf: a 의 컴포넌트.필드 > 0 이면 hitEvent 없음 (무적)",
     (ctx, p) => {
-      const tbs = ctx.tables(p.b);
-      for (const ta of ctx.tables(p.a)) {
+      // 첫 번째로 밟힌 상대만 밟기가 되므로 엔티티 번호 순서로 짝을 맞춘다
+      const bs = ctx.rows(p.b);
+      for (const { t: ta, row: i } of ctx.rows(p.a)) {
         const a = core(ta);
-        const skip = p.skipIf ? numCol(ta, p.skipIf) : undefined;
-        for (let i = 0; i < ta.ids.length; i++) {
-          for (const tb of tbs) {
-            const b = core(tb);
-            for (let j = 0; j < tb.ids.length; j++) {
-              if (!overlaps(a, i, b, j)) continue;
-              // 떨어지는 중이고 지난 틱의 발 위치가 상대 머리 근처보다 위였으면 밟기 (빠르게 떨어져도 놓치지 않게)
-              const prevFeet = a.y[i] + a.h[i] / 2 - a.vy[i] * ctx.dt;
-              if (a.vy[i] > 0 && prevFeet <= b.y[j] - b.h[j] / 2 + 6) {
-                a.vy[i] = -p.bounce;
-                ctx.emit(p.stompEvent, ta.ids[i], tb.ids[j]);
-              } else if (!(skip && skip[i] > 0)) ctx.emit(p.hitEvent, ta.ids[i], tb.ids[j]);
-            }
-          }
+        const invincible = p.skipIf !== undefined && (numCol(ta, p.skipIf)?.[i] ?? 0) > 0;
+        for (const { t: tb, row: j } of bs) {
+          const b = core(tb);
+          if (!overlaps(a, i, b, j)) continue;
+          // 떨어지는 중이고 지난 틱의 발 위치가 상대 머리 근처보다 위였으면 밟기 (빠르게 떨어져도 놓치지 않게)
+          const prevFeet = a.y[i] + a.h[i] / 2 - a.vy[i] * ctx.dt;
+          if (a.vy[i] > 0 && prevFeet <= b.y[j] - b.h[j] / 2 + 6) {
+            a.vy[i] = -p.bounce;
+            ctx.emit(p.stompEvent, ta.ids[i], tb.ids[j]);
+          } else if (!invincible) ctx.emit(p.hitEvent, ta.ids[i], tb.ids[j]);
         }
       }
     },

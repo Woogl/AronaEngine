@@ -90,7 +90,7 @@ main 에 머지되면 `.github/workflows/pages.yml` 이 모든 게임을 GitHub 
 
 ## ECS 저장소 (정통 ECS)
 - 같은 컴포넌트 조합의 엔티티는 같은 테이블(아키타입)에, 필드마다 배열 하나(SoA). 코드는 `src/engine/ecs.ts`.
-- 시스템은 열을 행 번호로 순회한다: `for (const t of ctx.tables("enemy")) { const c = core(t); const hp = numCol(t, "health.hp"); for (let r = 0; r < t.ids.length; r++) ... }`. 엔티티 번호는 `t.ids[r]`.
+- 시스템은 열을 행 번호로 순회한다: `for (const t of ctx.tables("enemy")) { const c = core(t); const hp = numCol(t, "health.hp"); for (let r = 0; r < t.ids.length; r++) ... }`. 엔티티 번호는 `t.ids[r]`. 테이블 안은 번호 순, 테이블끼리는 아키타입 생성 순이다. 순서가 결과를 바꾸면(충돌 쌍, "첫 번째" 대상) `ctx.rows(...)` 로 번호 순 `{ t, row }` 를 받는다. 같은 시스템에서 destroy 한 행은 아직 테이블에 있으니 필요하면 `ctx.alive(id)` 로 거른다.
 - 생성(`ctx.spawn` → 번호)·삭제(`ctx.destroy`)·컴포넌트 추가(`ctx.addComponent`, 없는 컴포넌트에 `ctx.setField`)는 명령 버퍼에 쌓였다가 시스템이 끝날 때 반영된다. 그 전에도 `ctx.get(id)`·`ctx.alive(id)` 는 최신 상태를 보여 준다. 순회 중에 테이블 구조가 바뀌지 않는다.
 - 엔티티 번호는 재사용하지 않는다. 테이블 안 순서는 생성 순서. 봇·테스트는 `entities(state)`, `entitiesWith(state, 이름)`, `has(e, 이름)` 로 읽는다 (읽기 전용 복사본).
 

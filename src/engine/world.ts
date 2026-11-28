@@ -1,5 +1,5 @@
-import { makeComponent, splitField } from "./components.ts";
-import { compact, core, fieldCol, pushRow, readRow, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
+import { componentFields, makeComponent, splitField } from "./components.ts";
+import { compact, core, fieldCol, insertRow, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
 import { withDefaults } from "./params.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
@@ -175,7 +175,10 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       for (const id of dead) index.delete(id);
       dead.clear();
     }
-    for (const [id, t, row] of moved) index.set(id, { t, row: pushRow(t, def, id, row) });
+    for (const [id, t, row] of moved) {
+      insertRow(t, def, id, row);
+      t.ids.forEach((x, r) => index.set(x, { t, row: r }));
+    }
   };
 
   const ctx: Ctx = {
@@ -199,18 +202,19 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       const src = at ? { x: core(at.t).x[at.row], y: core(at.t).y[at.row] } : p;
       state.events.push(src ? { tick: state.tick, type, a, b, x: Math.round(src.x), y: Math.round(src.y) } : { tick: state.tick, type, a, b });
     },
+    rows: (...comps) => rowsById(store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => t.components.includes(c)))),
     tables: (...comps) => store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => t.components.includes(c))),
     locate,
     get,
     alive,
     setField: (id, path, value) => {
+      const [comp, field] = splitField(path);
+      const fields = componentFields(def, comp);
+      if (!fields || !Object.hasOwn(fields, field)) throw new Error(`setField: 없는 컴포넌트 필드 "${path}"`);
       const at = locate(id);
       const col = at && fieldCol(at.t, path);
       if (at && col) col[at.row] = value;
-      else {
-        const [c, f] = splitField(path);
-        addComponent(id, c, { [f]: value });
-      }
+      else addComponent(id, comp, { [field]: value });
     },
     addComponent,
     goto: (scene) => void (next ??= scene),

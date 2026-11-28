@@ -69,6 +69,25 @@ test("ECS: 없는 컴포넌트에 setField 하면 다른 아키타입으로 옮�
   assert.equal(s2.ecs.tables.length, 2);
 });
 
+test("ECS: 다른 아키타입으로 옮겨져도 테이블 안은 번호 순이고, 충돌 쌍은 번호 순으로 처리된다", () => {
+  const d = def([{ use: "setHp", with: { id: 3, field: "hp.v" } }]);
+  let s = step(d, probe, createState(d, 1), []); // 3 → a+hp
+  s = step(def([{ use: "setHp", with: { id: 1, field: "hp.v" } }]), probe, s, []); // 1 → a+hp (3 보다 앞에)
+  assert.deepEqual(s.ecs.tables.find((t) => t.key === "a+hp")?.ids, [1, 3]);
+  // 모든 엔티티가 한 점에 겹치게 하고 collide: 이벤트 a/b 쌍이 번호 순서여야 한다
+  for (const t of s.ecs.tables) core(t).x.fill(0);
+  const c = def([{ use: "collide", with: { a: "a", b: "a", event: "hit" } }]);
+  const out = step(c, probe, s, []);
+  const pairs = out.events.map((e) => `${e.a}-${e.b}`);
+  assert.deepEqual(pairs.slice(0, 3), ["1-2", "1-3", "1-4"]);
+  assert.equal(pairs[3], "2-1");
+});
+
+test("ECS: setField 에 없는 필드를 주면 분명한 오류", () => {
+  const d = def([{ use: "setHp", with: { id: 1, field: "hp.nope" } }]);
+  assert.throws(() => step(d, probe, createState(d, 1), []), /없는 컴포넌트 필드 "hp\.nope"/);
+});
+
 test("ECS: 번호는 재사용하지 않고, 빈 아키타입은 버린다", () => {
   const d = def([{ use: "destroyId", with: { id: 4 } }, { use: "spawnOne", with: { prefab: "b" } }]);
   const s = step(d, probe, createState(d, 1), []);

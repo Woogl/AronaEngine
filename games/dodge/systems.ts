@@ -9,9 +9,9 @@ const magnet = system(
   "tag 엔티티가 radius 안의 target 쪽으로 x 방향만 끌려옴 (보석 자석)",
   (ctx, p) => {
     // target 컴포넌트를 가진 첫 엔티티 (생성 순서)
-    const tt = ctx.tables(p.target).filter((t) => t.ids.length).sort((a, b) => a.ids[0] - b.ids[0])[0];
-    if (!tt) return;
-    const tx = core(tt).x[0], ty = core(tt).y[0];
+    const first = ctx.rows(p.target)[0];
+    if (!first) return;
+    const tx = core(first.t).x[first.row], ty = core(first.t).y[first.row];
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) {
