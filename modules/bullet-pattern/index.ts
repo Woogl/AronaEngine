@@ -33,7 +33,7 @@ const bulletPattern = system(
     whenVar: opt(ref("var")),
     range: opt(pair(num())),
   },
-  "emitter 에서 bullet 을 count 발씩 every 틱마다 (spread 도 부채꼴·360 이면 고리, turn 도씩 회전, ±jitter 도 흔들림, aimAt 쪽 조준, reach 면 aimAt 이 그 거리 안인 emitter 만). whenVar 가 있으면 vars[whenVar] 가 range 안일 때만",
+  "emitter 에서 bullet 을 count 발씩 every 틱마다 (spread 도 부채꼴·360 이면 고리, turn 도씩 회전, ±jitter 도 흔들림, aimAt 쪽 조준, reach 면 aimAt 이 그 거리 안인 emitter 만). whenVar·range 를 함께 주면 vars[whenVar] 가 range 안일 때만",
   (ctx, p) => {
     if (p.whenVar !== undefined && p.range) {
       const v = ctx.state.vars[p.whenVar] ?? 0;

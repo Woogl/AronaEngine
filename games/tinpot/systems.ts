@@ -8,7 +8,7 @@ import * as patrol from "../../modules/patrol/index.ts";
 import * as platformerControl from "../../modules/platformer-control/index.ts";
 import * as stomp from "../../modules/stomp/index.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
-import { C, F, V } from "./components.gen.ts";
+import { C, E, F, V } from "./components.gen.ts";
 
 /**
  * 버튼 사격: action 을 누르고 있고 gun.cool 이 0 이면 바라보는 쪽(aimUp 을 누르면 위)으로 shot 을 쏜다.
@@ -63,13 +63,14 @@ function each(ctx: Ctx, type: string, f: (a: number | undefined, b: number | und
 /**
  * 규칙. strike(a=탄, b=적): 탄 삭제·피해 1 / stomp(b=적): 피해 stompDamage. 피해는 health.hp 를 줄이고 잠깐 깜빡이며, 보스면 bossDmg 도 쌓는다.
  * stomp 한 플레이어는 stompGrace 틱 무적 (튕겨 오르며 아직 겹친 다음 틱에 피격되지 않게).
- * hp 가 0 이 되면 그 자리에 폭발(boom, 보스는 bossBoom)·kill 이벤트·삭제·score 증가 (보스면 bossScore 와 승리).
+ * hp 가 0 이 되면 그 자리에 폭발(boom, 보스는 bossBoom)·killEvent·삭제·score 증가 (보스면 bossScore 와 승리).
  * hurt(a=플레이어, b=적 탄이면 탄 삭제): 무적(blink) 아니면 lives-1·blink=hurtBlink·위로 knockback (한 틱에 한 번). lives 0 이면 패배.
  * powerup: 상자 삭제·gun.power=heavyTicks / heal: 상자 삭제·lives+1 (maxLives 까지). best = max(best, score).
  */
 const rules = system(
   {
     boom: ref("prefab"),
+    killEvent: emits(),
     bossBoom: ref("prefab"),
     stompDamage: num(),
     stompGrace: num(),
@@ -81,7 +82,7 @@ const rules = system(
     heavyTicks: num(),
     maxLives: num(),
   },
-  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도)·플레이어 blink≥stompGrace → hp 0 이면 폭발·kill·score+killScore (보스는 bossScore·승리) / hurt: 무적 아니면 lives-1·blink·knockback, lives 0 이면 패배 / powerup: gun.power=heavyTicks / heal: lives+1 (maxLives 까지) / best=max(best,score)",
+  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도)·플레이어 blink≥stompGrace → hp 0 이면 폭발·killEvent·score+killScore (보스는 bossScore·승리) / hurt: 무적 아니면 lives-1·blink·knockback, lives 0 이면 패배 / powerup: gun.power=heavyTicks / heal: lives+1 (maxLives 까지) / best=max(best,score)",
   (ctx, p) => {
     const v = ctx.state.vars;
     const damage = (id: number | undefined, d: number) => {
@@ -95,18 +96,18 @@ const rules = system(
       if (boss) v[V.bossDmg] += dealt;
       if (hp[l.row] > 0) return void ctx.setField(id, F.blink.ticks, p.hitBlink);
       const c = core(l.t);
-      ctx.emit("kill", id);
+      ctx.emit(p.killEvent, id);
       ctx.spawn(boss ? p.bossBoom : p.boom, { pos: { x: c.x[l.row], y: c.y[l.row] } });
       ctx.destroy(id);
       v[V.score] += boss ? p.bossScore : p.killScore;
       if (boss) ctx.state.status = "won";
     };
-    each(ctx, "strike", (a, b) => {
+    each(ctx, E.strike, (a, b) => {
       if (a === undefined || !ctx.alive(a)) return; // 한 발은 한 번만 맞는다
       ctx.destroy(a);
       damage(b, 1);
     });
-    each(ctx, "stomp", (a, b) => {
+    each(ctx, E.stomp, (a, b) => {
       damage(b, p.stompDamage);
       // 튕겨 오르는 동안 아직 겹쳐 있어도 다음 틱에 피격되지 않게 잠깐 무적
       const l = a === undefined ? undefined : ctx.locate(a);
@@ -126,21 +127,21 @@ const rules = system(
       core(l.t).vy[l.row] = -p.knockback;
       core(l.t).onGround[l.row] = false;
     };
-    each(ctx, "hurt", ouch);
-    each(ctx, "powerup", (a, b) => {
+    each(ctx, E.hurt, ouch);
+    each(ctx, E.powerup, (a, b) => {
       if (b === undefined || !ctx.alive(b)) return;
       ctx.destroy(b);
       const l = a === undefined ? undefined : ctx.locate(a);
       const power = l && numCol(l.t, F.gun.power);
       if (l && power) power[l.row] = p.heavyTicks;
     });
-    each(ctx, "heal", (_a, b) => {
+    each(ctx, E.heal, (_a, b) => {
       if (b === undefined || !ctx.alive(b)) return;
       ctx.destroy(b);
       v[V.lives] = Math.min(p.maxLives, v[V.lives] + 1);
     });
     v[V.best] = Math.max(v[V.best], v[V.score]);
-    if (v[V.lives] <= 0) ctx.state.status = "lost";
+    if (v[V.lives] <= 0 && ctx.state.status === "playing") ctx.state.status = "lost"; // 보스를 부순 틱이면 승리가 먼저
   },
 );
 

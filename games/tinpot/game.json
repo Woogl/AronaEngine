@@ -227,6 +227,7 @@
       "use": "rules",
       "with": {
         "boom": "boom",
+        "killEvent": "kill",
         "bossBoom": "boom_big",
         "stompDamage": 5,
         "stompGrace": 12,
