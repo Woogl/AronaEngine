@@ -29,10 +29,10 @@
 
 ## 매번 지킬 것
 - **시작 전:** `gh issue list --label in-progress` 로 겹치는 작업을 보고, 이슈로 선점하고, 최신 main 에서 브랜치 하나 + 새 폴더(worktree) 하나로 일한다. 다른 작업이 쓰는 폴더에서 브랜치를 바꾸거나 커밋하지 않는다.
-- **바꿀 때마다:** `npm run check` (CI 와 같은 검사). 화면에 닿는 변경은 `npm run smoke -- <game>` 스크린샷을 직접 열어 본다. 어디를 볼지 모르면 `npm run map`.
+- **바꿀 때마다:** [testing.md](docs/rules/testing.md) 의 작업 루프를 돈다 (`npm run check` + `sim`·`smoke`·`thumbs`). 스크린샷은 직접 열어 화면을 눈으로 확인한다. 어디를 볼지 모르면 `npm run map`.
 - **머지 전:** 작성자와 분리된 리뷰어가 diff 를 리뷰하고 **검증 약화**와 **억지 끼워 맞추기**를 따로 보고한다. 머지는 사람이 승인한 뒤에만 한다.
 - **같은 개념은 엔진·game.json·문서에서 같은 이름**을 쓴다.
-- **문서 크기:** 이 파일 + `schema/systems.md` + `schema/game.schema.md` 합계 약 3만 토큰, 이 파일은 한 화면 길이 상한. 늘릴 때는 중복부터 줄이고 자세한 내용은 주제 문서로 보낸다.
+- **문서 크기:** 새 세션이 적은 컨텍스트로 일할 수 있게 이 파일 + `schema/systems.md` + `schema/game.schema.md` 합계 약 3만 토큰, 이 파일은 한 화면 길이 상한, 주제 문서까지 다 합쳐도 3만 토큰. 늘릴 때는 중복부터 줄이고 자세한 내용은 주제 문서로 보낸다.
 
 ## CI 가 막는 규칙 (메시지를 보고 고친다)
 - `npm run lint`: `any`·억제 주석(`@ts-…`·`eslint-disable`·`biome-ignore` 등)·테스트 건너뛰기(`test.skip/only/todo`·`{ skip }`·`t.skip()`)·클래스 상속 금지.

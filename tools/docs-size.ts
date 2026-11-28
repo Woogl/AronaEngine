@@ -1,7 +1,7 @@
 // 에이전트 문서 크기 예산 검사 (`npm run docs:size`, CI 에서 실행). 넘으면 실패한다.
 // 대상: 에이전트 규칙 파일 + 시스템 카탈로그(SYSTEM_DOCS → schema/systems.md) + 스키마 요약. 새 AI 세션이 읽어야 하는 최소 문서다.
 // AGENTS.md 는 핵심 규칙 + 목차만 둔다: 줄 수·토큰 상한을 따로 두고, 목차 링크가 docs/rules/ 의 모든 주제 문서를 가리키는지 본다.
-// 주제 문서(docs/rules/*.md)는 그 작업을 할 때만 읽으므로 합계 예산에 넣지 않고, 파일마다 상한을 둔다.
+// 주제 문서(docs/rules/*.md)는 그 작업을 할 때만 읽으므로 기본 합계에 넣지 않고 파일마다 상한을 둔다. 대신 주제 문서까지 다 합친 것도 같은 예산 안이어야 한다.
 // 토큰 수는 의존성 없는 근사치다: ASCII 4글자 = 1토큰, 그 밖의 글자(한글 등) 1글자 = 1토큰. 실제 토크나이저보다 약간 넉넉하게(크게) 잡힌다.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -35,7 +35,7 @@ export function docParts(): { name: string; text: string }[] {
 /** AGENTS.md 길이·목차 검사. topics = docs/rules 안의 .md 파일 이름, exists = 링크 대상 경로가 있는지 */
 export function agentsErrors(agents: string, topics: string[], exists: (path: string) => boolean): string[] {
   const errs: string[] = [];
-  const lines = agents.split("\n").length;
+  const lines = agents.replace(/\n$/, "").split("\n").length;
   if (lines > AGENTS_MAX_LINES) errs.push(`AGENTS.md 가 ${lines}줄이다 (상한 ${AGENTS_MAX_LINES}). 자세한 내용을 ${TOPIC_DIR}/ 주제 문서로 옮긴다.`);
   const tokens = estimateTokens(agents);
   if (tokens > AGENTS_MAX_TOKENS) errs.push(`AGENTS.md 가 ${tokens} 토큰이다 (상한 ${AGENTS_MAX_TOKENS}). 자세한 내용을 ${TOPIC_DIR}/ 주제 문서로 옮긴다.`);
@@ -63,6 +63,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`${String(estimateTokens(text)).padStart(7)}  ${TOPIC_DIR}/${t} (주제 문서, 상한 ${TOPIC_MAX_TOKENS})`);
     errs.push(...topicErrors(t, text));
   }
+  const all = total + topics.reduce((s, t) => s + estimateTokens(readFileSync(`${TOPIC_DIR}/${t}`, "utf8")), 0);
+  console.log(`${String(all).padStart(7)}  주제 문서까지 합계 / 예산 ${BUDGET_TOKENS}`);
+  if (all > BUDGET_TOKENS) errs.push(`주제 문서까지 합친 규칙 문서가 예산을 ${all - BUDGET_TOKENS} 토큰 넘었다. 중복을 줄인다.`);
   if (total > BUDGET_TOKENS) errs.push(`문서가 예산을 ${total - BUDGET_TOKENS} 토큰 넘었다. 중복을 줄이거나 덜 중요한 설명을 코드 주석으로 옮긴다.`);
   if (errs.length) {
     console.error(errs.join("\n"));
