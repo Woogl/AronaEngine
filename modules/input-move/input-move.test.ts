@@ -54,10 +54,9 @@ test("inputMove: 아날로그 스틱 토큰 \"~x,y\" 은 기울인 방향·세�
   const sx = vel(["~60,-80"]);
   assert.ok(Math.abs(sx.x - 12) < 1e-9 && Math.abs(sx.y + 16) < 1e-9, "8방향 사이 각도로도 간다");
   const xOnly = { ...def, systems: [{ use: "inputMove", with: { tag: "hero", speed: 20, axes: "x" } }, { use: "move" }] };
-  assert.deepEqual(vel(["~-50,80"], xOnly), { x: -10, y: 0 }, "axes x 는 가로 성분만");
+  assert.deepEqual(vel(["right", "~30,-90"], xOnly), { x: 20, y: 0 }, "axes x 는 스틱이 있어도 방향 액션 (비스듬히 밀어도 걷는 속도 그대로)");
   assert.deepEqual(vel(["~abc"]), { x: 0, y: 0 }, "깨진 토큰은 무시");
-  const lr = { ...def, actions: { left: { keys: ["a"] }, right: { keys: ["d"] } } };
-  assert.deepEqual(vel(["~60,80"], lr), { x: 12, y: 0 }, "게임에 up/down 이 없으면 세로 성분은 버린다 (벽돌깨기 패들)");
+  assert.deepEqual(vel(["right", "~0,0"]), { x: 20, y: 0 }, "0,0 토큰은 없는 것 (방향 액션을 막지 않는다)");
 });
 
 test("inputMove: 스틱 토큰은 리플레이·해시를 지킨다 (같은 입력 = 같은 상태, held 에는 액션만)", () => {

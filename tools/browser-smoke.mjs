@@ -110,14 +110,15 @@ await wait(400);
 await page.evaluate(() => (window.__pad = []));
 const after = await player();
 checks.padRight = !!before && !!after && after.x > before.x;
-// 게임패드 왼쪽 스틱을 살짝(방향 액션 문턱 0.5 아래) 기울이면 아날로그 스틱 토큰 "~x,y" 가 입력에 들어간다
+// 게임패드 왼쪽 스틱을 살짝(0.4) 기울이면 아날로그 스틱 토큰 "~x,0" 과 같은 쪽 방향 액션 right 가 함께 들어간다 (데드존·8방향이 터치 조이스틱과 같다)
 {
   const n0 = await page.evaluate(() => window.__engine.exportReplay().inputs.length);
+  const defActions = await page.evaluate(() => window.__engine.def.actions);
   await page.evaluate(() => (window.__axes = [0.4, 0, 0, 0]));
   await wait(200);
   await page.evaluate(() => (window.__axes = [0, 0, 0, 0]));
   const ins = await page.evaluate((n) => window.__engine.exportReplay().inputs.slice(n), n0);
-  checks.padStick = ins.some((i) => i.some((t) => /^~\d+,0$/.test(t)) && !i.includes("right"));
+  checks.padStick = ins.some((i) => i.some((t) => /^~\d+,0$/.test(t)) && (!("right" in defActions) || i.includes("right")));
 }
 
 // 2) 마우스 입력 (followPointer 로 움직이는 게임): 캔버스 위쪽을 누르고 있으면 플레이어가 위로 이동. 포인터를 버튼 누르기(focus 의 tap)에만 쓰는 게임은 해당 없음
@@ -188,6 +189,7 @@ checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false),
   checks.touchShown = !!layout;
   if (layout && layout.move !== "none") {
     checks.touchMove = false;
+    if (layout.move === "stick") checks.touchStick = false;
     if (layout.buttons.length) checks.touchMulti = false;
   }
   const spot = await phone.evaluate(() => {
@@ -241,7 +243,7 @@ const WHY = {
   notBlank: "스모크 스크린샷이 거의 한 색이면 안 된다 (tools/frame-stats.ts). 렌더러가 아무것도 그리지 않았거나 카메라가 빈 곳을 본다",
   inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
   inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",
-  padStick: "게임패드 왼쪽 스틱을 0.4 기울이면 입력에 아날로그 스틱 토큰 \"~x,0\" 이 들어가야 한다 (방향 액션 문턱 0.5 아래라 right 는 없음, input.ts stickToken)",
+  padStick: "게임패드 왼쪽 스틱을 오른쪽으로 0.4 기울이면 같은 틱 입력에 스틱 토큰 \"~x,0\" 과 (게임에 있으면) right 가 함께 있어야 한다 (input.ts stickToken·stickDirs)",
   touchStick: "?touch=1 조이스틱(stick)을 오른쪽으로 밀면 입력에 x 가 양수인 스틱 토큰 \"~x,y\" 이 들어가야 한다",
   touchShown: "?touch=1 휴대폰 화면에서 터치 조작이 만들어져야 한다 (__engine.touch() 가 배치를 돌려준다)",
   touchMove: "?touch=1 휴대폰 화면: 이동 조작이 있는 씬에 player 엔티티와 이동 조작([data-touch])이 있어야 하고, 그것을 오른쪽으로 밀면 입력에 right 가 들어가고 player 엔티티가 오른쪽으로 가야 한다 (touch.ts)",

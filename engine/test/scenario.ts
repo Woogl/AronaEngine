@@ -16,7 +16,7 @@ export interface Scenario {
   readonly events: GameEvent[];
   /** 지금까지 준 입력 (npm run sim -- <game> --replay 로 그대로 재생된다) */
   readonly replay: Replay;
-  /** actions 를 ticks 틱 동안 누르고 있는다 ("@x,y" 는 포인터 위치) */
+  /** actions 를 ticks 틱 동안 누르고 있는다 ("@x,y" 는 포인터 위치, "~x,y" 는 아날로그 스틱) */
   hold(actions: string | string[], ticks: number): Scenario;
   /** 한 틱 누르고 한 틱 뗀다 (2틱) */
   tap(action: string): Scenario;

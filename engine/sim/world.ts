@@ -132,28 +132,31 @@ function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowIni
   };
 }
 
-/** 입력 토큰: "@x,y" = 포인터 화면 좌표 (step 이 카메라를 더해 월드 좌표로), "~x,y" = 아날로그 스틱 (-100~100 정수, 아래가 +y). 나머지는 액션 이름 */
+/** 스틱 토큰 "~x,y" 의 1 (끝까지 기울임) */
+export const STICK_SCALE = 100;
+const STICK_TOKEN = /^~(-?\d+),(-?\d+)$/;
+
+/** 입력 토큰: "@x,y" = 포인터 화면 좌표 (step 이 카메라를 더해 월드 좌표로), "~x,y" = 아날로그 스틱 (-100~100 정수, 아래가 +y, 0,0 이나 정수가 아니면 무시). 나머지는 액션 이름 */
 export function parseInput(input: Iterable<string>): { actions: Set<string>; pointer?: Vec; stick?: Vec } {
   const actions = new Set<string>();
   let pointer: Vec | undefined;
   let stick: Vec | undefined;
   for (const a of input) {
-    if (a.startsWith("@") || a.startsWith("~")) {
+    if (a.startsWith("@")) {
       const [x, y] = a.slice(1).split(",").map(Number);
-      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-      if (a[0] === "@") pointer = { x, y };
-      else {
-        // 길이 1 을 넘지 않게 (정수 토큰이라 리플레이·기계마다 같은 값)
-        const len = Math.sqrt(x * x + y * y) / STICK_SCALE;
-        const k = len > 1 ? 1 / len : 1;
-        stick = { x: (x / STICK_SCALE) * k, y: (y / STICK_SCALE) * k };
-      }
+      if (Number.isFinite(x) && Number.isFinite(y)) pointer = { x, y };
+    } else if (a.startsWith("~")) {
+      const m = STICK_TOKEN.exec(a);
+      const x = m ? Number(m[1]) : 0, y = m ? Number(m[2]) : 0;
+      if (x === 0 && y === 0) continue;
+      // 길이 1 을 넘지 않게 (정수 토큰이라 리플레이·기계마다 같은 값)
+      const len = Math.sqrt(x * x + y * y) / STICK_SCALE;
+      const k = len > 1 ? 1 / len : 1;
+      stick = { x: (x / STICK_SCALE) * k, y: (y / STICK_SCALE) * k };
     } else actions.add(a);
   }
-  return stick ? { actions, pointer, stick } : { actions, pointer };
+  return { actions, pointer, stick };
 }
-/** 스틱 토큰 "~x,y" 의 1 (끝까지 기울임) */
-export const STICK_SCALE = 100;
 
 // 기본값을 채운 파라미터. 정의(with)를 테스트·도구가 고칠 수 있으므로 캐시하지 않는다.
 function resolved(sys: System, ref: SystemRef): Record<string, unknown> {

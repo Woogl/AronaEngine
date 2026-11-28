@@ -12,15 +12,14 @@ const inputMove = system(
     decel: opt(num()),
     airControl: opt(num(), 1),
   },
-  "액션 left/right(axes 가 xy 면 up/down 도)로 tag 엔티티 속도를 speed 로. 아날로그 스틱(ctx.stick: 터치 조이스틱·게임패드 스틱)을 기울이면 그 방향·세기로 (360도, 끝까지 기울이면 speed). accel 이 있으면 목표 속도로 서서히 (손 떼면 decel, 기본 accel), 땅에 없으면(onGround 아님) 그 비율에 airControl 을 곱한다. 플랫포머는 axes: x (세로는 중력·jump)",
+  "액션 left/right(axes 가 xy 면 up/down 도)로 tag 엔티티 속도를 speed 로. axes xy 는 아날로그 스틱(ctx.stick: 터치 조이스틱·게임패드 스틱)을 기울이면 그 방향·세기로 (360도, 끝까지 기울이면 speed), axes x 는 늘 방향 액션. accel 이 있으면 목표 속도로 서서히 (손 떼면 decel, 기본 accel), 땅에 없으면(onGround 아님) 그 비율에 airControl 을 곱한다. 플랫포머는 axes: x (세로는 중력·jump)",
   (ctx, p) => {
     const i = ctx.input;
     const both = p.axes === "xy";
-    // 스틱이 있으면 기울인 만큼, 없으면 방향 액션 (8방향). axes x 는 가로 성분만, 게임에 없는 방향 축(좌우만 있는 벽돌깨기의 세로)도 뺀다
-    const axis = (a: string, b: string) => Object.hasOwn(ctx.def.actions, a) || Object.hasOwn(ctx.def.actions, b);
-    const st = ctx.stick;
-    const dx = st ? (axis("left", "right") ? st.x : 0) : (i.has("right") ? 1 : 0) - (i.has("left") ? 1 : 0);
-    const dy = st ? (both && axis("up", "down") ? st.y : 0) : (i.has("down") ? 1 : 0) - (i.has("up") ? 1 : 0);
+    // axes xy 는 스틱이 있으면 기울인 방향·세기로 (360도), 없으면 방향 액션 (8방향). axes x (플랫포머) 는 늘 방향 액션: 비스듬히 밀어도 걷는 속도가 줄지 않게
+    const st = both ? ctx.stick : undefined;
+    const dx = st ? st.x : (i.has("right") ? 1 : 0) - (i.has("left") ? 1 : 0);
+    const dy = st ? st.y : (i.has("down") ? 1 : 0) - (i.has("up") ? 1 : 0);
     const tx = dx * p.speed, ty = dy * p.speed;
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);

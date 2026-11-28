@@ -1,19 +1,19 @@
 // 브라우저 입력 → 액션 이름 배열. 키보드·게임패드·마우스·터치가 모두 같은 액션으로 모인다.
-// 시뮬레이션에는 액션 이름(과 def.pointer 일 때 "@x,y" 포인터 토큰)만 들어간다 (멀티플레이/리플레이 경계).
+// 시뮬레이션에는 액션 이름과 토큰(def.pointer 일 때 "@x,y" 포인터, 스틱을 기울이면 "~x,y")만 들어간다 (멀티플레이/리플레이 경계).
 import { viewSize } from "../sim/camera.ts";
-import type { GameDef } from "../sim/types.ts";
+import { DIR_ACTIONS, type GameDef } from "../sim/types.ts";
 import { STICK_SCALE } from "../sim/world.ts";
-import type { TouchSink } from "./touch.ts";
+import { stickDirs, type TouchSink } from "./touch.ts";
 
 /** 표준 게임패드 매핑 (https://w3c.github.io/gamepad/#remapping) */
 const PAD_INDEX: Record<string, number> = {
   A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, Back: 8, Start: 9, LS: 10, RS: 11, Up: 12, Down: 13, Left: 14, Right: 15,
 };
 const DEFAULT_PAD: Record<string, string[]> = {
-  left: ["Left", "LStickLeft"],
-  right: ["Right", "LStickRight"],
-  up: ["Up", "LStickUp"],
-  down: ["Down", "LStickDown"],
+  left: ["Left"],
+  right: ["Right"],
+  up: ["Up"],
+  down: ["Down"],
 };
 const MOUSE_BUTTON = ["left", "middle", "right"] as const;
 
@@ -41,8 +41,8 @@ function padPressed(gp: Gamepad, b: string): boolean {
 /** keyAction: 키 → 액션 (키 설정에서 바꾼 키가 반영된 표, keys.ts) */
 export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: (key: string) => string | undefined, onUserGesture: () => void) {
   const held = new Set<string>(); // 키보드
-  const touchHeld = new Set<string>();
-  let touchStick: string | undefined; // 터치 조이스틱의 스틱 토큰 (기울이는 동안) // 터치 조작 (touch.ts): 키보드와 따로 두어 한쪽을 떼도 다른 쪽이 누른 것은 남는다
+  const touchHeld = new Set<string>(); // 터치 조작 (touch.ts): 키보드와 따로 두어 한쪽을 떼도 다른 쪽이 누른 것은 남는다
+  let touchStick: string | undefined; // 터치 조이스틱의 스틱 토큰 (기울이는 동안)
   const mouseHeld = new Set<string>();
   // 한 틱보다 짧게 눌렀다 뗀 키·마우스·터치도 다음 틱에 한 번은 들어가게 기억한다 (빠른 탭이 사라지지 않게)
   const tapped = new Set<string>();
@@ -108,10 +108,12 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
         lift("left", true);
       },
     } satisfies TouchSink,
-    /** 이번 틱 액션 (포인터는 화면 좌표 "@x,y": sim 이 state.camera 로 월드 좌표를 만든다) */
+    /** 이번 틱 액션 + 토큰 (포인터는 화면 좌표 "@x,y": sim 이 state.camera 로 월드 좌표를 만든다, 스틱은 "~x,y") */
     read(): string[] {
       const out = new Set([...held, ...mouseHeld, ...touchHeld, ...tapped]);
       tapped.clear();
+      // 스틱은 하나만: 터치 조이스틱 → 게임패드 왼쪽 스틱. 키보드·방향키로 방향을 누르는 중이면 패드 스틱은 듣지 않는다 (쏠린 스틱이 키 이동을 흐리지 않게)
+      const keyDir = DIR_ACTIONS.some((d) => held.has(d) || touchHeld.has(d));
       let stick = touchStick;
       for (const gp of navigator.getGamepads?.() ?? []) {
         if (!gp) continue;
@@ -119,7 +121,12 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
           const buttons = a.pad ?? DEFAULT_PAD[name] ?? [];
           if (buttons.some((b) => padPressed(gp, b))) out.add(name);
         }
-        stick ??= stickToken(gp.axes[0] ?? 0, gp.axes[1] ?? 0); // 왼쪽 스틱 (터치 조이스틱을 쓰는 중이면 그쪽)
+        const x = gp.axes[0] ?? 0, y = gp.axes[1] ?? 0;
+        const token = stick || keyDir ? undefined : stickToken(x, y);
+        if (!token) continue;
+        stick = token;
+        // 방향 액션도 같은 데드존·8방향으로 (터치 조이스틱과 같은 규칙: 스틱이 움직이는 쪽과 방향 액션이 어긋나지 않게)
+        for (const d of stickDirs(x, y, 1, (n) => Object.hasOwn(def.actions, n), STICK_DEAD)) out.add(d);
       }
       const list = [...out].sort(); // 순서 고정 (리플레이 비교가 쉬움)
       const at = tapPoint ?? pointer; // 방금 눌렀으면 누른 자리 (그 뒤로 움직였어도)

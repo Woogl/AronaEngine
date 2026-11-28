@@ -64,8 +64,8 @@ export function touchLayout(def: GameDef, scene = ""): Required<TouchDef> {
 }
 
 /** 중심에서 (dx, dy) 만큼 민 손가락 → 누를 방향 액션 (8방향, 반지름 r 의 DEAD 안쪽은 없음). 게임에 없는 방향은 뺀다 (좌우만 있는 게임은 대각선이 좌우가 된다) */
-export function stickDirs(dx: number, dy: number, r: number, has: (a: string) => boolean): string[] {
-  if (Math.hypot(dx, dy) < r * DEAD) return [];
+export function stickDirs(dx: number, dy: number, r: number, has: (a: string) => boolean, dead = DEAD): string[] {
+  if (Math.hypot(dx, dy) <= r * dead) return [];
   const sector = (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8;
   return SECTORS[sector].filter(has);
 }
