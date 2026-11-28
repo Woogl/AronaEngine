@@ -24,10 +24,20 @@ function physics(def: GameDef) {
   return { speed: Number(mine("inputMove").speed), jump: Number(mine("jump").jump), g: Number(grav.g), maxFall: Number(grav.maxFall), headMargin };
 }
 
+/** x 아래로 처음 만나는 단단한 타일 위 (수류탄 착지 예측) */
+function groundBelow(def: GameDef, x: number, y: number): number {
+  const ts = def.tilemap!.tileSize;
+  for (let yy = y; yy < def.world.height; yy += 4) if (solidAt(def, x, yy)) return Math.floor(yy / ts) * ts - 4;
+  return def.world.height;
+}
+
 /** dir(-1·0·1) 로 움직이고 jump 하면 몇 틱 뒤 처음 위험한 것에 닿는지 (안 닿으면 Infinity) */
 function firstHit(def: GameDef, p: Entity, danger: Entity[], dir: number, jump: boolean): number {
   const { speed, jump: jv, g, maxFall, headMargin } = physics(def);
   const dt = 1 / def.tickRate;
+  const grenadeG = Number(def.systems.find((x) => x.use === "gravity" && x.with?.tag === C.grenade)?.with?.g ?? 0);
+  const blast = def.prefabs.explosion?.size ?? { x: 0, y: 0 };
+  const [blastW, blastH] = [blast.x, blast.y];
   let x = p.pos.x, y = p.pos.y;
   let vy = jump && p.onGround ? -jv : p.vel.y;
   let ground = !!p.onGround && !jump;
@@ -42,8 +52,17 @@ function firstHit(def: GameDef, p: Entity, danger: Entity[], dir: number, jump: 
       else y = ny;
     } else if (!solidAt(def, x, y + hh + 2)) ground = false;
     for (const e of danger) {
-      const ex = e.pos.x + e.vel.x * dt * k, ey = e.pos.y + e.vel.y * dt * k;
-      if (Math.abs(ex - x) >= hw + e.size.x / 2 + 2 || Math.abs(ey - y) >= hh + e.size.y / 2 + 2) continue;
+      let ex = e.pos.x + e.vel.x * dt * k, ey = e.pos.y + e.vel.y * dt * k;
+      let ew = e.size.x, eh = e.size.y;
+      if (has(e, C.grenade)) {
+        // 수류탄: 중력으로 떨어지다 땅에서 멈추고, 신관이 다 타면 폭발 크기로 커진다
+        const t = dt * k;
+        if (e.onGround) [ex, ey] = [e.pos.x, e.pos.y];
+        else ey = Math.min(e.pos.y + e.vel.y * t + 0.5 * grenadeG * t * t, groundBelow(def, ex, e.pos.y));
+        const fuse = Number(e.components.fuse?.ticks ?? 0);
+        if (k >= fuse - 2) [ew, eh] = [blastW + 8, blastH + 8];
+      }
+      if (Math.abs(ex - x) >= hw + ew / 2 + 2 || Math.abs(ey - y) >= hh + eh / 2 + 2) continue;
       // 적 몸통에 위에서 떨어지며 닿으면 밟기라 안전하다
       if (has(e, C.enemy) && vy > 0 && y + hh - vy * dt <= ey - e.size.y / 2 + headMargin) continue;
       return k;
@@ -61,7 +80,7 @@ export const commando: Policy = (s, def) => {
   const near = (e: Entity, r: number) => Math.abs(e.pos.x - p.pos.x) < r && Math.abs(e.pos.y - p.pos.y) < r;
   const blinking = Number(p.components.hurtable?.ticks ?? 0) > 0;
   // 위험: 근처 적 탄, 그리고 (무적이 아니면) 적 몸통
-  const danger = all.filter((e) => (has(e, C.bullet) && near(e, 260)) || (!blinking && has(e, C.enemy) && near(e, 200)));
+  const danger = all.filter((e) => ((has(e, C.bullet) || has(e, C.explosion) || has(e, C.grenade)) && near(e, 260)) || (!blinking && has(e, C.enemy) && near(e, 200)));
   // 하고 싶은 쪽: 보스가 가까우면 거리를 두고 마주 보며 쏘고, 포탑 앞에서는 멈춰 쏘고, 아니면 오른쪽
   const boss = all.find((e) => has(e, C.boss) && Math.abs(e.pos.x - p.pos.x) < 420);
   let want = 1;

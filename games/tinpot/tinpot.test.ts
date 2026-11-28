@@ -11,6 +11,8 @@ import * as game from "./index.ts";
 
 const { bots, def, systems } = game;
 const MAX = 60 * 240;
+/** 출격한 뒤 오른쪽으로 달리며 깡충깡충 뛴다 (볼트봇을 밟는 장면) */
+const hopRight = (s: State) => (s.scene !== "mission" ? ["jump"] : s.tick % 24 < 12 ? ["right", "jump"] : ["right"]);
 
 gameContract(game, { bot: "commando" });
 
@@ -44,8 +46,8 @@ test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (�
   assert.equal(r.vars.best, r.vars.score, "최고 기록 갱신");
 });
 
-test("밟기: 제자리에서 뛰기만 해도 다가오는 볼트봇을 밟아 쓰러뜨린다", () => {
-  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 20, policy: () => ["jump"] });
+test("밟기: 오른쪽으로 뛰어가기만 해도 앞의 볼트봇을 밟아 쓰러뜨린다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 20, policy: hopRight });
   const stomp = r.events.find((e) => e.type === "stomp");
   assert.ok(stomp, "밟기");
   assert.ok(r.events.some((e) => e.type === "down" && e.a === stomp.b), "밟힌 볼트봇이 쓰러진다");
@@ -53,9 +55,9 @@ test("밟기: 제자리에서 뛰기만 해도 다가오는 볼트봇을 밟아 
 
 test("쓰러짐: 볼트봇은 폭발 대신 뒤로 넘어간 잔해를 남기고, 잔해는 깜빡이다 사라진다", () => {
   const corpses = (st: State) => entities(st).filter((e) => has(e, C.wreck) && e.size.x === def.prefabs.grunt_corpse.size?.x);
-  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 20, policy: () => ["jump"] });
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 20, policy: hopRight });
   const down = r.events.find((e) => e.type === "down")!;
-  const at = (t: number) => runHeadless(def, systems, { seed: 1, maxTicks: t, policy: () => ["jump"] }).final;
+  const at = (t: number) => runHeadless(def, systems, { seed: 1, maxTicks: t, policy: hopRight }).final;
   assert.equal(corpses(at(down.tick + 2)).length, 1, "잔해가 생긴다");
   assert.ok(!r.events.some((e) => e.type === "kill" && e.a === down.a), "볼트봇은 폭발(kill) 하지 않는다");
   const fuse = Number(def.prefabs.grunt_corpse.components?.fuse?.ticks);
@@ -71,4 +73,11 @@ test("가만히 있으면 맞기만 하고 이기지 못한다 (무적 시간 �
   assert.ok(hurts.length >= 2 && r.vars.lives < 3, `피격 ${hurts.length}번, 목숨 ${r.vars.lives}`);
   const blink = Number(def.systems.find((x) => x.use === "hurt")?.with?.invulnTicks);
   for (let i = 1; i < hurts.length; i++) assert.ok(hurts[i] - hurts[i - 1] >= blink, `연속 피격 간격 ${hurts[i] - hurts[i - 1]}틱`);
+});
+
+test("수류탄: 조준에 쓰는 중력(shoot lob)이 수류탄에 실제로 걸리는 중력과 같다", () => {
+  const lob = def.systems.find((x) => x.use === "shoot" && x.with?.shot === "grenade")?.with?.lob;
+  const g = def.systems.find((x) => x.use === "gravity" && x.with?.tag === C.grenade)?.with?.g;
+  assert.ok(typeof lob === "number" && lob > 0);
+  assert.equal(lob, g, "둘이 다르면 수류탄이 대상 앞뒤로 빗나간다");
 });
