@@ -9,8 +9,12 @@ const game = process.argv[2] ?? "dodge";
 // (Playwright 기본 headless 브라우저는 Windows 에서 WebGPU 장치를 만들지 못한다). RUON_BROWSER=chrome 등으로 바꿀 수 있다
 const channel = process.env.RUON_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
 const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"], ...(channel ? { channel } : {}) });
-const page = await browser.newPage({ viewport: { width: 520, height: 680 } });
+// 실패해도 브라우저를 반드시 닫는다 (남은 브라우저가 CPU·메모리·소리를 쓰지 않게)
 const errors = [];
+const checks = {};
+let r;
+try {
+const page = await browser.newPage({ viewport: { width: 520, height: 680 } });
 page.on("pageerror", (e) => errors.push(String(e)));
 // 렌더러 오류(WebGPU 검증 오류 등)는 pageerror 가 아니라 콘솔에만 나온다
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -38,7 +42,6 @@ const wait = (ms) => page.waitForTimeout(ms);
 const player = () => page.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
 
 // 0) 실제 키보드: 사람처럼 아주 짧게 탭(한 틱보다 짧음)해서 시작하고, 길게 눌러 움직인다
-const checks = {};
 await page.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
 const startScene = await page.evaluate(() => window.__engine.getState().scene);
 const keyName = (k) => (k === " " ? "Space" : k); // Playwright 키 이름
@@ -95,7 +98,7 @@ if (pointer) {
 }
 
 // 3) 결정론적 스텝 (스크린샷용). 시작 화면이면 시작 액션부터
-const r = await page.evaluate(() => {
+r = await page.evaluate(() => {
   const e = window.__engine;
   e.pause();
   e.reset(42);
@@ -111,7 +114,9 @@ const r = await page.evaluate(() => {
 await page.waitForTimeout(100); // 마지막 프레임이 화면에 올라가게
 await page.screenshot({ path: `dist/${game}-smoke.png` });
 console.log(JSON.stringify({ ...r, checks, errors }));
-await browser.close();
+} finally {
+  await browser.close();
+}
 if (r.renderer !== "webgpu") errors.push(`렌더러가 ${r.renderer} 다 (이 브라우저에서 WebGPU 를 쓸 수 없다)`);
 const failed = Object.entries(checks).filter(([, v]) => v === false);
 if (errors.length || failed.length) {

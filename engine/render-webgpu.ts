@@ -214,6 +214,7 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
 
   return {
     kind: "webgpu" as const,
+    adapter, // 어댑터를 붙잡아 둔다 (일부 구현에서 참조가 사라지면 장치를 잃는다)
     measure: measureText,
     draw(frame: Frame) {
       if (lost) return;

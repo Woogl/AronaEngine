@@ -25,7 +25,9 @@ mkdirSync("dist/thumbs", { recursive: true });
 // 렌더러는 WebGPU 하나: Windows 는 설치된 Edge, 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU (browser-smoke.mjs 와 같음)
 const channel = process.env.RUON_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
 const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"], ...(channel ? { channel } : {}) });
+// 실패해도 브라우저를 반드시 닫는다 (남은 브라우저가 CPU·메모리·소리를 쓰지 않게)
 let failed = false;
+try {
 for (const id of games) {
   const out = `dist/thumbs/${id}.png`;
   const game = (await import(`../games/${id}/index.ts`)) as GameModule;
@@ -60,5 +62,7 @@ for (const id of games) {
   failed ||= !ok;
   console.log(`${out} (봇 ${plan.bot}, 시드 ${plan.seed}, ${plan.inputs.length}틱${ok ? "" : `, 실패: 해시 ${hash} ≠ 헤드리스 ${plan.hash} ${errors.join(" ")}`})`);
 }
-await browser.close();
+} finally {
+  await browser.close();
+}
 if (failed) process.exit(1);

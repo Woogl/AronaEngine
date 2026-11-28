@@ -73,13 +73,23 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     note.textContent = text;
     canvas.replaceWith(note);
   };
-  void createRenderer(canvas, def, (reason) => showNotice("lost", reason, "그래픽 장치 연결이 끊겼습니다. 페이지를 새로고침해 주세요.")).then((r) => {
-    if (r.renderer) {
-      renderer = r.renderer;
-      rendererState = "webgpu";
-      draw();
-    } else showNotice("unsupported", r.reason, "이 브라우저는 WebGPU 를 지원하지 않아 게임을 표시할 수 없습니다. 최신 Chrome·Edge·Safari 로 열어 주세요.");
-  });
+  // 장치를 잃으면(드라이버 재시작 등) 같은 캔버스에 다시 만들어 본다. 세 번 실패하면 안내
+  let retries = 0;
+  const start = (): void =>
+    void createRenderer(canvas, def, (reason) => {
+      renderer = undefined;
+      rendererState = "pending";
+      console.warn(reason);
+      if (++retries <= 3) start();
+      else showNotice("lost", reason, "그래픽 장치 연결이 끊겼습니다. 페이지를 새로고침해 주세요.");
+    }).then((r) => {
+      if (r.renderer) {
+        renderer = r.renderer;
+        rendererState = "webgpu";
+        draw();
+      } else showNotice("unsupported", r.reason, "이 브라우저는 WebGPU 를 지원하지 않아 게임을 표시할 수 없습니다. 최신 Chrome·Edge·Safari 로 열어 주세요.");
+    });
+  start();
   const urlSeed = Number(new URLSearchParams(location.search).get("seed"));
   let seed = opts.seed ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
   const save = createSave(def);
