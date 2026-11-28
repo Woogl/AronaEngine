@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileNameError, namingErrors } from "./naming.ts";
-import { validateDef } from "../src/engine/validate.ts";
-import { opParam } from "../src/engine/systems.ts";
+import { validateDef } from "../engine/validate.ts";
+import { opParam } from "../engine/systems.ts";
 import * as dodge from "../games/dodge/index.ts";
-import type { GameDef } from "../src/engine/types.ts";
+import type { GameDef } from "../engine/types.ts";
 
 const names = (src: string) => namingErrors("x.ts", src).map((e) => e.replace(/^x\.ts:\d+: /, ""));
 
@@ -31,9 +31,9 @@ test("이름: 주석·문자열·구조 분해·const 타입 매개변수는 무
 });
 
 test("이름: 소스 파일은 소문자 케밥", () => {
-  assert.equal(fileNameError("src/engine/render-canvas.ts"), undefined);
+  assert.equal(fileNameError("engine/render-canvas.ts"), undefined);
   assert.equal(fileNameError("tools/naming.test.ts"), undefined);
-  assert.ok(fileNameError("src/engine/renderCanvas.ts"));
+  assert.ok(fileNameError("engine/renderCanvas.ts"));
   assert.ok(fileNameError("tools/my_tool.ts"));
 });
 

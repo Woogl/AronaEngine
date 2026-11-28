@@ -1,10 +1,10 @@
 // 코드 이름 규칙 검사 (`npm run naming`, CI): 파일은 케밥, 타입은 PascalCase, 함수·변수는 camelCase, 모듈 최상위 상수만 UPPER_SNAKE.
 // game.json 데이터 이름(snake_case 등)은 validateDef 가 검사한다 (npm test·sim). 규칙 원본: AGENTS.md "이름".
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { codeOnly } from "./lint.ts";
-import { NAME_RULES } from "../src/engine/validate.ts";
+import { NAME_RULES } from "../engine/validate.ts";
 
 const PASCAL = /^[A-Z][a-zA-Z0-9]*$/;
 const UPPER_SNAKE = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
@@ -52,7 +52,7 @@ function* sourceFiles(dir: string): Generator<string> {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const errs: string[] = [];
-  for (const dir of ["src", "engine", "tools", "games"].filter((d) => existsSync(d))) {
+  for (const dir of ["engine", "tools", "games"]) {
     for (const f of sourceFiles(dir)) {
       // games/ 의 파일 이름은 npm run layout 이 정한다 (index.ts, <id>.test.ts …)
       const fe = dir === "games" ? undefined : fileNameError(f);
