@@ -21,9 +21,9 @@
   "backdrop": {
     "sky": ["#2d1b3d","#a23e48","#f28f3b"],
     "layers": [
-      {"sprite":"plume","y":100,"scale":1,"parallax":0.1,"gap":300},
+      {"sprite":"plume","y":136,"scale":1,"parallax":0.1,"gap":300},
       {"sprite":"ruins","y":146,"scale":1,"parallax":0.2,"fillBelow":"#4a2c44"},
-      {"sprite":"warfront","y":184,"scale":1,"parallax":0.5,"gap":60,"fillBelow":"#3a2420"}
+      {"sprite":"warfront","y":184,"scale":1,"parallax":0.5,"gap":60}
     ]
   },
   "bgm": "march",
