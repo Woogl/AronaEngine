@@ -1,0 +1,81 @@
+// 브라우저 런타임: 고정 타임스텝 루프 + 키보드 입력 + window.__engine 디버그 API.
+// __engine 은 AI가 브라우저 자동화(Playwright/Chrome)로 게임을 조작·관찰하기 위한 공식 인터페이스다.
+import { render } from "./render-canvas.ts";
+import { createState, hashState, step } from "./world.ts";
+import type { Replay } from "./headless.ts";
+import type { GameDef, State, SystemRegistry } from "./types.ts";
+
+export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: number } = {}) {
+  const canvas = document.createElement("canvas");
+  canvas.width = def.world.width;
+  canvas.height = def.world.height;
+  canvas.style.cssText = "max-width:100%;max-height:100vh;image-rendering:pixelated;outline:none";
+  canvas.tabIndex = 0;
+  document.body.append(canvas);
+  canvas.focus();
+  const g = canvas.getContext("2d")!;
+
+  const urlSeed = Number(new URLSearchParams(location.search).get("seed"));
+  let seed = opts.seed ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
+  let state: State = createState(def, seed);
+  let inputs: string[][] = [];
+  let paused = false;
+  const held = new Set<string>();
+  const keyToAction = new Map<string, string>();
+  for (const [name, a] of Object.entries(def.actions)) for (const k of a.keys) keyToAction.set(k, name);
+
+  const reset = (s = seed) => {
+    seed = s;
+    state = createState(def, seed);
+    inputs = [];
+  };
+  addEventListener("keydown", (e) => {
+    if (e.key === "r" || e.key === "R") return reset((seed + 1) | 0);
+    const a = keyToAction.get(e.key);
+    if (a) (held.add(a), e.preventDefault());
+  });
+  addEventListener("keyup", (e) => {
+    const a = keyToAction.get(e.key);
+    if (a) held.delete(a);
+  });
+  addEventListener("blur", () => held.clear());
+
+  const tick = (input: string[]) => {
+    inputs.push(input);
+    state = step(def, systems, state, input);
+  };
+  const dtMs = 1000 / def.tickRate;
+  let acc = 0;
+  let last = performance.now();
+  const frame = (now: number) => {
+    acc += Math.min(250, now - last);
+    last = now;
+    while (!paused && acc >= dtMs) {
+      if (state.status === "playing") tick([...held]);
+      acc -= dtMs;
+    }
+    if (paused) acc = 0;
+    render(g, def, state);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+
+  const api = {
+    def,
+    getState: () => structuredClone(state),
+    hash: () => hashState(state),
+    pause: () => void (paused = true),
+    resume: () => void (paused = false),
+    reset: (s?: number) => reset(s),
+    /** 일시정지 상태에서 n틱 진행 (AI가 결정론적으로 조작할 때) */
+    step: (n = 1, actions: string[] = []) => {
+      for (let i = 0; i < n && state.status === "playing"; i++) tick(actions);
+      render(g, def, state);
+      return api.getState();
+    },
+    /** 사람이 플레이한 판을 리플레이로 저장 → `npm run sim -- <game> --replay file.json` 으로 재현 */
+    exportReplay: (): Replay => ({ game: def.id, seed, inputs: structuredClone(inputs) }),
+  };
+  (window as any).__engine = api;
+  return api;
+}

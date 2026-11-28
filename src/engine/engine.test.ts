@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+// 결정론 가드: 시뮬레이션 코드에서 비결정적 API 사용 금지 (browser.ts, 테스트, tools 제외)
+test("시뮬레이션 코드에 Math.random / Date.now / performance 사용 금지", () => {
+  const banned = /Math\.random|Date\.now|new Date|performance\.now/;
+  const walk = (d: string): string[] =>
+    readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
+  const files = [...walk("src/engine"), ...walk("games")].filter(
+    (f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.endsWith("browser.ts") && !f.endsWith("main.ts"),
+  );
+  const bad = files.filter((f) => banned.test(readFileSync(f, "utf8")));
+  assert.deepEqual(bad, []);
+});

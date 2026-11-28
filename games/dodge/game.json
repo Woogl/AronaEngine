@@ -1,0 +1,41 @@
+{
+  "id": "dodge",
+  "title": "Dodge",
+  "description": "떨어지는 운석을 피하고 코인을 모으세요. 점수 300점이면 승리.",
+  "tickRate": 60,
+  "world": { "width": 480, "height": 640, "background": "#0f172a" },
+  "actions": {
+    "left": { "keys": ["ArrowLeft", "a"] },
+    "right": { "keys": ["ArrowRight", "d"] },
+    "up": { "keys": ["ArrowUp", "w"] },
+    "down": { "keys": ["ArrowDown", "s"] }
+  },
+  "vars": { "score": 0, "lives": 3 },
+  "prefabs": {
+    "player": { "tags": ["player"], "shape": "rect", "size": { "x": 28, "y": 28 }, "color": "#38bdf8" },
+    "rock": { "tags": ["hazard"], "shape": "circle", "size": { "x": 26, "y": 26 }, "color": "#f97316" },
+    "coin": { "tags": ["coin"], "shape": "circle", "size": { "x": 16, "y": 16 }, "color": "#facc15", "vel": { "x": 0, "y": 120 } }
+  },
+  "initial": [{ "prefab": "player", "pos": { "x": 240, "y": 580 } }],
+  "systems": [
+    { "use": "controlVelocity", "with": { "tag": "player", "speed": 260 } },
+    { "use": "spawner", "with": { "prefab": "rock", "everyTicks": 40, "minEveryTicks": 16, "rampPerSpawn": 0.35, "speedY": [140, 260] } },
+    { "use": "spawner", "with": { "prefab": "coin", "everyTicks": 90 } },
+    { "use": "magnet", "with": { "tag": "coin", "target": "player", "radius": 90, "strength": 220 } },
+    { "use": "move" },
+    { "use": "clampToWorld", "with": { "tag": "player" } },
+    { "use": "despawnOutside", "with": { "tag": "hazard" } },
+    { "use": "despawnOutside", "with": { "tag": "coin" } },
+    { "use": "collide", "with": { "a": "player", "b": "hazard", "event": "hit" } },
+    { "use": "collide", "with": { "a": "player", "b": "coin", "event": "pickup" } },
+    { "use": "onEvent", "with": { "event": "hit", "do": [{ "op": "destroy", "target": "b" }, { "op": "addVar", "var": "lives", "value": -1 }] } },
+    { "use": "onEvent", "with": { "event": "pickup", "do": [{ "op": "destroy", "target": "b" }, { "op": "addVar", "var": "score", "value": 10 }] } },
+    { "use": "everyTicks", "with": { "every": 30, "do": [{ "op": "addVar", "var": "score", "value": 1 }] } },
+    { "use": "loseWhenZero", "with": { "var": "lives" } },
+    { "use": "winWhen", "with": { "var": "score", "gte": 300 } }
+  ],
+  "hud": [
+    { "text": "Score {score}", "x": 12, "y": 24 },
+    { "text": "Lives {lives}", "x": 468, "y": 24, "align": "right" }
+  ]
+}
