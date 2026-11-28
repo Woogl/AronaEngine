@@ -40,16 +40,16 @@ test("피격: 맞으면 화면의 적 탄이 모두 사라지고, 무적 시간 
 });
 
 test("보스 단계: 피해가 쌓일수록 패턴이 늘어 탄이 많아진다", () => {
-  // 단계 = 보스의 mode.name (bossPhase 가 피해에 따라 바꾼다)
+  // 단계 = 보스의 fsm.state (bossPhase 가 피해에 따라 바꾼다)
   const phases = ["phase1", "phase2", "phase3"];
   const counts: number[] = phases.map(() => 0);
   const policy: typeof bots.dodger = (s, d) => {
     const boss = entitiesWith(s, C.boss)[0];
-    const phase = boss ? phases.indexOf(String(fieldOf(boss.components, F.mode.name))) : -1;
+    const phase = boss ? phases.indexOf(String(fieldOf(boss.components, F.fsm.state))) : -1;
     if (phase >= 0) counts[phase] = Math.max(counts[phase], bulletCount(s));
     return bots.dodger(s, d);
   };
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy });
-  assert.equal(r.events.filter((e) => e.type === "mode").length, 2, "단계는 두 번 바뀐다");
+  assert.equal(r.events.filter((e) => e.type === "fsm").length, 2, "단계는 두 번 바뀐다");
   for (let i = 1; i < counts.length; i++) assert.ok(counts[i - 1] < counts[i], `단계별 최대 탄 ${counts.join(" / ")}`);
 });

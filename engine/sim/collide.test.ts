@@ -149,3 +149,23 @@ test("발판: 위에서 떨어지면 내려앉고, 아래에서 뛰어오르면 
   for (let i = 0; i < 20; i++) (s = step(jump, builtinSystems, s, [])), (minY = Math.min(minY, hero(s).pos.y));
   assert.ok(minY + 14 < 146, `발판 위로 뚫고 올라갔다 (가장 높을 때 발 ${minY + 14})`);
 });
+
+test("경사: 높은 쪽 옆면으로 걸어 들어가면 끌어올리지 않고 지나간다 (옆에서는 통과)", () => {
+  const def = world(["........", "........", "...../..", "########"], { initial: [{ prefab: "hero", pos: { x: 7 * TS + 16, y: 3 * TS - 14 } }], systems: physics });
+  const seen = walk(def, -120, 60);
+  // 경사 칸 안에서 표면이 발보다 높으면 받치지 않는다 (낮은 끝에서 이번 틱 이동만큼만 올라설 수 있다)
+  for (let i = 1; i < seen.length; i++) assert.ok(Math.abs(bottom(seen[i]) - bottom(seen[i - 1])) <= 3, `틱 ${i}: 순간이동하지 않는다 (x ${seen[i].pos.x}, 발 ${bottom(seen[i])})`);
+  assert.ok(seen.filter((e) => e.pos.x > 5 * TS + 8 && e.pos.x < 6 * TS).every((e) => bottom(e) === 3 * TS), "높은 쪽에서는 바닥 그대로");
+  assert.ok(seen[seen.length - 1].pos.x < 5 * TS, "경사 칸을 지나갔다");
+});
+
+test("발판: 천장 아래로 올라가는 발판은 탄 엔티티를 천장 속으로 밀어 넣지 않는다", () => {
+  const def = platWorld({ x: 0, y: -60 }, { x: 100, y: 150 - 4 - 14 });
+  def.tilemap = { tileSize: TS, legend: { "#": { solid: true } }, rows: ["..........", "..####....", ...Array(6).fill("..........")] };
+  let s = createState(def, 1);
+  for (let i = 0; i < 120; i++) {
+    s = step(def, builtinSystems, s, []);
+    const h = hero(s);
+    assert.ok(h.pos.y - h.size.y / 2 >= 2 * TS - 0.01, `틱 ${i}: 머리가 천장(y ${2 * TS}) 아래 (머리 ${h.pos.y - h.size.y / 2})`);
+  }
+});

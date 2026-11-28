@@ -58,7 +58,7 @@
     "rock_spin": {"frames":["rock0","rock1","rock2","rock3"],"fps":4},
     "gem_shine": {"frames":["gem1","gem1","gem2"],"fps":6}
   },
-  "components": {"player":{},"demo":{},"gem":{},"heart":{},"hazard":{}},
+  "components": {"player":{},"gem":{},"heart":{},"hazard":{}},
   "initial": [
     {"prefab":"player","pos":{"x":240,"y":560}},
     {"prefab":"spawner_rock","pos":{"x":0,"y":0}},
@@ -80,7 +80,7 @@
     {"use":"hurt","with":{"on":"hit","invulnTicks":90,"event":"hurt"}},
     {"use":"rules","with":{"hitLives":1,"gemScore":10,"heartLives":1}},
     {"use":"countdown","with":{"field":"blink.ticks"}},
-    {"use":"survival","with":{"every":30,"points":1,"winScore":500}}
+    {"use":"survival","with":{"everyTicks":30,"points":1,"winScore":500}}
   ],
   "particles": {
     "explosion": {"count":30,"speed":[60,260],"life":0.7,"size":4,"colors":["#f77f00","#ef476f","#ffd166","#ffffff"]},

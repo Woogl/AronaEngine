@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"player":{},"bee":{}},
+  "shape": "circle",
+  "size": {"x":22,"y":22},
+  "drawSize": {"x":32,"y":32},
+  "sprite": "bee_hover",
+  "facing": 1
+}

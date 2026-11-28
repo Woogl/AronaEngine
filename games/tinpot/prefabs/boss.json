@@ -1,9 +1,10 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"enemy":{},"boss":{},"health":{"hp":50},"blink":{},"mode":{"name":"phase1"}},
+  "components": {"enemy":{},"boss":{},"health":{"hp":50},"blink":{},"fsm":{"state":"phase1"}},
   "shape": "rect",
-  "size": {"x":64,"y":60},
-  "drawSize": {"x":96,"y":96},
-  "sprite": "boss_walk",
-  "facing": -1
+  "size": {"x":160,"y":140},
+  "drawSize": {"x":200,"y":170},
+  "sprite": "boss_idle",
+  "facing": -1,
+  "children": [{"prefab":"boss_cannon","offset":{"x":99,"y":-28}},{"prefab":"boss_gatling","offset":{"x":94,"y":-71}}]
 }

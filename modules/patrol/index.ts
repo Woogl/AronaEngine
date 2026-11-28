@@ -1,8 +1,12 @@
 // 기능 모듈 patrol: 엔티티가 벽과 낭떠러지에서 돌아서며 좌우로 순찰한다.
 import { core } from "../../engine/sim/ecs.ts";
 import { bool, num, opt, ref, system, tags } from "../../engine/sim/params.ts";
-import { groundAt, isSlopeTop, solidAt } from "../../engine/sim/tilemap.ts";
+import { groundAt, slopeStep, solidAt, STAND_EPS, tileAt } from "../../engine/sim/tilemap.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
+
+/** 앞쪽 검사 지점: 몸 가장자리에서 LOOK_AHEAD px 앞, 발밑 LEDGE_DEPTH px 아래가 비면 낭떠러지 */
+const LOOK_AHEAD = 1;
+const LEDGE_DEPTH = 2;
 
 const patrol = system(
   { tag: tags(), speed: num(), turnAtLedge: opt(bool(), true) },
@@ -14,15 +18,18 @@ const patrol = system(
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) {
         let dir = c.facing[r] || -1;
-        const reach = c.w[r] / 2 + 1;
+        const reach = c.w[r] / 2 + LOOK_AHEAD;
         const front = c.x[r] + dir * reach;
         const feet = c.y[r] + c.h[r] / 2;
-        // 경사 꼭대기 옆 칸은 경사에서 올라서는 곳이라 벽이 아니다 (moveAndCollide 와 같은 기준)
-        const fx = Math.floor(front / ts), fy = Math.floor(c.y[r] / ts);
-        const step = isSlopeTop(def, fx, fy) && feet - fy * ts <= reach;
+        // 경사 꼭대기 옆 칸은 경사에서 올라서는 곳이라 벽이 아니다 (moveAndCollide 와 같은 slopeStep)
+        const step = slopeStep(def, Math.floor(front / ts), Math.floor(c.y[r] / ts), feet, reach); // 앞을 보는 지점이 몸 가장자리보다 LOOK_AHEAD 앞이다
         const wall = (solidAt(def, front, c.y[r]) && !step) || front < 0 || front > def.world.width;
-        // 45° 내리막에서는 앞쪽 바닥이 reach 만큼 낮다
-        const ledge = p.turnAtLedge && c.onGround[r] === true && !groundAt(def, front, feet + 2 + reach);
+        // 낭떠러지: 발밑이 비었고, 45° 내리막(앞쪽 경사 표면이 reach 만큼 낮다)도 아니면
+        const below = feet + LEDGE_DEPTH;
+        const slopeAt = (x: number, y: number) => !!tileAt(def, Math.floor(x / ts), Math.floor(y / ts)).slope;
+        const onSlope = slopeAt(c.x[r], feet - STAND_EPS) || slopeAt(c.x[r], feet + STAND_EPS);
+        const downhill = (onSlope || slopeAt(front, below + reach)) && groundAt(def, front, below + reach);
+        const ledge = p.turnAtLedge && c.onGround[r] === true && !groundAt(def, front, below) && !downhill;
         if (wall || ledge) dir = -dir;
         c.facing[r] = dir;
         c.vx[r] = dir * p.speed;

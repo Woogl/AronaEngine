@@ -12,7 +12,7 @@ const PAD_BUTTONS = new Set(
 );
 
 /** 엔진이 파라미터 없이 고정 이름으로 내는 이벤트 (씬 전환의 scene) */
-export const FIXED_EVENTS = ["scene", "mode"] as const;
+export const FIXED_EVENTS = ["scene", "fsm"] as const;
 
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {

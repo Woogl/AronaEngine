@@ -4,32 +4,24 @@ import { fieldOf } from "../../engine/sim/components.ts";
 import { num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as inputMove from "../../modules/input-move/index.ts";
-import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
+import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V } from "./components.gen.ts";
-
-/** 공 속도를 쓴다 (살아 있을 때) */
-function setVel(ctx: Ctx, id: number, vx: number, vy: number) {
-  const at = ctx.locate(id);
-  if (!at) return;
-  const c = core(at.t);
-  c.vx[at.row] = vx;
-  c.vy[at.row] = vy;
-}
 
 /** 규칙: overlap 가 낸 paddle·brick 이벤트(a=공, b=패들/벽돌)와 despawnOutside 의 miss 이벤트(a=공) */
 const rules = system(
-  { ballSpeed: num(), maxAngle: num(), serveAngle: num(), serveTicks: num(), serveOffsetY: num() },
-  "paddle: 맞은 위치에 따라 비스듬히 위로(가장자리에서 가로 비율 maxAngle) / brick: 벽돌 삭제·score+brick.points·겹친 쪽으로 반사(한 틱 한 번) / miss: lives-1·serveTicks 뒤 패들 위 serveOffsetY 에서 가로 비율 serveAngle 로 다시 서브 (첫 서브도 serveTicks 뒤). 벽돌이 없으면 승리, 목숨이 없으면 패배",
+  { ballSpeed: num(), maxSideRatio: num(), serveSideRatio: num(), serveTicks: num(), serveOffsetY: num() },
+  "paddle: 맞은 위치에 따라 비스듬히 위로(가장자리에서 가로 비율 maxSideRatio) / brick: 벽돌 삭제·score+brick.points·겹친 쪽으로 반사(한 틱 한 번) / miss: lives-1·serveTicks 뒤 패들 위 serveOffsetY 에서 가로 비율 serveSideRatio 로 다시 서브 (첫 서브도 serveTicks 뒤). 벽돌이 없으면 승리, 목숨이 없으면 패배",
   (ctx, p) => {
-    const v = ctx.state.vars;
+    const v = ctx.game.vars;
     const reflected = new Set<number>(); // 이번 틱에 벽돌에 반사된 공 (두 벽돌에 동시에 닿아도 한 번만)
     for (const ev of ctx.events(E.paddle, E.brick, E.miss)) {
       if (ev.type === E.paddle && ev.a !== undefined && ev.b !== undefined) {
         const ball = ctx.get(ev.a), pad = ctx.get(ev.b);
         if (!ball || !pad || ball.vel.y < 0) continue; // 이미 올라가는 공은 무시
         const off = Math.max(-1, Math.min(1, (ball.pos.x - pad.pos.x) / (pad.size.x / 2)));
-        const vx = off * p.maxAngle * p.ballSpeed;
-        setVel(ctx, ev.a, vx, -Math.sqrt(p.ballSpeed * p.ballSpeed - vx * vx));
+        const vx = off * p.maxSideRatio * p.ballSpeed;
+        const l = ctx.locate(ev.a);
+        if (l) [core(l.t).vx[l.row], core(l.t).vy[l.row]] = [vx, -Math.sqrt(p.ballSpeed * p.ballSpeed - vx * vx)];
       } else if (ev.type === E.brick && ev.a !== undefined && ev.b !== undefined) {
         const ball = ctx.get(ev.a), brick = ctx.get(ev.b);
         if (!ball || !brick) continue;
@@ -39,22 +31,25 @@ const rules = system(
         reflected.add(ev.a);
         const dx = (ball.pos.x - brick.pos.x) / (brick.size.x / 2 + ball.size.x / 2);
         const dy = (ball.pos.y - brick.pos.y) / (brick.size.y / 2 + ball.size.x / 2);
-        if (Math.abs(dx) > Math.abs(dy)) setVel(ctx, ev.a, Math.sign(dx) * Math.abs(ball.vel.x), ball.vel.y);
-        else setVel(ctx, ev.a, ball.vel.x, (dy < 0 ? -1 : 1) * Math.abs(ball.vel.y));
+        const l = ctx.locate(ev.a);
+        if (!l) continue;
+        // 겹친 쪽 축의 속도만 바깥으로 뒤집는다
+        if (Math.abs(dx) > Math.abs(dy)) core(l.t).vx[l.row] = Math.sign(dx) * Math.abs(ball.vel.x);
+        else core(l.t).vy[l.row] = (dy < 0 ? -1 : 1) * Math.abs(ball.vel.y);
       } else if (ev.type === E.miss) {
         v[V.lives] -= 1;
         v[V.serveIn] = 0;
       }
     }
     v[V.best] = Math.max(v[V.best], v[V.score]);
-    if (v[V.lives] <= 0) return void (ctx.state.status = "lost");
-    if (ctx.rows(C.brick).every(({ t, row }) => !ctx.alive(t.ids[row]))) return void (ctx.state.status = "won");
+    if (v[V.lives] <= 0) return void (ctx.game.status = "lost");
+    if (ctx.rows(C.brick).every(({ t, row }) => !ctx.alive(t.ids[row]))) return void (ctx.game.status = "won");
     if (ctx.rows(C.ball).length > 0) return;
     if (v[V.serveIn] < p.serveTicks) return void (v[V.serveIn] += 1);
     const pad = ctx.rows(C.player)[0];
     if (!pad) return;
     const c = core(pad.t);
-    const vx = p.ballSpeed * p.serveAngle * (ctx.rng.next() < 0.5 ? -1 : 1);
+    const vx = p.ballSpeed * p.serveSideRatio * (ctx.rng.next() < 0.5 ? -1 : 1);
     ctx.spawn("ball", { pos: { x: c.x[pad.row], y: c.y[pad.row] - p.serveOffsetY }, vel: { x: vx, y: -Math.sqrt(p.ballSpeed * p.ballSpeed - vx * vx) } });
   },
 );

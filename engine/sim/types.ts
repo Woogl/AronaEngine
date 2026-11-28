@@ -290,8 +290,8 @@ export interface SpawnOverrides {
 
 export interface Ctx {
   def: GameDef;
-  /** 이번 틱 상태 (ecs 저장소는 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만) */
-  state: Omit<State, "ecs">;
+  /** 이번 판의 전역 데이터 (State 의 tick·scene·sceneTick·vars·status·events 등, 순수 데이터라 스냅샷·리플레이·해시 그대로). ecs 저장소는 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만 */
+  game: Omit<State, "ecs">;
   input: ReadonlySet<string>; // 이번 틱에 눌린 액션 이름
   pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 에서 파싱)
   rng: Rng;
@@ -317,8 +317,8 @@ export interface Ctx {
   setField(id: number, path: string, value: Scalar): void;
   /** 컴포넌트를 붙인다 (이미 있으면 값만 덮어씀). 테이블 이동은 이 시스템이 끝난 뒤 */
   addComponent(id: number, component: string, values?: Component): void;
-  /** 상태 머신: mode.name 을 바꾸고 mode.ticks=0, "mode" 이벤트(a=id). 지금과 같은 이름이면 아무것도 하지 않는다 (매 틱 불러도 된다). mode 컴포넌트가 없으면 붙인다 */
-  setMode(id: number, name: string): void;
+  /** 상태 머신: fsm.state 를 바꾸고 fsm.ticks=0, "fsm" 이벤트(a=id). 지금과 같은 상태면 아무것도 하지 않는다 (매 틱 불러도 된다). fsm 컴포넌트가 없으면 붙인다 */
+  setFsm(id: number, state: string): void;
   goto(scene: string): void; // 이번 틱이 끝나면 씬 전환
 }
 

@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"stinger":{}},
+  "shape": "circle",
+  "size": {"x":8,"y":8},
+  "drawSize": {"x":12,"y":12},
+  "sprite": "stinger"
+}

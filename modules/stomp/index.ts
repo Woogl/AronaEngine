@@ -9,8 +9,8 @@ import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
 const STOMPER: ComponentDecl = { fields: { grace: 0 }, doc: "stomp 내부 상태: 밟고 튕겨 오른 뒤 hitEvent 를 내지 않는 남은 틱 (자동으로 붙음)" };
 
 const stomp = system(
-  { a: ref("component"), b: ref("component"), stompEvent: emits(), hitEvent: emits(), bounce: num(), graceTicks: opt(num(), 8) },
-  "a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). 밟은 뒤 graceTicks 틱 동안은 (튕겨 오르며 아직 겹쳐도) hitEvent 없음. 무적이면 무시하는 건 hitEvent 를 받는 쪽(hurt)",
+  { a: ref("component"), b: ref("component"), stompEvent: emits(), hitEvent: emits(), bounce: num(), graceTicks: opt(num(), 8), headMargin: opt(num(), 6) },
+  "a 가 떨어지며 b 위를 밟으면 (지난 틱 발이 b 머리 + headMargin px 보다 위였으면) a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). 밟은 뒤 graceTicks 틱 동안은 (튕겨 오르며 아직 겹쳐도) hitEvent 없음. 무적이면 무시하는 건 hitEvent 를 받는 쪽(hurt)",
   (ctx, p) => {
     // 밟은 뒤 유예 시간을 줄인다
     for (const t of ctx.tables(p.a, "stomper")) {
@@ -26,7 +26,7 @@ const stomp = system(
       if (!overlaps(a, i, b, j)) return;
       // 떨어지는 중이고 지난 틱의 발 위치가 상대 머리 근처보다 위였으면 밟기 (빠르게 떨어져도 놓치지 않게)
       const prevFeet = a.y[i] + a.h[i] / 2 - a.vy[i] * ctx.dt;
-      if (a.vy[i] > 0 && prevFeet <= b.y[j] - b.h[j] / 2 + 6) {
+      if (a.vy[i] > 0 && prevFeet <= b.y[j] - b.h[j] / 2 + p.headMargin) {
         a.vy[i] = -p.bounce;
         const grace = numCol(ta, "stomper.grace");
         if (grace) grace[i] = p.graceTicks;

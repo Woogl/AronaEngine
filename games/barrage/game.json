@@ -57,19 +57,19 @@
     "ship_fly": {"frames":["ship1","ship2"],"fps":12},
     "boss_spin": {"frames":["boss1","boss2","boss3","boss4"],"fps":10}
   },
-  "components": {"player":{},"boss":{},"shot":{},"bullet":{},"demo":{}},
+  "components": {"player":{},"boss":{},"shot":{},"bullet":{}},
   "initial": [{"prefab":"player","pos":{"x":240,"y":560}},{"prefab":"boss","pos":{"x":240,"y":110}}],
   "systems": [
     {"use":"inputMove","with":{"tag":"player","speed":240}},
     {"use":"followPointer","with":{"tag":"player","speed":300,"action":"steer"}},
-    {"use":"sway","with":{"tag":"boss","amplitude":150,"period":420}},
+    {"use":"sway","with":{"tag":"boss","amplitude":150,"periodTicks":420}},
     {
       "use": "shoot",
-      "with": {"tag":"player","shot":"shot","speed":720,"every":6,"aim":"up","count":2,"gap":12,"muzzle":6}
+      "with": {"tag":"player","shot":"shot","speed":720,"everyTicks":6,"aim":"up","count":2,"gap":12,"muzzle":6}
     },
     {
       "use": "shoot",
-      "with": {"tag":"boss","shot":"bullet","count":14,"every":24,"speed":130,"turn":9,"jitter":10,"spread":360}
+      "with": {"tag":"boss","shot":"bullet","count":14,"everyTicks":24,"speed":130,"turn":9,"jitter":10,"spread":360}
     },
     {
       "use": "shoot",
@@ -77,7 +77,7 @@
         "tag": "boss",
         "shot": "bullet_gold",
         "count": 5,
-        "every": 50,
+        "everyTicks": 50,
         "speed": 190,
         "spread": 50,
         "aimAt": "player",
@@ -90,10 +90,10 @@
         "tag": "boss",
         "shot": "bullet_blue",
         "count": 6,
-        "every": 3,
+        "everyTicks": 3,
         "speed": 60,
         "turn": 5,
-        "modes": ["phase2","phase3"],
+        "states": ["phase2","phase3"],
         "spread": 360
       }
     },
@@ -103,16 +103,25 @@
         "tag": "boss",
         "shot": "bullet_blue",
         "count": 6,
-        "every": 3,
+        "everyTicks": 3,
         "speed": 60,
         "turn": -5,
-        "modes": ["phase3"],
+        "states": ["phase3"],
         "spread": 360
       }
     },
     {
       "use": "shoot",
-      "with": {"tag":"boss","shot":"bullet","count":36,"every":30,"speed":70,"turn":5,"modes":["phase3"],"spread":360}
+      "with": {
+        "tag": "boss",
+        "shot": "bullet",
+        "count": 36,
+        "everyTicks": 30,
+        "speed": 70,
+        "turn": 5,
+        "states": ["phase3"],
+        "spread": 360
+      }
     },
     {"use":"move"},
     {"use":"clampToWorld","with":{"tag":"player"}},

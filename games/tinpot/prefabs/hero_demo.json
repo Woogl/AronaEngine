@@ -1,1 +1,1 @@
-{"$schema":"../../../schema/parts/prefabs.schema.json","extends":"hero_body","components":{"demo":{}},"facing":1}
+{"$schema":"../../../schema/parts/prefabs.schema.json","extends":"hero_body","facing":1}

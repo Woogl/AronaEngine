@@ -8,7 +8,7 @@ import { cameraAt, viewSize } from "./camera.ts";
 import { BUILTIN_COMPONENTS, splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
-import { isSlopeTop, overlappingTiles, slopeSurface, tileAt } from "./tilemap.ts";
+import { overlappingTiles, slopeStep, slopeSurface, STAND_EPS, tileAt } from "./tilemap.ts";
 import type { SystemRegistry } from "./types.ts";
 
 /** 두 행이 겹치는가. 원끼리는 정확히, 그 외에는 중심 기준 AABB 로 근사 */
@@ -20,9 +20,6 @@ export function overlaps(a: CoreCols, i: number, b: CoreCols, j: number) {
   }
   return Math.abs(a.x[i] - b.x[j]) * 2 < a.w[i] + b.w[j] && Math.abs(a.y[i] - b.y[j]) * 2 < a.h[i] + b.h[j];
 }
-
-/** 발판·경사 모서리에서 "서 있다"고 보는 높이 차 (px) */
-const STAND_EPS = 0.5;
 
 export const builtinSystems: SystemRegistry = {
   move: system({ tag: opt(tags()) }, "엔티티 pos += vel*dt (타일 충돌 없음). tag 가 없으면 모든 엔티티. moveAndCollide 가 움직이는 엔티티는 고르지 않는다 (검증기가 막는다)", (ctx, p) => {
@@ -110,8 +107,8 @@ export const builtinSystems: SystemRegistry = {
   }),
 
   moveAndCollide: system(
-    { tag: tags(), platforms: opt(tags()), hazardEvent: opt(emits()), fallEvent: opt(emits()), landEvent: opt(emits()) },
-    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (올라가는 중이거나 아래·옆에서는 통과). platforms 컴포넌트 엔티티는 위에서만 밟히는 발판: 올라탄 엔티티는 발판이 이번 틱 움직인 만큼(vel*dt) 같이 간다 (발판은 이 시스템 앞에서 move 로 움직인다). hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, 세게 착지하면 landEvent. 같은 엔티티를 move 로도 움직이면 검증기가 거부한다",
+    { tag: tags(), platforms: opt(tags()), hazardEvent: opt(emits()), fallEvent: opt(emits()), landEvent: opt(emits()), landSpeed: opt(num(), 200) },
+    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (위에서 내려오거나 낮은 쪽에서 걸어 올라올 때만 받친다. 올라가는 중이거나 아래·옆에서는 통과). platforms 컴포넌트 엔티티는 위에서만 밟히는 발판: 올라탄 엔티티는 발판이 이번 틱 움직인 만큼(vel*dt) 같이 간다 (발판은 이 시스템 앞에서 move 로 움직인다. 발판 위로 올렸을 때 solid 와 겹치면 올리지 않는다). hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, landSpeed px/s 보다 빠르게 떨어지다 착지하면 landEvent. 같은 엔티티를 move 로도 움직이면 검증기가 거부한다",
     (ctx, p) => {
       const def = ctx.def;
       const dt = ctx.dt;
@@ -138,6 +135,7 @@ export const builtinSystems: SystemRegistry = {
           const carry = { x: 0, y: 0 };
           const ride = wasGround ? plats.find((q) => q.id !== id && Math.abs(startBottom - (q.top - q.dy)) <= STAND_EPS && Math.abs(pos.x - (q.x - q.dx)) < q.half + half.x) : undefined;
           if (ride) (carry.x = ride.dx), (carry.y = ride.dy);
+          const move = { x: vel.x * dt + carry.x, y: vel.y * dt + carry.y }; // 이번 틱에 가려던 거리 (경사가 받칠 수 있는 깊이)
           // 2) 축 분리 이동: x 먼저, 그다음 y. 겹친 solid 타일 경계로 밀어낸다.
           for (const axis of ["x", "y"] as const) {
             const d = vel[axis] * dt + carry[axis];
@@ -147,7 +145,7 @@ export const builtinSystems: SystemRegistry = {
               if (!tileAt(def, tx, ty).solid) continue;
               // 경사 꼭대기 옆 칸: 발이 윗면에서 반 너비 안이면 옆으로는 막지 않고 (경사에서 올라서게),
               // 중심이 아직 경사 위면 세로로도 받치지 않는다 (높이는 경사 표면이 정한다)
-              if (isSlopeTop(def, tx, ty) && pos.y + half.y <= ty * ts + half.x + STAND_EPS && (axis === "x" || Math.floor(pos.x / ts) !== tx)) continue;
+              if (slopeStep(def, tx, ty, pos.y + half.y, half.x) && (axis === "x" || Math.floor(pos.x / ts) !== tx)) continue;
               const k = axis === "x" ? tx : ty;
               if (d > 0) pos[axis] = Math.min(pos[axis], k * ts - half[axis]);
               else pos[axis] = Math.max(pos[axis], (k + 1) * ts + half[axis]);
@@ -155,31 +153,34 @@ export const builtinSystems: SystemRegistry = {
               vel[axis] = 0;
             }
           }
-          // 3) 경사: 중심 아래 경사 표면에 발을 맞춘다. 파고들었으면(한 칸까지) 올리고, 서 있다가 내리막이면 따라 내린다
+          // 3) 경사: 중심 아래 경사 표면에 발을 맞춘다. 이번 틱 이동만큼 파고들었으면(위에서 내려왔거나 낮은 쪽에서 걸어 올라옴) 올리고,
+          //    서 있다가 내리막이면 따라 내린다. 높은 쪽 옆면으로 들어오면 그보다 깊으니 받치지 않는다 (옆에서는 통과)
           if (vel.y >= 0) {
             const bottom = pos.y + half.y;
             const r0 = Math.floor((bottom - 0.001) / ts);
-            const follow = Math.abs(vel.x * dt + carry.x) + 1;
+            const follow = Math.abs(move.x) + 1;
+            const sink = follow + Math.max(0, move.y);
             let surface: number | undefined;
             // 중심이 칸 경계에 딱 걸리면 왼쪽 칸도 본다 (내리막 끝에서 한 틱 뜨지 않게)
             for (const tx of [Math.floor(pos.x / ts), Math.floor((pos.x - 0.001) / ts)]) for (const ty of [r0, r0 + 1]) {
               const s = slopeSurface(def, tx, ty, pos.x);
               if (s === undefined) continue;
-              const ok = bottom >= s ? bottom - s <= ts : !ground && wasGround && s - bottom <= follow;
+              const ok = bottom >= s ? bottom - s <= sink : !ground && wasGround && s - bottom <= follow;
               if (ok && (surface === undefined || s < surface)) surface = s;
             }
             if (surface !== undefined) (pos.y = surface - half.y), (vel.y = 0), (ground = true);
           }
-          // 4) 발판 착지: 위에서 내려와 윗면을 지났으면 올린다 (아래에서는 통과). 더 높은 바닥에 섰으면 그대로
+          // 4) 발판 착지: 위에서 내려와 윗면을 지났으면 올린다 (아래에서는 통과). 더 높은 바닥에 섰거나 올린 자리가 solid 와 겹치면(천장) 올리지 않는다
           if (vel.y >= 0 && plats.length) {
             const bottom = pos.y + half.y;
             let top: number | undefined;
             for (const q of plats) {
               if (q.id === id || Math.abs(pos.x - q.x) >= q.half + half.x) continue;
-              const before = startBottom + (q === ride ? q.dy : 0) - (q.top - (q === ride ? 0 : q.dy));
+              const before = startBottom - (q.top - q.dy); // 지난 틱 윗면 기준 높이 (탄 발판이면 0)
               if (before <= STAND_EPS && bottom >= q.top - STAND_EPS && (top === undefined || q.top < top)) top = q.top;
             }
-            if (top !== undefined && bottom >= top - STAND_EPS) (pos.y = top - half.y), (vel.y = 0), (ground = true);
+            const at = top === undefined ? undefined : { x: pos.x, y: top - half.y };
+            if (at && bottom >= at.y + half.y - STAND_EPS && !overlappingTiles(def, at, size).some(([tx, ty]) => tileAt(def, tx, ty).solid)) (pos.y = at.y), (vel.y = 0), (ground = true);
           }
           pos.x = Math.min(def.world.width - size.x / 2, Math.max(size.x / 2, pos.x));
           c.x[r] = pos.x;
@@ -187,7 +188,7 @@ export const builtinSystems: SystemRegistry = {
           c.vx[r] = vel.x;
           c.vy[r] = vel.y;
           c.onGround[r] = ground;
-          if (p.landEvent && !wasGround && ground && fallSpeed > 200) ctx.emit(p.landEvent, id);
+          if (p.landEvent && !wasGround && ground && fallSpeed > p.landSpeed) ctx.emit(p.landEvent, id);
           if (p.hazardEvent && overlappingTiles(def, pos, size).some(([tx, ty]) => tileAt(def, tx, ty).hazard)) ctx.emit(p.hazardEvent, id);
           if (p.fallEvent && pos.y - size.y / 2 > def.world.height) ctx.emit(p.fallEvent, id);
         }
@@ -214,7 +215,7 @@ export const builtinSystems: SystemRegistry = {
             : p.idle;
           if (c.sprite[r] !== name) {
             c.sprite[r] = name;
-            c.animStart[r] = ctx.state.tick;
+            c.animStart[r] = ctx.game.tick;
           }
         }
       }
@@ -225,7 +226,7 @@ export const builtinSystems: SystemRegistry = {
     { scene: ref("scene"), action: opt(either(ref("action"), arr(ref("action")))), afterTicks: opt(num(), 20) },
     "씬에 들어온 지 afterTicks 틱이 지나면 scene 으로 전환. action 이 있으면 그때부터 action 을 누를 때 (타이틀·결과 화면), 없으면 바로 (스플래시·컷신)",
     (ctx, p) => {
-      if (ctx.state.sceneTick < p.afterTicks) return; // action 이 있을 때: 이전 씬에서 누르고 있던 키로 바로 넘어가지 않도록
+      if (ctx.game.sceneTick < p.afterTicks) return; // action 이 있을 때: 이전 씬에서 누르고 있던 키로 바로 넘어가지 않도록
       const acts = p.action === undefined ? undefined : typeof p.action === "string" ? [p.action] : p.action;
       if (!acts || acts.some((a) => ctx.input.has(a))) ctx.goto(p.scene);
     },

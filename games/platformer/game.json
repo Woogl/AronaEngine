@@ -106,7 +106,6 @@
   "components": {
     "player": {},
     "cam": {},
-    "demo": {},
     "ghost": {},
     "enemy": {},
     "coin": {},
@@ -188,7 +187,7 @@
     {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {"use":"countdown","with":{"field":"life.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"respawn"}},
-    {"use":"stage","with":{"ghost":"ghost","timeEvery":60,"timeStep":1}}
+    {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}}
   ],
   "hud": [
     {"text":"","icon":"heart","repeat":"lives","x":12,"y":28,"size":18},

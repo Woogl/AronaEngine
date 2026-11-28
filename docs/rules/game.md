@@ -22,7 +22,7 @@ games/<id>/
 이 밖의 파일·폴더는 거부된다. 폴더 id 는 소문자·숫자·`-` 만.
 
 ## 새 게임 만들기
-1. `npm run new -- <id> --title "제목"` 으로 만든다. 기본은 **빈 템플릿**(타이틀 씬 + 움직이는 자리표시 플레이어, 분홍·검정 체커 그림과 삑 소리)이라 그림·배경·음악·효과음을 게임마다 새로 만든다 (샘플끼리 같아 보이지 않게). 만든 직후 `npm run check`·`smoke` 를 통과한다. 샘플의 시스템·구성을 통째로 이어받을 때만 `--from <샘플>` (`dodge`: 탑다운/랜덤 스폰, `platformer`: 타일맵/중력/카메라/씬, `barrage`: 탄막·보스, `breakout`: 공·벽돌): 폴더 복사·이름·baseline.json 기준치까지 해 주지만 그림·소리도 복사되니 전부 바꾸고 안 쓰는 항목 파일과 시스템은 지운다 (`npm run sim -- <id>` 가 남은 참조를 알려 준다).
+1. `npm run new -- <id> --title "제목"` 으로 만든다. 늘 **빈 템플릿**(타이틀 씬 + 움직이는 자리표시 플레이어, 분홍·검정 체커 그림과 삑 소리)이라 그림·배경·음악·효과음을 게임마다 새로 만든다 (샘플끼리 같아 보이지 않게). 만든 직후 `npm run check`·`smoke` 를 통과한다. 다른 게임을 복사해서 시작하지 않는다: 필요한 기능은 `schema/systems.md` 에서 골라 `systems.ts` 에서 모듈을 켜고 game.json 에 넣는다. 다른 게임은 참고로 읽기만 한다.
 2. `game.json` 수정 → `npm run sim -- <id>` 가 정의 오류를 먼저 알려준다.
 3. `bots.ts` 에 게임을 플레이하는 봇 작성.
 4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이·썸네일 공통 계약) 한 줄과 그 게임만의 동작 계약을 작성.
@@ -50,5 +50,5 @@ games/<id>/
 - `music` + `bgm`(게임/씬별): 음표 문자열 `"C4 E4 G4 - _"` (`-` 쉼표, `_` 늘임) 다성 루프. 브라우저 전용.
 - `save.vars`: 브라우저 localStorage 에 저장되어 다음 판 시작값이 된다(최고 기록 등, 게임 시스템이 `best = max(best, score)` 로 갱신). 시뮬레이션은 `createState(def, seed, saved)` 로 받고 리플레이에 `saved` 가 기록된다.
 - 연출(렌더 전용): `backdrop`(게임/씬별 하늘 그라데이션 `sky`, 시차 스크롤 `layers`, 흐르는 `stars`), `shake`(이벤트 → 화면 흔들림 px), `camera.lookahead`, 프리팹 `drawSize`(충돌 박스보다 큰 그림, 발 기준 정렬), HUD `icon`·`repeat`(하트 목숨), 빌트인 컴포넌트 `blink.ticks > 0` 이면 깜빡임. 카메라는 브라우저에서 부드럽게 따라간다. 화면 후처리 `post`: `bloom`(밝은 부분 번짐 `strength`·`threshold`·`radius`), `vignette`, `scanlines`, `aberration`(색수차 px), `ripple`(이벤트 → 파문 세기 px) (`games/breakout`·`barrage`).
-- 플랫포머 조작감: `inputMove` 의 `accel/decel/airControl`, `jump` 의 `jumpCut` 과 내장 코요테 타임·점프 버퍼. 적은 `patrol` + `stomp`(밟기/피격), 피격 무적·깜빡임은 `hurt` (무적 판정은 hurt 하나, 깜빡임 `blink.ticks` 는 `countdown` 으로 줄인다), 사망 연출은 유령 프리팹 + 게임 시스템(유령이 남아 있으면 패배를 미루고, 사라지면 `ctx.goto(ctx.state.scene)` 로 다시 시작). 승패도 게임 시스템이 `ctx.state.status` 로 정한다 (그 틱의 나머지 시스템은 돌지 않는다). 사라지는 엔티티 자리에 무언가를 만들려면 `ctx.destroy` 보다 먼저 `ctx.spawn(프리팹, { at: id })` (그 자리·방향), 잠깐 남는 것은 빌트인 `life.ticks` + `countdown` destroyAtZero. 샘플 `games/platformer` 가 전부 사용한다 (규칙은 `systems.ts`).
+- 플랫포머 조작감: `inputMove` 의 `accel/decel/airControl`, `jump` 의 `jumpCut` 과 내장 코요테 타임·점프 버퍼. 적은 `patrol` + `stomp`(밟기/피격), 피격 무적·깜빡임은 `hurt` (무적 판정은 hurt 하나, 깜빡임 `blink.ticks` 는 `countdown` 으로 줄인다), 사망 연출은 유령 프리팹 + 게임 시스템(유령이 남아 있으면 패배를 미루고, 사라지면 `ctx.goto(ctx.game.scene)` 로 다시 시작). 승패도 게임 시스템이 `ctx.game.status` 로 정한다 (그 틱의 나머지 시스템은 돌지 않는다). 사라지는 엔티티 자리에 무언가를 만들려면 `ctx.destroy` 보다 먼저 `ctx.spawn(프리팹, { at: id })` (그 자리·방향), 잠깐 남는 것은 빌트인 `life.ticks` + `countdown` destroyAtZero. 샘플 `games/platformer` 가 전부 사용한다 (규칙은 `systems.ts`).
 - 아트 품질: 캐릭터 스프라이트는 16x16 이상(탄·파편 같은 작은 것 제외), 외곽선(어두운 색) + 2~3단 명암. 그림 크기(drawSize·타일·HUD 아이콘 size)는 스프라이트의 정수배로 (1배가 가장 선명, 예: 타일 32px 에 16px 스프라이트 2배 또는 32px 1배). 먼 배경은 더 큰 배율도 된다. 배경은 단색 대신 backdrop. 새 게임은 스크린샷으로 확인한다.

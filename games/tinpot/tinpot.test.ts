@@ -31,11 +31,15 @@ test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (�
   const firstChain = r.events.find((e) => e.type === "chain")!;
   const bossKill = r.events.filter((e) => e.type === "kill" && e.tick <= firstChain.tick).at(-1)!; // 연쇄 폭발 직전의 kill = 보스
   assert.equal(r.events.filter((e) => e.type === "bossdown").length, 1);
-  assert.ok(firstChain.tick - bossKill.tick < Number(def.systems.find((x) => x.use === "rules")?.with?.chainEvery) + 1, "보스를 부수자마자 연쇄 폭발");
+  assert.ok(firstChain.tick - bossKill.tick < Number(def.systems.find((x) => x.use === "rules")?.with?.chainEveryTicks) + 1, "보스를 부수자마자 연쇄 폭발");
   const chains = r.events.filter((e) => e.type === "chain" && e.tick > bossKill.tick).length;
   assert.ok(chains >= 5, `연쇄 폭발 ${chains}번`);
   assert.ok(r.events.some((e) => e.type === "bossdown"), "잔해가 다 탐");
-  assert.equal(r.events.filter((e) => e.type === "mode").length, 2, "보스 단계가 phase2·phase3 로 바뀐다");
+  const changes = r.events.filter((e) => e.type === "fsm");
+  const bossChanges = changes.filter((e) => e.a === changes[0].a).map((e) => e.tick);
+  assert.equal(bossChanges.length, 2, "보스 단계가 phase2·phase3 로 바뀐다");
+  const perTick = bossChanges.map((t) => changes.filter((e) => e.tick === t).length);
+  assert.deepEqual(perTick, [3, 3], "보스와 달린 포 두 개가 같은 틱에 같이 바뀐다");
   for (const type of ["powerup", "heal", "fire"]) assert.ok(r.events.some((e) => e.type === type), `${type} 이벤트`);
   assert.equal(r.vars.best, r.vars.score, "최고 기록 갱신");
 });

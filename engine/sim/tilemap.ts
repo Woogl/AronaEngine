@@ -49,9 +49,14 @@ export function slopeSurface(def: GameDef, tx: number, ty: number, x: number): n
   return ty * ts + (slope === "up" ? ts - fx : fx);
 }
 
-/** 경사 꼭대기에 붙은 solid 칸인가 (경사를 오르내리는 엔티티가 이 칸 모서리에 걸리지 않게 moveAndCollide 가 쓴다) */
-export function isSlopeTop(def: GameDef, tx: number, ty: number): boolean {
-  return tileAt(def, tx - 1, ty).slope === "up" || tileAt(def, tx + 1, ty).slope === "down";
+/** 발판·경사 모서리에서 "서 있다"고 보는 높이 차 (px) */
+export const STAND_EPS = 0.5;
+
+/** solid 칸 (tx, ty) 가 경사 꼭대기에 붙어 있고, 발(bottom)이 그 윗면에서 몸 반 너비 안인가: 경사에서 올라서는 중이라 옆으로 막지 않는다 (moveAndCollide·patrol 이 같은 기준을 쓴다) */
+export function slopeStep(def: GameDef, tx: number, ty: number, bottom: number, halfWidth: number): boolean {
+  const ts = def.tilemap?.tileSize ?? 1;
+  const top = tileAt(def, tx - 1, ty).slope === "up" || tileAt(def, tx + 1, ty).slope === "down";
+  return top && bottom <= ty * ts + halfWidth + STAND_EPS;
 }
 
 export function hazardAt(def: GameDef, x: number, y: number): boolean {

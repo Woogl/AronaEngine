@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"flower":{}},
+  "size": {"x":24,"y":24},
+  "drawSize": {"x":32,"y":32},
+  "sprite": "flower"
+}
