@@ -10,14 +10,13 @@ export const dialogueSystems: SystemRegistry = {
       advance: either(ref("action"), arr(ref("action"))),
       endEvent: emits(),
       lineEvent: opt(emits()),
-      speaker: opt(ref("component")),
       choice: opt(ref("prefab")),
       choiceAt: opt(obj({ x: num(), y: num() })),
       choiceGap: opt(num(), 48),
       select: opt(ref("event")),
       choiceEvent: opt(emits()),
     },
-    "dialogue 컴포넌트 엔티티(대화창)의 label 에 dialogues[dialogue.id] 의 dialogue.line 번째 줄을 쓴다 (말하는 이는 speaker 컴포넌트 엔티티의 label 에). " +
+    "dialogue 컴포넌트 엔티티(대화창)의 label 에 dialogues[dialogue.id] 의 dialogue.line 번째 줄을 쓴다 (말하는 이는 빌트인 speaker 컴포넌트 엔티티의 label 에: 키트 ui_speaker). " +
       "advance 를 새로 누르면 다음 줄(lineEvent), 마지막 줄 다음이면 endEvent(a=대화창)를 한 번 내고 line 을 -1(쉼)로 둔다. " +
       "선택지가 있는 줄에서는 choice 프리팹(button·label)을 choiceAt 부터 아래로 choiceGap 간격으로 만들고, focus 의 이벤트 select 로 고르면 dialogue.choice 에 고른 번호(0부터)를 적고 choiceEvent(a=대화창)를 낸 뒤 다음 줄로 간다. " +
       "선택지가 있는 대사를 보여 줄 씬의 dialogue 에는 choice 쪽 네 항목을 모두 적는다. 대화창이 여럿이면 버튼은 대화창마다 따로다. 어느 대사로 이어 갈지는 게임 시스템이 choiceEvent·endEvent 를 보고 dialogue.id·line 을 ctx.setField 로 바꿔 정한다. focus 뒤, 그 게임 시스템 앞에 둔다",
@@ -41,7 +40,7 @@ export const dialogueSystems: SystemRegistry = {
         }
         const cur = lines[line];
         ctx.setField(box, "label.text", cur.text);
-        if (p.speaker) for (const s of ctx.rows(p.speaker)) ctx.setField(s.t.ids[s.row], "label.text", cur.speaker ?? "");
+        for (const s of ctx.rows("speaker", "label")) ctx.setField(s.t.ids[s.row], "label.text", cur.speaker ?? "");
         const next = () => {
           ctx.setField(box, "dialogue.line", line + 1);
           if (p.lineEvent) ctx.emit(p.lineEvent, box);

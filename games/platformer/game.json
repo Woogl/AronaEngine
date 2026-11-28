@@ -144,10 +144,9 @@
     "checkpoint": {},
     "squash": {},
     "platform": {},
-    "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0},
-    "menu_resume": {},
-    "menu_quit": {}
+    "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0}
   },
+  "ui": {"text":{"size":18},"button":{"w":150,"h":40,"color":"#1e293b"}},
   "initial": [],
   "tilemap": {
     "tileSize": 32,

@@ -1,0 +1,87 @@
+// UI 키트: 엔진이 주는 UI 프리팹(ui_button·ui_panel·ui_dialogue·ui_speaker·ui_choice)과 game.json widgets(패널·버튼·메뉴·대화창을 한 줄로 놓기). 모양은 game.json ui(스타일)가 정한다.
+import type { Component, GameDef, PrefabDef, UiStyle, Vec, WidgetButton } from "./types.ts";
+
+/** ui(스타일)에 적지 않은 값 */
+const DEFAULT_STYLE = {
+  text: { size: 20, color: "#ffffff" },
+  button: { w: 240, h: 44, color: "#334155", outline: "#ffd166", gap: 12 },
+  panel: { color: "#0f172ae6" },
+  dialogue: { w: 640, h: 120, tag: "#475569", choiceW: 200 },
+};
+
+/** 적은 값 + 기본값으로 채운 스타일 */
+export function uiStyle(def: GameDef): typeof DEFAULT_STYLE & { dialogue: { tagText: string } } {
+  const s: UiStyle = def.ui ?? {};
+  return {
+    text: { ...DEFAULT_STYLE.text, ...s.text },
+    button: { ...DEFAULT_STYLE.button, ...s.button },
+    panel: { ...DEFAULT_STYLE.panel, ...s.panel },
+    dialogue: { ...DEFAULT_STYLE.dialogue, tagText: s.text?.color ?? DEFAULT_STYLE.text.color, ...s.dialogue },
+  };
+}
+
+/** 키트 프리팹 이름 (게임은 이 이름으로 프리팹을 만들 수 없다) */
+export const KIT_PREFABS = ["ui_button", "ui_panel", "ui_dialogue", "ui_speaker", "ui_choice"] as const;
+
+/** 이름표(ui_speaker)의 크기: 글자 크기의 배수 */
+const TAG_W = 7.5, TAG_H = 1.75;
+
+/** 키트 프리팹: 이 게임의 스타일로 만든 프리팹 값. 키트 이름이 아니면 undefined */
+export function kitPrefab(def: GameDef, name: string): PrefabDef | undefined {
+  const s = uiStyle(def);
+  const label = { size: s.text.size, color: s.text.color };
+  const button = (w: number): PrefabDef => ({ collider: { w, h: s.button.h }, color: s.button.color, z: 1, components: { button: { outline: s.button.outline }, label } });
+  switch (name) {
+    case "ui_button":
+      return button(s.button.w);
+    case "ui_choice":
+      return button(s.dialogue.choiceW);
+    case "ui_panel":
+      return { color: s.panel.color };
+    case "ui_dialogue":
+      return { collider: { w: s.dialogue.w, h: s.dialogue.h }, color: s.panel.color, components: { dialogue: {}, label: { ...label, align: "left", wrap: true } } };
+    case "ui_speaker":
+      return { collider: { w: Math.round(s.text.size * TAG_W), h: Math.round(s.text.size * TAG_H) }, color: s.dialogue.tag, z: 1, components: { speaker: {}, label: { size: Math.round(s.text.size * 0.85), color: s.dialogue.tagText } } };
+    default:
+      return undefined;
+  }
+}
+
+/** 위젯이 만드는 엔티티 하나: 키트 프리팹 + 이 자리에서 덮어쓸 값 */
+export interface WidgetSpawn {
+  prefab: string;
+  pos: Vec;
+  size?: { w?: number; h?: number };
+  color?: string;
+  components?: Record<string, Component>;
+}
+
+/** 버튼 위젯 → button·label 에 덮어쓸 값 */
+function buttonSpawn(b: WidgetButton, pos: Vec, focused: boolean): WidgetSpawn {
+  const act: Component = {};
+  if (b.goto !== undefined) act.goto = b.goto;
+  if (b.push !== undefined) act.push = b.push;
+  if (b.pop !== undefined) act.pop = b.pop;
+  if (b.emit !== undefined) act.emit = b.emit;
+  return { prefab: "ui_button", pos, size: b.w === undefined ? undefined : { w: b.w }, components: { button: { ...act, focused }, label: { text: b.text } } };
+}
+
+/** widgets → 만들 엔티티들 (적은 순서대로: 뒤에 적은 것이 위에 그려진다) */
+export function widgetSpawns(def: GameDef): WidgetSpawn[] {
+  const s = uiStyle(def);
+  const out: WidgetSpawn[] = [];
+  for (const w of def.widgets ?? []) {
+    const pos = { x: w.x, y: w.y };
+    if (w.panel) out.push({ prefab: "ui_panel", pos, size: { w: w.panel.w, h: w.panel.h }, color: w.panel.color });
+    if (w.button) out.push(buttonSpawn(w.button, pos, w.button.focused === true));
+    // 메뉴: 첫 버튼이 (x, y), 아래로 버튼 높이 + gap 씩. 첫 버튼에 포커스
+    for (const [i, b] of (w.menu ?? []).entries()) out.push(buttonSpawn(b, { x: w.x, y: w.y + i * (s.button.h + s.button.gap) }, i === 0));
+    if (w.dialogue) {
+      // 대화창 (x, y 가 가운데)과 그 왼쪽 위에 얹은 말하는 이 이름표
+      const tag = kitPrefab(def, "ui_speaker")?.collider;
+      out.push({ prefab: "ui_dialogue", pos });
+      out.push({ prefab: "ui_speaker", pos: { x: w.x - s.dialogue.w / 2 + (tag?.w ?? 0) / 2, y: w.y - s.dialogue.h / 2 - (tag?.h ?? 0) / 2 } });
+    }
+  }
+  return out;
+}

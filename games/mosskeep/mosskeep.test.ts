@@ -43,7 +43,7 @@ test("말 걸기: 바라보는 옆 칸의 사람에게 act 를 누르면 대화 
   const box = entities(r).find((e) => has(e, C.dialogue))!;
   assert.equal(box.components.dialogue.id, "elder_ask");
   assert.equal(box.components.label.text, "{@ask1}");
-  assert.equal(entities(r).find((e) => has(e, C.speaker_tag))!.components.label.text, "{@elder}");
+  assert.equal(entities(r).find((e) => has(e, C.speaker))!.components.label.text, "{@elder}");
 });
 
 test("대화: 선택지에서 첫 번째를 고르면 부탁을 받고, 두 번째를 고르면 받지 않은 채 방으로 돌아온다", () => {

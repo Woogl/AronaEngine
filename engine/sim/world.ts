@@ -6,6 +6,7 @@ import { DEFAULT_COLLIDER, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { followCamera, screenToWorld } from "./camera.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
+import { widgetSpawns } from "./kit.ts";
 import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vec } from "./types.ts";
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
@@ -69,12 +70,21 @@ function enterScene(def: GameDef, state: State, scene: string) {
   state.ecs = { tables: [] };
   state.touching = {}; // 이전 씬 엔티티와의 겹침은 잊는다 (새 씬에서 다시 겹치면 진입)
   Object.assign(state.vars, def.scenes?.[scene]?.vars);
-  for (const init of [...d.initial, ...tileSpawns(d)])
-    spawnTree(d, prefabRow(d, init.prefab, { pos: init.pos, vel: init.vel, facing: init.facing }), (r) => {
-      const id = state.nextId++;
-      pushRow(tableFor(state.ecs, d, Object.keys(r.components)), d, id, r);
-      return id;
-    });
+  const add = (r: RowInit) => {
+    const id = state.nextId++;
+    pushRow(tableFor(state.ecs, d, Object.keys(r.components)), d, id, r);
+    return id;
+  };
+  for (const init of [...d.initial, ...tileSpawns(d)]) spawnTree(d, prefabRow(d, init.prefab, { pos: init.pos, vel: init.vel, facing: init.facing }), add);
+  // 위젯: 키트 프리팹에 이 자리의 크기·색·컴포넌트 값을 덮어써 만든다
+  for (const w of widgetSpawns(d)) {
+    const r = prefabRow(d, w.prefab, { pos: w.pos });
+    r.core.w = w.size?.w ?? r.core.w;
+    r.core.h = w.size?.h ?? r.core.h;
+    r.core.color = w.color ?? r.core.color;
+    for (const [c, v] of Object.entries(w.components ?? {})) r.components[c] = { ...makeComponent(d, c), ...r.components[c], ...v };
+    add(r);
+  }
   followCamera(d, state, true); // 새 씬은 따라갈 대상에 바로 맞춘다
 }
 

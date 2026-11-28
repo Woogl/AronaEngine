@@ -18,6 +18,11 @@ interface Button {
   w: number;
   h: number;
   focused: boolean;
+  /** 고르면 할 일 (button 의 goto·push·pop·emit) */
+  goto: string;
+  push: string;
+  pop: boolean;
+  emit: string;
 }
 
 const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : [v]);
@@ -25,7 +30,8 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : [v]);
 function buttons(ctx: Ctx): Button[] {
   return ctx.rows("button").map(({ t, row }) => {
     const c = core(t);
-    return { id: t.ids[row], x: c.x[row], y: c.y[row], w: c.w[row], h: c.h[row], focused: fieldCol(t, "button.focused")?.[row] === true };
+    const text = (f: string) => String(fieldCol(t, `button.${f}`)?.[row] ?? "");
+    return { id: t.ids[row], x: c.x[row], y: c.y[row], w: c.w[row], h: c.h[row], focused: fieldCol(t, "button.focused")?.[row] === true, goto: text("goto"), push: text("push"), pop: fieldCol(t, "button.pop")?.[row] === true, emit: text("emit") };
   });
 }
 
@@ -49,7 +55,8 @@ export const uiSystems: SystemRegistry = {
     { confirm: either(ref("action"), arr(ref("action"))), event: emits(), tap: opt(ref("action")), moveEvent: opt(emits()) },
     "button 컴포넌트 엔티티(버튼) 중 하나에 포커스를 둔다 (button.focused, 화면에 테두리). 방향 액션 left/right/up/down 을 새로 누르면 그쪽으로 가장 가까운 버튼으로 옮기고(moveEvent), " +
       "confirm 을 새로 누르면 event(a=포커스된 버튼). tap(마우스·터치에만 매핑한 액션, confirm 과 달라야 한다. game.json 에 pointer: true 필요)을 새로 누른 자리가 버튼 안이면 그 버튼으로 옮기고 바로 event. " +
-      "포커스가 없으면 번호가 가장 작은 버튼에 둔다 (프리팹에 focused: true 를 주면 그 버튼부터). 무엇을 할지는 게임 시스템이 event 의 버튼 엔티티(그 컴포넌트)를 보고 정한다",
+      "포커스가 없으면 번호가 가장 작은 버튼에 둔다 (focused: true 를 주면 그 버튼부터). 고른 버튼의 할 일도 여기서 한다: button.emit 이벤트(a=버튼)를 내고, button.goto 씬으로 가거나 button.push 씬을 올리거나 button.pop 이면 이 화면을 내린다. " +
+      "게임만의 일(설정 바꾸기 등)은 버튼에 emit 을 적고 게임 시스템이 그 이벤트를 읽는다",
     (ctx, p) => {
       const list = buttons(ctx);
       if (!list.length) return;
@@ -67,7 +74,12 @@ export const uiSystems: SystemRegistry = {
       for (const b of list) if (b.focused !== (b.id === to.id)) ctx.setField(b.id, "button.focused", b.id === to.id);
       if (to.id !== now.id && p.moveEvent) ctx.emit(p.moveEvent, to.id);
       now = to;
-      if (chosen) ctx.emit(p.event, now.id);
+      if (!chosen) return;
+      ctx.emit(p.event, now.id);
+      if (now.emit) ctx.emit(now.emit, now.id);
+      if (now.goto) ctx.goto(now.goto);
+      else if (now.push) ctx.push(now.push);
+      else if (now.pop) ctx.pop();
     },
     {
       check: (p, def) =>

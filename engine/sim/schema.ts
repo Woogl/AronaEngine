@@ -69,6 +69,45 @@ const hud = arr(
     ["x", "y"],
   ),
 );
+const widgetButton = obj(
+  {
+    text: { ...str, description: "버튼 글 ({변수}·{@문자열 키})" },
+    goto: { ...str, description: "고르면 이 씬으로 간다" },
+    push: { ...str, description: "고르면 이 씬을 위에 올린다" },
+    pop: { ...bool, description: "고르면 이 화면(올린 씬)을 내린다" },
+    emit: { ...str, description: "고르면 이 이벤트를 낸다 (a=버튼). 게임 시스템이 읽는다" },
+    w: { ...num, description: "너비 (기본 ui.button.w)" },
+    focused: { ...bool, description: "처음 포커스" },
+  },
+  ["text"],
+);
+/** widgets 의 꼴 (검증기도 이것으로 값의 타입을 본다) */
+export const widgetsSchema = {
+  ...arr(
+    obj(
+      {
+        x: num,
+        y: num,
+        panel: { ...obj({ w: num, h: num, color: str }, ["w", "h"]), description: "색 상자 (color 를 주면 ui.panel.color 대신)" },
+        button: widgetButton,
+        menu: { ...arr(widgetButton), description: "버튼 세로 목록: 첫 버튼이 (x, y) 이고 처음 포커스" },
+        dialogue: { enum: [true], description: "대화창(ui_dialogue) + 말하는 이 이름표(ui_speaker)" },
+      },
+      ["x", "y"],
+    ),
+  ),
+  description: "키트로 놓는 UI: panel·button·menu·dialogue 중 하나씩 (x, y = 가운데). 씬에 들어갈 때 키트 프리팹(ui_*) 엔티티로 만든다. 버튼이 있으면 systems 에 focus",
+};
+/** ui(스타일)의 꼴 (검증기도 이것으로 값의 타입을 본다) */
+export const uiSchema = {
+  ...obj({
+    text: obj({ size: num, color: str }),
+    button: obj({ w: num, h: num, color: str, outline: { ...str, description: "포커스 테두리 색" }, gap: { ...num, description: "menu 에서 버튼 사이 간격" } }),
+    panel: obj({ color: str }),
+    dialogue: obj({ w: num, h: num, tag: { ...str, description: "말하는 이 이름표 색" }, tagText: { ...str, description: "이름표 글자 색 (기본 text.color)" }, choiceW: { ...num, description: "선택지 버튼(ui_choice) 너비" } }),
+  }),
+  description: "UI 스타일: 키트 프리팹(ui_button·ui_panel·ui_dialogue·ui_speaker·ui_choice)과 widgets 의 크기·색. 안 적은 값은 엔진 기본값",
+};
 
 /** game.json 스키마. registry = 쓸 수 있는 시스템 (빌트인 + 기능 모듈. tools/schema.ts 가 모듈을 모아 넘긴다) */
 export function gameSchema(registry: SystemRegistry): S {
@@ -152,6 +191,8 @@ export function gameSchema(registry: SystemRegistry): S {
         sfx: map(str),
         systems,
         hud,
+        ui: uiSchema,
+        widgets: widgetsSchema,
         animations: map(obj({ frames: arr(str), frameMs: { oneOf: [num, arr(num)], description: "프레임 하나를 보여 주는 ms: 숫자(모든 프레임) 또는 프레임마다의 배열" }, loop: bool }, ["frames", "frameMs"])),
         particles: map(
           obj(
@@ -189,6 +230,7 @@ export function gameSchema(registry: SystemRegistry): S {
             initial,
             systems,
             hud,
+            widgets: widgetsSchema,
             vars: map(num),
             bgm: str,
             onWin: str,
