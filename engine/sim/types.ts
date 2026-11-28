@@ -62,6 +62,13 @@ export interface PrefabDef {
 
 export type Status = "playing" | "won" | "lost";
 
+/** 카메라: 화면 좌상단의 월드 좌표 + 배율 (zoom 2 = 두 배로 크게 보임, 화면에 보이는 월드 크기는 view / zoom) */
+export interface Camera {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
 export interface GameEvent {
   tick: number;
   type: string;
@@ -75,9 +82,9 @@ export interface State {
   tick: number;
   scene: string; // 현재 씬 이름 (scenes 가 없으면 "")
   sceneTick: number; // 현재 씬에 들어온 뒤 지난 틱
-  /** 화면(카메라) 좌상단 월드 좌표. 매 틱 시스템이 끝난 뒤 엔진이 camera.follow 목표로 부드럽게 옮기고, 씬에 들어갈 때와 씬 첫 틱이 끝날 때는 바로 맞춘다 (첫 틱에 게임 규칙이 시작 위치를 옮길 수 있다).
+  /** 화면(카메라) 좌상단 월드 좌표와 배율. 매 틱 시스템이 끝난 뒤 엔진이 camera.follow 목표와 camera.zoom 변수 값으로 부드럽게 옮기고, 씬에 들어갈 때와 씬 첫 틱이 끝날 때는 바로 맞춘다 (첫 틱에 게임 규칙이 시작 위치를 옮길 수 있다).
    *  화면에 보이는 것·화면 밖 판정·포인터 월드 좌표가 모두 이 값을 쓴다 (흔들림만 렌더 전용으로 더한다) */
-  camera: Vec;
+  camera: Camera;
   seed: number;
   rng: number; // RNG 내부 상태 (State에 포함 → 스냅샷만으로 완전 복원)
   nextId: number;
@@ -202,8 +209,9 @@ export interface GameDef {
   hud?: HudItem[];
   /** 캔버스(화면) 크기. 없으면 world 크기. world 보다 작으면 camera 로 스크롤 */
   view?: { width: number; height: number };
-  /** follow 컴포넌트를 가진 엔티티(번호가 가장 작은 것)를 부드럽게 따라감 (state.camera). lookahead: 바라보는 쪽(facing)으로 px 만큼 앞을 보여줌 */
-  camera?: { follow: string; lookahead?: number };
+  /** follow 컴포넌트를 가진 엔티티(번호가 가장 작은 것)를 부드럽게 따라감 (state.camera). lookahead: 바라보는 쪽(facing)으로 px 만큼 앞을 보여줌.
+   *  zoom: 배율을 담은 vars 이름 (값 2 = 두 배로 크게, 게임 시스템이 그 변수를 바꾸면 부드럽게 따라간다. 없으면 1) */
+  camera?: { follow: string; lookahead?: number; zoom?: string };
   sprites?: Record<string, SpriteDef>;
   tilemap?: TilemapDef;
   sounds?: Record<string, SoundDef>;
@@ -313,7 +321,7 @@ export interface Ctx {
   input: ReadonlySet<string>; // 이번 틱에 눌려 있는 액션 이름 (누르고 있으면 매 틱)
   pressed: ReadonlySet<string>; // 이번 틱에 새로 눌린 액션 (지난 틱엔 안 눌림). 누르고 있어도 한 번 (한 칸 이동·메뉴 선택)
   released: ReadonlySet<string>; // 이번 틱에 뗀 액션 (지난 틱엔 눌림)
-  pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 는 화면 좌표, 이번 틱 시작의 state.camera 를 더한다)
+  pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 는 화면 좌표, 이번 틱 시작의 state.camera 로 월드 좌표를 만든다)
   rng: Rng;
   dt: number;
   /** 프리팹 생성. 번호는 바로 정해지고, 테이블에는 이 시스템이 끝난 뒤 들어간다 */

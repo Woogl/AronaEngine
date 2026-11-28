@@ -4,7 +4,7 @@
 //   for (const t of ctx.tables("player")) { const c = core(t); for (let r = 0; r < t.ids.length; r++) c.x[r] += c.vx[r] * ctx.dt; }
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
 import { arr, bool, either, emits, num, oneOf, opt, ref, system, systemDoc, tags } from "./params.ts";
-import { viewSize } from "./camera.ts";
+import { visibleSize } from "./camera.ts";
 import { BUILTIN_COMPONENTS, splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
@@ -82,8 +82,8 @@ export const builtinSystems: SystemRegistry = {
     // 남길 영역 [x0, x1] × [y0, y1]
     let [x0, y0, x1, y1] = [0, 0, ctx.def.world.width, ctx.def.world.height];
     if (p.bounds === "view") {
-      const view = viewSize(ctx.def);
       const cam = ctx.game.camera;
+      const view = visibleSize(ctx.def, cam.zoom);
       [x0, y0, x1, y1] = [cam.x, cam.y, cam.x + view.width, cam.y + view.height];
     }
     for (const t of ctx.tables(p.tag)) {

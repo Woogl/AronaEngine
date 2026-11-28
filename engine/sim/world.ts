@@ -3,7 +3,7 @@ import { componentFields, makeComponent, splitField } from "./components.ts";
 import { cloneState, compact, core, fieldCol, insertRow, numCol, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
 import { withDefaults } from "./params.ts";
 import { DEFAULT_COLLIDER, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
-import { followCamera } from "./camera.ts";
+import { followCamera, screenToWorld } from "./camera.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
 import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vec } from "./types.ts";
@@ -35,7 +35,7 @@ export function createState(def: GameDef, seed: number, saved: Record<string, nu
     tick: 0,
     scene: def.startScene ?? "",
     sceneTick: 0,
-    camera: { x: 0, y: 0 },
+    camera: { x: 0, y: 0, zoom: 1 },
     seed,
     rng: seed | 0,
     nextId: 1,
@@ -222,7 +222,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     input: actions,
     pressed: new Set([...actions].filter((a) => !state.held.includes(a))),
     released: new Set(state.held.filter((a) => !actions.has(a))),
-    pointer: baseDef.pointer && pointer ? { x: pointer.x + state.camera.x, y: pointer.y + state.camera.y } : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라)
+    pointer: baseDef.pointer && pointer ? screenToWorld(state.camera, pointer) : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라)
     rng: createRng(state),
     dt: 1 / def.tickRate,
     spawn: (prefab, o) =>

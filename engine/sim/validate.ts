@@ -297,6 +297,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       }
     }
     if (d.camera) nd(hasComponent(d.camera.follow), `camera.follow: 어떤 프리팹에도 없는 컴포넌트 "${d.camera.follow}"`);
+    if (d.camera?.zoom !== undefined) nd(typeof d.camera.zoom === "string" && d.camera.zoom in d.vars, `camera.zoom: vars 에 없는 변수 "${d.camera.zoom}" (배율 숫자가 아니라 배율을 담은 변수 이름을 적는다)`);
     for (const h of d.hud ?? []) {
       nd([h.text, h.repeat, h.bar].filter((x) => x !== undefined).length === 1, "hud: text·repeat·bar 중 하나만");
       for (const m of (h.text ?? "").matchAll(/\{(\w+)\}/g)) nd(m[1] in d.vars, `hud: 없는 변수 {${m[1]}}`);

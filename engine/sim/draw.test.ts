@@ -38,7 +38,7 @@ test("그리기 목록: 카메라는 월드 층만 옮기고, 끝난 판은 덮�
   const d = def({ view: { width: 50, height: 40 } });
   const s = createState(d, 1);
   s.status = "lost";
-  s.camera = { x: 5, y: 4 };
+  s.camera = { x: 5, y: 4, zoom: 1 };
   const f = buildFrame(d, s);
   const circle = f.cmds.find((c) => c.k === "circle");
   assert.ok(circle && circle.x === 10 - 5 && circle.y === 10 - 4);
@@ -48,7 +48,7 @@ test("그리기 목록: 카메라는 월드 층만 옮기고, 끝난 판은 덮�
 test("그리기 목록: 화면 밖 엔티티는 건너뛰고, 가장자리에 걸친 것은 그린다", () => {
   const d = def({ view: { width: 50, height: 40 } });
   const s = createState(d, 1);
-  const kinds = (x: number, y: number) => ((s.camera = { x, y }), buildFrame(d, s).cmds.map((c) => c.k).filter((k) => k !== "text"));
+  const kinds = (x: number, y: number) => ((s.camera = { x, y, zoom: 1 }), buildFrame(d, s).cmds.map((c) => c.k).filter((k) => k !== "text"));
   // dot: 중심 (10,10) 지름 6, hero: 그림 20x20 (x 40..60, y 25..45)
   assert.deepEqual(kinds(0, 0), ["rect", "sprite", "circle"]);
   assert.deepEqual(kinds(12, 0), ["rect", "sprite", "circle"], "원이 왼쪽 가장자리에 1px 걸침");
@@ -58,12 +58,29 @@ test("그리기 목록: 화면 밖 엔티티는 건너뛰고, 가장자리에 �
   assert.deepEqual(kinds(62, 0), ["rect"], "그림도 화면 밖");
 });
 
+test("그리기 목록: 카메라 배율은 월드 층(타일·엔티티·추가 명령)만 키우고 HUD 는 그대로, 타일은 틈 없이 이어진다", () => {
+  const d = def({ tilemap: { tileSize: 10, legend: { "#": { color: "#333" } }, rows: Array.from({ length: 8 }, () => "#".repeat(10)) } });
+  const s = createState(d, 1);
+  s.camera = { x: 10, y: 5, zoom: 1.5 };
+  const f = buildFrame(d, s, { world: [{ k: "rect", x: 20, y: 15, w: 4, h: 2, color: "#fff" }], measure: (t) => t.length * 5 });
+  const tiles = f.cmds.filter((c) => c.k === "rect" && c.color === "#333");
+  // 타일 x: (10·tx − 10) × 1.5 = 0, 15, 30 … 두 끝을 반올림해 너비가 15 로 이어진다
+  for (const t of tiles) assert.ok(t.k === "rect" && tiles.some((u) => u.k === "rect" && (u.x === t.x + t.w || t.x + t.w >= 100) && u.y === t.y), "오른쪽 이웃이 바로 붙는다");
+  const sp = f.cmds.find((c) => c.k === "sprite");
+  // hero 그림 월드 상자 (40..60, 25..45) → 화면 ((40−10)×1.5, (25−5)×1.5) 크기 30
+  assert.ok(sp && sp.k === "sprite" && sp.x === 45 && sp.y === 30 && sp.w === 30 && sp.h === 30);
+  assert.deepEqual(f.cmds.find((c) => c.k === "circle"), { k: "circle", x: 0, y: 7.5, r: 4.5, color: "#0f0" });
+  assert.deepEqual(f.cmds.find((c) => c.k === "rect" && c.color === "#fff"), { k: "rect", x: 15, y: 15, w: 6, h: 3, color: "#fff" });
+  const tx = f.cmds.find((c) => c.k === "text");
+  assert.ok(tx && tx.k === "text" && tx.x === 90 - 35 && tx.size === 10, "HUD 는 화면 좌표 그대로");
+});
+
 test("벡터 그림: 그릴 상자로 늘린 선·원(고리)으로 펼치고, 좌우 반전·카메라 이동은 선의 두 끝점에 함께", () => {
   const vec = { size: { x: 10, y: 10 }, shapes: [{ line: [0, 0, 10, 0, 10, 10], closed: true, color: "#0ff", width: 2 }, { circle: [5, 5, 2], color: "#f0f", width: 1 }] };
   const d = def({ sprites: { a: vec, b: px("b") } });
   d.prefabs.hero.spriteScale = 2; // 10x10 벡터 → 20x20
   const s = createState(d, 1);
-  s.camera = { x: 5, y: 0 };
+  s.camera = { x: 5, y: 0, zoom: 1 };
   const f = buildFrame(d, s);
   const lines = f.cmds.filter((c) => c.k === "line");
   // hero: 20x20 상자 (x 40..60, y 25..45), facing -1 → 좌우 반전, 카메라 x 5
@@ -72,9 +89,9 @@ test("벡터 그림: 그릴 상자로 늘린 선·원(고리)으로 펼치고, �
   assert.deepEqual(f.cmds.find((c) => c.k === "circle" && c.color === "#f0f"), { k: "circle", x: 50 - 5, y: 35, r: 4, color: "#f0f", ring: 2 });
   assert.ok(!f.cmds.some((c) => c.k === "sprite" && c.sprite === (vec as unknown)));
   // 화면 가장자리: 벡터 그림은 선 굵기만큼 상자(y 25..45) 밖으로 나가므로, 상자가 화면을 막 벗어나도 그린다
-  s.camera = { x: 0, y: 46 };
+  s.camera = { x: 0, y: 46, zoom: 1 };
   assert.equal(buildFrame(d, s).cmds.filter((c) => c.k === "line").length, 3, "오른쪽 변 선(굵기 4)의 둥근 끝이 아직 화면에 걸친다");
-  s.camera = { x: 0, y: 70 };
+  s.camera = { x: 0, y: 70, zoom: 1 };
   assert.equal(buildFrame(d, s).cmds.filter((c) => c.k === "line").length, 0, "충분히 벗어나면 건너뛴다");
 });
 
