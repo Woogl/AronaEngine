@@ -15,7 +15,7 @@
     "pause": {"keys":["Escape","p"],"pad":["Start"]},
     "tap": {"keys":[],"mouse":["left"]}
   },
-  "vars": {"coins":0,"time":90,"best":0,"lives":3,"checkX":0,"checkY":0,"lang":0,"dist":0,"goal":236,"camZoom":1},
+  "vars": {"coins":0,"time":90,"best":0,"lives":3,"checkX":0,"checkY":0,"lang":0,"dist":0,"goal":235,"camZoom":1},
   "save": {"vars":["best"]},
   "locale": {
     "langs": ["ko","en"],

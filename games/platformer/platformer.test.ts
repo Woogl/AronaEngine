@@ -236,12 +236,26 @@ test("6스테이지(사막 질주): 저절로 달리고, 점퍼 봇이 깃발까
   const sc = { ...def, startScene: "level6" };
   const r = runHeadless(sc, systems, { seed: 1, maxTicks: 60 * 90, policy: bots.jumper });
   assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, dist ${r.vars.dist}/${r.vars.goal}`);
-  assert.ok(r.vars.dist >= r.vars.goal - 1, `dist ${r.vars.dist}`);
-  assert.ok(r.vars.coins > 0, "코인을 모은다");
-  // 아무것도 누르지 않아도 앞으로 달려 구덩이·가시에 진다 (멈춰 설 수 없다)
+  assert.equal(r.vars.dist, r.vars.goal, "진행 막대가 끝까지 찬다");
+  assert.ok(r.vars.coins >= 20, `코인 ${r.vars.coins}`);
+  // 아무것도 누르지 않아도 앞으로 달려 첫 구덩이에 빠져 진다 (멈춰 설 수 없다)
   const idle = runHeadless(sc, systems, { seed: 1, maxTicks: 60 * 90, policy: () => [] });
   assert.equal(idle.status, "lost");
-  assert.ok(idle.events.some((e) => e.type === "fell" || e.type === "spiked" || e.type === "hurt"));
+  assert.equal(idle.final.scene, "gameover");
+  assert.ok(idle.events.some((e) => e.type === "fell"));
+});
+
+test("6스테이지: 첫 구덩이만 넘고 더 뛰지 않으면 가시덤불에 찔린다", () => {
+  let landed = false;
+  const r = runHeadless({ ...def, startScene: "level6" }, systems, {
+    seed: 1,
+    maxTicks: 60 * 10,
+    policy: (s, d) => {
+      if (s.events.some((e) => e.type === "land")) landed = true;
+      return landed ? [] : bots.jumper(s, d);
+    },
+  });
+  assert.ok(r.events.some((e) => e.type === "spiked"), `이벤트 ${[...new Set(r.events.map((e) => e.type))].join(",")}`);
 });
 
 test("6스테이지 카메라 줌: 땅에서는 가깝게, 뛰어오르면 넓게 본다", () => {
