@@ -1,5 +1,5 @@
-// 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). Canvas2D·WebGPU 렌더러가 같은 목록을 그린다.
-// 렌더러를 바꿔도 화면이 같게, 그리고 나중에 3D 백엔드가 같은 계약을 쓰게 하는 경계다. DOM 을 모른다.
+// 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그리고, 나중에 3D 백엔드도 같은 계약을 쓴다.
+// DOM 을 모른다 (시뮬레이션과 같은 sim 층).
 import { has } from "./components.ts";
 import { entities } from "./ecs.ts";
 import { sceneDef } from "./world.ts";

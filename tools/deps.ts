@@ -15,7 +15,7 @@ export const ENGINE: Record<string, Layer> = {
   "tilemap.ts": "sim", "rng.ts": "sim", "world.ts": "sim", "systems.ts": "sim", "music.ts": "sim",
   "validate.ts": "sim", "headless.ts": "sim", "schema.ts": "sim", "thumbnail.ts": "sim", "draw.ts": "sim",
   "contract.ts": "test",
-  "browser.ts": "browser", "render-canvas.ts": "browser", "render-webgpu.ts": "browser", "renderer.ts": "browser", "audio.ts": "browser", "fx.ts": "browser",
+  "browser.ts": "browser", "text-layer.ts": "browser", "render-webgpu.ts": "browser", "renderer.ts": "browser", "audio.ts": "browser", "fx.ts": "browser",
   "input.ts": "browser", "touch.ts": "browser",
 };
 /** 게임 폴더(main.ts 제외)가 import 할 수 있는 엔진 모듈 */

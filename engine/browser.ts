@@ -57,13 +57,24 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   canvas.tabIndex = 0;
   document.body.append(canvas);
   canvas.focus();
-  // 렌더러는 비동기로 고른다 (WebGPU → 안 되면 Canvas2D). 고르기 전에는 시뮬레이션만 돈다
+  // 렌더러(WebGPU)는 비동기로 만든다. 만들기 전에는 시뮬레이션만 돈다. 이 브라우저가 WebGPU 를 못 쓰면 안내를 띄운다
   let renderer: Renderer | undefined;
+  let rendererState: "pending" | "webgpu" | "unsupported" = "pending";
   void createRenderer(canvas, def).then((r) => {
-    renderer = r;
-    draw();
+    if (r.renderer) {
+      renderer = r.renderer;
+      rendererState = "webgpu";
+      draw();
+      return;
+    }
+    rendererState = "unsupported";
+    console.error(r.reason);
+    const note = document.createElement("p");
+    note.id = "ruon-unsupported";
+    note.style.cssText = "color:#e2e8f0;font:16px/1.6 system-ui,sans-serif;text-align:center;max-width:420px;padding:24px";
+    note.textContent = "이 브라우저는 WebGPU 를 지원하지 않아 게임을 표시할 수 없습니다. 최신 Chrome·Edge·Safari 로 열어 주세요.";
+    canvas.replaceWith(note);
   });
-
   const urlSeed = Number(new URLSearchParams(location.search).get("seed"));
   let seed = opts.seed ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
   const save = createSave(def);
@@ -113,7 +124,12 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   const draw = () => {
     audio.setMusic(sceneDef(def, state.scene).bgm);
-    if (renderer) renderer.draw(buildFrame(def, state, { cam: camPos, shake: fx.shakeOffset(), world: fx.cmds(), measure: renderer.measure }));
+    if (!renderer) return;
+    try {
+      renderer.draw(buildFrame(def, state, { cam: camPos, shake: fx.shakeOffset(), world: fx.cmds(), measure: renderer.measure }));
+    } catch (e) {
+      console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게
+    }
   };
   const dtMs = 1000 / def.tickRate;
   let acc = 0;
@@ -143,8 +159,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       return id === undefined ? d : d.entities.find((e) => e.id === id);
     },
     hash: () => hashState(state),
-    /** 지금 쓰는 렌더러: "webgpu" | "canvas2d" | "pending"(고르는 중) */
-    renderer: () => renderer?.kind ?? "pending",
+    /** 렌더러 상태: "webgpu" | "pending"(만드는 중) | "unsupported"(이 브라우저에 WebGPU 없음) */
+    renderer: () => rendererState,
     pause: () => void (paused = true),
     resume: () => void (paused = false),
     reset: (s?: number) => reset(s),

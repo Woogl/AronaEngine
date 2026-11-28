@@ -57,15 +57,3 @@ jobs:
           path: |
             dist/*-smoke.png
             dist/thumbs/*.png
-  gpu-probe: # (임시) CI 브라우저에서 WebGPU 가 되는지 탐색
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: node tools/gpu-probe.mjs

@@ -5,12 +5,15 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"); // 처음 한 번: npx playwright install chromium
 import { resolve } from "node:path";
 const game = process.argv[2] ?? "dodge";
-// --renderer canvas|webgpu 로 강제 (기본: 엔진이 고름 = WebGPU 가 되면 WebGPU). WebGPU 를 쓸 수 있게 플래그를 켠다
-const renderer = process.argv.includes("--renderer") ? process.argv[process.argv.indexOf("--renderer") + 1] : "";
-const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"] });
+// 렌더러는 WebGPU 하나다. CI(리눅스)는 Playwright Chromium 의 소프트웨어 WebGPU(SwiftShader), Windows 는 설치된 Edge 로 돈다
+// (Playwright 기본 headless 브라우저는 Windows 에서 WebGPU 장치를 만들지 못한다). RUON_BROWSER=chrome 등으로 바꿀 수 있다
+const channel = process.env.RUON_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
+const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"], ...(channel ? { channel } : {}) });
 const page = await browser.newPage({ viewport: { width: 520, height: 680 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
+// 렌더러 오류(WebGPU 검증 오류 등)는 pageerror 가 아니라 콘솔에만 나온다
+page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 // 가짜 게임패드: window.__pad 에 누를 버튼 인덱스를 넣으면 navigator.getGamepads 가 돌려준다
 await page.addInitScript(() => {
   window.__pad = [];
@@ -21,7 +24,7 @@ await page.addInitScript(() => {
     },
   ];
 });
-await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42" + (renderer ? `&renderer=${renderer}` : ""));
+await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42");
 await page.waitForFunction(() => window.__engine && window.__engine.renderer() !== "pending");
 const wait = (ms) => page.waitForTimeout(ms);
 const player = () => page.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
@@ -70,9 +73,10 @@ const r = await page.evaluate(() => {
   return { renderer: e.renderer(), tick: s.tick, scene: s.scene, status: s.status, vars: kept, entities: e.dump().entities.length, particles: e.particles(), hash: e.hash() };
 });
 await page.waitForTimeout(100); // 마지막 프레임이 화면에 올라가게
-await page.screenshot({ path: `dist/${game}-smoke${renderer ? "-" + renderer : ""}.png` });
+await page.screenshot({ path: `dist/${game}-smoke.png` });
 console.log(JSON.stringify({ ...r, checks, errors }));
 await browser.close();
+if (r.renderer !== "webgpu") errors.push(`렌더러가 ${r.renderer} 다 (이 브라우저에서 WebGPU 를 쓸 수 없다)`);
 const failed = Object.entries(checks).filter(([, v]) => v === false);
 if (errors.length || failed.length) {
   console.error("스모크 실패:", failed.map(([k]) => k).join(", "), errors.join("\n"));

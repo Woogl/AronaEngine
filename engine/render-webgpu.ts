@@ -1,7 +1,7 @@
-// WebGPU 렌더러: 그리기 목록(draw.ts)을 인스턴스 사각형 하나의 드로 콜로 그린다. 스프라이트는 아틀라스 텍스처 한 장.
+// WebGPU 렌더러 (유일한 렌더러): 그리기 목록(draw.ts)을 인스턴스 사각형으로 그린다. 스프라이트는 아틀라스 텍스처 한 장.
 // 글자(HUD)는 2D 캔버스에 그려 텍스처로 올리고, 명령 순서 그대로 화면 크기 사각형으로 겹친다 (뒤 명령이 글자를 덮을 수 있게).
-// 초기화에 실패하면 null 을 돌려 Canvas2D 로 폴백한다 (renderer.ts).
-import { drawCmd } from "./render-canvas.ts";
+// WebGPU 를 쓸 수 없으면 null (renderer.ts → 미지원 안내).
+import { drawText, measurer } from "./text-layer.ts";
 import type { DrawCmd, Frame } from "./draw.ts";
 import type { SpriteDef } from "./types.ts";
 
@@ -58,7 +58,7 @@ const TEX = { COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
 
 const FLOATS = 17; // 인스턴스 하나: rect 4 + uv 4 + color 4 + color2 4 + mode 1
 
-/** CSS 색 → [r, g, b, a] (0..1). 16진수와 rgba(r, g, b, a) 는 직접, 그 밖은 2D 캔버스로 정규화 (Canvas2D 와 같은 해석) */
+/** CSS 색 → [r, g, b, a] (0..1). 16진수와 rgba(r, g, b, a) 는 직접, 그 밖은 2D 캔버스로 정규화  */
 const colorCache = new Map<string, [number, number, number, number]>();
 let probe: CanvasRenderingContext2D | null = null;
 export function parseColor(css: string): [number, number, number, number] {
@@ -122,7 +122,7 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
   if (!adapter) return null;
   const device = await adapter.requestDevice();
   const format = gpu.getPreferredCanvasFormat();
-  // 실패할 수 있는 준비(셰이더·파이프라인)를 캔버스를 잡기 전에 끝낸다: 실패하면 같은 캔버스로 Canvas2D 폴백이 가능하다
+  // 실패할 수 있는 준비(셰이더·파이프라인)를 캔버스를 잡기 전에 끝낸다
   device.pushErrorScope("validation");
   const module = device.createShaderModule({ code: SHADER });
   const attrs: GPUVertexAttribute[] = [0, 1, 2, 3].map((l) => ({ shaderLocation: l, offset: l * 16, format: "float32x4" as GPUVertexFormat }));
@@ -165,12 +165,13 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
   };
   upload();
 
+  const size = new Float32Array(4); // 화면 크기 (바뀔 때만 GPU 에 쓴다)
   let instances = new Float32Array(FLOATS * 1024);
   let vbuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
 
   // 글자 겹: 글자 묶음마다 화면 크기 2D 캔버스 하나 → 텍스처 하나 (보통 1~2개)
   const W = canvas.width, H = canvas.height;
-  const layers: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; texture: GPUTexture; bind: GPUBindGroup }[] = [];
+  const layers: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; texture: GPUTexture; bind: GPUBindGroup; key: string }[] = [];
   const textLayer = (i: number) => {
     while (layers.length <= i) {
       const c = document.createElement("canvas");
@@ -185,11 +186,12 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
         layout: pipeline.getBindGroupLayout(0),
         entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }],
       });
-      layers.push({ canvas: c, g: c.getContext("2d")!, texture, bind: tb });
+      layers.push({ canvas: c, g: c.getContext("2d")!, texture, bind: tb, key: "" });
     }
     return layers[i];
   };
   const measureCtx = textLayer(0).g;
+  const measureText = measurer(measureCtx);
 
   const put = (n: number, rect: number[], uv: number[], c1: number[], c2: number[], mode: number) => {
     if ((n + 1) * FLOATS > instances.length) {
@@ -209,11 +211,9 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
 
   return {
     kind: "webgpu" as const,
-    measure: (t: string, size: number) => {
-      measureCtx.font = `bold ${size}px system-ui, sans-serif`;
-      return measureCtx.measureText(t).width;
-    },
+    measure: measureText,
     draw(frame: Frame) {
+      if (lost) return;
       // 새 스프라이트(다른 씬 정의 등)가 나오면 아틀라스를 다시 만든다
       const missing = new Set<SpriteDef>();
       for (const c of frame.cmds) if (c.k === "sprite" && !atlas.rects.has(c.sprite)) missing.add(c.sprite);
@@ -232,22 +232,39 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
       const none = [0, 0, 0, 0];
       let layerIndex = 0;
       let group: DrawCmd[] = [];
+      // 글자 묶음이 차지하는 대략의 영역. 뒤 명령이 이 영역과 겹칠 때만 묶음을 닫는다 (HUD 아이콘 옆 글자는 한 겹으로)
+      let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
       const flushText = () => {
         if (!group.length) return;
         const L = textLayer(layerIndex++);
-        L.g.clearRect(0, 0, W, H);
-        for (const c of group) drawCmd(L.g, c);
-        device.queue.copyExternalImageToTexture({ source: L.canvas }, { texture: L.texture, premultipliedAlpha: false }, [W, H]);
+        const key = JSON.stringify(group);
+        if (L.key !== key) {
+          // 바뀐 글자만 다시 그려 올린다 (보통 HUD 는 점수가 바뀔 때만)
+          L.g.clearRect(0, 0, W, H);
+          for (const c of group) if (c.k === "text") drawText(L.g, c);
+          device.queue.copyExternalImageToTexture({ source: L.canvas }, { texture: L.texture, premultipliedAlpha: false }, [W, H]);
+          L.key = key;
+        }
         mark(L.bind);
         put(n++, [0, 0, frame.width, frame.height], [0, 0, 1, 1], none, none, 1);
         group = [];
+        gx0 = gy0 = Infinity;
+        gx1 = gy1 = -Infinity;
       };
+      const overlapsText = (x: number, y: number, w: number, h: number) => group.length > 0 && x < gx1 && x + w > gx0 && y < gy1 && y + h > gy0;
       for (const c of frame.cmds) {
         if (c.k === "text") {
+          const w = measureText(c.text, c.size);
+          const x0 = c.align === "center" ? c.x - w / 2 : c.x;
+          gx0 = Math.min(gx0, x0 - 2);
+          gx1 = Math.max(gx1, x0 + w + c.size / 10 + 2);
+          gy0 = Math.min(gy0, c.y - c.size * 1.2);
+          gy1 = Math.max(gy1, c.y + c.size * 0.4 + c.size / 10);
           group.push(c);
           continue;
         }
-        flushText();
+        const r = c.k === "circle" ? [c.x - c.r, c.y - c.r, c.r * 2, c.r * 2] : [c.x, c.y, c.w, c.h];
+        if (overlapsText(r[0], r[1], r[2], r[3])) flushText();
         if (c.k === "rect") {
           const col = parseColor(c.color);
           const a = [col[0], col[1], col[2], col[3] * (c.alpha ?? 1)];
@@ -276,7 +293,11 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
         vbuf.destroy();
         vbuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
       }
-      device.queue.writeBuffer(uniform, 0, new Float32Array([frame.width, frame.height, 0, 0]));
+      if (frame.width !== size[0] || frame.height !== size[1]) {
+        size[0] = frame.width;
+        size[1] = frame.height;
+        device.queue.writeBuffer(uniform, 0, size);
+      }
       if (n) device.queue.writeBuffer(vbuf, 0, instances, 0, n * FLOATS);
       const enc = device.createCommandEncoder();
       const pass = enc.beginRenderPass({

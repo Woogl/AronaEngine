@@ -22,7 +22,9 @@ type EngineWindow = Window & { __engine?: EngineApi };
 const games = process.argv[2] ? [process.argv[2]] : readdirSync("games").filter((g) => existsSync(`games/${g}/game.json`));
 if (!process.argv[2]) rmSync("dist/thumbs", { recursive: true, force: true }); // 지운/이름 바꾼 게임의 옛 썸네일 제거
 mkdirSync("dist/thumbs", { recursive: true });
-const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"] });
+// 렌더러는 WebGPU 하나: Windows 는 설치된 Edge, 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU (browser-smoke.mjs 와 같음)
+const channel = process.env.RUON_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
+const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"], ...(channel ? { channel } : {}) });
 let failed = false;
 for (const id of games) {
   const out = `dist/thumbs/${id}.png`;
@@ -50,6 +52,8 @@ for (const id of games) {
   }, plan);
   await page.waitForTimeout(100); // 마지막 프레임이 화면에 올라가게
   await page.locator("canvas").screenshot({ path: out });
+  const kind = await page.evaluate(() => (window as EngineWindow).__engine!.renderer());
+  if (kind !== "webgpu") errors.push(`렌더러 ${kind} (WebGPU 를 쓸 수 없다)`);
   await page.close();
   const ok = hash === plan.hash && errors.length === 0;
   failed ||= !ok;
