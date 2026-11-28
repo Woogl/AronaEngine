@@ -3,7 +3,7 @@
 import { viewSize } from "./camera.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
 import { renderText } from "./locale.ts";
-import { cosSin } from "./math.ts";
+import { pictureCmds, spriteSize, type Look } from "./picture.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { sceneDef } from "./world.ts";
 import type { AnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
@@ -16,6 +16,8 @@ export type DrawCmd =
   | { k: "rect"; x: number; y: number; w: number; h: number; color: string; alpha?: number; angle?: number; blend?: Blend }
   | { k: "circle"; x: number; y: number; r: number; color: string; ring?: number; alpha?: number; blend?: Blend } // ring: 고리 굵기 (없으면 채움)
   | { k: "line"; x: number; y: number; x2: number; y2: number; width: number; color: string; alpha?: number; blend?: Blend }
+  /** 채운 삼각형 (다각형 조각). color2 가 있으면 꼭짓점마다 color→color2 사이 t(0..1) 의 색. edges: 다각형의 바깥 변인 변 (비트 1 = 첫→둘째, 2 = 둘째→셋째, 4 = 셋째→첫), 바깥 변만 가장자리를 부드럽게 (안쪽 변은 이웃 조각과 틈·겹침 없이) */
+  | { k: "tri"; x: number; y: number; x2: number; y2: number; x3: number; y3: number; color: string; color2?: string; t?: [number, number, number]; edges: number; alpha?: number; blend?: Blend }
   | { k: "sprite"; sprite: PixelSpriteDef | ImageSpriteDef; x: number; y: number; w: number; h: number; flip?: boolean; alpha?: number; angle?: number; blend?: Blend }
   /** 후처리 파문 (그리지 않고 post 가 화면을 일그러뜨린다). r: 지금 반지름 px, strength: 세기 px */
   | { k: "ripple"; x: number; y: number; r: number; strength: number }
@@ -53,56 +55,6 @@ export function animFrame(an: AnimDef, ms: number): number {
     t -= d[i];
   }
   return n - 1;
-}
-
-/** 그림의 원본 크기 (px): 픽셀아트는 격자, 벡터는 size, PNG 조각은 frame */
-export function spriteSize(sp: SpriteDef): Vec {
-  if ("image" in sp) return { x: sp.frame[2], y: sp.frame[3] };
-  return "shapes" in sp ? sp.size : { x: sp.pixels[0].length, y: sp.pixels.length };
-}
-
-/** 엔티티의 look 을 그리기에 쓰는 꼴로: (px, py) 를 중심으로 angle 도 돌리고 alpha 로 비친다 */
-export interface Look {
-  alpha: number;
-  blend?: Blend;
-  angle: number;
-  px: number;
-  py: number;
-}
-
-/** 점 (x, y) 를 look 의 중심 둘레로 돌린 자리 */
-function turned(look: Look, cs: [number, number], x: number, y: number): [number, number] {
-  const dx = x - look.px, dy = y - look.py;
-  return [look.px + dx * cs[0] - dy * cs[1], look.py + dx * cs[1] + dy * cs[0]];
-}
-
-/** 그림을 (x,y,w,h) 상자에 그리는 명령. 픽셀아트·PNG 조각은 sprite 하나, 벡터는 선·원으로 펼친다 (flip: 좌우 반전, look: 돌리기·투명도, 반전한 뒤 돌린다) */
-export function pictureCmds(out: DrawCmd[], sp: SpriteDef, x: number, y: number, w: number, h: number, flip = false, look?: Look) {
-  const fade = { ...(look && look.alpha !== 1 ? { alpha: look.alpha } : {}), ...(look?.blend ? { blend: look.blend } : {}) };
-  const cs = look && look.angle !== 0 ? cosSin(look.angle) : undefined;
-  const at = (px: number, py: number): [number, number] => (look && cs ? turned(look, cs, px, py) : [px, py]);
-  if (!("shapes" in sp)) {
-    if (!look || !cs) return void out.push({ k: "sprite", sprite: sp, x, y, w, h, flip, ...fade });
-    const [mx, my] = at(x + w / 2, y + h / 2); // 상자 가운데를 옮기고, 상자는 그 자리에서 돈다
-    return void out.push({ k: "sprite", sprite: sp, x: mx - w / 2, y: my - h / 2, w, h, flip, ...fade, angle: look.angle });
-  }
-  const sx = w / sp.size.x, sy = h / sp.size.y, sw = (sx + sy) / 2;
-  const px = (v: number) => x + (flip ? sp.size.x - v : v) * sx;
-  for (const s of sp.shapes) {
-    if (s.circle) {
-      const [cx, cy, r] = s.circle;
-      const [ax, ay] = at(px(cx), y + cy * sy);
-      out.push({ k: "circle", x: ax, y: ay, r: r * sw, color: s.color, ...(s.width ? { ring: s.width * sw } : {}), ...fade });
-      continue;
-    }
-    const p = s.line ?? [];
-    const n = p.length / 2;
-    for (let i = 0; i < (s.closed ? n : n - 1); i++) {
-      const j = (i + 1) % n;
-      const [ax, ay] = at(px(p[i * 2]), y + p[i * 2 + 1] * sy), [bx, by] = at(px(p[j * 2]), y + p[j * 2 + 1] * sy);
-      out.push({ k: "line", x: ax, y: ay, x2: bx, y2: by, width: (s.width ?? 1) * sw, color: s.color, ...fade });
-    }
-  }
 }
 
 /** 0..1 결정론적 해시 (별 위치 등) */
@@ -351,6 +303,8 @@ function toScreen(c: DrawCmd, cx: number, cy: number, zoom: number): DrawCmd {
   switch (c.k) {
     case "line":
       return { ...c, x, y, x2: (c.x2 - cx) * zoom, y2: (c.y2 - cy) * zoom, width: c.width * zoom };
+    case "tri":
+      return { ...c, x, y, x2: (c.x2 - cx) * zoom, y2: (c.y2 - cy) * zoom, x3: (c.x3 - cx) * zoom, y3: (c.y3 - cy) * zoom };
     case "circle":
       return { ...c, x, y, r: c.r * zoom, ...(c.ring ? { ring: c.ring * zoom } : {}) };
     case "ripple":
