@@ -88,9 +88,7 @@
     {"use":"collide","with":{"a":"player","b":"heart","event":"heal"}},
     {"use":"rules","with":{"hitLives":1,"blinkTicks":90,"gemScore":10,"heartLives":1}},
     {"use":"countdown","with":{"tag":"player","field":"blink.ticks"}},
-    {"use":"survival","with":{"every":30,"points":1}},
-    {"use":"loseWhen","with":{"var":"lives","lte":0}},
-    {"use":"winWhen","with":{"var":"score","gte":500}}
+    {"use":"survival","with":{"every":30,"points":1,"winScore":500}}
   ],
   "particles": {
     "explosion": {"count":30,"speed":[60,260],"life":0.7,"size":4,"colors":["#f77f00","#ef476f","#ffd166","#ffffff"]},

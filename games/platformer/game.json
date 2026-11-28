@@ -179,9 +179,7 @@
     {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {"use":"countdown","with":{"tag":"squash","field":"life.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"respawn"}},
-    {"use":"loseWhen","with":{"var":"lives","lte":0,"unlessTag":"ghost"}},
-    {"use":"stage","with":{"timeEvery":60,"timeStep":1}},
-    {"use":"loseWhen","with":{"var":"time","lte":0}}
+    {"use":"stage","with":{"ghost":"ghost","timeEvery":60,"timeStep":1}}
   ],
   "hud": [
     {"text":"","icon":"heart","repeat":"lives","x":12,"y":28,"size":18},
