@@ -92,6 +92,7 @@ function buildPalette(frames: Rgba[]): { palette: Uint8Array; lut: Uint8Array } 
     }
     lut[k] = best;
   }
+  used.forEach((k, i) => (lut[k] = i)); // 팔레트에 든 칸은 자기 색 (칸 중심 기준 최근접이 옆 칸으로 밀리지 않게)
   return { palette, lut };
 }
 
