@@ -16,7 +16,7 @@ npm run layout             # games/<id>/ 폴더 구조 검사
 npm run docs:size          # 에이전트 문서 크기 예산·AGENTS.md 길이 상한·목차 링크 검사
 npm run lint               # any·억제 주석·테스트 건너뛰기 금지
 npm run baseline -- --base origin/main            # baseline.json 기존 값 변경 확인 (CI 는 PR 마다)
-npm run naming             # 코드 이름 규칙 (타입 PascalCase, 함수·변수 camelCase, 파일 케밥)
+npm run naming             # 코드 이름 규칙
 npm run deps               # 의존 방향 (sim 은 browser 를 모름, 게임은 엔진 공개 API 만)
 npm run map                # 코드 지도: 파일마다 하는 일 한 줄 (--check: 첫 줄 주석 검사, 큰 파일 경고)
 npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사만: npm run format:check)
@@ -33,7 +33,6 @@ npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사�
 - 테스트 기준치(한계값 등)는 `baseline.json` 에 두고 테스트는 `baseline(id)`(`contract.ts`)로 읽는다.
 - 기존 값을 바꾸거나 지우면 CI 가 PR 의 `baseline-change` 라벨을 요구한다 (새 게임 값 추가는 그냥 통과). **라벨은 사람만 붙인다** (AI 는 붙이지도 떼지도 않는다).
 - 검증을 정하는 코드(ci.yml·`engine/test/contract.ts`·`tools/lint.ts`·`tools/deps.ts`·`tools/baseline.ts`·package.json scripts)는 라벨 없이 고칠 수 있다. 대신 독립 리뷰가 그 변경이 검사를 약화하지 않는지 따로 확인하고 결과를 적는다 ([merge.md](merge.md)). 테스트 파일의 단언 변경도 같다.
-- 억제 주석(`@ts-…`, `eslint-disable`, `biome-ignore` 등)과 테스트 건너뛰기(`test.skip/only/todo`, `{ skip }`, `t.skip()`)는 `npm run lint` 가 막는다. 실패하면 코드를 고친다.
 
 ## 버그 재현
 브라우저 콘솔에서 `copy(JSON.stringify(__engine.exportReplay()))` → 파일 저장 → `npm run sim -- <game> --replay file.json`.
