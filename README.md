@@ -18,11 +18,11 @@ npm run dev                        # 개발 서버 (자동 새로고침), 모바
 ```
 engine/            폴더가 곧 의존 층 (tools/deps.ts 가 검사)
   sim/             결정론 시뮬레이션 (DOM·난수·시계 모름): types · world(step·hash) · ecs(아키타입+SoA, 덤프) · components ·
-                   params(시스템 파라미터 DSL) · systems(빌트인 시스템: 모든 게임이 쓰는 장치) · spatial(공간 해시) · prefabs · tilemap · rng ·
+                   params(시스템 파라미터 DSL) · systems(빌트인 시스템: 어느 장르든 쓰는 장치) · spatial(공간 해시) · prefabs · tilemap · rng ·
                    validate · headless(봇·리플레이) · schema · music · thumbnail · draw(그리기 목록) + 테스트
   browser/         브라우저 전용: browser(루프·__engine) · renderer·render-webgpu·text-layer(WebGPU) · audio · fx · input · touch · inspector
   test/            contract(모든 게임 공통 계약 테스트)
-modules/           기능 모듈 (두 게임 이상이 쓰는 기능 하나씩, 게임이 import 해서 켠다): control-velocity · follow-pointer · platformer-control · patrol · stomp · spawner
+modules/           기능 모듈 (게임 행동 하나씩: 점프 조작·순찰·밟기·스폰 등, 게임이 import 해서 켠다): control-velocity · follow-pointer · platformer-control · patrol · stomp · spawner
 games/dodge/       탑다운 회피 (랜덤 스폰, 마우스 조종, 최고점 저장, 게임 전용 시스템 예시)
 games/platformer/  플랫포머 (타이틀+2스테이지 씬, 애니메이션, 파티클, 배경음악, 타일맵, 카메라. 규칙은 systems.ts)
 games/barrage/     탄막 슈팅 (보스 탄막 패턴 4개, 화면에 탄 1,500발 넘게, 패턴·규칙은 systems.ts)
