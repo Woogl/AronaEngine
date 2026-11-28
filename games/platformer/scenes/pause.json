@@ -1,10 +1,15 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "world": {"width":480,"height":320,"background":"#0f172a"},
-  "initial": [{"prefab":"dim","pos":{"x":240,"y":160}}],
-  "systems": [{"use":"scenePop","with":{"action":"pause"}}],
-  "hud": [
-    {"text":"{@paused}","x":240,"y":150,"align":"center","size":40,"color":"#ffd166"},
-    {"text":"{@resume}","x":240,"y":190,"align":"center","size":16}
-  ]
+  "initial": [
+    {"prefab":"dim","pos":{"x":240,"y":160}},
+    {"prefab":"button_resume","pos":{"x":155,"y":200}},
+    {"prefab":"button_quit","pos":{"x":325,"y":200}}
+  ],
+  "systems": [
+    {"use":"scenePop","with":{"action":"pause"}},
+    {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap"}},
+    {"use":"pauseMenu","with":{"select":"select","resume":"menu_resume","quit":"menu_quit","scene":"title"}}
+  ],
+  "hud": [{"text":"{@paused}","x":240,"y":140,"align":"center","size":40,"color":"#ffd166"}]
 }

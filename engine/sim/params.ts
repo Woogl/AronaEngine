@@ -3,7 +3,7 @@
 //   2) game.json 검증 (validateDef 가 systems[].with 를 실행 전에 검사, 이름 참조도 확인)
 //   3) 문서 (schema/systems.md 한 줄 요약, JSON Schema 자동완성)
 // 예: system({ tag: ref("tag"), speed: num(), margin: opt(num(), 32) }, "설명", (ctx, p) => { p.margin ... })
-import type { ComponentDecl, Ctx } from "./types.ts";
+import type { ComponentDecl, Ctx, GameDef } from "./types.ts";
 
 type Json = Record<string, unknown>;
 
@@ -190,6 +190,8 @@ export interface SystemDef<T> {
   readonly pointer?: boolean;
   /** 이 시스템만 쓰는 내부 상태 컴포넌트. 조립(withSystemComponents)이 이 시스템을 쓰는 게임의 components 에 넣는다 */
   readonly components?: Record<string, ComponentDecl>;
+  /** 파라미터 하나하나의 타입으로는 못 잡는 조건 (파라미터끼리·game.json 과의 관계). game.json 의 with 를 그대로 받아 문제를 글로 돌려주면 검증 오류가 된다 */
+  readonly check?: (p: Record<string, unknown>, def: GameDef) => string | undefined;
   /** 기본값을 채운 파라미터를 받는다 */
   run(ctx: Ctx, p: T): void;
 }
@@ -198,6 +200,7 @@ export interface SystemDef<T> {
 export interface SystemOptions {
   pointer?: boolean;
   components?: Record<string, ComponentDecl>;
+  check?: (p: Record<string, unknown>, def: GameDef) => string | undefined;
 }
 
 /** 시스템 하나를 정의한다. 파라미터 타입·검증·문서가 shape 하나에서 나온다. */

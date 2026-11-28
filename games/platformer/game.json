@@ -7,11 +7,13 @@
   "world": {"width":1920,"height":320,"background":"#a9e4ff"},
   "view": {"width":480,"height":320},
   "camera": {"follow":"cam","lookahead":48},
+  "pointer": true,
   "actions": {
     "left": {"keys":["ArrowLeft","a"]},
     "right": {"keys":["ArrowRight","d"]},
     "jump": {"keys":["ArrowUp","w"," ","z","Enter"],"pad":["A","B"]},
-    "pause": {"keys":["Escape","p"],"pad":["Start"]}
+    "pause": {"keys":["Escape","p"],"pad":["Start"]},
+    "tap": {"keys":[],"mouse":["left"]}
   },
   "vars": {"coins":0,"time":90,"best":0,"lives":3,"checkX":0,"checkY":0,"lang":0},
   "save": {"vars":["best"]},
@@ -22,7 +24,8 @@
       "tagline": ["슬라임을 밟고 깃발까지 달려라!","Stomp the slimes and run to the flag!"],
       "pressStart": ["Space · A · JUMP 버튼으로 시작","Press Space · A · JUMP to start"],
       "paused": ["일시정지","PAUSED"],
-      "resume": ["Esc · START 로 계속","Esc · START to resume"],
+      "resume": ["계속","Resume"],
+      "quit": ["타이틀로","Title"],
       "toTitle": ["점프 버튼으로 타이틀로","Press jump for the title screen"]
     }
   },
@@ -139,7 +142,9 @@
     "checkpoint": {},
     "squash": {},
     "platform": {},
-    "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0}
+    "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0},
+    "menu_resume": {},
+    "menu_quit": {}
   },
   "initial": [],
   "tilemap": {

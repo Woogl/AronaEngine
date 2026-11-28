@@ -221,6 +221,18 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       }
     }
   }
+  /** 글(HUD text·label.text)의 {변수}·{@문자열 키} 가 있는 이름인지 */
+  const textRefs = (ok: (cond: unknown, msg: string) => void, where: string, text: string, vars: GameDef["vars"]) => {
+    for (const m of text.matchAll(VAR_REF)) ok(m[1] in vars, `${where}: 없는 변수 {${m[1]}}`);
+    for (const m of text.matchAll(STRING_REF)) ok(strings.has(m[1]), `${where}: locale.strings 에 없는 문자열 {@${m[1]}}`);
+    ok(text.replace(STRING_REF, "").indexOf("{@") < 0, `${where}: 잘못 쓴 문자열 참조 "${text}" ({@키} 꼴로)`);
+  };
+  for (const name of prefabs) {
+    const label = extendsChain(def, name).cycle ? undefined : resolvePrefab(def, name)?.components?.label;
+    if (!label) continue;
+    if (typeof label.text === "string") textRefs(need, `prefabs.${name}.components.label.text`, label.text, def.vars);
+    need(label.align === undefined || ["center", "left", "right"].includes(String(label.align)), `prefabs.${name}.components.label.align: center·left·right 중 하나 ("${label.align}")`);
+  }
   // 저장
   for (const v of def.save?.vars ?? []) need(v in def.vars, `save.vars: vars 에 없는 변수 "${v}"`);
   // 씬
@@ -282,6 +294,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         nd(have && JSON.stringify(have) === JSON.stringify(decl.fields), `systems[${n}]: ${s.use} 의 전용 컴포넌트 components.${c} 가 없거나 다르다 (빌트인·모듈 시스템의 전용 컴포넌트는 npm run assemble 이 넣는다. 손으로 만든 정의는 withSystemComponents)`);
       }
       if (sys.pointer) nd(def.pointer, `systems[${n}]: ${s.use} 는 game.json 에 "pointer": true 필요`);
+      const problem = r.errors.length ? undefined : sys.check?.(s.with ?? {}, def);
+      nd(!problem, `systems[${n}]: ${s.use} 의 ${problem}`);
     });
     // 이 씬에서 생길 수 있는 프리팹 중 자식이 있으면 이 씬의 systems 에 followParent 가 있어야 한다
     const withKids = [...scenePrefabs].filter((n) => childrenOf(n).length);
@@ -340,9 +354,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if (d.camera?.zoom !== undefined) nd(typeof d.camera.zoom === "string" && d.camera.zoom in d.vars, `camera.zoom: vars 에 없는 변수 "${d.camera.zoom}" (배율 숫자가 아니라 배율을 담은 변수 이름을 적는다)`);
     for (const h of d.hud ?? []) {
       nd([h.text, h.repeat, h.bar].filter((x) => x !== undefined).length === 1, "hud: text·repeat·bar 중 하나만");
-      for (const m of (h.text ?? "").matchAll(VAR_REF)) nd(m[1] in d.vars, `hud: 없는 변수 {${m[1]}}`);
-      for (const m of (h.text ?? "").matchAll(STRING_REF)) nd(strings.has(m[1]), `hud: locale.strings 에 없는 문자열 {@${m[1]}}`);
-      nd((h.text ?? "").replace(STRING_REF, "").indexOf("{@") < 0, `hud: 잘못 쓴 문자열 참조 "${h.text}" ({@키} 꼴로)`);
+      textRefs(nd, "hud", h.text ?? "", d.vars);
       if (h.bar) {
         for (const k of [h.bar.value, h.bar.max]) nd(k in d.vars, `hud: bar 에 없는 변수 "${k}"`);
         nd(h.bar.w > 0 && h.bar.h > 0 && !h.icon, "hud: bar 는 w·h 가 양수이고 icon 을 쓰지 않는다");

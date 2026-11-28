@@ -98,4 +98,18 @@ const stage = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...patrol.systems, ...stomp.systems, shuttle, rules, checkpoint, stage };
+/** 일시정지 메뉴: 고른 버튼(focus 의 이벤트)에 붙은 컴포넌트로 할 일을 정한다 */
+const pauseMenu = system(
+  { select: ref("event"), resume: ref("component"), quit: ref("component"), scene: ref("scene") },
+  "select 이벤트(a=고른 버튼)마다: 버튼에 resume 컴포넌트가 있으면 이 화면을 내려 이어 가고(ctx.pop), quit 컴포넌트가 있으면 scene 으로 간다. focus 뒤에 둔다",
+  (ctx, p) => {
+    for (const { a } of ctx.events(p.select)) {
+      const button = a === undefined ? undefined : ctx.get(a);
+      if (!button) continue;
+      if (p.resume in button.components) ctx.pop();
+      else if (p.quit in button.components) ctx.goto(p.scene);
+    }
+  },
+);
+
+export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...patrol.systems, ...stomp.systems, shuttle, rules, checkpoint, stage, pauseMenu };

@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "menu_button",
+  "components": {"menu_quit":{},"label":{"text":"{@quit}"}}
+}

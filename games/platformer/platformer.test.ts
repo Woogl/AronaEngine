@@ -211,3 +211,23 @@ test("일시정지: pause 로 멈추면 스테이지가 그대로 남고, 다시
   assert.equal(r.vars.time, plain.vars.time, "멈춘 동안 시간이 줄지 않는다");
   assert.deepEqual(find(r.final, "player")!.pos, find(plain.final, "player")!.pos, "멈추지 않은 판과 같은 자리");
 });
+
+test("일시정지 메뉴: 계속 버튼(처음 포커스)을 고르면 이어 가고, 오른쪽으로 옮겨 타이틀 버튼을 고르면 타이틀로, 버튼을 누른 자리로도 고른다", () => {
+  const at = 200;
+  const menu = (inPause: (t: number) => string[]) =>
+    runHeadless(def, systems, {
+      seed: 1,
+      maxTicks: at + 60,
+      policy: (s) => (s.scene === "pause" ? inPause(s.tick) : onTitle(s) ? (s.tick < at ? ["jump"] : []) : s.tick === at ? ["right", "pause"] : ["right"]),
+    }).final;
+  const resumed = menu((t) => (t === at + 10 ? ["jump"] : []));
+  assert.equal(resumed.scene, "level1");
+  assert.deepEqual(resumed.below, []);
+  const quit = menu((t) => (t === at + 10 ? ["right"] : t === at + 12 ? ["jump"] : []));
+  assert.equal(quit.scene, "title");
+  assert.deepEqual(quit.below, [], "타이틀로 가면 깔린 스테이지도 버린다");
+  const tapped = menu((t) => (t === at + 10 ? ["tap", "@325,200"] : []));
+  assert.equal(tapped.scene, "title");
+  const missed = menu((t) => (t === at + 10 ? ["tap", "@240,60"] : []));
+  assert.equal(missed.scene, "pause", "버튼 밖을 누르면 그대로");
+});

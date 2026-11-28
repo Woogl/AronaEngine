@@ -1,7 +1,7 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그리고, 나중에 3D 백엔드도 같은 계약을 쓴다.
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
 import { viewSize } from "./camera.ts";
-import { core, numCol, type Table } from "./ecs.ts";
+import { core, fieldCol, numCol, type Table } from "./ecs.ts";
 import { renderText } from "./locale.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { sceneDef } from "./world.ts";
@@ -187,7 +187,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
           else if (tile.color) out.push({ k: "rect", x, y, w, h, color: tile.color });
         }
     }
-    entityCmds(out, def, l.ecs, l.sceneTick, cx, cy, zoom, width, height);
+    entityCmds(out, def, l.ecs, l.sceneTick, s.vars, measure, cx, cy, zoom, width, height);
     if (top) for (const c of opts.world ?? []) out.push(toScreen(c, cx, cy, zoom)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
 
     // 화면 층: HUD (값은 지금의 vars)
@@ -203,7 +203,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
 }
 
 /** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick */
-function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, cx: number, cy: number, zoom: number, width: number, height: number) {
+function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: State["vars"], measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number) {
   const look = new Map<string, { z: number; scale: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
   const lookOf = (prefab: string) => {
     let v = look.get(prefab);
@@ -227,28 +227,61 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
   const order = ids.map((_, i) => i);
   if (!sorted) order.sort((a, b) => zs[a] - zs[b] || ids[a] - ids[b]);
   const blinkOff = Math.floor(tick / 4) % 2 === 0; // blink 깜빡임 (보이기만, 피격 무적은 hurt 모듈)
+  const ui = new Map<Table, boolean>(); // 테이블 → button·label 이 있는가 (엔티티마다 다시 찾지 않게)
+  const hasUi = (t: Table) => {
+    let v = ui.get(t);
+    if (v === undefined) ui.set(t, (v = fieldCol(t, "button.focused") !== undefined || fieldCol(t, "label.text") !== undefined));
+    return v;
+  };
   for (const i of order) {
     const t = tabs[i], r = rows[i], c = core(t);
     if (blinkOff && (numCol(t, "blink.ticks")?.[r] ?? 0) > 0) continue;
-    const sp = currentSprite(def, c.sprite[r], c.animStart[r], tick);
-    if (sp) {
-      const n = spriteSize(sp), k = lookOf(c.prefab[r]).scale;
-      const wd = Math.round(n.x * k), hd = Math.round(n.y * k); // 원래 크기 × spriteScale (월드 px). collider 의 가로 가운데, 발(아래) 맞춤
-      const dw = wd * zoom, dh = hd * zoom;
-      const x = (c.x[r] - wd / 2 - cx) * zoom, y = Math.round((c.y[r] + c.h[r] / 2 - hd - cy) * zoom);
-      const m = "shapes" in sp ? Math.max(dw, dh) / 2 : 1; // 벡터 그림은 선 굵기만큼 상자 밖으로 나간다: 넉넉히 남긴다
-      if (x + dw < -m || x > width + m || y + dh < -m || y > height + m) continue;
-      const facing = c.facing[r];
-      const flip = facing !== null ? facing < 0 : c.vx[r] < 0;
-      pictureCmds(out, sp, flip ? Math.round(x + dw) - dw : Math.round(x), y, dw, dh, flip);
-      continue;
-    }
-    const circle = c.shape[r] === "circle";
-    const hw = (c.w[r] / 2) * zoom, hh = circle ? hw : (c.h[r] / 2) * zoom, x = (c.x[r] - cx) * zoom, y = (c.y[r] - cy) * zoom; // 원은 반지름 w/2 로 그린다
-    if (x + hw < 0 || x - hw > width || y + hh < 0 || y - hh > height) continue;
-    if (circle) out.push({ k: "circle", x, y, r: hw, color: c.color[r] });
-    else out.push({ k: "rect", x: x - hw, y: y - hh, w: hw * 2, h: hh * 2, color: c.color[r] });
+    if (drawBody(out, def, c, r, lookOf(c.prefab[r]).scale, tick, cx, cy, zoom, width, height) && hasUi(t)) uiCmds(out, def, t, r, vars, measure, cx, cy, zoom);
   }
+}
+
+/** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. 화면 밖이라 건너뛰었으면 false */
+function drawBody(out: DrawCmd[], def: GameDef, c: ReturnType<typeof core>, r: number, k: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number): boolean {
+  const sp = currentSprite(def, c.sprite[r], c.animStart[r], tick);
+  if (sp) {
+    const n = spriteSize(sp);
+    const wd = Math.round(n.x * k), hd = Math.round(n.y * k); // 원래 크기 × spriteScale (월드 px). collider 의 가로 가운데, 발(아래) 맞춤
+    const dw = wd * zoom, dh = hd * zoom;
+    const x = (c.x[r] - wd / 2 - cx) * zoom, y = Math.round((c.y[r] + c.h[r] / 2 - hd - cy) * zoom);
+    const m = "shapes" in sp ? Math.max(dw, dh) / 2 : 1; // 벡터 그림은 선 굵기만큼 상자 밖으로 나간다: 넉넉히 남긴다
+    if (x + dw < -m || x > width + m || y + dh < -m || y > height + m) return false;
+    const facing = c.facing[r];
+    const flip = facing !== null ? facing < 0 : c.vx[r] < 0;
+    pictureCmds(out, sp, flip ? Math.round(x + dw) - dw : Math.round(x), y, dw, dh, flip);
+    return true;
+  }
+  const circle = c.shape[r] === "circle";
+  const hw = (c.w[r] / 2) * zoom, hh = circle ? hw : (c.h[r] / 2) * zoom, x = (c.x[r] - cx) * zoom, y = (c.y[r] - cy) * zoom; // 원은 반지름 w/2 로 그린다
+  if (x + hw < 0 || x - hw > width || y + hh < 0 || y - hh > height) return false;
+  if (circle) out.push({ k: "circle", x, y, r: hw, color: c.color[r] });
+  else out.push({ k: "rect", x: x - hw, y: y - hh, w: hw * 2, h: hh * 2, color: c.color[r] });
+  return true;
+}
+
+/** 포커스 테두리 굵기 (월드 px) */
+const OUTLINE = 3;
+
+/** UI 컴포넌트: 포커스된 버튼(button.focused)의 테두리와 글자(label). 몸 위에 그린다 */
+function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: State["vars"], measure: MeasureText, cx: number, cy: number, zoom: number) {
+  const c = core(t);
+  const x = (c.x[r] - cx) * zoom, y = (c.y[r] - cy) * zoom, hw = (c.w[r] / 2) * zoom, hh = (c.h[r] / 2) * zoom;
+  if (fieldCol(t, "button.focused")?.[r] === true) {
+    const color = String(fieldCol(t, "button.outline")?.[r]), o = OUTLINE * zoom;
+    out.push({ k: "rect", x: x - hw - o, y: y - hh - o, w: hw * 2 + o * 2, h: o, color }, { k: "rect", x: x - hw - o, y: y + hh, w: hw * 2 + o * 2, h: o, color });
+    out.push({ k: "rect", x: x - hw - o, y: y - hh, w: o, h: hh * 2, color }, { k: "rect", x: x + hw, y: y - hh, w: o, h: hh * 2, color });
+  }
+  const text = fieldCol(t, "label.text")?.[r];
+  if (typeof text !== "string" || text === "") return;
+  const shown = renderText(def, vars, text);
+  const size = Number(fieldCol(t, "label.size")?.[r]) * zoom, align = fieldCol(t, "label.align")?.[r];
+  const tx = align === "left" ? x - hw : align === "right" ? x + hw - measure(shown, size) : x;
+  // 글자 y 는 기준선(아래쪽)이다: 대문자 높이의 절반쯤 내려 상자 가운데에 놓는다
+  out.push({ k: "text", text: shown, x: tx, y: y + size * 0.35, size, color: String(fieldCol(t, "label.color")?.[r]), align: align === "left" || align === "right" ? "left" : "center", shadow: true });
 }
 
 /** 월드 좌표 명령(파티클·인스펙터)을 화면 좌표로: (월드 − 카메라) × zoom, 크기도 zoom 배 */
