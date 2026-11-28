@@ -14,7 +14,7 @@
     "jump": {"keys":["z"," ","k"],"pad":["A","Start"]},
     "fire": {"keys":["x","j","Enter"],"pad":["X","B","RT"]}
   },
-  "vars": {"score":0,"lives":3,"bossDmg":0,"best":0},
+  "vars": {"score":0,"lives":3,"bossDmg":0,"best":0,"ammo":0},
   "save": {"vars":["best"]},
   "startScene": "title",
   "backdrop": {
@@ -104,7 +104,7 @@
     "heavy": {},
     "medkit": {},
     "health": {"hp":1},
-    "gun": {"power":0},
+    "gun": {"ammo":0},
     "wreck": {},
     "bosswreck": {},
     "fuse": {"ticks":0},
@@ -159,8 +159,8 @@
         "everyTicks": 4,
         "count": 1,
         "spread": 0,
-        "onlyIf": "gun.power",
-        "fireEvent": "fire",
+        "onlyIf": "gun.ammo",
+        "fireEvent": "burst",
         "jitter": 3
       }
     },
@@ -175,7 +175,7 @@
         "upAction": "up",
         "muzzle": 14,
         "everyTicks": 16,
-        "skipIf": "gun.power",
+        "skipIf": "gun.ammo",
         "fireEvent": "fire"
       }
     },
@@ -273,7 +273,6 @@
         "killScore": 100,
         "bossScore": 5000,
         "hitBlinkTicks": 6,
-        "heavyTicks": 900,
         "maxLives": 5,
         "corpse": "grunt_corpse",
         "turretWreck": "turret_wreck",
@@ -286,11 +285,12 @@
         "chainEveryTicks": 9,
         "downEvent": "down",
         "chainEvent": "chain",
-        "explosion": "explosion"
+        "explosion": "explosion",
+        "heavyAmmo": 150
       }
     },
     {"use":"bossPhase","with":{"tag":"boss","phase2Hp":35,"phase3Hp":15,"guns":"bossgun"}},
-    {"use":"countdown","with":{"field":["blink.ticks","gun.power"]}},
+    {"use":"countdown","with":{"field":"blink.ticks"}},
     {"use":"countdown","with":{"field":"life.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"bullet","margin":16}},
     {"use":"despawnOutside","with":{"tag":"shot","margin":16,"bounds":"view"}}
@@ -340,7 +340,8 @@
     "jump": {"wave":"triangle","freq":260,"freqEnd":520,"duration":0.09,"volume":0.1},
     "power": {"wave":"triangle","freq":440,"freqEnd":1320,"duration":0.3,"volume":0.18},
     "start": {"wave":"square","freq":196,"freqEnd":784,"duration":0.45,"volume":0.1},
-    "thud": {"wave":"triangle","freq":160,"freqEnd":70,"duration":0.18,"volume":0.16}
+    "thud": {"wave":"triangle","freq":160,"freqEnd":70,"duration":0.18,"volume":0.16},
+    "mg": {"wave":"square","freq":700,"freqEnd":220,"duration":0.04,"volume":0.05}
   },
   "sfx": {
     "fire": "shoot",
@@ -354,10 +355,12 @@
     "scene": "start",
     "down": "thud",
     "chain": "boom",
-    "blast": "boom"
+    "blast": "boom",
+    "burst": "mg"
   },
   "hud": [
     {"text":"","icon":"dogtag","repeat":"lives","x":12,"y":28,"size":18},
+    {"text":"MG {ammo}","x":12,"y":54,"size":13,"color":"#8ecae6"},
     {"text":"{score}","x":240,"y":30,"align":"center","size":20},
     {"text":"GEARHULK {bossDmg}/50","x":468,"y":28,"align":"right","size":13,"color":"#ffb347"}
   ]
