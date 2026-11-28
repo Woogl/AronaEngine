@@ -126,7 +126,7 @@
     "heavy": {},
     "medkit": {},
     "health": {"hp":1},
-    "gun": {"ammo":0,"spread":0,"special":0},
+    "gun": {"ammo":0,"fanAmmo":0,"special":0},
     "wreck": {},
     "bosswreck": {},
     "fuse": {"ticks":0},
@@ -204,7 +204,7 @@
         "trigger": "press",
         "diagonalUp": true,
         "upSkipIf": "crouch.on",
-        "onlyIf": "gun.spread",
+        "onlyIf": "gun.fanAmmo",
         "count": 3,
         "spread": 24
       }
@@ -370,8 +370,7 @@
         "heavyAmmo": 150,
         "knockbackLift": 1.6,
         "explosionRise": 8,
-        "spreadAmmo": 40,
-        "fanEvent": "fan"
+        "spreadAmmo": 40
       }
     },
     {

@@ -35,7 +35,8 @@ const gunPhase = system(
  * bossdown(bossWreck 의 fuse 가 다 탐)이면 승리. 잔해(wreck)는 땅에 닿으면 멈추고, 사라지기 fadeTicks 전부터 깜빡인다.
  * hurt(hurt 모듈이 낸 것, 무적·넉백은 모듈): lives-1, 맞힌 것이 적 탄이면 삭제. lives 0 이면 패배 (보스 잔해가 타는 중이면 제외).
  * blast(수류탄 신관이 다 탐): 그 자리에 explosion (닿으면 hit). 수류탄은 착지하면 멈춘다.
- * powerup: 상자 삭제·gun.ammo(기관총 탄약)=heavyAmmo, 기관총이 쏠 때(burst)마다 1발 줄고 0 이면 권총. vars.ammo 에 남은 탄약 / heal: 상자 삭제·lives+1 (maxLives 까지). best = max(best, score).
+ * powerup(A): 상자 삭제·gun.ammo(기관총 탄약)=heavyAmmo·부채꼴 끝, 쏠 때(burst)마다 1발. spreadup(F): gun.fanAmmo=spreadAmmo·기관총 끝, 쏠 때(fan)마다 1.
+ * 둘 다 0 이면 권총 (gun.special = 둘의 합을 권총 skipIf 가 본다). vars.ammo 에 지금 무기의 남은 탄 / heal: 상자 삭제·lives+1 (maxLives 까지). best = max(best, score).
  */
 const rules = system(
   {
@@ -48,7 +49,6 @@ const rules = system(
     hitBlinkTicks: num(),
     heavyAmmo: num(),
     spreadAmmo: num(),
-    fanEvent: ref("event"),
     maxLives: num(),
     corpse: ref("prefab"),
     explosion: ref("prefab"),
@@ -65,7 +65,7 @@ const rules = system(
     downEvent: emits(),
     chainEvent: emits(),
   },
-  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hurt: lives-1·맞힌 적 탄 삭제, lives 0 이면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / spreadup: gun.spread=spreadAmmo (부채꼴, fanEvent 마다 -1) / heal: lives+1 (maxLives 까지) / best=max(best,score)",
+  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hurt: lives-1·맞힌 적 탄 삭제, lives 0 이면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / spreadup: gun.fanAmmo=spreadAmmo (부채꼴, fan 마다 -1, 기관총 끝) / heal: lives+1 (maxLives 까지) / best=max(best,score)",
   (ctx, p) => {
     const v = ctx.game.vars;
     const damage = (id: number | undefined, d: number) => {
@@ -121,7 +121,7 @@ const rules = system(
       const l = a === undefined ? undefined : ctx.locate(a);
       const power = l && numCol(l.t, F.gun.ammo);
       if (l && power) power[l.row] = p.heavyAmmo;
-      const spread = l && numCol(l.t, F.gun.spread);
+      const spread = l && numCol(l.t, F.gun.fanAmmo);
       if (l && spread) spread[l.row] = 0; // 무기는 하나만: 기관총을 먹으면 부채꼴은 끝
     }
     for (const { b } of ctx.events(E.heal)) {
@@ -152,21 +152,21 @@ const rules = system(
         if (fuse && fuse[r] <= p.fadeTicks && fuse[r] > 0) ctx.setField(t.ids[r], F.blink.ticks, fuse[r]);
       }
     }
-    // 기관총 탄약: 쏠 때마다 한 발, HUD 용으로 vars.ammo 에 남은 수
-    // F 상자: 부채꼴 3갈래 spreadAmmo 발 (기관총은 끝)
+    // F 상자: 부채꼴 3갈래 spreadAmmo 번 (기관총은 끝), 쏠 때(fan)마다 하나씩
     for (const { a, b } of ctx.events(E.spreadup)) {
       if (b === undefined || !ctx.alive(b)) continue;
       ctx.destroy(b);
       const l = a === undefined ? undefined : ctx.locate(a);
-      const spread = l && numCol(l.t, F.gun.spread);
+      const spread = l && numCol(l.t, F.gun.fanAmmo);
       const ammo = l && numCol(l.t, F.gun.ammo);
       if (l && spread && ammo) [spread[l.row], ammo[l.row]] = [p.spreadAmmo, 0];
     }
-    for (const { a } of ctx.events(p.fanEvent)) {
+    for (const { a } of ctx.events(E.fan)) {
       const l = a === undefined ? undefined : ctx.locate(a);
-      const spread = l && numCol(l.t, F.gun.spread);
+      const spread = l && numCol(l.t, F.gun.fanAmmo);
       if (l && spread) spread[l.row] = Math.max(0, spread[l.row] - 1);
     }
+    // 기관총 탄약: 쏠 때(burst)마다 한 발
     for (const { a } of ctx.events(E.burst)) {
       const l = a === undefined ? undefined : ctx.locate(a);
       const ammo = l && numCol(l.t, F.gun.ammo);
@@ -175,7 +175,7 @@ const rules = system(
     const pl = ctx.rows(C.player)[0];
     // 권총은 특수 무기 탄이 남아 있지 않을 때만 (gun.special = 기관총 + 부채꼴 탄)
     for (const t of ctx.tables(C.player)) {
-      const [ammo, spread, special] = [numCol(t, F.gun.ammo), numCol(t, F.gun.spread), numCol(t, F.gun.special)];
+      const [ammo, spread, special] = [numCol(t, F.gun.ammo), numCol(t, F.gun.fanAmmo), numCol(t, F.gun.special)];
       if (ammo && spread && special) for (let r = 0; r < t.ids.length; r++) special[r] = ammo[r] + spread[r];
     }
     v[V.ammo] = pl ? (numCol(pl.t, F.gun.special)?.[pl.row] ?? 0) : 0;

@@ -94,6 +94,24 @@ test("기관총: H 를 먹으면 탄약 heavyAmmo 발, 쏠 때마다 하나씩 �
   assert.equal(at(later + 1), ammo - fired, "쏜 만큼 줄어든다");
 });
 
+test("기관총: 다 쓰면 정확히 heavyAmmo 발을 쏜 뒤 권총으로 돌아간다", () => {
+  // H 를 먹으면 그 자리에 서서 쏘기만 한다 (F 까지 가기 전에 탄을 다 쓴다)
+  let armed = false;
+  const policy = (s: State, d: Parameters<typeof bots.commando>[1]) => {
+    if (s.vars.ammo > 0) armed = true;
+    return armed ? (s.tick % 2 ? ["fire"] : []) : bots.commando(s, d);
+  };
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 40, policy });
+  const ammo = Number(def.systems.find((x) => x.use === "rules")?.with?.heavyAmmo);
+  const pick = r.events.filter((e) => e.type === "powerup");
+  assert.equal(pick.length, 1, "H 를 한 번 먹는다");
+  const bursts = r.events.filter((e) => e.type === "burst");
+  assert.equal(bursts.length, ammo, "기관총은 탄약 수만큼만 쏜다");
+  const last = bursts[bursts.length - 1].tick;
+  assert.ok(!r.events.some((e) => e.type === "fire" && e.tick > pick[0].tick && e.tick <= last), "탄이 남아 있는 동안 권총은 쉰다");
+  assert.ok(r.events.some((e) => e.type === "fire" && e.tick > last), "탄약을 다 쓰면 권총(fire)으로 돌아간다");
+});
+
 test("부채꼴(F): 먹으면 기관총은 끝나고 spreadAmmo 번 3갈래로 쏜 뒤 권총으로 돌아간다", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.commando });
   const shots = Number(def.systems.find((x) => x.use === "rules")?.with?.spreadAmmo);
