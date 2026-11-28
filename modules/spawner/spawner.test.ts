@@ -61,3 +61,16 @@ test("spawner: prefab 목록의 이름이 없거나 비면 검증기가 거부�
   assert.match(errs, /prefabs\.sp0\.components\.spawner\.prefab: 없는 프리팹 "rok"/);
   assert.match(errs, /prefabs\.sp1\.components\.spawner\.prefab: 프리팹 이름이 하나 이상 필요/);
 });
+
+test("spawner: extends 로 물려받은 prefab 목록도 본다", () => {
+  const d = build([{ prefab: "rock", everyTicks: 3 }]);
+  d.prefabs.fast = { extends: "sp0", components: { spawner: { everyTicks: 1 } } };
+  assert.deepEqual(validateDef(d, systems), []);
+});
+
+test("spawner: 스포너가 만드는 프리팹에 자식이 있으면 그 씬에 followParent 가 필요하다", () => {
+  const d = build([{ prefab: "rock", everyTicks: 3 }]);
+  d.prefabs.rock.children = [{ prefab: "rock_tail", offset: { x: 0, y: 4 } }];
+  d.prefabs.rock_tail = { size: { x: 4, y: 4 } };
+  assert.match(validateDef(d, systems).join("\n"), /자식이 있는 프리팹\(rock\)이 생기므로 followParent 가 필요/);
+});

@@ -55,7 +55,6 @@ for (let seed = lo; seed <= hi; seed++) {
   if (values.trace) for (const e of r.events) console.log(`  [seed ${seed} t${e.tick}] ${e.type} a=${e.a ?? ""} b=${e.b ?? ""}`);
   if (values.dump && seed === lo) console.log(JSON.stringify(dumpState(r.final, game.def), null, 2));
 }
-const visible = rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith("__"))));
-console.table(visible);
+console.table(rows);
 const wins = rows.filter((r) => r.status === "won").length;
 console.log(`봇=${botName} 승률 ${wins}/${rows.length}, 평균 생존 ${(rows.reduce((s, r) => s + r.seconds, 0) / rows.length).toFixed(1)}초`);

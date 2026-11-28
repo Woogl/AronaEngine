@@ -74,14 +74,18 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const prefabFields = new Map<string, string[]>();
   for (const use of usedSystems(def))
     for (const [c, decl] of Object.entries((Object.hasOwn(systems, use) ? systems[use].components : undefined) ?? {})) if (decl.prefabFields) prefabFields.set(c, decl.prefabFields);
+  /** 프리팹(extends 를 푼 값)의 프리팹 목록 필드 → [경로, 이름들] */
+  const prefabLists = (name: string): [string, string[]][] => {
+    if (extendsChain(def, name).cycle) return []; // 순환은 아래에서 따로 거부한다
+    const comps = resolvePrefab(def, name)?.components ?? {};
+    return [...prefabFields].flatMap(([c, fs]) =>
+      Object.hasOwn(comps, c) ? fs.map((f): [string, string[]] => [`prefabs.${name}.components.${c}.${f}`, String(comps[c]?.[f] ?? componentFields(def, c)?.[f] ?? "").split(/\s+/).filter(Boolean)]) : [],
+    );
+  };
   for (const [name, p] of Object.entries(def.prefabs ?? {})) {
-    for (const [c, fs] of prefabFields) {
-      if (!p.components || !Object.hasOwn(p.components, c)) continue;
-      for (const f of fs) {
-        const names = String(p.components[c]?.[f] ?? componentFields(def, c)?.[f] ?? "").split(/\s+/).filter(Boolean);
-        need(names.length > 0, `prefabs.${name}.components.${c}.${f}: 프리팹 이름이 하나 이상 필요 (공백으로 나눈 목록)`);
-        for (const n of names) need(prefabs.has(n), `prefabs.${name}.components.${c}.${f}: 없는 프리팹 "${n}"`);
-      }
+    for (const [path, names] of prefabLists(name)) {
+      need(names.length > 0, `${path}: 프리팹 이름이 하나 이상 필요 (공백으로 나눈 목록)`);
+      for (const n of names) need(prefabs.has(n), `${path}: 없는 프리팹 "${n}"`);
     }
     if (p.sprite) need(isPicture(p.sprite), `prefabs.${name}.sprite: 없는 스프라이트/애니메이션 "${p.sprite}"`);
     for (const [c, values] of Object.entries(p.components ?? {})) {
@@ -190,6 +194,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     const events = new Set<string>(FIXED_EVENTS);
     const listens: Ref[] = [];
     const scenePrefabs = new Set<string>([...(d.initial ?? []), ...tileSpawns(d)].map((i) => i.prefab).filter((n) => prefabs.has(n)));
+    // 이 씬의 엔티티가 가진 프리팹 목록 필드(스포너가 만드는 것)도 이 씬에서 생길 수 있다
+    for (const n of [...scenePrefabs]) for (const [, names] of prefabLists(n)) for (const m of names) if (prefabs.has(m)) scenePrefabs.add(m);
     // vars 는 씬을 넘어 이어지므로 기본 vars + 모든 씬의 vars 를 받는다
     const allVars = new Set([...Object.keys(def.vars ?? {}), ...Object.values(def.scenes ?? {}).flatMap((sc) => Object.keys(sc.vars ?? {}))]);
     // 이름 참조 종류 → 있는지 확인. 시스템 파라미터 정의(params.ts 의 ref)가 무엇을 가리키는지 정한다.
