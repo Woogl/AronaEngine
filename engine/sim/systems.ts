@@ -166,20 +166,15 @@ export const builtinSystems: SystemRegistry = {
     },
   ),
 
-  gotoOnAction: system(
-    { action: either(ref("action"), arr(ref("action"))), scene: ref("scene"), minTicks: opt(num(), 20) },
-    "씬에 들어온 지 minTicks 이후 action 을 누르면 scene 으로 전환 (타이틀/메뉴 화면)",
+  sceneChange: system(
+    { scene: ref("scene"), action: opt(either(ref("action"), arr(ref("action")))), afterTicks: opt(num(), 20) },
+    "씬에 들어온 지 afterTicks 틱이 지나면 scene 으로 전환. action 이 있으면 그때부터 action 을 누를 때 (타이틀·결과 화면), 없으면 바로 (스플래시·컷신)",
     (ctx, p) => {
-      // minTicks: 이전 씬에서 누르고 있던 키로 바로 넘어가지 않도록 잠깐 무시
-      const acts = Array.isArray(p.action) ? p.action : [p.action];
-      if (ctx.state.sceneTick >= p.minTicks && acts.some((a) => ctx.input.has(a))) ctx.goto(p.scene);
+      if (ctx.state.sceneTick < p.afterTicks) return; // action 이 있을 때: 이전 씬에서 누르고 있던 키로 바로 넘어가지 않도록
+      const acts = p.action === undefined ? undefined : typeof p.action === "string" ? [p.action] : p.action;
+      if (!acts || acts.some((a) => ctx.input.has(a))) ctx.goto(p.scene);
     },
   ),
-
-  gotoAfter: system({ ticks: num(), scene: ref("scene") }, "씬에 들어온 지 ticks 틱 후 scene 으로 전환 (스플래시/컷신)", (ctx, p) => {
-    if (ctx.state.sceneTick >= p.ticks) ctx.goto(p.scene);
-  }),
-
 
   followParent: system(
     { orphan: opt(oneOf(["destroy", "keep"] as const), "destroy") },

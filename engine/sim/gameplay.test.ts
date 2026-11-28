@@ -49,7 +49,7 @@ test("countdown: 매 틱 1씩 줄고 0 이 되는 틱에 event 와 destroyAtZero
 test("결과 화면 씬: 헤드리스는 result 씬에서 멈추고 그 값을 status 로 보고", () => {
   const def = world(["....."], {
     startScene: "a",
-    scenes: { a: { systems: [{ use: "gotoAfter", with: { ticks: 5, scene: "end" } }] }, end: { result: "won", systems: [] } },
+    scenes: { a: { systems: [{ use: "sceneChange", with: { afterTicks: 5, scene: "end" } }] }, end: { result: "won", systems: [] } },
   });
   const r = runHeadless(def, builtinSystems, { seed: 1, maxTicks: 1000 });
   assert.equal(r.status, "won");

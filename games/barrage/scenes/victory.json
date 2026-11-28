@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "initial": [{"prefab":"ship_demo","pos":{"x":240,"y":440}}],
-  "systems": [{"use":"gotoOnAction","with":{"action":"start","scene":"play","minTicks":60}}],
+  "systems": [{"use":"sceneChange","with":{"action":"start","scene":"play","afterTicks":60}}],
   "result": "won",
   "bgm": "title",
   "hud": [
