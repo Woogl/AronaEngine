@@ -1,5 +1,5 @@
 // 엔진의 모든 데이터 타입. 상태(State)는 반드시 JSON 직렬화 가능해야 한다 (결정론/리플레이/해시의 기반).
-import type { EcsStore, Table } from "./ecs.ts";
+import type { EcsStore, SystemTable } from "./ecs.ts";
 import type { SystemDef } from "./params.ts";
 
 export type Vec = { x: number; y: number };
@@ -249,7 +249,8 @@ export interface SpawnOverrides {
 
 export interface Ctx {
   def: GameDef;
-  state: State;
+  /** 이번 틱 상태 (ecs 저장소는 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만) */
+  state: Omit<State, "ecs">;
   input: ReadonlySet<string>; // 이번 틱에 눌린 액션 이름
   pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 에서 파싱)
   rng: Rng;
@@ -261,11 +262,11 @@ export interface Ctx {
   emit(type: string, a?: number, b?: number): void;
   /** 이 컴포넌트들을 모두 가진 테이블들. 시스템은 열(core(t).x, numCol(t, "health.hp"))을 행 번호로 순회한다.
    *  테이블 안은 번호 순, 테이블끼리는 아키타입 생성 순. 같은 시스템에서 destroy 한 행도 아직 들어 있다 (ctx.alive 로 확인) */
-  tables(...components: string[]): Table[];
+  tables(...components: string[]): SystemTable[];
   /** 같은 조건의 행들을 엔티티 번호(생성) 순서로. 순서가 결과를 바꾸는 시스템(충돌 쌍, 첫 번째 대상)에 쓴다 */
-  rows(...components: string[]): { t: Table; row: number }[];
+  rows(...components: string[]): { t: SystemTable; row: number }[];
   /** 엔티티 위치 (살아 있을 때) */
-  locate(id: number): { t: Table; row: number } | undefined;
+  locate(id: number): { t: SystemTable; row: number } | undefined;
   /** 읽기 쉬운 엔티티 복사본 (살아 있을 때). 고쳐도 저장소에 반영되지 않는다 */
   get(id: number): Entity | undefined;
   alive(id: number): boolean;

@@ -25,32 +25,50 @@ export interface EcsStore {
 }
 
 /** 모든 엔티티가 가진 코어 열 */
+/**
+ * 시스템이 받는 열: 값은 읽고 쓸 수 있지만 행을 더하거나 뺄 수 없다 (push·splice·length 바꾸기 없음).
+ * 엔티티 생성·삭제·컴포넌트 추가는 ctx.spawn·destroy·addComponent (명령 버퍼)로만 한다. 타입이 이를 막는다.
+ */
+export interface Column<T> {
+  [i: number]: T;
+  readonly length: number;
+  [Symbol.iterator](): Iterator<T>;
+}
+
+/** 시스템이 보는 테이블 (구조는 읽기 전용, 열 값만 쓰기) */
+export interface SystemTable {
+  readonly key: string;
+  readonly components: readonly string[];
+  readonly ids: readonly number[];
+  readonly cols: { readonly [col: string]: Column<Cell> };
+}
+
 export interface CoreCols {
-  prefab: string[];
-  x: number[];
-  y: number[];
-  vx: number[];
-  vy: number[];
-  w: number[]; // 충돌 크기 (rect: 너비/높이, circle: w = 지름)
-  h: number[];
-  shape: ("rect" | "circle")[];
-  color: string[];
-  sprite: (string | null)[];
-  dw: (number | null)[]; // 그림 크기 (없으면 w/h)
-  dh: (number | null)[];
-  facing: (number | null)[];
-  onGround: (boolean | null)[];
-  animStart: (number | null)[];
+  prefab: Column<string>;
+  x: Column<number>;
+  y: Column<number>;
+  vx: Column<number>;
+  vy: Column<number>;
+  w: Column<number>; // 충돌 크기 (rect: 너비/높이, circle: w = 지름)
+  h: Column<number>;
+  shape: Column<"rect" | "circle">;
+  color: Column<string>;
+  sprite: Column<string | null>;
+  dw: Column<number | null>; // 그림 크기 (없으면 w/h)
+  dh: Column<number | null>;
+  facing: Column<number | null>;
+  onGround: Column<boolean | null>;
+  animStart: Column<number | null>;
 }
 export const CORE_COLS: readonly (keyof CoreCols)[] = ["prefab", "x", "y", "vx", "vy", "w", "h", "shape", "color", "sprite", "dw", "dh", "facing", "onGround", "animStart"];
 
 /** 테이블의 코어 열 (타입 있는 배열로) */
-export const core = (t: Table) => t.cols as unknown as CoreCols;
+export const core = (t: SystemTable) => t.cols as unknown as CoreCols;
 /** 컴포넌트 필드 열 ("health.hp"). 테이블에 그 컴포넌트가 없으면 undefined */
-export const fieldCol = (t: Table, path: string): Cell[] | undefined => (Object.hasOwn(t.cols, path) ? t.cols[path] : undefined);
+export const fieldCol = (t: SystemTable, path: string): Column<Cell> | undefined => (Object.hasOwn(t.cols, path) ? t.cols[path] : undefined);
 /** 숫자 필드 열 (검증기가 숫자 필드임을 보장한 경로에만 쓴다) */
-export const numCol = (t: Table, path: string) => fieldCol(t, path) as number[] | undefined;
-export const hasComp = (t: Table, c: string) => t.components.includes(c);
+export const numCol = (t: SystemTable, path: string) => fieldCol(t, path) as Column<number> | undefined;
+export const hasComp = (t: SystemTable, c: string) => t.components.includes(c);
 
 export const archetypeKey = (components: string[]) => [...components].sort().join("+");
 
