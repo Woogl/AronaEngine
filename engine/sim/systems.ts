@@ -7,7 +7,6 @@ import { arr, bool, either, emits, num, oneOf, opt, pair, ref, scalar, str, syst
 import { BUILTIN_COMPONENTS } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { resolvePrefab } from "./prefabs.ts";
-import { reactionSystems } from "./reactions.ts";
 import { forEachCandidate } from "./spatial.ts";
 import { overlappingTiles, solidAt, tileAt } from "./tilemap.ts";
 import type { Ctx, SystemRegistry } from "./types.ts";
@@ -22,8 +21,6 @@ function overlaps(a: CoreCols, i: number, b: CoreCols, j: number) {
 }
 
 export const builtinSystems: SystemRegistry = {
-  ...reactionSystems,
-
   controlVelocity: system({ tag: ref("component"), speed: num() }, "액션 left/right/up/down 으로 tag 엔티티 속도 설정", (ctx, p) => {
     const i = ctx.input;
     const vx = ((i.has("right") ? 1 : 0) - (i.has("left") ? 1 : 0)) * p.speed;

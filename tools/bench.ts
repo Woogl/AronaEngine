@@ -3,6 +3,7 @@
 //   npm run bench -- 10000      그 크기만
 // 목표 (ROADMAP M1): 10,000 엔티티가 한 틱 16ms 안.
 import { performance } from "node:perf_hooks";
+import { system } from "../engine/sim/params.ts";
 import { builtinSystems } from "../engine/sim/systems.ts";
 import { createState, step } from "../engine/sim/world.ts";
 import type { GameDef } from "../engine/sim/types.ts";
@@ -35,17 +36,25 @@ export function benchDef(n: number): GameDef {
       { use: "move" },
       { use: "collide", with: { a: "player", b: "bullet", event: "hit" } },
       { use: "collide", with: { a: "enemy", b: "bullet", event: "hit" } },
-      { use: "addVarOn", with: { event: "hit", var: "hits", value: 1 } },
+      { use: "countHits" },
     ],
   };
 }
 
+// 게임 규칙 몫의 부하: 이벤트마다 변수 하나 (게임 systems.ts 의 반응과 같은 꼴)
+const systems = {
+  ...builtinSystems,
+  countHits: system({}, "bench: hit 이벤트마다 hits+1", (ctx) => {
+    for (const ev of ctx.state.events) if (ev.type === "hit") ctx.state.vars.hits += 1;
+  }),
+};
+
 export function benchTick(n: number, ticks = 60): { msPerTick: number; entities: number } {
   const def = benchDef(n);
   let s = createState(def, 1);
-  for (let i = 0; i < 5; i++) s = step(def, builtinSystems, s, []); // 준비 운동
+  for (let i = 0; i < 5; i++) s = step(def, systems, s, []); // 준비 운동
   const t0 = performance.now();
-  for (let i = 0; i < ticks; i++) s = step(def, builtinSystems, s, []);
+  for (let i = 0; i < ticks; i++) s = step(def, systems, s, []);
   return { msPerTick: (performance.now() - t0) / ticks, entities: n + 51 };
 }
 

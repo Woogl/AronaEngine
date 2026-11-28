@@ -1,6 +1,6 @@
 // 게임 정의 조립 (`npm run assemble`, install·test·sim·build·check 앞에서 자동으로 돈다).
 // games/<id>/game.json + 항목 폴더(prefabs/·scenes/·sprites/ … 의 <이름>.json 하나씩)를 합쳐 games/<id>/game.gen.json 을 만든다.
-// 함께 games/<id>/components.gen.ts (컴포넌트 이름·필드 경로 상수)도 만든다.
+// 함께 games/<id>/components.gen.ts (컴포넌트 이름·필드 경로·변수·이벤트 이름 상수)도 만든다.
 // 항목을 파일 하나씩으로 나누면 여러 작업이 다른 프리팹·씬을 고쳐도 충돌하지 않는다. game.gen.json 은 생성물이라 커밋하지 않는다.
 //   npm run assemble            모든 게임 조립
 //   npm run assemble -- --check 조립 결과가 game.gen.json 과 같은지만 검사 (다르면 실패)
@@ -8,12 +8,15 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BUILTIN_COMPONENTS } from "../engine/sim/components.ts";
+import type { Report } from "../engine/sim/params.ts";
+import { builtinSystems } from "../engine/sim/systems.ts";
+import { FIXED_EVENTS } from "../engine/sim/validate.ts";
 import { formatJson } from "./format.ts";
 
 /** 파일 하나씩으로 나눌 수 있는 game.json 의 맵 항목 (폴더 이름 = 항목 이름) */
 export const PART_DIRS = ["components", "prefabs", "scenes", "sprites", "animations", "sounds", "music", "particles"] as const;
 export const GEN_FILE = "game.gen.json";
-/** 컴포넌트 이름·필드 경로 상수 (생성물). 게임 코드가 문자열 대신 C.player, F.health.hp 로 써서 오타를 타입 오류로 잡는다 */
+/** 이름 상수 (생성물). 게임 코드가 문자열 대신 C.player·F.health.hp·V.lives·E.hit 로 써서 오타·이름 바꾸기를 타입 오류로 잡는다 */
 export const COMPONENTS_FILE = "components.gen.ts";
 export const PART_NAME = /^[a-z0-9_]+$/; // 소문자 snake_case (docs/rules/naming.md, 대소문자만 다른 파일이 OS 마다 다르게 동작하지 않게)
 const BOM = /^﻿/;
@@ -72,7 +75,37 @@ export const gameDirs = (root = "games") =>
     .filter((g) => existsSync(join(root, g, "game.json")))
     .map((g) => `${root}/${g}`);
 
-/** 조립된 정의 → components.gen.ts 내용 (게임 컴포넌트 + 빌트인 컴포넌트) */
+type LooseSystem = { use?: unknown; with?: unknown };
+const record = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+/** 정의의 vars 이름 (씬 vars 포함) */
+function varNames(def: Record<string, unknown>): string[] {
+  const names = new Set(Object.keys(record(def.vars)));
+  for (const sc of Object.values(record(def.scenes))) for (const k of Object.keys(record(record(sc).vars))) names.add(k);
+  return [...names].sort();
+}
+
+/** 빌트인 시스템이 발생시키는 이벤트 이름 (with 의 emits 파라미터, 씬 포함) + 고정 이름 이벤트(jump·scene) */
+function eventNames(def: Record<string, unknown>): string[] {
+  const names = new Set<string>(FIXED_EVENTS);
+  const lists = [def.systems, ...Object.values(record(def.scenes)).map((sc) => record(sc).systems)];
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list as unknown[]) {
+      const s: LooseSystem = record(item);
+      const sys = typeof s.use === "string" && Object.hasOwn(builtinSystems, s.use) ? builtinSystems[s.use] : undefined;
+      if (!sys) continue;
+      const r: Report = { errors: [], refs: [] };
+      sys.params.check(s.with ?? {}, "", r);
+      for (const ref of r.refs) if (ref.kind === "emits") names.add(ref.name);
+    }
+  }
+  return [...names].sort();
+}
+
+const constMap = (name: string, keys: string[]) => [`export const ${name} = {`, ...keys.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(k)},`), "} as const;"];
+
+/** 조립된 정의 → components.gen.ts 내용 (컴포넌트 C·필드 F·변수 V·빌트인이 내는 이벤트 E) */
 export function componentsSource(def: Record<string, unknown>): string {
   const own = (typeof def.components === "object" && def.components !== null ? def.components : {}) as Record<string, Record<string, unknown>>;
   const all: Record<string, string[]> = {};
@@ -80,13 +113,13 @@ export function componentsSource(def: Record<string, unknown>): string {
   for (const [name, fields] of Object.entries(own)) all[name] = Object.keys(fields ?? {});
   const names = Object.keys(all).sort();
   const lines = [
-    "// 생성물 (npm run assemble, 커밋 안 함): 이 게임의 컴포넌트 이름(C)과 필드 경로(F). 문자열 대신 쓰면 오타가 타입 오류가 된다. 키는 이름이 규칙에 어긋나도 깨지지 않게 따옴표로 쓴다.",
-    "export const C = {",
-    ...names.map((n) => `  ${JSON.stringify(n)}: ${JSON.stringify(n)},`),
-    "} as const;",
+    "// 생성물 (npm run assemble, 커밋 안 함): 이 게임의 컴포넌트 이름(C)·필드 경로(F)·변수(V)·빌트인 시스템이 내는 이벤트(E). 문자열 대신 쓰면 오타·이름 바꾸기가 타입 오류가 된다. 키는 이름이 규칙에 어긋나도 깨지지 않게 따옴표로 쓴다.",
+    ...constMap("C", names),
     "export const F = {",
     ...names.map((n) => `  ${JSON.stringify(n)}: {${all[n].length ? ` ${all[n].map((f) => `${JSON.stringify(f)}: ${JSON.stringify(`${n}.${f}`)}`).join(", ")} ` : ""}},`),
     "} as const;",
+    ...constMap("V", varNames(def)),
+    ...constMap("E", eventNames(def)),
     "",
   ];
   return lines.join("\n");

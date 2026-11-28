@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runHeadless } from "./headless.ts";
+import { system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { createState, step } from "./world.ts";
 import { has } from "./components.ts";
@@ -28,8 +29,19 @@ const world = (rows: string[], extra: Partial<GameDef> = {}): GameDef => ({
   systems: [],
   ...extra,
 });
+// 테스트 전용 게임 규칙: hit 이면 lives-1, a 에 3틱 무적
+const systems = {
+  ...builtinSystems,
+  hurtBlink: system({}, "test", (ctx) => {
+    for (const ev of ctx.state.events)
+      if (ev.type === "hit" && ev.a !== undefined) {
+        ctx.state.vars.lives -= 1;
+        ctx.setField(ev.a, "blink.ticks", 3);
+      }
+  }),
+};
 const run = (def: GameDef, inputs: string[][], s: State = createState(def, 1)) => {
-  for (const i of inputs) s = step(def, builtinSystems, s, i);
+  for (const i of inputs) s = step(def, systems, s, i);
   return s;
 };
 const hero = (s: State) => entities(s).find((e) => has(e, "hero"))!;
@@ -122,8 +134,7 @@ test("무적: collide skipIf 와 countdown", () => {
     initial: [{ prefab: "hero", pos: { x: 40, y: 40 } }, { prefab: "slime", pos: { x: 40, y: 40 } }],
     systems: [
       { use: "collide", with: { a: "hero", b: "enemy", event: "hit", skipIf: "blink.ticks" } },
-      { use: "addVarOn", with: { event: "hit", var: "lives", value: -1 } },
-      { use: "setFieldOn", with: { event: "hit", target: "a", field: "blink.ticks", value: 3 } },
+      { use: "hurtBlink" },
       { use: "countdown", with: { tag: "hero", field: "blink.ticks" } },
     ],
   });
