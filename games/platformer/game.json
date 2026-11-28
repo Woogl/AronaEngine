@@ -246,6 +246,19 @@
       "with": {"reach":"reach","flag":"checkpoint","lit":"checkpoint_on","player":"player","event":"checkpoint"}
     },
     {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "coin",
+        "field": "look.scale",
+        "from": 1,
+        "to": 1.2,
+        "seconds": 0.6,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
+    {"use":"tween","with":{"tag":"squash","field":"look.alpha","from":1,"to":0,"seconds":0.5,"ease":"inQuad"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"outside","with":{"tag":"ghost","margin":48,"destroy":true,"event":"respawn"}},
     {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}},

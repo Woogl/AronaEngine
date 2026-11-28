@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { gameContract } from "../../engine/test/contract.ts";
+import { scenario } from "../../engine/test/scenario.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
 import { entities } from "../../engine/sim/ecs.ts";
 import type { Entity, State } from "../../engine/sim/types.ts";
@@ -261,12 +262,11 @@ test("6스테이지: 첫 구덩이만 넘고 더 뛰지 않으면 가시덤불�
 
 test("6스테이지 카메라 줌: 땅에서는 가깝게, 뛰어오르면 넓게 본다", () => {
   const sc = { ...def, startScene: "level6" };
-  const inputs = [...Array(40).fill([]), ...Array(14).fill(["jump"])];
-  const ground = runHeadless(sc, systems, { seed: 1, maxTicks: 40, inputs });
+  const ground = scenario({ def: sc, systems }).wait(40).state;
   assert.equal(vars(ground).camZoom, 1.15);
-  const air = runHeadless(sc, systems, { seed: 1, maxTicks: inputs.length, inputs });
+  const air = scenario({ def: sc, systems }).wait(40).hold("jump", 14).state;
   assert.equal(vars(air).camZoom, 1);
-  assert.ok(air.final.camera.zoom < ground.final.camera.zoom, "카메라가 따라 넓어진다");
+  assert.ok(air.camera.zoom < ground.camera.zoom, "카메라가 따라 넓어진다");
 });
 
 test("그림: 주인공은 Aseprite 에서 가져온 애니메이션, 사막 먼 배경은 가져온 PNG 다", () => {

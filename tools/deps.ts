@@ -26,7 +26,7 @@ export function layerOf(path: string): Layer | undefined {
 /** 게임 폴더(main.ts 제외)가 import 할 수 있는 엔진 모듈 */
 export const GAME_API = ["sim/types.ts", "sim/params.ts", "sim/systems.ts", "sim/ecs.ts", "sim/math.ts", "sim/spatial.ts", "sim/prefabs.ts", "sim/components.ts", "sim/headless.ts", "sim/tilemap.ts", "sim/vars.ts"];
 /** 게임 테스트(<id>.test.ts)만 추가로 쓸 수 있는 엔진 모듈 */
-export const GAME_TEST_API = ["test/contract.ts"];
+export const GAME_TEST_API = ["test/contract.ts", "test/scenario.ts"];
 /** 모듈 테스트(modules/<이름>/*.test.ts)가 추가로 쓸 수 있는 엔진 모듈 (시스템 단위 테스트: 한 틱씩 돌리고 정의를 검증한다) */
 export const MODULE_TEST_API = ["test/contract.ts", "sim/world.ts", "sim/validate.ts"];
 /** sim 층 코드에 나오면 안 되는 브라우저 전역 */

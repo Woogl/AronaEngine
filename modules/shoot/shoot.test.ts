@@ -146,3 +146,10 @@ test("upSkipIf: 그 필드가 0 보다 크면 upAction 을 눌러도 위로 겨�
   assert.equal(b.vel.y, 0);
   assert.equal(b.vel.x, -100);
 });
+
+test("총 자리: pivot 만큼 옮긴 자리(x 는 바라보는 쪽으로 뒤집힘)에서 muzzle 만큼 앞", () => {
+  const at = (aim: string) =>
+    bullets(run(world([{ use: "shoot", with: { ...base, everyTicks: 10, aim, muzzle: 6, pivot: [4, -10] } }]), idle(1))).map((b) => [b.pos.x, b.pos.y]);
+  assert.deepEqual(at("facing"), [[90, 90]], "왼쪽을 보는 총: x 100 - 4 - 6, y 100 - 10");
+  assert.deepEqual(at("up"), [[96, 84]]);
+});
