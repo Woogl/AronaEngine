@@ -20,19 +20,29 @@ npm run dev                        # 개발 서버 (자동 새로고침), 모바
 ```
 engine/            폴더가 곧 의존 층 (tools/deps.ts 가 검사)
   sim/             결정론 시뮬레이션 (DOM·난수·시계 모름): types · world(step·hash) · ecs(아키타입+SoA, 덤프) · components ·
-                   params(시스템 파라미터 DSL) · systems(빌트인 시스템: 어느 장르든 쓰는 장치) · spatial(공간 해시) · prefabs · tilemap · rng ·
+                   params(시스템 설정값 정의) · systems(빌트인 시스템: 어느 장르든 쓰는 장치) · spatial(공간 해시) · prefabs · tilemap · rng ·
                    validate · headless(봇·리플레이) · schema · music · thumbnail · draw(그리기 목록) + 테스트
   browser/         브라우저 전용: browser(루프·__engine) · renderer·render-webgpu·text-layer(WebGPU) · audio · fx · input · touch · inspector
   test/            contract(모든 게임 공통 계약 테스트)
-modules/           기능 모듈 (게임 행동 하나씩: 점프 조작·순찰·밟기·스폰 등, 게임이 import 해서 켠다): input-move · jump · follow-pointer · patrol · stomp · spawner · shoot · hurt
-games/dodge/       탑다운 회피 (랜덤 스폰, 마우스 조종, 최고점 저장, 게임 전용 시스템 예시)
-games/platformer/  플랫포머 (타이틀+2스테이지 씬, 애니메이션, 파티클, 배경음악, 타일맵, 카메라. 규칙은 systems.ts)
-games/barrage/     탄막 슈팅 (네온 벡터 그림 + 블룸, 보스 탄막 패턴 4개(shoot 모듈), 화면에 탄 1,500발 넘게, 규칙은 systems.ts)
-games/breakout/    벽돌깨기 (바닷속 산호 테마, 화면 후처리: 파문·스캔라인·블룸. 문서만 보고 새 AI 가 만든 게임)
-games/tinpot/      Iron Rumble: Run & Gun — 런앤건 (우주 기지 습격: 뛰며 쏘기·밟기·포탑·거대 메카 보스. 조작·순찰·밟기·탄막은 모듈, 사격·규칙은 systems.ts)
-                   그림: Open Gunner Starter Kit — Master484, https://opengameart.org/content/open-gunner-starter-kit , CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/) / Explosion Set 1 — Master484, https://opengameart.org/content/explosion-set-1-m484-games , CC0. 수정: 배경을 투명하게, 프레임을 잘라 씀, 메카·큰 폭발 정수배 확대, 배경 띠는 타일을 이어 붙여 색·밝기 조정, 부서진 포탑은 포탑 그림을 어둡게 바꿈
+modules/           기능 모듈 (게임 행동 하나씩, 게임이 import 해서 켠다. 아래 "기능 모듈" 절)
+games/             샘플 게임 (장르마다 하나. 목록과 플레이는 위 링크, 그림 출처는 CREDITS.md)
 tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · gallery.ts(게임 목록 페이지, 배포·개발 서버 공용) · schema.ts(schema/ 생성, 커밋 안 함) · assemble.ts(game.json + 항목 폴더 → game.gen.json) · format.ts(JSON 정규 포맷) · deps.ts(의존 방향) · codemap.ts(코드 지도, `npm run map`) · layout.ts(폴더 구조 검사) · docs-size.ts(문서 예산·AGENTS.md 길이 상한) · browser-smoke.mjs(실브라우저 검증) · thumbnails.ts(게임 썸네일 캡처)
 .github/workflows/ ci.yml(PR 검증) · pages.yml(main → GitHub Pages)
 AGENTS.md          에이전트 작업 규칙: 핵심 원칙 + 목차 (원본. CLAUDE.md 는 이것을 가리킴)
 docs/rules/        주제별 자세한 규칙 (game·code·naming·testing·merge. AGENTS.md 목차에서 필요할 때 읽음)
 ```
+
+## 기능 모듈
+게임이 골라 켜는 행동 하나씩 (`modules/<이름>/`). 장르에 묶이지 않아 자유롭게 섞는다. 설정값은 `schema/systems.md` (`npm run schema` 로 생성).
+
+| 모듈 | 하는 일 |
+|---|---|
+| `input-move` | 방향키·패드·터치 방향으로 캐릭터를 움직인다 (가속·감속, 공중 조작 비율) |
+| `jump` | 땅에 있을 때 점프 (떨어진 직후에도 잠깐 뛸 수 있고, 착지 직전에 누른 것도 기억하고, 짧게 누르면 낮게 뛴다) |
+| `follow-pointer` | 마우스·손가락이 있는 쪽으로 따라 움직인다 |
+| `patrol` | 적이 좌우로 걷다가 벽이나 낭떠러지에서 돌아선다 |
+| `stomp` | 위에서 떨어지며 밟으면 밟기, 옆에서 닿으면 맞음으로 나눈다 |
+| `spawner` | 정해진 간격으로 프리팹을 만들어 낸다 (점점 빨라지게, 무작위 속도로) |
+| `shoot` | 버튼이나 일정 주기로 탄을 쏜다 (한 발·부채꼴·고리·나선, 조준·사거리·시야 거르기) |
+| `hurt` | 맞으면 잠깐 무적이 되어 깜빡이고 튕겨 나며 피격을 알린다 |
+| `phases` | 체력 같은 수치가 어느 구간에 있는지로 상태를 바꾼다 (보스 단계 등) |

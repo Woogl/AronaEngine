@@ -2,7 +2,7 @@
   "$schema": "../../schema/game.schema.json",
   "id": "barrage",
   "title": "Barrage",
-  "description": "보스가 쏟아내는 1,500발이 넘는 탄막을 피하며 맞받아 쏘세요. 보스에게 400번 맞히면 승리. 키보드·게임패드, 또는 마우스/손가락으로 끌어서 조종.",
+  "description": "보스가 쏟아내는 1,500발의 탄막을 피하며 맞받아 쏘는 탄막 슈팅.",
   "tickRate": 60,
   "world": {"width":480,"height":640,"background":"#04020c"},
   "pointer": true,
