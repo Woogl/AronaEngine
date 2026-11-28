@@ -17,7 +17,7 @@ import { asepriteToParts } from "./aseprite.ts";
 import { tiledToTilemap } from "./tiled.ts";
 
 /** 파일 하나씩으로 나눌 수 있는 game.json 의 맵 항목 (폴더 이름 = 항목 이름) */
-export const PART_DIRS = ["components", "prefabs", "scenes", "sprites", "animations", "sounds", "music", "particles"] as const;
+export const PART_DIRS = ["components", "prefabs", "scenes", "sprites", "animations", "sounds", "music", "particles", "dialogues"] as const;
 export const GEN_FILE = "game.gen.json";
 /** Tiled 맵 폴더: "tilemap": { "tiled": "<이름>" } 이 maps/<이름>.json (Tiled JSON) 을 가리킨다 (tools/tiled.ts 가 타일맵으로 바꾼다) */
 export const MAPS_DIR = "maps";

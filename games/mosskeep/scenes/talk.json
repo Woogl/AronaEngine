@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":960,"height":528,"background":"#141a18"},
+  "initial": [{"prefab":"dialogue_box","pos":{"x":480,"y":430}},{"prefab":"speaker_tag","pos":{"x":150,"y":336}}],
+  "systems": [
+    {"use":"focus","with":{"confirm":"act","event":"select","tap":"tap","moveEvent":"move"}},
+    {
+      "use": "dialogue",
+      "with": {
+        "advance": ["act","tap"],
+        "endEvent": "ended",
+        "lineEvent": "line",
+        "speaker": "speaker_tag",
+        "choice": "choice_button",
+        "choiceAt": {"x":790,"y":270},
+        "choiceGap": 58,
+        "select": "select",
+        "choiceEvent": "chose"
+      }
+    },
+    {
+      "use": "talk",
+      "with": {
+        "elderWho": 1,
+        "sign": "sign",
+        "ask": "elder_ask",
+        "accept": "elder_accept",
+        "decline": "elder_decline",
+        "wait": "elder_wait",
+        "thanks": "elder_thanks",
+        "choice": "chose",
+        "end": "ended",
+        "clear": "clear"
+      }
+    }
+  ],
+  "hud": []
+}

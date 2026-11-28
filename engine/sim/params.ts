@@ -8,7 +8,7 @@ import type { ComponentDecl, Ctx, GameDef } from "./types.ts";
 type Json = Record<string, unknown>;
 
 /** 파라미터 값이 가리키는 이름의 종류. validateDef 가 실제로 있는 이름인지 확인한다. */
-export type RefKind = "component" | "field" | "numberField" | "prefab" | "scene" | "action" | "picture" | "var" | "event";
+export type RefKind = "component" | "field" | "numberField" | "prefab" | "scene" | "action" | "picture" | "var" | "event" | "dialogue";
 export interface Ref {
   kind: RefKind | "emits";
   name: string;
