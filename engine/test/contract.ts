@@ -14,7 +14,7 @@ export interface GameModule {
 }
 
 /**
- * 저장소 루트 baseline.json 의 게임별 테스트 기준치(승률·시드·한계값). 테스트에 숫자를 직접 쓰지 않고 여기서 읽는다.
+ * 저장소 루트 baseline.json 의 게임별 테스트 기준치(한계값). 테스트에 숫자를 직접 쓰지 않고 여기서 읽는다.
  * 이 파일의 기존 값이 PR 에서 바뀌면 CI 가 사람의 확인(`baseline-change` 라벨)을 요구한다 (tools/baseline.ts).
  */
 export function baseline(id: string) {
@@ -30,11 +30,6 @@ export function baseline(id: string) {
       const v = get(key);
       if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`baseline.json "${id}.${key}" 는 숫자여야 한다`);
       return v;
-    },
-    seeds(key: string): number[] {
-      const v = get(key);
-      if (!Array.isArray(v) || v.length === 0 || !v.every((x) => Number.isInteger(x))) throw new Error(`baseline.json "${id}.${key}" 는 정수 시드 배열이어야 한다`);
-      return v as number[];
     },
   };
 }
