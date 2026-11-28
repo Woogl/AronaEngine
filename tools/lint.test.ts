@@ -1,7 +1,7 @@
-// 강타입 린트(any·@ts-ignore 금지) 테스트.
+// 강타입 린트(any·억제 주석·테스트 건너뛰기 금지) 테스트.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lintSource } from "./lint.ts";
+import { lintSource, lintSuppress } from "./lint.ts";
 
 const lint = (src: string) => lintSource("x.ts", src);
 
@@ -24,10 +24,27 @@ test("린트: 키워드 뒤 정규식·닫히지 않은 따옴표에서도 줄 �
   assert.deepEqual(lint("const s = 'oops\nconst x: any = 1;"), ["x.ts:2: any 금지 (unknown 으로 받고 좁히거나 정확한 타입을 쓴다)"]);
 });
 
-test("린트: @ts-ignore / @ts-nocheck 를 잡는다", () => {
-  assert.equal(lint("// @ts-" + "ignore\nlet a = 1;").length, 1);
-  assert.equal(lint("/* @ts-" + "nocheck */").length, 1);
-  assert.deepEqual(lint("// @ts-expect-error 이유\nlet a = 1;"), []);
+// 이 파일도 린트를 통과해야 하므로 지시어는 "@ts-" + "ignore" 처럼 쪼개 쓴다
+test("린트: 억제 주석(@ts-*, eslint-disable 등)을 모두 잡는다", () => {
+  const ds = ["@ts-" + "ignore", "@ts-" + "nocheck", "@ts-" + "expect-error 이유", "eslint-" + "disable-next-line", "eslint-" + "disable no-x", "biome-" + "ignore lint", "prettier-" + "ignore", "c8 " + "ignore next"];
+  for (const d of ds) {
+    assert.equal(lint("// " + d + "\nlet a = 1;").length, 1, d);
+    assert.equal(lint("/* " + d + " */").length, 1, d);
+    assert.equal(lint("/**\n * " + d + "\n */").length, 1, d);
+    assert.equal(lint("let a = 1; // " + d).length, 1, d);
+    assert.equal(lintSuppress("x.mjs", "// " + d).length, 1, d);
+  }
+  assert.deepEqual(lint("// 그냥 주석: 타입 검사를 끄지 않는다\nlet a = 1;"), []);
+});
+
+test("린트: 테스트 파일의 skip/todo/only 를 잡고, 일반 파일·문자열은 무시한다", () => {
+  const t = (src: string) => lintSource("x.test.ts", src);
+  assert.equal(t("test." + 'skip("a", () => {});').length, 1);
+  assert.equal(t("describe." + 'only("a", () => {});').length, 1);
+  assert.equal(t('test("a", { ' + "skip: true }, () => {});").length, 1);
+  assert.equal(t('test("a", { timeout: 1, ' + 'todo: "x" }, () => {});').length, 1);
+  assert.deepEqual(t('test("test.skip 이라는 이름", () => {});'), []);
+  assert.deepEqual(lint("const o = { only: 1 };"), []);
 });
 
 test("린트: 클래스 상속을 잡는다 (ECS: 컴포넌트는 데이터, 시스템은 함수)", () => {

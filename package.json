@@ -15,6 +15,7 @@
     "layout": "node tools/layout.ts",
     "docs:size": "node tools/docs-size.ts",
     "lint": "node tools/lint.ts",
+    "baseline": "node tools/baseline.ts",
     "format": "node tools/format.ts",
     "format:check": "node tools/format.ts --check",
     "deps": "node tools/deps.ts",

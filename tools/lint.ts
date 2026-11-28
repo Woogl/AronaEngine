@@ -1,8 +1,9 @@
 // 강타입 린트 (`npm run lint`, CI 에서 실행). 의존성 없는 작은 검사기:
 //   - 코드에 `any` 타입 금지 (문자열·주석 안의 단어는 무시)
 //   - 클래스 상속(class X extends Y) 금지: 정통 ECS 에서 컴포넌트는 데이터, 시스템은 함수
-//   - `@ts-ignore`, `@ts-nocheck` 금지 (타입 오류는 고친다. 꼭 필요하면 이유와 함께 @ts-expect-error)
-// 대상: src, games, tools 아래 .ts 파일.
+//   - 억제 주석 금지: 타입 검사(@ts-…)·eslint·biome·prettier·커버리지 무시 지시어 (오류는 고치지 숨기지 않는다)
+//   - 테스트 건너뛰기 금지: test.skip/todo/only, { skip }, { todo }, { only } (실패하는 테스트는 고친다)
+// 대상: src, games, tools 아래 .ts (억제 주석은 .js/.mjs 도).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -94,11 +95,32 @@ export function codeOnly(src: string): string {
   return out;
 }
 
-export function lintSource(file: string, src: string): string[] {
+/** 검사를 끄는 주석 지시어. 주석 시작(//, /*, 블록 주석의 * 줄) 뒤 같은 줄에 나오면 잡는다 (문자열 속이면 오탐 = 실패라 안전한 쪽) */
+export const SUPPRESS =
+  /(?:\/\/|\/\*|^\s*\*).*?(@ts-(?:ignore|nocheck|expect-error)|eslint-(?:disable|enable)|tslint:disable|biome-ignore|deno-lint-ignore|oxlint-disable|prettier-ignore|c8 ignore|istanbul ignore|node:coverage)/;
+/** 테스트 건너뛰기 (테스트 파일의 코드 부분에서) */
+const SKIP = /(?<![\w$.])(?:test|it|describe|suite)\.(skip|todo|only)\b|[{,]\s*(skip|todo|only)\s*:/;
+
+/** 억제 주석 검사 (.js/.mjs 는 이것만) */
+export function lintSuppress(file: string, src: string): string[] {
   const errs: string[] = [];
   src.split("\n").forEach((line, n) => {
-    if (/(\/\/|\/\*)\s*@ts-(ignore|nocheck)\b/.test(line)) errs.push(`${file}:${n + 1}: @ts-ignore/@ts-nocheck 금지`);
+    const m = SUPPRESS.exec(line);
+    if (m) errs.push(`${file}:${n + 1}: 억제 주석 금지 (${m[1]}): 오류는 고친다. 규칙이 틀렸으면 규칙을 고치는 PR 을 따로 연다`);
   });
+  return errs;
+}
+
+export function lintSource(file: string, src: string): string[] {
+  const errs = lintSuppress(file, src);
+  if (file.endsWith(".test.ts")) {
+    codeOnly(src)
+      .split("\n")
+      .forEach((line, n) => {
+        const m = SKIP.exec(line);
+        if (m) errs.push(`${file}:${n + 1}: 테스트 건너뛰기 금지 (${m[1] ?? m[2]}): 실패하면 고친다`);
+      });
+  }
   codeOnly(src)
     .split("\n")
     .forEach((line, n) => {
@@ -114,20 +136,26 @@ export function lintSource(file: string, src: string): string[] {
   return errs;
 }
 
-function* tsFiles(dir: string): Generator<string> {
+function* sourceFiles(dir: string): Generator<string> {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);
-    if (statSync(p).isDirectory()) yield* tsFiles(p);
-    else if (p.endsWith(".ts")) yield p;
+    if (statSync(p).isDirectory()) yield* sourceFiles(p);
+    else if (/\.[mc]?[jt]s$/.test(p)) yield p;
   }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dirs = ["src", "games", "tools"];
-  const errs = dirs.flatMap((d) => [...tsFiles(d)].flatMap((f) => lintSource(f.replaceAll("\\", "/"), readFileSync(f, "utf8"))));
+  const errs = dirs.flatMap((d) =>
+    [...sourceFiles(d)].flatMap((f) => {
+      const name = f.replaceAll("\\", "/");
+      const src = readFileSync(f, "utf8");
+      return /\.[mc]?ts$/.test(name) ? lintSource(name, src) : lintSuppress(name, src);
+    }),
+  );
   if (errs.length) {
     console.error(`린트 오류 ${errs.length}개:\n` + errs.map((e) => `  - ${e}`).join("\n"));
     process.exit(1);
   }
-  console.log("린트 OK (any 없음)");
+  console.log("린트 OK (any·억제 주석·테스트 건너뛰기 없음)");
 }
