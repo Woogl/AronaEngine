@@ -3,7 +3,7 @@
   "id": "platformer",
   "title": "Ruon Run",
   "description": "슬라임을 밟고 코인을 모으며 두 스테이지를 달려 깃발까지! 목숨 3개, 스테이지마다 90초.",
-  "thumbnail": { "bot": "jumper", "seconds": 4 },
+  "thumbnail": {"bot":"jumper","seconds":4},
   "tickRate": 60,
   "world": {"width":1920,"height":320,"background":"#a9e4ff"},
   "view": {"width":480,"height":320},
@@ -207,11 +207,7 @@
           "volume": 0.13,
           "notes": "C3 - C3 - G2 - G2 - D3 - D3 - A2 - A2 - E3 - E3 - C3 - C3 - F2 - G2 - C3 - - - C3 - C3 - G2 - G2 - D3 - D3 - A2 - A2 - G2 - G2 - G2 - G2 - C3 - G2 - C3 - - -"
         },
-        {
-          "wave": "sine",
-          "volume": 0.05,
-          "notes": "- - C4 - - - C4 - - - C4 - - - C4 - - - C4 - - - C4 - - - C4 - - - C4 -"
-        }
+        {"wave":"sine","volume":0.05,"notes":"- - C4 - - - C4 - - - C4 - - - C4 - - - C4 - - - C4 - - - C4 - - - C4 -"}
       ]
     }
   },
@@ -822,23 +818,30 @@
   },
   "shake": {"stomp":3,"hurt":7,"spiked":7,"fell":5,"land":1.5},
   "components": {
-    "player": {}, "cam": {}, "demo": {}, "ghost": {}, "enemy": {}, "coin": {}, "goal": {},
-    "squash": {}, "life": {"ticks": 0}
+    "player": {},
+    "cam": {},
+    "demo": {},
+    "ghost": {},
+    "enemy": {},
+    "coin": {},
+    "goal": {},
+    "squash": {},
+    "life": {"ticks":0}
   },
   "prefabs": {
-    "hero_body": {"size": {"x":20,"y":28}, "drawSize": {"x":32,"y":32}, "sprite": "hero_idle"},
-    "player": {"extends": "hero_body", "components": {"player": {}, "cam": {}}, "facing": 1},
-    "hero_demo": {"extends": "hero_body", "components": {"demo": {}}, "facing": 1},
-    "ghost": {"extends": "hero_body", "components": {"ghost": {}, "cam": {}}, "sprite": "hero_hurt", "vel": {"x":0,"y":-480}},
+    "hero_body": {"size":{"x":20,"y":28},"drawSize":{"x":32,"y":32},"sprite":"hero_idle"},
+    "player": {"extends":"hero_body","components":{"player":{},"cam":{}},"facing":1},
+    "hero_demo": {"extends":"hero_body","components":{"demo":{}},"facing":1},
+    "ghost": {"extends":"hero_body","components":{"ghost":{},"cam":{}},"sprite":"hero_hurt","vel":{"x":0,"y":-480}},
     "slime": {
-      "components": {"enemy": {}},
+      "components": {"enemy":{}},
       "size": {"x":26,"y":20},
       "drawSize": {"x":32,"y":32},
       "sprite": "slime_walk",
       "facing": -1
     },
     "slime_dead": {
-      "components": {"squash": {}, "life": {"ticks": 30}},
+      "components": {"squash":{},"life":{"ticks":30}},
       "size": {"x":26,"y":8},
       "drawSize": {"x":32,"y":32},
       "sprite": "slime_flat"
@@ -893,18 +896,12 @@
     "scene": "start"
   },
   "systems": [
-    {
-      "use": "platformerControl",
-      "with": {"tag":"player","speed":200,"jump":610,"accel":1600,"decel":2400,"jumpCut":0.45}
-    },
+    {"use":"platformerControl","with":{"tag":"player","speed":200,"jump":610,"accel":1600,"decel":2400,"jumpCut":0.45}},
     {"use":"patrol","with":{"tag":"enemy","speed":45}},
     {"use":"gravity","with":{"tag":"player","g":1500,"maxFall":760}},
     {"use":"gravity","with":{"tag":"enemy","g":1500,"maxFall":760}},
     {"use":"gravity","with":{"tag":"ghost","g":1500}},
-    {
-      "use": "moveAndCollide",
-      "with": {"tag":"player","hazardEvent":"spiked","fallEvent":"fell","landEvent":"land"}
-    },
+    {"use":"moveAndCollide","with":{"tag":"player","hazardEvent":"spiked","fallEvent":"fell","landEvent":"land"}},
     {"use":"moveAndCollide","with":{"tag":"enemy"}},
     {"use":"move","with":{"tag":"ghost"}},
     {
