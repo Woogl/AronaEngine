@@ -5,6 +5,7 @@
 import { performance } from "node:perf_hooks";
 import { system } from "../engine/sim/params.ts";
 import { builtinSystems } from "../engine/sim/systems.ts";
+import { numVar } from "../engine/sim/vars.ts";
 import { createState, step } from "../engine/sim/world.ts";
 import type { GameDef } from "../engine/sim/types.ts";
 
@@ -44,7 +45,7 @@ export function benchDef(n: number): GameDef {
 const systems = {
   ...builtinSystems,
   countHits: system({}, "bench: hit 이벤트마다 hits+1", (ctx) => {
-    for (const ev of ctx.game.events) if (ev.type === "hit") ctx.game.vars.hits += 1;
+    for (const ev of ctx.game.events) if (ev.type === "hit") ctx.game.vars.hits = numVar(ctx.game.vars, "hits") + 1;
   }),
 };
 

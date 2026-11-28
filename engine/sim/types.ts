@@ -4,6 +4,8 @@ import type { SystemDef } from "./params.ts";
 
 export type Vec = { x: number; y: number };
 export type Scalar = number | string | boolean;
+/** 전역 값 (state.vars·game.json vars): 이름 → 숫자·문자열·참거짓. 게임 코드는 components.gen.ts 의 vars(ctx.game) 로 타입이 붙은 채 읽고 쓴다 */
+export type Vars = Record<string, Scalar>;
 
 /** 컴포넌트 하나의 값. 필드 이름 → 값. 필드와 타입은 game.json components (또는 빌트인 컴포넌트) 가 정한다 */
 export type Component = Record<string, Scalar>;
@@ -90,7 +92,7 @@ export interface State {
   rng: number; // RNG 내부 상태 (State에 포함 → 스냅샷만으로 완전 복원)
   nextId: number;
   status: Status;
-  vars: Record<string, number>;
+  vars: Vars;
   /** ECS 저장소 (아키타입 테이블 + 열 배열). 읽을 때는 ecs.ts 의 entities()/dumpState() */
   ecs: EcsStore;
   events: GameEvent[]; // 이번 틱에 발생한 이벤트
@@ -193,7 +195,7 @@ export interface SceneDef {
   systems?: SystemRef[];
   hud?: HudItem[];
   widgets?: WidgetDef[];
-  vars?: Record<string, number>; // 씬 진입 시 이 값들로 덮어씀 (나머지 vars 는 이어짐)
+  vars?: Vars; // 씬 진입 시 이 값들로 덮어씀 (나머지 vars 는 이어짐)
   bgm?: string; // music 이름. 없으면 게임의 bgm (다른 씬 위에 올린 씬이면 아래 씬의 음악이 이어진다)
   onWin?: string; // status 가 won 이 되면 이 씬으로 (없으면 게임 승리로 종료). 다른 씬 위에 올린 씬에서는 보지 않는다
   onLose?: string; // status 가 lost 가 되면 이 씬으로 (없으면 게임 패배로 종료). 다른 씬 위에 올린 씬에서는 보지 않는다
@@ -266,7 +268,8 @@ export interface GameDef {
   tickRate: number;
   world: { width: number; height: number; background: string };
   actions: Record<string, ActionDef>; // 액션 이름 → 키보드/게임패드/마우스
-  vars: Record<string, number>;
+  /** 전역 값: 이름 → 처음 값 (숫자·문자열·참거짓). 처음 값의 타입이 그 변수의 타입이다 (씬 덮어쓰기·저장 값도 같은 타입) */
+  vars: Vars;
   /** 게임 전용 컴포넌트 선언: 이름 → { 필드: 기본값 }. 값의 타입이 필드 타입이다. {} 는 태그 */
   components?: Record<string, Component>;
   prefabs: Record<string, PrefabDef>;
@@ -316,10 +319,10 @@ export interface GameDef {
   post?: PostDef;
 }
 
-/** 다국어 글. 글(HUD text)에서 `{@키}` 로 쓰면 지금 언어의 문자열이 나온다. 문자열을 State 에 담지 않는다: 고른 언어는 숫자 변수(langs 의 번호)다 */
+/** 다국어 글. 글(HUD text)에서 `{@키}` 로 쓰면 지금 언어의 문자열이 나온다. 고른 언어는 문자열 변수(langs 의 언어 코드)다 */
 export interface LocaleDef {
   langs: string[]; // 언어 코드 (예: ["ko", "en"]). 첫 번째가 기본 언어
-  var: string; // 지금 언어의 번호(langs 의 몇 번째)를 담은 vars 이름. 게임 시스템이 바꾸고, save.vars 에 넣으면 다음에도 남는다
+  var: string; // 지금 언어 코드(langs 의 하나)를 담은 문자열 vars 이름. 게임 시스템이 바꾸고, save.vars 에 넣으면 다음에도 남는다
   /** 키 → 언어별 글 (langs 와 같은 순서·같은 개수). 글 안에 `{변수}` 를 쓸 수 있다 */
   strings: Record<string, string[]>;
 }

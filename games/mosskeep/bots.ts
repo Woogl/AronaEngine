@@ -4,7 +4,7 @@ import { entities } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
 import { tileAt } from "../../engine/sim/tilemap.ts";
 import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
-import { C, V } from "./components.gen.ts";
+import { C, V, vars } from "./components.gen.ts";
 
 const STEPS: [string, number, number][] = [
   ["left", -1, 0],
@@ -46,7 +46,7 @@ export const quester: Policy = (s, def) => {
   if (step.ready === true && (me.pos.x !== step.tx || me.pos.y !== step.ty)) return []; // 걷는 중
   const blocked = new Set(all.filter((e) => has(e, C.solid)).map((e) => at(e).join(",")));
   const [ex, ey] = at(elder);
-  const seeking = s.vars[V.quest] === 1 && s.vars[V.lantern] === 0 && lantern;
+  const seeking = vars(s)[V.quest] === "accepted" && vars(s)[V.lantern] === 0 && lantern;
   if (at(me)[0] === ex && at(me)[1] === ey + 1 && !seeking) return step.dx === 0 && step.dy === -1 ? tapAct(s) : ["up"]; // 장로 아래 칸: 위를 보고 말을 건다
   const goal: [number, number] = seeking ? at(lantern) : [ex, ey + 1];
   const walk = firstStep(def, blocked, at(me), goal);
@@ -67,9 +67,9 @@ const PAUSE_EVERY = 300;
 
 /** 메뉴를 한 바퀴 도는 봇: 타이틀 → 설정(언어·소리를 바꾼다) → 게임 → 일시정지 → 계속, 그 뒤로는 quester 처럼 끝까지 간다 */
 export const tourist: Policy = (s, def) => {
-  const changed = s.vars[V.lang] !== 0;
+  const changed = vars(s)[V.lang] !== def.locale?.langs[0];
   if (s.scene === "title") return changed ? choose(s, "goto", "play") : choose(s, "push", "settings");
-  if (s.scene === "settings") return !changed ? choose(s, "emit", "lang") : s.vars[V.volume] === s.vars[V.volumeMax] ? choose(s, "emit", "volume") : choose(s, "pop", true);
+  if (s.scene === "settings") return !changed ? choose(s, "emit", "lang") : vars(s)[V.volume] === vars(s)[V.volumeMax] ? choose(s, "emit", "volume") : choose(s, "pop", true);
   if (s.scene === "pause") return choose(s, "pop", true);
   if (s.scene === "play" && s.tick % PAUSE_EVERY === PAUSE_EVERY / 2) return ["menu"];
   return quester(s, def);
