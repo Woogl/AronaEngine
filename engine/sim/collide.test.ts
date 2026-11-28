@@ -172,7 +172,7 @@ test("발판: 천장 아래로 올라가는 발판은 탄 엔티티를 천장 �
 // platform 타일: 발판 엔티티와 같은 규칙 (위에서만 밟힌다)
 const oneWay = (rows: string[], at: { x: number; y: number }, vel = { x: 0, y: 0 }) =>
   world(rows, {
-    tilemap: { tileSize: TS, legend: { "#": { solid: true }, "-": { platform: true } }, rows },
+    tilemap: { tileSize: TS, legend: { "#": { solid: true }, "-": { platform: true }, "/": { slope: "up" } }, rows },
     prefabs: { ...world(rows).prefabs, hero: { components: { hero: {} }, size: { x: 20, y: 28 }, vel } },
     initial: [{ prefab: "hero", pos: at }],
     systems: physics,
@@ -215,4 +215,114 @@ test("검증: platform 은 solid·slope·prefab 과 함께 쓰지 않는다", ()
   const ok = world(HILL);
   ok.tilemap!.legend["-"] = { platform: true };
   assert.deepEqual(validateDef(ok, builtinSystems), []);
+});
+
+// 터널링: 한 틱 이동이 타일·몸보다 길어도 뚫지 않는다
+test("터널링: 아주 빠르게 떨어져도 한 칸 두께 바닥·platform 타일을 뚫지 않는다", () => {
+  for (const floor of ["#", "-"]) {
+    const rows = ["........", "........", "........", "........", floor.repeat(8), "........", "........", "........"];
+    const def = oneWay(rows, { x: 100, y: 4 * TS - 24 }, { x: 0, y: 6000 }); // 바닥 10px 위에서 한 틱 100px: 바닥(32px)+몸(28px)보다 길다
+    const seen = walk(def, 0, 10);
+    for (const [i, e] of seen.entries()) assert.ok(bottom(e) <= 4 * TS + 0.01, `${floor} 틱 ${i}: 바닥 아래로 빠지지 않는다 (발 ${bottom(e)})`);
+    assert.equal(bottom(seen[seen.length - 1]), 4 * TS, `${floor}: 바닥 윗면에 섰다`);
+    assert.equal(seen[seen.length - 1].onGround, true);
+  }
+});
+
+test("터널링: 아주 빠르게 옆으로 달려도 한 칸 두께 벽을 뚫지 않는다", () => {
+  for (const vx of [6000, -6000]) {
+    const def = oneWay(["........", "....#...", "....#...", "########"], { x: vx > 0 ? 48 : 7 * TS - 16, y: 3 * TS - 14 });
+    const seen = walk(def, vx, 10);
+    for (const [i, e] of seen.entries()) assert.ok(vx > 0 ? e.pos.x + 10 <= 4 * TS + 0.01 : e.pos.x - 10 >= 5 * TS - 0.01, `vx ${vx} 틱 ${i}: 벽 앞에 멈춘다 (x ${e.pos.x})`);
+  }
+});
+
+test("터널링: 아주 빠르게 떨어져도 경사를 뚫지 않고 표면에 내려앉는다", () => {
+  const def = oneWay(["........", "........", "........", "........", "..../...", "########"], { x: 4 * TS + 16, y: 20 }, { x: 0, y: 6000 });
+  const last = walk(def, 0, 10).at(-1)!;
+  assert.equal(last.onGround, true);
+  assert.ok(Math.abs(bottom(last) - (5 * TS - 16)) < 0.01, `경사 표면 위 (발 ${bottom(last)})`);
+});
+
+// overlap: 원·사각 정확 판정과 빠른 총알
+const hits = (prefabs: GameDef["prefabs"], initial: GameDef["initial"], ticks = 1) => {
+  const def = world(["........"], { world: { width: 2000, height: 2000, background: "#000" }, tilemap: undefined, components: { shot: {}, foe: {} }, prefabs, initial, systems: [{ use: "move" }, { use: "overlap", with: { a: "shot", b: "foe", event: "hit" } }] });
+  let s = createState(def, 1);
+  let n = 0;
+  for (let i = 0; i < ticks; i++) (s = step(def, builtinSystems, s, [])), (n += s.events.filter((e) => e.type === "hit").length);
+  return n;
+};
+
+test("overlap: 빠른 총알이 한 틱에 얇은 적을 건너뛰지 않는다", () => {
+  const prefabs = {
+    shot: { components: { shot: {} }, shape: "circle" as const, size: { x: 4, y: 4 }, vel: { x: 1800, y: 0 } }, // 한 틱 30px
+    foe: { components: { foe: {} }, size: { x: 4, y: 40 } },
+  };
+  // 총알이 적 바로 앞(왼쪽 20px)에서 출발: 다음 틱 끝에는 적 오른쪽 10px 에 있다
+  assert.equal(hits(prefabs, [{ prefab: "shot", pos: { x: 80, y: 100 } }, { prefab: "foe", pos: { x: 100, y: 100 } }], 3), 1, "지나가며 한 번 맞는다");
+  // 비껴가는 총알은 맞지 않는다
+  assert.equal(hits(prefabs, [{ prefab: "shot", pos: { x: 80, y: 125 } }, { prefab: "foe", pos: { x: 100, y: 100 } }], 3), 0, "비껴가면 안 맞는다");
+});
+
+test("overlap: 원과 사각형은 모서리 근처에서 정확히 판정한다", () => {
+  const prefabs = {
+    shot: { components: { shot: {} }, shape: "circle" as const, size: { x: 20, y: 20 } }, // 반지름 10
+    foe: { components: { foe: {} }, size: { x: 40, y: 40 } }, // 모서리 (120, 120)
+  };
+  const at = (x: number, y: number) => hits(prefabs, [{ prefab: "shot", pos: { x, y } }, { prefab: "foe", pos: { x: 100, y: 100 } }]);
+  assert.equal(at(128, 128), 0, "모서리에서 대각선 11.3px: AABB 로는 겹치지만 원은 닿지 않는다");
+  assert.equal(at(127, 127), 1, "모서리에서 대각선 9.9px: 닿는다");
+  assert.equal(at(129, 100), 1, "변 바로 옆 9px: 닿는다");
+  assert.equal(at(131, 100), 0, "변에서 11px: 안 닿는다");
+  assert.equal(at(100, 100), 1, "원 중심이 사각형 안");
+  // 순서를 바꿔도 같다 (a 가 사각, b 가 원)
+  const swapped = { shot: { components: { shot: {} }, size: { x: 40, y: 40 } }, foe: { components: { foe: {} }, shape: "circle" as const, size: { x: 20, y: 20 } } };
+  assert.equal(hits(swapped, [{ prefab: "shot", pos: { x: 100, y: 100 } }, { prefab: "foe", pos: { x: 128, y: 128 } }]), 0);
+  assert.equal(hits(swapped, [{ prefab: "shot", pos: { x: 100, y: 100 } }, { prefab: "foe", pos: { x: 127, y: 127 } }]), 1);
+});
+
+test("터널링: 조각으로 나눠 움직여도 바닥 위에서는 매 틱 onGround, 빠른 착지 틱에 landEvent", () => {
+  // 한 칸 바닥 위를 틱당 50px 로 달린다 (조각 여러 개)
+  const run = walk(oneWay(["................", "................", "################"], { x: 16, y: 2 * TS - 14 }), 3000, 8);
+  for (const [i, e] of run.entries()) assert.equal(e.onGround, true, `틱 ${i}: 바닥 위 (x ${e.pos.x})`);
+  // 바닥 16px 위에서 틱당 50px 로 떨어지면 첫 조각에서 착지: 그 틱에 onGround·land
+  const def = oneWay(["........", "........", "........", "########"], { x: 100, y: 3 * TS - 14 - 16 }, { x: 0, y: 3000 });
+  const d = { ...def, systems: [physics[0], { use: "moveAndCollide", with: { tag: "hero", platforms: "plat", landEvent: "land" } }] };
+  const s = step(d, builtinSystems, createState(d, 1), []);
+  assert.equal(hero(s).onGround, true, "착지한 틱에 땅 위");
+  assert.equal(bottom(hero(s)), 3 * TS);
+  assert.deepEqual(s.events.map((e) => e.type), ["land"], "착지 틱에 landEvent");
+});
+
+test("터널링: 내려가는 발판에 앞 조각에서 착지하면 남은 조각 동안 실려 가 틱 끝에도 발판 위", () => {
+  const def = platWorld({ x: 0, y: 300 }, { x: 100, y: 150 - 4 - 14 - 10 }, { x: 0, y: 3000 });
+  let s = createState(def, 1);
+  for (let i = 0; i < 5; i++) {
+    s = step(def, builtinSystems, s, []);
+    assert.equal(hero(s).onGround, true, `틱 ${i}: 발판 위`);
+    assert.ok(Math.abs(bottom(hero(s)) - (plat(s).pos.y - 4)) < 0.01, `틱 ${i}: 윗면에 붙어 있다 (발 ${bottom(hero(s))}, 윗면 ${plat(s).pos.y - 4})`);
+  }
+});
+
+test("터널링: 조각으로 나눠 빠르게 언덕을 넘어도 내리막 표면에 붙고, 턱을 벗어난 틱에는 공중", () => {
+  const hill = ["................", "................", "....../##\\......", "################"];
+  for (const vx of [1500, -1500]) {
+    const def = world(hill, { initial: [{ prefab: "hero", pos: { x: vx > 0 ? 16 : 15 * TS + 16, y: 3 * TS - 14 } }], systems: physics });
+    const seen = walk(def, vx, 18); // 틱당 25px: 조각 2개
+    // 언덕 위(오르막·꼭대기·내리막 칸)에 있는 동안 내내 표면에 붙어 있다 (내리막 끝에서 평지로 내려설 때 한 틱 뜨는 것은 조각과 상관없는 예전 동작)
+    const onHill = seen.filter((e) => e.pos.x >= 6 * TS && e.pos.x <= 10 * TS);
+    assert.ok(onHill.length >= 4, `언덕 위 틱이 충분하다 (${onHill.length})`);
+    // 중심 아래 표면 높이: 오르막 칸(6)은 오른쪽으로 올라가고, 꼭대기(7·8)는 64, 내리막 칸(9)은 내려간다
+    const surface = (x: number) => Math.min(x < 7 * TS ? 3 * TS - (x - 6 * TS) : x < 9 * TS ? 2 * TS : 2 * TS + (x - 9 * TS), 3 * TS);
+    for (const e of onHill) {
+      assert.equal(e.onGround, true, `vx ${vx}: 언덕 위에서 땅에 붙어 있다 (x ${e.pos.x}, 발 ${bottom(e)})`);
+      assert.ok(Math.abs(bottom(e) - surface(e.pos.x)) < 0.01, `vx ${vx}: 발이 중심 아래 표면에 있다 (x ${e.pos.x}, 발 ${bottom(e)})`);
+    }
+    assert.equal(Math.min(...seen.map(bottom)), 2 * TS, `vx ${vx}: 언덕 꼭대기를 지났다`);
+  }
+  // 한 칸 높은 턱 위를 틱당 50px 로 달려 끝을 벗어나면 그 틱에 공중
+  const ledge = world(["................", "................", "####............", "################"], { initial: [{ prefab: "hero", pos: { x: 16, y: 2 * TS - 14 } }], systems: physics });
+  const off = walk(ledge, 3000, 4).find((e) => e.pos.x - 10 > 4 * TS);
+  assert.ok(off, "턱을 벗어났다");
+  assert.equal(off.onGround, false, `턱을 벗어난 틱에는 공중 (x ${off.pos.x})`);
 });
