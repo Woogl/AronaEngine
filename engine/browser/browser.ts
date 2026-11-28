@@ -54,9 +54,20 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   canvas.width = view.width;
   canvas.height = view.height;
   canvas.id = "ruon-canvas";
-  canvas.style.cssText = "max-width:100%;max-height:100vh;image-rendering:pixelated;outline:none";
+  canvas.style.cssText = "display:block;image-rendering:pixelated;outline:none";
   canvas.tabIndex = 0;
   document.body.append(canvas);
+  // 화면 맞춤: 비율을 지키며 창(모바일은 보이는 영역)에 꽉 차게 키운다. 창 크기·방향이 바뀌면 다시 맞춘다
+  const fit = () => {
+    const vv = window.visualViewport;
+    const w = vv?.width ?? innerWidth, h = vv?.height ?? innerHeight;
+    const s = Math.min(w / view.width, h / view.height);
+    canvas.style.width = `${Math.floor(view.width * s)}px`;
+    canvas.style.height = `${Math.floor(view.height * s)}px`;
+  };
+  fit();
+  addEventListener("resize", fit);
+  window.visualViewport?.addEventListener("resize", fit);
   canvas.focus();
   // 렌더러(WebGPU)는 비동기로 만든다. 만들기 전에는 시뮬레이션만 돈다. 이 브라우저가 WebGPU 를 못 쓰면 안내를 띄운다
   let renderer: Renderer | undefined;
