@@ -4,9 +4,10 @@
 // - 엔티티 번호는 재사용하지 않는다 (nextId 증가). 번호 → (테이블, 행) 색인은 State 밖에서 만든다.
 // - 테이블 안의 행은 항상 엔티티 번호(= 생성) 순서다 (삭제는 안정적 압축, 이동은 정렬 삽입).
 //   테이블끼리의 순서는 아키타입이 만들어진 순서다. 번호 순서가 필요하면 rowsById / ctx.rows.
-// 사람이/AI가 읽을 때는 entities()/dumpState() 로 엔티티별 JSON 으로 바꿔 본다.
+// AI 가 디버깅할 때는 entities()/dumpState() 로 열을 엔티티별 JSON 으로 다시 묶어 본다.
 import { componentFields } from "./components.ts";
-import type { Component, Entity, GameDef, Scalar, State } from "./types.ts";
+import { extendsChain, resolvePrefab } from "./prefabs.ts";
+import type { Component, Entity, GameDef, PrefabDef, Scalar, State } from "./types.ts";
 
 export type Cell = Scalar | null;
 
@@ -183,7 +184,7 @@ export const entitiesWith = (state: Pick<State, "ecs">, component: string) => en
 export const entityCount = (state: Pick<State, "ecs">) => state.ecs.tables.reduce((n, t) => n + t.ids.length, 0);
 
 /** AI 디버깅용 덤프: 저장소 대신 엔티티별 JSON. __engine.dump(), npm run sim -- --dump */
-export function dumpState(state: State) {
+export function dumpState(state: State, def?: GameDef) {
   return {
     tick: state.tick,
     scene: state.scene,
@@ -191,7 +192,20 @@ export function dumpState(state: State) {
     vars: state.vars,
     archetypes: state.ecs.tables.map((t) => ({ components: t.components, count: t.ids.length })),
     entities: entities(state),
+    // extends 를 쓰는 프리팹은 상속이 풀린 최종 값 (어디서 이어받았는지 from 과 함께)
+    ...(def ? { prefabs: resolvedPrefabs(def) } : {}),
   };
+}
+
+export function resolvedPrefabs(def: GameDef) {
+  const out: Record<string, { from: string[] } & PrefabDef> = {};
+  for (const name of Object.keys(def.prefabs ?? {})) {
+    if (def.prefabs[name].extends === undefined) continue;
+    const { chain } = extendsChain(def, name);
+    const p = resolvePrefab(def, name);
+    if (p) out[name] = { from: chain.slice(1), ...p };
+  }
+  return out;
 }
 
 /** 읽기 쉬운 엔티티 객체를 저장소에 넣는다 (테스트·도구용. 시뮬레이션은 ctx.spawn 을 쓴다) */

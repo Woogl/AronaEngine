@@ -132,7 +132,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     getState: () => structuredClone(state),
     /** AI 디버깅용: 저장소(열 배열) 대신 엔티티별로 읽기 쉬운 JSON. id 를 주면 그 엔티티만 */
     dump: (id?: number) => {
-      const d = dumpState(state);
+      const d = dumpState(state, def);
       return id === undefined ? d : d.entities.find((e) => e.id === id);
     },
     hash: () => hashState(state),

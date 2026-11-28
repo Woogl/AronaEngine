@@ -1,7 +1,7 @@
 // 프리팹 상속(extends)과 부모/자식(children + followParent).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { entities } from "./ecs.ts";
+import { dumpState, entities } from "./ecs.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
@@ -119,4 +119,17 @@ test("검증: 잘못된 children 모양은 던지지 않고 오류로 보고, fo
   const sc = def({ startScene: "a", scenes: { a: { systems: [{ use: "move" }] } } });
   errs = validateDef(sc, builtinSystems).join("\n");
   assert.match(errs, /scenes\.a: systems: 자식이 있는 프리팹\(ship\)이 생기므로 followParent 가 필요/);
+});
+
+test("extends: 깊이는 2단계까지, 덤프는 상속이 풀린 최종 값을 보여 준다", () => {
+  const d = def();
+  d.prefabs.boss = { extends: "tank", color: "#00f" }; // boss → tank → base (2단계)
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  d.prefabs.megaboss = { extends: "boss" }; // 3단계
+  assert.match(validateDef(d, builtinSystems).join("\n"), /prefabs\.megaboss\.extends: 상속이 3단계 \(megaboss → boss → tank → base\)/);
+  delete d.prefabs.megaboss;
+  const dump = dumpState(createState(d, 1), d);
+  assert.deepEqual(dump.prefabs?.boss.from, ["tank", "base"]);
+  assert.equal(dump.prefabs?.boss.color, "#00f");
+  assert.deepEqual(dump.prefabs?.boss.components?.hp, { v: 9, max: 5 });
 });

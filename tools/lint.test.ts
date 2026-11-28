@@ -29,3 +29,13 @@ test("린트: @ts-ignore / @ts-nocheck 를 잡는다", () => {
   assert.equal(lint("/* @ts-" + "nocheck */").length, 1);
   assert.deepEqual(lint("// @ts-expect-error 이유\nlet a = 1;"), []);
 });
+
+test("린트: 클래스 상속을 잡는다 (ECS: 컴포넌트는 데이터, 시스템은 함수)", () => {
+  assert.equal(lint("class Tank extends Enemy {}").length, 1);
+  assert.equal(lint("export class A<T> extends B<T> {").length, 1);
+  assert.deepEqual(lint('const s = "class A extends B"; type X<T extends string> = T;'), []);
+  assert.deepEqual(lint("class Box<T extends string> { v!: T }"), [], "제네릭 제약은 상속이 아님");
+  assert.equal(lint("const A = class extends B {};").length, 1);
+  assert.equal(lint("export default class extends B {}").length, 1);
+  assert.deepEqual(lint("let a = 1;\nclass Foo\n  extends Bar {}"), ["x.ts:2: 클래스 상속 금지 (ECS: 컴포넌트는 데이터, 시스템은 함수. 데이터 기본값은 프리팹 extends)"]);
+});

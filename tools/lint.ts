@@ -1,5 +1,6 @@
 // 강타입 린트 (`npm run lint`, CI 에서 실행). 의존성 없는 작은 검사기:
 //   - 코드에 `any` 타입 금지 (문자열·주석 안의 단어는 무시)
+//   - 클래스 상속(class X extends Y) 금지: 정통 ECS 에서 컴포넌트는 데이터, 시스템은 함수
 //   - `@ts-ignore`, `@ts-nocheck` 금지 (타입 오류는 고친다. 꼭 필요하면 이유와 함께 @ts-expect-error)
 // 대상: src, games, tools 아래 .ts 파일.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -103,6 +104,13 @@ export function lintSource(file: string, src: string): string[] {
     .forEach((line, n) => {
       if (/(?<![\w$.])any(?![\w$])/.test(line)) errs.push(`${file}:${n + 1}: any 금지 (unknown 으로 받고 좁히거나 정확한 타입을 쓴다)`);
     });
+  // 클래스 상속: 여러 줄·익명 클래스·제네릭 매개변수(<T extends X> 는 상속 아님)까지 전체 코드에서 찾는다
+  const code = codeOnly(src);
+  const classExtends = /(?<![\w$.])class(?:\s+[\w$]+)?\s*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?\s*extends\b/g;
+  for (const m of code.matchAll(classExtends)) {
+    const line = code.slice(0, m.index).split("\n").length;
+    errs.push(`${file}:${line}: 클래스 상속 금지 (ECS: 컴포넌트는 데이터, 시스템은 함수. 데이터 기본값은 프리팹 extends)`);
+  }
   return errs;
 }
 
