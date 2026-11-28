@@ -404,7 +404,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     const does = (v: unknown) => v !== undefined && v !== "" && v !== false;
     if (acts.some((b) => does(b.goto) || does(b.push) || does(b.pop) || does(b.emit))) nd(d.systems?.some((x) => x.use === "focus"), "systems: 할 일(goto·push·pop·emit)이 있는 버튼이 생기므로 focus 가 필요");
     if (name) nd(!acts.some((b) => b.push === name), `버튼의 push: 지금 씬 "${name}" 을 다시 올릴 수 없다`);
-    if (name && name === def.startScene) nd(!acts.some((b) => b.pop === true), `버튼의 pop: 시작 씬 "${name}" 아래에는 깔린 씬이 없다 (pop 은 올린 씬에서만)`);
+    if (!def.scenes || name === def.startScene) nd(!acts.some((b) => b.pop === true), `버튼의 pop: 시작 씬 "${name}" 아래에는 깔린 씬이 없다 (pop 은 올린 씬에서만)`);
     for (const l of listens) nd(events.has(l.name), `${l.path}: "${l.name}" 를 발생시키는 시스템이 없음 (게임 전용 시스템이 emit 한다면 emits() 로 선언)`);
     const tm = d.tilemap;
     if (tm) {
