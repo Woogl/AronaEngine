@@ -26,6 +26,8 @@ export interface Replay {
   errors: string[]; // 페이지 오류·콘솔 오류(WebGPU 검증 오류는 콘솔에만 나온다)·WebGPU 아님
   /** 틱마다 입력 하나씩 진행하고, 그린 프레임이 화면에 올라갈 때까지 기다린다 */
   play(inputs: string[][]): Promise<void>;
+  /** 그린 프레임이 화면에 올라간 뒤 렌더러가 아직 WebGPU 인지 확인한다 (아니면 errors 에 넣는다) */
+  shown(): Promise<void>;
   hash(): Promise<string>;
 }
 
@@ -56,6 +58,9 @@ export async function openReplay(browser: Browser, id: string, seed: number, { s
         const e = (window as EngineWindow).__engine!;
         for (const a of chunk) e.step(1, a);
       }, inputs);
+      await this.shown();
+    },
+    async shown() {
       // 그린 뒤에 렌더러를 본다 (마지막 프레임을 그리다 장치를 잃은 경우까지)
       const now = await page.evaluate(() => new Promise<string>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r((window as EngineWindow).__engine!.renderer())))));
       if (now !== "webgpu" && !errors.some((m) => m.startsWith("렌더러 "))) errors.push(`렌더러 ${now} (재생 중 WebGPU 를 잃었다)`);

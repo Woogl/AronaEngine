@@ -103,6 +103,7 @@ try {
   errors = replay.errors;
   if (errors.length) throw new Error(errors.join("\n"));
   result = values.gif ? await recordGif(replay) : await recordWebm(replay);
+  await replay.shown();
   hash = await replay.hash();
   await replay.page.close();
 } finally {
