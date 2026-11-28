@@ -9,7 +9,7 @@ import { engineFeatures, gameFiles } from "./features.ts";
 export const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /** 저장소 주소 (llms.txt 의 문서 링크) */
-export const REPO = "https://github.com/Woogl/AronaEngine";
+const REPO = "https://github.com/Woogl/AronaEngine";
 
 /** 배포 사이트의 llms.txt: 이 엔진으로 일하려는 AI 가 먼저 읽을 문서(AGENTS.md·docs/rules/ 주제 문서)와 게임 목록 */
 export function llmsTxt(games: GameDef[]): string {
@@ -20,7 +20,7 @@ export function llmsTxt(games: GameDef[]): string {
     "",
     "> AI 가 100% 작성·검증하는 브라우저 2D 게임 엔진. 게임은 game.json(데이터) + systems.ts(규칙), 시뮬레이션은 결정론적이라 봇·리플레이·해시로 검증한다. 사람용 에디터는 없다.",
     "",
-    "작업 규칙은 AGENTS.md(핵심 원칙 + 목차)에서 시작해, 하는 일에 맞는 주제 문서만 읽는다. 검증은 전부 npm 스크립트다 (`npm run check`, `npm run sim -- <game> --json`).",
+    "작업 규칙은 AGENTS.md(핵심 원칙 + 목차)에서 시작해, 하는 일에 맞는 주제 문서만 읽는다. 검증은 전부 npm 스크립트다 (`npm run check`, `npm run -s sim -- <game> --json`).",
     "",
     "## 작업 규칙",
     doc("AGENTS.md"),
