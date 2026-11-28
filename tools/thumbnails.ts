@@ -39,6 +39,7 @@ for (const id of games) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text())); // WebGPU 검증 오류는 콘솔에만 나온다
   await page.goto("file://" + resolve(`dist/${id}.html`) + `?seed=${plan.seed}`);
   await page.waitForFunction(() => !!(window as EngineWindow).__engine && (window as EngineWindow).__engine!.renderer() !== "pending");
   const hash = await page.evaluate(({ seed, inputs }) => {

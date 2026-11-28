@@ -115,7 +115,7 @@ function buildAtlas(sprites: SpriteDef[]) {
   return { W: aw, H: ah, data, rects };
 }
 
-export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: SpriteDef[]) {
+export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: SpriteDef[], onLost?: (reason: string) => void) {
   const gpu = navigator.gpu;
   if (!gpu) return null;
   const adapter = await gpu.requestAdapter();
@@ -140,13 +140,16 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
   const err = await device.popErrorScope();
   if (err) throw new Error(`WebGPU 파이프라인 오류: ${err.message}`);
   const ctx = canvas.getContext("webgpu") as GPUCanvasContext | null;
-  if (!ctx) return null;
+  if (!ctx) {
+    device.destroy();
+    throw new Error("캔버스에서 WebGPU 컨텍스트를 얻지 못했다");
+  }
   ctx.configure({ device, format, alphaMode: "opaque" });
   device.addEventListener("uncapturederror", (e) => console.error("WebGPU 오류:", (e as GPUUncapturedErrorEvent).error.message));
   let lost = false;
   void device.lost.then((info) => {
     lost = true;
-    console.error("WebGPU 장치를 잃었다 (새로고침하면 다시 시도):", info.message);
+    onLost?.(`WebGPU 장치를 잃었다: ${info.message}`);
   });
 
   let atlas = buildAtlas(sprites);

@@ -59,21 +59,26 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   canvas.focus();
   // 렌더러(WebGPU)는 비동기로 만든다. 만들기 전에는 시뮬레이션만 돈다. 이 브라우저가 WebGPU 를 못 쓰면 안내를 띄운다
   let renderer: Renderer | undefined;
-  let rendererState: "pending" | "webgpu" | "unsupported" = "pending";
-  void createRenderer(canvas, def).then((r) => {
+  let rendererState: "pending" | "webgpu" | "unsupported" | "lost" = "pending";
+  // 화면을 못 그리면 안내를 띄우고 소리·터치 패드를 끈다 (시뮬레이션과 __engine 은 계속: 테스트·디버깅용)
+  const showNotice = (state: "unsupported" | "lost", reason: string, text: string) => {
+    rendererState = state;
+    renderer = undefined;
+    console.error(reason);
+    audio.setMuted(true);
+    document.querySelectorAll("[data-touchpad]").forEach((el) => el.remove());
+    const note = document.createElement("p");
+    note.id = "ruon-unsupported";
+    note.style.cssText = "color:#e2e8f0;font:16px/1.6 system-ui,sans-serif;text-align:center;max-width:420px;padding:24px";
+    note.textContent = text;
+    canvas.replaceWith(note);
+  };
+  void createRenderer(canvas, def, (reason) => showNotice("lost", reason, "그래픽 장치 연결이 끊겼습니다. 페이지를 새로고침해 주세요.")).then((r) => {
     if (r.renderer) {
       renderer = r.renderer;
       rendererState = "webgpu";
       draw();
-      return;
-    }
-    rendererState = "unsupported";
-    console.error(r.reason);
-    const note = document.createElement("p");
-    note.id = "ruon-unsupported";
-    note.style.cssText = "color:#e2e8f0;font:16px/1.6 system-ui,sans-serif;text-align:center;max-width:420px;padding:24px";
-    note.textContent = "이 브라우저는 WebGPU 를 지원하지 않아 게임을 표시할 수 없습니다. 최신 Chrome·Edge·Safari 로 열어 주세요.";
-    canvas.replaceWith(note);
+    } else showNotice("unsupported", r.reason, "이 브라우저는 WebGPU 를 지원하지 않아 게임을 표시할 수 없습니다. 최신 Chrome·Edge·Safari 로 열어 주세요.");
   });
   const urlSeed = Number(new URLSearchParams(location.search).get("seed"));
   let seed = opts.seed ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
@@ -159,7 +164,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       return id === undefined ? d : d.entities.find((e) => e.id === id);
     },
     hash: () => hashState(state),
-    /** 렌더러 상태: "webgpu" | "pending"(만드는 중) | "unsupported"(이 브라우저에 WebGPU 없음) */
+    /** 렌더러 상태: "webgpu" | "pending"(만드는 중) | "unsupported"(이 브라우저에 WebGPU 없음) | "lost"(장치를 잃음) */
     renderer: () => rendererState,
     pause: () => void (paused = true),
     resume: () => void (paused = false),
