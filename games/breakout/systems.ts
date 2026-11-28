@@ -15,14 +15,14 @@ const rules = system(
     const v = vars(ctx.game);
     const reflected = new Set<number>(); // 이번 틱에 벽돌에 반사된 공 (두 벽돌에 동시에 닿아도 한 번만)
     for (const ev of ctx.events(E.paddle, E.brick, E.miss)) {
-      if (ev.type === E.paddle && ev.a !== undefined && ev.b !== undefined) {
+      if (ev.type === E.paddle) {
         const ball = ctx.get(ev.a), pad = ctx.get(ev.b);
         if (!ball || !pad || ball.vel.y < 0) continue; // 이미 올라가는 공은 무시
         const off = Math.max(-1, Math.min(1, (ball.pos.x - pad.pos.x) / (pad.collider.w / 2)));
         const vx = off * p.maxSideRatio * p.ballSpeed;
         const l = ctx.locate(ev.a);
         if (l) [core(l.t).vx[l.row], core(l.t).vy[l.row]] = [vx, -Math.sqrt(p.ballSpeed * p.ballSpeed - vx * vx)];
-      } else if (ev.type === E.brick && ev.a !== undefined && ev.b !== undefined) {
+      } else if (ev.type === E.brick) {
         const ball = ctx.get(ev.a), brick = ctx.get(ev.b);
         if (!ball || !brick) continue;
         ctx.destroy(ev.b);

@@ -44,7 +44,7 @@ const gridWalk = system(
 /** 줍기: 등불에 닿으면 가방에 넣는다 */
 const collect = system({ pickup: ref("event") }, "pickup 이벤트(b=등불)마다 등불을 지우고 lantern 을 1 로", (ctx, p) => {
   for (const { b } of ctx.events(p.pickup)) {
-    if (b === undefined || !ctx.alive(b)) continue;
+    if (!ctx.alive(b)) continue;
     ctx.destroy(b);
     vars(ctx.game)[V.lantern] = 1;
   }
@@ -103,13 +103,13 @@ const talk = system(
     if (ctx.game.sceneTick === 0)
       for (const { t, row } of ctx.rows(C.dialogue)) say(t.ids[row], v[V.talk] !== p.elder ? p.sign : v[V.quest] === "none" ? p.ask : v[V.lantern] > 0 ? p.thanks : p.wait);
     for (const { a } of ctx.events(p.choice)) {
-      const box = a === undefined ? undefined : ctx.get(a);
+      const box = ctx.get(a);
       if (!box) continue;
       if (box.components.dialogue.choice === 0) (v[V.quest] = "accepted"), say(box.id, p.accept);
       else say(box.id, p.decline);
     }
     for (const { a } of ctx.events(p.end)) {
-      const box = a === undefined ? undefined : ctx.get(a);
+      const box = ctx.get(a);
       if (!box) continue;
       if (box.components.dialogue.id === p.thanks) (v[V.quest] = "done"), ctx.goto(p.clear);
       else ctx.pop();

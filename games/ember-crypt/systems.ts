@@ -337,7 +337,7 @@ const combat = system(
     };
     const heroTop = () => (h ? { x: h.c.x[h.row], y: h.c.y[h.row] - p.popupLift } : { x: 0, y: 0 });
     for (const { a, b } of ctx.events(p.hurt)) {
-      if (a === undefined || b === undefined || !h || v[V.dashT] > 0) continue;
+      if (!h || v[V.dashT] > 0) continue;
       const e = ctx.get(b);
       const raw = Number(e?.components.missile?.dmg ?? e?.components.foe?.dmg ?? e?.components.blast?.dmg ?? 0);
       const dmg = Math.max(1, Math.round(raw - (v[V.armor] + v[V.aPow]) / 2));
@@ -346,7 +346,7 @@ const combat = system(
       if (e?.components.missile) ctx.destroy(b);
     }
     for (const { a, b } of ctx.events(p.burn)) {
-      if (a === undefined || b === undefined || !ctx.alive(a)) continue;
+      if (!ctx.alive(a)) continue;
       const e = ctx.get(a);
       damageFoe(ctx, b, Number(e?.components.bolt?.dmg ?? 0), e?.pos ?? { x: 0, y: 0 }, p.burnKnock, hit);
       ctx.destroy(a);
@@ -405,7 +405,7 @@ const combat = system(
     if (!bossAwake) v[V.bossHp] = 0;
     // 줍기
     for (const { b } of ctx.events(p.grab)) {
-      if (b === undefined || !ctx.alive(b) || !h) continue;
+      if (!ctx.alive(b) || !h) continue;
       const e = ctx.get(b);
       if (!e) continue;
       const power = Number(e.components.loot?.power ?? 0), value = Number(e.components.loot?.value ?? 0), rarity = Number(e.components.loot?.rarity ?? 0);
