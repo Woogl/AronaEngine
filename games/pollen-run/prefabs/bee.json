@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"player":{},"bee":{}},
+  "components": {"player":{},"bee":{},"fsm":{"state":"idle"}},
   "collider": {"shape":"circle","w":22,"h":22},
   "sprite": "bee_hover",
   "facing": 1

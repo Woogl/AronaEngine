@@ -3,6 +3,7 @@ import { core } from "../../engine/sim/ecs.ts";
 import { num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as jump from "../../modules/jump/index.ts";
+import * as motionState from "../../modules/motion-state/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { E, V } from "./components.gen.ts";
 
@@ -45,4 +46,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...jump.systems, dash, rules };
+export const systems: SystemRegistry = { ...builtinSystems, ...jump.systems, ...motionState.systems, dash, rules };

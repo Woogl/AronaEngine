@@ -119,6 +119,19 @@ export function pair<T>(item: Param<T>, description?: string): Param<[T, T]> {
   };
 }
 
+/** 이름 → 값 표 (예: 상태 이름 → 그림). 키는 자유, 값은 모두 item */
+export function dict<T>(item: Param<T>, description?: string): Param<Record<string, T>> {
+  return {
+    hint: `{이름:${item.hint}}`,
+    description,
+    schema: () => desc({ type: "object", additionalProperties: item.schema() }, description),
+    check(v, path, r) {
+      if (typeOf(v) !== "object") return void r.errors.push(`${path}: 객체여야 함 (실제 ${show(v)})`);
+      for (const [k, x] of Object.entries(v as Record<string, unknown>)) item.check(x, `${path}.${k}`, r);
+    },
+  };
+}
+
 /** a 또는 b (예: 액션 이름 하나 또는 배열) */
 export function either<A, B>(a: Param<A>, b: Param<B>, description?: string): Param<A | B> {
   return {

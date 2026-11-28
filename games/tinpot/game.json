@@ -266,9 +266,10 @@
     {"use":"moveAndCollide","with":{"tag":"grenade"}},
     {"use":"move","with":{"tag":["shot","bullet"]}},
     {"use":"followParent"},
+    {"use":"motionState","with":{"tag":"player","minSpeed":20}},
     {
       "use": "animate",
-      "with": {"tag":"player","idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_drop","minSpeed":20}
+      "with": {"tag":"player","pictures":{"idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_drop"}}
     },
     {
       "use": "pose",
