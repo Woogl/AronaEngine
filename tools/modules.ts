@@ -7,8 +7,8 @@ import { builtinSystems } from "../engine/sim/systems.ts";
 import type { SystemRegistry } from "../engine/sim/types.ts";
 
 export const MODULES_DIR = "modules";
-/** 모듈 폴더 이름: 소문자 케밥 (게임 id 와 같은 규칙) */
-export const MODULE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** 모듈 폴더 이름: 글자로 시작하는 소문자 케밥 (생성 코드의 import 이름이 된다) */
+export const MODULE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
 function folders(root: string): string[] {
   const dir = join(root, MODULES_DIR);
@@ -41,7 +41,7 @@ export async function moduleErrors(root = "."): Promise<string[]> {
   for (const n of readdirSync(dir).sort()) if (!statSync(join(dir, n)).isDirectory()) errs.push(`${MODULES_DIR}/${n}: modules/ 에는 모듈 폴더만 둔다`);
   const owner = new Map<string, string>(Object.keys(builtinSystems).map((k) => [k, "빌트인"]));
   for (const name of folders(root)) {
-    if (!MODULE_NAME.test(name)) errs.push(`${MODULES_DIR}/${name}: 모듈 폴더 이름은 소문자 케밥`);
+    if (!MODULE_NAME.test(name)) errs.push(`${MODULES_DIR}/${name}: 모듈 폴더 이름은 글자로 시작하는 소문자 케밥`);
     if (!existsSync(join(dir, name, "index.ts"))) errs.push(`${MODULES_DIR}/${name}: index.ts 가 없다 (systems 를 export 한다)`);
   }
   for (const m of await load(root)) {

@@ -232,8 +232,8 @@ export function usedModules(def: Record<string, unknown>): string[] {
   return modules.filter((m) => Object.keys(m.systems).some((k) => used.has(k))).map((m) => m.name);
 }
 
-/** 모듈 폴더 이름(케밥) → import 이름 (카멜) */
-const camel = (name: string) => name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+/** 모듈 폴더 이름(케밥, 글자로 시작) → import 이름 (카멜 + Module, 생성 코드의 builtinSystems·own 과 겹치지 않게) */
+const camel = (name: string) => `${name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase())}Module`;
 
 /** systems.gen.ts 내용: 빌트인 + 쓰는 기능 모듈 + 게임 전용 시스템 (ownFile: 게임 폴더에 systems.ts 가 있는가) */
 export function systemsSource(def: Record<string, unknown>, ownFile: boolean): string {
@@ -291,7 +291,9 @@ function ownSystems(dir: string, errs: string[]): SystemRegistry {
   const path = join(dir, "systems.ts");
   if (!existsSync(path)) return {};
   try {
-    const mod = requireHere(resolve(path)) as { systems?: SystemRegistry };
+    const abs = resolve(path);
+    delete requireHere.cache[abs]; // 개발 서버처럼 오래 도는 프로세스가 다시 조립할 때 고친 systems.ts 를 읽는다
+    const mod = requireHere(abs) as { systems?: SystemRegistry };
     return mod.systems ?? {};
   } catch (e) {
     errs.push(`${path.replaceAll("\\", "/")}: 읽지 못했다 (${(e as Error).message})`);
