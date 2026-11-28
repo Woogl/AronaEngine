@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** 주석·문자열·정규식 리터럴을 공백으로 바꾼 코드 (줄 번호 유지) */
-export function codeOnly(src: string): string {
+export function codeOnly(src: string, comments?: [number, number][]): string {
   let out = "";
   let i = 0;
   const stack: number[] = []; // 템플릿 리터럴 안의 ${ } 중첩: 각 단계의 중괄호 깊이
@@ -39,11 +39,13 @@ export function codeOnly(src: string): string {
       const j = src.indexOf("\n", i);
       const end = j < 0 ? src.length : j;
       out += blank(src.slice(i, end));
+      comments?.push([i, end]);
       i = end;
     } else if (c === "/" && n === "*") {
       const j = src.indexOf("*/", i + 2);
       const end = j < 0 ? src.length : j + 2;
       out += blank(src.slice(i, end));
+      comments?.push([i, end]);
       i = end;
     } else if (c === '"' || c === "'") {
       let j = i + 1;
@@ -95,19 +97,30 @@ export function codeOnly(src: string): string {
   return out;
 }
 
-/** 검사를 끄는 주석 지시어. 주석 시작(//, /*, 블록 주석의 * 줄) 뒤 같은 줄에 나오면 잡는다 (문자열 속이면 오탐 = 실패라 안전한 쪽) */
+/** 검사를 끄는 지시어. 주석 안 어디서든 잡는다 (줄 앞에 * 가 없는 여러 줄 블록 주석도) */
 export const SUPPRESS =
-  /(?:\/\/|\/\*|^\s*\*).*?(@ts-(?:ignore|nocheck|expect-error)|eslint-(?:disable|enable)|tslint:disable|biome-ignore|deno-lint-ignore|oxlint-disable|prettier-ignore|c8 ignore|istanbul ignore|node:coverage)/;
-/** 테스트 건너뛰기 (테스트 파일의 코드 부분에서) */
-const SKIP = /(?<![\w$.])(?:test|it|describe|suite)\.(skip|todo|only)\b|[{,]\s*(skip|todo|only)\s*:/;
+  /(@ts-(?:ignore|nocheck|expect-error)|eslint-(?:disable|enable)|tslint:disable|biome-ignore|deno-lint-ignore|oxlint-disable|prettier-ignore|c8 ignore|istanbul ignore|node:coverage)/;
+/** 테스트 건너뛰기 (테스트 파일의 코드 부분에서): test.skip(...), { skip: … }, 실행 중 t.skip()/t.todo() */
+const SKIP = /(?<![\w$.])(?:test|it|describe|suite)\.(skip|todo|only)\b|[{,]\s*(skip|todo|only)\s*:|\.(skip|todo)\s*\(/;
 
-/** 억제 주석 검사 (.js/.mjs 는 이것만) */
+/** 주석 내용만 남긴 텍스트 (나머지는 공백, 줄 번호 유지). 지시어는 주석에서만 동작하므로 주석만 본다 */
+function commentsOnly(src: string): string {
+  const ranges: [number, number][] = [];
+  codeOnly(src, ranges);
+  let out = src.replace(/[^\n]/g, " ");
+  for (const [a, b] of ranges) out = out.slice(0, a) + src.slice(a, b) + out.slice(b);
+  return out;
+}
+
+/** 억제 지시어 검사 (.js/.mjs 는 이것만) */
 export function lintSuppress(file: string, src: string): string[] {
   const errs: string[] = [];
-  src.split("\n").forEach((line, n) => {
-    const m = SUPPRESS.exec(line);
-    if (m) errs.push(`${file}:${n + 1}: 억제 주석 금지 (${m[1]}): 오류는 고친다. 규칙이 틀렸으면 규칙을 고치는 PR 을 따로 연다`);
-  });
+  commentsOnly(src)
+    .split("\n")
+    .forEach((line, n) => {
+      const m = SUPPRESS.exec(line);
+      if (m) errs.push(`${file}:${n + 1}: 억제 주석 금지 (${m[1]}): 오류는 고친다. 규칙이 틀렸으면 규칙을 고치는 PR 을 따로 연다`);
+    });
   return errs;
 }
 
@@ -118,7 +131,7 @@ export function lintSource(file: string, src: string): string[] {
       .split("\n")
       .forEach((line, n) => {
         const m = SKIP.exec(line);
-        if (m) errs.push(`${file}:${n + 1}: 테스트 건너뛰기 금지 (${m[1] ?? m[2]}): 실패하면 고친다`);
+        if (m) errs.push(`${file}:${n + 1}: 테스트 건너뛰기 금지 (${m[1] ?? m[2] ?? m[3]}): 실패하면 고친다`);
       });
   }
   codeOnly(src)

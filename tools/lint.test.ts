@@ -32,6 +32,7 @@ test("린트: 억제 주석(@ts-*, eslint-disable 등)을 모두 잡는다", () 
     assert.equal(lint("/* " + d + " */").length, 1, d);
     assert.equal(lint("/**\n * " + d + "\n */").length, 1, d);
     assert.equal(lint("let a = 1; // " + d).length, 1, d);
+    assert.equal(lint("/*\n " + d + " */").length, 1, d); // 줄 앞에 * 가 없는 블록 주석
     assert.equal(lintSuppress("x.mjs", "// " + d).length, 1, d);
   }
   assert.deepEqual(lint("// 그냥 주석: 타입 검사를 끄지 않는다\nlet a = 1;"), []);
@@ -43,6 +44,8 @@ test("린트: 테스트 파일의 skip/todo/only 를 잡고, 일반 파일·문�
   assert.equal(t("describe." + 'only("a", () => {});').length, 1);
   assert.equal(t('test("a", { ' + "skip: true }, () => {});").length, 1);
   assert.equal(t('test("a", { timeout: 1, ' + 'todo: "x" }, () => {});').length, 1);
+  assert.equal(t('test("a", (t) => { t.' + "skip(); });").length, 1);
+  assert.equal(t('test("a", (t) => { t.' + 'todo("x"); });').length, 1);
   assert.deepEqual(t('test("test.skip 이라는 이름", () => {});'), []);
   assert.deepEqual(lint("const o = { only: 1 };"), []);
 });

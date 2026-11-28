@@ -24,8 +24,8 @@ export const GAME_API = ["types.ts", "params.ts", "systems.ts", "ecs.ts", "compo
 export const GAME_TEST_API = ["contract.ts"];
 /** sim 층 코드에 나오면 안 되는 브라우저 전역 */
 export const DOM_GLOBALS = /\b(window|document|localStorage|sessionStorage|navigator|requestAnimationFrame|AudioContext|HTMLElement|HTMLCanvasElement|CanvasRenderingContext2D|fetch|WebSocket)\b/;
-/** 엔진 기능을 건너뛰는 호출 (결정론·리플레이·멀티플레이를 깬다). sim 층과 games/ 전부에서 금지 */
-export const BYPASS = /(?<![\w$.])(Math\.random|Date|performance|setTimeout|setInterval|setImmediate|queueMicrotask|requestIdleCallback|crypto|globalThis|process)(?![\w$])/;
+/** 엔진 기능을 건너뛰는 호출 (결정론·리플레이·멀티플레이를 깬다). sim 층과 games/ 전부에서 금지. 객체 키·타입 멤버 이름(`performance: 1`)은 괜찮다 */
+export const BYPASS = /(?<![\w$.])(Math\s*\.\s*random\b|Math\s*\[|=\s*Math(?![\w$])(?!\s*\.)|(?:Date|performance|setTimeout|setInterval|setImmediate|queueMicrotask|requestIdleCallback|crypto|globalThis|process)(?![\w$])(?!\s*\??:))/;
 /** games/<id>/main.ts 가 import 할 수 있는 엔진 모듈 */
 export const MAIN_API = ["browser.ts", "types.ts"];
 

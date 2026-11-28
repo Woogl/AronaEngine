@@ -36,7 +36,8 @@ test("규칙 위반을 잡는다", () => {
 
 test("엔진 우회 호출을 잡는다 (주석·문자열·속성 이름은 무시)", () => {
   const hit = (src: string) => BYPASS.exec(codeOnly(src))?.[1];
-  for (const s of ["Math.random()", "Date.now()", "new Date()", "performance.now()", "setTimeout(f, 1)", "setInterval(f)", "queueMicrotask(f)", "crypto.getRandomValues(a)", "globalThis.x", "process.env.X"])
+  for (const s of ["Math.random()", "Date.now()", "new Date()", "performance.now()", "setTimeout(f, 1)", "setInterval(f)", "queueMicrotask(f)", "crypto.getRandomValues(a)", "globalThis.x", "process.env.X", "Math\n  .random()", "Math[k]()", "const { random } = Math;"])
     assert.ok(hit(s), s);
-  assert.equal(hit('// Math.random\nconst s = "setTimeout"; o.performance = 1; const Dates = 2; ctx.rng.next();'), undefined);
+  assert.equal(hit('// Math.random\nconst s = "setTimeout"; o.performance = 1; const Dates = 2; ctx.rng.next(); Math.floor(1);'), undefined);
+  assert.equal(hit("const o = { performance: 1, process: 2 }; type T = { Date?: number };"), undefined);
 });

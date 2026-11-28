@@ -2,12 +2,14 @@
 //   - baseline.json 의 기존 값이 바뀌거나 지워졌다 (새 키 추가는 괜찮다)
 //   - 가드 자체(GUARDED 파일)가 바뀌었다
 // 이 중 하나라도 있으면 PR 에 `baseline-change` 라벨이 있어야 통과한다 (CI 가 BASELINE_ACK=true 로 알려 준다).
-// 로컬: npm run baseline -- --base origin/main
+// CI 는 PR 머지 커밋의 첫 부모(HEAD^1 = 정확한 기준)와 비교한다. 로컬: npm run baseline -- --base origin/main
+// 한계: pull_request 는 PR 쪽 ci.yml·이 파일을 실행하므로 가드를 지우는 PR 은 스스로 통과할 수 있다. 그래서 가드 파일 변경도 라벨을 요구하고, 리뷰어가 따로 확인하며, 머지는 사람이 승인한다.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 export const BASELINE_FILE = "baseline.json";
-export const GUARDED = [BASELINE_FILE, "tools/baseline.ts", ".github/workflows/ci.yml"];
+/** 검증 자체를 정하는 파일. 바뀌면 사람 확인 (테스트 파일의 단언 변경은 리뷰어가 본다: AGENTS.md) */
+export const GUARDED = [BASELINE_FILE, "tools/baseline.ts", ".github/workflows/ci.yml", "src/engine/contract.ts", "tools/lint.ts", "tools/deps.ts", "package.json"];
 export const LABEL = "baseline-change";
 
 /** 값 하나하나의 경로 → JSON 문자열 (배열은 통째로 한 값) */
@@ -39,11 +41,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(2);
   }
   let base: unknown = {};
+  let baseText: string | undefined;
   try {
-    base = JSON.parse(git("show", `${ref}:${BASELINE_FILE}`));
-  } catch {
-    base = {}; // 기준 브랜치에 아직 파일이 없다
+    baseText = git("show", `${ref}:${BASELINE_FILE}`);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (!/does not exist in|exists on disk, but not in/.test(msg)) throw e; // 기준 브랜치에 아직 파일이 없을 때만 빈 기준
   }
+  if (baseText !== undefined) base = JSON.parse(baseText);
   const head: unknown = JSON.parse(git("show", `HEAD:${BASELINE_FILE}`));
   const changes = baselineChanges(base, head);
   const touched = git("diff", "--name-only", ref, "HEAD", "--", ...GUARDED.filter((f) => f !== BASELINE_FILE)).split("\n").filter(Boolean);
