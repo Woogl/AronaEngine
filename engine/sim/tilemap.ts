@@ -52,7 +52,8 @@ export interface PlatformTop {
 
 /** 가로 [left, right] 와 겹치고 윗면이 [fromY, toY] 안에 있는 platform 타일들 (움직이지 않으니 dx·dy 0, id -1) */
 export function platformTiles(def: GameDef, left: number, right: number, fromY: number, toY: number): PlatformTop[] {
-  const ts = def.tilemap?.tileSize ?? 1;
+  if (!def.tilemap) return [];
+  const ts = def.tilemap.tileSize;
   const out: PlatformTop[] = [];
   for (let ty = Math.ceil(fromY / ts); ty * ts <= toY; ty++)
     for (let tx = Math.floor(left / ts); tx * ts < right; tx++) if (tileAt(def, tx, ty).platform) out.push({ id: -1, x: (tx + 0.5) * ts, top: ty * ts, half: ts / 2, dx: 0, dy: 0 });
