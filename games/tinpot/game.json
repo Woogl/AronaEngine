@@ -105,7 +105,7 @@
     "heavy": {},
     "medkit": {},
     "health": {"hp":1},
-    "gun": {"power":0},
+    "gun": {"ammo":0},
     "wreck": {},
     "bosswreck": {},
     "fuse": {"ticks":0},
@@ -160,7 +160,7 @@
         "everyTicks": 4,
         "count": 1,
         "spread": 0,
-        "onlyIf": "gun.power",
+        "onlyIf": "gun.ammo",
         "fireEvent": "burst",
         "jitter": 3
       }
@@ -176,7 +176,7 @@
         "upAction": "up",
         "muzzle": 14,
         "everyTicks": 16,
-        "skipIf": "gun.power",
+        "skipIf": "gun.ammo",
         "fireEvent": "fire"
       }
     },

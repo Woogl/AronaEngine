@@ -87,8 +87,10 @@ test("기관총: H 를 먹으면 탄약 heavyAmmo 발, 쏠 때마다 줄고 다 
   const ammo = Number(def.systems.find((x) => x.use === "rules")?.with?.heavyAmmo);
   const pick = r.events.find((e) => e.type === "powerup")!;
   const bursts = r.events.filter((e) => e.type === "burst" && e.tick >= pick.tick);
-  assert.ok(bursts.length > 0 && bursts.length <= ammo * r.events.filter((e) => e.type === "powerup").length, `기관총 ${bursts.length}발`);
-  // 탄약을 다 쓴 뒤에는 권총(fire)으로 쏜다
+  assert.equal(r.events.filter((e) => e.type === "powerup").length, 1, "이 판에서는 H 를 한 번 먹는다");
+  assert.equal(bursts.length, ammo, "기관총은 탄약 수만큼만 쏜다");
+  const last = bursts[bursts.length - 1].tick;
+  assert.ok(r.events.some((e) => e.type === "fire" && e.tick > last), "탄약을 다 쓰면 권총(fire)으로 돌아간다");
   const run = runHeadless(def, systems, { seed: 1, maxTicks: pick.tick + 1, policy: bots.commando });
   assert.equal(run.vars.ammo, ammo, "먹은 틱에 탄약이 찬다");
 });
