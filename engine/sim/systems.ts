@@ -9,6 +9,7 @@ import { BUILTIN_COMPONENTS, splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
 import { overlappingTiles, platformTiles, slopeStep, slopeSurface, STAND_EPS, tileAt, type PlatformTop } from "./tilemap.ts";
+import { dialogueSystems } from "./dialogue.ts";
 import { uiSystems } from "./ui.ts";
 import type { SystemRegistry } from "./types.ts";
 
@@ -348,6 +349,7 @@ export const builtinSystems: SystemRegistry = {
   ),
 
   ...uiSystems,
+  ...dialogueSystems,
 };
 
 /** 기능 모듈 하나 (modules/<name>/index.ts). 엔진은 모듈을 모르고, tools 가 모아서 넘긴다 */

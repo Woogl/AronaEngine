@@ -214,6 +214,14 @@ export interface ThumbnailDef {
   seconds?: number;
 }
 
+/** 대사 한 줄. 글은 HUD text 처럼 {변수}·{@문자열 키} 를 쓴다 */
+export interface DialogueLine {
+  speaker?: string; // 말하는 이 (없으면 빈 칸)
+  text: string;
+  /** 선택지 글 목록. 있으면 넘기기 대신 고르기를 기다린다 (무엇으로 이어질지는 게임 시스템이 정한다) */
+  choices?: string[];
+}
+
 export interface GameDef {
   $schema?: string; // 에디터용 JSON Schema 경로
   id: string;
@@ -252,6 +260,8 @@ export interface GameDef {
   scenes?: Record<string, SceneDef>;
   startScene?: string; // scenes 가 있으면 필수
   locale?: LocaleDef;
+  /** 대사: 이름 → 줄 목록. 빌트인 시스템 dialogue 가 대화창 엔티티에 한 줄씩 보여 준다 */
+  dialogues?: Record<string, { lines: DialogueLine[] }>;
   /** 브라우저 localStorage 에 저장할 vars (최고 점수 등). 다음 판 시작 시 이 값으로 시작 */
   save?: { vars: string[] };
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */
