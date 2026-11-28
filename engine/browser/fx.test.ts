@@ -55,6 +55,10 @@ test("화면 전환: 앞 절반은 지난 화면 + 덮개, 뒤 절반은 새 화
   assert.deepEqual(fx.withTransition(next).cmds, [...old.cmds, { k: "rect", x: 0, y: 0, w: 50, h: 80, color: "#123" }]);
   fx.onEvents(scene, "a", next); // 덮는 중에 또 바뀌면 덮인 채로 새 씬을 연다
   assert.deepEqual(fx.withTransition(next).cmds, [...next.cmds, { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 1 }]);
+  fx.update(0.25); // 여는 중 (1초짜리의 3/4 지점, 덮개 0.5)
+  const third = frame("#third");
+  fx.onEvents(scene, "a", next); // 여는 중에 또 바뀌면 지금 덮인 만큼(0.5)에서 지금 화면을 다시 덮는다
+  assert.deepEqual(fx.withTransition(third).cmds, [...next.cmds, { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 0.5 }]);
   fx.clear();
   assert.equal(fx.withTransition(next), next, "다시 시작(clear)하면 전환도 끝난다");
   const none = createFx(def({ transition: undefined }));

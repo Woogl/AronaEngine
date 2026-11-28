@@ -64,8 +64,11 @@ export function createFx(def: GameDef) {
       for (const ev of events) {
         if (ev.type === "scene") {
           const t = sceneDef(def, scene).transition;
-          // 전환 중에 또 바뀌면 덮인 채로 새 씬을 연다 (덮다 만 옛 화면으로 돌아가지 않는다)
-          transition = t && { def: t, age: transition ? (t.seconds ?? TRANSITION_SECONDS) / 2 : 0, from: transition ? undefined : shown };
+          const half = (t?.seconds ?? TRANSITION_SECONDS) / 2;
+          // 전환 중에 또 바뀌면 지금 덮인 만큼에서 이어 간다 (덮개가 튀지 않게): 덮는 중이었으면 덮인 채로 새 씬을 열고, 여는 중이었으면 지금 화면을 거기서부터 다시 덮는다
+          const p = transition ? transition.age / (transition.def.seconds ?? TRANSITION_SECONDS) : 1;
+          const closing = !!transition && p < 0.5;
+          transition = t && { def: t, age: closing ? half : (1 - p) * 2 * half, from: closing ? undefined : shown };
         }
         const name = def.fx?.[ev.type];
         if (name && ev.x !== undefined && ev.y !== undefined) burst(name, ev.x, ev.y);

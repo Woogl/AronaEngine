@@ -135,6 +135,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     state = createState(def, seed, saved);
     inputs = [];
     fx.clear();
+    shown = undefined; // 지난 판의 화면이 새 판의 화면 전환에 쓰이지 않게
   };
   const input = createInput(def, canvas, () => audio.unlock()); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리
   addEventListener("keydown", (e) => {
@@ -234,6 +235,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       saved = {};
       state = createState(def, seed, {});
       inputs = [];
+      fx.clear();
+      shown = undefined;
     },
     /** 사람이 플레이한 판을 리플레이로 저장 → `npm run sim -- <game> --replay file.json` 으로 재현 */
     exportReplay: (): Replay => ({ game: def.id, seed, inputs: structuredClone(inputs), ...(Object.keys(saved).length ? { saved } : {}) }),
