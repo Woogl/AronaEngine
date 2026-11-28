@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { dumpState } from "../src/engine/ecs.ts";
 import { runHeadless } from "../src/engine/headless.ts";
+import { thumbnailErrors } from "../src/engine/thumbnail.ts";
 import { validateDef } from "../src/engine/validate.ts";
 
 const { positionals, values } = parseArgs({
@@ -21,7 +22,7 @@ const { positionals, values } = parseArgs({
 const name = positionals[0];
 if (!name) throw new Error("사용법: npm run sim -- <game>");
 const game = await import(`../games/${name}/index.ts`);
-const errs = validateDef(game.def, game.systems);
+const errs = [...validateDef(game.def, game.systems), ...thumbnailErrors(game.def, game.bots)];
 if (errs.length) {
   console.error("정의 오류:\n" + errs.map((e) => " - " + e).join("\n"));
   process.exit(1);

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const requiredFiles = (id: string) => ["game.json", "index.ts", "main.ts", "bots.ts", `${id}.test.ts`];
-export const optionalFiles = ["systems.ts"];
+export const optionalFiles = ["systems.ts", "thumbnail.png"]; // thumbnail.png 는 game.json 에 thumbnail.image 로 선언했을 때만
 
 /** 규칙 위반 목록을 돌려준다 (없으면 []). */
 export function checkLayout(gamesDir = "games"): string[] {
@@ -27,8 +27,12 @@ export function checkLayout(gamesDir = "games"): string[] {
     }
     if (present.includes("game.json")) {
       try {
-        const def = JSON.parse(readFileSync(join(dir, "game.json"), "utf8")) as { id?: unknown };
+        const def = JSON.parse(readFileSync(join(dir, "game.json"), "utf8")) as { id?: unknown; thumbnail?: { image?: unknown } };
         if (def.id !== id) errs.push(`${gamesDir}/${id}/game.json: "id" 는 폴더 이름 "${id}" 와 같아야 함 (현재 ${JSON.stringify(def.id)})`);
+        const declared = def.thumbnail?.image === "thumbnail.png";
+        const hasFile = present.includes("thumbnail.png");
+        if (declared && !hasFile) errs.push(`${gamesDir}/${id}/thumbnail.png: game.json 에 thumbnail.image 로 선언했지만 파일이 없음`);
+        if (!declared && hasFile) errs.push(`${gamesDir}/${id}/thumbnail.png: 쓰려면 game.json 에 "thumbnail": { "image": "thumbnail.png" } 선언 (아니면 자동 캡처라 지운다)`);
       } catch (e) {
         errs.push(`${gamesDir}/${id}/game.json: JSON 파싱 실패 (${(e as Error).message})`);
       }

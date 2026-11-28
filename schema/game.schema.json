@@ -14,7 +14,34 @@
       "type": "string"
     },
     "description": {
-      "type": "string"
+      "type": "string",
+      "description": "게임 목록에 보이는 한두 문장 소개"
+    },
+    "thumbnail": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "enum": [
+            "thumbnail.png"
+          ],
+          "description": "games/<id>/thumbnail.png 를 직접 쓴다 (캡처 필드와 함께 못 씀)"
+        },
+        "bot": {
+          "type": "string",
+          "description": "자동 캡처 때 플레이할 봇 (기본: idle 이 아닌 마지막 봇)"
+        },
+        "seed": {
+          "type": "number",
+          "description": "기본 1"
+        },
+        "seconds": {
+          "type": "number",
+          "description": "캡처 시점(초), 기본 3"
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "description": "목록·og:image 썸네일. {} 면 숙련 봇 3초 플레이 화면을 자동 캡처"
     },
     "tickRate": {
       "type": "number",
@@ -3344,6 +3371,8 @@
   "required": [
     "id",
     "title",
+    "description",
+    "thumbnail",
     "tickRate",
     "world",
     "actions",

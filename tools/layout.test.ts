@@ -45,3 +45,17 @@ test("빠진 필수 파일, 모르는 파일/폴더, id 불일치, 잘못된 폴
     rmSync(root, { recursive: true });
   }
 });
+
+test("thumbnail.png 는 game.json 의 thumbnail.image 선언과 짝이 맞아야 한다", () => {
+  const declared = JSON.stringify({ id: "demo", thumbnail: { image: "thumbnail.png" } });
+  const a = fixture({ ...ok("demo"), "demo/game.json": declared, "demo/thumbnail.png": "" });
+  const b = fixture({ ...ok("demo"), "demo/game.json": declared });
+  const c = fixture({ ...ok("demo"), "demo/thumbnail.png": "" });
+  try {
+    assert.deepEqual(checkLayout(a), []);
+    assert.match(checkLayout(b).join("\n"), /thumbnail\.png: .*파일이 없음/);
+    assert.match(checkLayout(c).join("\n"), /thumbnail\.png: 쓰려면/);
+  } finally {
+    for (const r of [a, b, c]) rmSync(r, { recursive: true });
+  }
+});

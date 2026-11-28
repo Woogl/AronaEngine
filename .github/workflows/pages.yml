@@ -25,9 +25,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - id: pages
+        uses: actions/configure-pages@v5
       - run: npm run build
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+      - run: npx playwright install --with-deps chromium
+      - name: 게임 썸네일 (dist/thumbs, 목록 카드·og:image)
+        run: npm run thumbs
       - run: rm -f dist/*.png
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
