@@ -4,9 +4,9 @@
   "systems": [{"use":"gotoOnAction","with":{"action":"start","scene":"play"}}],
   "bgm": "title",
   "hud": [
-    {"text":"BREAKOUT","x":240,"y":230,"align":"center","size":64,"color":"#ffd166"},
-    {"text":"공을 튕겨 벽돌을 모두 깨라","x":240,"y":270,"align":"center","size":16,"color":"#bde0fe"},
+    {"text":"BREAKOUT","x":240,"y":230,"align":"center","size":64,"color":"#ffe066"},
+    {"text":"공을 튕겨 벽돌을 모두 깨라","x":240,"y":270,"align":"center","size":16,"color":"#bdf5ff"},
     {"text":"Space · A · 클릭으로 시작","x":240,"y":540,"align":"center","size":16},
-    {"text":"BEST {best}","x":240,"y":580,"align":"center","size":14,"color":"#c77dff"}
+    {"text":"BEST {best}","x":240,"y":580,"align":"center","size":14,"color":"#ffa62b"}
   ]
 }

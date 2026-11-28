@@ -4,9 +4,9 @@
   "systems": [{"use":"gotoOnAction","with":{"action":"start","scene":"play"}}],
   "bgm": "title",
   "hud": [
-    {"text":"BARRAGE","x":240,"y":220,"align":"center","size":60,"color":"#ff70a6"},
-    {"text":"탄막을 피하며 보스를 쏴라","x":240,"y":262,"align":"center","size":16,"color":"#c77dff"},
+    {"text":"BARRAGE","x":240,"y":220,"align":"center","size":60,"color":"#00f0ff"},
+    {"text":"탄막을 피하며 보스를 쏴라","x":240,"y":262,"align":"center","size":16,"color":"#ff2bd6"},
     {"text":"Space · A · 클릭으로 시작","x":240,"y":540,"align":"center","size":16},
-    {"text":"BEST {best}","x":240,"y":580,"align":"center","size":14,"color":"#70d6ff"}
+    {"text":"BEST {best}","x":240,"y":580,"align":"center","size":14,"color":"#ffe600"}
   ]
 }

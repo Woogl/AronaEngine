@@ -85,7 +85,28 @@ export function gameSchema(registry: SystemRegistry): S {
         ),
         vars: map(num),
         components: { ...map(map(scalarS)), description: "게임 컴포넌트 선언: 이름 → { 필드: 기본값 } (기본값 타입이 필드 타입). {} 는 태그. 빌트인(blink·parent)과 시스템 전용 컴포넌트(schema/systems.md)는 선언하지 않는다" },
-        sprites: map(obj({ pixels: arr(str), palette: map(str) }, ["pixels", "palette"])),
+        sprites: {
+          ...map(
+            obj({
+              pixels: { ...arr(str), description: "픽셀아트: 한 행씩, 문자 = palette 색, '.' 투명" },
+              palette: map(str),
+              size: { ...vec, description: "벡터 그림 상자 크기 (shapes 좌표계)" },
+              shapes: arr(
+                obj(
+                  {
+                    line: { ...arr(num), description: "꺾은선 [x1,y1,x2,y2,...]" },
+                    closed: bool,
+                    circle: { ...arr(num), description: "[cx,cy,r]" },
+                    color: str,
+                    width: { ...num, description: "선·고리 굵기 (circle 에 없으면 채움)" },
+                  },
+                  ["color"],
+                ),
+              ),
+            }),
+          ),
+          description: "그림: 픽셀아트(pixels+palette) 또는 벡터(size+shapes)",
+        },
         prefabs: map(
           obj({
             extends: { ...str, description: "이어받을 프리팹. 적은 값만 덮어쓰고 components 는 필드별로 합침" },
@@ -157,6 +178,16 @@ export function gameSchema(registry: SystemRegistry): S {
         pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
         backdrop,
         shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
+        post: {
+          ...obj({
+            bloom: obj({ strength: num, threshold: { ...num, description: "0..1, 기본 0.6" }, radius: { ...num, description: "번짐 px, 기본 8" } }, ["strength"]),
+            vignette: { ...num, description: "가장자리 어둡게 0..1" },
+            scanlines: { ...num, description: "CRT 가로줄 0..1" },
+            aberration: { ...num, description: "색수차 px" },
+            ripple: { ...map(num), description: "이벤트 타입 → 파문 세기 px" },
+          }),
+          description: "화면 후처리 (렌더 전용)",
+        },
       },
       ["id", "title", "description", "thumbnail", "tickRate", "world", "actions", "vars", "initial", "systems"],
     ),

@@ -5,9 +5,9 @@
   "result": "lost",
   "bgm": "title",
   "hud": [
-    {"text":"GAME OVER","x":240,"y":250,"align":"center","size":48,"color":"#ef233c"},
+    {"text":"GAME OVER","x":240,"y":250,"align":"center","size":48,"color":"#ff2bd6"},
     {"text":"SCORE {score}","x":240,"y":300,"align":"center","size":24},
-    {"text":"BOSS {damage}/400","x":240,"y":332,"align":"center","size":16,"color":"#ff70a6"},
+    {"text":"BOSS {damage}/400","x":240,"y":332,"align":"center","size":16,"color":"#00f0ff"},
     {"text":"Space · A · 클릭으로 다시","x":240,"y":540,"align":"center","size":16}
   ]
 }

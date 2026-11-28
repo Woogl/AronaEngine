@@ -4,5 +4,5 @@
   "shape": "rect",
   "size": {"x":72,"y":44},
   "drawSize": {"x":96,"y":96},
-  "sprite": "boss"
+  "sprite": "boss_spin"
 }
