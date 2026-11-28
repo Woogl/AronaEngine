@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"solid":{},"npc":{"who":1}},
+  "collider": {"w":32,"h":40},
+  "sprite": "elder",
+  "spriteScale": 3,
+  "z": 1
+}

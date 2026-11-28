@@ -12,7 +12,7 @@ games/<id>/
   <id>.test.ts   필수. gameContract + 게임별 계약
   systems.ts     선택. 게임 전용 시스템
   thumbnail.png  선택. game.json 에 "thumbnail": { "image": "thumbnail.png" } 로 선언했을 때만
-  prefabs/ scenes/ sprites/ components/ animations/ sounds/ music/ particles/
+  prefabs/ scenes/ sprites/ components/ animations/ sounds/ music/ particles/ dialogues/
                  선택. <이름>.json 하나에 항목 하나 (예: prefabs/enemy.json = 프리팹 "enemy"). 첫 줄
                  "$schema": "../../../schema/parts/prefabs.schema.json" 로 자동완성
   images/        선택. 가져온 PNG <이름>.png (sprites 에 {"image": "<이름>", "frame": [x,y,w,h]}, game-2d.md).

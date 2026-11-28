@@ -211,6 +211,26 @@ export function gameSchema(registry: SystemRegistry): S {
           ),
           description: "다국어 글",
         },
+        dialogues: {
+          ...map(
+            obj(
+              {
+                lines: arr(
+                  obj(
+                    {
+                      speaker: { ...str, description: "말하는 이 (글, 없으면 빈 칸)" },
+                      text: { ...str, description: "대사. HUD text 처럼 {변수}·{@문자열 키}" },
+                      choices: { ...arr(str), description: "선택지 글 목록 (있으면 고르기를 기다린다)" },
+                    },
+                    ["text"],
+                  ),
+                ),
+              },
+              ["lines"],
+            ),
+          ),
+          description: "대사: 이름 → 줄 목록 (빌트인 시스템 dialogue)",
+        },
         save: obj({ vars: arr(str) }, ["vars"]),
         pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
         backdrop,

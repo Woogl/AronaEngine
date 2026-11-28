@@ -178,7 +178,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
       for (let ty = y0; ty < y1; ty++)
         for (let tx = x0; tx < x1; tx++) {
           const tile = tm.legend[tm.rows[ty]?.[tx] ?? " "];
-          if (!tile || tile.prefab) continue;
+          if (!tile) continue; // 프리팹 마커 칸도 sprite·color 가 있으면 바닥으로 그린다
           const sp = tile.sprite && def.sprites?.[tile.sprite];
           // 칸의 두 끝을 따로 반올림한다: 배율이 정수가 아니어도 이웃 칸과 틈·겹침이 없다
           const x = Math.round((tx * ts - cx) * zoom), y = Math.round((ty * ts - cy) * zoom);
@@ -278,10 +278,36 @@ function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: State["
   const text = fieldCol(t, "label.text")?.[r];
   if (typeof text !== "string" || text === "") return;
   const shown = renderText(def, vars, text);
-  const size = Number(fieldCol(t, "label.size")?.[r]) * zoom, align = fieldCol(t, "label.align")?.[r];
-  const tx = align === "left" ? x - hw : align === "right" ? x + hw - measure(shown, size) : x;
-  // 글자 y 는 기준선(아래쪽)이다: 대문자 높이의 절반쯤 내려 상자 가운데에 놓는다
-  out.push({ k: "text", text: shown, x: tx, y: y + size * 0.35, size, color: String(fieldCol(t, "label.color")?.[r]), align: align === "left" || align === "right" ? "left" : "center", shadow: true });
+  const size = Number(fieldCol(t, "label.size")?.[r]) * zoom, align = fieldCol(t, "label.align")?.[r], wrap = fieldCol(t, "label.wrap")?.[r] === true;
+  const pad = wrap ? size * LABEL_PAD : 0, gap = size * LINE_HEIGHT;
+  const lines = shown.split("\n").flatMap((l) => (wrap ? wrapLine(l, size, hw * 2 - pad * 2, measure) : [l]));
+  // 글자 y 는 기준선(아래쪽)이다. wrap 이면 상자 위에서부터, 아니면 줄 묶음을 상자 가운데에 (한 줄이면 대문자 높이의 절반쯤 내려 가운데)
+  const top = wrap ? y - hh + pad + size * 0.85 : y + size * 0.35 - ((lines.length - 1) * gap) / 2;
+  const color = String(fieldCol(t, "label.color")?.[r]);
+  for (const [i, l] of lines.entries()) {
+    const tx = align === "left" ? x - hw + pad : align === "right" ? x + hw - pad - measure(l, size) : x;
+    out.push({ k: "text", text: l, x: tx, y: top + i * gap, size, color, align: align === "left" || align === "right" ? "left" : "center", shadow: true });
+  }
+}
+
+/** label 의 줄 간격·wrap 안쪽 여백 (글자 크기의 배수) */
+const LINE_HEIGHT = 1.4, LABEL_PAD = 0.6;
+
+/** 한 줄을 폭 w 에 맞게 나눈다: 넘치면 마지막 띄어쓰기에서, 띄어쓰기가 없으면 글자에서 끊는다 */
+function wrapLine(text: string, size: number, w: number, measure: MeasureText): string[] {
+  const out: string[] = [];
+  let line = "";
+  for (const ch of text) {
+    if (line !== "" && measure(line + ch, size) > w) {
+      const sp = ch === " " ? line.length : line.lastIndexOf(" ");
+      out.push(sp > 0 ? line.slice(0, sp) : line);
+      line = sp > 0 ? line.slice(sp + 1) : "";
+      if (ch === " ") continue;
+    }
+    line += ch;
+  }
+  out.push(line);
+  return out;
 }
 
 /** 월드 좌표 명령(파티클·인스펙터)을 화면 좌표로: (월드 − 카메라) × zoom, 크기도 zoom 배 */

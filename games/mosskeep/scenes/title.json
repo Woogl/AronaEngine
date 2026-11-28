@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "tilemap": {
+    "tileSize": 48,
+    "legend": {"#":{"solid":true,"sprite":"wall"},".":{"sprite":"floor"}},
+    "rows": [
+      "####################",
+      "#..................#",
+      "#..................#",
+      "#..................#",
+      "#..................#",
+      "#..................#",
+      "#..................#",
+      "#..................#",
+      "#..................#",
+      "#..................#",
+      "####################"
+    ]
+  },
+  "initial": [{"prefab":"dim","pos":{"x":480,"y":264}},{"prefab":"button_start","pos":{"x":480,"y":330}}],
+  "vars": {"talk":0,"quest":0,"lantern":0},
+  "systems": [
+    {"use":"focus","with":{"confirm":"act","event":"select","tap":"tap","moveEvent":"move"}},
+    {"use":"menu","with":{"select":"select","scene":"play"}}
+  ],
+  "hud": [
+    {"text":"MOSS KEEP","x":480,"y":200,"align":"center","size":64,"color":"#a7d98b"},
+    {"text":"{@tagline}","x":480,"y":244,"align":"center","size":20,"color":"#e6ccb2"}
+  ]
+}

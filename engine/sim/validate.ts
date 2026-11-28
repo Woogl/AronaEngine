@@ -227,6 +227,18 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const m of text.matchAll(STRING_REF)) ok(strings.has(m[1]), `${where}: locale.strings 에 없는 문자열 {@${m[1]}}`);
     ok(text.replace(STRING_REF, "").indexOf("{@") < 0, `${where}: 잘못 쓴 문자열 참조 "${text}" ({@키} 꼴로)`);
   };
+  for (const [name, d] of Object.entries(def.dialogues ?? {})) {
+    const lines = d?.lines;
+    need(Array.isArray(lines) && lines.length > 0, `dialogues.${name}.lines: 줄이 하나 이상 필요`);
+    for (const [i, l] of (Array.isArray(lines) ? lines : []).entries()) {
+      const at = `dialogues.${name}.lines[${i}]`;
+      need(typeof l?.text === "string" && l.text !== "", `${at}.text: 글이 필요`);
+      need(l?.choices === undefined || (Array.isArray(l.choices) && l.choices.length > 0), `${at}.choices: 선택지가 하나 이상 필요 (없으면 choices 를 뺀다)`);
+      for (const [k, text] of [["text", l?.text], ["speaker", l?.speaker], ...(Array.isArray(l?.choices) ? l.choices : []).map((c, j): [string, unknown] => [`choices[${j}]`, c])] as [string, unknown][])
+        if (typeof text === "string") textRefs(need, `${at}.${k}`, text, def.vars);
+        else need(text === undefined, `${at}.${k}: 글(문자열)이어야 한다`);
+    }
+  }
   for (const name of prefabs) {
     const label = extendsChain(def, name).cycle ? undefined : resolvePrefab(def, name)?.components?.label;
     if (!label) continue;
@@ -268,6 +280,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       scene: [(n) => scenes.has(n), "없는 씬"],
       action: [(n) => Object.hasOwn(def.actions, n), "없는 액션"],
       picture: [isPicture, "없는 스프라이트/애니메이션"],
+      dialogue: [(n) => Object.hasOwn(def.dialogues ?? {}, n), "dialogues 에 없는 대사"],
       var: [(n) => allVars.has(n), "vars 에 없는 변수"],
     };
     d.systems?.forEach((s, n) => {

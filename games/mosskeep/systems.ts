@@ -1,0 +1,113 @@
+// Moss Keep 전용 시스템: 한 칸씩 걷기, 줍기, 말 걸기, 메뉴, 대화의 분기. 수치·이름은 game.json 의 with.
+import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
+import { emits, num, ref, system } from "../../engine/sim/params.ts";
+import { builtinSystems } from "../../engine/sim/systems.ts";
+import { tileAt } from "../../engine/sim/tilemap.ts";
+import type { SystemRegistry } from "../../engine/sim/types.ts";
+import { F, V } from "./components.gen.ts";
+
+const DIRS: [string, number, number][] = [
+  ["left", -1, 0],
+  ["right", 1, 0],
+  ["up", 0, -1],
+  ["down", 0, 1],
+];
+
+/** 한 칸씩 걷기: 칸 가운데에 서 있을 때 방향을 누르면 그쪽을 보고, 막히지 않았으면 옆 칸으로 간다 */
+const gridWalk = system(
+  { tag: ref("component"), speed: num(), blocker: ref("component"), stepEvent: emits() },
+  "tag 엔티티(step 컴포넌트)가 칸 가운데에 서 있을 때 누르고 있는 방향(left·right·up·down)을 보고(step.dx·dy), 그 칸이 solid 타일도 blocker 엔티티 자리도 아니면 목표(step.tx·ty)로 삼아 stepEvent. 매 틱 목표 쪽으로 speed px 씩 간다 (칸 크기는 타일 크기)",
+  (ctx, p) => {
+    const cell = ctx.def.tilemap?.tileSize ?? 1;
+    const blocked = (x: number, y: number) =>
+      tileAt(ctx.def, Math.floor(x / cell), Math.floor(y / cell)).solid === true || ctx.rows(p.blocker).some(({ t, row }) => core(t).x[row] === x && core(t).y[row] === y);
+    for (const t of ctx.tables(p.tag, "step")) {
+      const c = core(t);
+      const tx = numCol(t, F.step.tx), ty = numCol(t, F.step.ty), dx = numCol(t, F.step.dx), dy = numCol(t, F.step.dy), ready = fieldCol(t, F.step.ready);
+      if (!tx || !ty || !dx || !dy || !ready) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        if (ready[r] !== true) (tx[r] = c.x[r]), (ty[r] = c.y[r]), (ready[r] = true);
+        const dir = c.x[r] === tx[r] && c.y[r] === ty[r] ? DIRS.find(([a]) => ctx.input.has(a)) : undefined;
+        if (dir) {
+          (dx[r] = dir[1]), (dy[r] = dir[2]);
+          if (dir[1] !== 0) c.facing[r] = dir[1];
+          const nx = c.x[r] + dir[1] * cell, ny = c.y[r] + dir[2] * cell;
+          if (!blocked(nx, ny)) (tx[r] = nx), (ty[r] = ny), ctx.emit(p.stepEvent, t.ids[r]);
+        }
+        c.x[r] += Math.max(-p.speed, Math.min(p.speed, tx[r] - c.x[r]));
+        c.y[r] += Math.max(-p.speed, Math.min(p.speed, ty[r] - c.y[r]));
+      }
+    }
+  },
+);
+
+/** 줍기: 등불에 닿으면 가방에 넣는다 */
+const collect = system({ pickup: ref("event") }, "pickup 이벤트(b=등불)마다 등불을 지우고 lantern 을 1 로", (ctx, p) => {
+  for (const { b } of ctx.events(p.pickup)) {
+    if (b === undefined || !ctx.alive(b)) continue;
+    ctx.destroy(b);
+    ctx.game.vars[V.lantern] = 1;
+  }
+});
+
+/** 말 걸기: 바라보는 옆 칸의 npc 에게 action 을 누르면 누구인지 적고 대화 씬을 올린다 */
+const interact = system(
+  { action: ref("action"), tag: ref("component"), npc: ref("component"), scene: ref("scene") },
+  "tag 엔티티가 칸 가운데에 서서 action 을 새로 누르면, 바라보는 옆 칸(step.dx·dy)에 npc 엔티티가 있을 때 talk 에 그 npc.who 를 적고 scene 을 올린다 (ctx.push)",
+  (ctx, p) => {
+    if (!ctx.pressed.has(p.action)) return;
+    const cell = ctx.def.tilemap?.tileSize ?? 1;
+    for (const { t, row } of ctx.rows(p.tag, "step")) {
+      const c = core(t);
+      if (c.x[row] !== numCol(t, F.step.tx)?.[row] || c.y[row] !== numCol(t, F.step.ty)?.[row]) continue;
+      const x = c.x[row] + (numCol(t, F.step.dx)?.[row] ?? 0) * cell, y = c.y[row] + (numCol(t, F.step.dy)?.[row] ?? 0) * cell;
+      const npc = ctx.rows(p.npc).find((n) => core(n.t).x[n.row] === x && core(n.t).y[n.row] === y);
+      if (!npc) continue;
+      ctx.game.vars[V.talk] = numCol(npc.t, F.npc.who)?.[npc.row] ?? 0;
+      ctx.push(p.scene);
+    }
+  },
+);
+
+/** 메뉴: 고른 버튼으로 게임을 시작한다 */
+const menu = system({ select: ref("event"), scene: ref("scene") }, "select 이벤트(버튼을 고름)가 나면 scene 으로 간다", (ctx, p) => {
+  if (ctx.events(p.select).length) ctx.goto(p.scene);
+});
+
+/** 대화의 분기: 누구와 어떤 상태에서 말하는지로 대사를 고르고, 선택지와 대화 끝에 할 일을 정한다 */
+const talk = system(
+  {
+    elderWho: num(),
+    sign: ref("dialogue"),
+    ask: ref("dialogue"),
+    accept: ref("dialogue"),
+    decline: ref("dialogue"),
+    wait: ref("dialogue"),
+    thanks: ref("dialogue"),
+    choice: ref("event"),
+    end: ref("event"),
+    clear: ref("scene"),
+  },
+  "씬 첫 틱: talk 가 elderWho 면 등불이 있을 때 thanks, 부탁을 받았으면 wait, 아니면 ask 대사를, 그 밖에는 sign 대사를 대화창에 건다. " +
+    "choice 이벤트: 첫 선택지(0)면 quest=1·accept, 아니면 decline 대사로. end 이벤트: thanks 가 끝났으면 quest=2·clear 씬으로, 아니면 대화 씬을 내린다 (ctx.pop). dialogue 뒤에 둔다",
+  (ctx, p) => {
+    const v = ctx.game.vars;
+    const say = (box: number, id: string) => (ctx.setField(box, F.dialogue.id, id), ctx.setField(box, F.dialogue.line, 0));
+    if (ctx.game.sceneTick === 0)
+      for (const { t, row } of ctx.rows("dialogue")) say(t.ids[row], v[V.talk] !== p.elderWho ? p.sign : v[V.lantern] > 0 ? p.thanks : v[V.quest] > 0 ? p.wait : p.ask);
+    for (const { a } of ctx.events(p.choice)) {
+      const box = a === undefined ? undefined : ctx.get(a);
+      if (!box) continue;
+      if (box.components.dialogue.choice === 0) (v[V.quest] = 1), say(box.id, p.accept);
+      else say(box.id, p.decline);
+    }
+    for (const { a } of ctx.events(p.end)) {
+      const box = a === undefined ? undefined : ctx.get(a);
+      if (!box) continue;
+      if (box.components.dialogue.id === p.thanks) (v[V.quest] = 2), ctx.goto(p.clear);
+      else ctx.pop();
+    }
+  },
+);
+
+export const systems: SystemRegistry = { ...builtinSystems, gridWalk, collect, interact, menu, talk };
