@@ -23,8 +23,8 @@ npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사�
 ```
 한 번에: `npm run check` (`npm run schema` 로 생성물을 먼저 만든다). 사람이 볼 때는 `npm run dev` (http://localhost:8000, 저장하면 자동 새로고침).
 봇 플레이를 사람이 나중에 볼 영상으로 남길 때만 (선택, CI 없음): `npm run build` 뒤 `npm run record -- <game> [--bot 이름] [--seed 1] [--seconds 10] [--gif]` → `dist/records/<game>.webm` (소리 포함, 실시간 재생) 또는 `.gif` (소리 없음, PR 미리보기용). 둘 다 브라우저 재생 후 해시 일치 확인.
-브라우저 스모크는 실제 키보드(한 틱보다 짧은 탭·길게 누르기)·가짜 게임패드·마우스 입력과 시작 화면 통과, 렌더러가 WebGPU 인지, 묶음 글꼴(Noto Sans KR, 빌드가 게임이 쓰는 글자만 추려 HTML 에 넣는다)이 읽혔는지까지 확인한다. Windows 는 설치된 Edge, 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU 로 돌고, 리눅스는 화면 출력만 픽셀 읽기(`?present=readback`)로 한다 (그리기는 똑같이 WebGPU). 처음 한 번 `npx playwright install chromium firefox` 가 필요하다 (Firefox 는 `thumbs` 가 WebGPU 를 끄고 시뮬레이션만 돌려 해시를 본다).
-**스모크 계약:** 조종하는 엔티티에 `player` 컴포넌트를 붙인다 (스모크는 그 첫 엔티티가 `right` 로 x 가, `followPointer` 로 움직이는 게임은 캔버스 위쪽을 누르면 y 가 20px 넘게 줄어드는지 본다). `player` 엔티티가 없는 씬은 시작 화면으로 보고 시작 버튼을 누르므로, 타이틀 데모 엔티티에는 `player` 를 붙이지 않는다. 실패하면 검사 이름과 이유를 함께 출력한다. PR 마다 GitHub Actions CI 가 같은 검사를 돌리고 스크린샷을 아티팩트로 올린다. 스크린샷은 직접 열어 화면을 눈으로 확인한다. 일회용 Playwright 확인 스크립트는 저장소 안 `tmp/`(커밋 안 됨)에 둔다 (저장소 밖에서는 `require('playwright')` 가 패키지를 못 찾는다).
+브라우저 스모크는 실제 키보드(한 틱보다 짧은 탭·길게 누르기)·가짜 게임패드·마우스 입력, 휴대폰 화면의 터치 조작(`?touch=1`, 이동 조작을 민 채 첫 버튼을 함께 누르는 멀티터치, `dist/<game>-touch.png`)과 시작 화면 통과, 렌더러가 WebGPU 인지, 묶음 글꼴(Noto Sans KR, 빌드가 게임이 쓰는 글자만 추려 HTML 에 넣는다)이 읽혔는지까지 확인한다. Windows 는 설치된 Edge, 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU 로 돌고, 리눅스는 화면 출력만 픽셀 읽기(`?present=readback`)로 한다 (그리기는 똑같이 WebGPU). 처음 한 번 `npx playwright install chromium firefox` 가 필요하다 (Firefox 는 `thumbs` 가 WebGPU 를 끄고 시뮬레이션만 돌려 해시를 본다).
+**스모크 계약:** 조종하는 엔티티에 `player` 컴포넌트를 붙인다 (스모크는 그 첫 엔티티가 `right` 로 x 가, `followPointer` 로 움직이는 게임은 캔버스 위쪽을 누르면 y 가 20px 넘게 줄어드는지 본다). `player` 엔티티가 없는 씬은 시작 화면으로 보고 시작 버튼을 누르므로, 타이틀 데모 엔티티에는 `player` 를 붙이지 않는다. 스모크 스크린샷과 `thumbs` 썸네일이 빈 화면(한 색이 99.5% 이상, `tools/frame-stats.ts`)이면 실패한다. 실패하면 검사 이름과 이유를 함께 출력한다. PR 마다 GitHub Actions CI 가 같은 검사를 돌리고 스크린샷을 아티팩트로 올린다. 스크린샷은 직접 열어 화면을 눈으로 확인한다. 일회용 Playwright 확인 스크립트는 저장소 안 `tmp/`(커밋 안 됨)에 둔다 (저장소 밖에서는 `require('playwright')` 가 패키지를 못 찾는다).
 
 ## 테스트 뒤 정리
 테스트용으로 띄운 브라우저·탭·개발 서버·백그라운드 프로세스는 테스트가 끝나면 닫는다 (남으면 CPU·메모리를 쓰고 소리가 난다). 스크립트는 실패해도 `finally` 에서 브라우저를 닫는다.
@@ -40,6 +40,6 @@ npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사�
 같은 해시가 나오면 재현 성공. 이 리플레이를 테스트로 박제한 뒤 고친다.
 
 ## 브라우저 디버그 API (`window.__engine`)
-`pause() resume() reset(seed) step(n, actions) dump(id?) renderer() inspect(on?) getState() hash() exportReplay() mute() music() volume()(지금 나가는 소리 크기 0~1) keys()(액션 → 키) rebind(action, key)(키 바꾸기) resetKeys() audioStream() particles() clearSave()`. `step()` 도 효과음을 내므로 조용히 돌릴 때는 먼저 `mute()`. 상태를 볼 때는 `dump()` (엔티티별 JSON), 헤드리스는 `npm run sim -- <game> --dump`.
+`pause() resume() reset(seed) step(n, actions) dump(id?) renderer() inspect(on?) getState() hash() exportReplay() mute() music() volume()(지금 나가는 소리 크기 0~1) keys()(액션 → 키) rebind(action, key)(키 바꾸기) resetKeys() touch()(지금 터치 조작 배치, ?touch=1) audioStream() particles() clearSave()`. `step()` 도 효과음을 내므로 조용히 돌릴 때는 먼저 `mute()`. 상태를 볼 때는 `dump()` (엔티티별 JSON), 헤드리스는 `npm run sim -- <game> --dump`.
 브라우저와 헤드리스는 같은 입력이면 같은 해시를 낸다 (검증됨).
 인스펙터: F2 또는 `?inspect` 로 켠다. 히트박스(초록 사각·하늘색 원·노랑 선택), 상태 패널(틱·씬·vars·아키타입별 수·선택한 엔티티 JSON), P 일시정지·N 한 틱·Alt+클릭 선택. 사람이 볼 때 쓰고, AI 는 `dump()` 를 읽는다.

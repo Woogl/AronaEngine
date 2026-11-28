@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { gameContract } from "../../engine/test/contract.ts";
+import { scenario } from "../../engine/test/scenario.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
 import { entities } from "../../engine/sim/ecs.ts";
 import type { Entity, State } from "../../engine/sim/types.ts";
 import * as game from "./index.ts";
+import { vars } from "./components.gen.ts";
 
 const { bots, def, systems } = game;
 const MAX = 60 * 570; // 타이틀 + 스테이지 6개 (각 90초) + 재시작 여유
@@ -16,8 +18,8 @@ test("레벨: 여섯 스테이지를 지나 클리어 화면에 도착할 수 �
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.jumper });
   assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 씬 ${r.final.scene}`);
   assert.equal(r.final.scene, "clear");
-  assert.ok(r.vars.coins > 0, "코인을 모은다");
-  assert.equal(r.vars.best, r.vars.coins, "최고 기록 갱신");
+  assert.ok(vars(r).coins > 0, "코인을 모은다");
+  assert.equal(vars(r).best, vars(r).coins, "최고 기록 갱신");
   assert.ok(r.events.some((e) => e.type === "stomp"), "슬라임을 밟는다");
 });
 
@@ -25,7 +27,7 @@ test("레벨: 점프 없이 달리기만 하면 목숨 3개를 모두 잃고 게
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.runner });
   assert.equal(r.status, "lost");
   assert.equal(r.final.scene, "gameover");
-  assert.equal(r.vars.lives, 0);
+  assert.equal(vars(r).lives, 0);
   assert.equal(r.events.filter((e) => e.type === "respawn").length, 3, "사망 연출 3번");
 });
 
@@ -44,7 +46,7 @@ test("타이틀: 시작을 누르지 않으면 게임이 시작되지 않는다"
 
 test("저장: 이전 최고 기록보다 낮으면 유지된다", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.jumper, saved: { best: 99 } });
-  assert.equal(r.vars.best, 99);
+  assert.equal(vars(r).best, 99);
 });
 
 const find = (s: State, prefab: string): Entity | undefined => entities(s).find((e) => e.prefab === prefab);
@@ -69,7 +71,7 @@ test("1스테이지 언덕: 오른쪽만 눌러도 경사를 오르내려 언덕
   });
   assert.ok(crossed, "언덕을 넘었다");
   assert.equal(top, 7 * 32, "언덕 꼭대기에 올랐다");
-  assert.ok(r.vars.coins >= 4, `꼭대기 코인 (${r.vars.coins})`);
+  assert.ok(vars(r).coins >= 4, `꼭대기 코인 (${vars(r).coins})`);
 });
 
 test("1스테이지 발판: 벽돌 끝에서 기다렸다 타면 발판과 함께 가시 위를 지나 코인을 모은다", () => {
@@ -90,8 +92,8 @@ test("1스테이지 발판: 벽돌 끝에서 기다렸다 타면 발판과 함�
     },
   });
   assert.ok(rode > 200, `발판 위에 ${rode}틱`);
-  assert.equal(r.vars.lives, 3, "죽지 않았다");
-  assert.ok(r.vars.coins >= 9, `발판 길 위 코인 (${r.vars.coins})`);
+  assert.equal(vars(r).lives, 3, "죽지 않았다");
+  assert.ok(vars(r).coins >= 9, `발판 길 위 코인 (${vars(r).coins})`);
 });
 
 test("체크포인트: 깃발 앞에 서 있어도 닿은 이벤트는 한 번, 켜지는 것도 한 번, 그 뒤 죽으면 그 깃발 자리에서 다시 시작한다", () => {
@@ -101,7 +103,7 @@ test("체크포인트: 깃발 앞에 서 있어도 닿은 이벤트는 한 번, 
     return {
       at: () => reached,
       policy: (s: State, d: typeof def) => {
-        if (reached < 0 && s.vars.checkX > 0) reached = s.tick;
+        if (reached < 0 && vars(s).checkX > 0) reached = s.tick;
         return reached < 0 ? bots.jumper(s, d) : s.tick - reached < 30 ? [] : ["left"];
       },
     };
@@ -119,8 +121,8 @@ test("체크포인트: 깃발 앞에 서 있어도 닿은 이벤트는 한 번, 
   const again = runHeadless(def, systems, { seed: 1, maxTicks: scenes[0].tick + 2, policy: policyFrom().policy });
   const player = entities(again.final).find((e) => "player" in e.components);
   assert.ok(player, "플레이어가 있다");
-  assert.ok(Math.abs(player.pos.x - again.vars.checkX) < 8, `깃발 자리에서 시작 (x ${player.pos.x}, 깃발 ${again.vars.checkX})`);
-  assert.ok(entities(again.final).some((e) => "checkpoint" in e.components && e.sprite === "checkpoint_on" && e.pos.x === again.vars.checkX), "켜진 깃발");
+  assert.ok(Math.abs(player.pos.x - vars(again).checkX) < 8, `깃발 자리에서 시작 (x ${player.pos.x}, 깃발 ${vars(again).checkX})`);
+  assert.ok(entities(again.final).some((e) => "checkpoint" in e.components && e.sprite === "checkpoint_on" && e.pos.x === vars(again).checkX), "켜진 깃발");
   const view = def.view ?? def.world;
   assert.ok(again.final.camera.x > 0 && Math.abs(again.final.camera.x + view.width / 2 - player.pos.x) < view.width / 4, `화면이 깃발 쪽 (camera ${again.final.camera.x})`);
 });
@@ -208,7 +210,7 @@ test("일시정지: pause 로 멈추면 스테이지가 그대로 남고, 다시
   assert.ok(frozen, "일시정지 화면에 들어갔다");
   assert.equal(r.final.scene, "level1");
   assert.deepEqual(r.final.below, []);
-  assert.equal(r.vars.time, plain.vars.time, "멈춘 동안 시간이 줄지 않는다");
+  assert.equal(vars(r).time, vars(plain).time, "멈춘 동안 시간이 줄지 않는다");
   assert.deepEqual(find(r.final, "player")!.pos, find(plain.final, "player")!.pos, "멈추지 않은 판과 같은 자리");
 });
 
@@ -235,9 +237,9 @@ test("일시정지 메뉴: 계속 버튼(처음 포커스)을 고르면 이어 �
 test("6스테이지(사막 질주): 저절로 달리고, 점퍼 봇이 깃발까지 가며 진행 막대(dist)가 goal 에 닿는다", () => {
   const sc = { ...def, startScene: "level6" };
   const r = runHeadless(sc, systems, { seed: 1, maxTicks: 60 * 90, policy: bots.jumper });
-  assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, dist ${r.vars.dist}/${r.vars.goal}`);
-  assert.equal(r.vars.dist, r.vars.goal, "진행 막대가 끝까지 찬다");
-  assert.ok(r.vars.coins >= 20, `코인 ${r.vars.coins}`);
+  assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, dist ${vars(r).dist}/${vars(r).goal}`);
+  assert.equal(vars(r).dist, vars(r).goal, "진행 막대가 끝까지 찬다");
+  assert.ok(vars(r).coins >= 20, `코인 ${vars(r).coins}`);
   // 아무것도 누르지 않아도 앞으로 달려 첫 구덩이에 빠져 진다 (멈춰 설 수 없다)
   const idle = runHeadless(sc, systems, { seed: 1, maxTicks: 60 * 90, policy: () => [] });
   assert.equal(idle.status, "lost");
@@ -260,12 +262,11 @@ test("6스테이지: 첫 구덩이만 넘고 더 뛰지 않으면 가시덤불�
 
 test("6스테이지 카메라 줌: 땅에서는 가깝게, 뛰어오르면 넓게 본다", () => {
   const sc = { ...def, startScene: "level6" };
-  const inputs = [...Array(40).fill([]), ...Array(14).fill(["jump"])];
-  const ground = runHeadless(sc, systems, { seed: 1, maxTicks: 40, inputs });
-  assert.equal(ground.vars.camZoom, 1.15);
-  const air = runHeadless(sc, systems, { seed: 1, maxTicks: inputs.length, inputs });
-  assert.equal(air.vars.camZoom, 1);
-  assert.ok(air.final.camera.zoom < ground.final.camera.zoom, "카메라가 따라 넓어진다");
+  const ground = scenario({ def: sc, systems }).wait(40).state;
+  assert.equal(vars(ground).camZoom, 1.15);
+  const air = scenario({ def: sc, systems }).wait(40).hold("jump", 14).state;
+  assert.equal(vars(air).camZoom, 1);
+  assert.ok(air.camera.zoom < ground.camera.zoom, "카메라가 따라 넓어진다");
 });
 
 test("그림: 주인공은 Aseprite 에서 가져온 애니메이션, 사막 먼 배경은 가져온 PNG 다", () => {

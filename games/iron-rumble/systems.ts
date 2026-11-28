@@ -1,6 +1,7 @@
 // Iron Rumble 전용 시스템: 보스 단계와 게임 규칙(피해·처치와 사망 연출·피격·아이템·승패). 조작·순찰·밟기·사격·탄막·피격·스폰은 기능 모듈, 수치는 game.json with.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, ref, system } from "../../engine/sim/params.ts";
+import { cosSin } from "../../engine/sim/math.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as hurt from "../../modules/hurt/index.ts";
 import * as motionState from "../../modules/motion-state/index.ts";
@@ -12,7 +13,7 @@ import * as spawner from "../../modules/spawner/index.ts";
 import * as shoot from "../../modules/shoot/index.ts";
 import * as stomp from "../../modules/stomp/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
-import { C, E, F, V } from "./components.gen.ts";
+import { C, E, F, V, vars } from "./components.gen.ts";
 
 /** 보스에 달린 포의 상태: 단계(fsm.state)는 phases 모듈이 보스에게 정하고, 포는 부모(parent.id) 보스의 상태를 따라간다 */
 const gunPhase = system(
@@ -35,7 +36,8 @@ const gunPhase = system(
  * bossdown(bossWreck 의 fuse 가 다 탐)이면 승리. 잔해(wreck)는 땅에 닿으면 멈추고, 사라지기 fadeTicks 전부터 깜빡인다.
  * hurt(hurt 모듈이 낸 것, 무적·넉백은 모듈): lives-1, 맞힌 것이 적 탄이면 삭제. lives 0 이면 패배 (보스 잔해가 타는 중이면 제외).
  * blast(수류탄 신관이 다 탐): 그 자리에 explosion (닿으면 hit). 수류탄은 착지하면 멈춘다.
- * powerup: 상자 삭제·gun.ammo(기관총 탄약)=heavyAmmo, 기관총이 쏠 때(burst)마다 1발 줄고 0 이면 권총. vars.ammo 에 남은 탄약 / heal: 상자 삭제·lives+1 (maxLives 까지). best = max(best, score).
+ * powerup(A): 상자 삭제·gun.ammo(기관총 탄약)=heavyAmmo·부채꼴 끝, 쏠 때(burst)마다 1발. spreadup(F): gun.fanAmmo=spreadAmmo·기관총 끝, 쏠 때(fan)마다 1.
+ * 둘 다 0 이면 권총 (gun.special = 둘의 합을 권총 skipIf 가 본다). vars.ammo 에 지금 무기의 남은 탄 / heal: 상자 삭제·lives+1 (maxLives 까지). best = max(best, score).
  */
 const rules = system(
   {
@@ -47,6 +49,7 @@ const rules = system(
     bossScore: num(),
     hitBlinkTicks: num(),
     heavyAmmo: num(),
+    spreadAmmo: num(),
     maxLives: num(),
     corpse: ref("prefab"),
     explosion: ref("prefab"),
@@ -63,9 +66,9 @@ const rules = system(
     downEvent: emits(),
     chainEvent: emits(),
   },
-  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hurt: lives-1·맞힌 적 탄 삭제, lives 0 이면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / heal: lives+1 (maxLives 까지) / best=max(best,score)",
+  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hurt: lives-1·맞힌 적 탄 삭제, lives 0 이면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / spreadup: gun.fanAmmo=spreadAmmo (부채꼴, fan 마다 -1, 기관총 끝) / heal: lives+1 (maxLives 까지) / best=max(best,score)",
   (ctx, p) => {
-    const v = ctx.game.vars;
+    const v = vars(ctx.game);
     const damage = (id: number | undefined, d: number) => {
       if (id === undefined || !ctx.alive(id)) return;
       const l = ctx.locate(id);
@@ -117,6 +120,8 @@ const rules = system(
       const l = a === undefined ? undefined : ctx.locate(a);
       const power = l && numCol(l.t, F.gun.ammo);
       if (l && power) power[l.row] = p.heavyAmmo;
+      const spread = l && numCol(l.t, F.gun.fanAmmo);
+      if (l && spread) spread[l.row] = 0; // 무기는 하나만: 기관총을 먹으면 부채꼴은 끝
     }
     for (const { b } of ctx.events(E.heal)) {
       if (b === undefined || !ctx.alive(b)) continue;
@@ -146,14 +151,33 @@ const rules = system(
         if (fuse && fuse[r] <= p.fadeTicks && fuse[r] > 0) ctx.setField(t.ids[r], F.blink.ticks, fuse[r]);
       }
     }
-    // 기관총 탄약: 쏠 때마다 한 발, HUD 용으로 vars.ammo 에 남은 수
+    // F 상자: 부채꼴 3갈래 spreadAmmo 번 (기관총은 끝), 쏠 때(fan)마다 하나씩
+    for (const { a, b } of ctx.events(E.spreadup)) {
+      if (b === undefined || !ctx.alive(b)) continue;
+      ctx.destroy(b);
+      const l = a === undefined ? undefined : ctx.locate(a);
+      const spread = l && numCol(l.t, F.gun.fanAmmo);
+      const ammo = l && numCol(l.t, F.gun.ammo);
+      if (l && spread && ammo) [spread[l.row], ammo[l.row]] = [p.spreadAmmo, 0];
+    }
+    for (const { a } of ctx.events(E.fan)) {
+      const l = a === undefined ? undefined : ctx.locate(a);
+      const spread = l && numCol(l.t, F.gun.fanAmmo);
+      if (l && spread) spread[l.row] = Math.max(0, spread[l.row] - 1);
+    }
+    // 기관총 탄약: 쏠 때(burst)마다 한 발
     for (const { a } of ctx.events(E.burst)) {
       const l = a === undefined ? undefined : ctx.locate(a);
       const ammo = l && numCol(l.t, F.gun.ammo);
       if (l && ammo) ammo[l.row] = Math.max(0, ammo[l.row] - 1);
     }
     const pl = ctx.rows(C.player)[0];
-    v[V.ammo] = pl ? (numCol(pl.t, F.gun.ammo)?.[pl.row] ?? 0) : 0;
+    // 권총은 특수 무기 탄이 남아 있지 않을 때만 (gun.special = 기관총 + 부채꼴 탄)
+    for (const t of ctx.tables(C.player)) {
+      const [ammo, spread, special] = [numCol(t, F.gun.ammo), numCol(t, F.gun.fanAmmo), numCol(t, F.gun.special)];
+      if (ammo && spread && special) for (let r = 0; r < t.ids.length; r++) special[r] = ammo[r] + spread[r];
+    }
+    v[V.ammo] = pl ? (numCol(pl.t, F.gun.special)?.[pl.row] ?? 0) : 0;
     v[V.best] = Math.max(v[V.best], v[V.score]);
     // 보스 잔해가 타는 동안(승리 연출)에는 지지 않는다. bossdown 틱이면 승리가 먼저
     const bossBurning = ctx.tables(C.bosswreck).some((t) => t.ids.some((id) => ctx.alive(id)));
@@ -221,6 +245,30 @@ const pose = system(
   },
 );
 
+/** 날아가는 쪽을 향해 그린다: look.angle 을 속도 방향(정수 도)으로. atan 대신 cosSin 표에서 가장 가까운 각을 고른다 (결정론) */
+const faceVelocity = system(
+  { tag: ref("component") },
+  "tag 엔티티의 look.angle 을 속도 방향(시계 방향 도, 정수)으로. 멈춰 있으면 그대로",
+  (ctx, p) => {
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t);
+      const angle = numCol(t, "look.angle");
+      if (!angle) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        const len = Math.sqrt(c.vx[r] * c.vx[r] + c.vy[r] * c.vy[r]);
+        if (len === 0) continue;
+        let best = 0, err = Infinity;
+        for (let d = -179; d <= 180; d++) {
+          const [cs, sn] = cosSin(d);
+          const ex = cs - c.vx[r] / len, ey = sn - c.vy[r] / len, e = ex * ex + ey * ey;
+          if (e < err) [best, err] = [d, e];
+        }
+        angle[r] = best;
+      }
+    }
+  },
+);
+
 export const systems: SystemRegistry = {
   ...builtinSystems,
   ...inputMove.systems, ...jump.systems,
@@ -235,4 +283,5 @@ export const systems: SystemRegistry = {
   gunPhase,
   pose,
   crouch,
+  faceVelocity,
 };

@@ -4,6 +4,8 @@ import type { SystemDef } from "./params.ts";
 
 export type Vec = { x: number; y: number };
 export type Scalar = number | string | boolean;
+/** 전역 값 (state.vars·game.json vars): 이름 → 숫자·문자열·참거짓. 게임 코드는 components.gen.ts 의 vars(ctx.game) 로 타입이 붙은 채 읽고 쓴다 */
+export type Vars = Record<string, Scalar>;
 
 /** 컴포넌트 하나의 값. 필드 이름 → 값. 필드와 타입은 game.json components (또는 빌트인 컴포넌트) 가 정한다 */
 export type Component = Record<string, Scalar>;
@@ -90,7 +92,7 @@ export interface State {
   rng: number; // RNG 내부 상태 (State에 포함 → 스냅샷만으로 완전 복원)
   nextId: number;
   status: Status;
-  vars: Record<string, number>;
+  vars: Vars;
   /** ECS 저장소 (아키타입 테이블 + 열 배열). 읽을 때는 ecs.ts 의 entities()/dumpState() */
   ecs: EcsStore;
   events: GameEvent[]; // 이번 틱에 발생한 이벤트
@@ -172,6 +174,9 @@ export interface BackdropDef {
   stars?: { count: number; colors: string[]; speed?: number; size?: number }; // speed: 세로 흐름 px/s
 }
 
+/** 방향 액션: 터치 이동 조작(touch.move)이 누르는 이름 (게임패드 D-패드·스틱도 같은 이름에 자동 매핑된다) */
+export const DIR_ACTIONS: readonly string[] = ["left", "right", "up", "down"];
+
 export interface ActionDef {
   keys: string[]; // 키보드 KeyboardEvent.key
   /** 게임패드 버튼: A B X Y LB RB LT RT Back Start LS RS Up Down Left Right, 스틱: LStickLeft/Right/Up/Down.
@@ -181,6 +186,15 @@ export interface ActionDef {
   mouse?: string[]; // "left" | "middle" | "right"
   /** 키 설정 화면에 보일 이름 ({@문자열 키} 를 쓸 수 있다). 없으면 액션 이름 */
   label?: string;
+}
+
+/** 모바일 터치 조작 (터치 기기·?touch=1 에서만 보인다). 누르면 그 액션 이름이 입력에 들어간다 (키보드와 같은 길) */
+export interface TouchDef {
+  /** 이동: stick = 왼쪽 아래 아무 데나 대면 생기는 조이스틱, dpad = 고정 방향키, none = 없음 (캔버스 탭·끌기만). 둘 다 8방향으로 left/right/up/down 을 누른다.
+   *  없으면 방향 액션이 있고 pointer 게임이 아닐 때 stick */
+  move?: "stick" | "dpad" | "none";
+  /** 오른쪽 아래 버튼으로 둘 액션 (첫 번째가 구석의 큰 버튼, 나머지는 둘레). 이름은 액션 label. 없으면 방향도 마우스도 아닌 액션 모두 */
+  buttons?: string[];
 }
 
 /** 씬: 게임 정의의 일부를 덮어쓴다. 씬에 들어갈 때 엔티티를 새로 만들고 vars 를 덮어쓴다.
@@ -193,7 +207,7 @@ export interface SceneDef {
   systems?: SystemRef[];
   hud?: HudItem[];
   widgets?: WidgetDef[];
-  vars?: Record<string, number>; // 씬 진입 시 이 값들로 덮어씀 (나머지 vars 는 이어짐)
+  vars?: Vars; // 씬 진입 시 이 값들로 덮어씀 (나머지 vars 는 이어짐)
   bgm?: string; // music 이름. 없으면 게임의 bgm (다른 씬 위에 올린 씬이면 아래 씬의 음악이 이어진다)
   onWin?: string; // status 가 won 이 되면 이 씬으로 (없으면 게임 승리로 종료). 다른 씬 위에 올린 씬에서는 보지 않는다
   onLose?: string; // status 가 lost 가 되면 이 씬으로 (없으면 게임 패배로 종료). 다른 씬 위에 올린 씬에서는 보지 않는다
@@ -201,6 +215,8 @@ export interface SceneDef {
   result?: "won" | "lost";
   backdrop?: BackdropDef;
   transition?: TransitionDef; // 이 씬에 들어올 때의 화면 전환 (없으면 게임의 transition)
+  /** 이 씬의 터치 조작 (없으면 게임의 touch. 버튼 위젯이 있는 씬은 없음: 탭으로 고른다) */
+  touch?: TouchDef;
 }
 
 /** 화면 전환 효과 (렌더 전용, 시뮬레이션·해시와 무관). 씬이 바뀌면 앞 절반 동안 지난 화면을 덮고, 뒤 절반 동안 새 씬을 연다 (같은 씬을 다시 시작할 때도) */
@@ -266,7 +282,8 @@ export interface GameDef {
   tickRate: number;
   world: { width: number; height: number; background: string };
   actions: Record<string, ActionDef>; // 액션 이름 → 키보드/게임패드/마우스
-  vars: Record<string, number>;
+  /** 전역 값: 이름 → 처음 값 (숫자·문자열·참거짓). 처음 값의 타입이 그 변수의 타입이다 (씬 덮어쓰기·저장 값도 같은 타입) */
+  vars: Vars;
   /** 게임 전용 컴포넌트 선언: 이름 → { 필드: 기본값 }. 값의 타입이 필드 타입이다. {} 는 태그 */
   components?: Record<string, Component>;
   prefabs: Record<string, PrefabDef>;
@@ -306,6 +323,8 @@ export interface GameDef {
   volume?: string;
   /** 키 설정 화면을 여는 이벤트 이름 (보통 설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다 (시뮬레이션은 멈춰 있고, 입력은 여전히 액션 이름) */
   keySettings?: string;
+  /** 모바일 터치 조작 (조이스틱·방향키·버튼). 없으면 actions 에서 자동으로 만든다 */
+  touch?: TouchDef;
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */
   pointer?: boolean;
   backdrop?: BackdropDef;
@@ -316,10 +335,10 @@ export interface GameDef {
   post?: PostDef;
 }
 
-/** 다국어 글. 글(HUD text)에서 `{@키}` 로 쓰면 지금 언어의 문자열이 나온다. 문자열을 State 에 담지 않는다: 고른 언어는 숫자 변수(langs 의 번호)다 */
+/** 다국어 글. 글(HUD text)에서 `{@키}` 로 쓰면 지금 언어의 문자열이 나온다. 고른 언어는 문자열 변수(langs 의 언어 코드)다 */
 export interface LocaleDef {
   langs: string[]; // 언어 코드 (예: ["ko", "en"]). 첫 번째가 기본 언어
-  var: string; // 지금 언어의 번호(langs 의 몇 번째)를 담은 vars 이름. 게임 시스템이 바꾸고, save.vars 에 넣으면 다음에도 남는다
+  var: string; // 지금 언어 코드(langs 의 하나)를 담은 문자열 vars 이름. 게임 시스템이 바꾸고, save.vars 에 넣으면 다음에도 남는다
   /** 키 → 언어별 글 (langs 와 같은 순서·같은 개수). 글 안에 `{변수}` 를 쓸 수 있다 */
   strings: Record<string, string[]>;
 }

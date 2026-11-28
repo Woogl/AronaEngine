@@ -21,7 +21,7 @@
     {
       "use": "talk",
       "with": {
-        "elderWho": 1,
+        "elder": "elder",
         "sign": "sign",
         "ask": "elder_ask",
         "accept": "elder_accept",

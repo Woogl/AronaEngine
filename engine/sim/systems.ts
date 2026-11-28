@@ -11,6 +11,7 @@ import { forEachCandidate } from "./spatial.ts";
 import { overlappingTiles, platformTiles, slopeStep, slopeSurface, STAND_EPS, tileAt, type PlatformTop } from "./tilemap.ts";
 import { dialogueSystems } from "./dialogue.ts";
 import { uiSystems } from "./ui.ts";
+import { tweenSystems } from "./tween.ts";
 import type { SystemRegistry } from "./types.ts";
 
 /** 두 행이 겹치는가 (원·사각 모든 조합 정확히, 원은 w 가 지름).
@@ -369,5 +370,6 @@ export const builtinSystems: SystemRegistry = {
   ),
 
   ...uiSystems,
+  ...tweenSystems,
   ...dialogueSystems,
 };

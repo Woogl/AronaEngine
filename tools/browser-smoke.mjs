@@ -1,9 +1,10 @@
 // 실제 브라우저(Chromium)에서 빌드 결과를 열어 __engine API로 조작하고 스크린샷을 남긴다.
 //   node tools/browser-smoke.mjs dodge
-// 확인하는 것: 페이지 오류 없음, 결정론적 스텝, 씬 전환(시작 버튼), 파티클, 게임패드 입력, 마우스 입력(followPointer 게임)
+// 확인하는 것: 페이지 오류 없음, 빈 화면 아님, 결정론적 스텝, 씬 전환(시작 버튼), 파티클, 게임패드 입력, 마우스 입력(followPointer 게임)
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"); // 처음 한 번: npx playwright install chromium
 import { resolve } from "node:path";
+import { blankReason, frameStats } from "./frame-stats.ts";
 const game = process.argv[2] ?? "dodge";
 // 렌더러는 WebGPU 하나다. CI(리눅스)는 Playwright Chromium 의 소프트웨어 WebGPU(SwiftShader), Windows 는 설치된 Edge 로 돈다
 // (Playwright 기본 headless 브라우저는 Windows 에서 WebGPU 장치를 만들지 못한다). ARONA_BROWSER=chrome 등으로 바꿀 수 있다
@@ -140,7 +141,11 @@ r = await page.evaluate(() => {
   return { renderer: e.renderer(), tick: s.tick, scene: s.scene, status: s.status, vars: kept, entities: e.dump().entities.length, particles: e.particles(), hash: e.hash() };
 });
 await page.waitForTimeout(100); // 마지막 프레임이 화면에 올라가게
-await page.screenshot({ path: `dist/${game}-smoke.png` });
+const shot = await page.screenshot({ path: `dist/${game}-smoke.png` });
+// 빈 화면(거의 한 색)이면 실패: 그리기가 안 된 화면을 사람 눈 확인 전에 기계가 거른다
+const blank = blankReason(await frameStats(page, shot));
+checks.notBlank = !blank;
+if (blank) errors.push(`dist/${game}-smoke.png ${blank}`);
 // 묶음 글꼴: 빌드가 넣은 Noto Sans KR 이 읽혀 게임 글자에 쓰인다 (시스템 글꼴로 떨어지면 기계마다 화면이 달라진다)
 checks.font = await page.evaluate(() => [...document.fonts].some((f) => f.family.includes("Noto Sans KR") && f.status === "loaded"));
 // 인스펙터: 켜면 패널이 뜨고 상태가 보인다 (스크린샷 뒤에 켜서 위 스크린샷은 그대로)
@@ -152,6 +157,61 @@ checks.inspector = await page.evaluate(async () => {
 });
 await page.screenshot({ path: `dist/${game}-inspect.png` });
 checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false), !document.querySelector("#arona-inspector")));
+// 4) 터치 조작 (?touch=1, 휴대폰 가로 화면, 실제 터치 이벤트): 이동 조작을 오른쪽으로 밀고 첫 버튼을 다른 손가락으로 함께 누르면
+//    player 가 오른쪽으로 가고 같은 틱 입력에 right 와 그 버튼 액션이 함께 들어간다 (멀티터치). 이동 조작이 없는 게임(move: none)은 해당 없음
+{
+  const phone = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
+  phone.on("pageerror", (e) => errors.push(String(e)));
+  phone.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await phone.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42&touch=1" + present);
+  await phone.waitForFunction(() => window.__engine && window.__engine.renderer() !== "pending");
+  await phone.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
+  const hasPlayer = () => phone.evaluate(() => window.__engine.dump().entities.some((e) => "player" in e.components));
+  if (startScene && !(await hasPlayer())) {
+    await phone.waitForTimeout(600);
+    const keys = await phone.evaluate(() => Object.entries(window.__engine.def.actions).filter(([n]) => !["left", "right", "up", "down"].includes(n)).map(([, a]) => a.keys[0]).filter(Boolean));
+    await phone.evaluate((ks) => ks.forEach((key) => (dispatchEvent(new KeyboardEvent("keydown", { key })), dispatchEvent(new KeyboardEvent("keyup", { key })))), keys);
+    await phone.waitForTimeout(400);
+  }
+  // 보여야 할 배치는 엔진이 알려 준다: 이동 조작이 있으면 아래 검사가 반드시 돌아야 한다 (조작이 안 그려지면 건너뛰지 않고 실패)
+  const layout = await phone.evaluate(() => window.__engine.touch());
+  checks.touchShown = !!layout;
+  if (layout && layout.move !== "none") {
+    checks.touchMove = false;
+    if (layout.buttons.length) checks.touchMulti = false;
+  }
+  const spot = await phone.evaluate(() => {
+    const rect = (q) => document.querySelector(q)?.getBoundingClientRect();
+    const m = rect("[data-touch]"), b = document.querySelector("[data-touchpad] [data-action]");
+    const br = b?.getBoundingClientRect();
+    return m && { kind: document.querySelector("[data-touch]").dataset.touch, m: { x: m.x, y: m.y, w: m.width, h: m.height }, button: b && { action: b.dataset.action, x: br.x + br.width / 2, y: br.y + br.height / 2 } };
+  });
+  if (layout && layout.move !== "none" && spot && (await hasPlayer())) {
+    const cdp = await phone.context().newCDPSession(phone);
+    const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+    // stick: 영역 안 아무 데나 대고 오른쪽으로 민다. dpad: 가운데에서 오른쪽 팔
+    const from = spot.kind === "stick" ? { x: spot.m.x + spot.m.w * 0.3, y: spot.m.y + spot.m.h * 0.7 } : { x: spot.m.x + spot.m.w / 2, y: spot.m.y + spot.m.h / 2 };
+    const to = { x: from.x + (spot.kind === "stick" ? 70 : spot.m.w * 0.4), y: from.y };
+    const phonePlayer = () => phone.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
+    const p0 = await phonePlayer();
+    const n0 = await phone.evaluate(() => window.__engine.exportReplay().inputs.length);
+    await touch("touchStart", [{ x: from.x, y: from.y, id: 1 }]);
+    await touch("touchMove", [{ x: to.x, y: to.y, id: 1 }]);
+    const both = spot.button ? [{ x: to.x, y: to.y, id: 1 }, { x: spot.button.x, y: spot.button.y, id: 2 }] : [{ x: to.x, y: to.y, id: 1 }];
+    await touch("touchStart", both);
+    await phone.waitForTimeout(150);
+    await phone.screenshot({ path: `dist/${game}-touch.png` });
+    await phone.waitForTimeout(250);
+    await touch("touchEnd", []);
+    await phone.waitForTimeout(100);
+    const p1 = await phonePlayer();
+    const ins = await phone.evaluate((n) => window.__engine.exportReplay().inputs.slice(n), n0);
+    checks.touchMove = !!p0 && !!p1 && p1.x > p0.x && ins.some((i) => i.includes("right"));
+    if (spot.button) checks.touchMulti = ins.some((i) => i.includes("right") && i.includes(spot.button.action));
+    checks.touchRelease = (await phone.evaluate(() => window.__engine.exportReplay().inputs.at(-1) ?? [])).filter((a) => !a.startsWith("@")).length === 0;
+  }
+  await phone.close();
+}
 console.log(JSON.stringify({ ...r, checks, errors }));
 } finally {
   await browser.close();
@@ -167,8 +227,13 @@ const WHY = {
   mouseSteer: "followPointer 게임: 캔버스 위쪽을 누르고 있으면 player 엔티티가 위로(y 감소) 20px 넘게 움직여야 한다",
   rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 player 엔티티가 오른쪽으로 움직이고, __engine.resetKeys() 가 기본 키로 되돌려야 한다",
   font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",
+  notBlank: "스모크 스크린샷이 거의 한 색이면 안 된다 (tools/frame-stats.ts). 렌더러가 아무것도 그리지 않았거나 카메라가 빈 곳을 본다",
   inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
   inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",
+  touchShown: "?touch=1 휴대폰 화면에서 터치 조작이 만들어져야 한다 (__engine.touch() 가 배치를 돌려준다)",
+  touchMove: "?touch=1 휴대폰 화면: 이동 조작이 있는 씬에 player 엔티티와 이동 조작([data-touch])이 있어야 하고, 그것을 오른쪽으로 밀면 입력에 right 가 들어가고 player 엔티티가 오른쪽으로 가야 한다 (touch.ts)",
+  touchMulti: "?touch=1: 이동 조작을 민 채 다른 손가락으로 첫 버튼을 누르면 같은 틱 입력에 right 와 그 버튼 액션이 함께 있어야 한다 (멀티터치)",
+  touchRelease: "?touch=1: 손가락을 모두 떼면 다음 틱 입력에 누른 액션이 남지 않아야 한다",
 };
 if (errors.length || failed.length) {
   console.error(["스모크 실패:", ...failed.map(([k]) => ` - ${k}: ${WHY[k] ?? ""}`), ...errors].join("\n"));

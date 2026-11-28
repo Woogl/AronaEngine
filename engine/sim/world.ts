@@ -7,7 +7,7 @@ import { followCamera, screenToWorld } from "./camera.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { widgetSpawns } from "./kit.ts";
-import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vec } from "./types.ts";
+import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
 
@@ -40,7 +40,7 @@ export function sceneBgm(def: GameDef, state: Pick<State, "scene" | "below">): s
 }
 
 /** saved: 저장된 vars (def.save.vars 에 있는 것만 적용). 리플레이에도 함께 기록된다 */
-export function createState(def: GameDef, seed: number, saved: Record<string, number> = {}): State {
+export function createState(def: GameDef, seed: number, saved: Vars = {}): State {
   const state: State = {
     tick: 0,
     scene: def.startScene ?? "",
@@ -57,7 +57,7 @@ export function createState(def: GameDef, seed: number, saved: Record<string, nu
     held: [],
     touching: {},
   };
-  for (const k of def.save?.vars ?? []) if (typeof saved[k] === "number") state.vars[k] = saved[k];
+  for (const k of def.save?.vars ?? []) if (Object.hasOwn(saved, k) && typeof saved[k] === typeof def.vars[k]) state.vars[k] = saved[k]; // 같은 타입만 (옛 저장 값이 숫자였던 변수 등은 버린다)
   enterScene(def, state, state.scene);
   return state;
 }
@@ -312,10 +312,12 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     for (const t of store.tables) for (const k in t.cols) if (t.cols[k].length !== t.ids.length) throw new Error(`시스템 ${ref.use} 가 테이블 ${t.key} 의 열 ${k} 길이를 직접 바꿨다 (생성·삭제는 ctx.spawn·destroy 로)`);
     if (state.status !== "playing" || next) break;
   }
-  // 상태 머신: 이번 틱을 그 상태로 지냈다 (바꾼 틱이 끝나면 1)
+  // 상태 머신·트윈 시계: 이번 틱을 지냈다 (바꾼 틱이 끝나면 1)
   for (const t of store.tables) {
-    const ticks = numCol(t, "fsm.ticks");
-    if (ticks) for (let r = 0; r < ticks.length; r++) ticks[r] += 1;
+    for (const field of ["fsm.ticks", "tween.ticks"]) {
+      const ticks = numCol(t, field);
+      if (ticks) for (let r = 0; r < ticks.length; r++) ticks[r] += 1;
+    }
   }
   store.tables = store.tables.filter((t) => t.ids.length > 0); // 빈 아키타입은 버린다 (해시·덤프를 작게)
   followCamera(def, state, state.sceneTick === 0); // 화면이 이번 틱 결과를 따라간다 (다음 틱의 화면 밖 판정·포인터가 이 값을 쓴다). 씬 첫 틱은 바로 맞춘다 (시스템이 그 틱에 옮긴 시작 위치에)

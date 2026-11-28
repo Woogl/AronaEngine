@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"shot":{}},
+  "components": {"shot":{},"look":{}},
   "collider": {"shape":"circle","w":8,"h":8},
   "sprite": "shot_fly"
 }

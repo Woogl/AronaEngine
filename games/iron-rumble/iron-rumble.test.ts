@@ -6,7 +6,7 @@ import { entities } from "../../engine/sim/ecs.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
 import type { State } from "../../engine/sim/types.ts";
 import { gameContract } from "../../engine/test/contract.ts";
-import { C } from "./components.gen.ts";
+import { C, vars } from "./components.gen.ts";
 import * as game from "./index.ts";
 
 const { bots, def, systems } = game;
@@ -24,10 +24,10 @@ test("타이틀: 시작을 누르지 않으면 출격하지 않는다", () => {
 
 test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (헤비·구급상자·최고 기록)", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.commando });
-  assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 씬 ${r.final.scene}, 보스 피해 ${r.vars.bossDmg}`);
+  assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 씬 ${r.final.scene}, 보스 피해 ${vars(r).bossDmg}`);
   assert.equal(r.final.scene, "victory");
   const boss = def.prefabs.boss.components?.health?.hp;
-  assert.equal(r.vars.bossDmg, boss, "보스 피해 = 보스 hp");
+  assert.equal(vars(r).bossDmg, boss, "보스 피해 = 보스 hp");
   assert.ok(r.events.filter((e) => e.type === "kill" || e.type === "down").length >= 10, "적을 쓰러뜨린다 (포탑·보스 kill, 볼트봇 down)");
   // 보스는 바로 사라지지 않고 연쇄 폭발한 뒤(chain) 잔해가 다 타면(bossdown) 승리
   const firstChain = r.events.find((e) => e.type === "chain")!;
@@ -43,7 +43,7 @@ test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (�
   const perTick = bossChanges.map((t) => changes.filter((e) => e.tick === t).length);
   assert.deepEqual(perTick, [3, 3], "보스와 달린 포 두 개가 같은 틱에 같이 바뀐다");
   for (const type of ["powerup", "heal", "fire"]) assert.ok(r.events.some((e) => e.type === type), `${type} 이벤트`);
-  assert.equal(r.vars.best, r.vars.score, "최고 기록 갱신");
+  assert.equal(vars(r).best, vars(r).score, "최고 기록 갱신");
 });
 
 test("밟기: 오른쪽으로 뛰어가기만 해도 앞의 볼트봇을 밟아 쓰러뜨린다", () => {
@@ -70,7 +70,7 @@ test("가만히 있으면 맞기만 하고 이기지 못한다 (무적 시간 �
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.idle });
   assert.notEqual(r.status, "won");
   const hurts = r.events.filter((e) => e.type === "hurt").map((e) => e.tick);
-  assert.ok(hurts.length >= 2 && r.vars.lives < 3, `피격 ${hurts.length}번, 목숨 ${r.vars.lives}`);
+  assert.ok(hurts.length >= 2 && vars(r).lives < 3, `피격 ${hurts.length}번, 목숨 ${vars(r).lives}`);
   const blink = Number(def.systems.find((x) => x.use === "hurt")?.with?.invulnTicks);
   for (let i = 1; i < hurts.length; i++) assert.ok(hurts[i] - hurts[i - 1] >= blink, `연속 피격 간격 ${hurts[i] - hurts[i - 1]}틱`);
 });
@@ -82,17 +82,47 @@ test("수류탄: 조준에 쓰는 중력(shoot lob)이 수류탄에 실제로 �
   assert.equal(lob, g, "둘이 다르면 수류탄이 대상 앞뒤로 빗나간다");
 });
 
-test("기관총: H 를 먹으면 탄약 heavyAmmo 발, 쏠 때마다 줄고 다 쓰면 권총으로 돌아간다", () => {
+test("기관총: H 를 먹으면 탄약 heavyAmmo 발, 쏠 때마다 하나씩 준다", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.commando });
   const ammo = Number(def.systems.find((x) => x.use === "rules")?.with?.heavyAmmo);
   const pick = r.events.find((e) => e.type === "powerup")!;
-  const bursts = r.events.filter((e) => e.type === "burst" && e.tick >= pick.tick);
-  assert.equal(r.events.filter((e) => e.type === "powerup").length, 1, "이 판에서는 H 를 한 번 먹는다");
+  const at = (n: number) => vars(runHeadless(def, systems, { seed: 1, maxTicks: n, policy: bots.commando })).ammo;
+  assert.equal(at(pick.tick + 1), ammo, "먹은 틱에 탄약이 찬다");
+  const later = pick.tick + 120;
+  const fired = r.events.filter((e) => e.type === "burst" && e.tick > pick.tick && e.tick <= later).length;
+  assert.ok(fired > 0);
+  assert.equal(at(later + 1), ammo - fired, "쏜 만큼 줄어든다");
+});
+
+test("기관총: 다 쓰면 정확히 heavyAmmo 발을 쏜 뒤 권총으로 돌아간다", () => {
+  // H 를 먹으면 그 자리에 서서 쏘기만 한다 (F 까지 가기 전에 탄을 다 쓴다)
+  let armed = false;
+  const policy = (s: State, d: Parameters<typeof bots.commando>[1]) => {
+    if (vars(s).ammo > 0) armed = true;
+    return armed ? (s.tick % 2 ? ["fire"] : []) : bots.commando(s, d);
+  };
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 40, policy });
+  const ammo = Number(def.systems.find((x) => x.use === "rules")?.with?.heavyAmmo);
+  const pick = r.events.filter((e) => e.type === "powerup");
+  assert.equal(pick.length, 1, "H 를 한 번 먹는다");
+  const bursts = r.events.filter((e) => e.type === "burst");
   assert.equal(bursts.length, ammo, "기관총은 탄약 수만큼만 쏜다");
   const last = bursts[bursts.length - 1].tick;
+  assert.ok(!r.events.some((e) => e.type === "fire" && e.tick > pick[0].tick && e.tick <= last), "탄이 남아 있는 동안 권총은 쉰다");
   assert.ok(r.events.some((e) => e.type === "fire" && e.tick > last), "탄약을 다 쓰면 권총(fire)으로 돌아간다");
-  const run = runHeadless(def, systems, { seed: 1, maxTicks: pick.tick + 1, policy: bots.commando });
-  assert.equal(run.vars.ammo, ammo, "먹은 틱에 탄약이 찬다");
+});
+
+test("부채꼴(F): 먹으면 기관총은 끝나고 spreadAmmo 번 3갈래로 쏜 뒤 권총으로 돌아간다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.commando });
+  const shots = Number(def.systems.find((x) => x.use === "rules")?.with?.spreadAmmo);
+  const pick = r.events.find((e) => e.type === "spreadup")!;
+  assert.ok(pick, "이 판에서는 F 를 먹는다");
+  assert.ok(!r.events.some((e) => e.type === "burst" && e.tick > pick.tick), "F 를 먹으면 기관총은 더 쏘지 않는다");
+  const fans = r.events.filter((e) => e.type === "fan" && e.tick >= pick.tick);
+  assert.equal(fans.length, shots, "부채꼴은 탄약 수만큼만 쏜다");
+  const last = fans[fans.length - 1].tick;
+  assert.ok(!r.events.some((e) => e.type === "fire" && e.tick > pick.tick && e.tick <= last), "탄이 남아 있는 동안 권총은 쉰다");
+  assert.ok(r.events.some((e) => e.type === "fire" && e.tick > last), "탄을 다 쓰면 권총(fire)으로 돌아간다");
 });
 
 test("권총: 꾹 누르고 있어도 한 발, 기관총이 없을 때 연사되지 않는다", () => {

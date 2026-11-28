@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runHeadless } from "../../engine/sim/headless.ts";
 import { gameContract } from "../../engine/test/contract.ts";
+import { scenario } from "../../engine/test/scenario.ts";
 import { has } from "../../engine/sim/components.ts";
-import { C } from "./components.gen.ts";
+import { C, vars } from "./components.gen.ts";
 import { entities } from "../../engine/sim/ecs.ts";
 import * as game from "./index.ts";
 
@@ -25,7 +26,7 @@ test("공은 벽과 패들에 튕기고 벽돌을 깨면 점수가 오른다", (
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 20, policy: bots.tracker });
   const types = new Set(r.events.map((e) => e.type));
   for (const t of ["wall", "paddle", "brick"]) assert.ok(types.has(t), `${t} 이벤트가 없다`);
-  assert.ok(r.final.vars.score > 0, `점수 ${r.final.vars.score}`);
+  assert.ok(vars(r.final).score > 0, `점수 ${vars(r.final).score}`);
 });
 
 test("벽돌을 모두 깨면 승리 화면으로 간다", () => {
@@ -38,9 +39,8 @@ test("벽돌을 모두 깨면 승리 화면으로 간다", () => {
 });
 
 test("좌우 키로 패들이 움직이고 화면 밖으로 나가지 않는다", () => {
-  const inputs = [...Array(25).fill(["start"]), ...Array(120).fill(["left"])];
-  const r = runHeadless(def, systems, { seed: 1, maxTicks: inputs.length, inputs });
-  const p = entities(r.final).find((e) => has(e, C.player))!;
+  const s = scenario(game).hold("start", 25).hold("left", 120).state;
+  const p = entities(s).find((e) => has(e, C.player))!;
   assert.equal(p.pos.x, p.collider.w / 2);
   assert.equal(p.pos.y, 600);
 });

@@ -13,15 +13,16 @@ import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, sceneBgm, step } from "../sim/world.ts";
 import type { Replay } from "../sim/headless.ts";
-import type { GameDef, State, SystemRegistry } from "../sim/types.ts";
+import type { GameDef, State, SystemRegistry, Vars } from "../sim/types.ts";
+import { numVar } from "../sim/vars.ts";
 
 /** def.save.vars 를 localStorage 에 보관. 시뮬레이션은 시작할 때 값만 받는다 (리플레이에도 기록) */
 function createSave(def: GameDef) {
   const key = `arona:${def.id}`;
   const keys = def.save?.vars ?? [];
-  const pick = (vars: Record<string, number>) => Object.fromEntries(keys.filter((k) => k in vars).map((k) => [k, vars[k]]));
+  const pick = (vars: Vars) => Object.fromEntries(keys.filter((k) => k in vars).map((k) => [k, vars[k]]));
   let last = "";
-  const load = (): Record<string, number> => {
+  const load = (): Vars => {
     if (!keys.length) return {};
     try {
       return pick(JSON.parse(localStorage.getItem(key) ?? "{}"));
@@ -32,7 +33,7 @@ function createSave(def: GameDef) {
   return {
     load,
     pick,
-    write(vars: Record<string, number>) {
+    write(vars: Vars) {
       if (!keys.length) return;
       const s = JSON.stringify(pick(vars));
       if (s === last) return;
@@ -159,7 +160,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   canvas.addEventListener("pointerdown", () => {
     if (state.status !== "playing") reset((seed + 1) | 0);
   });
-  if (shouldShowTouch()) createTouchPad(def, input.held, () => audio.unlock());
+  const touchPad = shouldShowTouch() ? createTouchPad(def, input.touch, () => audio.unlock()) : undefined;
 
   const tick = (actions: string[]) => {
     inputs.push(actions);
@@ -172,7 +173,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   const draw = () => {
     audio.setMusic(sceneBgm(def, state));
-    if (def.volume) audio.setVolume(state.vars[def.volume]);
+    if (def.volume) audio.setVolume(numVar(state.vars, def.volume));
+    touchPad?.update(state);
     if (!renderer) return;
     try {
       shown = buildFrame(def, state, { shake: fx.shakeOffset(), world: fx.cmds().concat(inspector.worldCmds()), measure: renderer.measure });
@@ -209,6 +211,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
         if (def.keySettings && state.events.some((e) => e.type === def.keySettings)) {
           paused = true;
           input.clear();
+          touchPad?.reset();
           openKeySettings(def, keymap, state.vars, () => (input.clear(), (paused = false))); // 열린 동안 __engine.pause() 를 불렀어도 닫으면 이어 간다 (사람이 연 화면이다)
         }
       } else if (input.anyPadButton() && state.tick > 0) reset((seed + 1) | 0);
@@ -259,6 +262,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     rebind: (action: string, key: string) => keymap.set(action, key),
     /** 바꾼 키를 지우고 기본 키(game.json)로 */
     resetKeys: () => keymap.reset(),
+    /** 지금 보이는 터치 조작 배치 { move, buttons } (터치 화면이 아니면 undefined, ?touch=1 로 켠다) */
+    touch: () => touchPad?.layout(),
     /** 화면에 떠 있는 파티클 수 */
     particles: () => fx.count,
     /** 저장 데이터 삭제 (다음 reset 부터 기본값) */

@@ -9,7 +9,7 @@ import * as shoot from "../../modules/shoot/index.ts";
 import * as hurt from "../../modules/hurt/index.ts";
 import * as phases from "../../modules/phases/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
-import { C, E, V } from "./components.gen.ts";
+import { C, E, V, vars } from "./components.gen.ts";
 
 /** 보스 좌우 흔들기: x = 월드 가운데 + amplitude·sin(2π·sceneTick/periodTicks) */
 const sway = system({ tag: ref("component"), amplitude: num(), periodTicks: num() }, "tag 엔티티를 월드 가운데 기준 좌우로 amplitude 만큼 periodTicks 틱 주기로 흔든다", (ctx, p) => {
@@ -28,7 +28,7 @@ const rules = system(
   { strikeDamage: num(), strikeScore: num(), hitLives: num(), winDamage: num() },
   "strike: 탄 삭제·damage+strikeDamage·score+strikeScore / hurt: lives-hitLives·적 탄 전부 삭제 / 목숨이 없으면 패배, damage 가 winDamage 이상이면 승리",
   (ctx, p) => {
-    const v = ctx.game.vars;
+    const v = vars(ctx.game);
     let hit = false;
     for (const ev of ctx.events(E.strike, E.hurt)) {
       if (ev.type === E.strike && ev.a !== undefined && ctx.alive(ev.a) && v[V.damage] < p.winDamage) {
