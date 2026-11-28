@@ -475,8 +475,19 @@ test("카메라 줌: camera.zoom 변수 값으로 부드럽게 다가가고, 보
   s = step(d, sys, s, []); // 여기서 변수가 1 이 된다
   const r = 10 / d.tickRate, k = r / (1 + r);
   assert.ok(Math.abs(s.camera.zoom - (2 + (1 - 2) * k)) < 1e-9, `한 틱에 남은 차이의 일정 비율만큼: ${s.camera.zoom}`);
-  for (let i = 0; i < 200; i++) s = step(d, sys, s, []);
-  assert.ok(Math.abs(s.camera.zoom - 1) < 1e-6 && Math.abs(s.camera.x - 400) < 1e-3 && Math.abs(s.camera.y) < 1e-3, "배율 1 로 돌아오면 자리도 화면 200×100 기준으로");
+  const centerX = () => s.camera.x + d.view!.width / s.camera.zoom / 2;
+  assert.ok(Math.abs(centerX() - 500) < 1e-9, `배율이 바뀌는 동안에도 대상은 화면 가운데에 머문다 (가운데 ${centerX()})`);
+  for (let i = 0; i < 200; i++) {
+    s = step(d, sys, s, []);
+    assert.ok(Math.abs(centerX() - 500) < 1e-9, `틱 ${s.tick}: 가운데 ${centerX()}`);
+  }
+  assert.equal(s.camera.zoom, 1, "끝없이 다가가기만 하지 않고 정확히 1 로 돌아온다");
+  assert.ok(Math.abs(s.camera.x - 400) < 1e-9 && Math.abs(s.camera.y) < 1e-9, "배율 1 로 돌아오면 자리도 화면 200×100 기준으로");
+  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -3, 0]) {
+    s.vars.camZoom = bad;
+    for (let i = 0; i < 400; i++) s = step(d, sys, s, []);
+    assert.ok(s.camera.zoom === (bad > 0 ? 10 : 0.1) && Number.isFinite(s.camera.x) && Number.isFinite(s.camera.y), `변수 ${bad}: 배율은 범위 [0.1, 10] 안 (${JSON.stringify(s.camera)})`);
+  }
   d.camera = { follow: "cam", zoom: "nope" };
   assert.ok(validateDef(d, sys).some((e) => e.includes("camera.zoom")), "없는 변수는 거부");
 });

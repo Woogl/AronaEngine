@@ -84,7 +84,7 @@ function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, zoom:
   for (const l of bd.layers ?? []) {
     const sp = def.sprites?.[l.sprite];
     if (!sp) continue;
-    const par = l.parallax ?? 0.5, ze = 1 + (zoom - 1) * par;
+    const par = l.parallax ?? 0.5, ze = Math.max(0.1, 1 + (zoom - 1) * par); // 하한: parallax 가 1 보다 큰 앞 레이어도 줌 아웃에서 크기가 0·음수가 되지 않게
     const scale = (l.scale ?? 1) * ze;
     const sz = spriteSize(sp);
     const sw = sz.x * scale, sh = sz.y * scale;
