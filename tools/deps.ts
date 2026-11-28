@@ -77,11 +77,18 @@ export function violation(f: string, spec: string): string | undefined {
   return undefined; // tools 는 무엇이든 쓸 수 있다
 }
 
+export const CODE_DIRS = ["engine", "games", "tools"];
+const IGNORED_DIRS = ["node_modules", "dist", ".git", "schema", ".github", ".claude"];
+
 export function checkDeps(): string[] {
   const errs: string[] = [];
+  // 코드는 engine·games·tools 에만 둔다 (다른 최상위 폴더의 코드는 어떤 검사도 받지 않으므로 막는다)
+  for (const top of readdirSync(".").sort()) {
+    if (CODE_DIRS.includes(top) || IGNORED_DIRS.includes(top) || !statSync(top).isDirectory()) continue;
+    for (const f of files(top)) errs.push(`${f}: 코드는 engine/·games/·tools/ 에만 둔다 (새 폴더면 tools/deps.ts 규칙부터)`);
+  }
   for (const f of [...files("engine"), ...files("games"), ...files("tools")]) {
     const src = readFileSync(f, "utf8");
-    if (f.startsWith("src/") && !f.startsWith("engine/")) errs.push(`${f}: src 아래 코드는 engine 에 둔다 (새 폴더면 tools/deps.ts 규칙부터)`);
     if (f.startsWith("engine/") && ENGINE[f.slice("engine/".length)] === "sim") {
       const m = DOM_GLOBALS.exec(codeOnly(src));
       if (m) errs.push(`${f}: sim 층이 브라우저 전역 ${m[1]} 을 쓴다 (browser 층으로 옮긴다)`);
