@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { gameContract } from "../../engine/test/contract.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
@@ -7,11 +8,11 @@ import type { Entity, State } from "../../engine/sim/types.ts";
 import * as game from "./index.ts";
 
 const { bots, def, systems } = game;
-const MAX = 60 * 200; // 타이틀 + 스테이지 2개 (각 90초) + 재시작 여유
+const MAX = 60 * 480; // 타이틀 + 스테이지 5개 (각 90초) + 재시작 여유
 
 gameContract(game, { bot: "jumper" });
 
-test("레벨: 두 스테이지를 지나 클리어 화면에 도착할 수 있다 (밟기·코인·최고 기록)", () => {
+test("레벨: 다섯 스테이지를 지나 클리어 화면에 도착할 수 있다 (밟기·코인·최고 기록)", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.jumper });
   assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 씬 ${r.final.scene}`);
   assert.equal(r.final.scene, "clear");
@@ -122,4 +123,34 @@ test("체크포인트: 깃발 앞에 서 있어도 닿은 이벤트는 한 번, 
   assert.ok(entities(again.final).some((e) => "checkpoint" in e.components && e.sprite === "checkpoint_on" && e.pos.x === again.vars.checkX), "켜진 깃발");
   const view = def.view ?? def.world;
   assert.ok(again.final.camera.x > 0 && Math.abs(again.final.camera.x + view.width / 2 - player.pos.x) < view.width / 4, `화면이 깃발 쪽 (camera ${again.final.camera.x})`);
+});
+
+test("3~5스테이지: 경사·원웨이 판자·움직이는 발판이 있고, 3스테이지는 Tiled 맵(maps/stage3.json)에서 조립된다", () => {
+  const sc = def.scenes!;
+  assert.deepEqual(["level1", "level2", "level3", "level4", "level5"].map((n) => sc[n].onWin), ["level2", "level3", "level4", "level5", "clear"]);
+  const legend = (n: string) => Object.values(sc[n].tilemap!.legend);
+  const level3 = legend("level3");
+  assert.ok(level3.some((t) => t.slope) && level3.some((t) => t.platform), "3: 경사와 원웨이");
+  for (const n of ["level4", "level5"]) assert.ok(legend(n).some((t) => t.prefab === "ferry"), `${n}: 움직이는 발판`);
+  assert.ok(legend("level5").some((t) => t.slope) && legend("level5").some((t) => t.platform), "5: 경사와 원웨이");
+  const raw = JSON.parse(readFileSync("games/platformer/scenes/level3.json", "utf8")) as { tilemap: unknown };
+  assert.deepEqual(raw.tilemap, { tiled: "stage3" }, "원본은 Tiled 맵 (조립 결과만 rows)");
+  assert.equal(sc.level3.tilemap!.rows.length * sc.level3.tilemap!.tileSize, sc.level3.world?.height ?? def.world.height);
+});
+
+test("4스테이지: 가시밭은 뛰어서 못 건널 만큼 넓고, 점퍼 봇은 움직이는 발판을 타고 건넌다", () => {
+  const rows = def.scenes!.level4.tilemap!.rows;
+  const spikes = rows.map((r) => r.match(/\^+/g)?.reduce((m, x) => Math.max(m, x.length), 0) ?? 0);
+  assert.ok(Math.max(...spikes) >= 8, `가시가 8칸 넘게 이어진다 (${Math.max(...spikes)})`);
+  let rode = 0;
+  const policy = (s: State, d: typeof def) => {
+    if (s.scene === "level4") {
+      const p = find(s, "player"), f = find(s, "ferry");
+      if (p && f && p.onGround && Math.abs(p.pos.y + p.collider.h / 2 - (f.pos.y - f.collider.h / 2)) < 0.01) rode++;
+    }
+    return bots.jumper(s, d);
+  };
+  const r = runHeadless({ ...def, startScene: "level4" }, systems, { seed: 1, maxTicks: 60 * 90, policy });
+  assert.ok(r.events.some((e) => e.type === "goal"), "4스테이지 골");
+  assert.ok(rode > 60, `발판 위에 ${rode}틱`);
 });

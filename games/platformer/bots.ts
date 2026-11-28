@@ -16,25 +16,49 @@ export const idle: Policy = (s) => (onMenu(s) ? ["jump"] : []);
 /** 오른쪽으로만 달림 (점프 안 함) — 레벨에 장애물이 있다는 것을 검증 */
 export const runner: Policy = (s) => (onMenu(s) ? ["jump"] : ["right"]);
 
-/** 오른쪽으로 달리다가 벽·구덩이·가시·적이 앞에 있으면 점프. 올라가는 동안 버튼을 유지해 최대 높이로 */
+/** 그 열로 가면 안전하게 내려설 수 있나: 발 한 칸 위부터 아래로 처음 만나는 solid 윗면이 있고 그 위가 가시가 아니다 (구덩이·가시밭이면 false) */
+function safeColumn(def: Parameters<Policy>[1], x: number, feet: number): boolean {
+  const ts = def.tilemap!.tileSize;
+  for (let y = feet - ts; y < def.world.height; y += ts / 2) if (solidAt(def, x, y)) return !hazardAt(def, x, y - ts / 2);
+  return false;
+}
+
+/** 움직이는 발판(platform 컴포넌트 엔티티) */
+const ferries = (s: State) => entities(s).filter((e: Entity) => has(e, C.platform));
+
+/** 오른쪽으로 달리다가 벽·구덩이·가시·적이 앞에 있으면 점프. 올라가는 동안 버튼을 유지해 최대 높이로.
+ *  뛰어서 못 건널 만큼 넓은 가시밭·구덩이 앞에서는 움직이는 발판이 앞에 올 때까지 기다렸다 올라타고, 건너편 땅이 닿으면 내린다 */
 export const jumper: Policy = (s, def) => {
   if (onMenu(s)) return ["jump"];
   const p = player(s);
   if (!p) return [];
-  if (p.vel.y < 0 && !p.onGround) return ["right", "jump"]; // 가변 점프: 끝까지 누름
   const ts = def.tilemap!.tileSize;
   const front = p.pos.x + p.collider.w / 2;
   const feet = p.pos.y + p.collider.h / 2;
+  const below = (f: Entity) => Math.abs(p.pos.x - f.pos.x) < f.collider.w / 2 + p.collider.w / 2 && f.pos.y - f.collider.h / 2 >= feet - 2;
+  const riding = ferries(s).find((f) => p.onGround && below(f) && Math.abs(feet - (f.pos.y - f.collider.h / 2)) < 1);
+  if (riding) return safeColumn(def, front + ts * 0.3, feet) ? ["right"] : []; // 발판 위: 건너편 땅이 바로 앞이면 걸어 내린다
+  if (!p.onGround) {
+    // 발판 쪽으로 떨어지는 중이면 발판 가운데로 몸을 맞춘다
+    const target = ferries(s).find((f) => below(f) || Math.abs(p.pos.x - f.pos.x) < ts * 2.5);
+    const steer = target && !safeColumn(def, p.pos.x, feet) ? (p.pos.x < target.pos.x - 6 ? ["right"] : p.pos.x > target.pos.x + 6 ? ["left"] : []) : ["right"];
+    return p.vel.y < 0 ? [...steer, "jump"] : steer; // 가변 점프: 올라가는 동안 끝까지 누름
+  }
   const ahead = (dx: number) => front + dx;
   const wall = solidAt(def, ahead(ts * 0.5), feet - 4);
   // 구덩이 = 앞쪽 아래로 월드 끝까지 바닥이 없음 (플랫폼 끝은 그냥 걸어서 내려감)
   let gap = true;
   for (let y = feet + 4; y < def.world.height; y += ts / 2) if (solidAt(def, ahead(ts * 0.4), y)) gap = false;
   const spike = hazardAt(def, ahead(ts * 0.6), feet - 4) || hazardAt(def, ahead(ts * 1.1), feet - 4);
+  // 가시·구덩이 너머 뛰어서 닿는 범위(4칸) 안에 디딜 땅이 없으면 넓은 위험: 움직이는 발판이 바로 앞에 와서 멀어지기 시작할 때 올라탄다
+  if ((gap || spike) && ![1.5, 2.5, 3.5].some((k) => safeColumn(def, ahead(ts * k), feet))) {
+    const ready = ferries(s).some((f) => f.vel.x > 0 && f.pos.y < feet && f.pos.x - f.collider.w / 2 > p.pos.x - ts && f.pos.x - f.collider.w / 2 < ahead(ts * 0.5));
+    return ready ? ["right", "jump"] : [];
+  }
   const enemy = entities(s).some(
     (e: Entity) => has(e, C.enemy) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 2.2 && Math.abs(e.pos.y - p.pos.y) < ts,
   );
-  return p.onGround && (wall || gap || spike || enemy) ? ["right", "jump"] : ["right"];
+  return wall || gap || spike || enemy ? ["right", "jump"] : ["right"];
 };
 
 export const bots = { idle, runner, jumper };
