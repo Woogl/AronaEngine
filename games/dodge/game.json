@@ -3,6 +3,7 @@
   "id": "dodge",
   "title": "Dodge",
   "description": "쏟아지는 운석을 피하고 보석을 모으세요. 500점이면 승리. 키보드·게임패드, 또는 마우스/손가락으로 끌어서 조종.",
+  "thumbnail": {},
   "tickRate": 60,
   "world": {"width":480,"height":640,"background":"#03071e"},
   "pointer": true,

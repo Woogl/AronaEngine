@@ -5,7 +5,8 @@
 ```
 id: string # 게임 id (= games/<id> 폴더 이름)
 title: string
-description?: string
+description: string # 게임 목록에 보이는 한두 문장 소개
+thumbnail: {image?: "thumbnail.png" /*games/<id>/thumbnail.png 를 직접 쓴다 (캡처 필드와 함께 못 씀)*/, bot?: string /*자동 캡처 때 플레이할 봇 (기본: idle 이 아닌 마지막 봇)*/, seed?: number /*기본 1*/, seconds?: number /*캡처 시점(초), 기본 3*/} # 목록·og:image 썸네일. {} 면 숙련 봇 3초 플레이 화면을 자동 캡처
 tickRate: number # 초당 시뮬레이션 틱 수
 world: {width: number, height: number, background: string}
 view?: {width: number, height: number}
