@@ -42,7 +42,7 @@ games/<id>/
 - `tilemap`: `rows` 문자열 그리드 + `legend`, 한 칸 `tileSize` px. 타일 속성 `solid`, `hazard`, `sprite`/`color`. `prefab` 이 있는 문자는 시작 시 그 칸 **중심**에 엔티티를 스폰하는 마커(코인, 플레이어 시작점 등, 엔티티 `pos` 는 중심). 열 수·줄 수 × `tileSize` = world 크기 (검증기가 확인). 칸과 크기가 다른 격자(작은 벽돌 등)는 타일맵 대신 프리팹을 `initial` 이나 게임 시스템으로 놓는다.
 - 화면 크기: `view`(없으면 `world`) 가 게임 좌표 크기다. 브라우저는 비율을 지키며 창에 꽉 차게 키우므로 작게 잡을 이유가 없다. 새 게임은 960×540(16:9, `npm run new` 기본) 정도로 넉넉히 잡고, 세로 게임은 540×960. `view` + `camera.follow`: 화면이 월드보다 작으면 그 컴포넌트를 가진 엔티티를 따라 스크롤.
 - `sounds` + `sfx`: 이벤트 타입 → 신스 효과음. 브라우저에서만 재생되고 시뮬레이션·해시에 영향 없음.
-- 물리: `gravity` → `inputMove`(axes: x)·`jump` → `moveAndCollide` 순서. 타일 충돌이 필요한 엔티티는 `move` 대신 `moveAndCollide` 로 움직인다.
+- 물리: `inputMove`(axes: x)·`jump` → `gravity` → `moveAndCollide` 순서. 타일 충돌이 필요한 엔티티는 `move` 대신 `moveAndCollide` 로 움직인다.
 - `animations`: `{ frames: [스프라이트...], fps, loop? }`. 엔티티 `sprite` 에 스프라이트 대신 애니메이션 이름을 넣으면 재생된다. `animate` 시스템이 움직임(idle/run/jump/fall)에 따라 자동으로 바꾸고 엔티티 `facing`(-1|1) 으로 좌우 반전. 프레임은 `state.tick` 으로 정해지므로 결정론적.
 - `scenes` + `startScene`: 씬은 `world/tilemap/initial/systems/hud/camera/bgm` 을 덮어쓰고, 들어갈 때 엔티티를 새로 만들고 `vars` 를 덮어쓴다(나머지 vars 는 이어짐). 전환: `gotoOnAction`(타이틀/메뉴), `gotoAfter`(스플래시), 게임 시스템의 `ctx.goto`, 씬의 `onWin`/`onLose`. 전환 시 `scene` 이벤트 발생. 봇은 `state.scene` 을 보고 시작 버튼을 누른다.
 - 결과 화면: 씬에 `result: "won"|"lost"` 를 주면 헤드리스/봇/sim 은 그 씬에서 판을 끝내고 그 값을 status 로 보고한다 (게임오버·클리어 화면을 씬으로 만들 때).
