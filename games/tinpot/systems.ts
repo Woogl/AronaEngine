@@ -1,9 +1,10 @@
 // Iron Rumble 전용 시스템: 보스 단계와 게임 규칙(피해·처치와 사망 연출·피격·아이템·승패). 조작·순찰·밟기·사격·탄막·피격·스폰은 기능 모듈, 수치는 game.json with.
-import { core, numCol } from "../../engine/sim/ecs.ts";
+import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as hurt from "../../modules/hurt/index.ts";
 import * as patrol from "../../modules/patrol/index.ts";
+import * as phases from "../../modules/phases/index.ts";
 import * as inputMove from "../../modules/input-move/index.ts";
 import * as jump from "../../modules/jump/index.ts";
 import * as spawner from "../../modules/spawner/index.ts";
@@ -12,17 +13,16 @@ import * as stomp from "../../modules/stomp/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V } from "./components.gen.ts";
 
-/** 보스 단계 (보스에 달린 포도 같은 단계): tag 엔티티의 health.hp 가 phase3Hp 이하면 "phase3", phase2Hp 이하면 "phase2", 아니면 "phase1". 단계별 탄막은 shoot 의 states */
-const bossPhase = system(
-  { tag: ref("component"), guns: ref("component"), phase2Hp: num(), phase3Hp: num() },
-  "tag 엔티티의 health.hp 가 phase3Hp 이하면 fsm.state=phase3, phase2Hp 이하면 phase2, 아니면 phase1. guns 엔티티(보스에 달린 포)도 같은 상태로 (rules 뒤에 둔다)",
+/** 보스에 달린 포의 상태: 단계(fsm.state)는 phases 모듈이 보스에게 정하고, 포는 부모(parent.id) 보스의 상태를 따라간다 */
+const gunPhase = system(
+  { guns: ref("component") },
+  "guns 엔티티의 fsm.state 를 부모(parent.id) 엔티티의 fsm.state 와 같게 (phases 뒤에 둔다)",
   (ctx, p) => {
-    for (const { t, row } of ctx.rows(p.tag)) {
-      const hp = numCol(t, F.health.hp);
-      if (!hp) continue;
-      const state = hp[row] <= p.phase3Hp ? "phase3" : hp[row] <= p.phase2Hp ? "phase2" : "phase1";
-      ctx.setFsm(t.ids[row], state);
-      for (const g of ctx.rows(p.guns)) if (numCol(g.t, "parent.id")?.[g.row] === t.ids[row]) ctx.setFsm(g.t.ids[g.row], state); // 이 보스에 달린 포만
+    for (const g of ctx.rows(p.guns)) {
+      const parent = numCol(g.t, "parent.id")?.[g.row];
+      const pl = parent === undefined ? undefined : ctx.locate(parent);
+      const state = pl && fieldCol(pl.t, "fsm.state")?.[pl.row];
+      if (typeof state === "string") ctx.setFsm(g.t.ids[g.row], state);
     }
   },
 );
@@ -55,6 +55,8 @@ const rules = system(
     scrapCount: num(),
     scrapSpeed: num(),
     knockback: num(),
+    knockbackLift: num(),
+    explosionRise: num(),
     fadeTicks: num(),
     chainEveryTicks: num(),
     downEvent: emits(),
@@ -88,7 +90,7 @@ const rules = system(
       } else if (l.t.components.includes(C.walker)) {
         // 볼트봇: 총에 맞아 뒤로 튕기며 쓰러진다 (폭발 없음)
         ctx.emit(p.downEvent, id);
-        ctx.spawn(p.corpse, { at: id, facing: -away, vel: { x: away * p.knockback, y: -p.knockback * 1.6 } });
+        ctx.spawn(p.corpse, { at: id, facing: -away, vel: { x: away * p.knockback, y: -p.knockback * p.knockbackLift } });
       } else {
         // 포탑: 폭발하며 고철을 흩뿌리고 잔해가 남는다
         ctx.emit(p.killEvent, id);
@@ -135,7 +137,7 @@ const rules = system(
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) if (c.onGround[r]) c.vx[r] = 0;
     }
-    for (const { x, y } of ctx.events(E.blast)) if (x !== undefined && y !== undefined) ctx.spawn(p.explosion, { pos: { x, y: y - 8 } });
+    for (const { x, y } of ctx.events(E.blast)) if (x !== undefined && y !== undefined) ctx.spawn(p.explosion, { pos: { x, y: y - p.explosionRise } });
     // 쓰러진 잔해는 땅에 닿으면 멈추고 (미끄러지지 않게), 사라지기 fadeTicks 전부터 깜빡인다
     for (const t of ctx.tables(C.wreck)) {
       const c = core(t);
@@ -165,8 +167,8 @@ const rules = system(
  * upAction 을 누르고 있으면 위로 겨눈 자세(쏘는 중이면 upShoot, 달리는 중이면 runUp). 점프·낙하 중에는 animate 그림을 그대로 둔다.
  */
 const pose = system(
-  { tag: ref("component"), upAction: ref("action"), shoot: ref("picture"), up: ref("picture"), upShoot: ref("picture"), runUp: ref("picture"), kickTicks: num() },
-  "쏘면 kick.ticks=kickTicks 동안 반동 그림(shoot), upAction 을 누르면 위로 겨눈 그림(up·쏘는 중 upShoot·달리면 runUp). 땅에 있을 때만, animate 뒤에 둔다",
+  { tag: ref("component"), upAction: ref("action"), shoot: ref("picture"), up: ref("picture"), upShoot: ref("picture"), runUp: ref("picture"), kickTicks: num(), runSpeed: num() },
+  "쏘면 kick.ticks=kickTicks 동안 반동 그림(shoot), upAction 을 누르면 위로 겨눈 그림(up·쏘는 중 upShoot·|vx| > runSpeed 면 runUp). 땅에 있을 때만, animate 뒤에 둔다",
   (ctx, p) => {
     for (const ev of [...ctx.events(E.fire), ...ctx.events(E.burst)]) {
       const l = ev.a === undefined ? undefined : ctx.locate(ev.a);
@@ -180,7 +182,7 @@ const pose = system(
       for (let r = 0; r < t.ids.length; r++) {
         if (!c.onGround[r]) continue;
         const kicking = (kick?.[r] ?? 0) > 0;
-        const running = Math.abs(c.vx[r]) > 20;
+        const running = Math.abs(c.vx[r]) > p.runSpeed;
         if (up) c.sprite[r] = kicking ? p.upShoot : running ? p.runUp : p.up;
         else if (kicking && !running) c.sprite[r] = p.shoot;
       }
@@ -194,9 +196,10 @@ export const systems: SystemRegistry = {
   ...patrol.systems,
   ...stomp.systems,
   ...spawner.systems,
+  ...phases.systems,
   ...shoot.systems,
   ...hurt.systems,
   rules,
-  bossPhase,
+  gunPhase,
   pose,
 };
