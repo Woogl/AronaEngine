@@ -26,8 +26,9 @@ for (const id of games) {
   const plan = thumbnailPlan(game.def, game.systems, game.bots);
   const replay = await openReplay(browser, id, plan.seed);
   await replay.play(plan.inputs);
-  await replay.page.locator("canvas").screenshot({ path: out });
   const hash = await replay.hash();
+  await replay.page.waitForTimeout(100); // 리눅스 readback 출력은 비동기라 한 장만 찍는 썸네일은 여유를 더 둔다
+  await replay.page.locator("canvas").screenshot({ path: out });
   const errors = replay.errors;
   await replay.page.close();
   const ok = hash === plan.hash && errors.length === 0;

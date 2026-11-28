@@ -51,13 +51,13 @@ export async function openReplay(browser: Browser, id: string, seed: number, sca
     page,
     errors,
     async play(inputs) {
-      const now = await page.evaluate((chunk) => {
+      await page.evaluate((chunk) => {
         const e = (window as EngineWindow).__engine!;
         for (const a of chunk) e.step(1, a);
-        return e.renderer();
       }, inputs);
+      // 그린 뒤에 렌더러를 본다 (마지막 프레임을 그리다 장치를 잃은 경우까지)
+      const now = await page.evaluate(() => new Promise<string>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r((window as EngineWindow).__engine!.renderer())))));
       if (now !== "webgpu" && !errors.some((m) => m.startsWith("렌더러 "))) errors.push(`렌더러 ${now} (재생 중 WebGPU 를 잃었다)`);
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     },
     hash: () => page.evaluate(() => (window as EngineWindow).__engine!.hash()),
   };
