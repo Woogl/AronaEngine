@@ -183,13 +183,13 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
       const texture = device.createTexture({
         size: [cw, ch],
         format: "rgba8unorm",
-        usage: TEX.TEXTURE_BINDING | TEX.COPY_DST | TEX.RENDER_ATTACHMENT,
+        usage: TEX.TEXTURE_BINDING | TEX.COPY_DST,
       });
       const tb = device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
         entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }],
       });
-      layers.push({ canvas: c, g: c.getContext("2d")!, texture, bind: tb, key: "" });
+      layers.push({ canvas: c, g: c.getContext("2d", { willReadFrequently: true })!, texture, bind: tb, key: "" });
     }
     return layers[i];
   };
@@ -246,7 +246,9 @@ export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: S
           // 바뀐 글자만 다시 그려 올린다 (보통 HUD 는 점수가 바뀔 때만)
           layer.g.clearRect(0, 0, cw, ch);
           for (const c of group) if (c.k === "text") drawText(layer.g, c);
-          device.queue.copyExternalImageToTexture({ source: layer.canvas }, { texture: layer.texture, premultipliedAlpha: false }, [cw, ch]);
+          // 픽셀을 CPU 로 읽어 올린다. copyExternalImageToTexture 는 일부 환경(소프트웨어 GPU 등)에서 장치를 잃게 만든다
+          const img = layer.g.getImageData(0, 0, cw, ch);
+          device.queue.writeTexture({ texture: layer.texture }, img.data, { bytesPerRow: cw * 4 }, [cw, ch]);
           layer.key = key;
         }
         mark(layer.bind);
