@@ -8,7 +8,7 @@ test("모든 src·tools 파일 첫 줄에 하는 일 주석이 있다 (npm run m
 });
 
 test("첫 줄 주석만 설명으로 인정한다", () => {
-  assert.equal(headerOf("﻿// 하는 일\nimport x"), "하는 일");
+  assert.equal(headerOf(String.fromCharCode(0xfeff) + "// 하는 일\nimport x"), "하는 일");
   assert.equal(headerOf("import x\n// 늦은 주석"), undefined);
   assert.equal(headerOf("//\n"), undefined);
 });

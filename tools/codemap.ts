@@ -3,10 +3,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ENGINE } from "./deps.ts";
+import { ENGINE, SOURCE_FILE } from "./deps.ts";
 
 /** 이 줄 수를 넘으면 쪼개라고 경고한다 (실패는 아님) */
 export const BIG_FILE_LINES = 400;
+const BOM = new RegExp("^" + String.fromCharCode(0xfeff)); // 일부 Windows 편집기가 붙이는 BOM
 
 const FOLDERS: Record<string, string> = {
   "src/engine": "엔진. [sim] 결정론 시뮬레이션(DOM 모름) · [browser] 렌더·소리·입력 · [test] 계약 테스트 (층 규칙: tools/deps.ts)",
@@ -16,7 +17,7 @@ const FOLDERS: Record<string, string> = {
 
 /** 첫 줄 `// 설명` (BOM 무시). 없으면 undefined */
 export function headerOf(src: string): string | undefined {
-  const first = src.replace(/^﻿/, "").split("\n", 1)[0].trim();
+  const first = src.replace(BOM, "").split("\n", 1)[0].trim();
   const m = /^\/\/\s*(\S.*)$/.exec(first);
   return m ? m[1] : undefined;
 }
@@ -24,7 +25,7 @@ export function headerOf(src: string): string | undefined {
 function files(dir: string): string[] {
   return readdirSync(dir).sort().flatMap((n) => {
     const p = join(dir, n).replaceAll("\\", "/");
-    return statSync(p).isDirectory() ? files(p) : /\.(ts|mjs)$/.test(n) ? [p] : [];
+    return statSync(p).isDirectory() ? files(p) : SOURCE_FILE.test(n) ? [p] : [];
   });
 }
 
@@ -53,7 +54,12 @@ export function codeMap(): MapResult {
   for (const id of readdirSync("games").sort()) {
     const json = `games/${id}/game.json`;
     if (!existsSync(json)) continue;
-    const def = JSON.parse(readFileSync(json, "utf8")) as { title?: unknown; description?: unknown };
+    let def: { title?: unknown; description?: unknown };
+    try {
+      def = JSON.parse(readFileSync(json, "utf8").replace(BOM, "")) as typeof def;
+    } catch {
+      def = { title: "⚠ game.json 을 읽을 수 없음", description: "npm run format 으로 확인" };
+    }
     out.push(`  ${id}/ — ${String(def.title)}: ${String(def.description)}`);
   }
   out.push("  (게임 폴더 파일의 역할은 모든 게임이 같다: AGENTS.md 게임 폴더 구조)", "");
