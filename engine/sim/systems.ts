@@ -319,9 +319,9 @@ export const builtinSystems: SystemRegistry = {
   ),
 
   followParent: system(
-    { orphan: opt(oneOf(["destroy", "keep"] as const), "destroy") },
-    "parent 컴포넌트(id, ox, oy, flip)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감. flip 이면 부모 facing 이 -1 일 때 ox 를 뒤집고 facing 도 따라감. 부모가 사라지면 orphan=destroy 면 함께 삭제. 부모 번호가 자식보다 크면(실행 중에 parent.id 를 바꾼 경우) 한 틱 늦게 따라감",
-    (ctx, p) => {
+    {},
+    "parent 컴포넌트(id, ox, oy, flip)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감. flip 이면 부모 facing 이 -1 일 때 ox 를 뒤집고 facing 도 따라감. 부모를 지우면(ctx.destroy) 자식도 같은 때 지워진다 (parent.id 를 없는 번호로 바꾼 자식은 여기서 삭제). 부모 번호가 자식보다 크면(실행 중에 parent.id 를 바꾼 경우) 한 틱 늦게 따라감",
+    (ctx) => {
       // 번호 순: 부모(작은 번호)가 자식보다 먼저 갱신되어 손자까지 한 틱에 따라간다
       for (const { t, row } of ctx.rows("parent")) {
         const id = t.ids[row];
@@ -329,7 +329,7 @@ export const builtinSystems: SystemRegistry = {
         const pid = numCol(t, "parent.id")![row];
         const at = ctx.locate(pid);
         if (!at) {
-          if (!ctx.alive(pid) && p.orphan === "destroy") ctx.destroy(id);
+          if (!ctx.alive(pid)) ctx.destroy(id);
           continue; // 부모가 아직 생성 대기 중이면 다음 틱에
         }
         const pc = core(at.t), c = core(t);

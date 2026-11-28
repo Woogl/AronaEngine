@@ -86,8 +86,6 @@ const rules = system(
         ctx.emit(p.killEvent, id);
         ctx.spawn(p.bossWreck, { at: id, facing: c.facing[l.row] || -1 });
         for (const t of ctx.tables(C.bullet)) for (const b of t.ids) ctx.destroy(b);
-        // 달린 포도 같은 틱에 지운다 (followParent 가 다음 틱에 지우기 전에 한 번 더 쏘지 않게)
-        for (const g of ctx.rows(C.bossgun)) if (numCol(g.t, "parent.id")?.[g.row] === id) ctx.destroy(g.t.ids[g.row]);
       } else if (l.t.components.includes(C.walker)) {
         // 볼트봇: 총에 맞아 뒤로 튕기며 쓰러진다 (폭발 없음)
         ctx.emit(p.downEvent, id);

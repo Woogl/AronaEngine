@@ -174,7 +174,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
     { use: "winAt", with: { var: "scor", gte: 1 } },
     { use: "mark", with: { event: "boom", field: "hero.x" } },
     { use: "sceneChange", with: { action: ["start", "jmp"], scene: "play" } },
-    { use: "followParent", with: { orphan: "c" } },
+    { use: "outside", with: { tag: "hero", bounds: "c" } },
   ];
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /systems\[0\]\.with\.tag: 필수 파라미터/);
@@ -185,7 +185,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   assert.match(errs, /systems\[4\]\.with\.field: 없는 컴포넌트 필드.*"hero\.x"/);
   assert.match(errs, /systems\[4\]\.with\.event: "boom" 를 발생시키는 시스템이 없음/);
   assert.match(errs, /systems\[5\]\.with\.action\[1\]: 없는 액션 "jmp"/);
-  assert.match(errs, /systems\[6\]\.with\.orphan: .* 중 하나여야 함 \(실제 "c"\)/);
+  assert.match(errs, /systems\[6\]\.with\.bounds: .* 중 하나여야 함 \(실제 "c"\)/);
 });
 
 test("시스템 파라미터 기본값이 run 에 채워진다 (outside margin=32)", () => {
