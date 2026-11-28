@@ -8,13 +8,13 @@
 - **멀티플레이 대비:** 락스텝/롤백을 염두에 둔다. 입력은 반드시 액션 이름 배열로만 시뮬레이션에 들어가고, State 는 해시 가능해야 한다. 이 경계를 깨는 변경(시뮬레이션 안에서 DOM/시간/네트워크 직접 접근)은 금지.
 
 ## 레시피
-- **빌트인 컴포넌트:** `engine/components.ts` `BUILTIN_COMPONENTS` 에 fields·doc → 쓰는 시스템 → `npm run schema` (카탈로그에 나온다) → 테스트.
-- **빌트인 시스템(승격):** `engine/systems.ts` `builtinSystems` 에 추가 (shape 가 문서·스키마를 만든다) → `gameplay.test.ts`·`features.test.ts` 에 단위 테스트 → `npm run schema` → `npm run docs:size`.
+- **빌트인 컴포넌트:** `engine/sim/components.ts` `BUILTIN_COMPONENTS` 에 fields·doc → 쓰는 시스템 → `npm run schema` (카탈로그에 나온다) → 테스트.
+- **빌트인 시스템(승격):** `engine/sim/systems.ts` `builtinSystems` 에 추가 (shape 가 문서·스키마를 만든다) → `gameplay.test.ts`·`features.test.ts` 에 단위 테스트 → `npm run schema` → `npm run docs:size`.
 - **game.json 필드:** `types.ts` → `schema.ts` → 필요하면 `validate.ts` → `npm run schema` → 테스트.
 - 게임 쪽 레시피(게임 컴포넌트·게임 전용 시스템·새 게임)는 [game.md](game.md).
 
 ## 시스템 작성 (타입 강제)
-- 시스템은 `system(shape, 설명, run)` 으로 만든다 (`engine/params.ts`). shape 하나가 run 의 `p` 타입, game.json `with` 검증, 카탈로그 문서, JSON Schema 를 모두 만든다. 문서를 따로 적지 않는다.
+- 시스템은 `system(shape, 설명, run)` 으로 만든다 (`engine/sim/params.ts`). shape 하나가 run 의 `p` 타입, game.json `with` 검증, 카탈로그 문서, JSON Schema 를 모두 만든다. 문서를 따로 적지 않는다.
 - 파라미터: `num() str() bool() scalar() oneOf([...]) arr(p) pair(p) either(a, b) obj({...}) opt(p, 기본값?)`. 다른 정의의 이름은 `ref("tag"|"prefab"|"scene"|"action"|"picture"|"var"|"event")` (없는 이름이면 실행 전에 거부), 시스템이 내는 이벤트는 `emits()`.
 - 게임 규칙의 조건·계산은 TypeScript 시스템으로 쓴다. game.json 의 Op 는 짧은 연결(삭제·변수 더하기·필드 쓰기·생성·씬 전환)만 맡고, 조건문·수식 언어는 두지 않는다 (2026-11-28 결정).
 - 클래스 상속(`class X extends Y`) 금지 (`npm run lint`): 컴포넌트는 순수 데이터, 시스템은 함수. 데이터 기본값 공유는 프리팹 `extends` (최대 2단계, 덤프의 `prefabs` 에 풀린 최종 값).
@@ -22,7 +22,7 @@
 - 빌트인 시스템 파라미터·Op 은 전부 `schema/systems.md` (자동 생성, 커밋 안 함. 없으면 `npm run schema`).
 
 ## ECS 저장소 (정통 ECS)
-- 같은 컴포넌트 조합의 엔티티는 같은 테이블(아키타입)에, 필드마다 배열 하나(SoA). 코드는 `engine/ecs.ts`.
-- 시스템은 열을 행 번호로 순회한다: `for (const t of ctx.tables("enemy")) { const c = core(t); const hp = numCol(t, "health.hp"); for (let r = 0; r < t.ids.length; r++) ... }`. 엔티티 번호는 `t.ids[r]`. 테이블 안은 번호 순, 테이블끼리는 아키타입 생성 순이다. 순서가 결과를 바꾸면(충돌 쌍, "첫 번째" 대상) `ctx.rows(...)` 로 번호 순 `{ t, row }` 를 받는다. 같은 시스템에서 destroy 한 행은 아직 테이블에 있으니 필요하면 `ctx.alive(id)` 로 거른다. 시스템이 받는 테이블·열은 구조가 읽기 전용이다 (`SystemTable`·`Column`: 값 쓰기만, push·splice·length 바꾸기는 타입 오류, `ctx.state` 에 `ecs` 없음). 생성·삭제·컴포넌트 추가는 명령 버퍼(`ctx.spawn`·`destroy`·`addComponent`·`setField`)로만. 쌍 검사(충돌 등)는 `forEachCandidate(as, bs, visit)`(`engine/spatial.ts`, 공간 해시)로 후보만 받는다. 순서는 모든 쌍 비교와 같다.
+- 같은 컴포넌트 조합의 엔티티는 같은 테이블(아키타입)에, 필드마다 배열 하나(SoA). 코드는 `engine/sim/ecs.ts`.
+- 시스템은 열을 행 번호로 순회한다: `for (const t of ctx.tables("enemy")) { const c = core(t); const hp = numCol(t, "health.hp"); for (let r = 0; r < t.ids.length; r++) ... }`. 엔티티 번호는 `t.ids[r]`. 테이블 안은 번호 순, 테이블끼리는 아키타입 생성 순이다. 순서가 결과를 바꾸면(충돌 쌍, "첫 번째" 대상) `ctx.rows(...)` 로 번호 순 `{ t, row }` 를 받는다. 같은 시스템에서 destroy 한 행은 아직 테이블에 있으니 필요하면 `ctx.alive(id)` 로 거른다. 시스템이 받는 테이블·열은 구조가 읽기 전용이다 (`SystemTable`·`Column`: 값 쓰기만, push·splice·length 바꾸기는 타입 오류, `ctx.state` 에 `ecs` 없음). 생성·삭제·컴포넌트 추가는 명령 버퍼(`ctx.spawn`·`destroy`·`addComponent`·`setField`)로만. 쌍 검사(충돌 등)는 `forEachCandidate(as, bs, visit)`(`engine/sim/spatial.ts`, 공간 해시)로 후보만 받는다. 순서는 모든 쌍 비교와 같다.
 - 생성(`ctx.spawn` → 번호)·삭제(`ctx.destroy`)·컴포넌트 추가(`ctx.addComponent`, 없는 컴포넌트에 `ctx.setField`)는 명령 버퍼에 쌓였다가 시스템이 끝날 때 반영된다. 그 전에도 `ctx.get(id)`·`ctx.alive(id)` 는 최신 상태를 보여 준다. 순회 중에 테이블 구조가 바뀌지 않는다.
 - 엔티티 번호는 재사용하지 않는다. 테이블 안 순서는 생성 순서. 봇·테스트는 `entities(state)`, `entitiesWith(state, 이름)`, `has(e, 이름)` 로 읽는다 (읽기 전용 복사본).

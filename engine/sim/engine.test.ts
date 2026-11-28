@@ -10,7 +10,7 @@ test("시뮬레이션 코드에 Math.random / Date.now / performance 사용 금�
   const walk = (d: string): string[] =>
     readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
   const files = [...walk("engine"), ...walk("games")].filter(
-    (f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.replaceAll("\\", "/").includes("engine/browser/") && !f.endsWith("main.ts"),
+    (f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.replaceAll("\\", "/").endsWith("engine/browser/browser.ts") && !f.endsWith("main.ts"),
   );
   const bad = files.filter((f) => banned.test(readFileSync(f, "utf8")));
   assert.deepEqual(bad, []);
