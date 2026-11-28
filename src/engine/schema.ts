@@ -155,3 +155,28 @@ export function checkSchema(schema: S, value: unknown, path = "$"): string[] {
   }
   return errs;
 }
+
+/**
+ * 스키마를 AI가 읽기 좋은 짧은 텍스트로 요약한다 (`npm run schema` → schema/game.schema.md).
+ * 표기: `키?` 선택, `T[]` 배열, `{[이름]: T}` 맵, `"a"|"b"` 열거, `# 설명`.
+ */
+export function schemaSummary(schema: S = gameSchema): string {
+  const t = (s: S): string => {
+    if (s.enum) return (s.enum as unknown[]).map((v) => JSON.stringify(v)).join("|");
+    if (s.type === "array") return `${wrap(t(s.items as S))}[]`;
+    if (s.type === "object" && s.properties) return `{${fields(s).join(", ")}}`;
+    if (s.type === "object" && typeof s.additionalProperties === "object") return `{[이름]: ${t(s.additionalProperties as S)}}`;
+    return Array.isArray(s.type) ? s.type.join("|") : String(s.type ?? "any");
+  };
+  const wrap = (x: string) => (x.includes("|") && !x.startsWith("{") ? `(${x})` : x);
+  const note = (s: S) => (s.description ? ` # ${s.description}` : "");
+  const fields = (s: S): string[] => {
+    const req = (s.required ?? []) as string[];
+    return Object.entries(s.properties as Record<string, S>).map(([k, v]) => `${k}${req.includes(k) ? "" : "?"}: ${t(v)}${note(v) && ` /*${String(v.description)}*/`}`);
+  };
+  const req = (schema.required ?? []) as string[];
+  const lines = Object.entries(schema.properties as Record<string, S>)
+    .filter(([k]) => k !== "$schema")
+    .map(([k, v]) => `${k}${req.includes(k) ? "" : "?"}: ${t(v)}${note(v)}`);
+  return `# game.json 스키마 요약 (자동 생성: npm run schema)\n\n표기: \`키?\` 선택, \`T[]\` 배열, \`{[이름]: T}\` 맵, \`"a"|"b"\` 열거. 전체 스키마는 game.schema.json.\n\n\`\`\`\n${lines.join("\n")}\n\`\`\`\n`;
+}

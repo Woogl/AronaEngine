@@ -3,13 +3,15 @@
   "version": "1.0.0",
   "scripts": {
     "typecheck": "tsc",
-    "test": "node --test \"games/**/*.test.ts\" \"src/**/*.test.ts\"",
+    "test": "node --test \"games/**/*.test.ts\" \"src/**/*.test.ts\" \"tools/**/*.test.ts\"",
     "sim": "node tools/sim.ts",
     "build": "node tools/build.ts",
-    "check": "npm run typecheck && npm test && npm run build",
+    "check": "npm run typecheck && npm run layout && npm run docs:size && npm test && npm run build",
     "dev": "node tools/dev.ts",
     "smoke": "node tools/browser-smoke.mjs",
-    "schema": "node tools/schema.ts"
+    "schema": "node tools/schema.ts",
+    "layout": "node tools/layout.ts",
+    "docs:size": "node tools/docs-size.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
