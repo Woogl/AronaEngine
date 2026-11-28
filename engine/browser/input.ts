@@ -2,6 +2,7 @@
 // 시뮬레이션에는 액션 이름(과 def.pointer 일 때 "@x,y" 포인터 토큰)만 들어간다 (멀티플레이/리플레이 경계).
 import { viewSize } from "../sim/camera.ts";
 import type { GameDef } from "../sim/types.ts";
+import type { TouchSink } from "./touch.ts";
 
 /** 표준 게임패드 매핑 (https://w3c.github.io/gamepad/#remapping) */
 const PAD_INDEX: Record<string, number> = {
@@ -27,7 +28,8 @@ function padPressed(gp: Gamepad, b: string): boolean {
 
 /** keyAction: 키 → 액션 (키 설정에서 바꾼 키가 반영된 표, keys.ts) */
 export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: (key: string) => string | undefined, onUserGesture: () => void) {
-  const held = new Set<string>(); // 키보드 + 터치 패드
+  const held = new Set<string>(); // 키보드
+  const touchHeld = new Set<string>(); // 터치 조작 (touch.ts): 키보드와 따로 두어 한쪽을 떼도 다른 쪽이 누른 것은 남는다
   const mouseHeld = new Set<string>();
   // 한 틱보다 짧게 눌렀다 뗀 키·마우스·터치도 다음 틱에 한 번은 들어가게 기억한다 (빠른 탭이 사라지지 않게)
   const tapped = new Set<string>();
@@ -53,35 +55,48 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
     const a = keyAction(e.key);
     if (a) held.delete(a);
   });
-  addEventListener("blur", () => (held.clear(), mouseHeld.clear()));
+  addEventListener("blur", () => (held.clear(), mouseHeld.clear(), touchHeld.clear()));
 
-  const toCanvas = (e: PointerEvent) => {
+  const toCanvas = (e: { clientX: number; clientY: number }) => {
     const r = canvas.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * view.width, y: ((e.clientY - r.top) / r.height) * view.height };
   };
   canvas.addEventListener("pointermove", (e) => void (pointer = toCanvas(e)));
-  canvas.addEventListener("pointerdown", (e) => {
+  /** 캔버스를 누름: 그 자리가 포인터가 되고 btn 에 매핑된 액션을 누른다 (조이스틱 영역을 짧게 탭한 것도 여기로 온다) */
+  const pressAt = (e: { clientX: number; clientY: number }, btn: string | undefined) => {
     onUserGesture();
     pointer = tapPoint = toCanvas(e);
-    canvas.setPointerCapture?.(e.pointerId);
-    const btn = e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left";
     for (const a of (btn && mouseToAction.get(btn)) ?? []) (mouseHeld.add(a), tapped.add(a));
+  };
+  const lift = (btn: string | undefined, touch: boolean) => {
+    for (const a of (btn && mouseToAction.get(btn)) ?? []) mouseHeld.delete(a);
+    if (touch) pointer = undefined; // 손가락을 떼면 포인터 없음
+  };
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture?.(e.pointerId);
+    pressAt(e, e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left");
     if (mouseToAction.size || def.pointer) e.preventDefault();
   });
-  const up = (e: PointerEvent) => {
-    const btn = e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left";
-    for (const a of (btn && mouseToAction.get(btn)) ?? []) mouseHeld.delete(a);
-    if (e.pointerType !== "mouse") pointer = undefined; // 손가락을 떼면 포인터 없음
-  };
+  const up = (e: PointerEvent) => lift(e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left", e.pointerType !== "mouse");
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
   canvas.addEventListener("contextmenu", (e) => mouseToAction.has("right") && e.preventDefault());
 
   return {
-    held,
+    /** 터치 조작이 누르고 뗀다: 누른 것은 한 틱보다 짧아도 다음 틱에 한 번은 들어간다 (키보드와 같다) */
+    touch: {
+      press: (a: string) => (touchHeld.add(a), tapped.add(a)),
+      release: (a: string) => void touchHeld.delete(a),
+      tap: (clientX: number, clientY: number) => {
+        const r = canvas.getBoundingClientRect(); // 캔버스 밖(남는 여백)은 캔버스를 누른 것이 아니다
+        if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return;
+        pressAt({ clientX, clientY }, "left");
+        lift("left", true);
+      },
+    } satisfies TouchSink,
     /** 이번 틱 액션 (포인터는 화면 좌표 "@x,y": sim 이 state.camera 로 월드 좌표를 만든다) */
     read(): string[] {
-      const out = new Set([...held, ...mouseHeld, ...tapped]);
+      const out = new Set([...held, ...mouseHeld, ...touchHeld, ...tapped]);
       tapped.clear();
       for (const gp of navigator.getGamepads?.() ?? []) {
         if (!gp) continue;
@@ -102,6 +117,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
     },
     clear() {
       held.clear();
+      touchHeld.clear();
       tapped.clear();
       mouseHeld.clear();
       tapPoint = undefined;
