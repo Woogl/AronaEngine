@@ -47,12 +47,12 @@ function templateFiles(id: string, title: string): Record<string, string> {
       ],
     }),
     "scenes/play.json": json({ $schema: part("scenes"), initial: [{ prefab: "player", pos: { x: 480, y: 270 } }] }),
-    "prefabs/player.json": json({ $schema: part("prefabs"), components: { player: {} }, collider: { w: 48, h: 48 }, sprite: "placeholder", spriteScale: 3 }),
+    "prefabs/player.json": json({ $schema: part("prefabs"), components: { player: {} }, collider: { w: 48, h: 48 }, sprite: "placeholder" }),
     // 자리표시 그림: "텍스처 없음" 체커 무늬 (분홍·검정). 게임 그림으로 바꾼다
     "sprites/placeholder.json": json({
       $schema: part("sprites"),
       palette: { m: "#ff00ff", k: "#000000" },
-      pixels: Array.from({ length: 16 }, (_, y) => Array.from({ length: 16 }, (_, x) => ((x >> 2) + (y >> 2)) % 2 ? "k" : "m").join("")),
+      pixels: Array.from({ length: 48 }, (_, y) => Array.from({ length: 48 }, (_, x) => (Math.floor(x / 12) + Math.floor(y / 12)) % 2 ? "k" : "m").join("")),
     }),
     "index.ts": `// 게임 모듈 진입점 (헤드리스/테스트/CLI 용). 모든 게임은 { def, systems, bots } 를 export 한다.
 import json from "./game.gen.json" with { type: "json" };

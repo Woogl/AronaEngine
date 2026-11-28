@@ -2,12 +2,19 @@
   "$schema": "../../../schema/parts/sprites.schema.json",
   "palette": {"k":"#031a22","w":"#f8fbff","s":"#c7d6e0","t":"#2ec4b6","y":"#ffe066"},
   "pixels": [
-    "..kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk..",
-    ".kwwwwwwwwwwwwyykwyykwwwwwwwwwwwwwk.",
-    "kwwwwwwwwwwwwwyykwyykwwwwwwwwwwwwwwk",
-    "kttttttttttttttttttttttttttttttttttk",
-    "kttttttttttttttttttttttttttttttttttk",
-    ".kssssssssssssssssssssssssssssssssk.",
-    "..kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.."
+    "....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk....",
+    "....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk....",
+    "..kkwwwwwwwwwwwwwwwwwwwwwwwwyyyykkwwyyyykkwwwwwwwwwwwwwwwwwwwwwwwwwwkk..",
+    "..kkwwwwwwwwwwwwwwwwwwwwwwwwyyyykkwwyyyykkwwwwwwwwwwwwwwwwwwwwwwwwwwkk..",
+    "kkwwwwwwwwwwwwwwwwwwwwwwwwwwyyyykkwwyyyykkwwwwwwwwwwwwwwwwwwwwwwwwwwwwkk",
+    "kkwwwwwwwwwwwwwwwwwwwwwwwwwwyyyykkwwyyyykkwwwwwwwwwwwwwwwwwwwwwwwwwwwwkk",
+    "kkttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttkk",
+    "kkttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttkk",
+    "kkttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttkk",
+    "kkttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttkk",
+    "..kksssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssskk..",
+    "..kksssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssskk..",
+    "....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk....",
+    "....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk...."
   ]
 }

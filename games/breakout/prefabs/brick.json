@@ -2,6 +2,5 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"brick":{"points":10}},
   "collider": {"w":30,"h":15},
-  "sprite": "brick_ocean",
-  "spriteScale": 1.875
+  "sprite": "brick_ocean"
 }

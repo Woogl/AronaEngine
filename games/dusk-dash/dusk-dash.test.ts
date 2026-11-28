@@ -62,7 +62,9 @@ test("카메라 줌: 땅에서는 가깝게, 뛰어오르면 넓게 본다", () 
 
 test("그림: 주인공은 Aseprite 에서 가져온 애니메이션, 먼 배경은 가져온 PNG 다", () => {
   assert.deepEqual(def.animations?.hero_run?.frameMs, [70, 90, 70, 70, 90, 70]);
-  assert.deepEqual(def.sprites?.hero_0, { image: "hero", frame: [0, 0, 24, 24] });
+  assert.deepEqual(def.animations?.hero_big_run?.frameMs, [70, 90, 70, 70, 90, 70]);
+  assert.deepEqual(def.sprites?.hero_0, { image: "hero", frame: [0, 0, 48, 48] }); // 게임 안 크기 (2배로 그린 시트)
+  assert.deepEqual(def.sprites?.hero_big_0, { image: "hero_big", frame: [0, 0, 96, 96] }); // 타이틀 화면 크기
   assert.deepEqual(def.sprites?.mesa, { image: "mesa", frame: [0, 0, 256, 96] });
-  assert.deepEqual(Object.keys(def.images ?? {}).sort(), ["dunes", "hero", "mesa"]);
+  assert.deepEqual(Object.keys(def.images ?? {}).sort(), ["dunes", "hero", "hero_big", "mesa"]);
 });

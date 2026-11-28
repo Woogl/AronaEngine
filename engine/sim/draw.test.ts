@@ -16,15 +16,15 @@ const def = (patch: Partial<GameDef> = {}): GameDef => ({
   actions: {},
   vars: { score: 7 },
   components: { hero: {} },
-  sprites: { a: px("a"), b: px("b") },
-  prefabs: { hero: { components: { hero: {} }, sprite: "a", collider: { w: 10, h: 10 }, spriteScale: 10, facing: -1 }, dot: { collider: { shape: "circle", w: 6, h: 6 }, color: "#0f0" } },
+  sprites: { a: { pixels: Array(20).fill("a".repeat(20)), palette: { a: "#f00" } }, b: px("b") }, // a: 20x20
+  prefabs: { hero: { components: { hero: {} }, sprite: "a", collider: { w: 10, h: 10 }, facing: -1 }, dot: { collider: { shape: "circle", w: 6, h: 6 }, color: "#0f0" } },
   initial: [{ prefab: "hero", pos: { x: 50, y: 40 } }, { prefab: "dot", pos: { x: 10, y: 10 } }],
   systems: [],
   hud: [{ text: "SCORE {score}", x: 90, y: 12, align: "right", size: 10 }],
   ...patch,
 });
 
-test("그리기 목록: 배경 → 월드(스프라이트·원) → HUD 순서, 좌우 반전 스프라이트는 같은 칸에, 그림은 원래 크기 × spriteScale", () => {
+test("그리기 목록: 배경 → 월드(스프라이트·원) → HUD 순서, 좌우 반전 스프라이트는 같은 칸에, 그림은 원래 크기로 collider 아래쪽 가운데에", () => {
   const f = buildFrame(def(), createState(def(), 1), { measure: (t) => t.length * 5 });
   assert.deepEqual(f.cmds.map((c) => c.k), ["rect", "sprite", "circle", "text"]);
   assert.deepEqual(f.cmds[0], { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#123" });
@@ -76,9 +76,8 @@ test("그리기 목록: 카메라 배율은 월드 층(타일·엔티티·추가
 });
 
 test("벡터 그림: 그릴 상자로 늘린 선·원(고리)으로 펼치고, 좌우 반전·카메라 이동은 선의 두 끝점에 함께", () => {
-  const vec = { size: { x: 10, y: 10 }, shapes: [{ line: [0, 0, 10, 0, 10, 10], closed: true, color: "#0ff", width: 2 }, { circle: [5, 5, 2], color: "#f0f", width: 1 }] };
+  const vec = { size: { x: 20, y: 20 }, shapes: [{ line: [0, 0, 20, 0, 20, 20], closed: true, color: "#0ff", width: 4 }, { circle: [10, 10, 4], color: "#f0f", width: 2 }] };
   const d = def({ sprites: { a: vec, b: px("b") } });
-  d.prefabs.hero.spriteScale = 2; // 10x10 벡터 → 20x20
   const s = createState(d, 1);
   s.camera = { x: 5, y: 0, zoom: 1 };
   const f = buildFrame(d, s);
@@ -123,9 +122,9 @@ test("PNG 조각 그림: 크기는 frame, 픽셀아트와 같은 sprite 명령�
   const src = "data:image/png;base64,";
   const piece = { image: "sheet", frame: [2, 1, 2, 2] };
   const d = def({ images: { sheet: { src, width: 4, height: 3 } }, sprites: { a: piece, b: px("b") } });
-  d.prefabs.hero.spriteScale = 5; // 2x2 조각 → 10x10
   const f = buildFrame(d, createState(d, 1));
-  assert.deepEqual(f.cmds.find((c) => c.k === "sprite"), { k: "sprite", sprite: piece, x: 45, y: 35, w: 10, h: 10, flip: true });
+  // 2x2 조각을 원래 크기로: collider(10x10, 가운데 50,40) 의 가로 가운데·아래쪽(y 45)에 맞춘다
+  assert.deepEqual(f.cmds.find((c) => c.k === "sprite"), { k: "sprite", sprite: piece, x: 49, y: 43, w: 2, h: 2, flip: true });
   // 4x3 시트: 픽셀 값 = 칸 번호 (r), 불투명
   const data = new Uint8ClampedArray(4 * 3 * 4);
   for (let i = 0; i < 12; i++) data.set([i, 0, 0, 255], i * 4);

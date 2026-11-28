@@ -3,6 +3,5 @@
   "components": {"solid":{},"npc":{"who":0}},
   "collider": {"w":32,"h":40},
   "sprite": "sign",
-  "spriteScale": 3,
   "z": 1
 }

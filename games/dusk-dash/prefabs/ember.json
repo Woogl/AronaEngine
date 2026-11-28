@@ -3,6 +3,5 @@
   "components": {"ember":{}},
   "collider": {"shape":"circle","w":20,"h":20},
   "sprite": "ember_glow",
-  "spriteScale": 2,
   "z": 1
 }

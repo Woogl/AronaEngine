@@ -2,7 +2,6 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"checkpoint":{}},
   "collider": {"w":16,"h":32},
-  "spriteScale": 2,
   "sprite": "checkpoint",
   "z": -1
 }

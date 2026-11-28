@@ -1,7 +1,1 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "collider": {"w":20,"h":40},
-  "sprite": "hero_run",
-  "spriteScale": 4,
-  "facing": 1
-}
+{"$schema":"../../../schema/parts/prefabs.schema.json","collider":{"w":20,"h":40},"sprite":"hero_big_run","facing":1}
