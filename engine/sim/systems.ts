@@ -99,7 +99,7 @@ export const builtinSystems: SystemRegistry = {
 
   overlap: system(
     { a: ref("component"), b: ref("component"), event: emits() },
-    "컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). 원·사각 조합은 정확히 판정하고, 이번 틱 이동 경로(pos - vel*dt → pos)를 쓸어 보므로 빠른 총알도 얇은 상대를 건너뛰지 않는다. 무적 같은 거르기는 이벤트를 받는 쪽(hurt·게임 규칙)이 한다",
+    "컴포넌트 a·b 를 가진 엔티티가 겹치면 event(a.id, b.id). 원·사각 조합은 정확히 판정하고, 이번 틱 이동 경로(pos - vel*dt → pos)를 쓸어 보므로 빠른 총알도 얇은 상대를 건너뛰지 않는다 (vel 을 이번 틱 실제 이동으로 보니 move 뒤에 둔다). 무적 같은 거르기는 이벤트를 받는 쪽(hurt·게임 규칙)이 한다",
     (ctx, p) => {
       // 이벤트 순서가 반응 결과를 바꾸므로 엔티티 번호 순서로 짝을 맞춘다
       const bs = ctx.rows(p.b);
@@ -150,13 +150,14 @@ export const builtinSystems: SystemRegistry = {
           if (ride) (carry.x = ride.dx), (carry.y = ride.dy);
           // 터널링 막기: 한 틱 이동이 타일 한 칸이나 몸보다 길면 그보다 짧은 조각 n 개로 나눠 같은 판정(2~4)을 조각마다 되풀이한다
           // (발판도 조각마다 그 시점 위치로). 대부분은 n = 1 이라 한 번에 끝난다
-          const piece = Math.min(ts, size.x || ts, size.y || ts);
+          const piece = Math.min(def.tilemap ? ts : Infinity, size.x || Infinity, size.y || Infinity);
           const steps = Math.ceil(Math.max(Math.abs(vel.x * dt + carry.x), Math.abs(vel.y * dt + carry.y)) / piece);
           const n = steps > 1 && Number.isFinite(steps) ? steps : 1;
           let ground = wasGround;
           for (let k = 1; k <= n; k++) {
             const stood = ground;
-            ground = false;
+            // 첫 조각이나 세로 이동이 있는 조각은 땅을 새로 찾는다. 앞 조각에서 착지해 세로 이동이 멈췄으면 그 땅을 그대로 딛고 있다
+            if (k === 1 || vel.y * dt + carry.y !== 0) ground = false;
             const startBottom = pos.y + half.y;
             const back = (n - k) / n; // 이 조각 끝에서 틱 끝까지 남은 비율 (발판 위치를 그 시점으로)
             const subPlats = n === 1 ? plats : plats.map((q) => ({ ...q, x: q.x - q.dx * back, top: q.top - q.dy * back, dx: q.dx / n, dy: q.dy / n }));
@@ -200,14 +201,18 @@ export const builtinSystems: SystemRegistry = {
             const tilePlats = vel.y >= 0 ? platformTiles(def, pos.x - half.x, pos.x + half.x, startBottom - STAND_EPS, pos.y + half.y + STAND_EPS) : [];
             if (vel.y >= 0 && (subPlats.length || tilePlats.length)) {
               const bottom = pos.y + half.y;
-              let top: number | undefined;
+              let on: PlatformTop | undefined;
               for (const q of subPlats.concat(tilePlats)) {
                 if (q.id === id || Math.abs(pos.x - q.x) >= q.half + half.x) continue;
                 const before = startBottom - (q.top - q.dy); // 조각 시작 때 윗면 기준 높이 (탄 발판이면 0)
-                if (before <= STAND_EPS && bottom >= q.top - STAND_EPS && (top === undefined || q.top < top)) top = q.top;
+                if (before <= STAND_EPS && bottom >= q.top - STAND_EPS && (on === undefined || q.top < on.top)) on = q;
               }
-              const at = top === undefined ? undefined : { x: pos.x, y: top - half.y };
-              if (at && bottom >= at.y + half.y - STAND_EPS && !overlappingTiles(def, at, size).some(([tx, ty]) => tileAt(def, tx, ty).solid)) (pos.y = at.y), (vel.y = 0), (carry.y = 0), (ground = true);
+              const at = on === undefined ? undefined : { x: pos.x, y: on.top - half.y };
+              if (on && at && bottom >= at.y + half.y - STAND_EPS && !overlappingTiles(def, at, size).some(([tx, ty]) => tileAt(def, tx, ty).solid)) {
+                (pos.y = at.y), (vel.y = 0), (ground = true);
+                // 남은 조각에서는 발판에 실려 간다 (carry 는 한 틱 전체 이동량, 조각마다 1/n). platform 타일은 움직이지 않으니 0
+                (carry.x = on.dx * n), (carry.y = on.dy * n);
+              }
             }
           }
           pos.x = Math.min(def.world.width - size.x / 2, Math.max(size.x / 2, pos.x));
