@@ -77,6 +77,8 @@ export function createFx(def: GameDef) {
         shake = Math.max(shake, def.shake?.[ev.type] ?? 0);
       }
     },
+    /** 월드 좌표에 떠 있는 것(파티클·파문)만 지운다 */
+    clearWorld: () => void ((ps = []), (ripples = [])),
     clear: () => void ((ps = []), (ripples = []), (shake = 0), (transition = undefined)),
     /** 화면 전환을 입힌 프레임: 앞 절반은 지난 화면 + 덮개, 뒤 절반은 새 화면 + 덮개. 전환 중이 아니면 frame 그대로 */
     withTransition(frame: Frame): Frame {

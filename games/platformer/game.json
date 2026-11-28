@@ -10,7 +10,8 @@
   "actions": {
     "left": {"keys":["ArrowLeft","a"]},
     "right": {"keys":["ArrowRight","d"]},
-    "jump": {"keys":["ArrowUp","w"," ","z","Enter"],"pad":["A","B","Start"]}
+    "jump": {"keys":["ArrowUp","w"," ","z","Enter"],"pad":["A","B"]},
+    "pause": {"keys":["Escape","p"],"pad":["Start"]}
   },
   "vars": {"coins":0,"time":90,"best":0,"lives":3,"checkX":0,"checkY":0},
   "save": {"vars":["best"]},
@@ -210,7 +211,8 @@
     {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"respawn"}},
-    {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}}
+    {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}},
+    {"use":"scenePush","with":{"scene":"pause","action":"pause"}}
   ],
   "hud": [
     {"icon":"heart","repeat":"lives","x":12,"y":28,"size":18},

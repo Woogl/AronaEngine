@@ -9,7 +9,7 @@ import { viewSize } from "../sim/camera.ts";
 import { buildFrame, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
-import { createState, hashState, sceneDef, step } from "../sim/world.ts";
+import { createState, hashState, sceneBgm, step } from "../sim/world.ts";
 import type { Replay } from "../sim/headless.ts";
 import type { GameDef, State, SystemRegistry } from "../sim/types.ts";
 
@@ -160,13 +160,15 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
 
   const tick = (actions: string[]) => {
     inputs.push(actions);
+    const depth = state.below.length;
     state = step(def, systems, state, actions);
+    if (state.below.length !== depth) fx.clearWorld(); // 씬을 올리거나 내리면 카메라가 바뀐다: 지난 씬 자리의 파티클·파문이 엉뚱한 곳에 그려지지 않게
     audio.onEvents(state.events); // step() 으로 진행해도 소리를 낸다 (녹화). 조용히 돌릴 도구는 mute() 한다
     fx.onEvents(state.events, state.scene, shown);
     save.write(state.vars);
   };
   const draw = () => {
-    audio.setMusic(sceneDef(def, state.scene).bgm);
+    audio.setMusic(sceneBgm(def, state));
     if (!renderer) return;
     try {
       shown = buildFrame(def, state, { shake: fx.shakeOffset(), world: fx.cmds().concat(inspector.worldCmds()), measure: renderer.measure });

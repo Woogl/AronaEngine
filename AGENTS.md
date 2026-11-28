@@ -19,7 +19,8 @@
 | 언제 | 문서 |
 |---|---|
 | 게임을 만들거나 game.json·항목 파일을 고칠 때 (폴더 구조·새 게임·레시피) | [docs/rules/game.md](docs/rules/game.md) |
-| game.json 2D 기능(입력·타일맵·카메라·씬·물리·연출)을 쓸 때 | [docs/rules/game-2d.md](docs/rules/game-2d.md) |
+| game.json 2D 기능(입력·타일맵·카메라·물리·연출)을 쓸 때 | [docs/rules/game-2d.md](docs/rules/game-2d.md) |
+| 씬(타이틀·스테이지·결과 화면)·씬 겹치기(일시정지·인벤토리)를 쓸 때 | [docs/rules/game-flow.md](docs/rules/game-flow.md) |
 | engine·tools·systems.ts 코드를 고칠 때 (의존 방향·레시피·시스템 작성·ECS) | [docs/rules/code.md](docs/rules/code.md) |
 | 파일·타입·함수·game.json 항목 이름을 지을 때 | [docs/rules/naming.md](docs/rules/naming.md) |
 | 검사 명령·검증 기준·브라우저 스모크·버그 재현·디버그 API | [docs/rules/testing.md](docs/rules/testing.md) |

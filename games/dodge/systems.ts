@@ -57,7 +57,7 @@ const survival = system(
   "everyTicks 틱마다 score+points, best 는 score 의 최댓값. 목숨이 없으면 패배, score 가 winScore 이상이면 승리",
   (ctx, p) => {
     const v = ctx.game.vars;
-    if (ctx.game.tick % p.everyTicks === p.everyTicks - 1) v[V.score] += p.points;
+    if (ctx.game.sceneTick % p.everyTicks === p.everyTicks - 1) v[V.score] += p.points;
     v[V.best] = Math.max(v[V.best], v[V.score]);
     if (v[V.lives] <= 0) return void (ctx.game.status = "lost"); // 판이 끝나면 승리 판정은 하지 않는다
     if (v[V.score] >= p.winScore) ctx.game.status = "won";

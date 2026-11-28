@@ -114,7 +114,7 @@ export function createInspector(host: InspectorHost) {
         if (r >= 0) sel = viewRow(t, r);
       }
       if (!sel) selected = undefined;
-      const d = { tick: s.tick, scene: s.scene, status: s.status, vars: s.vars };
+      const d = { tick: s.tick, scene: [...s.below.map((b) => b.scene), s.scene].join(" > "), status: s.status, vars: s.vars };
       panel.textContent = [
         `AronaEngine 인스펙터  (F2 닫기 · P ${host.paused() ? "재개" : "일시정지"} · N 한 틱 · Alt+클릭 선택)`,
         `렌더러 ${renderer} · 틱 ${d.tick} · 씬 ${d.scene || "-"} · ${d.status}${host.paused() ? " · 일시정지" : ""}`,

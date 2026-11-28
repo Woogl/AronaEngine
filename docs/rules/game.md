@@ -36,4 +36,4 @@ games/<id>/
 - **기능 모듈 켜기:** `schema/systems.md` "기능 모듈" 절의 모듈(조작·순찰·밟기·스폰 등)은 게임 `systems.ts` 에서 import 해 켠다 (`import * as patrol from "../../modules/patrol/index.ts"` → `{ ...builtinSystems, ...patrol.systems, ... }`). 켠 뒤 game.json `systems` 에 `{ "use": "patrol", ... }`.
 - **게임 전용 시스템:** `games/<id>/systems.ts` 에 `system(shape, 설명, run)` → `export const systems = { ...builtinSystems, 이름 }` → game.json `systems` 의 맞는 순서에 `{ "use", "with" }` → 게임 계약 테스트. 시스템 작성 규칙은 [code.md](code.md).
 
-game.json 의 2D 기능(컴포넌트·프리팹·입력·타일맵·카메라·씬·물리·연출)을 쓰는 법은 [game-2d.md](game-2d.md).
+game.json 의 2D 기능(컴포넌트·프리팹·입력·타일맵·카메라·물리·연출)을 쓰는 법은 [game-2d.md](game-2d.md), 씬·씬 겹치기는 [game-flow.md](game-flow.md).

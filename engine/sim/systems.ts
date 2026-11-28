@@ -264,7 +264,7 @@ export const builtinSystems: SystemRegistry = {
             : p.idle;
           if (c.sprite[r] !== name) {
             c.sprite[r] = name;
-            c.animStart[r] = ctx.game.tick;
+            c.animStart[r] = ctx.game.sceneTick;
           }
         }
       }
@@ -278,6 +278,22 @@ export const builtinSystems: SystemRegistry = {
       if (ctx.game.sceneTick < p.afterTicks) return; // action 이 있을 때: 이전 씬에서 누르고 있던 키로 바로 넘어가지 않도록
       const acts = p.action === undefined ? undefined : typeof p.action === "string" ? [p.action] : p.action;
       if (!acts || acts.some((a) => ctx.input.has(a))) ctx.goto(p.scene);
+    },
+  ),
+
+  scenePush: system(
+    { scene: ref("scene"), action: either(ref("action"), arr(ref("action"))) },
+    "action 을 새로 누르면 지금 씬을 멈춰 둔 채 그 위에 scene 을 올린다 (일시정지·인벤토리). 올린 씬의 시스템만 돌고 아래 씬은 화면에 그대로 보인다",
+    (ctx, p) => {
+      if ((typeof p.action === "string" ? [p.action] : p.action).some((a) => ctx.pressed.has(a))) ctx.push(p.scene);
+    },
+  ),
+
+  scenePop: system(
+    { action: either(ref("action"), arr(ref("action"))) },
+    "action 을 새로 누르면 지금 씬을 내리고 아래 씬을 멈춘 자리에서 이어 간다 (scenePush·ctx.push 로 올린 씬에 둔다)",
+    (ctx, p) => {
+      if ((typeof p.action === "string" ? [p.action] : p.action).some((a) => ctx.pressed.has(a))) ctx.pop();
     },
   ),
 

@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":480,"height":320,"background":"#0f172a"},
+  "initial": [{"prefab":"dim","pos":{"x":240,"y":160}}],
+  "systems": [{"use":"scenePop","with":{"action":"pause"}}],
+  "hud": [
+    {"text":"일시정지","x":240,"y":150,"align":"center","size":40,"color":"#ffd166"},
+    {"text":"Esc · START 로 계속","x":240,"y":190,"align":"center","size":16}
+  ]
+}
