@@ -55,7 +55,6 @@ const base = (): GameDef => ({
   id: "t",
   title: "t",
   description: "t",
-  thumbnail: {},
   tickRate: 10,
   world: { width: 100, height: 100, background: "#000" },
   actions: { start: { keys: ["Enter"] }, right: { keys: ["ArrowRight"] }, steer: { keys: [], mouse: ["left"] } },

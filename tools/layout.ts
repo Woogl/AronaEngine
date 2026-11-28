@@ -44,7 +44,7 @@ export function checkLayout(gamesDir = "games"): string[] {
         const declared = def.thumbnail?.image === "thumbnail.png";
         const hasFile = present.includes("thumbnail.png");
         if (declared && !hasFile) errs.push(`${gamesDir}/${id}/thumbnail.png: game.json 에 thumbnail.image 로 선언했지만 파일이 없음`);
-        if (!declared && hasFile) errs.push(`${gamesDir}/${id}/thumbnail.png: 쓰려면 game.json 에 "thumbnail": { "image": "thumbnail.png" } 선언 (아니면 자동 캡처라 지운다)`);
+        if (!declared && hasFile) errs.push(`${gamesDir}/${id}/thumbnail.png: 쓰려면 game.json 에 "thumbnail": { "image": "thumbnail.png" } 선언 (아니면 첫 화면을 자동으로 찍으니 지운다)`);
       } catch (e) {
         errs.push(`${gamesDir}/${id}/game.json: JSON 파싱 실패 (${(e as Error).message})`);
       }

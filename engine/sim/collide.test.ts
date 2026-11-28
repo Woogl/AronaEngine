@@ -14,7 +14,6 @@ const world = (rows: string[], extra: Partial<GameDef> = {}): GameDef => ({
   id: "g",
   title: "g",
   description: "g",
-  thumbnail: {},
   tickRate: 60,
   world: { width: rows[0].length * TS, height: rows.length * TS, background: "#000" },
   actions: {},

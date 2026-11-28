@@ -18,7 +18,6 @@ function templateFiles(id: string, title: string): Record<string, string> {
       id,
       title,
       description: `${title}: 빈 템플릿에서 시작한 새 게임 (설명을 고친다)`,
-      thumbnail: {},
       tickRate: 60,
       world: { width: 960, height: 540, background: "#202020" },
       actions: {

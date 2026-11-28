@@ -3,7 +3,6 @@
   "id": "platformer",
   "title": "Arona Run",
   "description": "슬라임을 밟고 코인을 모으며 두 스테이지를 달려 깃발까지! 목숨 3개, 스테이지마다 90초.",
-  "thumbnail": {"bot":"jumper","seconds":4},
   "tickRate": 60,
   "world": {"width":1920,"height":320,"background":"#a9e4ff"},
   "view": {"width":480,"height":320},

@@ -83,7 +83,7 @@ export function gameSchema(registry: SystemRegistry): S {
             seed: { ...num, description: "기본 1" },
             seconds: { ...num, description: "캡처 시점(초), 기본 3" },
           }),
-          description: "목록·og:image 썸네일. {} 면 숙련 봇 3초 플레이 화면을 자동 캡처",
+          description: "목록·og:image 썸네일. 안 쓰면 게임 첫 화면. bot·seed·seconds 를 쓰면 봇 플레이 화면, image 면 직접 그림",
         },
         tickRate: { ...num, description: "초당 시뮬레이션 틱 수" },
         world,
@@ -206,7 +206,7 @@ export function gameSchema(registry: SystemRegistry): S {
           description: "화면 후처리 (렌더 전용)",
         },
       },
-      ["id", "title", "description", "thumbnail", "tickRate", "world", "actions", "vars", "initial", "systems"],
+      ["id", "title", "description", "tickRate", "world", "actions", "vars", "initial", "systems"],
     ),
   };
 }

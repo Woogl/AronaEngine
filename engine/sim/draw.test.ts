@@ -11,7 +11,6 @@ const def = (patch: Partial<GameDef> = {}): GameDef => ({
   id: "t",
   title: "t",
   description: "t",
-  thumbnail: {},
   tickRate: 10,
   world: { width: 100, height: 80, background: "#123" },
   actions: {},

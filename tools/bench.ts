@@ -20,7 +20,6 @@ export function benchDef(n: number): GameDef {
     id: "bench",
     title: "bench",
     description: "bench",
-    thumbnail: {},
     tickRate: 60,
     world: { width, height, background: "#000" },
     actions: {},

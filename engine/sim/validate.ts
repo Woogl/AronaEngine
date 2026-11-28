@@ -20,10 +20,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const need = (cond: unknown, msg: string) => void (!cond && errs.push(msg));
   need(def.id && typeof def.id === "string", "id: 문자열 필요");
   need(def.tickRate > 0, "tickRate: 양수 필요");
-  // 기본 데이터: 게임 목록·링크 미리보기에 쓰인다 (thumbnail 세부 검사는 봇이 필요해 gameContract 에서)
+  // 기본 데이터: 게임 목록·링크 미리보기에 쓰인다 (thumbnail 은 선택이고 검사는 봇이 필요해 gameContract 에서)
   need(typeof def.title === "string" && def.title.trim(), "title: 비어 있지 않은 문자열 필요");
   need(typeof def.description === "string" && def.description.trim(), "description: 비어 있지 않은 문자열 필요");
-  need(def.thumbnail && typeof def.thumbnail === "object" && !Array.isArray(def.thumbnail), 'thumbnail: 객체 필요 (자동 캡처면 {}, 직접 이미지면 { "image": "thumbnail.png" })');
   const prefabs = new Set(Object.keys(def.prefabs ?? {}));
   const sprites = new Set(Object.keys(def.sprites ?? {}));
   const anims = new Set(Object.keys(def.animations ?? {}));
