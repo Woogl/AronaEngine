@@ -27,7 +27,8 @@
     "prebuild": "node tools/assemble.ts",
     "predev": "node tools/assemble.ts",
     "prethumbs": "node tools/assemble.ts",
-    "bench": "node tools/bench.ts"
+    "bench": "node tools/bench.ts",
+    "new": "node tools/new.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

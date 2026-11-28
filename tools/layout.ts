@@ -2,10 +2,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GEN_FILE, PART_DIRS, PART_NAME } from "./assemble.ts";
+import { COMPONENTS_FILE, GEN_FILE, PART_DIRS, PART_NAME } from "./assemble.ts";
 
 export const requiredFiles = (id: string) => ["game.json", "index.ts", "main.ts", "bots.ts", `${id}.test.ts`];
-export const optionalFiles = ["systems.ts", "thumbnail.png", GEN_FILE]; // thumbnail.png 는 game.json 에 thumbnail.image 로 선언했을 때만. game.gen.json 은 조립 생성물
+export const optionalFiles = ["systems.ts", "thumbnail.png", GEN_FILE, COMPONENTS_FILE]; // thumbnail.png 는 game.json 에 thumbnail.image 로 선언했을 때만. game.gen.json 은 조립 생성물
 /** 항목별 파일 폴더 (prefabs/ 등). 안에는 <이름>.json 만 (npm run assemble 이 검사) */
 export const optionalDirs: readonly string[] = PART_DIRS;
 
