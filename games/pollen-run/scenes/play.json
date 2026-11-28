@@ -44,7 +44,7 @@
         "tag": "nest",
         "shot": "stinger",
         "speed": 170,
-        "every": 110,
+        "everyTicks": 110,
         "aimAt": "bee",
         "reach": 300,
         "jitter": 10,

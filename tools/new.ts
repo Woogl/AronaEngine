@@ -139,9 +139,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const errs = assembleAll();
   if (errs.length) {
     rmSync(join("games", id), { recursive: true, force: true }); // 반쯤 만든 게임을 남기지 않는다
-    throw new Error("조립 오류:
-" + errs.join("
-"));
+    throw new Error("조립 오류:\n" + errs.join("\n"));
   }
   console.log(`games/${id} 를 빈 템플릿으로 만들었다 (자리표시 그림·소리를 바꾼다). 다음: game.json·항목 파일을 고치고 필요한 모듈을 systems.ts 에서 켠 뒤 npm run sim -- ${id}, 그다음 npm run check.`);
 }
