@@ -207,6 +207,7 @@ export function dumpState(state: State, def?: GameDef) {
     scene: state.scene,
     status: state.status,
     vars: state.vars,
+    touching: state.touching, // overlap 진입·이탈이 기억하는 지난 틱 겹친 쌍
     archetypes: state.ecs.tables.map((t) => ({ components: t.components, count: t.ids.length })),
     entities: entities(state),
     // extends 를 쓰는 프리팹은 상속이 풀린 최종 값 (어디서 이어받았는지 from 과 함께)
@@ -261,6 +262,7 @@ export function cloneState(s: State): State {
     vars: { ...s.vars },
     camera: { ...s.camera },
     events: s.events.map((e) => ({ ...e })),
+    touching: Object.fromEntries(Object.entries(s.touching).map(([k, v]) => [k, v.slice()])),
     ecs: {
       tables: s.ecs.tables.map((t) => {
         const cols: Record<string, Cell[]> = {};

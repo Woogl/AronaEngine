@@ -44,6 +44,7 @@ export function createState(def: GameDef, seed: number, saved: Record<string, nu
     ecs: { tables: [] },
     events: [],
     held: [],
+    touching: {},
   };
   for (const k of def.save?.vars ?? []) if (typeof saved[k] === "number") state.vars[k] = saved[k];
   enterScene(def, state, state.scene);
@@ -56,6 +57,7 @@ function enterScene(def: GameDef, state: State, scene: string) {
   state.sceneTick = 0;
   state.status = "playing";
   state.ecs = { tables: [] };
+  state.touching = {}; // 이전 씬 엔티티와의 겹침은 잊는다 (새 씬에서 다시 겹치면 진입)
   Object.assign(state.vars, def.scenes?.[scene]?.vars);
   for (const init of [...d.initial, ...tileSpawns(d)])
     spawnTree(d, prefabRow(d, init.prefab, { pos: init.pos, vel: init.vel, facing: init.facing }), (r) => {
@@ -282,7 +284,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     if (ticks) for (let r = 0; r < ticks.length; r++) ticks[r] += 1;
   }
   store.tables = store.tables.filter((t) => t.ids.length > 0); // 빈 아키타입은 버린다 (해시·덤프를 작게)
-  followCamera(def, state); // 화면이 이번 틱 결과를 따라간다 (다음 틱의 화면 밖 판정·포인터가 이 값을 쓴다)
+  followCamera(def, state, state.sceneTick === 0); // 화면이 이번 틱 결과를 따라간다 (다음 틱의 화면 밖 판정·포인터가 이 값을 쓴다). 씬 첫 틱은 바로 맞춘다 (시스템이 그 틱에 옮긴 시작 위치에)
   const sc = baseDef.scenes?.[state.scene];
   const status = state.status as Status; // 시스템이 바꿨을 수 있음
   if (status === "won" && sc?.onWin) next ??= sc.onWin;

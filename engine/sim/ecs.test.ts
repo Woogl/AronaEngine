@@ -130,8 +130,10 @@ test("ECS: cloneState 는 structuredClone 과 같은 값을 만들고 원본과 
   assert.deepEqual(c, structuredClone(s));
   core(c.ecs.tables[0]).x[0] = 999;
   c.vars.n = 42;
+  c.touching.k = [1, 2];
   assert.notEqual(core(s.ecs.tables[0]).x[0], 999);
   assert.notEqual(s.vars.n, 42);
+  assert.equal(s.touching.k, undefined, "overlap 진입·이탈 기록도 공유하지 않는다");
 });
 
 test("ECS: 타입을 우회해 열 길이를 바꾼 시스템은 바로 오류로 잡힌다", () => {
