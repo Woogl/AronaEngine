@@ -3,5 +3,5 @@
   "components": {"ball":{}},
   "shape": "circle",
   "size": {"x":12,"y":12},
-  "sprite": "ball"
+  "sprite": "pearl"
 }

@@ -1,31 +1,10 @@
 {
   "$schema": "../../../schema/parts/sprites.schema.json",
-  "palette": {
-    "k": "#0b132b",
-    "w": "#e0fbfc",
-    "b": "#3a86ff",
-    "B": "#1d4ed8",
-    "c": "#90e0ef",
-    "r": "#ef476f",
-    "y": "#ffd166",
-    "o": "#f77f00"
-  },
-  "pixels": [
-    ".......kk.......",
-    "......kwwk......",
-    "......kwwk......",
-    ".....kwccwk.....",
-    ".....kwccwk.....",
-    "....kwwccwwk....",
-    "....kwwwwwwk....",
-    "...kbwwwwwwbk...",
-    "..kbbwwrrwwbbk..",
-    ".kbbbwwrrwwbbbk.",
-    "kbbBbwwwwwwbBbbk",
-    "kbBBkwwwwwwkBBbk",
-    "kBBk.kwwwwk.kBBk",
-    "kkk..kkkkkk..kkk",
-    "......yooy......",
-    ".......yy......."
+  "size": {"x":24,"y":24},
+  "shapes": [
+    {"line":[12,1,22,20,12,15,2,20],"closed":true,"color":"#00f0ff","width":1.6},
+    {"line":[12,6,12,11],"color":"#ffffff","width":1.4},
+    {"line":[9,18,12,20,15,18],"color":"#ffe600","width":1.4},
+    {"circle":[12,12,1.6],"color":"#ff2bd6"}
   ]
 }
