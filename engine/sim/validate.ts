@@ -60,7 +60,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(!sprites.has(name), `animations.${name}: 같은 이름의 스프라이트가 있음`);
     need(an.frames?.length > 0, `animations.${name}: frames 비어 있음`);
     const ms = an.frameMs;
-    need(typeof ms === "number" ? ms > 0 : Array.isArray(ms) && ms.length === an.frames?.length && ms.every((m) => typeof m === "number" && m > 0),
+    const positive = (m: unknown) => typeof m === "number" && Number.isFinite(m) && m > 0;
+    need(Array.isArray(ms) ? ms.length === an.frames?.length && ms.every(positive) : positive(ms),
       `animations.${name}: frameMs 는 양수 하나(모든 프레임) 또는 frames 와 같은 길이의 양수 배열 (프레임당 ms)`);
     for (const f of an.frames ?? []) need(sprites.has(f), `animations.${name}: 없는 스프라이트 "${f}"`);
   }

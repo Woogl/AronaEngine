@@ -369,7 +369,14 @@ test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 �
   d.animations!.beat.loop = false;
   assert.equal(currentSprite(d, "beat", start, start + 60), d.sprites!.c, "프레임별 길이도 loop:false 면 마지막에서 멈춤");
   d.animations!.beat.frameMs = [100, 300];
-  assert.ok(validateDef(d, systems).some((e) => e.includes("animations.beat") && e.includes("frameMs")), "길이가 frames 와 다르면 거부");
+  const rejected = () => validateDef(d, systems).some((e) => e.includes("animations.beat") && e.includes("frameMs"));
+  assert.ok(rejected(), "길이가 frames 와 다르면 거부");
+  for (const bad of [0, -1, Infinity, [100, 0, 200]]) {
+    d.animations!.beat.frameMs = bad;
+    assert.ok(rejected(), `frameMs ${JSON.stringify(bad)} 는 거부`);
+  }
+  d.animations!.beat.frameMs = [100, 300, 200];
+  assert.ok(!rejected());
 });
 
 test("포인터: '@x,y' 토큰은 ctx.pointer 가 되고 액션이 아니다", () => {
