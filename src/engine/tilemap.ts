@@ -1,6 +1,6 @@
 // 타일맵 조회. 타일맵은 정적 데이터(def)이므로 State 에 들어가지 않는다.
 // 바뀌어야 하는 것(코인, 문 등)은 타일 대신 legend 의 prefab 마커로 엔티티를 스폰한다.
-import type { Entity, GameDef, TileDef } from "./types.ts";
+import type { GameDef, TileDef, Vec } from "./types.ts";
 
 const EMPTY: TileDef = {};
 
@@ -14,13 +14,13 @@ export function tileAt(def: GameDef, tx: number, ty: number): TileDef {
 }
 
 /** 엔티티 AABB 와 겹치는 타일 좌표들 */
-export function overlappingTiles(def: GameDef, e: Pick<Entity, "pos" | "size">): [number, number][] {
+export function overlappingTiles(def: GameDef, pos: Vec, size: Vec): [number, number][] {
   const ts = def.tilemap?.tileSize ?? 1;
   const eps = 0.001;
-  const x0 = Math.floor((e.pos.x - e.size.x / 2) / ts);
-  const x1 = Math.floor((e.pos.x + e.size.x / 2 - eps) / ts);
-  const y0 = Math.floor((e.pos.y - e.size.y / 2) / ts);
-  const y1 = Math.floor((e.pos.y + e.size.y / 2 - eps) / ts);
+  const x0 = Math.floor((pos.x - size.x / 2) / ts);
+  const x1 = Math.floor((pos.x + size.x / 2 - eps) / ts);
+  const y0 = Math.floor((pos.y - size.y / 2) / ts);
+  const y1 = Math.floor((pos.y + size.y / 2 - eps) / ts);
   const out: [number, number][] = [];
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) out.push([tx, ty]);
   return out;

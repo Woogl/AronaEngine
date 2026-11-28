@@ -1,6 +1,7 @@
 // 엔진 기능 단위 테스트: 씬 전환, 애니메이션 프레임, 포인터 입력, 저장, 음표 파서, 이벤트 위치.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { entities } from "./ecs.ts";
 import { runHeadless } from "./headless.ts";
 import { parseNotes } from "./music.ts";
 import { currentSprite } from "./render-canvas.ts";
@@ -82,10 +83,10 @@ test("시스템 파라미터 기본값이 run 에 채워진다 (despawnOutside m
   d.initial = [{ prefab: "hero", pos: { x: -31, y: 50 } }];
   d.systems = [{ use: "despawnOutside", with: { tag: "hero" } }];
   let s = step(d, builtinSystems, createState(d, 1), []);
-  assert.equal(s.entities.length, 1);
+  assert.equal(entities(s).length, 1);
   d.systems[0].with!.margin = 10; // 정의를 제자리에서 고쳐도 다음 스텝에 반영된다
   s = step(d, builtinSystems, s, []);
-  assert.equal(s.entities.length, 0);
+  assert.equal(entities(s).length, 0);
 });
 
 test("검증: 컴포넌트 선언·프리팹 값·필드 참조를 검사한다", () => {
@@ -139,7 +140,7 @@ test("컴포넌트: 프리팹 값이 기본값을 덮어쓰고, setField 는 없
   d.prefabs.hero.components = { hero: {}, health: { hp: 5 } };
   d.systems = [{ use: "everyTicks", with: { every: 1, do: [{ op: "setField", target: "a", field: "blink.ticks", value: 4 }] } }];
   const s = createState(d, 1);
-  assert.deepEqual(s.entities[0].components, { hero: {}, health: { hp: 5, armor: 1 } });
+  assert.deepEqual(entities(s)[0].components, { hero: {}, health: { hp: 5, armor: 1 } });
   assert.deepEqual(validateDef(d, builtinSystems), []);
 });
 
@@ -155,14 +156,14 @@ test("씬: 메뉴 → 플레이 → (승리) 엔딩 → 메뉴", () => {
   const d = base();
   let s = createState(d, 1);
   assert.equal(s.scene, "menu");
-  assert.equal(s.entities.length, 0);
+  assert.equal(entities(s).length, 0);
   s = step(d, builtinSystems, s, ["start"]); // minTicks 전이라 무시
   assert.equal(s.scene, "menu");
   s = step(d, builtinSystems, s, []);
   s = step(d, builtinSystems, s, ["start"]);
   assert.equal(s.scene, "play");
   assert.equal(s.sceneTick, 0);
-  assert.equal(s.entities.length, 1);
+  assert.equal(entities(s).length, 1);
   assert.ok(s.events.some((e) => e.type === "scene"));
   for (let i = 0; i < 3; i++) s = step(d, builtinSystems, s, []);
   assert.equal(s.scene, "end", "winWhen + onWin 으로 엔딩 씬");
@@ -184,7 +185,7 @@ test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 �
   const d = { ...base(), scenes: undefined, startScene: undefined };
   let s = createState(d, 1);
   s = step(d, builtinSystems, s, ["right"]);
-  const e = s.entities[0];
+  const e = entities(s)[0];
   assert.equal(e.sprite, "run");
   assert.equal(e.facing, 1);
   const start = Number(e.animStart);
@@ -202,9 +203,9 @@ test("포인터: '@x,y' 토큰은 ctx.pointer 가 되고 액션이 아니다", (
   const d = { ...base(), scenes: undefined, startScene: undefined };
   let s = createState(d, 1);
   s = step(d, builtinSystems, s, ["@50,10"]); // steer 를 안 누르면 무시
-  assert.equal(s.entities[0].pos.y, 50);
+  assert.equal(entities(s)[0].pos.y, 50);
   s = step(d, builtinSystems, s, ["steer", "@50,10"]);
-  assert.equal(s.entities[0].pos.y, 40, "speed 100 * dt 0.1 = 10px 위로");
+  assert.equal(entities(s)[0].pos.y, 40, "speed 100 * dt 0.1 = 10px 위로");
 });
 
 test("저장: saved 값으로 시작하고 리플레이에 기록된다", () => {

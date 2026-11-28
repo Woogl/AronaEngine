@@ -1,0 +1,196 @@
+// ECS 저장소: 아키타입 테이블 + SoA(열) 배열. State 안에 그대로 들어가며 JSON 직렬화된다.
+// - 같은 컴포넌트 조합을 가진 엔티티는 같은 테이블(아키타입)에 모인다.
+// - 테이블은 열(column)마다 배열 하나: 코어 열(x, y, vx, ...) + 컴포넌트 필드 열("health.hp").
+// - 엔티티 번호는 재사용하지 않는다 (nextId 증가). 번호 → (테이블, 행) 색인은 State 밖에서 만든다.
+// - 테이블 안의 행 순서는 생성 순서를 유지한다 (삭제는 안정적 압축). 결정론과 렌더 순서를 위해.
+// 사람이/AI가 읽을 때는 entities()/dumpState() 로 엔티티별 JSON 으로 바꿔 본다.
+import { componentFields } from "./components.ts";
+import type { Component, Entity, GameDef, Scalar, State } from "./types.ts";
+
+export type Cell = Scalar | null;
+
+export interface Table {
+  /** 정렬된 컴포넌트 이름을 "+" 로 이은 키 ("" = 컴포넌트 없음) */
+  key: string;
+  components: string[];
+  ids: number[];
+  /** 열 이름 → 값 배열 (모두 ids 와 같은 길이) */
+  cols: Record<string, Cell[]>;
+}
+
+export interface EcsStore {
+  tables: Table[];
+}
+
+/** 모든 엔티티가 가진 코어 열 */
+export interface CoreCols {
+  prefab: string[];
+  x: number[];
+  y: number[];
+  vx: number[];
+  vy: number[];
+  w: number[]; // 충돌 크기 (rect: 너비/높이, circle: w = 지름)
+  h: number[];
+  shape: ("rect" | "circle")[];
+  color: string[];
+  sprite: (string | null)[];
+  dw: (number | null)[]; // 그림 크기 (없으면 w/h)
+  dh: (number | null)[];
+  facing: (number | null)[];
+  onGround: (boolean | null)[];
+  animStart: (number | null)[];
+}
+export const CORE_COLS: readonly (keyof CoreCols)[] = ["prefab", "x", "y", "vx", "vy", "w", "h", "shape", "color", "sprite", "dw", "dh", "facing", "onGround", "animStart"];
+
+/** 테이블의 코어 열 (타입 있는 배열로) */
+export const core = (t: Table) => t.cols as unknown as CoreCols;
+/** 컴포넌트 필드 열 ("health.hp"). 테이블에 그 컴포넌트가 없으면 undefined */
+export const fieldCol = (t: Table, path: string): Cell[] | undefined => (Object.hasOwn(t.cols, path) ? t.cols[path] : undefined);
+/** 숫자 필드 열 (검증기가 숫자 필드임을 보장한 경로에만 쓴다) */
+export const numCol = (t: Table, path: string) => fieldCol(t, path) as number[] | undefined;
+export const hasComp = (t: Table, c: string) => t.components.includes(c);
+
+export const archetypeKey = (components: string[]) => [...components].sort().join("+");
+
+/** 한 행의 초기값. 코어 + 컴포넌트 값 */
+export interface RowInit {
+  prefab: string;
+  core: Omit<{ [K in keyof CoreCols]: CoreCols[K][number] }, "prefab">;
+  components: Record<string, Component>;
+}
+
+export function tableFor(store: EcsStore, def: GameDef, components: string[]): Table {
+  const key = archetypeKey(components);
+  let t = store.tables.find((x) => x.key === key);
+  if (!t) {
+    const comps = key ? key.split("+") : [];
+    const cols: Record<string, Cell[]> = {};
+    for (const c of CORE_COLS) cols[c] = [];
+    for (const c of comps) for (const f of Object.keys(componentFields(def, c) ?? {})) cols[`${c}.${f}`] = [];
+    t = { key, components: comps, ids: [], cols };
+    store.tables.push(t);
+  }
+  return t;
+}
+
+/** 행 추가. 새 행 번호를 돌려준다 */
+export function pushRow(t: Table, def: GameDef, id: number, init: RowInit): number {
+  t.ids.push(id);
+  const c = t.cols;
+  c.prefab.push(init.prefab);
+  for (const k of CORE_COLS) if (k !== "prefab") c[k].push(init.core[k]);
+  for (const comp of t.components) {
+    const vals = { ...componentFields(def, comp), ...init.components[comp] };
+    for (const f of Object.keys(componentFields(def, comp) ?? {})) c[`${comp}.${f}`].push(vals[f] ?? null);
+  }
+  return t.ids.length - 1;
+}
+
+/** 행 하나의 모든 값을 RowInit 으로 읽는다 (테이블 이동용) */
+export function readRow(t: Table, row: number): RowInit {
+  const c = core(t);
+  const components: Record<string, Component> = {};
+  for (const comp of t.components) components[comp] = {};
+  for (const [col, arr] of Object.entries(t.cols)) {
+    const dot = col.indexOf(".");
+    if (dot < 0) continue;
+    const v = arr[row];
+    if (v !== null) components[col.slice(0, dot)][col.slice(dot + 1)] = v;
+  }
+  return {
+    prefab: c.prefab[row],
+    core: { x: c.x[row], y: c.y[row], vx: c.vx[row], vy: c.vy[row], w: c.w[row], h: c.h[row], shape: c.shape[row], color: c.color[row], sprite: c.sprite[row], dw: c.dw[row], dh: c.dh[row], facing: c.facing[row], onGround: c.onGround[row], animStart: c.animStart[row] },
+    components,
+  };
+}
+
+/** dead 에 든 id 의 행을 지운다 (남은 행의 순서 유지). 지운 행 수를 돌려준다 */
+export function compact(t: Table, dead: ReadonlySet<number>): number {
+  let w = 0;
+  const n = t.ids.length;
+  const cols = Object.values(t.cols);
+  for (let r = 0; r < n; r++) {
+    if (dead.has(t.ids[r])) continue;
+    if (w !== r) {
+      t.ids[w] = t.ids[r];
+      for (const a of cols) a[w] = a[r];
+    }
+    w++;
+  }
+  t.ids.length = w;
+  for (const a of cols) a.length = w;
+  return n - w;
+}
+
+/** 읽기 쉬운 엔티티 객체 (복사본). 디버깅·봇·렌더러·테스트용 */
+export const viewRow = (t: Table, row: number): Entity => viewInit(t.ids[row], readRow(t, row));
+
+/** 행 초기값 → 읽기 쉬운 엔티티 객체 */
+export function viewInit(id: number, r: RowInit): Entity {
+  const k = r.core;
+  return {
+    id,
+    prefab: r.prefab,
+    components: structuredClone(r.components),
+    pos: { x: k.x, y: k.y },
+    vel: { x: k.vx, y: k.vy },
+    size: { x: k.w, y: k.h },
+    shape: k.shape,
+    color: k.color,
+    ...(k.sprite !== null ? { sprite: k.sprite } : {}),
+    ...(k.dw !== null && k.dh !== null ? { drawSize: { x: k.dw, y: k.dh } } : {}),
+    ...(k.facing !== null ? { facing: k.facing } : {}),
+    ...(k.onGround !== null ? { onGround: k.onGround } : {}),
+    ...(k.animStart !== null ? { animStart: k.animStart } : {}),
+  };
+}
+
+/** 모든 엔티티를 생성 순서(id)대로 읽기 쉬운 객체로. 렌더 순서도 이것이다 */
+export function entities(state: Pick<State, "ecs">): Entity[] {
+  const out: Entity[] = [];
+  for (const t of state.ecs.tables) for (let r = 0; r < t.ids.length; r++) out.push(viewRow(t, r));
+  return out.sort((a, b) => a.id - b.id);
+}
+
+/** 이 컴포넌트를 가진 엔티티들 (id 순). 봇·테스트용 */
+export const entitiesWith = (state: Pick<State, "ecs">, component: string) => entities(state).filter((e) => Object.hasOwn(e.components, component));
+
+export const entityCount = (state: Pick<State, "ecs">) => state.ecs.tables.reduce((n, t) => n + t.ids.length, 0);
+
+/** AI 디버깅용 덤프: 저장소 대신 엔티티별 JSON. __engine.dump(), npm run sim -- --dump */
+export function dumpState(state: State) {
+  return {
+    tick: state.tick,
+    scene: state.scene,
+    status: state.status,
+    vars: state.vars,
+    archetypes: state.ecs.tables.map((t) => ({ components: t.components, count: t.ids.length })),
+    entities: entities(state),
+  };
+}
+
+/** 읽기 쉬운 엔티티 객체를 저장소에 넣는다 (테스트·도구용. 시뮬레이션은 ctx.spawn 을 쓴다) */
+export function insertEntity(state: Pick<State, "ecs" | "nextId">, def: GameDef, e: Entity) {
+  const init: RowInit = {
+    prefab: e.prefab,
+    core: {
+      x: e.pos.x,
+      y: e.pos.y,
+      vx: e.vel.x,
+      vy: e.vel.y,
+      w: e.size.x,
+      h: e.size.y,
+      shape: e.shape,
+      color: e.color,
+      sprite: e.sprite ?? null,
+      dw: e.drawSize?.x ?? null,
+      dh: e.drawSize?.y ?? null,
+      facing: e.facing ?? null,
+      onGround: e.onGround ?? null,
+      animStart: e.animStart ?? null,
+    },
+    components: structuredClone(e.components),
+  };
+  pushRow(tableFor(state.ecs, def, Object.keys(e.components)), def, e.id, init);
+  state.nextId = Math.max(state.nextId, e.id + 1);
+}

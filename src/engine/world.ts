@@ -1,8 +1,9 @@
+import { makeComponent, splitField } from "./components.ts";
+import { compact, core, fieldCol, pushRow, readRow, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
+import { withDefaults } from "./params.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
-import { makeComponent } from "./components.ts";
-import { withDefaults } from "./params.ts";
-import type { Ctx, Entity, GameDef, State, Status, System, SystemRef, SystemRegistry, Vec } from "./types.ts";
+import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vec } from "./types.ts";
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
 
@@ -33,7 +34,7 @@ export function createState(def: GameDef, seed: number, saved: Record<string, nu
     nextId: 1,
     status: "playing",
     vars: structuredClone(def.vars),
-    entities: [],
+    ecs: { tables: [] },
     events: [],
   };
   for (const k of def.save?.vars ?? []) if (typeof saved[k] === "number") state.vars[k] = saved[k];
@@ -46,31 +47,42 @@ function enterScene(def: GameDef, state: State, scene: string) {
   state.scene = scene;
   state.sceneTick = 0;
   state.status = "playing";
-  state.entities = [];
+  state.ecs = { tables: [] };
   for (const k of Object.keys(state.vars)) if (k.startsWith("__")) delete state.vars[k]; // 시스템 내부 타이머 초기화
   Object.assign(state.vars, def.scenes?.[scene]?.vars);
-  for (const init of [...d.initial, ...tileSpawns(d)]) spawnInto(d, state, init.prefab, { pos: { ...init.pos } });
+  for (const init of [...d.initial, ...tileSpawns(d)]) {
+    const r = prefabRow(d, init.prefab, { pos: init.pos });
+    pushRow(tableFor(state.ecs, d, Object.keys(r.components)), d, state.nextId++, r);
+  }
 }
 
-function spawnInto(def: GameDef, state: State, prefab: string, overrides: Partial<Pick<Entity, "pos" | "vel" | "facing">> = {}): Entity {
+/** 프리팹 → 행 초기값 */
+function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowInit {
   const p = def.prefabs[prefab];
   if (!p) throw new Error(`Unknown prefab "${prefab}"`);
-  const e: Entity = {
-    id: state.nextId++,
+  const pos = { x: 0, y: 0, ...p.pos, ...o.pos };
+  const vel = { x: 0, y: 0, ...p.vel, ...o.vel };
+  const size = { x: 16, y: 16, ...p.size };
+  return {
     prefab,
+    core: {
+      x: pos.x,
+      y: pos.y,
+      vx: vel.x,
+      vy: vel.y,
+      w: size.x,
+      h: size.y,
+      shape: p.shape ?? "rect",
+      color: p.color ?? "#fff",
+      sprite: p.sprite ?? null,
+      dw: p.drawSize?.x ?? null,
+      dh: p.drawSize?.y ?? null,
+      facing: o.facing ?? p.facing ?? null,
+      onGround: null,
+      animStart: null,
+    },
     components: Object.fromEntries(Object.entries(p.components ?? {}).map(([k, v]) => [k, makeComponent(def, k, v)])),
-    pos: { x: 0, y: 0, ...p.pos },
-    vel: { x: 0, y: 0, ...p.vel },
-    size: { x: 16, y: 16, ...p.size },
-    shape: p.shape ?? "rect",
-    color: p.color ?? "#fff",
-    ...(p.sprite ? { sprite: p.sprite } : {}),
-    ...(p.drawSize ? { drawSize: { ...p.drawSize } } : {}),
-    ...(p.facing !== undefined ? { facing: p.facing } : {}),
-    ...structuredClone(overrides),
   };
-  state.entities.push(e);
-  return e;
 }
 
 /** 입력 토큰 "@x,y" = 포인터 월드 좌표. 나머지는 액션 이름 */
@@ -97,10 +109,75 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   if (state.status !== "playing") return state;
   const def = sceneDef(baseDef, state.scene);
   state.events = [];
-  const dead = new Set<number>();
   let next: string | undefined;
   const { actions, pointer } = parseInput(input);
-  const get = (id: number) => (dead.has(id) ? undefined : state.entities.find((e) => e.id === id));
+  const store = state.ecs;
+
+  // 번호 → 위치 색인 (State 밖, 이 스텝 동안 유지)
+  const index = new Map<number, { t: Table; row: number }>();
+  for (const t of store.tables) t.ids.forEach((id, row) => index.set(id, { t, row }));
+
+  // 명령 버퍼: 시스템 하나가 끝날 때마다 적용한다 (순회 중에 테이블 구조가 바뀌지 않게)
+  const dead = new Set<number>(); // 삭제 대기
+  const pending = new Map<number, RowInit>(); // 생성 대기 (번호 순)
+  const adds = new Map<number, Record<string, Component>>(); // 컴포넌트 추가 대기
+
+  const alive = (id: number) => !dead.has(id) && (index.has(id) || pending.has(id));
+  const locate = (id: number) => (dead.has(id) ? undefined : index.get(id));
+  const get = (id: number): Entity | undefined => {
+    if (dead.has(id)) return undefined;
+    const at = index.get(id);
+    if (at) return viewRow(at.t, at.row);
+    const p = pending.get(id);
+    return p && viewInit(id, p);
+  };
+  const addComponent = (id: number, c: string, values: Component = {}) => {
+    if (!alive(id)) return;
+    const p = pending.get(id);
+    if (p) {
+      p.components[c] = { ...makeComponent(def, c), ...p.components[c], ...values };
+      return;
+    }
+    const prev = adds.get(id) ?? {};
+    prev[c] = { ...prev[c], ...values };
+    adds.set(id, prev);
+  };
+
+  const flush = () => {
+    // 1) 생성: 테이블 끝에 붙인다
+    for (const [id, init] of pending) {
+      if (dead.has(id)) continue;
+      const t = tableFor(store, def, Object.keys(init.components));
+      index.set(id, { t, row: pushRow(t, def, id, init) });
+    }
+    pending.clear();
+    // 2) 컴포넌트 추가: 같은 테이블이면 값만, 아니면 옛 테이블에서 빼고 새 테이블 끝에 넣는다
+    const moved: [number, Table, RowInit][] = [];
+    for (const [id, comps] of adds) {
+      const at = index.get(id);
+      if (!at || dead.has(id)) continue;
+      const row = readRow(at.t, at.row);
+      for (const [c, v] of Object.entries(comps)) row.components[c] = { ...makeComponent(def, c), ...row.components[c], ...v };
+      const t = tableFor(store, def, Object.keys(row.components));
+      if (t === at.t) {
+        for (const [c, v] of Object.entries(comps)) for (const [f, x] of Object.entries(v)) fieldCol(t, `${c}.${f}`)![at.row] = x;
+      } else moved.push([id, t, row]);
+    }
+    adds.clear();
+    // 3) 삭제 (+ 이동하는 엔티티의 옛 행): 테이블마다 한 번에 압축, 순서 유지
+    const gone = new Set([...dead, ...moved.map(([id]) => id)]);
+    if (gone.size) {
+      for (const t of store.tables) {
+        if (!t.ids.some((id) => gone.has(id))) continue;
+        compact(t, gone);
+        t.ids.forEach((id, row) => index.set(id, { t, row }));
+      }
+      for (const id of dead) index.delete(id);
+      dead.clear();
+    }
+    for (const [id, t, row] of moved) index.set(id, { t, row: pushRow(t, def, id, row) });
+  };
+
   const ctx: Ctx = {
     def,
     state,
@@ -108,27 +185,44 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     pointer: baseDef.pointer ? pointer : undefined,
     rng: createRng(state),
     dt: 1 / def.tickRate,
-    spawn: (prefab, o) => spawnInto(def, state, prefab, o),
-    destroy: (id) => void dead.add(id),
-    emit: (type, a, b) => {
-      const src = a !== undefined ? get(a) : undefined;
-      state.events.push(src ? { tick: state.tick, type, a, b, x: Math.round(src.pos.x), y: Math.round(src.pos.y) } : { tick: state.tick, type, a, b });
+    spawn: (prefab, o) => {
+      const id = state.nextId++;
+      pending.set(id, prefabRow(def, prefab, o));
+      return id;
     },
-    query: (c) => state.entities.filter((e) => Object.hasOwn(e.components, c) && !dead.has(e.id)),
-    ensure: (e, c) => (Object.hasOwn(e.components, c) ? e.components[c] : (e.components[c] = makeComponent(def, c))),
+    destroy: (id) => {
+      if (alive(id)) dead.add(id);
+    },
+    emit: (type, a, b) => {
+      const at = a !== undefined ? locate(a) : undefined;
+      const p = a !== undefined && !at && !dead.has(a) ? pending.get(a)?.core : undefined;
+      const src = at ? { x: core(at.t).x[at.row], y: core(at.t).y[at.row] } : p;
+      state.events.push(src ? { tick: state.tick, type, a, b, x: Math.round(src.x), y: Math.round(src.y) } : { tick: state.tick, type, a, b });
+    },
+    tables: (...comps) => store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => t.components.includes(c))),
+    locate,
     get,
+    alive,
+    setField: (id, path, value) => {
+      const at = locate(id);
+      const col = at && fieldCol(at.t, path);
+      if (at && col) col[at.row] = value;
+      else {
+        const [c, f] = splitField(path);
+        addComponent(id, c, { [f]: value });
+      }
+    },
+    addComponent,
     goto: (scene) => void (next ??= scene),
   };
   for (const ref of def.systems) {
     const sys = systems[ref.use];
     if (!sys) throw new Error(`Unknown system "${ref.use}"`);
     sys.run(ctx, resolved(sys, ref));
-    if (dead.size) {
-      state.entities = state.entities.filter((e) => !dead.has(e.id));
-      dead.clear();
-    }
+    flush();
     if (state.status !== "playing" || next) break;
   }
+  store.tables = store.tables.filter((t) => t.ids.length > 0); // 빈 아키타입은 버린다 (해시·덤프를 작게)
   const sc = baseDef.scenes?.[state.scene];
   const status = state.status as Status; // 시스템이 바꿨을 수 있음
   if (status === "won" && sc?.onWin) next ??= sc.onWin;

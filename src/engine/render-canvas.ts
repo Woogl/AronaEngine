@@ -1,5 +1,6 @@
 import { sceneDef } from "./world.ts";
 import { has } from "./components.ts";
+import { entities } from "./ecs.ts";
 import type { BackdropDef, Entity, GameDef, HudItem, SpriteDef, State, Vec } from "./types.ts";
 
 const spriteCache = new WeakMap<SpriteDef, HTMLCanvasElement>();
@@ -40,7 +41,7 @@ export function viewSize(def: GameDef) {
 
 /** 카메라 좌상단 월드 좌표(목표값). follow 대상 중심 + lookahead, 월드 경계로 클램프. def 는 씬이 적용된 정의, view 는 화면 크기 */
 export function cameraOffset(def: GameDef, s: State, view = viewSize(def)): Vec {
-  const t = def.camera && s.entities.find((e) => has(e, def.camera!.follow));
+  const t = def.camera && entities(s).find((e) => has(e, def.camera!.follow));
   if (!t) return { x: 0, y: 0 };
   const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n));
   const look = (def.camera!.lookahead ?? 0) * (t.facing ?? 0);
@@ -166,7 +167,7 @@ export function render(
       }
   }
 
-  for (const e of s.entities) {
+  for (const e of entities(s)) {
     if (Number(e.components.blink?.ticks ?? 0) > 0 && Math.floor(s.tick / 4) % 2 === 0) continue; // 무적 시간 깜빡임
     const sp = currentSprite(def, e, s.tick);
     let x = e.pos.x - e.size.x / 2, y = e.pos.y - e.size.y / 2;
