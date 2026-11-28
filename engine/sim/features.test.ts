@@ -225,6 +225,8 @@ test("ctx.events: 고른 종류만 난 순서대로, spawn at: 그 엔티티 자
   assert.deepEqual(seen, ["b", "c", "b"]);
   const puffs = entities(s).filter((e) => e.prefab === "puff");
   assert.deepEqual(puffs.map((e) => [e.pos, e.facing]), [[{ x: 30, y: 40 }, -1], [{ x: 30, y: 0 }, 1]]);
+  const late = { ...sys, read: system({}, "테스트", (ctx) => ctx.rows("hero").forEach(({ t, row }) => (ctx.destroy(t.ids[row]), ctx.spawn("puff", { at: t.ids[row] })))) };
+  assert.throws(() => step(d, late, createState(d, 1), []), /at 엔티티 .* 가 없다/, "지운 뒤 at 은 조용히 엉뚱한 자리에 만들지 않는다");
 });
 
 test("despawnOutside bounds: view 면 카메라 화면(목표 위치) 밖에서 지운다", () => {

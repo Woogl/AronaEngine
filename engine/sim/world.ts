@@ -206,9 +206,10 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
 
   // spawn 의 at: 그 엔티티 자리·방향을 기본으로 (pos·facing 을 주면 그것이 이긴다)
   const withAt = (o: SpawnOverrides | undefined): SpawnOverrides | undefined => {
-    const src = o?.at === undefined ? undefined : get(o.at);
-    if (!o || !src) return o;
-    return { ...o, pos: { ...src.pos, ...o.pos }, facing: o.facing ?? src.facing ?? undefined };
+    if (o?.at === undefined) return o;
+    const src = get(o.at);
+    if (!src) throw new Error(`spawn: at 엔티티 ${o.at} 가 없다 (지우기 전에 부른다)`);
+    return { ...o, pos: { ...src.pos, ...o.pos }, facing: o.facing ?? src.facing };
   };
 
   const ctx: Ctx = {
