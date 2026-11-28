@@ -17,7 +17,7 @@ interface EngineApi {
 export type EngineWindow = Window & { __engine?: EngineApi };
 
 /** 렌더러는 WebGPU 하나: Windows 는 설치된 Edge, 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU (browser-smoke.mjs 와 같음).
- *  "firefox" 는 WebGPU 를 꺼서 늘 시뮬레이션만 돈다 (openReplay 의 render: false 와 함께 쓴다) */
+ *  "firefox" 는 WebGPU 를 꺼서 늘 시뮬레이션만 돈다 (openReplay 가 렌더러를 따지지 않는다) */
 export function launchBrowser(name: "chromium" | "firefox" = "chromium"): Promise<Browser> {
   if (name === "firefox") return firefox.launch({ firefoxUserPrefs: { "dom.webgpu.enabled": false } });
   const channel = process.env.ARONA_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
@@ -26,7 +26,7 @@ export function launchBrowser(name: "chromium" | "firefox" = "chromium"): Promis
 
 export interface Replay {
   page: Page;
-  errors: string[]; // 페이지 오류·콘솔 오류(WebGPU 검증 오류는 콘솔에만 나온다)·WebGPU 아님 (render: false 면 페이지 오류만)
+  errors: string[]; // 페이지 오류·콘솔 오류(WebGPU 검증 오류는 콘솔에만 나온다)·WebGPU 아님 (Firefox 는 렌더러를 따지지 않는다)
   /** 틱마다 입력 하나씩 진행하고, 그린 프레임이 화면에 올라갈 때까지 기다린다 */
   play(inputs: string[][]): Promise<void>;
   /** 그린 프레임이 화면에 올라간 뒤 렌더러가 아직 WebGPU 인지 확인한다 (아니면 errors 에 넣는다) */
@@ -35,13 +35,14 @@ export interface Replay {
 }
 
 /** 게임을 열고 일시정지·저장 삭제 후 seed 로 리셋한 상태에서 돌려준다. sound 가 아니면 음소거.
- *  render: false 면 렌더러를 따지지 않는다 (WebGPU 없는 브라우저에서 시뮬레이션만 돌려 해시를 볼 때) */
-export async function openReplay(browser: Browser, id: string, seed: number, { scale = 1, sound = false, render = true } = {}): Promise<Replay> {
+ *  Firefox(launchBrowser("firefox"))는 WebGPU 를 껐으니 렌더러를 따지지 않고 시뮬레이션만 돌려 해시를 본다 */
+export async function openReplay(browser: Browser, id: string, seed: number, { scale = 1, sound = false } = {}): Promise<Replay> {
+  const render = browser.browserType().name() !== "firefox";
   const page = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: scale });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  // render: false 면 WebGPU 미지원 안내(console.error)가 나오므로 콘솔 오류는 보지 않는다
-  if (render) page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  // 렌더러를 따지지 않을 때는 WebGPU 미지원 안내(browser.ts 의 console.error)만 오류로 치지 않는다
+  page.on("console", (m) => m.type() === "error" && (render || m.text() !== "이 브라우저에 WebGPU 가 없다") && errors.push(m.text()));
   // 리눅스(CI) 헤드리스의 소프트웨어 GPU 는 WebGPU 캔버스 출력에서 장치를 잃는다 → 출력만 픽셀 읽기로 (browser-smoke.mjs 와 같음)
   const present = process.env.ARONA_PRESENT ?? (process.platform === "linux" ? "&present=readback" : "");
   await page.goto("file://" + resolve(`dist/${id}.html`) + `?seed=${seed}` + present);
