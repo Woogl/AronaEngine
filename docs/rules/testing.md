@@ -5,7 +5,7 @@
 ## 작업 루프 (매 변경마다)
 ```
 npm run typecheck          # 타입
-npm test                   # 정의 검증 + 결정론 + 리플레이 + 밸런스 계약
+npm test                   # 정의 검증 + 결정론 + 리플레이 + 게임 계약
 npm run sim -- <game> --bot greedy --seeds 1-20   # 봇 플레이 통계
 npm run build              # dist/<game>.html 단일 파일
 npm run smoke -- <game>                           # 실제 브라우저에서 실행 + 스크린샷 (dist/<game>-smoke.png)

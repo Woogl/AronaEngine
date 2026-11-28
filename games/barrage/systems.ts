@@ -9,7 +9,7 @@ const DEG = Math.PI / 180;
 
 /**
  * 결정론 cos·sin (도 단위). Math.sin·cos·atan2 는 JS 엔진(브라우저·Node 버전)마다 마지막 자리가 달라 리플레이 해시가 갈린다.
- * 사칙연산·floor·round 는 IEEE 754 로 어디서나 같으므로, 90° 단위로 접은 뒤 테일러 다항식(오차 1e-13 이하)으로 계산한다.
+ * 사칙연산·floor·round 는 IEEE 754 로 어디서나 같으므로, 90° 단위로 접은 뒤 테일러 다항식(오차 약 5e-13)으로 계산한다.
  * 다른 게임이 쓰게 되면 엔진 결정론 수학(ROADMAP M2)으로 올린다.
  */
 function cosSin(deg: number): [number, number] {
@@ -107,7 +107,7 @@ const rules = system(
     const v = ctx.state.vars;
     let hit = false;
     for (const ev of ctx.state.events) {
-      if (ev.type === E.strike && ev.a !== undefined && ctx.alive(ev.a)) {
+      if (ev.type === E.strike && ev.a !== undefined && ctx.alive(ev.a) && v[V.damage] < p.winDamage) {
         ctx.destroy(ev.a);
         v[V.damage] += p.strikeDamage;
         v[V.score] += p.strikeScore;
