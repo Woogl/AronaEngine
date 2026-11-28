@@ -41,15 +41,24 @@ const rules = system(
   },
 );
 
-/** 스테이지 진행: 유령 연출이 끝나면(respawn) 다시 시작, 골이면 최고 기록·승리, 1초마다 시간 감소 */
-const stage = system({ timeEvery: num(), timeStep: num() }, "respawn: 지금 씬 다시 시작 / goal: best=max(best,coins)·승리 / timeEvery 틱마다 time-timeStep", (ctx, p) => {
-  const v = ctx.state.vars;
-  each(ctx, E.respawn, () => ctx.goto(ctx.state.scene));
-  each(ctx, E.goal, () => {
-    v[V.best] = Math.max(v[V.best], v[V.coins]);
-    ctx.state.status = "won";
-  });
-  if (ctx.state.tick % p.timeEvery === p.timeEvery - 1) v[V.time] -= p.timeStep;
-});
+/** 스테이지 진행: 목숨이 없으면(유령 연출이 끝난 뒤) 패배, 유령 연출이 끝나면(respawn) 다시 시작, 골이면 최고 기록·승리, 시간이 흐르고 다 되면 패배 */
+const stage = system(
+  { ghost: ref("component"), timeEvery: num(), timeStep: num() },
+  "lives<=0 이고 ghost 가 없으면 패배 / respawn: 지금 씬 다시 시작 / goal: best=max(best,coins)·승리 / timeEvery 틱마다 time-timeStep, time<=0 이면 패배. 목숨 패배면 그 틱의 나머지는 하지 않고, 다시 시작·승리한 틱에는 시간 패배를 보지 않는다",
+  (ctx, p) => {
+    const v = ctx.state.vars;
+    const has = (type: string) => ctx.state.events.some((e) => e.type === type);
+    const ghostAlive = ctx.tables(p.ghost).some((t) => t.ids.some((id) => ctx.alive(id)));
+    if (v[V.lives] <= 0 && !ghostAlive) return void (ctx.state.status = "lost");
+    const restart = has(E.respawn);
+    if (restart) ctx.goto(ctx.state.scene);
+    if (has(E.goal)) {
+      v[V.best] = Math.max(v[V.best], v[V.coins]);
+      ctx.state.status = "won";
+    }
+    if (ctx.state.tick % p.timeEvery === p.timeEvery - 1) v[V.time] -= p.timeStep;
+    if (!restart && ctx.state.status === "playing" && v[V.time] <= 0) ctx.state.status = "lost";
+  },
+);
 
 export const systems: SystemRegistry = { ...builtinSystems, rules, stage };

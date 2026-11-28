@@ -116,11 +116,6 @@ export const builtinSystems: SystemRegistry = {
     },
   ),
 
-  loseWhen: system({ var: ref("var"), lte: num(), unlessTag: opt(ref("component")) }, "vars[var] <= lte 이면 패배. unlessTag 엔티티가 남아 있으면 기다림 (사망 연출)", (ctx, p) => {
-    if (p.unlessTag && ctx.tables(p.unlessTag).some((t) => t.ids.some((id) => ctx.alive(id)))) return; // 사망 연출이 끝날 때까지 대기
-    if ((ctx.state.vars[p.var] ?? 0) <= p.lte) ctx.state.status = "lost";
-  }),
-
   gravity: system({ tag: ref("component"), g: num(), maxFall: opt(num()) }, "아래로 가속 (px/s²)", (ctx, p) => {
     const max = p.maxFall ?? Infinity;
     const dv = p.g * ctx.dt;
@@ -230,10 +225,6 @@ export const builtinSystems: SystemRegistry = {
       }
     },
   ),
-
-  winWhen: system({ var: ref("var"), gte: num() }, "vars[var] >= gte 이면 승리 (씬에 onWin 이 있으면 그 씬으로 전환)", (ctx, p) => {
-    if ((ctx.state.vars[p.var] ?? 0) >= p.gte) ctx.state.status = "won";
-  }),
 
   animate: system(
     { tag: ref("component"), idle: ref("picture"), run: opt(ref("picture")), jump: opt(ref("picture")), fall: opt(ref("picture")), minSpeed: opt(num(), 1) },

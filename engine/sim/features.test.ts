@@ -5,7 +5,7 @@ import { entities } from "./ecs.ts";
 import { runHeadless } from "./headless.ts";
 import { parseNotes } from "./music.ts";
 import { currentSprite } from "./draw.ts";
-import { emits, ref, system } from "./params.ts";
+import { emits, num, ref, system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
 import { createState, parseInput, sceneDef, step } from "./world.ts";
@@ -21,6 +21,9 @@ const systems = {
   }),
   touch: system({ tag: ref("component"), event: emits() }, "테스트: tag 엔티티마다 event(a=그 엔티티)", (ctx, p) => {
     for (const { t, row } of ctx.rows(p.tag)) ctx.emit(p.event, t.ids[row]);
+  }),
+  winAt: system({ var: ref("var"), gte: num() }, "테스트: vars[var] >= gte 이면 승리", (ctx, p) => {
+    if (ctx.state.vars[p.var] >= p.gte) ctx.state.status = "won";
   }),
   mark: system({ event: ref("event"), field: ref("field") }, "테스트: event 의 a 에 field=4", (ctx, p) => {
     for (const ev of ctx.state.events) if (ev.type === p.event && ev.a !== undefined) ctx.setField(ev.a, p.field, 4);
@@ -51,7 +54,7 @@ const base = (): GameDef => ({
     { use: "move" },
     { use: "animate", with: { tag: "hero", idle: "a", run: "run" } },
     { use: "scoreTick" },
-    { use: "winWhen", with: { var: "score", gte: 3 } },
+    { use: "winAt", with: { var: "score", gte: 3 } },
   ],
   startScene: "menu",
   scenes: {
@@ -80,7 +83,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
     { use: "controlVelocity", with: { tag: "hero", sped: 50 } }, // 오타 + 필수 누락
     { use: "move", with: { tag: 3 } }, // 타입
     { use: "animate", with: { tag: "hero", idle: "nope" } }, // 없는 스프라이트
-    { use: "winWhen", with: { var: "scor", gte: 1 } },
+    { use: "winAt", with: { var: "scor", gte: 1 } },
     { use: "mark", with: { event: "boom", field: "hero.x" } },
     { use: "gotoOnAction", with: { action: ["start", "jmp"], scene: "play" } },
     { use: "followParent", with: { orphan: "c" } },
@@ -180,7 +183,7 @@ test("씬: 메뉴 → 플레이 → (승리) 엔딩 → 메뉴", () => {
   assert.equal(entities(s).length, 1);
   assert.ok(s.events.some((e) => e.type === "scene"));
   for (let i = 0; i < 3; i++) s = step(d, systems, s, []);
-  assert.equal(s.scene, "end", "winWhen + onWin 으로 엔딩 씬");
+  assert.equal(s.scene, "end", "승리 + onWin 으로 엔딩 씬");
   assert.equal(s.status, "playing");
   for (let i = 0; i < 3; i++) s = step(d, systems, s, []);
   assert.equal(s.scene, "end", "아직 3틱이 안 지남");
