@@ -14,6 +14,8 @@ const DEAD = 0.28;
 export interface TouchSink {
   press(action: string): void;
   release(action: string): void;
+  /** 조이스틱 기울기 (반지름 = 1, 아래가 +y): dead 안쪽이면 안 기울인 것. 아날로그 스틱 토큰 "~x,y" 가 된다 (방향 액션과 함께) */
+  stick(x: number, y: number, dead: number): void;
   /** 조이스틱 영역을 움직이지 않고 짧게 탭: 그 자리 캔버스를 탭한 것으로 (마우스 left 액션·포인터) */
   tap(clientX: number, clientY: number): void;
 }
@@ -62,8 +64,8 @@ export function touchLayout(def: GameDef, scene = ""): Required<TouchDef> {
 }
 
 /** 중심에서 (dx, dy) 만큼 민 손가락 → 누를 방향 액션 (8방향, 반지름 r 의 DEAD 안쪽은 없음). 게임에 없는 방향은 뺀다 (좌우만 있는 게임은 대각선이 좌우가 된다) */
-export function stickDirs(dx: number, dy: number, r: number, has: (a: string) => boolean): string[] {
-  if (Math.hypot(dx, dy) < r * DEAD) return [];
+export function stickDirs(dx: number, dy: number, r: number, has: (a: string) => boolean, dead = DEAD): string[] {
+  if (Math.hypot(dx, dy) <= r * dead) return [];
   const sector = (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8;
   return SECTORS[sector].filter(has);
 }
@@ -199,7 +201,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
       (dx = x - moveCenter.x), (dy = y - moveCenter.y);
     }
     setDirs(stickDirs(dx, dy, layout.move === "dpad" ? r * 1.15 : r, has));
-    if (layout.move === "stick") placeKnob(dx, dy);
+    if (layout.move === "stick") (sink.stick(dx / r, dy / r, DEAD), placeKnob(dx, dy));
     else showArms();
   };
   zone?.addEventListener("pointerdown", (e) => {
@@ -239,6 +241,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
     owners.delete(e.pointerId);
     if (o.kind === "move") {
       setDirs([]);
+      sink.stick(0, 0, DEAD);
       if (layout.move === "stick" && !o.moved && e.type === "pointerup" && e.timeStamp - o.at < TAP_MS) sink.tap(e.clientX, e.clientY);
       if (layout.move === "stick") (moveCenter = restCenter), placeKnob(0, 0);
       else showArms();
@@ -263,6 +266,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
     /** 누르던 것을 모두 떼고 DOM·리스너를 치운다 */
     destroy() {
       setDirs([]);
+      sink.stick(0, 0, DEAD);
       for (const a of new Set([...owners.values()].flatMap((o) => (o.kind === "button" ? [o.action] : [])))) sink.release(a);
       owners.clear();
       removeEventListener("pointermove", onMove);
