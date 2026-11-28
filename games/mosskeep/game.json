@@ -2,7 +2,7 @@
   "$schema": "../../schema/game.schema.json",
   "id": "mosskeep",
   "title": "Moss Keep",
-  "description": "이끼 낀 옛 성채에서 장로의 부탁을 듣고 등불을 찾아 주는 짧은 퍼즐 RPG. 한 칸씩 걷고, 말을 걸고, 고른다.",
+  "description": "이끼 낀 성채에서 장로의 부탁을 들어주는 짧은 퍼즐 RPG.",
   "tickRate": 60,
   "world": {"width":960,"height":528,"background":"#141a18"},
   "pointer": true,
@@ -15,6 +15,7 @@
     "tap": {"keys":[],"mouse":["left"]},
     "menu": {"keys":["Escape","p"],"pad":["Start"],"label":"{@keyMenu}"}
   },
+  "touch": {"move":"stick","buttons":["act","menu"]},
   "vars": {"lang":"ko","talk":"","quest":"none","lantern":0,"volume":100,"volumeMax":100},
   "locale": {
     "langs": ["ko","en"],

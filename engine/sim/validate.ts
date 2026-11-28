@@ -9,8 +9,9 @@ import { polyRing } from "./picture.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
-import { checkSchema, uiSchema, widgetsSchema } from "./schema.ts";
-import type { Blend, GameDef, SystemRegistry, WidgetButton } from "./types.ts";
+import { checkSchema, touchSchema, uiSchema, widgetsSchema } from "./schema.ts";
+import type { Blend, GameDef, SystemRegistry, TouchDef, WidgetButton } from "./types.ts";
+import { DIR_ACTIONS } from "./types.ts";
 
 const PAD_BUTTONS = new Set(
   "A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStickLeft LStickRight LStickUp LStickDown".split(" "),
@@ -244,6 +245,20 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     ok([b.goto, b.push, b.pop].filter((v) => v !== undefined && v !== "" && v !== false).length <= 1, `${where}: goto·push·pop 은 하나만`);
     if (typeof b.emit === "string" && b.emit !== "") ok(NAME_RULES.word.re.test(b.emit), `${where}.emit: 이벤트 이름 "${b.emit}" 은 ${NAME_RULES.word.doc}`);
   };
+  // 터치 조작: 게임과 씬마다 (모양 → 버튼 액션 → 누를 방향 액션)
+  const dirAction = DIR_ACTIONS.some((d) => Object.hasOwn(def.actions ?? {}, d));
+  const touchDefs: [string, TouchDef | undefined][] = [["touch", def.touch], ...Object.entries(def.scenes ?? {}).map(([n, sc]): [string, TouchDef | undefined] => [`scenes.${n}.touch`, sc.touch])];
+  for (const [where, t] of touchDefs) {
+    if (t === undefined) continue;
+    const bad = checkSchema(touchSchema, t, where);
+    for (const e of bad) need(false, e);
+    if (bad.length) continue;
+    const bs = t.buttons ?? [];
+    for (const b of bs) need(Object.hasOwn(def.actions ?? {}, b), `${where}.buttons: 없는 액션 "${b}"`);
+    need(new Set(bs).size === bs.length, `${where}.buttons: 같은 액션을 두 번 적었다`);
+    for (const b of bs) need(!DIR_ACTIONS.includes(b), `${where}.buttons: 방향 액션 "${b}" 은 touch.move 가 누른다`);
+    need(!t.move || t.move === "none" || dirAction, `${where}.move: "${t.move}" 가 누를 방향 액션(left/right/up/down)이 없다`);
+  }
   // 스타일: 꼴(없는 키·타입)은 스키마로, 크기는 양수
   const uiErrs = def.ui === undefined ? [] : checkSchema(uiSchema, def.ui, "ui");
   for (const e of uiErrs) need(false, e);

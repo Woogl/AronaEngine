@@ -71,6 +71,7 @@ jobs:
           name: smoke-screenshots
           path: |
             dist/*-smoke.png
+            dist/*-touch.png
             dist/thumbs/*.png
       - name: 배포할 dist (스모크 스크린샷 제외)
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
