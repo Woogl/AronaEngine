@@ -19,6 +19,7 @@ npm test                   # 정의 검증 + 결정론 + 리플레이 + 밸런�
 npm run sim -- <game> --bot greedy --seeds 1-20   # 봇 플레이 통계
 npm run build              # dist/<game>.html 단일 파일
 npm run smoke -- <game>                           # 실제 브라우저에서 실행 + 스크린샷 (dist/<game>-smoke.png)
+npm run thumbs             # 게임 썸네일 dist/thumbs/<id>.png (봇 플레이를 브라우저에서 재생, 해시 일치 확인)
 npm run layout             # games/<id>/ 폴더 구조 검사
 npm run docs:size          # 에이전트 문서 크기 예산 검사
 npm run lint               # any 금지
@@ -40,6 +41,7 @@ games/<id>/
   bots.ts        필수. 최소 idle + 숙련 봇
   <id>.test.ts   필수. gameContract + 게임별 계약
   systems.ts     선택. 게임 전용 시스템
+  thumbnail.png  선택. game.json 에 "thumbnail": { "image": "thumbnail.png" } 로 선언했을 때만
 ```
 이 밖의 파일·폴더는 거부된다. 폴더 id 는 소문자·숫자·`-` 만.
 
@@ -50,7 +52,8 @@ games/<id>/
 1. 비슷한 샘플을 복사해 `games/<id>` 생성, `game.json` 의 `id` 변경. (`dodge`: 탑다운/랜덤 스폰, `platformer`: 타일맵/중력/카메라)
 2. `game.json` 수정 → `npm run sim -- <id>` 가 정의 오류를 먼저 알려준다.
 3. `bots.ts` 에 최소 `idle`(하한) 과 숙련 봇(상한) 작성.
-4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이 공통 계약) 한 줄과 게임별 계약(이겨야 하는 조건, 져야 하는 조건) 작성.
+4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이·썸네일 공통 계약) 한 줄과 게임별 계약(이겨야 하는 조건, 져야 하는 조건) 작성.
+5. 기본 데이터 `title`·`description`·`thumbnail` 은 필수다 (게임 목록 카드와 링크 미리보기 og:image). `thumbnail` 은 보통 자동 캡처: `{}` 면 idle 이 아닌 마지막 봇이 시드 1 로 3초 플레이한 화면, `{ "bot", "seed", "seconds" }` 로 조정. `npm run thumbs` 후 `dist/thumbs/<id>.png` 를 직접 열어 확인한다.
 
 ## game.json 2D 기능 요약
 - 컴포넌트: `components: { "health": { "hp": 3 }, "player": {} }` 로 선언 (값 = 기본값, 그 타입이 필드 타입, `{}` 는 태그). 프리팹은 `"components": { "player": {}, "health": { "hp": 5 } }` 처럼 붙이고 일부 필드만 덮어쓴다. 시스템의 `tag`·`a`·`b` 파라미터는 컴포넌트 이름, 필드는 `"health.hp"` 처럼 쓴다 (`countdown.field`, `skipIf`, Op `setField`). 선언 안 된 컴포넌트·필드, 타입이 틀린 값은 검증기가 거부한다. 빌트인 컴포넌트(선언 불필요)는 `schema/systems.md` 참고. 엔티티 고정 필드: `pos vel size shape color sprite drawSize facing onGround animStart`. 엔티티 고정 필드는 저장소에서 코어 열 `x y vx vy w h shape color sprite dw dh facing onGround animStart prefab` 이다.

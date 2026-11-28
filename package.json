@@ -9,6 +9,7 @@
     "check": "npm run typecheck && npm run lint && npm run layout && npm run docs:size && npm test && npm run build",
     "dev": "node tools/dev.ts",
     "smoke": "node tools/browser-smoke.mjs",
+    "thumbs": "node tools/thumbnails.ts",
     "schema": "node tools/schema.ts",
     "layout": "node tools/layout.ts",
     "docs:size": "node tools/docs-size.ts",

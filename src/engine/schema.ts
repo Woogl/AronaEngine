@@ -55,7 +55,16 @@ export const gameSchema: S = {
       $schema: str,
       id: { ...str, description: "게임 id (= games/<id> 폴더 이름)" },
       title: str,
-      description: str,
+      description: { ...str, description: "게임 목록에 보이는 한두 문장 소개" },
+      thumbnail: {
+        ...obj({
+          image: { enum: ["thumbnail.png"], description: "games/<id>/thumbnail.png 를 직접 쓴다 (캡처 필드와 함께 못 씀)" },
+          bot: { ...str, description: "자동 캡처 때 플레이할 봇 (기본: idle 이 아닌 마지막 봇)" },
+          seed: { ...num, description: "기본 1" },
+          seconds: { ...num, description: "캡처 시점(초), 기본 3" },
+        }),
+        description: "목록·og:image 썸네일. {} 면 숙련 봇 3초 플레이 화면을 자동 캡처",
+      },
       tickRate: { ...num, description: "초당 시뮬레이션 틱 수" },
       world,
       view: obj({ width: num, height: num }, ["width", "height"]),
@@ -143,7 +152,7 @@ export const gameSchema: S = {
       backdrop,
       shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
     },
-    ["id", "title", "tickRate", "world", "actions", "vars", "prefabs", "initial", "systems"],
+    ["id", "title", "description", "thumbnail", "tickRate", "world", "actions", "vars", "prefabs", "initial", "systems"],
   ),
 };
 
