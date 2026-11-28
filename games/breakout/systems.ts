@@ -12,18 +12,18 @@ const len = (x: number, y: number) => Math.sqrt(x * x + y * y);
 /** 패들: 방향 키를 누르면 keySpeed 로, 마우스·손가락을 움직이면 그 x 를 따라간다 (한 틱에 pointerSpeed/tickRate 까지) */
 const paddleControl = system(
   { tag: tags(), keySpeed: num(), pointerSpeed: num() },
-  "tag 의 vx 를 정한다 (move 앞): left/right 를 누르면 ±keySpeed 이고 포인터 따라가기를 멈춘다. 포인터 x 가 바뀌면 다시 그 x 쪽으로 최대 pointerSpeed px/s (지나치지 않게). vars pointerX·followPointer 를 쓴다",
+  "tag 의 vx 를 정한다 (move 앞): left/right 를 누르면 ±keySpeed 이고 포인터 따라가기를 멈춘다. 포인터 x 가 바뀌면 다시 그 x 쪽으로 최대 pointerSpeed px/s (지나치지 않게). vars pointerX·pointerOn 을 쓴다",
   (ctx, p) => {
     const v = vars(ctx.game);
     const k = (ctx.input.has("right") ? 1 : 0) - (ctx.input.has("left") ? 1 : 0);
     const pt = ctx.pointer;
-    if (pt && pt.x !== v[V.pointerX]) (v[V.pointerX] = pt.x), (v[V.followPointer] = 1);
-    if (k) v[V.followPointer] = 0;
+    if (pt && pt.x !== v[V.pointerX]) (v[V.pointerX] = pt.x), (v[V.pointerOn] = 1);
+    if (k) v[V.pointerOn] = 0;
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) {
         if (k) c.vx[r] = k * p.keySpeed;
-        else if (pt && v[V.followPointer]) c.vx[r] = Math.max(-p.pointerSpeed, Math.min(p.pointerSpeed, (pt.x - c.x[r]) * ctx.def.tickRate));
+        else if (pt && v[V.pointerOn]) c.vx[r] = Math.max(-p.pointerSpeed, Math.min(p.pointerSpeed, (pt.x - c.x[r]) * ctx.def.tickRate));
         else c.vx[r] = 0;
       }
     }
@@ -177,16 +177,16 @@ const rules = system(
       }
     }
 
-    // 같은 틱에 느린 공을 받았으면 새 공도 느리게 (끝날 때 다른 공과 같이 되돌아간다)
-    for (const b of newBalls) {
-      const k = v[V.slowT] > 0 && !b.slowed ? p.slowFactor : 1;
-      ctx.spawn(p.ball, { pos: b.pos, vel: { x: b.vel.x * k, y: b.vel.y * k } });
-    }
-
     // 아이템 시간
     for (const k of [V.wideT, V.laserT]) if (v[k] > 0) v[k] -= 1;
     if (v[V.slowT] > 0 && --v[V.slowT] === 0)
       for (const { t, row } of ctx.rows(C.ball)) (core(t).vx[row] /= p.slowFactor), (core(t).vy[row] /= p.slowFactor);
+    // 새 공은 만든 뒤의 느린 공 상태에 맞춘다 (같은 틱에 느린 공을 받거나 끝나도 다른 공과 같게)
+    for (const b of newBalls) {
+      const now = v[V.slowT] > 0, k = now === b.slowed ? 1 : now ? p.slowFactor : 1 / p.slowFactor;
+      ctx.spawn(p.ball, { pos: b.pos, vel: { x: b.vel.x * k, y: b.vel.y * k } });
+    }
+
     v[V.wideMax] = p.wideTicks;
     v[V.laserMax] = p.laserTicks;
     v[V.slowMax] = p.slowTicks;

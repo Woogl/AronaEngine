@@ -14,7 +14,7 @@
     "score": 0,
     "lives": 3,
     "pointerX": -1,
-    "followPointer": 0,
+    "pointerOn": 0,
     "best": 0,
     "serveIn": 0,
     "stage": 1,
