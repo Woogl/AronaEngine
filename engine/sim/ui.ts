@@ -95,8 +95,7 @@ export const uiSystems: SystemRegistry = {
     { confirm: either(ref("action"), arr(ref("action"))), event: emits(), tap: opt(ref("action")), moveEvent: opt(emits()) },
     "button 컴포넌트 엔티티(버튼) 중 하나에 포커스를 둔다 (button.focused, 화면에 테두리). 방향 액션 left/right/up/down 을 새로 누르면 그쪽으로 가장 가까운 버튼으로 옮기고(moveEvent), " +
       "confirm 을 새로 누르면 event(a=포커스된 버튼). tap(마우스·터치에만 매핑한 액션, confirm 과 달라야 한다. game.json 에 pointer: true 필요)을 새로 누른 자리가 버튼 안이면 그 버튼으로 옮기고 바로 event. " +
-      "포커스가 없으면 번호가 가장 작은 버튼에 둔다 (focused: true 를 주면 그 버튼부터). 고른 버튼의 할 일도 여기서 한다: button.emit 이벤트(a=버튼)를 내고, button.goto 씬으로 가거나 button.push 씬을 올리거나 button.pop 이면 이 화면을 내린다. " +
-      "게임만의 일(설정 바꾸기 등)은 버튼에 emit 을 적고 게임 시스템이 그 이벤트를 읽는다",
+      "포커스가 없으면 번호가 가장 작은 버튼에 둔다 (focused: true 를 주면 그 버튼부터). 고른 버튼의 할 일(button.emit 이벤트 a=버튼·goto·push·pop)도 여기서 한다",
     (ctx, p) => {
       const list = buttons(ctx);
       if (!list.length) return;
