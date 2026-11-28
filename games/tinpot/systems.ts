@@ -160,6 +160,34 @@ const rules = system(
   },
 );
 
+/**
+ * 사격 자세: animate 뒤에 돌며 쏠 때의 그림으로 바꾼다. 쏘면(fire·burst) kick.ticks=kickTicks 동안 반동 자세,
+ * upAction 을 누르고 있으면 위로 겨눈 자세(쏘는 중이면 upShoot, 달리는 중이면 runUp). 점프·낙하 중에는 animate 그림을 그대로 둔다.
+ */
+const pose = system(
+  { tag: ref("component"), upAction: ref("action"), shoot: ref("picture"), up: ref("picture"), upShoot: ref("picture"), runUp: ref("picture"), kickTicks: num() },
+  "쏘면 kick.ticks=kickTicks 동안 반동 그림(shoot), upAction 을 누르면 위로 겨눈 그림(up·쏘는 중 upShoot·달리면 runUp). 땅에 있을 때만, animate 뒤에 둔다",
+  (ctx, p) => {
+    for (const ev of [...ctx.events(E.fire), ...ctx.events(E.burst)]) {
+      const l = ev.a === undefined ? undefined : ctx.locate(ev.a);
+      const kick = l && numCol(l.t, F.kick.ticks);
+      if (l && kick) kick[l.row] = p.kickTicks;
+    }
+    const up = ctx.input.has(p.upAction);
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t);
+      const kick = numCol(t, F.kick.ticks);
+      for (let r = 0; r < t.ids.length; r++) {
+        if (!c.onGround[r]) continue;
+        const kicking = (kick?.[r] ?? 0) > 0;
+        const running = Math.abs(c.vx[r]) > 20;
+        if (up) c.sprite[r] = kicking ? p.upShoot : running ? p.runUp : p.up;
+        else if (kicking && !running) c.sprite[r] = p.shoot;
+      }
+    }
+  },
+);
+
 export const systems: SystemRegistry = {
   ...builtinSystems,
   ...inputMove.systems, ...jump.systems,
@@ -170,4 +198,5 @@ export const systems: SystemRegistry = {
   ...hurt.systems,
   rules,
   bossPhase,
+  pose,
 };

@@ -94,3 +94,18 @@ test("기관총: H 를 먹으면 탄약 heavyAmmo 발, 쏠 때마다 줄고 다 
   const run = runHeadless(def, systems, { seed: 1, maxTicks: pick.tick + 1, policy: bots.commando });
   assert.equal(run.vars.ammo, ammo, "먹은 틱에 탄약이 찬다");
 });
+
+test("권총: 꾹 누르고 있어도 한 발, 기관총이 없을 때 연사되지 않는다", () => {
+  const start = (s: State) => (s.scene !== "mission" ? ["jump"] : ["fire"]);
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 3, policy: start });
+  assert.equal(r.events.filter((e) => e.type === "fire").length, 1);
+});
+
+test("사격 자세: 쏜 직후 반동 그림, 위를 누르면 위로 겨눈 그림", () => {
+  const hero = (st: State) => entities(st).find((e) => has(e, C.player))!;
+  const shootAt = (keys: string[]) =>
+    runHeadless(def, systems, { seed: 1, maxTicks: 40, policy: (s) => (s.scene !== "mission" ? ["jump"] : s.tick % 2 ? keys : keys.filter((k) => k !== "fire")) }).final;
+  const p = def.systems.find((x) => x.use === "pose")!.with!;
+  assert.equal(hero(shootAt(["fire"])).sprite, p.shoot);
+  assert.equal(hero(shootAt(["up"])).sprite, p.up);
+});
