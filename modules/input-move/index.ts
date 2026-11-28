@@ -12,7 +12,7 @@ const inputMove = system(
     decel: opt(num()),
     airControl: opt(num(), 1),
   },
-  "액션 left/right(axes 가 xy 면 up/down 도)로 tag 엔티티 속도를 speed 로. axes xy 는 아날로그 스틱(ctx.stick: 터치 조이스틱·게임패드 스틱)을 기울이면 그 방향·세기로 (360도, 끝까지 기울이면 speed), axes x 는 늘 방향 액션. accel 이 있으면 목표 속도로 서서히 (손 떼면 decel, 기본 accel), 땅에 없으면(onGround 아님) 그 비율에 airControl 을 곱한다. 플랫포머는 axes: x (세로는 중력·jump)",
+  "액션 left/right(axes 가 xy 면 up/down 도)로 tag 엔티티 속도를 speed 로. axes xy 는 ctx.stick 이 있으면 그 방향·세기로 (360도). accel 이 있으면 목표 속도로 서서히 (손 떼면 decel, 기본 accel), 땅에 없으면(onGround 아님) 그 비율에 airControl 을 곱한다. 플랫포머는 axes: x (세로는 중력·jump)",
   (ctx, p) => {
     const i = ctx.input;
     const both = p.axes === "xy";
