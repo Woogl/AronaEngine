@@ -80,7 +80,7 @@ test("Tiled: 지원하지 않는 것은 이유와 함께 오류 (타일맵을 �
   bad({ tileheight: 8 }, /tilewidth·tileheight/);
   bad({ tilesets: [{ firstgid: 1, source: "ground.tsx" }] }, /외부 타일셋/);
   bad({ layers: [{ ...ground, data: "AAAA", encoding: "base64" }] }, /CSV/);
-  bad({ layers: [{ ...ground, data: [...GROUND.slice(0, 17), 0x80000001] }] }, /뒤집었다/);
+  bad({ layers: [{ ...ground, data: [...GROUND.slice(0, 17), 0x80000001] }] }, /뒤집거나 돌렸다/);
   bad({ layers: [{ ...ground, data: [...GROUND.slice(0, 17), 9] }] }, /gid 9 에 속성이 없다/);
   bad({ layers: [{ ...ground, data: GROUND.slice(1) }] }, /크기가 맵/);
   bad({ layers: [ground, { ...things, objects: [{ id: 9, type: "coin", x: 8, y: 40, width: 0, height: 0, point: true }] }] }, /이미 다른 타일·오브젝트/);
@@ -90,4 +90,27 @@ test("Tiled: 지원하지 않는 것은 이유와 함께 오류 (타일맵을 �
   const tilesets = map().tilesets;
   bad({ tilesets: [{ ...tilesets[0], tiles: [{ id: 0, properties: [prop("bouncy", true)] }] }] }, /모르는 속성 bouncy/);
   bad({ tilesets: [{ ...tilesets[0], tiles: [{ id: 0, properties: [prop("slope", "left")] }] }] }, /모르는 속성 slope/);
+  bad({ tilesets: [{ ...tilesets[0], tiles: [{ id: 0, properties: [prop("sprite", "grass.png", "file")] }] }] }, /모르는 속성 sprite.*file 형/);
+  bad({ tilesets: [{ ...tilesets[0], tiles: [{ id: 0, properties: [prop("solid", 1, "int")] }] }] }, /모르는 속성 solid.*int 형/);
+  bad({ layers: [{ ...ground, visible: false }] }, /숨긴 층/);
+  bad({ layers: [ground, { ...things, offsetx: 16 }] }, /층 오프셋/);
+  bad({ layers: [ground, { ...things, objects: [{ id: 9, type: "coin", x: 8, y: 8, width: 16, height: 16, rotation: 45 }] }] }, /회전한 오브젝트/);
+  bad({ layers: [{ ...ground, data: [...GROUND.slice(0, 17), 0x10000001] }] }, /뒤집거나 돌렸다/);
+});
+
+test("Tiled: color 형 속성(#AARRGGBB)은 엔진의 #RRGGBBAA 로, 타일셋이 여럿이면 firstgid 로 나눈다, 속성 순서가 달라도 같은 칸", () => {
+  const two = map({
+    tilesets: [
+      ...map().tilesets,
+      { firstgid: 5, name: "deco", tiles: [{ id: 0, properties: [prop("color", "#80ff0000", "color")] }, { id: 1, properties: [prop("sprite", "grass"), prop("solid", true)] }] },
+    ],
+    layers: [{ ...map().layers[0], data: [5, 0, 0, 0, 0, 6, ...GROUND.slice(6)] }],
+  });
+  const { tilemap, errors } = tiledToTilemap(two);
+  assert.deepEqual(errors, []);
+  assert.ok(tilemap);
+  assert.deepEqual(tilemap.legend["!"], { color: "#ff000080" });
+  const ch = tilemap.rows[0][5];
+  assert.deepEqual(tilemap.legend[ch], { solid: true, sprite: "grass" }, "속성 순서만 다른 풀 타일은 첫 풀과 같은 문자");
+  assert.equal(tilemap.rows[2][0], ch);
 });

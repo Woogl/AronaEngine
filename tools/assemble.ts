@@ -80,18 +80,20 @@ export function assembleGame(dir: string): { def: Record<string, unknown>; error
 /** game.json·씬의 "tilemap": { "tiled": "<이름>" } 을 maps/<이름>.json 을 바꾼 타일맵으로 바꿔 넣는다 */
 function resolveTiled(dir: string, def: Record<string, unknown>, errors: string[]) {
   const holders: [string, Record<string, unknown>][] = [["game.json", def]];
-  for (const [name, sc] of Object.entries(record(def.scenes))) holders.push([`scenes.${name}`, record(sc)]);
+  for (const [name, sc] of Object.entries(record(def.scenes))) holders.push([existsSync(join(dir, "scenes", `${name}.json`)) ? `scenes/${name}.json` : `game.json scenes.${name}`, record(sc)]);
+  const used = new Set<string>();
   for (const [where, holder] of holders) {
     const tm = record(holder.tilemap);
     if (!Object.hasOwn(tm, "tiled")) continue;
     const name = tm.tiled;
     if (typeof name !== "string" || !PART_NAME.test(name) || Object.keys(tm).length !== 1) {
-      errors.push(`${dir}/game.json: ${where}.tilemap.tiled 는 ${MAPS_DIR}/<이름>.json 의 이름 하나만 쓴다 (예: "tilemap": {"tiled": "stage3"})`);
+      errors.push(`${dir}/${where}: tilemap.tiled 는 ${MAPS_DIR}/<이름>.json 의 이름 하나만 쓴다 (예: "tilemap": {"tiled": "stage3"})`);
       continue;
     }
     const path = `${dir}/${MAPS_DIR}/${name}.json`;
+    used.add(`${name}.json`);
     if (!existsSync(path)) {
-      errors.push(`${dir}/game.json: ${where}.tilemap.tiled "${name}": ${path} 가 없다`);
+      errors.push(`${dir}/${where}: tilemap.tiled "${name}": ${path} 가 없다`);
       continue;
     }
     let raw: unknown;
@@ -105,6 +107,8 @@ function resolveTiled(dir: string, def: Record<string, unknown>, errors: string[
     for (const e of r.errors) errors.push(`${path}: ${e}`);
     if (r.tilemap) holder.tilemap = r.tilemap;
   }
+  const maps = join(dir, MAPS_DIR);
+  if (existsSync(maps)) for (const f of readdirSync(maps).sort()) if (!used.has(f)) errors.push(`${dir}/${MAPS_DIR}/${f}: 어느 tilemap 도 쓰지 않는 맵 (쓰지 않으면 지운다)`);
 }
 
 export const gameDirs = (root = "games") =>

@@ -1,13 +1,13 @@
 // Tiled 맵 가져오기: Tiled 가 내보낸 JSON 맵(타일 층·오브젝트 층) → 타일맵 { tileSize, legend, rows } (npm run assemble 이 game.gen.json 에 합친다).
 //   game.json·씬의 "tilemap": { "tiled": "<이름>" } 이 games/<id>/maps/<이름>.json 을 가리킨다. 그 파일이 원본이라 같은 맵을 두 형식으로 두지 않는다.
-//   타일: 타일셋 타일의 사용자 속성(solid·platform·hazard bool, slope "up"/"down", sprite·color 문자열, tags 쉼표로 나눈 문자열) = legend 한 칸.
-//   오브젝트: type(Tiled 1.9~1.10 은 class)이 프리팹 이름, 그 중심이 든 칸에 프리팹 마커 (엔티티는 칸 중심에 생긴다).
-//   지원하지 않는 것(뒤집은 타일, 외부 타일셋 .tsx, base64·압축 타일 층, 무한 맵, 그룹 층, 모르는 속성)은 오류로 알린다.
+//   타일: 타일셋 타일의 사용자 속성(solid·platform·hazard bool, slope "up"/"down"·sprite·tags(쉼표로 나눈) string, color 는 string 이나 color 형) = legend 한 칸.
+//   오브젝트: type(Tiled 1.9 JSON 은 class)이 프리팹 이름, 그 중심이 든 칸에 프리팹 마커 (엔티티는 칸 중심에 생긴다).
+//   지원하지 않는 것(뒤집기·회전 타일, 외부 타일셋 .tsx, base64·압축 타일 층, 무한 맵, 그룹 층, 숨긴 층, 층 오프셋, 회전한 오브젝트, 모르는 속성·형)은 오류로 알린다.
 import type { TileDef, TilemapDef } from "../engine/sim/types.ts";
 
 /** legend 문자로 쓰는 순서 (빈 칸 ' '·'.' 과 JSON 이스케이프가 필요한 '"'·'\' 는 뺀다) */
 const CHARS = [...Array(94)].map((_, i) => String.fromCharCode(33 + i)).filter((c) => !`."\\`.includes(c));
-const FLIPS = 0x1fffffff; // gid 위 3비트는 뒤집기 표시
+const GID_MAX = 0x0fffffff; // gid 위 4비트는 뒤집기·회전 표시
 const BOOL_PROPS = ["solid", "platform", "hazard"] as const;
 const STRING_PROPS = ["sprite", "color"] as const;
 
@@ -38,12 +38,14 @@ export function tiledToTilemap(raw: unknown): { tilemap?: TilemapDef; errors: st
       const where = `tilesets[${i}] 타일 ${String(tile.id)}`;
       const def: TileDef = {};
       for (const p of list(tile.properties).map(rec)) {
-        const name = String(p.name), v = p.value;
-        if ((BOOL_PROPS as readonly string[]).includes(name) && typeof v === "boolean") (def as Loose)[name] = v;
-        else if ((STRING_PROPS as readonly string[]).includes(name) && typeof v === "string") (def as Loose)[name] = v;
-        else if (name === "slope" && (v === "up" || v === "down")) def.slope = v;
-        else if (name === "tags" && typeof v === "string") def.tags = v.split(",").map((s) => s.trim()).filter(Boolean);
-        else errors.push(`${where}: 모르는 속성 ${name}=${JSON.stringify(v)} (solid·platform·hazard bool, slope up/down, sprite·color·tags 문자열)`);
+        const name = String(p.name), v = p.value, type = p.type ?? "string";
+        if ((BOOL_PROPS as readonly string[]).includes(name) && type === "bool" && typeof v === "boolean") (def as Loose)[name] = v;
+        else if ((STRING_PROPS as readonly string[]).includes(name) && type === "string" && typeof v === "string") (def as Loose)[name] = v;
+        // Tiled 의 color 형은 #AARRGGBB (알파가 앞) → 엔진의 #RRGGBBAA
+        else if (name === "color" && type === "color" && typeof v === "string" && /^#[0-9a-fA-F]{8}$/.test(v)) def.color = `#${v.slice(3)}${v.slice(1, 3)}`;
+        else if (name === "slope" && type === "string" && (v === "up" || v === "down")) def.slope = v;
+        else if (name === "tags" && type === "string" && typeof v === "string") def.tags = v.split(",").map((s) => s.trim()).filter(Boolean);
+        else errors.push(`${where}: 모르는 속성 ${name}=${JSON.stringify(v)} (${String(type)} 형) (solid·platform·hazard 는 bool, slope up/down·sprite·tags 는 string, color 는 string 이나 color)`);
       }
       tiles.set(first + Number(tile.id), def);
     }
@@ -59,6 +61,14 @@ export function tiledToTilemap(raw: unknown): { tilemap?: TilemapDef; errors: st
   };
   for (const [li, layer] of list(map.layers).map(rec).entries()) {
     const where = `layers[${li}] "${String(layer.name)}"`;
+    if (layer.visible === false) {
+      errors.push(`${where}: 숨긴 층은 안 된다 (편집기 화면과 결과가 달라진다. 지우거나 보이게)`);
+      continue;
+    }
+    if (Number(layer.offsetx ?? 0) !== 0 || Number(layer.offsety ?? 0) !== 0) {
+      errors.push(`${where}: 층 오프셋은 안 된다 (offsetx·offsety 를 0 으로)`);
+      continue;
+    }
     if (layer.type === "tilelayer") {
       const data = layer.data;
       if (!Array.isArray(data) || layer.encoding !== undefined || layer.compression !== undefined) {
@@ -72,10 +82,10 @@ export function tiledToTilemap(raw: unknown): { tilemap?: TilemapDef; errors: st
       data.forEach((g, i) => {
         const gid = Number(g);
         if (gid === 0) return;
-        if (gid > FLIPS) return void errors.push(`${where}: 칸 (${i % w}, ${Math.floor(i / w)}) 타일을 뒤집었다 (뒤집기·회전은 안 된다)`);
+        if (gid > GID_MAX) return void errors.push(`${where}: 칸 (${i % w}, ${Math.floor(i / w)}) 타일을 뒤집거나 돌렸다 (안 된다)`);
         const def = tiles.get(gid);
         if (!def || !Object.keys(def).length) return void errors.push(`${where}: 칸 (${i % w}, ${Math.floor(i / w)}) 타일 gid ${gid} 에 속성이 없다 (sprite·solid 등)`);
-        put(i, JSON.stringify(def), def, where);
+        put(i, JSON.stringify(Object.entries(def).sort(([a], [b]) => (a < b ? -1 : 1))), def, where); // 속성 순서가 달라도 같은 칸
       });
     } else if (layer.type === "objectgroup") {
       for (const o of list(layer.objects).map(rec)) {
@@ -84,6 +94,10 @@ export function tiledToTilemap(raw: unknown): { tilemap?: TilemapDef; errors: st
         const what = `${where} 오브젝트 ${String(o.id)}`;
         if (!prefab) {
           errors.push(`${what}: type(클래스)에 프리팹 이름이 없다`);
+          continue;
+        }
+        if (Number(o.rotation ?? 0) !== 0) {
+          errors.push(`${what}: 회전한 오브젝트는 안 된다`);
           continue;
         }
         // 중심: 점은 그 자리, 타일 오브젝트(gid)는 아래 왼쪽 기준, 사각형은 위 왼쪽 기준

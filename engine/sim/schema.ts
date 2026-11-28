@@ -215,6 +215,14 @@ export function gameSchema(registry: SystemRegistry): S {
 
 /** 이 스키마가 쓰는 부분집합만 지원하는 작은 검증기 (의존성 없이 테스트용) */
 export function checkSchema(schema: S, value: unknown, path = "$"): string[] {
+  if (schema.oneOf) {
+    // 꼴 가운데 정확히 하나만 맞아야 한다. 아니면 가장 가까운 꼴(오류가 가장 적은)의 오류를 보여 준다
+    const results = (schema.oneOf as S[]).map((alt) => checkSchema(alt, value, path));
+    const ok = results.filter((r) => r.length === 0).length;
+    if (ok === 1) return [];
+    if (ok > 1) return [`${path}: 여러 꼴에 동시에 맞는다`];
+    return results.reduce((a, b) => (b.length < a.length ? b : a));
+  }
   const errs: string[] = [];
   const t = schema.type as string | string[] | undefined;
   const typeOf = (v: unknown) => (Array.isArray(v) ? "array" : v === null ? "null" : typeof v);
@@ -236,10 +244,11 @@ export function checkSchema(schema: S, value: unknown, path = "$"): string[] {
 
 /**
  * 스키마를 AI가 읽기 좋은 짧은 텍스트로 요약한다 (`npm run schema` → schema/game.schema.md).
- * 표기: `키?` 선택, `T[]` 배열, `{[이름]: T}` 맵, `"a"|"b"` 열거, `# 설명`.
+ * 표기: `키?` 선택, `T[]` 배열, `{[이름]: T}` 맵, `"a"|"b"` 열거, `A | B` 둘 중 한 꼴, `# 설명`.
  */
 export function schemaSummary(schema: S): string {
   const t = (s: S): string => {
+    if (s.oneOf) return (s.oneOf as S[]).map((alt) => t(alt)).join(" | ");
     if (s.enum) return (s.enum as unknown[]).map((v) => JSON.stringify(v)).join("|");
     if (s.type === "array") return `${wrap(t(s.items as S))}[]`;
     if (s.type === "object" && s.properties) return `{${fields(s).join(", ")}}`;

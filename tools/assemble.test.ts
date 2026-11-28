@@ -90,12 +90,14 @@ test("Tiled: game.json·씬의 tilemap.tiled 가 maps/<이름>.json 을 타일�
   const broken = fixture({
     "game.json": JSON.stringify({ id: "x", tilemap: { tiled: "nope" }, scenes: { a: { tilemap: { tiled: "bad", rows: [] } }, b: { tilemap: { tiled: "inf" } } } }),
     "maps/inf.json": JSON.stringify({ ...tiled, infinite: true }),
+    "maps/spare.json": JSON.stringify(tiled),
   });
   try {
     const errs = assembleGame(broken).errors.join("\n");
     assert.match(errs, /maps\/nope\.json 가 없다/);
-    assert.match(errs, /scenes\.a\.tilemap\.tiled 는 maps\/<이름>\.json 의 이름 하나만/);
+    assert.match(errs, /game\.json scenes\.a: tilemap\.tiled 는 maps\/<이름>\.json 의 이름 하나만/);
     assert.match(errs, /maps\/inf\.json: infinite/);
+    assert.match(errs, /maps\/spare\.json: 어느 tilemap 도 쓰지 않는 맵/);
   } finally {
     rmSync(broken, { recursive: true, force: true });
   }
