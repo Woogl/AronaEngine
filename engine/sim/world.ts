@@ -284,7 +284,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     if (ticks) for (let r = 0; r < ticks.length; r++) ticks[r] += 1;
   }
   store.tables = store.tables.filter((t) => t.ids.length > 0); // 빈 아키타입은 버린다 (해시·덤프를 작게)
-  followCamera(def, state); // 화면이 이번 틱 결과를 따라간다 (다음 틱의 화면 밖 판정·포인터가 이 값을 쓴다)
+  followCamera(def, state, state.sceneTick === 0); // 화면이 이번 틱 결과를 따라간다 (다음 틱의 화면 밖 판정·포인터가 이 값을 쓴다). 씬 첫 틱은 바로 맞춘다 (시스템이 그 틱에 옮긴 시작 위치에)
   const sc = baseDef.scenes?.[state.scene];
   const status = state.status as Status; // 시스템이 바꿨을 수 있음
   if (status === "won" && sc?.onWin) next ??= sc.onWin;

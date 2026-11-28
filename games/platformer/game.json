@@ -187,8 +187,11 @@
     {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hurt","bounce":420}},
     {"use":"overlap","with":{"a":"player","b":"coin","event":"pickup"}},
     {"use":"overlap","with":{"a":"player","b":"goal","event":"goal"}},
-    {"use":"overlap","with":{"a":"player","b":"checkpoint","enterEvent":"checkpoint"}},
-    {"use":"checkpoint","with":{"lit":"checkpoint_on","player":"player"}},
+    {"use":"overlap","with":{"a":"player","b":"checkpoint","enterEvent":"reach"}},
+    {
+      "use": "checkpoint",
+      "with": {"reach":"reach","flag":"checkpoint","lit":"checkpoint_on","player":"player","event":"checkpoint"}
+    },
     {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {"use":"countdown","with":{"field":"life.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"ghost","margin":48,"event":"respawn"}},

@@ -105,7 +105,7 @@ export const builtinSystems: SystemRegistry = {
       const bs = ctx.rows(p.b);
       const as = ctx.rows(p.a);
       // 공간 해시로 후보만 비교 (순서는 모든 쌍 비교와 같다)
-      const key = p.enterEvent || p.exitEvent ? `${p.a}>${p.b}>${p.enterEvent ?? ""}>${p.exitEvent ?? ""}` : undefined;
+      const key = p.enterEvent || p.exitEvent ? `${p.a}>${p.b}>${p.event ?? ""}>${p.enterEvent ?? ""}>${p.exitEvent ?? ""}` : undefined;
       const before = new Set<string>();
       const was = key ? (ctx.game.touching[key] ?? []) : [];
       for (let i = 0; i < was.length; i += 2) before.add(`${was[i]},${was[i + 1]}`);

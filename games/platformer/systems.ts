@@ -1,6 +1,6 @@
 // Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
 import { core, numCol } from "../../engine/sim/ecs.ts";
-import { num, ref, system } from "../../engine/sim/params.ts";
+import { emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as inputMove from "../../modules/input-move/index.ts";
 import * as jump from "../../modules/jump/index.ts";
@@ -49,35 +49,31 @@ const rules = system(
   },
 );
 
-/** 체크포인트: 처음 닿으면(overlap enterEvent) 그 자리를 기억하고 켜진 깃발로 바꾼다. 다시 시작한 씬의 첫 틱에 플레이어를 그 자리에 세운다 */
+/** 체크포인트: 깃발에 닿으면(overlap enterEvent, 서 있는 동안 한 번) 처음일 때만 켜고 자리를 기억한다. 다시 시작한 씬의 첫 틱에 플레이어를 그 자리에 세운다 */
 const checkpoint = system(
-  { lit: ref("prefab"), player: ref("component") },
-  "checkpoint 이벤트(b=깃발): checkX·checkY 에 깃발 가운데·바닥을 적고 그 자리에 lit 을 만들고 깃발 삭제 / 씬 첫 틱에 checkX>0 이면 player 를 그 자리에 세우고(발이 바닥에) 그 x 의 깃발을 lit 으로 바꾸고 화면을 바로 옮긴다. checkX 는 goal 때 stage 가, 새 판은 title 씬 vars 가 0 으로 되돌린다. overlap 뒤에 둔다",
+  { reach: ref("event"), flag: ref("component"), lit: ref("picture"), player: ref("component"), event: emits() },
+  "reach 이벤트(b=깃발)마다 그 깃발이 아직 lit 그림이 아니면 lit 으로 바꾸고 checkX·checkY 에 깃발 가운데·바닥을 적고 event / 씬 첫 틱에 checkX>0 이면 그 x 의 flag 깃발을 lit 으로 바꾸고 player 를 그 자리에 세운다 (발이 바닥에, 화면은 엔진이 씬 첫 틱 끝에 바로 맞춘다). checkX 는 goal 때 stage 가, 새 판은 title 씬 vars 가 0 으로 되돌린다. overlap 뒤에 둔다",
   (ctx, p) => {
     const v = ctx.game.vars;
-    for (const { b } of ctx.events(E.checkpoint)) {
-      const flag = b === undefined ? undefined : ctx.get(b);
-      if (!flag || b === undefined) continue;
-      v[V.checkX] = flag.pos.x;
-      v[V.checkY] = flag.pos.y + flag.size.y / 2;
-      ctx.spawn(p.lit, { at: b });
-      ctx.destroy(b);
+    for (const { b } of ctx.events(p.reach)) {
+      const at = b === undefined ? undefined : ctx.locate(b);
+      if (!at) continue;
+      const c = core(at.t);
+      if (c.sprite[at.row] === p.lit) continue; // 이미 켠 깃발 (다시 지나가거나 그 자리에서 다시 시작)
+      c.sprite[at.row] = p.lit;
+      v[V.checkX] = c.x[at.row];
+      v[V.checkY] = c.y[at.row] + c.h[at.row] / 2;
+      ctx.emit(p.event, b);
     }
     if (ctx.game.sceneTick !== 0 || !(v[V.checkX] > 0)) return;
-    for (const { t, row } of ctx.rows(C.checkpoint)) {
-      if (core(t).x[row] !== v[V.checkX]) continue;
-      ctx.spawn(p.lit, { at: t.ids[row] });
-      ctx.destroy(t.ids[row]);
-    }
-    for (const { t, row } of ctx.rows(p.player)) {
+    for (const t of ctx.tables(p.flag)) {
       const c = core(t);
-      c.x[row] = v[V.checkX];
-      c.y[row] = v[V.checkY] - c.h[row] / 2;
+      for (let r = 0; r < t.ids.length; r++) if (c.x[r] === v[V.checkX]) c.sprite[r] = p.lit;
     }
-    // 처음부터 다시 따라가며 화면이 레벨을 가로질러 흐르지 않게, 플레이어 쪽에 바로 둔다 (위치 계산은 엔진 카메라와 같은 규칙: 가운데, 월드 안)
-    const view = ctx.def.view ?? ctx.def.world;
-    const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n));
-    ctx.game.camera = { x: clamp(v[V.checkX] - view.width / 2, ctx.def.world.width - view.width), y: clamp(v[V.checkY] - view.height / 2, ctx.def.world.height - view.height) };
+    for (const t of ctx.tables(p.player)) {
+      const c = core(t);
+      for (let r = 0; r < t.ids.length; r++) (c.x[r] = v[V.checkX]), (c.y[r] = v[V.checkY] - c.h[r] / 2);
+    }
   },
 );
 

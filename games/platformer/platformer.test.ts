@@ -93,23 +93,33 @@ test("1스테이지 발판: 벽돌 끝에서 기다렸다 타면 발판과 함�
   assert.ok(r.vars.coins >= 9, `발판 길 위 코인 (${r.vars.coins})`);
 });
 
-test("체크포인트: 처음 닿을 때 한 번 켜지고, 그 뒤 죽으면 그 깃발 자리에서 다시 시작한다", () => {
-  // 점퍼 봇으로 체크포인트까지 간 뒤에는 왼쪽만 눌러 지나온 가시에 찔린다
-  let reached = -1;
-  const policy = (s: State, d: typeof def) => {
-    if (reached < 0 && s.vars.checkX > 0) reached = s.tick;
-    return reached < 0 ? bots.jumper(s, d) : ["left"];
+test("체크포인트: 깃발 앞에 서 있어도 닿은 이벤트는 한 번, 켜지는 것도 한 번, 그 뒤 죽으면 그 깃발 자리에서 다시 시작한다", () => {
+  // 점퍼 봇으로 체크포인트까지 간 뒤 30틱 서 있다가 왼쪽만 눌러 지나온 가시에 찔린다
+  const policyFrom = () => {
+    let reached = -1;
+    return {
+      at: () => reached,
+      policy: (s: State, d: typeof def) => {
+        if (reached < 0 && s.vars.checkX > 0) reached = s.tick;
+        return reached < 0 ? bots.jumper(s, d) : s.tick - reached < 30 ? [] : ["left"];
+      },
+    };
   };
-  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 40, policy });
+  const first = policyFrom();
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 40, policy: first.policy });
+  const reached = first.at();
   assert.ok(reached > 0, "체크포인트에 닿았다");
-  assert.equal(r.events.filter((e) => e.type === "checkpoint").length, 1, "체크포인트 이벤트는 한 번 (서 있는 동안 매 틱 나지 않는다)");
   const scenes = r.events.filter((e) => e.type === "scene" && e.tick > reached);
   assert.ok(scenes.length >= 1, "체크포인트 뒤에 죽어 씬이 다시 시작했다");
-  // 다시 시작한 첫 틱의 플레이어 위치 = 깃발 자리, 켜진 깃발이 서 있다
-  const again = runHeadless(def, systems, { seed: 1, maxTicks: scenes[0].tick + 2, policy: (() => { let hit = -1; return (s: State, d: typeof def) => { if (hit < 0 && s.vars.checkX > 0) hit = s.tick; return hit < 0 ? bots.jumper(s, d) : ["left"]; }; })() });
+  const before = r.events.filter((e) => e.tick < scenes[0].tick);
+  assert.equal(before.filter((e) => e.type === "reach").length, 1, "깃발에 30틱 닿아 있어도 reach(enterEvent)는 한 번");
+  assert.equal(r.events.filter((e) => e.type === "checkpoint").length, 1, "켜지는 것은 한 번 (다시 시작해 그 자리에 서도 다시 켜지지 않는다)");
+  // 다시 시작한 첫 틱 뒤: 플레이어가 깃발 자리, 깃발은 켜진 그림, 화면도 그 자리
+  const again = runHeadless(def, systems, { seed: 1, maxTicks: scenes[0].tick + 2, policy: policyFrom().policy });
   const player = entities(again.final).find((e) => "player" in e.components);
   assert.ok(player, "플레이어가 있다");
   assert.ok(Math.abs(player.pos.x - again.vars.checkX) < 8, `깃발 자리에서 시작 (x ${player.pos.x}, 깃발 ${again.vars.checkX})`);
-  assert.ok(entities(again.final).some((e) => e.sprite === "checkpoint_on"), "켜진 깃발");
-  assert.ok(!entities(again.final).some((e) => "checkpoint" in e.components && e.pos.x === again.vars.checkX), "꺼진 깃발은 없다");
+  assert.ok(entities(again.final).some((e) => "checkpoint" in e.components && e.sprite === "checkpoint_on" && e.pos.x === again.vars.checkX), "켜진 깃발");
+  const view = def.view ?? def.world;
+  assert.ok(again.final.camera.x > 0 && Math.abs(again.final.camera.x + view.width / 2 - player.pos.x) < view.width / 4, `화면이 깃발 쪽 (camera ${again.final.camera.x})`);
 });
