@@ -1,8 +1,10 @@
 // 개발 서버: 파일을 저장하면 다시 번들하고 브라우저가 자동 새로고침된다.
 //   npm run dev        → http://localhost:8000
 import { context } from "esbuild";
-import { existsSync, mkdirSync, readdirSync, watch, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, watch, writeFileSync } from "node:fs";
+import type { GameDef } from "../engine/sim/types.ts";
 import { assembleAll, GEN_FILE } from "./assemble.ts";
+import { galleryPage } from "./gallery.ts";
 
 const games = readdirSync("games").filter((g) => existsSync(`games/${g}/main.ts`));
 mkdirSync("dist/dev", { recursive: true });
@@ -10,12 +12,11 @@ const page = (g: string) => `<!doctype html><html lang="ko"><head><meta charset=
 <style>html,body{margin:0;height:100%;background:#020617;display:flex;align-items:center;justify-content:center}</style></head>
 <body><script src="${g}.js"></script><script>new EventSource("/esbuild").addEventListener("change", () => location.reload())</script></body></html>`;
 for (const g of games) writeFileSync(`dist/dev/${g}.html`, page(g));
-writeFileSync(
-  "dist/dev/index.html",
-  `<!doctype html><meta charset="utf-8"><title>RuonEngine dev</title><body style="font:16px system-ui;padding:24px"><h1>RuonEngine dev</h1><ul>${games
-    .map((g) => `<li><a href="${g}.html">${g}</a></li>`)
-    .join("")}</ul>`,
-);
+// 첫 화면은 배포 사이트와 같은 목록 페이지. 썸네일은 `npm run thumbs` 가 만든 dist/thumbs 가 있으면 복사해 쓴다
+const defs: GameDef[] = [];
+for (const g of games) defs.push((await import(`../games/${g}/index.ts`)).def as GameDef);
+if (existsSync("dist/thumbs")) cpSync("dist/thumbs", "dist/dev/thumbs", { recursive: true });
+writeFileSync("dist/dev/index.html", galleryPage(defs, ""));
 
 const ctx = await context({
   entryPoints: Object.fromEntries(games.map((g) => [g, `games/${g}/main.ts`])),

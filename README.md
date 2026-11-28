@@ -4,6 +4,8 @@ AI First 2D 게임 엔진.
 
 **▶ 게임 목록 (바로 플레이): https://woogl.github.io/RuonEngine/**
 
+**▶ 내 PC 에서 플레이 (Windows):** 저장소 폴더의 `play.bat` 을 더블클릭하면 서버가 뜨고 브라우저에 게임 목록이 열린다 (Node.js 필요, 창을 닫으면 종료).
+
 자연어 요청만으로 AI가 게임을 만들고, 스스로 플레이·검증하는 브라우저 게임 엔진. 의존성은 TypeScript·esbuild뿐이다.
 
 ```
@@ -27,7 +29,7 @@ games/dodge/       탑다운 회피 (랜덤 스폰, 마우스 조종, 최고점 
 games/platformer/  플랫포머 (타이틀+2스테이지 씬, 애니메이션, 파티클, 배경음악, 타일맵, 카메라. 규칙은 systems.ts)
 games/barrage/     탄막 슈팅 (보스 탄막 패턴 4개, 화면에 탄 1,500발 넘게, 패턴·규칙은 systems.ts)
 games/breakout/    벽돌깨기 (문서만 보고 새 AI 가 만든 게임, 패들·공·벽돌)
-tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · schema.ts(schema/ 생성, 커밋 안 함) · assemble.ts(game.json + 항목 폴더 → game.gen.json) · format.ts(JSON 정규 포맷) · deps.ts(의존 방향) · codemap.ts(코드 지도, `npm run map`) · layout.ts(폴더 구조 검사) · docs-size.ts(문서 예산·AGENTS.md 길이 상한) · browser-smoke.mjs(실브라우저 검증) · thumbnails.ts(게임 썸네일 캡처)
+tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · gallery.ts(게임 목록 페이지, 배포·개발 서버 공용) · schema.ts(schema/ 생성, 커밋 안 함) · assemble.ts(game.json + 항목 폴더 → game.gen.json) · format.ts(JSON 정규 포맷) · deps.ts(의존 방향) · codemap.ts(코드 지도, `npm run map`) · layout.ts(폴더 구조 검사) · docs-size.ts(문서 예산·AGENTS.md 길이 상한) · browser-smoke.mjs(실브라우저 검증) · thumbnails.ts(게임 썸네일 캡처)
 .github/workflows/ ci.yml(PR 검증) · pages.yml(main → GitHub Pages)
 AGENTS.md          에이전트 작업 규칙: 핵심 원칙 + 목차 (원본. CLAUDE.md 는 이것을 가리킴)
 docs/rules/        주제별 자세한 규칙 (game·code·naming·testing·merge. AGENTS.md 목차에서 필요할 때 읽음)
