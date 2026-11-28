@@ -1,6 +1,6 @@
 // 기능 모듈 jump: 땅에 있는 엔티티가 jump 액션으로 뛴다 (코요테 타임·점프 버퍼·가변 높이).
 import { core, numCol } from "../../engine/sim/ecs.ts";
-import { emits, num, opt, ref, system, tags } from "../../engine/sim/params.ts";
+import { emits, num, opt, ref, stageOf, system, tags } from "../../engine/sim/params.ts";
 import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
 
 /** 이 모듈 전용 컴포넌트: 코요테 타임·점프 버퍼 (조립이 이 시스템을 쓰는 게임에 넣는다) */
@@ -45,7 +45,7 @@ const jump = system(
       }
     }
   },
-  { components: { jumper: JUMPER } },
+  { components: { jumper: JUMPER }, stages: stageOf("steer") },
 );
 
 export const systems: SystemRegistry = { jump };

@@ -5,8 +5,9 @@ import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { BLEND_MODES } from "./draw.ts";
+import { polyRing } from "./picture.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
-import type { RefKind, Ref, Report } from "./params.ts";
+import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
 import { checkSchema, uiSchema, widgetsSchema } from "./schema.ts";
 import type { Blend, GameDef, SystemRegistry, WidgetButton } from "./types.ts";
@@ -64,7 +65,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       need(!("pixels" in sp) && sp.size?.x > 0 && sp.size?.y > 0 && sp.shapes.length > 0, `sprites.${name}: 벡터 그림은 size(양수)+shapes(1개 이상), pixels 와 함께 못 씀`);
       sp.shapes.forEach((s, i) => {
         const at = `sprites.${name}.shapes[${i}]`;
-        need((s.line === undefined) !== (s.circle === undefined), `${at}: line 과 circle 중 하나만`);
+        need([s.line, s.circle, s.poly].filter((v) => v !== undefined).length === 1, `${at}: line·circle·poly 중 하나만`);
+        if (s.poly) need(s.poly.length >= 6 && s.poly.length % 2 === 0 && s.width === undefined && s.closed === undefined, `${at}.poly: [x1,y1,x2,y2,...] 점 3개 이상 (채우기라 width·closed 없음)`);
+        if (s.poly) need(!touches(s.poly), `${at}.poly: 이어지지 않은 두 점이 같은 자리 (한 점에서 맞닿은 모양은 다각형 두 개로 나눈다)`);
+        need(s.color2 === undefined || s.poly !== undefined, `${at}.color2: poly 와 함께만 (그라데이션 아래 색)`);
         if (s.line) need(s.line.length >= (s.closed ? 6 : 4) && s.line.length % 2 === 0, `${at}.line: [x1,y1,x2,y2,...] 점 2개 이상 (closed 는 3개 이상)`);
         if (s.circle) need(s.circle.length === 3 && s.circle[2] > 0, `${at}.circle: [cx,cy,r] (r 양수)`);
         need(s.width === undefined || s.width > 0, `${at}.width: 양수`);
@@ -395,6 +399,29 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
             nd(false, `systems[${n}]: 프리팹 ${pf} 를 move 와 moveAndCollide 가 둘 다 움직인다 (한 엔티티는 둘 중 하나로만)`);
         }
       });
+    // 실행 단계: 같은 엔티티(프리팹)를 다루는 시스템은 조종 → 이동 → 자리 잡기 → 감지 순서로 (params.ts STAGES)
+    const order = Object.keys(STAGES) as Stage[];
+    // 프리팹 children 으로 생기는 엔티티는 엔진이 parent 컴포넌트를 붙인다 (world.ts). 자식이 있는 프리팹은 CHILDREN_TAG 로 고른다
+    const kids = new Set<string>();
+    const addKids = (n: string) => childrenOf(n).forEach((k) => !kids.has(k) && (kids.add(k), addKids(k)));
+    scenePrefabs.forEach(addKids);
+    const staging = [...new Set([...scenePrefabs, ...kids])];
+    const prefabComps = new Map(staging.map((pf) => [pf, [...Object.keys(resolvePrefab(def, pf)?.components ?? {}), ...(kids.has(pf) ? ["parent"] : []), ...(childrenOf(pf).length ? [CHILDREN_TAG] : [])]]));
+    const touches = (tag: unknown) => (tag === undefined ? staging : staging.filter((pf) => prefabComps.get(pf)!.some((c) => tagList(tag).includes(c))));
+    const staged = (d.systems ?? []).flatMap((x, n) => {
+      const sys = Object.hasOwn(systems, x.use) ? systems[x.use] : undefined;
+      return (sys?.stages?.(x.with ?? {}) ?? []).map((u) => ({ n, use: x.use, stage: u.stage, prefabs: touches(u.tag) }));
+    });
+    // 늦게 적힌 시스템마다 첫 어긋남 하나만 알린다
+    const reported = new Set<number>();
+    for (const late of staged)
+      for (const early of staged) {
+        if (early.n >= late.n || order.indexOf(early.stage) <= order.indexOf(late.stage) || reported.has(late.n)) continue;
+        const both = late.prefabs.find((pf) => early.prefabs.includes(pf));
+        if (both === undefined) continue;
+        reported.add(late.n);
+        nd(false, `systems[${late.n}]: ${late.use} 는 systems[${early.n}] ${early.use} 앞에 둔다. 프리팹 ${both} 를 ${late.use} 는 ${late.stage}(${STAGES[late.stage]}), ${early.use} 는 ${early.stage}(${STAGES[early.stage]}) 단계에서 다룬다 (순서 ${order.join(" → ")})`);
+      }
     // overlap 은 event·enterEvent·exitEvent 중 하나 이상
     (d.systems ?? []).forEach((x, n) => {
       if (x.use === "overlap") nd(["event", "enterEvent", "exitEvent"].some((k) => x.with?.[k] !== undefined), `systems[${n}]: overlap 에는 event·enterEvent·exitEvent 중 하나 이상이 필요`);
@@ -486,4 +513,10 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
   for (const k of ["sfx", "fx", "shake"] as const) check(k, keys(def[k]), "word");
   check("post.ripple", keys(def.post?.ripple), "word");
   return errs;
+}
+
+/** 다각형에서 이어지지 않은 두 점이 같은 자리인가 */
+function touches(p: number[]): boolean {
+  const ring = polyRing(p), key = ring.map((i) => `${p[i * 2]},${p[i * 2 + 1]}`);
+  return new Set(key).size !== key.length;
 }

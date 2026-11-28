@@ -4,6 +4,7 @@ import { emits, num, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as inputMove from "../../modules/input-move/index.ts";
 import * as jump from "../../modules/jump/index.ts";
+import * as motionState from "../../modules/motion-state/index.ts";
 import * as patrol from "../../modules/patrol/index.ts";
 import * as stomp from "../../modules/stomp/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
@@ -115,4 +116,4 @@ const stage = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...patrol.systems, ...stomp.systems, shuttle, dash, rules, checkpoint, stage };
+export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...motionState.systems, ...patrol.systems, ...stomp.systems, shuttle, dash, rules, checkpoint, stage };

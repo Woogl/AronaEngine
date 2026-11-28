@@ -1,6 +1,6 @@
 // 기능 모듈 inputMove: 방향 액션(left/right/up/down)으로 엔티티 속도를 정한다.
 import { core } from "../../engine/sim/ecs.ts";
-import { num, oneOf, opt, ref, system, tags } from "../../engine/sim/params.ts";
+import { num, oneOf, opt, ref, stageOf, system, tags } from "../../engine/sim/params.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 
 const inputMove = system(
@@ -38,6 +38,7 @@ const inputMove = system(
       }
     }
   },
+  { stages: stageOf("steer") },
 );
 
 export const systems: SystemRegistry = { inputMove };
