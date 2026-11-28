@@ -175,13 +175,13 @@ export function openKeySettings(def: GameDef, keymap: ReturnType<typeof createKe
     render();
   };
   // 게임패드: 위·아래로 고르고 A 로 고르기, B·Start 로 닫기 (누른 순간만. 연 버튼을 뗀 뒤부터). 키를 바꾸는 것은 키보드로만
-  const PAD = { up: 12, down: 13, a: 0, b: 1, start: 9 };
+  const padButtons = { up: 12, down: 13, a: 0, b: 1, start: 9 };
   let padWas = new Set<string>(["a", "b", "start", "up", "down"]);
   const pollPad = () => {
     const now = new Set<string>();
     for (const gp of navigator.getGamepads?.() ?? []) {
       if (!gp) continue;
-      for (const [name, i] of Object.entries(PAD)) if (gp.buttons[i]?.pressed) now.add(name);
+      for (const [name, i] of Object.entries(padButtons)) if (gp.buttons[i]?.pressed) now.add(name);
       if ((gp.axes[1] ?? 0) < -0.5) now.add("up");
       if ((gp.axes[1] ?? 0) > 0.5) now.add("down");
     }
