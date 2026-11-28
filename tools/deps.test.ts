@@ -53,3 +53,16 @@ test("엔진마다 결과가 다른 Math 함수와 ** 를 잡는다 (sqrt·floor
   for (const s of ["Math.sin(a)", "Math.cos(a)", "Math.atan2(y, x)", "Math.exp(x)", "Math.pow(2, x)", "Math.hypot(x, y)", "Math . log(x)", "Math?.sin(a)", "x ** 2", "x **= 2"]) assert.ok(hit(s), s);
   assert.equal(hit('// Math.sin\nconst s = "Math.cos"; Math.sqrt(x * x); Math.floor(Math.PI * Math.SQRT1_2); Math.round(x); o.sin(1); /** x ** 2 */'), undefined);
 });
+
+test("기능 모듈: 엔진 공개 API 만 쓰고, 다른 모듈·게임을 모르며, 엔진은 모듈을 모른다. 게임은 모듈의 index.ts 만", () => {
+  assert.equal(violation("modules/patrol/index.ts", "../../engine/sim/ecs.ts"), undefined);
+  assert.equal(violation("modules/patrol/index.ts", "./helper.ts"), undefined);
+  assert.match(violation("modules/patrol/index.ts", "../stomp/index.ts") ?? "", /모듈끼리/);
+  assert.match(violation("modules/patrol/index.ts", "../../games/dodge/systems.ts") ?? "", /엔진\(engine\)만/);
+  assert.match(violation("modules/patrol/index.ts", "../../engine/sim/world.ts") ?? "", /공개 API 가 아니다/);
+  assert.equal(violation("modules/patrol/patrol.test.ts", "../../engine/sim/world.ts"), undefined);
+  assert.match(violation("modules/patrol/index.ts", "node:fs") ?? "", /node:/);
+  assert.match(violation("engine/sim/systems.ts", "../../modules/patrol/index.ts") ?? "", /engine 밖/);
+  assert.equal(violation("games/dodge/systems.ts", "../../modules/spawner/index.ts"), undefined);
+  assert.match(violation("games/dodge/systems.ts", "../../modules/spawner/other.ts") ?? "", /index\.ts 만/);
+});

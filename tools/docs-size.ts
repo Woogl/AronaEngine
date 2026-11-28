@@ -5,7 +5,8 @@
 // 토큰 수는 의존성 없는 근사치다: ASCII 4글자 = 1토큰, 그 밖의 글자(한글 등) 1글자 = 1토큰. 실제 토크나이저보다 약간 넉넉하게(크게) 잡힌다.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { schemaSummary } from "../engine/sim/schema.ts";
+import { gameSchema, schemaSummary } from "../engine/sim/schema.ts";
+import { allSystems, modules } from "./modules.ts";
 import { systemsMarkdown } from "../engine/sim/systems.ts";
 
 export const BUDGET_TOKENS = 30_000;
@@ -27,8 +28,8 @@ export function docParts(): { name: string; text: string }[] {
   return [
     { name: "AGENTS.md", text: readFileSync("AGENTS.md", "utf8") },
     { name: "CLAUDE.md", text: readFileSync("CLAUDE.md", "utf8") },
-    { name: "시스템 카탈로그 (schema/systems.md)", text: systemsMarkdown() },
-    { name: "스키마 요약 (schema/game.schema.md)", text: schemaSummary() },
+    { name: "시스템 카탈로그 (schema/systems.md)", text: systemsMarkdown(modules) },
+    { name: "스키마 요약 (schema/game.schema.md)", text: schemaSummary(gameSchema(allSystems)) },
   ];
 }
 

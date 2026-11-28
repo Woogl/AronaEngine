@@ -184,13 +184,19 @@ export interface SystemDef<T> {
   readonly params: Param<unknown>;
   readonly shape: Shape;
   readonly doc: string;
+  /** 이 시스템이 필요로 하는 게임 설정. pointer: game.json 에 "pointer": true 가 있어야 한다 (ctx.pointer 를 읽는다) */
+  readonly needs?: SystemNeeds;
   /** 기본값을 채운 파라미터를 받는다 */
   run(ctx: Ctx, p: T): void;
 }
 
+export interface SystemNeeds {
+  pointer?: boolean;
+}
+
 /** 시스템 하나를 정의한다. 파라미터 타입·검증·문서가 shape 하나에서 나온다. */
-export function system<S extends Shape>(shape: S, doc: string, run: (ctx: Ctx, p: Resolved<S>) => void): SystemDef<Resolved<S>> {
-  return { params: obj(shape), shape, doc, run };
+export function system<S extends Shape>(shape: S, doc: string, run: (ctx: Ctx, p: Resolved<S>) => void, needs?: SystemNeeds): SystemDef<Resolved<S>> {
+  return { params: obj(shape), shape, doc, run, ...(needs ? { needs } : {}) };
 }
 
 /** game.json 의 with 에 기본값을 채운다 (검증을 통과한 값이라고 가정). */

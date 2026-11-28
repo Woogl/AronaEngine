@@ -1,0 +1,90 @@
+// platformerControl 모듈 테스트: 한 번만 점프, 코요테 타임, 점프 버퍼, 가변 점프
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { has } from "../../engine/sim/components.ts";
+import { entities } from "../../engine/sim/ecs.ts";
+import { builtinSystems } from "../../engine/sim/systems.ts";
+import type { GameDef, State } from "../../engine/sim/types.ts";
+import { createState, step } from "../../engine/sim/world.ts";
+import { systems as mod } from "./index.ts";
+
+// 5x4 타일(32px) 바닥 한 줄짜리 월드
+const world = (rows: string[], extra: Partial<GameDef> = {}): GameDef => ({
+  id: "g",
+  title: "g",
+  description: "g",
+  thumbnail: {},
+  tickRate: 60,
+  world: { width: rows[0].length * 32, height: rows.length * 32, background: "#000" },
+  actions: { left: { keys: [] }, right: { keys: [] }, jump: { keys: [] } },
+  vars: { lives: 3 },
+  components: { hero: {}, enemy: {} },
+  prefabs: {
+    hero: { components: { hero: {} }, size: { x: 20, y: 28 } },
+    slime: { components: { enemy: {} }, size: { x: 26, y: 20 }, facing: 1 },
+  },
+  initial: [],
+  tilemap: { tileSize: 32, legend: { "#": { solid: true }, P: { prefab: "hero" }, e: { prefab: "slime" } }, rows },
+  systems: [],
+  ...extra,
+});
+const systems = { ...builtinSystems, ...mod };
+const run = (def: GameDef, inputs: string[][], s: State = createState(def, 1)) => {
+  for (const i of inputs) s = step(def, systems, s, i);
+  return s;
+};
+const hero = (s: State) => entities(s).find((e) => has(e, "hero"))!;
+const idle = (n: number) => Array(n).fill([]);
+const physics = (p: Record<string, unknown> = {}) => [
+  { use: "platformerControl", with: { tag: "hero", speed: 200, jump: 600, jumpEvent: "jump", ...p } },
+  { use: "gravity", with: { tag: "hero", g: 1500 } },
+  { use: "moveAndCollide", with: { tag: "hero" } },
+];
+
+test("점프: 누르고 있으면 한 번만 뛴다 (매 틱 재점프 없음)", () => {
+  const def = world([".....", ".....", "..P..", "#####"], { systems: physics() });
+  let s = run(def, idle(5));
+  assert.equal(hero(s).onGround, true);
+  let jumps = 0;
+  for (let t = 0; t < 120; t++) {
+    s = run(def, [["jump"]], s);
+    jumps += s.events.filter((e) => e.type === "jump").length;
+  }
+  assert.equal(jumps, 1, "120틱 동안 계속 눌러도 착지 후 다시 뛰지 않음");
+  assert.equal(hero(s).onGround, true);
+});
+
+test("코요테 타임: 발판을 벗어난 직후에도 점프할 수 있다", () => {
+  const def = world(["......", "......", "P.....", "#....."], { systems: physics({ coyoteTicks: 6 }) });
+  let s = run(def, idle(5));
+  // 오른쪽으로 걸어서 발판 끝을 벗어남
+  while (hero(s).onGround) s = run(def, [["right"]], s);
+  s = run(def, [["right"], ["right", "jump"]], s);
+  assert.ok(hero(s).vel.y < -500, `점프 안 됨 vel.y=${hero(s).vel.y}`);
+});
+
+test("점프 버퍼: 착지 직전에 누른 점프가 착지 순간 실행된다", () => {
+  const def = world([".....", ".....", ".....", "..P..", "#####"], { systems: physics({ bufferTicks: 6 }) });
+  let s = run(def, idle(5));
+  s = run(def, [["jump"]], s); // 점프
+  while (hero(s).vel.y < 0) s = run(def, [[]], s);
+  // 떨어지는 중, 땅에 닿기 직전 3틱 전에 누름
+  let t = 0;
+  while (hero(s).pos.y < 4 * 32 - 14 - 8 && t++ < 200) s = run(def, [[]], s);
+  s = run(def, [["jump"], [], [], [], []], s);
+  assert.ok(hero(s).vel.y < 0 || !hero(s).onGround, "버퍼된 점프가 실행되어야 함");
+});
+
+test("가변 점프: 일찍 떼면 낮게 뛴다", () => {
+  const def = world([".....", ".....", ".....", ".....", "..P..", "#####"], { systems: physics({ jumpCut: 0.4 }) });
+  const peak = (hold: number) => {
+    let s = run(def, idle(5));
+    let top = Infinity;
+    for (let t = 0; t < 90; t++) {
+      s = run(def, [t < hold ? ["jump"] : []], s);
+      top = Math.min(top, hero(s).pos.y);
+    }
+    return top;
+  };
+  assert.ok(peak(4) > peak(40) + 30, `짧게 ${peak(4)} vs 길게 ${peak(40)}`);
+});

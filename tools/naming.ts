@@ -52,7 +52,7 @@ function* sourceFiles(dir: string): Generator<string> {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const errs: string[] = [];
-  for (const dir of ["engine", "tools", "games"]) {
+  for (const dir of ["engine", "modules", "tools", "games"]) {
     for (const f of sourceFiles(dir)) {
       // games/ 의 파일 이름은 npm run layout 이 정한다 (index.ts, <id>.test.ts …)
       const fe = dir === "games" ? undefined : fileNameError(f);

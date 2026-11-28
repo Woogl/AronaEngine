@@ -2,6 +2,7 @@
 // types.ts 의 GameDef 를 바꾸면 여기도 같이 바꾼다. schema.test.ts 가 샘플 게임으로 어긋남을 잡는다.
 import { systemDoc } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
+import type { SystemRegistry } from "./types.ts";
 
 type S = Record<string, unknown>;
 const num = { type: "number" };
@@ -35,10 +36,10 @@ const tilemap = obj(
   },
   ["tileSize", "legend", "rows"],
 );
-// 빌트인 시스템의 with 는 시스템 정의(params.ts)에서 스키마를 만든다 (에디터 자동완성용, 타입과 같은 원천)
-const systems = arr({
+// 시스템의 with 는 시스템 정의(params.ts)에서 스키마를 만든다 (에디터 자동완성용, 타입과 같은 원천)
+const systemsSchema = (registry: SystemRegistry) => arr({
   ...obj({ use: { ...str, description: "시스템 이름 (schema/systems.md)" }, with: { type: "object" } }, ["use"]),
-  allOf: Object.entries(builtinSystems).map(([name, sys]) => ({
+  allOf: Object.entries(registry).map(([name, sys]) => ({
     if: { properties: { use: { const: name } }, required: ["use"] },
     then: { properties: { with: { ...sys.params.schema(), description: systemDoc(sys) } } },
   })),
@@ -47,116 +48,120 @@ const hud = arr(
   obj({ text: str, x: num, y: num, align: { enum: ["left", "center", "right"] }, size: num, color: str, icon: str, repeat: { ...str, description: "이 변수 값만큼 icon 반복" } }, ["text", "x", "y"]),
 );
 
-export const gameSchema: S = {
-  $schema: "https://json-schema.org/draft/2020-12/schema",
-  title: "RuonEngine game definition",
-  ...obj(
-    {
-      $schema: str,
-      id: { ...str, description: "게임 id (= games/<id> 폴더 이름)" },
-      title: str,
-      description: { ...str, description: "게임 목록에 보이는 한두 문장 소개" },
-      thumbnail: {
-        ...obj({
-          image: { enum: ["thumbnail.png"], description: "games/<id>/thumbnail.png 를 직접 쓴다 (캡처 필드와 함께 못 씀)" },
-          bot: { ...str, description: "자동 캡처 때 플레이할 봇 (기본: idle 이 아닌 마지막 봇)" },
-          seed: { ...num, description: "기본 1" },
-          seconds: { ...num, description: "캡처 시점(초), 기본 3" },
-        }),
-        description: "목록·og:image 썸네일. {} 면 숙련 봇 3초 플레이 화면을 자동 캡처",
+/** game.json 스키마. registry = 쓸 수 있는 시스템 (빌트인 + 기능 모듈. tools/schema.ts 가 모듈을 모아 넘긴다) */
+export function gameSchema(registry: SystemRegistry): S {
+  const systems = systemsSchema(registry);
+  return {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    title: "RuonEngine game definition",
+    ...obj(
+      {
+        $schema: str,
+        id: { ...str, description: "게임 id (= games/<id> 폴더 이름)" },
+        title: str,
+        description: { ...str, description: "게임 목록에 보이는 한두 문장 소개" },
+        thumbnail: {
+          ...obj({
+            image: { enum: ["thumbnail.png"], description: "games/<id>/thumbnail.png 를 직접 쓴다 (캡처 필드와 함께 못 씀)" },
+            bot: { ...str, description: "자동 캡처 때 플레이할 봇 (기본: idle 이 아닌 마지막 봇)" },
+            seed: { ...num, description: "기본 1" },
+            seconds: { ...num, description: "캡처 시점(초), 기본 3" },
+          }),
+          description: "목록·og:image 썸네일. {} 면 숙련 봇 3초 플레이 화면을 자동 캡처",
+        },
+        tickRate: { ...num, description: "초당 시뮬레이션 틱 수" },
+        world,
+        view: obj({ width: num, height: num }, ["width", "height"]),
+        camera,
+        actions: map(
+          obj(
+            {
+              keys: arr(str),
+              pad: { ...arr(str), description: "게임패드: A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStickLeft/Right/Up/Down" },
+              mouse: arr({ enum: ["left", "middle", "right"] }),
+            },
+            ["keys"],
+          ),
+        ),
+        vars: map(num),
+        components: { ...map(map(scalarS)), description: "게임 컴포넌트 선언: 이름 → { 필드: 기본값 } (기본값 타입이 필드 타입). {} 는 태그. 빌트인: blink{ticks}, jumper" },
+        sprites: map(obj({ pixels: arr(str), palette: map(str) }, ["pixels", "palette"])),
+        prefabs: map(
+          obj({
+            extends: { ...str, description: "이어받을 프리팹. 적은 값만 덮어쓰고 components 는 필드별로 합침" },
+            children: { ...arr(obj({ prefab: str, offset: vec, flip: { ...bool, description: "부모 facing 이 -1 이면 오프셋 반전 (기본 true)" } }, ["prefab"])), description: "함께 생성되는 자식 (parent 컴포넌트 + followParent 로 따라감)" },
+            components: { ...map(map(scalarS)), description: "컴포넌트 이름 → 필드 값 (선언된 기본값을 덮어씀). {} 는 태그" },
+            pos: vec,
+            vel: vec,
+            size: vec,
+            shape: { enum: ["rect", "circle"] },
+            color: str,
+            sprite: str,
+            drawSize: { ...vec, description: "그림 크기 (충돌 박스 size 보다 크게 그릴 때)" },
+            facing: { enum: [-1, 1], description: "바라보는 방향 (없으면 vel.x 로 좌우 반전)" },
+          }),
+        ),
+        initial,
+        tilemap,
+        sounds: map(obj({ wave, freq: num, freqEnd: num, duration: num, volume: num }, ["wave", "freq", "duration"])),
+        sfx: map(str),
+        systems,
+        hud,
+        animations: map(obj({ frames: arr(str), fps: num, loop: bool }, ["frames", "fps"])),
+        particles: map(
+          obj(
+            {
+              count: num,
+              speed: arr(num),
+              life: { ...num, description: "초" },
+              size: num,
+              colors: arr(str),
+              gravity: num,
+              angle: { ...num, description: "발사 중심 각도(도), -90 = 위" },
+              spread: { ...num, description: "퍼짐 각도(도), 기본 360" },
+            },
+            ["count", "speed", "life", "colors"],
+          ),
+        ),
+        fx: { ...map(str), description: "이벤트 타입 → 파티클 이름" },
+        music: map(
+          obj(
+            {
+              bpm: num,
+              stepsPerBeat: num,
+              loop: bool,
+              voices: arr(obj({ wave, notes: { ...str, description: "C4 E4 G4 - _ (- 쉼표, _ 늘임)" }, volume: num }, ["wave", "notes"])),
+            },
+            ["bpm", "voices"],
+          ),
+        ),
+        bgm: str,
+        scenes: map(
+          obj({
+            world,
+            camera,
+            tilemap,
+            initial,
+            systems,
+            hud,
+            vars: map(num),
+            bgm: str,
+            onWin: str,
+            onLose: str,
+            result: { enum: ["won", "lost"], description: "결과 화면 씬: 헤드리스는 여기서 판 종료" },
+            backdrop,
+          }),
+        ),
+        startScene: str,
+        save: obj({ vars: arr(str) }, ["vars"]),
+        pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
+        backdrop,
+        shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
       },
-      tickRate: { ...num, description: "초당 시뮬레이션 틱 수" },
-      world,
-      view: obj({ width: num, height: num }, ["width", "height"]),
-      camera,
-      actions: map(
-        obj(
-          {
-            keys: arr(str),
-            pad: { ...arr(str), description: "게임패드: A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStickLeft/Right/Up/Down" },
-            mouse: arr({ enum: ["left", "middle", "right"] }),
-          },
-          ["keys"],
-        ),
-      ),
-      vars: map(num),
-      components: { ...map(map(scalarS)), description: "게임 컴포넌트 선언: 이름 → { 필드: 기본값 } (기본값 타입이 필드 타입). {} 는 태그. 빌트인: blink{ticks}, jumper" },
-      sprites: map(obj({ pixels: arr(str), palette: map(str) }, ["pixels", "palette"])),
-      prefabs: map(
-        obj({
-          extends: { ...str, description: "이어받을 프리팹. 적은 값만 덮어쓰고 components 는 필드별로 합침" },
-          children: { ...arr(obj({ prefab: str, offset: vec, flip: { ...bool, description: "부모 facing 이 -1 이면 오프셋 반전 (기본 true)" } }, ["prefab"])), description: "함께 생성되는 자식 (parent 컴포넌트 + followParent 로 따라감)" },
-          components: { ...map(map(scalarS)), description: "컴포넌트 이름 → 필드 값 (선언된 기본값을 덮어씀). {} 는 태그" },
-          pos: vec,
-          vel: vec,
-          size: vec,
-          shape: { enum: ["rect", "circle"] },
-          color: str,
-          sprite: str,
-          drawSize: { ...vec, description: "그림 크기 (충돌 박스 size 보다 크게 그릴 때)" },
-          facing: { enum: [-1, 1], description: "바라보는 방향 (없으면 vel.x 로 좌우 반전)" },
-        }),
-      ),
-      initial,
-      tilemap,
-      sounds: map(obj({ wave, freq: num, freqEnd: num, duration: num, volume: num }, ["wave", "freq", "duration"])),
-      sfx: map(str),
-      systems,
-      hud,
-      animations: map(obj({ frames: arr(str), fps: num, loop: bool }, ["frames", "fps"])),
-      particles: map(
-        obj(
-          {
-            count: num,
-            speed: arr(num),
-            life: { ...num, description: "초" },
-            size: num,
-            colors: arr(str),
-            gravity: num,
-            angle: { ...num, description: "발사 중심 각도(도), -90 = 위" },
-            spread: { ...num, description: "퍼짐 각도(도), 기본 360" },
-          },
-          ["count", "speed", "life", "colors"],
-        ),
-      ),
-      fx: { ...map(str), description: "이벤트 타입 → 파티클 이름" },
-      music: map(
-        obj(
-          {
-            bpm: num,
-            stepsPerBeat: num,
-            loop: bool,
-            voices: arr(obj({ wave, notes: { ...str, description: "C4 E4 G4 - _ (- 쉼표, _ 늘임)" }, volume: num }, ["wave", "notes"])),
-          },
-          ["bpm", "voices"],
-        ),
-      ),
-      bgm: str,
-      scenes: map(
-        obj({
-          world,
-          camera,
-          tilemap,
-          initial,
-          systems,
-          hud,
-          vars: map(num),
-          bgm: str,
-          onWin: str,
-          onLose: str,
-          result: { enum: ["won", "lost"], description: "결과 화면 씬: 헤드리스는 여기서 판 종료" },
-          backdrop,
-        }),
-      ),
-      startScene: str,
-      save: obj({ vars: arr(str) }, ["vars"]),
-      pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
-      backdrop,
-      shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
-    },
-    ["id", "title", "description", "thumbnail", "tickRate", "world", "actions", "vars", "initial", "systems"],
-  ),
-};
+      ["id", "title", "description", "thumbnail", "tickRate", "world", "actions", "vars", "initial", "systems"],
+    ),
+  };
+}
 
 /** 이 스키마가 쓰는 부분집합만 지원하는 작은 검증기 (의존성 없이 테스트용) */
 export function checkSchema(schema: S, value: unknown, path = "$"): string[] {
@@ -183,7 +188,7 @@ export function checkSchema(schema: S, value: unknown, path = "$"): string[] {
  * 스키마를 AI가 읽기 좋은 짧은 텍스트로 요약한다 (`npm run schema` → schema/game.schema.md).
  * 표기: `키?` 선택, `T[]` 배열, `{[이름]: T}` 맵, `"a"|"b"` 열거, `# 설명`.
  */
-export function schemaSummary(schema: S = gameSchema): string {
+export function schemaSummary(schema: S): string {
   const t = (s: S): string => {
     if (s.enum) return (s.enum as unknown[]).map((v) => JSON.stringify(v)).join("|");
     if (s.type === "array") return `${wrap(t(s.items as S))}[]`;

@@ -1,7 +1,7 @@
 // 엔진 기능 단위 테스트: 씬 전환, 애니메이션 프레임, 포인터 입력, 저장, 음표 파서, 이벤트 위치.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { entities } from "./ecs.ts";
+import { core, entities } from "./ecs.ts";
 import { runHeadless } from "./headless.ts";
 import { parseNotes } from "./music.ts";
 import { currentSprite } from "./draw.ts";
@@ -28,6 +28,21 @@ const systems = {
   mark: system({ event: ref("event"), field: ref("field") }, "테스트: event 의 a 에 field=4", (ctx, p) => {
     for (const ev of ctx.state.events) if (ev.type === p.event && ev.a !== undefined) ctx.setField(ev.a, p.field, 4);
   }),
+  walk: system({ tag: ref("component") }, "테스트: right 를 누르면 tag 엔티티 vx=50", (ctx, p) => {
+    for (const t of ctx.tables(p.tag)) for (let r = 0; r < t.ids.length; r++) core(t).vx[r] = ctx.input.has("right") ? 50 : 0;
+  }),
+  toPointer: system(
+    { tag: ref("component") },
+    "테스트: tag 엔티티를 포인터 위치로",
+    (ctx, p) => {
+      const pt = ctx.pointer;
+      for (const { t, row } of ctx.rows(p.tag)) {
+        const l = ctx.locate(t.ids[row]);
+        if (pt && l) [core(l.t).x[l.row], core(l.t).y[l.row]] = [pt.x, pt.y];
+      }
+    },
+    { pointer: true },
+  ),
 };
 
 const px = (c: string) => ({ pixels: [c], palette: { a: "#f00", b: "#0f0", c: "#00f" } });
@@ -49,8 +64,8 @@ const base = (): GameDef => ({
   prefabs: { hero: { components: { hero: {} }, sprite: "a" } },
   initial: [{ prefab: "hero", pos: { x: 50, y: 50 } }],
   systems: [
-    { use: "controlVelocity", with: { tag: "hero", speed: 50 } },
-    { use: "followPointer", with: { tag: "hero", speed: 100, action: "steer" } },
+    { use: "toPointer", with: { tag: "hero" } },
+    { use: "walk", with: { tag: "hero" } },
     { use: "move" },
     { use: "animate", with: { tag: "hero", idle: "a", run: "run" } },
     { use: "scoreTick" },
@@ -80,7 +95,7 @@ test("검증: 없는 씬/애니메이션 프레임/패드 버튼을 잡는다", 
 test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", () => {
   const d = base();
   d.systems = [
-    { use: "controlVelocity", with: { tag: "hero", sped: 50 } }, // 오타 + 필수 누락
+    { use: "despawnOutside", with: { tagg: "hero" } }, // 오타 + 필수 누락
     { use: "move", with: { tag: 3 } }, // 타입
     { use: "animate", with: { tag: "hero", idle: "nope" } }, // 없는 스프라이트
     { use: "winAt", with: { var: "scor", gte: 1 } },
@@ -89,8 +104,8 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
     { use: "followParent", with: { orphan: "c" } },
   ];
   const errs = validateDef(d, systems).join("\n");
-  assert.match(errs, /systems\[0\]\.with\.speed: 필수 파라미터/);
-  assert.match(errs, /systems\[0\]\.with\.sped: 모르는 파라미터 \(가능: tag, speed\)/);
+  assert.match(errs, /systems\[0\]\.with\.tag: 필수 파라미터/);
+  assert.match(errs, /systems\[0\]\.with\.tagg: 모르는 파라미터 \(가능: tag, margin, event\)/);
   assert.match(errs, /systems\[1\]\.with\.tag: string 이어야 함/);
   assert.match(errs, /systems\[2\]\.with\.idle: 없는 스프라이트\/애니메이션 "nope"/);
   assert.match(errs, /systems\[3\]\.with\.var: vars 에 없는 변수 "scor"/);
@@ -219,10 +234,9 @@ test("포인터: '@x,y' 토큰은 ctx.pointer 가 되고 액션이 아니다", (
   assert.deepEqual(parseInput(["steer", "@30,40"]), { actions: new Set(["steer"]), pointer: { x: 30, y: 40 } });
   const d = { ...base(), scenes: undefined, startScene: undefined };
   let s = createState(d, 1);
-  s = step(d, systems, s, ["@50,10"]); // steer 를 안 누르면 무시
-  assert.equal(entities(s)[0].pos.y, 50);
-  s = step(d, systems, s, ["steer", "@50,10"]);
-  assert.equal(entities(s)[0].pos.y, 40, "speed 100 * dt 0.1 = 10px 위로");
+  s = step(d, systems, s, ["@30,10"]);
+  assert.deepEqual(entities(s)[0].pos, { x: 30, y: 10 });
+  assert.match(validateDef({ ...d, pointer: undefined }, systems).join("\n"), /systems\[0\]: toPointer 는 game.json 에 "pointer": true 필요/);
 });
 
 test("저장: saved 값으로 시작하고 리플레이에 기록된다", () => {
