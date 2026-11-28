@@ -52,4 +52,7 @@ test("findPath: 벽을 돌아가는 꺾임점, 곧게 갈 수 있으면 바로, 
   // 대각선으로 벽 모서리 두 칸 사이를 빠져나가지 않는다
   assert.equal(findPath(map([".#", "#."]), { x: 5, y: 5 }, { x: 15, y: 15 }), undefined, "모서리 틈");
   assert.deepEqual(findPath(m, { x: 5, y: 45 }, { x: 5, y: 5 }, 2), p, "같은 입력이면 같은 길");
+  // 같은 칸 안이면 radius 로 곧은 선이 벽에 닿아도 곧장
+  assert.deepEqual(findPath(m, { x: 1, y: 15 }, { x: 8, y: 15 }, 6), [{ x: 8, y: 15 }], "같은 칸");
+  assert.equal(findPath(m, { x: 5, y: 45 }, { x: 5, y: 5 }, 2, 3), undefined, "maxNodes 를 넘으면 없음");
 });

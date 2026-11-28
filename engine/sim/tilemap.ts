@@ -137,7 +137,7 @@ const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -
 /** from → to 사이를 solid 타일을 피해 걷는 길 (탑다운 클릭 이동·추격용). 칸 단위 A*(8방향, 벽 모서리를 대각선으로 스치지 않는다) 뒤
  *  radius(걷는 엔티티 폭의 반) 만큼 벽에서 떨어져 곧게 갈 수 있는 꺾임점은 건너뛴다. 돌려주는 점은 꺾임점들(칸 가운데)과 마지막의 to 그대로.
  *  출발 칸은 넣지 않는다 (바로 갈 수 있으면 [to]). to 가 solid 칸이거나 길이 없거나 maxNodes 칸을 넘게 찾아야 하면 undefined.
- *  정수 비용(가로세로 10·대각선 14)과 고정된 순서로 같은 입력이면 늘 같은 길 (결정론) */
+ *  정수 비용(가로세로 10·대각선 14)과 고정된 순서로 같은 입력이면 늘 같은 길 (결정론). radius 는 tileSize 보다 작다고 본다 (가운데·양옆 세 선만 검사) */
 export function findPath(def: GameDef, from: Vec, to: Vec, radius = 0, maxNodes = 4000): Vec[] | undefined {
   const tm = def.tilemap;
   if (!tm) return [to];
@@ -145,7 +145,7 @@ export function findPath(def: GameDef, from: Vec, to: Vec, radius = 0, maxNodes 
   const sx = Math.floor(from.x / ts), sy = Math.floor(from.y / ts), gx = Math.floor(to.x / ts), gy = Math.floor(to.y / ts);
   const open = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && !tileAt(def, x, y).solid;
   if (!open(gx, gy)) return undefined;
-  if (clearLine(def, from, to, radius)) return [to];
+  if ((sx === gx && sy === gy) || clearLine(def, from, to, radius)) return [to]; // 같은 칸이면 곧장
   const key = (x: number, y: number) => y * w + x;
   const heur = (x: number, y: number) => {
     const dx = Math.abs(x - gx), dy = Math.abs(y - gy);

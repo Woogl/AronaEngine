@@ -23,6 +23,10 @@ function spots(s: State, tag: string, skip?: string): Spot[] {
   return out;
 }
 
+/** 봇의 판단 기준 (게임 규칙이 아니라 숙련 플레이어 흉내): 이 비율 아래로 피가 떨어지면 물약, 전리품이 적보다 이만큼 px 넘게 가까울 때만 줍기 먼저 */
+const DRINK_BELOW = 0.45;
+const LOOT_FIRST = 60;
+
 const dist = (a: Spot, b: Spot) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
 
 /** 숙련 봇: 가까운 적이나 전리품을 마우스로 누른다 (적은 몸 가운데, 땅은 발 자리). 기술·물약은 한 틱 걸러 눌렀다 뗀다 */
@@ -37,7 +41,7 @@ export const slayer: Policy = (s, def) => {
   const tap = s.tick % 2 === 0;
   const foes = spots(s, C.foe).sort((a, b) => dist(a, me) - dist(b, me));
   const close = foes.filter((f) => dist(f, me) < whirl).length;
-  if (tap && v[V.hp] < v[V.maxHp] * 0.45 && v[V.potions] > 0) out.push("drink");
+  if (tap && v[V.hp] < v[V.maxHp] * DRINK_BELOW && v[V.potions] > 0) out.push("drink");
   else if (tap && close >= 2 && v[V.cd1] === 0) out.push("spin");
   else if (tap && close >= 3 && v[V.cd3] === 0) out.push("flame");
   // 물약이 가득이면 물약은 주워지지 않으니 지나친다
@@ -46,7 +50,7 @@ export const slayer: Policy = (s, def) => {
   const foe = foes[0];
   // 가까이 붙은 적이 없으면 전리품부터, 적도 전리품도 없으면 문으로
   let aim: Spot | undefined;
-  if (foe && (!loot || dist(foe, me) < dist(loot, me) + 60)) aim = { x: foe.x, y: foe.y - body };
+  if (foe && (!loot || dist(foe, me) < dist(loot, me) + LOOT_FIRST)) aim = { x: foe.x, y: foe.y - body };
   else if (loot) aim = { x: loot.x, y: loot.y - body };
   else aim = spots(s, C.portal).map((p) => ({ x: p.x, y: p.y - body }))[0];
   if (!aim) return out;

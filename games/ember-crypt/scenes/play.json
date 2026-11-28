@@ -130,7 +130,9 @@
         "whirlEvent": "whirl",
         "dashEvent": "dash",
         "novaEvent": "nova",
-        "swingEvent": "swing"
+        "swingEvent": "swing",
+        "maxNodes": 4000,
+        "dmgSpread": 0.2
       }
     },
     {
@@ -239,7 +241,10 @@
         "equipEvent": "equip",
         "pickupEvent": "pickup",
         "levelEvent": "levelup",
-        "dieEvent": "die"
+        "dieEvent": "die",
+        "goldSpread": 0.4,
+        "gearSpread": 0.25,
+        "popupLift": 42
       }
     },
     {"use":"countdown","with":{"field":["lifespan.ticks"],"destroyAtZero":true}},

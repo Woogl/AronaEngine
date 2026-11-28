@@ -63,7 +63,7 @@ function damageFoe(ctx: Ctx, id: number, dmg: number, from: Vec, knock: number, 
  *  spin 휘둘러 베기(주변 전부), charge 돌진 베기(조준 쪽으로 무적 돌진), flame 불꽃 폭발(사방으로 불덩이), drink 물약 */
 const heroControl = system(
   {
-    speed: num(), reach: num(), radius: num(), body: num(), pick: num(), swingTicks: num(), knock: num(), flash: num(), stunTicks: num(),
+    speed: num(), reach: num(), radius: num(), maxNodes: num(), dmgSpread: num(), body: num(), pick: num(), swingTicks: num(), knock: num(), flash: num(), stunTicks: num(),
     whirlRadius: num(), whirlMult: num(), whirlKnock: num(), whirlCd: num(),
     dashSpeed: num(), dashTicks: num(), dashMult: num(), dashKnock: num(), dashHit: num(), dashCd: num(),
     novaCount: num(), novaSpeed: num(), novaMult: num(), novaCd: num(), heal: num(),
@@ -71,17 +71,21 @@ const heroControl = system(
     struckEvent: emits(), drinkEvent: emits(), whirlEvent: emits(), dashEvent: emits(), novaEvent: emits(), swingEvent: emits(),
   },
   "player 하나를 조작한다 (vel 만 정하고 moveAndCollide 가 옮긴다). body = 발(pos)에서 몸 가운데까지 px, pick = 누른 자리에서 적을 고르는 여유 px. " +
-    "vars: hp·maxHp·atk·wPow·cd1~3·swing·dashT·dashX·dashY·dashN·destX·destY·moving·target·potions. 내는 이벤트: swing·whirl·dash·nova·drink·struck",
+    "vars: hp·maxHp·atk·wPow·cd1~3·cdMax1~3·swing·dashT·dashX·dashY·dashN·destX·destY·moving·target·potions. 내는 이벤트: swing·whirl·dash·nova·drink·struck",
   (ctx, p) => {
     const v = vars(ctx.game);
     const h = heroOf(ctx);
     if (!h) return;
     const { c, row, id } = h;
     for (const k of [V.cd1, V.cd2, V.cd3, V.swing]) if (v[k] > 0) v[k] -= 1;
+    // 쿨다운 막대(HUD)의 최대값은 기술 쿨다운 with 하나에서
+    v[V.cdMax1] = p.whirlCd;
+    v[V.cdMax2] = p.dashCd;
+    v[V.cdMax3] = p.novaCd;
     const me = { x: c.x[row], y: c.y[row] };
     const body = { x: me.x, y: me.y - p.body };
     const hit: Hit = { popup: p.popup, flash: p.flash, stunTicks: p.stunTicks, struck: p.struckEvent };
-    const dmg = () => Math.max(1, Math.floor((v[V.atk] + v[V.wPow]) * ctx.rng.range(0.8, 1.2)));
+    const dmg = () => Math.max(1, Math.floor((v[V.atk] + v[V.wPow]) * ctx.rng.range(1 - p.dmgSpread, 1 + p.dmgSpread)));
     const foes = ctx.rows(C.foe).map(({ t, row: r }) => ({ id: t.ids[r], x: core(t).x[r], y: core(t).y[r], w: core(t).w[r] })).filter((f) => ctx.alive(f.id));
     const near = (r: number) => foes.filter((f) => len(f.x - me.x, f.y - me.y) <= r + f.w / 2);
     const pointer = ctx.pointer;
@@ -177,7 +181,7 @@ const heroControl = system(
     }
     // 길이 없으면(벽에 붙은 적·벽 안을 누름) 곧장 그쪽으로 걷고 벽은 moveAndCollide 가 막는다
     const far = goal && len(goal.x - me.x, goal.y - me.y) >= 1 ? goal : undefined;
-    const path = far && (findPath(ctx.def, me, far, p.radius) ?? [far]);
+    const path = far && (findPath(ctx.def, me, far, p.radius, p.maxNodes) ?? [far]);
     const n = path?.find((q) => len(q.x - me.x, q.y - me.y) >= 1);
     if (!n) {
       v[V.moving] = 0;
@@ -247,11 +251,7 @@ const foeAI = system(
             if (ohp) ohp[o.row] -= col(F.foe.dmg)?.[r] ?? 0;
             if (oag) oag[o.row] = 1;
           }
-          for (const k of [F.foe.xp, F.foe.gold]) {
-            const reward = col(k);
-            if (reward) reward[r] = 0; // 스스로 터지면 보상 없음
-          }
-          hp[r] = 0;
+          ctx.destroy(id); // 스스로 터지면 처치가 아니다 (경험치·전리품·처치 수 없음)
         }
         continue;
       }
@@ -316,7 +316,7 @@ const combat = system(
     hurt: ref("event"), burn: ref("event"), grab: ref("event"), exit: ref("event"),
     struckEvent: emits(), killEvent: emits(), equipEvent: emits(), pickupEvent: emits(), levelEvent: emits(), dieEvent: emits(),
     popup: ref("prefab"), portal: ref("prefab"), opened: ref("prefab"), coin: ref("prefab"), potion: ref("prefab"),
-    burnKnock: num(), flash: num(), stunTicks: num(), scatter: num(), bossDrops: num(), potionMax: num(),
+    burnKnock: num(), goldSpread: num(), gearSpread: num(), popupLift: num(), flash: num(), stunTicks: num(), scatter: num(), bossDrops: num(), potionMax: num(),
     goldChance: num(), potionChance: num(), gearChance: num(), magicChance: num(), rareChance: num(),
     gearBase: num(), gearPerLevel: num(), rarityBonus: num(), sellRate: num(), levelHp: num(), levelAtk: num(), levelXp: num(),
     weaponLabel: str(), armorLabel: str(), ringLabel: str(), goldLabel: str(), levelLabel: str(),
@@ -335,7 +335,7 @@ const combat = system(
       ctx.setField(n, "label.text", text);
       ctx.setField(n, "label.color", color);
     };
-    const heroTop = () => (h ? { x: h.c.x[h.row], y: h.c.y[h.row] - h.c.h[h.row] * 3 } : { x: 0, y: 0 });
+    const heroTop = () => (h ? { x: h.c.x[h.row], y: h.c.y[h.row] - p.popupLift } : { x: 0, y: 0 });
     for (const { a, b } of ctx.events(p.hurt)) {
       if (a === undefined || b === undefined || !h || v[V.dashT] > 0) continue;
       const e = ctx.get(b);
@@ -390,9 +390,9 @@ const combat = system(
         const open = !raycast(ctx.def, at, { x: at.x + cx * k * 2, y: at.y + sy * k * 2 });
         const n = ctx.spawn(name, { pos: open ? { x: at.x + cx * k, y: at.y + sy * k } : at });
         const loot = ctx.get(n)?.components.loot;
-        if (name === p.coin) ctx.setField(n, F.loot.value, Math.max(1, Math.round(gold * ctx.rng.range(0.6, 1.4))));
+        if (name === p.coin) ctx.setField(n, F.loot.value, Math.max(1, Math.round(gold * ctx.rng.range(1 - p.goldSpread, 1 + p.goldSpread))));
         else if (name !== p.potion) {
-          const power = Math.max(1, Math.round((p.gearBase + p.gearPerLevel * v[V.lvl]) * (1 + p.rarityBonus * Number(loot?.rarity ?? 0)) * ctx.rng.range(0.75, 1.25)));
+          const power = Math.max(1, Math.round((p.gearBase + p.gearPerLevel * v[V.lvl]) * (1 + p.rarityBonus * Number(loot?.rarity ?? 0)) * ctx.rng.range(1 - p.gearSpread, 1 + p.gearSpread)));
           ctx.setField(n, F.loot.power, power);
           ctx.setField(n, F.loot.value, Math.round(power * p.sellRate));
         }
