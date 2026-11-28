@@ -20,8 +20,8 @@ const raw = (spawners: Record<string, unknown>[]): GameDef => ({
   vars: {},
   components: { rock: {} },
   prefabs: {
-    rock: { components: { rock: {} }, size: { x: 10, y: 10 } },
-    ...Object.fromEntries(spawners.map((c, i) => [`sp${i}`, { components: { spawner: c }, size: { x: 0, y: 0 } }])),
+    rock: { components: { rock: {} }, collider: { w: 10, h: 10 } },
+    ...Object.fromEntries(spawners.map((c, i) => [`sp${i}`, { components: { spawner: c }, collider: { w: 0, h: 0 } }])),
   },
   initial: spawners.map((_, i) => ({ prefab: `sp${i}`, pos: { x: 0, y: 0 } })),
   systems: [{ use: "spawner" }],
@@ -70,7 +70,7 @@ test("spawner: extends 로 물려받은 prefab 목록도 본다", () => {
 test("spawner: 스포너가 만드는 프리팹에 자식이 있으면 그 씬에 followParent 가 필요하다", () => {
   const d = build([{ prefab: "rock", everyTicks: 3 }]);
   d.prefabs.rock.children = [{ prefab: "rock_tail", offset: { x: 0, y: 4 } }];
-  d.prefabs.rock_tail = { size: { x: 4, y: 4 } };
+  d.prefabs.rock_tail = { collider: { w: 4, h: 4 } };
   assert.match(validateDef(d, systems).join("\n"), /자식이 있는 프리팹\(rock\)이 생기므로 followParent 가 필요/);
 });
 

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "extends": "bullet",
-  "size": {"x":6,"y":6},
+  "collider": {"w":6,"h":6},
   "drawSize": {"x":16,"y":16},
   "sprite": "orb_gold"
 }

@@ -44,18 +44,18 @@
   },
   "sfx": {"scene":"chime","sip":"sip","honey":"drip","ouch":"zap","bloom":"pop","fire":"pfft"},
   "particles": {
-    "pollen": {"count":10,"speed":[30,90],"life":0.5,"size":3,"colors":["#ffe14a","#fff6b8"]},
+    "pollen": {"count":10,"speed":[30,90],"lifespan":0.5,"size":3,"colors":["#ffe14a","#fff6b8"]},
     "golden": {
       "count": 22,
       "speed": [60,160],
-      "life": 0.7,
+      "lifespan": 0.7,
       "size": 4,
       "colors": ["#f0a828","#ffe08a","#fff6b8"],
       "angle": -90,
       "spread": 160
     },
-    "hurtfx": {"count":14,"speed":[80,180],"life":0.4,"size":3,"colors":["#ff5a3c","#ffd0a0"]},
-    "petals": {"count":8,"speed":[20,60],"life":0.6,"size":3,"colors":["#ff7eb6","#ffd3e8"]}
+    "hurtfx": {"count":14,"speed":[80,180],"lifespan":0.4,"size":3,"colors":["#ff5a3c","#ffd0a0"]},
+    "petals": {"count":8,"speed":[20,60],"lifespan":0.6,"size":3,"colors":["#ff7eb6","#ffd3e8"]}
   },
   "fx": {"sip":"pollen","honey":"golden","ouch":"hurtfx","bloom":"petals"},
   "shake": {"ouch":6},

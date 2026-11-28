@@ -17,7 +17,7 @@ const def = (patch: Partial<GameDef> = {}): GameDef => ({
   vars: { score: 7 },
   components: { hero: {} },
   sprites: { a: px("a"), b: px("b") },
-  prefabs: { hero: { components: { hero: {} }, sprite: "a", size: { x: 10, y: 10 }, drawSize: { x: 20, y: 20 }, facing: -1 }, dot: { shape: "circle", size: { x: 6, y: 6 }, color: "#0f0" } },
+  prefabs: { hero: { components: { hero: {} }, sprite: "a", collider: { w: 10, h: 10 }, drawSize: { x: 20, y: 20 }, facing: -1 }, dot: { collider: { shape: "circle", w: 6, h: 6 }, color: "#0f0" } },
   initial: [{ prefab: "hero", pos: { x: 50, y: 40 } }, { prefab: "dot", pos: { x: 10, y: 10 } }],
   systems: [],
   hud: [{ text: "SCORE {score}", x: 90, y: 12, align: "right", size: 10 }],

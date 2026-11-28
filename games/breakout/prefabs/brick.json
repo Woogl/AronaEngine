@@ -1,7 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"brick":{"points":10}},
-  "shape": "rect",
-  "size": {"x":30,"y":15},
+  "collider": {"w":30,"h":15},
   "sprite": "brick_ocean"
 }

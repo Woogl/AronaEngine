@@ -1,7 +1,7 @@
 // game.json 정적 검증기: 이름 참조·컴포넌트·시스템 파라미터 오류를 실행 전에 문자열 목록으로 돌려준다.
 import { parseNotes } from "./music.ts";
 import { sceneDef } from "./world.ts";
-import { extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
+import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import type { RefKind, Ref, Report } from "./params.ts";
@@ -115,6 +115,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       }
     }
     if (p.facing !== undefined) need(p.facing === 1 || p.facing === -1, `prefabs.${name}.facing: 1 또는 -1`);
+    const col = { ...DEFAULT_COLLIDER, ...(extendsChain(def, name).cycle ? p : resolvePrefab(def, name))?.collider };
+    if (col.shape === "circle") need(col.w === col.h, `prefabs.${name}.collider: circle 은 w = h = 지름 (실제 w ${col.w}, h ${col.h})`);
     if (p.extends !== undefined) {
       if (!prefabs.has(p.extends)) need(false, `prefabs.${name}.extends: 없는 프리팹 "${p.extends}"`);
       else {
@@ -177,7 +179,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   }
   if (def.bgm) need(music.has(def.bgm), `bgm: 없는 음악 "${def.bgm}"`);
   for (const [name, p] of Object.entries(def.particles ?? {})) {
-    need(p.count > 0 && p.life > 0, `particles.${name}: count/life 양수 필요`);
+    need(p.count > 0 && p.lifespan > 0, `particles.${name}: count/lifespan 양수 필요`);
     need(p.colors?.length > 0, `particles.${name}.colors: 비어 있음`);
     need(p.speed?.length === 2 && p.speed[0] <= p.speed[1], `particles.${name}.speed: [min, max] 필요`);
   }

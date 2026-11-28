@@ -61,12 +61,12 @@
     {"use":"rules","with":{"ballSpeed":380,"maxSideRatio":0.8,"serveSideRatio":0.4,"serveTicks":45,"serveOffsetY":24}}
   ],
   "particles": {
-    "shards": {"count":14,"speed":[60,200],"life":0.5,"size":3,"colors":["#ff6f61","#ffa62b","#ffe066","#ffffff"]},
-    "spark": {"count":6,"speed":[30,90],"life":0.5,"size":3,"colors":["#bdf5ff","#ffffff"],"angle":-90,"spread":90},
+    "shards": {"count":14,"speed":[60,200],"lifespan":0.5,"size":3,"colors":["#ff6f61","#ffa62b","#ffe066","#ffffff"]},
+    "spark": {"count":6,"speed":[30,90],"lifespan":0.5,"size":3,"colors":["#bdf5ff","#ffffff"],"angle":-90,"spread":90},
     "lost": {
       "count": 30,
       "speed": [40,160],
-      "life": 1,
+      "lifespan": 1,
       "size": 4,
       "colors": ["#bdf5ff","#7fdbff","#ffffff"],
       "angle": -90,

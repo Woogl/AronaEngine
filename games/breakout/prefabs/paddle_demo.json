@@ -1,1 +1,1 @@
-{"$schema":"../../../schema/parts/prefabs.schema.json","shape":"rect","size":{"x":72,"y":14},"sprite":"paddle"}
+{"$schema":"../../../schema/parts/prefabs.schema.json","collider":{"w":72,"h":14},"sprite":"paddle"}

@@ -26,9 +26,9 @@ export function benchDef(n: number): GameDef {
     vars: { hits: 0 },
     components: { player: {}, enemy: {}, bullet: {}, hp: { v: 1000000 } },
     prefabs: {
-      player: { components: { player: {}, hp: {} }, size: { x: 12, y: 12 } },
-      enemy: { components: { enemy: {}, hp: {} }, size: { x: 24, y: 24 } },
-      bullet: { components: { bullet: {} }, shape: "circle", size: { x: 6, y: 6 }, vel: { x: 30, y: 40 } },
+      player: { components: { player: {}, hp: {} }, collider: { w: 12, h: 12 } },
+      enemy: { components: { enemy: {}, hp: {} }, collider: { w: 24, h: 24 } },
+      bullet: { components: { bullet: {} }, collider: { shape: "circle", w: 6, h: 6 }, vel: { x: 30, y: 40 } },
     },
     initial,
     systems: [

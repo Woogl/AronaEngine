@@ -1,7 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"shot":{}},
-  "shape": "rect",
-  "size": {"x":4,"y":14},
+  "collider": {"w":4,"h":14},
   "color": "#9dfcff"
 }

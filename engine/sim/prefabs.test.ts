@@ -19,9 +19,9 @@ const def = (patch: Partial<GameDef> = {}): GameDef => ({
   vars: {},
   components: { body: {}, hp: { v: 3, max: 3 }, gun: {}, ship: {} },
   prefabs: {
-    base: { components: { body: {}, hp: { v: 5, max: 5 } }, size: { x: 10, y: 10 }, color: "#f00" },
+    base: { components: { body: {}, hp: { v: 5, max: 5 } }, collider: { w: 10, h: 10 }, color: "#f00" },
     tank: { extends: "base", components: { hp: { v: 9 } }, color: "#0f0" },
-    gun: { components: { gun: {} }, size: { x: 4, y: 4 } },
+    gun: { components: { gun: {} }, collider: { w: 4, h: 4 } },
     ship: { components: { ship: {} }, facing: 1, vel: { x: 10, y: 0 }, children: [{ prefab: "gun", offset: { x: 8, y: -2 } }] },
   },
   initial: [{ prefab: "ship", pos: { x: 50, y: 50 } }],
@@ -32,7 +32,7 @@ const def = (patch: Partial<GameDef> = {}): GameDef => ({
 test("extends: 적은 값만 덮어쓰고 components 는 필드별로 합친다", () => {
   const p = resolvePrefab(def(), "tank")!;
   assert.equal(p.color, "#0f0");
-  assert.deepEqual(p.size, { x: 10, y: 10 });
+  assert.deepEqual(p.collider, { w: 10, h: 10 });
   assert.deepEqual(p.components, { body: {}, hp: { v: 9, max: 5 } });
   assert.equal(p.extends, undefined);
 });
@@ -95,10 +95,10 @@ test("ctx.spawn 도 자식을 함께 만든다", () => {
   assert.deepEqual(validateDef(d, systems), []);
 });
 
-test("extends: 벡터는 축별로 합친다", () => {
+test("extends: 벡터·collider 는 항목별로 합친다", () => {
   const d = def();
-  d.prefabs.tall = { extends: "base", size: { x: 4 } as { x: number; y: number } };
-  assert.deepEqual(resolvePrefab(d, "tall")?.size, { x: 4, y: 10 });
+  d.prefabs.tall = { extends: "base", collider: { w: 4 } };
+  assert.deepEqual(resolvePrefab(d, "tall")?.collider, { w: 4, h: 10 });
 });
 
 test("children: flip false 면 생성 위치와 followParent 위치가 같다 (첫 프레임에 튀지 않음)", () => {

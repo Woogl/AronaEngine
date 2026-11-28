@@ -20,8 +20,8 @@ const world = (rows: string[], extra: Partial<GameDef> = {}): GameDef => ({
   vars: {},
   components: { hero: {}, plat: {} },
   prefabs: {
-    hero: { components: { hero: {} }, size: { x: 20, y: 28 } },
-    plat: { components: { plat: {} }, size: { x: 64, y: 8 } },
+    hero: { components: { hero: {} }, collider: { w: 20, h: 28 } },
+    plat: { components: { plat: {} }, collider: { w: 64, h: 8 } },
   },
   initial: [],
   tilemap: { tileSize: TS, legend: { "#": { solid: true }, "/": { slope: "up" }, "\\": { slope: "down" } }, rows },
@@ -33,7 +33,7 @@ const hero = (s: State): Entity => {
   assert.ok(e, "hero 가 있다");
   return e;
 };
-const bottom = (e: Entity) => e.pos.y + e.size.y / 2;
+const bottom = (e: Entity) => e.pos.y + e.collider.h / 2;
 const physics: SystemRef[] = [
   { use: "gravity", with: { tag: "hero", g: 1500 } },
   { use: "moveAndCollide", with: { tag: "hero", platforms: "plat" } },
@@ -87,7 +87,7 @@ test("경사: 위에서 떨어지면 표면에 내려앉고, 올라가는 중에
   const last = seen[seen.length - 1];
   assert.equal(last.onGround, true);
   assert.ok(Math.abs(bottom(last) - (3 * TS - 16)) < 0.01, `경사 표면 위 (발 ${bottom(last)})`);
-  const up = world(HILL, { prefabs: { ...world(HILL).prefabs, hero: { components: { hero: {} }, size: { x: 20, y: 28 }, vel: { x: 0, y: -500 } } }, initial: [{ prefab: "hero", pos: { x: 80, y: 3 * TS - 14 } }], systems: physics });
+  const up = world(HILL, { prefabs: { ...world(HILL).prefabs, hero: { components: { hero: {} }, collider: { w: 20, h: 28 }, vel: { x: 0, y: -500 } } }, initial: [{ prefab: "hero", pos: { x: 80, y: 3 * TS - 14 } }], systems: physics });
   const rise = walk(up, 0, 4);
   assert.ok(rise.every((e) => e.vel.y < 0), "올라가는 동안 경사가 붙잡지 않는다");
 });
@@ -103,8 +103,8 @@ const platWorld = (platVel: { x: number; y: number }, heroAt: { x: number; y: nu
     world: { width: 10 * TS, height: 8 * TS, background: "#000" },
     tilemap: undefined,
     prefabs: {
-      hero: { components: { hero: {} }, size: { x: 20, y: 28 }, vel: heroVel },
-      plat: { components: { plat: {} }, size: { x: 64, y: 8 }, vel: platVel },
+      hero: { components: { hero: {} }, collider: { w: 20, h: 28 }, vel: heroVel },
+      plat: { components: { plat: {} }, collider: { w: 64, h: 8 }, vel: platVel },
     },
     initial: [{ prefab: "plat", pos: { x: 100, y: 150 } }, { prefab: "hero", pos: heroAt }],
     systems: [{ use: "move", with: { tag: "plat" } }, ...physics],
@@ -165,7 +165,7 @@ test("발판: 천장 아래로 올라가는 발판은 탄 엔티티를 천장 �
   for (let i = 0; i < 120; i++) {
     s = step(def, builtinSystems, s, []);
     const h = hero(s);
-    assert.ok(h.pos.y - h.size.y / 2 >= 2 * TS - 0.01, `틱 ${i}: 머리가 천장(y ${2 * TS}) 아래 (머리 ${h.pos.y - h.size.y / 2})`);
+    assert.ok(h.pos.y - h.collider.h / 2 >= 2 * TS - 0.01, `틱 ${i}: 머리가 천장(y ${2 * TS}) 아래 (머리 ${h.pos.y - h.collider.h / 2})`);
   }
 });
 
@@ -173,7 +173,7 @@ test("발판: 천장 아래로 올라가는 발판은 탄 엔티티를 천장 �
 const oneWay = (rows: string[], at: { x: number; y: number }, vel = { x: 0, y: 0 }) =>
   world(rows, {
     tilemap: { tileSize: TS, legend: { "#": { solid: true }, "-": { platform: true }, "/": { slope: "up" } }, rows },
-    prefabs: { ...world(rows).prefabs, hero: { components: { hero: {} }, size: { x: 20, y: 28 }, vel } },
+    prefabs: { ...world(rows).prefabs, hero: { components: { hero: {} }, collider: { w: 20, h: 28 }, vel } },
     initial: [{ prefab: "hero", pos: at }],
     systems: physics,
   });
@@ -255,8 +255,8 @@ const hits = (prefabs: GameDef["prefabs"], initial: GameDef["initial"], ticks = 
 
 test("overlap: 빠른 총알이 한 틱에 얇은 적을 건너뛰지 않는다", () => {
   const prefabs = {
-    shot: { components: { shot: {} }, shape: "circle" as const, size: { x: 4, y: 4 }, vel: { x: 1800, y: 0 } }, // 한 틱 30px
-    foe: { components: { foe: {} }, size: { x: 4, y: 40 } },
+    shot: { components: { shot: {} }, collider: { shape: "circle" as const, w: 4, h: 4 }, vel: { x: 1800, y: 0 } }, // 한 틱 30px
+    foe: { components: { foe: {} }, collider: { w: 4, h: 40 } },
   };
   // 총알이 적 바로 앞(왼쪽 20px)에서 출발: 다음 틱 끝에는 적 오른쪽 10px 에 있다
   assert.equal(hits(prefabs, [{ prefab: "shot", pos: { x: 80, y: 100 } }, { prefab: "foe", pos: { x: 100, y: 100 } }], 3), 1, "지나가며 한 번 맞는다");
@@ -266,8 +266,8 @@ test("overlap: 빠른 총알이 한 틱에 얇은 적을 건너뛰지 않는다"
 
 test("overlap: 원과 사각형은 모서리 근처에서 정확히 판정한다", () => {
   const prefabs = {
-    shot: { components: { shot: {} }, shape: "circle" as const, size: { x: 20, y: 20 } }, // 반지름 10
-    foe: { components: { foe: {} }, size: { x: 40, y: 40 } }, // 모서리 (120, 120)
+    shot: { components: { shot: {} }, collider: { shape: "circle" as const, w: 20, h: 20 } }, // 반지름 10
+    foe: { components: { foe: {} }, collider: { w: 40, h: 40 } }, // 모서리 (120, 120)
   };
   const at = (x: number, y: number) => hits(prefabs, [{ prefab: "shot", pos: { x, y } }, { prefab: "foe", pos: { x: 100, y: 100 } }]);
   assert.equal(at(128, 128), 0, "모서리에서 대각선 11.3px: AABB 로는 겹치지만 원은 닿지 않는다");
@@ -276,7 +276,7 @@ test("overlap: 원과 사각형은 모서리 근처에서 정확히 판정한다
   assert.equal(at(131, 100), 0, "변에서 11px: 안 닿는다");
   assert.equal(at(100, 100), 1, "원 중심이 사각형 안");
   // 순서를 바꿔도 같다 (a 가 사각, b 가 원)
-  const swapped = { shot: { components: { shot: {} }, size: { x: 40, y: 40 } }, foe: { components: { foe: {} }, shape: "circle" as const, size: { x: 20, y: 20 } } };
+  const swapped = { shot: { components: { shot: {} }, collider: { w: 40, h: 40 } }, foe: { components: { foe: {} }, collider: { shape: "circle" as const, w: 20, h: 20 } } };
   assert.equal(hits(swapped, [{ prefab: "shot", pos: { x: 100, y: 100 } }, { prefab: "foe", pos: { x: 128, y: 128 } }]), 0);
   assert.equal(hits(swapped, [{ prefab: "shot", pos: { x: 100, y: 100 } }, { prefab: "foe", pos: { x: 127, y: 127 } }]), 1);
 });

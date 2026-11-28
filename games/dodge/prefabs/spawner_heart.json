@@ -1,5 +1,5 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"spawner":{"prefab":"heart","everyTicks":1500}},
-  "size": {"x":0,"y":0}
+  "collider": {"w":0,"h":0}
 }

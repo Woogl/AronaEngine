@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"walker":{}},
-  "size": {"x":20,"y":28},
+  "collider": {"w":20,"h":28},
   "drawSize": {"x":40,"y":40},
   "sprite": "grunt_walk",
   "facing": -1

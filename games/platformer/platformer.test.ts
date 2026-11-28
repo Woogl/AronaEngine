@@ -62,7 +62,7 @@ test("1스테이지 언덕: 오른쪽만 눌러도 경사를 오르내려 언덕
       assert.ok(p, `틱 ${s.tick}: 살아 있다`);
       if (p.pos.x > 11 * 32) return (crossed = true), [];
       if (p.pos.x > 4 * 32 && p.pos.x < 10 * 32) assert.equal(p.onGround, true, `틱 ${s.tick}: 언덕 위에서 땅에 붙어 있다 (x ${p.pos.x})`);
-      top = Math.min(top, p.pos.y + p.size.y / 2);
+      top = Math.min(top, p.pos.y + p.collider.h / 2);
       return ["right"];
     },
   });
@@ -80,7 +80,7 @@ test("1스테이지 발판: 벽돌 끝에서 기다렸다 타면 발판과 함�
       if (onTitle(s)) return ["jump"];
       const p = find(s, "player"), lift = find(s, "lift");
       assert.ok(p && lift, `틱 ${s.tick}: 플레이어와 발판이 있다`);
-      const onLift = p.onGround && Math.abs(p.pos.y + p.size.y / 2 - (lift.pos.y - lift.size.y / 2)) < 0.01;
+      const onLift = p.onGround && Math.abs(p.pos.y + p.collider.h / 2 - (lift.pos.y - lift.collider.h / 2)) < 0.01;
       if (onLift) return rode++, []; // 발판 위: 가만히
       if (p.onGround && p.pos.y < 170 && p.pos.x > 500 && lift.pos.x > 600) return []; // 벽돌 끝: 발판이 올 때까지 기다린다
       if (p.pos.y > 200 && p.pos.x < 335) return ["right"];

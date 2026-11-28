@@ -23,8 +23,8 @@ export const jumper: Policy = (s, def) => {
   if (!p) return [];
   if (p.vel.y < 0 && !p.onGround) return ["right", "jump"]; // 가변 점프: 끝까지 누름
   const ts = def.tilemap!.tileSize;
-  const front = p.pos.x + p.size.x / 2;
-  const feet = p.pos.y + p.size.y / 2;
+  const front = p.pos.x + p.collider.w / 2;
+  const feet = p.pos.y + p.collider.h / 2;
   const ahead = (dx: number) => front + dx;
   const wall = solidAt(def, ahead(ts * 0.5), feet - 4);
   // 구덩이 = 앞쪽 아래로 월드 끝까지 바닥이 없음 (플랫폼 끝은 그냥 걸어서 내려감)

@@ -19,8 +19,8 @@ const raw = (knockback?: number): GameDef => ({
   vars: {},
   components: { hero: {}, rock: {} },
   prefabs: {
-    hero: { components: { hero: {} }, size: { x: 20, y: 20 } },
-    rock: { components: { rock: {} }, size: { x: 10, y: 10 } },
+    hero: { components: { hero: {} }, collider: { w: 20, h: 20 } },
+    rock: { components: { rock: {} }, collider: { w: 10, h: 10 } },
   },
   initial: [
     { prefab: "hero", pos: { x: 100, y: 100 } },

@@ -301,32 +301,39 @@
     },
     {"use":"bossPhase","with":{"tag":"boss","phase2Hp":35,"phase3Hp":15,"guns":"bossgun"}},
     {"use":"countdown","with":{"field":"blink.ticks"}},
-    {"use":"countdown","with":{"field":"life.ticks","destroyAtZero":true}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"despawnOutside","with":{"tag":"bullet","margin":16}},
     {"use":"despawnOutside","with":{"tag":"shot","margin":16,"bounds":"view"}}
   ],
   "particles": {
-    "spark": {"count":5,"speed":[40,140],"life":0.2,"size":2,"colors":["#ffe066","#ffffff"]},
+    "spark": {"count":5,"speed":[40,140],"lifespan":0.2,"size":2,"colors":["#ffe066","#ffffff"]},
     "blast": {
       "count": 26,
       "speed": [60,240],
-      "life": 0.6,
+      "lifespan": 0.6,
       "size": 4,
       "colors": ["#ff3b3b","#f4a259","#ffd23f","#6b6b6b"],
       "gravity": 300
     },
-    "dust": {"count":6,"speed":[30,90],"life":0.3,"size":3,"colors":["#f3c677","#ffe0a3"],"angle":90,"spread":170},
-    "ouch": {"count":18,"speed":[80,220],"life":0.5,"size":3,"colors":["#e4572e","#ffffff"],"gravity":300},
+    "dust": {"count":6,"speed":[30,90],"lifespan":0.3,"size":3,"colors":["#f3c677","#ffe0a3"],"angle":90,"spread":170},
+    "ouch": {"count":18,"speed":[80,220],"lifespan":0.5,"size":3,"colors":["#e4572e","#ffffff"],"gravity":300},
     "glow": {
       "count": 16,
       "speed": [40,140],
-      "life": 0.6,
+      "lifespan": 0.6,
       "size": 3,
       "colors": ["#8ecae6","#ffffff","#3a86ff"],
       "angle": -90,
       "spread": 160
     },
-    "chip": {"count":8,"speed":[40,140],"life":0.35,"size":2,"colors":["#a9b8c6","#fff3c4","#f4a259"],"gravity":300}
+    "chip": {
+      "count": 8,
+      "speed": [40,140],
+      "lifespan": 0.35,
+      "size": 2,
+      "colors": ["#a9b8c6","#fff3c4","#f4a259"],
+      "gravity": 300
+    }
   },
   "fx": {
     "strike": "spark",

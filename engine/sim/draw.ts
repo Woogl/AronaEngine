@@ -162,14 +162,15 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     if (Number(e.components.blink?.ticks ?? 0) > 0 && Math.floor(s.tick / 4) % 2 === 0) continue; // blink 깜빡임 (보이기만, 피격 무적은 hurt 모듈)
     const sp = currentSprite(def, e, s.tick);
     if (sp) {
-      const d = e.drawSize ?? e.size; // 가로 가운데, 발(아래) 맞춤
-      const x = e.pos.x - d.x / 2, y = e.pos.y + e.size.y / 2 - d.y;
+      const d = e.drawSize ?? { x: e.collider.w, y: e.collider.h }; // 가로 가운데, 발(아래) 맞춤
+      const x = e.pos.x - d.x / 2, y = e.pos.y + e.collider.h / 2 - d.y;
       const flip = e.facing !== undefined ? e.facing < 0 : e.vel.x < 0;
       pictureCmds(world, sp, flip ? Math.round(x + d.x) - d.x : Math.round(x), Math.round(y), d.x, d.y, flip);
       continue;
     }
-    if (e.shape === "circle") world.push({ k: "circle", x: e.pos.x, y: e.pos.y, r: e.size.x / 2, color: e.color });
-    else world.push({ k: "rect", x: e.pos.x - e.size.x / 2, y: e.pos.y - e.size.y / 2, w: e.size.x, h: e.size.y, color: e.color });
+    const c = e.collider;
+    if (c.shape === "circle") world.push({ k: "circle", x: e.pos.x, y: e.pos.y, r: c.w / 2, color: e.color });
+    else world.push({ k: "rect", x: e.pos.x - c.w / 2, y: e.pos.y - c.h / 2, w: c.w, h: c.h, color: e.color });
   }
   for (const c of opts.world ?? []) world.push(c); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
   for (const c of world) out.push(shift(c, -cx, -cy));

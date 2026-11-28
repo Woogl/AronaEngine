@@ -60,7 +60,7 @@ export function createInspector(host: InspectorHost) {
     const x = ((e.clientX - r.left) / r.width) * view.width + cam.x;
     const y = ((e.clientY - r.top) / r.height) * view.height + cam.y;
     const hit = entities(host.state())
-      .filter((en) => Math.abs(en.pos.x - x) * 2 <= Math.max(en.size.x, 8) && Math.abs(en.pos.y - y) * 2 <= Math.max(en.size.y, 8))
+      .filter((en) => Math.abs(en.pos.x - x) * 2 <= Math.max(en.collider.w, 8) && Math.abs(en.pos.y - y) * 2 <= Math.max(en.collider.h, 8))
       .pop(); // 위에 그려진(나중에 만든) 것
     selected = hit?.id;
     },

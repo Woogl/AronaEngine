@@ -1,8 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"bullet":{},"life":{"ticks":240}},
-  "shape": "circle",
-  "size": {"x":8,"y":8},
+  "components": {"bullet":{},"lifespan":{"ticks":240}},
+  "collider": {"shape":"circle","w":8,"h":8},
   "drawSize": {"x":16,"y":16},
   "sprite": "orb_big"
 }

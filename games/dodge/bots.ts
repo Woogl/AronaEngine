@@ -21,7 +21,7 @@ export const greedy: Policy = (s, def) => {
       const dy = p.pos.y - r.pos.y;
       if (dy < -30 || dy > 260) return sum;
       const rx = r.pos.x + (r.vel.x * dy) / Math.max(60, r.vel.y); // 도착 시점 x 예측
-      const reach = r.size.x / 2 + p.size.x / 2 + 14;
+      const reach = r.collider.w / 2 + p.collider.w / 2 + 14;
       const dx = Math.abs(rx - x);
       return sum + (dx < reach ? (260 - dy) * (reach - dx) : 0);
     }, 0) + (x < 20 || x > width - 20 ? 1e6 : 0);

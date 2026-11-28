@@ -15,6 +15,13 @@ export interface ComponentDecl {
   prefabFields?: string[];
 }
 
+/** 충돌 모양. 위치(pos)가 가운데. rect: 가로 w·세로 h, circle: w = h = 지름 */
+export interface Collider {
+  shape: "rect" | "circle";
+  w: number;
+  h: number;
+}
+
 export interface Entity {
   id: number;
   prefab: string;
@@ -22,11 +29,10 @@ export interface Entity {
   components: Record<string, Component>;
   pos: Vec;
   vel: Vec; // 초당 픽셀
-  size: Vec; // rect: w/h, circle: x = 지름
-  shape: "rect" | "circle";
+  collider: Collider;
   color: string;
-  sprite?: string; // def.sprites 또는 def.animations 의 이름. 있으면 shape/color 대신 그림을 size 크기로 그린다
-  /** 그림 크기 (없으면 size). 충돌 박스(size)보다 크게 그릴 때. 가로 가운데·아래쪽 맞춤 */
+  sprite?: string; // def.sprites 또는 def.animations 의 이름. 있으면 collider 모양/color 대신 그림을 그린다
+  /** 그림 크기 (없으면 collider w·h). 가로 가운데·아래쪽 맞춤 */
   drawSize?: Vec;
   /** 바라보는 방향 -1|1. 없으면 렌더러가 vel.x 로 좌우 반전을 정한다 (animate·patrol 이 갱신) */
   facing?: number;
@@ -43,11 +49,10 @@ export interface PrefabDef {
   /** 함께 생성되는 자식들. 자식은 빌트인 parent 컴포넌트를 받고 followParent 가 부모를 따라가게 한다 */
   children?: { prefab: string; offset?: Vec; flip?: boolean }[];
   components?: Record<string, Component>;
-  /** 벡터는 축별로: 안 적은 축은 extends 부모 값, 없으면 기본값 (pos·vel 0, size 16) */
+  /** 벡터·collider 는 항목별로: 안 적은 항목은 extends 부모 값, 없으면 기본값 (pos·vel 0, collider rect 16×16) */
   pos?: Partial<Vec>;
   vel?: Partial<Vec>;
-  size?: Partial<Vec>;
-  shape?: "rect" | "circle";
+  collider?: Partial<Collider>;
   color?: string;
   sprite?: string;
   drawSize?: Partial<Vec>;
@@ -154,7 +159,7 @@ export interface AnimDef {
 export interface ParticleDef {
   count: number;
   speed: number[]; // [min, max] px/s
-  life: number; // 초
+  lifespan: number; // 초
   size?: number; // px, 기본 4
   colors: string[];
   gravity?: number; // px/s²
