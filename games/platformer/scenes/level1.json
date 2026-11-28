@@ -1,0 +1,1 @@
+{"$schema":"../../../schema/parts/scenes.schema.json","vars":{"time":90},"onWin":"level2","onLose":"gameover"}

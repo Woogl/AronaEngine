@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":480,"height":320,"background":"#1b1b2f"},
+  "initial": [],
+  "result": "lost",
+  "backdrop": {"sky":["#1b1b2f","#3d2c5e"],"stars":{"count":40,"colors":["#ffffff","#ffd6a5"],"size":2}},
+  "systems": [{"use":"gotoOnAction","with":{"action":"jump","scene":"title","minTicks":45}}],
+  "hud": [
+    {"text":"GAME OVER","x":240,"y":120,"align":"center","size":44,"color":"#ef476f"},
+    {"text":"{coins}","icon":"coin","x":240,"y":170,"align":"center","size":20},
+    {"text":"BEST {best}","x":240,"y":200,"align":"center","size":14,"color":"#cbd5e1"},
+    {"text":"점프 버튼으로 타이틀로","x":240,"y":260,"align":"center","size":14,"color":"#cbd5e1"}
+  ]
+}

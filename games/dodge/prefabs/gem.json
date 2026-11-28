@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"gem":{}},
+  "shape": "circle",
+  "size": {"x":18,"y":18},
+  "drawSize": {"x":24,"y":24},
+  "sprite": "gem_shine",
+  "vel": {"x":0,"y":120}
+}

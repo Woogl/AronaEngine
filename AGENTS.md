@@ -65,7 +65,12 @@ games/<id>/
   <id>.test.ts   필수. gameContract + 게임별 계약
   systems.ts     선택. 게임 전용 시스템
   thumbnail.png  선택. game.json 에 "thumbnail": { "image": "thumbnail.png" } 로 선언했을 때만
+  prefabs/ scenes/ sprites/ components/ animations/ sounds/ music/ particles/
+                 선택. <이름>.json 하나에 항목 하나 (예: prefabs/enemy.json = 프리팹 "enemy"). 첫 줄
+                 "$schema": "../../../schema/parts/prefabs.schema.json" 로 자동완성
+  game.gen.json  생성물 (커밋 안 함). npm run assemble 이 game.json + 항목 폴더를 합친 것. index.ts·main.ts 가 읽는다
 ```
+같은 이름이 game.json 과 항목 파일 양쪽에 있으면 오류. 새 프리팹·씬·스프라이트는 항목 파일로 만든다 (다른 작업과 충돌하지 않게). `npm test`·`sim`·`build`·`dev` 는 먼저 자동으로 조립한다.
 이 밖의 파일·폴더는 거부된다. 폴더 id 는 소문자·숫자·`-` 만.
 
 ## 문서 크기 예산
