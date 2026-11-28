@@ -29,12 +29,7 @@ const world = (rows: string[], extra: Partial<GameDef> = {}): GameDef => ({
   ...extra,
 });
 const systems = { ...builtinSystems, ...mod };
-const run = (def: GameDef, inputs: string[][], s: State = createState(def, 1)) => {
-  for (const i of inputs) s = step(def, systems, s, i);
-  return s;
-};
 const hero = (s: State) => entities(s).find((e) => has(e, "hero"))!;
-const idle = (n: number) => Array(n).fill([]);
 
 test("밟기: 위에서 떨어지면 stomp, 옆에서 닿으면 hurt", () => {
   const sys = [{ use: "stomp", with: { a: "hero", b: "enemy", stompEvent: "stomp", hitEvent: "hurt", bounce: 400 } }];

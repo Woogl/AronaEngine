@@ -107,7 +107,7 @@ const IGNORED_DIRS = ["node_modules", "dist", ".git", "schema", ".github", ".cla
 
 export function checkDeps(): string[] {
   const errs: string[] = [];
-  // 코드는 engine·games·tools 에만 둔다 (다른 최상위 폴더의 코드는 어떤 검사도 받지 않으므로 막는다)
+  // 코드는 engine·modules·games·tools 에만 둔다 (다른 최상위 폴더의 코드는 어떤 검사도 받지 않으므로 막는다)
   for (const top of readdirSync(".").sort()) {
     if (CODE_DIRS.includes(top) || IGNORED_DIRS.includes(top) || !statSync(top).isDirectory()) continue;
     for (const f of files(top)) errs.push(`${f}: 코드는 engine/·modules/·games/·tools/ 에만 둔다 (새 폴더면 tools/deps.ts 규칙부터)`);

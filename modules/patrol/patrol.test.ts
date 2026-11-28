@@ -1,7 +1,6 @@
 // patrol 모듈 테스트: 벽과 낭떠러지에서 돌아선다
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { has } from "../../engine/sim/components.ts";
 import { entities } from "../../engine/sim/ecs.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import type { GameDef, State } from "../../engine/sim/types.ts";
@@ -33,7 +32,6 @@ const run = (def: GameDef, inputs: string[][], s: State = createState(def, 1)) =
   for (const i of inputs) s = step(def, systems, s, i);
   return s;
 };
-const hero = (s: State) => entities(s).find((e) => has(e, "hero"))!;
 const idle = (n: number) => Array(n).fill([]);
 
 test("순찰: 벽과 낭떠러지에서 돌아선다", () => {
