@@ -22,7 +22,7 @@ function walkOps(ops: unknown, path: string, f: (op: LooseOp, path: string) => v
 
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
-  const errs: string[] = [];
+  const errs: string[] = nameErrors(def, systems);
   const need = (cond: unknown, msg: string) => void (!cond && errs.push(msg));
   need(def.id && typeof def.id === "string", "id: 문자열 필요");
   need(def.tickRate > 0, "tickRate: 양수 필요");
@@ -179,6 +179,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
   } else need(!def.startScene, "startScene: scenes 가 없음");
 
+  const badEvents = new Set<string>();
   for (const name of def.scenes ? Object.keys(def.scenes) : [""]) {
     const d = sceneDef(def, name);
     const at = name ? `scenes.${name}: ` : "";
@@ -210,6 +211,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       sys.params.check(s.with ?? {}, `systems[${n}].with`, r);
       for (const e of r.errors) nd(false, `${e} (${s.use})`);
       for (const ref of r.refs) {
+        if ((ref.kind === "emits" || ref.kind === "event") && !NAME_RULES.word.re.test(ref.name) && !badEvents.has(ref.name)) {
+          badEvents.add(ref.name); // 씬·사용처마다 반복하지 않고 이름당 한 번
+          nd(false, `${ref.path}: 이벤트 이름 "${ref.name}" 은 ${NAME_RULES.word.doc}`);
+        }
         if (ref.kind === "emits") events.add(ref.name);
         else if (ref.kind === "event") listens.push(ref);
         else {
@@ -251,5 +256,31 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
     for (const l of d.backdrop?.layers ?? []) nd(sprites.has(l.sprite), `backdrop.layers: 없는 스프라이트 "${l.sprite}"`);
   }
+  return errs;
+}
+
+/** 이름 규칙 (AGENTS.md "이름"). 코드 이름 검사(tools/naming.ts)도 같은 표를 쓴다 */
+export const NAME_RULES = {
+  snake: { re: /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/, doc: "소문자 snake_case (예: rock_big)" },
+  camel: { re: /^[a-z][a-zA-Z0-9]*$/, doc: "camelCase (예: jumpBuf)" },
+  word: { re: /^[a-z]+$/, doc: "소문자 한 단어 (예: pickup)" },
+};
+
+/** 데이터 이름: 정의 항목은 snake_case, 필드·vars·시스템은 camelCase, 액션·이벤트는 소문자 한 단어 */
+function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
+  const errs: string[] = [];
+  const check = (path: string, names: string[], rule: keyof typeof NAME_RULES) => {
+    for (const n of names) if (!NAME_RULES[rule].re.test(n)) errs.push(`${path}.${n}: 이름은 ${NAME_RULES[rule].doc}`);
+  };
+  const keys = (o: object | undefined) => (o && typeof o === "object" ? Object.keys(o) : []);
+  for (const k of ["components", "prefabs", "sprites", "animations", "scenes", "sounds", "music", "particles"] as const) check(k, keys(def[k]), "snake");
+  check("components", keys(BUILTIN_COMPONENTS), "snake");
+  for (const [c, b] of Object.entries(BUILTIN_COMPONENTS)) check(`components.${c}`, keys(b.fields), "camel");
+  for (const [c, fields] of Object.entries(def.components ?? {})) check(`components.${c}`, keys(fields), "camel");
+  check("vars", keys(def.vars), "camel");
+  for (const [s, sc] of Object.entries(def.scenes ?? {})) check(`scenes.${s}.vars`, keys(sc?.vars), "camel");
+  check("systems", keys(systems), "camel");
+  check("actions", keys(def.actions), "word");
+  for (const k of ["sfx", "fx", "shake"] as const) check(k, keys(def[k]), "word");
   return errs;
 }

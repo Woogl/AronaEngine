@@ -27,7 +27,7 @@ test("레벨: 점프 없이 달리기만 하면 목숨 3개를 모두 잃고 게
   assert.equal(r.status, "lost");
   assert.equal(r.final.scene, "gameover");
   assert.equal(r.vars.lives, 0);
-  assert.equal(r.events.filter((e) => e.type === "ghostGone").length, 3, "사망 연출 3번");
+  assert.equal(r.events.filter((e) => e.type === "respawn").length, 3, "사망 연출 3번");
 });
 
 test("레벨: 가만히 있으면 다가오는 슬라임에게 당해 게임 오버", () => {
