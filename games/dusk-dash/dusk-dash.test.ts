@@ -25,6 +25,27 @@ test("코스: 뛰지 않으면 첫 구덩이에 빠져 진다", () => {
   assert.ok(r.events.some((e) => e.type === "fell"));
 });
 
+test("코스: 가시덤불에 닿으면 진다 (첫 구덩이만 넘고 더 뛰지 않는다)", () => {
+  let jumps = 0;
+  const r = runHeadless(def, systems, {
+    seed: 1,
+    maxTicks: MAX,
+    policy: (s, d) => {
+      const a = jumps < 1 ? bots.hopper(s, d) : s.scene === "run" ? [] : ["jump"];
+      if (s.scene === "run" && s.events.some((e) => e.type === "land")) jumps++;
+      return a;
+    },
+  });
+  assert.equal(r.status, "lost");
+  assert.ok(r.events.some((e) => e.type === "spiked"), `이벤트 ${[...new Set(r.events.map((e) => e.type))].join(",")}`);
+});
+
+test("저장: 이전 최고 기록보다 낮으면 유지된다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.hopper, saved: { best: 999 } });
+  assert.equal(r.status, "won");
+  assert.equal(r.vars.best, 999);
+});
+
 test("타이틀: 누르지 않으면 시작하지 않는다", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 300, policy: () => [] });
   assert.equal(r.final.scene, "title");

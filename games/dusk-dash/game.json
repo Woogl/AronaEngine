@@ -7,7 +7,7 @@
   "world": {"width":960,"height":544,"background":"#2b1b4f"},
   "view": {"width":960,"height":540},
   "actions": {"jump":{"keys":[" ","ArrowUp","w","z","Enter"],"pad":["A","B","Start"],"mouse":["left"]}},
-  "vars": {"embers":0,"best":0,"dist":0,"goal":230,"camZoom":1.1},
+  "vars": {"embers":0,"best":0,"dist":0,"goal":229,"camZoom":1.1},
   "save": {"vars":["best"]},
   "startScene": "title",
   "backdrop": {
