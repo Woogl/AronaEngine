@@ -23,14 +23,22 @@ npm run thumbs             # 게임 썸네일 dist/thumbs/<id>.png (봇 플레�
 npm run layout             # games/<id>/ 폴더 구조 검사
 npm run docs:size          # 에이전트 문서 크기 예산 검사
 npm run lint               # any 금지
+npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사만: npm run format:check)
 ```
-한 번에: `npm run check`. 사람이 볼 때는 `npm run dev` (http://localhost:8000, 저장하면 자동 새로고침).
+한 번에: `npm run check` (`npm run schema` 로 생성물을 먼저 만든다). 사람이 볼 때는 `npm run dev` (http://localhost:8000, 저장하면 자동 새로고침).
 브라우저 스모크는 가짜 게임패드·마우스 입력과 시작 화면 통과까지 확인한다. 처음 한 번 `npx playwright install chromium` 이 필요하다. PR 마다 GitHub Actions CI 가 같은 검사를 돌리고 스크린샷을 아티팩트로 올린다. 스크린샷은 직접 열어 화면을 눈으로 확인한다.
 
 ## PR 과 머지
-- PR 은 작게, 한 단계에 하나. CI(`check` 잡)가 통과해야 머지할 수 있다 (main 브랜치 보호).
+- PR 은 작게, 한 단계에 하나. CI(`check` 잡)가 통과하고 브랜치가 main 최신을 포함해야 머지할 수 있다 (main 브랜치 보호).
+- 머지 직전에 main 위로 다시 올린다: `git fetch origin && git rebase origin/main` → `npm run check` → `git push --force-with-lease` (자기 작업 브랜치에만).
 - 머지를 요청하기 전에 **작성자와 분리된 리뷰어**(새 서브에이전트, `/code-review` 등 작성자의 추론을 이어받지 않는 리뷰)가 diff 를 리뷰한다. 실제 문제는 고치고, 머지 요청에 리뷰 결과(찾은 것·고친 것·남긴 것)를 요약한다.
 - 머지는 사람이 승인한 뒤에만 한다.
+
+## 동시 작업 (여러 AI·사람이 한 저장소에서)
+- **작업 하나 = 이슈 하나 = 브랜치 하나 = worktree 하나.** 다른 작업이 쓰는 폴더에서 브랜치를 바꾸거나 커밋하지 않는다. 최신 main 에서 새 폴더를 만든다: `git fetch origin && git worktree add ../RuonEngine-<짧은이름> -b <브랜치> origin/main` → 그 폴더에서 `npm ci`. 머지되면 `git worktree remove ../RuonEngine-<짧은이름>`.
+- **선점(claim):** 시작 전에 `gh issue list --label in-progress` 로 진행 중인 작업을 본다. 건드릴 영역이 겹치는 이슈가 열려 있으면 시작하지 말고 그 이슈에 댓글로 조율한다. 겹치지 않으면 이슈를 만든다: `gh issue create --label in-progress --title "[영역] 할 일" --body "브랜치: …, 건드릴 파일: …"`. 영역: `engine`(src/engine 코어·types·schema), `systems`(src/engine/systems.ts), `render`(렌더·소리·입력·브라우저), `tools`, `ci`, `docs`(AGENTS·README·ROADMAP), `game:<id>`. PR 본문에 `Closes #<번호>` 를 넣어 머지 때 선점이 풀리게 한다. 그만두면 `in-progress` 라벨을 떼고 이유를 댓글로 남긴다.
+- **충돌 줄이기:** 공용 파일(`types.ts`·`schema.ts`·`systems.ts`·AGENTS.md)은 작게 따로 고친다. 생성물(`schema/`, `dist/`)은 커밋하지 않으니 충돌하지 않는다 (`npm ci`/`npm run schema` 가 만든다). JSON 충돌은 내용만 맞추고 `npm run format` 을 다시 돌린다.
+- **JSON 정규 포맷:** 키 순서는 쓴 그대로, 한 줄(공백 없는 JSON)이 120자 안이면 한 줄 아니면 원소마다 한 줄, 스프라이트 `pixels`·타일맵 `rows` 는 항상 한 행씩. 손으로 맞추지 말고 `npm run format`. CI 가 `format:check` 로 막는다.
 
 ## 게임 폴더 구조 (고정, `npm run layout` 이 CI 에서 검사)
 ```
@@ -58,7 +66,7 @@ games/<id>/
 ## game.json 2D 기능 요약
 - 컴포넌트: `components: { "health": { "hp": 3 }, "player": {} }` 로 선언 (값 = 기본값, 그 타입이 필드 타입, `{}` 는 태그). 프리팹은 `"components": { "player": {}, "health": { "hp": 5 } }` 처럼 붙이고 일부 필드만 덮어쓴다. 시스템의 `tag`·`a`·`b` 파라미터는 컴포넌트 이름, 필드는 `"health.hp"` 처럼 쓴다 (`countdown.field`, `skipIf`, Op `setField`). 선언 안 된 컴포넌트·필드, 타입이 틀린 값은 검증기가 거부한다. 빌트인 컴포넌트(선언 불필요)는 `schema/systems.md` 참고. 엔티티 고정 필드: `pos vel size shape color sprite drawSize facing onGround animStart`. 엔티티 고정 필드는 저장소에서 코어 열 `x y vx vy w h shape color sprite dw dh facing onGround animStart prefab` 이다.
 - 프리팹 상속·자식: `"tank": { "extends": "enemy", "components": { "hp": { "v": 9 } } }` 처럼 이어받아 일부만 덮어쓴다 (components 는 필드별로 합침). `"children": [{ "prefab": "gun", "offset": { "x": 8, "y": 0 } }]` 은 부모와 함께 생성되어 빌트인 `parent` 컴포넌트를 받고, `followParent` 시스템(이동·충돌 뒤)이 부모 위치·facing 을 따라가게 하며 부모가 사라지면 함께 지운다.
-- 스키마: 필드 한눈에 보기는 `schema/game.schema.md`(자동 생성 요약). 각 game.json 첫 줄 `"$schema"` 로 에디터 자동완성. 타입(`types.ts`)을 바꾸면 `src/engine/schema.ts` 도 고치고 `npm run schema`.
+- 스키마: 필드 한눈에 보기는 `schema/game.schema.md`(자동 생성 요약). 각 game.json 첫 줄 `"$schema"` 로 에디터 자동완성 (`schema/` 는 생성물, 커밋 안 함). 타입(`types.ts`)을 바꾸면 `src/engine/schema.ts` 도 고치고 `npm run schema`.
 - 입력: `actions` 하나로 키보드와 모바일 터치 패드가 함께 만들어진다 (left/right/up/down 은 방향 패드, 나머지는 버튼). `?touch=1` 로 데스크톱에서도 강제 표시.
 - `sprites`: 문자 픽셀아트. `pixels` 의 각 문자는 `palette` 색, `.` 은 투명. 프리팹/타일의 `sprite` 로 참조하며 엔티티 `size` 로 확대된다. 왼쪽으로 움직이면 자동 좌우 반전.
 - `tilemap`: `rows` 문자열 그리드 + `legend`. 타일 속성 `solid`, `hazard`, `sprite`/`color`. `prefab` 이 있는 문자는 시작 시 그 칸에 엔티티를 스폰하는 마커(코인, 플레이어 시작점 등). 타일맵 크기 = world 크기.
@@ -90,7 +98,7 @@ main 에 머지되면 `.github/workflows/pages.yml` 이 모든 게임을 GitHub 
 브라우저와 헤드리스는 같은 입력이면 같은 해시를 낸다 (검증됨).
 
 ## 빌트인 시스템 카탈로그
-`schema/systems.md` (자동 생성). 시스템 파라미터·Op 이 전부 여기 있다.
+`schema/systems.md` (자동 생성, 커밋 안 함. 없으면 `npm run schema`). 시스템 파라미터·Op 이 전부 여기 있다.
 
 ## ECS 저장소 (정통 ECS)
 - 같은 컴포넌트 조합의 엔티티는 같은 테이블(아키타입)에, 필드마다 배열 하나(SoA). 코드는 `src/engine/ecs.ts`.
