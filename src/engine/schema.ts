@@ -84,6 +84,8 @@ export const gameSchema: S = {
       sprites: map(obj({ pixels: arr(str), palette: map(str) }, ["pixels", "palette"])),
       prefabs: map(
         obj({
+          extends: { ...str, description: "이어받을 프리팹. 적은 값만 덮어쓰고 components 는 필드별로 합침" },
+          children: { ...arr(obj({ prefab: str, offset: vec, flip: { ...bool, description: "부모 facing 이 -1 이면 오프셋 반전 (기본 true)" } }, ["prefab"])), description: "함께 생성되는 자식 (parent 컴포넌트 + followParent 로 따라감)" },
           components: { ...map(map(scalarS)), description: "컴포넌트 이름 → 필드 값 (선언된 기본값을 덮어씀). {} 는 태그" },
           pos: vec,
           vel: vec,

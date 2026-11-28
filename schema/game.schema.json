@@ -185,6 +185,42 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
+          "extends": {
+            "type": "string",
+            "description": "이어받을 프리팹. 적은 값만 덮어쓰고 components 는 필드별로 합침"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "prefab": {
+                  "type": "string"
+                },
+                "offset": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "flip": {
+                  "type": "boolean",
+                  "description": "부모 facing 이 -1 이면 오프셋 반전 (기본 true)"
+                }
+              },
+              "required": [
+                "prefab"
+              ],
+              "additionalProperties": false
+            },
+            "description": "함께 생성되는 자식 (parent 컴포넌트 + followParent 로 따라감)"
+          },
           "components": {
             "type": "object",
             "additionalProperties": {
@@ -1509,6 +1545,36 @@
                   ],
                   "additionalProperties": false,
                   "description": "{a:component, b:component, stompEvent:event, hitEvent:event, bounce, skipIf?:numberField} a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf: a 의 컴포넌트.필드 > 0 이면 hitEvent 없음 (무적)"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "followParent"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "orphan": {
+                      "enum": [
+                        "destroy",
+                        "keep"
+                      ]
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false,
+                  "description": "{orphan?:\"destroy\"|\"keep\"=\"destroy\"} parent 컴포넌트(id, ox, oy, flip)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감. flip 이면 부모 facing 이 -1 일 때 ox 를 뒤집고 facing 도 따라감. 부모가 사라지면 orphan=destroy 면 함께 삭제. 이동·충돌 시스템 뒤에 둔다. 부모 번호가 자식보다 크면(실행 중에 parent.id 를 바꾼 경우) 한 틱 늦게 따라감"
                 }
               }
             }
@@ -2970,6 +3036,36 @@
                         ],
                         "additionalProperties": false,
                         "description": "{a:component, b:component, stompEvent:event, hitEvent:event, bounce, skipIf?:numberField} a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf: a 의 컴포넌트.필드 > 0 이면 hitEvent 없음 (무적)"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "followParent"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "orphan": {
+                            "enum": [
+                              "destroy",
+                              "keep"
+                            ]
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false,
+                        "description": "{orphan?:\"destroy\"|\"keep\"=\"destroy\"} parent 컴포넌트(id, ox, oy, flip)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감. flip 이면 부모 facing 이 -1 일 때 ox 를 뒤집고 facing 도 따라감. 부모가 사라지면 orphan=destroy 면 함께 삭제. 이동·충돌 시스템 뒤에 둔다. 부모 번호가 자식보다 크면(실행 중에 parent.id 를 바꾼 경우) 한 틱 늦게 따라감"
                       }
                     }
                   }

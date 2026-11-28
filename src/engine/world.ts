@@ -1,6 +1,7 @@
 import { componentFields, makeComponent, splitField } from "./components.ts";
 import { compact, core, fieldCol, insertRow, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
 import { withDefaults } from "./params.ts";
+import { MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
 import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vec } from "./types.ts";
@@ -50,15 +51,34 @@ function enterScene(def: GameDef, state: State, scene: string) {
   state.ecs = { tables: [] };
   for (const k of Object.keys(state.vars)) if (k.startsWith("__")) delete state.vars[k]; // 시스템 내부 타이머 초기화
   Object.assign(state.vars, def.scenes?.[scene]?.vars);
-  for (const init of [...d.initial, ...tileSpawns(d)]) {
-    const r = prefabRow(d, init.prefab, { pos: init.pos });
-    pushRow(tableFor(state.ecs, d, Object.keys(r.components)), d, state.nextId++, r);
+  for (const init of [...d.initial, ...tileSpawns(d)])
+    spawnTree(d, prefabRow(d, init.prefab, { pos: init.pos }), (r) => {
+      const id = state.nextId++;
+      pushRow(tableFor(state.ecs, d, Object.keys(r.components)), d, id, r);
+      return id;
+    });
+}
+
+/** 행과 그 자식들(프리팹 children, 재귀)을 add 로 넣는다. 부모가 먼저라 부모 번호가 더 작다.
+ *  자식의 첫 위치·facing 은 followParent 와 같은 규칙으로 정한다 (첫 프레임에 튀지 않게) */
+function spawnTree(def: GameDef, init: RowInit, add: (r: RowInit) => number, depth = 0): number {
+  const id = add(init);
+  if (depth >= MAX_CHILD_DEPTH) return id; // validateDef 가 순환·과도한 깊이를 먼저 막는다
+  for (const ch of resolvePrefab(def, init.prefab)?.children ?? []) {
+    const ox = ch.offset?.x ?? 0, oy = ch.offset?.y ?? 0;
+    const flip = ch.flip ?? true;
+    const pf = init.core.facing;
+    const c = prefabRow(def, ch.prefab, { pos: { x: init.core.x + ox * (flip ? (pf ?? 1) : 1), y: init.core.y + oy } });
+    if (flip && pf !== null) c.core.facing = pf;
+    c.components.parent = { ...makeComponent(def, "parent"), id, ox, oy, flip };
+    spawnTree(def, c, add, depth + 1);
   }
+  return id;
 }
 
 /** 프리팹 → 행 초기값 */
 function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowInit {
-  const p = def.prefabs[prefab];
+  const p = resolvePrefab(def, prefab);
   if (!p) throw new Error(`Unknown prefab "${prefab}"`);
   const pos = { x: 0, y: 0, ...p.pos, ...o.pos };
   const vel = { x: 0, y: 0, ...p.vel, ...o.vel };
@@ -188,11 +208,12 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     pointer: baseDef.pointer ? pointer : undefined,
     rng: createRng(state),
     dt: 1 / def.tickRate,
-    spawn: (prefab, o) => {
-      const id = state.nextId++;
-      pending.set(id, prefabRow(def, prefab, o));
-      return id;
-    },
+    spawn: (prefab, o) =>
+      spawnTree(def, prefabRow(def, prefab, o), (r) => {
+        const id = state.nextId++;
+        pending.set(id, r);
+        return id;
+      }),
     destroy: (id) => {
       if (alive(id)) dead.add(id);
     },

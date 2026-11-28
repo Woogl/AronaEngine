@@ -332,13 +332,7 @@
       "drawSize": {"x":32,"y":32},
       "sprite": "rock_spin"
     },
-    "rock_big": {
-      "components": {"hazard": {}},
-      "shape": "circle",
-      "size": {"x":40,"y":40},
-      "drawSize": {"x":48,"y":48},
-      "sprite": "rock_spin"
-    }
+    "rock_big": {"extends": "rock", "size": {"x":40,"y":40}, "drawSize": {"x":48,"y":48}}
   },
   "initial": [{"prefab":"player","pos":{"x":240,"y":560}}],
   "systems": [
