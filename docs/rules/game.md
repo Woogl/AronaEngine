@@ -15,7 +15,7 @@ games/<id>/
   prefabs/ scenes/ sprites/ components/ animations/ sounds/ music/ particles/ dialogues/
                  선택. <이름>.json 하나에 항목 하나 (예: prefabs/enemy.json = 프리팹 "enemy"). 첫 줄
                  "$schema": "../../../schema/parts/prefabs.schema.json" 로 자동완성
-  images/        선택. 가져온 PNG <이름>.png (sprites 에 {"image": "<이름>", "frame": [x,y,w,h]}, game-2d.md).
+  images/        선택. 가져온 PNG <이름>.png (sprites 에 {"image": "<이름>", "frame": [x,y,w,h]}, game-art.md).
                  옆에 Aseprite 가 내보낸 <이름>.json 을 두면 스프라이트 <이름>_<프레임 번호>·애니메이션 <이름>_<태그> 가 생긴다
   maps/          선택. Tiled 가 내보낸 JSON 맵 <이름>.json (tilemap 에 {"tiled": "<이름>"}, game-2d.md)
   game.gen.json  생성물 (커밋 안 함). npm run assemble 이 game.json + 항목 폴더를 합친 것. index.ts·main.ts 가 읽는다
@@ -38,4 +38,4 @@ games/<id>/
 - **기능 모듈 켜기:** `schema/systems.md` "기능 모듈" 절의 모듈(조작·순찰·밟기·스폰 등)은 게임 `systems.ts` 에서 import 해 켠다 (`import * as patrol from "../../modules/patrol/index.ts"` → `{ ...builtinSystems, ...patrol.systems, ... }`). 켠 뒤 game.json `systems` 에 `{ "use": "patrol", ... }`.
 - **게임 전용 시스템:** `games/<id>/systems.ts` 에 `system(shape, 설명, run)` → `export const systems = { ...builtinSystems, 이름 }` → game.json `systems` 의 맞는 순서에 `{ "use", "with" }` → 게임 계약 테스트. 시스템 작성 규칙은 [code.md](code.md).
 
-game.json 의 2D 기능(컴포넌트·프리팹·입력·타일맵·카메라·물리·연출)을 쓰는 법은 [game-2d.md](game-2d.md), 씬·씬 겹치기는 [game-flow.md](game-flow.md).
+game.json 의 2D 기능(컴포넌트·프리팹·입력·타일맵·카메라·물리)은 [game-2d.md](game-2d.md), 그림·연출은 [game-art.md](game-art.md), 씬·씬 겹치기는 [game-flow.md](game-flow.md).

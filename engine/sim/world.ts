@@ -305,10 +305,12 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     for (const t of store.tables) for (const k in t.cols) if (t.cols[k].length !== t.ids.length) throw new Error(`시스템 ${ref.use} 가 테이블 ${t.key} 의 열 ${k} 길이를 직접 바꿨다 (생성·삭제는 ctx.spawn·destroy 로)`);
     if (state.status !== "playing" || next) break;
   }
-  // 상태 머신: 이번 틱을 그 상태로 지냈다 (바꾼 틱이 끝나면 1)
+  // 상태 머신·트윈 시계: 이번 틱을 지냈다 (바꾼 틱이 끝나면 1)
   for (const t of store.tables) {
-    const ticks = numCol(t, "fsm.ticks");
-    if (ticks) for (let r = 0; r < ticks.length; r++) ticks[r] += 1;
+    for (const field of ["fsm.ticks", "tween.ticks"]) {
+      const ticks = numCol(t, field);
+      if (ticks) for (let r = 0; r < ticks.length; r++) ticks[r] += 1;
+    }
   }
   store.tables = store.tables.filter((t) => t.ids.length > 0); // 빈 아키타입은 버린다 (해시·덤프를 작게)
   followCamera(def, state, state.sceneTick === 0); // 화면이 이번 틱 결과를 따라간다 (다음 틱의 화면 밖 판정·포인터가 이 값을 쓴다). 씬 첫 틱은 바로 맞춘다 (시스템이 그 틱에 옮긴 시작 위치에)
