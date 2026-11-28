@@ -67,7 +67,8 @@ const hash01 = (n: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
-function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, t: number, w: number, h: number) {
+/** cam: 배율 1 이었다면의 카메라 좌상단 (같은 곳을 가운데에 둔). 레이어는 화면 가운데를 기준으로 1 + (zoom − 1) × parallax 배 (먼 레이어일수록 덜 커진다) */
+function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, zoom: number, t: number, w: number, h: number) {
   const sky = bd.sky ?? [def.world.background];
   out.push(sky.length > 1 ? { k: "vgradient", x: 0, y: 0, w, h, colors: sky } : { k: "rect", x: 0, y: 0, w, h, color: sky[0] });
   if (bd.stars) {
@@ -83,13 +84,14 @@ function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, t: nu
   for (const l of bd.layers ?? []) {
     const sp = def.sprites?.[l.sprite];
     if (!sp) continue;
-    const scale = l.scale ?? 1;
+    const par = l.parallax ?? 0.5, ze = 1 + (zoom - 1) * par;
+    const scale = (l.scale ?? 1) * ze;
     const sz = spriteSize(sp);
     const sw = sz.x * scale, sh = sz.y * scale;
-    const period = sw + (l.gap ?? 0);
-    const off = cam.x * (l.parallax ?? 0.5) - t * (l.drift ?? 0) - (l.x ?? 0);
+    const period = sw + (l.gap ?? 0) * ze;
+    const off = (cam.x * par - t * (l.drift ?? 0) - (l.x ?? 0) + w / 2) * ze - w / 2;
     const start = -(((off % period) + period) % period);
-    const y = Math.round(l.y - cam.y * (l.parallax ?? 0.5));
+    const y = Math.round((l.y - cam.y * par - h / 2) * ze + h / 2);
     for (let x = start; x < w; x += period) pictureCmds(out, sp, Math.round(x), y, sw, sh);
     if (l.fillBelow) out.push({ k: "rect", x: 0, y: y + sh, w, h: h - y - sh, color: l.fillBelow });
   }
@@ -134,29 +136,34 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
   const { width, height } = viewSize(baseDef);
   const def = sceneDef(baseDef, s.scene);
   const t = s.tick / def.tickRate;
-  const cam = s.camera;
-  const cx = Math.round(cam.x + (opts.shake?.x ?? 0)), cy = Math.round(cam.y + (opts.shake?.y ?? 0));
+  const cam = s.camera, zoom = cam.zoom;
+  // 화면 px = (월드 − 카메라) × zoom. 흔들림은 화면 px 이다. 배율 1 이면 카메라를 정수로 맞춰 픽셀아트가 번지지 않는다
+  const sx = opts.shake?.x ?? 0, sy = opts.shake?.y ?? 0;
+  const cx = zoom === 1 ? Math.round(cam.x + sx) : cam.x + sx / zoom, cy = zoom === 1 ? Math.round(cam.y + sy) : cam.y + sy / zoom;
   const out: DrawCmd[] = [];
-  if (def.backdrop) backdrop(out, def, def.backdrop, { x: cx, y: cy }, t, width, height);
+  if (def.backdrop) backdrop(out, def, def.backdrop, { x: cx + (width / zoom - width) / 2, y: cy + (height / zoom - height) / 2 }, zoom, t, width, height);
   else out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: def.world.background });
 
-  // 월드 층: 카메라를 뺀 화면 좌표로 바로 넣는다 (명령을 다시 복사하지 않는다)
+  // 월드 층: 화면 좌표로 바로 넣는다 (명령을 다시 복사하지 않는다)
   const tm = def.tilemap;
   if (tm) {
     const ts = tm.tileSize;
-    const x0 = Math.floor(cx / ts), x1 = Math.ceil((cx + width) / ts);
-    const y0 = Math.floor(cy / ts), y1 = Math.ceil((cy + height) / ts);
+    const x0 = Math.floor(cx / ts), x1 = Math.ceil((cx + width / zoom) / ts);
+    const y0 = Math.floor(cy / ts), y1 = Math.ceil((cy + height / zoom) / ts);
     for (let ty = y0; ty < y1; ty++)
       for (let tx = x0; tx < x1; tx++) {
         const tile = tm.legend[tm.rows[ty]?.[tx] ?? " "];
         if (!tile || tile.prefab) continue;
         const sp = tile.sprite && def.sprites?.[tile.sprite];
-        if (sp) pictureCmds(out, sp, tx * ts - cx, ty * ts - cy, ts, ts);
-        else if (tile.color) out.push({ k: "rect", x: tx * ts - cx, y: ty * ts - cy, w: ts, h: ts, color: tile.color });
+        // 칸의 두 끝을 따로 반올림한다: 배율이 정수가 아니어도 이웃 칸과 틈·겹침이 없다
+        const x = Math.round((tx * ts - cx) * zoom), y = Math.round((ty * ts - cy) * zoom);
+        const w = Math.round(((tx + 1) * ts - cx) * zoom) - x, h = Math.round(((ty + 1) * ts - cy) * zoom) - y;
+        if (sp) pictureCmds(out, sp, x, y, w, h);
+        else if (tile.color) out.push({ k: "rect", x, y, w, h, color: tile.color });
       }
   }
-  entityCmds(out, def, s, cx, cy, width, height);
-  for (const c of opts.world ?? []) out.push(shift(c, -cx, -cy)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
+  entityCmds(out, def, s, cx, cy, zoom, width, height);
+  for (const c of opts.world ?? []) out.push(toScreen(c, cx, cy, zoom)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
 
   // 화면 층: HUD, 결과 문구
   const measure = opts.measure ?? roughMeasure;
@@ -170,7 +177,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
 }
 
 /** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다 */
-function entityCmds(out: DrawCmd[], def: GameDef, s: State, cx: number, cy: number, width: number, height: number) {
+function entityCmds(out: DrawCmd[], def: GameDef, s: State, cx: number, cy: number, zoom: number, width: number, height: number) {
   const look = new Map<string, { z: number; scale: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
   const lookOf = (prefab: string) => {
     let v = look.get(prefab);
@@ -200,8 +207,9 @@ function entityCmds(out: DrawCmd[], def: GameDef, s: State, cx: number, cy: numb
     const sp = currentSprite(def, c.sprite[r], c.animStart[r], s.tick);
     if (sp) {
       const n = spriteSize(sp), k = lookOf(c.prefab[r]).scale;
-      const dw = Math.round(n.x * k), dh = Math.round(n.y * k); // 원래 크기 × spriteScale. collider 의 가로 가운데, 발(아래) 맞춤
-      const x = c.x[r] - dw / 2 - cx, y = Math.round(c.y[r] + c.h[r] / 2 - dh - cy);
+      const wd = Math.round(n.x * k), hd = Math.round(n.y * k); // 원래 크기 × spriteScale (월드 px). collider 의 가로 가운데, 발(아래) 맞춤
+      const dw = wd * zoom, dh = hd * zoom;
+      const x = (c.x[r] - wd / 2 - cx) * zoom, y = Math.round((c.y[r] + c.h[r] / 2 - hd - cy) * zoom);
       const m = "shapes" in sp ? Math.max(dw, dh) / 2 : 1; // 벡터 그림은 선 굵기만큼 상자 밖으로 나간다: 넉넉히 남긴다
       if (x + dw < -m || x > width + m || y + dh < -m || y > height + m) continue;
       const facing = c.facing[r];
@@ -210,13 +218,26 @@ function entityCmds(out: DrawCmd[], def: GameDef, s: State, cx: number, cy: numb
       continue;
     }
     const circle = c.shape[r] === "circle";
-    const hw = c.w[r] / 2, hh = circle ? hw : c.h[r] / 2, x = c.x[r] - cx, y = c.y[r] - cy; // 원은 반지름 w/2 로 그린다
+    const hw = (c.w[r] / 2) * zoom, hh = circle ? hw : (c.h[r] / 2) * zoom, x = (c.x[r] - cx) * zoom, y = (c.y[r] - cy) * zoom; // 원은 반지름 w/2 로 그린다
     if (x + hw < 0 || x - hw > width || y + hh < 0 || y - hh > height) continue;
     if (circle) out.push({ k: "circle", x, y, r: hw, color: c.color[r] });
-    else out.push({ k: "rect", x: x - hw, y: y - hh, w: c.w[r], h: c.h[r], color: c.color[r] });
+    else out.push({ k: "rect", x: x - hw, y: y - hh, w: hw * 2, h: hh * 2, color: c.color[r] });
   }
 }
 
-function shift(c: DrawCmd, dx: number, dy: number): DrawCmd {
-  return c.k === "line" ? { ...c, x: c.x + dx, y: c.y + dy, x2: c.x2 + dx, y2: c.y2 + dy } : { ...c, x: c.x + dx, y: c.y + dy };
+/** 월드 좌표 명령(파티클·인스펙터)을 화면 좌표로: (월드 − 카메라) × zoom, 크기도 zoom 배 */
+function toScreen(c: DrawCmd, cx: number, cy: number, zoom: number): DrawCmd {
+  const x = (c.x - cx) * zoom, y = (c.y - cy) * zoom;
+  switch (c.k) {
+    case "line":
+      return { ...c, x, y, x2: (c.x2 - cx) * zoom, y2: (c.y2 - cy) * zoom, width: c.width * zoom };
+    case "circle":
+      return { ...c, x, y, r: c.r * zoom, ...(c.ring ? { ring: c.ring * zoom } : {}) };
+    case "ripple":
+      return { ...c, x, y, r: c.r * zoom };
+    case "text":
+      return { ...c, x, y, size: c.size * zoom };
+    default:
+      return { ...c, x, y, w: c.w * zoom, h: c.h * zoom };
+  }
 }

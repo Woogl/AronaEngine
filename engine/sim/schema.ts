@@ -16,7 +16,7 @@ const arr = (items: S): S => ({ type: "array", items });
 
 const wave = { enum: ["sine", "square", "triangle", "sawtooth"] };
 const world = obj({ width: num, height: num, background: str }, ["width", "height", "background"]);
-const camera = obj({ follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름" }, lookahead: { ...num, description: "바라보는 쪽으로 앞을 보여줄 px" } }, ["follow"]);
+const camera = obj({ follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름" }, lookahead: { ...num, description: "바라보는 쪽으로 앞을 보여줄 px" }, zoom: { ...str, description: "배율을 담은 vars 이름 (2 = 두 배로 크게, 바뀌면 부드럽게 따라감)" } }, ["follow"]);
 const backdrop = obj({
   sky: { ...arr(str), description: "위→아래 그라데이션 색" },
   layers: arr(

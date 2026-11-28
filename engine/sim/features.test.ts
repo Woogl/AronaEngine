@@ -431,7 +431,7 @@ test("카메라: State 에 있고, 씬에 들어가면 대상에 바로 맞추�
   const d = wide(500, 100);
   d.systems = [{ use: "move", with: { tag: "cam" } }];
   let s = createState(d, 1);
-  assert.deepEqual(s.camera, { x: 400, y: 0 }, "시작하면 바로 맞춘다");
+  assert.deepEqual(s.camera, { x: 400, y: 0, zoom: 1 }, "시작하면 바로 맞춘다");
   const r = 10 / d.tickRate, k = r / (1 + r);
   let expect = 400;
   for (let i = 1; i <= 5; i++) {
@@ -451,6 +451,36 @@ test("포인터: @x,y 는 화면 좌표이고 sim 이 이번 틱 시작의 state
   assert.deepEqual(entities(s).find((e) => "hero" in e.components)?.pos, { x: 430, y: 10 });
 });
 
+test("카메라 줌: camera.zoom 변수 값으로 부드럽게 다가가고, 보이는 크기(view / zoom)에 맞춰 자리·화면 밖 판정·포인터가 함께 바뀐다", () => {
+  const d = wide(500);
+  d.vars = { ...d.vars, camZoom: 2 };
+  d.camera = { follow: "cam", zoom: "camZoom" };
+  d.components = { ...d.components, rock: {} };
+  d.prefabs.rock = { components: { rock: {} }, collider: { w: 2, h: 2 } };
+  d.initial.push(...[440, 460, 540, 560].map((x) => ({ prefab: "rock", pos: { x, y: 50 } })));
+  d.systems = [
+    { use: "despawnOutside", with: { tag: "rock", margin: 0, bounds: "view" } },
+    { use: "toPointer", with: { tag: "hero" } },
+    { use: "zoomOut", with: {} },
+  ];
+  const sys = { ...systems, zoomOut: system({}, "테스트: 3틱째에 배율 변수를 1 로", (ctx) => void (ctx.game.tick === 2 && (ctx.game.vars.camZoom = 1))) };
+  assert.deepEqual(validateDef(d, sys), []);
+  let s = createState(d, 1);
+  // 배율 2: 보이는 크기 100×50, 대상(500,50) 가운데 → 좌상단 (450, 25)
+  assert.deepEqual(s.camera, { x: 450, y: 25, zoom: 2 }, "시작하면 배율도 바로 맞춘다");
+  s = step(d, sys, s, ["@30,10"]);
+  assert.deepEqual(entities(s).filter((e) => "rock" in e.components).map((e) => e.pos.x), [460, 540], "보이는 범위 [450, 550] 밖은 지운다");
+  assert.deepEqual(entities(s).find((e) => "hero" in e.components)?.pos, { x: 465, y: 30 }, "포인터: 화면 (30,10) → 월드 450+30/2, 25+10/2");
+  s = step(d, sys, s, []);
+  s = step(d, sys, s, []); // 여기서 변수가 1 이 된다
+  const r = 10 / d.tickRate, k = r / (1 + r);
+  assert.ok(Math.abs(s.camera.zoom - (2 + (1 - 2) * k)) < 1e-9, `한 틱에 남은 차이의 일정 비율만큼: ${s.camera.zoom}`);
+  for (let i = 0; i < 200; i++) s = step(d, sys, s, []);
+  assert.ok(Math.abs(s.camera.zoom - 1) < 1e-6 && Math.abs(s.camera.x - 400) < 1e-3 && Math.abs(s.camera.y) < 1e-3, "배율 1 로 돌아오면 자리도 화면 200×100 기준으로");
+  d.camera = { follow: "cam", zoom: "nope" };
+  assert.ok(validateDef(d, sys).some((e) => e.includes("camera.zoom")), "없는 변수는 거부");
+});
+
 test("카메라: 씬을 다시 시작하면(ctx.goto) 새 대상 자리에 바로 맞춘다", () => {
   const d = wide(500, 300);
   d.systems = [
@@ -460,7 +490,7 @@ test("카메라: 씬을 다시 시작하면(ctx.goto) 새 대상 자리에 바�
   const sys = { ...systems, restart: system({}, "테스트: 3틱째에 같은 씬 다시 시작", (ctx) => void (ctx.game.tick === 2 && ctx.goto(ctx.game.scene))) };
   let s = createState(d, 1);
   for (let i = 0; i < 3; i++) s = step(d, sys, s, []);
-  assert.deepEqual(s.camera, { x: 400, y: 0 }, "따라가던 중이었어도 다시 시작하면 시작 자리에 맞춘다");
+  assert.deepEqual(s.camera, { x: 400, y: 0, zoom: 1 }, "따라가던 중이었어도 다시 시작하면 시작 자리에 맞춘다");
 });
 
 test("입력: ctx.pressed 는 지난 틱에 안 눌렸던 액션만 (누르고 있어도 한 번), ctx.released 는 뗀 틱에", () => {
