@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"enemy":{},"turret":{},"health":{"hp":5},"blink":{}},
+  "size": {"x":28,"y":22},
+  "drawSize": {"x":32,"y":32},
+  "sprite": "turret_idle"
+}

@@ -1,0 +1,309 @@
+{
+  "$schema": "../../schema/game.schema.json",
+  "id": "tinpot",
+  "title": "Tinpot Commando",
+  "description": "사막 고철장을 달리며 쏘고 뛰는 런앤건. 볼트봇과 포탑을 쓸어버리고(머리를 밟아도 된다) 끝에서 기다리는 보행 전차 기어헐크의 탄막을 뛰어넘어 부숴라. 헤비 상자는 3갈래 연사, 구급상자는 목숨 +1.",
+  "thumbnail": {"bot":"commando","seconds":7},
+  "tickRate": 60,
+  "world": {"width":3520,"height":320,"background":"#2d1b3d"},
+  "view": {"width":480,"height":320},
+  "camera": {"follow":"cam","lookahead":96},
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "up": {"keys":["ArrowUp","w"]},
+    "jump": {"keys":["z"," ","k"],"pad":["A","Start"]},
+    "fire": {"keys":["x","j","Enter"],"pad":["X","B","RT"]}
+  },
+  "vars": {"score":0,"lives":3,"bossDmg":0,"best":0},
+  "save": {"vars":["best"]},
+  "startScene": "title",
+  "backdrop": {
+    "sky": ["#2d1b3d","#a23e48","#f28f3b"],
+    "layers": [
+      {"sprite":"smoke","y":40,"scale":4,"parallax":0.1,"gap":180,"drift":5},
+      {"sprite":"dune_far","y":170,"scale":6,"parallax":0.2,"fillBelow":"#e8a87c"},
+      {"sprite":"mesa","y":150,"scale":5,"parallax":0.4,"gap":120,"fillBelow":"#8c3f22"}
+    ]
+  },
+  "bgm": "march",
+  "music": {
+    "title": {
+      "bpm": 96,
+      "voices": [
+        {"wave":"triangle","volume":0.1,"notes":"A4 C5 E5 A5 G5 E5 D5 E5 F4 A4 C5 F5 E5 C5 B4 _"},
+        {"wave":"sine","volume":0.12,"notes":"A2 _ _ _ E2 _ _ _ F2 _ _ _ E2 _ _ _"}
+      ]
+    },
+    "march": {
+      "bpm": 160,
+      "voices": [
+        {
+          "wave": "square",
+          "volume": 0.03,
+          "notes": "D5 - D5 F5 - D5 A5 - G5 F5 E5 - C5 - E5 - D5 - D5 F5 - A5 C6 - A#5 A5 G5 - E5 F5 D5 -"
+        },
+        {
+          "wave": "triangle",
+          "volume": 0.13,
+          "notes": "D3 D3 - D3 A2 - D3 - C3 C3 - C3 G2 - C3 - A#2 A#2 - A#2 F2 - A#2 - A2 A2 - A2 E2 - A2 -"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.05,
+          "notes": "- D4 - D4 - D4 - D4 - C4 - C4 - C4 - C4 - A#3 - A#3 - A#3 - A#3 - A3 - A3 - C#4 - E4"
+        }
+      ]
+    }
+  },
+  "animations": {
+    "hero_idle": {"frames":["hero","hero","hero","hero","hero","hero_blink"],"fps":4},
+    "hero_run": {"frames":["hero_run1","hero","hero_run2","hero"],"fps":14},
+    "hero_air": {"frames":["hero_jump"],"fps":1},
+    "grunt_walk": {"frames":["grunt1","grunt2"],"fps":5},
+    "turret_idle": {"frames":["turret","turret","turret","turret","turret","turret_fire"],"fps":6},
+    "boss_walk": {"frames":["boss1","boss2"],"fps":3},
+    "boom_burst": {"frames":["boom1","boom2","boom3"],"fps":8,"loop":false}
+  },
+  "components": {
+    "player": {},
+    "cam": {},
+    "demo": {},
+    "enemy": {},
+    "walker": {},
+    "gunner": {},
+    "turret": {},
+    "boss": {},
+    "shot": {},
+    "bullet": {},
+    "heavy": {},
+    "medkit": {},
+    "health": {"hp":1},
+    "gun": {"cool":0,"power":0},
+    "life": {"ticks":0}
+  },
+  "initial": [],
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "#": {"solid":true,"sprite":"sand"},
+      "%": {"solid":true,"sprite":"rock"},
+      "=": {"solid":true,"sprite":"crate"},
+      "X": {"solid":true,"sprite":"plate"},
+      "P": {"prefab":"player"},
+      "g": {"prefab":"grunt"},
+      "t": {"prefab":"turret"},
+      "B": {"prefab":"boss"},
+      "H": {"prefab":"heavy"},
+      "+": {"prefab":"medkit"}
+    },
+    "rows": [
+      "                                                                                                             X",
+      "                                                                                                             X",
+      "                                                                                                             X",
+      "                                                                                                             X",
+      "                         H                                             g                                     X",
+      "                        ===                     g  t                  ===                                    X",
+      "                  =               =           #######           =                       X            B       X",
+      "  P      g    =   =  g        t   ==  g   g   %%%%%%%     g  g  =  +       t  =  g  t   X  + H               X",
+      "##############################################################################################################",
+      "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%"
+    ]
+  },
+  "systems": [
+    {
+      "use": "platformerControl",
+      "with": {"tag":"player","speed":170,"jump":560,"accel":1500,"decel":2200,"jumpCut":0.45,"jumpEvent":"jump"}
+    },
+    {
+      "use": "gunFire",
+      "with": {
+        "tag": "player",
+        "shot": "shot",
+        "action": "fire",
+        "aimUp": "up",
+        "speed": 520,
+        "every": 10,
+        "heavyEvery": 6,
+        "heavySpread": 12,
+        "muzzle": 14,
+        "fireEvent": "fire"
+      }
+    },
+    {"use":"patrol","with":{"tag":"walker","speed":40}},
+    {"use":"patrol","with":{"tag":"boss","speed":34}},
+    {
+      "use": "bulletPattern",
+      "with": {
+        "emitter": "gunner",
+        "bullet": "bullet",
+        "count": 1,
+        "every": 100,
+        "speed": 150,
+        "spread": 0,
+        "jitter": 4,
+        "aimAt": "player",
+        "reach": 280
+      }
+    },
+    {
+      "use": "bulletPattern",
+      "with": {
+        "emitter": "turret",
+        "bullet": "bullet",
+        "count": 3,
+        "every": 120,
+        "speed": 140,
+        "spread": 30,
+        "aimAt": "player",
+        "reach": 340
+      }
+    },
+    {
+      "use": "bulletPattern",
+      "with": {
+        "emitter": "boss",
+        "bullet": "bullet_big",
+        "count": 3,
+        "every": 70,
+        "speed": 170,
+        "spread": 30,
+        "aimAt": "player",
+        "reach": 440,
+        "whenVar": "bossDmg",
+        "range": [0,50]
+      }
+    },
+    {
+      "use": "bulletPattern",
+      "with": {
+        "emitter": "boss",
+        "bullet": "bullet",
+        "count": 10,
+        "every": 55,
+        "speed": 110,
+        "turn": 9,
+        "aimAt": "player",
+        "reach": 440,
+        "whenVar": "bossDmg",
+        "range": [15,50]
+      }
+    },
+    {
+      "use": "bulletPattern",
+      "with": {
+        "emitter": "boss",
+        "bullet": "bullet_big",
+        "count": 5,
+        "every": 60,
+        "speed": 200,
+        "spread": 50,
+        "jitter": 6,
+        "aimAt": "player",
+        "reach": 440,
+        "whenVar": "bossDmg",
+        "range": [35,50]
+      }
+    },
+    {"use":"gravity","with":{"tag":"player","g":1500,"maxFall":760}},
+    {"use":"gravity","with":{"tag":"enemy","g":1500,"maxFall":760}},
+    {"use":"moveAndCollide","with":{"tag":"player","landEvent":"land"}},
+    {"use":"moveAndCollide","with":{"tag":"enemy"}},
+    {"use":"move","with":{"tag":"shot"}},
+    {"use":"move","with":{"tag":"bullet"}},
+    {
+      "use": "animate",
+      "with": {"tag":"player","idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_air","minSpeed":20}
+    },
+    {
+      "use": "stomp",
+      "with": {"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hurt","bounce":380,"skipIf":"blink.ticks"}
+    },
+    {"use":"collide","with":{"a":"shot","b":"enemy","event":"strike"}},
+    {"use":"collide","with":{"a":"player","b":"bullet","event":"hurt","skipIf":"blink.ticks"}},
+    {"use":"collide","with":{"a":"player","b":"heavy","event":"powerup"}},
+    {"use":"collide","with":{"a":"player","b":"medkit","event":"heal"}},
+    {
+      "use": "rules",
+      "with": {
+        "boom": "boom",
+        "killEvent": "kill",
+        "bossBoom": "boom_big",
+        "stompDamage": 5,
+        "stompGrace": 12,
+        "killScore": 100,
+        "bossScore": 5000,
+        "hurtBlink": 100,
+        "hitBlink": 6,
+        "knockback": 320,
+        "heavyTicks": 900,
+        "maxLives": 5
+      }
+    },
+    {"use":"countdown","with":{"tag":"player","field":"blink.ticks"}},
+    {"use":"countdown","with":{"tag":"enemy","field":"blink.ticks"}},
+    {"use":"countdown","with":{"tag":"player","field":"gun.cool"}},
+    {"use":"countdown","with":{"tag":"player","field":"gun.power"}},
+    {"use":"countdown","with":{"tag":"life","field":"life.ticks","destroyAtZero":true}},
+    {"use":"despawnOutside","with":{"tag":"bullet","margin":16}},
+    {"use":"despawnOutside","with":{"tag":"shot","margin":16}}
+  ],
+  "particles": {
+    "spark": {"count":5,"speed":[40,140],"life":0.2,"size":2,"colors":["#ffe066","#ffffff"]},
+    "blast": {
+      "count": 26,
+      "speed": [60,240],
+      "life": 0.6,
+      "size": 4,
+      "colors": ["#ff3b3b","#f4a259","#ffd23f","#6b6b6b"],
+      "gravity": 300
+    },
+    "dust": {"count":6,"speed":[30,90],"life":0.3,"size":3,"colors":["#f3c677","#ffe0a3"],"angle":90,"spread":170},
+    "ouch": {"count":18,"speed":[80,220],"life":0.5,"size":3,"colors":["#e4572e","#ffffff"],"gravity":300},
+    "glow": {
+      "count": 16,
+      "speed": [40,140],
+      "life": 0.6,
+      "size": 3,
+      "colors": ["#8ecae6","#ffffff","#3a86ff"],
+      "angle": -90,
+      "spread": 160
+    }
+  },
+  "fx": {
+    "strike": "spark",
+    "kill": "blast",
+    "stomp": "blast",
+    "land": "dust",
+    "jump": "dust",
+    "hurt": "ouch",
+    "powerup": "glow",
+    "heal": "glow"
+  },
+  "shake": {"kill":3,"stomp":3,"hurt":6,"land":1},
+  "sounds": {
+    "shoot": {"wave":"square","freq":900,"freqEnd":300,"duration":0.06,"volume":0.06},
+    "clank": {"wave":"triangle","freq":2200,"freqEnd":1600,"duration":0.025,"volume":0.05},
+    "boom": {"wave":"sawtooth","freq":180,"freqEnd":30,"duration":0.35,"volume":0.18},
+    "hurt": {"wave":"square","freq":520,"freqEnd":110,"duration":0.28,"volume":0.14},
+    "jump": {"wave":"triangle","freq":260,"freqEnd":520,"duration":0.09,"volume":0.1},
+    "power": {"wave":"triangle","freq":440,"freqEnd":1320,"duration":0.3,"volume":0.18},
+    "start": {"wave":"square","freq":196,"freqEnd":784,"duration":0.45,"volume":0.1}
+  },
+  "sfx": {
+    "fire": "shoot",
+    "strike": "clank",
+    "kill": "boom",
+    "stomp": "boom",
+    "hurt": "hurt",
+    "jump": "jump",
+    "powerup": "power",
+    "heal": "power",
+    "scene": "start"
+  },
+  "hud": [
+    {"text":"","icon":"dogtag","repeat":"lives","x":12,"y":28,"size":18},
+    {"text":"{score}","x":240,"y":30,"align":"center","size":20},
+    {"text":"GEARHULK {bossDmg}/50","x":468,"y":28,"align":"right","size":13,"color":"#ffb347"}
+  ]
+}
