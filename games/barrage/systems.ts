@@ -6,8 +6,9 @@ import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as controlVelocity from "../../modules/control-velocity/index.ts";
 import * as followPointer from "../../modules/follow-pointer/index.ts";
 import * as bulletPattern from "../../modules/bullet-pattern/index.ts";
+import * as hurt from "../../modules/hurt/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
-import { C, E, F, V } from "./components.gen.ts";
+import { C, E, V } from "./components.gen.ts";
 
 /** 플레이어 자동 사격: every 틱마다 tag 엔티티 위치에서 위로 */
 const autoFire = system(
@@ -34,11 +35,11 @@ const sway = system({ tag: ref("component"), amplitude: num(), period: num() }, 
 
 /**
  * 규칙: 플레이어 탄이 보스에 맞으면(strike, a=탄) 탄 삭제·damage·score 증가.
- * 플레이어가 탄에 맞으면(hit, a=플레이어) 목숨이 줄고 잠깐 무적, 화면의 적 탄을 모두 지워 숨 돌릴 틈을 준다. best 는 score 의 최댓값. 목숨이 없으면 패배, 보스 피해가 winDamage 에 닿으면 승리.
+ * 플레이어가 탄에 맞으면(hurt 모듈이 낸 hurt, 무적은 모듈) 목숨이 줄고, 화면의 적 탄을 모두 지워 숨 돌릴 틈을 준다. best 는 score 의 최댓값. 목숨이 없으면 패배, 보스 피해가 winDamage 에 닿으면 승리.
  */
 const rules = system(
-  { strikeDamage: num(), strikeScore: num(), hitLives: num(), blinkTicks: num(), winDamage: num() },
-  "strike: 탄 삭제·damage+strikeDamage·score+strikeScore / hit: lives-hitLives·blink.ticks=blinkTicks·적 탄 전부 삭제 / 목숨이 없으면 패배, damage 가 winDamage 이상이면 승리",
+  { strikeDamage: num(), strikeScore: num(), hitLives: num(), winDamage: num() },
+  "strike: 탄 삭제·damage+strikeDamage·score+strikeScore / hurt: lives-hitLives·적 탄 전부 삭제 / 목숨이 없으면 패배, damage 가 winDamage 이상이면 승리",
   (ctx, p) => {
     const v = ctx.state.vars;
     let hit = false;
@@ -47,10 +48,9 @@ const rules = system(
         ctx.destroy(ev.a);
         v[V.damage] += p.strikeDamage;
         v[V.score] += p.strikeScore;
-      } else if (ev.type === E.hit && ev.a !== undefined && !hit) {
-        hit = true; // 한 틱에 여러 발이 겹쳐도 한 번
+      } else if (ev.type === E.hurt) {
+        hit = true; // hurt 모듈이 한 틱에 한 번만 낸다
         v[V.lives] -= p.hitLives;
-        ctx.setField(ev.a, F.blink.ticks, p.blinkTicks);
       }
     }
     if (hit) for (const t of ctx.tables(C.bullet)) for (const id of t.ids) ctx.destroy(id);
@@ -60,4 +60,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...controlVelocity.systems, ...followPointer.systems, ...bulletPattern.systems, autoFire, sway, rules };
+export const systems: SystemRegistry = { ...builtinSystems, ...controlVelocity.systems, ...followPointer.systems, ...bulletPattern.systems, ...hurt.systems, autoFire, sway, rules };

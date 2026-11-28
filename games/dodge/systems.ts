@@ -5,8 +5,9 @@ import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as spawner from "../../modules/spawner/index.ts";
 import * as controlVelocity from "../../modules/control-velocity/index.ts";
 import * as followPointer from "../../modules/follow-pointer/index.ts";
+import * as hurt from "../../modules/hurt/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
-import { E, F, V } from "./components.gen.ts";
+import { E, V } from "./components.gen.ts";
 
 const magnet = system(
   { tag: ref("component"), target: ref("component"), radius: num(), strength: num() },
@@ -28,18 +29,17 @@ const magnet = system(
   },
 );
 
-/** 규칙: 운석에 맞으면 목숨이 줄고 잠깐 무적, 보석은 점수, 하트는 목숨 (collide 가 낸 hit·pickup·heal 이벤트, a=플레이어 b=부딪힌 것) */
+/** 규칙: 운석에 맞으면(hurt 모듈이 낸 hurt, 무적은 모듈) 운석이 깨지고 목숨이 준다, 보석은 점수, 하트는 목숨 (a=플레이어 b=부딪힌 것) */
 const rules = system(
-  { hitLives: num(), blinkTicks: num(), gemScore: num(), heartLives: num() },
-  "hit: 운석 삭제·lives-hitLives·blink.ticks=blinkTicks / pickup: 보석 삭제·score+gemScore / heal: 하트 삭제·lives+heartLives",
+  { hitLives: num(), gemScore: num(), heartLives: num() },
+  "hurt: 운석 삭제·lives-hitLives / pickup: 보석 삭제·score+gemScore / heal: 하트 삭제·lives+heartLives",
   (ctx, p) => {
     const v = ctx.state.vars;
     for (const ev of ctx.state.events) {
       if (ev.b === undefined) continue;
-      if (ev.type === E.hit) {
+      if (ev.type === E.hurt) {
         ctx.destroy(ev.b);
         v[V.lives] -= p.hitLives;
-        if (ev.a !== undefined) ctx.setField(ev.a, F.blink.ticks, p.blinkTicks);
       } else if (ev.type === E.pickup) {
         ctx.destroy(ev.b);
         v[V.score] += p.gemScore;
@@ -64,4 +64,4 @@ const survival = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...spawner.systems, ...controlVelocity.systems, ...followPointer.systems, magnet, rules, survival };
+export const systems: SystemRegistry = { ...builtinSystems, ...spawner.systems, ...controlVelocity.systems, ...followPointer.systems, ...hurt.systems, magnet, rules, survival };

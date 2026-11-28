@@ -4,6 +4,7 @@ import { cosSin } from "../../engine/sim/math.ts";
 import { emits, num, opt, ref, system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import * as bulletPattern from "../../modules/bullet-pattern/index.ts";
+import * as hurt from "../../modules/hurt/index.ts";
 import * as patrol from "../../modules/patrol/index.ts";
 import * as platformerControl from "../../modules/platformer-control/index.ts";
 import * as stomp from "../../modules/stomp/index.ts";
@@ -62,9 +63,8 @@ function each(ctx: Ctx, type: string, f: (a: number | undefined, b: number | und
 
 /**
  * 규칙. strike(a=탄, b=적): 탄 삭제·피해 1 / stomp(b=적): 피해 stompDamage. 피해는 health.hp 를 줄이고 잠깐 깜빡이며, 보스면 bossDmg 도 쌓는다.
- * stomp 한 플레이어는 stompGrace 틱 무적 (튕겨 오르며 아직 겹친 다음 틱에 피격되지 않게).
  * hp 가 0 이 되면 그 자리에 폭발(boom, 보스는 bossBoom)·killEvent·삭제·score 증가 (보스면 bossScore 와 승리).
- * hurt(a=플레이어, b=적 탄이면 탄 삭제): 무적(blink) 아니면 lives-1·blink=hurtBlink·위로 knockback (한 틱에 한 번). lives 0 이면 패배.
+ * hurt(hurt 모듈이 낸 것, 무적·넉백은 모듈): lives-1, 맞힌 것이 적 탄이면 삭제. lives 0 이면 패배.
  * powerup: 상자 삭제·gun.power=heavyTicks / heal: 상자 삭제·lives+1 (maxLives 까지). best = max(best, score).
  */
 const rules = system(
@@ -73,16 +73,13 @@ const rules = system(
     killEvent: emits(),
     bossBoom: ref("prefab"),
     stompDamage: num(),
-    stompGrace: num(),
     killScore: num(),
     bossScore: num(),
-    hurtBlink: num(),
     hitBlink: num(),
-    knockback: num(),
     heavyTicks: num(),
     maxLives: num(),
   },
-  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도)·플레이어 blink≥stompGrace → hp 0 이면 폭발·killEvent·score+killScore (보스는 bossScore·승리) / hurt: 무적 아니면 lives-1·blink·knockback, lives 0 이면 패배 / powerup: gun.power=heavyTicks / heal: lives+1 (maxLives 까지) / best=max(best,score)",
+  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도) → hp 0 이면 폭발·killEvent·score+killScore (보스는 bossScore·승리) / hurt: lives-1·맞힌 적 탄 삭제, lives 0 이면 패배 / powerup: gun.power=heavyTicks / heal: lives+1 (maxLives 까지) / best=max(best,score)",
   (ctx, p) => {
     const v = ctx.state.vars;
     const damage = (id: number | undefined, d: number) => {
@@ -107,27 +104,12 @@ const rules = system(
       ctx.destroy(a);
       damage(b, 1);
     });
-    each(ctx, E.stomp, (a, b) => {
-      damage(b, p.stompDamage);
-      // 튕겨 오르는 동안 아직 겹쳐 있어도 다음 틱에 피격되지 않게 잠깐 무적
-      const l = a === undefined ? undefined : ctx.locate(a);
-      const blink = l && numCol(l.t, F.blink.ticks);
-      if (l && blink) blink[l.row] = Math.max(blink[l.row], p.stompGrace);
-    });
-    let hurt = false;
-    const ouch = (a: number | undefined, b: number | undefined) => {
+    each(ctx, E.stomp, (_a, b) => damage(b, p.stompDamage));
+    each(ctx, E.hurt, (_a, b) => {
+      v[V.lives] -= 1;
       const lb = b === undefined ? undefined : ctx.locate(b);
       if (b !== undefined && lb && lb.t.components.includes(C.bullet)) ctx.destroy(b);
-      const l = a === undefined ? undefined : ctx.locate(a);
-      const blink = l && numCol(l.t, F.blink.ticks);
-      if (hurt || !l || !blink || blink[l.row] > 0) return;
-      hurt = true;
-      v[V.lives] -= 1;
-      blink[l.row] = p.hurtBlink;
-      core(l.t).vy[l.row] = -p.knockback;
-      core(l.t).onGround[l.row] = false;
-    };
-    each(ctx, E.hurt, ouch);
+    });
     each(ctx, E.powerup, (a, b) => {
       if (b === undefined || !ctx.alive(b)) return;
       ctx.destroy(b);
@@ -151,6 +133,7 @@ export const systems: SystemRegistry = {
   ...patrol.systems,
   ...stomp.systems,
   ...bulletPattern.systems,
+  ...hurt.systems,
   gunFire,
   rules,
 };
