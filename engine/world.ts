@@ -246,6 +246,8 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     if (!sys) throw new Error(`Unknown system "${ref.use}"`);
     sys.run(ctx, resolved(sys, ref));
     flush();
+    // 열 길이가 행 수와 같아야 한다 (타입을 우회한 구조 변경을 바로 잡아낸다: 명령 버퍼로만 생성·삭제)
+    for (const t of store.tables) for (const k in t.cols) if (t.cols[k].length !== t.ids.length) throw new Error(`시스템 ${ref.use} 가 테이블 ${t.key} 의 열 ${k} 길이를 직접 바꿨다 (생성·삭제는 ctx.spawn·destroy 로)`);
     if (state.status !== "playing" || next) break;
   }
   store.tables = store.tables.filter((t) => t.ids.length > 0); // 빈 아키타입은 버린다 (해시·덤프를 작게)

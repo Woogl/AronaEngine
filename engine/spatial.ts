@@ -1,8 +1,8 @@
 // 공간 해시: 충돌 쌍 후보를 격자 칸으로 줄인다 (모든 쌍 비교 O(a×b) 대신). 결과 순서는 모든 쌍 비교와 같다 (결정론).
-import { core, type Table } from "./ecs.ts";
+import { core, type SystemTable } from "./ecs.ts";
 
 export interface RowRef {
-  t: Table;
+  t: SystemTable;
   row: number;
 }
 

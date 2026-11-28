@@ -36,7 +36,7 @@ const probe: SystemRegistry = {
   }),
   setHp: system({ id: num(), field: str() }, "", (ctx, p) => ctx.setField(p.id, p.field, 9)),
 };
-const entityCountOf = (ts: { ids: number[] }[]) => ts.reduce((n, t) => n + t.ids.length, 0);
+const entityCountOf = (ts: readonly { readonly ids: readonly number[] }[]) => ts.reduce((n, t) => n + t.ids.length, 0);
 
 test("ECS: 생성은 시스템이 끝난 뒤 테이블에 들어가고, 그 전에도 get/alive 로 보인다", () => {
   const d = def([{ use: "spawnOne", with: { prefab: "b" } }]);
@@ -77,7 +77,7 @@ test("ECS: 다른 아키타입으로 옮겨져도 테이블 안은 번호 순이
   s = step(def([{ use: "setHp", with: { id: 1, field: "hp.v" } }]), probe, s, []); // 1 → a+hp (3 보다 앞에)
   assert.deepEqual(s.ecs.tables.find((t) => t.key === "a+hp")?.ids, [1, 3]);
   // 모든 엔티티가 한 점에 겹치게 하고 collide: 이벤트 a/b 쌍이 번호 순서여야 한다
-  for (const t of s.ecs.tables) core(t).x.fill(0);
+  for (const t of s.ecs.tables) for (let r = 0; r < t.ids.length; r++) core(t).x[r] = 0;
   const c = def([{ use: "collide", with: { a: "a", b: "a", event: "hit" } }]);
   const out = step(c, probe, s, []);
   const pairs = out.events.map((e) => `${e.a}-${e.b}`);
@@ -133,4 +133,16 @@ test("ECS: cloneState 는 structuredClone 과 같은 값을 만들고 원본과 
   c.vars.n = 42;
   assert.notEqual(core(s.ecs.tables[0]).x[0], 999);
   assert.notEqual(s.vars.n, 42);
+});
+
+test("ECS: 타입을 우회해 열 길이를 바꾼 시스템은 바로 오류로 잡힌다", () => {
+  const bad = {
+    ...probe,
+    grow: system({}, "", (ctx) => {
+      const c = core(ctx.tables("a")[0]);
+      c.x[c.x.length] = 0; // 인덱스 쓰기로 행을 늘림 (명령 버퍼를 거치지 않음)
+    }),
+  };
+  const d = def([{ use: "grow" }]);
+  assert.throws(() => step(d, bad, createState(d, 1), []), /grow 가 테이블 a 의 열 x 길이를 직접 바꿨다/);
 });
