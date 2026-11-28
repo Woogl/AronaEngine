@@ -54,12 +54,10 @@
   },
   "animations": {
     "ship_fly": {"frames":["ship1","ship2"],"frameMs":83},
-    "rock_spin": {"frames":["rock0","rock1","rock2","rock3"],"frameMs":250},
     "gem_shine": {"frames":["gem1","gem1","gem2"],"frameMs":167},
-    "ship_fly_big": {"frames":["ship1_big","ship2_big"],"frameMs":83},
-    "rock_spin_big": {"frames":["rock0_big","rock1_big","rock2_big","rock3_big"],"frameMs":250}
+    "ship_fly_big": {"frames":["ship1_big","ship2_big"],"frameMs":83}
   },
-  "components": {"player":{},"gem":{},"heart":{},"hazard":{}},
+  "components": {"player":{},"gem":{},"heart":{},"hazard":{},"spin":{"speed":0},"pop":{"grow":0,"ticks":1}},
   "initial": [
     {"prefab":"player","pos":{"x":240,"y":560}},
     {"prefab":"spawner_rock","pos":{"x":0,"y":0}},
@@ -72,6 +70,7 @@
     {"use":"spawner"},
     {"use":"magnet","with":{"tag":"gem","target":"player","radius":100,"strength":240}},
     {"use":"move"},
+    {"use":"spin"},
     {"use":"clampToWorld","with":{"tag":"player"}},
     {"use":"despawnOutside","with":{"tag":"hazard","margin":64}},
     {"use":"despawnOutside","with":{"tag":["gem","heart"]}},
@@ -79,8 +78,10 @@
     {"use":"overlap","with":{"a":"player","b":"gem","event":"pickup"}},
     {"use":"overlap","with":{"a":"player","b":"heart","event":"heal"}},
     {"use":"hurt","with":{"on":"hit","invulnTicks":90,"event":"hurt"}},
-    {"use":"rules","with":{"hitLives":1,"gemScore":10,"heartLives":1}},
+    {"use":"rules","with":{"hitLives":1,"gemScore":10,"heartLives":1,"gemPop":"gem_pop"}},
+    {"use":"pop"},
     {"use":"countdown","with":{"field":"blink.ticks"}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"survival","with":{"everyTicks":30,"points":1,"winScore":500}}
   ],
   "particles": {

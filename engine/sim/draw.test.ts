@@ -156,3 +156,29 @@ test("배경 레이어: 줌으로 크기가 소수가 되어도 이어 붙인 �
     assert.ok(tiles[0].x <= 0 && tiles[tiles.length - 1].x + tiles[tiles.length - 1].w >= 100, "화면을 다 덮는다");
   }
 });
+
+test("look: pos 를 중심으로 돌리고 키우고 비치게 그린다 (그림·상자·벡터), 기본값이면 명령이 그대로", () => {
+  const vec = { size: { x: 20, y: 20 }, shapes: [{ line: [10, 0, 10, 20], color: "#fff", width: 2 }, { circle: [20, 10, 2], color: "#fff" }] };
+  const d = def({
+    sprites: { a: px("a"), v: vec },
+    prefabs: {
+      pic: { components: { look: { angle: 90, scale: 2, alpha: 0.5 } }, sprite: "a", collider: { w: 2, h: 2 }, facing: 1 },
+      box: { components: { look: { angle: 30, alpha: 0.25 } }, collider: { w: 10, h: 4 }, color: "#0f0" },
+      vec: { components: { look: { angle: 90 } }, sprite: "v", collider: { w: 20, h: 20 }, facing: 1 },
+      same: { components: { look: {} }, sprite: "a", collider: { w: 2, h: 2 }, facing: 1 },
+      gone: { components: { look: { alpha: 0 } }, sprite: "a" },
+    },
+    initial: [{ prefab: "pic", pos: { x: 50, y: 40 } }, { prefab: "box", pos: { x: 20, y: 20 } }, { prefab: "vec", pos: { x: 70, y: 30 } }, { prefab: "same", pos: { x: 30, y: 60 } }, { prefab: "gone", pos: { x: 30, y: 30 } }],
+    hud: [],
+  });
+  const cmds = buildFrame(d, createState(d, 1)).cmds.slice(1);
+  assert.equal(cmds.length, 5, "alpha 0 은 그리지 않는다");
+  // 2×2 그림을 2배: pos 가운데의 4×4 상자, 가운데 기준으로 90°
+  assert.deepEqual(cmds[0], { k: "sprite", sprite: d.sprites!.a, x: 48, y: 38, w: 4, h: 4, flip: false, alpha: 0.5, angle: 90 });
+  assert.deepEqual(cmds[1], { k: "rect", x: 15, y: 18, w: 10, h: 4, color: "#0f0", alpha: 0.25, angle: 30 });
+  // 벡터: 세로선 (70,20)-(70,40) 이 90° 돌아 가로선 (80,30)-(60,30), 오른쪽 가운데 점 (80,30) 은 아래 (70,40)
+  const [line, dot] = [cmds[2], cmds[3]];
+  assert.ok(line.k === "line" && [line.x, line.y, line.x2, line.y2].every((v, i) => Math.abs(v - [80, 30, 60, 30][i]) < 1e-9));
+  assert.ok(dot.k === "circle" && Math.abs(dot.x - 70) < 1e-9 && Math.abs(dot.y - 40) < 1e-9);
+  assert.deepEqual(cmds[4], { k: "sprite", sprite: d.sprites!.a, x: 29, y: 59, w: 2, h: 2, flip: false });
+});
