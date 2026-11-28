@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildFrame } from "./draw.ts";
-import { buildAtlas, parseColor } from "../browser/render-webgpu.ts";
+import { triangulate } from "./picture.ts";
+import { buildAtlas, parseColor } from "../browser/render-atlas.ts";
 import { createState } from "./world.ts";
 import type { GameDef } from "./types.ts";
 
@@ -154,6 +155,47 @@ test("look.blend: 그림·벡터·상자 명령에 섞는 방식이 실리고, n
   });
   const cmds = buildFrame(d, createState(d, 1)).cmds.slice(1);
   assert.deepEqual(cmds.map((c) => ("blend" in c ? c.blend : undefined)), ["add", "screen", "multiply", undefined]);
+});
+
+test("채운 다각형: 오목해도 삼각형으로 빈틈없이 나누고, 다각형의 바깥 변만 표시한다", () => {
+  // ㄷ 자 (오목): 넓이 4×4 − 2×2 = 12 (오른쪽 가운데가 파였다)
+  const p = [0, 0, 4, 0, 4, 1, 2, 1, 2, 3, 4, 3, 4, 4, 0, 4];
+  const t = triangulate(p);
+  assert.equal(t.length / 4, 6, "점 n 개 → 삼각형 n − 2 개");
+  const pt = (k: number) => [p[k * 2], p[k * 2 + 1]];
+  let area = 0, outer = 0;
+  for (let i = 0; i < t.length; i += 4) {
+    const [a, b, c] = [pt(t[i]), pt(t[i + 1]), pt(t[i + 2])];
+    area += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+    for (let e = 0; e < 3; e++) {
+      const u = t[i + e], v = t[i + ((e + 1) % 3)], adjacent = v === (u + 1) % 8 || u === (v + 1) % 8;
+      assert.equal(((t[i + 3] >> e) & 1) === 1, adjacent, `삼각형 ${i / 4} 의 변 ${u}-${v}`);
+      if (adjacent) outer++;
+    }
+  }
+  assert.equal(area, 12);
+  assert.equal(outer, 8, "바깥 변 8개가 한 번씩");
+  assert.equal(triangulate(p), t, "모양마다 한 번만 계산 (같은 배열이면 같은 결과)");
+});
+
+test("채운 다각형 그리기: 삼각형 명령, color2 면 꼭짓점마다 세로 위치(0..1), 좌우 반전·돌리기는 꼭짓점에", () => {
+  const vec = { size: { x: 10, y: 10 }, shapes: [{ poly: [0, 0, 10, 0, 10, 10], color: "#f00", color2: "#00f" }] };
+  const d = def({
+    sprites: { v: vec, b: px("b") },
+    prefabs: {
+      tri: { sprite: "v", collider: { w: 10, h: 10 }, facing: 1 },
+      back: { sprite: "v", collider: { w: 10, h: 10 }, facing: -1 },
+      spun: { components: { look: { angle: 90 } }, sprite: "v", collider: { w: 10, h: 10 }, facing: 1 },
+    },
+    initial: [{ prefab: "tri", pos: { x: 20, y: 20 } }, { prefab: "back", pos: { x: 50, y: 20 } }, { prefab: "spun", pos: { x: 80, y: 20 } }],
+    hud: [],
+  });
+  const [a, b, c] = buildFrame(d, createState(d, 1)).cmds.slice(1);
+  assert.deepEqual(a, { k: "tri", x: 15, y: 15, x2: 25, y2: 15, x3: 25, y3: 25, color: "#f00", color2: "#00f", t: [0, 0, 1], edges: 7 });
+  assert.ok(b.k === "tri" && b.x === 55 && b.x2 === 45 && b.x3 === 45, "좌우 반전은 x 를 뒤집는다");
+  // 가운데 (80, 20) 둘레로 90°: (75,15) → (85,15), (85,15) → (85,25), (85,25) → (75,25)
+  assert.ok(c.k === "tri" && [c.x, c.y, c.x2, c.y2, c.x3, c.y3].every((v, i) => Math.abs(v - [85, 15, 85, 25, 75, 25][i]) < 1e-9));
+  assert.deepEqual(c.k === "tri" && c.t, [0, 0, 1], "그라데이션은 그림 안의 위치라 함께 돈다");
 });
 
 test("smooth PNG 조각: 아틀라스에서 투명 픽셀 색을 이웃 불투명 색으로 채운다 (투명도 0 그대로), 선명한 조각은 그대로", () => {

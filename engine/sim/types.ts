@@ -344,18 +344,21 @@ export interface PixelSpriteDef {
   palette: Record<string, string>;
 }
 
-/** 벡터 그림: size 상자(px) 좌표의 선·원. 그릴 크기로 늘어나고(선 굵기도 함께) 어떤 배율에서도 매끈하다 (네온·와이어프레임) */
+/** 벡터 그림: size 상자(px) 좌표의 선·원·채운 다각형. 그릴 크기로 늘어나고(선 굵기도 함께) 어떤 배율에서도 매끈하다 (네온·와이어프레임·플랫·종이 공예) */
 export interface VectorSpriteDef {
   size: Vec;
   shapes: VectorShape[];
 }
 
-/** line: 꺾은선 [x1,y1,x2,y2,...] (closed 면 처음으로 닫음). circle: [cx,cy,r], width 가 있으면 고리, 없으면 채움 */
+/** line: 꺾은선 [x1,y1,x2,y2,...] (closed 면 처음으로 닫음). circle: [cx,cy,r], width 가 있으면 고리, 없으면 채움. poly: 채운 다각형 [x1,y1,x2,y2,...] (점 3개 이상, 변이 서로 엇갈리지 않게) */
 export interface VectorShape {
   line?: number[];
   closed?: boolean;
   circle?: number[]; // [cx, cy, r]
+  poly?: number[];
   color: string;
+  /** poly 만: 아래 색. 있으면 size 상자 위(color)에서 아래(color2)로 세로 그라데이션 (그림과 함께 돈다) */
+  color2?: string;
   width?: number; // 선·고리 굵기 (size 상자 px), line 기본 1
 }
 
