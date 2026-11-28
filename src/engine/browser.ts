@@ -1,11 +1,49 @@
-// 브라우저 런타임: 고정 타임스텝 루프 + 키보드 입력 + window.__engine 디버그 API.
+// 브라우저 런타임: 고정 타임스텝 루프 + 입력 + 오디오/파티클 + 저장 + window.__engine 디버그 API.
 // __engine 은 AI가 브라우저 자동화(Playwright/Chrome)로 게임을 조작·관찰하기 위한 공식 인터페이스다.
 import { createAudio } from "./audio.ts";
-import { render, viewSize } from "./render-canvas.ts";
+import { createFx } from "./fx.ts";
+import { createInput } from "./input.ts";
+import { cameraOffset, render, viewSize } from "./render-canvas.ts";
 import { createTouchPad, shouldShowTouch } from "./touch.ts";
-import { createState, hashState, step } from "./world.ts";
+import { createState, hashState, sceneDef, step } from "./world.ts";
 import type { Replay } from "./headless.ts";
 import type { GameDef, State, SystemRegistry } from "./types.ts";
+
+/** def.save.vars 를 localStorage 에 보관. 시뮬레이션은 시작할 때 값만 받는다 (리플레이에도 기록) */
+function createSave(def: GameDef) {
+  const key = `ruon:${def.id}`;
+  const keys = def.save?.vars ?? [];
+  const pick = (vars: Record<string, number>) => Object.fromEntries(keys.filter((k) => k in vars).map((k) => [k, vars[k]]));
+  let last = "";
+  const load = (): Record<string, number> => {
+    if (!keys.length) return {};
+    try {
+      return pick(JSON.parse(localStorage.getItem(key) ?? "{}"));
+    } catch {
+      return {};
+    }
+  };
+  return {
+    load,
+    pick,
+    write(vars: Record<string, number>) {
+      if (!keys.length) return;
+      const s = JSON.stringify(pick(vars));
+      if (s === last) return;
+      last = s;
+      try {
+        localStorage.setItem(key, s);
+      } catch {
+        /* 저장 불가 환경 (file://, 사생활 보호 모드) 은 무시 */
+      }
+    },
+    clear() {
+      try {
+        localStorage.removeItem(key);
+      } catch {}
+    },
+  };
+}
 
 export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: number } = {}) {
   const canvas = document.createElement("canvas");
@@ -20,56 +58,58 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
 
   const urlSeed = Number(new URLSearchParams(location.search).get("seed"));
   let seed = opts.seed ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
-  let state: State = createState(def, seed);
+  const save = createSave(def);
+  let saved = save.load();
+  let state: State = createState(def, seed, saved);
   let inputs: string[][] = [];
   let paused = false;
   const audio = createAudio(def);
-  const held = new Set<string>();
-  const keyToAction = new Map<string, string>();
-  for (const [name, a] of Object.entries(def.actions)) for (const k of a.keys) keyToAction.set(k, name);
+  const fx = createFx(def);
 
   const reset = (s = seed) => {
     seed = s;
-    state = createState(def, seed);
+    saved = save.pick(state.vars); // 이번 판에서 갱신된 저장값으로 다음 판 시작
+    state = createState(def, seed, saved);
     inputs = [];
+    fx.clear();
   };
+  const input = createInput(def, canvas, () => audio.unlock()); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리
   addEventListener("keydown", (e) => {
-    audio.unlock(); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리
-    if (e.key === "r" || e.key === "R") return reset((seed + 1) | 0);
-    const a = keyToAction.get(e.key);
-    if (a) (held.add(a), e.preventDefault());
+    if (e.key === "r" || e.key === "R") reset((seed + 1) | 0);
   });
-  addEventListener("keyup", (e) => {
-    const a = keyToAction.get(e.key);
-    if (a) held.delete(a);
+  // 게임 종료 화면에서 캔버스를 탭/클릭하면 재시작
+  canvas.addEventListener("pointerdown", () => {
+    if (state.status !== "playing") reset((seed + 1) | 0);
   });
-  addEventListener("blur", () => held.clear());
-  // 터치: 가상 패드 + 게임 종료 화면에서 캔버스를 탭하면 재시작
-  if (shouldShowTouch()) {
-    createTouchPad(def, held, () => audio.unlock());
-    canvas.addEventListener("pointerdown", () => {
-      audio.unlock();
-      if (state.status !== "playing") reset((seed + 1) | 0);
-    });
-  }
+  if (shouldShowTouch()) createTouchPad(def, input.held, () => audio.unlock());
 
-  const tick = (input: string[]) => {
-    inputs.push(input);
-    state = step(def, systems, state, input);
+  const cam = () => cameraOffset({ ...sceneDef(def, state.scene), view }, state);
+  const tick = (actions: string[]) => {
+    inputs.push(actions);
+    state = step(def, systems, state, actions);
     if (!paused) audio.onEvents(state.events);
+    fx.onEvents(state.events);
+    save.write(state.vars);
+  };
+  const draw = () => {
+    audio.setMusic(sceneDef(def, state.scene).bgm);
+    render(g, def, state, (c) => fx.draw(c));
   };
   const dtMs = 1000 / def.tickRate;
   let acc = 0;
   let last = performance.now();
   const frame = (now: number) => {
-    acc += Math.min(250, now - last);
+    const elapsed = Math.min(250, now - last);
+    acc += elapsed;
     last = now;
     while (!paused && acc >= dtMs) {
-      if (state.status === "playing") tick([...held]);
+      if (state.status === "playing") tick(input.read(cam()));
+      else if (input.anyPadButton() && state.tick > 0) reset((seed + 1) | 0);
       acc -= dtMs;
     }
     if (paused) acc = 0;
-    render(g, def, state);
+    else fx.update(elapsed / 1000);
+    draw();
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -81,15 +121,29 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     pause: () => void (paused = true),
     resume: () => void (paused = false),
     reset: (s?: number) => reset(s),
-    /** 일시정지 상태에서 n틱 진행 (AI가 결정론적으로 조작할 때) */
+    /** 일시정지 상태에서 n틱 진행 (AI가 결정론적으로 조작할 때). 포인터는 "@x,y" 액션으로 */
     step: (n = 1, actions: string[] = []) => {
-      for (let i = 0; i < n && state.status === "playing"; i++) tick(actions);
-      render(g, def, state);
+      for (let i = 0; i < n && state.status === "playing"; i++) {
+        tick(actions);
+        fx.update(1 / def.tickRate);
+      }
+      draw();
       return api.getState();
     },
-    /** 사람이 플레이한 판을 리플레이로 저장 → `npm run sim -- <game> --replay file.json` 으로 재현 */
     mute: (m = true) => audio.setMuted(m),
-    exportReplay: (): Replay => ({ game: def.id, seed, inputs: structuredClone(inputs) }),
+    /** 지금 재생 중인 배경음악 이름 (오디오가 잠겨 있으면 undefined) */
+    music: () => audio.music,
+    /** 화면에 떠 있는 파티클 수 */
+    particles: () => fx.count,
+    /** 저장 데이터 삭제 (다음 reset 부터 기본값) */
+    clearSave: () => {
+      save.clear();
+      saved = {};
+      state = createState(def, seed, {});
+      inputs = [];
+    },
+    /** 사람이 플레이한 판을 리플레이로 저장 → `npm run sim -- <game> --replay file.json` 으로 재현 */
+    exportReplay: (): Replay => ({ game: def.id, seed, inputs: structuredClone(inputs), ...(Object.keys(saved).length ? { saved } : {}) }),
   };
   (window as any).__engine = api;
   return api;

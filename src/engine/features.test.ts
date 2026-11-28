@@ -1,0 +1,147 @@
+// 엔진 기능 단위 테스트: 씬 전환, 애니메이션 프레임, 포인터 입력, 저장, 음표 파서, 이벤트 위치.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { runHeadless } from "./headless.ts";
+import { parseNotes } from "./music.ts";
+import { currentSprite } from "./render-canvas.ts";
+import { builtinSystems } from "./systems.ts";
+import { validateDef } from "./validate.ts";
+import { createState, parseInput, sceneDef, step } from "./world.ts";
+import type { GameDef } from "./types.ts";
+
+const px = (c: string) => ({ pixels: [c], palette: { a: "#f00", b: "#0f0", c: "#00f" } });
+
+const base = (): GameDef => ({
+  id: "t",
+  title: "t",
+  tickRate: 10,
+  world: { width: 100, height: 100, background: "#000" },
+  actions: { start: { keys: ["Enter"] }, right: { keys: ["ArrowRight"] }, steer: { keys: [], mouse: ["left"] } },
+  vars: { score: 0, best: 0, time: 5 },
+  save: { vars: ["best"] },
+  pointer: true,
+  sprites: { a: px("a"), b: px("b"), c: px("c") },
+  animations: { run: { frames: ["a", "b", "c"], fps: 5 }, once: { frames: ["a", "b"], fps: 10, loop: false } },
+  prefabs: { hero: { tags: ["hero"], sprite: "a" } },
+  initial: [{ prefab: "hero", pos: { x: 50, y: 50 } }],
+  systems: [
+    { use: "controlVelocity", with: { tag: "hero", speed: 50 } },
+    { use: "followPointer", with: { tag: "hero", speed: 100, action: "steer" } },
+    { use: "move" },
+    { use: "animate", with: { tag: "hero", idle: "a", run: "run" } },
+    { use: "everyTicks", with: { every: 1, do: [{ op: "addVar", var: "score", value: 1 }, { op: "max", var: "best", from: "score" }] } },
+    { use: "winWhen", with: { var: "score", gte: 3 } },
+  ],
+  startScene: "menu",
+  scenes: {
+    menu: { initial: [], systems: [{ use: "gotoOnAction", with: { action: "start", scene: "play", minTicks: 2 } }] },
+    play: { vars: { score: 0 }, onWin: "end" },
+    end: { initial: [], systems: [{ use: "gotoAfter", with: { ticks: 3, scene: "menu" } }] },
+  },
+});
+
+test("기능 테스트용 정의가 유효하다", () => assert.deepEqual(validateDef(base(), builtinSystems), []));
+
+test("검증: 없는 씬/애니메이션 프레임/패드 버튼을 잡는다", () => {
+  const d = base();
+  d.scenes!.menu.onWin = "nope";
+  d.animations!.run.frames.push("zzz");
+  d.actions.start.pad = ["Q"];
+  const errs = validateDef(d, builtinSystems).join("\n");
+  assert.match(errs, /onWin: 없는 씬 "nope"/);
+  assert.match(errs, /없는 스프라이트 "zzz"/);
+  assert.match(errs, /없는 버튼 "Q"/);
+});
+
+test("씬: 메뉴 → 플레이 → (승리) 엔딩 → 메뉴", () => {
+  const d = base();
+  let s = createState(d, 1);
+  assert.equal(s.scene, "menu");
+  assert.equal(s.entities.length, 0);
+  s = step(d, builtinSystems, s, ["start"]); // minTicks 전이라 무시
+  assert.equal(s.scene, "menu");
+  s = step(d, builtinSystems, s, []);
+  s = step(d, builtinSystems, s, ["start"]);
+  assert.equal(s.scene, "play");
+  assert.equal(s.sceneTick, 0);
+  assert.equal(s.entities.length, 1);
+  assert.ok(s.events.some((e) => e.type === "scene"));
+  for (let i = 0; i < 3; i++) s = step(d, builtinSystems, s, []);
+  assert.equal(s.scene, "end", "winWhen + onWin 으로 엔딩 씬");
+  assert.equal(s.status, "playing");
+  for (let i = 0; i < 3; i++) s = step(d, builtinSystems, s, []);
+  assert.equal(s.scene, "end", "아직 3틱이 안 지남");
+  s = step(d, builtinSystems, s, []);
+  assert.equal(s.scene, "menu");
+});
+
+test("씬: 유효 정의는 씬 값을 덮어쓴다", () => {
+  const d = base();
+  assert.equal(sceneDef(d, "menu").initial.length, 0);
+  assert.equal(sceneDef(d, "play").initial.length, 1);
+  assert.equal(sceneDef(d, "nope"), d);
+});
+
+test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 결정", () => {
+  const d = { ...base(), scenes: undefined, startScene: undefined };
+  let s = createState(d, 1);
+  s = step(d, builtinSystems, s, ["right"]);
+  const e = s.entities[0];
+  assert.equal(e.sprite, "run");
+  assert.equal(e.data.facing, 1);
+  const start = Number(e.data.animStart);
+  // fps 5, tickRate 10 → 2틱마다 다음 프레임
+  assert.equal(currentSprite(d, e, start), d.sprites!.a);
+  assert.equal(currentSprite(d, e, start + 2), d.sprites!.b);
+  assert.equal(currentSprite(d, e, start + 4), d.sprites!.c);
+  assert.equal(currentSprite(d, e, start + 6), d.sprites!.a, "루프");
+  const once = { ...e, sprite: "once" };
+  assert.equal(currentSprite(d, once, start + 100), d.sprites!.b, "loop:false 는 마지막 프레임에서 멈춤");
+});
+
+test("포인터: '@x,y' 토큰은 ctx.pointer 가 되고 액션이 아니다", () => {
+  assert.deepEqual(parseInput(["steer", "@30,40"]), { actions: new Set(["steer"]), pointer: { x: 30, y: 40 } });
+  const d = { ...base(), scenes: undefined, startScene: undefined };
+  let s = createState(d, 1);
+  s = step(d, builtinSystems, s, ["@50,10"]); // steer 를 안 누르면 무시
+  assert.equal(s.entities[0].pos.y, 50);
+  s = step(d, builtinSystems, s, ["steer", "@50,10"]);
+  assert.equal(s.entities[0].pos.y, 40, "speed 100 * dt 0.1 = 10px 위로");
+});
+
+test("저장: saved 값으로 시작하고 리플레이에 기록된다", () => {
+  const d = { ...base(), scenes: undefined, startScene: undefined };
+  assert.equal(createState(d, 1, { best: 42, score: 999 }).vars.best, 42);
+  assert.equal(createState(d, 1, { score: 999 }).vars.score, 0, "save.vars 에 없는 변수는 무시");
+  const r = runHeadless(d, builtinSystems, { seed: 1, maxTicks: 10, saved: { best: 42 } });
+  assert.equal(r.vars.best, 42, "max 는 더 큰 값 유지");
+  assert.deepEqual(r.replay.saved, { best: 42 });
+  const again = runHeadless(d, builtinSystems, { seed: 1, maxTicks: 10, inputs: r.replay.inputs, saved: r.replay.saved });
+  assert.equal(again.hash, r.hash);
+});
+
+test("이벤트: emit 은 a 엔티티 위치를 기록 (파티클용)", () => {
+  const d: GameDef = {
+    ...base(),
+    scenes: undefined,
+    startScene: undefined,
+    prefabs: { hero: { tags: ["hero"] }, coin: { tags: ["coin"] } },
+    initial: [{ prefab: "hero", pos: { x: 20, y: 30 } }, { prefab: "coin", pos: { x: 20, y: 30 } }],
+    systems: [{ use: "collide", with: { a: "hero", b: "coin", event: "got" } }],
+  };
+  const s = step(d, builtinSystems, createState(d, 1), []);
+  assert.deepEqual(
+    s.events.map(({ type, x, y }) => ({ type, x, y })),
+    [{ type: "got", x: 20, y: 30 }],
+  );
+});
+
+test("음표: 파싱과 오류", () => {
+  const n = parseNotes("A4 _ - C5");
+  assert.ok(!("error" in n));
+  assert.equal(n.length, 3);
+  assert.ok("freq" in n[0] && Math.abs(n[0].freq - 440) < 1e-9 && n[0].steps === 2);
+  assert.ok("freq" in n[2] && Math.abs(n[2].freq - 523.25) < 0.01);
+  assert.ok("error" in parseNotes("H4"));
+  assert.ok("error" in parseNotes("_ C4"));
+});

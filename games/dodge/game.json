@@ -2,16 +2,19 @@
   "$schema": "../../schema/game.schema.json",
   "id": "dodge",
   "title": "Dodge",
-  "description": "떨어지는 운석을 피하고 코인을 모으세요. 점수 300점이면 승리.",
+  "description": "떨어지는 운석을 피하고 코인을 모으세요. 점수 300점이면 승리. 키보드·게임패드, 또는 마우스/손가락으로 끌어서 이동.",
   "tickRate": 60,
   "world": { "width": 480, "height": 640, "background": "#0f172a" },
+  "pointer": true,
   "actions": {
     "left": { "keys": ["ArrowLeft", "a"] },
     "right": { "keys": ["ArrowRight", "d"] },
     "up": { "keys": ["ArrowUp", "w"] },
-    "down": { "keys": ["ArrowDown", "s"] }
+    "down": { "keys": ["ArrowDown", "s"] },
+    "steer": { "keys": [], "mouse": ["left"] }
   },
-  "vars": { "score": 0, "lives": 3 },
+  "vars": { "score": 0, "lives": 3, "best": 0 },
+  "save": { "vars": ["best"] },
   "prefabs": {
     "player": { "tags": ["player"], "shape": "rect", "size": { "x": 28, "y": 28 }, "color": "#38bdf8" },
     "rock": { "tags": ["hazard"], "shape": "circle", "size": { "x": 26, "y": 26 }, "color": "#f97316" },
@@ -20,6 +23,7 @@
   "initial": [{ "prefab": "player", "pos": { "x": 240, "y": 580 } }],
   "systems": [
     { "use": "controlVelocity", "with": { "tag": "player", "speed": 260 } },
+    { "use": "followPointer", "with": { "tag": "player", "speed": 260, "action": "steer" } },
     { "use": "spawner", "with": { "prefab": "rock", "everyTicks": 40, "minEveryTicks": 16, "rampPerSpawn": 0.35, "speedY": [140, 260] } },
     { "use": "spawner", "with": { "prefab": "coin", "everyTicks": 90 } },
     { "use": "magnet", "with": { "tag": "coin", "target": "player", "radius": 90, "strength": 220 } },
@@ -31,12 +35,33 @@
     { "use": "collide", "with": { "a": "player", "b": "coin", "event": "pickup" } },
     { "use": "onEvent", "with": { "event": "hit", "do": [{ "op": "destroy", "target": "b" }, { "op": "addVar", "var": "lives", "value": -1 }] } },
     { "use": "onEvent", "with": { "event": "pickup", "do": [{ "op": "destroy", "target": "b" }, { "op": "addVar", "var": "score", "value": 10 }] } },
-    { "use": "everyTicks", "with": { "every": 30, "do": [{ "op": "addVar", "var": "score", "value": 1 }] } },
+    { "use": "everyTicks", "with": { "every": 30, "do": [{ "op": "addVar", "var": "score", "value": 1 }, { "op": "max", "var": "best", "from": "score" }] } },
     { "use": "loseWhenZero", "with": { "var": "lives" } },
     { "use": "winWhen", "with": { "var": "score", "gte": 300 } }
   ],
+  "particles": {
+    "explosion": { "count": 28, "speed": [60, 240], "life": 0.6, "size": 4, "colors": ["#f97316", "#ef4444", "#fde047"] },
+    "sparkle": { "count": 10, "speed": [40, 120], "life": 0.4, "size": 3, "colors": ["#facc15", "#ffffff"] }
+  },
+  "fx": { "hit": "explosion", "pickup": "sparkle" },
+  "sounds": {
+    "hit": { "wave": "sawtooth", "freq": 180, "freqEnd": 40, "duration": 0.3, "volume": 0.2 },
+    "coin": { "wave": "triangle", "freq": 990, "freqEnd": 1480, "duration": 0.08 }
+  },
+  "sfx": { "hit": "hit", "pickup": "coin" },
+  "bgm": "space",
+  "music": {
+    "space": {
+      "bpm": 120,
+      "voices": [
+        { "wave": "triangle", "volume": 0.12, "notes": "A2 - A2 - A2 - G2 - F2 - F2 - F2 - G2 -" },
+        { "wave": "square", "volume": 0.03, "notes": "A4 C5 E5 C5 A4 C5 E5 C5 F4 A4 C5 A4 G4 B4 D5 B4" }
+      ]
+    }
+  },
   "hud": [
     { "text": "Score {score}", "x": 12, "y": 24 },
+    { "text": "Best {best}", "x": 240, "y": 24, "align": "center", "size": 14, "color": "#94a3b8" },
     { "text": "Lives {lives}", "x": 468, "y": 24, "align": "right" }
   ]
 }

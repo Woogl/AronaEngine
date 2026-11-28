@@ -1,0 +1,63 @@
+// 파티클 연출. 시뮬레이션 이벤트(위치 포함)를 보고 브라우저에서만 그린다. State 에 들어가지 않으므로 결정론·해시와 무관.
+// 그래도 스크린샷이 매번 같도록 자체 시드 난수를 쓴다.
+import type { GameDef, GameEvent } from "./types.ts";
+
+interface P {
+  x: number; y: number; vx: number; vy: number;
+  age: number; life: number; size: number; color: string; g: number;
+}
+
+export function createFx(def: GameDef) {
+  let ps: P[] = [];
+  let seed = 0x9e3779b9;
+  const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const burst = (name: string, x: number, y: number) => {
+    const d = def.particles?.[name];
+    if (!d) return;
+    const base = ((d.angle ?? -90) * Math.PI) / 180;
+    const spread = ((d.spread ?? 360) * Math.PI) / 180;
+    for (let i = 0; i < d.count; i++) {
+      const a = base + (rnd() - 0.5) * spread;
+      const sp = d.speed[0] + rnd() * ((d.speed[1] ?? d.speed[0]) - d.speed[0]);
+      ps.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        age: 0, life: d.life * (0.6 + rnd() * 0.4), size: d.size ?? 4,
+        color: d.colors[Math.floor(rnd() * d.colors.length)], g: d.gravity ?? 0,
+      });
+    }
+  };
+  return {
+    onEvents(events: GameEvent[]) {
+      for (const ev of events) {
+        const name = def.fx?.[ev.type];
+        if (name && ev.x !== undefined && ev.y !== undefined) burst(name, ev.x, ev.y);
+      }
+    },
+    clear: () => void (ps = []),
+    update(dt: number) {
+      for (const p of ps) {
+        p.age += dt;
+        p.vy += p.g * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+      }
+      ps = ps.filter((p) => p.age < p.life);
+    },
+    draw(g: CanvasRenderingContext2D) {
+      for (const p of ps) {
+        g.globalAlpha = Math.max(0, 1 - p.age / p.life);
+        g.fillStyle = p.color;
+        g.fillRect(Math.round(p.x - p.size / 2), Math.round(p.y - p.size / 2), p.size, p.size);
+      }
+      g.globalAlpha = 1;
+    },
+    get count() {
+      return ps.length;
+    },
+  };
+}
