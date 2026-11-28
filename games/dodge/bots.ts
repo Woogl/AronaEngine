@@ -14,7 +14,7 @@ export const greedy: Policy = (s, def) => {
   if (!p) return [];
   const rocks = entities(s).filter((e) => has(e, "hazard"));
   const gems = entities(s).filter((e) => has(e, "gem") || has(e, "heart"));
-  const W = def.world.width;
+  const width = def.world.width;
   const danger = (x: number) =>
     rocks.reduce((sum, r) => {
       const dy = p.pos.y - r.pos.y;
@@ -23,7 +23,7 @@ export const greedy: Policy = (s, def) => {
       const reach = r.size.x / 2 + p.size.x / 2 + 14;
       const dx = Math.abs(rx - x);
       return sum + (dx < reach ? (260 - dy) * (reach - dx) : 0);
-    }, 0) + (x < 20 || x > W - 20 ? 1e6 : 0);
+    }, 0) + (x < 20 || x > width - 20 ? 1e6 : 0);
   const options: [string[], number][] = [
     [["left"], p.pos.x - 30],
     [[], p.pos.x],
