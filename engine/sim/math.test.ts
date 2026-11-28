@@ -63,6 +63,7 @@ test("cosSin: 90° 접기가 정확하다 (cosSin(θ+90) === [-sin θ, cos θ]),
 test("angleOf: 정수 도의 방향각 (0 오른쪽, 90 아래, -90 위, 180 왼쪽), cosSin 으로 되돌리면 같은 방향", () => {
   assert.deepEqual([angleOf(1, 0), angleOf(0, 1), angleOf(0, -1), angleOf(-1, 0), angleOf(0, 0)], [0, 90, -90, 180, 0]);
   assert.deepEqual([angleOf(1, -1), angleOf(-1, -1), angleOf(-1, 1), angleOf(1, 1)], [-45, -135, 135, 45]);
+  assert.deepEqual([angleOf(5e-324, 5e-324), angleOf(-1e-300, 1e-300), angleOf(1e308, -1e308), angleOf(Infinity, 0), angleOf(Number.NaN, 1)], [45, 135, -45, 0, 0], "아주 작거나 큰 벡터, 무한·NaN");
   for (let d = -179; d <= 180; d++) {
     const [c, s] = cosSin(d);
     assert.equal(angleOf(c * 520, s * 520), d, `${d}°`);
