@@ -29,10 +29,38 @@ await page.waitForFunction(() => window.__engine && window.__engine.renderer() !
 const wait = (ms) => page.waitForTimeout(ms);
 const player = () => page.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
 
+// 0) 실제 키보드: 사람처럼 아주 짧게 탭(한 틱보다 짧음)해서 시작하고, 길게 눌러 움직인다
+const checks = {};
+await page.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
+const startScene = await page.evaluate(() => window.__engine.getState().scene);
+const keyName = (k) => (k === " " ? "Space" : k); // Playwright 키 이름
+if (startScene && !(await player())) {
+  await wait(600); // 시작 화면의 minTicks 대기
+  const keys = await page.evaluate(() =>
+    Object.entries(window.__engine.def.actions)
+      .filter(([n]) => !["left", "right", "up", "down"].includes(n))
+      .map(([, a]) => a.keys[0])
+      .filter(Boolean),
+  );
+  // down 과 up 을 같은 작업 안에서 보낸다 = 한 틱보다 짧은 탭 (Playwright keyboard.press 는 두 호출 사이가 벌어져 이 경우를 못 만든다)
+  await page.evaluate((ks) => ks.forEach((key) => (dispatchEvent(new KeyboardEvent("keydown", { key })), dispatchEvent(new KeyboardEvent("keyup", { key })))), keys);
+  await wait(300);
+  checks.keyTapStart = (await page.evaluate(() => window.__engine.getState().scene)) !== startScene;
+}
+{
+  const rightKey = await page.evaluate(() => window.__engine.def.actions.right?.keys[0]);
+  const b0 = await player();
+  if (rightKey && b0) {
+    await page.keyboard.down(keyName(rightKey));
+    await wait(400);
+    await page.keyboard.up(keyName(rightKey));
+    const b1 = await player();
+    checks.keyHoldRight = !!b1 && b1.x > b0.x;
+  }
+}
+
 // 1) 실시간 입력 검사 (게임패드 → 액션). 시작 화면이 있으면 A 버튼으로 시작
 await page.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
-const checks = {};
-const startScene = await page.evaluate(() => window.__engine.getState().scene);
 if (startScene && !(await player())) {
   await page.evaluate(() => (window.__pad = [0]));
   await wait(600);
