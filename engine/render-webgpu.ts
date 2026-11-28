@@ -1,0 +1,345 @@
+// WebGPU 렌더러 (유일한 렌더러): 그리기 목록(draw.ts)을 인스턴스 사각형으로 그린다. 스프라이트는 아틀라스 텍스처 한 장.
+// 글자(HUD)는 2D 캔버스에 그려 텍스처로 올리고, 명령 순서 그대로 화면 크기 사각형으로 겹친다 (뒤 명령이 글자를 덮을 수 있게).
+// WebGPU 를 쓸 수 없으면 null (renderer.ts → 미지원 안내).
+import { drawText, measurer } from "./text-layer.ts";
+import type { DrawCmd, Frame } from "./draw.ts";
+import type { SpriteDef } from "./types.ts";
+
+const SHADER = /* wgsl */ `
+struct View { size: vec2f };
+@group(0) @binding(0) var<uniform> view: View;
+@group(0) @binding(1) var atlas: texture_2d<f32>;
+@group(0) @binding(2) var samp: sampler;
+
+struct Inst {
+  @location(0) rect: vec4f,   // x, y, w, h (px)
+  @location(1) uv: vec4f,     // u0, v0, u1, v1
+  @location(2) color: vec4f,  // 위 색 (rgba 0..1)
+  @location(3) color2: vec4f, // 아래 색 (세로 그라데이션)
+  @location(4) mode: f32,     // 0 단색, 1 텍스처, 2 원
+};
+struct Out {
+  @builtin(position) pos: vec4f,
+  @location(0) uv: vec2f,
+  @location(1) color: vec4f,
+  @location(2) local: vec2f,
+  @location(3) @interpolate(flat) mode: f32,
+  @location(4) @interpolate(flat) radius: f32,
+};
+
+@vertex fn vs(@builtin(vertex_index) vi: u32, i: Inst) -> Out {
+  let corner = vec2f(f32(vi & 1u), f32((vi >> 1u) & 1u));
+  let px = i.rect.xy + corner * i.rect.zw;
+  var o: Out;
+  o.pos = vec4f(px.x / view.size.x * 2.0 - 1.0, 1.0 - px.y / view.size.y * 2.0, 0.0, 1.0);
+  o.uv = mix(i.uv.xy, i.uv.zw, corner);
+  o.color = mix(i.color, i.color2, corner.y);
+  o.local = (corner - 0.5) * i.rect.zw;
+  o.mode = i.mode;
+  o.radius = i.rect.z * 0.5;
+  return o;
+}
+
+@fragment fn fs(o: Out) -> @location(0) vec4f {
+  if (o.mode > 1.5) {
+    let a = clamp(o.radius - length(o.local) + 0.5, 0.0, 1.0); // 원: 가장자리 1px 부드럽게
+    return vec4f(o.color.rgb, o.color.a * a);
+  }
+  if (o.mode > 0.5) {
+    return textureSampleLevel(atlas, samp, o.uv, 0.0);
+  }
+  return o.color;
+}
+`;
+
+// WebGPU 사용 플래그 (사양의 값. TS 표준 타입에 상수가 없어 여기 둔다)
+const BUF = { MAP_READ: 1, COPY_DST: 8, VERTEX: 32, UNIFORM: 64 };
+const TEX = { COPY_SRC: 1, COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
+
+const FLOATS = 17; // 인스턴스 하나: rect 4 + uv 4 + color 4 + color2 4 + mode 1
+
+/** CSS 색 → [r, g, b, a] (0..1). 16진수와 rgba(r, g, b, a) 는 직접, 그 밖은 2D 캔버스로 정규화  */
+const colorCache = new Map<string, [number, number, number, number]>();
+let probe: CanvasRenderingContext2D | null = null;
+export function parseColor(css: string): [number, number, number, number] {
+  const hit = colorCache.get(css);
+  if (hit) return hit;
+  let out: [number, number, number, number] = [0, 0, 0, 1];
+  const s = css.trim();
+  const hex = /^#([0-9a-f]{3,8})$/i.exec(s)?.[1];
+  // 브라우저 정규형 "rgba(r, g, b, a)" 만 직접 읽고, 나머지(이름·hsl·CSS4 문법)는 2D 캔버스로 정규화
+  const fn = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(s);
+  if (hex && [3, 4, 6, 8].includes(hex.length)) {
+    const full = hex.length <= 4 ? [...hex].map((c) => c + c).join("") : hex;
+    const n = (i: number) => parseInt(full.slice(i * 2, i * 2 + 2), 16) / 255;
+    out = [n(0), n(1), n(2), full.length === 8 ? n(3) : 1];
+  } else if (fn) {
+    out = [Number(fn[1]) / 255, Number(fn[2]) / 255, Number(fn[3]) / 255, fn[4] === undefined ? 1 : Number(fn[4])];
+  } else {
+    probe ??= document.createElement("canvas").getContext("2d");
+    if (probe) {
+      probe.fillStyle = "#000";
+      probe.fillStyle = s; // 브라우저가 이름 있는 색 등을 #rrggbb / rgba() 로 정규화
+      const norm = String(probe.fillStyle);
+      if (norm !== s) out = parseColor(norm);
+    }
+  }
+  colorCache.set(css, out);
+  return out;
+}
+
+/** 스프라이트 아틀라스: 모든 스프라이트를 한 텍스처에 (사이 1px 투명 여백, 가까운 픽셀 샘플링) */
+function buildAtlas(sprites: SpriteDef[]) {
+  const aw = Math.max(1024, ...sprites.map((sp) => sp.pixels[0].length + 2)); // 넓은 그림도 한 줄에 들어가게
+  const rects = new Map<SpriteDef, [number, number, number, number]>();
+  let x = 1, y = 1, rowH = 0;
+  for (const sp of sprites) {
+    const w = sp.pixels[0].length, h = sp.pixels.length;
+    if (x + w + 1 > aw) (x = 1), (y += rowH + 1), (rowH = 0);
+    rects.set(sp, [x, y, w, h]);
+    x += w + 1;
+    rowH = Math.max(rowH, h);
+  }
+  let ah = 1;
+  while (ah < y + rowH + 1) ah *= 2;
+  const data = new Uint8Array(aw * ah * 4);
+  for (const [sp, [ax, ay]] of rects)
+    sp.pixels.forEach((row, py) =>
+      [...row].forEach((ch, px) => {
+        if (ch === ".") return;
+        const [r, g, b, a] = parseColor(sp.palette[ch]);
+        const i = ((ay + py) * aw + ax + px) * 4;
+        data.set([Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), Math.round(a * 255)], i);
+      }),
+    );
+  return { W: aw, H: ah, data, rects };
+}
+
+/**
+ * present: "canvas" = WebGPU 캔버스에 바로 출력 (기본). "readback" = WebGPU 로 텍스처에 그린 뒤 픽셀을 읽어 2D 캔버스에 옮긴다.
+ * readback 은 캔버스 출력이 안 되는 소프트웨어 GPU 환경(CI 의 헤드리스 브라우저)용이다. 그리기는 똑같이 WebGPU 가 한다.
+ */
+export async function createWebGpuRenderer(canvas: HTMLCanvasElement, sprites: SpriteDef[], onLost?: (reason: string) => void, present: "canvas" | "readback" = "canvas") {
+  const gpu = navigator.gpu;
+  if (!gpu) return null;
+  const adapter = await gpu.requestAdapter();
+  if (!adapter) return null;
+  const device = await adapter.requestDevice();
+  const format: GPUTextureFormat = present === "readback" ? "rgba8unorm" : gpu.getPreferredCanvasFormat();
+  // 실패할 수 있는 준비(셰이더·파이프라인)를 캔버스를 잡기 전에 끝낸다
+  device.pushErrorScope("validation");
+  const module = device.createShaderModule({ code: SHADER });
+  const attrs: GPUVertexAttribute[] = [0, 1, 2, 3].map((l) => ({ shaderLocation: l, offset: l * 16, format: "float32x4" as GPUVertexFormat }));
+  attrs.push({ shaderLocation: 4, offset: 64, format: "float32" });
+  const pipeline = await device.createRenderPipelineAsync({
+    layout: "auto",
+    vertex: { module, entryPoint: "vs", buffers: [{ arrayStride: FLOATS * 4, stepMode: "instance", attributes: attrs }] },
+    fragment: {
+      module,
+      entryPoint: "fs",
+      targets: [{ format, blend: { color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } } }],
+    },
+    primitive: { topology: "triangle-strip" },
+  });
+  const err = await device.popErrorScope();
+  if (err) throw new Error(`WebGPU 파이프라인 오류: ${err.message}`);
+  // 출력: WebGPU 캔버스, 또는 (readback) 텍스처 → 버퍼 → 2D 캔버스
+  const ctx = present === "canvas" ? (canvas.getContext("webgpu") as GPUCanvasContext | null) : null;
+  const ctx2d = present === "readback" ? canvas.getContext("2d") : null;
+  if (present === "canvas" ? !ctx : !ctx2d) {
+    device.destroy();
+    throw new Error(`캔버스에서 ${present === "canvas" ? "WebGPU" : "2D"} 컨텍스트를 얻지 못했다`);
+  }
+  ctx?.configure({ device, format, alphaMode: "opaque" });
+  const rowBytes = Math.ceil((canvas.width * 4) / 256) * 256; // copyTextureToBuffer 는 줄 길이가 256 의 배수여야 한다
+  const target =
+    present === "readback" ? device.createTexture({ size: [canvas.width, canvas.height], format, usage: TEX.RENDER_ATTACHMENT | TEX.COPY_SRC }) : null;
+  const readBuf = target ? device.createBuffer({ size: rowBytes * canvas.height, usage: BUF.MAP_READ | BUF.COPY_DST }) : null;
+  let reading = false; // 읽는 중이면 다음 프레임은 건너뛴다
+  device.addEventListener("uncapturederror", (e) => console.error("WebGPU 오류:", (e as GPUUncapturedErrorEvent).error.message));
+  let lost = false;
+  void device.lost.then((info) => {
+    lost = true;
+    onLost?.(`WebGPU 장치를 잃었다: ${info.message}`);
+  });
+
+  let atlas = buildAtlas(sprites);
+  let texture: GPUTexture;
+  const sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
+  const uniform = device.createBuffer({ size: 16, usage: BUF.UNIFORM | BUF.COPY_DST });
+  let bind: GPUBindGroup;
+  const upload = () => {
+    texture?.destroy();
+    texture = device.createTexture({ size: [atlas.W, atlas.H], format: "rgba8unorm", usage: TEX.TEXTURE_BINDING | TEX.COPY_DST });
+    device.queue.writeTexture({ texture }, atlas.data, { bytesPerRow: atlas.W * 4 }, [atlas.W, atlas.H]);
+    bind = device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }],
+    });
+  };
+  upload();
+
+  const size = new Float32Array(4); // 화면 크기 (바뀔 때만 GPU 에 쓴다)
+  let instances = new Float32Array(FLOATS * 1024);
+  let vbuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
+
+  // 글자 겹: 글자 묶음마다 화면 크기 2D 캔버스 하나 → 텍스처 하나 (보통 1~2개)
+  const cw = canvas.width, ch = canvas.height;
+  const layers: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; texture: GPUTexture; bind: GPUBindGroup; key: string }[] = [];
+  const textLayer = (i: number) => {
+    while (layers.length <= i) {
+      const c = document.createElement("canvas");
+      c.width = cw;
+      c.height = ch;
+      const texture = device.createTexture({
+        size: [cw, ch],
+        format: "rgba8unorm",
+        usage: TEX.TEXTURE_BINDING | TEX.COPY_DST,
+      });
+      const tb = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }],
+      });
+      layers.push({ canvas: c, g: c.getContext("2d", { willReadFrequently: true })!, texture, bind: tb, key: "" });
+    }
+    return layers[i];
+  };
+  const measureCtx = textLayer(0).g;
+  const measureText = measurer(measureCtx);
+
+  const put = (n: number, rect: number[], uv: number[], c1: number[], c2: number[], mode: number) => {
+    if ((n + 1) * FLOATS > instances.length) {
+      const bigger = new Float32Array(instances.length * 2);
+      bigger.set(instances);
+      instances = bigger;
+    }
+    const o = n * FLOATS;
+    for (let i = 0; i < 4; i++) {
+      instances[o + i] = rect[i];
+      instances[o + 4 + i] = uv[i];
+      instances[o + 8 + i] = c1[i];
+      instances[o + 12 + i] = c2[i];
+    }
+    instances[o + 16] = mode;
+  };
+
+  return {
+    kind: "webgpu" as const,
+    adapter, // 어댑터를 붙잡아 둔다 (일부 구현에서 참조가 사라지면 장치를 잃는다)
+    measure: measureText,
+    draw(frame: Frame) {
+      if (lost || reading) return;
+      // 새 스프라이트(다른 씬 정의 등)가 나오면 아틀라스를 다시 만든다
+      const missing = new Set<SpriteDef>();
+      for (const c of frame.cmds) if (c.k === "sprite" && !atlas.rects.has(c.sprite)) missing.add(c.sprite);
+      if (missing.size) {
+        atlas = buildAtlas([...atlas.rects.keys(), ...missing]);
+        upload();
+      }
+      // 명령 → 인스턴스. 바인드(아틀라스/글자 겹)가 바뀌는 곳에서 드로 콜을 나눈다
+      let n = 0;
+      const batches: { bind: GPUBindGroup; start: number; count: number }[] = [];
+      const mark = (b: GPUBindGroup) => {
+        const last = batches[batches.length - 1];
+        if (last && last.bind === b) last.count++;
+        else batches.push({ bind: b, start: n, count: 1 });
+      };
+      const none = [0, 0, 0, 0];
+      let layerIndex = 0;
+      let group: DrawCmd[] = [];
+      // 글자 묶음이 차지하는 대략의 영역. 뒤 명령이 이 영역과 겹칠 때만 묶음을 닫는다 (HUD 아이콘 옆 글자는 한 겹으로)
+      let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
+      const flushText = () => {
+        if (!group.length) return;
+        const layer = textLayer(layerIndex++);
+        const key = JSON.stringify(group);
+        if (layer.key !== key) {
+          // 바뀐 글자만 다시 그려 올린다 (보통 HUD 는 점수가 바뀔 때만)
+          layer.g.clearRect(0, 0, cw, ch);
+          for (const c of group) if (c.k === "text") drawText(layer.g, c);
+          // 픽셀을 CPU 로 읽어 올린다. copyExternalImageToTexture 는 일부 환경(소프트웨어 GPU 등)에서 장치를 잃게 만든다
+          const img = layer.g.getImageData(0, 0, cw, ch);
+          device.queue.writeTexture({ texture: layer.texture }, img.data, { bytesPerRow: cw * 4 }, [cw, ch]);
+          layer.key = key;
+        }
+        mark(layer.bind);
+        put(n++, [0, 0, frame.width, frame.height], [0, 0, 1, 1], none, none, 1);
+        group = [];
+        gx0 = gy0 = Infinity;
+        gx1 = gy1 = -Infinity;
+      };
+      const overlapsText = (x: number, y: number, w: number, h: number) => group.length > 0 && x < gx1 && x + w > gx0 && y < gy1 && y + h > gy0;
+      for (const c of frame.cmds) {
+        if (c.k === "text") {
+          const w = measureText(c.text, c.size);
+          const x0 = c.align === "center" ? c.x - w / 2 : c.x;
+          gx0 = Math.min(gx0, x0 - 2);
+          gx1 = Math.max(gx1, x0 + w + c.size / 10 + 2);
+          gy0 = Math.min(gy0, c.y - c.size * 1.2);
+          gy1 = Math.max(gy1, c.y + c.size * 0.4 + c.size / 10);
+          group.push(c);
+          continue;
+        }
+        const r = c.k === "circle" ? [c.x - c.r, c.y - c.r, c.r * 2, c.r * 2] : [c.x, c.y, c.w, c.h];
+        if (overlapsText(r[0], r[1], r[2], r[3])) flushText();
+        if (c.k === "rect") {
+          const col = parseColor(c.color);
+          const a = [col[0], col[1], col[2], col[3] * (c.alpha ?? 1)];
+          mark(bind);
+          put(n++, [c.x, c.y, c.w, c.h], none, a, a, 0);
+        } else if (c.k === "circle") {
+          const col = parseColor(c.color);
+          mark(bind);
+          put(n++, [c.x - c.r, c.y - c.r, c.r * 2, c.r * 2], none, col, col, 2);
+        } else if (c.k === "sprite") {
+          const [ax, ay, w, h] = atlas.rects.get(c.sprite)!;
+          const u0 = ax / atlas.W, u1 = (ax + w) / atlas.W, v0 = ay / atlas.H, v1 = (ay + h) / atlas.H;
+          mark(bind);
+          put(n++, [c.x, c.y, c.w, c.h], c.flip ? [u1, v0, u0, v1] : [u0, v0, u1, v1], none, none, 1);
+        } else {
+          const k = c.colors.length - 1;
+          for (let i = 0; i < k; i++) {
+            const y0 = c.y + (c.h * i) / k, y1 = c.y + (c.h * (i + 1)) / k;
+            mark(bind);
+            put(n++, [c.x, y0, c.w, y1 - y0], none, parseColor(c.colors[i]), parseColor(c.colors[i + 1]), 0);
+          }
+        }
+      }
+      flushText();
+      if (vbuf.size < n * FLOATS * 4) {
+        vbuf.destroy();
+        vbuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
+      }
+      if (frame.width !== size[0] || frame.height !== size[1]) {
+        size[0] = frame.width;
+        size[1] = frame.height;
+        device.queue.writeBuffer(uniform, 0, size);
+      }
+      if (n) device.queue.writeBuffer(vbuf, 0, instances, 0, n * FLOATS);
+      const enc = device.createCommandEncoder();
+      const pass = enc.beginRenderPass({
+        colorAttachments: [{ view: (target ?? ctx!.getCurrentTexture()).createView(), loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+      });
+      pass.setPipeline(pipeline);
+      pass.setVertexBuffer(0, vbuf);
+      for (const b of batches) {
+        pass.setBindGroup(0, b.bind);
+        pass.draw(4, b.count, 0, b.start);
+      }
+      pass.end();
+      if (target && readBuf) enc.copyTextureToBuffer({ texture: target }, { buffer: readBuf, bytesPerRow: rowBytes }, [canvas.width, canvas.height]);
+      device.queue.submit([enc.finish()]);
+      if (target && readBuf && ctx2d) {
+        reading = true;
+        void readBuf.mapAsync(1 /* GPUMapMode.READ */).then(() => {
+          const src = new Uint8Array(readBuf.getMappedRange());
+          const img = ctx2d.createImageData(canvas.width, canvas.height);
+          for (let y = 0; y < canvas.height; y++) img.data.set(src.subarray(y * rowBytes, y * rowBytes + canvas.width * 4), y * canvas.width * 4);
+          readBuf.unmap();
+          ctx2d.putImageData(img, 0, 0);
+          reading = false;
+        }, () => void (reading = false)); // 장치를 잃으면 거부된다 (그때는 lost 가 그리기를 막는다)
+      }
+    },
+  };
+}

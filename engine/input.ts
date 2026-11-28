@@ -27,6 +27,8 @@ export function padPressed(gp: Gamepad, b: string): boolean {
 export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGesture: () => void) {
   const held = new Set<string>(); // 키보드 + 터치 패드
   const mouseHeld = new Set<string>();
+  // 한 틱보다 짧게 눌렀다 뗀 키도 다음 틱에 한 번은 들어가게 기억한다 (빠른 탭이 사라지지 않게)
+  const tapped = new Set<string>();
   const keyToAction = new Map<string, string>();
   const mouseToAction = new Map<string, string[]>();
   for (const [name, a] of Object.entries(def.actions)) {
@@ -39,7 +41,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
   addEventListener("keydown", (e) => {
     onUserGesture();
     const a = keyToAction.get(e.key);
-    if (a) (held.add(a), e.preventDefault());
+    if (a) (held.add(a), tapped.add(a), e.preventDefault());
   });
   addEventListener("keyup", (e) => {
     const a = keyToAction.get(e.key);
@@ -74,7 +76,8 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
     held,
     /** 이번 틱 액션. cam: 카메라 오프셋 (포인터를 월드 좌표로) */
     read(cam: { x: number; y: number }): string[] {
-      const out = new Set([...held, ...mouseHeld]);
+      const out = new Set([...held, ...mouseHeld, ...tapped]);
+      tapped.clear();
       for (const gp of navigator.getGamepads?.() ?? []) {
         if (!gp) continue;
         for (const [name, a] of Object.entries(def.actions)) {
@@ -92,6 +95,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, onUserGestu
     },
     clear() {
       held.clear();
+      tapped.clear();
       mouseHeld.clear();
     },
   };

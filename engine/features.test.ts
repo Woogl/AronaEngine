@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { entities } from "./ecs.ts";
 import { runHeadless } from "./headless.ts";
 import { parseNotes } from "./music.ts";
-import { currentSprite } from "./render-canvas.ts";
+import { currentSprite } from "./draw.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
 import { createState, parseInput, sceneDef, step } from "./world.ts";

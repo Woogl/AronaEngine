@@ -32,7 +32,10 @@ engine/
   systems.ts       빌트인 시스템 (카탈로그는 schema/systems.md 로 자동 생성)
   validate.ts      game.json 정적 검증 (사람이 읽는 오류 메시지)
   headless.ts      runHeadless: 봇/리플레이로 끝까지 실행
-  render-canvas.ts Canvas2D 렌더러 (상태를 읽기만 함)
+  draw.ts          그리기 목록: State → 백엔드와 무관한 그리기 명령 (렌더러 인터페이스)
+  renderer.ts      렌더러 인터페이스·만들기 (WebGPU 하나, 없으면 미지원 안내)
+  render-webgpu.ts WebGPU 렌더러 (인스턴스 사각형 한 번에, 스프라이트 아틀라스)
+  text-layer.ts    HUD 글자를 2D 캔버스에 그림 (WebGPU 가 텍스처로 올림)
   touch.ts         모바일 가상 패드 (actions 에서 자동 생성)
   schema.ts        game.json JSON Schema (+ schema/game.schema.json)
   browser.ts       고정 타임스텝 루프 + 입력/오디오/파티클/저장 + window.__engine

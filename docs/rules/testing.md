@@ -20,7 +20,10 @@ npm run map                # 코드 지도: 파일마다 하는 일 한 줄 (--c
 npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사만: npm run format:check)
 ```
 한 번에: `npm run check` (`npm run schema` 로 생성물을 먼저 만든다). 사람이 볼 때는 `npm run dev` (http://localhost:8000, 저장하면 자동 새로고침).
-브라우저 스모크는 가짜 게임패드·마우스 입력과 시작 화면 통과까지 확인한다. 처음 한 번 `npx playwright install chromium` 이 필요하다. PR 마다 GitHub Actions CI 가 같은 검사를 돌리고 스크린샷을 아티팩트로 올린다. 스크린샷은 직접 열어 화면을 눈으로 확인한다.
+브라우저 스모크는 실제 키보드(한 틱보다 짧은 탭·길게 누르기)·가짜 게임패드·마우스 입력과 시작 화면 통과, 렌더러가 WebGPU 인지까지 확인한다. Windows 는 설치된 Edge, 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU 로 돌고, 리눅스는 화면 출력만 픽셀 읽기(`?present=readback`)로 한다 (그리기는 똑같이 WebGPU). 처음 한 번 `npx playwright install chromium` 이 필요하다. PR 마다 GitHub Actions CI 가 같은 검사를 돌리고 스크린샷을 아티팩트로 올린다. 스크린샷은 직접 열어 화면을 눈으로 확인한다.
+
+## 테스트 뒤 정리
+테스트용으로 띄운 브라우저·탭·개발 서버·백그라운드 프로세스는 테스트가 끝나면 닫는다 (남으면 CPU·메모리를 쓰고 소리가 난다). 스크립트는 실패해도 `finally` 에서 브라우저를 닫는다.
 
 ## 검증 기준 (약화 금지의 자세한 내용)
 - 테스트 기준치(봇 승률·시드·한계값)는 `baseline.json` 에 두고 테스트는 `baseline(id)`(`contract.ts`)로 읽는다.
@@ -33,5 +36,5 @@ npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사�
 같은 해시가 나오면 재현 성공. 이 리플레이를 테스트로 박제한 뒤 고친다.
 
 ## 브라우저 디버그 API (`window.__engine`)
-`pause() resume() reset(seed) step(n, actions) dump(id?) getState() hash() exportReplay() mute() music() particles() clearSave()`. 상태를 볼 때는 `dump()` (엔티티별 JSON), 헤드리스는 `npm run sim -- <game> --dump`.
+`pause() resume() reset(seed) step(n, actions) dump(id?) renderer() getState() hash() exportReplay() mute() music() particles() clearSave()`. 상태를 볼 때는 `dump()` (엔티티별 JSON), 헤드리스는 `npm run sim -- <game> --dump`.
 브라우저와 헤드리스는 같은 입력이면 같은 해시를 낸다 (검증됨).

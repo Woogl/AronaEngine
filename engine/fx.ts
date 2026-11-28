@@ -1,5 +1,6 @@
 // 파티클 연출. 시뮬레이션 이벤트(위치 포함)를 보고 브라우저에서만 그린다. State 에 들어가지 않으므로 결정론·해시와 무관.
 // 그래도 스크린샷이 매번 같도록 자체 시드 난수를 쓴다.
+import type { DrawCmd } from "./draw.ts";
 import type { GameDef, GameEvent } from "./types.ts";
 
 interface P {
@@ -53,13 +54,17 @@ export function createFx(def: GameDef) {
       }
       ps = ps.filter((p) => p.age < p.life);
     },
-    draw(g: CanvasRenderingContext2D) {
-      for (const p of ps) {
-        g.globalAlpha = Math.max(0, 1 - p.age / p.life);
-        g.fillStyle = p.color;
-        g.fillRect(Math.round(p.x - p.size / 2), Math.round(p.y - p.size / 2), p.size, p.size);
-      }
-      g.globalAlpha = 1;
+    /** 월드 좌표 그리기 명령 (draw.ts 의 world 층에 넣는다) */
+    cmds(): DrawCmd[] {
+      return ps.map((p) => ({
+        k: "rect" as const,
+        x: Math.round(p.x - p.size / 2),
+        y: Math.round(p.y - p.size / 2),
+        w: p.size,
+        h: p.size,
+        color: p.color,
+        alpha: Math.max(0, 1 - p.age / p.life),
+      }));
     },
     get count() {
       return ps.length;

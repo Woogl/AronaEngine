@@ -15,10 +15,10 @@ test("import 문을 찾는다 (여러 줄·type·재수출·동적)", () => {
 });
 
 test("규칙 위반을 잡는다", () => {
-  assert.match(violation("engine/world.ts", "./render-canvas.ts") ?? "", /sim 층이 browser 층/);
+  assert.match(violation("engine/world.ts", "./render-webgpu.ts") ?? "", /sim 층이 browser 층/);
   assert.equal(violation("engine/browser.ts", "./world.ts"), undefined);
   assert.match(violation("engine/world.ts", "./contract.ts") ?? "", /sim 은 sim 만/);
-  assert.match(violation("engine/world.ts", "./render-canvas.js") ?? "", /ENGINE 표에 없는/);
+  assert.match(violation("engine/world.ts", "./render-webgpu.js") ?? "", /ENGINE 표에 없는/);
   assert.match(violation("games/a/bots.ts", "../../engine/contract.ts") ?? "", /공개 API 가 아니다/);
   assert.equal(violation("games/a/a.test.ts", "../../engine/contract.ts"), undefined);
   assert.match(violation("engine/new.ts", "./types.ts") ?? "", /ENGINE 표에 없다/);

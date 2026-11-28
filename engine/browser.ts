@@ -4,7 +4,8 @@ import { dumpState } from "./ecs.ts";
 import { createAudio } from "./audio.ts";
 import { createFx } from "./fx.ts";
 import { createInput } from "./input.ts";
-import { cameraOffset, render, viewSize } from "./render-canvas.ts";
+import { buildFrame, cameraOffset, viewSize } from "./draw.ts";
+import { createRenderer, type Renderer } from "./renderer.ts";
 import { createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, sceneDef, step } from "./world.ts";
 import type { Replay } from "./headless.ts";
@@ -51,12 +52,49 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const view = viewSize(def);
   canvas.width = view.width;
   canvas.height = view.height;
+  canvas.id = "ruon-canvas";
   canvas.style.cssText = "max-width:100%;max-height:100vh;image-rendering:pixelated;outline:none";
   canvas.tabIndex = 0;
   document.body.append(canvas);
   canvas.focus();
-  const g = canvas.getContext("2d")!;
-
+  // 렌더러(WebGPU)는 비동기로 만든다. 만들기 전에는 시뮬레이션만 돈다. 이 브라우저가 WebGPU 를 못 쓰면 안내를 띄운다
+  let renderer: Renderer | undefined;
+  let rendererState: "pending" | "webgpu" | "unsupported" | "lost" = "pending";
+  // 화면을 못 그리면 안내를 띄우고 소리·터치 패드를 끈다 (시뮬레이션과 __engine 은 계속: 테스트·디버깅용)
+  const showNotice = (state: "unsupported" | "lost", reason: string, text: string) => {
+    rendererState = state;
+    renderer = undefined;
+    console.error(reason);
+    audio.setMuted(true);
+    document.querySelectorAll("[data-touchpad]").forEach((el) => el.remove());
+    const note = document.createElement("p");
+    note.id = "ruon-unsupported";
+    note.style.cssText = "color:#e2e8f0;font:16px/1.6 system-ui,sans-serif;text-align:center;max-width:420px;padding:24px";
+    note.textContent = text;
+    canvas.replaceWith(note);
+  };
+  // 장치를 잃으면(드라이버 재시작 등) 같은 캔버스에 다시 만들어 본다. 세 번 실패하면 안내
+  let retries = 0;
+  let attempt = 0; // 시도 번호: 이전 시도의 늦은 결과·분실 알림은 무시한다
+  const start = (): void => {
+    const my = ++attempt;
+    void createRenderer(canvas, def, (reason) => {
+      if (my !== attempt) return;
+      renderer = undefined;
+      rendererState = "pending";
+      console.warn(reason);
+      if (++retries <= 3) start();
+      else showNotice("lost", reason, "그래픽 장치 연결이 끊겼습니다. 페이지를 새로고침해 주세요.");
+    }).then((r) => {
+      if (my !== attempt) return; // 그 사이 장치를 잃어 새 시도가 시작됐다
+      if (r.renderer) {
+        renderer = r.renderer;
+        rendererState = "webgpu";
+        draw();
+      } else showNotice("unsupported", r.reason, "이 브라우저는 WebGPU 를 지원하지 않아 게임을 표시할 수 없습니다. 최신 Chrome·Edge·Safari 로 열어 주세요.");
+    });
+  };
+  start();
   const urlSeed = Number(new URLSearchParams(location.search).get("seed"));
   let seed = opts.seed ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
   const save = createSave(def);
@@ -106,7 +144,12 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   const draw = () => {
     audio.setMusic(sceneDef(def, state.scene).bgm);
-    render(g, def, state, { cam: camPos, shake: fx.shakeOffset(), drawWorld: (c) => fx.draw(c) });
+    if (!renderer) return;
+    try {
+      renderer.draw(buildFrame(def, state, { cam: camPos, shake: fx.shakeOffset(), world: fx.cmds(), measure: renderer.measure }));
+    } catch (e) {
+      console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게
+    }
   };
   const dtMs = 1000 / def.tickRate;
   let acc = 0;
@@ -136,6 +179,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       return id === undefined ? d : d.entities.find((e) => e.id === id);
     },
     hash: () => hashState(state),
+    /** 렌더러 상태: "webgpu" | "pending"(만드는 중) | "unsupported"(이 브라우저에 WebGPU 없음) | "lost"(장치를 잃음) */
+    renderer: () => rendererState,
     pause: () => void (paused = true),
     resume: () => void (paused = false),
     reset: (s?: number) => reset(s),

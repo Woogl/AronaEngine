@@ -5,10 +5,22 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"); // 처음 한 번: npx playwright install chromium
 import { resolve } from "node:path";
 const game = process.argv[2] ?? "dodge";
-const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 520, height: 680 } });
+// 렌더러는 WebGPU 하나다. CI(리눅스)는 Playwright Chromium 의 소프트웨어 WebGPU(SwiftShader), Windows 는 설치된 Edge 로 돈다
+// (Playwright 기본 headless 브라우저는 Windows 에서 WebGPU 장치를 만들지 못한다). RUON_BROWSER=chrome 등으로 바꿀 수 있다
+const channel = process.env.RUON_BROWSER ?? (process.platform === "win32" ? "msedge" : undefined);
+// 리눅스(CI) 헤드리스의 소프트웨어 GPU 는 WebGPU 캔버스 출력에서 장치를 잃는다 → 그리기는 WebGPU, 출력만 픽셀 읽기로
+const present = process.env.RUON_PRESENT ?? (process.platform === "linux" ? "&present=readback" : "");
+const extraArgs = (process.env.RUON_BROWSER_ARGS ?? "").split(" ").filter(Boolean);
+const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu", ...extraArgs], ...(channel ? { channel } : {}) });
+// 실패해도 브라우저를 반드시 닫는다 (남은 브라우저가 CPU·메모리·소리를 쓰지 않게)
 const errors = [];
+const checks = {};
+let r;
+try {
+const page = await browser.newPage({ viewport: { width: 520, height: 680 } });
 page.on("pageerror", (e) => errors.push(String(e)));
+// 렌더러 오류(WebGPU 검증 오류 등)는 pageerror 가 아니라 콘솔에만 나온다
+page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 // 가짜 게임패드: window.__pad 에 누를 버튼 인덱스를 넣으면 navigator.getGamepads 가 돌려준다
 await page.addInitScript(() => {
   window.__pad = [];
@@ -19,15 +31,50 @@ await page.addInitScript(() => {
     },
   ];
 });
-await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42");
-await page.waitForFunction(() => window.__engine);
+await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42" + present);
+await page.waitForFunction(() => window.__engine && window.__engine.renderer() !== "pending");
+{
+  const kind = await page.evaluate(() => window.__engine.renderer());
+  if (kind !== "webgpu") {
+    console.error(`스모크 실패: 렌더러가 ${kind} 다 (WebGPU 를 쓸 수 없다)\n` + errors.join("\n"));
+    await browser.close();
+    process.exit(1);
+  }
+}
 const wait = (ms) => page.waitForTimeout(ms);
 const player = () => page.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
 
+// 0) 실제 키보드: 사람처럼 아주 짧게 탭(한 틱보다 짧음)해서 시작하고, 길게 눌러 움직인다
+await page.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
+const startScene = await page.evaluate(() => window.__engine.getState().scene);
+const keyName = (k) => (k === " " ? "Space" : k); // Playwright 키 이름
+if (startScene && !(await player())) {
+  await wait(600); // 시작 화면의 minTicks 대기
+  const keys = await page.evaluate(() =>
+    Object.entries(window.__engine.def.actions)
+      .filter(([n]) => !["left", "right", "up", "down"].includes(n))
+      .map(([, a]) => a.keys[0])
+      .filter(Boolean),
+  );
+  // down 과 up 을 같은 작업 안에서 보낸다 = 한 틱보다 짧은 탭 (Playwright keyboard.press 는 두 호출 사이가 벌어져 이 경우를 못 만든다)
+  await page.evaluate((ks) => ks.forEach((key) => (dispatchEvent(new KeyboardEvent("keydown", { key })), dispatchEvent(new KeyboardEvent("keyup", { key })))), keys);
+  await wait(300);
+  checks.keyTapStart = (await page.evaluate(() => window.__engine.getState().scene)) !== startScene;
+}
+{
+  const rightKey = await page.evaluate(() => window.__engine.def.actions.right?.keys[0]);
+  const b0 = await player();
+  if (rightKey && b0) {
+    await page.keyboard.down(keyName(rightKey));
+    await wait(400);
+    await page.keyboard.up(keyName(rightKey));
+    const b1 = await player();
+    checks.keyHoldRight = !!b1 && b1.x > b0.x;
+  }
+}
+
 // 1) 실시간 입력 검사 (게임패드 → 액션). 시작 화면이 있으면 A 버튼으로 시작
 await page.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
-const checks = {};
-const startScene = await page.evaluate(() => window.__engine.getState().scene);
 if (startScene && !(await player())) {
   await page.evaluate(() => (window.__pad = [0]));
   await wait(600);
@@ -54,7 +101,7 @@ if (pointer) {
 }
 
 // 3) 결정론적 스텝 (스크린샷용). 시작 화면이면 시작 액션부터
-const r = await page.evaluate(() => {
+r = await page.evaluate(() => {
   const e = window.__engine;
   e.pause();
   e.reset(42);
@@ -65,11 +112,15 @@ const r = await page.evaluate(() => {
   e.step(8, ["right", "jump"]);
   const s = e.getState();
   const kept = s.vars;
-  return { tick: s.tick, scene: s.scene, status: s.status, vars: kept, entities: e.dump().entities.length, particles: e.particles(), hash: e.hash() };
+  return { renderer: e.renderer(), tick: s.tick, scene: s.scene, status: s.status, vars: kept, entities: e.dump().entities.length, particles: e.particles(), hash: e.hash() };
 });
+await page.waitForTimeout(100); // 마지막 프레임이 화면에 올라가게
 await page.screenshot({ path: `dist/${game}-smoke.png` });
 console.log(JSON.stringify({ ...r, checks, errors }));
-await browser.close();
+} finally {
+  await browser.close();
+}
+if (r.renderer !== "webgpu") errors.push(`렌더러가 ${r.renderer} 다 (이 브라우저에서 WebGPU 를 쓸 수 없다)`);
 const failed = Object.entries(checks).filter(([, v]) => v === false);
 if (errors.length || failed.length) {
   console.error("스모크 실패:", failed.map(([k]) => k).join(", "), errors.join("\n"));
