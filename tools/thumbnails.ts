@@ -2,17 +2,20 @@
 //   썸네일: game.json thumbnail 이 없으면 게임 첫 화면, { bot, seed, seconds } 면 봇 플레이 화면을 Chromium(WebGPU) 캔버스에서 찍고,
 //   { image } 면 games/<id>/thumbnail.png 를 복사한다.
 //   결정론: 썸네일 계획 + 봇마다 긴 플레이(replayPlans)를 Chromium(그리며)·Firefox(시뮬레이션만)에서 재생해,
-//   끝 해시가 헤드리스(Node)와 셋 다 같은지 본다. 하나라도 다르면 실패.
+//   끝 해시가 헤드리스(Node)와 셋 다 같은지 본다. 하나라도 다르면 실패. 찍은 썸네일이 빈 화면(tools/frame-stats.ts)이어도 실패.
 // 처음 한 번: npx playwright install chromium firefox
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { replayPlans, thumbnailPlan, type ThumbnailPlan } from "../engine/sim/thumbnail.ts";
 import type { GameModule } from "../engine/test/contract.ts";
 import type { Browser } from "playwright";
 import { launchBrowser, openReplay, type Replay } from "./browser-replay.ts";
+import { blankReason, frameStats } from "./frame-stats.ts";
 
 const games = process.argv[2] ? [process.argv[2]] : readdirSync("games").filter((g) => existsSync(`games/${g}/game.json`));
 if (!process.argv[2]) rmSync("dist/thumbs", { recursive: true, force: true }); // 지운/이름 바꾼 게임의 옛 썸네일 제거
 mkdirSync("dist/thumbs", { recursive: true });
+/** 썸네일이 빈 화면이 아니게 될 때까지 기다리는 최대 시간 */
+const FIRST_FRAME_MS = 10_000;
 const browser = await launchBrowser();
 let firefox: Browser | undefined;
 
@@ -45,8 +48,15 @@ try {
       const plan = thumbnailPlan(game.def, game.systems, game.bots);
       from = plan.bot ? `봇 ${plan.bot} 시드 ${plan.seed} ${plan.inputs.length}틱` : "첫 화면";
       const shoot = async (r: Replay) => {
-        await r.page.waitForTimeout(100); // 리눅스 readback 출력은 비동기라 한 장만 찍는 썸네일은 여유를 더 둔다
-        await r.page.locator("canvas").screenshot({ path: out });
+        // 첫 화면(0틱)은 첫 프레임이 화면에 오르기 전에 찍힐 수 있다 (CI 의 소프트웨어 WebGPU 는 첫 그리기가 느리고 readback 출력은 비동기).
+        // 그래서 빈 화면이 아닐 때까지 FIRST_FRAME_MS 동안 다시 찍는다. 그때까지 빈 화면이면 실패
+        let blank: string | undefined;
+        for (const start = performance.now(); ; ) {
+          await r.page.waitForTimeout(100);
+          blank = blankReason(await frameStats(r.page, await r.page.locator("canvas").screenshot({ path: out })));
+          if (!blank || performance.now() - start > FIRST_FRAME_MS) break;
+        }
+        if (blank) problems.push(`썸네일 ${blank}`);
       };
       problems.push(...[await check(browser, "Chromium", id, plan, shoot), await check(firefox, "Firefox", id, plan)].filter((p) => p !== undefined).map((p) => `썸네일 ${p}`));
     }
@@ -59,7 +69,7 @@ try {
     }
     failed ||= problems.length > 0;
     const bots = plans.map((p) => `${p.bot} ${p.inputs.length}틱`).join(", ");
-    console.log(`${out} (${from}; 해시 Node·Chromium·Firefox ${problems.length ? `실패: ${problems.join(" / ")}` : "일치"}: 시드 1 ${bots})`);
+    console.log(`${out} (${from}; ${problems.length ? `실패: ${problems.join(" / ")}` : "해시 Node·Chromium·Firefox 일치"}: 시드 1 ${bots})`);
   }
 } finally {
   await Promise.allSettled([browser.close(), firefox?.close()]);
