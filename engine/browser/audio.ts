@@ -52,11 +52,11 @@ export function createAudio(def: GameDef) {
           }
           const n = vc.notes[vc.i++];
           const dur = n.steps * stepSec;
-          if ("freq" in n) {
+          if ("midi" in n) {
             const osc = a.createOscillator();
             const g = a.createGain();
             osc.type = vc.v.wave;
-            osc.frequency.value = n.freq;
+            osc.frequency.value = 440 * 2 ** ((n.midi - 69) / 12);
             const vol = vc.v.volume ?? 0.08;
             g.gain.setValueAtTime(0.0001, vc.t);
             g.gain.exponentialRampToValueAtTime(vol, vc.t + 0.01);

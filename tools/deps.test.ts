@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { codeOnly } from "./lint.ts";
-import { BYPASS, checkDeps, importsOf, layerOf, violation } from "./deps.ts";
+import { BYPASS, NONDET_MATH, checkDeps, importsOf, layerOf, violation } from "./deps.ts";
 
 test("저장소가 의존 방향 규칙을 지킨다", () => {
   assert.deepEqual(checkDeps(), []);
@@ -46,4 +46,10 @@ test("엔진 우회 호출을 잡는다 (주석·문자열·속성 이름은 무
     assert.ok(hit(s), s);
   assert.equal(hit('// Math.random\nconst s = "setTimeout"; o.performance = 1; const Dates = 2; ctx.rng.next(); Math.floor(1);'), undefined);
   assert.equal(hit("const o = { performance: 1, process: 2 }; type T = { Date?: number };"), undefined);
+});
+
+test("엔진마다 결과가 다른 Math 함수와 ** 를 잡는다 (sqrt·floor·상수·주석은 괜찮다)", () => {
+  const hit = (src: string) => NONDET_MATH.exec(codeOnly(src))?.[1];
+  for (const s of ["Math.sin(a)", "Math.cos(a)", "Math.atan2(y, x)", "Math.exp(x)", "Math.pow(2, x)", "Math.hypot(x, y)", "Math . log(x)", "x ** 2", "x **= 2"]) assert.ok(hit(s), s);
+  assert.equal(hit('// Math.sin\nconst s = "Math.cos"; Math.sqrt(x * x); Math.floor(Math.PI * Math.SQRT1_2); Math.round(x); o.sin(1); /** x ** 2 */'), undefined);
 });

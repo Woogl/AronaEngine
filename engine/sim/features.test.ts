@@ -257,8 +257,8 @@ test("음표: 파싱과 오류", () => {
   const n = parseNotes("A4 _ - C5");
   assert.ok(!("error" in n));
   assert.equal(n.length, 3);
-  assert.ok("freq" in n[0] && Math.abs(n[0].freq - 440) < 1e-9 && n[0].steps === 2);
-  assert.ok("freq" in n[2] && Math.abs(n[2].freq - 523.25) < 0.01);
+  assert.ok("midi" in n[0] && n[0].midi === 69 && n[0].steps === 2);
+  assert.ok("midi" in n[2] && n[2].midi === 72);
   assert.ok("error" in parseNotes("H4"));
   assert.ok("error" in parseNotes("_ C4"));
 });
