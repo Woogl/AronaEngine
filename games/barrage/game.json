@@ -129,7 +129,8 @@
     {"use":"despawnOutside","with":{"tag":"shot","margin":16}},
     {"use":"collide","with":{"a":"shot","b":"boss","event":"strike"}},
     {"use":"collide","with":{"a":"player","b":"bullet","event":"hit","skipIf":"blink.ticks"}},
-    {"use":"rules","with":{"strikeDamage":1,"strikeScore":10,"hitLives":1,"blinkTicks":120,"winDamage":400}},
+    {"use":"hurt","with":{"on":"hit","blinkTicks":120,"event":"hurt"}},
+    {"use":"rules","with":{"strikeDamage":1,"strikeScore":10,"hitLives":1,"winDamage":400}},
     {"use":"countdown","with":{"tag":"player","field":"blink.ticks"}}
   ],
   "particles": {
