@@ -47,6 +47,8 @@ const rules = system(
     bossScore: num(),
     hitBlinkTicks: num(),
     heavyAmmo: num(),
+    spreadAmmo: num(),
+    fanEvent: ref("event"),
     maxLives: num(),
     corpse: ref("prefab"),
     explosion: ref("prefab"),
@@ -63,7 +65,7 @@ const rules = system(
     downEvent: emits(),
     chainEvent: emits(),
   },
-  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hurt: lives-1·맞힌 적 탄 삭제, lives 0 이면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / heal: lives+1 (maxLives 까지) / best=max(best,score)",
+  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossDmg 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hurt: lives-1·맞힌 적 탄 삭제, lives 0 이면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / spreadup: gun.spread=spreadAmmo (부채꼴, fanEvent 마다 -1) / heal: lives+1 (maxLives 까지) / best=max(best,score)",
   (ctx, p) => {
     const v = ctx.game.vars;
     const damage = (id: number | undefined, d: number) => {
@@ -119,6 +121,8 @@ const rules = system(
       const l = a === undefined ? undefined : ctx.locate(a);
       const power = l && numCol(l.t, F.gun.ammo);
       if (l && power) power[l.row] = p.heavyAmmo;
+      const spread = l && numCol(l.t, F.gun.spread);
+      if (l && spread) spread[l.row] = 0; // 무기는 하나만: 기관총을 먹으면 부채꼴은 끝
     }
     for (const { b } of ctx.events(E.heal)) {
       if (b === undefined || !ctx.alive(b)) continue;
@@ -149,13 +153,32 @@ const rules = system(
       }
     }
     // 기관총 탄약: 쏠 때마다 한 발, HUD 용으로 vars.ammo 에 남은 수
+    // F 상자: 부채꼴 3갈래 spreadAmmo 발 (기관총은 끝)
+    for (const { a, b } of ctx.events(E.spreadup)) {
+      if (b === undefined || !ctx.alive(b)) continue;
+      ctx.destroy(b);
+      const l = a === undefined ? undefined : ctx.locate(a);
+      const spread = l && numCol(l.t, F.gun.spread);
+      const ammo = l && numCol(l.t, F.gun.ammo);
+      if (l && spread && ammo) [spread[l.row], ammo[l.row]] = [p.spreadAmmo, 0];
+    }
+    for (const { a } of ctx.events(p.fanEvent)) {
+      const l = a === undefined ? undefined : ctx.locate(a);
+      const spread = l && numCol(l.t, F.gun.spread);
+      if (l && spread) spread[l.row] = Math.max(0, spread[l.row] - 1);
+    }
     for (const { a } of ctx.events(E.burst)) {
       const l = a === undefined ? undefined : ctx.locate(a);
       const ammo = l && numCol(l.t, F.gun.ammo);
       if (l && ammo) ammo[l.row] = Math.max(0, ammo[l.row] - 1);
     }
     const pl = ctx.rows(C.player)[0];
-    v[V.ammo] = pl ? (numCol(pl.t, F.gun.ammo)?.[pl.row] ?? 0) : 0;
+    // 권총은 특수 무기 탄이 남아 있지 않을 때만 (gun.special = 기관총 + 부채꼴 탄)
+    for (const t of ctx.tables(C.player)) {
+      const [ammo, spread, special] = [numCol(t, F.gun.ammo), numCol(t, F.gun.spread), numCol(t, F.gun.special)];
+      if (ammo && spread && special) for (let r = 0; r < t.ids.length; r++) special[r] = ammo[r] + spread[r];
+    }
+    v[V.ammo] = pl ? (numCol(pl.t, F.gun.special)?.[pl.row] ?? 0) : 0;
     v[V.best] = Math.max(v[V.best], v[V.score]);
     // 보스 잔해가 타는 동안(승리 연출)에는 지지 않는다. bossdown 틱이면 승리가 먼저
     const bossBurning = ctx.tables(C.bosswreck).some((t) => t.ids.some((id) => ctx.alive(id)));

@@ -126,7 +126,7 @@
     "heavy": {},
     "medkit": {},
     "health": {"hp":1},
-    "gun": {"ammo":0},
+    "gun": {"ammo":0,"spread":0,"special":0},
     "wreck": {},
     "bosswreck": {},
     "fuse": {"ticks":0},
@@ -136,7 +136,8 @@
     "grenade": {},
     "explosion": {},
     "kick": {"ticks":0},
-    "crouch": {"h":0,"on":0}
+    "crouch": {"h":0,"on":0},
+    "fan": {}
   },
   "initial": [],
   "tilemap": {
@@ -152,14 +153,15 @@
       "B": {"prefab":"boss"},
       "H": {"prefab":"heavy"},
       "+": {"prefab":"medkit"},
-      "S": {"prefab":"hatch"}
+      "S": {"prefab":"hatch"},
+      "F": {"prefab":"fan"}
     },
     "rows": [
       "                                                                     X",
       "                                                                     X",
       "             H                                                   B   X",
       "            ===                 g t                        S         X",
-      "  P    g  =g       =  t    g  ##### H g  +  g  t  =  g   + X         X",
+      "  P    g  =g       =  t    g  ##### H g  +  g  t F   g   + X         X",
       "######################################################################",
       "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%"
     ]
@@ -197,8 +199,28 @@
         "aim": "facing",
         "upAction": "up",
         "muzzle": 14,
+        "everyTicks": 12,
+        "fireEvent": "fan",
+        "trigger": "press",
+        "diagonalUp": true,
+        "upSkipIf": "crouch.on",
+        "onlyIf": "gun.spread",
+        "count": 3,
+        "spread": 24
+      }
+    },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "player",
+        "shot": "shot",
+        "speed": 520,
+        "action": "fire",
+        "aim": "facing",
+        "upAction": "up",
+        "muzzle": 14,
         "everyTicks": 8,
-        "skipIf": "gun.ammo",
+        "skipIf": "gun.special",
         "fireEvent": "fire",
         "trigger": "press",
         "diagonalUp": true,
@@ -317,6 +339,7 @@
     {"use":"overlap","with":{"a":"player","b":"explosion","event":"hit"}},
     {"use":"hurt","with":{"on":"hit","invulnTicks":100,"knockback":320,"event":"hurt"}},
     {"use":"overlap","with":{"a":"player","b":"heavy","event":"powerup"}},
+    {"use":"overlap","with":{"a":"player","b":"fan","event":"spreadup"}},
     {"use":"overlap","with":{"a":"player","b":"medkit","event":"heal"}},
     {"use":"countdown","with":{"tag":"wreck","field":"fuse.ticks","destroyAtZero":true}},
     {"use":"countdown","with":{"tag":"bosswreck","field":"fuse.ticks","destroyAtZero":true,"event":"bossdown"}},
@@ -346,7 +369,9 @@
         "explosion": "explosion",
         "heavyAmmo": 150,
         "knockbackLift": 1.6,
-        "explosionRise": 8
+        "explosionRise": 8,
+        "spreadAmmo": 40,
+        "fanEvent": "fan"
       }
     },
     {
@@ -400,7 +425,8 @@
     "heal": "glow",
     "down": "chip",
     "chain": "blast",
-    "blast": "blast"
+    "blast": "blast",
+    "spreadup": "glow"
   },
   "shake": {"kill":3,"stomp":3,"hurt":6,"land":1,"chain":4,"down":1.5,"blast":5},
   "sounds": {
@@ -427,11 +453,13 @@
     "down": "thud",
     "chain": "boom",
     "blast": "boom",
-    "burst": "mg"
+    "burst": "mg",
+    "spreadup": "power",
+    "fan": "shoot"
   },
   "hud": [
     {"icon":"dogtag","repeat":"lives","x":12,"y":28,"size":18},
-    {"text":"MG {ammo}","x":12,"y":54,"size":13,"color":"#8ecae6"},
+    {"text":"AMMO {ammo}","x":12,"y":54,"size":13,"color":"#8ecae6"},
     {"text":"{score}","x":240,"y":30,"align":"center","size":20},
     {"text":"MECH {bossDmg}/50","x":468,"y":28,"align":"right","size":13,"color":"#ffb347"}
   ]
