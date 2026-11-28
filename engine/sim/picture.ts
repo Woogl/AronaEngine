@@ -30,13 +30,19 @@ export function triangulate(p: number[]): number[] {
   const hit = triCache.get(p);
   if (hit) return hit;
   const n = p.length / 2, out: number[] = [];
+  const same = (a: number, b: number) => p[a * 2] === p[b * 2] && p[a * 2 + 1] === p[b * 2 + 1];
+  const ring: number[] = []; // 이어서 겹친 꼭짓점(처음·끝 포함)은 하나로 친다
+  for (let i = 0; i < n; i++) if (ring.length === 0 || !same(ring[ring.length - 1], i)) ring.push(i);
+  while (ring.length > 1 && same(ring[0], ring[ring.length - 1])) ring.pop();
+  const m = ring.length, pos: number[] = Array(n).fill(-1);
+  ring.forEach((v, i) => (pos[v] = i));
   const cross = (a: number, b: number, c: number) => (p[b * 2] - p[a * 2]) * (p[c * 2 + 1] - p[a * 2 + 1]) - (p[b * 2 + 1] - p[a * 2 + 1]) * (p[c * 2] - p[a * 2]);
   let area = 0;
-  for (let i = 0; i < n; i++) area += p[i * 2] * p[((i + 1) % n) * 2 + 1] - p[((i + 1) % n) * 2] * p[i * 2 + 1];
+  for (let i = 0; i < m; i++) area += p[ring[i] * 2] * p[ring[(i + 1) % m] * 2 + 1] - p[ring[(i + 1) % m] * 2] * p[ring[i] * 2 + 1];
   const sign = area < 0 ? -1 : 1;
-  const outer = (a: number, b: number) => (b === (a + 1) % n || a === (b + 1) % n ? 1 : 0);
-  const idx = [...Array(n).keys()];
-  let guard = n * n; // 엇갈린 다각형에서 멈추지 않는 일이 없게
+  const outer = (a: number, b: number) => (pos[b] === (pos[a] + 1) % m || pos[a] === (pos[b] + 1) % m ? 1 : 0);
+  const idx = [...ring];
+  let guard = m * m; // 엇갈린 다각형에서 멈추지 않는 일이 없게
   while (idx.length > 3 && guard-- > 0) {
     let cut = false;
     for (let i = 0; i < idx.length; i++) {
@@ -51,7 +57,7 @@ export function triangulate(p: number[]): number[] {
     }
     if (!cut) break;
   }
-  if (idx.length === 3) out.push(idx[0], idx[1], idx[2], outer(idx[0], idx[1]) | (outer(idx[1], idx[2]) << 1) | (outer(idx[2], idx[0]) << 2));
+  if (idx.length === 3 && cross(idx[0], idx[1], idx[2]) !== 0) out.push(idx[0], idx[1], idx[2], outer(idx[0], idx[1]) | (outer(idx[1], idx[2]) << 1) | (outer(idx[2], idx[0]) << 2));
   triCache.set(p, out);
   return out;
 }

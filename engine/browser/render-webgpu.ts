@@ -313,10 +313,11 @@ export async function createWebGpuRenderer(
         vbuf.destroy();
         vbuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
       }
-      if (frame.width !== size[0] || frame.height !== size[1] || sx !== size[2]) {
+      if (frame.width !== size[0] || frame.height !== size[1] || sx !== size[2] || sy !== size[3]) {
         size[0] = frame.width;
         size[1] = frame.height;
         size[2] = sx;
+        size[3] = sy;
         device.queue.writeBuffer(uniform, 0, size);
       }
       if (n) device.queue.writeBuffer(vbuf, 0, instances, 0, n * FLOATS);

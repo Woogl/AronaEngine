@@ -1,6 +1,6 @@
 // WebGPU 셰이더 (WGSL): 인스턴스 사각형 하나를 단색·텍스처·원·선·삼각형으로 칠한다. 인스턴스 칸 배치는 render-webgpu.ts 의 put 과 맞춘다.
 export const SHADER = /* wgsl */ `
-struct View { size: vec2f, scale: f32 }; // size: 게임 좌표 화면 크기, scale: 게임 1px 당 출력 픽셀 수
+struct View { size: vec2f, scale: f32, scaleY: f32 }; // size: 게임 좌표 화면 크기, scale·scaleY: 게임 1px 당 출력 픽셀 수 (가로·세로)
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var atlas: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;   // 가까운 픽셀 (도트를 선명하게)
@@ -92,13 +92,13 @@ fn edgeCover(d: f32, soft: bool) -> f32 {
     let s = select(-1.0, 1.0, area >= 0.0);
     let bits = u32(o.param + 0.5);
     // 점은 보간한 px 대신 화면 픽셀 자리(builtin position)에서: 보간값은 조각마다 감싼 상자가 달라 미세하게 갈려 안쪽 변에 틈이 생긴다
-    let x = o.pos.xy / view.scale;
+    let x = o.pos.xy / vec2f(view.scale, view.scaleY);
     let dab = edgeDist(a, b, x, s);
     let dbc = edgeDist(b, c, x, s);
     let dca = edgeDist(c, a, x, s);
     let cover = edgeCover(dab, (bits & 1u) != 0u) * edgeCover(dbc, (bits & 2u) != 0u) * edgeCover(dca, (bits & 4u) != 0u);
-    let wa = clamp(dbc * length(c - b) / abs(area), 0.0, 1.0);
-    let wb = clamp(dca * length(a - c) / abs(area), 0.0, 1.0);
+    let wa = clamp(dbc * length(c - b) / max(abs(area), 0.000001), 0.0, 1.0);
+    let wb = clamp(dca * length(a - c) / max(abs(area), 0.000001), 0.0, 1.0);
     let wc = clamp(1.0 - wa - wb, 0.0, 1.0);
     col = o.c1 * wa + o.c2 * wb + o.c3 * wc;
     col.a = col.a * cover;

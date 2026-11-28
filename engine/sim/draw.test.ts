@@ -178,6 +178,22 @@ test("채운 다각형: 오목해도 삼각형으로 빈틈없이 나누고, 다
   assert.equal(triangulate(p), t, "모양마다 한 번만 계산 (같은 배열이면 같은 결과)");
 });
 
+test("채운 다각형: 이어서 겹친 점(처음·끝 포함)은 하나로 쳐서 넓이를 잃지 않는다", () => {
+  for (const p of [[0, 0, 0, 0, 10, 0, 10, 10, 0, 10], [0, 0, 10, 0, 10, 10, 0, 10, 0, 0]]) {
+    const t = triangulate(p);
+    const pt = (k: number) => [p[k * 2], p[k * 2 + 1]];
+    let area = 0, outer = 0;
+    for (let i = 0; i < t.length; i += 4) {
+      const [a, b, c] = [pt(t[i]), pt(t[i + 1]), pt(t[i + 2])];
+      area += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+      for (let e = 0; e < 3; e++) outer += (t[i + 3] >> e) & 1;
+    }
+    assert.equal(t.length / 4, 2, `${p}`);
+    assert.equal(area, 100, `${p}`);
+    assert.equal(outer, 4, `${p}: 네모의 바깥 변 4개`);
+  }
+});
+
 test("채운 다각형 그리기: 삼각형 명령, color2 면 꼭짓점마다 세로 위치(0..1), 좌우 반전·돌리기는 꼭짓점에", () => {
   const vec = { size: { x: 10, y: 10 }, shapes: [{ poly: [0, 0, 10, 0, 10, 10], color: "#f00", color2: "#00f" }] };
   const d = def({
