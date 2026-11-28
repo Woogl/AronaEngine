@@ -1,6 +1,6 @@
 // 기능 모듈 patrol: 엔티티가 벽과 낭떠러지에서 돌아서며 좌우로 순찰한다.
 import { core } from "../../engine/sim/ecs.ts";
-import { bool, num, opt, ref, system, tags } from "../../engine/sim/params.ts";
+import { bool, num, opt, ref, stageOf, system, tags } from "../../engine/sim/params.ts";
 import { groundAt, slopeStep, solidAt, STAND_EPS, tileAt } from "../../engine/sim/tilemap.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 
@@ -10,7 +10,7 @@ const LEDGE_DEPTH = 2;
 
 const patrol = system(
   { tag: tags(), speed: num(), turnAtLedge: opt(bool(), true) },
-  "좌우 순찰. 벽이나 (바닥 위일 때) 낭떠러지에서 돌아섬. 경사(slope 타일)는 오르내린다. facing 사용. gravity/moveAndCollide 앞에 둔다",
+  "좌우 순찰. 벽이나 (바닥 위일 때) 낭떠러지에서 돌아섬. 경사(slope 타일)는 오르내린다. facing 사용",
   (ctx, p) => {
     const def = ctx.def;
     const ts = def.tilemap?.tileSize ?? 1;
@@ -36,6 +36,7 @@ const patrol = system(
       }
     }
   },
+  { stages: stageOf("steer") },
 );
 
 export const systems: SystemRegistry = { patrol };

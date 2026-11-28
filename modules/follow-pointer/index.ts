@@ -1,6 +1,6 @@
 // 기능 모듈 followPointer: 엔티티가 포인터(마우스/터치) 쪽으로 움직인다.
 import { core } from "../../engine/sim/ecs.ts";
-import { num, opt, ref, system, tags } from "../../engine/sim/params.ts";
+import { num, opt, ref, stageOf, system, tags } from "../../engine/sim/params.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 
 const followPointer = system(
@@ -20,7 +20,7 @@ const followPointer = system(
       }
     }
   },
-  { pointer: true },
+  { pointer: true, stages: stageOf("steer") },
 );
 
 export const systems: SystemRegistry = { followPointer };
