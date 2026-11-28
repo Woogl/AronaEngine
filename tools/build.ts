@@ -3,7 +3,7 @@
 // SITE_URL(예: https://woogl.github.io/RuonEngine/) 을 주면 og:image·og:url 을 절대 주소로 쓴다 (링크 미리보기는 절대 주소가 필요).
 import { build } from "esbuild";
 import { mkdirSync, readdirSync, writeFileSync, existsSync } from "node:fs";
-import type { GameDef } from "../src/engine/types.ts";
+import type { GameDef } from "../engine/types.ts";
 
 mkdirSync("dist", { recursive: true });
 const games = process.argv[2] ? [process.argv[2]] : readdirSync("games").filter((g) => existsSync(`games/${g}/main.ts`));

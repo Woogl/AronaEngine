@@ -123,7 +123,7 @@ function* tsFiles(dir: string): Generator<string> {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const dirs = ["src", "games", "tools"];
+  const dirs = ["engine", "games", "tools"];
   const errs = dirs.flatMap((d) => [...tsFiles(d)].flatMap((f) => lintSource(f.replaceAll("\\", "/"), readFileSync(f, "utf8"))));
   if (errs.length) {
     console.error(`린트 오류 ${errs.length}개:\n` + errs.map((e) => `  - ${e}`).join("\n"));

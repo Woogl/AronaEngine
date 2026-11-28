@@ -8,20 +8,20 @@
 1. **게임 정의는 `games/<id>/game.json` + 항목 폴더(`prefabs/` 등)가 단일 진실 원천(SSOT)이다** (조립 결과 `game.gen.json` 은 생성물). 수치·프리팹·시스템 순서·HUD는 전부 여기. TS 코드에 매직 넘버를 두지 않는다.
 2. **시뮬레이션은 결정론적이다.** `Math.random`, `Date`, `performance` 금지 (테스트가 막는다). 난수는 `ctx.rng`, 시간은 `ctx.dt`/`state.tick`.
 3. **상태(State)는 JSON 직렬화 가능해야 한다.** 함수·클래스 인스턴스·Map/Set 금지. 엔티티는 `state.ecs` (아키타입 테이블 + 열 배열), 전역 값은 `state.vars`.
-4. **빌트인 시스템으로 먼저 표현하고**, 불가능할 때만 `games/<id>/systems.ts` 에 게임 전용 시스템을 추가한다. 여러 게임에 쓸 만하면 `src/engine/systems.ts` 로 올리고 `npm run schema` 로 카탈로그를 다시 만든다.
+4. **빌트인 시스템으로 먼저 표현하고**, 불가능할 때만 `games/<id>/systems.ts` 에 게임 전용 시스템을 추가한다. 여러 게임에 쓸 만하면 `engine/systems.ts` 로 올리고 `npm run schema` 로 카탈로그를 다시 만든다.
 5. **시뮬레이션과 렌더링을 분리한다.** 렌더러는 State 를 읽기만 하고, 시뮬레이션 코드는 Canvas/DOM 을 모른다. 지금은 2D(Canvas2D)만 지원하지만 나중에 3D 렌더러를 같은 코어 위에 추가할 예정이다.
 6. **"재밌다/밸런스 맞다"는 봇 수치로 말한다.** 밸런스 변경 시 `npm run sim` 결과(승률·생존시간)를 전후로 보고한다.
 
 ## 코드 구조 규칙
-- **어디를 볼지 모르면 먼저 `npm run map`.** src·tools 의 새 파일은 첫 줄에 `// 하는 일` 한 줄 주석을 쓴다 (없으면 CI 실패). 400줄을 넘으면 경고: 역할별로 쪼갠다.
-- **의존 방향** (`tools/deps.ts`, CI): 엔진 파일은 `ENGINE` 표에 층(sim/browser/test)으로 분류한다. sim 은 sim 만 import 하고 DOM 전역(window·document…)을 쓰지 않는다. src → games·tools·npm 패키지 금지, `node:` 는 test 층만. 게임은 `GAME_API`(main.ts 는 `MAIN_API`, 테스트는 `contract.ts` 도)만 import 하고 다른 게임·tools 를 모른다. 넓혀야 하면 그 표만 고치는 작은 PR 을 따로 연다.
+- **어디를 볼지 모르면 먼저 `npm run map`.** engine·tools 의 새 파일은 첫 줄에 `// 하는 일` 한 줄 주석을 쓴다 (없으면 CI 실패). 400줄을 넘으면 경고: 역할별로 쪼갠다.
+- **의존 방향** (`tools/deps.ts`, CI): 엔진 파일은 `ENGINE` 표에 층(sim/browser/test)으로 분류한다. sim 은 sim 만 import 하고 DOM 전역(window·document…)을 쓰지 않는다. engine → games·tools·npm 패키지 금지, `node:` 는 test 층만. 게임은 `GAME_API`(main.ts 는 `MAIN_API`, 테스트는 `contract.ts` 도)만 import 하고 다른 게임·tools 를 모른다. 넓혀야 하면 그 표만 고치는 작은 PR 을 따로 연다.
 - **이름:** 파일은 소문자 케밥(`render-canvas.ts`), 테스트는 대상 옆 `<대상>.test.ts`. 시스템·Op 은 camelCase(`moveAndCollide`), game.json 의 컴포넌트·프리팹·스프라이트·애니메이션·씬은 소문자 snake_case(`rock_big`), 컴포넌트 필드·vars 는 camelCase(`jumpBuf`), 액션·이벤트는 소문자 한 단어. 같은 개념은 엔진·game.json·문서에서 같은 이름을 쓴다 (검색 한 번에 다 나오게).
 
 ## 자주 하는 작업 (레시피)
 - **게임에 컴포넌트:** game.json `components` 에 `{ 필드: 기본값 }` → 프리팹 `components` 에 붙임 → 시스템 `tag`·`"이름.필드"` 로 사용 → `npm run sim -- <id>` (검증기가 오타를 잡는다).
-- **빌트인 컴포넌트:** `src/engine/components.ts` `BUILTIN_COMPONENTS` 에 fields·doc → 쓰는 시스템 → `npm run schema` (카탈로그에 나온다) → 테스트.
+- **빌트인 컴포넌트:** `engine/components.ts` `BUILTIN_COMPONENTS` 에 fields·doc → 쓰는 시스템 → `npm run schema` (카탈로그에 나온다) → 테스트.
 - **게임 전용 시스템:** `games/<id>/systems.ts` 에 `system(shape, 설명, run)` → `export const systems = { ...builtinSystems, 이름 }` → game.json `systems` 의 맞는 순서에 `{ "use", "with" }` → 게임 계약 테스트.
-- **빌트인 시스템(승격):** `src/engine/systems.ts` `builtinSystems` 에 추가 (shape 가 문서·스키마를 만든다) → `gameplay.test.ts`·`features.test.ts` 에 단위 테스트 → `npm run schema` → `npm run docs:size`.
+- **빌트인 시스템(승격):** `engine/systems.ts` `builtinSystems` 에 추가 (shape 가 문서·스키마를 만든다) → `gameplay.test.ts`·`features.test.ts` 에 단위 테스트 → `npm run schema` → `npm run docs:size`.
 - **game.json 필드:** `types.ts` → `schema.ts` → 필요하면 `validate.ts` → `npm run schema` → 테스트.
 - **새 게임:** 아래 "새 게임 만들기".
 
@@ -51,7 +51,7 @@ npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사�
 
 ## 동시 작업 (여러 AI·사람이 한 저장소에서)
 - **작업 하나 = 이슈 하나 = 브랜치 하나 = worktree 하나.** 다른 작업이 쓰는 폴더에서 브랜치를 바꾸거나 커밋하지 않는다. 최신 main 에서 새 폴더를 만든다: `git fetch origin && git worktree add ../RuonEngine-<짧은이름> -b <브랜치> origin/main` → 그 폴더에서 `npm ci`. 머지되면 `git worktree remove ../RuonEngine-<짧은이름>`.
-- **선점(claim):** 시작 전에 `gh issue list --label in-progress` 로 진행 중인 작업을 본다. 건드릴 영역이 겹치는 이슈가 열려 있으면 시작하지 말고 그 이슈에 댓글로 조율한다. 겹치지 않으면 이슈를 만든다: `gh issue create --label in-progress --title "[영역] 할 일" --body "브랜치: …, 건드릴 파일: …"`. 영역: `engine`(src/engine 코어·types·schema), `systems`(src/engine/systems.ts), `render`(렌더·소리·입력·브라우저), `tools`, `ci`, `docs`(AGENTS·README·ROADMAP), `game:<id>`. PR 본문에 `Closes #<번호>` 를 넣어 머지 때 선점이 풀리게 한다. 그만두면 `in-progress` 라벨을 떼고 이유를 댓글로 남긴다.
+- **선점(claim):** 시작 전에 `gh issue list --label in-progress` 로 진행 중인 작업을 본다. 건드릴 영역이 겹치는 이슈가 열려 있으면 시작하지 말고 그 이슈에 댓글로 조율한다. 겹치지 않으면 이슈를 만든다: `gh issue create --label in-progress --title "[영역] 할 일" --body "브랜치: …, 건드릴 파일: …"`. 영역: `engine`(engine 코어·types·schema), `systems`(engine/systems.ts), `render`(렌더·소리·입력·브라우저), `tools`, `ci`, `docs`(AGENTS·README·ROADMAP), `game:<id>`. PR 본문에 `Closes #<번호>` 를 넣어 머지 때 선점이 풀리게 한다. 그만두면 `in-progress` 라벨을 떼고 이유를 댓글로 남긴다.
 - **충돌 줄이기:** 공용 파일(`types.ts`·`schema.ts`·`systems.ts`·AGENTS.md)은 작게 따로 고친다. 생성물(`schema/`, `dist/`)은 커밋하지 않으니 충돌하지 않는다 (`npm ci`/`npm run schema` 가 만든다. pull·rebase 뒤에는 `npm run schema` 로 다시 만든다). JSON 충돌은 내용만 맞추고 `npm run format` 을 다시 돌린다.
 - **JSON 정규 포맷:** 키 순서는 쓴 그대로(정수 모양 키만 맨 앞), 한 줄(공백 없는 JSON)이 120자 안이면 한 줄 아니면 원소마다 한 줄, 스프라이트 `pixels`·타일맵 `rows` 는 항상 한 행씩. 손으로 맞추지 말고 `npm run format`. CI 가 `format:check` 로 막는다.
 
@@ -86,7 +86,7 @@ games/<id>/
 ## game.json 2D 기능 요약
 - 컴포넌트: `components: { "health": { "hp": 3 }, "player": {} }` 로 선언 (값 = 기본값, 그 타입이 필드 타입, `{}` 는 태그). 프리팹은 `"components": { "player": {}, "health": { "hp": 5 } }` 처럼 붙이고 일부 필드만 덮어쓴다. 시스템의 `tag`·`a`·`b` 파라미터는 컴포넌트 이름, 필드는 `"health.hp"` 처럼 쓴다 (`countdown.field`, `skipIf`, Op `setField`). 선언 안 된 컴포넌트·필드, 타입이 틀린 값은 검증기가 거부한다. 빌트인 컴포넌트(선언 불필요)는 `schema/systems.md` 참고. 엔티티 고정 필드: `pos vel size shape color sprite drawSize facing onGround animStart`. 엔티티 고정 필드는 저장소에서 코어 열 `x y vx vy w h shape color sprite dw dh facing onGround animStart prefab` 이다.
 - 프리팹 상속·자식: `"tank": { "extends": "enemy", "components": { "hp": { "v": 9 } } }` 처럼 이어받아 일부만 덮어쓴다 (components 는 필드별로 합침). `"children": [{ "prefab": "gun", "offset": { "x": 8, "y": 0 } }]` 은 부모와 함께 생성되어 빌트인 `parent` 컴포넌트를 받고, `followParent` 시스템(이동·충돌 뒤)이 부모 위치·facing 을 따라가게 하며 부모가 사라지면 함께 지운다.
-- 스키마: 필드 한눈에 보기는 `schema/game.schema.md`(자동 생성 요약). 각 game.json 첫 줄 `"$schema"` 로 에디터 자동완성 (`schema/` 는 생성물, 커밋 안 함). 타입(`types.ts`)을 바꾸면 `src/engine/schema.ts` 도 고치고 `npm run schema`.
+- 스키마: 필드 한눈에 보기는 `schema/game.schema.md`(자동 생성 요약). 각 game.json 첫 줄 `"$schema"` 로 에디터 자동완성 (`schema/` 는 생성물, 커밋 안 함). 타입(`types.ts`)을 바꾸면 `engine/schema.ts` 도 고치고 `npm run schema`.
 - 입력: `actions` 하나로 키보드와 모바일 터치 패드가 함께 만들어진다 (left/right/up/down 은 방향 패드, 나머지는 버튼). `?touch=1` 로 데스크톱에서도 강제 표시.
 - `sprites`: 문자 픽셀아트. `pixels` 의 각 문자는 `palette` 색, `.` 은 투명. 프리팹/타일의 `sprite` 로 참조하며 엔티티 `size` 로 확대된다. 왼쪽으로 움직이면 자동 좌우 반전.
 - `tilemap`: `rows` 문자열 그리드 + `legend`. 타일 속성 `solid`, `hazard`, `sprite`/`color`. `prefab` 이 있는 문자는 시작 시 그 칸에 엔티티를 스폰하는 마커(코인, 플레이어 시작점 등). 타일맵 크기 = world 크기.
@@ -121,13 +121,13 @@ main 에 머지되면 `.github/workflows/pages.yml` 이 모든 게임을 GitHub 
 `schema/systems.md` (자동 생성, 커밋 안 함. 없으면 `npm run schema`). 시스템 파라미터·Op 이 전부 여기 있다.
 
 ## ECS 저장소 (정통 ECS)
-- 같은 컴포넌트 조합의 엔티티는 같은 테이블(아키타입)에, 필드마다 배열 하나(SoA). 코드는 `src/engine/ecs.ts`.
+- 같은 컴포넌트 조합의 엔티티는 같은 테이블(아키타입)에, 필드마다 배열 하나(SoA). 코드는 `engine/ecs.ts`.
 - 시스템은 열을 행 번호로 순회한다: `for (const t of ctx.tables("enemy")) { const c = core(t); const hp = numCol(t, "health.hp"); for (let r = 0; r < t.ids.length; r++) ... }`. 엔티티 번호는 `t.ids[r]`. 테이블 안은 번호 순, 테이블끼리는 아키타입 생성 순이다. 순서가 결과를 바꾸면(충돌 쌍, "첫 번째" 대상) `ctx.rows(...)` 로 번호 순 `{ t, row }` 를 받는다. 같은 시스템에서 destroy 한 행은 아직 테이블에 있으니 필요하면 `ctx.alive(id)` 로 거른다.
 - 생성(`ctx.spawn` → 번호)·삭제(`ctx.destroy`)·컴포넌트 추가(`ctx.addComponent`, 없는 컴포넌트에 `ctx.setField`)는 명령 버퍼에 쌓였다가 시스템이 끝날 때 반영된다. 그 전에도 `ctx.get(id)`·`ctx.alive(id)` 는 최신 상태를 보여 준다. 순회 중에 테이블 구조가 바뀌지 않는다.
 - 엔티티 번호는 재사용하지 않는다. 테이블 안 순서는 생성 순서. 봇·테스트는 `entities(state)`, `entitiesWith(state, 이름)`, `has(e, 이름)` 로 읽는다 (읽기 전용 복사본).
 
 ## 시스템 작성 (타입 강제)
-- 시스템은 `system(shape, 설명, run)` 으로 만든다 (`src/engine/params.ts`). shape 하나가 run 의 `p` 타입, game.json `with` 검증, 카탈로그 문서, JSON Schema 를 모두 만든다. 문서를 따로 적지 않는다.
+- 시스템은 `system(shape, 설명, run)` 으로 만든다 (`engine/params.ts`). shape 하나가 run 의 `p` 타입, game.json `with` 검증, 카탈로그 문서, JSON Schema 를 모두 만든다. 문서를 따로 적지 않는다.
 - 파라미터: `num() str() bool() scalar() oneOf([...]) arr(p) pair(p) either(a, b) obj({...}) opt(p, 기본값?)`. 다른 정의의 이름은 `ref("tag"|"prefab"|"scene"|"action"|"picture"|"var"|"event")` (없는 이름이면 실행 전에 거부), 시스템이 내는 이벤트는 `emits()`.
 - 게임 규칙의 조건·계산은 TypeScript 시스템으로 쓴다. game.json 의 Op 는 짧은 연결(삭제·변수 더하기·필드 쓰기·생성·씬 전환)만 맡고, 조건문·수식 언어는 두지 않는다 (2026-11-28 결정).
 - 클래스 상속(`class X extends Y`) 금지 (`npm run lint`): 컴포넌트는 순수 데이터, 시스템은 함수. 데이터 기본값 공유는 프리팹 `extends` (최대 2단계, 덤프의 `prefabs` 에 풀린 최종 값).

@@ -3,11 +3,11 @@
 //   --dump: 첫 시드의 마지막 상태를 엔티티별 JSON 으로 출력 (AI 디버깅용. 리플레이와 함께 쓰면 그 끝 상태)
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { dumpState } from "../src/engine/ecs.ts";
+import { dumpState } from "../engine/ecs.ts";
 import { assembleAll } from "./assemble.ts";
-import { runHeadless } from "../src/engine/headless.ts";
-import { thumbnailErrors } from "../src/engine/thumbnail.ts";
-import { validateDef } from "../src/engine/validate.ts";
+import { runHeadless } from "../engine/headless.ts";
+import { thumbnailErrors } from "../engine/thumbnail.ts";
+import { validateDef } from "../engine/validate.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,

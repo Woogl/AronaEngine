@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { codeMap, headerOf } from "./codemap.ts";
 
-test("모든 src·tools 파일 첫 줄에 하는 일 주석이 있다 (npm run map)", () => {
+test("모든 engine·tools 파일 첫 줄에 하는 일 주석이 있다 (npm run map)", () => {
   assert.deepEqual(codeMap().missing, []);
 });
 

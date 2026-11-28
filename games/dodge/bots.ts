@@ -1,8 +1,8 @@
 // 플레이테스트 봇. 실제 플레이어 실력의 하한/상한을 흉내내 밸런스를 수치로 검증한다.
 // 타이틀(플레이어가 없는 씬)에서는 start 로 시작한다.
-import { has } from "../../src/engine/components.ts";
-import { entities } from "../../src/engine/ecs.ts";
-import type { Policy } from "../../src/engine/headless.ts";
+import { has } from "../../engine/components.ts";
+import { entities } from "../../engine/ecs.ts";
+import type { Policy } from "../../engine/headless.ts";
 
 /** 시작만 누르고 아무것도 안 함 — "가만히 있으면 진다"를 검증 */
 export const idle: Policy = (s) => (s.scene === "title" ? ["start"] : []);
