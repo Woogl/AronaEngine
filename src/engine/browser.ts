@@ -158,6 +158,6 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     /** 사람이 플레이한 판을 리플레이로 저장 → `npm run sim -- <game> --replay file.json` 으로 재현 */
     exportReplay: (): Replay => ({ game: def.id, seed, inputs: structuredClone(inputs), ...(Object.keys(saved).length ? { saved } : {}) }),
   };
-  (window as any).__engine = api;
+  (window as Window & { __engine?: typeof api }).__engine = api;
   return api;
 }

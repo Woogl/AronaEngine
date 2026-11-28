@@ -18,14 +18,14 @@ initial: {prefab: string, pos: {x?: number, y?: number}}[]
 tilemap?: {tileSize: number, legend: {[이름]: {solid?: boolean, hazard?: boolean, color?: string, sprite?: string, prefab?: string}}, rows: string[]}
 sounds?: {[이름]: {wave: "sine"|"square"|"triangle"|"sawtooth", freq: number, freqEnd?: number, duration: number, volume?: number}}
 sfx?: {[이름]: string}
-systems: {use: string, with?: object}[]
+systems: {use: string /*시스템 이름 (schema/systems.md)*/, with?: object}[]
 hud?: {text: string, x: number, y: number, align?: "left"|"center"|"right", size?: number, color?: string, icon?: string, repeat?: string /*이 변수 값만큼 icon 반복*/}[]
 animations?: {[이름]: {frames: string[], fps: number, loop?: boolean}}
 particles?: {[이름]: {count: number, speed: number[], life: number /*초*/, size?: number, colors: string[], gravity?: number, angle?: number /*발사 중심 각도(도), -90 = 위*/, spread?: number /*퍼짐 각도(도), 기본 360*/}}
 fx?: {[이름]: string} # 이벤트 타입 → 파티클 이름
 music?: {[이름]: {bpm: number, stepsPerBeat?: number, loop?: boolean, voices: {wave: "sine"|"square"|"triangle"|"sawtooth", notes: string /*C4 E4 G4 - _ (- 쉼표, _ 늘임)*/, volume?: number}[]}}
 bgm?: string
-scenes?: {[이름]: {world?: {width: number, height: number, background: string}, camera?: {follow: string /*따라갈 엔티티 태그*/, lookahead?: number /*바라보는 쪽으로 앞을 보여줄 px*/}, tilemap?: {tileSize: number, legend: {[이름]: {solid?: boolean, hazard?: boolean, color?: string, sprite?: string, prefab?: string}}, rows: string[]}, initial?: {prefab: string, pos: {x?: number, y?: number}}[], systems?: {use: string, with?: object}[], hud?: {text: string, x: number, y: number, align?: "left"|"center"|"right", size?: number, color?: string, icon?: string, repeat?: string /*이 변수 값만큼 icon 반복*/}[], vars?: {[이름]: number}, bgm?: string, onWin?: string, onLose?: string, result?: "won"|"lost" /*결과 화면 씬: 헤드리스는 여기서 판 종료*/, backdrop?: {sky?: string[] /*위→아래 그라데이션 색*/, layers?: {sprite: string, x?: number, y: number, scale?: number, parallax?: number /*0 고정 ~ 1 월드와 같이*/, gap?: number, drift?: number /*자동 가로 흐름 px/s*/, fillBelow?: string}[], stars?: {count: number, colors: string[], speed?: number, size?: number}}}}
+scenes?: {[이름]: {world?: {width: number, height: number, background: string}, camera?: {follow: string /*따라갈 엔티티 태그*/, lookahead?: number /*바라보는 쪽으로 앞을 보여줄 px*/}, tilemap?: {tileSize: number, legend: {[이름]: {solid?: boolean, hazard?: boolean, color?: string, sprite?: string, prefab?: string}}, rows: string[]}, initial?: {prefab: string, pos: {x?: number, y?: number}}[], systems?: {use: string /*시스템 이름 (schema/systems.md)*/, with?: object}[], hud?: {text: string, x: number, y: number, align?: "left"|"center"|"right", size?: number, color?: string, icon?: string, repeat?: string /*이 변수 값만큼 icon 반복*/}[], vars?: {[이름]: number}, bgm?: string, onWin?: string, onLose?: string, result?: "won"|"lost" /*결과 화면 씬: 헤드리스는 여기서 판 종료*/, backdrop?: {sky?: string[] /*위→아래 그라데이션 색*/, layers?: {sprite: string, x?: number, y: number, scale?: number, parallax?: number /*0 고정 ~ 1 월드와 같이*/, gap?: number, drift?: number /*자동 가로 흐름 px/s*/, fillBelow?: string}[], stars?: {count: number, colors: string[], speed?: number, size?: number}}}}
 startScene?: string
 save?: {vars: string[]}
 pointer?: boolean # 마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달

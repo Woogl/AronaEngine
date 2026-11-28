@@ -1,5 +1,8 @@
 // game.json 의 JSON Schema. 에디터 자동완성/검증용 (`npm run schema` 로 schema/game.schema.json 생성).
 // types.ts 의 GameDef 를 바꾸면 여기도 같이 바꾼다. schema.test.ts 가 샘플 게임으로 어긋남을 잡는다.
+import { systemDoc } from "./params.ts";
+import { builtinSystems } from "./systems.ts";
+
 type S = Record<string, unknown>;
 const num = { type: "number" };
 const str = { type: "string" };
@@ -31,7 +34,14 @@ const tilemap = obj(
   },
   ["tileSize", "legend", "rows"],
 );
-const systems = arr(obj({ use: str, with: { type: "object" } }, ["use"]));
+// 빌트인 시스템의 with 는 시스템 정의(params.ts)에서 스키마를 만든다 (에디터 자동완성용, 타입과 같은 원천)
+const systems = arr({
+  ...obj({ use: { ...str, description: "시스템 이름 (schema/systems.md)" }, with: { type: "object" } }, ["use"]),
+  allOf: Object.entries(builtinSystems).map(([name, sys]) => ({
+    if: { properties: { use: { const: name } }, required: ["use"] },
+    then: { properties: { with: { ...sys.params.schema(), description: systemDoc(sys) } } },
+  })),
+});
 const hud = arr(
   obj({ text: str, x: num, y: num, align: { enum: ["left", "center", "right"] }, size: num, color: str, icon: str, repeat: { ...str, description: "이 변수 값만큼 icon 반복" } }, ["text", "x", "y"]),
 );

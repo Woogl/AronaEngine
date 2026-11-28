@@ -53,6 +53,40 @@ test("검증: 없는 씬/애니메이션 프레임/패드 버튼을 잡는다", 
   assert.match(errs, /없는 버튼 "Q"/);
 });
 
+test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", () => {
+  const d = base();
+  d.systems = [
+    { use: "controlVelocity", with: { tag: "hero", sped: 50 } }, // 오타 + 필수 누락
+    { use: "move", with: { tag: 3 } }, // 타입
+    { use: "animate", with: { tag: "hero", idle: "nope" } }, // 없는 스프라이트
+    { use: "everyTicks", with: { every: 1, do: [{ op: "addVar", var: "scor", value: 1 }, { op: "explode" }] } },
+    { use: "onEvent", with: { event: "boom", do: [] } },
+    { use: "gotoOnAction", with: { action: ["start", "jmp"], scene: "play" } },
+  ];
+  const errs = validateDef(d, builtinSystems).join("\n");
+  assert.match(errs, /systems\[0\]\.with\.speed: 필수 파라미터/);
+  assert.match(errs, /systems\[0\]\.with\.sped: 모르는 파라미터 \(가능: tag, speed\)/);
+  assert.match(errs, /systems\[1\]\.with\.tag: string 이어야 함/);
+  assert.match(errs, /systems\[2\]\.with\.idle: 없는 스프라이트\/애니메이션 "nope"/);
+  assert.match(errs, /systems\[3\]\.with\.do\[0\]\.var: vars 에 없는 변수 "scor"/);
+  assert.match(errs, /systems\[3\]\.with\.do\[1\]\.op: 없는 Op "explode"/);
+  assert.match(errs, /systems\[4\]\.with\.event: "boom" 를 발생시키는 시스템이 없음/);
+  assert.match(errs, /systems\[5\]\.with\.action\[1\]: 없는 액션 "jmp"/);
+});
+
+test("시스템 파라미터 기본값이 run 에 채워진다 (despawnOutside margin=32)", () => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.initial = [{ prefab: "hero", pos: { x: -31, y: 50 } }];
+  d.systems = [{ use: "despawnOutside", with: { tag: "hero" } }];
+  let s = step(d, builtinSystems, createState(d, 1), []);
+  assert.equal(s.entities.length, 1);
+  const d2 = { ...d, systems: [{ use: "despawnOutside", with: { tag: "hero", margin: 10 } }] };
+  s = step(d2, builtinSystems, s, []);
+  assert.equal(s.entities.length, 0);
+});
+
 test("씬: 메뉴 → 플레이 → (승리) 엔딩 → 메뉴", () => {
   const d = base();
   let s = createState(d, 1);

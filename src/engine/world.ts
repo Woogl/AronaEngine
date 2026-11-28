@@ -1,6 +1,7 @@
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
-import type { Ctx, Entity, GameDef, State, Status, SystemRegistry, Vec } from "./types.ts";
+import { withDefaults } from "./params.ts";
+import type { Ctx, Entity, GameDef, State, Status, System, SystemRef, SystemRegistry, Vec } from "./types.ts";
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
 
@@ -84,6 +85,14 @@ export function parseInput(input: Iterable<string>): { actions: Set<string>; poi
   return { actions, pointer };
 }
 
+// 기본값을 채운 파라미터 (정의 객체마다 한 번만 계산)
+const resolvedCache = new WeakMap<object, Record<string, unknown>>();
+function resolved(sys: System, ref: SystemRef): Record<string, unknown> {
+  let r = resolvedCache.get(ref);
+  if (!r) resolvedCache.set(ref, (r = withDefaults(sys.shape, ref.with)));
+  return r;
+}
+
 /** 순수 스텝: (state, input) → 다음 state. 입력 state는 변경하지 않는다. */
 export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, input: Iterable<string>): State {
   const state = structuredClone(prev);
@@ -114,7 +123,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   for (const ref of def.systems) {
     const sys = systems[ref.use];
     if (!sys) throw new Error(`Unknown system "${ref.use}"`);
-    sys(ctx, ref.with ?? {});
+    sys.run(ctx, resolved(sys, ref));
     if (dead.size) {
       state.entities = state.entities.filter((e) => !dead.has(e.id));
       dead.clear();

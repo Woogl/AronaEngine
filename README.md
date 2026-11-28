@@ -26,7 +26,8 @@ src/engine/
   fx.ts            이벤트 파티클 (브라우저 전용, State 밖)
   input.ts         키보드·게임패드·마우스·포인터 → 액션 이름
   rng.ts           시드 RNG (상태가 State 안에 있음)
-  systems.ts       빌트인 시스템 + SYSTEM_DOCS(AI용 카탈로그)
+  params.ts        시스템 파라미터 DSL (타입 + 검증 + 문서를 한 곳에서)
+  systems.ts       빌트인 시스템 (카탈로그는 schema/systems.md 로 자동 생성)
   validate.ts      game.json 정적 검증 (사람이 읽는 오류 메시지)
   headless.ts      runHeadless: 봇/리플레이로 끝까지 실행
   render-canvas.ts Canvas2D 렌더러 (상태를 읽기만 함)

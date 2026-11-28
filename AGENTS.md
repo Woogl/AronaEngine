@@ -8,7 +8,7 @@
 1. **게임 정의는 `games/<id>/game.json` 이 단일 진실 원천(SSOT)이다.** 수치·프리팹·시스템 순서·HUD는 전부 여기. TS 코드에 매직 넘버를 두지 않는다.
 2. **시뮬레이션은 결정론적이다.** `Math.random`, `Date`, `performance` 금지 (테스트가 막는다). 난수는 `ctx.rng`, 시간은 `ctx.dt`/`state.tick`.
 3. **상태(State)는 JSON 직렬화 가능해야 한다.** 함수·클래스 인스턴스·Map/Set 금지. 엔티티 커스텀 값은 `entity.data`, 전역 값은 `state.vars`.
-4. **빌트인 시스템으로 먼저 표현하고**, 불가능할 때만 `games/<id>/systems.ts` 에 게임 전용 시스템을 추가한다. 여러 게임에 쓸 만하면 `src/engine/systems.ts` 로 올리고 `SYSTEM_DOCS` 를 갱신한다.
+4. **빌트인 시스템으로 먼저 표현하고**, 불가능할 때만 `games/<id>/systems.ts` 에 게임 전용 시스템을 추가한다. 여러 게임에 쓸 만하면 `src/engine/systems.ts` 로 올리고 `npm run schema` 로 카탈로그를 다시 만든다.
 5. **시뮬레이션과 렌더링을 분리한다.** 렌더러는 State 를 읽기만 하고, 시뮬레이션 코드는 Canvas/DOM 을 모른다. 지금은 2D(Canvas2D)만 지원하지만 나중에 3D 렌더러를 같은 코어 위에 추가할 예정이다.
 6. **"재밌다/밸런스 맞다"는 봇 수치로 말한다.** 밸런스 변경 시 `npm run sim` 결과(승률·생존시간)를 전후로 보고한다.
 
@@ -21,9 +21,15 @@ npm run build              # dist/<game>.html 단일 파일
 npm run smoke -- <game>                           # 실제 브라우저에서 실행 + 스크린샷 (dist/<game>-smoke.png)
 npm run layout             # games/<id>/ 폴더 구조 검사
 npm run docs:size          # 에이전트 문서 크기 예산 검사
+npm run lint               # any 금지
 ```
 한 번에: `npm run check`. 사람이 볼 때는 `npm run dev` (http://localhost:8000, 저장하면 자동 새로고침).
 브라우저 스모크는 가짜 게임패드·마우스 입력과 시작 화면 통과까지 확인한다. 처음 한 번 `npx playwright install chromium` 이 필요하다. PR 마다 GitHub Actions CI 가 같은 검사를 돌리고 스크린샷을 아티팩트로 올린다. 스크린샷은 직접 열어 화면을 눈으로 확인한다.
+
+## PR 과 머지
+- PR 은 작게, 한 단계에 하나. CI(`check` 잡)가 통과해야 머지할 수 있다 (main 브랜치 보호).
+- 머지를 요청하기 전에 **작성자와 분리된 리뷰어**(새 서브에이전트, `/code-review` 등 작성자의 추론을 이어받지 않는 리뷰)가 diff 를 리뷰한다. 실제 문제는 고치고, 머지 요청에 리뷰 결과(찾은 것·고친 것·남긴 것)를 요약한다.
+- 머지는 사람이 승인한 뒤에만 한다.
 
 ## 게임 폴더 구조 (고정, `npm run layout` 이 CI 에서 검사)
 ```
@@ -38,7 +44,7 @@ games/<id>/
 이 밖의 파일·폴더는 거부된다. 폴더 id 는 소문자·숫자·`-` 만.
 
 ## 문서 크기 예산
-새 세션이 적은 컨텍스트로 일할 수 있게 `AGENTS.md` + `SYSTEM_DOCS` + 스키마 요약(`schema/game.schema.md`)을 합쳐 약 3만 토큰 이하로 유지한다. `npm run docs:size` 가 넘으면 실패한다. 문서를 늘릴 때는 중복을 먼저 줄인다.
+새 세션이 적은 컨텍스트로 일할 수 있게 `AGENTS.md` + 시스템 카탈로그(`schema/systems.md`) + 스키마 요약(`schema/game.schema.md`)을 합쳐 약 3만 토큰 이하로 유지한다. `npm run docs:size` 가 넘으면 실패한다. 문서를 늘릴 때는 중복을 먼저 줄인다.
 
 ## 새 게임 만들기
 1. 비슷한 샘플을 복사해 `games/<id>` 생성, `game.json` 의 `id` 변경. (`dodge`: 탑다운/랜덤 스폰, `platformer`: 타일맵/중력/카메라)
@@ -79,4 +85,9 @@ main 에 머지되면 `.github/workflows/pages.yml` 이 모든 게임을 GitHub 
 브라우저와 헤드리스는 같은 입력이면 같은 해시를 낸다 (검증됨).
 
 ## 빌트인 시스템 카탈로그
-`src/engine/systems.ts` 의 `SYSTEM_DOCS` 참고.
+`schema/systems.md` (자동 생성). 시스템 파라미터·Op 이 전부 여기 있다.
+
+## 시스템 작성 (타입 강제)
+- 시스템은 `system(shape, 설명, run)` 으로 만든다 (`src/engine/params.ts`). shape 하나가 run 의 `p` 타입, game.json `with` 검증, 카탈로그 문서, JSON Schema 를 모두 만든다. 문서를 따로 적지 않는다.
+- 파라미터: `num() str() bool() scalar() oneOf([...]) arr(p) pair(p) either(a, b) obj({...}) opt(p, 기본값?)`. 다른 정의의 이름은 `ref("tag"|"prefab"|"scene"|"action"|"picture"|"var"|"event")` (없는 이름이면 실행 전에 거부), 시스템이 내는 이벤트는 `emits()`.
+- `any` 금지 (`npm run lint`, CI). `@ts-ignore`/`@ts-nocheck` 도 금지. 모르는 값은 `unknown` 으로 받고 좁힌다.

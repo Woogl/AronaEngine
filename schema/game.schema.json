@@ -345,7 +345,8 @@
         "type": "object",
         "properties": {
           "use": {
-            "type": "string"
+            "type": "string",
+            "description": "시스템 이름 (schema/systems.md)"
           },
           "with": {
             "type": "object"
@@ -354,7 +355,1158 @@
         "required": [
           "use"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "controlVelocity"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    },
+                    "speed": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tag",
+                    "speed"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{tag, speed} 액션 left/right/up/down 으로 tag 엔티티 속도 설정"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "move"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    },
+                    "exceptTag": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false,
+                  "description": "{tag?, exceptTag?:tag} 엔티티 pos += vel*dt (타일 충돌 없음)"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "clampToWorld"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tag"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{tag} tag 엔티티를 월드 안에 가둠"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "despawnOutside"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    },
+                    "margin": {
+                      "type": "number"
+                    },
+                    "event": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tag"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{tag, margin?=32, event?} 월드 밖으로 나간 엔티티 제거 (+이벤트)"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "spawner"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "prefab": {
+                      "type": "string"
+                    },
+                    "prefabs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "everyTicks": {
+                      "type": "number"
+                    },
+                    "minEveryTicks": {
+                      "type": "number"
+                    },
+                    "rampPerSpawn": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "speedY": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "speedX": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  },
+                  "required": [
+                    "prefab",
+                    "everyTicks"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{prefab, prefabs?:prefab[], everyTicks, minEveryTicks?=1, rampPerSpawn?=0, y?, speedY?:[num,num], speedX?:[num,num]} 상단 랜덤 x에 주기적 스폰(prefabs 가 있으면 그중 랜덤), 스폰할 때마다 간격이 rampPerSpawn 씩 줄어듦"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "collide"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "a": {
+                      "type": "string"
+                    },
+                    "b": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "skipIf": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "a",
+                    "b",
+                    "event"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{a:tag, b:tag, event, skipIf?} 태그 a·b 겹치면 event(a.id, b.id). skipIf: a.data[키] > 0 이면 무시 (무적 시간)"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "onEvent"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "event": {
+                      "type": "string"
+                    },
+                    "do": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "destroy"
+                              },
+                              "target": {
+                                "enum": [
+                                  "a",
+                                  "b"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "target"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "addVar"
+                              },
+                              "var": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "var",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "setVar"
+                              },
+                              "var": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "var",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "max"
+                              },
+                              "var": {
+                                "type": "string"
+                              },
+                              "from": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "var",
+                              "from"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "setStatus"
+                              },
+                              "value": {
+                                "enum": [
+                                  "playing",
+                                  "won",
+                                  "lost"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "spawn"
+                              },
+                              "prefab": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "enum": [
+                                  "a",
+                                  "b"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "prefab"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "goto"
+                              },
+                              "scene": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "scene"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "restart"
+                              }
+                            },
+                            "required": [
+                              "op"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "setData"
+                              },
+                              "target": {
+                                "enum": [
+                                  "a",
+                                  "b"
+                                ]
+                              },
+                              "key": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": [
+                                  "number",
+                                  "string",
+                                  "boolean"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "target",
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "event",
+                    "do"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{event, do:Op[]} 이벤트마다 Op 실행"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "everyTicks"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "every": {
+                      "type": "number"
+                    },
+                    "do": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "destroy"
+                              },
+                              "target": {
+                                "enum": [
+                                  "a",
+                                  "b"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "target"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "addVar"
+                              },
+                              "var": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "var",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "setVar"
+                              },
+                              "var": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "var",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "max"
+                              },
+                              "var": {
+                                "type": "string"
+                              },
+                              "from": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "var",
+                              "from"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "setStatus"
+                              },
+                              "value": {
+                                "enum": [
+                                  "playing",
+                                  "won",
+                                  "lost"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "spawn"
+                              },
+                              "prefab": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "enum": [
+                                  "a",
+                                  "b"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "prefab"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "goto"
+                              },
+                              "scene": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "scene"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "restart"
+                              }
+                            },
+                            "required": [
+                              "op"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "op": {
+                                "const": "setData"
+                              },
+                              "target": {
+                                "enum": [
+                                  "a",
+                                  "b"
+                                ]
+                              },
+                              "key": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": [
+                                  "number",
+                                  "string",
+                                  "boolean"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "op",
+                              "target",
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "every",
+                    "do"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{every, do:Op[]} N틱마다 Op 실행"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "loseWhen"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "var": {
+                      "type": "string"
+                    },
+                    "lte": {
+                      "type": "number"
+                    },
+                    "unlessTag": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "var",
+                    "lte"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{var, lte, unlessTag?:tag} vars[var] <= lte 이면 패배. unlessTag 엔티티가 남아 있으면 기다림 (사망 연출)"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "gravity"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    },
+                    "g": {
+                      "type": "number"
+                    },
+                    "maxFall": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tag",
+                    "g"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{tag, g, maxFall?} 아래로 가속 (px/s²)"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "platformerControl"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    },
+                    "speed": {
+                      "type": "number"
+                    },
+                    "jump": {
+                      "type": "number"
+                    },
+                    "accel": {
+                      "type": "number"
+                    },
+                    "decel": {
+                      "type": "number"
+                    },
+                    "airControl": {
+                      "type": "number"
+                    },
+                    "coyoteTicks": {
+                      "type": "number"
+                    },
+                    "bufferTicks": {
+                      "type": "number"
+                    },
+                    "jumpCut": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tag",
+                    "speed",
+                    "jump"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{tag, speed, jump, accel?, decel?, airControl?=0.65, coyoteTicks?=6, bufferTicks?=6, jumpCut?} 좌우 이동(accel 있으면 가감속, decel 기본 accel)과 점프. 코요테 타임·점프 버퍼 내장, jumpCut(0~1) 이면 일찍 떼면 낮게 점프. 'jump' 이벤트"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "moveAndCollide"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    },
+                    "hazardEvent": {
+                      "type": "string"
+                    },
+                    "fallEvent": {
+                      "type": "string"
+                    },
+                    "landEvent": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tag"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{tag, hazardEvent?:event, fallEvent?:event, landEvent?:event} solid 타일과 충돌하며 이동, data.onGround 갱신. hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, 세게 착지하면 landEvent. 이 태그는 move 에서 exceptTag 로 빼야 함"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "winWhen"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "var": {
+                      "type": "string"
+                    },
+                    "gte": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "var",
+                    "gte"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{var, gte} vars[var] >= gte 이면 승리 (씬에 onWin 이 있으면 그 씬으로 전환)"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "animate"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    },
+                    "idle": {
+                      "type": "string"
+                    },
+                    "run": {
+                      "type": "string"
+                    },
+                    "jump": {
+                      "type": "string"
+                    },
+                    "fall": {
+                      "type": "string"
+                    },
+                    "minSpeed": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tag",
+                    "idle"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{tag, idle:picture, run?:picture, jump?:picture, fall?:picture, minSpeed?=1} 움직임에 따라 sprite 를 애니메이션/스프라이트 이름으로 바꿈, data.facing 갱신(좌우 반전). 이동 시스템 뒤에 둔다"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "gotoOnAction"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    },
+                    "scene": {
+                      "type": "string"
+                    },
+                    "minTicks": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "scene"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{action:action|action[], scene, minTicks?=20} 씬에 들어온 지 minTicks 이후 action 을 누르면 scene 으로 전환 (타이틀/메뉴 화면)"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "gotoAfter"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "ticks": {
+                      "type": "number"
+                    },
+                    "scene": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ticks",
+                    "scene"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{ticks, scene} 씬에 들어온 지 ticks 틱 후 scene 으로 전환 (스플래시/컷신)"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "followPointer"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    },
+                    "speed": {
+                      "type": "number"
+                    },
+                    "action": {
+                      "type": "string"
+                    },
+                    "deadZone": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tag",
+                    "speed"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{tag, speed, action?, deadZone?=4} 포인터(마우스/터치) 쪽으로 speed 로 이동. action 이 있으면 누르는 동안만. game.json 에 pointer: true 필요"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "patrol"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    },
+                    "speed": {
+                      "type": "number"
+                    },
+                    "turnAtLedge": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "tag",
+                    "speed"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{tag, speed, turnAtLedge?=true} 좌우 순찰. 벽이나 (바닥 위일 때) 낭떠러지에서 돌아섬. data.facing 사용. gravity/moveAndCollide 앞에 둔다"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "stomp"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "a": {
+                      "type": "string"
+                    },
+                    "b": {
+                      "type": "string"
+                    },
+                    "stompEvent": {
+                      "type": "string"
+                    },
+                    "hitEvent": {
+                      "type": "string"
+                    },
+                    "bounce": {
+                      "type": "number"
+                    },
+                    "skipIf": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "a",
+                    "b",
+                    "stompEvent",
+                    "hitEvent",
+                    "bounce"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{a:tag, b:tag, stompEvent:event, hitEvent:event, bounce, skipIf?} a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf 는 a 무적 키"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "use": {
+                  "const": "countdown"
+                }
+              },
+              "required": [
+                "use"
+              ]
+            },
+            "then": {
+              "properties": {
+                "with": {
+                  "type": "object",
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "destroyAtZero": {
+                      "type": "boolean"
+                    },
+                    "event": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tag",
+                    "key"
+                  ],
+                  "additionalProperties": false,
+                  "description": "{tag, key, destroyAtZero?, event?} 매 틱 data[key] 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거"
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "hud": {
@@ -654,7 +1806,8 @@
               "type": "object",
               "properties": {
                 "use": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "시스템 이름 (schema/systems.md)"
                 },
                 "with": {
                   "type": "object"
@@ -663,7 +1816,1158 @@
               "required": [
                 "use"
               ],
-              "additionalProperties": false
+              "additionalProperties": false,
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "controlVelocity"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "tag": {
+                            "type": "string"
+                          },
+                          "speed": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "tag",
+                          "speed"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{tag, speed} 액션 left/right/up/down 으로 tag 엔티티 속도 설정"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "move"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "tag": {
+                            "type": "string"
+                          },
+                          "exceptTag": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false,
+                        "description": "{tag?, exceptTag?:tag} 엔티티 pos += vel*dt (타일 충돌 없음)"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "clampToWorld"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "tag": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "tag"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{tag} tag 엔티티를 월드 안에 가둠"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "despawnOutside"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "tag": {
+                            "type": "string"
+                          },
+                          "margin": {
+                            "type": "number"
+                          },
+                          "event": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "tag"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{tag, margin?=32, event?} 월드 밖으로 나간 엔티티 제거 (+이벤트)"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "spawner"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "prefab": {
+                            "type": "string"
+                          },
+                          "prefabs": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "everyTicks": {
+                            "type": "number"
+                          },
+                          "minEveryTicks": {
+                            "type": "number"
+                          },
+                          "rampPerSpawn": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "speedY": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "speedX": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        },
+                        "required": [
+                          "prefab",
+                          "everyTicks"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{prefab, prefabs?:prefab[], everyTicks, minEveryTicks?=1, rampPerSpawn?=0, y?, speedY?:[num,num], speedX?:[num,num]} 상단 랜덤 x에 주기적 스폰(prefabs 가 있으면 그중 랜덤), 스폰할 때마다 간격이 rampPerSpawn 씩 줄어듦"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "collide"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "a": {
+                            "type": "string"
+                          },
+                          "b": {
+                            "type": "string"
+                          },
+                          "event": {
+                            "type": "string"
+                          },
+                          "skipIf": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "a",
+                          "b",
+                          "event"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{a:tag, b:tag, event, skipIf?} 태그 a·b 겹치면 event(a.id, b.id). skipIf: a.data[키] > 0 이면 무시 (무적 시간)"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "onEvent"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "event": {
+                            "type": "string"
+                          },
+                          "do": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "destroy"
+                                    },
+                                    "target": {
+                                      "enum": [
+                                        "a",
+                                        "b"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "target"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "addVar"
+                                    },
+                                    "var": {
+                                      "type": "string"
+                                    },
+                                    "value": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "var",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "setVar"
+                                    },
+                                    "var": {
+                                      "type": "string"
+                                    },
+                                    "value": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "var",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "max"
+                                    },
+                                    "var": {
+                                      "type": "string"
+                                    },
+                                    "from": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "var",
+                                    "from"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "setStatus"
+                                    },
+                                    "value": {
+                                      "enum": [
+                                        "playing",
+                                        "won",
+                                        "lost"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "spawn"
+                                    },
+                                    "prefab": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "enum": [
+                                        "a",
+                                        "b"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "prefab"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "goto"
+                                    },
+                                    "scene": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "scene"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "restart"
+                                    }
+                                  },
+                                  "required": [
+                                    "op"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "setData"
+                                    },
+                                    "target": {
+                                      "enum": [
+                                        "a",
+                                        "b"
+                                      ]
+                                    },
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "value": {
+                                      "type": [
+                                        "number",
+                                        "string",
+                                        "boolean"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "target",
+                                    "key",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "event",
+                          "do"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{event, do:Op[]} 이벤트마다 Op 실행"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "everyTicks"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "every": {
+                            "type": "number"
+                          },
+                          "do": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "destroy"
+                                    },
+                                    "target": {
+                                      "enum": [
+                                        "a",
+                                        "b"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "target"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "addVar"
+                                    },
+                                    "var": {
+                                      "type": "string"
+                                    },
+                                    "value": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "var",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "setVar"
+                                    },
+                                    "var": {
+                                      "type": "string"
+                                    },
+                                    "value": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "var",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "max"
+                                    },
+                                    "var": {
+                                      "type": "string"
+                                    },
+                                    "from": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "var",
+                                    "from"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "setStatus"
+                                    },
+                                    "value": {
+                                      "enum": [
+                                        "playing",
+                                        "won",
+                                        "lost"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "spawn"
+                                    },
+                                    "prefab": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "enum": [
+                                        "a",
+                                        "b"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "prefab"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "goto"
+                                    },
+                                    "scene": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "scene"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "restart"
+                                    }
+                                  },
+                                  "required": [
+                                    "op"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "const": "setData"
+                                    },
+                                    "target": {
+                                      "enum": [
+                                        "a",
+                                        "b"
+                                      ]
+                                    },
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "value": {
+                                      "type": [
+                                        "number",
+                                        "string",
+                                        "boolean"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "target",
+                                    "key",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "every",
+                          "do"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{every, do:Op[]} N틱마다 Op 실행"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "loseWhen"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "var": {
+                            "type": "string"
+                          },
+                          "lte": {
+                            "type": "number"
+                          },
+                          "unlessTag": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "var",
+                          "lte"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{var, lte, unlessTag?:tag} vars[var] <= lte 이면 패배. unlessTag 엔티티가 남아 있으면 기다림 (사망 연출)"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "gravity"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "tag": {
+                            "type": "string"
+                          },
+                          "g": {
+                            "type": "number"
+                          },
+                          "maxFall": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "tag",
+                          "g"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{tag, g, maxFall?} 아래로 가속 (px/s²)"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "platformerControl"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "tag": {
+                            "type": "string"
+                          },
+                          "speed": {
+                            "type": "number"
+                          },
+                          "jump": {
+                            "type": "number"
+                          },
+                          "accel": {
+                            "type": "number"
+                          },
+                          "decel": {
+                            "type": "number"
+                          },
+                          "airControl": {
+                            "type": "number"
+                          },
+                          "coyoteTicks": {
+                            "type": "number"
+                          },
+                          "bufferTicks": {
+                            "type": "number"
+                          },
+                          "jumpCut": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "tag",
+                          "speed",
+                          "jump"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{tag, speed, jump, accel?, decel?, airControl?=0.65, coyoteTicks?=6, bufferTicks?=6, jumpCut?} 좌우 이동(accel 있으면 가감속, decel 기본 accel)과 점프. 코요테 타임·점프 버퍼 내장, jumpCut(0~1) 이면 일찍 떼면 낮게 점프. 'jump' 이벤트"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "moveAndCollide"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "tag": {
+                            "type": "string"
+                          },
+                          "hazardEvent": {
+                            "type": "string"
+                          },
+                          "fallEvent": {
+                            "type": "string"
+                          },
+                          "landEvent": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "tag"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{tag, hazardEvent?:event, fallEvent?:event, landEvent?:event} solid 타일과 충돌하며 이동, data.onGround 갱신. hazard 타일 닿으면 hazardEvent, 월드 아래로 떨어지면 fallEvent, 세게 착지하면 landEvent. 이 태그는 move 에서 exceptTag 로 빼야 함"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "winWhen"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "var": {
+                            "type": "string"
+                          },
+                          "gte": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "var",
+                          "gte"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{var, gte} vars[var] >= gte 이면 승리 (씬에 onWin 이 있으면 그 씬으로 전환)"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "animate"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "tag": {
+                            "type": "string"
+                          },
+                          "idle": {
+                            "type": "string"
+                          },
+                          "run": {
+                            "type": "string"
+                          },
+                          "jump": {
+                            "type": "string"
+                          },
+                          "fall": {
+                            "type": "string"
+                          },
+                          "minSpeed": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "tag",
+                          "idle"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{tag, idle:picture, run?:picture, jump?:picture, fall?:picture, minSpeed?=1} 움직임에 따라 sprite 를 애니메이션/스프라이트 이름으로 바꿈, data.facing 갱신(좌우 반전). 이동 시스템 뒤에 둔다"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "gotoOnAction"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          },
+                          "scene": {
+                            "type": "string"
+                          },
+                          "minTicks": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "scene"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{action:action|action[], scene, minTicks?=20} 씬에 들어온 지 minTicks 이후 action 을 누르면 scene 으로 전환 (타이틀/메뉴 화면)"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "gotoAfter"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "ticks": {
+                            "type": "number"
+                          },
+                          "scene": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ticks",
+                          "scene"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{ticks, scene} 씬에 들어온 지 ticks 틱 후 scene 으로 전환 (스플래시/컷신)"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "followPointer"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "tag": {
+                            "type": "string"
+                          },
+                          "speed": {
+                            "type": "number"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "deadZone": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "tag",
+                          "speed"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{tag, speed, action?, deadZone?=4} 포인터(마우스/터치) 쪽으로 speed 로 이동. action 이 있으면 누르는 동안만. game.json 에 pointer: true 필요"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "patrol"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "tag": {
+                            "type": "string"
+                          },
+                          "speed": {
+                            "type": "number"
+                          },
+                          "turnAtLedge": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "tag",
+                          "speed"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{tag, speed, turnAtLedge?=true} 좌우 순찰. 벽이나 (바닥 위일 때) 낭떠러지에서 돌아섬. data.facing 사용. gravity/moveAndCollide 앞에 둔다"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "stomp"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "a": {
+                            "type": "string"
+                          },
+                          "b": {
+                            "type": "string"
+                          },
+                          "stompEvent": {
+                            "type": "string"
+                          },
+                          "hitEvent": {
+                            "type": "string"
+                          },
+                          "bounce": {
+                            "type": "number"
+                          },
+                          "skipIf": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "a",
+                          "b",
+                          "stompEvent",
+                          "hitEvent",
+                          "bounce"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{a:tag, b:tag, stompEvent:event, hitEvent:event, bounce, skipIf?} a 가 떨어지며 b 위를 밟으면 a 를 튕기고 stompEvent(a,b), 아니면 hitEvent(a,b). skipIf 는 a 무적 키"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "use": {
+                        "const": "countdown"
+                      }
+                    },
+                    "required": [
+                      "use"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "with": {
+                        "type": "object",
+                        "properties": {
+                          "tag": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "destroyAtZero": {
+                            "type": "boolean"
+                          },
+                          "event": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "tag",
+                          "key"
+                        ],
+                        "additionalProperties": false,
+                        "description": "{tag, key, destroyAtZero?, event?} 매 틱 data[key] 를 1씩 줄임 (무적 시간·수명). 0 이 되면 event / 제거"
+                      }
+                    }
+                  }
+                }
+              ]
             }
           },
           "hud": {
