@@ -1,5 +1,6 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그리고, 나중에 3D 백엔드도 같은 계약을 쓴다.
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
+import { cameraAt, viewSize } from "./camera.ts";
 import { has } from "./components.ts";
 import { entities } from "./ecs.ts";
 import { sceneDef } from "./world.ts";
@@ -59,20 +60,10 @@ export function pictureCmds(out: DrawCmd[], sp: SpriteDef, x: number, y: number,
   }
 }
 
-export function viewSize(def: GameDef) {
-  return def.view ?? { width: def.world.width, height: def.world.height };
-}
-
-/** 카메라 좌상단 월드 좌표(목표값). follow 대상 중심 + lookahead, 월드 경계로 클램프. def 는 씬이 적용된 정의, view 는 화면 크기 */
+/** 카메라 좌상단 월드 좌표(목표값, camera.ts). def 는 씬이 적용된 정의, view 는 화면 크기 */
 export function cameraOffset(def: GameDef, s: State, view = viewSize(def)): Vec {
   const t = def.camera && entities(s).find((e) => has(e, def.camera!.follow));
-  if (!t) return { x: 0, y: 0 };
-  const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n));
-  const look = (def.camera!.lookahead ?? 0) * (t.facing ?? 0);
-  return {
-    x: clamp(t.pos.x + look - view.width / 2, def.world.width - view.width),
-    y: clamp(t.pos.y - view.height / 2, def.world.height - view.height),
-  };
+  return cameraAt(def, t && { x: t.pos.x, y: t.pos.y, facing: t.facing }, view);
 }
 
 /** 0..1 결정론적 해시 (별 위치 등) */

@@ -116,7 +116,7 @@ test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", (
   ];
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /systems\[0\]\.with\.tag: 필수 파라미터/);
-  assert.match(errs, /systems\[0\]\.with\.tagg: 모르는 파라미터 \(가능: tag, margin, event\)/);
+  assert.match(errs, /systems\[0\]\.with\.tagg: 모르는 파라미터 \(가능: tag, margin, bounds, event\)/);
   assert.match(errs, /systems\[1\]\.with\.tag: string 이어야 함/);
   assert.match(errs, /systems\[2\]\.with\.idle: 없는 스프라이트\/애니메이션 "nope"/);
   assert.match(errs, /systems\[3\]\.with\.var: vars 에 없는 변수 "scor"/);
@@ -137,6 +137,26 @@ test("시스템 파라미터 기본값이 run 에 채워진다 (despawnOutside m
   d.systems[0].with!.margin = 10; // 정의를 제자리에서 고쳐도 다음 스텝에 반영된다
   s = step(d, systems, s, []);
   assert.equal(entities(s).length, 0);
+});
+
+test("despawnOutside bounds: view 면 카메라 화면(목표 위치) 밖에서 지운다", () => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.world = { width: 1000, height: 100, background: "#000" };
+  d.view = { width: 200, height: 100 };
+  d.components = { ...d.components, cam: {}, rock: {} };
+  d.prefabs.cam = { components: { cam: {} }, size: { x: 2, y: 2 } };
+  d.prefabs.rock = { components: { rock: {} }, size: { x: 2, y: 2 } };
+  d.camera = { follow: "cam" };
+  // 카메라는 x 500 중심 → 화면 [400, 600]. 380·620 은 margin 10 밖, 405·595 는 안
+  d.initial = [{ prefab: "cam", pos: { x: 500, y: 50 } }, ...[380, 405, 595, 620].map((x) => ({ prefab: "rock", pos: { x, y: 50 } }))];
+  d.systems = [{ use: "despawnOutside", with: { tag: "rock", margin: 10, bounds: "view" } }];
+  assert.deepEqual(validateDef(d, systems), []);
+  const s = step(d, systems, createState(d, 1), []);
+  assert.deepEqual(entities(s).filter((e) => "rock" in e.components).map((e) => e.pos.x), [405, 595]);
+  d.systems = [{ use: "despawnOutside", with: { tag: "rock", margin: 10 } }];
+  assert.equal(entities(step(d, systems, createState(d, 1), [])).length, 5, "기본(world)은 월드 안이면 남긴다");
 });
 
 test("검증: 컴포넌트 선언·프리팹 값·필드 참조를 검사한다", () => {
