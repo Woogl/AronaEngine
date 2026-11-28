@@ -50,20 +50,21 @@ export async function openReplay(browser: Browser, id: string, seed: number, { s
     return e.renderer();
   }, { s: seed, sound });
   if (kind !== "webgpu") errors.push(`렌더러 ${kind} (WebGPU 를 쓸 수 없다)`);
+  const shown = async () => {
+    // 그린 뒤에 렌더러를 본다 (마지막 프레임을 그리다 장치를 잃은 경우까지)
+    const now = await page.evaluate(() => new Promise<string>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r((window as EngineWindow).__engine!.renderer())))));
+    if (now !== "webgpu" && !errors.some((m) => m.startsWith("렌더러 "))) errors.push(`렌더러 ${now} (재생 중 WebGPU 를 잃었다)`);
+  };
   return {
     page,
     errors,
+    shown,
     async play(inputs) {
       await page.evaluate((chunk) => {
         const e = (window as EngineWindow).__engine!;
         for (const a of chunk) e.step(1, a);
       }, inputs);
-      await this.shown();
-    },
-    async shown() {
-      // 그린 뒤에 렌더러를 본다 (마지막 프레임을 그리다 장치를 잃은 경우까지)
-      const now = await page.evaluate(() => new Promise<string>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r((window as EngineWindow).__engine!.renderer())))));
-      if (now !== "webgpu" && !errors.some((m) => m.startsWith("렌더러 "))) errors.push(`렌더러 ${now} (재생 중 WebGPU 를 잃었다)`);
+      await shown();
     },
     hash: () => page.evaluate(() => (window as EngineWindow).__engine!.hash()),
   };
