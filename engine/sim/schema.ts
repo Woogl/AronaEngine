@@ -84,7 +84,7 @@ export function gameSchema(registry: SystemRegistry): S {
           ),
         ),
         vars: map(num),
-        components: { ...map(map(scalarS)), description: "게임 컴포넌트 선언: 이름 → { 필드: 기본값 } (기본값 타입이 필드 타입). {} 는 태그. 빌트인: blink{ticks}, jumper" },
+        components: { ...map(map(scalarS)), description: "게임 컴포넌트 선언: 이름 → { 필드: 기본값 } (기본값 타입이 필드 타입). {} 는 태그. 빌트인(blink·parent)과 시스템 전용 컴포넌트(schema/systems.md)는 선언하지 않는다" },
         sprites: map(obj({ pixels: arr(str), palette: map(str) }, ["pixels", "palette"])),
         prefabs: map(
           obj({

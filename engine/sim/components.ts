@@ -33,10 +33,18 @@ export function fieldOf(components: Record<string, Component>, path: string) {
 /** 엔티티가 이 컴포넌트를 가졌는가 (봇·테스트용 헬퍼) */
 export const has = (e: { components: Record<string, Component> }, name: string) => Object.hasOwn(e.components, name);
 
-/** 정의가 쓰는 시스템 이름 (씬 포함) */
+/** 정의가 쓰는 시스템 이름 (씬 포함). 조립은 검증 전에 부르므로 모양이 틀린 값은 건너뛴다 (검증기가 따로 거부한다) */
 export function usedSystems(def: GameDef): string[] {
   const names = new Set<string>();
-  for (const list of [def.systems, ...Object.values(def.scenes ?? {}).map((sc) => sc.systems)]) for (const s of list ?? []) names.add(s.use);
+  const scenes: unknown[] = typeof def.scenes === "object" && def.scenes !== null ? Object.values(def.scenes) : [];
+  const lists: unknown[] = [def.systems, ...scenes.map((sc) => (typeof sc === "object" && sc !== null ? (sc as { systems?: unknown }).systems : undefined))];
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const s of list as unknown[]) {
+      const use = typeof s === "object" && s !== null ? (s as { use?: unknown }).use : undefined;
+      if (typeof use === "string") names.add(use);
+    }
+  }
   return [...names];
 }
 
