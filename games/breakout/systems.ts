@@ -1,57 +1,217 @@
-// Breakout 전용 시스템: 게임 규칙(패들·벽돌 반사, 점수, 목숨, 서브, 승패). 수치는 game.json 의 with 파라미터.
-import { core } from "../../engine/sim/ecs.ts";
-import { fieldOf } from "../../engine/sim/components.ts";
-import { num, ref, system } from "../../engine/sim/params.ts";
+// Coral Break 전용 시스템: 패들 조작(키·마우스), 게임 규칙(반사·벽돌 체력·폭탄·아이템·콤보·서브·승패). 수치는 game.json 의 with 파라미터.
+import { core, numCol } from "../../engine/sim/ecs.ts";
+import { cosSin } from "../../engine/sim/math.ts";
+import { num, ref, str, system, emits, arr } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as inputMove from "../../modules/input-move/index.ts";
-import type { SystemRegistry } from "../../engine/sim/types.ts";
+import * as shoot from "../../modules/shoot/index.ts";
+import type { Ctx, SystemRegistry, Vec } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
-/** 규칙: overlap 가 낸 paddle·brick 이벤트(a=공, b=패들/벽돌)와 outside 의 miss 이벤트(a=공) */
+const len = (x: number, y: number) => Math.sqrt(x * x + y * y);
+
+/** 패들: 방향 키를 누르면 keySpeed 로, 아니면 마우스·손가락 x 를 바로 따라간다 (한 틱에 pointerSpeed/tickRate 까지) */
+const paddleControl = system(
+  { keySpeed: num(), pointerSpeed: num() },
+  "player 의 vx 를 정한다 (move 앞): left/right 를 누르면 ±keySpeed, 아니면 포인터 x 쪽으로 최대 pointerSpeed px/s (지나치지 않게)",
+  (ctx, p) => {
+    const k = (ctx.input.has("right") ? 1 : 0) - (ctx.input.has("left") ? 1 : 0);
+    for (const t of ctx.tables(C.player)) {
+      const c = core(t);
+      for (let r = 0; r < t.ids.length; r++) {
+        if (k) c.vx[r] = k * p.keySpeed;
+        else if (ctx.pointer) c.vx[r] = Math.max(-p.pointerSpeed, Math.min(p.pointerSpeed, (ctx.pointer.x - c.x[r]) * ctx.def.tickRate));
+        else c.vx[r] = 0;
+      }
+    }
+  },
+);
+
+/** 방향 (vx, vy) 를 speed 크기 속도로, 너무 눕지 않게 (세로 비율이 minUp 아래면 세운다) */
+function aimVel(vx: number, vy: number, speed: number, minUp: number): Vec {
+  const d = len(vx, vy) || 1;
+  let nx = vx / d, ny = vy / d;
+  if (Math.abs(ny) < minUp) {
+    ny = (ny < 0 ? -1 : 1) * minUp;
+    nx = (nx < 0 ? -1 : 1) * Math.sqrt(1 - minUp * minUp);
+  }
+  return { x: nx * speed, y: ny * speed };
+}
+
+/** 이미 있는 공의 속도 바꾸기 */
+function setBallVel(ctx: Ctx, id: number, vel: Vec) {
+  const l = ctx.locate(id);
+  if (l) [core(l.t).vx[l.row], core(l.t).vy[l.row]] = [vel.x, vel.y];
+}
+
 const rules = system(
-  { ball: ref("prefab"), ballSpeed: num(), maxSideRatio: num(), serveSideRatio: num(), serveTicks: num(), serveOffsetY: num() },
-  "paddle: 맞은 위치에 따라 비스듬히 위로(가장자리에서 가로 비율 maxSideRatio) / brick: 벽돌 삭제·score+brick.points·겹친 쪽으로 반사(한 틱 한 번) / miss: lives-1·serveTicks 뒤 패들 위에 ball 을 serveOffsetY 에서 가로 비율 serveSideRatio 로 다시 서브 (첫 서브도 serveTicks 뒤). 벽돌이 없으면 승리, 목숨이 없으면 패배",
+  {
+    bump: ref("event"), paddle: ref("event"), zap: ref("event"), catch: ref("event"), miss: ref("event"),
+    ball: ref("prefab"), popup: ref("prefab"), padNormal: ref("prefab"), padWide: ref("prefab"),
+    capsules: arr(ref("prefab")), lifeCapsule: ref("prefab"),
+    ballSpeed: num(), stageSpeedUp: num(), speedUp: num(), maxSpeed: num(), slowFactor: num(), minUp: num(),
+    maxSideRatio: num(), serveSideRatio: num(), serveTicks: num(), serveOffsetY: num(),
+    dropChance: num(), lifeChance: num(), wideTicks: num(), laserTicks: num(), slowTicks: num(), multiSpread: num(), maxBalls: num(),
+    bombRadius: num(), comboStep: num(), comboShow: num(),
+    cracked: ref("picture"), padSprite: ref("picture"), wideSprite: ref("picture"), gunSprite: ref("picture"), wideGunSprite: ref("picture"),
+    powerNames: arr(str()), lifeName: str(), comboColor: str(), powerColor: str(),
+    crackEvent: emits(), breakEvent: emits(), boomEvent: emits(), clangEvent: emits(), powerEvent: emits(), serveEvent: emits(),
+  },
+  "bump(a=공, b=block): 겹친 쪽으로 반사(한 틱 한 번) / paddle(a=공): 맞은 자리로 각도, 속도 +speedUp, 콤보 0 / zap(a=레이저, b=block): 레이저 삭제 / " +
+    "brick 에 닿으면 hp-1: 남으면 cracked 그림·crackEvent, 0 이면 삭제·점수(points×(1+콤보×comboStep))·콤보+1·breakEvent, bomb 이면 bombRadius 안 벽돌도 연쇄로 깨고 boomEvent, dropChance 로 capsules 중 하나(lifeChance 면 lifeCapsule) / " +
+    "catch(b=캡슐): wide·laser·slow 는 그 틱 수만큼, multi 는 공마다 ±multiSpread 도로 둘 더(최대 maxBalls), life 는 목숨+1, powerEvent / " +
+    "공이 다 없어지면 목숨-1·아이템 효과 끝, serveTicks 뒤 다시 서브(serveEvent). 깨지는 벽돌(brick)이 없으면 승리, 목숨이 없으면 패배",
   (ctx, p) => {
     const v = vars(ctx.game);
-    const reflected = new Set<number>(); // 이번 틱에 벽돌에 반사된 공 (두 벽돌에 동시에 닿아도 한 번만)
-    for (const ev of ctx.events(E.paddle, E.brick, E.miss)) {
-      if (ev.type === E.paddle && ev.a !== undefined && ev.b !== undefined) {
-        const ball = ctx.get(ev.a), pad = ctx.get(ev.b);
-        if (!ball || !pad || ball.vel.y < 0) continue; // 이미 올라가는 공은 무시
-        const off = Math.max(-1, Math.min(1, (ball.pos.x - pad.pos.x) / (pad.collider.w / 2)));
-        const vx = off * p.maxSideRatio * p.ballSpeed;
-        const l = ctx.locate(ev.a);
-        if (l) [core(l.t).vx[l.row], core(l.t).vy[l.row]] = [vx, -Math.sqrt(p.ballSpeed * p.ballSpeed - vx * vx)];
-      } else if (ev.type === E.brick && ev.a !== undefined && ev.b !== undefined) {
-        const ball = ctx.get(ev.a), brick = ctx.get(ev.b);
-        if (!ball || !brick) continue;
-        ctx.destroy(ev.b);
-        v[V.score] += Number(fieldOf(brick.components, F.brick.points));
-        if (reflected.has(ev.a)) continue;
-        reflected.add(ev.a);
-        const dx = (ball.pos.x - brick.pos.x) / (brick.collider.w / 2 + ball.collider.w / 2);
-        const dy = (ball.pos.y - brick.pos.y) / (brick.collider.h / 2 + ball.collider.w / 2);
-        const l = ctx.locate(ev.a);
-        if (!l) continue;
-        // 겹친 쪽 축의 속도만 바깥으로 뒤집는다
-        if (Math.abs(dx) > Math.abs(dy)) core(l.t).vx[l.row] = Math.sign(dx) * Math.abs(ball.vel.x);
-        else core(l.t).vy[l.row] = (dy < 0 ? -1 : 1) * Math.abs(ball.vel.y);
-      } else if (ev.type === E.miss) {
-        v[V.lives] -= 1;
-        v[V.serveIn] = 0;
+    const tr = ctx.def.tickRate;
+    const pad = ctx.rows(C.player).find(({ t, row }) => ctx.alive(t.ids[row]));
+    const padPos = pad && { x: core(pad.t).x[pad.row], y: core(pad.t).y[pad.row] };
+    const speedNow = () => Math.min(p.maxSpeed, p.ballSpeed + (v[V.stage] - 1) * p.stageSpeedUp + v[V.rally] * p.speedUp) * (v[V.slowT] > 0 ? p.slowFactor : 1);
+    const pop = (x: number, y: number, text: string, color: string) => {
+      const n = ctx.spawn(p.popup, { pos: { x, y } });
+      ctx.setField(n, F.label.text, text);
+      ctx.setField(n, F.label.color, color);
+    };
+
+    // 벽돌 한 번 맞히기 (폭탄은 둘레까지 연쇄)
+    const hitBrick = (id: number) => {
+      const l = ctx.locate(id);
+      if (!l || !ctx.alive(id) || !l.t.components.includes(C.brick)) return;
+      const hp = numCol(l.t, F.brick.hp), pts = numCol(l.t, F.brick.points);
+      if (!hp || !pts) return;
+      const c = core(l.t), at = { x: c.x[l.row], y: c.y[l.row] };
+      hp[l.row] -= 1;
+      if (hp[l.row] > 0) {
+        c.sprite[l.row] = p.cracked;
+        ctx.emit(p.crackEvent, id);
+        return;
       }
+      const gain = Math.round(pts[l.row] * (1 + v[V.combo] * p.comboStep));
+      v[V.score] += gain;
+      v[V.combo] += 1;
+      if (v[V.combo] >= p.comboShow) pop(at.x, at.y, `x${v[V.combo]} +${gain}`, p.comboColor);
+      ctx.emit(p.breakEvent, id);
+      ctx.destroy(id);
+      if (ctx.rng.next() < p.dropChance) {
+        const cap = ctx.rng.next() < p.lifeChance ? p.lifeCapsule : p.capsules[ctx.rng.int(0, p.capsules.length - 1)];
+        ctx.spawn(cap, { pos: at });
+      }
+      if (l.t.components.includes(C.bomb)) {
+        ctx.emit(p.boomEvent, id);
+        for (const o of ctx.rows(C.brick)) {
+          const oid = o.t.ids[o.row], oc = core(o.t);
+          if (oid !== id && ctx.alive(oid) && len(oc.x[o.row] - at.x, oc.y[o.row] - at.y) <= p.bombRadius) {
+            const ohp = numCol(o.t, F.brick.hp);
+            if (ohp) ohp[o.row] = 1; // 폭발은 단단한 벽돌도 한 번에
+            hitBrick(oid);
+          }
+        }
+      }
+    };
+
+    const reflected = new Set<number>(); // 이번 틱에 반사된 공 (두 벽돌에 동시에 닿아도 한 번만)
+    for (const ev of ctx.events(p.bump, p.paddle, p.zap, p.catch)) {
+      if (ev.a === undefined || ev.b === undefined || !ctx.alive(ev.a)) continue;
+      if (ev.type === p.paddle) {
+        const ball = ctx.get(ev.a), padE = ctx.get(ev.b);
+        if (!ball || !padE || ball.vel.y < 0) continue; // 이미 올라가는 공은 무시
+        const off = Math.max(-1, Math.min(1, (ball.pos.x - padE.pos.x) / (padE.collider.w / 2)));
+        v[V.rally] += 1;
+        v[V.combo] = 0;
+        const sp = speedNow(), vx = off * p.maxSideRatio;
+        setBallVel(ctx, ev.a, aimVel(vx, -Math.sqrt(1 - vx * vx), sp, p.minUp));
+      } else if (ev.type === p.bump) {
+        const ball = ctx.get(ev.a), block = ctx.get(ev.b);
+        if (!ball || !block || !ctx.alive(ev.b)) continue;
+        if (!reflected.has(ev.a)) {
+          reflected.add(ev.a);
+          const dx = (ball.pos.x - block.pos.x) / (block.collider.w / 2 + ball.collider.w / 2);
+          const dy = (ball.pos.y - block.pos.y) / (block.collider.h / 2 + ball.collider.w / 2);
+          const l = ctx.locate(ev.a);
+          // 겹친 쪽 축의 속도만 바깥으로 뒤집는다
+          if (l && Math.abs(dx) > Math.abs(dy)) core(l.t).vx[l.row] = Math.sign(dx) * Math.abs(ball.vel.x);
+          else if (l) core(l.t).vy[l.row] = (dy < 0 ? -1 : 1) * Math.abs(ball.vel.y);
+        }
+        if (block.components.brick) hitBrick(ev.b);
+        else ctx.emit(p.clangEvent, ev.b);
+      } else if (ev.type === p.zap) {
+        ctx.destroy(ev.a);
+        if (ctx.alive(ev.b)) hitBrick(ev.b);
+      } else if (ev.type === p.catch) {
+        const cap = ctx.get(ev.b);
+        if (!cap || !ctx.alive(ev.b)) continue;
+        ctx.destroy(ev.b);
+        const has = (tag: string) => cap.components[tag] !== undefined;
+        let name = p.lifeName;
+        if (has(C.wide)) (v[V.wideT] = p.wideTicks), (name = p.powerNames[0]);
+        if (has(C.multi)) {
+          name = p.powerNames[1];
+          for (const { t, row } of ctx.rows(C.ball)) {
+            if (ctx.rows(C.ball).length + 2 > p.maxBalls) break;
+            const c = core(t), id = t.ids[row];
+            if (!ctx.alive(id)) continue;
+            for (const turn of [-p.multiSpread, p.multiSpread]) {
+              const [cs, sn] = cosSin(turn);
+              const vel = aimVel(c.vx[row] * cs - c.vy[row] * sn, c.vx[row] * sn + c.vy[row] * cs, len(c.vx[row], c.vy[row]), p.minUp);
+              ctx.spawn(p.ball, { pos: { x: c.x[row], y: c.y[row] }, vel });
+            }
+          }
+        }
+        if (has(C.laser)) (v[V.laserT] = p.laserTicks), (name = p.powerNames[2]);
+        if (has(C.slow)) {
+          name = p.powerNames[3];
+          const was = v[V.slowT] > 0;
+          v[V.slowT] = p.slowTicks;
+          if (!was) for (const { t, row } of ctx.rows(C.ball)) (core(t).vx[row] *= p.slowFactor), (core(t).vy[row] *= p.slowFactor);
+        }
+        if (has(C.life)) v[V.lives] += 1;
+        if (padPos) pop(padPos.x, padPos.y - 24, name, p.powerColor);
+        ctx.emit(p.powerEvent, ev.b);
+      }
+    }
+
+    // 아이템 시간
+    for (const k of [V.wideT, V.laserT]) if (v[k] > 0) v[k] -= 1;
+    if (v[V.slowT] > 0 && --v[V.slowT] === 0)
+      for (const { t, row } of ctx.rows(C.ball)) (core(t).vx[row] /= p.slowFactor), (core(t).vy[row] /= p.slowFactor);
+    v[V.wideMax] = p.wideTicks;
+    v[V.laserMax] = p.laserTicks;
+    v[V.slowMax] = p.slowTicks;
+
+    // 공을 다 놓치면 목숨 하나, 아이템 효과도 끝
+    const balls = ctx.rows(C.ball).filter(({ t, row }) => ctx.alive(t.ids[row])).length;
+    if (balls === 0 && v[V.armed]) {
+      v[V.armed] = 0;
+      v[V.lives] -= 1;
+      v[V.serveIn] = 0;
+      v[V.rally] = v[V.combo] = v[V.wideT] = v[V.laserT] = v[V.slowT] = 0;
     }
     v[V.best] = Math.max(v[V.best], v[V.score]);
     if (v[V.lives] <= 0) return void (ctx.game.status = "lost");
     if (ctx.rows(C.brick).every(({ t, row }) => !ctx.alive(t.ids[row]))) return void (ctx.game.status = "won");
-    if (ctx.rows(C.ball).length > 0) return;
+
+    // 패들 모양: 넓은 패들은 다른 프리팹 (그림·충돌 상자가 함께 바뀐다), 레이저면 포신 그림·gun.on
+    if (pad) {
+      const id = pad.t.ids[pad.row], isWide = pad.t.components.includes(C.wide);
+      let cur = { t: pad.t, row: pad.row, id };
+      if (isWide !== v[V.wideT] > 0 && padPos) {
+        ctx.destroy(id);
+        const n = ctx.spawn(v[V.wideT] > 0 ? p.padWide : p.padNormal, { pos: padPos });
+        const l = ctx.locate(n);
+        if (l) cur = { t: l.t, row: l.row, id: n };
+      }
+      const wideNow = v[V.wideT] > 0, gun = v[V.laserT] > 0;
+      ctx.setField(cur.id, F.gun.on, gun ? 1 : 0);
+      if (ctx.alive(id) || cur.id !== id) core(cur.t).sprite[cur.row] = wideNow ? (gun ? p.wideGunSprite : p.wideSprite) : gun ? p.gunSprite : p.padSprite;
+    }
+
+    // 서브: 공이 없으면 serveTicks 뒤 패들 위에서
+    if (balls > 0 || !padPos) return;
     if (v[V.serveIn] < p.serveTicks) return void (v[V.serveIn] += 1);
-    const pad = ctx.rows(C.player)[0];
-    if (!pad) return;
-    const c = core(pad.t);
-    const vx = p.ballSpeed * p.serveSideRatio * (ctx.rng.next() < 0.5 ? -1 : 1);
-    ctx.spawn(p.ball, { pos: { x: c.x[pad.row], y: c.y[pad.row] - p.serveOffsetY }, vel: { x: vx, y: -Math.sqrt(p.ballSpeed * p.ballSpeed - vx * vx) } });
+    const side = p.serveSideRatio * (ctx.rng.next() < 0.5 ? -1 : 1);
+    const n = ctx.spawn(p.ball, { pos: { x: padPos.x, y: padPos.y - p.serveOffsetY }, vel: aimVel(side, -Math.sqrt(1 - side * side), speedNow(), p.minUp) });
+    v[V.armed] = 1;
+    ctx.emit(p.serveEvent, n);
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, rules };
+export const systems: SystemRegistry = { ...builtinSystems, ...shoot.systems, paddleControl, rules };

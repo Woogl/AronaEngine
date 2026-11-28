@@ -1,11 +1,11 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "initial": [{"prefab":"paddle_demo","pos":{"x":240,"y":420}}],
-  "systems": [{"use":"sceneChange","with":{"action":"start","scene":"play"}}],
+  "systems": [{"use":"sceneChange","with":{"action":"start","scene":"stage1"}}],
   "bgm": "title",
   "hud": [
-    {"text":"BREAKOUT","x":240,"y":230,"align":"center","size":64,"color":"#ffe066"},
-    {"text":"공을 튕겨 벽돌을 모두 깨라","x":240,"y":270,"align":"center","size":16,"color":"#bdf5ff"},
+    {"text":"CORAL BREAK","x":240,"y":230,"align":"center","size":64,"color":"#ffe066"},
+    {"text":"다섯 산호초의 벽돌을 모두 깨라","x":240,"y":270,"align":"center","size":16,"color":"#bdf5ff"},
     {"text":"Space · A · 클릭으로 시작","x":240,"y":540,"align":"center","size":16},
     {"text":"BEST {best}","x":240,"y":580,"align":"center","size":14,"color":"#ffa62b"}
   ]
