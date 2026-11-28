@@ -58,7 +58,7 @@ docs/rules/        주제별 자세한 규칙 (game·code·naming·testing·merg
 | `systems` | 기본 시스템: 이동·충돌·중력·애니메이션·씬 전환처럼 어느 장르든 쓰는 장치 |
 | `params` | 시스템 설정값 정의: 한 번 적으면 타입 검사·game.json 검증·문서가 함께 나온다 |
 | `prefabs` | 프리팹 이어받기(extends)와 함께 생기는 자식 엔티티 |
-| `tilemap` | 타일맵 조회: 벽·발판·가시, 경사면, 시야 선(raycast) |
+| `tilemap` | 타일맵 조회: 벽·발판·가시, 경사면, 시야 선(raycast), 벽을 돌아가는 길 찾기(findPath) |
 | `spatial` | 충돌 후보를 격자로 줄여 겹침 검사를 빠르게 |
 | `camera` | 카메라 따라가기·줌 |
 | `draw` | 무엇을 어디에 그릴지 목록을 만든다 (그리는 건 브라우저 렌더러) |

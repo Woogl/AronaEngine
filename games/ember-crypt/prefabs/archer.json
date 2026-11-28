@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"foe":{"hp":22,"maxHp":22,"dmg":6,"xp":12,"speed":84,"reach":210,"gold":8},"archer":{}},
+  "collider": {"w":18,"h":12},
+  "sprite": "archer_walk",
+  "z": 4
+}
