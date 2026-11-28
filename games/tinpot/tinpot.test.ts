@@ -16,7 +16,7 @@ test("타이틀: 시작을 누르지 않으면 출격하지 않는다", () => {
   assert.equal(r.final.scene, "title");
 });
 
-test("임무: 쏘고 밟으며 끝까지 달려 기어헐크를 부수면 승리 화면 (헤비·구급상자·최고 기록)", () => {
+test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (헤비·구급상자·최고 기록)", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.commando });
   assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 씬 ${r.final.scene}, 보스 피해 ${r.vars.bossDmg}`);
   assert.equal(r.final.scene, "victory");

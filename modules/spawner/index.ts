@@ -13,7 +13,7 @@ const SPAWNER: ComponentDecl = {
 
 const spawner = system(
   {},
-  "spawner 컴포넌트를 가진 엔티티(스포너)마다 설정대로 월드 위쪽 무작위 x (atSelf 면 스포너 자리)에 프리팹을 만든다. 스포너 엔티티는 씬 initial 에 둔다 (보이지 않게 size 0)",
+  "spawner 컴포넌트를 가진 엔티티(스포너)마다 설정대로 월드 위쪽 무작위 x (atSelf 면 스포너 자리)에 프리팹을 만든다. 스포너 엔티티는 씬 initial 이나 타일맵 마커로 둔다 (안 보이게 하려면 size 0)",
   (ctx) => {
     for (const t of ctx.tables("spawner")) {
       const prefab = fieldCol(t, "spawner.prefab") as string[];
