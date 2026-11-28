@@ -50,6 +50,7 @@ writeFileSync(
 
 const headless = process.platform === "linux";
 const present = process.env.ARONA_PRESENT ?? (headless ? "&present=readback" : "");
+const TIMEOUT_MS = WARMUP_MS + SECONDS * 1000 + 10000; // 창이 최소화·잠금되면 프레임이 오지 않는다: 기다리지 않고 실패
 const browser = await launchBrowser("chromium", headless);
 const rows: { sprites: number; fps: number; low1: number; cpuMs: number; cpuP99: number }[] = [];
 let gpu = "";
@@ -87,22 +88,28 @@ try {
         renderer: e.renderer(),
         entities: e.dump().entities.length,
         gpu: i ? [i.vendor, i.architecture, i.device, i.description].filter(Boolean).join(" ") : "",
-        fallback: !!i && "isFallbackAdapter" in i && i.isFallbackAdapter === true,
+        // 소프트웨어 어댑터 표시는 브라우저 버전에 따라 adapter 또는 adapter.info 에 있다
+        fallback: [adapter, i].some((o) => !!o && "isFallbackAdapter" in o && o.isFallbackAdapter === true),
       };
     });
     if (info.renderer !== "webgpu") throw new Error(`렌더러가 ${info.renderer} 다 (WebGPU 를 쓸 수 없다)\n${errors.join("\n")}`);
     if (info.entities !== n) throw new Error(`엔티티 ${info.entities}개 (기대 ${n}개)`);
     gpu = info.gpu;
     software = info.fallback || /swiftshader|llvmpipe|software|basic render/i.test(info.gpu);
+    const judged = !headless && !software; // 헤드리스(readback 출력)는 그리기가 프레임 간격에 드러나지 않는다
     const m = await page.evaluate(
-      ({ ms, warm }) =>
-        new Promise<{ gaps: number[]; cpu: number[] }>((done) => {
+      ({ ms, warm, timeout }) =>
+        new Promise<{ gaps: number[]; cpu: number[]; hidden: boolean }>((done, fail) => {
           const w = window as unknown as BenchWindow;
           const gaps: number[] = [];
-          let start = 0, last = 0;
+          let first = 0, start = 0, last = 0;
+          let hidden = document.visibilityState !== "visible";
+          document.addEventListener("visibilitychange", () => void (hidden = true));
+          setTimeout(() => fail(new Error("프레임이 오지 않는다 (창이 최소화되었거나 화면이 잠겼다)")), timeout);
           const f = (now: number) => {
             if (!start) {
-              if (now < warm) return void w.__raf(f);
+              first ||= now; // 준비 시간은 재기 시작한 때부터 센다 (페이지 로드부터가 아니다)
+              if (now - first < warm) return void w.__raf(f);
               start = last = now;
               w.__cpu.length = 0;
               return void w.__raf(f);
@@ -110,14 +117,15 @@ try {
             gaps.push(now - last);
             last = now;
             if (now - start < ms) w.__raf(f);
-            else done({ gaps, cpu: w.__cpu.slice() });
+            else done({ gaps, cpu: w.__cpu.slice(), hidden });
           };
           w.__raf(f);
         }),
-      { ms: SECONDS * 1000, warm: WARMUP_MS },
+      { ms: SECONDS * 1000, warm: WARMUP_MS, timeout: TIMEOUT_MS },
     );
     await page.close();
     if (errors.length) throw new Error(`스프라이트 ${n}개: ${errors.join("\n")}`);
+    if (m.hidden) throw new Error("재는 동안 창이 가려졌다 (탭 전환·최소화). 창을 보이게 두고 다시 돌린다");
     const total = m.gaps.reduce((a, b) => a + b, 0);
     const gaps = m.gaps.slice().sort((a, b) => a - b), cpu = m.cpu.slice().sort((a, b) => a - b);
     const row = {
@@ -128,7 +136,9 @@ try {
       cpuP99: quantile(cpu, 0.99),
     };
     rows.push(row);
-    const verdict = software ? "" : row.fps >= TARGET_FPS - 1 ? " ✓" : ` ✗ (${TARGET_FPS}fps 미만)`;
+    // 화면 주사율(프레임 간격의 중앙값)이 목표보다 낮으면 엔진이 빨라도 목표에 닿지 못하니 판정하지 않는다. 판정은 알림용이라 종료 코드는 늘 0
+    const hz = 1000 / quantile(gaps, 0.5);
+    const verdict = !judged ? "" : hz < TARGET_FPS - 1 ? ` (화면 주사율 ${hz.toFixed(0)}Hz: 판정 불가)` : row.fps >= TARGET_FPS - 1 ? " ✓" : ` ✗ (${TARGET_FPS}fps 미만)`;
     console.log(
       `${String(n).padStart(6)} 스프라이트: ${row.fps.toFixed(1)} fps (느린 1%: ${row.low1.toFixed(1)} fps), 프레임당 CPU ${row.cpuMs.toFixed(2)} ms (p99 ${row.cpuP99.toFixed(2)} ms)${verdict}`,
     );
@@ -136,5 +146,5 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`GPU: ${gpu || "알 수 없음"}${software ? " (소프트웨어 GPU: 판정하지 않는다. 실제 GPU 가 있는 PC 에서 돌린다)" : ""}`);
-console.log(JSON.stringify({ gpu, software, platform: process.platform, rows }));
+console.log(`GPU: ${gpu || "알 수 없음"}${software || headless ? " (소프트웨어 GPU·헤드리스: 판정하지 않는다. 실제 GPU 가 있는 PC 에서 돌린다)" : ""}`);
+console.log(JSON.stringify({ gpu, software, headless, platform: process.platform, rows }));
