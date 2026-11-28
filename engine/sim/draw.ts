@@ -204,13 +204,10 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
 
 /** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick */
 function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: State["vars"], measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number) {
-  const look = new Map<string, { z: number; scale: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
+  const look = new Map<string, { z: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
   const lookOf = (prefab: string) => {
     let v = look.get(prefab);
-    if (!v) {
-      const p = resolvePrefab(def, prefab);
-      look.set(prefab, (v = { z: p?.z ?? 0, scale: p?.spriteScale ?? 1 }));
-    }
+    if (!v) look.set(prefab, (v = { z: resolvePrefab(def, prefab)?.z ?? 0 }));
     return v;
   };
   // 행마다 (테이블, 행, z, 번호)를 나란한 배열에 모으고 순서 색인만 정렬한다. 이미 순서대로면(테이블 하나·z 하나) 정렬하지 않는다
@@ -236,16 +233,15 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
   for (const i of order) {
     const t = tabs[i], r = rows[i], c = core(t);
     if (blinkOff && (numCol(t, "blink.ticks")?.[r] ?? 0) > 0) continue;
-    if (drawBody(out, def, c, r, lookOf(c.prefab[r]).scale, tick, cx, cy, zoom, width, height) && hasUi(t)) uiCmds(out, def, t, r, vars, measure, cx, cy, zoom);
+    if (drawBody(out, def, c, r, tick, cx, cy, zoom, width, height) && hasUi(t)) uiCmds(out, def, t, r, vars, measure, cx, cy, zoom);
   }
 }
 
 /** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. 화면 밖이라 건너뛰었으면 false */
-function drawBody(out: DrawCmd[], def: GameDef, c: ReturnType<typeof core>, r: number, k: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number): boolean {
+function drawBody(out: DrawCmd[], def: GameDef, c: ReturnType<typeof core>, r: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number): boolean {
   const sp = currentSprite(def, c.sprite[r], c.animStart[r], tick);
   if (sp) {
-    const n = spriteSize(sp);
-    const wd = Math.round(n.x * k), hd = Math.round(n.y * k); // 원래 크기 × spriteScale (월드 px). collider 의 가로 가운데, 발(아래) 맞춤
+    const { x: wd, y: hd } = spriteSize(sp); // 그림은 원래 크기 (월드 px). collider 의 가로 가운데, 발(아래) 맞춤
     const dw = wd * zoom, dh = hd * zoom;
     const x = (c.x[r] - wd / 2 - cx) * zoom, y = Math.round((c.y[r] + c.h[r] / 2 - hd - cy) * zoom);
     const m = "shapes" in sp ? Math.max(dw, dh) / 2 : 1; // 벡터 그림은 선 굵기만큼 상자 밖으로 나간다: 넉넉히 남긴다

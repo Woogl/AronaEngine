@@ -32,7 +32,8 @@
   "animations": {
     "bee_hover": {"frames":["bee_a","bee_b"],"frameMs":100},
     "bee_zoom": {"frames":["bee_a","bee_b"],"frameMs":56},
-    "wasp_fly": {"frames":["wasp_a","wasp_b"],"frameMs":71}
+    "wasp_fly": {"frames":["wasp_a","wasp_b"],"frameMs":71},
+    "bee_hover_big": {"frames":["bee_a_big","bee_b_big"],"frameMs":100}
   },
   "sounds": {
     "chime": {"wave":"triangle","freq":660,"freqEnd":990,"duration":0.18,"volume":0.12},

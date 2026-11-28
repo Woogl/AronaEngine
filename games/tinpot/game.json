@@ -90,7 +90,12 @@
     "grunt_die": {"frames":["grunt_hit","grunt_hit","grunt_fall","grunt_down"],"frameMs":100,"loop":false},
     "shot_fly": {"frames":["muzzle1","muzzle2","tracer"],"frameMs":33,"loop":false},
     "boss_idle": {"frames":["boss1","boss2"],"frameMs":333},
-    "hero_drop": {"frames":["hero_jump","hero_fall"],"frameMs":125,"loop":false}
+    "hero_drop": {"frames":["hero_jump","hero_fall"],"frameMs":125,"loop":false},
+    "boom_burst_big": {
+      "frames": ["boom1_big","boom2_big","boom3_big","boom4_big","boom5_big"],
+      "frameMs": 83,
+      "loop": false
+    }
   },
   "components": {
     "player": {},

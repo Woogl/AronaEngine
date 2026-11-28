@@ -126,17 +126,15 @@ test("검증: PNG 조각 그림은 있는 이미지의 안쪽 frame 정수 4개"
   assert.match(errs, /sprites\.stray\.frame: image 와 함께만 쓴다/);
 });
 
-test("검증: circle collider 는 w = h, spriteScale 은 양수 (extends 로 합친 값으로)", () => {
+test("검증: circle collider 는 w = h (extends 로 합친 값으로)", () => {
   const d = base();
   d.prefabs.ball = { collider: { shape: "circle", w: 6, h: 8 } };
   d.prefabs.round = { collider: { shape: "circle", w: 6, h: 6 } };
   d.prefabs.wide = { extends: "round", collider: { w: 10 } };
-  d.prefabs.tiny = { spriteScale: 0 };
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /prefabs\.ball\.collider: circle 은 w = h = 지름/);
   assert.match(errs, /prefabs\.wide\.collider: circle 은 w = h = 지름/);
   assert.doesNotMatch(errs, /prefabs\.round\./);
-  assert.match(errs, /prefabs\.tiny\.spriteScale: 양수/);
 });
 
 test("검증: 시스템 파라미터를 정의(params.ts)대로 검사한다", () => {

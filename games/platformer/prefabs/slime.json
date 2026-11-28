@@ -2,7 +2,6 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"enemy":{}},
   "collider": {"w":26,"h":20},
-  "spriteScale": 2,
   "sprite": "slime_walk",
   "facing": -1
 }

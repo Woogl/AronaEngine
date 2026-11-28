@@ -2,11 +2,17 @@
   "$schema": "../../../schema/parts/sprites.schema.json",
   "palette": {"w":"#d9a066","W":"#8f5a2b","m":"#cbd5e1","M":"#64748b","k":"#334155"},
   "pixels": [
-    "MmmMwwwwwwwwwwwwwwwwwwwwwwwwMmmM",
-    "mMMmWwwwWwwwwWwwwwwWwwwwWwwwmMMm",
-    "mMMmwwwWwwwwwwwwWwwwwwwwwwWwmMMm",
-    "MmmMWWWWWWWWWWWWWWWWWWWWWWWWMmmM",
-    ".kk..........................kk.",
-    ".k............................k."
+    "MMmmmmMMwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwMMmmmmMM",
+    "MMmmmmMMwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwMMmmmmMM",
+    "mmMMMMmmWWwwwwwwWWwwwwwwwwWWwwwwwwwwwwWWwwwwwwwwWWwwwwwwmmMMMMmm",
+    "mmMMMMmmWWwwwwwwWWwwwwwwwwWWwwwwwwwwwwWWwwwwwwwwWWwwwwwwmmMMMMmm",
+    "mmMMMMmmwwwwwwWWwwwwwwwwwwwwwwwwWWwwwwwwwwwwwwwwwwwwWWwwmmMMMMmm",
+    "mmMMMMmmwwwwwwWWwwwwwwwwwwwwwwwwWWwwwwwwwwwwwwwwwwwwWWwwmmMMMMmm",
+    "MMmmmmMMWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWMMmmmmMM",
+    "MMmmmmMMWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWMMmmmmMM",
+    "..kkkk....................................................kkkk..",
+    "..kkkk....................................................kkkk..",
+    "..kk........................................................kk..",
+    "..kk........................................................kk.."
   ]
 }

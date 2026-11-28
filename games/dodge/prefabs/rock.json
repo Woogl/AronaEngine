@@ -2,6 +2,5 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"hazard":{}},
   "collider": {"shape":"circle","w":26,"h":26},
-  "spriteScale": 2,
   "sprite": "rock_spin"
 }

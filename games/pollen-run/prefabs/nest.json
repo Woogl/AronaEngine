@@ -2,6 +2,5 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"nest":{}},
   "collider": {"w":28,"h":28},
-  "spriteScale": 2,
   "sprite": "nest"
 }

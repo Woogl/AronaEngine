@@ -2,6 +2,5 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"platform":{},"shuttle":{"vx":80,"vy":0,"turnTicks":360,"ticks":0}},
   "sprite": "lift",
-  "collider": {"w":64,"h":12},
-  "spriteScale": 2
+  "collider": {"w":64,"h":12}
 }

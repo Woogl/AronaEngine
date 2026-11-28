@@ -1,6 +1,1 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "collider": {"w":72,"h":44},
-  "spriteScale": 1.6667,
-  "sprite": "boss_spin"
-}
+{"$schema":"../../../schema/parts/prefabs.schema.json","collider":{"w":72,"h":44},"sprite":"boss_spin_big"}

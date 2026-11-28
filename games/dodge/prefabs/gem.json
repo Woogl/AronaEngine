@@ -2,7 +2,6 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"gem":{}},
   "collider": {"shape":"circle","w":18,"h":18},
-  "spriteScale": 3,
   "sprite": "gem_shine",
   "vel": {"x":0,"y":120}
 }
