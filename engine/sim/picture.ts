@@ -6,7 +6,7 @@ import type { Blend, SpriteDef, Vec } from "./types.ts";
 /** 그림의 원본 크기 (px): 픽셀아트는 격자, 벡터는 size, PNG 조각은 frame */
 export function spriteSize(sp: SpriteDef): Vec {
   if ("image" in sp) return { x: sp.frame[2], y: sp.frame[3] };
-  return "shapes" in sp ? sp.size : { x: sp.pixels[0].length, y: sp.pixels.length };
+  return "shapes" in sp || "bones" in sp ? sp.size : { x: sp.pixels[0].length, y: sp.pixels.length };
 }
 
 /** 엔티티의 look 을 그리기에 쓰는 꼴로: (px, py) 를 중심으로 angle 도 돌리고 alpha 로 비친다 */
@@ -68,8 +68,10 @@ export function triangulate(p: number[]): number[] {
   return out;
 }
 
-/** 그림을 (x,y,w,h) 상자에 그리는 명령. 픽셀아트·PNG 조각은 sprite 하나, 벡터는 선·원·삼각형으로 펼친다 (flip: 좌우 반전, look: 돌리기·투명도, 반전한 뒤 돌린다) */
+/** 그림을 (x,y,w,h) 상자에 그리는 명령. 픽셀아트·PNG 조각은 sprite 하나, 벡터는 선·원·삼각형으로 펼친다 (flip: 좌우 반전, look: 돌리기·투명도, 반전한 뒤 돌린다).
+ *  뼈대 그림은 조각 그림이 필요해 rig.ts 의 rigCmds 로 그린다 (여기서는 그리지 않는다, 검증기가 엔티티 sprite 로만 쓰게 한다) */
 export function pictureCmds(out: DrawCmd[], sp: SpriteDef, x: number, y: number, w: number, h: number, flip = false, look?: Look) {
+  if ("bones" in sp) return;
   const fade = { ...(look && look.alpha !== 1 ? { alpha: look.alpha } : {}), ...(look?.blend ? { blend: look.blend } : {}) };
   const cs = look && look.angle !== 0 ? cosSin(look.angle) : undefined;
   const at = (px: number, py: number): [number, number] => (look && cs ? turned(look, cs, px, py) : [px, py]);

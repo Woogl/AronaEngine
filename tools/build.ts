@@ -5,7 +5,7 @@ import { build } from "esbuild";
 import { mkdirSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import type { GameDef } from "../engine/sim/types.ts";
 import { embeddedFontFace } from "./font.ts";
-import { escapeHtml, galleryPage } from "./gallery.ts";
+import { escapeHtml, galleryPage, llmsTxt } from "./gallery.ts";
 
 mkdirSync("dist", { recursive: true });
 const games = process.argv[2] ? [process.argv[2]] : readdirSync("games").filter((g) => existsSync(`games/${g}/main.ts`));
@@ -34,4 +34,6 @@ if (!process.argv[2]) {
   const first = built[0]?.id;
   writeFileSync("dist/index.html", galleryPage(built, first ? meta("AronaEngine Games", "AronaEngine 으로 만든 브라우저 게임 모음", `thumbs/${first}.png`, "") : ""));
   console.log("dist/index.html");
+  writeFileSync("dist/llms.txt", llmsTxt(built));
+  console.log("dist/llms.txt");
 }

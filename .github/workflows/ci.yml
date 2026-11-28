@@ -53,7 +53,7 @@ jobs:
       - name: 봇 플레이 통계
         shell: bash # -eo pipefail: | tail 이 sim 실패를 숨기지 않게
         run: |
-          npm run sim -- dodge --bot greedy --seeds 1-20 | tail -1
+          npm run sim -- ember-crypt --bot slayer --seeds 1-10 | tail -1
           npm run sim -- platformer --bot jumper --seeds 1-5 | tail -1
       - id: pages
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

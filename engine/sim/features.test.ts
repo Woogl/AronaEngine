@@ -9,7 +9,7 @@ import { emits, num, ref, system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
 import { createState, parseInput, sceneDef, step, hashState } from "./world.ts";
-import type { GameDef, ParticleDef, SpriteDef } from "./types.ts";
+import type { FrameAnimDef, GameDef, ParticleDef, SpriteDef } from "./types.ts";
 import { numVar } from "./vars.ts";
 
 // 테스트 전용 게임 시스템 (게임 규칙은 게임마다 TS 로 쓴다)
@@ -91,7 +91,7 @@ test("기능 테스트용 정의가 유효하다", () => assert.deepEqual(valida
 test("검증: 없는 씬/애니메이션 프레임/패드 버튼을 잡는다", () => {
   const d = base();
   d.scenes!.menu.onWin = "nope";
-  d.animations!.run.frames.push("zzz");
+  (d.animations!.run as FrameAnimDef).frames.push("zzz");
   d.actions.start.pad = ["Q"];
   const errs = validateDef(d, systems).join("\n");
   assert.match(errs, /onWin: 없는 씬 "nope"/);
@@ -415,14 +415,14 @@ test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 �
   assert.deepEqual([0, 1, 3, 4, 5, 6, 7].map((t) => currentSprite(d, "beat", start, start + t)), ["a", "b", "b", "c", "c", "a", "b"].map((k) => d.sprites![k]));
   d.animations!.beat.loop = false;
   assert.equal(currentSprite(d, "beat", start, start + 60), d.sprites!.c, "프레임별 길이도 loop:false 면 마지막에서 멈춤");
-  d.animations!.beat.frameMs = [100, 300];
+  (d.animations!.beat as FrameAnimDef).frameMs = [100, 300];
   const rejected = () => validateDef(d, systems).some((e) => e.includes("animations.beat") && e.includes("frameMs"));
   assert.ok(rejected(), "길이가 frames 와 다르면 거부");
   for (const bad of [0, -1, Infinity, [100, 0, 200]]) {
-    d.animations!.beat.frameMs = bad;
+    (d.animations!.beat as FrameAnimDef).frameMs = bad;
     assert.ok(rejected(), `frameMs ${JSON.stringify(bad)} 는 거부`);
   }
-  d.animations!.beat.frameMs = [100, 300, 200];
+  (d.animations!.beat as FrameAnimDef).frameMs = [100, 300, 200];
   assert.ok(!rejected());
 });
 

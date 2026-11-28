@@ -97,6 +97,15 @@
   },
   "animations": {
     "slime_walk": {"frames":["slime1","slime2"],"frameMs":250},
+    "spiker_walk": {
+      "rig": "spiker",
+      "seconds": 0.6,
+      "bones": {
+        "legBack": {"angle":[[0,28],[0.5,-28],[1,28]]},
+        "legFront": {"angle":[[0,-28],[0.5,28],[1,-28]]},
+        "body": {"angle":[[0,-4],[0.5,4],[1,-4]],"y":[[0,0],[0.25,-2],[0.5,0],[0.75,-2],[1,0]]}
+      }
+    },
     "coin_spin": {"frames":["coin","coin","coin","coin_thin","coin_edge","coin_thin"],"frameMs":125},
     "flag_wave": {"frames":["flag1","flag2"],"frameMs":250}
   },
@@ -159,6 +168,7 @@
     "goal": {},
     "checkpoint": {},
     "squash": {},
+    "spiker": {},
     "platform": {},
     "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0}
   },
@@ -174,6 +184,7 @@
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
       "e": {"prefab":"slime"},
+      "s": {"prefab":"spiker"},
       "F": {"prefab":"flag"},
       "C": {"prefab":"checkpoint"},
       "/": {"slope":"up","sprite":"grass_up"},
@@ -188,7 +199,7 @@
       "             ooo    o o o o              o o o             =",
       "            ===== L              o      =======       o o  =",
       "     oooo                        #                         =",
-      " P  /####\\     e           ^^  C %  o o              e    F=",
+      " P  /####\\     e           ^^  C %  o o              e  s F=",
       "####################  ###########%##############   #########",
       "%%%%%%%%%%%%%%%%%%%%  %%%%%%%%%%%%%%%%%%%%%%%%%%   %%%%%%%%%"
     ]
@@ -221,12 +232,13 @@
     {"use":"inputMove","with":{"tag":"player","speed":200,"axes":"x","accel":1600,"decel":2400,"airControl":0.65}},
     {"use":"jump","with":{"tag":"player","jump":610,"jumpCut":0.45,"jumpEvent":"jump"}},
     {"use":"patrol","with":{"tag":"enemy","speed":45}},
-    {"use":"gravity","with":{"tag":["player","enemy"],"g":1500,"maxFall":760}},
+    {"use":"patrol","with":{"tag":"spiker","speed":36}},
+    {"use":"gravity","with":{"tag":["player","enemy","spiker"],"g":1500,"maxFall":760}},
     {"use":"gravity","with":{"tag":"ghost","g":1500}},
     {"use":"moveAndCollide","with":{"tag":"player","platforms":"platform","landEvent":"land"}},
     {"use":"touchHazard","with":{"tag":"player","event":"spiked"}},
     {"use":"outside","with":{"tag":"player","sides":["bottom"],"margin":14,"event":"fell"}},
-    {"use":"moveAndCollide","with":{"tag":"enemy"}},
+    {"use":"moveAndCollide","with":{"tag":["enemy","spiker"]}},
     {"use":"move","with":{"tag":"ghost"}},
     {"use":"motionState","with":{"tag":"player","minSpeed":20}},
     {
@@ -238,6 +250,7 @@
       }
     },
     {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hurt","bounce":420}},
+    {"use":"overlap","with":{"a":"player","b":"spiker","event":"hurt"}},
     {"use":"overlap","with":{"a":"player","b":"coin","event":"pickup"}},
     {"use":"overlap","with":{"a":"player","b":"goal","event":"goal"}},
     {"use":"overlap","with":{"a":"player","b":"checkpoint","enterEvent":"reach"}},

@@ -23,12 +23,12 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 
 ## 현재
 결정론적 `step(state, input)`(새 State 를 돌려준다), game.json + 항목 폴더 SSOT, 정통 ECS(아키타입 + 열 배열, 명령 버퍼), 타입 있는 컴포넌트와 생성 상수(`C`·`F`·`V`·`E`), 프리팹 상속·부모/자식, 공간 해시 충돌, WebGPU 렌더러, 헤드리스 봇 시뮬레이션, 리플레이·해시, 스프라이트(문자 픽셀아트·벡터 그림), 타일맵, 중력/점프, 카메라, 효과음·BGM(신스·음표 문자열), 키보드·터치·게임패드·마우스 입력, 애니메이션, 파티클, 화면 흔들림, 후처리(블룸·비네트 등), 패럴랙스 배경(`backdrop`), 씬, 저장, 인스펙터 1차, `npm run new`, CI, Pages 배포, 결정론 수학(엔진마다 다른 `Math` 함수·`**` 금지, 각도는 `cosSin`), 터널링 없는 이동·쓸어 보는 겹침·원/사각 정확 판정, 원웨이 타일, 레이캐스트(`raycast`), 겹침 진입/이탈 이벤트, Tiled 맵 가져오기, Node·Chromium·Firefox 해시 일치 CI. 기능 모듈: `inputMove`·`followPointer`·`jump`·`patrol`·`stomp`·`spawner`·`hurt`·`shoot`. 게임 규칙은 각 게임의 `systems.ts`(TypeScript)에 있다.
-샘플: `dodge`, `platformer`, `barrage`, `breakout`, `iron-rumble`. 바로 플레이: https://woogl.github.io/AronaEngine/
+샘플 (장르마다 하나): `platformer`(Arona Run), `iron-rumble`, `barrage`, `breakout`, `mosskeep`, `ember-crypt`. 바로 플레이: https://woogl.github.io/AronaEngine/
 
 ---
 
 ## M1. 코어 강화와 규모 (완료)
-**쇼케이스:** [dodge](https://woogl.github.io/AronaEngine/dodge.html) · [platformer](https://woogl.github.io/AronaEngine/platformer.html) · [barrage](https://woogl.github.io/AronaEngine/barrage.html) (탄막). 마무리로 M2 의 결정론 수학을 앞당겼다 (M2 범위 참고).
+**쇼케이스:** dodge(지금은 지움) · [platformer](https://woogl.github.io/AronaEngine/platformer.html) · [barrage](https://woogl.github.io/AronaEngine/barrage.html) (탄막). 마무리로 M2 의 결정론 수학을 앞당겼다 (M2 범위 참고).
 
 **목표:** 데이터와 연결은 JSON, 규칙은 타입 검사되는 TypeScript 로 나누고, 정의 오류를 실행 전에 잡고, 정통 ECS 저장소로 엔티티 수만 개를 감당한다.
 
