@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dumpState, entities } from "./ecs.ts";
 import { resolvePrefab } from "./prefabs.ts";
+import { emits, system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
 import { createState, step } from "./world.ts";
@@ -81,17 +82,18 @@ test("children: 자식 순환은 검증에서 거부", () => {
   assert.match(validateDef(d, builtinSystems).join("\n"), /children: 순환/);
 });
 
-test("Op spawn 도 자식을 함께 만든다", () => {
+test("spawnOn 도 자식을 함께 만든다", () => {
   const d = def({
     initial: [],
-    systems: [{ use: "everyTicks", with: { every: 1, do: [{ op: "spawn", prefab: "ship" }] } }, { use: "followParent" }],
+    systems: [{ use: "ping", with: { event: "go" } }, { use: "spawnOn", with: { event: "go", prefab: "ship" } }, { use: "followParent" }],
   });
-  const s = step(d, builtinSystems, createState(d, 1), []);
+  const systems = { ...builtinSystems, ping: system({ event: emits() }, "테스트: 매 틱 event", (ctx, p) => ctx.emit(p.event)) };
+  const s = step(d, systems, createState(d, 1), []);
   assert.deepEqual(
     entities(s).map((e) => e.prefab),
     ["ship", "gun"],
   );
-  assert.deepEqual(validateDef(d, builtinSystems), []);
+  assert.deepEqual(validateDef(d, systems), []);
 });
 
 test("extends: 벡터는 축별로 합친다", () => {

@@ -122,7 +122,8 @@ test("무적: collide skipIf 와 countdown", () => {
     initial: [{ prefab: "hero", pos: { x: 40, y: 40 } }, { prefab: "slime", pos: { x: 40, y: 40 } }],
     systems: [
       { use: "collide", with: { a: "hero", b: "enemy", event: "hit", skipIf: "blink.ticks" } },
-      { use: "onEvent", with: { event: "hit", do: [{ op: "addVar", var: "lives", value: -1 }, { op: "setField", target: "a", field: "blink.ticks", value: 3 }] } },
+      { use: "addVarOn", with: { event: "hit", var: "lives", value: -1 } },
+      { use: "setFieldOn", with: { event: "hit", target: "a", field: "blink.ticks", value: 3 } },
       { use: "countdown", with: { tag: "hero", field: "blink.ticks" } },
     ],
   });

@@ -67,7 +67,7 @@ export const str = (description?: string) => prim<string>("string", "str", descr
 export const bool = (description?: string) => prim<boolean>("boolean", "bool", description);
 /** 다른 정의의 이름 (컴포넌트·"컴포넌트.필드"·프리팹·씬·액션·스프라이트/애니메이션·변수·이벤트). 없는 이름이면 validateDef 가 거부한다. */
 export const ref = (kind: RefKind, description?: string) => prim<string>("string", kind, description, (name, path, r) => void r.refs.push({ kind, name, path }));
-/** 이 시스템이 발생시키는 이벤트 이름 (onEvent 가 받을 수 있게 된다) */
+/** 이 시스템이 발생시키는 이벤트 이름 (destroyOn 등 반응 시스템이 받을 수 있게 된다) */
 export const emits = (description?: string) => prim<string>("string", "event", description, (name, path, r) => void r.refs.push({ kind: "emits", name, path }));
 
 export function scalar(description?: string): Param<number | string | boolean> {
@@ -148,21 +148,21 @@ function fieldHint(k: string, p: Param<unknown>): string {
   return `${k}${p.optional ? "?" : ""}${plain ? "" : `:${p.hint}`}${p.hasDefault ? `=${show(p.default)}` : ""}`;
 }
 
-function checkFields(shape: Shape, o: Record<string, unknown>, path: string, r: Report, skip?: string) {
+function checkFields(shape: Shape, o: Record<string, unknown>, path: string, r: Report) {
   for (const [k, p] of Object.entries(shape)) {
     if (o[k] === undefined) {
       if (!p.optional) r.errors.push(`${path}.${k}: 필수 파라미터`);
     } else p.check(o[k], `${path}.${k}`, r);
   }
   for (const k of Object.keys(o))
-    if (!Object.hasOwn(shape, k) && k !== skip) r.errors.push(`${path}.${k}: 모르는 파라미터 (가능: ${Object.keys(shape).join(", ") || "없음"})`);
+    if (!Object.hasOwn(shape, k)) r.errors.push(`${path}.${k}: 모르는 파라미터 (가능: ${Object.keys(shape).join(", ") || "없음"})`);
 }
 
-function shapeSchema(shape: Shape, extra: Json = {}, extraRequired: string[] = []): Json {
+function shapeSchema(shape: Shape): Json {
   return {
     type: "object",
-    properties: { ...extra, ...Object.fromEntries(Object.entries(shape).map(([k, p]) => [k, p.schema()])) },
-    required: [...extraRequired, ...Object.entries(shape).filter(([, p]) => !p.optional).map(([k]) => k)],
+    properties: Object.fromEntries(Object.entries(shape).map(([k, p]) => [k, p.schema()])),
+    required: Object.entries(shape).filter(([, p]) => !p.optional).map(([k]) => k),
     additionalProperties: false,
   };
 }
@@ -177,31 +177,6 @@ export function obj<S extends Shape>(shape: S, description?: string): Param<Infe
       checkFields(shape, v as Record<string, unknown>, path, r);
     },
   };
-}
-
-type Variants<K extends string, M extends Record<string, Shape>> = { [C in keyof M & string]: Simplify<{ [_ in K]: C } & InferShape<M[C]>> }[keyof M & string];
-
-/** key 값으로 모양이 갈리는 객체 (예: Op 의 "op") */
-export function variant<K extends string, M extends Record<string, Shape>>(name: string, key: K, cases: M): Param<Variants<K, M>> & { cases: M } {
-  return {
-    hint: name,
-    cases,
-    schema: () => ({ oneOf: Object.entries(cases).map(([c, s]) => shapeSchema(s, { [key]: { const: c } }, [key])) }),
-    check(v, path, r) {
-      if (typeOf(v) !== "object") return void r.errors.push(`${path}: 객체여야 함 (실제 ${show(v)})`);
-      const o = v as Record<string, unknown>;
-      const c = o[key];
-      if (typeof c !== "string" || !Object.hasOwn(cases, c)) return void r.errors.push(`${path}.${key}: 없는 ${name} ${show(c)} (가능: ${Object.keys(cases).join(", ")})`);
-      checkFields(cases[c], o, path, r, key);
-    },
-  };
-}
-
-/** variant 의 각 경우를 한 줄로 (문서용): destroy{target} addVar{var, value} ... */
-export function variantDocs(v: { cases: Record<string, Shape> }): string {
-  return Object.entries(v.cases)
-    .map(([c, s]) => `${c}${Object.keys(s).length ? `{${Object.entries(s).map(([k, p]) => fieldHint(k, p)).join(", ")}}` : ""}`)
-    .join(" ");
 }
 
 export interface SystemDef<T> {

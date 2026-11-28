@@ -86,28 +86,16 @@
     {"use":"collide","with":{"a":"player","b":"hazard","event":"hit","skipIf":"blink.ticks"}},
     {"use":"collide","with":{"a":"player","b":"gem","event":"pickup"}},
     {"use":"collide","with":{"a":"player","b":"heart","event":"heal"}},
-    {
-      "use": "onEvent",
-      "with": {
-        "event": "hit",
-        "do": [
-          {"op":"destroy","target":"b"},
-          {"op":"addVar","var":"lives","value":-1},
-          {"op":"setField","target":"a","field":"blink.ticks","value":90}
-        ]
-      }
-    },
-    {
-      "use": "onEvent",
-      "with": {"event":"pickup","do":[{"op":"destroy","target":"b"},{"op":"addVar","var":"score","value":10}]}
-    },
-    {
-      "use": "onEvent",
-      "with": {"event":"heal","do":[{"op":"destroy","target":"b"},{"op":"addVar","var":"lives","value":1}]}
-    },
+    {"use":"destroyOn","with":{"event":"hit","target":"b"}},
+    {"use":"addVarOn","with":{"event":"hit","var":"lives","value":-1}},
+    {"use":"setFieldOn","with":{"event":"hit","target":"a","field":"blink.ticks","value":90}},
+    {"use":"destroyOn","with":{"event":"pickup","target":"b"}},
+    {"use":"addVarOn","with":{"event":"pickup","var":"score","value":10}},
+    {"use":"destroyOn","with":{"event":"heal","target":"b"}},
+    {"use":"addVarOn","with":{"event":"heal","var":"lives","value":1}},
     {"use":"countdown","with":{"tag":"player","field":"blink.ticks"}},
-    {"use":"everyTicks","with":{"every":30,"do":[{"op":"addVar","var":"score","value":1}]}},
-    {"use":"everyTicks","with":{"every":1,"do":[{"op":"max","var":"best","from":"score"}]}},
+    {"use":"addVarEvery","with":{"every":30,"var":"score","value":1}},
+    {"use":"keepMax","with":{"var":"best","from":"score"}},
     {"use":"loseWhen","with":{"var":"lives","lte":0}},
     {"use":"winWhen","with":{"var":"score","gte":500}}
   ],
