@@ -62,6 +62,9 @@ function choose(s: State, comp: string): string[] {
   return now.id === want.id ? ["act"] : [want.pos.y < now.pos.y ? "up" : "down"];
 }
 
+/** tourist 가 게임 중에 일시정지를 여는 간격 (틱) */
+const PAUSE_EVERY = 300;
+
 /** 메뉴를 한 바퀴 도는 봇: 타이틀 → 설정(언어·소리를 바꾼다) → 게임 → 일시정지 → 계속, 그 뒤로는 quester 처럼 끝까지 간다 */
 export const tourist: Policy = (s, def) => {
   const changed = s.vars[V.lang] !== 0;
@@ -71,7 +74,6 @@ export const tourist: Policy = (s, def) => {
   if (s.scene === "play" && s.tick % PAUSE_EVERY === PAUSE_EVERY / 2) return ["menu"];
   return quester(s, def);
 };
-/** tourist 가 게임 중에 일시정지를 여는 간격 (틱) */
-const PAUSE_EVERY = 300;
 
-export const bots = { idle, quester, tourist };
+// 마지막 봇이 기본이다 (sim·썸네일·녹화): 소리를 끄지 않는 quester 를 마지막에 둔다
+export const bots = { idle, tourist, quester };

@@ -171,4 +171,11 @@ test("검증: volume 은 vars 에 있는 변수 이름이어야 한다", () => {
   assert.deepEqual(validateDef(d, builtinSystems), []);
   d.volume = "loud";
   assert.match(validateDef(d, builtinSystems).join("\n"), /volume: vars 에 없는 변수 "loud"/);
+  d.volume = "coins";
+  d.vars.coins = 101;
+  assert.match(validateDef(d, builtinSystems).join("\n"), /volume: vars\.coins 의 값은 0~100/);
+  d.vars.coins = 3;
+  d.scenes = { a: { vars: { coins: 5 } } };
+  d.startScene = "a";
+  assert.match(validateDef(d, builtinSystems).join("\n"), /소리 크기 변수 "coins" 는 씬이 덮어쓰지 않는다/);
 });

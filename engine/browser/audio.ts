@@ -107,7 +107,7 @@ export function createAudio(def: GameDef) {
     },
     /** 소리 크기 0~100 (def.volume 변수의 값). 범위를 벗어나면 잘라 쓴다 */
     setVolume(percent: number) {
-      const v = Math.max(0, Math.min(100, percent)) / 100;
+      const v = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) / 100 : volume; // 숫자가 아니면 그대로 둔다
       if (v === volume) return;
       volume = v;
       if (master) master.gain.value = level();

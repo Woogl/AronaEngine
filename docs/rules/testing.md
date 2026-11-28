@@ -40,6 +40,6 @@ npm run format             # games/ 아래 JSON 을 정규 포맷으로 (검사�
 같은 해시가 나오면 재현 성공. 이 리플레이를 테스트로 박제한 뒤 고친다.
 
 ## 브라우저 디버그 API (`window.__engine`)
-`pause() resume() reset(seed) step(n, actions) dump(id?) renderer() inspect(on?) getState() hash() exportReplay() mute() music() volume() audioStream() particles() clearSave()`. `step()` 도 효과음을 내므로 조용히 돌릴 때는 먼저 `mute()`. 상태를 볼 때는 `dump()` (엔티티별 JSON), 헤드리스는 `npm run sim -- <game> --dump`.
+`pause() resume() reset(seed) step(n, actions) dump(id?) renderer() inspect(on?) getState() hash() exportReplay() mute() music() volume()(지금 나가는 소리 크기 0~1) audioStream() particles() clearSave()`. `step()` 도 효과음을 내므로 조용히 돌릴 때는 먼저 `mute()`. 상태를 볼 때는 `dump()` (엔티티별 JSON), 헤드리스는 `npm run sim -- <game> --dump`.
 브라우저와 헤드리스는 같은 입력이면 같은 해시를 낸다 (검증됨).
 인스펙터: F2 또는 `?inspect` 로 켠다. 히트박스(초록 사각·하늘색 원·노랑 선택), 상태 패널(틱·씬·vars·아키타입별 수·선택한 엔티티 JSON), P 일시정지·N 한 틱·Alt+클릭 선택. 사람이 볼 때 쓰고, AI 는 `dump()` 를 읽는다.
