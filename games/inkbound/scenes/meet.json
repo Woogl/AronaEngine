@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "backdrop": {"sky":["#f1e6c8","#e9d9b2","#dcc699"]},
+  "initial": [],
+  "hud": [
+    {"text":"{meetName}","x":640,"y":120,"align":"center","size":30,"color":"#2b2118","shadow":false},
+    {"text":"{meetText}","x":640,"y":170,"align":"center","size":15,"color":"#5a4a3a","shadow":false},
+    {"text":"체력 {hp}/{maxHp} · 금화 {gold}","x":640,"y":215,"align":"center","size":15,"color":"#7a5a10","shadow":false}
+  ],
+  "bgm": "calm"
+}

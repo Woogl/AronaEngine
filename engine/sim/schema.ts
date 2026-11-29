@@ -94,6 +94,7 @@ const hud = arr(
       align: { enum: ["left", "center", "right"] },
       size: num,
       color: str,
+      shadow: { ...bool, description: "글자 그림자 (기본 true, 밝은 바탕의 어두운 글은 false)" },
       icon: str,
       repeat: { ...str, description: "이 변수 값만큼 icon 반복" },
       bar: {
@@ -190,7 +191,7 @@ export function gameSchema(registry: SystemRegistry): S {
             {
               keys: arr(str),
               pad: { ...arr(str), description: "게임패드: A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStickLeft/Right/Up/Down" },
-              mouse: arr({ enum: ["left", "middle", "right"] }),
+              mouse: { ...arr({ enum: ["left", "middle", "right", "wheelUp", "wheelDown"] }), description: "마우스 버튼, 또는 휠 한 칸(wheelUp·wheelDown: 한 칸마다 한 번 새로 눌림)" },
               label: { ...str, description: "키 설정 화면에 보일 이름 ({@문자열 키}). 없으면 액션 이름" },
             },
             ["keys"],

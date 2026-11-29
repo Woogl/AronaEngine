@@ -206,6 +206,20 @@ function resolved(sys: System, ref: SystemRef): Record<string, unknown> {
   return withDefaults(sys.shape, ref.with);
 }
 
+/** 한 틱에 번호로 엔티티를 이보다 많이 찾으면 번호 색인을 만든다 (그 전에는 테이블마다 이분 탐색) */
+const LOOKUPS_BEFORE_INDEX = 256;
+
+/** 이 테이블에서 엔티티 id 의 행 (없으면 -1). 행은 늘 번호 순이라 이분 탐색한다 */
+function rowOf(t: Table, id: number): number {
+  let lo = 0, hi = t.ids.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (t.ids[mid] < id) lo = mid + 1;
+    else hi = mid;
+  }
+  return t.ids[lo] === id ? lo : -1;
+}
+
 /** 순수 스텝: (state, input) → 다음 state. 입력 state는 변경하지 않는다. */
 export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, input: Iterable<string>): State {
   const state = cloneState(prev); // 입력 State 는 그대로 둔다 (열 배열 복사라 빠르다)
@@ -233,19 +247,33 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   const store = state.ecs;
 
   // 번호 → 위치 색인 (State 밖, 이 스텝 동안 유지)
-  const index = new Map<number, { t: Table; row: number }>();
-  for (const t of store.tables) t.ids.forEach((id, row) => index.set(id, { t, row }));
+  // 찾는 일이 적은 틱은 색인을 만들지 않고 테이블마다 이분 탐색한다 (행은 번호 순). 많이 찾으면 그때 한 번 만든다:
+  // 엔티티가 수만 개일 때 틱마다 Map 을 채우는 것이 틱 시간의 큰 몫이었다. 테이블 구조가 바뀌면 버리고 다시 만든다
+  let index: Map<number, { t: Table; row: number }> | undefined;
+  let lookups = 0;
+  const find = (id: number): { t: Table; row: number } | undefined => {
+    if (!index && ++lookups > LOOKUPS_BEFORE_INDEX) {
+      index = new Map();
+      for (const t of store.tables) for (let row = 0; row < t.ids.length; row++) index.set(t.ids[row], { t, row });
+    }
+    if (index) return index.get(id);
+    for (const t of store.tables) {
+      const row = rowOf(t, id);
+      if (row >= 0) return { t, row };
+    }
+    return undefined;
+  };
 
   // 명령 버퍼: 시스템 하나가 끝날 때마다 적용한다 (순회 중에 테이블 구조가 바뀌지 않게)
   const dead = new Set<number>(); // 삭제 대기
   const pending = new Map<number, RowInit>(); // 생성 대기 (번호 순)
   const adds = new Map<number, Record<string, Component>>(); // 컴포넌트 추가 대기
 
-  const alive = (id: number) => !dead.has(id) && (index.has(id) || pending.has(id));
-  const locate = (id: number) => (dead.has(id) ? undefined : index.get(id));
+  const alive = (id: number) => !dead.has(id) && (pending.has(id) || find(id) !== undefined);
+  const locate = (id: number) => (dead.has(id) ? undefined : find(id));
   const get = (id: number): Entity | undefined => {
     if (dead.has(id)) return undefined;
-    const at = index.get(id);
+    const at = find(id);
     if (at) return viewRow(at.t, at.row);
     const p = pending.get(id);
     return p && viewInit(id, p);
@@ -267,13 +295,14 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     for (const [id, init] of pending) {
       if (dead.has(id)) continue;
       const t = tableFor(store, def, Object.keys(init.components));
-      index.set(id, { t, row: pushRow(t, def, id, init) });
+      const row = pushRow(t, def, id, init);
+      index?.set(id, { t, row });
     }
     pending.clear();
-    // 2) 컴포넌트 추가: 같은 테이블이면 값만, 아니면 옛 테이블에서 빼고 새 테이블 끝에 넣는다
+    // 2) 컴포넌트 추가: 같은 테이블이면 값만, 아니면 옛 테이블에서 빼고 새 테이블에 번호 순서로 넣는다
     const moved: [number, Table, RowInit][] = [];
     for (const [id, comps] of adds) {
-      const at = index.get(id);
+      const at = find(id);
       if (!at || dead.has(id)) continue;
       const row = readRow(at.t, at.row);
       for (const [c, v] of Object.entries(comps)) row.components[c] = { ...makeComponent(def, c), ...row.components[c], ...v };
@@ -289,14 +318,13 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       for (const t of store.tables) {
         if (!t.ids.some((id) => gone.has(id))) continue;
         compact(t, gone);
-        t.ids.forEach((id, row) => index.set(id, { t, row }));
       }
-      for (const id of dead) index.delete(id);
+      index = undefined;
       dead.clear();
     }
     for (const [id, t, row] of moved) {
       insertRow(t, def, id, row);
-      t.ids.forEach((x, r) => index.set(x, { t, row: r }));
+      index = undefined;
     }
   };
 

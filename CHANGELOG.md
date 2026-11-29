@@ -7,12 +7,17 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
-## 1.14.0
+## 1.15.0
 아이소메트릭 2D. 게임 로직은 위에서 본 바닥 좌표 그대로다.
 - game.json `camera.iso` (`cell`·`tileW`·`tileH`): 바닥 cell×cell 칸을 tileW×tileH 마름모로 그린다. 같은 z 안의 순서는 `drawOrder: "y"` 로(필수) 투영한 발 자리, 포인터(`ctx.pointer`)는 바닥 좌표로 되돌려 들어온다. tilemap 과는 아직 함께 못 쓴다.
 - game.json `sprites.<이름>.anchor`: 아이소 씬에서 엔티티 pos 자리에 놓을 그림 안의 점 (기본 아래 가운데).
 - `isoProject` (`engine/sim/math.ts`): 바닥 좌표 → 아이소 평면 좌표.
 - 샘플: 도시 건설 `riverhold`(리버홀드, Isometric Medieval Pack CC0).
+
+## 1.14.0
+마우스 휠 입력과 그림자 없는 글. 덱빌딩 샘플 잉크바운드. 옛 게임은 그대로 돈다.
+- 액션 `mouse` 에 `wheelUp`·`wheelDown`: 휠 한 칸마다 한 번 새로 눌린다 (칸 사이에 빈 틱, 트랙패드도 칸으로 나눈다. 목록 넘기기).
+- 빌트인 컴포넌트 `label.shadow`·HUD `text` 의 `shadow`: `false` 면 글 그림자를 끈다 (밝은 바탕의 어두운 글).
 
 ## 1.13.0
 2D 어둠과 빛.
