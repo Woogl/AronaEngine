@@ -135,6 +135,7 @@ test("Tiled: z 속성이 있는 타일 층은 그리기 전용 층 (parallaxx �
   bad([{ ...ground, parallaxx: 0.5, parallaxy: 0.5 }], /시차.*z 속성이 있는/);
   bad([deco(1, back, { parallaxx: 0.5, parallaxy: 1 })], /parallaxx·parallaxy 가 다르다/);
   bad([{ ...ground, properties: [{ name: "depth", type: "int", value: 1 }] }], /모르는 층 속성 depth/);
+  bad([ground, { ...map().layers[1], properties: [{ name: "z", type: "int", value: 1 }] }], /z 속성은 타일 층에만/);
   const anim = [{ ...map().tilesets[0], tiles: [{ id: 0, properties: [prop("sprite", "a")], animation: [{ tileid: 0, duration: 100 }] }] }];
   assert.match(tiledToTilemap(map({ tilesets: anim })).errors.join(" / "), /Tiled 타일 애니메이션은 안 된다/);
 });

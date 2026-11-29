@@ -300,6 +300,11 @@ test("타일 층: z<0 층은 본 층 뒤, z≥0 층은 z 가 그 이하인 엔�
   // 뒤 층(parallax 0.5): 카메라 20 의 절반 10 만큼만 → 칸 (1, 0) 은 화면 x 0
   assert.deepEqual(f.cmds[1], { k: "rect", x: 0, y: 0, w: 10, h: 10, color: "#222" });
   assert.deepEqual(f.cmds.find((c) => "color" in c && c.color === "#333"), { k: "rect", x: 0, y: 0, w: 10, h: 10, color: "#333" }, "parallax 1 은 월드와 같이 (칸 2 가 카메라 x 20 자리)");
+  // 줌 2: 본 층은 2배, parallax 0.5 층은 backdrop 층처럼 1 + (2 − 1) × 0.5 = 1.5 배
+  s.camera = { x: 0, y: 0, zoom: 2 };
+  const z = buildFrame(d, s).cmds.filter((c) => c.k === "rect" && (c.color === "#222" || c.color === "#111"));
+  assert.ok(z.some((c) => c.k === "rect" && c.color === "#222" && c.w === 15), "먼 층은 1.5 배");
+  assert.ok(z.every((c) => c.k === "rect" && (c.color === "#222" || c.w === 20)), "본 층은 2 배");
 });
 
 test("애니메이션 타일: legend·autotile 그림에 애니메이션 이름을 쓰면 그 씬의 시계로 프레임이 돈다", () => {

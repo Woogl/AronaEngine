@@ -78,6 +78,7 @@ export function tiledToTilemap(raw: unknown): { tilemap?: TilemapDef; errors: st
     const zProp = props.find((p) => p.name === "z" && Number.isFinite(p.value));
     const px = Number(layer.parallaxx ?? 1), py = Number(layer.parallaxy ?? 1);
     if (px !== py) errors.push(`${where}: parallaxx·parallaxy 가 다르다 (${px}, ${py}): 하나의 parallax 만`);
+    if (zProp && layer.type !== "tilelayer") errors.push(`${where}: z 속성은 타일 층에만 (오브젝트는 늘 본 층의 프리팹 마커)`);
     else if (px !== 1 && (layer.type !== "tilelayer" || !zProp)) errors.push(`${where}: 시차(parallax ${px})는 z 속성이 있는 그리기 전용 타일 층만`);
     if (layer.type === "tilelayer") {
       const into = zProp ? empty() : cells;

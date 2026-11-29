@@ -527,7 +527,7 @@ export interface AutotileDef {
   rules: { if: string; sprite: string }[];
 }
 
-/** 그리기 전용 타일 층: 본 층(rows)과 같은 legend·tileSize 를 쓰고 충돌·마커는 없다.
+/** 그리기 전용 타일 층: 본 층(rows)과 같은 legend·tileSize 를 쓰고 충돌·마커는 없다 (autotile 은 이 층의 칸만 이웃으로 본다).
  *  z 가 0 보다 작으면 본 층 뒤, 0 이상이면 본 층 위에서 프리팹 z 가 그 이하인 엔티티를 덮는다 (전경). parallax: 0 고정 ~ 1 월드와 같이 (기본 1) */
 export interface TileLayerDef {
   rows: string[];

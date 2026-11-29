@@ -232,11 +232,13 @@ interface Front {
   draw: () => void;
 }
 
-/** 타일 층 하나를 보이는 칸만 그린다. parallax: 카메라를 그 배만큼만 따라간다 (1 = 월드와 같이, backdrop 층과 같은 기준: 배율 1 이었다면의 카메라 좌상단 × parallax, 줌은 화면 가운데 기준).
- *  tick: 애니메이션 타일 프레임을 고르는 그 씬의 시계 */
-function tileCmds(out: DrawCmd[], def: GameDef, tm: TilemapDef, rows: string[], cx: number, cy: number, zoom: number, width: number, height: number, parallax: number, tick: number) {
-  const ts = tm.tileSize, hw = width / zoom / 2, hh = height / zoom / 2;
-  let lx = (cx + hw - width / 2) * parallax + width / 2 - hw, ly = (cy + hh - height / 2) * parallax + height / 2 - hh;
+/** 타일 층 하나를 보이는 칸만 그린다. parallax: 카메라를 그 배만큼만 따라간다 (1 = 월드와 같이). backdrop 층과 같은 기준: 배율 1 이었다면의 카메라 좌상단 × parallax,
+ *  줌은 화면 가운데를 기준으로 1 + (zoom − 1) × parallax 배 (먼 층일수록 덜 커진다). tick: 애니메이션 타일 프레임을 고르는 그 씬의 시계 */
+function tileCmds(out: DrawCmd[], def: GameDef, tm: TilemapDef, rows: string[], cx: number, cy: number, viewZoom: number, width: number, height: number, parallax: number, tick: number) {
+  const ts = tm.tileSize, zoom = parallax === 1 ? viewZoom : Math.max(0.1, 1 + (viewZoom - 1) * parallax);
+  // 화면 x = (월드 x − lx) × zoom
+  let lx = (cx + width / viewZoom / 2 - width / 2) * parallax + width / 2 - width / zoom / 2;
+  let ly = (cy + height / viewZoom / 2 - height / 2) * parallax + height / 2 - height / zoom / 2;
   if (zoom === 1) (lx = Math.round(lx)), (ly = Math.round(ly));
   const x0 = Math.floor(lx / ts), x1 = Math.ceil((lx + width / zoom) / ts);
   const y0 = Math.floor(ly / ts), y1 = Math.ceil((ly + height / zoom) / ts);
