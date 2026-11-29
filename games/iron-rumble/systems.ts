@@ -3,6 +3,7 @@ import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.t
 import { arr, emits, num, ref, str, system } from "../../engine/sim/params.ts";
 import { cosSin } from "../../engine/sim/math.ts";
 import { resolvePrefab } from "../../engine/sim/prefabs.ts";
+import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
@@ -211,10 +212,17 @@ const rules = system(
       const face = c.facing[l.row] || 1;
       const box = resolvePrefab(ctx.def, p.player)?.collider;
       const [w, h] = [Number(box?.w ?? 0), Number(box?.h ?? 0)];
-      const pos = { x: c.x[l.row] - face * (c.w[l.row] / 2 + w / 2 + p.ejectBack), y: c.y[l.row] + c.h[l.row] / 2 - h / 2 };
+      // 뒤가 벽이면 앞으로, 둘 다 막혔으면 전차 위로 (병사 몸이 들어갈 자리: 몸의 네 귀퉁이가 solid 가 아닌 곳)
+      const feet = c.y[l.row] + c.h[l.row] / 2 - h / 2;
+      const free = (x: number, y: number) => [-1, 1].every((sx) => [-1, 1].every((sy) => !solidAt(ctx.def, x + (sx * w) / 2, y + (sy * (h - 2)) / 2)));
+      const side = (dir: number) => c.x[l.row] + dir * (c.w[l.row] / 2 + w / 2 + p.ejectBack);
+      const pos = free(side(-face), feet) ? { x: side(-face), y: feet } : free(side(face), feet) ? { x: side(face), y: feet } : { x: c.x[l.row], y: c.y[l.row] - c.h[l.row] / 2 - h / 2 };
       const id = ctx.spawn(p.player, { pos, vel: { y: -p.ejectSpeed }, facing: face });
       ctx.setField(id, F.gun.ammo, numCol(l.t, F.gun.ammo)?.[l.row] ?? 0);
       ctx.setField(id, F.gun.fanAmmo, numCol(l.t, F.gun.fanAmmo)?.[l.row] ?? 0);
+      const safe = numCol(l.t, F.life.safe)?.[l.row] ?? 0; // 남은 무적은 이어진다
+      ctx.setField(id, F.life.safe, safe);
+      ctx.setField(id, F.blink.ticks, safe);
       return id;
     };
     // 타기: 병사가 세워 둔 전차(vehicle, cool 이 0)에 닿으면 올라타 조종한다 (병사의 탄약은 전차가 맡는다)
@@ -226,6 +234,9 @@ const rules = system(
       ctx.setField(id, F.tank.hp, numCol(lv.t, F.vehicle.hp)?.[lv.row] ?? 0);
       ctx.setField(id, F.gun.ammo, numCol(ls.t, F.gun.ammo)?.[ls.row] ?? 0);
       ctx.setField(id, F.gun.fanAmmo, numCol(ls.t, F.gun.fanAmmo)?.[ls.row] ?? 0);
+      const safe = numCol(ls.t, F.life.safe)?.[ls.row] ?? 0; // 리스폰 무적은 전차로 이어진다
+      ctx.setField(id, F.life.safe, safe);
+      ctx.setField(id, F.blink.ticks, safe);
       ctx.emit(p.boardEvent, id);
       ctx.destroy(a);
       ctx.destroy(b);
