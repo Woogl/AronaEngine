@@ -11,7 +11,9 @@ test("site 작업: 설치 스크립트 끔·npm 캐시 없음·npm run 없음·�
   const runs = [...site.matchAll(/^\s*(?:- )?run: (.+)$/gm)].map((m) => m[1].replace(/\s+#.*$/, ""));
   assert.ok(runs.includes("npm ci --ignore-scripts"), "설치 스크립트(postinstall 의 조립)를 끈다");
   assert.ok(!/cache:/.test(site), "검사 단계가 저장한 npm 캐시를 쓰지 않는다");
-  for (const r of runs) assert.ok(!/\bnpm run\b|\bnpm (test|start)\b/.test(r), `npm 스크립트 대신 node 로: ${r}`);
+  // 여러 줄 run 블록 안까지 보도록 작업 전체 줄을 본다 (주석 제외)
+  for (const line of site.split("\n").map((l) => l.replace(/#.*$/, "")))
+    assert.ok(!/\bnpm run\b|\bnpm (test|start|build)\b/.test(line), `npm 스크립트 대신 node 로: ${line.trim()}`);
   assert.ok(runs.some((r) => r.includes("node tools/assemble.ts --site ")), "커뮤니티 코드 없이 조립");
   assert.ok(runs.some((r) => r.startsWith("node tools/build.ts")), "빌드");
   assert.match(yml, /\n {2}deploy:\n {4}needs: site\n/, "배포는 site 가 만든 페이지만");
