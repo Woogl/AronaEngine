@@ -20,7 +20,7 @@
     "par": 2,
     "next": "level2",
     "hint": "나무 상자를 그어 베세요",
-    "taps": 0,
+    "cuts": 0,
     "phase": 0,
     "timer": 0,
     "calm": 0,

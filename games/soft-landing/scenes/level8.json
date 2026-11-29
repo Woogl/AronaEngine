@@ -21,7 +21,7 @@
     "par": 1,
     "next": "clear",
     "hint": "폭약은 베면 터져요",
-    "taps": 0,
+    "cuts": 0,
     "phase": 0,
     "timer": 0,
     "calm": 0,

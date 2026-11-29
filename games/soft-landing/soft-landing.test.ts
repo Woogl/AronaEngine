@@ -27,17 +27,17 @@ const slash = (sc: Scenario, prefab: string, nth = 0) => {
 test("나무 블록을 그어 지나가면 베어져 사라지고 벤 횟수가 는다", () => {
   const sc = slash(at("level1"), "wood_sq");
   assert.equal(count(sc.state, "wood_sq"), 2);
-  assert.equal(sc.state.vars[V.taps], 1);
+  assert.equal(sc.state.vars[V.cuts], 1);
   assert.ok(sc.events.some((e) => e.type === "pop"));
 });
 
 test("누르기만 하거나 천천히 끌면 베지 않는다 (빠르게 그어야 벤다)", () => {
   const sc = at("level1");
-  const { x, y } = where(sc.state, "wood_sq").pos;
+  const pos = where(sc.state, "wood_sq").pos, x = Math.round(pos.x), y = Math.round(pos.y);
   sc.hold(["tap", `@${x},${y}`], 20).wait(1);
   for (let i = -20; i <= 20; i += 2) sc.hold(["tap", `@${x + i},${y}`], 1); // 한 틱에 2px: 칼날이 지나가도 베지 않는다
   assert.equal(count(sc.state, "wood_sq"), 3);
-  assert.equal(sc.state.vars[V.taps], 0);
+  assert.equal(sc.state.vars[V.cuts], 0);
 });
 
 test("한 번 긋는 선에 걸린 것은 모두 베어지고, 벤 것마다 횟수가 는다", () => {
@@ -45,7 +45,7 @@ test("한 번 긋는 선에 걸린 것은 모두 베어지고, 벤 것마다 횟
   const low = where(sc.state, "wood_sq", 0).pos, top = where(sc.state, "wood_sq", 1).pos;
   sc.hold(["tap", `@${Math.round(top.x)},${Math.round(top.y - 60)}`], 1).hold(["tap", `@${Math.round(low.x)},${Math.round(low.y + 10)}`], 1).wait(1);
   assert.equal(count(sc.state, "wood_sq"), 1, "세로로 그어 쌓인 두 상자를 함께 벤다");
-  assert.equal(sc.state.vars[V.taps], 2);
+  assert.equal(sc.state.vars[V.cuts], 2);
 });
 
 test("긋는 자리에 칼날 잔상이 잠깐 남는다", () => {
@@ -62,7 +62,7 @@ test("방향키로 조준 고리를 옮기고 select 로 그 자리의 블록을
   sc.within(300, () => ring().y >= box.y, "고리를 상자 높이까지 내린다", "down");
   sc.hold("left", 30).within(300, () => ring().x >= box.x, "왼쪽으로 뺐다가 다시 상자 위로 옮긴다", "right");
   sc.tap("select");
-  assert.equal(sc.state.vars[V.taps], 1);
+  assert.equal(sc.state.vars[V.cuts], 1);
   assert.equal(count(sc.state, "wood_sq"), 2);
 });
 
@@ -82,7 +82,7 @@ test("조준 고리는 끄는 동안만 포인터를 따라 보이고, 키보드
 test("돌·쇠·유리·외계인은 그어도 그대로다", () => {
   const sc = at("level7");
   for (const prefab of ["stone_sq", "glass_plank", "metal_tall", "alien_beige", "pad"]) slash(sc, prefab).wait(1);
-  assert.equal(sc.state.vars[V.taps], 0);
+  assert.equal(sc.state.vars[V.cuts], 0);
   for (const prefab of ["stone_sq", "glass_plank", "alien_beige"]) assert.equal(count(sc.state, prefab), 1, prefab);
 });
 
@@ -113,7 +113,7 @@ test("외계인이 땅에 닿으면 실패하고 그 스테이지를 다시 한�
   const sc = at("level5");
   slash(sc, "link", 3)
     .within(300, (_s, ev) => ev.some((e) => e.type === "fell"), "고무판 위 나무를 안 치우면 튀지 못하고 땅에 떨어진다")
-    .within(200, (s) => s.scene === "level5" && s.vars[V.phase] === 0 && s.vars[V.taps] === 0 && count(s, "link") > 0, "같은 스테이지를 처음부터");
+    .within(200, (s) => s.scene === "level5" && s.vars[V.phase] === 0 && s.vars[V.cuts] === 0 && count(s, "link") > 0, "같은 스테이지를 처음부터");
 });
 
 test("줄을 가로질러 그으면 그 줄만 통째로 풀리고, 매달린 것이 남은 줄에 매달려 흔들린다", () => {
@@ -121,7 +121,7 @@ test("줄을 가로질러 그으면 그 줄만 통째로 풀리고, 매달린 �
   const links = count(sc.state, "link"), start = where(sc.state, "alien_pink").pos.x;
   slash(sc, "link", 8).wait(1);
   assert.ok(sc.events.some((e) => e.type === "snip"));
-  assert.equal(sc.state.vars[V.taps], 1);
+  assert.equal(sc.state.vars[V.cuts], 1);
   assert.equal(count(sc.state, "link"), links / 2, "두 줄 가운데 벤 줄의 고리만 모두 사라진다");
   sc.within(120, (s) => where(s, "alien_pink").pos.x > start + 100, "오른쪽 줄에 매달려 오른쪽으로 흔들린다");
   assert.ok(where(sc.state, "alien_pink").pos.y < 700, "아직 매달려 있다");
@@ -131,7 +131,7 @@ test("줄 가까이만 지나가도 끊기고, 멀리 그으면 아무 일도 �
   const sc = at("level4");
   const link = where(sc.state, "link", 3).pos, y = Math.round(link.y);
   sc.hold(["tap", `@${Math.round(link.x + 60)},${y}`], 1).hold(["tap", `@${Math.round(link.x + 120)},${y}`], 1).wait(1);
-  assert.equal(sc.state.vars[V.taps], 0);
+  assert.equal(sc.state.vars[V.cuts], 0);
   sc.hold(["tap", `@${Math.round(link.x + 20)},${y - 40}`], 1).hold(["tap", `@${Math.round(link.x + 20)},${y + 40}`], 1).wait(1);
   assert.equal(count(sc.state, "link"), 0);
 });
@@ -178,7 +178,7 @@ test("목표 횟수 안에 풀면 별 셋, 더 벨 때마다 하나씩 줄어든
   slash(sc, "wood_sq", 2).wait(10); // 옆에 놓인 상관없는 상자: 한 번 낭비
   slash(sc, "wood_sq").wait(60);
   slash(sc, "wood_sq").within(200, (_s, ev) => ev.some((e) => e.type === "landed"), "착륙");
-  assert.equal(sc.state.vars[V.taps], 3);
+  assert.equal(sc.state.vars[V.cuts], 3);
   assert.equal(sc.state.vars[V.stars], 2);
 });
 
@@ -187,7 +187,7 @@ test("retry 를 누르면 그 스테이지를 처음부터 다시 한다", () =>
   slash(sc, "wood_sq").wait(5);
   assert.equal(count(sc.state, "wood_sq"), 2);
   sc.tap("retry");
-  assert.ok(sc.state.scene === "level1" && sc.state.vars[V.taps] === 0 && count(sc.state, "wood_sq") === 3);
+  assert.ok(sc.state.scene === "level1" && sc.state.vars[V.cuts] === 0 && count(sc.state, "wood_sq") === 3);
 });
 
 test("착륙한 뒤에는 retry 가 듣지 않는다 (별을 두 번 세지 않는다)", () => {

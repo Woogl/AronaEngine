@@ -98,7 +98,7 @@
     "par": 2,
     "next": "level3",
     "hint": "줄을 가로질러 그어 끊으세요",
-    "taps": 0,
+    "cuts": 0,
     "phase": 0,
     "timer": 0,
     "calm": 0,

@@ -62,7 +62,7 @@
     "par": 2,
     "next": "level7",
     "hint": "다리를 먼저 내리세요",
-    "taps": 0,
+    "cuts": 0,
     "phase": 0,
     "timer": 0,
     "calm": 0,

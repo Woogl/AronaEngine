@@ -40,6 +40,7 @@ function segDist2(px: number, py: number, a: Vec, b: Vec): number {
 const slice = system(
   {
     swipe: num(),
+    step: num(),
     gap: num(),
     trail: ref("prefab"),
     radius: num(),
@@ -54,7 +55,7 @@ const slice = system(
     shatterEvent: emits(),
     snipEvent: emits(),
   },
-  "tap 을 누른 채 끌면 칼날(조준 고리 cursor)이 포인터를 따라가고, 한 틱에 swipe px 이상 움직이면 그 틱에 지나간 선이 벤다 (그냥 누르기만 하면 베지 않는다). 지나간 자리에 gap px 마다 trail 잔상을 남긴다. 키보드·패드는 select 로 고리 자리 한 점을 벤다. 선에 걸린 조각: 나무(soft)는 갈라져 사라지고(popEvent), 줄 고리(link)는 선이 reach px 안을 지나면 끊겨 그 줄(고리와 이음 pin 이 knit px 안으로 번갈아 이어진 것)이 통째로 strand 조각이 되어 떨어지고(snipEvent), 폭약(tnt)은 터져(boomEvent) radius 안의 몸을 가까울수록 세게(가장 가까이서 power px/s) 밀어내고 유리(brittle)를 깬다(shatterEvent). 선이 먼저 닿은 것부터, 벤 것 하나마다 taps+1. 판이 끝났으면(phase) 베지 못한다. 고리는 끄는 동안과 키보드·패드로 조준할 때만 보인다",
+  "tap 을 누른 채 끌면 칼날(조준 고리 cursor)이 포인터를 따라가고, 한 틱에 swipe px 이상 움직이면 그 틱에 지나간 선이 벤다 (선을 따라 step px 마다 나무·폭약 몸 안인지 본다. 그냥 누르기만 하면 베지 않는다). 지나간 자리에 gap px 마다 trail 잔상을 남긴다. 키보드·패드는 select 로 고리 자리 한 점을 벤다. 선에 걸린 조각: 나무(soft)는 갈라져 사라지고(popEvent), 줄 고리(link)는 선이 reach px 안을 지나면 끊겨 그 줄(고리와 이음 pin 이 knit px 안으로 번갈아 이어진 것)이 통째로 strand 조각이 되어 떨어지고(snipEvent), 폭약(tnt)은 터져(boomEvent) radius 안의 몸을 가까울수록 세게(가장 가까이서 power px/s) 밀어내고 유리(brittle)를 깬다(shatterEvent). 선이 먼저 닿은 것부터, 벤 것 하나마다 cuts+1. 판이 끝났으면(phase) 베지 못한다. 고리는 끄는 동안과 키보드·패드로 조준할 때만 보인다",
   (ctx, p) => {
     const v = vars(ctx.game);
     const ring = ctx.rows(C.cursor)[0];
@@ -84,7 +85,7 @@ const slice = system(
     }
     if (v[V.phase] !== PLAYING) return;
     // 선에 걸린 것을 모아 선이 먼저 닿은 것부터 벤다 (k: 선 위 자리 0~1)
-    const steps = Math.max(1, Math.ceil(len / 4));
+    const steps = Math.max(1, Math.ceil(len / p.step));
     const hits: { k: number; d: number; t: SystemTable; row: number }[] = []; // d: 고리면 선까지 거리², 나무·폭약이면 -1
     for (const { t, row } of ctx.rows(C.block)) {
       if (!t.components.includes(C.soft) && !t.components.includes(C.tnt)) continue;
@@ -107,7 +108,7 @@ const slice = system(
     for (const { t, row } of len === 0 ? hits.slice(0, 1) : hits) {
       const hitId = t.ids[row];
       if (!ctx.alive(hitId)) continue; // 같은 줄의 다른 고리나 폭발로 이미 사라졌다
-      v[V.taps] += 1;
+      v[V.cuts] += 1;
       if (t.components.includes(C.link)) snip(ctx, p, t, row);
       else if (t.components.includes(C.soft)) {
         ctx.emit(p.popEvent, hitId);
@@ -226,7 +227,7 @@ const judge = system(
       ctx.emit(p.fallEvent, fell);
     } else if (v[V.calm] >= p.restTicks) {
       v[V.phase] = LANDED;
-      v[V.stars] = Math.max(1, p.best - Math.max(0, v[V.taps] - v[V.par]));
+      v[V.stars] = Math.max(1, p.best - Math.max(0, v[V.cuts] - v[V.par]));
       v[V.total] += v[V.stars];
       v[V.notice] = "착륙 성공!";
       ctx.emit(p.landEvent, aliens[0].t.ids[aliens[0].row]);
