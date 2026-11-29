@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"ghost":{},"lifespan":{"ticks":15},"look":{"alpha":0.6,"blend":"add"},"tween":{}},
+  "collider": {"w":18,"h":30},
+  "sprite": "hero_run4",
+  "z": -1
+}

@@ -3,7 +3,7 @@
   "world": {"width":500,"height":350,"background":"#0e1024"},
   "tilemap": {
     "tileSize": 50,
-    "legend": {"#":{"solid":true,"sprite":"sand"},"%":{"solid":true,"sprite":"rock"}},
+    "legend": {"#":{"solid":true,"sprite":"block_t"},"%":{"solid":true,"sprite":"block_c"}},
     "rows": [
       "          ",
       "          ",

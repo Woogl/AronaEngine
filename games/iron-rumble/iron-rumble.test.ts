@@ -14,11 +14,19 @@ const MAX = 60 * 240;
 /** 출격한 뒤 오른쪽으로 달리며 깡충깡충 뛴다 (볼트봇을 밟는 장면) */
 const hopRight = (s: State) => (s.scene !== "mission" ? ["jump"] : s.tick % 24 < 12 ? ["right", "jump"] : ["right"]);
 
-/** 작은 무대: 맵 아래 두 줄(바닥)만 두고 위 다섯 줄을 rows 로 바꾼 사본 (그 기능만 따로 본다) */
+/** 작은 무대: 맵 아래 두 줄(바닥)만 두고 그 위를 rows 로 바꾼 사본 (rows 의 마지막 줄이 바닥 바로 위, 그 기능만 따로 본다) */
 const stage = (rows: string[]): GameDef => {
   const d = structuredClone(def);
   const w = d.tilemap!.rows[0].length;
-  d.tilemap!.rows = [...rows.map((r) => r.padEnd(w)), ...d.tilemap!.rows.slice(-2)];
+  const top = d.tilemap!.rows.length - 2;
+  d.tilemap!.rows = [...[...Array(top - rows.length).fill(""), ...rows].map((r) => r.padEnd(w)), ...d.tilemap!.rows.slice(-2)];
+  return d;
+};
+/** 맞아도 끝나지 않게 목숨을 넉넉히 준 사본 (타이틀 씬이 판마다 vars 를 다시 정한다) */
+const tough = (d: GameDef): GameDef => {
+  d.vars = { ...d.vars, lives: 99 };
+  for (const x of d.systems) if (x.use === "rules") x.with = { ...x.with, maxLives: 99 }; // 구급상자가 목숨을 maxLives 로 깎지 않게
+  d.scenes!.title = { ...d.scenes!.title, vars: { ...d.scenes!.title.vars, lives: 99 } };
   return d;
 };
 /** 출격한 뒤 keys 를 누르고, 쏘기는 한 틱씩 떼었다 누른다 (권총·부채꼴은 누를 때마다 한 발) */
@@ -32,12 +40,12 @@ test("타이틀: 시작을 누르지 않으면 출격하지 않는다", () => {
   assert.equal(r.final.scene, "title");
 });
 
-test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (헤비·구급상자·최고 기록)", () => {
+test("임무: 쏘며 끝까지 달려 메카를 부수면 승리 화면 (헤비·구급상자·최고 기록)", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.commando });
-  assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 씬 ${r.final.scene}, 보스 피해 ${vars(r).bossDmg}`);
+  assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 씬 ${r.final.scene}, 보스 체력 ${vars(r).bossHp}`);
   assert.equal(r.final.scene, "victory");
-  const boss = def.prefabs.boss.components?.health?.hp;
-  assert.equal(vars(r).bossDmg, boss, "보스 피해 = 보스 hp");
+  assert.equal(vars(r).bossMax, def.prefabs.boss.components?.health?.hp, "체력 막대의 최대 = 보스 hp");
+  assert.equal(vars(r).bossHp, 0, "체력 막대가 다 닳는다");
   assert.ok(r.events.filter((e) => e.type === "kill" || e.type === "down").length >= 10, "적을 쓰러뜨린다 (포탑·보스 kill, 볼트봇 down)");
   // 보스는 바로 사라지지 않고 연쇄 폭발한 뒤(chain) 잔해가 다 타면(bossdown) 승리
   const firstChain = r.events.find((e) => e.type === "chain")!;
@@ -46,18 +54,106 @@ test("임무: 쏘며 끝까지 달려 기어헐크를 부수면 승리 화면 (�
   assert.ok(firstChain.tick - bossKill.tick < Number(def.systems.find((x) => x.use === "rules")?.with?.chainEveryTicks) + 1, "보스를 부수자마자 연쇄 폭발");
   const chains = r.events.filter((e) => e.type === "chain" && e.tick > bossKill.tick).length;
   assert.ok(chains >= 5, `연쇄 폭발 ${chains}번`);
-  assert.ok(r.events.some((e) => e.type === "bossdown"), "잔해가 다 탐");
-  // 보스와 달린 포 (병사도 fsm 을 쓰니 보스 쪽만 센다)
-  const start = entities(runHeadless(def, systems, { seed: 1, maxTicks: 120, policy: bots.commando }).final);
-  const bossId = start.find((e) => has(e, C.boss))!.id;
-  const bossSide = new Set([bossId, ...start.filter((e) => has(e, C.bossgun)).map((e) => e.id)]);
-  const changes = r.events.filter((e) => e.type === "fsm" && e.a !== undefined && bossSide.has(e.a));
+  // 보스와 달린 포 (병사·문도 fsm 을 쓰니 보스 쪽만 센다): 보스가 처음 내려선 틱(quake)의 상태에서 고른다
+  const landed = r.events.find((e) => e.type === "quake")!;
+  const at = entities(runHeadless(def, systems, { seed: 1, maxTicks: landed.tick + 1, policy: bots.commando }).final);
+  const bossId = landed.a!;
+  const bossSide = new Set([bossId, ...at.filter((e) => has(e, C.bossgun) && e.components.parent?.id === bossId).map((e) => e.id)]);
+  assert.equal(bossSide.size, 3, "보스에 포 두 개가 달려 있다");
+  const changes = r.events.filter((e) => e.type === "fsm" && e.a !== undefined && bossSide.has(e.a) && e.tick > landed.tick);
   const bossChanges = changes.filter((e) => e.a === bossId).map((e) => e.tick);
-  assert.equal(bossChanges.length, 2, "보스 단계가 phase2·phase3 로 바뀐다");
-  const perTick = bossChanges.map((t) => changes.filter((e) => e.tick === t).length);
-  assert.deepEqual(perTick, [3, 3], "보스와 달린 포 두 개가 같은 틱에 같이 바뀐다");
-  for (const type of ["powerup", "heal", "fire"]) assert.ok(r.events.some((e) => e.type === type), `${type} 이벤트`);
+  assert.equal(bossChanges.length, 1, "보스 단계가 phase2 로 한 번 바뀐다");
+  assert.equal(changes.filter((e) => e.tick === bossChanges[0]).length, 3, "보스와 달린 포 두 개가 같은 틱에 같이 바뀐다");
+  assert.ok(r.events.some((e) => e.type === "overheat" && e.tick - bossChanges[0] <= 1), "phase2 가 되면 바로 과열(overheat): 단계는 피해 뒤 phases 가, 과열은 다음 틱 메카가 본다");
+  for (const type of ["powerup", "heal", "fire", "open"]) assert.ok(r.events.some((e) => e.type === type), `${type} 이벤트`);
   assert.equal(vars(r).best, vars(r).score, "최고 기록 갱신");
+});
+
+test("보스방: 문을 지나면 등 뒤에서 잠기고 메카가 떨어져 내리며, 카메라가 당겨져 방 전체를 비추고 되돌아갈 수 없다", () => {
+  // 오른쪽으로만 달린다 (쏘지 않음): 문이 잠기면 보스가 생기고, 그 뒤 왼쪽으로 가려 해도 문 앞에서 막힌다
+  let lockTick = -1;
+  let minX = Infinity;
+  const policy = (s: State) => {
+    if (s.scene !== "mission") return ["jump"];
+    const gate = entities(s).find((e) => has(e, C.gate));
+    const p = entities(s).find((e) => has(e, C.player));
+    if (gate?.components.fsm?.state === "lock" && lockTick < 0) lockTick = s.tick;
+    if (lockTick >= 0 && p) minX = Math.min(minX, p.pos.x);
+    return lockTick >= 0 && s.tick > lockTick + 30 ? ["left"] : ["right", ...(s.tick % 20 < 10 ? ["jump"] : [])];
+  };
+  const d = tough(structuredClone(def));
+  const r = runHeadless(d, systems, { seed: 1, maxTicks: 60 * 60, policy });
+  assert.ok(lockTick > 0, "보스방 문이 잠긴다");
+  const gate = entities(r.final).find((e) => has(e, C.gate))!;
+  const edge = gate.pos.x + d.tilemap!.tileSize / 2;
+  assert.ok(minX >= edge, `잠긴 뒤에는 문 앞(${edge})을 넘어 돌아가지 못한다 (가장 왼쪽 ${minX})`);
+  assert.ok(entities(r.final).some((e) => has(e, C.boss)) || r.events.some((e) => e.type === "quake"), "메카가 나타난다");
+  assert.ok(r.events.some((e) => e.type === "quake" && e.tick > lockTick), "잠긴 뒤 메카가 떨어져 땅이 울린다");
+  assert.equal(vars(r).camZoom, d.systems.find((x) => x.use === "rules")?.with?.roomZoom, "카메라를 당겨 방 전체를 비춘다");
+  assert.ok(r.final.camera.zoom < 1, "실제 카메라 배율도 줄어든다");
+});
+
+test("메카: 처음 내려설 땐 물결 없이 버티고, 그 뒤 쿵 뛸 때마다 양옆으로 불꽃 물결, 과열(phase2)하면 플레이어 쪽으로 크게 뛴다", () => {
+  const m = def.systems.find((x) => x.use === "mech")!.with!;
+  // 보스방만: 플레이어 옆에 보스 도착 자리. 보스는 문이 잠겨야 오니 시작할 때 바로 만든다
+  // 보스는 문이 잠겨야 도착 자리(Z)에 오니, 문이 없는 작은 무대에서는 Z 에 보스 프리팹을 직접 놓는다
+  const d = tough(stage(["", "", "     Z", "", "", "  P"]));
+  d.tilemap!.legend.Z = { prefab: "boss" };
+  const waves = (st: State) => entities(st).filter((e) => has(e, C.wave));
+  const r = runHeadless(d, systems, { seed: 1, maxTicks: 60 * 12, policy: (s) => (s.scene !== "mission" ? ["jump"] : []) });
+  const quakes = r.events.filter((e) => e.type === "quake");
+  assert.ok(quakes.length >= 2, `쿵 ${quakes.length}번`);
+  const after = (t: number) => waves(runHeadless(d, systems, { seed: 1, maxTicks: t + 2, policy: (s) => (s.scene !== "mission" ? ["jump"] : []) }).final);
+  assert.equal(after(quakes[0].tick).length, 0, "처음 내려설 때는 물결이 없다");
+  const w = after(quakes[1].tick);
+  assert.equal(w.length, 2, "쿵 하면 물결 둘");
+  assert.ok(w.some((e) => e.vel.x < 0) && w.some((e) => e.vel.x > 0), "양옆으로");
+  assert.ok(quakes[1].tick - quakes[0].tick >= Number(m.introTicks), "내려선 뒤 introTicks 동안은 뛰지 않는다");
+  // 과열: 체력을 phase2 아래로 깎은 보스는 가로로 크게 뛰어든다
+  const hot = structuredClone(d);
+  hot.prefabs.boss.components!.health = { hp: 40 };
+  const jumps: number[] = [];
+  const h = runHeadless(hot, systems, {
+    seed: 1,
+    maxTicks: 60 * 12,
+    policy: (s) => {
+      for (const e of entities(s)) if (has(e, C.boss) && !e.onGround) jumps.push(Math.abs(e.vel.x));
+      return s.scene !== "mission" ? ["jump"] : [];
+    },
+  });
+  assert.ok(h.events.some((e) => e.type === "overheat"), "과열");
+  assert.ok(Math.max(...jumps) > 0, "플레이어 쪽으로 가로로 뛰어든다");
+  assert.equal(entities(h.final).find((e) => has(e, C.boss))?.sprite?.startsWith("mech_hot"), true, "과열하면 주황 그림");
+});
+
+test("대시: 누르면 짧게 내달리며 잔상을 남기고, 공중 대시는 착지 전 한 번, 쉬는 시간 뒤 다시", () => {
+  const w = def.systems.find((x) => x.use === "dash")!.with!;
+  const d = stage(["", "", "", "", "", "  P"]);
+  const me = (st: State) => entities(st).find((e) => has(e, C.player))!;
+  const run = (n: number, keys: (s: State) => string[]) => runHeadless(d, systems, { seed: 1, maxTicks: n, policy: (s) => (s.scene !== "mission" ? ["jump"] : keys(s)) });
+  const tap = (t: number) => (s: State) => (s.tick === t ? ["dash"] : []);
+  const r = run(60, tap(40));
+  const go = r.events.filter((e) => e.type === "dash");
+  assert.equal(go.length, 1, "한 번 누르면 한 번");
+  const before = me(run(40, tap(40)).final).pos.x;
+  const mid = me(run(41 + Number(w.dashTicks) / 2, tap(40)).final);
+  assert.equal(mid.vel.x, w.speed, "내달리는 속도");
+  assert.ok(me(r.final).pos.x - before > Number(w.speed) * Number(w.dashTicks) * 0.8 / 60, "앞으로 나아간다");
+  assert.ok(entities(run(43, tap(40)).final).some((e) => has(e, C.ghost)), "잔상이 남는다");
+  // 연타해도 쉬는 시간(dashTicks + cooldownTicks) 안에는 다시 안 나간다
+  const spam = run(40 + Number(w.dashTicks) + Number(w.cooldownTicks) + 5, (s) => (s.tick >= 40 && s.tick % 2 === 0 ? ["dash"] : []));
+  const ticks = spam.events.filter((e) => e.type === "dash").map((e) => e.tick);
+  assert.equal(ticks.length, 2, `대시 ${ticks}`);
+  assert.ok(ticks[1] - ticks[0] >= Number(w.dashTicks) + Number(w.cooldownTicks));
+  // 공중: 점프 뒤 대시는 높이를 유지하고, 공중 대시를 쓴 표시(dash.air)는 착지하면 풀린다
+  const airDash = (s: State) => (s.tick === 40 ? ["jump"] : s.tick === 48 ? ["dash"] : []);
+  const hang = me(run(52, airDash).final);
+  assert.equal(hang.vel.y, 0, "공중 대시 중에는 떨어지지 않는다");
+  assert.equal(hang.components.dash?.air, 1, "공중 대시를 썼다");
+  const landed = me(run(150, airDash).final);
+  assert.ok(landed.onGround && landed.components.dash?.air === 0, "착지하면 다시 공중 대시할 수 있다");
+  const twice = run(80, (s) => (s.tick === 40 ? ["jump"] : s.tick === 41 || s.tick === 48 ? ["dash"] : s.tick === 45 ? ["jump"] : []));
+  assert.equal(twice.events.filter((e) => e.type === "dash").length, 1, "쉬는 시간 안에 다시 누르면 나가지 않는다");
 });
 
 test("밟기: 오른쪽으로 뛰어가기만 해도 적을 밟아 쓰러뜨린다", () => {
@@ -77,7 +173,7 @@ test("가만히 있으면 맞기만 하고 이기지 못한다 (무적 시간 �
 });
 
 test("기관총: H 를 먹으면 탄약 heavyAmmo 발, 쏠 때마다 하나씩 준다", () => {
-  const d = stage(["", "", "", "", "  P H"]);
+  const d = stage(["  P H"]);
   const policy = press(() => ["right"]);
   const r = runHeadless(d, systems, { seed: 1, maxTicks: 60 * 10, policy });
   const ammo = Number(def.systems.find((x) => x.use === "rules")?.with?.heavyAmmo);
@@ -132,7 +228,7 @@ test("숙인 채 ↑ 를 눌러도 위로 쏘지 않고 앞으로 낮게 쏜다"
 
 
 test("쓰러짐: 병사는 폭발 대신 뒤로 넘어간 잔해를 남기고, 잔해는 깜빡이다 사라진다", () => {
-  const d = stage(["", "", "", "", "  P     g"]);
+  const d = stage(["  P     g"]);
   const corpses = (st: State) => entities(st).filter((e) => has(e, C.wreck));
   const policy = press(() => []);
   const r = runHeadless(d, systems, { seed: 1, maxTicks: 60 * 20, policy });
@@ -149,7 +245,7 @@ test("쓰러짐: 병사는 폭발 대신 뒤로 넘어간 잔해를 남기고, �
 
 test("기관총: 다 쓰면 정확히 heavyAmmo 발을 쏜 뒤 권총으로 돌아간다", () => {
   const ammo = Number(def.systems.find((x) => x.use === "rules")?.with?.heavyAmmo);
-  const r = runHeadless(stage(["", "", "", "", "  P H"]), systems, { seed: 1, maxTicks: 60 * 30, policy: press(() => ["right"]) });
+  const r = runHeadless(stage(["  P H"]), systems, { seed: 1, maxTicks: 60 * 30, policy: press(() => ["right"]) });
   const pick = r.events.filter((e) => e.type === "powerup");
   assert.equal(pick.length, 1, "H 를 한 번 먹는다");
   const bursts = r.events.filter((e) => e.type === "burst");
@@ -161,7 +257,7 @@ test("기관총: 다 쓰면 정확히 heavyAmmo 발을 쏜 뒤 권총으로 돌�
 
 test("부채꼴(F): 먹으면 기관총은 끝나고 spreadAmmo 번 3갈래로 쏜 뒤 권총으로 돌아간다", () => {
   const shots = Number(def.systems.find((x) => x.use === "rules")?.with?.spreadAmmo);
-  const r = runHeadless(stage(["", "", "", "", "  P H F"]), systems, { seed: 1, maxTicks: 60 * 30, policy: press(() => ["right"]) });
+  const r = runHeadless(stage(["  P H F"]), systems, { seed: 1, maxTicks: 60 * 30, policy: press(() => ["right"]) });
   const pick = r.events.find((e) => e.type === "spreadup")!;
   assert.ok(pick && r.events.some((e) => e.type === "burst" && e.tick < pick.tick), "기관총을 쏘다가 F 를 먹는다");
   assert.ok(!r.events.some((e) => e.type === "burst" && e.tick > pick.tick), "F 를 먹으면 기관총은 더 쏘지 않는다");
@@ -173,7 +269,7 @@ test("부채꼴(F): 먹으면 기관총은 끝나고 spreadAmmo 번 3갈래로 �
 });
 
 test("병사: 깨기 전엔 서 있다가, 플레이어 쪽으로 달려와 멈춰 서서·숙여서 쏜다 (숙이면 낮아진다)", () => {
-  const d = stage(["", "", "", "", "  P      g"]);
+  const d = stage(["  P      g"]);
   const seen = new Map<string, number>();
   const feet = new Set<number>();
   const policy = (s: State) => {

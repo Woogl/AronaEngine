@@ -1,6 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "extends": "hero_body",
-  "components": {"player":{},"cam":{},"gun":{},"blink":{},"kick":{},"crouch":{}},
-  "facing": 1
+  "components": {"player":{},"gun":{},"blink":{},"kick":{},"crouch":{},"dash":{}},
+  "facing": 1,
+  "children": [{"prefab":"camrig"}]
 }

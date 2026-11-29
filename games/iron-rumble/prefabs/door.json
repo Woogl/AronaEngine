@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"door":{},"fsm":{"state":"shut"}},
+  "collider": {"w":220,"h":50},
+  "sprite": "door_shut"
+}
