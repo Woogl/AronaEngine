@@ -678,6 +678,7 @@
     "game.json ui.text.size",
     "game.json vars",
     "game.json view",
+    "game.json view.expand",
     "game.json view.height",
     "game.json view.width",
     "game.json volume",

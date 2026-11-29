@@ -9,7 +9,7 @@ import { createKeymap, openKeySettings } from "./keys.ts";
 import { openLobby } from "./lobby.ts";
 import type { Link } from "./net.ts";
 import { createOnline, type Online } from "./online.ts";
-import { viewSize } from "../sim/camera.ts";
+import { screenFrame, viewSize } from "../sim/camera.ts";
 import { buildFrame, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
@@ -149,11 +149,14 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   blockPageZoom();
   // 화면 맞춤: 비율을 지키며 창(모바일은 보이는 영역)에 꽉 차게 키운다. 창 크기·방향이 바뀌면 다시 맞춘다.
   // 캔버스 픽셀 수는 화면에 보이는 크기 × 기기 픽셀 비율 (글자·도형이 선명하게). 게임 좌표는 그대로 view 크기다 (렌더러가 비율을 맞춘다)
+  // view.expand 면 창을 꽉 채우고 view 둘레를 더 그린다 (aspect: 그리는 화면의 가로/세로)
+  let aspect: number | undefined;
   const fit = () => {
     const vv = window.visualViewport;
     const w = vv?.width ?? innerWidth, h = vv?.height ?? innerHeight;
     const s = Math.min(w / view.width, h / view.height);
-    const cssW = Math.max(1, Math.floor(view.width * s)), cssH = Math.max(1, Math.floor(view.height * s));
+    const cssW = Math.max(1, Math.floor(def.view?.expand ? w : view.width * s)), cssH = Math.max(1, Math.floor(def.view?.expand ? h : view.height * s));
+    aspect = def.view?.expand ? cssW / cssH : undefined;
     canvas.style.width = `${cssW}px`;
     canvas.style.height = `${cssH}px`;
     // 너무 큰 화면(4K·고배율)은 픽셀 수를 MAX_CANVAS_PIXELS 로 묶는다 (그리기·글자 올리기 비용)
@@ -293,7 +296,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     touchPad?.update(state);
     if (!renderer) return;
     try {
-      shown = buildFrame(def, state, { shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure });
+      shown = buildFrame(def, state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure });
       renderer.draw(fx.withScreenFx(shown));
     } catch (e) {
       console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게

@@ -705,6 +705,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         nd(pos(c.fit.minZoom), `camera.fit.minZoom: 양수 (${c.fit.minZoom})`);
       }
       (c.rooms ?? []).forEach((r, i) => nd(pos(r.width) && pos(r.height), `camera.rooms[${i}]: width·height 는 양수`));
+      if (c.orbit) nd(!def.view?.expand, "view.expand: 3D 씬(camera.orbit)에는 아직 못 쓴다 (2D 만 둘레를 더 그린다)");
       if (c.iso) {
         const iso = c.iso;
         nd([iso.cell, iso.tileW, iso.tileH].every(pos), "camera.iso: cell·tileW·tileH 는 양수");

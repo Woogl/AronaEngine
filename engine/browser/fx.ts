@@ -121,7 +121,8 @@ export function createFx(def: GameDef) {
         const p = transition.age / (transition.def.seconds ?? TRANSITION_SECONDS); // 0..1
         const closing = p < 0.5 && (!!transition.from || !!transition.live); // 지난 화면이 없는 씬 전환(첫 화면)은 덮인 채 연다
         if (closing && transition.from) base = transition.from;
-        cover = transitionCmds(transition.def, closing ? p * 2 : (1 - p) * 2, closing, frame.width, frame.height, transition.at);
+        const at = transition.at && { x: transition.at.x + (frame.ox ?? 0), y: transition.at.y + (frame.oy ?? 0) }; // view 자리 → 넓힌 화면 자리
+        cover = transitionCmds(transition.def, closing ? p * 2 : (1 - p) * 2, closing, frame.width, frame.height, at);
       }
       // 번쩍임: 가장 센 것의 색, 색 빼기도 가장 센 만큼 (둘 다 seconds 동안 줄어든다)
       let flash: { color: string; amount: number; desaturate: number } | undefined;
