@@ -35,11 +35,11 @@ const BOM = /^﻿/;
 
 const readJson = (p: string): unknown => JSON.parse(readFileSync(p, "utf8").replace(BOM, ""));
 
-/** 항목 파일 하나: 어느 항목 폴더의 어떤 이름인지, 첫 줄에 "$schema" 가 있었는지 (`npm run migrate` 가 같은 자리에 다시 쓴다) */
+/** 항목 파일 하나: 어느 항목 폴더의 어떤 이름인지, 첫 줄 "$schema" 값 (없었으면 undefined. `npm run migrate` 가 같은 자리에 그대로 다시 쓴다) */
 export interface PartFile {
   part: (typeof PART_DIRS)[number];
   name: string;
-  schemaLine: boolean;
+  schemaLine: unknown;
 }
 
 /** 게임 폴더의 원본을 읽어 합친다: game.json + 항목 폴더의 <이름>.json (마이그레이션·가져온 그림·Tiled 맵 풀기 전). files = 항목 파일에서 온 것, inline = game.json 에 직접 적힌 항목 맵 */
@@ -79,8 +79,8 @@ export function readSources(dir: string): { def: Record<string, unknown>; errors
       }
       try {
         const v = readJson(join(sub, file));
-        const schemaLine = typeof v === "object" && v !== null && !Array.isArray(v) && Object.hasOwn(v, "$schema");
-        if (schemaLine) delete (v as Record<string, unknown>).$schema; // 에디터 자동완성용
+        const schemaLine = typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>).$schema : undefined;
+        if (schemaLine !== undefined) delete (v as Record<string, unknown>).$schema; // 에디터 자동완성용
         merged[name] = v;
         files.push({ part, name, schemaLine });
       } catch (e) {
@@ -97,7 +97,7 @@ export function assembleGame(dir: string, migrations: Readonly<Record<number, Mi
   dir = dir.replaceAll("\\", "/");
   const src = readSources(dir);
   const errors = src.errors;
-  // game.json 을 읽지 못했으면 버전 오류를 덧붙이지 않는다
+  // 원본(game.json·항목 파일)을 읽지 못했으면 올리지 않는다 (읽기 오류만 알린다)
   const migrated = errors.length ? { def: src.def, errors: [] } : migrateDef(src.def, migrations, target);
   for (const e of migrated.errors) errors.push(`${dir}/game.json: ${e}`);
   const def = migrated.def;

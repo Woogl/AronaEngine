@@ -2,7 +2,7 @@
 // 조립은 읽을 때마다 메모리에서 올리므로 옛 게임도 그대로 돈다. 이 명령은 그 결과를 파일로 남겨 다음부터 올릴 일이 없게 한다.
 //   npm run migrate            모든 게임을 올려 쓴다
 //   npm run migrate -- --check 쓰지 않고, 옛 버전 게임이 있으면 실패
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MIGRATIONS, migrateDef, SCHEMA_VERSION, type Migration } from "../engine/sim/migrate.ts";
@@ -34,12 +34,15 @@ export function migrateGame(dir: string, write: boolean, migrations: Readonly<Re
         rest[name] = value;
         continue;
       }
-      // 항목 파일은 첫 줄 "$schema" 를 원래대로 (새 파일에는 붙인다)
-      const body = !file || file.schemaLine ? { $schema: `../../../schema/parts/${part}.schema.json`, ...record(value) } : value;
+      // 항목 파일은 첫 줄 "$schema" 를 원래 값 그대로 (없었으면 없이, 새 파일에는 붙인다)
+      const schemaLine = file ? file.schemaLine : `../../../schema/parts/${part}.schema.json`;
+      const isObject = typeof value === "object" && value !== null && !Array.isArray(value);
+      const body = isObject && schemaLine !== undefined ? { $schema: schemaLine, ...value } : value;
       mkdirSync(sub, { recursive: true });
       writeFileSync(join(sub, `${name}.json`), formatJson(body));
     }
     for (const name of old.keys()) if (!Object.hasOwn(items, name)) rmSync(join(sub, `${name}.json`));
+    if (existsSync(sub) && readdirSync(sub).length === 0) rmSync(sub, { recursive: true }); // 항목이 다 지워진 폴더는 남기지 않는다
     if (Object.keys(rest).length || (def[part] !== undefined && src.inline[part] !== undefined)) main[part] = rest;
     else delete main[part];
   }
