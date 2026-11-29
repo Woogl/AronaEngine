@@ -129,7 +129,7 @@ jobs:
       - name: 썸네일 (PNG 인지, 빌드한 게임의 것인지 확인하고 넣는다)
         run: node tools/site-thumbs.ts site-data/thumbs dist
       - run: npx playwright install --with-deps chromium
-      - name: 배포할 페이지 스모크 (샘플 게임 하나: 기록 수집·절대 주소가 들어간 실제 배포 빌드가 뜨는지. 커뮤니티 게임은 열지 않는다)
+      - name: 배포할 페이지 스모크 (샘플 게임 하나, 기록 수집·절대 주소가 들어간 실제 배포 빌드가 뜨는지. 커뮤니티 게임은 열지 않는다)
         run: node tools/browser-smoke.mjs platformer && rm -f dist/*.png
       - uses: actions/upload-pages-artifact@v3
         with:
