@@ -12,8 +12,9 @@ export function inlineScripts(html: string): string[] {
   return [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 }
 
-/** 게임 페이지 CSP 값. html 은 <body> 까지 다 만든 페이지 본문(인라인 스크립트 해시를 뽑는다), recordsUrl 은 플레이 기록 수집 서버 주소 (없으면 "") */
-export function gamePageCsp(html: string, recordsUrl: string): string {
+/** 게임 페이지 CSP 값. html 은 <body> 까지 다 만든 페이지 본문(인라인 스크립트 해시를 뽑는다), recordsUrl 은 플레이 기록 수집 서버 주소 (없으면 "").
+ *  frameSelf: 같은 사이트의 페이지를 iframe 으로 연다 (커뮤니티 게임 격리 틀, tools/game-page.ts) */
+export function gamePageCsp(html: string, recordsUrl: string, frameSelf = false): string {
   const hashes = inlineScripts(html).map((s) => `'sha256-${createHash("sha256").update(s, "utf8").digest("base64")}'`);
   const connect = ["data:", "blob:", GISCUS_ORIGIN, ...(recordsUrl ? [new URL(recordsUrl).origin] : [])];
   return [
@@ -24,7 +25,7 @@ export function gamePageCsp(html: string, recordsUrl: string): string {
     "font-src data:",
     "media-src data: blob:",
     `connect-src ${connect.join(" ")}`,
-    `frame-src ${GISCUS_ORIGIN}`,
+    `frame-src ${frameSelf ? "'self' " : ""}${GISCUS_ORIGIN}`,
     "base-uri 'none'",
     "form-action 'none'",
   ].join("; ");

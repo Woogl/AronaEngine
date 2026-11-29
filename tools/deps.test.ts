@@ -51,6 +51,8 @@ test("엔진 우회 호출을 잡는다 (주석·문자열·속성 이름은 무
     assert.ok(hit(s), s);
   assert.equal(hit('// Math.random\nconst s = "setTimeout"; o.performance = 1; const Dates = 2; ctx.rng.next(); Math.floor(1);'), undefined);
   assert.equal(hit("const o = { performance: 1, process: 2 }; type T = { Date?: number };"), undefined);
+  assert.ok(hit("n++ / 1 + (globalThis.x ? 1 : 0) / 1;"), "++ 뒤의 / 는 나눗셈 (정규식으로 읽어 코드를 지우지 않는다)");
+  assert.ok(hit("n-- / 2 + Date.now() / 2;"));
 });
 
 test("엔진마다 결과가 다른 Math 함수와 ** 를 잡는다 (sqrt·floor·상수·주석은 괜찮다)", () => {

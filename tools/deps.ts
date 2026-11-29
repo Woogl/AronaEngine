@@ -6,7 +6,7 @@
 //   - 기능 모듈(modules/<이름>/)은 엔진 공개 API(GAME_API)만 쓰고 다른 모듈·게임·tools 를 모른다. 엔진은 모듈을 모른다
 //   - 엔진 우회 금지: sim 층과 게임·모듈 코드는 난수·시계·타이머·DOM 을 직접 쓰지 않는다 (ctx.rng, ctx.dt/state.tick, 시스템, 렌더러를 쓴다)
 //   - 커뮤니티 게임(community/<id>/, 다른 사람이 PR 로 올린 코드)은 게임 규칙에 더해: 동적 코드·전역 객체로 가는 길(eval·Function·this·constructor 등)과
-//     네트워크·페이지 이동 API 를 쓰지 않고, 테스트도 node:test·node:assert 만 쓴다. 우회는 게임 페이지 CSP(tools/csp.ts)와 사람의 리뷰가 막는다
+//     네트워크·페이지 이동 API 를 쓰지 않고, 테스트도 node:test·node:assert 만 쓴다. 글자 검사라 우회가 있으므로 실제 방어는 격리 iframe(tools/game-page.ts)·CSP(tools/csp.ts)·사람의 리뷰다
 //   - 결정론 수학: sim 층과 게임·모듈 코드는 엔진마다 결과가 다른 Math 함수(sin·exp·pow·hypot 등)와 ** 를 쓰지 않는다 (engine/sim/math.ts)
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";

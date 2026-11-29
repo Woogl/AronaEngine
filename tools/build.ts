@@ -1,12 +1,13 @@
 // 각 게임(샘플 games/<id> 와 커뮤니티 community/<id>)을 단일 HTML 파일(dist/<game>.html)로 빌드. 서버 없이 더블클릭으로 플레이 가능.
-// 게임 페이지마다 콘텐츠 보안 정책(tools/csp.ts)을 걸어 게임 코드가 엔진 밖의 네트워크·스크립트를 쓰지 못하게 한다.
+// 커뮤니티 게임은 격리 틀(tools/game-page.ts) 안에서 돈다. 게임 페이지마다 콘텐츠 보안 정책(tools/csp.ts)을 걸어 게임 코드가 엔진 밖의 네트워크·스크립트를 쓰지 못하게 한다.
 // 썸네일(dist/thumbs/<id>.png)은 `npm run thumbs` 가 만든다. 목록 카드와 og:image 가 그 경로를 가리킨다.
 // SITE_URL(예: https://woogl.github.io/AronaEngine/) 을 주면 og:image·og:url 을 절대 주소로 쓴다 (링크 미리보기는 절대 주소가 필요).
 import { build } from "esbuild";
-import { mkdirSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import type { GameDef } from "../engine/sim/types.ts";
 import { gameFolder, gameFolders, type GameFolder } from "../engine/test/game-dirs.ts";
 import { cspMeta, gamePageCsp } from "./csp.ts";
+import { frameBody, PLAY_DIR } from "./game-page.ts";
 import { embeddedFontFace } from "./font.ts";
 import { buildId } from "./build-id.ts";
 import { writeDocsSite } from "./docs-site.ts";
@@ -18,6 +19,7 @@ const only = process.argv[2];
 const one = only ? gameFolder(only) : undefined;
 if (only && !one) throw new Error(`게임 "${only}" 가 games/·community/ 에 없다`);
 const games: GameFolder[] = (one ? [one] : gameFolders()).filter((g) => existsSync(`${g.dir}/main.ts`));
+if (!only) rmSync(`dist/${PLAY_DIR}`, { recursive: true, force: true }); // 지운 커뮤니티 게임의 옛 본체 제거
 const site = process.env.SITE_URL ? process.env.SITE_URL.replace(/\/?$/, "/") : "";
 const meta = (title: string, description: string, image: string, url: string) =>
   `<meta name="description" content="${escapeHtml(description)}"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(title)}">` +
@@ -33,12 +35,20 @@ for (const folder of games) {
   const out = await build({ entryPoints: [`${dir}/main.ts`], bundle: true, minify: true, format: "iife", write: false, target: "es2022", charset: "utf8", define });
   const js = out.outputFiles[0].text.replace(/<\/script/g, "<\\/script");
   const def = (await import(`../${dir}/index.ts`)).def as GameDef;
-  const body = `<body><script>${js}</script>${gameComments(g)}</body>`;
-  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8">${cspMeta(gamePageCsp(body, recordsUrl))}<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${escapeHtml(def.title)}</title>
+  // 커뮤니티 게임은 격리 틀(dist/<id>.html, 댓글) 안 iframe 으로 dist/play/<id>.html 을 연다 (tools/game-page.ts)
+  const community = folder.root === "community";
+  const head = (body: string, extraStyle: string, frame = false) =>
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8">${cspMeta(gamePageCsp(body, recordsUrl, frame))}<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${escapeHtml(def.title)}</title>
 ${meta(def.title, def.description, `thumbs/${g}.png`, `${g}.html`)}
-<style>${await embeddedFontFace(out.outputFiles[0].text)}html,body{margin:0;height:100%;background:#020617;display:flex;align-items:center;justify-content:center}</style></head>
+<style>${extraStyle}html,body{margin:0;height:100%;background:#020617;display:flex;align-items:center;justify-content:center}</style></head>
 ${body}</html>`;
-  writeFileSync(`dist/${g}.html`, html);
+  const gameBody = `<body><script>${js}</script>${community ? "" : gameComments(g)}</body>`;
+  const html = head(gameBody, await embeddedFontFace(out.outputFiles[0].text));
+  if (community) {
+    mkdirSync(`dist/${PLAY_DIR}`, { recursive: true });
+    writeFileSync(`dist/${PLAY_DIR}/${g}.html`, html);
+    writeFileSync(`dist/${g}.html`, head(frameBody(g, gameComments(g)), "#arona-frame{border:0;width:100%;height:100%;display:block}", true));
+  } else writeFileSync(`dist/${g}.html`, html);
   built.push({ def, root: folder.root, dir });
   console.log(`dist/${g}.html (${(html.length / 1024).toFixed(1)} KB)`);
 }

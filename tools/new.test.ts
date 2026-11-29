@@ -28,8 +28,8 @@ test("npm run new: 빈 템플릿은 샘플을 복사하지 않고 구조·조립
     newGame(root, "hop", "Hop", { author: "누군가" });
     const hop = JSON.parse(readFileSync(join(root, "community/hop/game.json"), "utf8"));
     assert.equal(hop.author, "누군가");
-    assert.match(readFileSync(join(root, "community/hop/CREDITS.md"), "utf8"), /만든 사람: 누군가/);
-    assert.deepEqual(checkLayout(join(root, "community")), []);
+    assert.match(readFileSync(join(root, "community/hop/CREDITS.md"), "utf8"), /에셋 출처/);
+    assert.deepEqual(checkLayout(join(root, "community"), true), []);
     assert.deepEqual(assembleAll(root), []);
     // 템플릿 TS 는 new.ts 안의 문자열이라 저장소 tsc 가 못 본다 → 만든 폴더를 엔진·모듈과 함께 타입 검사한다
     for (const d of ["engine", "modules", "node_modules"]) symlinkSync(resolve(d), join(root, d), "junction");

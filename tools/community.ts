@@ -1,6 +1,6 @@
 // 커뮤니티 게임 검사 (`npm run community`, check·CI 에서 실행): community/<id>/ (다른 사람이 PR 로 올린 게임) 가 목록에 오를 조건.
 //   - game.json: 만든 사람(author)과 플레이어용 태그(tags) 필수. 샘플 게임(games/)은 author 를 쓰지 않는다
-//   - CREDITS.md: "만든 사람:" 줄 + 그림·소리·모델 파일마다 "- <경로>: <라이선스> (<출처 주소>)" 한 줄. 라이선스는 ALLOWED_LICENSES 만, 직접 만들지 않았으면 출처 주소 필수
+//   - CREDITS.md: 그림·소리·모델 파일마다 "- <경로>: <라이선스> (<출처 주소>)" 한 줄. 라이선스는 ALLOWED_LICENSES 만, 직접 만들지 않았으면 출처 주소 필수
 //   - 크기: 파일 하나·폴더 전체 상한 (저장소와 배포 페이지가 무거워지지 않게)
 //   --base <ref>: PR 범위 검사. 새 커뮤니티 게임을 더하는 PR 은 그 게임 폴더 하나만 고친다 (엔진·검사 코드를 함께 고치면 사람이 따로 본다)
 // 빌드·빈 화면·봇 플레이·결정론은 다른 검사(test·sim·build·smoke·thumbs)가 샘플과 똑같이 본다. 코드 제한은 tools/deps.ts, 페이지 보안 정책은 tools/csp.ts.
@@ -31,7 +31,6 @@ export function assetFiles(dir: string): string[] {
 /** CREDITS.md 의 문제들. assets: 출처를 적어야 하는 파일 */
 export function creditsErrors(where: string, text: string, assets: string[]): string[] {
   const errs: string[] = [];
-  if (!/^만든 사람:\s*\S/m.test(text)) errs.push(`${where}: "만든 사람: <이름>" 줄이 없다`);
   const lines = new Map<string, string>();
   for (const m of text.matchAll(/^- ([^\s:]+)\s*:\s*(.+)$/gm)) lines.set(m[1], m[2].trim());
   for (const a of assets) {

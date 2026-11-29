@@ -59,6 +59,11 @@ export function codeOnly(src: string, comments?: [number, number][]): string {
       out += "`";
       i++;
       template();
+    } else if ((c === "+" || c === "-") && n === c) {
+      // ++·-- 뒤의 / 는 나눗셈이다 (x++ / 2). 정규식으로 읽으면 그 사이 코드가 지워져 검사를 피해 간다
+      out += c + c;
+      i += 2;
+      prev = "w";
     } else if (c === "/" && (prev === "" || prev === "kw" || "(,=:[!&|?{};+-*%<>~^".includes(prev))) {
       // 정규식 리터럴
       let j = i + 1;

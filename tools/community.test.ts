@@ -11,16 +11,15 @@ test("저장소의 커뮤니티 게임이 검사를 통과한다", () => {
   assert.deepEqual(communityErrors(), []);
 });
 
-test("CREDITS.md: 만든 사람, 에셋마다 허용 라이선스, 가져온 에셋은 출처 주소, 없는 파일 줄은 실패", () => {
+test("CREDITS.md: 에셋마다 허용 라이선스, 가져온 에셋은 출처 주소, 없는 파일 줄은 실패", () => {
   const assets = ["images/hero.png", "audio/theme.ogg"];
-  const good = "만든 사람: 누군가\n- images/hero.png: 직접 만듦\n- audio/theme.ogg: CC0 (누군가, https://opengameart.org/x)\n";
+  const good = "# 출처\n- images/hero.png: 직접 만듦\n- audio/theme.ogg: CC0 (누군가, https://opengameart.org/x)\n";
   assert.deepEqual(creditsErrors("C", good, assets), []);
   const errs = creditsErrors("C", "- images/hero.png: 모름\n- audio/theme.ogg: CC-BY 4.0\n- images/old.png: CC0 (https://a.b)\n", assets).join("\n");
-  assert.match(errs, /만든 사람/);
   assert.match(errs, /라이선스 "모름"/);
   assert.match(errs, /출처 주소/);
   assert.match(errs, /images\/old\.png 는 게임 폴더에 없는/);
-  assert.match(creditsErrors("C", "만든 사람: a\n", assets).join("\n"), /images\/hero\.png 의 출처 줄이 없다/);
+  assert.match(creditsErrors("C", "# 출처\n", assets).join("\n"), /images\/hero\.png 의 출처 줄이 없다/);
 });
 
 test("새 커뮤니티 게임 PR 은 그 폴더 하나만 고친다 (기존 게임 고치기·엔진 PR 은 상관없다)", () => {

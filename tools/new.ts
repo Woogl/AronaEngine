@@ -109,11 +109,8 @@ export const bots = { idle, wander };
 `,
     ...(community
       ? {
-          [COMMUNITY_CREDITS]: `# ${title}
+          [COMMUNITY_CREDITS]: `# ${title} 에셋 출처
 
-만든 사람: ${community.author}
-
-## 에셋
 그림·소리·모델 파일(images/·audio/·models/·thumbnail.png)을 더하면 파일마다 한 줄씩 적는다 (CONTRIBUTING.md):
 - 직접 만들었으면 \`- images/hero.png: 직접 만듦\`
 - 가져왔으면 \`- audio/theme.ogg: CC0 (만든 사람, https://출처 주소)\`
@@ -150,6 +147,7 @@ export function newGame(root: string, id: string, title?: string, community?: Co
   const taken = gameFolder(id, root);
   if (taken) throw new Error(`${taken.root}/${id} 가 이미 있다`);
   const dst = join(root, community ? "community" : "games", id);
+  if (existsSync(dst)) throw new Error(`${community ? "community" : "games"}/${id} 폴더가 이미 있다`); // game.json 이 없는 폴더도 덮어쓰지 않는다
   const made: string[] = [];
   try {
     for (const [rel, text] of Object.entries(templateFiles(id, title ?? id, community))) {
