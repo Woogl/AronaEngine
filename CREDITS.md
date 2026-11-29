@@ -18,6 +18,10 @@
 - 소리: Space Shooter Redux (sfx_shieldDown·sfx_lose·sfx_twoTone) — Kenney, https://kenney.nl/assets/space-shooter-redux , CC0
 - 수정: 곡은 Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 지점 그대로), 폭발음은 모노 Ogg 로 바꿈
 
+## games/tengu-pass
+- 그림: Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 수정: 지형 타일은 바닥·덮개(나무·집·도리이 등)를 한 칸씩 겹쳐 `images/tiles.png` 로 모음, 얼굴 그림·얼굴 틀은 3배로 키움, 타이틀 그림은 마을 지도 한 장면을 3배로 키움, 화살·깃털은 오른쪽을 보게 45° 돌림
+
 ## games/pebble-peaks
 - 모델: Fox — Khronos glTF Sample Assets, https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox . 모델: PixelMate, CC0. 뼈대·애니메이션: tomkranis, CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/). glTF 변환: AsoboStudio·scurest
 - 수정: 없음 (Fox.glb 그대로)

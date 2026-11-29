@@ -1,0 +1,60 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":384,"height":224,"background":"#121618"},
+  "tilemap": {
+    "tileSize": 16,
+    "legend": {
+      "0": {"solid":true,"sprite":"t147"},
+      "1": {"prefab":"tengu","sprite":"t153"},
+      "2": {"solid":true,"sprite":"t151"},
+      "3": {"solid":true,"sprite":"t148"},
+      "4": {"solid":true,"sprite":"t149"},
+      "5": {"solid":true,"sprite":"t150"},
+      "6": {"solid":true,"sprite":"t152"},
+      "!": {"solid":true,"sprite":"t136"},
+      "#": {"solid":true,"sprite":"t138"},
+      "$": {"solid":true,"sprite":"t139"},
+      "%": {"solid":true,"sprite":"t137"},
+      "&": {"solid":true,"sprite":"t142"},
+      "'": {"solid":true,"sprite":"t140"},
+      "(": {"sprite":"t153"},
+      ")": {"solid":true,"sprite":"t141"},
+      "*": {"solid":true,"sprite":"t143"},
+      "+": {"solid":true,"sprite":"t154"},
+      ",": {"prefab":"player","sprite":"t153"},
+      "-": {"solid":true,"sprite":"t144"},
+      "/": {"solid":true,"sprite":"t145"}
+    },
+    "rows": [
+      "!#$%#$%#$%#$%#$%#$%#$%#&",
+      "'(((((((((((((((((((((()",
+      "*(+(((((((((,((((((((+(-",
+      "/((((((((((((((((((((((0",
+      "'((((((((((1((((((((((()",
+      "*((((((((((((((((((((((-",
+      "/((((((((((((((((((((((0",
+      "'(((((((((((((((((((((()",
+      "*((((((((((((((((((((((-",
+      "/((((((((((((((((((((((0",
+      "'(((((((((((((((((((((()",
+      "*(+((((((((((((((((((+(-",
+      "/((((((((((((((((((((((0",
+      "234534534534534534534536"
+    ]
+  },
+  "bgm": "boss",
+  "vars": {},
+  "hud": [
+    {"icon":"hud_heart_empty","repeat":"maxHp","x":14,"y":46,"size":32},
+    {"icon":"hud_heart","repeat":"hp","x":14,"y":46,"size":32},
+    {"icon":"coin0","x":14,"y":94,"size":20,"repeat":"show"},
+    {"text":"{coins}","x":44,"y":92,"size":22},
+    {"icon":"shuriken","x":100,"y":94,"size":20,"repeat":"show"},
+    {"text":"{stars}","x":130,"y":92,"size":22},
+    {"icon":"potion","repeat":"potions","x":176,"y":94,"size":20},
+    {"icon":"key","repeat":"key","x":14,"y":130,"size":24},
+    {"icon":"bigkey","repeat":"bigKey","x":14,"y":130,"size":24},
+    {"text":"{@bossName}","x":480,"y":500,"align":"center","size":20,"color":"#ffd36b"},
+    {"bar":{"value":"bossHp","max":"bossMax","w":400,"h":12,"back":"#3a1a14"},"x":280,"y":510,"color":"#e0503a"}
+  ]
+}
