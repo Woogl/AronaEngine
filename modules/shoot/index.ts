@@ -1,12 +1,15 @@
 // 기능 모듈 shoot: 엔티티가 발사체를 버튼이나 일정 주기로 단일·부채꼴·고리·나선 모양으로 쏜다.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
-import { cosSin } from "../../engine/sim/math.ts";
+import { angleOf, cosSin } from "../../engine/sim/math.ts";
 import { arr, bool, emits, num, oneOf, opt, pair, ref, str, system, tags } from "../../engine/sim/params.ts";
 import { raycast } from "../../engine/sim/tilemap.ts";
 import type { ComponentDecl, Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 
 /** 이 모듈 전용 컴포넌트: 버튼 사격의 마지막 발사 틱 (조립이 이 시스템을 쓰는 게임에 넣는다) */
-const SHOOTER: ComponentDecl = { fields: { last: -1000000, due: -1 }, doc: "shoot 내부 상태: 버튼 사격으로 마지막에 쏜 틱(last), 자동 사격이 준비 동작 뒤 쏠 틱(due, 없으면 -1) (자동으로 붙음)" };
+const SHOOTER: ComponentDecl = {
+  fields: { last: -1000000, due: -1, angle: 0 },
+  doc: "shoot 내부 상태: 버튼 사격으로 마지막에 쏜 틱(last), 자동 사격이 준비 동작 뒤 쏠 틱(due, 없으면 -1), sweep 사격이 마지막에 쏜 방향(angle, 도) (자동으로 붙음)",
+};
 
 /** 기본 방향 단위 벡터 */
 const AIMS = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] } as const;
@@ -53,8 +56,9 @@ const shoot = system(
     fireEvent: opt(emits()),
     windupTicks: opt(num()),
     windupEvent: opt(emits()),
+    sweep: opt(num()),
   },
-  "tag 엔티티가 shot 을 speed 로 쏜다. 언제: action 을 누르는 동안(trigger press 면 새로 누른 틱만) 엔티티마다 everyTicks 간격, 없으면 everyTicks 틱마다 자동(sceneTick 기준) 또는 everyBeats 박마다 (ctx.music). 방향: aimAt 컴포넌트의 첫 엔티티 쪽(가까운 것 아님), 아니면 aim. upAction 을 누르면 위 (diagonalUp 이면 left·right 도 누를 때 바라보는 쪽 위 45°, 그 액션이 없으면 대각선 없음, upSkipIf 필드 > 0 이면 못 겨눔). downAction·diagonalDown·downSkipIf 는 같은 방식으로 아래 (위가 먼저, 예: 공중에서 아래로 쏘기는 downSkipIf 에 땅에서 숙인 필드). lift 도 위로. lob(탄 중력 px/s²)이면 aimAt 거리에 떨어지게 lift 도로 던짐 (speed 까지). 모양: count 발을 spread 도 부채꼴(360 이면 고리), turn 도씩 나선, ±jitter 도, gap 이면 나란히. muzzle px 앞에서 (pivot [x,y] 만큼 옮긴 총 자리, x 는 facing 따라). 거르기: reach(aimAt 거리), lineOfSight(solid 가 안 가릴 때), onlyIf/skipIf 필드 > 0, states(fsm.state 중 하나, 이름 검증 없음). 쏘면 fireEvent. windupTicks(everyTicks 자동 사격만): 쏠 차례에 거르기를 지나면 바로 쏘지 않고 windupEvent(a=쏘는 엔티티)를 내고 windupTicks 틱 뒤에 쏜다 (공격 예고. 그때 거르기를 다시 보아 조건이 사라졌으면 안 쏜다, 조준은 쏘는 순간. 기다리는 발사는 엔티티마다 하나라 같은 tag 의 windupTicks 줄들은 states 등으로 동시에 켜지지 않게 나눈다)",
+  "tag 엔티티가 shot 을 speed 로 쏜다. 언제: action 을 누르는 동안(trigger press 면 새로 누른 틱만) 엔티티마다 everyTicks 간격, 없으면 everyTicks 틱마다 자동(sceneTick 기준) 또는 everyBeats 박마다 (ctx.music). 방향: aimAt 컴포넌트의 첫 엔티티 쪽(가까운 것 아님), 아니면 aim. upAction 을 누르면 위 (diagonalUp 이면 left·right 도 누를 때 바라보는 쪽 위 45°, 그 액션이 없으면 대각선 없음, upSkipIf 필드 > 0 이면 못 겨눔). downAction·diagonalDown·downSkipIf 는 같은 방식으로 아래 (위가 먼저, 예: 공중에서 아래로 쏘기는 downSkipIf 에 땅에서 숙인 필드). lift 도 위로. lob(탄 중력 px/s²)이면 aimAt 거리에 떨어지게 lift 도로 던짐 (speed 까지). 모양: count 발을 spread 도 부채꼴(360 이면 고리), turn 도씩 나선, ±jitter 도, gap 이면 나란히. muzzle px 앞에서 (pivot [x,y] 만큼 옮긴 총 자리, x 는 facing 따라). 거르기: reach(aimAt 거리), lineOfSight(solid 가 안 가릴 때), onlyIf/skipIf 필드 > 0, states(fsm.state 중 하나, 이름 검증 없음). 쏘면 fireEvent. windupTicks(everyTicks 자동 사격만): 쏠 차례에 거르기를 지나면 바로 쏘지 않고 windupEvent(a=쏘는 엔티티)를 내고 windupTicks 틱 뒤에 쏜다 (공격 예고. 그때 거르기를 다시 보아 조건이 사라졌으면 안 쏜다, 조준은 쏘는 순간. 기다리는 발사는 엔티티마다 하나라 같은 tag 의 windupTicks 줄들은 states 등으로 동시에 켜지지 않게 나눈다). sweep(버튼 사격만): 누르고 있는 동안 조준 방향이 바뀌면 한 발마다 sweep 도까지만 돌아가 탄이 부채꼴로 쓸려 나간다 (끊었다 다시 쏘거나 135° 넘게 돌면 바로 그 방향)",
   (ctx, p) => {
     const tick = ctx.game.sceneTick;
     const every = p.everyTicks ?? 0;
@@ -116,6 +120,18 @@ const shoot = system(
         uy = dy / len;
       } else if (p.aim === "facing") [ux, uy] = [c.facing[row] || 1, 0];
       else [ux, uy] = AIMS[p.aim];
+      // 쓸어 쏘기: 이어 쏘는 중(지난 발이 everyTicks 두 번 안)이면 지난 방향에서 sweep 도까지만 돈다
+      const angle = numCol(t, "shooter.angle");
+      if (p.sweep !== undefined) {
+        const want = angleOf(ux, uy);
+        const prev = angle?.[row] ?? want;
+        const diff = ((want - prev + 540) % 360) - 180; // -180~180, 가까운 쪽으로
+        const steady = last !== undefined && tick - last[row] <= every * 2 && Math.abs(diff) <= 135;
+        const now = steady ? prev + Math.max(-p.sweep, Math.min(p.sweep, diff)) : want;
+        [ux, uy] = cosSin(now);
+        if (angle) angle[row] = now;
+        else ctx.addComponent(t.ids[row], "shooter", { last: tick, angle: now });
+      }
       // lift: 기준 방향을 위로 lift 도 들어 올린다 (오른쪽을 보면 반시계, 왼쪽을 보면 시계 방향: 포물선 투척)
       const lifted = p.lift ? (ux >= 0 ? -p.lift : p.lift) : 0;
       const offset = lifted + volley * p.turn + (p.jitter ? ctx.rng.range(-p.jitter, p.jitter) : 0) + (ring ? 0 : -p.spread / 2);
@@ -129,7 +145,7 @@ const shoot = system(
       }
       if (p.action) {
         if (last) last[row] = tick;
-        else ctx.addComponent(t.ids[row], "shooter", { last: tick });
+        else if (p.sweep === undefined) ctx.addComponent(t.ids[row], "shooter", { last: tick });
       }
       if (p.fireEvent) ctx.emit(p.fireEvent, t.ids[row]);
     }
@@ -140,6 +156,7 @@ const shoot = system(
       if (p.windupTicks !== undefined && (p.action !== undefined || p.everyTicks === undefined || !(Number(p.windupTicks) > 0) || Number(p.windupTicks) >= Number(p.everyTicks)))
         return "windupTicks 는 everyTicks 자동 사격에만, 0 보다 크고 everyTicks 보다 작게";
       if (p.windupEvent !== undefined && p.windupTicks === undefined) return "windupEvent 는 windupTicks 와 함께 쓴다";
+      if (p.sweep !== undefined && (p.action === undefined || !(Number(p.sweep) > 0))) return "sweep 은 버튼 사격(action)에만, 0 보다 큰 도";
       if (p.action !== undefined) return p.everyTicks === undefined || p.everyBeats !== undefined ? "action(버튼 사격)에는 everyTicks 만 쓴다 (everyBeats 는 자동 사격용)" : undefined;
       if ((p.everyTicks === undefined) === (p.everyBeats === undefined)) return "everyTicks 와 everyBeats 중 하나만 적는다";
       if (p.everyBeats === undefined) return undefined;

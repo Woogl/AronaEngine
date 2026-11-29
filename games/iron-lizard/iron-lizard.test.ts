@@ -1,4 +1,5 @@
 // 게임 계약 테스트: 공통 계약 + 런앤건 동작 (사격으로 처치·밟기·쓰러짐 연출·보스 연쇄 폭발·가만히 있으면 패배)
+import { angleOf } from "../../engine/sim/math.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { has } from "../../engine/sim/components.ts";
@@ -364,6 +365,25 @@ test("전차: 장갑은 맞을 때마다 하나씩, 다 깨지면 터지고 병�
   const me = entities(st).find((e) => has(e, C.player))!;
   assert.ok(me && has(me, C.soldier) && Number(me.components.life?.safe) > 0, "병사가 무적으로 나온다");
   assert.equal(st.vars.lives, 99, "목숨은 그대로");
+});
+
+test("기관총: 쏘면서 위를 누르면 탄이 앞에서 위로 부채꼴로 쓸려 나간다 (권총은 바로 위)", () => {
+  const d = stage(["  P H"]);
+  let picked = -1;
+  const dirs = new Set<number>();
+  runHeadless(d, systems, {
+    seed: 1,
+    maxTicks: 60 * 4,
+    policy: (s) => {
+      if (s.scene !== "mission") return ["jump"];
+      for (const e of entities(s)) if (has(e, C.shot) && e.vel.x > 0) dirs.add(Math.round(angleOf(e.vel.x, e.vel.y) / 10) * 10);
+      if (picked < 0 && vars(s).ammo > 0) picked = s.tick;
+      if (picked < 0) return ["right"];
+      return s.tick < picked + 30 ? ["fire"] : ["fire", "up"];
+    },
+  });
+  const between = [...dirs].filter((a) => a < -10 && a > -80);
+  assert.ok(between.length >= 2, `앞과 위 사이 방향의 탄 ${[...dirs].sort((x, y) => x - y)}`);
 });
 
 test("기관총: H 를 먹으면 탄약 heavyAmmo 발, 쏠 때마다 하나씩 준다", () => {

@@ -7,6 +7,7 @@ import { builtinSystems } from "../../engine/sim/systems.ts";
 import type { GameDef, State, SystemRef } from "../../engine/sim/types.ts";
 import { validateDef } from "../../engine/sim/validate.ts";
 import { createState, step } from "../../engine/sim/world.ts";
+import { angleOf } from "../../engine/sim/math.ts";
 import { systems as mod } from "./index.ts";
 
 const systems = { ...builtinSystems, ...mod };
@@ -225,4 +226,16 @@ test("준비 동작: windupTicks 면 쏠 차례에 windupEvent 를 내고 그만
   const t = run(fading, idle(12));
   assert.equal(bullets(t).length, 0);
   assert.ok(validateDef(world([{ use: "shoot", with: { ...base, everyTicks: 5, windupTicks: 5 } }]), systems).length > 0, "windupTicks 는 everyTicks 보다 작게");
+});
+
+test("쓸어 쏘기: sweep 이면 누르고 있는 동안 조준이 바뀌어도 한 발마다 sweep 도씩만 돌고, 끊었다 쏘면 바로 그 방향", () => {
+  const def = world([{ use: "shoot", with: { ...base, everyTicks: 2, action: "fire", aim: "facing", upAction: "up", sweep: 30 } }]);
+  assert.deepEqual(validateDef(def, systems), []);
+  // 왼쪽(facing -1)을 보고 쏘다가 위를 누른다: -180 → -90 을 30 도씩
+  const s = run(def, [...Array(4).fill(["fire"]), ...Array(8).fill(["fire", "up"])]);
+  const dirs = bullets(s).map((b) => angleOf(b.vel.x, b.vel.y));
+  assert.deepEqual(dirs, [180, 180, -150, -120, -90, -90]);
+  const snap = run(def, [["fire"], [], [], [], [], [], ["fire", "up"]]);
+  assert.deepEqual(bullets(snap).map((b) => Math.round(b.vel.y)), [0, -100], "쉬었다 쏘면 바로 위로");
+  assert.ok(validateDef(world([{ use: "shoot", with: { ...base, everyTicks: 5, sweep: 10 } }]), systems).length > 0, "sweep 은 버튼 사격에만");
 });

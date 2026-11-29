@@ -225,7 +225,9 @@
         "upSkipIf": "crouch.on",
         "downAction": "down",
         "diagonalDown": true,
-        "downSkipIf": "crouch.on"
+        "downSkipIf": "crouch.on",
+        "sweep": 15,
+        "jitter": 5
       }
     },
     {
@@ -289,7 +291,9 @@
         "muzzle": 40,
         "pivot": [6,-4],
         "everyTicks": 6,
-        "fireEvent": "vulcan"
+        "fireEvent": "vulcan",
+        "sweep": 12,
+        "jitter": 4
       }
     },
     {

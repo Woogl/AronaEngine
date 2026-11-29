@@ -979,6 +979,7 @@
     "system shoot.speed",
     "system shoot.spread",
     "system shoot.states",
+    "system shoot.sweep",
     "system shoot.tag",
     "system shoot.trigger",
     "system shoot.turn",
