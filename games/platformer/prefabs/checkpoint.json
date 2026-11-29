@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"checkpoint":{}},
-  "collider": {"w":32,"h":64},
+  "collider": {"w":16,"h":32},
   "sprite": "checkpoint",
   "z": -1
 }

@@ -2,6 +2,7 @@
 //   const s = scenario(game).tap("start").hold("right", 30);
 //   s.within(60, (st, ev) => ev.some((e) => e.type === "coin"), "오른쪽으로 가면 1초 안에 코인을 먹는다");
 //   State 는 바뀌지 않는 값이라 fork() 로 같은 지점에서 갈라 여러 갈래를 시험한다.
+import { applySaves, memorySaves, type MemorySaves } from "../sim/save.ts";
 import { createState, step } from "../sim/world.ts";
 import type { Replay } from "../sim/headless.ts";
 import type { GameDef, GameEvent, State, SystemRegistry, Vars } from "../sim/types.ts";
@@ -33,6 +34,7 @@ interface At {
   state: State;
   events: GameEvent[];
   inputs: string[][];
+  saves: MemorySaves; // 진행 저장 슬롯 (이 시나리오 안에서만 남는다)
 }
 
 /** 게임(또는 고친 정의)을 seed 로 시작한다. saved 는 시작할 때의 저장 데이터 (def.save) */
@@ -41,11 +43,12 @@ export function scenario(game: { def: GameDef; systems: SystemRegistry }, opts: 
   const { def, systems } = game;
   const make = (at: At): Scenario => {
     const tick = (input: string[]): GameEvent[] => {
-      const before = at.state.tick;
+      const live = at.state.status === "playing"; // 판이 끝나면 틱이 멈추고 지난 이벤트가 남는다
       at.state = step(def, systems, at.state, input);
       at.inputs.push(input);
-      const now = at.state.tick > before ? at.state.events : []; // 판이 끝나면 틱이 멈추고 지난 이벤트가 남는다
+      const now = live ? at.state.events : [];
       at.events.push(...now);
+      if (live) at.state = applySaves(def, at.state, at.saves);
       return now;
     };
     const list = (a: string | string[]) => (typeof a === "string" ? [a] : a);
@@ -80,10 +83,10 @@ export function scenario(game: { def: GameDef; systems: SystemRegistry }, opts: 
         throw new Error(`시나리오 실패: ${what} (틱 ${from}~${s.tick}, ${ticks}틱 안에 안 됨. 씬 ${scenes}, 상태 ${s.status}, vars ${JSON.stringify(s.vars)})`);
       },
       fork() {
-        return make({ state: at.state, events: [...at.events], inputs: [...at.inputs] });
+        return make({ state: at.state, events: [...at.events], inputs: [...at.inputs], saves: at.saves.copy() });
       },
     };
     return self;
   };
-  return make({ state: createState(def, seed, opts.saved), events: [], inputs: [] });
+  return make({ state: createState(def, seed, opts.saved), events: [], inputs: [], saves: memorySaves() });
 }

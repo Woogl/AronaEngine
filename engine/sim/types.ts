@@ -105,6 +105,20 @@ export interface State {
   held: string[]; // 지난 틱에 눌려 있던 액션 (이름 순, 2번 플레이어부터는 "2:jump" 꼴). ctx.pressed·released 를 계산한다
   /** 진입·이탈 이벤트를 쓰는 overlap 마다 지난 틱에 겹친 쌍 [a, b, a, b, …] (번호 순). 키는 "a>b>event>enterEvent>exitEvent". 씬에 들어가면 비운다 */
   touching: Record<string, number[]>;
+  /** 진행 저장 슬롯마다 저장된 판의 vars 사본, 빈 슬롯은 null (game.json save.slots 개, n번 슬롯은 saves[n - 1]). 타이틀의 "이어하기"·슬롯 화면이 읽는다. ctx.save 가 채운다 */
+  saves: (Vars | null)[];
+  /** 지금 곡과 그 곡이 시작된 tick (씬 bgm 이 바뀐 틱에 엔진이 바꾼다, 곡이 없으면 없음. 올린 씬이 다른 곡을 틀었다 내리면 아래 곡은 처음부터). 게임 코드는 ctx.music 으로 읽는다 */
+  music?: { name: string; start: number };
+}
+
+/** 음악 시계 (ctx.music, 상태가 아니라 상태에서 계산한 값): 지금 곡이 시작된 뒤 흐른 시간. 시뮬레이션 틱으로 세므로 결정론적이고, 브라우저가 곡 재생 위치를 이것에 맞춘다 */
+export interface MusicClock {
+  name: string;
+  seconds: number; // 곡이 시작된 뒤 지난 시간 (반복해도 계속 는다)
+  /** bpm 이 있는 곡이면 지난 박 수 ((seconds - offset) × bpm / 60, 첫 박 전이면 음수). 정수를 넘는 틱이 박자 */
+  beat?: number;
+  /** 이번 틱에 every 박(기본 1, 0.5 면 반 박)마다의 박자가 왔나: 첫 박(beat 0)부터, 그 박을 처음 넘은 틱 하나에서만 true. bpm 이 없는 곡이면 늘 false */
+  onBeat(every?: number): boolean;
 }
 
 /** 다른 씬 아래에 깔려 멈춘 씬 하나: 올리는 순간의 값 그대로 (엔티티·카메라·겹침 기억). vars·status·rng 는 씬끼리 함께 쓴다 */
@@ -286,11 +300,25 @@ export interface ParticleDef {
 /** 섞는 방식: normal 덮기 (기본), add 더하기 (빛·네온, 겹칠수록 밝다), multiply 곱하기 (그림자·물감, 겹칠수록 어둡다), screen 스크린 (부드러운 빛) */
 export type Blend = "normal" | "add" | "multiply" | "screen";
 
-export interface MusicDef {
+/** 배경음악: 음표로 적은 신스 곡(voices) 또는 오디오 파일 곡(file) */
+export type MusicDef = SynthMusicDef | FileMusicDef;
+
+export interface SynthMusicDef {
   bpm: number;
   stepsPerBeat?: number; // 음표 한 칸 = 1/stepsPerBeat 박, 기본 2
   loop?: boolean; // 기본 true
-  voices: { wave: SoundDef["wave"]; notes: string; volume?: number }[]; // notes: "C4 E4 G4 - _ ..." (- 쉼표, _ 앞 음 늘이기)
+  voices: { wave: SynthSoundDef["wave"]; notes: string; volume?: number }[]; // notes: "C4 E4 G4 - _ ..." (- 쉼표, _ 앞 음 늘이기)
+}
+
+/** 오디오 파일 곡 (audio/<file>.ogg·mp3·wav). 재생 위치는 시뮬레이션의 음악 시계(ctx.music)를 따라간다 */
+export interface FileMusicDef {
+  file: string;
+  bpm?: number; // 있으면 ctx.music.beat 를 센다 (리듬·박자 맞추기)
+  offset?: number; // 첫 박이 나오는 곡 위치 (초), 기본 0
+  loop?: boolean; // 기본 true
+  loopStart?: number; // 반복 구간 시작 (초), 기본 0 (전주를 한 번만 틀 때)
+  loopEnd?: number; // 반복 구간 끝 (초), 기본 곡 끝
+  volume?: number; // 0..1, 기본 1
 }
 
 /** image 면 그 파일, bot·seed·seconds 중 하나라도 쓰면 bot 이 seed 로 seconds 초 플레이한 화면을 캡처 (기본: idle 이 아닌 마지막 봇, 시드 1, 3초) */
@@ -346,6 +374,8 @@ export interface GameDef {
   sprites?: Record<string, SpriteDef>;
   /** 가져온 PNG (생성물: `npm run assemble` 이 `images/<이름>.png` 에서 채운다. game.json 에 직접 쓰지 않는다) */
   images?: Record<string, ImageDef>;
+  /** 가져온 오디오 파일 (생성물: `npm run assemble` 이 `audio/<이름>.ogg·mp3·wav` 에서 채운다. game.json 에 직접 쓰지 않는다) */
+  audio?: Record<string, AudioFileDef>;
   /** 가져온 3D 모델 (생성물: `npm run assemble` 이 `models/<이름>.glb` 에서 채운다. game.json 에 직접 쓰지 않는다) */
   models?: Record<string, ModelDef>;
   tilemap?: TilemapDef;
@@ -363,10 +393,15 @@ export interface GameDef {
   locale?: LocaleDef;
   /** 대사: 이름 → 줄 목록. 빌트인 시스템 dialogue 가 대화창 엔티티에 한 줄씩 보여 준다 */
   dialogues?: Record<string, { lines: DialogueLine[] }>;
-  /** 브라우저 localStorage 에 저장할 vars (최고 점수 등). 다음 판 시작 시 이 값으로 시작 */
-  save?: { vars: string[] };
+  /** 저장. vars: 판이 바뀌어도 남는 변수들 (최고 점수·설정, 다음 판이 이 값으로 시작하고 진행을 불러와도 지금 값이 남는다).
+   *  slots: 진행 저장 슬롯 수 (ctx.save·ctx.load 가 판 전체를 슬롯에 저장하고 불러온다). version: 옛 저장을 더는 이어 갈 수 없게 게임을 바꿨을 때 올리는 정수 (기본 1, 다른 버전의 저장은 빈 슬롯이 된다). 브라우저는 localStorage 에 둔다 */
+  save?: { vars: string[]; slots?: number; version?: number };
   /** 소리 크기(0~100, 효과음·음악 전체)를 담은 vars 이름. 게임 시스템이 그 변수를 바꾸면 바로 따라간다 (설정 화면, save.vars 에 넣으면 남는다). 브라우저 전용 */
   volume?: string;
+  /** 음악만의 소리 크기(0~100)를 담은 vars 이름 (volume 과 곱한다). 브라우저 전용 */
+  musicVolume?: string;
+  /** 효과음만의 소리 크기(0~100)를 담은 vars 이름 (volume 과 곱한다). 브라우저 전용 */
+  sfxVolume?: string;
   /** 키 설정 화면을 여는 이벤트 이름 (보통 설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다 (시뮬레이션은 멈춰 있고, 입력은 여전히 액션 이름) */
   keySettings?: string;
   /** 온라인 방 화면을 여는 이벤트 이름 (players.count 가 2 이상인 게임만). 브라우저가 두 기기를 직접 이어 같은 판을 돌린다 (기기마다 한 플레이어) */
@@ -482,6 +517,11 @@ export interface RigBone {
   z?: number; // 그리는 순서 (클수록 위, 같으면 bones 순서)
 }
 
+/** 가져온 오디오 파일 하나: src 는 data URI (게임은 HTML 파일 하나라 함께 싣는다) */
+export interface AudioFileDef {
+  src: string;
+}
+
 /** 가져온 PNG 하나: src 는 data URI (게임은 HTML 파일 하나라 함께 싣는다), 크기는 px */
 export interface ImageDef {
   src: string;
@@ -556,8 +596,17 @@ export interface TilemapDef {
   rows: string[];
 }
 
+/** 효과음: 신스(wave) 또는 오디오 파일(file) */
+export type SoundDef = SynthSoundDef | FileSoundDef;
+
+/** 오디오 파일 효과음 (audio/<file>.ogg·mp3·wav) */
+export interface FileSoundDef {
+  file: string;
+  volume?: number; // 0..1, 기본 1
+}
+
 /** 간단한 신스 효과음 */
-export interface SoundDef {
+export interface SynthSoundDef {
   wave: "sine" | "square" | "triangle" | "sawtooth";
   freq: number;
   freqEnd?: number;
@@ -586,7 +635,9 @@ export type PlayerInput = Pick<Ctx, "input" | "pressed" | "released" | "pointer"
 export interface Ctx {
   def: GameDef;
   /** 이번 판의 전역 데이터 (State 의 tick·scene·sceneTick·vars·status·events 등, 순수 데이터라 스냅샷·리플레이·해시 그대로). ecs 저장소와 멈춘 씬(below)은 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만 */
-  game: Omit<State, "ecs" | "below">;
+  game: Omit<State, "ecs" | "below" | "music">;
+  /** 음악 시계 (지금 곡이 없으면 undefined). 박자에 맞춰 쏘기·리듬 판정은 이것으로 */
+  music?: MusicClock;
   input: ReadonlySet<string>; // 이번 틱에 눌려 있는 액션 이름 (누르고 있으면 매 틱). input·pressed·released 는 누구든 누른 것 (플레이어가 여럿이면 모두 합친 것: 메뉴·일시정지), 한 플레이어의 것은 player(n)
   pressed: ReadonlySet<string>; // 이번 틱에 새로 눌린 액션 (지난 틱엔 안 눌림). 누르고 있어도 한 번 (한 칸 이동·메뉴 선택)
   released: ReadonlySet<string>; // 이번 틱에 뗀 액션 (지난 틱엔 눌림)
@@ -627,6 +678,11 @@ export interface Ctx {
   push(scene: string): void;
   /** 이번 틱이 끝나면 지금 씬(과 그 엔티티)을 버리고 바로 아래 씬을 멈춘 자리에서 이어 간다. 아래에 씬이 없으면 오류 */
   pop(): void;
+  /** 진행 저장: 이번 틱이 끝난 판 전체(엔티티·깔린 씬·vars)를 슬롯(1 ~ save.slots)에 저장한다 (씬 전환도 끝난 뒤의 상태라, 일시정지 화면에서 pop 과 함께 부르면 게임 화면으로 돌아온 판이 저장된다). "save" 이벤트(a=슬롯)가 난다 */
+  save(slot: number): void;
+  /** 이번 틱이 끝나면 슬롯에 저장된 판으로 바꿔 거기서 이어 간다 (save.vars 변수와 슬롯 요약은 지금 값 그대로). 빈 슬롯(ctx.game.saves[slot - 1] 이 null)이면 오류.
+   *  "load" 이벤트(a=슬롯)가 나고, 불러온 판의 첫 틱에는 "loaded" 이벤트(a=슬롯)가 있어 그 판의 시스템이 ctx.events 로 읽는다 (알림 띄우기 등) */
+  load(slot: number): void;
 }
 
 /** 시스템 하나. params.ts 의 system() 으로 만든다 (파라미터 타입·검증·문서가 한 곳에서 나옴). */
