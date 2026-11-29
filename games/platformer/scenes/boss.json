@@ -57,7 +57,7 @@
     {"use":"gravity","with":{"tag":"ghost","g":1500}},
     {"use":"moveAndCollide","with":{"tag":"player","landEvent":"land"}},
     {"use":"moveAndCollide","with":{"tag":"king"}},
-    {"use":"move","with":{"tag":["ghost","wave"]}},
+    {"use":"move","with":{"tag":["ghost","wave","flee"]}},
     {"use":"motionState","with":{"tag":"player","minSpeed":20}},
     {
       "use": "animate",
@@ -99,8 +99,8 @@
       }
     },
     {"use":"phases","with":{"tag":"king","field":"king.hp","falling":true,"states":["p1","p2","p3"],"at":[4,2]}},
-    {"use":"rules","with":{"corpse":"foe_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
-    {"use":"tween","with":{"tag":"squash","field":"look.alpha","from":1,"to":0,"seconds":0.5,"ease":"inQuad"}},
+    {"use":"rules","with":{"ghost":"ghost","coinValue":1,"deathLives":1,"fleeSpeed":150}},
+    {"use":"tween","with":{"tag":"flee","field":"look.alpha","from":1,"to":0,"seconds":0.9,"ease":"inQuad"}},
     {"use":"countdown","with":{"field":["lifespan.ticks"],"destroyAtZero":true}},
     {"use":"countdown","with":{"field":"blink.ticks"}},
     {"use":"outside","with":{"tag":"ghost","margin":48,"destroy":true,"event":"respawn"}},

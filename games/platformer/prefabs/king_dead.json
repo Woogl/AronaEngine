@@ -1,6 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"squash":{},"look":{},"tween":{},"lifespan":{"ticks":30}},
-  "collider": {"w":60,"h":10},
-  "sprite": "king_flat"
+  "components": {"flee":{},"look":{},"tween":{},"lifespan":{"ticks":54}},
+  "collider": {"w":44,"h":56},
+  "vel": {"x":200},
+  "sprite": "king_sob"
 }

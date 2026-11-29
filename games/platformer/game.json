@@ -84,6 +84,10 @@
     "foe_a_walk": {"frames":["foe_a1","foe_a2"],"frameMs":250},
     "foe_b_walk": {"frames":["foe_b1","foe_b2"],"frameMs":250},
     "foe_c_walk": {"frames":["foe_c1","foe_c2"],"frameMs":250},
+    "foe_a_sob": {"frames":["foe_a3","foe_a4"],"frameMs":110},
+    "foe_b_sob": {"frames":["foe_b3","foe_b4"],"frameMs":110},
+    "foe_c_sob": {"frames":["foe_c3","foe_c4"],"frameMs":110},
+    "king_sob": {"frames":["king_cry1","king_cry2"],"frameMs":140},
     "coin_spin": {"frames":["coin","coin","coin","coin_thin","coin_edge","coin_thin"],"frameMs":125},
     "flag_wave": {"frames":["flag1","flag2"],"frameMs":250},
     "king_walk": {"frames":["king1","king2"],"frameMs":220}
@@ -163,11 +167,11 @@
     "player": {},
     "cam": {},
     "ghost": {},
-    "enemy": {},
+    "enemy": {"corpse":""},
+    "flee": {},
     "coin": {},
     "goal": {},
     "checkpoint": {},
-    "squash": {},
     "platform": {},
     "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0},
     "stage_button": {"stage":0},
@@ -297,7 +301,7 @@
     {"use":"touchHazard","with":{"tag":"player","event":"spiked"}},
     {"use":"outside","with":{"tag":"player","sides":["bottom"],"margin":14,"event":"fell"}},
     {"use":"moveAndCollide","with":{"tag":["enemy"]}},
-    {"use":"move","with":{"tag":"ghost"}},
+    {"use":"move","with":{"tag":["ghost","flee"]}},
     {"use":"motionState","with":{"tag":"player","minSpeed":20}},
     {
       "use": "animate",
@@ -315,7 +319,7 @@
       "use": "checkpoint",
       "with": {"reach":"reach","flag":"checkpoint","lit":"checkpoint_on","player":"player","event":"checkpoint"}
     },
-    {"use":"rules","with":{"corpse":"foe_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
+    {"use":"rules","with":{"ghost":"ghost","coinValue":1,"deathLives":1,"fleeSpeed":150}},
     {
       "use": "tween",
       "with": {
@@ -328,7 +332,7 @@
         "repeat": "pingpong"
       }
     },
-    {"use":"tween","with":{"tag":"squash","field":"look.alpha","from":1,"to":0,"seconds":0.5,"ease":"inQuad"}},
+    {"use":"tween","with":{"tag":"flee","field":"look.alpha","from":1,"to":0,"seconds":0.9,"ease":"inQuad"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"outside","with":{"tag":"ghost","margin":48,"destroy":true,"event":"respawn"}},
     {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}},
