@@ -344,3 +344,14 @@ test("M 을 누르면 지도가 떠서 지나온 칸·지금 칸·남은 유물�
   assert.equal(s.state.scene, "gate");
   assert.ok(Math.abs(hero(s.state)!.pos.x - x0) < 4, "하던 자리에서 이어 간다");
 });
+
+test("문에 들어가는 틱에 지도 버튼을 눌러도 구역은 바뀐다 (지도가 문을 막지 않는다)", () => {
+  const s = scenario(from("gate")).wait(3);
+  place(s.state, hero(s.state)!.id, 59 * TS - 40, feet(8));
+  const probe = s.fork();
+  let n = 0;
+  for (; probe.state.scene === "gate" && n < 120; n++) probe.hold("right", 1);
+  assert.equal(probe.state.scene, "hall", "지도 없이 문에 들어간다");
+  s.hold("right", n - 1).hold(["right", "map"], 1);
+  assert.equal(s.state.scene, "hall", "같은 틱에 지도를 눌러도 대회랑으로 간다");
+});

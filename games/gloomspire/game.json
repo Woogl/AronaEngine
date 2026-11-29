@@ -104,7 +104,6 @@
       "with": {"spawnGap":56,"names":{"gate":"성문 앞 · 잿빛 마을","hall":"대회랑","crypt":"지하 납골당","lair":"첨탑 꼭대기"}}
     },
     {"use":"mapTrack","with":{"cellW":15,"cellH":9}},
-    {"use":"scenePush","with":{"scene":"map","action":"map"}},
     {"use":"inputMove","with":{"tag":"hero","speed":135,"axes":"x","accel":1400,"decel":1900,"airControl":0.85}},
     {"use":"jump","with":{"tag":"hero","jump":445,"jumpCut":0.45,"airJumps":"hero.wing","jumpEvent":"jump"}},
     {
@@ -286,6 +285,7 @@
         "bounce": 300
       }
     },
+    {"use":"scenePush","with":{"scene":"map","action":"map"}},
     {"use":"crows","with":{"scareDistance":70,"flySpeed":120}},
     {"use":"outside","with":{"tag":"shot","margin":16,"destroy":true}},
     {"use":"countdown","with":{"field":"blink.ticks"}},
