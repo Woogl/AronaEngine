@@ -383,7 +383,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const frame = (now: number) => {
     const elapsed = Math.min(250, now - last);
     acc += elapsed;
-    const scale = renderer && !document.hidden ? (adapt?.frame(now - last) ?? 1) : renderScale;
+    const scale = renderer ? (adapt?.frame(now - last) ?? 1) : renderScale;
     if (scale !== renderScale) (renderScale = scale), fit();
     last = now;
     if (loading) acc = 0;
