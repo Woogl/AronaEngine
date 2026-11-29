@@ -7,6 +7,7 @@
   "tags": ["아케이드","벽돌깨기","캐주얼","짧은"],
   "tickRate": 60,
   "world": {"width":480,"height":640,"background":"#021a24"},
+  "touch": {"move":"sides","buttons":[]},
   "actions": {
     "left": {"keys":["ArrowLeft","a"]},
     "right": {"keys":["ArrowRight","d"]},
