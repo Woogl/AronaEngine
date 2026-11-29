@@ -6,7 +6,7 @@ import { MAX_SAVE_SLOTS } from "./save.ts";
 import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
-import { BLEND_MODES } from "./draw.ts";
+import { BLEND_MODES, WHITE } from "./draw.ts";
 import { polyRing, spriteSize } from "./picture.ts";
 import { rigErrors } from "./rig.ts";
 import { is3d, isSolidPicture, solidErrors } from "./solid.ts";
@@ -445,7 +445,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     nd(Array.isArray(d.initial) && Array.isArray(d.systems), "initial/systems: 배열 필요");
     if (d.dark !== undefined) {
       nd(typeof d.dark === "string" && HEX_COLOR.test(d.dark), `dark: #rgb·#rrggbb 색 필요 ("${String(d.dark)}")`);
-      nd(!d.camera?.orbit || /^#(fff|ffffff)$/i.test(String(d.dark)), "dark: 2D 어둠은 3D 씬(camera.orbit)에 쓸 수 없다 (3D 는 light. 게임의 dark 를 3D 씬에서 끄려면 #fff)");
+      nd(!d.camera?.orbit || WHITE.test(String(d.dark)), "dark: 2D 어둠은 3D 씬(camera.orbit)에 쓸 수 없다 (3D 는 light. 게임의 dark 를 3D 씬에서 끄려면 #fff)");
     }
     d.initial?.forEach((i, n) => nd(prefabs.has(i.prefab), `initial[${n}].prefab: 없는 프리팹 "${i.prefab}"`));
     const events = new Set<string>(FIXED_EVENTS);

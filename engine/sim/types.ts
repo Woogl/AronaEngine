@@ -383,7 +383,7 @@ export interface GameDef {
   /** follow 컴포넌트를 가진 엔티티(번호가 가장 작은 것)를 부드럽게 따라감 (state.camera). lookahead: 바라보는 쪽(facing)으로 px 만큼 앞을 보여줌.
    *  zoom: 배율을 담은 vars 이름 (값 2 = 두 배로 크게, 게임 시스템이 그 변수를 바꾸면 부드럽게 따라간다. 없으면 1) */
   camera?: { follow: string; lookahead?: number; zoom?: string; orbit?: OrbitDef };
-  /** 2D 어둠: 월드 층(배경·타일·엔티티·파티클)에 곱하는 색 (#000 = 캄캄, #fff = 그대로). glow 컴포넌트를 가진 엔티티 둘레만 밝다. HUD 와 버튼·글자 엔티티는 어두워지지 않는다 */
+  /** 2D 어둠: 월드 층(배경·타일·엔티티·파티클)에 곱하는 색 (#000 = 캄캄, #fff = 그대로). glow 컴포넌트를 가진 엔티티 둘레만 밝다. HUD 와 unlit 컴포넌트 엔티티는 어두워지지 않는다 */
   dark?: string;
   /** 3D 그림을 비추는 빛과 안개 (camera.orbit 이 있는 씬). 없으면 기본 빛 */
   light?: LightDef;

@@ -29,6 +29,12 @@ const TAG_W = 7.5, TAG_H = 1.75;
 
 /** 키트 프리팹: 이 게임의 스타일로 만든 프리팹 값. 키트 이름이 아니면 undefined */
 export function kitPrefab(def: GameDef, name: string): PrefabDef | undefined {
+  const p = kitLook(def, name);
+  // 키트는 모두 unlit: 어두운 씬(dark)에서도 메뉴·대화창은 어둠 위에 제 색으로
+  return p && { ...p, components: { ...p.components, unlit: {} } };
+}
+
+function kitLook(def: GameDef, name: string): PrefabDef | undefined {
   const s = uiStyle(def);
   const label = { size: s.text.size, color: s.text.color };
   const button = (w: number): PrefabDef => ({ collider: { w, h: s.button.h }, color: s.button.color, sprite: s.button.sprite, z: 1, components: { button: { outline: s.button.outline }, label } });

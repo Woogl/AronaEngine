@@ -211,7 +211,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     }
     // 3D 지형: 월드 원점에 놓인 mesh 하나 (입체들과 깊이로 가린다)
     if (view && own.terrain) out.push({ k: "mesh", mesh: own.terrain, view, x: 0, y: 0, z: 0, angle: 0, scale: 1, color: "#fff" });
-    // 어둠: 여기까지(아래 씬 포함) 그린 화면에 곱한다. 버튼·글자 엔티티(bright)와 HUD 는 그 위에 밝게
+    // 어둠: 여기까지(아래 씬 포함) 그린 화면에 곱한다. unlit 엔티티(bright)와 HUD 는 그 위에 밝게
     const dark = i === 0 ? def.dark : own.dark;
     const bright: DrawCmd[] | undefined = dark && !view && !WHITE.test(dark) ? [] : undefined;
     entityCmds(out, def, l.ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view, bright);
@@ -246,7 +246,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
 }
 
 /** 어둠 없음 (곱해도 그대로라 shade 를 내지 않는다) */
-const WHITE = /^#(fff|ffffff)$/i;
+export const WHITE = /^#(fff|ffffff)$/i;
 
 /** glow 를 가진 엔티티 → 빛 (화면 좌표). 엔티티 자리(pos)가 가운데, look.alpha 만큼 약하다. 화면에 닿지 않는 빛은 뺀다 (더하는 빛이라 순서는 화면에 영향이 없다) */
 function lights(ecs: State["ecs"], cx: number, cy: number, zoom: number, width: number, height: number) {
@@ -263,7 +263,7 @@ function lights(ecs: State["ecs"], cx: number, cy: number, zoom: number, width: 
   return out;
 }
 
-/** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick. bright: 주면 버튼·글자(button·label) 엔티티를 out 대신 여기에 (어둠 위에 그릴 것) */
+/** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick. bright: 주면 unlit 엔티티를 out 대신 여기에 (어둠 위에 그릴 것) */
 function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined, bright?: DrawCmd[]) {
   const look = new Map<string, { z: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
   const lookOf = (prefab: string) => {
@@ -308,8 +308,8 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
       if (view) out.push({ k: "mesh", mesh: sp, view, x: c.x[r], y: c.y[r], z: numCol(t, "height.z")?.[r] ?? 0, angle: look.angle, scale, color: c.color[r], ...(alpha !== 1 ? { alpha } : {}), ...(pose ? { pose } : {}) });
       continue;
     }
-    // 어두운 씬: 버튼·글자 엔티티는 몸째로 어둠 위에 그린다 (bright)
-    const to = bright && hasUi(t) ? bright : flat;
+    // 어두운 씬: unlit 엔티티는 어둠 위에 그린다 (bright)
+    const to = bright && t.components.includes("unlit") ? bright : flat;
     if (drawBody(to, def, sp, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(to, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
   }
   if (flat !== out) for (const c of flat) out.push(c);

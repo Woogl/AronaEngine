@@ -85,6 +85,7 @@
     "component speaker",
     "component tween",
     "component tween.ticks",
+    "component unlit",
     "ctx addComponent",
     "ctx alive",
     "ctx def",

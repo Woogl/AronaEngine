@@ -89,7 +89,7 @@ test("키트: dialogue 위젯은 대화창과 그 왼쪽 위의 이름표를 만
   d.startScene = "play";
   assert.deepEqual(validateDef(d, builtinSystems), []);
   const [box, tag] = entities(createState(d, 1));
-  assert.deepEqual([box.prefab, box.collider.w, box.collider.h, Object.keys(box.components).sort()], ["ui_dialogue", 300, 100, ["dialogue", "label"]]);
+  assert.deepEqual([box.prefab, box.collider.w, box.collider.h, Object.keys(box.components).sort()], ["ui_dialogue", 300, 100, ["dialogue", "label", "unlit"]]);
   assert.deepEqual([tag.prefab, tag.pos.x - tag.collider.w / 2, tag.pos.y + tag.collider.h / 2, "speaker" in tag.components], ["ui_speaker", 50, 150, true]);
 });
 
