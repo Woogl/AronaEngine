@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "platformer",
   "title": "Arona Run",
-  "description": "슬라임을 밟고 코인을 모으며 세 월드를 달려 그림자 소녀를 쓰러뜨리는 플랫포머.",
+  "description": "길을 막는 말썽꾸러기들을 밟고 코인을 모으며 세 월드를 달려 그림자 소녀를 쓰러뜨리는 플랫포머.",
   "tickRate": 60,
   "world": {"width":1920,"height":320,"background":"#a9e4ff"},
   "view": {"width":480,"height":320},
@@ -39,7 +39,7 @@
     "langs": ["ko","en"],
     "var": "lang",
     "strings": {
-      "tagline": ["슬라임을 밟고 달려 그림자 소녀를 쓰러뜨려라!","Stomp the slimes, run, and take down the Shadow Girl!"],
+      "tagline": ["말썽꾸러기들을 밟고 달려 그림자 소녀를 쓰러뜨려라!","Stomp the troublemakers, run, and take down the Shadow Girl!"],
       "paused": ["일시정지","PAUSED"],
       "resume": ["계속","Resume"],
       "quit": ["타이틀로","Title"],
@@ -144,7 +144,9 @@
   },
   "animations": {
     "tuft_sway": {"frames":["tuft_a","tuft_b"],"frameMs":500},
-    "slime_walk": {"frames":["slime1","slime2"],"frameMs":250},
+    "foe_a_walk": {"frames":["foe_a1","foe_a2"],"frameMs":250},
+    "foe_b_walk": {"frames":["foe_b1","foe_b2"],"frameMs":250},
+    "foe_c_walk": {"frames":["foe_c1","foe_c2"],"frameMs":250},
     "coin_spin": {"frames":["coin","coin","coin","coin_thin","coin_edge","coin_thin"],"frameMs":125},
     "flag_wave": {"frames":["flag1","flag2"],"frameMs":250},
     "king_walk": {"frames":["king1","king2"],"frameMs":220}
@@ -260,7 +262,7 @@
       "^": {"hazard":true,"sprite":"spike"},
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
-      "e": {"prefab":"slime"},
+      "e": {"prefab":"foe_a"},
       "F": {"prefab":"flag"},
       "C": {"prefab":"checkpoint"},
       "/": {"slope":"up","sprite":"grass_up"},
@@ -376,7 +378,7 @@
       "use": "checkpoint",
       "with": {"reach":"reach","flag":"checkpoint","lit":"checkpoint_on","player":"player","event":"checkpoint"}
     },
-    {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
+    {"use":"rules","with":{"corpse":"foe_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {
       "use": "tween",
       "with": {

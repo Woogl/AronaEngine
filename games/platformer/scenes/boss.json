@@ -99,7 +99,7 @@
       }
     },
     {"use":"phases","with":{"tag":"king","field":"king.hp","falling":true,"states":["p1","p2","p3"],"at":[4,2]}},
-    {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
+    {"use":"rules","with":{"corpse":"foe_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {"use":"tween","with":{"tag":"squash","field":"look.alpha","from":1,"to":0,"seconds":0.5,"ease":"inQuad"}},
     {"use":"countdown","with":{"field":["lifespan.ticks"],"destroyAtZero":true}},
     {"use":"countdown","with":{"field":"blink.ticks"}},

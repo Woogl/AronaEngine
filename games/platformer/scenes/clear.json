@@ -23,7 +23,7 @@
       "^": {"hazard":true,"sprite":"spike"},
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
-      "e": {"prefab":"slime"},
+      "e": {"prefab":"foe_a"},
       "F": {"prefab":"flag"}
     },
     "rows": [

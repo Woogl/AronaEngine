@@ -2,5 +2,5 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"squash":{},"look":{},"tween":{},"lifespan":{"ticks":30}},
   "collider": {"w":26,"h":8},
-  "sprite": "slime_flat"
+  "sprite": "dust"
 }

@@ -1,7 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"enemy":{}},
-  "collider": {"w":26,"h":20},
-  "sprite": "slime_walk",
+  "collider": {"w":20,"h":28},
   "facing": -1
 }

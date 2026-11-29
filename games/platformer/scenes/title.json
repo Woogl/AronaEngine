@@ -23,7 +23,7 @@
       "^": {"hazard":true,"sprite":"spike"},
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
-      "e": {"prefab":"slime"},
+      "e": {"prefab":"foe_a"},
       "F": {"prefab":"flag"}
     },
     "rows": [
@@ -41,7 +41,7 @@
   },
   "initial": [
     {"prefab":"hero_demo","pos":{"x":120,"y":240}},
-    {"prefab":"slime","pos":{"x":360,"y":240}},
+    {"prefab":"foe_a","pos":{"x":360,"y":240}},
     {"prefab":"coin","pos":{"x":200,"y":200}},
     {"prefab":"coin","pos":{"x":240,"y":200}},
     {"prefab":"coin","pos":{"x":280,"y":200}}
