@@ -169,6 +169,8 @@ test("가만히 있으면 목숨을 다 잃고 진다 (한 방에 하나씩)", (
   const deaths = r.events.filter((e) => e.type === "die");
   assert.equal(deaths.length, Number(def.scenes!.title.vars?.lives), "목숨 수만큼 쓰러진다");
   assert.equal(vars(r).lives, 0);
+  const gap = Number(def.prefabs.hero_down.components?.fuse?.ticks) + Number(def.systems.find((x) => x.use === "rules")?.with?.safeTicks);
+  for (let i = 1; i < deaths.length; i++) assert.ok(deaths[i].tick - deaths[i - 1].tick >= gap, `쓰러짐 + 무적 동안은 다시 쓰러지지 않는다: 간격 ${deaths[i].tick - deaths[i - 1].tick}틱`);
 });
 
 test("한 방 사망: 맞으면 뒤로 넘어가 눕고, 목숨 하나를 잃고, 그 자리에서 권총을 들고 깜빡이며 되살아난다", () => {

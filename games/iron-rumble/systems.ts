@@ -263,6 +263,7 @@ const rules = system(
     for (const { t, row } of ctx.rows(C.gate)) {
       const edge = core(t).x[row] + ts / 2; // 문 칸의 오른쪽 끝
       const state = fieldCol(t, "fsm.state")?.[row];
+      if (state === "lock") room ??= edge; // 쓰러져 플레이어가 없는 동안에도 방 연출(카메라)은 그대로
       const pl = ctx.rows(C.player)[0];
       if (!pl) continue;
       const c = core(pl.t);
@@ -281,10 +282,7 @@ const rules = system(
           v[V.bossHp] = v[V.bossMax] = Number(ctx.def.prefabs[p.boss]?.components?.health?.hp ?? 0);
         }
       }
-      if (state === "lock") {
-        if (c.x[pl.row] < left) [c.x[pl.row], c.vx[pl.row]] = [left, Math.max(0, c.vx[pl.row])];
-        room ??= edge;
-      }
+      if (state === "lock" && c.x[pl.row] < left) [c.x[pl.row], c.vx[pl.row]] = [left, Math.max(0, c.vx[pl.row])];
     }
     v[V.camZoom] = room === undefined ? 1 : p.roomZoom;
     // 카메라는 플레이어에 달린 cam 을 따라간다. 문이 잠겨 있으면 cam 을 방 한가운데(문 끝 + 당긴 화면 너비의 반)에 두어 방 전체를 비춘다 (앞보기 없음)
@@ -413,7 +411,7 @@ const wake = system(
   { tag: ref("component"), range: num() },
   "tag 엔티티의 foe.awake 를 플레이어(player)와 가로 거리가 range 안에 들면 1 로 (한 번 깨면 계속 1)",
   (ctx, p) => {
-    const pl = ctx.rows(C.player)[0];
+    const pl = ctx.rows(C.player)[0] ?? ctx.rows(C.fallen)[0]; // 쓰러진 동안은 그 몸 쪽으로
     if (!pl) return;
     const px = core(pl.t).x[pl.row];
     for (const t of ctx.tables(p.tag)) {
@@ -429,7 +427,7 @@ const watch = system(
   { tag: ref("component") },
   "tag 엔티티의 facing 을 플레이어(player) 쪽으로",
   (ctx, p) => {
-    const pl = ctx.rows(C.player)[0];
+    const pl = ctx.rows(C.player)[0] ?? ctx.rows(C.fallen)[0]; // 쓰러진 동안은 그 몸 쪽으로
     if (!pl) return;
     const px = core(pl.t).x[pl.row];
     for (const t of ctx.tables(p.tag)) {
@@ -448,7 +446,7 @@ const trooper = system(
   { tag: ref("component"), runSpeed: num(), stopRange: num(), holdTicks: num(), runTicks: num(), duckChance: num(), duckHeight: num(), jumpSpeed: num() },
   "병사 행동: wait(깨기 전) → run(플레이어 쪽으로) → stopRange 안이면 aim 또는 duck(duckChance) 으로 holdTicks 멈춤 → 적어도 runTicks 달리기. 달리는데 제자리면 jump. 숙이면 높이 duckHeight. 시간은 fsm.ticks",
   (ctx, p) => {
-    const pl = ctx.rows(C.player)[0];
+    const pl = ctx.rows(C.player)[0] ?? ctx.rows(C.fallen)[0]; // 쓰러진 동안은 그 몸 쪽으로
     if (!pl) return;
     const px = core(pl.t).x[pl.row];
     for (const t of ctx.tables(p.tag)) {
@@ -503,7 +501,7 @@ const hover = system(
   { tag: ref("component"), speed: num(), chase: num(), bob: num(), bobTicks: num(), overRange: num() },
   "flyer: 깨면(foe.awake) bob px·bobTicks 주기로 오르내림, chase 면 플레이어 쪽으로 아니면 facing 쪽으로 speed. 플레이어 위 overRange 안이면 flyer.over=1",
   (ctx, p) => {
-    const pl = ctx.rows(C.player)[0];
+    const pl = ctx.rows(C.player)[0] ?? ctx.rows(C.fallen)[0]; // 쓰러진 동안은 그 몸 쪽으로
     if (!pl) return;
     const px = core(pl.t).x[pl.row];
     // 오르내림: y = 기준 + bob·sin(θ) 의 속도 (θ 는 sceneTick 으로 bobTicks 주기)
