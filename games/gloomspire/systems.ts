@@ -1,8 +1,8 @@
 // Gloomspire 전용 시스템 (게임 규칙): 구역 도착·칼 공격·적 행동·보스·피해·유물·문. 빌트인·기능 모듈은 game.json systems 의 use 로만 켠다.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { angleOf, cosSin } from "../../engine/sim/math.ts";
-import { dict, emits, num, ref, str, system } from "../../engine/sim/params.ts";
-import { hazardAt } from "../../engine/sim/tilemap.ts";
+import { arr, dict, emits, num, obj, opt, ref, str, system } from "../../engine/sim/params.ts";
+import { hazardAt, solidAt } from "../../engine/sim/tilemap.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, F, V, vars } from "./components.gen.ts";
 
@@ -75,43 +75,127 @@ const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱�
   }
   if (v[V.ogreDown]) for (const t of ctx.tables(C.ogre)) for (const id of t.ids) ctx.destroy(id);
   v[V.banner] = p.names[v[V.area]] ?? "";
+  v[V.areaName] = v[V.banner];
   v[V.bannerT] = 0;
   v[V.relics] = relicLine(ctx);
 });
 
+/** owner 가 휘두른 칼날(slash)을 모두 거둔다 (아래 찍기가 끝나거나 맞았을 때 남은 칼날이 엉뚱한 자리에서 베지 않게) */
+function dropSlashes(ctx: Ctx, owner: number) {
+  for (const t of ctx.tables(C.slash)) {
+    const o = numCol(t, F.slash.owner);
+    for (let r = 0; r < t.ids.length; r++) if (o?.[r] === owner) ctx.destroy(t.ids[r]);
+  }
+}
+
 /**
- * 주인공 행동: attack 을 새로 누르면 attackTicks 동안 베기 (땅에서는 멈춰 선다), 누른 지 strikeAt 틱에 칼날(slash) 판정을 만든다. 다시 베려면 cooldownTicks.
- * 맞은 뒤 stun 동안은 knock 쪽으로 knockSpeed 로 밀려나고 조작이 안 먹는다. 땅에 서 있으면 그 자리를 용암에서 돌아올 곳(safeX·safeY)으로 적는다
+ * 주인공 행동 (칼과 몸놀림). attack 을 새로 누르면 attackTicks 동안 벤다 (땅에서는 멈춰 선다), 누른 지 strikeAt 틱에 칼날(slash) 판정.
+ * 방향으로 갈래: up 을 누르면 위 베기(aim 1), 땅에서 down 이면 숙여 베기(aim 2), 공중에서 down 이면 아래 찍기(aim 3: 땅에 닿거나 적을 벨 때까지 plungeFall 로 내려꽂으며 칼날이 계속 나온다).
+ * 땅에서 휘두르는 중(strikeAt 뒤)에 다시 누르면 끝나자마자 두 번째 타(찌르기, combo 1)가 쿨다운 없이 나간다.
+ * 땅에서 down 을 누르고 있으면 숙인다 (몸 높이 crouchH, 위가 막혀 있으면 일어서지 않는다). 공중에서 벽 쪽을 누르며 턱 끝이 머리 아래 grabTop~grabBottom px 에 오면
+ * 턱을 잡고 climbTicks 동안 올라선다. 맞은 뒤 stun 동안은 knock 쪽으로 knockSpeed 로 밀려나고 조작이 안 먹는다. 땅에 서 있으면 그 자리를 용암에서 돌아올 곳(safeX·safeY)으로 적는다
  */
 const heroAct = system(
-  { attack: ref("action"), slash: ref("prefab"), attackTicks: num(), strikeAt: num(), cooldownTicks: num(), knockSpeed: num(), swingEvent: emits() },
-  "attack 으로 베기(땅에서는 멈춤, strikeAt 틱에 slash 판정), 맞은 뒤 stun 동안 밀려남, 땅에 선 자리를 돌아올 곳으로. inputMove·jump 뒤, gravity 앞에 둔다",
+  {
+    attack: ref("action"), up: ref("action"), down: ref("action"), left: ref("action"), right: ref("action"), slash: ref("prefab"),
+    attackTicks: num(), strikeAt: num(), cooldownTicks: num(), knockSpeed: num(), standH: num(), crouchH: num(), plungeFall: num(),
+    grabTop: num(), grabBottom: num(), climbTicks: num(), swingEvent: emits(), climbEvent: emits(),
+  },
+  "베기(위·숙여·아래 찍기·두 번째 타 찌르기)·숙이기·턱 잡고 오르기·맞은 뒤 밀려남·돌아올 땅 기록. inputMove·jump 뒤, gravity 앞에 둔다",
   (ctx, p) => {
+    const ts = ctx.def.tilemap?.tileSize ?? 1;
+    const solid = (x: number, y: number) => solidAt(ctx.def, x, y);
+    const held = (a: string) => ctx.input.has(a);
     for (const t of ctx.tables(C.hero)) {
       const c = core(t);
-      const atk = numCol(t, F.hero.atk), cd = numCol(t, F.hero.cd), stun = numCol(t, F.hero.stun), knock = numCol(t, F.hero.knock);
-      const dead = numCol(t, F.hero.dead), dashing = numCol(t, F.dash.ticks), safeX = numCol(t, F.hero.safeX), safeY = numCol(t, F.hero.safeY);
-      if (!atk || !cd || !stun || !knock || !dead || !safeX || !safeY) continue;
+      const col = (f: string) => numCol(t, f);
+      const [atk, cd, stun, knock, safeX, safeY] = [col(F.hero.atk), col(F.hero.cd), col(F.hero.stun), col(F.hero.knock), col(F.hero.safeX), col(F.hero.safeY)];
+      const [aim, combo, queued, crouch, climb] = [col(F.hero.aim), col(F.hero.combo), col(F.hero.queued), col(F.hero.crouch), col(F.hero.climb)];
+      const [fromX, fromY, toX, toY] = [col(F.hero.fromX), col(F.hero.fromY), col(F.hero.toX), col(F.hero.toY)];
+      const dashing = col(F.dash.ticks);
+      if (!atk || !cd || !stun || !knock || !safeX || !safeY || !aim || !combo || !queued || !crouch || !climb || !fromX || !fromY || !toX || !toY) continue;
       for (let r = 0; r < t.ids.length; r++) {
         const id = t.ids[r];
+        const ground = !!c.onGround[r];
         if (cd[r] > 0) cd[r] -= 1;
         if (stun[r] > 0) stun[r] -= 1;
-        if (atk[r] > 0) {
-          atk[r] -= 1;
-          if (atk[r] === p.attackTicks - p.strikeAt) {
-            const s = ctx.spawn(p.slash, { at: id });
-            ctx.setField(s, F.slash.owner, id);
-          }
+        // 턱 오르기: 잡은 자리에서 턱 위로 옮겨 가는 동안 다른 조작은 없다
+        if (climb[r] > 0) {
+          climb[r] -= 1;
+          // 앞 절반은 몸을 끌어올리고, 뒤 절반에 턱 위로 넘어간다 (벽에 파묻히지 않게)
+          const k = 1 - climb[r] / p.climbTicks, ky = Math.min(1, k * 2), kx = Math.max(0, k * 2 - 1);
+          [c.x[r], c.y[r], c.vx[r], c.vy[r]] = [fromX[r] + (toX[r] - fromX[r]) * kx, fromY[r] + (toY[r] - fromY[r]) * ky, 0, 0];
+          continue;
         }
-        if (ctx.pressed.has(p.attack) && cd[r] === 0 && stun[r] === 0 && !dashing?.[r]) {
+        const swing = (a: number, second: boolean) => {
+          aim[r] = a;
+          combo[r] = second ? 1 : 0;
           atk[r] = p.attackTicks;
           cd[r] = p.cooldownTicks;
           ctx.emit(p.swingEvent, id);
+        };
+        const spawnSlash = () => ctx.setField(ctx.spawn(p.slash, { at: id }), F.slash.owner, id);
+        if (atk[r] > 0) {
+          if (aim[r] === 3) {
+            // 아래 찍기: 땅에 닿으면 끝, 그동안 칼날이 끊이지 않게 다시 낸다
+            // 칼날은 하나만 (겹치면 한 번에 두 번 벤다), 땅에 닿으면 남은 칼날도 거둔다
+            atk[r] = ground ? 0 : atk[r] - 1;
+            if (atk[r] === 0 || atk[r] % p.strikeAt === 0) dropSlashes(ctx, id);
+            if (atk[r] > 0 && atk[r] % p.strikeAt === 0) spawnSlash();
+            c.vy[r] = Math.max(c.vy[r], p.plungeFall);
+          } else {
+            atk[r] -= 1;
+            if (atk[r] === p.attackTicks - p.strikeAt) spawnSlash();
+          }
+          if (atk[r] === 0 && queued[r]) {
+            // 두 번째 타는 땅에 선 채 대시하지 않을 때만, 숙여 찌르기는 ↓ 를 아직 누르고 있을 때만
+            queued[r] = 0;
+            if (ground && !dashing?.[r]) swing(aim[r] === 2 && held(p.down) ? 2 : 0, true);
+            else [aim[r], combo[r]] = [0, 0];
+          } else if (atk[r] === 0) [aim[r], combo[r]] = [0, 0];
         }
-        if (atk[r] > 0 && c.onGround[r]) c.vx[r] = 0;
+        if (ctx.pressed.has(p.attack) && stun[r] === 0 && !dashing?.[r]) {
+          const late = atk[r] > 0 && atk[r] <= p.attackTicks - p.strikeAt;
+          if (late && ground && combo[r] === 0 && (aim[r] === 0 || aim[r] === 2)) queued[r] = 1;
+          else if (atk[r] === 0 && cd[r] === 0) {
+            if (!ground && held(p.down)) {
+              swing(3, false);
+              atk[r] = p.attackTicks * 30; // 땅이나 적에 닿을 때까지
+              spawnSlash();
+            } else swing(held(p.up) ? 1 : ground && held(p.down) ? 2 : 0, false);
+          }
+        }
+        // 숙이기: 몸을 낮추고 (발은 그대로) 서지 않는다. 일어설 때 머리 위가 막혀 있으면 계속 숙인다
+        const feet = c.y[r] + c.h[r] / 2;
+        const want = ground && held(p.down) && !dashing?.[r] && stun[r] === 0 && (atk[r] === 0 || aim[r] === 2);
+        if (want && !crouch[r]) {
+          crouch[r] = 1;
+          c.h[r] = p.crouchH;
+          c.y[r] = feet - p.crouchH / 2;
+        } else if (!want && crouch[r] && !solid(c.x[r] - c.w[r] / 2 + 1, feet - p.standH) && !solid(c.x[r] + c.w[r] / 2 - 1, feet - p.standH)) {
+          crouch[r] = 0;
+          c.h[r] = p.standH;
+          c.y[r] = feet - p.standH / 2;
+        }
+        if (crouch[r] || (atk[r] > 0 && ground && aim[r] !== 3)) c.vx[r] = 0;
         if (stun[r] > 0) c.vx[r] = knock[r] * p.knockSpeed;
-        const foot = c.y[r] + c.h[r] / 2 + 4;
-        if (c.onGround[r] && !hazardAt(ctx.def, c.x[r] - c.w[r], foot) && !hazardAt(ctx.def, c.x[r] + c.w[r], foot)) {
+        // 턱 잡기: 공중에서 바라보는 쪽 벽을 누르고, 그 벽 칸 위가 비어 있고, 턱 끝이 머리 아래 grabTop~grabBottom 에 있으면
+        const dir = face(c.facing[r]);
+        if (!ground && !crouch[r] && atk[r] === 0 && stun[r] === 0 && !dashing?.[r] && c.vy[r] > -p.plungeFall && held(dir > 0 ? p.right : p.left)) {
+          const top = c.y[r] - c.h[r] / 2, fx = c.x[r] + dir * (c.w[r] / 2 + 2);
+          const ledge = Math.floor((top + p.grabBottom) / ts) * ts;
+          if (ledge >= top + p.grabTop && solid(fx, ledge + 1) && !solid(fx, ledge - 1) && !solid(fx, ledge - p.standH + 1) && !solid(c.x[r], ledge - p.standH + 1) && !hazardAt(ctx.def, fx, ledge + 1)) {
+            const tx = Math.floor(fx / ts);
+            [fromX[r], fromY[r]] = [c.x[r], c.y[r]];
+            [toX[r], toY[r]] = [dir > 0 ? tx * ts + c.w[r] / 2 + 2 : (tx + 1) * ts - c.w[r] / 2 - 2, ledge - c.h[r] / 2 - 0.5];
+            climb[r] = p.climbTicks;
+            [c.vx[r], c.vy[r]] = [0, 0];
+            ctx.emit(p.climbEvent, id);
+            continue;
+          }
+        }
+        const foot = feet + 4;
+        if (ground && !crouch[r] && !hazardAt(ctx.def, c.x[r] - c.w[r], foot) && !hazardAt(ctx.def, c.x[r] + c.w[r], foot)) {
           safeX[r] = c.x[r];
           safeY[r] = c.y[r];
         }
@@ -120,33 +204,43 @@ const heroAct = system(
   },
 );
 
-/** 칼날 판정(slash)을 주인공(slash.owner) 앞 reach px·위 rise px 에 붙인다 (주인공이 사라지면 칼날도). 이동 뒤에 둔다 */
-const swordFollow = system({ reach: num(), rise: num() }, "slash 를 주인공 앞 reach·위 rise 자리로 옮긴다 (주인공이 없으면 지운다). 이동 뒤에 둔다", (ctx, p) => {
-  for (const t of ctx.tables(C.slash)) {
-    const c = core(t);
-    const owner = numCol(t, F.slash.owner);
-    for (let r = 0; r < t.ids.length; r++) {
-      const o = owner ? ctx.get(owner[r]) : undefined;
-      if (!o) {
-        ctx.destroy(t.ids[r]);
-        continue;
+/** 칼날 판정(slash)을 주인공(slash.owner) 둘레에 붙인다: 앞 reach·위 rise, 위 베기(aim 1)는 머리 위 upRise, 숙여 베기(aim 2)는 낮게 lowRise, 아래 찍기(aim 3)는 발밑 downRise, 두 번째 타(combo)는 더 멀리 thrustReach. 이동 뒤에 둔다 */
+const swordFollow = system(
+  { reach: num(), rise: num(), upReach: num(), upRise: num(), lowRise: num(), downRise: num(), thrustReach: num() },
+  "slash 를 주인공의 베는 방향(앞·위·낮게·발밑·멀리 찌르기)에 맞춰 옮긴다 (주인공이 없으면 지운다). 이동 뒤에 둔다",
+  (ctx, p) => {
+    for (const t of ctx.tables(C.slash)) {
+      const c = core(t);
+      const owner = numCol(t, F.slash.owner);
+      for (let r = 0; r < t.ids.length; r++) {
+        const o = owner ? ctx.get(owner[r]) : undefined;
+        if (!o) {
+          ctx.destroy(t.ids[r]);
+          continue;
+        }
+        const h = o.components.hero ?? {};
+        const aim = Number(h.aim ?? 0), dir = face(o.facing);
+        const [dx, dy] = aim === 1 ? [p.upReach, -p.upRise] : aim === 3 ? [0, -p.downRise] : [Number(h.combo) ? p.thrustReach : p.reach, aim === 2 ? -p.lowRise : -p.rise];
+        c.x[r] = o.pos.x + dir * dx;
+        c.y[r] = o.pos.y + dy;
+        c.facing[r] = dir;
       }
-      c.x[r] = o.pos.x + face(o.facing) * p.reach;
-      c.y[r] = o.pos.y - p.rise;
-      c.facing[r] = face(o.facing);
     }
-  }
-});
+  },
+);
 
-/** 주인공 그림 상태 hero.pose: 쓰러짐·맞음 → hurt, 대시 → dash, 베기 → slash(땅)·airslash(공중), 아니면 motion.state */
-const pose = system({ tag: ref("component") }, "hero.pose 를 맞음(hurt)·대시(dash)·베기(slash·airslash)·움직임(motion.state) 순으로 정한다. motionState 뒤, animate 앞에 둔다", (ctx, p) => {
+/** 주인공 그림 상태 hero.pose: 맞음 → hurt, 턱 오르기 → climb, 대시 → dash, 베기 갈래 → upslash·crouchslash·crouchthrust·plunge·thrust·slash·airslash, 숙임 → crouch, 아니면 motion.state */
+const pose = system({ tag: ref("component") }, "hero.pose 를 맞음·턱 오르기·대시·베기 갈래·숙임·움직임(motion.state) 순으로 정한다. motionState 뒤, animate 앞에 둔다", (ctx, p) => {
+  const attacks = ["slash", "upslash", "crouchslash", "plunge"];
   for (const t of ctx.tables(p.tag)) {
     const c = core(t);
     const out = fieldCol(t, F.hero.pose), motion = fieldCol(t, F.motion.state);
-    const atk = numCol(t, F.hero.atk), stun = numCol(t, F.hero.stun), dashing = numCol(t, F.dash.ticks);
+    const [atk, stun, dashing, aim, combo, crouch, climb] = [F.hero.atk, F.hero.stun, F.dash.ticks, F.hero.aim, F.hero.combo, F.hero.crouch, F.hero.climb].map((f) => numCol(t, f));
     if (!out) continue;
     for (let r = 0; r < t.ids.length; r++) {
-      out[r] = stun?.[r] ? "hurt" : dashing?.[r] ? "dash" : atk?.[r] ? (c.onGround[r] ? "slash" : "airslash") : String(motion?.[r] || "idle");
+      const a = aim?.[r] ?? 0, second = !!combo?.[r];
+      const attack = a === 2 && second ? "crouchthrust" : a === 0 && second ? "thrust" : a === 0 && !c.onGround[r] ? "airslash" : attacks[a];
+      out[r] = stun?.[r] ? "hurt" : climb?.[r] ? "climb" : dashing?.[r] ? "dash" : atk?.[r] ? attack : crouch?.[r] ? "crouch" : String(motion?.[r] || "idle");
     }
   }
 });
@@ -334,14 +428,39 @@ const demonAI = system(
 );
 
 /**
+ * 베인 적의 넉백·경직: foe.stun 틱 동안 AI 가 정한 속도를 덮어써 foe.kdir 쪽으로 밀려나며 (knockSpeed 에서 줄어듦) 멈칫한다.
+ * 보스(ogre·demon)는 bossKnockSpeed 로 조금만. 적 AI(patrol·foes·ogreAI·demonAI·shoot) 뒤, 이동 앞에 둔다
+ */
+const foeKnock = system(
+  { knockSpeed: num(), bossKnockSpeed: num() },
+  "베인 적을 foe.stun 동안 foe.kdir 쪽으로 밀어내고 AI 속도를 덮어쓴다 (보스는 bossKnockSpeed). 적 AI 뒤, 이동 앞에 둔다",
+  (ctx, p) => {
+    for (const t of ctx.tables(C.foe)) {
+      const c = core(t);
+      const stun = numCol(t, F.foe.stun), kdir = numCol(t, F.foe.kdir), stunMax = numCol(t, F.foe.stunMax);
+      if (!stun || !kdir || !stunMax) continue;
+      const kind = t.ids.length ? ctx.get(t.ids[0])?.components : undefined; // 한 테이블은 같은 컴포넌트 묶음
+      const boss = !!(kind?.ogre || kind?.demon), flying = !!kind?.flyer;
+      for (let r = 0; r < t.ids.length; r++) {
+        if (stun[r] <= 0) continue;
+        const left = stun[r] / (stunMax[r] || 1);
+        c.vx[r] = kdir[r] * (boss ? p.bossKnockSpeed : p.knockSpeed) * left;
+        if (flying) c.vy[r] = 0; // 나는 적은 맞으면 위아래로 움직이지 않고 밀려난다
+        stun[r] -= 1;
+      }
+    }
+  },
+);
+
+/**
  * 게임 규칙: 칼날이 적을 베면(strike) 체력 -slash.dmg (한 번 휘두름에 한 번), 0 이면 poof·killEvent·가끔 heal 을 떨어뜨림 (오우거면 ogreDown, 악마면 dying).
- * 맞으면(hurt) 체력 -1·밀려남·대시 끊김, 용암(burn)은 체력 -1 후 마지막에 선 땅으로. 체력 0 이면 쓰러져(fallen) deathTicks 뒤 그 구역 입구에서 다시.
+ * 아래 찍기(hero.aim 3)로 베면 주인공이 bounce 로 튀어 오른다. 맞으면(hurt) 체력 -1·밀려남·대시 끊김, 용암(burn)은 체력 -1 후 마지막에 선 땅으로. 체력 0 이면 쓰러져(fallen) deathTicks 뒤 그 구역 입구에서 다시.
  * 유물(pickup)은 능력을 주고 relic 씬을 올린다, 문(travel)은 다음 구역으로, 악마가 무너지면(bossEvent) 기록을 남기고 ending 으로
  */
 const rules = system(
   {
     poof: ref("prefab"), spark: ref("prefab"), fallen: ref("prefab"), heal: ref("prefab"), healChance: num(), deathTicks: num(), bannerTicks: num(),
-    relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"),
+    relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"), veilHint: str(), stunTicks: num(), bossStunTicks: num(), bounce: num(),
   },
   "베기·피해·용암·쓰러짐과 다시 시작·유물·문·보스 처치와 기록을 처리한다",
   (ctx, p) => {
@@ -359,7 +478,23 @@ const rules = system(
       hp[l.row] -= Number(s.components.slash?.dmg ?? 1);
       ctx.setField(e.b, F.blink.ticks, 10);
       ctx.spawn(p.spark, { at: e.b });
-      if (hp[l.row] > 0) continue;
+      // 아래 찍기로 맞히면 주인공이 bounce 로 튀어 오르고 찍기가 끝난다 (다시 찍을 수 있다)
+      const ownerId = Number(s.components.slash?.owner ?? 0), ol = ctx.locate(ownerId);
+      const oAim = ol && numCol(ol.t, F.hero.aim), oAtk = ol && numCol(ol.t, F.hero.atk), oCd = ol && numCol(ol.t, F.hero.cd);
+      if (ol && oAim && oAtk && oCd && oAim[ol.row] === 3) {
+        [oAim[ol.row], oAtk[ol.row], oCd[ol.row]] = [0, 0, 0];
+        dropSlashes(ctx, ownerId);
+        core(ol.t).vy[ol.row] = -p.bounce;
+      }
+      if (hp[l.row] > 0) {
+        // 살아남으면 칼을 휘두른 쪽으로 밀려나며 멈칫 (쓰러지는 악마의 무너짐은 덮지 않는다)
+        const foe0 = ctx.get(e.b);
+        const stunT = foe0?.components.ogre || foe0?.components.demon ? p.bossStunTicks : p.stunTicks;
+        ctx.setField(e.b, F.foe.stun, stunT);
+        ctx.setField(e.b, F.foe.stunMax, stunT);
+        ctx.setField(e.b, F.foe.kdir, face(s.facing));
+        continue;
+      }
       const foe = ctx.get(e.b);
       if (foe?.components.demon) {
         ctx.setFsm(e.b, "dying");
@@ -387,6 +522,10 @@ const rules = system(
       ctx.setField(e.a, F.hero.stun, 14);
       ctx.setField(e.a, F.hero.knock, me && src ? sign(me.pos.x - src.pos.x) : 1);
       ctx.setField(e.a, F.hero.atk, 0);
+      ctx.setField(e.a, F.hero.queued, 0);
+      ctx.setField(e.a, F.hero.aim, 0);
+      ctx.setField(e.a, F.hero.combo, 0);
+      dropSlashes(ctx, e.a);
       ctx.setField(e.a, F.dash.ticks, 0);
       if (v[V.hp] <= 0) down(e.a);
     }
@@ -406,6 +545,20 @@ const rules = system(
       }
       v[V.hp] -= 1;
       if (v[V.hp] <= 0) down(h.id);
+    }
+    // 그림자 장막: 대시 중이 아니면 들어온 쪽으로 되밀고, 무엇이 필요한지 알려 준다
+    for (const e of ctx.events("veil")) {
+      const l = ctx.locate(e.a), veil = ctx.get(e.b);
+      const dashing = l ? numCol(l.t, F.dash.ticks)?.[l.row] : 0;
+      if (!l || !veil || dashing) continue;
+      const c = core(l.t);
+      const side = c.x[l.row] < veil.pos.x ? -1 : 1;
+      c.x[l.row] = veil.pos.x + side * ((veil.collider?.w ?? 0) / 2 + 9);
+      c.vx[l.row] = 0;
+      if (v[V.banner] !== p.veilHint) {
+        v[V.banner] = p.veilHint;
+        v[V.bannerT] = 0;
+      }
     }
     // 쓰러진 뒤 deathTicks 가 지나면 이 구역에 들어온 문에서 다시 (얻은 능력은 그대로)
     if (v[V.hp] <= 0 && !heroAt(ctx)) {
@@ -478,4 +631,53 @@ const crows = system({ scareDistance: num(), flySpeed: num() }, "까마귀: 주�
   }
 });
 
-export const systems: SystemRegistry = { arrive, heroAct, swordFollow, pose, foes, ogreAI, demonAI, rules, crows };
+/** 지도 칸 이름 "구역:칸x,칸y" (칸 하나 = 타일 cellW×cellH) */
+const cellKey = (scene: string, tx: number, ty: number, cellW: number, cellH: number) => `${scene}:${Math.floor(tx / cellW)},${Math.floor(ty / cellH)}`;
+
+/** 지도 기록: 주인공이 선 칸(타일 cellW×cellH 묶음)을 vars.mapSeen 에 "|구역:x,y|" 로 더하고, 지금 칸을 vars.mapHere 에 적는다 */
+const mapTrack = system({ cellW: num(), cellH: num() }, "주인공이 지나간 지도 칸과 지금 칸을 vars 에 적는다", (ctx, p) => {
+  const h = heroAt(ctx);
+  if (!h) return;
+  const ts = ctx.def.tilemap?.tileSize ?? 32;
+  const v = vars(ctx.game);
+  const key = cellKey(ctx.game.scene ?? "", h.x / ts, h.y / ts, p.cellW, p.cellH);
+  v[V.mapHere] = key;
+  if (!v[V.mapSeen].includes(`|${key}|`)) v[V.mapSeen] = `${v[V.mapSeen] || "|"}${key}|`;
+});
+
+/**
+ * 지도 화면 (메트로배니아식): 첫 틱에 지나간 칸(mapSeen)마다 room 을, 지금 칸에 here 를, 지나간 칸 안의 표시(marks: 문·아직 안 먹은 유물)를 놓는다.
+ * 구역 areas[구역] 은 지도 위 칸 자리 x·y. 칸 하나는 화면에서 cellPx×cellPy, 지도 왼쪽 위는 originX·originY.
+ * links 는 구역 사이 통로 칸: area 의 칸을 하나라도 지나갔으면 link 를 놓는다. marks 의 var 가 참이면(먹었으면) 그 표시는 빼고, var 가 없으면 늘 놓는다
+ */
+const mapDraw = system(
+  {
+    cellW: num(), cellH: num(), cellPx: num(), cellPy: num(), originX: num(), originY: num(),
+    areas: dict(obj({ x: num(), y: num() })),
+    links: arr(obj({ x: num(), y: num(), area: str() })),
+    marks: arr(obj({ area: str(), col: num(), row: num(), var: opt(ref("var")), prefab: ref("prefab") })),
+    room: ref("prefab"), here: ref("prefab"), link: ref("prefab"),
+  },
+  "지도 화면을 연 첫 틱에 지나간 칸·지금 칸·통로·문과 남은 유물 표시를 놓는다 (지도 씬에 둔다)",
+  (ctx, p) => {
+    if (ctx.game.sceneTick !== 0) return;
+    const v = vars(ctx.game);
+    const seen = String(v[V.mapSeen]);
+    const at = (area: string, cx: number, cy: number) => ({ x: p.originX + (p.areas[area].x + cx) * p.cellPx, y: p.originY + (p.areas[area].y + cy) * p.cellPy });
+    for (const key of seen.split("|")) {
+      const [area, xy] = key.split(":");
+      if (!xy || !p.areas[area]) continue;
+      const [cx, cy] = xy.split(",").map(Number);
+      const c = at(area, cx + 0.5, cy + 0.5);
+      ctx.spawn(p.room, { pos: c });
+      if (key === v[V.mapHere]) ctx.spawn(p.here, { pos: c });
+    }
+    for (const l of p.links) if (seen.includes(`|${l.area}:`)) ctx.spawn(p.link, { pos: { x: p.originX + (l.x + 0.5) * p.cellPx, y: p.originY + (l.y + 0.5) * p.cellPy } });
+    for (const m of p.marks) {
+      if (!p.areas[m.area] || (m.var && ctx.game.vars[m.var]) || !seen.includes(`|${cellKey(m.area, m.col, m.row, p.cellW, p.cellH)}|`)) continue;
+      ctx.spawn(m.prefab, { pos: at(m.area, (m.col + 0.5) / p.cellW, (m.row + 0.5) / p.cellH) });
+    }
+  },
+);
+
+export const systems: SystemRegistry = { arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, ogreAI, demonAI, foeKnock, rules, crows };

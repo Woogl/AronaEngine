@@ -13,5 +13,5 @@
     {"text":"{@wonSub}","x":480,"y":246,"align":"center","size":24,"color":"#fff4dc"}
   ],
   "result": "won",
-  "bgm": "title"
+  "bgm": "win"
 }

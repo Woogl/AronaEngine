@@ -1,6 +1,6 @@
 // Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간), 메뉴(시작·스테이지 선택·다시 도전)와 진행 저장, 6스테이지의 저절로 달리기(autoRun), 보스 그림자 소녀(king). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
-import { arr, emits, num, opt, ref, str, system } from "../../engine/sim/params.ts";
+import { arr, emits, num, opt, pair, ref, str, system } from "../../engine/sim/params.ts";
 import { DEFAULT_COLLIDER, resolvePrefab } from "../../engine/sim/prefabs.ts";
 import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
@@ -39,8 +39,8 @@ const autoRun = system(
 
 /** 코인·밟기·죽음 (overlap·stomp·jump 가 낸 이벤트) */
 const rules = system(
-  { corpse: ref("prefab"), ghost: ref("prefab"), coinValue: num(), deathLives: num() },
-  "pickup: 코인 삭제·coins+coinValue / stomp: 적 자리에 corpse·적 삭제 / hurt·spiked·fell: 플레이어 자리에 ghost·플레이어 삭제·lives-deathLives (한 틱에 여러 번 죽어도 한 번)",
+  { ghost: ref("prefab"), coinValue: num(), deathLives: num(), fleeSpeed: num() },
+  "pickup: 코인 삭제·coins+coinValue / stomp(a=플레이어, b=적): 적 자리에 그 적의 enemy.corpse 프리팹(빈 글이면 없음)을 a 반대쪽으로 fleeSpeed 로 달아나게 놓고 적 삭제 / hurt·spiked·fell: 플레이어 자리에 ghost·플레이어 삭제·lives-deathLives (한 틱에 여러 번 죽어도 한 번)",
   (ctx, p) => {
     const v = vars(ctx.game);
     for (const { b } of ctx.events(E.pickup)) {
@@ -48,9 +48,15 @@ const rules = system(
       v[V.coins] += p.coinValue;
     }
     // 지우기 전에 그 자리에 만든다 (지운 엔티티는 바로 get 에서 사라진다). 이미 지운 엔티티의 두 번째 이벤트는 무시
-    for (const { b } of ctx.events(E.stomp)) {
-      if (!ctx.alive(b)) continue;
-      ctx.spawn(p.corpse, { at: b });
+    for (const { a, b } of ctx.events(E.stomp)) {
+      const at = ctx.locate(b);
+      if (!at) continue;
+      const corpse = String(fieldCol(at.t, F.enemy.corpse)?.[at.row] ?? "");
+      if (corpse !== "") {
+        const from = ctx.locate(a);
+        const dir = from && core(from.t).x[from.row] > core(at.t).x[at.row] ? -1 : 1; // 밟은 쪽 반대로
+        ctx.spawn(corpse, { at: b, vel: { x: dir * p.fleeSpeed, y: 0 }, facing: dir });
+      }
       ctx.destroy(b);
     }
     for (const death of [E.hurt, E.spiked, E.fell])
@@ -157,6 +163,17 @@ const stageButtons = system(
   },
 );
 
+/** 보스 등장: 씬 첫 ticks[0] 틱 동안 카메라가 on 컴포넌트 엔티티(보스)를 비추고 돌아온다. ticks[1] 틱까지는 slow 빠르기로 천천히, 그 뒤 fast */
+const bossIntro = system(
+  { on: ref("component"), ticks: pair(num()), slow: num(), fast: num() },
+  "씬 첫 ticks[0] 틱 동안 camFocus = on (카메라가 그 엔티티로), 그 뒤 빈 글 (follow 로). camSpeed 는 ticks[1] 틱까지 slow, 그 뒤 fast",
+  (ctx, p) => {
+    const v = vars(ctx.game), t = ctx.game.sceneTick;
+    v[V.camFocus] = t < p.ticks[0] ? p.on : "";
+    v[V.camSpeed] = t < p.ticks[1] ? p.slow : p.fast;
+  },
+);
+
 /** 보스 그림자 소녀: 걸어 다니다 뛰어올라 내려찍고(충격파), 머리를 밟히면 잠깐 기절한다. 단계(fsm.state)는 phases 모듈이 남은 체력으로 정한다 */
 const king = system(
   {
@@ -213,7 +230,7 @@ const king = system(
           c.vx[r] = 0;
           show(p.dazed);
           if (!grounded) continue;
-          ctx.spawn(p.corpse, { at: id, pos: { y: feet - halfHeight(p.corpse) } });
+          ctx.spawn(p.corpse, { at: id, pos: { y: feet - halfHeight(p.corpse) }, facing: 1 }); // 울며 오른쪽으로 달아난다 (corpse vel.x 와 같은 쪽)
           ctx.spawn(p.flag, { at: id, pos: { y: feet - halfHeight(p.flag) }, facing: 1 });
           ctx.emit(p.downEvent, id);
           ctx.destroy(id);
@@ -261,4 +278,4 @@ const king = system(
   },
 );
 
-export const systems: SystemRegistry = { shuttle, autoRun, rules, checkpoint, stage, menu, stageButtons, king };
+export const systems: SystemRegistry = { shuttle, autoRun, rules, checkpoint, stage, menu, stageButtons, king, bossIntro };

@@ -1,6 +1,7 @@
 // game.json 의 JSON Schema. 에디터 자동완성/검증용 (`npm run schema` 로 schema/game.schema.json 생성).
 // types.ts 의 GameDef 를 바꾸면 여기도 같이 바꾼다. schema.test.ts 가 샘플 게임으로 어긋남을 잡는다.
 import { SCHEMA_VERSION } from "./migrate.ts";
+import { GAME_TAGS, MAX_GAME_TAGS, MIN_GAME_TAGS } from "./game-tags.ts";
 import { systemDoc } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { EASES } from "./tween.ts";
@@ -30,7 +31,23 @@ const orbit = {
   [TOPIC]: "3d",
 };
 const iso = { ...obj({ cell: num, tileW: num, tileH: num }, ["cell", "tileW", "tileH"]), description: "아이소메트릭 투영 (docs/rules/game-2d.md)" };
-const camera = obj({ follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름" }, lookahead: { ...num, description: "바라보는 쪽으로 앞을 보여줄 px" }, zoom: { ...str, description: "배율을 담은 vars 이름 (2 = 두 배로 크게, 바뀌면 부드럽게 따라감)" }, orbit, iso }, ["follow"]);
+const camera = obj(
+  {
+    follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름 (2D 는 가진 엔티티 모두를 감싼 가운데)" },
+    focus: { ...str, description: "문자열 vars 이름: 값이 컴포넌트 이름이면 follow 대신 그 엔티티를 따라간다 (빈 글이면 follow)" },
+    lookahead: { ...num, description: "바라보는 쪽으로 앞을 보여줄 px" },
+    lookdown: { ...num, description: "아래로 움직이는 동안 아래를 더 보여줄 px" },
+    offset: { ...obj({ x: num, y: num }, ["x", "y"]), description: "따라갈 점을 옮기는 월드 px" },
+    deadzone: { ...obj({ width: num, height: num }, ["width", "height"]), description: "화면 가운데 이 크기(화면 px) 안에서는 카메라가 서 있다" },
+    speed: { ...numOrVar, description: "따라가는 빠르기 (초당, 기본 10). 숫자나 숫자 vars 이름" },
+    fit: { ...obj({ margin: num, minZoom: num }, ["margin", "minZoom"]), description: "따라가는 엔티티 모두가 화면 안쪽 margin px 안에 들도록 줌을 줄인다 (minZoom 까지)" },
+    rooms: { ...arr(obj({ x: num, y: num, width: num, height: num }, ["x", "y", "width", "height"])), description: "카메라가 머물 방(월드 px 사각형): 따라가는 엔티티(여럿이면 가운데)가 든 방 안에만 (없으면 월드, 겹친 곳에서는 지금 방)" },
+    zoom: { ...str, description: "배율을 담은 vars 이름 (2 = 두 배로 크게, 바뀌면 부드럽게 따라감)" },
+    orbit,
+    iso,
+  },
+  ["follow"],
+);
 const light = {
   ...obj({ from: { ...arr(num), description: "빛이 오는 쪽 [x,y,z]" }, ambient: { ...num, description: "빛을 등진 면의 밝기 0..1" }, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]) }),
   description: "3D 빛과 안개 (camera.orbit 씬)",
@@ -48,6 +65,20 @@ const terrain = {
     ["cell", "heights", "color"],
   ),
   description: "3D 지형 (높이맵, world 와 같은 크기)",
+  [TOPIC]: "3d",
+};
+const nav = {
+  ...obj(
+    {
+      cell: { ...num, description: "격자 한 칸 px (걷는 몸 너비쯤)" },
+      radius: { ...num, description: "걷는 몸의 반지름: 벽·낭떠러지·상자에서 이만큼 떨어져 걷는다" },
+      blocks: { ...arr(str), description: "처음 배치에서 이 컴포넌트를 가진 엔티티의 collider 자리를 막는다" },
+      climb: { ...num, description: "걸어 오르는 기울기 한도 (기본 1, move3d climb 과 같게)" },
+      step: { ...num, description: "height.tall 이 이 값 이하인 blocks 는 막지 않는다 (move3d step 과 같게)" },
+    },
+    ["cell"],
+  ),
+  description: "길 찾기 ctx.path 가 걸을 수 있는 곳 (지형의 땅 없는 칸·가파른 곳과 blocks 를 뺀다)",
   [TOPIC]: "3d",
 };
 const backdrop = obj({
@@ -168,9 +199,11 @@ export function gameSchema(registry: SystemRegistry): S {
       {
         $schema: str,
         schemaVersion: { ...num, description: `game.json 형식 버전 (지금 ${SCHEMA_VERSION}). 옛 버전은 조립이 읽을 때 올리고 npm run migrate 가 파일을 고쳐 쓴다` },
-        id: { ...str, description: "게임 id (= games/<id> 폴더 이름)" },
+        id: { ...str, description: "게임 id (= games/<id>·community/<id> 폴더 이름)" },
         title: str,
         description: { ...str, description: "게임 목록에 보이는 한두 문장 소개" },
+        author: { ...str, description: "만든 사람 (게임 목록 카드에 보인다). 커뮤니티 게임(community/<id>)은 필수, 샘플 게임은 쓰지 않는다" },
+        tags: { type: "array", items: { enum: [...GAME_TAGS] }, minItems: MIN_GAME_TAGS, maxItems: MAX_GAME_TAGS, uniqueItems: true, description: `게임 목록 카드의 플레이어용 태그 ${MIN_GAME_TAGS}~${MAX_GAME_TAGS}개 (스팀 태그처럼 장르·시점·그림체·분위기·길이·인원). 공용 어휘(engine/sim/game-tags.ts)에서만 고르고, 엔진 기능 이름은 쓰지 않는다` },
         thumbnail: {
           ...obj({
             image: { enum: ["thumbnail.png"], description: "games/<id>/thumbnail.png 를 직접 쓴다 (캡처 필드와 함께 못 씀)" },
@@ -186,6 +219,7 @@ export function gameSchema(registry: SystemRegistry): S {
         camera,
         light,
         terrain,
+        nav,
         actions: map(
           obj(
             {
@@ -313,7 +347,7 @@ export function gameSchema(registry: SystemRegistry): S {
         particles: map(
           obj(
             {
-              count: num,
+              count: { ...num, description: "한 번에 터지는 수 (fx 로 터뜨릴 때 필수, emitter 컴포넌트는 안 본다)" },
               speed: arr(num),
               lifespan: { ...num, description: "초" },
               size: num,
@@ -323,7 +357,7 @@ export function gameSchema(registry: SystemRegistry): S {
               spread: { ...num, description: "퍼짐 각도(도), 기본 360" },
               blend: { enum: ["normal", "add", "multiply", "screen"], description: "섞는 방식, 기본 normal. add 면 겹칠수록 밝게 (불꽃·빛)" },
             },
-            ["count", "speed", "lifespan", "colors"],
+            ["speed", "lifespan", "colors"],
           ),
         ),
         fx: { ...map(str), description: "이벤트 타입 → 파티클 이름" },
@@ -359,6 +393,7 @@ export function gameSchema(registry: SystemRegistry): S {
             camera,
             light,
             terrain,
+            nav,
             tilemap,
             initial,
             systems,

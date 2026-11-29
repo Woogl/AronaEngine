@@ -4,6 +4,7 @@
   "id": "inkbound",
   "title": "잉크바운드",
   "description": "잉크로 그린 카드로 덱을 키우며 갈림길 지도를 지나 탑의 주인을 쓰러뜨리는 덱빌딩 로그라이트.",
+  "tags": ["카드 게임","덱빌딩","전략","손그림","판타지"],
   "tickRate": 60,
   "world": {"width":960,"height":540,"background":"#e9d9b2"},
   "pointer": true,
@@ -1300,38 +1301,7 @@
     "choose": "click",
     "browse": "tick"
   },
-  "music": {
-    "calm": {
-      "bpm": 72,
-      "voices": [
-        {
-          "wave": "triangle",
-          "volume": 0.07,
-          "notes": "A3 _ _ _ E3 _ _ _ F3 _ _ _ C3 _ _ _ D3 _ _ _ A2 _ _ _ E3 _ _ _ E3 _ _ _"
-        },
-        {
-          "wave": "sine",
-          "volume": 0.05,
-          "notes": "C5 - E5 - A5 - G5 E5 F5 - A4 - C5 - D5 - D5 - F5 - A5 - G5 F5 E5 - _ - B4 - G#4 -"
-        }
-      ]
-    },
-    "fight": {
-      "bpm": 112,
-      "voices": [
-        {
-          "wave": "triangle",
-          "volume": 0.08,
-          "notes": "D3 D3 - D3 F3 - D3 - C3 C3 - C3 E3 - C3 - A#2 A#2 - A#2 D3 - A#2 - A2 A2 - C#3 E3 - A2 -"
-        },
-        {
-          "wave": "square",
-          "volume": 0.025,
-          "notes": "D5 - F5 A5 - G5 F5 - E5 - G5 C6 - A5 G5 - F5 - A#5 D6 - C6 A#5 - A5 - C#6 E6 - D6 C#6 -"
-        }
-      ]
-    }
-  },
+  "music": {"calm":{"file":"calm","volume":0.5},"fight":{"file":"fight","volume":0.5}},
   "hud": [],
   "touch": {"move":"none","buttons":[]}
 }

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createFx, transitionCmds } from "./fx.ts";
+import { createState } from "../sim/world.ts";
 import type { Frame } from "../sim/draw.ts";
 import { validateDef } from "../sim/validate.ts";
 import type { GameDef, GameEvent } from "../sim/types.ts";
@@ -92,4 +93,55 @@ test("화면 흔들림: 오프셋은 update 때만 새로 뽑고(멈춘 화면�
   fx.clear();
   assert.deepEqual(fx.shakeOffset(), { x: 0, y: 0 });
   assert.deepEqual(run(), first);
+});
+
+test("emitter: 엔티티 자리의 상자 안에서 1초에 rate 개씩 계속 낸다 (rate 0 은 쉼, 없는 엔티티는 잊는다)", () => {
+  const d: GameDef = {
+    ...def(),
+    particles: { smoke: { speed: [0, 0], lifespan: 10, colors: ["#fff"], size: 2 } },
+    prefabs: {
+      vent: { components: { emitter: { particles: "smoke", rate: 4, x: 10, y: -20, w: 8, h: 0 } } },
+      idle: { components: { emitter: { particles: "smoke", rate: 0 } } },
+    },
+    initial: [{ prefab: "vent", pos: { x: 100, y: 50 } }, { prefab: "idle", pos: { x: 0, y: 0 } }],
+  };
+  const state = createState(d, 1);
+  const fx = createFx(d);
+  fx.emit(state.ecs, 0.2); // 0.8 개: 아직
+  assert.equal(fx.count, 0);
+  fx.emit(state.ecs, 0.2); // 1.6 개: 하나
+  assert.equal(fx.count, 1);
+  fx.emit(state.ecs, 1); // 5.6 개: 다섯
+  assert.equal(fx.count, 5);
+  for (const c of fx.cmds()) {
+    assert.ok(c.k === "rect" && c.x >= 105 && c.x <= 113 && c.y === 29, JSON.stringify(c)); // (100+10±4, 50-20) 에서 크기 2 의 반을 뺀 왼쪽 위
+  }
+  const bad = (edit: (e: GameDef) => void) => {
+    const e = structuredClone(d);
+    edit(e);
+    return validateDef(e, {}).join("\n");
+  };
+  assert.deepEqual(validateDef(d, {}), []);
+  assert.match(bad((e) => (e.prefabs.vent.components!.emitter.particles = "fog")), /emitter\.particles: particles 에 없는 이름 "fog"/);
+  assert.match(bad((e) => (e.prefabs.vent.components!.emitter.rate = -1)), /emitter\.rate: 0 이상 필요/);
+  assert.match(bad((e) => (e.fx = { hit: "smoke" })), /fx\.hit: 파티클 "smoke" 에 count 필요/);
+  fx.clearWorld();
+  fx.emit(state.ecs, 0.2); // 지우면 모아 둔 것도 처음부터
+  assert.equal(fx.count, 0);
+  // 상한: 아무리 많이 내도 떠 있는 것은 4000 개까지, 오래된 것부터 지워 뒤 엔티티도 계속 낸다
+  const many = structuredClone(d);
+  many.prefabs.vent.components!.emitter.rate = 100000;
+  many.prefabs.idle.components!.emitter = { particles: "smoke", rate: 10, x: 500 };
+  const crowd = createState(many, 1);
+  const fx2 = createFx(many);
+  for (let i = 0; i < 3; i++) {
+    fx2.emit(crowd.ecs, 1);
+    fx2.update(1);
+  }
+  assert.equal(fx2.count, 4000);
+  assert.ok(fx2.cmds().some((c) => c.k === "rect" && c.x === 499), "뒤 엔티티의 파티클도 남아 있다");
+  // 사라진 엔티티는 더 내지 않는다
+  const none = createFx(d);
+  none.emit({ ...state.ecs, tables: [] }, 5);
+  assert.equal(none.count, 0);
 });

@@ -3,10 +3,12 @@
 //   --replay: 브라우저가 기록한 리플레이 파일(PlayLog: 콘솔의 __engine.exportReplay())의 판마다 다시 돌려
 //             끝 상태(status·ticks·vars)와 재현 여부를 낸다. reproduced: 기록한 해시와 같다, sameBuild: 기록한 빌드가 지금 코드와 같다 (다르면 그 커밋을 받아 돌린다)
 //   --dump: 첫 시드의 마지막 상태를 엔티티별 JSON 으로 출력 (AI 디버깅용. 리플레이와 함께 쓰면 마지막 판의 끝 상태)
+//   --profile: 첫 시드를 돌리며 시스템마다 걸린 시간을 재서 틱당 ms 표로 낸다 (느린 곳 찾기. --json 이면 profile 필드. 봇 실행에서만: --replay 와 같이 못 쓴다)
 //   --json: 결과를 JSON 문서 하나로만 출력 (도구·에이전트가 읽기용). 성공 { ok: true, game, bot, runs, summary }·리플레이 { ok: true, game, rounds },
 //           실패 { ok: false, error: { code, messages } } + 종료 코드 1. code: usage(인자)·game(없는 게임)·assemble(조립)·definition(정의 검증)·bot(없는 봇)·replay(리플레이 파일)
 //           npm 은 자기 머리말을 stdout 에 찍으므로 JSON 만 받으려면 npm run -s sim -- <game> --json
 import { readFileSync } from "node:fs";
+import { performance } from "node:perf_hooks";
 import { parseArgs } from "node:util";
 import { dumpState } from "../engine/sim/ecs.ts";
 import { assembleAll } from "./assemble.ts";
@@ -16,6 +18,8 @@ import { validateDef } from "../engine/sim/validate.ts";
 import { asPlayLog, replayRound } from "../engine/sim/playlog.ts";
 import { hashState } from "../engine/sim/world.ts";
 import { buildId, sameBuild } from "./build-id.ts";
+import { gameFolder } from "../engine/test/game-dirs.ts";
+import { profiled } from "./profile.ts";
 import type { Policy } from "../engine/sim/headless.ts";
 import type { GameDef, SystemRegistry } from "../engine/sim/types.ts";
 
@@ -28,6 +32,7 @@ const { positionals, values } = parseArgs({
     replay: { type: "string" },
     trace: { type: "boolean", default: false },
     dump: { type: "boolean", default: false },
+    profile: { type: "boolean", default: false },
     json: { type: "boolean", default: false },
   },
 });
@@ -44,16 +49,19 @@ if (!name) fail("usage", "사용법", ["npm run sim -- <game>"]);
 const asmErrs = assembleAll();
 if (asmErrs.length) fail("assemble", "게임 정의 조립 오류", asmErrs);
 let game: { def: GameDef; systems: SystemRegistry; bots: Record<string, Policy> };
+const folder = gameFolder(name);
+if (!folder) fail("game", "게임 오류", [`게임 "${name}" 가 games/·community/ 에 없다`]);
 try {
-  game = await import(`../games/${name}/index.ts`);
+  game = await import(`../${folder.dir}/index.ts`);
 } catch (e) {
-  fail("game", "게임 오류", [`games/${name}/index.ts 를 읽지 못했다: ${String(e)}`]);
+  fail("game", "게임 오류", [`${folder.dir}/index.ts 를 읽지 못했다: ${String(e)}`]);
 }
 const errs = [...validateDef(game.def, game.systems), ...thumbnailErrors(game.def, game.bots)];
 if (errs.length) fail("definition", "정의 오류", errs);
 const maxTicks = Number(values.ticks);
 
 if (values.replay) {
+  if (values.profile) fail("usage", "인자 오류", ["--profile 은 봇 실행에서만 쓴다 (--replay 와 같이 못 쓴다)"]);
   let raw: unknown;
   try {
     raw = JSON.parse(readFileSync(values.replay, "utf8"));
@@ -86,8 +94,13 @@ if (!policy) fail("bot", "봇 오류", [`없는 봇 "${botName}" (가능: ${Obje
 const [lo, hi = lo] = values.seeds!.split("-").map(Number);
 const runs = [];
 let dump: ReturnType<typeof dumpState> | undefined;
+let profile: ReturnType<ReturnType<typeof profiled>["rows"]> | undefined;
 for (let seed = lo; seed <= hi; seed++) {
-  const r = runHeadless(game.def, game.systems, { seed, maxTicks, policy });
+  // --profile: 첫 시드만 시간을 재는 시스템으로 돌린다 (결과·해시는 같다)
+  const prof = values.profile && seed === lo ? profiled(game.def, game.systems) : undefined;
+  const t0 = performance.now();
+  const r = runHeadless(game.def, prof?.systems ?? game.systems, { seed, maxTicks, policy });
+  if (prof) profile = prof.rows(r.ticks, performance.now() - t0, r.final);
   runs.push({ seed, status: r.status, ticks: r.ticks, seconds: +(r.ticks / game.def.tickRate).toFixed(1), vars: r.vars, hash: r.hash, ...(values.trace ? { events: r.events } : {}) });
   if (values.trace && !values.json) for (const e of r.events) console.log(`  [seed ${seed} t${e.tick}] ${e.type} a=${e.a} b=${e.b}`);
   if (values.dump && seed === lo) {
@@ -97,8 +110,12 @@ for (let seed = lo; seed <= hi; seed++) {
 }
 const wins = runs.filter((r) => r.status === "won").length;
 const summary = { runs: runs.length, wins, avgSeconds: +(runs.reduce((s, r) => s + r.seconds, 0) / runs.length).toFixed(1) };
-if (values.json) console.log(JSON.stringify({ ok: true, game: name, bot: botName, runs, summary, ...(dump ? { dump } : {}) }, null, 2));
+if (values.json) console.log(JSON.stringify({ ok: true, game: name, bot: botName, runs, summary, ...(dump ? { dump } : {}), ...(profile ? { profile } : {}) }, null, 2));
 else {
+  if (profile) {
+    console.log(`프로파일 (시드 ${lo}): 한 틱 ${profile.msPerTick.toFixed(3)} ms, 끝날 때 엔티티 ${profile.entities}개. ms 는 틱당 평균, share 는 한 틱 시간에서의 몫 %, calls 는 불린 횟수`);
+    console.table(profile.rows);
+  }
   console.table(runs.map(({ seed, status, seconds, vars, hash }) => ({ seed, status, seconds, ...vars, hash })));
   console.log(`봇=${botName} 승률 ${wins}/${runs.length}, 평균 생존 ${summary.avgSeconds.toFixed(1)}초`);
 }

@@ -280,7 +280,8 @@ test("그림: 주인공은 Aseprite 에서 가져온 애니메이션, 사막 먼
   assert.deepEqual(def.sprites?.hero_0, { image: "hero", frame: [0, 0, 32, 32] });
   assert.deepEqual(def.sprites?.mesa, { image: "mesa", frame: [0, 0, 256, 96] });
   assert.deepEqual(def.sprites?.foe_c2, { image: "foes", frame: [32, 64, 32, 32] });
-  assert.deepEqual(def.sprites?.king_flat, { image: "boss", frame: [0, 64, 64, 12] });
+  assert.deepEqual(def.sprites?.foe_c4, { image: "foes", frame: [96, 64, 32, 32] });
+  assert.deepEqual(def.sprites?.king_cry2, { image: "boss", frame: [64, 64, 64, 64] });
   assert.deepEqual(Object.keys(def.images ?? {}).sort(), ["boss", "dunes", "foes", "hero", "mesa"]);
   assert.equal(def.scenes?.level6.transition?.kind, "wipe");
 });

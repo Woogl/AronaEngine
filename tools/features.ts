@@ -1,4 +1,4 @@
-// 게임이 쓰는 엔진 기능 목록: game.json(조립된 정의)·게임 폴더 파일에서 뽑는다. 게임 목록 카드에 칩으로 보여 준다 (tools/gallery.ts).
+// 게임이 쓰는 엔진 기능 목록: game.json(조립된 정의)·게임 폴더 파일에서 뽑는다. 개발자·AI 가 읽는 llms.txt 의 게임 목록에 싣는다 (tools/gallery.ts. 게임 목록 카드에는 플레이어용 game.json tags 가 보인다).
 // 손으로 적는 목록이 아니라 정의에서 뽑으므로 게임을 고치면 저절로 맞는다. 모든 게임이 쓰는 기능(글꼴·소리)은 빼고 눈에 띄는 것만.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { GameDef, PostDef, SceneDef, SystemRef, TransitionDef } from "../engine/sim/types.ts";
@@ -11,14 +11,15 @@ const POST: Record<keyof PostDef, string> = { bloom: "블룸", vignette: "비네
 export interface GameFiles {
   tiledMaps: boolean; // maps/*.json (Tiled 맵)
   aseprite: boolean; // images/*.json (Aseprite 내보내기)
-  pushInCode: boolean; // 게임 코드(games/<id>/*.ts)에 ctx.push( 가 있다 (글자로 찾는 추정: 모듈 안에서 부르는 push 는 못 본다)
+  pushInCode: boolean; // 게임 코드(게임 폴더의 *.ts)에 ctx.push( 가 있다 (글자로 찾는 추정: 모듈 안에서 부르는 push 는 못 본다)
 }
 
-export function gameFiles(id: string): GameFiles {
-  const json = (dir: string) => existsSync(`games/${id}/${dir}`) && readdirSync(`games/${id}/${dir}`).some((f) => f.endsWith(".json"));
-  const code = readdirSync(`games/${id}`)
+/** dir: 게임 폴더 (games/<id> 또는 community/<id>) */
+export function gameFiles(dir: string): GameFiles {
+  const json = (sub: string) => existsSync(`${dir}/${sub}`) && readdirSync(`${dir}/${sub}`).some((f) => f.endsWith(".json"));
+  const code = readdirSync(dir)
     .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
-    .map((f) => readFileSync(`games/${id}/${f}`, "utf8"))
+    .map((f) => readFileSync(`${dir}/${f}`, "utf8"))
     .join("\n");
   return { tiledMaps: json(MAPS_DIR), aseprite: json(IMAGES_DIR), pushInCode: /\bctx\.push\(/.test(code) };
 }
@@ -46,7 +47,7 @@ export function engineFeatures(def: GameDef, files: GameFiles): string[] {
   add(cameras.length > 0, "스크롤 카메라");
   add(cameras.some((c) => c.zoom), "카메라 줌");
   add(!!def.shake && Object.keys(def.shake).length > 0, "화면 흔들림");
-  add(!!def.particles && !!def.fx && Object.keys(def.fx).length > 0, "파티클");
+  add(!!def.particles && ((!!def.fx && Object.keys(def.fx).length > 0) || Object.values(def.prefabs).some((p) => p.components?.emitter)), "파티클");
   const post = Object.entries(POST)
     .filter(([k]) => def.post?.[k as keyof PostDef] !== undefined)
     .map(([, n]) => n);

@@ -147,6 +147,23 @@ test("upSkipIf: 그 필드가 0 보다 크면 upAction 을 눌러도 위로 겨�
   assert.equal(b.vel.x, -100);
 });
 
+test("downAction: 아래만 누르면 바로 아래, diagonalDown 이면 옆과 함께 바라보는 쪽 아래 45°, downSkipIf 필드 > 0 이면 못 겨눔", () => {
+  const def = world([{ use: "shoot", with: { ...base, everyTicks: 4, action: "fire", aim: "facing", downAction: "down", diagonalDown: true } }]);
+  def.actions = { ...def.actions, down: { keys: [] }, left: { keys: [] }, right: { keys: [] } };
+  assert.deepEqual(validateDef(def, systems), []);
+  const [d] = bullets(run(def, [["fire", "down"]]));
+  assert.equal(d.vel.x, 0);
+  assert.equal(d.vel.y, 100);
+  const [g] = bullets(run(def, [["fire", "down", "left"]]));
+  assert.ok(Math.abs(g.vel.x + 100 * Math.SQRT1_2) < 1e-9 && Math.abs(g.vel.y - 100 * Math.SQRT1_2) < 1e-9, `대각선 ${g.vel.x},${g.vel.y}`);
+  const skip = world([{ use: "shoot", with: { ...base, everyTicks: 4, action: "fire", aim: "facing", downAction: "down", downSkipIf: "power.ticks" } }]);
+  skip.actions = { ...skip.actions, down: { keys: [] } };
+  skip.prefabs.gun.components = { gun: {}, power: { ticks: 5 } };
+  const [b] = bullets(run(skip, [["fire", "down"]]));
+  assert.equal(b.vel.y, 0);
+  assert.equal(b.vel.x, -100);
+});
+
 test("총 자리: pivot 만큼 옮긴 자리(x 는 바라보는 쪽으로 뒤집힘)에서 muzzle 만큼 앞", () => {
   const at = (aim: string) =>
     bullets(run(world([{ use: "shoot", with: { ...base, everyTicks: 10, aim, muzzle: 6, pivot: [4, -10] } }]), idle(1))).map((b) => [b.pos.x, b.pos.y]);

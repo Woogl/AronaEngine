@@ -8,7 +8,7 @@ import { assembleAll, assembleGame, componentsSource, systemsSource, usedModules
 import { emits, system } from "../engine/sim/params.ts";
 
 test("저장소 게임의 game.gen.json 이 항목 파일과 일치한다 (아니면 npm run assemble)", () => {
-  assert.deepEqual(assembleAll("games", true), []);
+  assert.deepEqual(assembleAll(".", true), []);
 });
 
 function fixture(files: Record<string, string>): string {

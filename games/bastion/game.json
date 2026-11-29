@@ -4,6 +4,7 @@
   "id": "bastion",
   "title": "바스티온 라인",
   "description": "길을 따라 오는 보병·전차와 하늘로 오는 비행기를 세 가지 포탑으로 막아 내는 타워 디펜스.",
+  "tags": ["전략","타워 디펜스","탑다운","카툰"],
   "tickRate": 60,
   "world": {"width":1024,"height":576,"background":"#2ecc71"},
   "pointer": true,
@@ -104,39 +105,7 @@
     "hit": "hit",
     "skip": "skip"
   },
-  "music": {
-    "calm": {
-      "bpm": 84,
-      "voices": [
-        {"wave":"sine","volume":0.1,"notes":"D3 _ _ _ A2 _ _ _ B2 _ _ _ G2 _ _ _"},
-        {
-          "wave": "triangle",
-          "volume": 0.07,
-          "notes": "F#4 - A4 - D5 - A4 - E4 - A4 - C#5 - A4 - D4 - F#4 - B4 - F#4 - D4 - G4 - B4 - G4 -"
-        }
-      ]
-    },
-    "march": {
-      "bpm": 112,
-      "voices": [
-        {
-          "wave": "triangle",
-          "volume": 0.12,
-          "notes": "A2 - A2 E3 A2 - A2 E3 F2 - F2 C3 F2 - F2 C3 G2 - G2 D3 G2 - G2 D3 E2 - E2 B2 E2 - E3 B2"
-        },
-        {
-          "wave": "square",
-          "volume": 0.035,
-          "notes": "A4 _ C5 E5 _ D5 C5 _ A4 _ C5 F5 _ E5 C5 _ B4 _ D5 G5 _ F5 D5 _ B4 _ E5 G#5 _ E5 B4 _"
-        },
-        {
-          "wave": "sine",
-          "volume": 0.06,
-          "notes": "E4 _ _ _ E4 _ _ _ F4 _ _ _ F4 _ _ _ D4 _ _ _ D4 _ _ _ E4 _ _ _ G#4 _ _ _"
-        }
-      ]
-    }
-  },
+  "music": {"calm":{"file":"calm","volume":0.5},"march":{"file":"march","volume":0.5}},
   "bgm": "calm",
   "ui": {"panel":{"sprite":"card"}},
   "hud": [],

@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"foe":{"hp":24,"maxHp":24,"dmg":24,"xp":14,"speed":74,"reach":36,"gold":5},"bloater":{}},
+  "components": {"foe":{"hp":24,"maxHp":24,"dmg":24,"xp":14,"speed":74,"reach":36,"gold":5},"bloater":{},"flash":{}},
   "collider": {"w":24,"h":14},
   "sprite": "bloater_walk",
   "z": 4

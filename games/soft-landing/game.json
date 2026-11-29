@@ -1,0 +1,132 @@
+{
+  "$schema": "../../schema/game.schema.json",
+  "schemaVersion": 1,
+  "id": "soft-landing",
+  "title": "Soft Landing",
+  "description": "블록을 치우고 터뜨려 외계인을 초록 발판에 내려놓는 물리 퍼즐",
+  "tags": ["퍼즐","물리 퍼즐","카툰","귀여운","캐주얼","짧은"],
+  "tickRate": 60,
+  "world": {"width":1600,"height":900,"background":"#8fd3ff"},
+  "pointer": true,
+  "touch": {"move":"none","buttons":["retry"]},
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"],"label":"왼쪽"},
+    "right": {"keys":["ArrowRight","d"],"label":"오른쪽"},
+    "up": {"keys":["ArrowUp","w"],"label":"위"},
+    "down": {"keys":["ArrowDown","s"],"label":"아래"},
+    "tap": {"keys":[],"mouse":["left"],"label":"누르기"},
+    "select": {"keys":[" ","Enter"],"pad":["A","Start"],"label":"고르기"},
+    "retry": {"keys":["z","Backspace"],"pad":["Y"],"label":"다시"}
+  },
+  "vars": {"level":0,"par":0,"next":"","taps":0,"phase":0,"timer":0,"calm":0,"stars":0,"total":0,"notice":""},
+  "startScene": "title",
+  "components": {
+    "block": {"worn":"","cracked":"","debris":"","wear":0},
+    "impact": {"vx":0,"vy":0},
+    "soft": {},
+    "brittle": {},
+    "tnt": {},
+    "alien": {},
+    "pad": {},
+    "ground": {},
+    "debris": {},
+    "player": {},
+    "cursor": {}
+  },
+  "initial": [],
+  "transition": {"kind":"iris","seconds":0.6,"color":"#1b2a41"},
+  "systems": [
+    {"use":"inputMove","with":{"tag":"cursor","speed":520}},
+    {"use":"move","with":{"tag":"cursor"}},
+    {"use":"clampToWorld","with":{"tag":"cursor"}},
+    {
+      "use": "poke",
+      "with": {
+        "radius": 260,
+        "power": 900,
+        "debris": 3,
+        "scatter": 260,
+        "popEvent": "pop",
+        "boomEvent": "boom",
+        "shatterEvent": "shatter"
+      }
+    },
+    {"use":"recall"},
+    {"use":"rigid","with":{"hitEvent":"hit"}},
+    {
+      "use": "wear",
+      "with": {
+        "on": "hit",
+        "chip": 420,
+        "shatter": 520,
+        "debris": 3,
+        "scatter": 260,
+        "thudEvent": "thud",
+        "shatterEvent": "shatter"
+      }
+    },
+    {
+      "use": "judge",
+      "with": {
+        "restTicks": 50,
+        "restSpeed": 12,
+        "reach": 6,
+        "waitTicks": 110,
+        "best": 3,
+        "landEvent": "landed",
+        "fallEvent": "fell"
+      }
+    },
+    {"use":"gravity","with":{"tag":"debris","g":1800}},
+    {"use":"move","with":{"tag":"debris"}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}}
+  ],
+  "sounds": {
+    "pop": {"file":"pop","volume":0.7},
+    "shatter": {"file":"shatter","volume":0.8},
+    "thud": {"file":"thud","volume":0.5},
+    "boom": {"file":"boom","volume":0.8},
+    "landed": {"file":"landed","volume":0.7},
+    "fell": {"file":"fell","volume":0.7}
+  },
+  "sfx": {"pop":"pop","shatter":"shatter","thud":"thud","boom":"boom","landed":"landed","fell":"fell"},
+  "particles": {
+    "dust": {
+      "count": 10,
+      "speed": [40,160],
+      "lifespan": 0.45,
+      "size": 6,
+      "colors": ["#f5efe0","#d9cbb0"],
+      "angle": -90,
+      "spread": 160
+    },
+    "blast": {
+      "count": 40,
+      "speed": [120,520],
+      "lifespan": 0.6,
+      "size": 8,
+      "colors": ["#ffd04a","#ff7a1a","#fff6c8","#6b6b6b"],
+      "blend": "add"
+    },
+    "shards": {"count":16,"speed":[80,360],"lifespan":0.5,"size":5,"colors":["#e8f7ff","#bfe6f5"],"gravity":900},
+    "cheer": {
+      "count": 36,
+      "speed": [160,460],
+      "lifespan": 0.9,
+      "size": 7,
+      "colors": ["#ffd04a","#39d98a","#ff6fa5","#6fb7ff"],
+      "gravity": 700,
+      "angle": -90,
+      "spread": 120
+    }
+  },
+  "fx": {"pop":"dust","boom":"blast","shatter":"shards","landed":"cheer"},
+  "shake": {"boom":10,"thud":2},
+  "hud": [
+    {"text":"STAGE {level}","x":40,"y":64,"size":40,"color":"#1b2a41","shadow":false},
+    {"text":"누른 횟수 {taps} · 목표 {par}","x":40,"y":106,"size":24,"color":"#1b2a41","shadow":false},
+    {"text":"Z 다시","x":1560,"y":64,"align":"right","size":24,"color":"#1b2a41","shadow":false},
+    {"text":"{notice}","x":800,"y":250,"align":"center","size":64},
+    {"icon":"star_gold","repeat":"stars","x":695,"y":340,"size":56}
+  ]
+}

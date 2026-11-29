@@ -69,6 +69,8 @@ export interface Camera {
   x: number;
   y: number;
   zoom: number;
+  /** camera.rooms 를 쓰는 씬: 지금 머무는 방의 번호 (rooms 안 순서, 월드면 없음). 겹친 곳에서 이 방에 머문다 */
+  room?: number;
   /** camera.orbit 이 있는 씬에서만: 3D 카메라가 바라보는 점 (따라가는 엔티티의 가운데). 그때 x·y 는 0, zoom 은 1 이다 (화면 층은 카메라 없이 화면 좌표) */
   look?: { x: number; y: number; z: number };
 }
@@ -255,6 +257,8 @@ export interface SceneDef {
   light?: LightDef;
   /** 3D 지형 (높이맵, camera.orbit 씬) */
   terrain?: TerrainDef;
+  /** 이 씬의 길 찾기 (없으면 게임의 nav) */
+  nav?: NavDef;
   transition?: TransitionDef; // 이 씬에 들어올 때의 화면 전환 (없으면 게임의 transition)
   /** 이 씬의 터치 조작 (없으면 게임의 touch. 버튼 위젯이 있는 씬은 없음: 탭으로 고른다) */
   touch?: TouchDef;
@@ -303,7 +307,7 @@ export interface RigKeys {
 }
 
 export interface ParticleDef {
-  count: number;
+  count?: number; // 한 번에 터지는 수 (fx 로 터뜨릴 때 필수, emitter 는 안 본다)
   speed: number[]; // [min, max] px/s
   lifespan: number; // 초
   size?: number; // px, 기본 4
@@ -361,6 +365,10 @@ export interface GameDef {
   id: string;
   title: string;
   description: string;
+  /** 만든 사람 (게임 목록 카드에 보인다). 커뮤니티 게임(community/<id>)은 필수, 샘플 게임은 쓰지 않는다 */
+  author?: string;
+  /** 게임 목록 카드의 플레이어용 태그 3~6개 (장르·시점·그림체·분위기 등, engine/sim/game-tags.ts 의 공용 어휘에서 고른다) */
+  tags?: string[];
   /** 게임 목록·링크 미리보기용 썸네일. 없으면 게임 첫 화면을 찍는다. 직접 이미지(games/<id>/thumbnail.png) 또는 봇 플레이 캡처로 바꾼다 */
   thumbnail?: ThumbnailDef;
   tickRate: number;
@@ -381,15 +389,16 @@ export interface GameDef {
   widgets?: WidgetDef[];
   /** 캔버스(화면) 크기. 없으면 world 크기. world 보다 작으면 camera 로 스크롤 */
   view?: { width: number; height: number };
-  /** follow 컴포넌트를 가진 엔티티(번호가 가장 작은 것)를 부드럽게 따라감 (state.camera). lookahead: 바라보는 쪽(facing)으로 px 만큼 앞을 보여줌.
-   *  zoom: 배율을 담은 vars 이름 (값 2 = 두 배로 크게, 게임 시스템이 그 변수를 바꾸면 부드럽게 따라간다. 없으면 1) */
-  camera?: { follow: string; lookahead?: number; zoom?: string; orbit?: OrbitDef; iso?: IsoDef };
+  /** 화면이 따라갈 대상과 따라가는 방식 (state.camera). 2D 는 follow 엔티티 모두를, 3D(orbit)는 번호가 가장 작은 것을 */
+  camera?: CameraDef;
   /** 2D 어둠: 월드 층(배경·타일·엔티티·파티클)에 곱하는 색 (#000 = 캄캄, #fff = 그대로). glow 컴포넌트를 가진 엔티티 둘레만 밝다. HUD 와 unlit 컴포넌트 엔티티는 어두워지지 않는다 */
   dark?: string;
   /** 3D 그림을 비추는 빛과 안개 (camera.orbit 이 있는 씬). 없으면 기본 빛 */
   light?: LightDef;
   /** 3D 지형 (높이맵, camera.orbit 씬) */
   terrain?: TerrainDef;
+  /** 길 찾기 (ctx.path): 걸을 수 있는 곳을 정하는 값 */
+  nav?: NavDef;
   sprites?: Record<string, SpriteDef>;
   /** 가져온 PNG (생성물: `npm run assemble` 이 `images/<이름>.png` 에서 채운다. game.json 에 직접 쓰지 않는다) */
   images?: Record<string, ImageDef>;
@@ -403,7 +412,7 @@ export interface GameDef {
   sfx?: Record<string, string>;
   animations?: Record<string, AnimDef>;
   particles?: Record<string, ParticleDef>;
-  /** 이벤트 타입 → 파티클 이름. 이벤트 위치에서 터진다. 브라우저에서만 (시뮬레이션에 영향 없음) */
+  /** 이벤트 타입 → 파티클 이름. 이벤트 위치에서 터진다. 브라우저에서만 (시뮬레이션에 영향 없음). 계속 내려면 emitter 컴포넌트 */
   fx?: Record<string, string>;
   music?: Record<string, MusicDef>;
   bgm?: string; // 기본 배경음악 (music 이름)
@@ -492,7 +501,41 @@ export interface SolidPart {
   color: string;
 }
 
-/** 3D 카메라: camera.follow 엔티티를 distance 만큼 떨어져 내려다보며 따라간다. 값은 숫자나 그 값을 담은 숫자 vars 이름 (게임이 변수를 바꾸면 카메라가 돈다) */
+/** 카메라 (2D). follow 컴포넌트를 가진 엔티티 모두를 감싼 상자의 가운데를 부드럽게 따라간다 (하나면 그 엔티티).
+ *  orbit 이 있으면 3D 카메라: follow·focus·speed·orbit 만 쓴다 */
+export interface CameraDef {
+  /** 따라갈 엔티티의 컴포넌트 이름 */
+  follow: string;
+  /** 문자열 vars 이름: 값이 컴포넌트 이름이면 follow 대신 그 컴포넌트를 가진 엔티티를 따라간다 (빈 글이거나 그런 엔티티가 없으면 follow). 게임 시스템이 바꾸면 카메라가 speed 로 옮겨 간다 (보스 등장·연출) */
+  focus?: string;
+  /** 바라보는 쪽(facing)으로 px 만큼 앞을 보여 준다 */
+  lookahead?: number;
+  /** 아래로 움직이는(vel.y > 0) 동안 px 만큼 아래를 더 보여 준다 (떨어질 때 착지할 곳) */
+  lookdown?: number;
+  /** 따라갈 점을 이만큼(월드 px) 옮긴다 (예: y 음수면 대상이 화면 아래쪽에) */
+  offset?: Vec;
+  /** 화면 가운데의 이 크기(화면 px) 상자 안에서는 대상이 움직여도 카메라가 서 있다. 벗어난 만큼만 따라간다 */
+  deadzone?: { width: number; height: number };
+  /** 따라가는 빠르기 (초당, 기본 10. 클수록 빨리 붙는다). 숫자나 숫자 vars 이름 (게임이 바꾸면 연출용으로 천천히 옮겨 갈 수 있다. 변수 값이 0 이하면 기본값, 숫자는 양수만) */
+  speed?: number | string;
+  /** 따라가는 엔티티가 여럿이면 모두 화면 안쪽 margin(화면 px) 안에 들도록 줌을 줄인다 (minZoom 까지, 지금 방·월드보다 넓게 보이지 않을 만큼까지. zoom 변수 값보다 크게는 안 한다). 그래도 다 못 담으면 번호가 가장 작은 엔티티(주인공)를 margin 안에 둔다 */
+  fit?: { margin: number; minZoom: number };
+  /** 방(월드 px 사각형) 목록: 따라가는 엔티티(여럿이면 가운데)가 들어 있는 방 안에만 카메라가 머문다 (없으면 월드). 겹친 곳에서는 지금 방에 머물고, 처음엔 앞에 적은 방. 방을 옮기면 speed 로 옮겨 간다 */
+  rooms?: CameraRoom[];
+  /** 배율을 담은 vars 이름 (값 2 = 두 배로 크게, 게임 시스템이 그 변수를 바꾸면 부드럽게 따라간다. 없으면 1) */
+  zoom?: string;
+  orbit?: OrbitDef;
+  iso?: IsoDef;
+}
+
+/** 카메라가 머물 방: 왼쪽 위 (x, y) 와 크기 (월드 px). 보이는 크기보다 작은 쪽은 방의 왼쪽·위에 맞춘다 */
+export interface CameraRoom {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** 아이소메트릭 투영 (camera.iso): 위에서 본 바닥 평면(x·y, 게임 로직은 그대로)의 cell×cell 칸 하나를 화면에 tileW×tileH 마름모로 그린다.
  *  바닥 (x, y) 의 화면 자리 = ((x − y)·tileW/2, (x + y)·tileH/2) / cell. 포인터는 바닥 좌표로 되돌려 들어온다 */
 export interface IsoDef {
@@ -501,6 +544,7 @@ export interface IsoDef {
   tileH: number;
 }
 
+/** 3D 카메라: camera.follow 엔티티를 distance 만큼 떨어져 내려다보며 따라간다. 값은 숫자나 그 값을 담은 숫자 vars 이름 (게임이 변수를 바꾸면 카메라가 돈다) */
 export interface OrbitDef {
   distance: number | string;
   pitch?: number | string; // 내려다보는 각도 (도, 0 = 수평, 90 = 바로 위에서, 기본 35)
@@ -520,6 +564,20 @@ export interface TerrainDef {
   bands?: { above: number; color: string }[];
   /** 땅 가장자리(구멍·월드 끝)의 옆면: z = to 까지 color 로 내려 그린다 (떠 있는 섬) */
   side?: { color: string; to: number };
+}
+
+/** 길 찾기 (ctx.path) 가 걸을 수 있는 곳을 정하는 값. 지형(없으면 평평한 월드)에서 땅이 없거나 가파른 곳, 처음 배치의 blocks 엔티티 자리를 뺀다 */
+export interface NavDef {
+  /** 격자 한 칸 (월드 px): 걷는 몸 너비쯤. 작을수록 좁은 틈을 찾는다 */
+  cell: number;
+  /** 걷는 몸의 반지름: 벽·낭떠러지·상자에서 이만큼 떨어져 걷는다 (기본 0, 지형 쪽은 칸 단위로 올림) */
+  radius?: number;
+  /** 길을 막는 것: 처음 배치(initial·타일맵 프리팹)에서 이 컴포넌트를 가진 엔티티의 collider 자리 (움직이거나 나중에 생긴 것은 모른다) */
+  blocks?: string[];
+  /** 걸어 오르는 기울기 한도 (기본 1 = 45도, move3d 의 climb 과 같은 값을 적는다) */
+  climb?: number;
+  /** height.tall 이 이 값 이하인 blocks 는 막지 않는다 (기본 0, move3d 의 step 과 같은 값) */
+  step?: number;
 }
 
 /** 3D 빛: 한 방향에서 오는 빛 + 고르게 밝히는 빛, 멀수록 색에 묻히는 안개 */
@@ -720,6 +778,8 @@ export interface Ctx {
   /** 읽기 쉬운 엔티티 복사본 (살아 있을 때). 고쳐도 저장소에 반영되지 않는다 */
   get(id: number): Entity | undefined;
   alive(id: number): boolean;
+  /** 길 찾기 (game.json nav): from 에서 to 로 걸어가며 차례로 지나갈 점들 (마지막이 도착점, 곧장 걸어갈 수 있으면 점 하나, 이미 도착점이면 빈 목록). 못 걷는 자리는 가장 가까운 걸을 수 있는 자리로 옮겨서 찾고, 이어진 길이 없으면 to 에 가장 가까이 가는 길 */
+  path(from: Vec, to: Vec): Vec[];
   /** "컴포넌트.필드" 에 값을 쓴다. 컴포넌트가 없으면 기본값으로 붙인다 (이 시스템이 끝난 뒤 반영) */
   setField(id: number, path: string, value: Scalar): void;
   /** 컴포넌트를 붙인다 (이미 있으면 값만 덮어씀). 테이블 이동은 이 시스템이 끝난 뒤 */

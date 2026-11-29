@@ -4,6 +4,7 @@
   "id": "riverhold",
   "title": "리버홀드",
   "description": "강이 흐르는 계곡에 길과 집과 밭을 놓아 겨울을 버티며 성을 키우는 도시 건설 게임.",
+  "tags": ["시뮬레이션","도시 건설","아이소메트릭","캐주얼"],
   "tickRate": 60,
   "world": {"width":576,"height":576,"background":"#9fd3e6"},
   "view": {"width":960,"height":540},

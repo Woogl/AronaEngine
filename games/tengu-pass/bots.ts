@@ -48,10 +48,12 @@ function face(s: State, me: Entity, at: Spot): string[] {
   return s.tick % 2 === 1 ? ["attack"] : [];
 }
 
-/** 대상 옆(아래·위·왼쪽·오른쪽 중 걸을 수 있는 곳)에 서서 대상을 보고 누른다 */
+/** 대상 옆(아래·위·왼쪽·오른쪽 중 걸을 수 있는 곳)에 서서 대상을 보고 누른다 (돌아서는 한 걸음에 자리를 벗어나지 않게 8px 안이면 도착) */
 function use(s: State, def: GameDef, me: Entity, at: Spot, side: Spot): string[] {
   const spot = { x: at.x + side.x * 16, y: at.y + side.y * 16 };
-  if (dist(me.pos, spot) > 5) return walk(s, def, me.pos, spot);
+  // 자리에 닿았거나, 이미 대상 바로 앞에 줄지어 섰으면 돌아서서 누른다
+  const lined = dist(me.pos, at) <= 18 && Math.min(Math.abs(me.pos.x - at.x), Math.abs(me.pos.y - at.y)) < 6;
+  if (dist(me.pos, spot) > 8 && !lined) return walk(s, def, me.pos, spot);
   return face(s, me, at);
 }
 
@@ -61,6 +63,12 @@ function retreat(s: State, def: GameDef, me: Spot, from: Spot): string[] {
   const away = { x: Math.max(m, Math.min(w.width - m, me.x + ((me.x - from.x) / d) * 48)), y: Math.max(m, Math.min(w.height - m, me.y + ((me.y - from.y) / d) * 48)) };
   if (dist(away, me) < 12) away.x = me.x < w.width / 2 ? w.width - m : m;
   return walk(s, def, me, away);
+}
+
+/** 대상 옆 중 걸을 수 있는 쪽 (아래·위·왼쪽·오른쪽 순) */
+function sideOf(s: State, def: GameDef, at: Spot): Spot {
+  const sd = sceneDef(s, def);
+  return [{ x: 0, y: 1 }, { x: 0, y: -1 }, { x: -1, y: 0 }, { x: 1, y: 0 }].find((d) => !solidAt(sd, at.x + d.x * 16, at.y + d.y * 16)) ?? { x: 0, y: 1 };
 }
 
 const first = (es: Entity[], tag: string) => es.find((e) => tag in e.components);
@@ -81,7 +89,9 @@ export const ninja: Policy = (s, def) => {
     return walk(s, def, me, { x: me.x + shot.vel.y * side, y: me.y - shot.vel.x * side });
   }
   // 가까운 적과 싸운다 (보스는 늘)
-  const foes = es.filter((e) => C.foe in e.components).sort((a, b) => dist(a.pos, me) - dist(b.pos, me));
+  // 중간 보스(brute)는 길에서 비켜난 곳에 있어 건드리지 않고, 벽 위에 떠 있는 적(날짐승)은 닿을 수 없으니 쫓지 않는다
+  const sd = sceneDef(s, def);
+  const foes = es.filter((e) => C.foe in e.components && !(C.brute in e.components) && !solidAt(sd, e.pos.x, e.pos.y)).sort((a, b) => dist(a.pos, me) - dist(b.pos, me));
   const foe = foes[0];
   if (foe && (dist(foe.pos, me) < ENGAGE || C.boss in foe.components)) {
     const boss = C.boss in foe.components;
@@ -107,17 +117,12 @@ export const ninja: Policy = (s, def) => {
   }
   if (s.scene === "village") {
     const elder = es.find((e) => e.components.npc?.who === "elder");
-    if (v[V.quest] === "none" && elder) return use(s, def, hero, elder.pos, { x: 0, y: 1 });
-    const exit = first(es, C.exit);
-    return exit ? walk(s, def, me, exit.pos) : [];
+    if (v[V.quest] === "none" && elder) return use(s, def, hero, elder.pos, sideOf(s, def, elder.pos));
   }
-  // 닫힌 상자 → 문 → 위쪽 출구
+  // 닫힌 상자 → 문 → 위쪽 출구 (마을에는 상자가 없다)
   const chest = es.find((e) => C.chest in e.components && e.components.chest.opened !== true);
   if (chest) {
-    // 상자 옆 중 걸을 수 있는 쪽 (아래·위·왼쪽·오른쪽 순)
-    const sd = sceneDef(s, def);
-    const side = [{ x: 0, y: 1 }, { x: 0, y: -1 }, { x: -1, y: 0 }, { x: 1, y: 0 }].find((d) => !solidAt(sd, chest.pos.x + d.x * 16, chest.pos.y + d.y * 16)) ?? { x: 0, y: 1 };
-    return use(s, def, hero, chest.pos, side);
+    return use(s, def, hero, chest.pos, sideOf(s, def, chest.pos));
   }
   const exits = es.filter((e) => C.exit in e.components).sort((a, b) => a.pos.y - b.pos.y);
   const exit = exits[0];

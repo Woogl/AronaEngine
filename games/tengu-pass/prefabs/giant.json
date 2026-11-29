@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"foe":{"dmg":1,"speed":0,"sight":120,"drop":0},"walker":{},"fsm":{"state":"idle"}},
+  "facing": 1,
+  "z": 4
+}

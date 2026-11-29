@@ -70,7 +70,7 @@ export function rigCmds(out: DrawCmd[], parts: Record<string, SpriteDef>, rig: R
     const pw = size.x * sx, ph = size.y * sy;
     const bx = jx - (flip ? size.x - pvx : pvx) * sx, by = jy - pvy * sy; // 조각의 관절 점이 관절 자리에 오게
     const angle = (flip ? -jw.a : jw.a) + (look?.angle ?? 0);
-    pictureCmds(out, part, bx, by, pw, ph, flip, { alpha: look?.alpha ?? 1, blend: look?.blend, angle, px: jx, py: jy });
+    pictureCmds(out, part, bx, by, pw, ph, flip, { alpha: look?.alpha ?? 1, blend: look?.blend, angle, px: jx, py: jy, tint: look?.tint, mix: look?.mix });
   }
 }
 

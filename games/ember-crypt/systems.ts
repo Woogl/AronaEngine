@@ -34,7 +34,7 @@ interface Hit {
   struck: string;
 }
 
-/** 몬스터에게 피해: hp 를 깎고 숫자를 띄우고 깜빡이며 from 반대쪽으로 밀린다 (보스·상자는 밀리지 않는다). 죽음은 combat 이 한 곳에서 처리 */
+/** 몬스터에게 피해: hp 를 깎고 숫자를 띄우고 하얗게 번쩍이며 from 반대쪽으로 밀린다 (보스·상자는 밀리지 않는다). 죽음은 combat 이 한 곳에서 처리 */
 function damageFoe(ctx: Ctx, id: number, dmg: number, from: Vec, knock: number, hit: Hit) {
   const l = ctx.locate(id);
   if (!l || !ctx.alive(id)) return;
@@ -42,7 +42,7 @@ function damageFoe(ctx: Ctx, id: number, dmg: number, from: Vec, knock: number, 
   if (!hp || !stun || !aggro) return;
   hp[l.row] -= dmg;
   aggro[l.row] = 1;
-  ctx.setField(id, "blink.ticks", hit.flash);
+  ctx.setField(id, "flash.ticks", hit.flash);
   const c = core(l.t);
   if (!is(l.t, C.warden) && !is(l.t, C.chest) && knock > 0) {
     const dx = c.x[l.row] - from.x, dy = c.y[l.row] - from.y, d = len(dx, dy) || 1;
@@ -323,7 +323,7 @@ const combat = system(
     hurtColor: str(), goldColor: str(), levelColor: str(), commonColor: str(), magicColor: str(), rareColor: str(),
   },
   "hurt(a=player, b=맞힌 것): max(1, b 의 dmg - (armor+aPow)/2) 만큼 hp (돌진 중엔 안 다친다) / burn(a=bolt, b=foe): 피해·bolt 삭제 / 벽 안의 missile·bolt 삭제 / " +
-    "foe hp<=0: xp·kills·전리품(coin·potion·장비 프리팹 <weapon|armor|ring 그림 이름><등급>)·kill(a=foe)·삭제, chest 는 opened, warden 은 portal / " +
+    "foe hp<=0: xp·kills·전리품(coin·potion·장비 프리팹 <weapon|armor|ring 그림 이름><등급>)·kill(a=foe)·삭제, chest 는 opened, warden 은 portal (깨어나면 cam 을 붙여 카메라가 함께 잡는다) / " +
     "grab(a=player, b=loot): 금화·물약, 장비는 power 가 지금보다 크면 끼우고(equip, 반지는 최대 체력) 아니면 판다 / xp>=xpNext: levelup / exit: 승리 / hp<=0: die·패배",
   (ctx, p) => {
     const v = vars(ctx.game);
@@ -365,6 +365,7 @@ const combat = system(
       // 보스 체력 막대는 보스가 깨어난 뒤에만 (bossHp 0 이면 막대가 비어 보이지 않는다)
       if (boss && (numCol(t, F.foe.aggro)?.[r] ?? 0) > 0) {
         bossAwake = true;
+        if (!is(t, C.cam)) ctx.addComponent(id, C.cam); // 깨어난 보스도 카메라가 함께 잡는다 (camera.fit 이 둘 다 보이게 줌을 줄인다)
         v[V.bossHp] = Math.max(0, hp);
         v[V.bossMax] = numCol(t, F.foe.maxHp)?.[r] ?? 1;
       }

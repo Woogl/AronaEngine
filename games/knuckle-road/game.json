@@ -4,6 +4,7 @@
   "id": "knuckle-road",
   "title": "Knuckle Road",
   "description": "주먹 하나로 숲길과 마을을 지나 성문의 악마 군주까지 쓰러뜨리는 벨트스크롤 액션",
+  "tags": ["벨트스크롤 액션","액션","횡스크롤","카툰","판타지"],
   "tickRate": 60,
   "world": {"width":960,"height":540,"background":"#cdeefe"},
   "view": {"width":960,"height":540},
@@ -38,13 +39,14 @@
     "banner": "",
     "bossHp": 0,
     "bossMax": 1,
-    "power": 0
+    "power": 0,
+    "weaponText": ""
   },
   "save": {"vars":["best"]},
   "startScene": "title",
   "components": {
     "player": {},
-    "hero": {"buffer":0},
+    "hero": {"buffer":0,"weapon":"","ammo":0,"pose":"idle"},
     "fighter": {
       "hp": 100,
       "maxHp": 100,
@@ -61,13 +63,13 @@
     },
     "foe": {"cool":0},
     "boss": {"phase":0,"count":0},
-    "pellet": {"move":""},
+    "pellet": {"move":"","byHero":false},
     "pow": {},
     "camrig": {},
     "goblin": {},
     "imp": {},
     "brute": {},
-    "pickup": {"heal":0,"power":0},
+    "pickup": {"heal":0,"power":0,"weapon":"","ammo":0},
     "gunner": {},
     "sniper": {}
   },
@@ -218,6 +220,44 @@
             "launch": true,
             "shot": "slug",
             "speed": 900
+          },
+          "hero_fire_pistol": {
+            "ticks": 18,
+            "hitAt": [3],
+            "reach": [0,60],
+            "depth": 16,
+            "damage": 12,
+            "knock": 120,
+            "stop": 3,
+            "height": 64,
+            "shot": "bullet",
+            "speed": 640
+          },
+          "hero_fire_shotgun": {
+            "ticks": 27,
+            "hitAt": [3],
+            "reach": [0,72],
+            "depth": 24,
+            "damage": 22,
+            "knock": 320,
+            "stop": 6,
+            "height": 64,
+            "launch": true,
+            "shot": "pellet",
+            "speed": 520
+          },
+          "hero_fire_rifle": {
+            "ticks": 36,
+            "hitAt": [3],
+            "reach": [0,80],
+            "depth": 16,
+            "damage": 40,
+            "knock": 360,
+            "stop": 8,
+            "height": 66,
+            "launch": true,
+            "shot": "slug",
+            "speed": 960
           }
         },
         "speed": 230,
@@ -230,6 +270,11 @@
         "rollTicks": 24,
         "rollSpeed": 330,
         "dodge": ["roll","kick"],
+        "weapons": {
+          "pistol": {"fire":"fire_pistol","item":"item_pistol","label":"권총"},
+          "shotgun": {"fire":"fire_shotgun","item":"item_shotgun","label":"산탄총"},
+          "rifle": {"fire":"fire_rifle","item":"item_rifle","label":"저격총"}
+        },
         "invuln": 90,
         "heroRecover": {"hurt":18,"down":66,"getup":21},
         "foeRecover": {"hurt":20,"down":70,"getup":21},
@@ -328,7 +373,7 @@
       "use": "animate",
       "with": {
         "tag": "hero",
-        "state": "fsm.state",
+        "state": "hero.pose",
         "pictures": {
           "idle": "hero_idle",
           "walk": "hero_walk",
@@ -341,7 +386,16 @@
           "hurt": "hero_hurt",
           "down": "hero_down",
           "getup": "hero_getup",
-          "win": "hero_win"
+          "win": "hero_win",
+          "idle_pistol": "hero_idle_pistol",
+          "walk_pistol": "hero_walk_pistol",
+          "fire_pistol": "hero_fire_pistol",
+          "idle_shotgun": "hero_idle_shotgun",
+          "walk_shotgun": "hero_walk_shotgun",
+          "fire_shotgun": "hero_fire_shotgun",
+          "idle_rifle": "hero_idle_rifle",
+          "walk_rifle": "hero_walk_rifle",
+          "fire_rifle": "hero_fire_rifle"
         }
       }
     },
@@ -477,13 +531,14 @@
         "blast": 220,
         "blastKnock": 300,
         "drops": {
-          "goblin": {"prefab":"item_bandage","chance":0.1},
-          "imp": {"prefab":"item_bandage","chance":0.15},
-          "brute": {"prefab":"item_bandage","chance":1},
-          "gunner": {"prefab":"item_bandage","chance":0.15},
-          "sniper": {"prefab":"item_bandage","chance":0.25}
+          "goblin": [{"prefab":"item_bandage","chance":0.1}],
+          "imp": [{"prefab":"item_shotgun","chance":0.4},{"prefab":"item_bandage","chance":0.15}],
+          "brute": [{"prefab":"item_bandage","chance":1}],
+          "gunner": [{"prefab":"item_pistol","chance":0.6},{"prefab":"item_bandage","chance":0.15}],
+          "sniper": [{"prefab":"item_rifle","chance":0.6},{"prefab":"item_bandage","chance":0.25}]
         },
         "dropInset": 80,
+        "dropGap": 56,
         "pickupReach": [40,22],
         "maxPower": 2,
         "pickupEvent": "pickup"
@@ -552,54 +607,9 @@
     "pickup": "bell"
   },
   "music": {
-    "road": {
-      "bpm": 132,
-      "stepsPerBeat": 2,
-      "voices": [
-        {
-          "wave": "square",
-          "volume": 0.05,
-          "notes": "E4 - G4 A4 - G4 E4 - D4 - E4 G4 - - - - E4 - G4 A4 - B4 A4 - G4 - E4 D4 - - - -"
-        },
-        {
-          "wave": "triangle",
-          "volume": 0.14,
-          "notes": "E2 E3 E2 E3 E2 E3 E2 E3 C2 C3 C2 C3 D2 D3 D2 D3 E2 E3 E2 E3 E2 E3 E2 E3 C2 C3 C2 C3 B1 B2 B1 B2"
-        }
-      ]
-    },
-    "boss": {
-      "bpm": 150,
-      "stepsPerBeat": 2,
-      "voices": [
-        {
-          "wave": "sawtooth",
-          "volume": 0.04,
-          "notes": "A3 - C4 - D#4 - D4 C4 A3 - C4 - G4 - F#4 - A3 - C4 - D#4 - D4 C4 A3 - G3 - A3 - - -"
-        },
-        {
-          "wave": "triangle",
-          "volume": 0.15,
-          "notes": "A1 A2 A1 A2 A1 A2 A1 A2 F1 F2 F1 F2 G1 G2 G1 G2 A1 A2 A1 A2 A1 A2 A1 A2 F1 F2 F1 F2 E1 E2 E1 E2"
-        }
-      ]
-    },
-    "title": {
-      "bpm": 100,
-      "stepsPerBeat": 2,
-      "voices": [
-        {
-          "wave": "triangle",
-          "volume": 0.08,
-          "notes": "E4 - G4 - A4 - - - B4 - A4 - G4 - E4 - D4 - E4 - G4 - - - E4 - - - - - - -"
-        },
-        {
-          "wave": "triangle",
-          "volume": 0.12,
-          "notes": "E2 - - - E2 - - - C2 - - - C2 - - - D2 - - - D2 - - - E2 - - - E2 - - -"
-        }
-      ]
-    }
+    "road": {"file":"road","volume":0.5},
+    "boss": {"file":"boss","volume":0.5},
+    "title": {"file":"title","volume":0.5}
   },
   "bgm": "road",
   "hud": [
@@ -607,6 +617,7 @@
     {"bar":{"value":"hp","max":"maxHp","w":230,"h":16,"back":"#4a2328"},"x":70,"y":14,"color":"#ffd23f"},
     {"icon":"hero_face","repeat":"lives","x":70,"y":58,"size":18},
     {"icon":"item_glove","repeat":"power","x":160,"y":58,"size":20},
+    {"text":"{weaponText}","x":16,"y":96,"align":"left","size":20,"color":"#ffd23f"},
     {"text":"SCORE {score}","x":944,"y":32,"align":"right","size":24},
     {"text":"{comboText}","x":944,"y":66,"align":"right","size":28,"color":"#ffd23f"},
     {"text":"{goBlink}","x":930,"y":250,"align":"right","size":46},
