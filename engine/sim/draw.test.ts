@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildFrame, tileSprite } from "./draw.ts";
-import { core } from "./ecs.ts";
+import { core, numCol } from "./ecs.ts";
 import { triangulate } from "./picture.ts";
 import { buildAtlas, parseColor } from "../browser/render-atlas.ts";
 import { builtinSystems } from "./systems.ts";
@@ -486,4 +486,35 @@ test("2D 어둠(dark): 씬이 게임의 어둠을 덮어쓰고, 올린 씬은 �
   const top = createState(e, 1), paused = { ...createState({ ...e, startScene: "pause" }, 1), below: [(({ below: _x, ...u }) => u)(top)] };
   const both = buildFrame(e, paused).cmds.filter((c) => c.k === "shade");
   assert.deepEqual(both.map((c) => c.k === "shade" && [c.color, c.lights.map((l) => l.r)]), [["#202030", []], ["#101010", [9]]]);
+});
+
+test("색 바꾸기: look.tint·mix 와 flash 가 그림·도형 명령에 tint·mix 를 싣는다 (없으면 싣지 않는다)", () => {
+  const d = def({
+    prefabs: {
+      hero: { components: { hero: {}, look: { tint: "#40ff60", mix: 0.4 } }, sprite: "a", collider: { w: 10, h: 10 } },
+      dot: { components: { flash: { ticks: 3, color: "#ffeeee" }, look: { tint: "#000", mix: 0.2 } }, collider: { shape: "circle", w: 6, h: 6 }, color: "#0f0" },
+      box: { collider: { w: 4, h: 4 }, color: "#00f" },
+    },
+    initial: [{ prefab: "hero", pos: { x: 50, y: 40 } }, { prefab: "dot", pos: { x: 10, y: 10 } }, { prefab: "box", pos: { x: 20, y: 20 } }],
+    hud: [],
+  });
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  const s = createState(d, 1);
+  const tints = (st: State) => buildFrame(d, st).cmds.slice(1).map((c) => ("tint" in c ? [c.k, c.tint, c.mix] : [c.k]));
+  assert.deepEqual(tints(s), [["sprite", "#40ff60", 0.4], ["circle", "#ffeeee", 1], ["rect"]], "번쩍이는 동안은 flash.color 한 색 (look.tint 보다 먼저)");
+  const bad = (edit: (e: GameDef) => void) => {
+    const e = structuredClone(d);
+    edit(e);
+    return validateDef(e, builtinSystems).join("\n");
+  };
+  assert.match(bad((e) => (e.prefabs.hero.components!.look.tint = "green")), /prefabs\.hero\.components\.look\.tint: #rgb·#rrggbb 색 필요/);
+  assert.match(bad((e) => (e.prefabs.hero.components!.look.mix = 2)), /prefabs\.hero\.components\.look\.mix: 0~1 \(2\)/);
+  assert.match(bad((e) => (e.prefabs.dot.components!.flash.color = "#ffffff80")), /prefabs\.dot\.components\.flash\.color: #rgb·#rrggbb 색 필요/);
+  // 번쩍임이 끝나면 look 의 색으로 돌아간다. mix 는 0~1 로 자른다
+  const t = s.ecs.tables.find((x) => numCol(x, "flash.ticks"))!;
+  numCol(t, "flash.ticks")![0] = 0;
+  numCol(t, "look.mix")![0] = 7;
+  assert.deepEqual(tints(s)[1], ["circle", "#000", 1]);
+  numCol(t, "look.mix")![0] = 0;
+  assert.deepEqual(tints(s)[1], ["circle"]);
 });

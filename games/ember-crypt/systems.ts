@@ -34,7 +34,7 @@ interface Hit {
   struck: string;
 }
 
-/** 몬스터에게 피해: hp 를 깎고 숫자를 띄우고 깜빡이며 from 반대쪽으로 밀린다 (보스·상자는 밀리지 않는다). 죽음은 combat 이 한 곳에서 처리 */
+/** 몬스터에게 피해: hp 를 깎고 숫자를 띄우고 하얗게 번쩍이며 from 반대쪽으로 밀린다 (보스·상자는 밀리지 않는다). 죽음은 combat 이 한 곳에서 처리 */
 function damageFoe(ctx: Ctx, id: number, dmg: number, from: Vec, knock: number, hit: Hit) {
   const l = ctx.locate(id);
   if (!l || !ctx.alive(id)) return;
@@ -42,7 +42,7 @@ function damageFoe(ctx: Ctx, id: number, dmg: number, from: Vec, knock: number, 
   if (!hp || !stun || !aggro) return;
   hp[l.row] -= dmg;
   aggro[l.row] = 1;
-  ctx.setField(id, "blink.ticks", hit.flash);
+  ctx.setField(id, "flash.ticks", hit.flash);
   const c = core(l.t);
   if (!is(l.t, C.warden) && !is(l.t, C.chest) && knock > 0) {
     const dx = c.x[l.row] - from.x, dy = c.y[l.row] - from.y, d = len(dx, dy) || 1;

@@ -398,6 +398,12 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       need(r === undefined || (typeof r === "number" && r > 0), `prefabs.${name}.components.glow.r: 양수 필요 (${String(r)})`);
       need(color === undefined || (typeof color === "string" && HEX_COLOR.test(color)), `prefabs.${name}.components.glow.color: #rgb·#rrggbb 색 필요 ("${String(color)}")`);
     }
+    for (const [comp, field] of [["look", "tint"], ["flash", "color"]] as const) {
+      const v = comps?.[comp]?.[field];
+      need(v === undefined || (typeof v === "string" && HEX_COLOR.test(v)), `prefabs.${name}.components.${comp}.${field}: #rgb·#rrggbb 색 필요 ("${String(v)}")`);
+    }
+    const mix = comps?.look?.mix;
+    need(mix === undefined || (typeof mix === "number" && mix >= 0 && mix <= 1), `prefabs.${name}.components.look.mix: 0~1 (${String(mix)})`);
     const blend = comps?.look?.blend;
     need(blend === undefined || BLEND_MODES.includes(blend as Blend), `prefabs.${name}.components.look.blend: ${BLEND_MODES.join("·")} 중 하나 ("${blend}")`);
     if (!label) continue;
