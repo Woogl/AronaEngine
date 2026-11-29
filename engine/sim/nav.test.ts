@@ -87,7 +87,41 @@ test("못 걷는 자리: 출발점은 가까운 걸을 수 있는 자리부터, 
   const m = navMesh(flat(400, 300, { cell: 10, radius: 10 }, [[200, 150, 100, 100]]));
   // 상자 안 (190, 150) 은 넓힌 상자 x 140~260 의 왼쪽 변 x 140 으로
   assert.deepEqual(findPath(m, { x: 50, y: 150 }, { x: 190, y: 150 }), [{ x: 140, y: 150 }]);
-  assert.deepEqual(findPath(m, { x: 190, y: 150 }, { x: 50, y: 150 }), [{ x: 140, y: 150 }, { x: 50, y: 150 }]);
+  assert.deepEqual(findPath(m, { x: 190, y: 150 }, { x: 50, y: 150 }), [{ x: 50, y: 150 }]);
+});
+
+test("격자선 위의 점·문과 한 줄인 점: 곧장 갈 수 있으면 점 하나, 돌아가도 반대쪽으로 가지 않는다 (리뷰가 찾은 경우)", () => {
+  // 아래 가운데 상자: 사각형은 위 띠 하나와 아래 좌우 둘
+  const m = navMesh(flat(100, 40, { cell: 10 }, [[55, 30, 10, 20]]));
+  assert.deepEqual(findPath(m, { x: 80, y: 20 }, { x: 20, y: 20 }), [{ x: 20, y: 20 }]);
+  assert.deepEqual(findPath(m, { x: 80, y: 25 }, { x: 20, y: 20 }), [{ x: 60, y: 20 }, { x: 20, y: 20 }]);
+  assert.deepEqual(findPath(m, { x: 80, y: 20 }, { x: 20, y: 25 }), [{ x: 50, y: 20 }, { x: 20, y: 25 }]);
+  // 매 틱 첫 점으로 걸어가면 닿는다 (제자리에서 오가지 않는다)
+  const w = navMesh(flat(200, 60, { cell: 10 }, [[95, 40, 10, 20]]));
+  let at = { x: 150, y: 30 }, walked = 0;
+  for (let i = 0; i < 100 && (at.x !== 40 || at.y !== 30); i++) {
+    const next = findPath(w, at, { x: 40, y: 30 })[0];
+    const d = Math.sqrt((next.x - at.x) ** 2 + (next.y - at.y) ** 2), k = Math.min(1, 5.5 / d);
+    at = { x: at.x + (next.x - at.x) * k, y: at.y + (next.y - at.y) * k };
+    walked += d * k;
+  }
+  assert.deepEqual(at, { x: 40, y: 30 });
+  assert.ok(walked < 111, `걸은 거리 ${walked}`);
+  // 문 둘 가운데 먼 쪽으로 들어서야 곧은 길: 곧장 갈 수 있으면 점 하나
+  const two = navMesh(flat(60, 40, { cell: 10 }, [[45, 15, 10, 10]]));
+  assert.deepEqual(findPath(two, { x: 52, y: 35 }, { x: 20, y: 5 }), [{ x: 20, y: 5 }]);
+  assert.deepEqual(findPath(two, { x: 20, y: 5 }, { x: 52, y: 35 }), [{ x: 52, y: 35 }]);
+});
+
+test("월드 크기가 칸의 배수가 아니어도 길은 월드 안", () => {
+  const m = navMesh(flat(405, 105, { cell: 20 }));
+  assert.deepEqual(findPath(m, { x: 10, y: 10 }, { x: 500, y: 500 }), [{ x: 405, y: 105 }]);
+});
+
+test("모서리만 맞닿은 상자 사이로는 지나가지 않는다", () => {
+  const m = navMesh(flat(100, 100, { cell: 10 }, [[25, 25, 50, 50], [75, 75, 50, 50]]));
+  const path = findPath(m, { x: 80, y: 20 }, { x: 20, y: 80 });
+  assert.deepEqual(path[path.length - 1], { x: 50, y: 50 }, "건너편은 닿지 않으니 가장 가까운 자리까지");
 });
 
 test("이어진 길이 없으면 도착점에 가장 가까이 가는 길", () => {
@@ -120,6 +154,11 @@ test("지형: 땅이 없는 칸과 가파른 비탈은 돌아가고, 완만한 �
 test("검증: cell·radius·climb·step·blocks", () => {
   const ok = flat(400, 300, { cell: 20 }, [[100, 100, 20, 20]]);
   assert.deepEqual(navErrors(ok, () => ok), []);
+  // 게임의 nav 를 물려받은 씬도 그 씬의 지형·월드에 맞는지 본다
+  const shared = flat(400, 400, { cell: 200 });
+  const scene = { ...shared, terrain: { cell: 100, color: "#0f0", heights: [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]] } };
+  shared.scenes = { play: {} };
+  assert.match(navErrors(shared, () => scene).join(), /scenes\.play\.nav\.cell: 지형 칸/);
   const bad = flat(400, 300, { cell: 0, radius: -1, climb: 0, step: -1, blocks: ["ghost"] });
   assert.equal(navErrors(bad, () => bad).length, 5);
   const huge = flat(400_000, 400_000, { cell: 10 });
