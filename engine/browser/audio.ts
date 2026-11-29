@@ -133,12 +133,13 @@ export function createAudio(def: GameDef) {
     const a = ac!;
     const { out, fade } = trackOut(a, 1);
     const stepSec = 60 / m.bpm / (m.stepsPerBeat ?? 2);
-    const now = a.currentTime + latency(); // 이 시각에 들리는 소리가 시계 seconds 의 자리
+    const now = a.currentTime;
+    const at = seconds + latency(); // 지금 내는 소리는 지연만큼 뒤에 들리므로, 그만큼 앞선 자리를 지금 낸다 (파일 곡과 같다)
     const voices = m.voices.map((v) => {
       const notes = parseNotes(v.notes) as Note[];
       const total = notes.reduce((n, x) => n + x.steps, 0) * stepSec;
       // 시계 자리 다음의 첫 음표부터 (반복하지 않는 곡이 끝났으면 i = 끝)
-      const pos = m.loop === false || total <= 0 ? seconds : seconds % total;
+      const pos = m.loop === false || total <= 0 ? at : at % total;
       let i = 0, start = 0;
       while (i < notes.length && start < pos) start += notes[i++].steps * stepSec;
       return { v, notes, i, t: now + (start - pos) };
