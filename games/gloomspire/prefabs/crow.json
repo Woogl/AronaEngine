@@ -1,8 +1,8 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"crow":{}},
-  "collider": {"w":20,"h":30},
+  "extends": "foe",
+  "components": {"foe":{"hp":1},"flyer":{},"crow":{}},
+  "collider": {"w":20,"h":24},
   "sprite": "crow_idle",
-  "facing": -1,
-  "z": 2
+  "facing": -1
 }

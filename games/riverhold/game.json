@@ -275,6 +275,8 @@
     "picked": "click",
     "marked": "click"
   },
+  "music": {"valley":{"file":"valley","volume":0.5}},
+  "bgm": "valley",
   "hud": [
     {"icon":"icon_harvest","text":"{wood}","x":20,"y":34,"size":20},
     {"icon":"stone_1","text":"{stone}","x":120,"y":34,"size":20},

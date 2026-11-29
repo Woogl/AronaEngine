@@ -1,7 +1,15 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "result": "won",
-  "backdrop": {"sky":["#cdeefe"],"layers":[{"sprite":"bg_empty","y":0,"parallax":1}]},
+  "backdrop": {
+    "sky": ["#cdeefe"],
+    "layers": [
+      {"sprite":"bg_empty","y":0,"parallax":1},
+      {"sprite":"prop_sun","x":480,"y":70,"parallax":0.05,"gap":4000},
+      {"sprite":"prop_cloud5","x":0,"y":40,"parallax":0.3,"gap":420,"drift":10,"scale":0.6},
+      {"sprite":"prop_cloud3","x":220,"y":110,"parallax":0.4,"gap":540,"drift":14,"scale":0.5}
+    ]
+  },
   "bgm": "title",
   "initial": [{"prefab":"show_hero_win","pos":{"x":480,"y":470},"facing":1}],
   "systems": [{"use":"sceneChange","with":{"action":"start","scene":"title","afterTicks":60}},{"use":"followParent"}],

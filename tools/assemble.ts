@@ -346,8 +346,8 @@ function systemItems(def: Record<string, unknown>): LooseSystem[] {
 }
 
 /** 시스템이 발생시키는 이벤트 이름 (with 의 emits 파라미터, 씬 포함: 빌트인·기능 모듈 + 게임 전용 시스템 own) + 고정 이름 이벤트(scene) */
-function eventNames(def: Record<string, unknown>, own: SystemRegistry): string[] {
-  const names = new Set<string>(FIXED_EVENTS);
+function eventNames(def: Record<string, unknown>, own: SystemRegistry, extra: string[] = []): string[] {
+  const names = new Set<string>([...FIXED_EVENTS, ...extra]);
   const known: SystemRegistry = { ...allSystems, ...own };
   for (const s of systemItems(def)) {
     const sys = typeof s.use === "string" && Object.hasOwn(known, s.use) ? known[s.use] : undefined;
@@ -386,7 +386,7 @@ export function systemsSource(def: Record<string, unknown>, ownFile: boolean): s
 const constMap = (name: string, keys: string[]) => [`export const ${name} = {`, ...keys.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(k)},`), "} as const;"];
 
 /** 조립된 정의 → components.gen.ts 내용 (컴포넌트 C·필드 F·변수 V·시스템이 내는 이벤트 E). gameSystems = 게임 전용 시스템 (그 emits 도 E 에 넣는다) */
-export function componentsSource(def: Record<string, unknown>, gameSystems: SystemRegistry = {}): string {
+export function componentsSource(def: Record<string, unknown>, gameSystems: SystemRegistry = {}, extraEvents: string[] = []): string {
   const own = (typeof def.components === "object" && def.components !== null ? def.components : {}) as Record<string, Record<string, unknown>>;
   const all: Record<string, string[]> = {};
   for (const [name, c] of Object.entries(BUILTIN_COMPONENTS)) all[name] = Object.keys(c.fields);
@@ -417,7 +417,7 @@ export function componentsSource(def: Record<string, unknown>, gameSystems: Syst
           "export const playerVars = (s: { players: { vars: object }[] }, n: number): PlayerVars => s.players[n - 1].vars as PlayerVars;",
         ]
       : []),
-    ...constMap("E", eventNames(def, gameSystems)),
+    ...constMap("E", eventNames(def, gameSystems, extraEvents)),
     "",
   ];
   return lines.join("\n");
@@ -445,10 +445,17 @@ function ownSystems(dir: string, errs: string[]): SystemRegistry {
   }
 }
 
-/** 모든 게임을 조립해 game.gen.json 을 쓴다 (check 면 쓰지 않고 다른지만 본다). 오류 목록을 돌려준다 */
-export function assembleAll(base = ".", check = false): string[] {
+/** 게임 전용 시스템(systems.ts)이 emits 로 내는 이벤트 이름 (빌트인·모듈이 내는 것은 뺀다) */
+export function ownEventNames(def: Record<string, unknown>, own: SystemRegistry): string[] {
+  const shared = new Set(eventNames(def, {}));
+  return eventNames(def, own).filter((n) => !shared.has(n));
+}
+
+/** 모든 게임을 조립해 game.gen.json 을 쓴다 (check 면 쓰지 않고 다른지만 본다). 오류 목록을 돌려준다.
+ *  siteEvents 를 주면 배포 빌드: 커뮤니티 게임의 systems.ts 를 실행하지 않고, 그 게임 전용 이벤트 이름(E)을 이 값(게임 id → 이름 목록, 데이터)에서 받는다 */
+export function assembleAll(base = ".", check = false, siteEvents?: Record<string, unknown>): string[] {
   const errs: string[] = [];
-  for (const dir of gameDirs(base)) {
+  for (const { id, root, dir } of gameFolders(base)) {
     const { def, errors } = assembleGame(dir);
     errs.push(...errors);
     if (errors.length) continue;
@@ -459,15 +466,37 @@ export function assembleAll(base = ".", check = false): string[] {
     const beforeEvents = (src: string) => src.slice(0, src.indexOf("export const E ="));
     const first = componentsSource(def);
     if (!check && (!existsSync(compPath) || beforeEvents(readFileSync(compPath, "utf8")) !== beforeEvents(first))) writeFileSync(compPath, first);
-    const own = ownSystems(dir, errs);
-    writeIfChanged(compPath, componentsSource(def, own), check, errs, "컴포넌트 상수가 정의와 다르다 (npm run assemble)");
+    const site = siteEvents !== undefined && root === "community";
+    const given = site ? siteEvents[id] : undefined;
+    const extra = Array.isArray(given) ? given.filter((n): n is string => typeof n === "string") : [];
+    const own = site ? {} : ownSystems(dir, errs);
+    writeIfChanged(compPath, componentsSource(def, own, extra), check, errs, "컴포넌트 상수가 정의와 다르다 (npm run assemble)");
     writeIfChanged(join(dir, SYSTEMS_FILE), systemsSource(def, existsSync(join(dir, "systems.ts"))), check, errs, "시스템 목록이 정의와 다르다 (npm run assemble)");
   }
   return errs;
 }
 
+/** 커뮤니티 게임마다 게임 전용 이벤트 이름 (배포 빌드에 데이터로 넘긴다, --write-events) */
+export function communityEvents(base = "."): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const { id, dir } of gameFolders(base, ["community"])) {
+    const { def, errors } = assembleGame(dir);
+    if (!errors.length) out[id] = ownEventNames(def, ownSystems(dir, []));
+  }
+  return out;
+}
+
+// --write-events <파일>: 조립한 뒤 커뮤니티 게임 전용 이벤트 이름을 파일에 쓴다 (검사 단계, 게임 코드를 실행한다).
+// --site <파일>: 배포 빌드용 조립. 커뮤니티 게임 코드를 실행하지 않고 그 파일의 이벤트 이름을 쓴다 (.github/workflows/ci.yml site)
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const errs = assembleAll(".", process.argv.includes("--check"));
+  const arg = (flag: string) => {
+    const i = process.argv.indexOf(flag);
+    return i < 0 ? undefined : process.argv[i + 1];
+  };
+  const site = arg("--site");
+  const errs = assembleAll(".", process.argv.includes("--check"), site === undefined ? undefined : (JSON.parse(readFileSync(site, "utf8")) as Record<string, unknown>));
+  const events = arg("--write-events");
+  if (events !== undefined) writeFileSync(events, JSON.stringify(communityEvents()) + "\n");
   if (errs.length) {
     console.error(`게임 정의 조립 오류 ${errs.length}개:\n` + errs.map((e) => `  - ${e}`).join("\n"));
     process.exit(1);
