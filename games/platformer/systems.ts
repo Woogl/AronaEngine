@@ -219,7 +219,7 @@ const king = system(
           c.vx[r] = 0;
           show(p.dazed);
           if (!grounded) continue;
-          ctx.spawn(p.corpse, { at: id, pos: { y: feet - halfHeight(p.corpse) } });
+          ctx.spawn(p.corpse, { at: id, pos: { y: feet - halfHeight(p.corpse) }, facing: 1 }); // 울며 오른쪽으로 달아난다 (corpse vel.x 와 같은 쪽)
           ctx.spawn(p.flag, { at: id, pos: { y: feet - halfHeight(p.flag) }, facing: 1 });
           ctx.emit(p.downEvent, id);
           ctx.destroy(id);
