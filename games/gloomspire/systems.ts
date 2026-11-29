@@ -33,7 +33,7 @@ const clock = (ticks: number) => {
 
 /**
  * 구역에 들어온 첫 틱: 들어온 문(vars.entry 와 door.id 가 같은 문) 옆 spawnGap px 에 주인공을 세우고, 얻은 능력을 주인공 필드(wing·dash·knife)로 옮기고,
- * 이미 먹은 유물·조각, 쓰러뜨린 오우거·드래곤, 꿰뚫은 살점 막을 지우고, 구역 이름(names[area])을 띄운다. 체력이 0 이면(쓰러진 뒤) 가득 채운다
+ * 이미 먹은 유물·조각·가진 영혼의 구슬, 쓰러뜨린 오우거·드래곤, 꿰뚫은 살점 막을 지우고, 구역 이름(names[area])을 띄운다. 체력이 0 이면(쓰러진 뒤) 가득 채운다
  */
 const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱에 주인공을 들어온 문 옆에 세우고 능력·먹은 유물·쓰러진 중간 보스·열린 막·구역 이름을 정리한다", (ctx, p) => {
   const v = vars(ctx.game);
@@ -71,7 +71,8 @@ const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱�
     for (let r = 0; r < t.ids.length; r++) {
       const k = kind?.[r] ?? 0;
       const gone = (k === 2 && v[V.hasWing]) || (k === 3 && v[V.hasDash]) || (k === 4 && v[V.shardGate]) || (k === 5 && v[V.shardCrypt]) || (k === 6 && v[V.shardForest]) || (k === 7 && (v[V.hasDagger] || !v[V.dragonDown])) || (k === 8 && v[V.shardCaverns]);
-      if (gone) ctx.destroy(t.ids[r]);
+      const placedSoul = k === 9 && listHas(v[V.souls], String(ctx.get(t.ids[r])?.components.soul_orb?.soul ?? ""));
+      if (gone || placedSoul) ctx.destroy(t.ids[r]);
     }
   }
   if (v[V.ogreDown]) for (const t of ctx.tables(C.ogre)) for (const id of t.ids) ctx.destroy(id);
@@ -102,9 +103,10 @@ const heroAct = system(
   {
     attack: ref("action"), up: ref("action"), down: ref("action"), left: ref("action"), right: ref("action"), slash: ref("prefab"),
     attackTicks: num(), strikeAt: num(), cooldownTicks: num(), knockSpeed: num(), standH: num(), crouchH: num(), plungeFall: num(),
-    grabTop: num(), grabBottom: num(), climbTicks: num(), swingEvent: emits(), climbEvent: emits(),
+    grabTop: num(), grabBottom: num(), climbTicks: num(), swingEvent: emits(), climbEvent: emits(), dash: ref("action"), slideSpeed: num(), slideTicks: num(),
+    slideEvent: emits(),
   },
-  "베기(위·숙여·아래 찍기·두 번째 타 찌르기)·숙이기·턱 잡고 오르기·맞은 뒤 밀려남·돌아올 땅 기록. inputMove·jump 뒤, gravity 앞에 둔다",
+  "베기(위·숙여·아래 찍기·두 번째 타 찌르기)·숙이기·미끄러지기·턱 잡고 오르기·맞은 뒤 밀려남·돌아올 땅 기록. inputMove·jump 뒤, gravity 앞에 둔다",
   (ctx, p) => {
     const ts = ctx.def.tilemap?.tileSize ?? 1;
     const solid = (x: number, y: number) => solidAt(ctx.def, x, y);
@@ -113,10 +115,10 @@ const heroAct = system(
       const c = core(t);
       const col = (f: string) => numCol(t, f);
       const [atk, cd, stun, knock, safeX, safeY] = [col(F.hero.atk), col(F.hero.cd), col(F.hero.stun), col(F.hero.knock), col(F.hero.safeX), col(F.hero.safeY)];
-      const [aim, combo, queued, crouch, climb, toss] = [col(F.hero.aim), col(F.hero.combo), col(F.hero.queued), col(F.hero.crouch), col(F.hero.climb), col(F.hero.toss)];
+      const [aim, combo, queued, crouch, climb, toss, slide] = [col(F.hero.aim), col(F.hero.combo), col(F.hero.queued), col(F.hero.crouch), col(F.hero.climb), col(F.hero.toss), col(F.hero.slide)];
       const [fromX, fromY, toX, toY] = [col(F.hero.fromX), col(F.hero.fromY), col(F.hero.toX), col(F.hero.toY)];
       const dashing = col(F.dash.ticks);
-      if (!atk || !cd || !stun || !knock || !safeX || !safeY || !aim || !combo || !queued || !crouch || !climb || !toss || !fromX || !fromY || !toX || !toY) continue;
+      if (!atk || !cd || !stun || !knock || !safeX || !safeY || !aim || !combo || !queued || !crouch || !climb || !toss || !slide || !fromX || !fromY || !toX || !toY) continue;
       for (let r = 0; r < t.ids.length; r++) {
         const id = t.ids[r];
         const ground = !!c.onGround[r];
@@ -171,7 +173,13 @@ const heroAct = system(
         }
         // 숙이기: 몸을 낮추고 (발은 그대로) 서지 않는다. 일어설 때 머리 위가 막혀 있으면 계속 숙인다
         const feet = c.y[r] + c.h[r] / 2;
-        const want = ground && held(p.down) && !dashing?.[r] && stun[r] === 0 && (atk[r] === 0 || aim[r] === 2);
+        // 미끄러지기: 숙인 채 dash 를 누르면 slideTicks 동안 숙인 키로 바라보는 쪽으로 미끄러진다 (점점 느려짐). 공중·맞음·베는 중이면 끊긴다
+        if (slide[r] > 0) slide[r] = ground && stun[r] === 0 && atk[r] === 0 ? slide[r] - 1 : 0;
+        else if (crouch[r] && ground && stun[r] === 0 && atk[r] === 0 && ctx.pressed.has(p.dash)) {
+          slide[r] = p.slideTicks;
+          ctx.emit(p.slideEvent, id);
+        }
+        const want = slide[r] > 0 || (ground && held(p.down) && !dashing?.[r] && stun[r] === 0 && (atk[r] === 0 || aim[r] === 2));
         if (want && !crouch[r]) {
           crouch[r] = 1;
           c.h[r] = p.crouchH;
@@ -181,7 +189,9 @@ const heroAct = system(
           c.h[r] = p.standH;
           c.y[r] = feet - p.standH / 2;
         }
-        if (crouch[r] || (atk[r] > 0 && ground && aim[r] !== 3)) c.vx[r] = 0;
+        if (crouch[r] && slide[r] === 0 && held(p.left) !== held(p.right)) c.facing[r] = held(p.left) ? -1 : 1; // 숙인 채 돌아선다 (좁은 틈에서 되돌아 미끄러지게)
+        if (slide[r] > 0) c.vx[r] = face(c.facing[r]) * p.slideSpeed * (0.4 + (0.6 * slide[r]) / p.slideTicks);
+        else if (crouch[r] || (atk[r] > 0 && ground && aim[r] !== 3)) c.vx[r] = 0;
         if (stun[r] > 0) c.vx[r] = knock[r] * p.knockSpeed;
         // 턱 잡기: 공중에서 바라보는 쪽 벽을 누르고, 그 벽 칸 위가 비어 있고, 턱 끝이 머리 아래 grabTop~grabBottom 에 있으면
         const dir = face(c.facing[r]);
@@ -233,18 +243,22 @@ const swordFollow = system(
   },
 );
 
-/** 주인공 그림 상태 hero.pose: 맞음 → hurt, 턱 오르기 → climb, 대시 → dash, 베기 갈래 → upslash·crouchslash·crouchthrust·plunge·thrust·slash·airslash, 단검 던지기 → throw, 숙임 → crouch, 아니면 motion.state */
-const pose = system({ tag: ref("component") }, "hero.pose 를 맞음·턱 오르기·대시·베기 갈래·던지기·숙임·움직임(motion.state) 순으로 정한다. motionState 뒤, animate 앞에 둔다", (ctx, p) => {
+/**
+ * 주인공 그림 상태 hero.pose: 맞음 → hurt, 턱 오르기 → climb, 대시 → dash, 미끄러지기 → slide, 베기 갈래 → upslash·crouchslash·crouchthrust·plunge·thrust·slash·airslash,
+ * 단검 던지기 → throw (위로 throwup, 숙여 crouchthrow: hero.tossAim 1·2), 숙임 → crouch, 아니면 motion.state
+ */
+const pose = system({ tag: ref("component") }, "hero.pose 를 맞음·턱 오르기·대시·미끄러지기·베기 갈래·던지기·숙임·움직임(motion.state) 순으로 정한다. motionState 뒤, animate 앞에 둔다", (ctx, p) => {
   const attacks = ["slash", "upslash", "crouchslash", "plunge"];
   for (const t of ctx.tables(p.tag)) {
     const c = core(t);
     const out = fieldCol(t, F.hero.pose), motion = fieldCol(t, F.motion.state);
-    const [atk, stun, dashing, aim, combo, crouch, climb, toss] = [F.hero.atk, F.hero.stun, F.dash.ticks, F.hero.aim, F.hero.combo, F.hero.crouch, F.hero.climb, F.hero.toss].map((f) => numCol(t, f));
+    const [atk, stun, dashing, aim, combo, crouch, climb, toss, slide, tossAim] = [F.hero.atk, F.hero.stun, F.dash.ticks, F.hero.aim, F.hero.combo, F.hero.crouch, F.hero.climb, F.hero.toss, F.hero.slide, F.hero.tossAim].map((f) => numCol(t, f));
     if (!out) continue;
     for (let r = 0; r < t.ids.length; r++) {
       const a = aim?.[r] ?? 0, second = !!combo?.[r];
       const attack = a === 2 && second ? "crouchthrust" : a === 0 && second ? "thrust" : a === 0 && !c.onGround[r] ? "airslash" : attacks[a];
-      out[r] = stun?.[r] ? "hurt" : climb?.[r] ? "climb" : dashing?.[r] ? "dash" : atk?.[r] ? attack : toss?.[r] ? "throw" : crouch?.[r] ? "crouch" : String(motion?.[r] || "idle");
+      const thrown = ["throw", "throwup", "crouchthrow"][tossAim?.[r] ?? 0] ?? "throw";
+      out[r] = stun?.[r] ? "hurt" : climb?.[r] ? "climb" : dashing?.[r] ? "dash" : slide?.[r] ? "slide" : atk?.[r] ? attack : toss?.[r] ? thrown : crouch?.[r] ? "crouch" : String(motion?.[r] || "idle");
     }
   }
 });
@@ -781,6 +795,7 @@ function dropSoul(ctx: Ctx, foe: Entity, orb: string, chance: number, rise: numb
     if (!Number(foe.components.foe?.heavy) && ctx.rng.next() >= chance) return;
     const id = ctx.spawn(orb, { pos: { x: foe.pos.x, y: foe.pos.y - rise } });
     ctx.setField(id, F.soul_orb.soul, name); // 그림은 souls 시스템이 입힌다 (dressSouls)
+    ctx.setField(id, F.soul_orb.free, 1);
     return;
   }
 }
@@ -802,17 +817,18 @@ function absorbSoul(ctx: Ctx, name: string, hint: string) {
  * 영혼의 힘. 낀 늘 켜짐 영혼(soulPassive)의 effect 를 고른다: heart 최대 체력 +power, edge 칼 피해 +power (hero.edge), leech 적을 쓰러뜨리면 power 확률로 체력 +1,
  * spring 뛰는 힘 ×power, fins 물에서 데지 않음 (hero.fins), nose 지도에 못 간 칸의 유물도 (soulNose). 낀 기술 영혼(soulActive)은 action 을 누르면
  * 쿨다운(hero.soulCd)이 끝났을 때 soul.shot 을 muzzle [앞, 위아래] 자리에서 바라보는 쪽 부채꼴로 쏘고 (orbit 이면 둘레에 고르게) 주인공은 tossTicks 동안 던지는 그림, castEvent.
- * 영혼 구슬은 주인공에게 pull px/s 로 끌려온다. HUD 줄 soulLine 을 적는다. rules 뒤에 둔다 (killEvent·jumpEvent 를 본다)
+ * 적이 떨어뜨린 영혼 구슬은 주인공에게 pull px/s 로 끌려온다. HUD 줄 soulLine 을 적는다. rules 뒤에 둔다 (killEvent·jumpEvent 를 본다)
  */
 const souls = system(
   { action: ref("action"), tossTicks: num(), castEvent: emits(), killEvent: ref("event"), jumpEvent: ref("event"), muzzle: arr(num()), pull: num(), ready: str(), wait: str() }, "낀 영혼의 늘 켜짐 효과를 걸고, 기술 영혼을 쓴다. rules 뒤에 둔다", (ctx, p) => {
   const v = vars(ctx.game);
   dressSouls(ctx, C.soul_orb, F.soul_orb.soul);
   const hp0 = heroAt(ctx);
-  // 영혼 구슬은 주인공에게 pull px/s 로 끌려온다 (구덩이 위·닿지 않는 곳에 남아 잃어버리지 않게)
+  // 적이 떨어뜨린 영혼 구슬(soul_orb.free)은 주인공에게 pull px/s 로 끌려온다 (구덩이 위·닿지 않는 곳에 남아 잃어버리지 않게). 구역에 놓인 구슬은 제자리
   for (const t of ctx.tables(C.soul_orb)) {
-    const c = core(t);
+    const c = core(t), free = numCol(t, F.soul_orb.free);
     for (let r = 0; r < t.ids.length && hp0; r++) {
+      if (!free?.[r]) continue;
       const dx = hp0.x - c.x[r], dy = hp0.y - c.y[r], d = Math.sqrt(dx * dx + dy * dy) || 1;
       [c.vx[r], c.vy[r]] = [(dx / d) * p.pull, (dy / d) * p.pull];
     }
@@ -935,7 +951,7 @@ const rules = system(
   {
     poof: ref("prefab"), spark: ref("prefab"), fallen: ref("prefab"), heal: ref("prefab"), healChance: num(), deathTicks: num(), bannerTicks: num(),
     relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"), veilHint: str(), stunTicks: num(), bossStunTicks: num(), bounce: num(), bonesHint: str(), crackEvent: emits(),
-    trophy: ref("prefab"), membraneHint: str(), tossTicks: num(), openEvent: emits(), soulOrb: ref("prefab"), soulChance: num(), soulRise: num(), soulMenuHint: str(),
+    trophy: ref("prefab"), membraneHint: str(), tossTicks: num(), openEvent: emits(), soulOrb: ref("prefab"), soulChance: num(), soulRise: num(), soulMenuHint: str(), up: ref("action"),
   },
   "베기·피해·용암·쓰러짐과 다시 시작·유물·문·보스 처치와 기록을 처리한다",
   (ctx, p) => {
@@ -1079,7 +1095,11 @@ const rules = system(
       ctx.destroy(e.a);
     }
     for (const e of ctx.events("nick")) [v[V.banner], v[V.bannerT]] = [p.membraneHint, 0];
-    for (const e of ctx.events("toss")) ctx.setField(e.a, F.hero.toss, p.tossTicks);
+    for (const e of ctx.events("toss")) {
+      // 던지는 그림: ↑ 를 누르고 있으면 위로, 숙였으면 숙여서
+      ctx.setField(e.a, F.hero.toss, p.tossTicks);
+      ctx.setField(e.a, F.hero.tossAim, ctx.input.has(p.up) ? 1 : Number(ctx.get(e.a)?.components.hero?.crouch ?? 0) ? 2 : 0);
+    }
 
     for (const e of ctx.events("pickup")) {
       const it = ctx.get(e.b);
