@@ -252,7 +252,10 @@ export function gameSchema(registry: SystemRegistry): S {
         },
         tickRate: { ...num, description: "초당 시뮬레이션 틱 수" },
         world,
-        view: obj({ width: num, height: num }, ["width", "height"]),
+        view: obj(
+          { width: num, height: num, expand: { ...bool, description: "true 면 창 비율이 view 와 다를 때 검은 띠 대신 view 둘레의 월드·배경을 더 그린다 (2D, 보이기만). HUD 는 가까운 화면 가장자리에 붙는다" } },
+          ["width", "height"],
+        ),
         camera,
         light,
         terrain,

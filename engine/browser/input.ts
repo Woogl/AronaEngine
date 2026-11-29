@@ -1,7 +1,7 @@
 // 브라우저 입력 → 액션 이름 배열. 키보드·게임패드·마우스·터치가 모두 같은 액션으로 모인다.
 // 시뮬레이션에는 액션 이름과 토큰(def.pointer 일 때 "@x,y" 포인터, 스틱을 기울이면 "~x,y")만 들어간다 (멀티플레이/리플레이 경계).
 // 플레이어가 여럿인 게임(game.json players): 키보드는 players.keys 의 키가 2번부터의 것이고, 게임패드는 꽂힌 순서대로 1번·2번…, 마우스·터치는 1번이다. 2번부터의 토큰은 앞에 "2:" 가 붙는다.
-import { viewSize } from "../sim/camera.ts";
+import { screenFrame } from "../sim/camera.ts";
 import { DIR_ACTIONS, type GameDef } from "../sim/types.ts";
 import { asPlayer, STICK_SCALE } from "../sim/world.ts";
 import { keyName } from "./keys.ts";
@@ -98,8 +98,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
     for (const [action, keys] of Object.entries(map)) for (const k of keys) otherKeys.set(keyName(k), tokenOf(i + 2, action));
   });
   const actionOfKey = (key: string) => otherKeys.get(keyName(key)) ?? keyAction(key);
-  const view = viewSize(def);
-  /** 화면(view) 좌표 (카메라 적용 전). 캔버스가 창에 맞게 커져도 게임 좌표는 view 크기 그대로다 */
+  /** 화면(view) 좌표 (카메라 적용 전). 캔버스가 창에 맞게 커져도 게임 좌표는 view 크기 그대로다 (view.expand 로 넓힌 둘레는 0 보다 작거나 view 보다 큰 값) */
   let pointer: { x: number; y: number } | undefined;
   /** 마지막으로 누른 자리: 한 틱보다 짧은 터치(누르자마자 떼어 pointer 가 사라짐)도 다음 틱에 누른 자리와 함께 들어가게 기억한다 */
   let tapPoint: { x: number; y: number } | undefined;
@@ -119,8 +118,8 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
   addEventListener("blur", () => (held.clear(), mouseHeld.clear(), touchHeld.clear(), (touchStick = undefined)));
 
   const toCanvas = (e: { clientX: number; clientY: number }) => {
-    const r = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * view.width, y: ((e.clientY - r.top) / r.height) * view.height };
+    const r = canvas.getBoundingClientRect(), f = screenFrame(def, r.width / r.height);
+    return { x: ((e.clientX - r.left) / r.width) * f.width - f.ox, y: ((e.clientY - r.top) / r.height) * f.height - f.oy };
   };
   canvas.addEventListener("pointermove", (e) => void (pointer = toCanvas(e)));
   /** 캔버스를 누름: 그 자리가 포인터가 되고 btn 에 매핑된 액션을 누른다 (조이스틱 영역을 짧게 탭한 것도 여기로 온다) */

@@ -403,7 +403,12 @@ export interface GameDef {
   /** 키트로 놓는 UI (패널·버튼·메뉴·대화창). 씬에 들어갈 때 initial 다음에 엔티티로 만든다 */
   widgets?: WidgetDef[];
   /** 캔버스(화면) 크기. 없으면 world 크기. world 보다 작으면 camera 로 스크롤 */
-  view?: { width: number; height: number };
+  view?: {
+    width: number;
+    height: number;
+    /** true 면 창 비율이 view 와 다를 때 검은 띠 대신 view 둘레의 월드·배경을 더 그린다 (2D 만, 보이기만: 판정·해시는 view 그대로). view 는 늘 다 보이는 칸이 된다. HUD 는 x·y 가 view 의 왼쪽·가운데·오른쪽(위·가운데·아래) 1/3 중 어디냐에 따라 화면 가장자리·가운데에 붙는다 */
+    expand?: boolean;
+  };
   /** 화면이 따라갈 대상과 따라가는 방식 (state.camera). 2D 는 follow 엔티티 모두를, 3D(orbit)는 번호가 가장 작은 것을 */
   camera?: CameraDef;
   /** 2D 어둠: 월드 층(배경·타일·엔티티·파티클)에 곱하는 색 (#000 = 캄캄, #fff = 그대로). glow 컴포넌트를 가진 엔티티 둘레만 밝다. HUD 와 unlit 컴포넌트 엔티티는 어두워지지 않는다 */

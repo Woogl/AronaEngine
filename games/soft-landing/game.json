@@ -7,6 +7,7 @@
   "tags": ["퍼즐","물리 퍼즐","카툰","귀여운","캐주얼","짧은"],
   "tickRate": 60,
   "world": {"width":1600,"height":900,"background":"#8fd3ff"},
+  "view": {"width":1600,"height":900,"expand":true},
   "pointer": true,
   "touch": {"move":"none","buttons":["retry"]},
   "actions": {
