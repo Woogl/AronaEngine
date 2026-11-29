@@ -28,5 +28,9 @@
   },
   "collider": {"w":54,"h":160},
   "sprite": "umbra_walk",
+  "children": [
+    {"prefab":"hp_back","offset":{"x":0,"y":-70},"flip":false},
+    {"prefab":"hp_fill_foe","offset":{"x":0,"y":-70},"flip":false}
+  ],
   "facing": -1
 }

@@ -90,7 +90,7 @@
     "hana": {},
     "kaede": {},
     "umbra": {},
-    "hpbar": {"fill":false},
+    "hpbar": {},
     "shot": {"speed":400,"target":0,"dmg":0,"splash":0,"heal":0,"side":1,"tx":0,"ty":0},
     "base": {"side":1,"cool":0},
     "card": {"slot":0,"pick":-1},
@@ -240,7 +240,7 @@
       }
     },
     {"use":"followParent"},
-    {"use":"bars","with":{"w":38,"ally":"#7ff0c8","foe":"#ff6b9a"}},
+    {"use":"healthBar","with":{"of":"unit.hp","max":"unit.max"}},
     {
       "use": "ending",
       "with": {

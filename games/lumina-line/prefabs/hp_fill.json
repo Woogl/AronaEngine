@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"hpbar":{"fill":true}},
+  "components": {"meter":{"w":38}},
   "collider": {"w":38,"h":4},
   "color": "#7ff0c8",
   "z": 41

@@ -106,6 +106,8 @@ function damage(ctx: Ctx, r: HitRules, id: number, amount: number, heavy: boolea
     c.vx[l.row] = 0;
     ctx.setField(id, F.lifespan.ticks, r.dieTicks);
     ctx.emit(r.down, id);
+    // 쓰러진 소녀의 체력 막대(배경·채움 자식)를 치운다
+    for (const tag of [C.hpbar, C.meter]) for (const { t, row } of ctx.rows(tag)) if (nums(t, F.parent.id)[row] === id) ctx.destroy(t.ids[row]);
     return;
   }
   if (heavy || dmg * 100 >= max[l.row] * r.heavy) {
@@ -651,31 +653,6 @@ const shots = system(
   },
 );
 
-const bars = system(
-  { w: num("가득 찬 막대 너비"), ally: str(), foe: str() },
-  "유닛 머리 위 체력 막대 (hpbar.fill 인 자식): 너비를 hp/max 비율로, 왼쪽에 붙여 줄이고 색은 편마다",
-  (ctx, p) => {
-    for (const t of ctx.tables(C.hpbar)) {
-      const fill = fieldCol(t, F.hpbar.fill), owner = nums(t, F.parent.id), ox = nums(t, F.parent.ox);
-      const c = core(t);
-      for (let r = 0; r < t.ids.length; r++) {
-        const o = ctx.locate(owner[r]);
-        const hp = o && numCol(o.t, F.unit.hp);
-        if (!o || !hp) continue;
-        const dead = OUT.has(String(fieldCol(o.t, F.fsm.state)?.[o.row]));
-        if (!fill?.[r]) {
-          c.color[r] = dead ? "#0000" : "#2a1f3acc";
-          continue;
-        }
-        const w = dead ? 0 : Math.max(0, Math.round((p.w * hp[o.row]) / Math.max(1, nums(o.t, F.unit.max)[o.row])));
-        c.w[r] = Math.max(1, w);
-        ox[r] = -(p.w - w) / 2;
-        c.color[r] = dead || w === 0 ? "#0000" : nums(o.t, F.unit.side)[o.row] > 0 ? p.ally : p.foe;
-      }
-    }
-  },
-);
-
 const ending = system(
   { won: ref("scene"), lost: ref("scene"), victory: emits(), defeat: emits(), boom: emits(), after: num("끝난 뒤 결과 화면까지 틱"), every: num(), dieTicks: num() },
   "그림자 기지 체력이 0 이 되면 승리(victory): 적이 모두 쓰러지고 아군은 승리 자세, 기지에서 폭발이 이어진 뒤 won 씬 (cleared 기록). 우리 기지가 0 이면 패배(defeat) 뒤 lost 씬",
@@ -766,4 +743,4 @@ const menu = system(
   },
 );
 
-export const systems: SystemRegistry = { deal, foeAi, skills, fight, shots, bars, ending, cutin, menu };
+export const systems: SystemRegistry = { deal, foeAi, skills, fight, shots, ending, cutin, menu };
