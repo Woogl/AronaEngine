@@ -136,6 +136,18 @@ test("줄 가까이만 지나가도 끊기고, 멀리 그으면 아무 일도 �
   assert.equal(count(sc.state, "link"), 0);
 });
 
+test("모든 판에서 외계인·발판·벨 수 있는 것은 화면(view) 안에 다 보인다 (휴대폰 세로·가로 어디서나)", () => {
+  const view = def.view ?? def.world;
+  for (const scene of Object.keys(def.scenes ?? {}).filter((id) => id.startsWith("level"))) {
+    const sc = scenario({ def: { ...def, startScene: scene }, systems });
+    for (const e of entities(sc.state)) {
+      if (!["alien", "pad", "soft", "tnt", "link"].some((c) => Object.hasOwn(e.components, c))) continue;
+      const { x, y } = e.pos, w = e.collider.w / 2, h = e.collider.h / 2;
+      assert.ok(x - w >= 0 && x + w <= view.width && y - h >= 0 && y + h <= view.height, `${scene} ${e.prefab} (${x}, ${y})`);
+    }
+  }
+});
+
 test("아무것도 베지 않으면 어느 스테이지도 저절로 끝나지 않는다", () => {
   for (const scene of Object.keys(def.scenes ?? {}).filter((id) => id.startsWith("level"))) {
     const sc = at(scene).wait(900);
@@ -164,7 +176,8 @@ test("뚜껑문: 줄을 끊으면 경첩 달린 문이 열려 외계인이 아�
 test("도미노: 공이 비탈을 굴러 기둥을 차례로 넘어뜨리고 외계인을 발판으로 민다", () => {
   const sc = at("level4");
   slash(sc, "link", 3).within(500, (_s, ev) => ev.some((e) => e.type === "landed"), "착륙");
-  for (let i = 0; i < 5; i++) assert.ok(Math.abs(Number(where(sc.state, "domino", i).components.body.angle)) > 30, `기둥 ${i} 이 넘어졌다`);
+  assert.equal(count(sc.state, "domino"), 4);
+  for (let i = 0; i < count(sc.state, "domino"); i++) assert.ok(Math.abs(Number(where(sc.state, "domino", i).components.body.angle)) > 30, `기둥 ${i} 이 넘어졌다`);
 });
 
 test("도개교: 다리를 내리기 전에 외계인을 굴리면 틈으로 떨어진다", () => {

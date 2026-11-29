@@ -6,8 +6,8 @@
   "description": "줄을 끊고 문을 열고 도미노를 넘어뜨려 외계인을 초록 발판에 내려놓는 물리 퍼즐",
   "tags": ["퍼즐","물리 퍼즐","카툰","귀여운","캐주얼","짧은"],
   "tickRate": 60,
-  "world": {"width":1600,"height":900,"background":"#8fd3ff"},
-  "view": {"width":1600,"height":900,"expand":true},
+  "world": {"width":960,"height":900,"background":"#8fd3ff"},
+  "view": {"width":960,"height":900,"expand":true},
   "pointer": true,
   "touch": {"move":"none","buttons":["retry"]},
   "actions": {
@@ -145,9 +145,9 @@
   "hud": [
     {"text":"STAGE {level}","x":40,"y":64,"size":40,"color":"#1b2a41","shadow":false},
     {"text":"벤 횟수 {cuts} · 목표 {par}","x":40,"y":106,"size":24,"color":"#1b2a41","shadow":false},
-    {"text":"{hint}","x":800,"y":64,"align":"center","size":30,"color":"#1b2a41","shadow":false},
-    {"text":"Z 다시","x":1560,"y":64,"align":"right","size":24,"color":"#1b2a41","shadow":false},
-    {"text":"{notice}","x":800,"y":250,"align":"center","size":64},
-    {"icon":"star_gold","repeat":"stars","x":695,"y":340,"size":56}
+    {"text":"{hint}","x":480,"y":64,"align":"center","size":30,"color":"#1b2a41","shadow":false},
+    {"text":"Z 다시","x":920,"y":64,"align":"right","size":24,"color":"#1b2a41","shadow":false},
+    {"text":"{notice}","x":480,"y":250,"align":"center","size":64},
+    {"icon":"star_gold","repeat":"stars","x":375,"y":340,"size":56}
   ]
 }
