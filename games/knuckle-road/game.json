@@ -565,7 +565,7 @@
           "air": "goblin_air",
           "land": "goblin_land",
           "getup": "goblin_getup",
-          "dead": "goblin_down"
+          "dead": "goblin_land"
         }
       }
     },
@@ -584,7 +584,7 @@
           "air": "skulk_air",
           "land": "skulk_land",
           "getup": "skulk_getup",
-          "dead": "skulk_down"
+          "dead": "skulk_land"
         }
       }
     },
@@ -603,7 +603,7 @@
           "air": "thug_air",
           "land": "thug_land",
           "getup": "thug_getup",
-          "dead": "thug_down"
+          "dead": "thug_land"
         }
       }
     },
@@ -621,7 +621,7 @@
           "air": "ram_air",
           "land": "ram_land",
           "getup": "ram_getup",
-          "dead": "ram_down",
+          "dead": "ram_land",
           "rush": "ram_rush"
         }
       }
@@ -641,7 +641,7 @@
           "air": "imp_air",
           "land": "imp_land",
           "getup": "imp_getup",
-          "dead": "imp_down"
+          "dead": "imp_land"
         }
       }
     },
@@ -677,7 +677,7 @@
           "air": "boss_air",
           "land": "boss_land",
           "getup": "boss_getup",
-          "dead": "boss_down",
+          "dead": "boss_land",
           "charge": "boss_charge",
           "summon": "boss_summon"
         }
@@ -698,7 +698,7 @@
           "air": "gunner_air",
           "land": "gunner_land",
           "getup": "gunner_getup",
-          "dead": "gunner_down"
+          "dead": "gunner_land"
         }
       }
     },
@@ -717,7 +717,7 @@
           "air": "sniper_air",
           "land": "sniper_land",
           "getup": "sniper_getup",
-          "dead": "sniper_down"
+          "dead": "sniper_land"
         }
       }
     },

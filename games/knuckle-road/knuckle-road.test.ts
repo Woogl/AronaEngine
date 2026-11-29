@@ -433,6 +433,15 @@ test("승천 어퍼에 맞은 적은 공중에 떠올랐다가 떨어져 땅에 
   s.within(200, (state) => st(foes(state)[0]) === "getup", "일어난다");
 });
 
+test("공중에서 쓰러뜨린 적은 누운 채로 사라진다 (dead 그림도 누운 자세)", () => {
+  const d = arena([{ prefab: "goblin", x: 370 }]);
+  const weak = { ...d.prefabs.goblin, components: { ...d.prefabs.goblin.components, fighter: { hp: 10, maxHp: 10, kind: "goblin" } } };
+  const s = start({ ...d, prefabs: { ...d.prefabs, goblin: weak } });
+  keys(s, ["down", "up", "attack"]);
+  s.within(200, (state) => st(foes(state)[0]) === "dead", "쓰러진다");
+  assert.equal(foes(s.state)[0].sprite, "goblin_land");
+});
+
 test("떠 있는 적을 치면 다시 떠오르고 (저글링), 맞을수록 빨리 떨어지며 몇 번 뒤로는 맞지 않는다", () => {
   const s = launched();
   const airHits = () => s.events.filter((e) => e.type === "hit").length;
