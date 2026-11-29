@@ -85,9 +85,9 @@
 ## modules/rigid
 - 물리 엔진: Rapier 2D (`@dimforge/rapier2d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0
 
-## games/riverhold
-- 그림: Isometric Medieval Pack — Artyom Zagorskiy, https://artyom-zagorskiy.itch.io/isometric-medieval-pack , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
-- 수정: 팩의 PNG 를 모두 아틀라스 `images/medieval.png` 하나로 묶음 (칸마다 놓을 점 `anchor` 를 정함), 도구 막대 아이콘은 그림을 정사각 여백에 앉힘
-- 음악: Generic RPG Pack (Red Carpet Wooden Floor) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/valley`)
-- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
-
+## games/bloomtown
+- 그림: Isometric City · Isometric Buildings · Isometric Landscape — Kenney, https://kenney.nl/assets , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 수정: 세 팩의 타일을 2/3 크기로 줄여 아틀라스 `images/city.png` 하나로 묶음 (256색으로 줄이고, 칸마다 놓을 점 `anchor` 를 정함)
+- 음악: Music Loops (Mishief Stroll) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/stroll`)
+- 소리: Music Jingles (pizzicato 10) — Kenney, https://kenney.nl/assets/music-jingles , CC0 (`audio/milestone`, 인구 단계 팡파르)
+- 수정(음악·소리): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)

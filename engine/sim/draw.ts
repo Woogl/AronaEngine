@@ -387,7 +387,9 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     const lit = (dc.flash?.[r] ?? 0) > 0;
     const mix = lit ? 1 : Math.min(1, Math.max(0, dc.mix?.[r] ?? 0));
     // at: 엔티티 자리 (아이소면 바닥 pos 를 투영한 평면 좌표, 아니면 pos). 아래는 모두 이 점을 월드 좌표처럼 받는다
+    // 아이소면 height.z 만큼 화면 위로 들어 올린다 (평면 px, 그리는 순서는 발 자리 그대로라 같은 칸에 쌓은 층이 함께 가려진다)
     const at = iso ? isoProject(iso, c.x[r], c.y[r]) : { x: c.x[r], y: c.y[r] };
+    if (iso) at.y -= dc.z?.[r] ?? 0;
     const look: Look = { alpha, blend, angle, px: (at.x - cx) * zoom, py: (at.y - cy) * zoom, ...(mix > 0 ? { tint: String((lit ? dc.flashColor : dc.tint)?.[r]), mix } : {}) };
     // 어두운 씬: unlit 엔티티는 어둠 위에 그린다 (bright)
     const to = bright && dc.unlit ? bright : flat;

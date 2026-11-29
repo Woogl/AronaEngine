@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/sprites.schema.json",
-  "image": "medieval",
-  "frame": [744,2125,15,10],
-  "smooth": true,
-  "anchor": [7,8]
-}

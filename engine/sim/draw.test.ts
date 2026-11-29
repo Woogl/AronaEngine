@@ -141,6 +141,20 @@ test("아이소: 엔티티는 pos 를 투영한 자리에 그림의 anchor 점(�
   assert.deepEqual(cmds.map((c) => [c.x, c.y]), [[9, 23], [9, 35]], "투영한 발이 위쪽인 back 이 먼저");
 });
 
+test("아이소: height.z 는 그림을 화면 위로 그만큼 들어 올리고, 그리는 순서는 발 자리 그대로다", () => {
+  // 같은 칸 (40, 30) 에 바닥과 z 8 인 위층: 위층은 8px 위에 그려지고, 발 자리가 같으니 나중에 만든 위층이 뒤에 (위에) 그려진다
+  const d = def({
+    drawOrder: "y",
+    camera: { follow: "nobody", iso: { cell: 20, tileW: 40, tileH: 20 } },
+    prefabs: { ground: { sprite: "b", collider: { w: 20, h: 20 } }, upper: { sprite: "a", collider: { w: 20, h: 20 }, components: { height: { z: 8 } } }, front: { sprite: "b", collider: { w: 20, h: 20 } } },
+    initial: [{ prefab: "ground", pos: { x: 40, y: 30 } }, { prefab: "upper", pos: { x: 40, y: 30 } }, { prefab: "front", pos: { x: 50, y: 40 } }],
+    hud: [],
+  });
+  const cmds = buildFrame(d, createState(d, 1)).cmds.filter((c) => c.k === "sprite");
+  // (40,30) → 평면 (10, 35): 바닥 b 2×2 → (9, 33), 위층 a 20×20 → (0, 15) 에서 8 위로 (0, 7). 앞 칸 (50,40) → (10, 45) → (9, 43) 이 가장 나중
+  assert.deepEqual(cmds.map((c) => [c.x, c.y]), [[9, 33], [0, 7], [9, 43]]);
+});
+
 test("아이소: 글자(label)가 붙은 엔티티도 투영한 자리를 가운데로 글자를 그린다", () => {
   const d = def({
     drawOrder: "y",
