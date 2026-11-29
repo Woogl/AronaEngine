@@ -250,11 +250,6 @@ const encounter = system(
   (ctx, p) => {
     const g = ctx.game.vars, v = vars(ctx.game);
     if (ctx.game.sceneTick === 0) for (const { t, row } of ctx.rows(C.lord)) if (g[String(fieldCol(t, F.lord.down)?.[row])] === true) ctx.destroy(t.ids[row]);
-    if (v[V.calm] > 0) {
-      v[V.calm] -= 1;
-      for (const { t, row } of ctx.rows(C.player)) ctx.setField(t.ids[row], F.blink.ticks, v[V.calm]);
-      return;
-    }
     const start = (sp: string, lv: number, lord: string, keeper: string) => {
       (v[V.foeSp] = sp), (v[V.foeLv] = lv), (v[V.foeLord] = lord), (v[V.foeKeeper] = keeper), (v[V.keeperStep] = 0), (v[V.calm] = p.calm);
       ctx.push(p.battle);
@@ -264,6 +259,11 @@ const encounter = system(
       const k = String(g[p.pending]);
       g[p.pending] = "";
       return start("", 0, "", k);
+    }
+    if (v[V.calm] > 0) {
+      v[V.calm] -= 1;
+      for (const { t, row } of ctx.rows(C.player)) ctx.setField(t.ids[row], F.blink.ticks, v[V.calm]);
+      return;
     }
     if (!g[p.first]) return;
     for (const { a, b } of ctx.events(p.touch)) {
@@ -298,6 +298,9 @@ const battle = system(
     powerDiv: num(),
     levelDiv: num(),
     actTicks: num(),
+    flashTicks: num(),
+    foeHealAt: num(),
+    fleeOdds: num(),
     endTicks: num(),
     xpPer: num(),
     xpNeed: num(),
@@ -332,7 +335,7 @@ const battle = system(
   },
   "매 틱 동료 표를 맞춘다: 칸마다 max 를 그 종·레벨의 최대 기운(바탕 × (lv + growth.base) / growth.div), 기운이 음수면 max 로, tag 를 '이름 Lv'(빈 칸은 빈 글). bound 는 ledger(인연을 맺은 종을 쉼표로 이은 글)의 종 수. " +
     "씬 첫 틱: gift 변수(종)가 있으면 첫 만남이다: 첫 빈 칸에 giftLv 레벨로 넣고(ledger 에도, 기운은 가득) gift 를 비우고, 내 쪽에만 그 요괴를 보이고 logMeet 를 띄운 뒤 끝낸다. 아니면 arena 그림을 grounds[where 변수](없으면 grounds 의 첫 것)로, 첫 칸부터 기운이 남은 동료를 내보내고(active), 상대를 준비한다: 첫 칸부터 기운이 남은 동료를 내보내고(active), 상대를 준비한다: foeKeeper 가 있으면 그 사당지기 팀의 keeperStep 번째, 아니면 foeSp·foeLv. 그림(mon 의 side: foe 는 종의 front, me 는 back, look.scale 은 종의 scale)·이름표(nameplate: '이름 Lv')·기운표(elplate)·기술 버튼 글(button.emit 이 picks[i] 인 버튼의 label 에 기술 이름, 없으면 '-')을 맞춘다. " +
-    "phase 가 menu 일 때만 고른다: picks[i] = 그 기술, charm = 부적(야생만, 동료 칸이 비어 있어야: 확률 bind×(bindHurt - 남은 기운 비율)%, bindMax% 까지. 맺으면(bind) 빈 칸에 넣고 ledger 에 더한다), heal = 약(salve 비율만큼 되찾음), swap = 다음 동료로 바꾸기(나올 동료 이름은 swapTo 변수), flee = 도망(야생만, 빠르기가 같거나 빠르면 늘, 아니면 반반). " +
+    "phase 가 menu 일 때만 고른다: picks[i] = 그 기술, charm = 부적(야생만, 동료 칸이 비어 있어야: 확률 bind×(bindHurt - 남은 기운 비율)%, bindMax% 까지. 맺으면(bind) 빈 칸에 넣고 ledger 에 더한다), heal = 약(salve 비율만큼 되찾음), swap = 다음 동료로 바꾸기(나올 동료 이름은 swapTo 변수), flee = 도망(야생만, 빠르기가 같거나 빠르면 늘, 아니면 fleeOdds%). " +
     "기술을 고르면 상대도 쓸 기술을 하나 고르고 빠른 쪽부터 한 번씩: 피해 = 세기/powerDiv × 공격/방어 × (lv + levelDiv)/levelDiv × 상성(기술 기운이 상대 기운을 이기면 strong, 상대 기운이 기술 기운을 이기면 weak) × spread[0]~spread[1]% (1 이상). " +
     "기술 하나마다 actTicks 틱 기다리며 기록(log)을 보여 주고, 맞은 쪽 자리(fxAt)에 기술 fx 를 띄우고 번쩍인다(hit). 상대가 쓰러지면(faint) 내 동료가 경험 foeLv×xpPer(사당지기는 ×keeperXp)·엽전 foeLv×coinPer 를 얻고, 기운이 남은 다른 동료도 그 benchXp 배를 얻는다. 경험이 lv×xpNeed 를 넘으면 레벨이 오르고(level) 새 기술을 익히며, 종의 at 레벨이 되면 into 종으로 깨어난다(awaken). " +
     "사당지기는 팀 다음 요괴가 나오고, 다 쓰러지면 인장 변수를 참으로·seals 변수 +1·엽전 prize(won), after 가 있으면 그 씬으로. 우두머리를 이기거나 맺으면 foeLord 변수를 참으로. 내 동료가 쓰러지면 다음 동료가 나오고, 없으면 lost 씬으로. 끝나면 endTicks 뒤 battle 씬을 내린다",
@@ -450,13 +453,13 @@ const battle = system(
       if (who === "me") v[V.foeHp] = Math.max(0, v[V.foeHp] - dmg);
       else g[slot().hp] = Math.max(0, numVar(g, slot().hp) - dmg);
       ctx.spawn(mv.fx, { pos: who === "me" ? p.fxAt.foe : p.fxAt.me });
-      for (const id of sideRows(C.mon, who === "me" ? "foe" : "me", F.mon.side)) ctx.setField(id, F.flash.ticks, p.actTicks / 3);
+      for (const id of sideRows(C.mon, who === "me" ? "foe" : "me", F.mon.side)) ctx.setField(id, F.flash.ticks, p.flashTicks);
       ctx.emit(p.hit, monOf(who === "me" ? "foe" : "me"));
       log(mult > 1 ? "logStrong" : mult < 1 ? "logWeak" : "logHit", { a: name(aSp), b: say(ctx, mv.name), c: dmg });
     };
     const foePick = () => {
-      // 기운이 1/3 넘게 남았으면 되찾는 기술은 고르지 않는다
-      const list = movesOf(spec[v[V.foeSp]], v[V.foeLv], els, p.common, p.most, mvs).filter((m) => !(mvs[m]?.heal > 0 && v[V.foeHp] * 3 > v[V.foeMax]));
+      // 기운이 foeHealAt 비율보다 많이 남았으면 되찾는 기술은 고르지 않는다
+      const list = movesOf(spec[v[V.foeSp]], v[V.foeLv], els, p.common, p.most, mvs).filter((m) => !(mvs[m]?.heal > 0 && v[V.foeHp] > v[V.foeMax] * p.foeHealAt));
       v[V.foeMove] = list[ctx.rng.int(0, list.length - 1)] ?? "";
     };
     const end = (key: string, args: Record<string, string | number> = {}) => (log(key, args), wait("end", p.endTicks));
@@ -615,7 +618,7 @@ const battle = system(
     if (ctx.events(p.flee).length) {
       if (keeper) return log("logNoFlee");
       const fast = statOf(mySp(), myLv(), "spd") >= statOf(v[V.foeSp], v[V.foeLv], "spd");
-      if (fast || ctx.rng.int(0, 1) === 0) return end("logFled");
+      if (fast || ctx.rng.int(0, 99) < p.fleeOdds) return end("logFled");
       v[V.pending] = "";
       foeTurn();
       v[V.log] = say(ctx, "logFleeFail") + " " + String(v[V.log]);
@@ -673,7 +676,7 @@ const emotes = system(
 /** 출구와 문 */
 const doors = system(
   { leave: ref("event"), bump: ref("event"), rattle: ref("event"), gates: dict(obj({ need: ref("numberVar"), count: num(), opened: ref("var"), locked: str() })), talk: ref("scene"), gap: num(), unlock: emits() },
-  "leave(b=exit): spawnX·spawnY 를 exit.x·y 로 하고 exit.to 씬으로 (모두 쓰러지면 다시 설 곳 home·homeX·homeY 도 그 자리로). gate 는 gate.id 로 gates 에서 찾는다: 씬 첫 틱에 opened 변수가 참인 문은 지운다. " +
+  "leave(b=exit): spawnX·spawnY 를 exit.x·y 로 하고 exit.to 씬으로 (home 은 그 씬 이름, 전투 배경을 고른다). gate 는 gate.id 로 gates 에서 찾는다: 씬 첫 틱에 opened 변수가 참인 문은 지운다. " +
     "bump(문에 닿음)·rattle(문 앞에서 attack)(a=플레이어, b=문): need 변수가 count 이상이면 opened 변수를 참으로 하고 같은 id 의 문을 모두 지운다(unlock). 아니면 rattle 은 talk 변수를 그 문의 locked(대사 고르는 이름)로 하고 talk 씬을 올리고, bump 는 플레이어를 문 밖(위·아래 중 가까운 쪽, 두 몸 사이 gap px)으로 밀어낸다",
   (ctx, p) => {
     const v = vars(ctx.game), g = ctx.game.vars;
@@ -683,7 +686,7 @@ const doors = system(
       const e = ctx.get(b)?.components.exit;
       if (!e) continue;
       (v[V.spawnX] = Number(e.x)), (v[V.spawnY] = Number(e.y));
-      (v[V.home] = String(e.to)), (v[V.homeX] = v[V.spawnX]), (v[V.homeY] = v[V.spawnY]);
+      v[V.home] = String(e.to);
       ctx.goto(String(e.to));
       return;
     }

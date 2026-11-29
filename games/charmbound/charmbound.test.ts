@@ -326,6 +326,9 @@ test("목표: 씬에 들어오면 지금 할 일을 머리 위에 띄우고, 할
 
 test("예고: 쥐는 덤벼들기 전에 멈춰서 붉게 깜빡이고, 그다음 빠르게 뛰어든 뒤 숨을 고른다", () => {
   const m = spawnOf("field", "mouse");
+  const foes = def.systems?.find((x) => typeof x === "object" && "use" in x && x.use === "foes")?.with as { lunge: { speed: number } };
+  const lungeSpeed = foes.lunge.speed;
+  assert.ok(lungeSpeed > 2 * Number(def.prefabs?.mouse?.components?.foe?.speed), "덤벼들기는 걸음의 두 배보다 빠르다");
   const sc = scenario(startAt("field", m.x - 30, m.y));
   const mouse = (s: State) => entities(s).filter(looks("mouse")).sort((a, b) => Math.abs(a.pos.x - m.x) - Math.abs(b.pos.x - m.x))[0];
   sc.within(20, (s) => Number(mouse(s).components.foe.lt) > 0, "가까우면 덤벼들 채비를 한다");
@@ -334,6 +337,6 @@ test("예고: 쥐는 덤벼들기 전에 멈춰서 붉게 깜빡이고, 그다�
   const mixes: number[] = [];
   for (let i = 0; i < 10; i++) mixes.push(Number(mouse(sc.wait(1).state).components.look?.mix));
   assert.ok(mixes.some((x) => x > 0) && mixes.some((x) => x === 0), `붉게 깜빡인다 ${mixes}`);
-  sc.within(40, (s) => Math.abs(mouse(s).vel.x) + Math.abs(mouse(s).vel.y) >= 2 * Number(mouse(s).components.foe.speed), "그다음 걸음의 두 배 넘게 빠르게 뛰어든다");
+  sc.within(40, (s) => Math.sqrt(mouse(s).vel.x * mouse(s).vel.x + mouse(s).vel.y * mouse(s).vel.y) >= lungeSpeed - 0.01, "그다음 덤벼드는 빠르기로 뛰어든다");
   sc.within(30, (s) => mouse(s).vel.x === 0 && mouse(s).vel.y === 0, "뛰어든 뒤 숨을 고른다");
 });

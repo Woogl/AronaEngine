@@ -41,8 +41,6 @@
     "spawnX": 0,
     "spawnY": 0,
     "home": "village",
-    "homeX": 0,
-    "homeY": 0,
     "goalAt": -1,
     "phase": "",
     "wait": 0,
