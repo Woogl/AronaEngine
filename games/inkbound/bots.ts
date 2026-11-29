@@ -29,7 +29,22 @@ interface CardInfo {
   heal?: number;
   loseHp?: number;
 }
-type InkWith = { cards: Record<string, CardInfo & { up?: Partial<CardInfo> }>; enemies: Record<string, { moves: { dmg?: number; hits?: number }[] }> };
+interface MeetOption {
+  gold?: number;
+  hp?: number;
+  heal?: number;
+  maxHp?: number;
+  card?: number;
+  relic?: boolean;
+  upgrade?: number;
+  remove?: number;
+}
+type InkWith = {
+  cards: Record<string, CardInfo & { up?: Partial<CardInfo> }>;
+  enemies: Record<string, { moves: { dmg?: number; hits?: number }[] }>;
+  npcs: Record<string, { meet: string }>;
+  meetings: Record<string, { options: MeetOption[] }>;
+};
 const inkWith = (def: GameDef): InkWith => def.systems.find((x) => x.use === "inkRun")?.with as unknown as InkWith;
 const cardInfo = (def: GameDef, id: string): CardInfo => {
   const w = inkWith(def);
@@ -133,6 +148,17 @@ export const player: Policy = (s, def) => {
       const skip = entitiesWith(s, "option")[0];
       const pick = c ?? skip;
       return pick ? tap(s, ["click", at(pick)]) : [];
+    }
+    case "meet": {
+      if (s.sceneTick < 30) return [];
+      const w = inkWith(def);
+      const npc = w.npcs[v[V.meetNpc]];
+      const options = npc ? w.meetings[npc.meet].options : [];
+      const good = (o: MeetOption) => (o.gold ?? 0) + v[V.gold] >= 0 && v[V.hp] + (o.hp ?? 0) > 30 && (o.card || o.upgrade || o.relic || o.maxHp || o.remove || (o.heal && v[V.hp] < v[V.maxHp] - 10) || (o.gold ?? 0) > 0);
+      const i = Math.max(0, options.findIndex(good));
+      const pick = good(options[i] ?? {}) ? i : options.length - 1;
+      const b = entitiesWith(s, "option").find((e) => str(e, F.option.what) === String(pick));
+      return b ? tap(s, ["click", at(b)]) : [];
     }
     case "rest": {
       if (s.sceneTick < 30) return [];

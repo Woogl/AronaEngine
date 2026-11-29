@@ -3,10 +3,10 @@
   "backdrop": {"sky":["#f1e6c8","#e9d9b2","#dcc699"]},
   "initial": [{"prefab":"skip","pos":{"x":480,"y":500}}],
   "hud": [
-    {"text":"승리","x":480,"y":60,"align":"center","size":34,"color":"#2b2118","shadow":false},
-    {"text":"{lootText}","x":480,"y":96,"align":"center","size":17,"color":"#7a5a10","shadow":false},
-    {"text":"{lootInfo}","x":480,"y":210,"align":"center","size":14,"color":"#5a4a3a","shadow":false},
-    {"text":"덱에 넣을 카드 한 장을 고르세요","x":480,"y":240,"align":"center","size":16,"color":"#2b2118","shadow":false}
+    {"text":"승리","x":480,"y":50,"align":"center","size":34,"color":"#2b2118","shadow":false},
+    {"text":"{lootText}","x":480,"y":84,"align":"center","size":17,"color":"#7a5a10","shadow":false},
+    {"text":"{lootInfo}","x":480,"y":186,"align":"center","size":14,"color":"#5a4a3a","shadow":false},
+    {"text":"{lootHint}","x":480,"y":222,"align":"center","size":16,"color":"#2b2118","shadow":false}
   ],
   "bgm": "calm"
 }

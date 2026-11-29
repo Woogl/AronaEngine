@@ -1,1 +1,7 @@
-{"$schema": "../../../schema/parts/prefabs.schema.json", "components": {"card": {}, "look": {"alpha": 1}, "art": {}}, "collider": {"w": 120, "h": 170}, "sprite": "card_attack", "z": 10}
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"card":{},"look":{"alpha":1},"art":{}},
+  "collider": {"w":120,"h":170},
+  "sprite": "card_attack",
+  "z": 10
+}

@@ -1,1 +1,7 @@
-{"$schema": "../../../schema/parts/prefabs.schema.json", "components": {"fighter": {}, "blink": {}, "look": {"alpha": 1}, "foe": {}, "art": {}}, "collider": {"w": 100, "h": 10}, "sprite": "figure_blank", "z": 3}
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"fighter":{},"blink":{},"look":{"alpha":1},"foe":{},"art":{}},
+  "collider": {"w":100,"h":10},
+  "sprite": "fig_hero",
+  "z": 3
+}

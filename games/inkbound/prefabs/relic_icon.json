@@ -1,1 +1,7 @@
-{"$schema": "../../../schema/parts/prefabs.schema.json", "components": {"relic_icon": {}, "art": {}}, "collider": {"w": 64, "h": 64}, "sprite": "art_blank", "z": 6}
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"relic_icon":{},"art":{}},
+  "collider": {"w":56,"h":56},
+  "sprite": "relic_quill",
+  "z": 6
+}

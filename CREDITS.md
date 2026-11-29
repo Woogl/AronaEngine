@@ -25,3 +25,7 @@
 ## games/gloomspire
 - 그림: Gothicvania Patreon Collection (Legacy Collection) — ansimuz, https://ansimuz.itch.io/gothicvania-patreon-collection , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 수정: 쓰는 캐릭터·적·효과만 프레임을 같은 크기로 잘라 Aseprite 시트로 묶음 (왼쪽을 보는 그림은 오른쪽으로 뒤집음), 타일은 32px 칸으로 모은 `tiles.png`, 배경은 겹 그대로 씀
+
+## games/inkbound
+- 그림: Fantasy Art Pack 1·3·4, Character Doodles (NPC Pack) — Gordy Higgins, https://gordyh.itch.io/ , 퍼블릭 도메인 (손으로 그린 잉크 그림, 출처 표시 의무 없음)
+- 수정: 흰 바탕을 투명하게 하고 선을 잉크 색 한 가지로 맞춤 (가는 회색 선 팩은 선을 조금 굵게), 카드 그림은 104×76 으로 잘라 줄임, 인물·괴물은 크기를 맞춰 줄이고 몇 장은 좌우로 뒤집음, 전부 `images/ink.png` 한 장(32단계 투명도 팔레트)으로 묶음

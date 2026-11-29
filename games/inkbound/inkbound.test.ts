@@ -104,7 +104,7 @@ test("카드를 눌러 고른 뒤 적을 누르거나, 키보드로 고르고 Sp
 });
 
 test("기력보다 비싼 카드는 쓸 수 없다", () => {
-  const sc = inBattle(battleDef("heavy heavy heavy heavy heavy", "troll"));
+  const sc = inBattle(battleDef("heavy heavy heavy heavy heavy", "cyclops"));
   sc.tap("right").tap("play");
   assert.equal(vars(sc.state)[V.energy], 1);
   sc.tap("right").tap("play");
@@ -124,7 +124,7 @@ test("턴을 끝내면 적이 보여 준 의도대로 행동하고, 방어도가
 });
 
 test("적을 모두 쓰러뜨리면 금화를 얻고 보상 화면에서 고른 카드 한 장이 덱에 들어간다", () => {
-  const d = battleDef("finale finale finale finale finale", "rat", { energy: 3 });
+  const d = battleDef("finale finale finale finale finale", "kobold", { energy: 3 });
   const sc = inBattle(d);
   const gold = vars(sc.state)[V.gold];
   sc.tap("right").tap("play");
@@ -139,7 +139,7 @@ test("적을 모두 쓰러뜨리면 금화를 얻고 보상 화면에서 고른 
 });
 
 test("체력이 0 이 되면 원정이 끝난다", () => {
-  const d = battleDef("defend", "knight", { hp: 3 });
+  const d = battleDef("defend", "ogre", { hp: 3 });
   const r = runHeadless(d, systems, { seed: 1, maxTicks: 3000, inputs: Array.from({ length: 3000 }, (_, t) => (t % 40 === 0 ? ["end"] : [])) });
   assert.equal(r.status, "lost");
   assert.equal(r.final.scene, "lose");
@@ -167,6 +167,28 @@ test("상점에서 금화로 카드를 사면 덱에 들어가고 금화가 준�
   assert.equal(vars(sc.state)[V.deck], `strike ${str(offer, F.card.id)}`);
 });
 
+test("만남 방에서 선택지를 고르면 그 값을 치르고 효과를 얻은 뒤 지도로, 금화가 모자라면 고를 수 없다", () => {
+  const meetDef = (gold: number): GameDef => ({
+    ...def,
+    startScene: "meet",
+    vars: { ...def.vars, deck: "strike defend", gold },
+    systems: def.systems.map((sys) =>
+      sys.use === "inkRun" ? { ...sys, with: { ...sys.with, npcs: { smith: { name: "대장장이", art: "fig_npc5", meet: "smith" } } } } : sys,
+    ),
+  });
+  const option = (s: State, i: number) => entitiesWith(s, "option").find((e) => str(e, F.option.what) === String(i)) as Entity;
+  const rich = scenario({ def: meetDef(100), systems }).wait(2);
+  assert.equal(vars(rich.state)[V.meetName], "대장장이");
+  rich.hold(["click", at(option(rich.state, 0))], 1).wait(2);
+  assert.equal(vars(rich.state)[V.gold], 75);
+  assert.equal(vars(rich.state)[V.deck].split(" ").filter((id) => id.endsWith("+")).length, 1, "카드 한 장이 다듬어진다");
+  assert.equal(rich.state.scene, "map");
+  const poor = scenario({ def: meetDef(10), systems }).wait(2);
+  poor.hold(["click", at(option(poor.state, 0))], 1).wait(2);
+  assert.equal(poor.state.scene, "meet");
+  assert.equal(vars(poor.state)[V.gold], 10);
+});
+
 test("덱 보기에서 휠을 굴리면 목록이 넘어가고, 닫으면 지도로 돌아온다", () => {
   const deck = Array.from({ length: 24 }, () => "strike").join(" ");
   const sc = scenario(game).wait(25).tap("play").wait(2);
@@ -183,14 +205,14 @@ test("덱 보기에서 휠을 굴리면 목록이 넘어가고, 닫으면 지도
 });
 
 test("보스를 쓰러뜨리면 원정에 성공한다", () => {
-  const d = battleDef("finale finale finale finale finale finale finale finale", "rat", { room: "boss", maxEnergy: 3 });
-  const boss = d.systems.map((sys) => (sys.use === "inkRun" ? { ...sys, with: { ...sys.with, encounters: { ...(ink.encounters as object), boss: ["rat"] } } } : sys));
+  const d = battleDef("finale finale finale finale finale finale finale finale", "kobold", { room: "boss", maxEnergy: 3 });
+  const boss = d.systems.map((sys) => (sys.use === "inkRun" ? { ...sys, with: { ...sys.with, encounters: { ...(ink.encounters as object), boss: ["kobold"] } } } : sys));
   const r = runHeadless({ ...d, systems: boss }, systems, { seed: 1, maxTicks: 2000, policy: bots.player });
   assert.equal(r.status, "won");
   assert.equal(vars(r.final)[V.wins], 1);
 });
 
-test("숙련 봇은 여러 시드 중 일부에서 탑의 용을 쓰러뜨리고, 쓰러져도 몇 층은 오른다", () => {
+test("숙련 봇은 여러 시드 중 일부에서 탑의 보스를 쓰러뜨리고, 쓰러져도 몇 층은 오른다", () => {
   const b = baseline("inkbound");
   const seeds = b.num("seeds");
   let wins = 0;
