@@ -8,7 +8,7 @@
   "tickRate": 60,
   "world": {"width":480,"height":288,"background":"#07080a"},
   "view": {"width":480,"height":270},
-  "camera": {"follow":"player","lookahead":48},
+  "camera": {"follow":"player","lookahead":48,"lookdown":40,"deadzone":{"width":40,"height":56}},
   "actions": {
     "left": {"keys":["ArrowLeft","a"]},
     "right": {"keys":["ArrowRight","d"]},

@@ -80,10 +80,12 @@ function varTypes(base: Vars | undefined, scenes: (Vars | undefined)[]): Map<str
 
 function fitCamera(raw: unknown): Camera | undefined {
   if (!isRec(raw) || !isNum(raw.x) || !isNum(raw.y) || !isNum(raw.zoom) || raw.zoom <= 0) return undefined;
-  const look = raw.look;
-  if (look === undefined) return { x: raw.x, y: raw.y, zoom: raw.zoom };
+  const look = raw.look, room = raw.room;
+  if (room !== undefined && !isCount(room)) return undefined;
+  const cam: Camera = { x: raw.x, y: raw.y, zoom: raw.zoom, ...(room === undefined ? {} : { room }) };
+  if (look === undefined) return cam;
   if (!isRec(look) || !isNum(look.x) || !isNum(look.y) || !isNum(look.z)) return undefined;
-  return { x: raw.x, y: raw.y, zoom: raw.zoom, look: { x: look.x, y: look.y, z: look.z } };
+  return { ...cam, look: { x: look.x, y: look.y, z: look.z } };
 }
 
 function fitTouching(raw: unknown): State["touching"] | undefined {
