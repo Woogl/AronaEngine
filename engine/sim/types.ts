@@ -361,6 +361,8 @@ export interface GameDef {
   touch?: TouchDef;
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */
   pointer?: boolean;
+  /** 엔티티를 그리는 순서: 늘 프리팹 z 순이고, 같은 z 안에서 "y" 면 발 자리(pos.y + h/2)가 위쪽인 것부터 (아래쪽이 앞을 가린다: 벨트스크롤·탑다운·아이소). 없으면 같은 z 안에서 번호(생성) 순 */
+  drawOrder?: "y";
   backdrop?: BackdropDef;
   /** 이벤트 타입 → 화면 흔들림 세기(px). 브라우저 전용 */
   shake?: Record<string, number>;

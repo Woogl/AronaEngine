@@ -147,6 +147,7 @@
     "game.json dialogues.*.lines[].choices",
     "game.json dialogues.*.lines[].speaker",
     "game.json dialogues.*.lines[].text",
+    "game.json drawOrder",
     "game.json fx",
     "game.json hud",
     "game.json hud[].align",
