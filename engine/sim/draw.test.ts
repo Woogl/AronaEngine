@@ -1,11 +1,13 @@
 // 그리기 목록(draw.ts)과 WebGPU 색 해석: 백엔드와 무관하게 같은 화면이 나오도록 목록 자체를 검사한다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildFrame } from "./draw.ts";
+import { buildFrame, tileSprite } from "./draw.ts";
 import { core } from "./ecs.ts";
 import { triangulate } from "./picture.ts";
 import { buildAtlas, parseColor } from "../browser/render-atlas.ts";
 import { createState } from "./world.ts";
+import { builtinSystems } from "./systems.ts";
+import { validateDef } from "./validate.ts";
 import type { GameDef } from "./types.ts";
 
 const px = (c: string) => ({ pixels: [c + c, c + c], palette: { a: "#f00", b: "#0f0" } });
@@ -313,4 +315,104 @@ test("9분할(slice): 테두리가 0 인 쪽은 가운데 조각이 상자 너�
   const d = def({ sprites: { bar }, prefabs: { box: { sprite: "bar", collider: { w: 41, h: 20 }, facing: 1 } }, initial: [{ prefab: "box", pos: { x: 50, y: 40 } }], hud: [] });
   const parts = buildFrame(d, createState(d, 1)).cmds.flatMap((c) => (c.k === "sprite" ? [[c.x, c.w]] : []));
   assert.deepEqual(parts, [[30, 41], [30, 41], [30, 41]]);
+});
+
+test("타일 층: z<0 층은 본 층 뒤, z≥0 층은 z 가 그 이하인 엔티티 위·더 큰 엔티티 아래, parallax 는 카메라를 그 배만큼만 따라간다", () => {
+  const d = def({
+    world: { width: 100, height: 80, background: "#123" },
+    prefabs: { hero: { components: { hero: {} }, color: "#fff", collider: { w: 10, h: 10 } }, spark: { color: "#ff0", collider: { w: 4, h: 4 }, z: 5 } },
+    initial: [{ prefab: "hero", pos: { x: 50, y: 40 } }, { prefab: "spark", pos: { x: 20, y: 20 } }],
+    hud: [],
+    tilemap: {
+      tileSize: 10,
+      legend: { "#": { color: "#111" }, b: { color: "#222" }, f: { color: "#333" } },
+      rows: [..."......."].map(() => "..........").concat(["##########"]),
+      layers: [
+        { rows: ["..f"], z: 1 },
+        { rows: [".b"], z: -1, parallax: 0.5 },
+      ],
+    },
+  });
+  const s = createState(d, 1);
+  s.camera = { x: 20, y: 0, zoom: 1 };
+  const f = buildFrame(d, s);
+  const order = f.cmds.map((c) => ("color" in c ? c.color : c.k));
+  assert.deepEqual(order, ["#123", "#222", ...Array(8).fill("#111"), "#fff", "#333", "#ff0"], "바탕 → 뒤 층 → 본 층 → 엔티티(z 0) → 앞 층(z 1) → 엔티티(z 5)");
+  // 뒤 층(parallax 0.5): 카메라 20 의 절반 10 만큼만 → 칸 (1, 0) 은 화면 x 0
+  assert.deepEqual(f.cmds[1], { k: "rect", x: 0, y: 0, w: 10, h: 10, color: "#222" });
+  assert.deepEqual(f.cmds.find((c) => "color" in c && c.color === "#333"), { k: "rect", x: 0, y: 0, w: 10, h: 10, color: "#333" }, "parallax 1 은 월드와 같이 (칸 2 가 카메라 x 20 자리)");
+  // 줌 2: 본 층은 2배, parallax 0.5 층은 backdrop 층처럼 1 + (2 − 1) × 0.5 = 1.5 배
+  s.camera = { x: 0, y: 0, zoom: 2 };
+  const z = buildFrame(d, s).cmds.filter((c) => c.k === "rect" && (c.color === "#222" || c.color === "#111"));
+  assert.ok(z.some((c) => c.k === "rect" && c.color === "#222" && c.w === 15), "먼 층은 1.5 배");
+  assert.ok(z.every((c) => c.k === "rect" && (c.color === "#222" || c.w === 20)), "본 층은 2 배");
+});
+
+test("애니메이션 타일: legend·autotile 그림에 애니메이션 이름을 쓰면 그 씬의 시계로 프레임이 돈다", () => {
+  const d = def({
+    initial: [],
+    hud: [],
+    sprites: { a: px("a"), b: px("b") },
+    animations: { wave: { frames: ["a", "b"], frameMs: 100 } }, // tickRate 10: 한 틱에 한 프레임
+    tilemap: { tileSize: 10, legend: { w: { sprite: "wave" } }, rows: ["w.........", ...Array(7).fill("..........")] },
+  });
+  const s = createState(d, 1);
+  const tile = () => {
+    const c = buildFrame(d, s).cmds.find((x) => x.k === "sprite");
+    return c && c.k === "sprite" ? c.sprite : undefined;
+  };
+  assert.equal(tile(), d.sprites?.a);
+  s.sceneTick = 1;
+  assert.equal(tile(), d.sprites?.b);
+  s.sceneTick = 2;
+  assert.equal(tile(), d.sprites?.a);
+});
+
+test("검증: 타일 층에는 그림만 (solid·prefab 등은 본 층에), autotile 패턴·join·그림 이름, 타일 그림은 프레임 애니메이션도 된다", () => {
+  const errs = (tilemap: NonNullable<GameDef["tilemap"]>, more: Partial<GameDef> = {}) => validateDef(def({ tilemap, initial: [], ...more }), builtinSystems).join("\n");
+  const base = { tileSize: 10, rows: Array(8).fill("##########") };
+  assert.equal(errs({ ...base, legend: { "#": { sprite: "wave", autotile: { join: "f", rules: [{ if: "0***", sprite: "b" }, { if: "1*1*1*1*", sprite: "a" }] } }, f: { sprite: "a" } }, layers: [{ rows: ["ff"], z: 2, parallax: 0.5 }] }, { animations: { wave: { frames: ["a", "b"], frameMs: 100 } } }), "");
+  assert.match(errs({ ...base, legend: { "#": { solid: true } }, layers: [{ rows: ["#"], z: 1 }] }), /layers\[0\]\.rows: "#" 는 solid/);
+  assert.match(errs({ ...base, legend: { "#": {} }, layers: [{ rows: ["x"], z: 1 }] }), /layers\[0\]\.rows: legend 에 없는 문자 "x"/);
+  assert.match(errs({ ...base, legend: { "#": {} }, layers: [{ rows: ["#"], z: 1, parallax: -1 }] }), /parallax: 0 이상/);
+  assert.match(errs({ ...base, legend: { "#": { autotile: { rules: [{ if: "01", sprite: "a" }] } } } }), /autotile\.rules\[0\]\.if/);
+  assert.match(errs({ ...base, legend: { "#": { autotile: { rules: [{ if: "0000", sprite: "nope" }] } } } }), /autotile\.rules\[0\]\.sprite: 없는 스프라이트 "nope"/);
+  assert.match(errs({ ...base, legend: { "#": { autotile: { join: "#q", rules: [] } } } }), /join: .*"#"[\s\S]*join: .*"q"/);
+});
+
+test("tileSprite: autotile 은 이웃 4칸·8칸 패턴의 처음 맞는 규칙, 맵 밖·join 문자는 같은 무리, 맞는 규칙이 없으면 sprite", () => {
+  const tm = {
+    tileSize: 10,
+    legend: {
+      "#": {
+        solid: true,
+        sprite: "mid",
+        autotile: {
+          join: "/",
+          rules: [
+            { if: "0*0*", sprite: "lone" }, // 위·아래가 비었다
+            { if: "00**", sprite: "top_right" },
+            { if: "0**0", sprite: "top_left" },
+            { if: "0***", sprite: "top" },
+            { if: "11111011", sprite: "inner" }, // 8칸 (위부터 시계 방향): 왼아래만 빈 칸
+          ],
+        },
+      },
+      "/": { slope: "up", sprite: "up" },
+      w: { sprite: "water" },
+    },
+    rows: ["..../", "#####", "#####", "#####"],
+  } as unknown as NonNullable<GameDef["tilemap"]>;
+  const at = (x: number, y: number, rows = tm.rows) => tileSprite(tm, rows, x, y);
+  assert.equal(at(0, 1), "top", "왼쪽 맵 밖은 같은 무리라 왼쪽 위 모서리가 아니다");
+  assert.equal(at(1, 1, ["....", ".##.", ".##."]), "top_left");
+  assert.equal(at(2, 1, ["....", ".##.", ".##."]), "top_right");
+  assert.equal(at(2, 1), "top");
+  assert.equal(at(4, 1), "mid", "위가 join 문자(경사)면 윗면이 아니다");
+  assert.equal(at(2, 3), "mid", "맵 아래 끝은 같은 무리 (바닥 모서리가 생기지 않는다)");
+  assert.equal(at(1, 0), undefined, "빈 칸");
+  assert.equal(at(4, 0), "up", "autotile 이 없으면 sprite 그대로");
+  assert.equal(at(1, 1, ["#.#", "###", "#.#"]), "lone", "위·아래가 비었으면 처음 규칙");
+  assert.equal(at(1, 1, ["...", ".#.", "..."]), "lone");
+  assert.equal(at(1, 1, ["###", "###", ".##"]), "inner", "8칸 패턴: 왼아래만 비었다");
 });
