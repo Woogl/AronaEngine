@@ -7,6 +7,11 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
+## 1.14.0
+shoot 모듈의 아래 조준.
+- `shoot` 의 `downAction`·`diagonalDown`·`downSkipIf`: `upAction`·`diagonalUp`·`upSkipIf` 와 같은 방식으로 아래 (둘 다 누르면 위가 먼저). 예: 공중에서만 아래로 쏘기는 `downSkipIf` 에 땅에서 숙인 필드.
+- Iron Rumble: 공중 4방향 조준 자세와 아래로 쏘기, 탑승 전차.
+
 ## 1.13.0
 2D 어둠과 빛.
 - game.json·씬 `dark` (색): 월드 층에 곱하는 어둠. HUD 는 그대로.

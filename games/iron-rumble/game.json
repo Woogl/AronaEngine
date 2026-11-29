@@ -508,7 +508,11 @@
     {"use":"motionState","with":{"tag":"tank","minSpeed":20}},
     {
       "use": "animate",
-      "with": {"tag":"tank","state":"motion.state","pictures":{"idle":"tank_idle","run":"tank_roll","jump":"tank_idle","fall":"tank_idle"}}
+      "with": {
+        "tag": "tank",
+        "state": "motion.state",
+        "pictures": {"idle":"tank_idle","run":"tank_roll","jump":"tank_idle","fall":"tank_idle"}
+      }
     },
     {
       "use": "animate",
@@ -689,7 +693,19 @@
     "tankfire": "dust",
     "tankdown": "blast"
   },
-  "shake": {"kill":3,"stomp":3,"die":6,"land":1,"chain":4,"down":1.5,"blast":5,"quake":7,"overheat":8,"tankfire":2,"tankdown":6},
+  "shake": {
+    "kill": 3,
+    "stomp": 3,
+    "die": 6,
+    "land": 1,
+    "chain": 4,
+    "down": 1.5,
+    "blast": 5,
+    "quake": 7,
+    "overheat": 8,
+    "tankfire": 2,
+    "tankdown": 6
+  },
   "sounds": {
     "shoot": {"wave":"square","freq":900,"freqEnd":300,"duration":0.06,"volume":0.06},
     "clank": {"wave":"triangle","freq":2200,"freqEnd":1600,"duration":0.025,"volume":0.05},
