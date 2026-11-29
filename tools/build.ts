@@ -5,6 +5,7 @@ import { build } from "esbuild";
 import { mkdirSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import type { GameDef } from "../engine/sim/types.ts";
 import { embeddedFontFace } from "./font.ts";
+import { buildId } from "./build-id.ts";
 import { escapeHtml, galleryPage, llmsTxt } from "./gallery.ts";
 
 mkdirSync("dist", { recursive: true });
@@ -15,9 +16,10 @@ const meta = (title: string, description: string, image: string, url: string) =>
   `<meta property="og:description" content="${escapeHtml(description)}"><meta property="og:image" content="${site}${image}">${site ? `<meta property="og:url" content="${site}${url}">` : ""}` +
   `<meta name="twitter:card" content="summary_large_image">`;
 
+const define = { ARONA_BUILD: JSON.stringify(buildId()) }; // 리플레이에 남는 빌드 번호 (engine/browser/browser.ts)
 const built: GameDef[] = [];
 for (const g of games) {
-  const out = await build({ entryPoints: [`games/${g}/main.ts`], bundle: true, minify: true, format: "iife", write: false, target: "es2022", charset: "utf8" });
+  const out = await build({ entryPoints: [`games/${g}/main.ts`], bundle: true, minify: true, format: "iife", write: false, target: "es2022", charset: "utf8", define });
   const js = out.outputFiles[0].text.replace(/<\/script/g, "<\\/script");
   const def = (await import(`../games/${g}/index.ts`)).def as GameDef;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${escapeHtml(def.title)}</title>

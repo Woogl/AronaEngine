@@ -29,9 +29,8 @@ npm run map                # 코드 지도: 파일마다 하는 일 한 줄
 - 기존 값을 바꾸거나 지우면 CI 가 PR 의 `baseline-change` 라벨을 요구한다 (새 게임 값 추가는 그냥 통과, 라벨은 사람만).
 - 검증을 정하는 코드(ci.yml·`engine/test/contract.ts`·`tools/lint.ts`·`tools/deps.ts`·`tools/baseline.ts`·package.json scripts)는 라벨 없이 고칠 수 있다. 대신 독립 리뷰가 그 변경이 검사를 약화하지 않는지 따로 확인하고 결과를 적는다 ([merge.md](merge.md)). 테스트 파일의 단언 변경도 같다.
 
-## 버그 재현
-브라우저 콘솔에서 `copy(JSON.stringify(__engine.exportReplay()))` → 파일 저장 → `npm run sim -- <game> --replay file.json`.
-같은 해시가 나오면 재현 성공. 이 리플레이를 테스트로 박제한 뒤 고친다.
+## 버그 재현·사람 플레이 기록
+브라우저는 판마다(다시 시작하거나 페이지를 떠날 때) 입력을 빌드 번호와 함께 그 브라우저에 기록한다. 게임 목록의 "리플레이 내보내기" 버튼(또는 콘솔 `copy(JSON.stringify(__engine.exportReplay()))`)으로 받은 파일을 `npm run sim -- <game> --replay file.json` 에 주면 판마다 끝 상태와 `reproduced`(기록한 해시와 같음)가 나온다. `sameBuild` 가 false 면 기록의 `build` 커밋에서 돌린다. 재현되면 테스트로 박제한 뒤 고친다 (`unpackRuns`·`replayRound`, `engine/sim/playlog.ts`).
 
 ## 브라우저 디버그 API (`window.__engine`)
 `pause() resume() reset(seed) step(n, actions) dump(id?) renderer() inspect(on?) getState() hash() exportReplay() mute() music() volume()(지금 나가는 소리 크기 0~1) keys()(액션 → 키) rebind(action, key)(키 바꾸기) resetKeys() touch()(지금 터치 조작 배치, ?touch=1) audioStream() particles() clearSave()`. `step()` 도 효과음을 내므로 조용히 돌릴 때는 먼저 `mute()`. 상태를 볼 때는 `dump()` (엔티티별 JSON), 헤드리스는 `npm run sim -- <game> --dump`.

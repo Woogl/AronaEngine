@@ -12,7 +12,7 @@ import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, sceneBgm, step } from "../sim/world.ts";
-import type { Replay } from "../sim/headless.ts";
+import { addRound, asPlayLog, packInputs, playLogKey, type PlayLog, type PlayRound } from "../sim/playlog.ts";
 import type { GameDef, State, SystemRegistry, Vars } from "../sim/types.ts";
 import { numVar } from "../sim/vars.ts";
 
@@ -47,6 +47,35 @@ function createSave(def: GameDef) {
     clear() {
       try {
         localStorage.removeItem(key);
+      } catch {}
+    },
+  };
+}
+
+/** 이 번들을 만든 빌드(커밋). 빌드 도구가 esbuild define 으로 넣는다 (없으면 개발 서버) */
+declare const ARONA_BUILD: string | undefined;
+const BUILD = typeof ARONA_BUILD === "string" ? ARONA_BUILD : "dev";
+/** 게임 하나의 플레이 기록 글자 수 상한 (넘으면 오래된 판부터 버린다) */
+const MAX_PLAY_LOG_CHARS = 1_000_000;
+
+/** 플레이 기록: 끝난 판(다시 시작·페이지를 떠남)을 localStorage 에 PlayLog 로 쌓는다. 게임 목록 페이지의 "리플레이 내보내기" 가 그대로 내려받는다 */
+function createPlays(game: string) {
+  const key = playLogKey(game);
+  let base: PlayLog = { game, rounds: [] }; // 끝난 판들 (지금 판은 뺀 것)
+  try {
+    base = asPlayLog(JSON.parse(localStorage.getItem(key) ?? "null")) ?? base;
+  } catch {
+    /* 저장 불가 환경은 이 페이지 안에서만 기록한다 */
+  }
+  return {
+    /** 끝난 판들 + 지금 판 */
+    with: (round: PlayRound): PlayLog => addRound(base, round, MAX_PLAY_LOG_CHARS),
+    /** 지금 판까지 저장한다. done 이면 판이 끝난 것이라 다음 저장부터는 새 판으로 쌓는다 (아니면 같은 판을 덮어쓴다: 페이지를 숨겼다 돌아온 경우) */
+    write(round: PlayRound, done: boolean) {
+      const log = addRound(base, round, MAX_PLAY_LOG_CHARS);
+      if (done) base = log;
+      try {
+        localStorage.setItem(key, JSON.stringify(log));
       } catch {}
     },
   };
@@ -143,7 +172,14 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const fx = createFx(def);
   let shown: Frame | undefined; // 마지막으로 만든 프레임 (화면 전환이 지난 씬의 마지막 화면으로 쓴다)
 
+  const plays = createPlays(def.id);
+  const round = (): PlayRound => ({ build: BUILD, seed, ...(Object.keys(saved).length ? { saved } : {}), runs: packInputs(inputs), hash: hashState(state) });
+  // 사람이 그만둔 판도 남긴다: 페이지를 숨기거나 떠날 때 지금 판을 저장한다
+  const keepRound = (done: boolean) => void (inputs.length && plays.write(round(), done));
+  addEventListener("pagehide", () => keepRound(false));
+  document.addEventListener("visibilitychange", () => document.hidden && keepRound(false));
   const reset = (s = seed) => {
+    keepRound(true);
     seed = s;
     saved = save.pick(state.vars); // 이번 판에서 갱신된 저장값으로 다음 판 시작
     state = createState(def, seed, saved);
@@ -275,8 +311,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       fx.clear();
       shown = undefined;
     },
-    /** 사람이 플레이한 판을 리플레이로 저장 → `npm run sim -- <game> --replay file.json` 으로 재현 */
-    exportReplay: (): Replay => ({ game: def.id, seed, inputs: structuredClone(inputs), ...(Object.keys(saved).length ? { saved } : {}) }),
+    /** 플레이 기록: 이 브라우저에 쌓인 지난 판들 + 지금 판(마지막). 파일로 저장 → `npm run sim -- <game> --replay file.json` 으로 재현 */
+    exportReplay: (): PlayLog => plays.with(round()),
   };
   (window as Window & { __engine?: typeof api }).__engine = api;
   return api;
