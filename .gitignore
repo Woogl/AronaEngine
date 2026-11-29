@@ -5,4 +5,7 @@ schema/
 games/*/game.gen.json
 games/*/components.gen.ts
 games/*/systems.gen.ts
+community/*/game.gen.json
+community/*/components.gen.ts
+community/*/systems.gen.ts
 tmp/

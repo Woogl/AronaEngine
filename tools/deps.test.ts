@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { codeOnly } from "./lint.ts";
-import { BYPASS, NONDET_MATH, checkDeps, importsOf, layerOf, violation } from "./deps.ts";
+import { BYPASS, COMMUNITY_BANNED, COMMUNITY_BANNED_KEYS, NONDET_MATH, checkDeps, importsOf, layerOf, violation } from "./deps.ts";
 
 test("저장소가 의존 방향 규칙을 지킨다", () => {
   assert.deepEqual(checkDeps(), []);
@@ -37,6 +37,11 @@ test("규칙 위반을 잡는다 (층은 폴더로)", () => {
   assert.match(violation("games/a/systems.ts", "../../engine/browser/browser.ts") ?? "", /공개 API 가 아니다/);
   assert.equal(violation("games/a/main.ts", "../../engine/browser/browser.ts"), undefined);
   assert.match(violation("games/a/bots.ts", "../../tools/sim.ts") ?? "", /엔진\(engine\) 외에/);
+  assert.match(violation("community/a/bots.ts", "../../games/b/bots.ts") ?? "", /다른 게임/);
+  assert.match(violation("community/a/bots.ts", "../../engine/sim/world.ts") ?? "", /공개 API 가 아니다/);
+  assert.equal(violation("community/a/a.test.ts", "node:assert/strict"), undefined);
+  assert.match(violation("community/a/a.test.ts", "node:fs") ?? "", /node:test·node:assert/);
+  assert.match(violation("community/a/a.test.ts", "node:child_process") ?? "", /node:test·node:assert/);
   assert.equal(violation("tools/sim.ts", "../engine/sim/world.ts"), undefined);
 });
 
@@ -46,6 +51,8 @@ test("엔진 우회 호출을 잡는다 (주석·문자열·속성 이름은 무
     assert.ok(hit(s), s);
   assert.equal(hit('// Math.random\nconst s = "setTimeout"; o.performance = 1; const Dates = 2; ctx.rng.next(); Math.floor(1);'), undefined);
   assert.equal(hit("const o = { performance: 1, process: 2 }; type T = { Date?: number };"), undefined);
+  assert.ok(hit("n++ / 1 + (globalThis.x ? 1 : 0) / 1;"), "++ 뒤의 / 는 나눗셈 (정규식으로 읽어 코드를 지우지 않는다)");
+  assert.ok(hit("n-- / 2 + Date.now() / 2;"));
 });
 
 test("엔진마다 결과가 다른 Math 함수와 ** 를 잡는다 (sqrt·floor·상수·주석은 괜찮다)", () => {
@@ -67,4 +74,13 @@ test("기능 모듈: 엔진 공개 API 만 쓰고, 다른 모듈·게임을 모�
   assert.match(violation("games/ember-crypt/systems.gen.ts", "../../modules/spawner/other.ts") ?? "", /use 로 켜면/);
   assert.match(violation("games/ember-crypt/systems.ts", "../../modules/spawner/index.ts") ?? "", /use 로 켜면/);
   assert.match(violation("games/ember-crypt/bots.ts", "../../modules/spawner/index.ts") ?? "", /use 로 켜면/);
+});
+
+test("커뮤니티 게임 코드: 동적 코드·전역 객체·네트워크·페이지 이동으로 가는 이름을 잡고, 같은 글자의 속성·객체 키는 둔다", () => {
+  const bad = ["eval(s)", "new Function(s)", "const g = (function () { return this; })()", "f(a, self)", "x ? top : y", "const parent = p", "({ opener })", "o.constructor", "x.prototype", "s.location", "fetchIt = import(\"./x.ts\")", "with (o) {}", "open(u)", "new Image()", "import.meta.url", "d.ownerDocument"];
+  for (const c of bad) assert.ok(COMMUNITY_BANNED.test(c), c);
+  const good = ["const a = { top: 1, parent: 2 }", "o.parent.x", "type T = { self: number }", "s.with(1)", "import { x } from \"./x.ts\"", "const opened = 1", "ctx.events(\"hit\")"];
+  for (const c of good) assert.ok(!COMMUNITY_BANNED.test(c), c);
+  assert.ok(COMMUNITY_BANNED_KEYS.test(`o["constructor"]`));
+  assert.ok(!COMMUNITY_BANNED_KEYS.test(`o["top"]`));
 });

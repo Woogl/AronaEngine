@@ -44,6 +44,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   // 기본 데이터: 게임 목록·링크 미리보기에 쓰인다 (thumbnail 은 선택이고 검사는 봇이 필요해 gameContract 에서)
   need(typeof def.title === "string" && def.title.trim(), "title: 비어 있지 않은 문자열 필요");
   need(typeof def.description === "string" && def.description.trim(), "description: 비어 있지 않은 문자열 필요");
+  if (def.author !== undefined) need(typeof def.author === "string" && def.author.trim() && def.author.length <= 60, "author: 1~60자 문자열 필요");
   errs.push(...gameTagErrors(def.tags));
   for (const k of KIT_PREFABS) need(!Object.hasOwn(def.prefabs ?? {}, k), `prefabs.${k}: 키트 프리팹 이름이다 (엔진이 ui 스타일로 만든다. 다른 이름으로 만들고 extends 로 이어받는다)`);
   const prefabs = new Set([...Object.keys(def.prefabs ?? {}), ...KIT_PREFABS]);

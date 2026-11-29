@@ -11,14 +11,15 @@ const POST: Record<keyof PostDef, string> = { bloom: "블룸", vignette: "비네
 export interface GameFiles {
   tiledMaps: boolean; // maps/*.json (Tiled 맵)
   aseprite: boolean; // images/*.json (Aseprite 내보내기)
-  pushInCode: boolean; // 게임 코드(games/<id>/*.ts)에 ctx.push( 가 있다 (글자로 찾는 추정: 모듈 안에서 부르는 push 는 못 본다)
+  pushInCode: boolean; // 게임 코드(게임 폴더의 *.ts)에 ctx.push( 가 있다 (글자로 찾는 추정: 모듈 안에서 부르는 push 는 못 본다)
 }
 
-export function gameFiles(id: string): GameFiles {
-  const json = (dir: string) => existsSync(`games/${id}/${dir}`) && readdirSync(`games/${id}/${dir}`).some((f) => f.endsWith(".json"));
-  const code = readdirSync(`games/${id}`)
+/** dir: 게임 폴더 (games/<id> 또는 community/<id>) */
+export function gameFiles(dir: string): GameFiles {
+  const json = (sub: string) => existsSync(`${dir}/${sub}`) && readdirSync(`${dir}/${sub}`).some((f) => f.endsWith(".json"));
+  const code = readdirSync(dir)
     .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
-    .map((f) => readFileSync(`games/${id}/${f}`, "utf8"))
+    .map((f) => readFileSync(`${dir}/${f}`, "utf8"))
     .join("\n");
   return { tiledMaps: json(MAPS_DIR), aseprite: json(IMAGES_DIR), pushInCode: /\bctx\.push\(/.test(code) };
 }

@@ -4,7 +4,8 @@
 //   - 억제 주석 금지: 타입 검사(@ts-…)·eslint·biome·prettier·커버리지 무시 지시어 (오류는 고치지 숨기지 않는다)
 //   - 테스트 건너뛰기 금지: test.skip/todo/only, { skip }, { todo }, { only } (실패하는 테스트는 고친다)
 // 대상: src, games, tools 아래 .ts (억제 주석은 .js/.mjs 도).
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { GAME_ROOTS } from "../engine/test/game-dirs.ts";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -58,6 +59,11 @@ export function codeOnly(src: string, comments?: [number, number][]): string {
       out += "`";
       i++;
       template();
+    } else if ((c === "+" || c === "-") && n === c) {
+      // ++·-- 뒤의 / 는 나눗셈이다 (x++ / 2). 정규식으로 읽으면 그 사이 코드가 지워져 검사를 피해 간다
+      out += c + c;
+      i += 2;
+      prev = "w";
     } else if (c === "/" && (prev === "" || prev === "kw" || "(,=:[!&|?{};+-*%<>~^".includes(prev))) {
       // 정규식 리터럴
       let j = i + 1;
@@ -158,7 +164,7 @@ function* sourceFiles(dir: string): Generator<string> {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const dirs = ["engine", "modules", "games", "tools"];
+  const dirs = ["engine", "modules", ...GAME_ROOTS, "tools"].filter((d) => existsSync(d));
   const errs = dirs.flatMap((d) =>
     [...sourceFiles(d)].flatMap((f) => {
       const name = f.replaceAll("\\", "/");

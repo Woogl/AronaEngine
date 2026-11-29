@@ -4,10 +4,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { checkLayout, requiredFiles } from "./layout.ts";
+import { checkAllLayouts, checkLayout, requiredFiles } from "./layout.ts";
 
-test("저장소의 games/ 가 폴더 구조 규칙을 지킨다", () => {
-  assert.deepEqual(checkLayout("games"), []);
+test("저장소의 games/·community/ 가 폴더 구조 규칙을 지킨다", () => {
+  assert.deepEqual(checkAllLayouts(), []);
 });
 
 function fixture(files: Record<string, string>): string {
@@ -105,5 +105,20 @@ test("Tiled 맵 폴더 maps/ 는 허용, 안에는 <이름>.json 만 (.tmx·.tsx
     ].map((e) => e.replace(root.replaceAll("\\", "/"), root)).sort());
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("커뮤니티 게임은 CREDITS.md 가 필수이고, 샘플과 id 가 겹치거나 사이트가 쓰는 이름이면 실패", () => {
+  const files = ok("demo");
+  const root = fixture({ ...Object.fromEntries(Object.entries(files).map(([k, v]) => [`games/${k}`, v])), ...Object.fromEntries(Object.entries(files).map(([k, v]) => [`community/${k}`, v])) });
+  mkdirSync(join(root, "community/index"));
+  try {
+    const errs = checkAllLayouts(root).join("\n");
+    assert.match(errs, /community\/demo\/CREDITS\.md: 필수 파일이 없음/);
+    assert.match(errs, /community\/demo: games\/demo 와 id 가 겹친다/);
+    assert.match(errs, /community\/index: "index" 는 배포 사이트가 쓰는 이름/);
+    assert.doesNotMatch(errs, /games\/demo\/CREDITS/, "샘플은 루트 CREDITS.md 를 쓴다");
+  } finally {
+    rmSync(root, { recursive: true });
   }
 });

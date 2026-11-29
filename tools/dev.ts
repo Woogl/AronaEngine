@@ -2,30 +2,32 @@
 //   npm run dev        → http://localhost:8000
 // 앞에 작은 프록시를 둬 모든 HTML 에 연결 유지 스크립트를 붙인다. ARONA_EXIT_WHEN_CLOSED=1(run_arona.bat)이면 열린 페이지가 하나도 없게 된 뒤 잠시 지나 서버가 꺼진다.
 import { context } from "esbuild";
-import { cpSync, existsSync, mkdirSync, readdirSync, watch, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, watch, writeFileSync } from "node:fs";
 import { createServer, request, type ServerResponse } from "node:http";
 import type { GameDef } from "../engine/sim/types.ts";
+import { GAME_ROOTS, gameFolders } from "../engine/test/game-dirs.ts";
 import { assembleAll, GEN_FILE } from "./assemble.ts";
 import { FONT_FILE, fontFace } from "./font.ts";
 import { writeDocsSite } from "./docs-site.ts";
-import { escapeHtml, galleryPage } from "./gallery.ts";
+import { escapeHtml, galleryPage, type GalleryGame } from "./gallery.ts";
 
-const games = readdirSync("games").filter((g) => existsSync(`games/${g}/main.ts`));
+const folders = gameFolders().filter((g) => existsSync(`${g.dir}/main.ts`));
+const games = folders.map((g) => g.id);
 mkdirSync("dist/dev", { recursive: true });
 const page = (g: string, title: string) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${escapeHtml(title)}</title>
 <style>${fontFace("url(font.ttf)")}html,body{margin:0;height:100%;background:#020617;display:flex;align-items:center;justify-content:center}</style></head>
 <body><script src="${g}.js"></script><script>new EventSource("/esbuild").addEventListener("change", () => location.reload())</script></body></html>`;
 // 첫 화면은 배포 사이트와 같은 목록 페이지. 썸네일은 `npm run thumbs` 가 만든 dist/thumbs 가 있으면 복사해 쓴다
-const defs: GameDef[] = [];
-for (const g of games) defs.push((await import(`../games/${g}/index.ts`)).def as GameDef);
-for (const [i, g] of games.entries()) writeFileSync(`dist/dev/${g}.html`, page(g, defs[i].title));
+const listed: GalleryGame[] = [];
+for (const { root, dir } of folders) listed.push({ def: (await import(`../${dir}/index.ts`)).def as GameDef, root, dir });
+for (const { def } of listed) writeFileSync(`dist/dev/${def.id}.html`, page(def.id, def.title));
 cpSync(FONT_FILE, "dist/dev/font.ttf");
 if (existsSync("dist/thumbs")) cpSync("dist/thumbs", "dist/dev/thumbs", { recursive: true });
-writeFileSync("dist/dev/index.html", galleryPage(defs, false, ""));
+writeFileSync("dist/dev/index.html", galleryPage(listed, false, ""));
 writeDocsSite("dist/dev");
 
 const ctx = await context({
-  entryPoints: Object.fromEntries(games.map((g) => [g, `games/${g}/main.ts`])),
+  entryPoints: Object.fromEntries(folders.map((g) => [g.id, `${g.dir}/main.ts`])),
   bundle: true,
   format: "iife",
   sourcemap: true,
@@ -35,11 +37,12 @@ const ctx = await context({
 });
 await ctx.watch();
 // 항목 파일(prefabs/*.json 등)이나 game.json 을 고치면 game.gen.json 을 다시 조립한다 → esbuild 가 그 변화를 보고 새로고침
-watch("games", { recursive: true }, (_e, f) => {
-  if (f?.endsWith(GEN_FILE) || (f && /\.(ts|mjs)$/.test(f)) || (f && /^[^/\\]+[/\\]thumbnail\.png$/.test(f))) return; // .json·images/*.png 뿐 아니라 폴더 삭제·이름 바꾸기도 다시 조립
-  const errs = assembleAll();
-  if (errs.length) console.error("게임 정의 조립 오류:\n" + errs.map((e) => `  - ${e}`).join("\n"));
-});
+for (const root of GAME_ROOTS.filter((r) => existsSync(r)))
+  watch(root, { recursive: true }, (_e, f) => {
+    if (f?.endsWith(GEN_FILE) || (f && /\.(ts|mjs)$/.test(f)) || (f && /^[^/\\]+[/\\]thumbnail\.png$/.test(f))) return; // .json·images/*.png 뿐 아니라 폴더 삭제·이름 바꾸기도 다시 조립
+    const errs = assembleAll();
+    if (errs.length) console.error("게임 정의 조립 오류:\n" + errs.map((e) => `  - ${e}`).join("\n"));
+  });
 const inner = await ctx.serve({ servedir: "dist/dev", host: "127.0.0.1", port: 0 });
 
 // 페이지마다 /__alive 에 이벤트 스트림을 하나 열어 둔다. 탭을 닫으면 연결이 바로 끊기고(백그라운드 탭의 타이머 늦추기와 무관), 새로고침·페이지 이동은 유예 시간 안에 다시 붙는다
