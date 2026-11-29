@@ -211,7 +211,10 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     }
     // 3D 지형: 월드 원점에 놓인 mesh 하나 (입체들과 깊이로 가린다)
     if (view && own.terrain) out.push({ k: "mesh", mesh: own.terrain, view, x: 0, y: 0, z: 0, angle: 0, scale: 1, color: "#fff" });
-    entityCmds(out, def, l.ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view);
+    // 어둠: 여기까지(아래 씬 포함) 그린 화면에 곱한다. 버튼·글자 엔티티(bright)와 HUD 는 그 위에 밝게
+    const dark = i === 0 ? def.dark : own.dark;
+    const bright: DrawCmd[] | undefined = dark && !view && !WHITE.test(dark) ? [] : undefined;
+    entityCmds(out, def, l.ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view, bright);
     // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다
     const world = (cmds: DrawCmd[] = []) => {
       for (const c of cmds) {
@@ -224,9 +227,10 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     };
     if (top) world(opts.world);
 
-    // 어둠: 여기까지(아래 씬 포함) 그린 화면에 곱한다. HUD 는 그 위에 밝게
-    const dark = i === 0 ? def.dark : own.dark;
-    if (dark && !view && !WHITE.test(dark)) out.push({ k: "shade", x: 0, y: 0, w: width, h: height, color: dark, lights: lights(l.ecs, cx, cy, zoom, width, height) });
+    if (dark && bright) {
+      out.push({ k: "shade", x: 0, y: 0, w: width, h: height, color: dark, lights: lights(l.ecs, cx, cy, zoom, width, height) });
+      for (const c of bright) out.push(c);
+    }
     if (top) world(opts.overlay);
 
     // 화면 층: HUD (값은 지금의 vars)
@@ -259,8 +263,8 @@ function lights(ecs: State["ecs"], cx: number, cy: number, zoom: number, width: 
   return out;
 }
 
-/** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick */
-function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined) {
+/** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick. bright: 주면 버튼·글자(button·label) 엔티티를 out 대신 여기에 (어둠 위에 그릴 것) */
+function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined, bright?: DrawCmd[]) {
   const look = new Map<string, { z: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
   const lookOf = (prefab: string) => {
     let v = look.get(prefab);
@@ -304,7 +308,9 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
       if (view) out.push({ k: "mesh", mesh: sp, view, x: c.x[r], y: c.y[r], z: numCol(t, "height.z")?.[r] ?? 0, angle: look.angle, scale, color: c.color[r], ...(alpha !== 1 ? { alpha } : {}), ...(pose ? { pose } : {}) });
       continue;
     }
-    if (drawBody(flat, def, sp, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(flat, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
+    // 어두운 씬: 버튼·글자 엔티티는 몸째로 어둠 위에 그린다 (bright)
+    const to = bright && hasUi(t) ? bright : flat;
+    if (drawBody(to, def, sp, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(to, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
   }
   if (flat !== out) for (const c of flat) out.push(c);
 }

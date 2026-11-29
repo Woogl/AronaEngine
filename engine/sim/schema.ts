@@ -403,7 +403,7 @@ export function gameSchema(registry: SystemRegistry): S {
           ),
           description: "대사: 이름 → 줄 목록 (빌트인 시스템 dialogue)",
         },
-        save: obj({ vars: arr(str) }, ["vars"]),
+        save: obj({ vars: arr(str), slots: num, version: num }, ["vars"]),
         volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
         musicVolume: str,
         sfxVolume: str,

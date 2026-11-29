@@ -38,14 +38,31 @@
     {"prefab":"warden_demo","pos":{"x":650,"y":300}},
     {"prefab":"lamp","pos":{"x":330,"y":500}}
   ],
+  "widgets": [
+    {"button":{"text":"새 게임","goto":"play","focused":true},"x":350,"y":466},
+    {"button":{"text":"이어하기","emit":"recall"},"x":610,"y":466}
+  ],
   "bgm": "hall",
   "vars": {"lvl":1},
-  "systems": [{"use":"sceneChange","with":{"action":"start","scene":"play","afterTicks":30}}],
+  "systems": [
+    {"use":"focus","with":{"confirm":"start","event":"select","tap":"move"}},
+    {
+      "use": "saveSlot",
+      "with": {
+        "slot": 1,
+        "recall": "recall",
+        "text": "저장된 판  Lv {lvl} · 골드 {gold} · 처치 {kills}",
+        "empty": "저장된 판이 없다",
+        "color": "#fff7d6",
+        "dimColor": "#6f6880"
+      }
+    }
+  ],
   "hud": [
     {"text":"EMBER CRYPT","x":480,"y":150,"align":"center","size":72,"color":"#ffcf6a"},
     {"text":"꺼져 가는 지하 묘지, 뼈의 파수꾼을 쓰러뜨려라","x":480,"y":196,"align":"center","size":20,"color":"#d8cfe8"},
     {"text":"클릭으로 이동·공격   1 2 3 스킬   Q 물약","x":480,"y":236,"align":"center","size":16,"color":"#a89fbc"},
-    {"text":"클릭하거나 Enter 로 시작","x":480,"y":510,"align":"center","size":20,"color":"#fff7d6"},
-    {"icon":"icon_gold","text":"최고 {best}","x":40,"y":520,"size":16,"color":"#ffd76a"}
+    {"icon":"icon_gold","text":"최고 {best}","x":40,"y":472,"size":16,"color":"#ffd76a"},
+    {"text":"{slotInfo}","x":610,"y":508,"align":"center","size":14,"color":"#a89fbc"}
   ]
 }

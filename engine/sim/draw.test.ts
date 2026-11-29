@@ -336,6 +336,11 @@ test("2D 어둠(dark): 월드 층 뒤·HUD 앞에 shade 하나, glow 엔티티�
   faint.prefabs.lamp.components!.look = { alpha: 0 };
   const off = buildFrame(faint, createState(faint, 1)).cmds.find((c) => c.k === "shade");
   assert.deepEqual(off?.k === "shade" && off.lights.length, 1);
+  // 버튼·글자 엔티티는 몸째로 어둠 위에 (월드 엔티티보다 z 가 낮아도)
+  const ui = structuredClone(d);
+  ui.prefabs.tag = { components: { label: { text: "hi" } }, collider: { w: 8, h: 4 }, color: "#abc", z: -5 };
+  ui.initial.push({ prefab: "tag", pos: { x: 20, y: 20 } });
+  assert.deepEqual(buildFrame(ui, createState(ui, 1)).cmds.slice(-4).map((c) => (c.k === "rect" ? c.color : c.k)), ["shade", "#abc", "text", "text"]);
   // 월드 명령(파티클)은 어둠 아래, overlay(디버그 히트박스)는 어둠 위·HUD 아래
   const o = buildFrame(d, createState(d, 1), { world: [{ k: "rect", x: 1, y: 1, w: 1, h: 1, color: "#111" }], overlay: [{ k: "rect", x: 2, y: 2, w: 1, h: 1, color: "#222" }] });
   assert.deepEqual(o.cmds.slice(-4).map((c) => (c.k === "rect" ? c.color : c.k)), ["#111", "shade", "#222", "text"]);
