@@ -407,3 +407,17 @@ test("숲의 적: 늑대인간은 다가오면 덮치고, 악몽마는 발을 �
   place(s3.state, hero(s3.state)!.id, bird.pos.x + 60, feet(8));
   s3.within(20, (st) => all(st, C.bird).some((b) => b.components.fsm?.state === "dive" && b.vel.y > 50), "내리꽂는다");
 });
+
+test("까마귀는 주인공을 알아채면 날아와 덤비고, 베면 쓰러진다", () => {
+  const s = scenario(from("gate", { hp: 99 })).wait(3);
+  const crow = all(s.state, C.crow)[0];
+  place(s.state, hero(s.state)!.id, crow.pos.x - 100, feet(8));
+  s.wait(10);
+  const c1 = all(s.state, C.crow).find((c) => c.id === crow.id)!;
+  assert.ok(c1.components.crow?.awake === 1 && c1.vel.x < 0, "알아채고 주인공 쪽으로 난다");
+  s.within(60, (st) => Math.abs(all(st, C.crow).find((c) => c.id === crow.id)!.pos.x - hero(st)!.pos.x) < 40, "다가온다");
+  slashUntil(s, 4, (st) => !all(st, C.crow).some((c) => c.id === crow.id), "베면 쓰러진다", () => {
+    const c = all(s.state, C.crow).find((e) => e.id === crow.id);
+    if (c) s.tap(c.pos.x > hero(s.state)!.pos.x ? "right" : "left");
+  });
+});

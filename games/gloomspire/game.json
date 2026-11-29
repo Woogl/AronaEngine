@@ -95,7 +95,7 @@
     "veil": {},
     "door": {"to":"","entry":0,"id":0,"side":1},
     "trail": {},
-    "crow": {"scared":0},
+    "crow": {"awake":0},
     "map_here": {},
     "wolf": {},
     "werewolf": {},
@@ -189,6 +189,7 @@
         "chargeTicks": 60
       }
     },
+    {"use":"crows","with":{"sight":120,"flySpeed":70}},
     {
       "use": "ogreAI",
       "with": {"sight":220,"speed":48,"reach":58,"windup":26,"swing":42,"rest":34,"smash":"smash","smashEvent":"smash"}
@@ -228,7 +229,7 @@
     {"use":"foeKnock","with":{"knockSpeed":260,"bossKnockSpeed":70}},
     {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land","obstacles":"bones"}},
     {"use":"moveAndCollide","with":{"tag":"walker","obstacles":"bones"}},
-    {"use":"move","with":{"tag":["flyer","shot","crow"]}},
+    {"use":"move","with":{"tag":["flyer","shot"]}},
     {
       "use": "swordFollow",
       "with": {"reach":22,"rise":4,"upReach":6,"upRise":34,"lowRise":-6,"downRise":-26,"thrustReach":34}
@@ -342,7 +343,6 @@
       }
     },
     {"use":"scenePush","with":{"scene":"map","action":"map"}},
-    {"use":"crows","with":{"scareDistance":70,"flySpeed":120}},
     {"use":"outside","with":{"tag":"shot","margin":16,"destroy":true}},
     {"use":"countdown","with":{"field":"blink.ticks"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
