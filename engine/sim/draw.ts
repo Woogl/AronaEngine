@@ -413,8 +413,9 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     // 색 바꾸기: 번쩍이는 동안(flash.ticks > 0)은 flash.color 한 색, 아니면 look.tint 를 look.mix 만큼
     const lit = (dc.flash?.[r] ?? 0) > 0;
     const mix = lit ? 1 : Math.min(1, Math.max(0, dc.mix?.[r] ?? 0));
-    // at: 엔티티 자리 (아이소면 바닥 pos 를 투영한 평면 좌표, 아니면 pos). 아래는 모두 이 점을 월드 좌표처럼 받는다
-    const at = iso ? isoProject(iso, c.x[r], c.y[r]) : { x: c.x[r], y: c.y[r] };
+    // at: 엔티티 자리 (아이소면 바닥 pos 를 투영한 평면 좌표, 아니면 pos) 를 height.z 만큼 위로 (2D 씬의 뜬 몸. 그리는 순서는 바닥 자리 그대로). 아래는 모두 이 점을 월드 좌표처럼 받는다
+    const ground = iso ? isoProject(iso, c.x[r], c.y[r]) : { x: c.x[r], y: c.y[r] };
+    const at = { x: ground.x, y: ground.y - (view ? 0 : (dc.z?.[r] ?? 0)) };
     const look: Look = { alpha, blend, angle, px: (at.x - cx) * zoom, py: (at.y - cy) * zoom, ...(mix > 0 ? { tint: String((lit ? dc.flashColor : dc.tint)?.[r]), mix } : {}) };
     // 어두운 씬: unlit 엔티티는 어둠 위에 그린다 (bright)
     const to = bright && dc.unlit ? bright : flat;

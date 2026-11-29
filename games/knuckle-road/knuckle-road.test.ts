@@ -399,12 +399,62 @@ test("펀치가 방향보다 먼저면 커맨드가 아니다 (잽 중 펀치 �
   assert.equal(st(hero(b.state)), "backfist");
 });
 
-test("승천 어퍼는 체력을 조금 쓴다", () => {
+test("승천 어퍼는 체력을 쓰지 않는다", () => {
   const s = start(arena([]));
   const hp0 = hp(hero(s.state));
   keys(s, ["down", "up", "attack"]);
   assert.equal(st(hero(s.state)), "rising");
-  assert.ok(hp(hero(s.state)) < hp0, `체력 ${hp0} → ${hp(hero(s.state))}`);
+  assert.equal(hp(hero(s.state)), hp0);
+});
+
+const z = (e: Entity | undefined) => Number(e ? fieldOf(e.components, "height.z") : NaN);
+/** 승천 어퍼로 고블린(체력 넉넉히)을 띄운 시나리오 */
+function launched(change: (w: Record<string, unknown>) => Record<string, unknown> = (w) => w) {
+  const d = tuned(arena([{ prefab: "goblin", x: 370 }]), change);
+  const tough = { ...d.prefabs.goblin, components: { ...d.prefabs.goblin.components, fighter: { hp: 999, maxHp: 999, kind: "goblin" } } };
+  const s = start({ ...d, prefabs: { ...d.prefabs, goblin: tough } });
+  keys(s, ["down", "up", "attack"]);
+  s.within(20, (state) => st(foes(state)[0]) === "air", "승천 어퍼에 뜬다");
+  return s;
+}
+
+test("승천 어퍼에 맞은 적은 공중에 떠올랐다가 떨어져 땅에 닿으면 쓰러진다", () => {
+  const s = launched();
+  let top = 0;
+  s.within(120, (state) => {
+    top = Math.max(top, z(foes(state)[0]));
+    return st(foes(state)[0]) === "down";
+  }, "떨어져 쓰러진다");
+  assert.ok(top > 80, `높이 뜬다 (${top})`);
+  assert.equal(z(foes(s.state)[0]), 0, "바닥에 눕는다");
+});
+
+test("떠 있는 적을 치면 다시 떠오르고 (저글링), 맞을수록 빨리 떨어지며 몇 번 뒤로는 맞지 않는다", () => {
+  const s = launched();
+  const airHits = () => s.events.filter((e) => e.type === "hit").length;
+  let hits = 0, lifts = 0, wasVz = 0, landed = false;
+  for (let i = 0; i < 400 && !landed; i++) {
+    s.hold(i % 5 === 0 ? "attack" : [], 1);
+    const f = foes(s.state)[0], vz = Number(fieldOf(f.components, "height.vz"));
+    if (st(f) === "air" && vz > 0 && wasVz <= 0) lifts += 1;
+    wasVz = vz;
+    if (st(f) === "air") hits = airHits();
+    landed = st(f) === "down";
+  }
+  assert.ok(landed, "결국 떨어진다 (무한 저글링이 아니다)");
+  assert.ok(lifts >= 2, `떠 있는 동안 맞아 다시 뜬다 (${lifts} 번)`);
+  assert.ok(hits <= 1 + 5, `공중 타수는 한도까지만 (${hits})`);
+});
+
+test("떠 있는 적은 맞을수록 무겁게 떨어진다 (heavier 가 0 이면 같은 연타에 더 오래 뜬다)", () => {
+  const airtime = (change: (w: Record<string, unknown>) => Record<string, unknown>) => {
+    const s = launched(change);
+    let n = 0;
+    for (; n < 400 && st(foes(s.state)[0]) === "air"; n++) s.hold(n % 5 === 0 ? "attack" : [], 1);
+    return n;
+  };
+  const air = (w: Record<string, unknown>) => w.air as Record<string, unknown>;
+  assert.ok(airtime((w) => w) < airtime((w) => ({ ...w, air: { ...air(w), heavier: 0 } })), "맞은 수만큼 무거워진다");
 });
 
 test("방향 사이에 펀치를 끼우면 커맨드가 아니다 (→ 펀치 → 펀치는 잽 두 번)", () => {

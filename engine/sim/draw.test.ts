@@ -573,3 +573,13 @@ test("그리기 목록: 맨 위 씬부터 post 를 적은 첫 씬의 것을 맨 
   assert.deepEqual(over("c", "b"), { k: "post" }, "올린 씬의 post 가 이긴다");
   assert.notEqual(buildFrame(def(), createState(def(), 1)).cmds.at(-1)?.k, "post", "post 가 없으면 명령도 없다");
 });
+
+test("height.z: 2D 그림은 z 만큼 위에 그리고, 그리는 순서는 바닥 자리 그대로", () => {
+  const base = def();
+  const d = def({ drawOrder: "y", prefabs: { ...base.prefabs, hero: { ...base.prefabs.hero, components: { hero: {}, height: { z: 30 } } } }, initial: [{ prefab: "hero", pos: { x: 50, y: 40 } }, { prefab: "dot", pos: { x: 10, y: 30 } }] });
+  const cmds = buildFrame(d, createState(d, 1), { measure: (t) => t.length * 5 }).cmds.filter((c) => c.k === "sprite" || c.k === "circle");
+  // hero 그림 20x20 은 collider 아래(발 y 45)에 맞춰 왼쪽 위 y 25 → 30 위로 -5. 발 y 45 가 dot(발 33) 보다 아래라 뒤에 그린다
+  assert.deepEqual(cmds.map((c) => c.k), ["circle", "sprite"]);
+  const hero = cmds[1];
+  assert.equal(hero.k === "sprite" ? hero.y : undefined, -5);
+});
