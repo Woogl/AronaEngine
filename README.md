@@ -4,6 +4,8 @@ AI First 2D 게임 엔진.
 
 **▶ 게임 목록 (바로 플레이): https://woogl.github.io/AronaEngine/**
 
+**▶ 문서: https://woogl.github.io/AronaEngine/docs/** (변경 로그는 [CHANGELOG.md](CHANGELOG.md))
+
 **▶ 내 PC 에서 플레이 (Windows):** 저장소 폴더의 `play.bat` 을 더블클릭하면 서버가 뜨고 브라우저에 게임 목록이 열린다 (Node.js 필요, 창을 닫으면 종료).
 
 자연어 요청만으로 AI가 게임을 만들고, 스스로 플레이·검증하는 브라우저 게임 엔진. 의존성은 TypeScript·esbuild뿐이다.
@@ -24,7 +26,7 @@ engine/            폴더가 곧 의존 층 (tools/deps.ts 가 검사)
   test/            contract: 모든 게임이 지키는 공통 계약 테스트
 modules/           기능 모듈 (게임 행동 하나씩, game.json 의 use 로 켠다. 아래 "기능 모듈" 절)
 games/             샘플 게임 (장르마다 하나. 목록과 플레이는 위 링크, 그림 출처는 CREDITS.md)
-tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · gallery.ts(게임 목록 페이지, 배포·개발 서버 공용 + 배포 사이트의 AI 용 안내 llms.txt) · schema.ts(schema/ 생성, 커밋 안 함) · assemble.ts(game.json + 항목 폴더 → game.gen.json) · format.ts(JSON 정규 포맷) · deps.ts(의존 방향) · codemap.ts(코드 지도, `npm run map`) · layout.ts(폴더 구조 검사) · docs-size.ts(문서 예산·AGENTS.md 길이 상한) · browser-smoke.mjs(실브라우저 검증) · thumbnails.ts(게임 썸네일 캡처)
+tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · gallery.ts(게임 목록 페이지, 배포·개발 서버 공용 + 배포 사이트의 AI 용 안내 llms.txt) · schema.ts(schema/ 생성, 커밋 안 함) · assemble.ts(game.json + 항목 폴더 → game.gen.json) · format.ts(JSON 정규 포맷) · deps.ts(의존 방향) · codemap.ts(코드 지도, `npm run map`) · layout.ts(폴더 구조 검사) · docs-size.ts(문서 예산·AGENTS.md 길이 상한) · browser-smoke.mjs(실브라우저 검증) · thumbnails.ts(게임 썸네일 캡처) · migrate.ts(옛 schemaVersion 게임 올려 쓰기) · api-surface.ts(공개 API 잠금 api.lock.json) · docs-site.ts(문서 사이트 docs/)
 .github/workflows/ ci.yml(PR 검증) · pages.yml(main → GitHub Pages)
 AGENTS.md          에이전트 작업 규칙: 핵심 원칙 + 목차 (원본. CLAUDE.md 는 이것을 가리킴)
 docs/rules/        주제별 자세한 규칙 (game·code·naming·testing·merge. AGENTS.md 목차에서 필요할 때 읽음)
