@@ -76,6 +76,10 @@
 - 음악: Music Loops (Space Cadet) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/space`)
 - 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
+## games/parcel-dash
+- 모델: Car Kit 3.1 (van·sedan·cone·box) · City Kit Suburban 2.0 (집·나무·화분) · City Kit Commercial 2.1 (가게·빌딩) · City Kit Roads 2.0 (길·가로등) — Kenney, https://kenney.nl/assets , CC0
+- 수정(모델): 따로 있던 색 그림(`Textures/colormap.png`)을 각 `.glb` 안에 넣었다 (모양·색 그대로)
+
 ## modules/rigid
 - 물리 엔진: Rapier 2D (`@dimforge/rapier2d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0
 
@@ -85,3 +89,5 @@
 - 음악: Generic RPG Pack (Red Carpet Wooden Floor) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/valley`)
 - 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
+## modules/rigid-3d
+- 물리 엔진: Rapier 3D (`@dimforge/rapier3d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0
