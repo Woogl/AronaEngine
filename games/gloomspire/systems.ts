@@ -384,13 +384,15 @@ const rules = system(
       hp[l.row] -= Number(s.components.slash?.dmg ?? 1);
       ctx.setField(e.b, F.blink.ticks, 10);
       ctx.spawn(p.spark, { at: e.b });
-      const foe0 = ctx.get(e.b);
-      const boss = !!(foe0?.components.ogre || foe0?.components.demon);
-      const stunT = boss ? p.bossStunTicks : p.stunTicks;
-      ctx.setField(e.b, F.foe.stun, stunT);
-      ctx.setField(e.b, F.foe.stunMax, stunT);
-      ctx.setField(e.b, F.foe.kdir, face(s.facing)); // 칼을 휘두른 쪽으로
-      if (hp[l.row] > 0) continue;
+      if (hp[l.row] > 0) {
+        // 살아남으면 칼을 휘두른 쪽으로 밀려나며 멈칫 (쓰러지는 악마의 무너짐은 덮지 않는다)
+        const foe0 = ctx.get(e.b);
+        const stunT = foe0?.components.ogre || foe0?.components.demon ? p.bossStunTicks : p.stunTicks;
+        ctx.setField(e.b, F.foe.stun, stunT);
+        ctx.setField(e.b, F.foe.stunMax, stunT);
+        ctx.setField(e.b, F.foe.kdir, face(s.facing));
+        continue;
+      }
       const foe = ctx.get(e.b);
       if (foe?.components.demon) {
         ctx.setFsm(e.b, "dying");
