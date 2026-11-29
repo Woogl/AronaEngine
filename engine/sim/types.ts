@@ -72,8 +72,8 @@ export interface Camera {
 export interface GameEvent {
   tick: number;
   type: string;
-  a?: number;
-  b?: number;
+  a: number; // 이벤트의 엔티티 번호 (없으면 0: 엔티티 번호는 1 부터라 ctx.alive·locate·get 이 늘 없음으로 본다)
+  b: number; // 상대 엔티티 번호 (충돌·밟기 등의 짝, 없으면 0)
   x?: number; // 이벤트 위치 (a 엔티티의 위치). 파티클 등 연출용
   y?: number;
 }
@@ -484,12 +484,15 @@ export interface Ctx {
   pressed: ReadonlySet<string>; // 이번 틱에 새로 눌린 액션 (지난 틱엔 안 눌림). 누르고 있어도 한 번 (한 칸 이동·메뉴 선택)
   released: ReadonlySet<string>; // 이번 틱에 뗀 액션 (지난 틱엔 눌림)
   pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 는 화면 좌표, 이번 틱 시작의 state.camera 로 월드 좌표를 만든다)
+  /** 아날로그 스틱 (터치 조이스틱·게임패드 왼쪽 스틱을 기울인 방향과 세기, 길이 0~1, 아래가 +y). 기울이지 않았으면 undefined. 방향 액션(left/right/up/down)도 함께 눌린다 */
+  stick?: Vec;
   rng: Rng;
   dt: number;
   /** 프리팹 생성. 번호는 바로 정해지고, 테이블에는 이 시스템이 끝난 뒤 들어간다 */
   spawn(prefab: string, overrides?: SpawnOverrides): number;
-  /** 삭제. 바로 get/alive 에서 사라지고, 테이블에서는 이 시스템이 끝난 뒤 빠진다 */
+  /** 삭제. 자식·손자(parent.id)도 함께. 바로 get/alive 에서 사라지고, 테이블에서는 이 시스템이 끝난 뒤 빠진다 */
   destroy(id: number): void;
+  /** 이벤트를 낸다. a·b 는 엔티티 번호 (안 주면 0 = 없음) */
   emit(type: string, a?: number, b?: number): void;
   /** 이번 틱에 지금까지 난 이벤트 중 이 종류들(여럿이면 난 순서대로). 시스템은 이벤트를 이것으로만 읽는다 */
   events(...types: string[]): GameEvent[];

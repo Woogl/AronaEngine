@@ -6,6 +6,7 @@
   "hud": [
     {"text":"BARRAGE","x":240,"y":220,"align":"center","size":60,"color":"#00f0ff"},
     {"text":"탄막을 피하며 보스를 쏴라","x":240,"y":262,"align":"center","size":16,"color":"#ff2bd6"},
+    {"text":"Shift 를 누르면 천천히, 판정 점이 보인다","x":240,"y":510,"align":"center","size":13,"color":"#7a5cff"},
     {"text":"Space · A · 클릭으로 시작","x":240,"y":540,"align":"center","size":16},
     {"text":"BEST {best}","x":240,"y":580,"align":"center","size":14,"color":"#ffe600"}
   ]

@@ -23,7 +23,7 @@ const def = (patch: Partial<GameDef> = {}): GameDef => ({
   ...patch,
 });
 const frame = (color: string): Frame => ({ width: 100, height: 80, cmds: [{ k: "rect", x: 0, y: 0, w: 100, h: 80, color }] });
-const scene: GameEvent[] = [{ tick: 1, type: "scene" }];
+const scene: GameEvent[] = [{ tick: 1, type: "scene", a: 0, b: 0 }];
 
 test("화면 전환 덮개: fade 는 투명도, wipe 는 왼쪽에서 덮고 오른쪽으로 빠지고, iris 는 가운데 구멍이 닫힌다", () => {
   assert.deepEqual(transitionCmds({ kind: "fade" }, 0.25, true, 100, 80), [{ k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 0.25 }]);

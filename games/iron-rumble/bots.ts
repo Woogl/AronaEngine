@@ -1,5 +1,5 @@
 // Iron Rumble 봇. idle 은 하한(가만히 있으면 진다), commando 는 계속 쏘며 오른쪽으로 달리고,
-// 몇 가지 움직임(가기·서기·물러서기 × 점프)을 앞으로 몇 틱 굴려 보아 적 탄·적에 안 닿는 쪽(밟기는 괜찮음)을 고른다.
+// 몇 가지 움직임(가기·서기·숙이기·물러서기 × 점프)을 앞으로 몇 틱 굴려 보아 적 탄·적에 안 닿는 쪽(밟기는 괜찮음)을 고른다.
 import { systems } from "./systems.gen.ts";
 import { entities } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
@@ -31,17 +31,19 @@ function groundBelow(def: GameDef, x: number, y: number): number {
   return def.world.height;
 }
 
-/** dir(-1·0·1) 로 움직이고 jump 하면 몇 틱 뒤 처음 위험한 것에 닿는지 (안 닿으면 Infinity) */
-function firstHit(def: GameDef, p: Entity, danger: Entity[], dir: number, jump: boolean): number {
+/** dir(-1·0·1) 로 움직이고 jump 하면 (duck 이면 그 자리에서 숙이면) 몇 틱 뒤 처음 위험한 것에 닿는지 (안 닿으면 Infinity) */
+function firstHit(def: GameDef, p: Entity, danger: Entity[], dir: number, jump: boolean, duck = false): number {
   const { speed, jump: jv, g, maxFall, headMargin } = physics(def);
   const dt = 1 / def.tickRate;
   const grenadeG = Number(def.systems.find((x) => x.use === "gravity" && x.with?.tag === C.grenade)?.with?.g ?? 0);
   const blast = { w: 0, h: 0, ...def.prefabs.explosion?.collider };
   const [blastW, blastH] = [blast.w, blast.h];
-  let x = p.pos.x, y = p.pos.y;
+  const duckH = Number(def.systems.find((x) => x.use === "crouch")?.with?.duckHeight ?? p.collider.h);
+  const h = duck ? duckH : p.collider.h;
+  let x = p.pos.x, y = p.pos.y + (p.collider.h - h) / 2; // 숙이면 발은 그대로, 몸이 낮아진다
   let vy = jump && p.onGround ? -jv : p.vel.y;
   let ground = !!p.onGround && !jump;
-  const hw = p.collider.w / 2, hh = p.collider.h / 2;
+  const hw = p.collider.w / 2, hh = h / 2;
   for (let k = 1; k <= HORIZON; k++) {
     const nx = x + dir * speed * dt;
     if (!solidAt(def, nx + dir * hw, y)) x = nx;
@@ -90,25 +92,32 @@ export const commando: Policy = (s, def) => {
     want = dist > 220 || (p.facing ?? 1) !== toward ? toward : 0;
   } else if (p.facing === 1 && all.some((e) => has(e, C.turret) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 6 && Math.abs(e.pos.y - p.pos.y) < ts * 0.4)) want = 0;
   const feet = p.pos.y + p.collider.h / 2;
-  // 앞에 벽이 있거나 볼트봇이 가까우면 뛰어 넘거나 밟는다
-  const walker = all.some((e) => has(e, C.walker) && (e.pos.x - p.pos.x) * want > 0 && Math.abs(e.pos.x - p.pos.x) < ts * 1.6 && Math.abs(e.pos.y - p.pos.y) < ts);
-  const wall = want !== 0 && (walker || solidAt(def, p.pos.x + want * (p.collider.w / 2 + ts * 0.5), feet - 4));
+  // 앞에 벽이 있거나 병사가 가까우면 뛰어 넘거나 밟는다
+  const trooper = all.some((e) => has(e, C.trooper) && (e.pos.x - p.pos.x) * want > 0 && Math.abs(e.pos.x - p.pos.x) < ts * 1.6 && Math.abs(e.pos.y - p.pos.y) < ts);
+  const wall = want !== 0 && (trooper || solidAt(def, p.pos.x + want * (p.collider.w / 2 + ts * 0.5), feet - 4));
   // 후보: (원하는 쪽, 점프?) 를 먼저, 그다음 서기·물러서기. 가장 늦게 닿는(안 닿으면 최고) 것, 같으면 앞 후보
   const back = want === 0 ? -1 : -want;
-  const cands: [number, boolean][] = [[want, wall], [want, !wall], [0, false], [0, true], [back, false], [back, true]];
+  const cands: [number, boolean, boolean][] = [[want, wall, false], [want, !wall, false], [0, false, true], [0, false, false], [0, true, false], [back, false, false], [back, true, false]];
   let best = cands[0];
   let bestT = -1;
-  for (const [dir, jump] of cands) {
-    if (jump && !p.onGround) continue;
-    const t = firstHit(def, p, danger, dir, jump);
+  for (const [dir, jump, duck] of cands) {
+    if ((jump || duck) && !p.onGround) continue;
+    const t = firstHit(def, p, danger, dir, jump, duck);
     if (t > bestT) {
-      best = [dir, jump];
+      best = [dir, jump, duck];
       bestT = t;
     }
     if (t === Infinity) break;
   }
   // 권총은 누를 때마다 한 발이라 손가락으로 연타하듯 한 틱씩 떼었다 누른다 (기관총은 누르고 있으면 계속 나간다)
   const out = s.tick % 2 === 0 || Number(p.components.gun?.ammo ?? 0) > 0 ? ["fire"] : [];
+  if (best[2]) out.push("down");
+  // 머리 위 비행 적(비행 로봇·운반기)은 위로 (달리는 중이면 대각선으로) 겨눈다
+  // (앞에 몸 높이의 적이 가까우면 그쪽이 먼저)
+  else {
+    const ahead = all.some((e) => has(e, C.enemy) && !has(e, C.flyer) && Math.abs(e.pos.y - p.pos.y) < ts && (e.pos.x - p.pos.x) * (p.facing ?? 1) > 0 && Math.abs(e.pos.x - p.pos.x) < ts * 5);
+    if (!ahead && all.some((e) => has(e, C.flyer) && e.pos.y < p.pos.y - ts && Math.abs(e.pos.x - p.pos.x) < ts * 3)) out.push("up");
+  }
   if (best[0] > 0) out.push("right");
   if (best[0] < 0) out.push("left");
   if (best[1] || (p.vel.y < 0 && !p.onGround)) out.push("jump"); // 올라가는 동안 끝까지 누름

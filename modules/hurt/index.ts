@@ -17,7 +17,7 @@ const hurt = system(
     }
     const done: number[] = [];
     for (const ev of ctx.events(p.on)) {
-      if (ev.a === undefined || done.includes(ev.a)) continue;
+      if (done.includes(ev.a)) continue;
       const l = ctx.locate(ev.a);
       if (!l) continue;
       const left = numCol(l.t, "hurtable.ticks");

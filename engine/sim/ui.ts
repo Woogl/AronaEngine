@@ -1,7 +1,8 @@
-// UI 장치: 버튼 포커스 이동과 고르기 (빌트인 시스템 focus). 버튼·글자는 엔티티다 (빌트인 컴포넌트 button·label), 그리기는 draw.ts.
-import { core, fieldCol } from "./ecs.ts";
+// UI 장치: 버튼 포커스 이동과 고르기 (빌트인 시스템 focus), UI 감사(uiProblems: 화면 밖·겹침·방향 키로 닿는지). 버튼·글자는 엔티티다 (빌트인 컴포넌트 button·label), 그리기는 draw.ts.
+import { visibleSize } from "./camera.ts";
+import { core, entities, fieldCol } from "./ecs.ts";
 import { either, arr, emits, opt, ref, system } from "./params.ts";
-import type { Ctx, SystemRegistry } from "./types.ts";
+import type { Ctx, GameDef, State, SystemRegistry } from "./types.ts";
 
 /** 방향 액션 이름 → 방향 (inputMove 와 같은 액션 이름) */
 const DIRS: [string, number, number][] = [
@@ -11,12 +12,16 @@ const DIRS: [string, number, number][] = [
   ["down", 0, 1],
 ];
 
-interface Button {
+/** 버튼의 자리 (가운데 x·y, 크기 w·h) */
+interface Box {
   id: number;
   x: number;
   y: number;
   w: number;
   h: number;
+}
+
+interface Button extends Box {
   focused: boolean;
   /** 고르면 할 일 (button 의 goto·push·pop·emit) */
   goto: string;
@@ -36,8 +41,8 @@ function buttons(ctx: Ctx): Button[] {
 }
 
 /** from 에서 (dx, dy) 쪽으로 가장 가까운 버튼: 그 방향으로 떨어진 거리(가운데끼리)가 옆으로 벗어난 거리보다 크거나 같은 것 중, 거리 + 옆으로 벗어난 만큼이 가장 작은 것 (같으면 번호가 작은 것) */
-function nextIn(list: Button[], from: Button, dx: number, dy: number): Button | undefined {
-  let best: Button | undefined, bestCost = Infinity;
+function nextIn<B extends Box>(list: B[], from: B, dx: number, dy: number): B | undefined {
+  let best: B | undefined, bestCost = Infinity;
   for (const b of list) {
     if (b.id === from.id) continue;
     const along = (b.x - from.x) * dx + (b.y - from.y) * dy;
@@ -50,13 +55,47 @@ function nextIn(list: Button[], from: Button, dx: number, dy: number): Button | 
   return best;
 }
 
+/**
+ * UI 감사 (계약 테스트가 부른다): 지금 화면의 버튼(button 컴포넌트 엔티티)이 화면 안에 다 들어오는지, 서로 겹치지 않는지,
+ * 처음 포커스에서 방향 액션(focus 와 같은 규칙)만으로 모든 버튼에 닿는지 본다. 문제마다 한 줄, 없으면 빈 배열.
+ * def 는 게임 정의 (씬을 적용하기 전): 렌더러처럼 화면 크기를 게임 정의로 잰다
+ */
+export function uiProblems(state: State, def: GameDef): string[] {
+  const list = entities(state)
+    .filter((e) => "button" in e.components)
+    .map((e) => ({ id: e.id, x: e.pos.x, y: e.pos.y, w: e.collider.w, h: e.collider.h, focused: e.components.button.focused === true, name: `버튼 ${e.id}(${String(e.components.label?.text ?? e.prefab)})` }));
+  if (!list.length) return [];
+  const where = `씬 ${state.scene || "(없음)"}`;
+  const out: string[] = [];
+  const { x: cx, y: cy, zoom } = state.camera;
+  const { width: vw, height: vh } = visibleSize(def, zoom);
+  for (const b of list) {
+    if (b.x - b.w / 2 < cx || b.y - b.h / 2 < cy || b.x + b.w / 2 > cx + vw || b.y + b.h / 2 > cy + vh) out.push(`${where}: ${b.name} 이 화면(${vw}×${vh}) 밖으로 나간다`);
+  }
+  for (let i = 0; i < list.length; i++)
+    for (let j = i + 1; j < list.length; j++) {
+      const [a, b] = [list[i], list[j]];
+      if (Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h) out.push(`${where}: ${a.name} 과 ${b.name} 이 겹친다`);
+    }
+  const start = list.find((b) => b.focused) ?? list[0];
+  const seen = new Set([start.id]);
+  for (const queue = [start]; queue.length; ) {
+    const from = queue.shift()!;
+    for (const [, dx, dy] of DIRS) {
+      const to = nextIn(list, from, dx, dy);
+      if (to && !seen.has(to.id)) seen.add(to.id), queue.push(to);
+    }
+  }
+  for (const b of list) if (!seen.has(b.id)) out.push(`${where}: ${b.name} 에 방향 키로 닿지 않는다 (처음 포커스 ${start.name} 에서)`);
+  return out;
+}
+
 export const uiSystems: SystemRegistry = {
   focus: system(
     { confirm: either(ref("action"), arr(ref("action"))), event: emits(), tap: opt(ref("action")), moveEvent: opt(emits()) },
     "button 컴포넌트 엔티티(버튼) 중 하나에 포커스를 둔다 (button.focused, 화면에 테두리). 방향 액션 left/right/up/down 을 새로 누르면 그쪽으로 가장 가까운 버튼으로 옮기고(moveEvent), " +
       "confirm 을 새로 누르면 event(a=포커스된 버튼). tap(마우스·터치에만 매핑한 액션, confirm 과 달라야 한다. game.json 에 pointer: true 필요)을 새로 누른 자리가 버튼 안이면 그 버튼으로 옮기고 바로 event. " +
-      "포커스가 없으면 번호가 가장 작은 버튼에 둔다 (focused: true 를 주면 그 버튼부터). 고른 버튼의 할 일도 여기서 한다: button.emit 이벤트(a=버튼)를 내고, button.goto 씬으로 가거나 button.push 씬을 올리거나 button.pop 이면 이 화면을 내린다. " +
-      "게임만의 일(설정 바꾸기 등)은 버튼에 emit 을 적고 게임 시스템이 그 이벤트를 읽는다",
+      "포커스가 없으면 번호가 가장 작은 버튼에 둔다 (focused: true 를 주면 그 버튼부터). 고른 버튼의 할 일(button.emit 이벤트 a=버튼·goto·push·pop)도 여기서 한다",
     (ctx, p) => {
       const list = buttons(ctx);
       if (!list.length) return;

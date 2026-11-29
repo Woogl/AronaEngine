@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "brick",
+  "components": {"brick":{"points":60,"hp":2}},
+  "sprite": "brick_tough"
+}

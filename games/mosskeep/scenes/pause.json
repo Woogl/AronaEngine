@@ -4,11 +4,12 @@
   "initial": [],
   "widgets": [
     {"panel":{"w":960,"h":528,"color":"#0b100eaa"},"x":480,"y":264},
-    {"panel":{"w":420,"h":330},"x":480,"y":270},
+    {"panel":{"w":420,"h":400},"x":480,"y":290},
     {
       "menu": [
         {"text":"{@resume}","pop":true},
         {"text":"{@settings}","push":"settings"},
+        {"text":"{@retry}","goto":"play"},
         {"text":"{@toTitle}","goto":"title"}
       ],
       "x": 480,

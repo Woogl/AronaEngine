@@ -77,7 +77,7 @@ import type { SystemRegistry } from "../../engine/sim/types.ts";
 //   import { V, vars } from "./components.gen.ts";
 //   const collect = system({ on: ref("event") }, "on 이벤트(a=플레이어, b=코인)마다 b 를 지우고 score+1", (ctx, p) => {
 //     for (const { b } of ctx.events(p.on)) {
-//       if (b !== undefined) ctx.destroy(b);
+//       ctx.destroy(b);
 //       vars(ctx.game)[V.score] += 1;
 //     }
 //   });

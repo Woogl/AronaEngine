@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildFrame } from "./draw.ts";
 import { entities } from "./ecs.ts";
+import { uiProblems } from "./ui.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
 import { createState, hashState, step } from "./world.ts";
@@ -180,4 +181,18 @@ test("검증: volume 은 vars 에 있는 변수 이름이어야 한다", () => {
   d.scenes = { a: { vars: { coins: 5 } } };
   d.startScene = "a";
   assert.match(validateDef(d, builtinSystems).join("\n"), /소리 크기 변수 "coins" 는 씬이 덮어쓰지 않는다/);
+});
+
+test("UI 감사: 화면 밖·겹침·방향 키로 닿지 않는 버튼을 알리고, 바른 배치는 조용하다", () => {
+  const d = base();
+  assert.deepEqual(uiProblems(createState(d, 1), d), []);
+  const out = { ...d, initial: [...d.initial, { prefab: "plain", pos: { x: 190, y: 120 } }, { prefab: "plain", pos: { x: 60, y: 55 } }] };
+  const p = uiProblems(createState(out, 1), out);
+  assert.equal(p.length, 2, p.join("\n"));
+  assert.match(p[0], /버튼 4\(plain\) 이 화면\(200×200\) 밖으로 나간다/);
+  assert.match(p[1], /버튼 1\(\{@start\} \{coins\}\) 과 버튼 5\(plain\) 이 겹친다/);
+  // 이 배치에서는 어느 버튼에서 출발해도 방향 키로 4번 버튼에 가지 못한다 (가장 가까운 쪽으로만 옮기므로)
+  const at = [[47, 91], [102, 143], [52, 107], [163, 32], [28, 124]].map(([x, y]) => ({ prefab: "dot", pos: { x, y } }));
+  const far: GameDef = { ...d, prefabs: { ...d.prefabs, dot: { collider: { w: 10, h: 10 }, components: { button: {} } } }, initial: at };
+  assert.deepEqual(uiProblems(createState(far, 1), far), ["씬 (없음): 버튼 4(dot) 에 방향 키로 닿지 않는다 (처음 포커스 버튼 1(dot) 에서)"]);
 });

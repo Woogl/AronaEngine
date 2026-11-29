@@ -7,7 +7,7 @@ import { runHeadless } from "../../engine/sim/headless.ts";
 import { gameContract } from "../../engine/test/contract.ts";
 import { scenario } from "../../engine/test/scenario.ts";
 import type { State } from "../../engine/sim/types.ts";
-import { C } from "./components.gen.ts";
+import { C, V, vars } from "./components.gen.ts";
 import * as game from "./index.ts";
 
 const { bots, def, systems } = game;
@@ -66,7 +66,8 @@ test("팻말: 선택지 없는 대사는 넘기면 끝나고 방으로 돌아온
   // 시작 칸(10,8)에서 팻말(7,6) 오른쪽 칸(8,6)으로: 위로 2칸, 왼쪽 2칸, 팻말에 막혀 왼쪽을 본다
   const reading = play().hold("up", 16).hold("left", 24).tap("act").wait(1);
   assert.equal(talkId(reading.state), "sign");
-  assert.equal(reading.tap("act").wait(1).state.scene, "play");
+  assert.equal(reading.fork().tap("act").wait(1).state.scene, "talk", "두 줄이라 한 번 넘기면 아직 대화");
+  assert.equal(reading.tap("act").tap("act").wait(1).state.scene, "play");
 });
 
 test("클리어: 퀘스트 봇이 부탁을 받고 등불을 주워 돌려주면 클리어 화면", () => {
@@ -112,7 +113,7 @@ test("설정: 소리는 volumeStep 씩 오르다 최대를 넘으면 0, 언어�
   assert.equal(lang.vars.lang, "en", "세 번 바꾸면 ko → en → ko → en");
   const nested = play().tap("menu").tap("down").tap("act").tap("menu").state;
   assert.deepEqual([...nested.below.map((b) => b.scene), nested.scene], ["play", "pause"], "설정에서 menu 를 누르면 설정만 닫힌다");
-  const quit = play().tap("menu").tap("down").tap("down").tap("act").state;
+  const quit = play().tap("menu").tap("down").tap("down").tap("down").tap("act").state;
   assert.equal(quit.scene, "title");
   assert.deepEqual(quit.below, []);
 });
@@ -122,4 +123,47 @@ test("저장: 언어와 소리는 저장되어 다음 판의 시작값이 된다
   const r = scenario(game, { saved: { lang: "en", volume: 40 } }).wait(4).state;
   assert.equal(r.vars.lang, "en");
   assert.equal(r.vars.volume, 40, "타이틀 씬이 덮어쓰지 않는다");
+});
+
+const crates = (s: State) => entities(s).filter((e) => has(e, C.crate)).map((e) => [Math.floor(e.pos.x / CELL), Math.floor(e.pos.y / CELL)]);
+
+test("상자: 걸어 들어가면 한 칸 밀리고, 너머에 상자·벽이 있으면 밀리지 않는다", () => {
+  assert.deepEqual(crates(play().state), [[5, 2], [7, 2]]);
+  // 시작 칸(10,8)에서 왼쪽 6칸(4,8), 위로 6칸(4,2), 오른쪽으로 민다
+  const one = play().hold("left", 48).hold("up", 48).tap("right").wait(10);
+  assert.deepEqual(crates(one.state), [[6, 2], [7, 2]]);
+  assert.deepEqual(cellOf(one.state), [5, 2], "민 자리로 들어간다");
+  const stuck = one.hold("right", 30).state;
+  assert.deepEqual(crates(stuck), [[6, 2], [7, 2]], "상자는 상자를 밀지 못한다");
+  assert.deepEqual(cellOf(stuck), [5, 2]);
+});
+
+test("열쇠 문: 열쇠 없이는 막히고, 퀘스트 봇은 상자를 밀어 열쇠를 줍고 문을 연다", () => {
+  // 시작 칸(10,8)에서 위로 3칸(10,5), 오른쪽 4칸(14,5), 위로 부딪힌다
+  const shut = play().hold("up", 24).hold("right", 32).hold("up", 20).state;
+  assert.deepEqual(cellOf(shut), [14, 5]);
+  assert.ok(entities(shut).some((e) => has(e, C.gate)), "문은 그대로");
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 1500, policy: bots.quester });
+  const types = r.events.map((e) => e.type);
+  assert.ok(types.includes("push") && types.includes("unlock"), types.join(","));
+  assert.equal(r.vars.key, 0, "열쇠는 문을 열며 쓴다");
+});
+
+test("가방: 가진 물건만 버튼으로 놓고, 고른 물건의 설명을 보여 준다", () => {
+  const empty = play().tap("bag").wait(1).state;
+  assert.equal(empty.scene, "bag");
+  assert.equal(entities(empty).find((e) => has(e, C.bag_text))!.components.label.text, "{@bagEmpty}");
+  // 상자를 밀고 열쇠를 줍는다: 왼쪽 4칸(6,8), 위로 6칸(6,2), 오른쪽(상자를 밀며 7,2), 위로 열쇠(7,1)
+  const got = play().hold("left", 32).hold("up", 48).hold("right", 8).hold("up", 10).wait(4);
+  assert.equal(vars(got.state)[V.key], 1);
+  const s = got.fork().tap("bag").wait(2).state;
+  assert.equal(s.scene, "bag");
+  assert.deepEqual(entities(s).filter((e) => has(e, C.button) && e.components.button.emit).map((e) => e.components.label.text), ["{@keyName} ×{key}"]);
+  assert.equal(entities(s).find((e) => has(e, C.bag_text))!.components.label.text, "{@keyDesc}");
+  assert.equal(got.fork().tap("bag").wait(2).tap("bag").wait(1).state.scene, "play", "가방 키로 닫는다");
+  // 일시정지 → 방 처음으로: 열쇠·상자가 처음 자리로 돌아오고 가진 열쇠도 0 (다시 주워도 하나)
+  const reset = got.tap("menu").wait(2).tap("down").tap("down").tap("act").wait(2).state;
+  assert.equal(reset.scene, "play");
+  assert.equal(vars(reset)[V.key], 0);
+  assert.deepEqual(crates(reset), [[5, 2], [7, 2]]);
 });

@@ -1,6 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"enemy":{},"turret":{},"health":{"hp":5},"blink":{}},
+  "components": {"enemy":{},"foe":{},"turret":{},"watch":{},"health":{"hp":5},"blink":{}},
   "collider": {"w":40,"h":30},
-  "sprite": "turret_idle"
+  "sprite": "dome_idle",
+  "facing": -1
 }
