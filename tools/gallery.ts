@@ -1,7 +1,7 @@
 // 게임 목록 페이지(썸네일·제목·설명 카드, 화면 너비에 맞춘 격자) HTML. 배포 첫 화면(build.ts)과 개발 서버 첫 화면(dev.ts)이 같은 페이지를 쓴다.
 // 썸네일은 thumbs/<id>.png 를 가리키고, 그림이 없으면(로컬에서 thumbs 전) 그림 칸만 숨긴다.
-// 카드 아래에 그 게임이 쓰는 엔진 기능을 칩으로 보여 준다 (tools/features.ts 가 정의에서 뽑는다).
-// 같은 목록을 AI 가 읽는 llms.txt(https://llmstxt.org 형식: 제목·요약·링크 목록)로도 낸다: 작업 규칙 문서와 게임 링크.
+// 카드 아래에 game.json tags(플레이어용 태그: 장르·시점·그림체 등)를 칩으로 보여 준다.
+// 같은 목록을 AI 가 읽는 llms.txt(https://llmstxt.org 형식: 제목·요약·링크 목록)로도 낸다: 작업 규칙 문서와 게임 링크, 게임마다 볼 수 있는 엔진 기능(tools/features.ts 가 정의에서 뽑는다).
 import { readdirSync, readFileSync } from "node:fs";
 import { RECORDS_CONSENT_KEY } from "../engine/browser/records.ts";
 import type { GameDef } from "../engine/sim/types.ts";
@@ -28,7 +28,7 @@ export function llmsTxt(games: GameDef[]): string {
     ...rules,
     "",
     "## 게임",
-    ...games.map((g) => `- [${g.title}](${g.id}.html): ${g.description}`),
+    ...games.map((g) => `- [${g.title}](${g.id}.html): ${g.description}\n  - 엔진 기능: ${engineFeatures(g, gameFiles(g.id)).join(", ")}`),
     "",
   ].join("\n");
 }
@@ -57,9 +57,7 @@ addEventListener("pageshow", showRecords);`;
 export function galleryPage(games: GameDef[], records: boolean, head: string): string {
   const items = games
     .map((g) => {
-      const chips = engineFeatures(g, gameFiles(g.id))
-        .map((f) => `<span>${escapeHtml(f)}</span>`)
-        .join("");
+      const chips = (g.tags ?? []).map((t) => `<span>${escapeHtml(t)}</span>`).join("");
       return `<li><a href="${g.id}.html"><img src="thumbs/${g.id}.png" alt="${escapeHtml(g.title)} 플레이 화면" loading="lazy" onerror="this.remove()"><b>${escapeHtml(g.title)}</b></a><p>${escapeHtml(g.description)}</p>${chips ? `<div class="f">${chips}</div>` : ""}</li>`;
     })
     .join("");
@@ -73,6 +71,6 @@ a{color:#38bdf8;font-size:18px;font-weight:600;text-decoration:none}a b{display:
 #records button{margin:0 0 0 4px;padding:4px 10px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#e2e8f0;font:inherit;font-size:12px;cursor:pointer}
 img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;border-radius:8px;margin-bottom:10px;background:#000;image-rendering:pixelated}
 @media (max-width:600px){ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}li{padding:8px}a{font-size:15px}p{font-size:12px}.f span{font-size:11px;padding:0 5px}}</style></head>
-<body><main><h1>AronaEngine Games</h1><p class="lead">카드 아래 칩은 그 게임에서 볼 수 있는 엔진 기능입니다. <a class="d" href="docs/index.html">엔진 문서</a></p><ul>${items}</ul>${records ? RECORDS_HTML : ""}</main>
+<body><main><h1>AronaEngine Games</h1><p class="lead"><a class="d" href="docs/index.html">엔진 문서</a></p><ul>${items}</ul>${records ? RECORDS_HTML : ""}</main>
 ${records ? `<script>${RECORDS_SCRIPT}</script>` : ""}</body></html>`;
 }

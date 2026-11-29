@@ -455,6 +455,7 @@
     "game.json systems",
     "game.json systems[].use",
     "game.json systems[].with",
+    "game.json tags",
     "game.json terrain",
     "game.json terrain.bands",
     "game.json terrain.bands[].above",

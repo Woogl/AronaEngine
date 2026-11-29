@@ -344,6 +344,8 @@ export interface GameDef {
   id: string;
   title: string;
   description: string;
+  /** 게임 목록 카드의 플레이어용 태그 3~6개 (장르·시점·그림체·분위기 등, engine/sim/game-tags.ts 의 공용 어휘에서 고른다) */
+  tags?: string[];
   /** 게임 목록·링크 미리보기용 썸네일. 없으면 게임 첫 화면을 찍는다. 직접 이미지(games/<id>/thumbnail.png) 또는 봇 플레이 캡처로 바꾼다 */
   thumbnail?: ThumbnailDef;
   tickRate: number;

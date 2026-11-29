@@ -4,6 +4,7 @@
   "id": "platformer",
   "title": "Arona Run",
   "description": "길을 막는 말썽꾸러기들을 밟고 코인을 모으며 세 월드를 달려 그림자 소녀를 쓰러뜨리는 플랫포머.",
+  "tags": ["플랫폼 게임","횡스크롤","픽셀 그래픽","귀여운","캐주얼"],
   "tickRate": 60,
   "world": {"width":1920,"height":320,"background":"#a9e4ff"},
   "view": {"width":480,"height":320},

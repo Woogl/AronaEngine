@@ -20,6 +20,7 @@ function templateFiles(id: string, title: string): Record<string, string> {
       id,
       title,
       description: `${title}: 빈 템플릿에서 시작한 새 게임 (설명을 고친다)`,
+      tags: ["아케이드", "캐주얼", "짧은"], // 자리표시: 게임에 맞는 플레이어용 태그로 고친다 (docs/rules/game.md)
       tickRate: 60,
       world: { width: 960, height: 540, background: "#202020" },
       actions: {

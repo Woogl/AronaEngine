@@ -4,6 +4,7 @@
   "id": "knuckle-road",
   "title": "Knuckle Road",
   "description": "주먹 하나로 숲길과 마을을 지나 성문의 악마 군주까지 쓰러뜨리는 벨트스크롤 액션",
+  "tags": ["벨트스크롤 액션","액션","횡스크롤","카툰","판타지"],
   "tickRate": 60,
   "world": {"width":960,"height":540,"background":"#cdeefe"},
   "view": {"width":960,"height":540},
