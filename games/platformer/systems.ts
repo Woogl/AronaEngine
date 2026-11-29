@@ -1,6 +1,7 @@
 // Arona Run 전용 시스템: 저절로 달리기(autoRun, 점점 빨라짐), 미끄러지기·자세(runnerBody), 게임 규칙(코인·꿀단지·밟기·피격·줄어드는 체력·낙사·골·점수), 메뉴(시작·코스 선택·다시 도전·다음 코스)와 진행 저장, 움직이는 발판(shuttle). 이동·충돌·점프·적 같은 메커니즘은 빌트인·모듈. 수치·프리팹 이름은 game.json 의 with 파라미터와 vars.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, opt, ref, str, system } from "../../engine/sim/params.ts";
+import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
@@ -20,12 +21,13 @@ const shuttle = system({}, "shuttle 컴포넌트(vx·vy·turnTicks·ticks)의 �
 
 /** 저절로 달리기: 버튼은 점프·미끄러지기뿐이다. 달릴수록 빨라지고, 달린 거리(칸)를 dist 에 적고, 땅에서는 가까이 공중에서는 넓게 보이도록 camZoom 을 정한다 */
 const autoRun = system(
-  { tag: ref("component"), accel: num(), groundZoom: num(), airZoom: num() },
-  "speed 를 초당 accel 만큼 topSpeed 까지 올리고 tag 엔티티의 가로 속도를 speed 로 둔다 (코스마다 씬 vars 의 speed·topSpeed). dist = 지나온 타일 칸 수, camZoom = 땅에 있으면 groundZoom·공중이면 airZoom (카메라가 부드럽게 따라간다). jump·gravity 앞에 둔다",
+  { tag: ref("component"), finish: ref("component"), accel: num(), groundZoom: num(), airZoom: num() },
+  "speed 를 초당 accel 만큼 topSpeed 까지 올리고 tag 엔티티의 가로 속도를 speed 로 둔다 (코스마다 씬 vars 의 speed·topSpeed). dist = 지나온 타일 칸 수, goal = finish 엔티티(깃발)가 선 칸 (진행 막대), camZoom = 땅에 있으면 groundZoom·공중이면 airZoom (카메라가 부드럽게 따라간다). jump·gravity 앞에 둔다",
   (ctx, p) => {
     const v = vars(ctx.game);
     v[V.speed] = Math.min(v[V.topSpeed], v[V.speed] + p.accel * ctx.dt);
     const ts = ctx.def.tilemap?.tileSize ?? 1;
+    for (const { t, row } of ctx.rows(p.finish)) v[V.goal] = Math.floor(core(t).x[row] / ts);
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) {
@@ -40,14 +42,16 @@ const autoRun = system(
 /** 미끄러지기와 그림 자세: 땅에서 버튼을 누르고 있는 동안 키를 낮춰 가시덩굴 밑을 지나간다 */
 const runnerBody = system(
   { tag: ref("component"), action: ref("action"), tall: num(), low: num(), hurtAbove: num() },
-  "tag 엔티티(runner.sliding·pose): 땅에서 action 을 누르고 있으면 미끄러진다 (collider 높이 low, 발은 그대로), 떼거나 땅을 벗어나면 높이 tall 로 일어선다. pose = slide(미끄러지는 중)·hurt(blink.ticks > hurtAbove)·run(땅)·jump(올라가는 중)·fall 을 적는다 (animate 가 그림으로). moveAndCollide 뒤, animate·overlap 앞에 둔다",
+  "tag 엔티티(runner.sliding·pose): 땅에서 action 을 누르고 있으면 미끄러진다 (collider 높이 low, 발은 그대로), 떼거나 땅을 벗어나면 높이 tall 로 일어선다 (머리 위 tall 높이가 solid 타일로 막혀 있으면 계속 미끄러진다). pose = slide(미끄러지는 중)·hurt(blink.ticks > hurtAbove)·run(땅)·jump(올라가는 중)·fall 을 적는다 (animate 가 그림으로). moveAndCollide 뒤, animate·overlap 앞에 둔다",
   (ctx, p) => {
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
       const sliding = numCol(t, F.runner.sliding), pose = fieldCol(t, F.runner.pose), blink = numCol(t, F.blink.ticks);
       if (!sliding || !pose) continue;
       for (let r = 0; r < t.ids.length; r++) {
-        const want = c.onGround[r] && ctx.input.has(p.action);
+        const feet = c.y[r] + c.h[r] / 2;
+        const roof = solidAt(ctx.def, c.x[r] - c.w[r] / 2 + 1, feet - p.tall) || solidAt(ctx.def, c.x[r] + c.w[r] / 2 - 1, feet - p.tall); // 일어설 자리가 막혔다
+        const want = (c.onGround[r] && ctx.input.has(p.action)) || (sliding[r] > 0 && roof);
         if (want !== sliding[r] > 0) {
           const h = want ? p.low : p.tall;
           c.y[r] += (c.h[r] - h) / 2; // 발(아래 변)은 그 자리

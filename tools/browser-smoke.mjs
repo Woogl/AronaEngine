@@ -87,7 +87,6 @@ if (startScene && !(await player())) {
     // 키를 누르지 않아도 저절로 오른쪽으로 가는 player(러너)는 위치로 옛 키·새 키를 가릴 수 없다: 그때는 입력 기록만 본다
     await wait(300);
     const selfMoving = ((await player())?.x ?? p0.x) > p0.x;
-    const q0 = selfMoving ? await player() : p0;
     await page.evaluate(() => window.__engine.rebind("right", "F8"));
     const n0 = (await page.evaluate(roundInputs)).length;
     await page.keyboard.down(keyName(keys.right[0]));
@@ -104,7 +103,7 @@ if (startScene && !(await player())) {
     const back = await page.evaluate(() => window.__engine.keys());
     // 옛 키로는 입력에 right 가 없고 새 키로는 있다 (+ 서 있는 player 는 옛 키로 안 움직이고 새 키로 움직인다)
     const heard = ins.slice(n0, n1).every((i) => !i.includes("right")) && ins.slice(n1).some((i) => i.includes("right"));
-    const moved = selfMoving || (!!p1 && !!p2 && p1.x <= q0.x && p2.x > p1.x);
+    const moved = selfMoving || (!!p1 && !!p2 && p1.x <= p0.x && p2.x > p1.x);
     checks.rebind = heard && moved && JSON.stringify(back) === JSON.stringify(keys);
   }
 }

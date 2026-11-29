@@ -30,7 +30,7 @@
     "hp": 100,
     "hpMax": 100,
     "speed": 230,
-    "topSpeed": 290,
+    "topSpeed": 280,
     "course": 1,
     "progress": 0
   },
@@ -315,7 +315,7 @@
   "systems": [
     {"use":"shuttle"},
     {"use":"move","with":{"tag":"shuttle"}},
-    {"use":"autoRun","with":{"tag":"player","accel":4,"groundZoom":1.1,"airZoom":1}},
+    {"use":"autoRun","with":{"tag":"player","finish":"goal","accel":4,"groundZoom":1.1,"airZoom":1}},
     {"use":"jump","with":{"tag":"player","jump":600,"jumpCut":0.5,"airJumps":"runner.airJumps","jumpEvent":"jump"}},
     {"use":"patrol","with":{"tag":"enemy","speed":40}},
     {"use":"gravity","with":{"tag":["player","enemy"],"g":1500,"maxFall":760}},

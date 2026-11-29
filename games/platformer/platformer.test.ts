@@ -46,7 +46,7 @@ for (const [i, course] of COURSES.entries()) {
   });
 }
 
-test("점수: 세 코스에서 적을 밟아 울며 달아나게 한다", () => {
+test("밟기: 코스를 달리며 적을 밟으면 점수가 오르고 적은 울며 달아난다", () => {
   let stomps = 0, cries = 0;
   for (const [i] of COURSES.entries()) {
     const r = runHeadless(def, systems, {
@@ -141,6 +141,24 @@ test("코스 선택: 깬 코스 다음까지만 열리고, 잠긴 코스를 누�
   assert.equal(locked.state.scene, "stages");
   assert.equal(count(locked, "locked"), 1, "잠긴 코스");
   assert.equal(locked.tap("left").tap("jump").state.scene, "run2");
+});
+
+test("메뉴: 저장값이 이상해도 열린 코스 안에서 고르고, 다 깼으면 시작은 코스 선택으로. 다시 달리기도 범위 안", () => {
+  const start = (progress: number) => scenario({ def, systems }, { saved: { progress } }).wait(2).tap("jump").state.scene;
+  assert.equal(start(2.5), "run3");
+  assert.equal(start(-2), "run1");
+  assert.equal(start(3), "stages");
+  const retry = (course: number) => scenario({ def: from("result", { course }), systems }).wait(2).tap("jump").state.scene;
+  assert.equal(retry(9), "run3");
+  assert.equal(retry(0), "run1");
+});
+
+test("진행 막대: goal 은 깃발이 선 칸이다", () => {
+  for (const course of COURSES) {
+    const sc = scenario({ def: from(course), systems }).wait(1);
+    const flag = find(sc.state, "flag")!;
+    assert.equal(vars(sc.state).goal, Math.floor(flag.pos.x / 32), course);
+  }
 });
 
 test("코스: 첫 코스는 경사·한쪽 통과 판자·오르내리는 발판·배경/전경 타일 층, 둘째 코스는 Tiled 맵(maps/hills.json)에서 조립된다", () => {

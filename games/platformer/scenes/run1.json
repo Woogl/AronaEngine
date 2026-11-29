@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "vars": {"hp":100,"coins":0,"score":0,"dist":0,"camZoom":1.1,"course":1,"goal":388,"speed":230,"topSpeed":280},
+  "vars": {"hp":100,"coins":0,"score":0,"dist":0,"camZoom":1.1,"course":1,"speed":230,"topSpeed":280},
   "transition": {"kind":"wipe","seconds":0.5,"color":"#0f172a"},
   "onWin": "finish",
   "onLose": "result",

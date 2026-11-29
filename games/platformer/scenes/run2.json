@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "world": {"width":13312,"height":320,"background":"#f77f00"},
-  "vars": {"hp":100,"coins":0,"score":0,"dist":0,"camZoom":1.1,"course":2,"goal":401,"speed":245,"topSpeed":300},
+  "vars": {"hp":100,"coins":0,"score":0,"dist":0,"camZoom":1.1,"course":2,"speed":245,"topSpeed":300},
   "tilemap": {"tiled":"hills"},
   "backdrop": {
     "sky": ["#f77f00","#fcbf49","#ffe5b4"],

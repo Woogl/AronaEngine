@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "world": {"width":12000,"height":320,"background":"#2b1b4f"},
-  "vars": {"hp":100,"coins":0,"score":0,"dist":0,"camZoom":1.1,"course":3,"goal":360,"speed":260,"topSpeed":330},
+  "vars": {"hp":100,"coins":0,"score":0,"dist":0,"camZoom":1.1,"course":3,"speed":260,"topSpeed":330},
   "tilemap": {
     "tileSize": 32,
     "legend": {
