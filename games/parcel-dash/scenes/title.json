@@ -1,6 +1,5 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  
   "camera": {"follow":"lookout","orbit":{"distance":560,"pitch":13,"yaw":"titleYaw","fov":50}},
   "initial": [
     {"prefab":"space","pos":{"x":0,"y":0}},
