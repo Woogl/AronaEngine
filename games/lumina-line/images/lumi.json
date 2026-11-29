@@ -371,7 +371,7 @@
     }
   ],
   "meta": {
-    "app": "Blender toon bake (VRoid model)",
+    "app": "bake.py (Blender)",
     "image": "lumi.png",
     "size": {"w":1344,"h":876},
     "frameTags": [
