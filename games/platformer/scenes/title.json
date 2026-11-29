@@ -40,7 +40,7 @@
     ]
   },
   "initial": [
-    {"prefab":"hero_demo","pos":{"x":120,"y":240}},
+    {"prefab":"hero_demo","pos":{"x":120,"y":242}},
     {"prefab":"foe_a","pos":{"x":380,"y":240}},
     {"prefab":"coin","pos":{"x":190,"y":236}},
     {"prefab":"coin","pos":{"x":230,"y":236}},
