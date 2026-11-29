@@ -10,7 +10,7 @@ const GISCUS = {
 };
 
 /** 위젯을 불러오는 script 의 data-* 속성 (값은 이 파일의 상수와 게임 id 라 HTML 이스케이프가 필요 없다) */
-const attrs = (term: string): Record<string, string> => ({
+const attrs = (term: string, theme = "transparent_dark"): Record<string, string> => ({
   "data-repo": GISCUS.repo,
   "data-repo-id": GISCUS.repoId,
   "data-category": GISCUS.category,
@@ -21,14 +21,14 @@ const attrs = (term: string): Record<string, string> => ({
   "data-reactions-enabled": "1",
   "data-emit-metadata": "0",
   "data-input-position": "top",
-  "data-theme": "transparent_dark",
+  "data-theme": theme,
   "data-lang": "ko",
   "data-loading": "lazy",
 });
 
-/** 게임 목록 페이지 맨 아래 댓글 칸 */
+/** 게임 목록 페이지 맨 아래 댓글 칸 (목록은 밝은 화면이라 밝은 테마) */
 export function galleryComments(): string {
-  const a = Object.entries(attrs("gallery")).map(([k, v]) => `${k}="${v}"`).join(" ");
+  const a = Object.entries(attrs("gallery", "light")).map(([k, v]) => `${k}="${v}"`).join(" ");
   return `<section id="comments"><h2>댓글</h2><div class="giscus"></div><script src="https://giscus.app/client.js" ${a} crossorigin="anonymous" async></script></section>`;
 }
 

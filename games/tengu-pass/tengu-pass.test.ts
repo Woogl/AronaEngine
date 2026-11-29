@@ -363,3 +363,35 @@ test("말풍선: 사람 곁에 가면 머리 위에 … 이 뜨고, 멀어지면
   const grown = scenario(at).wait(3).state;
   assert.deepEqual([vars(grown)[V.maxHp], entities(grown).filter((x) => x.prefab === "cheer").length], [5, 1]);
 });
+
+test("목표: 씬에 들어오면 지금 할 일을 머리 위에 띄우고, 할 일을 이루면 다음 할 일로 바뀐다 (앞 목표를 건너뛰어도 다음으로)", () => {
+  const banners = (s: State) => entities(s).filter((x) => x.components.banner !== undefined).map((x) => String(x.components.label?.text));
+  assert.deepEqual(banners(scenario(startAt("village", 300, 200)).wait(2).state), ["{@goalElder}"]);
+  const c = spawnOf("forest", "chest_forest");
+  const sc = scenario(startAt("forest", c.x + 14, c.y, { hp: 99, maxHp: 99 })).wait(2).tap("left").wait(2);
+  sc.within(30, (s) => vars(s)[V.forestKey] === true, "열쇠 상자를 연다", "attack").wait(2);
+  assert.deepEqual(banners(sc.state), ["{@goalGate}"], "촌장을 건너뛰고 열쇠를 찾았으면 문 열기로 (앞 팻말은 지운다)");
+});
+
+test("예고: 쥐는 덤벼들기 전에 멈춰서 붉게 깜빡이고, 그다음 빠르게 뛰어든 뒤 숨을 고른다", () => {
+  const m = spawnOf("field", "mouse");
+  const sc = scenario(startAt("field", m.x - 30, m.y, { hp: 99, maxHp: 99 }));
+  const mouse = (s: State) => entities(s).filter(looks("mouse")).sort((a, b) => Math.abs(a.pos.x - m.x) - Math.abs(b.pos.x - m.x))[0];
+  sc.within(20, (s) => Number(mouse(s).components.foe.lt) > 0, "가까우면 덤벼들 채비를 한다");
+  const wind = mouse(sc.state);
+  assert.deepEqual([wind.vel.x, wind.vel.y], [0, 0], "노리는 동안은 멈춘다");
+  const mixes: number[] = [];
+  for (let i = 0; i < 10; i++) mixes.push(Number(mouse(sc.wait(1).state).components.look?.mix));
+  assert.ok(mixes.some((x) => x > 0) && mixes.some((x) => x === 0), `붉게 깜빡인다 ${mixes}`);
+  sc.within(40, (s) => Math.abs(mouse(s).vel.x) + Math.abs(mouse(s).vel.y) > 150, "그다음 빠르게 뛰어든다");
+  sc.within(30, (s) => mouse(s).vel.x === 0 && mouse(s).vel.y === 0, "뛰어든 뒤 숨을 고른다");
+});
+
+test("타격감: 베인 적은 하얗게 번쩍이고, 맞은 닌자는 붉게 번쩍인다", () => {
+  const sl = spawnOf("field", "slime");
+  const sc = scenario(startAt("field", sl.x - 16, sl.y, { hp: 99, maxHp: 99 })).wait(1).tap("right");
+  sc.within(12, (s) => entities(s).some((e) => isSlime(e) && Number(e.components.flash?.ticks) > 0), "베인 슬라임이 번쩍인다", "attack");
+  const hurt = scenario(startAt("field", sl.x, sl.y, { hp: 9 })).within(30, (s) => vars(s)[V.hp] < 9, "닿으면 맞는다");
+  const me = player(hurt.state);
+  assert.ok(Number(me?.components.flash?.ticks) > 0 && me?.components.flash?.color === "#ff4a4a", JSON.stringify(me?.components.flash));
+});

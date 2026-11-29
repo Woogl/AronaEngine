@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "size": {"x":300,"y":266},
+  "bones": [
+    {"name":"root","x":150,"y":264},
+    {"name":"core","parent":"root","x":0,"y":-36.3},
+    {"name":"footB","parent":"core","x":-9.8,"y":29.8,"sprite":"thug_foot_b","pivot":[10,6.5],"z":-2},
+    {"name":"body","parent":"core","x":0,"y":23.1,"sprite":"thug_body","pivot":[19.9,42.4]},
+    {"name":"footF","parent":"core","x":14.1,"y":29.7,"sprite":"thug_foot_f","pivot":[9.5,6.5],"z":1},
+    {"name":"head","parent":"body","x":-0.7,"y":-33,"sprite":"thug_head","pivot":[47.5,86.9],"z":2},
+    {"name":"eyes","parent":"head","x":16,"y":-39.2,"sprite":"thug_eyes_ouch","pivot":[13,6],"z":3},
+    {"name":"mouth","parent":"head","x":9.7,"y":-10.9,"sprite":"thug_mouth_ouch","pivot":[13,3.5],"z":3},
+    {"name":"horns","parent":"head","x":9.1,"y":-65.1,"sprite":"thug_horns","pivot":[59.5,19],"z":5},
+    {"name":"handB","parent":"body","x":-33.3,"y":-16,"sprite":"thug_hand_b","pivot":[15,15],"z":-3},
+    {"name":"handF","parent":"body","x":33.4,"y":-16.2,"sprite":"thug_hand_f","pivot":[14.5,15],"z":7}
+  ]
+}

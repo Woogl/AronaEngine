@@ -575,3 +575,15 @@ test("색 바꾸기: look.tint·mix 와 flash 가 그림·도형 명령에 tint�
   numCol(t, "look.mix")![0] = 0;
   assert.deepEqual(tints(s)[1], ["circle"]);
 });
+
+test("그리기 목록: 맨 위 씬부터 post 를 적은 첫 씬의 것을 맨 끝 post 명령으로 (이벤트용 ripple·flash 는 빼고), 씬의 post 가 게임 것을 바꾼다", () => {
+  const d = def({ post: { vignette: 0.4, ripple: { hit: 4 }, flash: { hit: {} } }, startScene: "a", scenes: { a: {}, b: { post: { grade: { saturation: 0 } } }, c: { post: {} } } });
+  const last = (scene: string) => buildFrame(d, { ...createState(d, 1), scene }).cmds.at(-1);
+  assert.deepEqual(last("a"), { k: "post", vignette: 0.4 });
+  assert.deepEqual(last("b"), { k: "post", grade: { saturation: 0 } });
+  assert.deepEqual(last("c"), { k: "post" });
+  const over = (scene: string, under: string) => buildFrame(d, { ...createState(d, 1), scene, below: [{ ...createState(d, 1), scene: under }] }).cmds.at(-1);
+  assert.deepEqual(over("a", "b"), { k: "post", grade: { saturation: 0 } }, "올린 씬에 post 가 없으면 아래 씬의 것");
+  assert.deepEqual(over("c", "b"), { k: "post" }, "올린 씬의 post 가 이긴다");
+  assert.notEqual(buildFrame(def(), createState(def(), 1)).cmds.at(-1)?.k, "post", "post 가 없으면 명령도 없다");
+});

@@ -6,6 +6,7 @@
     "legend": {
       "1": {"prefab":"door_forest_gate"},
       "4": {"prefab":"shard_forest"},
+      "5": {"prefab":"door_forest_caverns"},
       "#": {"solid":true,"sprite":"f_grass"},
       "d": {"solid":true,"sprite":"f_dirt"},
       "=": {"platform":true,"sprite":"f_log"},
@@ -35,8 +36,8 @@
       "dddddddddddddddddddddddddddd........................==..dddd",
       "dddddddddddddddddddddddddddd............................dddd",
       "dddddddddddddddddddddddddddd......................##....dddd",
-      "dddddddddddddddddddddddddddd......................dd....dddd",
-      "dddddddddddddddddddddddddddd............F.......4.dd....dddd",
+      "dddddddddddddddddddddddddddd......................dd........",
+      "dddddddddddddddddddddddddddd............F.......4.dd.......5",
       "dddddddddddddddddddddddddddd############################dddd",
       "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
     ]

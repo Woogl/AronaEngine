@@ -1,18 +1,21 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그린다 (3D 는 mesh 명령).
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
 import { orbitView, projectPoint, viewSize, type View3d } from "./camera.ts";
-import { isoProject } from "./math.ts";
+import { cosSin, isoProject } from "./math.ts";
 import { is3d } from "./solid.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
 import { renderText, shownVar } from "./locale.ts";
 import { pictureCmds, spriteSize, type Look } from "./picture.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { rigCmds, rigPose, type Pose } from "./rig.ts";
-import { sceneDef } from "./world.ts";
-import type { FrameAnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, IsoDef, ModelSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, TerrainDef, TilemapDef, Vec } from "./types.ts";
+import { sceneDef, scenePost } from "./world.ts";
+import type { FrameAnimDef, BackdropDef, Blend, GameDef, PostDef, TransitionDef, HudItem, ImageSpriteDef, IsoDef, ModelSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, TerrainDef, TilemapDef, Vec } from "./types.ts";
 
 /** 섞는 방식 이름들 (Blend, 검증기·렌더러가 쓴다) */
 export const BLEND_MODES: readonly Blend[] = ["normal", "add", "multiply", "screen"];
+
+/** 화면 전환 종류 이름들 (TransitionDef, 검증기·스키마가 쓴다) */
+export const TRANSITION_KINDS: readonly TransitionDef["kind"][] = ["fade", "wipe", "iris", "pixelate", "dissolve"];
 
 /** 그리기 명령. 좌표는 화면 px (world 층은 카메라가 이미 빠진 값). alpha: 투명도 0..1 (없으면 1), angle: 상자 가운데를 기준으로 돌리는 각도 (도, 시계 방향, 없으면 0), blend: 섞는 방식 (없으면 normal) */
 /** tint·mix (rect·circle·line·tri·sprite): mix(0~1) 만큼 색을 tint 로 바꿔 그린다 (모양·투명도는 그대로) */
@@ -26,8 +29,10 @@ export type DrawCmd =
   | { k: "sprite"; sprite: PixelSpriteDef | ImageSpriteDef; x: number; y: number; w: number; h: number; part?: number[]; flip?: boolean; alpha?: number; angle?: number; blend?: Blend; tint?: string; mix?: number }
   /** 후처리 파문 (그리지 않고 post 가 화면을 일그러뜨린다). r: 지금 반지름 px, strength: 세기 px */
   | { k: "ripple"; x: number; y: number; r: number; strength: number }
+  /** 후처리 값 (그리지 않는다). 렌더러는 프레임의 post 명령을 적힌 순서대로 합친다 (뒤 명령의 값이 이기고, pixelate 는 큰 쪽) */
+  | ({ k: "post" } & PostLook)
   /** 3D 그림 묶음: 같은 입체·지형·모델(mesh)을 at 에 담긴 자리마다 놓아 view 의 눈으로 본다. at 은 하나에 MESH_STRIDE 칸씩:
-   *  발 자리 x·y·z (월드 좌표), angle 도(위에서 보아 시계 방향), scale 배, alpha 투명도. color 는 곱하는 색 (#fff = 그대로), pose 는 모델의 자세 (클립과 시간).
+   *  발 자리 x·y·z (월드 좌표), scale 배, alpha 투명도, 발 자리 둘레로 돌리는 쿼터니언 x·y·z·w (tilt, 없으면 look.angle 을 z 축 둘레 돌리기로 바꾼 값). color 는 곱하는 색 (#fff = 그대로), pose 는 모델의 자세 (클립과 시간).
    *  입체 수만 개가 명령 몇 개에 담긴다 (객체를 하나씩 만들지 않고, 버퍼째 다른 스레드로 넘길 수 있다).
    *  입체끼리는 깊이로 가리고, 2D 명령과는 적힌 순서대로 겹친다 (앞에 적힌 2D 명령 위, 뒤에 적힌 2D 명령 아래) */
   | { k: "mesh"; mesh: SolidSpriteDef | TerrainDef | ModelSpriteDef; view: View3d; color: string; at: Float32Array; pose?: ModelPose }
@@ -35,6 +40,12 @@ export type DrawCmd =
   | { k: "shade"; x: number; y: number; w: number; h: number; color: string; lights: Light[] }
   | { k: "vgradient"; x: number; y: number; w: number; h: number; colors: string[] }
   | { k: "text"; text: string; x: number; y: number; size: number; color: string; align: "left" | "center"; shadow: boolean; alpha?: number };
+
+/** 한 프레임의 후처리: 씬의 post 값 + 지금 번쩍임(flash: color 로 덮는 정도 amount, 색 빼기 desaturate) + 화면 전환의 흩어짐(dissolve: 덮인 칸 비율 amount) */
+export interface PostLook extends Omit<PostDef, "ripple" | "flash"> {
+  flash?: { color: string; amount: number; desaturate: number };
+  dissolve?: { color: string; amount: number };
+}
 
 /** 빛 하나 (shade 명령): 화면 좌표 (x, y) 에서 가장 밝고 반지름 r 에서 0. alpha: 세기 (없으면 1) */
 export interface Light {
@@ -45,8 +56,8 @@ export interface Light {
   alpha?: number;
 }
 
-/** mesh 명령의 at 에서 입체 하나가 차지하는 칸 수: x, y, z, angle, scale, alpha */
-export const MESH_STRIDE = 6;
+/** mesh 명령의 at 에서 입체 하나가 차지하는 칸 수: x, y, z, scale, alpha, 쿼터니언 x, y, z, w */
+export const MESH_STRIDE = 9;
 
 /** 한 프레임. 명령은 순서대로 그린다 (뒤가 위) */
 export interface Frame {
@@ -208,7 +219,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
       for (const { t } of layers) if (t.z >= 0) fronts.push({ z: t.z, draw: () => drawLayer(t.rows, t.parallax ?? 1) });
     }
     // 3D 지형: 월드 원점에 놓인 mesh 하나 (입체들과 깊이로 가린다)
-    if (view && own.terrain) out.push({ k: "mesh", mesh: own.terrain, view, color: "#fff", at: Float32Array.of(0, 0, 0, 0, 1, 1) });
+    if (view && own.terrain) out.push({ k: "mesh", mesh: own.terrain, view, color: "#fff", at: Float32Array.of(0, 0, 0, 1, 1, 0, 0, 0, 1) });
     // 어둠: 여기까지(아래 씬 포함) 그린 화면에 곱한다. unlit 엔티티(bright)와 HUD 는 그 위에 밝게
     const dark = i === 0 ? def.dark : own.dark;
     const bright: DrawCmd[] | undefined = dark && !view && !WHITE.test(dark) ? [] : undefined;
@@ -216,7 +227,8 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다
     const world = (cmds: DrawCmd[] = []) => {
       for (const c of cmds) {
-        if (iso && c.k !== "mesh") {
+        if (c.k === "post") out.push(c);
+        else if (iso && c.k !== "mesh") {
           const at = isoProject(iso, c.x, c.y); // 아이소: 명령의 기준점을 바닥에서 투영한 자리로 옮긴다 (모양은 화면 그대로)
           out.push(toScreen(c, cx + c.x - at.x, cy + c.y - at.y, zoom));
         } else if (!view) out.push(toScreen(c, cx, cy, zoom)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
@@ -242,6 +254,12 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: "#000", alpha: 0.6 });
     out.push({ k: "text", text: s.status === "won" ? "YOU WIN" : "GAME OVER", x: width / 2, y: height / 2, size: 32, color: "#fff", align: "center", shadow: true });
     out.push({ k: "text", text: "R 키 또는 탭하여 재시작", x: width / 2, y: height / 2 + 32, size: 16, color: "#fff", align: "center", shadow: true });
+  }
+  // 후처리: 맨 위 씬부터 post 를 적은 첫 씬의 것 (없으면 게임의 post). 이벤트로 켜는 ripple·flash 는 브라우저 연출(fx)이 따로 낸다
+  const post = scenePost(baseDef, s);
+  if (post) {
+    const { ripple: _r, flash: _f, ...look } = post;
+    out.push({ k: "post", ...look });
   }
   return { width, height, cmds: out };
 }
@@ -379,7 +397,16 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
       // 3D 그림: 발 자리에 놓는다. 3D 씬이 아니면 그리지 않고 (처음 엔티티는 검증기가 막는다), 붙은 UI(label 등)도 그리지 않는다
       if (!meshes) return;
       const pose = "model" in sp ? currentClip(def, c.sprite[r], c.animStart[r], tick) : undefined;
-      meshes.add(sp, c.color[r], pose, c.x[r], c.y[r], dc.z?.[r] ?? 0, angle, scale, alpha);
+      const z = dc.z?.[r] ?? 0, tw = dc.tiltW?.[r];
+      if (tw === undefined || !dc.tiltX || !dc.tiltY || !dc.tiltZ) {
+        // tilt 가 없으면 look.angle 만큼 z 축 둘레로 (발 자리는 그대로)
+        const [cos, sin] = angle === 0 ? [1, 0] : cosSin(angle / 2);
+        meshes.add(sp, c.color[r], pose, c.x[r], c.y[r], z, scale, alpha, 0, 0, sin, cos);
+      } else {
+        // tilt: 몸 가운데(발에서 tall/2 위) 둘레로 돈다. 그림의 원점은 발이라, 돌아간 뒤의 발 자리를 구해 넘긴다
+        const qx = dc.tiltX[r], qy = dc.tiltY[r], qz = dc.tiltZ[r], half = ((dc.tall?.[r] ?? 0) / 2) * scale;
+        meshes.add(sp, c.color[r], pose, c.x[r] - 2 * (qx * qz + tw * qy) * half, c.y[r] - 2 * (qy * qz - tw * qx) * half, z + 2 * (qx * qx + qy * qy) * half, scale, alpha, qx, qy, qz, tw);
+      }
       return;
     }
     const b = dc.blend?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
@@ -422,7 +449,7 @@ function meshBatcher() {
   const list: Batch[] = [];
   let last: Batch | undefined;
   return {
-    add(mesh: SolidSpriteDef | ModelSpriteDef, color: string, pose: ModelPose | undefined, x: number, y: number, z: number, angle: number, scale: number, alpha: number) {
+    add(mesh: SolidSpriteDef | ModelSpriteDef, color: string, pose: ModelPose | undefined, x: number, y: number, z: number, scale: number, alpha: number, qx: number, qy: number, qz: number, qw: number) {
       let b = last;
       // 바로 앞 입체와 같은 묶음이면 찾지 않는다 (자세가 있는 모델은 시간까지 같아야 하므로 늘 찾는다)
       if (!b || b.mesh !== mesh || b.color !== color || pose || b.pose) {
@@ -444,7 +471,7 @@ function meshBatcher() {
         b.at = bigger;
       }
       const a = b.at;
-      a[o] = x, a[o + 1] = y, a[o + 2] = z, a[o + 3] = angle, a[o + 4] = scale, a[o + 5] = alpha;
+      a[o] = x, a[o + 1] = y, a[o + 2] = z, a[o + 3] = scale, a[o + 4] = alpha, a[o + 5] = qx, a[o + 6] = qy, a[o + 7] = qz, a[o + 8] = qw;
     },
     flush(out: DrawCmd[], view: View3d) {
       for (const b of list) out.push({ k: "mesh", mesh: b.mesh, view, color: b.color, at: b.at.subarray(0, b.n * MESH_STRIDE), ...(b.pose ? { pose: b.pose } : {}) });
@@ -465,6 +492,11 @@ const drawCols = (t: Table) => ({
   flash: numCol(t, "flash.ticks"),
   flashColor: fieldCol(t, "flash.color"),
   z: numCol(t, "height.z"),
+  tall: numCol(t, "height.tall"),
+  tiltX: numCol(t, "tilt.x"),
+  tiltY: numCol(t, "tilt.y"),
+  tiltZ: numCol(t, "tilt.z"),
+  tiltW: numCol(t, "tilt.w"),
   unlit: t.components.includes("unlit"),
 });
 
@@ -567,7 +599,7 @@ function wrapLine(text: string, size: number, w: number, measure: MeasureText): 
 
 /** 월드 좌표 명령(파티클·인스펙터)을 화면 좌표로: (월드 − 카메라) × zoom, 크기도 zoom 배 */
 function toScreen(c: DrawCmd, cx: number, cy: number, zoom: number): DrawCmd {
-  if (c.k === "mesh") return c; // 입체는 월드 좌표 그대로 view 의 눈으로 본다
+  if (c.k === "mesh" || c.k === "post") return c; // 입체는 월드 좌표 그대로 view 의 눈으로 본다, 후처리 값은 자리가 없다
   const x = (c.x - cx) * zoom, y = (c.y - cy) * zoom;
   switch (c.k) {
     case "line":

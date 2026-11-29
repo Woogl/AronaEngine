@@ -1,6 +1,7 @@
 // 사람 플레이 기록 보내기: 보내기에 동의한 사람의 판(입력 리플레이)을 수집 서버(tools/records-worker.ts)로 보낸다.
 // 수집 주소가 없는 빌드(개발 서버, ARONA_RECORDS_URL 없이 만든 빌드)에서는 묻지도 보내지도 않는다. 개인을 알아볼 값은 만들지도 보내지도 않는다.
 import type { PlayRound } from "../sim/playlog.ts";
+import { store } from "./store.ts";
 
 /** 동의 여부를 두는 localStorage 키 (값 "yes"·"no", 없으면 아직 안 물었다). 게임 목록 페이지가 같은 키로 바꾼다 */
 export const RECORDS_CONSENT_KEY = "arona-records";
@@ -61,14 +62,14 @@ function askBanner(answer: (yes: boolean) => void): void {
 export const browserIo: RecordsIo = {
   consent() {
     try {
-      return localStorage.getItem(RECORDS_CONSENT_KEY);
+      return store.get(RECORDS_CONSENT_KEY);
     } catch {
       return "no"; // 답을 기억할 수 없는 환경에서는 매번 묻지 않고 보내지 않는다
     }
   },
   setConsent(value) {
     try {
-      localStorage.setItem(RECORDS_CONSENT_KEY, value);
+      store.set(RECORDS_CONSENT_KEY, value);
     } catch {
       /* 저장 불가 환경 */
     }

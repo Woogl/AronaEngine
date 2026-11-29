@@ -14,7 +14,6 @@
     "up": {"keys":["ArrowUp"]},
     "down": {"keys":["ArrowDown"]},
     "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]},
-    "steer": {"keys":[],"mouse":["left"]},
     "precise": {"keys":["Shift"],"pad":["B","RB"],"label":"정밀"},
     "online": {"keys":["o"],"label":"온라인"},
     "music": {"keys":["m"],"label":"음악"}
@@ -63,7 +62,7 @@
   ],
   "systems": [
     {"use":"inputMove","with":{"tag":"player","speed":240}},
-    {"use":"followPointer","with":{"tag":"player","speed":300,"action":"steer"}},
+    {"use":"followPointer","with":{"tag":"player","speed":300}},
     {"use":"preciseMove","with":{"tag":"player","action":"precise","factor":0.45,"dot":"hitbox"}},
     {"use":"sway","with":{"tag":"boss","amplitude":150,"periodTicks":420}},
     {
@@ -218,6 +217,10 @@
     "bloom": {"strength":1.6,"threshold":0.3,"radius":12},
     "vignette": 0.5,
     "aberration": 1.2,
-    "ripple": {"hurt":14,"defeat":40,"pulse":3}
+    "ripple": {"hurt":14,"defeat":40,"pulse":3},
+    "flash": {
+      "hurt": {"color":"#ff2e63","strength":0.3,"desaturate":0.8,"seconds":0.45},
+      "defeat": {"color":"#ffffff","strength":0.8,"seconds":0.6}
+    }
   }
 }

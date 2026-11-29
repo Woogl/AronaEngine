@@ -8,7 +8,7 @@ import { findPath, navMesh } from "./nav.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { widgetSpawns } from "./kit.ts";
-import type { Component, Ctx, Entity, GameDef, MusicClock, PlayerInput, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
+import type { Component, Ctx, Entity, GameDef, MusicClock, PlayerInput, PostDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
 
@@ -31,6 +31,15 @@ export function sceneDef(def: GameDef, scene: string): GameDef {
     m.set(scene, d);
   }
   return d;
+}
+
+/** 지금 후처리: 맨 위 씬부터 내려가며 post 를 직접 적은 첫 씬의 것, 없으면 게임의 post (일시정지처럼 올린 씬은 아래 씬의 후처리를 이어 가거나 바꾼다) */
+export function scenePost(def: GameDef, state: Pick<State, "scene" | "below">): PostDef | undefined {
+  for (const name of [state.scene, ...state.below.map((b) => b.scene).reverse()]) {
+    const post = def.scenes?.[name]?.post;
+    if (post) return post;
+  }
+  return def.post;
 }
 
 /** 지금 틀 음악: 맨 위 씬부터 내려가며 bgm 을 직접 적은 첫 씬의 것, 없으면 게임의 bgm (올린 씬에 bgm 이 없으면 아래 씬 음악이 이어진다) */
@@ -356,6 +365,8 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     spawn: (prefab, o) =>
       spawnTree(def, prefabRow(def, prefab, withAt(o)), (r) => {
         const id = state.nextId++;
+        // 애니메이션 그림은 태어난 틱부터 재생한다 (씬 첫 틱부터 세면 한 번만 도는 베기·연기가 마지막 칸으로 나온다)
+        if (r.core.sprite !== null && def.animations?.[r.core.sprite]) r.core.animStart = state.sceneTick;
         pending.set(id, r);
         return id;
       }),
