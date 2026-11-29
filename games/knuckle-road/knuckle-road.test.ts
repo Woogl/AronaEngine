@@ -113,13 +113,15 @@ test("구역에 들어가면 화면이 잠기고 웨이브를 모두 쓰러뜨�
 });
 
 test("적은 동시에 두 명까지만 공격한다", () => {
-  const s = start(arena([{ prefab: "goblin", x: 370 }, { prefab: "goblin", x: 230, facing: 1 }, { prefab: "goblin", x: 380, y: 470 }, { prefab: "goblin", x: 220, y: 430, facing: 1 }]));
-  let most = 0;
-  for (let i = 0; i < 400; i++) {
-    s.wait(1);
-    most = Math.max(most, foes(s.state).filter((f) => ["windup", "strike"].includes(st(f))).length);
-  }
-  assert.ok(most >= 1 && most <= 2, `동시에 공격한 적 ${most}`);
+  const four = [{ prefab: "goblin", x: 370 }, { prefab: "goblin", x: 230, facing: 1 }, { prefab: "goblin", x: 380, y: 470 }, { prefab: "goblin", x: 220, y: 430, facing: 1 }];
+  const most = (d: GameDef) => {
+    const s = start(d);
+    let n = 0;
+    for (let i = 0; i < 400; i++) n = Math.max(n, foes(s.wait(1).state).filter((f) => ["windup", "strike"].includes(st(f))).length);
+    return n;
+  };
+  assert.equal(most(arena(four)), 2, "둘까지");
+  assert.ok(most(tuned(arena(four), (w) => ({ ...w, maxAttackers: 4 }))) > 2, "제한을 풀면 더 많이 덤빈다 (대조군)");
 });
 
 test("체력이 0 이 되면 목숨을 하나 써서 일어나고, 목숨이 없으면 게임 오버다", () => {
@@ -138,7 +140,7 @@ test("체력이 0 이 되면 목숨을 하나 써서 일어나고, 목숨이 없
 
 test("여섯 스테이지를 지나 성문의 악마 군주를 쓰러뜨리면 이긴다", () => {
   const wins = [1, 2, 4].filter((seed) => runHeadless(def, systems, { seed, maxTicks: 30000, policy: bots.brawler }).status === "won");
-  assert.ok(wins.length >= 1, "숙련 봇이 끝까지 깬다");
+  assert.equal(wins.length, 3, "숙련 봇이 끝까지 깬다");
 });
 
 test("덩치를 쓰러뜨리면 붕대를 떨구고, 그 위를 지나면 체력이 찬다", () => {
@@ -192,5 +194,26 @@ test("저격수는 오래 조준한 뒤 쏘고, 그동안 줄을 바꾸면 피�
   const dodge = start(arena([{ prefab: "sniper", x: 700 }]));
   dodge.within(300, (state) => st(foes(state)[0]) === "windup", "저격수가 조준한다");
   dodge.hold("up", 20).wait(70);
+  assert.ok(dodge.events.some((e) => e.type === "shot"), "저격수가 쐈다");
   assert.equal(hp(hero(dodge.state)), 100, "줄을 바꾸면 피한다");
+});
+
+test("총잡이는 한 번 쏠 때 두 발을 쏜다", () => {
+  const s = start(arena([{ prefab: "gunner", x: 600 }]));
+  s.within(300, (state) => st(foes(state)[0]) === "shoot", "총잡이가 쏜다");
+  s.wait(30);
+  assert.equal(s.events.filter((e) => e.type === "shot").length, 2);
+});
+
+test("악마 군주는 세 번째 공격마다 돌진하고, 체력이 2/3 아래로 처음 내려가면 부하를 한 번 부른다", () => {
+  const s = start(arena([{ prefab: "boss", x: 700 }]));
+  s.within(600, (state, ev) => ev.some((e) => e.type === "charge"), "세 번째 공격은 돌진");
+  const boss = () => foes(s.state).find((f) => f.components.boss);
+  assert.equal(Number(boss()?.components.boss.count), 3, "돌진은 세 번째 공격");
+  const d = arena([{ prefab: "boss", x: 700 }]);
+  const pf = d.prefabs;
+  const hurtBoss = { ...pf.boss, components: { ...pf.boss.components, fighter: { hp: 270, maxHp: 420, kind: "boss", armor: 1 } } };
+  const t = start({ ...d, prefabs: { ...pf, boss: hurtBoss } }).wait(60);
+  assert.equal(t.events.filter((e) => e.type === "summon").length, 1, "2/3 아래면 한 번 부른다");
+  assert.ok(foes(t.state).length > 1, "부하가 나온다");
 });

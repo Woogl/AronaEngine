@@ -35,7 +35,6 @@
     "go": "",
     "goBlink": "",
     "banner": "",
-    "next": "",
     "bossHp": 0,
     "bossMax": 1,
     "power": 0
@@ -45,7 +44,20 @@
   "components": {
     "player": {},
     "hero": {"buffer":0},
-    "fighter": {"hp":100,"maxHp":100,"kind":"","armor":0,"inv":0,"stop":0,"kvx":0,"swing":0,"last":0,"t":0},
+    "fighter": {
+      "hp": 100,
+      "maxHp": 100,
+      "kind": "",
+      "armor": 0,
+      "inv": 0,
+      "stop": 0,
+      "kvx": 0,
+      "swing": 0,
+      "t": 0,
+      "lastBy": 0,
+      "lastSwing": 0,
+      "lastHit": 0
+    },
     "foe": {"cool":0},
     "boss": {"phase":0,"count":0},
     "pellet": {"move":""},
@@ -263,6 +275,7 @@
     {
       "use": "stage",
       "with": {
+        "stages": ["stage1","stage2","stage3","stage4","stage5","stage6"],
         "zones": {
           "stage1": [
             {"x":800,"waves":[["goblin","goblin"],["goblin","goblin"]]},
@@ -469,6 +482,7 @@
           "gunner": {"prefab":"item_bandage","chance":0.15},
           "sniper": {"prefab":"item_bandage","chance":0.25}
         },
+        "dropInset": 80,
         "pickupReach": [40,22],
         "maxPower": 2,
         "pickupEvent": "pickup"

@@ -139,10 +139,10 @@ function slide(r: Row, p: Brawl, friction: number) {
   setNf(r, F.fighter.kvx, Math.abs(kvx) < p.slideStop ? 0 : kvx * friction);
 }
 
-/** 공격을 시작한다: 상태·휘두른 틱(swing) */
+/** 공격을 시작한다: 상태·휘두른 번호(swing, 휘두를 때마다 1 늘어 같은 공격의 두 번째 타격을 가린다) */
 function begin(ctx: Ctx, r: Row, s: string) {
   enter(ctx, r, s);
-  setNf(r, F.fighter.swing, ctx.game.tick);
+  setNf(r, F.fighter.swing, nf(r, F.fighter.swing) + 1);
 }
 
 /** hurt·down·getup: 밀려났다 일어난다. 처리했으면 true. down 이 끝났는데 hp 가 없으면 onOut 을 한 번 부른다 */
@@ -292,7 +292,7 @@ function foeThink(ctx: Ctx, p: Brawl, r: Row, at: Scene, busy: { n: number }) {
     if (at.hx + side * b.gap < lo || at.hx + side * b.gap > hi) side = -side;
     const dx = Math.max(lo, Math.min(hi, at.hx + side * b.gap)) - c.x[i], dy = at.hy - c.y[i];
     c.facing[i] = at.hx < c.x[i] ? -1 : 1;
-    const inPlace = Math.abs(dx) < p.settle + Math.max(0, Math.abs(at.hx - c.x[i]) - b.gap) && Math.abs(dy) < b.lane;
+    const inPlace = Math.abs(dx) < p.settle && Math.abs(dy) < b.lane; // 화면 끝에 잘린 목표 자리도 이 자리다
     const onScreen = c.x[i] > at.cam && c.x[i] < at.cam + at.view;
     if (!boss && inPlace && onScreen && !at.heroDown && nf(r, F.foe.cool) <= 0 && busy.n < p.maxAttackers) {
       busy.n += 1;
@@ -315,8 +315,8 @@ function foeThink(ctx: Ctx, p: Brawl, r: Row, at: Scene, busy: { n: number }) {
   } else
     reel(ctx, r, p, p.foeRecover, rest, () => {
       enter(ctx, r, "dead");
-      ctx.setField(id, "blink.ticks", p.deadTicks);
-      ctx.setField(id, "lifespan.ticks", p.deadTicks);
+      ctx.setField(id, F.blink.ticks, p.deadTicks);
+      ctx.setField(id, F.lifespan.ticks, p.deadTicks);
       ctx.emit(p.koEvent, id);
     });
 }
@@ -329,9 +329,13 @@ function hits(ctx: Ctx, p: Brawl) {
     const s = state(r);
     return nf(r, F.fighter.inv) > 0 || s === "down" || s === "getup" || s === "dead" || (isHero(r) && p.dodge.includes(s));
   };
-  const strike = (att: Row | undefined, vic: Row, mv: Attack, dir: number, key: number) => {
+  /** 이 공격의 이 타격(k 번째, once 면 0)에 이미 맞았나: 맞은 쪽이 마지막으로 맞은 공격(누가·몇 번째 휘두름·몇 번째 타격)을 기억한다 */
+  const already = (vic: Row, by: number, swing: number, k: number) => nf(vic, F.fighter.lastBy) === by && nf(vic, F.fighter.lastSwing) === swing && nf(vic, F.fighter.lastHit) === k;
+  const strike = (att: Row | undefined, vic: Row, mv: Attack, dir: number, k: number) => {
     const cv = core(vic.t), j = vic.row, vid = vic.t.ids[j];
-    setNf(vic, F.fighter.last, key);
+    setNf(vic, F.fighter.lastBy, att ? att.t.ids[att.row] : 0);
+    setNf(vic, F.fighter.lastSwing, att ? nf(att, F.fighter.swing) : 0);
+    setNf(vic, F.fighter.lastHit, k);
     const boost = att && isHero(att) ? 1 + p.powerBoost * g[V.power] : 1;
     const hp = nf(vic, F.fighter.hp) - Math.round(mv.damage * boost);
     setNf(vic, F.fighter.hp, hp);
@@ -367,15 +371,15 @@ function hits(ctx: Ctx, p: Brawl) {
       ctx.emit(p.shotEvent, a.t.ids[a.row]);
       continue;
     }
-    const key = a.t.ids[a.row] * 1e7 + nf(a, F.fighter.swing) * 4 + (mv.once ? 0 : k);
+    const hitNo = mv.once ? 0 : k, by = a.t.ids[a.row], swing = nf(a, F.fighter.swing);
     const heroSide = isHero(a);
     for (const v of fighters) {
-      if (v === a || isHero(v) === heroSide || safe(v) || nf(v, F.fighter.last) === key) continue;
+      if (v === a || isHero(v) === heroSide || safe(v) || already(v, by, swing, hitNo)) continue;
       const cv = core(v.t);
       const dx = (cv.x[v.row] - ca.x[a.row]) * face, dy = Math.abs(cv.y[v.row] - ca.y[a.row]);
       const halfW = cv.w[v.row] / 2;
       if (dy > mv.depth || dx + halfW < mv.reach[0] || dx - halfW > mv.reach[1]) continue;
-      strike(a, v, mv, Math.sign(cv.x[v.row] - ca.x[a.row]) || face, key);
+      strike(a, v, mv, Math.sign(cv.x[v.row] - ca.x[a.row]) || face, hitNo);
     }
   }
   for (const t of ctx.tables(C.pellet)) {
@@ -387,7 +391,7 @@ function hits(ctx: Ctx, p: Brawl) {
         if (!isHero(v) || safe(v)) continue;
         const cv = core(v.t);
         if (Math.abs(cv.y[v.row] - c.y[i]) > mv.depth || Math.abs(cv.x[v.row] - c.x[i]) > (cv.w[v.row] + c.w[i]) / 2) continue;
-        strike(undefined, v, mv, Math.sign(c.vx[i]) || 1, -t.ids[i]);
+        strike(undefined, v, mv, Math.sign(c.vx[i]) || 1, 0);
         ctx.destroy(t.ids[i]);
         break;
       }
@@ -452,11 +456,12 @@ const brawl = system(
  * 카메라 목표(camrig)는 주인공을 따라 오른쪽으로만 가고, 다음 구역(vars.zone 번째)의 가운데에 닿으면 화면을 잠근다 (locked, lockEvent).
  * 잠긴 동안 웨이브를 차례로 화면 양 끝에서 spawnOut px 밖에 부르고 (남은 적이 nextAt 이하일 때 다음 웨이브, waveEvent), 다 쓰러뜨리면 풀고 구역의 drop 아이템을 가운데에 놓고 go 글을 blinkTicks 마다 깜빡인다 (clearEvent).
  * 부르는 적은 spawnGap px 씩 떨어져 서고 쉬는 틱 spawnCool[0] + 순서 × spawnCool[1] 뒤 싸운다. summon 이벤트마다 summon 프리팹들을 같은 방법으로 부른다.
- * 주인공·적의 발은 바닥 띠 band 안 (위아래 spawnInset px 안쪽에서 태어남), 주인공은 화면 안 margin 에 가둔다. 마지막 구역 뒤 월드 오른쪽 끝 exit px 안에 닿으면 vars.next 씬으로
- * (next 가 비었으면 적이 다 쓰러진 뒤 주인공 win, winTicks 뒤 winScene). banner 글은 bannerTicks 뒤 지운다
+ * 주인공·적의 발은 바닥 띠 band 안 (위아래 spawnInset px 안쪽에서 태어남), 주인공은 화면 안 margin 에 가둔다. 마지막 구역 뒤 월드 오른쪽 끝 exit px 안에 닿으면 stages 의 다음 씬으로
+ * (마지막 스테이지면 적이 다 쓰러지고 주인공이 서 있을 때 win, winTicks 뒤 winScene). banner 글은 bannerTicks 뒤 지운다
  */
 const stage = system(
   {
+    stages: arr(ref("scene"), "스테이지 씬 순서: 끝에 닿으면 다음 씬으로"),
     zones: dict(arr(obj({ x: num(), waves: arr(arr(ref("prefab"))), drop: opt(ref("prefab")) }))),
     band: pair(num()),
     margin: num(),
@@ -477,7 +482,7 @@ const stage = system(
     clearEvent: emits(),
     waveEvent: emits(),
   },
-  "무대: 카메라는 오른쪽으로만, 구역(zones[씬]) 가운데에서 잠그고 웨이브를 부르고 다 쓰러뜨리면 풀어 go / summonOn 이벤트에 summon 부하를 부른다 / 발은 band 안, 주인공은 화면 안 / 끝에 닿으면 next 씬 (마지막이면 win 뒤 winScene)",
+  "무대: 카메라는 오른쪽으로만, 구역(zones[씬]) 가운데에서 잠그고 웨이브를 부르고 다 쓰러뜨리면 풀어 go / summonOn 이벤트에 summon 부하를 부른다 / 발은 band 안, 주인공은 화면 안 / 끝에 닿으면 stages 의 다음 씬 (마지막이면 win 뒤 winScene)",
   (ctx, p) => {
     const g = vars(ctx.game);
     const heroRow = ctx.rows(C.hero)[0];
@@ -529,21 +534,22 @@ const stage = system(
       }
     }
     if (!zone && !g[V.locked]) {
-      if (g[V.next] === "") {
-        if (state(heroRow) !== "win" && foes.length === 0) {
+      const next = p.stages[p.stages.indexOf(ctx.game.scene) + 1];
+      if (!next) {
+        if (["idle", "walk"].includes(state(heroRow)) && foes.length === 0) {
           g[V.go] = "";
           halt(heroRow);
           enter(ctx, heroRow, "win");
         }
         if (state(heroRow) === "win" && nf(heroRow, F.fighter.t) >= p.winTicks) ctx.goto(p.winScene);
-      } else if (hc.x[h] >= width - p.exit) ctx.goto(String(g[V.next]));
+      } else if (hc.x[h] >= width - p.exit) ctx.goto(next);
     }
     g[V.goBlink] = g[V.go] !== "" && Math.floor(ctx.game.sceneTick / p.blinkTicks) % 2 === 0 ? g[V.go] : "";
   },
 );
 
 /**
- * 규칙: hp·maxHp 변수에 주인공 체력을 적는다. 쓰러진 적(ko)마다 score += 종류별 koScore, drops[종류].chance 확률로 그 자리에 drops[종류].prefab 을 떨군다.
+ * 규칙: hp·maxHp 변수에 주인공 체력을 적는다. 쓰러진 적(ko)마다 score += 종류별 koScore, drops[종류].chance 확률로 그 자리(화면 안 dropInset px 안쪽)에 drops[종류].prefab 을 떨군다.
  * 서 있거나 걷는 주인공이 아이템(pickup)과 가로·세로 pickupReach 안에 겹치면 줍는다: hp += heal (maxHp 까지), power += power (maxPower 까지), pickupEvent(a=아이템). 주인공이 쓰러져 못 일어나면(knockout)
  * lives 가 남았으면 lives-1·hp 를 채우고 일어나며 (reviveEvent, blast px 안의 적을 blastKnock 으로 날려 쓰러뜨린다), 아니면 loseScene 으로. best = max(best, score)
  */
@@ -551,6 +557,7 @@ const rules = system(
   {
     koScore: dict(num()),
     drops: dict(obj({ prefab: ref("prefab"), chance: num() })),
+    dropInset: num(),
     pickupReach: pair(num()),
     maxPower: num(),
     pickupEvent: emits(),
@@ -565,7 +572,10 @@ const rules = system(
       if (!l) continue;
       g[V.score] += p.koScore[kindOf(l)] ?? 0;
       const drop = p.drops[kindOf(l)];
-      if (drop && ctx.rng.next() < drop.chance) ctx.spawn(drop.prefab, { pos: { x: core(l.t).x[l.row], y: core(l.t).y[l.row] } });
+      if (!drop || ctx.rng.next() >= drop.chance) continue;
+      // 화면 밖으로 날아가 쓰러져도 주울 수 있게 화면 안 dropInset px 안쪽에 떨군다
+      const cam = ctx.game.camera.x, x = Math.max(cam + p.dropInset, Math.min(cam + viewWidth(ctx) - p.dropInset, core(l.t).x[l.row]));
+      ctx.spawn(drop.prefab, { pos: { x, y: core(l.t).y[l.row] } });
     }
     const heroRow = ctx.rows(C.hero)[0];
     if (heroRow) {

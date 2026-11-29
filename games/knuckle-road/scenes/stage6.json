@@ -2,7 +2,7 @@
   "$schema": "../../../schema/parts/scenes.schema.json",
   "world": {"width":2400,"height":540,"background":"#cdeefe"},
   "backdrop": {"sky":["#cdeefe"],"layers":[{"sprite":"bg_castle","y":0,"parallax":1}]},
-  "vars": {"zone":0,"wave":0,"locked":false,"go":"","banner":"STAGE 6 · 성문","next":"","bossHp":0},
+  "vars": {"zone":0,"wave":0,"locked":false,"go":"","banner":"STAGE 6 · 성문","bossHp":0},
   "initial": [
     {"prefab":"camrig","pos":{"x":480,"y":270}},
     {"prefab":"hero","pos":{"x":180,"y":450},"facing":1},
