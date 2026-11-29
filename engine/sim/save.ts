@@ -136,7 +136,8 @@ function fitStore(def: GameDef, raw: unknown, ids: Set<number>): EcsStore | unde
       }
       // 없어진 그림은 프리팹의 그림으로
       const pic = drawn ? sprite : (p.sprite ?? null);
-      const init: RowInit = { prefab, core: { x, y, vx, vy, w, h, shape, color, sprite: pic, facing, onGround, animStart, animSprite: drawn ? animSprite : pic }, components };
+      // animSprite 열이 없는 옛 저장·없어진 그림은 지금 그림으로 (불러온 뒤 애니메이션을 다시 시작하지 않게)
+      const init: RowInit = { prefab, core: { x, y, vx, vy, w, h, shape, color, sprite: pic, facing, onGround, animStart, animSprite: drawn && Object.hasOwn(cols, "animSprite") ? animSprite : pic }, components };
       insertRow(tableFor(store, def, comps), def, id, init); // 컴포넌트가 떼여 두 테이블이 합쳐져도 번호 순
       ids.add(id);
     }
