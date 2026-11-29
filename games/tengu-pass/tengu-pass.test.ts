@@ -62,8 +62,9 @@ test("가게: 상인에게 엽전 10냥으로 물약을 사고, 엽전이 모자
       .wait(4)
       .tap("attack")
       .wait(4).state;
-  assert.deepEqual([vars(buy(12))[V.potions], vars(buy(12))[V.coins]], [1, 2]);
-  assert.deepEqual([vars(buy(3))[V.potions], vars(buy(3))[V.coins]], [0, 3]);
+  const rich = vars(buy(12)), poor = vars(buy(3));
+  assert.deepEqual([rich[V.potions], rich[V.coins]], [1, 2]);
+  assert.deepEqual([poor[V.potions], poor[V.coins]], [0, 3]);
 });
 
 test("전투: 칼에 베인 슬라임은 뒤로 밀리고, 두 번 베이면 사라진다", () => {
@@ -97,6 +98,9 @@ test("열쇠: 숲 상자를 열면 열쇠가 나오고, 열쇠가 없으면 잠�
   const c = spawnOf("forest", "chest_forest");
   const opened = scenario(startAt("forest", c.x + 16, c.y)).wait(2).tap("left").within(6, (s) => vars(s)[V.key] === 1, "상자에서 열쇠", "attack");
   assert.equal(vars(opened.state)[V.forestKey], true);
+  // 다시 들어와도 연 상자는 열린 채다
+  const again = scenario(startAt("forest", c.x + 16, c.y, { forestKey: true })).wait(2).state;
+  assert.equal(entities(again).find((e) => e.components.chest?.id === "forestKey")?.components.chest.opened, true);
   const g = spawnOf("forest", "gate_forest");
   const blocked = scenario(startAt("forest", g.x + 16, g.y + 24)).hold("up", 60).state;
   assert.ok((player(blocked)?.pos.y ?? 0) > g.y, "열쇠가 없으면 문을 지나지 못한다");
@@ -128,4 +132,84 @@ test("설정: 소리 버튼은 소리 크기를 바꾸고, 언어 버튼은 영�
   assert.notEqual(vars(sc.state)[V.volume], v0);
   sc.tap("up").tap("attack").wait(2);
   assert.equal(vars(sc.state)[V.lang], "en");
+});
+
+test("문: 열쇠를 들고 문 앞에서 베기를 누르면 잠겼다는 말 없이 문이 열린다", () => {
+  const g = spawnOf("forest", "gate_forest");
+  const sc = scenario(startAt("forest", g.x + 8, g.y + 20, { key: 1 })).wait(2).tap("up").wait(2).tap("attack").wait(2);
+  assert.notEqual(sc.state.scene, "talk");
+  assert.equal(vars(sc.state)[V.forestGate], true);
+  assert.equal(vars(sc.state)[V.key], 0);
+});
+
+test("하트 그릇: 숲 구석과 사당 빈 방의 큰 상자를 열면 최대 하트가 하나씩 늘고 하트가 가득 찬다", () => {
+  for (const [scene, prefab] of [["forest", "chest_forest_heart"], ["shrine", "chest_shrine_heart"]] as const) {
+    const c = spawnOf(scene, prefab);
+    const sc = scenario(startAt(scene, c.x, c.y + 16, { hp: 1 })).wait(2).tap("up").within(6, (s) => vars(s)[V.maxHp] === 5, `${scene} 하트 그릇`, "attack");
+    assert.equal(vars(sc.state)[V.hp], 5);
+  }
+});
+
+test("하트 그릇: 상인은 25냥에 하트 그릇을 한 번만 판다", () => {
+  const m = spawnOf("village", "merchant");
+  const shop = (v: Partial<GameVars>) =>
+    taps(scenario(startAt("village", m.x, m.y + 16, v)).wait(2).tap("up").wait(2).within(4, talkScene, "대화 씬", "attack").wait(4), "down", 2).tap("attack").wait(4).state;
+  const bought = vars(shop({ coins: 30 }));
+  assert.deepEqual([bought[V.maxHp], bought[V.coins], bought[V.heartSold]], [5, 5, true]);
+  const sold = vars(shop({ coins: 30, heartSold: true }));
+  assert.deepEqual([sold[V.maxHp], sold[V.coins]], [4, 30]);
+});
+
+test("구르기: roll 을 누르면 빠르게 구르고, 구르는 동안은 적에 닿아도 하트가 줄지 않는다", () => {
+  const sc = scenario(startAt("village", 300, 200)).wait(2).hold("right", 1);
+  const x0 = player(sc.state)?.pos.x ?? 0;
+  const x1 = player(sc.tap("roll").wait(12).state)?.pos.x ?? 0;
+  assert.ok(x1 - x0 > 30, `구른 거리 ${x1 - x0}`);
+  // 슬라임 위에서 구르는 동안은 맞지 않는다
+  const sl = spawnOf("forest", "slime");
+  const on = scenario(startAt("forest", sl.x, sl.y)).tap("roll").wait(10).state;
+  assert.equal(vars(on)[V.hp], 4);
+});
+
+test("모아 베기: 벤 뒤 꾹 누르고 있다가 떼면 회전 베기(피해 2)가 나가고, 짧게 누르면 안 나간다", () => {
+  const spins = (hold: number) => entities(scenario(startAt("village", 300, 200)).wait(2).hold("attack", hold).wait(1).state).filter((e) => e.sprite === "spin" || e.components.blade?.dmg === 2);
+  assert.equal(spins(10).length, 0);
+  const sp = spins(40);
+  assert.equal(sp.length, 1);
+  assert.equal(sp[0].components.blade.dmg, 2);
+});
+
+test("보스: 텐구가 쓰러진 뒤에는 남은 깃털·유령에 맞아도 쓰러지지 않고 승리 화면으로 간다", () => {
+  const b = spawnOf("arena", "tengu");
+  const one = startAt("arena", b.x, b.y + 24, { bossMet: true, hp: 1 });
+  const tengu = one.def.prefabs?.tengu;
+  assert.ok(tengu?.components?.foe);
+  one.def = { ...one.def, prefabs: { ...one.def.prefabs, tengu: { ...tengu, components: { ...tengu.components, foe: { ...tengu.components.foe, hp: 1 } } } } };
+  const sc = scenario(one).wait(2).tap("up").within(30, (s) => vars(s)[V.bossHp] === 0, "텐구를 쓰러뜨린다", "attack");
+  sc.within(200, (s) => s.scene === "victory", "승리 화면", ["left", "right"]);
+});
+
+test("길: 사람이 걸어서 지날 수 있다 (막히지 않은 칸은 모두 시작 자리에서 걸어서 닿고, 상자·사람 옆엔 설 자리가 있다)", () => {
+  for (const name of ["village", "forest", "shrine", "arena"]) {
+    const sd = { ...def, ...def.scenes?.[name] } as GameDef;
+    const tm = sd.tilemap;
+    assert.ok(tm);
+    const h = tm.rows.length, w = [...tm.rows[0]].length;
+    const cell = (x: number, y: number) => tm.legend[[...tm.rows[y]][x]];
+    const open = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && !cell(x, y).solid;
+    const start = spawnOf(name, "player"), ts = tm.tileSize;
+    const seen = new Set([`${Math.floor(start.x / ts)},${Math.floor(start.y / ts)}`]);
+    const q = [[Math.floor(start.x / ts), Math.floor(start.y / ts)]];
+    while (q.length) {
+      const [x, y] = q.pop() ?? [0, 0];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
+        if (open(x + dx, y + dy) && !seen.has(`${x + dx},${y + dy}`)) seen.add(`${x + dx},${y + dy}`), q.push([x + dx, y + dy]);
+    }
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (open(x, y)) assert.ok(seen.has(`${x},${y}`), `${name} (${x},${y}) 은 열려 보이는데 닿을 수 없다`);
+        const pf = cell(x, y).prefab ?? "";
+        if (/^(chest|elder|merchant|kid|sign)/.test(pf)) assert.ok([[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => seen.has(`${x + dx},${y + dy}`)), `${name} ${pf} 옆에 설 자리가 없다`);
+      }
+  }
 });

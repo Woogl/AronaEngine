@@ -1,4 +1,6 @@
 {
   "$schema": "../../../schema/parts/dialogues.schema.json",
-  "lines": [{"speaker":"{@merchant}","text":"{@mHello}","choices":["{@buyPotion}","{@buyStars}","{@bye}"]}]
+  "lines": [
+    {"speaker":"{@merchant}","text":"{@mHello}","choices":["{@buyPotion}","{@buyStars}","{@buyHeart}","{@bye}"]}
+  ]
 }

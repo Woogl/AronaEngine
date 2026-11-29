@@ -1,5 +1,1 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "gate",
-  "components": {"gate":{"need":"bigKey","flag":"shrineGate"}}
-}
+{"$schema":"../../../schema/parts/prefabs.schema.json","extends":"gate","components":{"gate":{"id":"shrineGate"}}}

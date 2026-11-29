@@ -2,7 +2,7 @@
 // 촌장의 부탁을 받고, 길을 찾아 걸으며 가까운 적을 베고, 상자에서 열쇠를 꺼내 문을 열고, 텐구와 싸운다.
 import { entities } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
-import { findPath } from "../../engine/sim/tilemap.ts";
+import { findPath, solidAt } from "../../engine/sim/tilemap.ts";
 import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { C, V, vars } from "./components.gen.ts";
 
@@ -12,6 +12,9 @@ export const idle: Policy = (s) => (s.scene === "title" ? (s.tick % 2 ? ["attack
 /** 봇의 판단 기준 (게임 규칙이 아니라 숙련 플레이어 흉내): 이 거리 안의 적과 싸우고, 이 거리 안이면 벤다 */
 const ENGAGE = 70;
 const STRIKE = 22;
+/** 모아 베기: 게임의 chargeTicks 와 같은 값이 될 때까지 누르고, 이 거리 안에서 뗀다 */
+const CHARGE = 36;
+const SPIN = 22;
 
 type Spot = { x: number; y: number };
 const dist = (a: Spot, b: Spot) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
@@ -51,6 +54,14 @@ function use(s: State, def: GameDef, me: Entity, at: Spot, side: Spot): string[]
   return face(s, me, at);
 }
 
+/** 보스 반대쪽으로 물러서되 벽에 몰리지 않게 방 안쪽으로 당긴다 */
+function retreat(s: State, def: GameDef, me: Spot, from: Spot): string[] {
+  const w = sceneDef(s, def).world, d = dist(from, me) || 1, m = 40;
+  const away = { x: Math.max(m, Math.min(w.width - m, me.x + ((me.x - from.x) / d) * 48)), y: Math.max(m, Math.min(w.height - m, me.y + ((me.y - from.y) / d) * 48)) };
+  if (dist(away, me) < 12) away.x = me.x < w.width / 2 ? w.width - m : m;
+  return walk(s, def, me, away);
+}
+
 const first = (es: Entity[], tag: string) => es.find((e) => tag in e.components);
 
 /** 숙련 봇 */
@@ -76,13 +87,17 @@ export const ninja: Policy = (s, def) => {
     // 보스는 치고 빠진다: 돌진·깃털 때와 방금 맞았을 때는 물러선다
     const state = String(foe.components.fsm?.state ?? "");
     const hurtLeft = Number(hero.components.hurtable?.ticks ?? 0);
+    // 보스에게는 모아 베기: 벤 뒤 attack 을 누른 채 물러섰다가, 기운이 모이면 다가가 바로 옆에서 뗀다
+    const charge = Number(hero.components.hero?.charge ?? 0);
+    if (boss && charge > 0) {
+      const ready = charge >= CHARGE;
+      if (ready && dist(foe.pos, me) < SPIN) return [];
+      const go = ready && state === "walk" ? walk(s, def, me, foe.pos) : retreat(s, def, me, foe.pos);
+      return [...go, "attack"];
+    }
     if (boss && (state !== "walk" || hurtLeft > 0 || s.tick % 90 > 60)) {
-      // 보스 반대쪽으로 물러서되 벽에 몰리지 않게 방 안쪽으로 당긴다
-      const w = sceneDef(s, def).world, d = dist(foe.pos, me) || 1, m = 40;
-      const away = { x: Math.max(m, Math.min(w.width - m, me.x + ((me.x - foe.pos.x) / d) * 48)), y: Math.max(m, Math.min(w.height - m, me.y + ((me.y - foe.pos.y) / d) * 48)) };
-      if (dist(away, me) < 12) away.x = me.x < w.width / 2 ? w.width - m : m;
       if (v[V.stars] > 0 && s.tick % 6 === 3 && (Math.abs(foe.pos.x - me.x) < 8 || Math.abs(foe.pos.y - me.y) < 8)) return face(s, hero, foe.pos).length && s.tick % 2 ? ["throw"] : face(s, hero, foe.pos);
-      return dist(foe.pos, me) < 70 ? walk(s, def, me, away) : face(s, hero, foe.pos).filter((a) => a !== "attack");
+      return dist(foe.pos, me) < 70 ? retreat(s, def, me, foe.pos) : face(s, hero, foe.pos).filter((a) => a !== "attack");
     }
     if (dist(foe.pos, me) < STRIKE) return face(s, hero, foe.pos);
     // 일직선이면 수리검
@@ -96,8 +111,13 @@ export const ninja: Policy = (s, def) => {
     return exit ? walk(s, def, me, exit.pos) : [];
   }
   // 닫힌 상자 → 문 → 위쪽 출구
-  const chest = es.find((e) => C.chest in e.components && e.sprite === "chest");
-  if (chest) return use(s, def, hero, chest.pos, { x: chest.pos.x < 80 ? 1 : 0, y: chest.pos.x < 80 ? 0 : -1 });
+  const chest = es.find((e) => C.chest in e.components && e.components.chest.opened !== true);
+  if (chest) {
+    // 상자 옆 중 걸을 수 있는 쪽 (아래·위·왼쪽·오른쪽 순)
+    const sd = sceneDef(s, def);
+    const side = [{ x: 0, y: 1 }, { x: 0, y: -1 }, { x: -1, y: 0 }, { x: 1, y: 0 }].find((d) => !solidAt(sd, chest.pos.x + d.x * 16, chest.pos.y + d.y * 16)) ?? { x: 0, y: 1 };
+    return use(s, def, hero, chest.pos, side);
+  }
   const exits = es.filter((e) => C.exit in e.components).sort((a, b) => a.pos.y - b.pos.y);
   const exit = exits[0];
   return exit ? walk(s, def, me, exit.pos) : [];

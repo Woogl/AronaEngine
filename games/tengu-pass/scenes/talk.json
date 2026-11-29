@@ -13,7 +13,7 @@
         "endEvent": "ended",
         "lineEvent": "line",
         "choice": "ui_choice",
-        "choiceAt": {"x":800,"y":300},
+        "choiceAt": {"x":800,"y":150},
         "choiceGap": 60,
         "select": "select",
         "choiceEvent": "chose"
@@ -41,7 +41,9 @@
         "starsPrice": 5,
         "starsPack": 5,
         "gift": 8,
-        "buy": "buy"
+        "buy": "buy",
+        "shopSold": "shop_sold",
+        "heartPrice": 25
       }
     }
   ],

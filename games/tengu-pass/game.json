@@ -15,26 +15,30 @@
     "down": {"keys":["ArrowDown","s"],"label":"{@keyDown}"},
     "attack": {"keys":[" ","j","z"],"pad":["A"],"label":"{@keyAttack}"},
     "throw": {"keys":["k","x"],"pad":["B"],"label":"{@keyThrow}"},
+    "roll": {"keys":["Shift","l","c"],"pad":["X"],"label":"{@keyRoll}"},
     "menu": {"keys":["Escape","p"],"pad":["Start"],"label":"{@keyMenu}"},
     "tap": {"keys":[],"mouse":["left"]}
   },
-  "touch": {"move":"stick","buttons":["attack","throw","menu"]},
+  "touch": {"move":"stick","buttons":["attack","roll","throw","menu"]},
   "vars": {
     "lang": "ko",
     "volume": 80,
     "volumeMax": 100,
     "camZoom": 3,
-    "hp": 5,
-    "maxHp": 5,
+    "hp": 4,
+    "maxHp": 4,
     "coins": 0,
     "stars": 0,
     "key": 0,
     "bigKey": 0,
     "potions": 0,
+    "heartSold": false,
     "quest": "none",
     "talk": "",
     "forestKey": false,
     "shrineKey": false,
+    "forestHeart": false,
+    "shrineHeart": false,
     "forestGate": false,
     "shrineGate": false,
     "spawnX": 0,
@@ -65,10 +69,13 @@
       "keyRight": ["오른쪽","Right"],
       "keyUp": ["위","Up"],
       "keyDown": ["아래","Down"],
-      "keyAttack": ["베기 · 말 걸기","Slash · Talk"],
+      "keyAttack": ["베기 · 말 걸기 (꾹: 모아 베기)","Slash · Talk (hold: spin)"],
       "keyThrow": ["수리검","Shuriken"],
       "keyMenu": ["메뉴","Menu"],
-      "hint": ["Space 베기·말 걸기   X 수리검   Esc 메뉴","Space slash·talk   X shuriken   Esc menu"],
+      "hint": [
+        "Space 베기(꾹 눌렀다 떼면 회전 베기)   Shift 구르기   X 수리검   Esc 메뉴",
+        "Space slash (hold & release: spin)   Shift roll   X shuriken   Esc menu"
+      ],
       "village": ["바람골 마을","Windvale Village"],
       "forest": ["대숲","Bamboo Woods"],
       "shrine": ["옛 사당","Old Shrine"],
@@ -113,7 +120,10 @@
       "kid1": ["형, 항아리를 베면 엽전이 나와!","Hey, slash the pots and coins pop out!"],
       "kid2": ["물약이 있으면 쓰러져도 한 번 다시 일어날 수 있대.","With a potion you can get back up once when you fall."],
       "sign1": ["북쪽: 대숲 · 옛 사당 · 텐구 고개","North: Bamboo Woods · Old Shrine · Tengu Pass"],
-      "sign2": ["Space 로 베고, 사람 앞에서 누르면 말을 건다.","Space slashes, or talks when facing someone."],
+      "sign2": [
+        "Space 로 베고, 꾹 눌렀다 떼면 빙글 돌며 벤다. Shift 로 구르면 그동안은 맞지 않는다.",
+        "Space slashes; hold and release to spin. Shift rolls, and you can't be hit mid-roll."
+      ],
       "t1": ["흥, 꼬마 닌자 따위가 여기까지 왔느냐.","Hmph, a little ninja made it this far."],
       "t2": ["방울은 이제 내 것이다. 바람이 필요하면 나를 쓰러뜨려 보아라!","The bell is mine now. If you want the wind back, defeat me!"],
       "locked": ["잠겨 있다. 열쇠가 필요하다.","Locked. You need a key."],
@@ -122,7 +132,14 @@
       "won": ["방울을 되찾았다!","The bell is back!"],
       "wonSub": ["바람골에 다시 바람이 분다","The wind returns to Windvale"],
       "again": ["처음으로","Title"],
-      "bossName": ["텐구","Tengu"]
+      "bossName": ["텐구","Tengu"],
+      "keyRoll": ["구르기","Roll"],
+      "buyHeart": ["하트 그릇 · 25냥","Heart vessel · 25"],
+      "mSold": ["하트 그릇은 하나뿐이었소. 이제 없구려.","That heart vessel was my only one."],
+      "kid3": [
+        "숲 구석이랑 사당 빈 방에 큰 상자가 있대. 하트 그릇이 들었다나?",
+        "They say big chests hide in a corner of the woods and an empty shrine room. Heart vessels, maybe?"
+      ]
     }
   },
   "save": {"vars":["lang","volume"]},
@@ -131,7 +148,7 @@
   "startScene": "title",
   "components": {
     "player": {},
-    "hero": {"pose":"idle_d","dir":0,"atk":0,"kt":0,"kx":0,"ky":0},
+    "hero": {"pose":"idle_d","dir":0,"atk":0,"kt":0,"kx":0,"ky":0,"roll":0,"rx":0,"ry":0,"cool":0,"charge":0},
     "foe": {"hp":2,"dmg":1,"speed":30,"sight":96,"t":0,"inv":0,"kt":0,"kx":0,"ky":0,"wx":0,"wy":0,"drop":30},
     "body": {"pose":"d"},
     "walker": {},
@@ -147,8 +164,8 @@
     "shot": {},
     "pot": {},
     "pickup": {"kind":"coin"},
-    "chest": {"flag":"","gives":""},
-    "gate": {"need":"","flag":""},
+    "chest": {"id":"","opened":false},
+    "gate": {"id":""},
     "exit": {"to":"","x":0,"y":0},
     "npc": {"who":""},
     "face": {}
@@ -169,27 +186,77 @@
       "use": "hero",
       "with": {
         "attackTicks": 12,
+        "attackSlow": 0.25,
         "slash": "slash",
         "reach": 12,
+        "sideDrop": 4,
+        "chargeTicks": 36,
+        "spin": "spin",
+        "rollTicks": 14,
+        "rollSpeed": 170,
+        "rollCool": 20,
         "star": "star",
         "starSpeed": 220,
+        "starLift": 4,
         "npc": "npc",
         "talk": "talk",
         "talkReach": 18,
+        "pickReach": 14,
         "swing": "swing",
+        "charged": "charged",
+        "whirl": "whirl",
+        "roll": "roll",
         "toss": "toss",
-        "open": "opened"
+        "pry": "pry",
+        "rattle": "rattle"
       }
     },
-    {"use":"foes","with":{"player":"player"}},
+    {
+      "use": "chests",
+      "with": {
+        "pry": "pry",
+        "chests": {
+          "forestKey": {"opened":"forestKey","gives":"key"},
+          "shrineKey": {"opened":"shrineKey","gives":"bigKey"},
+          "forestHeart": {"opened":"forestHeart","gives":"maxHp","fill":true},
+          "shrineHeart": {"opened":"shrineHeart","gives":"maxHp","fill":true}
+        },
+        "opened": "opened",
+        "grow": "grow"
+      }
+    },
+    {
+      "use": "foes",
+      "with": {
+        "player": "player",
+        "hopEvery": 70,
+        "hopTicks": 22,
+        "wanderEvery": 90,
+        "archerWanderEvery": 120,
+        "keep": [60,100],
+        "sway": 30,
+        "swayStep": 12
+      }
+    },
     {
       "use": "tengu",
       "with": {
         "player": "player",
         "feather": "feather",
+        "featherLift": 10,
         "ghost": "ghost",
+        "ghostDrop": 20,
         "phase2": 16,
         "phase3": 8,
+        "walkSpeed": [42,54,66],
+        "walkTicks": [115,90,65],
+        "aimTicks": 30,
+        "rushTicks": 30,
+        "dashTicks": 75,
+        "dashSpeed": [180,200,220],
+        "fan": {"at":[15,45],"count":3,"spread":50,"speed":90,"ticks":70},
+        "storm": {"at":[15,45],"count":10,"turn":[0,18],"speed":[75,90],"ghostAt":50,"ticks":80},
+        "deadTicks": 120,
         "talk": "talk",
         "won": "victory"
       }
@@ -239,11 +306,27 @@
         "hit": "hit",
         "over": "fallen",
         "drink": "drink",
-        "bossHeartEvery": 6
+        "bossHeartEvery": 6,
+        "heartShare": 4,
+        "potCoin": 60,
+        "potHeart": 15
       }
     },
     {"use":"collect","with":{"pickup":"pickup","got":"got"}},
-    {"use":"doors","with":{"leave":"leave","bump":"bump","unlock":"unlock"}},
+    {
+      "use": "doors",
+      "with": {
+        "leave": "leave",
+        "bump": "bump",
+        "rattle": "rattle",
+        "gates": {
+          "forestGate": {"need":"key","opened":"forestGate"},
+          "shrineGate": {"need":"bigKey","opened":"shrineGate"}
+        },
+        "talk": "talk",
+        "unlock": "unlock"
+      }
+    },
     {"use":"tween","with":{"tag":"star","field":"look.angle","from":0,"to":360,"seconds":0.3,"repeat":"loop"}},
     {"use":"countdown","with":{"field":["blink.ticks"]}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
@@ -265,7 +348,11 @@
           "idle_r": "hero_r0",
           "walk_r": "hero_r",
           "atk_r": "hero_atk_r",
-          "dead": "hero_dead"
+          "dead": "hero_dead",
+          "roll_d": "hero_roll_d",
+          "roll_u": "hero_roll_u",
+          "roll_l": "hero_roll_l",
+          "roll_r": "hero_roll_r"
         }
       }
     },
@@ -320,10 +407,21 @@
       "size": 2,
       "colors": ["#fff6a0","#ffd36b","#ffffff"],
       "blend": "add"
-    }
+    },
+    "dust": {"count":6,"speed":[10,30],"lifespan":0.35,"size":2,"colors":["#d8c8a8","#b8a888"]}
   },
-  "fx": {"hit":"spark","kill":"leaf","smash":"shard","got":"glint","opened":"glint","unlock":"glint"},
-  "shake": {"hurt":3,"kill":1,"stagger":2},
+  "fx": {
+    "hit": "spark",
+    "kill": "leaf",
+    "smash": "shard",
+    "got": "glint",
+    "opened": "glint",
+    "unlock": "glint",
+    "grow": "glint",
+    "charged": "glint",
+    "roll": "dust"
+  },
+  "shake": {"hurt":3,"kill":1,"stagger":2,"whirl":1},
   "hud": [
     {"icon":"hud_heart_empty","repeat":"maxHp","x":14,"y":46,"size":32},
     {"icon":"hud_heart","repeat":"hp","x":14,"y":46,"size":32},
@@ -716,6 +814,16 @@
     "potion": {"image":"potion"},
     "chest": {"image":"chest","frame":[0,0,16,16]},
     "chest_open": {"image":"chest","frame":[16,0,16,16]},
+    "bigchest": {"image":"bigchest","frame":[0,0,16,14]},
+    "bigchest_open": {"image":"bigchest","frame":[16,0,16,14]},
+    "hero_roll_d": {"image":"hero_roll","frame":[0,0,16,16]},
+    "hero_roll_u": {"image":"hero_roll","frame":[16,0,16,16]},
+    "hero_roll_l": {"image":"hero_roll","frame":[32,0,16,16]},
+    "hero_roll_r": {"image":"hero_roll","frame":[48,0,16,16]},
+    "spin0": {"image":"spin","frame":[0,0,32,32]},
+    "spin1": {"image":"spin","frame":[32,0,32,32]},
+    "spin2": {"image":"spin","frame":[64,0,32,32]},
+    "spin3": {"image":"spin","frame":[96,0,32,32]},
     "pot": {"image":"pot"},
     "gate": {"image":"gate","frame":[0,0,16,16]},
     "sign": {"image":"signpost"},
@@ -819,7 +927,8 @@
       "frames": ["flame0","flame1","flame2","flame3","flame4","flame5","flame6","flame7","flame8","flame9"],
       "frameMs": 60
     },
-    "coin": {"frames":["coin0","coin1","coin2","coin3"],"frameMs":120}
+    "coin": {"frames":["coin0","coin1","coin2","coin3"],"frameMs":120},
+    "spin": {"frames":["spin0","spin1","spin2","spin3"],"frameMs":50,"loop":false}
   },
   "sounds": {
     "swing": {"wave":"sawtooth","freq":900,"freqEnd":300,"duration":0.08,"volume":0.08},
@@ -851,7 +960,11 @@
     "twang": "twang",
     "drink": "drink",
     "scene": "door",
-    "buy": "coin"
+    "buy": "coin",
+    "grow": "drink",
+    "charged": "blip",
+    "whirl": "swing",
+    "roll": "toss"
   },
   "music": {
     "title": {
