@@ -7,12 +7,22 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
-## 1.13.0
+## 1.14.0
 아이소메트릭 2D. 게임 로직은 위에서 본 바닥 좌표 그대로다.
 - game.json `camera.iso` (`cell`·`tileW`·`tileH`): 바닥 cell×cell 칸을 tileW×tileH 마름모로 그린다. 같은 z 안의 순서는 `drawOrder: "y"` 로(필수) 투영한 발 자리, 포인터(`ctx.pointer`)는 바닥 좌표로 되돌려 들어온다. tilemap 과는 아직 함께 못 쓴다.
 - game.json `sprites.<이름>.anchor`: 아이소 씬에서 엔티티 pos 자리에 놓을 그림 안의 점 (기본 아래 가운데).
 - `isoProject` (`engine/sim/math.ts`): 바닥 좌표 → 아이소 평면 좌표.
 - 샘플: 도시 건설 `riverhold`(리버홀드, Isometric Medieval Pack CC0).
+
+## 1.13.0
+2D 어둠과 빛.
+- game.json·씬 `dark` (색): 월드 층에 곱하는 어둠. HUD 는 그대로.
+- 빌트인 컴포넌트 `glow` (`r`·`color`): 어두운 씬에서 엔티티 둘레를 밝히는 빛. `unlit`: 어둠 위에 그리는 엔티티 (키트 프리팹 `ui_*` 은 모두 가진다). 그리기 명령 `shade` (어둠 색 + 빛 목록)를 렌더러가 빛 지도로 그려 화면에 곱한다.
+
+슬라이더: 숫자 변수를 바꾸는 UI.
+- 빌트인 컴포넌트 `slider` (`var`·`min`·`max`·`step`·`fill`·`pad`·`held`, `button` 과 함께): `focus` 가 포커스된 슬라이더에서 left/right·누르기·끌기로 숫자 변수를 바꾸고, 값만큼 채워 그린다. 값이 바뀌면 `button.emit` 이벤트.
+- game.json `ui.slider` (`fill`·`pad`): 슬라이더 채움 색과 여백.
+- 키트 프리팹 `ui_slider`, 위젯 `{ "slider": { "var", "text", "min", "max", "step", "emit", "w" }, "x", "y" }`.
 
 ## 1.12.0
 엔티티끼리 막는 충돌. 적지 않은 게임은 그대로 돈다.

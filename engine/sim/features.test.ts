@@ -692,7 +692,7 @@ test("아이소 카메라: 투영한 월드 마름모를 감싼 상자 밖으로
   assert.deepEqual(s.camera, { x: -100, y: 0, zoom: 1 });
 });
 
-test("아이소 검증: drawOrder y 가 필요하고 orbit·tilemap 과 함께 못 쓰며 칸 크기는 양수", () => {
+test("아이소 검증: drawOrder y 가 필요하고 orbit·tilemap·dark 와 함께 못 쓰며 칸 크기는 양수", () => {
   const d = isoDef({ x: 100, y: 100 });
   delete d.drawOrder;
   d.camera = { follow: "cam", iso: { cell: 0, tileW: 40, tileH: 20 } };
@@ -708,6 +708,9 @@ test("아이소 검증: drawOrder y 가 필요하고 orbit·tilemap 과 함께 �
   const anchor = isoDef({ x: 100, y: 100 });
   anchor.sprites = { ...anchor.sprites, odd: { size: { x: 2, y: 2 }, shapes: [], anchor: [5] } };
   assert.match(validateDef(anchor, systems).join("\n"), /odd\.anchor/);
+  const dark = isoDef({ x: 100, y: 100 });
+  dark.dark = "#222";
+  assert.match(validateDef(dark, systems).join("\n"), /dark/);
 });
 
 test("아이소 outside(bounds view): 화면 안팎은 투영한 자리로 잰다", () => {

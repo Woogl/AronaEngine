@@ -287,7 +287,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     touchPad?.update(state);
     if (!renderer) return;
     try {
-      shown = buildFrame(def, state, { shake: fx.shakeOffset(), world: fx.cmds().concat(inspector.worldCmds()), measure: renderer.measure });
+      shown = buildFrame(def, state, { shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure });
       renderer.draw(fx.withTransition(shown));
     } catch (e) {
       console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게
