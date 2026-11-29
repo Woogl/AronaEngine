@@ -372,6 +372,7 @@ test("해골 더미는 그냥 베면 안 부서지고 방법을 알려 주며, �
   s.wait(2).hold(["right"], 1).hold(["down", "attack"], 1).hold("down", 12);
   assert.ok(all(s.state, C.bones).length === 1, "그냥 베면 그대로");
   assert.match(String(s.state.vars.banner), /찍어 부순다/, "찍어 부수라고 알려 준다");
+  assert.ok(s.events.some((e) => e.type === "crack"), "베기가 해골 더미에 닿았다");
   s.wait(20);
   place(s.state, hero(s.state)!.id, pile.pos.x, feet(8) - 100);
   s.wait(1).hold(["down", "attack"], 1);

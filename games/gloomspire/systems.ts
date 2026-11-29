@@ -2,7 +2,7 @@
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { angleOf, cosSin } from "../../engine/sim/math.ts";
 import { arr, dict, emits, num, obj, opt, ref, str, system } from "../../engine/sim/params.ts";
-import { hazardAt, solidAt } from "../../engine/sim/tilemap.ts";
+import { groundAt, hazardAt, solidAt } from "../../engine/sim/tilemap.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, F, V, vars } from "./components.gen.ts";
 
@@ -463,7 +463,10 @@ const forestFoes = system(
           ctx.setFsm(id, "jump");
           return;
         }
-        c.vx[r] = face(c.facing[r]) * p.runSpeed;
+        // 낭떠러지·물가 앞에서는 멈춰 기다린다 (제 자리를 떠나 굴·웅덩이로 떨어지지 않게)
+        const ahead = c.x[r] + face(c.facing[r]) * (c.w[r] / 2 + 4), foot = c.y[r] + c.h[r] / 2 + 4;
+        const safe = groundAt(ctx.def, ahead, foot) && !hazardAt(ctx.def, ahead, foot - 8);
+        c.vx[r] = safe ? face(c.facing[r]) * p.runSpeed : 0;
         if (st !== "run") ctx.setFsm(id, "run");
       } else if (st === "jump" || st === "fall") {
         if (st === "jump" && c.vy[r] > 0) ctx.setFsm(id, "fall");
@@ -478,6 +481,7 @@ const forestFoes = system(
     });
     each(C.bird, (c, r, id, st, tk, homeX, homeY) => {
       if (st === "perch") {
+        if (Math.abs(homeX - c.x[r]) + Math.abs(homeY - c.y[r]) > 24) return ctx.setFsm(id, "rise"); // 맞고 밀려났으면 돌아간다
         const [, s] = cosSin((tk * 4) % 360);
         [c.vx[r], c.vy[r]] = [0, s * 12];
         if (h && h.y > c.y[r] && near(c.x[r], c.y[r], p.birdSight, 220)) {
@@ -524,7 +528,7 @@ const forestFoes = system(
 
 /**
  * 베인 적의 넉백·경직: foe.stun 틱 동안 AI 가 정한 속도를 덮어써 foe.kdir 쪽으로 밀려나며 (knockSpeed 에서 줄어듦) 멈칫한다.
- * 무거운 적(foe.heavy: 오우거·악마·악몽마)은 bossKnockSpeed 로 조금만. 적 AI(patrol·foes·ogreAI·demonAI·shoot) 뒤, 이동 앞에 둔다
+ * 무거운 적(foe.heavy: 오우거·악마·악몽마)은 bossKnockSpeed 로 조금만. 적 AI(patrol·foes·forestFoes·ogreAI·demonAI·shoot) 뒤, 이동 앞에 둔다
  */
 const foeKnock = system(
   { knockSpeed: num(), bossKnockSpeed: num() },
