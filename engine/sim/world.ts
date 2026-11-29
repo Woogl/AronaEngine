@@ -165,6 +165,7 @@ function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowIni
       facing: o.facing ?? p.facing ?? null,
       onGround: null,
       animStart: null,
+      animSprite: null, // 이 틱이 끝날 때 sprite 로 맞추며 애니메이션 시계를 태어난 틱부터 센다
     },
     components: Object.fromEntries(Object.entries(p.components ?? {}).map(([k, v]) => [k, makeComponent(def, k, v)])),
   };
@@ -356,8 +357,6 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     spawn: (prefab, o) =>
       spawnTree(def, prefabRow(def, prefab, withAt(o)), (r) => {
         const id = state.nextId++;
-        // 애니메이션 그림은 태어난 틱부터 재생한다 (씬 첫 틱부터 세면 한 번만 도는 베기·연기가 마지막 칸으로 나온다)
-        if (r.core.sprite !== null && def.animations?.[r.core.sprite]) r.core.animStart = state.sceneTick;
         pending.set(id, r);
         return id;
       }),
@@ -429,8 +428,17 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     for (const t of store.tables) for (const k in t.cols) if (t.cols[k].length !== t.ids.length) throw new Error(`시스템 ${ref.use} 가 테이블 ${t.key} 의 열 ${k} 길이를 직접 바꿨다 (생성·삭제는 ctx.spawn·destroy 로)`);
     if (state.status !== "playing" || next) break;
   }
-  // 상태 머신·트윈 시계: 이번 틱을 지냈다 (바꾼 틱이 끝나면 1)
+  // 애니메이션 시계: 이번 틱에 그림이 바뀐 엔티티(새로 태어난 것 포함)는 이 틱부터 처음부터 재생한다. 틱 끝의 그림만 보므로 한 틱 안에서 두 시스템이 차례로 덮어써도 (animate 뒤의 자세 시스템) 매 틱 다시 시작하지 않는다
+  const anims = def.animations ?? {};
   for (const t of store.tables) {
+    const c = core(t);
+    for (let r = 0; r < t.ids.length; r++) {
+      const sp = c.sprite[r];
+      if (sp === c.animSprite[r]) continue;
+      c.animSprite[r] = sp;
+      if (sp !== null && Object.hasOwn(anims, sp)) c.animStart[r] = state.sceneTick;
+    }
+    // 상태 머신·트윈 시계: 이번 틱을 지냈다 (바꾼 틱이 끝나면 1)
     for (const field of ["fsm.ticks", "tween.ticks"]) {
       const ticks = numCol(t, field);
       if (ticks) for (let r = 0; r < ticks.length; r++) ticks[r] += 1;

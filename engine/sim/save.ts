@@ -119,10 +119,10 @@ function fitStore(def: GameDef, raw: unknown, ids: Set<number>): EcsStore | unde
       const p = resolvePrefab(def, prefab);
       if (!p) continue; // 없어진 프리팹의 엔티티는 뺀다
       const [x, y, vx, vy, w, h, shape, color] = ["x", "y", "vx", "vy", "w", "h", "shape", "color"].map((k) => cell(k, r));
-      const [sprite, facing, onGround, animStart] = ["sprite", "facing", "onGround", "animStart"].map((k) => cell(k, r) ?? null);
+      const [sprite, facing, onGround, animStart, animSprite] = ["sprite", "facing", "onGround", "animStart", "animSprite"].map((k) => cell(k, r) ?? null);
       if (!isNum(x) || !isNum(y) || !isNum(vx) || !isNum(vy) || !isNum(w) || !isNum(h) || w < 0 || h < 0) return undefined;
       if ((shape !== "rect" && shape !== "circle") || typeof color !== "string") return undefined;
-      if ((sprite !== null && typeof sprite !== "string") || (facing !== null && !isNum(facing)) || (onGround !== null && typeof onGround !== "boolean") || (animStart !== null && !isNum(animStart))) return undefined;
+      if ((sprite !== null && typeof sprite !== "string") || (facing !== null && !isNum(facing)) || (onGround !== null && typeof onGround !== "boolean") || (animStart !== null && !isNum(animStart)) || (animSprite !== null && typeof animSprite !== "string")) return undefined;
       const drawn = sprite === null || Object.hasOwn(def.sprites ?? {}, sprite) || Object.hasOwn(def.animations ?? {}, sprite);
       const components: Record<string, Component> = {};
       for (const c of comps) {
@@ -135,7 +135,8 @@ function fitStore(def: GameDef, raw: unknown, ids: Set<number>): EcsStore | unde
         components[c] = vals;
       }
       // 없어진 그림은 프리팹의 그림으로
-      const init: RowInit = { prefab, core: { x, y, vx, vy, w, h, shape, color, sprite: drawn ? sprite : (p.sprite ?? null), facing, onGround, animStart }, components };
+      const pic = drawn ? sprite : (p.sprite ?? null);
+      const init: RowInit = { prefab, core: { x, y, vx, vy, w, h, shape, color, sprite: pic, facing, onGround, animStart, animSprite: drawn ? animSprite : pic }, components };
       insertRow(tableFor(store, def, comps), def, id, init); // 컴포넌트가 떼여 두 테이블이 합쳐져도 번호 순
       ids.add(id);
     }

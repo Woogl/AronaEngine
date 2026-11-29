@@ -312,6 +312,31 @@ test("ctx.spawn: 애니메이션 그림은 태어난 틱부터 재생한다 (한
   assert.equal(currentSprite(d, "burst", b.animStart ?? null, 6), d.sprites.f1);
 });
 
+test("애니메이션 시계: 그림을 바꾼 시스템이 무엇이든 바뀐 틱부터, 한 틱에 두 시스템이 덮어써도 매 틱 다시 시작하지 않는다", () => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.sprites = { ...d.sprites, f0: { pixels: ["a"], palette: { a: "#f00" } }, f1: { pixels: ["a"], palette: { a: "#0f0" } } };
+  d.animations = { ...d.animations, base: { frames: ["f0", "f1"], frameMs: 100 }, aim: { frames: ["f0", "f1"], frameMs: 100 } };
+  d.prefabs.man = { components: {}, sprite: "base" };
+  d.initial = [{ prefab: "man", pos: { x: 1, y: 1 } }];
+  // animate 처럼 매 틱 기본 그림을 쓰고, 뒤의 자세 시스템이 sceneTick 3 부터 다른 그림으로 덮는다 (Iron Rumble 의 pose)
+  const paint = (pic: (tick: number) => string | undefined) =>
+    system({}, "테스트", (ctx) => {
+      const name = pic(ctx.game.sceneTick);
+      if (name) for (const t of ctx.tables()) for (let r = 0; r < t.ids.length; r++) core(t).sprite[r] = name;
+    });
+  const sys = { ...systems, basePic: paint(() => "base"), posePic: paint((k) => (k >= 3 ? "aim" : undefined)) };
+  d.systems = [{ use: "basePic" }, { use: "posePic" }];
+  let s = createState(d, 1);
+  const starts: (number | undefined)[] = [];
+  for (let i = 0; i < 7; i++) {
+    s = step(d, sys, s, []);
+    starts.push(entities(s)[0].animStart);
+  }
+  assert.deepEqual(starts, [0, 0, 0, 3, 3, 3, 3], "base 는 첫 틱부터, aim 은 바뀐 틱(3)부터 이어 돈다");
+});
+
 test("outside bounds: view 면 카메라 화면(state.camera) 밖에서 지운다", () => {
   const d = base();
   delete d.scenes;
