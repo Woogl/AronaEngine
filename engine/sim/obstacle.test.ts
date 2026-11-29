@@ -410,3 +410,18 @@ test("밀기: 나란한 상자 둘 중 하나가 막히면 다른 하나도 혼�
     assert.equal(right(one(s, "hero")), 6 * TS - 32);
   }
 });
+
+test("월드 좌우 끝: 타일이 없어도 끝으로 밀며 떨어지는 몸이 막는 엔티티 위에 선다 (통과하지 않는다)", () => {
+  const def: GameDef = {
+    ...world(OPEN),
+    tilemap: undefined,
+    world: { width: 320, height: 320, background: "#000" },
+    initial: [{ prefab: "wall", pos: { x: 290, y: 200 } }, { prefab: "hero", pos: { x: 310, y: 100 } }],
+    systems: [{ use: "gravity", with: { tag: "hero", g: 900 } }, collide({ tag: "hero", obstacles: "wall" })],
+  };
+  const seen = run(def, { hero: { vx: 600 } }, 120);
+  for (const st of seen) assert.ok(apart(one(st, "hero"), one(st, "wall")), "겹친 틱이 없다");
+  const h = one(seen[seen.length - 1], "hero");
+  assert.equal(bottom(h), 184);
+  assert.equal(h.onGround, true);
+});

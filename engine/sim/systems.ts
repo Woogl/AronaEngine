@@ -175,7 +175,7 @@ export const builtinSystems: SystemRegistry = {
 
   moveAndCollide: system(
     { tag: tags(), platforms: opt(tags()), obstacles: opt(tags()), pushables: opt(tags()), pushAxes: opt(oneOf(["xy", "x"] as const), "xy"), landEvent: opt(emits()), landSpeed: opt(num(), 200) },
-    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (위에서 내려오거나 낮은 쪽에서 올라올 때만 받치고 아래·옆에서는 통과). platforms 엔티티와 platform 타일은 위에서만 밟히는 발판 (아래·옆에서는 통과): 올라탄 엔티티는 발판이 움직인 만큼(vel*dt) 같이 간다 (발판 위로 올렸을 때 solid 와 겹치면 올리지 않는다). obstacles 엔티티는 solid 타일처럼 사방에서 막는다 (w·h 사각형. 위에 서면 onGround, 움직이면 실려 가고, 겹쳐 있으면 밀려난다. tag 와 같은 컴포넌트면 서로 막는다). pushables 는 tag 가 밀 수 있는 obstacles (상자): solid·slope 타일(경사는 오르지 못한다)·월드 좌우 끝·다른 obstacles 에 닿으면 멈추고 미는 쪽도 막힌다. pushAxes x 면 옆으로만 민다 (중력이 있는 게임: 위에 서거나 머리로 받으면 밀리지 않고 막는다). obstacles 는 이 줄보다 먼저 움직여 두지 않아도 된다 (늦게 움직인 것은 다음 틱에 밀어낸다). landSpeed px/s 보다 빠르게 착지하면 landEvent",
+    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (위에서 내려오거나 낮은 쪽에서 올라올 때만 받치고 아래·옆에서는 통과). platforms 엔티티와 platform 타일은 위에서만 밟히는 발판 (아래·옆에서는 통과): 올라탄 엔티티는 발판이 움직인 만큼(vel*dt) 같이 간다 (발판 위로 올렸을 때 solid 와 겹치면 올리지 않는다). obstacles 엔티티는 solid 타일처럼 사방에서 막는다 (w·h 사각형. 위에 서면 onGround, 움직이면 실려 가고, 겹쳐 있으면 밀려난다. tag 와 같은 컴포넌트면 서로 막는다). pushables 는 tag 가 밀 수 있는 obstacles (상자): solid·slope 타일(경사는 오르지 못한다)·월드 좌우 끝·다른 obstacles 에 닿으면 멈추고 미는 쪽도 막힌다 (obstacles 에 없는 tag 엔티티에는 멈추지 않으니 서로 막으려면 tag 도 obstacles 에 적는다). pushAxes x 면 옆으로만 민다 (중력이 있는 게임: 위에 서거나 머리로 받으면 밀리지 않고 막는다). obstacles 는 이 줄보다 먼저 움직여 두지 않아도 된다 (늦게 움직인 것은 다음 틱에 밀어낸다). landSpeed px/s 보다 빠르게 떨어지다 착지하면 landEvent (닿은 타일·낙사는 touchHazard·outside). 같은 엔티티를 move 로도 움직이면 검증기가 거부한다",
     (ctx, p) => {
       const def = ctx.def;
       const dt = ctx.dt;
@@ -253,6 +253,8 @@ export const builtinSystems: SystemRegistry = {
                 vel[axis] = 0;
                 carry[axis] = 0;
               }
+              // 막는 엔티티를 보기 전에 월드 좌우 끝부터: 밖으로 나간 자리에서 판정하면 틱 끝의 되돌리기가 몸을 막는 엔티티 안으로 넣는다
+              if (obs && axis === "x") pos.x = Math.min(def.world.width - half.x, Math.max(half.x, pos.x));
               const hit = obs?.block(axis, id, pos, half, from);
               if (hit) {
                 if (axis === "y" && hit > 0) ground = true;
@@ -358,7 +360,7 @@ export const builtinSystems: SystemRegistry = {
 
   faceVelocity: system(
     { tag: tags() },
-    "tag 엔티티를 날아가는 쪽으로 돌려 그린다: look.angle 을 속도 방향(정수 도, 시계 방향, 0 = 오른쪽)으로 (look 이 없으면 붙인다), facing 은 1. 멈춰 있으면 그대로. 그림은 오른쪽을 보게 그린다. facing 을 덮어쓰니 탄처럼 날아가기만 하는 것에 쓴다 (motionState 와 함께 쓰지 않는다)",
+    "tag 엔티티를 날아가는 쪽으로 돌려 그린다: look.angle 을 속도 방향(정수 도, 시계 방향, 0 = 오른쪽)으로 (look 이 없으면 붙인다), facing 은 1. 멈춰 있으면 그대로. 그림은 오른쪽을 보게 그린다. facing 을 덮어쓰니 날아가기만 하는 것(탄)에 쓴다 (걷는 몸·motionState 와 함께 쓰지 않는다)",
     (ctx, p) => {
       for (const t of ctx.tables(p.tag)) {
         const c = core(t);
