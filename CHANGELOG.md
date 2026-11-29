@@ -7,6 +7,8 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
+PR 은 이 파일과 버전을 고치지 않고 `changes/<이름>.md` 조각을 더한다. main 에 머지되면 `npm run release` 가 조각을 모아 여기 항목을 넣는다 ([merge.md](docs/rules/merge.md)).
+
 ## 1.11.0
 - game.json `drawOrder: "y"`: 같은 프리팹 z 안에서 발 자리(pos.y + h/2)가 위쪽인 엔티티부터 그린다 (아래쪽이 앞을 가린다).
 
