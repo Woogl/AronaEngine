@@ -81,7 +81,7 @@ type BattleWith = {
   strong: number;
   weak: number;
   slots: { sp: string; lv: string; hp: string; max: string }[];
-  picks: string[];
+  grid: string[];
   keepers: Record<string, { team: { sp: string }[] }>;
 };
 const battleWith = (def: GameDef) => def.systems?.find((x) => typeof x === "object" && "use" in x && x.use === "battle")?.with as unknown as BattleWith;
@@ -92,17 +92,24 @@ function buttonAt(s: State, emit: string): string | undefined {
   return b ? `@${Math.round(b.pos.x)},${Math.round(b.pos.y)}` : undefined;
 }
 
-/** 전투: 상성 좋은 센 기술, 위태로우면 약, 약해진 야생 요괴에는 부적 */
+/** 전투 명령: 맨 위 메뉴의 칸 차례 (싸우기·가방·동료·도망) */
+const TOP = { fight: 0, bag: 1, party: 2 } as const;
+const BAG = { charm: 0, salve: 1 } as const;
+
+/** 전투: 상성 좋은 센 기술, 위태로우면 약, 약해진 야생 요괴에는 부적. 명령 상자 메뉴를 따라 누른다 */
 function fight(s: State, def: GameDef): string[] {
   const v = vars(s), w = battleWith(def);
   if (v[V.phase] !== "menu" || s.sceneTick < 24 || s.tick % 2) return [];
   const slot = w.slots[v[V.active]], g = s.vars;
   const sp = String(g[slot.sp]), lv = Number(g[slot.lv]);
-  const tap = (emit: string) => {
-    const at = buttonAt(s, emit);
+  /** menu 메뉴의 i 칸을 누른다: 다른 하위 메뉴에 있으면 뒤로, 맨 위면 그 메뉴로 들어간다 */
+  const tap = (menu: keyof typeof TOP, i: number) => {
+    const now = v[V.battleMenu];
+    if (now !== "top" && now !== menu) return ["roll"];
+    const at = buttonAt(s, w.grid[now === "top" ? TOP[menu] : i]);
     return at ? ["tap", at] : [];
   };
-  if (Number(g[slot.hp]) < Number(g[slot.max]) * LOW && v[V.salves] > 0) return tap("salve");
+  if (Number(g[slot.hp]) < Number(g[slot.max]) * LOW && v[V.salves] > 0) return tap("bag", BAG.salve);
   const free = w.slots.some((x) => !g[x.sp]);
   const foe = w.species[v[V.foeSp]];
   const elOf = (x: string) => w.species[x]?.element ?? "";
@@ -111,11 +118,13 @@ function fight(s: State, def: GameDef): string[] {
   const have = w.slots.map((x) => elOf(String(g[x.sp])));
   const useful = team.some((e) => w.elements[foe?.element ?? ""]?.beats === e) && !have.includes(foe?.element ?? "");
   const want = !v[V.foeKeeper] && free && useful && v[V.charms] > 0 && (foe?.bind ?? 0) > 0;
-  if (want && v[V.foeHp] < v[V.foeMax] * WEAK) return tap("charm");
+  if (want && v[V.foeHp] < v[V.foeMax] * WEAK) return tap("bag", BAG.charm);
   // 상성이 나쁘면(상대 기운이 내 기운을 이기면) 그렇지 않고 레벨이 비슷한 동료가 나올 때까지 바꾼다
   const bad = (x: string) => w.elements[elOf(v[V.foeSp])]?.beats === elOf(x);
-  const ok = w.slots.some((x) => g[x.sp] && Number(g[x.hp]) > 0 && !bad(String(g[x.sp])) && Number(g[x.lv]) >= v[V.foeLv] - SWAP_GAP);
-  if (bad(sp) && ok) return tap("swap");
+  // 동료 메뉴에 나오는 뒤 동료 (systems.ts battle 의 bench 와 같은 차례: 앞장선 칸을 뺀 기운이 남은 칸, 마지막 칸은 뒤로)
+  const bench = w.slots.filter((x, i) => i !== v[V.active] && g[x.sp] && Number(g[x.hp]) > 0).slice(0, w.grid.length - 1);
+  const ok = bench.findIndex((x) => !bad(String(g[x.sp])) && Number(g[x.lv]) >= v[V.foeLv] - SWAP_GAP);
+  if (bad(sp) && ok >= 0) return tap("party", ok);
   const mine = [...w.common, ...(w.elements[w.species[sp]?.element ?? ""]?.learn ?? [])].filter((m) => m.lv <= lv).sort((a, b) => a.lv - b.lv).slice(-w.most).map((m) => m.move).sort((a, b) => (w.moves[a]?.heal > 0 ? 1 : 0) - (w.moves[b]?.heal > 0 ? 1 : 0)); // systems.ts movesOf 와 같은 차례 (되찾는 기술은 뒤로)
   const dEl = foe?.element ?? "";
   const score = (m: string) => {
@@ -127,7 +136,7 @@ function fight(s: State, def: GameDef): string[] {
   };
   let best = 0;
   mine.forEach((m, i) => void (score(m) > score(mine[best]) && (best = i)));
-  return tap(w.picks[best]);
+  return tap("fight", best);
 }
 
 /** 지금 할 일 (사당지기 이름 또는 다음 장소): 인장을 차례로 */
