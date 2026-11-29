@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"body":{"kind":"fixed","friction":0.5,"angle":-18},"look":{"angle":-18}},
+  "components": {"body":{"kind":"fixed","angle":20,"friction":0},"look":{"angle":20,"tint":"#9fe8ff","mix":0.6}},
   "collider": {"w":220,"h":70},
   "sprite": "metal_plank_0",
   "z": 1

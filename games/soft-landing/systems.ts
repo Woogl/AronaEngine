@@ -30,8 +30,8 @@ function smash(ctx: Ctx, t: SystemTable, r: number, count: number, scatter: numb
 }
 
 const poke = system(
-  { radius: num(), power: num(), debris: num(), scatter: num(), popEvent: emits(), boomEvent: emits(), shatterEvent: emits() },
-  "tap 으로 누른 자리(또는 select 로 조준 고리 cursor 자리)의 조각: 나무(soft)는 사라지고(popEvent), 폭약(tnt)은 터져(boomEvent) radius 안의 몸을 가까울수록 세게(가장 가까이서 power px/s) 밀어내고 유리(brittle)를 깬다(shatterEvent). 누를 때마다 taps+1. 판이 끝났으면(phase) 누르지 못한다",
+  { radius: num(), power: num(), debris: num(), scatter: num(), reach: num(), knit: num(), strand: ref("prefab"), popEvent: emits(), boomEvent: emits(), shatterEvent: emits(), snipEvent: emits() },
+  "tap 으로 누른 자리(또는 select 로 조준 고리 cursor 자리)의 조각: 나무(soft)는 사라지고(popEvent), 줄 고리(link)는 reach px 안에서 눌러도 끊겨 그 줄(고리와 이음 pin 이 knit px 안으로 번갈아 이어진 것)이 통째로 strand 조각이 되어 떨어지고(snipEvent), 폭약(tnt)은 터져(boomEvent) radius 안의 몸을 가까울수록 세게(가장 가까이서 power px/s) 밀어내고 유리(brittle)를 깬다(shatterEvent). 누를 때마다 taps+1. 판이 끝났으면(phase) 누르지 못한다",
   (ctx, p) => {
     const v = vars(ctx.game);
     // 마우스·터치는 누른 자리, 키보드·패드(select)는 조준 고리(cursor) 자리. 마우스로 누르면 고리도 그 자리로 옮긴다
@@ -39,8 +39,31 @@ const poke = system(
     if (ring && ctx.pointer && ctx.pressed.has("tap")) (core(ring.t).x[ring.row] = ctx.pointer.x), (core(ring.t).y[ring.row] = ctx.pointer.y);
     const at = ctx.pressed.has("tap") ? ctx.pointer : ctx.pressed.has("select") && ring ? { x: core(ring.t).x[ring.row], y: core(ring.t).y[ring.row] } : undefined;
     if (v[V.phase] !== PLAYING || !at) return;
+    // 줄은 가늘어서 가까이만 눌러도 끊긴다 (가장 가까운 고리)
+    const near = (t: SystemTable, r: number) => (core(t).x[r] - at.x) * (core(t).x[r] - at.x) + (core(t).y[r] - at.y) * (core(t).y[r] - at.y);
     const hit = ctx.rows(C.block).filter(({ t, row }) => (t.components.includes(C.soft) || t.components.includes(C.tnt)) && inside(t, row, at.x, at.y)).at(-1);
-    if (!hit) return;
+    if (!hit) {
+      const link = ctx.rows(C.link).filter(({ t, row }) => near(t, row) <= p.reach * p.reach).sort((a, b) => near(a.t, a.row) - near(b.t, b.row))[0];
+      if (!link) return;
+      v[V.taps] += 1;
+      ctx.emit(p.snipEvent, link.t.ids[link.row]);
+      // 줄 하나가 통째로 풀린다: 끊은 고리에서 고리 → 이음(pin) → 고리로 knit px 안을 따라가며 그 줄의 고리를 모두 지운다 (이음은 고리가 사라지면 저절로 없어진다)
+      const nodes = [...ctx.rows(C.link), ...ctx.rows(C.pin)], rope = [link];
+      const same = (a: (typeof nodes)[number], b: (typeof nodes)[number]) => a.t === b.t && a.row === b.row;
+      for (let i = 0; i < rope.length; i++) {
+        const x = core(rope[i].t).x[rope[i].row], y = core(rope[i].t).y[rope[i].row];
+        for (const o of nodes) {
+          const dx = core(o.t).x[o.row] - x, dy = core(o.t).y[o.row] - y;
+          if (dx * dx + dy * dy <= p.knit * p.knit && !rope.some((n) => same(n, o))) rope.push(o);
+        }
+      }
+      for (const o of rope) {
+        if (!o.t.components.includes(C.link)) continue;
+        ctx.spawn(p.strand, { pos: { x: core(o.t).x[o.row], y: core(o.t).y[o.row] }, vel: { x: ctx.rng.range(-p.scatter, p.scatter), y: 0 } });
+        ctx.destroy(o.t.ids[o.row]);
+      }
+      return;
+    }
     const { t, row } = hit, c = core(t);
     v[V.taps] += 1;
     if (t.components.includes(C.soft)) {
@@ -74,8 +97,8 @@ const recall = system({}, "물리 한 걸음 전의 속도를 impact 에 적어 
 });
 
 const wear = system(
-  { on: ref("event"), chip: num(), shatter: num(), debris: num(), scatter: num(), thudEvent: emits(), shatterEvent: emits() },
-  "on 이벤트(두 몸이 닿기 시작)마다 부딪히기 직전 두 몸의 속도 차를 잰다: chip px/s 이상이면 thudEvent 와 함께 조각(block)이 한 단계 닳고 (흠집 → 금, 그림만), 유리(brittle)는 shatter 이상이면 깨진다(shatterEvent)",
+  { on: ref("event"), chip: num(), shatter: num(), debris: num(), scatter: num(), flashTicks: num(), thudEvent: emits(), shatterEvent: emits() },
+  "on 이벤트(두 몸이 닿기 시작)마다 부딪히기 직전 두 몸의 속도 차를 잰다: chip px/s 이상이면 thudEvent 와 함께 조각(block)이 flashTicks 동안 번쩍이며 한 단계 닳고 (흠집 → 금, 그림만), 유리(brittle)는 shatter 이상이면 깨진다(shatterEvent)",
   (ctx, p) => {
     const before = (id: number) => {
       const l = ctx.locate(id);
@@ -94,6 +117,8 @@ const wear = system(
           smash(ctx, l.t, l.row, p.debris, p.scatter);
           continue;
         }
+        const flash = numCol(l.t, F.flash.ticks);
+        if (flash) flash[l.row] = p.flashTicks;
         const level = numCol(l.t, F.block.wear);
         if (!level || level[l.row] >= 2) continue;
         level[l.row] += 1;
