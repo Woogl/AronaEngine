@@ -17,7 +17,7 @@
 - 입력이 액션과 토큰뿐이라 봇·테스트·리플레이가 메뉴를 그대로 조작한다 (`["right"]`, `["jump"]`, `["tap", "@325,200"]`). 봇은 `button.goto` 같은 필드로 버튼을 찾는다.
 
 ## 입력 화면 (터치 조작·키 재설정)
-- 터치 조작: 터치 기기(`?touch=1`)에서 엔진이 띄운다. `"touch": { "move": "stick"|"dpad"|"none", "buttons": ["jump", "fire"] }` (stick 은 대는 자리에 생기는 조이스틱, 버튼 이름은 `label`, 색은 `ui.button`). 씬도 적을 수 있고, 버튼 위젯 씬은 기본 없음. 안 적으면 자동 (방향 → stick, `pointer` 게임은 none). 예: `games/iron-rumble`(dpad).
+- 터치 조작: 터치 기기(`?touch=1`)에서 엔진이 띄운다. `"touch": { "move": "stick"|"dpad"|"none", "buttons": ["jump", "fire"] }` (stick 은 대는 자리에 생기는 조이스틱, 버튼 이름은 `label`, 색은 `ui.button`). 씬도 적을 수 있고, 버튼 위젯 씬은 기본 없음. 안 적으면 자동 (방향 → stick, `pointer` 게임은 none). 예: `games/iron-lizard`(dpad).
 - 키 재설정: `"keySettings": 이벤트` 를 설정 메뉴 버튼이 `emit` 하면 엔진이 키 설정 화면(DOM)을 띄운다 (이름은 액션 `label`, 바꾼 키는 이 브라우저에만, 그동안 시뮬레이션은 멈춤).
 
 ## 대사

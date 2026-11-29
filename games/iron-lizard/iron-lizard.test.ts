@@ -223,6 +223,9 @@ test("공중 조준: 뛰어서 아래를 누르고 쏘면 아래로·옆과 함�
   assert.equal(shotsAt(["up"]).sprite, "hero_up", "공중에서 위로 겨눈 자세");
 });
 
+/** 전차 주포를 쏘는 액션 (game.json 의 tank_shell 을 쏘는 shoot 줄) */
+const cannon = String(def.systems.find((x) => x.use === "shoot" && x.with?.tag === C.tank && x.with?.shot === "tank_shell")?.with?.action);
+
 test("전차: 닿으면 타고, 포탄은 땅에 닿으면 터지며, 아래+점프로 내리면 그 자리에 장갑 그대로 남는다", () => {
   const d = stage(["", "  P  R"]);
   const rules = def.systems.find((x) => x.use === "rules")!.with!;
@@ -233,13 +236,13 @@ test("전차: 닿으면 타고, 포탄은 땅에 닿으면 터지며, 아래+점
     if (t && exitAt < 0 && s.tick > 120) exitAt = s.tick;
     if (exitAt > 0 && s.tick === exitAt + 1) return ["down"];
     if (exitAt > 0 && s.tick === exitAt + 2) return ["down", "jump"];
-    return exitAt > 0 ? [] : ["right", ...(s.tick % 30 === 0 ? ["fire"] : [])];
+    return exitAt > 0 ? [] : ["right", ...(s.tick % 30 === 0 ? [cannon] : [])];
   };
   const r = runHeadless(d, systems, { seed: 1, maxTicks: 160, policy });
   assert.ok(r.events.some((e) => e.type === "mount"), "탄다");
   assert.ok(r.events.some((e) => e.type === "tankfire"), "포를 쏜다");
   const shell = r.events.find((e) => e.type === "tankfire")!;
-  const after = runHeadless(d, systems, { seed: 1, maxTicks: shell.tick + 90, policy: (s) => (s.scene !== "mission" ? ["jump"] : ["right", ...(s.tick === shell.tick ? ["fire"] : [])]) });
+  const after = runHeadless(d, systems, { seed: 1, maxTicks: shell.tick + 90, policy: (s) => (s.scene !== "mission" ? ["jump"] : ["right", ...(s.tick === shell.tick ? [cannon] : [])]) });
   assert.equal(entities(after.final).filter((e) => has(e, C.cannonball)).length, 0, "포탄은 떨어져 터지고 사라진다");
   const me = entities(r.final).find((e) => has(e, C.player))!;
   assert.ok(me && has(me, C.soldier), "내리면 병사로 돌아온다");
@@ -252,13 +255,75 @@ test("전차 포탄: 적을 맞히면 power 만큼 피해를 주고 그 자리�
   const d = stage(["", "  PR   T"]);
   const power = Number(d.prefabs.tank_shell.components?.cannonball?.power);
   const hp = Number(d.prefabs.turret.components?.health?.hp);
-  const policy = (s: State) => (s.scene !== "mission" ? ["jump"] : s.tick % 30 === 0 ? ["fire"] : []);
+  const policy = (s: State) => (s.scene !== "mission" ? ["jump"] : s.tick % 30 === 0 ? [cannon] : []);
   const r = runHeadless(tough(d), systems, { seed: 1, maxTicks: 60 * 8, policy });
   const hits = r.events.filter((e) => e.type === "strike");
   assert.ok(hits.length > 0, "포탄이 포탑을 맞힌다");
   if (hp > power) assert.ok(hits.length < hp, `한 발에 ${power} 피해: ${hits.length}발`);
   assert.ok(r.events.some((e) => e.type === "kill"), "포탑이 부서진다");
   assert.ok(hits.length <= Math.ceil(hp / power), `포탑 hp ${hp} 는 ${Math.ceil(hp / power)}발이면 부서진다 (${hits.length}발)`);
+});
+
+test("전차: 사격 버튼을 누르고 있으면 기관포가 이어 나간다 (낮은 적도 맞는다)", () => {
+  const d = stage(["", "  PR      g"]);
+  const r = runHeadless(tough(d), systems, { seed: 1, maxTicks: 60 * 4, policy: (s) => (s.scene !== "mission" ? ["jump"] : ["fire"]) });
+  const mount = r.events.find((e) => e.type === "mount")!;
+  assert.ok(mount, "탄다");
+  assert.ok(r.events.filter((e) => e.type === "vulcan" && e.tick > mount.tick).length > 10, "누르고 있으면 계속 쏜다");
+  assert.ok(r.events.some((e) => e.type === "down"), "숙인 병사도 기관포에 맞아 쓰러진다");
+});
+
+test("전차: 한 칸 높이 문·통로를 지나간다 (끼지 않는다)", () => {
+  const d = stage(["", "    55555555", "  PR        "]);
+  const r = runHeadless(d, systems, { seed: 1, maxTicks: 60 * 6, policy: (s) => (s.scene !== "mission" ? ["jump"] : ["right"]) });
+  const tank = entities(r.final).find((e) => has(e, C.tank));
+  assert.ok(tank && tank.pos.x > 13 * d.tilemap!.tileSize, `통로 끝까지 x=${tank?.pos.x}`);
+});
+
+test("공격 예고: 포탑은 쏘기 직전 leadTicks 동안 붉게 번쩍인다", () => {
+  const warnWith = def.systems.find((x) => x.use === "warn")!.with!;
+  const lead = Number(warnWith.leadTicks);
+  const d = tough(stage(["  P    t"]));
+  const red: number[] = [];
+  const fired: number[] = [];
+  const seen = new Set<number>();
+  let start = -1;
+  runHeadless(d, systems, {
+    seed: 1,
+    maxTicks: 60 * 15,
+    policy: (s) => {
+      const all = entities(s);
+      if (s.scene === "mission" && start < 0) start = s.tick;
+      if (all.some((e) => has(e, C.turret) && Number(e.components.flash?.ticks) > 0 && e.components.flash?.color === warnWith.color)) red.push(s.tick);
+      const fresh = all.filter((e) => e.prefab === "shell" && !seen.has(e.id));
+      for (const e of fresh) seen.add(e.id);
+      if (fresh.length && s.tick > start + lead) fired.push(s.tick); // 씬 첫 틱에 쏜 것은 예고할 틈이 없다
+      return s.scene !== "mission" ? ["jump"] : [];
+    },
+  });
+  assert.ok(fired.length >= 2, `포탑이 쏜다 (${fired.length})`);
+  for (const t of fired) assert.ok(red.some((w) => w < t && w >= t - lead - 1), `틱 ${t} 의 사격 앞에 예고가 있다`);
+  assert.ok(red.length <= fired.length * (lead + 1), "쏠 때만 예고한다");
+});
+
+test("타격감: 맞은 적은 하얗게 번쩍이고, 쓰러뜨리면 그 자리에 +점수가 떠오른다", () => {
+  const d = stage(["  P    t"]);
+  const rules = def.systems.find((x) => x.use === "rules")!.with!;
+  let white = false;
+  let pop = "";
+  runHeadless(d, systems, {
+    seed: 1,
+    maxTicks: 60 * 6,
+    policy: (s) => {
+      for (const e of entities(s)) {
+        if (has(e, C.turret) && Number(e.components.flash?.ticks) > 0 && e.components.flash?.color === "#ffffff") white = true;
+        if (e.prefab === rules.scorePop) pop = String(e.components.label?.text);
+      }
+      return s.scene !== "mission" ? ["jump"] : s.tick % 2 ? ["fire"] : [];
+    },
+  });
+  assert.ok(white, "맞으면 하얗게");
+  assert.equal(pop, `+${rules.killScore}`);
 });
 
 test("전차: 뒤가 벽이면 앞으로 내린다 (벽 속에 생기지 않는다)", () => {

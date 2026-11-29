@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"enemy":{},"foe":{},"wallgun":{},"health":{"hp":8},"blink":{}},
+  "components": {"enemy":{},"foe":{},"wallgun":{},"health":{"hp":8},"flash":{}},
   "collider": {"w":34,"h":40},
   "sprite": "wallgun_idle",
   "facing": -1
