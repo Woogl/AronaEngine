@@ -101,7 +101,7 @@ const FIND_SCRIPT = `(() => {
       if (ok) shown++;
     }
     // 걸러 낸 게 없는 칸은 숨긴다 (거르지 않을 때는 빈 커뮤니티 칸의 안내도 그대로 보인다)
-    for (const sec of document.querySelectorAll("main section")) {
+    for (const sec of document.querySelectorAll("#games, #community, #local")) {
       const has = [...sec.querySelectorAll("li[data-k]")].some((li) => !li.hidden);
       sec.hidden = filtering && !has;
     }
@@ -109,12 +109,14 @@ const FIND_SCRIPT = `(() => {
     for (const b of tagButtons) b.setAttribute("aria-pressed", String(tags.has(b.dataset.t)));
     document.getElementById("count").textContent = filtering ? shown + "개 게임" : "게임 " + cards.length + "개";
     document.getElementById("none").hidden = shown > 0;
-    const p = new URLSearchParams();
+    // 찾기 줄 몫(q·kind·tag)만 바꾸고 다른 값(댓글 로그인의 giscus 등)과 #조각은 그대로 둔다
+    const p = new URLSearchParams(location.search);
+    for (const k of ["q", "kind", "tag"]) p.delete(k);
     if (q.value.trim()) p.set("q", q.value.trim());
     if (kind) p.set("kind", kind);
     for (const t of tags) p.append("tag", t);
     const s = p.toString();
-    history.replaceState(null, "", s ? "?" + s : location.pathname);
+    history.replaceState(null, "", (s ? "?" + s : location.pathname) + location.hash);
   };
   q.addEventListener("input", apply);
   form.addEventListener("submit", (e) => e.preventDefault());

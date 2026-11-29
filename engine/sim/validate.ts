@@ -50,8 +50,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   need(typeof def.title === "string" && def.title.trim(), "title: 비어 있지 않은 문자열 필요");
   need(typeof def.description === "string" && def.description.trim(), "description: 비어 있지 않은 문자열 필요");
   // 카드가 넘치지 않게 길이를 묶는다 (글자 = 코드 포인트, 한글·이모지도 한 글자)
-  if (typeof def.title === "string") need([...def.title].length <= MAX_TITLE && !def.title.includes("\n"), `title: 한 줄 ${MAX_TITLE}자 이하 (지금 ${[...def.title].length}자)`);
-  if (typeof def.description === "string") need([...def.description].length <= MAX_DESCRIPTION && !def.description.includes("\n"), `description: 한 줄 ${MAX_DESCRIPTION}자 이하 (지금 ${[...def.description].length}자)`);
+  if (typeof def.title === "string") need([...def.title].length <= MAX_TITLE && !/[\r\n]/.test(def.title), `title: 한 줄 ${MAX_TITLE}자 이하 (지금 ${[...def.title].length}자)`);
+  if (typeof def.description === "string") need([...def.description].length <= MAX_DESCRIPTION && !/[\r\n]/.test(def.description), `description: 한 줄 ${MAX_DESCRIPTION}자 이하 (지금 ${[...def.description].length}자)`);
   if (def.author !== undefined) need(typeof def.author === "string" && def.author.trim() && def.author.length <= 60, "author: 1~60자 문자열 필요");
   errs.push(...gameTagErrors(def.tags));
   for (const k of KIT_PREFABS) need(!Object.hasOwn(def.prefabs ?? {}, k), `prefabs.${k}: 키트 프리팹 이름이다 (엔진이 ui 스타일로 만든다. 다른 이름으로 만들고 extends 로 이어받는다)`);
