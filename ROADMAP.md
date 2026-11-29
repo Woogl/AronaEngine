@@ -23,7 +23,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 
 ## 현재
 결정론적 `step(state, input)`(새 State 를 돌려준다), game.json + 항목 폴더 SSOT, 정통 ECS(아키타입 + 열 배열, 명령 버퍼), 타입 있는 컴포넌트와 생성 상수(`C`·`F`·`V`·`E`), 프리팹 상속·부모/자식, 공간 해시 충돌, WebGPU 렌더러, 헤드리스 봇 시뮬레이션, 리플레이·해시, 스프라이트(문자 픽셀아트·벡터 그림), 타일맵, 중력/점프, 카메라, 효과음·BGM(신스·음표 문자열), 키보드·터치·게임패드·마우스 입력, 애니메이션, 파티클, 화면 흔들림, 후처리(블룸·비네트 등), 패럴랙스 배경(`backdrop`), 씬, 저장, 인스펙터(되감기·값 고치기), 사람 플레이 기록(리플레이 내보내기), `npm run new`, CI, Pages 배포, 결정론 수학(엔진마다 다른 `Math` 함수·`**` 금지, 각도는 `cosSin`), 터널링 없는 이동·쓸어 보는 겹침·원/사각 정확 판정, 원웨이 타일, 레이캐스트(`raycast`), 겹침 진입/이탈 이벤트, Tiled 맵 가져오기, Node·Chromium·Firefox 해시 일치 CI. 기능 모듈: `inputMove`·`followPointer`·`jump`·`patrol`·`stomp`·`spawner`·`hurt`·`shoot`. 게임 규칙은 각 게임의 `systems.ts`(TypeScript)에 있다.
-샘플 (장르마다 하나): `platformer`(Arona Run), `iron-rumble`, `barrage`, `breakout`, `mosskeep`, `ember-crypt`, `bastion`. 바로 플레이: https://woogl.github.io/AronaEngine/
+샘플 (장르마다 하나): `platformer`(Arona Run), `iron-rumble`, `barrage`, `breakout`, `mosskeep`, `ember-crypt`, `bastion`, `crystal-loom`. 바로 플레이: https://woogl.github.io/AronaEngine/
 
 ---
 
@@ -141,7 +141,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 - 시스템이 다루는 컴포넌트 선언 + 검증 (완료): 시스템은 다루는 컴포넌트·필드를 파라미터(`ref("component")`·`tags()`·`ref("field")`)로, 속도·위치를 다루는 차례를 실행 단계(`stages`)로 선언한다. 검증기가 없는 이름과 잘못된 순서를 실행 전에 막고, 게임 계약 테스트가 안 쓰이는 컴포넌트(어느 프리팹에도 없거나, 어느 시스템 파라미터·게임 코드도 읽지 않는 것)를 막는다. 읽기·쓰기 목록을 따로 적는 선언은 두지 않았다: 파라미터와 단계가 같은 일을 하고, 같은 것을 두 번 적으면 어긋난다.
 
 **완료 기준**
-- 새 AI 세션이 문서만 읽고 새 장르 게임(기존 샘플에 없는 장르)을 만들어 `npm run check` 를 통과한다. (충족. 문서만 본 새 세션이 타워 디펜스 `bastion`(바스티온 라인)을 만들었다: 규칙 문장 9개가 테스트로 통과하고 엔진·모듈은 고치지 않았다. 막혔던 곳(스모크 계약의 `right`, `tmp/` 스크립트와 `deps`, 포인터 토큰이 들어오는 때, `shoot` 의 `aimAt`)은 문서에 적었다. 가장 가까운 적 겨누기·길 따라 걷기는 게임 코드로 썼고, 두 번째 게임이 쓸 때 모듈로 올린다) Claude Code 외에 무료로 쓸 수 있는 다른 코딩 에이전트 하나로도 같은 결과를 확인한다. (충족. Google Antigravity 가 같은 과제로 매치-3 퍼즐을 만들어 엔진·모듈을 고치지 않고 `npm run check`·브라우저 스모크를 통과했다. 실험 결과물은 샘플에 넣지 않았다: 샘플은 장르마다 하나를 품질을 보고 고른다. 막혔던 곳은 `ctx.rng` 의 메서드와 `ctx.spawn` 의 덮어쓰기 필드가 문서에 없던 것 하나로, `schema/api.md` 에 넣었다)
+- 새 AI 세션이 문서만 읽고 새 장르 게임(기존 샘플에 없는 장르)을 만들어 `npm run check` 를 통과한다. (충족. 문서만 본 새 세션이 타워 디펜스 `bastion`(바스티온 라인)을 만들었다: 규칙 문장 9개가 테스트로 통과하고 엔진·모듈은 고치지 않았다. 막혔던 곳(스모크 계약의 `right`, `tmp/` 스크립트와 `deps`, 포인터 토큰이 들어오는 때, `shoot` 의 `aimAt`)은 문서에 적었다. 가장 가까운 적 겨누기·길 따라 걷기는 게임 코드로 썼고, 두 번째 게임이 쓸 때 모듈로 올린다) Claude Code 외에 무료로 쓸 수 있는 다른 코딩 에이전트 하나로도 같은 결과를 확인한다. (충족. Google Antigravity 가 같은 과제로 매치-3 퍼즐을 만들어 엔진·모듈을 고치지 않고 `npm run check`·브라우저 스모크를 통과했다. 그 결과물은 스테이지와 점수 균형을 다듬어 퍼즐 샘플 `crystal-loom`(크리스탈 룸)이 됐다. 막혔던 곳은 `ctx.rng` 의 메서드와 `ctx.spawn` 의 덮어쓰기 필드가 문서에 없던 것 하나로, `schema/api.md` 에 넣었다)
 - 문서 크기가 예산 안에 있다. (충족)
 
 **쇼케이스:** 타워 디펜스 `bastion`.

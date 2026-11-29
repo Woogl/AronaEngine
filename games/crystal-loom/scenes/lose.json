@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "result": "lost",
+  "initial": [],
+  "widgets": [
+    {"panel":{"w":460,"h":270,"color":"#1e1028dd"},"x":480,"y":290},
+    {"menu":[{"text":"다시 도전","goto":"play"},{"text":"타이틀로","goto":"title"}],"x":480,"y":330}
+  ],
+  "systems": [{"use":"focus","with":{"confirm":"select","tap":"tap","event":"click"}}],
+  "hud": [
+    {"text":"횟수 소진","x":480,"y":215,"align":"center","size":40,"color":"#fb7185"},
+    {"text":"스테이지 {stage} · 점수 {score} · 최고 {best}","x":480,"y":260,"align":"center","size":18,"color":"#e2e8f0"}
+  ]
+}

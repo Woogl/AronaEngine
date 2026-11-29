@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "vars": {"score":0,"stage":1,"stageScore":0,"combo":0,"maxCombo":0,"selCol":-1,"selRow":-1,"swapA":0,"swapB":0},
+  "initial": [{"prefab":"player","pos":{"x":399,"y":243}},{"prefab":"select_ring","pos":{"x":399,"y":243}}],
+  "widgets": [
+    {"panel":{"w":210,"h":432,"color":"#111633cc"},"x":130,"y":270},
+    {"panel":{"w":210,"h":432,"color":"#111633cc"},"x":830,"y":270}
+  ],
+  "hud": [
+    {"text":"크리스탈 룸","x":130,"y":92,"align":"center","size":24,"color":"#fde68a"},
+    {"text":"스테이지","x":46,"y":134,"size":16,"color":"#94a3b8"},
+    {"text":"{stage} / {lastStage}","x":214,"y":136,"align":"right","size":24,"color":"#c4b5fd"},
+    {"text":"목표","x":46,"y":180,"size":16,"color":"#94a3b8"},
+    {"text":"{stageScore} / {target}","x":214,"y":181,"align":"right","size":18,"color":"#7dd3fc"},
+    {"bar":{"value":"stageScore","max":"target","w":168,"h":14,"back":"#1e293b"},"x":46,"y":196,"color":"#38bdf8"},
+    {"text":"남은 횟수","x":46,"y":254,"size":16,"color":"#94a3b8"},
+    {"text":"{moves}","x":214,"y":258,"align":"right","size":32,"color":"#fcd34d"},
+    {"text":"연쇄","x":46,"y":306,"size":16,"color":"#94a3b8"},
+    {"text":"{combo}x","x":214,"y":308,"align":"right","size":24,"color":"#f472b6"},
+    {"text":"점수","x":46,"y":368,"size":16,"color":"#94a3b8"},
+    {"text":"{score}","x":214,"y":370,"align":"right","size":24,"color":"#ffffff"},
+    {"text":"최고 기록","x":46,"y":414,"size":16,"color":"#94a3b8"},
+    {"text":"{best}","x":214,"y":416,"align":"right","size":20,"color":"#fde68a"},
+    {"text":"조작","x":830,"y":96,"align":"center","size":22,"color":"#fde68a"},
+    {"text":"방향키 · WASD","x":830,"y":142,"align":"center","size":15,"color":"#e2e8f0"},
+    {"text":"커서 이동","x":830,"y":164,"align":"center","size":14,"color":"#94a3b8"},
+    {"text":"Space · Enter","x":830,"y":212,"align":"center","size":15,"color":"#e2e8f0"},
+    {"text":"결정 선택 · 교환","x":830,"y":234,"align":"center","size":14,"color":"#94a3b8"},
+    {"text":"마우스 클릭 · 터치","x":830,"y":282,"align":"center","size":15,"color":"#e2e8f0"},
+    {"text":"칸 바로 선택 · 교환","x":830,"y":304,"align":"center","size":14,"color":"#94a3b8"},
+    {"text":"규칙","x":830,"y":352,"align":"center","size":20,"color":"#7dd3fc"},
+    {"text":"같은 결정 3개 연결","x":830,"y":382,"align":"center","size":14,"color":"#cbd5e1"},
+    {"text":"연쇄할수록 높은 점수","x":830,"y":404,"align":"center","size":14,"color":"#cbd5e1"},
+    {"text":"목표를 채우면 다음 스테이지","x":830,"y":426,"align":"center","size":14,"color":"#cbd5e1"},
+    {"text":"남은 횟수는 보너스 점수","x":830,"y":448,"align":"center","size":14,"color":"#cbd5e1"}
+  ],
+  "onWin": "win",
+  "onLose": "lose"
+}
