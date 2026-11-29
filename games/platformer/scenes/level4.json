@@ -4,8 +4,22 @@
   "tilemap": {
     "tileSize": 32,
     "legend": {
-      "#": {"solid":true,"sprite":"grass"},
-      "%": {"solid":true,"sprite":"dirt"},
+      "#": {
+        "solid": true,
+        "sprite": "dirt",
+        "autotile": {
+          "join": "/\\",
+          "rules": [
+            {"if":"00*0","sprite":"grass_lr"},
+            {"if":"0**0","sprite":"grass_l"},
+            {"if":"00**","sprite":"grass_r"},
+            {"if":"0***","sprite":"grass"},
+            {"if":"*0*0","sprite":"dirt_lr"},
+            {"if":"***0","sprite":"dirt_l"},
+            {"if":"*0**","sprite":"dirt_r"}
+          ]
+        }
+      },
       "^": {"hazard":true,"sprite":"spike"},
       "/": {"slope":"up","sprite":"grass_up"},
       "\\": {"slope":"down","sprite":"grass_down"},
@@ -15,7 +29,10 @@
       "e": {"prefab":"slime"},
       "F": {"prefab":"flag"},
       "C": {"prefab":"checkpoint"},
-      "B": {"prefab":"ferry"}
+      "B": {"prefab":"ferry"},
+      "b": {"sprite":"bush"},
+      "f": {"sprite":"flower"},
+      "t": {"sprite":"tuft_sway"}
     },
     "rows": [
       "                                                            ",
@@ -27,7 +44,39 @@
       "              B                   /##\\                      ",
       "  P     e   C  ^^^^^^^^^^^^^^    /####\\   e   ^^     e   F  ",
       "############################################################",
-      "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%"
+      "############################################################"
+    ],
+    "layers": [
+      {
+        "rows": [
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                   f                        ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            "
+        ],
+        "z": -1
+      },
+      {
+        "rows": [
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "    t        t                 t        t        t        t ",
+          "                                                            ",
+          "                                                            "
+        ],
+        "z": 1
+      }
     ]
   },
   "onWin": "level5",

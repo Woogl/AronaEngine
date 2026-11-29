@@ -8,7 +8,7 @@ import { pictureCmds, spriteSize, type Look } from "./picture.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { rigCmds, rigPose, type Pose } from "./rig.ts";
 import { sceneDef } from "./world.ts";
-import type { FrameAnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, ModelSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, TerrainDef, Vec } from "./types.ts";
+import type { FrameAnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, ModelSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, TerrainDef, TilemapDef, Vec } from "./types.ts";
 
 /** 섞는 방식 이름들 (Blend, 검증기·렌더러가 쓴다) */
 export const BLEND_MODES: readonly Blend[] = ["normal", "add", "multiply", "screen"];
@@ -191,30 +191,21 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     if (own.backdrop) backdrop(out, def, own.backdrop, { x: cx + (width / zoom - width) / 2, y: cy + (height / zoom - height) / 2 }, zoom, s.tick / def.tickRate, width, height);
     else if (i === 0) out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: def.world.background });
 
-    // 월드 층: 화면 좌표로 바로 넣는다 (명령을 다시 복사하지 않는다)
-    const tm = own.tilemap;
+    // 월드 층: 화면 좌표로 바로 넣는다 (명령을 다시 복사하지 않는다). 타일 층은 z<0 층 → 본 층 → (엔티티와 z 로 섞이는) z≥0 층
+    const tm = own.tilemap, fronts: Front[] = [];
     if (tm && !view) {
-      const ts = tm.tileSize;
-      const x0 = Math.floor(cx / ts), x1 = Math.ceil((cx + width / zoom) / ts);
-      const y0 = Math.floor(cy / ts), y1 = Math.ceil((cy + height / zoom) / ts);
-      for (let ty = y0; ty < y1; ty++)
-        for (let tx = x0; tx < x1; tx++) {
-          const tile = tm.legend[tm.rows[ty]?.[tx] ?? " "];
-          if (!tile) continue; // 프리팹 마커 칸도 sprite·color 가 있으면 바닥으로 그린다
-          const sp = tile.sprite && def.sprites?.[tile.sprite];
-          // 칸의 두 끝을 따로 반올림한다: 배율이 정수가 아니어도 이웃 칸과 틈·겹침이 없다
-          const x = Math.round((tx * ts - cx) * zoom), y = Math.round((ty * ts - cy) * zoom);
-          const w = Math.round(((tx + 1) * ts - cx) * zoom) - x, h = Math.round(((ty + 1) * ts - cy) * zoom) - y;
-          if (sp) pictureCmds(out, sp, x, y, w, h);
-          else if (tile.color) out.push({ k: "rect", x, y, w, h, color: tile.color });
-        }
+      const layers = (tm.layers ?? []).map((t, n) => ({ t, n })).sort((a, b) => a.t.z - b.t.z || a.n - b.n);
+      const drawLayer = (rows: string[], parallax: number) => tileCmds(out, def, tm, rows, cx, cy, zoom, width, height, parallax, l.sceneTick);
+      for (const { t } of layers) if (t.z < 0) drawLayer(t.rows, t.parallax ?? 1);
+      drawLayer(tm.rows, 1);
+      for (const { t } of layers) if (t.z >= 0) fronts.push({ z: t.z, draw: () => drawLayer(t.rows, t.parallax ?? 1) });
     }
     // 3D 지형: 월드 원점에 놓인 mesh 하나 (입체들과 깊이로 가린다)
     if (view && own.terrain) out.push({ k: "mesh", mesh: own.terrain, view, x: 0, y: 0, z: 0, angle: 0, scale: 1, color: "#fff" });
     // 어둠: 여기까지(아래 씬 포함) 그린 화면에 곱한다. unlit 엔티티(bright)와 HUD 는 그 위에 밝게
     const dark = i === 0 ? def.dark : own.dark;
     const bright: DrawCmd[] | undefined = dark && !view && !WHITE.test(dark) ? [] : undefined;
-    entityCmds(out, def, l.ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view, bright);
+    entityCmds(out, def, l.ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view, fronts, bright);
     // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다
     const world = (cmds: DrawCmd[] = []) => {
       for (const c of cmds) {
@@ -263,8 +254,66 @@ function lights(ecs: State["ecs"], cx: number, cy: number, zoom: number, width: 
   return out;
 }
 
-/** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick. bright: 주면 unlit 엔티티를 out 대신 여기에 (어둠 위에 그릴 것) */
-function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined, bright?: DrawCmd[]) {
+/** 오토타일 이웃: 위부터 시계 방향 8칸 (4칸 패턴은 짝수 번째만 본다) */
+const AROUND = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] as const;
+
+/** 층 rows 의 칸 (tx, ty) 에 그릴 그림 이름 (그림이나 애니메이션). autotile 이면 이웃 모양으로 고른 규칙의 그림, 맞는 규칙이 없거나 아니면 sprite */
+export function tileSprite(tm: TilemapDef, rows: string[], tx: number, ty: number): string | undefined {
+  const ch = rows[ty]?.[tx] ?? " ";
+  const t = tm.legend[ch];
+  if (!t?.autotile) return t?.sprite;
+  const join = t.autotile.join ?? "";
+  // 같은 무리인 이웃: 비트 i = AROUND[i] (맵 밖은 같은 무리: 맵 끝의 땅이 모서리로 그려지지 않게)
+  let bits = 0;
+  AROUND.forEach(([dx, dy], i) => {
+    const row = rows[ty + dy], x = tx + dx;
+    const c = row === undefined || x < 0 || x >= row.length ? ch : row[x];
+    if (c === ch || (c !== " " && c !== "." && join.includes(c))) bits |= 1 << i;
+  });
+  for (const r of t.autotile.rules) {
+    const step = r.if.length === 4 ? 2 : 1;
+    let ok = true;
+    for (let i = 0; i < r.if.length && ok; i++) {
+      const want = r.if[i];
+      if (want !== "*") ok = ((bits >> (i * step)) & 1) === (want === "1" ? 1 : 0);
+    }
+    if (ok) return r.sprite;
+  }
+  return t.sprite;
+}
+
+/** 엔티티와 z 로 섞어 그리는 앞 타일 층 (z 순): z 가 그 이하인 엔티티 위에 그린다 */
+interface Front {
+  z: number;
+  draw: () => void;
+}
+
+/** 타일 층 하나를 보이는 칸만 그린다. parallax: 카메라를 그 배만큼만 따라간다 (1 = 월드와 같이). backdrop 층과 같은 기준: 배율 1 이었다면의 카메라 좌상단 × parallax,
+ *  줌은 화면 가운데를 기준으로 1 + (zoom − 1) × parallax 배 (먼 층일수록 덜 커진다). tick: 애니메이션 타일 프레임을 고르는 그 씬의 시계 */
+function tileCmds(out: DrawCmd[], def: GameDef, tm: TilemapDef, rows: string[], cx: number, cy: number, viewZoom: number, width: number, height: number, parallax: number, tick: number) {
+  const ts = tm.tileSize, zoom = parallax === 1 ? viewZoom : Math.max(0.1, 1 + (viewZoom - 1) * parallax);
+  // 화면 x = (월드 x − lx) × zoom
+  let lx = (cx + width / viewZoom / 2 - width / 2) * parallax + width / 2 - width / zoom / 2;
+  let ly = (cy + height / viewZoom / 2 - height / 2) * parallax + height / 2 - height / zoom / 2;
+  if (zoom === 1) (lx = Math.round(lx)), (ly = Math.round(ly));
+  const x0 = Math.floor(lx / ts), x1 = Math.ceil((lx + width / zoom) / ts);
+  const y0 = Math.floor(ly / ts), y1 = Math.ceil((ly + height / zoom) / ts);
+  for (let ty = y0; ty < y1; ty++)
+    for (let tx = x0; tx < x1; tx++) {
+      const tile = tm.legend[rows[ty]?.[tx] ?? " "];
+      if (!tile) continue; // 프리팹 마커 칸도 sprite·color 가 있으면 바닥으로 그린다
+      const name = tileSprite(tm, rows, tx, ty), sp = name ? currentSprite(def, name, 0, tick) : undefined;
+      // 칸의 두 끝을 따로 반올림한다: 배율이 정수가 아니어도 이웃 칸과 틈·겹침이 없다
+      const x = Math.round((tx * ts - lx) * zoom), y = Math.round((ty * ts - ly) * zoom);
+      const w = Math.round(((tx + 1) * ts - lx) * zoom) - x, h = Math.round(((ty + 1) * ts - ly) * zoom) - y;
+      if (sp) pictureCmds(out, sp, x, y, w, h);
+      else if (tile.color) out.push({ k: "rect", x, y, w, h, color: tile.color });
+    }
+}
+
+/** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick.
+ *  fronts: 사이사이에 끼워 그릴 앞 타일 층 (z 순). bright: 주면 unlit 엔티티를 out 대신 여기에 (어둠 위에 그릴 것) */
+function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined, fronts: Front[], bright?: DrawCmd[]) {
   const look = new Map<string, { z: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
   const lookOf = (prefab: string) => {
     let v = look.get(prefab);
@@ -293,7 +342,9 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
   };
   // 3D 씬: 입체를 먼저 모두 내고(서로는 깊이로 가린다) 그 위에 화면 층(그림 없는 엔티티·UI)을 순서대로 그린다
   const flat: DrawCmd[] = view ? [] : out;
+  let f = 0;
   for (const i of order) {
+    while (f < fronts.length && fronts[f].z < zs[i]) fronts[f++].draw();
     const t = tabs[i], r = rows[i], c = core(t);
     if (blinkOff && (numCol(t, "blink.ticks")?.[r] ?? 0) > 0) continue;
     // look: 그리는 모습 (돌리기·배율·투명도). 중심은 그림 상자의 가운데 (그림이 없으면 pos, drawBody 가 정한다)
@@ -312,6 +363,7 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     const to = bright && t.components.includes("unlit") ? bright : flat;
     if (drawBody(to, def, sp, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(to, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
   }
+  while (f < fronts.length) fronts[f++].draw();
   if (flat !== out) for (const c of flat) out.push(c);
 }
 

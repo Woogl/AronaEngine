@@ -4,8 +4,21 @@
   "tilemap": {
     "tileSize": 32,
     "legend": {
-      "#": {"solid":true,"sprite":"grass"},
-      "%": {"solid":true,"sprite":"dirt"},
+      "#": {
+        "solid": true,
+        "sprite": "dirt",
+        "autotile": {
+          "rules": [
+            {"if":"00*0","sprite":"grass_lr"},
+            {"if":"0**0","sprite":"grass_l"},
+            {"if":"00**","sprite":"grass_r"},
+            {"if":"0***","sprite":"grass"},
+            {"if":"*0*0","sprite":"dirt_lr"},
+            {"if":"***0","sprite":"dirt_l"},
+            {"if":"*0**","sprite":"dirt_r"}
+          ]
+        }
+      },
       "=": {"solid":true,"sprite":"brick"},
       "^": {"hazard":true,"sprite":"spike"},
       "P": {"prefab":"player"},
@@ -23,7 +36,7 @@
       "               ",
       "               ",
       "###############",
-      "%%%%%%%%%%%%%%%"
+      "###############"
     ]
   },
   "initial": [

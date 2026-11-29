@@ -7,16 +7,23 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
-## 1.11.0
+## 1.12.0
 2D 어둠과 빛.
 - game.json·씬 `dark` (색): 월드 층에 곱하는 어둠. HUD 는 그대로.
 - 빌트인 컴포넌트 `glow` (`r`·`color`): 어두운 씬에서 엔티티 둘레를 밝히는 빛. `unlit`: 어둠 위에 그리는 엔티티 (키트 프리팹 `ui_*` 은 모두 가진다). 그리기 명령 `shade` (어둠 색 + 빛 목록)를 렌더러가 빛 지도로 그려 화면에 곱한다.
 
-## 1.10.0
+## 1.11.0
 슬라이더: 숫자 변수를 바꾸는 UI.
 - 빌트인 컴포넌트 `slider` (`var`·`min`·`max`·`step`·`fill`·`pad`·`held`, `button` 과 함께): `focus` 가 포커스된 슬라이더에서 left/right·누르기·끌기로 숫자 변수를 바꾸고, 값만큼 채워 그린다. 값이 바뀌면 `button.emit` 이벤트.
 - game.json `ui.slider` (`fill`·`pad`): 슬라이더 채움 색과 여백.
 - 키트 프리팹 `ui_slider`, 위젯 `{ "slider": { "var", "text", "min", "max", "step", "emit", "w" }, "x", "y" }`.
+
+## 1.10.0
+타일맵 여러 층·오토타일·애니메이션 타일. 옛 게임은 그대로 돈다.
+- game.json `tilemap.layers` (`rows`·`z`·`parallax`): 그림만 그리는 타일 층. `z` < 0 은 본 층 뒤, 0 이상은 엔티티와 z 로 섞이는 전경. 충돌·마커는 지금처럼 본 층 `rows` 만.
+- game.json `tilemap.legend.*.autotile` (`join`·`rules[].if`·`rules[].sprite`): 이웃 4칸·8칸 모양으로 그림을 고른다.
+- 타일 `sprite` 에 애니메이션 이름을 쓸 수 있다 (그 씬의 시계로 돈다).
+- Tiled 가져오기: 사용자 속성 `z` 가 있는 타일 층은 `layers` 한 층 (parallaxx → `parallax`). Tiled 타일 애니메이션은 이유와 함께 오류.
 
 ## 1.9.0
 진행 저장: 판 전체(엔티티·깔린 씬·vars)를 슬롯에 저장하고 불러온다. 슬롯을 쓰지 않는 게임은 그대로 돈다.
