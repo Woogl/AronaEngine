@@ -326,3 +326,21 @@ test("공중에서 벽 쪽을 누르면 한 번 뛰어 닿지 않는 3칸 턱을
   const four = climb(4);
   assert.ok(!four.climbed && four.y > feet(8) - 1, `4칸 벽 아래 ${four.y}`);
 });
+
+test("M 을 누르면 지도가 떠서 지나온 칸·지금 칸·남은 유물을 보여 주고, 다시 누르면 하던 자리로 돌아간다", () => {
+  const s = scenario(from("gate", { hp: 99 })).wait(3);
+  place(s.state, hero(s.state)!.id, 36 * TS, feet(8));
+  s.wait(3);
+  const x0 = hero(s.state)!.pos.x;
+  assert.match(String(s.state.vars.mapSeen), /\|gate:0,0\|.*gate:2,0\|/, "지나온 칸을 적는다");
+  s.tap("map").wait(2);
+  assert.equal(s.state.scene, "map");
+  const on = (prefab: string) => entities(s.state).filter((e) => e.prefab === prefab);
+  const seen = String(s.state.vars.mapSeen).split("|").filter(Boolean).length;
+  assert.equal(on("map_room").length, seen, "지나온 칸마다 방");
+  assert.equal(on("map_here").length, 1, "지금 칸");
+  assert.ok(on("map_item").length >= 1 && on("map_door").length === 0, "본 칸의 조각은 보이고, 아직 안 본 동쪽 문은 안 보인다");
+  s.tap("map").wait(2);
+  assert.equal(s.state.scene, "gate");
+  assert.ok(Math.abs(hero(s.state)!.pos.x - x0) < 4, "하던 자리에서 이어 간다");
+});
