@@ -121,10 +121,9 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       },
     } satisfies TouchSink,
     /** 이번 틱 액션 + 토큰 (포인터는 화면 좌표 "@x,y": sim 이 state.camera 로 월드 좌표를 만든다, 스틱은 "~x,y").
-     *  한 기기에서 여럿이 하면 2번부터의 것은 앞에 번호가 붙는다 ("2:left") */
-    read(): string[] {
-      const seats = def.players?.count ?? 1;
-      const out = new Set([...held, ...mouseHeld, ...touchHeld, ...tapped]);
+     *  seats = 이 기기에서 함께 하는 플레이어 수 (기본: game.json players.count): 2번부터의 것은 앞에 번호가 붙는다 ("2:left"). 온라인은 기기마다 한 명이라 1 이고, 그때는 모든 패드가 1번의 것이며 2번부터의 키는 듣지 않는다 */
+    read(seats = def.players?.count ?? 1): string[] {
+      const out = new Set([...held, ...mouseHeld, ...touchHeld, ...tapped].filter((a) => seats > 1 || !/^\d:/.test(a)));
       tapped.clear();
       const pads = (navigator.getGamepads?.() ?? []).filter((gp): gp is Gamepad => !!gp);
       const seat = (i: number) => (i < seats ? i + 1 : 1); // 패드는 꽂힌 순서대로 1번·2번…, 남는 패드는 1번

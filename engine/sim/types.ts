@@ -348,6 +348,8 @@ export interface GameDef {
   volume?: string;
   /** 키 설정 화면을 여는 이벤트 이름 (보통 설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다 (시뮬레이션은 멈춰 있고, 입력은 여전히 액션 이름) */
   keySettings?: string;
+  /** 온라인 방 화면을 여는 이벤트 이름 (players.count 가 2 이상인 게임만). 브라우저가 두 기기를 직접 이어 같은 판을 돌린다 (기기마다 한 플레이어) */
+  online?: string;
   /** 모바일 터치 조작 (조이스틱·방향키·버튼). 없으면 actions 에서 자동으로 만든다 */
   touch?: TouchDef;
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */

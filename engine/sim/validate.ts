@@ -545,10 +545,14 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
     for (const l of d.backdrop?.layers ?? []) nd(sprites.has(l.sprite) && !isRig(l.sprite), `backdrop.layers: 없는 스프라이트 "${l.sprite}" (뼈대 그림은 엔티티 sprite 로만)`);
   }
-  if (def.keySettings !== undefined) {
-    if ((FIXED_EVENTS as readonly string[]).includes(String(def.keySettings))) need(false, `keySettings: "${def.keySettings}" 는 엔진이 내는 고정 이벤트라 쓸 수 없음 (설정 메뉴 버튼의 emit 에 적은 이벤트 이름을 적는다)`);
-    else need(typeof def.keySettings === "string" && allEvents.has(def.keySettings), `keySettings: "${def.keySettings}" 를 발생시키는 버튼·시스템이 없음 (설정 메뉴 버튼의 emit 에 적은 이벤트 이름을 적는다)`);
+  // 브라우저 화면을 여는 이벤트 (키 설정·온라인 방): 어디선가 나는 게임 이벤트여야 한다
+  for (const key of ["keySettings", "online"] as const) {
+    const event = def[key];
+    if (event === undefined) continue;
+    if ((FIXED_EVENTS as readonly string[]).includes(String(event))) need(false, `${key}: "${event}" 는 엔진이 내는 고정 이벤트라 쓸 수 없음 (메뉴 버튼의 emit 에 적은 이벤트 이름을 적는다)`);
+    else need(typeof event === "string" && allEvents.has(event), `${key}: "${event}" 를 발생시키는 버튼·시스템이 없음 (메뉴 버튼의 emit 에 적은 이벤트 이름을 적는다)`);
   }
+  if (def.online !== undefined) need((def.players?.count ?? 1) >= 2, `online: 온라인은 기기마다 한 플레이어라 players.count 가 2 이상이어야 한다`);
   return errs;
 }
 

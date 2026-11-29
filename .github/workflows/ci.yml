@@ -70,6 +70,8 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox
       - name: 브라우저 스모크 테스트
         run: for g in $(ls dist/*.html | xargs -n1 basename | sed 's/\.html$//' | grep -v '^index$'); do npm run smoke -- "$g"; done
+      - name: 온라인 스모크 (브라우저 두 쪽을 방 화면으로 이어 같은 판을 같은 State 로 도는지)
+        run: npm run smoke:online -- barrage
       - name: 썸네일 생성 + 결정론 (봇 플레이 해시 Node = Chromium = Firefox)
         run: npm run thumbs
       - name: 스크린샷 회귀 비교 (main 과 달라진 화면을 요약에 보고한다. 막지 않는다)

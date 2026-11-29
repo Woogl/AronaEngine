@@ -36,6 +36,11 @@ const preciseMove = system(
   { stages: stageOf("steer") },
 );
 
+/** 온라인 방 열기: 타이틀에서 action 을 새로 누르면 event 를 낸다 (game.json online 이 그 이벤트로 방 화면을 띄운다) */
+const invite = system({ action: ref("action"), event: emits() }, "action 을 새로 누르면 event 발생", (ctx, p) => {
+  if (ctx.pressed.has(p.action)) ctx.emit(p.event);
+});
+
 /**
  * 규칙: 1번은 처음부터, 2번은 join 액션을 누르면 끼어든다 (플레이어마다 목숨·점수). 플레이어 탄이 보스에 맞으면(strike, a=탄) 탄 삭제·damage(둘이 쏘면 한 발의 피해는 반)·쏜 플레이어와 팀 score 증가. 적 탄이 스치면(graze, a=스치기 원, b=탄) 탄마다 한 번 점수.
  * 보스 단계가 올라가면 적 탄을 모두 지우고 단계 이름을 띄운다. 피해가 winDamage 에 닿으면 보스를 잔해로 바꾸고 defeatTicks 동안 폭발한 뒤 승리.
@@ -130,4 +135,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { sway, preciseMove, rules };
+export const systems: SystemRegistry = { sway, preciseMove, invite, rules };

@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "surface": [
     "__engine audioStream",
     "__engine clearSave",
@@ -12,6 +12,7 @@
     "__engine keys",
     "__engine music",
     "__engine mute",
+    "__engine online",
     "__engine particles",
     "__engine pause",
     "__engine rebind",
@@ -181,6 +182,7 @@
     "game.json music.*.voices[].notes",
     "game.json music.*.voices[].volume",
     "game.json music.*.voices[].wave",
+    "game.json online",
     "game.json particles",
     "game.json particles.*.angle",
     "game.json particles.*.blend",
@@ -551,6 +553,7 @@
     "npm run shots:diff",
     "npm run sim",
     "npm run smoke",
+    "npm run smoke:online",
     "npm run test",
     "npm run thumbs",
     "npm run typecheck",
