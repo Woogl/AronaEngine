@@ -4,9 +4,9 @@
 /** giscus 설정 (https://giscus.app 이 저장소 이름으로 알려 주는 번호). Announcements 분류라 새 토론은 giscus·관리자만 만든다 */
 const GISCUS = {
   repo: "Woogl/AronaEngine",
-  repoId: "",
+  repoId: "R_kgDOV-15XQ",
   category: "Announcements",
-  categoryId: "",
+  categoryId: "DIC_kwDOV-15Xc4DMO1r",
 };
 
 /** 위젯을 불러오는 script 의 data-* 속성 (값은 이 파일의 상수와 게임 id 라 HTML 이스케이프가 필요 없다) */
