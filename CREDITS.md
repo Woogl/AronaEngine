@@ -83,3 +83,7 @@
 ## modules/rigid
 - 물리 엔진: Rapier 2D (`@dimforge/rapier2d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0
 
+## games/riverhold
+- 그림: Isometric Medieval Pack — Artyom Zagorskiy, https://artyom-zagorskiy.itch.io/isometric-medieval-pack , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 수정: 팩의 PNG 를 모두 아틀라스 `images/medieval.png` 하나로 묶음 (칸마다 놓을 점 `anchor` 를 정함), 도구 막대 아이콘은 그림을 정사각 여백에 앉힘
+

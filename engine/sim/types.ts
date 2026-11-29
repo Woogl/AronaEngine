@@ -525,6 +525,7 @@ export interface CameraDef {
   /** 배율을 담은 vars 이름 (값 2 = 두 배로 크게, 게임 시스템이 그 변수를 바꾸면 부드럽게 따라간다. 없으면 1) */
   zoom?: string;
   orbit?: OrbitDef;
+  iso?: IsoDef;
 }
 
 /** 카메라가 머물 방: 왼쪽 위 (x, y) 와 크기 (월드 px). 보이는 크기보다 작은 쪽은 방의 왼쪽·위에 맞춘다 */
@@ -533,6 +534,14 @@ export interface CameraRoom {
   y: number;
   width: number;
   height: number;
+}
+
+/** 아이소메트릭 투영 (camera.iso): 위에서 본 바닥 평면(x·y, 게임 로직은 그대로)의 cell×cell 칸 하나를 화면에 tileW×tileH 마름모로 그린다.
+ *  바닥 (x, y) 의 화면 자리 = ((x − y)·tileW/2, (x + y)·tileH/2) / cell. 포인터는 바닥 좌표로 되돌려 들어온다 */
+export interface IsoDef {
+  cell: number;
+  tileW: number;
+  tileH: number;
 }
 
 /** 3D 카메라: camera.follow 엔티티를 distance 만큼 떨어져 내려다보며 따라간다. 값은 숫자나 그 값을 담은 숫자 vars 이름 (게임이 변수를 바꾸면 카메라가 돈다) */
@@ -610,6 +619,8 @@ export interface ImageDef {
 /** PNG `images/<image>.png` 의 frame [x, y, w, h] (px) 조각. 항목 파일에서 frame 을 빼면 조립이 그림 전체로 채운다 */
 export interface ImageSpriteDef {
   image: string;
+  /** camera.iso 씬에서 엔티티 pos 의 화면 자리에 놓을 그림 안의 점 [x, y] px (없으면 아래 가운데). 아이소 블록·건물의 바닥 가운데 */
+  anchor?: number[];
   frame: number[]; // [x, y, w, h] (game.gen.json 을 읽은 타입이 number[] 라 튜플로 좁히지 않는다. 검증기가 4개를 확인)
   /** true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·고해상도 일러스트). 없으면 픽셀을 선명하게 (도트) */
   smooth?: boolean;
@@ -620,6 +631,8 @@ export interface ImageSpriteDef {
 /** 픽셀아트를 문자열로 정의. 각 문자는 palette 의 색, "." 은 투명. AI가 텍스트로 직접 그릴 수 있다 */
 export interface PixelSpriteDef {
   pixels: string[];
+  /** camera.iso 씬에서 엔티티 pos 의 화면 자리에 놓을 그림 안의 점 [x, y] px (없으면 아래 가운데). 아이소 블록·건물의 바닥 가운데 */
+  anchor?: number[];
   palette: Record<string, string>;
   /** 9분할 [왼, 위, 오른, 아래] px (ImageSpriteDef.slice 와 같다) */
   slice?: number[];
@@ -628,6 +641,8 @@ export interface PixelSpriteDef {
 /** 벡터 그림: size 상자(px) 좌표의 선·원·채운 다각형. 그릴 크기로 늘어나고(선 굵기도 함께) 어떤 배율에서도 매끈하다 (네온·와이어프레임·플랫·종이 공예) */
 export interface VectorSpriteDef {
   size: Vec;
+  /** camera.iso 씬에서 엔티티 pos 의 화면 자리에 놓을 그림 안의 점 [x, y] px (없으면 아래 가운데). 아이소 블록·건물의 바닥 가운데 */
+  anchor?: number[];
   shapes: VectorShape[];
 }
 
