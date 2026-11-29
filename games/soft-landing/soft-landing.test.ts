@@ -92,6 +92,15 @@ test("retry 를 누르면 그 스테이지를 처음부터 다시 한다", () =>
   assert.ok(sc.state.scene === "level1" && sc.state.vars[V.taps] === 0 && count(sc.state, "wood_sq") === 3);
 });
 
+test("착륙한 뒤에는 retry 가 듣지 않는다 (별을 두 번 세지 않는다)", () => {
+  const sc = at("level1");
+  sc.hold(poke(sc.state, "wood_sq"), 1).wait(60);
+  sc.hold(poke(sc.state, "wood_sq"), 1).within(200, (_s, ev) => ev.some((e) => e.type === "landed"), "착륙");
+  const total = Number(sc.state.vars[V.total]);
+  sc.tap("retry");
+  assert.ok(sc.state.scene === "level1" && sc.state.vars[V.total] === total && count(sc.state, "wood_sq") === 1);
+});
+
 test("풀이 봇이 다섯 스테이지를 모두 별 셋으로 깬다", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 90, policy: solver });
   assert.equal(r.status, "won");

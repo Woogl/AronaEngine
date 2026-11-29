@@ -22,6 +22,7 @@ const BODY_STATE: ComponentDecl = { fields: { handle: -1 }, doc: "rigid 내부 �
 
 const RAD = Math.PI / 180; // 도 → 라디안
 const PX_PER_METER = 100; // 물리 엔진의 길이 단위: 허용 오차·잠들기 기준을 px 크기에 맞춘다
+const ANGLE_SLACK = 1e-5; // fixed 몸의 각도를 "안 고쳤다" 고 보는 차이 (라디안, f32 반올림보다 크게)
 const CHUNK = 0x8000; // base64 로 바꿀 때 한 번에 글자로 만드는 바이트 수 (인자 개수 한도 아래)
 
 const encode = (bytes: Uint8Array): string => {
@@ -76,19 +77,28 @@ function push(body: RAPIER.RigidBody, t: SystemTable, r: number) {
     body.setNextKinematicRotation(angle);
     return;
   }
+  // 물리 값은 f32 다: 엔티티 값을 f32 로 줄여 견줘야 안 고친 값을 매 틱 다시 넣지 않는다
   const at = body.translation();
-  if (at.x !== c.x[r] || at.y !== c.y[r]) body.setTranslation({ x: c.x[r], y: c.y[r] }, true);
+  if (at.x !== Math.fround(c.x[r]) || at.y !== Math.fround(c.y[r])) body.setTranslation({ x: c.x[r], y: c.y[r] }, true);
+  if (!body.isDynamic()) {
+    // fixed 의 각도는 엔티티가 원본이라 물리 쪽 값(회전으로 바꿨다 되돌린 값)과 끝자리가 다를 수 있다
+    if (Math.abs(angle - body.rotation()) > ANGLE_SLACK) body.setRotation(angle, true);
+    return;
+  }
   if (Math.fround(angle) !== body.rotation()) body.setRotation(angle, true);
-  if (!body.isDynamic()) return;
   const v = body.linvel();
   if (v.x !== c.vx[r] || v.y !== c.vy[r]) body.setLinvel({ x: c.vx[r], y: c.vy[r] }, true);
   const spin = (numCol(t, "body.spin")?.[r] ?? 0) * RAD;
   if (Math.fround(spin) !== body.angvel()) body.setAngvel(spin, true);
 }
 
-/** 한 걸음 뒤의 몸 값을 엔티티에 쓴다 (dynamic 만: 나머지는 엔티티가 원본) */
+/** 한 걸음 뒤의 몸 값을 엔티티에 쓴다 (dynamic 만: 나머지는 엔티티가 원본이고 그림 각도만 맞춘다) */
 function pull(body: RAPIER.RigidBody, t: SystemTable, r: number) {
-  if (!body.isDynamic()) return;
+  if (!body.isDynamic()) {
+    const angle = numCol(t, "body.angle"), look = numCol(t, "look.angle");
+    if (look && angle) look[r] = angle[r];
+    return;
+  }
   const c = core(t), at = body.translation(), v = body.linvel();
   c.x[r] = at.x;
   c.y[r] = at.y;
@@ -108,7 +118,8 @@ function run(ctx: Ctx, hitEvent: string | undefined) {
   const snapCol = fieldCol(st, "space_state.snap");
   const snap = snapCol ? String(snapCol[sr]) : "";
   const world = worldFor(snap, numCol(st, "space.gx")?.[sr] ?? 0, numCol(st, "space.gy")?.[sr] ?? 0, ctx.dt);
-  // 엔티티 → 몸: 없는 몸은 만들고 (번호 순), 엔티티가 사라진 몸은 지운다
+  live = undefined; // 여기부터 세계를 고친다: 도중에 멈추면 캐시를 버려 스냅샷에서 다시 살린다
+  // 엔티티 → 몸: 없는 몸은 만들고 (ctx.rows 순서), 엔티티가 사라진 몸은 지운다
   const owner = new Map<number, { t: SystemTable; row: number }>();
   for (const { t, row } of ctx.rows("body")) {
     if (!ctx.alive(t.ids[row])) continue;

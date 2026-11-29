@@ -104,11 +104,11 @@ const wear = system(
 );
 
 const judge = system(
-  { restTicks: num(), restSpeed: num(), reach: num(), waitTicks: num(), landEvent: emits(), fallEvent: emits() },
-  "외계인(alien)이 모두 발판(pad) 윗면에 reach px 안으로 닿아 restSpeed px/s 보다 느리게 restTicks 동안 있으면 착륙(landEvent, 별 = 3 − 목표(par)보다 더 누른 횟수, 적어도 1). 하나라도 땅(ground)에 닿거나 월드 밖으로 나가면 실패(fallEvent). waitTicks 뒤 착륙이면 next 씬으로, 실패나 retry 면 이 씬을 다시",
+  { restTicks: num(), restSpeed: num(), reach: num(), waitTicks: num(), best: num(), landEvent: emits(), fallEvent: emits() },
+  "외계인(alien)이 모두 발판(pad) 윗면에 reach px 안으로 닿아 restSpeed px/s 보다 느리게 restTicks 동안 있으면 착륙(landEvent, 별 = best − 목표(par)보다 더 누른 횟수, 적어도 1). 하나라도 땅(ground)에 닿거나 월드 밖으로 나가면 실패(fallEvent). waitTicks 뒤 착륙이면 next 씬으로, 실패나 retry(착륙 전) 면 이 씬을 다시",
   (ctx, p) => {
     const v = vars(ctx.game);
-    if (ctx.pressed.has("retry")) return ctx.goto(ctx.game.scene);
+    if (ctx.pressed.has("retry") && v[V.phase] !== LANDED) return ctx.goto(ctx.game.scene); // 착륙한 판은 다시 하지 않는다 (별을 두 번 세지 않게)
     if (v[V.phase] !== PLAYING) {
       v[V.timer] -= 1;
       if (v[V.timer] <= 0) ctx.goto(v[V.phase] === LANDED ? v[V.next] : ctx.game.scene);
@@ -132,7 +132,7 @@ const judge = system(
       ctx.emit(p.fallEvent, fell);
     } else if (v[V.calm] >= p.restTicks) {
       v[V.phase] = LANDED;
-      v[V.stars] = Math.max(1, 3 - Math.max(0, v[V.taps] - v[V.par]));
+      v[V.stars] = Math.max(1, p.best - Math.max(0, v[V.taps] - v[V.par]));
       v[V.total] += v[V.stars];
       v[V.notice] = "착륙 성공!";
       ctx.emit(p.landEvent, aliens[0].t.ids[aliens[0].row]);

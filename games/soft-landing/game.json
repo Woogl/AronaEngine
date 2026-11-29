@@ -8,6 +8,7 @@
   "tickRate": 60,
   "world": {"width":1600,"height":900,"background":"#8fd3ff"},
   "pointer": true,
+  "touch": {"move":"none","buttons":["retry"]},
   "actions": {
     "left": {"keys":["ArrowLeft","a"],"label":"왼쪽"},
     "right": {"keys":["ArrowRight","d"],"label":"오른쪽"},
@@ -66,7 +67,15 @@
     },
     {
       "use": "judge",
-      "with": {"restTicks":50,"restSpeed":12,"reach":6,"waitTicks":110,"landEvent":"landed","fallEvent":"fell"}
+      "with": {
+        "restTicks": 50,
+        "restSpeed": 12,
+        "reach": 6,
+        "waitTicks": 110,
+        "best": 3,
+        "landEvent": "landed",
+        "fallEvent": "fell"
+      }
     },
     {"use":"gravity","with":{"tag":"debris","g":1800}},
     {"use":"move","with":{"tag":"debris"}},

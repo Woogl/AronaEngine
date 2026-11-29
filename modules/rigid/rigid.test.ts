@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { has, withSystemComponents } from "../../engine/sim/components.ts";
 import { entities } from "../../engine/sim/ecs.ts";
+import { system } from "../../engine/sim/params.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import type { GameDef, State } from "../../engine/sim/types.ts";
 import { validateDef } from "../../engine/sim/validate.ts";
@@ -74,11 +75,11 @@ test("공은 튕기고, 닿기 시작하면 hitEvent (a < b)", () => {
   assert.ok(hits >= 2 && rose, `hits ${hits}`);
 });
 
-test("게임이 고친 값에서 이어 가고, 사라진 엔티티의 몸은 세계에서도 빠진다", () => {
+test("게임이 고친 값(순간 이동)에서 이어 간다", () => {
   const def = game(tower(2));
   let s = run(def, 60);
   const [low, top] = crates(s);
-  // 아래 상자를 지우면 위 상자가 떨어진다
+  // 아래 상자를 옆으로 빼면 위 상자가 떨어진다
   const raw = JSON.parse(JSON.stringify(s)) as State;
   for (const t of raw.ecs.tables) {
     const i = t.ids.indexOf(low.id);
@@ -88,6 +89,27 @@ test("게임이 고친 값에서 이어 가고, 사라진 엔티티의 몸은 �
   const [moved, fell] = crates(s);
   assert.ok(Math.abs(moved.pos.x - 60) < 1 && Math.abs(moved.pos.y - 270) < 1.5, `옮긴 상자 ${moved.pos.x}, ${moved.pos.y}`);
   assert.ok(Math.abs(fell.pos.y - 270) < 1.5 && fell.id === top.id, `위 상자가 바닥으로 ${fell.pos.y}`);
+});
+
+test("엔티티를 지우면 몸도 사라진다: 아래 상자를 지우면 위 상자가 바닥까지 떨어진다", () => {
+  const zap = system({}, "60틱에 가장 아래 상자를 지운다", (ctx) => {
+    const low = ctx.rows("crate")[0];
+    if (ctx.game.tick === 60 && low) ctx.destroy(low.t.ids[low.row]);
+  });
+  const all = { ...systems, zap };
+  const def = withSystemComponents({ ...game(tower(2)), systems: [{ use: "zap" }, { use: "rigid" }] }, all).def;
+  let s = createState(def, 1);
+  for (let i = 0; i < 150; i++) s = step(def, all, s, []);
+  const left = crates(s);
+  assert.equal(left.length, 1);
+  assert.ok(Math.abs(left[0].pos.y - 270) < 1.5, `남은 상자 ${left[0].pos.y}`);
+});
+
+test("fixed 몸의 look 도 body.angle 을 따른다", () => {
+  const def = game([{ prefab: "ramp", pos: { x: 100, y: 200 } }]);
+  def.prefabs.ramp = { components: { body: { kind: "fixed", angle: -18 }, look: {} }, collider: { w: 80, h: 10 } };
+  const s = run(def, 2);
+  assert.equal(entities(s).find((e) => e.prefab === "ramp")!.components.look.angle, -18);
 });
 
 test("kinematic: 다른 시스템이 옮기는 발판이 위에 놓인 상자를 싣고 간다", () => {

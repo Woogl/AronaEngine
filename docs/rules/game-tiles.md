@@ -9,7 +9,7 @@
 
 ## 강체 물리 (쌓기·구르기·튕기기)
 - 직접 만든 충돌(`moveAndCollide`·`overlap`)로 안 되는 진짜 강체가 필요할 때만 기능 모듈 `rigid` 를 켠다 (Rapier 2D 결정론 빌드, 켠 게임만 WASM 2.4MB 를 싣는다). 씬에 물리 세계 엔티티 하나 (`space: { "gx": 0, "gy": 1400 }` = 중력) 와 `body` 엔티티들을 두고 `systems` 에 `{ "use": "rigid", "with": { "hitEvent": "hit" } }`.
-- `body: { "kind": "dynamic"|"fixed"|"kinematic", "angle", "spin", "bounce", "friction", "density", "turn" }`: 모양은 프리팹 `collider`(네모·원, pos 가 가운데). `fixed` 는 벽·바닥, `kinematic` 은 다른 시스템(`move`·`tween`)이 옮기는 발판 (그 시스템을 `rigid` 앞에). `look` 을 붙이면 그림이 `body.angle` 만큼 돈다. body 엔티티에는 `gravity`·`move`·`moveAndCollide` 를 쓰지 않는다.
+- `body: { "kind": "dynamic"|"fixed"|"kinematic", "angle", "spin", "bounce", "friction", "density", "turn" }`: 모양은 프리팹 `collider`(네모·원, pos 가 가운데). `fixed` 는 벽·바닥, `kinematic` 은 다른 시스템(`move`·`tween`)이 옮기는 발판 (그 시스템을 `rigid` 앞에). `look` 을 붙이면 그림이 `body.angle` 만큼 돈다 (dynamic 의 `angle` 은 -180~180 으로 돌아온다). body 엔티티에는 `gravity`·`move`·`moveAndCollide` 를 쓰지 않는다.
 - 게임 규칙은 평소처럼 엔티티 값으로: `pos`·`vel`·`body.angle`·`spin` 을 고치면 (순간 이동·밀어 주기·폭발) 물리가 그 값에서 이어 가고, 엔티티를 지우면 몸도 사라진다. 두 몸이 닿기 시작하면 `hitEvent`(a < b). 세기는 게임이 잰다 (`rigid` 앞에서 속도를 적어 두고 견준다, `games/soft-landing` 의 `recall`·`wear`). `bounce`·`friction`·`density`·`kind`·`collider` 는 만들 때 값이다.
 - 물리 세계는 통째로 State 에 들어 있다 (`space_state.snap`, base64 스냅샷): 되감기·저장·씬 겹치기·리플레이에서 같은 결과. 덤프에서는 긴 문자열이니 읽지 않는다. 관절·다각형 모양·타일맵 벽은 아직 없다 (벽은 `fixed` 엔티티로). 예: `games/soft-landing`.
 
