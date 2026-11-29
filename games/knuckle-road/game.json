@@ -63,6 +63,7 @@
       "lastBy": 0,
       "lastSwing": 0,
       "lastHit": 0,
+      "juggle": 0,
       "superArmor": 0
     },
     "foe": {"cool":0},
@@ -119,6 +120,7 @@
             "stop": 9,
             "height": 94,
             "launch": true,
+            "lift": 480,
             "step": 40
           },
           "hero_kick": {
@@ -337,6 +339,7 @@
             "stop": 8,
             "height": 110,
             "launch": true,
+            "lift": 600,
             "once": true,
             "step": 30
           },
@@ -384,6 +387,7 @@
         "foeRecover": {"hurt":20,"down":70,"getup":21},
         "friction": [0.85,0.9],
         "slideStop": 8,
+        "air": {"gravity":1500,"heavier":0.5,"lift":280,"hits":5,"knock":0.35,"friction":0.97,"reach":50},
         "brains": {
           "goblin": {"speed":120,"gap":74,"lane":10,"cool":[40,90],"windup":24,"speedY":84,"attack":"strike"},
           "imp": {"speed":100,"gap":345,"lane":8,"cool":[70,120],"windup":36,"speedY":70,"attack":"shoot"},
@@ -428,22 +432,21 @@
             "button": "attack",
             "move": "wave",
             "label": "기공파!",
-            "from": ["idle","walk","jab1","jab2","dash"]
+            "from": ["idle","walk","jab1","jab2","dash","rising"]
           },
           {
             "keys": ["down","up"],
             "button": "attack",
             "move": "rising",
             "label": "승천 어퍼!",
-            "from": ["idle","walk","jab1","jab2","dash","backfist"],
-            "cost": 6
+            "from": ["idle","walk","jab1","jab2","dash","backfist"]
           },
           {
             "keys": ["fore","fore"],
             "button": "attack",
             "move": "dash",
             "label": "돌진 펀치!",
-            "from": ["idle","walk","jab1","jab2"]
+            "from": ["idle","walk","jab1","jab2","rising"]
           },
           {
             "keys": ["back"],
@@ -559,8 +562,10 @@
           "strike": "goblin_strike",
           "hurt": "goblin_hurt",
           "down": "goblin_down",
+          "air": "goblin_air",
+          "land": "goblin_land",
           "getup": "goblin_getup",
-          "dead": "goblin_down"
+          "dead": "goblin_land"
         }
       }
     },
@@ -576,8 +581,10 @@
           "strike": "skulk_strike",
           "hurt": "skulk_hurt",
           "down": "skulk_down",
+          "air": "skulk_air",
+          "land": "skulk_land",
           "getup": "skulk_getup",
-          "dead": "skulk_down"
+          "dead": "skulk_land"
         }
       }
     },
@@ -593,8 +600,10 @@
           "strike": "thug_strike",
           "hurt": "thug_hurt",
           "down": "thug_down",
+          "air": "thug_air",
+          "land": "thug_land",
           "getup": "thug_getup",
-          "dead": "thug_down"
+          "dead": "thug_land"
         }
       }
     },
@@ -609,8 +618,10 @@
           "windup": "ram_windup",
           "hurt": "ram_hurt",
           "down": "ram_down",
+          "air": "ram_air",
+          "land": "ram_land",
           "getup": "ram_getup",
-          "dead": "ram_down",
+          "dead": "ram_land",
           "rush": "ram_rush"
         }
       }
@@ -627,8 +638,10 @@
           "shoot": "imp_shoot",
           "hurt": "imp_hurt",
           "down": "imp_down",
+          "air": "imp_air",
+          "land": "imp_land",
           "getup": "imp_getup",
-          "dead": "imp_down"
+          "dead": "imp_land"
         }
       }
     },
@@ -661,8 +674,10 @@
           "slam": "boss_slam",
           "hurt": "boss_hurt",
           "down": "boss_down",
+          "air": "boss_air",
+          "land": "boss_land",
           "getup": "boss_getup",
-          "dead": "boss_down",
+          "dead": "boss_land",
           "charge": "boss_charge",
           "summon": "boss_summon"
         }
@@ -680,8 +695,10 @@
           "shoot": "gunner_shoot",
           "hurt": "gunner_hurt",
           "down": "gunner_down",
+          "air": "gunner_air",
+          "land": "gunner_land",
           "getup": "gunner_getup",
-          "dead": "gunner_down"
+          "dead": "gunner_land"
         }
       }
     },
@@ -697,8 +714,10 @@
           "shoot": "sniper_shoot",
           "hurt": "sniper_hurt",
           "down": "sniper_down",
+          "air": "sniper_air",
+          "land": "sniper_land",
           "getup": "sniper_getup",
-          "dead": "sniper_down"
+          "dead": "sniper_land"
         }
       }
     },
