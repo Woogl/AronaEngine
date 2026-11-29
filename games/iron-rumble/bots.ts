@@ -82,7 +82,7 @@ export const commando: Policy = (s, def) => {
   const near = (e: Entity, r: number) => Math.abs(e.pos.x - p.pos.x) < r && Math.abs(e.pos.y - p.pos.y) < r;
   const blinking = Number(p.components.hurtable?.ticks ?? 0) > 0;
   // 위험: 근처 적 탄, 그리고 (무적이 아니면) 적 몸통
-  const danger = all.filter((e) => ((has(e, C.bullet) || has(e, C.explosion) || has(e, C.grenade)) && near(e, 260)) || (!blinking && has(e, C.enemy) && near(e, 200)));
+  const danger = all.filter((e) => ((has(e, C.bullet) || has(e, C.explosion) || has(e, C.grenade) || has(e, C.wave)) && near(e, 260)) || (!blinking && has(e, C.enemy) && near(e, 200)));
   // 하고 싶은 쪽: 보스가 가까우면 거리를 두고 마주 보며 쏘고, 포탑 앞에서는 멈춰 쏘고, 아니면 오른쪽
   const boss = all.find((e) => has(e, C.boss) && Math.abs(e.pos.x - p.pos.x) < 420);
   let want = 1;
@@ -90,14 +90,15 @@ export const commando: Policy = (s, def) => {
     const toward = Math.sign(boss.pos.x - p.pos.x) || 1;
     const dist = Math.abs(boss.pos.x - p.pos.x);
     want = dist > 220 || (p.facing ?? 1) !== toward ? toward : 0;
-  } else if (p.facing === 1 && all.some((e) => has(e, C.turret) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 6 && Math.abs(e.pos.y - p.pos.y) < ts * 0.4)) want = 0;
+  } else if (all.some((e) => has(e, C.trooper) && e.pos.x < p.pos.x && p.pos.x - e.pos.x < ts * 3 && Math.abs(e.pos.y - p.pos.y) < ts)) want = -1; // 등 뒤의 병사는 돌아서서 쏜다
+  else if (p.facing === 1 && all.some((e) => has(e, C.turret) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 6 && Math.abs(e.pos.y - p.pos.y) < ts * 0.4)) want = 0;
   const feet = p.pos.y + p.collider.h / 2;
   // 앞에 벽이 있거나 병사가 가까우면 뛰어 넘거나 밟는다
   const trooper = all.some((e) => has(e, C.trooper) && (e.pos.x - p.pos.x) * want > 0 && Math.abs(e.pos.x - p.pos.x) < ts * 1.6 && Math.abs(e.pos.y - p.pos.y) < ts);
   const wall = want !== 0 && (trooper || solidAt(def, p.pos.x + want * (p.collider.w / 2 + ts * 0.5), feet - 4));
-  // 후보: (원하는 쪽, 점프?) 를 먼저, 그다음 서기·물러서기. 가장 늦게 닿는(안 닿으면 최고) 것, 같으면 앞 후보
+  // 후보: (원하는 쪽, 점프?) 를 먼저, 그다음 서기·물러서기·(서 있고 싶을 때) 앞으로. 가장 늦게 닿는(안 닿으면 최고) 것, 같으면 앞 후보
   const back = want === 0 ? -1 : -want;
-  const cands: [number, boolean, boolean][] = [[want, wall, false], [want, !wall, false], [0, false, true], [0, false, false], [0, true, false], [back, false, false], [back, true, false]];
+  const cands: [number, boolean, boolean][] = [[want, wall, false], [want, !wall, false], [0, false, true], [0, false, false], [0, true, false], [back, false, false], [back, true, false], [-back, false, false], [-back, true, false]];
   let best = cands[0];
   let bestT = -1;
   for (const [dir, jump, duck] of cands) {
@@ -116,7 +117,9 @@ export const commando: Policy = (s, def) => {
   // (앞에 몸 높이의 적이 가까우면 그쪽이 먼저)
   else {
     const ahead = all.some((e) => has(e, C.enemy) && !has(e, C.flyer) && Math.abs(e.pos.y - p.pos.y) < ts && (e.pos.x - p.pos.x) * (p.facing ?? 1) > 0 && Math.abs(e.pos.x - p.pos.x) < ts * 5);
-    if (!ahead && all.some((e) => has(e, C.flyer) && e.pos.y < p.pos.y - ts && Math.abs(e.pos.x - p.pos.x) < ts * 3)) out.push("up");
+    // 높은 곳(상자·발판 위)의 적이 앞에 있으면 대각선 위로 겨눈다 (키 큰 보스는 앞으로 쏴도 맞는다)
+    const high = all.some((e) => has(e, C.enemy) && !has(e, C.flyer) && !has(e, C.boss) && e.pos.y < p.pos.y - ts * 0.6 && (e.pos.x - p.pos.x) * (p.facing ?? 1) > 0 && Math.abs(e.pos.x - p.pos.x) < ts * 4);
+    if ((!ahead && all.some((e) => has(e, C.flyer) && e.pos.y < p.pos.y - ts && Math.abs(e.pos.x - p.pos.x) < ts * 3)) || (!ahead && high)) out.push("up");
   }
   if (best[0] > 0) out.push("right");
   if (best[0] < 0) out.push("left");
