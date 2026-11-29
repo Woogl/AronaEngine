@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "solids": [
+    {"shape":"box","size":[26,26,2],"at":[-13,-117,1],"color":"#ffffff"},
+    {"shape":"box","size":[26,26,2],"at":[-13,-91,1],"color":"#111111"},
+    {"shape":"box","size":[26,26,2],"at":[-13,-65,1],"color":"#ffffff"},
+    {"shape":"box","size":[26,26,2],"at":[-13,-39,1],"color":"#111111"},
+    {"shape":"box","size":[26,26,2],"at":[-13,-13,1],"color":"#ffffff"},
+    {"shape":"box","size":[26,26,2],"at":[-13,13,1],"color":"#111111"},
+    {"shape":"box","size":[26,26,2],"at":[-13,39,1],"color":"#ffffff"},
+    {"shape":"box","size":[26,26,2],"at":[-13,65,1],"color":"#111111"},
+    {"shape":"box","size":[26,26,2],"at":[-13,91,1],"color":"#ffffff"},
+    {"shape":"box","size":[26,26,2],"at":[-13,117,1],"color":"#111111"},
+    {"shape":"box","size":[26,26,2],"at":[13,-117,1],"color":"#111111"},
+    {"shape":"box","size":[26,26,2],"at":[13,-91,1],"color":"#ffffff"},
+    {"shape":"box","size":[26,26,2],"at":[13,-65,1],"color":"#111111"},
+    {"shape":"box","size":[26,26,2],"at":[13,-39,1],"color":"#ffffff"},
+    {"shape":"box","size":[26,26,2],"at":[13,-13,1],"color":"#111111"},
+    {"shape":"box","size":[26,26,2],"at":[13,13,1],"color":"#ffffff"},
+    {"shape":"box","size":[26,26,2],"at":[13,39,1],"color":"#111111"},
+    {"shape":"box","size":[26,26,2],"at":[13,65,1],"color":"#ffffff"},
+    {"shape":"box","size":[26,26,2],"at":[13,91,1],"color":"#111111"},
+    {"shape":"box","size":[26,26,2],"at":[13,117,1],"color":"#ffffff"}
+  ]
+}

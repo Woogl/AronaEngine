@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "player": {},
+    "racer": {},
+    "base": {},
+    "helm": {},
+    "body3d": {"friction":0},
+    "car": {"power":1150,"top":1250,"stop":1700,"lock":30,"grip":3.4,"wheel":11,"ride":9},
+    "height": {"tall":34},
+    "stuck": {}
+  },
+  "collider": {"w":112,"h":50},
+  "sprite": "car_player"
+}

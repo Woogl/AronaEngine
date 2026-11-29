@@ -27,7 +27,7 @@ const wave = { enum: ["sine", "square", "triangle", "sawtooth"] };
 const world = obj({ width: num, height: num, background: str }, ["width", "height", "background"]);
 const numOrVar = { type: ["number", "string"] };
 const orbit = {
-  ...obj({ distance: numOrVar, pitch: { ...numOrVar, description: "내려다보는 각도 (도, 기본 35)" }, yaw: { ...numOrVar, description: "보는 방향 (도, 0 = +x, 기본 -90 = 2D 화면처럼 -y 쪽)" }, fov: { ...num, description: "세로 시야각 (도, 기본 40)" } }, ["distance"]),
+  ...obj({ distance: numOrVar, pitch: { ...numOrVar, description: "내려다보는 각도 (도, 기본 35)" }, yaw: { ...numOrVar, description: "보는 방향 (도, 0 = +x, 기본 -90 = 2D 화면처럼 -y 쪽)" }, fov: { ...numOrVar, description: "세로 시야각 (도, 기본 40, 1~179 로 자른다)" } }, ["distance"]),
   description: "3D 카메라: follow 엔티티를 distance 만큼 떨어져 내려다본다. 값은 숫자나 숫자 vars 이름. 있으면 그 씬은 3D 로 그린다 (docs/rules/game-3d.md)",
   [TOPIC]: "3d",
 };
@@ -446,6 +446,7 @@ export function gameSchema(registry: SystemRegistry): S {
             bgm: str,
             onWin: str,
             onLose: str,
+            readyTicks: { ...num, description: "이 씬에서 플레이어 조작이 먹기 시작하는 sceneTick (출발 카운트다운처럼 처음 n 틱은 일부러 입력에 반응하지 않는다. 기본 0). 게임 시스템이 ctx.def.scenes 에서 읽어 그동안 조작을 막고, 브라우저 스모크 검사는 이만큼 기다린 뒤 입력 반응을 본다" },
             result: { enum: ["won", "lost"], description: "결과 화면 씬: 헤드리스는 여기서 판 종료" },
             backdrop,
             dark: { ...str, description: "2D 어둠 색 (#rgb·#rrggbb, #fff = 어둠 없음): 월드 층에 곱한다. glow 컴포넌트 엔티티 둘레만 밝다" },

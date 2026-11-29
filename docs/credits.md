@@ -79,9 +79,12 @@
 - 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
 ## games/parcel-dash
-- 모델: Car Kit 3.1 (van·sedan·cone·box) · City Kit Suburban 2.0 (집·나무·화분) · City Kit Commercial 2.1 (가게·빌딩) · City Kit Roads 2.0 (길·가로등) — Kenney, https://kenney.nl/assets , CC0
+- 모델: Car Kit 3.1 (race·race-future·sedan-sports·hatchback-sports) · City Kit Roads 2.0 (길·연석·가로등) · City Kit Commercial 2.1 (빌딩·마천루) · Racing Kit 2.0 (출발 문·깃발) · City Kit Suburban 2.0 (화분) — Kenney, https://kenney.nl/assets , CC0
 - 모델: Mini Characters (character-male-a·female-a·male-c, 서기·걷기 동작) — Kenney, https://kenney.nl/assets , CC0 (`models/walker_a`·`walker_b`·`walker_c`)
 - 수정(모델): 따로 있던 색 그림(`Textures/colormap.png`)을 각 `.glb` 안에 넣었다 (모양·색 그대로)
+- 음악: Music Loops (Alpha Dance, Space Cadet) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/race`·`audio/title`)
+- 소리: Synth Voice (카운트다운·GO·승패 목소리) · Sci-Fi Sounds (니트로·패드·바퀴) · Impact Sounds (부딪힘) — Kenney, https://kenney.nl/assets , CC0
+- 수정(소리): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 로 다시 인코딩 (길이·반복 그대로)
 
 ## modules/rigid
 - 물리 엔진: Rapier 2D (`@dimforge/rapier2d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0

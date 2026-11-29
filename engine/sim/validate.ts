@@ -466,6 +466,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const [name, sc] of Object.entries(def.scenes)) {
       for (const k of ["onWin", "onLose"] as const) if (sc[k]) need(scenes.has(sc[k]!), `scenes.${name}.${k}: 없는 씬 "${sc[k]}"`);
       if (sc.bgm) need(music.has(sc.bgm), `scenes.${name}.bgm: 없는 음악 "${sc.bgm}"`);
+      need(sc.readyTicks === undefined || (Number.isInteger(sc.readyTicks) && sc.readyTicks >= 0), `scenes.${name}.readyTicks: 0 이상 정수 (${sc.readyTicks})`);
     }
   } else need(!def.startScene, "startScene: scenes 가 없음");
 
