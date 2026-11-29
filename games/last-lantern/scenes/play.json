@@ -1,0 +1,387 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "vars": {
+    "ready": 0,
+    "hp": 100,
+    "maxHp": 100,
+    "baseHp": 100,
+    "lvl": 1,
+    "xp": 0,
+    "xpNext": 5,
+    "kills": 0,
+    "time": 0,
+    "clock": "00:00",
+    "lightR": 110,
+    "wKnife": 0,
+    "wArrow": 0,
+    "wAxe": 0,
+    "wFlask": 0,
+    "wPulse": 0,
+    "pMight": 0,
+    "pHaste": 0,
+    "pWick": 0,
+    "pHeart": 0,
+    "cdKnife": 0,
+    "cdArrow": 0,
+    "cdFlask": 0,
+    "cdPulse": 0,
+    "aimX": 1,
+    "aimY": 0,
+    "pending": 0,
+    "picked": -1,
+    "card1": "",
+    "card2": "",
+    "card3": "",
+    "build": "",
+    "banner": "",
+    "bannerT": 0,
+    "bossHp": 0,
+    "bossMax": 1,
+    "bossName": "",
+    "dead": 0,
+    "won": 0,
+    "heroSpeed": 1,
+    "heroMight": 1,
+    "hitT": -99,
+    "coinT": -99,
+    "dashT": 0,
+    "dashCd": 0,
+    "dashMax": 100,
+    "dashReady": 100
+  },
+  "systems": [
+    {"use":"leave","with":{"scene":"title"}},
+    {
+      "use": "setup",
+      "with": {
+        "heroes": {
+          "knight": {"prefab":"hero_knight","weapon":"wKnife","hp":120,"speedRatio":1,"mightRatio":1,"name":"기사"},
+          "elf": {"prefab":"hero_elf","weapon":"wArrow","hp":100,"speedRatio":1.12,"mightRatio":1,"name":"엘프"},
+          "dwarf": {"prefab":"hero_dwarf","weapon":"wAxe","hp":140,"speedRatio":0.92,"mightRatio":1,"name":"드워프"},
+          "wizard": {"prefab":"hero_wizard","weapon":"wFlask","hp":90,"speedRatio":1,"mightRatio":1.15,"name":"마법사"},
+          "lizard": {"prefab":"hero_lizard","weapon":"wPulse","hp":110,"speedRatio":1.05,"mightRatio":1,"name":"도마뱀"}
+        },
+        "at": {"x":640,"y":456}
+      }
+    },
+    {"use":"inputMove","with":{"tag":"player","speed":80}},
+    {
+      "use": "heroPace",
+      "with": {"perWick":0.04,"dash":"dash","dashSpeed":300,"dashTicks":12,"cooldownTicks":100,"dashEvent":"roll"}
+    },
+    {
+      "use": "foeAI",
+      "with": {
+        "keepNear": 90,
+        "keepFar": 140,
+        "slideRatio": 0.84,
+        "aimedBolt": "ember_bolt",
+        "ringBolt": "rock_bolt",
+        "bossBolt": "demon_bolt",
+        "maxFoes": 320,
+        "rageRatio": 0.5,
+        "repathTicks": 20,
+        "castEvent": "cast",
+        "summonEvent": "summon"
+      }
+    },
+    {"use":"moveAndCollide","with":{"tag":"player","obstacles":["pillar","crate"],"pushables":"crate"}},
+    {"use":"moveAndCollide","with":{"tag":"foe","obstacles":["foe","pillar","crate"]}},
+    {"use":"move","with":{"tag":["hitter","bolt","flask","gem","pop"]}},
+    {"use":"followParent"},
+    {
+      "use": "weapons",
+      "with": {
+        "knife": {
+          "prefab": "knife",
+          "everyTicks": [60,54,48,42,36],
+          "count": [1,2,2,3,4],
+          "dmg": [10,12,14,17,20],
+          "pierce": [0,0,1,1,2],
+          "speed": 260
+        },
+        "arrow": {
+          "prefab": "arrow",
+          "everyTicks": [58,54,50,44,38],
+          "count": [1,1,2,3,3],
+          "dmg": [12,15,17,20,25],
+          "pierce": [2,3,3,3,5],
+          "speed": 320,
+          "spread": 12
+        },
+        "axe": {"prefab":"axe","count":[1,2,3,3,4],"dmg":[9,10,12,15,18],"radius":[30,32,38,40,44],"turn":[5,5,5,6,6]},
+        "flask": {
+          "prefab": "flask",
+          "pool": "pool",
+          "everyTicks": [150,140,130,115,100],
+          "count": [1,1,2,2,3],
+          "dmg": [6,7,8,10,12],
+          "radius": [18,22,22,24,28],
+          "lifeTicks": [150,160,170,210,230],
+          "reach": 170,
+          "flightTicks": 30
+        },
+        "pulse": {
+          "prefab": "pulse_blast",
+          "ring": "light_ring",
+          "everyTicks": [170,160,140,130,110],
+          "dmg": [14,16,20,26,32],
+          "radius": [54,62,64,74,76],
+          "knock": 260
+        },
+        "perMight": 0.1,
+        "perHaste": 0.08,
+        "hold": 12,
+        "throwEvent": "throw",
+        "pulseEvent": "pulse",
+        "splashEvent": "splash"
+      }
+    },
+    {"use":"overlap","with":{"a":"hitter","b":"foe","event":"strike"}},
+    {"use":"overlap","with":{"a":"player","b":"foe","event":"touch"}},
+    {"use":"overlap","with":{"a":"player","b":"bolt","event":"touch"}},
+    {"use":"overlap","with":{"a":"player","b":"chest","enterEvent":"open"}},
+    {"use":"hurt","with":{"on":"touch","invulnTicks":45,"event":"ouch"}},
+    {
+      "use": "combat",
+      "with": {
+        "strike": "strike",
+        "ouch": "ouch",
+        "flashTicks": 5,
+        "stunTicks": 9,
+        "popup": "popup",
+        "maxPopups": 6,
+        "coins": [{"xp":20,"prefab":"coin_red"},{"xp":4,"prefab":"coin_blue"},{"xp":1,"prefab":"coin"}],
+        "healPrefab": "heal",
+        "healRatio": 0.012,
+        "bombPrefab": "bomb",
+        "bombRatio": 0.005,
+        "chestPrefab": "chest",
+        "heroFlash": "#ff4a4a",
+        "fallTicks": 120,
+        "dawnTicks": 150,
+        "lostScene": "fallen",
+        "wonScene": "dawn",
+        "lostTitle": "등불이 꺼졌다",
+        "wonTitle": "새벽이 밝았다",
+        "summary": "{hero}  ·  {time} 버팀  ·  처치 {kills}  ·  Lv {lvl}",
+        "soundTicks": 5,
+        "hitEvent": "hit",
+        "struckEvent": "struck",
+        "dieEvent": "die",
+        "bigDieEvent": "crash",
+        "hurtEvent": "hurt",
+        "fallEvent": "fall",
+        "dawnEvent": "dawn"
+      }
+    },
+    {
+      "use": "loot",
+      "with": {
+        "pullRatio": 0.55,
+        "pullSpeed": 260,
+        "grab": 8,
+        "heal": 30,
+        "bombDmg": 9999,
+        "bombBossDmg": 300,
+        "bombReach": {"x":260,"y":150},
+        "bombRing": "boom_ring",
+        "chestOpen": "chest_open",
+        "open": "open",
+        "xpBase": 5,
+        "xpStep": 4,
+        "xpGrow": 0.4,
+        "soundTicks": 4,
+        "coinEvent": "coin",
+        "healEvent": "heal",
+        "boomEvent": "boom",
+        "chestEvent": "treasure",
+        "levelEvent": "levelup"
+      }
+    },
+    {
+      "use": "upgrades",
+      "with": {
+        "list": {
+          "knife": {
+            "var": "wKnife",
+            "name": "단검",
+            "icon": "dungeon_weapon_knife",
+            "weapon": true,
+            "lines": ["가까운 적에게 단검을 던진다","단검 +1, 피해 +","적을 하나 더 꿰뚫는다, 더 자주","단검 +1, 피해 +","단검 +1, 꿰뚫기 +1"]
+          },
+          "arrow": {
+            "var": "wArrow",
+            "name": "화살",
+            "icon": "dungeon_weapon_arrow",
+            "weapon": true,
+            "lines": ["가까운 적 쪽으로 줄줄이 꿰뚫는 화살을 쏜다","피해 +, 꿰뚫기 +1","화살 +1","화살 +1, 더 자주","피해 +, 꿰뚫기 +2"]
+          },
+          "axe": {
+            "var": "wAxe",
+            "name": "도끼",
+            "icon": "dungeon_weapon_throwing_axe",
+            "weapon": true,
+            "lines": ["도끼가 둘레를 돌며 적을 친다","도끼 +1","도끼 +1, 더 넓게","피해 +, 더 빨리 돈다","도끼 +1, 피해 +"]
+          },
+          "flask": {
+            "var": "wFlask",
+            "name": "불꽃 병",
+            "icon": "dungeon_flask_big_blue",
+            "weapon": true,
+            "lines": ["병을 던져 그 자리를 불바다로","불바다가 커진다","병 +1","더 오래 탄다, 피해 +","병 +1, 더 크게"]
+          },
+          "pulse": {
+            "var": "wPulse",
+            "name": "등불 파동",
+            "icon": "lantern",
+            "weapon": true,
+            "lines": ["등불이 빛을 터뜨려 둘레의 적을 밀어낸다","더 넓게","피해 +, 더 자주","더 넓게, 피해 +","더 자주, 피해 +"]
+          },
+          "might": {
+            "var": "pMight",
+            "name": "힘",
+            "icon": "dungeon_weapon_red_gem_sword",
+            "weapon": false,
+            "lines": ["모든 피해 +10%","모든 피해 +10%","모든 피해 +10%","모든 피해 +10%","모든 피해 +10%"]
+          },
+          "haste": {
+            "var": "pHaste",
+            "name": "서두름",
+            "icon": "dungeon_flask_big_green",
+            "weapon": false,
+            "lines": ["모든 무기가 8% 더 자주","모든 무기가 8% 더 자주","모든 무기가 8% 더 자주","모든 무기가 8% 더 자주","모든 무기가 8% 더 자주"]
+          },
+          "wick": {
+            "var": "pWick",
+            "name": "등불 심지",
+            "icon": "dungeon_flask_big_yellow",
+            "weapon": false,
+            "lines": [
+              "등불이 넓어진다: 동전을 더 멀리서 끌어오고 조금 빨라진다",
+              "등불이 넓어진다: 동전을 더 멀리서 끌어오고 조금 빨라진다",
+              "등불이 넓어진다: 동전을 더 멀리서 끌어오고 조금 빨라진다",
+              "등불이 넓어진다: 동전을 더 멀리서 끌어오고 조금 빨라진다",
+              "등불이 넓어진다: 동전을 더 멀리서 끌어오고 조금 빨라진다"
+            ]
+          },
+          "heart": {
+            "var": "pHeart",
+            "name": "활력",
+            "icon": "dungeon_flask_big_red",
+            "weapon": false,
+            "lines": ["최대 체력 +20","최대 체력 +20","최대 체력 +20","최대 체력 +20","최대 체력 +20"]
+          }
+        },
+        "maxWeapons": 4,
+        "rest": {"name":"회복 물약","icon":"dungeon_flask_red","line":"체력 40 회복","heal":40},
+        "pickHeal": 5,
+        "scene": "levelup",
+        "newText": "새 무기·능력",
+        "levelText": "Lv {from} → {to}",
+        "pickEvent": "pick"
+      }
+    },
+    {
+      "use": "director",
+      "with": {
+        "waves": [
+          {"from":0,"to":120,"prefab":"tiny_zombie","everyTicks":50,"count":2},
+          {"from":120,"to":300,"prefab":"tiny_zombie","everyTicks":70,"count":3},
+          {"from":15,"to":150,"prefab":"goblin","everyTicks":70,"count":2},
+          {"from":50,"to":240,"prefab":"imp","everyTicks":60,"count":2},
+          {"from":80,"to":260,"prefab":"skelet","everyTicks":55,"count":2},
+          {"from":110,"to":300,"prefab":"muddy","everyTicks":150,"count":1},
+          {"from":130,"to":330,"prefab":"chort","everyTicks":70,"count":2},
+          {"from":160,"to":330,"prefab":"swampy","everyTicks":120,"count":2},
+          {"from":180,"to":360,"prefab":"wogol","everyTicks":60,"count":2},
+          {"from":200,"to":420,"prefab":"orc_warrior","everyTicks":55,"count":2},
+          {"from":210,"to":330,"prefab":"tiny_slug","everyTicks":90,"count":3},
+          {"from":250,"to":600,"prefab":"masked_orc","everyTicks":70,"count":2},
+          {"from":240,"to":600,"prefab":"orc_shaman","everyTicks":200,"count":1},
+          {"from":260,"to":600,"prefab":"pumpkin_dude","everyTicks":60,"count":2},
+          {"from":290,"to":600,"prefab":"doc","everyTicks":70,"count":2},
+          {"from":300,"to":600,"prefab":"slug","everyTicks":180,"count":1},
+          {"from":320,"to":600,"prefab":"necromancer","everyTicks":400,"count":1},
+          {"from":340,"to":600,"prefab":"zombie","everyTicks":50,"count":3},
+          {"from":360,"to":600,"prefab":"ice_zombie","everyTicks":70,"count":2},
+          {"from":420,"to":900,"prefab":"imp","everyTicks":90,"count":3}
+        ],
+        "events": [
+          {"at":1,"prefab":"tiny_zombie","count":0,"ring":false,"text":"등불 하나로 새벽까지 버텨라","boss":""},
+          {"at":60,"prefab":"tiny_zombie","count":16,"ring":true,"text":"좀비 떼가 에워싼다!","boss":""},
+          {"at":150,"prefab":"big_zombie","count":1,"ring":false,"text":"거대 좀비가 나타났다!","boss":""},
+          {"at":210,"prefab":"tiny_slug","count":20,"ring":true,"text":"민달팽이 떼가 기어 온다!","boss":""},
+          {"at":300,"prefab":"ogre","count":1,"ring":false,"text":"오우거가 다가온다!","boss":""},
+          {"at":360,"prefab":"zombie","count":24,"ring":true,"text":"사방에서 몰려온다!","boss":""},
+          {"at":420,"prefab":"big_demon","count":1,"ring":false,"text":"대악마가 깨어났다! 쓰러뜨리면 새벽이 온다","boss":"대악마"}
+        ],
+        "spawnDist": 290,
+        "ringDist": 170,
+        "margin": 28,
+        "maxFoes": 320,
+        "hpGrowSeconds": 300,
+        "bannerTicks": 210,
+        "alertEvent": "alert"
+      }
+    },
+    {"use":"stats","with":{"perHeart":20,"lightBase":110,"perWick":16,"flicker":3,"fadeTicks":100}},
+    {"use":"motionState","with":{"tag":"hero","air":false}},
+    {
+      "use": "animate",
+      "with": {
+        "tag": "knight",
+        "state": "motion.state",
+        "pictures": {"idle":"dungeon_knight_m_idle","run":"dungeon_knight_m_run"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {"tag":"elf","state":"motion.state","pictures":{"idle":"dungeon_elf_f_idle","run":"dungeon_elf_f_run"}}
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "dwarf",
+        "state": "motion.state",
+        "pictures": {"idle":"dungeon_dwarf_m_idle","run":"dungeon_dwarf_m_run"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "wizard",
+        "state": "motion.state",
+        "pictures": {"idle":"dungeon_wizzard_f_idle","run":"dungeon_wizzard_f_run"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "lizard",
+        "state": "motion.state",
+        "pictures": {"idle":"dungeon_lizard_m_idle","run":"dungeon_lizard_m_run"}
+      }
+    },
+    {"use":"countdown","with":{"field":["flash.ticks","blink.ticks"]}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
+    {"use":"tween","with":{"tag":"pop","field":"look.alpha","from":1,"to":0,"seconds":0.53,"ease":"inQuad"}},
+    {"use":"outside","with":{"tag":["hitter","bolt"],"destroy":true}},
+    {"use":"scenePush","with":{"scene":"pause","action":"menu"}}
+  ],
+  "hud": [
+    {"bar":{"value":"xp","max":"xpNext","w":960,"h":8,"back":"#1a1424"},"x":0,"y":0,"color":"#f4c542"},
+    {"icon":"dungeon_226","repeat":"one","x":14,"y":38,"size":22},
+    {"bar":{"value":"hp","max":"maxHp","w":180,"h":14,"back":"#2a1420"},"x":46,"y":20,"color":"#e0444e"},
+    {"text":"{hp} / {maxHp}","x":234,"y":33,"size":15,"color":"#f4ead2"},
+    {"bar":{"value":"dashReady","max":"dashMax","w":180,"h":5,"back":"#1a1424"},"x":46,"y":40,"color":"#8ad0ff"},
+    {"text":"{clock}","x":480,"y":44,"align":"center","size":32,"color":"#f4ead2"},
+    {"text":"Lv {lvl}","x":946,"y":34,"align":"right","size":20,"color":"#f4c542"},
+    {"icon":"dungeon_216","repeat":"one","x":846,"y":62,"size":18},
+    {"text":"{kills}","x":946,"y":60,"align":"right","size":16,"color":"#f4ead2"},
+    {"text":"{banner}","x":480,"y":120,"align":"center","size":24,"color":"#ffcf6a"},
+    {"text":"{bossName}","x":480,"y":494,"align":"center","size":18,"color":"#ff8a6a"},
+    {"bar":{"value":"bossHp","max":"bossMax","w":420,"h":12,"back":"#0000"},"x":270,"y":504,"color":"#d8343e"}
+  ],
+  "bgm": "crypt"
+}

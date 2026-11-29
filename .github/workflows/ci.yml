@@ -62,7 +62,7 @@ jobs:
       - name: 봇 플레이 통계
         shell: bash # -eo pipefail: | tail 이 sim 실패를 숨기지 않게
         run: |
-          npm run sim -- ember-crypt --bot slayer --seeds 1-10 | tail -1
+          npm run sim -- last-lantern --bot knight --seeds 1-10 --ticks 3600 | tail -1
           npm run sim -- platformer --bot jumper --seeds 1-5 --ticks 36000 | tail -1
           for g in $(ls community 2>/dev/null); do npm run sim -- "$g" --seeds 1-3 | tail -1; done # 커뮤니티 게임: 봇이 끝까지 돈다
       - id: pages

@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "foe": {"hp":120,"maxHp":120,"dmg":10,"speed":30,"xp":6,"knock":0.4},
+    "caster": {"every":240,"summon":"tiny_zombie","n":3}
+  },
+  "collider": {"w":12,"h":8},
+  "sprite": "dungeon_necromancer",
+  "facing": -1,
+  "z": 4
+}
