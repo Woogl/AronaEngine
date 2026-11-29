@@ -2,8 +2,8 @@
 // 촌장 집에 들어가 촌장에게 첫 동료를 받고, 사당지기 셋을 차례로 찾아가며(레벨이 모자라면 그 지역 요괴와 겨뤄 키우고) 전투에서는 상성이 좋은 기술을 고르고,
 // 약해진 야생 요괴에게 부적을 던져 동료를 늘리고, 인장 셋으로 대숲 북문을, 사당의 큰 열쇠로 안쪽 문을 열어 텐구와 겨룬다.
 import { entities } from "../../engine/sim/ecs.ts";
-import type { Policy } from "../../engine/sim/headless.ts";
-import { findPath, solidAt } from "../../engine/sim/tilemap.ts";
+import { botPath, type Policy } from "../../engine/sim/headless.ts";
+import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { C, V, vars } from "./components.gen.ts";
 
@@ -27,21 +27,23 @@ const dist = (a: Spot, b: Spot) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - 
 /** 지금 씬이 적용된 정의 (길 찾기는 씬의 타일맵으로) */
 const sceneDef = (s: State, def: GameDef): GameDef => ({ ...def, ...(def.scenes?.[s.scene] ?? {}) }) as GameDef;
 
-/** 목표 쪽으로 가는 방향 액션 (8방향, 2px 안이면 그 축은 멈춤) */
-function steer(from: Spot, to: Spot): string[] {
+/** 목표 쪽으로 가는 방향 액션 (8방향, slack px 안이면 그 축은 멈춤) */
+function steer(from: Spot, to: Spot, slack = 2): string[] {
   const out: string[] = [];
   const dx = to.x - from.x, dy = to.y - from.y;
-  if (dx < -2) out.push("left");
-  if (dx > 2) out.push("right");
-  if (dy < -2) out.push("up");
-  if (dy > 2) out.push("down");
+  if (dx < -slack) out.push("left");
+  if (dx > slack) out.push("right");
+  if (dy < -slack) out.push("up");
+  if (dy > slack) out.push("down");
   return out;
 }
 
-/** 벽을 돌아 목표로 걷는 방향 (길이 없으면 곧장) */
+/** 벽을 돌아 목표로 걷는 방향 (이어진 길이 없으면 가장 가까이 가는 쪽, 이미 닿았으면 곧장) */
 function walk(s: State, def: GameDef, me: Spot, to: Spot): string[] {
-  const path = findPath(sceneDef(s, def), me, to, 6);
-  return steer(me, path?.[0] ?? to);
+  const path = botPath(def, me, to); // Policy 가 받은 def 는 씬이 적용된 정의: 그 씬 nav (몸 반지름 6)
+  // 꺾임점은 벽에서 반지름만큼만 떨어져 있으니 1px 까지 맞춰 간다 (어긋난 채 벽 모서리에 걸리지 않게). 마지막 구간은 목표(문·사람 옆처럼 걸을 수 있는 곳 밖일 수 있다)로 곧장
+  const next = path.find((p) => steer(me, p, 1).length > 0);
+  return next && next !== path.at(-1) ? steer(me, next, 1) : steer(me, to);
 }
 
 /** 이 쪽을 본다 (이미 보고 있으면 홀수 틱마다 attack 을 새로 누른다) */

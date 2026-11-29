@@ -65,6 +65,7 @@
       }
     ]
   },
+  "nav": {"cell":2,"radius":6},
   "bgm": "boss",
   "vars": {}
 }

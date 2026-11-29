@@ -1,10 +1,14 @@
 // 헤드리스 러너: 브라우저 없이 게임을 끝까지 돌린다. AI의 자동 플레이테스트/회귀 테스트의 핵심.
+import { findPath, navMesh } from "./nav.ts";
 import { applySaves, memorySaves } from "./save.ts";
 import { createState, hashState, sceneDef, step } from "./world.ts";
-import type { GameDef, GameEvent, State, SystemRegistry, Vars } from "./types.ts";
+import type { GameDef, GameEvent, State, SystemRegistry, Vars, Vec } from "./types.ts";
 
 /** 봇 정책: 현재 상태를 보고 이번 틱에 누를 액션들을 반환. 반드시 결정론적이어야 한다. def 는 현재 씬이 적용된 정의 */
 export type Policy = (state: State, def: GameDef) => string[];
+
+/** 봇용 길 찾기: 시스템의 ctx.path 와 같은 길 (def 는 Policy 가 받은 정의, 그 씬의 nav 로) */
+export const botPath = (def: GameDef, from: Vec, to: Vec): Vec[] => findPath(navMesh(def), from, to);
 
 export interface Replay {
   seed: number;
