@@ -181,6 +181,6 @@ a{color:var(--deep);font-size:18px;font-weight:800;text-decoration:none}a b{disp
 img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;border-radius:10px;margin-bottom:10px;background:#0c1a2e;image-rendering:pixelated}
 @media (max-width:600px){header{padding:28px 12px 44px}header div{padding:14px 16px}#find{padding:10px}#tags{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}#tags button{flex:none}ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}li{padding:8px;border-radius:12px}a{font-size:15px}p,.by{font-size:12px}.f span{font-size:11px;padding:0 5px}}
 @media (prefers-reduced-motion:reduce){li{transition:none}li:hover{transform:none}}</style></head>
-<body><header><div><h1>${SITE_TITLE}</h1><p>AI 가 만들고 검증하는 브라우저 게임 엔진으로 만든 게임들</p></div></header><main>${findHtml}<section id="games"><ul>${items}</ul></section>${communityHtml}${localHtml}${records ? RECORDS_HTML : ""}${galleryComments()}</main>
+<body><header><div><h1>${SITE_TITLE}</h1><p>설치 없이 브라우저에서 바로 즐기는 게임 모음</p></div></header><main>${findHtml}<section id="games"><ul>${items}</ul></section>${communityHtml}${localHtml}${records ? RECORDS_HTML : ""}${galleryComments()}</main>
 <script>${FIND_SCRIPT}</script>${records ? `<script>${RECORDS_SCRIPT}</script>` : ""}</body></html>`;
 }
