@@ -32,7 +32,8 @@
     "debris": {},
     "player": {},
     "cursor": {},
-    "link": {}
+    "link": {},
+    "slash": {}
   },
   "initial": [],
   "transition": {"kind":"iris","seconds":0.6,"color":"#1b2a41"},
@@ -41,8 +42,11 @@
     {"use":"move","with":{"tag":"cursor"}},
     {"use":"clampToWorld","with":{"tag":"cursor"}},
     {
-      "use": "poke",
+      "use": "slice",
       "with": {
+        "swipe": 6,
+        "gap": 14,
+        "trail": "slash",
         "radius": 260,
         "power": 900,
         "debris": 3,
@@ -85,6 +89,8 @@
     },
     {"use":"gravity","with":{"tag":"debris","g":1800}},
     {"use":"move","with":{"tag":"debris"}},
+    {"use":"tween","with":{"tag":"slash","field":"look.alpha","from":1,"to":0,"seconds":0.16,"ease":"inQuad"}},
+    {"use":"tween","with":{"tag":"slash","field":"look.scale","from":1.15,"to":0.5,"seconds":0.16}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"countdown","with":{"field":"flash.ticks"}}
   ],
@@ -133,10 +139,10 @@
     "puff": {"count":5,"speed":[30,110],"lifespan":0.3,"size":5,"colors":["#ffffff","#e6e6e6"]}
   },
   "fx": {"pop":"dust","boom":"blast","shatter":"shards","landed":"cheer","snip":"fray","thud":"puff"},
-  "shake": {"boom":10,"thud":2,"landed":3},
+  "shake": {"boom":10,"pop":4,"snip":3,"shatter":4,"thud":2,"landed":3},
   "hud": [
     {"text":"STAGE {level}","x":40,"y":64,"size":40,"color":"#1b2a41","shadow":false},
-    {"text":"누른 횟수 {taps} · 목표 {par}","x":40,"y":106,"size":24,"color":"#1b2a41","shadow":false},
+    {"text":"벤 횟수 {taps} · 목표 {par}","x":40,"y":106,"size":24,"color":"#1b2a41","shadow":false},
     {"text":"{hint}","x":800,"y":64,"align":"center","size":30,"color":"#1b2a41","shadow":false},
     {"text":"Z 다시","x":1560,"y":64,"align":"right","size":24,"color":"#1b2a41","shadow":false},
     {"text":"{notice}","x":800,"y":250,"align":"center","size":64},

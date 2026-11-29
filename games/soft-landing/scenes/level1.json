@@ -19,7 +19,7 @@
     "level": 1,
     "par": 2,
     "next": "level2",
-    "hint": "나무 상자를 눌러 없애세요",
+    "hint": "나무 상자를 그어 베세요",
     "taps": 0,
     "phase": 0,
     "timer": 0,
