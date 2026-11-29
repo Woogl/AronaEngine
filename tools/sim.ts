@@ -1,6 +1,6 @@
 // 헤드리스 시뮬레이션 CLI. AI가 게임을 "플레이"하고 결과를 숫자로 읽는 도구.
 //   npm run sim -- <game> [--bot <이름>]  (봇을 안 주면 썸네일 봇: thumbnail.bot, 없으면 idle 이 아닌 마지막 봇) [--seeds 1-20] [--ticks 7200] [--replay file.json] [--trace] [--dump] [--json]
-//   --replay: 브라우저가 기록한 리플레이 파일(PlayLog: 게임 목록의 "리플레이 내보내기" 또는 __engine.exportReplay())의 판마다 다시 돌려
+//   --replay: 브라우저가 기록한 리플레이 파일(PlayLog: 콘솔의 __engine.exportReplay())의 판마다 다시 돌려
 //             끝 상태(status·ticks·vars)와 재현 여부를 낸다. reproduced: 기록한 해시와 같다, sameBuild: 기록한 빌드가 지금 코드와 같다 (다르면 그 커밋을 받아 돌린다)
 //   --dump: 첫 시드의 마지막 상태를 엔티티별 JSON 으로 출력 (AI 디버깅용. 리플레이와 함께 쓰면 마지막 판의 끝 상태)
 //   --json: 결과를 JSON 문서 하나로만 출력 (도구·에이전트가 읽기용). 성공 { ok: true, game, bot, runs, summary }·리플레이 { ok: true, game, rounds },

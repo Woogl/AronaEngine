@@ -22,7 +22,14 @@
       "with": {"button":"stage_button","worlds":[2,3,2],"x":124,"y":384,"gap":116,"lockedAlpha":0.35}
     },
     {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap","moveEvent":"move"}},
-    {"use":"buttonSkin"},
+    {
+      "use": "animate",
+      "with": {"tag":"stage_button","state":"button.focused","pictures":{"true":"btn_stage_on","false":"btn_stage"}}
+    },
+    {
+      "use": "animate",
+      "with": {"tag":"small_button","state":"button.focused","pictures":{"true":"btn_small_on","false":"btn_small"}}
+    },
     {
       "use": "menu",
       "with": {

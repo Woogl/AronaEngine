@@ -72,16 +72,6 @@ const rules = system(
   },
 );
 
-/** 그림 버튼: 포커스가 있으면 skin.on, 없으면 skin.normal 그림 (Kenney UI 버튼의 노랑·파랑) */
-const buttonSkin = system({}, "button·skin 엔티티의 sprite 를 button.focused 면 skin.on, 아니면 skin.normal 로 둔다. focus 뒤에 둔다", (ctx) => {
-  for (const t of ctx.tables(C.skin, C.button)) {
-    const c = core(t);
-    const focused = fieldCol(t, F.button.focused), normal = fieldCol(t, F.skin.normal), on = fieldCol(t, F.skin.on);
-    if (!focused || !normal || !on) continue;
-    for (let r = 0; r < t.ids.length; r++) c.sprite[r] = String(focused[r] === true ? on[r] : normal[r]);
-  }
-});
-
 /** 체크포인트: 깃발에 닿으면(overlap enterEvent, 서 있는 동안 한 번) 처음일 때만 켜고 자리를 기억한다. 다시 시작한 씬의 첫 틱에 플레이어를 그 자리에 세운다 */
 const checkpoint = system(
   { reach: ref("event"), flag: ref("component"), lit: ref("picture"), player: ref("component"), event: emits() },
@@ -284,4 +274,4 @@ const king = system(
   },
 );
 
-export const systems: SystemRegistry = { shuttle, dash, rules, buttonSkin, checkpoint, stage, menu, stageButtons, king };
+export const systems: SystemRegistry = { shuttle, dash, rules, checkpoint, stage, menu, stageButtons, king };
