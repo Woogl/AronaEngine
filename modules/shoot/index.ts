@@ -117,10 +117,13 @@ const shoot = system(
   },
   {
     components: { shooter: SHOOTER },
-    check: (p) =>
-      p.action !== undefined
-        ? p.everyTicks === undefined || p.everyBeats !== undefined ? "action(버튼 사격)에는 everyTicks 만 쓴다 (everyBeats 는 자동 사격용)" : undefined
-        : (p.everyTicks === undefined) === (p.everyBeats === undefined) ? "everyTicks 와 everyBeats 중 하나만 적는다" : undefined,
+    check: (p, def) => {
+      if (p.action !== undefined) return p.everyTicks === undefined || p.everyBeats !== undefined ? "action(버튼 사격)에는 everyTicks 만 쓴다 (everyBeats 는 자동 사격용)" : undefined;
+      if ((p.everyTicks === undefined) === (p.everyBeats === undefined)) return "everyTicks 와 everyBeats 중 하나만 적는다";
+      if (p.everyBeats === undefined) return undefined;
+      if (!(Number(p.everyBeats) > 0)) return "everyBeats 는 양수 박 수";
+      return Object.values(def.music ?? {}).some((m) => m.bpm) ? undefined : "everyBeats 는 bpm 이 있는 곡(music)이 있어야 쏜다";
+    },
   },
 );
 

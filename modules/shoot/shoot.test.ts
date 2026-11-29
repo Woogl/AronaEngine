@@ -181,5 +181,8 @@ test("everyTicks·everyBeats 는 하나만, 버튼 사격은 everyTicks", () => 
   const errs = (w: Record<string, unknown>) => validateDef(world([{ use: "shoot", with: { ...base, ...w } }]), systems).join("\n");
   assert.match(errs({}), /everyTicks 와 everyBeats 중 하나만/);
   assert.match(errs({ everyTicks: 10, everyBeats: 1 }), /everyTicks 와 everyBeats 중 하나만/);
-  assert.match(errs({ action: "fire", everyBeats: 1 }), /action\(버튼 사격\)에는 everyTicks 만/);
+  assert.match(errs({ action: "fire", everyTicks: 5, everyBeats: 1 }), /action\(버튼 사격\)에는 everyTicks 만/);
+  assert.match(errs({ everyBeats: 1 }), /bpm 이 있는 곡/);
+  const def: GameDef = { ...world([{ use: "shoot", with: { ...base, everyBeats: 0 } }]), music: { m: { file: "m", bpm: 120 } } };
+  assert.match(validateDef(def, systems).join("\n"), /everyBeats 는 양수/);
 });

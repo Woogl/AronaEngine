@@ -105,7 +105,7 @@ export interface State {
   held: string[]; // 지난 틱에 눌려 있던 액션 (이름 순, 2번 플레이어부터는 "2:jump" 꼴). ctx.pressed·released 를 계산한다
   /** 진입·이탈 이벤트를 쓰는 overlap 마다 지난 틱에 겹친 쌍 [a, b, a, b, …] (번호 순). 키는 "a>b>event>enterEvent>exitEvent". 씬에 들어가면 비운다 */
   touching: Record<string, number[]>;
-  /** 지금 곡과 그 곡이 시작된 tick (씬 bgm 이 바뀐 틱에 엔진이 바꾼다, 곡이 없으면 없음). 게임 코드는 ctx.music 으로 읽는다 */
+  /** 지금 곡과 그 곡이 시작된 tick (씬 bgm 이 바뀐 틱에 엔진이 바꾼다, 곡이 없으면 없음. 올린 씬이 다른 곡을 틀었다 내리면 아래 곡은 처음부터). 게임 코드는 ctx.music 으로 읽는다 */
   music?: { name: string; start: number };
 }
 

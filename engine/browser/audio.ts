@@ -3,7 +3,7 @@
 import { parseNotes, type Note } from "../sim/music.ts";
 import type { FileMusicDef, GameDef, GameEvent, MusicClock, SoundDef, SynthMusicDef } from "../sim/types.ts";
 
-/** 파일 곡의 재생 위치가 음악 시계에서 이만큼(초) 벗어나면 시계 자리로 다시 맞춘다 */
+/** 곡의 재생 위치가 음악 시계에서 이만큼(초, 세 틱보다는 길게) 벗어나면 시계 자리로 다시 맞춘다 */
 const DRIFT_SEC = 0.1;
 
 /** 음악 시계의 초 → 곡 안의 위치 (반복 구간을 돈다). 반복하지 않는 곡이 끝났으면 undefined */
@@ -35,7 +35,7 @@ export function createAudio(def: GameDef) {
   const buffers = new Map<string, AudioBuffer>(); // 풀어 놓은 오디오 파일 (이름 → 소리)
   let wanted: MusicClock | undefined; // 지금 틀어야 하는 곡과 그 시계
   let lastSeconds: number | undefined; // 지난번 시계 (시계가 멈췄으면 위치를 다시 맞추지 않는다)
-  let playing: { name: string; stop(): void; drift?(seconds: number): number } | undefined;
+  let playing: { name: string; stop(): void; drift(seconds: number): number } | undefined;
 
   const applyGains = () => {
     if (master) master.gain.value = level();
@@ -68,18 +68,20 @@ export function createAudio(def: GameDef) {
   const play = (snd: SoundDef) => {
     if (!ac || !sfxBus || muted) return;
     const t = ac.currentTime;
-    const gain = ac.createGain();
-    gain.connect(sfxBus);
     if ("file" in snd) {
       const buf = buffers.get(snd.file);
       if (!buf) return; // 아직 푸는 중
+      const gain = ac.createGain();
+      gain.gain.value = snd.volume ?? 1;
+      gain.connect(sfxBus);
       const src = ac.createBufferSource();
       src.buffer = buf;
-      gain.gain.value = snd.volume ?? 1;
       src.connect(gain);
       src.start(t);
       return;
     }
+    const gain = ac.createGain();
+    gain.connect(sfxBus);
     const osc = ac.createOscillator();
     osc.type = snd.wave;
     osc.frequency.setValueAtTime(snd.freq, t);
@@ -126,12 +128,22 @@ export function createAudio(def: GameDef) {
     };
   };
 
-  /** 신스 곡: 미리 0.25초씩 예약하는 간단한 시퀀서 */
-  const startSynth = (name: string, m: SynthMusicDef) => {
+  /** 신스 곡: 미리 0.25초씩 예약하는 간단한 시퀀서. 파일 곡처럼 시계 자리(다음 음표)부터 튼다 */
+  const startSynth = (name: string, m: SynthMusicDef, seconds: number) => {
     const a = ac!;
     const { out, fade } = trackOut(a, 1);
     const stepSec = 60 / m.bpm / (m.stepsPerBeat ?? 2);
-    const voices = m.voices.map((v) => ({ v, notes: parseNotes(v.notes) as Note[], i: 0, t: a.currentTime + 0.05 }));
+    const now = a.currentTime + latency(); // 이 시각에 들리는 소리가 시계 seconds 의 자리
+    const voices = m.voices.map((v) => {
+      const notes = parseNotes(v.notes) as Note[];
+      const total = notes.reduce((n, x) => n + x.steps, 0) * stepSec;
+      // 시계 자리 다음의 첫 음표부터 (반복하지 않는 곡이 끝났으면 i = 끝)
+      const pos = m.loop === false || total <= 0 ? seconds : seconds % total;
+      let i = 0, start = 0;
+      while (i < notes.length && start < pos) start += notes[i++].steps * stepSec;
+      return { v, notes, i, t: now + (start - pos) };
+    });
+    const t0 = a.currentTime;
     const pump = () => {
       const horizon = a.currentTime + 0.25;
       for (const vc of voices) {
@@ -169,6 +181,7 @@ export function createAudio(def: GameDef) {
         clearInterval(timer);
         fade();
       },
+      drift: (clockNow: number) => seconds + (a.currentTime - t0) - clockNow,
     };
   };
 
@@ -176,8 +189,8 @@ export function createAudio(def: GameDef) {
     const clock = wanted;
     const advanced = clock !== undefined && clock.seconds !== lastSeconds;
     lastSeconds = clock?.seconds;
-    // 같은 곡이면 이어 간다. 파일 곡은 시계가 흐르는데 자리가 벗어났으면(되감기·멈춘 탭·느린 프레임) 시계 자리로 다시 튼다
-    if (playing && playing.name === clock?.name && !(advanced && playing.drift && Math.abs(playing.drift(clock.seconds)) > DRIFT_SEC)) return;
+    // 같은 곡이면 이어 간다. 시계가 흐르는데 자리가 벗어났으면(되감기·멈춘 탭·느린 프레임) 시계 자리로 다시 튼다
+    if (playing && playing.name === clock?.name && !(advanced && Math.abs(playing.drift(clock.seconds)) > Math.max(DRIFT_SEC, 3 / def.tickRate))) return;
     playing?.stop();
     playing = undefined;
     const m = clock ? def.music?.[clock.name] : undefined;
@@ -185,7 +198,7 @@ export function createAudio(def: GameDef) {
     if ("file" in m) {
       const buf = buffers.get(m.file);
       if (buf) playing = startFile(clock.name, m, buf, clock.seconds); // 아직 푸는 중이면 다 풀린 뒤(sync) 튼다
-    } else playing = startSynth(clock.name, m);
+    } else playing = startSynth(clock.name, m, clock.seconds);
   };
 
   let tap: MediaStreamAudioDestinationNode | undefined;
