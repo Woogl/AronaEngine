@@ -28,60 +28,7 @@
     "layers": [{"sprite":"bg_far","y":150,"parallax":0.3,"fillBelow":"#1a1f3d"}]
   },
   "bgm": "march",
-  "music": {
-    "title": {
-      "bpm": 96,
-      "stepsPerBeat": 4,
-      "voices": [
-        {
-          "wave": "triangle",
-          "volume": 0.1,
-          "notes": "A4 _ _ _ D5 _ _ _ F5 _ _ E5 D5 _ _ _ C5 _ _ _ F5 _ _ _ A5 _ _ G5 F5 _ E5 _ D5 _ _ _ F5 _ A5 _ D6 _ _ _ C6 _ A5 _ A#5 _ _ _ A5 _ _ _ G5 _ _ _ A5 _ _ _"
-        },
-        {
-          "wave": "triangle",
-          "volume": 0.13,
-          "notes": "D2 _ _ _ _ _ _ _ A1 _ _ _ _ _ _ _ F2 _ _ _ _ _ _ _ C2 _ _ _ _ _ _ _ D2 _ _ _ _ _ _ _ F2 _ _ _ _ _ _ _ A#1 _ _ _ _ _ _ _ A1 _ _ _ _ _ _ _"
-        },
-        {
-          "wave": "sine",
-          "volume": 0.12,
-          "notes": "C2 - - - - - - - C2 - - - - - C2 - C2 - - - - - - - C2 - - - - - C2 - C2 - - - - - - - C2 - - - - - C2 - C2 - - - - - - - C2 - - - - - C2 -"
-        }
-      ]
-    },
-    "march": {
-      "bpm": 148,
-      "stepsPerBeat": 4,
-      "voices": [
-        {
-          "wave": "square",
-          "volume": 0.035,
-          "notes": "D5 _ _ F5 _ G5 _ A5 _ _ _ G5 F5 _ D5 _ C5 _ _ D5 _ F5 _ G5 _ _ _ F5 _ D5 C5 _ D5 _ _ F5 _ G5 _ A5 _ C6 _ A5 G5 _ F5 _ G5 _ _ _ A5 _ _ _ E5 _ _ _ C#5 _ _ _ A5 _ A5 _ G5 _ A5 _ C6 _ A5 _ G5 F5 _ _ G5 _ G5 _ F5 _ G5 _ A#5 _ G5 _ F5 E5 _ _ F5 _ _ A5 _ D6 _ C6 _ A5 _ G5 _ F5 E5 _ D5 _ _ _ _ _ _ _ A4 _ C#5 _ E5 _ _ _"
-        },
-        {
-          "wave": "sawtooth",
-          "volume": 0.05,
-          "notes": "D2 - D3 - D2 D2 - D3 D2 - D3 - A2 - D3 - C2 - C3 - C2 C2 - C3 C2 - C3 - G2 - C3 - D2 - D3 - D2 D2 - D3 D2 - D3 - A2 - D3 - A2 - A3 - A2 A2 - A3 A2 - A3 - E2 - A3 - F2 - F3 - F2 F2 - F3 F2 - F3 - C2 - F3 - G2 - G3 - G2 G2 - G3 G2 - G3 - D2 - G3 - A#1 - A#2 - A#1 A#1 - A#2 A#1 - A#2 - F2 - A#2 - A2 - A3 - A2 A2 - A3 A2 - A3 - E2 - A3 -"
-        },
-        {
-          "wave": "triangle",
-          "volume": 0.06,
-          "notes": "- - F4 - - - A4 - - - F4 - - A4 - - - - E4 - - - G4 - - - E4 - - G4 - - - - F4 - - - A4 - - - F4 - - A4 - - - - C#4 - - - E4 - - - C#4 - - E4 - - - - A4 - - - C5 - - - A4 - - C5 - - - - A#4 - - - D5 - - - A#4 - - D5 - - - - D4 - - - F4 - - - D4 - - F4 - - - - C#4 - - - E4 - - - C#4 - - E4 - -"
-        },
-        {
-          "wave": "sine",
-          "volume": 0.16,
-          "notes": "C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - -"
-        },
-        {
-          "wave": "square",
-          "volume": 0.008,
-          "notes": "- - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6"
-        }
-      ]
-    }
-  },
+  "music": {"title":{"file":"title","volume":0.5},"march":{"file":"march","volume":0.5}},
   "animations": {
     "hero_idle": {"frames":["hero"],"frameMs":1000},
     "hero_run": {

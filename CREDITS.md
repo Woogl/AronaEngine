@@ -7,6 +7,9 @@
 - 그림: Explosion Set 1 — Master484, https://opengameart.org/content/explosion-set-1-m484-games , CC0
 - 그림: 전차(tank-unit) — ansimuz, Sideview Sci-Fi Patreon Collection, https://opengameart.org/content/sideview-sci-fi-patreon-collection , CC0
 - 수정: 배경을 투명하게, 프레임을 잘라 씀, 메카·큰 폭발 정수배 확대, 배경 띠는 타일을 이어 붙여 색·밝기 조정, 부서진 포탑은 포탑 그림을 어둡게 바꿈, 전차 장갑 아이콘은 직접 그림
+- 음악: JRPG Music Pack #1 Exploration (Military Base) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/title`)
+- 음악: Retro Game Music Pack (Level 2) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/march`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
 ## games/bastion
 - 그림: Tower Defense (top-down) 1.0 — Kenney, https://kenney.nl/assets/tower-defense-top-down , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
