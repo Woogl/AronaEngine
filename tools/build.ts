@@ -31,6 +31,8 @@ const meta = (title: string, description: string, image: string, url: string) =>
 const recordsUrl = process.env.ARONA_RECORDS_URL ?? "";
 const define = { ARONA_BUILD: JSON.stringify(buildId()), ARONA_RECORDS: JSON.stringify(recordsUrl) };
 const built: GalleryGame[] = [];
+/** 모든 커뮤니티 게임 id (틀이 커뮤니티 게임 저장 합계를 잴 때 쓴다). 한 게임만 빌드해도 전부 */
+const communityIds = gameFolders(".", ["community"]).map((g) => g.id);
 for (const folder of games) {
   const { id: g, dir } = folder;
   // 커뮤니티 게임은 격리 틀(dist/<id>.html, 댓글) 안 iframe 으로 dist/play/<id>.html 을 연다 (tools/game-page.ts).
@@ -51,7 +53,7 @@ ${body}</html>`;
   if (community) {
     mkdirSync(`dist/${PLAY_DIR}`, { recursive: true });
     writeFileSync(`dist/${PLAY_DIR}/${g}.html`, html);
-    writeFileSync(`dist/${g}.html`, head(frameBody(g, def.title, def.author ?? "", gameComments(g)), FRAME_STYLE, true));
+    writeFileSync(`dist/${g}.html`, head(frameBody(g, def.title, def.author ?? "", gameComments(g), communityIds), FRAME_STYLE, true));
   } else writeFileSync(`dist/${g}.html`, html);
   built.push({ def, root: folder.root, dir });
   console.log(`dist/${g}.html (${(html.length / 1024).toFixed(1)} KB)`);

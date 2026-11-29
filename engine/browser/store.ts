@@ -14,7 +14,9 @@ export type KeyValueStore = {
 /** 틀 안 게임이 틀에 보내는 메시지의 type */
 export const FRAME_STORE_MESSAGE = "arona-store";
 /** 틀 안 게임 하나가 사이트 저장소에 둘 수 있는 글자 수 (키 + 값 합). 사이트 전체가 약 500만 자를 나눠 쓴다 */
-export const MAX_FRAME_STORE_CHARS = 1_000_000;
+export const MAX_FRAME_STORE_CHARS = 500_000;
+/** 모든 커뮤니티 게임이 합쳐 둘 수 있는 글자 수 (나머지는 샘플 게임 저장·플레이 기록 몫. 틀이 확인한다, tools/game-page.ts) */
+export const MAX_COMMUNITY_STORE_CHARS = 2_000_000;
 
 /** 게임 id 의 칸: 키가 prefix 와 같거나 `prefix:` 로 시작하면(저장·슬롯·키 설정), 또는 exact 와 같으면(플레이 기록) 그 게임 것이다 */
 export const gameStoreKeys = (id: string) => ({ prefix: `arona:${id}`, exact: [PLAY_LOG_PREFIX + id] });

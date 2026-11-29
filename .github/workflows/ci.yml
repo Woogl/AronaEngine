@@ -121,12 +121,16 @@ jobs:
         run: node tools/schema.ts && node tools/assemble.ts --site site-data/events.json
       - id: pages
         uses: actions/configure-pages@v5
-      - run: npm run build
+      # npm run build 가 아니라 node 로 바로: npm 의 prebuild(보통 조립)가 커뮤니티 systems.ts 를 실행하지 않게 (tools/site-job.test.ts)
+      - run: node tools/build.ts
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }} # og:image·og:url 절대 주소
           ARONA_RECORDS_URL: ${{ vars.ARONA_RECORDS_URL }} # 사람 플레이 기록 수집 서버 (저장소 변수. 없으면 수집하지 않는 빌드)
       - name: 썸네일 (PNG 인지, 빌드한 게임의 것인지 확인하고 넣는다)
         run: node tools/site-thumbs.ts site-data/thumbs dist
+      - run: npx playwright install --with-deps chromium
+      - name: 배포할 페이지 스모크 (샘플 게임 하나: 기록 수집·절대 주소가 들어간 실제 배포 빌드가 뜨는지. 커뮤니티 게임은 열지 않는다)
+        run: node tools/browser-smoke.mjs platformer && rm -f dist/*.png
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

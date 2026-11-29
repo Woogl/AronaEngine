@@ -298,6 +298,7 @@ if (enginePage(game) !== `dist/${game}.html`) {
   });
   // 저장 연결 (engine/browser/store.ts): 틀 안에서 바꾼 키 설정이 틀의 사이트 저장소 그 게임 칸에 남는다
   const action = await frame.evaluate(() => Object.keys(window.__engine.keys())[0]);
+  checks.frameSave = false; // 액션이 없는 게임은 키 설정으로 확인할 수 없다 (게임에는 액션이 있어야 한다)
   if (action) {
     await frame.evaluate((a) => window.__engine.rebind(a, "F9"), action);
     checks.frameSave = await outer

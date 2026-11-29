@@ -20,6 +20,8 @@ export interface MergeInput {
   /** PR 을 연 사람의 GitHub 아이디 */
   login: string;
   files: ChangedFile[];
+  /** PR 이 바꾼 파일 수 (pulls/{n} 의 changed_files). 목록 API 는 MAX_LISTED_FILES 개까지만 주므로 목록이 전부인지 이것으로 본다 */
+  changedFiles: number;
   /** main 에 있는 그 게임의 author (새 게임이면 undefined) */
   baseAuthor: string | undefined;
   /** PR 의 game.json author (게임을 지우는 PR 이면 undefined) */
@@ -28,12 +30,16 @@ export interface MergeInput {
   existed: boolean;
 }
 
+/** GitHub 의 PR 파일 목록 API 가 주는 최대 개수 (넘는 PR 은 목록 밖 파일을 볼 수 없어 자동 머지하지 않는다) */
+export const MAX_LISTED_FILES = 3000;
+
 const same = (a: string | undefined, b: string) => typeof a === "string" && a.toLowerCase() === b.toLowerCase();
 
 /** 자동 머지해도 되는가: 된다면 { id }, 아니면 { reason } */
 export function mergeDecision(input: MergeInput): { id: string } | { reason: string } {
   const paths = input.files.flatMap((f) => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]);
-  if (!paths.length) return { reason: "바뀐 파일이 없다" };
+  if (!input.files.length) return { reason: "바뀐 파일이 없다" };
+  if (input.files.length !== input.changedFiles || input.changedFiles >= MAX_LISTED_FILES) return { reason: `파일 목록이 전부가 아니다 (목록 ${input.files.length}개, PR ${input.changedFiles}개)` };
   const ids = new Set(paths.map((p) => /^community\/([a-z0-9][a-z0-9-]*)\/.+/.exec(p)?.[1] ?? ""));
   if (ids.has("") || ids.size !== 1) return { reason: `커뮤니티 게임 폴더 하나(community/<id>/)만 고친 PR 이 아니다: ${paths.filter((p) => !p.startsWith("community/")).slice(0, 5).join(", ") || [...ids].join(", ")}` };
   const id = [...ids][0];
@@ -68,6 +74,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   else if (pr.draft || pr.base.ref !== "main") say(`#${pr.number}: 초안이거나 main 으로 가는 PR 이 아니다`);
   else {
     const files = json<ChangedFile[][]>(`repos/${repo}/pulls/${pr.number}/files?per_page=100`, "--paginate", "--slurp").flat();
+    const changed = json<{ changed_files: number }>(`repos/${repo}/pulls/${pr.number}`).changed_files;
     const id = /^community\/([a-z0-9][a-z0-9-]*)\//.exec(files[0]?.filename ?? "")?.[1];
     const basePath = `community/${id}/game.json`;
     const existed = id !== undefined && existsSync(`community/${id}`);
@@ -80,7 +87,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       }
     }
     const baseAuthor = existed && existsSync(basePath) ? authorOf(readFileSync(basePath, "utf8")) : undefined;
-    const d = mergeDecision({ login: pr.user.login, files, baseAuthor, headAuthor, existed });
+    const d = mergeDecision({ login: pr.user.login, files, changedFiles: changed, baseAuthor, headAuthor, existed });
     if ("reason" in d) say(`#${pr.number} 자동 머지 안 함 (관리자가 본다): ${d.reason}`);
     else {
       // sha: 검사한 커밋 그대로일 때만 머지된다 (그 사이 새 커밋이 오면 GitHub 가 거절한다)
