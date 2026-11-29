@@ -514,11 +514,12 @@ export interface RigBone {
   z?: number; // 그리는 순서 (클수록 위, 같으면 bones 순서)
 }
 
-/** 가져온 PNG 하나: src 는 data URI (게임은 HTML 파일 하나라 함께 싣는다), 크기는 px */
+/** 가져온 오디오 파일 하나: src 는 data URI (게임은 HTML 파일 하나라 함께 싣는다) */
 export interface AudioFileDef {
-  src: string; // data URI
+  src: string;
 }
 
+/** 가져온 PNG 하나: src 는 data URI (게임은 HTML 파일 하나라 함께 싣는다), 크기는 px */
 export interface ImageDef {
   src: string;
   width: number;
