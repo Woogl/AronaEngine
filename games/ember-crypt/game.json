@@ -4,7 +4,7 @@
   "id": "ember-crypt",
   "title": "Ember Crypt",
   "description": "꺼져 가는 지하 묘지에서 해골을 베고 전리품을 모으는 핵앤슬래시.",
-  "tags": ["RPG","핵 앤 슬래시","탑다운","절차적 생성","다크 판타지","픽셀 그래픽"],
+  "tags": ["RPG","핵 앤 슬래시","탑다운","다크 판타지","픽셀 그래픽"],
   "tickRate": 60,
   "world": {"width":960,"height":544,"background":"#0c0a12"},
   "view": {"width":960,"height":540},
