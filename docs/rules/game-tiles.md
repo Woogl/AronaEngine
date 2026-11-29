@@ -12,4 +12,5 @@
 ## 강체 물리 (쌓기·구르기·튕기기)
 - 직접 만든 충돌(`moveAndCollide`·`overlap`)로 안 되는 진짜 강체가 필요할 때만 기능 모듈 `rigid` 를 켠다 (Rapier 2D 결정론 빌드, 켠 게임만 WASM 2.4MB 를 싣는다). 씬에 `space` 엔티티 하나(중력)와 `body` 엔티티들을 두고 `systems` 에 `{ "use": "rigid", "with": { "hitEvent": "hit" } }`. `body` 필드는 `schema/systems.md`.
 - 게임 규칙은 평소처럼 엔티티 값으로: `pos`·`vel`·`body.angle`·`spin` 을 고치면 (순간 이동·밀어 주기·폭발) 물리가 그 값에서 이어 가고, 엔티티를 지우면 몸도 사라진다. 부딪힌 세기는 게임이 잰다 (`rigid` 앞에서 속도를 적어 두고 견준다, `games/soft-landing` 의 `recall`·`wear`).
-- 물리 세계는 통째로 State 에 들어 있다 (`space_state.snap`, base64): 되감기·저장·씬 겹치기·리플레이에서 같은 결과. 덤프에서는 긴 문자열이니 읽지 않는다. 관절·다각형 모양·타일맵 벽은 아직 없다 (벽은 `fixed` 엔티티로). 예: `games/soft-landing`.
+- 물리 세계는 통째로 State 에 들어 있다 (`space_state.snap`, base64): 되감기·저장·씬 겹치기·리플레이에서 같은 결과. 덤프에서는 긴 문자열이니 읽지 않는다. 다각형 모양·타일맵 벽은 아직 없다 (벽은 `fixed` 엔티티로). 예: `games/soft-landing`.
+- 이음은 `pin` 엔티티 하나: 그 자리(pos)에 겹쳐 있는 두 `body` 를 경첩으로 잇는다 (둘은 서로 부딪히지 않는다). 시소·뚜껑문 = 받침(`fixed`) + 널빤지, 줄 = 작은 원 고리(`solid: false`, `drag`)를 조금씩 겹쳐 늘어놓고 사이마다 핀. 핀이나 고리를 지우면 끊긴다.

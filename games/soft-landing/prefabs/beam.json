@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "block": {"worn":"beam_1","cracked":"beam_2","debris":"debris_wood"},
+    "impact": {},
+    "flash": {},
+    "body": {"density":0.5,"friction":0.8,"bounce":0},
+    "look": {}
+  },
+  "collider": {"w":440,"h":36},
+  "sprite": "beam_0",
+  "z": 2
+}

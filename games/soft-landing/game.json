@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "soft-landing",
   "title": "Soft Landing",
-  "description": "블록을 치우고 터뜨려 외계인을 초록 발판에 내려놓는 물리 퍼즐",
+  "description": "줄을 끊고 문을 열고 도미노를 넘어뜨려 외계인을 초록 발판에 내려놓는 물리 퍼즐",
   "tags": ["퍼즐","물리 퍼즐","카툰","귀여운","캐주얼","짧은"],
   "tickRate": 60,
   "world": {"width":1600,"height":900,"background":"#8fd3ff"},
@@ -18,7 +18,7 @@
     "select": {"keys":[" ","Enter"],"pad":["A","Start"],"label":"고르기"},
     "retry": {"keys":["z","Backspace"],"pad":["Y"],"label":"다시"}
   },
-  "vars": {"level":0,"par":0,"next":"","taps":0,"phase":0,"timer":0,"calm":0,"stars":0,"total":0,"notice":""},
+  "vars": {"level":0,"par":0,"next":"","taps":0,"phase":0,"timer":0,"calm":0,"stars":0,"total":0,"notice":"","hint":""},
   "startScene": "title",
   "components": {
     "block": {"worn":"","cracked":"","debris":"","wear":0},
@@ -31,7 +31,8 @@
     "ground": {},
     "debris": {},
     "player": {},
-    "cursor": {}
+    "cursor": {},
+    "link": {}
   },
   "initial": [],
   "transition": {"kind":"iris","seconds":0.6,"color":"#1b2a41"},
@@ -48,7 +49,11 @@
         "scatter": 260,
         "popEvent": "pop",
         "boomEvent": "boom",
-        "shatterEvent": "shatter"
+        "shatterEvent": "shatter",
+        "reach": 30,
+        "snipEvent": "snip",
+        "knit": 20,
+        "strand": "debris_rope"
       }
     },
     {"use":"recall"},
@@ -62,7 +67,8 @@
         "debris": 3,
         "scatter": 260,
         "thudEvent": "thud",
-        "shatterEvent": "shatter"
+        "shatterEvent": "shatter",
+        "flashTicks": 5
       }
     },
     {
@@ -79,7 +85,8 @@
     },
     {"use":"gravity","with":{"tag":"debris","g":1800}},
     {"use":"move","with":{"tag":"debris"}},
-    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}}
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
+    {"use":"countdown","with":{"field":"flash.ticks"}}
   ],
   "sounds": {
     "pop": {"file":"pop","volume":0.7},
@@ -87,9 +94,10 @@
     "thud": {"file":"thud","volume":0.5},
     "boom": {"file":"boom","volume":0.8},
     "landed": {"file":"landed","volume":0.7},
-    "fell": {"file":"fell","volume":0.7}
+    "fell": {"file":"fell","volume":0.7},
+    "snip": {"file":"pop","volume":0.5}
   },
-  "sfx": {"pop":"pop","shatter":"shatter","thud":"thud","boom":"boom","landed":"landed","fell":"fell"},
+  "sfx": {"pop":"pop","shatter":"shatter","thud":"thud","boom":"boom","landed":"landed","fell":"fell","snip":"snip"},
   "music": {"space":{"file":"space","volume":0.5}},
   "bgm": "space",
   "particles": {
@@ -120,13 +128,16 @@
       "gravity": 700,
       "angle": -90,
       "spread": 120
-    }
+    },
+    "fray": {"count":8,"speed":[40,180],"lifespan":0.35,"size":5,"colors":["#c08a4a","#8a5a2b"]},
+    "puff": {"count":5,"speed":[30,110],"lifespan":0.3,"size":5,"colors":["#ffffff","#e6e6e6"]}
   },
-  "fx": {"pop":"dust","boom":"blast","shatter":"shards","landed":"cheer"},
-  "shake": {"boom":10,"thud":2},
+  "fx": {"pop":"dust","boom":"blast","shatter":"shards","landed":"cheer","snip":"fray","thud":"puff"},
+  "shake": {"boom":10,"thud":2,"landed":3},
   "hud": [
     {"text":"STAGE {level}","x":40,"y":64,"size":40,"color":"#1b2a41","shadow":false},
     {"text":"누른 횟수 {taps} · 목표 {par}","x":40,"y":106,"size":24,"color":"#1b2a41","shadow":false},
+    {"text":"{hint}","x":800,"y":64,"align":"center","size":30,"color":"#1b2a41","shadow":false},
     {"text":"Z 다시","x":1560,"y":64,"align":"right","size":24,"color":"#1b2a41","shadow":false},
     {"text":"{notice}","x":800,"y":250,"align":"center","size":64},
     {"icon":"star_gold","repeat":"stars","x":695,"y":340,"size":56}
