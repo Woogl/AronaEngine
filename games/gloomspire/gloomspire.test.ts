@@ -739,17 +739,29 @@ test("갈고리 장갑: 오우거가 떨어뜨리고, 벽에 붙으면 천천히
   assert.equal(hero(slow.state)!.components.hero?.pose, "wallslide");
 });
 
-test("대회랑과 숲 굴에도 갈고리 장갑으로만 오르는 좁은 굴이 있다", () => {
-  for (const [scene, col, row, soul] of [["hall", 48.5, 19, "soul_meerman"], ["forest", 24.5, 17, "soul_ghost"]] as const) {
-    const go = (v: Record<string, number>) => {
-      const s = scenario(from(scene, { hp: 99, hasWing: 1, hasDash: 1, ...v })).wait(3);
-      for (const o of all(s.state, C.foe)) place(s.state, o.id, 3 * TS, 2 * TS);
-      place(s.state, hero(s.state)!.id, col * TS, feet(row));
-      s.wait(5);
-      wallClimb(s, "left", 30);
-      return String(s.state.vars.souls);
-    };
-    assert.equal(go({}), "", `${scene}: 장갑 없이는 못 오른다`);
-    assert.match(go({ hasClaw: 1 }), new RegExp(soul), `${scene}: 장갑으로 오른다`);
+/** 장갑 없이 날개(두 번 뛰기)·두꺼비 다리(높이 뜀)로 좁은 굴 밑에서 닿는 가장 높은 y: 두 번째 점프 때를 바꿔 가며 */
+function bestJump(scene: string, col: number, row: number) {
+  let best = Infinity, souls = "";
+  for (let gap = 0; gap <= 30; gap += 2) {
+    const s = scenario(from(scene, { hp: 99, hasWing: 1, hasDash: 1, souls: "|soul_toad|", soulPassive: "|soul_toad|" })).wait(3);
+    for (const o of all(s.state, C.foe)) place(s.state, o.id, 3 * TS, 2 * TS);
+    place(s.state, hero(s.state)!.id, col * TS, feet(row));
+    s.wait(5).hold("jump", 24 + gap).hold([], 1).hold("jump", 30);
+    for (let i = 0; i < 40 && hero(s.state); i++) best = Math.min(best, hero(s.hold("jump", 1).state)?.pos.y ?? best);
+    souls += String(s.state.vars.souls);
+  }
+  return { best, souls };
+}
+
+test("대회랑 아래층에도 갈고리 장갑으로만 오르는 좁은 굴이 있고, 날개·두꺼비 다리로는 납골당·대회랑 굴 꼭대기에 닿지 않는다", () => {
+  const s = scenario(from("hall", { hp: 99, hasWing: 1, hasClaw: 1 })).wait(3);
+  for (const o of all(s.state, C.foe)) place(s.state, o.id, 3 * TS, 2 * TS);
+  place(s.state, hero(s.state)!.id, 48.5 * TS, feet(19));
+  s.wait(5);
+  wallClimb(s, "left", 30);
+  assert.match(String(s.state.vars.souls), /soul_meerman/, "장갑으로 오른다");
+  for (const [scene, col, row, soul] of [["hall", 48.5, 19, "soul_meerman"], ["crypt", 56.5, 18, "soul_hound"]] as const) {
+    const { best, souls } = bestJump(scene, col, row);
+    assert.ok(!souls.includes(soul), `${scene}: 장갑 없이는 못 닿는다 (가장 높이 y ${best})`);
   }
 });

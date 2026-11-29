@@ -20,8 +20,7 @@
       "N": {"prefab":"nightmare"},
       "T": {"platform":true,"sprite":"f_grass"},
       "o": {"prefab":"orb_eye"},
-      "s": {"prefab":"hint_slide"},
-      "g": {"prefab":"orb_ghost"}
+      "s": {"prefab":"hint_slide"}
     },
     "rows": [
       "d..........................................................d",
@@ -33,13 +32,13 @@
       "d..........................===..............................",
       "d..@....###...W................N..?.......W..F.............1",
       "##################~~################..##############TT######",
-      "ddddddddddddddddddwwddddg.dddddddddd..dddddddddddddd..dddddd",
-      "dddddddddddddddddddddddd..dddddddddd..dddddddddddd..==dddddd",
-      "dddddddddddddddddddddddd..dd............................dddd",
-      "dddddddddddddddddddddddd..dd........................==..dddd",
-      "dddddddddddddddddddddddd..dd............................dddd",
-      "dddddddddddddddddddddddd..dd......................##....dddd",
-      "ddddddddddddddddd...dddd..dd......................dd........",
+      "ddddddddddddddddddwwdddddddddddddddd..dddddddddddddd..dddddd",
+      "dddddddddddddddddddddddddddddddddddd..dddddddddddd..==dddddd",
+      "dddddddddddddddddddddddddddd............................dddd",
+      "dddddddddddddddddddddddddddd........................==..dddd",
+      "dddddddddddddddddddddddddddd............................dddd",
+      "dddddddddddddddddddddddddddd......................##....dddd",
+      "ddddddddddddddddd...dddddddd......................dd........",
       "ddddddddddddddddd.o............s........F.......4.dd.......5",
       "dddddddddddddddddddddddddddd############################dddd",
       "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
