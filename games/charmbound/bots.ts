@@ -2,8 +2,8 @@
 // 촌장 집에 들어가 촌장에게 첫 동료를 받고, 사당지기 셋을 차례로 찾아가며(레벨이 모자라면 그 지역 요괴와 겨뤄 키우고) 전투에서는 상성이 좋은 기술을 고르고,
 // 약해진 야생 요괴에게 부적을 던져 동료를 늘리고, 인장 셋으로 대숲 북문을, 사당의 큰 열쇠로 안쪽 문을 열어 텐구와 겨룬다.
 import { entities } from "../../engine/sim/ecs.ts";
-import type { Policy } from "../../engine/sim/headless.ts";
-import { findPath, solidAt } from "../../engine/sim/tilemap.ts";
+import { botPath, type Policy } from "../../engine/sim/headless.ts";
+import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { C, V, vars } from "./components.gen.ts";
 
@@ -27,21 +27,23 @@ const dist = (a: Spot, b: Spot) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - 
 /** 지금 씬이 적용된 정의 (길 찾기는 씬의 타일맵으로) */
 const sceneDef = (s: State, def: GameDef): GameDef => ({ ...def, ...(def.scenes?.[s.scene] ?? {}) }) as GameDef;
 
-/** 목표 쪽으로 가는 방향 액션 (8방향, 2px 안이면 그 축은 멈춤) */
-function steer(from: Spot, to: Spot): string[] {
+/** 목표 쪽으로 가는 방향 액션 (8방향, slack px 안이면 그 축은 멈춤) */
+function steer(from: Spot, to: Spot, slack = 2): string[] {
   const out: string[] = [];
   const dx = to.x - from.x, dy = to.y - from.y;
-  if (dx < -2) out.push("left");
-  if (dx > 2) out.push("right");
-  if (dy < -2) out.push("up");
-  if (dy > 2) out.push("down");
+  if (dx < -slack) out.push("left");
+  if (dx > slack) out.push("right");
+  if (dy < -slack) out.push("up");
+  if (dy > slack) out.push("down");
   return out;
 }
 
-/** 벽을 돌아 목표로 걷는 방향 (길이 없으면 곧장) */
+/** 벽을 돌아 목표로 걷는 방향 (이어진 길이 없으면 가장 가까이 가는 쪽, 이미 닿았으면 곧장) */
 function walk(s: State, def: GameDef, me: Spot, to: Spot): string[] {
-  const path = findPath(sceneDef(s, def), me, to, 6);
-  return steer(me, path?.[0] ?? to);
+  const path = botPath(def, me, to); // Policy 가 받은 def 는 씬이 적용된 정의: 그 씬 nav (몸 반지름 6)
+  // 꺾임점은 벽에서 반지름만큼만 떨어져 있으니 1px 까지 맞춰 간다 (어긋난 채 벽 모서리에 걸리지 않게). 마지막 구간은 목표(문·사람 옆처럼 걸을 수 있는 곳 밖일 수 있다)로 곧장
+  const next = path.find((p) => steer(me, p, 1).length > 0);
+  return next && next !== path.at(-1) ? steer(me, next, 1) : steer(me, to);
 }
 
 /** 이 쪽을 본다 (이미 보고 있으면 홀수 틱마다 attack 을 새로 누른다) */
@@ -81,7 +83,7 @@ type BattleWith = {
   strong: number;
   weak: number;
   slots: { sp: string; lv: string; hp: string; max: string }[];
-  picks: string[];
+  grid: string[];
   keepers: Record<string, { team: { sp: string }[] }>;
 };
 const battleWith = (def: GameDef) => def.systems?.find((x) => typeof x === "object" && "use" in x && x.use === "battle")?.with as unknown as BattleWith;
@@ -92,17 +94,24 @@ function buttonAt(s: State, emit: string): string | undefined {
   return b ? `@${Math.round(b.pos.x)},${Math.round(b.pos.y)}` : undefined;
 }
 
-/** 전투: 상성 좋은 센 기술, 위태로우면 약, 약해진 야생 요괴에는 부적 */
+/** 전투 명령: 맨 위 메뉴의 칸 차례 (싸우기·가방·동료·도망) */
+const TOP = { fight: 0, bag: 1, party: 2 } as const;
+const BAG = { charm: 0, salve: 1 } as const;
+
+/** 전투: 상성 좋은 센 기술, 위태로우면 약, 약해진 야생 요괴에는 부적. 명령 상자 메뉴를 따라 누른다 */
 function fight(s: State, def: GameDef): string[] {
   const v = vars(s), w = battleWith(def);
   if (v[V.phase] !== "menu" || s.sceneTick < 24 || s.tick % 2) return [];
   const slot = w.slots[v[V.active]], g = s.vars;
   const sp = String(g[slot.sp]), lv = Number(g[slot.lv]);
-  const tap = (emit: string) => {
-    const at = buttonAt(s, emit);
+  /** menu 메뉴의 i 칸을 누른다: 다른 하위 메뉴에 있으면 뒤로, 맨 위면 그 메뉴로 들어간다 */
+  const tap = (menu: keyof typeof TOP, i: number) => {
+    const now = v[V.battleMenu];
+    if (now !== "top" && now !== menu) return ["roll"];
+    const at = buttonAt(s, w.grid[now === "top" ? TOP[menu] : i]);
     return at ? ["tap", at] : [];
   };
-  if (Number(g[slot.hp]) < Number(g[slot.max]) * LOW && v[V.salves] > 0) return tap("salve");
+  if (Number(g[slot.hp]) < Number(g[slot.max]) * LOW && v[V.salves] > 0) return tap("bag", BAG.salve);
   const free = w.slots.some((x) => !g[x.sp]);
   const foe = w.species[v[V.foeSp]];
   const elOf = (x: string) => w.species[x]?.element ?? "";
@@ -111,11 +120,13 @@ function fight(s: State, def: GameDef): string[] {
   const have = w.slots.map((x) => elOf(String(g[x.sp])));
   const useful = team.some((e) => w.elements[foe?.element ?? ""]?.beats === e) && !have.includes(foe?.element ?? "");
   const want = !v[V.foeKeeper] && free && useful && v[V.charms] > 0 && (foe?.bind ?? 0) > 0;
-  if (want && v[V.foeHp] < v[V.foeMax] * WEAK) return tap("charm");
+  if (want && v[V.foeHp] < v[V.foeMax] * WEAK) return tap("bag", BAG.charm);
   // 상성이 나쁘면(상대 기운이 내 기운을 이기면) 그렇지 않고 레벨이 비슷한 동료가 나올 때까지 바꾼다
   const bad = (x: string) => w.elements[elOf(v[V.foeSp])]?.beats === elOf(x);
-  const ok = w.slots.some((x) => g[x.sp] && Number(g[x.hp]) > 0 && !bad(String(g[x.sp])) && Number(g[x.lv]) >= v[V.foeLv] - SWAP_GAP);
-  if (bad(sp) && ok) return tap("swap");
+  // 동료 메뉴에 나오는 뒤 동료 (systems.ts battle 의 bench 와 같은 차례: 앞장선 칸을 뺀 기운이 남은 칸, 마지막 칸은 뒤로)
+  const bench = w.slots.filter((x, i) => i !== v[V.active] && g[x.sp] && Number(g[x.hp]) > 0).slice(0, w.grid.length - 1);
+  const ok = bench.findIndex((x) => !bad(String(g[x.sp])) && Number(g[x.lv]) >= v[V.foeLv] - SWAP_GAP);
+  if (bad(sp) && ok >= 0) return tap("party", ok);
   const mine = [...w.common, ...(w.elements[w.species[sp]?.element ?? ""]?.learn ?? [])].filter((m) => m.lv <= lv).sort((a, b) => a.lv - b.lv).slice(-w.most).map((m) => m.move).sort((a, b) => (w.moves[a]?.heal > 0 ? 1 : 0) - (w.moves[b]?.heal > 0 ? 1 : 0)); // systems.ts movesOf 와 같은 차례 (되찾는 기술은 뒤로)
   const dEl = foe?.element ?? "";
   const score = (m: string) => {
@@ -127,7 +138,7 @@ function fight(s: State, def: GameDef): string[] {
   };
   let best = 0;
   mine.forEach((m, i) => void (score(m) > score(mine[best]) && (best = i)));
-  return tap(w.picks[best]);
+  return tap("fight", best);
 }
 
 /** 지금 할 일 (사당지기 이름 또는 다음 장소): 인장을 차례로 */

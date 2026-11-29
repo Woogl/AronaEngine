@@ -2,7 +2,7 @@
 
 직접 만들지 않고 가져온 에셋과 그 라이선스. CC-BY 처럼 출처 표시가 필요한 에셋은 여기에 적는다 (게임 설명·README 에는 적지 않는다).
 
-## games/iron-rumble
+## games/iron-lizard
 - 그림: Open Gunner Starter Kit — Master484, https://opengameart.org/content/open-gunner-starter-kit , CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
 - 그림: Explosion Set 1 — Master484, https://opengameart.org/content/explosion-set-1-m484-games , CC0
 - 그림: 전차(tank-unit) — ansimuz, Sideview Sci-Fi Patreon Collection, https://opengameart.org/content/sideview-sci-fi-patreon-collection , CC0
@@ -32,7 +32,7 @@
 
 ## games/charmbound
 - 그림·음악·효과음: Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
-- 수정: 타일셋은 그대로 쓰고 지도에서 칸을 골라 씀, 얼굴 그림·얼굴 틀은 3배로 키움, 타이틀 그림은 마을 지도 한 장면을 3배로 키움, 전투 배경은 지역 지도 한 장면을 잘라 어둡게 하고 발판을 그려 넣음, 요괴 그림은 팩의 몬스터·보스 그림을 그대로 씀, 집 실내는 팩의 실내 바닥·벽·가구 타일로 방을 짜 맞춤, 기술 효과는 팩의 효과 그림을 기운별로 골라 한 줄로 묶음, 음악·효과음은 모노 22050Hz Ogg Vorbis 로 다시 인코딩
+- 수정: 타일셋은 그대로 쓰고 지도에서 칸을 골라 씀, 얼굴 그림·얼굴 틀은 3배로 키움, 타이틀 그림은 마을 지도 한 장면을 3배로 키움, 전투 배경은 지역 지도 한 장면을 잘라 어둡게 하고 발판을 그려 넣음, 요괴 그림은 팩의 몬스터·보스 그림을 그대로 씀, 집 실내는 팩의 실내 바닥·벽·가구 타일로 방을 짜 맞춤, 전투 패널은 팩의 대화 상자(Ui_Dialog_DialogueBoxSimple) 모서리·가운데를 떼어 3배로 키운 9분할 그림, 기술 효과는 팩의 효과 그림을 기운별로 골라 한 줄로 묶음, 음악·효과음은 모노 22050Hz Ogg Vorbis 로 다시 인코딩
 
 ## games/gloomspire
 - 그림: Gothicvania Patreon Collection (Legacy Collection) — ansimuz, https://ansimuz.itch.io/gothicvania-patreon-collection , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)

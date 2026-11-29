@@ -4,7 +4,7 @@
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { angleOf, cosSin } from "../../engine/sim/math.ts";
 import { arr, bool, dict, emits, num, obj, ref, str, system } from "../../engine/sim/params.ts";
-import { findPath, solidAt } from "../../engine/sim/tilemap.ts";
+import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { Ctx, SystemRegistry, Vec } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars, type GameVars } from "./components.gen.ts";
 
@@ -98,7 +98,7 @@ const heroPace = system(
   },
 );
 
-/** 적 행동: 주인공을 쫓는다 (맞아 밀리는 동안은 미끄러지기만). seeker 는 벽을 돌아가는 길(findPath)의 다음 꺾임점으로 간다. keeper 는 거리를 두고, caster 는 every 틱마다 탄을 쏘거나(aim 이면 주인공 쪽, 아니면 고리) 부하를 부른다 */
+/** 적 행동: 주인공을 쫓는다 (맞아 밀리는 동안은 미끄러지기만). seeker 는 벽을 돌아가는 길(ctx.path, game.json nav)의 다음 꺾임점으로 간다. keeper 는 거리를 두고, caster 는 every 틱마다 탄을 쏘거나(aim 이면 주인공 쪽, 아니면 고리) 부하를 부른다 */
 const foeAI = system(
   {
     keepNear: num("keeper 가 물러서는 거리 px"),
@@ -115,7 +115,7 @@ const foeAI = system(
     castEvent: emits(),
     summonEvent: emits(),
   },
-  "foe 의 vel 을 정한다 (moveAndCollide 가 옮긴다). seeker 는 repathTicks 마다 주인공까지의 길을 찾아 첫 꺾임점을 seeker.tx·ty 에 (on = 1, 곧게 갈 수 있거나 길이 없으면 0). foe.stun > 0 이면 1 줄이고 미끄러진다. 주인공이 쓰러지면 그 자리로 모여든다",
+  "foe 의 vel 을 정한다 (moveAndCollide 가 옮긴다). seeker 는 repathTicks 마다 주인공까지의 길을 찾아 첫 꺾임점을 seeker.tx·ty 에 (on = 1, 곧게 갈 수 있으면 0. 이어진 길이 없으면 가장 가까이 가는 길). foe.stun > 0 이면 1 줄이고 미끄러진다. 주인공이 쓰러지면 그 자리로 모여든다",
   (ctx, p) => {
     const v = vars(ctx.game);
     const h = heroOf(ctx);
@@ -146,9 +146,9 @@ const foeAI = system(
         if (tx && ty && st && on) {
           if (st[r]-- <= 0) {
             st[r] = p.repathTicks;
-            const path = findPath(ctx.def, { x: c.x[r], y: c.y[r] }, { x: h.x, y: h.y }, c.w[r] / 2);
-            on[r] = path && path.length > 1 ? 1 : 0;
-            if (path && on[r]) (tx[r] = path[0].x), (ty[r] = path[0].y);
+            const path = ctx.path({ x: c.x[r], y: c.y[r] }, { x: h.x, y: h.y }); // 몸 반지름은 nav.radius
+            on[r] = path.length > 1 ? 1 : 0;
+            if (on[r]) (tx[r] = path[0].x), (ty[r] = path[0].y);
           }
           const wx = tx[r] - c.x[r], wy = ty[r] - c.y[r], wd = len(wx, wy);
           if (on[r] && wd > p.reachPx) (gx = wx / wd), (gy = wy / wd);

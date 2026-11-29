@@ -1,4 +1,4 @@
-// shoot 모듈 테스트: 자동·버튼, 고리·조준·나란히·바라보는 쪽, 단계(states)·사거리(reach)·onlyIf
+// shoot 모듈 테스트: 자동·버튼, 고리·조준·나란히·바라보는 쪽, 단계(states)·사거리(reach)·onlyIf·준비 동작(windupTicks)
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { has, withSystemComponents } from "../../engine/sim/components.ts";
@@ -7,6 +7,7 @@ import { builtinSystems } from "../../engine/sim/systems.ts";
 import type { GameDef, State, SystemRef } from "../../engine/sim/types.ts";
 import { validateDef } from "../../engine/sim/validate.ts";
 import { createState, step } from "../../engine/sim/world.ts";
+import { angleOf } from "../../engine/sim/math.ts";
 import { systems as mod } from "./index.ts";
 
 const systems = { ...builtinSystems, ...mod };
@@ -202,4 +203,59 @@ test("everyTicks·everyBeats 는 하나만, 버튼 사격은 everyTicks", () => 
   assert.match(errs({ everyBeats: 1 }), /bpm 이 있는 곡/);
   const def: GameDef = { ...world([{ use: "shoot", with: { ...base, everyBeats: 0 } }]), music: { m: { file: "m", bpm: 120 } } };
   assert.match(validateDef(def, systems).join("\n"), /everyBeats 는 양수/);
+});
+
+test("준비 동작: windupTicks 면 쏠 차례에 windupEvent 를 내고 그만큼 뒤에 쏜다, 그 사이 조건이 사라지면 안 쏜다", () => {
+  const w = { ...base, everyTicks: 20, windupTicks: 6, windupEvent: "aim", onlyIf: "power.ticks" };
+  const def = world([{ use: "shoot", with: w }]);
+  def.prefabs.gun.components = { gun: {}, power: { ticks: 1 } };
+  assert.deepEqual(validateDef(def, systems), []);
+  let s: State = createState(def, 1);
+  const warned: number[] = [], fired: number[] = [];
+  for (let i = 0; i < 50; i++) {
+    const before = bullets(s).length;
+    s = step(def, systems, s, []);
+    if (s.events.some((e) => e.type === "aim")) warned.push(i);
+    if (bullets(s).length > before) fired.push(i);
+  }
+  assert.deepEqual(warned, [0, 20, 40]);
+  assert.deepEqual(fired, [6, 26, 46], "예고 windupTicks 틱 뒤에 쏜다");
+  // 예고 뒤 조건(onlyIf)이 사라지면 쏘지 않는다: power 가 3 틱 만에 0 이 된다
+  const fading = world([{ use: "shoot", with: w }, { use: "countdown", with: { field: "power.ticks" } }]);
+  fading.prefabs.gun.components = { gun: {}, power: { ticks: 3 } };
+  const t = run(fading, idle(12));
+  assert.equal(bullets(t).length, 0);
+  assert.ok(validateDef(world([{ use: "shoot", with: { ...base, everyTicks: 5, windupTicks: 5 } }]), systems).length > 0, "windupTicks 는 everyTicks 보다 작게");
+});
+
+test("쓸어 쏘기: sweep 이면 누르고 있는 동안 조준이 바뀌어도 한 발마다 sweep 도씩만 돌고, 끊었다 쏘면 바로 그 방향", () => {
+  const def = world([{ use: "shoot", with: { ...base, everyTicks: 2, action: "fire", aim: "facing", upAction: "up", sweep: 30 } }]);
+  assert.deepEqual(validateDef(def, systems), []);
+  // 왼쪽(facing -1)을 보고 쏘다가 위를 누른다: -180 → -90 을 30 도씩
+  const s = run(def, [...Array(4).fill(["fire"]), ...Array(8).fill(["fire", "up"])]);
+  const dirs = bullets(s).map((b) => angleOf(b.vel.x, b.vel.y));
+  assert.deepEqual(dirs, [180, 180, -150, -120, -90, -90]);
+  const snap = run(def, [["fire"], [], [], [], [], [], ["fire", "up"]]);
+  assert.deepEqual(bullets(snap).map((b) => Math.round(b.vel.y)), [0, -100], "쉬었다 쏘면 바로 위로");
+  assert.ok(validateDef(world([{ use: "shoot", with: { ...base, everyTicks: 5, sweep: 10 } }]), systems).length > 0, "sweep 은 버튼 사격에만");
+});
+
+test("쓸어 쏘기: -180/180 을 넘어 돌아도 가까운 쪽으로 돌고 저장 방향은 -180 초과 180 이하", () => {
+  const def = world([{ use: "shoot", with: { ...base, everyTicks: 2, action: "fire", aim: "facing", upAction: "up", sweep: 30 } }]);
+  def.prefabs.gun.components = { gun: {}, shooter: { last: 0, angle: 150 } };
+  const s = run(def, Array(9).fill(["fire", "up"]));
+  assert.deepEqual(bullets(s).map((b) => angleOf(b.vel.x, b.vel.y)), [180, -150, -120, -90]);
+  const gun = entities(s).find((e) => has(e, "gun"));
+  assert.equal(gun?.components.shooter?.angle, -90);
+});
+
+test("쓸어 쏘기: 같은 tag 의 다른 버튼 사격 줄로 쏜 방향에서 이어 돈다", () => {
+  const def = world([
+    { use: "shoot", with: { ...base, everyTicks: 2, action: "alt", trigger: "press", aim: "facing", upAction: "up" } },
+    { use: "shoot", with: { ...base, everyTicks: 2, action: "fire", aim: "facing", upAction: "up", sweep: 30 } },
+  ]);
+  def.actions.alt = { keys: [] };
+  // 다른 줄로 위를 쏘고 곧바로 위로 sweep 줄을 쏘면 처음부터 위 (0 도에서 쓸어 오지 않는다)
+  const s = run(def, [["alt", "up"], [], ["fire", "up"]]);
+  assert.deepEqual(bullets(s).map((b) => angleOf(b.vel.x, b.vel.y)), [-90, -90]);
 });

@@ -44,7 +44,7 @@ const tapTo = (sc: ReturnType<typeof scenario>, check: (s: State) => boolean, wh
   assert.ok(check(sc.state), `${what}: ${String(vars(sc.state)[V.log])}`);
   return sc;
 };
-/** 전투 화면에서 메뉴 차례마다 attack(처음 포커스 = 첫 기술)을 눌러 battle 씬이 끝날 때까지 */
+/** 전투 화면에서 메뉴 차례마다 attack 을 눌러 battle 씬이 끝날 때까지 (처음 포커스 = 싸우기, 그다음 첫 기술) */
 const fightOut = (sc: ReturnType<typeof scenario>, max = 120) => {
   for (let i = 0; i < max && battleScene(sc.state); i++) sc.tap("attack").wait(8);
   assert.ok(!battleScene(sc.state), `전투가 끝나지 않는다: ${String(vars(sc.state)[V.log])}`);
@@ -112,7 +112,7 @@ test("상성: 나무는 흙을 이긴다 (죽순이의 잎 화살은 흙 쥐돌�
   const sc = scenario(startAt("field", m.x, m.y, withSpirit("bamboo", 3))).within(40, battleScene, "전투").wait(60);
   const logs = new Set<string>();
   for (let i = 0; i < 30 && battleScene(sc.state); i++) {
-    sc.tap("right").wait(2).tap("attack"); // 둘째 기술 = 잎 화살
+    sc.tap("attack").wait(2).tap("right").wait(2).tap("attack"); // 싸우기 → 둘째 기술 = 잎 화살
     for (let t = 0; t < 8; t++) logs.add(String(vars(sc.wait(1).state)[V.log]));
   }
   const all = [...logs];
@@ -125,7 +125,7 @@ test("부적: 약해진 야생 요괴에게 부적을 던지면 맺어져 빈 �
   let bound = false;
   for (let seed = 1; seed <= 12 && !bound; seed++) {
     const sc = scenario(startAt("field", sl.x, sl.y, withSpirit("bamboo", 5, { charms: 3 })), { seed }).within(20, battleScene, "전투").wait(60);
-    sc.tap("down").wait(2).tap("attack").wait(2);
+    sc.tap("right").wait(2).tap("attack").wait(2).tap("attack").wait(2); // 가방 → 부적
     const v = vars(sc.state);
     assert.equal(v[V.charms], 2);
     if (v[V.s2sp]) {
@@ -138,7 +138,7 @@ test("부적: 약해진 야생 요괴에게 부적을 던지면 맺어져 빈 �
   const h = spawnOf("lake", "hunter");
   const k = scenario(startAt("lake", h.x, h.y + 16, withSpirit("bamboo", 30, { charms: 3 }))).wait(2).tap("up").wait(2).within(4, talkScene, "대화", "attack");
   tapTo(k, battleScene, "겨루자를 고르면 전투");
-  k.wait(80).tap("down").wait(2).tap("attack").wait(2);
+  k.wait(80).tap("right").wait(2).tap("attack").wait(2).tap("attack").wait(2);
   assert.equal(vars(k.state)[V.charms], 3);
   assert.match(String(vars(k.state)[V.log]), /듣지 않는/);
 });
@@ -150,6 +150,27 @@ test("성장: 경험이 차면 레벨이 오르고, 이슬방울은 Lv10 이 되
   const v = vars(sc.state);
   assert.deepEqual([v[V.s1lv], v[V.s1sp]], [10, "slime2"]);
   assert.ok(String(v[V.ledger]).split(",").includes("slime2"));
+});
+
+test("전투 메뉴: 싸우기·가방·동료로 들어가고 roll 로 돌아오며, 기술에 포커스하면 상성이 보이고, 동료에서 고른 동료가 나온다", () => {
+  const m = spawnOf("field", "mouse");
+  const sc = scenario(startAt("field", m.x, m.y, withSpirit("bamboo", 5, { s2sp: "slime", s2lv: 4, s2hp: -1, s3sp: "mouse", s3lv: 4, s3hp: -1 }))).within(40, battleScene, "전투").wait(60);
+  const label = (emit: string) => String(entities(sc.state).find((e) => e.components.button?.emit === emit)?.components.label?.text);
+  assert.deepEqual([vars(sc.state)[V.battleMenu], label("cmdone"), label("cmdfour")], ["top", "{@cmdFight}", "{@cmdRun}"]);
+  sc.tap("attack").wait(2);
+  assert.equal(vars(sc.state)[V.battleMenu], "fight");
+  assert.equal(label("cmdtwo"), "잎 화살");
+  sc.tap("right").wait(2);
+  assert.match(String(vars(sc.state)[V.log]), /나무 · 세기 \d+ · 상대에게 잘 듣는다!/);
+  sc.tap("roll").wait(2);
+  assert.deepEqual([vars(sc.state)[V.battleMenu], label("cmdone")], ["top", "{@cmdFight}"]);
+  sc.tap("right").wait(2).tap("attack").wait(2);
+  assert.deepEqual([vars(sc.state)[V.battleMenu], label("cmdone"), label("cmdfour")], ["bag", "{@btnCharm}", "{@cmdBack}"]);
+  sc.tap("roll").wait(2).tap("down").wait(2).tap("attack").wait(2);
+  assert.deepEqual([vars(sc.state)[V.battleMenu], label("cmdone"), label("cmdtwo")], ["party", "이슬방울", "쥐돌이"]);
+  sc.tap("right").wait(2).tap("attack").wait(2);
+  assert.deepEqual([vars(sc.state)[V.active], vars(sc.state)[V.battleMenu]], [2, "top"]);
+  assert.match(String(vars(sc.state)[V.log]), /쥐돌이, 나와라!/);
 });
 
 test("동료 경험 나눔: 뒤에 있던 동료도 경험을 반 받는다", () => {

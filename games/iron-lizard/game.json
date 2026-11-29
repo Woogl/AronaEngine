@@ -1,12 +1,12 @@
 {
   "$schema": "../../schema/game.schema.json",
   "schemaVersion": 1,
-  "id": "iron-rumble",
-  "title": "Iron Rumble: Run & Gun",
+  "id": "iron-lizard",
+  "title": "Iron Lizard: Run & Gun",
   "description": "우주 기지를 뚫고 들어가는 런앤건.",
   "tags": ["런앤건","액션","횡스크롤","픽셀 그래픽","SF","어려움"],
   "tickRate": 60,
-  "world": {"width":4450,"height":450,"background":"#0e1024"},
+  "world": {"width":6450,"height":450,"background":"#0e1024"},
   "view": {"width":480,"height":320},
   "camera": {"follow":"cam","lookahead":96,"zoom":"camZoom"},
   "actions": {
@@ -19,8 +19,19 @@
     "dash": {"keys":["c","Shift","l"],"pad":["RB","LB","Y"],"label":"대시"}
   },
   "touch": {"move":"dpad","buttons":["jump","fire","dash"]},
-  "vars": {"score":0,"lives":5,"tankHp":0,"best":0,"ammo":0,"bossHp":0,"bossMax":1,"camZoom":1},
-  "save": {"vars":["best"]},
+  "vars": {
+    "score": 0,
+    "lives": 5,
+    "tankHp": 0,
+    "best": 0,
+    "ammo": 0,
+    "bossHp": 0,
+    "bossMax": 0,
+    "camZoom": 1,
+    "weapon": "",
+    "bossName": ""
+  },
+  "save": {"vars":["best"],"from":["iron-rumble"]},
   "startScene": "title",
   "backdrop": {
     "sky": ["#05061a","#141a3c","#2a2350"],
@@ -179,15 +190,15 @@
       "S": {"prefab":"hatch"}
     },
     "rows": [
-      "                                 45555555555555555555555555555555555555555558888888888885",
-      "                 c         f     4558888888888888888888888888888888888888856#;##;##;##;#4",
-      "                                 456=:=====:=====:=====:=====:=Y===:=====:46_O___O___O__4",
-      "                   +             456o---{}--Q-G-o---{}--o---o---oG--o{}-o-46_________Z__4",
-      "                  ~~~            456----<>-nnnnnn---<>--------nnnnnn-<>---46_k__________4",
-      "      R       H            g  t  789---v----v----v----v----v----v----v----79uuu_________4",
-      "  P       g  123 g   g t 1222223   D-------------K-M--N--13--G-------T-GK--E___V___V___V4",
-      "2222222222222555222222222555555522222222222222222222222225522222222222222223____________4",
-      "55555555555555555555555555555555555555555555555555555555555555555555555555552222222222225"
+      "                                                                         45555555555555555555555555555555555555555558888888888885",
+      "                 c         f              c         f                    4558888888888888888888888888888888888888856#;##;##;##;#4",
+      "                                        f                                456=:=====:=====:=====:=====:=Y===:=====:46_O___O___O__4",
+      "                   +                  F                                  456o---{}--Q-G-o---{}--o---o---oG--o{}-o-46_________Z__4",
+      "                  ~~~                ~~~              t            ~~~~  456----<>-nnnnnn---<>--------nnnnnn-<>---46_k__________4",
+      "              H            g  t                  g 122223                789---v----v----v----v----v----v----v----79uuu_________4",
+      "  P       g  123 g   g t 1222223        g   t  1222555555223   R  g w      D-------------K-M--N--13--G-------T-GK--E___V___V___V4",
+      "22222222222225552222222225555555222222222222222555555555555522222222222222222222222222222222222225522222222222222223____________4",
+      "555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555552222222222225"
     ]
   },
   "systems": [
@@ -214,7 +225,9 @@
         "upSkipIf": "crouch.on",
         "downAction": "down",
         "diagonalDown": true,
-        "downSkipIf": "crouch.on"
+        "downSkipIf": "crouch.on",
+        "sweep": 15,
+        "jitter": 5
       }
     },
     {
@@ -264,19 +277,37 @@
       }
     },
     {"use":"inputMove","with":{"tag":"tank","speed":120,"axes":"x","accel":900,"decel":1400,"airControl":0.5}},
-    {"use":"jump","with":{"tag":"tank","jump":430,"jumpCut":0.5,"jumpEvent":"jump"}},
+    {"use":"jump","with":{"tag":"tank","jump":470,"jumpCut":0.5,"jumpEvent":"jump"}},
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "tank",
+        "shot": "shot",
+        "speed": 560,
+        "action": "fire",
+        "aim": "facing",
+        "upAction": "up",
+        "diagonalUp": true,
+        "muzzle": 40,
+        "pivot": [6,-4],
+        "everyTicks": 6,
+        "fireEvent": "vulcan",
+        "sweep": 12,
+        "jitter": 4
+      }
+    },
     {
       "use": "shoot",
       "with": {
         "tag": "tank",
         "shot": "tank_shell",
         "speed": 480,
-        "action": "fire",
+        "action": "dash",
         "trigger": "press",
         "aim": "facing",
         "muzzle": 46,
-        "pivot": [8,-9],
-        "everyTicks": 22,
+        "pivot": [8,-17],
+        "everyTicks": 30,
         "fireEvent": "tankfire"
       }
     },
@@ -308,7 +339,9 @@
         "muzzle": 24,
         "pivot": [-3,-12],
         "everyTicks": 60,
-        "states": ["aim"]
+        "states": ["aim"],
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {
@@ -321,7 +354,9 @@
         "muzzle": 24,
         "pivot": [-3,-10],
         "everyTicks": 60,
-        "states": ["duck"]
+        "states": ["duck"],
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {
@@ -334,7 +369,9 @@
         "muzzle": 22,
         "pivot": [0,-5],
         "everyTicks": 77,
-        "onlyIf": "foe.awake"
+        "onlyIf": "foe.awake",
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {"use":"shoot","with":{"tag":"drone","shot":"bomb","speed":40,"muzzle":14,"everyTicks":50,"onlyIf":"flyer.over"}},
@@ -350,7 +387,9 @@
         "muzzle": 22,
         "pivot": [0,-1],
         "onlyIf": "foe.awake",
-        "everyTicks": 110
+        "everyTicks": 110,
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {
@@ -366,7 +405,9 @@
         "reach": 360,
         "states": ["phase1"],
         "fireEvent": "cannon",
-        "onlyIf": "bossgun.ready"
+        "onlyIf": "bossgun.ready",
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {
@@ -382,7 +423,9 @@
         "reach": 360,
         "states": ["phase2"],
         "spread": 360,
-        "onlyIf": "bossgun.ready"
+        "onlyIf": "bossgun.ready",
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {
@@ -398,7 +441,9 @@
         "reach": 360,
         "states": ["phase2"],
         "fireEvent": "cannon",
-        "onlyIf": "bossgun.ready"
+        "onlyIf": "bossgun.ready",
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {
@@ -524,6 +569,7 @@
     {"use":"countdown","with":{"tag":"bosswreck","field":"fuse.ticks","destroyAtZero":true,"event":"bossdown"}},
     {"use":"countdown","with":{"tag":"grenade","field":"fuse.ticks","destroyAtZero":true,"event":"blast"}},
     {"use":"countdown","with":{"tag":"fallen","field":"fuse.ticks","event":"revive"}},
+    {"use":"telegraph","with":{"event":"windup","ticks":14,"color":"#ff4a3d"}},
     {
       "use": "rules",
       "with": {
@@ -533,7 +579,8 @@
         "stompDamage": 5,
         "killScore": 100,
         "bossScore": 5000,
-        "hitBlinkTicks": 6,
+        "hitFlashTicks": 4,
+        "scorePop": "score_pop",
         "maxLives": 7,
         "player": "player",
         "fallen": "hero_down",
@@ -547,7 +594,7 @@
         "ejectSpeed": 380,
         "ejectBack": 6,
         "boardCoolTicks": 60,
-        "tankSafeTicks": 60,
+        "tankSafeTicks": 90,
         "boardEvent": "mount",
         "wreckEvent": "tankdown",
         "corpse": "grunt_corpse",
@@ -568,12 +615,19 @@
         "spreadAmmo": 40,
         "drops": ["heavy","fan","medkit"],
         "boss": "boss",
-        "roomZoom": 0.72
+        "roomZoom": 0.72,
+        "bossName": "MECH",
+        "pistolName": "권총",
+        "heavyName": "기관총 {n}",
+        "spreadName": "확산탄 {n}",
+        "tankName": "전차",
+        "hitFlashColor": "#ffffff",
+        "scoreText": "+{n}"
       }
     },
     {"use":"phases","with":{"tag":"boss","field":"health.hp","falling":true,"states":["phase1","phase2"],"at":[50]}},
     {"use":"gunPhase","with":{"guns":"bossgun"}},
-    {"use":"countdown","with":{"field":["blink.ticks","kick.ticks","life.safe","vehicle.cool"]}},
+    {"use":"countdown","with":{"field":["blink.ticks","flash.ticks","kick.ticks","life.safe","vehicle.cool"]}},
     {"use":"tween","with":{"tag":"ghost","field":"look.alpha","from":0.6,"to":0,"seconds":0.25,"ease":"outQuad"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"outside","with":{"tag":"bullet","margin":16,"destroy":true}},
@@ -692,14 +746,15 @@
     "dash": "whoosh",
     "mount": "door",
     "tankfire": "cannon",
+    "vulcan": "mg",
     "tankdown": "boom"
   },
   "hud": [
-    {"icon":"dogtag","repeat":"lives","x":12,"y":28,"size":18},
-    {"text":"AMMO {ammo}","x":12,"y":54,"size":13,"color":"#8ecae6"},
-    {"icon":"tank_pip","repeat":"tankHp","x":12,"y":80,"size":14},
+    {"icon":"dogtag","repeat":"lives","x":12,"y":26,"size":16},
+    {"text":"{weapon}","x":12,"y":50,"size":13,"color":"#8ecae6"},
+    {"icon":"tank_pip","repeat":"tankHp","x":12,"y":72,"size":12},
     {"text":"{score}","x":240,"y":30,"align":"center","size":20},
-    {"text":"MECH","x":340,"y":30,"align":"right","size":13,"color":"#ffb347"},
-    {"bar":{"value":"bossHp","max":"bossMax","w":120,"h":8,"back":"#2a2350"},"x":348,"y":21,"color":"#ff8a48"}
+    {"text":"{bossName}","x":340,"y":30,"align":"right","size":13,"color":"#ffb347"},
+    {"bar":{"value":"bossHp","max":"bossMax","w":120,"h":8},"x":348,"y":21,"color":"#ff8a48"}
   ]
 }

@@ -1,4 +1,4 @@
-// Iron Rumble 봇. idle 은 하한(가만히 있으면 진다), commando 는 계속 쏘며 오른쪽으로 달리고,
+// Iron Lizard 봇. idle 은 하한(가만히 있으면 진다), commando 는 계속 쏘며 오른쪽으로 달리고,
 // 몇 가지 움직임(가기·서기·숙이기·물러서기 × 점프)을 앞으로 몇 틱 굴려 보아 적 탄·적에 안 닿는 쪽(밟기는 괜찮음)을 고른다.
 import { systems } from "./systems.gen.ts";
 import { entities } from "../../engine/sim/ecs.ts";
@@ -91,21 +91,19 @@ export const commando: Policy = (s, def) => {
     const dist = Math.abs(boss.pos.x - p.pos.x);
     want = dist > 220 || (p.facing ?? 1) !== toward ? toward : 0;
   } else if (all.some((e) => has(e, C.trooper) && e.pos.x < p.pos.x && p.pos.x - e.pos.x < ts * 3 && Math.abs(e.pos.y - p.pos.y) < ts)) want = -1; // 등 뒤의 병사는 돌아서서 쏜다
-  else if (p.facing === 1 && all.some((e) => has(e, C.turret) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 6 && Math.abs(e.pos.y - p.pos.y) < ts * 0.4)) want = 0;
+  else if (p.facing === 1 && all.some((e) => (has(e, C.turret) || has(e, C.wallgun)) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 6 && Math.abs(e.pos.y - p.pos.y) < ts * 0.4)) want = 0;
   const feet = p.pos.y + p.collider.h / 2;
   // 앞에 벽이 있거나 병사가 가까우면 뛰어 넘거나 밟는다
   const trooper = all.some((e) => has(e, C.trooper) && (e.pos.x - p.pos.x) * want > 0 && Math.abs(e.pos.x - p.pos.x) < ts * 1.6 && Math.abs(e.pos.y - p.pos.y) < ts);
   const wall = want !== 0 && (trooper || solidAt(def, p.pos.x + want * (p.collider.w / 2 + ts * 0.5), feet - 4));
   // 후보: (원하는 쪽, 점프?) 를 먼저, 그다음 서기·물러서기·(서 있고 싶을 때) 앞으로. 가장 늦게 닿는(안 닿으면 최고) 것, 같으면 앞 후보
-  // 전차: 건물 입구(문) 앞에서는 못 들어가니 내린다 (아래 + 점프)
   const inTank = has(p, C.tank);
-  if (inTank && p.onGround && all.some((e) => has(e, C.door) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 4)) return ["down", "jump"];
   const back = want === 0 ? -1 : -want;
   const cands: [number, boolean, boolean][] = [[want, wall, false], [want, !wall, false], [0, false, true], [0, false, false], [0, true, false], [back, false, false], [back, true, false], [-back, false, false], [-back, true, false]];
   let best = cands[0];
   let bestT = -1;
   for (const [dir, jump, duck] of cands) {
-    if (((jump || duck) && !p.onGround) || (duck && inTank)) continue; // 전차는 숙이지 못한다
+    if (((jump || duck) && !p.onGround) || (inTank && (duck || dir * (want || 1) < 0))) continue; // 전차는 숙이지 못하고, 장갑으로 버티며 물러서지 않는다
     const t = firstHit(def, p, danger, dir, jump, duck);
     if (t > bestT) {
       best = [dir, jump, duck];
@@ -114,7 +112,8 @@ export const commando: Policy = (s, def) => {
     if (t === Infinity) break;
   }
   // 권총은 누를 때마다 한 발이라 손가락으로 연타하듯 한 틱씩 떼었다 누른다 (기관총은 누르고 있으면 계속 나간다)
-  const out = s.tick % 2 === 0 || (!inTank && Number(p.components.gun?.ammo ?? 0) > 0) ? ["fire"] : []; // 전차 포도 누를 때마다
+  const out = s.tick % 2 === 0 || inTank || Number(p.components.gun?.ammo ?? 0) > 0 ? ["fire"] : []; // 전차 기관포도 누르고 있으면 계속
+  if (inTank && s.tick % 30 === 0) out.push("dash"); // 전차 포는 대시 버튼을 누를 때마다
   if (best[2]) out.push("down");
   // 머리 위 비행 적(비행 로봇·운반기)은 위로 (달리는 중이면 대각선으로) 겨눈다
   // (앞에 몸 높이의 적이 가까우면 그쪽이 먼저)
