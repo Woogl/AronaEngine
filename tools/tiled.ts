@@ -2,8 +2,9 @@
 //   game.json·씬의 "tilemap": { "tiled": "<이름>" } 이 games/<id>/maps/<이름>.json 을 가리킨다. 그 파일이 원본이라 같은 맵을 두 형식으로 두지 않는다.
 //   타일: 타일셋 타일의 사용자 속성(solid·platform·hazard bool, slope "up"/"down"·sprite·tags(쉼표로 나눈) string, color 는 string 이나 color 형) = legend 한 칸.
 //   오브젝트: type(Tiled 1.9 JSON 은 class)이 프리팹 이름, 그 중심이 든 칸에 프리팹 마커 (엔티티는 칸 중심에 생긴다).
-//   지원하지 않는 것(뒤집기·회전 타일, 외부 타일셋 .tsx, base64·압축 타일 층, 무한 맵, 그룹 층, 숨긴 층, 층 오프셋, 회전한 오브젝트, 모르는 속성·형)은 오류로 알린다.
-import type { TileDef, TilemapDef } from "../engine/sim/types.ts";
+//   층: 사용자 속성 z(숫자)가 없는 타일 층들은 본 층 rows 하나로 합치고, z 가 있는 타일 층은 그리기 전용 층 layers 하나씩 (parallaxx = parallaxy → parallax).
+//   지원하지 않는 것(뒤집기·회전 타일, Tiled 타일 애니메이션, 외부 타일셋 .tsx, base64·압축 타일 층, 무한 맵, 그룹 층, 숨긴 층, 층 오프셋, 회전한 오브젝트, 모르는 속성·형)은 오류로 알린다.
+import type { TileDef, TileLayerDef, TilemapDef } from "../engine/sim/types.ts";
 
 /** legend 문자로 쓰는 순서 (빈 칸 ' '·'.' 과 JSON 이스케이프가 필요한 '"'·'\' 는 뺀다) */
 const CHARS = [...Array(94)].map((_, i) => String.fromCharCode(33 + i)).filter((c) => !`."\\`.includes(c));
@@ -36,6 +37,7 @@ export function tiledToTilemap(raw: unknown): { tilemap?: TilemapDef; errors: st
     const first = Number(set.firstgid);
     for (const tile of list(set.tiles).map(rec)) {
       const where = `tilesets[${i}] 타일 ${String(tile.id)}`;
+      if (tile.animation !== undefined) errors.push(`${where}: Tiled 타일 애니메이션은 안 된다 (sprite 속성에 game.json animations 의 이름을 적는다)`);
       const def: TileDef = {};
       for (const p of list(tile.properties).map(rec)) {
         const name = String(p.name), v = p.value, type = p.type ?? "string";
@@ -51,12 +53,14 @@ export function tiledToTilemap(raw: unknown): { tilemap?: TilemapDef; errors: st
     }
   }
 
-  // 칸마다 legend 키 (타일 정의를 JSON 으로 묶은 것, 프리팹은 "prefab:이름")
-  const cells: (string | undefined)[] = Array(w * h).fill(undefined);
+  // 층마다 칸의 legend 키 (타일 정의를 JSON 으로 묶은 것, 프리팹은 "prefab:이름"). 본 층(z 없는 층들) + z 가 있는 층 하나씩
+  const empty = () => Array<string | undefined>(w * h).fill(undefined);
+  const cells = empty();
+  const extra: { cells: (string | undefined)[]; z: number; parallax: number }[] = [];
   const defs = new Map<string, TileDef>();
-  const put = (i: number, key: string, def: TileDef, where: string) => {
-    if (cells[i] !== undefined) return void errors.push(`${where}: 칸 (${i % w}, ${Math.floor(i / w)}) 에 이미 다른 타일·오브젝트가 있다`);
-    cells[i] = key;
+  const put = (i: number, key: string, def: TileDef, where: string, into = cells) => {
+    if (into[i] !== undefined) return void errors.push(`${where}: 칸 (${i % w}, ${Math.floor(i / w)}) 에 이미 다른 타일·오브젝트가 있다`);
+    into[i] = key;
     defs.set(key, def);
   };
   for (const [li, layer] of list(map.layers).map(rec).entries()) {
@@ -69,7 +73,15 @@ export function tiledToTilemap(raw: unknown): { tilemap?: TilemapDef; errors: st
       errors.push(`${where}: 층 오프셋은 안 된다 (offsetx·offsety 를 0 으로)`);
       continue;
     }
+    const props = list(layer.properties).map(rec);
+    for (const p of props) if (p.name !== "z" || !(p.type === "int" || p.type === "float") || !Number.isFinite(p.value)) errors.push(`${where}: 모르는 층 속성 ${String(p.name)}=${JSON.stringify(p.value)} (z 는 int·float: 그리기 전용 층의 순서)`);
+    const zProp = props.find((p) => p.name === "z" && Number.isFinite(p.value));
+    const px = Number(layer.parallaxx ?? 1), py = Number(layer.parallaxy ?? 1);
+    if (px !== py) errors.push(`${where}: parallaxx·parallaxy 가 다르다 (${px}, ${py}): 하나의 parallax 만`);
+    else if (px !== 1 && (layer.type !== "tilelayer" || !zProp)) errors.push(`${where}: 시차(parallax ${px})는 z 속성이 있는 그리기 전용 타일 층만`);
     if (layer.type === "tilelayer") {
+      const into = zProp ? empty() : cells;
+      if (zProp) extra.push({ cells: into, z: Number(zProp.value), parallax: px });
       const data = layer.data;
       if (!Array.isArray(data) || layer.encoding !== undefined || layer.compression !== undefined) {
         errors.push(`${where}: 타일 층은 CSV(숫자 배열)로 내보낸다 (base64·압축 안 됨)`);
@@ -85,7 +97,7 @@ export function tiledToTilemap(raw: unknown): { tilemap?: TilemapDef; errors: st
         if (gid > GID_MAX) return void errors.push(`${where}: 칸 (${i % w}, ${Math.floor(i / w)}) 타일을 뒤집거나 돌렸다 (안 된다)`);
         const def = tiles.get(gid);
         if (!def || !Object.keys(def).length) return void errors.push(`${where}: 칸 (${i % w}, ${Math.floor(i / w)}) 타일 gid ${gid} 에 속성이 없다 (sprite·solid 등)`);
-        put(i, JSON.stringify(Object.entries(def).sort(([a], [b]) => (a < b ? -1 : 1))), def, where); // 속성 순서가 달라도 같은 칸
+        put(i, JSON.stringify(Object.entries(def).sort(([a], [b]) => (a < b ? -1 : 1))), def, where, into); // 속성 순서가 달라도 같은 칸
       });
     } else if (layer.type === "objectgroup") {
       for (const o of list(layer.objects).map(rec)) {
@@ -116,13 +128,14 @@ export function tiledToTilemap(raw: unknown): { tilemap?: TilemapDef; errors: st
     } else errors.push(`${where}: 층 종류 ${String(layer.type)} 는 안 된다 (타일 층·오브젝트 층만)`);
   }
 
-  // 처음 나온 순서대로 문자를 붙인다 (결정론)
+  // 처음 나온 순서대로 문자를 붙인다 (본 층 → 그리기 전용 층 순, 결정론)
   const chars = new Map<string, string>();
-  for (const key of cells) if (key !== undefined && !chars.has(key)) chars.set(key, CHARS[chars.size] ?? "");
+  for (const key of [cells, ...extra.map((l) => l.cells)].flat()) if (key !== undefined && !chars.has(key)) chars.set(key, CHARS[chars.size] ?? "");
   if (chars.size > CHARS.length) errors.push(`타일·프리팹 종류 ${chars.size} 개: ${CHARS.length} 개까지`);
   if (errors.length) return { errors };
   const legend: Record<string, TileDef> = {};
   for (const [key, ch] of chars) legend[ch] = defs.get(key)!;
-  const rows = [...Array(h)].map((_, y) => cells.slice(y * w, y * w + w).map((k) => (k === undefined ? " " : chars.get(k))).join(""));
-  return { tilemap: { tileSize: ts, legend, rows }, errors };
+  const toRows = (c: (string | undefined)[]) => [...Array(h)].map((_, y) => c.slice(y * w, y * w + w).map((k) => (k === undefined ? " " : chars.get(k))).join(""));
+  const layers: TileLayerDef[] = extra.map((l) => ({ rows: toRows(l.cells), z: l.z, ...(l.parallax !== 1 ? { parallax: l.parallax } : {}) }));
+  return { tilemap: { tileSize: ts, legend, rows: toRows(cells), ...(layers.length ? { layers } : {}) }, errors };
 }

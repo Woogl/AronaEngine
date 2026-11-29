@@ -7,6 +7,13 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
+## 1.4.0
+타일맵 여러 층·오토타일·애니메이션 타일. 옛 게임은 그대로 돈다.
+- game.json `tilemap.layers` (`rows`·`z`·`parallax`): 그림만 그리는 타일 층. `z` < 0 은 본 층 뒤, 0 이상은 엔티티와 z 로 섞이는 전경. 충돌·마커는 지금처럼 본 층 `rows` 만.
+- game.json `tilemap.legend.*.autotile` (`join`·`rules[].if`·`rules[].sprite`): 이웃 4칸·8칸 모양으로 그림을 고른다.
+- 타일 `sprite` 에 애니메이션 이름을 쓸 수 있다 (그 씬의 시계로 돈다).
+- Tiled 가져오기: 사용자 속성 `z` 가 있는 타일 층은 `layers` 한 층 (parallaxx → `parallax`). Tiled 타일 애니메이션은 이유와 함께 오류.
+
 ## 1.3.0
 3D 그리기 (M8 첫 단계). 2D 게임은 그대로 돈다 (깊이 버퍼·멀티샘플은 3D 그림이 있는 게임에만 붙는다).
 - game.json `sprites.<이름>.solids`: 도형(상자·공·원기둥·원뿔)을 쌓아 만든 3D 그림. 엔티티 `sprite` 로 쓴다.

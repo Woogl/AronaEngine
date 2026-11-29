@@ -518,6 +518,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const l of listens) nd(events.has(l.name), `${l.path}: "${l.name}" 를 발생시키는 시스템이 없음 (게임 전용 시스템이 emit 한다면 emits() 로 선언)`);
     for (const e of events) allEvents.add(e);
     const tm = d.tilemap;
+    // 타일 그림: 스프라이트나 프레임 애니메이션 이름 (뼈대·입체 그림은 엔티티로만)
+    const tilePicture = (n: string, where: string) =>
+      nd((sprites.has(n) && !entityOnly(n)) || (anims.has(n) && !("rig" in (def.animations ?? {})[n]) && !isSolidPicture(def, n)), `${where}: 없는 스프라이트 "${n}" (${onlyEntity(n)} 그림은 엔티티 sprite 로만)`);
     if (tm) {
       nd(tm.tileSize > 0, "tilemap.tileSize: 양수 필요");
       const w = tm.rows[0]?.length ?? 0;
@@ -525,11 +528,31 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         nd(row.length === w, `tilemap.rows[${y}]: 너비 ${row.length} ≠ 첫 줄 ${w}`);
         for (const ch of row) if (ch !== " " && ch !== "." && !(ch in tm.legend)) nd(false, `tilemap.rows[${y}]: legend 에 없는 문자 "${ch}"`);
       });
+      for (const [i, layer] of (tm.layers ?? []).entries()) {
+        const at = `tilemap.layers[${i}]`;
+        nd(Number.isFinite(layer.z), `${at}.z: 숫자 필요 (0 보다 작으면 본 층 뒤, 0 이상이면 앞)`);
+        nd(layer.parallax === undefined || layer.parallax >= 0, `${at}.parallax: 0 이상 (0 고정 ~ 1 월드와 같이)`);
+        const used = new Set<string>();
+        layer.rows.forEach((row, y) => {
+          nd(row.length === (layer.rows[0]?.length ?? 0), `${at}.rows[${y}]: 너비 ${row.length} ≠ 첫 줄 ${layer.rows[0]?.length ?? 0}`);
+          for (const ch of row) if (ch !== " " && ch !== ".") used.add(ch);
+        });
+        for (const ch of used) {
+          const t = tm.legend[ch];
+          if (!t) nd(false, `${at}.rows: legend 에 없는 문자 "${ch}"`);
+          else nd(!t.solid && !t.slope && !t.platform && !t.hazard && !t.prefab && !t.tags, `${at}.rows: "${ch}" 는 solid·slope·platform·hazard·prefab·tags 가 있는 타일 (그리기 전용 층에는 그림만, 그런 칸은 본 층 rows 에)`);
+        }
+      }
       nd(w * tm.tileSize === d.world.width && tm.rows.length * tm.tileSize === d.world.height,
         `tilemap: 크기 ${w * tm.tileSize}x${tm.rows.length * tm.tileSize} ≠ world ${d.world.width}x${d.world.height}`);
       for (const [ch, t] of Object.entries(tm.legend)) {
         if (t.prefab) nd(prefabs.has(t.prefab), `tilemap.legend["${ch}"].prefab: 없는 프리팹 "${t.prefab}"`);
-        if (t.sprite) nd(sprites.has(t.sprite) && !entityOnly(t.sprite), `tilemap.legend["${ch}"].sprite: 없는 스프라이트 "${t.sprite}" (${onlyEntity(t.sprite)} 그림은 엔티티 sprite 로만)`);
+        if (t.sprite) tilePicture(t.sprite, `tilemap.legend["${ch}"].sprite`);
+        for (const [i, r] of (t.autotile?.rules ?? []).entries()) {
+          nd(/^[01*]{4}$|^[01*]{8}$/.test(r.if), `tilemap.legend["${ch}"].autotile.rules[${i}].if: 1·0·* 로 이웃 4칸(위·오른쪽·아래·왼쪽) 또는 8칸(위부터 시계 방향) ("${r.if}")`);
+          tilePicture(r.sprite, `tilemap.legend["${ch}"].autotile.rules[${i}].sprite`);
+        }
+        for (const c of t.autotile?.join ?? "") nd(c in tm.legend && c !== ch, `tilemap.legend["${ch}"].autotile.join: legend 에 없는 문자이거나 자기 자신 "${c}"`);
         if (t.prefab) nd(!t.solid && !t.hazard && !t.tags, `tilemap.legend["${ch}"]: 프리팹 마커 칸은 solid·hazard·tags 를 갖지 않는다 (sprite·color 로 바닥만 그린다)`);
         if (t.platform !== undefined) nd(!t.solid && !t.slope && !t.prefab, `tilemap.legend["${ch}"].platform: solid·slope·prefab 과 함께 쓰지 않는다`);
         if (t.slope !== undefined) nd((t.slope === "up" || t.slope === "down") && !t.solid && !t.prefab, `tilemap.legend["${ch}"].slope: "up" 또는 "down" 이고 solid·prefab 과 함께 쓰지 않는다`);
