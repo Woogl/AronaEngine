@@ -313,7 +313,7 @@ export function gameSchema(registry: SystemRegistry): S {
         particles: map(
           obj(
             {
-              count: num,
+              count: { ...num, description: "한 번에 터지는 수 (fx 로 터뜨릴 때 필수, emitter 컴포넌트는 안 본다)" },
               speed: arr(num),
               lifespan: { ...num, description: "초" },
               size: num,
@@ -323,7 +323,7 @@ export function gameSchema(registry: SystemRegistry): S {
               spread: { ...num, description: "퍼짐 각도(도), 기본 360" },
               blend: { enum: ["normal", "add", "multiply", "screen"], description: "섞는 방식, 기본 normal. add 면 겹칠수록 밝게 (불꽃·빛)" },
             },
-            ["count", "speed", "lifespan", "colors"],
+            ["speed", "lifespan", "colors"],
           ),
         ),
         fx: { ...map(str), description: "이벤트 타입 → 파티클 이름" },

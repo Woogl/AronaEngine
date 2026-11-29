@@ -46,7 +46,7 @@ export function engineFeatures(def: GameDef, files: GameFiles): string[] {
   add(cameras.length > 0, "스크롤 카메라");
   add(cameras.some((c) => c.zoom), "카메라 줌");
   add(!!def.shake && Object.keys(def.shake).length > 0, "화면 흔들림");
-  add(!!def.particles && !!def.fx && Object.keys(def.fx).length > 0, "파티클");
+  add(!!def.particles && ((!!def.fx && Object.keys(def.fx).length > 0) || Object.values(def.prefabs).some((p) => p.components?.emitter)), "파티클");
   const post = Object.entries(POST)
     .filter(([k]) => def.post?.[k as keyof PostDef] !== undefined)
     .map(([, n]) => n);

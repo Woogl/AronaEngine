@@ -14,14 +14,15 @@ import type { FrameAnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef
 export const BLEND_MODES: readonly Blend[] = ["normal", "add", "multiply", "screen"];
 
 /** 그리기 명령. 좌표는 화면 px (world 층은 카메라가 이미 빠진 값). alpha: 투명도 0..1 (없으면 1), angle: 상자 가운데를 기준으로 돌리는 각도 (도, 시계 방향, 없으면 0), blend: 섞는 방식 (없으면 normal) */
+/** tint·mix (rect·circle·line·tri·sprite): mix(0~1) 만큼 색을 tint 로 바꿔 그린다 (모양·투명도는 그대로) */
 export type DrawCmd =
-  | { k: "rect"; x: number; y: number; w: number; h: number; color: string; alpha?: number; angle?: number; blend?: Blend }
-  | { k: "circle"; x: number; y: number; r: number; color: string; ring?: number; alpha?: number; blend?: Blend } // ring: 고리 굵기 (없으면 채움)
-  | { k: "line"; x: number; y: number; x2: number; y2: number; width: number; color: string; alpha?: number; blend?: Blend }
+  | { k: "rect"; x: number; y: number; w: number; h: number; color: string; alpha?: number; angle?: number; blend?: Blend; tint?: string; mix?: number }
+  | { k: "circle"; x: number; y: number; r: number; color: string; ring?: number; alpha?: number; blend?: Blend; tint?: string; mix?: number } // ring: 고리 굵기 (없으면 채움)
+  | { k: "line"; x: number; y: number; x2: number; y2: number; width: number; color: string; alpha?: number; blend?: Blend; tint?: string; mix?: number }
   /** 채운 삼각형 (다각형 조각). color2 가 있으면 꼭짓점마다 color→color2 사이 t(0..1) 의 색. edges: 다각형의 바깥 변인 변 (비트 1 = 첫→둘째, 2 = 둘째→셋째, 4 = 셋째→첫), 바깥 변만 가장자리를 부드럽게 (안쪽 변은 이웃 조각과 틈·겹침 없이) */
-  | { k: "tri"; x: number; y: number; x2: number; y2: number; x3: number; y3: number; color: string; color2?: string; t?: [number, number, number]; edges: number; alpha?: number; blend?: Blend }
+  | { k: "tri"; x: number; y: number; x2: number; y2: number; x3: number; y3: number; color: string; color2?: string; t?: [number, number, number]; edges: number; alpha?: number; blend?: Blend; tint?: string; mix?: number }
   /** part: 그림의 일부만 [x, y, w, h] (그림 안 px, 9분할 조각). 없으면 그림 전체 */
-  | { k: "sprite"; sprite: PixelSpriteDef | ImageSpriteDef; x: number; y: number; w: number; h: number; part?: number[]; flip?: boolean; alpha?: number; angle?: number; blend?: Blend }
+  | { k: "sprite"; sprite: PixelSpriteDef | ImageSpriteDef; x: number; y: number; w: number; h: number; part?: number[]; flip?: boolean; alpha?: number; angle?: number; blend?: Blend; tint?: string; mix?: number }
   /** 후처리 파문 (그리지 않고 post 가 화면을 일그러뜨린다). r: 지금 반지름 px, strength: 세기 px */
   | { k: "ripple"; x: number; y: number; r: number; strength: number }
   /** 3D 그림 하나: 입체나 지형(mesh)을 발 자리 (x, y, z)(월드 좌표)에 angle 도(위에서 보아 시계 방향) 돌리고 scale 배로 놓아 view 의 눈으로 본다. color 는 곱하는 색 (#fff = 그대로).
@@ -374,7 +375,10 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
       continue;
     }
     const b = dc.blend?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
-    const look: Look = { alpha, blend, angle, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom };
+    // 색 바꾸기: 번쩍이는 동안(flash.ticks > 0)은 flash.color 한 색, 아니면 look.tint 를 look.mix 만큼
+    const lit = (dc.flash?.[r] ?? 0) > 0;
+    const mix = lit ? 1 : Math.min(1, Math.max(0, dc.mix?.[r] ?? 0));
+    const look: Look = { alpha, blend, angle, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom, ...(mix > 0 ? { tint: String((lit ? dc.flashColor : dc.tint)?.[r]), mix } : {}) };
     // 어두운 씬: unlit 엔티티는 어둠 위에 그린다 (bright)
     const to = bright && dc.unlit ? bright : flat;
     if (drawBody(to, def, sp, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(to, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
@@ -391,6 +395,10 @@ const drawCols = (t: Table) => ({
   alpha: numCol(t, "look.alpha"),
   angle: numCol(t, "look.angle"),
   blend: fieldCol(t, "look.blend"),
+  tint: fieldCol(t, "look.tint"),
+  mix: numCol(t, "look.mix"),
+  flash: numCol(t, "flash.ticks"),
+  flashColor: fieldCol(t, "flash.color"),
   z: numCol(t, "height.z"),
   unlit: t.components.includes("unlit"),
 });
@@ -401,7 +409,7 @@ function drawBody(out: DrawCmd[], def: GameDef, sp: SpriteDef | undefined, c: Re
     // 그림은 원래 크기 (월드 px). collider 의 가로 가운데, 발(아래) 맞춤. 9분할(slice) 그림은 collider 상자를 채우고, 버튼 테두리·글자처럼 돌리지 않는다 (조각 사이가 벌어지지 않게)
     const sliced = "slice" in sp && sp.slice !== undefined;
     if (sliced && look.angle !== 0) look = { ...look, angle: 0 };
-    const plain = look.alpha === 1 && look.angle === 0 && !look.blend;
+    const plain = look.alpha === 1 && look.angle === 0 && !look.blend && !look.mix;
     const { x: wd, y: hd } = sliced ? { x: c.w[r], y: c.h[r] } : spriteSize(sp);
     const dw = wd * zoom * scale, dh = hd * zoom * scale;
     const mid = c.y[r] + c.h[r] / 2 - hd / 2; // 그림 상자 가운데의 월드 y: 키워도 돌려도 이 점은 그대로
@@ -420,7 +428,7 @@ function drawBody(out: DrawCmd[], def: GameDef, sp: SpriteDef | undefined, c: Re
   const hw = (c.w[r] / 2) * zoom * scale, hh = circle ? hw : (c.h[r] / 2) * zoom * scale, x = look.px, y = look.py; // 원은 반지름 w/2 로 그린다
   const m = look.angle !== 0 ? Math.max(hw, hh) : 0;
   if (x + hw < -m || x - hw > width + m || y + hh < -m || y - hh > height + m) return false;
-  const fade = { ...(look.alpha !== 1 ? { alpha: look.alpha } : {}), ...(look.blend ? { blend: look.blend } : {}) };
+  const fade = { ...(look.alpha !== 1 ? { alpha: look.alpha } : {}), ...(look.blend ? { blend: look.blend } : {}), ...(look.tint && look.mix ? { tint: look.tint, mix: look.mix } : {}) };
   if (circle) out.push({ k: "circle", x, y, r: hw, color: c.color[r], ...fade });
   else out.push({ k: "rect", x: x - hw, y: y - hh, w: hw * 2, h: hh * 2, color: c.color[r], ...fade, ...(look.angle !== 0 ? { angle: look.angle } : {}) });
   return true;

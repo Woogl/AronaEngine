@@ -3,7 +3,8 @@
 import { MAX_RIPPLES } from "./render-post.ts";
 import type { DrawCmd, Frame } from "../sim/draw.ts";
 import { sceneDef } from "../sim/world.ts";
-import type { GameDef, GameEvent, ParticleDef, TransitionDef } from "../sim/types.ts";
+import { core, fieldCol, numCol } from "../sim/ecs.ts";
+import type { GameDef, GameEvent, ParticleDef, State, TransitionDef } from "../sim/types.ts";
 
 interface P {
   x: number; y: number; vx: number; vy: number;
@@ -13,6 +14,7 @@ interface P {
 const RIPPLE_LIFE = 0.7; // 파문이 퍼지는 시간 (초)
 const RIPPLE_SPEED = 420; // 파문 반지름이 커지는 속도 (px/s)
 const TRANSITION_SECONDS = 0.5; // 화면 전환 기본 길이
+const MAX_PARTICLES = 4000; // 한 번에 떠 있는 파티클 수의 상한: 넘으면 오래된 것부터 지운다 (느린 기기에서 화면이 멈추지 않게)
 
 /** 화면 전환의 덮개 명령 (화면 좌표). cover: 0 = 안 덮음 … 1 = 다 덮음. closing: 덮는 중(앞 절반)인지 여는 중(뒤 절반)인지 */
 export function transitionCmds(t: TransitionDef, cover: number, closing: boolean, width: number, height: number): DrawCmd[] {
@@ -47,20 +49,21 @@ export function createFx(def: GameDef) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  let owed: Record<number, number> = {}; // emitter 엔티티 id → 아직 못 낸 파티클 수 (1 이 차면 하나 낸다)
+  /** 파티클 하나를 (x, y) 에서 쏜다 */
+  const one = (d: ParticleDef, x: number, y: number) => {
+    const a = ((d.angle ?? -90) * Math.PI) / 180 + (rnd() - 0.5) * (((d.spread ?? 360) * Math.PI) / 180);
+    const sp = d.speed[0] + rnd() * ((d.speed[1] ?? d.speed[0]) - d.speed[0]);
+    ps.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      age: 0, lifespan: d.lifespan * (0.6 + rnd() * 0.4), size: d.size ?? 4,
+      color: d.colors[Math.floor(rnd() * d.colors.length)], g: d.gravity ?? 0, blend: d.blend,
+    });
+  };
   const burst = (name: string, x: number, y: number) => {
     const d = def.particles?.[name];
     if (!d) return;
-    const base = ((d.angle ?? -90) * Math.PI) / 180;
-    const spread = ((d.spread ?? 360) * Math.PI) / 180;
-    for (let i = 0; i < d.count; i++) {
-      const a = base + (rnd() - 0.5) * spread;
-      const sp = d.speed[0] + rnd() * ((d.speed[1] ?? d.speed[0]) - d.speed[0]);
-      ps.push({
-        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-        age: 0, lifespan: d.lifespan * (0.6 + rnd() * 0.4), size: d.size ?? 4,
-        color: d.colors[Math.floor(rnd() * d.colors.length)], g: d.gravity ?? 0, blend: d.blend,
-      });
-    }
+    for (let i = 0; i < (d.count ?? 0); i++) one(d, x, y);
   };
   return {
     /** scene: 이번 틱이 끝난 뒤의 씬, shown: 지금 화면에 보이는 프레임 (씬이 바뀌었으면 지난 씬의 마지막 화면) */
@@ -82,9 +85,9 @@ export function createFx(def: GameDef) {
       }
     },
     /** 월드 좌표에 떠 있는 것(파티클·파문)만 지운다 */
-    clearWorld: () => void ((ps = []), (ripples = [])),
+    clearWorld: () => void ((ps = []), (ripples = []), (owed = {})),
     /** 다 지우고 난수도 처음으로: 판을 다시 시작한 뒤의 효과가 그 전에 한 플레이와 상관없이 같게 (스크린샷 비교) */
-    clear: () => void ((ps = []), (ripples = []), (shake = 0), (offset = { x: 0, y: 0 }), (transition = undefined), (seed = FX_SEED)),
+    clear: () => void ((ps = []), (ripples = []), (shake = 0), (offset = { x: 0, y: 0 }), (transition = undefined), (owed = {}), (seed = FX_SEED)),
     /** 화면 전환을 입힌 프레임: 앞 절반은 지난 화면 + 덮개, 뒤 절반은 새 화면 + 덮개. 전환 중이 아니면 frame 그대로 */
     withTransition(frame: Frame): Frame {
       if (!transition) return frame;
@@ -106,9 +109,28 @@ export function createFx(def: GameDef) {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
       }
-      ps = ps.filter((p) => p.age < p.lifespan);
+      ps = ps.filter((p) => p.age < p.lifespan).slice(-MAX_PARTICLES);
       for (const r of ripples) r.age += dt;
       ripples = ripples.filter((r) => r.age < RIPPLE_LIFE);
+    },
+    /** emitter 엔티티가 dt 초 동안 낼 파티클을 낸다: 엔티티 자리에서 (x, y) 만큼 옮긴 w×h 상자 안 아무 데서나, 1초에 rate 개 */
+    emit(ecs: State["ecs"], dt: number) {
+      const next: Record<number, number> = {};
+      for (const t of ecs.tables) {
+        const rates = numCol(t, "emitter.rate"), names = fieldCol(t, "emitter.particles");
+        if (!rates || !names) continue;
+        const c = core(t), xs = numCol(t, "emitter.x"), ys = numCol(t, "emitter.y"), ws = numCol(t, "emitter.w"), hs = numCol(t, "emitter.h");
+        for (let i = 0; i < t.ids.length; i++) {
+          const d = def.particles?.[String(names[i])];
+          if (!d || !(rates[i] > 0)) continue;
+          let n = (owed[t.ids[i]] ?? 0) + rates[i] * dt;
+          for (n = Math.min(n, MAX_PARTICLES); n >= 1; n--) {
+            one(d, c.x[i] + (xs?.[i] ?? 0) + (rnd() - 0.5) * (ws?.[i] ?? 0), c.y[i] + (ys?.[i] ?? 0) + (rnd() - 0.5) * (hs?.[i] ?? 0));
+          }
+          next[t.ids[i]] = n % 1;
+        }
+      }
+      owed = next;
     },
     /** 월드 좌표 그리기 명령 (draw.ts 의 world 층에 넣는다) */
     cmds(): DrawCmd[] {
