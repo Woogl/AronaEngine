@@ -176,6 +176,7 @@ test("뚜껑문: 줄을 끊으면 경첩 달린 문이 열려 외계인이 아�
 test("도미노: 공이 비탈을 굴러 기둥을 차례로 넘어뜨리고 외계인을 발판으로 민다", () => {
   const sc = at("level4");
   slash(sc, "link", 3).within(500, (_s, ev) => ev.some((e) => e.type === "landed"), "착륙");
+  assert.equal(count(sc.state, "domino"), 4);
   for (let i = 0; i < count(sc.state, "domino"); i++) assert.ok(Math.abs(Number(where(sc.state, "domino", i).components.body.angle)) > 30, `기둥 ${i} 이 넘어졌다`);
 });
 
