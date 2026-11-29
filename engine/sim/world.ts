@@ -356,6 +356,8 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     spawn: (prefab, o) =>
       spawnTree(def, prefabRow(def, prefab, withAt(o)), (r) => {
         const id = state.nextId++;
+        // 애니메이션 그림은 태어난 틱부터 재생한다 (씬 첫 틱부터 세면 한 번만 도는 베기·연기가 마지막 칸으로 나온다)
+        if (r.core.sprite !== null && def.animations?.[r.core.sprite]) r.core.animStart = state.sceneTick;
         pending.set(id, r);
         return id;
       }),

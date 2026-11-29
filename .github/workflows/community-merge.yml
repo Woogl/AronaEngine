@@ -1,0 +1,29 @@
+# 커뮤니티 게임 PR 자동 머지: PR 의 CI 가 성공하면 main 의 tools/community-merge.ts 가 조건(자기 community/<id>/ 폴더만, 올린 사람 = author)을 보고 머지한다.
+# workflow_run 은 main 의 이 파일로 돈다 (PR 이 이 파일·검사 코드를 고쳐도 소용없다). PR 코드는 받지도 실행하지도 않는다 (checkout 은 main).
+name: community-merge
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+permissions:
+  contents: write # PR 머지
+  pull-requests: write
+  actions: write # 머지 뒤 main CI(배포) 다시 돌리기
+jobs:
+  merge:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: community-merge
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/community-merge.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
