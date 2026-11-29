@@ -192,7 +192,6 @@
     {"use":"orient","with":{"tag":"missile"}},
     {"use":"moveAndCollide","with":{"tag":["player","foe"],"obstacles":["player","foe"],"pushables":"barrel"}},
     {"use":"move","with":{"tag":["missile","bolt","fx","label"]}},
-    {"use":"followParent"},
     {"use":"overlap","with":{"a":"missile","b":"player","event":"hit"}},
     {"use":"overlap","with":{"a":"bolt","b":"foe","event":"burn"}},
     {"use":"overlap","with":{"a":"player","b":"loot","event":"grab"}},
@@ -255,7 +254,19 @@
     {"use":"fxFade","with":{"grow":0.05,"fadeTicks":10}},
     {"use":"motionState","with":{"tag":"player","minSpeed":20,"air":false}},
     {"use":"animate","with":{"tag":"player","state":"motion.state","pictures":{"idle":"hero_idle","run":"hero_walk"}}},
-    {"use":"saveNotice","with":{"popup":"popup","saved":"저장했다","loaded":"이어서 시작","color":"#9fe8ff","lift":42}}
+    {"use":"saveNotice","with":{"popup":"popup","saved":"저장했다","loaded":"이어서 시작","color":"#9fe8ff","lift":42}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "torch",
+        "field": "glow.r",
+        "from": 195,
+        "to": 225,
+        "seconds": 0.45,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    }
   ],
   "hud": [
     {"bar":{"value":"hp","max":"maxHp","w":220,"h":14,"back":"#2a1520"},"x":52,"y":18,"color":"#d8283a"},

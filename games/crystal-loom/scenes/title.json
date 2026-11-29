@@ -8,7 +8,10 @@
     {"prefab":"gem_amber","pos":{"x":550,"y":248}},
     {"prefab":"gem_amethyst","pos":{"x":620,"y":248}}
   ],
-  "widgets": [{"button":{"text":"게임 시작","goto":"play","focused":true},"x":480,"y":425}],
+  "widgets": [
+    {"button":{"text":"게임 시작","goto":"play","focused":true},"x":480,"y":412},
+    {"slider":{"var":"sound","text":"소리 {sound}","emit":"click"},"x":480,"y":470}
+  ],
   "systems": [
     {"use":"focus","with":{"confirm":"select","tap":"tap","event":"click"}},
     {
@@ -27,6 +30,6 @@
   "hud": [
     {"text":"크리스탈 룸","x":480,"y":325,"align":"center","size":48,"color":"#f8fafc"},
     {"text":"결정을 맞바꿔 셋 이상 이어 스테이지마다 목표 점수를 넘으세요","x":480,"y":362,"align":"center","size":17,"color":"#cbd5e1"},
-    {"text":"최고 기록 {best}","x":480,"y":502,"align":"center","size":18,"color":"#fde68a"}
+    {"text":"최고 기록 {best}","x":480,"y":522,"align":"center","size":18,"color":"#fde68a"}
   ]
 }

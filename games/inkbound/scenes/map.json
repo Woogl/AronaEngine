@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "backdrop": {"sky":["#f1e6c8","#e9d9b2","#dcc699"]},
+  "initial": [],
+  "hud": [
+    {"text":"체력 {hp}/{maxHp}","x":24,"y":34,"size":18,"color":"#7a1010","shadow":false},
+    {"text":"금화 {gold}","x":190,"y":34,"size":18,"color":"#7a5a10","shadow":false},
+    {"text":"{floor}층","x":330,"y":34,"size":18,"color":"#2b2118","shadow":false},
+    {"text":"{relicText}","x":936,"y":34,"align":"right","size":14,"color":"#5a4a3a","shadow":false},
+    {
+      "text": "위·아래로 길 고르기 · 오른쪽(누르고 있기)·Enter·클릭으로 가기",
+      "x": 480,
+      "y": 512,
+      "align": "center",
+      "size": 14,
+      "color": "#5a4a3a",
+      "shadow": false
+    }
+  ],
+  "bgm": "calm"
+}

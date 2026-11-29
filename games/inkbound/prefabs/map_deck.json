@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"map_deck":{},"label":{"text":"덱 보기 (Q)","size":15,"color":"#f4ead3"}},
+  "collider": {"w":124,"h":40},
+  "color": "#5a3e2b",
+  "z": 6
+}
