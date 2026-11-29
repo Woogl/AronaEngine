@@ -1,15 +1,12 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "world": {"width":480,"height":320,"background":"#0f172a"},
-  "initial": [],
-  "widgets": [
-    {"panel":{"w":480,"h":320,"color":"#0f172aaa"},"x":240,"y":160},
-    {"button":{"text":"{@resume}","pop":true,"focused":true},"x":155,"y":200},
-    {"button":{"text":"{@quit}","goto":"title"},"x":325,"y":200}
-  ],
+  "world": {"width":960,"height":640,"background":"#0f172a"},
+  "initial": [{"prefab":"btn_resume","pos":{"x":330,"y":400}},{"prefab":"btn_quit","pos":{"x":630,"y":400}}],
+  "widgets": [{"panel":{"w":960,"h":640,"color":"#1e3a5fb0"},"x":480,"y":320}],
   "systems": [
     {"use":"scenePop","with":{"action":"pause"}},
-    {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap"}}
+    {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap"}},
+    {"use":"buttonSkin"}
   ],
-  "hud": [{"text":"{@paused}","x":240,"y":140,"align":"center","size":40,"color":"#ffd166"}]
+  "hud": [{"text":"{@paused}","x":480,"y":280,"align":"center","size":80,"color":"#ffcc00"}]
 }

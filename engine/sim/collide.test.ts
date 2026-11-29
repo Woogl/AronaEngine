@@ -73,6 +73,19 @@ test("경사: 언덕을 오르고 내려가는 내내 땅에 붙어 막히지 �
   assert.ok(last.pos.x > 6 * TS && bottom(last) === 3 * TS, "언덕을 넘어 바닥으로 내려왔다");
 });
 
+test("경사: 꼭대기 옆 칸에 닿는 틱이 어디서 오든 (빠르기·출발 자리) 멈추거나 튀어 오르지 않고 올라선다", () => {
+  for (const vx of [120, 200, 300, 400])
+    for (const x of [16, 17, 19.5, 21]) {
+      const def = world(HILL, { initial: [{ prefab: "hero", pos: { x, y: 3 * TS - 14 } }], systems: physics });
+      const seen = walk(def, vx, 40);
+      for (const [i, e] of seen.entries()) {
+        if (e.pos.x > 5 * TS) break;
+        assert.equal(e.onGround, true, `vx ${vx}, 출발 ${x}, 틱 ${i}: 땅에 붙어 있다 (x ${e.pos.x}, 발 ${bottom(e)})`);
+        if (i > 0) assert.ok(e.pos.x > seen[i - 1].pos.x, `vx ${vx}, 출발 ${x}, 틱 ${i}: 앞으로 간다`);
+      }
+    }
+});
+
 test("경사: 왼쪽으로도 같은 언덕을 넘는다", () => {
   const def = world(HILL, { initial: [{ prefab: "hero", pos: { x: 7 * TS + 16, y: 3 * TS - 14 } }], systems: physics });
   const seen = walk(def, -120, 90);
