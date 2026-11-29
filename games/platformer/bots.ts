@@ -50,7 +50,7 @@ function duel(s: State, p: Entity): string[] {
 /** 움직이는 발판(platform 컴포넌트 엔티티) */
 const ferries = (s: State) => entities(s).filter((e: Entity) => has(e, C.platform));
 
-/** 오른쪽으로 달리다가 벽·구덩이·가시·적(슬라임·가시두더지)이 앞에 있으면 점프. 올라가는 동안 버튼을 유지해 최대 높이로.
+/** 오른쪽으로 달리다가 벽·구덩이·가시·적이 앞에 있으면 점프. 올라가는 동안 버튼을 유지해 최대 높이로.
  *  뛰어서 못 건널 만큼 넓은 가시밭·구덩이 앞에서는 움직이는 발판이 앞에 올 때까지 기다렸다 올라타고, 건너편 땅이 닿으면 내린다 */
 export const jumper: Policy = (s, def) => {
   if (onMenu(s)) return ["jump"];
@@ -81,7 +81,7 @@ export const jumper: Policy = (s, def) => {
     return ready ? ["right", "jump"] : [];
   }
   const enemy = entities(s).some(
-    (e: Entity) => (has(e, C.enemy) || has(e, C.spiker)) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 2.2 && Math.abs(e.pos.y - p.pos.y) < ts,
+    (e: Entity) => has(e, C.enemy) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 2.2 && Math.abs(e.pos.y - p.pos.y) < ts,
   );
   return wall || gap || spike || enemy ? ["right", "jump"] : ["right"];
 };
