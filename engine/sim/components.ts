@@ -15,7 +15,7 @@ export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
   glow: { fields: { r: 96, color: "#ffffff" }, doc: "빛 (2D): 어두운 씬(game.json dark)에서 이 엔티티 자리(pos, collider 가운데)부터 반지름 r(월드 px)까지 color 빛으로 밝힌다 (가운데가 가장 밝고 가장자리로 갈수록 흐려진다. 겹치면 더 밝고, look.alpha 만큼 약해진다). r 은 tween·ctx.setField 로 바꿔 일렁이게 (docs/rules/game-art.md)" },
   unlit: { fields: {}, doc: "어둠을 받지 않는다 (2D): 어두운 씬(dark)에서 이 엔티티를 어둠 위에 그린다 (빛도 받지 않고 제 색 그대로, unlit 끼리는 z 순). 키트 프리팹(ui_*)은 모두 가진다. 어둠 속에서도 또렷해야 하는 표지·말풍선에 붙인다" },
   height: { topic: "3d", fields: { z: 0, vz: 0, tall: 0 }, doc: "높이 (3D): 발 높이 z(위가 +), 위쪽 속도 vz, 몸 높이 tall. 없는 엔티티는 바닥(z 0)" },
-  label: { fields: { text: "", size: 16, color: "#fff", align: "center", wrap: false }, doc: "글자: 엔티티 자리에 text({변수}·{@키}, 줄바꿈 \\n)를 그린다. align 은 collider 의 그 변, wrap 이면 collider 폭에서 줄을 바꾼다 (docs/rules/game-flow.md)" },
+  label: { fields: { text: "", size: 16, color: "#fff", align: "center", wrap: false, shadow: true }, doc: "글자: 엔티티 자리에 text({변수}·{@키}, 줄바꿈 \\n)를 그린다. align 은 collider 의 그 변, wrap 이면 collider 폭에서 줄을 바꾼다, shadow 가 false 면 그림자 없이 (밝은 바탕의 어두운 글) (docs/rules/game-flow.md)" },
   look: { fields: { angle: 0, scale: 1, alpha: 1, blend: "normal" }, doc: "그리는 모습: 그림 가운데를 중심으로 angle 도(시계 방향)·scale 배·alpha(0~1)·blend(normal·add·multiply·screen). 좌우 반전 뒤에 돌리고, 보이기만 하며 글자(label)는 돌지 않는다 (docs/rules/game-art.md)" },
   lifespan: { fields: { ticks: 0 }, doc: "수명: 남은 틱. countdown { field: lifespan.ticks, destroyAtZero: true } 로 줄이고 0 이면 지운다 (잠깐 남는 시체·연기·폭발)" },
   tween: { fields: { ticks: 0 }, doc: "트윈 시계: 시작한 뒤 지난 틱 수 (엔진이 매 틱 끝에 1씩 늘림). tween 시스템 줄들이 이 시계로 필드를 바꾼다. 다시 시작은 ctx.setField(id, \"tween.ticks\", 0)" },

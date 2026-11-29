@@ -164,7 +164,7 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
     pictureCmds(out, icon, Math.round(x), Math.round(h.y - size), iconW, iconW);
     x += iconW + 4;
   }
-  out.push({ k: "text", text, x, y: h.y, size, color: h.color ?? "#fff", align: "left", shadow: true });
+  out.push({ k: "text", text, x, y: h.y, size, color: h.color ?? "#fff", align: "left", shadow: h.shadow !== false });
 }
 
 /**
@@ -430,9 +430,10 @@ function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: Pick<St
   // 글자 y 는 기준선(아래쪽)이다. wrap 이면 상자 위에서부터, 아니면 줄 묶음을 상자 가운데에 (한 줄이면 대문자 높이의 절반쯤 내려 가운데)
   const top = wrap ? y - hh + pad + size * 0.85 : y + size * 0.35 - ((lines.length - 1) * gap) / 2;
   const color = String(fieldCol(t, "label.color")?.[r]);
+  const shadow = fieldCol(t, "label.shadow")?.[r] !== false;
   for (const [i, l] of lines.entries()) {
     const tx = align === "left" ? x - hw + pad : align === "right" ? x + hw - pad - measure(l, size) : x;
-    out.push({ k: "text", text: l, x: tx, y: top + i * gap, size, color, align: align === "left" || align === "right" ? "left" : "center", shadow: true, ...fade });
+    out.push({ k: "text", text: l, x: tx, y: top + i * gap, size, color, align: align === "left" || align === "right" ? "left" : "center", shadow, ...fade });
   }
 }
 
