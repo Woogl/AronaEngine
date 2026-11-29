@@ -40,11 +40,11 @@
     {"use":"gravity","with":{"tag":"enemy","g":1500}},
     {"use":"moveAndCollide","with":{"tag":"enemy"}},
     {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap","moveEvent":"move"}},
+    {"use":"language","with":{"on":"lang"}},
     {
       "use": "menu",
       "with": {
         "start": "start",
-        "lang": "lang",
         "stages": ["level1","level2","level3","level4","level5","level6","boss"],
         "select": "stages",
         "lives": 3

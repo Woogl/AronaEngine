@@ -240,7 +240,7 @@
     "spiker": {},
     "platform": {},
     "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0},
-    "stagebtn": {"stage":0},
+    "stage_button": {"stage":0},
     "king": {"hp":6,"stun":0,"wait":0,"air":0},
     "wave": {}
   },

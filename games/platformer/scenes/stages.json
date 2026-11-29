@@ -17,7 +17,7 @@
       "use": "menu",
       "with": {
         "pick": "pick",
-        "locked": "locked",
+        "lockedEvent": "locked",
         "stages": ["level1","level2","level3","level4","level5","level6","boss"],
         "select": "stages",
         "lives": 3

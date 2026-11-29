@@ -1,6 +1,7 @@
 // Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간), 메뉴(시작·스테이지 선택·다시 도전·언어)와 진행 저장, 6스테이지의 저절로 달리기(dash), 보스 슬라임 왕(king). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, opt, ref, str, system } from "../../engine/sim/params.ts";
+import { DEFAULT_COLLIDER, resolvePrefab } from "../../engine/sim/prefabs.ts";
 import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
@@ -114,8 +115,8 @@ const stage = system(
 
 /** 메뉴 버튼이 낸 이벤트로 스테이지에 들어간다 (타이틀·스테이지 선택·게임 오버 화면이 함께 쓴다) */
 const menu = system(
-  { start: opt(ref("event")), pick: opt(ref("event")), retry: opt(ref("event")), lang: opt(ref("event")), locked: opt(emits()), stages: arr(ref("scene")), select: ref("scene"), lives: num() },
-  "그 화면에 있는 버튼의 이벤트만 적는다. start: 아직 깨지 않은 첫 스테이지 stages[progress] 로 (다 깼으면 select 씬으로) / pick(a=버튼): 그 버튼의 stagebtn.stage 가 열려 있으면(progress+1 이하) 그 스테이지로, 아니면 locked / retry: 지금 stage 의 스테이지로 / lang: 다음 언어로. 스테이지에 들어갈 때 lives=lives·coins=0·checkX·checkY=0. focus 뒤에 둔다",
+  { start: opt(ref("event")), pick: opt(ref("event")), retry: opt(ref("event")), lockedEvent: opt(emits()), stages: arr(ref("scene")), select: ref("scene"), lives: num() },
+  "그 화면에 있는 버튼의 이벤트만 적는다. start: 아직 깨지 않은 첫 스테이지 stages[progress] 로 (다 깼으면 select 씬으로) / pick(a=버튼): 그 버튼의 stage_button.stage 가 열려 있으면(progress+1 이하) 그 스테이지로, 아니면 lockedEvent / retry: 지금 stage 의 스테이지로. 스테이지에 들어갈 때 lives=lives·coins=0·checkX·checkY=0. focus 뒤에 둔다",
   (ctx, p) => {
     const v = vars(ctx.game);
     const enter = (stageNo: number) => {
@@ -123,32 +124,31 @@ const menu = system(
       v[V.coins] = v[V.checkX] = v[V.checkY] = 0;
       ctx.goto(p.stages[stageNo - 1]);
     };
-    if (p.start && ctx.events(p.start).length) v[V.progress] < p.stages.length ? enter(v[V.progress] + 1) : ctx.goto(p.select);
+    const open = Math.min(Math.max(Math.floor(v[V.progress]), 0) + 1, p.stages.length); // 열린 마지막 스테이지 (저장값이 이상해도 범위 안)
+    if (p.start && ctx.events(p.start).length) v[V.progress] < p.stages.length ? enter(open) : ctx.goto(p.select);
     for (const { a } of p.pick ? ctx.events(p.pick) : []) {
       const at = ctx.locate(a);
-      const stageNo = at ? (numCol(at.t, F.stagebtn.stage)?.[at.row] ?? 0) : 0;
-      if (stageNo >= 1 && stageNo <= Math.min(v[V.progress] + 1, p.stages.length)) enter(stageNo);
-      else if (p.locked) ctx.emit(p.locked, a);
+      const stageNo = at ? (numCol(at.t, F.stage_button.stage)?.[at.row] ?? 0) : 0;
+      if (stageNo >= 1 && stageNo <= open) enter(stageNo);
+      else if (p.lockedEvent) ctx.emit(p.lockedEvent, a);
     }
     if (p.retry && ctx.events(p.retry).length) enter(Math.min(Math.max(v[V.stage], 1), p.stages.length));
-    const langs = ctx.def.locale?.langs ?? [v[V.lang]];
-    if (p.lang) ctx.events(p.lang).forEach(() => (v[V.lang] = langs[(langs.indexOf(v[V.lang]) + 1) % langs.length]));
   },
 );
 
 /** 스테이지 선택 화면의 버튼: 월드마다 스테이지 수만큼 한 줄로 만들고, 아직 못 여는 스테이지는 흐리게 */
 const stageButtons = system(
   { button: ref("prefab"), worlds: arr(num()), x: num(), y: num(), gap: num(), lockedAlpha: num() },
-  "씬 첫 틱에 button 프리팹을 (x, y) 부터 오른쪽으로 gap 간격으로 만든다: worlds = 월드마다 스테이지 수, 글은 \"월드-순서\", stagebtn.stage 는 1부터 이어지는 번호. progress+1 보다 뒤 스테이지는 look.alpha 를 lockedAlpha 로, 열린 마지막 스테이지에 처음 포커스. focus 앞에 둔다",
+  "씬 첫 틱에 button 프리팹을 (x, y) 부터 오른쪽으로 gap 간격으로 만든다: worlds = 월드마다 스테이지 수, 글은 \"월드-순서\", stage_button.stage 는 1부터 이어지는 번호. progress+1 보다 뒤 스테이지는 look.alpha 를 lockedAlpha 로, 열린 마지막 스테이지에 처음 포커스. focus 앞에 둔다",
   (ctx, p) => {
     if (ctx.game.sceneTick !== 0) return;
-    const open = Math.min(vars(ctx.game)[V.progress] + 1, p.worlds.reduce((a, b) => a + b, 0));
+    const open = Math.min(Math.max(Math.floor(vars(ctx.game)[V.progress]), 0) + 1, p.worlds.reduce((a, b) => a + b, 0));
     let stageNo = 0;
     p.worlds.forEach((count, w) => {
       for (let i = 1; i <= count; i++) {
         stageNo++;
         const id = ctx.spawn(p.button, { pos: { x: p.x + (stageNo - 1) * p.gap, y: p.y } });
-        ctx.setField(id, F.stagebtn.stage, stageNo);
+        ctx.setField(id, F.stage_button.stage, stageNo);
         ctx.setField(id, F.label.text, `${w + 1}-${i}`);
         ctx.setField(id, F.button.focused, stageNo === open);
         if (stageNo > open) ctx.setField(id, F.look.alpha, p.lockedAlpha);
@@ -161,13 +161,13 @@ const stageButtons = system(
 const king = system(
   {
     tag: ref("component"),
-    player: ref("component"),
+    target: ref("component"),
     stomp: ref("event"),
     touch: ref("event"),
-    hurt: emits(),
-    hit: emits(),
-    land: emits(),
-    down: emits(),
+    hurtEvent: emits(),
+    hitEvent: emits(),
+    landEvent: emits(),
+    downEvent: emits(),
     states: arr(str()),
     speed: arr(num()),
     hopEveryTicks: arr(num()),
@@ -175,19 +175,22 @@ const king = system(
     chargeTicks: num(),
     stunTicks: num(),
     wave: ref("prefab"),
+    waves: ref("component"),
     waveSpeed: num(),
+    wallAhead: num(),
     corpse: ref("prefab"),
     flag: ref("prefab"),
     walk: ref("picture"),
     charge: ref("picture"),
     dazed: ref("picture"),
   },
-  "tag 보스(king: hp·stun·wait·air): stomp(b=보스)마다 기절 중이 아니면 hp-1·stun=stunTicks(같은 시간 깜빡임)·hit, hp 가 0 이면 corpse 와 flag 를 그 자리에 두고 보스와 wave 를 지우고 down / touch(a=플레이어, b=보스)는 기절 중이 아닐 때만 hurt(a) / " +
-    "기절이 끝나면 player 쪽을 보고 (뛰는 단계면 바로 웅크린다), 단계 i(fsm.state 가 states[i])의 speed[i] 로 걷다 벽에서 돌아선다. hopEveryTicks[i](0 이면 안 뜀)마다 chargeTicks 동안 웅크렸다가 hop 으로 뛰고, 내려앉으면 land 와 함께 양쪽으로 wave 를 waveSpeed 로 보낸다. " +
+  "tag 보스(king: hp·stun·wait·air): stomp(b=보스)마다 기절 중이 아니면 hp-1·stun=stunTicks(같은 시간 깜빡임)·hitEvent. hp 가 0 이면 땅에 닿은 틱에 corpse 와 flag 를 발밑에 두고 보스와 waves 엔티티를 지우고 downEvent (공중에서 쓰러지면 내려앉을 때) / touch(a=플레이어, b=보스)는 기절 중이 아닐 때만 hurtEvent(a) / " +
+    "기절이 끝나면 target 쪽을 보고 (뛰는 단계면 바로 웅크린다), 단계 i(fsm.state 가 states[i])의 speed[i] 로 걷다 wallAhead 앞이 벽이면 돌아선다. hopEveryTicks[i](0 이면 안 뜀)마다 chargeTicks 동안 웅크렸다가 hop 으로 뛰고, 내려앉으면 landEvent 와 함께 양쪽 발밑에서 wave 를 waveSpeed 로 보낸다. " +
     "그림은 walk·charge·dazed, bossHp = 남은 체력. stomp·overlap 뒤, phases·rules 앞에 둔다",
   (ctx, p) => {
     const v = vars(ctx.game);
-    const target = ctx.rows(p.player)[0];
+    const target = ctx.rows(p.target)[0];
+    const halfHeight = (prefab: string) => ((resolvePrefab(ctx.def, prefab)?.collider ?? DEFAULT_COLLIDER).h ?? 0) / 2; // 발밑에 세울 때 쓴다
     const targetX = target ? core(target.t).x[target.row] : undefined;
     const stomped = new Set(ctx.events(p.stomp).map((e) => e.b));
     let left = 0;
@@ -201,23 +204,28 @@ const king = system(
         if (stomped.has(id) && stun[r] <= 0) {
           hp[r] -= 1;
           stun[r] = blink[r] = p.stunTicks;
-          ctx.emit(p.hit, id);
-          if (hp[r] <= 0) {
-            ctx.spawn(p.corpse, { at: id, pos: { y: c.y[r] + c.h[r] / 2 - 5 } });
-            ctx.spawn(p.flag, { at: id, pos: { y: c.y[r] + c.h[r] / 2 - 16 }, facing: 1 });
-            ctx.emit(p.down, id);
-            ctx.destroy(id);
-            for (const w of ctx.rows(p.wave)) ctx.destroy(w.t.ids[w.row]);
-            continue;
-          }
+          ctx.emit(p.hitEvent, id);
+        }
+        const grounded = c.onGround[r];
+        const feet = c.y[r] + c.h[r] / 2;
+        if (hp[r] <= 0) {
+          // 쓰러짐: 공중에서 마지막으로 밟혔으면 내려앉을 때까지 기다린다 (깃발이 공중에 뜨지 않게)
+          c.vx[r] = 0;
+          show(p.dazed);
+          if (!grounded) continue;
+          ctx.spawn(p.corpse, { at: id, pos: { y: feet - halfHeight(p.corpse) } });
+          ctx.spawn(p.flag, { at: id, pos: { y: feet - halfHeight(p.flag) }, facing: 1 });
+          ctx.emit(p.downEvent, id);
+          ctx.destroy(id);
+          for (const w of ctx.rows(p.waves)) ctx.destroy(w.t.ids[w.row]);
+          continue;
         }
         left = Math.max(left, hp[r]);
         const phase = Math.max(0, p.states.indexOf(String(state[r])));
-        const grounded = c.onGround[r];
         if (air[r] && grounded) {
           // 내려찍기: 발밑에서 양쪽으로 충격파
-          ctx.emit(p.land, id);
-          for (const dir of [-1, 1]) ctx.spawn(p.wave, { pos: { x: c.x[r] + (dir * c.w[r]) / 2, y: c.y[r] + c.h[r] / 2 - 5 }, vel: { x: dir * p.waveSpeed, y: 0 }, facing: dir });
+          ctx.emit(p.landEvent, id);
+          for (const dir of [-1, 1]) ctx.spawn(p.wave, { pos: { x: c.x[r] + (dir * c.w[r]) / 2, y: feet - halfHeight(p.wave) }, vel: { x: dir * p.waveSpeed, y: 0 }, facing: dir });
         }
         air[r] = grounded ? 0 : 1;
         if (stun[r] > 0) {
@@ -239,7 +247,7 @@ const king = system(
           continue;
         }
         let dir = c.facing[r] ?? -1;
-        if (solidAt(ctx.def, c.x[r] + dir * (c.w[r] / 2 + 2), c.y[r])) dir = -dir;
+        if (solidAt(ctx.def, c.x[r] + dir * (c.w[r] / 2 + p.wallAhead), c.y[r])) dir = -dir;
         c.facing[r] = dir;
         c.vx[r] = dir * (p.speed[phase] ?? 0);
         show(p.walk);
@@ -248,7 +256,7 @@ const king = system(
     v[V.bossHp] = left;
     for (const e of ctx.events(p.touch)) {
       const at = ctx.locate(e.b);
-      if (at && (numCol(at.t, F.king.stun)?.[at.row] ?? 0) <= 0) ctx.emit(p.hurt, e.a, e.b);
+      if (at && (numCol(at.t, F.king.stun)?.[at.row] ?? 0) <= 0 && (numCol(at.t, F.king.hp)?.[at.row] ?? 0) > 0) ctx.emit(p.hurtEvent, e.a, e.b);
     }
   },
 );

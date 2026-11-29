@@ -603,6 +603,8 @@
     "system jump.jumpCut",
     "system jump.jumpEvent",
     "system jump.tag",
+    "system language",
+    "system language.on",
     "system motionState",
     "system motionState.air",
     "system motionState.minSpeed",
