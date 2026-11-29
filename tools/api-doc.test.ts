@@ -63,5 +63,5 @@ test("members: 블록 한 단계 안쪽 멤버만, 위 주석과 줄 끝 주석�
 
 test("apiMarkdown: 실제 소스에서 ctx·import 함수·__engine 항목이 나온다", () => {
   const md = apiMarkdown();
-  for (const line of ["- `spawn(prefab: string, overrides?: SpawnOverrides): number`", "- `system<", "- `scenario(", "- `shown()`", "- `exportReplay(): PlayLog`", "### engine/sim/params.ts"]) assert.ok(md.includes(line), line);
+  for (const line of ["- `spawn(prefab: string, overrides?: SpawnOverrides): number`", "- `system<", "- `scenario(", "- `shown()`", "- `exportReplay(): PlayLog`", "- `int(min: number, max: number): number` 양끝 포함", "- `at?: number`", "### engine/sim/params.ts"]) assert.ok(md.includes(line), line);
 });
