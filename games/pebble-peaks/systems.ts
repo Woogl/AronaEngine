@@ -1,18 +1,63 @@
-// Pebble Peaks 전용 시스템 (게임 규칙): 조각 줍기와 승리, 섬에서 떨어지면 되돌아오기, 타이틀의 도는 카메라.
+// Pebble Peaks 전용 시스템 (게임 규칙): 조각 줍기, 깨어난 수정에 닿으면 승리, 발밑 그림자, 걸음, 섬에서 떨어지면 되돌아오기, 타이틀의 도는 카메라.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
-import { emits, num, ref, system, tags } from "../../engine/sim/params.ts";
+import { emits, num, ref, str, system, tags } from "../../engine/sim/params.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
-import { V, vars } from "./components.gen.ts";
+import { F, V, vars } from "./components.gen.ts";
 
-const collect = system({ on: ref("event") }, "on 이벤트(a=플레이어, b=조각)마다 조각을 지우고 score+1, total 개를 모으면 승리", (ctx, p) => {
-  const v = vars(ctx.game);
+const collect = system(
+  { on: ref("event"), wake: ref("component"), glow: str(), event: emits(), hint: str() },
+  "on 이벤트(a=플레이어, b=조각)마다 조각을 지우고 score+1. total 개를 모으면 wake 엔티티(수정)의 beacon.state 를 awake 로·색을 glow 로, 안내 글 hint, event 를 한 번 낸다",
+  (ctx, p) => {
+    const v = vars(ctx.game);
+    const before = v[V.score];
+    for (const { b } of ctx.events(p.on)) {
+      if (!ctx.alive(b)) continue;
+      ctx.destroy(b);
+      v[V.score] += 1;
+    }
+    if (before >= v[V.total] || v[V.score] < v[V.total]) return;
+    for (const t of ctx.tables(p.wake)) {
+      const state = fieldCol(t, F.beacon.state), color = core(t).color;
+      for (let r = 0; state && r < t.ids.length; r++) [state[r], color[r]] = ["awake", p.glow];
+    }
+    v[V.hint] = p.hint;
+    ctx.emit(p.event, 0);
+  },
+);
+
+const finish = system({ on: ref("event"), tag: ref("component") }, "on 이벤트(b=tag 엔티티)의 수정이 깨어 있으면 승리", (ctx, p) => {
   for (const { b } of ctx.events(p.on)) {
-    if (!ctx.alive(b)) continue;
-    ctx.destroy(b);
-    v[V.score] += 1;
+    for (const t of ctx.tables(p.tag)) {
+      const state = fieldCol(t, F.beacon.state);
+      for (let r = 0; state && r < t.ids.length; r++) if (t.ids[r] === b && state[r] === "awake") ctx.game.status = "won";
+    }
   }
-  if (v[V.score] >= v[V.total]) ctx.game.status = "won";
 });
+
+const shadowUnder = system(
+  { tag: tags(), of: ref("component"), lift: num(), fade: num(), shrink: num() },
+  "tag 엔티티(그림자)를 of 엔티티의 발밑에 둔다: x·y 는 그대로 따라가고, 높이는 standOnTerrain 이 둔 땅 높이 (of 가 상자 위에 서 있으면 그 발 높이 + lift). 높이 뜰수록 작아지고 (shrink px 에서 절반), 땅보다 아래로 떨어지면 감춘다 (fade: 평소 투명도)",
+  (ctx, p) => {
+    let x = 0, y = 0, z = 0, ground = false, found = false;
+    for (const t of ctx.tables(p.of)) {
+      const c = core(t), hz = numCol(t, F.height.z);
+      if (!hz || !t.ids.length) continue;
+      [x, y, z, ground, found] = [c.x[0], c.y[0], hz[0], c.onGround[0] === true, true];
+    }
+    if (!found) return;
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t), hz = numCol(t, F.height.z), alpha = numCol(t, F.look.alpha), scale = numCol(t, F.look.scale);
+      if (!hz || !alpha || !scale) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        if (ground) hz[r] = z + p.lift;
+        const up = z - hz[r];
+        alpha[r] = up < -p.lift * 2 ? 0 : p.fade;
+        scale[r] = 1 - Math.min(0.5, Math.max(0, up) / (p.shrink * 2));
+        [c.x[r], c.y[r]] = [x, y];
+      }
+    }
+  },
+);
 
 const turnCamera = system({ var: ref("numberVar"), speed: num() }, "var(카메라 yaw 를 담은 변수)를 초당 speed 도씩 돌린다", (ctx, p) => {
   ctx.game.vars[p.var] = (Number(ctx.game.vars[p.var]) + p.speed * ctx.dt) % 360;
@@ -41,4 +86,4 @@ const pace = system({ tag: tags(), walk: num(), run: num() }, "tag 엔티티의 
   }
 });
 
-export const systems: SystemRegistry = { collect, fallBack, pace, turnCamera };
+export const systems: SystemRegistry = { collect, fallBack, finish, pace, shadowUnder, turnCamera };

@@ -1,4 +1,4 @@
-// 플레이테스트 봇. idle 은 하한(가만히 있으면 끝나지 않는다), collector 는 숙련 플레이어 흉내 (가장 가까운 조각으로 곧장 가고, 막히면 뛴다).
+// 플레이테스트 봇. idle 은 하한(가만히 있으면 끝나지 않는다), collector 는 숙련 플레이어 흉내 (가장 가까운 조각으로 곧장 가고, 다 모으면 수정으로 가고, 막히면 뛴다).
 import { core } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
 import type { State } from "../../engine/sim/types.ts";
@@ -39,6 +39,7 @@ export const collector: Policy = (s) => {
     const d = (t.x - me.x) * (t.x - me.x) + (t.y - me.y) * (t.y - me.y);
     if (d < best) [best, goal] = [d, t];
   }
+  goal ??= spots(s, C.beacon)[0]; // 다 모았으면 깨어난 수정으로
   if (!goal) return [];
   const out: string[] = [];
   if (goal.x > me.x + NEAR) out.push("right");
