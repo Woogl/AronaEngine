@@ -19,7 +19,7 @@ export interface PlayLog {
   rounds: PlayRound[];
 }
 
-/** 브라우저 localStorage 에 게임의 PlayLog 를 두는 키 = 이 머리말 + 게임 id (게임 목록 페이지의 내보내기 버튼이 읽는다) */
+/** 브라우저 localStorage 에 게임의 PlayLog 를 두는 키 = 이 머리말 + 게임 id (__engine.exportReplay() 가 읽는다) */
 export const PLAY_LOG_PREFIX = "arona-plays:";
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);

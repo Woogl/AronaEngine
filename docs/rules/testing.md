@@ -31,7 +31,7 @@ npm run map                # 코드 지도: 파일마다 하는 일 한 줄
 - 검증을 정하는 코드(ci.yml·`engine/test/contract.ts`·`tools/lint.ts`·`tools/deps.ts`·`tools/baseline.ts`·package.json scripts)는 라벨 없이 고칠 수 있다. 대신 독립 리뷰가 그 변경이 검사를 약화하지 않는지 따로 확인하고 결과를 적는다 ([merge.md](merge.md)). 테스트 파일의 단언 변경도 같다.
 
 ## 버그 재현·사람 플레이 기록
-브라우저는 판마다(다시 시작하거나 페이지를 떠날 때) 입력을 빌드 번호와 함께 그 브라우저에 기록한다. 게임 목록의 "리플레이 내보내기" 버튼(또는 콘솔 `copy(JSON.stringify(__engine.exportReplay()))`)으로 받은 파일을 `npm run sim -- <game> --replay file.json` 에 주면 판마다 끝 상태와 `reproduced`(기록한 해시와 같음)가 나온다. `sameBuild` 가 false 면 기록의 `build` 커밋에서 돌린다. 재현되면 테스트로 박제한 뒤 고친다 (`unpackRuns`·`replayRound`, `engine/sim/playlog.ts`).
+브라우저는 판마다(다시 시작하거나 페이지를 떠날 때) 입력을 빌드 번호와 함께 그 브라우저에 기록한다. 콘솔 `copy(JSON.stringify(__engine.exportReplay()))` 로 받은 기록을 파일로 저장해 `npm run sim -- <game> --replay file.json` 에 주면 판마다 끝 상태와 `reproduced`(기록한 해시와 같음)가 나온다. `sameBuild` 가 false 면 기록의 `build` 커밋에서 돌린다. 재현되면 테스트로 박제한 뒤 고친다 (`unpackRuns`·`replayRound`, `engine/sim/playlog.ts`).
 
 ## 브라우저 디버그 API (`window.__engine`)
 목록과 설명은 `schema/api.md` 의 `__engine` 절 (생성물). 자주 쓰는 것: `pause()` `reset(seed)` `step(n, actions)` `dump(id?)` `shown()`(스크린샷 전에 기다린다) `seek(틱)`(이번 판을 되감는다) `setVar(이름, 값)`·`setField(id, 경로, 값)`(값을 고친다: 고친 State 가 새 리플레이의 시작으로 남는다) `exportReplay()`. `step()` 도 효과음을 내므로 조용히 돌릴 때는 먼저 `mute()`. 헤드리스로 상태를 볼 때는 `npm run sim -- <game> --dump`.
