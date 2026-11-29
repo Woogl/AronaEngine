@@ -1,10 +1,11 @@
 // 게임 정의 조립: 항목 폴더 합치기, 중복·잘못된 파일 오류, 저장소 게임의 game.gen.json 이 최신인지.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { assembleAll, assembleGame, componentsSource, systemsSource, usedModules } from "./assemble.ts";
+import { newGame } from "./new.ts";
 import { emits, system } from "../engine/sim/params.ts";
 
 test("저장소 게임의 game.gen.json 이 항목 파일과 일치한다 (아니면 npm run assemble)", () => {
@@ -251,6 +252,19 @@ test("audio/: 형식이 다른 파일·없는 파일·쓰지 않는 파일·같�
     assert.match(errs, /audio\/twin\.wav: 같은 이름 "twin"/);
     assert.match(errs, /sounds\.a\.file "gone": .*audio\/gone\.ogg·mp3·wav 가 없다/);
     assert.match(errs, /audio\/spare: 어느 sounds·music 도 쓰지 않는/);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test("배포 빌드 조립(siteEvents): 커뮤니티 게임의 systems.ts 를 실행하지 않고 게임 전용 이벤트 이름은 받은 데이터로 E 에 넣는다", () => {
+  const root = mkdtempSync(join(tmpdir(), "arona-site-"));
+  try {
+    newGame(root, "hop", "Hop", { author: "someone" });
+    writeFileSync(join(root, "community/hop/systems.ts"), 'throw new Error("커뮤니티 코드가 실행됐다");\n');
+    assert.match(assembleAll(root).join(), /커뮤니티 코드가 실행됐다/, "보통 조립은 systems.ts 를 읽는다");
+    assert.deepEqual(assembleAll(root, false, { hop: ["hopLanded", 3] }), []);
+    assert.match(readFileSync(join(root, "community/hop/components.gen.ts"), "utf8"), /"hopLanded": "hopLanded"/);
   } finally {
     rmSync(root, { recursive: true });
   }

@@ -1,7 +1,8 @@
-// 키 설정: 액션마다 누를 키를 플레이어가 바꾼다. 바꾼 키는 이 브라우저에만 저장하고(localStorage), 시뮬레이션에는 여전히 액션 이름만 들어간다 (리플레이·봇과 무관).
+// 키 설정: 액션마다 누를 키를 플레이어가 바꾼다. 바꾼 키는 이 브라우저에만 저장하고(./store.ts), 시뮬레이션에는 여전히 액션 이름만 들어간다 (리플레이·봇과 무관).
 import { langIndex, renderText } from "../sim/locale.ts";
 import type { GameDef, State } from "../sim/types.ts";
 import { FONT_FAMILY } from "./text-layer.ts";
+import { store } from "./store.ts";
 
 /** 액션 → 키 목록 */
 export type Keymap = Record<string, string[]>;
@@ -61,7 +62,7 @@ export function createKeymap(def: GameDef) {
   const others = new Set((def.players?.keys ?? []).flatMap((m) => Object.values(m).flat().map(keyName)));
   let map = base;
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+    const saved: unknown = JSON.parse(store.get(storageKey) ?? "{}");
     const valid = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every((k) => typeof k === "string" && !RESERVED.includes(keyName(k)) && !others.has(keyName(k)));
     // 저장된 값은 지금 있는 액션의 것만 쓴다 (게임이 바뀌어 사라진 액션·깨진 값은 버린다)
     if (typeof saved === "object" && saved !== null) map = merged(base, saved as Record<string, unknown>, valid);
@@ -74,12 +75,12 @@ export function createKeymap(def: GameDef) {
     for (const [name, keys] of Object.entries(map)) for (const k of keys) byKey.set(k, name);
   };
   index();
-  const store = (next: Keymap) => {
+  const keep = (next: Keymap) => {
     map = next;
     index();
     try {
-      if (next === base) localStorage.removeItem(storageKey);
-      else localStorage.setItem(storageKey, JSON.stringify(next));
+      if (next === base) store.remove(storageKey);
+      else store.set(storageKey, JSON.stringify(next));
     } catch {
       /* 저장 불가 환경은 이번 실행 동안만 */
     }
@@ -88,9 +89,9 @@ export function createKeymap(def: GameDef) {
     /** 이 키가 누르는 액션 */
     actionOf: (key: string) => byKey.get(keyName(key)),
     all: (): Keymap => structuredClone(map),
-    set: (action: string, key: string) => void (others.has(keyName(key)) || store(rebind(map, action, key))),
+    set: (action: string, key: string) => void (others.has(keyName(key)) || keep(rebind(map, action, key))),
     /** 기본 키(game.json)로 */
-    reset: () => store(base),
+    reset: () => keep(base),
   };
 }
 

@@ -296,6 +296,14 @@ if (enginePage(game) !== `dist/${game}.html`) {
     const blocked = (f) => { try { f(); return false; } catch { return true; } };
     return blocked(() => localStorage.length) && blocked(() => top.location.href);
   });
+  // 저장 연결 (engine/browser/store.ts): 틀 안에서 바꾼 키 설정이 틀의 사이트 저장소 그 게임 칸에 남는다
+  const action = await frame.evaluate(() => Object.keys(window.__engine.keys())[0]);
+  if (action) {
+    await frame.evaluate((a) => window.__engine.rebind(a, "F9"), action);
+    checks.frameSave = await outer
+      .waitForFunction((k) => localStorage.getItem(k)?.includes("F9"), `arona:${game}:keys`, { timeout: 5000 })
+      .then(() => true, () => false);
+  }
   await outer.close();
 }
 console.log(JSON.stringify({ ...r, checks, errors }));
@@ -330,6 +338,7 @@ const WHY = {
   touchRelease: "?touch=1: 손가락을 모두 떼면 다음 틱 입력에 누른 액션이 남지 않아야 한다",
   frameWebgpu: "커뮤니티 게임 틀(dist/<id>.html)의 sandbox iframe 안에서 게임이 WebGPU 로 떠야 한다 (tools/game-page.ts 의 SANDBOX·FRAME_ALLOW)",
   frameIsolated: "커뮤니티 게임 틀의 iframe 안에서는 localStorage 와 top.location 이 막혀야 한다 (sandbox 에 allow-same-origin 이 없다)",
+  frameSave: "커뮤니티 게임 틀 안에서 바꾼 키 설정이 틀의 사이트 저장소(arona:<id>:keys)에 남아야 한다 (engine/browser/store.ts 저장 연결, tools/game-page.ts frameBody)",
 };
 if (errors.length || failed.length) {
   console.error(["스모크 실패:", ...failed.map(([k]) => ` - ${k}: ${WHY[k] ?? ""}`), ...errors].join("\n"));

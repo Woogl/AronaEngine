@@ -1,12 +1,15 @@
 // tools/game-page.ts: 커뮤니티 게임 격리 틀이 같은 출처·팝업·바깥 페이지 이동을 허용하지 않는다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { FRAME_STORE_MESSAGE, MAX_FRAME_STORE_CHARS } from "../engine/browser/store.ts";
+import { PLAY_LOG_PREFIX } from "../engine/sim/playlog.ts";
 import { FRAME_ALLOW, frameBody, guardedScript, SANDBOX } from "./game-page.ts";
 
 test("격리 틀의 iframe 은 스크립트만 허용하고 같은 출처·팝업·바깥 이동·폼은 막는다", () => {
   for (const no of ["allow-same-origin", "allow-popups", "allow-top-navigation", "allow-forms", "allow-modals"]) assert.ok(!SANDBOX.includes(no), no);
-  const body = frameBody("hop", "<aside></aside>");
-  assert.match(body, /<iframe id="arona-frame"[^>]* sandbox="allow-scripts allow-pointer-lock"/);
+  const body = frameBody("hop", "Hop <1>", "some-one", "<aside></aside>");
+  assert.match(body, /setAttribute\("sandbox", "allow-scripts allow-pointer-lock"\)/);
+  assert.match(body, /<b>Hop &lt;1&gt;<\/b><span>만든 사람 <a href="https:\/\/github\.com\/some-one"[^>]*>@some-one<\/a>/, "위 띠에 제목·게시자");
   assert.match(body, /"play\/hop\.html" \+ location\.search/);
   assert.ok(body.endsWith("<aside></aside></body>"), "댓글은 틀 쪽에 붙는다");
 });
@@ -29,4 +32,36 @@ test("게임 번들은 모듈 스크립트다: 최상위 await 가 든 번들도
   Object.assign(globalThis, { self: { origin: "null" } });
   await import(`data:text/javascript,${encodeURIComponent(g)}`);
   assert.equal((globalThis as { hopRan?: number }).hopRan, 1);
+});
+
+test("격리 틀의 저장 연결: 그 게임 칸 값만 iframe 이름으로 넘기고, 그 iframe 이 보낸 그 게임 칸의 상한 안 쓰기만 사이트 저장소에 쓴다", () => {
+  const script = /<script>(\(\(\) => \{[\s\S]*?\}\)\(\);)<\/script>/.exec(frameBody("hop", "Hop", "a", ""))?.[1] ?? "";
+  const data = new Map<string, string>([["arona:hop", "1"], ["arona:hop:keys", "k"], ["arona:hopper", "남의 것"], ["arona:other", "남의 것"], [PLAY_LOG_PREFIX + "hop", "p"]]);
+  const localStorage = {
+    get length() {
+      return data.size;
+    },
+    key: (i: number) => [...data.keys()][i] ?? null,
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+  };
+  const child = {};
+  const frame = { name: "", src: "", contentWindow: child, addEventListener: () => {}, setAttribute: () => {} };
+  let onMessage: (e: { source: unknown; data: unknown }) => void = () => {};
+  const listen = (type: string, f: typeof onMessage) => void (type === "message" && (onMessage = f));
+  new Function("document", "addEventListener", "localStorage", "location", script)({ createElement: () => frame, getElementById: () => ({ after: () => {} }) }, listen, localStorage, { search: "?seed=1" });
+  assert.equal(frame.src, "play/hop.html?seed=1");
+  assert.deepEqual(JSON.parse(frame.name), { "arona:hop": "1", "arona:hop:keys": "k", [PLAY_LOG_PREFIX + "hop"]: "p" });
+  const send = (data: unknown, source: unknown = child) => onMessage({ source, data });
+  send({ type: FRAME_STORE_MESSAGE, key: "arona:hop:slot1", value: "s" });
+  send({ type: FRAME_STORE_MESSAGE, key: "arona:hop", value: null });
+  send({ type: FRAME_STORE_MESSAGE, key: "arona:other", value: "x" }); // 다른 게임 칸
+  send({ type: FRAME_STORE_MESSAGE, key: "arona:hopper", value: "x" }); // 이름이 hop 으로 시작하는 다른 게임
+  send({ type: FRAME_STORE_MESSAGE, key: "records-consent", value: "yes" });
+  send({ type: FRAME_STORE_MESSAGE, key: "arona:hop:slot2", value: "x".repeat(MAX_FRAME_STORE_CHARS) }); // 칸 상한 초과
+  send({ type: FRAME_STORE_MESSAGE, key: "arona:hop:slot3", value: 3 });
+  send({ type: FRAME_STORE_MESSAGE, key: "arona:hop:slot4", value: "x" }, {}); // 다른 창이 보냄
+  send("arona:hop:slot5");
+  assert.deepEqual(Object.fromEntries(data), { "arona:hop:keys": "k", "arona:hopper": "남의 것", "arona:other": "남의 것", [PLAY_LOG_PREFIX + "hop"]: "p", "arona:hop:slot1": "s" });
 });
