@@ -1314,7 +1314,8 @@
     },
     {"use":"tween","with":{"tag":"ghost","field":"look.alpha","from":0.9,"to":0,"seconds":0.6,"ease":"inQuad"}},
     {"use":"tween","with":{"tag":"ghost","field":"look.angle","from":0,"to":-14,"seconds":0.6,"ease":"outQuad"}},
-    {"use":"followParent"}
+    {"use":"followParent"},
+    {"use":"inkArt"}
   ],
   "ui": {
     "text": {"size":17,"color":"#f4ead3"},

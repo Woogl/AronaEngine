@@ -1524,7 +1524,6 @@ const inkRun = system(
   shape,
   "잉크바운드 한 판: 타이틀에서 원정을 만들고(start 이벤트), 지도·전투·보상·휴식·상점·덱 보기 씬을 씬 이름(title·map·battle·reward·rest·shop·deck)에 따라 돌린다",
   (ctx, p) => {
-    applyArt(ctx);
     switch (ctx.game.scene) {
       case "title":
         if (ctx.events(p.ui.pick).length) {
@@ -1553,4 +1552,8 @@ const inkRun = system(
   { pointer: true },
 );
 
-export const systems: SystemRegistry = { inkRun };
+const inkArt = system({}, "art.pic 을 sprite 로 옮긴다. 이번 틱에 생긴 엔티티(쓰러진 적의 ghost 등)도 그려지기 전에 제 그림을 갖도록 맨 뒤에 둔다", (ctx) => {
+  applyArt(ctx);
+});
+
+export const systems: SystemRegistry = { inkRun, inkArt };

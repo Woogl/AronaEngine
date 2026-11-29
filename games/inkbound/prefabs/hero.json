@@ -2,7 +2,7 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {
     "fighter": {},
-    "look": {"alpha":1,"tint":"#3f6b2a"},
+    "look": {"alpha":1},
     "hero": {},
     "art": {},
     "flash": {"color":"#a01818"},
