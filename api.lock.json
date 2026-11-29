@@ -323,6 +323,7 @@
     "game.json prefabs.*.vel.y",
     "game.json prefabs.*.z",
     "game.json save",
+    "game.json save.from",
     "game.json save.slots",
     "game.json save.vars",
     "game.json save.version",

@@ -31,7 +31,7 @@
     "weapon": "",
     "bossName": ""
   },
-  "save": {"vars":["best"]},
+  "save": {"vars":["best"],"from":["iron-rumble"]},
   "startScene": "title",
   "backdrop": {
     "sky": ["#05061a","#141a3c","#2a2350"],

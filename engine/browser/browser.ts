@@ -1,5 +1,6 @@
 // 브라우저 런타임: 고정 타임스텝 루프 + 입력 + 오디오/파티클 + 저장 + window.__engine 디버그 API.
 // __engine 은 AI가 브라우저 자동화(Playwright/Chrome)로 게임을 조작·관찰하기 위한 공식 인터페이스다.
+import { migrateSaves } from "./save-from.ts";
 import { dumpState } from "../sim/ecs.ts";
 import { createAudio } from "./audio.ts";
 import { createFx } from "./fx.ts";
@@ -132,6 +133,11 @@ const SHOWN_MAX_FRAMES = 600;
 const MAX_CANVAS_PIXELS = 2560 * 1440;
 
 export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: number } = {}) {
+  try {
+    migrateSaves(def, localStorage); // id 를 바꾼 게임: 옛 id 의 저장을 먼저 옮겨 온다 (저장·키 설정을 읽기 전에)
+  } catch {
+    /* 저장소를 못 쓰는 환경 (file://, 사생활 보호 모드) 은 무시 */
+  }
   const canvas = document.createElement("canvas");
   const view = viewSize(def);
   canvas.width = view.width;
