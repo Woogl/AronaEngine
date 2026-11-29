@@ -1,5 +1,5 @@
 // 플레이테스트 봇 (하한 → 상한 순). idle 은 시작만 누르고 가만히 있는다, ninja 는 숙련 플레이어 흉내:
-// 촌장에게 첫 동료를 받고, 사당지기 셋을 차례로 찾아가며(레벨이 모자라면 그 지역 요괴와 겨뤄 키우고) 전투에서는 상성이 좋은 기술을 고르고,
+// 촌장 집에 들어가 촌장에게 첫 동료를 받고, 사당지기 셋을 차례로 찾아가며(레벨이 모자라면 그 지역 요괴와 겨뤄 키우고) 전투에서는 상성이 좋은 기술을 고르고,
 // 약해진 야생 요괴에게 부적을 던져 동료를 늘리고, 인장 셋으로 대숲 북문을, 사당의 큰 열쇠로 안쪽 문을 열어 텐구와 겨룬다.
 import { entities } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
@@ -147,6 +147,8 @@ const ROUTE: Record<string, Record<string, string>> = {
 };
 const HOME: Record<string, string> = { hunter: "lake", sultan: "desert", shaman: "ruins", tengu: "arena" };
 const HEALERS = ["elder", "monk", "princess", "hermit"];
+/** 촌장은 마을의 촌장 집(실내 씬) 안에 있다 */
+const ELDER_HOUSE = "house_elder";
 
 /** 숙련 봇 */
 export const ninja: Policy = (s, def) => {
@@ -168,9 +170,19 @@ export const ninja: Policy = (s, def) => {
     const n = npc(who);
     return n ? use(s, def, hero, n.pos, sideOf(s, def, n.pos)) : undefined;
   };
-  if (v[V.quest] === "none") return visit("elder") ?? [];
-  // 앞장선 동료가 반 넘게 다쳤으면 가까운 치료사에게
-  if (Number(g.s1hp) < Number(g.s1max) * 0.5) for (const h of HEALERS) if (npc(h)) return visit(h) ?? [];
+  const exitTo = (to: string) => es.find((e) => C.exit in e.components && e.components.exit.to === to);
+  const go = (to: string) => {
+    const x = exitTo(to);
+    return x ? walk(s, def, me, x.pos) : [];
+  };
+  if (v[V.quest] === "none") return visit("elder") ?? go(ELDER_HOUSE);
+  // 앞장선 동료가 반 넘게 다쳤으면 가까운 치료사에게 (마을이면 촌장 집으로 들어간다)
+  if (Number(g.s1hp) < Number(g.s1max) * 0.5) {
+    for (const h of HEALERS) if (npc(h)) return visit(h) ?? [];
+    if (s.scene === "village") return go(ELDER_HOUSE);
+  }
+  // 집 안에서 볼일이 끝나면 마을로 나간다
+  if (s.scene.startsWith("house_")) return go("village");
   const k = nextKeeper(s);
   // 레벨이 모자라면 이 지역 요괴와 겨룬다 (사당지기 지역이나 그 길목에서)
   const sd = sceneDef(s, def);
@@ -188,8 +200,7 @@ export const ninja: Policy = (s, def) => {
     const chest = es.find((e) => C.chest in e.components && e.components.chest.id === "shrineKey" && e.components.chest.opened !== true);
     if (chest) return use(s, def, hero, chest.pos, sideOf(s, def, chest.pos));
   }
-  const to = ROUTE[k][s.scene];
-  const exit = es.find((e) => C.exit in e.components && e.components.exit.to === to);
+  const exit = exitTo(ROUTE[k][s.scene]);
   // 닫힌 문은 문에 닿아 연다 (인장·열쇠가 있으면)
   const gate = es.find((e) => C.gate in e.components);
   if (gate && exit && exit.pos.y < gate.pos.y && me.y > gate.pos.y) return walk(s, def, me, gate.pos);

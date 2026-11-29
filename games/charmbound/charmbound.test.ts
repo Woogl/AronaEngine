@@ -60,8 +60,8 @@ test("조작: 마을에서 right 를 누르면 닌자가 오른쪽으로 걷는�
 });
 
 test("첫 동료: 촌장에게 말을 걸어 첫 선택지를 고르면 죽순이 Lv5 가 첫 칸에 기운 가득 들어오고, 대화가 끝나면 첫 만남 화면이 열린다", () => {
-  const e = spawnOf("village", "elder");
-  const sc = scenario(startAt("village", e.x, e.y + 16)).wait(2).tap("up").wait(2).within(4, talkScene, "대화 씬이 열린다", "attack");
+  const e = spawnOf("house_elder", "elder");
+  const sc = scenario(startAt("house_elder", e.x, e.y + 16)).wait(2).tap("up").wait(2).within(4, talkScene, "대화 씬이 열린다", "attack");
   const speaker = entities(sc.wait(2).state).find((x) => C.speaker in x.components);
   assert.equal(speaker?.components.label?.text, "{@elder}");
   taps(sc, "attack", 3);
@@ -69,7 +69,7 @@ test("첫 동료: 촌장에게 말을 걸어 첫 선택지를 고르면 죽순�
   tapTo(sc, battleScene, "대화를 마치면 첫 만남 화면");
   const v = vars(sc.wait(2).state);
   assert.deepEqual([v[V.s1sp], v[V.s1lv], v[V.s1hp] > 0 && v[V.s1hp] === v[V.s1max], v[V.ledger]], ["bamboo", 5, true, "bamboo"]);
-  tapTo(sc, (s) => s.scene === "village", "첫 만남이 끝나면 마을로");
+  tapTo(sc, (s) => s.scene === "house_elder", "첫 만남이 끝나면 촌장 집으로");
 });
 
 test("마주침: 동료가 있으면 요괴에 닿을 때 전투가 열리고 그 요괴는 필드에서 사라지며, 동료가 없으면 열리지 않는다", () => {
@@ -195,9 +195,9 @@ test("문: 인장이 셋이면 대숲 북문이 열리고, 둘이면 잠겼다�
 });
 
 test("가게: 상인에게 30냥으로 부적 다섯 장을 사고, 엽전이 모자라면 살 수 없다", () => {
-  const m = spawnOf("village", "merchant");
+  const m = spawnOf("house_shop", "merchant");
   const buy = (coins: number) =>
-    scenario(startAt("village", m.x, m.y + 16, { coins, charms: 0 }))
+    scenario(startAt("house_shop", m.x, m.y + 16, { coins, charms: 0 }))
       .wait(2)
       .tap("up")
       .wait(2)
@@ -213,8 +213,8 @@ test("가게: 상인에게 30냥으로 부적 다섯 장을 사고, 엽전이 �
 });
 
 test("치료: 첫 동료를 받은 뒤 촌장에게 말을 걸면 동료 기운이 가득 찬다", () => {
-  const e = spawnOf("village", "elder");
-  const sc = scenario(startAt("village", e.x, e.y + 16, withSpirit("bamboo", 10, { s1hp: 3, s1max: 50 }))).wait(2).tap("up").wait(2).within(4, talkScene, "대화", "attack");
+  const e = spawnOf("house_elder", "elder");
+  const sc = scenario(startAt("house_elder", e.x, e.y + 16, withSpirit("bamboo", 10, { s1hp: 3, s1max: 50 }))).wait(2).tap("up").wait(2).within(4, talkScene, "대화", "attack");
   const v = vars(sc.wait(2).state);
   assert.ok(v[V.s1hp] > 3 && v[V.s1hp] === v[V.s1max], `${v[V.s1hp]}/${v[V.s1max]}`);
 });
@@ -253,7 +253,8 @@ test("설정: 소리 버튼은 소리 크기를 바꾸고, 언어 버튼은 영�
 });
 
 test("길: 사람이 걸어서 지날 수 있다 (막히지 않은 칸은 모두 시작 자리에서 걸어서 닿고, 상자·사람 옆엔 설 자리가 있다)", () => {
-  for (const name of ["village", "field", "lake", "forest", "shrine", "arena"]) {
+  const houses = Object.keys(def.scenes ?? {}).filter((n) => n.startsWith("house_"));
+  for (const name of ["village", "field", "lake", "forest", "shrine", "arena", ...houses]) {
     const sd = { ...def, ...def.scenes?.[name] } as GameDef;
     const tm = sd.tilemap;
     assert.ok(tm);
@@ -305,11 +306,43 @@ test("지역: 마을에서 출구를 따라가면 들판·호수·사막·대숲
       if (to && !seen.has(to)) seen.add(to), q.push(to);
     }
   }
-  assert.deepEqual([...seen].sort(), ["arena", "desert", "field", "forest", "lake", "ruins", "shrine", "village"]);
+  assert.deepEqual([...seen].filter((n) => !n.startsWith("house_")).sort(), ["arena", "desert", "field", "forest", "lake", "ruins", "shrine", "village"]);
+  assert.deepEqual([...seen].filter((n) => n.startsWith("house_")).sort(), ["house_barn", "house_boy", "house_cook", "house_dojo", "house_elder", "house_hut", "house_inn", "house_shop", "house_smith", "house_tent"]);
+});
+
+test("실내: 마을 집 문으로 걸어 들어가면 그 집 실내 문 앞에 서고, 실내 문으로 나오면 그 집 문 바로 아래에 선다", () => {
+  const d = spawnOf("village", "exit_village_elder");
+  const sc = scenario(startAt("village", d.x, d.y + 24)).wait(2).hold("up", 30).wait(30);
+  assert.equal(sc.state.scene, "house_elder");
+  assert.ok(entities(sc.state).some((x) => x.components.npc?.who === "elder"), "촌장은 집 안에 있다");
+  sc.hold("down", 40).wait(30);
+  assert.equal(sc.state.scene, "village");
+  const p = player(sc.state);
+  assert.ok(p && Math.abs(p.pos.x - d.x) < 8 && p.pos.y > d.y && p.pos.y < d.y + 32, `${p?.pos.x},${p?.pos.y} 은 문 (${d.x},${d.y}) 바로 아래`);
+});
+
+test("실내: 문 한가운데가 아니라 옆으로 비껴 올라가도 문에 닿으면 들어간다", () => {
+  const d = spawnOf("village", "exit_village_smith");
+  for (const dx of [-7, 7]) {
+    const sc = scenario(startAt("village", d.x + dx, d.y + 24)).wait(2).hold("up", 40).wait(30);
+    assert.equal(sc.state.scene, "house_smith", `문에서 ${dx}px 비낀 자리`);
+  }
+});
+
+test("울타리: 마을 북쪽 대숲 길은 인장 둘 전에는 막혀 있고(말을 걸면 잠겼다는 말), 인장이 둘이면 열린다", () => {
+  const f = spawnOf("village", "gate_grove");
+  const shut = scenario(startAt("village", f.x, f.y + 24, { seals: 1 })).wait(2).hold("up", 30);
+  assert.equal(shut.state.scene, "village");
+  shut.tap("attack").wait(2);
+  assert.equal(shut.state.scene, "talk");
+  assert.equal(vars(shut.state)[V.talk], "locked_grove");
+  const open = scenario(startAt("village", f.x, f.y + 24, { seals: 2 })).wait(2).hold("up", 40).wait(30);
+  assert.equal(vars(open.state)[V.groveGate], true);
+  assert.equal(open.state.scene, "forest");
 });
 
 test("말풍선: 사람 곁에 가면 머리 위에 … 이 뜨고, 멀어지면 사라진다", () => {
-  const e = spawnOf("village", "elder");
+  const e = spawnOf("village", "kid");
   const bubbles = (s: State) => entities(s).filter((x) => x.prefab === "bubble").length;
   const sc = scenario(startAt("village", e.x, e.y - 20)).wait(3);
   assert.equal(bubbles(sc.state), 1);

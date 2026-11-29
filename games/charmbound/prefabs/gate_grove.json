@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "gate",
+  "sprite": "palisade",
+  "components": {"gate":{"id":"groveGate"}}
+}
