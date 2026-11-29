@@ -4,6 +4,7 @@ import { cloneState, cloneStore, cloneTouching, compact, core, fieldCol, insertR
 import { withDefaults } from "./params.ts";
 import { DEFAULT_COLLIDER, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { followCamera, screenToWorld } from "./camera.ts";
+import { findPath, navMesh } from "./nav.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { widgetSpawns } from "./kit.ts";
@@ -26,6 +27,7 @@ export function sceneDef(def: GameDef, scene: string): GameDef {
     d = { ...def, ...rest, vars: { ...def.vars, ...vars } };
     if (sc.world && !sc.tilemap) delete d.tilemap; // 다른 크기 월드에 이전 타일맵이 남지 않게
     if (sc.world && !sc.terrain) delete d.terrain;
+    if (sc.world && !sc.nav) delete d.nav; // 다른 크기 월드에 이전 길 찾기 격자가 남지 않게
     m.set(scene, d);
   }
   return d;
@@ -240,7 +242,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     input: p.actions,
     pressed: new Set([...p.actions].filter((a) => !heldBy[i].has(a))),
     released: new Set([...heldBy[i]].filter((a) => !p.actions.has(a))),
-    pointer: baseDef.pointer && p.pointer ? screenToWorld(state.camera, p.pointer) : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라)
+    pointer: baseDef.pointer && p.pointer ? screenToWorld(def, state.camera, p.pointer) : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라, iso 면 바닥 좌표)
     stick: p.stick,
   }));
   const merged = <K extends "input" | "pressed" | "released">(k: K) => (count === 1 ? each[0][k] : new Set(each.flatMap((p) => [...p[k]])));
@@ -379,6 +381,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     tables: (...comps) => store.tables.filter((t) => t.ids.length > 0 && comps.every((c) => hasAny(t, c))),
     locate,
     get,
+    path: (from, to) => findPath(navMesh(def), from, to),
     alive,
     setField: (id, path, value) => {
       const [comp, field] = splitField(path);

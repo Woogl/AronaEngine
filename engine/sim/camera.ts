@@ -1,7 +1,7 @@
 // 카메라: 화면 크기, 따라갈 목표 위치·배율, State 의 camera 를 매 틱 부드럽게 옮기기. sim 이 계산해 판정(화면 밖·포인터)과 화면이 같은 값을 쓴다.
 import { core, numCol, type Table } from "./ecs.ts";
-import { cosSin } from "./math.ts";
-import type { Camera, CameraDef, CameraRoom, GameDef, State, Vars, Vec } from "./types.ts";
+import { cosSin, isoProject } from "./math.ts";
+import type { Camera, CameraDef, CameraRoom, GameDef, IsoDef, State, Vars, Vec } from "./types.ts";
 import { numVar } from "./vars.ts";
 
 /** 목표로 다가가는 빠르기 기본값 (초당, camera.speed). 한 틱에 남은 거리의 rate*dt/(1+rate*dt) 만큼 간다 (지수 함수 없이 결정론) */
@@ -21,8 +21,17 @@ export function visibleSize(def: GameDef, zoom: number) {
   return { width: v.width / zoom, height: v.height / zoom };
 }
 
-/** 화면 좌표(view px) → 월드 좌표 */
-export const screenToWorld = (cam: Camera, p: Vec): Vec => ({ x: cam.x + p.x / cam.zoom, y: cam.y + p.y / cam.zoom });
+/** 아이소 평면 좌표 → 바닥 좌표 (isoProject 의 역) */
+function isoUnproject(iso: IsoDef, p: Vec): Vec {
+  const u = (p.x * 2 * iso.cell) / iso.tileW, v = (p.y * 2 * iso.cell) / iso.tileH; // u = x − y, v = x + y
+  return { x: (u + v) / 2, y: (v - u) / 2 };
+}
+
+/** 화면 좌표(view px) → 월드 좌표 (camera.iso 면 바닥 좌표). def 는 씬이 적용된 정의 */
+export function screenToWorld(def: GameDef, cam: Camera, p: Vec): Vec {
+  const at = { x: cam.x + p.x / cam.zoom, y: cam.y + p.y / cam.zoom };
+  return def.camera?.iso ? isoUnproject(def.camera.iso, at) : at;
+}
 
 /** 유한한 수면 그대로, 아니면 d (NaN·무한대 변수가 카메라를 망가뜨리지 않게) */
 const fin = (v: number, d: number) => (v - v === 0 ? v : d);
@@ -58,17 +67,18 @@ interface Box {
  *  번호가 가장 작은 엔티티(주인공)의 따라갈 점 lead. 없으면 undefined */
 function framed(cam: CameraDef, tables: readonly Table[], vars: Vars): { box: Box; at: Vec; lead: Vec } | undefined {
   const comp = targetComponent(cam, tables, vars);
-  const look = cam.lookahead ?? 0, down = cam.lookdown ?? 0, ox = cam.offset?.x ?? 0, oy = cam.offset?.y ?? 0;
+  const look = cam.lookahead ?? 0, down = cam.lookdown ?? 0, ox = cam.offset?.x ?? 0, oy = cam.offset?.y ?? 0, iso = cam.iso;
+  const plane = (x: number, y: number): Vec => (iso ? isoProject(iso, x, y) : { x, y }); // 카메라는 그리는 평면에 있다 (아이소면 투영한 자리)
   let box: Box | undefined, raw: Box | undefined, lead: { id: number; x: number; y: number } | undefined;
   const grow = (b: Box | undefined, x: number, y: number): Box => (b ? { x0: Math.min(b.x0, x), y0: Math.min(b.y0, y), x1: Math.max(b.x1, x), y1: Math.max(b.y1, y) } : { x0: x, y0: y, x1: x, y1: y });
   for (const t of tables) {
     if (!t.ids.length || !t.components.includes(comp)) continue;
     const c = core(t);
     for (let r = 0; r < t.ids.length; r++) {
-      const x = c.x[r] + look * (c.facing[r] ?? 0) + ox, y = c.y[r] + (c.vy[r] > 0 ? down : 0) + oy;
-      raw = grow(raw, c.x[r], c.y[r]);
-      box = grow(box, x, y);
-      if (!lead || t.ids[r] < lead.id) lead = { id: t.ids[r], x, y };
+      const p = plane(c.x[r] + look * (c.facing[r] ?? 0) + ox, c.y[r] + (c.vy[r] > 0 ? down : 0) + oy), q = plane(c.x[r], c.y[r]);
+      raw = grow(raw, q.x, q.y);
+      box = grow(box, p.x, p.y);
+      if (!lead || t.ids[r] < lead.id) lead = { id: t.ids[r], x: p.x, y: p.y };
     }
   }
   return box && raw && lead && { box, at: { x: (raw.x0 + raw.x1) / 2, y: (raw.y0 + raw.y1) / 2 }, lead };
@@ -82,14 +92,17 @@ function roomAt(def: GameDef, p: Vec, was: number | undefined): number | undefin
   return i < 0 ? undefined : i;
 }
 
-/** 방 번호의 범위 (없으면 월드) */
+/** 방 번호의 범위 (없으면 월드. camera.iso 면 월드 네 꼭짓점을 투영한 상자, 방은 검증기가 막는다) */
 function boundsOf(def: GameDef, room: number | undefined): Box {
-  const r = room === undefined ? undefined : def.camera?.rooms?.[room];
-  return r ? { x0: r.x, y0: r.y, x1: r.x + r.width, y1: r.y + r.height } : { x0: 0, y0: 0, x1: def.world.width, y1: def.world.height };
+  const r = room === undefined ? undefined : def.camera?.rooms?.[room], iso = def.camera?.iso;
+  if (r) return { x0: r.x, y0: r.y, x1: r.x + r.width, y1: r.y + r.height };
+  const { width: w, height: h } = def.world;
+  if (!iso) return { x0: 0, y0: 0, x1: w, y1: h };
+  return { x0: isoProject(iso, 0, h).x, y0: 0, x1: isoProject(iso, w, 0).x, y1: isoProject(iso, w, h).y };
 }
 
-/** 범위 [lo, hi] 안에 크기 size 의 화면 시작점 n 을 가둔다 (범위가 더 작으면 lo 에 붙인다) */
-const clampIn = (n: number, lo: number, hi: number, size: number) => Math.max(lo, Math.min(Math.max(lo, hi - size), n));
+/** 범위 [lo, hi] 안에 크기 size 의 화면 시작점 n 을 가둔다 (범위가 더 작으면 lo 에 붙이고, mid 면(아이소 평면은 왼쪽이 음수라) 가운데에) */
+const clampIn = (n: number, lo: number, hi: number, size: number, mid = false) => (mid && hi - lo < size ? (lo + hi - size) / 2 : Math.max(lo, Math.min(Math.max(lo, hi - size), n)));
 
 /** 목표 배율: camera.zoom 변수 값, fit 이면 상자가 화면 안쪽 margin 안에 들도록 더 작게 (minZoom 까지, 범위 bd 보다 넓게 보이지는 않게) */
 function zoomTarget(def: GameDef, vars: Vars, box: Box | undefined, bd: Box): number {
@@ -146,7 +159,7 @@ export function followCamera(def: GameDef, state: Pick<State, "camera" | "ecs" |
     const m = cd.fit.margin / zoom, hw = Math.max(0, now.width / 2 - m), hh = Math.max(0, now.height / 2 - m);
     to = { x: Math.max(f.lead.x - hw, Math.min(f.lead.x + hw, to.x)), y: Math.max(f.lead.y - hh, Math.min(f.lead.y + hh, to.y)) };
   }
-  const target = { x: clampIn(to.x - now.width / 2, bd.x0, bd.x1, now.width), y: clampIn(to.y - now.height / 2, bd.y0, bd.y1, now.height) };
+  const mid = !!cd?.iso, target = { x: clampIn(to.x - now.width / 2, bd.x0, bd.x1, now.width, mid), y: clampIn(to.y - now.height / 2, bd.y0, bd.y1, now.height, mid) };
   if (snap) return void (state.camera = { ...target, zoom, ...inRoom });
   state.camera = { x: x + (target.x - x) * k, y: y + (target.y - y) * k, zoom, ...inRoom };
 }

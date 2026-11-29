@@ -30,6 +30,7 @@ const orbit = {
   description: "3D 카메라: follow 엔티티를 distance 만큼 떨어져 내려다본다. 값은 숫자나 숫자 vars 이름. 있으면 그 씬은 3D 로 그린다 (docs/rules/game-3d.md)",
   [TOPIC]: "3d",
 };
+const iso = { ...obj({ cell: num, tileW: num, tileH: num }, ["cell", "tileW", "tileH"]), description: "아이소메트릭 투영 (docs/rules/game-2d.md)" };
 const camera = obj(
   {
     follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름 (2D 는 가진 엔티티 모두를 감싼 가운데)" },
@@ -43,6 +44,7 @@ const camera = obj(
     rooms: { ...arr(obj({ x: num, y: num, width: num, height: num }, ["x", "y", "width", "height"])), description: "카메라가 머물 방(월드 px 사각형): 따라가는 엔티티(여럿이면 가운데)가 든 방 안에만 (없으면 월드, 겹친 곳에서는 지금 방)" },
     zoom: { ...str, description: "배율을 담은 vars 이름 (2 = 두 배로 크게, 바뀌면 부드럽게 따라감)" },
     orbit,
+    iso,
   },
   ["follow"],
 );
@@ -63,6 +65,20 @@ const terrain = {
     ["cell", "heights", "color"],
   ),
   description: "3D 지형 (높이맵, world 와 같은 크기)",
+  [TOPIC]: "3d",
+};
+const nav = {
+  ...obj(
+    {
+      cell: { ...num, description: "격자 한 칸 px (걷는 몸 너비쯤)" },
+      radius: { ...num, description: "걷는 몸의 반지름: 벽·낭떠러지·상자에서 이만큼 떨어져 걷는다" },
+      blocks: { ...arr(str), description: "처음 배치에서 이 컴포넌트를 가진 엔티티의 collider 자리를 막는다" },
+      climb: { ...num, description: "걸어 오르는 기울기 한도 (기본 1, move3d climb 과 같게)" },
+      step: { ...num, description: "height.tall 이 이 값 이하인 blocks 는 막지 않는다 (move3d step 과 같게)" },
+    },
+    ["cell"],
+  ),
+  description: "길 찾기 ctx.path 가 걸을 수 있는 곳 (지형의 땅 없는 칸·가파른 곳과 blocks 를 뺀다)",
   [TOPIC]: "3d",
 };
 const backdrop = obj({
@@ -203,6 +219,7 @@ export function gameSchema(registry: SystemRegistry): S {
         camera,
         light,
         terrain,
+        nav,
         actions: map(
           obj(
             {
@@ -232,6 +249,7 @@ export function gameSchema(registry: SystemRegistry): S {
             obj({
               image: { ...str, description: "가져온 PNG: images/<이름>.png 의 이름" },
               frame: { ...arr(num), description: "PNG 에서 쓸 조각 [x,y,w,h] px (빼면 그림 전체)" },
+              anchor: { ...arr(num), description: "iso 에서 pos 에 놓을 그림 안의 점 [x,y]" },
               smooth: { ...bool, description: "PNG 조각만: true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·일러스트). 없으면 선명하게 (도트)" },
               slice: { ...arr(num), description: "9분할 [왼, 위, 오른, 아래] px (PNG 조각·픽셀아트): 가운데만 늘려 collider 상자를 채운다" },
               pixels: { ...arr(str), description: "픽셀아트: 한 행씩, 문자 = palette 색, '.' 투명" },
@@ -375,6 +393,7 @@ export function gameSchema(registry: SystemRegistry): S {
             camera,
             light,
             terrain,
+            nav,
             tilemap,
             initial,
             systems,

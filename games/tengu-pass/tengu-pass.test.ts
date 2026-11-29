@@ -317,7 +317,7 @@ test("음식: 작은 음식은 하트 하나, 큰 음식은 하트 둘을 채운
   assert.deepEqual([eat("food_onigiri", 1), eat("food_meat", 1), eat("food_meat", 3)], [2, 3, 4]);
 });
 
-test("지역: 마을에서 출구를 따라가면 들판·호수·대숲·사당·고개에 모두 닿는다", () => {
+test("지역: 마을에서 출구를 따라가면 들판·호수·사막·대숲·폐마을·사당·고개에 모두 닿는다", () => {
   const seen = new Set(["village"]), q = ["village"];
   while (q.length) {
     const name = q.pop() ?? "";
@@ -326,5 +326,40 @@ test("지역: 마을에서 출구를 따라가면 들판·호수·대숲·사당
       if (to && !seen.has(to)) seen.add(to), q.push(to);
     }
   }
-  assert.deepEqual([...seen].sort(), ["arena", "field", "forest", "lake", "shrine", "village"]);
+  assert.deepEqual([...seen].sort(), ["arena", "desert", "field", "forest", "lake", "ruins", "shrine", "village"]);
+});
+
+test("중간 보스: 거대 너구리는 알아채면 머리 위에 ! 를 띄우고, 쓰러지면 금잔(엽전 30)을 남긴다", () => {
+  const g = spawnOf("field", "gracoon");
+  const one = startAt("field", g.x - 30, g.y, { hp: 20, maxHp: 20, coins: 0 });
+  const gr = one.def.prefabs?.gracoon;
+  assert.ok(gr?.components);
+  one.def = { ...one.def, prefabs: { ...one.def.prefabs, gracoon: { ...gr, components: { ...gr.components, foe: { ...gr.components.foe, hp: 1 } } } } };
+  const sc = scenario(one).wait(3);
+  assert.equal(entities(sc.state).filter((e) => e.prefab === "alert").length, 1, "알아챔 말풍선");
+  sc.tap("right");
+  for (let i = 0; i < 60 && !vars(sc.state)[V.gracoonDown]; i++) sc.tap("attack").wait(3);
+  assert.equal(vars(sc.state)[V.gracoonDown], true, "거대 너구리를 쓰러뜨린다");
+  for (let i = 0; i < 120 && !vars(sc.state)[V.gracoonTaken]; i++) {
+    const cup = entities(sc.state).find((e) => e.prefab === "cup"), me = player(sc.state);
+    assert.ok(cup && me, "금잔이 남아 있다");
+    const dx = cup.pos.x - me.pos.x, dy = cup.pos.y - me.pos.y;
+    sc.hold(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down", 2);
+  }
+  assert.ok(vars(sc.state)[V.coins] >= 30, `엽전 ${vars(sc.state)[V.coins]}`);
+});
+
+test("말풍선: 사람 곁에 가면 머리 위에 … 이 뜨고, 멀어지면 사라지며, 하트 그릇을 주우면 하트가 뜬다", () => {
+  const e = spawnOf("village", "elder");
+  const bubbles = (s: State) => entities(s).filter((x) => x.prefab === "bubble").length;
+  const sc = scenario(startAt("village", e.x, e.y - 20)).wait(3);
+  assert.equal(bubbles(sc.state), 1);
+  sc.hold("right", 40);
+  assert.equal(bubbles(sc.state), 0);
+  const at = startAt("village", 300, 200, { hp: 4, maxHp: 4 });
+  const v = at.def.scenes?.village;
+  assert.ok(v);
+  at.def = { ...at.def, scenes: { ...at.def.scenes, village: { ...v, initial: [...(v.initial ?? []), { prefab: "vessel", pos: { x: 300, y: 200 } }] } } };
+  const grown = scenario(at).wait(3).state;
+  assert.deepEqual([vars(grown)[V.maxHp], entities(grown).filter((x) => x.prefab === "cheer").length], [5, 1]);
 });

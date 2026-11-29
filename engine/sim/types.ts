@@ -257,6 +257,8 @@ export interface SceneDef {
   light?: LightDef;
   /** 3D 지형 (높이맵, camera.orbit 씬) */
   terrain?: TerrainDef;
+  /** 이 씬의 길 찾기 (없으면 게임의 nav) */
+  nav?: NavDef;
   transition?: TransitionDef; // 이 씬에 들어올 때의 화면 전환 (없으면 게임의 transition)
   /** 이 씬의 터치 조작 (없으면 게임의 touch. 버튼 위젯이 있는 씬은 없음: 탭으로 고른다) */
   touch?: TouchDef;
@@ -395,6 +397,8 @@ export interface GameDef {
   light?: LightDef;
   /** 3D 지형 (높이맵, camera.orbit 씬) */
   terrain?: TerrainDef;
+  /** 길 찾기 (ctx.path): 걸을 수 있는 곳을 정하는 값 */
+  nav?: NavDef;
   sprites?: Record<string, SpriteDef>;
   /** 가져온 PNG (생성물: `npm run assemble` 이 `images/<이름>.png` 에서 채운다. game.json 에 직접 쓰지 않는다) */
   images?: Record<string, ImageDef>;
@@ -521,6 +525,7 @@ export interface CameraDef {
   /** 배율을 담은 vars 이름 (값 2 = 두 배로 크게, 게임 시스템이 그 변수를 바꾸면 부드럽게 따라간다. 없으면 1) */
   zoom?: string;
   orbit?: OrbitDef;
+  iso?: IsoDef;
 }
 
 /** 카메라가 머물 방: 왼쪽 위 (x, y) 와 크기 (월드 px). 보이는 크기보다 작은 쪽은 방의 왼쪽·위에 맞춘다 */
@@ -529,6 +534,14 @@ export interface CameraRoom {
   y: number;
   width: number;
   height: number;
+}
+
+/** 아이소메트릭 투영 (camera.iso): 위에서 본 바닥 평면(x·y, 게임 로직은 그대로)의 cell×cell 칸 하나를 화면에 tileW×tileH 마름모로 그린다.
+ *  바닥 (x, y) 의 화면 자리 = ((x − y)·tileW/2, (x + y)·tileH/2) / cell. 포인터는 바닥 좌표로 되돌려 들어온다 */
+export interface IsoDef {
+  cell: number;
+  tileW: number;
+  tileH: number;
 }
 
 /** 3D 카메라: camera.follow 엔티티를 distance 만큼 떨어져 내려다보며 따라간다. 값은 숫자나 그 값을 담은 숫자 vars 이름 (게임이 변수를 바꾸면 카메라가 돈다) */
@@ -551,6 +564,20 @@ export interface TerrainDef {
   bands?: { above: number; color: string }[];
   /** 땅 가장자리(구멍·월드 끝)의 옆면: z = to 까지 color 로 내려 그린다 (떠 있는 섬) */
   side?: { color: string; to: number };
+}
+
+/** 길 찾기 (ctx.path) 가 걸을 수 있는 곳을 정하는 값. 지형(없으면 평평한 월드)에서 땅이 없거나 가파른 곳, 처음 배치의 blocks 엔티티 자리를 뺀다 */
+export interface NavDef {
+  /** 격자 한 칸 (월드 px): 걷는 몸 너비쯤. 작을수록 좁은 틈을 찾는다 */
+  cell: number;
+  /** 걷는 몸의 반지름: 벽·낭떠러지·상자에서 이만큼 떨어져 걷는다 (기본 0, 지형 쪽은 칸 단위로 올림) */
+  radius?: number;
+  /** 길을 막는 것: 처음 배치(initial·타일맵 프리팹)에서 이 컴포넌트를 가진 엔티티의 collider 자리 (움직이거나 나중에 생긴 것은 모른다) */
+  blocks?: string[];
+  /** 걸어 오르는 기울기 한도 (기본 1 = 45도, move3d 의 climb 과 같은 값을 적는다) */
+  climb?: number;
+  /** height.tall 이 이 값 이하인 blocks 는 막지 않는다 (기본 0, move3d 의 step 과 같은 값) */
+  step?: number;
 }
 
 /** 3D 빛: 한 방향에서 오는 빛 + 고르게 밝히는 빛, 멀수록 색에 묻히는 안개 */
@@ -592,6 +619,8 @@ export interface ImageDef {
 /** PNG `images/<image>.png` 의 frame [x, y, w, h] (px) 조각. 항목 파일에서 frame 을 빼면 조립이 그림 전체로 채운다 */
 export interface ImageSpriteDef {
   image: string;
+  /** camera.iso 씬에서 엔티티 pos 의 화면 자리에 놓을 그림 안의 점 [x, y] px (없으면 아래 가운데). 아이소 블록·건물의 바닥 가운데 */
+  anchor?: number[];
   frame: number[]; // [x, y, w, h] (game.gen.json 을 읽은 타입이 number[] 라 튜플로 좁히지 않는다. 검증기가 4개를 확인)
   /** true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·고해상도 일러스트). 없으면 픽셀을 선명하게 (도트) */
   smooth?: boolean;
@@ -602,6 +631,8 @@ export interface ImageSpriteDef {
 /** 픽셀아트를 문자열로 정의. 각 문자는 palette 의 색, "." 은 투명. AI가 텍스트로 직접 그릴 수 있다 */
 export interface PixelSpriteDef {
   pixels: string[];
+  /** camera.iso 씬에서 엔티티 pos 의 화면 자리에 놓을 그림 안의 점 [x, y] px (없으면 아래 가운데). 아이소 블록·건물의 바닥 가운데 */
+  anchor?: number[];
   palette: Record<string, string>;
   /** 9분할 [왼, 위, 오른, 아래] px (ImageSpriteDef.slice 와 같다) */
   slice?: number[];
@@ -610,6 +641,8 @@ export interface PixelSpriteDef {
 /** 벡터 그림: size 상자(px) 좌표의 선·원·채운 다각형. 그릴 크기로 늘어나고(선 굵기도 함께) 어떤 배율에서도 매끈하다 (네온·와이어프레임·플랫·종이 공예) */
 export interface VectorSpriteDef {
   size: Vec;
+  /** camera.iso 씬에서 엔티티 pos 의 화면 자리에 놓을 그림 안의 점 [x, y] px (없으면 아래 가운데). 아이소 블록·건물의 바닥 가운데 */
+  anchor?: number[];
   shapes: VectorShape[];
 }
 
@@ -745,6 +778,8 @@ export interface Ctx {
   /** 읽기 쉬운 엔티티 복사본 (살아 있을 때). 고쳐도 저장소에 반영되지 않는다 */
   get(id: number): Entity | undefined;
   alive(id: number): boolean;
+  /** 길 찾기 (game.json nav): from 에서 to 로 걸어가며 차례로 지나갈 점들 (마지막이 도착점, 곧장 걸어갈 수 있으면 점 하나, 이미 도착점이면 빈 목록). 못 걷는 자리는 가장 가까운 걸을 수 있는 자리로 옮겨서 찾고, 이어진 길이 없으면 to 에 가장 가까이 가는 길 */
+  path(from: Vec, to: Vec): Vec[];
   /** "컴포넌트.필드" 에 값을 쓴다. 컴포넌트가 없으면 기본값으로 붙인다 (이 시스템이 끝난 뒤 반영) */
   setField(id: number, path: string, value: Scalar): void;
   /** 컴포넌트를 붙인다 (이미 있으면 값만 덮어씀). 테이블 이동은 이 시스템이 끝난 뒤 */

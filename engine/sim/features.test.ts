@@ -658,3 +658,66 @@ test("faceVelocity: 날아가는 쪽으로 look.angle (look 이 없으면 붙임
   for (let i = 0; i < 2; i++) s = step(d, systems, s, []);
   assert.deepEqual(entities(s).map((e) => [e.components.look?.angle, e.facing]), [[180, 1], [-135, 1], [undefined, undefined]]);
 });
+
+/** 아이소: 바닥 200×200 (칸 20) 을 tileW 40·tileH 20 마름모로, 화면 200×100, cam 엔티티를 따라간다 */
+const isoDef = (camAt: { x: number; y: number }): GameDef => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.world = { width: 200, height: 200, background: "#000" };
+  d.view = { width: 200, height: 100 };
+  d.drawOrder = "y";
+  d.components = { ...d.components, cam: {} };
+  d.prefabs.cam = { components: { cam: {} }, collider: { w: 2, h: 2 } };
+  d.camera = { follow: "cam", iso: { cell: 20, tileW: 40, tileH: 20 } };
+  d.initial = [{ prefab: "cam", pos: camAt }, { prefab: "hero", pos: { x: 0, y: 0 } }];
+  d.systems = [{ use: "toPointer", with: { tag: "hero" } }];
+  return d;
+};
+
+test("아이소 카메라: 따라가는 엔티티의 투영 자리를 가운데에 두고, 포인터 @x,y 는 바닥 좌표로 되돌려 ctx.pointer 가 된다", () => {
+  const d = isoDef({ x: 100, y: 100 });
+  assert.deepEqual(validateDef(d, systems), []);
+  const s0 = createState(d, 1);
+  // (100,100) 의 투영 = ((100−100)·1, (100+100)·0.5) = (0, 100) → 화면 200×100 의 가운데: 좌상단 (−100, 50)
+  assert.deepEqual(s0.camera, { x: -100, y: 50, zoom: 1 });
+  // 화면 (100, 50) = 평면 (0, 100) = 바닥 (100, 100). 화면 (120, 50) = 평면 (20, 100): u = 20, v = 200 → 바닥 (110, 90)
+  const s = step(d, systems, s0, ["@120,50"]);
+  assert.deepEqual(entities(s).find((e) => "hero" in e.components)?.pos, { x: 110, y: 90 });
+});
+
+test("아이소 카메라: 투영한 월드 마름모를 감싼 상자 밖으로 나가지 않는다", () => {
+  // 바닥 (0,0) 모서리를 따라가도 화면 좌상단은 상자 [−200, 200]×[0, 200] 안: x ≥ −200, y ≥ 0
+  const s = createState(isoDef({ x: 0, y: 0 }), 1);
+  assert.deepEqual(s.camera, { x: -100, y: 0, zoom: 1 });
+});
+
+test("아이소 검증: drawOrder y 가 필요하고 orbit·tilemap·dark 와 함께 못 쓰며 칸 크기는 양수", () => {
+  const d = isoDef({ x: 100, y: 100 });
+  delete d.drawOrder;
+  d.camera = { follow: "cam", iso: { cell: 0, tileW: 40, tileH: 20 } };
+  const errs = validateDef(d, systems).join("\n");
+  assert.match(errs, /drawOrder/);
+  assert.match(errs, /양수/);
+  const orbit = isoDef({ x: 100, y: 100 });
+  orbit.camera = { follow: "cam", iso: { cell: 20, tileW: 40, tileH: 20 }, orbit: { distance: 10 } };
+  assert.match(validateDef(orbit, systems).join("\n"), /orbit/);
+  const tiles = isoDef({ x: 100, y: 100 });
+  tiles.tilemap = { tileSize: 20, rows: ["          "].concat(Array(9).fill("          ")), legend: {} };
+  assert.match(validateDef(tiles, systems).join("\n"), /tilemap/);
+  const anchor = isoDef({ x: 100, y: 100 });
+  anchor.sprites = { ...anchor.sprites, odd: { size: { x: 2, y: 2 }, shapes: [], anchor: [5] } };
+  assert.match(validateDef(anchor, systems).join("\n"), /odd\.anchor/);
+  const dark = isoDef({ x: 100, y: 100 });
+  dark.dark = "#222";
+  assert.match(validateDef(dark, systems).join("\n"), /dark/);
+});
+
+test("아이소 outside(bounds view): 화면 안팎은 투영한 자리로 잰다", () => {
+  const d = isoDef({ x: 100, y: 100 }); // 화면 200×100, 좌상단 (−100, 50): 평면 x −100~100, y 50~150
+  d.systems = [{ use: "outside", with: { tag: "hero", bounds: "view", margin: 0, event: "gone" } }];
+  // hero (140, 140) → 평면 (0, 140): 화면 안. 바닥 좌표로 재면 x 140 > 100 이라 밖으로 잘못 본다
+  d.initial = [{ prefab: "cam", pos: { x: 100, y: 100 } }, { prefab: "hero", pos: { x: 140, y: 140 } }];
+  const s = step(d, systems, createState(d, 1), []);
+  assert.equal(s.events.filter((e) => e.type === "gone").length, 0);
+});

@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "foe",
+  "components": {
+    "walker": {},
+    "spitter": {},
+    "foe": {"hp":3,"speed":20,"sight":130,"drop":45,"dmg":1},
+    "body": {"look":"cyclope","pose":"cyclope_d"}
+  },
+  "sprite": "cyclope_d"
+}
