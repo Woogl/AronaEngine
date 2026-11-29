@@ -44,6 +44,8 @@ await page.waitForFunction(() => window.__engine && window.__engine.renderer() !
   }
 }
 const wait = (ms) => page.waitForTimeout(ms);
+// 지금 판의 틱별 입력 (리플레이의 마지막 판을 틱마다로 푼다)
+const roundInputs = () => window.__engine.exportReplay().rounds.at(-1).runs.flatMap(([n, ...actions]) => Array.from({ length: n }, () => actions));
 const player = () => page.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
 
 // 0) 실제 키보드: 사람처럼 아주 짧게 탭(한 틱보다 짧음)해서 시작하고, 길게 눌러 움직인다
@@ -112,20 +114,20 @@ const after = await player();
 checks.padRight = !!before && !!after && after.x > before.x;
 // 게임패드 왼쪽 스틱을 살짝(0.4) 기울이면 아날로그 스틱 토큰 "~x,0" 과 같은 쪽 방향 액션 right 가 함께 들어간다 (데드존·8방향이 터치 조이스틱과 같다)
 {
-  const n0 = await page.evaluate(() => window.__engine.exportReplay().inputs.length);
+  const n0 = (await page.evaluate(roundInputs)).length;
   const defActions = await page.evaluate(() => window.__engine.def.actions);
   await page.evaluate(() => (window.__axes = [0.4, 0, 0, 0]));
   await wait(200);
   await page.evaluate(() => (window.__axes = [0, 0, 0, 0]));
-  const ins = await page.evaluate((n) => window.__engine.exportReplay().inputs.slice(n), n0);
+  const ins = (await page.evaluate(roundInputs)).slice(n0);
   checks.padStick = ins.some((i) => i.some((t) => /^~\d+,0$/.test(t)) && (!("right" in defActions) || i.includes("right")));
   // 패드 D-패드로 방향을 누르는 중에는 쏠린 스틱(0.3)을 듣지 않는다: 토큰도 반대 방향 액션도 없다
   if ("left" in defActions) checks.padDriftIgnored = false;
-  const n1 = await page.evaluate(() => window.__engine.exportReplay().inputs.length);
+  const n1 = (await page.evaluate(roundInputs)).length;
   await page.evaluate(() => ((window.__pad = [14]), (window.__axes = [0.3, 0, 0, 0])));
   await wait(200);
   await page.evaluate(() => ((window.__pad = []), (window.__axes = [0, 0, 0, 0])));
-  const drift = await page.evaluate((n) => window.__engine.exportReplay().inputs.slice(n), n1);
+  const drift = (await page.evaluate(roundInputs)).slice(n1);
   if ("left" in defActions) checks.padDriftIgnored = drift.some((i) => i.includes("left")) && drift.every((i) => !i.includes("right") && !i.some((t) => t.startsWith("~")));
 }
 
@@ -176,6 +178,13 @@ checks.inspector = await page.evaluate(async () => {
 });
 await page.screenshot({ path: `dist/${game}-inspect.png` });
 checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false), !document.querySelector("#arona-inspector")));
+// 플레이 기록: 판을 다시 시작하면 끝난 판이 이 브라우저에 남는다 (위 결정론 스텝의 판: 시드 42, 그 끝 해시)
+checks.playLog = await page.evaluate((hash) => {
+  const e = window.__engine;
+  e.reset(43);
+  const last = JSON.parse(localStorage.getItem("arona-plays:" + e.def.id) ?? "null")?.rounds.at(-1);
+  return !!last && last.seed === 42 && last.hash === hash && last.build === e.exportReplay().rounds.at(-1).build;
+}, r.hash);
 // 4) 터치 조작 (?touch=1, 휴대폰 가로 화면, 실제 터치 이벤트): 이동 조작을 오른쪽으로 밀고 첫 버튼을 다른 손가락으로 함께 누르면
 //    player 가 오른쪽으로 가고 같은 틱 입력에 right 와 그 버튼 액션이 함께 들어간다 (멀티터치). 이동 조작이 없는 게임(move: none)은 해당 없음
 {
@@ -214,7 +223,7 @@ checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false),
     const to = { x: from.x + (spot.kind === "stick" ? 70 : spot.m.w * 0.4), y: from.y };
     const phonePlayer = () => phone.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
     const p0 = await phonePlayer();
-    const n0 = await phone.evaluate(() => window.__engine.exportReplay().inputs.length);
+    const n0 = (await phone.evaluate(roundInputs)).length;
     await touch("touchStart", [{ x: from.x, y: from.y, id: 1 }]);
     await touch("touchMove", [{ x: to.x, y: to.y, id: 1 }]);
     const both = spot.button ? [{ x: to.x, y: to.y, id: 1 }, { x: spot.button.x, y: spot.button.y, id: 2 }] : [{ x: to.x, y: to.y, id: 1 }];
@@ -225,11 +234,11 @@ checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false),
     await touch("touchEnd", []);
     await phone.waitForTimeout(100);
     const p1 = await phonePlayer();
-    const ins = await phone.evaluate((n) => window.__engine.exportReplay().inputs.slice(n), n0);
+    const ins = (await phone.evaluate(roundInputs)).slice(n0);
     checks.touchMove = !!p0 && !!p1 && p1.x > p0.x && ins.some((i) => i.includes("right"));
     if (spot.kind === "stick") checks.touchStick = ins.some((i) => i.some((t) => /^~\d+,-?\d+$/.test(t) && Number(t.slice(1).split(",")[0]) > 0));
     if (spot.button) checks.touchMulti = ins.some((i) => i.includes("right") && i.includes(spot.button.action));
-    checks.touchRelease = (await phone.evaluate(() => window.__engine.exportReplay().inputs.at(-1) ?? [])).filter((a) => !a.startsWith("@")).length === 0;
+    checks.touchRelease = ((await phone.evaluate(roundInputs)).at(-1) ?? []).filter((a) => !a.startsWith("@")).length === 0;
   }
   await phone.close();
 }
@@ -249,6 +258,7 @@ const WHY = {
   rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 player 엔티티가 오른쪽으로 움직이고, __engine.resetKeys() 가 기본 키로 되돌려야 한다",
   font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",
   notBlank: "스모크 스크린샷이 거의 한 색이면 안 된다 (tools/frame-stats.ts). 렌더러가 아무것도 그리지 않았거나 카메라가 빈 곳을 본다",
+  playLog: "판을 다시 시작하면(__engine.reset) 끝난 판이 localStorage 의 arona-plays:<게임> 에 PlayLog 로 남아야 한다 (browser.ts createPlays)",
   inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
   inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",
   padStick: "게임패드 왼쪽 스틱을 오른쪽으로 0.4 기울이면 같은 틱 입력에 스틱 토큰 \"~x,0\" 과 (게임에 있으면) right 가 함께 있어야 한다 (input.ts stickToken·stickDirs)",

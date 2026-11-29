@@ -1,7 +1,9 @@
 // 헤드리스 시뮬레이션 CLI. AI가 게임을 "플레이"하고 결과를 숫자로 읽는 도구.
 //   npm run sim -- <game> [--bot <이름>]  (봇을 안 주면 썸네일 봇: thumbnail.bot, 없으면 idle 이 아닌 마지막 봇) [--seeds 1-20] [--ticks 7200] [--replay file.json] [--trace] [--dump] [--json]
-//   --dump: 첫 시드의 마지막 상태를 엔티티별 JSON 으로 출력 (AI 디버깅용. 리플레이와 함께 쓰면 그 끝 상태)
-//   --json: 결과를 JSON 문서 하나로만 출력 (도구·에이전트가 읽기용). 성공 { ok: true, game, bot, runs, summary }·리플레이 { ok: true, game, replay },
+//   --replay: 브라우저가 기록한 리플레이 파일(PlayLog: 게임 목록의 "리플레이 내보내기" 또는 __engine.exportReplay())의 판마다 다시 돌려
+//             끝 상태(status·ticks·vars)와 재현 여부를 낸다. reproduced: 기록한 해시와 같다, sameBuild: 기록한 빌드가 지금 코드와 같다 (다르면 그 커밋을 받아 돌린다)
+//   --dump: 첫 시드의 마지막 상태를 엔티티별 JSON 으로 출력 (AI 디버깅용. 리플레이와 함께 쓰면 마지막 판의 끝 상태)
+//   --json: 결과를 JSON 문서 하나로만 출력 (도구·에이전트가 읽기용). 성공 { ok: true, game, bot, runs, summary }·리플레이 { ok: true, game, rounds },
 //           실패 { ok: false, error: { code, messages } } + 종료 코드 1. code: usage(인자)·game(없는 게임)·assemble(조립)·definition(정의 검증)·bot(없는 봇)·replay(리플레이 파일)
 //           npm 은 자기 머리말을 stdout 에 찍으므로 JSON 만 받으려면 npm run -s sim -- <game> --json
 import { readFileSync } from "node:fs";
@@ -11,7 +13,10 @@ import { assembleAll } from "./assemble.ts";
 import { runHeadless } from "../engine/sim/headless.ts";
 import { thumbnailBot, thumbnailErrors } from "../engine/sim/thumbnail.ts";
 import { validateDef } from "../engine/sim/validate.ts";
-import type { Policy, Replay } from "../engine/sim/headless.ts";
+import { asPlayLog, replayRound } from "../engine/sim/playlog.ts";
+import { hashState } from "../engine/sim/world.ts";
+import { buildId, sameBuild } from "./build-id.ts";
+import type { Policy } from "../engine/sim/headless.ts";
 import type { GameDef, SystemRegistry } from "../engine/sim/types.ts";
 
 const { positionals, values } = parseArgs({
@@ -49,19 +54,27 @@ if (errs.length) fail("definition", "정의 오류", errs);
 const maxTicks = Number(values.ticks);
 
 if (values.replay) {
-  let rep: Replay;
+  let raw: unknown;
   try {
-    rep = JSON.parse(readFileSync(values.replay, "utf8"));
+    raw = JSON.parse(readFileSync(values.replay, "utf8"));
   } catch (e) {
     fail("replay", "리플레이 파일 오류", [String(e)]);
   }
-  if (typeof rep !== "object" || rep === null || !Array.isArray(rep.inputs) || typeof rep.seed !== "number") fail("replay", "리플레이 파일 오류", ["{ seed: 숫자, inputs: 틱별 액션 배열 } 이어야 한다"]);
-  const r = runHeadless(game.def, game.systems, { seed: rep.seed, maxTicks: rep.inputs.length, inputs: rep.inputs, saved: rep.saved });
-  const replay = { status: r.status, ticks: r.ticks, vars: r.vars, hash: r.hash };
-  const dump = values.dump ? dumpState(r.final, game.def) : undefined;
-  if (values.json) console.log(JSON.stringify({ ok: true, game: name, replay, ...(dump ? { dump } : {}) }, null, 2));
+  const log = asPlayLog(raw);
+  if (!log) fail("replay", "리플레이 파일 오류", ["{ game, rounds: [{ build, seed, runs: [[틱 수, ...액션]], hash }] } 이어야 한다 (__engine.exportReplay())"]);
+  if (log.game !== game.def.id) fail("replay", "리플레이 파일 오류", [`이 파일은 게임 "${log.game}" 의 기록이다 (지금 게임 "${game.def.id}")`]);
+  const build = buildId();
+  let last: ReturnType<typeof replayRound> | undefined;
+  const rounds = log.rounds.map((round, i) => {
+    const s = (last = replayRound(game.def, game.systems, round));
+    const hash = hashState(s);
+    return { round: i + 1, status: game.def.scenes?.[s.scene]?.result ?? s.status, scene: s.scene, ticks: s.tick, seconds: +(s.tick / game.def.tickRate).toFixed(1), vars: s.vars, hash, reproduced: hash === round.hash, sameBuild: sameBuild(round.build, build) };
+  });
+  const dump = values.dump && last ? dumpState(last, game.def) : undefined;
+  if (values.json) console.log(JSON.stringify({ ok: true, game: name, rounds, ...(dump ? { dump } : {}) }, null, 2));
   else {
-    console.log(JSON.stringify(replay, null, 2));
+    console.table(rounds.map(({ vars, ...r }) => ({ ...r, ...vars })));
+    if (rounds.some((r) => !r.sameBuild)) console.log(`지금 빌드는 ${build}: sameBuild 가 false 인 판은 다른 빌드의 기록이라 다르게 나올 수 있다 (기록의 build 커밋을 받아 돌린다)`);
     if (dump) console.log(JSON.stringify(dump, null, 2));
   }
   process.exit(0);
