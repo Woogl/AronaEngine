@@ -19,3 +19,13 @@ test("eval·인라인 끼워 넣기·바깥 주소 연결을 허용하지 않고
   assert.match(csp, /connect-src data: blob: https:\/\/giscus\.app(;|$)/);
   assert.match(gamePageCsp("<body></body>", "https://records.example.workers.dev/api"), /connect-src [^;]*https:\/\/records\.example\.workers\.dev(;|$)/);
 });
+
+test("모듈 스크립트도 해시로 고정하고, WASM 을 쓰는 번들만 WASM 컴파일을 허용한다 (eval 은 그대로 막는다)", () => {
+  const plain = `<body><script type="module">run()</script></body>`;
+  assert.deepEqual(inlineScripts(plain), ["run()"]);
+  assert.ok(gamePageCsp(plain, "").includes(`'sha256-${createHash("sha256").update("run()").digest("base64")}'`));
+  assert.doesNotMatch(gamePageCsp(plain, ""), /unsafe-eval/);
+  const script = /script-src [^;]*/.exec(gamePageCsp(`<body><script type="module">await WebAssembly.instantiate(b)</script></body>`, ""))?.[0] ?? "";
+  assert.match(script, /'wasm-unsafe-eval'/);
+  assert.doesNotMatch(script, /(^| )'unsafe-eval'|unsafe-inline/);
+});

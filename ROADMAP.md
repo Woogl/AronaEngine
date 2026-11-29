@@ -23,7 +23,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 
 ## 현재
 결정론적 `step(state, input)`(새 State 를 돌려준다), game.json + 항목 폴더 SSOT, 정통 ECS(아키타입 + 열 배열, 명령 버퍼), 타입 있는 컴포넌트와 생성 상수(`C`·`F`·`V`·`E`), 프리팹 상속·부모/자식, 공간 해시 충돌, WebGPU 렌더러, 헤드리스 봇 시뮬레이션, 리플레이·해시, 스프라이트(문자 픽셀아트·벡터 그림), 타일맵, 중력/점프, 카메라, 효과음·BGM(신스·음표 문자열), 키보드·터치·게임패드·마우스 입력, 애니메이션, 파티클, 화면 흔들림, 후처리(블룸·비네트 등), 패럴랙스 배경(`backdrop`), 씬, 저장, 인스펙터(되감기·값 고치기), 사람 플레이 기록(`__engine.exportReplay()`), `npm run new`, CI, Pages 배포, 결정론 수학(엔진마다 다른 `Math` 함수·`**` 금지, 각도는 `cosSin`), 터널링 없는 이동·쓸어 보는 겹침·원/사각 정확 판정, 원웨이 타일, 레이캐스트(`raycast`), 겹침 진입/이탈 이벤트, Tiled 맵 가져오기, Node·Chromium·Firefox 해시 일치 CI. 기능 모듈: `inputMove`·`followPointer`·`jump`·`patrol`·`stomp`·`spawner`·`hurt`·`shoot`. 게임 규칙은 각 게임의 `systems.ts`(TypeScript)에 있다.
-샘플 (장르마다 하나): `platformer`(Arona Run), `iron-rumble`, `barrage`, `breakout`, `ember-crypt`, `bastion`, `crystal-loom`. 바로 플레이: https://woogl.github.io/AronaEngine/
+샘플 (장르마다 하나): `platformer`(Arona Run), `iron-rumble`, `barrage`, `breakout`, `ember-crypt`, `bastion`, `crystal-loom`, `soft-landing`(물리 퍼즐). 바로 플레이: https://woogl.github.io/AronaEngine/
 
 ---
 
@@ -81,7 +81,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 
 **목표:** 액션 게임에 필요한 충돌을 믿을 수 있게 만든다.
 
-**방침:** 충돌 판정(겹침·타일·공간 해시)은 결정론과 AI 가 읽기 쉬운 코드를 위해 직접 만든다. 관절·래그돌·쌓기 같은 진짜 강체 물리가 필요해지면 직접 만들지 않고, 검증된 무료 라이브러리(예: Rapier, 결정론 모드)를 들여온다.
+**방침:** 충돌 판정(겹침·타일·공간 해시)은 결정론과 AI 가 읽기 쉬운 코드를 위해 직접 만든다. 관절·래그돌·쌓기 같은 진짜 강체 물리가 필요해지면 직접 만들지 않고, 검증된 무료 라이브러리(예: Rapier, 결정론 모드)를 들여온다. 2D 는 들였다: 기능 모듈 `rigid`(Rapier 2D 결정론 빌드, 물리 세계 스냅샷을 State 에 넣는다, 샘플 `soft-landing`).
 
 **한 것 (PR 하나씩):** 1) 결정론 점검: CI 의 `npm run thumbs` 가 모든 게임 봇 플레이를 Node·Chromium·Firefox 에서 돌려 해시가 같은지 확인 (JS 엔진 V8·SpiderMonkey. Safari 는 아직, 어긋나면 고정소수점 검토) 2) 원웨이 타일 (legend `platform`, 움직이는 발판과 같은 착지 경로) 3) 터널링 막기 (`moveAndCollide` 조각 이동, `overlap` 이동 경로 쓸기) + 원/사각 정확 판정 4) 레이캐스트 (`raycast`, shoot `lineOfSight`, tinpot) 5) 트리거 진입/이탈 (`overlap` 의 `enterEvent`·`exitEvent`, platformer 체크포인트) 6) Tiled 맵 가져오기 (`"tilemap": {"tiled": "<이름>"}` → `maps/<이름>.json`, `npm run assemble` 이 바꾼다) 7) platformer 5스테이지. 앞서 M1 에서 움직이는 발판·45° 경사와 결정론 수학(`cosSin`, 엔진마다 다른 `Math` 함수 금지)을 앞당겼다.
 
@@ -191,7 +191,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
   - **W6 콘텐츠 파이프라인:** 절차적 도시·도로 생성기, 가져오기 검증기, 월드 자동 QA 봇, 미션 부품(두 게임 이상이 쓰는 것만 기능 모듈로). 쇼케이스는 미니 오픈월드 (2~4km², 미션 10개, 봇 클리어). M7 멀티플레이는 여기에 소수 인원 P2P 협동으로 얹는다.
   - **플랫폼:** 브라우저 우선을 유지한다. 필요해지면 같은 코드의 네이티브 셸(설치형)을 더한다. 네이티브 코어 재작성은 측정이 요구할 때만 검토.
   - **에셋:** 지형·도시·배치·재질·이펙트는 코드 생성이 기본, 캐릭터·차량·사람 동작·음성은 작은 가져오기 키트(glTF 등). sim 이 읽는 생성 결과는 결정론 코드로 만든다. 오디오 가져오기 형식은 필요할 때 하나로 정한다.
-  - **측정 후 결정 (지금 정하지 않음):** (1) 원칙 3 "State 는 JSON" 의 해석 변경 (숫자 열 타입 배열, 물리 라이브러리 이진 상태): W1 측정으로는 바꿀 이유가 없어 그대로 둔다 (타입 배열 열은 틱·복사·저장이 빨라지지 않고 워커 전달만 빨라지는데, 그것은 그리기 숫자 묶음으로 풀린다). W2 에서 WASM 물리·멀티스레드 sim 을 잴 때 다시 정한다. (2) 배포처를 GitHub Pages 에서 다른 곳으로 옮기기 (Pages 1GB 상한, COOP/COEP 헤더 불가). "무료 도구만" 원칙은 결제 수단 등록이 필요 없는 무료 플랜까지다 (M6 참고). 나머지는 측정으로 필요가 보일 때 사람과 정한다.
+  - **측정 후 결정 (지금 정하지 않음):** (1) 원칙 3 "State 는 JSON" 의 해석 변경 (숫자 열 타입 배열, 물리 라이브러리 이진 상태): W1 측정으로는 바꿀 이유가 없어 그대로 둔다 (타입 배열 열은 틱·복사·저장이 빨라지지 않고 워커 전달만 빨라지는데, 그것은 그리기 숫자 묶음으로 풀린다). 2D 강체 물리(`modules/rigid`)는 해석을 바꾸지 않고 세계 스냅샷을 base64 글자로 State 에 둔다 (Soft Landing 에서 틱마다 약 12KB·1.2ms). W2 에서 3D WASM 물리·멀티스레드 sim 을 잴 때 다시 정한다. (2) 배포처를 GitHub Pages 에서 다른 곳으로 옮기기 (Pages 1GB 상한, COOP/COEP 헤더 불가). "무료 도구만" 원칙은 결제 수단 등록이 필요 없는 무료 플랜까지다 (M6 참고). 나머지는 측정으로 필요가 보일 때 사람과 정한다.
 
 ## 로드맵 갱신 규칙
 - 단계가 끝나면 이 문서에 완료 날짜와 쇼케이스 링크를 적는다.

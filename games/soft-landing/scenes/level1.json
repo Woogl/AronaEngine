@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "initial": [
+    {"prefab":"space","pos":{"x":0,"y":0}},
+    {"prefab":"ground","pos":{"x":800,"y":865}},
+    {"prefab":"pad","pos":{"x":810,"y":795}},
+    {"prefab":"flag","pos":{"x":875,"y":725}},
+    {"prefab":"wood_sq","pos":{"x":805,"y":725}},
+    {"prefab":"wood_sq","pos":{"x":805,"y":655}},
+    {"prefab":"alien_green","pos":{"x":803,"y":587}},
+    {"prefab":"wood_sq","pos":{"x":1085,"y":795}},
+    {"prefab":"bush","pos":{"x":175,"y":795}},
+    {"prefab":"bush","pos":{"x":385,"y":795}},
+    {"prefab":"bush","pos":{"x":1295,"y":795}},
+    {"prefab":"bush","pos":{"x":1435,"y":795}},
+    {"prefab":"cursor","pos":{"x":800,"y":450}}
+  ],
+  "vars": {"level":1,"par":2,"next":"level2","taps":0,"phase":0,"timer":0,"calm":0,"stars":0,"notice":""},
+  "backdrop": {
+    "sky": ["#8fd3ff","#d8f2ff"],
+    "layers": [{"sprite":"grass","y":830,"parallax":1,"gap":0,"fillBelow":"#7a5a3a"}]
+  }
+}

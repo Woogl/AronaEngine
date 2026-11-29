@@ -14,7 +14,7 @@ export const FRAME_ALLOW = "fullscreen; gamepad; autoplay; focus-without-user-ac
 export const enginePage = (id: string, dist = "dist") => (gameFolder(id)?.root === "community" ? `${dist}/${PLAY_DIR}/${id}.html` : `${dist}/${id}.html`);
 
 /** 커뮤니티 게임 본체의 스크립트: 틀 밖에서 바로 열면(사이트 출처) 게임을 돌리지 않고 틀로 보낸다. sandbox iframe 안(출처 "null")에서만 돈다.
- *  file:// 로 연 페이지도 출처가 "null" 이라 스모크·썸네일은 본체를 바로 연다. js 는 esbuild iife 번들 (맨 앞 "use strict" 지시어는 앞에 남긴다) */
+ *  file:// 로 연 페이지도 출처가 "null" 이라 스모크·썸네일은 본체를 바로 연다. js 는 esbuild esm 번들 (<script type="module"> 이라 최상위 await 가 if 안에서도 된다. 맨 앞 "use strict" 지시어가 있으면 앞에 남긴다) */
 export function guardedScript(id: string, js: string): string {
   const strict = js.startsWith('"use strict";') ? '"use strict";' : "";
   return `${strict}if(self.origin==="null"){${js.slice(strict.length)}}else location.replace(${JSON.stringify(`../${id}.html`)});`;

@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "initial": [
+    {"prefab":"space","pos":{"x":0,"y":0}},
+    {"prefab":"ground","pos":{"x":800,"y":865}},
+    {"prefab":"pad","pos":{"x":810,"y":795}},
+    {"prefab":"flag","pos":{"x":1000,"y":795}},
+    {"prefab":"wood_post","pos":{"x":735,"y":650}},
+    {"prefab":"wood_post","pos":{"x":885,"y":650}},
+    {"prefab":"wood_plank","pos":{"x":810,"y":505}},
+    {"prefab":"alien_pink","pos":{"x":810,"y":437}},
+    {"prefab":"cactus","pos":{"x":245,"y":795}},
+    {"prefab":"cactus","pos":{"x":455,"y":795}},
+    {"prefab":"cactus","pos":{"x":1295,"y":795}},
+    {"prefab":"cursor","pos":{"x":800,"y":450}}
+  ],
+  "vars": {"level":2,"par":1,"next":"level3","taps":0,"phase":0,"timer":0,"calm":0,"stars":0,"notice":""},
+  "backdrop": {
+    "sky": ["#ffd9a0","#fff1d6"],
+    "layers": [{"sprite":"sand","y":830,"parallax":1,"gap":0,"fillBelow":"#c9a36a"}]
+  }
+}

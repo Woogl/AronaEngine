@@ -36,7 +36,7 @@ for (const folder of games) {
   // 틀 안에서는 저장소를 못 써 기록 동의를 기억할 수 없으므로 플레이 기록을 수집하지 않는 빌드로 만든다
   const community = folder.root === "community";
   const records = community ? "" : recordsUrl;
-  const out = await build({ entryPoints: [`${dir}/main.ts`], bundle: true, minify: true, format: "iife", write: false, target: "es2022", charset: "utf8", define: { ...define, ARONA_RECORDS: JSON.stringify(records) } });
+  const out = await build({ entryPoints: [`${dir}/main.ts`], bundle: true, minify: true, format: "esm", write: false, target: "es2022", charset: "utf8", define: { ...define, ARONA_RECORDS: JSON.stringify(records) } });
   const js = out.outputFiles[0].text.replace(/<\/script/g, "<\\/script");
   const def = (await import(`../${dir}/index.ts`)).def as GameDef;
   const head = (body: string, extraStyle: string, frame = false) =>
@@ -44,7 +44,7 @@ for (const folder of games) {
 ${meta(def.title, def.description, `thumbs/${g}.png`, `${g}.html`)}
 <style>${extraStyle}html,body{margin:0;height:100%;background:#020617;display:flex;align-items:center;justify-content:center}</style></head>
 ${body}</html>`;
-  const gameBody = `<body><script>${community ? guardedScript(g, js) : js}</script>${community ? "" : gameComments(g)}</body>`;
+  const gameBody = `<body><script type="module">${community ? guardedScript(g, js) : js}</script>${community ? "" : gameComments(g)}</body>`;
   const html = head(gameBody, await embeddedFontFace(out.outputFiles[0].text));
   if (community) {
     mkdirSync(`dist/${PLAY_DIR}`, { recursive: true });

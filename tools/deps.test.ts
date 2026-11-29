@@ -32,6 +32,11 @@ test("규칙 위반을 잡는다 (층은 폴더로)", () => {
   assert.equal(violation("engine/sim/world.test.ts", "node:fs"), undefined);
   assert.match(violation("engine/sim/world.ts", "../../games/ember-crypt/index.ts") ?? "", /engine 밖/);
   assert.match(violation("engine/sim/world.ts", "esbuild") ?? "", /npm 패키지/);
+  // 모듈의 npm 패키지는 MODULE_PACKAGES 에 적힌 그 모듈·그 패키지만
+  assert.equal(violation("modules/rigid/index.ts", "@dimforge/rapier2d-deterministic-compat"), undefined);
+  assert.match(violation("modules/jump/index.ts", "@dimforge/rapier2d-deterministic-compat") ?? "", /npm 패키지/);
+  assert.match(violation("modules/rigid/index.ts", "esbuild") ?? "", /npm 패키지/);
+  assert.match(violation("games/a/systems.ts", "@dimforge/rapier2d-deterministic-compat") ?? "", /npm 패키지/);
   assert.match(violation("games/a/bots.ts", "../b/bots.ts") ?? "", /다른 게임/);
   // 로컬 전용 게임(games-local)도 같은 규칙: 자기 폴더·엔진 공개 API 만, 다른 뿌리의 게임과 서로 import 하지 않는다
   assert.equal(violation("games-local/a/systems.ts", "./components.gen.ts"), undefined);

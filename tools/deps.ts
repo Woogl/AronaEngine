@@ -3,7 +3,7 @@
 //   - sim 층은 sim 층만 import 하고 DOM 전역(window·document 등)을 쓰지 않는다 (시뮬레이션은 Canvas/DOM/소리와 분리, 나중에 3D·멀티플레이가 같은 코어를 쓴다)
 //   - engine 은 games·tools·npm 패키지를 모르고, node: 모듈은 test 층(계약·테스트)만 쓴다
 //   - 게임은 엔진 공개 API(GAME_API, main.ts 는 MAIN_API)만 쓰고 다른 게임·tools 를 모른다. 기능 모듈은 game.json 의 use 로만 켜고, import 는 조립 생성물 systems.gen.ts 만 한다
-//   - 기능 모듈(modules/<이름>/)은 엔진 공개 API(GAME_API)만 쓰고 다른 모듈·게임·tools 를 모른다. 엔진은 모듈을 모른다
+//   - 기능 모듈(modules/<이름>/)은 엔진 공개 API(GAME_API)만 쓰고 다른 모듈·게임·tools 를 모른다 (npm 패키지는 MODULE_PACKAGES 에 적힌 모듈·패키지 쌍만). 엔진은 모듈을 모른다
 //   - 엔진 우회 금지: sim 층과 게임·모듈 코드는 난수·시계·타이머·DOM 을 직접 쓰지 않는다 (ctx.rng, ctx.dt/state.tick, 시스템, 렌더러를 쓴다)
 //   - 커뮤니티 게임(community/<id>/, 다른 사람이 PR 로 올린 코드)은 게임 규칙에 더해: 동적 코드·전역 객체로 가는 길(eval·Function·this·constructor 등)과
 //     네트워크·페이지 이동 API 를 쓰지 않고, 테스트도 node:test·node:assert 만 쓴다. 글자 검사라 우회가 있으므로 실제 방어는 격리 iframe(tools/game-page.ts)·CSP(tools/csp.ts)·사람의 리뷰다
@@ -31,6 +31,8 @@ export const GAME_API = ["sim/types.ts", "sim/params.ts", "sim/systems.ts", "sim
 export const GAME_TEST_API = ["test/contract.ts", "test/scenario.ts"];
 /** 모듈 테스트(modules/<이름>/*.test.ts)가 추가로 쓸 수 있는 엔진 모듈 (시스템 단위 테스트: 한 틱씩 돌리고 정의를 검증한다) */
 export const MODULE_TEST_API = ["test/contract.ts", "sim/world.ts", "sim/validate.ts"];
+/** 기능 모듈이 import 해도 되는 npm 패키지 (모듈 이름 → 패키지). 직접 만들지 않기로 한 것만: 강체 물리는 검증된 결정론 라이브러리를 들인다 (ROADMAP 물리 방침) */
+export const MODULE_PACKAGES: Record<string, readonly string[]> = { rigid: ["@dimforge/rapier2d-deterministic-compat"] };
 /** sim 층 코드에 나오면 안 되는 브라우저 전역 */
 export const DOM_GLOBALS = /\b(window|document|localStorage|sessionStorage|navigator|requestAnimationFrame|AudioContext|HTMLElement|HTMLCanvasElement|CanvasRenderingContext2D|fetch|WebSocket)\b/;
 /** 엔진 기능을 건너뛰는 호출 (결정론·리플레이·멀티플레이를 깬다). sim 층과 games/ 전부에서 금지. 객체 키·타입 멤버 이름(`performance: 1`)은 괜찮다 */
@@ -88,7 +90,7 @@ export function violation(f: string, spec: string): string | undefined {
   const mod = /^modules\/([^/]+)\//.exec(f);
   if (mod) {
     if (isNode) return isTest ? undefined : "모듈 코드는 node: 모듈을 쓰지 않는다 (테스트 제외)";
-    if (isPkg) return "모듈 코드는 npm 패키지를 import 하지 않는다";
+    if (isPkg) return MODULE_PACKAGES[mod[1]]?.includes(spec) ? undefined : "모듈 코드는 npm 패키지를 import 하지 않는다 (예외는 MODULE_PACKAGES 에 모듈·패키지를 하나씩 적는다)";
     if (target.startsWith(`modules/${mod[1]}/`)) return undefined;
     if (target.startsWith("modules/")) return "모듈끼리 import 하지 않는다 (모듈 하나 = 하는 일 하나. 함께 쓰려면 게임이 둘 다 켠다)";
     if (!engine) return "모듈은 엔진(engine)만 쓴다 (게임·tools 를 모른다)";
