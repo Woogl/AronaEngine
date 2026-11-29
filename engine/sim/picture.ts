@@ -89,8 +89,9 @@ export function pictureCmds(out: DrawCmd[], sp: SpriteDef, x: number, y: number,
     const { x: sw, y: sh } = spriteSize(sp), [l, t, r, b] = sp.slice;
     const kx = Math.min(unit, l + r > 0 ? w / (l + r) : unit), ky = Math.min(unit, t + b > 0 ? h / (t + b) : unit);
     // 조각 경계는 정수 px 로: 이웃 조각 사이에 틈·겹침이 없다
-    const xs = [x, Math.round(x + l * kx), Math.round(x + w - r * kx), x + w], srcX = [0, l, sw - r, sw];
-    const ys = [y, Math.round(y + t * ky), Math.round(y + h - b * ky), y + h], srcY = [0, t, sh - b, sh];
+    // (테두리가 0 인 쪽은 상자 끝 그대로: 가운데 조각이 상자 끝까지 닿는다)
+    const xs = [x, l ? Math.round(x + l * kx) : x, r ? Math.round(x + w - r * kx) : x + w, x + w], srcX = [0, l, sw - r, sw];
+    const ys = [y, t ? Math.round(y + t * ky) : y, b ? Math.round(y + h - b * ky) : y + h, y + h], srcY = [0, t, sh - b, sh];
     for (let j = 0; j < 3; j++)
       for (let i = 0; i < 3; i++) {
         const bw = xs[i + 1] - xs[i], bh = ys[j + 1] - ys[j], pw = srcX[i + 1] - srcX[i], ph = srcY[j + 1] - srcY[j];

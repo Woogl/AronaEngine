@@ -152,3 +152,27 @@ test("9분할(slice): ui 의 sprite 가 버튼·패널을 collider 크기로 채
   assert.match(bad((e) => (e.sprites!.frame = { pixels: ["abba"], palette: { a: "#fff", b: "#888" }, slice: [1, 0, 1] })), /sprites\.frame\.slice: PNG 조각·픽셀아트에만/);
   assert.match(bad((e) => Object.assign(e.sprites!.vec, { slice: [1, 1, 1, 1] })), /sprites\.vec\.slice: PNG 조각·픽셀아트에만/);
 });
+
+test("9분할(slice) 그림은 엔티티 sprite 로만: 타일·HUD 아이콘·배경 층·뼈대 조각·섞인 애니메이션은 막고, look.angle 로 돌리지 않는다", () => {
+  const frame = { pixels: ["abba", "b..b", "b..b", "abba"], palette: { a: "#fff", b: "#888" }, slice: [1, 1, 1, 1] };
+  const bad = (edit: (d: GameDef) => void) => {
+    const d = base();
+    d.sprites = { frame, plain: { pixels: ["a"], palette: { a: "#fff" } } };
+    edit(d);
+    return validateDef(d, builtinSystems).join("\n");
+  };
+  assert.match(bad((d) => (d.hud = [{ icon: "frame", text: "a", x: 0, y: 20 }])), /hud: 없는 스프라이트 icon "frame" \(9분할 그림은 엔티티 sprite 로만\)/);
+  assert.match(bad((d) => (d.backdrop = { layers: [{ sprite: "frame", y: 0 }] })), /backdrop\.layers: .*9분할 그림은 엔티티 sprite 로만/);
+  assert.match(bad((d) => (d.animations = { mix: { frames: ["frame", "plain"], frameMs: 100 } })), /animations\.mix: 9분할 그림\(slice\)과 다른 그림을 한 애니메이션에 섞지 않는다/);
+  assert.match(bad((d) => (d.sprites!.rig = { size: { x: 8, y: 8 }, bones: [{ name: "root", x: 4, y: 4, sprite: "frame" }] })), /입체·9분할 그림도 안 된다/);
+  // 돌려도 조각은 돌지 않는다 (angle 이 실리지 않는다)
+  const d = base();
+  d.sprites = { frame };
+  d.prefabs.box = { sprite: "frame", collider: { w: 40, h: 20 }, components: { look: { angle: 30 } } };
+  d.scenes!.play.initial = [{ prefab: "box", pos: { x: 100, y: 100 } }];
+  d.startScene = "play";
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  const parts = buildFrame(d, createState(d, 1)).cmds.filter((c) => c.k === "sprite");
+  assert.equal(parts.length, 9);
+  assert.ok(parts.every((c) => c.k === "sprite" && c.angle === undefined));
+});

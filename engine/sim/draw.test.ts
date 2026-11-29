@@ -292,3 +292,10 @@ test("9분할(slice): 테두리는 카메라 배율만큼만 커지고, 상자�
   const thin = def({ sprites: { frame }, prefabs: { box: { sprite: "frame", collider: { w: 3, h: 20 }, facing: 1 } }, initial: [{ prefab: "box", pos: { x: 50, y: 40 } }], hud: [] });
   assert.equal(buildFrame(thin, createState(thin, 1)).cmds.filter((c) => c.k === "sprite").length, 6);
 });
+
+test("9분할(slice): 테두리가 0 인 쪽은 가운데 조각이 상자 너비를 다 채운다", () => {
+  const bar = { pixels: ["aaaa", "bbbb", "aaaa"], palette: { a: "#f00", b: "#0f0" }, slice: [0, 1, 0, 1] };
+  const d = def({ sprites: { bar }, prefabs: { box: { sprite: "bar", collider: { w: 41, h: 20 }, facing: 1 } }, initial: [{ prefab: "box", pos: { x: 50, y: 40 } }], hud: [] });
+  const parts = buildFrame(d, createState(d, 1)).cmds.flatMap((c) => (c.k === "sprite" ? [[c.x, c.w]] : []));
+  assert.deepEqual(parts, [[30, 41], [30, 41], [30, 41]]);
+});

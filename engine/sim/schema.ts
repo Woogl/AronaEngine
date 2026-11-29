@@ -120,7 +120,7 @@ export const widgetsSchema = {
       {
         x: num,
         y: num,
-        panel: { ...obj({ w: num, h: num, color: str }, ["w", "h"]), description: "색 상자 (color 를 주면 ui.panel.color 대신)" },
+        panel: { ...obj({ w: num, h: num, color: str }, ["w", "h"]), description: "패널 (color 를 주면 그 색 상자)" },
         button: widgetButton,
         menu: { ...arr(widgetButton), description: "버튼 세로 목록: 첫 버튼이 (x, y) 이고 처음 포커스" },
         dialogue: { enum: [true], description: "대화창(ui_dialogue) + 말하는 이 이름표(ui_speaker)" },

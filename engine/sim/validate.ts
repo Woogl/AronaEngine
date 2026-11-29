@@ -46,9 +46,13 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const componentNames = new Set([...Object.keys(BUILTIN_COMPONENTS), ...Object.keys(def.components ?? {})]);
   const isPicture = (n: string) => sprites.has(n) || anims.has(n);
   const isRig = (n: string) => Object.hasOwn(def.sprites ?? {}, n) && "bones" in (def.sprites ?? {})[n];
-  /** 엔티티 sprite 로만 쓰는 그림 (뼈대 그림·입체 그림): 타일·HUD 아이콘·배경 층으로는 그릴 수 없다 */
-  const entityOnly = (n: string) => isRig(n) || isSolidPicture(def, n);
-  const onlyEntity = (n: string) => (isSolidPicture(def, n) ? "입체" : "뼈대");
+  const isSliced = (n: string) => {
+    const sp = Object.hasOwn(def.sprites ?? {}, n) ? (def.sprites ?? {})[n] : undefined;
+    return !!sp && "slice" in sp && sp.slice !== undefined;
+  };
+  /** 엔티티 sprite 로만 쓰는 그림 (뼈대 그림·입체 그림·9분할 그림): 타일·HUD 아이콘·배경 층으로는 그릴 수 없다 */
+  const entityOnly = (n: string) => isRig(n) || isSolidPicture(def, n) || isSliced(n);
+  const onlyEntity = (n: string) => (isSolidPicture(def, n) ? "입체" : isSliced(n) ? "9분할" : "뼈대");
 
   // 입력
   for (const [name, a] of Object.entries(def.actions ?? {})) {
@@ -145,6 +149,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const f of an.frames ?? []) need(sprites.has(f) && !isRig(f), `animations.${name}: 없는 스프라이트 "${f}" (뼈대 그림은 뼈대 애니메이션 rig 로)`);
     const solid = (an.frames ?? []).filter((f) => sprites.has(f) && "solids" in (def.sprites ?? {})[f]).length;
     need(solid === 0 || solid === an.frames?.length, `animations.${name}: 3D 그림(solids)과 2D 그림을 한 애니메이션에 섞지 않는다`);
+    const sliced = (an.frames ?? []).filter(isSliced).length;
+    need(sliced === 0 || sliced === an.frames?.length, `animations.${name}: 9분할 그림(slice)과 다른 그림을 한 애니메이션에 섞지 않는다 (collider 를 채우는 그림과 원래 크기 그림이 번갈아 나온다)`);
   }
   for (const e of rigErrors(def)) need(false, e);
   for (const e of solidErrors(def, (n) => sceneDef(def, n))) need(false, e);

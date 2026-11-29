@@ -467,7 +467,7 @@ export interface ImageSpriteDef {
   frame: number[]; // [x, y, w, h] (game.gen.json 을 읽은 타입이 number[] 라 튜플로 좁히지 않는다. 검증기가 4개를 확인)
   /** true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·고해상도 일러스트). 없으면 픽셀을 선명하게 (도트) */
   smooth?: boolean;
-  /** 9분할 [왼, 위, 오른, 아래] px: 그 테두리는 그대로 두고 가운데만 늘린다. 이 그림을 쓴 엔티티는 collider 상자를 채운다 (패널·버튼) */
+  /** 9분할 [왼, 위, 오른, 아래] px: 그 테두리는 그대로 두고 가운데만 늘린다. 이 그림을 쓴 엔티티는 collider 상자를 채운다 (패널·버튼). 엔티티 sprite 로만 쓰고 look.angle 로 돌리지 않는다 */
   slice?: number[];
 }
 

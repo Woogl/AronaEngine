@@ -259,10 +259,12 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
 
 /** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 그림 상자의 가운데(그림이 없으면 pos)를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */
 function drawBody(out: DrawCmd[], def: GameDef, sp: SpriteDef | undefined, c: ReturnType<typeof core>, r: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number, scale: number, look: Look): boolean {
-  const plain = look.alpha === 1 && look.angle === 0 && !look.blend;
   if (sp) {
-    // 그림은 원래 크기 (월드 px). collider 의 가로 가운데, 발(아래) 맞춤. 9분할(slice) 그림은 collider 상자를 채운다
-    const { x: wd, y: hd } = "slice" in sp && sp.slice ? { x: c.w[r], y: c.h[r] } : spriteSize(sp);
+    // 그림은 원래 크기 (월드 px). collider 의 가로 가운데, 발(아래) 맞춤. 9분할(slice) 그림은 collider 상자를 채우고, 버튼 테두리·글자처럼 돌리지 않는다 (조각 사이가 벌어지지 않게)
+    const sliced = "slice" in sp && sp.slice !== undefined;
+    if (sliced && look.angle !== 0) look = { ...look, angle: 0 };
+    const plain = look.alpha === 1 && look.angle === 0 && !look.blend;
+    const { x: wd, y: hd } = sliced ? { x: c.w[r], y: c.h[r] } : spriteSize(sp);
     const dw = wd * zoom * scale, dh = hd * zoom * scale;
     const mid = c.y[r] + c.h[r] / 2 - hd / 2; // 그림 상자 가운데의 월드 y: 키워도 돌려도 이 점은 그대로
     const x = (c.x[r] - (wd / 2) * scale - cx) * zoom, y = Math.round((scale === 1 ? c.y[r] + c.h[r] / 2 - hd - cy : mid - (hd / 2) * scale - cy) * zoom);
