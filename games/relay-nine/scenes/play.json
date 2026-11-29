@@ -709,18 +709,7 @@
         "spark": "spark",
         "order": ["blaster","rifle","shotgun"],
         "guns": {
-          "blaster": {
-            "name": "블래스터",
-            "cooldown": 16,
-            "damage": 1,
-            "pellets": 1,
-            "spread": 0,
-            "push": 120,
-            "kick": 8,
-            "owned": "",
-            "ammo": "",
-            "event": "shot"
-          },
+          "blaster": {"name":"블래스터","cooldown":16,"damage":1,"pellets":1,"spread":0,"push":120,"kick":8,"event":"shot"},
           "rifle": {
             "name": "연사 소총",
             "cooldown": 6,
@@ -792,10 +781,27 @@
         "spin": 90,
         "sayTicks": 150,
         "kinds": {
-          "health": {"heal":35,"owned":"","take":"","ammo":{},"text":"수리 키트 +35"},
-          "rifle": {"heal":0,"owned":"hasRifle","take":"rifle","ammo":{"rifleAmmo":60},"text":"연사 소총! (무기 바꾸기: 휠·X)"},
-          "shotgun": {"heal":0,"owned":"hasShotgun","take":"shotgun","ammo":{"shotgunAmmo":16},"text":"산탄총!"},
-          "ammo": {"heal":0,"owned":"","take":"","ammo":{"rifleAmmo":40,"shotgunAmmo":10},"text":"탄약 보급"}
+          "health": {"heal":35,"take":"","ammo":[],"text":"수리 키트"},
+          "rifle": {
+            "heal": 0,
+            "owned": "hasRifle",
+            "take": "rifle",
+            "ammo": [{"var":"rifleAmmo","add":60}],
+            "text": "연사 소총! (무기 바꾸기: 휠·X)"
+          },
+          "shotgun": {
+            "heal": 0,
+            "owned": "hasShotgun",
+            "take": "shotgun",
+            "ammo": [{"var":"shotgunAmmo","add":16}],
+            "text": "산탄총!"
+          },
+          "ammo": {
+            "heal": 0,
+            "take": "",
+            "ammo": [{"var":"rifleAmmo","add":40},{"var":"shotgunAmmo","add":10}],
+            "text": "탄약 보급"
+          }
         }
       }
     },

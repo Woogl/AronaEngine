@@ -1,7 +1,7 @@
 // Relay Nine 전용 시스템 (게임 규칙): 1인칭 시점·걷기, 눈 높이 카메라, 히트스캔 무기, 로봇의 길 찾기·공격, 적 탄, 줍기, 방·웨이브·문 진행, 손에 든 총 그림, 타이틀 카메라.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { angleOf, cosSin } from "../../engine/sim/math.ts";
-import { arr, dict, emits, num, obj, ref, str, system, tags } from "../../engine/sim/params.ts";
+import { arr, dict, emits, num, obj, opt, ref, str, system, tags } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { V, vars } from "./components.gen.ts";
 
@@ -107,7 +107,7 @@ const eyeFollow = system({ tag: tags(), who: ref("component"), height: num() }, 
   }
 });
 
-const weapon = obj({ name: str(), cooldown: num(), damage: num(), pellets: num(), spread: num(), push: num(), kick: num(), owned: str(), ammo: str(), event: str() });
+const weapon = obj({ name: str(), cooldown: num(), damage: num(), pellets: num(), spread: num(), push: num(), kick: num(), owned: opt(ref("var")), ammo: opt(ref("numberVar")), event: str() });
 
 const weapons = system(
   {
@@ -343,11 +343,11 @@ const orbs = system(
   },
 );
 
-const gift = obj({ heal: num(), owned: str(), take: str(), ammo: dict(num()), text: str() });
+const gift = obj({ heal: num(), owned: opt(ref("var")), take: str(), ammo: arr(obj({ var: ref("numberVar"), add: num() })), text: str() });
 
 const pickups = system(
   { tag: tags(), who: ref("component"), reach: num(), event: emits(), spin: num(), kinds: dict(gift), sayTicks: num() },
-  "who(플레이어)가 reach 안에 오면 tag 엔티티(줍는 것)를 줍는다. pickup.kind 로 kinds 에서 찾아: hp 를 heal 만큼 채우고 (heal 이 있는데 피가 가득이면 안 줍는다), owned(불 변수)를 참으로, take 무기를 바로 들고, ammo 의 변수마다 그만큼 더한다. 주우면 event 와 안내 글 text (sayTicks 동안). 줍는 것은 초당 spin 도로 돈다",
+  "who(플레이어)가 reach 안에 오면 tag 엔티티(줍는 것)를 줍는다. pickup.kind 로 kinds 에서 찾아: hp 를 heal 만큼 채우고 (heal 이 있는데 피가 가득이면 안 줍는다), owned(불 변수)를 참으로, take 무기(weapons.guns 의 이름, 빈 글이면 그대로)를 바로 들고, ammo 의 var 마다 add 만큼 더한다. 주우면 event 와 안내 글 text (sayTicks 동안). 줍는 것은 초당 spin 도로 돈다",
   (ctx, p) => {
     const v = vars(ctx.game);
     const who = ctx.rows(p.who)[0];
@@ -364,7 +364,7 @@ const pickups = system(
         v[V.hp] = Math.min(v[V.maxHp], v[V.hp] + g.heal);
         if (g.owned) ctx.game.vars[g.owned] = true;
         if (g.take) v[V.weapon] = g.take;
-        for (const [name, n] of Object.entries(g.ammo)) ctx.game.vars[name] = Number(ctx.game.vars[name]) + n;
+        for (const a of g.ammo) ctx.game.vars[a.var] = Number(ctx.game.vars[a.var]) + a.add;
         say(ctx, g.text, p.sayTicks);
         ctx.destroy(t.ids[r]);
         ctx.emit(p.event, t.ids[r]);
