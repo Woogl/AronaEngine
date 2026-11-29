@@ -4,6 +4,7 @@
   "id": "tengu-pass",
   "title": "Tengu Pass",
   "description": "닌자 소년이 마을을 떠나 숲과 사당을 지나 방울을 훔친 텐구와 싸우는 탑다운 액션 어드벤처.",
+  "tags": ["액션","어드벤처","탑다운","픽셀 그래픽","동양풍","귀여운"],
   "tickRate": 60,
   "world": {"width":960,"height":540,"background":"#121618"},
   "view": {"width":960,"height":540},

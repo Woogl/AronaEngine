@@ -4,6 +4,7 @@
   "id": "barrage",
   "title": "Barrage",
   "description": "보스가 쏟아내는 탄막을 피하며 맞받아 쏘는 탄막 슈팅.",
+  "tags": ["슈팅","탄막","보스전","네온","로컬 협동","온라인 협동"],
   "tickRate": 60,
   "world": {"width":480,"height":640,"background":"#04020c"},
   "pointer": true,

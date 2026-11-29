@@ -21,3 +21,10 @@ test("정의·파일에서 기능을 뽑는다", async () => {
   // 카메라가 없는 화면 고정 게임의 배경 레이어는 패럴랙스가 아니다
   assert.ok(!engineFeatures(await load("breakout"), gameFiles("breakout")).includes("패럴랙스 배경"));
 });
+
+test("샘플 게임마다 목록 카드에 보일 플레이어용 태그를 단다", async () => {
+  for (const id of readdirSync("games").filter((g) => existsSync(`games/${g}/main.ts`))) {
+    const tags = (await load(id)).tags;
+    assert.ok(tags && tags.length > 0, `[${id}] game.json tags 가 없다 (docs/rules/game.md: 공용 어휘에서 3~6개)`);
+  }
+});

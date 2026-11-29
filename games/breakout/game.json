@@ -4,6 +4,7 @@
   "id": "breakout",
   "title": "Coral Break",
   "description": "산호초 다섯 스테이지의 벽돌을 아이템과 콤보로 부수는 벽돌깨기.",
+  "tags": ["아케이드","벽돌깨기","캐주얼","짧은"],
   "tickRate": 60,
   "world": {"width":480,"height":640,"background":"#021a24"},
   "actions": {

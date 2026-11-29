@@ -4,6 +4,7 @@
   "id": "gloomspire",
   "title": "Gloomspire",
   "description": "저주받은 첨탑을 탐험하며 잃어버린 힘을 되찾고 악마를 쓰러뜨리는 고딕 메트로배니아.",
+  "tags": ["메트로배니아","액션","횡스크롤","픽셀 그래픽","다크 판타지"],
   "tickRate": 60,
   "world": {"width":480,"height":288,"background":"#07080a"},
   "view": {"width":480,"height":270},
@@ -63,7 +64,7 @@
       "dead": 0
     },
     "slash": {"owner":0,"dmg":1},
-    "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0},
+    "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0,"stun":0,"stunMax":0,"kdir":0},
     "harm": {},
     "shot": {},
     "walker": {},
@@ -77,6 +78,7 @@
     "ogre": {},
     "demon": {},
     "item": {"kind":0},
+    "veil": {},
     "door": {"to":"","entry":0,"id":0,"side":1},
     "trail": {},
     "crow": {"scared":0}
@@ -88,7 +90,7 @@
       "with": {"spawnGap":56,"names":{"gate":"성문 앞 · 잿빛 마을","hall":"대회랑","crypt":"지하 납골당","lair":"첨탑 꼭대기"}}
     },
     {"use":"inputMove","with":{"tag":"hero","speed":135,"axes":"x","accel":1400,"decel":1900,"airControl":0.85}},
-    {"use":"jump","with":{"tag":"hero","jump":420,"jumpCut":0.45,"airJumps":"hero.wing","jumpEvent":"jump"}},
+    {"use":"jump","with":{"tag":"hero","jump":445,"jumpCut":0.45,"airJumps":"hero.wing","jumpEvent":"jump"}},
     {
       "use": "heroAct",
       "with": {
@@ -167,6 +169,7 @@
         "fireEvent": "breath"
       }
     },
+    {"use":"foeKnock","with":{"knockSpeed":260,"bossKnockSpeed":70}},
     {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land"}},
     {"use":"moveAndCollide","with":{"tag":"walker"}},
     {"use":"move","with":{"tag":["flyer","shot","crow"]}},
@@ -223,6 +226,7 @@
     {"use":"overlap","with":{"a":"hero","b":"harm","event":"ouch"}},
     {"use":"overlap","with":{"a":"hero","b":"item","enterEvent":"pickup"}},
     {"use":"overlap","with":{"a":"hero","b":"door","enterEvent":"travel"}},
+    {"use":"overlap","with":{"a":"hero","b":"veil","event":"veil"}},
     {"use":"touchHazard","with":{"tag":"hero","event":"burn"}},
     {"use":"hurt","with":{"on":"ouch","invulnTicks":70,"knockback":200,"event":"hurt"}},
     {
@@ -238,7 +242,10 @@
         "relic": "relic",
         "ending": "ending",
         "killEvent": "kill",
-        "bossEvent": "bossdown"
+        "bossEvent": "bossdown",
+        "veilHint": "그림자 장막 · 내달려야 지난다",
+        "stunTicks": 18,
+        "bossStunTicks": 6
       }
     },
     {"use":"crows","with":{"scareDistance":70,"flySpeed":120}},
@@ -257,7 +264,19 @@
         "repeat": "pingpong"
       }
     },
-    {"use":"tween","with":{"tag":"trail","field":"look.alpha","from":0.5,"to":0,"seconds":0.2}}
+    {"use":"tween","with":{"tag":"trail","field":"look.alpha","from":0.5,"to":0,"seconds":0.2}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "veil",
+        "field": "look.alpha",
+        "from": 0.55,
+        "to": 0.95,
+        "seconds": 1.1,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    }
   ],
   "particles": {
     "embers": {

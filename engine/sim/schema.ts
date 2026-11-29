@@ -1,6 +1,7 @@
 // game.json 의 JSON Schema. 에디터 자동완성/검증용 (`npm run schema` 로 schema/game.schema.json 생성).
 // types.ts 의 GameDef 를 바꾸면 여기도 같이 바꾼다. schema.test.ts 가 샘플 게임으로 어긋남을 잡는다.
 import { SCHEMA_VERSION } from "./migrate.ts";
+import { GAME_TAGS, MAX_GAME_TAGS, MIN_GAME_TAGS } from "./game-tags.ts";
 import { systemDoc } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { EASES } from "./tween.ts";
@@ -170,6 +171,7 @@ export function gameSchema(registry: SystemRegistry): S {
         id: { ...str, description: "게임 id (= games/<id> 폴더 이름)" },
         title: str,
         description: { ...str, description: "게임 목록에 보이는 한두 문장 소개" },
+        tags: { type: "array", items: { enum: [...GAME_TAGS] }, minItems: MIN_GAME_TAGS, maxItems: MAX_GAME_TAGS, uniqueItems: true, description: `게임 목록 카드의 플레이어용 태그 ${MIN_GAME_TAGS}~${MAX_GAME_TAGS}개 (스팀 태그처럼 장르·시점·그림체·분위기·길이·인원). 공용 어휘(engine/sim/game-tags.ts)에서만 고르고, 엔진 기능 이름은 쓰지 않는다` },
         thumbnail: {
           ...obj({
             image: { enum: ["thumbnail.png"], description: "games/<id>/thumbnail.png 를 직접 쓴다 (캡처 필드와 함께 못 씀)" },
