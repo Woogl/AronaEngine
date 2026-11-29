@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "platformer",
   "title": "Arona Run",
-  "description": "슬라임을 밟고 코인을 모으며 세 월드를 달려 슬라임 왕을 쓰러뜨리는 플랫포머.",
+  "description": "슬라임을 밟고 코인을 모으며 세 월드를 달려 그림자 소녀를 쓰러뜨리는 플랫포머.",
   "tickRate": 60,
   "world": {"width":1920,"height":320,"background":"#a9e4ff"},
   "view": {"width":480,"height":320},
@@ -39,7 +39,7 @@
     "langs": ["ko","en"],
     "var": "lang",
     "strings": {
-      "tagline": ["슬라임을 밟고 달려 슬라임 왕을 쓰러뜨려라!","Stomp the slimes, run, and take down King Slime!"],
+      "tagline": ["슬라임을 밟고 달려 그림자 소녀를 쓰러뜨려라!","Stomp the slimes, run, and take down the Shadow Girl!"],
       "paused": ["일시정지","PAUSED"],
       "resume": ["계속","Resume"],
       "quit": ["타이틀로","Title"],
@@ -55,7 +55,7 @@
       "world2": ["고원","Highland"],
       "world3": ["사막","Desert"],
       "retry": ["다시 도전","Retry"],
-      "kingName": ["슬라임 왕","King Slime"],
+      "kingName": ["그림자 소녀","Shadow Girl"],
       "allClear": ["모든 스테이지 클리어!","All stages cleared!"]
     }
   },
