@@ -1,5 +1,5 @@
 {
-  "version": "1.13.0",
+  "version": "1.14.0",
   "surface": [
     "__engine audioStream",
     "__engine clearSave",
@@ -57,6 +57,7 @@
     "component label",
     "component label.align",
     "component label.color",
+    "component label.shadow",
     "component label.size",
     "component label.text",
     "component label.wrap",
@@ -184,6 +185,7 @@
     "game.json hud[].color",
     "game.json hud[].icon",
     "game.json hud[].repeat",
+    "game.json hud[].shadow",
     "game.json hud[].size",
     "game.json hud[].text",
     "game.json hud[].x",
@@ -323,6 +325,7 @@
     "game.json scenes.*.hud[].color",
     "game.json scenes.*.hud[].icon",
     "game.json scenes.*.hud[].repeat",
+    "game.json scenes.*.hud[].shadow",
     "game.json scenes.*.hud[].size",
     "game.json scenes.*.hud[].text",
     "game.json scenes.*.hud[].x",

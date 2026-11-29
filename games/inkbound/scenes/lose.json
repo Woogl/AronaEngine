@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "backdrop": {"sky":["#f1e6c8","#e9d9b2","#dcc699"]},
+  "result": "lost",
+  "widgets": [{"button":{"text":"처음으로","goto":"title","focused":true},"x":480,"y":470}],
+  "hud": [
+    {"text":"잉크가 말랐다","x":480,"y":86,"align":"center","size":40,"color":"#7a1010","shadow":false},
+    {
+      "text": "{floor}층에서 쓰러졌습니다 · 가장 멀리 {bestFloor}층",
+      "x": 480,
+      "y": 128,
+      "align": "center",
+      "size": 18,
+      "color": "#5a4a3a",
+      "shadow": false
+    }
+  ],
+  "initial": [{"prefab":"pic_lose","pos":{"x":480,"y":400}}]
+}
