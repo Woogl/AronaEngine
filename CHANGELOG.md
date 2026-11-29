@@ -7,10 +7,7 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
-## 1.15.0
-shoot 모듈의 아래 조준.
-- `shoot` 의 `downAction`·`diagonalDown`·`downSkipIf`: `upAction`·`diagonalUp`·`upSkipIf` 와 같은 방식으로 아래 (둘 다 누르면 위가 먼저). 예: 공중에서만 아래로 쏘기는 `downSkipIf` 에 땅에서 숙인 필드.
-- Iron Rumble: 공중 4방향 조준 자세와 아래로 쏘기, 탑승 전차.
+PR 은 이 파일과 버전을 고치지 않고 `changes/<이름>.md` 조각을 더한다. main 에 머지되면 `npm run release` 가 조각을 모아 여기 항목을 넣는다 ([merge.md](docs/rules/merge.md)).
 
 ## 1.14.0
 마우스 휠 입력과 그림자 없는 글. 덱빌딩 샘플 잉크바운드. 옛 게임은 그대로 돈다.

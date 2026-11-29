@@ -9,6 +9,7 @@
 - **JSON 정규 포맷:** 키 순서는 쓴 그대로(정수 모양 키만 맨 앞), 한 줄(공백 없는 JSON)이 120자 안이면 한 줄 아니면 원소마다 한 줄, 스프라이트 `pixels`·타일맵 `rows` 는 항상 한 행씩. 손으로 맞추지 말고 `npm run format`. CI 가 `format:check` 로 막는다.
 
 ## PR 과 머지
+- **버전·변경 로그는 조각으로:** PR 은 package.json 버전·`CHANGELOG.md` 를 고치지 않는다 (동시 PR 끼리 충돌한다). 사람이 알아야 할 변경이면 `changes/<짧은이름>.md` 하나를 더한다: 첫 줄 `major`·`minor`·`patch`, 다음 줄부터 변경 로그 글 (`- ` 항목). 공개 이름이 생기면 minor, 사라지면 major 조각이 있어야 `npm run api` 가 통과한다. main 에 머지되면 `release.yml` 이 `npm run release` 로 가장 큰 단계만큼 버전을 올리고 CHANGELOG.md 에 넣은 뒤 조각을 지운다. `changes/` 에는 조각만 두고, 남의 조각은 충돌을 풀 때도 고치거나 지우지 않는다 (`npm run api` 가 막는다).
 - PR 은 작게, 한 단계에 하나. CI(`check` 잡)가 통과해야 머지할 수 있다 (main 보호). 브랜치가 main 최신일 필요는 없다: 충돌이 없으면 그대로 머지되고, 머지 뒤 main CI 가 합친 결과를 다시 검사한다.
 - main 을 받아오는 건 **충돌이 날 때만**: `git fetch origin && git merge origin/main` → 충돌 해결 → `npm run check` → push. 충돌 없이 main 이 앞서갔다는 이유만으로 다시 올리지 않는다.
 - 같은 엔진 핵심 파일(`types.ts`·`schema.ts`·`engine/sim/systems.ts` 등)을 고치는 작업은 작업을 나눠 주는 쪽(코디네이터)이 차례로 돌린다 (한쪽이 머지된 뒤 다음을 시작).
@@ -20,5 +21,7 @@
 
 ## 배포
 main 에 머지되면 CI(`.github/workflows/ci.yml`)가 검사를 통과한 바로 그 빌드(게임·썸네일)를 `deploy` 작업으로 GitHub Pages 에 배포한다 (`/` = 게임 목록, `/<game>.html`).
+
+**댓글** (`tools/comments.ts`, giscus): 게임 목록 맨 아래와 게임 페이지의 "댓글" 버튼 패널. 댓글은 이 저장소 Discussions 의 Announcements 분류에 페이지마다 토론 하나(게임 id, 목록은 `gallery`)로 저장된다. 서버 없음. 저장소 이름·분류를 바꾸면 https://giscus.app 에서 번호를 다시 받아 `GISCUS` 를 고친다.
 
 **사람 플레이 기록 수집** (`tools/records-worker.ts`, Cloudflare Workers 무료 플랜 + D1): 게임 페이지가 동의한 사람의 판(입력 리플레이·시작 저장값·빌드 커밋)만 보낸다 (`engine/browser/records.ts`). 저장소 변수 `ARONA_RECORDS_URL`(Worker 주소)이 있어야 수집하는 빌드가 되고, 없으면 묻지도 보내지도 않는다. 서버 배포는 사람의 Cloudflare 토큰(`CLOUDFLARE_API_TOKEN`)이 필요하다 (명령은 `tools/records-worker.ts` 첫머리). 기록 읽기: `ARONA_RECORDS_URL=… ARONA_RECORDS_TOKEN=… npm run records:get -- <game>` → 그 빌드 커밋에서 `npm run sim -- <game> --replay tmp/records/<game>-<build>.json`.
