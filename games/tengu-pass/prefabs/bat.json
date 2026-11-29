@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "foe",
+  "components": {"flyer":{},"bat":{},"foe":{"hp":1,"speed":52,"sight":120,"drop":30}},
+  "sprite": "bat_d",
+  "z": 8
+}

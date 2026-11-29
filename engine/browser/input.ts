@@ -26,9 +26,9 @@ const MOUSE_BUTTON = ["left", "middle", "right"] as const;
  *  방향 액션도 이 데드존부터 눌리니 (움직임과 어긋나지 않게) 쏠림이 이보다 큰 패드는 혼자 걷는다 */
 const STICK_DEAD = 0.25;
 
-/** 기울기 (길이 0~1 이상) → 스틱 토큰 "~x,y" (-100~100 정수), 데드존 안이면 undefined. 터치 조이스틱·게임패드가 같은 규칙을 쓴다 */
 const WHEEL_NOTCH_PX = 80; // 휠 한 칸으로 치는 거리 (보통 마우스는 한 칸에 100px)
 const WHEEL_LINE_PX = 40; // 줄 단위(deltaMode 1)로 오는 휠의 한 줄
+const WHEEL_PAGE_PX = 400; // 쪽 단위(deltaMode 2)로 오는 휠의 한 쪽
 const WHEEL_QUEUE_MAX = 4; // 밀린 칸은 이만큼만 (트랙패드를 세게 밀어도 목록이 한참 굴러가지 않게)
 
 /** 휠: 굴린 거리를 칸으로 바꿔 줄을 세우고, 한 칸씩 틱을 하나 비워 가며 내준다.
@@ -61,6 +61,7 @@ export function wheelSteps() {
   };
 }
 
+/** 기울기 (길이 0~1 이상) → 스틱 토큰 "~x,y" (-100~100 정수), 데드존 안이면 undefined. 터치 조이스틱·게임패드가 같은 규칙을 쓴다 */
 export function stickToken(x: number, y: number, dead = STICK_DEAD): string | undefined {
   const len = Math.hypot(x, y);
   if (len <= dead) return undefined;
@@ -148,7 +149,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       if (!acts) return;
       e.preventDefault();
       onUserGesture();
-      wheel.scroll(acts, e.deltaMode === 1 ? e.deltaY * WHEEL_LINE_PX : e.deltaY);
+      wheel.scroll(acts, e.deltaY * (e.deltaMode === 1 ? WHEEL_LINE_PX : e.deltaMode === 2 ? WHEEL_PAGE_PX : 1));
     },
     { passive: false },
   );
