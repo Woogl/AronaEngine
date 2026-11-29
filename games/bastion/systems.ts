@@ -1,6 +1,6 @@
 // 바스티온 라인 전용 시스템 (게임 규칙). 빌트인·기능 모듈은 game.json systems 의 use 로만 켠다 (조립이 systems.gen.ts 에서 합친다).
 import { core, numCol } from "../../engine/sim/ecs.ts";
-import { angleOf } from "../../engine/sim/math.ts";
+import { angleOf, cosSin } from "../../engine/sim/math.ts";
 import { arr, emits, num, obj, opt, ref, system, tags } from "../../engine/sim/params.ts";
 import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import { tileAt } from "../../engine/sim/tilemap.ts";
@@ -139,10 +139,11 @@ const waves = system(
     restTicks: num(),
     bonus: num(),
     stars: arr(num()),
+    banner: ref("prefab"),
     waveEvent: emits(),
     clearEvent: emits(),
   },
-  "웨이브: vars.rest 틱을 쉬고 다음 웨이브를 시작한다 (waveEvent). 웨이브는 무리 목록이고 무리마다 delayTicks 뒤부터 everyTicks 틱 간격으로 prefab 을 count 마리, spawn 타일에 만든다. " +
+  "웨이브: vars.rest 틱을 쉬고 다음 웨이브를 시작한다 (waveEvent, 화면 가운데에 label 이 \"웨이브 N\" 인 banner). 웨이브는 무리 목록이고 무리마다 delayTicks 뒤부터 everyTicks 틱 간격으로 prefab 을 count 마리, spawn 타일에 만든다. " +
     "다 나오고 enemy 가 하나도 없으면 막아 낸 것: 마지막 웨이브면 승리 (vars.stars = 1 + 남은 lives 가 넘은 stars 기준 수), 아니면 money + bonus 하고 restTicks 를 쉰다 (clearEvent)",
   (ctx, p) => {
     const v = vars(ctx.game);
@@ -153,6 +154,7 @@ const waves = system(
       v[V.wave] += 1;
       v[V.waveT] = 0;
       ctx.emit(p.waveEvent);
+      ctx.setField(ctx.spawn(p.banner, { pos: { x: ctx.def.world.width / 2, y: ctx.def.world.height / 2 } }), "label.text", `웨이브 ${v[V.wave]}`);
     }
     const groups = p.waves[v[V.wave] - 1];
     if (!groups) return;
@@ -240,8 +242,9 @@ const fly = system(
 );
 
 const fire = system(
-  { tag: ref("component"), shot: ref("prefab"), target: ref("component"), fireEvent: emits() },
-  "tag 타워(tower)가 tower.range 안의 target 중 가장 멀리 걸어온(walk.dist) 것을 겨눈다 (look.angle). tower.everyTicks 틱마다 그 적을 쫓는 shot 을 만든다 (fireEvent)",
+  { tag: ref("component"), shot: ref("prefab"), target: ref("component"), fireEvent: emits(), flash: ref("prefab"), flashAt: num() },
+  "tag 타워(tower)가 tower.range 안의 target 중 가장 멀리 걸어온(walk.dist) 것을 겨눈다 (look.angle). tower.everyTicks 틱마다 그 적을 쫓는 shot 을 만들고 (fireEvent), " +
+    "겨눈 쪽으로 flashAt px 앞에 flash(총구 불꽃, 같은 look.angle)를 만든다",
   (ctx, p) => {
     for (const t of ctx.tables(p.tag, C.tower)) {
       const c = core(t);
@@ -256,9 +259,12 @@ const fire = system(
           if (dx * dx + dy * dy <= range[r] * range[r] && d > bestDist) (best = et.ids[row]), (bestDist = d), (bx = dx), (by = dy);
         }
         if (!best) continue;
-        if (angle) angle[r] = angleOf(bx, by);
+        const aim = angleOf(bx, by);
+        if (angle) angle[r] = aim;
         if (cool[r] > 0) continue;
         cool[r] = every[r];
+        const [cos, sin] = cosSin(aim);
+        ctx.setField(ctx.spawn(p.flash, { pos: { x: c.x[r] + cos * p.flashAt, y: c.y[r] + sin * p.flashAt } }), F.look.angle, aim);
         ctx.setField(ctx.spawn(p.shot, { pos: { x: c.x[r], y: c.y[r] } }), F.shot.target, best);
         ctx.emit(p.fireEvent, t.ids[r]);
       }
@@ -277,9 +283,11 @@ const homing = system(
     boomFx: ref("prefab"),
     wreck: ref("component"),
     wreckFx: ref("prefab"),
+    bountyFx: ref("prefab"),
+    hitBlinkTicks: num(),
   },
   "tag 탄(shot)이 shot.target 을 shot.speed 로 쫓아가 닿으면 사라지며 피해를 준다: enemy.hp -= max(1, shot.dmg - enemy.armor) (hitEvent). shot.splash > 0 이면 그 거리 안의 enemy 모두 (boomEvent, 맞은 자리에 boomFx). " +
-    "hp 가 0 이하가 되면 killEvent(a=적)를 내고 그 자리에 killFx(wreck 컴포넌트가 있으면 wreckFx 도)를 남기고 지우며 money + enemy.bounty. 대상이 먼저 사라진 탄은 가장 가까운 enemy 로 대상을 바꾸고, 없으면 지운다",
+    "맞고 살아남은 적은 hitBlinkTicks 동안 깜빡인다. hp 가 0 이하가 되면 killEvent(a=적)를 내고 그 자리에 killFx(wreck 컴포넌트가 있으면 wreckFx 도)와 label 이 \"+bounty\" 인 bountyFx 를 남기고 지우며 money + enemy.bounty. 대상이 먼저 사라진 탄은 가장 가까운 enemy 로 대상을 바꾸고, 없으면 지운다",
   (ctx, p) => {
     const v = vars(ctx.game);
     const dead = new Set<number>(); // 이번 실행에서 잡은 적 (지운 행은 시스템이 끝날 때까지 테이블에 남는다)
@@ -291,10 +299,13 @@ const homing = system(
       hp[l.row] -= Math.max(1, dmg - (armor?.[l.row] ?? 0));
       if (hp[l.row] > 0) {
         ctx.emit(p.hitEvent, id);
+        ctx.setField(id, F.blink.ticks, p.hitBlinkTicks);
         return;
       }
       dead.add(id);
-      v[V.money] += bounty?.[l.row] ?? 0;
+      const gain = bounty?.[l.row] ?? 0;
+      v[V.money] += gain;
+      ctx.setField(ctx.spawn(p.bountyFx, { at: id }), "label.text", `+${gain}`);
       ctx.emit(p.killEvent, id);
       if (ctx.get(id)?.components[p.wreck]) ctx.spawn(p.wreckFx, { at: id });
       ctx.spawn(p.killFx, { at: id });
