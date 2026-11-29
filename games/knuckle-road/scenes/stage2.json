@@ -1,30 +1,37 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "world": {"width":2600,"height":540,"background":"#cdeefe"},
-  "backdrop": {"sky":["#cdeefe"],"layers":[{"sprite":"bg_village","y":0,"parallax":1}]},
+  "backdrop": {
+    "sky": ["#cdeefe"],
+    "layers": [
+      {"sprite":"bg_village","y":0,"parallax":1},
+      {"sprite":"prop_cloud2","x":60,"y":26,"parallax":0.25,"gap":500,"drift":7,"scale":0.7},
+      {"sprite":"prop_cloud4","x":300,"y":90,"parallax":0.4,"gap":600,"drift":11,"scale":0.55}
+    ]
+  },
   "vars": {"zone":0,"wave":0,"locked":false,"go":"","banner":"STAGE 2 · 마을","bossHp":0},
   "initial": [
     {"prefab":"camrig","pos":{"x":480,"y":270}},
     {"prefab":"hero","pos":{"x":180,"y":450},"facing":1},
-    {"prefab":"fence","pos":{"x":80,"y":356}},
-    {"prefab":"bush1","pos":{"x":308,"y":356}},
-    {"prefab":"house_alt1","pos":{"x":557,"y":356}},
-    {"prefab":"fence","pos":{"x":737,"y":356}},
-    {"prefab":"bush1","pos":{"x":938,"y":356}},
-    {"prefab":"house_alt1","pos":{"x":1160,"y":356}},
-    {"prefab":"fence","pos":{"x":1403,"y":356}},
-    {"prefab":"bush1","pos":{"x":1577,"y":356}},
-    {"prefab":"house_alt1","pos":{"x":1772,"y":356}},
-    {"prefab":"fence","pos":{"x":1988,"y":356}},
-    {"prefab":"bush1","pos":{"x":2225,"y":356}},
-    {"prefab":"house_alt1","pos":{"x":2483,"y":356}},
-    {"prefab":"bush_alt2","pos":{"x":120,"y":566}},
-    {"prefab":"bush3","pos":{"x":465,"y":566}},
-    {"prefab":"bush2","pos":{"x":831,"y":566}},
-    {"prefab":"fence","pos":{"x":1218,"y":566}},
-    {"prefab":"bush_alt2","pos":{"x":1626,"y":566}},
-    {"prefab":"bush3","pos":{"x":2055,"y":566}},
-    {"prefab":"bush2","pos":{"x":2415,"y":566}}
+    {"prefab":"house1","pos":{"x":80,"y":356}},
+    {"prefab":"fence","pos":{"x":271,"y":356}},
+    {"prefab":"house_small1","pos":{"x":499,"y":357}},
+    {"prefab":"tree","pos":{"x":674,"y":356}},
+    {"prefab":"house_alt2","pos":{"x":886,"y":356}},
+    {"prefab":"house_small_alt2","pos":{"x":1135,"y":347}},
+    {"prefab":"bush1","pos":{"x":1331,"y":356}},
+    {"prefab":"house2","pos":{"x":1564,"y":356}},
+    {"prefab":"house_small2","pos":{"x":1744,"y":347}},
+    {"prefab":"fence","pos":{"x":1961,"y":356}},
+    {"prefab":"house_alt1","pos":{"x":2215,"y":356}},
+    {"prefab":"house_small_alt1","pos":{"x":2416,"y":357}},
+    {"prefab":"bush2","pos":{"x":120,"y":566}},
+    {"prefab":"bush3","pos":{"x":518,"y":566}},
+    {"prefab":"bush_alt2","pos":{"x":863,"y":566}},
+    {"prefab":"fence","pos":{"x":1245,"y":566}},
+    {"prefab":"bush2","pos":{"x":1664,"y":566}},
+    {"prefab":"bush3","pos":{"x":2030,"y":566}},
+    {"prefab":"bush_alt2","pos":{"x":2433,"y":566}}
   ],
   "bgm": "road"
 }

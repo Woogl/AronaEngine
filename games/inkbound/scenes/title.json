@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "backdrop": {"sky":["#f1e6c8","#e9d9b2","#dcc699"]},
-  "initial": [{"prefab":"title_art","pos":{"x":270,"y":475}}],
+  "initial": [{"prefab":"motes","pos":{"x":480,"y":270}},{"prefab":"title_art","pos":{"x":270,"y":475}}],
   "widgets": [{"button":{"text":"원정 시작","emit":"begin","focused":true},"x":640,"y":360}],
   "hud": [
     {"text":"잉크바운드","x":640,"y":230,"align":"center","size":60,"color":"#2b2118","shadow":false},

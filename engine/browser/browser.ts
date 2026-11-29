@@ -18,6 +18,7 @@ import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { applySaves, saveInfo, type SaveStore } from "../sim/save.ts";
 import { createState, hashState, musicClock, step } from "../sim/world.ts";
 import { createRecords } from "./records.ts";
+import { store } from "./store.ts";
 import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, type PlayLog, type PlayRound } from "../sim/playlog.ts";
 import type { GameDef, Scalar, State, SystemRegistry, Vars } from "../sim/types.ts";
 import { clampTick, createTimeline, record, stateAt, truncate, withField, withVar } from "../sim/timeline.ts";
@@ -33,7 +34,7 @@ function createSave(def: GameDef) {
   const load = (): Vars => {
     if (!keys.length) return {};
     try {
-      return pick(JSON.parse(localStorage.getItem(key) ?? "{}"));
+      return pick(JSON.parse(store.get(key) ?? "{}"));
     } catch {
       return {};
     }
@@ -42,14 +43,14 @@ function createSave(def: GameDef) {
   const slots: SaveStore = {
     read(slot) {
       try {
-        return JSON.parse(localStorage.getItem(slotKey(slot)) ?? "null");
+        return JSON.parse(store.get(slotKey(slot)) ?? "null");
       } catch {
         return undefined;
       }
     },
     write(slot, data) {
       try {
-        localStorage.setItem(slotKey(slot), JSON.stringify(data));
+        store.set(slotKey(slot), JSON.stringify(data));
       } catch {
         /* 저장 불가 환경·용량 초과는 무시 (슬롯 요약은 다음 판 시작 때 실제 저장소로 다시 맞춰진다) */
       }
@@ -67,15 +68,15 @@ function createSave(def: GameDef) {
       if (s === last) return;
       last = s;
       try {
-        localStorage.setItem(key, s);
+        store.set(key, s);
       } catch {
         /* 저장 불가 환경 (file://, 사생활 보호 모드) 은 무시 */
       }
     },
     clear() {
       try {
-        localStorage.removeItem(key);
-        for (let slot = 1; slot <= (def.save?.slots ?? 0); slot++) localStorage.removeItem(slotKey(slot));
+        store.remove(key);
+        for (let slot = 1; slot <= (def.save?.slots ?? 0); slot++) store.remove(slotKey(slot));
       } catch {}
     },
   };
@@ -99,7 +100,7 @@ function createPlays(game: string) {
   const done = (): PlayLog => {
     let log = kept;
     try {
-      log = asPlayLog(JSON.parse(localStorage.getItem(key) ?? "null")) ?? kept;
+      log = asPlayLog(JSON.parse(store.get(key) ?? "null")) ?? kept;
     } catch {
       /* 저장 불가 환경 */
     }
@@ -116,7 +117,7 @@ function createPlays(game: string) {
       // 저장소가 꽉 찼으면 오래된 판을 절반씩 버리며 다시 쓴다 (새 판은 남긴다)
       for (;;) {
         try {
-          localStorage.setItem(key, JSON.stringify(log));
+          store.set(key, JSON.stringify(log));
           return;
         } catch {
           if (log.rounds.length <= 1) return;

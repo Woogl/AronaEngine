@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/sprites.schema.json",
-  "solids": [
-    {"shape":"ball","size":[60,50,36],"at":[0,0,14],"color":"#8d99a6"},
-    {"shape":"ball","size":[34,30,24],"at":[22,14,10],"color":"#a3adb8"}
-  ]
-}
