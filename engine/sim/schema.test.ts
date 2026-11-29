@@ -37,4 +37,7 @@ test("스키마 요약은 씬 필드가 최상위 필드와 같은 꼴이면 다
   assert.match(line("scenes"), /camera\?: = camera, tilemap\?: = tilemap,/);
   assert.match(line("scenes"), /result\?: "won"\|"lost"/);
   assert.doesNotMatch(line("scenes"), /lookahead/);
+  // 이름이 다른 필드는 꼴이 같아도 풀어 쓰고 설명도 남긴다 (camera.deadzone 과 view, post.ripple 과 shake)
+  assert.match(line("camera"), /deadzone\?: \{width: number, height: number\} \/\*화면 가운데/);
+  assert.doesNotMatch(summary, /= view|= shake|= fx/);
 });

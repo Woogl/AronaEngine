@@ -14,7 +14,7 @@ npm run bench              # 엔티티 수별 헤드리스 한 틱 시간 (목�
 npm run bench:render       # 스프라이트 수별 프레임 속도 (목표: 5,000 개 60fps, 실제 GPU PC 에서만 판정). --3d 는 입체 5만
 npm run baseline -- --base origin/main   # baseline.json 기존 값 변경 확인
 ```
-사람이 볼 때는 `npm run dev` (http://localhost:8000, 저장하면 자동 새로고침). 봇 플레이를 영상으로 남길 때만 (선택): `npm run record -- <game> [--bot 이름] [--seed 1] [--seconds 10] [--gif]` → `dist/records/<game>.webm`·`.gif`.
+사람이 볼 때는 `npm run dev` (http://localhost:8000, 저장하면 자동 새로고침). 봇 플레이를 영상으로 남길 때만 (선택): 빌드 뒤 `npm run record -- <game> [--bot 이름] [--seed 1] [--seconds 10] [--gif]` → `dist/records/<game>.webm`·`.gif`.
 브라우저 스모크(`tools/browser-smoke.mjs`, 실패 이유를 출력)는 키보드·게임패드·마우스·휴대폰 터치(`?touch=1`, `dist/<game>-touch.png`) 입력, 시작 화면 통과, WebGPU, 묶음 글꼴을 본다. 리눅스(CI)는 Playwright Chromium 의 소프트웨어 WebGPU 라 화면 출력을 픽셀 읽기(`?present=readback`)로 하고, 직접 찍는 Playwright 스크린샷에도 붙인다 (없으면 빈 화면). Windows 는 설치된 Edge. 처음 한 번 `npx playwright install chromium firefox`.
 **스모크 계약:** 조종하는 엔티티에 `player` 컴포넌트를 붙인다 (스모크는 그 첫 엔티티가 `right` 로 x 가 늘어나는지 보고, `followPointer` 게임은 캔버스 위쪽을 누르면 y 가 20px 넘게 줄어드는지도 본다. 포인터로만 조작하는 게임도 키보드·패드로 움직이는 `player`(예: 커서)를 둔다). `player` 가 없는 씬은 시작 화면으로 보고 시작 버튼을 누르므로 타이틀 데모 엔티티에는 `player` 를 붙이지 않는다. 스모크 스크린샷과 썸네일이 빈 화면(한 색이 99.5% 이상, `tools/frame-stats.ts`)이면 실패한다.
 PR CI 는 같은 검사를 돌려 스크린샷을 아티팩트로 올리고, 요약에 main 과 달라진 스크린샷 목록을 낸다 (`npm run shots:diff`, 막지 않는다: 의도한 변화인지 본다). 스크린샷은 직접 열어 눈으로 확인한다. 일회용 Playwright 스크립트는 저장소 안 `tmp/`(커밋 안 됨)에 두고 쓴 뒤 바로 지운다 (저장소 밖에서는 `playwright` 를 못 찾고, 남아 있으면 `deps` 가 막는다).
