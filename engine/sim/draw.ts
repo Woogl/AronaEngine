@@ -445,7 +445,6 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
   if (flat !== out) for (const c of flat) out.push(c);
 }
 
-/** 입체를 같은 그림·색·자세끼리 mesh 명령 하나로 모은다 (처음 나온 순서대로 낸다) */
 /** 3D 씬의 점광원: glow 엔티티 (가운데 = 발 + tall/2) 중 바라보는 점에서 가까운 MAX_POINT_LIGHTS 개 (같은 거리면 번호 순) */
 function glowPoints(ecs: State["ecs"], view: View3d): PointLight[] {
   const found: { p: PointLight; far: number; id: number }[] = [];
@@ -464,6 +463,7 @@ function glowPoints(ecs: State["ecs"], view: View3d): PointLight[] {
   return found.sort((a, b) => a.far - b.far || a.id - b.id).slice(0, MAX_POINT_LIGHTS).map((f) => f.p);
 }
 
+/** 입체를 같은 그림·색·자세끼리 mesh 명령 하나로 모은다 (처음 나온 순서대로 낸다) */
 function meshBatcher() {
   type Batch = { mesh: SolidSpriteDef | ModelSpriteDef; color: string; pose: ModelPose | undefined; unlit: boolean; at: Float32Array; n: number };
   const byMesh = new Map<object, Map<string, Batch>>();

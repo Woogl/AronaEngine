@@ -16,7 +16,8 @@ export const idle: Policy = (s) => (player(s) ? [] : ["start"]);
 /** 라이벌과 같은 솜씨 (play 씬 pilot 의 값) */
 function craft(def: GameDef): Craft {
   const use = def.scenes?.play?.systems?.find((x) => x.use === "pilot");
-  return { laneRadius: 1200, look: 200, lookSpeed: 0.15, turn: 2.2, grip: 1800, decel: 1300, margin: 40, ...(use?.with as Partial<Craft>) };
+  if (!use?.with) throw new Error("play 씬에 pilot 시스템이 없다");
+  return use.with as unknown as Craft;
 }
 
 /** 안내점을 따라 달리는 사람: 라이벌과 같은 길잡이로 핸들·가속·브레이크를 키로 누르고, 곧은 길에서 니트로 */

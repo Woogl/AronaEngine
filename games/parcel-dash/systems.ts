@@ -149,7 +149,7 @@ const drive = system(
         const drifting = ctx.input.has(p.drift) && fast > p.driftSpeed && Math.abs(wheel[r]) > 0.5;
         base.g[r] = base.grip * (drifting ? p.driftGrip : 1);
         v[V.drifting] = drifting ? 1 : 0;
-        v[V.nitro] = Math.min(100, v[V.nitro] + p.refill + (drifting ? p.driftRefill : 0));
+        v[V.nitro] = Math.min(v[V.nitroMax], v[V.nitro] + p.refill + (drifting ? p.driftRefill : 0));
       }
     }
   },
@@ -279,7 +279,7 @@ const race = system(
           c.vy[r] += f.y * p.kick;
           cool[r] = p.padCool;
           if (me) {
-            v[V.nitro] = Math.min(100, v[V.nitro] + p.padNitro);
+            v[V.nitro] = Math.min(v[V.nitroMax], v[V.nitro] + p.padNitro);
             ctx.emit(p.pad, t.ids[r]);
           }
         }
