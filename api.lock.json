@@ -537,6 +537,7 @@
     "npm run naming",
     "npm run new",
     "npm run record",
+    "npm run records:get",
     "npm run schema",
     "npm run shots:diff",
     "npm run sim",

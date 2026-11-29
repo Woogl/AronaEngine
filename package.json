@@ -26,6 +26,7 @@
     "assemble": "node tools/assemble.ts",
     "migrate": "node tools/migrate.ts",
     "api": "node tools/api-surface.ts",
+    "records:get": "node tools/records.ts",
     "pretest": "node tools/assemble.ts",
     "presim": "node tools/assemble.ts",
     "prebuild": "node tools/assemble.ts",

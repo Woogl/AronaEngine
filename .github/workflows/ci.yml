@@ -66,6 +66,7 @@ jobs:
       - run: npm run build
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }} # og:image·og:url 절대 주소 (PR 에서는 비어 상대 주소)
+          ARONA_RECORDS_URL: ${{ github.ref == 'refs/heads/main' && vars.ARONA_RECORDS_URL || '' }} # 사람 플레이 기록 수집 서버 (저장소 변수. 없으면 수집하지 않는 빌드)
       - run: npx playwright install --with-deps chromium firefox
       - name: 브라우저 스모크 테스트
         run: for g in $(ls dist/*.html | xargs -n1 basename | sed 's/\.html$//' | grep -v '^index$'); do npm run smoke -- "$g"; done

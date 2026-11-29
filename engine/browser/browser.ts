@@ -12,6 +12,7 @@ import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, sceneBgm, step } from "../sim/world.ts";
+import { createRecords } from "./records.ts";
 import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, type PlayLog, type PlayRound } from "../sim/playlog.ts";
 import type { GameDef, Scalar, State, SystemRegistry, Vars } from "../sim/types.ts";
 import { clampTick, createTimeline, record, stateAt, truncate, withField, withVar } from "../sim/timeline.ts";
@@ -56,6 +57,9 @@ function createSave(def: GameDef) {
 /** 이 번들을 만든 빌드(커밋). 빌드 도구가 esbuild define 으로 넣는다 (없으면 개발 서버) */
 declare const ARONA_BUILD: string | undefined;
 const BUILD = typeof ARONA_BUILD === "string" ? ARONA_BUILD : "dev";
+/** 사람 플레이 기록 수집 서버 주소. 빌드 도구가 환경 변수 ARONA_RECORDS_URL 을 넣는다 (없으면 수집하지 않는다, engine/browser/records.ts) */
+declare const ARONA_RECORDS: string | undefined;
+const RECORDS_URL = typeof ARONA_RECORDS === "string" ? ARONA_RECORDS : "";
 /** 게임 하나의 플레이 기록 글자 수 상한 (넘으면 오래된 판부터 버린다). localStorage 는 사이트 전체가 약 500만 자를 게임 저장과 함께 쓴다 */
 const MAX_PLAY_LOG_CHARS = 300_000;
 
@@ -196,7 +200,14 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const plays = createPlays(def.id);
   const round = (): PlayRound => ({ build: BUILD, seed, ...(Object.keys(saved).length ? { saved } : {}), ...(edited ? { start: timeline.start } : {}), runs: packInputs(timeline.inputs.slice(0, at)), hash: hashState(state) });
   // 사람이 그만둔 판도 남긴다: 페이지를 숨기거나 떠날 때 지금 판을 저장한다
-  const keepRound = (done: boolean) => void (at && plays.write(round(), done));
+  // 자동화 브라우저(스모크·썸네일·봇)는 사람이 아니라 묻지도 보내지도 않는다
+  const records = createRecords(def.id, navigator.webdriver ? "" : RECORDS_URL);
+  const keepRound = (done: boolean) => {
+    if (!at) return;
+    const r = round();
+    plays.write(r, done);
+    records.send(r, done);
+  };
   addEventListener("pagehide", () => keepRound(false));
   document.addEventListener("visibilitychange", () => document.hidden && keepRound(false));
   const reset = (s = seed) => {
