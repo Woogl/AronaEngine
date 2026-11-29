@@ -300,6 +300,14 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       draw();
       return api.getState();
     },
+    /** 지금 상태를 그린 프레임이 화면에 오르면 끝나는 Promise (일시정지 중에 스크린샷을 찍기 전에 기다린다. 화면 출력은 한두 프레임 늦고 readback 출력은 더 늦다) */
+    shown: () =>
+      new Promise<void>((done) => {
+        // 지금 오르는 중인 프레임은 이전 상태일 수 있다: 그 뒤에 그린 프레임까지 두 장이 오른 다음 프레임에 끝낸다
+        const until = (renderer?.presented() ?? 0) + 2;
+        const wait = () => (!renderer || renderer.presented() >= until ? requestAnimationFrame(() => done()) : requestAnimationFrame(wait));
+        wait();
+      }),
     mute: (m = true) => audio.setMuted(m),
     /** 게임 소리(효과음+음악)를 MediaStream 으로 (npm run record 가 화면과 함께 녹화) */
     audioStream: () => audio.stream(),

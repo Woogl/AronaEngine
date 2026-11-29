@@ -86,6 +86,7 @@ export async function createWebGpuRenderer(
   let target: GPUTexture | null = null;
   let readBuf: GPUBuffer | null = null;
   let reading = false; // 읽는 중이면 다음 프레임은 건너뛴다
+  let presented = 0; // 화면에 오른 프레임 수
   device.addEventListener("uncapturederror", (e) => console.error("WebGPU 오류:", (e as GPUUncapturedErrorEvent).error.message));
   let lost = false;
   void device.lost.then((info) => {
@@ -188,6 +189,7 @@ export async function createWebGpuRenderer(
     kind: "webgpu" as const,
     adapter, // 어댑터를 붙잡아 둔다 (일부 구현에서 참조가 사라지면 장치를 잃는다)
     measure: measureText,
+    presented: () => presented,
     draw(frame: Frame) {
       if (lost || reading) return;
       resize();
@@ -337,6 +339,7 @@ export async function createWebGpuRenderer(
       postFx?.run(enc, out, frame.width, frame.height, ripples);
       if (target && readBuf) enc.copyTextureToBuffer({ texture: target }, { buffer: readBuf, bytesPerRow: rowBytes }, [cw, ch]);
       device.queue.submit([enc.finish()]);
+      if (!target) presented++; // 캔버스 출력: 이번 프레임에 오른다
       if (target && readBuf && ctx2d) {
         reading = true;
         const buf = readBuf, w = cw, h = ch, row = rowBytes; // 읽는 사이 크기가 바뀌어도 이번 결과는 이번 크기로
@@ -346,6 +349,7 @@ export async function createWebGpuRenderer(
           for (let y = 0; y < h; y++) img.data.set(src.subarray(y * row, y * row + w * 4), y * w * 4);
           buf.unmap();
           ctx2d.putImageData(img, 0, 0);
+          presented++;
           reading = false;
         }, () => void (reading = false)); // 장치를 잃으면 거부된다 (그때는 lost 가 그리기를 막는다)
       }

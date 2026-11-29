@@ -151,6 +151,7 @@ if (pointer) {
 r = await page.evaluate(() => {
   const e = window.__engine;
   e.pause();
+  e.clearSave(); // 위에서 실시간으로 한 플레이의 저장값(최고 점수 등)이 스크린샷에 남지 않게: 스크린샷은 실행마다 같아야 한다 (shots-diff.ts)
   e.reset(42);
   const start = Object.keys(e.def.actions).filter((a) => !["left", "right", "up", "down"].includes(a));
   if (e.getState().scene) e.step(25, start);
@@ -161,7 +162,7 @@ r = await page.evaluate(() => {
   const kept = s.vars;
   return { renderer: e.renderer(), tick: s.tick, scene: s.scene, status: s.status, vars: kept, entities: e.dump().entities.length, particles: e.particles(), hash: e.hash() };
 });
-await page.waitForTimeout(100); // 마지막 프레임이 화면에 올라가게
+await page.evaluate(() => window.__engine.shown()); // 마지막 프레임이 화면에 올라간 뒤에 찍는다
 const shot = await page.screenshot({ path: `dist/${game}-smoke.png` });
 // 빈 화면(거의 한 색)이면 실패: 그리기가 안 된 화면을 사람 눈 확인 전에 기계가 거른다
 const blank = blankReason(await frameStats(page, shot));
