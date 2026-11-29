@@ -35,6 +35,9 @@ const shoot = system(
     upAction: opt(ref("action")),
     diagonalUp: opt(bool(), false),
     upSkipIf: opt(ref("numberField")),
+    downAction: opt(ref("action")),
+    diagonalDown: opt(bool(), false),
+    downSkipIf: opt(ref("numberField")),
     count: opt(num(), 1),
     spread: opt(num(), 0),
     turn: opt(num(), 0),
@@ -49,7 +52,7 @@ const shoot = system(
     states: opt(arr(str())),
     fireEvent: opt(emits()),
   },
-  "tag 엔티티가 shot 을 speed 로 쏜다. 언제: action 을 누르는 동안(trigger press 면 새로 누른 틱만) 엔티티마다 everyTicks 간격, 없으면 everyTicks 틱마다 자동(sceneTick 기준) 또는 everyBeats 박마다 (ctx.music). 방향: aimAt 컴포넌트의 첫 엔티티 쪽(가까운 것 아님), 아니면 aim. upAction 을 누르면 위 (diagonalUp 이면 left·right 도 누를 때 바라보는 쪽 위 45°, 그 액션이 없으면 대각선 없음, upSkipIf 필드 > 0 이면 못 겨눔). lift 도 위로. lob(탄 중력 px/s²)이면 aimAt 거리에 떨어지게 lift 도로 던짐 (speed 까지). 모양: count 발을 spread 도 부채꼴(360 이면 고리), turn 도씩 나선, ±jitter 도, gap 이면 나란히. muzzle px 앞에서 (pivot [x,y] 만큼 옮긴 총 자리, x 는 facing 따라). 거르기: reach(aimAt 거리), lineOfSight(solid 가 안 가릴 때), onlyIf/skipIf 필드 > 0, states(fsm.state 중 하나, 이름 검증 없음). 쏘면 fireEvent",
+  "tag 엔티티가 shot 을 speed 로 쏜다. 언제: action 을 누르는 동안(trigger press 면 새로 누른 틱만) 엔티티마다 everyTicks 간격, 없으면 everyTicks 틱마다 자동(sceneTick 기준) 또는 everyBeats 박마다 (ctx.music). 방향: aimAt 컴포넌트의 첫 엔티티 쪽(가까운 것 아님), 아니면 aim. upAction 을 누르면 위 (diagonalUp 이면 left·right 도 누를 때 바라보는 쪽 위 45°, 그 액션이 없으면 대각선 없음, upSkipIf 필드 > 0 이면 못 겨눔). downAction·diagonalDown·downSkipIf 는 같은 방식으로 아래 (위가 먼저, 예: 공중에서 아래로 쏘기는 downSkipIf 에 땅에서 숙인 필드). lift 도 위로. lob(탄 중력 px/s²)이면 aimAt 거리에 떨어지게 lift 도로 던짐 (speed 까지). 모양: count 발을 spread 도 부채꼴(360 이면 고리), turn 도씩 나선, ±jitter 도, gap 이면 나란히. muzzle px 앞에서 (pivot [x,y] 만큼 옮긴 총 자리, x 는 facing 따라). 거르기: reach(aimAt 거리), lineOfSight(solid 가 안 가릴 때), onlyIf/skipIf 필드 > 0, states(fsm.state 중 하나, 이름 검증 없음). 쏘면 fireEvent",
   (ctx, p) => {
     const tick = ctx.game.sceneTick;
     const every = p.everyTicks ?? 0;
@@ -82,8 +85,11 @@ const shoot = system(
       let speed = p.speed;
       const sideways = who.input.has("left") || who.input.has("right");
       const upHere = up && !(p.upSkipIf !== undefined && (numCol(t, p.upSkipIf)?.[row] ?? 0) > 0); // 숙인 동안 등은 위로 못 겨눈다
+      const downHere = p.downAction !== undefined && who.input.has(p.downAction) && !(p.downSkipIf !== undefined && (numCol(t, p.downSkipIf)?.[row] ?? 0) > 0);
       if (upHere && p.diagonalUp && sideways) [ux, uy] = [(c.facing[row] || 1) * Math.SQRT1_2, -Math.SQRT1_2];
       else if (upHere) [ux, uy] = AIMS.up;
+      else if (downHere && p.diagonalDown && sideways) [ux, uy] = [(c.facing[row] || 1) * Math.SQRT1_2, Math.SQRT1_2];
+      else if (downHere) [ux, uy] = AIMS.down;
       else if (target && p.lob !== undefined && p.lift > 0) {
         // 포물선 투척: 대상 쪽 수평 방향을 lift 도 들어 올리고, 중력 lob 으로 대상 거리에 떨어지는 속도 (평지 가정, 최대 speed)
         ux = Math.sign(dx) || 1;

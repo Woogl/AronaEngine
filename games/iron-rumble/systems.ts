@@ -1,7 +1,8 @@
 // Iron Rumble 전용 시스템: 보스 단계와 게임 규칙(피해·처치와 사망 연출·한 방 사망과 리스폰·아이템·승패). 조작·순찰·밟기·사격·탄막·스폰은 기능 모듈, 수치는 game.json with.
-import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
+import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, ref, str, system } from "../../engine/sim/params.ts";
 import { cosSin } from "../../engine/sim/math.ts";
+import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
@@ -130,6 +131,16 @@ const rules = system(
     safeTicks: num(),
     fallTurn: num(),
     dieEvent: emits(),
+    tank: ref("prefab"),
+    parked: ref("prefab"),
+    exitHold: ref("action"),
+    exitPress: ref("action"),
+    ejectSpeed: num(),
+    ejectBack: num(),
+    boardCoolTicks: num(),
+    tankSafeTicks: num(),
+    boardEvent: emits(),
+    wreckEvent: emits(),
     corpse: ref("prefab"),
     explosion: ref("prefab"),
     turretWreck: ref("prefab"),
@@ -187,21 +198,75 @@ const rules = system(
     };
     for (const { a, b } of ctx.events(E.strike)) {
       if (!ctx.alive(a)) continue; // 한 발은 한 번만 맞는다
+      const shot = ctx.locate(a);
+      const power = (shot && numCol(shot.t, F.cannonball.power)?.[shot.row]) || 1;
+      if (power > 1) ctx.spawn(p.boom, { at: a }); // 전차 포탄(cannonball)은 power 만큼 맞히고 그 자리에서 터진다
       ctx.destroy(a);
-      damage(b, 1);
+      damage(b, power);
     }
     for (const { b } of ctx.events(E.stomp)) damage(b, p.stompDamage);
+    // 전차에서 병사를 꺼낸다: 전차 뒤 ejectBack px 에서 위로 ejectSpeed 로 튀어 나오고 (다시 바로 닿지 않게) 무기 탄약은 전차가 맡아 둔 것을 돌려받는다
+    const eject = (l: { t: SystemTable; row: number }) => {
+      const c = core(l.t);
+      const face = c.facing[l.row] || 1;
+      const box = resolvePrefab(ctx.def, p.player)?.collider;
+      const [w, h] = [Number(box?.w ?? 0), Number(box?.h ?? 0)];
+      const pos = { x: c.x[l.row] - face * (c.w[l.row] / 2 + w / 2 + p.ejectBack), y: c.y[l.row] + c.h[l.row] / 2 - h / 2 };
+      const id = ctx.spawn(p.player, { pos, vel: { y: -p.ejectSpeed }, facing: face });
+      ctx.setField(id, F.gun.ammo, numCol(l.t, F.gun.ammo)?.[l.row] ?? 0);
+      ctx.setField(id, F.gun.fanAmmo, numCol(l.t, F.gun.fanAmmo)?.[l.row] ?? 0);
+      return id;
+    };
+    // 타기: 병사가 세워 둔 전차(vehicle, cool 이 0)에 닿으면 올라타 조종한다 (병사의 탄약은 전차가 맡는다)
+    for (const { a, b } of ctx.events(E.board)) {
+      const ls = ctx.alive(a) ? ctx.locate(a) : undefined;
+      const lv = ctx.alive(b) ? ctx.locate(b) : undefined;
+      if (!ls || !lv || (numCol(lv.t, F.vehicle.cool)?.[lv.row] ?? 0) > 0) continue;
+      const id = ctx.spawn(p.tank, { at: b, facing: core(ls.t).facing[ls.row] || 1 });
+      ctx.setField(id, F.tank.hp, numCol(lv.t, F.vehicle.hp)?.[lv.row] ?? 0);
+      ctx.setField(id, F.gun.ammo, numCol(ls.t, F.gun.ammo)?.[ls.row] ?? 0);
+      ctx.setField(id, F.gun.fanAmmo, numCol(ls.t, F.gun.fanAmmo)?.[ls.row] ?? 0);
+      ctx.emit(p.boardEvent, id);
+      ctx.destroy(a);
+      ctx.destroy(b);
+    }
+    // 내리기: exitHold 를 누른 채 exitPress. 전차는 그 자리에 남아 (장갑 그대로) boardCoolTicks 뒤에 다시 탈 수 있다
+    if (ctx.input.has(p.exitHold) && ctx.pressed.has(p.exitPress))
+      for (const { t, row } of ctx.rows(C.tank)) {
+        const id = t.ids[row];
+        if (!ctx.alive(id)) continue;
+        const parked = ctx.spawn(p.parked, { at: id });
+        ctx.setField(parked, F.vehicle.hp, numCol(t, F.tank.hp)?.[row] ?? 0);
+        ctx.setField(parked, F.vehicle.cool, p.boardCoolTicks);
+        eject({ t, row });
+        ctx.destroy(id);
+      }
     // 한 방에 쓰러진다: 플레이어 대신 뒤로 넘어가는 몸(fallen)이 남고, 카메라는 그 몸을 따라간다
     for (const { a, b } of ctx.events(E.hit)) {
       const l = ctx.alive(a) ? ctx.locate(a) : undefined;
       if (!l || !l.t.components.includes(C.player) || (numCol(l.t, F.life.safe)?.[l.row] ?? 0) > 0) continue;
+      const lb = ctx.locate(b);
+      if (lb && lb.t.components.includes(C.bullet)) ctx.destroy(b);
+      const armor = numCol(l.t, F.tank.hp);
+      if (armor) {
+        // 전차는 목숨 대신 장갑이 깎이고 잠깐 무적. 장갑이 다 깨지면 터지며 병사가 튕겨 나온다 (목숨은 그대로, 리스폰 무적)
+        armor[l.row] -= 1;
+        ctx.setField(a, F.life.safe, p.tankSafeTicks);
+        ctx.setField(a, F.blink.ticks, p.tankSafeTicks);
+        if (armor[l.row] > 0) continue;
+        ctx.emit(p.wreckEvent, a);
+        ctx.spawn(p.bossBoom, { at: a });
+        const id = eject(l);
+        ctx.setField(id, F.life.safe, p.safeTicks);
+        ctx.setField(id, F.blink.ticks, p.safeTicks);
+        ctx.destroy(a);
+        continue;
+      }
       v[V.lives] -= 1;
       ctx.emit(p.dieEvent, a, b);
       const face = core(l.t).facing[l.row] || 1;
       ctx.spawn(p.fallen, { at: a, facing: face, vel: { x: -face * p.knockback, y: -p.knockback * p.knockbackLift } });
       ctx.destroy(a);
-      const lb = ctx.locate(b);
-      if (lb && lb.t.components.includes(C.bullet)) ctx.destroy(b);
     }
     // 쓰러지는 몸: 뒤로 넘어가며 (fallTurn 도씩 눕는다) 땅에 닿으면 멈춘다
     for (const t of ctx.tables(C.fallen)) {
@@ -223,7 +288,7 @@ const rules = system(
         continue;
       }
       const c = core(l.t);
-      const h = Number(ctx.def.prefabs[p.player]?.collider?.h ?? c.h[l.row]);
+      const h = Number(resolvePrefab(ctx.def, p.player)?.collider?.h ?? c.h[l.row]); // extends 로 물려받은 몸 크기
       const id = ctx.spawn(p.player, { pos: { x: c.x[l.row], y: c.y[l.row] + c.h[l.row] / 2 - h / 2 }, facing: c.facing[l.row] || 1 });
       ctx.setField(id, F.life.safe, p.safeTicks);
       ctx.setField(id, F.blink.ticks, p.safeTicks);
@@ -292,6 +357,15 @@ const rules = system(
         c.x[cr.row] = room + (ctx.def.view?.width ?? ctx.def.world.width) / p.roomZoom / 2;
         c.facing[cr.row] = 0;
       }
+    // 전차 포탄: 땅이나 벽에 닿으면 그 자리에서 터진다
+    for (const t of ctx.tables(C.cannonball)) {
+      const c = core(t);
+      for (let r = 0; r < t.ids.length; r++)
+        if (ctx.alive(t.ids[r]) && (c.onGround[r] || c.vx[r] === 0)) {
+          ctx.spawn(p.boom, { at: t.ids[r] });
+          ctx.destroy(t.ids[r]);
+        }
+    }
     // 수류탄: 땅에 닿으면 구르지 않고 멈춘다. 신관이 다 타면(blast) 그 자리에 폭발 (폭발에 닿으면 피격)
     for (const t of ctx.tables(C.grenade)) {
       const c = core(t);
@@ -334,6 +408,8 @@ const rules = system(
       if (ammo && spread && special) for (let r = 0; r < t.ids.length; r++) special[r] = ammo[r] + spread[r];
     }
     v[V.ammo] = pl ? (numCol(pl.t, F.gun.special)?.[pl.row] ?? 0) : 0;
+    v[V.tankHp] = 0; // 타고 있는 전차의 장갑 (HUD)
+    for (const { t, row } of ctx.rows(C.tank)) if (ctx.alive(t.ids[row])) v[V.tankHp] = numCol(t, F.tank.hp)?.[row] ?? 0;
     v[V.best] = Math.max(v[V.best], v[V.score]);
     // 보스 잔해가 타는 동안(승리 연출)에는 지지 않는다. bossdown 틱이면 승리가 먼저
     const bossBurning = ctx.tables(C.bosswreck).some((t) => t.ids.some((id) => ctx.alive(id)));
@@ -371,11 +447,11 @@ const crouch = system(
 
 /**
  * 사격 자세: animate 뒤에 돌며 쏠 때의 그림으로 바꾼다. 쏘면(fire·burst) kick.ticks=kickTicks 동안 반동 자세,
- * upAction 을 누르고 있으면 위로 겨눈 자세(쏘는 중이면 upShoot, 달리는 중이면 runUp). 대시 중에는 dash 그림. 점프·낙하 중에는 animate 그림을 그대로 둔다.
+ * upAction 을 누르고 있으면 위로 겨눈 자세(쏘는 중이면 upShoot, 달리는 중이면 runUp). 대시 중에는 dash 그림. 공중에서는 위·대각선 위·아래·대각선 아래로 겨눈 자세, 안 누르면 animate 그림 그대로.
  */
 const pose = system(
-  { tag: ref("component"), upAction: ref("action"), downAction: ref("action"), dash: ref("picture"), shoot: ref("picture"), up: ref("picture"), upShoot: ref("picture"), runUp: ref("picture"), duck: ref("picture"), diag: ref("picture"), runDiag: ref("picture"), kickTicks: num(), runSpeed: num() },
-  "대시 중(dash.ticks)이면 dash 그림, 쏘면 kick.ticks=kickTicks 동안 반동 그림(shoot), downAction 이면 숙인 그림(duck), upAction+옆이면 대각선(diag·달리면 runDiag), upAction 만이면 위로 겨눈 그림(up·쏘는 중 upShoot·|vx| > runSpeed 면 runUp). 대시 그림은 땅·공중 모두, 나머지는 땅에 있을 때만. animate 뒤에 둔다",
+  { tag: ref("component"), upAction: ref("action"), downAction: ref("action"), dash: ref("picture"), shoot: ref("picture"), up: ref("picture"), upShoot: ref("picture"), runUp: ref("picture"), duck: ref("picture"), diag: ref("picture"), runDiag: ref("picture"), downAim: ref("picture"), downDiag: ref("picture"), kickTicks: num(), runSpeed: num() },
+  "대시 중(dash.ticks)이면 dash 그림, 쏘면 kick.ticks=kickTicks 동안 반동 그림(shoot), downAction 이면 숙인 그림(duck), upAction+옆이면 대각선(diag·달리면 runDiag), upAction 만이면 위로 겨눈 그림(up·쏘는 중 upShoot·|vx| > runSpeed 면 runUp). 대시 그림은 땅·공중 모두. 공중에서는 위·대각선 위(up·diag)와 downAction 이면 아래(downAim)·옆과 함께면 대각선 아래(downDiag), 아무것도 안 누르면 animate 그림 그대로. animate 뒤에 둔다",
   (ctx, p) => {
     for (const ev of [...ctx.events(E.fire), ...ctx.events(E.burst)]) {
       const l = ctx.locate(ev.a);
@@ -394,7 +470,12 @@ const pose = system(
           c.sprite[r] = p.dash; // 내달리는 중 (땅·공중 모두)
           continue;
         }
-        if (!c.onGround[r]) continue;
+        if (!c.onGround[r]) {
+          // 공중: 겨눈 쪽 자세 (아무것도 안 누르면 animate 의 점프·낙하 그림)
+          if (up) c.sprite[r] = sideways ? p.diag : p.up;
+          else if (down) c.sprite[r] = sideways ? p.downDiag : p.downAim;
+          continue;
+        }
         const kicking = (kick?.[r] ?? 0) > 0;
         const running = Math.abs(c.vx[r]) > p.runSpeed;
         if (down) c.sprite[r] = p.duck;
