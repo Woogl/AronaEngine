@@ -40,3 +40,9 @@ test("감싸는 공: 꼭짓점 상자의 가운데와 대각선 절반, 꼭짓�
   assert.deepEqual(boundOf([v]), { x: 1, y: 2, z: 2, r: 3 });
   assert.equal(boundOf([new Float32Array(0)]), undefined);
 });
+
+test("걸러 내기: 화면 흔들림(shift)으로 밀린 만큼 가장자리를 넓힌다", () => {
+  const edge = (shift?: { x: number; y: number }) => frustum({ ...view, shift }, 200, 100, 1000)(unit, 50, 66, 0, 1, 0, 0, 0, 1);
+  assert.ok(!edge(), "흔들림이 없으면 시야 밖");
+  assert.ok(edge({ x: 40, y: 0 }), "크게 흔들리면 남긴다");
+});

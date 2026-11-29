@@ -21,7 +21,7 @@ export function boundOf(parts: Float32Array[]): Sphere | undefined {
   return { x: (b[0] + b[3]) / 2, y: (b[1] + b[4]) / 2, z: (b[2] + b[5]) / 2, r: Math.sqrt(dx * dx + dy * dy + dz * dz) / 2 };
 }
 
-/** 화면 흔들림·반올림을 덮는 여유 (시야각 탄젠트에 곱한다) */
+/** 반올림을 덮는 여유 (시야각 탄젠트에 곱한다) */
 const SLACK = 1.05;
 
 /**
@@ -30,7 +30,9 @@ const SLACK = 1.05;
  */
 export function frustum(view: View3d, width: number, height: number, far: number) {
   const { right, up, forward, t } = viewAxes(view);
-  const tv = SLACK / t, th = (tv * width) / height;
+  // 화면 흔들림(view.shift)만큼 시야가 옆으로 밀리므로 그만큼 넓힌다 (렌더러의 클립 좌표 shift 와 같은 셈)
+  const sx = (Math.abs(view.shift?.x ?? 0) * 2) / width, sy = (Math.abs(view.shift?.y ?? 0) * 2) / height;
+  const tv = (SLACK * (1 + sy)) / t, th = (SLACK * (1 + sx) * width) / (height * t);
   const sv = Math.sqrt(1 + tv * tv), sh = Math.sqrt(1 + th * th);
   const [ex, ey, ez] = view.eye;
   return (s: Sphere, x: number, y: number, z: number, scale: number, qx: number, qy: number, qz: number, qw: number): boolean => {
