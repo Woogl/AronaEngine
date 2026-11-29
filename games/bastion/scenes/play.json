@@ -17,13 +17,17 @@
     {"prefab":"missile_icon","pos":{"x":438,"y":542}},
     {"prefab":"mark","pos":{"x":104,"y":544}},
     {"prefab":"ring","pos":{"x":416,"y":288}},
-    {"prefab":"cursor","pos":{"x":416,"y":288}}
+    {"prefab":"cursor","pos":{"x":416,"y":288}},
+    {"prefab":"preview_slot_1","pos":{"x":832,"y":25}},
+    {"prefab":"preview_slot_2","pos":{"x":880,"y":25}},
+    {"prefab":"preview_slot_3","pos":{"x":928,"y":25}},
+    {"prefab":"preview_slot_4","pos":{"x":976,"y":25}}
   ],
   "widgets": [
     {"panel":{"w":136,"h":64},"x":76,"y":32},
     {"panel":{"w":152,"h":64},"x":228,"y":32},
     {"panel":{"w":224,"h":64},"x":500,"y":32},
-    {"panel":{"w":192,"h":64},"x":912,"y":32}
+    {"panel":{"w":396,"h":64},"x":818,"y":32}
   ],
   "systems": [
     {
@@ -95,7 +99,11 @@
           ]
         ],
         "stars": [10,6],
-        "banner": "banner"
+        "banner": "banner",
+        "slot": "slot",
+        "counts": ["next1","next2","next3","next4"],
+        "title": "nextTitle",
+        "iconSize": 32
       }
     },
     {"use":"march","with":{"tag":"ground","leakEvent":"leak"}},
@@ -177,8 +185,12 @@
     {"text":"{money}","x":60,"y":41,"size":24,"color":"#ffffff"},
     {"text":"기지 {lives}","x":206,"y":41,"size":22,"color":"#ffffff"},
     {"text":"웨이브 {wave} / {waves}","x":500,"y":41,"align":"center","size":22,"color":"#ffffff"},
-    {"text":"다음 웨이브","x":912,"y":28,"align":"center","size":14,"color":"#d6ecff"},
-    {"bar":{"value":"rest","max":"restMax","w":150,"h":10,"back":"#1c6ea4"},"x":837,"y":36,"color":"#ffd54a"},
+    {"text":"{nextTitle}","x":702,"y":28,"align":"center","size":14,"color":"#d6ecff"},
+    {"bar":{"value":"rest","max":"restMax","w":150,"h":10,"back":"#1c6ea4"},"x":627,"y":36,"color":"#ffd54a"},
+    {"text":"{next1}","x":832,"y":53,"align":"center","size":13,"color":"#ffffff"},
+    {"text":"{next2}","x":880,"y":53,"align":"center","size":13,"color":"#ffffff"},
+    {"text":"{next3}","x":928,"y":53,"align":"center","size":13,"color":"#ffffff"},
+    {"text":"{next4}","x":976,"y":53,"align":"center","size":13,"color":"#ffffff"},
     {"text":"빈 풀밭을 눌러 포탑 짓기 · 1 2 3 으로 고르기","x":1008,"y":538,"align":"right","size":15,"color":"#ffffff"},
     {"text":"비행기는 길을 무시한다 · 대포는 못 맞힌다","x":1008,"y":562,"align":"right","size":13,"color":"#e6ffe9"}
   ]
