@@ -529,7 +529,7 @@ const dressCity = system(
     viewMix: num(),
     powerTint: pair(str(), "전기 보기 [끊김, 들어옴]"),
     views: arr(str(), "보기 모드 이름 (vars.view 번째)"),
-    rise: dict(num(), "puff·float 가 떠오르는 빠르기 (컴포넌트 이름 → 평면 px/초, height.z)"),
+    rise: arr(obj({ tag: ref("component"), speed: num("평면 px/초") }), "떠오르는 것들 (연기·뜨는 글): tag 엔티티의 height.z 를 speed 로 올린다"),
     puffEvery: num("발전소·공장이 연기를 피우는 평균 틱"),
     puffCheck: num("연기를 피울지 정하는 틱 간격"),
   },
@@ -538,7 +538,7 @@ const dressCity = system(
     const v = vars(ctx.game);
     const g = readGrid(ctx, p.cols, p.rows, p.size);
     // 연기·뜨는 글이 떠오른다 (height.z 는 칸 높이에서 시작하므로 트윈이 아니라 더한다)
-    for (const [tag, speed] of Object.entries(p.rise))
+    for (const { tag, speed } of p.rise)
       for (const t of ctx.tables(tag)) {
         const z = numCol(t, F.height.z);
         if (z) for (let r = 0; r < t.ids.length; r++) z[r] += speed * ctx.dt;
@@ -621,6 +621,7 @@ const dressCity = system(
         let same = 0;
         while (same < stack.length && same < ids.length && old[same] === stack[same]) same += 1;
         for (const id of ids.slice(same)) ctx.destroy(id);
+        for (const id of ids.slice(0, same)) (ctx.setField(id, F.look.tint, tint || "#ffffff"), ctx.setField(id, F.look.mix, tint ? mix : 0));
         stack.forEach((sprite, k) => {
           if (k < same) return;
           const f = ctx.spawn("floor", { pos: centerOf(g, c, r) });

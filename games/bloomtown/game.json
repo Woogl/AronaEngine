@@ -429,7 +429,7 @@
         "viewMix": 0.6,
         "powerTint": ["#555a66","#ffe36b"],
         "views": ["기본","땅값","오염","전기"],
-        "rise": {"puff":32,"float":42},
+        "rise": [{"tag":"puff","speed":32},{"tag":"float","speed":42}],
         "puffEvery": 200,
         "puffCheck": 10,
         "antennaLevel": 4
