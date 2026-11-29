@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "extends": "flyer",
-  "components": {"enemy":{"hp":80,"armor":2,"bounty":22},"walk":{"speed":56}},
+  "components": {"enemy":{"hp":80,"armor":2,"bounty":22},"walk":{"speed":56},"blink":{}},
   "collider": {"w":64,"h":64},
   "sprite": "bomber",
   "children": [
