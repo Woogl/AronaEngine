@@ -10,6 +10,8 @@ export interface RowRef {
 const GRID_MIN_PAIRS = 4096;
 /** 격자 칸 수는 b 하나당 이만큼까지 (넘으면 칸을 키운다) */
 const CELLS_PER_B = 16;
+/** b 가 적어도 격자 칸은 이만큼까지 */
+const CELLS_BASE = 1024;
 
 /**
  * a 하나마다, 겹칠 수도 있는 b 들의 인덱스(bs 안, 오름차순)를 넘긴다. 실제 겹침 판정은 부르는 쪽이 한다.
@@ -40,35 +42,54 @@ export function forEachCandidate(as: RowRef[], bs: RowRef[], visit: (a: RowRef, 
   }
   // 격자: b 를 중심이 든 칸에 하나씩 넣는다. b 들이 덮는 칸 범위를 촘촘한 배열 하나로 두고, 칸마다 b 인덱스를 오름차순으로 이어 붙인다
   // (칸 c 의 b 들 = order[start[c] .. start[c+1])). b 는 한 칸에만 있으므로 후보가 겹쳐 나오지 않는다.
-  // 칸 크기: b 중 가장 큰 크기에서 시작해, 칸 수가 b 수에 견주어 너무 많으면(넓게 흩어진 b) 두 배씩 키운다 (칸이 커도 후보만 늘 뿐 결과는 같다)
+  // 격자는 a 들이 살피는 범위와 b 들이 있는 범위가 겹치는 곳만 덮는다: 멀리 떨어진 엔티티 몇 개가 격자를 넓히지 않게.
+  // 그 밖의 b 는 어떤 유한한 a 도 닿지 않으므로 격자에 넣지 않는다
+  const half = maxB / 2;
+  const reach = (c: ReturnType<typeof core>, row: number) => Math.max(c.w[row], c.h[row]) / 2 + half + Math.max(Math.abs(c.vx[row] * dt), Math.abs(c.vy[row] * dt)) + moveB;
+  let loX = Infinity, loY = Infinity, hiX = -Infinity, hiY = -Infinity; // a 들이 살피는 범위 (유한한 a 만)
+  for (const a of as) {
+    const c = core(a.t), r = reach(c, a.row), x = c.x[a.row], y = c.y[a.row];
+    if (!Number.isFinite(x + y + r)) continue;
+    loX = Math.min(loX, x - r);
+    hiX = Math.max(hiX, x + r);
+    loY = Math.min(loY, y - r);
+    hiY = Math.max(hiY, y + r);
+  }
+  loX = Math.max(loX, minX);
+  hiX = Math.min(hiX, maxX);
+  loY = Math.max(loY, minY);
+  hiY = Math.min(hiY, maxY);
+  // 겹치는 곳이 없으면 어떤 유한한 a 도 b 에 닿지 않는다 (유한하지 않은 a 는 아래에서 모든 b 를 본다)
+  const apart = !(loX <= hiX && loY <= hiY);
+  // 칸 크기: b 중 가장 큰 크기에서 시작해, 칸 수가 b 수에 견주어 너무 많으면 두 배씩 키운다 (칸이 커도 후보만 늘 뿐 결과는 같다)
   let cell = maxB;
-  let gx0 = 0, gy0 = 0, cols = 0, rows = 0;
-  for (;;) {
-    gx0 = Math.floor(minX / cell);
-    gy0 = Math.floor(minY / cell);
-    cols = Math.floor(maxX / cell) - gx0 + 1;
-    rows = Math.floor(maxY / cell) - gy0 + 1;
-    if (cols * rows <= bs.length * CELLS_PER_B + 1024) break;
+  let gx0 = 0, gy0 = 0, cols = 1, rows = 1;
+  while (!apart) {
+    gx0 = Math.floor(loX / cell);
+    gy0 = Math.floor(loY / cell);
+    cols = Math.floor(hiX / cell) - gx0 + 1;
+    rows = Math.floor(hiY / cell) - gy0 + 1;
+    if (cols * rows <= bs.length * CELLS_PER_B + CELLS_BASE) break;
     cell *= 2;
   }
   const gx1 = gx0 + cols - 1, gy1 = gy0 + rows - 1;
-  const at = new Int32Array(bs.length); // b 가 든 칸
+  const at = new Int32Array(bs.length); // b 가 든 칸 (격자 밖이면 -1)
   for (let j = 0; j < bs.length; j++) {
     const b = bs[j], c = core(b.t);
-    at[j] = (Math.floor(c.y[b.row] / cell) - gy0) * cols + (Math.floor(c.x[b.row] / cell) - gx0);
+    const cx = Math.floor(c.x[b.row] / cell), cy = Math.floor(c.y[b.row] / cell);
+    at[j] = apart || cx < gx0 || cx > gx1 || cy < gy0 || cy > gy1 ? -1 : (cy - gy0) * cols + (cx - gx0);
   }
   const start = new Int32Array(cols * rows + 1);
-  for (let j = 0; j < bs.length; j++) start[at[j] + 1]++;
+  for (let j = 0; j < bs.length; j++) if (at[j] >= 0) start[at[j] + 1]++;
   for (let k = 0; k < cols * rows; k++) start[k + 1] += start[k];
   const fill = start.slice(0, cols * rows);
   const order = new Int32Array(bs.length);
-  for (let j = 0; j < bs.length; j++) order[fill[at[j]]++] = j;
+  for (let j = 0; j < bs.length; j++) if (at[j] >= 0) order[fill[at[j]]++] = j;
   const found: number[] = [];
-  const half = maxB / 2;
   for (const a of as) {
     const c = core(a.t);
     // 원끼리는 w 를 지름으로 보므로 넓은 쪽 크기로 양쪽을 덮는다. 쓸어 볼 때는 a·b 가 이번 틱 움직인 거리만큼 더
-    const r = Math.max(c.w[a.row], c.h[a.row]) / 2 + half + Math.max(Math.abs(c.vx[a.row] * dt), Math.abs(c.vy[a.row] * dt)) + moveB;
+    const r = reach(c, a.row);
     const x = c.x[a.row], y = c.y[a.row];
     const x0 = Math.floor((x - r) / cell), x1 = Math.floor((x + r) / cell);
     const y0 = Math.floor((y - r) / cell), y1 = Math.floor((y + r) / cell);
@@ -77,13 +98,15 @@ export function forEachCandidate(as: RowRef[], bs: RowRef[], visit: (a: RowRef, 
       for (let j = 0; j < bs.length; j++) visit(a, j);
       continue;
     }
+    if (apart) continue;
     found.length = 0;
     const cx0 = Math.max(x0, gx0), cx1 = Math.min(x1, gx1);
-    for (let cy = Math.max(y0, gy0), cyEnd = Math.min(y1, gy1); cy <= cyEnd; cy++) {
-      const base = (cy - gy0) * cols - gx0;
-      // 한 줄에서 이웃한 칸들은 order 에서도 이어져 있다
-      if (cx0 <= cx1) for (let k = start[base + cx0], end = start[base + cx1 + 1]; k < end; k++) found.push(order[k]);
-    }
+    if (cx0 <= cx1)
+      for (let cy = Math.max(y0, gy0), cyEnd = Math.min(y1, gy1); cy <= cyEnd; cy++) {
+        const base = (cy - gy0) * cols - gx0;
+        // 한 줄에서 이웃한 칸들은 order 에서도 이어져 있다
+        for (let k = start[base + cx0], end = start[base + cx1 + 1]; k < end; k++) found.push(order[k]);
+      }
     if (found.length > 1) found.sort((p, q) => p - q);
     for (let k = 0; k < found.length; k++) visit(a, found[k]);
   }

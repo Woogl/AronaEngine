@@ -299,7 +299,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       index?.set(id, { t, row });
     }
     pending.clear();
-    // 2) 컴포넌트 추가: 같은 테이블이면 값만, 아니면 옛 테이블에서 빼고 새 테이블 끝에 넣는다
+    // 2) 컴포넌트 추가: 같은 테이블이면 값만, 아니면 옛 테이블에서 빼고 새 테이블에 번호 순서로 넣는다
     const moved: [number, Table, RowInit][] = [];
     for (const [id, comps] of adds) {
       const at = find(id);
