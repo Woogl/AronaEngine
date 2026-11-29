@@ -22,7 +22,7 @@ function heroAt(ctx: Ctx): { id: number; x: number; y: number } | undefined {
 /** 모은 유물을 HUD 한 줄로 */
 function relicLine(ctx: Ctx): string {
   const v = vars(ctx.game);
-  return [v[V.hasWing] ? "박쥐 날개" : "", v[V.hasDash] ? "그림자 망토" : ""].filter(Boolean).join(" · ");
+  return [v[V.hasWing] ? "박쥐 날개" : "", v[V.hasDash] ? "그림자 망토" : "", v[V.hasDagger] ? "던지는 단검" : ""].filter(Boolean).join(" · ");
 }
 
 /** 틱 → "분:초" */
@@ -32,21 +32,22 @@ const clock = (ticks: number) => {
 };
 
 /**
- * 구역에 들어온 첫 틱: 들어온 문(vars.entry 와 door.id 가 같은 문) 옆 spawnGap px 에 주인공을 세우고, 얻은 능력을 주인공 필드(wing·dash)로 옮기고,
- * 이미 먹은 유물·조각과 쓰러뜨린 오우거를 지우고, 구역 이름(names[area])을 띄운다. 체력이 0 이면(쓰러진 뒤) 가득 채운다
+ * 구역에 들어온 첫 틱: 들어온 문(vars.entry 와 door.id 가 같은 문) 옆 spawnGap px 에 주인공을 세우고, 얻은 능력을 주인공 필드(wing·dash·knife)로 옮기고,
+ * 이미 먹은 유물·조각, 쓰러뜨린 오우거·드래곤, 꿰뚫은 살점 막을 지우고, 구역 이름(names[area])을 띄운다. 체력이 0 이면(쓰러진 뒤) 가득 채운다
  */
-const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱에 주인공을 들어온 문 옆에 세우고 능력·먹은 유물·쓰러진 오우거·구역 이름을 정리한다", (ctx, p) => {
+const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱에 주인공을 들어온 문 옆에 세우고 능력·먹은 유물·쓰러진 중간 보스·열린 막·구역 이름을 정리한다", (ctx, p) => {
   const v = vars(ctx.game);
   for (const t of ctx.tables(C.hero)) {
     const c = core(t);
-    const arrived = numCol(t, F.hero.arrived), wing = numCol(t, F.hero.wing), dash = numCol(t, F.hero.dash);
+    const arrived = numCol(t, F.hero.arrived), wing = numCol(t, F.hero.wing), dash = numCol(t, F.hero.dash), knife = numCol(t, F.hero.knife);
     const safeX = numCol(t, F.hero.safeX), safeY = numCol(t, F.hero.safeY);
-    if (!arrived || !wing || !dash || !safeX || !safeY) continue;
+    if (!arrived || !wing || !dash || !knife || !safeX || !safeY) continue;
     for (let r = 0; r < t.ids.length; r++) {
       if (arrived[r]) continue;
       arrived[r] = 1;
       wing[r] = v[V.hasWing];
       dash[r] = v[V.hasDash];
+      knife[r] = v[V.hasDagger];
       if (v[V.hp] <= 0) v[V.hp] = v[V.maxHp];
       const ts = ctx.def.tilemap?.tileSize ?? 32;
       for (const d of ctx.tables(C.door)) {
@@ -69,11 +70,13 @@ const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱�
     const kind = numCol(t, F.item.kind);
     for (let r = 0; r < t.ids.length; r++) {
       const k = kind?.[r] ?? 0;
-      const gone = (k === 2 && v[V.hasWing]) || (k === 3 && v[V.hasDash]) || (k === 4 && v[V.shardGate]) || (k === 5 && v[V.shardCrypt]) || (k === 6 && v[V.shardForest]);
+      const gone = (k === 2 && v[V.hasWing]) || (k === 3 && v[V.hasDash]) || (k === 4 && v[V.shardGate]) || (k === 5 && v[V.shardCrypt]) || (k === 6 && v[V.shardForest]) || (k === 7 && v[V.hasDagger]) || (k === 8 && v[V.shardCaverns]);
       if (gone) ctx.destroy(t.ids[r]);
     }
   }
   if (v[V.ogreDown]) for (const t of ctx.tables(C.ogre)) for (const id of t.ids) ctx.destroy(id);
+  if (v[V.dragonDown]) for (const t of ctx.tables(C.dragon)) for (const id of t.ids) ctx.destroy(id);
+  if (v[V.membraneOpen]) for (const t of ctx.tables(C.membrane)) for (const id of t.ids) ctx.destroy(id);
   v[V.banner] = p.names[v[V.area]] ?? "";
   v[V.areaName] = v[V.banner];
   v[V.bannerT] = 0;
@@ -110,15 +113,16 @@ const heroAct = system(
       const c = core(t);
       const col = (f: string) => numCol(t, f);
       const [atk, cd, stun, knock, safeX, safeY] = [col(F.hero.atk), col(F.hero.cd), col(F.hero.stun), col(F.hero.knock), col(F.hero.safeX), col(F.hero.safeY)];
-      const [aim, combo, queued, crouch, climb] = [col(F.hero.aim), col(F.hero.combo), col(F.hero.queued), col(F.hero.crouch), col(F.hero.climb)];
+      const [aim, combo, queued, crouch, climb, toss] = [col(F.hero.aim), col(F.hero.combo), col(F.hero.queued), col(F.hero.crouch), col(F.hero.climb), col(F.hero.toss)];
       const [fromX, fromY, toX, toY] = [col(F.hero.fromX), col(F.hero.fromY), col(F.hero.toX), col(F.hero.toY)];
       const dashing = col(F.dash.ticks);
-      if (!atk || !cd || !stun || !knock || !safeX || !safeY || !aim || !combo || !queued || !crouch || !climb || !fromX || !fromY || !toX || !toY) continue;
+      if (!atk || !cd || !stun || !knock || !safeX || !safeY || !aim || !combo || !queued || !crouch || !climb || !toss || !fromX || !fromY || !toX || !toY) continue;
       for (let r = 0; r < t.ids.length; r++) {
         const id = t.ids[r];
         const ground = !!c.onGround[r];
         if (cd[r] > 0) cd[r] -= 1;
         if (stun[r] > 0) stun[r] -= 1;
+        if (toss[r] > 0) toss[r] -= 1;
         // 턱 오르기: 잡은 자리에서 턱 위로 옮겨 가는 동안 다른 조작은 없다
         if (climb[r] > 0) {
           climb[r] -= 1;
@@ -229,18 +233,18 @@ const swordFollow = system(
   },
 );
 
-/** 주인공 그림 상태 hero.pose: 맞음 → hurt, 턱 오르기 → climb, 대시 → dash, 베기 갈래 → upslash·crouchslash·crouchthrust·plunge·thrust·slash·airslash, 숙임 → crouch, 아니면 motion.state */
-const pose = system({ tag: ref("component") }, "hero.pose 를 맞음·턱 오르기·대시·베기 갈래·숙임·움직임(motion.state) 순으로 정한다. motionState 뒤, animate 앞에 둔다", (ctx, p) => {
+/** 주인공 그림 상태 hero.pose: 맞음 → hurt, 턱 오르기 → climb, 대시 → dash, 베기 갈래 → upslash·crouchslash·crouchthrust·plunge·thrust·slash·airslash, 단검 던지기 → throw, 숙임 → crouch, 아니면 motion.state */
+const pose = system({ tag: ref("component") }, "hero.pose 를 맞음·턱 오르기·대시·베기 갈래·던지기·숙임·움직임(motion.state) 순으로 정한다. motionState 뒤, animate 앞에 둔다", (ctx, p) => {
   const attacks = ["slash", "upslash", "crouchslash", "plunge"];
   for (const t of ctx.tables(p.tag)) {
     const c = core(t);
     const out = fieldCol(t, F.hero.pose), motion = fieldCol(t, F.motion.state);
-    const [atk, stun, dashing, aim, combo, crouch, climb] = [F.hero.atk, F.hero.stun, F.dash.ticks, F.hero.aim, F.hero.combo, F.hero.crouch, F.hero.climb].map((f) => numCol(t, f));
+    const [atk, stun, dashing, aim, combo, crouch, climb, toss] = [F.hero.atk, F.hero.stun, F.dash.ticks, F.hero.aim, F.hero.combo, F.hero.crouch, F.hero.climb, F.hero.toss].map((f) => numCol(t, f));
     if (!out) continue;
     for (let r = 0; r < t.ids.length; r++) {
       const a = aim?.[r] ?? 0, second = !!combo?.[r];
       const attack = a === 2 && second ? "crouchthrust" : a === 0 && second ? "thrust" : a === 0 && !c.onGround[r] ? "airslash" : attacks[a];
-      out[r] = stun?.[r] ? "hurt" : climb?.[r] ? "climb" : dashing?.[r] ? "dash" : atk?.[r] ? attack : crouch?.[r] ? "crouch" : String(motion?.[r] || "idle");
+      out[r] = stun?.[r] ? "hurt" : climb?.[r] ? "climb" : dashing?.[r] ? "dash" : atk?.[r] ? attack : toss?.[r] ? "throw" : crouch?.[r] ? "crouch" : String(motion?.[r] || "idle");
     }
   }
 });
@@ -427,6 +431,16 @@ const demonAI = system(
   },
 );
 
+type FoeRun = (c: ReturnType<typeof core>, r: number, id: number, st: string, tk: number, homeX: number, homeY: number) => void;
+/** tag 를 가진 적마다 run(열, 줄, 번호, fsm 상태, 그 상태로 지난 틱, 처음 자리 x·y) */
+function eachFoe(ctx: Ctx, tag: string, run: FoeRun) {
+  for (const t of ctx.tables(tag)) {
+    const c = core(t);
+    const state = fieldCol(t, F.fsm.state), ticks = numCol(t, F.fsm.ticks), hx = numCol(t, F.foe.homeX), hy = numCol(t, F.foe.homeY);
+    for (let r = 0; r < t.ids.length; r++) run(c, r, t.ids[r], String(state?.[r] ?? ""), ticks?.[r] ?? 0, hx?.[r] ?? c.x[r], hy?.[r] ?? c.y[r]);
+  }
+}
+
 /**
  * 숲의 적. 늑대인간: sight 안 같은 높이에 들어오면 달려와(run, runSpeed) leapRange 안에서 덮치며 뛰어오르고(leapSpeed·leapJump), 내려앉으면 restTicks 숨을 고른다(rest).
  * 흰 새: 주인공이 아래쪽 birdSight 안에 오면 그 자리를 향해 diveSpeed 로 내리꽂고(dive, diveTicks), 처음 자리로 riseSpeed 로 돌아간다(rise).
@@ -441,13 +455,7 @@ const forestFoes = system(
   "늑대인간 달려와 덮치기·흰 새 내리꽂기·악몽마 발 구르다 돌진. foes 뒤, foeKnock 앞에 둔다",
   (ctx, p) => {
     const h = heroAt(ctx);
-    const each = (tag: string, run: (c: ReturnType<typeof core>, r: number, id: number, st: string, tk: number, homeX: number, homeY: number) => void) => {
-      for (const t of ctx.tables(tag)) {
-        const c = core(t);
-        const state = fieldCol(t, F.fsm.state), ticks = numCol(t, F.fsm.ticks), hx = numCol(t, F.foe.homeX), hy = numCol(t, F.foe.homeY);
-        for (let r = 0; r < t.ids.length; r++) run(c, r, t.ids[r], String(state?.[r] ?? ""), ticks?.[r] ?? 0, hx?.[r] ?? c.x[r], hy?.[r] ?? c.y[r]);
-      }
-    };
+    const each = (tag: string, run: FoeRun) => eachFoe(ctx, tag, run);
     const near = (x: number, y: number, range: number, height: number) => !!h && Math.abs(h.x - x) < range && Math.abs(h.y - y) < height;
     each(C.werewolf, (c, r, id, st, tk) => {
       const dx = h ? h.x - c.x[r] : 0;
@@ -527,8 +535,125 @@ const forestFoes = system(
 );
 
 /**
+ * 동굴의 적. 두꺼비: toadSight 안 같은 높이에 주인공이 오면 그쪽을 보고, tongueRange 안이면 혀를 뻗고(attack: tongueAt 틱에 앞에 tongue, attackTicks 뒤 idle),
+ * 아니면 hopEvery 틱마다 hopSpeed·hopJump 로 뛰어 다가온다 (jump, 내려앉을 곳이 낭떠러지·가시면 뛰지 않는다).
+ * 떠도는 혼령(spirit): 처음 자리에서 spiritBob px 일렁이고, 밀려나면 돌아간다 (쏘기는 shoot 모듈).
+ * 인어 괴물: 물속 처음 자리에 숨어 있다가(lurk, 보이지 않음) lurkTicks 가 지나고 주인공이 위쪽 leapRange 안에 오면 leapSpeed 로 뛰어올라(leap) waterFall 중력으로 물에 돌아간다.
+ * 드래곤(중간 보스): dragonSight 안에 주인공이 오면, 등 뒤에 있으면 꼬리를 휘두르며 돌아서고(tail: tailAt 틱에 등 뒤 sweep·lashEvent, tailTicks 뒤 반대쪽을 본다),
+ * 앞에 있으면 breathEvery 틱마다 불을 뿜는다(breath: breathAt 틱에 입 앞 flame 과 바닥을 기는 fire 를 fireSpeed 로·blazeEvent)
+ */
+const cavernFoes = system(
+  {
+    toadSight: num(), hopEvery: num(), hopSpeed: num(), hopJump: num(), tongueRange: num(), tongueAt: num(), attackTicks: num(), tongue: ref("prefab"),
+    spiritBob: num(), leapRange: num(), leapSpeed: num(), leapDrift: num(), lurkTicks: num(), waterFall: num(),
+    dragonSight: num(), breathEvery: num(), breathAt: num(), breathTicks: num(), tailAt: num(), tailTicks: num(),
+    flame: ref("prefab"), sweep: ref("prefab"), fire: ref("prefab"), fireSpeed: num(), blazeEvent: emits(), lashEvent: emits(),
+  },
+  "두꺼비 뛰어 다가와 혀 뻗기·혼령 일렁임·인어 괴물 물에서 뛰어오르기·드래곤 불 뿜기와 꼬리 치며 돌아서기. foes 뒤, foeKnock 앞에 둔다",
+  (ctx, p) => {
+    const h = heroAt(ctx);
+    eachFoe(ctx, C.toad, (c, r, id, st, tk) => {
+      const dx = h ? h.x - c.x[r] : 1e9, f = () => face(c.facing[r]);
+      if (st === "jump") {
+        if (c.onGround[r] && tk > 2) {
+          c.vx[r] = 0;
+          ctx.setFsm(id, "idle");
+        }
+        return;
+      }
+      c.vx[r] = 0;
+      if (st === "attack") {
+        if (tk === p.tongueAt) ctx.spawn(p.tongue, { pos: { x: c.x[r] + f() * (c.w[r] / 2 + 18), y: c.y[r] - 4 } });
+        if (tk >= p.attackTicks) ctx.setFsm(id, "idle");
+        return;
+      }
+      if (!h || Math.abs(dx) > p.toadSight || Math.abs(h.y - c.y[r]) > 64 || !c.onGround[r]) return;
+      c.facing[r] = sign(dx);
+      if (Math.abs(dx) < p.tongueRange) return ctx.setFsm(id, "attack");
+      const land = c.x[r] + f() * 56, foot = c.y[r] + c.h[r] / 2 + 4;
+      if (tk >= p.hopEvery && groundAt(ctx.def, land, foot) && !hazardAt(ctx.def, land, foot - 8)) {
+        [c.vx[r], c.vy[r]] = [f() * p.hopSpeed, -p.hopJump];
+        ctx.setFsm(id, "jump");
+      }
+    });
+    for (const t of ctx.tables(C.spirit)) {
+      const c = core(t);
+      const time = numCol(t, F.foe.t), hx = numCol(t, F.foe.homeX), hy = numCol(t, F.foe.homeY);
+      for (let r = 0; r < t.ids.length; r++) {
+        const [, s] = cosSin(((time?.[r] ?? 0) * 3) % 360);
+        c.vx[r] = ((hx?.[r] ?? c.x[r]) - c.x[r]) * 2;
+        c.vy[r] = ((hy?.[r] ?? c.y[r]) + s * p.spiritBob - c.y[r]) * 3;
+        if (h) c.facing[r] = sign(h.x - c.x[r]);
+      }
+    }
+    eachFoe(ctx, C.meerman, (c, r, id, st, tk, homeX, homeY) => {
+      if (st === "lurk") {
+        [c.x[r], c.y[r], c.vx[r], c.vy[r]] = [homeX, homeY, 0, 0];
+        if (tk >= p.lurkTicks && h && h.y < homeY && Math.abs(h.x - homeX) < p.leapRange) {
+          c.facing[r] = sign(h.x - homeX);
+          [c.vx[r], c.vy[r]] = [face(c.facing[r]) * p.leapDrift, -p.leapSpeed];
+          ctx.setField(id, F.look.alpha, 1);
+          ctx.setFsm(id, "leap");
+        }
+        return;
+      }
+      c.vy[r] += p.waterFall * ctx.dt;
+      if (c.vy[r] > 0 && c.y[r] >= homeY) {
+        ctx.setField(id, F.look.alpha, 0);
+        ctx.setFsm(id, "lurk");
+      }
+    });
+    eachFoe(ctx, C.dragon, (c, r, id, st, tk) => {
+      c.vx[r] = 0;
+      const f = face(c.facing[r]);
+      if (st === "breath") {
+        if (tk === p.breathAt) {
+          const mouth = c.x[r] + f * (c.w[r] / 2 + 6);
+          ctx.spawn(p.flame, { pos: { x: mouth + f * 28, y: c.y[r] - 2 } });
+          ctx.spawn(p.fire, { pos: { x: mouth, y: c.y[r] + 8 }, vel: { x: f * p.fireSpeed, y: 0 } });
+          ctx.emit(p.blazeEvent, id);
+        }
+        if (tk >= p.breathTicks) ctx.setFsm(id, "idle");
+        return;
+      }
+      if (st === "tail") {
+        if (tk === p.tailAt) {
+          ctx.spawn(p.sweep, { pos: { x: c.x[r] - f * (c.w[r] / 2 + 20), y: c.y[r] + 6 } });
+          ctx.emit(p.lashEvent, id);
+        }
+        if (tk >= p.tailTicks) {
+          c.facing[r] = -f;
+          ctx.setFsm(id, "idle");
+        }
+        return;
+      }
+      if (!h || Math.abs(h.x - c.x[r]) > p.dragonSight || Math.abs(h.y - c.y[r]) > 160) return;
+      if (sign(h.x - c.x[r]) !== f) ctx.setFsm(id, "tail");
+      else if (tk >= p.breathEvery) ctx.setFsm(id, "breath");
+    });
+  },
+);
+
+/** 던진 단검(blade): 그림을 날아가는 쪽으로 돌리고, 벽(solid 타일)에 닿으면 hit 를 남기고 사라진다. 이동 뒤에 둔다 */
+const blades = system({ hit: ref("prefab") }, "던진 단검을 날아가는 쪽으로 돌리고 벽에 닿으면 없앤다. 이동 뒤에 둔다", (ctx, p) => {
+  for (const t of ctx.tables(C.blade)) {
+    const c = core(t);
+    for (let r = 0; r < t.ids.length; r++) {
+      const id = t.ids[r];
+      c.facing[r] = 1;
+      ctx.setField(id, F.look.angle, angleOf(c.vx[r], c.vy[r]));
+      const len = Math.sqrt(c.vx[r] * c.vx[r] + c.vy[r] * c.vy[r]) || 1;
+      if (solidAt(ctx.def, c.x[r] + (c.vx[r] / len) * 10, c.y[r] + (c.vy[r] / len) * 10)) {
+        ctx.spawn(p.hit, { at: id });
+        ctx.destroy(id);
+      }
+    }
+  }
+});
+
+/**
  * 베인 적의 넉백·경직: foe.stun 틱 동안 AI 가 정한 속도를 덮어써 foe.kdir 쪽으로 밀려나며 (knockSpeed 에서 줄어듦) 멈칫한다.
- * 무거운 적(foe.heavy: 오우거·악마·악몽마)은 bossKnockSpeed 로 조금만. 적 AI(patrol·foes·forestFoes·crows·ogreAI·demonAI·shoot) 뒤, 이동 앞에 둔다
+ * 무거운 적(foe.heavy: 오우거·악마·악몽마)은 bossKnockSpeed 로 조금만. 적 AI(patrol·foes·forestFoes·crows·cavernFoes·ogreAI·demonAI·shoot) 뒤, 이동 앞에 둔다
  */
 const foeKnock = system(
   { knockSpeed: num(), bossKnockSpeed: num() },
@@ -553,15 +678,18 @@ const foeKnock = system(
 );
 
 /**
- * 게임 규칙: 칼날이 적을 베면(strike) 체력 -slash.dmg (한 번 휘두름에 한 번), 0 이면 poof·killEvent·가끔 heal 을 떨어뜨림 (오우거면 ogreDown, 악마면 dying).
+ * 게임 규칙: 칼날·던진 단검이 적을 베면(strike) 체력 -slash.dmg·blade.dmg (한 번 휘두름·한 자루에 한 번, 단검은 꽂히면 사라진다), 0 이면 poof·killEvent·가끔 heal 을 떨어뜨림
+ * (오우거면 ogreDown, 드래곤이면 dragonDown 과 trophy, 악마면 dying).
  * 아래 찍기(hero.aim 3)로 베면 주인공이 bounce 로 튀어 오른다. 맞으면(hurt) 체력 -1·밀려남·대시 끊김, 용암(burn)은 체력 -1 후 마지막에 선 땅으로. 체력 0 이면 쓰러져(fallen) deathTicks 뒤 그 구역 입구에서 다시.
- * 해골 더미(crack)는 아래 찍기로만 부서지고 (아니면 bonesHint), 안내 자리(hint)에 들어서면 hint.text 를 띄운다.
+ * 해골 더미(crack)는 아래 찍기로만 부서지고 (아니면 bonesHint), 살점 막은 던진 단검(pierce)으로만 열리고 (membraneOpen·openEvent, 칼로 베면 membraneHint), 안내 자리(hint)에 들어서면 hint.text 를 띄운다.
+ * 단검을 던지면(toss) 주인공이 tossTicks 동안 던지는 그림.
  * 유물(pickup)은 능력을 주고 relic 씬을 올린다, 문(travel)은 다음 구역으로, 악마가 무너지면(bossEvent) 기록을 남기고 ending 으로
  */
 const rules = system(
   {
     poof: ref("prefab"), spark: ref("prefab"), fallen: ref("prefab"), heal: ref("prefab"), healChance: num(), deathTicks: num(), bannerTicks: num(),
     relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"), veilHint: str(), stunTicks: num(), bossStunTicks: num(), bounce: num(), bonesHint: str(), crackEvent: emits(),
+    trophy: ref("prefab"), membraneHint: str(), tossTicks: num(), openEvent: emits(),
   },
   "베기·피해·용암·쓰러짐과 다시 시작·유물·문·보스 처치와 기록을 처리한다",
   (ctx, p) => {
@@ -576,9 +704,10 @@ const rules = system(
       const hp = numCol(l.t, F.foe.hp), hitBy = numCol(l.t, F.foe.hitBy);
       if (!hp || !hitBy || hitBy[l.row] === e.a || hp[l.row] <= 0) continue;
       hitBy[l.row] = e.a;
-      hp[l.row] -= Number(s.components.slash?.dmg ?? 1);
+      hp[l.row] -= Number(s.components.slash?.dmg ?? s.components.blade?.dmg ?? 1);
       ctx.setField(e.b, F.blink.ticks, 10);
       ctx.spawn(p.spark, { at: e.b });
+      if (s.components.blade) ctx.destroy(e.a);
       // 아래 찍기로 맞히면 주인공이 bounce 로 튀어 오르고 찍기가 끝난다 (다시 찍을 수 있다)
       const ownerId = Number(s.components.slash?.owner ?? 0), ol = ctx.locate(ownerId);
       const oAim = ol && numCol(ol.t, F.hero.aim), oAtk = ol && numCol(ol.t, F.hero.atk), oCd = ol && numCol(ol.t, F.hero.cd);
@@ -602,8 +731,12 @@ const rules = system(
         continue;
       }
       if (foe?.components.ogre) v[V.ogreDown] = 1;
+      if (foe?.components.dragon) {
+        v[V.dragonDown] = 1;
+        ctx.spawn(p.trophy, { pos: { x: foe.pos.x, y: foe.pos.y - 24 } });
+      }
       ctx.spawn(p.poof, { at: e.b });
-      if (ctx.rng.next() < p.healChance || foe?.components.ogre) ctx.spawn(p.heal, { at: e.b });
+      if (ctx.rng.next() < p.healChance || foe?.components.ogre || foe?.components.dragon) ctx.spawn(p.heal, { at: e.b });
       ctx.emit(p.killEvent, e.b);
       ctx.destroy(e.b);
     }
@@ -682,6 +815,17 @@ const rules = system(
       } else [v[V.banner], v[V.bannerT]] = [p.bonesHint, 0];
     }
     for (const e of ctx.events("hint")) [v[V.banner], v[V.bannerT]] = [String(ctx.get(e.b)?.components.hint?.text ?? ""), 0];
+    // 살점 막: 던진 단검이 꿰뚫으면 터지고, 칼로 베면 어떻게 여는지 알려 준다
+    for (const e of ctx.events("pierce")) {
+      if (!ctx.alive(e.b)) continue;
+      v[V.membraneOpen] = 1;
+      ctx.spawn(p.poof, { at: e.b });
+      ctx.emit(p.openEvent, e.b);
+      ctx.destroy(e.b);
+      ctx.destroy(e.a);
+    }
+    for (const e of ctx.events("nick")) [v[V.banner], v[V.bannerT]] = [p.membraneHint, 0];
+    for (const e of ctx.events("toss")) ctx.setField(e.a, F.hero.toss, p.tossTicks);
 
     for (const e of ctx.events("pickup")) {
       const it = ctx.get(e.b);
@@ -700,10 +844,15 @@ const rules = system(
         v[V.hasDash] = 1;
         ctx.setField(e.a, F.hero.dash, 1);
         [v[V.relicName], v[V.relicText]] = ["그림자 망토", "C 로 앞으로 순식간에 내달린다 (공중에서도)"];
+      } else if (kind === 7) {
+        v[V.hasDagger] = 1;
+        ctx.setField(e.a, F.hero.knife, 1);
+        [v[V.relicName], v[V.relicText]] = ["던지는 단검", "V 로 단검을 던진다 (↑ 를 누르며 던지면 위로)"];
       } else {
         if (kind === 4) v[V.shardGate] = 1;
         if (kind === 5) v[V.shardCrypt] = 1;
         if (kind === 6) v[V.shardForest] = 1;
+        if (kind === 8) v[V.shardCaverns] = 1;
         v[V.maxHp] += 1;
         v[V.hp] = v[V.maxHp];
         [v[V.relicName], v[V.relicText]] = ["생명의 조각", "최대 체력이 1 늘었다"];
@@ -800,4 +949,4 @@ const mapDraw = system(
   },
 );
 
-export const systems: SystemRegistry = { arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, ogreAI, demonAI, foeKnock, rules };
+export const systems: SystemRegistry = { arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, cavernFoes, ogreAI, demonAI, foeKnock, blades, rules };

@@ -421,3 +421,89 @@ test("까마귀는 주인공을 알아채면 날아와 덤비고, 베면 쓰러�
     if (c) s.tap(c.pos.x > hero(s.state)!.pos.x ? "right" : "left");
   });
 });
+
+test("숲 굴 동쪽 문으로 들어가면 지하 동굴 서쪽 문 앞에 서고, 그 문으로 돌아가면 숲 굴 문 앞에 선다", () => {
+  const s = scenario(from("forest", { hp: 99 })).wait(3);
+  for (const w of all(s.state, C.werewolf)) place(s.state, w.id, 30 * TS, 16 * TS);
+  place(s.state, hero(s.state)!.id, 55 * TS, feet(17));
+  s.within(60, (st) => st.scene === "caverns", "지하 동굴로", "right").wait(3);
+  assert.ok(hero(s.state)!.pos.x < 4 * TS && hero(s.state)!.pos.y < 6 * TS, `서쪽 문 앞 ${hero(s.state)!.pos.x},${hero(s.state)!.pos.y}`);
+  assert.equal(s.state.vars.areaName, "지하 동굴");
+  s.within(60, (st) => st.scene === "forest", "숲으로", "left").wait(3);
+  assert.ok(hero(s.state)!.pos.x > 55 * TS && hero(s.state)!.pos.y > 15 * TS, `굴 문 앞 ${hero(s.state)!.pos.x},${hero(s.state)!.pos.y}`);
+});
+
+test("동굴의 적: 두꺼비는 뛰어 다가와 혀를 뻗고, 인어 괴물은 물에서 뛰어오르고, 혼령은 혼불을 쏜다", () => {
+  const s = scenario(from("caverns", { hp: 99 })).wait(3);
+  const toad = all(s.state, C.toad).find((t) => t.pos.y < 6 * TS && t.pos.x > 30 * TS)!;
+  place(s.state, hero(s.state)!.id, toad.pos.x - 150, feet(6));
+  s.within(80, (st) => all(st, C.toad).some((t) => t.components.fsm?.state === "jump"), "두꺼비가 뛴다");
+  s.within(120, (st) => all(st, C.toad).some((t) => t.components.fsm?.state === "attack"), "가까우면 혀를 뻗는다");
+  const s2 = scenario(from("caverns", { hp: 99 })).wait(3);
+  place(s2.state, hero(s2.state)!.id, 38 * TS, feet(14));
+  s2.within(120, (st) => all(st, C.meerman).some((m) => m.components.fsm?.state === "leap" && m.vel.y < 0), "인어 괴물이 뛰어오른다");
+  s2.within(120, (st) => all(st, C.meerman).every((m) => m.components.fsm?.state === "lurk"), "물로 돌아간다");
+  const s3 = scenario(from("caverns", { hp: 99 })).wait(3);
+  const spirit = all(s3.state, C.spirit).find((p) => p.pos.y > 9 * TS)!;
+  place(s3.state, hero(s3.state)!.id, spirit.pos.x + 60, feet(14));
+  s3.within(160, (st) => entities(st).some((e) => e.sprite === "wisp_fly"), "혼불을 쏜다");
+});
+
+test("드래곤은 앞의 주인공에게 불을 뿜고, 등 뒤로 가면 꼬리를 휘두르며 돌아서고, 쓰러뜨리면 던지는 단검을 남긴다", () => {
+  const s = scenario(from("caverns", { hp: 99 })).wait(3);
+  const dragon = all(s.state, C.dragon)[0];
+  place(s.state, hero(s.state)!.id, dragon.pos.x - 160, feet(21));
+  s.within(120, (st) => all(st, C.dragon)[0].components.fsm?.state === "breath", "불을 뿜는다");
+  s.within(40, (st) => entities(st).some((e) => e.sprite === "fireball_fly" && e.vel.x < 0), "불덩이가 주인공 쪽으로 간다");
+  s.wait(30);
+  place(s.state, hero(s.state)!.id, dragon.pos.x + 90, feet(21));
+  s.within(60, (st) => all(st, C.dragon)[0].components.fsm?.state === "tail", "등 뒤면 꼬리를 휘두른다");
+  s.within(60, (st) => all(st, C.dragon)[0].components.fsm?.state === "idle", "돌아선다");
+  assert.equal(all(s.state, C.dragon)[0].facing, 1, "주인공 쪽을 본다");
+  // 위에서 찍어 쓰러뜨린다
+  for (let i = 0; i < 30 && all(s.state, C.dragon).length; i++) {
+    const d = all(s.state, C.dragon)[0];
+    place(s.state, hero(s.state)!.id, d.pos.x, d.pos.y - 70);
+    s.wait(1).hold(["down", "attack"], 1).hold("down", 10).wait(12);
+  }
+  assert.equal(all(s.state, C.dragon).length, 0, "쓰러진다");
+  assert.equal(s.state.vars.dragonDown, 1);
+  const relic = entities(s.state).find((e) => e.components.item?.kind === 7);
+  assert.ok(relic, "단검이 남는다");
+  place(s.state, hero(s.state)!.id, relic.pos.x, relic.pos.y);
+  s.within(5, (st) => st.vars.hasDagger === 1, "단검을 줍는다");
+});
+
+test("단검 없이는 V 가 아무것도 안 하고, 얻으면 V 로 던져 두꺼비를 쓰러뜨리고, ↑+V 는 위로 던지며, 벽에 닿으면 사라진다", () => {
+  const s = scenario(from("caverns", { hp: 99 })).wait(3);
+  s.tap("throw").wait(2);
+  assert.equal(all(s.state, C.blade).length, 0, "단검 없이는 못 던진다");
+  const s2 = scenario(from("caverns", { hp: 99, hasDagger: 1 })).wait(3);
+  const toad = all(s2.state, C.toad).find((t) => t.pos.y < 6 * TS && t.pos.x > 30 * TS)!;
+  place(s2.state, hero(s2.state)!.id, toad.pos.x - 200, feet(6));
+  s2.tap("right").tap("throw").wait(1);
+  assert.equal(all(s2.state, C.blade).length, 1, "던진다");
+  assert.ok(all(s2.state, C.blade)[0].vel.x > 300, "앞으로 난다");
+  for (let i = 0; i < 6 && all(s2.state, C.toad).some((t) => t.id === toad.id); i++) s2.tap("throw").wait(30);
+  assert.ok(!all(s2.state, C.toad).some((t) => t.id === toad.id), "던져서 쓰러뜨린다");
+  s2.wait(40).hold(["up", "throw"], 1).wait(1);
+  const up = all(s2.state, C.blade).find((b) => b.vel.y < -300 && Math.abs(b.vel.x) < 1);
+  assert.ok(up, "위로 던진다");
+  s2.within(30, (st) => !all(st, C.blade).some((b) => b.id === up.id), "천장에 닿으면 사라진다");
+});
+
+test("살점 막은 칼로 베면 안 열리고 방법을 알려 주며, 던진 단검으로 꿰뚫으면 터져 다시 나타나지 않는다", () => {
+  const s = scenario(from("caverns", { hp: 99, hasDagger: 1 })).wait(3);
+  for (const p of all(s.state, C.spirit)) place(s.state, p.id, 5 * TS, 3 * TS);
+  const wall = all(s.state, C.membrane)[0];
+  place(s.state, hero(s.state)!.id, wall.pos.x - 52, feet(6));
+  s.wait(2).hold("right", 1).tap("attack").wait(12);
+  assert.equal(all(s.state, C.membrane).length, 1, "베어도 그대로");
+  assert.match(String(s.state.vars.banner), /던져/, "던지라고 알려 준다");
+  s.hold("right", 1).tap("throw").wait(10);
+  assert.equal(all(s.state, C.membrane).length, 0, "단검이 꿰뚫는다");
+  assert.equal(s.state.vars.membraneOpen, 1);
+  s.within(80, (st) => hero(st)!.pos.x > wall.pos.x + 40, "지나간다", "right");
+  const again = scenario(from("caverns", { hp: 99, membraneOpen: 1 })).wait(2);
+  assert.equal(all(again.state, C.membrane).length, 0, "다시 들어와도 열려 있다");
+});
