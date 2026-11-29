@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "world": {"width":7936,"height":320,"background":"#2b1b4f"},
-  "vars": {"time":90,"dist":0,"camZoom":1.15},
+  "vars": {"time":90,"dist":0,"camZoom":1.15,"stage":6,"stageName":"3-1"},
   "tilemap": {
     "tileSize": 32,
     "legend": {
@@ -31,7 +31,7 @@
   "camera": {"follow":"cam","lookahead":120,"zoom":"camZoom"},
   "bgm": "dash",
   "transition": {"kind":"wipe","seconds":0.5,"color":"#2b1b4f"},
-  "onWin": "clear",
+  "onWin": "boss",
   "onLose": "gameover",
   "backdrop": {
     "sky": ["#2b1b4f","#8a3a78","#e2685f","#ffb36b"],
@@ -80,6 +80,7 @@
     {"icon":"heart","repeat":"lives","x":12,"y":28,"size":18},
     {"text":"{coins}","icon":"coin","x":240,"y":28,"align":"center","size":18},
     {"text":"TIME {time}","x":468,"y":28,"align":"right","size":16},
-    {"bar":{"value":"dist","max":"goal","w":160,"h":6,"back":"#2b1b4f"},"x":160,"y":46,"color":"#ffd166"}
+    {"bar":{"value":"dist","max":"goal","w":160,"h":6,"back":"#2b1b4f"},"x":160,"y":46,"color":"#ffd166"},
+    {"text":"{stageName}","x":12,"y":48,"size":12}
   ]
 }

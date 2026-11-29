@@ -12,7 +12,8 @@
   "systems": [
     {"use":"scenePop","with":{"action":"menu"}},
     {"use":"focus","with":{"confirm":"act","event":"select","tap":"tap","moveEvent":"move"}},
-    {"use":"settings","with":{"lang":"lang","volume":"volume","volumeStep":20}}
+    {"use":"language","with":{"on":"lang"}},
+    {"use":"settings","with":{"volume":"volume","volumeStep":20}}
   ],
   "hud": [
     {"text":"{@settings}","x":480,"y":124,"align":"center","size":36,"color":"#a7d98b"},

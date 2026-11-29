@@ -139,14 +139,12 @@ const interact = system(
   },
 );
 
-/** 설정 화면: 버튼이 낸 이벤트로 언어와 소리 크기를 바꾼다 (씬 전환은 버튼의 goto·push·pop 이 한다) */
+/** 설정 화면: 버튼이 낸 이벤트로 소리 크기를 바꾼다 (언어는 language 모듈, 씬 전환은 버튼의 goto·push·pop 이 한다) */
 const settings = system(
-  { lang: ref("event"), volume: ref("event"), volumeStep: num() },
-  "lang 이벤트마다 다음 언어로 (locale.langs 순서로 돌아가며), volume 이벤트마다 volume 을 volumeStep 만큼 올리고 volumeMax 를 넘으면 0 으로. focus 뒤에 둔다",
+  { volume: ref("event"), volumeStep: num() },
+  "volume 이벤트마다 volume 을 volumeStep 만큼 올리고 volumeMax 를 넘으면 0 으로. focus 뒤에 둔다",
   (ctx, p) => {
     const v = vars(ctx.game);
-    const langs = ctx.def.locale?.langs ?? [v[V.lang]];
-    ctx.events(p.lang).forEach(() => (v[V.lang] = langs[(langs.indexOf(v[V.lang]) + 1) % langs.length]));
     ctx.events(p.volume).forEach(() => (v[V.volume] = v[V.volume] + p.volumeStep > v[V.volumeMax] ? 0 : v[V.volume] + p.volumeStep));
   },
 );
