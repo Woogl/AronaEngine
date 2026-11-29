@@ -13,7 +13,8 @@ import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, sceneBgm, step } from "../sim/world.ts";
 import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, type PlayLog, type PlayRound } from "../sim/playlog.ts";
-import type { GameDef, State, SystemRegistry, Vars } from "../sim/types.ts";
+import type { GameDef, Scalar, State, SystemRegistry, Vars } from "../sim/types.ts";
+import { clampTick, createTimeline, record, stateAt, truncate, withField, withVar } from "../sim/timeline.ts";
 import { numVar } from "../sim/vars.ts";
 
 /** def.save.vars 를 localStorage 에 보관. 시뮬레이션은 시작할 때 값만 받는다 (리플레이에도 기록) */
@@ -182,24 +183,27 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const save = createSave(def);
   let saved = save.load();
   let state: State = createState(def, seed, saved);
-  let inputs: string[][] = [];
+  // 이번 판의 기록 (시작 상태·틱별 입력). at = 지금 state 까지 돌린 틱 수: 되감으면(seek) 기록보다 작고, 거기서 다시 돌리면 그 뒤 기록을 버린다
+  let timeline = createTimeline(state);
+  let at = 0;
+  let edited = false; // 값을 고친 판: 시작 상태(timeline.start)를 리플레이에 함께 남긴다
+  const newRound = (s: State, isEdited: boolean) => ((state = s), (timeline = createTimeline(s)), (at = 0), (edited = isEdited));
   let paused = false;
   const audio = createAudio(def);
   const fx = createFx(def);
   let shown: Frame | undefined; // 마지막으로 만든 프레임 (화면 전환이 지난 씬의 마지막 화면으로 쓴다)
 
   const plays = createPlays(def.id);
-  const round = (): PlayRound => ({ build: BUILD, seed, ...(Object.keys(saved).length ? { saved } : {}), runs: packInputs(inputs), hash: hashState(state) });
+  const round = (): PlayRound => ({ build: BUILD, seed, ...(Object.keys(saved).length ? { saved } : {}), ...(edited ? { start: timeline.start } : {}), runs: packInputs(timeline.inputs.slice(0, at)), hash: hashState(state) });
   // 사람이 그만둔 판도 남긴다: 페이지를 숨기거나 떠날 때 지금 판을 저장한다
-  const keepRound = (done: boolean) => void (inputs.length && plays.write(round(), done));
+  const keepRound = (done: boolean) => void (at && plays.write(round(), done));
   addEventListener("pagehide", () => keepRound(false));
   document.addEventListener("visibilitychange", () => document.hidden && keepRound(false));
   const reset = (s = seed) => {
     keepRound(true);
     seed = s;
     saved = save.pick(state.vars); // 이번 판에서 갱신된 저장값으로 다음 판 시작
-    state = createState(def, seed, saved);
-    inputs = [];
+    newRound(createState(def, seed, saved), false);
     fx.clear();
     shown = undefined; // 지난 판의 화면이 새 판의 화면 전환에 쓰이지 않게
   };
@@ -215,9 +219,11 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const touchPad = shouldShowTouch() ? createTouchPad(def, input.touch, () => audio.unlock()) : undefined;
 
   const tick = (actions: string[]) => {
-    inputs.push(actions);
+    truncate(timeline, at); // 되감은 자리에서 다시 돌리면 그 뒤 기록은 버린다
     const depth = state.below.length;
     state = step(def, systems, state, actions);
+    record(timeline, actions, state);
+    at = timeline.inputs.length;
     audio.onEvents(state.events); // step() 으로 진행해도 소리를 낸다 (녹화). 조용히 돌릴 도구는 mute() 한다
     fx.onEvents(state.events, state.scene, shown);
     if (state.below.length !== depth) fx.clearWorld(); // 씬을 올리거나 내리면 카메라가 바뀐다: 지난 씬 자리의 파티클·파문(이번 틱 것도)이 엉뚱한 곳에 그려지지 않게
@@ -235,11 +241,30 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게
     }
   };
+  // 되감기: 이번 판의 n틱째 상태를 보여 준다 (멈춘다). 다시 돌리면 거기서 이어 간다
+  const seek = (n: number) => {
+    at = clampTick(timeline, n);
+    paused = true;
+    state = stateAt(timeline, def, systems, at);
+    fx.clear();
+    shown = undefined;
+    draw();
+  };
+  // 값 고치기: 고치면 지금까지의 리플레이가 재현되지 않으므로, 지금까지를 한 판으로 남기고 고친 State 를 시작으로 새 판을 연다
+  const edit = (next: State) => {
+    keepRound(true);
+    newRound(next, true);
+    draw();
+  };
   const inspector = createInspector({
     def,
     canvas,
     state: () => state,
     paused: () => paused,
+    ticks: () => ({ at, total: timeline.inputs.length }),
+    seek,
+    setVar: (name, value) => edit(withVar(state, name, value)),
+    setField: (id, path, value) => edit(withField(state, id, path, value)),
     setPaused: (p) => void (paused = p),
     stepOnce: () => {
       if (state.status !== "playing") return;
@@ -302,6 +327,12 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       draw();
       return api.getState();
     },
+    /** 되감기: 이번 판의 n틱째(0 ~ 지금까지 돌린 틱 수) 상태로 가서 멈춘다. 거기서 step·resume 하면 그 뒤 기록을 버리고 이어 간다 */
+    seek: (n: number) => (seek(n), api.getState()),
+    /** 변수 값을 고친다 (같은 타입만). 고친 State 가 새 리플레이의 시작이 된다 (exportReplay 의 그 판에 start 로 남는다) */
+    setVar: (name: string, value: Scalar) => (edit(withVar(state, name, value)), api.getState()),
+    /** 엔티티 값을 고친다: path 는 pos.x·vel.y 같은 코어 값이나 "컴포넌트.필드". 고친 State 가 새 리플레이의 시작이 된다 */
+    setField: (id: number, path: string, value: Scalar) => (edit(withField(state, id, path, value)), api.getState()),
     /** 지금 상태를 그린 프레임이 화면에 오르면 끝나는 Promise (일시정지 중에 스크린샷을 찍기 전에 기다린다. 화면 출력은 한두 프레임 늦고 readback 출력은 더 늦다) */
     shown: () =>
       new Promise<void>((done, fail) => {
@@ -321,6 +352,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     audioStream: () => audio.stream(),
     /** 지금 재생 중인 배경음악 이름 (오디오가 잠겨 있으면 undefined) */
     music: () => audio.music,
+    /** 지금 나가는 소리 크기 0~1 */
     volume: () => audio.level,
     /** 지금 키 표 (액션 → 키들). 키 설정에서 바꾼 값이 반영된다 */
     keys: () => keymap.all(),
@@ -337,8 +369,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       keepRound(true);
       save.clear();
       saved = {};
-      state = createState(def, seed, {});
-      inputs = [];
+      newRound(createState(def, seed, {}), false);
       fx.clear();
       shown = undefined;
     },

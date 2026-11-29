@@ -179,6 +179,18 @@ checks.inspector = await page.evaluate(async () => {
 });
 await page.screenshot({ path: `dist/${game}-inspect.png` });
 checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false), !document.querySelector("#arona-inspector")));
+// 되감기: 50틱째로 가면 그 틱의 상태가 되고, 끝으로 돌아오면 해시가 그대로다 (입력을 다시 돌려 같은 상태). 인스펙터 막대도 같은 틱을 가리킨다
+checks.seek = await page.evaluate(async ({ hash, tick }) => {
+  const e = window.__engine;
+  e.inspect(true);
+  const back = e.seek(50).tick;
+  await new Promise((r) => setTimeout(r, 250));
+  const bar = document.querySelector("#arona-seek");
+  const shown = bar?.value === "50" && bar.max === String(tick);
+  const end = e.seek(tick).tick;
+  e.inspect(false);
+  return back === 50 && shown && end === tick && e.hash() === hash;
+}, { hash: r.hash, tick: r.tick });
 // 플레이 기록: 판을 다시 시작하면 끝난 판이 이 브라우저에 남는다 (위 결정론 스텝의 판: 시드 42, 그 끝 해시)
 checks.playLog = await page.evaluate((hash) => {
   const e = window.__engine;
@@ -186,6 +198,14 @@ checks.playLog = await page.evaluate((hash) => {
   const last = JSON.parse(localStorage.getItem("arona-plays:" + e.def.id) ?? "null")?.rounds.at(-1);
   return !!last && last.seed === 42 && last.hash === hash && last.build === e.exportReplay().rounds.at(-1).build;
 }, r.hash);
+// 값 고치기: 숫자 변수를 고치면 그 값이 되고, 고친 State 가 새 리플레이 판의 시작(start)으로 남는다
+checks.edit = await page.evaluate(() => {
+  const e = window.__engine;
+  const name = Object.keys(e.getState().vars).find((k) => typeof e.getState().vars[k] === "number");
+  if (!name) return true;
+  const to = e.getState().vars[name] + 1;
+  return e.setVar(name, to).vars[name] === to && e.exportReplay().rounds.at(-1).start?.vars[name] === to;
+});
 // 4) 터치 조작 (?touch=1, 휴대폰 가로 화면, 실제 터치 이벤트): 이동 조작을 오른쪽으로 밀고 첫 버튼을 다른 손가락으로 함께 누르면
 //    player 가 오른쪽으로 가고 같은 틱 입력에 right 와 그 버튼 액션이 함께 들어간다 (멀티터치). 이동 조작이 없는 게임(move: none)은 해당 없음
 {
@@ -260,6 +280,8 @@ const WHY = {
   font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",
   notBlank: "스모크 스크린샷이 거의 한 색이면 안 된다 (tools/frame-stats.ts). 렌더러가 아무것도 그리지 않았거나 카메라가 빈 곳을 본다",
   playLog: "판을 다시 시작하면(__engine.reset) 끝난 판이 localStorage 의 arona-plays:<게임> 에 PlayLog 로 남아야 한다 (browser.ts createPlays)",
+  seek: "__engine.seek(50) 은 이번 판의 50틱째 상태로 가고 인스펙터 막대(#arona-seek)가 그 틱을 가리키며, seek(끝 틱) 은 처음 해시로 돌아와야 한다 (engine/sim/timeline.ts)",
+  edit: "__engine.setVar(이름, 값) 은 변수를 고치고, 고친 State 가 exportReplay() 마지막 판의 start 로 남아야 한다",
   inspector: "__engine.inspect(true) 가 인스펙터 패널을 띄워야 한다",
   inspectorOff: "__engine.inspect(false) 가 인스펙터 패널을 닫아야 한다",
   padStick: "게임패드 왼쪽 스틱을 오른쪽으로 0.4 기울이면 같은 틱 입력에 스틱 토큰 \"~x,0\" 과 (게임에 있으면) right 가 함께 있어야 한다 (input.ts stickToken·stickDirs)",

@@ -1,10 +1,12 @@
-// 인스펙터 1차 (브라우저 전용, 시뮬레이션에 영향 없음): 히트박스, 상태 패널(vars·아키타입·fsm·선택한 엔티티), 일시정지·한 틱씩.
+// 인스펙터 (브라우저 전용): 히트박스, 상태 패널(vars·아키타입·fsm·선택한 엔티티), 일시정지·한 틱씩, 되감기(타임라인), 값 고치기.
 //   켜기: F2 또는 주소에 ?inspect. 켠 동안 P = 일시정지/재개, N = 한 틱 진행(일시정지 중), Alt+클릭 = 엔티티 선택.
+//   되감기: 타임라인 막대를 끌면 이번 판의 그 틱 상태를 보여 준다 (멈춘다. 재개하면 거기서 이어 간다).
+//   값 고치기: 이름 칸에 변수 이름(엔티티를 골랐으면 pos.x·health.hp 같은 경로), 값 칸에 값을 적고 Enter.
 //   AI 는 같은 정보를 __engine.dump() 로 읽는다. 이 화면은 사람이 확인할 때 쓴다.
 import { core, entities, fieldCol, numCol, viewRow } from "../sim/ecs.ts";
 import { screenToWorld, viewSize } from "../sim/camera.ts";
 import type { DrawCmd } from "../sim/draw.ts";
-import type { GameDef, State, Vec } from "../sim/types.ts";
+import type { GameDef, Scalar, State, Vec } from "../sim/types.ts";
 
 export interface InspectorHost {
   def: GameDef;
@@ -13,6 +15,19 @@ export interface InspectorHost {
   paused(): boolean;
   setPaused(p: boolean): void;
   stepOnce(): void;
+  /** 이번 판에서 지금 보고 있는 틱(at)과 기록된 틱 수(total) */
+  ticks(): { at: number; total: number };
+  seek(n: number): void;
+  /** 값 고치기 (없는 이름·다른 타입이면 오류를 던진다) */
+  setVar(name: string, value: Scalar): void;
+  setField(id: number, path: string, value: Scalar): void;
+}
+
+/** 값 칸의 글 → 값: 숫자·true·false 는 그 값으로, 그 밖에는 글 그대로 */
+export function parseValue(text: string): Scalar {
+  const t = text.trim();
+  if (t === "true" || t === "false") return t === "true";
+  return t !== "" && Number.isFinite(Number(t)) ? Number(t) : text;
 }
 
 export function createInspector(host: InspectorHost) {
@@ -25,12 +40,59 @@ export function createInspector(host: InspectorHost) {
     if (!on) pausedByInspector = false;
     show();
   };
-  const panel = document.createElement("pre");
+  const panel = document.createElement("div");
   panel.id = "arona-inspector";
   panel.style.cssText =
-    "position:fixed;top:8px;right:8px;max-width:340px;max-height:90vh;overflow:auto;margin:0;padding:8px 10px;z-index:20;" +
-    "background:rgba(2,6,23,0.85);color:#e2e8f0;font:11px/1.4 ui-monospace,Consolas,monospace;border:1px solid #334155;border-radius:6px;white-space:pre-wrap;" +
+    "position:fixed;top:8px;right:8px;width:340px;max-width:90vw;max-height:90vh;overflow:auto;margin:0;padding:8px 10px;z-index:20;box-sizing:border-box;" +
+    "background:rgba(2,6,23,0.85);color:#e2e8f0;font:11px/1.4 ui-monospace,Consolas,monospace;border:1px solid #334155;border-radius:6px;" +
     "user-select:text;-webkit-user-select:text;touch-action:pan-y"; // 페이지는 선택·터치 이동을 막으므로(blockPageZoom) 패널만 다시 연다
+  const text = document.createElement("pre");
+  text.style.cssText = "margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit";
+  const field = "box-sizing:border-box;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font:inherit;padding:2px 4px;min-width:0";
+  // 되감기: 이번 판의 틱을 고르는 막대
+  const seekBar = document.createElement("input");
+  seekBar.id = "arona-seek";
+  seekBar.type = "range";
+  seekBar.min = "0";
+  seekBar.style.cssText = "width:100%;margin:6px 0 2px";
+  seekBar.addEventListener("input", () => {
+    host.seek(Number(seekBar.value));
+    pausedByInspector = true;
+  });
+  const seekNote = document.createElement("div");
+  // 값 고치기: 이름(변수 또는 고른 엔티티의 경로) + 값
+  const editRow = document.createElement("form");
+  editRow.id = "arona-edit";
+  editRow.style.cssText = "display:flex;gap:4px;margin-top:6px";
+  const editName = document.createElement("input"), editValue = document.createElement("input"), editGo = document.createElement("button");
+  editName.style.cssText = field + ";flex:3";
+  editValue.style.cssText = field + ";flex:2";
+  editValue.placeholder = "값";
+  editGo.style.cssText = field + ";cursor:pointer";
+  editGo.textContent = "고치기";
+  const editNote = document.createElement("div");
+  editRow.append(editName, editValue, editGo);
+  editRow.addEventListener("submit", (e) => {
+    e.preventDefault();
+    try {
+      const value = parseValue(editValue.value);
+      // 엔티티를 골랐어도 변수 이름을 적으면 변수를 고친다
+      const name = editName.value.trim();
+      if (selected === undefined || Object.hasOwn(host.state().vars, name)) host.setVar(name, value);
+      else host.setField(selected, name, value);
+      editNote.textContent = "고쳤다: 여기서부터 새 리플레이로 기록한다";
+    } catch (err) {
+      editNote.textContent = err instanceof Error ? err.message : String(err);
+    }
+  });
+  panel.append(text, seekBar, seekNote, editRow, editNote);
+  // 글 칸에 적는 동안 그 키가 게임 조작·재시작(R)·인스펙터 단축키로 가지 않게 (F2 는 닫기라 그대로).
+  // 뗀 키(keyup)는 막지 않는다: 누른 채 글 칸으로 옮겨 와 떼도 게임에서 눌린 채로 남지 않게
+  for (const box of [editName, editValue]) box.addEventListener("keydown", (e) => e.key !== "F2" && e.stopPropagation());
+  // 막대를 놓으면 게임으로 초점을 돌린다 (막대에 남은 초점이 방향키를 가져가지 않게)
+  seekBar.addEventListener("change", () => host.canvas.focus());
+  // 게임 화면을 누르면 글 칸에서 빠져나와 다시 게임 키가 먹는다 (캔버스의 입력 처리가 기본 포커스 이동을 막는다)
+  host.canvas.addEventListener("pointerdown", () => panel.contains(document.activeElement) && host.canvas.focus());
   const show = () => {
     if (on && !panel.isConnected) document.body.append(panel);
     if (!on) panel.remove();
@@ -115,7 +177,12 @@ export function createInspector(host: InspectorHost) {
       }
       if (!sel) selected = undefined;
       const d = { tick: s.tick, scene: [...s.below.map((b) => b.scene), s.scene].join(" > "), status: s.status, vars: s.vars };
-      panel.textContent = [
+      const { at, total } = host.ticks();
+      seekBar.max = String(total);
+      if (document.activeElement !== seekBar) seekBar.value = String(at);
+      seekNote.textContent = `타임라인 ${at} / ${total}틱${at < total ? " (되감음: 재개하면 여기서 이어 간다)" : ""}`;
+      editName.placeholder = selected === undefined ? "변수 이름" : `#${selected} 의 pos.x · 컴포넌트.필드`;
+      text.textContent = [
         `AronaEngine 인스펙터  (F2 닫기 · P ${host.paused() ? "재개" : "일시정지"} · N 한 틱 · Alt+클릭 선택)`,
         `렌더러 ${renderer} · 틱 ${d.tick} · 씬 ${d.scene || "-"} · ${d.status}${host.paused() ? " · 일시정지" : ""}`,
         `vars ${JSON.stringify(d.vars)}`,

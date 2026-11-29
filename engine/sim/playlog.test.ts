@@ -61,4 +61,20 @@ test("replayRound: 기록한 판을 다시 돌리면 같은 해시, 판이 끝�
   assert.equal(again.tick, run.ticks);
   assert.equal(hashState(again), run.hash);
   assert.notEqual(hashState(replayRound(def, systems, { ...rec, seed: 4 })), run.hash);
+  // 값을 고친 판: 고친 State 에서 시작해 그 뒤 입력만 돌린다 (seed 는 쓰지 않는다)
+  const mid = replayRound(def, systems, { ...rec, runs: [[2]] });
+  const edited = { ...mid, vars: { ...mid.vars, best: 1000 } };
+  const tail = replayRound(def, systems, { ...rec, seed: 99, start: edited, runs: [[50]] });
+  assert.equal(tail.tick, run.ticks);
+  assert.equal(tail.status, "lost");
+  assert.ok(Number(tail.vars.best) >= 1000);
+  assert.equal(hashState(replayRound(def, systems, { ...rec, seed: 1, start: edited, runs: [[50]] })), hashState(tail));
+  assert.equal(asPlayLog({ game: "g", rounds: [{ ...rec, start: edited }] })?.rounds[0].start, edited);
+  assert.equal(asPlayLog({ game: "g", rounds: [{ ...rec, start: 3 }] }), undefined);
+  assert.equal(asPlayLog({ game: "g", rounds: [{ ...rec, start: { tick: 1 } }] }), undefined);
+  // 큰 시작 상태를 가진 판이 그 앞의 판을 밀어내지 않는다. 그런 판은 최근 둘만 남긴다
+  let log = { game: "g", rounds: [round(1)] };
+  const limit = JSON.stringify([round(1), round(2), round(3), round(4)]).length;
+  for (const seed of [2, 3, 4]) log = addRound(log, { ...round(seed), start: edited }, limit);
+  assert.deepEqual(log.rounds.map((r) => r.seed), [1, 3, 4]);
 });

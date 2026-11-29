@@ -7,6 +7,8 @@ export interface PlayRound {
   build: string; // 기록한 빌드(커밋). 다른 빌드에서는 같은 결과가 나오지 않을 수 있다
   seed: number;
   saved?: Vars; // 시작 시 저장 데이터 (def.save)
+  /** 값을 고친 판(인스펙터·__engine.setVar·setField)의 시작 상태. 있으면 seed·saved 대신 여기서 시작한다 */
+  start?: State;
   runs: [number, ...string[]][];
   hash: string; // 기록을 남길 때의 State 해시 (재현 확인)
 }
@@ -40,12 +42,26 @@ export function unpackRuns(runs: PlayRound["runs"]): string[][] {
   return inputs;
 }
 
-/** 새 판을 더한 기록. 글자 수가 maxChars 를 넘으면 오래된 판부터 버린다 (새 판 하나는 남긴다) */
+/** 시작 상태(start)를 가진 판을 이만큼만 남긴다 (State 하나가 수십만 글자일 수 있어 글자 수 상한과 따로 센다) */
+const MAX_EDITED_ROUNDS = 2;
+
+/** 새 판을 더한 기록. 글자 수가 maxChars 를 넘으면 오래된 판부터 버린다 (새 판 하나는 남긴다).
+ *  값을 고친 판의 시작 상태(start)는 글자 수에 넣지 않는다 (큰 State 하나가 그 앞의 판들을 밀어내지 않게): 대신 그런 판은 최근 MAX_EDITED_ROUNDS 개만 남긴다 */
 export function addRound(log: PlayLog, round: PlayRound, maxChars: number): PlayLog {
-  const rounds = [...log.rounds, round];
-  while (rounds.length > 1 && JSON.stringify(rounds).length > maxChars) rounds.shift();
+  let rounds = [...log.rounds, round];
+  const edited = rounds.filter((r) => r.start).slice(-MAX_EDITED_ROUNDS);
+  rounds = rounds.filter((r) => !r.start || edited.includes(r));
+  const size = () => JSON.stringify(rounds.map((r) => ({ ...r, start: undefined }))).length;
+  while (rounds.length > 1 && size() > maxChars) rounds.shift();
   return { game: log.game, rounds };
 }
+
+/** State 의 큰 뼈대가 있는지만 본다 (리플레이의 start) */
+const isState = (v: unknown) => {
+  if (typeof v !== "object" || v === null) return false;
+  const { tick, scene, vars, ecs, below } = v as Record<string, unknown>;
+  return typeof tick === "number" && typeof scene === "string" && typeof vars === "object" && vars !== null && typeof ecs === "object" && ecs !== null && Array.isArray(below);
+};
 
 /** 읽어 온 JSON 이 PlayLog 꼴이면 돌려준다 (아니면 undefined) */
 export function asPlayLog(v: unknown): PlayLog | undefined {
@@ -54,8 +70,8 @@ export function asPlayLog(v: unknown): PlayLog | undefined {
   if (typeof game !== "string" || !Array.isArray(rounds)) return undefined;
   const ok = rounds.every((r: unknown) => {
     if (typeof r !== "object" || r === null) return false;
-    const { build, seed, runs, hash } = r as Record<string, unknown>;
-    return typeof build === "string" && typeof seed === "number" && typeof hash === "string" && Array.isArray(runs) &&
+    const { build, seed, runs, hash, start } = r as Record<string, unknown>;
+    return (start === undefined || isState(start)) && typeof build === "string" && typeof seed === "number" && typeof hash === "string" && Array.isArray(runs) &&
       runs.every((u: unknown) => Array.isArray(u) && Number.isInteger(u[0]) && u[0] > 0 && u.slice(1).every((a: unknown) => typeof a === "string"));
   });
   return ok ? { game, rounds: rounds as PlayRound[] } : undefined;
@@ -63,7 +79,7 @@ export function asPlayLog(v: unknown): PlayLog | undefined {
 
 /** 기록한 판을 브라우저와 똑같이 다시 돌린 끝 상태 (판이 끝난(won·lost) 뒤의 입력은 브라우저처럼 버린다) */
 export function replayRound(def: GameDef, systems: SystemRegistry, round: PlayRound): State {
-  let state = createState(def, round.seed, round.saved);
+  let state = round.start ?? createState(def, round.seed, round.saved); // step 은 받은 State 를 고치지 않는다
   for (const input of unpackRuns(round.runs)) {
     if (state.status !== "playing") break;
     state = step(def, systems, state, input);
