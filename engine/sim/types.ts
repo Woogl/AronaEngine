@@ -105,6 +105,8 @@ export interface State {
   held: string[]; // 지난 틱에 눌려 있던 액션 (이름 순, 2번 플레이어부터는 "2:jump" 꼴). ctx.pressed·released 를 계산한다
   /** 진입·이탈 이벤트를 쓰는 overlap 마다 지난 틱에 겹친 쌍 [a, b, a, b, …] (번호 순). 키는 "a>b>event>enterEvent>exitEvent". 씬에 들어가면 비운다 */
   touching: Record<string, number[]>;
+  /** 진행 저장 슬롯마다 저장된 판의 vars 사본, 빈 슬롯은 null (game.json save.slots 개, n번 슬롯은 saves[n - 1]). 타이틀의 "이어하기"·슬롯 화면이 읽는다. ctx.save 가 채운다 */
+  saves: (Vars | null)[];
   /** 지금 곡과 그 곡이 시작된 tick (씬 bgm 이 바뀐 틱에 엔진이 바꾼다, 곡이 없으면 없음. 올린 씬이 다른 곡을 틀었다 내리면 아래 곡은 처음부터). 게임 코드는 ctx.music 으로 읽는다 */
   music?: { name: string; start: number };
 }
@@ -391,8 +393,9 @@ export interface GameDef {
   locale?: LocaleDef;
   /** 대사: 이름 → 줄 목록. 빌트인 시스템 dialogue 가 대화창 엔티티에 한 줄씩 보여 준다 */
   dialogues?: Record<string, { lines: DialogueLine[] }>;
-  /** 브라우저 localStorage 에 저장할 vars (최고 점수 등). 다음 판 시작 시 이 값으로 시작 */
-  save?: { vars: string[] };
+  /** 저장. vars: 판이 바뀌어도 남는 변수들 (최고 점수·설정, 다음 판이 이 값으로 시작하고 진행을 불러와도 지금 값이 남는다).
+   *  slots: 진행 저장 슬롯 수 (ctx.save·ctx.load 가 판 전체를 슬롯에 저장하고 불러온다). version: 옛 저장을 더는 이어 갈 수 없게 게임을 바꿨을 때 올리는 정수 (기본 1, 다른 버전의 저장은 빈 슬롯이 된다). 브라우저는 localStorage 에 둔다 */
+  save?: { vars: string[]; slots?: number; version?: number };
   /** 소리 크기(0~100, 효과음·음악 전체)를 담은 vars 이름. 게임 시스템이 그 변수를 바꾸면 바로 따라간다 (설정 화면, save.vars 에 넣으면 남는다). 브라우저 전용 */
   volume?: string;
   /** 음악만의 소리 크기(0~100)를 담은 vars 이름 (volume 과 곱한다). 브라우저 전용 */
@@ -694,6 +697,11 @@ export interface Ctx {
   push(scene: string): void;
   /** 이번 틱이 끝나면 지금 씬(과 그 엔티티)을 버리고 바로 아래 씬을 멈춘 자리에서 이어 간다. 아래에 씬이 없으면 오류 */
   pop(): void;
+  /** 진행 저장: 이번 틱이 끝난 판 전체(엔티티·깔린 씬·vars)를 슬롯(1 ~ save.slots)에 저장한다 (씬 전환도 끝난 뒤의 상태라, 일시정지 화면에서 pop 과 함께 부르면 게임 화면으로 돌아온 판이 저장된다). "save" 이벤트(a=슬롯)가 난다 */
+  save(slot: number): void;
+  /** 이번 틱이 끝나면 슬롯에 저장된 판으로 바꿔 거기서 이어 간다 (save.vars 변수와 슬롯 요약은 지금 값 그대로). 빈 슬롯(ctx.game.saves[slot - 1] 이 null)이면 오류.
+   *  "load" 이벤트(a=슬롯)가 나고, 불러온 판의 첫 틱에는 "loaded" 이벤트(a=슬롯)가 있어 그 판의 시스템이 ctx.events 로 읽는다 (알림 띄우기 등) */
+  load(slot: number): void;
 }
 
 /** 시스템 하나. params.ts 의 system() 으로 만든다 (파라미터 타입·검증·문서가 한 곳에서 나옴). */
