@@ -79,13 +79,6 @@ const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱�
   v[V.relics] = relicLine(ctx);
 });
 
-/**
- * 주인공 행동 (칼과 몸놀림). attack 을 새로 누르면 attackTicks 동안 벤다 (땅에서는 멈춰 선다), 누른 지 strikeAt 틱에 칼날(slash) 판정.
- * 방향으로 갈래: up 을 누르면 위 베기(aim 1), 땅에서 down 이면 숙여 베기(aim 2), 공중에서 down 이면 아래 찍기(aim 3: 땅에 닿거나 적을 벨 때까지 plungeFall 로 내려꽂으며 칼날이 계속 나온다).
- * 땅에서 휘두르는 중(strikeAt 뒤)에 다시 누르면 끝나자마자 두 번째 타(찌르기, combo 1)가 쿨다운 없이 나간다.
- * 땅에서 down 을 누르고 있으면 숙인다 (몸 높이 crouchH, 위가 막혀 있으면 일어서지 않는다). 공중에서 벽 쪽을 누르며 턱 끝이 머리 아래 grabTop~grabBottom px 에 오면
- * 턱을 잡고 climbTicks 동안 올라선다. 맞은 뒤 stun 동안은 knock 쪽으로 knockSpeed 로 밀려나고 조작이 안 먹는다. 땅에 서 있으면 그 자리를 용암에서 돌아올 곳(safeX·safeY)으로 적는다
- */
 /** owner 가 휘두른 칼날(slash)을 모두 거둔다 (아래 찍기가 끝나거나 맞았을 때 남은 칼날이 엉뚱한 자리에서 베지 않게) */
 function dropSlashes(ctx: Ctx, owner: number) {
   for (const t of ctx.tables(C.slash)) {
@@ -94,6 +87,13 @@ function dropSlashes(ctx: Ctx, owner: number) {
   }
 }
 
+/**
+ * 주인공 행동 (칼과 몸놀림). attack 을 새로 누르면 attackTicks 동안 벤다 (땅에서는 멈춰 선다), 누른 지 strikeAt 틱에 칼날(slash) 판정.
+ * 방향으로 갈래: up 을 누르면 위 베기(aim 1), 땅에서 down 이면 숙여 베기(aim 2), 공중에서 down 이면 아래 찍기(aim 3: 땅에 닿거나 적을 벨 때까지 plungeFall 로 내려꽂으며 칼날이 계속 나온다).
+ * 땅에서 휘두르는 중(strikeAt 뒤)에 다시 누르면 끝나자마자 두 번째 타(찌르기, combo 1)가 쿨다운 없이 나간다.
+ * 땅에서 down 을 누르고 있으면 숙인다 (몸 높이 crouchH, 위가 막혀 있으면 일어서지 않는다). 공중에서 벽 쪽을 누르며 턱 끝이 머리 아래 grabTop~grabBottom px 에 오면
+ * 턱을 잡고 climbTicks 동안 올라선다. 맞은 뒤 stun 동안은 knock 쪽으로 knockSpeed 로 밀려나고 조작이 안 먹는다. 땅에 서 있으면 그 자리를 용암에서 돌아올 곳(safeX·safeY)으로 적는다
+ */
 const heroAct = system(
   {
     attack: ref("action"), up: ref("action"), down: ref("action"), left: ref("action"), right: ref("action"), slash: ref("prefab"),
