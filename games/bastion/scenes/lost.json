@@ -4,12 +4,12 @@
   "result": "lost",
   "widgets": [
     {"panel":{"w":1024,"h":576,"color":"#1b263366"},"x":512,"y":288},
-    {"panel":{"w":560,"h":300,"color":"#1b2633cc"},"x":512,"y":288}
+    {"panel":{"w":560,"h":300},"x":512,"y":288}
   ],
   "initial": [{"prefab":"again_button","pos":{"x":512,"y":384}}],
   "systems": [{"use":"sceneChange","with":{"action":["build","tap"],"scene":"title","afterTicks":60}}],
   "hud": [
-    {"text":"기지 함락","x":512,"y":226,"align":"center","size":52,"color":"#ff8a80"},
+    {"text":"기지 함락","x":512,"y":226,"align":"center","size":52,"color":"#ffe3df"},
     {"text":"웨이브 {wave} 에서 무너졌다","x":512,"y":268,"align":"center","size":19,"color":"#ffffff"}
   ]
 }

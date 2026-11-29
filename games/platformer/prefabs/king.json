@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"king":{},"fsm":{"state":"p1"},"blink":{}},
-  "collider": {"w":56,"h":44},
+  "collider": {"w":104,"h":100},
   "sprite": "king_walk",
   "facing": -1
 }

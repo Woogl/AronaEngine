@@ -1,0 +1,441 @@
+{
+  "$schema": "../../schema/game.schema.json",
+  "schemaVersion": 1,
+  "id": "gloomspire",
+  "title": "Gloomspire",
+  "description": "저주받은 첨탑을 탐험하며 잃어버린 힘을 되찾고 악마를 쓰러뜨리는 고딕 메트로배니아.",
+  "tickRate": 60,
+  "world": {"width":480,"height":288,"background":"#07080a"},
+  "view": {"width":480,"height":270},
+  "camera": {"follow":"player","lookahead":48},
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "up": {"keys":["ArrowUp","w"]},
+    "down": {"keys":["ArrowDown","s"]},
+    "jump": {"keys":["z"," ","k"],"pad":["A"],"label":"점프"},
+    "attack": {"keys":["x","j"],"pad":["X","B"],"label":"공격"},
+    "dash": {"keys":["c","Shift","l"],"pad":["RB","LB","Y"],"label":"대시"},
+    "start": {"keys":["Enter"],"pad":["Start"],"label":"시작"}
+  },
+  "touch": {"move":"dpad","buttons":["jump","attack","dash"]},
+  "vars": {
+    "hp": 5,
+    "maxHp": 5,
+    "entry": 0,
+    "area": "",
+    "banner": "",
+    "relics": "",
+    "bannerT": 0,
+    "hasWing": 0,
+    "hasDash": 0,
+    "shardGate": 0,
+    "shardCrypt": 0,
+    "ogreDown": 0,
+    "relicName": "",
+    "relicText": "",
+    "bossHp": 0,
+    "bossMax": 1,
+    "time": 0,
+    "deaths": 0,
+    "downT": 0,
+    "timeText": "",
+    "best": 0,
+    "bestText": "-"
+  },
+  "save": {"vars":["best","bestText"]},
+  "startScene": "title",
+  "transition": {"kind":"fade","seconds":0.5,"color":"#000000"},
+  "post": {"bloom":{"strength":0.5,"threshold":0.72,"radius":6},"vignette":0.45},
+  "components": {
+    "player": {},
+    "hero": {
+      "atk": 0,
+      "cd": 0,
+      "stun": 0,
+      "knock": 0,
+      "pose": "idle",
+      "arrived": 0,
+      "wing": 0,
+      "dash": 0,
+      "safeX": 0,
+      "safeY": 0,
+      "dead": 0
+    },
+    "slash": {"owner":0,"dmg":1},
+    "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0},
+    "harm": {},
+    "shot": {},
+    "walker": {},
+    "flyer": {},
+    "hound": {},
+    "creeper": {},
+    "skull": {},
+    "ghost": {},
+    "eye": {},
+    "beast": {},
+    "ogre": {},
+    "demon": {},
+    "item": {"kind":0},
+    "door": {"to":"","entry":0,"id":0,"side":1},
+    "trail": {},
+    "crow": {"scared":0}
+  },
+  "initial": [],
+  "systems": [
+    {
+      "use": "arrive",
+      "with": {"spawnGap":56,"names":{"gate":"성문 앞 · 잿빛 마을","hall":"대회랑","crypt":"지하 납골당","lair":"첨탑 꼭대기"}}
+    },
+    {"use":"inputMove","with":{"tag":"hero","speed":135,"axes":"x","accel":1400,"decel":1900,"airControl":0.85}},
+    {"use":"jump","with":{"tag":"hero","jump":420,"jumpCut":0.45,"airJumps":"hero.wing","jumpEvent":"jump"}},
+    {
+      "use": "heroAct",
+      "with": {
+        "attack": "attack",
+        "slash": "slash",
+        "attackTicks": 20,
+        "strikeAt": 5,
+        "cooldownTicks": 24,
+        "knockSpeed": 150,
+        "swingEvent": "swing"
+      }
+    },
+    {"use":"gravity","with":{"tag":"hero","g":1100,"maxFall":520}},
+    {"use":"gravity","with":{"tag":"walker","g":1100,"maxFall":520}},
+    {
+      "use": "dash",
+      "with": {
+        "tag": "hero",
+        "action": "dash",
+        "speed": 340,
+        "dashTicks": 14,
+        "cooldownTicks": 22,
+        "ghost": "afterimage",
+        "ghostEveryTicks": 3,
+        "onlyIf": "hero.dash",
+        "event": "dash"
+      }
+    },
+    {"use":"patrol","with":{"tag":"hound","speed":55}},
+    {"use":"patrol","with":{"tag":"creeper","speed":32}},
+    {
+      "use": "foes",
+      "with": {
+        "houndSight": 150,
+        "houndSpeed": 190,
+        "skullSpeed": 34,
+        "ghostSight": 110,
+        "ghostSpeed": 46,
+        "eyeSpeed": 60,
+        "eyeRange": 90
+      }
+    },
+    {
+      "use": "ogreAI",
+      "with": {"sight":220,"speed":48,"reach":58,"windup":26,"swing":42,"rest":34,"smash":"smash","smashEvent":"smash"}
+    },
+    {
+      "use": "demonAI",
+      "with": {
+        "orb": "orb",
+        "minion": "skull",
+        "poof": "poof",
+        "orbSpeed": 120,
+        "everyTicks": 150,
+        "fastEveryTicks": 95,
+        "count": 5,
+        "fastCount": 7,
+        "spread": 70,
+        "dyingTicks": 150,
+        "volleyEvent": "volley",
+        "bossEvent": "bossdown"
+      }
+    },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "beast",
+        "shot": "fireball",
+        "speed": 150,
+        "everyTicks": 140,
+        "aimAt": "player",
+        "reach": 260,
+        "lineOfSight": true,
+        "muzzle": 18,
+        "pivot": [0,-14],
+        "fireEvent": "breath"
+      }
+    },
+    {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land"}},
+    {"use":"moveAndCollide","with":{"tag":"walker"}},
+    {"use":"move","with":{"tag":["flyer","shot","crow"]}},
+    {"use":"swordFollow","with":{"reach":22,"rise":4}},
+    {"use":"motionState","with":{"tag":"hero"}},
+    {"use":"pose","with":{"tag":"hero"}},
+    {
+      "use": "animate",
+      "with": {
+        "tag": "hero",
+        "state": "hero.pose",
+        "pictures": {
+          "idle": "knight_idle",
+          "run": "knight_run",
+          "jump": "knight_jump",
+          "fall": "knight_fall",
+          "slash": "knight_slash",
+          "airslash": "knight_airslash",
+          "hurt": "knight_hurt",
+          "dash": "knight_dash"
+        }
+      }
+    },
+    {"use":"animate","with":{"tag":"hound","state":"fsm.state","pictures":{"walk":"hound_walk","run":"hound_run"}}},
+    {
+      "use": "animate",
+      "with": {
+        "tag": "ghost",
+        "state": "fsm.state",
+        "pictures": {"idle":"ghost_idle","appear":"ghost_appear","chase":"ghost_chase"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {"tag":"beast","state":"fsm.state","pictures":{"idle":"beast_idle","breath":"beast_breath"}}
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "ogre",
+        "state": "fsm.state",
+        "pictures": {"idle":"ogre_idle","walk":"ogre_walk","windup":"ogre_attack","rest":"ogre_idle"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "demon",
+        "state": "fsm.state",
+        "pictures": {"hover":"demon_idle","attack":"demon_attack","dying":"demon_idle"}
+      }
+    },
+    {"use":"overlap","with":{"a":"slash","b":"foe","event":"strike"}},
+    {"use":"overlap","with":{"a":"hero","b":"harm","event":"ouch"}},
+    {"use":"overlap","with":{"a":"hero","b":"item","enterEvent":"pickup"}},
+    {"use":"overlap","with":{"a":"hero","b":"door","enterEvent":"travel"}},
+    {"use":"touchHazard","with":{"tag":"hero","event":"burn"}},
+    {"use":"hurt","with":{"on":"ouch","invulnTicks":70,"knockback":200,"event":"hurt"}},
+    {
+      "use": "rules",
+      "with": {
+        "poof": "poof",
+        "spark": "spark",
+        "fallen": "fallen",
+        "heal": "heal",
+        "healChance": 0.25,
+        "deathTicks": 100,
+        "bannerTicks": 160,
+        "relic": "relic",
+        "ending": "ending",
+        "killEvent": "kill",
+        "bossEvent": "bossdown"
+      }
+    },
+    {"use":"crows","with":{"scareDistance":70,"flySpeed":120}},
+    {"use":"outside","with":{"tag":"shot","margin":16,"destroy":true}},
+    {"use":"countdown","with":{"field":"blink.ticks"}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "item",
+        "field": "look.scale",
+        "from": 1,
+        "to": 1.15,
+        "seconds": 0.7,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
+    {"use":"tween","with":{"tag":"trail","field":"look.alpha","from":0.5,"to":0,"seconds":0.2}}
+  ],
+  "particles": {
+    "embers": {
+      "count": 10,
+      "speed": [30,110],
+      "lifespan": 0.5,
+      "size": 2,
+      "colors": ["#ffb347","#ff5e3a","#ffe9a8"],
+      "gravity": -60,
+      "blend": "add"
+    },
+    "dust": {"count":6,"speed":[20,70],"lifespan":0.3,"size":2,"colors":["#8b8574","#c9bfa3"],"angle":-90,"spread":160},
+    "blood": {"count":14,"speed":[60,180],"lifespan":0.45,"size":2,"colors":["#c0303c","#ff8080"],"gravity":400},
+    "glow": {
+      "count": 22,
+      "speed": [30,130],
+      "lifespan": 0.8,
+      "size": 2,
+      "colors": ["#9be7ff","#ffffff","#e8d9a8"],
+      "angle": -90,
+      "spread": 170,
+      "blend": "add"
+    },
+    "soul": {"count":30,"speed":[40,200],"lifespan":1,"size":3,"colors":["#4fd8ff","#ffffff","#7a2bd6"],"blend":"add"}
+  },
+  "fx": {
+    "strike": "embers",
+    "land": "dust",
+    "hurt": "blood",
+    "burn": "embers",
+    "pickup": "glow",
+    "kill": "soul",
+    "dash": "dust",
+    "bossdown": "soul"
+  },
+  "shake": {"hurt":4,"kill":2,"smash":5,"bossdown":9,"burn":3},
+  "sounds": {
+    "swing": {"wave":"sawtooth","freq":1400,"freqEnd":300,"duration":0.08,"volume":0.05},
+    "hit": {"wave":"square","freq":300,"freqEnd":90,"duration":0.09,"volume":0.09},
+    "kill": {"wave":"sawtooth","freq":220,"freqEnd":40,"duration":0.3,"volume":0.12},
+    "ouch": {"wave":"square","freq":480,"freqEnd":120,"duration":0.25,"volume":0.12},
+    "hop": {"wave":"triangle","freq":300,"freqEnd":560,"duration":0.08,"volume":0.07},
+    "whoosh": {"wave":"sawtooth","freq":900,"freqEnd":160,"duration":0.16,"volume":0.06},
+    "chime": {"wave":"triangle","freq":660,"freqEnd":1760,"duration":0.45,"volume":0.14},
+    "door": {"wave":"sawtooth","freq":70,"freqEnd":160,"duration":0.35,"volume":0.07},
+    "fire": {"wave":"sawtooth","freq":160,"freqEnd":60,"duration":0.25,"volume":0.06},
+    "thud": {"wave":"triangle","freq":140,"freqEnd":50,"duration":0.22,"volume":0.16},
+    "roar": {"wave":"sawtooth","freq":90,"freqEnd":30,"duration":0.9,"volume":0.16},
+    "sizzle": {"wave":"square","freq":900,"freqEnd":200,"duration":0.3,"volume":0.08},
+    "select": {"wave":"triangle","freq":440,"freqEnd":880,"duration":0.12,"volume":0.08}
+  },
+  "sfx": {
+    "swing": "swing",
+    "strike": "hit",
+    "kill": "kill",
+    "hurt": "ouch",
+    "jump": "hop",
+    "dash": "whoosh",
+    "pickup": "chime",
+    "travel": "door",
+    "breath": "fire",
+    "smash": "thud",
+    "bossdown": "roar",
+    "burn": "sizzle",
+    "choose": "select",
+    "volley": "fire"
+  },
+  "music": {
+    "title": {
+      "bpm": 66,
+      "stepsPerBeat": 2,
+      "voices": [
+        {
+          "wave": "triangle",
+          "volume": 0.09,
+          "notes": "D5 _ _ _ C5 _ A#4 _ A4 _ _ _ G4 _ A4 _ F4 _ _ G4 A4 _ D5 _ C#5 _ _ _ _ _ _ _ D5 _ _ _ F5 _ E5 _ D5 _ _ _ C5 _ A#4 _ A4 _ _ G4 F4 _ E4 _ D4 _ _ _ _ _ _ _"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.12,
+          "notes": "D3 _ _ _ _ _ _ _ A#2 _ _ _ _ _ _ _ F2 _ _ _ _ _ _ _ A2 _ _ _ _ _ _ _ D3 _ _ _ _ _ _ _ A#2 _ _ _ _ _ _ _ C3 _ _ _ _ _ _ _ D3 _ _ _ _ _ _ _"
+        },
+        {
+          "wave": "triangle",
+          "volume": 0.05,
+          "notes": "A3 _ _ _ _ _ _ _ F3 _ _ _ _ _ _ _ A3 _ _ _ _ _ _ _ E3 _ _ _ _ _ _ _ A3 _ _ _ _ _ _ _ F3 _ _ _ _ _ _ _ G3 _ _ _ _ _ _ _ A3 _ _ _ _ _ _ _"
+        }
+      ]
+    },
+    "gate": {
+      "bpm": 112,
+      "stepsPerBeat": 2,
+      "voices": [
+        {
+          "wave": "square",
+          "volume": 0.045,
+          "notes": "D5 _ - D5 F5 _ E5 _ D5 _ C5 _ A4 _ _ _ A#4 _ - A#4 D5 _ C5 _ A#4 _ A4 _ G4 _ _ _ A4 _ - A4 C5 _ A#4 _ A4 _ G4 _ F4 _ E4 _ D4 _ E4 _ F4 _ G4 _ A4 _ _ _ C#5 _ _ _"
+        },
+        {
+          "wave": "triangle",
+          "volume": 0.13,
+          "notes": "D2 D3 D2 D3 D2 D3 D2 D3 D2 D3 D2 D3 D2 D3 D2 D3 A#1 A#2 A#1 A#2 A#1 A#2 A#1 A#2 A#1 A#2 A#1 A#2 A#1 A#2 A#1 A#2 F2 F3 F2 F3 F2 F3 F2 F3 F2 F3 F2 F3 F2 F3 F2 F3 A1 A2 A1 A2 A1 A2 A1 A2 A1 A2 A1 A2 A1 A2 A1 A2"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.1,
+          "notes": "C2 - - - C2 - - - C2 - - - C2 - - - C2 - - - C2 - - - C2 - - - C2 - - - C2 - - - C2 - - - C2 - - - C2 - - - C2 - - - C2 - - - C2 - - - C2 - - -"
+        }
+      ]
+    },
+    "hall": {
+      "bpm": 92,
+      "stepsPerBeat": 2,
+      "voices": [
+        {
+          "wave": "triangle",
+          "volume": 0.08,
+          "notes": "A4 _ C5 _ E5 _ A5 _ G#5 _ _ _ E5 _ _ _ F5 _ E5 _ D5 _ C5 _ B4 _ _ _ E4 _ _ _ A4 _ C5 _ E5 _ A5 _ B5 _ _ _ G#5 _ _ _ A5 _ G5 _ F5 _ E5 _ E5 _ _ _ _ _ _ _"
+        },
+        {
+          "wave": "square",
+          "volume": 0.03,
+          "notes": "A3 _ E4 _ A3 _ E4 _ A3 _ E4 _ A3 _ E4 _ D4 _ F4 _ D4 _ F4 _ E4 _ G#4 _ E4 _ G#4 _ A3 _ E4 _ A3 _ E4 _ A3 _ E4 _ A3 _ E4 _ D4 _ F4 _ D4 _ F4 _ E4 _ G#4 _ E4 _ G#4 _"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.12,
+          "notes": "A2 _ _ _ _ _ _ _ A2 _ _ _ _ _ _ _ D2 _ _ _ _ _ _ _ E2 _ _ _ _ _ _ _ A2 _ _ _ _ _ _ _ A2 _ _ _ _ _ _ _ D2 _ _ _ _ _ _ _ E2 _ _ _ _ _ _ _"
+        }
+      ]
+    },
+    "crypt": {
+      "bpm": 72,
+      "stepsPerBeat": 2,
+      "voices": [
+        {
+          "wave": "sine",
+          "volume": 0.09,
+          "notes": "E5 _ _ _ _ _ - - G5 _ F#5 _ E5 _ _ _ B4 _ _ _ _ _ _ _ - - - - - - - - C5 _ _ _ _ _ - - D5 _ C5 _ B4 _ _ _ A#4 _ _ _ _ _ _ _ - - - - - - - -"
+        },
+        {
+          "wave": "triangle",
+          "volume": 0.07,
+          "notes": "E3 _ B3 _ G3 _ B3 _ E3 _ B3 _ G3 _ B3 _ E3 _ B3 _ G3 _ B3 _ E3 _ B3 _ G3 _ B3 _ C3 _ G3 _ E3 _ G3 _ C3 _ G3 _ E3 _ G3 _ B2 _ F#3 _ D#3 _ F#3 _ B2 _ F#3 _ D#3 _ F#3 _"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.11,
+          "notes": "E2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ E2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ C2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ B1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _"
+        }
+      ]
+    },
+    "boss": {
+      "bpm": 150,
+      "stepsPerBeat": 2,
+      "voices": [
+        {
+          "wave": "square",
+          "volume": 0.045,
+          "notes": "E5 E5 G5 E5 A#5 _ A5 _ G5 F#5 G5 E5 D5 _ E5 _ E5 E5 G5 E5 B5 _ A#5 _ A5 G5 F#5 G5 E5 _ _ _ C5 C5 E5 C5 G5 _ F#5 _ E5 D#5 E5 C5 B4 _ C5 _ D#5 _ F#5 _ A5 _ B5 _ D#6 _ _ _ B5 _ _ _"
+        },
+        {
+          "wave": "sawtooth",
+          "volume": 0.05,
+          "notes": "E2 E2 E3 E2 E2 E2 E3 E2 E2 E2 E3 E2 E2 E2 E3 E2 E2 E2 E3 E2 E2 E2 E3 E2 E2 E2 E3 E2 E2 E2 E3 E2 C2 C2 C3 C2 C2 C2 C3 C2 C2 C2 C3 C2 C2 C2 C3 C2 B1 B1 B2 B1 B1 B1 B2 B1 B1 B1 B2 B1 B1 B1 B2 B1"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.11,
+          "notes": "C2 - C2 - C2 C2 - - C2 - C2 - C2 C2 - - C2 - C2 - C2 C2 - - C2 - C2 - C2 C2 - - C2 - C2 - C2 C2 - - C2 - C2 - C2 C2 - - C2 - C2 - C2 C2 - - C2 - C2 - C2 C2 - -"
+        }
+      ]
+    }
+  },
+  "ui": {
+    "text": {"size":14,"color":"#e8d9a8"},
+    "button": {"w":150,"h":30,"color":"#2a1418","outline":"#c0525a","gap":8},
+    "panel": {"color":"#14100cf0"}
+  },
+  "hud": []
+}
