@@ -22,13 +22,13 @@ const gunPhase = system(
 /**
  * 메카 보스: 플레이어를 바라보고, 땅에서는 keepAway 거리를 두려 walkSpeed 로 다가가거나 물러난다 (집 자리에서 왼쪽으로 reach 안, 오른쪽으로는 안 감).
  * hopEveryTicks 마다 제자리에서 hopSpeed 로 쿵 뛰고, hotState(과열 단계)에서는 대신 leapEveryTicks 마다 leapSpeed 로 플레이어 쪽에 크게 뛰어든다
- * (leapTicks 동안 날아갈 가로 속도). 착지하면 quakeEvent 와 함께 발 양옆으로 wave 를 waveSpeed 로 내보낸다 (벽에 막히면 사라진다. 처음 떨어져 내릴 때 mech.air 2 는 물결 없이 introTicks 동안 버틴다).
+ * (leapTicks 동안 날아갈 가로 속도). 착지하면 quakeEvent 와 함께 발 양옆으로 wave 를 waveSpeed 로 내보낸다 (벽에 막히면 사라진다. 처음 떨어져 내릴 때 mech.air 2 는 물결 없이, 그 뒤 introTicks 동안은 쏘거나 뛰지 않는다).
  * 달린 포는 땅에 서 있고 버티는 시간이 지났을 때만 bossgun.ready=1 (shoot onlyIf).
  * hotState 에 처음 들어가면 overheatEvent. 포가 쏘면(cannon 이벤트) kickTicks 동안 쏘는 자세. 자세는 mech.pose (aim·fire·jump, 과열이면 hot_ 앞붙임) 를 animate 가 그림으로.
  */
 const mech = system(
   { tag: ref("component"), walkSpeed: num(), keepAway: num(), introTicks: num(), reach: num(), hopEveryTicks: num(), hopSpeed: num(), leapEveryTicks: num(), leapSpeed: num(), leapTicks: num(), wave: ref("prefab"), waveSpeed: num(), kickTicks: num(), hotState: str(), quakeEvent: emits(), overheatEvent: emits() },
-  "메카: 땅에서 keepAway 거리를 두고 걷기(집에서 왼쪽 reach 안) / hopEveryTicks 마다 제자리 쿵 (hotState 면 leapEveryTicks 마다 플레이어 쪽으로 큰 점프) / 착지하면 quakeEvent·양옆으로 wave / 처음 내려서면 물결 없이 introTicks 버팀 / 포는 땅에 서 있을 때만 bossgun.ready=1 / 처음 hotState 면 overheatEvent / cannon 이벤트면 kickTicks 동안 fire 자세 / mech.pose = aim·fire·jump (과열이면 hot_)",
+  "메카: 땅에서 keepAway 거리를 두고 걷기(집에서 왼쪽 reach 안) / hopEveryTicks 마다 제자리 쿵 (hotState 면 leapEveryTicks 마다 플레이어 쪽으로 큰 점프) / 착지하면 quakeEvent·양옆으로 wave / 처음 내려서면 물결 없이 introTicks 동안 쏘거나 뛰지 않음 / 포는 땅에 서 있을 때만 bossgun.ready=1 / 처음 hotState 면 overheatEvent / cannon 이벤트면 kickTicks 동안 fire 자세 / mech.pose = aim·fire·jump (과열이면 hot_)",
   (ctx, p) => {
     const pl = ctx.rows(C.player)[0];
     const px = pl ? core(pl.t).x[pl.row] : undefined;
@@ -62,7 +62,7 @@ const mech = system(
           c.vx[r] = 0;
           ctx.emit(p.quakeEvent, id);
           const y = c.y[r] + c.h[r] / 2 - (ctx.def.prefabs[p.wave]?.collider?.h ?? 0) / 2;
-          if (arrival) timer[r] = -p.introTicks; // 내려선 뒤 introTicks 동안은 쏘지도 뛰지도 않고 버틴다
+          if (arrival) timer[r] = -p.introTicks; // 내려선 뒤 introTicks 동안은 쏘거나 뛰지 않는다 (걷기는 한다)
           else for (const dir of [-1, 1]) ctx.spawn(p.wave, { pos: { x: c.x[r] + (dir * c.w[r]) / 2, y }, vel: { x: dir * p.waveSpeed, y: 0 }, facing: dir });
         } else if (c.onGround[r] && px !== undefined) {
           timer[r] += 1;
@@ -102,8 +102,8 @@ const mech = system(
  * hp 가 0 이 되면 삭제·score 증가와 사망 연출: 병사(trooper)는 downEvent 와 함께 플레이어 반대쪽으로 쓰러지는 corpse,
  * 포탑은 killEvent·boom·turretWreck·scrap 파편, 보스는 killEvent·bossWreck(chainEveryTicks 틱마다 bossBoom 연쇄 폭발, 적 탄 삭제)·bossScore.
  * bossdown(bossWreck 의 fuse 가 다 탐)이면 승리. open(문에 다가감)이면 문의 fsm.state 를 open 으로.
- * 보스방 문(gate)은 플레이어가 지나가면 닫히고(lock) 도착 자리(arrival)에 boss 를 만들며, 그 뒤로 플레이어를 문 앞에서 막고, 닫혀 있는 동안 camZoom = roomZoom (아니면 1) 이고 카메라 목표(cam)를 방 한가운데로. 잔해(wreck)는 땅에 닿으면 멈추고, 사라지기 fadeTicks 전부터 깜빡인다.
- * hurt(hurt 모듈이 낸 것, 무적·넉백은 모듈): lives-1, 맞힌 것이 적 탄이면 삭제. lives 0 이면 패배 (보스 잔해가 타는 중이면 제외).
+ * 보스방 문(gate)은 플레이어가 지나가면 닫히고(lock) 오른쪽에서 가장 가까운 도착 자리(arrival)에 boss 를 만들고 bossHp·bossMax 를 그 hp 로 채우며, 그 뒤로 플레이어를 문 앞에서 막고, 닫혀 있는 동안 camZoom = roomZoom (아니면 1) 이고 카메라 목표(cam)를 방 한가운데로. 잔해(wreck)는 땅에 닿으면 멈추고, 사라지기 fadeTicks 전부터 깜빡인다.
+ * hurt(hurt 모듈이 낸 것, 무적·넉백은 모듈): lives-1·대시 끊김, 맞힌 것이 적 탄이면 삭제. lives 0 이면 패배 (보스 잔해가 타는 중이면 제외).
  * blast(수류탄 신관이 다 탐): 그 자리에 explosion (닿으면 hit). 수류탄은 착지하면 멈춘다.
  * powerup(A): 상자 삭제·gun.ammo(기관총 탄약)=heavyAmmo·부채꼴 끝, 쏠 때(burst)마다 1발. spreadup(F): gun.fanAmmo=spreadAmmo·기관총 끝, 쏠 때(fan)마다 1.
  * 둘 다 0 이면 권총 (gun.special = 둘의 합을 권총 skipIf 가 본다). vars.ammo 에 지금 무기의 남은 탄 / heal: 상자 삭제·lives+1 (maxLives 까지). best = max(best, score).
@@ -138,7 +138,7 @@ const rules = system(
     downEvent: emits(),
     chainEvent: emits(),
   },
-  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossHp 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / open: 문 fsm.state=open / gate 를 지나가면 lock·arrival 자리에 boss, 문 앞에서 막고 camZoom=roomZoom·cam 을 방 가운데로 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hurt: lives-1·맞힌 적 탄 삭제, lives 0 이면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / spreadup: gun.fanAmmo=spreadAmmo (부채꼴, fan 마다 -1, 기관총 끝) / heal: lives+1 (maxLives 까지) / best=max(best,score)",
+  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossHp 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / open: 문 fsm.state=open / gate 를 지나가면 lock·가까운 arrival 자리에 boss·체력 막대 채움, 문 앞에서 막고 camZoom=roomZoom·cam 을 방 가운데로 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hurt: lives-1·대시 끊김·맞힌 적 탄 삭제, lives 0 이면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / spreadup: gun.fanAmmo=spreadAmmo (부채꼴, fan 마다 -1, 기관총 끝) / heal: lives+1 (maxLives 까지) / best=max(best,score)",
   (ctx, p) => {
     const v = vars(ctx.game);
     const damage = (id: number | undefined, d: number) => {
@@ -184,8 +184,10 @@ const rules = system(
       damage(b, 1);
     }
     for (const { b } of ctx.events(E.stomp)) damage(b, p.stompDamage);
-    for (const { b } of ctx.events(E.hurt)) {
+    for (const { a, b } of ctx.events(E.hurt)) {
       v[V.lives] -= 1;
+      const hit = ctx.locate(a);
+      if (hit && numCol(hit.t, F.dash.ticks)) ctx.setField(a, F.dash.ticks, 0); // 맞으면 대시가 끊기고 넉백을 받는다
       const lb = ctx.locate(b);
       if (lb && lb.t.components.includes(C.bullet)) ctx.destroy(b);
     }
@@ -212,37 +214,48 @@ const rules = system(
     }
     if (ctx.events(E.bossdown).length) ctx.game.status = "won";
     // 문: 닫혀 있을 때(shut) 플레이어가 다가오면(open) 열린다 (그림은 animate 가 fsm.state 로. 잠긴 보스방 문은 다시 열리지 않는다)
-    for (const { b } of ctx.events(E.open)) if (ctx.locate(b) && fieldCol(ctx.locate(b)!.t, "fsm.state")?.[ctx.locate(b)!.row] === "shut") ctx.setFsm(b, "open");
-    // 보스방 문은 플레이어가 지나가면 등 뒤에서 닫히고(lock) 그 뒤로는 문 앞에서 막는다. 닫혀 있는 동안 카메라를 roomZoom 으로 당겨 방 전체를 보인다
-    let locked = false;
-    for (const { t, row } of ctx.rows(C.gate)) {
-      const edge = core(t).x[row] + (ctx.def.tilemap?.tileSize ?? 0) / 2; // 문 칸의 오른쪽 끝
-      const state = fieldCol(t, "fsm.state")?.[row];
-      for (const pr of ctx.rows(C.player)) {
-        const c = core(pr.t);
-        const left = edge + c.w[pr.row] / 2;
-        if (state === "open" && c.x[pr.row] > left + c.w[pr.row]) {
-          // 문이 닫히면 보스가 도착 자리(arrival)에 떨어져 내린다 (그 전에는 없어서 벽 너머로 쏘지 않는다)
-          ctx.setFsm(t.ids[row], "lock");
-          for (const at of ctx.tables(C.arrival))
-            for (const id of at.ids) {
-              ctx.spawn(p.boss, { at: id });
-              ctx.destroy(id);
-            }
-        }
-        if (state === "lock" && c.x[pr.row] < left) [c.x[pr.row], c.vx[pr.row]] = [left, Math.max(0, c.vx[pr.row])];
-      }
-      if (state === "lock") locked = true;
+    for (const { b } of ctx.events(E.open)) {
+      const door = ctx.locate(b);
+      if (door && fieldCol(door.t, "fsm.state")?.[door.row] === "shut") ctx.setFsm(b, "open");
     }
-    v[V.camZoom] = locked ? p.roomZoom : 1;
-    // 카메라는 플레이어에 달린 cam 을 따라간다. 문이 닫혀 있으면 cam 을 방 한가운데(문 끝 + 당긴 화면 너비의 반)에 두어 방 전체를 비춘다 (앞보기 없음)
-    if (locked)
-      for (const { t, row } of ctx.rows(C.gate))
-        for (const cr of ctx.rows(C.cam)) {
-          const c = core(cr.t);
-          c.x[cr.row] = core(t).x[row] + (ctx.def.tilemap?.tileSize ?? 0) / 2 + (ctx.def.view?.width ?? ctx.def.world.width) / p.roomZoom / 2;
-          c.facing[cr.row] = 0;
+    // 보스방 문은 플레이어가 지나가면 등 뒤에서 닫히고(lock) 그 뒤로는 문 앞에서 막는다. 닫혀 있는 동안 카메라를 roomZoom 으로 당겨 방 전체를 보인다
+    // 문은 한 번에 하나만 잠긴다고 보지 않는다: 잠긴 문마다 그 문 오른쪽에서 가장 가까운 도착 자리에 보스가 오고, 카메라는 잠긴 문 하나(먼저 잠긴 것)를 비춘다
+    const ts = ctx.def.tilemap?.tileSize ?? 0;
+    let room: number | undefined; // 잠긴 방의 왼쪽 끝 (문 칸의 오른쪽 끝)
+    for (const { t, row } of ctx.rows(C.gate)) {
+      const edge = core(t).x[row] + ts / 2; // 문 칸의 오른쪽 끝
+      const state = fieldCol(t, "fsm.state")?.[row];
+      const pl = ctx.rows(C.player)[0];
+      if (!pl) continue;
+      const c = core(pl.t);
+      const left = edge + c.w[pl.row] / 2;
+      if (state === "open" && c.x[pl.row] > left + c.w[pl.row]) {
+        // 문이 닫히면 보스가 도착 자리(arrival)에 떨어져 내린다 (그 전에는 없어서 벽 너머로 쏘지 않는다). 체력 막대는 그 보스의 hp 로 채운다
+        ctx.setFsm(t.ids[row], "lock");
+        let near: { id: number; x: number } | undefined;
+        for (const at of ctx.rows(C.arrival)) {
+          const x = core(at.t).x[at.row];
+          if (x > edge && (!near || x < near.x)) near = { id: at.t.ids[at.row], x };
         }
+        if (near) {
+          ctx.spawn(p.boss, { at: near.id });
+          ctx.destroy(near.id);
+          v[V.bossHp] = v[V.bossMax] = Number(ctx.def.prefabs[p.boss]?.components?.health?.hp ?? 0);
+        }
+      }
+      if (state === "lock") {
+        if (c.x[pl.row] < left) [c.x[pl.row], c.vx[pl.row]] = [left, Math.max(0, c.vx[pl.row])];
+        room ??= edge;
+      }
+    }
+    v[V.camZoom] = room === undefined ? 1 : p.roomZoom;
+    // 카메라는 플레이어에 달린 cam 을 따라간다. 문이 잠겨 있으면 cam 을 방 한가운데(문 끝 + 당긴 화면 너비의 반)에 두어 방 전체를 비춘다 (앞보기 없음)
+    if (room !== undefined)
+      for (const cr of ctx.rows(C.cam)) {
+        const c = core(cr.t);
+        c.x[cr.row] = room + (ctx.def.view?.width ?? ctx.def.world.width) / p.roomZoom / 2;
+        c.facing[cr.row] = 0;
+      }
     // 수류탄: 땅에 닿으면 구르지 않고 멈춘다. 신관이 다 타면(blast) 그 자리에 폭발 (폭발에 닿으면 피격)
     for (const t of ctx.tables(C.grenade)) {
       const c = core(t);
@@ -326,7 +339,7 @@ const crouch = system(
  */
 const pose = system(
   { tag: ref("component"), upAction: ref("action"), downAction: ref("action"), dash: ref("picture"), shoot: ref("picture"), up: ref("picture"), upShoot: ref("picture"), runUp: ref("picture"), duck: ref("picture"), diag: ref("picture"), runDiag: ref("picture"), kickTicks: num(), runSpeed: num() },
-  "대시 중(dash.ticks)이면 dash 그림, 쏘면 kick.ticks=kickTicks 동안 반동 그림(shoot), downAction 이면 숙인 그림(duck), upAction+옆이면 대각선(diag·달리면 runDiag), upAction 만이면 위로 겨눈 그림(up·쏘는 중 upShoot·|vx| > runSpeed 면 runUp). 땅에 있을 때만, animate 뒤에 둔다",
+  "대시 중(dash.ticks)이면 dash 그림, 쏘면 kick.ticks=kickTicks 동안 반동 그림(shoot), downAction 이면 숙인 그림(duck), upAction+옆이면 대각선(diag·달리면 runDiag), upAction 만이면 위로 겨눈 그림(up·쏘는 중 upShoot·|vx| > runSpeed 면 runUp). 대시 그림은 땅·공중 모두, 나머지는 땅에 있을 때만. animate 뒤에 둔다",
   (ctx, p) => {
     for (const ev of [...ctx.events(E.fire), ...ctx.events(E.burst)]) {
       const l = ctx.locate(ev.a);
@@ -359,7 +372,7 @@ const pose = system(
 
 /**
  * 대시: action 을 새로 누르면 dashTicks 동안 바라보는 쪽으로 speed 로 내달린다 (공중이면 그동안 높이를 유지, 공중 대시는 땅에 닿을 때까지 한 번).
- * 끝난 뒤 cooldownTicks 가 지나야 다시. 내달리는 동안 ghostEveryTicks 마다 그 자리에 ghost(잔상)를 남기고, 시작할 때 event. 숙인 동안은 못 한다. gravity 뒤, moveAndCollide 앞에 둔다
+ * 끝난 뒤 cooldownTicks 가 지나야 다시. 내달리는 동안은 점프를 받지 않고, 맞으면(rules) 끊긴다. 내달리는 동안 ghostEveryTicks 마다 그 자리에 ghost(잔상)를 남기고, 시작할 때 event. 숙인 동안은 못 한다. gravity 뒤, moveAndCollide 앞에 둔다
  */
 const dash = system(
   { tag: ref("component"), action: ref("action"), speed: num(), dashTicks: num(), cooldownTicks: num(), ghost: ref("prefab"), ghostEveryTicks: num(), event: emits() },

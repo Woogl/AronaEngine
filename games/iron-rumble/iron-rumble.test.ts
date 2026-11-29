@@ -64,7 +64,7 @@ test("임무: 쏘며 끝까지 달려 메카를 부수면 승리 화면 (헤비�
   const bossChanges = changes.filter((e) => e.a === bossId).map((e) => e.tick);
   assert.equal(bossChanges.length, 1, "보스 단계가 phase2 로 한 번 바뀐다");
   assert.equal(changes.filter((e) => e.tick === bossChanges[0]).length, 3, "보스와 달린 포 두 개가 같은 틱에 같이 바뀐다");
-  assert.ok(r.events.some((e) => e.type === "overheat" && e.tick - bossChanges[0] <= 1), "phase2 가 되면 바로 과열(overheat): 단계는 피해 뒤 phases 가, 과열은 다음 틱 메카가 본다");
+  assert.ok(r.events.some((e) => e.type === "overheat" && e.tick - bossChanges[0] >= 0 && e.tick - bossChanges[0] <= 1), "phase2 가 되면 바로 과열(overheat): 단계는 피해 뒤 phases 가, 과열은 다음 틱 메카가 본다");
   for (const type of ["powerup", "heal", "fire", "open"]) assert.ok(r.events.some((e) => e.type === type), `${type} 이벤트`);
   assert.equal(vars(r).best, vars(r).score, "최고 기록 갱신");
 });
@@ -87,7 +87,7 @@ test("보스방: 문을 지나면 등 뒤에서 잠기고 메카가 떨어져 �
   const gate = entities(r.final).find((e) => has(e, C.gate))!;
   const edge = gate.pos.x + d.tilemap!.tileSize / 2;
   assert.ok(minX >= edge, `잠긴 뒤에는 문 앞(${edge})을 넘어 돌아가지 못한다 (가장 왼쪽 ${minX})`);
-  assert.ok(entities(r.final).some((e) => has(e, C.boss)) || r.events.some((e) => e.type === "quake"), "메카가 나타난다");
+  assert.equal(vars(r).bossMax, d.prefabs.boss.components?.health?.hp, "메카가 오면 체력 막대가 그 hp 로 찬다");
   assert.ok(r.events.some((e) => e.type === "quake" && e.tick > lockTick), "잠긴 뒤 메카가 떨어져 땅이 울린다");
   assert.equal(vars(r).camZoom, d.systems.find((x) => x.use === "rules")?.with?.roomZoom, "카메라를 당겨 방 전체를 비춘다");
   assert.ok(r.final.camera.zoom < 1, "실제 카메라 배율도 줄어든다");

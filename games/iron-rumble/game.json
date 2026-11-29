@@ -17,7 +17,7 @@
     "dash": {"keys":["c","Shift","l"],"pad":["RB","LB","Y"],"label":"대시"}
   },
   "touch": {"move":"dpad","buttons":["jump","fire","dash"]},
-  "vars": {"score":0,"lives":3,"best":0,"ammo":0,"bossHp":100,"bossMax":100,"camZoom":1},
+  "vars": {"score":0,"lives":3,"best":0,"ammo":0,"bossHp":0,"bossMax":1,"camZoom":1},
   "save": {"vars":["best"]},
   "startScene": "title",
   "backdrop": {
