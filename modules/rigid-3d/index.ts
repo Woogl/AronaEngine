@@ -18,7 +18,7 @@ const SPACE: ComponentDecl = {
 };
 const BODY: ComponentDecl = {
   fields: { kind: "dynamic", bounce: 0, friction: 0.5, density: 1, turn: true, ball: false },
-  doc: "3D 강체 (height 와 함께): collider(바닥 평면의 네모·원)를 height.tall 만큼 세운 상자·원기둥으로 (ball 이면 지름 collider.w 인 공) 물리 세계(space3d)에서 부딪힌다. kind 는 dynamic(힘을 받는다)·fixed(안 움직이는 건물·경사로)·kinematic(다른 시스템이 옮기는 대로 밀고 지나간다: move3d 로 걷는 사람). pos·vel·height.z·vz 와 자세 tilt 는 물리가 매 틱 쓰고 (tilt 가 없으면 붙인다), 게임이 고치면 그 값에서 이어 간다. 처음 자세는 tilt, 없으면 look.angle 만큼 돌린 것. bounce(탄성 0~1)·friction(마찰)·density(밀도)·turn(false 면 돌지 않는다)·kind·collider·tall 은 만들 때 값",
+  doc: "3D 강체 (height 와 함께): collider(바닥 평면의 네모·원)를 height.tall 만큼 세운 상자·원기둥으로 (ball 이면 지름 collider.w 인 공) 물리 세계(space3d)에서 부딪힌다. kind 는 dynamic(힘을 받는다)·fixed(안 움직이는 건물·경사로)·kinematic(다른 시스템이 옮기는 대로 밀고 지나간다: move3d 로 걷는 사람). pos·vel·height.z·vz 와 자세 tilt 는 물리가 매 틱 쓰고 (tilt 가 없으면 붙인다), 게임이 고치면 그 값에서 이어 간다 (tilt 를 고치면 돌던 것은 멈춘다). 처음 자세는 tilt, 없으면 look.angle 만큼 돌린 것. bounce(탄성 0~1)·friction(마찰)·density(밀도)·turn(false 면 돌지 않는다)·kind·collider·tall 은 만들 때 값",
 };
 const CAR: ComponentDecl = {
   fields: { gas: 0, steer: 0, brake: 0, power: 900, top: 700, stop: 1400, lock: 30, grip: 2, spring: 120, wheel: 9, ride: 8, speed: 0, wheels: 0 },

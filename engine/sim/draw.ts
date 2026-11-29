@@ -45,7 +45,7 @@ export interface Light {
   alpha?: number;
 }
 
-/** mesh 명령의 at 에서 입체 하나가 차지하는 칸 수: x, y, z, angle, scale, alpha, 쿼터니언 x, y, z, w */
+/** mesh 명령의 at 에서 입체 하나가 차지하는 칸 수: x, y, z, scale, alpha, 쿼터니언 x, y, z, w */
 export const MESH_STRIDE = 9;
 
 /** 한 프레임. 명령은 순서대로 그린다 (뒤가 위) */
