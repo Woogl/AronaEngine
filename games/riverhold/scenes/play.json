@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "vars": {"keepStage":1},
+  "initial": [{"prefab":"cursor","pos":{"x":0,"y":0}},{"prefab":"ghost","pos":{"x":0,"y":0}}]
+}

@@ -30,6 +30,7 @@ const orbit = {
   description: "3D 카메라: follow 엔티티를 distance 만큼 떨어져 내려다본다. 값은 숫자나 숫자 vars 이름. 있으면 그 씬은 3D 로 그린다 (docs/rules/game-3d.md)",
   [TOPIC]: "3d",
 };
+const iso = { ...obj({ cell: num, tileW: num, tileH: num }, ["cell", "tileW", "tileH"]), description: "아이소메트릭 투영 (docs/rules/game-2d.md)" };
 const camera = obj(
   {
     follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름 (2D 는 가진 엔티티 모두를 감싼 가운데)" },
@@ -43,6 +44,7 @@ const camera = obj(
     rooms: { ...arr(obj({ x: num, y: num, width: num, height: num }, ["x", "y", "width", "height"])), description: "카메라가 머물 방(월드 px 사각형): 따라가는 엔티티(여럿이면 가운데)가 든 방 안에만 (없으면 월드, 겹친 곳에서는 지금 방)" },
     zoom: { ...str, description: "배율을 담은 vars 이름 (2 = 두 배로 크게, 바뀌면 부드럽게 따라감)" },
     orbit,
+    iso,
   },
   ["follow"],
 );
@@ -247,6 +249,7 @@ export function gameSchema(registry: SystemRegistry): S {
             obj({
               image: { ...str, description: "가져온 PNG: images/<이름>.png 의 이름" },
               frame: { ...arr(num), description: "PNG 에서 쓸 조각 [x,y,w,h] px (빼면 그림 전체)" },
+              anchor: { ...arr(num), description: "iso 에서 pos 에 놓을 그림 안의 점 [x,y]" },
               smooth: { ...bool, description: "PNG 조각만: true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·일러스트). 없으면 선명하게 (도트)" },
               slice: { ...arr(num), description: "9분할 [왼, 위, 오른, 아래] px (PNG 조각·픽셀아트): 가운데만 늘려 collider 상자를 채운다" },
               pixels: { ...arr(str), description: "픽셀아트: 한 행씩, 문자 = palette 색, '.' 투명" },
@@ -504,6 +507,10 @@ export function checkSchema(schema: S, value: unknown, path = "$"): string[] {
  * topic "3d" 면 3D 전용 필드만 자리(경로)와 함께 (schema/game-3d.schema.md). 기본 요약에는 그 필드가 빠진다
  */
 export function schemaSummary(schema: S, topic?: "3d"): string {
+  // 씬의 camera·tilemap·hud 처럼 최상위와 이름·꼴이 같은 필드는 다시 풀어 쓰지 않고 `= 이름` 으로 적는다 (설명이 다르면 그 설명은 남긴다)
+  const shape = (s: S) => JSON.stringify({ ...s, description: undefined });
+  const top = (schema.properties ?? {}) as Record<string, S>;
+  const sameAsTop = (k: string, v: S) => !topic && top[k] !== undefined && (v.type === "object" || v.type === "array" || v.oneOf !== undefined) && shape(top[k]) === shape(v);
   const t = (s: S): string => {
     if (s.oneOf) return (s.oneOf as S[]).filter((alt) => topic !== undefined || alt[TOPIC] === undefined).map((alt) => t(alt)).join(" | ");
     if (s.enum) return (s.enum as unknown[]).map((v) => JSON.stringify(v)).join("|");
@@ -517,9 +524,15 @@ export function schemaSummary(schema: S, topic?: "3d"): string {
   const shown = ([k, v]: [string, S]) => k !== "$schema" && (topic !== undefined || v[TOPIC] === undefined);
   const fields = (s: S): string[] => {
     const req = (s.required ?? []) as string[];
-    return Object.entries(s.properties as Record<string, S>).filter(shown).map(([k, v]) => `${k}${req.includes(k) ? "" : "?"}: ${t(v)}${note(v) && ` /*${String(v.description)}*/`}`);
+    return Object.entries(s.properties as Record<string, S>)
+      .filter(shown)
+      .map(([k, v]) => {
+        const same = s !== schema && sameAsTop(k, v);
+        const desc = note(v) && !(same && v.description === top[k]!.description) ? ` /*${String(v.description)}*/` : "";
+        return `${k}${req.includes(k) ? "" : "?"}: ${same ? `= ${k}` : t(v)}${desc}`;
+      });
   };
-  const head = (title: string, more: string) => `# ${title} (자동 생성: npm run schema)\n\n표기: \`키?\` 선택, \`T[]\` 배열, \`{[이름]: T}\` 맵, \`"a"|"b"\` 열거. ${more}\n\n\`\`\`\n`;
+  const head = (title: string, more: string) => `# ${title} (자동 생성: npm run schema)\n\n표기: \`키?\` 선택, \`T[]\` 배열, \`{[이름]: T}\` 맵, \`"a"|"b"\` 열거${topic ? "" : ", `= 키` 최상위의 같은 이름 필드와 같은 꼴"}. ${more}\n\n\`\`\`\n`;
   if (topic) {
     // 주제 필드를 찾아 내려가며 자리와 함께 적는다. 같은 노드(게임과 씬이 함께 쓰는 camera·light)는 처음 자리만
     const seen = new Set<S>(), out: string[] = [];

@@ -171,7 +171,7 @@ const chests = system(
 const foes = system(
   { player: ref("component"), hopEvery: num(), hopTicks: num(), wanderEvery: num(), wanderPace: num(), archerWanderEvery: num(), keep: arr(num()), sway: num(), swayStep: num(), still: num() },
   "foe(boss·brute 빼고) 마다 무적(foe.inv)을 줄이고, 넉백 중(foe.kt)이면 foe.kx·ky 로 밀린다. 아니면 행동 태그대로: hopper 는 hopEvery 틱마다 hopTicks 틱 동안 뛰고(sight 안이면 플레이어 쪽, 아니면 아무 쪽), " +
-    "archer·spitter 는 플레이어와 keep [가까이, 멀리] px 거리를 지키고(안 보이면 archerWanderEvery 로 돌아다님, 쏘기는 shoot), chaser·swayer 는 sight 안이면 플레이어를 쫓고(swayer 는 swayStep 도/틱 박자로 sway px/s 만큼 옆으로 흔들리며) 아니면 wanderEvery 틱마다 방향을 바꿔 speed×wanderPace 로 돌아다닌다. " +
+    "archer·spitter·flamer 는 플레이어와 keep [가까이, 멀리] px 거리를 지키고(안 보이면 archerWanderEvery 로 돌아다님, 쏘기는 shoot), chaser·swayer 는 sight 안이면 플레이어를 쫓고(swayer 는 swayStep 도/틱 박자로 sway px/s 만큼 옆으로 흔들리며) 아니면 wanderEvery 틱마다 방향을 바꿔 speed×wanderPace 로 돌아다닌다. " +
     "body.pose 를 body.look + _ + 움직이는(속도 합이 still px/s 이하면 서 있는 것으로 보고 플레이어) 쪽 방향 글자로",
   (ctx, p) => {
     const h = ctx.rows(p.player)[0];
@@ -205,7 +205,7 @@ const foes = system(
           if (phase === 1 && !sees) wander(p.hopEvery, 0);
           if (phase < p.hopTicks) sees ? toward(speed[r]) : ((c.vx[r] = wx[r] * speed[r]), (c.vy[r] = wy[r] * speed[r]));
           else (c.vx[r] = 0), (c.vy[r] = 0);
-        } else if (kind.includes(C.archer) || kind.includes(C.spitter)) {
+        } else if (kind.includes(C.archer) || kind.includes(C.spitter) || kind.includes(C.flamer)) {
           if (!sees) wander(p.archerWanderEvery, speed[r] * p.wanderPace);
           else if (d < p.keep[0]) toward(-speed[r]);
           else if (d > p.keep[1]) toward(speed[r]);
@@ -254,27 +254,27 @@ const brutes = system(
     restTicks: num(),
     ringSpeed: num(),
     leash: num(),
-    vessel: ref("prefab"),
     poof: ref("prefab"),
-    brutes: dict(obj({ down: ref("var"), taken: ref("var"), shot: ref("prefab") })),
+    alert: ref("prefab"),
+    brutes: dict(obj({ down: ref("var"), taken: ref("var"), shot: ref("prefab"), drop: ref("prefab") })),
     down: emits(),
   },
-  "brute 마다 brute.look 으로 brutes 에서 찾는다. 씬 첫 틱에 down 변수가 참이면 지우고, taken 변수가 거짓이면(그릇을 줍지 않고 떠났으면) 그 자리에 vessel 을 다시 놓는다. 넉백 중(foe.kt)이면 밀리기만 한다. fsm: idle(플레이어가 foe.sight 안에 오면) → walk(walkTicks 틱 brute.walk px/s 로 플레이어 쪽, 플레이어가 sight×leash 밖이면 idle 로 멈춤) → wind(windTicks 틱 멈춰 노림, brute.dx·dy) → rush(rushTicks 틱 brute.rush px/s 로 돌진) → rest(restTicks 틱, 들어갈 때 brute.ring 개 그 brute 의 shot 고리를 ringSpeed 로) → walk. " +
-    "foe.hp 가 0 이하면 poof 를 남기고 vessel(하트 그릇, trophy.id = brute.look)을 떨구고 down 변수를 참으로 하고 사라진다(down)",
+  "brute 마다 brute.look 으로 brutes 에서 찾는다. 씬 첫 틱에 down 변수가 참이면 지우고, taken 변수가 거짓이면(보상을 줍지 않고 떠났으면) 그 자리에 drop 을 다시 놓는다. 넉백 중(foe.kt)이면 밀리기만 한다. fsm: idle(플레이어가 foe.sight 안에 오면 머리 위 brute.lift px 에 alert(놀람 말풍선, parent 로 따라감)를 띄우고) → walk(walkTicks 틱 brute.walk px/s 로 플레이어 쪽, 플레이어가 sight×leash 밖이면 idle 로 멈춤) → wind(windTicks 틱 멈춰 노림, brute.dx·dy) → rush(rushTicks 틱 brute.rush px/s 로 돌진) → rest(restTicks 틱, 들어갈 때 brute.ring 개 그 brute 의 shot 고리를 ringSpeed 로) → walk. " +
+    "foe.hp 가 0 이하면 poof 를 남기고 drop(하트 그릇·보물, trophy.id = brute.look)을 떨구고 down 변수를 참으로 하고 사라진다(down)",
   (ctx, p) => {
     const g = ctx.game.vars;
     const h = ctx.rows(p.player)[0];
     const px = h ? core(h.t).x[h.row] : 0, py = h ? core(h.t).y[h.row] : 0;
     for (const t of ctx.tables(C.brute)) {
       const c = core(t);
-      const look = fieldCol(t, F.brute.look), walk = numCol(t, F.brute.walk), rush = numCol(t, F.brute.rush), ring = numCol(t, F.brute.ring), bx = numCol(t, F.brute.dx), by = numCol(t, F.brute.dy);
+      const look = fieldCol(t, F.brute.look), lift = numCol(t, F.brute.lift), walk = numCol(t, F.brute.walk), rush = numCol(t, F.brute.rush), ring = numCol(t, F.brute.ring), bx = numCol(t, F.brute.dx), by = numCol(t, F.brute.dy);
       const hp = numCol(t, F.foe.hp), inv = numCol(t, F.foe.inv), kt = numCol(t, F.foe.kt), kx = numCol(t, F.foe.kx), ky = numCol(t, F.foe.ky), sight = numCol(t, F.foe.sight);
       const st = fieldCol(t, F.fsm.state), ft = numCol(t, F.fsm.ticks);
-      if (!look || !walk || !rush || !ring || !bx || !by || !hp || !inv || !kt || !kx || !ky || !sight || !st || !ft) continue;
+      if (!look || !lift || !walk || !rush || !ring || !bx || !by || !hp || !inv || !kt || !kx || !ky || !sight || !st || !ft) continue;
       for (let r = 0; r < t.ids.length; r++) {
         const id = t.ids[r], e = p.brutes[String(look[r])];
         if (!e) continue;
-        const drop = () => ctx.setField(ctx.spawn(p.vessel, { at: id }), F.trophy.id, String(look[r]));
+        const drop = () => ctx.setField(ctx.spawn(e.drop, { at: id }), F.trophy.id, String(look[r]));
         if (ctx.game.sceneTick === 0 && g[e.down] === true) {
           if (g[e.taken] !== true) drop();
           ctx.destroy(id);
@@ -297,7 +297,12 @@ const brutes = system(
         const dx = px - c.x[r], dy = py - c.y[r], d = len(dx, dy) || 1;
         const s = String(st[r]), f = ft[r];
         if (s === "idle") {
-          if (d < sight[r]) ctx.setFsm(id, "walk");
+          if (d < sight[r]) {
+            ctx.setFsm(id, "walk");
+            const a = ctx.spawn(p.alert, { at: id });
+            ctx.setField(a, F.parent.id, id);
+            ctx.setField(a, F.parent.oy, -lift[r]);
+          }
         } else if (s === "walk") {
           (c.vx[r] = (dx / d) * walk[r]), (c.vy[r] = (dy / d) * walk[r]);
           if (d > sight[r] * p.leash) ctx.setFsm(id, "idle");
@@ -317,6 +322,33 @@ const brutes = system(
         } else if (s === "rest" && f >= p.restTicks) ctx.setFsm(id, "walk");
       }
     }
+  },
+);
+
+/** 말풍선 (collect 뒤에 둔다): 사람 가까이 가면 머리 위에 "…", 하트를 키우면 주인공 머리 위에 하트 */
+const emotes = system(
+  { player: ref("component"), near: num(), bubble: ref("prefab"), lift: num(), cheers: arr(obj({ on: ref("event"), prefab: ref("prefab") })) },
+  "npc 마다 플레이어가 near px 안에 있으면 머리 위 lift px 에 bubble 을 띄우고(parent 로 따라감, 번호는 npc.bubble), 멀어지면 지운다. cheers 의 on 이벤트마다 플레이어 머리 위에 prefab 을 띄운다",
+  (ctx, p) => {
+    const h = ctx.rows(p.player)[0];
+    if (!h) return;
+    const hid = h.t.ids[h.row], px = core(h.t).x[h.row], py = core(h.t).y[h.row];
+    const over = (prefab: string, id: number) => {
+      const b = ctx.spawn(prefab, { at: id });
+      ctx.setField(b, F.parent.id, id);
+      ctx.setField(b, F.parent.oy, -p.lift);
+      return b;
+    };
+    for (const t of ctx.tables(C.npc)) {
+      const c = core(t), bubble = numCol(t, F.npc.bubble);
+      if (!bubble) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        const close = len(px - c.x[r], py - c.y[r]) < p.near;
+        if (close && !(bubble[r] && ctx.alive(bubble[r]))) bubble[r] = over(p.bubble, t.ids[r]);
+        else if (!close && bubble[r] && ctx.alive(bubble[r])) ctx.destroy(bubble[r]), (bubble[r] = 0);
+      }
+    }
+    for (const c of p.cheers) if (ctx.events(c.on).length) over(c.prefab, hid);
   },
 );
 
@@ -523,7 +555,7 @@ const combat = system(
 /** 줍기 */
 const collect = system(
   { pickup: ref("event"), trophies: dict(ref("var")), got: emits(), grow: emits() },
-  "pickup 이벤트(b=주운 것)마다 지우고 pickup.kind 가 coin 이면 coins + pickup.amount, heart(음식)면 hp + pickup.amount (maxHp 까지), vessel(하트 그릇)이면 maxHp + pickup.amount 하고 hp 를 가득(grow), trophy.id 가 trophies 에 있으면 그 변수를 참으로(중간 보스 그릇을 주웠다). got",
+  "pickup 이벤트(b=주운 것)마다 지우고 pickup.kind 가 coin 이면 coins + pickup.amount, heart(음식)면 hp + pickup.amount (maxHp 까지), vessel(하트 그릇)이면 maxHp + pickup.amount 하고 hp 를 가득(grow), trophy.id 가 trophies 에 있으면(무엇이든) 그 변수를 참으로(중간 보스 보상을 주웠다). got",
   (ctx, p) => {
     const v = vars(ctx.game);
     for (const { b } of ctx.events(p.pickup)) {
@@ -532,12 +564,10 @@ const collect = system(
       ctx.destroy(b);
       const kind = e.components.pickup?.kind, n = Number(e.components.pickup?.amount ?? 1);
       if (kind === "heart") v[V.hp] = Math.min(v[V.maxHp], v[V.hp] + n);
-      else if (kind === "vessel") {
-        (v[V.maxHp] += n), (v[V.hp] = v[V.maxHp]), ctx.emit(p.grow, b);
-        const taken = p.trophies[String(e.components.trophy?.id ?? "")];
-        if (taken) ctx.game.vars[taken] = true;
-      }
+      else if (kind === "vessel") (v[V.maxHp] += n), (v[V.hp] = v[V.maxHp]), ctx.emit(p.grow, b);
       else v[V.coins] += n;
+      const taken = p.trophies[String(e.components.trophy?.id ?? "")];
+      if (taken) ctx.game.vars[taken] = true;
       ctx.emit(p.got, b);
     }
   },
@@ -680,4 +710,4 @@ const talk = system(
   },
 );
 
-export const systems: SystemRegistry = { arrive, hero: heroSystem, chests, foes, critters, brutes, tengu, guard, combat, collect, doors, newGame, retry, settings, talk };
+export const systems: SystemRegistry = { arrive, hero: heroSystem, chests, foes, critters, brutes, emotes, tengu, guard, combat, collect, doors, newGame, retry, settings, talk };

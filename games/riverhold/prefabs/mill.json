@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"thing":{"kind":"mill"},"look":{}},
+  "collider": {"w":32,"h":32},
+  "sprite": "mill_blue",
+  "z": 2,
+  "children": [{"prefab":"sails"}]
+}

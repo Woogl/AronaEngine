@@ -2,8 +2,14 @@
 //   Math.sin·cos·atan2·exp·pow·hypot·** 등은 명세가 정확도를 정하지 않아 마지막 자리가 엔진마다 다르고 리플레이 해시가 갈린다 (`npm run deps` 가 막는다).
 //   사칙연산·floor·round·abs·min·max 는 IEEE 754 로 어디서나 같다. Math.sqrt 는 명세상 정확도가 구현에 맡겨져 있지만
 //   모든 주요 엔진이 하드웨어 sqrt 로 정확히 반올림한다 (명세가 아니라 관행).
+import type { IsoDef, Vec } from "./types.ts";
 
 const DEG = Math.PI / 180;
+
+/** 바닥 좌표 (x, y) → 아이소 평면 좌표 (camera.iso, 배율 1 의 화면 px, 카메라 전). 그 칸의 화면 자리 = (평면 − state.camera) × zoom */
+export function isoProject(iso: IsoDef, x: number, y: number): Vec {
+  return { x: ((x - y) * iso.tileW) / (2 * iso.cell), y: ((x + y) * iso.tileH) / (2 * iso.cell) };
+}
 
 /** 결정론 [cos, sin] (도 단위). 90° 단위로 접은 뒤 테일러 다항식(오차 약 1e-15)으로 계산한다.
  *  cos(-θ) === cos(θ), sin(-θ) === -sin(θ) 가 비트 단위로 성립하고, -0 은 돌려주지 않는다. */

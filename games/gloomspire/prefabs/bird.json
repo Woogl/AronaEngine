@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "foe",
+  "components": {"foe":{"hp":1},"flyer":{},"bird":{},"fsm":{"state":"perch"}},
+  "collider": {"w":20,"h":16},
+  "sprite": "bird_fly"
+}

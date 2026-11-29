@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "giant",
+  "components": {"foe":{"hp":14},"brute":{"look":"gflam","walk":34,"rush":150,"ring":12,"lift":26},"gflam":{}},
+  "collider": {"w":30,"h":30},
+  "sprite": "gflam_idle"
+}
