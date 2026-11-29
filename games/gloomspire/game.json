@@ -4,6 +4,7 @@
   "id": "gloomspire",
   "title": "Gloomspire",
   "description": "저주받은 첨탑을 탐험하며 잃어버린 힘을 되찾고 악마를 쓰러뜨리는 고딕 메트로배니아.",
+  "tags": ["메트로배니아","액션","횡스크롤","픽셀 그래픽","다크 판타지"],
   "tickRate": 60,
   "world": {"width":480,"height":288,"background":"#07080a"},
   "view": {"width":480,"height":270},
