@@ -207,7 +207,21 @@ test("차: 오래 서 있다가 (잠들었다가) gas 를 줘도 달린다", () 
   assert.ok(one(s, "car").pos.x > 600, `달렸다 ${one(s, "car").pos.x}`);
 });
 
-test("검증: 모르는 kind, height 없는 body3d, dynamic 이 아닌 car 는 오류", () => {
+test("차: 달리며 도는 동안 매 틱 State 를 JSON 으로 옮겼다 되살려도 (바퀴 장치를 틱마다 새로 만든다) 이어 달린 것과 같은 해시", () => {
+  const all = { ...systems, wheel };
+  const def = withSystemComponents({ ...game([{ prefab: "car", pos: { x: 300, y: 800 }, components: { driver: { gas: 1, steer: 0.4 } } }, ...tower(3)]), systems: [{ use: "wheel" }, { use: "rigid3d" }] }, all).def;
+  let whole = createState(def, 1), cut = createState(def, 1);
+  for (let i = 0; i < 90; i++) {
+    whole = step(def, all, whole, []);
+    cut = step(def, all, JSON.parse(JSON.stringify(cut)) as State, []);
+    step(def, all, createState(def, 2), []); // 다른 판이 끼어 캐시를 덮어쓴다: 다음 틱은 스냅샷에서 되살린다
+    assert.equal(hashState(cut), hashState(whole), `틱 ${i}`);
+  }
+  const car = one(whole, "car");
+  assert.ok(Number(car.components.car.speed) > 300 && Math.abs(car.pos.y - 800) > 50, `돌며 달렸다 ${car.pos.x}, ${car.pos.y}`);
+});
+
+test("검증: 모르는 kind, height 없는 body3d, dynamic 이 아닌 car, 네모가 아닌 car 는 오류", () => {
   const def = game([]);
   def.prefabs.crate = { ...BASE.crate, components: { ...BASE.crate.components, body3d: { kind: "static" } } };
   assert.match(validateDef(def, systems).join("\n"), /body3d\.kind: dynamic·fixed·kinematic 중 하나 \("static"\)/);
@@ -217,4 +231,7 @@ test("검증: 모르는 kind, height 없는 body3d, dynamic 이 아닌 car 는 �
   const parked = game([]);
   parked.prefabs.car = { ...BASE.car, components: { ...BASE.car.components, body3d: { kind: "fixed" } } };
   assert.match(validateDef(parked, systems).join("\n"), /car: dynamic body3d 와 함께/);
+  const round = game([]);
+  round.prefabs.car = { ...BASE.car, collider: { shape: "circle", w: 40, h: 40 } };
+  assert.match(validateDef(round, systems).join("\n"), /car 의 몸은 네모/);
 });

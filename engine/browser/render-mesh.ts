@@ -182,14 +182,9 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
           instances = bigger;
         }
         const o = n++ * INSTANCE_FLOATS, a = instances, at = c.at, s = k * MESH_STRIDE;
-        a[o] = at[s], a[o + 1] = at[s + 1], a[o + 2] = at[s + 2], a[o + 3] = at[s + 4];
-        if (at[s + 6] !== 0 || at[s + 7] !== 0 || at[s + 8] !== 0 || at[s + 9] !== 0) a[o + 4] = at[s + 6], a[o + 5] = at[s + 7], a[o + 6] = at[s + 8], a[o + 7] = at[s + 9];
-        else {
-          // 자세가 없으면 angle 만큼 z 축 둘레로
-          const half = (at[s + 3] * Math.PI) / 360;
-          a[o + 4] = 0, a[o + 5] = 0, a[o + 6] = Math.sin(half), a[o + 7] = Math.cos(half);
-        }
-        a[o + 8] = tint[0], a[o + 9] = tint[1], a[o + 10] = tint[2], a[o + 11] = tint[3] * at[s + 5];
+        a[o] = at[s], a[o + 1] = at[s + 1], a[o + 2] = at[s + 2], a[o + 3] = at[s + 3];
+        a[o + 4] = at[s + 5], a[o + 5] = at[s + 6], a[o + 6] = at[s + 7], a[o + 7] = at[s + 8];
+        a[o + 8] = tint[0], a[o + 9] = tint[1], a[o + 10] = tint[2], a[o + 11] = tint[3] * at[s + 4];
       };
       batches.forEach((cmds, i) => {
         const view = cmds[0].view;
@@ -215,7 +210,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
           for (const c of list) {
             const tint = parseColor(c.color), at = c.at;
             for (let k = 0, s = 0; s < at.length; k++, s += MESH_STRIDE) {
-              if (at[s + 5] < 1 || tint[3] < 1) clear.push({ c, k, far: (at[s] - view.eye[0]) ** 2 + (at[s + 1] - view.eye[1]) ** 2 + (at[s + 2] - view.eye[2]) ** 2 });
+              if (at[s + 4] < 1 || tint[3] < 1) clear.push({ c, k, far: (at[s] - view.eye[0]) ** 2 + (at[s + 1] - view.eye[1]) ** 2 + (at[s + 2] - view.eye[2]) ** 2 });
               else put(c, k, tint);
             }
           }

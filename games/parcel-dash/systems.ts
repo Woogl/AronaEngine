@@ -15,8 +15,8 @@ function heading(t: SystemTable, r: number): [number, number] {
 }
 
 const drive = system(
-  { tag: tags(), brake: ref("action"), turn: num(), calm: num(), reverse: num(), slow: num(), coast: num(), jamSpeed: num(), jamTicks: num(), backTicks: num() },
-  "tag 차를 누른 쪽(방향 액션·스틱)으로 몬다: 그쪽으로 앞바퀴를 꺾고 (어긋난 만큼 × turn, 속력이 calm 일 때 절반으로 줄여 꺾는다) 달린다. 누른 쪽이 뒤(앞과의 내적 < reverse)이고 속력이 slow 아래면 후진하며 돌린다. 앞으로 가려는데 jamTicks 틱 내내 속력이 jamSpeed 아래면 (벽에 코를 박았다) backTicks 틱 동안 뒤로 빼며 돌린다 (wedge 컴포넌트가 센다). 아무것도 안 누르면 coast 만큼, brake 액션이면 끝까지 브레이크. speed 변수에 속력을 쓴다",
+  { tag: tags(), brake: ref("action"), turn: num(), calm: num(), reverse: num(), slow: num(), coast: num(), jamSpeed: num(), jamTicks: num(), backTicks: num(), perKmh: num() },
+  "tag 차를 누른 쪽(방향 액션·스틱)으로 몬다: 그쪽으로 앞바퀴를 꺾고 (어긋난 만큼 × turn, 속력이 calm 일 때 절반으로 줄여 꺾는다) 달린다. 누른 쪽이 뒤(앞과의 내적 < reverse)이고 속력이 slow 아래면 후진하며 돌린다. 앞으로 가려는데 jamTicks 틱 내내 속력이 jamSpeed 아래면 (벽에 코를 박았다) backTicks 틱 동안 뒤로 빼며 돌린다 (wedge 컴포넌트가 센다). 아무것도 안 누르면 coast 만큼, brake 액션이면 끝까지 브레이크. speed 변수에 속력(px/s ÷ perKmh, 화면의 km/h)을 쓴다",
   (ctx, p) => {
     for (const t of ctx.tables(p.tag)) {
       const gas = numCol(t, F.car.gas), steer = numCol(t, F.car.steer), brake = numCol(t, F.car.brake), speed = numCol(t, F.car.speed);
@@ -26,7 +26,7 @@ const drive = system(
         let dx = ctx.stick?.x ?? (ctx.input.has("right") ? 1 : 0) - (ctx.input.has("left") ? 1 : 0);
         let dy = ctx.stick?.y ?? (ctx.input.has("down") ? 1 : 0) - (ctx.input.has("up") ? 1 : 0);
         const len = Math.sqrt(dx * dx + dy * dy);
-        vars(ctx.game)[V.speed] = Math.round(Math.abs(speed[r]) / 5);
+        vars(ctx.game)[V.speed] = Math.round(Math.abs(speed[r]) / p.perKmh);
         if (len === 0) {
           [gas[r], steer[r], brake[r], jam[r], back[r]] = [0, 0, ctx.input.has(p.brake) ? 1 : p.coast, 0, 0];
           continue;

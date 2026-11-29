@@ -266,7 +266,8 @@
         "coast": 0.3,
         "jamSpeed": 25,
         "jamTicks": 30,
-        "backTicks": 40
+        "backTicks": 40,
+        "perKmh": 5
       }
     },
     {"use":"rigid3d","with":{"hitEvent":"bump"}},

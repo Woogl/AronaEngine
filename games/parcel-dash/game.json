@@ -18,7 +18,15 @@
   },
   "vars": {"done":0,"total":6,"ticksLeft":0,"seconds":0,"secondsMax":60,"speed":0,"notice":""},
   "startScene": "title",
-  "components": {"player":{},"block":{},"stop":{},"arrow":{},"stuck":{"ticks":0},"wedge":{"ticks":0,"back":0}},
+  "components": {
+    "player": {},
+    "block": {},
+    "stop": {},
+    "arrow": {},
+    "lookout": {},
+    "stuck": {"ticks":0},
+    "wedge": {"ticks":0,"back":0}
+  },
   "initial": [],
   "systems": [],
   "light": {"from":[-0.5,0.7,0.9],"ambient":0.55,"fog":{"color":"#cfeaf8","start":3000,"end":9000}},

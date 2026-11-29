@@ -31,6 +31,7 @@ const BODY_STATE: ComponentDecl = { fields: { handle: -1 }, doc: "rigid3d 내부
 const PX_PER_METER = 100; // 물리 엔진의 길이 단위: 허용 오차·잠들기 기준을 px 크기에 맞춘다
 const TILT_SLACK = 1e-5; // fixed·kinematic 몸의 자세를 "안 고쳤다" 고 보는 차이 (f32 반올림보다 크게)
 const SLAB = 1e5; // 지형이 없는 씬의 바닥 판: 월드 밖으로 이만큼 더 넓고 이만큼 두껍다
+const FIRM = 1e5; // 서스펜션이 낼 수 있는 힘의 한계 (몸무게의 배수): 사실상 한계 없이 차를 받친다
 const DAMP_RATIO = 0.7; // 서스펜션 감쇠: 출렁이지 않는 값(√spring)의 몇 배인가
 const UPRIGHT = { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }; // 원기둥(축이 y)을 z 로 세우는 회전
 
@@ -159,7 +160,10 @@ function push(body: RAPIER.RigidBody, t: SystemTable, r: number) {
     return;
   }
   // dynamic 의 tilt 는 물리가 쓴 값 그대로다: 달라졌으면 게임이 고친 것 (tilt 가 아직 안 붙은 첫 틱은 건너뛴다)
-  if (numCol(t, "tilt.w") && (want.x !== now.x || want.y !== now.y || want.z !== now.z || want.w !== now.w)) body.setRotation(want, true);
+  if (numCol(t, "tilt.w") && (want.x !== now.x || want.y !== now.y || want.z !== now.z || want.w !== now.w)) {
+    body.setRotation(want, true);
+    body.setAngvel({ x: 0, y: 0, z: 0 }, true); // 자세를 고쳐 놓았으면 돌던 것도 멈춘다 (세워 놓은 차가 다시 구르지 않게)
+  }
   const v = body.linvel(), vz = numCol(t, "height.vz")?.[r] ?? v.z;
   if (v.x !== c.vx[r] || v.y !== c.vy[r] || v.z !== vz) body.setLinvel({ x: c.vx[r], y: c.vy[r], z: vz }, true);
 }
@@ -202,7 +206,7 @@ function drive(world: RAPIER.World, body: RAPIER.RigidBody, t: SystemTable, r: n
     car.setWheelSuspensionCompression(i, DAMP_RATIO * Math.sqrt(spring));
     car.setWheelSuspensionRelaxation(i, DAMP_RATIO * Math.sqrt(spring));
     car.setWheelMaxSuspensionTravel(i, rest);
-    car.setWheelMaxSuspensionForce(i, mass * SLAB);
+    car.setWheelMaxSuspensionForce(i, mass * FIRM);
     car.setWheelFrictionSlip(i, n("grip"));
     car.setWheelEngineForce(i, force);
     car.setWheelBrake(i, brake);
@@ -286,6 +290,7 @@ const rigid3d = system(
         if (body && [body.density, body.friction, body.bounce].some((v) => v !== undefined && (typeof v !== "number" || v < 0))) return `prefabs.${name}.components.body3d: density·friction·bounce 는 0 이상`;
         if (body && !pf?.components?.height) return `prefabs.${name}.components: body3d 는 height 와 함께 쓴다 (tall 이 몸 높이)`;
         if (car && (!body || (body.kind ?? "dynamic") !== "dynamic")) return `prefabs.${name}.components.car: dynamic body3d 와 함께 쓴다`;
+        if (car && (pf?.collider?.shape ?? "rect") !== "rect") return `prefabs.${name}.collider: car 의 몸은 네모(rect)다`;
         if (car && [car.wheel, car.ride, car.spring].some((v) => v !== undefined && (typeof v !== "number" || v <= 0))) return `prefabs.${name}.components.car: wheel·ride·spring 은 0 보다 크다`;
       }
       return undefined;

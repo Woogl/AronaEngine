@@ -16,4 +16,4 @@
   - 모양은 `collider` × `height.tall` (네모는 상자, 원은 선 원기둥, `ball` 이면 공), 처음 방향은 `tilt` (없으면 `look.angle`), 땅은 `terrain` (없으면 z 0 평면)이다. 그 뒤로는 물리가 `pos`·`vel`·`height`·`tilt` 를 쓴다.
   - 차: dynamic `body3d` 에 `car` 를 붙이면 네 바퀴로 달린다. 게임 시스템이 `rigid3d` 앞에서 `car.gas`·`steer`(+ 가 시계 방향)·`brake` 만 쓰고 `car.speed`(후진은 −)·`car.wheels`(땅에 닿은 바퀴 수)를 읽는다. 차체 `friction` 을 0 으로 두면 벽·턱에 걸리지 않고 미끄러진다.
   - 물리 세계는 통째로 State 에 있다 (`space3d_state.snap`, 동네 하나에 약 220KB·틱당 2ms). 서로 닿아 쌓인 몸이 1000개를 넘으면 스냅샷이 MB 단위가 되니 먼저 잰다. 관절·오목한 모양은 아직 없다. 예: `games/parcel-dash`.
-- **그리기 계약 (엔진 코드를 고칠 때):** 3D 는 그리기 명령 `mesh` 하나다 (`engine/sim/draw.ts`): 같은 그림·색·자세의 입체를 한 명령에 모아 자리를 `at` (Float32Array, 하나에 `MESH_STRIDE` 칸: 자리·각도·배율·비치기·`tilt`) 에 담는다. 눈과 화면에 비친 자리는 sim 이 계산하고 (`orbitView`·`projectPoint`) 렌더러(`engine/browser/render-mesh.ts`)는 그리기만 한다 (모델은 `gltf.ts`·`gltf-pose.ts`).
+- **그리기 계약 (엔진 코드를 고칠 때):** 3D 는 그리기 명령 `mesh` 하나다 (`engine/sim/draw.ts`): 같은 그림·색·자세의 입체를 한 명령에 모아 자리를 `at` (Float32Array, 하나에 `MESH_STRIDE` 칸: 자리·배율·비치기·방향 쿼터니언) 에 담는다. 눈과 화면에 비친 자리는 sim 이 계산하고 (`orbitView`·`projectPoint`) 렌더러(`engine/browser/render-mesh.ts`)는 그리기만 한다 (모델은 `gltf.ts`·`gltf-pose.ts`).

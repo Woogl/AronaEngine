@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "result": "lost",
-  "camera": {"follow":"arrow","orbit":{"distance":2500,"pitch":36,"yaw":-118,"fov":40}},
+  "camera": {"follow":"lookout","orbit":{"distance":2500,"pitch":36,"yaw":-118,"fov":40}},
   "initial": [
     {"prefab":"grass","pos":{"x":120,"y":120}},
     {"prefab":"grass","pos":{"x":360,"y":120}},
@@ -242,7 +242,7 @@
     {"prefab":"cone","pos":{"x":1600,"y":550}},
     {"prefab":"cone","pos":{"x":1600,"y":590}},
     {"prefab":"cone","pos":{"x":1600,"y":630}},
-    {"prefab":"arrow","pos":{"x":1560,"y":1320}}
+    {"prefab":"lookout","pos":{"x":1560,"y":1320}}
   ],
   "systems": [{"use":"sceneChange","with":{"action":"start","scene":"title"}}],
   "hud": [
