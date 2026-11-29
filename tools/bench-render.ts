@@ -1,6 +1,7 @@
 // 브라우저 렌더 벤치 (`npm run bench:render`): 스프라이트 수별 실제 브라우저 프레임 속도. 실제 GPU 가 있는 PC 에서 돌려 ROADMAP M3 완료 기준을 잰다.
 //   npm run bench:render            기본 크기들 (1000·5000·10000·20000), 크기마다 5초
 //   npm run bench:render -- 5000    그 크기만
+//   npm run bench:render -- --3d    3D 장면 (입체 n 개, 기본 크기 5000·20000·50000). 목표 (ROADMAP W1): 입체 50,000개가 60fps
 // 목표 (ROADMAP M3): 스프라이트 5,000개가 60fps. 게임과 같은 길(boot: step → buildFrame → WebGPU)로 그리고 requestAnimationFrame 간격을 잰다.
 // Windows·macOS 는 창을 띄워 실제 GPU 로 재고, 리눅스(CI·클라우드)는 소프트웨어 GPU 라 숫자만 보여 주고 판정하지 않는다.
 // 창을 띄울 때는 수직 동기와 프레임 속도 제한을 꺼서 모니터 주사율이 아니라 엔진이 낼 수 있는 속도를 잰다.
@@ -13,6 +14,7 @@ import { resolve } from "node:path";
 import { launchBrowser } from "./browser-replay.ts";
 
 const TARGET_FPS = 60;
+const UNIT = process.argv.includes("--3d") ? "입체" : "스프라이트";
 const SECONDS = 5;
 const WARMUP_MS = 1000; // 처음 1초는 버린다 (셰이더·아틀라스 준비, JIT)
 
@@ -25,7 +27,10 @@ interface BenchWindow {
 /** 정렬된 값의 p 분위 (0..1) */
 const quantile = (sorted: number[], p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
 
-const sizes = process.argv[2] ? [Number(process.argv[2])] : [1000, 5000, 10000, 20000];
+const args = process.argv.slice(2);
+const is3d = args.includes("--3d");
+const given = args.filter((a) => !a.startsWith("--")).map(Number);
+const sizes = given.length ? given : is3d ? [5000, 20000, 50000] : [1000, 5000, 10000, 20000];
 if (sizes.some((n) => !Number.isInteger(n) || n <= 0)) throw new Error("크기는 양의 정수: npm run bench:render -- 5000");
 
 mkdirSync("dist/bench", { recursive: true }); // dist/*.html (게임 목록·스모크 대상) 밖에 둔다
@@ -33,8 +38,9 @@ const out = await build({
   stdin: {
     contents: `import { boot } from "./engine/browser/browser.ts";
 import { builtinSystems } from "./engine/sim/systems.ts";
-import { renderBenchDef } from "./tools/bench-render-def.ts";
-boot(renderBenchDef(Number(new URLSearchParams(location.search).get("n"))), builtinSystems, { seed: 1 });`,
+import { renderBenchDef, renderBench3dDef } from "./tools/bench-render-def.ts";
+const q = new URLSearchParams(location.search);
+boot((q.has("3d") ? renderBench3dDef : renderBenchDef)(Number(q.get("n"))), builtinSystems, { seed: 1 });`,
     resolveDir: resolve("."),
     loader: "ts",
   },
@@ -81,7 +87,7 @@ try {
           w.__cpu.push(performance.now() - t0);
         });
     });
-    await page.goto("file://" + resolve("dist/bench/render.html") + `?n=${n}` + present);
+    await page.goto("file://" + resolve("dist/bench/render.html") + `?n=${n}` + (is3d ? "&3d" : "") + present);
     await page.waitForFunction(() => {
       const e = (window as unknown as BenchWindow).__engine;
       return !!e && e.renderer() !== "pending";
@@ -99,7 +105,8 @@ try {
       };
     });
     if (info.renderer !== "webgpu") throw new Error(`렌더러가 ${info.renderer} 다 (WebGPU 를 쓸 수 없다)\n${errors.join("\n")}`);
-    if (info.entities !== n) throw new Error(`엔티티 ${info.entities}개 (기대 ${n}개)`);
+    const expected = n + (is3d ? 1 : 0); // 3D 장면은 바닥 판 하나가 더 있다
+    if (info.entities !== expected) throw new Error(`엔티티 ${info.entities}개 (기대 ${expected}개)`);
     gpu = info.gpu;
     software = info.fallback || /swiftshader|llvmpipe|software|basic render/i.test(info.gpu);
     const judged = !headless && !software; // 헤드리스(readback 출력)는 그리기가 프레임 간격에 드러나지 않는다
@@ -130,7 +137,7 @@ try {
       { ms: SECONDS * 1000, warm: WARMUP_MS, timeout: TIMEOUT_MS },
     );
     await page.close();
-    if (errors.length) throw new Error(`스프라이트 ${n}개: ${errors.join("\n")}`);
+    if (errors.length) throw new Error(`${UNIT} ${n}개: ${errors.join("\n")}`);
     if (m.hidden) throw new Error("재는 동안 창이 가려졌다 (탭 전환·최소화). 창을 보이게 두고 다시 돌린다");
     const total = m.gaps.reduce((a, b) => a + b, 0);
     const gaps = m.gaps.slice().sort((a, b) => a - b), cpu = m.cpu.slice().sort((a, b) => a - b);
@@ -146,11 +153,11 @@ try {
     // 주사율 제한 없이 재면 프레임이 많아 평균과 분위수가 끊김을 가린다: 느린 프레임 수로 판정. 판정은 알림용이라 종료 코드는 늘 0
     const verdict = !judged ? "" : row.slow <= SLOW_ALLOWED ? " ✓" : ` ✗ (${SLOW_MS.toFixed(1)}ms 넘긴 프레임이 ${SLOW_ALLOWED}개보다 많다)`;
     console.log(
-      `${String(n).padStart(6)} 스프라이트: ${row.fps.toFixed(1)} fps (느린 1%: ${row.low1.toFixed(1)} fps, ${SLOW_MS.toFixed(1)}ms 넘긴 프레임 ${row.slow}개), 프레임당 CPU ${row.cpuMs.toFixed(2)} ms (p99 ${row.cpuP99.toFixed(2)} ms)${verdict}`,
+      `${String(n).padStart(6)} ${UNIT}: ${row.fps.toFixed(1)} fps (느린 1%: ${row.low1.toFixed(1)} fps, ${SLOW_MS.toFixed(1)}ms 넘긴 프레임 ${row.slow}개), 프레임당 CPU ${row.cpuMs.toFixed(2)} ms (p99 ${row.cpuP99.toFixed(2)} ms)${verdict}`,
     );
   }
 } finally {
   await browser.close();
 }
 console.log(`GPU: ${gpu || "알 수 없음"}${software || headless ? " (소프트웨어 GPU·헤드리스: 판정하지 않는다. 실제 GPU 가 있는 PC 에서 돌린다)" : ""}`);
-console.log(JSON.stringify({ gpu, software, headless, platform: process.platform, rows }));
+console.log(JSON.stringify({ scene: is3d ? "3d" : "2d", gpu, software, headless, platform: process.platform, rows }));
