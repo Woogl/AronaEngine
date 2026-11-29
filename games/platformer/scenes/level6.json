@@ -48,19 +48,11 @@
     ]
   },
   "systems": [
-<<<<<<< HEAD
-    {"use":"autoRun","with":{"tag":"player","speed":230,"groundZoom":1.15,"airZoom":1}},
-    {"use":"jump","with":{"tag":"player","jump":610,"jumpCut":0.45,"jumpEvent":"jump"}},
-    {"use":"patrol","with":{"tag":"enemy","speed":45}},
-    {"use":"gravity","with":{"tag":["player","enemy"],"g":1500,"maxFall":760}},
-    {"use":"gravity","with":{"tag":"ghost","g":1500}},
-=======
-    {"use":"dash","with":{"tag":"player","speed":460,"groundZoom":1.15,"airZoom":1}},
+    {"use":"autoRun","with":{"tag":"player","speed":460,"groundZoom":1.15,"airZoom":1}},
     {"use":"jump","with":{"tag":"player","jump":1220,"jumpCut":0.45,"jumpEvent":"jump"}},
     {"use":"patrol","with":{"tag":"enemy","speed":90}},
     {"use":"gravity","with":{"tag":["player","enemy"],"g":3000,"maxFall":1520}},
     {"use":"gravity","with":{"tag":"ghost","g":3000}},
->>>>>>> origin/main
     {"use":"moveAndCollide","with":{"tag":"player","landEvent":"land"}},
     {"use":"touchHazard","with":{"tag":"player","event":"spiked"}},
     {"use":"outside","with":{"tag":"player","sides":["bottom"],"margin":28,"event":"fell"}},
