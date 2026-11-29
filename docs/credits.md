@@ -78,6 +78,7 @@
 
 ## games/parcel-dash
 - 모델: Car Kit 3.1 (van·sedan·cone·box) · City Kit Suburban 2.0 (집·나무·화분) · City Kit Commercial 2.1 (가게·빌딩) · City Kit Roads 2.0 (길·가로등) — Kenney, https://kenney.nl/assets , CC0
+- 모델: Mini Characters (character-male-a·female-a·male-c, 서기·걷기 동작) — Kenney, https://kenney.nl/assets , CC0 (`models/walker_a`·`walker_b`·`walker_c`)
 - 수정(모델): 따로 있던 색 그림(`Textures/colormap.png`)을 각 `.glb` 안에 넣었다 (모양·색 그대로)
 
 ## modules/rigid

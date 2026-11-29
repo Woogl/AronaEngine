@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { has } from "../../engine/sim/components.ts";
 import { entities } from "../../engine/sim/ecs.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
+import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { gameContract } from "../../engine/test/contract.ts";
 import { scenario } from "../../engine/test/scenario.ts";
@@ -118,4 +119,49 @@ test("조작: 벽에 코를 박은 채 옆쪽을 누르면 뒤로 빼며 돌아 
   assert.ok(Math.abs(num(jam, "car", "speed")) < 25, `건물에 막혀 섰다 ${num(jam, "car", "speed")}`);
   s.within(300, (st) => van(st).pos.x > jam.pos.x + 150, "뒤로 빼며 돌아 오른쪽으로 빠져나간다", "right");
   assert.ok(num(van(s.state), "car", "speed") > 200, "앞으로 달린다");
+});
+
+const walkers = (s: State) => entities(s).filter((e) => has(e, C.walker));
+/** 처음 배치에서 길을 막는 것(건물·나무·세워 둔 차·길)의 네모 */
+const walls = (def.scenes!.play.initial ?? []).flatMap((e) => {
+  const pf = resolvePrefab(def, e.prefab);
+  return ["block", "road"].some((b) => Object.hasOwn(pf?.components ?? {}, b)) ? [{ x: e.pos?.x ?? 0, y: e.pos?.y ?? 0, w: pf?.collider?.w ?? 0, h: pf?.collider?.h ?? 0 }] : [];
+});
+
+test("행인: 쉬었다가 걸어서 닿는 다른 자리로 건물·나무·길을 피해 걷고, 걷는 동안은 걷는 그림이다", () => {
+  const s = started();
+  const from = walkers(s.state).map((e) => ({ ...e.pos }));
+  assert.equal(from.length, 7);
+  const far = from.map(() => 0);
+  const moved = from.map(() => false); // 다른 자리에 닿은 적이 있다
+  let walked = 0, rested = 0;
+  for (let i = 0; i < 1500; i++) {
+    s.wait(1);
+    walkers(s.state).forEach((e, k) => {
+      far[k] = Math.max(far[k], Math.abs(e.pos.x - from[k].x) + Math.abs(e.pos.y - from[k].y));
+      const moving = e.vel.x !== 0 || e.vel.y !== 0;
+      assert.ok(num(e, "walker", "to") < 0 || num(e, "walker", "to") !== num(e, "walker", "at"), `틱 ${i}: 행인 ${k} 가 방금 있던 자리를 다시 골랐다`);
+      if (num(e, "walker", "at") >= 0) moved[k] = true;
+      assert.equal(e.components.walker.state, moving ? "walk" : "idle");
+      if (i > 0) assert.ok((e.sprite ?? "").endsWith(moving ? "_walk" : "_idle"), `그림 ${e.sprite}`);
+      if (moving) walked += 1;
+      else if (num(e, "walker", "rest") > 0) rested += 1;
+      const hit = walls.find((w) => Math.abs(e.pos.x - w.x) < w.w / 2 && Math.abs(e.pos.y - w.y) < w.h / 2);
+      assert.equal(hit, undefined, `틱 ${i}: 행인 ${k} 가 막힌 자리 안에 있다 (${e.pos.x}, ${e.pos.y})`);
+    });
+  }
+  assert.ok(far.every((d) => d > 150), `모두 다른 자리까지 걸었다 ${far.map(Math.round)}`);
+  assert.ok(walked > 0 && rested > 0, "걷기도 쉬기도 했다");
+  assert.ok(moved.every(Boolean), `모두 다른 자리에 닿았다 ${moved}`);
+});
+
+test("행인: 차가 가까이 있으면 멈춰 서고, 차가 떠나면 다시 걷는다", () => {
+  const who = walkers(started().state)[0];
+  const s = started(vanAt(who.pos.x + 60, who.pos.y + 70));
+  for (let i = 0; i < 240; i++) {
+    const e = walkers(s.wait(1).state)[0];
+    assert.ok(e.vel.x === 0 && e.vel.y === 0 && e.components.walker.state === "idle", `틱 ${i}: 서 있다`);
+  }
+  assert.ok(walkers(s.state).slice(1).some((e) => e.vel.x !== 0 || e.vel.y !== 0), "멀리 있는 행인은 걷는다");
+  s.within(400, (st) => walkers(st)[0].components.walker.state === "walk", "차가 떠나면 다시 걷는다", "right");
 });
