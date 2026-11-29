@@ -7,10 +7,15 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
-## 1.14.0
+## 1.15.0
 shoot 모듈의 아래 조준.
 - `shoot` 의 `downAction`·`diagonalDown`·`downSkipIf`: `upAction`·`diagonalUp`·`upSkipIf` 와 같은 방식으로 아래 (둘 다 누르면 위가 먼저). 예: 공중에서만 아래로 쏘기는 `downSkipIf` 에 땅에서 숙인 필드.
 - Iron Rumble: 공중 4방향 조준 자세와 아래로 쏘기, 탑승 전차.
+
+## 1.14.0
+마우스 휠 입력과 그림자 없는 글. 덱빌딩 샘플 잉크바운드. 옛 게임은 그대로 돈다.
+- 액션 `mouse` 에 `wheelUp`·`wheelDown`: 휠 한 칸마다 한 번 새로 눌린다 (칸 사이에 빈 틱, 트랙패드도 칸으로 나눈다. 목록 넘기기).
+- 빌트인 컴포넌트 `label.shadow`·HUD `text` 의 `shadow`: `false` 면 글 그림자를 끈다 (밝은 바탕의 어두운 글).
 
 ## 1.13.0
 2D 어둠과 빛.

@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"label":{"text":"{energy}/{maxEnergy}","size":22,"color":"#f4ead3"}},
+  "collider": {"w":72,"h":72},
+  "sprite": "orb",
+  "z": 6
+}
