@@ -16,6 +16,9 @@
 - 소리: Impact Sounds (impactMetal_light_001) — Kenney, https://kenney.nl/assets/impact-sounds , CC0
 - 소리: Sci-Fi Sounds (thrusterFire_000·explosionCrunch_000) — Kenney, https://kenney.nl/assets/sci-fi-sounds , CC0
 - 수정(소리): 앞부분만 잘라 끝을 줄여 끄고, 크기를 맞춰 모노 Ogg 로 바꿈 (`audio/gun_fire`·`cannon_fire`·`missile_fire`·`hit`·`death`·`blast`)
+- 음악: JRPG Music Pack #1 Exploration (Grasslands) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/calm`)
+- 음악: Generic RPG Pack (The Arrival (BATTLE II)) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/march`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
 ## games/barrage
 - 음악: Chiptune Adventures (Stage Select·Boss Fight) — Juhani Junkala, https://juhanijunkala.com/ , CC0
@@ -30,6 +33,8 @@
 ## games/pebble-peaks
 - 모델: Fox — Khronos glTF Sample Assets, https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox . 모델: PixelMate, CC0. 뼈대·애니메이션: tomkranis, CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/). glTF 변환: AsoboStudio·scurest
 - 수정: 없음 (Fox.glb 그대로)
+- 음악: Generic RPG Pack (Windless Slopes) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/peaks`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
 ## games/gloomspire
 - 그림: Gothicvania Patreon Collection (Legacy Collection) — ansimuz, https://ansimuz.itch.io/gothicvania-patreon-collection , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
@@ -40,3 +45,19 @@
 - 그림: Background Elements Redux — Kenney, https://kenney.nl/assets/background-elements-redux , CC0
 - 그림: Generic Items — Kenney, https://kenney.nl/assets/generic-items , CC0 (붕대·구급상자·장갑 아이템)
 - 수정: 캐릭터는 조각(머리·몸·손·발·눈·입·머리카락·뿔·날개·총 3종)의 쉬는 자세 한 장씩만 잘라 줄이고, 회색 조각에 캐릭터마다 색을 곱해 입힘 (주인공 장갑은 빨갛게 칠함). 동작은 팩의 프레임 대신 엔진 뼈대 애니메이션으로 새로 만듦. 배경은 540px 로 줄이고 성 배경의 바닥을 돌색으로 칠함. 아이템은 56px 로 줄임. 총알·조준 탄·그림자·타격 표시는 코드로 그린 보조 그림
+- 음악: Retro Game Music Pack (Title Screen·Level 3) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/title`·`road`)
+- 음악: Epic Boss Battle — Juhani Junkala, https://opengameart.org/content/boss-battle-music , CC0 (`audio/boss`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
+
+## games/platformer
+- 음악: Sunny Land 음악 (joyful·up_and_right·hurry_up_and_run·Maniac) — Luis Zuno (ansimuz), https://ansimuz.itch.io/sunny-land-pixel-game-art , CC0 (`audio/title`·`level`·`dash`·`boss`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
+
+## games/breakout
+- 음악: Music Loops (Night at the Beach) — Kenney, https://kenney.nl , CC0 (`audio/title`)
+- 음악: Sunny Land 음악 (synthwave-palms) — Luis Zuno (ansimuz), https://ansimuz.itch.io/sunny-land-pixel-game-art , CC0 (`audio/reef`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
+
+## games/ember-crypt
+- 음악: JRPG Music Pack #3 Evil (Catacombs·Whispers From Beyond) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/crypt`·`hall`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)

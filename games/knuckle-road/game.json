@@ -552,54 +552,9 @@
     "pickup": "bell"
   },
   "music": {
-    "road": {
-      "bpm": 132,
-      "stepsPerBeat": 2,
-      "voices": [
-        {
-          "wave": "square",
-          "volume": 0.05,
-          "notes": "E4 - G4 A4 - G4 E4 - D4 - E4 G4 - - - - E4 - G4 A4 - B4 A4 - G4 - E4 D4 - - - -"
-        },
-        {
-          "wave": "triangle",
-          "volume": 0.14,
-          "notes": "E2 E3 E2 E3 E2 E3 E2 E3 C2 C3 C2 C3 D2 D3 D2 D3 E2 E3 E2 E3 E2 E3 E2 E3 C2 C3 C2 C3 B1 B2 B1 B2"
-        }
-      ]
-    },
-    "boss": {
-      "bpm": 150,
-      "stepsPerBeat": 2,
-      "voices": [
-        {
-          "wave": "sawtooth",
-          "volume": 0.04,
-          "notes": "A3 - C4 - D#4 - D4 C4 A3 - C4 - G4 - F#4 - A3 - C4 - D#4 - D4 C4 A3 - G3 - A3 - - -"
-        },
-        {
-          "wave": "triangle",
-          "volume": 0.15,
-          "notes": "A1 A2 A1 A2 A1 A2 A1 A2 F1 F2 F1 F2 G1 G2 G1 G2 A1 A2 A1 A2 A1 A2 A1 A2 F1 F2 F1 F2 E1 E2 E1 E2"
-        }
-      ]
-    },
-    "title": {
-      "bpm": 100,
-      "stepsPerBeat": 2,
-      "voices": [
-        {
-          "wave": "triangle",
-          "volume": 0.08,
-          "notes": "E4 - G4 - A4 - - - B4 - A4 - G4 - E4 - D4 - E4 - G4 - - - E4 - - - - - - -"
-        },
-        {
-          "wave": "triangle",
-          "volume": 0.12,
-          "notes": "E2 - - - E2 - - - C2 - - - C2 - - - D2 - - - D2 - - - E2 - - - E2 - - -"
-        }
-      ]
-    }
+    "road": {"file":"road","volume":0.5},
+    "boss": {"file":"boss","volume":0.5},
+    "title": {"file":"title","volume":0.5}
   },
   "bgm": "road",
   "hud": [
