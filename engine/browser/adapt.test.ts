@@ -106,6 +106,30 @@ test("픽셀과 상관없이 들쭉날쭉 느린 게임은 1 에 머문다", () 
   }
 });
 
+test("느렸다 풀렸다 하는 게임은 언제 시작하든 1 에 머문다", () => {
+  // 바쁜 구간·한가한 구간이 번갈아 오는 게임(웨이브): 주기의 어디서 시작하든 한 시간 동안 1 아래로 보낸 시간이 15% 를 넘지 않는다
+  const cycles: [busy: number, calm: number, ms: number][] = [[3, 2, 33.3], [3, 2, 25], [4, 1, 25], [5, 5, 33.3], [12, 3, 25]];
+  for (const [busy, calm, slow] of cycles) {
+    const cycle = (busy + calm) * 1000;
+    for (let phase = 0; phase < cycle; phase += 500) {
+      const r = run(createAdapt(), 3600, (_, t) => ((t + phase) % cycle < busy * 1000 ? slow : 16.7));
+      assert.ok(r.below < 0.15, `${busy}초 ${slow}ms / ${calm}초, ${phase}ms 어긋남: 1 아래로 보낸 시간 ${Math.round(r.below * 100)}%`);
+    }
+  }
+});
+
+test("가끔 1초씩 멈칫하는 게임은 1 에 머문다", () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const rnd = random(seed);
+    let second = -1, now = 16.7;
+    const r = run(createAdapt(), 3600, (_, t) => {
+      if (Math.floor(t / 1000) !== second) (second = Math.floor(t / 1000)), (now = rnd() < 0.1 ? 33.3 : 16.7);
+      return now;
+    });
+    assert.ok(r.below < 0.1, `시드 ${seed}: 1 아래로 보낸 시간 ${Math.round(r.below * 100)}%`);
+  }
+});
+
 test("픽셀 탓이 아니게 느리다가 픽셀 탓으로 느려지면 다시 줄인다", () => {
   const r = run(createAdapt(), 600, (s, t) => (t < 30000 ? 33.3 : Math.max(16.7, 30 * s * s)));
   assert.ok(r.end < 1, `scale ${r.end}`);

@@ -2,7 +2,7 @@
 //   프레임 간격만 보므로 여유가 얼마나 있는지, 느린 까닭이 픽셀인지는 알 수 없다. 그래서 배율을 바꿀 때마다 바꾸기 전·후 몇 초를 견줘 판정한다:
 //   - 줄였는데 뚜렷이 빨라지지 않았으면 픽셀 탓이 아니다 (시뮬레이션이 느리다, 화면이 60Hz 가 아니다): 되돌리고, 다시 줄여 보기까지 쉬는 시간을 두 배로 늘린다.
 //   - 줄인 채로는 느리든 빠르든 때마다 조금 올려 본다. 올려서 뚜렷이 느려졌으면 올리기 전으로 돌아가 다음에는 더 오래 기다리고, 아니면 그대로 둔다.
-//   판정이 한쪽으로 기울어 있어(줄이기는 증거가 있어야 남고, 올리기는 증거가 있어야 무른다) 픽셀과 상관없이 들쭉날쭉한 게임은 1 로 돌아온다.
+//   판정은 바꾼 뒤의 구간이 하나도 빠짐없이 그럴 때만 증거로 치고, 한쪽으로 기울어 있다 (줄이기는 증거가 있어야 남고, 올리기는 증거가 있어야 무른다): 픽셀과 상관없이 들쭉날쭉한 게임은 1 로 돌아온다.
 
 /** 한 구간으로 모으는 프레임 시간 (ms) */
 const PERIOD_MS = 1000;
@@ -24,8 +24,8 @@ const CUT = Math.SQRT1_2;
 const RAISE = Math.sqrt(1.17);
 /** 한 변 배율의 아래 끝 (픽셀 수로 1/4) */
 export const MIN_RENDER_SCALE = 0.5;
-/** 보람 없이 줄인 뒤 다시 줄여 보기까지 쉬는 구간 수: 처음 값과 위 끝. 보람이 없을 때마다 두 배, 있으면 반 */
-const HOLD_MIN = 30, HOLD_MAX = 600;
+/** 픽셀 탓이 아니라는 증거가 나온 뒤 다시 줄여 보기까지 쉬는 구간 수: 처음 값과 위 끝. 증거가 나올 때마다 두 배 */
+const HOLD_MIN = 30, HOLD_MAX = 3600;
 /** 올려 보기까지 기다리는 구간 수: 아래 끝과 위 끝. 올려서 느려지면 두 배, 괜찮으면 반 */
 const WAIT_MIN = 3, WAIT_MAX = 60;
 
@@ -61,16 +61,15 @@ export function createAdapt(): Adapt {
     hold = holdNext;
     holdNext = Math.min(holdNext * 2, HOLD_MAX);
   };
-  /** 판정: 바꾼 것을 물러야 하면 true */
-  const undo = (t: NonNullable<typeof trial>, after: number): boolean => {
+  /** 판정: 바꾼 것을 물러야 하면 true. after = 바꾼 뒤의 구간들. 한 구간도 빠짐없이 그래야 증거로 친다 (느렸다 풀렸다 하는 게임에서 우연히 맞아떨어진 구간에 속지 않게) */
+  const undo = (t: NonNullable<typeof trial>, after: number[]): boolean => {
     if (t.kind === "cut") {
-      const helped = after < t.before * (1 - CLEAR);
-      if (helped) holdNext = Math.max(HOLD_MIN, holdNext / 2);
-      else rest();
+      const helped = Math.max(...after) < t.before * (1 - CLEAR);
+      if (!helped) rest();
       return !helped;
     }
-    if (t.before > SLOW_MS && after <= t.before * (1 + CLEAR)) rest(); // 느린 채로 올렸는데 더 느려지지 않았다: 느린 까닭이 픽셀이 아니다
-    const hurt = after > SLOW_MS && (t.before <= SLOW_MS || after > t.before * (1 + CLEAR)); // 괜찮다가 느려졌거나, 느리던 것이 뚜렷이 더 느려졌다
+    const hurt = Math.min(...after) > SLOW_MS && (t.before <= SLOW_MS || mean(after) > t.before * (1 + CLEAR)); // 괜찮다가 느려졌거나, 느리던 것이 뚜렷이 더 느려졌다
+    if (t.before > SLOW_MS && !hurt) rest(); // 느린 채로 올렸는데 더 느려지지 않았다: 느린 까닭이 픽셀이 아니다
     wait = hurt ? Math.min(wait * 2, WAIT_MAX) : Math.max(WAIT_MIN, wait / 2);
     return hurt;
   };
@@ -83,7 +82,7 @@ export function createAdapt(): Adapt {
       if (since < JUDGE_PERIODS) return;
       const t = trial;
       trial = undefined;
-      if (undo(t, mean(recent))) return set(t.from);
+      if (undo(t, recent)) return set(t.from);
     }
     const slow = recent.length >= SLOW_PERIODS && recent.slice(-SLOW_PERIODS).every((a) => a > SLOW_MS);
     if (slow && !hold && scale > MIN_RENDER_SCALE) return start("cut", Math.max(MIN_RENDER_SCALE, scale * CUT));
