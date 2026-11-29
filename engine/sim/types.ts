@@ -401,7 +401,12 @@ export interface GameDef {
   /** 키트로 놓는 UI (패널·버튼·메뉴·대화창). 씬에 들어갈 때 initial 다음에 엔티티로 만든다 */
   widgets?: WidgetDef[];
   /** 캔버스(화면) 크기. 없으면 world 크기. world 보다 작으면 camera 로 스크롤 */
-  view?: { width: number; height: number };
+  view?: {
+    width: number;
+    height: number;
+    /** true 면 창 비율이 view 와 다를 때 검은 띠 대신 view 둘레의 월드·배경을 더 그린다 (2D 만, 보이기만: 판정·해시는 view 그대로). view 는 늘 다 보이는 칸이 된다. HUD 는 x·y 가 view 의 왼쪽·가운데·오른쪽(위·가운데·아래) 1/3 중 어디냐에 따라 화면 가장자리·가운데에 붙는다 */
+    expand?: boolean;
+  };
   /** 화면이 따라갈 대상과 따라가는 방식 (state.camera). 2D 는 follow 엔티티 모두를, 3D(orbit)는 번호가 가장 작은 것을 */
   camera?: CameraDef;
   /** 2D 어둠: 월드 층(배경·타일·엔티티·파티클)에 곱하는 색 (#000 = 캄캄, #fff = 그대로). glow 컴포넌트를 가진 엔티티 둘레만 밝다. HUD 와 unlit 컴포넌트 엔티티는 어두워지지 않는다 */
@@ -410,7 +415,7 @@ export interface GameDef {
   light?: LightDef;
   /** 3D 지형 (높이맵, camera.orbit 씬) */
   terrain?: TerrainDef;
-  /** 길 찾기 (ctx.path): 걸을 수 있는 곳을 정하는 값 */
+  /** 길 찾기 (ctx.path): 걸을 수 있는 곳을 정하는 값 (지형 기울기·땅 없는 칸·타일맵 solid 칸·blocks 를 피한다) */
   nav?: NavDef;
   /** 월드 스트리밍: 큰 월드에서 따라가는 엔티티 둘레만 올린다 */
   stream?: StreamDef;
@@ -437,8 +442,9 @@ export interface GameDef {
   /** 대사: 이름 → 줄 목록. 빌트인 시스템 dialogue 가 대화창 엔티티에 한 줄씩 보여 준다 */
   dialogues?: Record<string, { lines: DialogueLine[] }>;
   /** 저장. vars: 판이 바뀌어도 남는 변수들 (최고 점수·설정, 다음 판이 이 값으로 시작하고 진행을 불러와도 지금 값이 남는다).
-   *  slots: 진행 저장 슬롯 수 (ctx.save·ctx.load 가 판 전체를 슬롯에 저장하고 불러온다). version: 옛 저장을 더는 이어 갈 수 없게 게임을 바꿨을 때 올리는 정수 (기본 1, 다른 버전의 저장은 빈 슬롯이 된다). 브라우저는 localStorage 에 둔다 */
-  save?: { vars: string[]; slots?: number; version?: number };
+   *  slots: 진행 저장 슬롯 수 (ctx.save·ctx.load 가 판 전체를 슬롯에 저장하고 불러온다). version: 옛 저장을 더는 이어 갈 수 없게 게임을 바꿨을 때 올리는 정수 (기본 1, 다른 버전의 저장은 빈 슬롯이 된다).
+   *  from: 이 게임의 옛 id 들 (게임 id 를 바꿨을 때): 브라우저가 처음 열 때 새 id 에 없는 저장(변수·슬롯·키 설정)을 옛 id 에서 복사한다. 브라우저는 localStorage 에 둔다 */
+  save?: { vars: string[]; slots?: number; version?: number; from?: string[] };
   /** 소리 크기(0~100, 효과음·음악 전체)를 담은 vars 이름. 게임 시스템이 그 변수를 바꾸면 바로 따라간다 (설정 화면, save.vars 에 넣으면 남는다). 브라우저 전용 */
   volume?: string;
   /** 음악만의 소리 크기(0~100)를 담은 vars 이름 (volume 과 곱한다). 브라우저 전용 */
@@ -595,7 +601,7 @@ export interface StreamDef {
   range: number;
 }
 
-/** 길 찾기 (ctx.path) 가 걸을 수 있는 곳을 정하는 값. 지형(없으면 평평한 월드)에서 땅이 없거나 가파른 곳, 처음 배치의 blocks 엔티티 자리를 뺀다 */
+/** 길 찾기 (ctx.path) 가 걸을 수 있는 곳을 정하는 값. 지형(없으면 평평한 월드)에서 땅이 없거나 가파른 곳, 타일맵 solid 칸, 처음 배치의 blocks 엔티티 자리를 뺀다 */
 export interface NavDef {
   /** 격자 한 칸 (월드 px): 걷는 몸 너비쯤. 작을수록 좁은 틈을 찾는다 */
   cell: number;

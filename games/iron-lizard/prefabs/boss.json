@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"enemy":{},"boss":{},"mech":{"air":2},"health":{"hp":100},"blink":{},"fsm":{"state":"phase1"}},
+  "components": {"enemy":{},"boss":{},"mech":{"air":2},"health":{"hp":100},"flash":{},"fsm":{"state":"phase1"}},
   "collider": {"w":110,"h":180},
   "sprite": "mech_aim",
   "facing": -1,

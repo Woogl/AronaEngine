@@ -101,6 +101,7 @@
       "                                                                                "
     ]
   },
+  "nav": {"cell":4,"radius":11},
   "drawOrder": "y",
   "dark": "#463c5c",
   "actions": {

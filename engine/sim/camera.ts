@@ -15,6 +15,15 @@ export function viewSize(def: GameDef) {
   return def.view ?? { width: def.world.width, height: def.world.height };
 }
 
+/** 그리는 화면 (view px): 창 비율 aspect(가로/세로)에 맞춰 view 를 넓힌 크기와, 그 안에서 view 가 놓인 자리 (ox, oy).
+ *  view.expand 가 없거나 aspect 를 모르면 view 그대로 (0, 0). 보이기만 한다: 시뮬레이션은 이 값을 모른다 */
+export function screenFrame(def: GameDef, aspect?: number): { width: number; height: number; ox: number; oy: number } {
+  const v = viewSize(def);
+  if (!def.view?.expand || !aspect || !Number.isFinite(aspect) || aspect <= 0) return { width: v.width, height: v.height, ox: 0, oy: 0 };
+  const width = Math.round(Math.max(v.width, v.height * aspect)), height = Math.round(Math.max(v.height, v.width / aspect));
+  return { width, height, ox: Math.round((width - v.width) / 2), oy: Math.round((height - v.height) / 2) };
+}
+
 /** 지금 화면에 보이는 월드 크기 (view / zoom) */
 export function visibleSize(def: GameDef, zoom: number) {
   const v = viewSize(def);

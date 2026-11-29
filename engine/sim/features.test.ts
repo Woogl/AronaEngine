@@ -320,7 +320,7 @@ test("애니메이션 시계: 그림을 바꾼 시스템이 무엇이든 바뀐 
   d.animations = { ...d.animations, base: { frames: ["f0", "f1"], frameMs: 100 }, aim: { frames: ["f0", "f1"], frameMs: 100 } };
   d.prefabs.man = { components: {}, sprite: "base" };
   d.initial = [{ prefab: "man", pos: { x: 1, y: 1 } }];
-  // animate 처럼 매 틱 기본 그림을 쓰고, 뒤의 자세 시스템이 sceneTick 3 부터 다른 그림으로 덮는다 (Iron Rumble 의 pose)
+  // animate 처럼 매 틱 기본 그림을 쓰고, 뒤의 자세 시스템이 sceneTick 3 부터 다른 그림으로 덮는다 (Iron Lizard 의 pose)
   const paint = (pic: (tick: number) => string | undefined) =>
     system({}, "테스트", (ctx) => {
       const name = pic(ctx.game.sceneTick);

@@ -1,7 +1,7 @@
-// 길 찾기 (내비메시): game.json nav 로 걸을 수 있는 곳(지형 기울기·땅 없는 칸·처음 배치의 상자)을 사각형 메시로 만들고, A* 와 깔때기(funnel)로 꺾이는 점만 남긴 길을 낸다 (ctx.path). 사칙연산·sqrt 만 써서 결정론이고, 메시는 정의에서만 나와 State 밖에 둔다.
+// 길 찾기 (내비메시): game.json nav 로 걸을 수 있는 곳(지형 기울기·땅 없는 칸·타일맵 solid 칸·처음 배치의 상자)을 사각형 메시로 만들고, A* 와 깔때기(funnel)로 꺾이는 점만 남긴 길을 낸다 (ctx.path). 사칙연산·sqrt 만 써서 결정론이고, 메시는 정의에서만 나와 State 밖에 둔다.
 import { DEFAULT_COLLIDER, resolvePrefab } from "./prefabs.ts";
 import { floorHeight } from "./terrain.ts";
-import { tileSpawns } from "./tilemap.ts";
+import { tileAt, tileSpawns } from "./tilemap.ts";
 import type { GameDef, Vec } from "./types.ts";
 
 /** 이웃 사각형으로 넘어가는 문: 맞닿은 변의 한 구간 (a → b 는 좌표가 커지는 쪽) */
@@ -56,11 +56,19 @@ function buildMesh(def: GameDef): NavMesh {
   // 1) 칸마다: 네 모서리(땅 가장자리에 딱 붙은 칸도 되게 아주 조금 안쪽)에 땅이 있고, 변을 따라 기울기가 climb 이하인가
   const raw = new Uint8Array(cols * rows);
   const inset = cell / 1024;
+  // 타일맵 solid 칸: 걸친 길 찾기 칸은 못 걷는다 (탑다운 벽)
+  const ts = def.tilemap?.tileSize ?? 0;
+  const walled = (x0: number, y0: number, x1: number, y1: number) => {
+    if (!ts) return false;
+    for (let ty = Math.floor(y0 / ts); ty <= Math.floor(y1 / ts); ty++) for (let tx = Math.floor(x0 / ts); tx <= Math.floor(x1 / ts); tx++) if (tileAt(def, tx, ty).solid) return true;
+    return false;
+  };
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++) {
       const x0 = c * cell + inset, x1 = Math.min((c + 1) * cell, width) - inset, y0 = r * cell + inset, y1 = Math.min((r + 1) * cell, height) - inset;
       const a = floorHeight(def, x0, y0), b = floorHeight(def, x1, y0), d = floorHeight(def, x0, y1), e = floorHeight(def, x1, y1);
       if (a === undefined || b === undefined || d === undefined || e === undefined) continue;
+      if (walled(x0, y0, x1, y1)) continue;
       const steep = Math.max(Math.abs(b - a), Math.abs(e - d), Math.abs(d - a), Math.abs(e - b));
       if (steep <= cell * climb + EPS) raw[r * cols + c] = 1;
     }

@@ -10,7 +10,7 @@ import { createKeymap, openKeySettings } from "./keys.ts";
 import { openLobby } from "./lobby.ts";
 import type { Link } from "./net.ts";
 import { createOnline, type Online } from "./online.ts";
-import { viewSize } from "../sim/camera.ts";
+import { screenFrame, viewSize } from "../sim/camera.ts";
 import { buildFrame, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
@@ -18,7 +18,8 @@ import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { applySaves, saveInfo, type SaveStore } from "../sim/save.ts";
 import { createState, hashState, musicClock, step } from "../sim/world.ts";
 import { createRecords } from "./records.ts";
-import { store } from "./store.ts";
+import { gameSaveKeys, store } from "./store.ts";
+import { migrateSaves } from "./save-from.ts";
 import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, type PlayLog, type PlayRound } from "../sim/playlog.ts";
 import type { GameDef, Scalar, State, SystemRegistry, Vars } from "../sim/types.ts";
 import { clampTick, createTimeline, record, stateAt, truncate, withField, withVar } from "../sim/timeline.ts";
@@ -26,9 +27,8 @@ import { numVar } from "../sim/vars.ts";
 
 /** 저장을 localStorage 에 보관: def.save.vars 변수(키 arona:<id>)와 진행 저장 슬롯(키 arona:<id>:slot<n>). 시뮬레이션은 시작할 때 값만 받는다 (리플레이에도 기록) */
 function createSave(def: GameDef) {
-  const key = `arona:${def.id}`;
+  const { vars: key, slot: slotKey } = gameSaveKeys(def.id);
   const keys = def.save?.vars ?? [];
-  const slotKey = (slot: number) => `${key}:slot${slot}`;
   const pick = (vars: Vars) => Object.fromEntries(keys.filter((k) => k in vars).map((k) => [k, vars[k]]));
   let last = "";
   const load = (): Vars => {
@@ -134,6 +134,11 @@ const SHOWN_MAX_FRAMES = 600;
 const MAX_CANVAS_PIXELS = 2560 * 1440;
 
 export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: number } = {}) {
+  try {
+    migrateSaves(def, store); // id 를 바꾼 게임: 새 id 에 아직 없는 저장을 옛 id 에서 옮겨 온다 (저장·키 설정을 읽기 전에, 이미 있으면 아무것도 안 한다)
+  } catch {
+    /* 저장소를 못 쓰는 환경 (사생활 보호 모드·용량 초과) 은 무시 */
+  }
   const canvas = document.createElement("canvas");
   const view = viewSize(def);
   canvas.width = view.width;
@@ -148,11 +153,14 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   // 적응 해상도 (adapt.ts): 프레임이 느리면 픽셀 수를 줄인다. 자동화 브라우저(스모크·썸네일·벤치)는 스크린샷·측정이 흔들리지 않게 늘 1
   const adapt = navigator.webdriver ? undefined : createAdapt();
   let renderScale = 1;
+  // view.expand 면 창을 꽉 채우고 view 둘레를 더 그린다 (aspect: 그리는 화면의 가로/세로)
+  let aspect: number | undefined;
   const fit = () => {
     const vv = window.visualViewport;
     const w = vv?.width ?? innerWidth, h = vv?.height ?? innerHeight;
     const s = Math.min(w / view.width, h / view.height);
-    const cssW = Math.max(1, Math.floor(view.width * s)), cssH = Math.max(1, Math.floor(view.height * s));
+    const cssW = Math.max(1, Math.floor(def.view?.expand ? w : view.width * s)), cssH = Math.max(1, Math.floor(def.view?.expand ? h : view.height * s));
+    aspect = def.view?.expand ? cssW / cssH : undefined;
     canvas.style.width = `${cssW}px`;
     canvas.style.height = `${cssH}px`;
     // 너무 큰 화면(4K·고배율)은 픽셀 수를 MAX_CANVAS_PIXELS 로 묶는다 (그리기·글자 올리기 비용)
@@ -292,7 +300,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     touchPad?.update(state);
     if (!renderer) return;
     try {
-      shown = buildFrame(def, state, { shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure });
+      shown = buildFrame(def, state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure });
       renderer.draw(fx.withScreenFx(shown));
     } catch (e) {
       console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게
