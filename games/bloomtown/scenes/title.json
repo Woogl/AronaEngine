@@ -218,13 +218,12 @@
         "viewMix": 0.6,
         "powerTint": ["#555a66","#ffe36b"],
         "views": ["기본","땅값","오염","전기"],
-        "popTween": "pop",
+        "rise": {"puff":32},
         "puffEvery": 200,
         "puffCheck": 10,
         "antennaLevel": 4
       }
     },
-    {"use":"tween","with":{"tag":"puff","field":"height.z","from":40,"to":120,"seconds":2.5}},
     {"use":"tween","with":{"tag":"puff","field":"look.alpha","from":0.85,"to":0,"seconds":2.5}},
     {"use":"tween","with":{"tag":"puff","field":"look.scale","from":0.6,"to":1.6,"seconds":2.5}},
     {"use":"countdown","with":{"field":"lifespan.ticks","tag":"puff","destroyAtZero":true}},

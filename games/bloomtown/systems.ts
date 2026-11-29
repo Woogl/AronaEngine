@@ -147,6 +147,7 @@ const toolShape = obj({
   ghost: ref("picture", "놓을 자리에 비쳐 보일 그림"),
   note: str("고를 때 HUD 에 보일 설명"),
   unlock: opt(num("이 인구가 되어야 쓸 수 있다")),
+  mark: ref("var", "도구 막대 이 칸 밑에 고른 표시(▲)·잠김을 쓸 vars"),
 });
 
 /** 도구를 그 칸에 쓸 수 없는 까닭 (쓸 수 있으면 빈 글) */
@@ -187,6 +188,7 @@ const useTools = system(
     msgTicks: num("까닭·알림 글을 보여 주는 틱"),
     ghostAlpha: num("놓을 자리에 비쳐 보이는 그림의 투명도"),
     refund: num("허문 공공 건물 값 중 돌려받는 몫 (0~1)"),
+    flashTicks: num("공공 건물을 지으면 칸이 번쩍이는 틱"),
     picked: emits(),
     placed: emits(),
     denied: emits(),
@@ -220,10 +222,7 @@ const useTools = system(
     const locked = (t: { unlock?: number }) => (t.unlock ?? 0) > v[V.milestonePop];
     v[V.toolName] = def.name;
     v[V.toolCost] = locked(def) ? `${def.name}: 인구 ${def.unlock} 이 되면 열려요` : def.note;
-    const marks = [V.mark1, V.mark2, V.mark3, V.mark4, V.mark5, V.mark6, V.mark7, V.mark8, V.mark9, V.mark10] as const;
-    marks.forEach((m, i) => (v[m] = i + 1 === tool ? "▲" : ""));
-    const locks = [V.lock7, V.lock8, V.lock9] as const;
-    locks.forEach((m, i) => (v[m] = locked(p.tools[6 + i]) ? "잠김" : ""));
+    p.tools.forEach((t, i) => (ctx.game.vars[t.mark] = i + 1 === tool ? "▲" : locked(t) ? "잠김" : ""));
 
     const c = target ? Math.floor(target.x / p.size) : -1, r = target ? Math.floor(target.y / p.size) : -1;
     const cell = at(g, c, r);
@@ -281,7 +280,7 @@ const useTools = system(
       }
       default:
         setCell(ctx, cell.id, def.kind, "", 1);
-        ctx.setField(cell.id, F.flash.ticks, 10);
+        ctx.setField(cell.id, F.flash.ticks, p.flashTicks);
         if (def.kind === "hall") v[V.hall] = true;
         if (!SIDES.some((s) => isWay(at(g, c + s.dc, r + s.dr)?.kind ?? ""))) {
           v[V.msg] = "길에 닿아야 일해요";
@@ -344,8 +343,9 @@ const runCity = system(
       scaleR: num("주거 수요를 −1~1 로 나눌 때 인구에 곱하는 몫"),
       scaleC: num(),
       scaleI: num(),
+      minSpan: num("상업·공업 수요를 나누는 가장 작은 값 (인구가 적을 때 막대가 널뛰지 않게)"),
     }),
-    value: obj({ parkRadius: num(), parkMax: num("공원으로 오르는 땅값 한도"), schoolRadius: num(), policeRadius: num(), waterRadius: num() }),
+    value: obj({ parkRadius: num(), parkMax: num("공원으로 오르는 땅값 한도"), max: num("땅값 가장 높은 값 (0 ~ max)"), schoolRadius: num(), policeRadius: num(), waterRadius: num() }),
     pollution: obj({ industryRadius: num("공업 칸이 층 수만큼 오염을 퍼뜨리는 거리"), powerRadius: num(), powerAmount: num("발전소 둘레 오염"), parkClean: num("공원 옆 칸 오염을 줄이는 양"), homeLimit: num("이 오염부터 주거가 1층보다 못 자라고 줄어든다") }),
     growth: obj({ base: num("수요가 있을 때 한 칸이 한 달에 자랄 기본 확률"), perDemand: num("수요 1 에 더하는 확률"), perMonth: num("한 달에 자라는 칸 수 기본"), perPop: num("인구 이만큼마다 한 달에 한 칸 더"), decline: num("수요가 크게 모자랄 때 줄어들 확률"), abandon: num("길·전기가 끊긴 건물이 줄어들 확률"), crowd: num("이 수요 아래(음수)면 줄어든다") }),
     levels: obj({ R: num("주거 최고 층"), C: num(), I: num(), schoolFor: num("이 층부터 주거는 학교 반경 안이어야 한다"), policeFor: num("이 층부터 상업은 경찰서 반경 안이어야 한다") }),
@@ -356,6 +356,8 @@ const runCity = system(
     debtLimit: num(),
     msgTicks: num("알림 글을 보여 주는 틱"),
     floatAt: num("자란 건물 위에 뜨는 글의 처음 높이 (평면 px)"),
+    floatPerLevel: num("뜨는 글을 층마다 더 올리는 높이 (평면 px)"),
+    flashTicks: num("건물이 자라면 칸이 번쩍이는 틱"),
     grew: emits(),
     shrank: emits(),
     milestone: emits(),
@@ -419,14 +421,14 @@ const runCity = system(
       if (!cell) return 0;
       const [c, r] = coord(i);
       const raw = 1 + Math.min(p.value.parkMax, has(c, r, "park", p.value.parkRadius)) + Math.min(1, has(c, r, "school", p.value.schoolRadius)) + Math.min(1, has(c, r, "police", p.value.policeRadius)) + Math.min(1, has(c, r, "water", p.value.waterRadius)) - Math.floor(pollution[i] / 2);
-      return Math.max(0, Math.min(4, raw));
+      return Math.max(0, Math.min(p.value.max, raw));
     });
     // 수요 (−1 ~ 1): 사람은 일자리를, 상업은 사람을, 공업은 사람과 상업을 따라온다. 세금이 높으면 모두 준다
     const d = p.demand, tax = (d.taxNeutral - v[V.tax]) * d.taxWeight;
     const clamp = (x: number) => Math.max(-1, Math.min(1, x));
     const dR = clamp((v[V.jobs] * d.jobsPerPerson + d.base - v[V.pop]) / Math.max(d.base, v[V.pop] * d.scaleR) + tax);
-    const dC = clamp((v[V.pop] * d.shopPerPerson - v[V.jobsC]) / Math.max(cap.C * 2, v[V.pop] * d.scaleC) + tax);
-    const dI = clamp((v[V.pop] * d.factoryPerPerson + v[V.jobsC] * d.factoryPerShop - v[V.jobsI]) / Math.max(cap.I * 2, v[V.pop] * d.scaleI) + tax);
+    const dC = clamp((v[V.pop] * d.shopPerPerson - v[V.jobsC]) / Math.max(d.minSpan, v[V.pop] * d.scaleC) + tax);
+    const dI = clamp((v[V.pop] * d.factoryPerPerson + v[V.jobsC] * d.factoryPerShop - v[V.jobsI]) / Math.max(d.minSpan, v[V.pop] * d.scaleI) + tax);
     const demandOf = (z: string) => (z === "R" ? dR : z === "C" ? dC : dI);
     // 성장·쇠퇴: 이어지고 전기가 든 구역만 자란다
     const order = g.cells.map((_, i) => i).filter((i) => g.cells[i]?.kind === "zone");
@@ -457,10 +459,10 @@ const runCity = system(
         ctx.emit(next > lv ? p.grew : p.shrank, cell.id);
         if (next > lv) {
           grew += 1;
-          ctx.setField(cell.id, F.flash.ticks, 8);
+          ctx.setField(cell.id, F.flash.ticks, p.flashTicks);
           const f = ctx.spawn("float", { pos: centerOf(g, c, r) });
           ctx.setField(f, F.label.text, `+${cell.zone === "R" ? cap.R : cell.zone === "C" ? cap.C : cap.I}`);
-          ctx.setField(f, F.height.z, p.floatAt + next * 20);
+          ctx.setField(f, F.height.z, p.floatAt + next * p.floatPerLevel);
         }
       }
     }
@@ -527,7 +529,7 @@ const dressCity = system(
     viewMix: num(),
     powerTint: pair(str(), "전기 보기 [끊김, 들어옴]"),
     views: arr(str(), "보기 모드 이름 (vars.view 번째)"),
-    popTween: str("새로 쌓은 층을 튀어 오르게 할 때 처음으로 되돌리는 tween (이름은 설명용)"),
+    rise: dict(num(), "puff·float 가 떠오르는 빠르기 (컴포넌트 이름 → 평면 px/초, height.z)"),
     puffEvery: num("발전소·공장이 연기를 피우는 평균 틱"),
     puffCheck: num("연기를 피울지 정하는 틱 간격"),
   },
@@ -535,13 +537,19 @@ const dressCity = system(
   (ctx, p) => {
     const v = vars(ctx.game);
     const g = readGrid(ctx, p.cols, p.rows, p.size);
+    // 연기·뜨는 글이 떠오른다 (height.z 는 칸 높이에서 시작하므로 트윈이 아니라 더한다)
+    for (const [tag, speed] of Object.entries(p.rise))
+      for (const t of ctx.tables(tag)) {
+        const z = numCol(t, F.height.z);
+        if (z) for (let r = 0; r < t.ids.length; r++) z[r] += speed * ctx.dt;
+      }
     // 연기
     if (ctx.game.sceneTick % p.puffCheck === 0)
       g.cells.forEach((cell, i) => {
         if (!cell || !(cell.kind === "power" || (cell.kind === "zone" && cell.zone === "I" && cell.level >= 2))) return;
         if (ctx.rng.next() * p.puffEvery >= p.puffCheck) return;
         const f = ctx.spawn("puff", { pos: centerOf(g, i % g.cols, Math.floor(i / g.cols)) });
-        ctx.setField(f, F.height.z, p.storey * (cell.kind === "power" ? 3 : cell.level));
+        ctx.setField(f, F.height.z, p.storey * (cell.kind === "power" ? p.services.power.floors.length + 1 : cell.level));
       });
     if (!v[V.dirty]) return;
     v[V.dirty] = false;
@@ -608,16 +616,19 @@ const dressCity = system(
           for (const id of floors.get(i) ?? []) (ctx.setField(id, F.look.tint, tint || "#ffffff"), ctx.setField(id, F.look.mix, tint ? mix : 0));
           continue;
         }
-        const old = cell.stack ? cell.stack.split(" ") : [];
-        for (const id of floors.get(i) ?? []) ctx.destroy(id);
+        // 아래부터 그대로인 층은 두고 (튀지 않는다), 처음 달라진 층부터 다시 쌓는다
+        const old = cell.stack ? cell.stack.split(" ") : [], ids = [...(floors.get(i) ?? [])].sort((a, b) => a - b);
+        let same = 0;
+        while (same < stack.length && same < ids.length && old[same] === stack[same]) same += 1;
+        for (const id of ids.slice(same)) ctx.destroy(id);
         stack.forEach((sprite, k) => {
+          if (k < same) return;
           const f = ctx.spawn("floor", { pos: centerOf(g, c, r) });
           const l2 = ctx.locate(f);
           if (l2) core(l2.t).sprite[l2.row] = sprite;
           ctx.setField(f, F.floor.col, c), ctx.setField(f, F.floor.row, r);
           const antenna = sprite === p.antenna;
           ctx.setField(f, F.height.z, p.storey * (antenna ? k : k + 1) + (antenna ? p.antennaLift : 0));
-          if (old[k] === sprite) ctx.setField(f, F.tween.ticks, 9999); // 그대로인 층은 튀지 않는다
           if (tint) ctx.setField(f, F.look.tint, tint), ctx.setField(f, F.look.mix, mix);
         });
         ctx.setField(cell.id, F.cell.stack, key || (cell.kind === "zone" && cell.level === 0 && cell.stack ? "rubble" : ""));
