@@ -156,6 +156,44 @@ test("대포는 비행기를 쏘지 않고, 대공 미사일은 비행기를 쏴
   assert.ok(missile.events.some((e) => e.type === E.whoosh), "미사일을 쏘지 않았다");
 });
 
+test("대포 탄은 비행기를, 대공 미사일은 땅의 적을 다치게 하지 않는다 (섞여 와도)", () => {
+  const mixed = [
+    { prefab: "soldier", count: 6, everyTicks: 30, delayTicks: 0 },
+    { prefab: "fighter", count: 6, everyTicks: 30, delayTicks: 0 },
+  ];
+  const door = tiles("spawn")[0];
+  const spots = grass.filter((g) => dist2(g, door) < 9 * map.tileSize * map.tileSize);
+  // 한 종류 포탑만 문 가까이 지어 두고, 맞은(hit·kill) 적이 땅·하늘 중 어느 쪽인지 센다
+  const hurtKinds = (key: string) => {
+    let s = started(withFirstWave(mixed)).tap(key);
+    for (const p of spots.slice(0, 3)) s = click(s, p);
+    const air = new Map<number, boolean>();
+    const hurt = { ground: 0, air: 0 };
+    let seen = s.events.length;
+    for (let i = 0; i < def.tickRate * 30; i++) {
+      for (const e of entitiesWith(s.state, C.enemy)) air.set(e.id, has(e, C.air));
+      s.wait(1);
+      for (const e of s.events.slice(seen)) if (e.type === E.hit || e.type === E.kill) hurt[air.get(e.a) ? "air" : "ground"]++;
+      seen = s.events.length;
+    }
+    return hurt;
+  };
+  const cannon = hurtKinds(KEYS[1]);
+  assert.ok(cannon.ground > 0, "대포가 땅의 적을 다치게 하지 않았다");
+  assert.equal(cannon.air, 0, "대포 탄이 비행기를 다치게 했다");
+  const missile = hurtKinds(KEYS[2]);
+  assert.ok(missile.air > 0, "미사일이 비행기를 다치게 하지 않았다");
+  assert.equal(missile.ground, 0, "미사일이 땅의 적을 다치게 했다");
+});
+
+test("모든 웨이브를 막으면 남은 기지만큼 별(1~3개)을 받는다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: FULL, policy: bots.builder });
+  const v = vars(r.final);
+  const at = play.systems!.find((u) => u.use === "waves")!.with!.stars as number[];
+  assert.equal(v.stars, 1 + at.filter((n) => v.lives >= n).length);
+  assert.ok(v.stars >= 1 && v.stars <= 3);
+});
+
 test("대포 탄은 주변 적도 함께 다친다", () => {
   const s = click(started(withMoney(costs[1])).tap(KEYS[1]), roadside[0]);
   const hurt = (ev: { type: string }[]) => ev.filter((e) => e.type === E.hit || e.type === E.kill).length;

@@ -103,8 +103,36 @@
     {
       "use": "homing",
       "with": {
-        "tag": "shot",
+        "tag": "bullet",
         "enemy": "enemy",
+        "hitEvent": "hit",
+        "killEvent": "kill",
+        "boomEvent": "boom",
+        "killFx": "burn",
+        "boomFx": "blast",
+        "wreck": "wreck",
+        "wreckFx": "scorch"
+      }
+    },
+    {
+      "use": "homing",
+      "with": {
+        "tag": "shell",
+        "enemy": "ground",
+        "hitEvent": "hit",
+        "killEvent": "kill",
+        "boomEvent": "boom",
+        "killFx": "burn",
+        "boomFx": "blast",
+        "wreck": "wreck",
+        "wreckFx": "scorch"
+      }
+    },
+    {
+      "use": "homing",
+      "with": {
+        "tag": "rocket",
+        "enemy": "air",
         "hitEvent": "hit",
         "killEvent": "kill",
         "boomEvent": "boom",

@@ -8,7 +8,7 @@ import type { GameDef, SystemRegistry } from "../../engine/sim/types.ts";
 import { numVar } from "../../engine/sim/vars.ts";
 import { C, F, V, vars } from "./components.gen.ts";
 
-/** 타일 표시 (씬 tilemap legend 의 tags): 지을 수 있는 풀밭·적이 걷는 길·적이 나오는 문·기지·위아래 UI 띠 */
+/** 타일 표시 (game.json tilemap legend 의 tags): 지을 수 있는 풀밭·적이 걷는 길·적이 나오는 문·기지·위아래 UI 띠 */
 const TILE = { build: "build", path: "path", spawn: "spawn", base: "base", bar: "bar" } as const;
 
 const tileSize = (def: GameDef) => def.tilemap?.tileSize ?? 1;
