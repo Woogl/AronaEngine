@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/scenes.schema.json",
-  "vars": {"time":90,"stage":3,"stageName":"2-1"},
-  "tilemap": {"tiled":"stage3"},
-  "onWin": "level4",
-  "onLose": "gameover"
-}

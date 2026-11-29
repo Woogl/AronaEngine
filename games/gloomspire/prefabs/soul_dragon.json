@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "soul": {
+      "name": "용의 불길",
+      "text": "모든 적을 꿰뚫는 커다란 불덩이",
+      "active": 1,
+      "foe": "dragon",
+      "shot": "dragonfire",
+      "count": 1,
+      "speed": 150,
+      "spread": 0,
+      "cooldown": 120
+    }
+  }
+}

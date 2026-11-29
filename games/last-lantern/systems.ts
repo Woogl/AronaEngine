@@ -110,6 +110,8 @@ const foeAI = system(
     maxFoes: num(),
     rageRatio: num("보스 체력이 이 비율 아래면 두 배로 자주 쏘고 부른다"),
     repathTicks: num("seeker 가 길을 다시 찾는 틱 간격"),
+    reachPx: num("seeker 가 꺾임점에 닿았다고 보는 거리 px"),
+    summonDist: num("부하를 부르는 자리: 부르는 적에서 이만큼 둘레"),
     castEvent: emits(),
     summonEvent: emits(),
   },
@@ -149,7 +151,8 @@ const foeAI = system(
             if (path && on[r]) (tx[r] = path[0].x), (ty[r] = path[0].y);
           }
           const wx = tx[r] - c.x[r], wy = ty[r] - c.y[r], wd = len(wx, wy);
-          if (on[r] && wd > 4) (gx = wx / wd), (gy = wy / wd);
+          if (on[r] && wd > p.reachPx) (gx = wx / wd), (gy = wy / wd);
+          else if (on[r]) st[r] = 0; // 꺾임점에 닿았으면 다음 틱에 이어지는 길을 찾는다
         }
         c.vx[r] = gx * s;
         c.vy[r] = gy * s;
@@ -176,7 +179,7 @@ const foeAI = system(
           const many = n[r] * rage;
           for (let i = 0; i < many; i++) {
             const [cx, sy] = cosSin((i * 360) / many);
-            const at2 = { x: c.x[r] + cx * 24, y: c.y[r] + sy * 24 };
+            const at2 = { x: c.x[r] + cx * p.summonDist, y: c.y[r] + sy * p.summonDist };
             if (solidAt(ctx.def, at2.x, at2.y)) continue;
             ctx.spawn(kind, { pos: at2 });
             count += 1;
@@ -198,6 +201,7 @@ const weapons = system(
     pulse: obj({ prefab: ref("prefab"), ring: ref("prefab"), everyTicks: arr(num()), dmg: arr(num()), radius: arr(num()), knock: num() }),
     perMight: num("힘 강화 한 단계마다 늘어나는 피해 비율"),
     perHaste: num("서두름 강화 한 단계마다 줄어드는 쿨다운 비율"),
+    minCooldown: num("서두름으로 줄어드는 쿨다운 비율의 하한"),
     hold: num("무기가 손에서 나가는 높이 px (발에서 위로)"),
     throwEvent: emits(),
     pulseEvent: emits(),
@@ -228,7 +232,7 @@ const weapons = system(
       return;
     }
     const dm = v[V.heroMight] * (1 + v[V.pMight] * p.perMight);
-    const cd = Math.max(0.35, 1 - v[V.pHaste] * p.perHaste);
+    const cd = Math.max(p.minCooldown, 1 - v[V.pHaste] * p.perHaste);
     const hand = { x: h.x, y: h.y - p.hold };
     const foes = ctx.rows(C.foe).filter(({ t, row }) => ctx.alive(t.ids[row])).map(({ t, row }) => ({ id: t.ids[row], x: core(t).x[row], y: core(t).y[row] - core(t).h[row] / 2 }));
     const byDist = foes.map((f) => ({ ...f, d: len(f.x - h.x, f.y - h.y) })).sort((a, b) => a.d - b.d || a.id - b.id);
@@ -789,6 +793,7 @@ const director = system(
     waves: arr(obj({ from: num(), to: num(), prefab: ref("prefab"), everyTicks: num(), count: num() })),
     events: arr(obj({ at: num(), prefab: ref("prefab"), count: num(), ring: bool(), text: str(), boss: str() })),
     spawnDist: num("주인공에서 이만큼 떨어진 둘레에서 부른다 (화면 밖)"),
+    spawnJitter: num("waves 의 적은 spawnDist 에 0 ~ 이만큼 더 멀리"),
     ringDist: num("포위(ring) 반지름"),
     margin: num("월드 가장자리에서 이만큼 안쪽에만"),
     maxFoes: num(),
@@ -831,7 +836,7 @@ const director = system(
     for (const w of p.waves) {
       const from = w.from * ctx.def.tickRate;
       if (tick < from || tick >= w.to * ctx.def.tickRate || (tick - from) % w.everyTicks !== 0) continue;
-      for (let i = 0; i < w.count && count < p.maxFoes; i++) if (place(w.prefab, ctx.rng.int(0, 359), p.spawnDist + ctx.rng.int(0, 40), true) !== undefined) count += 1;
+      for (let i = 0; i < w.count && count < p.maxFoes; i++) if (place(w.prefab, ctx.rng.int(0, 359), p.spawnDist + ctx.rng.int(0, p.spawnJitter), true) !== undefined) count += 1;
     }
     for (const e of p.events) {
       if (tick !== e.at * ctx.def.tickRate) continue;

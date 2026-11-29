@@ -3,6 +3,7 @@
   "components": {
     "block": {"worn":"tnt_post_1","cracked":"tnt_post_2","debris":"debris_wood"},
     "impact": {},
+    "flash": {},
     "body": {"density":1,"friction":0.7,"bounce":0.05},
     "look": {},
     "tnt": {}

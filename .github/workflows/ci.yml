@@ -1,5 +1,8 @@
-# 검사 + 배포 한 곳: main 에 들어오면 검사를 통과한 바로 그 dist(게임·썸네일)를 GitHub Pages 에 배포한다
-#   (저장소 공개 + Settings > Pages > Source: GitHub Actions 필요). 배포가 따로 빌드하면 설치 단계가 어긋나 배포만 깨진다.
+# 검사 + 배포 한 곳: main 에 들어오면 검사(check)를 통과한 커밋을 site 가 빌드해 GitHub Pages 에 배포한다
+#   (저장소 공개 + Settings > Pages > Source: GitHub Actions 필요).
+# check 는 커뮤니티 게임 코드(다른 사람이 올린 코드)를 실행한다 (테스트·봇 플레이·썸네일). 그래서 배포할 페이지는 check 의 dist 가 아니라
+#   새 러너의 site 가 만든다: site 는 게임 코드를 실행하지 않고(설치 스크립트 끔, 커뮤니티 systems.ts 는 읽지 않음, 빌드는 묶기만) check 에서 데이터만 받는다
+#   (썸네일 PNG, 커뮤니티 게임 전용 이벤트 이름 JSON). 커뮤니티 PR 자동 머지는 community-merge.yml.
 name: CI
 on:
   pull_request:
@@ -18,7 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: read # main 에서 배포 주소(SITE_URL) 읽기
       actions: read # PR 에서 main 의 마지막 스크린샷(아티팩트) 받기
     steps:
       - uses: actions/checkout@v4
@@ -52,8 +54,10 @@ jobs:
         run: test -z "$(git ls-files games-local)"
       - name: 게임 폴더 구조
         run: npm run layout
-      - name: 커뮤니티 게임 (만든 사람·태그·에셋 출처·크기, PR 은 새 게임이 자기 폴더만 고치는지)
-        run: npm run community -- ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
+      - name: 커뮤니티 게임 (게시자·태그·에셋 출처·크기, PR 은 새 게임이 자기 폴더만 고치고 author 가 PR 을 연 사람인지)
+        env:
+          PR_LOGIN: ${{ github.event.pull_request.user.login }}
+        run: npm run community -- ${{ github.event_name == 'pull_request' && '--base HEAD^1 --login "$PR_LOGIN"' || '' }}
       - name: 에이전트 문서 크기 예산
         run: npm run docs:size
       - name: 공개 API 표면 잠금 (PR 은 기준 브랜치와 비교해 semver 를 본다)
@@ -62,16 +66,10 @@ jobs:
       - name: 봇 플레이 통계
         shell: bash # -eo pipefail: | tail 이 sim 실패를 숨기지 않게
         run: |
-          npm run sim -- last-lantern --bot knight --seeds 1-10 --ticks 3600 | tail -1
+          npm run sim -- last-lantern --bot knight --seeds 1-10 | tail -1
           npm run sim -- platformer --bot jumper --seeds 1-5 --ticks 36000 | tail -1
           for g in $(ls community 2>/dev/null); do npm run sim -- "$g" --seeds 1-3 | tail -1; done # 커뮤니티 게임: 봇이 끝까지 돈다
-      - id: pages
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: actions/configure-pages@v5
       - run: npm run build
-        env:
-          SITE_URL: ${{ steps.pages.outputs.base_url }} # og:image·og:url 절대 주소 (PR 에서는 비어 상대 주소)
-          ARONA_RECORDS_URL: ${{ github.ref == 'refs/heads/main' && vars.ARONA_RECORDS_URL || '' }} # 사람 플레이 기록 수집 서버 (저장소 변수. 없으면 수집하지 않는 빌드)
       - run: npx playwright install --with-deps chromium firefox
       - name: 브라우저 스모크 테스트
         run: for g in $(ls dist/*.html | xargs -n1 basename | sed 's/\.html$//' | grep -v '^index$'); do npm run smoke -- "$g"; done
@@ -91,15 +89,53 @@ jobs:
             dist/*-smoke.png
             dist/*-touch.png
             dist/thumbs/*.png
-      - name: 배포할 dist (스모크 스크린샷 제외)
+      - name: 배포 빌드에 넘길 데이터 (썸네일 PNG + 커뮤니티 게임 전용 이벤트 이름)
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: rm -f dist/*.png
+        run: mkdir -p site-data && cp -r dist/thumbs site-data/thumbs && node tools/assemble.ts --write-events site-data/events.json
       - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-data
+          path: site-data
+  # 배포할 페이지 빌드 (게임 코드를 실행하지 않는다): 새 러너, npm 캐시 없이 설치 스크립트를 끄고 설치한다 (postinstall 의 조립이 커뮤니티 systems.ts 를 읽지 않게)
+  site:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read # 배포 주소(SITE_URL) 읽기
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: site-data
+          path: site-data
+      - name: 생성물 (커뮤니티 게임 코드는 실행하지 않고 이벤트 이름은 데이터로)
+        run: node tools/schema.ts && node tools/assemble.ts --site site-data/events.json
+      - id: pages
+        uses: actions/configure-pages@v5
+      # npm run build 가 아니라 node 로 바로: npm 의 prebuild(보통 조립)가 커뮤니티 systems.ts 를 실행하지 않게 (tools/site-job.test.ts)
+      - run: node tools/build.ts
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }} # og:image·og:url 절대 주소
+          ARONA_RECORDS_URL: ${{ vars.ARONA_RECORDS_URL }} # 사람 플레이 기록 수집 서버 (저장소 변수. 없으면 수집하지 않는 빌드)
+      - name: 썸네일 (PNG 인지, 빌드한 게임의 것인지 확인하고 넣는다)
+        run: node tools/site-thumbs.ts site-data/thumbs dist
+      - run: npx playwright install --with-deps chromium
+      - name: 배포할 페이지 스모크 (샘플 게임 하나, 기록 수집·절대 주소가 들어간 실제 배포 빌드가 뜨는지. 커뮤니티 게임은 열지 않는다)
+        run: node tools/browser-smoke.mjs platformer && rm -f dist/*.png
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
   deploy:
-    needs: check
+    needs: site
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

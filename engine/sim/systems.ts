@@ -325,10 +325,7 @@ export const builtinSystems: SystemRegistry = {
           const key = String(state[r]);
           if (!Object.hasOwn(p.pictures, key)) continue;
           const name = p.pictures[key];
-          if (c.sprite[r] !== name) {
-            c.sprite[r] = name;
-            c.animStart[r] = ctx.game.sceneTick;
-          }
+          c.sprite[r] = name; // 바뀌면 처음부터 재생은 엔진이 틱 끝에 맞춘다 (world.ts step)
         }
       }
     },

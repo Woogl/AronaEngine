@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"block":{},"body3d":{"kind":"fixed"},"height":{"tall":149},"look":{"angle":270}},
+  "collider": {"w":184,"h":234},
+  "sprite": "house_a"
+}

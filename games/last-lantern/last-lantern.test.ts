@@ -148,13 +148,16 @@ test("큰 적(seeker)은 무너진 벽에 막히면 길을 찾아 돌아온다",
   });
   const detoured = [1, 2, 3, 4, 5, 6, 7, 8].filter((seed) => {
     let s = scenario(g, { seed }).wait(30).tap("confirm").wait(1);
-    for (let i = 0; i < ticks(12); i++) {
+    let around = false;
+    for (let i = 0; i < ticks(25); i++) {
       s = s.wait(1);
-      if (entitiesWith(s.state, C.seeker).some((e) => fieldOf(e.components, F.seeker.on) === 1)) return true;
+      const ogre = entitiesWith(s.state, C.seeker)[0];
+      if (ogre && fieldOf(ogre.components, F.seeker.on) === 1) around = true;
+      if (around && ogre && dist(ogre.pos, hero(s.state).pos) < 40) return true; // 돌아서 주인공에게 닿았다
     }
     return false;
   });
-  assert.ok(detoured.length > 0, "벽을 돌아간 판이 없다");
+  assert.ok(detoured.length > 0, "벽을 돌아 주인공에게 닿은 판이 없다");
 });
 
 test("적에 닿으면 체력이 줄고, 다 하면 쓰러져 지고 버틴 시간이 최고 기록으로 남는다", () => {

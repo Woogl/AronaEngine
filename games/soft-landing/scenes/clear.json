@@ -11,7 +11,7 @@
     {"prefab":"alien_beige","pos":{"x":830,"y":50}}
   ],
   "result": "won",
-  "vars": {"notice":"","stars":0},
+  "vars": {"notice":"","stars":0,"hint":""},
   "systems": [{"use":"rigid"},{"use":"sceneChange","with":{"action":["select","tap"],"scene":"title","afterTicks":90}}],
   "backdrop": {
     "sky": ["#ffd9a0","#fff1d6"],
@@ -21,7 +21,7 @@
     {"text":"모두 착륙!","x":800,"y":220,"align":"center","size":100,"color":"#1b2a41","shadow":false},
     {
       "icon": "star_gold",
-      "text": "{total} / 15",
+      "text": "{total} / 24",
       "x": 800,
       "y": 310,
       "align": "center",

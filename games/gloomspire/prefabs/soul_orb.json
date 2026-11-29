@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "item",
+  "components": {
+    "item": {"kind":9},
+    "soul_orb": {},
+    "look": {"tint":"#60e0ff","mix":0.65,"alpha":0.85,"blend":"add"},
+    "glow": {"r":54,"color":"#60e0ff"}
+  },
+  "collider": {"w":24,"h":24}
+}

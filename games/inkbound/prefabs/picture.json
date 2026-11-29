@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"art":{}},
+  "components": {"art":{},"look":{},"tween":{},"breathe":{}},
   "collider": {"w":10,"h":10},
   "sprite": "pic_treasure",
   "z": 1

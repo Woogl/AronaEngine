@@ -7,9 +7,10 @@
 - 층: `rows` 는 본 층(충돌·마커, 늘 엔티티 아래), `layers` 는 그림만 그리는 층 (`z` < 0 은 본 층 뒤, 0 이상은 `z` 가 그 이하인 엔티티를 덮는다). Tiled 맵 `{"tiled": "<이름>"}` → `maps/<이름>.json` (타일 사용자 속성 = legend 한 칸, 오브젝트 type = 프리팹 마커, 층 속성 `z` 가 있는 타일 층 = `layers`, 자세히는 `tools/tiled.ts`). 칸과 크기가 다른 격자(작은 벽돌)는 프리팹을 `initial`·게임 시스템으로 놓는다.
 - 탑다운(중력 없음): `inputMove`(axes xy) + `moveAndCollide` 면 solid 타일에 막힌다. `patrol` 은 낭떠러지가 없으면 `turnAtLedge: false`. world 세로는 타일 크기의 배수로 (32px 타일이면 544).
 - 물리: `inputMove`(axes x)·`jump` → `gravity` → `moveAndCollide` → `followParent` → `overlap` 순서 (검증기가 막는다). 타일 충돌이 필요하면 `move` 대신 `moveAndCollide`. 움직이는 발판은 `move` 로 움직이는 엔티티를 `platforms` 로 고른다 (예: platformer `lift`). 엔티티끼리 막기는 `obstacles`(벽·문, `tag` 와 같은 컴포넌트면 서로 막는 캐릭터)·`pushables`(미는 상자): 누가 누구에게 막히는지는 줄마다 따로 고르고 (층·마스크 대신), 중력이 있는 게임은 `pushAxes: "x"`, 돌진처럼 잠깐 지나가기는 `pass.ticks`. 가시(`hazard` 타일)는 `touchHazard`, 낙사는 `outside`(`sides: ["bottom"]`, `margin` = 키의 반).
-- 플랫포머 조작감: `inputMove` 의 `accel/decel/airControl`, `jump` 의 `jumpCut` 과 내장 코요테 타임·점프 버퍼. 적은 `patrol` + `stomp`. 예: `games/platformer`.
+- 플랫포머 조작감: `inputMove` 의 `accel/decel/airControl`, `jump` 의 `jumpCut` 과 내장 코요테 타임·점프 버퍼. 적은 `patrol` + `stomp`. 예: `games/iron-rumble`. 저절로 달리는 러너(`jump` 의 `airJumps` 로 2단 점프, 미끄러지기는 collider 높이를 바꾼다)는 `games/platformer`.
 
 ## 강체 물리 (쌓기·구르기·튕기기)
 - 직접 만든 충돌(`moveAndCollide`·`overlap`)로 안 되는 진짜 강체가 필요할 때만 기능 모듈 `rigid` 를 켠다 (Rapier 2D 결정론 빌드, 켠 게임만 WASM 2.4MB 를 싣는다). 씬에 `space` 엔티티 하나(중력)와 `body` 엔티티들을 두고 `systems` 에 `{ "use": "rigid", "with": { "hitEvent": "hit" } }`. `body` 필드는 `schema/systems.md`.
 - 게임 규칙은 평소처럼 엔티티 값으로: `pos`·`vel`·`body.angle`·`spin` 을 고치면 (순간 이동·밀어 주기·폭발) 물리가 그 값에서 이어 가고, 엔티티를 지우면 몸도 사라진다. 부딪힌 세기는 게임이 잰다 (`rigid` 앞에서 속도를 적어 두고 견준다, `games/soft-landing` 의 `recall`·`wear`).
-- 물리 세계는 통째로 State 에 들어 있다 (`space_state.snap`, base64): 되감기·저장·씬 겹치기·리플레이에서 같은 결과. 덤프에서는 긴 문자열이니 읽지 않는다. 관절·다각형 모양·타일맵 벽은 아직 없다 (벽은 `fixed` 엔티티로). 예: `games/soft-landing`.
+- 물리 세계는 통째로 State 에 들어 있다 (`space_state.snap`, base64): 되감기·저장·씬 겹치기·리플레이에서 같은 결과. 덤프에서는 긴 문자열이니 읽지 않는다. 다각형 모양·타일맵 벽은 아직 없다 (벽은 `fixed` 엔티티로). 예: `games/soft-landing`.
+- 이음은 `pin` 엔티티 하나: 그 자리(pos)에 겹쳐 있는 두 `body` 를 경첩으로 잇는다 (둘은 서로 부딪히지 않는다). 시소·뚜껑문 = 받침(`fixed`) + 널빤지, 줄 = 작은 원 고리(`solid: false`, `drag`)를 조금씩 겹쳐 늘어놓고 사이마다 핀. 핀이나 고리를 지우면 끊긴다.

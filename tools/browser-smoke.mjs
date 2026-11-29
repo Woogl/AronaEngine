@@ -84,18 +84,27 @@ if (startScene && !(await player())) {
   await wait(600); // 앞 검사에서 움직이던 것이 멈춘 뒤에 잰다 (미끄러짐·한 칸 걷기)
   const p0 = await player();
   if (keys.right && p0) {
+    // 키를 누르지 않아도 저절로 오른쪽으로 가는 player(러너)는 위치로 옛 키·새 키를 가릴 수 없다: 그때는 입력 기록만 본다
+    await wait(300);
+    const selfMoving = ((await player())?.x ?? p0.x) > p0.x;
     await page.evaluate(() => window.__engine.rebind("right", "F8"));
+    const n0 = (await page.evaluate(roundInputs)).length;
     await page.keyboard.down(keyName(keys.right[0]));
     await wait(300);
     await page.keyboard.up(keyName(keys.right[0]));
     const p1 = await player();
+    const n1 = (await page.evaluate(roundInputs)).length;
     await page.keyboard.down("F8");
     await wait(400);
     await page.keyboard.up("F8");
     const p2 = await player();
+    const ins = await page.evaluate(roundInputs);
     await page.evaluate(() => window.__engine.resetKeys());
     const back = await page.evaluate(() => window.__engine.keys());
-    checks.rebind = !!p1 && !!p2 && p1.x <= p0.x && p2.x > p1.x && JSON.stringify(back) === JSON.stringify(keys);
+    // 옛 키로는 입력에 right 가 없고 새 키로는 있다 (+ 서 있는 player 는 옛 키로 안 움직이고 새 키로 움직인다)
+    const heard = ins.slice(n0, n1).every((i) => !i.includes("right")) && ins.slice(n1).some((i) => i.includes("right"));
+    const moved = selfMoving || (!!p1 && !!p2 && p1.x <= p0.x && p2.x > p1.x);
+    checks.rebind = heard && moved && JSON.stringify(back) === JSON.stringify(keys);
   }
 }
 
@@ -296,6 +305,15 @@ if (enginePage(game) !== `dist/${game}.html`) {
     const blocked = (f) => { try { f(); return false; } catch { return true; } };
     return blocked(() => localStorage.length) && blocked(() => top.location.href);
   });
+  // 저장 연결 (engine/browser/store.ts): 틀 안에서 바꾼 키 설정이 틀의 사이트 저장소 그 게임 칸에 남는다
+  const action = await frame.evaluate(() => Object.keys(window.__engine.keys())[0]);
+  checks.frameSave = false; // 액션이 없는 게임은 키 설정으로 확인할 수 없다 (게임에는 액션이 있어야 한다)
+  if (action) {
+    await frame.evaluate((a) => window.__engine.rebind(a, "F9"), action);
+    checks.frameSave = await outer
+      .waitForFunction((k) => localStorage.getItem(k)?.includes("F9"), `arona:${game}:keys`, { timeout: 5000 })
+      .then(() => true, () => false);
+  }
   await outer.close();
 }
 console.log(JSON.stringify({ ...r, checks, errors }));
@@ -313,7 +331,7 @@ const WHY = {
   keyPlayerTwo: "players.keys 의 2번 플레이어 키를 누르면 입력에 \"2:액션\" 토큰만 들어가야 한다 (1번의 액션은 누르지 않는다, engine/browser/input.ts)",
   padPlayerTwo: "둘째 게임패드의 D-패드 오른쪽은 \"2:right\" 로만 들어가야 한다 (패드는 꽂힌 순서대로 1번·2번)",
   mouseSteer: "followPointer 게임: 캔버스 위쪽을 누르고 있으면 player 엔티티가 위로(y 감소) 20px 넘게 움직여야 한다",
-  rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 player 엔티티가 오른쪽으로 움직이고, __engine.resetKeys() 가 기본 키로 되돌려야 한다",
+  rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 입력에 right 가 들어가고 (서 있는 player 엔티티는 새 키로만 오른쪽으로 움직이고), __engine.resetKeys() 가 기본 키로 되돌려야 한다",
   font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",
   notBlank: "스모크 스크린샷이 거의 한 색이면 안 된다 (tools/frame-stats.ts). 렌더러가 아무것도 그리지 않았거나 카메라가 빈 곳을 본다",
   playLog: "판을 다시 시작하면(__engine.reset) 끝난 판이 localStorage 의 arona-plays:<게임> 에 PlayLog 로 남아야 한다 (browser.ts createPlays)",
@@ -330,6 +348,7 @@ const WHY = {
   touchRelease: "?touch=1: 손가락을 모두 떼면 다음 틱 입력에 누른 액션이 남지 않아야 한다",
   frameWebgpu: "커뮤니티 게임 틀(dist/<id>.html)의 sandbox iframe 안에서 게임이 WebGPU 로 떠야 한다 (tools/game-page.ts 의 SANDBOX·FRAME_ALLOW)",
   frameIsolated: "커뮤니티 게임 틀의 iframe 안에서는 localStorage 와 top.location 이 막혀야 한다 (sandbox 에 allow-same-origin 이 없다)",
+  frameSave: "커뮤니티 게임 틀 안에서 바꾼 키 설정이 틀의 사이트 저장소(arona:<id>:keys)에 남아야 한다 (engine/browser/store.ts 저장 연결, tools/game-page.ts frameBody)",
 };
 if (errors.length || failed.length) {
   console.error(["스모크 실패:", ...failed.map(([k]) => ` - ${k}: ${WHY[k] ?? ""}`), ...errors].join("\n"));

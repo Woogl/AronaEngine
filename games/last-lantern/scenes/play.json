@@ -81,6 +81,8 @@
         "maxFoes": 320,
         "rageRatio": 0.5,
         "repathTicks": 20,
+        "reachPx": 4,
+        "summonDist": 24,
         "castEvent": "cast",
         "summonEvent": "summon"
       }
@@ -131,6 +133,7 @@
         },
         "perMight": 0.1,
         "perHaste": 0.08,
+        "minCooldown": 0.35,
         "hold": 12,
         "throwEvent": "throw",
         "pulseEvent": "pulse",
@@ -317,6 +320,7 @@
           {"at":420,"prefab":"big_demon","count":1,"ring":false,"text":"대악마가 깨어났다! 쓰러뜨리면 새벽이 온다","boss":"대악마"}
         ],
         "spawnDist": 290,
+        "spawnJitter": 40,
         "ringDist": 170,
         "margin": 28,
         "maxFoes": 320,

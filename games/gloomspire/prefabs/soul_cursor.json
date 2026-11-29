@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"soul_cursor":{}},
+  "collider": {"w":58,"h":58},
+  "color": "#c0525a",
+  "z": 0
+}
