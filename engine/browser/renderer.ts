@@ -15,6 +15,8 @@ export interface Renderer {
   draw(frame: Frame): void;
   /** 화면에 오른 프레임 수 (readback 출력은 비동기라 그린 뒤 늦게 오르고, 그동안 draw 는 건너뛴다) */
   presented(): number;
+  /** GPU 가 한 프레임의 패스들을 그리는 데 쓴 시간 ms: 가장 최근에 읽힌 값 (몇 프레임 늦다). 이 기기가 GPU 시각(timestamp-query)을 못 재거나 아직 없으면 0 */
+  gpuMs(): number;
 }
 
 /** 정의의 images (PNG data URI) 를 RGBA 픽셀로 푼다. 브라우저의 PNG 디코더를 쓴다 */

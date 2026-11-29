@@ -22,11 +22,13 @@ const BLEND_COLOR: Record<Blend, GPUBlendComponent> = {
 };
 
 // WebGPU 사용 플래그 (사양의 값. TS 표준 타입에 상수가 없어 여기 둔다)
-const BUF = { MAP_READ: 1, COPY_DST: 8, VERTEX: 32, UNIFORM: 64 };
+const BUF = { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, VERTEX: 32, UNIFORM: 64, QUERY_RESOLVE: 512 };
 const TEX = { COPY_SRC: 1, COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
 /** 3D 를 쓰는 게임의 멀티샘플 수 */
 const SAMPLES_3D = 4;
 const STAGE = { VERTEX: 1, FRAGMENT: 2 };
+/** GPU 시각을 적는 칸 수: 첫 패스의 시작 하나 + 패스마다 끝 하나 (한 프레임에 패스가 이보다 많으면 앞의 것들만 잰다) */
+const STAMPS = 16;
 
 const FLOATS = 26; // 인스턴스 하나: rect 4 + uv 4 + color 4 + color2 4 + mode 2 + turn 4 + color3 4
 
@@ -49,7 +51,9 @@ export async function createWebGpuRenderer(
   if (!gpu) return null;
   const adapter = await gpu.requestAdapter();
   if (!adapter) return null;
-  const device = await adapter.requestDevice();
+  // GPU 시간 재기(timestamp-query)는 되는 기기에서만 켠다 (안 되면 gpuMs 는 늘 0)
+  const timed = adapter.features.has("timestamp-query");
+  const device = await adapter.requestDevice(timed ? { requiredFeatures: ["timestamp-query"] } : {});
   const format: GPUTextureFormat = present === "readback" ? "rgba8unorm" : gpu.getPreferredCanvasFormat();
   // 실패할 수 있는 준비(셰이더·파이프라인)를 캔버스를 잡기 전에 끝낸다
   device.pushErrorScope("validation");
@@ -107,6 +111,11 @@ export async function createWebGpuRenderer(
   let multi: GPUTexture | null = null, depth: GPUTexture | null = null; // 3D 게임: 멀티샘플 색 텍스처와 깊이 텍스처
   let reading = false; // 읽는 중이면 다음 프레임은 건너뛴다
   let presented = 0; // 화면에 오른 프레임 수
+  // GPU 시간: 프레임의 첫 패스 시작(0번 칸)과 패스마다의 끝(1번 칸부터 차례로)에 GPU 가 시각을 적고, 첫 시작과 마지막 끝의 차를 몇 프레임 뒤에 읽는다
+  const stamps = timed ? device.createQuerySet({ type: "timestamp", count: STAMPS }) : null;
+  const stampOut = timed ? device.createBuffer({ size: STAMPS * 8, usage: BUF.QUERY_RESOLVE | BUF.COPY_SRC }) : null;
+  const stampReads = timed ? [0, 1, 2].map(() => ({ buf: device.createBuffer({ size: STAMPS * 8, usage: BUF.MAP_READ | BUF.COPY_DST }), busy: false })) : [];
+  let gpuMs = 0; // GPU 가 가장 최근에 읽힌 프레임의 패스들을 그리는 데 쓴 시간 (못 재면 0)
   device.addEventListener("uncapturederror", (e) => console.error("WebGPU 오류:", (e as GPUUncapturedErrorEvent).error.message));
   let lost = false;
   void device.lost.then((info) => {
@@ -236,6 +245,7 @@ export async function createWebGpuRenderer(
     adapter, // 어댑터를 붙잡아 둔다 (일부 구현에서 참조가 사라지면 장치를 잃는다)
     measure: measureText,
     presented: () => presented,
+    gpuMs: () => gpuMs,
     draw(frame: Frame) {
       if (lost || reading) return;
       resize();
@@ -409,10 +419,18 @@ export async function createWebGpuRenderer(
       if (n) device.queue.writeBuffer(vbuf, 0, instances, 0, n * FLOATS);
       if (meshBatches.length) meshes?.prepare(meshBatches, frame.width, frame.height);
       const enc = device.createCommandEncoder();
+      // 이번 프레임의 시각을 읽어 올 버퍼 (셋 다 읽는 중이면 이번 프레임은 재지 않는다)
+      const stampRead = stamps ? stampReads.find((r) => !r.busy) : undefined;
+      let stamped = 0; // 시각을 적은 패스 수 (칸이 모자라면 그 뒤 패스는 재지 않는다)
+      const stamp = (): GPURenderPassTimestampWrites | undefined => {
+        if (!stamps || !stampRead || stamped >= STAMPS - 1) return undefined;
+        stamped++;
+        return { querySet: stamps, ...(stamped === 1 ? { beginningOfPassWriteIndex: 0 } : {}), endOfPassWriteIndex: stamped };
+      };
       // 빛 지도: 어둠 색으로 지우고 빛을 더한다 (본 패스가 이 텍스처를 곱한다)
       shades.forEach((s, i) => {
         const [r, g, b] = s.color;
-        const lp = enc.beginRenderPass({ colorAttachments: [{ view: lightMaps[i].texture.createView(), loadOp: "clear", storeOp: "store", clearValue: { r, g, b, a: 1 } }] });
+        const lp = enc.beginRenderPass({ colorAttachments: [{ view: lightMaps[i].texture.createView(), loadOp: "clear", storeOp: "store", clearValue: { r, g, b, a: 1 } }], timestampWrites: stamp() });
         if (s.count) {
           lp.setPipeline(lightPipe);
           lp.setVertexBuffer(0, vbuf);
@@ -428,6 +446,7 @@ export async function createWebGpuRenderer(
         enc.beginRenderPass({
           colorAttachments: [{ view: multi ? multi.createView() : shown, ...(multi ? { resolveTarget: shown } : {}), loadOp: first ? "clear" : "load", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
           ...(depth ? { depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "discard" } } : {}),
+          timestampWrites: stamp(),
         });
       let pass = begin(true);
       let pipe: GPURenderPipeline | null = null;
@@ -449,9 +468,24 @@ export async function createWebGpuRenderer(
         pass.draw(4, b.count, 0, b.start);
       }
       pass.end();
-      postFx?.run(enc, out, frame.width, frame.height, ripples, look);
+      postFx?.run(enc, out, frame.width, frame.height, ripples, look, stamp);
+      if (stamps && stampOut && stampRead) {
+        enc.resolveQuerySet(stamps, 0, stamped + 1, stampOut, 0);
+        enc.copyBufferToBuffer(stampOut, 0, stampRead.buf, 0, STAMPS * 8);
+      }
       if (target && readBuf) enc.copyTextureToBuffer({ texture: target }, { buffer: readBuf, bytesPerRow: rowBytes }, [cw, ch]);
       device.queue.submit([enc.finish()]);
+      if (stampRead) {
+        const r = stampRead, last = stamped;
+        r.busy = true;
+        void r.buf.mapAsync(BUF.MAP_READ).then(() => {
+          const at = new BigInt64Array(r.buf.getMappedRange());
+          const ms = Number(at[last] - at[0]) / 1e6;
+          if (ms > 0 && ms < 1000) gpuMs = ms; // 시각이 거꾸로 가거나 터무니없으면 버린다 (GPU 시계는 가끔 다시 맞춰진다)
+          r.buf.unmap();
+          r.busy = false;
+        }, () => undefined); // 장치를 잃으면 거부된다 (그때는 lost 가 그리기를 막는다)
+      }
       if (!target) presented++; // 캔버스 출력: 이번 프레임에 오른다
       if (target && readBuf && ctx2d) {
         reading = true;

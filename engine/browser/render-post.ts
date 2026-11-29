@@ -3,6 +3,9 @@
 import type { PostLook } from "../sim/draw.ts";
 import { parseColor } from "./render-atlas.ts";
 
+/** 렌더 패스에 붙일 GPU 시각 적기 (재지 않는 프레임이면 undefined) */
+type Stamp = () => GPURenderPassTimestampWrites | undefined;
+
 export const MAX_RIPPLES = 8; // 동시에 보이는 파문 수 (넘치면 최근 것만)
 
 const SHADER = /* wgsl */ `
@@ -137,8 +140,8 @@ export async function createPost(device: GPUDevice, format: GPUTextureFormat, wi
   resize(width, height);
   const data = new Float32Array(HEAD + MAX_RIPPLES * 4);
 
-  const draw = (enc: GPUCommandEncoder, pipeline: GPURenderPipeline, bind: GPUBindGroup, to: GPUTexture) => {
-    const pass = enc.beginRenderPass({ colorAttachments: [{ view: to.createView(), loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
+  const draw = (enc: GPUCommandEncoder, pipeline: GPURenderPipeline, bind: GPUBindGroup, to: GPUTexture, stamp: Stamp) => {
+    const pass = enc.beginRenderPass({ colorAttachments: [{ view: to.createView(), loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 1 } }], timestampWrites: stamp() });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bind);
     pass.draw(3);
@@ -151,8 +154,8 @@ export async function createPost(device: GPUDevice, format: GPUTextureFormat, wi
       resize(w, h);
       return scene;
     },
-    /** ripples: [x, y, 반지름, 세기, ...] 화면 px, look: 이 프레임의 post 값 (없으면 그대로 옮긴다) */
-    run(enc: GPUCommandEncoder, out: GPUTexture, w: number, h: number, ripples: number[], look: PostLook) {
+    /** ripples: [x, y, 반지름, 세기, ...] 화면 px, look: 이 프레임의 post 값 (없으면 그대로 옮긴다), stamp: 패스마다 붙일 GPU 시각 적기 (render-webgpu.ts) */
+    run(enc: GPUCommandEncoder, out: GPUTexture, w: number, h: number, ripples: number[], look: PostLook, stamp: Stamp) {
       resize(out.width, out.height);
       const bloom = look.bloom, g = look.grade, f = look.flash, d = look.dissolve;
       const tint = parseColor(g?.tint ?? "#fff"), fc = parseColor(f?.color ?? "#fff"), dc = parseColor(d?.color ?? "#000");
@@ -167,13 +170,13 @@ export async function createPost(device: GPUDevice, format: GPUTextureFormat, wi
       data.set(ripples, HEAD);
       device.queue.writeBuffer(uniform, 0, data);
       if (bloom) {
-        draw(enc, bright, gBright, glowA);
+        draw(enc, bright, gBright, glowA, stamp);
         for (let i = 0; i < 2; i++) {
-          draw(enc, blurX, gBlurX, glowB);
-          draw(enc, blurY, gBlurY, glowA);
+          draw(enc, blurX, gBlurX, glowB, stamp);
+          draw(enc, blurY, gBlurY, glowA, stamp);
         }
       }
-      draw(enc, composite, gComposite, out);
+      draw(enc, composite, gComposite, out, stamp);
     },
   };
 }
