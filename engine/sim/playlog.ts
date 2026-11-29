@@ -7,6 +7,8 @@ export interface PlayRound {
   build: string; // 기록한 빌드(커밋). 다른 빌드에서는 같은 결과가 나오지 않을 수 있다
   seed: number;
   saved?: Vars; // 시작 시 저장 데이터 (def.save)
+  /** 값을 고친 판(인스펙터·__engine.setVar·setField)의 시작 상태. 있으면 seed·saved 대신 여기서 시작한다 */
+  start?: State;
   runs: [number, ...string[]][];
   hash: string; // 기록을 남길 때의 State 해시 (재현 확인)
 }
@@ -54,8 +56,8 @@ export function asPlayLog(v: unknown): PlayLog | undefined {
   if (typeof game !== "string" || !Array.isArray(rounds)) return undefined;
   const ok = rounds.every((r: unknown) => {
     if (typeof r !== "object" || r === null) return false;
-    const { build, seed, runs, hash } = r as Record<string, unknown>;
-    return typeof build === "string" && typeof seed === "number" && typeof hash === "string" && Array.isArray(runs) &&
+    const { build, seed, runs, hash, start } = r as Record<string, unknown>;
+    return (start === undefined || (typeof start === "object" && start !== null)) && typeof build === "string" && typeof seed === "number" && typeof hash === "string" && Array.isArray(runs) &&
       runs.every((u: unknown) => Array.isArray(u) && Number.isInteger(u[0]) && u[0] > 0 && u.slice(1).every((a: unknown) => typeof a === "string"));
   });
   return ok ? { game, rounds: rounds as PlayRound[] } : undefined;
@@ -63,7 +65,7 @@ export function asPlayLog(v: unknown): PlayLog | undefined {
 
 /** 기록한 판을 브라우저와 똑같이 다시 돌린 끝 상태 (판이 끝난(won·lost) 뒤의 입력은 브라우저처럼 버린다) */
 export function replayRound(def: GameDef, systems: SystemRegistry, round: PlayRound): State {
-  let state = createState(def, round.seed, round.saved);
+  let state = round.start ?? createState(def, round.seed, round.saved); // step 은 받은 State 를 고치지 않는다
   for (const input of unpackRuns(round.runs)) {
     if (state.status !== "playing") break;
     state = step(def, systems, state, input);
