@@ -56,6 +56,8 @@ export function engineFeatures(def: GameDef, files: GameFiles): string[] {
   add(legend.some((t) => t.slope), "경사로");
   add(legend.some((t) => t.platform), "한쪽 통과 발판");
   add(withs("moveAndCollide", "platforms"), "올라타는 발판");
+  add(withs("moveAndCollide", "obstacles"), "엔티티끼리 막기");
+  add(withs("moveAndCollide", "pushables"), "미는 상자");
   add(files.tiledMaps, "Tiled 맵");
   add(withs("overlap", "enterEvent") || withs("overlap", "exitEvent"), "트리거 영역");
   add(withs("shoot", "lineOfSight", (v) => v === true), "시야 판정");

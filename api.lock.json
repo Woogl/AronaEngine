@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "surface": [
     "__engine audioStream",
     "__engine clearSave",
@@ -68,6 +68,8 @@
     "component parent.id",
     "component parent.ox",
     "component parent.oy",
+    "component pass",
+    "component pass.ticks",
     "component pawn",
     "component pawn.player",
     "component speaker",
@@ -660,7 +662,9 @@
     "system moveAndCollide",
     "system moveAndCollide.landEvent",
     "system moveAndCollide.landSpeed",
+    "system moveAndCollide.obstacles",
     "system moveAndCollide.platforms",
+    "system moveAndCollide.pushables",
     "system moveAndCollide.tag",
     "system outside",
     "system outside.bounds",

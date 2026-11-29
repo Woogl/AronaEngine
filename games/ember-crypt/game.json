@@ -63,6 +63,7 @@
     "player": {},
     "cam": {},
     "torch": {},
+    "barrel": {},
     "foe": {
       "hp": 10,
       "maxHp": 10,

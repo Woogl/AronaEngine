@@ -9,6 +9,7 @@ import { angleOf } from "./math.ts";
 import { splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
+import { obstacleField } from "./obstacle.ts";
 import { overlappingTiles, platformTiles, slopeStep, slopeSurface, STAND_EPS, tileAt, type PlatformTop } from "./tilemap.ts";
 import { dialogueSystems } from "./dialogue.ts";
 import { uiSystems } from "./ui.ts";
@@ -166,8 +167,8 @@ export const builtinSystems: SystemRegistry = {
   }, { stages: stageOf("steer") }),
 
   moveAndCollide: system(
-    { tag: tags(), platforms: opt(tags()), landEvent: opt(emits()), landSpeed: opt(num(), 200) },
-    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (위에서 내려오거나 낮은 쪽에서 걸어 올라올 때만 받친다. 올라가는 중이거나 아래·옆에서는 통과). platforms 컴포넌트 엔티티와 platform 타일은 위에서만 밟히는 발판 (아래·옆에서는 통과, 위에서 내려오면 윗면에 착지): 올라탄 엔티티는 발판이 이번 틱 움직인 만큼(vel*dt) 같이 간다 (발판 위로 올렸을 때 solid 와 겹치면 올리지 않는다). landSpeed px/s 보다 빠르게 떨어지다 착지하면 landEvent (닿은 타일·낙사는 touchHazard·outside). 같은 엔티티를 move 로도 움직이면 검증기가 거부한다",
+    { tag: tags(), platforms: opt(tags()), obstacles: opt(tags()), pushables: opt(tags()), landEvent: opt(emits()), landSpeed: opt(num(), 200) },
+    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (위에서 내려오거나 낮은 쪽에서 올라올 때만 받치고 아래·옆에서는 통과). platforms 엔티티와 platform 타일은 위에서만 밟히는 발판 (아래·옆에서는 통과): 올라탄 엔티티는 발판이 움직인 만큼(vel*dt) 같이 간다. obstacles 엔티티는 solid 타일처럼 사방에서 막는다 (w·h 사각형. 위에 서면 onGround, 움직이면 실려 가고, 겹쳐 있으면 밀려난다. tag 와 같은 컴포넌트면 서로 막는다). pushables 는 tag 가 밀 수 있는 obstacles (상자): 타일·다른 obstacles 에 닿으면 미는 쪽도 멈춘다. landSpeed px/s 보다 빠르게 착지하면 landEvent",
     (ctx, p) => {
       const def = ctx.def;
       const dt = ctx.dt;
@@ -178,10 +179,21 @@ export const builtinSystems: SystemRegistry = {
         const c = core(t);
         return { id: t.ids[row], x: c.x[row], top: c.y[row] - c.h[row] / 2, half: c.w[row] / 2, dx: c.vx[row] * dt, dy: c.vy[row] * dt };
       });
+      // 막는 엔티티 (번호 순). 자리는 늘 열에서 읽으므로 이 줄에서 먼저 움직인 엔티티·밀린 상자도 지금 자리로 막는다
+      const pushTables = new Set(p.pushables ? ctx.tables(p.pushables) : []);
+      const solid = ctx.rows([p.obstacles ?? [], p.pushables ?? []].flat()).filter((o) => !((numCol(o.t, "pass.ticks")?.[o.row] ?? 0) > 0));
+      // 한 몸이 한 틱에 갈 수 있는 가장 먼 거리: 제 속도 + 실려 가는 몫(가장 빠른 발판·막는 엔티티) + 더듬는 여유
+      let lifts = 0;
+      for (const q of plats) lifts = Math.max(lifts, Math.abs(q.dx), Math.abs(q.dy));
+      for (const o of solid) lifts = Math.max(lifts, Math.abs(core(o.t).vx[o.row]) * dt, Math.abs(core(o.t).vy[o.row]) * dt);
+      const field = p.obstacles || p.pushables ? obstacleField(def, solid, (o) => pushTables.has(o.t)) : undefined;
       for (const t of ctx.tables(p.tag)) {
         const c = core(t);
+        const pass = numCol(t, "pass.ticks");
         for (let r = 0; r < t.ids.length; r++) {
           const id = t.ids[r];
+          const obs = pass && pass[r] > 0 ? undefined : field; // pass.ticks 동안은 막는 엔티티를 지나간다
+          const reach = Math.max(Math.abs(c.vx[r]), Math.abs(c.vy[r])) * dt + lifts + 1;
           const wasGround = !!c.onGround[r];
           const fallSpeed = c.vy[r];
           const pos = { x: c.x[r], y: c.y[r] };
@@ -192,6 +204,10 @@ export const builtinSystems: SystemRegistry = {
           const carry = { x: 0, y: 0 };
           const ride = wasGround ? plats.find((q) => q.id !== id && Math.abs(pos.y + half.y - (q.top - q.dy)) <= STAND_EPS && Math.abs(pos.x - (q.x - q.dx)) < q.half + half.x) : undefined;
           if (ride) (carry.x = ride.dx), (carry.y = ride.dy);
+          // 막는 엔티티: 겹쳐 있으면 먼저 빼내고 (움직이는 벽이 민다), 발밑의 것이 움직이면 실려 간다
+          obs?.free(id, pos, half, reach);
+          const lift = !ride && wasGround ? obs?.ride(id, pos, half, dt) : undefined;
+          if (lift) (carry.x = lift.x), (carry.y = lift.y);
           // 터널링 막기: 한 틱 이동이 타일 한 칸이나 몸보다 길면 그보다 짧은 조각 n 개로 나눠 같은 판정(2~4)을 조각마다 되풀이한다
           // (발판도 조각마다 그 시점 위치로). 대부분은 n = 1 이라 한 번에 끝난다
           const piece = Math.min(def.tilemap ? ts : Infinity, size.x || Infinity, size.y || Infinity);
@@ -211,8 +227,9 @@ export const builtinSystems: SystemRegistry = {
             for (const axis of ["x", "y"] as const) {
               const d = move[axis];
               if (!d) continue;
+              const from = pos[axis];
               pos[axis] += d;
-              for (const [tx, ty] of overlappingTiles(def, pos, size)) {
+              for (const [tx, ty] of def.tilemap ? overlappingTiles(def, pos, size) : []) {
                 if (!tileAt(def, tx, ty).solid) continue;
                 // 경사 꼭대기 옆 칸: 발이 윗면에서 반 너비 안이면 옆으로는 막지 않고 (경사에서 올라서게),
                 // 중심이 아직 경사 위면 세로로도 받치지 않는다 (높이는 경사 표면이 정한다)
@@ -220,6 +237,11 @@ export const builtinSystems: SystemRegistry = {
                 const k2 = axis === "x" ? tx : ty;
                 if (d > 0) pos[axis] = Math.min(pos[axis], k2 * ts - half[axis]);
                 else pos[axis] = Math.max(pos[axis], (k2 + 1) * ts + half[axis]);
+                if (axis === "y" && d > 0) ground = true;
+                vel[axis] = 0;
+                carry[axis] = 0;
+              }
+              if (obs?.block(axis, id, pos, half, from)) {
                 if (axis === "y" && d > 0) ground = true;
                 vel[axis] = 0;
                 carry[axis] = 0;
@@ -266,6 +288,7 @@ export const builtinSystems: SystemRegistry = {
           c.vx[r] = vel.x;
           c.vy[r] = vel.y;
           c.onGround[r] = ground;
+          obs?.moved(id);
           if (p.landEvent && !wasGround && ground && fallSpeed > p.landSpeed) ctx.emit(p.landEvent, id);
         }
       }
@@ -322,7 +345,7 @@ export const builtinSystems: SystemRegistry = {
 
   faceVelocity: system(
     { tag: tags() },
-    "tag 엔티티를 날아가는 쪽으로 돌려 그린다: look.angle 을 속도 방향(정수 도, 시계 방향, 0 = 오른쪽)으로 (look 이 없으면 붙인다), facing 은 1 (좌우 반전 없이 돌리기만으로 방향). 멈춰 있으면 그대로. 그림은 오른쪽을 보게 그린다. facing 을 덮어쓰니 날아가기만 하는 것(탄)에 쓴다 (걷는 몸·motionState 와 함께 쓰지 않는다)",
+    "tag 엔티티를 날아가는 쪽으로 돌려 그린다: look.angle 을 속도 방향(정수 도, 시계 방향, 0 = 오른쪽)으로 (look 이 없으면 붙인다), facing 은 1. 멈춰 있으면 그대로. 그림은 오른쪽을 보게 그린다. facing 을 덮어쓰니 탄처럼 날아가기만 하는 것에 쓴다 (motionState 와 함께 쓰지 않는다)",
     (ctx, p) => {
       for (const t of ctx.tables(p.tag)) {
         const c = core(t);
@@ -341,8 +364,9 @@ export const builtinSystems: SystemRegistry = {
 
   followParent: system(
     {},
-    "parent 컴포넌트(id, ox, oy, flip)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감. flip 이면 부모 facing 이 -1 일 때 ox 를 뒤집고 facing 도 따라감. 부모를 지우면(ctx.destroy) 자식도 같은 때 지워진다 (parent.id 를 없는 번호로 바꾼 자식은 여기서 삭제). 부모 번호가 자식보다 크면(실행 중에 parent.id 를 바꾼 경우) 한 틱 늦게 따라감",
+    "parent 컴포넌트(id, ox, oy, flip)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감 (flip 은 parent 컴포넌트 설명). 부모를 지우면(ctx.destroy) 자식도 같은 때 지워진다",
     (ctx) => {
+      // parent.id 를 없는 번호로 바꾼 자식은 여기서 지운다. 부모 번호가 자식보다 크면(실행 중에 parent.id 를 바꾼 경우) 한 틱 늦게 따라간다
       // 번호 순: 부모(작은 번호)가 자식보다 먼저 갱신되어 손자까지 한 틱에 따라간다
       for (const { t, row } of ctx.rows("parent")) {
         const id = t.ids[row];
