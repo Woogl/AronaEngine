@@ -18,7 +18,15 @@
   },
   "vars": {"score":0,"total":8,"spin":-90,"hint":""},
   "startScene": "title",
-  "components": {"player":{},"shard":{},"block":{},"pace":{"state":"idle"},"beacon":{"state":"asleep"},"shadow":{}},
+  "components": {
+    "player": {},
+    "shard": {},
+    "block": {},
+    "pace": {"state":"idle"},
+    "beacon": {"state":"asleep"},
+    "shadow": {},
+    "wisp": {}
+  },
   "animations": {
     "fox_idle": {"model":"fox","clip":"Survey"},
     "fox_walk": {"model":"fox","clip":"Walk"},
