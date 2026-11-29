@@ -70,6 +70,7 @@
     "player": {},
     "boss": {},
     "shot": {},
+    "owner": {"player":1},
     "bullet": {"grazed":0},
     "hitbox": {},
     "grazer": {},

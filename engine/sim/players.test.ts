@@ -69,7 +69,7 @@ test("플레이어별 값: 플레이어마다 사본을 갖고, 씬이 덮어쓰
   assert.deepEqual(s0.players, [{ vars: { score: 0, lives: 5 } }, { vars: { score: 0, lives: 5 } }]);
   const s = step(d, systems, s0, ["2:fire"]);
   assert.deepEqual([s.players[0].vars.score, s.players[1].vars.score, s0.players[1].vars.score], [0, 1, 0], "step 은 받은 State 를 고치지 않는다");
-  assert.notEqual(hashState(s), hashState(step(d, systems, s0, ["fire"])));
+  assert.notEqual(hashState(s), hashState({ ...s, players: [s.players[0], { vars: { ...s.players[1].vars, score: 2 } }] }), "플레이어별 값만 달라도 해시가 다르다");
   const texts = buildFrame(d, s).cmds.flatMap((c) => (c.k === "text" ? [c.text] : []));
   assert.deepEqual(texts, ["0 : 1"]);
   assert.deepEqual(createState({ ...d, players: undefined, hud: [], scenes: undefined, startScene: undefined, initial: [], prefabs: {} }, 1).players, [], "players 가 없는 게임은 빈 배열");
@@ -85,6 +85,8 @@ test("검증: 플레이어 수·키·pawn 번호·플레이어별 값 참조를 
   assert.match(errs((d) => (d.players!.keys = [{ left: ["ArrowLeft"] }])), /players\.keys\[0\]\.left: 키 "ArrowLeft" 는 actions\.left 가 이미 쓴다/);
   assert.match(errs((d) => (d.players!.keys = [{ dash: ["q"] }])), /players\.keys\[0\]\.dash: 없는 액션/);
   assert.match(errs((d) => (d.players!.keys = [{}, {}])), /players\.keys: 2번 플레이어부터/);
+  for (const bad of [[1], "a", []] as unknown[]) assert.match(errs((d) => (d.players!.keys = [{ left: bad as string[] }])), /players\.keys\[0\]\.left: 키 이름 배열/);
+  assert.match(errs((d) => (d.players!.vars = { score: {} as number })), /players\.vars\.score: 숫자·글·참거짓/);
   assert.match(errs((d) => (d.prefabs.two.components!.pawn.player = 3)), /prefabs\.two\.components\.pawn\.player: 1~2/);
   assert.match(errs((d) => (d.hud = [{ text: "{p3.score}", x: 0, y: 0 }])), /없는 변수 \{p3\.score\}/);
   assert.match(errs((d) => (d.hud = [{ text: "{p1.coins}", x: 0, y: 0 }])), /없는 변수 \{p1\.coins\}/);

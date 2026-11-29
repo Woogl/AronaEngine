@@ -82,4 +82,4 @@ export const duo: Policy = (s, def) => {
   return [...(pilot(s, def, C.first, -SIDE) ?? []), ...(two ?? (s.sceneTick % 2 ? ["start"] : [])).map((a) => `2:${a}`)];
 };
 
-export const bots = { idle, dodger, duo };
+export const bots = { idle, duo, dodger }; // 마지막이 기본 봇 (sim·썸네일): 혼자 하는 판

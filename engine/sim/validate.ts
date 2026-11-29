@@ -58,12 +58,15 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   if (players) {
     need(Number.isInteger(players.count) && players.count >= 1 && players.count <= MAX_PLAYERS, `players.count: 1~${MAX_PLAYERS} 정수 (${players.count})`);
     need((players.keys ?? []).length < Math.max(players.count, 1), `players.keys: 2번 플레이어부터 한 칸씩이라 ${players.count - 1}칸까지 (${players.keys?.length}칸)`);
+    for (const [k, v] of Object.entries(players.vars ?? {})) need(["number", "string", "boolean"].includes(typeof v), `players.vars.${k}: 숫자·글·참거짓 값 (${JSON.stringify(v)})`);
     const taken = new Map<string, string>(Object.entries(def.actions ?? {}).flatMap(([name, a]) => (a.keys ?? []).map((k): [string, string] => [k.toLowerCase(), `actions.${name}`])));
     (players.keys ?? []).forEach((map, i) => {
       for (const [action, keys] of Object.entries(map ?? {})) {
         const at = `players.keys[${i}].${action}`;
         need(Object.hasOwn(def.actions ?? {}, action), `${at}: 없는 액션 "${action}"`);
-        for (const k of Array.isArray(keys) ? keys : []) {
+        const list = Array.isArray(keys) && keys.every((k) => typeof k === "string" && k !== "") ? keys : [];
+        need(list.length > 0, `${at}: 키 이름 배열 (예: ["a"])`);
+        for (const k of list) {
           need(!taken.has(k.toLowerCase()), `${at}: 키 "${k}" 는 ${taken.get(k.toLowerCase())} 가 이미 쓴다 (한 키는 한 플레이어의 한 액션에만)`);
           taken.set(k.toLowerCase(), at);
         }

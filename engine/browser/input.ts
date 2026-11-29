@@ -7,6 +7,9 @@ import { asPlayer, STICK_SCALE } from "../sim/world.ts";
 import { keyName } from "./keys.ts";
 import { stickDirs, type TouchSink } from "./touch.ts";
 
+/** n번 플레이어의 토큰 하나 (1번은 그대로, 2번부터 "2:left") */
+const tokenOf = (n: number, token: string): string => asPlayer(n, [token])[0];
+
 /** 표준 게임패드 매핑 (https://w3c.github.io/gamepad/#remapping) */
 const PAD_INDEX: Record<string, number> = {
   A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, Back: 8, Start: 9, LS: 10, RS: 11, Up: 12, Down: 13, Left: 14, Right: 15,
@@ -56,7 +59,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
   // 2번 플레이어부터의 키 → 토큰 ("2:left")
   const otherKeys = new Map<string, string>();
   (def.players?.keys ?? []).forEach((map, i) => {
-    for (const [action, keys] of Object.entries(map)) for (const k of keys) otherKeys.set(keyName(k), asPlayer(i + 2, [action])[0]);
+    for (const [action, keys] of Object.entries(map)) for (const k of keys) otherKeys.set(keyName(k), tokenOf(i + 2, action));
   });
   const actionOfKey = (key: string) => otherKeys.get(keyName(key)) ?? keyAction(key);
   const view = viewSize(def);
@@ -118,20 +121,21 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       },
     } satisfies TouchSink,
     /** 이번 틱 액션 + 토큰 (포인터는 화면 좌표 "@x,y": sim 이 state.camera 로 월드 좌표를 만든다, 스틱은 "~x,y").
-     *  seats = 이 기기에서 함께 하는 플레이어 수 (기본: game.json players.count). 1 이면 모든 장치가 1번의 것이고 2번부터의 키는 듣지 않는다 (온라인에서는 기기마다 한 명) */
-    read(seats = def.players?.count ?? 1): string[] {
-      const out = new Set([...held, ...mouseHeld, ...touchHeld, ...tapped].filter((a) => seats > 1 || !/^\d:/.test(a)));
+     *  한 기기에서 여럿이 하면 2번부터의 것은 앞에 번호가 붙는다 ("2:left") */
+    read(): string[] {
+      const seats = def.players?.count ?? 1;
+      const out = new Set([...held, ...mouseHeld, ...touchHeld, ...tapped]);
       tapped.clear();
       const pads = (navigator.getGamepads?.() ?? []).filter((gp): gp is Gamepad => !!gp);
       const seat = (i: number) => (i < seats ? i + 1 : 1); // 패드는 꽂힌 순서대로 1번·2번…, 남는 패드는 1번
       pads.forEach((gp, i) => {
         for (const [name, a] of Object.entries(def.actions)) {
           const buttons = a.pad ?? DEFAULT_PAD[name] ?? [];
-          if (buttons.some((b) => padPressed(gp, b))) out.add(asPlayer(seat(i), [name])[0]);
+          if (buttons.some((b) => padPressed(gp, b))) out.add(tokenOf(seat(i), name));
         }
       });
       // 스틱은 플레이어마다 하나: 터치 조이스틱(1번) → 그 플레이어의 게임패드 왼쪽 스틱. 다른 장치(키보드·터치 방향키·패드 D-패드)로 방향을 누르는 중이면 패드 스틱은 듣지 않는다 (쏠린 스틱이 그 이동을 흐리지 않게)
-      const otherDir = Array.from({ length: seats }, (_, n) => DIR_ACTIONS.some((d) => out.has(asPlayer(n + 1, [d])[0])));
+      const otherDir = Array.from({ length: seats }, (_, n) => DIR_ACTIONS.some((d) => out.has(tokenOf(n + 1, d))));
       // 방향 액션에 pad 를 직접 정한 게임은 패드 스틱을 이동에 쓰지 않는다 (토큰도 방향 액션도 없음)
       const padOwnsDirs = DIR_ACTIONS.some((d) => def.actions[d]?.pad);
       const sticks: (string | undefined)[] = [touchStick];
@@ -142,13 +146,13 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
         if (!token) return;
         sticks[n - 1] = token;
         // 방향 액션도 같은 데드존·8방향으로 (터치 조이스틱과 같은 규칙)
-        for (const d of stickDirs(x, y, 1, (name) => Object.hasOwn(def.actions, name), STICK_DEAD)) out.add(asPlayer(n, [d])[0]);
+        for (const d of stickDirs(x, y, 1, (name) => Object.hasOwn(def.actions, name), STICK_DEAD)) out.add(tokenOf(n, d));
       });
       const list = [...out].sort(); // 순서 고정 (리플레이 비교가 쉬움)
       const at = tapPoint ?? pointer; // 방금 눌렀으면 누른 자리 (그 뒤로 움직였어도)
       tapPoint = undefined;
       if (def.pointer && at) list.push(`@${Math.round(at.x)},${Math.round(at.y)}`);
-      sticks.forEach((t, n) => t && list.push(asPlayer(n + 1, [t])[0]));
+      sticks.forEach((t, n) => t && list.push(tokenOf(n + 1, t)));
       return list;
     },
     /** 아무 게임패드 버튼이라도 눌렸는지 (게임 오버 화면 재시작용) */

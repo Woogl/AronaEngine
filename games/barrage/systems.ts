@@ -14,10 +14,10 @@ const sway = system({ tag: ref("component"), amplitude: num(), periodTicks: num(
   }
 });
 
-/** 엔티티를 조종하는 플레이어 번호: 자기 pawn, 없으면 부모(판정 점·스치기 원의 기체)의 pawn */
+/** 엔티티가 속한 플레이어 번호: 쏜 사람(owner), 조종하는 사람(pawn), 없으면 부모(판정 점·스치기 원의 기체)의 pawn */
 const pawnOf = (ctx: Ctx, id: number): number | undefined => {
   const e = ctx.get(id);
-  const own = e?.components.pawn?.player ?? ctx.get(Number(e?.components.parent?.id ?? 0))?.components.pawn?.player;
+  const own = e?.components[C.owner]?.player ?? e?.components.pawn?.player ?? ctx.get(Number(e?.components.parent?.id ?? 0))?.components.pawn?.player;
   return typeof own === "number" ? own : undefined;
 };
 
@@ -48,7 +48,7 @@ const rules = system(
     phaseNames: dict(str()), banner: ref("prefab"), wreck: ref("prefab"), defeatTicks: num(), blastEvery: num(),
     blastEvent: emits(), defeatEvent: emits(),
   },
-  "씬 첫 틱: 1번 플레이어 lives·joined / 2번이 join 을 새로 누르면: lives·joined·secondAt 에 second 생성·hint 엔티티 삭제·그 자리에 tally / strike: 탄 삭제·damage+strikeDamage/살아 있는 기체 수·score 와 쏜 플레이어(pawn) score +strikeScore / graze(b=적 탄): 처음 스친 탄이면 graze 와 그 플레이어 graze +1·score 둘 다 +grazeScore / fsm(a=보스): 적 탄 전부 삭제·banner 에 phaseNames[새 상태] (없으면 글자 없이) / " +
+  "씬 첫 틱: 1번 플레이어 lives·joined / 2번이 join 을 새로 누르면: lives·joined·secondAt 에 second 생성·hint 엔티티 삭제·그 자리에 tally / strike: 탄 삭제·damage+strikeDamage/살아 있는 기체 수·score 와 쏜 플레이어(owner) score +strikeScore / graze(b=적 탄): 처음 스친 탄이면 graze 와 그 플레이어 graze +1·score 둘 다 +grazeScore / fsm(a=보스): 적 탄 전부 삭제·banner 에 phaseNames[새 상태] (없으면 글자 없이) / " +
     "hurt(a=기체): 그 플레이어 lives-1 (0 이면 기체 삭제·downEvent)·적 탄 전부 삭제 / damage 가 winDamage 이상이면 damage=winDamage·보스 → wreck(blink 는 defeatTicks)·탄 삭제·defeatEvent, blastEvery 틱마다 blastEvent(a=잔해), defeatTicks 뒤 승리 / 끼어든 플레이어 모두 목숨이 없으면 패배. bossHp = winDamage - damage, bossMax = winDamage (HUD 막대)",
   (ctx, p) => {
     const v = vars(ctx.game);
