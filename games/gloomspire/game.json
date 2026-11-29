@@ -61,7 +61,16 @@
       "dash": 0,
       "safeX": 0,
       "safeY": 0,
-      "dead": 0
+      "dead": 0,
+      "aim": 0,
+      "combo": 0,
+      "queued": 0,
+      "crouch": 0,
+      "climb": 0,
+      "fromX": 0,
+      "fromY": 0,
+      "toX": 0,
+      "toY": 0
     },
     "slash": {"owner":0,"dmg":1},
     "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0,"stun":0,"stunMax":0,"kdir":0},
@@ -95,12 +104,23 @@
       "use": "heroAct",
       "with": {
         "attack": "attack",
+        "up": "up",
+        "down": "down",
+        "left": "left",
+        "right": "right",
         "slash": "slash",
         "attackTicks": 20,
         "strikeAt": 5,
         "cooldownTicks": 24,
         "knockSpeed": 150,
-        "swingEvent": "swing"
+        "standH": 38,
+        "crouchH": 24,
+        "plungeFall": 420,
+        "grabTop": 12,
+        "grabBottom": 36,
+        "climbTicks": 14,
+        "swingEvent": "swing",
+        "climbEvent": "climb"
       }
     },
     {"use":"gravity","with":{"tag":"hero","g":1100,"maxFall":520}},
@@ -173,7 +193,10 @@
     {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land"}},
     {"use":"moveAndCollide","with":{"tag":"walker"}},
     {"use":"move","with":{"tag":["flyer","shot","crow"]}},
-    {"use":"swordFollow","with":{"reach":22,"rise":4}},
+    {
+      "use": "swordFollow",
+      "with": {"reach":22,"rise":4,"upReach":6,"upRise":34,"lowRise":-6,"downRise":-26,"thrustReach":34}
+    },
     {"use":"motionState","with":{"tag":"hero"}},
     {"use":"pose","with":{"tag":"hero"}},
     {
@@ -189,7 +212,14 @@
           "slash": "knight_slash",
           "airslash": "knight_airslash",
           "hurt": "knight_hurt",
-          "dash": "knight_dash"
+          "dash": "knight_dash",
+          "crouch": "knight_crouch",
+          "crouchslash": "knight_crouchslash",
+          "crouchthrust": "knight_crouchthrust",
+          "upslash": "knight_upslash",
+          "thrust": "knight_thrust",
+          "plunge": "knight_plunge",
+          "climb": "knight_climb"
         }
       }
     },
@@ -245,7 +275,8 @@
         "bossEvent": "bossdown",
         "veilHint": "그림자 장막 · 내달려야 지난다",
         "stunTicks": 18,
-        "bossStunTicks": 6
+        "bossStunTicks": 6,
+        "bounce": 300
       }
     },
     {"use":"crows","with":{"scareDistance":70,"flySpeed":120}},
