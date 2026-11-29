@@ -43,6 +43,9 @@
 ## games/gloomspire
 - 그림: Gothicvania Patreon Collection (Legacy Collection) — ansimuz, https://ansimuz.itch.io/gothicvania-patreon-collection , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 수정: 쓰는 캐릭터·적·효과만 프레임을 같은 크기로 잘라 Aseprite 시트로 묶음 (왼쪽을 보는 그림은 오른쪽으로 뒤집음), 타일은 32px 칸으로 모은 `tiles.png`, 배경은 겹 그대로 씀
+- 음악: JRPG Music Pack #3 Evil (Ancient Evil Awakens·Witch's Lair·Apocalypse) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/title`·`hall`·`boss`)
+- 음악: Generic RPG Pack (Foggy Woods·Nocturnal Mysteries) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/gate`·`crypt`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
 ## games/knuckle-road
 - 그림: Free CC0 Modular Animated Vector Characters 2D — RGS_Dev, https://rgsdev.itch.io/free-cc0-modular-animated-vector-characters-2d (https://opengameart.org/content/free-cc0-modular-animated-vector-characters-2d), CC0
