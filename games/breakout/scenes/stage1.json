@@ -37,7 +37,7 @@
       "..............."
     ]
   },
-  "transition": {"kind":"iris","seconds":0.8},
+  "transition": {"kind":"pixelate","seconds":0.8,"color":"#021a24"},
   "onLose": "gameover",
   "onWin": "stage2"
 }

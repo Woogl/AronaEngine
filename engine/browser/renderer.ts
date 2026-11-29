@@ -6,7 +6,7 @@ import type { DecodedModels } from "./render-mesh.ts";
 import { createWebGpuRenderer } from "./render-webgpu.ts";
 import type { Frame, MeasureText } from "../sim/draw.ts";
 import { is3d } from "../sim/solid.ts";
-import type { GameDef } from "../sim/types.ts";
+import type { GameDef, TransitionDef } from "../sim/types.ts";
 
 export interface Renderer {
   readonly kind: "webgpu";
@@ -46,6 +46,14 @@ async function decodeModels(def: GameDef): Promise<DecodedModels> {
   return out;
 }
 
+/** 후처리 패스가 필요한 게임: 게임·씬에 post 가 있거나, 셰이더로 그리는 화면 전환(pixelate·dissolve)을 쓴다 */
+export function needsPost(def: GameDef): boolean {
+  const shader = (t?: TransitionDef) => t?.kind === "pixelate" || t?.kind === "dissolve";
+  return [def, ...Object.values(def.scenes ?? {})].some(
+    (d) => !!d.post || shader(d.transition) || Object.values(d.transitionOn ?? {}).some(shader),
+  );
+}
+
 /** WebGPU 렌더러를 만든다. 이 브라우저에서 쓸 수 없으면 이유와 함께 renderer: null (cause "images" = 게임 그림을 풀지 못함, "webgpu" = WebGPU 를 못 씀) */
 export async function createRenderer(canvas: HTMLCanvasElement, def: GameDef, onLost?: (reason: string) => void): Promise<{ renderer: Renderer } | { renderer: null; reason: string; cause: "webgpu" | "images" }> {
   let images: DecodedImages, models: DecodedModels;
@@ -59,7 +67,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, def: GameDef, on
     const present = new URLSearchParams(location.search).get("present") === "readback" ? "readback" : "canvas";
     const sprites = Object.values(def.sprites ?? {}).flatMap((sp) => ("shapes" in sp || "bones" in sp || "solids" in sp || "model" in sp ? [] : [sp]));
     const use3d = Object.values(def.sprites ?? {}).some(is3d) || !!def.terrain || Object.values(def.scenes ?? {}).some((sc) => sc.terrain); // 3D 그림·지형이 있는 게임만 깊이 버퍼·멀티샘플을 붙인다
-    const r = await createWebGpuRenderer(canvas, sprites, images, onLost, present, def.post, use3d, models);
+    const r = await createWebGpuRenderer(canvas, sprites, images, onLost, present, needsPost(def), use3d, models);
     return r ? { renderer: r } : { renderer: null, reason: navigator.gpu ? "WebGPU 어댑터를 얻지 못했다" : "이 브라우저에 WebGPU 가 없다", cause: "webgpu" };
   } catch (e) {
     return { renderer: null, reason: `WebGPU 초기화 실패: ${String(e)}`, cause: "webgpu" };

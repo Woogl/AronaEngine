@@ -217,6 +217,10 @@
     "bloom": {"strength":1.6,"threshold":0.3,"radius":12},
     "vignette": 0.5,
     "aberration": 1.2,
-    "ripple": {"hurt":14,"defeat":40,"pulse":3}
+    "ripple": {"hurt":14,"defeat":40,"pulse":3},
+    "flash": {
+      "hurt": {"color":"#ff2e63","strength":0.3,"desaturate":0.8,"seconds":0.45},
+      "defeat": {"color":"#ffffff","strength":0.8,"seconds":0.6}
+    }
   }
 }

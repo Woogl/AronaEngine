@@ -1,7 +1,7 @@
 // 게임 목록 페이지(썸네일·제목·설명 카드, 화면 너비에 맞춘 격자) HTML. 배포 첫 화면(build.ts)과 개발 서버 첫 화면(dev.ts)이 같은 페이지를 쓴다.
 // 썸네일은 thumbs/<id>.png 를 가리키고, 그림이 없으면(로컬에서 thumbs 전) 그림 칸만 숨긴다.
 // 카드 아래에 game.json tags(플레이어용 태그: 장르·시점·그림체 등)를 칩으로 보여 준다.
-// 샘플 게임(games/)과 커뮤니티 게임(community/: 다른 사람이 PR 로 올린 게임, 카드에 만든 사람 author)은 칸을 나눈다. 커뮤니티 칸에는 올리는 법(CONTRIBUTING.md) 링크.
+// 샘플 게임(games/)과 커뮤니티 게임(community/: 다른 사람이 PR 로 올린 게임, 카드에 게시자 author = GitHub 아이디)은 칸을 나눈다. 커뮤니티 칸에는 올리는 법(CONTRIBUTING.md) 링크.
 // 같은 목록을 AI 가 읽는 llms.txt(https://llmstxt.org 형식: 제목·요약·링크 목록)로도 낸다: 작업 규칙 문서와 게임 링크, 게임마다 볼 수 있는 엔진 기능(tools/features.ts 가 정의에서 뽑는다).
 import { readdirSync, readFileSync } from "node:fs";
 import { RECORDS_CONSENT_KEY } from "../engine/browser/records.ts";
@@ -51,7 +51,7 @@ export function llmsTxt(games: GalleryGame[]): string {
 }
 
 const llmsItem = ({ def, dir }: GalleryGame) =>
-  `- [${def.title}](${def.id}.html): ${def.description}${def.author ? ` (만든 사람: ${def.author})` : ""}\n  - 엔진 기능: ${engineFeatures(def, gameFiles(dir)).join(", ")}`;
+  `- [${def.title}](${def.id}.html): ${def.description}${def.author ? ` (만든 사람: @${def.author}, https://github.com/${def.author})` : ""}\n  - 엔진 기능: ${engineFeatures(def, gameFiles(dir)).join(", ")}`;
 
 /** 플레이 기록 보내기 켬·끔: 게임 페이지의 안내 띠에서 고른 답(engine/browser/records.ts)을 여기서 보고 바꾼다 */
 const RECORDS_HTML = `<p class="lead" id="records">플레이 기록 보내기: <b></b> <button></button><br>켜면 게임을 고치는 데 쓰도록 누른 입력, 게임 저장값(최고 점수·진행·설정), 빌드 번호만 보냅니다. 누구인지 알 수 있는 정보는 저장하지 않아, 이미 보낸 기록은 골라 지울 수 없습니다.</p>`;
@@ -77,7 +77,8 @@ addEventListener("pageshow", showRecords);`;
 export function galleryPage(games: GalleryGame[], records: boolean, head: string): string {
   const card = ({ def: g }: GalleryGame) => {
     const chips = (g.tags ?? []).map((t) => `<span>${escapeHtml(t)}</span>`).join("");
-    const by = g.author ? `<p class="by">만든 사람: ${escapeHtml(g.author)}</p>` : "";
+    // 게시자: 커뮤니티 게임 author = 올린 사람의 GitHub 아이디 (tools/community.ts 가 모양을, CI 가 PR 을 연 사람과 같은지 본다)
+    const by = g.author ? `<p class="by">만든 사람 <a href="https://github.com/${encodeURIComponent(g.author)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(g.author)}</a></p>` : "";
     return `<li><a href="${g.id}.html"><img src="thumbs/${g.id}.png" alt="${escapeHtml(g.title)} 플레이 화면" loading="lazy" onerror="this.remove()"><b>${escapeHtml(g.title)}</b></a>${by}<p>${escapeHtml(g.description)}</p>${chips ? `<div class="f">${chips}</div>` : ""}</li>`;
   };
   const items = games.filter((g) => g.root === "games").map(card).join("");
@@ -91,7 +92,7 @@ export function galleryPage(games: GalleryGame[], records: boolean, head: string
     `</section>`;
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AronaEngine Games</title>
 ${head}
-<style>body{margin:0;padding:24px 16px;background:#020617;color:#e2e8f0;font:16px/1.5 system-ui,sans-serif}main{max-width:1600px;margin:auto}.lead{margin:-8px 0 16px}#records{margin:24px 0 0;font-size:14px}#comments,#community,#local{margin-top:32px}h2{margin:0 0 16px}.by{color:#cbd5e1;font-size:13px}
+<style>body{margin:0;padding:24px 16px;background:#020617;color:#e2e8f0;font:16px/1.5 system-ui,sans-serif}main{max-width:1600px;margin:auto}.lead{margin:-8px 0 16px}#records{margin:24px 0 0;font-size:14px}#comments,#community,#local{margin-top:32px}h2{margin:0 0 16px}.by{color:#cbd5e1;font-size:13px}.by a{position:relative;z-index:1;display:inline;color:#93c5fd;font-size:inherit;font-weight:400}.by a::after{content:none}
 ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px}
 li{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;position:relative;min-width:0;overflow-wrap:anywhere}li:hover{border-color:#38bdf8}
 a{color:#38bdf8;font-size:18px;font-weight:600;text-decoration:none}a b{display:block}li a::after{content:"";position:absolute;inset:0}.d{font-size:inherit;font-weight:400}p{margin:4px 0 0;color:#94a3b8;font-size:14px}

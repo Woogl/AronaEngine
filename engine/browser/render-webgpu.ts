@@ -9,8 +9,8 @@ import { buildAtlas, parseColor, type AtlasSprite, type DecodedImages } from "./
 import { createMeshRenderer, DEPTH_FORMAT, type DecodedModels, type MeshCmd } from "./render-mesh.ts";
 import { SHADER } from "./render-shader.ts";
 import { drawText, measurer } from "./text-layer.ts";
-import { BLEND_MODES, type DrawCmd, type Frame } from "../sim/draw.ts";
-import type { Blend, PostDef } from "../sim/types.ts";
+import { BLEND_MODES, type DrawCmd, type Frame, type PostLook } from "../sim/draw.ts";
+import type { Blend } from "../sim/types.ts";
 
 
 /** 섞는 방식 (그리기 명령 blend, 없으면 normal) → 색 섞기 식. 원본 색은 미리 곱한 알파. 파이프라인은 BLEND_MODES 순서 */
@@ -41,7 +41,7 @@ export async function createWebGpuRenderer(
   images: DecodedImages,
   onLost?: (reason: string) => void,
   present: "canvas" | "readback" = "canvas",
-  post?: PostDef,
+  post = false, // 후처리 패스를 둘까 (게임이 post·셰이더 화면 전환을 쓸 때)
   use3d = false,
   models: DecodedModels = {},
 ) {
@@ -88,7 +88,7 @@ export async function createWebGpuRenderer(
     primitive: { topology: "triangle-strip" },
   });
   const meshes = use3d ? await createMeshRenderer(device, format, samples, models) : null;
-  const postFx = post ? await createPost(device, format, canvas.width, canvas.height, post) : null;
+  const postFx = post ? await createPost(device, format, canvas.width, canvas.height) : null;
   const err = await device.popErrorScope();
   if (err) throw new Error(`WebGPU 파이프라인 오류: ${err.message}`);
   // 출력: WebGPU 캔버스, 또는 (readback) 텍스처 → 버퍼 → 2D 캔버스
@@ -269,6 +269,7 @@ export async function createWebGpuRenderer(
       // 글자 묶음이 차지하는 대략의 영역. 뒤 명령이 이 영역과 겹칠 때만 묶음을 닫는다 (HUD 아이콘 옆 글자는 한 겹으로)
       let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
       const ripples: number[] = []; // 후처리 파문 (x, y, 반지름, 세기)
+      const look: PostLook = {}; // 후처리 값: post 명령을 차례로 합친다
       const shades: { color: readonly number[]; start: number; count: number }[] = []; // 어둠마다: 어둠 색과 빛 인스턴스 구간
       const flushText = () => {
         if (!group.length) return;
@@ -312,6 +313,11 @@ export async function createWebGpuRenderer(
         return x - mx < gx1 && x + w + mx > gx0 && y - my < gy1 && y + h + my > gy0;
       };
       for (const c of frame.cmds) {
+        if (c.k === "post") {
+          const { k: _k, ...v } = c;
+          Object.assign(look, v, { pixelate: Math.max(look.pixelate ?? 0, v.pixelate ?? 0) });
+          continue;
+        }
         if (c.k === "ripple") {
           if (ripples.length < MAX_RIPPLES * 4) ripples.push(c.x, c.y, c.r, c.strength);
           continue;
@@ -442,7 +448,7 @@ export async function createWebGpuRenderer(
         pass.draw(4, b.count, 0, b.start);
       }
       pass.end();
-      postFx?.run(enc, out, frame.width, frame.height, ripples);
+      postFx?.run(enc, out, frame.width, frame.height, ripples, look);
       if (target && readBuf) enc.copyTextureToBuffer({ texture: target }, { buffer: readBuf, bytesPerRow: rowBytes }, [cw, ch]);
       device.queue.submit([enc.finish()]);
       if (!target) presented++; // 캔버스 출력: 이번 프레임에 오른다

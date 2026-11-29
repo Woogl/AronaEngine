@@ -1,0 +1,206 @@
+{
+  "frames": [
+    {
+      "filename": "dragon 0",
+      "frame": {"x":0,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 120
+    },
+    {
+      "filename": "dragon 1",
+      "frame": {"x":128,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 120
+    },
+    {
+      "filename": "dragon 2",
+      "frame": {"x":256,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 120
+    },
+    {
+      "filename": "dragon 3",
+      "frame": {"x":384,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 120
+    },
+    {
+      "filename": "dragon 4",
+      "frame": {"x":512,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 120
+    },
+    {
+      "filename": "dragon 5",
+      "frame": {"x":640,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 120
+    },
+    {
+      "filename": "dragon 6",
+      "frame": {"x":768,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 100
+    },
+    {
+      "filename": "dragon 7",
+      "frame": {"x":896,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 100
+    },
+    {
+      "filename": "dragon 8",
+      "frame": {"x":1024,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 120
+    },
+    {
+      "filename": "dragon 9",
+      "frame": {"x":1152,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 90
+    },
+    {
+      "filename": "dragon 10",
+      "frame": {"x":1280,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 90
+    },
+    {
+      "filename": "dragon 11",
+      "frame": {"x":1408,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 90
+    },
+    {
+      "filename": "dragon 12",
+      "frame": {"x":1536,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 120
+    },
+    {
+      "filename": "dragon 13",
+      "frame": {"x":1664,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 70
+    },
+    {
+      "filename": "dragon 14",
+      "frame": {"x":1792,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 70
+    },
+    {
+      "filename": "dragon 15",
+      "frame": {"x":1920,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 90
+    },
+    {
+      "filename": "dragon 16",
+      "frame": {"x":2048,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 90
+    },
+    {
+      "filename": "dragon 17",
+      "frame": {"x":2176,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 80
+    },
+    {
+      "filename": "dragon 18",
+      "frame": {"x":2304,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 80
+    },
+    {
+      "filename": "dragon 19",
+      "frame": {"x":2432,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 80
+    },
+    {
+      "filename": "dragon 20",
+      "frame": {"x":2560,"y":0,"w":128,"h":56},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":128,"h":56},
+      "sourceSize": {"w":128,"h":56},
+      "duration": 80
+    }
+  ],
+  "meta": {
+    "app": "https://www.aseprite.org/",
+    "version": "1.3",
+    "image": "dragon.png",
+    "format": "RGBA8888",
+    "size": {"w":2688,"h":56},
+    "scale": "1",
+    "frameTags": [
+      {"name":"idle","from":0,"to":5,"direction":"forward"},
+      {"name":"breath","from":6,"to":12,"direction":"forward","repeat":"1"},
+      {"name":"tail","from":13,"to":20,"direction":"forward","repeat":"1"}
+    ]
+  }
+}

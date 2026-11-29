@@ -4,8 +4,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { GameDef, PostDef, SceneDef, SystemRef, TransitionDef } from "../engine/sim/types.ts";
 import { IMAGES_DIR, MAPS_DIR } from "./assemble.ts";
 
-const TRANSITION: Record<TransitionDef["kind"], string> = { fade: "페이드", wipe: "와이프", iris: "아이리스" };
-const POST: Record<keyof PostDef, string> = { bloom: "블룸", vignette: "비네트", aberration: "색수차", scanlines: "스캔라인", ripple: "파문" };
+const TRANSITION: Record<TransitionDef["kind"], string> = { fade: "페이드", wipe: "와이프", iris: "아이리스", pixelate: "픽셀화", dissolve: "흩어짐" };
+const POST: Record<keyof PostDef, string> = { bloom: "블룸", vignette: "비네트", aberration: "색수차", scanlines: "스캔라인", ripple: "파문", grade: "색 보정", pixelate: "픽셀화", curve: "CRT 휘어짐", flash: "화면 번쩍임" };
 
 /** 게임 폴더 파일에서만 알 수 있는 것 (게임 목록을 만드는 도구가 읽는다) */
 export interface GameFiles {
@@ -38,7 +38,7 @@ export function engineFeatures(def: GameDef, files: GameFiles): string[] {
     (s) => (s.camera ?? def.camera) && (s.backdrop ?? def.backdrop)?.layers?.some((l) => (l.parallax ?? 0.5) > 0 && (l.parallax ?? 0.5) < 1),
   );
   const legend = scenes.flatMap((s) => Object.values(s.tilemap?.legend ?? {}));
-  const transitions = [...new Set(scenes.map((s) => s.transition?.kind).filter((k) => !!k))];
+  const transitions = [...new Set(scenes.flatMap((s) => [s.transition, ...Object.values(s.transitionOn ?? {})].map((t) => t?.kind)).filter((k) => !!k))];
 
   const out: string[] = [];
   const add = (cond: boolean, name: string) => cond && out.push(name);
@@ -49,7 +49,7 @@ export function engineFeatures(def: GameDef, files: GameFiles): string[] {
   add(!!def.shake && Object.keys(def.shake).length > 0, "화면 흔들림");
   add(!!def.particles && ((!!def.fx && Object.keys(def.fx).length > 0) || Object.values(def.prefabs).some((p) => p.components?.emitter)), "파티클");
   const post = Object.entries(POST)
-    .filter(([k]) => def.post?.[k as keyof PostDef] !== undefined)
+    .filter(([k]) => scenes.some((s) => s.post?.[k as keyof PostDef] !== undefined))
     .map(([, n]) => n);
   add(post.length > 0, `후처리 (${post.join("·")})`);
   add(transitions.length > 0, `화면 전환 (${transitions.map((k) => TRANSITION[k]).join("·")})`);

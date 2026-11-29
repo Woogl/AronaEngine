@@ -1,4 +1,4 @@
-// 새 게임 만들기 (`npm run new -- <id> [--title "제목"] [--community --author "이름"]`): 바로 `npm run check` 를 통과하는 빈 템플릿 게임 폴더를 만든다.
+// 새 게임 만들기 (`npm run new -- <id> [--title "제목"] [--community --author <GitHub 아이디>]`): 바로 `npm run check` 를 통과하는 빈 템플릿 게임 폴더를 만든다.
 //   - --community: 샘플(games/) 대신 커뮤니티 게임(community/<id>/, CONTRIBUTING.md)으로 만든다. game.json author 와 출처 표기 CREDITS.md 가 함께 생긴다
 //   - 타이틀 씬 + 움직이는 자리표시 플레이어, 교체용 자리표시 그림·소리. 다른 게임을 복사하지 않고, 필요한 기능 모듈은 game.json systems 의 use 로 켠다
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -10,8 +10,9 @@ import { assembleAll } from "./assemble.ts";
 import { formatJson } from "./format.ts";
 import { COMMUNITY_CREDITS, GAME_ID } from "./layout.ts";
 import { gameFolder } from "../engine/test/game-dirs.ts";
+import { GITHUB_LOGIN } from "./community.ts";
 
-/** 커뮤니티 게임으로 만들 때: 만든 사람 (game.json author·CREDITS.md) */
+/** 커뮤니티 게임으로 만들 때: 게시자 = 올리는 사람의 GitHub 아이디 (game.json author) */
 export interface CommunityOpts {
   author: string;
 }
@@ -166,8 +167,8 @@ export function newGame(root: string, id: string, title?: string, community?: Co
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { positionals, values } = parseArgs({ allowPositionals: true, options: { title: { type: "string" }, community: { type: "boolean", default: false }, author: { type: "string" } } });
   const id = positionals[0];
-  if (!id) throw new Error('사용법: npm run new -- <id> [--title "제목"] [--community --author "이름"]');
-  if (values.community && !values.author?.trim()) throw new Error('--community 는 --author "만든 사람" 이 필요하다');
+  if (!id) throw new Error('사용법: npm run new -- <id> [--title "제목"] [--community --author <GitHub 아이디>]');
+  if (values.community && !GITHUB_LOGIN.test(values.author?.trim() ?? "")) throw new Error("--community 는 --author <GitHub 아이디> 가 필요하다 (PR 을 여는 계정)");
   const dir = `${values.community ? "community" : "games"}/${id}`;
   newGame(".", id, values.title, values.community ? { author: (values.author ?? "").trim() } : undefined);
   const errs = assembleAll();

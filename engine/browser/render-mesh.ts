@@ -20,7 +20,7 @@ export const DEPTH_FORMAT: GPUTextureFormat = "depth24plus";
 
 const BUF = { COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64 };
 const TEX = { COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
-const INSTANCE_FLOATS = 12; // 자리 x·y·z + 배율, cos·sin·투명도·빈칸, 곱하는 색 r·g·b·a
+const INSTANCE_FLOATS = 12; // 자리 x·y·z + 배율, 자세 쿼터니언 x·y·z·w, 곱하는 색 r·g·b·a (투명도를 곱한 값)
 const UNIFORM_FLOATS = 32; // viewProj 16 + eye 4 + light 4 + fogColor 4 + fog 4
 /** 가까운 면: 눈에서 바라보는 점까지 거리의 배수 (NEAR_MIN px 보다 가깝게는 두지 않는다: 1인칭처럼 거리가 아주 짧은 카메라). 먼 면은 가까운 면의 DEPTH_SPAN 배 */
 const NEAR_RATIO = 0.02, NEAR_MIN = 1, DEPTH_SPAN = 5000;
@@ -35,21 +35,22 @@ struct VIn {
   @location(1) normal: vec3f,
   @location(2) color: vec3f,
   @location(3) place: vec4f, // 발 자리 x, y, z + 배율
-  @location(4) turn: vec4f,  // cos, sin (z 축 둘레), 투명도
+  @location(4) turn: vec4f,  // 자세 쿼터니언 x, y, z, w (발 자리 둘레)
   @location(5) tint: vec4f,
   @location(6) uv: vec2f,
 };
 struct VOut { @builtin(position) clip: vec4f, @location(0) normal: vec3f, @location(1) color: vec4f, @location(2) world: vec3f, @location(3) uv: vec2f };
 
+fn spin(q: vec4f, p: vec3f) -> vec3f {
+  return p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p);
+}
+
 @vertex fn vs(v: VIn) -> VOut {
-  let c = v.turn.x;
-  let s = v.turn.y;
-  let p = v.pos * v.place.w;
-  let world = vec3f(p.x * c - p.y * s, p.x * s + p.y * c, p.z) + v.place.xyz;
+  let world = spin(v.turn, v.pos * v.place.w) + v.place.xyz;
   var o: VOut;
   o.clip = u.viewProj * vec4f(world, 1.0);
-  o.normal = vec3f(v.normal.x * c - v.normal.y * s, v.normal.x * s + v.normal.y * c, v.normal.z);
-  o.color = vec4f(v.color * v.tint.rgb, v.tint.a * v.turn.z);
+  o.normal = spin(v.turn, v.normal);
+  o.color = vec4f(v.color * v.tint.rgb, v.tint.a);
   o.world = world;
   o.uv = v.uv;
   return o;
@@ -180,10 +181,10 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
           bigger.set(instances);
           instances = bigger;
         }
-        const o = n++ * INSTANCE_FLOATS, a = instances, at = c.at, s = k * MESH_STRIDE, rad = (at[s + 3] * Math.PI) / 180;
-        a[o] = at[s], a[o + 1] = at[s + 1], a[o + 2] = at[s + 2], a[o + 3] = at[s + 4];
-        a[o + 4] = Math.cos(rad), a[o + 5] = Math.sin(rad), a[o + 6] = at[s + 5], a[o + 7] = 0;
-        a[o + 8] = tint[0], a[o + 9] = tint[1], a[o + 10] = tint[2], a[o + 11] = tint[3];
+        const o = n++ * INSTANCE_FLOATS, a = instances, at = c.at, s = k * MESH_STRIDE;
+        a[o] = at[s], a[o + 1] = at[s + 1], a[o + 2] = at[s + 2], a[o + 3] = at[s + 3];
+        a[o + 4] = at[s + 5], a[o + 5] = at[s + 6], a[o + 6] = at[s + 7], a[o + 7] = at[s + 8];
+        a[o + 8] = tint[0], a[o + 9] = tint[1], a[o + 10] = tint[2], a[o + 11] = tint[3] * at[s + 4];
       };
       batches.forEach((cmds, i) => {
         const view = cmds[0].view;
@@ -209,7 +210,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
           for (const c of list) {
             const tint = parseColor(c.color), at = c.at;
             for (let k = 0, s = 0; s < at.length; k++, s += MESH_STRIDE) {
-              if (at[s + 5] < 1 || tint[3] < 1) clear.push({ c, k, far: (at[s] - view.eye[0]) ** 2 + (at[s + 1] - view.eye[1]) ** 2 + (at[s + 2] - view.eye[2]) ** 2 });
+              if (at[s + 4] < 1 || tint[3] < 1) clear.push({ c, k, far: (at[s] - view.eye[0]) ** 2 + (at[s + 1] - view.eye[1]) ** 2 + (at[s + 2] - view.eye[2]) ** 2 });
               else put(c, k, tint);
             }
           }
