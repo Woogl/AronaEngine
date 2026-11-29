@@ -5,6 +5,7 @@ import { GAME_TAGS, MAX_GAME_TAGS, MIN_GAME_TAGS } from "./game-tags.ts";
 import { systemDoc } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { EASES } from "./tween.ts";
+import { TRANSITION_KINDS } from "./draw.ts";
 import type { SystemRegistry } from "./types.ts";
 
 type S = Record<string, unknown>;
@@ -91,9 +92,34 @@ const backdrop = obj({
   ),
   stars: obj({ count: num, colors: arr(str), speed: num, size: num }, ["count", "colors"]),
 });
-const transition = {
-  ...obj({ kind: { enum: ["fade", "wipe", "iris"] }, seconds: { ...num, description: "전체 길이, 기본 0.5" }, color: { ...str, description: "기본 #000" } }, ["kind"]),
-  description: "씬이 바뀔 때의 화면 전환 (렌더 전용): 앞 절반은 지난 화면을 덮고 뒤 절반은 새 씬을 연다",
+const transitionDef = obj(
+  { kind: { enum: [...TRANSITION_KINDS], description: "pixelate·dissolve 는 후처리 셰이더로 그린다" }, seconds: { ...num, description: "전체 길이, 기본 0.5" }, color: { ...str, description: "기본 #000" } },
+  ["kind"],
+);
+const transition = { ...transitionDef, description: "씬이 바뀔 때의 화면 전환 (렌더 전용): 앞 절반은 지난 화면을 덮고 뒤 절반은 새 씬을 연다" };
+const transitionOn = {
+  ...map(transitionDef),
+  description: "이벤트 타입 → 화면 전환 (렌더 전용, 죽음·되살아남·클리어): 지금 화면을 덮었다 연다 (iris 는 이벤트 자리로 닫힘). 전환 중이면 새로 틀지 않는다",
+};
+const post = {
+  ...obj({
+    bloom: obj({ strength: num, threshold: { ...num, description: "0..1, 기본 0.6" }, radius: { ...num, description: "번짐 px, 기본 8" } }, ["strength"]),
+    vignette: { ...num, description: "가장자리 어둡게 0..1" },
+    scanlines: { ...num, description: "CRT 가로줄 0..1" },
+    aberration: { ...num, description: "색수차 px" },
+    ripple: { ...map(num), description: "이벤트 타입 → 파문 세기 px" },
+    grade: {
+      ...obj({ saturation: { ...num, description: "0 = 흑백, 기본 1" }, contrast: { ...num, description: "기본 1" }, brightness: { ...num, description: "기본 1" }, tint: { ...str, description: "곱하는 색, 기본 #fff" } }),
+      description: "색 보정",
+    },
+    pixelate: { ...num, description: "굵은 픽셀 크기 (게임 px)" },
+    curve: { ...num, description: "CRT 처럼 가장자리가 휘는 정도 0..1" },
+    flash: {
+      ...map(obj({ color: { ...str, description: "기본 #fff" }, strength: { ...num, description: "color 로 덮는 정도 0..1, 기본 0.5" }, desaturate: { ...num, description: "색 빼기 0..1, 기본 0" }, seconds: { ...num, description: "사라지는 시간, 기본 0.25" } })),
+      description: "이벤트 타입 → 화면 전체 번쩍임",
+    },
+  }),
+  description: "화면 후처리 (렌더 전용, 2D·3D 모두)",
 };
 const initial = arr(obj({ prefab: str, pos: vec, vel: { ...vec, description: "프리팹 vel 을 덮어씀" }, facing: { enum: [-1, 1], description: "프리팹 facing 을 덮어씀" } }, ["prefab", "pos"]));
 const autotile = obj({ join: str, rules: arr(obj({ if: str, sprite: str }, ["if", "sprite"])) }, ["rules"]); // 뜻은 docs/rules/game-2d.md
@@ -408,6 +434,8 @@ export function gameSchema(registry: SystemRegistry): S {
             backdrop,
             dark: { ...str, description: "2D 어둠 색 (#rgb·#rrggbb, #fff = 어둠 없음): 월드 층에 곱한다. glow 컴포넌트 엔티티 둘레만 밝다" },
             transition,
+            transitionOn,
+            post: { ...post, description: "이 씬의 후처리 (게임의 post 를 통째로 바꾼다, {} = 끔). 올린 씬에 없으면 아래 씬의 것이 이어진다" },
             touch: { ...touchSchema, description: "이 씬의 터치 조작 (없으면 게임의 touch, 버튼 위젯이 있는 씬은 없음)" },
           }),
         ),
@@ -456,16 +484,8 @@ export function gameSchema(registry: SystemRegistry): S {
         dark: { ...str, description: "2D 어둠 색 (#rgb·#rrggbb, #fff = 어둠 없음): 월드 층에 곱한다. glow 컴포넌트 엔티티 둘레만 밝다" },
         shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
         transition,
-        post: {
-          ...obj({
-            bloom: obj({ strength: num, threshold: { ...num, description: "0..1, 기본 0.6" }, radius: { ...num, description: "번짐 px, 기본 8" } }, ["strength"]),
-            vignette: { ...num, description: "가장자리 어둡게 0..1" },
-            scanlines: { ...num, description: "CRT 가로줄 0..1" },
-            aberration: { ...num, description: "색수차 px" },
-            ripple: { ...map(num), description: "이벤트 타입 → 파문 세기 px" },
-          }),
-          description: "화면 후처리 (렌더 전용)",
-        },
+        transitionOn,
+        post,
       },
       ["schemaVersion", "id", "title", "description", "tickRate", "world", "actions", "vars", "initial", "systems"],
     ),

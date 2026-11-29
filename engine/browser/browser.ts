@@ -267,7 +267,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     record(timeline, actions, state);
     at = timeline.inputs.length;
     audio.onEvents(state.events); // step() 으로 진행해도 소리를 낸다 (녹화). 조용히 돌릴 도구는 mute() 한다
-    fx.onEvents(state.events, state.scene, shown);
+    fx.onEvents(state.events, state, shown);
     if (state.below.length !== depth) fx.clearWorld(); // 씬을 올리거나 내리면 카메라가 바뀐다: 지난 씬 자리의 파티클·파문(이번 틱 것도)이 엉뚱한 곳에 그려지지 않게
     save.write(state.vars);
     // 진행 저장: 저장은 슬롯에 담고, 불러오면 지금까지를 한 판으로 남기고 불러온 State 를 시작으로 새 판을 연다 (값 고치기와 같다: 이 판의 입력만으로는 재현되지 않는다)
@@ -288,7 +288,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     if (!renderer) return;
     try {
       shown = buildFrame(def, state, { shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure });
-      renderer.draw(fx.withTransition(shown));
+      renderer.draw(fx.withScreenFx(shown));
     } catch (e) {
       console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게
     }
@@ -356,7 +356,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
           const depth = state.below.length;
           state = next;
           audio.onEvents(events);
-          fx.onEvents(events, state.scene, shown);
+          fx.onEvents(events, state, shown);
           if (state.below.length !== depth) fx.clearWorld();
         },
         left: () => {

@@ -5,7 +5,7 @@ import { createFx, transitionCmds } from "./fx.ts";
 import { createState } from "../sim/world.ts";
 import type { Frame } from "../sim/draw.ts";
 import { validateDef } from "../sim/validate.ts";
-import type { GameDef, GameEvent } from "../sim/types.ts";
+import type { Camera, GameDef, GameEvent } from "../sim/types.ts";
 
 const def = (patch: Partial<GameDef> = {}): GameDef => ({
   id: "t",
@@ -25,6 +25,8 @@ const def = (patch: Partial<GameDef> = {}): GameDef => ({
 });
 const frame = (color: string): Frame => ({ width: 100, height: 80, cmds: [{ k: "rect", x: 0, y: 0, w: 100, h: 80, color }] });
 const scene: GameEvent[] = [{ tick: 1, type: "scene", a: 0, b: 0 }];
+/** 이벤트가 난 뒤의 씬 (깔린 씬 없음)과 카메라 */
+const at = (name: string, camera: Camera = { x: 0, y: 0, zoom: 1 }) => ({ scene: name, below: [], camera });
 
 test("화면 전환 덮개: fade 는 투명도, wipe 는 왼쪽에서 덮고 오른쪽으로 빠지고, iris 는 가운데 구멍이 닫힌다", () => {
   assert.deepEqual(transitionCmds({ kind: "fade" }, 0.25, true, 100, 80), [{ k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 0.25 }]);
@@ -43,28 +45,28 @@ test("화면 전환 덮개: fade 는 투명도, wipe 는 왼쪽에서 덮고 오
 test("화면 전환: 앞 절반은 지난 화면 + 덮개, 뒤 절반은 새 화면 + 덮개, 끝나면 그대로. 들어가는 씬의 transition 이 게임 것을 덮어쓴다", () => {
   const fx = createFx(def());
   const old = frame("#old"), next = frame("#new");
-  assert.equal(fx.withTransition(next), next, "전환이 없으면 그대로");
-  fx.onEvents(scene, "a", old); // 씬 a 는 게임의 fade 1초
+  assert.equal(fx.withScreenFx(next), next, "전환이 없으면 그대로");
+  fx.onEvents(scene, at("a"), old); // 씬 a 는 게임의 fade 1초
   fx.update(0.25);
-  assert.deepEqual(fx.withTransition(next).cmds, [...old.cmds, { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 0.5 }]);
+  assert.deepEqual(fx.withScreenFx(next).cmds, [...old.cmds, { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 0.5 }]);
   fx.update(0.5);
-  assert.deepEqual(fx.withTransition(next).cmds, [...next.cmds, { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 0.5 }]);
+  assert.deepEqual(fx.withScreenFx(next).cmds, [...next.cmds, { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 0.5 }]);
   fx.update(0.3);
-  assert.equal(fx.withTransition(next), next, "끝나면 그대로");
-  fx.onEvents(scene, "b", old); // 씬 b 는 wipe 2초
+  assert.equal(fx.withScreenFx(next), next, "끝나면 그대로");
+  fx.onEvents(scene, at("b"), old); // 씬 b 는 wipe 2초
   fx.update(0.5);
-  assert.deepEqual(fx.withTransition(next).cmds, [...old.cmds, { k: "rect", x: 0, y: 0, w: 50, h: 80, color: "#123" }]);
-  fx.onEvents(scene, "a", next); // 덮는 중에 또 바뀌면 덮인 채로 새 씬을 연다
-  assert.deepEqual(fx.withTransition(next).cmds, [...next.cmds, { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 1 }]);
+  assert.deepEqual(fx.withScreenFx(next).cmds, [...old.cmds, { k: "rect", x: 0, y: 0, w: 50, h: 80, color: "#123" }]);
+  fx.onEvents(scene, at("a"), next); // 덮는 중에 또 바뀌면 덮인 채로 새 씬을 연다
+  assert.deepEqual(fx.withScreenFx(next).cmds, [...next.cmds, { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 1 }]);
   fx.update(0.25); // 여는 중 (1초짜리의 3/4 지점, 덮개 0.5)
   const third = frame("#third");
-  fx.onEvents(scene, "a", next); // 여는 중에 또 바뀌면 지금 덮인 만큼(0.5)에서 지금 화면을 다시 덮는다
-  assert.deepEqual(fx.withTransition(third).cmds, [...next.cmds, { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 0.5 }]);
+  fx.onEvents(scene, at("a"), next); // 여는 중에 또 바뀌면 지금 덮인 만큼(0.5)에서 지금 화면을 다시 덮는다
+  assert.deepEqual(fx.withScreenFx(third).cmds, [...next.cmds, { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 0.5 }]);
   fx.clear();
-  assert.equal(fx.withTransition(next), next, "다시 시작(clear)하면 전환도 끝난다");
+  assert.equal(fx.withScreenFx(next), next, "다시 시작(clear)하면 전환도 끝난다");
   const none = createFx(def({ transition: undefined }));
-  none.onEvents(scene, "a", old);
-  assert.equal(none.withTransition(next), next, "transition 이 없는 게임은 그대로");
+  none.onEvents(scene, at("a"), old);
+  assert.equal(none.withScreenFx(next), next, "transition 이 없는 게임은 그대로");
 });
 
 test("화면 전환 검증: 모르는 kind 와 0 이하 seconds 는 거부 (씬의 transition 도)", () => {
@@ -74,11 +76,53 @@ test("화면 전환 검증: 모르는 kind 와 0 이하 seconds 는 거부 (씬�
   assert.ok(errs.some((e) => e.includes("transition.kind")) && errs.some((e) => e.includes("transition.seconds")), errs.join("\n"));
 });
 
+test("화면 전환 pixelate·dissolve: 후처리 명령으로 그린다 (pixelate 는 뒤 절반에 color 로 덮임)", () => {
+  assert.deepEqual(transitionCmds({ kind: "dissolve", color: "#123" }, 0.25, true, 100, 80), [{ k: "post", dissolve: { color: "#123", amount: 0.25 } }]);
+  assert.deepEqual(transitionCmds({ kind: "pixelate" }, 0.5, true, 100, 80), [{ k: "post", pixelate: 4.5 }], "굵기 1 → 짧은 변/10 (80/10 = 8)");
+  assert.deepEqual(transitionCmds({ kind: "pixelate" }, 1, false, 100, 80), [{ k: "post", pixelate: 8 }, { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 1 }]);
+});
+
+test("이벤트 화면 전환(transitionOn): 지금 화면 위에서 덮었다 열고, iris 는 이벤트 자리(화면 좌표)로 닫힌다. 전환 중이면 새로 틀지 않는다", () => {
+  const fx = createFx(def({ transition: undefined, transitionOn: { died: { kind: "iris", seconds: 1 } } }));
+  const died: GameEvent[] = [{ tick: 1, type: "died", a: 0, b: 0, x: 70, y: 50 }];
+  const old = frame("#old"), live = frame("#live");
+  fx.onEvents(died, at("a", { x: 40, y: 20, zoom: 2 }), old); // 화면 자리 ((70−40)·2, (50−20)·2) = (60, 60)
+  fx.update(0.25);
+  const closing = fx.withScreenFx(live).cmds;
+  assert.deepEqual(closing.slice(0, 1), live.cmds, "지난 화면(old)이 아니라 지금 화면을 덮는다");
+  const ring = closing[1];
+  assert.ok(ring.k === "circle" && ring.x === 60 && ring.y === 60, JSON.stringify(ring));
+  assert.ok(Math.abs(ring.r - ring.ring! - Math.hypot(60, 60) / 2) < 1e-9, "구멍: 가장 먼 모서리(0,0)까지 × (1 − 0.5)");
+  fx.onEvents(died, at("a", { x: 0, y: 0, zoom: 1 }), old); // 전환 중: 무시
+  fx.update(0.5); // 여는 중에는 가운데에서 연다
+  const opening = fx.withScreenFx(live).cmds[1];
+  assert.ok(opening.k === "circle" && opening.x === 50 && opening.y === 40);
+  fx.update(0.3);
+  assert.equal(fx.withScreenFx(live), live, "끝나면 그대로");
+  const errs = validateDef(def({ transitionOn: { died: { kind: "spin" as "fade" } } }), {});
+  assert.ok(errs.some((e) => e.includes("transitionOn.died.kind")), errs.join("\n"));
+});
+
+test("화면 번쩍임(post.flash): 이벤트가 나면 color 로 덮었다가 seconds 동안 줄어든다 (센 것의 색, 색 빼기는 가장 센 만큼). 씬의 post 가 게임 것을 바꾼다", () => {
+  const d = def({ post: { flash: { hit: { color: "#f00", strength: 0.8, seconds: 1 }, boom: { strength: 0.2, desaturate: 1, seconds: 1 } } }, scenes: { a: {}, b: { post: {} } } });
+  const fx = createFx(d);
+  const ev = (type: string): GameEvent[] => [{ tick: 1, type, a: 0, b: 0 }];
+  fx.onEvents([...ev("hit"), ...ev("boom")], at("a"), undefined);
+  fx.update(0.5);
+  assert.deepEqual(fx.withScreenFx(frame("#x")).cmds[1], { k: "post", flash: { color: "#f00", amount: 0.4, desaturate: 0.5 } });
+  fx.update(0.5);
+  assert.deepEqual(fx.withScreenFx(frame("#x")).cmds.length, 1, "끝나면 그대로");
+  fx.onEvents(ev("hit"), at("b"), undefined); // 씬 b 의 post 는 {}: 번쩍임 없음
+  assert.equal(fx.withScreenFx(frame("#x")).cmds.length, 1);
+  const errs = validateDef(def({ post: { vignette: 2, pixelate: 0.5, grade: { saturation: -1 }, flash: { hit: { strength: 3 } } } }), {});
+  for (const k of ["post.vignette", "post.pixelate", "post.grade.saturation", "post.flash.hit"]) assert.ok(errs.some((e) => e.includes(k)), `${k}: ${errs.join("\n")}`);
+});
+
 test("화면 흔들림: 오프셋은 update 때만 새로 뽑고(멈춘 화면은 다시 그려도 그대로), clear 뒤에는 같은 순서로 다시 나온다", () => {
   const fx = createFx(def({ shake: { hit: 8 } }));
   const hit: GameEvent[] = [{ tick: 1, type: "hit", a: 0, b: 0 }];
   const run = () => {
-    fx.onEvents(hit, "a", undefined);
+    fx.onEvents(hit, at("a"), undefined);
     const offsets = [];
     for (let i = 0; i < 3; i++) {
       fx.update(1 / 60);
