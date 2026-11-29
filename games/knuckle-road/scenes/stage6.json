@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":2400,"height":540,"background":"#cdeefe"},
+  "backdrop": {"sky":["#cdeefe"],"layers":[{"sprite":"bg_castle","y":0,"parallax":1}]},
+  "vars": {"zone":0,"wave":0,"locked":false,"go":"","banner":"STAGE 6 · 성문","bossHp":0},
+  "initial": [
+    {"prefab":"camrig","pos":{"x":480,"y":270}},
+    {"prefab":"hero","pos":{"x":180,"y":450},"facing":1},
+    {"prefab":"castle_wall","pos":{"x":80,"y":356}},
+    {"prefab":"castle_wall","pos":{"x":276,"y":356}},
+    {"prefab":"tower_alt","pos":{"x":493,"y":356}},
+    {"prefab":"tower","pos":{"x":731,"y":356}},
+    {"prefab":"tree_dead","pos":{"x":990,"y":356}},
+    {"prefab":"fence_iron","pos":{"x":1180,"y":356}},
+    {"prefab":"fence_iron","pos":{"x":1391,"y":356}},
+    {"prefab":"castle_wall","pos":{"x":1623,"y":356}},
+    {"prefab":"castle_wall","pos":{"x":1876,"y":356}},
+    {"prefab":"tower_alt","pos":{"x":2060,"y":356}},
+    {"prefab":"tower","pos":{"x":2265,"y":356}},
+    {"prefab":"fence_iron","pos":{"x":120,"y":566}},
+    {"prefab":"fence_iron","pos":{"x":523,"y":566}},
+    {"prefab":"fence_iron","pos":{"x":947,"y":566}},
+    {"prefab":"fence_iron","pos":{"x":1302,"y":566}},
+    {"prefab":"fence_iron","pos":{"x":1678,"y":566}},
+    {"prefab":"fence_iron","pos":{"x":2075,"y":566}}
+  ],
+  "bgm": "boss"
+}
