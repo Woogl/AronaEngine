@@ -1,8 +1,6 @@
-// Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간), 메뉴(시작·스테이지 선택·다시 도전)와 진행 저장, 6스테이지의 저절로 달리기(autoRun), 보스 그림자 소녀(king). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
+// Arona Run 전용 시스템: 저절로 달리기(autoRun, 점점 빨라짐), 미끄러지기·자세(runnerBody), 게임 규칙(코인·꿀단지·밟기·피격·줄어드는 체력·낙사·골·점수), 메뉴(시작·코스 선택·다시 도전·다음 코스)와 진행 저장, 움직이는 발판(shuttle). 이동·충돌·점프·적 같은 메커니즘은 빌트인·모듈. 수치·프리팹 이름은 game.json 의 with 파라미터와 vars.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
-import { arr, emits, num, opt, pair, ref, str, system } from "../../engine/sim/params.ts";
-import { DEFAULT_COLLIDER, resolvePrefab } from "../../engine/sim/prefabs.ts";
-import { solidAt } from "../../engine/sim/tilemap.ts";
+import { arr, emits, num, opt, ref, str, system } from "../../engine/sim/params.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
@@ -20,32 +18,76 @@ const shuttle = system({}, "shuttle 컴포넌트(vx·vy·turnTicks·ticks)의 �
   }
 });
 
-/** 6스테이지(사막 질주) 저절로 달리기: 버튼은 점프 하나뿐이다. 달린 거리(칸)를 dist 에 적고, 땅에서는 가까이 공중에서는 넓게 보이도록 camZoom 을 정한다 */
+/** 저절로 달리기: 버튼은 점프·미끄러지기뿐이다. 달릴수록 빨라지고, 달린 거리(칸)를 dist 에 적고, 땅에서는 가까이 공중에서는 넓게 보이도록 camZoom 을 정한다 */
 const autoRun = system(
-  { tag: ref("component"), speed: num(), groundZoom: num(), airZoom: num() },
-  "tag 엔티티의 가로 속도를 speed 로 두고, dist = 지나온 타일 칸 수, camZoom = 땅에 있으면 groundZoom·공중이면 airZoom (카메라가 부드럽게 따라간다). jump·gravity 앞에 둔다",
+  { tag: ref("component"), accel: num(), groundZoom: num(), airZoom: num() },
+  "speed 를 초당 accel 만큼 topSpeed 까지 올리고 tag 엔티티의 가로 속도를 speed 로 둔다 (코스마다 씬 vars 의 speed·topSpeed). dist = 지나온 타일 칸 수, camZoom = 땅에 있으면 groundZoom·공중이면 airZoom (카메라가 부드럽게 따라간다). jump·gravity 앞에 둔다",
   (ctx, p) => {
+    const v = vars(ctx.game);
+    v[V.speed] = Math.min(v[V.topSpeed], v[V.speed] + p.accel * ctx.dt);
     const ts = ctx.def.tilemap?.tileSize ?? 1;
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) {
-        c.vx[r] = p.speed;
-        vars(ctx.game)[V.dist] = Math.floor(c.x[r] / ts);
-        vars(ctx.game)[V.camZoom] = c.onGround[r] ? p.groundZoom : p.airZoom;
+        c.vx[r] = v[V.speed];
+        v[V.dist] = Math.floor(c.x[r] / ts);
+        v[V.camZoom] = c.onGround[r] ? p.groundZoom : p.airZoom;
       }
     }
   },
 );
 
-/** 코인·밟기·죽음 (overlap·stomp·jump 가 낸 이벤트) */
+/** 미끄러지기와 그림 자세: 땅에서 버튼을 누르고 있는 동안 키를 낮춰 가시덩굴 밑을 지나간다 */
+const runnerBody = system(
+  { tag: ref("component"), action: ref("action"), tall: num(), low: num(), hurtAbove: num() },
+  "tag 엔티티(runner.sliding·pose): 땅에서 action 을 누르고 있으면 미끄러진다 (collider 높이 low, 발은 그대로), 떼거나 땅을 벗어나면 높이 tall 로 일어선다. pose = slide(미끄러지는 중)·hurt(blink.ticks > hurtAbove)·run(땅)·jump(올라가는 중)·fall 을 적는다 (animate 가 그림으로). moveAndCollide 뒤, animate·overlap 앞에 둔다",
+  (ctx, p) => {
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t);
+      const sliding = numCol(t, F.runner.sliding), pose = fieldCol(t, F.runner.pose), blink = numCol(t, F.blink.ticks);
+      if (!sliding || !pose) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        const want = c.onGround[r] && ctx.input.has(p.action);
+        if (want !== sliding[r] > 0) {
+          const h = want ? p.low : p.tall;
+          c.y[r] += (c.h[r] - h) / 2; // 발(아래 변)은 그 자리
+          c.h[r] = h;
+          sliding[r] = want ? 1 : 0;
+        }
+        pose[r] = sliding[r] ? "slide" : (blink?.[r] ?? 0) > p.hurtAbove ? "hurt" : c.onGround[r] ? "run" : c.vy[r] < 0 ? "jump" : "fall";
+      }
+    }
+  },
+);
+
+/** 코인·꿀단지·밟기·피격·체력·낙사·골 (overlap·stomp·hurt·outside 가 낸 이벤트) */
 const rules = system(
-  { ghost: ref("prefab"), coinValue: num(), deathLives: num(), fleeSpeed: num() },
-  "pickup: 코인 삭제·coins+coinValue / stomp(a=플레이어, b=적): 적 자리에 그 적의 enemy.corpse 프리팹(빈 글이면 없음)을 a 반대쪽으로 fleeSpeed 로 달아나게 놓고 적 삭제 / hurt·spiked·fell: 플레이어 자리에 ghost·플레이어 삭제·lives-deathLives (한 틱에 여러 번 죽어도 한 번)",
+  {
+    player: ref("component"),
+    ghost: ref("prefab"),
+    ghosts: ref("component"),
+    coinScore: num(),
+    stompScore: num(),
+    hpScore: num(),
+    fleeSpeed: num(),
+    heal: num(),
+    damage: num(),
+    drain: num(),
+  },
+  "pickup(b=코인): 삭제·coins+1·score+coinScore / sip(b=꿀단지): 삭제·hp=min(hpMax, hp+heal) / stomp(a=플레이어, b=적): 적 자리에 그 적의 enemy.corpse 프리팹(빈 글이면 없음)을 a 반대쪽으로 fleeSpeed 로 달아나게 놓고 적 삭제·score+stompScore / hurt: hp-damage / " +
+    "플레이어가 있으면 hp 가 초당 drain 씩 준다. hp<=0 이거나 fell 이면 플레이어 자리에 ghost 를 놓고 플레이어 삭제 / goal: score+floor(hp)×hpScore·best=max(best,score)·progress=max(progress,course)·승리 / 플레이어도 ghosts 도 없으면(유령이 화면 밖으로 나간 뒤) best=max(best,score)·패배",
   (ctx, p) => {
     const v = vars(ctx.game);
     for (const { b } of ctx.events(E.pickup)) {
+      if (!ctx.alive(b)) continue;
       ctx.destroy(b);
-      v[V.coins] += p.coinValue;
+      v[V.coins] += 1;
+      v[V.score] += p.coinScore;
+    }
+    for (const { b } of ctx.events(E.sip)) {
+      if (!ctx.alive(b)) continue;
+      ctx.destroy(b);
+      v[V.hp] = Math.min(v[V.hpMax], v[V.hp] + p.heal);
     }
     // 지우기 전에 그 자리에 만든다 (지운 엔티티는 바로 get 에서 사라진다). 이미 지운 엔티티의 두 번째 이벤트는 무시
     for (const { a, b } of ctx.events(E.stomp)) {
@@ -58,224 +100,71 @@ const rules = system(
         ctx.spawn(corpse, { at: b, vel: { x: dir * p.fleeSpeed, y: 0 }, facing: dir });
       }
       ctx.destroy(b);
+      v[V.score] += p.stompScore;
     }
-    for (const death of [E.hurt, E.spiked, E.fell])
-      for (const { a } of ctx.events(death)) {
-        if (!ctx.alive(a)) continue;
-        ctx.spawn(p.ghost, { at: a });
-        ctx.destroy(a);
-        v[V.lives] -= p.deathLives;
-      }
-  },
-);
-
-/** 체크포인트: 깃발에 닿으면(overlap enterEvent, 서 있는 동안 한 번) 처음일 때만 켜고 자리를 기억한다. 다시 시작한 씬의 첫 틱에 플레이어를 그 자리에 세운다 */
-const checkpoint = system(
-  { reach: ref("event"), flag: ref("component"), lit: ref("picture"), player: ref("component"), event: emits() },
-  "reach 이벤트(b=깃발)마다 그 깃발이 아직 lit 그림이 아니면 lit 으로 바꾸고 checkX·checkY 에 깃발 가운데·바닥을 적고 event / 씬 첫 틱에 checkX>0 이면 그 x 의 flag 깃발을 lit 으로 바꾸고 player 를 그 자리에 세운다 (발이 바닥에, 화면은 엔진이 씬 첫 틱 끝에 바로 맞춘다). checkX 는 goal 때 stage 가, 새 판은 title 씬 vars 가 0 으로 되돌린다. overlap 뒤에 둔다",
-  (ctx, p) => {
-    const v = vars(ctx.game);
-    for (const { b } of ctx.events(p.reach)) {
-      const at = ctx.locate(b);
-      if (!at) continue;
-      const c = core(at.t);
-      if (c.sprite[at.row] === p.lit) continue; // 이미 켠 깃발 (다시 지나가거나 그 자리에서 다시 시작)
-      c.sprite[at.row] = p.lit;
-      v[V.checkX] = c.x[at.row];
-      v[V.checkY] = c.y[at.row] + c.h[at.row] / 2;
-      ctx.emit(p.event, b);
-    }
-    if (ctx.game.sceneTick !== 0 || !(v[V.checkX] > 0)) return;
-    for (const t of ctx.tables(p.flag)) {
-      const c = core(t);
-      for (let r = 0; r < t.ids.length; r++) if (c.x[r] === v[V.checkX]) c.sprite[r] = p.lit;
-    }
-    for (const t of ctx.tables(p.player)) {
-      const c = core(t);
-      for (let r = 0; r < t.ids.length; r++) (c.x[r] = v[V.checkX]), (c.y[r] = v[V.checkY] - c.h[r] / 2);
-    }
-  },
-);
-
-/** 스테이지 진행: 목숨이 없으면(유령 연출이 끝난 뒤) 패배, 유령 연출이 끝나면(respawn) 다시 시작, 골이면 최고 기록·승리, 시간이 흐르고 다 되면 패배 */
-const stage = system(
-  { ghost: ref("component"), timeEveryTicks: num(), timeStep: num() },
-  "lives<=0 이고 ghost 가 없으면 패배 / respawn: 지금 씬 다시 시작 / goal: best=max(best,coins)·progress=max(progress,stage)·checkX·checkY=0·승리 / timeEveryTicks 틱마다 time-timeStep, time<=0 이면 패배. 목숨 패배면 그 틱의 나머지는 하지 않고, 다시 시작·승리한 틱에는 시간 패배를 보지 않는다",
-  (ctx, p) => {
-    const v = vars(ctx.game);
-    const has = (type: string) => ctx.events(type).length > 0;
-    const ghostAlive = ctx.tables(p.ghost).some((t) => t.ids.some((id) => ctx.alive(id)));
-    if (v[V.lives] <= 0 && !ghostAlive) return void (ctx.game.status = "lost");
-    const restart = has(E.respawn);
-    if (restart) ctx.goto(ctx.game.scene);
-    if (has(E.goal)) {
-      v[V.best] = Math.max(v[V.best], v[V.coins]);
-      v[V.progress] = Math.max(v[V.progress], v[V.stage]); // 깬 스테이지까지 저장된다 (save.vars)
-      v[V.checkX] = v[V.checkY] = 0; // 다음 스테이지는 처음부터
+    v[V.hp] -= p.damage * ctx.events(E.hurt).length;
+    const runners = ctx.rows(p.player);
+    if (runners.length > 0 && ctx.game.status === "playing") v[V.hp] -= p.drain * ctx.dt;
+    const fell = ctx.events(E.fell).length > 0;
+    if (ctx.events(E.goal).length > 0 && v[V.hp] > 0 && !fell) {
+      v[V.score] += Math.floor(v[V.hp]) * p.hpScore;
+      v[V.best] = Math.max(v[V.best], v[V.score]);
+      v[V.progress] = Math.max(v[V.progress], v[V.course]); // 깬 코스까지 저장된다 (save.vars)
       ctx.game.status = "won";
+      return;
     }
-    if (ctx.game.sceneTick % p.timeEveryTicks === p.timeEveryTicks - 1) v[V.time] -= p.timeStep;
-    if (!restart && ctx.game.status === "playing" && v[V.time] <= 0) ctx.game.status = "lost";
+    if (v[V.hp] <= 0 || fell) {
+      v[V.hp] = Math.max(0, v[V.hp]);
+      for (const { t, row } of runners) {
+        const id = t.ids[row];
+        ctx.spawn(p.ghost, { at: id });
+        ctx.destroy(id);
+      }
+    }
+    if (runners.length === 0 && ctx.rows(p.ghosts).length === 0) {
+      v[V.best] = Math.max(v[V.best], v[V.score]);
+      ctx.game.status = "lost";
+    }
   },
 );
 
-/** 메뉴 버튼이 낸 이벤트로 스테이지에 들어간다 (타이틀·스테이지 선택·게임 오버 화면이 함께 쓴다) */
+/** 메뉴 버튼이 낸 이벤트로 코스에 들어간다 (타이틀·코스 선택·결과 화면이 함께 쓴다). 코스의 체력·점수 등은 그 씬의 vars 가 처음 값으로 되돌린다 */
 const menu = system(
-  { start: opt(ref("event")), pick: opt(ref("event")), retry: opt(ref("event")), lockedEvent: opt(emits()), stages: arr(ref("scene")), select: ref("scene"), lives: num() },
-  "그 화면에 있는 버튼의 이벤트만 적는다. start: 아직 깨지 않은 첫 스테이지 stages[progress] 로 (다 깼으면 select 씬으로) / pick(a=버튼): 그 버튼의 stage_button.stage 가 열려 있으면(progress+1 이하) 그 스테이지로, 아니면 lockedEvent / retry: 지금 stage 의 스테이지로. 스테이지에 들어갈 때 lives=lives·coins=0·checkX·checkY=0. focus 뒤에 둔다",
+  { start: opt(ref("event")), pick: opt(ref("event")), retry: opt(ref("event")), next: opt(ref("event")), lockedEvent: opt(emits()), stages: arr(ref("scene")), select: ref("scene") },
+  "그 화면에 있는 버튼의 이벤트만 적는다. start: 아직 깨지 않은 첫 코스 stages[progress] 로 (다 깼으면 select 씬으로) / pick(a=버튼): 그 버튼의 stage_button.stage 가 열려 있으면(progress+1 이하) 그 코스로, 아니면 lockedEvent / retry: 지금 course 의 코스로 / next: course 다음 코스로 (마지막이면 select). focus 뒤에 둔다",
   (ctx, p) => {
     const v = vars(ctx.game);
-    const enter = (stageNo: number) => {
-      v[V.lives] = p.lives;
-      v[V.coins] = v[V.checkX] = v[V.checkY] = 0;
-      ctx.goto(p.stages[stageNo - 1]);
-    };
-    const open = Math.min(Math.max(Math.floor(v[V.progress]), 0) + 1, p.stages.length); // 열린 마지막 스테이지 (저장값이 이상해도 범위 안)
-    if (p.start && ctx.events(p.start).length) v[V.progress] < p.stages.length ? enter(open) : ctx.goto(p.select);
+    const count = p.stages.length;
+    const enter = (no: number) => ctx.goto(p.stages[Math.min(Math.max(no, 1), count) - 1]);
+    const open = Math.min(Math.max(Math.floor(v[V.progress]), 0) + 1, count); // 열린 마지막 코스 (저장값이 이상해도 범위 안)
+    if (p.start && ctx.events(p.start).length) v[V.progress] < count ? enter(open) : ctx.goto(p.select);
     for (const { a } of p.pick ? ctx.events(p.pick) : []) {
       const at = ctx.locate(a);
-      const stageNo = at ? (numCol(at.t, F.stage_button.stage)?.[at.row] ?? 0) : 0;
-      if (stageNo >= 1 && stageNo <= open) enter(stageNo);
+      const no = at ? (numCol(at.t, F.stage_button.stage)?.[at.row] ?? 0) : 0;
+      if (no >= 1 && no <= open) enter(no);
       else if (p.lockedEvent) ctx.emit(p.lockedEvent, a);
     }
-    if (p.retry && ctx.events(p.retry).length) enter(Math.min(Math.max(v[V.stage], 1), p.stages.length));
+    if (p.retry && ctx.events(p.retry).length) enter(v[V.course]);
+    if (p.next && ctx.events(p.next).length) v[V.course] < count ? enter(v[V.course] + 1) : ctx.goto(p.select);
   },
 );
 
-/** 스테이지 선택 화면의 버튼: 월드마다 스테이지 수만큼 한 줄로 만들고, 아직 못 여는 스테이지는 흐리게 */
+/** 코스 선택 화면의 버튼: 코스마다 하나씩 한 줄로 만들고, 아직 못 여는 코스는 흐리게 */
 const stageButtons = system(
-  { button: ref("prefab"), worlds: arr(num()), x: num(), y: num(), gap: num(), lockedAlpha: num() },
-  "씬 첫 틱에 button 프리팹을 (x, y) 부터 오른쪽으로 gap 간격으로 만든다: worlds = 월드마다 스테이지 수, 글은 \"월드-순서\", stage_button.stage 는 1부터 이어지는 번호. progress+1 보다 뒤 스테이지는 look.alpha 를 lockedAlpha 로, 열린 마지막 스테이지에 처음 포커스. focus 앞에 둔다",
+  { button: ref("prefab"), labels: arr(str()), x: num(), y: num(), gap: num(), lockedAlpha: num() },
+  "씬 첫 틱에 button 프리팹을 labels 하나마다 (x, y) 부터 오른쪽으로 gap 간격으로 만든다: 글은 labels[i], stage_button.stage 는 1부터. progress+1 보다 뒤 코스는 look.alpha 를 lockedAlpha 로, 열린 마지막 코스에 처음 포커스. focus 앞에 둔다",
   (ctx, p) => {
     if (ctx.game.sceneTick !== 0) return;
-    const open = Math.min(Math.max(Math.floor(vars(ctx.game)[V.progress]), 0) + 1, p.worlds.reduce((a, b) => a + b, 0));
-    let stageNo = 0;
-    p.worlds.forEach((count, w) => {
-      for (let i = 1; i <= count; i++) {
-        stageNo++;
-        const id = ctx.spawn(p.button, { pos: { x: p.x + (stageNo - 1) * p.gap, y: p.y } });
-        ctx.setField(id, F.stage_button.stage, stageNo);
-        ctx.setField(id, F.label.text, `${w + 1}-${i}`);
-        ctx.setField(id, F.button.focused, stageNo === open);
-        if (stageNo > open) ctx.setField(id, F.look.alpha, p.lockedAlpha);
-      }
+    const open = Math.min(Math.max(Math.floor(vars(ctx.game)[V.progress]), 0) + 1, p.labels.length);
+    p.labels.forEach((text, i) => {
+      const no = i + 1;
+      const id = ctx.spawn(p.button, { pos: { x: p.x + i * p.gap, y: p.y } });
+      ctx.setField(id, F.stage_button.stage, no);
+      ctx.setField(id, F.label.text, text);
+      ctx.setField(id, F.button.focused, no === open);
+      if (no > open) ctx.setField(id, F.look.alpha, p.lockedAlpha);
     });
   },
 );
 
-/** 보스 등장: 씬 첫 ticks[0] 틱 동안 카메라가 on 컴포넌트 엔티티(보스)를 비추고 돌아온다. ticks[1] 틱까지는 slow 빠르기로 천천히, 그 뒤 fast */
-const bossIntro = system(
-  { on: ref("component"), ticks: pair(num()), slow: num(), fast: num() },
-  "씬 첫 ticks[0] 틱 동안 camFocus = on (카메라가 그 엔티티로), 그 뒤 빈 글 (follow 로). camSpeed 는 ticks[1] 틱까지 slow, 그 뒤 fast",
-  (ctx, p) => {
-    const v = vars(ctx.game), t = ctx.game.sceneTick;
-    v[V.camFocus] = t < p.ticks[0] ? p.on : "";
-    v[V.camSpeed] = t < p.ticks[1] ? p.slow : p.fast;
-  },
-);
-
-/** 보스 그림자 소녀: 걸어 다니다 뛰어올라 내려찍고(충격파), 머리를 밟히면 잠깐 기절한다. 단계(fsm.state)는 phases 모듈이 남은 체력으로 정한다 */
-const king = system(
-  {
-    tag: ref("component"),
-    target: ref("component"),
-    stomp: ref("event"),
-    touch: ref("event"),
-    hurtEvent: emits(),
-    hitEvent: emits(),
-    landEvent: emits(),
-    downEvent: emits(),
-    states: arr(str()),
-    speed: arr(num()),
-    hopEveryTicks: arr(num()),
-    hop: num(),
-    chargeTicks: num(),
-    stunTicks: num(),
-    wave: ref("prefab"),
-    waves: ref("component"),
-    waveSpeed: num(),
-    wallAhead: num(),
-    corpse: ref("prefab"),
-    flag: ref("prefab"),
-    walk: ref("picture"),
-    charge: ref("picture"),
-    dazed: ref("picture"),
-  },
-  "tag 보스(king: hp·stun·wait·air): stomp(b=보스)마다 기절 중이 아니면 hp-1·stun=stunTicks(같은 시간 깜빡임)·hitEvent. hp 가 0 이면 땅에 닿은 틱에 corpse 와 flag 를 발밑에 두고 보스와 waves 엔티티를 지우고 downEvent (공중에서 쓰러지면 내려앉을 때) / touch(a=플레이어, b=보스)는 기절 중이 아닐 때만 hurtEvent(a) / " +
-    "기절이 끝나면 target 쪽을 보고 (뛰는 단계면 바로 웅크린다), 단계 i(fsm.state 가 states[i])의 speed[i] 로 걷다 wallAhead 앞이 벽이면 돌아선다. hopEveryTicks[i](0 이면 안 뜀)마다 chargeTicks 동안 웅크렸다가 hop 으로 뛰고, 내려앉으면 landEvent 와 함께 양쪽 발밑에서 wave 를 waveSpeed 로 보낸다. " +
-    "그림은 walk·charge·dazed, bossHp = 남은 체력. stomp·overlap 뒤, phases·rules 앞에 둔다",
-  (ctx, p) => {
-    const v = vars(ctx.game);
-    const target = ctx.rows(p.target)[0];
-    const halfHeight = (prefab: string) => ((resolvePrefab(ctx.def, prefab)?.collider ?? DEFAULT_COLLIDER).h ?? DEFAULT_COLLIDER.h ?? 0) / 2; // 발밑에 세울 때 쓴다
-    const targetX = target ? core(target.t).x[target.row] : undefined;
-    const stomped = new Set(ctx.events(p.stomp).map((e) => e.b));
-    let left = 0;
-    for (const t of ctx.tables(p.tag)) {
-      const c = core(t);
-      const hp = numCol(t, F.king.hp), stun = numCol(t, F.king.stun), wait = numCol(t, F.king.wait), air = numCol(t, F.king.air), blink = numCol(t, F.blink.ticks), state = fieldCol(t, F.fsm.state);
-      if (!hp || !stun || !wait || !air || !blink || !state) continue;
-      for (let r = 0; r < t.ids.length; r++) {
-        const id = t.ids[r];
-        const show = (picture: string) => c.sprite[r] !== picture && ((c.sprite[r] = picture), (c.animStart[r] = ctx.game.sceneTick));
-        if (stomped.has(id) && stun[r] <= 0) {
-          hp[r] -= 1;
-          stun[r] = blink[r] = p.stunTicks;
-          ctx.emit(p.hitEvent, id);
-        }
-        const grounded = c.onGround[r];
-        const feet = c.y[r] + c.h[r] / 2;
-        if (hp[r] <= 0) {
-          // 쓰러짐: 공중에서 마지막으로 밟혔으면 내려앉을 때까지 기다린다 (깃발이 공중에 뜨지 않게)
-          c.vx[r] = 0;
-          show(p.dazed);
-          if (!grounded) continue;
-          ctx.spawn(p.corpse, { at: id, pos: { y: feet - halfHeight(p.corpse) }, facing: 1 }); // 울며 오른쪽으로 달아난다 (corpse vel.x 와 같은 쪽)
-          ctx.spawn(p.flag, { at: id, pos: { y: feet - halfHeight(p.flag) }, facing: 1 });
-          ctx.emit(p.downEvent, id);
-          ctx.destroy(id);
-          for (const w of ctx.rows(p.waves)) ctx.destroy(w.t.ids[w.row]);
-          continue;
-        }
-        left = Math.max(left, hp[r]);
-        const phase = Math.max(0, p.states.indexOf(String(state[r])));
-        if (air[r] && grounded) {
-          // 내려찍기: 발밑에서 양쪽으로 충격파
-          ctx.emit(p.landEvent, id);
-          for (const dir of [-1, 1]) ctx.spawn(p.wave, { pos: { x: c.x[r] + (dir * c.w[r]) / 2, y: feet - halfHeight(p.wave) }, vel: { x: dir * p.waveSpeed, y: 0 }, facing: dir });
-        }
-        air[r] = grounded ? 0 : 1;
-        if (stun[r] > 0) {
-          stun[r] -= 1;
-          c.vx[r] = 0;
-          show(p.dazed);
-          if (stun[r] === 0) {
-            if (targetX !== undefined) c.facing[r] = targetX < c.x[r] ? -1 : 1;
-            wait[r] = Math.max(0, (p.hopEveryTicks[phase] ?? 0) - p.chargeTicks); // 뛰는 단계에서는 깨어나자마자 웅크린다
-          }
-          continue;
-        }
-        if (!grounded) continue; // 뛰어오른 동안은 그대로 (제자리 뛰기)
-        const every = p.hopEveryTicks[phase] ?? 0;
-        if (every > 0 && ++wait[r] >= every - p.chargeTicks) {
-          c.vx[r] = 0;
-          show(p.charge);
-          if (wait[r] >= every) (wait[r] = 0), (c.vy[r] = -p.hop);
-          continue;
-        }
-        let dir = c.facing[r] ?? -1;
-        if (solidAt(ctx.def, c.x[r] + dir * (c.w[r] / 2 + p.wallAhead), c.y[r])) dir = -dir;
-        c.facing[r] = dir;
-        c.vx[r] = dir * (p.speed[phase] ?? 0);
-        show(p.walk);
-      }
-    }
-    v[V.bossHp] = left;
-    for (const e of ctx.events(p.touch)) {
-      const at = ctx.locate(e.b);
-      if (at && (numCol(at.t, F.king.stun)?.[at.row] ?? 0) <= 0 && (numCol(at.t, F.king.hp)?.[at.row] ?? 0) > 0) ctx.emit(p.hurtEvent, e.a, e.b);
-    }
-  },
-);
-
-export const systems: SystemRegistry = { shuttle, autoRun, rules, checkpoint, stage, menu, stageButtons, king, bossIntro };
+export const systems: SystemRegistry = { shuttle, autoRun, runnerBody, rules, menu, stageButtons };
