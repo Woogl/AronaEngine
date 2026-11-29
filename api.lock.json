@@ -1,5 +1,5 @@
 {
-  "version": "1.13.0",
+  "version": "1.14.0",
   "surface": [
     "__engine audioStream",
     "__engine clearSave",
@@ -44,6 +44,9 @@
     "component dialogue.choice",
     "component dialogue.id",
     "component dialogue.line",
+    "component flash",
+    "component flash.color",
+    "component flash.ticks",
     "component fsm",
     "component fsm.state",
     "component fsm.ticks",
@@ -66,7 +69,9 @@
     "component look.alpha",
     "component look.angle",
     "component look.blend",
+    "component look.mix",
     "component look.scale",
+    "component look.tint",
     "component parent",
     "component parent.flip",
     "component parent.id",
