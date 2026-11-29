@@ -31,9 +31,9 @@ test("주제 문서 상한", () => {
 test("작업 묶음: 묶음마다 뺀 문서를 빼고 더해 예산을 넘으면 실패하고, 넘지 않으면 통과", () => {
   const bundles = { a: { skipTopics: ["y.md"], skipGenerated: ["gen-b"] }, b: { skipTopics: ["x.md"], skipGenerated: [] } };
   const parts: [string, number][] = [["base", 10_000], ["gen-b", 5_000]];
-  const ok = bundleErrors(parts, [["x.md", 20_000], ["y.md", 15_000]], bundles);
-  assert.deepEqual(ok, { totals: { a: 30_000, b: 30_000 }, errors: [] });
-  const over = bundleErrors(parts, [["x.md", 20_001], ["y.md", 15_000]], bundles);
+  const ok = bundleErrors(parts, [["x.md", 30_000], ["y.md", 25_000]], bundles);
+  assert.deepEqual(ok, { totals: { a: 40_000, b: 40_000 }, errors: [] });
+  const over = bundleErrors(parts, [["x.md", 30_001], ["y.md", 25_000]], bundles);
   assert.equal(over.errors.length, 1);
   assert.match(over.errors[0], /"a" 작업 묶음.*1 토큰 넘었다/);
 });
@@ -44,7 +44,7 @@ test("작업 묶음: 어느 묶음에도 없는 주제 문서와 없는 문서�
   assert.match(errs, /y\.md 가 어느 작업 묶음에도 들어 있지 않다/);
   assert.match(errs, /gone\.md 가 없다/);
   assert.match(errs, /"nope" 가 없다/);
-  assert.equal(BUDGET_TOKENS, 30_000);
+  assert.equal(BUDGET_TOKENS, 40_000);
 });
 
 test("저장소의 작업 묶음은 있는 문서만 빼고, 기본 문서(AGENTS·카탈로그·스키마 요약)는 모든 묶음에 든다", () => {
