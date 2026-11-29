@@ -31,12 +31,18 @@ function smash(ctx: Ctx, t: SystemTable, r: number, count: number, scatter: numb
 
 const poke = system(
   { radius: num(), power: num(), debris: num(), scatter: num(), reach: num(), knit: num(), strand: ref("prefab"), popEvent: emits(), boomEvent: emits(), shatterEvent: emits(), snipEvent: emits() },
-  "tap 으로 누른 자리(또는 select 로 조준 고리 cursor 자리)의 조각: 나무(soft)는 사라지고(popEvent), 줄 고리(link)는 reach px 안에서 눌러도 끊겨 그 줄(고리와 이음 pin 이 knit px 안으로 번갈아 이어진 것)이 통째로 strand 조각이 되어 떨어지고(snipEvent), 폭약(tnt)은 터져(boomEvent) radius 안의 몸을 가까울수록 세게(가장 가까이서 power px/s) 밀어내고 유리(brittle)를 깬다(shatterEvent). 누를 때마다 taps+1. 판이 끝났으면(phase) 누르지 못한다",
+  "tap 으로 누른 자리(또는 select 로 조준 고리 cursor 자리)의 조각: 나무(soft)는 사라지고(popEvent), 줄 고리(link)는 reach px 안에서 눌러도 끊겨 그 줄(고리와 이음 pin 이 knit px 안으로 번갈아 이어진 것)이 통째로 strand 조각이 되어 떨어지고(snipEvent), 폭약(tnt)은 터져(boomEvent) radius 안의 몸을 가까울수록 세게(가장 가까이서 power px/s) 밀어내고 유리(brittle)를 깬다(shatterEvent). 누를 때마다 taps+1. 판이 끝났으면(phase) 누르지 못한다. 고리는 마우스·터치로 누르는 동안과 키보드·패드로 조준할 때만 보인다",
   (ctx, p) => {
     const v = vars(ctx.game);
-    // 마우스·터치는 누른 자리, 키보드·패드(select)는 조준 고리(cursor) 자리. 마우스로 누르면 고리도 그 자리로 옮긴다
+    // 마우스·터치는 누른 자리, 키보드·패드(select)는 조준 고리(cursor) 자리. 마우스·터치로 누르는 동안 고리가 그 자리를 따라가며 보이고, 떼면 숨는다.
+    // 키보드·패드로 고리를 움직이거나 고르면 다시 마우스·터치로 누를 때까지 보인다
     const ring = ctx.rows(C.cursor)[0];
-    if (ring && ctx.pointer && ctx.pressed.has("tap")) (core(ring.t).x[ring.row] = ctx.pointer.x), (core(ring.t).y[ring.row] = ctx.pointer.y);
+    if (ring) {
+      const id = ring.t.ids[ring.row];
+      if (ctx.pointer && ctx.input.has("tap")) (core(ring.t).x[ring.row] = ctx.pointer.x), (core(ring.t).y[ring.row] = ctx.pointer.y), ctx.setField(id, F.look.alpha, 1);
+      else if (ctx.released.has("tap")) ctx.setField(id, F.look.alpha, 0);
+      else if (["left", "right", "up", "down", "select"].some((a) => ctx.input.has(a))) ctx.setField(id, F.look.alpha, 1);
+    }
     const at = ctx.pressed.has("tap") ? ctx.pointer : ctx.pressed.has("select") && ring ? { x: core(ring.t).x[ring.row], y: core(ring.t).y[ring.row] } : undefined;
     if (v[V.phase] !== PLAYING || !at) return;
     // 줄은 가늘어서 가까이만 눌러도 끊긴다 (가장 가까운 고리)
