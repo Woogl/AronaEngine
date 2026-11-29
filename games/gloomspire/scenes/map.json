@@ -40,7 +40,8 @@
           {"area":"forest","col":59,"row":16,"prefab":"map_door"},
           {"area":"caverns","col":0,"row":5,"prefab":"map_door"},
           {"area":"caverns","col":57,"row":5,"var":"shardCaverns","prefab":"map_item"},
-          {"area":"caverns","col":54,"row":20,"var":"hasDagger","prefab":"map_item"}
+          {"area":"caverns","col":54,"row":20,"var":"hasDagger","prefab":"map_item"},
+          {"area":"crypt","col":50,"row":17,"var":"hasClaw","prefab":"map_item"}
         ],
         "room": "map_room",
         "here": "map_here",
