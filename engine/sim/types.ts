@@ -222,6 +222,8 @@ export interface SceneDef {
   result?: "won" | "lost";
   backdrop?: BackdropDef;
   light?: LightDef;
+  /** 3D 지형 (높이맵, camera.orbit 씬) */
+  terrain?: TerrainDef;
   transition?: TransitionDef; // 이 씬에 들어올 때의 화면 전환 (없으면 게임의 transition)
   /** 이 씬의 터치 조작 (없으면 게임의 touch. 버튼 위젯이 있는 씬은 없음: 탭으로 고른다) */
   touch?: TouchDef;
@@ -331,6 +333,8 @@ export interface GameDef {
   camera?: { follow: string; lookahead?: number; zoom?: string; orbit?: OrbitDef };
   /** 3D 그림을 비추는 빛과 안개 (camera.orbit 이 있는 씬). 없으면 기본 빛 */
   light?: LightDef;
+  /** 3D 지형 (높이맵, camera.orbit 씬) */
+  terrain?: TerrainDef;
   sprites?: Record<string, SpriteDef>;
   /** 가져온 PNG (생성물: `npm run assemble` 이 `images/<이름>.png` 에서 채운다. game.json 에 직접 쓰지 않는다) */
   images?: Record<string, ImageDef>;
@@ -410,6 +414,20 @@ export interface OrbitDef {
   pitch?: number | string; // 내려다보는 각도 (도, 0 = 수평, 90 = 바로 위에서, 기본 35)
   yaw?: number | string; // 카메라가 보는 방향 (도, look.angle 과 같은 각도: 0 = +x, -90 = 2D 화면처럼 위쪽(-y)을 본다, 기본 -90)
   fov?: number; // 세로 시야각 (도, 기본 40)
+}
+
+/** 3D 지형 (높이맵). 충돌(move3d·standOnTerrain)과 그림이 같은 면을 쓴다 */
+export interface TerrainDef {
+  /** 칸 한 변의 길이 (월드 px) */
+  cell: number;
+  /** 칸 모서리의 높이 (z). 줄은 y 순서, 줄 안은 x 순서. 가로·세로가 칸 수 + 1. null 이 낀 칸은 땅이 없다 (구멍·낭떠러지) */
+  heights: (number | null)[][];
+  /** 땅 색 */
+  color: string;
+  /** 높이에 따른 색 띠: 면의 평균 높이가 above 이상이면 그 색 (above 오름차순) */
+  bands?: { above: number; color: string }[];
+  /** 땅 가장자리(구멍·월드 끝)의 옆면: z = to 까지 color 로 내려 그린다 (떠 있는 섬) */
+  side?: { color: string; to: number };
 }
 
 /** 3D 빛: 한 방향에서 오는 빛 + 고르게 밝히는 빛, 멀수록 색에 묻히는 안개 */

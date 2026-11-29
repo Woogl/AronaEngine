@@ -1,8 +1,4 @@
 {
   "$schema": "../../../schema/parts/sprites.schema.json",
-  "solids": [
-    {"shape":"box","size":[1200,1200,60],"at":[0,0,-30],"color":"#7ccf6b"},
-    {"shape":"box","size":[1160,1160,60],"at":[0,0,-90],"color":"#a9774f"},
-    {"shape":"cone","size":[1100,1100,520],"at":[0,0,-380],"turn":[180,0,0],"color":"#7d5a44"}
-  ]
+  "solids": [{"shape":"cone","size":[1120,1120,520],"at":[0,0,-365],"turn":[180,0,0],"color":"#7d5a44"}]
 }

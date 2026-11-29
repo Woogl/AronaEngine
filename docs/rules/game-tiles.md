@@ -1,0 +1,8 @@
+# game.json 타일맵·2D 물리
+
+> 기본 기능은 [game-2d.md](game-2d.md).
+
+- `tilemap`: `rows` 문자열 그리드 + `legend`, 한 칸 `tileSize` px. 타일 속성 `solid`, `slope`(`up`/`down` 45° 경사, solid 아님: 오르막 꼭대기 옆에 solid 칸을 두면 걸리지 않고 올라선다), `platform`(위에서만 밟힘, 아래·옆에서는 통과), `hazard`, `sprite`/`color`, `tags`(게임 규칙이 읽는 표시, 예: `["water"]`: `tileAt(ctx.def, Math.floor(x / ts), Math.floor(y / ts)).tags`, `sim/tilemap.ts`). 시야 `raycast`, 길 찾기 `findPath` (`sim/tilemap.ts`). `prefab` 이 있는 문자는 시작 시 그 칸 **중심**에 엔티티를 스폰하는 마커(코인, 플레이어 시작점 등, 엔티티 `pos` 는 중심, 마커에 `sprite`·`color` 를 함께 주면 그 칸의 바닥으로 그린다). 열 수·줄 수 × `tileSize` = world 크기 (검증기가 확인). Tiled 로 그린 맵은 `"tilemap": {"tiled": "<이름>"}` 이 `maps/<이름>.json`(Tiled JSON, 타일셋 포함·CSV 타일 층)을 가리키고 `npm run assemble` 이 rows·legend 로 바꾼다: 타일셋 타일의 사용자 속성(`solid`·`platform`·`hazard` bool, `slope`, `sprite`·`color`, `tags` 쉼표 문자열)이 legend 한 칸, 오브젝트 층의 type(클래스)이 그 중심 칸의 프리팹 마커. 뒤집기·외부 타일셋 등은 오류로 알린다 (`tools/tiled.ts`). 칸과 크기가 다른 격자(작은 벽돌 등)는 타일맵 대신 프리팹을 `initial` 이나 게임 시스템으로 놓는다.
+- 탑다운(중력 없음): `inputMove`(axes xy) + `moveAndCollide` 면 solid 타일에 막힌다. `patrol` 은 solid 타일과 월드 좌우 끝에서 돌아선다 (낭떠러지가 없으면 `turnAtLedge: false`). 세로 540 이 타일 크기로 나눠지지 않으면 world 를 가까운 배수로 (32px 타일이면 544).
+- 물리: `inputMove`(axes: x)·`jump` → `gravity` → `moveAndCollide` → `followParent` → `overlap` 순서 (검증기가 막는다). 타일 충돌이 필요하면 `move` 대신 `moveAndCollide`. 움직이는 발판은 `move` 로 움직이는 엔티티에 컴포넌트를 붙이고 `moveAndCollide` 의 `platforms` 로 고른다 (위에서만 밟히고 올라탄 엔티티를 싣는다, 예: platformer `lift`). 가시(`hazard` 타일)는 `touchHazard`, 낙사는 `outside`(`sides: ["bottom"]`, `margin` = 키의 반) 이벤트.
+- 플랫포머 조작감: `inputMove` 의 `accel/decel/airControl`, `jump` 의 `jumpCut` 과 내장 코요테 타임·점프 버퍼. 적은 `patrol` + `stomp`(밟기/피격). 예: `games/platformer`.
