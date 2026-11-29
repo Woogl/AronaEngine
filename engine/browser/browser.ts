@@ -14,7 +14,7 @@ import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, sceneBgm, step } from "../sim/world.ts";
 import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, type PlayLog, type PlayRound } from "../sim/playlog.ts";
 import type { GameDef, Scalar, State, SystemRegistry, Vars } from "../sim/types.ts";
-import { createTimeline, record, rewind, stateAt, withField, withVar } from "../sim/timeline.ts";
+import { clampTick, createTimeline, record, stateAt, truncate, withField, withVar } from "../sim/timeline.ts";
 import { numVar } from "../sim/vars.ts";
 
 /** def.save.vars 를 localStorage 에 보관. 시뮬레이션은 시작할 때 값만 받는다 (리플레이에도 기록) */
@@ -219,7 +219,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const touchPad = shouldShowTouch() ? createTouchPad(def, input.touch, () => audio.unlock()) : undefined;
 
   const tick = (actions: string[]) => {
-    rewind(timeline, at); // 되감은 자리에서 다시 돌리면 그 뒤 기록은 버린다
+    truncate(timeline, at); // 되감은 자리에서 다시 돌리면 그 뒤 기록은 버린다
     const depth = state.below.length;
     state = step(def, systems, state, actions);
     record(timeline, actions, state);
@@ -243,8 +243,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   // 되감기: 이번 판의 n틱째 상태를 보여 준다 (멈춘다). 다시 돌리면 거기서 이어 간다
   const seek = (n: number) => {
+    at = clampTick(timeline, n);
     paused = true;
-    at = Math.max(0, Math.min(timeline.inputs.length, Math.floor(n)));
     state = stateAt(timeline, def, systems, at);
     fx.clear();
     shown = undefined;

@@ -180,17 +180,17 @@ checks.inspector = await page.evaluate(async () => {
 await page.screenshot({ path: `dist/${game}-inspect.png` });
 checks.inspectorOff = await page.evaluate(() => (window.__engine.inspect(false), !document.querySelector("#arona-inspector")));
 // 되감기: 50틱째로 가면 그 틱의 상태가 되고, 끝으로 돌아오면 해시가 그대로다 (입력을 다시 돌려 같은 상태). 인스펙터 막대도 같은 틱을 가리킨다
-checks.seek = await page.evaluate(async (hash) => {
+checks.seek = await page.evaluate(async ({ hash, tick }) => {
   const e = window.__engine;
   e.inspect(true);
   const back = e.seek(50).tick;
   await new Promise((r) => setTimeout(r, 250));
   const bar = document.querySelector("#arona-seek");
-  const shown = bar?.value === "50" && bar.max === "133";
-  const end = e.seek(133).tick;
+  const shown = bar?.value === "50" && bar.max === String(tick);
+  const end = e.seek(tick).tick;
   e.inspect(false);
-  return back === 50 && shown && end === 133 && e.hash() === hash;
-}, r.hash);
+  return back === 50 && shown && end === tick && e.hash() === hash;
+}, { hash: r.hash, tick: r.tick });
 // 플레이 기록: 판을 다시 시작하면 끝난 판이 이 브라우저에 남는다 (위 결정론 스텝의 판: 시드 42, 그 끝 해시)
 checks.playLog = await page.evaluate((hash) => {
   const e = window.__engine;

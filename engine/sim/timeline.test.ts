@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { entities } from "./ecs.ts";
 import { system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
-import { createTimeline, record, rewind, stateAt, withField, withVar } from "./timeline.ts";
+import { createTimeline, record, stateAt, truncate, withField, withVar } from "./timeline.ts";
 import { createState, hashState, step } from "./world.ts";
 import type { GameDef, State } from "./types.ts";
 
@@ -47,6 +47,7 @@ test("stateAt: 어느 틱으로 되감아도 처음부터 돌린 상태와 같�
   for (const n of [0, 1, 59, 60, 61, 120, 333, 499, 500]) assert.equal(hashState(stateAt(tl, def, systems, n)), hashes[n], `틱 ${n}`);
   assert.equal(hashState(stateAt(tl, def, systems, -5)), hashes[0]);
   assert.equal(hashState(stateAt(tl, def, systems, 9999)), hashes[500]);
+  assert.throws(() => stateAt(tl, def, systems, NaN), /틱은 숫자여야/);
 });
 
 test("record: 사본이 상한을 넘으면 하나 걸러 버리고 간격을 두 배로 (되감기 결과는 그대로)", () => {
@@ -56,9 +57,9 @@ test("record: 사본이 상한을 넘으면 하나 걸러 버리고 간격을 �
   for (const n of [119, 120, 121, 240, 3000, 3900]) assert.equal(hashState(stateAt(tl, def, systems, n)), hashes[n], `틱 ${n}`);
 });
 
-test("rewind: 되감은 자리 뒤의 기록을 버리고 거기서 이어 적는다", () => {
+test("truncate: 되감은 자리 뒤의 기록을 버리고 거기서 이어 적는다", () => {
   const { tl, hashes } = play(200);
-  rewind(tl, 130);
+  truncate(tl, 130);
   assert.equal(tl.inputs.length, 130);
   assert.equal(tl.keys.length, 2);
   let s = stateAt(tl, def, systems, 130);
@@ -82,4 +83,7 @@ test("withVar·withField: 고친 새 State 를 주고 받은 State 는 그대로
   assert.throws(() => withField(s, id, "health.mp", 1), /"health.mp" 가 없다/);
   assert.throws(() => withField(s, id, "pos.x", "left"), /"pos.x" 는 number/);
   assert.throws(() => withField(s, 9999, "pos.x", 1), /없는 엔티티 #9999/);
+  assert.throws(() => withField(s, id, "facing", "x"), /"facing" 는 number/);
+  assert.throws(() => withField(s, id, "sprite", 3), /"sprite" 는 string/);
+  assert.throws(() => withField(s, id, "collider.w", -5), /0 보다 커야/);
 });

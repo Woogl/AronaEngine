@@ -76,16 +76,21 @@ export function createInspector(host: InspectorHost) {
     e.preventDefault();
     try {
       const value = parseValue(editValue.value);
-      if (selected === undefined) host.setVar(editName.value.trim(), value);
-      else host.setField(selected, editName.value.trim(), value);
+      // 엔티티를 골랐어도 변수 이름을 적으면 변수를 고친다
+      const name = editName.value.trim();
+      if (selected === undefined || Object.hasOwn(host.state().vars, name)) host.setVar(name, value);
+      else host.setField(selected, name, value);
       editNote.textContent = "고쳤다: 여기서부터 새 리플레이로 기록한다";
     } catch (err) {
       editNote.textContent = err instanceof Error ? err.message : String(err);
     }
   });
   panel.append(text, seekBar, seekNote, editRow, editNote);
-  // 패널에 글을 적는 동안 그 키가 게임 조작·재시작(R)·인스펙터 단축키로 가지 않게 (F2 는 닫기라 그대로)
-  for (const type of ["keydown", "keyup"] as const) panel.addEventListener(type, (e) => e.key !== "F2" && e.stopPropagation());
+  // 글 칸에 적는 동안 그 키가 게임 조작·재시작(R)·인스펙터 단축키로 가지 않게 (F2 는 닫기라 그대로).
+  // 뗀 키(keyup)는 막지 않는다: 누른 채 글 칸으로 옮겨 와 떼도 게임에서 눌린 채로 남지 않게
+  for (const box of [editName, editValue]) box.addEventListener("keydown", (e) => e.key !== "F2" && e.stopPropagation());
+  // 막대를 놓으면 게임으로 초점을 돌린다 (막대에 남은 초점이 방향키를 가져가지 않게)
+  seekBar.addEventListener("change", () => host.canvas.focus());
   // 게임 화면을 누르면 글 칸에서 빠져나와 다시 게임 키가 먹는다 (캔버스의 입력 처리가 기본 포커스 이동을 막는다)
   host.canvas.addEventListener("pointerdown", () => panel.contains(document.activeElement) && host.canvas.focus());
   const show = () => {

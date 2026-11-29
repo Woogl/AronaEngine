@@ -31,9 +31,15 @@ export function record(tl: Timeline, input: string[], after: State) {
   }
 }
 
+/** n 을 이 판의 틱(0 ~ 적힌 틱 수의 정수)으로 묶는다. 숫자가 아니면 오류 */
+export function clampTick(tl: Timeline, n: number): number {
+  if (!Number.isFinite(n)) throw new Error(`틱은 숫자여야 한다 (받은 값 ${String(n)})`);
+  return Math.max(0, Math.min(tl.inputs.length, Math.floor(n)));
+}
+
 /** 시작에서 n틱 뒤 상태 (가까운 사본에서 입력을 다시 돌린다). n 은 0 ~ 적힌 틱 수로 묶는다 */
 export function stateAt(tl: Timeline, def: GameDef, systems: SystemRegistry, n: number): State {
-  const to = Math.max(0, Math.min(tl.inputs.length, Math.floor(n)));
+  const to = clampTick(tl, n);
   const k = Math.floor(to / tl.every);
   let s = k > 0 ? tl.keys[k - 1] : tl.start;
   for (let i = k * tl.every; i < to; i++) s = step(def, systems, s, tl.inputs[i]);
@@ -41,7 +47,7 @@ export function stateAt(tl: Timeline, def: GameDef, systems: SystemRegistry, n: 
 }
 
 /** n틱 뒤의 기록을 버린다 (되감은 자리에서 다시 플레이할 때) */
-export function rewind(tl: Timeline, n: number) {
+export function truncate(tl: Timeline, n: number) {
   tl.inputs.length = Math.min(tl.inputs.length, n);
   tl.keys.length = Math.min(tl.keys.length, Math.floor(n / tl.every));
 }
@@ -70,8 +76,10 @@ export function withField(state: State, id: number, path: string, value: Scalar)
     if (row < 0) continue;
     const col = Object.hasOwn(CORE_PATHS, path) ? core(t)[CORE_PATHS[path]] : fieldCol(t, path);
     if (!col) throw new Error(`엔티티 #${id} 에 "${path}" 가 없다 (코어 값: ${Object.keys(CORE_PATHS).join("·")}, 컴포넌트: ${t.components.join("·") || "없음"})`);
-    // 비어 있는(null) 코어 값(sprite·facing)은 타입을 견줄 값이 없어 그대로 받는다
-    if (col[row] !== null && !sameType(col[row], value)) throw new Error(`엔티티 #${id} 의 "${path}" 는 ${typeof col[row]} 이다 (받은 값 ${JSON.stringify(value)})`);
+    // 비어 있는(null) 코어 값은 견줄 값이 없으니 열의 타입으로 본다 (sprite 는 글, facing 은 숫자)
+    const was = col[row] ?? (path === "sprite" ? "" : 0);
+    if (!sameType(was, value)) throw new Error(`엔티티 #${id} 의 "${path}" 는 ${typeof was} 이다 (받은 값 ${JSON.stringify(value)})`);
+    if ((path === "collider.w" || path === "collider.h") && (value as number) <= 0) throw new Error(`"${path}" 는 0 보다 커야 한다 (받은 값 ${JSON.stringify(value)})`);
     (col as { [i: number]: Scalar | null })[row] = value;
     return next;
   }
