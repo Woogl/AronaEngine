@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":2600,"height":540,"background":"#cdeefe"},
+  "backdrop": {"sky":["#cdeefe"],"layers":[{"sprite":"bg_desert","y":0,"parallax":1}]},
+  "vars": {"zone":0,"wave":0,"locked":false,"go":"","banner":"STAGE 4 · 모래 언덕","next":"stage5","bossHp":0},
+  "initial": [
+    {"prefab":"camrig","pos":{"x":480,"y":270}},
+    {"prefab":"hero","pos":{"x":180,"y":450},"facing":1},
+    {"prefab":"fence","pos":{"x":80,"y":356}},
+    {"prefab":"castle_wall","pos":{"x":292,"y":356}},
+    {"prefab":"tower_alt","pos":{"x":525,"y":356}},
+    {"prefab":"tree_dead","pos":{"x":779,"y":356}},
+    {"prefab":"bush_alt4","pos":{"x":964,"y":356}},
+    {"prefab":"bush_alt4","pos":{"x":1170,"y":356}},
+    {"prefab":"tree_dead","pos":{"x":1397,"y":356}},
+    {"prefab":"fence","pos":{"x":1645,"y":356}},
+    {"prefab":"castle_wall","pos":{"x":1824,"y":356}},
+    {"prefab":"tower_alt","pos":{"x":2024,"y":356}},
+    {"prefab":"tree_dead","pos":{"x":2245,"y":356}},
+    {"prefab":"bush_alt4","pos":{"x":2487,"y":356}},
+    {"prefab":"bush_alt4","pos":{"x":120,"y":566}},
+    {"prefab":"bush4","pos":{"x":539,"y":566}},
+    {"prefab":"bush_alt4","pos":{"x":889,"y":566}},
+    {"prefab":"bush4","pos":{"x":1260,"y":566}},
+    {"prefab":"bush_alt4","pos":{"x":1652,"y":566}},
+    {"prefab":"bush4","pos":{"x":2065,"y":566}},
+    {"prefab":"bush_alt4","pos":{"x":2409,"y":566}}
+  ],
+  "bgm": "road"
+}

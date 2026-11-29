@@ -13,13 +13,21 @@ export const masher: Policy = (s) => {
   return s.tick % 6 === 0 ? ["right", "attack"] : ["right"];
 };
 
-/** 싸움꾼: 가장 가까운 적과 같은 줄에 서서 그쪽을 보고 콤보를 넣는다. 둘 이상에게 둘러싸이면 회전 공격, 멀리 쏘는 적은 점프킥으로 다가가고, 적이 없으면 오른쪽으로 */
+/** 싸움꾼: 가장 가까운 적과 같은 줄에 서서 그쪽을 보고 콤보를 넣는다. 둘 이상에게 둘러싸이면 회전 공격, 멀리 쏘는 적은 점프킥으로 다가가고, 적이 없으면 아이템을 줍고 오른쪽으로 */
 export const brawler: Policy = (s) => {
   const hero = entitiesWith(s, C.hero)[0];
   if (!hero) return s.tick % 30 === 0 ? ["start"] : [];
   const foes = entitiesWith(s, C.foe).filter((e) => fieldOf(e.components, F.fsm.state) !== "dead" && fieldOf(e.components, F.fsm.state) !== "down");
   const hx = hero.pos.x, hy = hero.pos.y;
   const hstate = fieldOf(hero.components, F.fsm.state);
+  const item = entitiesWith(s, C.pickup).sort((a, b) => Math.abs(a.pos.x - hx) - Math.abs(b.pos.x - hx))[0];
+  if (!foes.length && item && item.pos.x > s.camera.x + 40 && item.pos.x < s.camera.x + 920) {
+    // 적이 없으면 아이템부터 줍는다
+    const go: string[] = [];
+    if (Math.abs(item.pos.x - hx) > 12) go.push(item.pos.x > hx ? "right" : "left");
+    if (Math.abs(item.pos.y - hy) > 8) go.push(item.pos.y > hy ? "down" : "up");
+    return go;
+  }
   if (!foes.length) return ["right"];
   foes.sort((a, b) => Math.abs(a.pos.x - hx) + Math.abs(a.pos.y - hy) * 2 - (Math.abs(b.pos.x - hx) + Math.abs(b.pos.y - hy) * 2));
   const f = foes[0];

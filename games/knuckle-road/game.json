@@ -37,30 +37,33 @@
     "banner": "",
     "next": "",
     "bossHp": 0,
-    "bossMax": 1
+    "bossMax": 1,
+    "power": 0
   },
   "save": {"vars":["best"]},
   "startScene": "title",
   "components": {
     "player": {},
     "hero": {"buffer":0},
-    "fighter": {"hp":100,"maxHp":100,"kind":"","armor":0,"inv":0,"stop":0,"kvx":0,"swing":0,"last":0},
+    "fighter": {"hp":100,"maxHp":100,"kind":"","armor":0,"inv":0,"stop":0,"kvx":0,"swing":0,"last":0,"t":0},
     "foe": {"cool":0},
     "boss": {"phase":0,"count":0},
-    "pellet": {"dmg":0},
+    "pellet": {"move":""},
     "pow": {},
     "camrig": {},
     "goblin": {},
     "imp": {},
-    "brute": {}
+    "brute": {},
+    "pickup": {"heal":0,"power":0},
+    "gunner": {},
+    "sniper": {}
   },
   "initial": [],
   "systems": [
+    {"use":"countdown","with":{"field":["hero.buffer","fighter.inv","foe.cool"]}},
     {
-      "use": "hero",
+      "use": "brawl",
       "with": {
-        "speed": 230,
-        "speedY": 150,
         "moves": {
           "hero_jab1": {
             "ticks": 15,
@@ -129,17 +132,18 @@
             "knock": 120,
             "stop": 5,
             "height": 65,
-            "step": 120
+            "step": 120,
+            "stepTicks": 10
           },
           "imp_shoot": {
             "ticks": 24,
             "hitAt": [2],
             "reach": [0,64],
-            "depth": 0,
+            "depth": 16,
             "damage": 10,
-            "knock": 0,
-            "stop": 0,
-            "height": 0,
+            "knock": 140,
+            "stop": 4,
+            "height": 52,
             "shot": "pellet",
             "speed": 420
           },
@@ -176,8 +180,35 @@
             "height": 94,
             "launch": true,
             "once": true
+          },
+          "gunner_shoot": {
+            "ticks": 26,
+            "hitAt": [3,13],
+            "reach": [0,50],
+            "depth": 14,
+            "damage": 6,
+            "knock": 90,
+            "stop": 3,
+            "height": 60,
+            "shot": "bullet",
+            "speed": 520
+          },
+          "sniper_shoot": {
+            "ticks": 36,
+            "hitAt": [3],
+            "reach": [0,70],
+            "depth": 12,
+            "damage": 18,
+            "knock": 300,
+            "stop": 8,
+            "height": 66,
+            "launch": true,
+            "shot": "slug",
+            "speed": 900
           }
         },
+        "speed": 230,
+        "speedY": 150,
         "combo": ["jab1","jab2","upper"],
         "buffer": 12,
         "kick": "kick",
@@ -185,161 +216,47 @@
         "specialCost": 8,
         "rollTicks": 24,
         "rollSpeed": 330,
-        "hurtTicks": 18,
-        "downTicks": 66,
-        "getupTicks": 21,
+        "dodge": ["roll","kick"],
         "invuln": 90,
-        "rollEvent": "roll",
-        "specialEvent": "special"
-      }
-    },
-    {
-      "use": "foes",
-      "with": {
+        "heroRecover": {"hurt":18,"down":66,"getup":21},
+        "foeRecover": {"hurt":20,"down":70,"getup":21},
+        "friction": [0.85,0.9],
+        "slideStop": 8,
         "brains": {
-          "goblin": {"speed":120,"gap":74,"lane":10,"cool":[40,90],"windup":24,"attack":"strike"},
-          "imp": {"speed":100,"gap":345,"lane":8,"cool":[70,120],"windup":36,"attack":"shoot"},
-          "brute": {"speed":70,"gap":97,"lane":14,"cool":[60,100],"windup":42,"attack":"strike"},
-          "boss": {"speed":90,"gap":161,"lane":24,"cool":[40,70],"windup":42,"attack":"slam"}
-        },
-        "moves": {
-          "hero_jab1": {
-            "ticks": 15,
-            "hitAt": [4],
-            "reach": [0,85],
-            "depth": 22,
-            "damage": 6,
-            "knock": 60,
-            "stop": 4,
-            "height": 68,
-            "step": 30
-          },
-          "hero_jab2": {
-            "ticks": 17,
-            "hitAt": [5],
-            "reach": [0,97],
-            "depth": 22,
-            "damage": 7,
-            "knock": 80,
-            "stop": 4,
-            "height": 71,
-            "step": 60
-          },
-          "hero_upper": {
-            "ticks": 27,
-            "hitAt": [10],
-            "reach": [0,90],
-            "depth": 24,
-            "damage": 12,
-            "knock": 300,
-            "stop": 9,
-            "height": 94,
-            "launch": true,
-            "step": 40
-          },
-          "hero_kick": {
-            "ticks": 36,
-            "hitAt": [12,15,18,21],
-            "reach": [0,97],
-            "depth": 26,
-            "damage": 14,
-            "knock": 320,
-            "stop": 7,
-            "height": 94,
-            "launch": true,
-            "once": true,
-            "step": 250
-          },
-          "hero_spin": {
-            "ticks": 36,
-            "hitAt": [8,16,24],
-            "reach": [-97,97],
-            "depth": 30,
-            "damage": 8,
-            "knock": 280,
-            "stop": 5,
-            "height": 71,
-            "launch": true
-          },
-          "goblin_strike": {
-            "ticks": 21,
-            "hitAt": [5],
-            "reach": [0,83],
-            "depth": 18,
-            "damage": 8,
-            "knock": 120,
-            "stop": 5,
-            "height": 65,
-            "step": 120
-          },
-          "imp_shoot": {
-            "ticks": 24,
-            "hitAt": [2],
-            "reach": [0,64],
-            "depth": 0,
-            "damage": 10,
-            "knock": 0,
-            "stop": 0,
-            "height": 0,
-            "shot": "pellet",
-            "speed": 420
-          },
-          "brute_strike": {
-            "ticks": 27,
-            "hitAt": [5],
-            "reach": [0,115],
-            "depth": 26,
-            "damage": 18,
-            "knock": 300,
-            "stop": 10,
-            "height": 71,
-            "launch": true
-          },
-          "boss_slam": {
-            "ticks": 30,
-            "hitAt": [5],
-            "reach": [-184,195],
-            "depth": 60,
-            "damage": 20,
-            "knock": 340,
-            "stop": 10,
-            "height": 71,
-            "launch": true
-          },
-          "boss_charge": {
-            "ticks": 60,
-            "hitAt": [2,6,10,14,18,22,26,30,34,38,42,46,50,54,58],
-            "reach": [-46,103],
-            "depth": 28,
-            "damage": 16,
-            "knock": 380,
-            "stop": 8,
-            "height": 94,
-            "launch": true,
-            "once": true
-          }
+          "goblin": {"speed":120,"gap":74,"lane":10,"cool":[40,90],"windup":24,"speedY":84,"attack":"strike"},
+          "imp": {"speed":100,"gap":345,"lane":8,"cool":[70,120],"windup":36,"speedY":70,"attack":"shoot"},
+          "brute": {"speed":70,"gap":97,"lane":14,"cool":[60,100],"windup":42,"speedY":49,"attack":"strike"},
+          "boss": {"speed":90,"gap":161,"lane":24,"cool":[40,70],"windup":42,"speedY":63,"attack":"slam"},
+          "gunner": {"speed":110,"speedY":80,"gap":260,"lane":8,"cool":[50,90],"windup":24,"attack":"shoot"},
+          "sniper": {"speed":80,"speedY":60,"gap":420,"lane":6,"cool":[100,150],"windup":60,"attack":"shoot"}
         },
         "maxAttackers": 2,
-        "hurtTicks": 20,
-        "downTicks": 70,
-        "getupTicks": 21,
+        "settle": 6,
+        "edge": 50,
+        "apart": [52,17],
+        "push": 30,
         "deadTicks": 40,
-        "apart": 52,
-        "koEvent": "ko",
-        "edge": 50
-      }
-    },
-    {
-      "use": "bossBrain",
-      "with": {
         "chargeTicks": 60,
         "chargeSpeed": 520,
+        "chargeSteer": 120,
+        "chargeEvery": 3,
+        "slamRange": [220,40],
         "summonAt": [0.66,0.33],
         "summonTicks": 54,
-        "minions": ["goblin","goblin","imp"],
-        "cool": [40,70],
+        "pow": "pow",
+        "hitScore": 10,
+        "comboTicks": 90,
+        "rollEvent": "roll",
+        "specialEvent": "special",
+        "koEvent": "ko",
+        "knockoutEvent": "knockout",
         "summonEvent": "summon",
-        "chargeEvent": "charge"
+        "chargeEvent": "charge",
+        "hitEvent": "hit",
+        "smashEvent": "smash",
+        "shotEvent": "shot",
+        "heroHitEvent": "ouch",
+        "powerBoost": 0.35
       }
     },
     {"use":"move","with":{"tag":["fighter","pellet"]}},
@@ -348,157 +265,48 @@
       "with": {
         "zones": {
           "stage1": [
-            {"x":900,"waves":["goblin goblin","goblin goblin"]},
-            {"x":1800,"waves":["goblin imp","goblin goblin imp"]},
-            {"x":2720,"waves":["goblin goblin imp","imp goblin goblin"]}
+            {"x":800,"waves":[["goblin","goblin"],["goblin","goblin"]]},
+            {"x":1700,"waves":[["goblin","imp"],["goblin","goblin","imp"]]}
           ],
           "stage2": [
-            {"x":1000,"waves":["goblin goblin imp","brute"]},
-            {"x":2000,"waves":["imp imp goblin","goblin brute goblin"]},
-            {"x":3120,"waves":["brute goblin","brute imp imp"]}
+            {"x":900,"waves":[["goblin","goblin","imp"],["brute"]]},
+            {"x":1900,"waves":[["gunner","goblin"],["goblin","gunner","goblin"]],"drop":"item_glove"}
           ],
-          "stage3": [{"x":900,"waves":["goblin brute imp","goblin goblin imp imp"]},{"x":1920,"waves":["boss"]}]
+          "stage3": [
+            {"x":900,"waves":[["imp","gunner","goblin"],["brute","goblin"]]},
+            {"x":1900,"waves":[["sniper","goblin","goblin"],["gunner","sniper","goblin"]],"drop":"item_kit"}
+          ],
+          "stage4": [
+            {"x":900,"waves":[["brute","imp","imp"],["sniper","goblin","gunner"]]},
+            {"x":1900,"waves":[["brute","brute"],["gunner","gunner","sniper"]],"drop":"item_glove"}
+          ],
+          "stage5": [
+            {"x":900,"waves":[["goblin","goblin","gunner","imp"],["brute","sniper"]]},
+            {"x":1900,"waves":[["brute","gunner","gunner"],["sniper","sniper","goblin","goblin"]],"drop":"item_kit"}
+          ],
+          "stage6": [
+            {"x":900,"waves":[["goblin","brute","imp"],["goblin","gunner","sniper","imp"]],"drop":"item_kit"},
+            {"x":1920,"waves":[["boss"]]}
+          ]
         },
         "band": [372,528],
         "margin": 60,
         "nextAt": 1,
+        "spawnOut": 60,
+        "spawnGap": 40,
+        "spawnInset": 20,
+        "spawnCool": [30,25],
+        "summon": ["goblin","goblin","imp"],
+        "summonOn": "summon",
         "goText": "GO ▶",
+        "blinkTicks": 20,
         "bannerTicks": 150,
+        "exit": 140,
         "winTicks": 150,
         "winScene": "victory",
         "lockEvent": "lock",
         "clearEvent": "clear",
         "waveEvent": "wave"
-      }
-    },
-    {
-      "use": "combat",
-      "with": {
-        "moves": {
-          "hero_jab1": {
-            "ticks": 15,
-            "hitAt": [4],
-            "reach": [0,85],
-            "depth": 22,
-            "damage": 6,
-            "knock": 60,
-            "stop": 4,
-            "height": 68,
-            "step": 30
-          },
-          "hero_jab2": {
-            "ticks": 17,
-            "hitAt": [5],
-            "reach": [0,97],
-            "depth": 22,
-            "damage": 7,
-            "knock": 80,
-            "stop": 4,
-            "height": 71,
-            "step": 60
-          },
-          "hero_upper": {
-            "ticks": 27,
-            "hitAt": [10],
-            "reach": [0,90],
-            "depth": 24,
-            "damage": 12,
-            "knock": 300,
-            "stop": 9,
-            "height": 94,
-            "launch": true,
-            "step": 40
-          },
-          "hero_kick": {
-            "ticks": 36,
-            "hitAt": [12,15,18,21],
-            "reach": [0,97],
-            "depth": 26,
-            "damage": 14,
-            "knock": 320,
-            "stop": 7,
-            "height": 94,
-            "launch": true,
-            "once": true,
-            "step": 250
-          },
-          "hero_spin": {
-            "ticks": 36,
-            "hitAt": [8,16,24],
-            "reach": [-97,97],
-            "depth": 30,
-            "damage": 8,
-            "knock": 280,
-            "stop": 5,
-            "height": 71,
-            "launch": true
-          },
-          "goblin_strike": {
-            "ticks": 21,
-            "hitAt": [5],
-            "reach": [0,83],
-            "depth": 18,
-            "damage": 8,
-            "knock": 120,
-            "stop": 5,
-            "height": 65,
-            "step": 120
-          },
-          "imp_shoot": {
-            "ticks": 24,
-            "hitAt": [2],
-            "reach": [0,64],
-            "depth": 0,
-            "damage": 10,
-            "knock": 0,
-            "stop": 0,
-            "height": 0,
-            "shot": "pellet",
-            "speed": 420
-          },
-          "brute_strike": {
-            "ticks": 27,
-            "hitAt": [5],
-            "reach": [0,115],
-            "depth": 26,
-            "damage": 18,
-            "knock": 300,
-            "stop": 10,
-            "height": 71,
-            "launch": true
-          },
-          "boss_slam": {
-            "ticks": 30,
-            "hitAt": [5],
-            "reach": [-184,195],
-            "depth": 60,
-            "damage": 20,
-            "knock": 340,
-            "stop": 10,
-            "height": 71,
-            "launch": true
-          },
-          "boss_charge": {
-            "ticks": 60,
-            "hitAt": [2,6,10,14,18,22,26,30,34,38,42,46,50,54,58],
-            "reach": [-46,103],
-            "depth": 28,
-            "damage": 16,
-            "knock": 380,
-            "stop": 8,
-            "height": 94,
-            "launch": true,
-            "once": true
-          }
-        },
-        "pow": "pow",
-        "hitScore": 10,
-        "comboTicks": 90,
-        "pelletDepth": 16,
-        "hitEvent": "hit",
-        "smashEvent": "smash",
-        "shotEvent": "shot",
-        "heroHitEvent": "ouch"
       }
     },
     {"use":"followParent"},
@@ -593,20 +401,77 @@
         }
       }
     },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "gunner",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "gunner_idle",
+          "walk": "gunner_walk",
+          "windup": "gunner_windup",
+          "shoot": "gunner_shoot",
+          "hurt": "gunner_hurt",
+          "down": "gunner_down",
+          "getup": "gunner_getup",
+          "dead": "gunner_down"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "sniper",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "sniper_idle",
+          "walk": "sniper_walk",
+          "windup": "sniper_windup",
+          "shoot": "sniper_shoot",
+          "hurt": "sniper_hurt",
+          "down": "sniper_down",
+          "getup": "sniper_getup",
+          "dead": "sniper_down"
+        }
+      }
+    },
     {"use":"outside","with":{"tag":"pellet","bounds":"view","margin":40,"destroy":true}},
     {"use":"tween","with":{"tag":"pow","field":"look.scale","from":0.5,"to":1.25,"seconds":0.12,"ease":"outBack"}},
     {"use":"tween","with":{"tag":"pow","field":"look.alpha","from":1,"to":0,"seconds":0.2,"ease":"inQuad"}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "pickup",
+        "field": "look.scale",
+        "from": 1,
+        "to": 1.12,
+        "seconds": 0.4,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"countdown","with":{"field":"blink.ticks"}},
     {
       "use": "rules",
       "with": {
-        "koScore": {"goblin":100,"imp":120,"brute":300,"boss":2000},
-        "downTicks": 66,
+        "koScore": {"goblin":100,"imp":120,"brute":300,"boss":2000,"gunner":150,"sniper":200},
         "loseScene": "gameover",
         "ko": "ko",
+        "knockout": "knockout",
         "reviveEvent": "revive",
-        "blast": 220
+        "blast": 220,
+        "blastKnock": 300,
+        "drops": {
+          "goblin": {"prefab":"item_bandage","chance":0.1},
+          "imp": {"prefab":"item_bandage","chance":0.15},
+          "brute": {"prefab":"item_bandage","chance":1},
+          "gunner": {"prefab":"item_bandage","chance":0.15},
+          "sniper": {"prefab":"item_bandage","chance":0.25}
+        },
+        "pickupReach": [40,22],
+        "maxPower": 2,
+        "pickupEvent": "pickup"
       }
     }
   ],
@@ -634,7 +499,16 @@
     "poof": {"count":18,"speed":[40,160],"lifespan":0.5,"size":6,"colors":["#ffffff","#d9d4cc"]},
     "flash": {"count":20,"speed":[80,260],"lifespan":0.5,"size":5,"colors":["#ffe066","#ffffff","#ff7a3d"]}
   },
-  "fx": {"hit":"spark","smash":"smash","roll":"dust","ko":"poof","revive":"flash","special":"flash","summon":"poof"},
+  "fx": {
+    "hit": "spark",
+    "smash": "smash",
+    "roll": "dust",
+    "ko": "poof",
+    "revive": "flash",
+    "special": "flash",
+    "summon": "poof",
+    "pickup": "flash"
+  },
   "shake": {"hit":2,"smash":5,"ouch":4,"revive":6,"summon":5,"lock":1},
   "sounds": {
     "punch": {"wave":"square","freq":220,"freqEnd":70,"duration":0.07,"volume":0.16},
@@ -659,7 +533,8 @@
     "revive": "bell",
     "summon": "roar",
     "charge": "roar",
-    "scene": "start"
+    "scene": "start",
+    "pickup": "bell"
   },
   "music": {
     "road": {
@@ -716,6 +591,7 @@
     {"icon":"hero_face","text":"","x":16,"y":48,"size":34},
     {"bar":{"value":"hp","max":"maxHp","w":230,"h":16,"back":"#4a2328"},"x":70,"y":14,"color":"#ffd23f"},
     {"icon":"hero_face","repeat":"lives","x":70,"y":58,"size":18},
+    {"icon":"item_glove","repeat":"power","x":160,"y":58,"size":20},
     {"text":"SCORE {score}","x":944,"y":32,"align":"right","size":24},
     {"text":"{comboText}","x":944,"y":66,"align":"right","size":28,"color":"#ffd23f"},
     {"text":"{goBlink}","x":930,"y":250,"align":"right","size":46},

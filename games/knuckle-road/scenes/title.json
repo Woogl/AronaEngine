@@ -2,12 +2,14 @@
   "$schema": "../../../schema/parts/scenes.schema.json",
   "backdrop": {"sky":["#cdeefe"],"layers":[{"sprite":"bg_forest","y":0,"parallax":1}]},
   "bgm": "title",
-  "vars": {"score":0,"lives":3},
+  "vars": {"score":0,"lives":3,"power":0},
   "initial": [
     {"prefab":"show_boss","pos":{"x":720,"y":420},"facing":-1},
     {"prefab":"show_brute","pos":{"x":560,"y":470},"facing":-1},
     {"prefab":"show_goblin","pos":{"x":820,"y":500},"facing":-1},
     {"prefab":"show_imp","pos":{"x":650,"y":525},"facing":-1},
+    {"prefab":"show_gunner","pos":{"x":900,"y":440},"facing":-1},
+    {"prefab":"show_sniper","pos":{"x":470,"y":420},"facing":-1},
     {"prefab":"show_hero","pos":{"x":260,"y":490},"facing":1},
     {"prefab":"bush_alt1","pos":{"x":90,"y":572}},
     {"prefab":"bush2","pos":{"x":420,"y":574}}

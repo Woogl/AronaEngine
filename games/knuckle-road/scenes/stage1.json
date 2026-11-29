@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "world": {"width":3200,"height":540,"background":"#cdeefe"},
+  "world": {"width":2400,"height":540,"background":"#cdeefe"},
   "backdrop": {"sky":["#cdeefe"],"layers":[{"sprite":"bg_forest","y":0,"parallax":1}]},
   "vars": {"zone":0,"wave":0,"locked":false,"go":"","banner":"STAGE 1 · 숲길","next":"stage2","bossHp":0},
   "initial": [
@@ -17,19 +17,12 @@
     {"prefab":"tree_pine","pos":{"x":1836,"y":356}},
     {"prefab":"tree_long","pos":{"x":2015,"y":356}},
     {"prefab":"tree_pine","pos":{"x":2215,"y":356}},
-    {"prefab":"tree_long","pos":{"x":2436,"y":356}},
-    {"prefab":"tree_pine","pos":{"x":2678,"y":356}},
-    {"prefab":"tree_long","pos":{"x":2851,"y":356}},
-    {"prefab":"tree_pine","pos":{"x":3045,"y":356}},
     {"prefab":"bush3","pos":{"x":120,"y":566}},
     {"prefab":"bush3","pos":{"x":518,"y":566}},
     {"prefab":"bush3","pos":{"x":937,"y":566}},
     {"prefab":"bush3","pos":{"x":1287,"y":566}},
     {"prefab":"bush3","pos":{"x":1658,"y":566}},
-    {"prefab":"bush3","pos":{"x":2050,"y":566}},
-    {"prefab":"bush3","pos":{"x":2463,"y":566}},
-    {"prefab":"bush3","pos":{"x":2807,"y":566}},
-    {"prefab":"bush3","pos":{"x":3172,"y":566}}
+    {"prefab":"bush3","pos":{"x":2050,"y":566}}
   ],
   "bgm": "road"
 }

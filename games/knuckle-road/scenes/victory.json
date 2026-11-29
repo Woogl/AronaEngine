@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "result": "won",
-  "backdrop": {"sky":["#cdeefe"],"layers":[{"sprite":"bg_village","y":0,"parallax":1}]},
+  "backdrop": {"sky":["#cdeefe"],"layers":[{"sprite":"bg_empty","y":0,"parallax":1}]},
   "bgm": "title",
   "initial": [{"prefab":"show_hero_win","pos":{"x":480,"y":470},"facing":1}],
   "systems": [{"use":"sceneChange","with":{"action":"start","scene":"title","afterTicks":60}},{"use":"followParent"}],
