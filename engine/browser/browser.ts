@@ -89,7 +89,7 @@ const RECORDS_URL = typeof ARONA_RECORDS === "string" ? ARONA_RECORDS : "";
 /** 게임 하나의 플레이 기록 글자 수 상한 (넘으면 오래된 판부터 버린다). localStorage 는 사이트 전체가 약 500만 자를 게임 저장과 함께 쓴다 */
 const MAX_PLAY_LOG_CHARS = 300_000;
 
-/** 플레이 기록: 끝난 판(다시 시작·페이지를 떠남)을 localStorage 에 PlayLog 로 쌓는다. 게임 목록 페이지의 "리플레이 내보내기" 가 그대로 내려받는다 */
+/** 플레이 기록: 끝난 판(다시 시작·페이지를 떠남)을 localStorage 에 PlayLog 로 쌓는다. __engine.exportReplay() 가 여기에 지금 판을 더해 돌려준다 */
 function createPlays(game: string) {
   const key = PLAY_LOG_PREFIX + game;
   let kept: PlayLog = { game, rounds: [] }; // 저장소를 못 쓰는 환경에서 이 페이지가 기억하는 끝난 판들

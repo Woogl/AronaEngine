@@ -127,8 +127,8 @@ export interface SystemRef {
 /** UI 스타일: 키트 프리팹(ui_button 등)과 widgets 의 모양. 안 적은 값은 엔진 기본값 */
 export interface UiStyle {
   text?: { size?: number; color?: string }; // 버튼·대화창 글자
-  button?: { w?: number; h?: number; color?: string; outline?: string; gap?: number }; // outline: 포커스 테두리 색, gap: 메뉴에서 버튼 사이
-  panel?: { color?: string }; // 패널·대화창 바탕
+  button?: { w?: number; h?: number; color?: string; sprite?: string; outline?: string; gap?: number }; // sprite: 바탕 그림 (slice 그림, color 대신), outline: 포커스 테두리 색, gap: 메뉴에서 버튼 사이
+  panel?: { color?: string; sprite?: string }; // 패널·대화창 바탕 (sprite: slice 그림, color 대신)
   dialogue?: { w?: number; h?: number; tag?: string; tagText?: string; choiceW?: number }; // tag: 말하는 이 이름표 색, tagText: 그 글자 색 (기본 text.color), choiceW: 선택지 버튼 너비
 }
 
@@ -224,6 +224,8 @@ export interface SceneDef {
   result?: "won" | "lost";
   backdrop?: BackdropDef;
   light?: LightDef;
+  /** 3D 지형 (높이맵, camera.orbit 씬) */
+  terrain?: TerrainDef;
   transition?: TransitionDef; // 이 씬에 들어올 때의 화면 전환 (없으면 게임의 transition)
   /** 이 씬의 터치 조작 (없으면 게임의 touch. 버튼 위젯이 있는 씬은 없음: 탭으로 고른다) */
   touch?: TouchDef;
@@ -238,7 +240,15 @@ export interface TransitionDef {
 }
 
 /** 애니메이션: 그림을 차례로 바꾸는 프레임 애니메이션, 또는 뼈대 그림(rig)의 뼈를 움직이는 뼈대 애니메이션 */
-export type AnimDef = FrameAnimDef | RigAnimDef;
+export type AnimDef = FrameAnimDef | RigAnimDef | ModelAnimDef;
+
+/** 모델 애니메이션: 모델 그림(sprites 의 model)을 그 glTF 에 든 클립 clip 으로 움직인다 (뼈대 애니메이션·모프 타깃) */
+export interface ModelAnimDef {
+  model: string; // sprites 의 모델 그림 이름
+  clip: string; // glTF 애니메이션 이름
+  loop?: boolean; // 기본 true. false 면 끝에서 멈춤
+  speed?: number; // 빠르기 배율 (기본 1)
+}
 
 export interface FrameAnimDef {
   frames: string[]; // sprites 이름들
@@ -333,9 +343,13 @@ export interface GameDef {
   camera?: { follow: string; lookahead?: number; zoom?: string; orbit?: OrbitDef };
   /** 3D 그림을 비추는 빛과 안개 (camera.orbit 이 있는 씬). 없으면 기본 빛 */
   light?: LightDef;
+  /** 3D 지형 (높이맵, camera.orbit 씬) */
+  terrain?: TerrainDef;
   sprites?: Record<string, SpriteDef>;
   /** 가져온 PNG (생성물: `npm run assemble` 이 `images/<이름>.png` 에서 채운다. game.json 에 직접 쓰지 않는다) */
   images?: Record<string, ImageDef>;
+  /** 가져온 3D 모델 (생성물: `npm run assemble` 이 `models/<이름>.glb` 에서 채운다. game.json 에 직접 쓰지 않는다) */
+  models?: Record<string, ModelDef>;
   tilemap?: TilemapDef;
   sounds?: Record<string, SoundDef>;
   /** 이벤트 타입 → 사운드 이름. 브라우저에서만 재생 (시뮬레이션에 영향 없음) */
@@ -389,8 +403,26 @@ export interface LocaleDef {
   strings: Record<string, string[]>;
 }
 
-/** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 가져온 PNG 의 한 조각(image+frame), 뼈대(size+bones), 또는 3D 입체(solids) */
-export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef | RigSpriteDef | SolidSpriteDef;
+/** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 가져온 PNG 의 한 조각(image+frame), 뼈대(size+bones), 3D 입체(solids), 또는 3D 모델(model) */
+export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef | RigSpriteDef | SolidSpriteDef | ModelSpriteDef;
+
+/** 3D 모델 그림: 가져온 glTF `models/<model>.glb` (또는 .gltf). 원점은 엔티티의 발, 모델의 앞(+Z)이 엔진의 앞(+x)이 된다. camera.orbit 씬의 엔티티 sprite 로만 쓴다.
+ *  움직임은 animations 의 { model, clip } (모델 애니메이션) */
+export interface ModelSpriteDef {
+  model: string;
+  /** 모델 단위 1 이 월드 px 몇인가 (기본 1) */
+  scale?: number;
+}
+
+/** 가져온 3D 모델 (생성물: `npm run assemble` 이 `models/` 에서 채운다. game.json 에 직접 쓰지 않는다) */
+export interface ModelDef {
+  /** .glb 파일 (data URI) */
+  src: string;
+  /** 들어 있는 애니메이션 클립 이름 → 길이(초) */
+  clips: Record<string, number>;
+  /** 쉬는 자세의 크기 [x, y, z] (엔진 좌표, 모델 단위) */
+  size: number[];
+}
 
 /** 3D 그림: 도형(상자·공·원기둥·원뿔)을 쌓아 만든 입체. 좌표는 x 오른쪽·y 앞(2D 화면의 아래쪽)·z 위이고, 원점은 엔티티의 발(pos 의 바닥)이다. 앞은 +x (look.angle 0).
  *  camera.orbit 이 있는 씬에서 엔티티 sprite 로만 쓴다 */
@@ -413,6 +445,20 @@ export interface OrbitDef {
   pitch?: number | string; // 내려다보는 각도 (도, 0 = 수평, 90 = 바로 위에서, 기본 35)
   yaw?: number | string; // 카메라가 보는 방향 (도, look.angle 과 같은 각도: 0 = +x, -90 = 2D 화면처럼 위쪽(-y)을 본다, 기본 -90)
   fov?: number; // 세로 시야각 (도, 기본 40)
+}
+
+/** 3D 지형 (높이맵). 충돌(move3d·standOnTerrain)과 그림이 같은 면을 쓴다 */
+export interface TerrainDef {
+  /** 칸 한 변의 길이 (월드 px) */
+  cell: number;
+  /** 칸 모서리의 높이 (z). 줄은 y 순서, 줄 안은 x 순서. 가로·세로가 칸 수 + 1. null 이 낀 칸은 땅이 없다 (구멍·낭떠러지) */
+  heights: (number | null)[][];
+  /** 땅 색 */
+  color: string;
+  /** 높이에 따른 색 띠: 면의 평균 높이가 above 이상이면 그 색 (above 오름차순) */
+  bands?: { above: number; color: string }[];
+  /** 땅 가장자리(구멍·월드 끝)의 옆면: z = to 까지 color 로 내려 그린다 (떠 있는 섬) */
+  side?: { color: string; to: number };
 }
 
 /** 3D 빛: 한 방향에서 오는 빛 + 고르게 밝히는 빛, 멀수록 색에 묻히는 안개 */
@@ -452,12 +498,16 @@ export interface ImageSpriteDef {
   frame: number[]; // [x, y, w, h] (game.gen.json 을 읽은 타입이 number[] 라 튜플로 좁히지 않는다. 검증기가 4개를 확인)
   /** true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·고해상도 일러스트). 없으면 픽셀을 선명하게 (도트) */
   smooth?: boolean;
+  /** 9분할 [왼, 위, 오른, 아래] px: 그 테두리는 그대로 두고 가운데만 늘린다. 이 그림을 쓴 엔티티는 collider 상자를 채운다 (패널·버튼). 엔티티 sprite 로만 쓰고 look.angle 로 돌리지 않는다 */
+  slice?: number[];
 }
 
 /** 픽셀아트를 문자열로 정의. 각 문자는 palette 의 색, "." 은 투명. AI가 텍스트로 직접 그릴 수 있다 */
 export interface PixelSpriteDef {
   pixels: string[];
   palette: Record<string, string>;
+  /** 9분할 [왼, 위, 오른, 아래] px (ImageSpriteDef.slice 와 같다) */
+  slice?: number[];
 }
 
 /** 벡터 그림: size 상자(px) 좌표의 선·원·채운 다각형. 그릴 크기로 늘어나고(선 굵기도 함께) 어떤 배율에서도 매끈하다 (네온·와이어프레임·플랫·종이 공예) */

@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"coin":{},"look":{},"tween":{}},
-  "collider": {"w":16,"h":16},
+  "components": {"coin":{}},
+  "collider": {"w":32,"h":32},
   "sprite": "coin_spin"
 }

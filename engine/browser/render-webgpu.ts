@@ -5,7 +5,7 @@
 // WebGPU 를 쓸 수 없으면 null (renderer.ts → 미지원 안내).
 import { createPost, MAX_RIPPLES } from "./render-post.ts";
 import { buildAtlas, parseColor, type AtlasSprite, type DecodedImages } from "./render-atlas.ts";
-import { createMeshRenderer, DEPTH_FORMAT, type MeshCmd } from "./render-mesh.ts";
+import { createMeshRenderer, DEPTH_FORMAT, type DecodedModels, type MeshCmd } from "./render-mesh.ts";
 import { SHADER } from "./render-shader.ts";
 import { drawText, measurer } from "./text-layer.ts";
 import { BLEND_MODES, type DrawCmd, type Frame } from "../sim/draw.ts";
@@ -42,6 +42,7 @@ export async function createWebGpuRenderer(
   present: "canvas" | "readback" = "canvas",
   post?: PostDef,
   use3d = false,
+  models: DecodedModels = {},
 ) {
   const gpu = navigator.gpu;
   if (!gpu) return null;
@@ -78,7 +79,7 @@ export async function createWebGpuRenderer(
       }),
     ),
   );
-  const meshes = use3d ? await createMeshRenderer(device, format, samples) : null;
+  const meshes = use3d ? await createMeshRenderer(device, format, samples, models) : null;
   const postFx = post ? await createPost(device, format, canvas.width, canvas.height, post) : null;
   const err = await device.popErrorScope();
   if (err) throw new Error(`WebGPU 파이프라인 오류: ${err.message}`);
@@ -322,7 +323,8 @@ export async function createWebGpuRenderer(
           putTri(n++, c);
         } else if (c.k === "sprite") {
           if (group.length && overlapsText(c.x, c.y, c.w, c.h, c.angle)) flushText();
-          const [ax, ay, w, h] = atlas.rects.get(c.sprite)!;
+          const [rx, ry, rw, rh] = atlas.rects.get(c.sprite)!;
+          const [ax, ay, w, h] = c.part ? [rx + c.part[0], ry + c.part[1], c.part[2], c.part[3]] : [rx, ry, rw, rh];
           const u0 = ax / atlas.W, u1 = (ax + w) / atlas.W, v0 = ay / atlas.H, v1 = (ay + h) / atlas.H;
           mark(bind, c.blend);
           put(n++, c.x, c.y, c.w, c.h, c.flip ? u1 : u0, v0, c.flip ? u0 : u1, v1, none, none, 1, "image" in c.sprite && c.sprite.smooth ? 1 : 0, c.alpha, c.angle);
