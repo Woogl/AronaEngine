@@ -188,6 +188,18 @@ test("씬을 올렸다 내려도 지운 기억이 이어진다 (올린 씬은 �
   assert.equal(entities(createState(whole, 1)).length, 1);
 });
 
+test("변이 딱 range 에 닿은 칸은 어느 쪽이든 올린다", () => {
+  const def = strip();
+  const play = def.scenes?.play;
+  assert.ok(play?.initial);
+  // 주인공 1300, range 800: 왼쪽 칸 0 (0..500) 의 오른쪽 변과 오른쪽 칸 4 (2100 부터 = 칸 2000..2500 은 안쪽) 를 본다
+  play.initial[0] = { prefab: "hero", pos: { x: 1300, y: 100 } };
+  const s = createState(def, 1);
+  assert.equal(xs(s, "coin")[0], 50); // 칸 0 의 오른쪽 변 500 이 딱 800 떨어져 있다
+  const right: GameDef = { ...def, scenes: { ...def.scenes, play: { ...play, initial: [{ prefab: "hero", pos: { x: 1200, y: 100 } }, ...play.initial.slice(1)] } } };
+  assert.equal(xs(createState(right, 1), "coin").at(-1), 2450); // 칸 4 의 왼쪽 변 2000 이 딱 800 떨어져 있다
+});
+
 test("camera.focus 로 먼 곳을 봐도 주인공 둘레는 남고, 보는 곳 둘레도 올라온다", () => {
   const def = strip();
   const play = def.scenes?.play;
@@ -231,6 +243,8 @@ test("저장: 스트리밍을 쓰기 전의 저장이나 처음 배치가 달라
   assert.equal(readSave(def, JSON.parse(JSON.stringify(saveData(old, createState(old, 1))))), undefined);
   const data = JSON.parse(JSON.stringify(saveData(def, createState(def, 1))));
   assert.ok(readSave(def, data));
+  // 거꾸로: 스트리밍을 쓰던 때의 저장은 올라와 있던 것만 담겨 있어, 스트리밍을 뺀 정의로는 읽지 않는다
+  assert.equal(readSave(old, data), undefined);
   const shifted: GameDef = { ...def, scenes: { ...def.scenes, play: { ...play, initial: [play.initial[0], { prefab: "crate", pos: { x: 300, y: 150 } }, ...play.initial.slice(1)] } } };
   assert.equal(readSave(shifted, data), undefined);
 });

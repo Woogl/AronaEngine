@@ -101,10 +101,12 @@ function fitTouching(raw: unknown): State["touching"] | undefined {
   return out;
 }
 
-/** 저장된 스트리밍 기억과 엔티티를 지금 정의(씬이 적용된 것)에 맞춘다. 스트리밍 씬이 아니면 기억 없음 ({}).
- *  스트리밍 씬인데 저장에 기억이 없거나 (스트리밍을 쓰기 전의 저장), 엔티티의 항목 번호가 지금 배치의 그 프리팹이 아니면 (배치가 바뀜) 맞출 수 없다 (undefined): 그대로 이으면 같은 것이 둘 생긴다 */
+/** 저장된 스트리밍 기억을 지금 정의(씬이 적용된 것)에 맞춘다. 스트리밍 씬이 아니면 기억 없음 ({}).
+ *  맞출 수 없으면 undefined (그대로 이으면 같은 것이 둘 생기거나 빠진다): 저장한 때와 지금 중 한쪽만 스트리밍을 쓰거나, 엔티티의 항목 번호가 지금 배치에서 다른 프리팹을 가리킬 때.
+ *  같은 프리팹끼리 번호가 밀린 것까지는 알 수 없다 (배치를 바꾸면 게임이 save.version 을 올린다) */
 function fitStream(def: GameDef, raw: unknown, ecs: EcsStore): { stream?: State["stream"] } | undefined {
-  if (!def.stream) return {};
+  const tagged = ecs.tables.some((t) => Object.hasOwn(t.cols, "streamed.entry"));
+  if (!def.stream) return raw === undefined && !tagged ? {} : undefined; // 스트리밍을 쓰던 때의 저장: 올라와 있던 것만 담겨 있어 이을 수 없다
   if (!isRec(raw) || !Array.isArray(raw.gone)) return undefined;
   const entries = streamPlan(def).entries;
   for (const t of ecs.tables) {
