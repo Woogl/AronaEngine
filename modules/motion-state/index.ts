@@ -4,7 +4,7 @@ import { bool, num, opt, stageOf, system, tags } from "../../engine/sim/params.t
 import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
 
 /** 이 모듈 전용 컴포넌트: 움직임 상태 (조립이 이 시스템을 쓰는 게임에 넣는다. 게임의 fsm 과 따로라 보스 단계 같은 게임 상태와 부딪히지 않는다) */
-const MOTION: ComponentDecl = { fields: { state: "" }, doc: "motionState 가 정한 움직임 상태 idle·run·jump·fall (자동으로 붙음)" };
+const MOTION: ComponentDecl = { fields: { state: "" }, doc: "motionState 가 정한 움직임 상태 idle·run·jump·fall (자동으로 붙음, animate state: motion.state 로 그림에)" };
 
 const motionState = system(
   { tag: tags(), minSpeed: opt(num(), 1), air: opt(bool(), true) },

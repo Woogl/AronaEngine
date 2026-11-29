@@ -30,9 +30,9 @@ const dash = system(
       const skip = p.skipIf ? numCol(t, p.skipIf) : undefined;
       if (p.onlyIf && !only) continue; // 그 필드가 없는 엔티티는 대시를 못 한다
       const [left, cool, used, dir] = [numCol(t, "dash.ticks"), numCol(t, "dash.cool"), numCol(t, "dash.air"), numCol(t, "dash.dir")];
+      const pawn = numCol(t, "pawn.player");
       for (let r = 0; r < t.ids.length; r++) {
         const id = t.ids[r];
-        const pawn = numCol(t, "pawn.player");
         const go = (pawn ? ctx.player(pawn[r]) : ctx).pressed.has(p.action);
         if (!left || !cool || !used || !dir) {
           ctx.addComponent(id, "dash", { ticks: 0, cool: 0, air: 0, dir: 0 }); // 다음 틱부터 쓴다
