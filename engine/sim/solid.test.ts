@@ -171,6 +171,7 @@ test("검증: 모델 그림은 models 에 있는 모델만, 모델 애니메이�
   bad({ animations: { fox_run: { model: "crate", clip: "Run" } } }, "animations.fox_run.model");
   bad({ animations: { fox_run: { model: "fox", clip: "Run", speed: 0 } } }, "animations.fox_run.speed");
   bad({ camera: undefined }, "camera.orbit 이 있는 씬에서만");
+  bad({ sprites: { ...base.sprites, crate: { ...crate, scale: 2 } as SolidSpriteDef } }, "sprites.crate.scale: model 과 함께만");
   bad({ hud: [{ repeat: "turn", icon: "fox", x: 0, y: 0 }] }, "hud: 없는 스프라이트 icon");
 });
 

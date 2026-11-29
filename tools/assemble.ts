@@ -158,6 +158,7 @@ function resolveModels(dir: string, def: Record<string, unknown>, errors: string
   if (def.models !== undefined) errors.push(`${dir}/game.json: models 는 직접 쓰지 않는다 (${MODELS_DIR}/<이름>.glb 를 두면 조립이 채운다)`);
   const models: Record<string, { src: string; clips: Record<string, number>; size: number[] }> = {};
   const sub = join(dir, MODELS_DIR);
+  const sides = new Set<string>(), read = new Set<string>(); // .gltf 옆 파일(.bin·그림)과 그 가운데 .gltf 가 읽은 것
   if (existsSync(sub))
     for (const file of readdirSync(sub).sort()) {
       const path = `${dir}/${MODELS_DIR}/${file}`;
@@ -167,7 +168,10 @@ function resolveModels(dir: string, def: Record<string, unknown>, errors: string
         errors.push(`${path}: ${MODELS_DIR}/ 에는 <이름>.glb, 또는 <이름>.gltf 와 그것이 가리키는 .bin·.png·.jpg 만 둔다 (이름은 소문자·숫자·_)`);
         continue;
       }
-      if (ext !== ".glb" && ext !== ".gltf") continue;
+      if (ext !== ".glb" && ext !== ".gltf") {
+        sides.add(file);
+        continue;
+      }
       if (Object.hasOwn(models, name)) {
         errors.push(`${path}: 같은 이름의 모델이 .glb 와 .gltf 둘 다 있다`);
         continue;
@@ -175,6 +179,7 @@ function resolveModels(dir: string, def: Record<string, unknown>, errors: string
       try {
         const bytes = ext === ".glb" ? new Uint8Array(readFileSync(join(sub, file))) : gltfToGlb(record(readJson(join(sub, file))), (uri) => {
           if (uri.includes("/") || uri.includes("\\") || !existsSync(join(sub, uri))) throw new Error(`"${uri}" 가 ${MODELS_DIR}/ 에 없다 (.gltf 가 가리키는 파일은 같은 폴더에 둔다)`);
+          read.add(uri);
           return new Uint8Array(readFileSync(join(sub, uri)));
         });
         const model = parseGlb(bytes);
@@ -189,6 +194,7 @@ function resolveModels(dir: string, def: Record<string, unknown>, errors: string
         models[name] = { src: "", clips: {}, size: [0, 0, 0] }; // 아래에서 "없는 모델" 로 한 번 더 알리지 않게 자리만 둔다
       }
     }
+  for (const file of sides) if (!read.has(file)) errors.push(`${dir}/${MODELS_DIR}/${file}: 어느 .gltf 도 가리키지 않는 파일 (쓰지 않으면 지운다)`);
   const used = new Set<string>();
   for (const [name, raw] of Object.entries(record(def.sprites))) {
     const sp = record(raw);

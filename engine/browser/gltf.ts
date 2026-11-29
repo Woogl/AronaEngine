@@ -81,6 +81,8 @@ const COMPONENTS: Record<number, [number, (v: DataView, o: number) => number, nu
 };
 const TRIANGLES = 4;
 
+/** 읽을 수 있는 필수 확장 (정수로 줄인 꼭짓점은 accessor 읽기가 그대로 푼다) */
+const EXTENSIONS = ["KHR_mesh_quantization"];
 type Json = Record<string, unknown>;
 const list = (v: unknown): Json[] => (Array.isArray(v) ? (v as Json[]) : []);
 const nums = (v: unknown, n: number, fallback: number[]): number[] => (Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number") ? (v as number[]) : fallback);
@@ -99,6 +101,9 @@ export function parseGlb(bytes: Uint8Array): GltfModel {
     at += 8 + len;
   }
   if (!json) throw new Error("glb 에 JSON 이 없다");
+  // 꼭 필요하다고 적힌 확장 가운데 모르는 것(압축 등)이 있으면 빈 모델을 그리는 대신 알린다
+  const unknown = (Array.isArray(json.extensionsRequired) ? (json.extensionsRequired as unknown[]) : []).filter((e) => !EXTENSIONS.includes(String(e)));
+  if (unknown.length) throw new Error(`지원하지 않는 확장 ${unknown.join(", ")} (압축·텍스처 변환 없이 내보낸다)`);
   const data = bin ?? new Uint8Array(0);
   const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const views = list(json.bufferViews), accessors = list(json.accessors);
@@ -124,9 +129,11 @@ export function parseGlb(bytes: Uint8Array): GltfModel {
     return { data: out, size };
   };
 
-  const materials: GltfMaterial[] = list(json.materials).map((m) => {
+  const materials: GltfMaterial[] = list(json.materials).map((m, i) => {
     const pbr = (m.pbrMetallicRoughness ?? {}) as Json;
-    const tex = (pbr.baseColorTexture as Json | undefined)?.index;
+    const base = pbr.baseColorTexture as Json | undefined;
+    if (base && Number(base.texCoord ?? 0) !== 0) throw new Error(`materials[${i}]: 바탕 텍스처는 첫 UV(TEXCOORD_0)만 지원한다`);
+    const tex = base?.index;
     const image = typeof tex === "number" ? list(json.textures)[tex]?.source : undefined;
     return { color: nums(pbr.baseColorFactor, 4, [1, 1, 1, 1]), ...(typeof image === "number" ? { image } : {}) };
   });
@@ -183,15 +190,30 @@ export function parseGlb(bytes: Uint8Array): GltfModel {
   raw.forEach((_, i) => visit(i));
   const renumber = new Array<number>(raw.length).fill(-1);
   order.forEach((old, now) => (renumber[old] = now));
+  const nodeAt = (old: unknown, what: string): number => {
+    const now = typeof old === "number" ? renumber[old] : undefined;
+    if (now === undefined || now < 0) throw new Error(`${what}: 없는 노드 ${String(old)}`);
+    return now;
+  };
+  // 씬이 있으면 그 씬에 든 노드의 메시만 그린다 (씬 밖에 남은 노드·다른 씬은 그리지 않는다)
+  const scene = list(json.scenes)[Number(json.scene ?? 0)];
+  const shown = new Set<number>();
+  const show = (i: number) => {
+    if (shown.has(i) || !raw[i]) return;
+    shown.add(i);
+    for (const c of Array.isArray(raw[i].children) ? (raw[i].children as number[]) : []) show(c);
+  };
+  if (scene) for (const i of Array.isArray(scene.nodes) ? (scene.nodes as number[]) : []) show(i);
+  else raw.forEach((_, i) => shown.add(i));
   const nodes: GltfNode[] = order.map((old) => {
     const n = raw[old];
     const m = nums(n.matrix, 16, []);
     const trs = m.length ? decompose(m) : { t: nums(n.translation, 3, [0, 0, 0]), r: nums(n.rotation, 4, [0, 0, 0, 1]), s: nums(n.scale, 3, [1, 1, 1]) };
-    return { name: String(n.name ?? `node${old}`), parent: parentOf[old] < 0 ? -1 : renumber[parentOf[old]], ...trs, ...(typeof n.mesh === "number" ? { mesh: n.mesh } : {}), ...(typeof n.skin === "number" ? { skin: n.skin } : {}) };
+    return { name: String(n.name ?? `node${old}`), parent: parentOf[old] < 0 ? -1 : renumber[parentOf[old]], ...trs, ...(typeof n.mesh === "number" && shown.has(old) ? { mesh: n.mesh } : {}), ...(typeof n.skin === "number" ? { skin: n.skin } : {}) };
   });
 
   const skins: GltfSkin[] = list(json.skins).map((s, i) => {
-    const joints = (Array.isArray(s.joints) ? (s.joints as number[]) : []).map((j) => renumber[j]);
+    const joints = (Array.isArray(s.joints) ? (s.joints as number[]) : []).map((j) => nodeAt(j, `skins[${i}].joints`));
     const inverseBind = s.inverseBindMatrices === undefined ? identities(joints.length) : Float32Array.from(read(s.inverseBindMatrices, `skins[${i}].inverseBindMatrices`).data);
     if (inverseBind.length !== joints.length * 16) throw new Error(`skins[${i}]: inverseBindMatrices 수가 joints 와 다르다`);
     return { joints, inverseBind };
@@ -216,7 +238,7 @@ export function parseGlb(bytes: Uint8Array): GltfModel {
       }
       if (!times.length) continue;
       seconds = Math.max(seconds, times[times.length - 1]);
-      tracks.push({ node: renumber[target.node], path, times, values: Float32Array.from(values), size: values.length / times.length, step: sm.interpolation === "STEP" });
+      tracks.push({ node: nodeAt(target.node, what), path, times, values: Float32Array.from(values), size: values.length / times.length, step: sm.interpolation === "STEP" });
     }
     clips[String(an.name ?? `clip${ai}`)] = { seconds, tracks };
   });

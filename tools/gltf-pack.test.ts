@@ -143,6 +143,32 @@ test("glb 읽기: glb 가 아닌 바이트·지원하지 않는 형식은 까닭
   assert.throws(() => parseGlb(makeGlb(sparse, bin)), /sparse/);
 });
 
+test("glb 읽기: 모르는 필수 확장·둘째 UV 텍스처·없는 노드를 가리키는 애니메이션은 던지고, 씬 밖 노드의 메시는 그리지 않는다", () => {
+  const { json, bin } = morphed();
+  assert.throws(() => parseGlb(makeGlb({ ...json, extensionsRequired: ["KHR_draco_mesh_compression"] }, bin)), /지원하지 않는 확장 KHR_draco_mesh_compression/);
+  assert.equal(parseGlb(makeGlb({ ...json, extensionsRequired: ["KHR_mesh_quantization"] }, bin)).meshes.length, 1);
+  assert.throws(() => parseGlb(makeGlb({ ...json, materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0, texCoord: 1 } } }] }, bin)), /TEXCOORD_0/);
+  const lost = { ...json, animations: [{ ...json.animations[0], channels: [{ sampler: 0, target: { node: 7, path: "weights" } }] }] };
+  assert.throws(() => parseGlb(makeGlb(lost, bin)), /없는 노드 7/);
+  const spare = { ...json, nodes: [{ name: "tri", mesh: 0 }, { name: "spare", mesh: 0 }, { name: "group", children: [0] }], scene: 0, scenes: [{ nodes: [2] }] };
+  assert.equal(poseModel(parseGlb(makeGlb(spare, bin)), 1).length, 1);
+  assert.equal(poseModel(parseGlb(makeGlb({ ...spare, scenes: undefined }, bin)), 1).length, 2, "씬이 없으면 모든 노드");
+});
+
+test("자세: 거울처럼 뒤집는 노드의 삼각형은 감는 순서를 한 번 더 바꿔 면이 바깥을 향하게 둔다", () => {
+  const { json, bin } = morphed();
+  const face = (scale: number[]) => {
+    const [part] = poseModel(parseGlb(makeGlb({ ...json, nodes: [{ name: "tri", mesh: 0, scale }] }, bin)), 1);
+    const [a, b, c] = [0, 1, 2].map((k) => spot(part.vertices, part.indices[k]));
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    return Math.sign(e1[0] * e2[1] - e1[1] * e2[0]); // 면이 향하는 쪽의 z
+  };
+  // 이 세모는 glTF 에서 반시계로 보면 -Y 를 향한다 = 엔진 -z. x 를 뒤집어도 면은 같은 쪽을 향해야 한다
+  assert.equal(face([1, 1, 1]), -1);
+  assert.equal(face([-1, 1, 1]), -1);
+  assert.equal(face([-1, -1, 1]), 1, "y 까지 뒤집으면 면도 +z 로");
+});
+
 test(".gltf 묶기: 옆 파일(.bin·그림)과 data URI 를 BIN 하나로 모으고 그림은 bufferView 로 바꾼다", () => {
   const { json, bin } = skinned();
   const image = Uint8Array.from([137, 80, 78, 71, 1, 2, 3]);
@@ -197,6 +223,7 @@ test("models/: 읽지 못하는 모델·없는 모델·쓰지 않는 모델·다
     "models/spare.glb": makeGlb(a.json, a.bin),
     "models/lost.gltf": JSON.stringify({ ...b.json, buffers: [{ uri: "nowhere.bin", byteLength: b.bin.length }] }),
     "models/notes.txt": "",
+    "models/orphan.bin": "",
   });
   try {
     const errs = assembleGame(root).errors.join("\n");
@@ -205,6 +232,7 @@ test("models/: 읽지 못하는 모델·없는 모델·쓰지 않는 모델·다
     assert.match(errs, /models\/lost\.gltf: 모델을 읽지 못했다 \("nowhere\.bin" 가 models\/ 에 없다/);
     assert.match(errs, /models\/notes\.txt: models\/ 에는 <이름>\.glb/);
     assert.match(errs, /sprites\.a\.model "gone": .*models\/gone\.glb 가 없다/);
+    assert.match(errs, /models\/orphan\.bin: 어느 \.gltf 도 가리키지 않는 파일/);
     assert.match(errs, /models\/spare: 어느 스프라이트도 쓰지 않는 모델/);
     assert.equal((errs.match(/broken/g) ?? []).length, 1, "읽지 못한 모델은 한 번만 알린다");
   } finally {

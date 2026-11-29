@@ -151,8 +151,12 @@ export function poseModel(m: GltfModel, scale: number, clip?: GltfClip, seconds 
         out[o + 10] = p.uvs ? p.uvs[v * 2 + 1] : 0;
       }
       // 좌표를 바꾸면 손 방향이 뒤집히므로 삼각형의 감는 순서를 바꾼다 (엔진: (b − a) × (c − a) 가 바깥)
+      // 거울처럼 뒤집는 노드(배율의 부호가 음수)는 이미 한 번 뒤집혔으니 그대로 둔다 (뼈에 묶인 조각은 노드 행렬을 쓰지 않는다)
+      const g = ni * 16;
+      const det = global[g] * (global[g + 5] * global[g + 10] - global[g + 6] * global[g + 9]) - global[g + 4] * (global[g + 1] * global[g + 10] - global[g + 2] * global[g + 9]) + global[g + 8] * (global[g + 1] * global[g + 6] - global[g + 2] * global[g + 5]);
+      const swap = bones && p.joints && p.weights ? true : det >= 0;
       const indices = new Uint32Array(p.indices.length);
-      for (let i = 0; i + 2 < indices.length; i += 3) (indices[i] = p.indices[i]), (indices[i + 1] = p.indices[i + 2]), (indices[i + 2] = p.indices[i + 1]);
+      for (let i = 0; i + 2 < indices.length; i += 3) (indices[i] = p.indices[i]), (indices[i + 1] = p.indices[i + (swap ? 2 : 1)]), (indices[i + 2] = p.indices[i + (swap ? 1 : 2)]);
       parts.push({ vertices: out, indices, material: p.material });
     }
   });

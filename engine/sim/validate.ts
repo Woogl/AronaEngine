@@ -104,6 +104,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       continue;
     }
     need(!("frame" in sp), `sprites.${name}.frame: image 와 함께만 쓴다`);
+    need(!("scale" in sp) || "model" in sp, `sprites.${name}.scale: model 과 함께만 쓴다 (다른 그림은 원래 크기로 그린다)`);
     if ("bones" in sp) continue; // 뼈대 그림은 rigErrors
     if ("solids" in sp || "model" in sp) continue; // 3D 그림은 solidErrors
     need(!("smooth" in sp), `sprites.${name}.smooth: image 와 함께만 쓴다 (픽셀아트는 늘 선명하게, 벡터는 늘 매끈하게 그린다)`);
