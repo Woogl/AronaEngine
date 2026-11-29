@@ -3,11 +3,10 @@
 // SITE_URL(예: https://woogl.github.io/AronaEngine/) 을 주면 og:image·og:url 을 절대 주소로 쓴다 (링크 미리보기는 절대 주소가 필요).
 import { build } from "esbuild";
 import { mkdirSync, readdirSync, writeFileSync, existsSync } from "node:fs";
-import { dirname } from "node:path";
 import type { GameDef } from "../engine/sim/types.ts";
 import { embeddedFontFace } from "./font.ts";
 import { buildId } from "./build-id.ts";
-import { docsSite } from "./docs-site.ts";
+import { writeDocsSite } from "./docs-site.ts";
 import { escapeHtml, galleryPage, llmsTxt } from "./gallery.ts";
 
 mkdirSync("dist", { recursive: true });
@@ -41,10 +40,5 @@ if (!process.argv[2]) {
   writeFileSync("dist/llms.txt", llmsTxt(built));
   console.log("dist/llms.txt");
   // 문서 사이트 (docs/): 저장소의 마크다운 문서와 생성 레퍼런스
-  const docs = docsSite();
-  for (const [path, html] of Object.entries(docs)) {
-    mkdirSync(dirname(`dist/${path}`), { recursive: true });
-    writeFileSync(`dist/${path}`, html);
-  }
-  console.log(`dist/docs/ (${Object.keys(docs).length}쪽)`);
+  console.log(`dist/docs/ (${writeDocsSite("dist")}쪽)`);
 }

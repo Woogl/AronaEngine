@@ -87,6 +87,8 @@ export function apiErrors(c: ApiCheck): string[] {
   if (stale.length) errs.push(`${LOCK_FILE} 이 지금 코드와 다르다 (의도한 변경이면 npm run api -- --update 뒤 버전·변경 로그를 고친다):\n${stale.map((s) => `      ${s}`).join("\n")}`);
   const heading = new RegExp(`^## ${c.version.replaceAll(".", "\\.")}(\\s|$)`, "m");
   if (!heading.test(c.changelog)) errs.push(`${CHANGELOG_FILE}: 지금 버전 항목 "## ${c.version}" 이 없다`);
+  const lockV = parseVersion(c.lock.version);
+  if (!lockV || compare(lockV, now) > 0) errs.push(`${LOCK_FILE} version "${c.lock.version}": 지금 버전(${c.version}) 이하의 major.minor.patch 여야 한다`);
   if (!c.base) return errs;
   const was = parseVersion(c.base.version);
   if (!was) return errs; // 기준이 버전 꼴을 갖추기 전
@@ -124,17 +126,22 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const i = process.argv.indexOf("--base");
   const ref = i > 0 ? process.argv[i + 1] : undefined;
+  if (i > 0 && !ref) {
+    console.error("사용법: node tools/api-surface.ts --base <git ref>");
+    process.exit(2);
+  }
   const baseLock = ref ? shown(ref, LOCK_FILE) : undefined, basePkg = ref ? shown(ref, "package.json") : undefined;
+  const base = baseLock !== undefined && basePkg !== undefined ? { lock: JSON.parse(baseLock) as ApiLock, version: (JSON.parse(basePkg) as { version: string }).version } : undefined;
   const errs = apiErrors({
     current,
     lock: JSON.parse(readFileSync(LOCK_FILE, "utf8")) as ApiLock,
     version,
     changelog: readFileSync(CHANGELOG_FILE, "utf8"),
-    base: baseLock !== undefined && basePkg !== undefined ? { lock: JSON.parse(baseLock) as ApiLock, version: (JSON.parse(basePkg) as { version: string }).version } : undefined,
+    base,
   });
   if (errs.length) {
     console.error(`공개 API 검사 오류 ${errs.length}개:\n` + errs.map((e) => `  - ${e}`).join("\n"));
     process.exit(1);
   }
-  console.log(`공개 API 표면 ${current.length}개, 버전 ${version}${ref ? ` (기준 ${ref} 와 비교함)` : ""}`);
+  console.log(`공개 API 표면 ${current.length}개, 버전 ${version}${ref ? (base ? ` (기준 ${ref} 버전 ${base.version} 과 비교함)` : ` (기준 ${ref} 에 ${LOCK_FILE} 이 없어 비교하지 않음)`) : ""}`);
 }

@@ -59,6 +59,11 @@ test("1.0 전(기준이 0.x)에는 이름이 바뀌어도 버전을 요구하지
   assert.deepEqual(apiErrors(check({ base: base(["ctx old"], "0.1.0") })), [], "0.x → 1.0.0 으로 올리는 PR");
 });
 
+test("잠금 파일의 버전은 지금 버전보다 높을 수 없다 (기준과 비교하지 않을 때도 본다)", () => {
+  assert.match(apiErrors(check({ lock: { version: "1.2.0", surface: ["ctx a", "ctx b"] } })).join("\n"), /api\.lock\.json version "1\.2\.0": 지금 버전\(1\.0\.0\) 이하/);
+  assert.match(apiErrors(check({ lock: { version: "x", surface: ["ctx a", "ctx b"] } })).join("\n"), /api\.lock\.json version "x"/);
+});
+
 test("버전 꼴", () => {
   assert.deepEqual(parseVersion("1.20.3"), [1, 20, 3]);
   assert.equal(parseVersion("v1.2.3"), undefined);

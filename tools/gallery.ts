@@ -10,8 +10,8 @@ import { engineFeatures, gameFiles } from "./features.ts";
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-/** 저장소 주소 (llms.txt 의 문서 링크) */
-const REPO = "https://github.com/Woogl/AronaEngine";
+/** 저장소 주소 (llms.txt 와 문서 사이트의 저장소 파일 링크) */
+export const REPO = "https://github.com/Woogl/AronaEngine";
 
 /** 배포 사이트의 llms.txt: 이 엔진으로 일하려는 AI 가 먼저 읽을 문서(AGENTS.md·docs/rules/ 주제 문서)와 게임 목록 */
 export function llmsTxt(games: GameDef[]): string {

@@ -10,6 +10,22 @@ test("줄 안: 코드·굵게·링크, HTML 은 글자로 나온다", () => {
   assert.equal(inlineHtml("**목록: https://a.io/x/** 과 [글](https://b.io) (https://c.io)"), '<b>목록: <a href="https://a.io/x/">https://a.io/x/</a></b> 과 <a href="https://b.io">글</a> (<a href="https://c.io">https://c.io</a>)');
 });
 
+test("줄 안: 주소의 & 는 한 번만 이스케이프되고, 맨 주소 끝의 문장 부호는 주소가 아니고, javascript: 주소는 링크가 되지 않는다", () => {
+  assert.equal(inlineHtml("[q](https://a.io/?a=1&b=2)"), '<a href="https://a.io/?a=1&amp;b=2">q</a>');
+  assert.equal(inlineHtml("[q](x.md)", () => "a&b"), '<a href="a&amp;b">q</a>');
+  assert.equal(inlineHtml("주소는 https://a.io/x. 끝"), '주소는 <a href="https://a.io/x">https://a.io/x</a>. 끝');
+  assert.equal(inlineHtml("[https://a.io](https://b.io) [`코드` 글](c.md)"), '<a href="https://b.io">https://a.io</a> <a href="c.md"><code>코드</code> 글</a>');
+  assert.equal(inlineHtml("[x](javascript:alert(1))"), "[x](javascript:alert(1))");
+});
+
+test("블록: 구분 줄 없는 | 줄은 문단이다 (멈추지 않는다), 문단 바로 아래 가로줄·표는 따로", () => {
+  assert.equal(markdownHtml("| a | b |\n글"), "<p>| a | b |<br>글</p>");
+  assert.equal(markdownHtml("글\n| a | b |"), "<p>글<br>| a | b |</p>");
+  assert.equal(markdownHtml("글\n---"), "<p>글</p>\n<hr>");
+  assert.equal(markdownHtml("글\n| a |\n|---|\n| 1 |"), "<p>글</p>\n<table><thead><tr><th>a</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table>");
+  assert.equal(markdownHtml("| a | b |\n|---|---|\n| `x|y` | p\\|q |"), "<table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td><code>x|y</code></td><td>p|q</td></tr></tbody></table>");
+});
+
 test("블록: 제목(앵커)·문단·코드 블록·가로줄·인용", () => {
   assert.equal(markdownHtml("# 제목 `a`\n\n글 한 줄\n둘째 줄\n\n---"), '<h1 id="제목-a">제목 <code>a</code></h1>\n<p>글 한 줄<br>둘째 줄</p>\n<hr>');
   assert.equal(markdownHtml("```\n<b> **그대로**\n# 제목 아님\n```"), "<pre><code>&lt;b&gt; **그대로**\n# 제목 아님</code></pre>");

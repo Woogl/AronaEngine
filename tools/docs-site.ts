@@ -1,10 +1,8 @@
 // 문서 사이트 (배포 사이트의 docs/, build.ts 가 쓴다): 저장소의 마크다운 문서와 생성 문서(schema/)를 의존성 없이 HTML 로 바꾼다.
 // 원본은 늘 마크다운이다 (사이트용 글을 따로 쓰지 않는다). 문서끼리의 링크는 사이트 안 링크로, 그 밖의 저장소 파일 링크는 GitHub 로 간다.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { posix } from "node:path";
-import { escapeHtml } from "./gallery.ts";
-
-const REPO = "https://github.com/Woogl/AronaEngine";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, posix } from "node:path";
+import { escapeHtml, REPO } from "./gallery.ts";
 
 export interface DocPage {
   /** 저장소 기준 원본 경로 (예: docs/rules/game.md) */
@@ -35,26 +33,46 @@ export function docPages(exists: (path: string) => boolean = existsSync, rules: 
 /** 제목 글 → 앵커 id (GitHub 와 같은 꼴: 소문자, 글자·숫자·한글·-·_ 만, 공백은 -) */
 export const slug = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").trim().replace(/\s+/g, "-");
 
-/** 줄 안 마크다운: `코드` · **굵게** · [글](주소). link 는 주소를 바꾼다 */
+/** 링크로 써도 되는 주소: http(s)·mailto·앵커·상대 경로 (javascript: 같은 다른 스킴은 글로 둔다) */
+const safeHref = (href: string) => /^(https?:|mailto:|#)/i.test(href) || !/^[a-z][a-z0-9+.-]*:/i.test(href);
+
+/** 줄 안 마크다운: `코드` · **굵게** · [글](주소) · 맨 주소. link 는 주소를 바꾼다 (글자 그대로 받고 그대로 돌려준다, HTML 이스케이프는 여기서) */
 export function inlineHtml(text: string, link: (href: string) => string = (h) => h): string {
-  const codes: string[] = [];
-  // 코드 조각을 먼저 빼 둔다 (안의 * [ 가 서식으로 읽히지 않게)
-  let s = text.replace(/`([^`]+)`/g, (_, c: string) => `\u0000${codes.push(`<code>${escapeHtml(c)}</code>`) - 1}\u0000`);
-  s = escapeHtml(s)
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t: string, h: string) => `<a href="${link(h)}">${t}</a>`)
-    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
-    .replace(/(?<![">])https?:\/\/[^\s<)]+/g, (u) => `<a href="${u}">${u}</a>`); // 맨 주소
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => codes[Number(i)]);
+  const held: string[] = [];
+  const hold = (html: string) => `\u0000${held.push(html) - 1}\u0000`;
+  const plain = (t: string) => escapeHtml(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  // 코드 조각·링크·맨 주소를 차례로 빼 둔다 (안의 * [ & 가 다시 서식으로 읽히거나 두 번 이스케이프되지 않게)
+  let s = text.replace(/`([^`]+)`/g, (_, c: string) => hold(`<code>${escapeHtml(c)}</code>`));
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (all: string, t: string, h: string) => (safeHref(h) ? hold(`<a href="${escapeHtml(link(h))}">${plain(t)}</a>`) : all));
+  s = s.replace(/https?:\/\/[^\s<>)\u0000]+/g, (u) => {
+    const url = u.replace(/[.,;:!?*]+$/, ""); // 문장 부호·굵게 표시는 주소가 아니다
+    return hold(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`) + u.slice(url.length);
+  });
+  s = plain(s);
+  // 빼 둔 조각 안에 또 조각이 있을 수 있다 (링크 글 안의 코드)
+  while (/\u0000\d+\u0000/.test(s)) s = s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => held[Number(i)]);
+  return s;
 }
 
 const LIST_ITEM = /^(\s*)(?:[-*]|(\d+)\.)\s+(.*)$/;
-const tableCells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+/** 표 한 줄의 칸들. 코드 조각 안의 | 와 \\| 는 칸을 나누지 않는다 */
+const tableCells = (line: string) =>
+  line
+    .trim()
+    .replace(/`[^`]*`/g, (c) => c.replaceAll("|", "\u0001"))
+    .replaceAll("\\|", "\u0001")
+    .replace(/^\||\|$/g, "")
+    .split("|")
+    .map((c) => c.replaceAll("\u0001", "|").trim());
+const HR = /^(-{3,}|\*{3,})\s*$/;
 
 /** 마크다운 → HTML (이 저장소 문서가 쓰는 부분집합: 제목·문단·목록(중첩)·코드 블록·표·인용·가로줄) */
 export function markdownHtml(md: string, link: (href: string) => string = (h) => h): string {
   const lines = md.replaceAll("\r\n", "\n").split("\n");
   const out: string[] = [];
   const inline = (t: string) => inlineHtml(t, link);
+  /** j 번째 줄에서 표가 시작하나 (| 줄 + 바로 아래 구분 줄) */
+  const tableAt = (j: number) => lines[j].startsWith("|") && /^\|[\s:|-]+\|\s*$/.test(lines[j + 1] ?? "");
   let i = 0;
   /** 목록 한 단계: indent 보다 깊은 줄은 안쪽 목록·이어지는 글로 */
   const list = (indent: number): string => {
@@ -90,10 +108,10 @@ export function markdownHtml(md: string, link: (href: string) => string = (h) =>
       const level = line.indexOf(" "), text = line.slice(level + 1).trim();
       out.push(`<h${level} id="${escapeHtml(slug(text))}">${inline(text)}</h${level}>`);
       i++;
-    } else if (/^(-{3,}|\*{3,})\s*$/.test(line)) {
+    } else if (HR.test(line)) {
       out.push("<hr>");
       i++;
-    } else if (line.startsWith("|") && /^\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? "")) {
+    } else if (tableAt(i)) {
       const head = tableCells(line);
       const rows: string[][] = [];
       for (i += 2; i < lines.length && lines[i].startsWith("|"); i++) rows.push(tableCells(lines[i]));
@@ -105,8 +123,9 @@ export function markdownHtml(md: string, link: (href: string) => string = (h) =>
     } else if (LIST_ITEM.test(line)) {
       out.push(list(LIST_ITEM.exec(line)![1].length));
     } else {
-      const para: string[] = [];
-      for (; i < lines.length && lines[i].trim() !== "" && !/^(#{1,6} |```|>|\|)/.test(lines[i]) && !LIST_ITEM.test(lines[i]); i++) para.push(lines[i].trim());
+      // 첫 줄은 늘 문단이 가져간다 (위의 어느 블록도 아니었다: 구분 줄 없는 | 줄 등). 다음 블록이 시작하면 멈춘다
+      const para: string[] = [lines[i++].trim()];
+      for (; i < lines.length && lines[i].trim() !== "" && !/^(#{1,6} |```|>)/.test(lines[i]) && !HR.test(lines[i]) && !tableAt(i) && !LIST_ITEM.test(lines[i]); i++) para.push(lines[i].trim());
       out.push(`<p>${para.map(inline).join("<br>")}</p>`);
     }
   }
@@ -149,7 +168,17 @@ export function docsSite(pages: DocPage[] = docPages(), read: (path: string) => 
     site[page.out] = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} · AronaEngine 문서</title>
 <style>${STYLE}</style></head>
 <body><div class="wrap"><nav><a class="home" href="${rel("docs/index.html")}">AronaEngine 문서</a><a href="${rel("index.html")}">▶ 게임 목록</a>${nav}</nav>
-<main>${markdownHtml(texts.get(page.source)!, (h) => escapeHtml(siteLink(page, pages, h)))}</main></div></body></html>`;
+<main>${markdownHtml(texts.get(page.source)!, (h) => siteLink(page, pages, h))}</main></div></body></html>`;
   }
   return site;
+}
+
+/** 문서 사이트를 outDir 아래에 쓴다 (build 는 dist, dev 는 dist/dev). 쓴 쪽 수를 돌려준다 */
+export function writeDocsSite(outDir: string): number {
+  const site = docsSite();
+  for (const [path, html] of Object.entries(site)) {
+    mkdirSync(dirname(`${outDir}/${path}`), { recursive: true });
+    writeFileSync(`${outDir}/${path}`, html);
+  }
+  return Object.keys(site).length;
 }
