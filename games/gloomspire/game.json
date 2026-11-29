@@ -21,8 +21,10 @@
     "throw": {"keys":["v","i"],"pad":["Y"],"label":"단검"},
     "map": {"keys":["m","Tab"],"pad":["Back"],"label":"지도"},
     "skill": {"keys":["f","u"],"pad":["RT"],"label":"영혼 기술"},
-    "souls": {"keys":["q","o"],"pad":["LT"],"label":"영혼 메뉴"}
+    "souls": {"keys":["q","o"],"pad":["LT"],"label":"영혼 메뉴"},
+    "tap": {"keys":[],"mouse":["left"]}
   },
+  "pointer": true,
   "touch": {"move":"dpad","buttons":["jump","attack","dash","throw","skill","map","souls"]},
   "vars": {
     "hp": 5,

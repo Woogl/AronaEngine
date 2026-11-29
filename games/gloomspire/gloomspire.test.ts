@@ -765,3 +765,14 @@ test("대회랑 아래층에도 갈고리 장갑으로만 오르는 좁은 굴�
     assert.ok(!souls.includes(soul), `${scene}: 장갑 없이는 못 닿는다 (가장 높이 y ${best})`);
   }
 });
+
+test("휴대폰에서 타이틀·엔딩 메뉴 버튼을 손가락으로 누르면 넘어간다 (버튼 밖은 아무 일 없음)", () => {
+  const title = scenario(game);
+  title.wait(25).hold(["tap", "@20,20"], 1).wait(5);
+  assert.equal(title.state.scene, "title");
+  title.hold(["tap", "@240,172"], 1).wait(5);
+  assert.equal(title.state.scene, "gate");
+  const ending = scenario(from("ending"));
+  ending.wait(5).hold(["tap", "@240,168"], 1).wait(5);
+  assert.equal(ending.state.scene, "title");
+});
