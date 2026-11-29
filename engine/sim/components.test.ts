@@ -35,3 +35,8 @@ test("unusedComponents: 프리팹에 없거나 아무도 읽지 않는 컴포넌
 test("unusedComponents: 시스템 with·다른 정의 값·게임 코드(C·F)·시스템 전용·player 는 쓰이는 것", () => {
   assert.deepEqual(unusedComponents(def, systems, "for (const t of ctx.tables(C.ghost)) numCol(t, F.idle.n); C.late"), []);
 });
+
+test("unusedComponents: 문자열로 쓴 이름도 쓰이는 것, 이름이 앞부분만 같은 상수는 아니다", () => {
+  assert.deepEqual(unusedComponents(def, systems, 'ctx.addComponent(id, "ghost"); ctx.setField(id, "idle.n", 1); C.late'), []);
+  assert.equal(unusedComponents(def, systems, "C.later; C.ghostly; F.idler.n").length, 3);
+});

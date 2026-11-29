@@ -17,12 +17,17 @@ test("exportedValues: 내보낸 함수·상수의 선언과 바로 위 주석, �
     "export function over(a: string): string;",
     "export function over(a: number): number;",
     "const hidden = 1;",
+    "export function wide(",
+    "  a: number,",
+    "  opts: { seed: number },",
+    "): number {",
   ].join("\n");
   assert.deepEqual(exportedValues(src), [
     { sign: "add(a: number, b: number): number", doc: "더한다" },
     { sign: "twice(n: number)", doc: "두 줄 주석" },
     { sign: "LIMIT", doc: "" },
     { sign: "over(a: string): string", doc: "" },
+    { sign: "wide(a: number, opts: { seed: number }): number", doc: "" },
   ]);
 });
 
@@ -36,6 +41,7 @@ test("members: 블록 한 단계 안쪽 멤버만, 위 주석과 줄 끝 주석�
     "  rows(...c: (string | readonly string[])[]): { row: number }[];",
     "}",
     "const api = {",
+    "  def,",
     "  /** 멈춘다 */",
     "  pause: () => void (paused = true),",
     "  dump: (id?: number) => {",
@@ -49,6 +55,7 @@ test("members: 블록 한 단계 안쪽 멤버만, 위 주석과 줄 끝 주석�
     { sign: "rows(...c: (string | readonly string[])[]): { row: number }[]", doc: "" },
   ]);
   assert.deepEqual(members(src, /^const api = \{/), [
+    { sign: "def", doc: "" },
     { sign: "pause()", doc: "멈춘다" },
     { sign: "dump(id?: number)", doc: "" },
   ]);

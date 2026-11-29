@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { gameSchema, schemaSummary } from "../engine/sim/schema.ts";
 import { allSystems, modules } from "./modules.ts";
+import { apiMarkdown } from "./api-doc.ts";
 import { systemsMarkdown } from "../engine/sim/catalog.ts";
 
 export const BUDGET_TOKENS = 30_000;
@@ -16,6 +17,8 @@ export const AGENTS_MAX_TOKENS = 2_500;
 /** 주제 문서 하나의 상한. 넘으면 주제를 쪼갠다 */
 export const TOPIC_MAX_TOKENS = 4_000;
 export const TOPIC_DIR = "docs/rules";
+/** API 레퍼런스(schema/api.md) 상한. 이름으로 찾아 필요한 줄만 읽는 표라 예산 합계에는 넣지 않고 따로 막는다 */
+export const API_MAX_TOKENS = 8_000;
 
 export function estimateTokens(text: string): number {
   let ascii = 0;
@@ -67,6 +70,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const all = total + topics.reduce((s, t) => s + estimateTokens(readFileSync(`${TOPIC_DIR}/${t}`, "utf8")), 0);
   console.log(`${String(all).padStart(7)}  주제 문서까지 합계 / 예산 ${BUDGET_TOKENS}`);
   if (all > BUDGET_TOKENS) errs.push(`주제 문서까지 합친 규칙 문서가 예산을 ${all - BUDGET_TOKENS} 토큰 넘었다. 중복을 줄인다.`);
+  const api = estimateTokens(apiMarkdown());
+  console.log(`${String(api).padStart(7)}  schema/api.md (찾아보는 표, 예산 밖, 상한 ${API_MAX_TOKENS})`);
+  if (api > API_MAX_TOKENS) errs.push(`schema/api.md 가 ${api} 토큰이다 (상한 ${API_MAX_TOKENS}). 공개 API 를 줄이거나 주석을 짧게 쓴다.`);
   if (total > BUDGET_TOKENS) errs.push(`문서가 예산을 ${total - BUDGET_TOKENS} 토큰 넘었다. 중복을 줄이거나 덜 중요한 설명을 코드 주석으로 옮긴다.`);
   if (errs.length) {
     console.error(errs.join("\n"));

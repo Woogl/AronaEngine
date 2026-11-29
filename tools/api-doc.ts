@@ -27,12 +27,20 @@ function docAbove(lines: string[], i: number): string {
   return commentText(out);
 }
 
+/** 안 닫힌 여는 괄호 수 */
+const depth = (s: string) => s.split("(").length - s.split(")").length;
+
 /** 소스에서 값으로 내보낸 것(export function·const)의 선언과 주석. 같은 이름(오버로드)은 처음 것만 */
 export function exportedValues(src: string): Entry[] {
   const lines = src.split("\n");
   const seen = new Set<string>();
   const out: Entry[] = [];
-  lines.forEach((line, i) => {
+  lines.forEach((first, i) => {
+    if (!/^export (?:async )?(?:function|const) /.test(first)) return;
+    // 여러 줄에 걸친 선언은 괄호가 닫힐 때까지 한 줄로 잇는다
+    let line = first;
+    for (let j = i + 1; j < lines.length && depth(line) > 0; j++) line += (line.endsWith("(") ? "" : " ") + lines[j].trim();
+    line = line.replace(/,\s*\)/g, ")");
     const m = /^export (?:async )?(function|const) (\w+)(.*)$/.exec(line);
     if (!m || seen.has(m[2])) return;
     seen.add(m[2]);
@@ -52,7 +60,7 @@ export function members(src: string, start: RegExp): Entry[] {
   const out: Entry[] = [];
   for (let i = from + 1; i < lines.length && !lines[i].startsWith(outer + "}"); i++) {
     const line = lines[i].slice(indent.length);
-    if (!lines[i].startsWith(indent) || !/^\w+\??[:(]/.test(line)) continue; // 더 안쪽 줄·주석 줄은 멤버가 아니다
+    if (!lines[i].startsWith(indent) || !/^\w+(?:\??[:(]|,?$)/.test(line)) continue; // 더 안쪽 줄·주석 줄은 멤버가 아니다 (`이름,` 은 줄여 쓴 멤버)
     const [code, ...tail] = line.split(" // ");
     // 화살표 함수 멤버(`이름: (인자) => 본문`)는 인자까지, 그 밖에는 선언 줄 그대로
     const arrow = /^(\w+): (?:async )?(\(.*?\)(?:: [\w<>[\]| ]+)?) =>/.exec(code);
