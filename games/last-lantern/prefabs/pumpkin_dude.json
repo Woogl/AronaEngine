@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"foe":{"hp":50,"maxHp":50,"dmg":10,"speed":58,"xp":3,"knock":0.8}},
+  "collider": {"w":10,"h":8},
+  "sprite": "dungeon_pumpkin_dude_run",
+  "facing": -1,
+  "z": 4
+}

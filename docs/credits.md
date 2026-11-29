@@ -55,9 +55,11 @@
 - 음악: Sunny Land 음악 (synthwave-palms) — Luis Zuno (ansimuz), https://ansimuz.itch.io/sunny-land-pixel-game-art , CC0 (`audio/reef`)
 - 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
-## games/ember-crypt
-- 음악: JRPG Music Pack #3 Evil (Catacombs·Whispers From Beyond) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/crypt`·`hall`)
-- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
+## games/last-lantern
+- 그림: 16x16 DungeonTileset II — 0x72, https://0x72.itch.io/dungeontileset-ii , CC0 (`images/dungeon.png`: 바닥·벽·분수·소품·주인공 다섯·몬스터·무기·물약·상자·동전·하트 그대로, 애니메이션 태그를 Aseprite JSON 으로 적음)
+- 음악: Ninja Adventure Asset Pack (14 - Curse, 24 - Final Area) — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/title`·`crypt`)
+- 소리: Ninja Adventure Asset Pack 효과음·징글 — Pixel-boy · AAA, 같은 주소, CC0 (`audio/` 의 나머지)
+- 수정(음악·소리): Ogg Vorbis 로 다시 인코딩 (길이·반복 그대로)
 
 ## games/inkbound
 - 그림: Fantasy Art Pack 1·3·4, Character Doodles (NPC Pack) — Gordy Higgins, https://gordyh.itch.io/ , 퍼블릭 도메인 (손으로 그린 잉크 그림, 출처 표시 의무 없음)

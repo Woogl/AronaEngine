@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":960,"height":540,"background":"#0b0910"},
+  "camera": {"follow":"card"},
+  "initial": [],
+  "widgets": [{"panel":{"w":960,"h":540,"color":"#0b0910b0"},"x":480,"y":270}],
+  "hud": [
+    {"text":"레벨 업!","x":480,"y":96,"align":"center","size":40,"color":"#ffd98a"},
+    {"text":"Lv {lvl}  ·  하나를 고른다","x":480,"y":130,"align":"center","size":18,"color":"#e6d6b8"}
+  ],
+  "systems": [
+    {"use":"focus","with":{"confirm":"confirm","event":"pick","tap":"tap","moveEvent":"move"}},
+    {"use":"cardMenu","with":{"card":"card","icon":"card_icon","xs":[200,480,760],"y":330,"iconDy":66,"pick":"pick"}},
+    {"use":"iconPicture"}
+  ]
+}

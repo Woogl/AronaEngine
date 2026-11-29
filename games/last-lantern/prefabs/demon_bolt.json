@@ -1,0 +1,1 @@
+{"$schema":"../../../schema/parts/prefabs.schema.json","extends":"ember_bolt","components":{"bolt":{"dmg":16}}}
