@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"walker":{},"walker_c":{},"body3d":{"kind":"kinematic"},"height":{"tall":62},"look":{}},
   "collider": {"shape":"circle","w":24,"h":24},
-  "sprite": "walker_c_idle"
+  "sprite": "walker_c_idle",
+  "components": {"walker":{},"walker_c":{},"body3d":{"kind":"kinematic"},"height":{"tall":62},"look":{}}
 }

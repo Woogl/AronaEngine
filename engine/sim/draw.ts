@@ -1,6 +1,6 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그린다 (3D 는 mesh 명령).
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
-import { orbitView, projectPoint, viewSize, type View3d } from "./camera.ts";
+import { MAX_POINT_LIGHTS, orbitView, projectPoint, viewSize, type PointLight, type View3d } from "./camera.ts";
 import { cosSin, isoProject } from "./math.ts";
 import { is3d } from "./solid.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
@@ -34,8 +34,8 @@ export type DrawCmd =
   /** 3D 그림 묶음: 같은 입체·지형·모델(mesh)을 at 에 담긴 자리마다 놓아 view 의 눈으로 본다. at 은 하나에 MESH_STRIDE 칸씩:
    *  발 자리 x·y·z (월드 좌표), scale 배, alpha 투명도, 발 자리 둘레로 돌리는 쿼터니언 x·y·z·w (tilt, 없으면 look.angle 을 z 축 둘레 돌리기로 바꾼 값). color 는 곱하는 색 (#fff = 그대로), pose 는 모델의 자세 (클립과 시간).
    *  입체 수만 개가 명령 몇 개에 담긴다 (객체를 하나씩 만들지 않고, 버퍼째 다른 스레드로 넘길 수 있다).
-   *  입체끼리는 깊이로 가리고, 2D 명령과는 적힌 순서대로 겹친다 (앞에 적힌 2D 명령 위, 뒤에 적힌 2D 명령 아래) */
-  | { k: "mesh"; mesh: SolidSpriteDef | TerrainDef | ModelSpriteDef; view: View3d; color: string; at: Float32Array; pose?: ModelPose }
+   *  입체끼리는 깊이로 가리고, 2D 명령과는 적힌 순서대로 겹친다 (앞에 적힌 2D 명령 위, 뒤에 적힌 2D 명령 아래). unlit 이면 빛을 받지 않고 제 색 그대로 (네온·불빛, 안개는 받는다) */
+  | { k: "mesh"; mesh: SolidSpriteDef | TerrainDef | ModelSpriteDef; view: View3d; color: string; at: Float32Array; pose?: ModelPose; unlit?: true }
   /** 2D 어둠: 여기까지 그린 화면 전체에 빛 지도를 곱한다. 빛 지도는 color(어둠 색)에서 시작해 빛마다 (x, y) 에서 반지름 r 까지 흐려지는 color 를 더한 것 (1 을 넘지 않는다) */
   | { k: "shade"; x: number; y: number; w: number; h: number; color: string; lights: Light[] }
   | { k: "vgradient"; x: number; y: number; w: number; h: number; colors: string[] }
@@ -201,6 +201,10 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     // 3D 씬(camera.orbit): 입체는 view 의 눈으로 그리고, 화면 층(그림 없는 엔티티·UI·HUD)은 카메라 없이 화면 좌표 그대로 그린다
     const view = orbitView(def, l.camera, s.vars), iso: IsoDef | undefined = def.camera?.iso;
     if (view && opts.shake) view.shift = { x: -opts.shake.x, y: -opts.shake.y };
+    if (view) {
+      const points = glowPoints(l.ecs, view);
+      if (points.length) view.light.points = points;
+    }
     const cam = l.camera, zoom = cam.zoom; // 3D 씬에서는 x·y 0, zoom 1 이다 (바라보는 점은 camera.look)
     // 화면 px = (월드 − 카메라) × zoom. 흔들림은 화면 px 이다. 배율 1 이면 카메라를 정수로 맞춰 픽셀아트가 번지지 않는다
     const sx = view ? 0 : (opts.shake?.x ?? 0), sy = view ? 0 : (opts.shake?.y ?? 0);
@@ -401,11 +405,11 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
       if (tw === undefined || !dc.tiltX || !dc.tiltY || !dc.tiltZ) {
         // tilt 가 없으면 look.angle 만큼 z 축 둘레로 (발 자리는 그대로)
         const [cos, sin] = angle === 0 ? [1, 0] : cosSin(angle / 2);
-        meshes.add(sp, c.color[r], pose, c.x[r], c.y[r], z, scale, alpha, 0, 0, sin, cos);
+        meshes.add(sp, c.color[r], pose, dc.unlit, c.x[r], c.y[r], z, scale, alpha, 0, 0, sin, cos);
       } else {
         // tilt: 몸 가운데(발에서 tall/2 위) 둘레로 돈다. 그림의 원점은 발이라, 돌아간 뒤의 발 자리를 구해 넘긴다
         const qx = dc.tiltX[r], qy = dc.tiltY[r], qz = dc.tiltZ[r], half = ((dc.tall?.[r] ?? 0) / 2) * scale;
-        meshes.add(sp, c.color[r], pose, c.x[r] - 2 * (qx * qz + tw * qy) * half, c.y[r] - 2 * (qy * qz - tw * qx) * half, z + 2 * (qx * qx + qy * qy) * half, scale, alpha, qx, qy, qz, tw);
+        meshes.add(sp, c.color[r], pose, dc.unlit, c.x[r] - 2 * (qx * qz + tw * qy) * half, c.y[r] - 2 * (qy * qz - tw * qx) * half, z + 2 * (qx * qx + qy * qy) * half, scale, alpha, qx, qy, qz, tw);
       }
       return;
     }
@@ -441,22 +445,40 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
 }
 
 /** 입체를 같은 그림·색·자세끼리 mesh 명령 하나로 모은다 (처음 나온 순서대로 낸다) */
+/** 3D 씬의 점광원: glow 엔티티 (가운데 = 발 + tall/2) 중 바라보는 점에서 가까운 MAX_POINT_LIGHTS 개 (같은 거리면 번호 순) */
+function glowPoints(ecs: State["ecs"], view: View3d): PointLight[] {
+  const found: { p: PointLight; far: number; id: number }[] = [];
+  for (const t of ecs.tables) {
+    const r0 = numCol(t, "glow.r"), color = fieldCol(t, "glow.color");
+    if (!r0 || !color) continue;
+    const c = core(t), z = numCol(t, "height.z"), tall = numCol(t, "height.tall"), alpha = numCol(t, "look.alpha");
+    for (let r = 0; r < t.ids.length; r++) {
+      const strength = Math.min(1, alpha?.[r] ?? 1);
+      if (r0[r] <= 0 || strength <= 0) continue;
+      const p = { x: c.x[r], y: c.y[r], z: (z?.[r] ?? 0) + (tall?.[r] ?? 0) / 2, r: r0[r], color: String(color[r]), strength };
+      const dx = p.x - view.target[0], dy = p.y - view.target[1], dz = p.z - view.target[2];
+      found.push({ p, far: dx * dx + dy * dy + dz * dz, id: t.ids[r] });
+    }
+  }
+  return found.sort((a, b) => a.far - b.far || a.id - b.id).slice(0, MAX_POINT_LIGHTS).map((f) => f.p);
+}
+
 function meshBatcher() {
-  type Batch = { mesh: SolidSpriteDef | ModelSpriteDef; color: string; pose: ModelPose | undefined; at: Float32Array; n: number };
+  type Batch = { mesh: SolidSpriteDef | ModelSpriteDef; color: string; pose: ModelPose | undefined; unlit: boolean; at: Float32Array; n: number };
   const byMesh = new Map<object, Map<string, Batch>>();
   const list: Batch[] = [];
   let last: Batch | undefined;
   return {
-    add(mesh: SolidSpriteDef | ModelSpriteDef, color: string, pose: ModelPose | undefined, x: number, y: number, z: number, scale: number, alpha: number, qx: number, qy: number, qz: number, qw: number) {
+    add(mesh: SolidSpriteDef | ModelSpriteDef, color: string, pose: ModelPose | undefined, unlit: boolean, x: number, y: number, z: number, scale: number, alpha: number, qx: number, qy: number, qz: number, qw: number) {
       let b = last;
       // 바로 앞 입체와 같은 묶음이면 찾지 않는다 (자세가 있는 모델은 시간까지 같아야 하므로 늘 찾는다)
-      if (!b || b.mesh !== mesh || b.color !== color || pose || b.pose) {
-        const key = pose ? `${color}|${pose.clip}|${pose.loop}|${pose.seconds}` : color;
+      if (!b || b.mesh !== mesh || b.color !== color || b.unlit !== unlit || pose || b.pose) {
+        const key = `${unlit ? "unlit|" : ""}${pose ? `${color}|${pose.clip}|${pose.loop}|${pose.seconds}` : color}`;
         let m = byMesh.get(mesh);
         if (!m) byMesh.set(mesh, (m = new Map()));
         b = m.get(key);
         if (!b) {
-          b = { mesh, color, pose, at: new Float32Array(MESH_STRIDE * 8), n: 0 };
+          b = { mesh, color, pose, unlit, at: new Float32Array(MESH_STRIDE * 8), n: 0 };
           m.set(key, b);
           list.push(b);
         }
@@ -472,7 +494,7 @@ function meshBatcher() {
       a[o] = x, a[o + 1] = y, a[o + 2] = z, a[o + 3] = scale, a[o + 4] = alpha, a[o + 5] = qx, a[o + 6] = qy, a[o + 7] = qz, a[o + 8] = qw;
     },
     flush(out: DrawCmd[], view: View3d) {
-      for (const b of list) out.push({ k: "mesh", mesh: b.mesh, view, color: b.color, at: b.at.subarray(0, b.n * MESH_STRIDE), ...(b.pose ? { pose: b.pose } : {}) });
+      for (const b of list) out.push({ k: "mesh", mesh: b.mesh, view, color: b.color, at: b.at.subarray(0, b.n * MESH_STRIDE), ...(b.pose ? { pose: b.pose } : {}), ...(b.unlit ? { unlit: true as const } : {}) });
     },
   };
 }

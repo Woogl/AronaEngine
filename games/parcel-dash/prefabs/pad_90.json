@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "collider": {"shape":"circle","w":150,"h":150},
+  "sprite": "pad",
+  "color": "#2ef9ff",
+  "components": {"unlit":{},"pad":{},"look":{"angle":90}}
+}

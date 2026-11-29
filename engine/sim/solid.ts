@@ -58,13 +58,14 @@ export function solidErrors(def: GameDef, sceneOf: (name: string) => GameDef): s
   for (const [where, d] of scenes) {
     const o: OrbitDef | undefined = d.camera?.orbit;
     if (o) {
-      const value = (k: "distance" | "pitch" | "yaw", v: unknown) =>
+      const value = (k: "distance" | "pitch" | "yaw" | "fov", v: unknown) =>
         need(isNum(v) || (typeof v === "string" && typeof d.vars[v] === "number"), `${where}camera.orbit.${k}: 숫자나 숫자 vars 이름 (${JSON.stringify(v)})`);
       value("distance", o.distance);
       if (isNum(o.distance)) need(o.distance > 0, `${where}camera.orbit.distance: 양수 필요`);
       if (o.pitch !== undefined) value("pitch", o.pitch);
       if (o.yaw !== undefined) value("yaw", o.yaw);
-      need(o.fov === undefined || (isNum(o.fov) && o.fov > 0 && o.fov < 180), `${where}camera.orbit.fov: 0~180 사이 각도`);
+      if (o.fov !== undefined) value("fov", o.fov);
+      if (isNum(o.fov)) need(o.fov > 0 && o.fov < 180, `${where}camera.orbit.fov: 0~180 사이 각도`);
       const flat = (["lookahead", "lookdown", "offset", "deadzone", "fit", "rooms", "zoom"] as const).filter((k) => d.camera?.[k] !== undefined);
       need(!flat.length, `${where}camera: orbit 과 ${flat.join("·")} 은 함께 못 씀 (2D 전용. 3D 카메라는 distance·pitch·yaw 로 정한다)`);
     }

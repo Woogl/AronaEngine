@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "collider": {"w":0,"h":0},
+  "sprite": "tube_380",
+  "color": "#22f3ff",
+  "components": {"unlit":{}}
+}

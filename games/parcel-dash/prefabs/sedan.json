@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"body3d":{"friction":0.3},"car":{"brake":1,"wheel":11,"ride":9},"height":{"tall":40},"block":{}},
-  "collider": {"w":90,"h":50},
-  "sprite": "sedan"
-}

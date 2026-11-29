@@ -557,7 +557,7 @@ export interface OrbitDef {
   distance: number | string;
   pitch?: number | string; // 내려다보는 각도 (도, 0 = 수평, 90 = 바로 위에서, 기본 35)
   yaw?: number | string; // 카메라가 보는 방향 (도, look.angle 과 같은 각도: 0 = +x, -90 = 2D 화면처럼 위쪽(-y)을 본다, 기본 -90)
-  fov?: number; // 세로 시야각 (도, 기본 40)
+  fov?: number | string; // 세로 시야각 (도, 기본 40)
 }
 
 /** 3D 지형 (높이맵). 충돌(move3d·standOnTerrain)과 그림이 같은 면을 쓴다 */
