@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "size": {"x":48,"y":48},
+  "shapes": [
+    {"poly":[24,4,44,39,24,44,4,39],"color":"#064e3b"},
+    {"poly":[24,7,41,37,24,41,7,37],"color":"#34d399","color2":"#047857"},
+    {"poly":[24,14,34,34,24,36,14,34],"color":"#6ee7b7","color2":"#059669"},
+    {"poly":[24,14,30,26,24,24,18,26],"color":"#d1fae5"},
+    {"line":[24,7,41,37,24,41,7,37],"closed":true,"color":"#a7f3d0","width":1.5},
+    {"circle":[21,21,2.5],"color":"#ffffff"}
+  ]
+}
