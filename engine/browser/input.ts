@@ -105,6 +105,18 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
   const up = (e: PointerEvent) => lift(e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left", e.pointerType !== "mouse");
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
+  // 휠 한 칸 = 그 틱에 한 번 누른 액션 (wheelUp·wheelDown 에 매핑한 것만, 그때만 페이지 스크롤을 막는다)
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      const acts = e.deltaY ? mouseToAction.get(e.deltaY < 0 ? "wheelUp" : "wheelDown") : undefined;
+      if (!acts) return;
+      e.preventDefault();
+      onUserGesture();
+      for (const a of acts) tapped.add(a);
+    },
+    { passive: false },
+  );
   canvas.addEventListener("contextmenu", (e) => mouseToAction.has("right") && e.preventDefault());
 
   return {

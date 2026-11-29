@@ -1,0 +1,698 @@
+{
+  "$schema": "../../schema/game.schema.json",
+  "schemaVersion": 1,
+  "id": "inkbound",
+  "title": "잉크바운드",
+  "description": "잉크로 그린 카드로 덱을 키우며 갈림길 지도를 지나 탑의 주인을 쓰러뜨리는 덱빌딩 로그라이트.",
+  "tickRate": 60,
+  "world": {"width":960,"height":540,"background":"#e9d9b2"},
+  "pointer": true,
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"],"label":"왼쪽"},
+    "right": {"keys":["ArrowRight","d"],"label":"오른쪽"},
+    "up": {"keys":["ArrowUp","w"],"label":"위"},
+    "down": {"keys":["ArrowDown","s"],"label":"아래"},
+    "play": {"keys":[" ","Enter"],"pad":["A","Start"],"label":"쓰기"},
+    "click": {"keys":[],"mouse":["left"],"label":"클릭"},
+    "end": {"keys":["e"],"pad":["Y"],"label":"턴 종료"},
+    "back": {"keys":["Escape","Backspace"],"pad":["B"],"mouse":["right"],"label":"닫기"},
+    "deck": {"keys":["q"],"pad":["X"],"label":"덱"},
+    "scrollup": {"keys":["PageUp"],"mouse":["wheelUp"],"label":"위로 넘기기"},
+    "scrolldown": {"keys":["PageDown"],"mouse":["wheelDown"],"label":"아래로 넘기기"}
+  },
+  "vars": {
+    "hp": 70,
+    "maxHp": 70,
+    "gold": 99,
+    "deck": "",
+    "relics": "",
+    "relicText": "",
+    "map": "",
+    "links": "",
+    "node": -1,
+    "path": "",
+    "floor": 0,
+    "fights": 0,
+    "bestFloor": 0,
+    "wins": 0,
+    "room": "",
+    "energy": 0,
+    "maxEnergy": 3,
+    "turn": 0,
+    "phase": "",
+    "timer": 0,
+    "sel": -1,
+    "target": 0,
+    "drag": false,
+    "pressX": 0,
+    "pressY": 0,
+    "actor": 0,
+    "drawN": 0,
+    "discardN": 0,
+    "loot": 0,
+    "lootRelic": "",
+    "lootText": "",
+    "lootInfo": "",
+    "pick": 0,
+    "walking": false,
+    "deckMode": "",
+    "deckPicked": "",
+    "deckTitle": "",
+    "scroll": 0,
+    "listSel": -1,
+    "shopRelic": "",
+    "shopRelicText": "",
+    "removed": false
+  },
+  "save": {"vars":["bestFloor","wins"]},
+  "startScene": "title",
+  "components": {
+    "player": {},
+    "card": {"id":"","pile":"","order":0,"tx":0,"ty":0,"text":0,"price":0,"tag":0},
+    "fighter": {
+      "hp": 0,
+      "maxHp": 0,
+      "block": 0,
+      "str": 0,
+      "weak": 0,
+      "vuln": 0,
+      "poison": 0,
+      "armor": 0,
+      "plague": 0,
+      "kick": 0,
+      "homeX": 0,
+      "bar": 0,
+      "barW": 0,
+      "hpText": 0,
+      "shield": 0,
+      "status": 0
+    },
+    "hero": {},
+    "foe": {"kind":"","slot":0,"step":0,"intent":0},
+    "intent_info": {"name":0},
+    "ring": {},
+    "popup": {},
+    "end_turn": {},
+    "room": {"node":0},
+    "glow": {},
+    "token": {},
+    "map_deck": {},
+    "relic_icon": {},
+    "close": {},
+    "option": {"what":""},
+    "art": {"pic":""}
+  },
+  "initial": [],
+  "systems": [
+    {"use":"focus","with":{"confirm":"play","tap":"click","event":"choose","moveEvent":"browse"}},
+    {
+      "use": "inkRun",
+      "with": {
+        "hero": {"hp":70,"gold":99,"energy":3,"hand":5,"maxHand":10},
+        "starter": ["strike","strike","strike","strike","strike","defend","defend","defend","defend","splash"],
+        "cards": {
+          "strike": {
+            "name": "베기",
+            "cost": 1,
+            "type": "attack",
+            "rarity": 0,
+            "art": "art_blank",
+            "text": "피해 $dmg",
+            "target": "enemy",
+            "dmg": 6,
+            "up": {"dmg":9}
+          },
+          "defend": {
+            "name": "막기",
+            "cost": 1,
+            "type": "skill",
+            "rarity": 0,
+            "art": "art_blank",
+            "text": "방어도 $block",
+            "target": "none",
+            "block": 5,
+            "up": {"block":8}
+          },
+          "splash": {
+            "name": "먹물 뿌리기",
+            "cost": 1,
+            "type": "attack",
+            "rarity": 0,
+            "art": "art_blank",
+            "text": "피해 $dmg, 취약 $vuln",
+            "target": "enemy",
+            "dmg": 5,
+            "vuln": 2,
+            "up": {"dmg":7,"vuln":3}
+          },
+          "twin": {
+            "name": "쌍칼",
+            "cost": 1,
+            "type": "attack",
+            "rarity": 1,
+            "art": "art_blank",
+            "text": "피해 $dmg × $hits",
+            "target": "enemy",
+            "dmg": 4,
+            "hits": 2,
+            "up": {"dmg":6}
+          },
+          "cleave": {
+            "name": "휩쓸기",
+            "cost": 1,
+            "type": "attack",
+            "rarity": 1,
+            "art": "art_blank",
+            "text": "모든 적에게 피해 $dmg",
+            "target": "all",
+            "dmg": 7,
+            "up": {"dmg":10}
+          },
+          "jab": {
+            "name": "찌르기",
+            "cost": 0,
+            "type": "attack",
+            "rarity": 1,
+            "art": "art_blank",
+            "text": "피해 $dmg, 카드 $draw장",
+            "target": "enemy",
+            "dmg": 3,
+            "draw": 1,
+            "up": {"dmg":6}
+          },
+          "bash": {
+            "name": "방패 치기",
+            "cost": 1,
+            "type": "attack",
+            "rarity": 1,
+            "art": "art_blank",
+            "text": "피해 $dmg, 방어도 $block",
+            "target": "enemy",
+            "dmg": 5,
+            "block": 5,
+            "up": {"dmg":7,"block":7}
+          },
+          "needle": {
+            "name": "독침",
+            "cost": 1,
+            "type": "skill",
+            "rarity": 1,
+            "art": "art_blank",
+            "text": "독 $poison",
+            "target": "enemy",
+            "poison": 5,
+            "up": {"poison":7}
+          },
+          "dodge": {
+            "name": "구르기",
+            "cost": 1,
+            "type": "skill",
+            "rarity": 1,
+            "art": "art_blank",
+            "text": "방어도 $block, 카드 $draw장",
+            "target": "none",
+            "block": 5,
+            "draw": 1,
+            "up": {"block":8}
+          },
+          "taunt": {
+            "name": "위협",
+            "cost": 0,
+            "type": "skill",
+            "rarity": 1,
+            "art": "art_blank",
+            "text": "약화 $weak. 소멸",
+            "target": "enemy",
+            "weak": 2,
+            "exhaust": true,
+            "up": {"weak":3}
+          },
+          "study": {
+            "name": "연구",
+            "cost": 1,
+            "type": "skill",
+            "rarity": 1,
+            "art": "art_blank",
+            "text": "카드 $draw장",
+            "target": "none",
+            "draw": 2,
+            "up": {"draw":3}
+          },
+          "heavy": {
+            "name": "내려찍기",
+            "cost": 2,
+            "type": "attack",
+            "rarity": 2,
+            "art": "art_blank",
+            "text": "피해 $dmg",
+            "target": "enemy",
+            "dmg": 15,
+            "up": {"dmg":20}
+          },
+          "frenzy": {
+            "name": "연타",
+            "cost": 1,
+            "type": "attack",
+            "rarity": 2,
+            "art": "art_blank",
+            "text": "피해 $dmg × $hits",
+            "target": "enemy",
+            "dmg": 2,
+            "hits": 4,
+            "up": {"dmg":3}
+          },
+          "fog": {
+            "name": "독안개",
+            "cost": 2,
+            "type": "skill",
+            "rarity": 2,
+            "art": "art_blank",
+            "text": "모든 적에게 독 $poison",
+            "target": "all",
+            "poison": 5,
+            "up": {"poison":7}
+          },
+          "burst": {
+            "name": "독 터뜨리기",
+            "cost": 1,
+            "type": "attack",
+            "rarity": 2,
+            "art": "art_blank",
+            "text": "대상의 독만큼 피해 (독은 그대로)",
+            "target": "enemy",
+            "burst": 1,
+            "up": {"burst":2,"text":"대상 독의 두 배만큼 피해 (독은 그대로)"}
+          },
+          "brace": {
+            "name": "굳게 서기",
+            "cost": 2,
+            "type": "skill",
+            "rarity": 2,
+            "art": "art_blank",
+            "text": "방어도 $block",
+            "target": "none",
+            "block": 13,
+            "up": {"block":18}
+          },
+          "rally": {
+            "name": "외침",
+            "cost": 1,
+            "type": "attack",
+            "rarity": 2,
+            "art": "art_blank",
+            "text": "모든 적에게 피해 $dmg, 약화 $weak",
+            "target": "all",
+            "dmg": 4,
+            "weak": 1,
+            "up": {"dmg":6,"weak":2}
+          },
+          "pact": {
+            "name": "피의 계약",
+            "cost": 0,
+            "type": "skill",
+            "rarity": 2,
+            "art": "art_blank",
+            "text": "체력 $loseHp 잃고 기력 $gain",
+            "target": "none",
+            "loseHp": 3,
+            "gain": 2,
+            "up": {"gain":3}
+          },
+          "salve": {
+            "name": "응급 처치",
+            "cost": 1,
+            "type": "skill",
+            "rarity": 2,
+            "art": "art_blank",
+            "text": "체력 $heal 회복. 소멸",
+            "target": "none",
+            "heal": 6,
+            "exhaust": true,
+            "up": {"heal":10}
+          },
+          "rage": {
+            "name": "붉은 잉크",
+            "cost": 1,
+            "type": "power",
+            "rarity": 2,
+            "art": "art_blank",
+            "text": "힘 $str",
+            "target": "none",
+            "str": 2,
+            "up": {"str":3}
+          },
+          "armor": {
+            "name": "두꺼운 표지",
+            "cost": 1,
+            "type": "power",
+            "rarity": 2,
+            "art": "art_blank",
+            "text": "턴마다 방어도 $armor",
+            "target": "none",
+            "armor": 3,
+            "up": {"armor":4}
+          },
+          "plague": {
+            "name": "번지는 잉크",
+            "cost": 2,
+            "type": "power",
+            "rarity": 3,
+            "art": "art_blank",
+            "text": "턴마다 모든 적에게 독 $plague",
+            "target": "none",
+            "plague": 2,
+            "up": {"plague":3}
+          },
+          "finale": {
+            "name": "일필휘지",
+            "cost": 3,
+            "type": "attack",
+            "rarity": 3,
+            "art": "art_blank",
+            "text": "피해 $dmg",
+            "target": "enemy",
+            "dmg": 32,
+            "up": {"dmg":42}
+          },
+          "fortress": {
+            "name": "성벽",
+            "cost": 2,
+            "type": "skill",
+            "rarity": 3,
+            "art": "art_blank",
+            "text": "방어도 $block, 힘 $str",
+            "target": "none",
+            "block": 12,
+            "str": 1,
+            "up": {"block":16,"str":2}
+          },
+          "storm": {
+            "name": "먹구름",
+            "cost": 2,
+            "type": "attack",
+            "rarity": 3,
+            "art": "art_blank",
+            "text": "모든 적에게 피해 $dmg × $hits",
+            "target": "all",
+            "dmg": 4,
+            "hits": 3,
+            "up": {"dmg":6}
+          }
+        },
+        "enemies": {
+          "rat": {
+            "name": "굴쥐",
+            "art": "figure_blank",
+            "hp": [14,18],
+            "pattern": "random",
+            "moves": [{"name":"물기","dmg":6},{"name":"할퀴기","dmg":3,"hits":2},{"name":"웅크리기","block":5}]
+          },
+          "cultist": {
+            "name": "광신도",
+            "art": "figure_blank",
+            "hp": [40,46],
+            "pattern": "cycle",
+            "moves": [{"name":"주문","str":3},{"name":"단검","dmg":6},{"name":"단검","dmg":6}]
+          },
+          "goblin": {
+            "name": "고블린",
+            "art": "figure_blank",
+            "hp": [20,25],
+            "pattern": "cycle",
+            "moves": [{"name":"찌르기","dmg":7},{"name":"조롱","vuln":1},{"name":"베기","dmg":9}]
+          },
+          "spider": {
+            "name": "독거미",
+            "art": "figure_blank",
+            "hp": [22,28],
+            "pattern": "random",
+            "moves": [{"name":"독니","dmg":3,"poison":3},{"name":"거미줄","weak":2},{"name":"물기","dmg":8}]
+          },
+          "skeleton": {
+            "name": "해골 병사",
+            "art": "figure_blank",
+            "hp": [30,36],
+            "pattern": "cycle",
+            "moves": [{"name":"방패","block":8},{"name":"내려치기","dmg":11},{"name":"찌르기","dmg":6,"block":4}]
+          },
+          "knight": {
+            "name": "타락한 기사",
+            "art": "figure_blank",
+            "hp": [78,84],
+            "pattern": "cycle",
+            "moves": [{"name":"돌진","dmg":15},{"name":"방패 들기","block":14,"str":2},{"name":"연속 베기","dmg":6,"hits":3}]
+          },
+          "witch": {
+            "name": "늪 마녀",
+            "art": "figure_blank",
+            "hp": [64,70],
+            "pattern": "cycle",
+            "moves": [{"name":"저주","weak":2,"vuln":2},{"name":"독 항아리","dmg":6,"poison":4},{"name":"번개","dmg":16}]
+          },
+          "troll": {
+            "name": "다리 밑 트롤",
+            "art": "figure_blank",
+            "hp": [92,98],
+            "pattern": "cycle",
+            "moves": [{"name":"노려보기","str":2,"block":10},{"name":"몽둥이","dmg":13},{"name":"짓밟기","dmg":8,"vuln":2}]
+          },
+          "dragon": {
+            "name": "탑의 용",
+            "art": "figure_blank",
+            "hp": [195,195],
+            "pattern": "cycle",
+            "moves": [
+              {"name":"날개 바람","dmg":8,"weak":1},
+              {"name":"불숨 모으기","block":15,"str":2},
+              {"name":"불숨","dmg":6,"hits":3},
+              {"name":"꼬리 치기","dmg":16,"vuln":1}
+            ]
+          }
+        },
+        "encounters": {
+          "easyFloors": 3,
+          "easy": ["rat rat","goblin","spider","cultist"],
+          "hard": ["rat rat goblin","spider spider","skeleton rat","goblin cultist","skeleton spider"],
+          "elite": ["knight","witch","troll"],
+          "boss": ["dragon"]
+        },
+        "relics": {
+          "quill": {"name":"낡은 깃펜","text":"전투가 끝나면 체력 6 회복","art":"art_blank","endHeal":6},
+          "nib": {"name":"강철 펜촉","text":"전투 시작 때 힘 1","art":"art_blank","startStr":1},
+          "cover": {"name":"가죽 표지","text":"전투 시작 때 방어도 10","art":"art_blank","startBlock":10},
+          "bookmark": {"name":"책갈피","text":"첫 턴에 카드 2장 더","art":"art_blank","startDraw":2},
+          "vial": {"name":"독 잉크병","text":"전투 시작 때 모든 적에게 독 3","art":"art_blank","startPoison":3},
+          "seal": {"name":"밀랍 봉인","text":"최대 체력 +12","art":"art_blank","maxHp":12},
+          "lamp": {"name":"등잔","text":"매 턴 기력 +1","art":"art_blank","energy":1}
+        },
+        "map": {
+          "rows": 11,
+          "lanes": 4,
+          "paths": 5,
+          "eliteFrom": 4,
+          "treasureRow": 6,
+          "weights": {"fight":52,"elite":14,"rest":12,"shop":10},
+          "x0": 110,
+          "dx": 70,
+          "y0": 120,
+          "dy": 92,
+          "bossX": 880,
+          "startX": 24,
+          "walk": 1.6
+        },
+        "rewards": {"gold":[12,20],"eliteGold":[28,38],"choices":3,"rarity":[60,35,5],"eliteRarity":[35,50,15]},
+        "shop": {"price":[50,75,150],"cards":5,"relic":150,"remove":75},
+        "rest": {"healPct":30},
+        "timing": {"enemyGap":30,"endDelay":60,"lerp":0.25},
+        "layout": {
+          "handX": 480,
+          "handY": 450,
+          "handW": 660,
+          "cardW": 120,
+          "cardH": 170,
+          "raise": 34,
+          "dropY": 330,
+          "heroX": 210,
+          "heroY": 300,
+          "enemyX": [560,700,840],
+          "enemyY": 300,
+          "drawX": 40,
+          "drawY": 620,
+          "discardX": 920,
+          "discardY": 620,
+          "endX": 880,
+          "endY": 418,
+          "deckCols": 6,
+          "deckX0": 160,
+          "deckY0": 170,
+          "deckDx": 128,
+          "deckDy": 184,
+          "scrollStep": 92,
+          "choiceX": [220,350,480,610,740],
+          "choiceY": 250
+        },
+        "prefabs": {
+          "card": "card",
+          "offer": "offer",
+          "cardArt": "card_art",
+          "cardCost": "card_cost",
+          "cardName": "card_name",
+          "cardText": "card_text",
+          "hero": "hero",
+          "enemy": "enemy",
+          "barBack": "bar_back",
+          "barFill": "bar_fill",
+          "hpText": "hp_text",
+          "status": "status",
+          "intent": "intent",
+          "shield": "shield",
+          "ring": "ring",
+          "popup": "popup",
+          "cursor": "cursor",
+          "endTurn": "end_turn",
+          "node": {
+            "F": "node_fight",
+            "E": "node_elite",
+            "R": "node_rest",
+            "S": "node_shop",
+            "T": "node_treasure",
+            "B": "node_boss"
+          },
+          "dot": "dot",
+          "glow": "glow",
+          "token": "token",
+          "mapDeck": "map_deck",
+          "price": "price",
+          "relicIcon": "relic_icon",
+          "close": "close"
+        },
+        "pictures": {
+          "hero": "figure_blank",
+          "cardAttack": "card_attack",
+          "cardSkill": "card_skill",
+          "cardPower": "card_power",
+          "intent": {"attack":"intent_attack","block":"intent_block","buff":"intent_buff","debuff":"intent_debuff"}
+        },
+        "actions": {
+          "click": "click",
+          "play": "play",
+          "end": "end",
+          "back": "back",
+          "deck": "deck",
+          "scrollUp": "scrollup",
+          "scrollDown": "scrolldown"
+        },
+        "events": {
+          "play": "play",
+          "hit": "hit",
+          "guard": "guard",
+          "draw": "draw",
+          "deny": "deny",
+          "turn": "turn",
+          "poison": "poisoned",
+          "die": "die",
+          "walk": "walk",
+          "buy": "buy",
+          "heal": "heal",
+          "victory": "victory",
+          "enter": "enter"
+        },
+        "ui": {"pick":"choose"}
+      }
+    },
+    {"use":"move","with":{"tag":"popup"}},
+    {"use":"countdown","with":{"field":"blink.ticks"}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","tag":"popup","destroyAtZero":true}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "glow",
+        "field": "look.scale",
+        "from": 0.9,
+        "to": 1.12,
+        "seconds": 0.8,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
+    {"use":"followParent"}
+  ],
+  "ui": {
+    "text": {"size":17,"color":"#f4ead3"},
+    "button": {"w":220,"h":46,"color":"#5a3e2b","outline":"#7a1010","gap":14},
+    "panel": {"color":"#1b140dcc"}
+  },
+  "transition": {"kind":"fade","seconds":0.4,"color":"#2b2118"},
+  "shake": {"hit":4,"die":6},
+  "particles": {
+    "hit": {"count":12,"speed":[60,170],"lifespan":0.4,"size":4,"colors":["#2b2118","#3d2f24","#7a1010"],"gravity":260},
+    "die": {"count":30,"speed":[40,200],"lifespan":0.7,"size":6,"colors":["#2b2118","#3d2f24","#1b140d"],"gravity":120}
+  },
+  "fx": {"hit":"hit","die":"die"},
+  "sounds": {
+    "play": {"wave":"triangle","freq":420,"freqEnd":620,"duration":0.07,"volume":0.1},
+    "draw": {"wave":"sine","freq":900,"freqEnd":1100,"duration":0.03,"volume":0.04},
+    "hit": {"wave":"square","freq":180,"freqEnd":70,"duration":0.12,"volume":0.12},
+    "guard": {"wave":"triangle","freq":300,"freqEnd":260,"duration":0.1,"volume":0.1},
+    "deny": {"wave":"sawtooth","freq":160,"freqEnd":120,"duration":0.12,"volume":0.08},
+    "turn": {"wave":"sine","freq":523,"freqEnd":659,"duration":0.14,"volume":0.09},
+    "poison": {"wave":"sine","freq":220,"freqEnd":160,"duration":0.18,"volume":0.08},
+    "die": {"wave":"sawtooth","freq":220,"freqEnd":40,"duration":0.4,"volume":0.12},
+    "step": {"wave":"triangle","freq":200,"freqEnd":180,"duration":0.04,"volume":0.05},
+    "coin": {"wave":"square","freq":988,"freqEnd":1319,"duration":0.12,"volume":0.07},
+    "heal": {"wave":"sine","freq":440,"freqEnd":880,"duration":0.3,"volume":0.09},
+    "win": {"wave":"triangle","freq":523,"freqEnd":1047,"duration":0.45,"volume":0.12},
+    "click": {"wave":"sine","freq":600,"freqEnd":760,"duration":0.05,"volume":0.08},
+    "tick": {"wave":"sine","freq":700,"duration":0.02,"volume":0.04}
+  },
+  "sfx": {
+    "play": "play",
+    "draw": "draw",
+    "hit": "hit",
+    "guard": "guard",
+    "deny": "deny",
+    "turn": "turn",
+    "poisoned": "poison",
+    "die": "die",
+    "walk": "step",
+    "buy": "coin",
+    "heal": "heal",
+    "victory": "win",
+    "enter": "click",
+    "choose": "click",
+    "browse": "tick"
+  },
+  "music": {
+    "calm": {
+      "bpm": 72,
+      "voices": [
+        {
+          "wave": "triangle",
+          "volume": 0.07,
+          "notes": "A3 _ _ _ E3 _ _ _ F3 _ _ _ C3 _ _ _ D3 _ _ _ A2 _ _ _ E3 _ _ _ E3 _ _ _"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.05,
+          "notes": "C5 - E5 - A5 - G5 E5 F5 - A4 - C5 - D5 - D5 - F5 - A5 - G5 F5 E5 - _ - B4 - G#4 -"
+        }
+      ]
+    },
+    "fight": {
+      "bpm": 112,
+      "voices": [
+        {
+          "wave": "triangle",
+          "volume": 0.08,
+          "notes": "D3 D3 - D3 F3 - D3 - C3 C3 - C3 E3 - C3 - A#2 A#2 - A#2 D3 - A#2 - A2 A2 - C#3 E3 - A2 -"
+        },
+        {
+          "wave": "square",
+          "volume": 0.025,
+          "notes": "D5 - F5 A5 - G5 F5 - E5 - G5 C6 - A5 G5 - F5 - A#5 D6 - C6 A#5 - A5 - C#6 E6 - D6 C#6 -"
+        }
+      ]
+    }
+  },
+  "hud": []
+}

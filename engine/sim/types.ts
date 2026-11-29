@@ -172,6 +172,7 @@ export interface HudItem {
   align?: "left" | "center" | "right";
   size?: number; // 글자 크기 px, 기본 16
   color?: string; // 기본 #fff
+  shadow?: boolean; // 글자 그림자, 기본 true (밝은 바탕의 어두운 글은 false)
   icon?: string; // 글자 앞에 그릴 스프라이트 (글자 크기에 맞춤)
   repeat?: string; // 이 vars 값만큼 icon 을 반복해서 그림 (하트 목숨 등)
   /** 막대 (남은 시간·체력): x,y 가 왼쪽 위, 너비 w 중 vars[value]/vars[max] 만큼 color 로 채움. back: 빈 부분 색 (없으면 안 그림) */
@@ -202,8 +203,8 @@ export interface ActionDef {
   /** 게임패드 버튼: A B X Y LB RB LT RT Back Start LS RS Up Down Left Right, 스틱: LStickLeft/Right/Up/Down.
    *  left/right/up/down 액션은 지정하지 않으면 D-패드 + 왼쪽 스틱이 자동 매핑된다 */
   pad?: string[];
-  /** 마우스 버튼 (left|middle|right). 터치 화면에서는 캔버스 터치가 left 다 */
-  mouse?: string[]; // "left" | "middle" | "right"
+  /** 마우스 버튼 (left|middle|right) 또는 휠 한 칸 (wheelUp|wheelDown: 굴린 틱에 한 번 눌린다). 터치 화면에서는 캔버스 터치가 left 다 */
+  mouse?: string[]; // "left" | "middle" | "right" | "wheelUp" | "wheelDown"
   /** 키 설정 화면에 보일 이름 ({@문자열 키} 를 쓸 수 있다). 없으면 액션 이름 */
   label?: string;
 }
