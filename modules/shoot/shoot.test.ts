@@ -164,3 +164,22 @@ test("pawn: 버튼 사격은 그 플레이어가 누를 때만 쏜다", () => {
   assert.equal(b.vel.y, 0, "위 겨누기도 그 플레이어의 입력만: 1번의 up 은 듣지 않는다");
   assert.equal(bullets(run(def, [["2:fire", "2:up"]]))[0].vel.y, -100);
 });
+
+test("everyBeats: 배경음악 박자마다 한 번 (bpm 120·60틱 = 30틱에 한 박), 곡이 없으면 쏘지 않는다", () => {
+  const def: GameDef = { ...world([{ use: "shoot", with: { ...base, everyBeats: 1 } }]), music: { m: { file: "m", bpm: 120 } }, bgm: "m" };
+  assert.deepEqual(validateDef(def, systems), []);
+  // 0·30·60·90 틱에 박자 (첫 틱이 첫 박)
+  assert.equal(bullets(run(def, idle(91))).length, 4);
+  assert.equal(bullets(run(def, idle(90))).length, 3);
+  const half: GameDef = { ...def, systems: [{ use: "shoot", with: { ...base, everyBeats: 0.5 } }] };
+  assert.equal(bullets(run(half, idle(91))).length, 7);
+  const silent: GameDef = { ...def, bgm: undefined };
+  assert.equal(bullets(run(silent, idle(91))).length, 0);
+});
+
+test("everyTicks·everyBeats 는 하나만, 버튼 사격은 everyTicks", () => {
+  const errs = (w: Record<string, unknown>) => validateDef(world([{ use: "shoot", with: { ...base, ...w } }]), systems).join("\n");
+  assert.match(errs({}), /everyTicks 와 everyBeats 중 하나만/);
+  assert.match(errs({ everyTicks: 10, everyBeats: 1 }), /everyTicks 와 everyBeats 중 하나만/);
+  assert.match(errs({ action: "fire", everyBeats: 1 }), /action\(버튼 사격\)에는 everyTicks 만/);
+});

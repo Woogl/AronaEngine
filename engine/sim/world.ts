@@ -7,7 +7,7 @@ import { followCamera, screenToWorld } from "./camera.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { widgetSpawns } from "./kit.ts";
-import type { Component, Ctx, Entity, GameDef, PlayerInput, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
+import type { Component, Ctx, Entity, GameDef, MusicClock, PlayerInput, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
 
@@ -40,6 +40,37 @@ export function sceneBgm(def: GameDef, state: Pick<State, "scene" | "below">): s
   return def.bgm;
 }
 
+/** 지금 곡이 바뀌었으면 그 곡의 시작 틱을 지금으로 (같은 곡이면 시계가 이어진다) */
+function syncMusic(def: GameDef, state: State) {
+  const name = sceneBgm(def, state);
+  if (!name) delete state.music;
+  else if (state.music?.name !== name) state.music = { name, start: state.tick };
+}
+
+/** 음악 시계 (ctx.music): 곡이 시작된 뒤 지난 초와, bpm 이 있으면 박 수·박자 판정. 틱으로 세므로 결정론적이다 */
+export function musicClock(def: GameDef, state: Pick<State, "tick" | "music">): MusicClock | undefined {
+  const m = state.music;
+  if (!m) return undefined;
+  const at = (tick: number) => (tick - m.start) / def.tickRate;
+  const seconds = at(state.tick);
+  const music = def.music?.[m.name];
+  const bpm = music?.bpm;
+  if (!bpm) return { name: m.name, seconds, onBeat: () => false };
+  const offset = music && "file" in music ? (music.offset ?? 0) : 0;
+  const beatAt = (tick: number) => ((at(tick) - offset) * bpm) / 60;
+  const beat = beatAt(state.tick);
+  return {
+    name: m.name,
+    seconds,
+    beat,
+    onBeat: (every = 1) => {
+      if (!(every > 0)) throw new Error(`music.onBeat: every 는 양수 박 수 (${every})`);
+      if (beat < 0) return false;
+      return Math.floor(beat / every) > Math.floor(beatAt(state.tick - 1) / every);
+    },
+  };
+}
+
 /** saved: 저장된 vars (def.save.vars 에 있는 것만 적용). 리플레이에도 함께 기록된다 */
 export function createState(def: GameDef, seed: number, saved: Vars = {}): State {
   const state: State = {
@@ -61,6 +92,7 @@ export function createState(def: GameDef, seed: number, saved: Vars = {}): State
   };
   for (const k of def.save?.vars ?? []) if (Object.hasOwn(saved, k) && typeof saved[k] === typeof def.vars[k]) state.vars[k] = saved[k]; // 같은 타입만 (옛 저장 값이 숫자였던 변수 등은 버린다)
   enterScene(def, state, state.scene);
+  syncMusic(def, state);
   return state;
 }
 
@@ -283,6 +315,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     },
     rng: createRng(state),
     dt: 1 / def.tickRate,
+    music: musicClock(baseDef, state),
     spawn: (prefab, o) =>
       spawnTree(def, prefabRow(def, prefab, withAt(o)), (r) => {
         const id = state.nextId++;
@@ -387,6 +420,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     state.held = [...new Set([...b.held, ...state.held])].sort(); // 멈춘 동안 뗀 키는 다음 틱에 released 가 나고, 누른 채 돌아온 키는 새로 눌린 게 아니다
     state.ecs = cloneStore(b.ecs); // 멈춘 씬은 이전 State 들과 함께 쓰던 것이라, 다음 틱이 고치기 전에 복사한다
   }
+  if (next) syncMusic(baseDef, state);
   return state;
 }
 

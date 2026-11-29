@@ -11,3 +11,9 @@
 - 그림: Tower Defense (top-down) 1.0 — Kenney, https://kenney.nl/assets/tower-defense-top-down , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 그림: UI Pack 2.0 — Kenney, https://kenney.nl/assets/ui-pack , CC0
 - 수정: 쓰는 조각만 `images/td_ground.png`(땅)·`td_parts.png`(포탑·적·효과·UI)로 모음. 풀밭 가장자리 타일을 겹쳐 길 모양에 맞는 타일을 만듦, 위를 보는 포탑 머리·로켓은 오른쪽을 보게 90° 돌림, 전차 몸통에 포탑을 얹음, 비행기 그림자는 반투명하게, 카드 아이콘은 포탑을 48px 로 줄임, 노란 테두리 버튼은 안쪽을 비워 고른 카드 표시로 씀
+
+## games/barrage
+- 음악: Chiptune Adventures (Stage Select·Boss Fight) — Juhani Junkala, https://juhanijunkala.com/ , CC0
+- 소리: The Essential Retro Video Game Sound Effects Collection (sfx_exp_medium1) — Juhani Junkala, CC0
+- 소리: Space Shooter Redux (sfx_shieldDown·sfx_lose·sfx_twoTone) — Kenney, https://kenney.nl/assets/space-shooter-redux , CC0
+- 수정: 곡은 Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 지점 그대로), 폭발음은 모노 Ogg 로 바꿈

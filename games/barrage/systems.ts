@@ -1,4 +1,4 @@
-// Barrage 전용 시스템: 보스 좌우 흔들기·정밀 이동(느리게·판정 점 보이기)·게임 규칙(2번 플레이어 끼어들기·보스 피해·스치기·단계 전환·격파·피격). 수치는 전부 game.json 파라미터.
+// Barrage 전용 시스템: 보스 좌우 흔들기·정밀 이동(느리게·판정 점 보이기)·음악 켜고 끄기·게임 규칙(2번 플레이어 끼어들기·보스 피해·스치기·단계 전환·격파·피격). 수치는 전부 game.json 파라미터.
 import { core } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
 import { dict, emits, num, pair, ref, stageOf, str, system, tags } from "../../engine/sim/params.ts";
@@ -39,6 +39,13 @@ const preciseMove = system(
 /** 온라인 방 열기: 타이틀에서 action 을 새로 누르면 event 를 낸다 (game.json online 이 그 이벤트로 방 화면을 띄운다) */
 const invite = system({ action: ref("action"), event: emits() }, "action 을 새로 누르면 event 발생", (ctx, p) => {
   if (ctx.pressed.has(p.action)) ctx.emit(p.event);
+});
+
+/** 소리 켜고 끄기: action 을 새로 누르면 var(소리 크기 0~100, game.json musicVolume·sfxVolume 이 가리키는 변수)를 0 ↔ on 으로 바꾼다 */
+const soundToggle = system({ action: ref("action"), var: ref("numberVar"), on: num() }, "action 을 새로 누르면 var 가 0 보다 크면 0, 아니면 on", (ctx, p) => {
+  if (!ctx.pressed.has(p.action)) return;
+  const v = ctx.game.vars;
+  v[p.var] = Number(v[p.var]) > 0 ? 0 : p.on;
 });
 
 /**
@@ -135,4 +142,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { sway, preciseMove, invite, rules };
+export const systems: SystemRegistry = { sway, preciseMove, invite, soundToggle, rules };
