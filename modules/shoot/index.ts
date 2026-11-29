@@ -14,13 +14,13 @@ const SHOOTER: ComponentDecl = {
 /** 기본 방향 단위 벡터 */
 const AIMS = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] } as const;
 
-/** 컴포넌트를 가진 첫 엔티티(번호 순)의 위치 */
 /** 각을 -180 초과 180 이하로 접는다 */
 function wrapAngle(deg: number): number {
-  const d = (((deg % 360) + 360) % 360);
+  const d = ((deg % 360) + 360) % 360;
   return d > 180 ? d - 360 : d;
 }
 
+/** 컴포넌트를 가진 첫 엔티티(번호 순)의 위치 */
 function firstPos(ctx: Ctx, component: string): { x: number; y: number } | undefined {
   const first = ctx.rows(component)[0];
   if (!first) return undefined;
