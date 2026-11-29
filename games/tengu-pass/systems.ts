@@ -48,7 +48,7 @@ const heroSystem = system(
   {
     attackTicks: num(),
     attackSlow: num(),
-    slashes: arr(ref("prefab")),
+    weapons: arr(obj({ slash: ref("prefab"), spin: num() })),
     reach: num(),
     sideDrop: num(),
     chargeTicks: num(),
@@ -73,9 +73,10 @@ const heroSystem = system(
   },
   "player(hero) 마다: 넉백 중(hero.kt)이면 hero.kx·ky 로 밀린다. roll 을 새로 누르면 rollTicks 동안 움직이는(서 있으면 보는) 쪽으로 rollSpeed 로 구르고(그동안 guard 가 피해를 거른다) 끝나고 rollCool 틱 뒤 다시(roll). 아니면 inputMove 가 정한 속도로 걸으며 걷는 쪽을 hero.dir(아래·위·왼쪽·오른쪽)로. " +
     "attack 을 새로 누르면 바라보는 쪽 talkReach 앞 pickReach 안에 npc 가 있으면 talk 에 npc.who 를 적고 talk 씬을 올리고, gate 면 rattle(a=플레이어, b=문), 열지 않은 chest 면 pry(a=플레이어, b=상자), " +
-    "아니면 attackTicks 동안 베며(속도 ×attackSlow) reach 앞(옆으로 벨 땐 sideDrop 아래)에 무기(weapon 1~)에 맞는 slashes 를 만든다(swing). 벤 뒤 attack 을 chargeTicks 틱 누르고 있으면 기운이 모이고(charged) 떼면 제자리에 spin(피해 weapon+1)을 만든다(whirl). " +
+    "아니면 attackTicks 동안 베며(속도 ×attackSlow) reach 앞(옆으로 벨 땐 sideDrop 아래)에 weapons[weapon-1] 의 slash 를 만든다(swing). 벤 뒤 attack 을 chargeTicks 틱 누르고 있으면 기운이 모이고(charged) 떼면 제자리에 spin(피해는 그 무기의 spin)을 만든다(whirl). " +
     "throw 를 새로 누르면 stars 를 하나 써서 star 를 starLift 위에서 starSpeed 로 던진다(toss). hero.pose 를 roll_/atk_(기운이 모였을 때도)/walk_/idle_ + 방향 글자로",
   (ctx, p) => {
+    const weapon = () => p.weapons[Math.max(1, Math.min(p.weapons.length, vars(ctx.game)[V.weapon])) - 1];
     const v = vars(ctx.game);
     for (const t of ctx.tables(C.player, C.hero)) {
       const c = core(t);
@@ -107,7 +108,7 @@ const heroSystem = system(
           else if (chest && fieldCol(chest.t, F.chest.opened)?.[chest.row] !== true) ctx.emit(p.pry, id, chest.t.ids[chest.row]);
           else {
             (atk[r] = p.attackTicks), (charge[r] = 1);
-            const s = ctx.spawn(p.slashes[Math.max(0, Math.min(p.slashes.length, v[V.weapon]) - 1)], { pos: { x: c.x[r] + DX[d] * p.reach, y: c.y[r] + DY[d] * p.reach + (d < 2 ? 0 : p.sideDrop) } });
+            const s = ctx.spawn(weapon().slash, { pos: { x: c.x[r] + DX[d] * p.reach, y: c.y[r] + DY[d] * p.reach + (d < 2 ? 0 : p.sideDrop) } });
             ctx.setField(s, F.look.angle, SLASH_ANGLE[d]);
             ctx.emit(p.swing, id);
           }
@@ -124,7 +125,7 @@ const heroSystem = system(
           if (charge[r] >= p.chargeTicks && kt[r] === 0) {
             atk[r] = p.attackTicks;
             const sp = ctx.spawn(p.spin, { pos: { x: c.x[r], y: c.y[r] } });
-            ctx.setField(sp, F.blade.dmg, v[V.weapon] + 1);
+            ctx.setField(sp, F.blade.dmg, weapon().spin);
             ctx.emit(p.whirl, id);
           }
           charge[r] = 0;
@@ -223,16 +224,19 @@ const foes = system(
   },
 );
 
+/** 여덟 방향 */
+const DIRS8 = 8;
+
 /** 동물: 해치지 않고 느릿느릿 돌아다닌다 */
-const critters = system({ every: num(), speed: num() }, "critter 마다 every 틱마다(엔티티마다 엇갈려) 멈추거나 여덟 방향 중 하나로 speed px/s 로 걷는다. 그림은 걷는 쪽으로 좌우가 뒤집힌다", (ctx, p) => {
+const critters = system({ every: num(), stagger: num(), stops: num(), speed: num() }, "critter 마다 every 틱마다(엔티티 번호×stagger 틱씩 엇갈려) 여덟 방향과 멈춤 stops 개 중 하나를 골라 speed px/s 로 걷거나 멈춘다. 그림은 걷는 쪽으로 좌우가 뒤집힌다", (ctx, p) => {
   for (const t of ctx.tables(C.critter)) {
     const c = core(t);
     for (let r = 0; r < t.ids.length; r++) {
-      if ((ctx.game.sceneTick + t.ids[r] * 17) % p.every !== 0) continue;
-      const k = ctx.rng.int(0, 11);
-      if (k >= 8) (c.vx[r] = 0), (c.vy[r] = 0);
+      if ((ctx.game.sceneTick + t.ids[r] * p.stagger) % p.every !== 0) continue;
+      const k = ctx.rng.int(0, DIRS8 + p.stops - 1);
+      if (k >= DIRS8) (c.vx[r] = 0), (c.vy[r] = 0);
       else {
-        const [cx, cy] = cosSin(k * 45);
+        const [cx, cy] = cosSin((k * 360) / DIRS8);
         (c.vx[r] = cx * p.speed), (c.vy[r] = cy * p.speed);
         if (cx !== 0) c.facing[r] = cx < 0 ? -1 : 1;
       }
@@ -252,11 +256,11 @@ const brutes = system(
     leash: num(),
     vessel: ref("prefab"),
     poof: ref("prefab"),
-    brutes: dict(obj({ down: ref("var"), shot: ref("prefab") })),
+    brutes: dict(obj({ down: ref("var"), taken: ref("var"), shot: ref("prefab") })),
     down: emits(),
   },
-  "brute 마다 brute.look 으로 brutes 에서 찾는다. 씬 첫 틱에 down 변수가 참이면 지운다. 넉백 중(foe.kt)이면 밀리기만 한다. fsm: idle(플레이어가 foe.sight 안에 오면) → walk(walkTicks 틱 brute.walk px/s 로 플레이어 쪽, 플레이어가 sight×leash 밖이면 idle 로 멈춤) → wind(windTicks 틱 멈춰 노림, brute.dx·dy) → rush(rushTicks 틱 brute.rush px/s 로 돌진) → rest(restTicks 틱, 들어갈 때 brute.ring 개 그 brute 의 shot 고리를 ringSpeed 로) → walk. " +
-    "foe.hp 가 0 이하면 poof 를 남기고 vessel(하트 그릇)을 떨구고 down 변수를 참으로 하고 사라진다(down)",
+  "brute 마다 brute.look 으로 brutes 에서 찾는다. 씬 첫 틱에 down 변수가 참이면 지우고, taken 변수가 거짓이면(그릇을 줍지 않고 떠났으면) 그 자리에 vessel 을 다시 놓는다. 넉백 중(foe.kt)이면 밀리기만 한다. fsm: idle(플레이어가 foe.sight 안에 오면) → walk(walkTicks 틱 brute.walk px/s 로 플레이어 쪽, 플레이어가 sight×leash 밖이면 idle 로 멈춤) → wind(windTicks 틱 멈춰 노림, brute.dx·dy) → rush(rushTicks 틱 brute.rush px/s 로 돌진) → rest(restTicks 틱, 들어갈 때 brute.ring 개 그 brute 의 shot 고리를 ringSpeed 로) → walk. " +
+    "foe.hp 가 0 이하면 poof 를 남기고 vessel(하트 그릇, trophy.id = brute.look)을 떨구고 down 변수를 참으로 하고 사라진다(down)",
   (ctx, p) => {
     const g = ctx.game.vars;
     const h = ctx.rows(p.player)[0];
@@ -270,14 +274,16 @@ const brutes = system(
       for (let r = 0; r < t.ids.length; r++) {
         const id = t.ids[r], e = p.brutes[String(look[r])];
         if (!e) continue;
+        const drop = () => ctx.setField(ctx.spawn(p.vessel, { at: id }), F.trophy.id, String(look[r]));
         if (ctx.game.sceneTick === 0 && g[e.down] === true) {
+          if (g[e.taken] !== true) drop();
           ctx.destroy(id);
           continue;
         }
         if (inv[r] > 0) inv[r] -= 1;
         if (hp[r] <= 0) {
           ctx.spawn(p.poof, { at: id });
-          ctx.spawn(p.vessel, { at: id });
+          drop();
           g[e.down] = true;
           ctx.emit(p.down, id);
           ctx.destroy(id);
@@ -516,8 +522,8 @@ const combat = system(
 
 /** 줍기 */
 const collect = system(
-  { pickup: ref("event"), got: emits(), grow: emits() },
-  "pickup 이벤트(b=주운 것)마다 지우고 pickup.kind 가 coin 이면 coins + pickup.amount, heart(음식)면 hp + pickup.amount (maxHp 까지), vessel(하트 그릇)이면 maxHp + pickup.amount 하고 hp 를 가득(grow). got",
+  { pickup: ref("event"), trophies: dict(ref("var")), got: emits(), grow: emits() },
+  "pickup 이벤트(b=주운 것)마다 지우고 pickup.kind 가 coin 이면 coins + pickup.amount, heart(음식)면 hp + pickup.amount (maxHp 까지), vessel(하트 그릇)이면 maxHp + pickup.amount 하고 hp 를 가득(grow), trophy.id 가 trophies 에 있으면 그 변수를 참으로(중간 보스 그릇을 주웠다). got",
   (ctx, p) => {
     const v = vars(ctx.game);
     for (const { b } of ctx.events(p.pickup)) {
@@ -526,7 +532,11 @@ const collect = system(
       ctx.destroy(b);
       const kind = e.components.pickup?.kind, n = Number(e.components.pickup?.amount ?? 1);
       if (kind === "heart") v[V.hp] = Math.min(v[V.maxHp], v[V.hp] + n);
-      else if (kind === "vessel") (v[V.maxHp] += n), (v[V.hp] = v[V.maxHp]), ctx.emit(p.grow, b);
+      else if (kind === "vessel") {
+        (v[V.maxHp] += n), (v[V.hp] = v[V.maxHp]), ctx.emit(p.grow, b);
+        const taken = p.trophies[String(e.components.trophy?.id ?? "")];
+        if (taken) ctx.game.vars[taken] = true;
+      }
       else v[V.coins] += n;
       ctx.emit(p.got, b);
     }
@@ -622,13 +632,13 @@ const talk = system(
     starsPrice: num(),
     starsPack: num(),
     heartPrice: num(),
-    blades: arr(obj({ price: num(), owned: ref("numberVar") })),
+    blades: arr(obj({ price: num(), owned: ref("numberVar"), weapon: num() })),
     gift: num(),
     buy: emits(),
   },
   "씬 첫 틱: talk(npc.who·sign·tengu·locked)에 맞는 대사를 대화창에 걸고 face 그림을 face_<누구>로 (locked 는 주인공). 촌장은 quest 가 none 이면 elderAsk, accepted 면 elderWait, done 이면 elderThanks, 나머지는 lines[누구] (없으면 sign). " +
     "choice: elderAsk 의 첫 선택지면 quest=accepted, stars+gift, elderAccept (아니면 elderDecline). shop 의 0 은 물약(potionPrice), 1 은 수리검 starsPack 개(starsPrice), 2 는 하트 그릇(heartPrice, 한 번만: 이미 샀으면 shopSold, 사면 maxHp+1·hp 가득·heartSold), 3 은 shopBye. " +
-    "forge 의 i 번째는 blades[i] 칼(price): owned 가 1 이상이거나 weapon 이 이미 i+2 이상이면 forgeSold, 사면 owned 를 1·weapon 을 i+2 로, 마지막 다음은 forgeBye. 사면 buy 와 shopThanks(대장간은 forgeThanks), coins 가 모자라면 shopPoor(forgePoor). end: 대화 씬을 내린다. dialogue 뒤에 둔다",
+    "forge 의 i 번째는 blades[i] 칼(price): owned 가 1 이상이거나 weapon 이 이미 그 칼의 weapon 이상이면 forgeSold, 사면 owned 를 1·weapon 을 그 칼의 weapon 으로, 마지막 다음은 forgeBye. 사면 buy 와 shopThanks(대장간은 forgeThanks), coins 가 모자라면 shopPoor(forgePoor). end: 대화 씬을 내린다. dialogue 뒤에 둔다",
   (ctx, p) => {
     const v = vars(ctx.game), g = ctx.game.vars;
     const say = (box: number, id: string) => (ctx.setField(box, F.dialogue.id, id), ctx.setField(box, F.dialogue.line, 0));
@@ -660,10 +670,10 @@ const talk = system(
         else if (pick === 2) v[V.heartSold] ? say(a, p.shopSold) : shopPay(a, p.heartPrice, () => ((v[V.heartSold] = true), (v[V.maxHp] += 1), (v[V.hp] = v[V.maxHp])));
         else say(a, p.shopBye);
       } else if (id === p.forge) {
-        const blade = p.blades[pick], tier = pick + 2;
+        const blade = p.blades[pick];
         if (!blade) say(a, p.forgeBye);
-        else if (numVar(g, blade.owned) > 0 || v[V.weapon] >= tier) say(a, p.forgeSold);
-        else pay(a, blade.price, () => ((g[blade.owned] = 1), (v[V.weapon] = tier)), p.forgeThanks, p.forgePoor);
+        else if (numVar(g, blade.owned) > 0 || v[V.weapon] >= blade.weapon) say(a, p.forgeSold);
+        else pay(a, blade.price, () => ((g[blade.owned] = 1), (v[V.weapon] = blade.weapon)), p.forgeThanks, p.forgePoor);
       }
     }
     if (ctx.events(p.end).length) ctx.pop();

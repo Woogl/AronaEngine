@@ -269,19 +269,20 @@ const besideOf = (scene: string, prefab: string, v: Partial<GameVars> = {}) => {
 test("대장간: 엽전 40냥으로 카타나를 사면 칼이 세지고(베기 2), 이미 가진 칼은 다시 팔지 않으며, 엽전이 모자라면 대검을 살 수 없다", () => {
   const sc = besideOf("village", "smith", { coins: 50 }).within(4, talkScene, "대화 씬", "attack").wait(4).tap("attack").wait(4);
   assert.deepEqual([vars(sc.state)[V.weapon], vars(sc.state)[V.katana], vars(sc.state)[V.coins]], [2, 1, 10]);
-  // 다시 와서 카타나(첫 줄)를 고르면 팔지 않고, 대검(둘째 줄)은 엽전이 모자라 못 산다
-  const again = (pick: string[]) => {
-    const s2 = besideOf("village", "smith", { coins: 10, weapon: 2, katana: 1 }).within(4, talkScene, "대화 씬", "attack").wait(4);
+  // 다시 와서 카타나(첫 줄)를 고르면 엽전이 넉넉해도 팔지 않고, 대검(둘째 줄)은 엽전이 모자라 못 산다
+  const again = (coins: number, pick: string[]) => {
+    const s2 = besideOf("village", "smith", { coins, weapon: 2, katana: 1 }).within(4, talkScene, "대화 씬", "attack").wait(4);
     for (const a of pick) s2.tap(a).wait(2);
     return vars(s2.tap("attack").wait(4).state);
   };
-  assert.deepEqual([again([])[V.coins], again(["down"])[V.coins], again(["down"])[V.weapon]], [10, 10, 2]);
+  const owned = again(100, []), poor = again(10, ["down"]);
+  assert.deepEqual([owned[V.coins], owned[V.weapon], poor[V.coins], poor[V.weapon], poor[V.bigSword]], [100, 2, 10, 2, 0]);
   // 카타나로 베면 베기 피해가 2 다
   const cut = scenario(startAt("field", 200, 280, { weapon: 2 })).wait(2).tap("attack").wait(1).state;
   assert.equal(entities(cut).find((e) => C.blade in e.components)?.components.blade.dmg, 2);
 });
 
-test("중간 보스: 거대 슬라임을 쓰러뜨리면 하트 그릇이 남고, 주우면 최대 하트가 하나 늘고, 다시 와도 나오지 않는다", () => {
+test("중간 보스: 거대 슬라임을 쓰러뜨리면 하트 그릇이 남고, 주우면 최대 하트가 하나 늘고, 다시 와도 나오지 않는다 (줍지 않고 떠나면 그릇만 남는다)", () => {
   const g = spawnOf("field", "gslime");
   const one = startAt("field", g.x - 30, g.y, { hp: 20, maxHp: 20 });
   const gs = one.def.prefabs?.gslime;
@@ -297,8 +298,12 @@ test("중간 보스: 거대 슬라임을 쓰러뜨리면 하트 그릇이 남고
     sc.hold(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down", 2);
   }
   assert.deepEqual([vars(sc.state)[V.maxHp], vars(sc.state)[V.hp]], [21, 21]);
-  const back = scenario(startAt("field", g.x - 30, g.y, { gslimeDown: true })).wait(3).state;
-  assert.equal(entities(back).filter((e) => C.gslime in e.components).length, 0);
+  assert.equal(vars(sc.state)[V.gslimeTaken], true);
+  const back = scenario(startAt("field", g.x - 30, g.y, { gslimeDown: true, gslimeTaken: true })).wait(3).state;
+  assert.equal(entities(back).filter((e) => C.gslime in e.components || e.prefab === "vessel").length, 0);
+  // 그릇을 줍지 않고 떠났다가 돌아오면 그릇만 그 자리에 다시 있다
+  const left = scenario(startAt("field", g.x - 30, g.y, { gslimeDown: true })).wait(3).state;
+  assert.deepEqual([entities(left).filter((e) => C.gslime in e.components).length, entities(left).filter((e) => e.prefab === "vessel").length], [0, 1]);
 });
 
 test("음식: 작은 음식은 하트 하나, 큰 음식은 하트 둘을 채운다 (최대 하트까지)", () => {

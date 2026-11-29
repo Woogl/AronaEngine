@@ -66,7 +66,7 @@
         "forgePoor": "smith_poor",
         "forgeBye": "smith_bye",
         "forgeSold": "smith_sold",
-        "blades": [{"price":40,"owned":"katana"},{"price":90,"owned":"bigSword"}]
+        "blades": [{"price":40,"owned":"katana","weapon":2},{"price":90,"owned":"bigSword","weapon":3}]
       }
     }
   ],

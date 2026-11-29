@@ -57,7 +57,10 @@
     "homeX": 0,
     "homeY": 0,
     "katana": 0,
-    "bigSword": 0
+    "bigSword": 0,
+    "gslimeTaken": false,
+    "gfrogTaken": false,
+    "gbambooTaken": false
   },
   "locale": {
     "langs": ["ko","en"],
@@ -234,7 +237,8 @@
     "brute": {"look":"","walk":30,"rush":150,"ring":0,"dx":0,"dy":0},
     "gslime": {},
     "gfrog": {},
-    "gbamboo": {}
+    "gbamboo": {},
+    "trophy": {"id":""}
   },
   "ui": {
     "text": {"size":24,"color":"#fff4dc"},
@@ -274,7 +278,7 @@
         "toss": "toss",
         "pry": "pry",
         "rattle": "rattle",
-        "slashes": ["slash","slash2","slash3"]
+        "weapons": [{"slash":"slash","spin":2},{"slash":"slash2","spin":3},{"slash":"slash3","spin":4}]
       }
     },
     {
@@ -308,7 +312,7 @@
         "still": 1
       }
     },
-    {"use":"critters","with":{"every":100,"speed":14}},
+    {"use":"critters","with":{"every":100,"speed":14,"stagger":17,"stops":4}},
     {
       "use": "brutes",
       "with": {
@@ -321,9 +325,9 @@
         "restTicks": 40,
         "ringSpeed": 70,
         "brutes": {
-          "gslime": {"down":"gslimeDown","shot":"ball"},
-          "gfrog": {"down":"gfrogDown","shot":"rock"},
-          "gbamboo": {"down":"gbambooDown","shot":"spike"}
+          "gslime": {"down":"gslimeDown","shot":"ball","taken":"gslimeTaken"},
+          "gfrog": {"down":"gfrogDown","shot":"rock","taken":"gfrogTaken"},
+          "gbamboo": {"down":"gbambooDown","shot":"spike","taken":"gbambooTaken"}
         },
         "down": "felled",
         "leash": 1.6
@@ -438,7 +442,15 @@
         ]
       }
     },
-    {"use":"collect","with":{"pickup":"pickup","got":"got","grow":"grow"}},
+    {
+      "use": "collect",
+      "with": {
+        "pickup": "pickup",
+        "got": "got",
+        "grow": "grow",
+        "trophies": {"gslime":"gslimeTaken","gfrog":"gfrogTaken","gbamboo":"gbambooTaken"}
+      }
+    },
     {
       "use": "doors",
       "with": {
