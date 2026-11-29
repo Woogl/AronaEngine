@@ -127,6 +127,7 @@ export interface UiStyle {
   text?: { size?: number; color?: string }; // 버튼·대화창 글자
   button?: { w?: number; h?: number; color?: string; sprite?: string; outline?: string; gap?: number }; // sprite: 바탕 그림 (slice 그림, color 대신), outline: 포커스 테두리 색, gap: 메뉴에서 버튼 사이
   panel?: { color?: string; sprite?: string }; // 패널·대화창 바탕 (sprite: slice 그림, color 대신)
+  slider?: { fill?: string; pad?: number }; // 슬라이더(ui_slider)의 채움 색, 채움과 가장자리 사이
   dialogue?: { w?: number; h?: number; tag?: string; tagText?: string; choiceW?: number }; // tag: 말하는 이 이름표 색, tagText: 그 글자 색 (기본 text.color), choiceW: 선택지 버튼 너비
 }
 
@@ -141,13 +142,26 @@ export interface WidgetButton {
   focused?: boolean; // 처음 포커스 (menu 는 첫 버튼)
 }
 
-/** 위젯: 키트 프리팹을 한 줄로 놓는다 (x, y = 가운데, 월드 좌표). panel·button·menu·dialogue 중 하나 */
+/** 슬라이더 위젯: 숫자 변수 하나를 left/right·누르기·끌기로 바꾼다 (소리 크기 등) */
+export interface WidgetSlider {
+  var: string; // 바꿀 숫자 변수
+  text?: string; // 위에 쓸 글 ({변수}·{@문자열 키})
+  min?: number; // 기본 0
+  max?: number; // 기본 100
+  step?: number; // 한 번에 바뀌는 양 (기본 10)
+  emit?: string; // 값이 바뀌면 내는 이벤트 (a=슬라이더)
+  w?: number; // 너비 (기본: ui.button.w)
+  focused?: boolean; // 처음 포커스
+}
+
+/** 위젯: 키트 프리팹을 한 줄로 놓는다 (x, y = 가운데, 월드 좌표). panel·button·menu·slider·dialogue 중 하나 */
 export interface WidgetDef {
   x: number;
   y: number;
   panel?: { w: number; h: number; color?: string }; // 색 상자 (color 를 주면 스타일 대신 그 색: 화면을 어둡게 덮을 때)
   button?: WidgetButton;
   menu?: WidgetButton[]; // 버튼 세로 목록: 첫 버튼이 (x, y), 아래로 이어진다
+  slider?: WidgetSlider;
   dialogue?: true; // 대화창(ui_dialogue) + 말하는 이 이름표(ui_speaker)
 }
 

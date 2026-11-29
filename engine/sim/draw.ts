@@ -317,6 +317,14 @@ function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: Pick<St
     out.push({ k: "rect", x: x - hw - o, y: y - hh - o, w: hw * 2 + o * 2, h: o, color, ...fade }, { k: "rect", x: x - hw - o, y: y + hh, w: hw * 2 + o * 2, h: o, color, ...fade });
     out.push({ k: "rect", x: x - hw - o, y: y - hh, w: o, h: hh * 2, color, ...fade }, { k: "rect", x: x + hw, y: y - hh, w: o, h: hh * 2, color, ...fade });
   }
+  // 슬라이더: 값만큼 왼쪽부터 채운다 (몸 위, 글자 아래. 가장자리는 조금 남긴다)
+  const sv = fieldCol(t, "slider.var")?.[r];
+  if (typeof sv === "string") {
+    const min = numCol(t, "slider.min")?.[r] ?? 0, max = numCol(t, "slider.max")?.[r] ?? 0;
+    const f = max > min ? Math.min(1, Math.max(0, (Number(shownVar(vars, sv) ?? min) - min) / (max - min))) : 0;
+    const pad = Math.min((numCol(t, "slider.pad")?.[r] ?? 0) * k, hh / 2);
+    if (f > 0) out.push({ k: "rect", x: x - hw + pad, y: y - hh + pad, w: (hw * 2 - pad * 2) * f, h: hh * 2 - pad * 2, color: String(fieldCol(t, "slider.fill")?.[r]), ...fade });
+  }
   const text = fieldCol(t, "label.text")?.[r];
   if (typeof text !== "string" || text === "") return;
   const shown = renderText(def, vars, text);

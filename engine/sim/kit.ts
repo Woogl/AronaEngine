@@ -1,5 +1,5 @@
-// UI 키트: 엔진이 주는 UI 프리팹(ui_button·ui_panel·ui_dialogue·ui_speaker·ui_choice)과 game.json widgets(패널·버튼·메뉴·대화창을 한 줄로 놓기). 모양은 game.json ui(스타일)가 정한다.
-import type { Component, GameDef, PrefabDef, UiStyle, Vec, WidgetButton } from "./types.ts";
+// UI 키트: 엔진이 주는 UI 프리팹(ui_button·ui_panel·ui_slider·ui_dialogue·ui_speaker·ui_choice)과 game.json widgets(패널·버튼·메뉴·슬라이더·대화창을 한 줄로 놓기). 모양은 game.json ui(스타일)가 정한다.
+import type { Component, GameDef, PrefabDef, UiStyle, Vec, WidgetButton, WidgetSlider } from "./types.ts";
 
 /** ui(스타일)에 적지 않은 값 */
 const DEFAULT_STYLE = {
@@ -10,18 +10,19 @@ const DEFAULT_STYLE = {
 };
 
 /** 적은 값 + 기본값으로 채운 스타일 */
-export function uiStyle(def: GameDef): typeof DEFAULT_STYLE & { button: { sprite?: string }; panel: { sprite?: string }; dialogue: { tagText: string } } {
+export function uiStyle(def: GameDef): typeof DEFAULT_STYLE & { button: { sprite?: string }; panel: { sprite?: string }; slider: { fill?: string; pad?: number }; dialogue: { tagText: string } } {
   const s: UiStyle = def.ui ?? {};
   return {
     text: { ...DEFAULT_STYLE.text, ...s.text },
     button: { ...DEFAULT_STYLE.button, ...s.button },
     panel: { ...DEFAULT_STYLE.panel, ...s.panel },
+    slider: { ...s.slider },
     dialogue: { ...DEFAULT_STYLE.dialogue, tagText: s.text?.color ?? DEFAULT_STYLE.text.color, ...s.dialogue },
   };
 }
 
 /** 키트 프리팹 이름 (게임은 이 이름으로 프리팹을 만들 수 없다) */
-export const KIT_PREFABS = ["ui_button", "ui_panel", "ui_dialogue", "ui_speaker", "ui_choice"] as const;
+export const KIT_PREFABS = ["ui_button", "ui_panel", "ui_slider", "ui_dialogue", "ui_speaker", "ui_choice"] as const;
 
 /** 이름표(ui_speaker)의 크기: 글자 크기의 배수 */
 const TAG_W = 7.5, TAG_H = 1.75;
@@ -36,6 +37,11 @@ export function kitPrefab(def: GameDef, name: string): PrefabDef | undefined {
       return button(s.button.w);
     case "ui_choice":
       return button(s.dialogue.choiceW);
+    case "ui_slider": {
+      // 버튼 모양의 홈을 채운다 (채움 색·여백은 ui.slider, 안 적으면 slider 컴포넌트 기본값)
+      const b = button(s.button.w);
+      return { ...b, components: { ...b.components, slider: { ...s.slider } } };
+    }
     case "ui_panel":
       return { color: s.panel.color, sprite: s.panel.sprite };
     case "ui_dialogue":
@@ -66,6 +72,17 @@ function buttonSpawn(b: WidgetButton, pos: Vec, focused: boolean): WidgetSpawn {
   return { prefab: "ui_button", pos, size: b.w === undefined ? undefined : { w: b.w }, components: { button: { ...act, focused }, label: { text: b.text } } };
 }
 
+/** 슬라이더 위젯 → button·slider·label 에 덮어쓸 값 */
+function sliderSpawn(sl: WidgetSlider, pos: Vec): WidgetSpawn {
+  const slider: Component = { var: sl.var };
+  if (sl.min !== undefined) slider.min = sl.min;
+  if (sl.max !== undefined) slider.max = sl.max;
+  if (sl.step !== undefined) slider.step = sl.step;
+  const button: Component = { focused: sl.focused === true };
+  if (sl.emit !== undefined) button.emit = sl.emit;
+  return { prefab: "ui_slider", pos, size: sl.w === undefined ? undefined : { w: sl.w }, components: { button, slider, label: { text: sl.text ?? "" } } };
+}
+
 /** widgets → 만들 엔티티들 (적은 순서대로: 뒤에 적은 것이 위에 그려진다) */
 export function widgetSpawns(def: GameDef): WidgetSpawn[] {
   const s = uiStyle(def);
@@ -76,6 +93,7 @@ export function widgetSpawns(def: GameDef): WidgetSpawn[] {
     if (w.button) out.push(buttonSpawn(w.button, pos, w.button.focused === true));
     // 메뉴: 첫 버튼이 (x, y), 아래로 버튼 높이 + gap 씩. 첫 버튼에 포커스
     for (const [i, b] of (w.menu ?? []).entries()) out.push(buttonSpawn(b, { x: w.x, y: w.y + i * (s.button.h + s.button.gap) }, i === 0));
+    if (w.slider) out.push(sliderSpawn(w.slider, pos));
     if (w.dialogue) {
       // 대화창 (x, y 가 가운데)과 그 왼쪽 위에 얹은 말하는 이 이름표
       const tag = kitPrefab(def, "ui_speaker")?.collider;

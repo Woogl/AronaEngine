@@ -17,6 +17,10 @@ export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
   look: { fields: { angle: 0, scale: 1, alpha: 1, blend: "normal" }, doc: "그리는 모습: 그림 가운데를 중심으로 angle 도(시계 방향)·scale 배·alpha(0~1)·blend(normal·add·multiply·screen). 좌우 반전 뒤에 돌리고, 보이기만 하며 글자(label)는 돌지 않는다 (docs/rules/game-art.md)" },
   lifespan: { fields: { ticks: 0 }, doc: "수명: 남은 틱. countdown { field: lifespan.ticks, destroyAtZero: true } 로 줄이고 0 이면 지운다 (잠깐 남는 시체·연기·폭발)" },
   tween: { fields: { ticks: 0 }, doc: "트윈 시계: 시작한 뒤 지난 틱 수 (엔진이 매 틱 끝에 1씩 늘림). tween 시스템 줄들이 이 시계로 필드를 바꾼다. 다시 시작은 ctx.setField(id, \"tween.ticks\", 0)" },
+  slider: {
+    fields: { var: "", min: 0, max: 100, step: 10, fill: "#ffd16680", pad: 4, held: false },
+    doc: "슬라이더 (button 과 함께, 키트 ui_slider): focus 가 숫자 변수 var 를 min~max 에서 step 씩 바꾸고 (모두 정수), 값만큼 가장자리 pad 안쪽을 fill 색으로 채워 그린다. held 는 누른 채 끄는 중 (focus 가 쓴다)",
+  },
   speaker: { fields: {}, doc: "말하는 이 이름표: dialogue 시스템이 지금 줄의 말하는 이를 이 엔티티의 label 에 쓴다 (키트 ui_speaker)" },
   pawn: { fields: { player: 1 }, doc: "조종 대상: 조작 모듈(inputMove·jump·followPointer·shoot)이 이 엔티티를 player 번 플레이어의 입력(ctx.player)으로만 움직인다. 없으면 누구의 입력이든 듣는다 (docs/rules/game-2d.md)" },
   parent: { fields: { id: 0, ox: 0, oy: 0, flip: true }, doc: "부모 엔티티 번호, 오프셋, flip(부모 facing 이 -1 이면 ox 반전·facing 따라감). 프리팹 children 이 붙이고 followParent 가 부모를 따라가게 한다" },
