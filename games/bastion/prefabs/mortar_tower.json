@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "tower",
-  "components": {"mortar":{},"tower":{"range":200,"everyTicks":110}},
-  "sprite": "mortar"
-}

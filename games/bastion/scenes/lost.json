@@ -1,16 +1,15 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "backdrop": {"sky":["#2b1b24","#5a0f24","#8f2a35"]},
   "bgm": "calm",
   "result": "lost",
-  "initial": [{"prefab":"warlord","pos":{"x":480,"y":170}}],
-  "systems": [
-    {"use":"sceneChange","with":{"action":["build","tap"],"scene":"title","afterTicks":60}},
-    {"use":"followParent"}
+  "widgets": [
+    {"panel":{"w":1024,"h":576,"color":"#1b263366"},"x":512,"y":288},
+    {"panel":{"w":560,"h":300,"color":"#1b2633cc"},"x":512,"y":288}
   ],
+  "initial": [{"prefab":"again_button","pos":{"x":512,"y":384}}],
+  "systems": [{"use":"sceneChange","with":{"action":["build","tap"],"scene":"title","afterTicks":60}}],
   "hud": [
-    {"text":"기지 함락","x":480,"y":310,"align":"center","size":56,"color":"#ffb3bd"},
-    {"text":"웨이브 {wave} 에서 기지가 무너졌다","x":480,"y":355,"align":"center","size":20,"color":"#ffffff"},
-    {"text":"클릭 · Space 로 처음으로","x":480,"y":470,"align":"center","size":20,"color":"#f3d6da"}
+    {"text":"기지 함락","x":512,"y":226,"align":"center","size":52,"color":"#ff8a80"},
+    {"text":"웨이브 {wave} 에서 무너졌다","x":512,"y":268,"align":"center","size":19,"color":"#ffffff"}
   ]
 }

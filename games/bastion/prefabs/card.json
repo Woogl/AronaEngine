@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"card":{},"label":{"size":18,"color":"#f2f6fa"}},
-  "collider": {"w":210,"h":46},
-  "color": "#31465c",
+  "components": {"card":{}},
+  "collider": {"w":192,"h":64},
+  "sprite": "card",
   "z": 0
 }
