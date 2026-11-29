@@ -1,4 +1,4 @@
-// Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간), 메뉴(시작·스테이지 선택·다시 도전)와 진행 저장, 6스테이지의 저절로 달리기(autoRun), 보스 슬라임 왕(king). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
+// Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간), 메뉴(시작·스테이지 선택·다시 도전)와 진행 저장, 6스테이지의 저절로 달리기(autoRun), 보스 그림자 소녀(king). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, opt, ref, str, system } from "../../engine/sim/params.ts";
 import { DEFAULT_COLLIDER, resolvePrefab } from "../../engine/sim/prefabs.ts";
@@ -157,7 +157,7 @@ const stageButtons = system(
   },
 );
 
-/** 보스 슬라임 왕: 걸어 다니다 뛰어올라 내려찍고(충격파), 머리를 밟히면 잠깐 기절한다. 단계(fsm.state)는 phases 모듈이 남은 체력으로 정한다 */
+/** 보스 그림자 소녀: 걸어 다니다 뛰어올라 내려찍고(충격파), 머리를 밟히면 잠깐 기절한다. 단계(fsm.state)는 phases 모듈이 남은 체력으로 정한다 */
 const king = system(
   {
     tag: ref("component"),
