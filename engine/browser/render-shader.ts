@@ -9,7 +9,7 @@ struct View { size: vec2f, scale: f32, scaleY: f32 }; // size: 게임 좌표 화
 struct Inst {
   @location(0) rect: vec4f,   // x, y, w, h (px)
   @location(1) uv: vec4f,     // u0, v0, u1, v1
-  @location(2) color: vec4f,  // 위 색 (rgba 0..1)
+  @location(2) color: vec4f,  // 위 색 (rgba 0..1). 텍스처: 바꿀 색 rgb 와 그 정도 a (0 = 그림 그대로)
   @location(3) color2: vec4f, // 아래 색 (세로 그라데이션)
   @location(4) mode: vec2f,   // x: 0 단색, 1 텍스처, 2 원, 3 선, 4 삼각형, 5 빛 (가운데에서 가장자리로 흐려지는 원) / y: 원 고리 굵기 (0 = 채움), 선 반폭 (px), 텍스처는 1 이면 부드럽게
   @location(5) turn: vec4f,   // x, y: 사각형을 가운데 기준으로 돌리는 cos, sin (삼각형은 셋째 꼭짓점) / z: 투명도 배수 / w: 1 이면 돌린 사각형 (가장자리를 부드럽게)
@@ -127,6 +127,7 @@ fn edgeCover(d: f32, soft: bool) -> f32 {
     } else {
       col = textureSampleLevel(atlas, samp, uv, 0.0);
     }
+    col = vec4f(mix(col.rgb, o.color.rgb, o.color.a), col.a); // 색 바꾸기 (tint·mix): 그림 색을 color.a 만큼 color.rgb 로, 투명도는 그림 그대로
   }
   if (o.fade.y > 0.5) {
     let edge = clamp((o.half - abs(o.local)) * view.scale + 0.5, vec2f(0.0), vec2f(1.0)); // 돌린 사각형: 변까지 거리로 가장자리 출력 1px 을 부드럽게

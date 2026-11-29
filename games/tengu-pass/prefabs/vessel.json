@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"pickup":{"kind":"vessel","amount":1},"trophy":{}},
+  "collider": {"w":12,"h":12},
+  "sprite": "heart",
+  "z": 3
+}

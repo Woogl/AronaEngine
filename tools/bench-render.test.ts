@@ -5,7 +5,7 @@ import { entities } from "../engine/sim/ecs.ts";
 import { builtinSystems } from "../engine/sim/systems.ts";
 import { validateDef } from "../engine/sim/validate.ts";
 import { createState, step } from "../engine/sim/world.ts";
-import { buildFrame } from "../engine/sim/draw.ts";
+import { buildFrame, MESH_STRIDE } from "../engine/sim/draw.ts";
 import { renderBench3dDef, renderBenchDef } from "./bench-render-def.ts";
 
 test("렌더 벤치 정의: 검증 통과, 스프라이트 n 개가 월드 안에서 움직인다", () => {
@@ -31,5 +31,7 @@ test("3D 렌더 벤치 정의: 검증 통과, 입체 n 개 + 바닥 판이 mesh 
   assert.equal(es.length, 201);
   assert.ok(es.every((e) => e.pos.x >= 0 && e.pos.x <= def.world.width && e.pos.y >= 0 && e.pos.y <= def.world.height));
   assert.ok(es.some((e, i) => e.pos.x !== before[i]));
-  assert.equal(buildFrame(def, s).cmds.filter((c) => c.k === "mesh").length, 201);
+  const meshes = buildFrame(def, s).cmds.flatMap((c) => (c.k === "mesh" ? [c] : []));
+  assert.equal(meshes.length, 5, "그림마다 명령 하나 (네 가지 입체 + 바닥 판)");
+  assert.equal(meshes.reduce((n, c) => n + c.at.length / MESH_STRIDE, 0), 201);
 });
