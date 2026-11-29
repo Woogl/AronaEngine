@@ -1,5 +1,4 @@
 {
-  "version": "1.15.0",
   "surface": [
     "__engine audioStream",
     "__engine clearSave",
@@ -700,6 +699,7 @@
     "npm run new",
     "npm run record",
     "npm run records:get",
+    "npm run release",
     "npm run schema",
     "npm run shots:diff",
     "npm run sim",
