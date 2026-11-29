@@ -138,6 +138,31 @@ test("용암 복도는 날개만으로는 못 건너 빠지고(체력 -1, 마지
   assert.ok(hero(yes)!.pos.x > 37 * TS, `건넜다 (x ${hero(yes)!.pos.x})`);
 });
 
+test("용암 복도는 날개만으로는 어떤 타이밍으로도 못 건너고, 점프 한 번 + 대시는 대시를 누르는 시점에 여유가 있다", () => {
+  const lavaEnd = 36 * TS;
+  const start = (dash: number, x: number) => {
+    const s = scenario(from("hall", { hasWing: 1, hasDash: dash })).wait(3);
+    place(s.state, hero(s.state)!.id, x, feet(7));
+    return s.wait(3);
+  };
+  const crossed = (s: ReturnType<typeof scenario>) => s.state.vars.hp === 5 && hero(s.state)!.pos.x > lavaEnd;
+  // 날개만: 출발 자리·달린 틱·첫 점프 길이·두 번째 점프 시점을 넓게 훑는다
+  const found: string[] = [];
+  for (const x of [29 * TS, 29.5 * TS, 30 * TS, 30.5 * TS]) {
+    const s0 = start(0, x);
+    for (let a = 0; a < 40; a += 6) for (const j1 of [8, 16]) for (let b = 0; b < 32; b += 4) {
+      const s = s0.fork().hold(["right"], a).hold(["right", "jump"], j1).hold(["right"], b).hold(["right", "jump"], 20).hold("right", 30);
+      if (crossed(s)) found.push(`x${x} a${a} j${j1} b${b}`);
+    }
+  }
+  assert.deepEqual(found, [], "대시 없이 건너는 입력이 없어야 한다");
+  // 대시: 용암 끝 가까이서 뛰고 공중 어디서든 대시를 누르면 대부분 건넌다
+  const s0 = start(1, 30 * TS - 20);
+  let ok = 0;
+  for (let c = 0; c < 20; c++) if (crossed(s0.fork().hold(["right"], 16).hold(["right", "jump"], Math.min(c, 16)).hold(["right"], Math.max(0, c - 16)).hold(["right", "dash"], 2).hold("right", 50))) ok++;
+  assert.ok(ok >= 12, `점프 뒤 대시 시점 20틱 중 ${ok}틱이 건넌다`);
+});
+
 test("대회랑 동쪽 기둥은 날개 없이는 한 번 뛰어서 닿지 않을 만큼 높고, 이단 점프로는 오른다", () => {
   const climb = (wing: number) => {
     const s = scenario(from("hall", { hasWing: wing })).wait(3);

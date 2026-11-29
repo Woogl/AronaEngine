@@ -109,7 +109,7 @@
         "tag": "hero",
         "action": "dash",
         "speed": 340,
-        "dashTicks": 14,
+        "dashTicks": 22,
         "cooldownTicks": 22,
         "ghost": "afterimage",
         "ghostEveryTicks": 3,
