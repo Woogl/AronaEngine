@@ -38,6 +38,8 @@ export interface NetSession {
   last: string[][];
   /** used[i][p] = states[i + 1] 을 만들 때 (p + 1)번의 입력으로 쓴 것 (예측 포함) */
   used: string[][][];
+  /** 기다리느라 못 넣은 내 입력 (다음에 나아갈 때 함께 넣는다: 그사이 짧게 누른 것이 사라지지 않게) */
+  carry: string[];
   /** 예측이 틀린 가장 이른 틱 (여기부터 다시 돌린다). 없으면 Infinity */
   dirty: number;
   /** acked[p] = (p + 1)번이 내 입력을 이 틱 앞까지 받았다 */
@@ -63,6 +65,8 @@ const SKEW_BLEND = 0.1;
 const SKEW_WAIT = 1;
 /** 받는 메시지의 상한: 한 메시지의 틱 수, 한 틱의 토큰 수, 토큰 길이 (네트워크에서 온 값은 믿지 않는다) */
 const MAX_PACKET_TICKS = 600;
+/** 상대가 알려 주는 lead 의 크기, 지금보다 앞선 틱의 입력·해시를 받아 두는 상한 (틱) */
+const MAX_AHEAD = 600;
 const MAX_TOKENS = 32;
 const MAX_TOKEN_CHARS = 32;
 
@@ -82,6 +86,7 @@ export function createNet(def: GameDef, systems: SystemRegistry, start: State, c
     have: each(() => start.tick),
     last: each(() => []),
     used: [],
+    carry: [],
     dirty: Infinity,
     acked: each(() => start.tick),
     unsent: [],
@@ -112,6 +117,11 @@ function run(s: NetSession, tick: number): GameEvent[] {
   const i = tick - s.base;
   const used = s.inputs.map((_, p) => inputAt(s, p, tick));
   s.used[i] = used;
+  // 끝난 판(won·lost)은 step 이 그대로 돌려준다: 마지막 틱의 이벤트를 틱마다 또 내지 않는다
+  if (s.states[i].status !== "playing") {
+    s.states[i + 1] = s.states[i];
+    return [];
+  }
   const next = step(s.def, s.systems, s.states[i], used.flatMap((tokens, p) => asPlayer(p + 1, tokens)));
   s.states[i + 1] = next;
   // 같은 틱을 다시 돌려 난 이벤트는 종류별로 이미 낸 수를 넘는 것만 낸다 (엔티티 번호는 예측에 따라 달라질 수 있어 종류로만 센다)
@@ -162,13 +172,15 @@ export function netAdvance(s: NetSession, tokens: readonly string[]): { state: S
   for (let t = s.dirty; t < now; t++) events.push(...run(s, t));
   s.dirty = Infinity;
   confirm(s);
-  // 2) 내 입력은 delay 틱 뒤의 것이다 (처음 delay 틱은 빈 입력). 기다리느라 못 나아간 틱의 입력은 이미 보냈으므로 그대로 둔다
+  // 2) 내 입력은 delay 틱 뒤의 것이다 (처음 delay 틱은 빈 입력). 기다리느라 못 나아간 틱의 입력은 이미 보냈으므로 그대로 두고, 그사이 누른 것은 다음 틱 입력에 합친다
   const mine = (list: string[]) => {
     if (s.config.players > 1) s.unsent.push(list);
     s.inputs[me][s.have[me]++ - s.base] = list;
   };
   while (s.have[me] < now + delay) mine([]);
-  if (s.have[me] === now + delay) mine((s.last[me] = clean(tokens)));
+  const fresh = clean(tokens);
+  if (s.have[me] === now + delay) mine((s.last[me] = [...new Set([...s.carry, ...fresh])])), (s.carry = []);
+  else s.carry = [...new Set([...s.carry, ...fresh.filter((t) => !/^[@~]/.test(t) && !s.last[me].includes(t))])]; // 이미 보낸 입력에 없던, 새로 누른 액션만 (자리 토큰은 그때의 것을 쓴다)
   // 3) 나아갈 수 있는가: 입력이 가장 늦은 플레이어보다 rollback 틱까지만 앞서고, 상대보다 한 틱 넘게 앞서 돌고 있으면 한 틱 쉰다
   const predicted = now + 1 - Math.min(...s.have);
   if (predicted > rollback) return { state: netState(s), events, stalled: true };
@@ -210,7 +222,7 @@ export function netReceive(s: NetSession, raw: unknown): boolean {
   s.unsent.splice(0, got - s.sentBase);
   s.sentBase = Math.max(s.sentBase, got);
   // 이어지는 틱만 받는다 (이미 받은 틱은 건너뛰고, 사이가 빈 메시지는 다음 것이 다시 싣고 온다)
-  for (let i = Math.max(0, s.have[p] - m.start); m.start <= s.have[p] && i < m.inputs.length; i++) {
+  for (let i = Math.max(0, s.have[p] - m.start); m.start <= s.have[p] && i < m.inputs.length && s.have[p] < netTick(s) + MAX_AHEAD; i++) {
     const tick = s.have[p];
     const tokens = clean(m.inputs[i]);
     if (tick < netTick(s) && !same(s.used[tick - s.base][p], tokens)) s.dirty = Math.min(s.dirty, tick);
@@ -218,7 +230,8 @@ export function netReceive(s: NetSession, raw: unknown): boolean {
     s.last[p] = tokens;
     s.have[p]++;
   }
-  s.skew[p] += ((leadOver(s, p) - m.lead) / 2 - s.skew[p]) * SKEW_BLEND;
-  if (Array.isArray(m.hash) && whole(m.hash[0]) && typeof m.hash[1] === "string" && m.hash[0] % HASH_EVERY === 0) s.theirs.set(m.hash[0], m.hash[1]);
+  const lead = Math.max(-MAX_AHEAD, Math.min(MAX_AHEAD, m.lead));
+  s.skew[p] += ((leadOver(s, p) - lead) / 2 - s.skew[p]) * SKEW_BLEND;
+  if (Array.isArray(m.hash) && whole(m.hash[0]) && typeof m.hash[1] === "string" && m.hash[1].length <= MAX_TOKEN_CHARS && m.hash[0] % HASH_EVERY === 0 && m.hash[0] <= netTick(s) + MAX_AHEAD) s.theirs.set(m.hash[0], m.hash[1]);
   return true;
 }

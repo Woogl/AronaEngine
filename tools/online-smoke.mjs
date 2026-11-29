@@ -1,6 +1,6 @@
 // 온라인 스모크: 브라우저 두 쪽이 실제 방 화면으로 초대 코드·응답 코드를 주고받아 WebRTC 로 이어지고, 같은 판을 같은 State 로 도는지 확인한다.
 //   node tools/online-smoke.mjs barrage
-// 확인하는 것: 방 만들기·참가하기 화면, 연결, 둘 다 같은 판 시작(1번·2번), 2번의 입력이 1번 화면에 닿음, 확정된 틱의 해시가 두 쪽에서 같음, 페이지 오류 없음
+// 확인하는 것: 방 만들기·참가하기 화면, 틀린 코드 거부, 연결, 다시 시작, 둘 다 같은 판 시작(1번·2번), 2번의 입력이 1번 화면에 닿음, 확정된 틱의 해시가 두 쪽에서 같음, 페이지 오류 없음
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 import { resolve } from "node:path";
@@ -52,7 +52,7 @@ try {
   const seats = [await host.evaluate(() => window.__engine.online().local), await guest.evaluate(() => window.__engine.online().local)];
   checks.seats = seats.join() === "1,2";
   // 4) 같은 판: 1번이 시작하고, 2번이 자기 시작 키로 끼어든다 (2번의 입력이 1번 화면에 닿는다)
-  await host.waitForTimeout(600); // 시작 화면의 sceneChange afterTicks 대기
+  for (const page of [host, guest]) await page.waitForFunction(() => window.__engine.getState().sceneTick > 40); // 시작 화면의 sceneChange afterTicks 를 틱으로 기다린다 (느린 CI 에서도)
   const scene = (page) => page.evaluate(() => window.__engine.getState().scene);
   const before = await scene(host);
   await host.keyboard.press(key("start"), { delay: 80 });
@@ -69,17 +69,24 @@ try {
   await host.waitForFunction(() => Object.keys(window.__engine.online().hashes).length >= 2, undefined, { timeout: 20000 });
   await guest.keyboard.up(def.actions.left.keys[0]);
   await host.waitForTimeout(1500);
-  const [a, b] = [await host.evaluate(() => window.__engine.online()), await guest.evaluate(() => window.__engine.online())];
+  const [a, b] = await Promise.all([host.evaluate(() => window.__engine.online()), guest.evaluate(() => window.__engine.online())]);
   if (!a || !b) throw new Error("온라인 판이 끊겼다: " + (await host.evaluate(() => document.querySelector("#arona-online-note")?.textContent)));
   const common = Object.keys(a.hashes).filter((t) => t in b.hashes).map(Number).sort((x, y) => y - x)[0];
   checks.sameHash = common > 0 && a.hashes[common] === b.hashes[common];
-  checks.advancing = a.tick > 120 && b.tick > 120 && Math.abs(a.tick - b.tick) <= 12;
+  checks.advancing = a.tick > 120 && b.tick > 120 && Math.abs(a.tick - b.tick) <= 30; // 두 쪽을 따로 읽는 사이의 차이까지 (반 초)
   await host.screenshot({ path: `dist/online-${game}-host.png` });
   await guest.screenshot({ path: `dist/online-${game}-guest.png` });
-  // 6) 한쪽이 나가면 남은 쪽은 혼자 하는 판으로 돌아간다
+  // 6) 다시 시작: 참가한 쪽이 R 을 누르면 방을 만든 쪽이 새 판을 열어 둘 다 2번째 판이 된다 (누르고 있어도 한 번만)
+  await guest.keyboard.down("r");
+  for (const page of [host, guest]) await page.waitForFunction(() => window.__engine.online()?.round >= 2);
+  await guest.keyboard.up("r");
+  await host.waitForTimeout(500);
+  const rounds = await Promise.all([host, guest].map((page) => page.evaluate(() => [window.__engine.online().round, window.__engine.getState().scene])));
+  checks.again = rounds.join() === [[2, before], [2, before]].join();
+  // 7) 한쪽이 나가면 남은 쪽은 알림을 띄우고 혼자 하는 판으로 돌아간다
   await guest.close();
   await host.waitForFunction(() => !window.__engine.online(), undefined, { timeout: 15000 });
-  checks.leave = await host.evaluate(() => !!document.querySelector("#arona-online-note")?.textContent && window.__engine.getState().tick >= 0);
+  checks.leave = await host.evaluate(() => !!document.querySelector("#arona-online-note")?.textContent);
   result = { host: { tick: a.tick, stalls: a.stalls, rollbacks: a.rollbacks }, guest: { tick: b.tick, stalls: b.stalls, rollbacks: b.rollbacks }, hashAt: common, checks, errors };
 } catch (e) {
   errors.push(String(e));

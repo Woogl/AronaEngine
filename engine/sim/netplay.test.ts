@@ -165,6 +165,31 @@ test("기다리기: 상대 입력이 rollback 틱 넘게 안 오면 멈추고, �
   assert.ok(Math.abs(netTick(a) - netTick(b)) <= 1);
 });
 
+test("끝난 판: 승패가 난 뒤에는 마지막 틱의 이벤트를 다시 내지 않는다", () => {
+  const over = { ...systems, play: system({}, "테스트: 5틱에 끝난다", (ctx) => void (ctx.game.tick === 5 && (ctx.emit("boom"), (ctx.game.status = "lost")))) };
+  const s = createNet(def, over, createState(def, 7), { players: 1, local: 1, delay: 0, rollback: 0 });
+  const events: GameEvent[] = [];
+  for (let f = 0; f < 40; f++) events.push(...netAdvance(s, []).events);
+  assert.equal(netState(s).status, "lost");
+  assert.equal(events.filter((e) => e.type === "boom").length, 1);
+});
+
+test("기다리는 동안 짧게 누른 입력은 사라지지 않고 다음 틱에 들어간다", () => {
+  const s0 = createState(def, 7);
+  const a = createNet(def, systems, s0, { players: 2, local: 1, delay: 1, rollback: 2 });
+  const b = createNet(def, systems, s0, { players: 2, local: 2, delay: 1, rollback: 2 });
+  while (!netAdvance(a, []).stalled);
+  assert.equal(netAdvance(a, ["fire"]).stalled, true, "기다리는 틱에 눌렀다 뗐다");
+  assert.equal(netAdvance(a, []).stalled, true);
+  for (let f = 0; f < 20; f++) {
+    netReceive(a, netPacket(b, 1));
+    netReceive(b, netPacket(a, 2));
+    netAdvance(a, []);
+    netAdvance(b, []);
+  }
+  assert.ok(Number(netConfirmed(b).players[0].vars.shots) > 0, "상대 화면에서도 쏘았다");
+});
+
 test("어긋남: 같은 틱의 확정 해시가 상대와 다르면 desync 에 그 틱을 적는다", () => {
   const { peers } = play(2, 200, { latency: 1, jitter: 0, loss: 0 }, { rollback: 10 });
   assert.equal(peers[0].desync, undefined);
@@ -186,6 +211,10 @@ test("받은 메시지: 꼴이 틀리면 버리고, 다른 플레이어의 것�
   assert.equal(a.have[1], 1);
   assert.equal(netReceive(a, { ...ok, inputs: [["left"], ["fire"]] }), true);
   assert.deepEqual([a.have[1], a.inputs[1][0], a.inputs[1][1]], [2, ["right"], ["fire"]], "이미 받은 틱은 바꾸지 않는다");
+  // 터무니없는 lead·먼 미래의 입력·해시로 받는 쪽을 멈추거나 메모리를 채우지 못한다
+  for (let i = 0; i < 5; i++) netReceive(a, { ...ok, start: a.have[1], inputs: Array.from({ length: 600 }, () => []), lead: -1e300, hash: [6e6, "x"] });
+  assert.ok(a.have[1] <= 600 && a.theirs.size === 0 && Math.abs(a.skew[1]) < 600, `${a.have[1]} ${a.skew[1]}`);
+  assert.equal(netAdvance(a, []).stalled, false);
   assert.throws(() => createNet(def, systems, s0, { players: 4, local: 1, delay: 0, rollback: 0 }), /players 4 는 1~3/);
   assert.throws(() => createNet(def, systems, s0, { players: 2, local: 3, delay: 0, rollback: 0 }), /local 3/);
 });

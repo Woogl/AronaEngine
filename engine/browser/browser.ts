@@ -6,9 +6,9 @@ import { createFx } from "./fx.ts";
 import { createInput } from "./input.ts";
 import { createInspector } from "./inspector.ts";
 import { createKeymap, openKeySettings } from "./keys.ts";
-import { onlineText, openLobby } from "./lobby.ts";
+import { openLobby } from "./lobby.ts";
 import type { Link } from "./net.ts";
-import { createNet, NET_DEFAULTS, netAdvance, netConfirmed, netPacket, netReceive, netTick, type NetSession } from "../sim/netplay.ts";
+import { createOnline, type Online } from "./online.ts";
 import { viewSize } from "../sim/camera.ts";
 import { buildFrame, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
@@ -102,15 +102,6 @@ function createPlays(game: string) {
     },
   };
 }
-
-/** 온라인: 상대 소식이 이만큼(ms) 없으면 끊긴 것으로 본다 */
-const ONLINE_SILENCE_MS = 8000;
-/** 온라인: 화면이 멈춘 탭에서도 이 간격(ms)으로 소식을 보낸다 (상대가 끊긴 것으로 보지 않게) */
-const ONLINE_BEAT_MS = 500;
-/** 온라인: 이만큼(틱) 이어서 못 나아가면 "상대를 기다리는 중" 을 띄운다 */
-const ONLINE_WAIT_TICKS = 30;
-/** 온라인 알림이 떠 있는 시간(ms) */
-const ONLINE_NOTE_MS = 6000;
 
 /** __engine.shown() 이 기다리는 프레임 수 상한 (넘으면 그리기가 실패하는 것으로 보고 거부한다) */
 const SHOWN_MAX_FRAMES = 600;
@@ -300,100 +291,49 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       draw();
     },
   });
-  // 온라인 판 (game.json online): 이어진 상대와 같은 판을 넷플레이 세션(engine/sim/netplay.ts)으로 돌린다. 기기마다 한 플레이어 (방을 만든 쪽이 1번), 내 장치는 모두 내 것이다.
-  // 판은 방을 만든 쪽이 연다: 시드와 저장값을 보내 둘이 같은 State 에서 시작한다 (저장은 방을 만든 쪽만 쓴다). 되감기·값 고치기·플레이 기록은 혼자 하는 판에서만.
-  const note = document.createElement("p");
-  note.id = "arona-online-note";
-  note.style.cssText = `position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:15;margin:0;padding:6px 14px;border-radius:8px;background:rgba(2,6,23,.85);color:#ffd166;font:bold 14px ${FONT_FAMILY};pointer-events:none`;
-  let noteTimer = 0;
-  const say = (text: string, ms = 0) => {
-    clearTimeout(noteTimer);
-    note.textContent = text;
-    if (text) document.body.append(note);
-    else note.remove();
-    if (ms) noteTimer = window.setTimeout(() => say(""), ms);
-  };
+  // 온라인 판 (game.json online, engine/browser/online.ts): 이어지면 틱을 넷플레이 세션이 돌린다. 되감기·값 고치기·플레이 기록은 혼자 하는 판에서만 된다
+  let online: Online | undefined;
   const connect = (link: Link, local: number) => {
-    const text = onlineText(def, state);
-    let session: NetSession | undefined;
-    let roundNo = 0;
-    let heard = performance.now();
-    let waited = 0; // 이어서 못 나아간 틱 수
-    let stalls = 0, rollbacks = 0;
-    const other = local === 1 ? 2 : 1;
-    const begin = (no: number, s: number, sv: Vars) => {
-      keepRound(true); // 혼자 하던 판은 여기서 끝난다
-      roundNo = no;
-      seed = s;
-      saved = sv;
-      newRound(createState(def, seed, saved), false);
-      fx.clear();
-      shown = undefined;
-      waited = 0;
-      session = createNet(def, systems, state, { players: 2, local, ...NET_DEFAULTS });
-    };
-    const open = (s: number) => {
-      const sv = session ? save.pick(netConfirmed(session).vars) : save.load();
-      link.send("ctl", { t: "start", round: roundNo + 1, seed: s, saved: sv, build: BUILD, game: def.id });
-      begin(roundNo + 1, s, sv);
-    };
-    const leave = (why: string) => {
-      if (online !== me) return;
-      online = undefined;
-      clearInterval(beat);
-      link.close();
-      say(why, ONLINE_NOTE_MS);
-      saved = save.load(); // 참가한 쪽은 상대의 저장값으로 하던 판이었다: 내 저장값으로 돌아간다
-      newRound(createState(def, seed, saved), false);
-      fx.clear();
-      shown = undefined;
-    };
-    const send = () => session && link.send("in", { r: roundNo, p: netPacket(session, other) });
-    const beat = setInterval(send, ONLINE_BEAT_MS);
-    link.onClose = () => leave(text("lost"));
-    link.onMessage = (kind, raw) => {
-      heard = performance.now();
-      const m = (typeof raw === "object" && raw !== null ? raw : {}) as { t?: unknown; r?: unknown; p?: unknown; round?: unknown; seed?: unknown; saved?: unknown; build?: unknown; game?: unknown };
-      if (kind === "in") return void (session && m.r === roundNo && netReceive(session, m.p));
-      if (m.t === "again" && local === 1) return open((seed + 1) | 0);
-      if (m.t !== "start" || local === 1 || typeof m.round !== "number" || m.round <= roundNo || typeof m.seed !== "number" || !Number.isInteger(m.seed)) return;
-      if (m.build !== BUILD || m.game !== def.id) return leave(text("version"));
-      const sv = typeof m.saved === "object" && m.saved !== null ? (m.saved as Vars) : {};
-      begin(m.round, m.seed, Object.fromEntries(Object.entries(save.pick(sv)).filter(([, v]) => ["number", "string", "boolean"].includes(typeof v))));
-    };
-    const me = {
+    online = createOnline(
+      {
+        def,
+        systems,
+        build: BUILD,
+        readInput: () => input.read(1),
+        padPressed: () => input.anyPadButton(),
+        now: () => performance.now(),
+        loadSave: save.load,
+        pickSave: save.pick,
+        writeSave: save.write,
+        begin: (s, sv) => {
+          keepRound(true); // 혼자 하던 판은 여기서 끝난다 (온라인 판은 기록하지 않는다)
+          seed = s;
+          saved = sv;
+          newRound(createState(def, seed, saved), false);
+          fx.clear();
+          shown = undefined;
+          return state;
+        },
+        show: (next, events) => {
+          const depth = state.below.length;
+          state = next;
+          audio.onEvents(events);
+          fx.onEvents(events, state.scene, shown);
+          if (state.below.length !== depth) fx.clearWorld();
+        },
+        left: () => {
+          online = undefined;
+          saved = save.load(); // 참가한 쪽은 상대의 저장값으로 하던 판이었다: 내 저장값으로 돌아간다
+          newRound(createState(def, seed, saved), false);
+          fx.clear();
+          shown = undefined;
+        },
+      },
+      link,
       local,
-      again: () => (local === 1 ? open((seed + 1) | 0) : link.send("ctl", { t: "again" })),
-      /** 한 틱: 내 입력을 넣어 나아간다 (상대를 기다리느라 못 나아갈 수도 있다) */
-      tick: () => {
-        if (!session) return;
-        const before = session.dirty;
-        const depth = state.below.length;
-        const r = netAdvance(session, input.read(1));
-        if (before < Infinity) rollbacks++;
-        state = r.state;
-        audio.onEvents(r.events);
-        fx.onEvents(r.events, state.scene, shown);
-        if (state.below.length !== depth) fx.clearWorld();
-        if (local === 1) save.write(netConfirmed(session).vars);
-        waited = r.stalled ? waited + 1 : 0;
-        if (r.stalled) stalls++;
-        if (waited === ONLINE_WAIT_TICKS) say(text("waiting"));
-        else if (!waited && note.textContent === text("waiting")) say("");
-        if (session.desync !== undefined) leave(text("desync"));
-        else if (state.status !== "playing" && input.anyPadButton()) me.again();
-      },
-      /** 프레임마다: 상대에게 소식을 보내고, 소식이 끊겼는지 본다 */
-      frame: (now: number) => {
-        send();
-        if (now - heard > ONLINE_SILENCE_MS) leave(text("lost"));
-      },
-      info: () => ({ local, round: roundNo, tick: session ? netTick(session) : 0, stalls, rollbacks, hashes: Object.fromEntries(session?.hashes ?? []) }),
-    };
-    online = me;
-    if (local === 1) open((Date.now() % 1e9) | 0);
+      (Date.now() % 1e9) | 0,
+    );
   };
-  let online: { local: number; again(): void; tick(): void; frame(now: number): void; info(): { local: number; round: number; tick: number; stalls: number; rollbacks: number; hashes: Record<string, string> } } | undefined;
   const dtMs = 1000 / def.tickRate;
   let acc = 0;
   let last = performance.now();
@@ -436,6 +376,10 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   requestAnimationFrame(frame);
 
+  /** 판을 혼자 되감거나 고치는 디버그 API 는 온라인 판에서 오류다 (둘이 같은 틱을 돌아야 한다) */
+  const soloOnly = (name: string) => {
+    if (online) throw new Error(`${name}: 온라인 판에서는 쓸 수 없다 (혼자 하는 판에서만)`);
+  };
   const api = {
     def,
     getState: () => structuredClone(state),
@@ -451,10 +395,12 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     inspect: (on?: boolean) => (on === undefined ? inspector.enabled : (inspector.enabled = on)),
     pause: () => void (paused = true),
     resume: () => void (paused = false),
+    /** 다시 시작 (온라인 판은 방을 만든 쪽이 새 판을 열어 둘이 함께: 시드는 그쪽이 정한다) */
     reset: (s?: number) => (online ? online.again() : reset(s)),
     /** 일시정지 상태에서 n틱 진행 (AI가 결정론적으로 조작할 때). 포인터는 "@x,y" 액션으로 (화면 좌표) */
     step: (n = 1, actions: string[] = []) => {
-      for (let i = 0; i < n && state.status === "playing" && !online; i++) {
+      soloOnly("step");
+      for (let i = 0; i < n && state.status === "playing"; i++) {
         tick(actions);
         fx.update(1 / def.tickRate);
       }
@@ -462,11 +408,11 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       return api.getState();
     },
     /** 되감기: 이번 판의 n틱째(0 ~ 지금까지 돌린 틱 수) 상태로 가서 멈춘다. 거기서 step·resume 하면 그 뒤 기록을 버리고 이어 간다 */
-    seek: (n: number) => (seek(n), api.getState()),
+    seek: (n: number) => (soloOnly("seek"), seek(n), api.getState()),
     /** 변수 값을 고친다 (같은 타입만). 고친 State 가 새 리플레이의 시작이 된다 (exportReplay 의 그 판에 start 로 남는다) */
-    setVar: (name: string, value: Scalar) => (edit(withVar(state, name, value)), api.getState()),
+    setVar: (name: string, value: Scalar) => (soloOnly("setVar"), edit(withVar(state, name, value)), api.getState()),
     /** 엔티티 값을 고친다: path 는 pos.x·vel.y 같은 코어 값이나 "컴포넌트.필드". 고친 State 가 새 리플레이의 시작이 된다 */
-    setField: (id: number, path: string, value: Scalar) => (edit(withField(state, id, path, value)), api.getState()),
+    setField: (id: number, path: string, value: Scalar) => (soloOnly("setField"), edit(withField(state, id, path, value)), api.getState()),
     /** 지금 상태를 그린 프레임이 화면에 오르면 끝나는 Promise (일시정지 중에 스크린샷을 찍기 전에 기다린다. 화면 출력은 한두 프레임 늦고 readback 출력은 더 늦다) */
     shown: () =>
       new Promise<void>((done, fail) => {
@@ -500,7 +446,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     particles: () => fx.count,
     /** 저장 데이터 삭제 (다음 reset 부터 기본값) */
     clearSave: () => {
-      if (online) return;
+      soloOnly("clearSave");
       keepRound(true);
       save.clear();
       saved = {};

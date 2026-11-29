@@ -20,6 +20,7 @@ const TEXT = {
   connect: ["연결", "Connect"],
   reply: ["응답 코드 만들기", "Make reply code"],
   connecting: ["연결하는 중…", "Connecting…"],
+  failed: ["연결하지 못했습니다. 처음으로 돌아가 코드를 새로 만들어 주세요 (두 사람의 망이 직접 연결을 막고 있을 수 있습니다)", "Could not connect. Go back and make new codes (your networks may be blocking direct connections)"],
   badCode: ["코드가 맞지 않습니다. 통째로 다시 복사해 주세요", "That code does not look right. Copy the whole code again"],
   note: [
     "서버 없이 두 브라우저를 직접 잇습니다. 양쪽 다 엄격한 공유기나 회사·학교 망 뒤에 있으면 연결되지 않을 수 있습니다. 두 사람 모두 같은 주소의 같은 판(버전)을 열어야 합니다.",
@@ -101,16 +102,19 @@ export function openLobby(def: GameDef, state: Pick<State, "vars">, onDone: (lin
     let room: Awaited<ReturnType<typeof hostLink>> | undefined;
     let stale = false;
     cancel = () => ((stale = true), room?.cancel());
+    let accepted = false;
     const connect = async () => {
-      if (!room) return;
-      status.textContent = (await room.accept(theirs.value)) ? t("connecting") : t("badCode");
+      if (!room || accepted) return;
+      accepted = true; // 응답 코드는 한 번만 받는다 (받는 중에 또 눌러도)
+      accepted = await room.accept(theirs.value);
+      if (!stale && status.textContent !== t("failed")) status.textContent = accepted ? t("connecting") : t("badCode");
     };
     void hostLink().then((r) => {
       if (stale) return r.cancel();
       room = r;
       mine.value = r.code;
       status.textContent = "";
-      void r.link.then((link) => (stale ? link.close() : finish(link, 1)));
+      r.link.then((link) => (stale ? link.close() : finish(link, 1)), () => stale || (status.textContent = t("failed")));
     });
   };
   const join = () => {
@@ -121,17 +125,20 @@ export function openLobby(def: GameDef, state: Pick<State, "vars">, onDone: (lin
     let stale = false;
     let seat: Awaited<ReturnType<typeof joinLink>> = undefined;
     cancel = () => ((stale = true), seat?.cancel());
+    let busy = false;
     const reply = async () => {
-      if (seat) return;
+      if (seat || busy) return;
+      busy = true;
       status.textContent = t("making");
       const s = await joinLink(theirs.value);
+      busy = false;
       if (stale) return s?.cancel();
       if (!s) return void (status.textContent = t("badCode"));
       seat = s;
       mine.value = s.code;
       show(true);
       status.textContent = "";
-      void s.link.then((link) => (stale ? link.close() : finish(link, 2)));
+      s.link.then((link) => (stale ? link.close() : finish(link, 2)), () => stale || (status.textContent = t("failed")));
     };
     page(step(t("pasteInvite")), theirs, button("reply", t("reply"), () => void reply()), ...second, button("back", t("back"), menu));
   };

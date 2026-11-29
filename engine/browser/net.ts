@@ -17,10 +17,8 @@ export type LinkKind = "ctl" | "in";
 /** 이어진 상대 하나 */
 export interface Link {
   send(kind: LinkKind, message: unknown): void;
-  /** 받은 메시지 (JSON 으로 푼 값: 꼴은 받는 쪽이 검사한다) */
-  onMessage: (kind: LinkKind, message: unknown) => void;
-  /** 끊겼다 (한 번만) */
-  onClose: () => void;
+  /** 듣기 시작한다 (한 번): onMessage = 받은 메시지 (JSON 으로 푼 값: 꼴은 받는 쪽이 검사한다. 듣기 전에 온 것도 순서대로 준다), onClose = 끊겼다 (한 번만) */
+  listen(onMessage: (kind: LinkKind, message: unknown) => void, onClose: () => void): void;
   close(): void;
 }
 
@@ -53,25 +51,21 @@ const gathered = (pc: RTCPeerConnection): Promise<void> =>
     pc.addEventListener("icegatheringstatechange", () => pc.iceGatheringState === "complete" && (clearTimeout(timer), done()));
   });
 
-/** 두 채널이 열리면 끝나는 Link. 채널은 방을 만든 쪽이 만들고 참가한 쪽은 받는다 */
+/** 두 채널이 열리면 끝나는 Link (끝내 이어지지 못하면 거부된다). 채널은 방을 만든 쪽이 만들고 참가한 쪽은 받는다 */
 function linkOf(pc: RTCPeerConnection, channels: Promise<Record<LinkKind, RTCDataChannel>>): Promise<Link> {
-  return channels.then(async (ch) => {
-    const kinds: LinkKind[] = ["ctl", "in"];
-    await Promise.all(kinds.map((k) => ch[k].readyState === "open" || new Promise((done) => ch[k].addEventListener("open", done, { once: true }))));
+  const kinds: LinkKind[] = ["ctl", "in"];
+  const failed = new Promise<never>((_, fail) => pc.addEventListener("connectionstatechange", () => (pc.connectionState === "failed" || pc.connectionState === "closed") && fail(new Error(pc.connectionState))));
+  const opened = channels.then(async (ch) => {
+    // 듣는 쪽이 붙기 전에 온 메시지(연결되자마자 오는 판 시작)는 모아 두었다가 준다
+    let waiting: [LinkKind, unknown][] | undefined = [];
+    let onMessage = (kind: LinkKind, message: unknown): void => void waiting?.push([kind, message]);
+    let onClose = () => {};
     let closed = false;
-    const link: Link = {
-      send: (kind, message) => {
-        if (!closed && ch[kind].readyState === "open") ch[kind].send(JSON.stringify(message));
-      },
-      onMessage: () => {},
-      onClose: () => {},
-      close: () => shut(),
-    };
     const shut = () => {
       if (closed) return;
       closed = true;
       pc.close();
-      link.onClose();
+      onClose();
     };
     for (const k of kinds) {
       ch[k].addEventListener("close", shut);
@@ -83,12 +77,28 @@ function linkOf(pc: RTCPeerConnection, channels: Promise<Record<LinkKind, RTCDat
         } catch {
           return;
         }
-        link.onMessage(k, message);
+        onMessage(k, message);
       });
     }
+    await Promise.all(kinds.map((k) => ch[k].readyState === "open" || new Promise((done) => ch[k].addEventListener("open", done, { once: true }))));
     pc.addEventListener("connectionstatechange", () => (pc.connectionState === "failed" || pc.connectionState === "closed") && shut());
+    const link: Link = {
+      send: (kind, message) => {
+        if (!closed && ch[kind].readyState === "open") ch[kind].send(JSON.stringify(message));
+      },
+      listen: (message, close) => {
+        const early = waiting ?? [];
+        waiting = undefined;
+        onMessage = message;
+        onClose = close;
+        if (closed) return close();
+        for (const [k, m] of early) message(k, m);
+      },
+      close: shut,
+    };
     return link;
   });
+  return Promise.race([opened, failed]);
 }
 
 /** 방 만들기: code = 상대에게 건넬 초대 코드. accept(응답 코드) 를 부르면 이어진다 (코드가 틀리면 false). link 는 이어진 뒤에 끝난다 */
