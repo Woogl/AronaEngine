@@ -254,3 +254,75 @@ test("악마를 쓰러뜨리면 무너진 뒤 엔딩(승리) 화면으로 가고
   assert.ok(Number(s.state.vars.best) > 0);
   assert.notEqual(s.state.vars.bestText, "-");
 });
+
+/** 성문 바닥(8줄) 위 col~col+3 칸에 top 줄부터 바닥까지 벽을 세우고 적을 뺀 정의 (턱 오르기 시험용) */
+function gateWall(col: number, top: number) {
+  const gate = def.scenes!.gate;
+  const rows = gate.tilemap!.rows.map((row, y) => {
+    const r = row.replace(/[hc]/g, ".");
+    return y >= top && y <= 7 ? r.slice(0, col) + "GGGG" + r.slice(col + 4) : r;
+  });
+  return { def: { ...def, startScene: "gate", scenes: { ...def.scenes, gate: { ...gate, tilemap: { ...gate.tilemap!, rows } } } }, systems };
+}
+
+test("↓ 를 누르고 있으면 기사가 숙여 몸이 낮아지고 멈춰 서며, 떼면 다시 선다", () => {
+  const s = scenario(from("gate")).wait(5);
+  const y0 = hero(s.state)!.pos.y + hero(s.state)!.collider.h / 2;
+  s.hold(["down", "right"], 20);
+  const h = hero(s.state)!;
+  assert.ok(h.collider.h < 30, `키 ${h.collider.h}`);
+  assert.ok(Math.abs(h.pos.y + h.collider.h / 2 - y0) < 1, "발은 그대로");
+  assert.equal(h.components.hero?.pose, "crouch");
+  s.wait(3);
+  assert.equal(hero(s.state)!.collider.h, 38, "떼면 선다");
+});
+
+test("↑ 를 누르고 베면 칼날이 머리 위에, 숙여 베면 낮게, 땅에서 두 번 누르면 두 번째 타로 멀리 찌른다", () => {
+  const blade = (keys: string[], second = false) => {
+    const s = scenario(from("gate")).wait(5);
+    const h0 = hero(s.state)!;
+    s.hold([...keys, "attack"], 1).hold(keys, 6);
+    if (second) {
+      s.hold([...keys, "attack"], 1);
+      for (let i = 0; i < 30 && !(hero(s.state)!.components.hero?.combo && all(s.state, C.slash).length); i++) s.hold(keys, 1);
+    }
+    const b = all(s.state, C.slash)[0];
+    assert.ok(b, `${keys} 칼날`);
+    return { dx: b.pos.x - h0.pos.x, dy: b.pos.y - hero(s.state)!.pos.y, pose: hero(s.state)!.components.hero?.pose };
+  };
+  const side = blade([]), up = blade(["up"]), low = blade(["down"]), thrust = blade([], true);
+  assert.ok(up.dy < side.dy - 20, `위 ${up.dy} < 앞 ${side.dy}`);
+  assert.equal(up.pose, "upslash");
+  assert.ok(low.dy > side.dy, `낮게 ${low.dy} > 앞 ${side.dy}`);
+  assert.equal(low.pose, "crouchslash");
+  assert.ok(thrust.dx > side.dx + 8, `찌르기 ${thrust.dx} > ${side.dx}`);
+  assert.equal(thrust.pose, "thrust");
+});
+
+test("공중에서 ↓ 를 누르고 베면 아래로 찍어 내려가고, 적을 맞히면 튀어 오른다", () => {
+  const s = scenario(from("gate", { hp: 99 })).wait(3);
+  const dog = all(s.state, C.hound)[0];
+  place(s.state, hero(s.state)!.id, dog.pos.x, dog.pos.y - 110);
+  s.wait(1).hold(["down", "attack"], 1).hold("down", 2);
+  assert.equal(hero(s.state)!.components.hero?.pose, "plunge");
+  const n = s.events.length;
+  s.within(40, (st) => (hero(st)?.vel.y ?? 0) < -100, "맞히고 튀어 오른다", "down");
+  s.wait(12);
+  assert.equal(s.events.slice(n).filter((e) => e.type === "strike").length, 1, "한 번 찍으면 한 번만 벤다 (남은 칼날이 더 베지 않는다)");
+});
+
+test("공중에서 벽 쪽을 누르면 한 번 뛰어 닿지 않는 3칸 턱을 잡고 오르지만, 4칸 벽(날개 관문)은 못 오른다", () => {
+  const climb = (top: number) => {
+    const s = scenario(gateWall(18, top)).wait(5);
+    place(s.state, hero(s.state)!.id, 18 * TS - 30, feet(8));
+    s.wait(2);
+    for (let i = 0; i < 60; i++) {
+      s.hold(i < 20 ? ["jump", "right"] : ["right"], 1);
+    }
+    return { y: hero(s.state)!.pos.y, climbed: s.events.some((e) => e.type === "climb") };
+  };
+  const three = climb(5);
+  assert.ok(three.climbed && three.y < feet(5) + 1, `3칸 턱 위 ${three.y}`);
+  const four = climb(4);
+  assert.ok(!four.climbed && four.y > feet(8) - 1, `4칸 벽 아래 ${four.y}`);
+});
