@@ -122,6 +122,16 @@ test("모서리만 맞닿은 상자 사이로는 지나가지 않는다", () => 
   const m = navMesh(flat(100, 100, { cell: 10 }, [[25, 25, 50, 50], [75, 75, 50, 50]]));
   const path = findPath(m, { x: 80, y: 20 }, { x: 20, y: 80 });
   assert.deepEqual(path[path.length - 1], { x: 50, y: 50 }, "건너편은 닿지 않으니 가장 가까운 자리까지");
+  // 맞닿은 모서리를 지나는 격자선을 따라가도 새지 않는다
+  const pinch = navMesh(flat(40, 40, { cell: 10 }, [[30, 10, 20, 20], [10, 30, 20, 20]]));
+  assert.deepEqual(findPath(pinch, { x: 20, y: 5 }, { x: 20, y: 35 }), [{ x: 20, y: 20 }]);
+  assert.deepEqual(findPath(pinch, { x: 5, y: 20 }, { x: 35, y: 20 }), [{ x: 20, y: 20 }]);
+  // 돌아갈 길이 있으면 돌아간다
+  const around = navMesh(flat(60, 60, { cell: 10 }, [[40, 20, 20, 20], [20, 40, 20, 20]]));
+  const detour = findPath(around, { x: 30, y: 15 }, { x: 30, y: 45 });
+  walk(around, { x: 30, y: 15 }, detour);
+  assert.deepEqual(detour[detour.length - 1], { x: 30, y: 45 });
+  assert.ok(detour.length > 1, JSON.stringify(detour));
 });
 
 test("이어진 길이 없으면 도착점에 가장 가까이 가는 길", () => {
@@ -159,7 +169,7 @@ test("검증: cell·radius·climb·step·blocks", () => {
   const scene = { ...shared, terrain: { cell: 100, color: "#0f0", heights: [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]] } };
   shared.scenes = { play: {} };
   assert.match(navErrors(shared, () => scene).join(), /scenes\.play\.nav\.cell: 지형 칸/);
-  const bad = flat(400, 300, { cell: 0, radius: -1, climb: 0, step: -1, blocks: ["ghost"] });
+  const bad = flat(400, 300, { cell: 0.5, radius: -1, climb: 0, step: -1, blocks: ["ghost"] });
   assert.equal(navErrors(bad, () => bad).length, 5);
   const huge = flat(400_000, 400_000, { cell: 10 });
   assert.match(navErrors(huge, () => huge).join(), /너무 크다/);

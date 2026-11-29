@@ -179,13 +179,21 @@ function clear(m: NavMesh, a: Vec, b: Vec): boolean {
   }
   ts.sort((x, y) => x - y);
   let pc = NaN, pr = NaN;
+  let lo = true, hi = true; // 경계선을 따라갈 때 선의 어느 쪽(작은 쪽 칸·큰 쪽 칸)으로 지금까지 이어져 왔는가
   for (let i = 1; i < ts.length; i++) {
     if (ts[i] === ts[i - 1]) continue;
     const t = (ts[i - 1] + ts[i]) / 2, x = a.x + dx * t, y = a.y + dy * t;
     const c = Math.floor(x / cell), r = Math.floor(y / cell);
-    // 경계선 위를 따라가는 구간 (축에 나란하고 좌표가 격자선 위): 선 양쪽 칸 중 하나
     const onX = dx === 0 && c * cell === x, onY = dy === 0 && r * cell === y;
-    if (!(open(m, c, r) || (onX && open(m, c - 1, r)) || (onY && open(m, c, r - 1)))) return false;
+    if (onX || onY) {
+      // 경계선 위를 따라가는 구간: 선 양쪽 칸 중 이어져 온 쪽이 열려 있어야 한다 (둘 다 열린 구간에서만 쪽을 바꾼다. 모서리만 맞닿은 틈으로 새지 않게)
+      const less = onX ? open(m, c - 1, r) : open(m, c, r - 1), more = open(m, c, r);
+      const reach: boolean = (less && lo) || (more && hi);
+      [lo, hi] = [less && reach, more && reach];
+      if (!reach) return false;
+      continue;
+    }
+    if (!open(m, c, r)) return false;
     if (i > 1 && c !== pc && r !== pr && !open(m, c, pr) && !open(m, pc, r)) return false;
     [pc, pr] = [c, r];
   }
@@ -196,7 +204,7 @@ const area2 = (a: Vec, b: Vec, c: Vec) => (c.x - a.x) * (b.y - a.y) - (b.x - a.x
 const same = (a: Vec, b: Vec) => a.x === b.x && a.y === b.y;
 
 /** from 에서 to 로 걸어가는 길: 차례로 지나갈 점들 (from 은 빼고 마지막이 도착점). 곧장 걸어갈 수 있으면 점 하나, 이미 도착점이면 빈 목록. 가장 짧은 길이거나 그에 가깝다 (사각형 단위로 찾아서 드물게 조금 돈다).
- *  from·to 가 못 걷는 자리면 가장 가까운 걸을 수 있는 자리로 옮겨서 찾고 (to 는 옮긴 자리가 도착점), 이어진 길이 없으면 to 에 가장 가까이 가는 길을 낸다 */
+ *  from·to 가 못 걷는 자리면 가장 가까운 걸을 수 있는 자리로 옮겨서 찾고 (길은 옮긴 출발 자리부터 잰 것이고, to 는 옮긴 자리가 도착점), 이어진 길이 없으면 to 에 가장 가까이 가는 길을 낸다 */
 export function findPath(m: NavMesh, from: Vec, to: Vec): Vec[] {
   const s = snap(m, from), g = snap(m, to);
   if (!s || !g) return [];
@@ -320,7 +328,7 @@ export function navErrors(def: GameDef, sceneOf: (name: string) => GameDef): str
     }
     if (seen.has(nav)) continue; // 게임에서 물려받은 같은 nav 의 값 검사는 한 번만
     seen.add(nav);
-    need(isNum(nav.cell) && nav.cell > 0, `${where}nav.cell: 칸 크기(px) 양수`);
+    need(Number.isInteger(nav.cell) && nav.cell > 0, `${where}nav.cell: 칸 크기(px) 양의 정수`);
     need(nav.radius === undefined || (isNum(nav.radius) && nav.radius >= 0), `${where}nav.radius: 0 이상`);
     need(nav.climb === undefined || (isNum(nav.climb) && nav.climb > 0), `${where}nav.climb: 양수`);
     need(nav.step === undefined || (isNum(nav.step) && nav.step >= 0), `${where}nav.step: 0 이상`);
