@@ -50,10 +50,6 @@
 - 음악: Epic Boss Battle — Juhani Junkala, https://opengameart.org/content/boss-battle-music , CC0 (`audio/boss`)
 - 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
-## games/platformer
-- 음악: Sunny Land 음악 (joyful·up_and_right·hurry_up_and_run·Maniac) — Luis Zuno (ansimuz), https://ansimuz.itch.io/sunny-land-pixel-game-art , CC0 (`audio/title`·`level`·`dash`·`boss`)
-- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
-
 ## games/breakout
 - 음악: Music Loops (Night at the Beach) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/title`)
 - 음악: Sunny Land 음악 (synthwave-palms) — Luis Zuno (ansimuz), https://ansimuz.itch.io/sunny-land-pixel-game-art , CC0 (`audio/reef`)
@@ -68,4 +64,8 @@
 - 수정: 흰 바탕을 투명하게 하고 선을 잉크 색 한 가지로 맞춤 (가는 회색 선 팩은 선을 조금 굵게), 카드 그림은 104×76 으로 잘라 줄임, 인물·괴물은 크기를 맞춰 줄이고 몇 장은 좌우로 뒤집음, 전부 `images/ink.png` 한 장(32단계 투명도 팔레트)으로 묶음
 - 음악: JRPG Music Pack #1 Exploration (Prairie Nights) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/calm`)
 - 음악: Ninja Adventure Asset Pack (34 - Fight) — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/fight`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
+
+## games/crystal-loom
+- 음악: Generic RPG Pack (Celestial) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/loom_bgm`)
 - 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
