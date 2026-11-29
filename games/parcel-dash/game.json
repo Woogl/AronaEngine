@@ -1,0 +1,43 @@
+{
+  "$schema": "../../schema/game.schema.json",
+  "schemaVersion": 1,
+  "id": "parcel-dash",
+  "title": "Parcel Dash",
+  "description": "작은 동네에서 배달차를 몰아 시간 안에 소포를 나르는 3D 운전 게임.",
+  "tags": ["아케이드","시뮬레이션","3D","로우폴리","캐주얼","짧은"],
+  "tickRate": 60,
+  "world": {"width":3120,"height":2400,"background":"#8fd0f5"},
+  "view": {"width":960,"height":540},
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "up": {"keys":["ArrowUp","w"]},
+    "down": {"keys":["ArrowDown","s"]},
+    "start": {"keys":["Enter"],"pad":["A","Start"],"mouse":["left"]},
+    "brake": {"keys":[" ","z"],"pad":["B"],"label":"브레이크"}
+  },
+  "vars": {"done":0,"total":6,"ticksLeft":0,"seconds":0,"secondsMax":60,"speed":0,"notice":""},
+  "startScene": "title",
+  "components": {
+    "player": {},
+    "block": {},
+    "stop": {},
+    "arrow": {},
+    "lookout": {},
+    "stuck": {"ticks":0},
+    "wedge": {"ticks":0,"back":0}
+  },
+  "initial": [],
+  "systems": [],
+  "light": {"from":[-0.5,0.7,0.9],"ambient":0.55,"fog":{"color":"#cfeaf8","start":3000,"end":9000}},
+  "backdrop": {"sky":["#6fbdf0","#bfe6fb","#eaf8ff"]},
+  "sounds": {
+    "begin": {"wave":"sine","freq":392,"freqEnd":784,"duration":0.25,"volume":0.15},
+    "drop": {"wave":"triangle","freq":660,"freqEnd":1320,"duration":0.22,"volume":0.2},
+    "thud": {"wave":"sine","freq":150,"freqEnd":60,"duration":0.14,"volume":0.22},
+    "flip": {"wave":"square","freq":260,"freqEnd":520,"duration":0.12,"volume":0.1}
+  },
+  "sfx": {"scene":"begin","delivered":"drop","crash":"thud","righted":"flip"},
+  "hud": [],
+  "touch": {"move":"stick","buttons":["brake"]}
+}

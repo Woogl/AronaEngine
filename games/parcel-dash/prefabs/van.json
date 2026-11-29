@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "player": {},
+    "body3d": {"friction":0},
+    "car": {"power":700,"top":560,"stop":1500,"lock":42,"grip":3,"wheel":11,"ride":9},
+    "height": {"tall":48},
+    "stuck": {},
+    "wedge": {}
+  },
+  "collider": {"w":112,"h":50},
+  "sprite": "van"
+}
