@@ -1,0 +1,13 @@
+# 변경 로그
+
+버전은 [semver](https://semver.org/lang/ko/) 를 따른다. 공개 API 는 `api.lock.json` 의 이름 목록이다 (`npm run api`):
+ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템과 파라미터 · 빌트인 컴포넌트 · game.json 필드 · npm 명령.
+
+- **major**: 공개 이름이 사라지거나 뜻이 바뀐다. game.json 형식이 바뀌면 `schemaVersion` 을 올리고 옛 게임은 `npm run migrate` 가 옮긴다.
+- **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
+- **patch**: 공개 이름은 그대로인 고침.
+
+## 0.1.0
+1.0 전의 개발 버전. 형식이 바뀌면 같은 PR 에서 저장소의 모든 게임을 옮겼고, 호환을 약속하지 않았다.
+- game.json 형식 버전 `schemaVersion` (지금 1)과 `npm run migrate`.
+- 공개 API 표면 잠금 `api.lock.json` 과 `npm run api`.

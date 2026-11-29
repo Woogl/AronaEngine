@@ -43,4 +43,5 @@
 - `npm run deps`: 의존 방향 (sim 은 sim 만, 게임은 엔진 공개 API 만). `npm run naming`: 코드 이름 규칙.
 - `npm run map -- --check`: engine·tools 새 파일 첫 줄 `// 하는 일` 주석. `npm run layout`: 게임 폴더 구조.
 - `npm run format:check`: games/ JSON 정규 포맷 (고칠 때는 `npm run format`). `npm run docs:size`: 문서 크기·이 파일 길이·목차 링크.
+- `npm run api`: 공개 이름(`api.lock.json`)이 바뀌면 `npm run api -- --update` + package.json 버전 + `CHANGELOG.md` (1.0 부터 이름이 사라지면 major, 생기면 minor).
 - `npm run baseline`: `baseline.json` 기존 값 변경·삭제 시 `baseline-change` 라벨 요구.

@@ -6,6 +6,7 @@ import { mkdirSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import type { GameDef } from "../engine/sim/types.ts";
 import { embeddedFontFace } from "./font.ts";
 import { buildId } from "./build-id.ts";
+import { writeDocsSite } from "./docs-site.ts";
 import { escapeHtml, galleryPage, llmsTxt } from "./gallery.ts";
 
 mkdirSync("dist", { recursive: true });
@@ -38,4 +39,6 @@ if (!process.argv[2]) {
   console.log("dist/index.html");
   writeFileSync("dist/llms.txt", llmsTxt(built));
   console.log("dist/llms.txt");
+  // 문서 사이트 (docs/): 저장소의 마크다운 문서와 생성 레퍼런스
+  console.log(`dist/docs/ (${writeDocsSite("dist")}쪽)`);
 }

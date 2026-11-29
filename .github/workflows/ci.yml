@@ -52,6 +52,8 @@ jobs:
         run: npm run layout
       - name: 에이전트 문서 크기 예산
         run: npm run docs:size
+      - name: 공개 API 표면 잠금 (PR 은 기준 브랜치와 비교해 semver 를 본다)
+        run: npm run api -- ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
       - run: npm test
       - name: 봇 플레이 통계
         shell: bash # -eo pipefail: | tail 이 sim 실패를 숨기지 않게

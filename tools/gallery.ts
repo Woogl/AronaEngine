@@ -10,8 +10,8 @@ import { engineFeatures, gameFiles } from "./features.ts";
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-/** 저장소 주소 (llms.txt 의 문서 링크) */
-const REPO = "https://github.com/Woogl/AronaEngine";
+/** 저장소 주소 (llms.txt 와 문서 사이트의 저장소 파일 링크) */
+export const REPO = "https://github.com/Woogl/AronaEngine";
 
 /** 배포 사이트의 llms.txt: 이 엔진으로 일하려는 AI 가 먼저 읽을 문서(AGENTS.md·docs/rules/ 주제 문서)와 게임 목록 */
 export function llmsTxt(games: GameDef[]): string {
@@ -69,11 +69,11 @@ ${head}
 <style>body{margin:0;padding:24px 16px;background:#020617;color:#e2e8f0;font:16px/1.5 system-ui,sans-serif}main{max-width:1600px;margin:auto}.lead{margin:-8px 0 16px}
 ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px}
 li{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;position:relative;min-width:0;overflow-wrap:anywhere}li:hover{border-color:#38bdf8}
-a{color:#38bdf8;font-size:18px;font-weight:600;text-decoration:none}a b{display:block}a::after{content:"";position:absolute;inset:0}p{margin:4px 0 0;color:#94a3b8;font-size:14px}
+a{color:#38bdf8;font-size:18px;font-weight:600;text-decoration:none}a b{display:block}li a::after{content:"";position:absolute;inset:0}.d{font-size:inherit;font-weight:400}p{margin:4px 0 0;color:#94a3b8;font-size:14px}
 .f{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.f span{font-size:12px;line-height:1.6;padding:0 7px;border-radius:10px;background:#172554;color:#bfdbfe}
 button{position:relative;z-index:1;margin-top:8px;padding:4px 10px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#e2e8f0;font:inherit;font-size:12px;cursor:pointer}
 img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;border-radius:8px;margin-bottom:10px;background:#000;image-rendering:pixelated}
 @media (max-width:600px){ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}li{padding:8px}a{font-size:15px}p{font-size:12px}.f span{font-size:11px;padding:0 5px}}</style></head>
-<body><main><h1>AronaEngine Games</h1><p class="lead">카드 아래 칩은 그 게임에서 볼 수 있는 엔진 기능입니다.</p><ul>${items}</ul></main>
+<body><main><h1>AronaEngine Games</h1><p class="lead">카드 아래 칩은 그 게임에서 볼 수 있는 엔진 기능입니다. <a class="d" href="docs/index.html">엔진 문서</a></p><ul>${items}</ul></main>
 <script>${PLAYS_SCRIPT}</script></body></html>`;
 }

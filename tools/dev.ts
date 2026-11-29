@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, watch, writeFileSync } from
 import type { GameDef } from "../engine/sim/types.ts";
 import { assembleAll, GEN_FILE } from "./assemble.ts";
 import { FONT_FILE, fontFace } from "./font.ts";
+import { writeDocsSite } from "./docs-site.ts";
 import { escapeHtml, galleryPage } from "./gallery.ts";
 
 const games = readdirSync("games").filter((g) => existsSync(`games/${g}/main.ts`));
@@ -19,6 +20,7 @@ for (const [i, g] of games.entries()) writeFileSync(`dist/dev/${g}.html`, page(g
 cpSync(FONT_FILE, "dist/dev/font.ttf");
 if (existsSync("dist/thumbs")) cpSync("dist/thumbs", "dist/dev/thumbs", { recursive: true });
 writeFileSync("dist/dev/index.html", galleryPage(defs, ""));
+writeDocsSite("dist/dev");
 
 const ctx = await context({
   entryPoints: Object.fromEntries(games.map((g) => [g, `games/${g}/main.ts`])),
