@@ -46,7 +46,8 @@
     "bestText": "-",
     "mapSeen": "",
     "mapHere": "",
-    "areaName": ""
+    "areaName": "",
+    "shardForest": 0
   },
   "save": {"vars":["best","bestText"]},
   "startScene": "title",
@@ -77,7 +78,7 @@
       "toY": 0
     },
     "slash": {"owner":0,"dmg":1},
-    "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0,"stun":0,"stunMax":0,"kdir":0},
+    "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0,"stun":0,"stunMax":0,"kdir":0,"heavy":0},
     "harm": {},
     "shot": {},
     "walker": {},
@@ -95,13 +96,22 @@
     "door": {"to":"","entry":0,"id":0,"side":1},
     "trail": {},
     "crow": {"scared":0},
-    "map_here": {}
+    "map_here": {},
+    "wolf": {},
+    "werewolf": {},
+    "bird": {},
+    "nightmare": {},
+    "bones": {},
+    "hint": {"text":""}
   },
   "initial": [],
   "systems": [
     {
       "use": "arrive",
-      "with": {"spawnGap":56,"names":{"gate":"성문 앞 · 잿빛 마을","hall":"대회랑","crypt":"지하 납골당","lair":"첨탑 꼭대기"}}
+      "with": {
+        "spawnGap": 56,
+        "names": {"gate":"성문 앞 · 잿빛 마을","hall":"대회랑","crypt":"지하 납골당","lair":"첨탑 꼭대기","forest":"유령 숲"}
+      }
     },
     {"use":"mapTrack","with":{"cellW":15,"cellH":9}},
     {"use":"inputMove","with":{"tag":"hero","speed":135,"axes":"x","accel":1400,"decel":1900,"airControl":0.85}},
@@ -147,6 +157,7 @@
     },
     {"use":"patrol","with":{"tag":"hound","speed":55}},
     {"use":"patrol","with":{"tag":"creeper","speed":32}},
+    {"use":"patrol","with":{"tag":"wolf","speed":110}},
     {
       "use": "foes",
       "with": {
@@ -157,6 +168,25 @@
         "ghostSpeed": 46,
         "eyeSpeed": 60,
         "eyeRange": 90
+      }
+    },
+    {
+      "use": "forestFoes",
+      "with": {
+        "sight": 200,
+        "runSpeed": 120,
+        "leapRange": 110,
+        "leapSpeed": 210,
+        "leapJump": 360,
+        "restTicks": 45,
+        "birdSight": 130,
+        "diveSpeed": 170,
+        "diveTicks": 45,
+        "riseSpeed": 80,
+        "chargeSight": 240,
+        "windupTicks": 36,
+        "chargeSpeed": 270,
+        "chargeTicks": 60
       }
     },
     {
@@ -196,8 +226,8 @@
       }
     },
     {"use":"foeKnock","with":{"knockSpeed":260,"bossKnockSpeed":70}},
-    {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land"}},
-    {"use":"moveAndCollide","with":{"tag":"walker"}},
+    {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land","obstacles":"bones"}},
+    {"use":"moveAndCollide","with":{"tag":"walker","obstacles":"bones"}},
     {"use":"move","with":{"tag":["flyer","shot","crow"]}},
     {
       "use": "swordFollow",
@@ -258,7 +288,31 @@
         "pictures": {"hover":"demon_idle","attack":"demon_attack","dying":"demon_idle"}
       }
     },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "werewolf",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "werewolf_idle",
+          "run": "werewolf_run",
+          "jump": "werewolf_jump",
+          "fall": "werewolf_fall",
+          "rest": "werewolf_idle"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "nightmare",
+        "state": "fsm.state",
+        "pictures": {"idle":"nightmare_idle","windup":"nightmare_idle","run":"nightmare_run","rest":"nightmare_idle"}
+      }
+    },
     {"use":"overlap","with":{"a":"slash","b":"foe","event":"strike"}},
+    {"use":"overlap","with":{"a":"slash","b":"bones","event":"crack"}},
+    {"use":"overlap","with":{"a":"hero","b":"hint","enterEvent":"hint"}},
     {"use":"overlap","with":{"a":"hero","b":"harm","event":"ouch"}},
     {"use":"overlap","with":{"a":"hero","b":"item","enterEvent":"pickup"}},
     {"use":"overlap","with":{"a":"hero","b":"door","enterEvent":"travel"}},
@@ -282,7 +336,9 @@
         "veilHint": "그림자 장막 · 내달려야 지난다",
         "stunTicks": 18,
         "bossStunTicks": 6,
-        "bounce": 300
+        "bounce": 300,
+        "bonesHint": "해골 더미 · 공중에서 ↓+공격으로 찍어 부순다",
+        "crackEvent": "shatter"
       }
     },
     {"use":"scenePush","with":{"scene":"map","action":"map"}},
@@ -380,7 +436,8 @@
     "bossdown": "roar",
     "burn": "sizzle",
     "choose": "select",
-    "volley": "fire"
+    "volley": "fire",
+    "shatter": "thud"
   },
   "music": {
     "title": {"file":"title","volume":0.5},

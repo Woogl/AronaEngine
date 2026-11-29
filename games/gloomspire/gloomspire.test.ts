@@ -339,7 +339,7 @@ test("M 을 누르면 지도가 떠서 지나온 칸·지금 칸·남은 유물�
   const seen = String(s.state.vars.mapSeen).split("|").filter(Boolean).length;
   assert.equal(on("map_room").length, seen, "지나온 칸마다 방");
   assert.equal(on("map_here").length, 1, "지금 칸");
-  assert.ok(on("map_item").length >= 1 && on("map_door").length === 0, "본 칸의 조각은 보이고, 아직 안 본 동쪽 문은 안 보인다");
+  assert.ok(on("map_item").length >= 1 && on("map_door").length === 1, "본 칸의 조각과 서쪽 문은 보이고, 아직 안 본 동쪽 문은 안 보인다");
   s.tap("map").wait(2);
   assert.equal(s.state.scene, "gate");
   assert.ok(Math.abs(hero(s.state)!.pos.x - x0) < 4, "하던 자리에서 이어 간다");
@@ -354,4 +354,55 @@ test("문에 들어가는 틱에 지도 버튼을 눌러도 구역은 바뀐다 
   assert.equal(probe.state.scene, "hall", "지도 없이 문에 들어간다");
   s.hold("right", n - 1).hold(["right", "map"], 1);
   assert.equal(s.state.scene, "hall", "같은 틱에 지도를 눌러도 대회랑으로 간다");
+});
+
+test("성문 서쪽 문으로 나가면 유령 숲 동쪽 문 앞에 서고, 그 문으로 돌아가면 성문 서쪽 문 앞에 선다", () => {
+  const s = scenario(from("gate")).wait(3);
+  place(s.state, hero(s.state)!.id, 2 * TS, feet(8));
+  s.within(60, (st) => st.scene === "forest", "유령 숲으로", "left").wait(3);
+  assert.ok(hero(s.state)!.pos.x > 55 * TS, `동쪽 문 앞 ${hero(s.state)!.pos.x}`);
+  s.within(60, (st) => st.scene === "gate", "성문으로", "right").wait(3);
+  assert.ok(hero(s.state)!.pos.x < 4 * TS, `서쪽 문 앞 ${hero(s.state)!.pos.x}`);
+});
+
+test("해골 더미는 그냥 베면 안 부서지고 방법을 알려 주며, 공중에서 아래 찍기로 부수면 그 아래 굴로 떨어진다", () => {
+  const s = scenario(from("forest", { hp: 99 })).wait(3);
+  const pile = all(s.state, C.bones)[0];
+  place(s.state, hero(s.state)!.id, pile.pos.x - 46, feet(8));
+  s.wait(2).hold(["right"], 1).hold(["down", "attack"], 1).hold("down", 12);
+  assert.ok(all(s.state, C.bones).length === 1, "그냥 베면 그대로");
+  assert.match(String(s.state.vars.banner), /찍어 부순다/, "찍어 부수라고 알려 준다");
+  s.wait(20);
+  place(s.state, hero(s.state)!.id, pile.pos.x, feet(8) - 100);
+  s.wait(1).hold(["down", "attack"], 1);
+  s.within(30, (st) => all(st, C.bones).length === 0, "찍으면 부서진다", "down");
+  s.within(90, (st) => !!hero(st)?.onGround && hero(st)!.pos.y > 16 * TS, "굴 바닥에 내려선다");
+});
+
+test("굴 안 3칸 턱은 매달려 오르고, 통나무 발판을 밟고 숲 위로 돌아 나온다", () => {
+  const s = scenario(from("forest", { hp: 99 })).wait(3);
+  for (const w of all(s.state, C.werewolf)) place(s.state, w.id, 30 * TS, 16 * TS);
+  place(s.state, hero(s.state)!.id, 49 * TS, feet(17));
+  s.wait(3).hold(["jump", "right"], 20).hold("right", 20);
+  assert.ok(hero(s.state)!.pos.y < feet(14) + 1, `턱 위 ${hero(s.state)!.pos.y}`);
+  s.hold(["jump", "right"], 14).hold("right", 6).wait(20);
+  assert.ok(hero(s.state)!.pos.y < feet(12) + 1, `아래 통나무 ${hero(s.state)!.pos.y}`);
+  s.hold("jump", 20).wait(20).hold("jump", 20).hold("left", 20);
+  assert.ok(hero(s.state)!.pos.y < feet(8) + 1, `숲 위 ${hero(s.state)!.pos.y}`);
+});
+
+test("숲의 적: 늑대인간은 다가오면 덮치고, 악몽마는 발을 구른 뒤 돌진하고, 흰 새는 아래로 내리꽂는다", () => {
+  const s = scenario(from("forest", { hp: 99 })).wait(3);
+  const wolf = all(s.state, C.werewolf).find((w) => w.pos.y < 9 * TS)!;
+  place(s.state, hero(s.state)!.id, wolf.pos.x - 150, feet(8));
+  s.within(90, (st) => all(st, C.werewolf).some((w) => w.components.fsm?.state === "jump"), "늑대인간이 덮친다");
+  const s2 = scenario(from("forest", { hp: 99 })).wait(3);
+  const horse = all(s2.state, C.nightmare)[0];
+  place(s2.state, hero(s2.state)!.id, horse.pos.x - 200, feet(8));
+  s2.within(20, (st) => all(st, C.nightmare)[0].components.fsm?.state === "windup", "발을 구른다");
+  s2.within(60, (st) => all(st, C.nightmare)[0].components.fsm?.state === "run" && all(st, C.nightmare)[0].vel.x < -200, "돌진한다");
+  const s3 = scenario(from("forest", { hp: 99 })).wait(3);
+  const bird = all(s3.state, C.bird)[0];
+  place(s3.state, hero(s3.state)!.id, bird.pos.x + 60, feet(8));
+  s3.within(20, (st) => all(st, C.bird).some((b) => b.components.fsm?.state === "dive" && b.vel.y > 50), "내리꽂는다");
 });
