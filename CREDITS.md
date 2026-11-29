@@ -68,3 +68,7 @@
 - 음악: JRPG Music Pack #1 Exploration (Prairie Nights) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/calm`)
 - 음악: Ninja Adventure Asset Pack (34 - Fight) — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/fight`)
 - 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
+
+## games/crystal-loom
+- 음악: Generic RPG Pack (Celestial) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/loom_bgm`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)

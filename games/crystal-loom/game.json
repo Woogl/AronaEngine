@@ -168,25 +168,7 @@
   "shake": {"combo":4,"invalid":3},
   "transition": {"kind":"fade","seconds":0.35,"color":"#090d20"},
   "post": {"bloom":{"strength":0.35,"threshold":0.65,"radius":6},"vignette":0.25,"ripple":{"combo":8}},
-  "music": {
-    "loom_bgm": {
-      "bpm": 108,
-      "stepsPerBeat": 2,
-      "loop": true,
-      "voices": [
-        {
-          "wave": "triangle",
-          "notes": "E5 - G5 - B5 - A5 G5 F#5 - A5 - G5 _ - - D5 - F#5 - A5 - G5 F#5 E5 _ - - - - - -",
-          "volume": 0.07
-        },
-        {
-          "wave": "sine",
-          "notes": "E3 - B3 - G3 - B3 - D3 - A3 - G3 - B3 - C3 - G3 - D3 - A3 - E3 - B3 - E4 - B3 -",
-          "volume": 0.06
-        }
-      ]
-    }
-  },
+  "music": {"loom_bgm":{"file":"loom_bgm","volume":0.5}},
   "bgm": "loom_bgm",
   "hud": []
 }
