@@ -207,7 +207,7 @@ test("위쪽 띠에 다음 웨이브의 적 그림과 마릿수가 미리 보인
   const slots = (st: State) => entities(st).filter((e) => e.prefab.startsWith("preview_slot")).sort((a, b) => Number(a.components.slot.index) - Number(b.components.slot.index));
   const s = started().wait(1);
   let v = vars(s.state);
-  assert.match(String(v.nextTitle), /^다음 웨이브 1 · \d+초$/, "쉬는 중에는 남은 초도");
+  assert.equal(v.nextTitle, `다음 웨이브 1 · ${Math.ceil(v.rest / def.tickRate)}초`, "쉬는 중에는 남은 초도");
   assert.deepEqual([v.next1, v.next2], ["×10", ""]);
   assert.deepEqual(slots(s.state).map((e) => e.sprite ?? null), [def.prefabs.soldier.sprite, null, null, null]);
   s.within(def.tickRate * 10, (_, ev) => ev.some((e) => e.type === E.wave), "첫 웨이브가 시작된다").wait(1);

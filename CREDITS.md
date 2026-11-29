@@ -11,7 +11,8 @@
 - 그림: Tower Defense (top-down) 1.0 — Kenney, https://kenney.nl/assets/tower-defense-top-down , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 그림: UI Pack 2.0 — Kenney, https://kenney.nl/assets/ui-pack , CC0
 - 수정: 쓰는 조각만 `images/td_ground.png`(땅)·`td_parts.png`(포탑·적·효과·UI)로 모음. 풀밭 가장자리 타일을 겹쳐 길 모양에 맞는 타일을 만듦, 위를 보는 포탑 머리·로켓은 오른쪽을 보게 90° 돌림, 전차 몸통에 포탑을 얹음, 비행기 그림자는 반투명하게, 카드 아이콘은 포탑을 48px 로 줄임, 노란 테두리 버튼은 안쪽을 비워 고른 카드 표시로 씀
-- 소리: 4 Gun Shots (cg1·shotgun)·2 Explosions (explodemini) — Michel Baradari (apollo-music.de), https://opengameart.org/ , CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+- 소리: Chaingun, pistol, rifle, shotgun shots (cg1·shotgun) — Michel Baradari (apollo-music.de), https://opengameart.org/content/chaingun-pistol-rifle-shotgun-shots , CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+- 소리: 2 High Quality Explosions (explodemini) — Michel Baradari (apollo-music.de), https://opengameart.org/content/2-high-quality-explosions , CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
 - 소리: Impact Sounds (impactMetal_light_001) — Kenney, https://kenney.nl/assets/impact-sounds , CC0
 - 소리: Sci-Fi Sounds (thrusterFire_000·explosionCrunch_000) — Kenney, https://kenney.nl/assets/sci-fi-sounds , CC0
 - 수정(소리): 앞부분만 잘라 끝을 줄여 끄고, 크기를 맞춰 모노 Ogg 로 바꿈 (`audio/gun_fire`·`cannon_fire`·`missile_fire`·`hit`·`death`·`blast`)
