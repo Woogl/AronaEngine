@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
+import { SCHEMA_VERSION } from "../engine/sim/migrate.ts";
 import { assembleAll } from "./assemble.ts";
 import { formatJson } from "./format.ts";
 import { GAME_ID } from "./layout.ts";
@@ -15,6 +16,7 @@ function templateFiles(id: string, title: string): Record<string, string> {
   return {
     "game.json": json({
       $schema: "../../schema/game.schema.json",
+      schemaVersion: SCHEMA_VERSION,
       id,
       title,
       description: `${title}: 빈 템플릿에서 시작한 새 게임 (설명을 고친다)`,

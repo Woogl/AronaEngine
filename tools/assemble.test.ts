@@ -22,7 +22,7 @@ function fixture(files: Record<string, string>): string {
 
 test("항목 폴더의 <이름>.json 을 game.json 의 같은 항목에 합치고 $schema 는 뺀다", () => {
   const root = fixture({
-    "game.json": JSON.stringify({ id: "x", prefabs: { a: { color: "#f00" } } }),
+    "game.json": JSON.stringify({ schemaVersion: 1, id: "x", prefabs: { a: { color: "#f00" } } }),
     "prefabs/b.json": JSON.stringify({ $schema: "../s.json", color: "#0f0" }),
     "scenes/play.json": JSON.stringify({ bgm: "m" }),
   });
@@ -38,7 +38,7 @@ test("항목 폴더의 <이름>.json 을 game.json 의 같은 항목에 합치�
 
 test("같은 이름이 두 곳에 있거나, 잘못된 파일·JSON 이면 오류", () => {
   const root = fixture({
-    "game.json": JSON.stringify({ id: "x", prefabs: { a: {} } }),
+    "game.json": JSON.stringify({ schemaVersion: 1, id: "x", prefabs: { a: {} } }),
     "prefabs/a.json": "{}",
     "prefabs/bad name.json": "{}",
     "prefabs/notes.txt": "",
@@ -56,7 +56,7 @@ test("같은 이름이 두 곳에 있거나, 잘못된 파일·JSON 이면 오�
 });
 
 test("빈 항목 폴더는 항목을 만들지 않고, game.json 의 항목이 객체가 아니면 오류", () => {
-  const root = fixture({ "game.json": JSON.stringify({ id: "x", sprites: [1] }), "scenes/.keep": "" });
+  const root = fixture({ "game.json": JSON.stringify({ schemaVersion: 1, id: "x", sprites: [1] }), "scenes/.keep": "" });
   rmSync(join(root, "scenes/.keep"));
   mkdirSync(join(root, "sprites"));
   try {
@@ -75,7 +75,7 @@ test("Tiled: game.json·씬의 tilemap.tiled 가 maps/<이름>.json 을 타일�
     layers: [{ type: "tilelayer", name: "t", width: 2, height: 1, data: [1, 0] }, { type: "objectgroup", name: "o", objects: [{ id: 1, type: "hero", x: 12, y: 4, point: true }] }],
   };
   const root = fixture({
-    "game.json": JSON.stringify({ id: "x", tilemap: { tiled: "start" } }),
+    "game.json": JSON.stringify({ schemaVersion: 1, id: "x", tilemap: { tiled: "start" } }),
     "scenes/two.json": JSON.stringify({ tilemap: { tiled: "start" } }),
     "maps/start.json": JSON.stringify(tiled),
   });
@@ -89,7 +89,7 @@ test("Tiled: game.json·씬의 tilemap.tiled 가 maps/<이름>.json 을 타일�
     rmSync(root, { recursive: true, force: true });
   }
   const broken = fixture({
-    "game.json": JSON.stringify({ id: "x", tilemap: { tiled: "nope" }, scenes: { a: { tilemap: { tiled: "bad", rows: [] } }, b: { tilemap: { tiled: "inf" } } } }),
+    "game.json": JSON.stringify({ schemaVersion: 1, id: "x", tilemap: { tiled: "nope" }, scenes: { a: { tilemap: { tiled: "bad", rows: [] } }, b: { tilemap: { tiled: "inf" } } } }),
     "maps/inf.json": JSON.stringify({ ...tiled, infinite: true }),
     "maps/spare.json": JSON.stringify(tiled),
   });
@@ -116,7 +116,7 @@ const pngHeader = (width: number, height: number) => {
 test("images/<이름>.png: 정의의 images 에 data URI 와 크기로 들어가고, frame 없는 image 스프라이트는 그림 전체가 된다", () => {
   const png = pngHeader(48, 16);
   const root = fixture({
-    "game.json": JSON.stringify({ id: "x", sprites: { whole: { image: "sheet" }, part: { image: "sheet", frame: [16, 0, 16, 16] } } }),
+    "game.json": JSON.stringify({ schemaVersion: 1, id: "x", sprites: { whole: { image: "sheet" }, part: { image: "sheet", frame: [16, 0, 16, 16] } } }),
   });
   mkdirSync(join(root, "images"));
   writeFileSync(join(root, "images", "sheet.png"), png);
@@ -132,7 +132,7 @@ test("images/<이름>.png: 정의의 images 에 data URI 와 크기로 들어가
 
 test("images/: PNG 가 아닌 파일·없는 이미지·쓰지 않는 이미지·game.json 에 직접 쓴 images 는 오류", () => {
   const root = fixture({
-    "game.json": JSON.stringify({ id: "x", images: {}, sprites: { a: { image: "gone" } } }),
+    "game.json": JSON.stringify({ schemaVersion: 1, id: "x", images: {}, sprites: { a: { image: "gone" } } }),
     "images/fake.png": "not a png",
     "images/notes.txt": "",
   });
@@ -152,7 +152,7 @@ test("images/: PNG 가 아닌 파일·없는 이미지·쓰지 않는 이미지�
 test("images/<이름>.json (Aseprite): 프레임·태그가 스프라이트·애니메이션으로 들어가고, 그 이미지는 쓰는 것으로 친다", () => {
   const ase = { frames: [0, 1].map((i) => ({ frame: { x: i * 16, y: 0, w: 16, h: 16 }, duration: 100 + i * 50 })), meta: { frameTags: [{ name: "run", from: 0, to: 1, direction: "forward" }] } };
   const root = fixture({
-    "game.json": JSON.stringify({ id: "x", sprites: { dot: { pixels: ["a"], palette: { a: "#fff" } } }, prefabs: { hero: { sprite: "hero_run" } } }),
+    "game.json": JSON.stringify({ schemaVersion: 1, id: "x", sprites: { dot: { pixels: ["a"], palette: { a: "#fff" } } }, prefabs: { hero: { sprite: "hero_run" } } }),
     "images/hero.json": JSON.stringify(ase),
   });
   writeFileSync(join(root, "images", "hero.png"), pngHeader(32, 16));
@@ -170,7 +170,7 @@ test("images/<이름>.json (Aseprite): 프레임·태그가 스프라이트·애
 test("images/<이름>.json: 짝 PNG 가 없거나, 만든 이름이 이미 있거나, 가져올 수 없는 내보내기면 오류", () => {
   const frame = (trimmed: boolean) => ({ frames: [{ frame: { x: 0, y: 0, w: 8, h: 8 }, duration: 100, trimmed }] });
   const root = fixture({
-    "game.json": JSON.stringify({ id: "x", sprites: { hero_0: { pixels: ["a"], palette: { a: "#fff" } } } }),
+    "game.json": JSON.stringify({ schemaVersion: 1, id: "x", sprites: { hero_0: { pixels: ["a"], palette: { a: "#fff" } } } }),
     "images/hero.json": JSON.stringify(frame(false)),
     "images/lone.json": JSON.stringify(frame(false)),
     "images/cut.json": JSON.stringify(frame(true)),

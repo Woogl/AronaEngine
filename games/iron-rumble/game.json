@@ -1,5 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
+  "schemaVersion": 1,
   "id": "iron-rumble",
   "title": "Iron Rumble: Run & Gun",
   "description": "우주 기지를 뚫고 들어가는 런앤건.",

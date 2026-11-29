@@ -1,5 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
+  "schemaVersion": 1,
   "id": "ember-crypt",
   "title": "Ember Crypt",
   "description": "꺼져 가는 지하 묘지에서 해골을 베고 전리품을 모으는 핵앤슬래시.",

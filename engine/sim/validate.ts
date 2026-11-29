@@ -1,5 +1,6 @@
 // game.json 정적 검증기: 이름 참조·컴포넌트·시스템 파라미터 오류를 실행 전에 문자열 목록으로 돌려준다.
 import { parseNotes } from "./music.ts";
+import { SCHEMA_VERSION } from "./migrate.ts";
 import { STRING_REF, VAR_REF } from "./locale.ts";
 import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
@@ -26,6 +27,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const errs: string[] = nameErrors(def, systems);
   const need = (cond: unknown, msg: string) => void (!cond && errs.push(msg));
   need(def.id && typeof def.id === "string", "id: 문자열 필요");
+  need(def.schemaVersion === undefined || def.schemaVersion === SCHEMA_VERSION, `schemaVersion ${def.schemaVersion}: 지금 버전은 ${SCHEMA_VERSION} (조립을 거치면 올라간다: npm run assemble)`);
   need(def.tickRate > 0, "tickRate: 양수 필요");
   // 기본 데이터: 게임 목록·링크 미리보기에 쓰인다 (thumbnail 은 선택이고 검사는 봇이 필요해 gameContract 에서)
   need(typeof def.title === "string" && def.title.trim(), "title: 비어 있지 않은 문자열 필요");

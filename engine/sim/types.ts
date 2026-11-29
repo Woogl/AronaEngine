@@ -293,6 +293,8 @@ export interface DialogueLine {
 
 export interface GameDef {
   $schema?: string; // 에디터용 JSON Schema 경로
+  /** game.json 형식 버전 (engine/sim/migrate.ts 의 SCHEMA_VERSION). game.json 에는 필수이고 조립이 옛 버전을 지금 버전으로 올린다 */
+  schemaVersion?: number;
   id: string;
   title: string;
   description: string;
