@@ -2,5 +2,5 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "collider": {"w":70,"h":94},
   "sprite": "planter",
-  "components": {"block":{},"body3d":{"kind":"fixed"},"height":{"tall":40}}
+  "components": {"block":{},"height":{"tall":40}}
 }
