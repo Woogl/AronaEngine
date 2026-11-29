@@ -31,7 +31,7 @@ function smash(ctx: Ctx, t: SystemTable, r: number, count: number, scatter: numb
 
 const poke = system(
   { radius: num(), power: num(), debris: num(), scatter: num(), reach: num(), knit: num(), strand: ref("prefab"), popEvent: emits(), boomEvent: emits(), shatterEvent: emits(), snipEvent: emits() },
-  "tap 으로 누른 자리(또는 select 로 조준 고리 cursor 자리)의 조각: 나무(soft)는 사라지고(popEvent), 줄 고리(link)는 reach px 안에서 눌러도 끊겨 그 줄(knit px 안으로 이어진 고리들)이 통째로 strand 조각이 되어 떨어지고(snipEvent), 폭약(tnt)은 터져(boomEvent) radius 안의 몸을 가까울수록 세게(가장 가까이서 power px/s) 밀어내고 유리(brittle)를 깬다(shatterEvent). 누를 때마다 taps+1. 판이 끝났으면(phase) 누르지 못한다",
+  "tap 으로 누른 자리(또는 select 로 조준 고리 cursor 자리)의 조각: 나무(soft)는 사라지고(popEvent), 줄 고리(link)는 reach px 안에서 눌러도 끊겨 그 줄(고리와 이음 pin 이 knit px 안으로 번갈아 이어진 것)이 통째로 strand 조각이 되어 떨어지고(snipEvent), 폭약(tnt)은 터져(boomEvent) radius 안의 몸을 가까울수록 세게(가장 가까이서 power px/s) 밀어내고 유리(brittle)를 깬다(shatterEvent). 누를 때마다 taps+1. 판이 끝났으면(phase) 누르지 못한다",
   (ctx, p) => {
     const v = vars(ctx.game);
     // 마우스·터치는 누른 자리, 키보드·패드(select)는 조준 고리(cursor) 자리. 마우스로 누르면 고리도 그 자리로 옮긴다
@@ -47,18 +47,19 @@ const poke = system(
       if (!link) return;
       v[V.taps] += 1;
       ctx.emit(p.snipEvent, link.t.ids[link.row]);
-      // 줄 하나가 통째로 풀린다: 끊은 고리에서 knit px 안으로 이어진 고리를 따라가며 모두 지운다
-      const rest = ctx.rows(C.link), cut = [link];
-      for (let i = 0; i < cut.length; i++) {
-        const cc = core(cut[i].t), x = cc.x[cut[i].row], y = cc.y[cut[i].row];
-        for (const o of rest) {
-          if (cut.includes(o)) continue;
+      // 줄 하나가 통째로 풀린다: 끊은 고리에서 고리 → 이음(pin) → 고리로 knit px 안을 따라가며 그 줄의 고리를 모두 지운다 (이음은 고리가 사라지면 저절로 없어진다)
+      const nodes = [...ctx.rows(C.link), ...ctx.rows(C.pin)], rope = [link];
+      const same = (a: (typeof nodes)[number], b: (typeof nodes)[number]) => a.t === b.t && a.row === b.row;
+      for (let i = 0; i < rope.length; i++) {
+        const x = core(rope[i].t).x[rope[i].row], y = core(rope[i].t).y[rope[i].row];
+        for (const o of nodes) {
           const dx = core(o.t).x[o.row] - x, dy = core(o.t).y[o.row] - y;
-          if (dx * dx + dy * dy <= p.knit * p.knit) cut.push(o);
+          if (dx * dx + dy * dy <= p.knit * p.knit && !rope.some((n) => same(n, o))) rope.push(o);
         }
       }
-      for (const o of cut) {
-        ctx.spawn(p.strand, { pos: { x: core(o.t).x[o.row], y: core(o.t).y[o.row] }, vel: { x: ctx.rng.range(-p.scatter, p.scatter) / 4, y: 0 } });
+      for (const o of rope) {
+        if (!o.t.components.includes(C.link)) continue;
+        ctx.spawn(p.strand, { pos: { x: core(o.t).x[o.row], y: core(o.t).y[o.row] }, vel: { x: ctx.rng.range(-p.scatter, p.scatter), y: 0 } });
         ctx.destroy(o.t.ids[o.row]);
       }
       return;

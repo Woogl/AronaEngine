@@ -82,7 +82,7 @@ test("줄 고리를 누르면 그 줄만 통째로 풀리고, 매달린 것이 �
   sc.hold(poke(sc.state, "link", 8), 1).wait(1);
   assert.ok(sc.events.some((e) => e.type === "snip"));
   assert.equal(sc.state.vars[V.taps], 1);
-  assert.ok(count(sc.state, "link") > 0 && count(sc.state, "link") <= links / 2 + 1, `남은 고리 ${count(sc.state, "link")} / ${links}`);
+  assert.equal(count(sc.state, "link"), links / 2, "두 줄 가운데 누른 줄의 고리만 모두 사라진다");
   sc.within(120, (s) => where(s, "alien_pink").pos.x > start + 100, "오른쪽 줄에 매달려 오른쪽으로 흔들린다");
   assert.ok(where(sc.state, "alien_pink").pos.y < 700, "아직 매달려 있다");
 });
@@ -96,11 +96,27 @@ test("줄 가까이만 눌러도 끊기고, 멀리 누르면 아무 일도 없�
   assert.equal(count(sc.state, "link"), 0);
 });
 
+test("아무것도 누르지 않으면 어느 스테이지도 저절로 끝나지 않는다", () => {
+  for (const scene of Object.keys(def.scenes ?? {}).filter((id) => id.startsWith("level"))) {
+    const sc = at(scene).wait(900);
+    assert.ok(sc.state.scene === scene && sc.state.vars[V.phase] === 0, scene);
+    assert.ok(!sc.events.some((e) => e.type === "landed" || e.type === "fell"), scene);
+  }
+});
+
+test("뚜껑문: 줄 하나만 끊어서는 착륙하지 못한다", () => {
+  for (const nth of [3, 12]) {
+    const sc = at("level3");
+    sc.hold(poke(sc.state, "link", nth), 1).wait(600);
+    assert.ok(sc.state.scene === "level3" && !sc.events.some((e) => e.type === "landed"), `고리 ${nth}`);
+  }
+});
+
 test("뚜껑문: 줄을 끊으면 경첩 달린 문이 열려 외계인이 아래로 내려간다", () => {
   const sc = at("level3");
-  const door = where(sc.state, "beam").components.body.angle, y = where(sc.state, "alien_blue").pos.y;
+  const door = where(sc.state, "beam_m3").components.body.angle, y = where(sc.state, "alien_blue").pos.y;
   sc.hold(poke(sc.state, "link", 3), 1).wait(90);
-  assert.ok(Number(where(sc.state, "beam").components.body.angle) > Number(door) + 20, `문 각도 ${where(sc.state, "beam").components.body.angle}`);
+  assert.ok(Number(where(sc.state, "beam_m3").components.body.angle) > Number(door) + 20, `문 각도 ${where(sc.state, "beam_m3").components.body.angle}`);
   assert.ok(where(sc.state, "alien_blue").pos.y > y + 150, "외계인이 아랫문으로 내려왔다");
   assert.equal(count(sc.state, "bolt"), 2, "경첩은 그대로다");
 });

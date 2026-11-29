@@ -52,7 +52,7 @@
         "shatterEvent": "shatter",
         "reach": 30,
         "snipEvent": "snip",
-        "knit": 20,
+        "knit": 15,
         "strand": "debris_rope"
       }
     },

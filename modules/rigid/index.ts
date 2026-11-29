@@ -15,7 +15,7 @@ type Kind = (typeof KINDS)[number];
 const SPACE: ComponentDecl = { fields: { gx: 0, gy: 900 }, doc: "물리 세계: 중력 (gx, gy) px/s². 씬에 이 컴포넌트를 가진 엔티티를 하나 두면 그 씬의 body 엔티티가 이 세계에서 움직인다 (값을 바꾸면 중력이 바뀐다)" };
 const BODY: ComponentDecl = {
   fields: { kind: "dynamic", angle: 0, spin: 0, bounce: 0, friction: 0.5, density: 1, turn: true, drag: 0, solid: true },
-  doc: "강체: collider 모양(네모·원)대로 물리 세계(space)에서 부딪힌다. kind 는 dynamic(힘을 받는다)·fixed(안 움직이는 벽·바닥)·kinematic(다른 시스템이 옮기는 대로 밀고 지나간다: 움직이는 발판). angle(도, 시계 방향)·spin(도/초)·pos·vel 은 물리가 매 틱 쓰고, 게임이 고치면 그 값에서 이어 간다. bounce(탄성 0~1)·friction(마찰)·density(밀도)·turn(false 면 돌지 않는다)·drag(공기 저항: 클수록 움직임·회전이 빨리 잦아든다)·solid(false 면 아무것과도 부딪히지 않는다: 핀으로만 이어진 줄 고리)·kind·collider 는 만들 때 값. look 이 있으면 그림도 angle 만큼 돈다",
+  doc: "강체: collider 모양(네모·원)대로 물리 세계(space)에서 부딪힌다. kind 는 dynamic(힘을 받는다)·fixed(안 움직이는 벽·바닥)·kinematic(다른 시스템이 옮기는 대로 밀고 지나간다: 움직이는 발판). angle(도, 시계 방향)·spin(도/초)·pos·vel 은 물리가 매 틱 쓰고, 게임이 고치면 그 값에서 이어 간다. bounce(탄성: 0 이면 안 튀고 1 이면 그대로, 더 크면 더 세게 튄다. 두 몸의 평균)·friction(마찰)·density(밀도)·turn(false 면 돌지 않는다)·drag(공기 저항: 클수록 움직임·회전이 빨리 잦아든다)·solid(false 면 아무것과도 부딪히지 않고 hitEvent 도 없다: 핀으로만 이어진 줄 고리)·kind·collider 는 만들 때 값. look 이 있으면 그림도 angle 만큼 돈다",
 };
 /** 내부 상태: 물리 엔진의 세계 통째 (접촉 기억까지). State 에 들어 있어야 되감기·저장·씬 겹치기 뒤에도 똑같이 이어 간다 */
 const SPACE_STATE: ComponentDecl = { fields: { snap: "" }, doc: "rigid 내부 상태: 물리 세계 스냅샷 (base64, 자동으로 붙음)" };
@@ -143,7 +143,7 @@ function syncPins(ctx: Ctx, world: RAPIER.World, owner: Map<number, Owner>, fres
     if (!ctx.alive(t.ids[row])) continue;
     const handles = numCol(t, "pin_state.handle");
     let handle = !fresh && handles ? handles[row] : -1;
-    if (handle >= 0 && !world.impulseJoints.contains(handle)) {
+    if (handle >= 0 && world.getImpulseJoint(handle)?.handle !== handle) { // 번호의 세대까지 견준다 (빈 칸을 새 이음이 다시 쓴다)
       ctx.destroy(t.ids[row]); // 이은 몸이 사라져 이음도 없어졌다
       continue;
     }
