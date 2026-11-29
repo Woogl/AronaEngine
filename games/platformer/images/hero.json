@@ -71,18 +71,28 @@
       "spriteSourceSize": {"x":0,"y":0,"w":32,"h":32},
       "sourceSize": {"w":32,"h":32},
       "duration": 1000
+    },
+    {
+      "filename": "hero 8.aseprite",
+      "frame": {"x":256,"y":0,"w":32,"h":32},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":32,"h":32},
+      "sourceSize": {"w":32,"h":32},
+      "duration": 100
     }
   ],
   "meta": {
     "image": "hero.png",
     "format": "RGBA8888",
-    "size": {"w":256,"h":32},
+    "size": {"w":288,"h":32},
     "scale": "1",
     "frameTags": [
       {"name":"idle","from":0,"to":1,"direction":"forward"},
       {"name":"run","from":2,"to":5,"direction":"forward"},
       {"name":"air","from":6,"to":6,"direction":"forward"},
-      {"name":"hurt","from":7,"to":7,"direction":"forward"}
+      {"name":"hurt","from":7,"to":7,"direction":"forward"},
+      {"name":"slide","from":8,"to":8,"direction":"forward"}
     ]
   }
 }

@@ -40,7 +40,7 @@ export interface Entity {
   facing?: number;
   /** moveAndCollide 가 갱신. 바닥에 서 있으면 true */
   onGround?: boolean;
-  /** 현재 애니메이션을 시작한 sceneTick (animate 가 갱신) */
+  /** 현재 애니메이션을 시작한 sceneTick (sprite 가 바뀐 틱이 끝날 때 엔진이 갱신. 같은 그림을 처음부터 다시 돌리려면 시스템이 직접 sceneTick 을 쓴다) */
   animStart?: number;
 }
 

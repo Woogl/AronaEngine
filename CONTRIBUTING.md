@@ -6,7 +6,7 @@ AronaEngine 으로 만든 게임을 올리면 [게임 목록](https://woogl.gith
 1. 이 저장소를 fork 하고 받은 폴더에서 `npm ci`
 2. 게임 폴더 만들기: `npm run new -- <id> --community --title "제목" --author <내 GitHub 아이디>`
    (`<id>` 는 영어 소문자·숫자·`-`, 예: `star-hop`)
-   `game.json` 의 설명(`description`)은 짧은 한 문장, 태그(`tags`)는 [태그 목록](engine/sim/game-tags.ts)에서 3~6개
+   `game.json` 의 제목(`title`)은 40자 이하, 설명(`description`)은 120자 이하의 짧은 한 문장, 태그(`tags`)는 [태그 목록](engine/sim/game-tags.ts)에서 3~6개
 3. `community/<id>/` 안에서 게임을 만든다. 만드는 법은 [AGENTS.md](AGENTS.md) (AI 에게 맡기면 이 파일부터 읽게 한다)
 4. `npm run check` 가 통과하는지 보고, `npm run dev` 로 직접 해 본다 (막히면 오류 메시지대로 고친다)
 5. PR 을 연다 (PR 주소 끝에 `?template=community.md` 를 붙이면 확인 목록이 채워진다). 검사를 모두 통과하면 자동으로 머지되고 몇 분 뒤 게임 목록에 올라간다
