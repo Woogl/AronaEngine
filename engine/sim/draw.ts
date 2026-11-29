@@ -27,8 +27,19 @@ export type DrawCmd =
   /** 3D 그림 하나: 입체나 지형(mesh)을 발 자리 (x, y, z)(월드 좌표)에 angle 도(위에서 보아 시계 방향) 돌리고 scale 배로 놓아 view 의 눈으로 본다. color 는 곱하는 색 (#fff = 그대로).
    *  pose 는 모델의 자세 (클립과 시간). 입체끼리는 깊이로 가리고, 2D 명령과는 적힌 순서대로 겹친다 (앞에 적힌 2D 명령 위, 뒤에 적힌 2D 명령 아래) */
   | { k: "mesh"; mesh: SolidSpriteDef | TerrainDef | ModelSpriteDef; view: View3d; x: number; y: number; z: number; angle: number; scale: number; color: string; alpha?: number; pose?: ModelPose }
+  /** 2D 어둠: 여기까지 그린 화면 전체에 빛 지도를 곱한다. 빛 지도는 color(어둠 색)에서 시작해 빛마다 (x, y) 에서 반지름 r 까지 흐려지는 color 를 더한 것 (1 을 넘지 않는다) */
+  | { k: "shade"; x: number; y: number; w: number; h: number; color: string; lights: Light[] }
   | { k: "vgradient"; x: number; y: number; w: number; h: number; colors: string[] }
   | { k: "text"; text: string; x: number; y: number; size: number; color: string; align: "left" | "center"; shadow: boolean; alpha?: number };
+
+/** 빛 하나 (shade 명령): 화면 좌표 (x, y) 에서 가장 밝고 반지름 r 에서 0. alpha: 세기 (없으면 1) */
+export interface Light {
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+  alpha?: number;
+}
 
 /** 한 프레임. 명령은 순서대로 그린다 (뒤가 위) */
 export interface Frame {
@@ -153,14 +164,14 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
     pictureCmds(out, icon, Math.round(x), Math.round(h.y - size), iconW, iconW);
     x += iconW + 4;
   }
-  out.push({ k: "text", text, x, y: h.y, size, color: h.color ?? "#fff", align: "left", shadow: true });
+  out.push({ k: "text", text, x, y: h.y, size, color: h.color ?? "#fff", align: "left", shadow: h.shadow !== false });
 }
 
 /**
- * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.measure: 글자 너비.
+ * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.overlay: 어둠(dark) 위에 그릴 월드 좌표 명령 (디버그 히트박스), opts.measure: 글자 너비.
  * 아래에 깔린 씬(s.below)부터 차례로 그리고 현재 씬을 맨 위에 덧그린다. 씬마다 자기 카메라와 자기 시계(sceneTick)를 쓰므로 멈춘 씬의 애니메이션은 멈춘 프레임에 서 있다
  */
-export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; world?: DrawCmd[]; measure?: MeasureText } = {}): Frame {
+export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; world?: DrawCmd[]; overlay?: DrawCmd[]; measure?: MeasureText } = {}): Frame {
   const { width, height } = viewSize(baseDef);
   const out: DrawCmd[] = [];
   const measure = opts.measure ?? roughMeasure;
@@ -191,16 +202,27 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     }
     // 3D 지형: 월드 원점에 놓인 mesh 하나 (입체들과 깊이로 가린다)
     if (view && own.terrain) out.push({ k: "mesh", mesh: own.terrain, view, x: 0, y: 0, z: 0, angle: 0, scale: 1, color: "#fff" });
-    entityCmds(out, def, l.ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view, fronts);
+    // 어둠: 여기까지(아래 씬 포함) 그린 화면에 곱한다. unlit 엔티티(bright)와 HUD 는 그 위에 밝게
+    const dark = i === 0 ? def.dark : own.dark;
+    const bright: DrawCmd[] | undefined = dark && !view && !WHITE.test(dark) ? [] : undefined;
+    entityCmds(out, def, l.ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view, fronts, bright);
     // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다
-    if (top)
-      for (const c of opts.world ?? []) {
+    const world = (cmds: DrawCmd[] = []) => {
+      for (const c of cmds) {
         if (!view) out.push(toScreen(c, cx, cy, zoom)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
         else if (c.k !== "mesh") {
           const at = projectPoint(view, { width, height }, c.x, c.y, 0);
           if (at) out.push(toScreen(c, c.x - at.x / at.k, c.y - at.y / at.k, at.k));
         }
       }
+    };
+    if (top) world(opts.world);
+
+    if (dark && bright) {
+      out.push({ k: "shade", x: 0, y: 0, w: width, h: height, color: dark, lights: lights(l.ecs, cx, cy, zoom, width, height) });
+      for (const c of bright) out.push(c);
+    }
+    if (top) world(opts.overlay);
 
     // 화면 층: HUD (값은 지금의 vars)
     for (const h of own.hud ?? []) hud(out, def, s, h, measure);
@@ -212,6 +234,24 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     out.push({ k: "text", text: "R 키 또는 탭하여 재시작", x: width / 2, y: height / 2 + 32, size: 16, color: "#fff", align: "center", shadow: true });
   }
   return { width, height, cmds: out };
+}
+
+/** 어둠 없음 (곱해도 그대로라 shade 를 내지 않는다) */
+export const WHITE = /^#(fff|ffffff)$/i;
+
+/** glow 를 가진 엔티티 → 빛 (화면 좌표). 엔티티 자리(pos)가 가운데, look.alpha 만큼 약하다. 화면에 닿지 않는 빛은 뺀다 (더하는 빛이라 순서는 화면에 영향이 없다) */
+function lights(ecs: State["ecs"], cx: number, cy: number, zoom: number, width: number, height: number) {
+  const out: Light[] = [];
+  for (const t of ecs.tables) {
+    const rs = numCol(t, "glow.r"), colors = fieldCol(t, "glow.color"), alphas = numCol(t, "look.alpha");
+    if (!rs) continue;
+    const c = core(t);
+    for (let i = 0; i < t.ids.length; i++) {
+      const x = (c.x[i] - cx) * zoom, y = (c.y[i] - cy) * zoom, r = rs[i] * zoom, alpha = Math.min(1, alphas?.[i] ?? 1);
+      if (r > 0 && alpha > 0 && x + r > 0 && x - r < width && y + r > 0 && y - r < height) out.push({ x, y, r, color: String(colors?.[i]), ...(alpha !== 1 ? { alpha } : {}) });
+    }
+  }
+  return out;
 }
 
 /** 오토타일 이웃: 위부터 시계 방향 8칸 (4칸 패턴은 짝수 번째만 본다) */
@@ -272,8 +312,8 @@ function tileCmds(out: DrawCmd[], def: GameDef, tm: TilemapDef, rows: string[], 
 }
 
 /** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 drawOrder "y" 일 때 발 자리 y 순, 그다음 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick.
- *  fronts: 사이사이에 끼워 그릴 앞 타일 층 (z 순) */
-function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined, fronts: Front[]) {
+ *  fronts: 사이사이에 끼워 그릴 앞 타일 층 (z 순). bright: 주면 unlit 엔티티를 out 대신 여기에 (어둠 위에 그릴 것) */
+function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined, fronts: Front[], bright?: DrawCmd[]) {
   const look = new Map<string, { z: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
   const lookOf = (prefab: string) => {
     let v = look.get(prefab);
@@ -302,30 +342,58 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     if (v === undefined) ui.set(t, (v = fieldCol(t, "button.focused") !== undefined || fieldCol(t, "label.text") !== undefined));
     return v;
   };
+  // 테이블마다 그리기에 쓰는 열을 한 번만 찾는다 (엔티티마다 다시 찾으면 수만 개에서 그리기 목록 시간의 큰 몫이 된다)
+  const colsBy = new Map<Table, ReturnType<typeof drawCols>>();
+  let lastT: Table | undefined, dc = undefined as ReturnType<typeof drawCols> | undefined;
   // 3D 씬: 입체를 먼저 모두 내고(서로는 깊이로 가린다) 그 위에 화면 층(그림 없는 엔티티·UI)을 순서대로 그린다
   const flat: DrawCmd[] = view ? [] : out;
   let f = 0;
   for (const i of order) {
     while (f < fronts.length && fronts[f].z < zs[i]) fronts[f++].draw();
-    const t = tabs[i], r = rows[i], c = core(t);
-    if (blinkOff && (numCol(t, "blink.ticks")?.[r] ?? 0) > 0) continue;
+    const t = tabs[i], r = rows[i];
+    if (t !== lastT || !dc) {
+      lastT = t;
+      dc = colsBy.get(t);
+      if (!dc) colsBy.set(t, (dc = drawCols(t)));
+    }
+    const c = dc.c;
+    if (blinkOff && (dc.blink?.[r] ?? 0) > 0) continue;
     // look: 그리는 모습 (돌리기·배율·투명도). 중심은 그림 상자의 가운데 (그림이 없으면 pos, drawBody 가 정한다)
-    const scale = numCol(t, "look.scale")?.[r] ?? 1, alpha = Math.min(1, numCol(t, "look.alpha")?.[r] ?? 1);
+    const scale = dc.scale?.[r] ?? 1, alpha = Math.min(1, dc.alpha?.[r] ?? 1);
     if (alpha <= 0 || scale <= 0) continue;
-    const b = fieldCol(t, "look.blend")?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
-    const look: Look = { alpha, blend, angle: numCol(t, "look.angle")?.[r] ?? 0, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom };
+    const angle = dc.angle?.[r] ?? 0;
     const sp = currentSprite(def, c.sprite[r], c.animStart[r], tick);
     if (is3d(sp)) {
       // 3D 그림: 발 자리에 놓는다. 3D 씬이 아니면 그리지 않고 (처음 엔티티는 검증기가 막는다), 붙은 UI(label 등)도 그리지 않는다
-      const pose = view && "model" in sp ? currentClip(def, c.sprite[r], c.animStart[r], tick) : undefined;
-      if (view) out.push({ k: "mesh", mesh: sp, view, x: c.x[r], y: c.y[r], z: numCol(t, "height.z")?.[r] ?? 0, angle: look.angle, scale, color: c.color[r], ...(alpha !== 1 ? { alpha } : {}), ...(pose ? { pose } : {}) });
+      if (!view) continue;
+      const cmd: DrawCmd & { k: "mesh" } = { k: "mesh", mesh: sp, view, x: c.x[r], y: c.y[r], z: dc.z?.[r] ?? 0, angle, scale, color: c.color[r] };
+      if (alpha !== 1) cmd.alpha = alpha;
+      const pose = "model" in sp ? currentClip(def, c.sprite[r], c.animStart[r], tick) : undefined;
+      if (pose) cmd.pose = pose;
+      out.push(cmd);
       continue;
     }
-    if (drawBody(flat, def, sp, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(flat, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
+    const b = dc.blend?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
+    const look: Look = { alpha, blend, angle, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom };
+    // 어두운 씬: unlit 엔티티는 어둠 위에 그린다 (bright)
+    const to = bright && dc.unlit ? bright : flat;
+    if (drawBody(to, def, sp, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(to, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
   }
   while (f < fronts.length) fronts[f++].draw();
   if (flat !== out) for (const c of flat) out.push(c);
 }
+
+/** 테이블에서 엔티티 그리기가 읽는 열들 (없는 컴포넌트의 열은 undefined) */
+const drawCols = (t: Table) => ({
+  c: core(t),
+  blink: numCol(t, "blink.ticks"),
+  scale: numCol(t, "look.scale"),
+  alpha: numCol(t, "look.alpha"),
+  angle: numCol(t, "look.angle"),
+  blend: fieldCol(t, "look.blend"),
+  z: numCol(t, "height.z"),
+  unlit: t.components.includes("unlit"),
+});
 
 /** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 그림 상자의 가운데(그림이 없으면 pos)를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */
 function drawBody(out: DrawCmd[], def: GameDef, sp: SpriteDef | undefined, c: ReturnType<typeof core>, r: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number, scale: number, look: Look): boolean {
@@ -371,6 +439,14 @@ function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: Pick<St
     out.push({ k: "rect", x: x - hw - o, y: y - hh - o, w: hw * 2 + o * 2, h: o, color, ...fade }, { k: "rect", x: x - hw - o, y: y + hh, w: hw * 2 + o * 2, h: o, color, ...fade });
     out.push({ k: "rect", x: x - hw - o, y: y - hh, w: o, h: hh * 2, color, ...fade }, { k: "rect", x: x + hw, y: y - hh, w: o, h: hh * 2, color, ...fade });
   }
+  // 슬라이더: 값만큼 왼쪽부터 채운다 (몸 위, 글자 아래. 가장자리는 조금 남긴다)
+  const sv = fieldCol(t, "slider.var")?.[r];
+  if (typeof sv === "string") {
+    const min = numCol(t, "slider.min")?.[r] ?? 0, max = numCol(t, "slider.max")?.[r] ?? 0;
+    const f = max > min ? Math.min(1, Math.max(0, (Number(shownVar(vars, sv) ?? min) - min) / (max - min))) : 0;
+    const pad = Math.min((numCol(t, "slider.pad")?.[r] ?? 0) * k, hh / 2);
+    if (f > 0) out.push({ k: "rect", x: x - hw + pad, y: y - hh + pad, w: (hw * 2 - pad * 2) * f, h: hh * 2 - pad * 2, color: String(fieldCol(t, "slider.fill")?.[r]), ...fade });
+  }
   const text = fieldCol(t, "label.text")?.[r];
   if (typeof text !== "string" || text === "") return;
   const shown = renderText(def, vars, text);
@@ -380,9 +456,10 @@ function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: Pick<St
   // 글자 y 는 기준선(아래쪽)이다. wrap 이면 상자 위에서부터, 아니면 줄 묶음을 상자 가운데에 (한 줄이면 대문자 높이의 절반쯤 내려 가운데)
   const top = wrap ? y - hh + pad + size * 0.85 : y + size * 0.35 - ((lines.length - 1) * gap) / 2;
   const color = String(fieldCol(t, "label.color")?.[r]);
+  const shadow = fieldCol(t, "label.shadow")?.[r] !== false;
   for (const [i, l] of lines.entries()) {
     const tx = align === "left" ? x - hw + pad : align === "right" ? x + hw - pad - measure(l, size) : x;
-    out.push({ k: "text", text: l, x: tx, y: top + i * gap, size, color, align: align === "left" || align === "right" ? "left" : "center", shadow: true, ...fade });
+    out.push({ k: "text", text: l, x: tx, y: top + i * gap, size, color, align: align === "left" || align === "right" ? "left" : "center", shadow, ...fade });
   }
 }
 
@@ -420,6 +497,8 @@ function toScreen(c: DrawCmd, cx: number, cy: number, zoom: number): DrawCmd {
       return { ...c, x, y, r: c.r * zoom, ...(c.ring ? { ring: c.ring * zoom } : {}) };
     case "ripple":
       return { ...c, x, y, r: c.r * zoom };
+    case "shade":
+      return c; // 화면 전체 (buildFrame 이 화면 좌표로 만든다)
     case "text":
       return { ...c, x, y, size: c.size * zoom };
     default:

@@ -1,0 +1,219 @@
+// 게임 계약 + 요청 규칙 (문장마다 test 하나)
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { runHeadless } from "../../engine/sim/headless.ts";
+import { gameContract } from "../../engine/test/contract.ts";
+import { scenario } from "../../engine/test/scenario.ts";
+import { fieldOf } from "../../engine/sim/components.ts";
+import { entitiesWith } from "../../engine/sim/ecs.ts";
+import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
+import { C, F, V } from "./components.gen.ts";
+import * as game from "./index.ts";
+
+const { def, systems, bots } = game;
+
+gameContract(game, { bot: "brawler" });
+
+const hero = (s: State) => entitiesWith(s, C.hero)[0];
+const foes = (s: State) => entitiesWith(s, C.foe);
+const st = (e: Entity | undefined) => (e ? String(fieldOf(e.components, F.fsm.state)) : "");
+const hp = (e: Entity | undefined) => Number(e ? fieldOf(e.components, F.fighter.hp) : NaN);
+
+/** 시험장: stage1 에 주인공(x 300)과 적들을 바로 세운 정의. 구역 잠금 없이 싸움만 본다 */
+function arena(extra: { prefab: string; x: number; y?: number; facing?: number }[], zones: { x: number; waves: string[][] }[] = []): GameDef {
+  const stage1 = def.scenes?.stage1;
+  assert.ok(stage1);
+  const initial = [
+    { prefab: "camrig", pos: { x: 480, y: 270 } },
+    { prefab: "hero", pos: { x: 300, y: 450 }, facing: 1 },
+    ...extra.map((e) => ({ prefab: e.prefab, pos: { x: e.x, y: e.y ?? 450 }, facing: e.facing ?? -1 })),
+  ];
+  const systemsWith = (def.systems ?? []).map((s) => (s.use === "stage" ? { ...s, with: { ...s.with, zones: { stage1: zones } } } : s));
+  return { ...def, startScene: "stage1", systems: systemsWith, scenes: { ...def.scenes, stage1: { ...stage1, initial } } };
+}
+const start = (d: GameDef) => scenario({ def: d, systems }).wait(2);
+
+test("시작 화면에서 start 를 누르면 1스테이지에서 주인공이 오른쪽으로 걷는다", () => {
+  const s = scenario(game).wait(25).hold("start", 2).wait(5);
+  assert.equal(s.state.scene, "stage1");
+  const x0 = hero(s.state).pos.x;
+  s.hold("right", 40);
+  assert.ok(hero(s.state).pos.x > x0 + 60, `x ${x0} → ${hero(s.state).pos.x}`);
+});
+
+test("펀치를 이어 누르면 잽·잽·어퍼 3연타가 되고 마지막 어퍼가 적을 쓰러뜨린다", () => {
+  const s = start(arena([{ prefab: "goblin", x: 370 }]));
+  const seen: string[] = [];
+  for (let i = 0; i < 60; i++) {
+    s.hold(i % 6 === 0 ? "attack" : [], 1);
+    const now = st(hero(s.state));
+    if (seen[seen.length - 1] !== now) seen.push(now);
+  }
+  assert.deepEqual(seen.filter((x) => ["jab1", "jab2", "upper"].includes(x)).slice(0, 3), ["jab1", "jab2", "upper"]);
+  assert.ok(s.events.some((e) => e.type === "smash"), "어퍼로 쓰러뜨림");
+});
+
+/** brawl 시스템 수치를 바꾼 정의 (규칙 하나만 보려고 다른 효과를 끈다) */
+function tuned(d: GameDef, change: (w: Record<string, unknown>) => Record<string, unknown>): GameDef {
+  return { ...d, systems: (d.systems ?? []).map((s) => (s.use === "brawl" ? { ...s, with: change({ ...s.with }) } : s)) };
+}
+/** 고블린 예비동작 중에 key 를 한 번 누르고, 고블린이 치는 동안 주인공 상태들과 끝난 뒤 체력 */
+function dodgeTest(d: GameDef, key: string | undefined) {
+  const s = start(d);
+  s.within(200, (state) => st(foes(state)[0]) === "windup", "고블린이 예비동작을 한다");
+  s.wait(14).hold(key ? key : [], 1); // 예비동작이 끝나기 조금 전에 눌러 고블린의 타격 틱이 그 동작 안에 들게
+  const during = new Set<string>();
+  for (let i = 0; i < 60; i++) {
+    s.wait(1);
+    if (st(foes(s.state)[0]) === "strike") during.add(st(hero(s.state)));
+  }
+  return { during, hp: hp(hero(s.state)) };
+}
+
+test("점프킥은 적을 쓰러뜨린다", () => {
+  const s = start(arena([{ prefab: "goblin", x: 380 }]));
+  s.hold("kick", 1).wait(30);
+  assert.ok(s.events.some((e) => e.type === "smash"), "킥으로 쓰러뜨림");
+});
+
+test("점프킥·구르기 중에는 바로 앞 적의 공격을 맞지 않는다", () => {
+  // 제자리에서 (나가지 않고) 상대를 맞히지 않는 킥·구르기로, 고블린의 타격 틱에 주인공이 그 상태로 타격 상자 안에 있게 한다
+  const still = tuned(arena([{ prefab: "goblin", x: 360 }]), (w) => {
+    const moves = w.moves as Record<string, Record<string, unknown>>;
+    return { ...w, rollSpeed: 0, moves: { ...moves, hero_kick: { ...moves.hero_kick, step: 0, reach: [500, 501] } } };
+  });
+  const open = dodgeTest(still, undefined);
+  assert.ok(open.hp < 100, `가만히 있으면 맞는다 (hp ${open.hp})`);
+  for (const key of ["kick", "roll"]) {
+    const r = dodgeTest(still, key);
+    assert.ok(r.during.has(key), `고블린이 치는 동안 ${key} 중 (${[...r.during]})`);
+    assert.equal(r.hp, 100, `${key} 중에는 맞지 않는다`);
+  }
+});
+
+test("회전 공격은 체력을 조금 쓰고 양옆의 적을 모두 쓰러뜨린다", () => {
+  const s = start(arena([{ prefab: "goblin", x: 360 }, { prefab: "goblin", x: 240, facing: 1 }]));
+  s.hold("special", 1).wait(40);
+  assert.ok(hp(hero(s.state)) < 100, "체력을 쓴다");
+  const smashed = new Set(s.events.filter((e) => e.type === "smash").map((e) => e.a));
+  assert.equal(smashed.size, 2);
+});
+
+test("구역에 들어가면 화면이 잠기고 웨이브를 모두 쓰러뜨리면 풀리며 GO 가 뜬다", () => {
+  const s = start(arena([], [{ x: 500, waves: [["goblin"]] }]));
+  s.within(200, (state) => state.vars[V.locked] === true, "구역에서 잠근다", "right");
+  assert.equal(foes(s.state).length, 1);
+  for (let i = 0; i < 300 && s.state.vars[V.locked]; i++) {
+    const f = foes(s.state)[0], h = hero(s.state);
+    const toward = f && f.pos.x < h.pos.x ? "left" : "right";
+    s.hold(f && Math.abs(f.pos.x - h.pos.x) > 90 ? toward : i % 2 ? "attack" : toward, 1).wait(4);
+  }
+  assert.equal(s.state.vars[V.locked], false, "고블린을 쓰러뜨리면 풀린다");
+  assert.equal(s.state.vars[V.go], "GO ▶");
+});
+
+test("적은 동시에 두 명까지만 공격한다", () => {
+  const four = [{ prefab: "goblin", x: 370 }, { prefab: "goblin", x: 230, facing: 1 }, { prefab: "goblin", x: 380, y: 470 }, { prefab: "goblin", x: 220, y: 430, facing: 1 }];
+  const most = (d: GameDef) => {
+    const s = start(d);
+    let n = 0;
+    for (let i = 0; i < 400; i++) n = Math.max(n, foes(s.wait(1).state).filter((f) => ["windup", "strike"].includes(st(f))).length);
+    return n;
+  };
+  assert.equal(most(arena(four)), 2, "둘까지");
+  assert.ok(most(tuned(arena(four), (w) => ({ ...w, maxAttackers: 4 }))) > 2, "제한을 풀면 더 많이 덤빈다 (대조군)");
+});
+
+test("체력이 0 이 되면 목숨을 하나 써서 일어나고, 목숨이 없으면 게임 오버다", () => {
+  const weak = (lives: number): GameDef => {
+    const d = arena([{ prefab: "brute", x: 380 }]);
+    return { ...d, vars: { ...d.vars, lives }, prefabs: { ...d.prefabs, hero: { ...d.prefabs.hero, components: { ...d.prefabs.hero.components, fighter: { hp: 1, maxHp: 100, kind: "hero" } } } } };
+  };
+  const a = start(weak(2));
+  a.within(600, (state) => state.vars[V.lives] === 1, "목숨을 하나 쓴다");
+  assert.equal(hp(hero(a.state)), 100, "체력을 채운다");
+  a.within(60, (state) => st(hero(state)) === "idle", "다시 일어난다");
+  const b = start(weak(1));
+  b.within(600, (state) => state.scene === "gameover", "게임 오버");
+  assert.equal(def.scenes?.gameover?.result, "lost");
+});
+
+test("여섯 스테이지를 지나 성문의 악마 군주를 쓰러뜨리면 이긴다", () => {
+  const wins = [1, 2, 4].filter((seed) => runHeadless(def, systems, { seed, maxTicks: 30000, policy: bots.brawler }).status === "won");
+  assert.equal(wins.length, 3, "숙련 봇이 끝까지 깬다");
+});
+
+test("덩치를 쓰러뜨리면 붕대를 떨구고, 그 위를 지나면 체력이 찬다", () => {
+  const d = arena([{ prefab: "brute", x: 370 }]);
+  const pf = d.prefabs;
+  const hurtHero = { ...pf.hero, components: { ...pf.hero.components, fighter: { hp: 50, maxHp: 100, kind: "hero" } } };
+  const weakBrute = { ...pf.brute, components: { ...pf.brute.components, fighter: { hp: 1, maxHp: 1, kind: "brute" } } };
+  const s = start({ ...d, prefabs: { ...pf, hero: hurtHero, brute: weakBrute } });
+  s.hold("attack", 1).within(200, (state) => entitiesWith(state, C.pickup).length === 1, "붕대를 떨군다");
+  assert.equal(hp(hero(s.state)), 50);
+  s.within(200, (state) => entitiesWith(state, C.pickup).length === 0, "붕대를 줍는다", "right");
+  assert.equal(hp(hero(s.state)), 85);
+});
+
+test("구역을 비우면 장갑이 놓이고, 주우면 힘이 올라 같은 주먹이 더 아프다", () => {
+  const d = arena([], [{ x: 500, waves: [["goblin"]] }]);
+  const zones = { stage1: [{ x: 500, waves: [["goblin"]], drop: "item_glove" }] };
+  const withDrop: GameDef = { ...d, systems: (d.systems ?? []).map((x) => (x.use === "stage" ? { ...x, with: { ...x.with, zones } } : x)) };
+  const t = start(withDrop);
+  t.within(200, (state) => state.vars[V.locked] === true, "구역에서 잠근다", "right");
+  for (let i = 0; i < 300 && t.state.vars[V.locked]; i++) {
+    const f = foes(t.state)[0], h = hero(t.state);
+    const toward = f && f.pos.x < h.pos.x ? "left" : "right";
+    t.hold(f && Math.abs(f.pos.x - h.pos.x) > 90 ? toward : i % 2 ? "attack" : toward, 1).wait(4);
+  }
+  assert.equal(entitiesWith(t.state, C.pickup).length, 1, "장갑이 놓인다");
+  const glove = entitiesWith(t.state, C.pickup)[0];
+  for (let i = 0; i < 300 && entitiesWith(t.state, C.pickup).length; i++) {
+    const h = hero(t.state);
+    t.hold([...(Math.abs(glove.pos.x - h.pos.x) > 10 ? [glove.pos.x > h.pos.x ? "right" : "left"] : []), ...(Math.abs(glove.pos.y - h.pos.y) > 6 ? [glove.pos.y > h.pos.y ? "down" : "up"] : [])], 1);
+  }
+  assert.equal(t.state.vars[V.power], 1, "힘 1");
+  // 같은 잽의 피해: 힘 0 과 힘 1
+  const jab = (power: number) => {
+    const a = arena([{ prefab: "brute", x: 370 }]);
+    const u = start({ ...a, vars: { ...a.vars, power } });
+    u.hold("attack", 1).wait(10);
+    return 100 - hp(foes(u.state)[0]) * (100 / Number(foes(u.state)[0].components.fighter.maxHp));
+  };
+  assert.ok(jab(1) > jab(0), `힘 1 의 잽이 더 아프다 (${jab(0)} → ${jab(1)})`);
+});
+
+test("저격수는 오래 조준한 뒤 쏘고, 그동안 줄을 바꾸면 피한다", () => {
+  const stay = start(arena([{ prefab: "sniper", x: 700 }]));
+  stay.within(300, (state) => st(foes(state)[0]) === "windup", "저격수가 조준한다");
+  const aim = stay.fork();
+  aim.within(80, (state) => st(foes(state)[0]) === "shoot", "조준이 끝나면 쏜다");
+  assert.ok(aim.state.tick - stay.state.tick >= 50, "조준이 길다 (피할 틈)");
+  stay.wait(90);
+  assert.ok(hp(hero(stay.state)) < 100, "가만히 있으면 맞는다");
+  const dodge = start(arena([{ prefab: "sniper", x: 700 }]));
+  dodge.within(300, (state) => st(foes(state)[0]) === "windup", "저격수가 조준한다");
+  dodge.hold("up", 20).wait(70);
+  assert.ok(dodge.events.some((e) => e.type === "shot"), "저격수가 쐈다");
+  assert.equal(hp(hero(dodge.state)), 100, "줄을 바꾸면 피한다");
+});
+
+test("총잡이는 한 번 쏠 때 두 발을 쏜다", () => {
+  const s = start(arena([{ prefab: "gunner", x: 600 }]));
+  s.within(300, (state) => st(foes(state)[0]) === "shoot", "총잡이가 쏜다");
+  s.wait(30);
+  assert.equal(s.events.filter((e) => e.type === "shot").length, 2);
+});
+
+test("악마 군주는 세 번째 공격마다 돌진하고, 체력이 2/3 아래로 처음 내려가면 부하를 한 번 부른다", () => {
+  const s = start(arena([{ prefab: "boss", x: 700 }]));
+  s.within(600, (state, ev) => ev.some((e) => e.type === "charge"), "세 번째 공격은 돌진");
+  const boss = () => foes(s.state).find((f) => f.components.boss);
+  assert.equal(Number(boss()?.components.boss.count), 3, "돌진은 세 번째 공격");
+  const d = arena([{ prefab: "boss", x: 700 }]);
+  const pf = d.prefabs;
+  const hurtBoss = { ...pf.boss, components: { ...pf.boss.components, fighter: { hp: 270, maxHp: 420, kind: "boss", armor: 1 } } };
+  const t = start({ ...d, prefabs: { ...pf, boss: hurtBoss } }).wait(60);
+  assert.equal(t.events.filter((e) => e.type === "summon").length, 1, "2/3 아래면 한 번 부른다");
+  assert.ok(foes(t.state).length > 1, "부하가 나온다");
+});

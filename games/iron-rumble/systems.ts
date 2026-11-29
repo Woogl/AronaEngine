@@ -1,4 +1,4 @@
-// Iron Rumble 전용 시스템: 보스 단계와 게임 규칙(피해·처치와 사망 연출·피격·아이템·승패). 조작·순찰·밟기·사격·탄막·피격·스폰은 기능 모듈, 수치는 game.json with.
+// Iron Rumble 전용 시스템: 보스 단계와 게임 규칙(피해·처치와 사망 연출·한 방 사망과 리스폰·아이템·승패). 조작·순찰·밟기·사격·탄막·스폰은 기능 모듈, 수치는 game.json with.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, ref, str, system } from "../../engine/sim/params.ts";
 import { cosSin } from "../../engine/sim/math.ts";
@@ -103,7 +103,9 @@ const mech = system(
  * 포탑은 killEvent·boom·turretWreck·scrap 파편, 보스는 killEvent·bossWreck(chainEveryTicks 틱마다 bossBoom 연쇄 폭발, 적 탄 삭제)·bossScore.
  * bossdown(bossWreck 의 fuse 가 다 탐)이면 승리. open(문에 다가감)이면 문의 fsm.state 를 open 으로.
  * 보스방 문(gate)은 플레이어가 지나가면 닫히고(lock) 오른쪽에서 가장 가까운 도착 자리(arrival)에 boss 를 만들고 bossHp·bossMax 를 그 hp 로 채우며, 그 뒤로 플레이어를 문 앞에서 막고, 닫혀 있는 동안 camZoom = roomZoom (아니면 1) 이고 카메라 목표(cam)를 방 한가운데로. 잔해(wreck)는 땅에 닿으면 멈추고, 사라지기 fadeTicks 전부터 깜빡인다.
- * hurt(hurt 모듈이 낸 것, 무적·넉백은 모듈): lives-1·대시 끊김, 맞힌 것이 적 탄이면 삭제. lives 0 이면 패배 (보스 잔해가 타는 중이면 제외).
+ * hit(적 탄·폭발·물결·적 몸통에 닿음): 한 방에 쓰러진다. life.safe(리스폰 무적)가 남아 있으면 무시. lives-1·dieEvent, 맞힌 것이 적 탄이면 삭제, 플레이어를 지우고 그 자리에 fallen(쓰러지는 몸, 카메라가 따라감)을
+ *   뒤로 knockback 만큼 튕겨 만든다 (몸은 fallTurn 도씩 뒤로 넘어가고 땅에 닿으면 멈춘다). fallen 의 fuse 가 다 타면(revive) lives 가 남았으면 그 자리에 player 를 새로 (무기는 권총부터)
+ *   safeTicks 동안 무적·깜빡임으로 되살리고, 없으면 패배 (보스 잔해가 타는 중이면 제외).
  * blast(수류탄 신관이 다 탐): 그 자리에 explosion (닿으면 hit). 수류탄은 착지하면 멈춘다.
  * powerup(A): 상자 삭제·gun.ammo(기관총 탄약)=heavyAmmo·부채꼴 끝, 쏠 때(burst)마다 1발. spreadup(F): gun.fanAmmo=spreadAmmo·기관총 끝, 쏠 때(fan)마다 1.
  * 둘 다 0 이면 권총 (gun.special = 둘의 합을 권총 skipIf 가 본다). vars.ammo 에 지금 무기의 남은 탄 / heal: 상자 삭제·lives+1 (maxLives 까지). best = max(best, score).
@@ -123,6 +125,11 @@ const rules = system(
     spreadAmmo: num(),
     drops: arr(ref("prefab")),
     maxLives: num(),
+    player: ref("prefab"),
+    fallen: ref("prefab"),
+    safeTicks: num(),
+    fallTurn: num(),
+    dieEvent: emits(),
     corpse: ref("prefab"),
     explosion: ref("prefab"),
     turretWreck: ref("prefab"),
@@ -138,7 +145,7 @@ const rules = system(
     downEvent: emits(),
     chainEvent: emits(),
   },
-  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossHp 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / open: 문 fsm.state=open / gate 를 지나가면 lock·가까운 arrival 자리에 boss·체력 막대 채움, 문 앞에서 막고 camZoom=roomZoom·cam 을 방 가운데로 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hurt: lives-1·대시 끊김·맞힌 적 탄 삭제, lives 0 이면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / spreadup: gun.fanAmmo=spreadAmmo (부채꼴, fan 마다 -1, 기관총 끝) / heal: lives+1 (maxLives 까지) / best=max(best,score)",
+  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossHp 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / open: 문 fsm.state=open / gate 를 지나가면 lock·가까운 arrival 자리에 boss·체력 막대 채움, 문 앞에서 막고 camZoom=roomZoom·cam 을 방 가운데로 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hit: life.safe 가 0 이면 한 방에 lives-1·dieEvent·맞힌 적 탄 삭제·플레이어 대신 뒤로 넘어가는 fallen / revive(fallen 의 fuse 끝): lives 가 남았으면 그 자리에 새 player (권총, safeTicks 무적·깜빡임), 없으면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / spreadup: gun.fanAmmo=spreadAmmo (부채꼴, fan 마다 -1, 기관총 끝) / heal: lives+1 (maxLives 까지) / best=max(best,score)",
   (ctx, p) => {
     const v = vars(ctx.game);
     const damage = (id: number | undefined, d: number) => {
@@ -184,12 +191,43 @@ const rules = system(
       damage(b, 1);
     }
     for (const { b } of ctx.events(E.stomp)) damage(b, p.stompDamage);
-    for (const { a, b } of ctx.events(E.hurt)) {
+    // 한 방에 쓰러진다: 플레이어 대신 뒤로 넘어가는 몸(fallen)이 남고, 카메라는 그 몸을 따라간다
+    for (const { a, b } of ctx.events(E.hit)) {
+      const l = ctx.alive(a) ? ctx.locate(a) : undefined;
+      if (!l || !l.t.components.includes(C.player) || (numCol(l.t, F.life.safe)?.[l.row] ?? 0) > 0) continue;
       v[V.lives] -= 1;
-      const hit = ctx.locate(a);
-      if (hit && numCol(hit.t, F.dash.ticks)) ctx.setField(a, F.dash.ticks, 0); // 맞으면 대시가 끊기고 넉백을 받는다
+      ctx.emit(p.dieEvent, a, b);
+      const face = core(l.t).facing[l.row] || 1;
+      ctx.spawn(p.fallen, { at: a, facing: face, vel: { x: -face * p.knockback, y: -p.knockback * p.knockbackLift } });
+      ctx.destroy(a);
       const lb = ctx.locate(b);
       if (lb && lb.t.components.includes(C.bullet)) ctx.destroy(b);
+    }
+    // 쓰러지는 몸: 뒤로 넘어가며 (fallTurn 도씩 눕는다) 땅에 닿으면 멈춘다
+    for (const t of ctx.tables(C.fallen)) {
+      const c = core(t);
+      const angle = numCol(t, "look.angle");
+      for (let r = 0; r < t.ids.length; r++) {
+        if (c.onGround[r]) c.vx[r] = 0;
+        const lie = -(c.facing[r] || 1) * 90;
+        if (angle) angle[r] = Math.abs(lie - angle[r]) <= p.fallTurn ? lie : angle[r] + Math.sign(lie - angle[r]) * p.fallTurn;
+      }
+    }
+    // 되살아나기: 목숨이 남았으면 쓰러진 자리에서 권총을 든 새 플레이어가 일어나 safeTicks 동안 무적으로 깜빡인다
+    let gameOver = false;
+    for (const { a } of ctx.events(E.revive)) {
+      const l = ctx.alive(a) ? ctx.locate(a) : undefined;
+      if (!l) continue;
+      if (v[V.lives] <= 0) {
+        gameOver = true;
+        continue;
+      }
+      const c = core(l.t);
+      const h = Number(ctx.def.prefabs[p.player]?.collider?.h ?? c.h[l.row]);
+      const id = ctx.spawn(p.player, { pos: { x: c.x[l.row], y: c.y[l.row] + c.h[l.row] / 2 - h / 2 }, facing: c.facing[l.row] || 1 });
+      ctx.setField(id, F.life.safe, p.safeTicks);
+      ctx.setField(id, F.blink.ticks, p.safeTicks);
+      ctx.destroy(a);
     }
     for (const { a, b } of ctx.events(E.powerup)) {
       if (!ctx.alive(b)) continue;
@@ -225,6 +263,7 @@ const rules = system(
     for (const { t, row } of ctx.rows(C.gate)) {
       const edge = core(t).x[row] + ts / 2; // 문 칸의 오른쪽 끝
       const state = fieldCol(t, "fsm.state")?.[row];
+      if (state === "lock") room ??= edge; // 쓰러져 플레이어가 없는 동안에도 방 연출(카메라)은 그대로
       const pl = ctx.rows(C.player)[0];
       if (!pl) continue;
       const c = core(pl.t);
@@ -243,10 +282,7 @@ const rules = system(
           v[V.bossHp] = v[V.bossMax] = Number(ctx.def.prefabs[p.boss]?.components?.health?.hp ?? 0);
         }
       }
-      if (state === "lock") {
-        if (c.x[pl.row] < left) [c.x[pl.row], c.vx[pl.row]] = [left, Math.max(0, c.vx[pl.row])];
-        room ??= edge;
-      }
+      if (state === "lock" && c.x[pl.row] < left) [c.x[pl.row], c.vx[pl.row]] = [left, Math.max(0, c.vx[pl.row])];
     }
     v[V.camZoom] = room === undefined ? 1 : p.roomZoom;
     // 카메라는 플레이어에 달린 cam 을 따라간다. 문이 잠겨 있으면 cam 을 방 한가운데(문 끝 + 당긴 화면 너비의 반)에 두어 방 전체를 비춘다 (앞보기 없음)
@@ -301,7 +337,7 @@ const rules = system(
     v[V.best] = Math.max(v[V.best], v[V.score]);
     // 보스 잔해가 타는 동안(승리 연출)에는 지지 않는다. bossdown 틱이면 승리가 먼저
     const bossBurning = ctx.tables(C.bosswreck).some((t) => t.ids.some((id) => ctx.alive(id)));
-    if (v[V.lives] <= 0 && ctx.game.status === "playing" && !bossBurning) ctx.game.status = "lost";
+    if (gameOver && ctx.game.status === "playing" && !bossBurning) ctx.game.status = "lost";
   },
 );
 
@@ -375,7 +411,7 @@ const wake = system(
   { tag: ref("component"), range: num() },
   "tag 엔티티의 foe.awake 를 플레이어(player)와 가로 거리가 range 안에 들면 1 로 (한 번 깨면 계속 1)",
   (ctx, p) => {
-    const pl = ctx.rows(C.player)[0];
+    const pl = ctx.rows(C.player)[0] ?? ctx.rows(C.fallen)[0]; // 쓰러진 동안은 그 몸 쪽으로
     if (!pl) return;
     const px = core(pl.t).x[pl.row];
     for (const t of ctx.tables(p.tag)) {
@@ -391,7 +427,7 @@ const watch = system(
   { tag: ref("component") },
   "tag 엔티티의 facing 을 플레이어(player) 쪽으로",
   (ctx, p) => {
-    const pl = ctx.rows(C.player)[0];
+    const pl = ctx.rows(C.player)[0] ?? ctx.rows(C.fallen)[0]; // 쓰러진 동안은 그 몸 쪽으로
     if (!pl) return;
     const px = core(pl.t).x[pl.row];
     for (const t of ctx.tables(p.tag)) {
@@ -410,7 +446,7 @@ const trooper = system(
   { tag: ref("component"), runSpeed: num(), stopRange: num(), holdTicks: num(), runTicks: num(), duckChance: num(), duckHeight: num(), jumpSpeed: num() },
   "병사 행동: wait(깨기 전) → run(플레이어 쪽으로) → stopRange 안이면 aim 또는 duck(duckChance) 으로 holdTicks 멈춤 → 적어도 runTicks 달리기. 달리는데 제자리면 jump. 숙이면 높이 duckHeight. 시간은 fsm.ticks",
   (ctx, p) => {
-    const pl = ctx.rows(C.player)[0];
+    const pl = ctx.rows(C.player)[0] ?? ctx.rows(C.fallen)[0]; // 쓰러진 동안은 그 몸 쪽으로
     if (!pl) return;
     const px = core(pl.t).x[pl.row];
     for (const t of ctx.tables(p.tag)) {
@@ -465,7 +501,7 @@ const hover = system(
   { tag: ref("component"), speed: num(), chase: num(), bob: num(), bobTicks: num(), overRange: num() },
   "flyer: 깨면(foe.awake) bob px·bobTicks 주기로 오르내림, chase 면 플레이어 쪽으로 아니면 facing 쪽으로 speed. 플레이어 위 overRange 안이면 flyer.over=1",
   (ctx, p) => {
-    const pl = ctx.rows(C.player)[0];
+    const pl = ctx.rows(C.player)[0] ?? ctx.rows(C.fallen)[0]; // 쓰러진 동안은 그 몸 쪽으로
     if (!pl) return;
     const px = core(pl.t).x[pl.row];
     // 오르내림: y = 기준 + bob·sin(θ) 의 속도 (θ 는 sceneTick 으로 bobTicks 주기)

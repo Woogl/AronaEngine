@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"skip":{},"look":{"alpha":0},"label":{"text":"바로 시작 +{skipGold}","size":15,"color":"#ffffff"}},
+  "collider": {"w":156,"h":30},
+  "sprite": "button",
+  "z": 3
+}

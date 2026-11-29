@@ -7,6 +7,7 @@ import type { GameDef } from "../engine/sim/types.ts";
 import { embeddedFontFace } from "./font.ts";
 import { buildId } from "./build-id.ts";
 import { writeDocsSite } from "./docs-site.ts";
+import { gameComments } from "./comments.ts";
 import { escapeHtml, galleryPage, llmsTxt } from "./gallery.ts";
 
 mkdirSync("dist", { recursive: true });
@@ -28,7 +29,7 @@ for (const g of games) {
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${escapeHtml(def.title)}</title>
 ${meta(def.title, def.description, `thumbs/${g}.png`, `${g}.html`)}
 <style>${await embeddedFontFace(out.outputFiles[0].text)}html,body{margin:0;height:100%;background:#020617;display:flex;align-items:center;justify-content:center}</style></head>
-<body><script>${js}</script></body></html>`;
+<body><script>${js}</script>${gameComments(g)}</body></html>`;
   writeFileSync(`dist/${g}.html`, html);
   built.push(def);
   console.log(`dist/${g}.html (${(html.length / 1024).toFixed(1)} KB)`);

@@ -1,3 +1,4 @@
 {
-  "barrage": {"minPeakBullets":1500}
+  "barrage": {"minPeakBullets":1500},
+  "inkbound": {"seeds":6,"minFloor":5,"minWins":2}
 }

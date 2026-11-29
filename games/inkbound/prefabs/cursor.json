@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"player":{},"look":{"alpha":0}},
+  "collider": {"w":40,"h":14},
+  "sprite": "cursor",
+  "z": 12
+}

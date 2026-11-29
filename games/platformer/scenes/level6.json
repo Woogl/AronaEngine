@@ -24,7 +24,7 @@
       "=": {"platform":true,"sprite":"ledge"},
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
-      "e": {"prefab":"slime"},
+      "e": {"prefab":"foe_c"},
       "F": {"prefab":"flag"},
       "C": {"prefab":"checkpoint"}
     },
@@ -83,7 +83,7 @@
       "use": "checkpoint",
       "with": {"reach":"reach","flag":"checkpoint","lit":"checkpoint_on","player":"player","event":"checkpoint"}
     },
-    {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
+    {"use":"rules","with":{"corpse":"foe_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"outside","with":{"tag":"ghost","margin":48,"destroy":true,"event":"respawn"}},
     {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}},

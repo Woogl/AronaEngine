@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "backdrop": {"sky":["#f1e6c8","#e9d9b2","#dcc699"]},
+  "vars": {"removed":false},
+  "initial": [
+    {"prefab":"shop_relic","pos":{"x":230,"y":455}},
+    {"prefab":"shop_remove","pos":{"x":480,"y":455}},
+    {"prefab":"leave","pos":{"x":730,"y":455}}
+  ],
+  "hud": [
+    {"text":"떠돌이 상인","x":480,"y":50,"align":"center","size":30,"color":"#2b2118","shadow":false},
+    {"text":"금화 {gold}","x":480,"y":82,"align":"center","size":18,"color":"#7a5a10","shadow":false},
+    {"text":"유물 150 금화: {shopRelicText}","x":480,"y":410,"align":"center","size":14,"color":"#5a4a3a","shadow":false},
+    {"text":"카드 없애기 75 금화 (상점마다 한 번)","x":480,"y":505,"align":"center","size":13,"color":"#5a4a3a","shadow":false}
+  ],
+  "bgm": "calm"
+}

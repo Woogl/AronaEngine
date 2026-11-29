@@ -262,3 +262,14 @@ test("리플레이: 시작할 때의 슬롯 요약(slots)이 판에 남아 같�
   assert.equal(replayRound({ ...def, save: { vars: ["best"] } }, systems, { ...round, start: old as State }).tick, 5);
   assert.ok(validateDef({ ...def, players: { count: 2 }, online: "sa" }, systems).some((e) => e.includes("save.slots 와 함께")));
 });
+
+test("행이 번호 순이 아닌 저장은 빈 슬롯이다 (step 이 번호 순에 기대 엔티티를 찾는다)", () => {
+  const def = base(), store = memorySaves();
+  tick(def, run(def, createState(def, 1), store, 3), store, ["sa"]);
+  const data = structuredClone(stored(store, 1));
+  const t = data.state.ecs.tables.find((x) => x.ids.length > 1);
+  assert.ok(t, "행이 둘 이상인 테이블이 있어야 한다");
+  for (const col of [t.ids, ...Object.values(t.cols)]) col.splice(0, 2, col[1], col[0]); // 첫 두 행을 맞바꾼다
+  assert.equal(saveInfo(def, data), null);
+  assert.equal(loadState(def, data, createState(def, 1), 1), undefined);
+});

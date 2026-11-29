@@ -73,6 +73,7 @@
     "player": {},
     "cam": {},
     "torch": {},
+    "barrel": {},
     "foe": {
       "hp": 10,
       "maxHp": 10,
@@ -227,5 +228,6 @@
   },
   "post": {"bloom":{"strength":0.9,"threshold":0.55,"radius":10},"vignette":0.55},
   "transition": {"kind":"fade","seconds":0.8,"color":"#0c0a12"},
-  "hud": []
+  "hud": [],
+  "dark": "#3b3756"
 }
