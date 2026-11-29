@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"parent":{},"lifespan":{"ticks":60}},
-  "sprite": "emote_emote25",
-  "z": 30
-}
