@@ -31,7 +31,7 @@ const ctx = await context({
   sourcemap: true,
   outdir: "dist/dev",
   target: "es2022",
-  logLevel: "info",
+  logLevel: "warning", // esbuild 가 내부 주소(127.0.0.1:임의 포트)를 알리지 않게: 사람이 여는 주소는 프록시 하나뿐
 });
 await ctx.watch();
 // 항목 파일(prefabs/*.json 등)이나 game.json 을 고치면 game.gen.json 을 다시 조립한다 → esbuild 가 그 변화를 보고 새로고침
@@ -86,7 +86,9 @@ const server = createServer((req, res) => {
       res.end(body);
     });
   });
+  res.on("close", () => upstream.destroy()); // 탭을 닫거나 새로고침하면 esbuild 쪽 연결(특히 /esbuild 이벤트 스트림)도 닫는다
   upstream.on("error", () => {
+    if (res.headersSent) return void res.destroy();
     res.writeHead(502);
     res.end();
   });
