@@ -81,7 +81,7 @@ export const jumper: Policy = (s, def) => {
     return ready ? ["right", "jump"] : [];
   }
   const enemy = entities(s).some(
-    (e: Entity) => (has(e, C.enemy) || has(e, C.spiker)) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 2.2 && Math.abs(e.pos.y - p.pos.y) < ts,
+    (e: Entity) => has(e, C.enemy) && e.pos.x > p.pos.x && e.pos.x - p.pos.x < ts * 2.2 && Math.abs(e.pos.y - p.pos.y) < ts,
   );
   return wall || gap || spike || enemy ? ["right", "jump"] : ["right"];
 };
