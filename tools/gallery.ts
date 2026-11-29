@@ -143,7 +143,7 @@ export function galleryPage(games: GalleryGame[], records: boolean, head: string
   const tagChips = GAME_TAGS.filter((t) => used.has(t)).map((t) => `<button type="button" data-t="${escapeHtml(t)}" aria-pressed="false">${escapeHtml(t)}</button>`).join("");
   const kinds = [["", "전체"], ["games", "샘플"], ["community", "커뮤니티"]].map(([k, label]) => `<button type="button" data-k="${k}" aria-pressed="${k === ""}">${label}</button>`).join("");
   const findHtml =
-    `<form id="find" role="search" hidden><input type="search" id="q" placeholder="게임 이름·만든 사람·태그 검색" aria-label="게임 검색" autocomplete="off">` +
+    `<form id="find" role="search" hidden><input type="search" id="q" placeholder="검색" aria-label="게임 검색" autocomplete="off">` +
     `<div class="g" id="kind" role="group" aria-label="게임 종류">${kinds}</div>` +
     (tagChips ? `<div class="g" id="tags" role="group" aria-label="태그">${tagChips}</div>` : "") +
     `<p id="count" aria-live="polite"></p></form><p class="lead" id="none" hidden>조건에 맞는 게임이 없습니다. <button type="button" id="reset">조건 지우기</button></p>`;
