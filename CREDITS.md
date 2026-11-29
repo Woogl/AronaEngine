@@ -34,12 +34,6 @@
 - 그림·음악·효과음: Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 수정: 타일셋은 그대로 쓰고 지도에서 칸을 골라 씀, 얼굴 그림·얼굴 틀은 3배로 키움, 타이틀 그림은 마을 지도 한 장면을 3배로 키움, 화살·깃털은 오른쪽을 보게 45° 돌림, 음악·효과음은 모노 22050Hz Ogg Vorbis 로 다시 인코딩
 
-## games/pebble-peaks
-- 모델: Fox — Khronos glTF Sample Assets, https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox . 모델: PixelMate, CC0. 뼈대·애니메이션: tomkranis, CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/). glTF 변환: AsoboStudio·scurest
-- 수정: 없음 (Fox.glb 그대로)
-- 음악: Generic RPG Pack (Windless Slopes) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/peaks`)
-- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
-
 ## games/gloomspire
 - 그림: Gothicvania Patreon Collection (Legacy Collection) — ansimuz, https://ansimuz.itch.io/gothicvania-patreon-collection , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 수정: 쓰는 캐릭터·적·효과만 프레임을 같은 크기로 잘라 Aseprite 시트로 묶음 (왼쪽을 보는 그림은 오른쪽으로 뒤집음), 타일은 32px 칸으로 모은 `tiles.png`, 배경은 겹 그대로 씀
@@ -79,6 +73,8 @@
 ## games/soft-landing
 - 그림: Physics Assets — Kenney, https://kenney.nl/assets/physics-assets , CC0 (블록·외계인·파편·땅·깃발·별 시트 그대로)
 - 소리: Impact Sounds (impactWood_medium·heavy, impactGlass_medium) · Sci-Fi Sounds (explosionCrunch) · Music Jingles (jingles_PIZZI07·10) — Kenney, https://kenney.nl/assets , CC0
+- 음악: Music Loops (Space Cadet) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/space`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
 ## modules/rigid
 - 물리 엔진: Rapier 2D (`@dimforge/rapier2d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0
@@ -86,4 +82,6 @@
 ## games/riverhold
 - 그림: Isometric Medieval Pack — Artyom Zagorskiy, https://artyom-zagorskiy.itch.io/isometric-medieval-pack , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 수정: 팩의 PNG 를 모두 아틀라스 `images/medieval.png` 하나로 묶음 (칸마다 놓을 점 `anchor` 를 정함), 도구 막대 아이콘은 그림을 정사각 여백에 앉힘
+- 음악: Generic RPG Pack (Red Carpet Wooden Floor) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/valley`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 

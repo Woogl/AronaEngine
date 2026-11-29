@@ -528,7 +528,7 @@ const forestFoes = system(
 
 /**
  * 베인 적의 넉백·경직: foe.stun 틱 동안 AI 가 정한 속도를 덮어써 foe.kdir 쪽으로 밀려나며 (knockSpeed 에서 줄어듦) 멈칫한다.
- * 무거운 적(foe.heavy: 오우거·악마·악몽마)은 bossKnockSpeed 로 조금만. 적 AI(patrol·foes·forestFoes·ogreAI·demonAI·shoot) 뒤, 이동 앞에 둔다
+ * 무거운 적(foe.heavy: 오우거·악마·악몽마)은 bossKnockSpeed 로 조금만. 적 AI(patrol·foes·forestFoes·crows·ogreAI·demonAI·shoot) 뒤, 이동 앞에 둔다
  */
 const foeKnock = system(
   { knockSpeed: num(), bossKnockSpeed: num() },
@@ -725,22 +725,28 @@ const rules = system(
   },
 );
 
-/** 까마귀(배경): 주인공이 scareDistance 안에 오면 날아올라 flySpeed 로 멀어지고 화면 밖에서 사라진다 */
-const crows = system({ scareDistance: num(), flySpeed: num() }, "까마귀: 주인공이 가까이 오면 반대쪽 위로 날아간다", (ctx, p) => {
+/** 까마귀: 주인공이 sight 안에 오면 날아올라(crow_fly) flySpeed 로 주인공에게 달려든다 (베면 쓰러진다). 적 AI 처럼 foeKnock 앞에 둔다 */
+const crows = system({ sight: num(), flySpeed: num() }, "까마귀: 주인공을 알아채면 날아올라 주인공에게 달려든다. foeKnock 앞에 둔다", (ctx, p) => {
   const h = heroAt(ctx);
   for (const t of ctx.tables(C.crow)) {
     const c = core(t);
-    const scared = numCol(t, F.crow.scared);
-    if (!scared) continue;
+    const awake = numCol(t, F.crow.awake);
+    if (!awake) continue;
     for (let r = 0; r < t.ids.length; r++) {
-      if (!scared[r] && h && Math.abs(h.x - c.x[r]) < p.scareDistance) {
-        scared[r] = 1;
-        c.facing[r] = sign(c.x[r] - h.x);
+      if (!h) {
+        [c.vx[r], c.vy[r]] = [0, 0];
+        continue;
+      }
+      const dx = h.x - c.x[r], dy = h.y - c.y[r];
+      if (!awake[r]) {
+        if (Math.abs(dx) > p.sight || Math.abs(dy) > p.sight) continue;
+        awake[r] = 1;
         c.sprite[r] = "crow_fly";
         c.animStart[r] = ctx.game.sceneTick;
       }
-      if (scared[r]) [c.vx[r], c.vy[r]] = [face(c.facing[r]) * p.flySpeed, -p.flySpeed * 0.6];
-      if (c.y[r] < -60) ctx.destroy(t.ids[r]);
+      const len = Math.sqrt(dx * dx + dy * dy) || 1;
+      [c.vx[r], c.vy[r]] = [(dx / len) * p.flySpeed, (dy / len) * p.flySpeed];
+      if (Math.abs(dx) > 2) c.facing[r] = sign(dx);
     }
   }
 });
@@ -794,4 +800,4 @@ const mapDraw = system(
   },
 );
 
-export const systems: SystemRegistry = { arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, ogreAI, demonAI, foeKnock, rules, crows };
+export const systems: SystemRegistry = { arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, ogreAI, demonAI, foeKnock, rules };

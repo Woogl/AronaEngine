@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkSchema, gameSchema } from "./schema.ts";
+import { checkSchema, gameSchema, schemaSummary } from "./schema.ts";
 import { builtinSystems } from "./systems.ts";
 
 // schema/ 아래 파일은 생성물이라 커밋하지 않는다 (npm install·npm run check 가 npm run schema 로 만든다).
@@ -28,4 +28,16 @@ test("tilemap 은 rows 꼴과 {tiled} 꼴 중 하나: 꼴 안의 잘못된 필�
     for (const tm of [d.tilemap, ...Object.values(d.scenes ?? {}).map((s) => (s as { tilemap?: unknown }).tilemap)])
       assert.ok(tm === undefined || (typeof tm === "object" && tm !== null && "rows" in tm && !("tiled" in tm)), `[${g}] 조립 결과 tilemap 은 rows 꼴`);
   }
+});
+
+test("스키마 요약은 씬 필드가 최상위 필드와 같은 꼴이면 다시 풀지 않고 `= 이름` 으로 적는다", () => {
+  const summary = schemaSummary(gameSchema(builtinSystems));
+  const line = (k: string) => summary.split("\n").find((l) => l.startsWith(`${k}?: `)) ?? "";
+  assert.match(line("camera"), /^camera\?: \{follow: string/);
+  assert.match(line("scenes"), /camera\?: = camera, tilemap\?: = tilemap,/);
+  assert.match(line("scenes"), /result\?: "won"\|"lost"/);
+  assert.doesNotMatch(line("scenes"), /lookahead/);
+  // 이름이 다른 필드는 꼴이 같아도 풀어 쓰고 설명도 남긴다 (camera.deadzone 과 view, post.ripple 과 shake)
+  assert.match(line("camera"), /deadzone\?: \{width: number, height: number\} \/\*화면 가운데/);
+  assert.doesNotMatch(summary, /= view|= shake|= fx/);
 });

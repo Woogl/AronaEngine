@@ -265,3 +265,52 @@ test("무기를 든 채 쓰러지면 남은 총알과 함께 무기를 떨군다
   assert.equal(String(fieldOf(item.components, F.pickup.weapon)), "rifle");
   assert.equal(Number(fieldOf(item.components, F.pickup.ammo)), 3);
 });
+
+test("빨간 덩치(엘리트)는 슈퍼 아머라 점프킥·어퍼를 맞아도 넘어지지 않고 내려찍기를 이어 가며, 체력이 0 일 때만 쓰러진다", () => {
+  const d = arena([{ prefab: "brute", x: 380 }]);
+  // 대조군: 슈퍼 아머 전의 덩치 (armor 만, 움찔하지는 않지만 킥·어퍼에 넘어진다)
+  const old = { ...d.prefabs.brute, components: { ...d.prefabs.brute.components, fighter: { hp: 90, maxHp: 90, kind: "brute", armor: 1 } } };
+  const kick = (def: GameDef) => start(def).hold("kick", 1).wait(30);
+  const upper = (def: GameDef) => {
+    const s = start(def);
+    for (let i = 0; i < 40; i++) s.hold(i % 6 === 0 ? "attack" : [], 1);
+    return s;
+  };
+  for (const [name, hit] of [["킥", kick], ["어퍼", upper]] as const) {
+    const s = hit(d);
+    assert.ok(s.events.some((e) => e.type === "hit"), `${name}이 맞는다`);
+    assert.ok(!s.events.some((e) => e.type === "smash"), `${name}에 넘어지지 않는다`);
+    assert.ok(hit({ ...d, prefabs: { ...d.prefabs, brute: old } }).events.some((e) => e.type === "smash"), `옛 덩치는 ${name}에 넘어진다 (대조군)`);
+  }
+  // 예비동작 중에 킥을 맞아도 내려찍기를 이어 간다
+  const u = start(d);
+  u.within(300, (state) => st(foes(state)[0]) === "windup", "덩치가 예비동작을 한다");
+  const from = u.events.length;
+  u.hold("kick", 1);
+  u.within(60, (state) => st(foes(state)[0]) === "strike", "맞아도 내려찍는다");
+  assert.ok(u.events.slice(from).some((e) => e.type === "hit"), "예비동작 중에 킥이 맞았다");
+  // 체력이 0 이 되면 쓰러진다
+  const weak = { ...d.prefabs.brute, components: { ...d.prefabs.brute.components, fighter: { hp: 1, maxHp: 90, kind: "brute", superArmor: 1 } } };
+  start({ ...d, prefabs: { ...d.prefabs, brute: weak } }).hold("attack", 1).within(30, (state) => st(foes(state)[0]) === "down", "체력이 0 이면 쓰러진다");
+});
+
+test("목숨을 써서 일어날 때의 폭발은 주변 적을 쓰러뜨리지만 엘리트 덩치는 버틴다", () => {
+  const d = arena([{ prefab: "brute", x: 400 }, { prefab: "goblin", x: 230, facing: 1 }]);
+  const pf = d.prefabs;
+  const weakHero = { ...pf.hero, components: { ...pf.hero.components, fighter: { hp: 1, maxHp: 100, kind: "hero" } } };
+  const s = start({ ...d, vars: { ...d.vars, lives: 2 }, prefabs: { ...pf, hero: weakHero } });
+  s.within(600, (state, ev) => ev.some((e) => e.type === "revive"), "목숨을 써서 일어난다");
+  s.wait(1);
+  const kinds = (k: string) => foes(s.state).filter((f) => String(fieldOf(f.components, F.fighter.kind)) === k).map(st);
+  assert.deepEqual(kinds("goblin"), ["down"], "고블린은 쓰러진다");
+  assert.ok(!kinds("brute").includes("down"), `덩치는 버틴다 (${kinds("brute")})`);
+});
+
+test("임프를 쓰러뜨리면 늘 산탄총을 떨군다", () => {
+  const d = arena([{ prefab: "imp", x: 370 }]);
+  const weak = { ...d.prefabs.imp, components: { ...d.prefabs.imp.components, fighter: { hp: 1, maxHp: 1, kind: "imp" } } };
+  for (const seed of [1, 2, 3]) {
+    const s = scenario({ def: { ...d, prefabs: { ...d.prefabs, imp: weak } }, systems }, { seed }).wait(2);
+    s.hold("attack", 1).within(200, (state) => entitiesWith(state, C.pickup).some((e) => String(fieldOf(e.components, F.pickup.weapon)) === "shotgun"), `산탄총을 떨군다 (시드 ${seed})`);
+  }
+});
