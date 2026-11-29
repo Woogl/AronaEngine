@@ -263,13 +263,14 @@ checks.edit = await page.evaluate(() => {
     const rect = (q) => document.querySelector(q)?.getBoundingClientRect();
     const m = rect("[data-touch]"), b = document.querySelector("[data-touchpad] [data-action]");
     const br = b?.getBoundingClientRect();
-    return m && { kind: document.querySelector("[data-touch]").dataset.touch, m: { x: m.x, y: m.y, w: m.width, h: m.height }, button: b && { action: b.dataset.action, x: br.x + br.width / 2, y: br.y + br.height / 2 } };
+    const t = document.querySelector("[data-touch]");
+    return m && { kind: t.dataset.touch, floating: t.dataset.stick === "floating", m: { x: m.x, y: m.y, w: m.width, h: m.height }, button: b && { action: b.dataset.action, x: br.x + br.width / 2, y: br.y + br.height / 2 } };
   });
   if (layout && layout.move !== "none" && spot && (await hasPlayer())) {
     const cdp = await phone.context().newCDPSession(phone);
     const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
-    // stick: 영역 안 아무 데나 대고 오른쪽으로 민다. dpad: 가운데에서 오른쪽 팔
-    const from = spot.kind === "stick" ? { x: spot.m.x + spot.m.w * 0.3, y: spot.m.y + spot.m.h * 0.7 } : { x: spot.m.x + spot.m.w / 2, y: spot.m.y + spot.m.h / 2 };
+    // 떠 있는 stick: 영역 안 아무 데나 대고 오른쪽으로 민다. 고정 stick·dpad·sides: 가운데에서 오른쪽으로 (고정 조이스틱은 가운데가 아닌 데를 대면 그쪽으로 기운다)
+    const from = spot.kind === "stick" && spot.floating ? { x: spot.m.x + spot.m.w * 0.3, y: spot.m.y + spot.m.h * 0.7 } : { x: spot.m.x + spot.m.w / 2, y: spot.m.y + spot.m.h / 2 };
     const to = { x: from.x + (spot.kind === "stick" ? 70 : spot.m.w * 0.4), y: from.y };
     const phonePlayer = () => phone.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
     const p0 = await phonePlayer();

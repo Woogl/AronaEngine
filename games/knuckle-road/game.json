@@ -21,7 +21,7 @@
     "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]},
     "pause": {"keys":["Escape","p"],"pad":["Back"],"label":"일시정지"}
   },
-  "touch": {"move":"stick","buttons":["attack","kick","special","roll","pause"]},
+  "touch": {"move":"stick","stick":"fixed","buttons":["attack","kick","special","roll","pause"]},
   "camera": {"follow":"camrig"},
   "vars": {
     "score": 0,
