@@ -59,7 +59,8 @@
       "t": 0,
       "lastBy": 0,
       "lastSwing": 0,
-      "lastHit": 0
+      "lastHit": 0,
+      "superArmor": 0
     },
     "foe": {"cool":0},
     "boss": {"phase":0,"count":0},
@@ -532,10 +533,10 @@
         "blastKnock": 300,
         "drops": {
           "goblin": [{"prefab":"item_bandage","chance":0.1}],
-          "imp": [{"prefab":"item_shotgun","chance":0.4},{"prefab":"item_bandage","chance":0.15}],
+          "imp": [{"prefab":"item_shotgun","chance":1},{"prefab":"item_bandage","chance":0.15}],
           "brute": [{"prefab":"item_bandage","chance":1}],
-          "gunner": [{"prefab":"item_pistol","chance":0.6},{"prefab":"item_bandage","chance":0.15}],
-          "sniper": [{"prefab":"item_rifle","chance":0.6},{"prefab":"item_bandage","chance":0.25}]
+          "gunner": [{"prefab":"item_pistol","chance":1},{"prefab":"item_bandage","chance":0.15}],
+          "sniper": [{"prefab":"item_rifle","chance":1},{"prefab":"item_bandage","chance":0.25}]
         },
         "dropInset": 80,
         "dropGap": 56,

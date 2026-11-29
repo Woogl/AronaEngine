@@ -359,12 +359,13 @@ function hits(ctx: Ctx, p: Brawl) {
     cv.facing[j] = -dir;
     const pow = ctx.spawn(p.pow, { pos: { x: cv.x[j], y: cv.y[j] - mv.height } });
     ctx.emit(p.hitEvent, pow, vid);
-    if (mv.launch || hp <= 0) {
+    const steady = nf(vic, F.fighter.superArmor) > 0; // 슈퍼 아머: 쓰러지지도 움찔하지도 않고 하던 일을 잇는다 (hp 가 0 이 될 때만 쓰러진다)
+    if (hp <= 0 || (mv.launch && !steady)) {
       setNf(vic, F.fighter.kvx, dir * mv.knock);
       enter(ctx, vic, "down");
       if (isHero(vic)) dropWeapon(vic);
       ctx.emit(p.smashEvent, vid);
-    } else if (!nf(vic, F.fighter.armor)) {
+    } else if (!nf(vic, F.fighter.armor) && !steady) {
       setNf(vic, F.fighter.kvx, dir * mv.knock);
       enter(ctx, vic, "hurt");
     }
@@ -428,7 +429,7 @@ function hits(ctx: Ctx, p: Brawl) {
  * down 이 끝나면 hp 가 남았으면 getup, 아니면 dead (깜빡이다 사라진다, koEvent). 겹치면 위아래로 밀어 낸다.
  * 보스: chargeEvery 번째 공격마다 돌진(charge: chargeTicks 동안 chargeSpeed 로, 주인공 줄 쪽으로 chargeSteer, 화면 끝에서 멈춤), 아니면 slamRange 안에서 windup → slam.
  * hp 가 summonAt[i] 비율 아래로 처음 내려가면 summon 상태 (summonEvent, 부하는 stage 가 부른다). bossHp·bossMax 변수.
- * 타격: hitAt 틱마다 앞 상자 안 상대 편을 친다 → hp·둘 다 stop 틱 정지·knock 밀림, launch 거나 hp 0 이면 down (아니면 armor 가 없을 때 hurt), pow 와 hitEvent(a=pow)·smashEvent·heroHitEvent.
+ * 타격: hitAt 틱마다 앞 상자 안 상대 편을 친다 → hp·둘 다 stop 틱 정지·knock 밀림, hp 0 이거나 launch 면 down (superArmor 면 hp 0 일 때만), 아니면 armor·superArmor 가 없을 때 hurt, pow 와 hitEvent(a=pow)·smashEvent·heroHitEvent.
  * 주인공의 공격 피해(탄 포함)는 1 + powerBoost × vars.power 배. 주인공이 치면 score += hitScore, comboTicks 안에 다음 타면 combo 를 잇는다. shot 공격은 탄(pellet.move = 공격 이름, byHero)을 쏘고 (shotEvent), 탄은 상대 편과 겹치면 그 공격으로 친다.
  * 무기: hero.weapon 이 weapons 에 있으면 attack 은 그 무기의 fire 상태로 쏘고 hero.ammo 를 하나 쓴다 (마지막 발이면 버린다). 쓰러지면 weapons[무기].item 을 남은 총알(pickup.ammo)과 함께 떨군다.
  * 그림: hero.pose = 무기를 들고 서 있거나 걸으면 "상태_무기", 아니면 fsm.state (animate 가 읽는다). vars.weaponText = "무기 이름 ×총알"
@@ -577,7 +578,7 @@ const stage = system(
 /**
  * 규칙: hp·maxHp 변수에 주인공 체력을 적는다. 쓰러진 적(ko)마다 score += 종류별 koScore, drops[종류] 의 아이템마다 chance 확률로 그 자리(화면 안 dropInset px 안쪽, dropGap 씩 띄워)에 떨군다.
  * 서 있거나 걷는 주인공이 아이템(pickup)과 가로·세로 pickupReach 안에 겹치면 줍는다: hp += heal (maxHp 까지), power += power (maxPower 까지), weapon 이 있으면 그 무기를 ammo 발과 함께 든다 (hero.weapon·ammo, 들고 있던 무기는 버린다), pickupEvent(a=아이템). 주인공이 쓰러져 못 일어나면(knockout)
- * lives 가 남았으면 lives-1·hp 를 채우고 일어나며 (reviveEvent, blast px 안의 적을 blastKnock 으로 날려 쓰러뜨린다), 아니면 loseScene 으로. best = max(best, score)
+ * lives 가 남았으면 lives-1·hp 를 채우고 일어나며 (reviveEvent, blast px 안의 적(superArmor 제외)을 blastKnock 으로 날려 쓰러뜨린다), 아니면 loseScene 으로. best = max(best, score)
  */
 const rules = system(
   {
@@ -635,7 +636,7 @@ const rules = system(
           const hx = core(heroRow.t).x[heroRow.row];
           for (const r of ctx.rows(C.foe)) {
             const s = state(r), dx = core(r.t).x[r.row] - hx;
-            if (s === "dead" || s === "down" || Math.abs(dx) > p.blast) continue;
+            if (s === "dead" || s === "down" || nf(r, F.fighter.superArmor) > 0 || Math.abs(dx) > p.blast) continue;
             setNf(r, F.fighter.kvx, (Math.sign(dx) || 1) * p.blastKnock);
             enter(ctx, r, "down");
           }
