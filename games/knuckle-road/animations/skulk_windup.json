@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/animations.schema.json",
   "rig": "skulk",
-  "seconds": 0.4,
+  "seconds": 0.3,
   "loop": false,
   "ease": "linear",
   "bones": {

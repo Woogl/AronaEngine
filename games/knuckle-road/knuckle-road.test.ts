@@ -325,8 +325,8 @@ test("초록 깡패는 잽에 움찔하지 않고 두 번 휘두르지만 점프
   const s = start(arena([{ prefab: "thug", x: 385 }]));
   s.within(300, (state) => st(foes(state)[0]) === "strike", "깡패가 휘두른다");
   const from = s.events.length;
-  s.wait(30);
-  assert.equal(s.events.slice(from).filter((e) => e.type === "ouch").length, 2, "두 번 맞는다");
+  s.wait(45);
+  assert.equal(s.events.slice(from).filter((e) => e.type === "ouch").length, 2, "가만히 있으면 두 번 맞는다");
 });
 
 test("빨간 돌진꾼은 멀리서 예비동작 뒤 달려와 주인공을 들이받아 쓰러뜨린다", () => {

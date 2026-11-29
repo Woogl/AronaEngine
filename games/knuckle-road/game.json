@@ -276,8 +276,8 @@
             "stepTicks": 6
           },
           "thug_strike": {
-            "ticks": 30,
-            "hitAt": [5,20],
+            "ticks": 34,
+            "hitAt": [5,26],
             "reach": [0,92],
             "depth": 20,
             "damage": 9,
@@ -295,7 +295,6 @@
             "stop": 8,
             "height": 70,
             "launch": true,
-            "once": true,
             "step": 430,
             "stepTicks": 36
           }
@@ -327,7 +326,7 @@
           "boss": {"speed":90,"gap":161,"lane":24,"cool":[40,70],"windup":42,"speedY":63,"attack":"slam"},
           "gunner": {"speed":110,"speedY":80,"gap":260,"lane":8,"cool":[50,90],"windup":24,"attack":"shoot"},
           "sniper": {"speed":80,"speedY":60,"gap":420,"lane":6,"cool":[100,150],"windup":60,"attack":"shoot"},
-          "skulk": {"speed":165,"speedY":110,"gap":66,"lane":10,"cool":[20,50],"windup":14,"attack":"strike"},
+          "skulk": {"speed":165,"speedY":110,"gap":66,"lane":10,"cool":[20,50],"windup":18,"attack":"strike"},
           "thug": {"speed":95,"speedY":66,"gap":84,"lane":12,"cool":[50,90],"windup":30,"attack":"strike"},
           "ram": {"speed":90,"speedY":70,"gap":230,"lane":8,"cool":[70,110],"windup":42,"attack":"rush"}
         },
