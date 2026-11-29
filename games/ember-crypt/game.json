@@ -59,7 +59,8 @@
     "bossHp": 0,
     "bossMax": 1,
     "slotInfo": "",
-    "notice": 0
+    "notice": 0,
+    "click": 0
   },
   "save": {"vars":["best"],"slots":1},
   "ui": {

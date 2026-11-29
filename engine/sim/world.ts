@@ -306,6 +306,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       for (const [kid, init] of pending) if (init.components.parent?.id === id) ctx.destroy(kid);
     },
     emit: (type, a = 0, b = 0) => {
+      if (type === "save" || type === "load" || type === "loaded") throw new Error(`emit: "${type}" 는 진행 저장이 쓰는 이벤트라 낼 수 없다 (저장·불러오기는 ctx.save·ctx.load)`);
       const at = locate(a);
       const p = !at && !dead.has(a) ? pending.get(a)?.core : undefined;
       const src = at ? { x: core(at.t).x[at.row], y: core(at.t).y[at.row] } : p;

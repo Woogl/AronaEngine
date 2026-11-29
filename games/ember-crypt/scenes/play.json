@@ -90,7 +90,8 @@
     "wRar": 0,
     "aRar": 0,
     "rRar": 0,
-    "bossHp": 0
+    "bossHp": 0,
+    "click": 0
   },
   "systems": [
     {"use":"scenePush","with":{"scene":"rest","action":"menu"}},

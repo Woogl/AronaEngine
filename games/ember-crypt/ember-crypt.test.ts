@@ -119,3 +119,16 @@ test("진행 저장: 타이틀의 이어하기는 저장이 있을 때만 판을
   assert.equal(s.state.scene, "play");
   assert.deepEqual(hero(s.state).pos, at);
 });
+
+test("진행 저장: 쉼터 버튼을 마우스로 누른 채 돌아와도 주인공이 그 자리로 걸어가지 않는다 (새로 눌러야 걷는다)", () => {
+  const s = scenario(game).tap("start").wait(20).tap("menu");
+  const save = ["move", "@480,262"]; // 저장하기 버튼
+  s.hold(save, 6);
+  assert.equal(s.state.scene, "play");
+  assert.ok(s.state.saves[0]);
+  const at = hero(s.state).pos;
+  s.hold(save, 40);
+  assert.deepEqual(hero(s.state).pos, at);
+  s.wait(2).hold(save, 40);
+  assert.notDeepEqual(hero(s.state).pos, at, "뗐다가 다시 누르면 걷는다");
+});

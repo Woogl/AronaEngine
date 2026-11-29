@@ -564,6 +564,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if ((FIXED_EVENTS as readonly string[]).includes(String(event))) need(false, `${key}: "${event}" 는 엔진이 내는 고정 이벤트라 쓸 수 없음 (메뉴 버튼의 emit 에 적은 이벤트 이름을 적는다)`);
     else need(typeof event === "string" && allEvents.has(event), `${key}: "${event}" 를 발생시키는 버튼·시스템이 없음 (메뉴 버튼의 emit 에 적은 이벤트 이름을 적는다)`);
   }
+  need(def.online === undefined || def.save?.slots === undefined, "online: 온라인 판은 진행 저장을 하지 않으므로 save.slots 와 함께 쓸 수 없다");
   if (def.online !== undefined) need((def.players?.count ?? 1) >= 2, `online: 온라인은 기기마다 한 플레이어라 players.count 가 2 이상이어야 한다`);
   return errs;
 }

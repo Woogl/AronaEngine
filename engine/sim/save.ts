@@ -79,7 +79,7 @@ function varTypes(base: Vars | undefined, scenes: (Vars | undefined)[]): Map<str
 }
 
 function fitCamera(raw: unknown): Camera | undefined {
-  if (!isRec(raw) || !isNum(raw.x) || !isNum(raw.y) || !isNum(raw.zoom)) return undefined;
+  if (!isRec(raw) || !isNum(raw.x) || !isNum(raw.y) || !isNum(raw.zoom) || raw.zoom <= 0) return undefined;
   const look = raw.look;
   if (look === undefined) return { x: raw.x, y: raw.y, zoom: raw.zoom };
   if (!isRec(look) || !isNum(look.x) || !isNum(look.y) || !isNum(look.z)) return undefined;
@@ -101,7 +101,7 @@ function fitStore(def: GameDef, raw: unknown, ids: Set<number>): EcsStore | unde
   if (!isRec(raw) || !Array.isArray(raw.tables)) return undefined;
   const store: EcsStore = { tables: [] };
   for (const t of raw.tables as unknown[]) {
-    if (!isRec(t) || !isStrings(t.components) || !Array.isArray(t.ids) || !isRec(t.cols)) return undefined;
+    if (!isRec(t) || !isStrings(t.components) || new Set(t.components).size !== t.components.length || !Array.isArray(t.ids) || !isRec(t.cols)) return undefined;
     const cols = t.cols;
     const n = t.ids.length;
     if (!Object.values(cols).every((c) => Array.isArray(c) && c.length === n)) return undefined;

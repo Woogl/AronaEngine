@@ -149,6 +149,8 @@ test("빈 슬롯·없는 슬롯은 오류다", () => {
   const def = base();
   const s = createState(def, 1);
   assert.throws(() => step(def, systems, s, ["la"]), /load: 슬롯 1 은 비어 있다/);
+  // 게임이 진행 저장의 이벤트 이름을 직접 낼 수 없다 (이벤트가 저장소를 움직이므로)
+  for (const type of ["save", "load", "loaded"]) assert.throws(() => step(def, { ...systems, slots: system({}, "테스트: 이벤트를 직접 낸다", (ctx) => ctx.emit(type, 1)) }, s, []), /진행 저장이 쓰는 이벤트/);
   const bad: SystemRegistry = { ...systems, slots: system({}, "테스트: 없는 슬롯", (ctx) => ctx.save(3)) };
   assert.throws(() => step(def, bad, s, []), /save: 없는 슬롯 3 \(game.json save.slots 는 2\)/);
 });
@@ -189,7 +191,7 @@ test("맞출 수 없는 저장은 빈 슬롯이다: 다른 게임·다른 save.v
   assert.equal(saveInfo({ ...def, save: { vars: ["best"], slots: 2, version: 2 } }, data), null);
   assert.equal(saveInfo({ ...def, startScene: "pause", scenes: { pause: def.scenes!.pause } }, data), null);
   assert.equal(saveInfo(def, { ...data, format: SAVE_FORMAT + 1 }), null);
-  for (const broken of [undefined, null, 3, "x", [], {}, { ...data, state: null }, { ...data, state: { ...data.state, ecs: { tables: [{ key: "", components: [], ids: [1], cols: {} }] } } }, { ...data, state: { ...data.state, nextId: 1 } }, { ...data, state: { ...data.state, rng: "1" } }]) {
+  for (const broken of [undefined, null, 3, "x", [], {}, { ...data, state: null }, { ...data, state: { ...data.state, ecs: { tables: [{ key: "", components: [], ids: [1], cols: {} }] } } }, { ...data, state: { ...data.state, nextId: 1 } }, { ...data, state: { ...data.state, rng: "1" } }, { ...data, state: { ...data.state, camera: { x: 0, y: 0, zoom: 0 } } }, { ...data, state: { ...data.state, ecs: { tables: data.state.ecs.tables.map((t) => ({ ...t, components: [...t.components, ...t.components] })) } } }]) {
     assert.equal(saveInfo(def, broken), null);
     assert.equal(loadState(def, broken, createState(def, 1), 1), undefined);
   }
@@ -234,4 +236,8 @@ test("리플레이: 시작할 때의 슬롯 요약(slots)이 판에 남아 같�
   for (let i = 0; i < 5; i++) s = step(def, systems, s, []);
   const round = { build: "dev", seed: 9, saved: { best: 2 }, slots, runs: [[5]] as [number, ...string[]][], hash: hashState(s) };
   assert.equal(hashState(replayRound(def, systems, round)), round.hash);
+  // 진행 저장이 생기기 전에 기록한 시작 상태(saves 없음)도 돌아간다
+  const { saves: _saves, ...old } = createState({ ...def, save: { vars: ["best"] } }, 9);
+  assert.equal(replayRound({ ...def, save: { vars: ["best"] } }, systems, { ...round, start: old as State }).tick, 5);
+  assert.ok(validateDef({ ...def, players: { count: 2 }, online: "sa" }, systems).some((e) => e.includes("save.slots 와 함께")));
 });

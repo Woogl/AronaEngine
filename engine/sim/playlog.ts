@@ -80,7 +80,8 @@ export function asPlayLog(v: unknown): PlayLog | undefined {
 
 /** 기록한 판을 브라우저와 똑같이 다시 돌린 끝 상태 (판이 끝난(won·lost) 뒤의 입력은 브라우저처럼 버린다) */
 export function replayRound(def: GameDef, systems: SystemRegistry, round: PlayRound): State {
-  let state = round.start ?? createState(def, round.seed, round.saved, round.slots); // step 은 받은 State 를 고치지 않는다
+  // 진행 저장이 생기기 전에 기록한 시작 상태에는 saves 가 없다
+  let state = round.start ? { ...round.start, saves: round.start.saves ?? [] } : createState(def, round.seed, round.saved, round.slots); // step 은 받은 State 를 고치지 않는다
   for (const input of unpackRuns(round.runs)) {
     if (state.status !== "playing") break;
     state = step(def, systems, state, input);

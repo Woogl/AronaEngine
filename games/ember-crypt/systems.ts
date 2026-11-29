@@ -148,7 +148,10 @@ const heroControl = system(
       v[V.target] = -1;
       return;
     }
-    if (ctx.input.has("move") && pointer) {
+    // 마우스는 이 판에서 새로 누른 뒤부터 듣는다: 쉼터 버튼을 누른 채 돌아오거나 저장을 불러온 직후에 그 자리로 걸어가지 않게
+    if (!ctx.input.has("move") || ctx.events(E.loaded).length > 0) v[V.click] = 0;
+    else if (ctx.pressed.has("move")) v[V.click] = 1;
+    if (v[V.click] === 1 && pointer) {
       const under = foes.find((f) => len(f.x - pointer.x, f.y - p.body - pointer.y) <= p.pick + f.w / 2);
       if (under) (v[V.target] = under.id), (v[V.moving] = 0);
       else if (ctx.pressed.has("move") || v[V.target] < 0) (v[V.destX] = aim.x), (v[V.destY] = aim.y), (v[V.moving] = 1), (v[V.target] = -1);
