@@ -5,7 +5,7 @@
 // WebGPU 를 쓸 수 없으면 null (renderer.ts → 미지원 안내).
 import { createPost, MAX_RIPPLES } from "./render-post.ts";
 import { buildAtlas, parseColor, type AtlasSprite, type DecodedImages } from "./render-atlas.ts";
-import { createMeshRenderer, DEPTH_FORMAT, type MeshCmd } from "./render-mesh.ts";
+import { createMeshRenderer, DEPTH_FORMAT, type DecodedModels, type MeshCmd } from "./render-mesh.ts";
 import { SHADER } from "./render-shader.ts";
 import { drawText, measurer } from "./text-layer.ts";
 import { BLEND_MODES, type DrawCmd, type Frame } from "../sim/draw.ts";
@@ -42,6 +42,7 @@ export async function createWebGpuRenderer(
   present: "canvas" | "readback" = "canvas",
   post?: PostDef,
   use3d = false,
+  models: DecodedModels = {},
 ) {
   const gpu = navigator.gpu;
   if (!gpu) return null;
@@ -78,7 +79,7 @@ export async function createWebGpuRenderer(
       }),
     ),
   );
-  const meshes = use3d ? await createMeshRenderer(device, format, samples) : null;
+  const meshes = use3d ? await createMeshRenderer(device, format, samples, models) : null;
   const postFx = post ? await createPost(device, format, canvas.width, canvas.height, post) : null;
   const err = await device.popErrorScope();
   if (err) throw new Error(`WebGPU 파이프라인 오류: ${err.message}`);

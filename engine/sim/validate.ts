@@ -8,7 +8,7 @@ import { tileSpawns } from "./tilemap.ts";
 import { BLEND_MODES } from "./draw.ts";
 import { polyRing, spriteSize } from "./picture.ts";
 import { rigErrors } from "./rig.ts";
-import { isSolidPicture, solidErrors } from "./solid.ts";
+import { is3d, isSolidPicture, solidErrors } from "./solid.ts";
 import { terrainErrors } from "./terrain.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
@@ -115,8 +115,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       continue;
     }
     need(!("frame" in sp), `sprites.${name}.frame: image 와 함께만 쓴다`);
+    need(!("scale" in sp) || "model" in sp, `sprites.${name}.scale: model 과 함께만 쓴다 (다른 그림은 원래 크기로 그린다)`);
     if ("bones" in sp) continue; // 뼈대 그림은 rigErrors
-    if ("solids" in sp) continue; // 3D 그림은 solidErrors
+    if ("solids" in sp || "model" in sp) continue; // 3D 그림은 solidErrors
     need(!("smooth" in sp), `sprites.${name}.smooth: image 와 함께만 쓴다 (픽셀아트는 늘 선명하게, 벡터는 늘 매끈하게 그린다)`);
     if ("shapes" in sp) {
       need(!("pixels" in sp) && sp.size?.x > 0 && sp.size?.y > 0 && sp.shapes.length > 0, `sprites.${name}: 벡터 그림은 size(양수)+shapes(1개 이상), pixels 와 함께 못 씀`);
@@ -140,14 +141,14 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   }
   for (const [name, an] of Object.entries(def.animations ?? {})) {
     need(!sprites.has(name), `animations.${name}: 같은 이름의 스프라이트가 있음`);
-    if ("rig" in an) continue; // 뼈대 애니메이션은 rigErrors
+    if ("rig" in an || "clip" in an) continue; // 뼈대 애니메이션은 rigErrors, 모델 애니메이션은 solidErrors
     need(an.frames?.length > 0, `animations.${name}: frames 비어 있음`);
     const ms = an.frameMs;
     const positive = (m: unknown) => typeof m === "number" && Number.isFinite(m) && m > 0;
     need(Array.isArray(ms) ? ms.length === an.frames?.length && ms.every(positive) : positive(ms),
       `animations.${name}: frameMs 는 양수 하나(모든 프레임) 또는 frames 와 같은 길이의 양수 배열 (프레임당 ms)`);
     for (const f of an.frames ?? []) need(sprites.has(f) && !isRig(f), `animations.${name}: 없는 스프라이트 "${f}" (뼈대 그림은 뼈대 애니메이션 rig 로)`);
-    const solid = (an.frames ?? []).filter((f) => sprites.has(f) && "solids" in (def.sprites ?? {})[f]).length;
+    const solid = (an.frames ?? []).filter((f) => sprites.has(f) && is3d((def.sprites ?? {})[f])).length;
     need(solid === 0 || solid === an.frames?.length, `animations.${name}: 3D 그림(solids)과 2D 그림을 한 애니메이션에 섞지 않는다`);
     const sliced = (an.frames ?? []).filter(isSliced).length;
     need(sliced === 0 || sliced === an.frames?.length, `animations.${name}: 9분할 그림(slice)과 다른 그림을 한 애니메이션에 섞지 않는다 (collider 를 채우는 그림과 원래 크기 그림이 번갈아 나온다)`);

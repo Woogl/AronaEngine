@@ -94,14 +94,24 @@
             {"prefab":"fighter","count":12,"everyTicks":35,"delayTicks":700}
           ]
         ],
-        "stars": [10,6]
+        "stars": [10,6],
+        "banner": "banner"
       }
     },
     {"use":"march","with":{"tag":"ground","leakEvent":"leak"}},
     {"use":"fly","with":{"tag":"air","leakEvent":"leak"}},
-    {"use":"fire","with":{"tag":"gun","shot":"gun_shot","target":"enemy","fireEvent":"zap"}},
-    {"use":"fire","with":{"tag":"cannon","shot":"cannon_shot","target":"ground","fireEvent":"thump"}},
-    {"use":"fire","with":{"tag":"missile","shot":"missile_shot","target":"air","fireEvent":"whoosh"}},
+    {
+      "use": "fire",
+      "with": {"tag":"gun","shot":"gun_shot","target":"enemy","fireEvent":"zap","flash":"flash","flashAt":30}
+    },
+    {
+      "use": "fire",
+      "with": {"tag":"cannon","shot":"cannon_shot","target":"ground","fireEvent":"thump","flash":"flash","flashAt":30}
+    },
+    {
+      "use": "fire",
+      "with": {"tag":"missile","shot":"missile_shot","target":"air","fireEvent":"whoosh","flash":"flash","flashAt":30}
+    },
     {
       "use": "homing",
       "with": {
@@ -113,7 +123,9 @@
         "killFx": "burn",
         "boomFx": "blast",
         "wreck": "wreck",
-        "wreckFx": "scorch"
+        "wreckFx": "scorch",
+        "bountyFx": "bounty_pop",
+        "hitBlinkTicks": 6
       }
     },
     {
@@ -127,7 +139,9 @@
         "killFx": "burn",
         "boomFx": "blast",
         "wreck": "wreck",
-        "wreckFx": "scorch"
+        "wreckFx": "scorch",
+        "bountyFx": "bounty_pop",
+        "hitBlinkTicks": 6
       }
     },
     {
@@ -141,7 +155,9 @@
         "killFx": "burn",
         "boomFx": "blast",
         "wreck": "wreck",
-        "wreckFx": "scorch"
+        "wreckFx": "scorch",
+        "bountyFx": "bounty_pop",
+        "hitBlinkTicks": 6
       }
     },
     {"use":"move"},
@@ -151,6 +167,7 @@
     {"use":"countdown","with":{"field":"blink.ticks"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"tween","with":{"tag":"scorch","field":"look.alpha","from":0.8,"to":0,"seconds":4,"ease":"inQuad"}},
+    {"use":"tween","with":{"tag":"pop","field":"look.scale","from":0.4,"to":1,"seconds":0.3,"ease":"outBack"}},
     {"use":"defend","with":{"on":"leak","base":"base","blinkTicks":30}}
   ],
   "hud": [

@@ -38,6 +38,11 @@
     {"use":"gravity","with":{"tag":"player","g":1900,"maxFall":1400,"axis":"z"}},
     {"use":"move3d","with":{"tag":"player","blocks":"block","step":10,"landEvent":"land","landSpeed":420}},
     {"use":"faceVelocity","with":{"tag":"player"}},
+    {"use":"pace","with":{"tag":"player","walk":20,"run":180}},
+    {
+      "use": "animate",
+      "with": {"tag":"player","state":"pace.state","pictures":{"idle":"fox_idle","walk":"fox_walk","run":"fox_run"}}
+    },
     {"use":"fallBack","with":{"tag":"player","below":-500,"x":600,"y":640,"event":"fell","z":160}},
     {"use":"overlap","with":{"a":"player","b":"shard","enterEvent":"pickup"}},
     {"use":"collect","with":{"on":"pickup"}},

@@ -233,6 +233,8 @@ export function gameSchema(registry: SystemRegistry): S {
                 description: "3D 그림: 도형을 쌓은 입체 (x 오른쪽·y 앞·z 위, 원점 = 엔티티 발, 앞 = +x). camera.orbit 씬의 엔티티 sprite 로만 (docs/rules/game-3d.md)",
                 [TOPIC]: "3d",
               },
+              model: { ...str, description: "가져온 glTF 모델 (models/<이름>.glb)", [TOPIC]: "3d" },
+              scale: { ...num, description: "모델 단위 1 = 몇 px (기본 1)", [TOPIC]: "3d" },
               size: { ...vec, description: "벡터 그림 상자 크기 (shapes 좌표계)" },
               shapes: arr(
                 obj(
@@ -253,6 +255,7 @@ export function gameSchema(registry: SystemRegistry): S {
           description: "그림: 픽셀아트(pixels+palette), 벡터(size+shapes), PNG 조각(image+frame), 뼈대(size+bones), 또는 3D 입체(solids)",
         },
         images: { ...map(obj({ src: str, width: num, height: num }, ["src", "width", "height"])), description: "생성물: npm run assemble 이 images/<이름>.png 에서 채운다 (game.json 에 쓰지 않는다)" },
+        models: { ...map(obj({ src: str, clips: map(num), size: arr(num) }, ["src", "clips", "size"])), description: "생성물 (직접 쓰지 않는다)", [TOPIC]: "3d" },
         prefabs: map(
           obj({
             extends: { ...str, description: "이어받을 프리팹. 적은 값만 덮어쓰고 components 는 필드별로 합침" },
@@ -288,6 +291,7 @@ export function gameSchema(registry: SystemRegistry): S {
               },
               ["rig", "seconds", "bones"],
             ),
+            { ...obj({ model: str, clip: str, loop: bool, speed: num }, ["model", "clip"]), description: "모델 애니메이션: 모델 그림 model 을 glTF 클립 clip 으로", [TOPIC]: "3d" },
           ],
         }),
         particles: map(
@@ -434,7 +438,7 @@ export function checkSchema(schema: S, value: unknown, path = "$"): string[] {
  */
 export function schemaSummary(schema: S, topic?: "3d"): string {
   const t = (s: S): string => {
-    if (s.oneOf) return (s.oneOf as S[]).map((alt) => t(alt)).join(" | ");
+    if (s.oneOf) return (s.oneOf as S[]).filter((alt) => topic !== undefined || alt[TOPIC] === undefined).map((alt) => t(alt)).join(" | ");
     if (s.enum) return (s.enum as unknown[]).map((v) => JSON.stringify(v)).join("|");
     if (s.type === "array") return `${wrap(t(s.items as S))}[]`;
     if (s.type === "object" && s.properties) return `{${fields(s).join(", ")}}`;
@@ -461,6 +465,8 @@ export function schemaSummary(schema: S, topic?: "3d"): string {
       }
       if (typeof s.additionalProperties === "object") walk(s.additionalProperties as S, `${path}<이름>.`);
       if (typeof s.items === "object") walk(s.items as S, path);
+      // 여러 꼴 가운데 주제 전용 꼴 (예: 모델 애니메이션)
+      for (const alt of (s.oneOf ?? []) as S[]) if (alt[TOPIC] === topic && !seen.has(alt)) out.push(`${path.slice(0, -1)}: ${t(alt)}${note(alt)}`), seen.add(alt);
     };
     walk(schema, "");
     return `${head("game.json 스키마 요약: 3D 필드", "나머지 필드는 game.schema.md, 쓰는 법은 docs/rules/game-3d.md.")}${out.join("\n")}\n\`\`\`\n`;
