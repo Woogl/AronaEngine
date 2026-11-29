@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"wisp":{},"height":{"tall":20},"look":{},"tween":{}},
+  "collider": {"shape":"circle","w":20,"h":20},
+  "sprite": "wisp",
+  "children": [{"prefab":"shadow","offset":{"x":0,"y":0}}]
+}

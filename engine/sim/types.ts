@@ -257,6 +257,8 @@ export interface SceneDef {
   light?: LightDef;
   /** 3D 지형 (높이맵, camera.orbit 씬) */
   terrain?: TerrainDef;
+  /** 이 씬의 길 찾기 (없으면 게임의 nav) */
+  nav?: NavDef;
   transition?: TransitionDef; // 이 씬에 들어올 때의 화면 전환 (없으면 게임의 transition)
   /** 이 씬의 터치 조작 (없으면 게임의 touch. 버튼 위젯이 있는 씬은 없음: 탭으로 고른다) */
   touch?: TouchDef;
@@ -393,6 +395,8 @@ export interface GameDef {
   light?: LightDef;
   /** 3D 지형 (높이맵, camera.orbit 씬) */
   terrain?: TerrainDef;
+  /** 길 찾기 (ctx.path): 걸을 수 있는 곳을 정하는 값 */
+  nav?: NavDef;
   sprites?: Record<string, SpriteDef>;
   /** 가져온 PNG (생성물: `npm run assemble` 이 `images/<이름>.png` 에서 채운다. game.json 에 직접 쓰지 않는다) */
   images?: Record<string, ImageDef>;
@@ -549,6 +553,20 @@ export interface TerrainDef {
   bands?: { above: number; color: string }[];
   /** 땅 가장자리(구멍·월드 끝)의 옆면: z = to 까지 color 로 내려 그린다 (떠 있는 섬) */
   side?: { color: string; to: number };
+}
+
+/** 길 찾기 (ctx.path) 가 걸을 수 있는 곳을 정하는 값. 지형(없으면 평평한 월드)에서 땅이 없거나 가파른 곳, 처음 배치의 blocks 엔티티 자리를 뺀다 */
+export interface NavDef {
+  /** 격자 한 칸 (월드 px): 걷는 몸 너비쯤. 작을수록 좁은 틈을 찾는다 */
+  cell: number;
+  /** 걷는 몸의 반지름: 벽·낭떠러지·상자에서 이만큼 떨어져 걷는다 (기본 0, 지형 쪽은 칸 단위로 올림) */
+  radius?: number;
+  /** 길을 막는 것: 처음 배치(initial·타일맵 프리팹)에서 이 컴포넌트를 가진 엔티티의 collider 자리 (움직이거나 나중에 생긴 것은 모른다) */
+  blocks?: string[];
+  /** 걸어 오르는 기울기 한도 (기본 1 = 45도, move3d 의 climb 과 같은 값을 적는다) */
+  climb?: number;
+  /** height.tall 이 이 값 이하인 blocks 는 막지 않는다 (기본 0, move3d 의 step 과 같은 값) */
+  step?: number;
 }
 
 /** 3D 빛: 한 방향에서 오는 빛 + 고르게 밝히는 빛, 멀수록 색에 묻히는 안개 */
@@ -743,6 +761,8 @@ export interface Ctx {
   /** 읽기 쉬운 엔티티 복사본 (살아 있을 때). 고쳐도 저장소에 반영되지 않는다 */
   get(id: number): Entity | undefined;
   alive(id: number): boolean;
+  /** 길 찾기 (game.json nav): from 에서 to 로 걸어가며 차례로 지나갈 점들 (마지막이 도착점, 곧장 갈 수 있으면 점 하나). 못 걷는 자리는 가장 가까운 걸을 수 있는 자리로 옮기고, 이어진 길이 없으면 to 에 가장 가까이 가는 길 */
+  path(from: Vec, to: Vec): Vec[];
   /** "컴포넌트.필드" 에 값을 쓴다. 컴포넌트가 없으면 기본값으로 붙인다 (이 시스템이 끝난 뒤 반영) */
   setField(id: number, path: string, value: Scalar): void;
   /** 컴포넌트를 붙인다 (이미 있으면 값만 덮어씀). 테이블 이동은 이 시스템이 끝난 뒤 */

@@ -65,6 +65,20 @@ const terrain = {
   description: "3D 지형 (높이맵, world 와 같은 크기)",
   [TOPIC]: "3d",
 };
+const nav = {
+  ...obj(
+    {
+      cell: { ...num, description: "격자 한 칸 px (걷는 몸 너비쯤)" },
+      radius: { ...num, description: "걷는 몸의 반지름: 벽·낭떠러지·상자에서 이만큼 떨어져 걷는다" },
+      blocks: { ...arr(str), description: "처음 배치에서 이 컴포넌트를 가진 엔티티의 collider 자리를 막는다" },
+      climb: { ...num, description: "걸어 오르는 기울기 한도 (기본 1, move3d climb 과 같게)" },
+      step: { ...num, description: "height.tall 이 이 값 이하인 blocks 는 막지 않는다 (move3d step 과 같게)" },
+    },
+    ["cell"],
+  ),
+  description: "길 찾기 ctx.path 가 걸을 수 있는 곳 (지형의 땅 없는 칸·가파른 곳과 blocks 를 뺀다)",
+  [TOPIC]: "3d",
+};
 const backdrop = obj({
   sky: { ...arr(str), description: "위→아래 그라데이션 색" },
   layers: arr(
@@ -202,6 +216,7 @@ export function gameSchema(registry: SystemRegistry): S {
         camera,
         light,
         terrain,
+        nav,
         actions: map(
           obj(
             {
@@ -374,6 +389,7 @@ export function gameSchema(registry: SystemRegistry): S {
             camera,
             light,
             terrain,
+            nav,
             tilemap,
             initial,
             systems,
