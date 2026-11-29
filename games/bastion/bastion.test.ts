@@ -203,6 +203,22 @@ test("웨이브가 시작되면 가운데에 배너가 뜨고, 적을 잡으면 
   assert.equal(pop?.components.label.text, `+${def.prefabs.soldier.components!.enemy.bounty}`);
 });
 
+test("위쪽 띠에 다음 웨이브의 적 그림과 마릿수가 미리 보인다 (마지막 웨이브 중이면 마지막이라고)", () => {
+  const slots = (st: State) => entities(st).filter((e) => e.prefab.startsWith("preview_slot")).sort((a, b) => Number(a.components.slot.index) - Number(b.components.slot.index));
+  const s = started().wait(1);
+  let v = vars(s.state);
+  assert.equal(v.nextTitle, "다음 웨이브 1");
+  assert.deepEqual([v.next1, v.next2], ["×10", ""]);
+  assert.deepEqual(slots(s.state).map((e) => e.sprite ?? null), [def.prefabs.soldier.sprite, null, null, null]);
+  s.within(def.tickRate * 10, (_, ev) => ev.some((e) => e.type === E.wave), "첫 웨이브가 시작된다").wait(1);
+  v = vars(s.state);
+  assert.equal(v.nextTitle, "다음 웨이브 2");
+  assert.deepEqual([v.next1, v.next2, v.next3], ["×14", "×6", ""]);
+  assert.deepEqual(slots(s.state).slice(0, 2).map((e) => e.sprite), [def.prefabs.soldier.sprite, def.prefabs.scout.sprite]);
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: FULL, policy: bots.builder });
+  assert.equal(vars(r.final).nextTitle, "마지막 웨이브");
+});
+
 test("대포 탄은 주변 적도 함께 다친다", () => {
   const s = click(started(withMoney(costs[1])).tap(KEYS[1]), roadside[0]);
   const hurt = (ev: { type: string }[]) => ev.filter((e) => e.type === E.hit || e.type === E.kill).length;

@@ -31,7 +31,12 @@
     "stars": 0,
     "gunCost": 50,
     "cannonCost": 100,
-    "missileCost": 90
+    "missileCost": 90,
+    "next1": "",
+    "next2": "",
+    "next3": "",
+    "next4": "",
+    "nextTitle": ""
   },
   "startScene": "title",
   "components": {
@@ -39,6 +44,7 @@
     "cursor": {"ptrX":-1,"ptrY":-1},
     "ring": {},
     "card": {"index":0},
+    "slot": {"index":0},
     "mark": {},
     "tower": {"range":100,"everyTicks":60,"cool":0},
     "gun": {},

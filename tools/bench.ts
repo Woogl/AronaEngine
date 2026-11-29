@@ -1,6 +1,7 @@
 // 성능 측정 (`npm run bench`): 엔티티 수별 헤드리스 한 틱 시간. 탄막처럼 총알 N 발이 움직이고, 적·플레이어와 충돌 검사한다.
 //   npm run bench               기본 크기들 (500·2000·5000·10000)
 //   npm run bench -- 10000      그 크기만
+//   npm run bench -- --state    State 열 형식별 복사·해시·워커 전달 시간 (tools/bench-state.ts)
 // 목표 (ROADMAP M1): 10,000 엔티티가 한 틱 16ms 안.
 import { performance } from "node:perf_hooks";
 import { system } from "../engine/sim/params.ts";
@@ -58,7 +59,8 @@ export function benchTick(n: number, ticks = 60): { msPerTick: number; entities:
   return { msPerTick: (performance.now() - t0) / ticks, entities: n + 51 };
 }
 
-if (process.argv[1]?.endsWith("bench.ts")) {
+if (process.argv[1]?.endsWith("bench.ts") && process.argv.includes("--state")) await import("./bench-state.ts");
+else if (process.argv[1]?.endsWith("bench.ts")) {
   const sizes = process.argv[2] ? [Number(process.argv[2])] : [500, 2000, 5000, 10000];
   for (const n of sizes) {
     const r = benchTick(n, n >= 5000 ? 20 : 60);

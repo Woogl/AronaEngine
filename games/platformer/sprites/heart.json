@@ -1,1 +1,14 @@
-{"$schema":"../../../schema/parts/sprites.schema.json","image":"items","frame":[64,64,44,44]}
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "palette": {"k":"#1b1b2f","r":"#ef476f","w":"#ffd1dc"},
+  "pixels": [
+    ".kk.kk..",
+    "krrkrrk.",
+    "krwrrrk.",
+    "krrrrrk.",
+    ".krrrk..",
+    "..krk...",
+    "...k....",
+    "........"
+  ]
+}
