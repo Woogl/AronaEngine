@@ -150,10 +150,15 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
     base = el(`border-radius:50%;background:${soft(fill, 22)};border:2px solid ${soft(edge, 45)};pointer-events:none`, zone);
     knob = el(`border-radius:50%;background:${soft(fill, 55)};border:2px solid ${soft(edge, 80)};pointer-events:none`, zone);
   } else if (layout.move === "dpad") {
+    // 십자 키패드: 한 덩어리 십자 판 위에 네 팔 (눌린 팔만 밝아진다). 손가락은 판 둘레 원 어디서든 받는다
     zone = el("pointer-events:auto;border-radius:50%");
     zone.dataset.touch = "dpad";
+    const plus = "polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%)";
+    el(`inset:0;background:${soft(edge, 55)};clip-path:${plus};pointer-events:none`, zone);
+    el(`inset:2px;background:${soft(fill, 26)};clip-path:${plus};pointer-events:none`, zone);
+    el(`left:42%;top:42%;width:16%;height:16%;border-radius:50%;background:${soft(edge, 30)};pointer-events:none`, zone);
     for (const d of DIRS.filter(has)) {
-      const a = el(`border-radius:22%;background:${soft(fill, 30)};border:2px solid ${soft(edge, 50)};color:${ink};display:flex;align-items:center;justify-content:center;pointer-events:none`, zone);
+      const a = el(`border-radius:18%;background:transparent;color:${ink};display:flex;align-items:center;justify-content:center;pointer-events:none`, zone);
       a.textContent = { up: "▲", down: "▼", left: "◀", right: "▶" }[d] ?? "";
       arms[d] = a;
     }
@@ -167,7 +172,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
     Object.assign(knob.style, { width: `${k}px`, height: `${k}px`, left: `${cx + dx - k / 2}px`, top: `${cy + dy - k / 2}px` });
   };
   const showArms = () => {
-    for (const [d, a] of Object.entries(arms)) a.style.background = pressDirs.has(d) ? soft(edge, 75) : soft(fill, 30);
+    for (const [d, a] of Object.entries(arms)) a.style.background = pressDirs.has(d) ? soft(edge, 70) : "transparent";
   };
 
   // ── 버튼: 이름은 액션 label (update 가 지금 언어로 채운다)
@@ -209,7 +214,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
     }
     if (layout.move === "stick" && ![...owners.values()].some((o) => o.kind === "move")) (moveCenter = restCenter), placeKnob(0, 0);
     if (layout.move === "dpad" && zone) {
-      const size = moveRadius * 2.3, a = size * 0.34;
+      const size = Math.round(moveRadius * 2.1), a = size * 0.3;
       moveCenter = { x: m + size / 2, y: vh - m - size / 2 };
       Object.assign(zone.style, { width: `${size}px`, height: `${size}px`, left: `${m}px`, bottom: `${m}px` });
       const spot: Record<string, [number, number]> = { up: [0.5, 0.17], down: [0.5, 0.83], left: [0.17, 0.5], right: [0.83, 0.5] };
