@@ -7,6 +7,11 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
+## 1.5.0
+새 샘플 Gloomspire (고딕 메트로배니아, Gothicvania CC0 에셋).
+- 기능 모듈 `dash`: dash 액션으로 바라보는 쪽으로 잠깐 내달린다 (공중은 착지 전 한 번, 잔상·onlyIf/skipIf). Iron Rumble 의 게임 시스템을 모듈로 올렸다.
+- `jump.airJumps`: 엔티티의 숫자 필드 값만큼 공중에서 더 뛴다 (이단 점프 능력).
+
 ## 1.4.0
 3D 지형과 단순 3D 충돌 (M8 둘째 단계).
 - game.json `terrain` (`cell`·`heights`·`color`·`bands`·`side`, 게임·씬별): 높이맵 지형. 그림과 충돌이 같은 면을 쓴다. `null` 이 낀 칸은 땅이 없다.
