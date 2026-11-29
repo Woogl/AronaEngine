@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"elplate":{},"label":{"size":18,"align":"left"}},
+  "collider": {"w":320,"h":22},
+  "color": "#0000",
+  "z": 3
+}

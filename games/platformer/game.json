@@ -331,7 +331,7 @@
       "with": {
         "tag": "player",
         "state": "runner.pose",
-        "pictures": {"run":"hero_run","jump":"hero_air","fall":"hero_air","slide":"hero_slide","hurt":"hero_hurt"}
+        "pictures": {"run":"hero_run","jump":"hero_air","fall":"hero_fall","slide":"hero_slide","hurt":"hero_hurt"}
       }
     },
     {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hit","bounce":420}},

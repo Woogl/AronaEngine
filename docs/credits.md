@@ -30,9 +30,9 @@
 - 소리: Space Shooter Redux (sfx_shieldDown·sfx_lose·sfx_twoTone) — Kenney, https://kenney.nl/assets/space-shooter-redux , CC0
 - 수정: 곡은 Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 지점 그대로), 폭발음은 모노 Ogg 로 바꿈
 
-## games/tengu-pass
+## games/charmbound
 - 그림·음악·효과음: Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
-- 수정: 타일셋은 그대로 쓰고 지도에서 칸을 골라 씀, 얼굴 그림·얼굴 틀은 3배로 키움, 타이틀 그림은 마을 지도 한 장면을 3배로 키움, 화살·깃털은 오른쪽을 보게 45° 돌림, 음악·효과음은 모노 22050Hz Ogg Vorbis 로 다시 인코딩
+- 수정: 타일셋은 그대로 쓰고 지도에서 칸을 골라 씀, 얼굴 그림·얼굴 틀은 3배로 키움, 타이틀 그림은 마을 지도 한 장면을 3배로 키움, 전투 배경은 지역 지도 한 장면을 잘라 어둡게 하고 발판을 그려 넣음, 요괴 그림은 팩의 몬스터·보스 그림을 그대로 씀, 기술 효과는 팩의 효과 그림을 기운별로 골라 한 줄로 묶음, 음악·효과음은 모노 22050Hz Ogg Vorbis 로 다시 인코딩
 
 ## games/gloomspire
 - 그림: Gothicvania Patreon Collection (Legacy Collection) — ansimuz, https://ansimuz.itch.io/gothicvania-patreon-collection , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
@@ -80,6 +80,7 @@
 
 ## games/parcel-dash
 - 모델: Car Kit 3.1 (van·sedan·cone·box) · City Kit Suburban 2.0 (집·나무·화분) · City Kit Commercial 2.1 (가게·빌딩) · City Kit Roads 2.0 (길·가로등) — Kenney, https://kenney.nl/assets , CC0
+- 모델: Mini Characters (character-male-a·female-a·male-c, 서기·걷기 동작) — Kenney, https://kenney.nl/assets , CC0 (`models/walker_a`·`walker_b`·`walker_c`)
 - 수정(모델): 따로 있던 색 그림(`Textures/colormap.png`)을 각 `.glb` 안에 넣었다 (모양·색 그대로)
 
 ## modules/rigid

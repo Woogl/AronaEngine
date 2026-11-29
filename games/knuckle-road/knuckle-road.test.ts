@@ -345,3 +345,108 @@ test("보라 날쌘돌이는 고블린보다 빨리 다가와 먼저 친다", ()
   };
   assert.ok(first("skulk") < first("goblin"), "날쌘돌이가 더 빨리 친다");
 });
+
+/** 방향·버튼을 한 틱씩 차례로 누른다 (사이에 한 틱 쉰다) */
+function keys(s: ReturnType<typeof start>, seq: string[]) {
+  for (const k of seq) s.hold(k, 1).wait(1);
+  return s;
+}
+/** n 틱 동안 주인공이 거친 상태들 */
+function states(s: ReturnType<typeof start>, n: number) {
+  const seen: string[] = [];
+  for (let i = 0; i < n; i++) {
+    s.wait(1);
+    const now = st(hero(s.state));
+    if (seen[seen.length - 1] !== now) seen.push(now);
+  }
+  return seen;
+}
+
+test("↓→ + 펀치는 기공파를 쏴 주먹이 닿지 않는 먼 적을 맞히고 기술 이름을 띄운다", () => {
+  const s = start(arena([{ prefab: "goblin", x: 760 }]));
+  keys(s, ["down", "right", "attack"]);
+  assert.equal(st(hero(s.state)), "wave");
+  assert.equal(s.state.vars[V.moveText], "기공파!");
+  const goblin = foes(s.state)[0].id;
+  s.within(60, (_, ev) => ev.some((e) => e.type === "hit" && e.b === goblin), "기공파가 먼 고블린을 맞힌다");
+});
+
+test("→→ + 펀치는 앞으로 달려 나가 치는 돌진 펀치, ↓↑ + 펀치는 쓰러뜨리는 승천 어퍼", () => {
+  const dash = start(arena([{ prefab: "goblin", x: 560 }]));
+  const x0 = hero(dash.state).pos.x;
+  keys(dash, ["right", "right", "attack"]);
+  assert.equal(st(hero(dash.state)), "dash");
+  dash.wait(20);
+  assert.ok(hero(dash.state).pos.x - x0 > 100, `달려 나간다 (${x0} → ${hero(dash.state).pos.x})`);
+  assert.ok(dash.events.some((e) => e.type === "smash"), "돌진 펀치로 쓰러뜨림");
+  const rise = start(arena([{ prefab: "goblin", x: 370 }]));
+  keys(rise, ["down", "up", "attack"]);
+  assert.equal(st(hero(rise.state)), "rising");
+  rise.wait(20);
+  assert.ok(rise.events.some((e) => e.type === "smash"), "승천 어퍼로 쓰러뜨림");
+});
+
+test("펀치가 방향보다 먼저면 커맨드가 아니다 (잽 중 펀치 뒤 ← 로 물러나도 백너클이 나가지 않는다)", () => {
+  const s = start(arena([{ prefab: "goblin", x: 380 }]));
+  s.hold("attack", 1).wait(5);
+  keys(s, ["attack", "left"]);
+  const seen = states(s, 30);
+  assert.ok(!seen.includes("backfist"), `백너클이 아니다 (${seen})`);
+  // 대조: ← 를 먼저 누르고 펀치면 백너클
+  const b = start(arena([{ prefab: "goblin", x: 380 }]));
+  b.hold("attack", 1).wait(5);
+  keys(b, ["left", "attack"]);
+  assert.equal(st(hero(b.state)), "backfist");
+});
+
+test("승천 어퍼는 체력을 조금 쓴다", () => {
+  const s = start(arena([]));
+  const hp0 = hp(hero(s.state));
+  keys(s, ["down", "up", "attack"]);
+  assert.equal(st(hero(s.state)), "rising");
+  assert.ok(hp(hero(s.state)) < hp0, `체력 ${hp0} → ${hp(hero(s.state))}`);
+});
+
+test("방향 사이에 펀치를 끼우면 커맨드가 아니다 (→ 펀치 → 펀치는 잽 두 번)", () => {
+  const s = start(arena([{ prefab: "goblin", x: 380 }]));
+  keys(s, ["right", "attack", "right", "attack"]);
+  const seen = states(s, 30);
+  assert.ok(!seen.includes("dash") && !st(hero(s.state)).includes("dash"), `돌진하지 않는다 (${seen})`);
+});
+
+test("잽이 맞은 뒤 커맨드를 넣으면 캔슬로 이어지고, 치는 중 ← + 펀치는 돌아서서 등 뒤의 적을 친다", () => {
+  const s = start(arena([{ prefab: "goblin", x: 380 }]));
+  s.hold("attack", 1).wait(5); // 잽1 의 첫 타격 뒤
+  keys(s, ["down", "right", "attack"]);
+  assert.equal(st(hero(s.state)), "wave", "잽에서 기공파로 캔슬");
+  // 등 뒤 (왼쪽) 적: 오른쪽으로 잽을 치다가 ← + 펀치
+  const b = start(arena([{ prefab: "goblin", x: 230, facing: 1 }]));
+  b.hold("attack", 1).wait(5);
+  keys(b, ["left", "attack"]);
+  assert.equal(st(hero(b.state)), "backfist");
+  assert.equal(hero(b.state).facing, -1, "돌아선다");
+  const goblin = foes(b.state)[0].id;
+  b.within(20, (_, ev) => ev.some((e) => e.type === "hit" && e.b === goblin), "등 뒤 고블린을 친다");
+});
+
+test("점프킥 중 ↓ + 펀치는 낙하 찍기로 내려찍는다", () => {
+  // 슈퍼 아머 덩치라 킥에 쓰러지지 않고 그대로 서 있어 낙하 찍기도 맞는다
+  const s = start(arena([{ prefab: "brute", x: 420 }]));
+  s.hold("kick", 1).wait(13);
+  keys(s, ["down", "attack"]);
+  s.within(20, (state) => st(hero(state)) === "dive", "킥의 타격 정지가 끝나면 낙하 찍기");
+  const from = s.events.length;
+  s.wait(20);
+  assert.ok(s.events.slice(from).some((e) => e.type === "hit"), "낙하 찍기가 맞는다");
+});
+
+test("일시정지 키를 누르면 기술표 화면이 올라와 싸움이 멈추고, 다시 누르면 이어진다", () => {
+  const s = start(arena([{ prefab: "goblin", x: 600 }]));
+  s.hold("pause", 1).wait(1);
+  assert.equal(s.state.scene, "pause");
+  const before = JSON.stringify(foes(s.state).map((f) => f.pos));
+  s.wait(30);
+  assert.equal(JSON.stringify(foes(s.state).map((f) => f.pos)), before, "멈춰 있다");
+  s.hold("pause", 1).wait(2);
+  assert.equal(s.state.scene, "stage1");
+});
