@@ -3,7 +3,7 @@
 //   --replay: 브라우저가 기록한 리플레이 파일(PlayLog: 콘솔의 __engine.exportReplay())의 판마다 다시 돌려
 //             끝 상태(status·ticks·vars)와 재현 여부를 낸다. reproduced: 기록한 해시와 같다, sameBuild: 기록한 빌드가 지금 코드와 같다 (다르면 그 커밋을 받아 돌린다)
 //   --dump: 첫 시드의 마지막 상태를 엔티티별 JSON 으로 출력 (AI 디버깅용. 리플레이와 함께 쓰면 마지막 판의 끝 상태)
-//   --profile: 첫 시드를 돌리며 시스템마다 걸린 시간을 재서 틱당 ms 표로 낸다 (느린 곳 찾기. --json 이면 profile 필드)
+//   --profile: 첫 시드를 돌리며 시스템마다 걸린 시간을 재서 틱당 ms 표로 낸다 (느린 곳 찾기. --json 이면 profile 필드. 봇 실행에서만: --replay 와 같이 못 쓴다)
 //   --json: 결과를 JSON 문서 하나로만 출력 (도구·에이전트가 읽기용). 성공 { ok: true, game, bot, runs, summary }·리플레이 { ok: true, game, rounds },
 //           실패 { ok: false, error: { code, messages } } + 종료 코드 1. code: usage(인자)·game(없는 게임)·assemble(조립)·definition(정의 검증)·bot(없는 봇)·replay(리플레이 파일)
 //           npm 은 자기 머리말을 stdout 에 찍으므로 JSON 만 받으려면 npm run -s sim -- <game> --json
@@ -58,6 +58,7 @@ if (errs.length) fail("definition", "정의 오류", errs);
 const maxTicks = Number(values.ticks);
 
 if (values.replay) {
+  if (values.profile) fail("usage", "인자 오류", ["--profile 은 봇 실행에서만 쓴다 (--replay 와 같이 못 쓴다)"]);
   let raw: unknown;
   try {
     raw = JSON.parse(readFileSync(values.replay, "utf8"));
@@ -109,7 +110,7 @@ const summary = { runs: runs.length, wins, avgSeconds: +(runs.reduce((s, r) => s
 if (values.json) console.log(JSON.stringify({ ok: true, game: name, bot: botName, runs, summary, ...(dump ? { dump } : {}), ...(profile ? { profile } : {}) }, null, 2));
 else {
   if (profile) {
-    console.log(`프로파일 (시드 ${lo}): 한 틱 ${profile.msPerTick.toFixed(3)} ms, 끝날 때 엔티티 ${profile.entities}개. ms 는 틱당 평균, share 는 한 틱 시간에서의 몫 %`);
+    console.log(`프로파일 (시드 ${lo}): 한 틱 ${profile.msPerTick.toFixed(3)} ms, 끝날 때 엔티티 ${profile.entities}개. ms 는 틱당 평균, share 는 한 틱 시간에서의 몫 %, calls 는 불린 횟수`);
     console.table(profile.rows);
   }
   console.table(runs.map(({ seed, status, seconds, vars, hash }) => ({ seed, status, seconds, ...vars, hash })));
