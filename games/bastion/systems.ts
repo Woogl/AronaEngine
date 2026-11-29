@@ -132,6 +132,33 @@ const command = system(
   { pointer: true },
 );
 
+const skip = system(
+  { button: ref("component"), action: ref("action"), tap: ref("action"), goldPerSecond: num(), gold: ref("var"), event: emits() },
+  "웨이브 바로 시작: 쉬는 중(vars.rest > 0)에는 button 엔티티가 보이고 gold 변수 = 남은 초(올림) × goldPerSecond. action 을 누르거나 tap 으로 button 을 누르면 " +
+    "money + gold 를 받고 다음 틱이 아니라 이번 틱에 웨이브가 시작되게 rest 를 1 로 둔다 (event). 쉬지 않을 때는 button 이 안 보이고 눌리지 않는다",
+  (ctx, p) => {
+    const v = vars(ctx.game);
+    const resting = v[V.rest] > 0;
+    const gold = resting ? Math.ceil(v[V.rest] / ctx.def.tickRate) * p.goldPerSecond : 0;
+    ctx.game.vars[p.gold] = gold;
+    const pt = ctx.pressed.has(p.tap) ? ctx.pointer : undefined;
+    let hit = ctx.pressed.has(p.action);
+    for (const t of ctx.tables(p.button)) {
+      const c = core(t), alpha = numCol(t, F.look.alpha);
+      if (!alpha) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        alpha[r] = resting ? 1 : 0;
+        if (pt && Math.abs(pt.x - c.x[r]) <= c.w[r] / 2 && Math.abs(pt.y - c.y[r]) <= c.h[r] / 2) hit = true;
+      }
+    }
+    if (!resting || !hit) return;
+    v[V.money] += gold;
+    v[V.rest] = 1;
+    ctx.emit(p.event);
+  },
+  { pointer: true },
+);
+
 const waves = system(
   {
     waves: arr(arr(obj({ prefab: ref("prefab"), count: num(), everyTicks: num(), delayTicks: opt(num(), 0) }))),
@@ -149,20 +176,23 @@ const waves = system(
   },
   "웨이브: vars.rest 틱을 쉬고 다음 웨이브를 시작한다 (waveEvent, 화면 가운데에 label 이 \"웨이브 N\" 인 banner). 웨이브는 무리 목록이고 무리마다 delayTicks 뒤부터 everyTicks 틱 간격으로 prefab 을 count 마리, spawn 타일에 만든다. " +
     "다 나오고 enemy 가 하나도 없으면 막아 낸 것: 마지막 웨이브면 승리 (vars.stars = 1 + 남은 lives 가 넘은 stars 기준 수), 아니면 money + bonus 하고 restTicks 를 쉰다 (clearEvent). " +
-    "미리보기: 다음 웨이브의 적 종류를 나오는 순서대로 slot 엔티티(slot.index)에 그 적의 그림으로 (긴 변이 iconSize), 마릿수를 counts[index] 변수에 \"×N\" 로 둔다 (종류가 모자라면 그림을 지우고 빈 글). title 변수는 \"다음 웨이브 N\" (마지막 웨이브 중이면 \"마지막 웨이브\")",
+    "미리보기: 다음 웨이브의 적 종류를 나오는 순서대로 slot 엔티티(slot.index)에 그 적의 그림으로 (긴 변이 iconSize), 마릿수를 counts[index] 변수에 \"×N\" 로 둔다 (종류가 모자라면 그림을 지우고 빈 글). title 변수는 \"다음 웨이브 N\" (마지막 웨이브 중이면 \"마지막 웨이브\", 쉬는 중이면 뒤에 \" · 남은 초\")",
   (ctx, p) => {
     const v = vars(ctx.game);
     v[V.waves] = p.waves.length;
-    preview(ctx, p, p.waves[v[V.wave]] ?? []);
-    ctx.game.vars[p.title] = v[V.wave] < p.waves.length ? `다음 웨이브 ${v[V.wave] + 1}` : "마지막 웨이브";
     if (v[V.rest] > 0) {
       v[V.rest] -= 1;
-      if (v[V.rest] > 0) return;
-      v[V.wave] += 1;
-      v[V.waveT] = 0;
-      ctx.emit(p.waveEvent);
-      ctx.setField(ctx.spawn(p.banner, { pos: { x: ctx.def.world.width / 2, y: ctx.def.world.height / 2 } }), "label.text", `웨이브 ${v[V.wave]}`);
+      if (v[V.rest] === 0) {
+        v[V.wave] += 1;
+        v[V.waveT] = 0;
+        ctx.emit(p.waveEvent);
+        ctx.setField(ctx.spawn(p.banner, { pos: { x: ctx.def.world.width / 2, y: ctx.def.world.height / 2 } }), F.label.text, `웨이브 ${v[V.wave]}`);
+      }
     }
+    preview(ctx, p, p.waves[v[V.wave]] ?? []);
+    const next = v[V.wave] < p.waves.length ? `다음 웨이브 ${v[V.wave] + 1}` : "마지막 웨이브";
+    ctx.game.vars[p.title] = v[V.rest] > 0 ? `${next} · ${Math.ceil(v[V.rest] / ctx.def.tickRate)}초` : next;
+    if (v[V.rest] > 0) return;
     const groups = p.waves[v[V.wave] - 1];
     if (!groups) return;
     const gate = findTile(ctx.def, TILE.spawn);
@@ -183,7 +213,7 @@ const waves = system(
       return;
     }
     v[V.money] += p.bonus;
-    v[V.rest] = v[V.restMax] = p.restTicks;
+    v[V.rest] = p.restTicks;
     ctx.emit(p.clearEvent);
   },
 );
@@ -333,7 +363,7 @@ const homing = system(
       dead.add(id);
       const gain = bounty?.[l.row] ?? 0;
       v[V.money] += gain;
-      ctx.setField(ctx.spawn(p.bountyFx, { at: id }), "label.text", `+${gain}`);
+      ctx.setField(ctx.spawn(p.bountyFx, { at: id }), F.label.text, `+${gain}`);
       ctx.emit(p.killEvent, id);
       if (ctx.get(id)?.components[p.wreck]) ctx.spawn(p.wreckFx, { at: id });
       ctx.spawn(p.killFx, { at: id });
@@ -413,4 +443,4 @@ const defend = system(
   },
 );
 
-export const systems: SystemRegistry = { pick, command, waves, march, fly, fire, homing, healthBar, defend };
+export const systems: SystemRegistry = { pick, command, skip, waves, march, fly, fire, homing, healthBar, defend };

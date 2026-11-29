@@ -1,9 +1,0 @@
-{
-  "$schema": "../../../schema/parts/sprites.schema.json",
-  "size": {"x":40,"y":32},
-  "bones": [
-    {"name":"body","x":20,"y":20,"sprite":"spiker_body","pivot":[17,17]},
-    {"name":"legBack","parent":"body","x":-7,"y":5,"sprite":"spiker_leg","pivot":[3,3],"z":-1},
-    {"name":"legFront","parent":"body","x":7,"y":5,"sprite":"spiker_leg","pivot":[3,3],"z":-1}
-  ]
-}

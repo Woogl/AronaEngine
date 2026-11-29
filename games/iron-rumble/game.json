@@ -18,7 +18,7 @@
     "dash": {"keys":["c","Shift","l"],"pad":["RB","LB","Y"],"label":"대시"}
   },
   "touch": {"move":"dpad","buttons":["jump","fire","dash"]},
-  "vars": {"score":0,"lives":3,"best":0,"ammo":0,"bossHp":0,"bossMax":1,"camZoom":1},
+  "vars": {"score":0,"lives":5,"best":0,"ammo":0,"bossHp":0,"bossMax":1,"camZoom":1},
   "save": {"vars":["best"]},
   "startScene": "title",
   "backdrop": {
@@ -167,7 +167,9 @@
     "wave": {},
     "gate": {},
     "arrival": {},
-    "ghost": {}
+    "ghost": {},
+    "fallen": {},
+    "life": {"safe":0}
   },
   "initial": [],
   "tilemap": {
@@ -376,7 +378,7 @@
         "tag": "cannon",
         "shot": "bullet_big",
         "count": 1,
-        "everyTicks": 55,
+        "everyTicks": 75,
         "speed": 170,
         "spread": 0,
         "aimAt": "player",
@@ -391,8 +393,8 @@
       "with": {
         "tag": "gatling",
         "shot": "bullet",
-        "count": 10,
-        "everyTicks": 90,
+        "count": 8,
+        "everyTicks": 110,
         "speed": 110,
         "turn": 9,
         "aimAt": "player",
@@ -408,7 +410,7 @@
         "tag": "cannon",
         "shot": "bullet_big",
         "count": 3,
-        "everyTicks": 75,
+        "everyTicks": 100,
         "speed": 160,
         "spread": 26,
         "aimAt": "player",
@@ -442,7 +444,7 @@
     {
       "use": "gravity",
       "with": {
-        "tag": ["player","trooper","turret","wallgun","boss","wreck","heavy","fan","medkit"],
+        "tag": ["player","trooper","turret","wallgun","boss","wreck","heavy","fan","medkit","fallen"],
         "g": 1500,
         "maxFall": 760
       }
@@ -463,7 +465,7 @@
       }
     },
     {"use":"moveAndCollide","with":{"tag":"player","landEvent":"land"}},
-    {"use":"moveAndCollide","with":{"tag":["enemy","wreck","heavy","fan","medkit","wave"]}},
+    {"use":"moveAndCollide","with":{"tag":["enemy","wreck","heavy","fan","medkit","wave","fallen"]}},
     {"use":"moveAndCollide","with":{"tag":"grenade"}},
     {"use":"move","with":{"tag":["shot","bullet"]}},
     {"use":"faceVelocity","with":{"tag":"shot"}},
@@ -520,13 +522,13 @@
     {"use":"overlap","with":{"a":"player","b":"bullet","event":"hit"}},
     {"use":"overlap","with":{"a":"player","b":"explosion","event":"hit"}},
     {"use":"overlap","with":{"a":"player","b":"wave","event":"hit"}},
-    {"use":"hurt","with":{"on":"hit","invulnTicks":100,"knockback":320,"event":"hurt"}},
     {"use":"overlap","with":{"a":"player","b":"heavy","event":"powerup"}},
     {"use":"overlap","with":{"a":"player","b":"fan","event":"spreadup"}},
     {"use":"overlap","with":{"a":"player","b":"medkit","event":"heal"}},
     {"use":"countdown","with":{"tag":"wreck","field":"fuse.ticks","destroyAtZero":true}},
     {"use":"countdown","with":{"tag":"bosswreck","field":"fuse.ticks","destroyAtZero":true,"event":"bossdown"}},
     {"use":"countdown","with":{"tag":"grenade","field":"fuse.ticks","destroyAtZero":true,"event":"blast"}},
+    {"use":"countdown","with":{"tag":"fallen","field":"fuse.ticks","event":"revive"}},
     {
       "use": "rules",
       "with": {
@@ -537,7 +539,12 @@
         "killScore": 100,
         "bossScore": 5000,
         "hitBlinkTicks": 6,
-        "maxLives": 5,
+        "maxLives": 7,
+        "player": "player",
+        "fallen": "hero_down",
+        "safeTicks": 150,
+        "fallTurn": 9,
+        "dieEvent": "die",
         "corpse": "grunt_corpse",
         "turretWreck": "turret_wreck",
         "bossWreck": "boss_wreck",
@@ -561,7 +568,7 @@
     },
     {"use":"phases","with":{"tag":"boss","field":"health.hp","falling":true,"states":["phase1","phase2"],"at":[50]}},
     {"use":"gunPhase","with":{"guns":"bossgun"}},
-    {"use":"countdown","with":{"field":["blink.ticks","kick.ticks"]}},
+    {"use":"countdown","with":{"field":["blink.ticks","kick.ticks","life.safe"]}},
     {"use":"tween","with":{"tag":"ghost","field":"look.alpha","from":0.6,"to":0,"seconds":0.25,"ease":"outQuad"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"outside","with":{"tag":"bullet","margin":16,"destroy":true}},
@@ -614,7 +621,8 @@
     "stomp": "blast",
     "land": "dust",
     "jump": "dust",
-    "hurt": "ouch",
+    "die": "ouch",
+    "revive": "glow",
     "powerup": "glow",
     "heal": "glow",
     "down": "chip",
@@ -625,7 +633,7 @@
     "overheat": "blast",
     "dash": "dust"
   },
-  "shake": {"kill":3,"stomp":3,"hurt":6,"land":1,"chain":4,"down":1.5,"blast":5,"quake":7,"overheat":8},
+  "shake": {"kill":3,"stomp":3,"die":6,"land":1,"chain":4,"down":1.5,"blast":5,"quake":7,"overheat":8},
   "sounds": {
     "shoot": {"wave":"square","freq":900,"freqEnd":300,"duration":0.06,"volume":0.06},
     "clank": {"wave":"triangle","freq":2200,"freqEnd":1600,"duration":0.025,"volume":0.05},
@@ -645,7 +653,8 @@
     "strike": "clank",
     "kill": "boom",
     "stomp": "boom",
-    "hurt": "hurt",
+    "die": "hurt",
+    "revive": "power",
     "jump": "jump",
     "powerup": "power",
     "heal": "power",
