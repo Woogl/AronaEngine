@@ -1,4 +1,4 @@
-# AronaEngine (v0)
+# AronaEngine
 
 AI First 2D 게임 엔진.
 
