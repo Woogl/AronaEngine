@@ -65,7 +65,7 @@
       "%###%#############%##%#%###%%####%#####%##%%##########%########%##"
     ]
   },
-  "camera": {"follow":"cam"},
+  "camera": {"follow":"cam","deadzone":{"width":80,"height":56},"fit":{"margin":110,"minZoom":0.6}},
   "bgm": "crypt",
   "onWin": "victory",
   "onLose": "fallen",

@@ -1,4 +1,4 @@
-// 게임이 쓰는 엔진 기능 목록: game.json(조립된 정의)·게임 폴더 파일에서 뽑는다. 게임 목록 카드에 칩으로 보여 준다 (tools/gallery.ts).
+// 게임이 쓰는 엔진 기능 목록: game.json(조립된 정의)·게임 폴더 파일에서 뽑는다. 개발자·AI 가 읽는 llms.txt 의 게임 목록에 싣는다 (tools/gallery.ts. 게임 목록 카드에는 플레이어용 game.json tags 가 보인다).
 // 손으로 적는 목록이 아니라 정의에서 뽑으므로 게임을 고치면 저절로 맞는다. 모든 게임이 쓰는 기능(글꼴·소리)은 빼고 눈에 띄는 것만.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { GameDef, PostDef, SceneDef, SystemRef, TransitionDef } from "../engine/sim/types.ts";

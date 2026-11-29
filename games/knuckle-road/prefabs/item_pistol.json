@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"pickup":{"weapon":"pistol","ammo":8},"look":{},"tween":{}},
+  "collider": {"w":44,"h":16},
+  "sprite": "gunner_weapon",
+  "children": [{"prefab":"shadow","offset":{"x":0,"y":0}}]
+}

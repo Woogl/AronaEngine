@@ -65,7 +65,7 @@
     {"use":"touchHazard","with":{"tag":"player","event":"spiked"}},
     {"use":"outside","with":{"tag":"player","sides":["bottom"],"margin":14,"event":"fell"}},
     {"use":"moveAndCollide","with":{"tag":"enemy"}},
-    {"use":"move","with":{"tag":"ghost"}},
+    {"use":"move","with":{"tag":["ghost","flee"]}},
     {"use":"motionState","with":{"tag":"player","minSpeed":20}},
     {
       "use": "animate",
@@ -83,7 +83,8 @@
       "use": "checkpoint",
       "with": {"reach":"reach","flag":"checkpoint","lit":"checkpoint_on","player":"player","event":"checkpoint"}
     },
-    {"use":"rules","with":{"corpse":"foe_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
+    {"use":"rules","with":{"ghost":"ghost","coinValue":1,"deathLives":1,"fleeSpeed":150}},
+    {"use":"tween","with":{"tag":"flee","field":"look.alpha","from":1,"to":0,"seconds":0.9,"ease":"inQuad"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"outside","with":{"tag":"ghost","margin":48,"destroy":true,"event":"respawn"}},
     {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}},

@@ -65,7 +65,8 @@ export function solidErrors(def: GameDef, sceneOf: (name: string) => GameDef): s
       if (o.pitch !== undefined) value("pitch", o.pitch);
       if (o.yaw !== undefined) value("yaw", o.yaw);
       need(o.fov === undefined || (isNum(o.fov) && o.fov > 0 && o.fov < 180), `${where}camera.orbit.fov: 0~180 사이 각도`);
-      need(!d.camera?.lookahead && !d.camera?.zoom, `${where}camera: orbit 과 lookahead·zoom 은 함께 못 씀 (3D 카메라는 distance·pitch·yaw 로 정한다)`);
+      const flat = (["lookahead", "lookdown", "offset", "deadzone", "fit", "rooms", "zoom"] as const).filter((k) => d.camera?.[k] !== undefined);
+      need(!flat.length, `${where}camera: orbit 과 ${flat.join("·")} 은 함께 못 씀 (2D 전용. 3D 카메라는 distance·pitch·yaw 로 정한다)`);
     }
     const l: LightDef | undefined = d.light;
     if (l) {

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "food",
+  "components": {"pickup":{"kind":"heart","amount":2}},
+  "sprite": "food_calamari"
+}

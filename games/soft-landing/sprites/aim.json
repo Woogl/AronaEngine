@@ -4,6 +4,6 @@
   "shapes": [
     {"circle":[22,22,18],"color":"#1b2a41","width":7},
     {"circle":[22,22,18],"color":"#ffffff","width":3},
-    {"circle":[22,22,3],"color":"#ffffff","fill":"#ffffff"}
+    {"circle":[22,22,3],"color":"#ffffff"}
   ]
 }

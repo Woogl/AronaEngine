@@ -4,6 +4,7 @@
   "id": "soft-landing",
   "title": "Soft Landing",
   "description": "블록을 치우고 터뜨려 외계인을 초록 발판에 내려놓는 물리 퍼즐",
+  "tags": ["퍼즐","물리 퍼즐","카툰","귀여운","캐주얼","짧은"],
   "tickRate": 60,
   "world": {"width":1600,"height":900,"background":"#8fd3ff"},
   "pointer": true,

@@ -45,6 +45,7 @@ const brawlShape = {
   rollTicks: num(),
   rollSpeed: num(),
   dodge: arr(str(), "주인공이 이 상태면 맞지 않는다 (구르기·점프킥)"),
+  weapons: dict(obj({ fire: str(), item: ref("prefab"), label: str() }), "주운 무기 (hero.weapon) → 쏘는 상태 fire (공격은 moves 의 hero_<fire>)·쓰러지면 떨굴 아이템·HUD 이름"),
   invuln: num(),
   heroRecover: recover,
   foeRecover: recover,
@@ -186,7 +187,13 @@ function heroThink(ctx: Ctx, p: Brawl, r: Row) {
       enter(ctx, r, "roll");
     } else if (buf > 0) {
       setNf(r, F.hero.buffer, 0);
-      begin(ctx, r, p.combo[0]);
+      const gun = p.weapons[String(fieldCol(r.t, F.hero.weapon)?.[i] ?? "")];
+      if (gun) {
+        const ammo = nf(r, F.hero.ammo) - 1;
+        setNf(r, F.hero.ammo, ammo);
+        if (ammo <= 0) ctx.setField(id, F.hero.weapon, ""); // 마지막 발이면 버린다 (쏘는 그림은 그대로)
+        begin(ctx, r, gun.fire);
+      } else begin(ctx, r, p.combo[0]);
     } else {
       c.vx[i] = dx * p.speed;
       c.vy[i] = dy * p.speedY;
@@ -321,7 +328,7 @@ function foeThink(ctx: Ctx, p: Brawl, r: Row, at: Scene, busy: { n: number }) {
     });
 }
 
-/** 타격 판정: 공격 상태의 hitAt 틱마다 앞 상자 안 상대 편을 친다. 쏘는 공격은 탄을 쏘고, 탄은 주인공과 겹치면 그 공격 값으로 친다 */
+/** 타격 판정: 공격 상태의 hitAt 틱마다 앞 상자 안 상대 편을 친다. 쏘는 공격은 탄을 쏘고, 탄은 쏜 쪽의 상대 편(주인공 탄은 적, 적 탄은 주인공)과 겹치면 그 공격 값으로 친다. 쓰러진 주인공은 든 무기를 떨군다 */
 function hits(ctx: Ctx, p: Brawl) {
   const g = vars(ctx.game);
   const fighters = ctx.rows(C.fighter);
@@ -331,12 +338,20 @@ function hits(ctx: Ctx, p: Brawl) {
   };
   /** 이 공격의 이 타격(k 번째, once 면 0)에 이미 맞았나: 맞은 쪽이 마지막으로 맞은 공격(누가·몇 번째 휘두름·몇 번째 타격)을 기억한다 */
   const already = (vic: Row, by: number, swing: number, k: number) => nf(vic, F.fighter.lastBy) === by && nf(vic, F.fighter.lastSwing) === swing && nf(vic, F.fighter.lastHit) === k;
-  const strike = (att: Row | undefined, vic: Row, mv: Attack, dir: number, k: number) => {
+  /** 쓰러진 주인공은 든 무기를 남은 총알과 함께 그 자리에 떨군다 */
+  const dropWeapon = (r: Row) => {
+    const w = p.weapons[String(fieldCol(r.t, F.hero.weapon)?.[r.row] ?? "")];
+    if (!w) return;
+    const c = core(r.t), e = ctx.spawn(w.item, { pos: { x: c.x[r.row], y: c.y[r.row] } });
+    ctx.setField(e, F.pickup.ammo, nf(r, F.hero.ammo));
+    ctx.setField(r.t.ids[r.row], F.hero.weapon, "");
+  };
+  const strike = (att: Row | undefined, vic: Row, mv: Attack, dir: number, k: number, byHero: boolean) => {
     const cv = core(vic.t), j = vic.row, vid = vic.t.ids[j];
     setNf(vic, F.fighter.lastBy, att ? att.t.ids[att.row] : 0);
     setNf(vic, F.fighter.lastSwing, att ? nf(att, F.fighter.swing) : 0);
     setNf(vic, F.fighter.lastHit, k);
-    const boost = att && isHero(att) ? 1 + p.powerBoost * g[V.power] : 1;
+    const boost = byHero ? 1 + p.powerBoost * g[V.power] : 1;
     const hp = nf(vic, F.fighter.hp) - Math.round(mv.damage * boost);
     setNf(vic, F.fighter.hp, hp);
     setNf(vic, F.fighter.stop, mv.stop);
@@ -347,13 +362,14 @@ function hits(ctx: Ctx, p: Brawl) {
     if (mv.launch || hp <= 0) {
       setNf(vic, F.fighter.kvx, dir * mv.knock);
       enter(ctx, vic, "down");
+      if (isHero(vic)) dropWeapon(vic);
       ctx.emit(p.smashEvent, vid);
     } else if (!nf(vic, F.fighter.armor)) {
       setNf(vic, F.fighter.kvx, dir * mv.knock);
       enter(ctx, vic, "hurt");
     }
     if (isHero(vic)) ctx.emit(p.heroHitEvent, vid);
-    else if (att && isHero(att)) {
+    else if (byHero) {
       g[V.score] += p.hitScore;
       g[V.combo] = g[V.comboTicks] > 0 ? g[V.combo] + 1 : 1;
       g[V.comboTicks] = p.comboTicks;
@@ -368,6 +384,7 @@ function hits(ctx: Ctx, p: Brawl) {
     if (mv.shot) {
       const e = ctx.spawn(mv.shot, { pos: { x: ca.x[a.row] + face * mv.reach[1], y: ca.y[a.row] }, vel: { x: face * (mv.speed ?? 0), y: 0 }, facing: face });
       ctx.setField(e, F.pellet.move, name);
+      ctx.setField(e, F.pellet.byHero, isHero(a));
       ctx.emit(p.shotEvent, a.t.ids[a.row]);
       continue;
     }
@@ -379,19 +396,20 @@ function hits(ctx: Ctx, p: Brawl) {
       const dx = (cv.x[v.row] - ca.x[a.row]) * face, dy = Math.abs(cv.y[v.row] - ca.y[a.row]);
       const halfW = cv.w[v.row] / 2;
       if (dy > mv.depth || dx + halfW < mv.reach[0] || dx - halfW > mv.reach[1]) continue;
-      strike(a, v, mv, Math.sign(cv.x[v.row] - ca.x[a.row]) || face, hitNo);
+      strike(a, v, mv, Math.sign(cv.x[v.row] - ca.x[a.row]) || face, hitNo, heroSide);
     }
   }
   for (const t of ctx.tables(C.pellet)) {
-    const c = core(t), move = fieldCol(t, F.pellet.move);
+    const c = core(t), move = fieldCol(t, F.pellet.move), byHero = fieldCol(t, F.pellet.byHero);
     for (let i = 0; i < t.ids.length; i++) {
       const mv = p.moves[String(move?.[i] ?? "")];
       if (!mv || !ctx.alive(t.ids[i])) continue;
       for (const v of fighters) {
-        if (!isHero(v) || safe(v)) continue;
+        const mine = !!byHero?.[i];
+        if (isHero(v) === mine || safe(v)) continue;
         const cv = core(v.t);
         if (Math.abs(cv.y[v.row] - c.y[i]) > mv.depth || Math.abs(cv.x[v.row] - c.x[i]) > (cv.w[v.row] + c.w[i]) / 2) continue;
-        strike(undefined, v, mv, Math.sign(c.vx[i]) || 1, 0);
+        strike(undefined, v, mv, Math.sign(c.vx[i]) || 1, 0, mine);
         ctx.destroy(t.ids[i]);
         break;
       }
@@ -411,7 +429,9 @@ function hits(ctx: Ctx, p: Brawl) {
  * 보스: chargeEvery 번째 공격마다 돌진(charge: chargeTicks 동안 chargeSpeed 로, 주인공 줄 쪽으로 chargeSteer, 화면 끝에서 멈춤), 아니면 slamRange 안에서 windup → slam.
  * hp 가 summonAt[i] 비율 아래로 처음 내려가면 summon 상태 (summonEvent, 부하는 stage 가 부른다). bossHp·bossMax 변수.
  * 타격: hitAt 틱마다 앞 상자 안 상대 편을 친다 → hp·둘 다 stop 틱 정지·knock 밀림, launch 거나 hp 0 이면 down (아니면 armor 가 없을 때 hurt), pow 와 hitEvent(a=pow)·smashEvent·heroHitEvent.
- * 주인공의 공격 피해는 1 + powerBoost × vars.power 배. 주인공이 치면 score += hitScore, comboTicks 안에 다음 타면 combo 를 잇는다. shot 공격은 탄(pellet.move = 공격 이름)을 쏘고 (shotEvent), 탄은 주인공과 겹치면 그 공격으로 친다
+ * 주인공의 공격 피해(탄 포함)는 1 + powerBoost × vars.power 배. 주인공이 치면 score += hitScore, comboTicks 안에 다음 타면 combo 를 잇는다. shot 공격은 탄(pellet.move = 공격 이름, byHero)을 쏘고 (shotEvent), 탄은 상대 편과 겹치면 그 공격으로 친다.
+ * 무기: hero.weapon 이 weapons 에 있으면 attack 은 그 무기의 fire 상태로 쏘고 hero.ammo 를 하나 쓴다 (마지막 발이면 버린다). 쓰러지면 weapons[무기].item 을 남은 총알(pickup.ammo)과 함께 떨군다.
+ * 그림: hero.pose = 무기를 들고 서 있거나 걸으면 "상태_무기", 아니면 fsm.state (animate 가 읽는다). vars.weaponText = "무기 이름 ×총알"
  */
 const brawl = system(
   brawlShape,
@@ -448,6 +468,12 @@ const brawl = system(
     g[V.bossHp] = boss ? Math.max(0, nf(boss, F.fighter.hp)) : 0;
     if (boss) g[V.bossMax] = nf(boss, F.fighter.maxHp);
     hits(ctx, p);
+    // 그림 고르기: 무기를 든 주인공이 서 있거나 걸으면 "상태_무기" 자세, 아니면 상태 그대로. HUD 에 무기 이름·남은 총알
+    if (heroRow) {
+      const w = String(fieldCol(heroRow.t, F.hero.weapon)?.[heroRow.row] ?? ""), s = state(heroRow), gun = p.weapons[w];
+      ctx.setField(heroRow.t.ids[heroRow.row], F.hero.pose, gun && (s === "idle" || s === "walk") ? `${s}_${w}` : s);
+      g[V.weaponText] = gun ? `${gun.label} ×${nf(heroRow, F.hero.ammo)}` : "";
+    }
   },
 );
 
@@ -549,33 +575,37 @@ const stage = system(
 );
 
 /**
- * 규칙: hp·maxHp 변수에 주인공 체력을 적는다. 쓰러진 적(ko)마다 score += 종류별 koScore, drops[종류].chance 확률로 그 자리(화면 안 dropInset px 안쪽)에 drops[종류].prefab 을 떨군다.
- * 서 있거나 걷는 주인공이 아이템(pickup)과 가로·세로 pickupReach 안에 겹치면 줍는다: hp += heal (maxHp 까지), power += power (maxPower 까지), pickupEvent(a=아이템). 주인공이 쓰러져 못 일어나면(knockout)
+ * 규칙: hp·maxHp 변수에 주인공 체력을 적는다. 쓰러진 적(ko)마다 score += 종류별 koScore, drops[종류] 의 아이템마다 chance 확률로 그 자리(화면 안 dropInset px 안쪽, dropGap 씩 띄워)에 떨군다.
+ * 서 있거나 걷는 주인공이 아이템(pickup)과 가로·세로 pickupReach 안에 겹치면 줍는다: hp += heal (maxHp 까지), power += power (maxPower 까지), weapon 이 있으면 그 무기를 ammo 발과 함께 든다 (hero.weapon·ammo, 들고 있던 무기는 버린다), pickupEvent(a=아이템). 주인공이 쓰러져 못 일어나면(knockout)
  * lives 가 남았으면 lives-1·hp 를 채우고 일어나며 (reviveEvent, blast px 안의 적을 blastKnock 으로 날려 쓰러뜨린다), 아니면 loseScene 으로. best = max(best, score)
  */
 const rules = system(
   {
     koScore: dict(num()),
-    drops: dict(obj({ prefab: ref("prefab"), chance: num() })),
+    drops: dict(arr(obj({ prefab: ref("prefab"), chance: num() }))),
     dropInset: num(),
+    dropGap: num(),
     pickupReach: pair(num()),
     maxPower: num(),
     pickupEvent: emits(),
     loseScene: ref("scene"), ko: ref("event"), knockout: ref("event"), reviveEvent: emits(), blast: num(),
     blastKnock: num(),
   },
-  "규칙: 주인공 체력 변수 / 적을 쓰러뜨리면 종류별 점수·확률로 아이템을 떨군다 / 아이템을 주우면 회복(heal)·힘(power) / 주인공이 쓰러져 못 일어나면 목숨을 써서 일어나며 주변 적을 쓰러뜨리거나, 목숨이 없으면 loseScene / best",
+  "규칙: 주인공 체력 변수 / 적을 쓰러뜨리면 종류별 점수·확률로 아이템을 떨군다 / 아이템을 주우면 회복(heal)·힘(power)·무기(weapon, 든 무기는 바꿔 든다) / 주인공이 쓰러져 못 일어나면 목숨을 써서 일어나며 주변 적을 쓰러뜨리거나, 목숨이 없으면 loseScene / best",
   (ctx, p) => {
     const g = vars(ctx.game);
     for (const { a } of ctx.events(p.ko)) {
       const l = ctx.locate(a);
       if (!l) continue;
       g[V.score] += p.koScore[kindOf(l)] ?? 0;
-      const drop = p.drops[kindOf(l)];
-      if (!drop || ctx.rng.next() >= drop.chance) continue;
-      // 화면 밖으로 날아가 쓰러져도 주울 수 있게 화면 안 dropInset px 안쪽에 떨군다
+      // 화면 밖으로 날아가 쓰러져도 주울 수 있게 화면 안 dropInset px 안쪽에, 겹치지 않게 dropGap px 씩 띄워 떨군다
       const cam = ctx.game.camera.x, x = Math.max(cam + p.dropInset, Math.min(cam + viewWidth(ctx) - p.dropInset, core(l.t).x[l.row]));
-      ctx.spawn(drop.prefab, { pos: { x, y: core(l.t).y[l.row] } });
+      let n = 0;
+      for (const drop of p.drops[kindOf(l)] ?? []) {
+        if (ctx.rng.next() >= drop.chance) continue;
+        ctx.spawn(drop.prefab, { pos: { x: x + n * p.dropGap, y: core(l.t).y[l.row] } });
+        n += 1;
+      }
     }
     const heroRow = ctx.rows(C.hero)[0];
     if (heroRow) {
@@ -586,6 +616,11 @@ const rules = system(
         if (!ctx.alive(it.t.ids[it.row]) || Math.abs(c.x[it.row] - hc.x[h]) > p.pickupReach[0] || Math.abs(c.y[it.row] - hc.y[h]) > p.pickupReach[1]) continue;
         setNf(heroRow, F.fighter.hp, Math.min(nf(heroRow, F.fighter.maxHp), nf(heroRow, F.fighter.hp) + nf(it, F.pickup.heal)));
         g[V.power] = Math.min(p.maxPower, g[V.power] + nf(it, F.pickup.power));
+        const weapon = String(fieldCol(it.t, F.pickup.weapon)?.[it.row] ?? "");
+        if (weapon) {
+          ctx.setField(heroRow.t.ids[heroRow.row], F.hero.weapon, weapon);
+          setNf(heroRow, F.hero.ammo, nf(it, F.pickup.ammo));
+        }
         ctx.emit(p.pickupEvent, it.t.ids[it.row]);
         ctx.destroy(it.t.ids[it.row]);
       }

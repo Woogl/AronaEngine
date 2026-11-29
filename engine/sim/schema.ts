@@ -1,6 +1,7 @@
 // game.json 의 JSON Schema. 에디터 자동완성/검증용 (`npm run schema` 로 schema/game.schema.json 생성).
 // types.ts 의 GameDef 를 바꾸면 여기도 같이 바꾼다. schema.test.ts 가 샘플 게임으로 어긋남을 잡는다.
 import { SCHEMA_VERSION } from "./migrate.ts";
+import { GAME_TAGS, MAX_GAME_TAGS, MIN_GAME_TAGS } from "./game-tags.ts";
 import { systemDoc } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { EASES } from "./tween.ts";
@@ -29,7 +30,22 @@ const orbit = {
   description: "3D 카메라: follow 엔티티를 distance 만큼 떨어져 내려다본다. 값은 숫자나 숫자 vars 이름. 있으면 그 씬은 3D 로 그린다 (docs/rules/game-3d.md)",
   [TOPIC]: "3d",
 };
-const camera = obj({ follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름" }, lookahead: { ...num, description: "바라보는 쪽으로 앞을 보여줄 px" }, zoom: { ...str, description: "배율을 담은 vars 이름 (2 = 두 배로 크게, 바뀌면 부드럽게 따라감)" }, orbit }, ["follow"]);
+const camera = obj(
+  {
+    follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름 (2D 는 가진 엔티티 모두를 감싼 가운데)" },
+    focus: { ...str, description: "문자열 vars 이름: 값이 컴포넌트 이름이면 follow 대신 그 엔티티를 따라간다 (빈 글이면 follow)" },
+    lookahead: { ...num, description: "바라보는 쪽으로 앞을 보여줄 px" },
+    lookdown: { ...num, description: "아래로 움직이는 동안 아래를 더 보여줄 px" },
+    offset: { ...obj({ x: num, y: num }, ["x", "y"]), description: "따라갈 점을 옮기는 월드 px" },
+    deadzone: { ...obj({ width: num, height: num }, ["width", "height"]), description: "화면 가운데 이 크기(화면 px) 안에서는 카메라가 서 있다" },
+    speed: { ...numOrVar, description: "따라가는 빠르기 (초당, 기본 10). 숫자나 숫자 vars 이름" },
+    fit: { ...obj({ margin: num, minZoom: num }, ["margin", "minZoom"]), description: "따라가는 엔티티 모두가 화면 안쪽 margin px 안에 들도록 줌을 줄인다 (minZoom 까지)" },
+    rooms: { ...arr(obj({ x: num, y: num, width: num, height: num }, ["x", "y", "width", "height"])), description: "카메라가 머물 방(월드 px 사각형): 따라가는 엔티티(여럿이면 가운데)가 든 방 안에만 (없으면 월드, 겹친 곳에서는 지금 방)" },
+    zoom: { ...str, description: "배율을 담은 vars 이름 (2 = 두 배로 크게, 바뀌면 부드럽게 따라감)" },
+    orbit,
+  },
+  ["follow"],
+);
 const light = {
   ...obj({ from: { ...arr(num), description: "빛이 오는 쪽 [x,y,z]" }, ambient: { ...num, description: "빛을 등진 면의 밝기 0..1" }, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]) }),
   description: "3D 빛과 안개 (camera.orbit 씬)",
@@ -170,6 +186,7 @@ export function gameSchema(registry: SystemRegistry): S {
         id: { ...str, description: "게임 id (= games/<id> 폴더 이름)" },
         title: str,
         description: { ...str, description: "게임 목록에 보이는 한두 문장 소개" },
+        tags: { type: "array", items: { enum: [...GAME_TAGS] }, minItems: MIN_GAME_TAGS, maxItems: MAX_GAME_TAGS, uniqueItems: true, description: `게임 목록 카드의 플레이어용 태그 ${MIN_GAME_TAGS}~${MAX_GAME_TAGS}개 (스팀 태그처럼 장르·시점·그림체·분위기·길이·인원). 공용 어휘(engine/sim/game-tags.ts)에서만 고르고, 엔진 기능 이름은 쓰지 않는다` },
         thumbnail: {
           ...obj({
             image: { enum: ["thumbnail.png"], description: "games/<id>/thumbnail.png 를 직접 쓴다 (캡처 필드와 함께 못 씀)" },

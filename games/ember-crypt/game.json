@@ -4,6 +4,7 @@
   "id": "ember-crypt",
   "title": "Ember Crypt",
   "description": "꺼져 가는 지하 묘지에서 해골을 베고 전리품을 모으는 핵앤슬래시.",
+  "tags": ["RPG","핵 앤 슬래시","탑다운","다크 판타지","픽셀 그래픽"],
   "tickRate": 60,
   "world": {"width":960,"height":544,"background":"#0c0a12"},
   "view": {"width":960,"height":540},
@@ -226,26 +227,7 @@
     "save": "ding",
     "loaded": "fwoom"
   },
-  "music": {
-    "crypt": {
-      "bpm": 72,
-      "voices": [
-        {"wave":"sine","volume":0.12,"notes":"D2 _ _ _ _ _ _ _ A1 _ _ _ _ _ _ _ Bb1 _ _ _ _ _ _ _ A1 _ _ _ _ _ _ _"},
-        {
-          "wave": "triangle",
-          "volume": 0.06,
-          "notes": "- - D4 - F4 - A4 - - - G4 - F4 - E4 - - - D4 - F4 - Bb4 - A4 - - - - - - -"
-        }
-      ]
-    },
-    "hall": {
-      "bpm": 70,
-      "voices": [
-        {"wave":"sine","volume":0.12,"notes":"D2 _ _ _ D2 _ _ _ F2 _ _ _ E2 _ _ _"},
-        {"wave":"triangle","volume":0.05,"notes":"A3 - D4 - F4 - E4 - D4 - - - C4 - - -"}
-      ]
-    }
-  },
+  "music": {"crypt":{"file":"crypt","volume":0.5},"hall":{"file":"hall","volume":0.5}},
   "post": {"bloom":{"strength":0.9,"threshold":0.55,"radius":10},"vignette":0.55},
   "transition": {"kind":"fade","seconds":0.8,"color":"#0c0a12"},
   "hud": [],

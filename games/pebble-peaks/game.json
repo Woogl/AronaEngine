@@ -4,6 +4,7 @@
   "id": "pebble-peaks",
   "title": "Pebble Peaks",
   "description": "하늘에 뜬 섬에서 빛나는 조각을 모으는 3D 모험.",
+  "tags": ["어드벤처","3D","탐험","로우폴리","귀여운","캐주얼"],
   "tickRate": 60,
   "world": {"width":1200,"height":1200,"background":"#8fd0f5"},
   "view": {"width":960,"height":540},
@@ -37,6 +38,8 @@
     "fall": {"wave":"sawtooth","freq":500,"freqEnd":90,"duration":0.4,"volume":0.14}
   },
   "sfx": {"pickup":"pickup","scene":"begin","hop":"hop","land":"thud","fell":"fall","awake":"wake"},
+  "music": {"peaks":{"file":"peaks","volume":0.5}},
+  "bgm": "peaks",
   "hud": [],
   "terrain": {
     "cell": 60,
