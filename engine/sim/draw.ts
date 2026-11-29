@@ -1,6 +1,6 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그린다 (3D 는 mesh 명령).
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
-import { orbitView, projectPoint, viewSize, type View3d } from "./camera.ts";
+import { orbitView, projectPoint, screenFrame, viewSize, type View3d } from "./camera.ts";
 import { cosSin, isoProject } from "./math.ts";
 import { is3d } from "./solid.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
@@ -186,11 +186,13 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
 }
 
 /**
- * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.overlay: 어둠(dark) 위에 그릴 월드 좌표 명령 (디버그 히트박스), opts.measure: 글자 너비.
+ * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.aspect: 창 비율 (가로/세로, view.expand 면 view 둘레를 더 그린다), opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.overlay: 어둠(dark) 위에 그릴 월드 좌표 명령 (디버그 히트박스), opts.measure: 글자 너비.
  * 아래에 깔린 씬(s.below)부터 차례로 그리고 현재 씬을 맨 위에 덧그린다. 씬마다 자기 카메라와 자기 시계(sceneTick)를 쓰므로 멈춘 씬의 애니메이션은 멈춘 프레임에 서 있다
  */
-export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; world?: DrawCmd[]; overlay?: DrawCmd[]; measure?: MeasureText } = {}): Frame {
-  const { width, height } = viewSize(baseDef);
+export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; shake?: Vec; world?: DrawCmd[]; overlay?: DrawCmd[]; measure?: MeasureText } = {}): Frame {
+  const v = viewSize(baseDef), { width, height, ox, oy } = screenFrame(baseDef, opts.aspect);
+  // HUD 를 화면 가장자리에 붙인다 (view 의 1/3 마다 왼쪽·가운데·오른쪽, 위·가운데·아래). 넓히지 않았으면 0
+  const edge = (p: number, size: number, o: number) => (p < size / 3 ? 0 : p > (size * 2) / 3 ? 2 * o : o);
   const out: DrawCmd[] = [];
   const measure = opts.measure ?? roughMeasure;
   const layers = [...s.below, s];
@@ -204,7 +206,8 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     const cam = l.camera, zoom = cam.zoom; // 3D 씬에서는 x·y 0, zoom 1 이다 (바라보는 점은 camera.look)
     // 화면 px = (월드 − 카메라) × zoom. 흔들림은 화면 px 이다. 배율 1 이면 카메라를 정수로 맞춰 픽셀아트가 번지지 않는다
     const sx = view ? 0 : (opts.shake?.x ?? 0), sy = view ? 0 : (opts.shake?.y ?? 0);
-    const cx = zoom === 1 ? Math.round(cam.x + sx) : cam.x + sx / zoom, cy = zoom === 1 ? Math.round(cam.y + sy) : cam.y + sy / zoom;
+    // view.expand 로 넓힌 화면이면 view 가 (ox, oy) 에 오도록 카메라를 그만큼 왼쪽 위로 (보이기만)
+    const cx = (zoom === 1 ? Math.round(cam.x + sx) : cam.x + sx / zoom) - ox / zoom, cy = (zoom === 1 ? Math.round(cam.y + sy) : cam.y + sy / zoom) - oy / zoom;
     // 배경은 판 전체 시계(s.tick)로 흐른다: 씬을 다시 시작해도 구름·별이 튀지 않고, 멈춘 씬 뒤에서도 흐른다. 엔티티 애니메이션은 씬의 시계
     if (own.backdrop) backdrop(out, def, own.backdrop, { x: cx + (width / zoom - width) / 2, y: cy + (height / zoom - height) / 2 }, zoom, s.tick / def.tickRate, width, height);
     else if (i === 0) out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: def.world.background });
@@ -247,7 +250,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     if (top) world(opts.overlay);
 
     // 화면 층: HUD (값은 지금의 vars)
-    for (const h of own.hud ?? []) hud(out, def, s, h, measure);
+    for (const h of own.hud ?? []) hud(out, def, s, ox || oy ? { ...h, x: h.x + edge(h.x, v.width, ox), y: h.y + edge(h.y, v.height, oy) } : h, measure);
   });
   // 결과 문구
   if (s.status !== "playing") {
