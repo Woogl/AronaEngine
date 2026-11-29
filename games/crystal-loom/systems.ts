@@ -1,6 +1,6 @@
 // 크리스탈 룸 전용 시스템: 매치-3 보드 생성·조작·교환·매치·연쇄 낙하·승패 판정.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
-import { arr, emits, num, ref, str, system } from "../../engine/sim/params.ts";
+import { arr, emits, num, obj, ref, str, system } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { F, V, vars } from "./components.gen.ts";
 
@@ -125,29 +125,36 @@ const matchBoard = system(
     swapTicks: num("교환 애니메이션 틱"),
     clearTicks: num("매치 소멸 연출 틱"),
     fallSpeed: num("낙하 속도 px/틱"),
-    baseScore: num("보석 하나당 기본 점수"),
-    bonusScore: num("한 번에 3개를 넘겨 지운 보석 하나당 추가 점수"),
+    baseScore: num("결정 하나당 기본 점수"),
+    bonusScore: num("한 번에 3개를 넘겨 지운 결정 하나당 추가 점수"),
     comboStep: num("연쇄 한 단계마다 점수 배수에 더하는 값 (첫 매치는 1배)"),
-    stageTargets: arr(num(), "스테이지별 목표 점수 (그 스테이지에서 얻은 점수)"),
-    stageMoves: arr(num(), "스테이지별 교환 횟수"),
-    stageKinds: arr(num(), "스테이지별 결정 종류 수 (gemPrefabs 앞에서부터)"),
-    moveBonus: num("스테이지를 넘길 때 남은 횟수 하나당 점수"),
+    stages: arr(
+      obj({
+        target: num("목표 점수 (그 스테이지에서 얻은 점수)"),
+        moves: num("교환 횟수"),
+        kinds: num("결정 종류 수 (gemPrefabs 앞에서부터)"),
+      }),
+      "스테이지 목록 (순서대로)",
+    ),
+    moveBonus: num("스테이지 목표를 채웠을 때 남은 횟수 하나당 점수"),
     stageNotice: str("스테이지를 넘겼을 때 띄우는 글"),
     shuffleNotice: str("둘 수 있는 수가 없어 다시 섞을 때 띄우는 글"),
-    noticeTicks: num("알림 글을 띄워 두는 틱"),
-    gemPrefabs: arr(ref("prefab"), "보석 프리팹 목록"),
+    noticePrefab: ref("prefab", "알림 글 프리팹 (label·lifespan)"),
+    noticeY: num("알림 글 y (x 는 보드 가운데)"),
+    fadeTo: num("소멸 연출이 끝날 때의 크기·투명도 (0~1)"),
+    gemPrefabs: arr(ref("prefab"), "결정 프리팹 목록"),
     sparkPrefab: ref("prefab", "매치 이펙트 프리팹"),
     cellPrefab: ref("prefab", "보드 칸 배경 프리팹"),
     cursorTag: ref("component", "커서 컴포넌트"),
-    gemTag: ref("component", "보석 컴포넌트"),
+    gemTag: ref("component", "결정 컴포넌트"),
     ringTag: ref("component", "선택 링 컴포넌트"),
     selectAction: ref("action", "선택·교환 액션"),
     tapAction: ref("action", "포인터 클릭 액션"),
     moveEvent: emits("커서 이동 이벤트"),
-    selectEvent: emits("보석 선택·해제 이벤트"),
-    swapEvent: emits("보석 교환 시도 이벤트"),
+    selectEvent: emits("결정 선택·해제 이벤트"),
+    swapEvent: emits("결정 교환 시도 이벤트"),
     invalidEvent: emits("잘못된 교환 복귀 이벤트"),
-    matchEvent: emits("보석 매치 이벤트"),
+    matchEvent: emits("결정 매치 이벤트"),
     comboEvent: emits("연쇄 매치 이벤트"),
     shuffleEvent: emits("교착 재섞기 이벤트"),
     stageEvent: emits("스테이지 넘김 이벤트"),
@@ -155,13 +162,8 @@ const matchBoard = system(
   "매치-3 퍼즐 보드: 생성·커서/포인터 조작·교환·매치·연쇄 낙하·승패",
   (ctx, p) => {
     const v = vars(ctx.game);
-    const stageCount = Math.min(p.stageTargets.length, p.stageMoves.length, p.stageKinds.length);
-    const stageIndex = Math.max(0, Math.min(stageCount - 1, v[V.stage] - 1));
-    const kindCount = Math.max(3, Math.min(p.gemPrefabs.length, p.stageKinds[stageIndex]));
-    if (v[V.noticeTicks] > 0) {
-      v[V.noticeTicks] -= 1;
-      if (v[V.noticeTicks] === 0) v[V.notice] = "";
-    }
+    const stage = p.stages[v[V.stage] - 1];
+    const kindCount = stage.kinds;
 
     const spawnGem = (col: number, row: number, kind: number, startY: number): number => {
       const id = ctx.spawn(p.gemPrefabs[kind], {
@@ -174,14 +176,18 @@ const matchBoard = system(
       return id;
     };
 
-    // 커서 찾기
+    // 커서 찾기: 보드의 단계(idle·swapping·reverting·clearing·falling)는 커서의 fsm 에 둔다
     let cursorId = 0;
     let cursorCol = 0;
     let cursorRow = 0;
+    let phase = "idle";
+    let phaseTicks = 0;
     const cursorRows = ctx.rows(p.cursorTag);
     if (cursorRows.length > 0) {
       const cr = cursorRows[0];
       cursorId = cr.t.ids[cr.row];
+      phase = String(fieldCol(cr.t, F.fsm.state)?.[cr.row] ?? phase);
+      phaseTicks = numCol(cr.t, F.fsm.ticks)?.[cr.row] ?? 0;
       const cc = numCol(cr.t, F.cursor.col);
       const crow = numCol(cr.t, F.cursor.row);
       if (cc && crow) {
@@ -216,11 +222,11 @@ const matchBoard = system(
       }
     }
 
-    // 첫 틱: 보드 배경 + 보석 생성
+    // 첫 틱: 보드 배경 + 결정 생성
     if (gemCount === 0 && ctx.game.sceneTick === 0) {
-      v[V.stages] = stageCount;
-      v[V.target] = p.stageTargets[stageIndex];
-      v[V.moves] = p.stageMoves[stageIndex];
+      v[V.lastStage] = p.stages.length;
+      v[V.target] = stage.target;
+      v[V.moves] = stage.moves;
       for (let r = 0; r < p.rows; r++) {
         for (let c = 0; c < p.cols; c++) {
           ctx.spawn(p.cellPrefab, {
@@ -269,7 +275,7 @@ const matchBoard = system(
     };
 
     // 커서 방향 이동은 idle 단계에서 입력 받기
-    if (v[V.phase] === "idle") {
+    if (phase === "idle") {
       let dc = 0;
       let dr = 0;
       if (ctx.pressed.has("left")) dc -= 1;
@@ -311,8 +317,7 @@ const matchBoard = system(
           if (a && b) {
             v[V.swapA] = a.id;
             v[V.swapB] = b.id;
-            v[V.phase] = "swapping";
-            v[V.phaseTicks] = 0;
+            ctx.setFsm(cursorId, "swapping");
             ctx.emit(p.swapEvent, a.id, b.id);
           }
           return;
@@ -332,13 +337,11 @@ const matchBoard = system(
       } else if (ctx.pressed.has(p.selectAction)) {
         handleSelect(cursorCol, cursorRow);
       }
-    } else if (v[V.phase] === "swapping") {
-      v[V.phaseTicks] += 1;
+    } else if (phase === "swapping") {
       const la = ctx.locate(v[V.swapA]);
       const lb = ctx.locate(v[V.swapB]);
       if (!la || !lb) {
-        v[V.phase] = "idle";
-        v[V.phaseTicks] = 0;
+        ctx.setFsm(cursorId, "idle");
       } else {
         const ac = numCol(la.t, F.gem.col)?.[la.row] ?? 0;
         const ar = numCol(la.t, F.gem.row)?.[la.row] ?? 0;
@@ -348,7 +351,7 @@ const matchBoard = system(
         const ay = cellY(p.originY, p.cellSize, ar);
         const bx = cellX(p.originX, p.cellSize, bc);
         const by = cellY(p.originY, p.cellSize, br);
-        const ratio = Math.min(1, v[V.phaseTicks] / p.swapTicks);
+        const ratio = Math.min(1, phaseTicks / p.swapTicks);
         const coA = core(la.t);
         const coB = core(lb.t);
         coA.x[la.row] = ax + (bx - ax) * ratio;
@@ -356,7 +359,7 @@ const matchBoard = system(
         coB.x[lb.row] = bx + (ax - bx) * ratio;
         coB.y[lb.row] = by + (ay - by) * ratio;
 
-        if (v[V.phaseTicks] >= p.swapTicks) {
+        if (phaseTicks >= p.swapTicks) {
           const tmp = kinds[ar][ac];
           kinds[ar][ac] = kinds[br][bc];
           kinds[br][bc] = tmp;
@@ -392,22 +395,18 @@ const matchBoard = system(
             }
             v[V.swapA] = 0;
             v[V.swapB] = 0;
-            v[V.phase] = "clearing";
-            v[V.phaseTicks] = 0;
+            ctx.setFsm(cursorId, "clearing");
           } else {
             ctx.emit(p.invalidEvent, v[V.swapA], v[V.swapB]);
-            v[V.phase] = "reverting";
-            v[V.phaseTicks] = 0;
+            ctx.setFsm(cursorId, "reverting");
           }
         }
       }
-    } else if (v[V.phase] === "reverting") {
-      v[V.phaseTicks] += 1;
+    } else if (phase === "reverting") {
       const la = ctx.locate(v[V.swapA]);
       const lb = ctx.locate(v[V.swapB]);
       if (!la || !lb) {
-        v[V.phase] = "idle";
-        v[V.phaseTicks] = 0;
+        ctx.setFsm(cursorId, "idle");
       } else {
         const ac = numCol(la.t, F.gem.col)?.[la.row] ?? 0;
         const ar = numCol(la.t, F.gem.row)?.[la.row] ?? 0;
@@ -417,27 +416,25 @@ const matchBoard = system(
         const ay = cellY(p.originY, p.cellSize, ar);
         const bx = cellX(p.originX, p.cellSize, bc);
         const by = cellY(p.originY, p.cellSize, br);
-        const ratio = Math.max(0, 1 - v[V.phaseTicks] / p.swapTicks);
+        const ratio = Math.max(0, 1 - phaseTicks / p.swapTicks);
         const coA = core(la.t);
         const coB = core(lb.t);
         coA.x[la.row] = ax + (bx - ax) * ratio;
         coA.y[la.row] = ay + (by - ay) * ratio;
         coB.x[lb.row] = bx + (ax - bx) * ratio;
         coB.y[lb.row] = by + (ay - by) * ratio;
-        if (v[V.phaseTicks] >= p.swapTicks) {
+        if (phaseTicks >= p.swapTicks) {
           coA.x[la.row] = ax;
           coA.y[la.row] = ay;
           coB.x[lb.row] = bx;
           coB.y[lb.row] = by;
           v[V.swapA] = 0;
           v[V.swapB] = 0;
-          v[V.phase] = "idle";
-          v[V.phaseTicks] = 0;
+          ctx.setFsm(cursorId, "idle");
         }
       }
-    } else if (v[V.phase] === "clearing") {
-      v[V.phaseTicks] += 1;
-      const fade = Math.max(0.1, 1 - v[V.phaseTicks] / p.clearTicks);
+    } else if (phase === "clearing") {
+      const fade = Math.max(p.fadeTo, 1 - phaseTicks / p.clearTicks);
       const toRemove: number[] = [];
       const removedAt: boolean[][] = [];
       for (let r = 0; r < p.rows; r++) removedAt.push(new Array<boolean>(p.cols).fill(false));
@@ -459,7 +456,7 @@ const matchBoard = system(
         }
       }
 
-      if (v[V.phaseTicks] >= p.clearTicks) {
+      if (phaseTicks >= p.clearTicks) {
         v[V.combo] += 1;
         if (v[V.combo] > v[V.maxCombo]) v[V.maxCombo] = v[V.combo];
         const cleared = toRemove.length;
@@ -481,7 +478,7 @@ const matchBoard = system(
           if (v[V.score] > v[V.best]) v[V.best] = v[V.score];
         }
 
-        // 중력: 각 열마다 남은 보석을 아래로 내리고 위에서 새 보석 생성
+        // 중력: 각 열마다 남은 결정을 아래로 내리고 위에서 새 결정 생성
         for (let c = 0; c < p.cols; c++) {
           let writeRow = p.rows - 1;
           for (let r = p.rows - 1; r >= 0; r--) {
@@ -504,10 +501,9 @@ const matchBoard = system(
             spawnGem(c, r, kind, startY);
           }
         }
-        v[V.phase] = "falling";
-        v[V.phaseTicks] = 0;
+        ctx.setFsm(cursorId, "falling");
       }
-    } else if (v[V.phase] === "falling") {
+    } else if (phase === "falling") {
       let moving = false;
       for (const t of ctx.tables(p.gemTag)) {
         const co = core(t);
@@ -535,31 +531,30 @@ const matchBoard = system(
               }
             }
           }
-          v[V.phase] = "clearing";
-          v[V.phaseTicks] = 0;
+          ctx.setFsm(cursorId, "clearing");
         } else {
           v[V.combo] = 0;
           const cleared = v[V.stageScore] >= v[V.target];
           const stuck = !hasValidMove(kinds, p.cols, p.rows);
-          if (cleared && v[V.stage] >= stageCount) {
+          if (cleared) {
+            v[V.score] += v[V.moves] * p.moveBonus;
+            if (v[V.score] > v[V.best]) v[V.best] = v[V.score];
+          }
+          if (cleared && v[V.stage] >= p.stages.length) {
             ctx.game.status = "won";
           } else if (!cleared && v[V.moves] <= 0) {
             ctx.game.status = "lost";
           } else {
-            v[V.phase] = "idle";
-            v[V.phaseTicks] = 0;
+            ctx.setFsm(cursorId, "idle");
             if (cleared) {
-              v[V.score] += v[V.moves] * p.moveBonus;
-              if (v[V.score] > v[V.best]) v[V.best] = v[V.score];
               v[V.stage] += 1;
               v[V.stageScore] = 0;
-              v[V.target] = p.stageTargets[v[V.stage] - 1];
-              v[V.moves] = p.stageMoves[v[V.stage] - 1];
+              v[V.target] = p.stages[v[V.stage] - 1].target;
+              v[V.moves] = p.stages[v[V.stage] - 1].moves;
             }
             if (cleared || stuck) {
               // 새 판: 지금 결정을 모두 지우고 위에서 새 결정을 떨어뜨린다
-              const nextCount = Math.max(3, Math.min(p.gemPrefabs.length, p.stageKinds[v[V.stage] - 1]));
-              const nextKinds = generateKinds(ctx, p.cols, p.rows, nextCount);
+              const nextKinds = generateKinds(ctx, p.cols, p.rows, p.stages[v[V.stage] - 1].kinds);
               for (let r = 0; r < p.rows; r++) {
                 for (let c = 0; c < p.cols; c++) {
                   const cell = grid[r][c];
@@ -569,9 +564,11 @@ const matchBoard = system(
               }
               v[V.selCol] = -1;
               v[V.selRow] = -1;
-              v[V.notice] = cleared ? p.stageNotice : p.shuffleNotice;
-              v[V.noticeTicks] = p.noticeTicks;
-              v[V.phase] = "falling";
+              const notice = ctx.spawn(p.noticePrefab, {
+                pos: { x: p.originX + (p.cols * p.cellSize) / 2, y: p.noticeY },
+              });
+              ctx.setField(notice, F.label.text, cleared ? p.stageNotice : p.shuffleNotice);
+              ctx.setFsm(cursorId, "falling");
               ctx.emit(cleared ? p.stageEvent : p.shuffleEvent, cursorId);
             }
           }
@@ -581,6 +578,7 @@ const matchBoard = system(
 
     syncRing();
   },
+  { pointer: true },
 );
 
 export const systems: SystemRegistry = { matchBoard };
