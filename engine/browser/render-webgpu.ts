@@ -107,6 +107,7 @@ export async function createWebGpuRenderer(
   let multi: GPUTexture | null = null, depth: GPUTexture | null = null; // 3D 게임: 멀티샘플 색 텍스처와 깊이 텍스처
   let reading = false; // 읽는 중이면 다음 프레임은 건너뛴다
   let presented = 0; // 화면에 오른 프레임 수
+  let done: Promise<void> | undefined; // 마지막 draw 가 보낸 프레임을 GPU 가 끝내면 풀린다 (그리지 않았으면 undefined)
   device.addEventListener("uncapturederror", (e) => console.error("WebGPU 오류:", (e as GPUUncapturedErrorEvent).error.message));
   let lost = false;
   void device.lost.then((info) => {
@@ -236,7 +237,9 @@ export async function createWebGpuRenderer(
     adapter, // 어댑터를 붙잡아 둔다 (일부 구현에서 참조가 사라지면 장치를 잃는다)
     measure: measureText,
     presented: () => presented,
+    done: () => done,
     draw(frame: Frame) {
+      done = undefined;
       if (lost || reading) return;
       resize();
       const sx = cw / frame.width, sy = ch / frame.height; // 게임 좌표 → 출력 픽셀
@@ -452,6 +455,7 @@ export async function createWebGpuRenderer(
       postFx?.run(enc, out, frame.width, frame.height, ripples, look);
       if (target && readBuf) enc.copyTextureToBuffer({ texture: target }, { buffer: readBuf, bytesPerRow: rowBytes }, [cw, ch]);
       device.queue.submit([enc.finish()]);
+      done = device.queue.onSubmittedWorkDone();
       if (!target) presented++; // 캔버스 출력: 이번 프레임에 오른다
       if (target && readBuf && ctx2d) {
         reading = true;

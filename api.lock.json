@@ -6,6 +6,7 @@
     "__engine dump",
     "__engine exportReplay",
     "__engine getState",
+    "__engine gpuMs",
     "__engine hash",
     "__engine inspect",
     "__engine keys",
