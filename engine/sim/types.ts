@@ -105,6 +105,20 @@ export interface State {
   held: string[]; // 지난 틱에 눌려 있던 액션 (이름 순, 2번 플레이어부터는 "2:jump" 꼴). ctx.pressed·released 를 계산한다
   /** 진입·이탈 이벤트를 쓰는 overlap 마다 지난 틱에 겹친 쌍 [a, b, a, b, …] (번호 순). 키는 "a>b>event>enterEvent>exitEvent". 씬에 들어가면 비운다 */
   touching: Record<string, number[]>;
+  /** 진행 저장 슬롯마다 저장된 판의 vars 사본, 빈 슬롯은 null (game.json save.slots 개, n번 슬롯은 saves[n - 1]). 타이틀의 "이어하기"·슬롯 화면이 읽는다. ctx.save 가 채운다 */
+  saves: (Vars | null)[];
+  /** 지금 곡과 그 곡이 시작된 tick (씬 bgm 이 바뀐 틱에 엔진이 바꾼다, 곡이 없으면 없음. 올린 씬이 다른 곡을 틀었다 내리면 아래 곡은 처음부터). 게임 코드는 ctx.music 으로 읽는다 */
+  music?: { name: string; start: number };
+}
+
+/** 음악 시계 (ctx.music, 상태가 아니라 상태에서 계산한 값): 지금 곡이 시작된 뒤 흐른 시간. 시뮬레이션 틱으로 세므로 결정론적이고, 브라우저가 곡 재생 위치를 이것에 맞춘다 */
+export interface MusicClock {
+  name: string;
+  seconds: number; // 곡이 시작된 뒤 지난 시간 (반복해도 계속 는다)
+  /** bpm 이 있는 곡이면 지난 박 수 ((seconds - offset) × bpm / 60, 첫 박 전이면 음수). 정수를 넘는 틱이 박자 */
+  beat?: number;
+  /** 이번 틱에 every 박(기본 1, 0.5 면 반 박)마다의 박자가 왔나: 첫 박(beat 0)부터, 그 박을 처음 넘은 틱 하나에서만 true. bpm 이 없는 곡이면 늘 false */
+  onBeat(every?: number): boolean;
 }
 
 /** 다른 씬 아래에 깔려 멈춘 씬 하나: 올리는 순간의 값 그대로 (엔티티·카메라·겹침 기억). vars·status·rng 는 씬끼리 함께 쓴다 */
@@ -125,8 +139,8 @@ export interface SystemRef {
 /** UI 스타일: 키트 프리팹(ui_button 등)과 widgets 의 모양. 안 적은 값은 엔진 기본값 */
 export interface UiStyle {
   text?: { size?: number; color?: string }; // 버튼·대화창 글자
-  button?: { w?: number; h?: number; color?: string; outline?: string; gap?: number }; // outline: 포커스 테두리 색, gap: 메뉴에서 버튼 사이
-  panel?: { color?: string }; // 패널·대화창 바탕
+  button?: { w?: number; h?: number; color?: string; sprite?: string; outline?: string; gap?: number }; // sprite: 바탕 그림 (slice 그림, color 대신), outline: 포커스 테두리 색, gap: 메뉴에서 버튼 사이
+  panel?: { color?: string; sprite?: string }; // 패널·대화창 바탕 (sprite: slice 그림, color 대신)
   dialogue?: { w?: number; h?: number; tag?: string; tagText?: string; choiceW?: number }; // tag: 말하는 이 이름표 색, tagText: 그 글자 색 (기본 text.color), choiceW: 선택지 버튼 너비
 }
 
@@ -222,6 +236,8 @@ export interface SceneDef {
   result?: "won" | "lost";
   backdrop?: BackdropDef;
   light?: LightDef;
+  /** 3D 지형 (높이맵, camera.orbit 씬) */
+  terrain?: TerrainDef;
   transition?: TransitionDef; // 이 씬에 들어올 때의 화면 전환 (없으면 게임의 transition)
   /** 이 씬의 터치 조작 (없으면 게임의 touch. 버튼 위젯이 있는 씬은 없음: 탭으로 고른다) */
   touch?: TouchDef;
@@ -236,7 +252,15 @@ export interface TransitionDef {
 }
 
 /** 애니메이션: 그림을 차례로 바꾸는 프레임 애니메이션, 또는 뼈대 그림(rig)의 뼈를 움직이는 뼈대 애니메이션 */
-export type AnimDef = FrameAnimDef | RigAnimDef;
+export type AnimDef = FrameAnimDef | RigAnimDef | ModelAnimDef;
+
+/** 모델 애니메이션: 모델 그림(sprites 의 model)을 그 glTF 에 든 클립 clip 으로 움직인다 (뼈대 애니메이션·모프 타깃) */
+export interface ModelAnimDef {
+  model: string; // sprites 의 모델 그림 이름
+  clip: string; // glTF 애니메이션 이름
+  loop?: boolean; // 기본 true. false 면 끝에서 멈춤
+  speed?: number; // 빠르기 배율 (기본 1)
+}
 
 export interface FrameAnimDef {
   frames: string[]; // sprites 이름들
@@ -276,11 +300,25 @@ export interface ParticleDef {
 /** 섞는 방식: normal 덮기 (기본), add 더하기 (빛·네온, 겹칠수록 밝다), multiply 곱하기 (그림자·물감, 겹칠수록 어둡다), screen 스크린 (부드러운 빛) */
 export type Blend = "normal" | "add" | "multiply" | "screen";
 
-export interface MusicDef {
+/** 배경음악: 음표로 적은 신스 곡(voices) 또는 오디오 파일 곡(file) */
+export type MusicDef = SynthMusicDef | FileMusicDef;
+
+export interface SynthMusicDef {
   bpm: number;
   stepsPerBeat?: number; // 음표 한 칸 = 1/stepsPerBeat 박, 기본 2
   loop?: boolean; // 기본 true
-  voices: { wave: SoundDef["wave"]; notes: string; volume?: number }[]; // notes: "C4 E4 G4 - _ ..." (- 쉼표, _ 앞 음 늘이기)
+  voices: { wave: SynthSoundDef["wave"]; notes: string; volume?: number }[]; // notes: "C4 E4 G4 - _ ..." (- 쉼표, _ 앞 음 늘이기)
+}
+
+/** 오디오 파일 곡 (audio/<file>.ogg·mp3·wav). 재생 위치는 시뮬레이션의 음악 시계(ctx.music)를 따라간다 */
+export interface FileMusicDef {
+  file: string;
+  bpm?: number; // 있으면 ctx.music.beat 를 센다 (리듬·박자 맞추기)
+  offset?: number; // 첫 박이 나오는 곡 위치 (초), 기본 0
+  loop?: boolean; // 기본 true
+  loopStart?: number; // 반복 구간 시작 (초), 기본 0 (전주를 한 번만 틀 때)
+  loopEnd?: number; // 반복 구간 끝 (초), 기본 곡 끝
+  volume?: number; // 0..1, 기본 1
 }
 
 /** image 면 그 파일, bot·seed·seconds 중 하나라도 쓰면 bot 이 seed 로 seconds 초 플레이한 화면을 캡처 (기본: idle 이 아닌 마지막 봇, 시드 1, 3초) */
@@ -331,9 +369,15 @@ export interface GameDef {
   camera?: { follow: string; lookahead?: number; zoom?: string; orbit?: OrbitDef };
   /** 3D 그림을 비추는 빛과 안개 (camera.orbit 이 있는 씬). 없으면 기본 빛 */
   light?: LightDef;
+  /** 3D 지형 (높이맵, camera.orbit 씬) */
+  terrain?: TerrainDef;
   sprites?: Record<string, SpriteDef>;
   /** 가져온 PNG (생성물: `npm run assemble` 이 `images/<이름>.png` 에서 채운다. game.json 에 직접 쓰지 않는다) */
   images?: Record<string, ImageDef>;
+  /** 가져온 오디오 파일 (생성물: `npm run assemble` 이 `audio/<이름>.ogg·mp3·wav` 에서 채운다. game.json 에 직접 쓰지 않는다) */
+  audio?: Record<string, AudioFileDef>;
+  /** 가져온 3D 모델 (생성물: `npm run assemble` 이 `models/<이름>.glb` 에서 채운다. game.json 에 직접 쓰지 않는다) */
+  models?: Record<string, ModelDef>;
   tilemap?: TilemapDef;
   sounds?: Record<string, SoundDef>;
   /** 이벤트 타입 → 사운드 이름. 브라우저에서만 재생 (시뮬레이션에 영향 없음) */
@@ -349,10 +393,15 @@ export interface GameDef {
   locale?: LocaleDef;
   /** 대사: 이름 → 줄 목록. 빌트인 시스템 dialogue 가 대화창 엔티티에 한 줄씩 보여 준다 */
   dialogues?: Record<string, { lines: DialogueLine[] }>;
-  /** 브라우저 localStorage 에 저장할 vars (최고 점수 등). 다음 판 시작 시 이 값으로 시작 */
-  save?: { vars: string[] };
+  /** 저장. vars: 판이 바뀌어도 남는 변수들 (최고 점수·설정, 다음 판이 이 값으로 시작하고 진행을 불러와도 지금 값이 남는다).
+   *  slots: 진행 저장 슬롯 수 (ctx.save·ctx.load 가 판 전체를 슬롯에 저장하고 불러온다). version: 옛 저장을 더는 이어 갈 수 없게 게임을 바꿨을 때 올리는 정수 (기본 1, 다른 버전의 저장은 빈 슬롯이 된다). 브라우저는 localStorage 에 둔다 */
+  save?: { vars: string[]; slots?: number; version?: number };
   /** 소리 크기(0~100, 효과음·음악 전체)를 담은 vars 이름. 게임 시스템이 그 변수를 바꾸면 바로 따라간다 (설정 화면, save.vars 에 넣으면 남는다). 브라우저 전용 */
   volume?: string;
+  /** 음악만의 소리 크기(0~100)를 담은 vars 이름 (volume 과 곱한다). 브라우저 전용 */
+  musicVolume?: string;
+  /** 효과음만의 소리 크기(0~100)를 담은 vars 이름 (volume 과 곱한다). 브라우저 전용 */
+  sfxVolume?: string;
   /** 키 설정 화면을 여는 이벤트 이름 (보통 설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다 (시뮬레이션은 멈춰 있고, 입력은 여전히 액션 이름) */
   keySettings?: string;
   /** 온라인 방 화면을 여는 이벤트 이름 (players.count 가 2 이상인 게임만). 브라우저가 두 기기를 직접 이어 같은 판을 돌린다 (기기마다 한 플레이어) */
@@ -361,6 +410,8 @@ export interface GameDef {
   touch?: TouchDef;
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */
   pointer?: boolean;
+  /** 엔티티를 그리는 순서: 늘 프리팹 z 순이고, 같은 z 안에서 "y" 면 발 자리(pos.y + h/2)가 위쪽인 것부터 (아래쪽이 앞을 가린다: 벨트스크롤·탑다운·아이소). 없으면 같은 z 안에서 번호(생성) 순 */
+  drawOrder?: "y";
   backdrop?: BackdropDef;
   /** 이벤트 타입 → 화면 흔들림 세기(px). 브라우저 전용 */
   shake?: Record<string, number>;
@@ -386,8 +437,26 @@ export interface LocaleDef {
   strings: Record<string, string[]>;
 }
 
-/** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 가져온 PNG 의 한 조각(image+frame), 뼈대(size+bones), 또는 3D 입체(solids) */
-export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef | RigSpriteDef | SolidSpriteDef;
+/** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 가져온 PNG 의 한 조각(image+frame), 뼈대(size+bones), 3D 입체(solids), 또는 3D 모델(model) */
+export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef | RigSpriteDef | SolidSpriteDef | ModelSpriteDef;
+
+/** 3D 모델 그림: 가져온 glTF `models/<model>.glb` (또는 .gltf). 원점은 엔티티의 발, 모델의 앞(+Z)이 엔진의 앞(+x)이 된다. camera.orbit 씬의 엔티티 sprite 로만 쓴다.
+ *  움직임은 animations 의 { model, clip } (모델 애니메이션) */
+export interface ModelSpriteDef {
+  model: string;
+  /** 모델 단위 1 이 월드 px 몇인가 (기본 1) */
+  scale?: number;
+}
+
+/** 가져온 3D 모델 (생성물: `npm run assemble` 이 `models/` 에서 채운다. game.json 에 직접 쓰지 않는다) */
+export interface ModelDef {
+  /** .glb 파일 (data URI) */
+  src: string;
+  /** 들어 있는 애니메이션 클립 이름 → 길이(초) */
+  clips: Record<string, number>;
+  /** 쉬는 자세의 크기 [x, y, z] (엔진 좌표, 모델 단위) */
+  size: number[];
+}
 
 /** 3D 그림: 도형(상자·공·원기둥·원뿔)을 쌓아 만든 입체. 좌표는 x 오른쪽·y 앞(2D 화면의 아래쪽)·z 위이고, 원점은 엔티티의 발(pos 의 바닥)이다. 앞은 +x (look.angle 0).
  *  camera.orbit 이 있는 씬에서 엔티티 sprite 로만 쓴다 */
@@ -410,6 +479,20 @@ export interface OrbitDef {
   pitch?: number | string; // 내려다보는 각도 (도, 0 = 수평, 90 = 바로 위에서, 기본 35)
   yaw?: number | string; // 카메라가 보는 방향 (도, look.angle 과 같은 각도: 0 = +x, -90 = 2D 화면처럼 위쪽(-y)을 본다, 기본 -90)
   fov?: number; // 세로 시야각 (도, 기본 40)
+}
+
+/** 3D 지형 (높이맵). 충돌(move3d·standOnTerrain)과 그림이 같은 면을 쓴다 */
+export interface TerrainDef {
+  /** 칸 한 변의 길이 (월드 px) */
+  cell: number;
+  /** 칸 모서리의 높이 (z). 줄은 y 순서, 줄 안은 x 순서. 가로·세로가 칸 수 + 1. null 이 낀 칸은 땅이 없다 (구멍·낭떠러지) */
+  heights: (number | null)[][];
+  /** 땅 색 */
+  color: string;
+  /** 높이에 따른 색 띠: 면의 평균 높이가 above 이상이면 그 색 (above 오름차순) */
+  bands?: { above: number; color: string }[];
+  /** 땅 가장자리(구멍·월드 끝)의 옆면: z = to 까지 color 로 내려 그린다 (떠 있는 섬) */
+  side?: { color: string; to: number };
 }
 
 /** 3D 빛: 한 방향에서 오는 빛 + 고르게 밝히는 빛, 멀수록 색에 묻히는 안개 */
@@ -436,6 +519,11 @@ export interface RigBone {
   z?: number; // 그리는 순서 (클수록 위, 같으면 bones 순서)
 }
 
+/** 가져온 오디오 파일 하나: src 는 data URI (게임은 HTML 파일 하나라 함께 싣는다) */
+export interface AudioFileDef {
+  src: string;
+}
+
 /** 가져온 PNG 하나: src 는 data URI (게임은 HTML 파일 하나라 함께 싣는다), 크기는 px */
 export interface ImageDef {
   src: string;
@@ -449,12 +537,16 @@ export interface ImageSpriteDef {
   frame: number[]; // [x, y, w, h] (game.gen.json 을 읽은 타입이 number[] 라 튜플로 좁히지 않는다. 검증기가 4개를 확인)
   /** true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·고해상도 일러스트). 없으면 픽셀을 선명하게 (도트) */
   smooth?: boolean;
+  /** 9분할 [왼, 위, 오른, 아래] px: 그 테두리는 그대로 두고 가운데만 늘린다. 이 그림을 쓴 엔티티는 collider 상자를 채운다 (패널·버튼). 엔티티 sprite 로만 쓰고 look.angle 로 돌리지 않는다 */
+  slice?: number[];
 }
 
 /** 픽셀아트를 문자열로 정의. 각 문자는 palette 의 색, "." 은 투명. AI가 텍스트로 직접 그릴 수 있다 */
 export interface PixelSpriteDef {
   pixels: string[];
   palette: Record<string, string>;
+  /** 9분할 [왼, 위, 오른, 아래] px (ImageSpriteDef.slice 와 같다) */
+  slice?: number[];
 }
 
 /** 벡터 그림: size 상자(px) 좌표의 선·원·채운 다각형. 그릴 크기로 늘어나고(선 굵기도 함께) 어떤 배율에서도 매끈하다 (네온·와이어프레임·플랫·종이 공예) */
@@ -494,20 +586,48 @@ export interface TileDef {
   platform?: boolean;
   hazard?: boolean; // 닿은 엔티티는 touchHazard 시스템이 이벤트로 알린다
   color?: string;
-  sprite?: string;
+  sprite?: string; // 그림 또는 애니메이션 이름 (애니메이션 타일: 그 씬의 시계로 돈다)
+  /** 이웃 칸 모양에 따라 그림을 고른다 (모서리·윗면 등). 맞는 규칙이 없으면 sprite */
+  autotile?: AutotileDef;
   prefab?: string; // 스폰 마커: 시작 시 이 칸 중앙에 프리팹 스폰, 타일 자체는 빈 칸
   tags?: string[]; // 게임 규칙이 tileAt 으로 읽는 표시 (예: "water", "goal"). 엔진은 쓰지 않는다
 }
 
-/** rows 의 각 문자가 legend 의 타일. " " 과 "." 은 빈 칸 */
+/** 오토타일: rules 를 위에서부터 보고 처음 맞는 규칙의 그림을 쓴다.
+ *  if 는 이웃 4칸(위·오른쪽·아래·왼쪽) 또는 8칸(위부터 시계 방향: 위·오른위·오른쪽·오른아래·아래·왼아래·왼쪽·왼위)의 모양:
+ *  "1" 같은 무리, "0" 다른 칸, "*" 상관없음. 같은 무리 = 같은 문자이거나 join 에 든 문자, 맵 밖은 같은 무리로 본다 */
+export interface AutotileDef {
+  join?: string;
+  rules: { if: string; sprite: string }[];
+}
+
+/** 그리기 전용 타일 층: 본 층(rows)과 같은 legend·tileSize 를 쓰고 충돌·마커는 없다 (autotile 은 이 층의 칸만 이웃으로 본다).
+ *  z 가 0 보다 작으면 본 층 뒤, 0 이상이면 본 층 위에서 프리팹 z 가 그 이하인 엔티티를 덮는다 (전경). parallax: 0 고정 ~ 1 월드와 같이 (기본 1) */
+export interface TileLayerDef {
+  rows: string[];
+  z: number;
+  parallax?: number;
+}
+
+/** rows 의 각 문자가 legend 의 타일. " " 과 "." 은 빈 칸. rows 가 본 층(충돌·마커, 늘 모든 엔티티 아래), layers 는 그리기 전용 층 */
 export interface TilemapDef {
   tileSize: number;
   legend: Record<string, TileDef>;
   rows: string[];
+  layers?: TileLayerDef[];
+}
+
+/** 효과음: 신스(wave) 또는 오디오 파일(file) */
+export type SoundDef = SynthSoundDef | FileSoundDef;
+
+/** 오디오 파일 효과음 (audio/<file>.ogg·mp3·wav) */
+export interface FileSoundDef {
+  file: string;
+  volume?: number; // 0..1, 기본 1
 }
 
 /** 간단한 신스 효과음 */
-export interface SoundDef {
+export interface SynthSoundDef {
   wave: "sine" | "square" | "triangle" | "sawtooth";
   freq: number;
   freqEnd?: number;
@@ -536,7 +656,9 @@ export type PlayerInput = Pick<Ctx, "input" | "pressed" | "released" | "pointer"
 export interface Ctx {
   def: GameDef;
   /** 이번 판의 전역 데이터 (State 의 tick·scene·sceneTick·vars·status·events 등, 순수 데이터라 스냅샷·리플레이·해시 그대로). ecs 저장소와 멈춘 씬(below)은 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만 */
-  game: Omit<State, "ecs" | "below">;
+  game: Omit<State, "ecs" | "below" | "music">;
+  /** 음악 시계 (지금 곡이 없으면 undefined). 박자에 맞춰 쏘기·리듬 판정은 이것으로 */
+  music?: MusicClock;
   input: ReadonlySet<string>; // 이번 틱에 눌려 있는 액션 이름 (누르고 있으면 매 틱). input·pressed·released 는 누구든 누른 것 (플레이어가 여럿이면 모두 합친 것: 메뉴·일시정지), 한 플레이어의 것은 player(n)
   pressed: ReadonlySet<string>; // 이번 틱에 새로 눌린 액션 (지난 틱엔 안 눌림). 누르고 있어도 한 번 (한 칸 이동·메뉴 선택)
   released: ReadonlySet<string>; // 이번 틱에 뗀 액션 (지난 틱엔 눌림)
@@ -577,6 +699,11 @@ export interface Ctx {
   push(scene: string): void;
   /** 이번 틱이 끝나면 지금 씬(과 그 엔티티)을 버리고 바로 아래 씬을 멈춘 자리에서 이어 간다. 아래에 씬이 없으면 오류 */
   pop(): void;
+  /** 진행 저장: 이번 틱이 끝난 판 전체(엔티티·깔린 씬·vars)를 슬롯(1 ~ save.slots)에 저장한다 (씬 전환도 끝난 뒤의 상태라, 일시정지 화면에서 pop 과 함께 부르면 게임 화면으로 돌아온 판이 저장된다). "save" 이벤트(a=슬롯)가 난다 */
+  save(slot: number): void;
+  /** 이번 틱이 끝나면 슬롯에 저장된 판으로 바꿔 거기서 이어 간다 (save.vars 변수와 슬롯 요약은 지금 값 그대로). 빈 슬롯(ctx.game.saves[slot - 1] 이 null)이면 오류.
+   *  "load" 이벤트(a=슬롯)가 나고, 불러온 판의 첫 틱에는 "loaded" 이벤트(a=슬롯)가 있어 그 판의 시스템이 ctx.events 로 읽는다 (알림 띄우기 등) */
+  load(slot: number): void;
 }
 
 /** 시스템 하나. params.ts 의 system() 으로 만든다 (파라미터 타입·검증·문서가 한 곳에서 나옴). */

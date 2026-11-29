@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "platformer",
   "title": "Arona Run",
-  "description": "슬라임을 밟고 코인을 모으며 세 월드를 달려 슬라임 왕을 쓰러뜨리는 플랫포머.",
+  "description": "슬라임을 밟고 코인을 모으며 세 월드를 달려 그림자 소녀를 쓰러뜨리는 플랫포머.",
   "tickRate": 60,
   "world": {"width":1920,"height":320,"background":"#a9e4ff"},
   "view": {"width":480,"height":320},
@@ -39,7 +39,7 @@
     "langs": ["ko","en"],
     "var": "lang",
     "strings": {
-      "tagline": ["슬라임을 밟고 달려 슬라임 왕을 쓰러뜨려라!","Stomp the slimes, run, and take down King Slime!"],
+      "tagline": ["슬라임을 밟고 달려 그림자 소녀를 쓰러뜨려라!","Stomp the slimes, run, and take down the Shadow Girl!"],
       "paused": ["일시정지","PAUSED"],
       "resume": ["계속","Resume"],
       "quit": ["타이틀로","Title"],
@@ -55,7 +55,7 @@
       "world2": ["고원","Highland"],
       "world3": ["사막","Desert"],
       "retry": ["다시 도전","Retry"],
-      "kingName": ["슬라임 왕","King Slime"],
+      "kingName": ["그림자 소녀","Shadow Girl"],
       "allClear": ["모든 스테이지 클리어!","All stages cleared!"]
     }
   },
@@ -143,6 +143,7 @@
     }
   },
   "animations": {
+    "tuft_sway": {"frames":["tuft_a","tuft_b"],"frameMs":500},
     "slime_walk": {"frames":["slime1","slime2"],"frameMs":250},
     "spiker_walk": {
       "rig": "spiker",
@@ -249,8 +250,22 @@
   "tilemap": {
     "tileSize": 32,
     "legend": {
-      "#": {"solid":true,"sprite":"grass"},
-      "%": {"solid":true,"sprite":"dirt"},
+      "#": {
+        "solid": true,
+        "sprite": "dirt",
+        "autotile": {
+          "join": "/\\",
+          "rules": [
+            {"if":"00*0","sprite":"grass_lr"},
+            {"if":"0**0","sprite":"grass_l"},
+            {"if":"00**","sprite":"grass_r"},
+            {"if":"0***","sprite":"grass"},
+            {"if":"*0*0","sprite":"dirt_lr"},
+            {"if":"***0","sprite":"dirt_l"},
+            {"if":"*0**","sprite":"dirt_r"}
+          ]
+        }
+      },
       "=": {"solid":true,"sprite":"brick"},
       "^": {"hazard":true,"sprite":"spike"},
       "P": {"prefab":"player"},
@@ -261,7 +276,10 @@
       "C": {"prefab":"checkpoint"},
       "/": {"slope":"up","sprite":"grass_up"},
       "\\": {"slope":"down","sprite":"grass_down"},
-      "L": {"prefab":"lift"}
+      "L": {"prefab":"lift"},
+      "b": {"sprite":"bush"},
+      "f": {"sprite":"flower"},
+      "t": {"sprite":"tuft_sway"}
     },
     "rows": [
       "                                                            ",
@@ -271,9 +289,41 @@
       "             ooo    o o o o              o o o             =",
       "            ===== L              o      =======       o o  =",
       "     oooo                        #                         =",
-      " P  /####\\     e           ^^  C %  o o              e  s F=",
-      "####################  ###########%##############   #########",
-      "%%%%%%%%%%%%%%%%%%%%  %%%%%%%%%%%%%%%%%%%%%%%%%%   %%%%%%%%%"
+      " P  /####\\     e           ^^  C #  o o              e  s F=",
+      "####################  ##########################   #########",
+      "####################  ##########################   #########"
+    ],
+    "layers": [
+      {
+        "rows": [
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "  f                     f         bf          fb         f  ",
+          "                                                            ",
+          "                                                            "
+        ],
+        "z": -1
+      },
+      {
+        "rows": [
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "             t        t                 t                   ",
+          "                                                            ",
+          "                                                            "
+        ],
+        "z": 1
+      }
     ]
   },
   "sounds": {

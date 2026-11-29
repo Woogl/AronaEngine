@@ -1,13 +1,14 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그린다 (3D 는 mesh 명령).
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
 import { orbitView, projectPoint, viewSize, type View3d } from "./camera.ts";
+import { is3d } from "./solid.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
 import { renderText, shownVar } from "./locale.ts";
 import { pictureCmds, spriteSize, type Look } from "./picture.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { rigCmds, rigPose, type Pose } from "./rig.ts";
 import { sceneDef } from "./world.ts";
-import type { FrameAnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, Vec } from "./types.ts";
+import type { FrameAnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, ModelSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, TerrainDef, TilemapDef, Vec } from "./types.ts";
 
 /** 섞는 방식 이름들 (Blend, 검증기·렌더러가 쓴다) */
 export const BLEND_MODES: readonly Blend[] = ["normal", "add", "multiply", "screen"];
@@ -19,12 +20,13 @@ export type DrawCmd =
   | { k: "line"; x: number; y: number; x2: number; y2: number; width: number; color: string; alpha?: number; blend?: Blend }
   /** 채운 삼각형 (다각형 조각). color2 가 있으면 꼭짓점마다 color→color2 사이 t(0..1) 의 색. edges: 다각형의 바깥 변인 변 (비트 1 = 첫→둘째, 2 = 둘째→셋째, 4 = 셋째→첫), 바깥 변만 가장자리를 부드럽게 (안쪽 변은 이웃 조각과 틈·겹침 없이) */
   | { k: "tri"; x: number; y: number; x2: number; y2: number; x3: number; y3: number; color: string; color2?: string; t?: [number, number, number]; edges: number; alpha?: number; blend?: Blend }
-  | { k: "sprite"; sprite: PixelSpriteDef | ImageSpriteDef; x: number; y: number; w: number; h: number; flip?: boolean; alpha?: number; angle?: number; blend?: Blend }
+  /** part: 그림의 일부만 [x, y, w, h] (그림 안 px, 9분할 조각). 없으면 그림 전체 */
+  | { k: "sprite"; sprite: PixelSpriteDef | ImageSpriteDef; x: number; y: number; w: number; h: number; part?: number[]; flip?: boolean; alpha?: number; angle?: number; blend?: Blend }
   /** 후처리 파문 (그리지 않고 post 가 화면을 일그러뜨린다). r: 지금 반지름 px, strength: 세기 px */
   | { k: "ripple"; x: number; y: number; r: number; strength: number }
-  /** 3D 그림 하나: 입체(mesh)를 발 자리 (x, y, z)(월드 좌표)에 angle 도(위에서 보아 시계 방향) 돌리고 scale 배로 놓아 view 의 눈으로 본다. color 는 곱하는 색 (#fff = 그대로).
-   *  입체끼리는 깊이로 가리고, 2D 명령과는 적힌 순서대로 겹친다 (앞에 적힌 2D 명령 위, 뒤에 적힌 2D 명령 아래) */
-  | { k: "mesh"; mesh: SolidSpriteDef; view: View3d; x: number; y: number; z: number; angle: number; scale: number; color: string; alpha?: number }
+  /** 3D 그림 하나: 입체나 지형(mesh)을 발 자리 (x, y, z)(월드 좌표)에 angle 도(위에서 보아 시계 방향) 돌리고 scale 배로 놓아 view 의 눈으로 본다. color 는 곱하는 색 (#fff = 그대로).
+   *  pose 는 모델의 자세 (클립과 시간). 입체끼리는 깊이로 가리고, 2D 명령과는 적힌 순서대로 겹친다 (앞에 적힌 2D 명령 위, 뒤에 적힌 2D 명령 아래) */
+  | { k: "mesh"; mesh: SolidSpriteDef | TerrainDef | ModelSpriteDef; view: View3d; x: number; y: number; z: number; angle: number; scale: number; color: string; alpha?: number; pose?: ModelPose }
   | { k: "vgradient"; x: number; y: number; w: number; h: number; colors: string[] }
   | { k: "text"; text: string; x: number; y: number; size: number; color: string; align: "left" | "center"; shadow: boolean; alpha?: number };
 
@@ -41,6 +43,7 @@ export function currentSprite(def: GameDef, sprite: string | null, animStart: nu
   const an = def.animations?.[sprite];
   if (!an) return def.sprites?.[sprite];
   if ("rig" in an) return def.sprites?.[an.rig]; // 뼈대 애니메이션: 그림은 뼈대, 자세는 currentPose
+  if ("clip" in an) return def.sprites?.[an.model]; // 모델 애니메이션: 그림은 모델, 자세는 currentClip
   return def.sprites?.[an.frames[animFrame(an, ((tick - (animStart ?? 0)) * 1000) / def.tickRate)]];
 }
 
@@ -48,6 +51,19 @@ export function currentSprite(def: GameDef, sprite: string | null, animStart: nu
 export function currentPose(def: GameDef, sprite: string | null, animStart: number | null, tick: number): Pose | undefined {
   const an = sprite ? def.animations?.[sprite] : undefined;
   return an && "rig" in an ? rigPose(an, (tick - (animStart ?? 0)) / def.tickRate) : undefined;
+}
+
+/** 모델의 자세: 클립 이름과 그 안의 시간(초). 렌더러가 이 시간의 뼈·모프 자세를 계산한다 */
+export interface ModelPose {
+  clip: string;
+  seconds: number;
+  loop: boolean;
+}
+
+/** sprite 가 모델 애니메이션이면 지금 틀 클립과 시간 (아니면 undefined: 모델은 쉬는 자세) */
+export function currentClip(def: GameDef, sprite: string | null, animStart: number | null, tick: number): ModelPose | undefined {
+  const an = sprite ? def.animations?.[sprite] : undefined;
+  return an && "clip" in an ? { clip: an.clip, seconds: ((tick - (animStart ?? 0)) / def.tickRate) * (an.speed ?? 1), loop: an.loop !== false } : undefined;
 }
 
 /** 애니메이션을 시작한 지 ms 가 지났을 때의 프레임 번호. loop 가 false 면 마지막 프레임에서 멈춘다 */
@@ -164,25 +180,18 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     if (own.backdrop) backdrop(out, def, own.backdrop, { x: cx + (width / zoom - width) / 2, y: cy + (height / zoom - height) / 2 }, zoom, s.tick / def.tickRate, width, height);
     else if (i === 0) out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: def.world.background });
 
-    // 월드 층: 화면 좌표로 바로 넣는다 (명령을 다시 복사하지 않는다)
-    const tm = own.tilemap;
+    // 월드 층: 화면 좌표로 바로 넣는다 (명령을 다시 복사하지 않는다). 타일 층은 z<0 층 → 본 층 → (엔티티와 z 로 섞이는) z≥0 층
+    const tm = own.tilemap, fronts: Front[] = [];
     if (tm && !view) {
-      const ts = tm.tileSize;
-      const x0 = Math.floor(cx / ts), x1 = Math.ceil((cx + width / zoom) / ts);
-      const y0 = Math.floor(cy / ts), y1 = Math.ceil((cy + height / zoom) / ts);
-      for (let ty = y0; ty < y1; ty++)
-        for (let tx = x0; tx < x1; tx++) {
-          const tile = tm.legend[tm.rows[ty]?.[tx] ?? " "];
-          if (!tile) continue; // 프리팹 마커 칸도 sprite·color 가 있으면 바닥으로 그린다
-          const sp = tile.sprite && def.sprites?.[tile.sprite];
-          // 칸의 두 끝을 따로 반올림한다: 배율이 정수가 아니어도 이웃 칸과 틈·겹침이 없다
-          const x = Math.round((tx * ts - cx) * zoom), y = Math.round((ty * ts - cy) * zoom);
-          const w = Math.round(((tx + 1) * ts - cx) * zoom) - x, h = Math.round(((ty + 1) * ts - cy) * zoom) - y;
-          if (sp) pictureCmds(out, sp, x, y, w, h);
-          else if (tile.color) out.push({ k: "rect", x, y, w, h, color: tile.color });
-        }
+      const layers = (tm.layers ?? []).map((t, n) => ({ t, n })).sort((a, b) => a.t.z - b.t.z || a.n - b.n);
+      const drawLayer = (rows: string[], parallax: number) => tileCmds(out, def, tm, rows, cx, cy, zoom, width, height, parallax, l.sceneTick);
+      for (const { t } of layers) if (t.z < 0) drawLayer(t.rows, t.parallax ?? 1);
+      drawLayer(tm.rows, 1);
+      for (const { t } of layers) if (t.z >= 0) fronts.push({ z: t.z, draw: () => drawLayer(t.rows, t.parallax ?? 1) });
     }
-    entityCmds(out, def, l.ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view);
+    // 3D 지형: 월드 원점에 놓인 mesh 하나 (입체들과 깊이로 가린다)
+    if (view && own.terrain) out.push({ k: "mesh", mesh: own.terrain, view, x: 0, y: 0, z: 0, angle: 0, scale: 1, color: "#fff" });
+    entityCmds(out, def, l.ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view, fronts);
     // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다
     if (top)
       for (const c of opts.world ?? []) {
@@ -205,27 +214,87 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
   return { width, height, cmds: out };
 }
 
-/** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick */
-function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined) {
+/** 오토타일 이웃: 위부터 시계 방향 8칸 (4칸 패턴은 짝수 번째만 본다) */
+const AROUND = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] as const;
+
+/** 층 rows 의 칸 (tx, ty) 에 그릴 그림 이름 (그림이나 애니메이션). autotile 이면 이웃 모양으로 고른 규칙의 그림, 맞는 규칙이 없거나 아니면 sprite */
+export function tileSprite(tm: TilemapDef, rows: string[], tx: number, ty: number): string | undefined {
+  const ch = rows[ty]?.[tx] ?? " ";
+  const t = tm.legend[ch];
+  if (!t?.autotile) return t?.sprite;
+  const join = t.autotile.join ?? "";
+  // 같은 무리인 이웃: 비트 i = AROUND[i] (맵 밖은 같은 무리: 맵 끝의 땅이 모서리로 그려지지 않게)
+  let bits = 0;
+  AROUND.forEach(([dx, dy], i) => {
+    const row = rows[ty + dy], x = tx + dx;
+    const c = row === undefined || x < 0 || x >= row.length ? ch : row[x];
+    if (c === ch || (c !== " " && c !== "." && join.includes(c))) bits |= 1 << i;
+  });
+  for (const r of t.autotile.rules) {
+    const step = r.if.length === 4 ? 2 : 1;
+    let ok = true;
+    for (let i = 0; i < r.if.length && ok; i++) {
+      const want = r.if[i];
+      if (want !== "*") ok = ((bits >> (i * step)) & 1) === (want === "1" ? 1 : 0);
+    }
+    if (ok) return r.sprite;
+  }
+  return t.sprite;
+}
+
+/** 엔티티와 z 로 섞어 그리는 앞 타일 층 (z 순): z 가 그 이하인 엔티티 위에 그린다 */
+interface Front {
+  z: number;
+  draw: () => void;
+}
+
+/** 타일 층 하나를 보이는 칸만 그린다. parallax: 카메라를 그 배만큼만 따라간다 (1 = 월드와 같이). backdrop 층과 같은 기준: 배율 1 이었다면의 카메라 좌상단 × parallax,
+ *  줌은 화면 가운데를 기준으로 1 + (zoom − 1) × parallax 배 (먼 층일수록 덜 커진다). tick: 애니메이션 타일 프레임을 고르는 그 씬의 시계 */
+function tileCmds(out: DrawCmd[], def: GameDef, tm: TilemapDef, rows: string[], cx: number, cy: number, viewZoom: number, width: number, height: number, parallax: number, tick: number) {
+  const ts = tm.tileSize, zoom = parallax === 1 ? viewZoom : Math.max(0.1, 1 + (viewZoom - 1) * parallax);
+  // 화면 x = (월드 x − lx) × zoom
+  let lx = (cx + width / viewZoom / 2 - width / 2) * parallax + width / 2 - width / zoom / 2;
+  let ly = (cy + height / viewZoom / 2 - height / 2) * parallax + height / 2 - height / zoom / 2;
+  if (zoom === 1) (lx = Math.round(lx)), (ly = Math.round(ly));
+  const x0 = Math.floor(lx / ts), x1 = Math.ceil((lx + width / zoom) / ts);
+  const y0 = Math.floor(ly / ts), y1 = Math.ceil((ly + height / zoom) / ts);
+  for (let ty = y0; ty < y1; ty++)
+    for (let tx = x0; tx < x1; tx++) {
+      const tile = tm.legend[rows[ty]?.[tx] ?? " "];
+      if (!tile) continue; // 프리팹 마커 칸도 sprite·color 가 있으면 바닥으로 그린다
+      const name = tileSprite(tm, rows, tx, ty), sp = name ? currentSprite(def, name, 0, tick) : undefined;
+      // 칸의 두 끝을 따로 반올림한다: 배율이 정수가 아니어도 이웃 칸과 틈·겹침이 없다
+      const x = Math.round((tx * ts - lx) * zoom), y = Math.round((ty * ts - ly) * zoom);
+      const w = Math.round(((tx + 1) * ts - lx) * zoom) - x, h = Math.round(((ty + 1) * ts - ly) * zoom) - y;
+      if (sp) pictureCmds(out, sp, x, y, w, h);
+      else if (tile.color) out.push({ k: "rect", x, y, w, h, color: tile.color });
+    }
+}
+
+/** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 drawOrder "y" 일 때 발 자리 y 순, 그다음 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick.
+ *  fronts: 사이사이에 끼워 그릴 앞 타일 층 (z 순) */
+function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined, fronts: Front[]) {
   const look = new Map<string, { z: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
   const lookOf = (prefab: string) => {
     let v = look.get(prefab);
     if (!v) look.set(prefab, (v = { z: resolvePrefab(def, prefab)?.z ?? 0 }));
     return v;
   };
-  // 행마다 (테이블, 행, z, 번호)를 나란한 배열에 모으고 순서 색인만 정렬한다. 이미 순서대로면(테이블 하나·z 하나) 정렬하지 않는다
-  const tabs: Table[] = [], rows: number[] = [], zs: number[] = [], ids: number[] = [];
+  // 행마다 (테이블, 행, z, 깊이, 번호)를 나란한 배열에 모으고 순서 색인만 정렬한다. 이미 순서대로면(테이블 하나·z 하나) 정렬하지 않는다.
+  // 깊이: drawOrder "y" 면 발 자리(pos.y + h/2)의 화면 y (같은 z 안에서 아래쪽이 앞), 아니면 0
+  const byY = def.drawOrder === "y";
+  const tabs: Table[] = [], rows: number[] = [], zs: number[] = [], ds: number[] = [], ids: number[] = [];
   let sorted = true;
   for (const t of ecs.tables) {
-    const prefab = core(t).prefab;
+    const c = core(t);
     for (let r = 0; r < t.ids.length; r++) {
-      const z = lookOf(prefab[r]).z, id = t.ids[r], n = ids.length;
-      if (n && (zs[n - 1] > z || (zs[n - 1] === z && ids[n - 1] > id))) sorted = false;
-      tabs.push(t), rows.push(r), zs.push(z), ids.push(id);
+      const z = lookOf(c.prefab[r]).z, d = byY ? c.y[r] + c.h[r] / 2 : 0, id = t.ids[r], n = ids.length;
+      if (n && (zs[n - 1] > z || (zs[n - 1] === z && (ds[n - 1] > d || (ds[n - 1] === d && ids[n - 1] > id))))) sorted = false;
+      tabs.push(t), rows.push(r), zs.push(z), ds.push(d), ids.push(id);
     }
   }
   const order = ids.map((_, i) => i);
-  if (!sorted) order.sort((a, b) => zs[a] - zs[b] || ids[a] - ids[b]);
+  if (!sorted) order.sort((a, b) => zs[a] - zs[b] || ds[a] - ds[b] || ids[a] - ids[b]);
   const blinkOff = Math.floor(tick / 4) % 2 === 0; // blink 깜빡임 (보이기만, 피격 무적은 hurt 모듈)
   const ui = new Map<Table, boolean>(); // 테이블 → button·label 이 있는가 (엔티티마다 다시 찾지 않게)
   const hasUi = (t: Table) => {
@@ -235,7 +304,9 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
   };
   // 3D 씬: 입체를 먼저 모두 내고(서로는 깊이로 가린다) 그 위에 화면 층(그림 없는 엔티티·UI)을 순서대로 그린다
   const flat: DrawCmd[] = view ? [] : out;
+  let f = 0;
   for (const i of order) {
+    while (f < fronts.length && fronts[f].z < zs[i]) fronts[f++].draw();
     const t = tabs[i], r = rows[i], c = core(t);
     if (blinkOff && (numCol(t, "blink.ticks")?.[r] ?? 0) > 0) continue;
     // look: 그리는 모습 (돌리기·배율·투명도). 중심은 그림 상자의 가운데 (그림이 없으면 pos, drawBody 가 정한다)
@@ -244,21 +315,26 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     const b = fieldCol(t, "look.blend")?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
     const look: Look = { alpha, blend, angle: numCol(t, "look.angle")?.[r] ?? 0, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom };
     const sp = currentSprite(def, c.sprite[r], c.animStart[r], tick);
-    if (sp && "solids" in sp) {
+    if (is3d(sp)) {
       // 3D 그림: 발 자리에 놓는다. 3D 씬이 아니면 그리지 않고 (처음 엔티티는 검증기가 막는다), 붙은 UI(label 등)도 그리지 않는다
-      if (view) out.push({ k: "mesh", mesh: sp, view, x: c.x[r], y: c.y[r], z: numCol(t, "height.z")?.[r] ?? 0, angle: look.angle, scale, color: c.color[r], ...(alpha !== 1 ? { alpha } : {}) });
+      const pose = view && "model" in sp ? currentClip(def, c.sprite[r], c.animStart[r], tick) : undefined;
+      if (view) out.push({ k: "mesh", mesh: sp, view, x: c.x[r], y: c.y[r], z: numCol(t, "height.z")?.[r] ?? 0, angle: look.angle, scale, color: c.color[r], ...(alpha !== 1 ? { alpha } : {}), ...(pose ? { pose } : {}) });
       continue;
     }
     if (drawBody(flat, def, sp, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(flat, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
   }
+  while (f < fronts.length) fronts[f++].draw();
   if (flat !== out) for (const c of flat) out.push(c);
 }
 
 /** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 그림 상자의 가운데(그림이 없으면 pos)를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */
 function drawBody(out: DrawCmd[], def: GameDef, sp: SpriteDef | undefined, c: ReturnType<typeof core>, r: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number, scale: number, look: Look): boolean {
-  const plain = look.alpha === 1 && look.angle === 0 && !look.blend;
   if (sp) {
-    const { x: wd, y: hd } = spriteSize(sp); // 그림은 원래 크기 (월드 px). collider 의 가로 가운데, 발(아래) 맞춤
+    // 그림은 원래 크기 (월드 px). collider 의 가로 가운데, 발(아래) 맞춤. 9분할(slice) 그림은 collider 상자를 채우고, 버튼 테두리·글자처럼 돌리지 않는다 (조각 사이가 벌어지지 않게)
+    const sliced = "slice" in sp && sp.slice !== undefined;
+    if (sliced && look.angle !== 0) look = { ...look, angle: 0 };
+    const plain = look.alpha === 1 && look.angle === 0 && !look.blend;
+    const { x: wd, y: hd } = sliced ? { x: c.w[r], y: c.h[r] } : spriteSize(sp);
     const dw = wd * zoom * scale, dh = hd * zoom * scale;
     const mid = c.y[r] + c.h[r] / 2 - hd / 2; // 그림 상자 가운데의 월드 y: 키워도 돌려도 이 점은 그대로
     const x = (c.x[r] - (wd / 2) * scale - cx) * zoom, y = Math.round((scale === 1 ? c.y[r] + c.h[r] / 2 - hd - cy : mid - (hd / 2) * scale - cy) * zoom);
@@ -269,7 +345,7 @@ function drawBody(out: DrawCmd[], def: GameDef, sp: SpriteDef | undefined, c: Re
     const flip = facing !== null ? facing < 0 : c.vx[r] < 0;
     const bx = flip ? Math.round(x + dw) - dw : Math.round(x);
     if ("bones" in sp) rigCmds(out, def.sprites ?? {}, sp, currentPose(def, c.sprite[r], c.animStart[r], tick), bx, y, dw, dh, flip, look);
-    else pictureCmds(out, sp, bx, y, dw, dh, flip, plain ? undefined : look);
+    else pictureCmds(out, sp, bx, y, dw, dh, flip, plain ? undefined : look, zoom * scale);
     return true;
   }
   const circle = c.shape[r] === "circle";

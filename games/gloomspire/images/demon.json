@@ -1,0 +1,232 @@
+{
+  "frames": [
+    {
+      "filename": "demon 0",
+      "frame": {"x":0,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 130
+    },
+    {
+      "filename": "demon 1",
+      "frame": {"x":220,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 130
+    },
+    {
+      "filename": "demon 2",
+      "frame": {"x":440,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 130
+    },
+    {
+      "filename": "demon 3",
+      "frame": {"x":660,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 130
+    },
+    {
+      "filename": "demon 4",
+      "frame": {"x":880,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 130
+    },
+    {
+      "filename": "demon 5",
+      "frame": {"x":1100,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 130
+    },
+    {
+      "filename": "demon 6",
+      "frame": {"x":1320,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 7",
+      "frame": {"x":1540,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 8",
+      "frame": {"x":1760,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 9",
+      "frame": {"x":1980,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 10",
+      "frame": {"x":2200,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 11",
+      "frame": {"x":2420,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 12",
+      "frame": {"x":2640,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 13",
+      "frame": {"x":2860,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 14",
+      "frame": {"x":3080,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 15",
+      "frame": {"x":3300,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 16",
+      "frame": {"x":3520,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 17",
+      "frame": {"x":3740,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 18",
+      "frame": {"x":3960,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 19",
+      "frame": {"x":4180,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 20",
+      "frame": {"x":4400,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 21",
+      "frame": {"x":4620,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 22",
+      "frame": {"x":4840,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    },
+    {
+      "filename": "demon 23",
+      "frame": {"x":5060,"y":0,"w":220,"h":160},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":220,"h":160},
+      "sourceSize": {"w":220,"h":160},
+      "duration": 70
+    }
+  ],
+  "meta": {
+    "app": "https://www.aseprite.org/",
+    "version": "1.3",
+    "image": "demon.png",
+    "format": "RGBA8888",
+    "size": {"w":5280,"h":160},
+    "scale": "1",
+    "frameTags": [
+      {"name":"idle","from":0,"to":5,"direction":"forward"},
+      {"name":"attack","from":6,"to":23,"direction":"forward","repeat":"1"}
+    ]
+  }
+}

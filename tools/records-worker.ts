@@ -1,8 +1,13 @@
 // 사람 플레이 기록 수집 서버 (Cloudflare Workers 무료 플랜 + D1). 게임 페이지(engine/browser/records.ts)가 동의한 사람의 판을 POST 로 보내면 저장하고,
 // 읽기 토큰을 가진 `npm run records:get` 에 GET 으로 내준다. 입력 리플레이만 받는다: IP·쿠키·헤더 등 보낸 사람에 대한 것은 읽지도 저장하지도 않는다.
-// 배포: docs/rules/merge.md "배포". 설정은 tools/records-worker.toml, 표는 tools/records-worker.sql.
+// 설정은 tools/records-worker.toml, 표는 tools/records-worker.sql. 배포 (사람의 Cloudflare 토큰 CLOUDFLARE_API_TOKEN 필요, 수집을 켜는 법은 docs/rules/merge.md "배포"):
+//   npx wrangler d1 create arona-records   (나온 id 를 tools/records-worker.toml 에)
+//   npx wrangler d1 execute arona-records --remote --config tools/records-worker.toml --file tools/records-worker.sql
+//   npx wrangler deploy --config tools/records-worker.toml
+//   npx wrangler secret put READ_TOKEN --config tools/records-worker.toml
 import { MAX_RECORD_CHARS } from "../engine/browser/records.ts";
 import { asPlayLog, type PlayRound } from "../engine/sim/playlog.ts";
+import { MAX_SAVE_SLOTS } from "../engine/sim/save.ts";
 
 /** D1 에서 쓰는 부분만 적은 타입 (Cloudflare 타입 패키지를 들이지 않는다) */
 export interface RecordsDb {
@@ -41,9 +46,10 @@ export function acceptRecord(text: string): { id: string; game: string; round: P
   const r = asPlayLog({ game, rounds: [round] })?.rounds[0];
   if (!r || r.start || !BUILD.test(r.build) || !Number.isInteger(r.seed) || r.hash.length > 64) return undefined;
   if (r.runs.reduce((ticks, run) => ticks + run[0], 0) > MAX_RECORD_TICKS) return undefined;
-  const saved: unknown = r.saved;
-  if (saved !== undefined && (typeof saved !== "object" || saved === null || Array.isArray(saved) || !Object.values(saved).every(isPlain))) return undefined;
-  return { id, game, round: { build: r.build, seed: r.seed, ...(r.saved ? { saved: r.saved } : {}), runs: r.runs, hash: r.hash } };
+  const plainVars = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v) && Object.values(v).every(isPlain);
+  if (r.saved !== undefined && !plainVars(r.saved)) return undefined;
+  if (r.slots !== undefined && !(r.slots.length <= MAX_SAVE_SLOTS && r.slots.every((v) => v === null || plainVars(v)))) return undefined;
+  return { id, game, round: { build: r.build, seed: r.seed, ...(r.saved ? { saved: r.saved } : {}), ...(r.slots ? { slots: r.slots } : {}), runs: r.runs, hash: r.hash } };
 }
 
 /** 길이가 같을 때 걸리는 시간이 내용에 따라 달라지지 않는 비교 (읽기 토큰) */

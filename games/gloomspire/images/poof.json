@@ -1,0 +1,85 @@
+{
+  "frames": [
+    {
+      "filename": "poof 0",
+      "frame": {"x":0,"y":0,"w":50,"h":48},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":50,"h":48},
+      "sourceSize": {"w":50,"h":48},
+      "duration": 60
+    },
+    {
+      "filename": "poof 1",
+      "frame": {"x":50,"y":0,"w":50,"h":48},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":50,"h":48},
+      "sourceSize": {"w":50,"h":48},
+      "duration": 60
+    },
+    {
+      "filename": "poof 2",
+      "frame": {"x":100,"y":0,"w":50,"h":48},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":50,"h":48},
+      "sourceSize": {"w":50,"h":48},
+      "duration": 60
+    },
+    {
+      "filename": "poof 3",
+      "frame": {"x":150,"y":0,"w":50,"h":48},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":50,"h":48},
+      "sourceSize": {"w":50,"h":48},
+      "duration": 60
+    },
+    {
+      "filename": "poof 4",
+      "frame": {"x":200,"y":0,"w":50,"h":48},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":50,"h":48},
+      "sourceSize": {"w":50,"h":48},
+      "duration": 60
+    },
+    {
+      "filename": "poof 5",
+      "frame": {"x":250,"y":0,"w":50,"h":48},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":50,"h":48},
+      "sourceSize": {"w":50,"h":48},
+      "duration": 60
+    },
+    {
+      "filename": "poof 6",
+      "frame": {"x":300,"y":0,"w":50,"h":48},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":50,"h":48},
+      "sourceSize": {"w":50,"h":48},
+      "duration": 60
+    },
+    {
+      "filename": "poof 7",
+      "frame": {"x":350,"y":0,"w":50,"h":48},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":50,"h":48},
+      "sourceSize": {"w":50,"h":48},
+      "duration": 60
+    }
+  ],
+  "meta": {
+    "app": "https://www.aseprite.org/",
+    "version": "1.3",
+    "image": "poof.png",
+    "format": "RGBA8888",
+    "size": {"w":400,"h":48},
+    "scale": "1",
+    "frameTags": [{"name":"burst","from":0,"to":7,"direction":"forward","repeat":"1"}]
+  }
+}

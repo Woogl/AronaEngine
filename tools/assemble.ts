@@ -17,6 +17,9 @@ import { MIGRATIONS, migrateDef, SCHEMA_VERSION, type Migration } from "../engin
 import { formatJson } from "./format.ts";
 import { asepriteToParts } from "./aseprite.ts";
 import { tiledToTilemap } from "./tiled.ts";
+import { parseGlb } from "../engine/browser/gltf.ts";
+import { modelBounds } from "../engine/browser/gltf-pose.ts";
+import { gltfToGlb } from "./gltf-pack.ts";
 
 /** 파일 하나씩으로 나눌 수 있는 game.json 의 맵 항목 (폴더 이름 = 항목 이름) */
 export const PART_DIRS = ["components", "prefabs", "scenes", "sprites", "animations", "sounds", "music", "particles", "dialogues"] as const;
@@ -26,6 +29,14 @@ export const MAPS_DIR = "maps";
 /** 가져온 PNG 폴더: images/<이름>.png 를 sprites 의 { "image": "<이름>", "frame": [x,y,w,h] } 가 가리킨다. 조립이 data URI 와 크기를 정의의 images 에 넣는다.
  * 옆에 Aseprite 가 내보낸 <이름>.json 이 있으면 그 프레임·태그로 스프라이트·애니메이션을 만든다 (tools/aseprite.ts) */
 export const IMAGES_DIR = "images";
+/** 가져온 오디오 폴더: audio/<이름>.ogg·mp3·wav 를 sounds·music 의 { "file": "<이름>" } 이 가리킨다. 조립이 data URI 를 정의의 audio 에 넣는다 (단일 HTML 에 들어간다) */
+export const AUDIO_DIR = "audio";
+export const AUDIO_EXTS = [".ogg", ".mp3", ".wav"] as const;
+/** 가져온 3D 모델 폴더: models/<이름>.glb (또는 <이름>.gltf 와 그것이 가리키는 .bin·그림 파일) 를 sprites 의 { "model": "<이름>" } 이 가리킨다.
+ * 조립이 .glb 하나로 묶어 data URI·클립 길이·크기를 정의의 models 에 넣는다 (읽기는 engine/browser/gltf.ts) */
+export const MODELS_DIR = "models";
+/** models/ 에 둘 수 있는 파일 확장자 (.glb·.gltf 가 모델, 나머지는 .gltf 가 가리키는 파일) */
+export const MODEL_EXTS = [".glb", ".gltf", ".bin", ".png", ".jpg", ".jpeg"];
 /** 이름 상수 (생성물). 게임 코드가 문자열 대신 C.player·F.health.hp·V.lives·E.hit 로 써서 오타·이름 바꾸기를 타입 오류로 잡는다 */
 export const COMPONENTS_FILE = "components.gen.ts";
 /** 시스템 목록 (생성물): 빌트인 + game.json 이 use 로 켠 기능 모듈만 + 게임 전용 시스템(systems.ts 의 systems). index.ts·main.ts 가 이것을 쓴다 */
@@ -103,6 +114,8 @@ export function assembleGame(dir: string, migrations: Readonly<Record<number, Mi
   const def = migrated.def;
   resolveTiled(dir, def, errors);
   resolveImages(dir, def, errors);
+  resolveAudio(dir, def, errors);
+  resolveModels(dir, def, errors);
   def.prefabs ??= {};
   // 쓰는 시스템(모듈 포함)의 전용 컴포넌트를 넣는다 (예: jump 의 jumper)
   const sc = withSystemComponents(def as unknown as GameDef, allSystems);
@@ -142,6 +155,59 @@ function resolveTiled(dir: string, def: Record<string, unknown>, errors: string[
   }
   const maps = join(dir, MAPS_DIR);
   if (existsSync(maps)) for (const f of readdirSync(maps).sort()) if (!used.has(f)) errors.push(`${dir}/${MAPS_DIR}/${f}: 어느 tilemap 도 쓰지 않는 맵 (쓰지 않으면 지운다)`);
+}
+
+/** models/<이름>.glb·.gltf 를 정의의 models 에 넣는다 (.glb data URI + 클립 이름과 길이 + 쉬는 자세의 크기). 읽지 못하는 모델·쓰지 않는 모델은 오류 */
+function resolveModels(dir: string, def: Record<string, unknown>, errors: string[]) {
+  if (def.models !== undefined) errors.push(`${dir}/game.json: models 는 직접 쓰지 않는다 (${MODELS_DIR}/<이름>.glb 를 두면 조립이 채운다)`);
+  const models: Record<string, { src: string; clips: Record<string, number>; size: number[] }> = {};
+  const sub = join(dir, MODELS_DIR);
+  const sides = new Set<string>(), read = new Set<string>(); // .gltf 옆 파일(.bin·그림)과 그 가운데 .gltf 가 읽은 것
+  if (existsSync(sub))
+    for (const file of readdirSync(sub).sort()) {
+      const path = `${dir}/${MODELS_DIR}/${file}`;
+      const ext = MODEL_EXTS.find((e) => file.endsWith(e));
+      const name = ext ? file.slice(0, -ext.length) : file;
+      if (!ext || !PART_NAME.test(name) || !statSync(join(sub, file)).isFile()) {
+        errors.push(`${path}: ${MODELS_DIR}/ 에는 <이름>.glb, 또는 <이름>.gltf 와 그것이 가리키는 .bin·.png·.jpg 만 둔다 (이름은 소문자·숫자·_)`);
+        continue;
+      }
+      if (ext !== ".glb" && ext !== ".gltf") {
+        sides.add(file);
+        continue;
+      }
+      if (Object.hasOwn(models, name)) {
+        errors.push(`${path}: 같은 이름의 모델이 .glb 와 .gltf 둘 다 있다`);
+        continue;
+      }
+      try {
+        const bytes = ext === ".glb" ? new Uint8Array(readFileSync(join(sub, file))) : gltfToGlb(record(readJson(join(sub, file))), (uri) => {
+          if (uri.includes("/") || uri.includes("\\") || !existsSync(join(sub, uri))) throw new Error(`"${uri}" 가 ${MODELS_DIR}/ 에 없다 (.gltf 가 가리키는 파일은 같은 폴더에 둔다)`);
+          read.add(uri);
+          return new Uint8Array(readFileSync(join(sub, uri)));
+        });
+        const model = parseGlb(bytes);
+        const b = modelBounds(model);
+        models[name] = {
+          src: `data:model/gltf-binary;base64,${Buffer.from(bytes).toString("base64")}`,
+          clips: Object.fromEntries(Object.entries(model.clips).map(([k, c]) => [k, c.seconds])),
+          size: [b[3] - b[0], b[4] - b[1], b[5] - b[2]],
+        };
+      } catch (e) {
+        errors.push(`${path}: 모델을 읽지 못했다 (${(e as Error).message})`);
+        models[name] = { src: "", clips: {}, size: [0, 0, 0] }; // 아래에서 "없는 모델" 로 한 번 더 알리지 않게 자리만 둔다
+      }
+    }
+  for (const file of sides) if (!read.has(file)) errors.push(`${dir}/${MODELS_DIR}/${file}: 어느 .gltf 도 가리키지 않는 파일 (쓰지 않으면 지운다)`);
+  const used = new Set<string>();
+  for (const [name, raw] of Object.entries(record(def.sprites))) {
+    const sp = record(raw);
+    if (typeof sp.model !== "string") continue;
+    used.add(sp.model);
+    if (!Object.hasOwn(models, sp.model)) errors.push(`${dir}: sprites.${name}.model "${sp.model}": ${dir}/${MODELS_DIR}/${sp.model}.glb 가 없다`);
+  }
+  for (const name of Object.keys(models)) if (!used.has(name)) errors.push(`${dir}/${MODELS_DIR}/${name}: 어느 스프라이트도 쓰지 않는 모델 (쓰지 않으면 지운다)`);
+  if (Object.keys(models).length) def.models = models;
 }
 
 const PNG_SIGNATURE = "89504e470d0a1a0a";
@@ -212,6 +278,50 @@ function resolveImages(dir: string, def: Record<string, unknown>, errors: string
   }
   for (const name of Object.keys(images)) if (!used.has(name)) errors.push(`${dir}/${IMAGES_DIR}/${name}.png: 어느 스프라이트도 쓰지 않는 이미지 (쓰지 않으면 지운다)`);
   if (Object.keys(images).length) def.images = images;
+}
+
+const AUDIO_MIME = { ".ogg": "audio/ogg", ".mp3": "audio/mpeg", ".wav": "audio/wav" } as const;
+/** 파일 앞머리가 그 형식인가: Ogg 페이지, RIFF…WAVE, MP3 (ID3 태그 또는 프레임 동기 11비트) */
+const audioMagic = (ext: keyof typeof AUDIO_MIME, b: Buffer) =>
+  ext === ".ogg" ? b.subarray(0, 4).toString("latin1") === "OggS"
+  : ext === ".wav" ? b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WAVE"
+  : b.subarray(0, 3).toString("latin1") === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
+
+/** audio/<이름>.ogg·mp3·wav 를 정의의 audio 에 넣는다 (data URI). sounds·music 의 file 이 없는 파일을 가리키거나, 어디서도 쓰지 않는 파일이면 오류 */
+function resolveAudio(dir: string, def: Record<string, unknown>, errors: string[]) {
+  if (def.audio !== undefined) errors.push(`${dir}/game.json: audio 는 직접 쓰지 않는다 (${AUDIO_DIR}/<이름>.ogg·mp3·wav 를 두면 조립이 채운다)`);
+  const audio: Record<string, { src: string }> = {};
+  const sub = join(dir, AUDIO_DIR);
+  if (existsSync(sub))
+    for (const file of readdirSync(sub).sort()) {
+      const path = `${dir}/${AUDIO_DIR}/${file}`;
+      const ext = AUDIO_EXTS.find((e) => file.endsWith(e));
+      const name = ext ? file.slice(0, -ext.length) : file;
+      if (!ext || !PART_NAME.test(name) || !statSync(join(sub, file)).isFile()) {
+        errors.push(`${path}: ${AUDIO_DIR}/ 에는 <이름>.ogg·mp3·wav 만 둔다 (이름은 소문자·숫자·_)`);
+        continue;
+      }
+      if (Object.hasOwn(audio, name)) {
+        errors.push(`${path}: 같은 이름 "${name}" 의 오디오 파일이 둘 있다 (하나만 둔다)`);
+        continue;
+      }
+      const bytes = readFileSync(join(sub, file));
+      if (!audioMagic(ext, bytes)) {
+        errors.push(`${path}: ${ext.slice(1)} 파일이 아니다`);
+        continue;
+      }
+      audio[name] = { src: `data:${AUDIO_MIME[ext]};base64,${bytes.toString("base64")}` };
+    }
+  const used = new Set<string>();
+  for (const part of ["sounds", "music"] as const)
+    for (const [name, raw] of Object.entries(record(def[part]))) {
+      const file = record(raw).file;
+      if (typeof file !== "string") continue;
+      used.add(file);
+      if (!Object.hasOwn(audio, file)) errors.push(`${dir}: ${part}.${name}.file "${file}": ${dir}/${AUDIO_DIR}/${file}.ogg·mp3·wav 가 없다`);
+    }
+  for (const name of Object.keys(audio)) if (!used.has(name)) errors.push(`${dir}/${AUDIO_DIR}/${name}: 어느 sounds·music 도 쓰지 않는 오디오 파일 (쓰지 않으면 지운다)`);
+  if (Object.keys(audio).length) def.audio = audio;
 }
 
 export const gameDirs = (root = "games") =>

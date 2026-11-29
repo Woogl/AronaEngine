@@ -35,6 +35,20 @@ const light = {
   description: "3D 빛과 안개 (camera.orbit 씬)",
   [TOPIC]: "3d",
 };
+const terrain = {
+  ...obj(
+    {
+      cell: { ...num, description: "칸 한 변 px" },
+      heights: { ...arr(arr({ type: ["number", "null"] })), description: "칸 모서리의 높이 z (줄 = y, 칸 수 + 1). null 이 낀 칸은 땅 없음" },
+      color: str,
+      bands: { ...arr(obj({ above: num, color: str }, ["above", "color"])), description: "면의 평균 높이가 above 이상이면 그 색 (오름차순)" },
+      side: { ...obj({ color: str, to: num }, ["color", "to"]), description: "땅 가장자리 옆면을 z = to 까지 그린다" },
+    },
+    ["cell", "heights", "color"],
+  ),
+  description: "3D 지형 (높이맵, world 와 같은 크기)",
+  [TOPIC]: "3d",
+};
 const backdrop = obj({
   sky: { ...arr(str), description: "위→아래 그라데이션 색" },
   layers: arr(
@@ -50,11 +64,13 @@ const transition = {
   description: "씬이 바뀔 때의 화면 전환 (렌더 전용): 앞 절반은 지난 화면을 덮고 뒤 절반은 새 씬을 연다",
 };
 const initial = arr(obj({ prefab: str, pos: vec, vel: { ...vec, description: "프리팹 vel 을 덮어씀" }, facing: { enum: [-1, 1], description: "프리팹 facing 을 덮어씀" } }, ["prefab", "pos"]));
+const autotile = obj({ join: str, rules: arr(obj({ if: str, sprite: str }, ["if", "sprite"])) }, ["rules"]); // 뜻은 docs/rules/game-2d.md
 const tilemapRows = obj(
   {
     tileSize: num,
-    legend: map(obj({ solid: bool, slope: { enum: ["up", "down"], description: "45° 경사: up 은 오른쪽으로 갈수록 올라감, down 은 내려감" }, platform: { type: "boolean", description: "위에서만 밟히는 타일: 아래·옆에서는 통과, 위에서 내려오면 윗면에 착지 (moveAndCollide 의 platforms 발판과 같은 규칙)" }, hazard: bool, color: str, sprite: str, prefab: str, tags: { ...arr(str), description: "게임 규칙이 tileAt 으로 읽는 표시 (엔진은 안 씀)" } })),
+    legend: map(obj({ solid: bool, slope: { enum: ["up", "down"], description: "45° 경사: up 은 오른쪽으로 갈수록 올라감, down 은 내려감" }, platform: { type: "boolean", description: "위에서만 밟히는 타일: 아래·옆에서는 통과, 위에서 내려오면 윗면에 착지 (moveAndCollide 의 platforms 발판과 같은 규칙)" }, hazard: bool, color: str, sprite: str, autotile, prefab: str, tags: { ...arr(str), description: "게임 규칙이 tileAt 으로 읽는 표시 (엔진은 안 씀)" } })),
     rows: arr(str),
+    layers: arr(obj({ rows: arr(str), z: num, parallax: num }, ["rows", "z"])),
   },
   ["tileSize", "legend", "rows"],
 );
@@ -106,7 +122,7 @@ export const widgetsSchema = {
       {
         x: num,
         y: num,
-        panel: { ...obj({ w: num, h: num, color: str }, ["w", "h"]), description: "색 상자 (color 를 주면 ui.panel.color 대신)" },
+        panel: { ...obj({ w: num, h: num, color: str }, ["w", "h"]), description: "패널 (color 를 주면 그 색 상자)" },
         button: widgetButton,
         menu: { ...arr(widgetButton), description: "버튼 세로 목록: 첫 버튼이 (x, y) 이고 처음 포커스" },
         dialogue: { enum: [true], description: "대화창(ui_dialogue) + 말하는 이 이름표(ui_speaker)" },
@@ -128,8 +144,8 @@ export const touchSchema = {
 export const uiSchema = {
   ...obj({
     text: obj({ size: num, color: str }),
-    button: obj({ w: num, h: num, color: str, outline: { ...str, description: "포커스 테두리 색" }, gap: { ...num, description: "menu 에서 버튼 사이 간격" } }),
-    panel: obj({ color: str }),
+    button: obj({ w: num, h: num, color: str, sprite: { ...str, description: "바탕 그림 (slice 그림)" }, outline: { ...str, description: "포커스 테두리 색" }, gap: { ...num, description: "menu 에서 버튼 사이 간격" } }),
+    panel: obj({ color: str, sprite: str }),
     dialogue: obj({ w: num, h: num, tag: { ...str, description: "말하는 이 이름표 색" }, tagText: { ...str, description: "이름표 글자 색 (기본 text.color)" }, choiceW: { ...num, description: "선택지 버튼(ui_choice) 너비" } }),
   }),
   description: "UI 스타일: 키트 프리팹(ui_button·ui_panel·ui_dialogue·ui_speaker·ui_choice)과 widgets 의 크기·색. 안 적은 값은 엔진 기본값",
@@ -162,6 +178,7 @@ export function gameSchema(registry: SystemRegistry): S {
         view: obj({ width: num, height: num }, ["width", "height"]),
         camera,
         light,
+        terrain,
         actions: map(
           obj(
             {
@@ -192,6 +209,7 @@ export function gameSchema(registry: SystemRegistry): S {
               image: { ...str, description: "가져온 PNG: images/<이름>.png 의 이름" },
               frame: { ...arr(num), description: "PNG 에서 쓸 조각 [x,y,w,h] px (빼면 그림 전체)" },
               smooth: { ...bool, description: "PNG 조각만: true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·일러스트). 없으면 선명하게 (도트)" },
+              slice: { ...arr(num), description: "9분할 [왼, 위, 오른, 아래] px (PNG 조각·픽셀아트): 가운데만 늘려 collider 상자를 채운다" },
               pixels: { ...arr(str), description: "픽셀아트: 한 행씩, 문자 = palette 색, '.' 투명" },
               palette: map(str),
               bones: {
@@ -217,6 +235,8 @@ export function gameSchema(registry: SystemRegistry): S {
                 description: "3D 그림: 도형을 쌓은 입체 (x 오른쪽·y 앞·z 위, 원점 = 엔티티 발, 앞 = +x). camera.orbit 씬의 엔티티 sprite 로만 (docs/rules/game-3d.md)",
                 [TOPIC]: "3d",
               },
+              model: { ...str, description: "가져온 glTF 모델 (models/<이름>.glb)", [TOPIC]: "3d" },
+              scale: { ...num, description: "모델 단위 1 = 몇 px (기본 1)", [TOPIC]: "3d" },
               size: { ...vec, description: "벡터 그림 상자 크기 (shapes 좌표계)" },
               shapes: arr(
                 obj(
@@ -237,6 +257,7 @@ export function gameSchema(registry: SystemRegistry): S {
           description: "그림: 픽셀아트(pixels+palette), 벡터(size+shapes), PNG 조각(image+frame), 뼈대(size+bones), 또는 3D 입체(solids)",
         },
         images: { ...map(obj({ src: str, width: num, height: num }, ["src", "width", "height"])), description: "생성물: npm run assemble 이 images/<이름>.png 에서 채운다 (game.json 에 쓰지 않는다)" },
+        models: { ...map(obj({ src: str, clips: map(num), size: arr(num) }, ["src", "clips", "size"])), description: "생성물 (직접 쓰지 않는다)", [TOPIC]: "3d" },
         prefabs: map(
           obj({
             extends: { ...str, description: "이어받을 프리팹. 적은 값만 덮어쓰고 components 는 필드별로 합침" },
@@ -253,7 +274,13 @@ export function gameSchema(registry: SystemRegistry): S {
         ),
         initial,
         tilemap,
-        sounds: map(obj({ wave, freq: num, freqEnd: num, duration: num, volume: num }, ["wave", "freq", "duration"])),
+        audio: { ...map(obj({ src: str }, ["src"])), description: "생성물 (audio/ 폴더)" },
+        sounds: map({
+          oneOf: [
+            obj({ wave, freq: num, freqEnd: num, duration: num, volume: num }, ["wave", "freq", "duration"]),
+            obj({ file: str, volume: num }, ["file"]),
+          ],
+        }),
         sfx: map(str),
         systems,
         hud,
@@ -272,6 +299,7 @@ export function gameSchema(registry: SystemRegistry): S {
               },
               ["rig", "seconds", "bones"],
             ),
+            { ...obj({ model: str, clip: str, loop: bool, speed: num }, ["model", "clip"]), description: "모델 애니메이션: 모델 그림 model 을 glTF 클립 clip 으로", [TOPIC]: "3d" },
           ],
         }),
         particles: map(
@@ -291,23 +319,38 @@ export function gameSchema(registry: SystemRegistry): S {
           ),
         ),
         fx: { ...map(str), description: "이벤트 타입 → 파티클 이름" },
-        music: map(
-          obj(
-            {
-              bpm: num,
-              stepsPerBeat: num,
-              loop: bool,
-              voices: arr(obj({ wave, notes: { ...str, description: "C4 E4 G4 - _ (- 쉼표, _ 늘임)" }, volume: num }, ["wave", "notes"])),
-            },
-            ["bpm", "voices"],
-          ),
-        ),
+        music: map({
+          oneOf: [
+            obj(
+              {
+                bpm: num,
+                stepsPerBeat: num,
+                loop: bool,
+                voices: arr(obj({ wave, notes: { ...str, description: "C4 E4 G4 - _ (- 쉼표, _ 늘임)" }, volume: num }, ["wave", "notes"])),
+              },
+              ["bpm", "voices"],
+            ),
+            obj(
+              {
+                file: str,
+                bpm: num,
+                offset: num,
+                loop: bool,
+                loopStart: num,
+                loopEnd: num,
+                volume: num,
+              },
+              ["file"],
+            ),
+          ],
+        }),
         bgm: str,
         scenes: map(
           obj({
             world,
             camera,
             light,
+            terrain,
             tilemap,
             initial,
             systems,
@@ -356,12 +399,15 @@ export function gameSchema(registry: SystemRegistry): S {
           ),
           description: "대사: 이름 → 줄 목록 (빌트인 시스템 dialogue)",
         },
-        save: obj({ vars: arr(str) }, ["vars"]),
+        save: obj({ vars: arr(str), slots: num, version: num }, ["vars"]),
         volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
+        musicVolume: str,
+        sfxVolume: str,
         keySettings: { ...str, description: "키 설정 화면을 여는 이벤트 이름 (설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다" },
         online: { ...str, description: "온라인 방 화면을 여는 이벤트 이름 (players.count 2 이상). 브라우저가 두 기기를 서버 없이 직접 이어(WebRTC) 같은 판을 돌린다: 기기마다 한 플레이어, 방을 만든 쪽이 1번" },
         touch: touchSchema,
         pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
+        drawOrder: { enum: ["y"], description: "y: 같은 z 안에서 발이 아래인 엔티티가 앞" },
         backdrop,
         shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
         transition,
@@ -417,7 +463,7 @@ export function checkSchema(schema: S, value: unknown, path = "$"): string[] {
  */
 export function schemaSummary(schema: S, topic?: "3d"): string {
   const t = (s: S): string => {
-    if (s.oneOf) return (s.oneOf as S[]).map((alt) => t(alt)).join(" | ");
+    if (s.oneOf) return (s.oneOf as S[]).filter((alt) => topic !== undefined || alt[TOPIC] === undefined).map((alt) => t(alt)).join(" | ");
     if (s.enum) return (s.enum as unknown[]).map((v) => JSON.stringify(v)).join("|");
     if (s.type === "array") return `${wrap(t(s.items as S))}[]`;
     if (s.type === "object" && s.properties) return `{${fields(s).join(", ")}}`;
@@ -444,6 +490,8 @@ export function schemaSummary(schema: S, topic?: "3d"): string {
       }
       if (typeof s.additionalProperties === "object") walk(s.additionalProperties as S, `${path}<이름>.`);
       if (typeof s.items === "object") walk(s.items as S, path);
+      // 여러 꼴 가운데 주제 전용 꼴 (예: 모델 애니메이션)
+      for (const alt of (s.oneOf ?? []) as S[]) if (alt[TOPIC] === topic && !seen.has(alt)) out.push(`${path.slice(0, -1)}: ${t(alt)}${note(alt)}`), seen.add(alt);
     };
     walk(schema, "");
     return `${head("game.json 스키마 요약: 3D 필드", "나머지 필드는 game.schema.md, 쓰는 법은 docs/rules/game-3d.md.")}${out.join("\n")}\n\`\`\`\n`;

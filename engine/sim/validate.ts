@@ -2,13 +2,15 @@
 import { parseNotes } from "./music.ts";
 import { SCHEMA_VERSION } from "./migrate.ts";
 import { playerRef, STRING_REF, VAR_REF } from "./locale.ts";
+import { MAX_SAVE_SLOTS } from "./save.ts";
 import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { BLEND_MODES } from "./draw.ts";
-import { polyRing } from "./picture.ts";
+import { polyRing, spriteSize } from "./picture.ts";
 import { rigErrors } from "./rig.ts";
-import { isSolidPicture, solidErrors } from "./solid.ts";
+import { is3d, isSolidPicture, solidErrors } from "./solid.ts";
+import { terrainErrors } from "./terrain.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
@@ -23,8 +25,10 @@ const PAD_BUTTONS = new Set(
 /** 플레이어 수 상한 (입력 토큰의 플레이어 번호는 한 자리다) */
 export const MAX_PLAYERS = 4;
 
-/** 엔진이 파라미터 없이 고정 이름으로 내는 이벤트 (씬 전환의 scene) */
-export const FIXED_EVENTS = ["scene", "fsm"] as const;
+/** 엔진이 파라미터 없이 고정 이름으로 내는 이벤트 (씬 전환의 scene, 상태 머신의 fsm, 진행 저장의 save·load·loaded) */
+export const FIXED_EVENTS = ["scene", "fsm", "save", "load", "loaded"] as const;
+/** 그중 게임이 직접 낼 수 없는 것 (ctx.emit 이 막는다: 이 이벤트가 저장소를 움직인다) */
+const SAVE_EVENTS: readonly string[] = ["save", "load", "loaded"];
 
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
@@ -45,9 +49,13 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const componentNames = new Set([...Object.keys(BUILTIN_COMPONENTS), ...Object.keys(def.components ?? {})]);
   const isPicture = (n: string) => sprites.has(n) || anims.has(n);
   const isRig = (n: string) => Object.hasOwn(def.sprites ?? {}, n) && "bones" in (def.sprites ?? {})[n];
-  /** 엔티티 sprite 로만 쓰는 그림 (뼈대 그림·입체 그림): 타일·HUD 아이콘·배경 층으로는 그릴 수 없다 */
-  const entityOnly = (n: string) => isRig(n) || isSolidPicture(def, n);
-  const onlyEntity = (n: string) => (isSolidPicture(def, n) ? "입체" : "뼈대");
+  const isSliced = (n: string) => {
+    const sp = Object.hasOwn(def.sprites ?? {}, n) ? (def.sprites ?? {})[n] : undefined;
+    return !!sp && "slice" in sp && sp.slice !== undefined;
+  };
+  /** 엔티티 sprite 로만 쓰는 그림 (뼈대 그림·입체 그림·9분할 그림): 타일·HUD 아이콘·배경 층으로는 그릴 수 없다 */
+  const entityOnly = (n: string) => isRig(n) || isSolidPicture(def, n) || isSliced(n);
+  const onlyEntity = (n: string) => (isSolidPicture(def, n) ? "입체" : isSliced(n) ? "9분할" : "뼈대");
 
   // 입력
   for (const [name, a] of Object.entries(def.actions ?? {})) {
@@ -91,6 +99,13 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   for (const [name, im] of Object.entries(def.images ?? {}))
     need(whole(im.width) && whole(im.height) && im.width > 0 && im.height > 0 && typeof im.src === "string" && im.src.startsWith("data:image/png;base64,"), `images.${name}: 조립이 images/${name}.png 에서 만드는 값이다 (직접 쓰지 않는다)`);
   for (const [name, sp] of Object.entries(def.sprites ?? {})) {
+    if ("slice" in sp && sp.slice !== undefined) {
+      const sl = sp.slice, flat = "image" in sp || "pixels" in sp;
+      const ok = flat && Array.isArray(sl) && sl.length === 4 && sl.every((n) => whole(n) && n >= 0);
+      need(ok, `sprites.${name}.slice: PNG 조각·픽셀아트에만, [왼, 위, 오른, 아래] 0 이상 정수`);
+      const size = ok && ("image" in sp ? Array.isArray(sp.frame) && sp.frame.length === 4 : Array.isArray(sp.pixels) && sp.pixels.length > 0) ? spriteSize(sp) : undefined;
+      if (size) need(sl[0] + sl[2] < size.x && sl[1] + sl[3] < size.y, `sprites.${name}.slice: 테두리가 그림(${size.x}×${size.y})을 다 덮는다 (늘릴 가운데가 1px 이상 남아야 한다)`);
+    }
     if ("image" in sp) {
       const im = Object.hasOwn(def.images ?? {}, sp.image) ? def.images?.[sp.image] : undefined;
       need(!("pixels" in sp) && !("shapes" in sp), `sprites.${name}: image 는 pixels·shapes 와 함께 못 씀`);
@@ -103,8 +118,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       continue;
     }
     need(!("frame" in sp), `sprites.${name}.frame: image 와 함께만 쓴다`);
+    need(!("scale" in sp) || "model" in sp, `sprites.${name}.scale: model 과 함께만 쓴다 (다른 그림은 원래 크기로 그린다)`);
     if ("bones" in sp) continue; // 뼈대 그림은 rigErrors
-    if ("solids" in sp) continue; // 3D 그림은 solidErrors
+    if ("solids" in sp || "model" in sp) continue; // 3D 그림은 solidErrors
     need(!("smooth" in sp), `sprites.${name}.smooth: image 와 함께만 쓴다 (픽셀아트는 늘 선명하게, 벡터는 늘 매끈하게 그린다)`);
     if ("shapes" in sp) {
       need(!("pixels" in sp) && sp.size?.x > 0 && sp.size?.y > 0 && sp.shapes.length > 0, `sprites.${name}: 벡터 그림은 size(양수)+shapes(1개 이상), pixels 와 함께 못 씀`);
@@ -128,18 +144,21 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   }
   for (const [name, an] of Object.entries(def.animations ?? {})) {
     need(!sprites.has(name), `animations.${name}: 같은 이름의 스프라이트가 있음`);
-    if ("rig" in an) continue; // 뼈대 애니메이션은 rigErrors
+    if ("rig" in an || "clip" in an) continue; // 뼈대 애니메이션은 rigErrors, 모델 애니메이션은 solidErrors
     need(an.frames?.length > 0, `animations.${name}: frames 비어 있음`);
     const ms = an.frameMs;
     const positive = (m: unknown) => typeof m === "number" && Number.isFinite(m) && m > 0;
     need(Array.isArray(ms) ? ms.length === an.frames?.length && ms.every(positive) : positive(ms),
       `animations.${name}: frameMs 는 양수 하나(모든 프레임) 또는 frames 와 같은 길이의 양수 배열 (프레임당 ms)`);
     for (const f of an.frames ?? []) need(sprites.has(f) && !isRig(f), `animations.${name}: 없는 스프라이트 "${f}" (뼈대 그림은 뼈대 애니메이션 rig 로)`);
-    const solid = (an.frames ?? []).filter((f) => sprites.has(f) && "solids" in (def.sprites ?? {})[f]).length;
+    const solid = (an.frames ?? []).filter((f) => sprites.has(f) && is3d((def.sprites ?? {})[f])).length;
     need(solid === 0 || solid === an.frames?.length, `animations.${name}: 3D 그림(solids)과 2D 그림을 한 애니메이션에 섞지 않는다`);
+    const sliced = (an.frames ?? []).filter(isSliced).length;
+    need(sliced === 0 || sliced === an.frames?.length, `animations.${name}: 9분할 그림(slice)과 다른 그림을 한 애니메이션에 섞지 않는다 (collider 를 채우는 그림과 원래 크기 그림이 번갈아 나온다)`);
   }
   for (const e of rigErrors(def)) need(false, e);
   for (const e of solidErrors(def, (n) => sceneDef(def, n))) need(false, e);
+  for (const e of terrainErrors(def, (n) => sceneDef(def, n))) need(false, e);
   // 컴포넌트: 선언은 { 필드: 기본값 }, 프리팹은 선언된 컴포넌트·필드만, 값 타입은 기본값과 같아야 함
   const scalarType = (v: unknown) => (["number", "string", "boolean"].includes(typeof v) ? typeof v : undefined);
   const isPlain = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -247,7 +266,17 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   };
   // 사운드 / 음악 / 파티클
   for (const [ev, snd] of Object.entries(def.sfx ?? {})) need(def.sounds?.[snd], `sfx.${ev}: 없는 사운드 "${snd}"`);
+  const unit = (v: number | undefined) => v === undefined || (v >= 0 && v <= 1);
+  for (const [name, snd] of Object.entries(def.sounds ?? {})) need(unit(snd.volume), `sounds.${name}.volume: 0~1 (${snd.volume})`);
   for (const [name, m] of Object.entries(def.music ?? {})) {
+    if ("file" in m) {
+      need(unit(m.volume), `music.${name}.volume: 0~1 (${m.volume})`);
+      need(m.bpm === undefined || m.bpm > 0, `music.${name}.bpm: 양수 필요`);
+      const start = m.loopStart ?? 0;
+      need(start >= 0 && (m.offset ?? 0) >= 0, `music.${name}: loopStart·offset 은 0 이상 (초)`);
+      need(m.loopEnd === undefined || m.loopEnd > start, `music.${name}.loopEnd: loopStart(${start}) 보다 커야 한다 (${m.loopEnd})`);
+      continue;
+    }
     need(m.bpm > 0, `music.${name}.bpm: 양수 필요`);
     need(m.voices?.length > 0, `music.${name}.voices: 비어 있음`);
     m.voices?.forEach((v, i) => {
@@ -311,7 +340,13 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const uiErrs = def.ui === undefined ? [] : checkSchema(uiSchema, def.ui, "ui");
   for (const e of uiErrs) need(false, e);
   for (const [k, part] of Object.entries(uiErrs.length ? {} : (def.ui ?? {})))
-    for (const [f, v] of Object.entries(part ?? {})) if (typeof v === "number") need(v > 0 || (f === "gap" && v === 0), `ui.${k}.${f}: 양수 필요 (${v})`);
+    for (const [f, v] of Object.entries(part ?? {})) {
+      if (typeof v === "number") need(v > 0 || (f === "gap" && v === 0), `ui.${k}.${f}: 양수 필요 (${v})`);
+      if (f === "sprite" && typeof v === "string") {
+        const sp = Object.hasOwn(def.sprites ?? {}, v) ? def.sprites?.[v] : undefined;
+        need(!!sp && "slice" in sp && sp.slice !== undefined, `ui.${k}.sprite: "${v}" 는 slice 가 있는 스프라이트여야 한다 (크기가 다른 버튼·패널을 채운다)`);
+      }
+    }
   for (const [name, act] of Object.entries(def.actions ?? {})) if (typeof act.label === "string") textRefs(need, `actions.${name}.label`, act.label, def.vars);
   need(def.dialogues === undefined || isPlain(def.dialogues), "dialogues: { 이름: { lines } } 객체여야 함");
   for (const [name, d] of Object.entries(isPlain(def.dialogues) ? (def.dialogues ?? {}) : {})) {
@@ -343,10 +378,12 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if (typeof label.text === "string") textRefs(need, `prefabs.${name}.components.label.text`, label.text, def.vars);
     need(label.align === undefined || ["center", "left", "right"].includes(String(label.align)), `prefabs.${name}.components.label.align: center·left·right 중 하나 ("${label.align}")`);
   }
-  if (def.volume !== undefined) {
-    const vol = def.volume, own = typeof vol === "string" && Object.hasOwn(def.vars, vol);
-    need(own, `volume: vars 에 없는 변수 "${vol}" (소리 크기 0~100 을 담은 변수 이름을 적는다)`);
-    if (own) need(typeof def.vars[vol] === "number" && def.vars[vol] >= 0 && def.vars[vol] <= 100, `volume: vars.${vol} 의 값은 0~100 숫자 (${def.vars[vol]})`);
+  for (const key of ["volume", "musicVolume", "sfxVolume"] as const) {
+    const vol = def[key];
+    if (vol === undefined) continue;
+    const own = typeof vol === "string" && Object.hasOwn(def.vars, vol);
+    need(own, `${key}: vars 에 없는 변수 "${vol}" (소리 크기 0~100 을 담은 변수 이름을 적는다)`);
+    if (own) need(typeof def.vars[vol] === "number" && def.vars[vol] >= 0 && def.vars[vol] <= 100, `${key}: vars.${vol} 의 값은 0~100 숫자 (${def.vars[vol]})`);
     for (const [name, sc] of Object.entries(def.scenes ?? {})) need(!(own && sc?.vars && Object.hasOwn(sc.vars, vol)), `scenes.${name}.vars: 소리 크기 변수 "${vol}" 는 씬이 덮어쓰지 않는다 (설정이 씬을 넘어 남게)`);
   }
   // 변수의 타입: 처음 값(game.json vars, 씬에만 있는 변수는 처음 나온 씬)의 타입. 씬이 덮어쓰는 값도 같은 타입이어야 한다
@@ -360,6 +397,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const isNumberVar = (n: string) => varTypes.get(n) === "number";
   // 저장
   for (const v of def.save?.vars ?? []) need(v in def.vars, `save.vars: vars 에 없는 변수 "${v}"`);
+  const slots = def.save?.slots, saveVersion = def.save?.version;
+  need(slots === undefined || (Number.isInteger(slots) && slots >= 1 && slots <= MAX_SAVE_SLOTS), `save.slots: 1~${MAX_SAVE_SLOTS} 정수 (${slots})`);
+  need(saveVersion === undefined || (Number.isInteger(saveVersion) && saveVersion >= 1), `save.version: 1 이상 정수 (${saveVersion})`);
   // 씬
   if (def.scenes) {
     need(def.startScene && scenes.has(def.startScene), `startScene: scenes 에 있는 이름 필요 ("${def.startScene ?? ""}")`);
@@ -407,7 +447,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const w of widgets.length ? widgetSpawns(d) : []) scenePrefabs.add(w.prefab);
     if (widgets.some((w) => w.dialogue)) nd(d.systems?.some((x) => x.use === "dialogue"), "widgets: 대화창이 있으므로 systems 에 dialogue 가 필요");
     // 버튼이 고르면 내는 이벤트 (위젯·이 씬에서 생길 수 있는 프리팹의 button.emit)
-    for (const b of widgetButtons) if (typeof b.emit === "string" && b.emit !== "") events.add(b.emit);
+    for (const b of widgetButtons) if (typeof b.emit === "string" && b.emit !== "") nd(!SAVE_EVENTS.includes(b.emit), `widgets: 버튼의 emit "${b.emit}" 는 진행 저장이 쓰는 이벤트라 낼 수 없음`), events.add(b.emit);
     // vars 는 씬을 넘어 이어지므로 기본 vars + 모든 씬의 vars 를 받는다
     const allVars = new Set([...Object.keys(def.vars ?? {}), ...Object.values(def.scenes ?? {}).flatMap((sc) => Object.keys(sc.vars ?? {}))]);
     // 이름 참조 종류 → 있는지 확인. 시스템 파라미터 정의(params.ts 의 ref)가 무엇을 가리키는지 정한다.
@@ -435,7 +475,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
           badEvents.add(ref.name); // 씬·사용처마다 반복하지 않고 이름당 한 번
           nd(false, `${ref.path}: 이벤트 이름 "${ref.name}" 은 ${NAME_RULES.word.doc}`);
         }
-        if (ref.kind === "emits") events.add(ref.name);
+        if (ref.kind === "emits") nd(!SAVE_EVENTS.includes(ref.name), `${ref.path}: "${ref.name}" 는 진행 저장이 쓰는 이벤트라 낼 수 없음 (저장·불러오기는 ctx.save·ctx.load)`), events.add(ref.name);
         else if (ref.kind === "event") listens.push(ref);
         else {
           if (ref.kind === "prefab") scenePrefabs.add(ref.name);
@@ -455,18 +495,20 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if (withKids.length) nd(d.systems?.some((x) => x.use === "followParent"), `systems: 자식이 있는 프리팹(${withKids.join(", ")})이 생기므로 followParent 가 필요 (이동·충돌 뒤에)`);
     // move 와 moveAndCollide 가 같은 엔티티를 두 번 움직이지 않게 (tag 가 없는 move 는 모든 엔티티)
     const tagList = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-    const solidTags = (d.systems ?? []).filter((x) => x.use === "moveAndCollide").flatMap((x) => tagList(x.with?.tag));
-    if (solidTags.length)
-      (d.systems ?? []).forEach((x, n) => {
-        if (x.use !== "move") return;
-        const moveTags = tagList(x.with?.tag);
-        if (!moveTags.length) return void nd(false, `systems[${n}]: tag 없는 move 는 모든 엔티티를 움직이는데 moveAndCollide(${solidTags.join(", ")})도 있다. move 에 tag 를 준다`);
-        for (const pf of scenePrefabs) {
-          const comps = Object.keys(resolvePrefab(def, pf)?.components ?? {});
-          if (comps.some((c) => moveTags.includes(c)) && comps.some((c) => solidTags.includes(c)))
-            nd(false, `systems[${n}]: 프리팹 ${pf} 를 move 와 moveAndCollide 가 둘 다 움직인다 (한 엔티티는 둘 중 하나로만)`);
-        }
-      });
+    for (const mover of ["moveAndCollide", "move3d"]) {
+      const solidTags = (d.systems ?? []).filter((x) => x.use === mover).flatMap((x) => tagList(x.with?.tag));
+      if (solidTags.length)
+        (d.systems ?? []).forEach((x, n) => {
+          if (x.use !== "move" && !(mover === "move3d" && x.use === "moveAndCollide")) return;
+          const moveTags = tagList(x.with?.tag);
+          if (!moveTags.length) return void nd(false, `systems[${n}]: tag 없는 move 는 모든 엔티티를 움직이는데 ${mover}(${solidTags.join(", ")})도 있다. move 에 tag 를 준다`);
+          for (const pf of scenePrefabs) {
+            const comps = Object.keys(resolvePrefab(def, pf)?.components ?? {});
+            if (comps.some((c) => moveTags.includes(c)) && comps.some((c) => solidTags.includes(c)))
+              nd(false, `systems[${n}]: 프리팹 ${pf} 를 ${x.use} 와 ${mover} 가 둘 다 움직인다 (한 엔티티는 둘 중 하나로만)`);
+          }
+        });
+    }
     // 실행 단계: 같은 엔티티(프리팹)를 다루는 시스템은 조종 → 이동 → 자리 잡기 → 감지 순서로 (params.ts STAGES)
     const order = Object.keys(STAGES) as Stage[];
     // 프리팹 children 으로 생기는 엔티티는 엔진이 parent 컴포넌트를 붙인다 (world.ts). 자식이 있는 프리팹은 CHILDREN_TAG 로 고른다
@@ -509,7 +551,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const pf of scenePrefabs) {
       const button = extendsChain(def, pf).cycle ? undefined : resolvePrefab(def, pf)?.components?.button;
       if (button) acts.push(button);
-      if (typeof button?.emit === "string" && button.emit !== "") events.add(button.emit);
+      if (typeof button?.emit === "string" && button.emit !== "") nd(!SAVE_EVENTS.includes(button.emit), `button.emit "${button.emit}" 는 진행 저장이 쓰는 이벤트라 낼 수 없음`), events.add(button.emit);
     }
     const does = (v: unknown) => v !== undefined && v !== "" && v !== false;
     if (acts.some((b) => does(b.goto) || does(b.push) || does(b.pop) || does(b.emit))) nd(d.systems?.some((x) => x.use === "focus"), "systems: 할 일(goto·push·pop·emit)이 있는 버튼이 생기므로 focus 가 필요");
@@ -518,6 +560,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const l of listens) nd(events.has(l.name), `${l.path}: "${l.name}" 를 발생시키는 시스템이 없음 (게임 전용 시스템이 emit 한다면 emits() 로 선언)`);
     for (const e of events) allEvents.add(e);
     const tm = d.tilemap;
+    // 타일 그림: 스프라이트나 프레임 애니메이션 이름 (뼈대·입체 그림은 엔티티로만)
+    const tilePicture = (n: string, where: string) =>
+      nd((sprites.has(n) && !entityOnly(n)) || (anims.has(n) && "frames" in (def.animations ?? {})[n] && !isSolidPicture(def, n)), `${where}: 없는 스프라이트 "${n}" (${onlyEntity(n)} 그림은 엔티티 sprite 로만)`);
     if (tm) {
       nd(tm.tileSize > 0, "tilemap.tileSize: 양수 필요");
       const w = tm.rows[0]?.length ?? 0;
@@ -525,11 +570,31 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         nd(row.length === w, `tilemap.rows[${y}]: 너비 ${row.length} ≠ 첫 줄 ${w}`);
         for (const ch of row) if (ch !== " " && ch !== "." && !(ch in tm.legend)) nd(false, `tilemap.rows[${y}]: legend 에 없는 문자 "${ch}"`);
       });
+      for (const [i, layer] of (tm.layers ?? []).entries()) {
+        const at = `tilemap.layers[${i}]`;
+        nd(Number.isFinite(layer.z), `${at}.z: 숫자 필요 (0 보다 작으면 본 층 뒤, 0 이상이면 앞)`);
+        nd(layer.parallax === undefined || layer.parallax >= 0, `${at}.parallax: 0 이상 (0 고정 ~ 1 월드와 같이)`);
+        const used = new Set<string>();
+        layer.rows.forEach((row, y) => {
+          nd(row.length === (layer.rows[0]?.length ?? 0), `${at}.rows[${y}]: 너비 ${row.length} ≠ 첫 줄 ${layer.rows[0]?.length ?? 0}`);
+          for (const ch of row) if (ch !== " " && ch !== ".") used.add(ch);
+        });
+        for (const ch of used) {
+          const t = tm.legend[ch];
+          if (!t) nd(false, `${at}.rows: legend 에 없는 문자 "${ch}"`);
+          else nd(!t.solid && !t.slope && !t.platform && !t.hazard && !t.prefab && !t.tags, `${at}.rows: "${ch}" 는 solid·slope·platform·hazard·prefab·tags 가 있는 타일 (그리기 전용 층에는 그림만, 그런 칸은 본 층 rows 에)`);
+        }
+      }
       nd(w * tm.tileSize === d.world.width && tm.rows.length * tm.tileSize === d.world.height,
         `tilemap: 크기 ${w * tm.tileSize}x${tm.rows.length * tm.tileSize} ≠ world ${d.world.width}x${d.world.height}`);
       for (const [ch, t] of Object.entries(tm.legend)) {
         if (t.prefab) nd(prefabs.has(t.prefab), `tilemap.legend["${ch}"].prefab: 없는 프리팹 "${t.prefab}"`);
-        if (t.sprite) nd(sprites.has(t.sprite) && !entityOnly(t.sprite), `tilemap.legend["${ch}"].sprite: 없는 스프라이트 "${t.sprite}" (${onlyEntity(t.sprite)} 그림은 엔티티 sprite 로만)`);
+        if (t.sprite) tilePicture(t.sprite, `tilemap.legend["${ch}"].sprite`);
+        for (const [i, r] of (t.autotile?.rules ?? []).entries()) {
+          nd(/^[01*]{4}$|^[01*]{8}$/.test(r.if), `tilemap.legend["${ch}"].autotile.rules[${i}].if: 1·0·* 로 이웃 4칸(위·오른쪽·아래·왼쪽) 또는 8칸(위부터 시계 방향) ("${r.if}")`);
+          tilePicture(r.sprite, `tilemap.legend["${ch}"].autotile.rules[${i}].sprite`);
+        }
+        for (const c of t.autotile?.join ?? "") nd(c in tm.legend && c !== ch, `tilemap.legend["${ch}"].autotile.join: legend 에 없는 문자이거나 자기 자신 "${c}"`);
         if (t.prefab) nd(!t.solid && !t.hazard && !t.tags, `tilemap.legend["${ch}"]: 프리팹 마커 칸은 solid·hazard·tags 를 갖지 않는다 (sprite·color 로 바닥만 그린다)`);
         if (t.platform !== undefined) nd(!t.solid && !t.slope && !t.prefab, `tilemap.legend["${ch}"].platform: solid·slope·prefab 과 함께 쓰지 않는다`);
         if (t.slope !== undefined) nd((t.slope === "up" || t.slope === "down") && !t.solid && !t.prefab, `tilemap.legend["${ch}"].slope: "up" 또는 "down" 이고 solid·prefab 과 함께 쓰지 않는다`);
@@ -560,6 +625,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if ((FIXED_EVENTS as readonly string[]).includes(String(event))) need(false, `${key}: "${event}" 는 엔진이 내는 고정 이벤트라 쓸 수 없음 (메뉴 버튼의 emit 에 적은 이벤트 이름을 적는다)`);
     else need(typeof event === "string" && allEvents.has(event), `${key}: "${event}" 를 발생시키는 버튼·시스템이 없음 (메뉴 버튼의 emit 에 적은 이벤트 이름을 적는다)`);
   }
+  need(def.online === undefined || def.save?.slots === undefined, "online: 온라인 판은 진행 저장을 하지 않으므로 save.slots 와 함께 쓸 수 없다");
   if (def.online !== undefined) need((def.players?.count ?? 1) >= 2, `online: 온라인은 기기마다 한 플레이어라 players.count 가 2 이상이어야 한다`);
   return errs;
 }

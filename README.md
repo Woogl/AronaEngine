@@ -6,7 +6,7 @@ AI First 2D 게임 엔진.
 
 **▶ 문서: https://woogl.github.io/AronaEngine/docs/** (변경 로그는 [CHANGELOG.md](CHANGELOG.md))
 
-**▶ 내 PC 에서 플레이 (Windows):** 저장소 폴더의 `play.bat` 을 더블클릭하면 서버가 뜨고 브라우저에 게임 목록이 열린다 (Node.js 필요, 창을 닫으면 종료).
+**▶ 내 PC 에서 플레이 (Windows):** 저장소 폴더의 `run_arona.bat` 을 더블클릭하면 서버가 뜨고 브라우저에 게임 목록이 열린다 (Node.js 필요, 게임 탭을 모두 닫으면 종료).
 
 자연어 요청만으로 AI가 게임을 만들고, 스스로 플레이·검증하는 브라우저 게임 엔진. 의존성은 TypeScript·esbuild뿐이다.
 

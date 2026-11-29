@@ -7,6 +7,59 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
+## 1.11.0
+- game.json `drawOrder: "y"`: 같은 프리팹 z 안에서 발 자리(pos.y + h/2)가 위쪽인 엔티티부터 그린다 (아래쪽이 앞을 가린다).
+
+## 1.10.0
+타일맵 여러 층·오토타일·애니메이션 타일. 옛 게임은 그대로 돈다.
+- game.json `tilemap.layers` (`rows`·`z`·`parallax`): 그림만 그리는 타일 층. `z` < 0 은 본 층 뒤, 0 이상은 엔티티와 z 로 섞이는 전경. 충돌·마커는 지금처럼 본 층 `rows` 만.
+- game.json `tilemap.legend.*.autotile` (`join`·`rules[].if`·`rules[].sprite`): 이웃 4칸·8칸 모양으로 그림을 고른다.
+- 타일 `sprite` 에 애니메이션 이름을 쓸 수 있다 (그 씬의 시계로 돈다).
+- Tiled 가져오기: 사용자 속성 `z` 가 있는 타일 층은 `layers` 한 층 (parallaxx → `parallax`). Tiled 타일 애니메이션은 이유와 함께 오류.
+
+## 1.9.0
+진행 저장: 판 전체(엔티티·깔린 씬·vars)를 슬롯에 저장하고 불러온다. 슬롯을 쓰지 않는 게임은 그대로 돈다.
+- game.json `save.slots`(슬롯 수)·`save.version`(올리면 옛 저장을 빈 슬롯으로 본다).
+- `ctx.save(슬롯)`: 이번 틱이 끝난 판(씬 전환도 끝난 뒤)을 슬롯에 담는다. `ctx.load(슬롯)`: 그 판으로 바꿔 이어 간다 (`save.vars` 변수는 지금 값이 남는다).
+- `state.saves`(`ctx.game.saves`): 슬롯마다 저장된 판의 vars 사본, 빈 슬롯은 null. 고정 이벤트 `save`·`load`·`loaded`(불러온 판의 첫 틱에 시스템이 읽는다).
+- 저장 데이터는 형식 버전(`SAVE_FORMAT`)을 갖고, 읽을 때 지금 게임 정의에 맞춘다 (없어진 컴포넌트·필드·변수는 버리고 새것은 기본값, `engine/sim/save.ts`). 브라우저는 localStorage, 헤드리스·시나리오 테스트는 그 판 안의 메모리 저장소를 쓴다.
+- 브라우저에서 불러온 판은 시작 상태를 가진 새 판으로 기록된다 (리플레이 재현). 플레이 기록의 판에 시작할 때의 슬롯 요약 `slots` 가 더해졌다.
+- `runHeadless` 의 `ticks` 는 돌린 틱 수다 (진행 저장을 불러오면 `state.tick` 은 저장한 때로 돌아간다).
+- Ember Crypt: 타이틀의 이어하기, Esc 쉼터의 저장하기·불러오기.
+
+## 1.8.0
+오디오 파일 재생. 옛 게임은 그대로 돈다 (신스 소리·음표 곡은 그대로).
+- 게임 폴더 `audio/<이름>.ogg·mp3·wav`: 조립이 game.json `audio` (생성물, data URI) 에 넣어 단일 HTML 에 들어간다.
+- `sounds.<이름>` 에 파일 효과음 `{ file, volume? }`, `music.<이름>` 에 파일 곡 `{ file, bpm?, offset?, loop?, loopStart?, loopEnd?, volume? }` (반복 구간은 이음매 없이).
+- game.json `musicVolume`·`sfxVolume`: 음악·효과음만의 소리 크기 vars 이름 (`volume` 과 곱한다).
+- `ctx.music` (음악 시계): bgm 이 바뀐 틱부터 센 `seconds`, bpm 이 있으면 `beat`·`onBeat(every)`. 틱으로 세므로 결정론적이고, 브라우저가 파일 곡의 재생 위치를 이 시계에 맞춘다. 상태에 `music` (곡 이름·시작 틱) 이 생겨 음악이 있는 게임의 상태 해시가 바뀐다.
+- `shoot` 에 `everyBeats` (곡 박자마다 자동 사격, `everyTicks` 대신).
+
+## 1.7.0
+새 샘플 Gloomspire (고딕 메트로배니아, Gothicvania CC0 에셋).
+- 기능 모듈 `dash`: dash 액션으로 바라보는 쪽으로 잠깐 내달린다 (공중은 착지 전 한 번, 잔상·onlyIf/skipIf). Iron Rumble 의 게임 시스템을 모듈로 올렸다.
+- `jump.airJumps`: 엔티티의 숫자 필드 값만큼 공중에서 더 뛴다 (이단 점프 능력).
+
+## 1.6.0
+9분할 그림: 패널·버튼 그림 하나로 어느 크기든.
+- game.json `sprites.*.slice` `[왼, 위, 오른, 아래]` (PNG 조각·픽셀아트): 테두리는 그대로 두고 가운데만 늘린다. 이 그림을 쓴 엔티티는 collider 상자를 채운다.
+- game.json `ui.button.sprite`·`ui.panel.sprite`: 키트 버튼·패널·대화창의 바탕 그림 (slice 그림). 색을 적은 패널 위젯은 그림 없이 색 상자다.
+
+## 1.5.0
+glTF 가져오기 (M8 셋째 단계).
+- `games/<id>/models/<이름>.glb` (또는 `.gltf` 와 그 `.bin`·그림 파일): 조립이 정의의 `models` (생성물: `.glb` data URI·클립 길이·크기)로 넣는다.
+- 스프라이트 `{ "model", "scale" }`: 가져온 모델을 3D 씬의 엔티티 그림으로 쓴다. 메시·재질(바탕색·바탕 텍스처)·뼈대(스킨)·모프 타깃을 읽는다.
+- 애니메이션 `{ "model", "clip", "loop", "speed" }`: 모델을 glTF 에 든 클립으로 움직인다 (뼈대 애니메이션·모프). 그리기 명령 `mesh` 에 `pose` (클립과 시간).
+
+## 1.4.0
+3D 지형과 단순 3D 충돌 (M8 둘째 단계).
+- game.json `terrain` (`cell`·`heights`·`color`·`bands`·`side`, 게임·씬별): 높이맵 지형. 그림과 충돌이 같은 면을 쓴다. `null` 이 낀 칸은 땅이 없다.
+- 빌트인 시스템 `move3d`: `height` 엔티티를 높이까지 움직이며 지형과 상자(`blocks`)에 부딪힌다 (서기·벽·턱·천장·내리막 붙기).
+- 빌트인 시스템 `standOnTerrain`: 엔티티의 발을 땅 높이에 둔다.
+- `gravity`·`jump` 에 `axis: "z"` (3D 의 위아래, `height.vz`). 빌트인 컴포넌트 `height` 에 `vz`.
+- `overlap`: 둘 다 `height` 가 있으면 높이 구간도 겹쳐야 닿는다.
+- 문서: 타일맵·2D 물리 설명을 `docs/rules/game-tiles.md` 로 나눴다 (3D 게임을 만들 때는 읽지 않는다).
+
 ## 1.3.0
 3D 그리기 (M8 첫 단계). 2D 게임은 그대로 돈다 (깊이 버퍼·멀티샘플은 3D 그림이 있는 게임에만 붙는다).
 - game.json `sprites.<이름>.solids`: 도형(상자·공·원기둥·원뿔)을 쌓아 만든 3D 그림. 엔티티 `sprite` 로 쓴다.
