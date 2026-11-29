@@ -300,7 +300,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
           paused = true;
           input.clear();
           touchPad?.reset();
-          openKeySettings(def, keymap, state.vars, () => (input.clear(), (paused = false))); // 열린 동안 __engine.pause() 를 불렀어도 닫으면 이어 간다 (사람이 연 화면이다)
+          openKeySettings(def, keymap, state, () => (input.clear(), (paused = false))); // 열린 동안 __engine.pause() 를 불렀어도 닫으면 이어 간다 (사람이 연 화면이다)
         }
       } else if (input.anyPadButton() && state.tick > 0) reset((seed + 1) | 0);
       acc -= dtMs;

@@ -101,3 +101,12 @@ test("전용 컴포넌트 jumper: 조립(withSystemComponents)이 넣고, 없거
   assert.deepEqual(validateDef(def, systems), []);
   assert.match(withSystemComponents(def, systems).errors.join("\n"), /components\.jumper: 시스템 jump 의 전용 컴포넌트다/);
 });
+
+test("pawn: 그 플레이어가 jump 를 누를 때만 뛴다", () => {
+  const def = world([".....", ".....", "..P..", "#####"], { systems: physics(), players: { count: 2 } });
+  def.prefabs.hero.components = { hero: {}, pawn: { player: 2 } };
+  assert.deepEqual(validateDef(withSystemComponents(def, systems).def, systems), []);
+  const grounded = run(def, idle(5));
+  assert.equal(run(def, [["jump"]], grounded).events.filter((e) => e.type === "jump").length, 0, "1번이 눌러도 뛰지 않는다");
+  assert.equal(run(def, [["2:jump"]], grounded).events.filter((e) => e.type === "jump").length, 1);
+});

@@ -1,7 +1,7 @@
 // game.json 정적 검증기: 이름 참조·컴포넌트·시스템 파라미터 오류를 실행 전에 문자열 목록으로 돌려준다.
 import { parseNotes } from "./music.ts";
 import { SCHEMA_VERSION } from "./migrate.ts";
-import { STRING_REF, VAR_REF } from "./locale.ts";
+import { playerRef, STRING_REF, VAR_REF } from "./locale.ts";
 import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
@@ -18,6 +18,9 @@ import { DIR_ACTIONS } from "./types.ts";
 const PAD_BUTTONS = new Set(
   "A B X Y LB RB LT RT Back Start LS RS Up Down Left Right LStickLeft LStickRight LStickUp LStickDown".split(" "),
 );
+
+/** 플레이어 수 상한 (입력 토큰의 플레이어 번호는 한 자리다) */
+export const MAX_PLAYERS = 4;
 
 /** 엔진이 파라미터 없이 고정 이름으로 내는 이벤트 (씬 전환의 scene) */
 export const FIXED_EVENTS = ["scene", "fsm"] as const;
@@ -49,6 +52,33 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const b of a.pad ?? []) need(PAD_BUTTONS.has(b), `actions.${name}.pad: 없는 버튼 "${b}" (가능: ${[...PAD_BUTTONS].join(" ")})`);
     need(a.label === undefined || (typeof a.label === "string" && a.label !== ""), `actions.${name}.label: 비어 있지 않은 글`);
   }
+  // 여러 플레이어: 수, 플레이어별 값, 2번부터의 키, 씬이 덮어쓰는 값, 프리팹의 pawn 번호
+  const players = def.players;
+  const playerCount = players?.count ?? 1;
+  if (players) {
+    need(Number.isInteger(players.count) && players.count >= 1 && players.count <= MAX_PLAYERS, `players.count: 1~${MAX_PLAYERS} 정수 (${players.count})`);
+    need((players.keys ?? []).length < Math.max(players.count, 1), `players.keys: 2번 플레이어부터 한 칸씩이라 ${players.count - 1}칸까지 (${players.keys?.length}칸)`);
+    const taken = new Map<string, string>(Object.entries(def.actions ?? {}).flatMap(([name, a]) => (a.keys ?? []).map((k): [string, string] => [k.toLowerCase(), `actions.${name}`])));
+    (players.keys ?? []).forEach((map, i) => {
+      for (const [action, keys] of Object.entries(map ?? {})) {
+        const at = `players.keys[${i}].${action}`;
+        need(Object.hasOwn(def.actions ?? {}, action), `${at}: 없는 액션 "${action}"`);
+        for (const k of Array.isArray(keys) ? keys : []) {
+          need(!taken.has(k.toLowerCase()), `${at}: 키 "${k}" 는 ${taken.get(k.toLowerCase())} 가 이미 쓴다 (한 키는 한 플레이어의 한 액션에만)`);
+          taken.set(k.toLowerCase(), at);
+        }
+      }
+    });
+  }
+  for (const [name, sc] of Object.entries(def.scenes ?? {}))
+    for (const [k, v] of Object.entries(sc?.players?.vars ?? {})) need(typeof players?.vars?.[k] === typeof v && Object.hasOwn(players?.vars ?? {}, k), `scenes.${name}.players.vars.${k}: players.vars 에 있는 값을 같은 타입으로만 덮어쓴다`);
+  /** 화면이 읽는 이름 ({변수}·HUD repeat·bar): 전역 값이거나 "p1.score" 꼴의 플레이어별 값인가 (number 면 숫자여야 한다) */
+  const shown = (n: string, vars: GameDef["vars"], number = false) => {
+    const p = playerRef(n);
+    if (!p) return n in vars && (!number || isNumberVar(n));
+    const v = Object.hasOwn(players?.vars ?? {}, p.name) ? players?.vars?.[p.name] : undefined;
+    return p.player >= 1 && p.player <= playerCount && v !== undefined && (!number || typeof v === "number");
+  };
   // 스프라이트 / 애니메이션
   const whole = (n: unknown) => typeof n === "number" && Number.isInteger(n);
   for (const [name, im] of Object.entries(def.images ?? {}))
@@ -236,13 +266,13 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       need(Array.isArray(texts) && texts.length === langs?.length && texts.every((t) => typeof t === "string" && t !== ""), `locale.strings.${k}: 언어마다 글 하나씩 필요 (langs ${langs?.length}개)`);
       for (const t of Array.isArray(texts) ? texts : []) {
         need(typeof t !== "string" || !t.includes("{@"), `locale.strings.${k}: 문자열 안에서 다른 문자열({@키})을 쓰지 않는다`);
-        for (const m of typeof t === "string" ? t.matchAll(VAR_REF) : []) need(m[1] in def.vars, `locale.strings.${k}: 없는 변수 {${m[1]}}`);
+        for (const m of typeof t === "string" ? t.matchAll(VAR_REF) : []) need(shown(m[1], def.vars), `locale.strings.${k}: 없는 변수 {${m[1]}}`);
       }
     }
   }
   /** 글(HUD text·label.text)의 {변수}·{@문자열 키} 가 있는 이름인지 */
   const textRefs = (ok: (cond: unknown, msg: string) => void, where: string, text: string, vars: GameDef["vars"]) => {
-    for (const m of text.matchAll(VAR_REF)) ok(m[1] in vars, `${where}: 없는 변수 {${m[1]}}`);
+    for (const m of text.matchAll(VAR_REF)) ok(shown(m[1], vars), `${where}: 없는 변수 {${m[1]}}`);
     for (const m of text.matchAll(STRING_REF)) ok(strings.has(m[1]), `${where}: locale.strings 에 없는 문자열 {@${m[1]}}`);
     ok(text.replace(STRING_REF, "").indexOf("{@") < 0, `${where}: 잘못 쓴 문자열 참조 "${text}" ({@키} 꼴로)`);
   };
@@ -294,6 +324,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       need(id === undefined || id === "" || (typeof id === "string" && Object.hasOwn(def.dialogues ?? {}, id)), `prefabs.${name}.components.dialogue.id: dialogues 에 없는 대사 "${id}"`);
     }
     if (comps?.button) buttonRefs(need, `prefabs.${name}.components.button`, comps.button);
+    const pawn = comps?.pawn?.player;
+    need(pawn === undefined || (typeof pawn === "number" && Number.isInteger(pawn) && pawn >= 1 && pawn <= playerCount), `prefabs.${name}.components.pawn.player: 1~${playerCount} (game.json players.count) 의 플레이어 번호 (${pawn})`);
     const blend = comps?.look?.blend;
     need(blend === undefined || BLEND_MODES.includes(blend as Blend), `prefabs.${name}.components.look.blend: ${BLEND_MODES.join("·")} 중 하나 ("${blend}")`);
     if (!label) continue;
@@ -502,11 +534,11 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       nd([h.text, h.repeat, h.bar].filter((x) => x !== undefined).length === 1, "hud: text·repeat·bar 중 하나만");
       textRefs(nd, "hud", h.text ?? "", d.vars);
       if (h.bar) {
-        for (const k of [h.bar.value, h.bar.max]) nd(k in d.vars && isNumberVar(k), `hud: bar 에 숫자 vars 가 아닌 "${k}"`);
+        for (const k of [h.bar.value, h.bar.max]) nd(shown(k, d.vars, true), `hud: bar 에 숫자 vars 가 아닌 "${k}"`);
         nd(h.bar.w > 0 && h.bar.h > 0 && !h.icon, "hud: bar 는 w·h 가 양수이고 icon 을 쓰지 않는다");
       }
       if (h.icon) nd(sprites.has(h.icon) && !isRig(h.icon), `hud: 없는 스프라이트 icon "${h.icon}" (뼈대 그림은 엔티티 sprite 로만)`);
-      if (h.repeat) nd(h.repeat in d.vars && isNumberVar(h.repeat) && h.icon, `hud: repeat 는 숫자 vars 변수와 icon 필요 ("${h.repeat}")`);
+      if (h.repeat) nd(shown(h.repeat, d.vars, true) && h.icon, `hud: repeat 는 숫자 vars 변수와 icon 필요 ("${h.repeat}")`);
     }
     for (const l of d.backdrop?.layers ?? []) nd(sprites.has(l.sprite) && !isRig(l.sprite), `backdrop.layers: 없는 스프라이트 "${l.sprite}" (뼈대 그림은 엔티티 sprite 로만)`);
   }
@@ -536,6 +568,7 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
   for (const [c, b] of Object.entries(BUILTIN_COMPONENTS)) check(`components.${c}`, keys(b.fields), "camel");
   for (const [c, fields] of Object.entries(def.components ?? {})) check(`components.${c}`, keys(fields), "camel");
   check("vars", keys(def.vars), "camel");
+  check("players.vars", keys(def.players?.vars), "camel");
   check("locale.strings", keys(def.locale?.strings), "camel");
   for (const [s, sc] of Object.entries(def.scenes ?? {})) check(`scenes.${s}.vars`, keys(sc?.vars), "camel");
   check("systems", keys(systems), "camel");

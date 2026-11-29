@@ -159,6 +159,17 @@ export function gameSchema(registry: SystemRegistry): S {
           ),
         ),
         vars: map(scalarS),
+        players: {
+          ...obj(
+            {
+              count: { ...num, description: "플레이어 수 1~4" },
+              vars: { ...map(scalarS), description: "플레이어별 값 (플레이어마다 사본). 글에서 {p1.score}, HUD repeat·bar 에서 \"p1.lives\"" },
+              keys: { ...arr(map(arr(str))), description: "한 키보드로 함께 할 때 2번부터의 키: [{ 액션: 키들 }, …]" },
+            },
+            ["count"],
+          ),
+          description: "여러 플레이어: 입력이 플레이어마다 따로 들어온다 (조종 대상은 컴포넌트 pawn.player)",
+        },
         components: { ...map(map(scalarS)), description: "게임 컴포넌트 선언: 이름 → { 필드: 기본값 } (기본값 타입이 필드 타입). {} 는 태그. 빌트인(schema/systems.md 끝의 blink·fsm·lifespan·parent 등)과 시스템 전용 컴포넌트(schema/systems.md)는 선언하지 않는다" },
         sprites: {
           ...map(
@@ -282,6 +293,7 @@ export function gameSchema(registry: SystemRegistry): S {
             hud,
             widgets: widgetsSchema,
             vars: map(scalarS),
+            players: { ...obj({ vars: map(scalarS) }), description: "씬 진입 시 모든 플레이어의 값을 덮어씀" },
             bgm: str,
             onWin: str,
             onLose: str,

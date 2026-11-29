@@ -68,3 +68,16 @@ test("inputMove: 스틱 토큰은 리플레이·해시를 지킨다 (같은 입�
   assert.deepEqual(run(), run());
   assert.deepEqual(run().held, ["right"]);
 });
+
+test("inputMove: pawn 이 있는 엔티티는 그 플레이어의 입력만 듣고, 없는 엔티티는 누구의 입력이든 듣는다", () => {
+  const d: GameDef = {
+    ...def,
+    players: { count: 2 },
+    prefabs: { one: { components: { hero: {}, pawn: { player: 1 } } }, two: { components: { hero: {}, pawn: { player: 2 } } }, hero: def.prefabs.hero },
+    initial: [{ prefab: "one", pos: { x: 20, y: 50 } }, { prefab: "two", pos: { x: 80, y: 50 } }, { prefab: "hero", pos: { x: 50, y: 50 } }],
+  };
+  assert.deepEqual(validateDef(d, systems), []);
+  const s = step(d, systems, createState(d, 1), ["right", "2:left", "2:~0,100"]);
+  assert.deepEqual(entities(s).map((e) => e.vel), [{ x: 20, y: 0 }, { x: 0, y: 20 }, { x: 0, y: 20 }], "2번은 스틱(아래)으로, pawn 이 없으면 가진 플레이어 중 번호가 가장 작은 쪽의 스틱으로");
+  assert.deepEqual(entities(step(d, systems, s, ["2:right"])).map((e) => e.vel.x), [0, 20, 20]);
+});

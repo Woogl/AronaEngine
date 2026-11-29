@@ -427,7 +427,7 @@ test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 �
 });
 
 test("포인터: '@x,y' 토큰은 ctx.pointer 가 되고 액션이 아니다", () => {
-  assert.deepEqual(parseInput(["steer", "@30,40"]), { actions: new Set(["steer"]), pointer: { x: 30, y: 40 }, stick: undefined });
+  assert.deepEqual(parseInput(["steer", "@30,40"])[0], { actions: new Set(["steer"]), pointer: { x: 30, y: 40 }, stick: undefined });
   const d = { ...base(), scenes: undefined, startScene: undefined };
   let s = createState(d, 1);
   s = step(d, systems, s, ["@30,10"]);
@@ -436,10 +436,10 @@ test("포인터: '@x,y' 토큰은 ctx.pointer 가 되고 액션이 아니다", (
 });
 
 test("스틱: '~x,y' 토큰은 ctx.stick(길이 0~1, 넘으면 1 로 묶음)이 되고 액션이 아니다", () => {
-  assert.deepEqual(parseInput(["left", "~-60,80"]), { actions: new Set(["left"]), pointer: undefined, stick: { x: -0.6, y: 0.8 } });
-  const far = parseInput(["~300,400"]).stick!;
+  assert.deepEqual(parseInput(["left", "~-60,80"])[0], { actions: new Set(["left"]), pointer: undefined, stick: { x: -0.6, y: 0.8 } });
+  const far = parseInput(["~300,400"])[0].stick!;
   assert.ok(Math.abs(far.x - 0.6) < 1e-9 && Math.abs(far.y - 0.8) < 1e-9, `끝을 넘으면 길이 1: ${JSON.stringify(far)}`);
-  for (const bad of ["~x,1", "~,", "~0,0", "~0.5,0", "~5,5,9"]) assert.equal(parseInput([bad]).stick, undefined, `정수 둘이 아니거나 0,0 인 토큰은 무시: ${bad}`);
+  for (const bad of ["~x,1", "~,", "~0,0", "~0.5,0", "~5,5,9"]) assert.equal(parseInput([bad])[0].stick, undefined, `정수 둘이 아니거나 0,0 인 토큰은 무시: ${bad}`);
   assert.match(validateDef({ ...base(), actions: { ...base().actions, "~go": { keys: [] } } }, systems).join("\n"), /actions\.~go: "@"·"~" 로 시작하는 이름은/);
 });
 

@@ -37,3 +37,11 @@ test("followPointer: action 을 누를 때만 포인터 쪽으로 speed*dt, 가�
   s = step(def, systems, s, ["steer", "@50,35"]); // 5px 남음: 넘치지 않고 도착
   assert.equal(entities(s)[0].pos.y, 35);
 });
+
+test("followPointer: pawn 이 있는 엔티티는 그 플레이어의 포인터만 따라간다", () => {
+  const d: GameDef = { ...def, players: { count: 2 }, prefabs: { hero: { components: { hero: {}, pawn: { player: 2 } } } } };
+  assert.deepEqual(validateDef(d, systems), []);
+  const s = step(d, systems, createState(d, 1), ["steer", "@50,10"]);
+  assert.equal(entities(s)[0].pos.y, 50, "1번의 포인터는 듣지 않는다");
+  assert.equal(entities(step(d, systems, s, ["2:steer", "2:@50,90"]))[0].pos.y, 60);
+});

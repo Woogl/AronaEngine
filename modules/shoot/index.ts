@@ -53,14 +53,17 @@ const shoot = system(
     "muzzle px 앞에서 나온다 (pivot [x,y] 면 몸 가운데 대신 그만큼 옮긴 총 자리에서, x 는 바라보는 쪽으로 뒤집힘). 거르기: reach(aimAt 이 그 거리 안), lineOfSight 면 aimAt 까지 solid 타일이 가리지 않을 때만, onlyIf/skipIf(엔티티의 컴포넌트.필드 > 0 일 때만/아닐 때만), states 면 엔티티의 fsm.state 가 그중 하나일 때만 (이름은 검증하지 않으니 오타면 쏘지 않는다). 쏘면 fireEvent",
   (ctx, p) => {
     const tick = ctx.game.sceneTick;
-    if (p.action ? !(p.trigger === "press" ? ctx.pressed : ctx.input).has(p.action) : tick % p.everyTicks !== 0) return;
+    if (!p.action && tick % p.everyTicks !== 0) return;
     const volley = Math.floor(tick / p.everyTicks);
     const target = p.aimAt ? firstPos(ctx, p.aimAt) : undefined;
     if (p.aimAt && p.reach !== undefined && !target) return;
-    const up = p.upAction !== undefined && ctx.input.has(p.upAction);
     const ring = p.spread >= 360;
     const step = ring ? 360 / p.count : p.count > 1 ? p.spread / (p.count - 1) : 0;
     for (const { t, row } of ctx.rows(p.tag)) {
+      const pawn = numCol(t, "pawn.player");
+      const who = pawn ? ctx.player(pawn[row]) : ctx;
+      if (p.action && !(p.trigger === "press" ? who.pressed : who.input).has(p.action)) continue;
+      const up = p.upAction !== undefined && who.input.has(p.upAction);
       if (p.onlyIf !== undefined && !((numCol(t, p.onlyIf)?.[row] ?? 0) > 0)) continue;
       if (p.skipIf !== undefined && (numCol(t, p.skipIf)?.[row] ?? 0) > 0) continue;
       if (p.states && !p.states.includes(String(fieldCol(t, "fsm.state")?.[row]))) continue;
@@ -76,7 +79,7 @@ const shoot = system(
       if (target && p.lineOfSight && raycast(ctx.def, { x, y }, target)) continue;
       let ux: number, uy: number;
       let speed = p.speed;
-      const sideways = ctx.input.has("left") || ctx.input.has("right");
+      const sideways = who.input.has("left") || who.input.has("right");
       const upHere = up && !(p.upSkipIf !== undefined && (numCol(t, p.upSkipIf)?.[row] ?? 0) > 0); // 숙인 동안 등은 위로 못 겨눈다
       if (upHere && p.diagonalUp && sideways) [ux, uy] = [(c.facing[row] || 1) * Math.SQRT1_2, -Math.SQRT1_2];
       else if (upHere) [ux, uy] = AIMS.up;

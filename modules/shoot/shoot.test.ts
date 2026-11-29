@@ -153,3 +153,14 @@ test("총 자리: pivot 만큼 옮긴 자리(x 는 바라보는 쪽으로 뒤집
   assert.deepEqual(at("facing"), [[90, 90]], "왼쪽을 보는 총: x 100 - 4 - 6, y 100 - 10");
   assert.deepEqual(at("up"), [[96, 84]]);
 });
+
+test("pawn: 버튼 사격은 그 플레이어가 누를 때만 쏜다", () => {
+  const def = world([{ use: "shoot", with: { ...base, everyTicks: 10, action: "fire", aim: "facing", upAction: "up" } }]);
+  def.players = { count: 2 };
+  def.prefabs.gun.components = { gun: {}, pawn: { player: 2 } };
+  assert.deepEqual(validateDef(def, systems), []);
+  assert.equal(bullets(run(def, [["fire"]])).length, 0, "1번이 눌러도 쏘지 않는다");
+  const [b] = bullets(run(def, [["2:fire", "up"]]));
+  assert.equal(b.vel.y, 0, "위 겨누기도 그 플레이어의 입력만: 1번의 up 은 듣지 않는다");
+  assert.equal(bullets(run(def, [["2:fire", "2:up"]]))[0].vel.y, -100);
+});

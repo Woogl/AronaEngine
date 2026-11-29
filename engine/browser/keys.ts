@@ -10,16 +10,16 @@ export type Keymap = Record<string, string[]>;
 const RESERVED = ["r", "Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock", "Process", "Dead", "Unidentified", "HangulMode", "HanjaMode"];
 
 /** 키 이름을 맞춘다: 글자 하나는 소문자로 (Shift·CapsLock 이 켜져 있어도, 누른 채 Shift 를 눌러 뗄 때 "D" 가 와도 같은 키로 듣게). 표·찾기 모두 이것을 거친다 */
-const normalize = (key: string) => (key.length === 1 ? key.toLowerCase() : key);
+export const keyName = (key: string) => (key.length === 1 ? key.toLowerCase() : key);
 
 /** game.json 의 키 (키보드로 누르는 액션만) */
 export function defaultKeys(def: GameDef): Keymap {
-  return Object.fromEntries(Object.entries(def.actions).filter(([, a]) => a.keys.length > 0).map(([name, a]) => [name, a.keys.map(normalize)]));
+  return Object.fromEntries(Object.entries(def.actions).filter(([, a]) => a.keys.length > 0).map(([name, a]) => [name, a.keys.map(keyName)]));
 }
 
 /** action 의 키를 key 하나로 바꾼 새 표. 그 키를 쓰던 다른 액션은 그 키를 잃고, 키가 하나도 안 남으면 action 이 쓰던 키를 받는다 (맞바꾸기). 없는 액션·예약된 키면 그대로 */
 export function rebind(map: Keymap, action: string, key: string): Keymap {
-  key = normalize(key);
+  key = keyName(key);
   if (!Object.hasOwn(map, action) || RESERVED.includes(key)) return map;
   const old = map[action];
   const out: Keymap = {};
@@ -35,7 +35,7 @@ export function rebind(map: Keymap, action: string, key: string): Keymap {
 
 /** 저장된 키를 game.json 의 키 위에 덮는다. 지금 있는 액션의 맞는 값만 쓰고, 게임이 바뀌어 새 액션의 기본 키가 저장된 키와 겹치면 그 키는 저장된 쪽이 갖는다. 저장된 값끼리 키가 겹치거나 키가 하나도 없는 액션이 생기면 저장된 값을 버린다 */
 export function merged(base: Keymap, saved: Record<string, unknown>, valid: (v: unknown) => v is string[]): Keymap {
-  const mine = new Map(Object.keys(base).filter((n) => valid(saved[n])).map((n) => [n, (saved[n] as string[]).map(normalize)]));
+  const mine = new Map(Object.keys(base).filter((n) => valid(saved[n])).map((n) => [n, (saved[n] as string[]).map(keyName)]));
   const all = [...mine.values()].flat();
   const taken = new Set(all);
   if (taken.size !== all.length) return base;
@@ -57,10 +57,12 @@ export function keyLabel(key: string): string {
 export function createKeymap(def: GameDef) {
   const storageKey = `arona:${def.id}:keys`;
   const base = defaultKeys(def);
+  // 2번 플레이어부터의 키(game.json players.keys)는 1번의 액션에 줄 수 없다
+  const others = new Set((def.players?.keys ?? []).flatMap((m) => Object.values(m).flat().map(keyName)));
   let map = base;
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
-    const valid = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every((k) => typeof k === "string" && !RESERVED.includes(normalize(k)));
+    const valid = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every((k) => typeof k === "string" && !RESERVED.includes(keyName(k)) && !others.has(keyName(k)));
     // 저장된 값은 지금 있는 액션의 것만 쓴다 (게임이 바뀌어 사라진 액션·깨진 값은 버린다)
     if (typeof saved === "object" && saved !== null) map = merged(base, saved as Record<string, unknown>, valid);
   } catch {
@@ -84,9 +86,9 @@ export function createKeymap(def: GameDef) {
   };
   return {
     /** 이 키가 누르는 액션 */
-    actionOf: (key: string) => byKey.get(normalize(key)),
+    actionOf: (key: string) => byKey.get(keyName(key)),
     all: (): Keymap => structuredClone(map),
-    set: (action: string, key: string) => store(rebind(map, action, key)),
+    set: (action: string, key: string) => void (others.has(keyName(key)) || store(rebind(map, action, key))),
     /** 기본 키(game.json)로 */
     reset: () => store(base),
   };
@@ -101,9 +103,9 @@ const TEXT = {
 };
 
 /** 키 설정 화면을 띄운다 (게임 위의 DOM). 열려 있는 동안 키 입력은 이 화면만 받는다. 닫히면 onClose */
-export function openKeySettings(def: GameDef, keymap: ReturnType<typeof createKeymap>, vars: State["vars"], onClose: () => void) {
+export function openKeySettings(def: GameDef, keymap: ReturnType<typeof createKeymap>, state: Pick<State, "vars" | "players">, onClose: () => void) {
   // 엔진 글은 한국어·영어만: 게임의 지금 언어가 ko 로 시작하면 한국어, 언어 표가 없어도 한국어
-  const lang = def.locale ? (def.locale.langs[langIndex(def, vars)].startsWith("ko") ? 0 : 1) : 0;
+  const lang = def.locale ? (def.locale.langs[langIndex(def, state.vars)].startsWith("ko") ? 0 : 1) : 0;
   const t = (k: keyof typeof TEXT) => TEXT[k][lang];
   const actions = Object.keys(defaultKeys(def));
   const rows = [...actions, "reset", "close"];
@@ -132,7 +134,7 @@ export function openKeySettings(def: GameDef, keymap: ReturnType<typeof createKe
       const value = document.createElement("span");
       if (name === "reset" || name === "close") label.textContent = t(name);
       else {
-        label.textContent = def.actions[name].label ? renderText(def, vars, def.actions[name].label) : name;
+        label.textContent = def.actions[name].label ? renderText(def, state, def.actions[name].label) : name;
         value.textContent = capturing && i === at ? t("press") : map[name].map(keyLabel).join(" · ");
         value.style.color = "#ffd166";
       }
