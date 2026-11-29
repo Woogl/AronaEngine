@@ -41,7 +41,7 @@ export const brawler: Policy = (s) => {
   if (Math.abs(dx) > want + 10) out.push(dx > 0 ? "right" : "left");
   else if (Math.abs(dx) < want - 30) out.push(dx > 0 ? "left" : "right");
   else if (Math.sign(dx) !== Math.sign(Number(hero.facing) || 1) && (hstate === "idle" || hstate === "walk")) out.push(dx > 0 ? "right" : "left");
-  if (Math.abs(dy) < 14 && Math.abs(dx) < want + 24 && s.tick % 5 === 0) out.push(has(f, C.brute) || has(f, C.boss) ? (s.tick % 60 === 0 ? "kick" : "attack") : "attack");
+  if (Math.abs(dy) < 14 && Math.abs(dx) < want + 24 && s.tick % 5 === 0) out.push(has(f, C.brute) || has(f, C.boss) || has(f, C.thug) ? (s.tick % 60 === 0 ? "kick" : "attack") : "attack");
   if (has(f, C.imp) && Math.abs(dy) < 14 && Math.abs(dx) > 160 && Math.abs(dx) < 260 && s.tick % 50 === 0) out.push("kick");
   return out;
 };

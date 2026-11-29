@@ -72,7 +72,10 @@
     "brute": {},
     "pickup": {"heal":0,"power":0,"weapon":"","ammo":0},
     "gunner": {},
-    "sniper": {}
+    "sniper": {},
+    "skulk": {},
+    "thug": {},
+    "ram": {}
   },
   "initial": [],
   "systems": [
@@ -259,6 +262,42 @@
             "launch": true,
             "shot": "slug",
             "speed": 960
+          },
+          "skulk_strike": {
+            "ticks": 15,
+            "hitAt": [4],
+            "reach": [0,72],
+            "depth": 16,
+            "damage": 5,
+            "knock": 90,
+            "stop": 4,
+            "height": 56,
+            "step": 160,
+            "stepTicks": 6
+          },
+          "thug_strike": {
+            "ticks": 30,
+            "hitAt": [5,20],
+            "reach": [0,92],
+            "depth": 20,
+            "damage": 9,
+            "knock": 150,
+            "stop": 6,
+            "height": 74
+          },
+          "ram_rush": {
+            "ticks": 42,
+            "hitAt": [2,6,10,14,18,22,26,30,34],
+            "reach": [0,70],
+            "depth": 20,
+            "damage": 14,
+            "knock": 320,
+            "stop": 8,
+            "height": 70,
+            "launch": true,
+            "once": true,
+            "step": 430,
+            "stepTicks": 36
           }
         },
         "speed": 230,
@@ -287,7 +326,10 @@
           "brute": {"speed":70,"gap":97,"lane":14,"cool":[60,100],"windup":42,"speedY":49,"attack":"strike"},
           "boss": {"speed":90,"gap":161,"lane":24,"cool":[40,70],"windup":42,"speedY":63,"attack":"slam"},
           "gunner": {"speed":110,"speedY":80,"gap":260,"lane":8,"cool":[50,90],"windup":24,"attack":"shoot"},
-          "sniper": {"speed":80,"speedY":60,"gap":420,"lane":6,"cool":[100,150],"windup":60,"attack":"shoot"}
+          "sniper": {"speed":80,"speedY":60,"gap":420,"lane":6,"cool":[100,150],"windup":60,"attack":"shoot"},
+          "skulk": {"speed":165,"speedY":110,"gap":66,"lane":10,"cool":[20,50],"windup":14,"attack":"strike"},
+          "thug": {"speed":95,"speedY":66,"gap":84,"lane":12,"cool":[50,90],"windup":30,"attack":"strike"},
+          "ram": {"speed":90,"speedY":70,"gap":230,"lane":8,"cool":[70,110],"windup":42,"attack":"rush"}
         },
         "maxAttackers": 2,
         "settle": 6,
@@ -325,27 +367,27 @@
         "stages": ["stage1","stage2","stage3","stage4","stage5","stage6"],
         "zones": {
           "stage1": [
-            {"x":800,"waves":[["goblin","goblin"],["goblin","goblin"]]},
-            {"x":1700,"waves":[["goblin","imp"],["goblin","goblin","imp"]]}
+            {"x":800,"waves":[["goblin","goblin"],["skulk","skulk","skulk"]]},
+            {"x":1700,"waves":[["goblin","imp"],["goblin","skulk","skulk","imp"]]}
           ],
           "stage2": [
-            {"x":900,"waves":[["goblin","goblin","imp"],["brute"]]},
-            {"x":1900,"waves":[["gunner","goblin"],["goblin","gunner","goblin"]],"drop":"item_glove"}
+            {"x":900,"waves":[["goblin","thug","imp"],["brute"]]},
+            {"x":1900,"waves":[["gunner","goblin"],["skulk","gunner","thug"]],"drop":"item_glove"}
           ],
           "stage3": [
-            {"x":900,"waves":[["imp","gunner","goblin"],["brute","goblin"]]},
-            {"x":1900,"waves":[["sniper","goblin","goblin"],["gunner","sniper","goblin"]],"drop":"item_kit"}
+            {"x":900,"waves":[["ram","imp","goblin"],["brute","skulk","skulk"]]},
+            {"x":1900,"waves":[["sniper","thug","goblin"],["gunner","sniper","ram"]],"drop":"item_kit"}
           ],
           "stage4": [
-            {"x":900,"waves":[["brute","imp","imp"],["sniper","goblin","gunner"]]},
-            {"x":1900,"waves":[["brute","brute"],["gunner","gunner","sniper"]],"drop":"item_glove"}
+            {"x":900,"waves":[["brute","imp","imp"],["sniper","ram","gunner"]]},
+            {"x":1900,"waves":[["brute","thug"],["gunner","gunner","sniper"]],"drop":"item_glove"}
           ],
           "stage5": [
-            {"x":900,"waves":[["goblin","goblin","gunner","imp"],["brute","sniper"]]},
-            {"x":1900,"waves":[["brute","gunner","gunner"],["sniper","sniper","goblin","goblin"]],"drop":"item_kit"}
+            {"x":900,"waves":[["skulk","skulk","gunner","imp"],["brute","sniper","ram"]]},
+            {"x":1900,"waves":[["brute","gunner","thug"],["sniper","sniper","goblin","ram"]],"drop":"item_kit"}
           ],
           "stage6": [
-            {"x":900,"waves":[["goblin","brute","imp"],["goblin","gunner","sniper","imp"]],"drop":"item_kit"},
+            {"x":900,"waves":[["thug","brute","imp"],["skulk","gunner","sniper","ram"]],"drop":"item_kit"},
             {"x":1920,"waves":[["boss"]]}
           ]
         },
@@ -356,7 +398,7 @@
         "spawnGap": 40,
         "spawnInset": 20,
         "spawnCool": [30,25],
-        "summon": ["goblin","goblin","imp"],
+        "summon": ["skulk","goblin","imp"],
         "summonOn": "summon",
         "goText": "GO ▶",
         "blinkTicks": 20,
@@ -414,6 +456,57 @@
           "down": "goblin_down",
           "getup": "goblin_getup",
           "dead": "goblin_down"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "skulk",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "skulk_idle",
+          "walk": "skulk_walk",
+          "windup": "skulk_windup",
+          "strike": "skulk_strike",
+          "hurt": "skulk_hurt",
+          "down": "skulk_down",
+          "getup": "skulk_getup",
+          "dead": "skulk_down"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "thug",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "thug_idle",
+          "walk": "thug_walk",
+          "windup": "thug_windup",
+          "strike": "thug_strike",
+          "hurt": "thug_hurt",
+          "down": "thug_down",
+          "getup": "thug_getup",
+          "dead": "thug_down"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "ram",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "ram_idle",
+          "walk": "ram_walk",
+          "windup": "ram_windup",
+          "hurt": "ram_hurt",
+          "down": "ram_down",
+          "getup": "ram_getup",
+          "dead": "ram_down",
+          "rush": "ram_rush"
         }
       }
     },
@@ -524,7 +617,17 @@
     {
       "use": "rules",
       "with": {
-        "koScore": {"goblin":100,"imp":120,"brute":300,"boss":2000,"gunner":150,"sniper":200},
+        "koScore": {
+          "goblin": 100,
+          "imp": 120,
+          "brute": 300,
+          "boss": 2000,
+          "gunner": 150,
+          "sniper": 200,
+          "skulk": 80,
+          "thug": 180,
+          "ram": 160
+        },
         "loseScene": "gameover",
         "ko": "ko",
         "knockout": "knockout",
@@ -536,7 +639,10 @@
           "imp": [{"prefab":"item_shotgun","chance":1},{"prefab":"item_bandage","chance":0.15}],
           "brute": [{"prefab":"item_bandage","chance":1}],
           "gunner": [{"prefab":"item_pistol","chance":1},{"prefab":"item_bandage","chance":0.15}],
-          "sniper": [{"prefab":"item_rifle","chance":1},{"prefab":"item_bandage","chance":0.25}]
+          "sniper": [{"prefab":"item_rifle","chance":1},{"prefab":"item_bandage","chance":0.25}],
+          "skulk": [{"prefab":"item_bandage","chance":0.08}],
+          "thug": [{"prefab":"item_bandage","chance":0.35}],
+          "ram": [{"prefab":"item_bandage","chance":0.25}]
         },
         "dropInset": 80,
         "dropGap": 56,
