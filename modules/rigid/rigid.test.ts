@@ -1,0 +1,107 @@
+// rigid 모듈 테스트: 쌓기, 스냅샷에서 이어 가도 같은 결과, 게임이 고친 값, 삭제, 충돌 이벤트, kinematic
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { has, withSystemComponents } from "../../engine/sim/components.ts";
+import { entities } from "../../engine/sim/ecs.ts";
+import { builtinSystems } from "../../engine/sim/systems.ts";
+import type { GameDef, State } from "../../engine/sim/types.ts";
+import { validateDef } from "../../engine/sim/validate.ts";
+import { createState, hashState, step } from "../../engine/sim/world.ts";
+import { systems as mod } from "./index.ts";
+
+const systems = { ...builtinSystems, ...mod };
+const game = (initial: GameDef["initial"], extra: Partial<GameDef> = {}): GameDef =>
+  withSystemComponents(
+    {
+      id: "g",
+      title: "g",
+      description: "g",
+      tickRate: 60,
+      world: { width: 400, height: 300, background: "#000" },
+      actions: {},
+      vars: {},
+      components: { crate: {}, lift: {} },
+      prefabs: {
+        space: { components: { space: { gy: 900 } }, collider: { w: 0, h: 0 } },
+        floor: { components: { body: { kind: "fixed" } }, collider: { w: 400, h: 20 } },
+        crate: { components: { crate: {}, body: {}, look: {} }, collider: { w: 20, h: 20 } },
+        ball: { components: { body: { bounce: 0.8 } }, collider: { shape: "circle", w: 20, h: 20 } },
+        lift: { components: { lift: {}, body: { kind: "kinematic" } }, collider: { w: 60, h: 10 } },
+      },
+      initial: [{ prefab: "space", pos: { x: 0, y: 0 } }, { prefab: "floor", pos: { x: 200, y: 290 } }, ...initial],
+      systems: [{ use: "rigid", with: { hitEvent: "hit" } }],
+      ...extra,
+    },
+    systems,
+  ).def;
+const run = (def: GameDef, n: number, s: State = createState(def, 1)) => {
+  for (let i = 0; i < n; i++) s = step(def, systems, s, []);
+  return s;
+};
+const crates = (s: State) => entities(s).filter((e) => has(e, "crate"));
+const tower = (n: number) => Array.from({ length: n }, (_, i) => ({ prefab: "crate", pos: { x: 200, y: 270 - i * 20 } }));
+
+test("쌓기: 상자 탑이 무너지지 않고 제자리에 선다", () => {
+  const def = game(tower(8));
+  assert.deepEqual(validateDef(def, systems), []);
+  const s = run(def, 300);
+  crates(s).forEach((e, i) => {
+    assert.ok(Math.abs(e.pos.x - 200) < 0.5 && Math.abs(e.pos.y - (270 - i * 20)) < 3, `상자 ${i}: ${e.pos.x}, ${e.pos.y}`);
+    assert.ok(Math.abs(Number(e.components.body.angle)) < 0.5);
+  });
+});
+
+test("결정론: State 를 JSON 으로 옮겼다 되살려 이어 가도 (되감기·저장) 끝까지 같은 해시", () => {
+  const def = game([...tower(5), { prefab: "ball", pos: { x: 150, y: 40 }, vel: { x: 120, y: 0 } }]);
+  const whole = run(def, 240);
+  let s = run(def, 100);
+  const other = run(def, 30); // 다른 판이 사이에 끼어도 (캐시를 덮어쓴다) 스냅샷에서 되살린다
+  assert.notEqual(hashState(other), hashState(s));
+  s = run(def, 140, JSON.parse(JSON.stringify(s)) as State);
+  assert.equal(hashState(s), hashState(whole));
+  assert.equal(hashState(run(def, 240)), hashState(whole), "다시 처음부터 돌려도 같다");
+});
+
+test("공은 튕기고, 닿기 시작하면 hitEvent (a < b)", () => {
+  const def = game([{ prefab: "ball", pos: { x: 200, y: 100 } }]);
+  let s = createState(def, 1);
+  let hits = 0, rose = false;
+  for (let i = 0; i < 120; i++) {
+    s = step(def, systems, s, []);
+    for (const e of s.events) if (e.type === "hit") (hits++, assert.ok(e.a < e.b && e.a > 0));
+    if (hits > 0 && entities(s).find((e) => e.prefab === "ball")!.vel.y < -100) rose = true;
+  }
+  assert.ok(hits >= 2 && rose, `hits ${hits}`);
+});
+
+test("게임이 고친 값에서 이어 가고, 사라진 엔티티의 몸은 세계에서도 빠진다", () => {
+  const def = game(tower(2));
+  let s = run(def, 60);
+  const [low, top] = crates(s);
+  // 아래 상자를 지우면 위 상자가 떨어진다
+  const raw = JSON.parse(JSON.stringify(s)) as State;
+  for (const t of raw.ecs.tables) {
+    const i = t.ids.indexOf(low.id);
+    if (i >= 0) (t.cols.x as number[])[i] = 60; // 순간 이동: 탑에서 빼낸다
+  }
+  s = run(def, 90, raw);
+  const [moved, fell] = crates(s);
+  assert.ok(Math.abs(moved.pos.x - 60) < 1 && Math.abs(moved.pos.y - 270) < 1.5, `옮긴 상자 ${moved.pos.x}, ${moved.pos.y}`);
+  assert.ok(Math.abs(fell.pos.y - 270) < 1.5 && fell.id === top.id, `위 상자가 바닥으로 ${fell.pos.y}`);
+});
+
+test("kinematic: 다른 시스템이 옮기는 발판이 위에 놓인 상자를 싣고 간다", () => {
+  const def = game([{ prefab: "lift", pos: { x: 100, y: 200 }, vel: { x: 0, y: -30 } }, { prefab: "crate", pos: { x: 100, y: 185 } }], {
+    systems: [{ use: "move", with: { tag: "lift" } }, { use: "rigid" }],
+  });
+  const s = run(def, 120);
+  const lift = entities(s).find((e) => has(e, "lift"))!, crate = crates(s)[0];
+  assert.ok(Math.abs(lift.pos.y - 140) < 0.01);
+  assert.ok(Math.abs(crate.pos.y - (lift.pos.y - 15)) < 2, `상자 ${crate.pos.y}, 발판 ${lift.pos.y}`);
+});
+
+test("검증: 모르는 kind 는 오류", () => {
+  const def = game([]);
+  def.prefabs.crate.components!.body.kind = "static";
+  assert.match(validateDef(def, systems).join("\n"), /body\.kind: dynamic·fixed·kinematic 중 하나 \("static"\)/);
+});

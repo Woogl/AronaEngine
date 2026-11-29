@@ -23,13 +23,13 @@ const recordsUrl = process.env.ARONA_RECORDS_URL ?? "";
 const define = { ARONA_BUILD: JSON.stringify(buildId()), ARONA_RECORDS: JSON.stringify(recordsUrl) };
 const built: GameDef[] = [];
 for (const g of games) {
-  const out = await build({ entryPoints: [`games/${g}/main.ts`], bundle: true, minify: true, format: "iife", write: false, target: "es2022", charset: "utf8", define });
+  const out = await build({ entryPoints: [`games/${g}/main.ts`], bundle: true, minify: true, format: "esm", write: false, target: "es2022", charset: "utf8", define });
   const js = out.outputFiles[0].text.replace(/<\/script/g, "<\\/script");
   const def = (await import(`../games/${g}/index.ts`)).def as GameDef;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${escapeHtml(def.title)}</title>
 ${meta(def.title, def.description, `thumbs/${g}.png`, `${g}.html`)}
 <style>${await embeddedFontFace(out.outputFiles[0].text)}html,body{margin:0;height:100%;background:#020617;display:flex;align-items:center;justify-content:center}</style></head>
-<body><script>${js}</script>${gameComments(g)}</body></html>`;
+<body><script type="module">${js}</script>${gameComments(g)}</body></html>`;
   writeFileSync(`dist/${g}.html`, html);
   built.push(def);
   console.log(`dist/${g}.html (${(html.length / 1024).toFixed(1)} KB)`);

@@ -29,6 +29,8 @@ export const GAME_API = ["sim/types.ts", "sim/params.ts", "sim/systems.ts", "sim
 export const GAME_TEST_API = ["test/contract.ts", "test/scenario.ts"];
 /** 모듈 테스트(modules/<이름>/*.test.ts)가 추가로 쓸 수 있는 엔진 모듈 (시스템 단위 테스트: 한 틱씩 돌리고 정의를 검증한다) */
 export const MODULE_TEST_API = ["test/contract.ts", "sim/world.ts", "sim/validate.ts"];
+/** 기능 모듈이 import 해도 되는 npm 패키지 (모듈 이름 → 패키지). 직접 만들지 않기로 한 것만: 강체 물리는 검증된 결정론 라이브러리를 들인다 (ROADMAP 물리 방침) */
+export const MODULE_PACKAGES: Record<string, readonly string[]> = { rigid: ["@dimforge/rapier2d-deterministic-compat"] };
 /** sim 층 코드에 나오면 안 되는 브라우저 전역 */
 export const DOM_GLOBALS = /\b(window|document|localStorage|sessionStorage|navigator|requestAnimationFrame|AudioContext|HTMLElement|HTMLCanvasElement|CanvasRenderingContext2D|fetch|WebSocket)\b/;
 /** 엔진 기능을 건너뛰는 호출 (결정론·리플레이·멀티플레이를 깬다). sim 층과 games/ 전부에서 금지. 객체 키·타입 멤버 이름(`performance: 1`)은 괜찮다 */
@@ -79,7 +81,7 @@ export function violation(f: string, spec: string): string | undefined {
   const mod = /^modules\/([^/]+)\//.exec(f);
   if (mod) {
     if (isNode) return isTest ? undefined : "모듈 코드는 node: 모듈을 쓰지 않는다 (테스트 제외)";
-    if (isPkg) return "모듈 코드는 npm 패키지를 import 하지 않는다";
+    if (isPkg) return MODULE_PACKAGES[mod[1]]?.includes(spec) ? undefined : "모듈 코드는 npm 패키지를 import 하지 않는다 (예외는 MODULE_PACKAGES 에 모듈·패키지를 하나씩 적는다)";
     if (target.startsWith(`modules/${mod[1]}/`)) return undefined;
     if (target.startsWith("modules/")) return "모듈끼리 import 하지 않는다 (모듈 하나 = 하는 일 하나. 함께 쓰려면 게임이 둘 다 켠다)";
     if (!engine) return "모듈은 엔진(engine)만 쓴다 (게임·tools 를 모른다)";
