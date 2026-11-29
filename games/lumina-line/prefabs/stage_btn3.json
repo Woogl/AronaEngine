@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "stage_btn",
+  "components": {"stage_btn":{"n":3},"button":{"emit":"launch","focused":false},"label":{"text":"3  균열의 밤","size":22}}
+}

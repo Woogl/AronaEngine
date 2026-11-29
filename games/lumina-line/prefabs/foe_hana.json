@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "hana",
+  "components": {"foe":{},"unit":{"side":-1},"look":{"tint":"#4b1f80","mix":0.58}},
+  "facing": -1
+}

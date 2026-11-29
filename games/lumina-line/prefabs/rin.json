@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "girl",
+  "components": {
+    "rin": {},
+    "unit": {
+      "hp": 520,
+      "max": 520,
+      "atk": 46,
+      "range": 58,
+      "every": 54,
+      "speed": 52,
+      "shot": "",
+      "splash": 0,
+      "heal": 0,
+      "skill": "blade",
+      "power": 300,
+      "reach": 170,
+      "secs": 0,
+      "need": 540,
+      "kind": "rin"
+    }
+  },
+  "sprite": "rin_walk"
+}

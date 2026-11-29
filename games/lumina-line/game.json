@@ -1,0 +1,593 @@
+{
+  "$schema": "../../schema/game.schema.json",
+  "schemaVersion": 1,
+  "id": "lumina-line",
+  "title": "루미나 라인",
+  "description": "빛의 소녀 카드를 내보내 레인을 밀고 나가 그림자 기지를 무너뜨리는 2.5D 타워 오펜스.",
+  "tags": ["전략","타워 디펜스","카드 게임","귀여운","판타지","짧은"],
+  "tickRate": 60,
+  "world": {"width":960,"height":540,"background":"#1a1230"},
+  "pointer": true,
+  "drawOrder": "y",
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "up": {"keys":["ArrowUp"]},
+    "down": {"keys":["ArrowDown","s"]},
+    "confirm": {"keys":[" ","Enter"],"pad":["A","Start"],"label":"고르기"},
+    "tap": {"keys":[],"mouse":["left"]},
+    "one": {"keys":["1"],"pad":["X"],"label":"카드 1"},
+    "two": {"keys":["2"],"pad":["Y"],"label":"카드 2"},
+    "three": {"keys":["3"],"pad":["B"],"label":"카드 3"},
+    "four": {"keys":["4"],"pad":["RB"],"label":"카드 4"},
+    "q": {"keys":["q"],"pad":["LB"],"label":"스킬 1"},
+    "w": {"keys":["w"],"pad":["LT"],"label":"스킬 2"},
+    "e": {"keys":["e"],"pad":["RT"],"label":"스킬 3"},
+    "r": {"keys":["r"],"pad":["Back"],"label":"스킬 4"}
+  },
+  "vars": {
+    "stage": 1,
+    "stageName": "",
+    "cleared": 0,
+    "cost": 4,
+    "costMax": 10,
+    "costT": 0,
+    "costTicks": 54,
+    "gauge": 0,
+    "gaugeMax": 1000,
+    "baseHp": 3000,
+    "baseMax": 3000,
+    "foeHp": 2400,
+    "foeMax": 2400,
+    "foeKinds": "",
+    "foeRate": 80,
+    "foeLevel": 100,
+    "foeCost": 0,
+    "foeWant": -1,
+    "foeDelay": 0,
+    "boss": false,
+    "bossOut": false,
+    "endT": 0,
+    "nextCard": 0,
+    "cutKind": ""
+  },
+  "save": {"vars":["cleared"]},
+  "startScene": "title",
+  "components": {
+    "unit": {
+      "hp": 0,
+      "max": 0,
+      "atk": 0,
+      "range": 0,
+      "every": 60,
+      "cool": 0,
+      "speed": 0,
+      "shot": "",
+      "splash": 0,
+      "heal": 0,
+      "skill": "",
+      "power": 0,
+      "reach": 0,
+      "secs": 0,
+      "need": 600,
+      "charge": 0,
+      "impact": 14,
+      "kind": "",
+      "side": 1,
+      "target": 0,
+      "mult": 100
+    },
+    "status": {"haste":0,"guard":0,"guardPct":100,"stun":0},
+    "ally": {},
+    "foe": {},
+    "boss": {},
+    "rin": {},
+    "sena": {},
+    "mimi": {},
+    "ciel": {},
+    "lumi": {},
+    "nyx": {},
+    "hana": {},
+    "kaede": {},
+    "umbra": {},
+    "hpbar": {"fill":false},
+    "shot": {"speed":400,"target":0,"dmg":0,"splash":0,"heal":0,"side":1,"tx":0,"ty":0},
+    "base": {"side":1,"cool":0},
+    "card": {"slot":0,"pick":-1},
+    "cursor": {"slot":0},
+    "player": {},
+    "card_gem": {},
+    "card_name": {},
+    "next_card": {},
+    "dock": {"slot":0,"unit":0},
+    "pop": {},
+    "cut_girl": {},
+    "cut_name": {},
+    "cut_skill": {},
+    "stage_btn": {"n":1}
+  },
+  "initial": [],
+  "systems": [
+    {
+      "use": "deal",
+      "with": {
+        "cards": [
+          {"kind":"rin","prefab":"ally_rin","portrait":"rin_card","icon":"rin_icon","name":"린","cost":3},
+          {"kind":"sena","prefab":"ally_sena","portrait":"sena_card","icon":"sena_icon","name":"세나","cost":3},
+          {"kind":"mimi","prefab":"ally_mimi","portrait":"mimi_card","icon":"mimi_icon","name":"미미","cost":3},
+          {"kind":"ciel","prefab":"ally_ciel","portrait":"ciel_card","icon":"ciel_icon","name":"시엘","cost":5},
+          {"kind":"lumi","prefab":"ally_lumi","portrait":"lumi_card","icon":"lumi_icon","name":"루미","cost":4},
+          {"kind":"nyx","prefab":"ally_nyx","portrait":"nyx_card","icon":"nyx_icon","name":"닉스","cost":4},
+          {"kind":"hana","prefab":"ally_hana","portrait":"hana_card","icon":"hana_icon","name":"하나","cost":4},
+          {"kind":"kaede","prefab":"ally_kaede","portrait":"kaede_card","icon":"kaede_icon","name":"카에데","cost":2}
+        ],
+        "keys": ["one","two","three","four"],
+        "tap": "tap",
+        "cursor": "cursor",
+        "left": "left",
+        "right": "right",
+        "confirm": "confirm",
+        "x": 110,
+        "rows": [
+          374,
+          390,
+          406
+        ],
+        "gray": "#2a2040",
+        "grayMix": 0.6,
+        "play": "play",
+        "deny": "deny"
+      }
+    },
+    {
+      "use": "foeAi",
+      "with": {
+        "foes": [
+          {"kind":"rin","prefab":"foe_rin","cost":3},
+          {"kind":"sena","prefab":"foe_sena","cost":3},
+          {"kind":"mimi","prefab":"foe_mimi","cost":3},
+          {"kind":"ciel","prefab":"foe_ciel","cost":5},
+          {"kind":"lumi","prefab":"foe_lumi","cost":4},
+          {"kind":"nyx","prefab":"foe_nyx","cost":4},
+          {"kind":"hana","prefab":"foe_hana","cost":4},
+          {"kind":"kaede","prefab":"foe_kaede","cost":2}
+        ],
+        "boss": "umbra",
+        "bossAt": 65,
+        "x": 850,
+        "rows": [
+          374,
+          390,
+          406
+        ],
+        "maxCost": 10,
+        "bossEvent": "boss"
+      }
+    },
+    {
+      "use": "skills",
+      "with": {
+        "keys": ["q","w","e","r"],
+        "tap": "tap",
+        "cut": "cutin",
+        "empty": "dock_empty",
+        "foeNeed": 150,
+        "icons": {
+          "rin": "rin_icon",
+          "sena": "sena_icon",
+          "mimi": "mimi_icon",
+          "ciel": "ciel_icon",
+          "lumi": "lumi_icon",
+          "nyx": "nyx_icon",
+          "hana": "hana_icon",
+          "kaede": "kaede_icon"
+        },
+        "skill": "skill",
+        "ready": "ready"
+      }
+    },
+    {
+      "use": "fight",
+      "with": {
+        "attackTicks": 29,
+        "skillTicks": 38,
+        "skillImpact": 22,
+        "hitTicks": 13,
+        "dieTicks": 44,
+        "hasteRate": 60,
+        "heavy": 18,
+        "knock": 16,
+        "hurtColor": "#ff8fb1",
+        "dmgColor": "#ffffff",
+        "healColor": "#8dffb0",
+        "injured": 90,
+        "baseHalf": 44,
+        "baseShot": {"ally":"bolt","foe":"bolt_foe","every":80,"range":250,"dmg":28,"feet":390},
+        "pop": "pop",
+        "shotOffset": 30,
+        "shotLift": 62,
+        "fire": "fire",
+        "cast": "cast",
+        "strike": "strike",
+        "hit": "hit",
+        "boom": "boom",
+        "heal": "heal",
+        "down": "down",
+        "baseHit": "crack",
+        "guard": "guard",
+        "song": "song",
+        "stun": "stun"
+      }
+    },
+    {"use":"move","with":{"tag":["unit","shot","pop"]}},
+    {
+      "use": "shots",
+      "with": {
+        "hurtColor": "#ff8fb1",
+        "dmgColor": "#ffffff",
+        "healColor": "#8dffb0",
+        "pop": "pop",
+        "baseHalf": 44,
+        "hit": "hit",
+        "boom": "boom",
+        "heal": "heal",
+        "baseHit": "crack",
+        "down": "down",
+        "dieTicks": 44,
+        "heavy": 18,
+        "knock": 16,
+        "hitTicks": 13
+      }
+    },
+    {"use":"followParent"},
+    {"use":"bars","with":{"w":38,"ally":"#7ff0c8","foe":"#ff6b9a"}},
+    {
+      "use": "ending",
+      "with": {
+        "won": "won",
+        "lost": "lost",
+        "victory": "victory",
+        "defeat": "defeat",
+        "boom": "boom",
+        "after": 150,
+        "every": 10,
+        "dieTicks": 44
+      }
+    },
+    {"use":"countdown","with":{"field":["flash.ticks","status.haste","status.guard","status.stun"]}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
+    {"use":"tween","with":{"tag":"pop","field":"look.scale","from":1.7,"to":1,"seconds":0.22,"ease":"outBack"}},
+    {
+      "use": "animate",
+      "with": {
+        "tag": "rin",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "rin_idle",
+          "walk": "rin_walk",
+          "attack": "rin_attack",
+          "skill": "rin_skill",
+          "hit": "rin_hit",
+          "die": "rin_die",
+          "win": "rin_win"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "sena",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "sena_idle",
+          "walk": "sena_walk",
+          "attack": "sena_attack",
+          "skill": "sena_skill",
+          "hit": "sena_hit",
+          "die": "sena_die",
+          "win": "sena_win"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "mimi",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "mimi_idle",
+          "walk": "mimi_walk",
+          "attack": "mimi_attack",
+          "skill": "mimi_skill",
+          "hit": "mimi_hit",
+          "die": "mimi_die",
+          "win": "mimi_win"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "ciel",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "ciel_idle",
+          "walk": "ciel_walk",
+          "attack": "ciel_attack",
+          "skill": "ciel_skill",
+          "hit": "ciel_hit",
+          "die": "ciel_die",
+          "win": "ciel_win"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "lumi",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "lumi_idle",
+          "walk": "lumi_walk",
+          "attack": "lumi_attack",
+          "skill": "lumi_skill",
+          "hit": "lumi_hit",
+          "die": "lumi_die",
+          "win": "lumi_win"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "nyx",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "nyx_idle",
+          "walk": "nyx_walk",
+          "attack": "nyx_attack",
+          "skill": "nyx_skill",
+          "hit": "nyx_hit",
+          "die": "nyx_die",
+          "win": "nyx_win"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "hana",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "hana_idle",
+          "walk": "hana_walk",
+          "attack": "hana_attack",
+          "skill": "hana_skill",
+          "hit": "hana_hit",
+          "die": "hana_die",
+          "win": "hana_win"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "kaede",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "kaede_idle",
+          "walk": "kaede_walk",
+          "attack": "kaede_attack",
+          "skill": "kaede_skill",
+          "hit": "kaede_hit",
+          "die": "kaede_die",
+          "win": "kaede_win"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "umbra",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "umbra_idle",
+          "walk": "umbra_walk",
+          "attack": "umbra_attack",
+          "skill": "umbra_skill",
+          "hit": "umbra_hit",
+          "die": "umbra_die",
+          "win": "umbra_win"
+        }
+      }
+    }
+  ],
+  "ui": {"button":{"w":220,"h":52,"color":"#ff7ac8","outline":"#fff4a8"},"text":{"size":22,"color":"#ffffff"}},
+  "transition": {"kind":"dissolve","seconds":0.5,"color":"#ffd6ec"},
+  "post": {
+    "bloom": {"strength":0.25,"threshold":0.86,"radius":8},
+    "vignette": 0.22,
+    "flash": {
+      "skill": {"color":"#ffffff","strength":0.45,"seconds":0.3},
+      "victory": {"color":"#fff4a8","strength":0.6,"seconds":0.8},
+      "defeat": {"color":"#2a0f4a","strength":0.6,"desaturate":0.7,"seconds":1.2},
+      "boss": {"color":"#ff2bd6","strength":0.35,"seconds":0.6}
+    }
+  },
+  "shake": {"boom":3,"crack":2,"victory":10,"defeat":8,"boss":6},
+  "touch": {"move":"none","buttons":[]},
+  "particles": {
+    "spark": {
+      "count": 8,
+      "speed": [80,200],
+      "lifespan": 0.25,
+      "size": 3,
+      "colors": ["#ffffff","#ffe08a","#ffb3de"],
+      "blend": "add"
+    },
+    "slash": {
+      "count": 14,
+      "speed": [140,320],
+      "lifespan": 0.3,
+      "size": 3,
+      "colors": ["#ffffff","#ffc2e6","#ff7ac8"],
+      "blend": "add",
+      "angle": 0,
+      "spread": 120
+    },
+    "blast": {
+      "count": 26,
+      "speed": [60,260],
+      "lifespan": 0.5,
+      "size": 5,
+      "colors": ["#fff4a8","#ffb347","#ff6bd6","#ffffff"],
+      "gravity": 120,
+      "blend": "add"
+    },
+    "cure": {
+      "count": 12,
+      "speed": [30,90],
+      "lifespan": 0.7,
+      "size": 4,
+      "colors": ["#8dffb0","#e0ffe9","#ffffff"],
+      "angle": -90,
+      "spread": 70,
+      "blend": "add"
+    },
+    "soul": {
+      "count": 16,
+      "speed": [30,110],
+      "lifespan": 0.8,
+      "size": 4,
+      "colors": ["#c9b6ff","#ffffff","#ff9ad5"],
+      "angle": -90,
+      "spread": 90,
+      "blend": "add"
+    },
+    "deploy": {
+      "count": 22,
+      "speed": [60,180],
+      "lifespan": 0.45,
+      "size": 4,
+      "colors": ["#9ff3ff","#ffffff","#ffd6ec"],
+      "angle": -90,
+      "spread": 160,
+      "blend": "add"
+    },
+    "star": {
+      "count": 30,
+      "speed": [100,300],
+      "lifespan": 0.6,
+      "size": 5,
+      "colors": ["#fff4a8","#ffffff","#ff9ad5","#9ff3ff"],
+      "blend": "add"
+    },
+    "note": {
+      "count": 10,
+      "speed": [40,120],
+      "lifespan": 0.8,
+      "size": 5,
+      "colors": ["#ff9ad5","#ffe08a","#ffffff"],
+      "angle": -90,
+      "spread": 120,
+      "blend": "add"
+    },
+    "shield": {"count":18,"speed":[40,120],"lifespan":0.6,"size":4,"colors":["#9ff3ff","#ffffff"],"blend":"add"},
+    "void": {
+      "count": 24,
+      "speed": [40,160],
+      "lifespan": 0.7,
+      "size": 5,
+      "colors": ["#7a1fd1","#ff6bd6","#1a0b33"],
+      "blend": "normal"
+    }
+  },
+  "fx": {
+    "strike": "slash",
+    "hit": "spark",
+    "boom": "blast",
+    "heal": "cure",
+    "down": "soul",
+    "play": "deploy",
+    "skill": "star",
+    "ready": "spark",
+    "song": "note",
+    "guard": "shield",
+    "stun": "void",
+    "victory": "blast",
+    "crack": "spark"
+  },
+  "sounds": {
+    "slash": {"file":"slash","volume":0.35},
+    "slash2": {"file":"slash2","volume":0.4},
+    "hit": {"file":"hit_small","volume":0.3},
+    "impact": {"file":"impact","volume":0.35},
+    "boom": {"file":"boom","volume":0.45},
+    "crash": {"file":"crash","volume":0.5},
+    "magic": {"file":"magic","volume":0.3},
+    "skill": {"file":"skill","volume":0.45},
+    "heal": {"file":"heal","volume":0.35},
+    "accept": {"file":"accept","volume":0.35},
+    "deny": {"file":"deny","volume":0.3},
+    "power": {"file":"power","volume":0.4},
+    "move": {"file":"move","volume":0.25},
+    "win": {"file":"win","volume":0.5},
+    "lose": {"file":"lose","volume":0.5},
+    "shot": {"file":"shot","volume":0.3},
+    "spirit": {"file":"spirit","volume":0.35},
+    "ready": {"wave":"sine","freq":880,"freqEnd":1320,"duration":0.12,"volume":0.12}
+  },
+  "sfx": {
+    "play": "power",
+    "deny": "deny",
+    "fire": "shot",
+    "cast": "magic",
+    "strike": "slash",
+    "hit": "hit",
+    "boom": "boom",
+    "heal": "heal",
+    "down": "spirit",
+    "skill": "skill",
+    "ready": "ready",
+    "crack": "impact",
+    "victory": "win",
+    "defeat": "lose",
+    "boss": "crash",
+    "pick": "accept",
+    "move": "move",
+    "scene": "move",
+    "song": "heal",
+    "guard": "magic",
+    "stun": "slash2"
+  },
+  "music": {
+    "title": {"file":"title","volume":0.5},
+    "battle": {"file":"battle","volume":0.5},
+    "boss": {"file":"boss","volume":0.5}
+  },
+  "bgm": "title",
+  "hud": [
+    {"text":"{stageName}","x":480,"y":22,"align":"center","size":16,"color":"#ffffff"},
+    {"text":"루미나 기지","x":22,"y":26,"size":15,"color":"#ffffff"},
+    {"x":22,"y":34,"bar":{"value":"baseHp","max":"baseMax","w":300,"h":12,"back":"#2a2040"},"color":"#7ff0c8"},
+    {"text":"{baseHp}","x":322,"y":26,"align":"right","size":14,"color":"#ffffff"},
+    {"text":"그림자 기지","x":938,"y":26,"align":"right","size":15,"color":"#ffffff"},
+    {"x":638,"y":34,"bar":{"value":"foeHp","max":"foeMax","w":300,"h":12,"back":"#2a2040"},"color":"#ff6b9a"},
+    {"text":"{foeHp}","x":638,"y":26,"size":14,"color":"#ffffff"},
+    {"text":"Q","x":390,"y":108,"align":"center","size":14,"color":"#ffe08a"},
+    {"text":"W","x":450,"y":108,"align":"center","size":14,"color":"#ffe08a"},
+    {"text":"E","x":510,"y":108,"align":"center","size":14,"color":"#ffe08a"},
+    {"text":"R","x":570,"y":108,"align":"center","size":14,"color":"#ffe08a"},
+    {"text":"COST","x":26,"y":462,"size":15,"color":"#ffd6ec"},
+    {"text":"{cost}","x":26,"y":512,"size":44,"color":"#ffffff"},
+    {"text":"/ 10","x":92,"y":510,"size":18,"color":"#c9b6ff"},
+    {"x":26,"y":522,"bar":{"value":"gauge","max":"gaugeMax","w":200,"h":12,"back":"#2a2040"},"color":"#ff7ac8"},
+    {"text":"1","x":300,"y":432,"align":"center","size":13,"color":"#c9b6ff"},
+    {"text":"2","x":404,"y":432,"align":"center","size":13,"color":"#c9b6ff"},
+    {"text":"3","x":508,"y":432,"align":"center","size":13,"color":"#c9b6ff"},
+    {"text":"4","x":612,"y":432,"align":"center","size":13,"color":"#c9b6ff"},
+    {"text":"NEXT","x":716,"y":458,"align":"center","size":13,"color":"#c9b6ff"},
+    {"text":"카드 1~4 · 클릭 · ←→ Space","x":940,"y":480,"align":"right","size":13,"color":"#c9b6ff"},
+    {"text":"스킬 Q W E R","x":940,"y":500,"align":"right","size":13,"color":"#c9b6ff"}
+  ]
+}

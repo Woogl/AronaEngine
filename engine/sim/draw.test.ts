@@ -260,6 +260,17 @@ test("채운 다각형 그리기: 삼각형 명령, color2 면 꼭짓점마다 �
   assert.deepEqual(c.k === "tri" && c.t, [0, 0, 1], "그라데이션은 그림 안의 위치라 함께 돈다");
 });
 
+test("아틀라스: 너비 1024 로 높이가 한도를 넘으면 너비를 넓혀 한도 안에 담고, 조각끼리 겹치지 않는다", () => {
+  const data = new Uint8ClampedArray(300 * 300 * 4);
+  const pieces = Array.from({ length: 64 }, () => ({ image: "sheet", frame: [0, 0, 300, 300] }));
+  const atlas = buildAtlas(pieces, { sheet: { width: 300, height: 300, data } }, 4096);
+  assert.ok(atlas.W > 1024 && atlas.W <= 4096 && atlas.H <= 4096, `${atlas.W}x${atlas.H}`);
+  const rs = pieces.map((p) => atlas.rects.get(p)!);
+  for (const [i, a] of rs.entries())
+    for (const b of rs.slice(i + 1)) assert.ok(a[0] + a[2] < b[0] || b[0] + b[2] < a[0] || a[1] + a[3] < b[1] || b[1] + b[3] < a[1], "겹침");
+  assert.ok(rs.every(([x, y, w, h]) => x + w <= atlas.W && y + h <= atlas.H));
+});
+
 test("smooth PNG 조각: 아틀라스에서 투명 픽셀 색을 이웃 불투명 색으로 채운다 (투명도 0 그대로), 선명한 조각은 그대로", () => {
   // 3x1 시트: 가운데만 불투명 빨강, 양옆은 투명 검정
   const data = new Uint8ClampedArray([0, 0, 0, 0, 200, 0, 0, 255, 0, 0, 0, 0]);

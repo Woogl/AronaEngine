@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "girl",
+  "components": {
+    "nyx": {},
+    "unit": {
+      "hp": 360,
+      "max": 360,
+      "atk": 36,
+      "range": 240,
+      "every": 80,
+      "speed": 40,
+      "shot": "orb",
+      "splash": 44,
+      "heal": 0,
+      "skill": "void",
+      "power": 220,
+      "reach": 150,
+      "secs": 90,
+      "need": 660,
+      "kind": "nyx"
+    }
+  },
+  "sprite": "nyx_walk"
+}

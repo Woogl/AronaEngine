@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"cursor":{},"player":{},"look":{"blend":"add"},"unlit":{}},
+  "collider": {"w":108,"h":116},
+  "sprite": "cursor",
+  "z": 53
+}
