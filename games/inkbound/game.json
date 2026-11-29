@@ -98,7 +98,7 @@
     "popup": {},
     "end_turn": {},
     "room": {"node":0},
-    "glow": {},
+    "halo": {},
     "token": {},
     "map_deck": {},
     "relic_icon": {},
@@ -1244,7 +1244,7 @@
     {
       "use": "tween",
       "with": {
-        "tag": "glow",
+        "tag": "halo",
         "field": "look.scale",
         "from": 0.9,
         "to": 1.12,

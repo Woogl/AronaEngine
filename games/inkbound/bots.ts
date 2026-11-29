@@ -107,7 +107,7 @@ function fight(s: State, def: GameDef): string[] {
 function walk(s: State, def: GameDef): string[] {
   const v = vars(s);
   if (v[V.walking]) return [];
-  const glows = entitiesWith(s, C.glow).sort((a, b) => a.pos.y - b.pos.y);
+  const glows = entitiesWith(s, C.halo).sort((a, b) => a.pos.y - b.pos.y);
   const ratio = v[V.hp] / v[V.maxHp];
   const kinds = glows.map((g) => {
     const node = num(g, F.room.node);

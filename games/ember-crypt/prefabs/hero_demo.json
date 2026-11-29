@@ -3,5 +3,6 @@
   "collider": {"w":22,"h":14},
   "sprite": "hero_idle",
   "facing": 1,
-  "z": 5
+  "z": 5,
+  "components": {"glow":{"r":230,"color":"#ffe6c4"}}
 }

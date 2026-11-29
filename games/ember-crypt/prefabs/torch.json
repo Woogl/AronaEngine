@@ -1,8 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"torch":{}},
+  "components": {"torch":{},"glow":{"r":210,"color":"#ffb873"},"tween":{}},
   "collider": {"w":20,"h":6},
   "sprite": "torch_burn",
-  "z": 1,
-  "children": [{"prefab":"light","offset":{"x":0,"y":84},"flip":false}]
+  "z": 1
 }

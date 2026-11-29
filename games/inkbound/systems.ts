@@ -1180,7 +1180,7 @@ function mapScreen(ctx: Ctx, p: P) {
   }
   v[V.pick] = Math.min(Math.max(0, v[V.pick]), open.length - 1);
   const dest = open[v[V.pick]];
-  for (const g of ids(ctx, C.glow)) setAlpha(ctx, g, getN(ctx, g, F.room.node) === dest ? 1 : 0.35);
+  for (const g of ids(ctx, C.halo)) setAlpha(ctx, g, getN(ctx, g, F.room.node) === dest ? 1 : 0.35);
   // 걷기: 오른쪽을 누르는 동안, 또는 고른 뒤 끝까지
   if (dest === undefined) return;
   if (v[V.walking] || ctx.input.has("right")) {

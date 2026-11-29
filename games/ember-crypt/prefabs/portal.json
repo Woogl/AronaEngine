@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"portal":{}},
+  "components": {"portal":{},"glow":{"r":150,"color":"#9a7bff"}},
   "collider": {"w":30,"h":18},
   "sprite": "portal_swirl",
   "z": 2
