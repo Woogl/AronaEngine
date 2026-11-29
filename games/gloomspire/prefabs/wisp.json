@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"shot":{},"harm":{},"look":{"blend":"add"},"glow":{"r":30,"color":"#ffd0ff"}},
+  "collider": {"w":8,"h":8},
+  "sprite": "wisp_fly",
+  "z": 6
+}
