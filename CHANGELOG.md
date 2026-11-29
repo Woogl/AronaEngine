@@ -9,6 +9,18 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 
 PR 은 이 파일과 버전을 고치지 않고 `changes/<이름>.md` 조각을 더한다. release PR 의 `npm run release` 가 쌓인 조각을 모아 여기 항목을 넣는다 ([merge.md](docs/rules/merge.md)).
 
+## 1.16.0
+- 2D 카메라 손맛 (game.json·씬 `camera`): `deadzone`(화면 가운데 상자 안에서는 서 있다), `speed`(따라가는 빠르기, 숫자나 숫자 vars 이름), `lookdown`(떨어질 때 아래를 더), `offset`, `rooms`(따라가는 엔티티가 든 방 안에만 머문다), `fit`(follow 엔티티 여럿을 모두 보이게 줌을 줄이고, 다 못 담으면 번호가 가장 작은 엔티티를 화면 안에), `focus`(문자열 변수로 따라갈 컴포넌트를 바꾼다, 3D 도).
+- 2D 카메라는 follow 컴포넌트를 가진 엔티티 모두를 감싼 가운데를 따라간다 (하나면 전과 같다).
+- 샘플: Arona Run 보스 등장 연출(focus·speed), Gloomspire 대회랑 층별 방과 아래 보기, Ember Crypt 보스전에서 주인공과 보스를 함께 잡는 줌.
+- 계속 나오는 파티클: 빌트인 `emitter { particles, rate, x, y, w, h }` 를 가진 엔티티가 제 자리의 상자 안에서 그 파티클을 1초에 `rate` 개씩 낸다 (불씨·연기·꼬리·비). 파티클 `count` 는 `fx` 로 터뜨릴 때만 필수. 예: Ember Crypt 횃불·차원문·화염구.
+- game.json `tags`: 게임 목록 카드에 보이는 플레이어용 태그 3~6개 (스팀 태그처럼 장르·시점·그림체·분위기·길이·인원). 공용 어휘(`engine/sim/game-tags.ts`)에서만 고른다. 게임 목록 카드는 엔진 기능 대신 이 태그를 보여 주고, 엔진 기능 목록은 llms.txt 로 옮겼다. 적지 않은 게임은 그대로 돈다.
+- 성능: 3D 그리기 목록이 같은 입체를 `mesh` 명령 하나에 모은다 (입체 5만 개의 그리기 목록 만들기 17 → 7ms, 프레임마다 만들던 객체 5만 개가 없어진다). 게임 쪽에서 바꿀 것은 없다.
+- `shoot` 의 `downAction`·`diagonalDown`·`downSkipIf`: `upAction`·`diagonalUp`·`upSkipIf` 와 같은 방식으로 아래 (둘 다 누르면 위가 먼저). 예: 공중에서만 아래로 쏘기는 `downSkipIf` 에 땅에서 숙인 필드.
+- Iron Rumble: 공중 4방향 조준 자세와 아래로 쏘기, 탑승 전차.
+- `npm run sim -- <game> --profile`: 시스템마다 걸린 시간을 틱당 ms 표로 낸다 (엔진 몫·그리기 목록 포함, 결과·해시는 그대로).
+- 스프라이트 색 바꾸기와 번쩍임: `look` 에 `tint`(색)·`mix`(0~1) 로 그림 색을 그만큼 그 색으로 바꾼다 (모양·투명도는 그대로). 빌트인 `flash { ticks, color }` 는 ticks > 0 동안 한 색 실루엣 (맞았을 때 하얗게). 그리기 명령 rect·circle·line·tri·sprite 에 `tint`·`mix`. 예: Ember Crypt 적 피격.
+
 ## 1.15.0
 - 변경 조각: PR 은 버전·CHANGELOG.md 를 고치지 않고 `changes/<이름>.md` (첫 줄 major·minor·patch, 다음 줄부터 변경 로그 글)를 더한다. release PR 의 `npm run release` 가 가장 큰 단계로 버전을 올리고 CHANGELOG.md 에 항목을 넣은 뒤 조각을 지운다. `npm run api` 는 버전 대신 이 PR 의 조각 단계를 본다.
 - `api.lock.json` 에서 `version` 을 뺐다 (표면 이름만).
