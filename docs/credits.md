@@ -94,3 +94,11 @@
 
 ## modules/rigid-3d
 - 물리 엔진: Rapier 3D (`@dimforge/rapier3d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0
+
+## games/lumina-line
+- 그림(소녀 8명·보스): VRoid 샘플 모델 Sendagaya Shibu·Sendagaya Shino·Vivi·Vita·Victoria Rubin·HairSample_Female — pixiv (VRoid), https://vroid.com , CC0 (모델 메타데이터의 licenseName). 받은 곳: https://github.com/madjin/vrm-samples
+- 그림(하나·카에데): VRoid 샘플 모델 AvatarSample_A·AvatarSample_B — pixiv (VRoid), https://vroid.com , VRoid 샘플 모델 이용 조건 (무료로 쓰고 고치고 다시 나눌 수 있음, CC0 아님)
+- 수정: Blender 로 3D 모델에 자세를 잡아 툰 셰이딩·외곽선을 넣고 2.5D 스프라이트 시트(대기·걷기·공격·스킬·피격·쓰러짐·승리)와 카드·컷인 초상화로 구움, 무기·배경·기지는 직접 만듦, 그림자 쪽은 같은 소녀를 보라색으로 물들임
+- 음악: Ninja Adventure Asset Pack (31 - Sunny·35 - Adventure·24 - Final Area) — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/title`·`battle`·`boss`)
+- 효과음: Ninja Adventure Asset Pack (Slash·Slash2·Hit5·Impact·Explosion·Explosion4·Magic1·Magic3·Heal·Accept·Cancel·PowerUp1·Move1·LevelUp1·GameOver·Launch·Spirit) — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0
+- 수정(음악·효과음): 음악은 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로, 효과음은 모노 22050Hz Ogg Vorbis 로 다시 인코딩
