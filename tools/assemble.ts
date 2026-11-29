@@ -284,6 +284,7 @@ export function componentsSource(def: Record<string, unknown>, gameSystems: Syst
   for (const [name, c] of Object.entries(BUILTIN_COMPONENTS)) all[name] = Object.keys(c.fields);
   for (const [name, fields] of Object.entries(own)) all[name] = Object.keys(fields ?? {});
   const names = Object.keys(all).sort();
+  const playerVars = Object.entries(record(record(def.players).vars)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]): [string, string] => [k, typeof v]);
   const lines = [
     "// 생성물 (npm run assemble, 커밋 안 함): 이 게임의 컴포넌트 이름(C)·필드 경로(F)·변수(V, 타입이 붙은 vars(ctx.game))·시스템(빌트인·모듈·게임 전용)이 emits 파라미터로 내는 이벤트(E). 문자열 대신 쓰면 오타·이름 바꾸기가 타입 오류가 된다. 키는 이름이 규칙에 어긋나도 깨지지 않게 따옴표로 쓴다.",
     ...constMap("C", names),
@@ -297,6 +298,17 @@ export function componentsSource(def: Record<string, unknown>, gameSystems: Syst
     "};",
     "/** 이 게임의 vars 를 타입이 붙은 채로 읽고 쓴다: 시스템은 const v = vars(ctx.game); v[V.score] += 1, 봇·테스트는 vars(state) */",
     "export const vars = (s: { vars: object }): GameVars => s.vars as GameVars;",
+    ...(playerVars.length
+      ? [
+          ...constMap("P", playerVars.map(([k]) => k)),
+          "/** 플레이어별 값(game.json players.vars)과 타입 */",
+          "export type PlayerVars = {",
+          ...playerVars.map(([k, t]) => `  ${JSON.stringify(k)}: ${t};`),
+          "};",
+          "/** n번 플레이어(1부터)의 값을 타입이 붙은 채로 읽고 쓴다: playerVars(ctx.game, 2)[P.score] += 1 */",
+          "export const playerVars = (s: { players: { vars: object }[] }, n: number): PlayerVars => s.players[n - 1].vars as PlayerVars;",
+        ]
+      : []),
     ...constMap("E", eventNames(def, gameSystems)),
     "",
   ];
@@ -334,9 +346,11 @@ export function assembleAll(root = "games", check = false): string[] {
     if (errors.length) continue;
     writeIfChanged(join(dir, GEN_FILE), formatJson(def), check, errs, "조립 결과와 다르다 (npm run assemble)");
     // 게임 전용 시스템의 emits 도 E 에 넣으려면 systems.ts 를 읽어야 하는데, systems.ts 는 components.gen.ts 를 import 한다.
-    // 그래서 처음(파일이 없을 때)은 게임 시스템 없이 한 번 쓰고, systems.ts 를 읽은 뒤 다시 만든다 (시스템 모양은 E 값에 기대지 않는다)
+    // 그래서 E 앞부분(C·F·V·P: systems.ts 가 import 하는 이름들)이 지금 파일과 다르면 게임 시스템 없이 먼저 한 번 쓰고, systems.ts 를 읽은 뒤 다시 만든다 (시스템 모양은 E 값에 기대지 않는다)
     const compPath = join(dir, COMPONENTS_FILE);
-    if (!check && !existsSync(compPath)) writeFileSync(compPath, componentsSource(def));
+    const beforeEvents = (src: string) => src.slice(0, src.indexOf("export const E ="));
+    const first = componentsSource(def);
+    if (!check && (!existsSync(compPath) || beforeEvents(readFileSync(compPath, "utf8")) !== beforeEvents(first))) writeFileSync(compPath, first);
     const own = ownSystems(dir, errs);
     writeIfChanged(compPath, componentsSource(def, own), check, errs, "컴포넌트 상수가 정의와 다르다 (npm run assemble)");
     writeIfChanged(join(dir, SYSTEMS_FILE), systemsSource(def, existsSync(join(dir, "systems.ts"))), check, errs, "시스템 목록이 정의와 다르다 (npm run assemble)");

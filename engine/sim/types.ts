@@ -93,10 +93,12 @@ export interface State {
   nextId: number;
   status: Status;
   vars: Vars;
+  /** 플레이어별 값 (game.json players.vars 의 사본을 플레이어마다 하나씩, players 가 없는 게임은 빈 배열). n번 플레이어는 players[n - 1]. 게임 코드는 components.gen.ts 의 playerVars(ctx.game, n) */
+  players: { vars: Vars }[];
   /** ECS 저장소 (아키타입 테이블 + 열 배열). 읽을 때는 ecs.ts 의 entities()/dumpState() */
   ecs: EcsStore;
   events: GameEvent[]; // 이번 틱에 발생한 이벤트
-  held: string[]; // 지난 틱에 눌려 있던 액션 (이름 순). ctx.pressed·released 를 계산한다
+  held: string[]; // 지난 틱에 눌려 있던 액션 (이름 순, 2번 플레이어부터는 "2:jump" 꼴). ctx.pressed·released 를 계산한다
   /** 진입·이탈 이벤트를 쓰는 overlap 마다 지난 틱에 겹친 쌍 [a, b, a, b, …] (번호 순). 키는 "a>b>event>enterEvent>exitEvent". 씬에 들어가면 비운다 */
   touching: Record<string, number[]>;
 }
@@ -208,6 +210,7 @@ export interface SceneDef {
   hud?: HudItem[];
   widgets?: WidgetDef[];
   vars?: Vars; // 씬 진입 시 이 값들로 덮어씀 (나머지 vars 는 이어짐)
+  players?: { vars?: Vars }; // 씬 진입 시 모든 플레이어의 값을 이 값들로 덮어씀
   bgm?: string; // music 이름. 없으면 게임의 bgm (다른 씬 위에 올린 씬이면 아래 씬의 음악이 이어진다)
   onWin?: string; // status 가 won 이 되면 이 씬으로 (없으면 게임 승리로 종료). 다른 씬 위에 올린 씬에서는 보지 않는다
   onLose?: string; // status 가 lost 가 되면 이 씬으로 (없으면 게임 패배로 종료). 다른 씬 위에 올린 씬에서는 보지 않는다
@@ -305,6 +308,7 @@ export interface GameDef {
   actions: Record<string, ActionDef>; // 액션 이름 → 키보드/게임패드/마우스
   /** 전역 값: 이름 → 처음 값 (숫자·문자열·참거짓). 처음 값의 타입이 그 변수의 타입이다 (씬 덮어쓰기·저장 값도 같은 타입) */
   vars: Vars;
+  players?: PlayersDef;
   /** 게임 전용 컴포넌트 선언: 이름 → { 필드: 기본값 }. 값의 타입이 필드 타입이다. {} 는 태그 */
   components?: Record<string, Component>;
   prefabs: Record<string, PrefabDef>;
@@ -354,6 +358,15 @@ export interface GameDef {
   /** 씬이 바뀔 때의 화면 전환 (씬마다 덮어쓸 수 있다). 브라우저 전용 */
   transition?: TransitionDef;
   post?: PostDef;
+}
+
+/** 여러 플레이어: 입력은 플레이어마다 따로 들어오고 (2번부터 토큰 앞에 "2:"), 조종 대상은 빌트인 컴포넌트 pawn 의 player 번호로 고른다 */
+export interface PlayersDef {
+  count: number; // 플레이어 수 (1~4)
+  /** 플레이어별 값: 이름 → 처음 값. 플레이어마다 사본을 갖는다 (state.players[n - 1].vars). 글에서는 {p1.score}, HUD repeat·bar 에서는 "p1.lives" */
+  vars?: Vars;
+  /** 한 키보드로 함께 할 때 2번 플레이어부터의 키: [2번의 { 액션: 키들 }, 3번의 …]. 여기 적은 키는 actions 의 keys(1번)에 쓰지 않는다. 게임패드는 꽂힌 순서대로 1번·2번… */
+  keys?: Record<string, string[]>[];
 }
 
 /** 다국어 글. 글(HUD text)에서 `{@키}` 로 쓰면 지금 언어의 문자열이 나온다. 고른 언어는 문자열 변수(langs 의 언어 코드)다 */
@@ -478,16 +491,21 @@ export interface SpawnOverrides {
   facing?: number;
 }
 
+/** 한 플레이어의 이번 틱 입력 (ctx.player(n)) */
+export type PlayerInput = Pick<Ctx, "input" | "pressed" | "released" | "pointer" | "stick">;
+
 export interface Ctx {
   def: GameDef;
   /** 이번 판의 전역 데이터 (State 의 tick·scene·sceneTick·vars·status·events 등, 순수 데이터라 스냅샷·리플레이·해시 그대로). ecs 저장소와 멈춘 씬(below)은 숨김: 엔티티는 tables·rows·get 과 spawn·destroy 로만 */
   game: Omit<State, "ecs" | "below">;
-  input: ReadonlySet<string>; // 이번 틱에 눌려 있는 액션 이름 (누르고 있으면 매 틱)
+  input: ReadonlySet<string>; // 이번 틱에 눌려 있는 액션 이름 (누르고 있으면 매 틱). input·pressed·released 는 누구든 누른 것 (플레이어가 여럿이면 모두 합친 것: 메뉴·일시정지), 한 플레이어의 것은 player(n)
   pressed: ReadonlySet<string>; // 이번 틱에 새로 눌린 액션 (지난 틱엔 안 눌림). 누르고 있어도 한 번 (한 칸 이동·메뉴 선택)
   released: ReadonlySet<string>; // 이번 틱에 뗀 액션 (지난 틱엔 눌림)
-  pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 는 화면 좌표, 이번 틱 시작의 state.camera 로 월드 좌표를 만든다)
+  pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 는 화면 좌표, 이번 틱 시작의 state.camera 로 월드 좌표를 만든다). pointer·stick 은 플레이어가 여럿이면 가진 플레이어 중 번호가 가장 작은 쪽 것
   /** 아날로그 스틱 (터치 조이스틱·게임패드 왼쪽 스틱을 기울인 방향과 세기, 길이 0~1, 아래가 +y). 기울이지 않았으면 undefined. 방향 액션(left/right/up/down)도 함께 눌린다 */
   stick?: Vec;
+  /** n번 플레이어(1부터)만의 입력. 조종 대상을 고르는 시스템은 엔티티의 pawn.player 로 이것을 읽는다 (pawn 이 없는 엔티티는 ctx 의 합친 입력). 없는 번호면 오류 */
+  player(n: number): PlayerInput;
   rng: Rng;
   dt: number;
   /** 프리팹 생성. 번호는 바로 정해지고, 테이블에는 이 시스템이 끝난 뒤 들어간다 */

@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"label":{"text":"{p2.score}","size":13,"color":"#ffe600","align":"right"}},
+  "collider": {"w":200,"h":16},
+  "color": "#0000",
+  "z": 10
+}

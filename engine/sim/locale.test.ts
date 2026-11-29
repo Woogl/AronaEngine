@@ -50,13 +50,13 @@ test("다국어: 저장된 언어로 시작하고, langs 에 없는 코드면 �
   const d = base();
   assert.deepEqual(texts(d, createState(d, 1, { lang: "en" })), ["Arona Run", "3 coins / 3"]);
   assert.deepEqual(texts(d, createState(d, 1, { lang: 1 })), ["아로나 런", "코인 3개 / 3"], "옛 저장 값(번호)은 버리고 처음 값으로");
-  assert.equal(renderText(d, { lang: "fr", coins: 1 }, "{@title}"), "아로나 런");
-  assert.equal(renderText(d, { lang: 1, coins: 1 }, "{@title}"), "아로나 런");
-  assert.equal(renderText(d, { lang: "toString", coins: 1 }, "{@title}{@toString}"), "아로나 런");
+  assert.equal(renderText(d, { vars: { lang: "fr", coins: 1 }, players: [] }, "{@title}"), "아로나 런");
+  assert.equal(renderText(d, { vars: { lang: 1, coins: 1 }, players: [] }, "{@title}"), "아로나 런");
+  assert.equal(renderText(d, { vars: { lang: "toString", coins: 1 }, players: [] }, "{@title}{@toString}"), "아로나 런");
   d.locale!.strings.money = ["$& $1 {coins}", "$$"];
-  assert.equal(renderText(d, { lang: "ko", coins: 2 }, "{@money}"), "$& $1 2", "문자열의 $ 는 그대로");
-  assert.equal(renderText(d, { lang: "ko", coins: 2, who: "elder", on: true }, "{who} {on} {coins}"), "elder true 2", "문자열·참거짓 변수는 그대로");
-  assert.equal(renderText({ ...d, locale: undefined }, { coins: 2 }, "x{coins}"), "x2", "locale 없는 게임의 글은 그대로");
+  assert.equal(renderText(d, { vars: { lang: "ko", coins: 2 }, players: [] }, "{@money}"), "$& $1 2", "문자열의 $ 는 그대로");
+  assert.equal(renderText(d, { vars: { lang: "ko", coins: 2, who: "elder", on: true }, players: [] }, "{who} {on} {coins}"), "elder true 2", "문자열·참거짓 변수는 그대로");
+  assert.equal(renderText({ ...d, locale: undefined }, { vars: { coins: 2 }, players: [] }, "x{coins}"), "x2", "locale 없는 게임의 글은 그대로");
 });
 
 test("다국어: 언어는 State 의 문자열 변수라 해시에 들어간다 (리플레이가 같은 화면을 재현)", () => {

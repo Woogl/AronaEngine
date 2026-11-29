@@ -7,7 +7,7 @@ import { followCamera, screenToWorld } from "./camera.ts";
 import { createRng } from "./rng.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { widgetSpawns } from "./kit.ts";
-import type { Component, Ctx, Entity, GameDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
+import type { Component, Ctx, Entity, GameDef, PlayerInput, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
 
@@ -22,7 +22,7 @@ export function sceneDef(def: GameDef, scene: string): GameDef {
   if (!m) sceneCache.set(def, (m = new Map()));
   let d = m.get(scene);
   if (!d) {
-    const { vars, onWin: _w, onLose: _l, ...rest } = sc;
+    const { vars, players: _p, onWin: _w, onLose: _l, ...rest } = sc;
     d = { ...def, ...rest, vars: { ...def.vars, ...vars } };
     if (sc.world && !sc.tilemap) delete d.tilemap; // 다른 크기 월드에 이전 타일맵이 남지 않게
     m.set(scene, d);
@@ -52,6 +52,7 @@ export function createState(def: GameDef, seed: number, saved: Vars = {}): State
     nextId: 1,
     status: "playing",
     vars: structuredClone(def.vars),
+    players: def.players ? Array.from({ length: def.players.count }, () => ({ vars: structuredClone(def.players?.vars ?? {}) })) : [],
     ecs: { tables: [] },
     events: [],
     held: [],
@@ -70,6 +71,7 @@ function enterScene(def: GameDef, state: State, scene: string) {
   state.ecs = { tables: [] };
   state.touching = {}; // 이전 씬 엔티티와의 겹침은 잊는다 (새 씬에서 다시 겹치면 진입)
   Object.assign(state.vars, def.scenes?.[scene]?.vars);
+  for (const p of state.players) Object.assign(p.vars, def.scenes?.[scene]?.players?.vars);
   const add = (r: RowInit) => {
     const id = state.nextId++;
     pushRow(tableFor(state.ecs, d, Object.keys(r.components)), d, id, r);
@@ -136,26 +138,33 @@ function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowIni
 export const STICK_SCALE = 100;
 const STICK_TOKEN = /^~(-?\d+),(-?\d+)$/;
 
-/** 입력 토큰: "@x,y" = 포인터 화면 좌표 (step 이 카메라를 더해 월드 좌표로), "~x,y" = 아날로그 스틱 (-100~100 정수, 아래가 +y, 0,0 이나 정수가 아니면 무시). 나머지는 액션 이름 */
-export function parseInput(input: Iterable<string>): { actions: Set<string>; pointer?: Vec; stick?: Vec } {
-  const actions = new Set<string>();
-  let pointer: Vec | undefined;
-  let stick: Vec | undefined;
-  for (const a of input) {
+const PLAYER_TOKEN = /^([2-9]):(.+)$/;
+/** n번 플레이어의 입력 토큰으로: 1번은 그대로, 2번부터는 앞에 "n:" 을 붙인다 (step 에 넣을 한 틱 입력은 모든 플레이어의 토큰을 이어 붙인 것) */
+export const asPlayer = (n: number, tokens: readonly string[]): string[] => (n === 1 ? [...tokens] : tokens.map((t) => `${n}:${t}`));
+
+/** 한 틱 입력을 플레이어별로 나눈다 ([0] 이 1번). 토큰: "@x,y" = 포인터 화면 좌표 (step 이 카메라를 더해 월드 좌표로), "~x,y" = 아날로그 스틱 (-100~100 정수, 아래가 +y, 0,0 이나 정수가 아니면 무시), 나머지는 액션 이름.
+ *  앞에 "2:" 처럼 번호가 붙으면 그 플레이어의 것이고 (없으면 1번), players 를 넘는 번호는 버린다 */
+export function parseInput(input: Iterable<string>, players = 1): { actions: Set<string>; pointer?: Vec; stick?: Vec }[] {
+  const out: { actions: Set<string>; pointer?: Vec; stick?: Vec }[] = Array.from({ length: players }, () => ({ actions: new Set<string>(), pointer: undefined, stick: undefined }));
+  for (const token of input) {
+    const m = PLAYER_TOKEN.exec(token);
+    const who = out[m ? Number(m[1]) - 1 : 0];
+    if (!who) continue;
+    const a = m ? m[2] : token;
     if (a.startsWith("@")) {
       const [x, y] = a.slice(1).split(",").map(Number);
-      if (Number.isFinite(x) && Number.isFinite(y)) pointer = { x, y };
+      if (Number.isFinite(x) && Number.isFinite(y)) who.pointer = { x, y };
     } else if (a.startsWith("~")) {
-      const m = STICK_TOKEN.exec(a);
-      const x = m ? Number(m[1]) : 0, y = m ? Number(m[2]) : 0;
+      const s = STICK_TOKEN.exec(a);
+      const x = s ? Number(s[1]) : 0, y = s ? Number(s[2]) : 0;
       if (x === 0 && y === 0) continue;
       // 길이 1 을 넘지 않게 (정수 토큰이라 리플레이·기계마다 같은 값)
       const len = Math.sqrt(x * x + y * y) / STICK_SCALE;
       const k = len > 1 ? 1 / len : 1;
-      stick = { x: (x / STICK_SCALE) * k, y: (y / STICK_SCALE) * k };
-    } else actions.add(a);
+      who.stick = { x: (x / STICK_SCALE) * k, y: (y / STICK_SCALE) * k };
+    } else who.actions.add(a);
   }
-  return { actions, pointer, stick };
+  return out;
 }
 
 // 기본값을 채운 파라미터. 정의(with)를 테스트·도구가 고칠 수 있으므로 캐시하지 않는다.
@@ -170,7 +179,17 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   const def = sceneDef(baseDef, state.scene);
   state.events = [];
   let next: { kind: "goto" | "push"; scene: string } | { kind: "pop" } | undefined; // 씬 명령 (이번 틱에 먼저 부른 하나)
-  const { actions, pointer, stick } = parseInput(input);
+  // 플레이어별 입력 + 누구든 누른 것(합친 입력). 지난 틱에 누른 것(held)은 "2:jump" 꼴로 함께 있다
+  const count = baseDef.players?.count ?? 1;
+  const heldBy = parseInput(state.held, count).map((p) => p.actions);
+  const each: PlayerInput[] = parseInput(input, count).map((p, i) => ({
+    input: p.actions,
+    pressed: new Set([...p.actions].filter((a) => !heldBy[i].has(a))),
+    released: new Set([...heldBy[i]].filter((a) => !p.actions.has(a))),
+    pointer: baseDef.pointer && p.pointer ? screenToWorld(state.camera, p.pointer) : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라)
+    stick: p.stick,
+  }));
+  const merged = <K extends "input" | "pressed" | "released">(k: K) => (count === 1 ? each[0][k] : new Set(each.flatMap((p) => [...p[k]])));
   const store = state.ecs;
 
   // 번호 → 위치 색인 (State 밖, 이 스텝 동안 유지)
@@ -252,11 +271,15 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   const ctx: Ctx = {
     def,
     game: state,
-    input: actions,
-    pressed: new Set([...actions].filter((a) => !state.held.includes(a))),
-    released: new Set(state.held.filter((a) => !actions.has(a))),
-    pointer: baseDef.pointer && pointer ? screenToWorld(state.camera, pointer) : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라)
-    stick,
+    input: merged("input"),
+    pressed: merged("pressed"),
+    released: merged("released"),
+    pointer: each.find((p) => p.pointer)?.pointer,
+    stick: each.find((p) => p.stick)?.stick,
+    player: (n) => {
+      if (!Number.isInteger(n) || n < 1 || n > count) throw new Error(`player: 없는 플레이어 ${n} (game.json players.count 는 ${count})`);
+      return each[n - 1];
+    },
     rng: createRng(state),
     dt: 1 / def.tickRate,
     spawn: (prefab, o) =>
@@ -341,7 +364,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   // 승패에 따른 씬 전환은 맨 아래 씬(올린 씬이 없을 때)에서만 본다
   if (!state.below.length && status === "won" && sc?.onWin) next ??= { kind: "goto", scene: sc.onWin };
   if (!state.below.length && status === "lost" && sc?.onLose) next ??= { kind: "goto", scene: sc.onLose };
-  state.held = [...actions].sort(); // 씬이 바뀌어도 이어진다 (누른 채 넘어온 키는 새로 눌린 게 아니다)
+  state.held = each.flatMap((p, i) => asPlayer(i + 1, [...p.input])).sort(); // 씬이 바뀌어도 이어진다 (누른 채 넘어온 키는 새로 눌린 게 아니다)
   state.tick++;
   state.sceneTick++;
   if (next?.kind === "goto") {

@@ -256,7 +256,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
 
   let shown = "";
   return {
-    labels(vars: State["vars"]) {
+    labels(vars: Pick<State, "vars" | "players">) {
       const texts = buttons.map((b) => (b.label ? renderText(def, vars, b.label) : b.action.slice(0, 4).toUpperCase()));
       if (texts.join("\n") === shown) return;
       shown = texts.join("\n");
@@ -309,7 +309,7 @@ export function createTouchPad(def: GameDef, sink: TouchSink, onTap: () => void)
         pad?.destroy();
         pad = buildPad(def, layout, root, sink, onTap);
       }
-      pad?.labels(state.vars);
+      pad?.labels(state);
     },
   };
 }

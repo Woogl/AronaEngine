@@ -26,12 +26,12 @@ page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 await page.addInitScript(() => {
   window.__pad = [];
   window.__axes = [0, 0, 0, 0];
-  navigator.getGamepads = () => [
-    {
-      id: "smoke", index: 0, connected: true, mapping: "standard", axes: window.__axes,
-      buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: window.__pad.includes(i), value: window.__pad.includes(i) ? 1 : 0 })),
-    },
-  ];
+  const pad = (index, axes, down) => ({
+    id: "smoke", index, connected: true, mapping: "standard", axes,
+    buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })),
+  });
+  // 둘째 패드는 window.__pad2 에 버튼을 넣는 동안만 꽂혀 있다
+  navigator.getGamepads = () => [pad(0, window.__axes, window.__pad), ...(window.__pad2 ? [pad(1, [0, 0, 0, 0], window.__pad2)] : [])];
 });
 await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42" + present);
 await page.waitForFunction(() => window.__engine && window.__engine.renderer() !== "pending");
@@ -95,6 +95,25 @@ if (startScene && !(await player())) {
     await page.evaluate(() => window.__engine.resetKeys());
     const back = await page.evaluate(() => window.__engine.keys());
     checks.rebind = !!p1 && !!p2 && p1.x <= p0.x && p2.x > p1.x && JSON.stringify(back) === JSON.stringify(keys);
+  }
+}
+
+// 여러 플레이어 (game.json players): 2번의 키는 "2:액션" 토큰으로 들어가고 1번의 액션은 누르지 않는다. 둘째 게임패드도 2번의 것이다
+{
+  const two = await page.evaluate(() => Object.entries(window.__engine.def.players?.keys?.[0] ?? {}).find(([, keys]) => keys.length));
+  if (two) {
+    const [action, [key]] = two;
+    const n0 = (await page.evaluate(roundInputs)).length;
+    await page.keyboard.down(keyName(key));
+    await wait(200);
+    await page.keyboard.up(keyName(key));
+    const n1 = (await page.evaluate(roundInputs)).length;
+    await page.evaluate(() => (window.__pad2 = [15]));
+    await wait(200);
+    await page.evaluate(() => (window.__pad2 = undefined));
+    const ins = await page.evaluate(roundInputs);
+    checks.keyPlayerTwo = ins.slice(n0, n1).some((i) => i.includes(`2:${action}`)) && ins.slice(n0, n1).every((i) => !i.includes(action));
+    checks.padPlayerTwo = ins.slice(n1).some((i) => i.includes("2:right")) && ins.slice(n1).every((i) => !i.includes("right"));
   }
 }
 
@@ -275,6 +294,8 @@ const WHY = {
   keyTapStart: "시작 화면(player 엔티티가 없는 씬)에서 액션 키를 한 틱보다 짧게 탭하면 씬이 바뀌어야 한다 (sceneChange)",
   keyHoldRight: MOVE,
   padRight: MOVE,
+  keyPlayerTwo: "players.keys 의 2번 플레이어 키를 누르면 입력에 \"2:액션\" 토큰만 들어가야 한다 (1번의 액션은 누르지 않는다, engine/browser/input.ts)",
+  padPlayerTwo: "둘째 게임패드의 D-패드 오른쪽은 \"2:right\" 로만 들어가야 한다 (패드는 꽂힌 순서대로 1번·2번)",
   mouseSteer: "followPointer 게임: 캔버스 위쪽을 누르고 있으면 player 엔티티가 위로(y 감소) 20px 넘게 움직여야 한다",
   rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 player 엔티티가 오른쪽으로 움직이고, __engine.resetKeys() 가 기본 키로 되돌려야 한다",
   font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",

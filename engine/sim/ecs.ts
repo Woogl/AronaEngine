@@ -204,6 +204,7 @@ export function dumpState(state: State, def?: GameDef) {
     below: state.below.map((b) => b.scene), // 아래에 깔려 멈춘 씬 (맨 아래부터). entities 는 현재 씬 것만
     status: state.status,
     vars: state.vars,
+    players: state.players.map((p) => p.vars), // 플레이어별 값 ([0] 이 1번)
     touching: state.touching, // overlap 진입·이탈이 기억하는 지난 틱 겹친 쌍
     archetypes: state.ecs.tables.map((t) => ({ components: t.components, count: t.ids.length })),
     entities: entities(state),
@@ -255,6 +256,7 @@ export function cloneState(s: State): State {
   return {
     ...s,
     vars: { ...s.vars },
+    players: s.players.map((p) => ({ vars: { ...p.vars } })),
     camera: { ...s.camera },
     events: s.events.map((e) => ({ ...e })),
     touching: cloneTouching(s.touching),

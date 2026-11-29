@@ -7,6 +7,13 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
+## 1.1.0
+여러 플레이어 (M7 첫 단계). 플레이어가 하나인 게임은 그대로 돈다.
+- game.json `players` (`count`·`vars`·`keys`)와 씬의 `players.vars`: 입력이 플레이어마다 따로 들어온다 (2번부터 토큰 앞에 `2:`).
+- `ctx.player(n)`: 한 플레이어의 입력. `ctx.input`·`pressed`·`released` 는 누구든 누른 것이다.
+- 빌트인 컴포넌트 `pawn`: 조작 모듈(`inputMove`·`jump`·`followPointer`·`shoot`)이 그 플레이어의 입력만 듣는다.
+- 플레이어별 값 `state.players[n - 1].vars`: 게임 코드는 `playerVars(ctx.game, n)`, 글·HUD 는 `{p1.score}`.
+
 ## 1.0.0
 첫 안정 버전. 여기부터 공개 API(`api.lock.json`)와 game.json 형식(`schemaVersion` 1)에 위 규칙을 지킨다. 공개 이름은 0.1.0 의 끝과 같다.
 

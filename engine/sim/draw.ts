@@ -2,9 +2,8 @@
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
 import { viewSize } from "./camera.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
-import { renderText } from "./locale.ts";
+import { renderText, shownVar } from "./locale.ts";
 import { pictureCmds, spriteSize, type Look } from "./picture.ts";
-import { numVar } from "./vars.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { rigCmds, rigPose, type Pose } from "./rig.ts";
 import { sceneDef } from "./world.ts";
@@ -110,24 +109,25 @@ export type MeasureText = (text: string, size: number) => number;
 const roughMeasure: MeasureText = (text, size) => text.length * size * 0.6;
 
 function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: MeasureText) {
+  const num = (name: string) => Number(shownVar(s, name) ?? 0); // 검증기가 숫자 변수만 받는다
   const size = h.size ?? 16;
   const icon = h.icon && def.sprites?.[h.icon];
   const iconW = icon ? size * 1.25 : 0;
   if (h.repeat && icon) {
-    const n = Math.max(0, Math.floor(numVar(s.vars, h.repeat)));
+    const n = Math.max(0, Math.floor(num(h.repeat)));
     const total = n * (iconW + 2);
     let x = h.align === "right" ? h.x - total : h.align === "center" ? h.x - total / 2 : h.x;
     for (let i = 0; i < n; i++, x += iconW + 2) pictureCmds(out, icon, Math.round(x), Math.round(h.y - size), iconW, iconW);
     return;
   }
   if (h.bar) {
-    const b = h.bar, max = numVar(s.vars, b.max);
-    const f = max > 0 ? Math.min(1, Math.max(0, numVar(s.vars, b.value) / max)) : 0;
+    const b = h.bar, max = num(b.max);
+    const f = max > 0 ? Math.min(1, Math.max(0, num(b.value) / max)) : 0;
     if (b.back) out.push({ k: "rect", x: h.x, y: h.y, w: b.w, h: b.h, color: b.back });
     if (f > 0) out.push({ k: "rect", x: h.x, y: h.y, w: b.w * f, h: b.h, color: h.color ?? "#fff" });
     return;
   }
-  const text = renderText(def, s.vars, h.text ?? "");
+  const text = renderText(def, s, h.text ?? "");
   const tw = measure(text, size) + (icon ? iconW + 4 : 0);
   let x = h.align === "right" ? h.x - tw : h.align === "center" ? h.x - tw / 2 : h.x;
   if (icon) {
@@ -176,7 +176,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
           else if (tile.color) out.push({ k: "rect", x, y, w, h, color: tile.color });
         }
     }
-    entityCmds(out, def, l.ecs, l.sceneTick, s.vars, measure, cx, cy, zoom, width, height);
+    entityCmds(out, def, l.ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height);
     if (top) for (const c of opts.world ?? []) out.push(toScreen(c, cx, cy, zoom)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
 
     // 화면 층: HUD (값은 지금의 vars)
@@ -192,7 +192,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
 }
 
 /** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick */
-function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: State["vars"], measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number) {
+function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number) {
   const look = new Map<string, { z: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
   const lookOf = (prefab: string) => {
     let v = look.get(prefab);
@@ -264,7 +264,7 @@ function drawBody(out: DrawCmd[], def: GameDef, c: ReturnType<typeof core>, r: n
 const OUTLINE = 3;
 
 /** UI 컴포넌트: 포커스된 버튼(button.focused)의 테두리와 글자(label). 몸 위에 그린다. look 의 배율(scale)·투명도(alpha)는 따르고, 돌리지는 않는다 */
-function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: State["vars"], measure: MeasureText, cx: number, cy: number, zoom: number, scale: number, alpha: number) {
+function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, scale: number, alpha: number) {
   const c = core(t), k = zoom * scale;
   const x = (c.x[r] - cx) * zoom, y = (c.y[r] - cy) * zoom, hw = (c.w[r] / 2) * k, hh = (c.h[r] / 2) * k;
   const fade = alpha !== 1 ? { alpha } : {};

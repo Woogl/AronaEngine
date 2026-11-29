@@ -17,14 +17,16 @@ const jump = system(
   },
   "jump 액션으로 위로 jump px/s. 땅(onGround, moveAndCollide 가 정함)에 있거나 막 벗어난 지 coyoteTicks 안이면 뛰고, 착지 bufferTicks 전에 누른 것도 기억한다. jumpCut(0~1) 이면 올라가는 중에 떼면 속도에 곱해 낮게 뛴다. 뛰면 jumpEvent. 좌우 이동은 inputMove",
   (ctx, p) => {
-    const pressed = ctx.pressed.has("jump"), released = ctx.released.has("jump");
     const init = JUMPER.fields;
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
       // 내부 상태는 전용 컴포넌트 jumper. 없으면 기본값으로 계산하고 붙인다
       const coyoteCol = numCol(t, "jumper.coyote");
       const bufCol = numCol(t, "jumper.jumpBuf");
+      const pawn = numCol(t, "pawn.player");
       for (let r = 0; r < t.ids.length; r++) {
+        const who = pawn ? ctx.player(pawn[r]) : ctx;
+        const pressed = who.pressed.has("jump"), released = who.released.has("jump");
         const ground = !!c.onGround[r];
         // 코요테 타임(발판을 막 벗어나도 잠깐 점프 가능) + 점프 버퍼(착지 직전 입력 기억)
         let coyote = ground ? p.coyoteTicks : Math.max(0, (coyoteCol ? coyoteCol[r] : Number(init.coyote)) - 1);

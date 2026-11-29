@@ -6,7 +6,7 @@ import { entities, entitiesWith } from "../../engine/sim/ecs.ts";
 import { scenario } from "../../engine/test/scenario.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
 import { baseline, gameContract } from "../../engine/test/contract.ts";
-import { C, F, V, vars } from "./components.gen.ts";
+import { C, F, playerVars, vars } from "./components.gen.ts";
 import * as game from "./index.ts";
 import type { State } from "../../engine/sim/types.ts";
 
@@ -99,4 +99,43 @@ test("격파: 보스 피해가 다 차면 보스가 잔해가 되어 폭발하�
   assert.equal(entitiesWith(mid.final, C.boss).length, 0, "보스는 사라졌다");
   assert.equal(entitiesWith(mid.final, C.wreck).length, 1, "잔해가 있다");
   assert.equal(bulletCount(mid.final), 0, "격파 뒤 탄이 없다");
+});
+
+test("둘이서: 2번이 start 를 누르면 끼어들어 자기 입력으로만 움직이고, 안내 글 자리에 2번 점수가 뜬다", () => {
+  const solo = scenario(game).hold("start", 25).hold([], 5);
+  assert.equal(entitiesWith(solo.state, C.second).length, 0);
+  assert.equal(entitiesWith(solo.state, C.hint).length, 1, "끼어들기 안내");
+  const both = solo.fork().hold("2:start", 1).hold([], 1);
+  const p = playerVars(both.state, 2);
+  assert.deepEqual([p.joined, p.lives], [true, 3]);
+  assert.equal(entitiesWith(both.state, C.hint).length, 0);
+  assert.ok(entities(both.state).some((e) => e.components.label?.text === "{p2.score}"), "2번 점수 글자");
+  const x = (s: State, c: string) => entitiesWith(s, c)[0].pos.x;
+  const moved = both.fork().hold(["2:left", "right"], 20).state;
+  assert.ok(x(moved, C.first) > x(both.state, C.first) && x(moved, C.second) < x(both.state, C.second), "1번은 오른쪽, 2번은 왼쪽으로");
+  const slow = both.fork().hold(["2:left", "2:precise", "left"], 20).state;
+  assert.ok(x(both.state, C.second) - x(slow, C.second) < (x(both.state, C.first) - x(slow, C.first)) * 0.6, "정밀 이동은 누른 플레이어의 기체만");
+});
+
+test("둘이서: 점수와 목숨은 플레이어마다 따로 세고, 팀 점수는 둘의 합이다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.duo });
+  assert.equal(r.status, "won");
+  const [one, two] = [playerVars(r.final, 1), playerVars(r.final, 2)];
+  assert.ok(one.score > 0 && two.score > 0, `1P ${one.score}, 2P ${two.score}`);
+  assert.equal(one.score + two.score, vars(r.final).score);
+  assert.equal(one.graze + two.graze, vars(r.final).graze);
+});
+
+test("둘이서: 목숨이 다한 기체는 터지고, 남은 플레이어가 있는 동안 판은 이어진다", () => {
+  // 1번은 가만히 있고 2번만 피한다 (2번 기체가 생긴 뒤로는 dodger 와 같은 방법으로 2번을 몬다)
+  const policy: typeof bots.duo = (s, d) => bots.duo(s, d).filter((a) => a.startsWith("2:"));
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: (s, d) => (s.scene === "title" ? ["start"] : policy(s, d)) });
+  const down = r.events.find((e) => e.type === "down");
+  assert.ok(down, "1번 기체가 터지지 않았다");
+  const after = runHeadless(def, systems, { seed: 1, maxTicks: down.tick + 60, inputs: r.replay.inputs });
+  assert.equal(after.status, "playing", "2번이 남아 있으면 이어진다");
+  assert.deepEqual([entitiesWith(after.final, C.first).length, entitiesWith(after.final, C.second).length], [0, 1]);
+  assert.equal(playerVars(after.final, 1).lives, 0);
+  const lone = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.idle });
+  assert.equal(lone.status, "lost", "혼자일 때는 1번의 목숨이 다하면 패배");
 });

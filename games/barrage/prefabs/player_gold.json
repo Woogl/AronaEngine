@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "ship",
+  "components": {"second":{},"pawn":{"player":2}},
+  "sprite": "ship_fly_gold"
+}
