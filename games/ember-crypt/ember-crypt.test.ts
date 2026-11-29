@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { entities } from "../../engine/sim/ecs.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
 import { gameContract } from "../../engine/test/contract.ts";
+import { scenario, type Scenario } from "../../engine/test/scenario.ts";
 import { raycast } from "../../engine/sim/tilemap.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
 import type { GameDef, State, Vec } from "../../engine/sim/types.ts";
@@ -67,4 +68,54 @@ test("마우스로 누른 곳까지 벽을 돌아 걸어간다 (곧은 선은 �
   runHeadless(def, systems, { seed: 1, maxTicks: 60 * 25, policy });
   assert.ok(target, "벽 너머 상자가 있어야 한다");
   assert.ok(closest < 60, `가장 가까이 ${Math.round(closest)}px`);
+});
+
+/** 쉼터를 열고 n번째 버튼(0부터, 처음 포커스는 맨 위)을 고른다 */
+const pick = (s: Scenario, n: number) => {
+  s.tap("menu");
+  for (let i = 0; i < n; i++) s.tap("down");
+  return s.tap("start");
+};
+const hero = (s: State) => of(s, C.player)[0];
+
+test("진행 저장: 쉼터에서 저장하면 게임 화면으로 돌아오고, 한참 뒤 불러오면 저장한 순간(주인공·상자·변수)으로 돌아가되 최고 기록은 남는다", () => {
+  const s = scenario(game).tap("start").hold("right", 20);
+  assert.equal(s.state.scene, "play");
+  assert.deepEqual(s.state.saves, [null]);
+  pick(s, 1); // 저장하기
+  assert.equal(s.state.scene, "play", "저장하면 쉼터가 내려간다");
+  assert.equal(vars({ vars: s.state.saves[0] ?? {} })[V.gold], 0);
+  assert.ok(of(s.state, C.label).some((e) => e.components.label.text === "저장했다"), "저장 알림이 뜬다");
+  const kept = { hero: hero(s.state).pos, chests: of(s.state, C.chest).length, foes: of(s.state, C.foe).length };
+  // 저장한 뒤 가까운 상자를 부숴 골드를 줍는다
+  const chest = of(s.state, C.chest).sort((a, b) => dist(a.pos, kept.hero) - dist(b.pos, kept.hero))[0];
+  s.within(60 * 30, (st) => vars(st)[V.gold] > 0, "상자를 눌러 부수고 골드를 줍는다", click(s.state, chest.pos));
+  const best = vars(s.state)[V.best];
+  assert.ok(best > 0 && of(s.state, C.chest).length < kept.chests);
+  s.wait(2);
+  pick(s, 2); // 불러오기
+  assert.equal(s.state.scene, "play");
+  assert.deepEqual(s.state.below, []);
+  assert.deepEqual(hero(s.state).pos, kept.hero);
+  assert.deepEqual([of(s.state, C.chest).length, of(s.state, C.foe).length], [kept.chests, kept.foes], "부순 상자가 돌아와 있다");
+  assert.equal(vars(s.state)[V.gold], 0);
+  assert.equal(vars(s.state)[V.best], best, "save.vars 변수는 불러와도 지금 값이 남는다");
+  assert.ok(of(s.state, C.label).some((e) => e.components.label.text === "이어서 시작"), "불러온 첫 틱에 알림이 뜬다");
+});
+
+test("진행 저장: 타이틀의 이어하기는 저장이 있을 때만 판을 불러온다", () => {
+  const s = scenario(game).wait(2).tap("right").tap("start");
+  assert.equal(s.state.scene, "title", "저장이 없으면 이어하기를 골라도 그대로다");
+  assert.equal(vars(s.state)[V.slotInfo], "저장된 판이 없다");
+  s.tap("left").tap("start").hold("right", 30);
+  pick(s, 1); // 저장하기
+  const at = hero(s.state).pos;
+  s.hold("right", 30);
+  pick(s, 3); // 타이틀로
+  assert.equal(s.state.scene, "title");
+  s.wait(2);
+  assert.equal(vars(s.state)[V.slotInfo], "저장된 판  Lv 1 · 골드 0 · 처치 0");
+  s.tap("right").tap("start");
+  assert.equal(s.state.scene, "play");
+  assert.deepEqual(hero(s.state).pos, at);
 });

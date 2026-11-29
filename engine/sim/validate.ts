@@ -2,6 +2,7 @@
 import { parseNotes } from "./music.ts";
 import { SCHEMA_VERSION } from "./migrate.ts";
 import { playerRef, STRING_REF, VAR_REF } from "./locale.ts";
+import { MAX_SAVE_SLOTS } from "./save.ts";
 import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
@@ -23,8 +24,8 @@ const PAD_BUTTONS = new Set(
 /** 플레이어 수 상한 (입력 토큰의 플레이어 번호는 한 자리다) */
 export const MAX_PLAYERS = 4;
 
-/** 엔진이 파라미터 없이 고정 이름으로 내는 이벤트 (씬 전환의 scene) */
-export const FIXED_EVENTS = ["scene", "fsm"] as const;
+/** 엔진이 파라미터 없이 고정 이름으로 내는 이벤트 (씬 전환의 scene, 상태 머신의 fsm, 진행 저장의 save·load·loaded) */
+export const FIXED_EVENTS = ["scene", "fsm", "save", "load", "loaded"] as const;
 
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
@@ -360,6 +361,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const isNumberVar = (n: string) => varTypes.get(n) === "number";
   // 저장
   for (const v of def.save?.vars ?? []) need(v in def.vars, `save.vars: vars 에 없는 변수 "${v}"`);
+  const slots = def.save?.slots, saveVersion = def.save?.version;
+  need(slots === undefined || (Number.isInteger(slots) && slots >= 1 && slots <= MAX_SAVE_SLOTS), `save.slots: 1~${MAX_SAVE_SLOTS} 정수 (${slots})`);
+  need(saveVersion === undefined || (Number.isInteger(saveVersion) && saveVersion >= 1), `save.version: 1 이상 정수 (${saveVersion})`);
   // 씬
   if (def.scenes) {
     need(def.startScene && scenes.has(def.startScene), `startScene: scenes 에 있는 이름 필요 ("${def.startScene ?? ""}")`);

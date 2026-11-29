@@ -39,8 +39,8 @@ export function sceneBgm(def: GameDef, state: Pick<State, "scene" | "below">): s
   return def.bgm;
 }
 
-/** saved: 저장된 vars (def.save.vars 에 있는 것만 적용). 리플레이에도 함께 기록된다 */
-export function createState(def: GameDef, seed: number, saved: Vars = {}): State {
+/** saved: 저장된 vars (def.save.vars 에 있는 것만 적용). slots: 진행 저장 슬롯 요약 (state.saves 의 처음 값, 없으면 모두 빈 슬롯). 둘 다 리플레이에 함께 기록된다 */
+export function createState(def: GameDef, seed: number, saved: Vars = {}, slots: readonly (Vars | null)[] = []): State {
   const state: State = {
     tick: 0,
     scene: def.startScene ?? "",
@@ -57,6 +57,7 @@ export function createState(def: GameDef, seed: number, saved: Vars = {}): State
     events: [],
     held: [],
     touching: {},
+    saves: Array.from({ length: def.save?.slots ?? 0 }, (_, i) => (slots[i] ? { ...slots[i] } : null)),
   };
   for (const k of def.save?.vars ?? []) if (Object.hasOwn(saved, k) && typeof saved[k] === typeof def.vars[k]) state.vars[k] = saved[k]; // 같은 타입만 (옛 저장 값이 숫자였던 변수 등은 버린다)
   enterScene(def, state, state.scene);
@@ -177,8 +178,14 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   const state = cloneState(prev); // 입력 State 는 그대로 둔다 (열 배열 복사라 빠르다)
   if (state.status !== "playing") return state;
   const def = sceneDef(baseDef, state.scene);
-  state.events = [];
+  state.events = state.events.filter((e) => e.tick === state.tick); // 지난 틱 이벤트는 비운다. 이번 틱 것으로 미리 적힌 이벤트(진행 저장을 불러온 판의 "loaded")만 남아 시스템이 읽는다
   let next: { kind: "goto" | "push"; scene: string } | { kind: "pop" } | undefined; // 씬 명령 (이번 틱에 먼저 부른 하나)
+  const saving = new Set<number>(); // 진행 저장할 슬롯
+  let loading: number | undefined; // 불러올 슬롯 (이번 틱에 먼저 부른 하나)
+  const slotOf = (name: string, slot: number) => {
+    if (!Number.isInteger(slot) || slot < 1 || slot > state.saves.length) throw new Error(`${name}: 없는 슬롯 ${slot} (game.json save.slots 는 ${state.saves.length})`);
+    return slot;
+  };
   // 플레이어별 입력 + 누구든 누른 것(합친 입력). 지난 틱에 누른 것(held)은 "2:jump" 꼴로 함께 있다
   const count = baseDef.players?.count ?? 1;
   const heldBy = parseInput(state.held, count).map((p) => p.actions);
@@ -339,6 +346,11 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       if (!state.below.length) throw new Error(`pop: 씬 "${state.scene}" 아래에 깔린 씬이 없다 (ctx.push 로 올린 씬에서만 내린다)`);
       next ??= { kind: "pop" };
     },
+    save: (slot) => void saving.add(slotOf("save", slot)),
+    load: (slot) => {
+      if (!state.saves[slotOf("load", slot) - 1]) throw new Error(`load: 슬롯 ${slot} 은 비어 있다 (ctx.game.saves[${slot - 1}] 이 null 이 아닌지 먼저 본다)`);
+      loading ??= slot;
+    },
   };
   for (const ref of def.systems) {
     const sys = Object.hasOwn(systems, ref.use) ? systems[ref.use] : undefined;
@@ -386,6 +398,12 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     state.held = [...new Set([...b.held, ...state.held])].sort(); // 멈춘 동안 뗀 키는 다음 틱에 released 가 나고, 누른 채 돌아온 키는 새로 눌린 게 아니다
     state.ecs = cloneStore(b.ecs); // 멈춘 씬은 이전 State 들과 함께 쓰던 것이라, 다음 틱이 고치기 전에 복사한다
   }
+  // 진행 저장: 씬 전환까지 끝난 이 상태가 저장될 판이다. 여기서는 슬롯 요약과 이벤트만 남기고, 실제로 담고 꺼내는 일은 step 을 부른 쪽이 applySaves(save.ts)로 한다
+  for (const slot of [...saving].sort((a, b) => a - b)) {
+    state.saves[slot - 1] = { ...state.vars };
+    state.events.push({ tick: state.tick - 1, type: "save", a: slot, b: 0 });
+  }
+  if (loading !== undefined) state.events.push({ tick: state.tick - 1, type: "load", a: loading, b: 0 });
   return state;
 }
 

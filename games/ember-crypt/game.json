@@ -8,6 +8,7 @@
   "world": {"width":960,"height":544,"background":"#0c0a12"},
   "view": {"width":960,"height":540},
   "pointer": true,
+  "touch": {"move":"none","buttons":["attack","spin","charge","flame","drink","menu"]},
   "actions": {
     "left": {"keys":["ArrowLeft","a"]},
     "right": {"keys":["ArrowRight","d"]},
@@ -19,7 +20,8 @@
     "charge": {"keys":["2","l"],"pad":["Y"]},
     "flame": {"keys":["3","i"],"pad":["RB"]},
     "drink": {"keys":["q","4"],"pad":["LB"]},
-    "start": {"keys":["Enter"," "],"pad":["Start","A"],"mouse":["left"]}
+    "start": {"keys":["Enter"," "],"pad":["Start","A"]},
+    "menu": {"keys":["Escape","p"],"pad":["Back"],"label":"쉼터"}
   },
   "vars": {
     "hp": 100,
@@ -55,9 +57,16 @@
     "aRar": 0,
     "rRar": 0,
     "bossHp": 0,
-    "bossMax": 1
+    "bossMax": 1,
+    "slotInfo": "",
+    "notice": 0
   },
-  "save": {"vars":["best"]},
+  "save": {"vars":["best"],"slots":1},
+  "ui": {
+    "text": {"size":18,"color":"#fff7d6"},
+    "button": {"w":240,"h":44,"color":"#2a2136","outline":"#ffcf6a"},
+    "panel": {"color":"#15111ff2"}
+  },
   "startScene": "title",
   "components": {
     "player": {},
@@ -191,7 +200,9 @@
     "ring": "fwoom",
     "summon": "roar",
     "die": "gong",
-    "scene": "page"
+    "scene": "page",
+    "save": "ding",
+    "loaded": "fwoom"
   },
   "music": {
     "crypt": {

@@ -14,6 +14,7 @@ import { buildFrame, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
+import { applySaves, saveInfo, type SaveStore } from "../sim/save.ts";
 import { createState, hashState, sceneBgm, step } from "../sim/world.ts";
 import { createRecords } from "./records.ts";
 import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, type PlayLog, type PlayRound } from "../sim/playlog.ts";
@@ -21,10 +22,11 @@ import type { GameDef, Scalar, State, SystemRegistry, Vars } from "../sim/types.
 import { clampTick, createTimeline, record, stateAt, truncate, withField, withVar } from "../sim/timeline.ts";
 import { numVar } from "../sim/vars.ts";
 
-/** def.save.vars 를 localStorage 에 보관. 시뮬레이션은 시작할 때 값만 받는다 (리플레이에도 기록) */
+/** 저장을 localStorage 에 보관: def.save.vars 변수(키 arona:<id>)와 진행 저장 슬롯(키 arona:<id>:slot<n>). 시뮬레이션은 시작할 때 값만 받는다 (리플레이에도 기록) */
 function createSave(def: GameDef) {
   const key = `arona:${def.id}`;
   const keys = def.save?.vars ?? [];
+  const slotKey = (slot: number) => `${key}:slot${slot}`;
   const pick = (vars: Vars) => Object.fromEntries(keys.filter((k) => k in vars).map((k) => [k, vars[k]]));
   let last = "";
   const load = (): Vars => {
@@ -35,9 +37,29 @@ function createSave(def: GameDef) {
       return {};
     }
   };
+  /** 진행 저장 슬롯 (applySaves 가 쓴다). 못 읽거나 못 쓰는 환경에서는 빈 슬롯처럼 군다 */
+  const slots: SaveStore = {
+    read(slot) {
+      try {
+        return JSON.parse(localStorage.getItem(slotKey(slot)) ?? "null");
+      } catch {
+        return undefined;
+      }
+    },
+    write(slot, data) {
+      try {
+        localStorage.setItem(slotKey(slot), JSON.stringify(data));
+      } catch {
+        /* 저장 불가 환경·용량 초과는 무시 (슬롯 요약은 다음 판 시작 때 실제 저장소로 다시 맞춰진다) */
+      }
+    },
+  };
   return {
     load,
     pick,
+    slots,
+    /** 슬롯 요약 (createState 의 slots): 지금 읽을 수 있는 저장만 */
+    slotInfo: (): (Vars | null)[] => Array.from({ length: def.save?.slots ?? 0 }, (_, i) => saveInfo(def, slots.read(i + 1))),
     write(vars: Vars) {
       if (!keys.length) return;
       const s = JSON.stringify(pick(vars));
@@ -52,6 +74,7 @@ function createSave(def: GameDef) {
     clear() {
       try {
         localStorage.removeItem(key);
+        for (let slot = 1; slot <= (def.save?.slots ?? 0); slot++) localStorage.removeItem(slotKey(slot));
       } catch {}
     },
   };
@@ -189,7 +212,10 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   let seed = opts.seed ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
   const save = createSave(def);
   let saved = save.load();
-  let state: State = createState(def, seed, saved);
+  let slots = save.slotInfo();
+  /** 새 판: 저장된 변수와 지금 슬롯 요약으로 시작한다 */
+  const fresh = (): State => createState(def, seed, saved, (slots = save.slotInfo()));
+  let state: State = createState(def, seed, saved, slots);
   // 이번 판의 기록 (시작 상태·틱별 입력). at = 지금 state 까지 돌린 틱 수: 되감으면(seek) 기록보다 작고, 거기서 다시 돌리면 그 뒤 기록을 버린다
   let timeline = createTimeline(state);
   let at = 0;
@@ -201,7 +227,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   let shown: Frame | undefined; // 마지막으로 만든 프레임 (화면 전환이 지난 씬의 마지막 화면으로 쓴다)
 
   const plays = createPlays(def.id);
-  const round = (): PlayRound => ({ build: BUILD, seed, ...(Object.keys(saved).length ? { saved } : {}), ...(edited ? { start: timeline.start } : {}), runs: packInputs(timeline.inputs.slice(0, at)), hash: hashState(state) });
+  const round = (): PlayRound => ({ build: BUILD, seed, ...(Object.keys(saved).length ? { saved } : {}), ...(slots.some((v) => v) ? { slots } : {}), ...(edited ? { start: timeline.start } : {}), runs: packInputs(timeline.inputs.slice(0, at)), hash: hashState(state) });
   // 사람이 그만둔 판도 남긴다: 페이지를 숨기거나 떠날 때 지금 판을 저장한다
   // 자동화 브라우저(스모크·썸네일·봇)는 사람이 아니라 묻지도 보내지도 않는다
   const records = createRecords(def.id, navigator.webdriver ? "" : RECORDS_URL);
@@ -217,7 +243,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     keepRound(true);
     seed = s;
     saved = save.pick(state.vars); // 이번 판에서 갱신된 저장값으로 다음 판 시작
-    newRound(createState(def, seed, saved), false);
+    newRound(fresh(), false);
     fx.clear();
     shown = undefined; // 지난 판의 화면이 새 판의 화면 전환에 쓰이지 않게
   };
@@ -244,6 +270,14 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     fx.onEvents(state.events, state.scene, shown);
     if (state.below.length !== depth) fx.clearWorld(); // 씬을 올리거나 내리면 카메라가 바뀐다: 지난 씬 자리의 파티클·파문(이번 틱 것도)이 엉뚱한 곳에 그려지지 않게
     save.write(state.vars);
+    // 진행 저장: 저장은 슬롯에 담고, 불러오면 지금까지를 한 판으로 남기고 불러온 State 를 시작으로 새 판을 연다 (값 고치기와 같다: 이 판의 입력만으로는 재현되지 않는다)
+    const loaded = applySaves(def, state, save.slots);
+    if (loaded !== state) {
+      keepRound(true);
+      newRound(loaded, true);
+      fx.clear();
+      shown = undefined;
+    }
   };
   const draw = () => {
     audio.setMusic(sceneBgm(def, state));
@@ -309,7 +343,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
           keepRound(true); // 혼자 하던 판은 여기서 끝난다 (온라인 판은 기록하지 않는다)
           seed = s;
           saved = sv;
-          newRound(createState(def, seed, saved), false);
+          slots = [];
+          newRound(createState(def, seed, saved), false); // 온라인 판은 진행 저장을 하지 않는다 (슬롯은 모두 빈 것으로 시작하고 담지도 않는다)
           fx.clear();
           shown = undefined;
           return state;
@@ -324,7 +359,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
         left: () => {
           online = undefined;
           saved = save.load(); // 참가한 쪽은 상대의 저장값으로 하던 판이었다: 내 저장값으로 돌아간다
-          newRound(createState(def, seed, saved), false);
+          newRound(fresh(), false);
           fx.clear();
           shown = undefined;
         },
@@ -444,13 +479,13 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     touch: () => touchPad?.layout(),
     /** 화면에 떠 있는 파티클 수 */
     particles: () => fx.count,
-    /** 저장 데이터 삭제 (다음 reset 부터 기본값) */
+    /** 저장 데이터 삭제 (save.vars 변수와 진행 저장 슬롯 모두. 바로 기본값으로 새 판) */
     clearSave: () => {
       soloOnly("clearSave");
       keepRound(true);
       save.clear();
       saved = {};
-      newRound(createState(def, seed, {}), false);
+      newRound(fresh(), false);
       fx.clear();
       shown = undefined;
     },

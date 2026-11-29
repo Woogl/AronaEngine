@@ -93,6 +93,7 @@
     "bossHp": 0
   },
   "systems": [
+    {"use":"scenePush","with":{"scene":"rest","action":"menu"}},
     {
       "use": "heroControl",
       "with": {
@@ -251,7 +252,8 @@
     {"use":"countdown","with":{"field":["blink.ticks"]}},
     {"use":"fxFade","with":{"grow":0.05,"fadeTicks":10}},
     {"use":"motionState","with":{"tag":"player","minSpeed":20,"air":false}},
-    {"use":"animate","with":{"tag":"player","state":"motion.state","pictures":{"idle":"hero_idle","run":"hero_walk"}}}
+    {"use":"animate","with":{"tag":"player","state":"motion.state","pictures":{"idle":"hero_idle","run":"hero_walk"}}},
+    {"use":"saveNotice","with":{"popup":"popup","saved":"저장했다","loaded":"이어서 시작","color":"#9fe8ff","lift":42}}
   ],
   "hud": [
     {"bar":{"value":"hp","max":"maxHp","w":220,"h":14,"back":"#2a1520"},"x":52,"y":18,"color":"#d8283a"},
@@ -267,6 +269,7 @@
     {"bar":{"value":"cd2","max":"cdMax2","w":36,"h":4,"back":"#0000"},"x":438,"y":524,"color":"#9fd0ff"},
     {"icon":"icon_nova","text":"3","x":488,"y":520,"size":14},
     {"bar":{"value":"cd3","max":"cdMax3","w":36,"h":4,"back":"#0000"},"x":488,"y":524,"color":"#9fd0ff"},
-    {"icon":"icon_potion","text":"Q ×{potions}","x":538,"y":520,"size":14}
+    {"icon":"icon_potion","text":"Q ×{potions}","x":538,"y":520,"size":14},
+    {"text":"Esc 쉼터 · 저장","x":944,"y":52,"align":"right","size":13,"color":"#8f88a6"}
   ]
 }
