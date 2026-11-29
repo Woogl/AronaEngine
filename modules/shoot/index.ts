@@ -6,7 +6,7 @@ import { raycast } from "../../engine/sim/tilemap.ts";
 import type { ComponentDecl, Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 
 /** 이 모듈 전용 컴포넌트: 버튼 사격의 마지막 발사 틱 (조립이 이 시스템을 쓰는 게임에 넣는다) */
-const SHOOTER: ComponentDecl = { fields: { last: -1000000 }, doc: "shoot 내부 상태: 버튼 사격으로 마지막에 쏜 틱 (자동으로 붙음)" };
+const SHOOTER: ComponentDecl = { fields: { last: -1000000, due: -1 }, doc: "shoot 내부 상태: 버튼 사격으로 마지막에 쏜 틱(last), 자동 사격이 준비 동작 뒤 쏠 틱(due, 없으면 -1) (자동으로 붙음)" };
 
 /** 기본 방향 단위 벡터 */
 const AIMS = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] } as const;
@@ -51,14 +51,18 @@ const shoot = system(
     skipIf: opt(ref("numberField")),
     states: opt(arr(str())),
     fireEvent: opt(emits()),
+    windupTicks: opt(num()),
+    windupEvent: opt(emits()),
   },
-  "tag 엔티티가 shot 을 speed 로 쏜다. 언제: action 을 누르는 동안(trigger press 면 새로 누른 틱만) 엔티티마다 everyTicks 간격, 없으면 everyTicks 틱마다 자동(sceneTick 기준) 또는 everyBeats 박마다 (ctx.music). 방향: aimAt 컴포넌트의 첫 엔티티 쪽(가까운 것 아님), 아니면 aim. upAction 을 누르면 위 (diagonalUp 이면 left·right 도 누를 때 바라보는 쪽 위 45°, 그 액션이 없으면 대각선 없음, upSkipIf 필드 > 0 이면 못 겨눔). downAction·diagonalDown·downSkipIf 는 같은 방식으로 아래 (위가 먼저, 예: 공중에서 아래로 쏘기는 downSkipIf 에 땅에서 숙인 필드). lift 도 위로. lob(탄 중력 px/s²)이면 aimAt 거리에 떨어지게 lift 도로 던짐 (speed 까지). 모양: count 발을 spread 도 부채꼴(360 이면 고리), turn 도씩 나선, ±jitter 도, gap 이면 나란히. muzzle px 앞에서 (pivot [x,y] 만큼 옮긴 총 자리, x 는 facing 따라). 거르기: reach(aimAt 거리), lineOfSight(solid 가 안 가릴 때), onlyIf/skipIf 필드 > 0, states(fsm.state 중 하나, 이름 검증 없음). 쏘면 fireEvent",
+  "tag 엔티티가 shot 을 speed 로 쏜다. 언제: action 을 누르는 동안(trigger press 면 새로 누른 틱만) 엔티티마다 everyTicks 간격, 없으면 everyTicks 틱마다 자동(sceneTick 기준) 또는 everyBeats 박마다 (ctx.music). 방향: aimAt 컴포넌트의 첫 엔티티 쪽(가까운 것 아님), 아니면 aim. upAction 을 누르면 위 (diagonalUp 이면 left·right 도 누를 때 바라보는 쪽 위 45°, 그 액션이 없으면 대각선 없음, upSkipIf 필드 > 0 이면 못 겨눔). downAction·diagonalDown·downSkipIf 는 같은 방식으로 아래 (위가 먼저, 예: 공중에서 아래로 쏘기는 downSkipIf 에 땅에서 숙인 필드). lift 도 위로. lob(탄 중력 px/s²)이면 aimAt 거리에 떨어지게 lift 도로 던짐 (speed 까지). 모양: count 발을 spread 도 부채꼴(360 이면 고리), turn 도씩 나선, ±jitter 도, gap 이면 나란히. muzzle px 앞에서 (pivot [x,y] 만큼 옮긴 총 자리, x 는 facing 따라). 거르기: reach(aimAt 거리), lineOfSight(solid 가 안 가릴 때), onlyIf/skipIf 필드 > 0, states(fsm.state 중 하나, 이름 검증 없음). 쏘면 fireEvent. windupTicks(everyTicks 자동 사격만): 쏠 차례에 거르기를 지나면 바로 쏘지 않고 windupEvent(a=쏘는 엔티티)를 내고 windupTicks 틱 뒤에 쏜다 (공격 예고. 그때 거르기를 다시 보아 조건이 사라졌으면 안 쏜다, 조준은 쏘는 순간)",
   (ctx, p) => {
     const tick = ctx.game.sceneTick;
     const every = p.everyTicks ?? 0;
+    const windup = p.windupTicks ?? 0; // 자동 사격의 준비 동작: 쏠 차례(scheduled)에 예고하고 due 틱에 쏜다
     if (p.everyBeats !== undefined && !ctx.music?.onBeat(p.everyBeats)) return;
-    if (p.everyBeats === undefined && !p.action && tick % every !== 0) return;
-    const volley = p.everyBeats !== undefined ? Math.floor((ctx.music?.beat ?? 0) / p.everyBeats) : Math.floor(tick / every);
+    const scheduled = p.everyBeats !== undefined || !!p.action || tick % every === 0;
+    if (!scheduled && !windup) return;
+    const volley = p.everyBeats !== undefined ? Math.floor((ctx.music?.beat ?? 0) / p.everyBeats) : Math.floor((tick - windup) / every);
     const target = p.aimAt ? firstPos(ctx, p.aimAt) : undefined;
     if (p.aimAt && p.reach !== undefined && !target) return;
     const ring = p.spread >= 360;
@@ -71,6 +75,9 @@ const shoot = system(
       if (p.onlyIf !== undefined && !((numCol(t, p.onlyIf)?.[row] ?? 0) > 0)) continue;
       if (p.skipIf !== undefined && (numCol(t, p.skipIf)?.[row] ?? 0) > 0) continue;
       if (p.states && !p.states.includes(String(fieldCol(t, "fsm.state")?.[row]))) continue;
+      const due = numCol(t, "shooter.due");
+      const dueNow = windup > 0 && due !== undefined && due[row] === tick;
+      if (!scheduled && !dueNow) continue;
       const last = numCol(t, "shooter.last");
       if (p.action && last && tick - last[row] < every) continue;
       const c = core(t);
@@ -81,6 +88,14 @@ const shoot = system(
       const len = Math.sqrt(dx * dx + dy * dy) || 1;
       if (target && p.reach !== undefined && len > p.reach) continue;
       if (target && p.lineOfSight && raycast(ctx.def, { x, y }, target)) continue;
+      if (windup > 0 && !dueNow) {
+        // 쏠 차례: 예고(windupEvent)만 하고 windupTicks 뒤에 쏜다
+        if (due) due[row] = tick + windup;
+        else ctx.addComponent(t.ids[row], "shooter", { due: tick + windup });
+        if (p.windupEvent) ctx.emit(p.windupEvent, t.ids[row]);
+        continue;
+      }
+      if (dueNow && due) due[row] = -1;
       let ux: number, uy: number;
       let speed = p.speed;
       const sideways = who.input.has("left") || who.input.has("right");
@@ -122,6 +137,9 @@ const shoot = system(
   {
     components: { shooter: SHOOTER },
     check: (p, def) => {
+      if (p.windupTicks !== undefined && (p.action !== undefined || p.everyTicks === undefined || !(Number(p.windupTicks) > 0) || Number(p.windupTicks) >= Number(p.everyTicks)))
+        return "windupTicks 는 everyTicks 자동 사격에만, 0 보다 크고 everyTicks 보다 작게";
+      if (p.windupEvent !== undefined && p.windupTicks === undefined) return "windupEvent 는 windupTicks 와 함께 쓴다";
       if (p.action !== undefined) return p.everyTicks === undefined || p.everyBeats !== undefined ? "action(버튼 사격)에는 everyTicks 만 쓴다 (everyBeats 는 자동 사격용)" : undefined;
       if ((p.everyTicks === undefined) === (p.everyBeats === undefined)) return "everyTicks 와 everyBeats 중 하나만 적는다";
       if (p.everyBeats === undefined) return undefined;

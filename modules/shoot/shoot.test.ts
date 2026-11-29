@@ -1,4 +1,4 @@
-// shoot 모듈 테스트: 자동·버튼, 고리·조준·나란히·바라보는 쪽, 단계(states)·사거리(reach)·onlyIf
+// shoot 모듈 테스트: 자동·버튼, 고리·조준·나란히·바라보는 쪽, 단계(states)·사거리(reach)·onlyIf·준비 동작(windupTicks)
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { has, withSystemComponents } from "../../engine/sim/components.ts";
@@ -202,4 +202,27 @@ test("everyTicks·everyBeats 는 하나만, 버튼 사격은 everyTicks", () => 
   assert.match(errs({ everyBeats: 1 }), /bpm 이 있는 곡/);
   const def: GameDef = { ...world([{ use: "shoot", with: { ...base, everyBeats: 0 } }]), music: { m: { file: "m", bpm: 120 } } };
   assert.match(validateDef(def, systems).join("\n"), /everyBeats 는 양수/);
+});
+
+test("준비 동작: windupTicks 면 쏠 차례에 windupEvent 를 내고 그만큼 뒤에 쏜다, 그 사이 조건이 사라지면 안 쏜다", () => {
+  const w = { ...base, everyTicks: 20, windupTicks: 6, windupEvent: "aim", onlyIf: "power.ticks" };
+  const def = world([{ use: "shoot", with: w }]);
+  def.prefabs.gun.components = { gun: {}, power: { ticks: 1 } };
+  assert.deepEqual(validateDef(def, systems), []);
+  let s: State = createState(def, 1);
+  const warned: number[] = [], fired: number[] = [];
+  for (let i = 0; i < 50; i++) {
+    const before = bullets(s).length;
+    s = step(def, systems, s, []);
+    if (s.events.some((e) => e.type === "aim")) warned.push(i);
+    if (bullets(s).length > before) fired.push(i);
+  }
+  assert.deepEqual(warned, [0, 20, 40]);
+  assert.deepEqual(fired, [6, 26, 46], "예고 windupTicks 틱 뒤에 쏜다");
+  // 예고 뒤 조건(onlyIf)이 사라지면 쏘지 않는다: power 가 3 틱 만에 0 이 된다
+  const fading = world([{ use: "shoot", with: w }, { use: "countdown", with: { field: "power.ticks" } }]);
+  fading.prefabs.gun.components = { gun: {}, power: { ticks: 3 } };
+  const t = run(fading, idle(12));
+  assert.equal(bullets(t).length, 0);
+  assert.ok(validateDef(world([{ use: "shoot", with: { ...base, everyTicks: 5, windupTicks: 5 } }]), systems).length > 0, "windupTicks 는 everyTicks 보다 작게");
 });

@@ -1,12 +1,12 @@
 // 옛 게임 id 의 저장 옮기기 테스트
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { migrateSaves, type SaveStorage } from "./save-from.ts";
+import { migrateSaves } from "./save-from.ts";
 import type { GameDef } from "../sim/types.ts";
 
-const memory = (init: Record<string, string>): SaveStorage & { data: Record<string, string> } => {
-  const data = { ...init };
-  return { data, getItem: (k) => data[k] ?? null, setItem: (k, v) => void (data[k] = v) };
+const memory = (init: Record<string, string>) => {
+  const data: Record<string, string> = { ...init };
+  return { data, get: (k: string) => data[k] ?? null, set: (k: string, v: string) => void (data[k] = v) };
 };
 const def = (save: GameDef["save"]) => ({ id: "new-name", save }) as GameDef;
 

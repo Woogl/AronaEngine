@@ -933,6 +933,8 @@
     "system shoot.turn",
     "system shoot.upAction",
     "system shoot.upSkipIf",
+    "system shoot.windupEvent",
+    "system shoot.windupTicks",
     "system spawner",
     "system standOnTerrain",
     "system standOnTerrain.lift",

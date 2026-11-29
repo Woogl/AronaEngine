@@ -280,30 +280,29 @@ test("전차: 한 칸 높이 문·통로를 지나간다 (끼지 않는다)", ()
   assert.ok(tank && tank.pos.x > 13 * d.tilemap!.tileSize, `통로 끝까지 x=${tank?.pos.x}`);
 });
 
-test("공격 예고: 포탑은 쏘기 직전 leadTicks 동안 붉게 번쩍인다", () => {
-  const warnWith = def.systems.find((x) => x.use === "warn")!.with!;
-  const lead = Number(warnWith.leadTicks);
+test("공격 예고: 포탑은 쏠 때마다 windupTicks 앞서 붉게 번쩍이고, 예고 없이 쏘지 않는다", () => {
+  const tele = def.systems.find((x) => x.use === "telegraph")!.with!;
+  const lead = Number(def.systems.find((x) => x.use === "shoot" && x.with?.tag === C.turret)?.with?.windupTicks);
   const d = tough(stage(["  P    t"]));
   const red: number[] = [];
   const fired: number[] = [];
   const seen = new Set<number>();
-  let start = -1;
   runHeadless(d, systems, {
     seed: 1,
     maxTicks: 60 * 15,
     policy: (s) => {
       const all = entities(s);
-      if (s.scene === "mission" && start < 0) start = s.tick;
-      if (all.some((e) => has(e, C.turret) && Number(e.components.flash?.ticks) > 0 && e.components.flash?.color === warnWith.color)) red.push(s.tick);
+      if (all.some((e) => has(e, C.turret) && Number(e.components.flash?.ticks) > 0 && e.components.flash?.color === tele.color)) red.push(s.tick);
       const fresh = all.filter((e) => e.prefab === "shell" && !seen.has(e.id));
       for (const e of fresh) seen.add(e.id);
-      if (fresh.length && s.tick > start + lead) fired.push(s.tick); // 씬 첫 틱에 쏜 것은 예고할 틈이 없다
+      if (fresh.length) fired.push(s.tick);
       return s.scene !== "mission" ? ["jump"] : [];
     },
   });
   assert.ok(fired.length >= 2, `포탑이 쏜다 (${fired.length})`);
-  for (const t of fired) assert.ok(red.some((w) => w < t && w >= t - lead - 1), `틱 ${t} 의 사격 앞에 예고가 있다`);
-  assert.ok(red.length <= fired.length * (lead + 1), "쏠 때만 예고한다");
+  for (const t of fired) assert.ok(red.includes(t - lead), `틱 ${t} 의 사격 ${lead}틱 앞에 예고가 있다`);
+  const starts = red.filter((t) => !red.includes(t - 1));
+  for (const w of starts) assert.ok(fired.includes(w + lead), `틱 ${w} 의 예고 뒤에 쏜다`);
 });
 
 test("타격감: 맞은 적은 하얗게 번쩍이고, 쓰러뜨리면 그 자리에 +점수가 떠오른다", () => {
@@ -316,14 +315,14 @@ test("타격감: 맞은 적은 하얗게 번쩍이고, 쓰러뜨리면 그 자�
     maxTicks: 60 * 6,
     policy: (s) => {
       for (const e of entities(s)) {
-        if (has(e, C.turret) && Number(e.components.flash?.ticks) > 0 && e.components.flash?.color === "#ffffff") white = true;
+        if (has(e, C.turret) && Number(e.components.flash?.ticks) > 0 && e.components.flash?.color === rules.hitFlashColor) white = true;
         if (e.prefab === rules.scorePop) pop = String(e.components.label?.text);
       }
       return s.scene !== "mission" ? ["jump"] : s.tick % 2 ? ["fire"] : [];
     },
   });
   assert.ok(white, "맞으면 하얗게");
-  assert.equal(pop, `+${rules.killScore}`);
+  assert.equal(pop, String(rules.scoreText).replace("{n}", String(rules.killScore)));
 });
 
 test("전차: 뒤가 벽이면 앞으로 내린다 (벽 속에 생기지 않는다)", () => {

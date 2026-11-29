@@ -309,7 +309,6 @@
     },
     {"use":"spawner"},
     {"use":"wake","with":{"tag":"foe","range":420}},
-    {"use":"warn","with":{"tags":["trooper","wallgun","turret","cannon","gatling"],"leadTicks":14,"color":"#ff4a3d"}},
     {
       "use": "trooper",
       "with": {
@@ -336,7 +335,9 @@
         "muzzle": 24,
         "pivot": [-3,-12],
         "everyTicks": 60,
-        "states": ["aim"]
+        "states": ["aim"],
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {
@@ -349,7 +350,9 @@
         "muzzle": 24,
         "pivot": [-3,-10],
         "everyTicks": 60,
-        "states": ["duck"]
+        "states": ["duck"],
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {
@@ -362,7 +365,9 @@
         "muzzle": 22,
         "pivot": [0,-5],
         "everyTicks": 77,
-        "onlyIf": "foe.awake"
+        "onlyIf": "foe.awake",
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {"use":"shoot","with":{"tag":"drone","shot":"bomb","speed":40,"muzzle":14,"everyTicks":50,"onlyIf":"flyer.over"}},
@@ -378,7 +383,9 @@
         "muzzle": 22,
         "pivot": [0,-1],
         "onlyIf": "foe.awake",
-        "everyTicks": 110
+        "everyTicks": 110,
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {
@@ -394,7 +401,9 @@
         "reach": 360,
         "states": ["phase1"],
         "fireEvent": "cannon",
-        "onlyIf": "bossgun.ready"
+        "onlyIf": "bossgun.ready",
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {
@@ -410,7 +419,9 @@
         "reach": 360,
         "states": ["phase2"],
         "spread": 360,
-        "onlyIf": "bossgun.ready"
+        "onlyIf": "bossgun.ready",
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {
@@ -426,7 +437,9 @@
         "reach": 360,
         "states": ["phase2"],
         "fireEvent": "cannon",
-        "onlyIf": "bossgun.ready"
+        "onlyIf": "bossgun.ready",
+        "windupTicks": 14,
+        "windupEvent": "windup"
       }
     },
     {
@@ -552,6 +565,7 @@
     {"use":"countdown","with":{"tag":"bosswreck","field":"fuse.ticks","destroyAtZero":true,"event":"bossdown"}},
     {"use":"countdown","with":{"tag":"grenade","field":"fuse.ticks","destroyAtZero":true,"event":"blast"}},
     {"use":"countdown","with":{"tag":"fallen","field":"fuse.ticks","event":"revive"}},
+    {"use":"telegraph","with":{"event":"windup","ticks":14,"color":"#ff4a3d"}},
     {
       "use": "rules",
       "with": {
@@ -602,7 +616,9 @@
         "pistolName": "권총",
         "heavyName": "기관총 {n}",
         "spreadName": "확산탄 {n}",
-        "tankName": "전차  X 기관포 · C 주포"
+        "tankName": "전차",
+        "hitFlashColor": "#ffffff",
+        "scoreText": "+{n}"
       }
     },
     {"use":"phases","with":{"tag":"boss","field":"health.hp","falling":true,"states":["phase1","phase2"],"at":[50]}},
@@ -735,7 +751,6 @@
     {"icon":"tank_pip","repeat":"tankHp","x":12,"y":72,"size":12},
     {"text":"{score}","x":240,"y":30,"align":"center","size":20},
     {"text":"{bossName}","x":340,"y":30,"align":"right","size":13,"color":"#ffb347"},
-    {"bar":{"value":"bossMax","max":"bossMax","w":120,"h":8},"x":348,"y":21,"color":"#2a2350"},
     {"bar":{"value":"bossHp","max":"bossMax","w":120,"h":8},"x":348,"y":21,"color":"#ff8a48"}
   ]
 }
