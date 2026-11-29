@@ -73,7 +73,7 @@
   "startScene": "title",
   "components": {
     "player": {},
-    "card": {"id":"","pile":"","order":0,"tx":0,"ty":0,"text":0,"price":0,"tag":0},
+    "card": {"id":"","pile":"","order":0,"tx":0,"ty":0,"text":0,"price":0,"tag":0,"wait":0},
     "fighter": {
       "hp": 0,
       "maxHp": 0,
@@ -105,7 +105,10 @@
     "relic_icon": {},
     "close": {},
     "option": {"what":""},
-    "art": {"pic":""}
+    "art": {"pic":""},
+    "breathe": {},
+    "ghost": {},
+    "bob": {}
   },
   "initial": [],
   "systems": [
@@ -1039,7 +1042,21 @@
         },
         "shop": {"price":[50,75,150],"cards":5,"relic":150,"remove":75,"jitter":5,"rarity":[3,2,1]},
         "rest": {"healPct":30},
-        "timing": {"enemyGap":30,"endDelay":60,"lerp":0.25,"hitBlink":12,"lunge":12,"lungeStep":5},
+        "timing": {
+          "enemyGap": 20,
+          "endDelay": 40,
+          "lerp": 0.3,
+          "lunge": 14,
+          "lungeStep": 8,
+          "hitFlash": 8,
+          "bigHit": 12,
+          "popupSize": 22,
+          "popupGrow": 1,
+          "drawStagger": 4,
+          "breathe": 60,
+          "poisonMix": 0.35,
+          "poisonTint": "#3f6b2a"
+        },
         "layout": {
           "handX": 480,
           "handY": 450,
@@ -1127,7 +1144,8 @@
           "relicIcon": "relic_icon",
           "close": "close",
           "meetOption": "meet_option",
-          "picture": "picture"
+          "picture": "picture",
+          "ghost": "ghost"
         },
         "pictures": {
           "hero": "fig_hero",
@@ -1159,7 +1177,9 @@
           "buy": "buy",
           "heal": "heal",
           "victory": "victory",
-          "enter": "enter"
+          "enter": "enter",
+          "bigHit": "bighit",
+          "hurt": "hurt"
         },
         "ui": {"pick":"choose"},
         "meetings": {
@@ -1240,8 +1260,10 @@
       }
     },
     {"use":"move","with":{"tag":"popup"}},
-    {"use":"countdown","with":{"field":"blink.ticks"}},
+    {"use":"move","with":{"tag":"ghost"}},
+    {"use":"countdown","with":{"field":"flash.ticks"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","tag":"popup","destroyAtZero":true}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","tag":"ghost","destroyAtZero":true}},
     {
       "use": "tween",
       "with": {
@@ -1254,6 +1276,44 @@
         "repeat": "pingpong"
       }
     },
+    {
+      "use": "tween",
+      "with": {
+        "tag": "breathe",
+        "field": "look.scale",
+        "from": 1,
+        "to": 1.035,
+        "seconds": 1.3,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
+    {
+      "use": "tween",
+      "with": {
+        "tag": "bob",
+        "field": "look.scale",
+        "from": 0.9,
+        "to": 1.12,
+        "seconds": 0.45,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
+    {
+      "use": "tween",
+      "with": {
+        "tag": "token",
+        "field": "look.angle",
+        "from": -7,
+        "to": 7,
+        "seconds": 0.35,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
+    {"use":"tween","with":{"tag":"ghost","field":"look.alpha","from":0.9,"to":0,"seconds":0.6,"ease":"inQuad"}},
+    {"use":"tween","with":{"tag":"ghost","field":"look.angle","from":0,"to":-14,"seconds":0.6,"ease":"outQuad"}},
     {"use":"followParent"}
   ],
   "ui": {
@@ -1262,12 +1322,32 @@
     "panel": {"color":"#1b140dcc"}
   },
   "transition": {"kind":"fade","seconds":0.4,"color":"#2b2118"},
-  "shake": {"hit":4,"die":6},
+  "shake": {"hit":3,"die":6,"bighit":11,"hurt":5},
   "particles": {
     "hit": {"count":12,"speed":[60,170],"lifespan":0.4,"size":4,"colors":["#2b2118","#3d2f24","#7a1010"],"gravity":260},
-    "die": {"count":30,"speed":[40,200],"lifespan":0.7,"size":6,"colors":["#2b2118","#3d2f24","#1b140d"],"gravity":120}
+    "die": {"count":30,"speed":[40,200],"lifespan":0.7,"size":6,"colors":["#2b2118","#3d2f24","#1b140d"],"gravity":120},
+    "bighit": {
+      "count": 34,
+      "speed": [90,280],
+      "lifespan": 0.6,
+      "size": 6,
+      "colors": ["#2b2118","#1b140d","#7a1010","#a01818"],
+      "gravity": 300
+    },
+    "hurt": {"count":10,"speed":[60,150],"lifespan":0.4,"size":4,"colors":["#7a1010","#a01818"],"gravity":260},
+    "play": {"count":10,"speed":[30,110],"lifespan":0.45,"size":3,"colors":["#2b2118","#5a4a3a"],"gravity":-40},
+    "guard": {
+      "count": 14,
+      "speed": [40,120],
+      "lifespan": 0.5,
+      "size": 4,
+      "colors": ["#1d3a6b","#3a5a8a","#9ab0cf"],
+      "gravity": -60
+    },
+    "heal": {"count":16,"speed":[20,70],"lifespan":0.8,"size":4,"colors":["#3f6b2a","#7a9a4a"],"gravity":-90},
+    "mote": {"speed":[4,16],"lifespan":5,"size":3,"colors":["#2b211826","#5a4a3a22","#7a5a1018"],"gravity":-6}
   },
-  "fx": {"hit":"hit","die":"die"},
+  "fx": {"hit":"hit","die":"die","bighit":"bighit","hurt":"hurt","play":"play","guard":"guard","heal":"heal"},
   "sounds": {
     "play": {"wave":"triangle","freq":420,"freqEnd":620,"duration":0.07,"volume":0.1},
     "draw": {"wave":"sine","freq":900,"freqEnd":1100,"duration":0.03,"volume":0.04},
@@ -1299,7 +1379,8 @@
     "victory": "win",
     "enter": "click",
     "choose": "click",
-    "browse": "tick"
+    "browse": "tick",
+    "bighit": "hit"
   },
   "music": {"calm":{"file":"calm","volume":0.5},"fight":{"file":"fight","volume":0.5}},
   "hud": [],

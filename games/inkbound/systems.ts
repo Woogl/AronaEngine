@@ -112,7 +112,7 @@ const shape = {
   rewards: obj({ gold: pair(num()), eliteGold: pair(num()), choices: num(), rarity: arr(num(), "흔함·특별·희귀 비율"), eliteRarity: arr(num()), hint: str("카드를 고를 때 보이는 안내") }),
   shop: obj({ price: arr(num(), "희귀도별 카드 값 (1·2·3)"), jitter: num("카드 값 ± 흔들림"), rarity: arr(num(), "흔함·특별·희귀 비율"), cards: num(), relic: num(), remove: num() }),
   rest: obj({ healPct: num("쉬면 최대 체력의 몇 % 회복") }),
-  timing: obj({ hitBlink: num("맞으면 깜빡이는 틱"), lunge: num("공격할 때 몸을 내미는 틱 (반은 나가고 반은 돌아온다)"), lungeStep: num("내미는 틱마다 px"), enemyGap: num("적 행동 사이 틱"), endDelay: num("전투가 끝나고 넘어가기까지 틱"), lerp: num("카드가 목표 자리로 가는 비율 (0~1)") }),
+  timing: obj({ hitFlash: num("맞으면 붉게 번쩍이는 틱"), bigHit: num("이 이상 피해면 큰 타격 (화면이 크게 흔들린다)"), popupSize: num("피해 숫자 기본 크기"), popupGrow: num("피해 1 마다 커지는 글자 크기 (큰 타격까지)"), drawStagger: num("카드를 한 장씩 뽑아 오는 틱 간격"), breathe: num("숨쉬기 시계를 엇갈리게 하는 최대 틱"), poisonMix: num("독에 걸리면 독 색으로 물드는 정도 (0~1)"), poisonTint: str("독 색"), lunge: num("공격할 때 몸을 내미는 틱 (반은 나가고 반은 돌아온다)"), lungeStep: num("내미는 틱마다 px"), enemyGap: num("적 행동 사이 틱"), endDelay: num("전투가 끝나고 넘어가기까지 틱"), lerp: num("카드가 목표 자리로 가는 비율 (0~1)") }),
   layout: obj({
     handX: num(),
     handY: num(),
@@ -191,6 +191,7 @@ const shape = {
     price: ref("prefab"),
     relicIcon: ref("prefab"),
     close: ref("prefab"),
+    ghost: ref("prefab", "쓰러진 적이 흐려지며 가라앉는 그림"),
     picture: ref("prefab", "그림 한 장 (art.pic 으로 그림을 바꾼다)"),
     meetOption: ref("prefab", "만남 방 선택지 버튼"),
   }),
@@ -218,6 +219,8 @@ const shape = {
     heal: emits(),
     victory: emits(),
     enter: emits("지도 칸에 들어감·덱에서 카드를 고름"),
+    bigHit: emits("큰 타격 (a = 맞은 쪽): 화면 흔들림·큰 잉크 튐"),
+    hurt: emits("주인공이 피해를 입음"),
   }),
   ui: obj({ pick: ref("event", "보상·상점·휴식 버튼이 내는 이벤트 (focus event)") }),
 };
@@ -460,8 +463,12 @@ function glide(ctx: Ctx, p: P) {
   const k = p.timing.lerp;
   for (const { t, row } of ctx.rows(C.card)) {
     const c = core(t);
-    const tx = numCol(t, F.card.tx), ty = numCol(t, F.card.ty);
+    const tx = numCol(t, F.card.tx), ty = numCol(t, F.card.ty), wait = numCol(t, F.card.wait);
     if (!tx || !ty) continue;
+    if (wait && wait[row] > 0) {
+      wait[row] -= 1;
+      continue;
+    }
     const dx = tx[row] - c.x[row], dy = ty[row] - c.y[row];
     c.x[row] = Math.abs(dx) < 0.5 ? tx[row] : c.x[row] + dx * k;
     c.y[row] = Math.abs(dy) < 0.5 ? ty[row] : c.y[row] + dy * k;
@@ -497,11 +504,12 @@ function foes(ctx: Ctx): number[] {
     .sort((a, b) => getN(ctx, a, F.foe.slot) - getN(ctx, b, F.foe.slot));
 }
 
-function popup(ctx: Ctx, p: P, at: number, text: string, color: string) {
+function popup(ctx: Ctx, p: P, at: number, text: string, color: string): number {
   const { x, y } = posOf(ctx, at);
   const e = ctx.spawn(p.prefabs.popup, { pos: { x: x + ctx.rng.int(-16, 16), y: y - 110 } });
   ctx.setField(e, F.label.text, text);
   ctx.setField(e, F.label.color, color);
+  return e;
 }
 
 /** 공격 피해 계산 (힘·약화·취약) */
@@ -519,9 +527,12 @@ function hurt(ctx: Ctx, p: P, tgt: Fighter, amount: number, from: number) {
   tgt.hp = Math.max(0, tgt.hp - lost);
   if (blocked > 0) ctx.emit(p.events.guard, tgt.id, from);
   if (lost > 0) {
-    ctx.emit(p.events.hit, tgt.id, from);
-    popup(ctx, p, tgt.id, `-${lost}`, "#7a1010");
-    setN(ctx, tgt.id, F.blink.ticks, p.timing.hitBlink);
+    const tm = p.timing;
+    ctx.emit(lost >= tm.bigHit ? p.events.bigHit : p.events.hit, tgt.id, from);
+    if (tgt.id === heroId(ctx)) ctx.emit(p.events.hurt, tgt.id, from);
+    const pop = popup(ctx, p, tgt.id, `-${lost}`, "#7a1010");
+    ctx.setField(pop, F.label.size, tm.popupSize + Math.min(lost, tm.bigHit) * tm.popupGrow);
+    setN(ctx, tgt.id, F.flash.ticks, tm.hitFlash);
   } else popup(ctx, p, tgt.id, "막음", "#1d3a6b");
 }
 /** 몸을 앞으로 한 번 내민다 (공격 연출) */
@@ -547,13 +558,15 @@ function refreshFighter(ctx: Ctx, p: P, id: number) {
   if (f.vuln) parts.push(`취약 ${f.vuln}`);
   if (f.poison) parts.push(`독 ${f.poison}`);
   if (ctx.alive(st)) setText(ctx, st, parts.join(" · "));
-  void p;
+  ctx.setField(id, F.look.tint, p.timing.poisonTint);
+  setN(ctx, id, F.look.mix, f.poison > 0 ? p.timing.poisonMix : 0);
 }
 
 /** 싸우는 자 하나와 그 아래 정보 자식들을 만든다 */
 function spawnFighter(ctx: Ctx, p: P, prefab: string, x: number, y: number, hp: number, maxHp: number, art: string): number {
   const e = ctx.spawn(prefab, { pos: { x, y } });
   paint(ctx, e, art);
+  ctx.setField(e, F.tween.ticks, -ctx.rng.int(0, p.timing.breathe));
   ctx.setField(e, F.fighter.hp, hp);
   ctx.setField(e, F.fighter.maxHp, maxHp);
   ctx.setField(e, F.fighter.homeX, x);
@@ -611,6 +624,7 @@ function draw(ctx: Ctx, p: P, count: number) {
     }
     const id = pile[0];
     setPile(ctx, id, "hand", ctx.game.tick * 100 + i);
+    setN(ctx, id, F.card.wait, i * p.timing.drawStagger);
     ctx.emit(p.events.draw, id);
   }
   countPiles(ctx);
@@ -787,6 +801,7 @@ function playCard(ctx: Ctx, p: P, cardId: number, target: number) {
 }
 function kill(ctx: Ctx, p: P, id: number) {
   ctx.emit(p.events.die, id);
+  paint(ctx, ctx.spawn(p.prefabs.ghost, { at: id }), getS(ctx, id, F.art.pic));
   ctx.destroy(id);
 }
 
