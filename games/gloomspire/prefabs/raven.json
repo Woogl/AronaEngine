@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "blade": {"dmg":1,"spin":0},
+    "homing": {"turn":4},
+    "lifespan": {"ticks":120},
+    "look": {"scale":0.6,"tint":"#a0f0ff","mix":0.4}
+  },
+  "collider": {"w":14,"h":12},
+  "sprite": "crow_fly",
+  "z": 6
+}

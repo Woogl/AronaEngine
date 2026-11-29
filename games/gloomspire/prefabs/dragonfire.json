@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "blade": {"dmg":3,"pierce":1,"spin":0},
+    "look": {"blend":"add","scale":2.5},
+    "glow": {"r":80,"color":"#ffb060"}
+  },
+  "collider": {"w":28,"h":22},
+  "sprite": "fireball_fly",
+  "z": 6
+}

@@ -14,7 +14,7 @@ const { def, systems } = game;
 gameContract(game, { bot: "brawler" });
 
 /** scene 에서 바로 시작하는 정의 (vars 를 덮어써 능력·체력을 정한다) */
-const from = (scene: string, v: Record<string, number> = {}): { def: GameDef; systems: typeof systems } => ({
+const from = (scene: string, v: Record<string, number | string> = {}): { def: GameDef; systems: typeof systems } => ({
   def: { ...def, startScene: scene, vars: { ...def.vars, ...v } },
   systems,
 });
@@ -510,4 +510,123 @@ test("살점 막은 칼로 베면 안 열리고 방법을 알려 주며, 던진 
   s.within(80, (st) => hero(st)!.pos.x > wall.pos.x + 40, "지나간다", "right");
   const again = scenario(from("caverns", { hp: 99, membraneOpen: 1 })).wait(2);
   assert.equal(all(again.state, C.membrane).length, 0, "다시 들어와도 열려 있다");
+});
+
+/** 영혼 구슬이 꼭 떨어지는 정의 (rules 의 soulChance 1) */
+const sure = (scene: string, v: Record<string, number | string> = {}) => {
+  const f = from(scene, v);
+  return { ...f, def: { ...f.def, systems: f.def.systems.map((u) => (u.use === "rules" ? { ...u, with: { ...u.with, soulChance: 1 } } : u)) } };
+};
+
+test("영혼이 있는 적을 쓰러뜨리면 그 모습의 영혼 구슬을 남기고, 먹으면 흡수해 비어 있는 칸에 바로 끼며 설명이 뜬다", () => {
+  const s = scenario(sure("gate", { hp: 99 })).wait(3);
+  const dog = all(s.state, C.hound)[0];
+  place(s.state, hero(s.state)!.id, dog.pos.x - 36, feet(8));
+  for (let i = 0; i < 4 * 24 && !all(s.state, C.soul_orb).length; i++) s.hold(i % 24 === 0 ? "attack" : [], 1);
+  const orb = all(s.state, C.soul_orb)[0];
+  assert.ok(orb, "쓰러뜨리면 영혼 구슬을 남긴다");
+  assert.equal(orb.components.soul_orb?.soul, "soul_hound");
+  assert.match(String(orb.sprite), /^hound/, "사냥개 모습");
+  assert.equal(s.state.vars.souls, "", "아직 흡수 전");
+  place(s.state, hero(s.state)!.id, orb.pos.x, orb.pos.y);
+  s.within(5, (st) => st.scene === "relic", "닿으면 흡수하고 설명 화면");
+  assert.equal(s.state.vars.souls, "|soul_hound|");
+  assert.equal(s.state.vars.soulPassive, "|soul_hound|", "늘 켜짐 칸에 바로 낀다");
+  assert.match(String(s.state.vars.relicName), /사냥개의 코/);
+  const again = scenario(sure("gate", { hp: 99, souls: "|soul_hound|" })).wait(3);
+  const dog2 = all(again.state, C.hound)[0];
+  place(again.state, hero(again.state)!.id, dog2.pos.x - 36, feet(8));
+  slashUntil(again, 4, (st) => !all(st, C.hound).some((d) => d.id === dog2.id), "쓰러뜨린다");
+  assert.equal(all(again.state, C.soul_orb).length, 0, "이미 가진 영혼은 다시 떨어지지 않는다");
+});
+
+test("영혼은 저장되고, 늘 켜짐 영혼은 체력·칼 피해·뛰는 힘·지도·물을 바꾼다", () => {
+  assert.deepEqual(def.save?.vars?.filter((n) => n.startsWith("soul")), ["souls", "soulActive", "soulPassive"]);
+  const heart = scenario(from("gate", { souls: "|soul_ogre|", soulPassive: "|soul_ogre|" })).wait(3);
+  assert.equal(heart.state.vars.maxHp, 7, "오우거의 심장: 최대 체력 +2");
+  const edge = scenario(from("gate", { hp: 99, souls: "|soul_skull|", soulPassive: "|soul_skull|" })).wait(3);
+  const dog = all(edge.state, C.hound)[0];
+  place(edge.state, hero(edge.state)!.id, dog.pos.x - 36, feet(8));
+  edge.tap("attack").wait(24);
+  assert.ok(!all(edge.state, C.hound).some((d) => d.id === dog.id), "해골의 분노: 사냥개가 한 번에 쓰러진다");
+  const peak = (v: Record<string, string>) => {
+    const s = scenario(from("gate", { hp: 99, ...v })).wait(10);
+    const y0 = hero(s.state)!.pos.y;
+    let top = y0;
+    s.hold("jump", 1);
+    for (let i = 0; i < 40; i++) top = Math.min(top, hero(s.hold("jump", 1).state)!.pos.y);
+    return y0 - top;
+  };
+  const plain = peak({}), toad = peak({ souls: "|soul_toad|", soulPassive: "|soul_toad|" });
+  assert.ok(toad > plain + 15, `두꺼비 다리: 더 높이 뛴다 (${plain} → ${toad})`);
+  const map = (v: Record<string, string>) => {
+    const s = scenario(from("gate", v)).wait(3).tap("map").wait(2);
+    return entities(s.state).filter((e) => e.prefab === "map_item").length;
+  };
+  assert.ok(map({ souls: "|soul_hound|", soulPassive: "|soul_hound|" }) > map({}), "사냥개의 코: 못 간 곳의 유물도 지도에");
+  const swim = (v: Record<string, string>) => {
+    const s = scenario(from("caverns", { hp: 5, ...v })).wait(3);
+    const pool = all(s.state, C.meerman)[0];
+    for (const m of all(s.state, C.meerman)) place(s.state, m.id, 2 * TS, 3 * TS);
+    place(s.state, hero(s.state)!.id, pool.pos.x, 16 * TS);
+    s.wait(40);
+    return 5 - Number(s.state.vars.hp);
+  };
+  assert.ok(swim({}) > 0, `비늘이 없으면 물에 데인다`);
+  assert.equal(swim({ souls: "|soul_meerman|", soulPassive: "|soul_meerman|" }), 0, "인어 괴물의 비늘: 물에 데지 않는다");
+});
+
+test("낀 기술 영혼은 F 로 쓰고 쿨다운이 있으며, 혼불·까마귀는 적을 쫓고, 혼령 방패는 둘레를 돈다", () => {
+  const cast = (soul: string) => scenario(from("gate", { hp: 99, souls: `|${soul}|`, soulActive: soul })).wait(3);
+  const none = scenario(from("gate", { hp: 99 })).wait(3).tap("skill").wait(1);
+  assert.equal(all(none.state, C.blade).length, 0, "영혼이 없으면 아무것도 안 나간다");
+  const fire = cast("soul_beast").tap("skill").wait(1);
+  assert.equal(all(fire.state, C.blade).length, 1, "지옥불 하나");
+  assert.ok(fire.events.some((e) => e.type === "cast"));
+  fire.wait(5).tap("skill").wait(1);
+  assert.equal(fire.events.filter((e) => e.type === "cast").length, 1, "쿨다운 동안은 다시 못 쓴다");
+  assert.match(String(fire.state.vars.soulLine), /지옥불/);
+  const ghost = cast("soul_ghost");
+  const dog = all(ghost.state, C.hound)[0];
+  place(ghost.state, hero(ghost.state)!.id, dog.pos.x - 120, dog.pos.y - 60);
+  ghost.tap("skill").wait(1);
+  assert.equal(all(ghost.state, C.blade).length, 3, "혼불 셋");
+  const ys0 = all(ghost.state, C.blade).map((b) => b.vel.y);
+  ghost.wait(12);
+  assert.ok(all(ghost.state, C.blade).every((b, i) => b.vel.y > ys0[i] - 1), "혼불이 아래의 사냥개 쪽으로 꺾는다");
+  const crows = cast("soul_crow").tap("skill").wait(1);
+  assert.equal(all(crows.state, C.blade).length, 5, "까마귀 다섯");
+  const ward = cast("soul_spirit").tap("skill").wait(2);
+  const h = hero(ward.state)!;
+  const wards = all(ward.state, C.orbit);
+  assert.equal(wards.length, 2, "혼령 둘");
+  for (const w of wards) assert.ok(Math.abs(Math.sqrt((w.pos.x - h.pos.x) * (w.pos.x - h.pos.x) + (w.pos.y - h.pos.y) * (w.pos.y - h.pos.y)) - 36) < 2, "주인공 둘레 36px");
+  const a0 = wards.map((w) => w.pos.x);
+  ward.wait(10);
+  assert.ok(all(ward.state, C.orbit).some((w, i) => Math.abs(w.pos.x - a0[i]) > 5), "돈다");
+  const dragon = cast("soul_dragon").tap("skill").wait(1);
+  assert.equal(all(dragon.state, C.blade)[0].components.blade?.pierce, 1, "용의 불길은 꿰뚫는다");
+});
+
+test("Q 로 영혼 화면을 열어 방향으로 고르고 공격으로 끼거나 빼며, 늘 켜짐은 두 개까지다", () => {
+  const owned = "|soul_beast|soul_ghost|soul_ogre|soul_eye|soul_skull|";
+  const s = scenario(from("gate", { hp: 99, souls: owned, soulActive: "soul_beast", soulPassive: "|soul_ogre|soul_eye|" })).wait(3);
+  s.tap("souls").wait(2);
+  assert.equal(s.state.scene, "souls");
+  assert.equal(all(s.state, C.soul_card).length, 11, "기술 5 + 늘 켜짐 6 카드");
+  assert.equal(all(s.state, C.soul_mark).length, 3, "낀 영혼 셋에 표시");
+  assert.equal(s.state.vars.soulName, "지옥불");
+  s.tap("right").wait(1).tap("attack").wait(1);
+  assert.equal(s.state.vars.soulActive, "soul_ghost", "기술은 하나: 혼불로 바꿔 낀다");
+  s.tap("right").wait(1);
+  assert.equal(s.state.vars.soulName, "아직 흡수하지 못한 영혼");
+  s.tap("attack").wait(1);
+  assert.equal(s.state.vars.soulActive, "soul_ghost", "없는 영혼은 못 낀다");
+  s.tap("down").wait(1).tap("attack").wait(1);
+  assert.equal(s.state.vars.soulPassive, "|soul_eye|soul_skull|", "세 번째를 끼면 가장 먼저 낀 것이 빠진다");
+  s.tap("attack").wait(1);
+  assert.equal(s.state.vars.soulPassive, "|soul_eye|", "다시 누르면 뺀다");
+  s.tap("souls").wait(2);
+  assert.equal(s.state.scene, "gate", "Q 로 닫는다");
+  assert.equal(s.state.vars.maxHp, 5, "오우거의 심장을 빼면 최대 체력이 돌아온다");
 });
