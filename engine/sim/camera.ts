@@ -56,6 +56,24 @@ function first(comp: string, tables: readonly Table[]): { t: Table; row: number 
   return best;
 }
 
+/** 지금 카메라가 따라가는 엔티티들의 자리 (3D 는 번호가 가장 작은 하나, 2D 는 모두). 월드 스트리밍이 이 둘레를 올린다 */
+export function followed(def: GameDef, state: Pick<State, "ecs" | "vars">): Vec[] {
+  const cd = def.camera;
+  if (!cd) return [];
+  const tables = state.ecs.tables, comp = targetComponent(cd, tables, state.vars);
+  if (cd.orbit) {
+    const best = first(comp, tables);
+    return best ? [{ x: core(best.t).x[best.row], y: core(best.t).y[best.row] }] : [];
+  }
+  const out: Vec[] = [];
+  for (const t of tables) {
+    if (!t.components.includes(comp)) continue;
+    const c = core(t);
+    for (let r = 0; r < t.ids.length; r++) out.push({ x: c.x[r], y: c.y[r] });
+  }
+  return out;
+}
+
 interface Box {
   x0: number;
   y0: number;

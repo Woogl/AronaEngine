@@ -3,9 +3,10 @@ import { componentFields, makeComponent, splitField } from "./components.ts";
 import { cloneState, cloneStore, cloneTouching, compact, core, fieldCol, insertRow, numCol, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
 import { withDefaults } from "./params.ts";
 import { DEFAULT_COLLIDER, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
-import { followCamera, screenToWorld } from "./camera.ts";
+import { followCamera, followed, screenToWorld } from "./camera.ts";
 import { findPath, navMesh } from "./nav.ts";
 import { createRng } from "./rng.ts";
+import { streamGone, streamPlan, streamStart, streamTick } from "./stream.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { widgetSpawns } from "./kit.ts";
 import type { Component, Ctx, Entity, GameDef, MusicClock, PlayerInput, PostDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
@@ -28,6 +29,7 @@ export function sceneDef(def: GameDef, scene: string): GameDef {
     if (sc.world && !sc.tilemap) delete d.tilemap; // 다른 크기 월드에 이전 타일맵이 남지 않게
     if (sc.world && !sc.terrain) delete d.terrain;
     if (sc.world && !sc.nav) delete d.nav; // 다른 크기 월드에 이전 길 찾기 격자가 남지 않게
+    if (sc.world && !sc.stream) delete d.stream;
     m.set(scene, d);
   }
   return d;
@@ -122,7 +124,17 @@ function enterScene(def: GameDef, state: State, scene: string) {
     pushRow(tableFor(state.ecs, d, Object.keys(r.components)), d, id, r);
     return id;
   };
-  for (const init of [...d.initial, ...tileSpawns(d)]) spawnTree(d, prefabRow(d, init.prefab, { pos: init.pos, vel: init.vel, facing: init.facing }), add);
+  if (d.stream) {
+    // 월드 스트리밍: 따라갈 엔티티가 놓일 자리 둘레의 칸만 올린다 (나머지는 가까워질 때)
+    state.stream = { gone: [] };
+    const start = d.camera ? streamStart(d, d.camera.follow) : [];
+    const load = (entry: number) => void spawnTree(d, streamRow(d, entry), add);
+    if (start.length) streamTick(d, state, start, load, true);
+    else streamPlan(d).entries.forEach((_, entry) => load(entry)); // 따라갈 것이 없는 씬 (stream 을 물려받은 메뉴 등) 은 모두 올린다
+  } else {
+    delete state.stream;
+    for (const init of [...d.initial, ...tileSpawns(d)]) spawnTree(d, prefabRow(d, init.prefab, { pos: init.pos, vel: init.vel, facing: init.facing }), add);
+  }
   // 위젯: 키트 프리팹에 이 자리의 크기·색·컴포넌트 값을 덮어써 만든다
   for (const w of widgetSpawns(d)) {
     const r = prefabRow(d, w.prefab, { pos: w.pos });
@@ -178,6 +190,14 @@ function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowIni
     },
     components: Object.fromEntries(Object.entries(p.components ?? {}).map(([k, v]) => [k, makeComponent(def, k, v)])),
   };
+}
+
+/** 스트리밍 배치의 entry 번 항목 → 행 초기값 (어느 항목인지 streamed 에 적는다) */
+function streamRow(def: GameDef, entry: number): RowInit {
+  const init = streamPlan(def).entries[entry];
+  const r = prefabRow(def, init.prefab, { pos: init.pos, vel: init.vel, facing: init.facing });
+  r.components.streamed = makeComponent(def, "streamed", { entry });
+  return r;
 }
 
 /** 스틱 토큰 "~x,y" 의 1 (끝까지 기울임) */
@@ -326,6 +346,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     adds.clear();
     // 3) 삭제 (+ 이동하는 엔티티의 옛 행): 테이블마다 한 번에 압축, 순서 유지
     const gone = new Set([...dead, ...moved.map(([id]) => id)]);
+    if (state.stream && dead.size) state.stream = { gone: streamGone(state.stream.gone, store.tables, dead) }; // 게임이 지운 스트리밍 항목은 그 칸을 다시 올려도 만들지 않는다
     if (gone.size) {
       for (const t of store.tables) {
         if (!t.ids.some((id) => gone.has(id))) continue;
@@ -455,6 +476,15 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   }
   store.tables = store.tables.filter((t) => t.ids.length > 0); // 빈 아키타입은 버린다 (해시·덤프를 작게)
   followCamera(def, state, state.sceneTick === 0); // 화면이 이번 틱 결과를 따라간다 (다음 틱의 화면 밖 판정·포인터가 이 값을 쓴다). 씬 첫 틱은 바로 맞춘다 (시스템이 그 틱에 옮긴 시작 위치에)
+  // 월드 스트리밍: 이번 틱 결과의 자리로 멀어진 것을 내리고 가까워진 칸을 올린다 (시스템 밖이라 저장소를 바로 고친다)
+  if (def.stream)
+    streamTick(def, state, followed(def, state), (entry) =>
+      spawnTree(def, streamRow(def, entry), (r) => {
+        const id = state.nextId++;
+        pushRow(tableFor(store, def, Object.keys(r.components)), def, id, r);
+        return id;
+      }),
+    );
   const sc = baseDef.scenes?.[state.scene];
   const status = state.status as Status; // 시스템이 바꿨을 수 있음
   if (status !== "playing" && next?.kind !== "goto") next = undefined; // 승패가 난 틱의 올리기·내리기는 버린다 (승패가 먼저다)
@@ -471,7 +501,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     state.events = [...events, { tick: state.tick - 1, type: "scene", a: 0, b: 0 }];
   } else if (next?.kind === "push") {
     const events = state.events;
-    state.below.push({ scene: state.scene, sceneTick: state.sceneTick, camera: state.camera, ecs: state.ecs, touching: state.touching, held: state.held });
+    state.below.push({ scene: state.scene, sceneTick: state.sceneTick, camera: state.camera, ecs: state.ecs, touching: state.touching, held: state.held, ...(state.stream ? { stream: state.stream } : {}) });
     enterScene(baseDef, state, next.scene);
     state.events = events;
   } else if (next?.kind === "pop") {
@@ -481,6 +511,8 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     state.camera = { ...b.camera };
     state.touching = cloneTouching(b.touching);
     state.held = [...new Set([...b.held, ...state.held])].sort(); // 멈춘 동안 뗀 키는 다음 틱에 released 가 나고, 누른 채 돌아온 키는 새로 눌린 게 아니다
+    if (b.stream) state.stream = b.stream;
+    else delete state.stream;
     state.ecs = cloneStore(b.ecs); // 멈춘 씬은 이전 State 들과 함께 쓰던 것이라, 다음 틱이 고치기 전에 복사한다
   }
   if (next) syncMusic(baseDef, state);

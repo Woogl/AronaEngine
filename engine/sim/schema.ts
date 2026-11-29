@@ -68,6 +68,16 @@ const terrain = {
   description: "3D 지형 (높이맵, world 와 같은 크기)",
   [TOPIC]: "3d",
 };
+const stream = {
+  ...obj(
+    {
+      cell: { ...num, description: "칸 한 변 px" },
+      range: { ...num, description: "camera.follow 엔티티에서 이 거리 안에 걸친 칸을 올린다 (화면에 보이는 거리보다 크게)" },
+    },
+    ["cell", "range"],
+  ),
+  description: "월드 스트리밍: 처음 배치를 칸으로 나눠 따라가는 엔티티 둘레만 올린다 (멀어지면 내리고, 다시 오면 정의에서 새로 만든다. 게임이 지운 것은 다시 생기지 않는다)",
+};
 const nav = {
   ...obj(
     {
@@ -246,6 +256,7 @@ export function gameSchema(registry: SystemRegistry): S {
         light,
         terrain,
         nav,
+        stream,
         actions: map(
           obj(
             {
@@ -421,6 +432,7 @@ export function gameSchema(registry: SystemRegistry): S {
             terrain,
             nav,
             tilemap,
+            stream,
             initial,
             systems,
             hud,

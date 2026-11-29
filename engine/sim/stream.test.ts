@@ -1,0 +1,197 @@
+// 월드 스트리밍(stream.ts) 테스트: 가까운 칸만 올리기, 멀어지면 내리고 다시 오면 처음 값으로, 게임이 지운 것은 그대로, 결정론, 씬 올리기·저장, 검증.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { core, entities, entitiesWith } from "./ecs.ts";
+import { system } from "./params.ts";
+import { readSave, saveData } from "./save.ts";
+import { builtinSystems } from "./systems.ts";
+import { validateDef } from "./validate.ts";
+import { createState, hashState, step } from "./world.ts";
+import type { GameDef, State, SystemRegistry } from "./types.ts";
+
+const SPEED = 600; // 주인공이 달리는 빠르기 (px/초, 한 틱에 10)
+
+const systems: SystemRegistry = {
+  ...builtinSystems,
+  run: system({}, "테스트: right·left 를 누르는 동안 주인공이 그쪽으로 달린다", (ctx) => {
+    for (const t of ctx.tables("hero")) for (let r = 0; r < t.ids.length; r++) core(t).vx[r] = ctx.input.has("right") ? SPEED : ctx.input.has("left") ? -SPEED : 0;
+  }),
+  take: system({}, "테스트: take 를 누르면 가장 번호가 작은 동전을 지운다", (ctx) => {
+    if (ctx.pressed.has("take")) ctx.destroy(ctx.rows("coin")[0].t.ids[ctx.rows("coin")[0].row]);
+  }),
+  shove: system({}, "테스트: shove 를 누르면 모든 상자를 오른쪽으로 30 옮기고 hp 를 1 깎는다", (ctx) => {
+    if (!ctx.pressed.has("shove")) return;
+    for (const { t, row } of ctx.rows("crate")) {
+      core(t).x[row] += 30;
+      ctx.setField(t.ids[row], "crate.hp", 1);
+    }
+  }),
+  drop: system({}, "테스트: drop 을 누르면 주인공 자리에 표시를 만든다", (ctx) => {
+    if (ctx.pressed.has("drop")) ctx.spawn("mark", { at: ctx.rows("hero")[0].t.ids[ctx.rows("hero")[0].row] });
+  }),
+};
+
+/** 가로로 긴 월드 (10,000 × 200): 100 마다 동전, 1,000 마다 상자 (깃발 자식이 딸렸다). 칸 500, range 800 */
+function strip(): GameDef {
+  const initial: GameDef["initial"] = [{ prefab: "hero", pos: { x: 250, y: 100 } }];
+  for (let x = 50; x < 10000; x += 100) initial.push({ prefab: "coin", pos: { x, y: 50 } });
+  for (let x = 600; x < 10000; x += 1000) initial.push({ prefab: "crate", pos: { x, y: 150 } });
+  return {
+    id: "t",
+    title: "t",
+    description: "t",
+    tickRate: 60,
+    world: { width: 10000, height: 200, background: "#000" },
+    view: { width: 400, height: 200 },
+    actions: { right: { keys: ["d"] }, left: { keys: ["a"] }, take: { keys: ["e"] }, shove: { keys: ["f"] }, drop: { keys: ["g"] }, pause: { keys: ["p"] }, back: { keys: ["o"] } },
+    vars: {},
+    components: { hero: {}, coin: {}, crate: { hp: 3 }, flag: {}, mark: {} },
+    prefabs: {
+      hero: { components: { hero: {} } },
+      coin: { components: { coin: {} } },
+      crate: { components: { crate: {} }, children: [{ prefab: "flag", offset: { x: 0, y: -20 } }] },
+      flag: { components: { flag: {} } },
+      mark: { components: { mark: {} } },
+    },
+    initial: [],
+    systems: [],
+    hud: [],
+    startScene: "play",
+    scenes: {
+      play: {
+        camera: { follow: "hero" },
+        stream: { cell: 500, range: 800 },
+        initial,
+        systems: [{ use: "run" }, { use: "take" }, { use: "shove" }, { use: "drop" }, { use: "move" }, { use: "followParent" }, { use: "scenePush", with: { scene: "pause", action: "pause" } }],
+      },
+      pause: { initial: [{ prefab: "mark", pos: { x: 0, y: 0 } }], systems: [{ use: "scenePop", with: { action: "back" } }] },
+    },
+  };
+}
+
+/** comp 를 가진 엔티티들의 x (작은 것부터) */
+const xs = (s: State, comp: string) => entitiesWith(s, comp).map((e) => e.pos.x).sort((a, b) => a - b);
+const hero = (s: State) => entitiesWith(s, "hero")[0];
+function run(def: GameDef, s: State, ticks: number, input: string[] = []): State {
+  for (let i = 0; i < ticks; i++) s = step(def, systems, s, input);
+  return s;
+}
+
+test("씬에 들어가면 따라갈 엔티티 둘레(range 안에 걸친 칸)의 것만 State 에 있다", () => {
+  const def = strip();
+  assert.deepEqual(validateDef(def, systems), []);
+  const s = createState(def, 1);
+  // 주인공 250, range 800 → x 1050 까지 걸친 칸은 0~2 (0..1500)
+  assert.deepEqual(xs(s, "coin"), Array.from({ length: 15 }, (_, i) => 50 + i * 100));
+  assert.deepEqual(xs(s, "crate"), [600]);
+  assert.equal(entitiesWith(s, "flag").length, 1);
+  assert.equal(entities(s).length, 1 + 15 + 2);
+  assert.ok(entitiesWith(s, "coin").every((e) => Object.hasOwn(e.components, "streamed")));
+  assert.deepEqual(s.stream, { gone: [] });
+});
+
+test("달려가면 앞쪽 칸이 올라오고 뒤쪽은 내려간다: 엔티티 수가 월드 크기와 상관없이 일정하다", () => {
+  const def = strip();
+  let s = createState(def, 1), most = 0;
+  for (let i = 0; i < 800; i++) {
+    s = step(def, systems, s, ["right"]);
+    most = Math.max(most, entities(s).length);
+    const at = hero(s).pos.x;
+    // 보이는 곳(주인공 ±range)의 동전은 빠짐없이 있다
+    const need = Array.from({ length: 100 }, (_, k) => 50 + k * 100).filter((x) => Math.abs(x - at) <= 800);
+    const have = new Set(xs(s, "coin"));
+    assert.ok(need.every((x) => have.has(x)), `틱 ${i}: 주인공 ${at} 둘레에 빠진 동전`);
+  }
+  assert.equal(hero(s).pos.x, 250 + 8000);
+  assert.ok(most <= 40, `한꺼번에 가장 많이 올라온 엔티티 ${most}`);
+  // 주인공에서 range + 칸의 절반(1050) 보다 먼 칸의 것은 없다
+  assert.ok(xs(s, "coin").every((x) => x >= 7000), `${xs(s, "coin")}`);
+  assert.equal(entitiesWith(s, "flag").length, entitiesWith(s, "crate").length); // 상자를 내리면 딸린 깃발도 내린다
+});
+
+test("내렸다 다시 올리면 옮긴 것은 처음 자리·처음 값으로, 게임이 지운 것은 없는 채로", () => {
+  const def = strip();
+  let s = step(def, systems, createState(def, 1), ["take", "shove"]);
+  assert.deepEqual(xs(s, "crate"), [630]);
+  assert.equal(xs(s, "coin")[0], 150);
+  assert.deepEqual(s.stream, { gone: [1] });
+  s = run(def, s, 400, ["right"]);
+  assert.ok(xs(s, "crate").every((x) => x > 2000));
+  s = run(def, s, 400, ["left"]);
+  assert.equal(hero(s).pos.x, 250);
+  assert.deepEqual(xs(s, "crate"), [600]);
+  assert.equal(entitiesWith(s, "crate")[0].components.crate.hp, 3);
+  assert.equal(xs(s, "coin")[0], 150); // 지운 50 은 돌아오지 않는다
+  assert.deepEqual(xs(s, "coin").slice(0, 3), [150, 250, 350]);
+  assert.equal(entitiesWith(s, "flag").length, 1);
+});
+
+test("게임이 만든 것(ctx.spawn)은 멀어져도 내리지 않는다", () => {
+  const def = strip();
+  let s = step(def, systems, createState(def, 1), ["drop"]);
+  s = run(def, s, 600, ["right"]);
+  assert.deepEqual(xs(s, "mark"), [250]);
+});
+
+test("경계를 오가도 올렸다 내렸다 하지 않는다 (칸의 절반만큼 더 멀어져야 내린다)", () => {
+  const def = strip();
+  // 주인공이 700 을 넘으면 칸 3 (1500..2000) 이 올라온다. 그 둘레를 오가도 엔티티 번호가 늘지 않는다
+  let s = run(def, createState(def, 1), 50, ["right"]);
+  const ids = s.nextId;
+  assert.ok(xs(s, "coin").includes(1950));
+  for (let i = 0; i < 20; i++) s = run(def, run(def, s, 10, ["left"]), 10, ["right"]);
+  assert.equal(s.nextId, ids);
+});
+
+test("한 틱에 칸 하나씩 가까운 칸부터 올린다", () => {
+  const def = strip();
+  const play = def.scenes?.play;
+  assert.ok(play?.initial);
+  play.initial[0] = { prefab: "hero", pos: { x: 5250, y: 100 } };
+  let s = createState(def, 1);
+  const count = entities(s).length;
+  // 주인공을 한 번에 멀리 옮기면 (순간 이동) 새 둘레의 칸이 틱마다 하나씩 찬다
+  s = step({ ...def, scenes: { ...def.scenes, play: { ...play, systems: [{ use: "warp" }] } } }, { ...systems, warp: system({}, "테스트: 주인공을 x 250 으로", (ctx) => void (core(ctx.rows("hero")[0].t).x[ctx.rows("hero")[0].row] = 250)) }, s, []);
+  assert.deepEqual(xs(s, "coin"), [50, 150, 250, 350, 450]); // 주인공이 든 칸부터
+  assert.ok(entities(s).length < count);
+});
+
+test("결정론: 같은 입력이면 틱마다 같은 해시, 저장했다 읽은 State 에서 이어 가도 같다", () => {
+  const def = strip();
+  const inputs = Array.from({ length: 500 }, (_, i) => [i < 300 ? "right" : "left", ...(i % 97 === 5 ? ["take"] : []), ...(i === 120 ? ["shove"] : [])]);
+  let a = createState(def, 7), b = createState(def, 7);
+  for (const [i, input] of inputs.entries()) {
+    a = step(def, systems, a, input);
+    b = step(def, systems, b, input);
+    if (i === 250) {
+      const read = readSave(def, JSON.parse(JSON.stringify(saveData(def, b))));
+      assert.ok(read);
+      b = { ...read, held: b.held, saves: b.saves };
+    }
+    assert.equal(hashState(a), hashState(b), `틱 ${i}`);
+  }
+  assert.ok((a.stream?.gone.length ?? 0) >= 4);
+});
+
+test("씬을 올렸다 내려도 지운 기억이 이어진다 (올린 씬은 따라갈 것이 없어 모두 올린다)", () => {
+  const def = strip();
+  let s = step(def, systems, createState(def, 1), ["take"]);
+  s = step(def, systems, s, ["pause"]);
+  assert.equal(s.scene, "pause");
+  assert.equal(s.stream, undefined);
+  assert.deepEqual(s.below[0].stream, { gone: [1] });
+  s = step(def, systems, s, ["back"]);
+  assert.equal(s.scene, "play");
+  assert.deepEqual(s.stream, { gone: [1] });
+  // stream 을 게임에서 물려받은, 따라갈 것이 없는 씬은 모두 올린다
+  const whole: GameDef = { ...def, camera: { follow: "hero" }, stream: { cell: 500, range: 800 }, startScene: "pause" };
+  assert.equal(entities(createState(whole, 1)).length, 1);
+});
+
+test("검증: cell·range 는 양수, camera.follow 가 있어야 한다", () => {
+  const def = strip();
+  const play = def.scenes?.play;
+  assert.ok(play);
+  const errs = validateDef({ ...def, scenes: { ...def.scenes, play: { ...play, camera: undefined, stream: { cell: 0, range: -1 } } } }, systems);
+  assert.equal(errs.filter((e) => e.includes("stream")).length, 3, errs.join("\n"));
+});

@@ -111,6 +111,8 @@ export interface State {
   saves: (Vars | null)[];
   /** 지금 곡과 그 곡이 시작된 tick (씬 bgm 이 바뀐 틱에 엔진이 바꾼다, 곡이 없으면 없음. 올린 씬이 다른 곡을 틀었다 내리면 아래 곡은 처음부터). 게임 코드는 ctx.music 으로 읽는다 */
   music?: { name: string; start: number };
+  /** 월드 스트리밍 (씬 stream 이 있을 때만): gone = 처음 배치 항목 중 게임이 없앤 것의 번호 (번호 순). 그 칸을 다시 올릴 때 만들지 않는다. 씬에 들어가면 비운다 */
+  stream?: { gone: readonly number[] };
 }
 
 /** 음악 시계 (ctx.music, 상태가 아니라 상태에서 계산한 값): 지금 곡이 시작된 뒤 흐른 시간. 시뮬레이션 틱으로 세므로 결정론적이고, 브라우저가 곡 재생 위치를 이것에 맞춘다 */
@@ -131,6 +133,7 @@ export interface SceneBelow {
   ecs: EcsStore;
   touching: Record<string, number[]>;
   held: string[]; // 멈추는 틱에 눌려 있던 액션. 이어 갈 때 멈춘 동안 뗀 키가 released 로 나게 한다 (점프를 누른 채 멈췄다 떼고 돌아오면 뗀 것으로)
+  stream?: { gone: readonly number[] };
 }
 
 export interface SystemRef {
@@ -259,6 +262,8 @@ export interface SceneDef {
   terrain?: TerrainDef;
   /** 이 씬의 길 찾기 (없으면 게임의 nav) */
   nav?: NavDef;
+  /** 이 씬의 월드 스트리밍 (없으면 게임의 stream) */
+  stream?: StreamDef;
   transition?: TransitionDef; // 이 씬에 들어올 때의 화면 전환 (없으면 게임의 transition)
   /** 이 씬에서 이벤트가 나면 틀 화면 전환 (없으면 게임의 transitionOn) */
   transitionOn?: Record<string, TransitionDef>;
@@ -405,6 +410,8 @@ export interface GameDef {
   terrain?: TerrainDef;
   /** 길 찾기 (ctx.path): 걸을 수 있는 곳을 정하는 값 */
   nav?: NavDef;
+  /** 월드 스트리밍: 큰 월드에서 따라가는 엔티티 둘레만 올린다 */
+  stream?: StreamDef;
   sprites?: Record<string, SpriteDef>;
   /** 가져온 PNG (생성물: `npm run assemble` 이 `images/<이름>.png` 에서 채운다. game.json 에 직접 쓰지 않는다) */
   images?: Record<string, ImageDef>;
@@ -572,6 +579,16 @@ export interface TerrainDef {
   bands?: { above: number; color: string }[];
   /** 땅 가장자리(구멍·월드 끝)의 옆면: z = to 까지 color 로 내려 그린다 (떠 있는 섬) */
   side?: { color: string; to: number };
+}
+
+/** 월드 스트리밍: 처음 배치(initial·타일맵 프리팹)를 한 변 cell 인 칸으로 나누고, camera.follow 엔티티에서 range 안에 걸친 칸의 것만 State 에 올린다 (시뮬레이션·그리기·물리가 그것만 본다).
+ *  멀어진 것은 내리고 (지금 자리와 제 칸이 둘 다 range + 칸의 절반보다 멀 때), 칸이 다시 가까워지면 정의에서 새로 만든다: 옮겨진 것은 제자리·처음 값으로 돌아오고, 게임이 지운(ctx.destroy) 것은 다시 생기지 않는다.
+ *  게임이 ctx.spawn 으로 만든 것은 내리지 않는다. 올린 엔티티는 빌트인 컴포넌트 streamed 를 갖는다 */
+export interface StreamDef {
+  /** 칸 한 변 (월드 px) */
+  cell: number;
+  /** 따라가는 엔티티에서 이 거리(가로·세로 중 큰 쪽, 월드 px) 안에 걸친 칸을 올린다. 화면에 보이는 거리보다 크게 */
+  range: number;
 }
 
 /** 길 찾기 (ctx.path) 가 걸을 수 있는 곳을 정하는 값. 지형(없으면 평평한 월드)에서 땅이 없거나 가파른 곳, 처음 배치의 blocks 엔티티 자리를 뺀다 */
