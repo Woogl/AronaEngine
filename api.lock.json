@@ -15,6 +15,7 @@
     "__engine particles",
     "__engine pause",
     "__engine rebind",
+    "__engine renderScale",
     "__engine renderer",
     "__engine reset",
     "__engine resetKeys",
