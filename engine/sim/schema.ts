@@ -407,6 +407,7 @@ export function gameSchema(registry: SystemRegistry): S {
         online: { ...str, description: "온라인 방 화면을 여는 이벤트 이름 (players.count 2 이상). 브라우저가 두 기기를 서버 없이 직접 이어(WebRTC) 같은 판을 돌린다: 기기마다 한 플레이어, 방을 만든 쪽이 1번" },
         touch: touchSchema,
         pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
+        drawOrder: { enum: ["y"], description: "y: 같은 z 안에서 발이 아래인 엔티티가 앞" },
         backdrop,
         shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
         transition,
