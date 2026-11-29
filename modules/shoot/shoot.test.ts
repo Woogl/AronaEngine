@@ -239,3 +239,23 @@ test("쓸어 쏘기: sweep 이면 누르고 있는 동안 조준이 바뀌어도
   assert.deepEqual(bullets(snap).map((b) => Math.round(b.vel.y)), [0, -100], "쉬었다 쏘면 바로 위로");
   assert.ok(validateDef(world([{ use: "shoot", with: { ...base, everyTicks: 5, sweep: 10 } }]), systems).length > 0, "sweep 은 버튼 사격에만");
 });
+
+test("쓸어 쏘기: -180/180 을 넘어 돌아도 가까운 쪽으로 돌고 저장 방향은 -180 초과 180 이하", () => {
+  const def = world([{ use: "shoot", with: { ...base, everyTicks: 2, action: "fire", aim: "facing", upAction: "up", sweep: 30 } }]);
+  def.prefabs.gun.components = { gun: {}, shooter: { last: 0, angle: 150 } };
+  const s = run(def, Array(9).fill(["fire", "up"]));
+  assert.deepEqual(bullets(s).map((b) => angleOf(b.vel.x, b.vel.y)), [180, -150, -120, -90]);
+  const gun = entities(s).find((e) => has(e, "gun"));
+  assert.equal(gun?.components.shooter?.angle, -90);
+});
+
+test("쓸어 쏘기: 같은 tag 의 다른 버튼 사격 줄로 쏜 방향에서 이어 돈다", () => {
+  const def = world([
+    { use: "shoot", with: { ...base, everyTicks: 2, action: "alt", trigger: "press", aim: "facing", upAction: "up" } },
+    { use: "shoot", with: { ...base, everyTicks: 2, action: "fire", aim: "facing", upAction: "up", sweep: 30 } },
+  ]);
+  def.actions.alt = { keys: [] };
+  // 다른 줄로 위를 쏘고 곧바로 위로 sweep 줄을 쏘면 처음부터 위 (0 도에서 쓸어 오지 않는다)
+  const s = run(def, [["alt", "up"], [], ["fire", "up"]]);
+  assert.deepEqual(bullets(s).map((b) => angleOf(b.vel.x, b.vel.y)), [-90, -90]);
+});

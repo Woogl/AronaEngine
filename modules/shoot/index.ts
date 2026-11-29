@@ -8,13 +8,19 @@ import type { ComponentDecl, Ctx, SystemRegistry } from "../../engine/sim/types.
 /** 이 모듈 전용 컴포넌트: 버튼 사격의 마지막 발사 틱 (조립이 이 시스템을 쓰는 게임에 넣는다) */
 const SHOOTER: ComponentDecl = {
   fields: { last: -1000000, due: -1, angle: 0 },
-  doc: "shoot 내부 상태: 버튼 사격으로 마지막에 쏜 틱(last), 자동 사격이 준비 동작 뒤 쏠 틱(due, 없으면 -1), sweep 사격이 마지막에 쏜 방향(angle, 도) (자동으로 붙음)",
+  doc: "shoot 내부 상태: 버튼 사격으로 마지막에 쏜 틱(last), 자동 사격이 준비 동작 뒤 쏠 틱(due, 없으면 -1), 버튼 사격이 마지막에 쏜 방향(angle, 도, sweep 이 이어 돈다) (자동으로 붙음)",
 };
 
 /** 기본 방향 단위 벡터 */
 const AIMS = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] } as const;
 
 /** 컴포넌트를 가진 첫 엔티티(번호 순)의 위치 */
+/** 각을 -180 초과 180 이하로 접는다 */
+function wrapAngle(deg: number): number {
+  const d = (((deg % 360) + 360) % 360);
+  return d > 180 ? d - 360 : d;
+}
+
 function firstPos(ctx: Ctx, component: string): { x: number; y: number } | undefined {
   const first = ctx.rows(component)[0];
   if (!first) return undefined;
@@ -120,17 +126,19 @@ const shoot = system(
         uy = dy / len;
       } else if (p.aim === "facing") [ux, uy] = [c.facing[row] || 1, 0];
       else [ux, uy] = AIMS[p.aim];
-      // 쓸어 쏘기: 이어 쏘는 중(지난 발이 everyTicks 두 번 안)이면 지난 방향에서 sweep 도까지만 돈다
+      // 쓸어 쏘기: 이어 쏘는 중(지난 발이 everyTicks 두 번 안)이면 지난 방향에서 sweep 도까지만 돈다.
+      // 방향(shooter.angle)은 같은 tag 의 모든 버튼 사격 줄이 쏠 때마다 적어, 다른 줄로 쏜 뒤 이어 쏘면 그 방향에서 돈다
       const angle = numCol(t, "shooter.angle");
+      const want = p.action ? angleOf(ux, uy) : 0;
+      let aimed = want;
       if (p.sweep !== undefined) {
-        const want = angleOf(ux, uy);
         const prev = angle?.[row] ?? want;
-        const diff = ((want - prev + 540) % 360) - 180; // -180~180, 가까운 쪽으로
+        const diff = wrapAngle(want - prev); // 가까운 쪽으로
         const steady = last !== undefined && tick - last[row] <= every * 2 && Math.abs(diff) <= 135;
-        const now = steady ? prev + Math.max(-p.sweep, Math.min(p.sweep, diff)) : want;
-        [ux, uy] = cosSin(now);
-        if (angle) angle[row] = now;
-        else ctx.addComponent(t.ids[row], "shooter", { last: tick, angle: now });
+        if (steady && Math.abs(diff) > p.sweep) {
+          aimed = wrapAngle(prev + (diff > 0 ? p.sweep : -p.sweep));
+          [ux, uy] = cosSin(aimed); // 돌 때만 다시 만든다 (아니면 원래 방향 그대로)
+        }
       }
       // lift: 기준 방향을 위로 lift 도 들어 올린다 (오른쪽을 보면 반시계, 왼쪽을 보면 시계 방향: 포물선 투척)
       const lifted = p.lift ? (ux >= 0 ? -p.lift : p.lift) : 0;
@@ -144,8 +152,10 @@ const shoot = system(
         });
       }
       if (p.action) {
-        if (last) last[row] = tick;
-        else if (p.sweep === undefined) ctx.addComponent(t.ids[row], "shooter", { last: tick });
+        if (last && angle) {
+          last[row] = tick;
+          angle[row] = aimed;
+        } else ctx.addComponent(t.ids[row], "shooter", { last: tick, angle: aimed });
       }
       if (p.fireEvent) ctx.emit(p.fireEvent, t.ids[row]);
     }
