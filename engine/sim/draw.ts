@@ -216,7 +216,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다
     const world = (cmds: DrawCmd[] = []) => {
       for (const c of cmds) {
-        if (iso) {
+        if (iso && c.k !== "mesh") {
           const at = isoProject(iso, c.x, c.y); // 아이소: 명령의 기준점을 바닥에서 투영한 자리로 옮긴다 (모양은 화면 그대로)
           out.push(toScreen(c, cx + c.x - at.x, cy + c.y - at.y, zoom));
         } else if (!view) out.push(toScreen(c, cx, cy, zoom)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
