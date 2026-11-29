@@ -6,7 +6,7 @@ import { clipTime, poseModel } from "./gltf-pose.ts";
 import { buildMesh, MESH_VERTEX_FLOATS } from "./mesh-build.ts";
 import { parseColor } from "./render-atlas.ts";
 import { viewAxes, type View3d } from "../sim/camera.ts";
-import type { DrawCmd } from "../sim/draw.ts";
+import { MESH_STRIDE, type DrawCmd } from "../sim/draw.ts";
 import type { ModelSpriteDef, SolidSpriteDef, TerrainDef } from "../sim/types.ts";
 
 /** 풀어 놓은 모델 (이름 → glTF 와 그 안 그림들). renderer.ts 가 정의의 models 를 풀어 넘긴다 */
@@ -173,15 +173,16 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
       plans = [];
       for (const m of loaded.values()) m.used = 0;
       let n = 0;
-      const put = (c: MeshCmd) => {
+      // 명령 c 의 k 번째 입체를 인스턴스 버퍼에 쓴다
+      const put = (c: MeshCmd, k: number, tint: readonly number[]) => {
         if ((n + 1) * INSTANCE_FLOATS > instances.length) {
           const bigger = new Float32Array(instances.length * 2);
           bigger.set(instances);
           instances = bigger;
         }
-        const o = n++ * INSTANCE_FLOATS, a = instances, rad = (c.angle * Math.PI) / 180, tint = parseColor(c.color);
-        a[o] = c.x, a[o + 1] = c.y, a[o + 2] = c.z, a[o + 3] = c.scale;
-        a[o + 4] = Math.cos(rad), a[o + 5] = Math.sin(rad), a[o + 6] = c.alpha ?? 1, a[o + 7] = 0;
+        const o = n++ * INSTANCE_FLOATS, a = instances, at = c.at, s = k * MESH_STRIDE, rad = (at[s + 3] * Math.PI) / 180;
+        a[o] = at[s], a[o + 1] = at[s + 1], a[o + 2] = at[s + 2], a[o + 3] = at[s + 4];
+        a[o + 4] = Math.cos(rad), a[o + 5] = Math.sin(rad), a[o + 6] = at[s + 5], a[o + 7] = 0;
         a[o + 8] = tint[0], a[o + 9] = tint[1], a[o + 10] = tint[2], a[o + 11] = tint[3];
       };
       batches.forEach((cmds, i) => {
@@ -201,19 +202,22 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         const partsOf = (c: MeshCmd) => ("model" in c.mesh ? modelParts(c.mesh, c.pose) : meshOf(c.mesh));
         const keyOf = (c: MeshCmd): object | string => (!("model" in c.mesh) ? c.mesh : `${c.mesh.model}|${c.mesh.scale ?? 1}|${c.pose ? `${c.pose.clip}|${c.pose.loop}|${Math.round(c.pose.seconds / POSE_STEP)}` : ""}`);
         const groups = new Map<object | string, MeshCmd[]>();
-        const clear: MeshCmd[] = [];
-        for (const c of cmds) {
-          if ((c.alpha ?? 1) < 1 || parseColor(c.color)[3] < 1) clear.push(c);
-          else groups.get(keyOf(c))?.push(c) ?? groups.set(keyOf(c), [c]);
-        }
+        for (const c of cmds) groups.get(keyOf(c))?.push(c) ?? groups.set(keyOf(c), [c]);
+        const clear: { c: MeshCmd; k: number; far: number }[] = []; // 비치는 입체 (명령, 그 안 번호, 눈에서의 거리²)
         for (const list of groups.values()) {
-          for (const mesh of partsOf(list[0])) draws.push({ mesh, first: n, count: list.length, sheer: false });
-          list.forEach(put);
+          const first = n;
+          for (const c of list) {
+            const tint = parseColor(c.color), at = c.at;
+            for (let k = 0, s = 0; s < at.length; k++, s += MESH_STRIDE) {
+              if (at[s + 5] < 1 || tint[3] < 1) clear.push({ c, k, far: (at[s] - view.eye[0]) ** 2 + (at[s + 1] - view.eye[1]) ** 2 + (at[s + 2] - view.eye[2]) ** 2 });
+              else put(c, k, tint);
+            }
+          }
+          if (n > first) for (const mesh of partsOf(list[0])) draws.push({ mesh, first, count: n - first, sheer: false });
         }
-        const far = (c: MeshCmd) => (c.x - view.eye[0]) ** 2 + (c.y - view.eye[1]) ** 2 + (c.z - view.eye[2]) ** 2;
-        for (const c of clear.sort((p, q) => far(q) - far(p))) {
+        for (const { c, k } of clear.sort((p, q) => q.far - p.far)) {
           for (const mesh of partsOf(c)) draws.push({ mesh, first: n, count: 1, sheer: true });
-          put(c);
+          put(c, k, parseColor(c.color));
         }
         plans.push({ bind: views[i].bind, draws });
       });
