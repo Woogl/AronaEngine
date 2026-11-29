@@ -5,27 +5,53 @@
   "tilemap": {
     "tileSize": 64,
     "legend": {
-      "#": {"solid":true,"sprite":"stone_top"},
-      "(": {"solid":true,"sprite":"stone_tl"},
-      ")": {"solid":true,"sprite":"stone_tr"},
-      "%": {"solid":true,"sprite":"stone_c"},
-      "[": {"solid":true,"sprite":"stone_l"},
-      "]": {"solid":true,"sprite":"stone_r"},
+      "#": {
+        "solid": true,
+        "sprite": "stone_c",
+        "autotile": {
+          "rules": [
+            {"if":"00*0","sprite":"stone_one"},
+            {"if":"0**0","sprite":"stone_tl"},
+            {"if":"00**","sprite":"stone_tr"},
+            {"if":"0***","sprite":"stone_top"},
+            {"if":"*0*0","sprite":"stone_c"},
+            {"if":"***0","sprite":"stone_l"},
+            {"if":"*0**","sprite":"stone_r"}
+          ]
+        }
+      },
       "x": {"sprite":"sign_right"},
       "P": {"prefab":"player"},
       "K": {"prefab":"king"}
     },
     "rows": [
-      ")                  (",
-      "]                  [",
-      "]                  [",
-      "]                  [",
-      "]                  [",
-      "]                  [",
-      "]                  [",
-      "]  P x          K  [",
-      "%##################%",
-      "%%%%%%%%%%%%%%%%%%%%"
+      "#                  #",
+      "#                  #",
+      "#                  #",
+      "#                  #",
+      "#                  #",
+      "#                  #",
+      "#                  #",
+      "#  P            K  #",
+      "####################",
+      "####################"
+    ],
+    "layers": [
+      {
+        "rows": [
+          "                    ",
+          "                    ",
+          "                    ",
+          "                    ",
+          "                    ",
+          "                    ",
+          "                    ",
+          "     x              ",
+          "                    ",
+          "                    "
+        ],
+        "z": -1
+      }
     ]
   },
   "bgm": "boss",

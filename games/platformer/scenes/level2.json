@@ -4,13 +4,21 @@
   "tilemap": {
     "tileSize": 64,
     "legend": {
-      "#": {"solid":true,"sprite":"grass_top"},
-      "(": {"solid":true,"sprite":"grass_tl"},
-      ")": {"solid":true,"sprite":"grass_tr"},
-      "%": {"solid":true,"sprite":"grass_c"},
-      "[": {"solid":true,"sprite":"grass_l"},
-      "]": {"solid":true,"sprite":"grass_r"},
-      "*": {"solid":true,"sprite":"grass_one"},
+      "#": {
+        "solid": true,
+        "sprite": "grass_c",
+        "autotile": {
+          "rules": [
+            {"if":"00*0","sprite":"grass_one"},
+            {"if":"0**0","sprite":"grass_tl"},
+            {"if":"00**","sprite":"grass_tr"},
+            {"if":"0***","sprite":"grass_top"},
+            {"if":"*0*0","sprite":"grass_c"},
+            {"if":"***0","sprite":"grass_l"},
+            {"if":"*0**","sprite":"grass_r"}
+          ]
+        }
+      },
       "^": {"hazard":true,"sprite":"spikes"},
       "=": {"solid":true,"sprite":"bricks_brown"},
       "-": {"platform":true,"sprite":"bridge"},
@@ -19,7 +27,7 @@
       "r": {"sprite":"rock"},
       "f": {"sprite":"fence"},
       "x": {"sprite":"sign_right"},
-      "w": {"sprite":"water_top"},
+      "w": {"sprite":"water_wave"},
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
       "e": {"prefab":"slime"},
@@ -33,11 +41,43 @@
       "                                                 ooo       =",
       "                                              ooo          =",
       "        ooo   oo  oo          oo               e           =",
-      "        ===  o  o----      g ----      oo    =====         =",
-      "                           *                           oo  =",
-      " P x e  g  r  ^^  o  e     %g g ^  C   ^^ b r  b  J      F =",
-      "######################)   (%######################)   (#####",
-      "%%%%%%%%%%%%%%%%%%%%%%]www[%%%%%%%%%%%%%%%%%%%%%%%]www[%%%%%"
+      "        ===  o  o----        ----      oo    =====         =",
+      "                           #                           oo  =",
+      " P   e        ^^  o  e     #    ^  C   ^^         J      F =",
+      "#######################   #########################   ######",
+      "#######################www#########################www######"
+    ],
+    "layers": [
+      {
+        "rows": [
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "   x       r                              b r  b            ",
+          "                                                            ",
+          "                                                            "
+        ],
+        "z": -1
+      },
+      {
+        "rows": [
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                           g                                ",
+          "                                                            ",
+          "        g                   g g                             ",
+          "                                                            ",
+          "                                                            "
+        ],
+        "z": 1
+      }
     ]
   },
   "onWin": "level3",
