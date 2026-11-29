@@ -15,13 +15,14 @@
     "start": {"keys":["Enter"],"pad":["A","Start"],"mouse":["left"]},
     "jump": {"keys":[" ","z"],"pad":["A"]}
   },
-  "vars": {"score":0,"total":8,"spin":-90},
+  "vars": {"score":0,"total":8,"spin":-90,"hint":""},
   "startScene": "title",
-  "components": {"player":{},"shard":{},"block":{},"pace":{"state":"idle"}},
+  "components": {"player":{},"shard":{},"block":{},"pace":{"state":"idle"},"beacon":{"state":"asleep"},"shadow":{}},
   "animations": {
     "fox_idle": {"model":"fox","clip":"Survey"},
     "fox_walk": {"model":"fox","clip":"Walk"},
-    "fox_run": {"model":"fox","clip":"Run"}
+    "fox_run": {"model":"fox","clip":"Run"},
+    "beacon_pulse": {"model":"beacon","clip":"Pulse"}
   },
   "initial": [],
   "systems": [],
@@ -32,9 +33,10 @@
     "begin": {"wave":"sine","freq":392,"freqEnd":784,"duration":0.25,"volume":0.15},
     "hop": {"wave":"square","freq":300,"freqEnd":620,"duration":0.1,"volume":0.1},
     "thud": {"wave":"sine","freq":140,"freqEnd":70,"duration":0.12,"volume":0.2},
+    "wake": {"wave":"sine","freq":523,"freqEnd":1568,"duration":0.6,"volume":0.16},
     "fall": {"wave":"sawtooth","freq":500,"freqEnd":90,"duration":0.4,"volume":0.14}
   },
-  "sfx": {"pickup":"pickup","scene":"begin","hop":"hop","land":"thud","fell":"fall"},
+  "sfx": {"pickup":"pickup","scene":"begin","hop":"hop","land":"thud","fell":"fall","awake":"wake"},
   "hud": [],
   "terrain": {
     "cell": 60,

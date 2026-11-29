@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":480,"height":270,"background":"#000"},
+  "initial": [],
+  "systems": [{"use":"scenePop","with":{"action":["attack","jump","start"]}}],
+  "widgets": [
+    {"panel":{"w":480,"h":270,"color":"#000000a0"},"x":240,"y":135},
+    {"panel":{"w":300,"h":96,"color":"#14100cf0"},"x":240,"y":135}
+  ],
+  "hud": [
+    {"text":"{relicName}","x":240,"y":118,"align":"center","size":18,"color":"#e8d9a8"},
+    {"text":"{relicText}","x":240,"y":144,"align":"center","size":12},
+    {"text":"공격·점프 버튼으로 계속","x":240,"y":170,"align":"center","size":10,"color":"#9fb3b0"}
+  ]
+}

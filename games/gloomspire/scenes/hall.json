@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":2240,"height":672,"background":"#07080a"},
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "1": {"prefab":"door_hall_gate"},
+      "2": {"prefab":"door_hall_crypt"},
+      "3": {"prefab":"door_hall_lair"},
+      "=": {"solid":true,"sprite":"t_stone"},
+      "x": {"solid":true,"sprite":"t_brick"},
+      "G": {"solid":true,"sprite":"t_gold1"},
+      "H": {"solid":true,"sprite":"t_gold3"},
+      "J": {"solid":true,"sprite":"t_gold6"},
+      "-": {"platform":true,"sprite":"t_ledge"},
+      "~": {"hazard":true,"sprite":"t_lava","tags":["lava"]},
+      "L": {"solid":true,"hazard":true,"sprite":"t_lavafill","tags":["lava"]},
+      "I": {"sprite":"t_pillar"},
+      "@": {"prefab":"hero"},
+      "k": {"prefab":"skull"},
+      "g": {"prefab":"ghost"},
+      "r": {"prefab":"reaper"},
+      "b": {"prefab":"beast"},
+      "W": {"prefab":"relic_wing"}
+    },
+    "rows": [
+      "GGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGG",
+      "GJ........................HGGJHGGJHGGJHGG...........................GJ",
+      "JH........................GGJHGGJHGGJHGGJ...........................JH",
+      "HG........................GJHGGJHGGJHGGJH...........................HG",
+      "GG....................................................................",
+      "GJ....................g...............................................",
+      "JH.....W............................................b................3",
+      "HG...==========================~~~~~~===============================HG",
+      "GG...xxxxxxxxxxxxxxxxxxxxxxxxxxLLLLLLxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxGG",
+      "GJ---.................................................................",
+      "JH...................................................................2",
+      "HG....---...................................................========HG",
+      "GG..........................r.......g........g..............xxxxxxxxGG",
+      "GJ......=====================================............JH.........GJ",
+      "JH....I.......I.......I.......I.......I.......I..........HG.........JH",
+      "HG..---.......I.......I.......I.......I.......I..........GG.........HG",
+      "GG....I.......I.......I.......I.......I.......I.....---..GJ.........GG",
+      "..---.I.......I.......I.......I.......I.......I..........JH.........GJ",
+      "1..@..I.......I.....k.I.......I.......I.......I...k......HG.........JH",
+      "======================================================================",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ]
+  },
+  "initial": [],
+  "backdrop": {
+    "sky": ["#050607","#0a0c0e"],
+    "layers": [{"sprite":"bg_hall","y":70,"parallax":0.12,"fillBelow":"#08090b"}]
+  },
+  "bgm": "hall",
+  "vars": {"area":"hall"},
+  "hud": [
+    {"icon":"gem_29","repeat":"maxHp","x":10,"y":24,"size":12.8},
+    {"icon":"gem_28","repeat":"hp","x":10,"y":24,"size":12.8},
+    {"text":"{banner}","x":240,"y":60,"align":"center","size":20,"color":"#e8d9a8"},
+    {"text":"{relics}","x":470,"y":20,"align":"right","size":11,"color":"#9fb3b0"}
+  ]
+}
