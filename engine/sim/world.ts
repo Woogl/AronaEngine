@@ -25,6 +25,7 @@ export function sceneDef(def: GameDef, scene: string): GameDef {
     const { vars, players: _p, onWin: _w, onLose: _l, ...rest } = sc;
     d = { ...def, ...rest, vars: { ...def.vars, ...vars } };
     if (sc.world && !sc.tilemap) delete d.tilemap; // 다른 크기 월드에 이전 타일맵이 남지 않게
+    if (sc.world && !sc.terrain) delete d.terrain;
     m.set(scene, d);
   }
   return d;

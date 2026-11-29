@@ -42,7 +42,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, def: GameDef, on
     // ?present=readback: 캔버스 출력이 안 되는 소프트웨어 GPU(CI 헤드리스)용. 그리기는 똑같이 WebGPU
     const present = new URLSearchParams(location.search).get("present") === "readback" ? "readback" : "canvas";
     const sprites = Object.values(def.sprites ?? {}).flatMap((sp) => ("shapes" in sp || "bones" in sp || "solids" in sp ? [] : [sp]));
-    const use3d = Object.values(def.sprites ?? {}).some((sp) => "solids" in sp); // 3D 그림이 있는 게임만 깊이 버퍼·멀티샘플을 붙인다
+    const use3d = Object.values(def.sprites ?? {}).some((sp) => "solids" in sp) || !!def.terrain || Object.values(def.scenes ?? {}).some((sc) => sc.terrain); // 3D 그림·지형이 있는 게임만 깊이 버퍼·멀티샘플을 붙인다
     const r = await createWebGpuRenderer(canvas, sprites, images, onLost, present, def.post, use3d);
     return r ? { renderer: r } : { renderer: null, reason: navigator.gpu ? "WebGPU 어댑터를 얻지 못했다" : "이 브라우저에 WebGPU 가 없다", cause: "webgpu" };
   } catch (e) {

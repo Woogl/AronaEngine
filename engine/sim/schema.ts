@@ -35,6 +35,20 @@ const light = {
   description: "3D 빛과 안개 (camera.orbit 씬)",
   [TOPIC]: "3d",
 };
+const terrain = {
+  ...obj(
+    {
+      cell: { ...num, description: "칸 한 변 px" },
+      heights: { ...arr(arr({ type: ["number", "null"] })), description: "칸 모서리의 높이 z (줄 = y, 칸 수 + 1). null 이 낀 칸은 땅 없음" },
+      color: str,
+      bands: { ...arr(obj({ above: num, color: str }, ["above", "color"])), description: "면의 평균 높이가 above 이상이면 그 색 (오름차순)" },
+      side: { ...obj({ color: str, to: num }, ["color", "to"]), description: "땅 가장자리 옆면을 z = to 까지 그린다" },
+    },
+    ["cell", "heights", "color"],
+  ),
+  description: "3D 지형 (높이맵, world 와 같은 크기)",
+  [TOPIC]: "3d",
+};
 const backdrop = obj({
   sky: { ...arr(str), description: "위→아래 그라데이션 색" },
   layers: arr(
@@ -162,6 +176,7 @@ export function gameSchema(registry: SystemRegistry): S {
         view: obj({ width: num, height: num }, ["width", "height"]),
         camera,
         light,
+        terrain,
         actions: map(
           obj(
             {
@@ -308,6 +323,7 @@ export function gameSchema(registry: SystemRegistry): S {
             world,
             camera,
             light,
+            terrain,
             tilemap,
             initial,
             systems,

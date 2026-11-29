@@ -9,6 +9,7 @@ import { BLEND_MODES } from "./draw.ts";
 import { polyRing } from "./picture.ts";
 import { rigErrors } from "./rig.ts";
 import { isSolidPicture, solidErrors } from "./solid.ts";
+import { terrainErrors } from "./terrain.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
@@ -140,6 +141,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   }
   for (const e of rigErrors(def)) need(false, e);
   for (const e of solidErrors(def, (n) => sceneDef(def, n))) need(false, e);
+  for (const e of terrainErrors(def, (n) => sceneDef(def, n))) need(false, e);
   // 컴포넌트: 선언은 { 필드: 기본값 }, 프리팹은 선언된 컴포넌트·필드만, 값 타입은 기본값과 같아야 함
   const scalarType = (v: unknown) => (["number", "string", "boolean"].includes(typeof v) ? typeof v : undefined);
   const isPlain = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -455,18 +457,20 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if (withKids.length) nd(d.systems?.some((x) => x.use === "followParent"), `systems: 자식이 있는 프리팹(${withKids.join(", ")})이 생기므로 followParent 가 필요 (이동·충돌 뒤에)`);
     // move 와 moveAndCollide 가 같은 엔티티를 두 번 움직이지 않게 (tag 가 없는 move 는 모든 엔티티)
     const tagList = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-    const solidTags = (d.systems ?? []).filter((x) => x.use === "moveAndCollide").flatMap((x) => tagList(x.with?.tag));
-    if (solidTags.length)
-      (d.systems ?? []).forEach((x, n) => {
-        if (x.use !== "move") return;
-        const moveTags = tagList(x.with?.tag);
-        if (!moveTags.length) return void nd(false, `systems[${n}]: tag 없는 move 는 모든 엔티티를 움직이는데 moveAndCollide(${solidTags.join(", ")})도 있다. move 에 tag 를 준다`);
-        for (const pf of scenePrefabs) {
-          const comps = Object.keys(resolvePrefab(def, pf)?.components ?? {});
-          if (comps.some((c) => moveTags.includes(c)) && comps.some((c) => solidTags.includes(c)))
-            nd(false, `systems[${n}]: 프리팹 ${pf} 를 move 와 moveAndCollide 가 둘 다 움직인다 (한 엔티티는 둘 중 하나로만)`);
-        }
-      });
+    for (const mover of ["moveAndCollide", "move3d"]) {
+      const solidTags = (d.systems ?? []).filter((x) => x.use === mover).flatMap((x) => tagList(x.with?.tag));
+      if (solidTags.length)
+        (d.systems ?? []).forEach((x, n) => {
+          if (x.use !== "move") return;
+          const moveTags = tagList(x.with?.tag);
+          if (!moveTags.length) return void nd(false, `systems[${n}]: tag 없는 move 는 모든 엔티티를 움직이는데 ${mover}(${solidTags.join(", ")})도 있다. move 에 tag 를 준다`);
+          for (const pf of scenePrefabs) {
+            const comps = Object.keys(resolvePrefab(def, pf)?.components ?? {});
+            if (comps.some((c) => moveTags.includes(c)) && comps.some((c) => solidTags.includes(c)))
+              nd(false, `systems[${n}]: 프리팹 ${pf} 를 move 와 ${mover} 가 둘 다 움직인다 (한 엔티티는 둘 중 하나로만)`);
+          }
+        });
+    }
     // 실행 단계: 같은 엔티티(프리팹)를 다루는 시스템은 조종 → 이동 → 자리 잡기 → 감지 순서로 (params.ts STAGES)
     const order = Object.keys(STAGES) as Stage[];
     // 프리팹 children 으로 생기는 엔티티는 엔진이 parent 컴포넌트를 붙인다 (world.ts). 자식이 있는 프리팹은 CHILDREN_TAG 로 고른다

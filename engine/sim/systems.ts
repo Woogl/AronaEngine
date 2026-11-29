@@ -13,6 +13,7 @@ import { overlappingTiles, platformTiles, slopeStep, slopeSurface, STAND_EPS, ti
 import { dialogueSystems } from "./dialogue.ts";
 import { uiSystems } from "./ui.ts";
 import { tweenSystems } from "./tween.ts";
+import { spaceSystems } from "./space.ts";
 import type { SystemRegistry } from "./types.ts";
 
 /** 두 행이 겹치는가 (원·사각 모든 조합 정확히, 원은 w 가 지름).
@@ -127,7 +128,7 @@ export const builtinSystems: SystemRegistry = {
 
   overlap: system(
     { a: ref("component"), b: ref("component"), event: opt(emits()), enterEvent: opt(emits()), exitEvent: opt(emits()) },
-    "컴포넌트 a·b 를 가진 엔티티가 겹치면 매 틱 event(a.id, b.id), 겹치기 시작한 틱에 enterEvent, 지난 틱에 겹쳤는데 이번 틱에 떨어졌거나 한쪽이 사라졌으면 exitEvent (셋 중 하나 이상. 지난 틱 쌍은 state.touching 에 JSON 으로, 씬에 들어가면 비운다). 원·사각 조합은 정확히 판정하고, 이번 틱 이동 경로(pos - vel*dt → pos)를 쓸어 보므로 빠른 총알도 얇은 상대를 건너뛰지 않는다 (vel 을 이번 틱 실제 이동으로 본다). 무적 같은 거르기는 이벤트를 받는 쪽(hurt·게임 규칙)이 한다",
+    "컴포넌트 a·b 를 가진 엔티티가 겹치면 매 틱 event(a.id, b.id), 겹치기 시작한 틱에 enterEvent, 지난 틱에 겹쳤는데 이번 틱에 떨어졌거나 한쪽이 사라졌으면 exitEvent (셋 중 하나 이상. 지난 틱 쌍은 state.touching 에 JSON 으로, 씬에 들어가면 비운다). 원·사각 조합은 정확히 판정하고, 이번 틱 이동 경로(pos - vel*dt → pos)를 쓸어 보므로 빠른 총알도 얇은 상대를 건너뛰지 않는다 (vel 을 이번 틱 실제 이동으로 본다). 둘 다 height 가 있으면 높이도 겹쳐야 한다 (3D). 무적 같은 거르기는 이벤트를 받는 쪽(hurt·게임 규칙)이 한다",
     (ctx, p) => {
       // 이벤트 순서가 반응 결과를 바꾸므로 엔티티 번호 순서로 짝을 맞춘다
       const bs = ctx.rows(p.b);
@@ -142,6 +143,9 @@ export const builtinSystems: SystemRegistry = {
         const { t: tb, row: j } = bs[k];
         const a = ta.ids[i], b = tb.ids[j];
         if (a === b || !overlaps(core(ta), i, core(tb), j, ctx.dt)) return;
+        // 둘 다 height 가 있으면 높이 구간(z ~ z + tall)도 겹쳐야 한다 (뛰어넘으면 닿지 않는다)
+        const az = numCol(ta, "height.z"), bz = numCol(tb, "height.z");
+        if (az && bz && (az[i] > bz[j] + (numCol(tb, "height.tall")?.[j] ?? 0) || bz[j] > az[i] + (numCol(ta, "height.tall")?.[i] ?? 0))) return;
         if (p.event) ctx.emit(p.event, a, b);
         if (!key) return;
         now.push(a, b);
@@ -156,12 +160,14 @@ export const builtinSystems: SystemRegistry = {
     { stages: (p) => [{ stage: "sense", tag: [p.a, p.b] }] },
   ),
 
-  gravity: system({ tag: tags(), g: num(), maxFall: opt(num()) }, "아래로 가속 (px/s²)", (ctx, p) => {
+  gravity: system({ tag: tags(), g: num(), maxFall: opt(num()), axis: opt(oneOf(["y", "z"] as const), "y") }, "아래로 가속 (px/s²). axis z 는 3D (height.vz)", (ctx, p) => {
     const max = p.maxFall ?? Infinity;
     const dv = p.g * ctx.dt;
     for (const t of ctx.tables(p.tag)) {
-      const c = core(t);
-      for (let r = 0; r < t.ids.length; r++) c.vy[r] = Math.min(max, c.vy[r] + dv);
+      const c = core(t), vz = p.axis === "z" ? numCol(t, "height.vz") : undefined;
+      if (p.axis === "z") {
+        if (vz) for (let r = 0; r < t.ids.length; r++) vz[r] = Math.max(-max, vz[r] - dv);
+      } else for (let r = 0; r < t.ids.length; r++) c.vy[r] = Math.min(max, c.vy[r] + dv);
     }
   }, { stages: stageOf("steer") }),
 
@@ -391,5 +397,6 @@ export const builtinSystems: SystemRegistry = {
 
   ...uiSystems,
   ...tweenSystems,
+  ...spaceSystems,
   ...dialogueSystems,
 };

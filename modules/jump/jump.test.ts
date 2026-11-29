@@ -110,3 +110,29 @@ test("pawn: 그 플레이어가 jump 를 누를 때만 뛴다", () => {
   assert.equal(run(def, [["jump"]], grounded).events.filter((e) => e.type === "jump").length, 0, "1번이 눌러도 뛰지 않는다");
   assert.equal(run(def, [["2:jump"]], grounded).events.filter((e) => e.type === "jump").length, 1);
 });
+
+test("axis z: 3D 에서는 위로(height.vz) 뛰고, 땅(move3d)에 다시 서면 또 뛸 수 있다", () => {
+  const def = world(["....", "...."], {
+    tilemap: undefined,
+    prefabs: { hero: { components: { hero: {}, height: { tall: 30 } }, collider: { w: 20, h: 20 } } },
+    initial: [{ prefab: "hero", pos: { x: 50, y: 30 } }],
+    camera: { follow: "hero", orbit: { distance: 200 } },
+    systems: [
+      { use: "jump", with: { tag: "hero", jump: 600, jumpEvent: "jump", jumpCut: 0.5, axis: "z" } },
+      { use: "gravity", with: { tag: "hero", g: 1500, axis: "z" } },
+      { use: "move3d", with: { tag: "hero" } },
+    ],
+  });
+  assert.deepEqual(validateDef(withSystemComponents(def, systems).def, systems), []);
+  const z = (s: State) => (hero(s).components.height as { z: number; vz: number }).z;
+  let s = run(def, idle(3));
+  assert.ok(hero(s).onGround && z(s) === 0);
+  s = run(def, [["jump"], ["jump"]], s);
+  assert.ok(z(s) > 0 && !hero(s).onGround && hero(s).pos.y === 30, "바닥 평면의 y 는 그대로다");
+  const full = run(def, Array(20).fill(["jump"]), s), cut = run(def, idle(20), s);
+  assert.ok(z(cut) < z(full), "올라가는 중에 떼면 낮게 뛴다");
+  s = run(def, idle(120), s);
+  assert.ok(hero(s).onGround && z(s) === 0);
+  s = run(def, [["jump"]], s);
+  assert.equal(s.events.filter((e) => e.type === "jump").length, 1);
+});
