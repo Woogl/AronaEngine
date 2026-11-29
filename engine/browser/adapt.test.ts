@@ -78,7 +78,7 @@ test("아주 느려도 아래 끝에서 멈춘다 (초당 3프레임 기기도 �
 });
 
 test("픽셀 탓이 아니면 되돌리고, 다시 줄여 보는 일은 갈수록 드물다", () => {
-  // 30fps 로 묶인 화면, 50Hz 화면, 시뮬레이션이 느린 게임: 20분 동안 여섯 번 줄여 봤다 되돌린다 (2초, 그 뒤로 간격이 두 배씩)
+  // 30fps 로 묶인 화면, 50Hz 화면, 시뮬레이션이 느린 게임: 20분 동안 여섯 번 줄여 봤다 되돌린다 (2초, 그 뒤로 간격이 두 배씩 늘다 10분마다)
   for (const ms of [33.3, 20, 25]) {
     const r = run(createAdapt(), 1200, () => ms);
     assert.equal(r.end, 1, `${ms}ms`);
@@ -110,6 +110,18 @@ test("픽셀 탓이 아니게 느리다가 픽셀 탓으로 느려지면 다시 
   const r = run(createAdapt(), 600, (s, t) => (t < 30000 ? 33.3 : Math.max(16.7, 30 * s * s)));
   assert.ok(r.end < 1, `scale ${r.end}`);
   assert.ok(r.fast > 0.8, `60fps 로 보낸 시간 ${Math.round(r.fast * 100)}%`);
+});
+
+test("괜찮다가 무거운 장면에 들어가면 10초 안에 60fps 로 돌아온다", () => {
+  // 메뉴(가벼움)에서 무거운 장면으로: 장면이 시작되는 때(구간의 어디서 시작하느냐)와 무게를 바꿔 가며
+  for (const full of [25, 40, 50, 66])
+    for (let phase = 0; phase < 10; phase++) {
+      const adapt = createAdapt();
+      run(adapt, 10 + phase / 10, () => 16.7);
+      let seconds = 0;
+      while (seconds < 60 && run(adapt, 1, (s) => vsync(full * s * s)).fast < 0.9) seconds++;
+      assert.ok(seconds <= 10, `${full}ms, ${phase / 10}초 어긋남: 60fps 가 나오기까지 ${seconds}초`);
+    }
 });
 
 test("무거운 장면이 지나가면 1분 안에 1 로 돌아온다", () => {

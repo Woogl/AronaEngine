@@ -25,7 +25,7 @@ const RAISE = Math.sqrt(1.17);
 /** 한 변 배율의 아래 끝 (픽셀 수로 1/4) */
 export const MIN_RENDER_SCALE = 0.5;
 /** 보람 없이 줄인 뒤 다시 줄여 보기까지 쉬는 구간 수: 처음 값과 위 끝. 보람이 없을 때마다 두 배, 있으면 반 */
-const HOLD_MIN = 30, HOLD_MAX = 3600;
+const HOLD_MIN = 30, HOLD_MAX = 600;
 /** 올려 보기까지 기다리는 구간 수: 아래 끝과 위 끝. 올려서 느려지면 두 배, 괜찮으면 반 */
 const WAIT_MIN = 3, WAIT_MAX = 60;
 
@@ -52,7 +52,8 @@ export function createAdapt(): Adapt {
     since = 0;
   };
   const start = (kind: "cut" | "raise", next: number) => {
-    trial = { kind, from: scale, before: mean(recent) };
+    // 줄일 때는 바로 앞 구간과 견준다 (무거운 장면이 막 시작됐으면 그 앞 구간들에는 괜찮던 때가 섞여 줄인 보람이 묻힌다)
+    trial = { kind, from: scale, before: kind === "cut" ? recent[recent.length - 1] : mean(recent) };
     set(next);
   };
   /** 픽셀 탓이 아니라는 증거가 나왔다: 한동안 줄이지 않고, 다음에는 더 오래 쉰다 */
