@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { buildFrame } from "./draw.ts";
 import { entities } from "./ecs.ts";
 import { builtinSystems } from "./systems.ts";
+import { uiProblems } from "./ui.ts";
 import { validateDef } from "./validate.ts";
 import { createState, step } from "./world.ts";
 import type { GameDef, State } from "./types.ts";
@@ -88,7 +89,7 @@ test("키트: dialogue 위젯은 대화창과 그 왼쪽 위의 이름표를 만
   d.startScene = "play";
   assert.deepEqual(validateDef(d, builtinSystems), []);
   const [box, tag] = entities(createState(d, 1));
-  assert.deepEqual([box.prefab, box.collider.w, box.collider.h, Object.keys(box.components).sort()], ["ui_dialogue", 300, 100, ["dialogue", "label"]]);
+  assert.deepEqual([box.prefab, box.collider.w, box.collider.h, Object.keys(box.components).sort()], ["ui_dialogue", 300, 100, ["dialogue", "label", "unlit"]]);
   assert.deepEqual([tag.prefab, tag.pos.x - tag.collider.w / 2, tag.pos.y + tag.collider.h / 2, "speaker" in tag.components], ["ui_speaker", 50, 150, true]);
 });
 
@@ -104,7 +105,7 @@ test("검증: widgets 와 버튼의 할 일, 스타일, 키트 이름", () => {
   assert.match(bad((d) => (title(d).widgets![1].menu![0].text = "{nope}")), /menu\[0\]\.text: 없는 변수/);
   assert.match(bad((d) => (title(d).widgets![1].menu![0] = { text: "a" })), /고르면 할 일이 없다/);
   assert.match(bad((d) => (title(d).widgets![1].menu![0] = { text: "a", goto: "play", pop: true })), /goto·push·pop 은 하나만/);
-  assert.match(bad((d) => (title(d).widgets![0].button = { text: "a", pop: true })), /panel·button·menu·dialogue 중 하나만/);
+  assert.match(bad((d) => (title(d).widgets![0].button = { text: "a", pop: true })), /panel·button·menu·slider·dialogue 중 하나만/);
   assert.match(bad((d) => (title(d).systems = [])), /할 일\(goto·push·pop·emit\)이 있는 버튼이 생기므로 focus 가 필요/);
   assert.match(bad((d) => ((d.prefabs.b = { extends: "ui_button", components: { button: { goto: "title" } } }), (d.scenes!.play.initial = [{ prefab: "b", pos: { x: 0, y: 0 } }]))), /scenes\.play: systems: 할 일.*focus 가 필요/);
   assert.match(bad((d) => (title(d).widgets![1].menu![1].push = "title")), /지금 씬 "title" 을 다시 올릴 수 없다/);
@@ -175,4 +176,97 @@ test("9분할(slice) 그림은 엔티티 sprite 로만: 타일·HUD 아이콘·�
   const parts = buildFrame(d, createState(d, 1)).cmds.filter((c) => c.k === "sprite");
   assert.equal(parts.length, 9);
   assert.ok(parts.every((c) => c.k === "sprite" && c.angle === undefined));
+});
+
+test("슬라이더: 포커스된 동안 left/right 가 변수를 step 씩 바꾸고(범위 안), 누르거나 끈 자리의 값으로 맞추고, 바뀔 때만 emit 한다", () => {
+  const d = base();
+  d.vars = { ...d.vars, vol: 50 };
+  d.pointer = true;
+  d.actions.tap = { keys: [], mouse: ["left"] };
+  d.scenes!.options = {
+    systems: [{ use: "focus", with: { confirm: "ok", event: "select", tap: "tap" } }],
+    widgets: [
+      { slider: { var: "vol", text: "vol {vol}", step: 20, emit: "volume", focused: true }, x: 200, y: 100 }, // 200×40: x 100~300
+      { button: { text: "back", goto: "title" }, x: 200, y: 160 },
+    ],
+  };
+  d.startScene = "options";
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  const sl = entities(createState(d, 1))[0];
+  assert.deepEqual([sl.prefab, sl.components.slider, sl.components.button.emit, sl.components.label.text], ["ui_slider", { var: "vol", min: 0, max: 100, step: 20, fill: "#ffd16680", pad: 4, held: false }, "volume", "vol {vol}"]);
+  const events = (s: State) => s.events.filter((e) => e.type === "volume").length;
+  let s = run(d, [["right"]]);
+  assert.deepEqual([s.vars.vol, events(s)], [60, 1]);
+  s = run(d, [["right"], [], ["right"], [], ["right"], [], ["right"]]);
+  assert.deepEqual([s.vars.vol, events(s)], [100, 0], "끝(max)에서는 더 늘지 않고 이벤트도 없다");
+  s = run(d, [["left"], ["ok"]]);
+  assert.deepEqual([s.vars.vol, s.scene], [40, "options"], "슬라이더는 confirm 으로 고르지 않는다");
+  // 누른 자리: x 160 은 30% → step 20 에 맞춰 40. 누른 채 끌면 따라오고, 상자 밖으로 나가도 떼기 전까지는 그 x 자리를 따라 끝까지 간다
+  s = run(d, [["tap", "@160,100"]]);
+  assert.deepEqual([s.vars.vol, events(s), entities(s)[0].components.slider.held], [40, 1, true]);
+  s = run(d, [["tap", "@160,100"], ["tap", "@290,105"]]);
+  assert.equal(s.vars.vol, 100);
+  s = run(d, [["tap", "@160,100"], ["tap", "@240,300"]]);
+  assert.equal(s.vars.vol, 80);
+  s = run(d, [["tap", "@160,100"], ["tap", "@900,300"], ["tap", "@0,0"], []]);
+  assert.deepEqual([s.vars.vol, entities(s)[0].components.slider.held], [0, false], "밖으로 빠르게 끌어도 끝 값까지 가고, 떼면 놓는다");
+  // 슬라이더 밖에서 누르기 시작한 것은 그 위로 끌고 와도 값을 바꾸지 않는다. 뗀 뒤 포인터만 지나가도 그대로
+  s = run(d, [["tap", "@10,250"], ["tap", "@290,100"]]);
+  assert.equal(s.vars.vol, 50);
+  s = run(d, [["tap", "@160,100"], [], ["@290,100"]]);
+  assert.equal(s.vars.vol, 40);
+  // 눈금 사이 값(게임 시스템이 바꾼 것)에서 키는 그쪽 다음 눈금으로 간다
+  s = createState(d, 1);
+  s.vars.vol = 47;
+  assert.equal(step(d, builtinSystems, s, ["right"]).vars.vol, 60);
+  assert.equal(step(d, builtinSystems, s, ["left"]).vars.vol, 40);
+  // 감사: 슬라이더에서 left/right 는 값을 바꾸므로 옆에만 있는 버튼에는 닿지 않는다
+  const side = structuredClone(d);
+  side.scenes!.options.widgets![1].y = 100;
+  side.scenes!.options.widgets![1].x = 450;
+  assert.match(uiProblems(createState(side, 1), side).join("\n"), /에 방향 키로 닿지 않는다/);
+  assert.deepEqual(uiProblems(createState(d, 1), d), []);
+  // 아래로 내려가 버튼을 고른다 (슬라이더에서 left/right 는 포커스를 옮기지 않는다)
+  s = run(d, [["down"], [], ["ok"]]);
+  assert.equal(s.scene, "title");
+  // 그리기: 값 50% 만큼 채운 막대 (가장자리 4px 안쪽: 192×32 의 절반)
+  const fillOf = (e: GameDef, vol: number) => {
+    const st = createState(e, 1);
+    st.vars.vol = vol;
+    const c = buildFrame(e, st).cmds.find((c) => c.k === "rect" && c.color === (e.ui?.slider?.fill ?? "#ffd16680"));
+    return c && c.k === "rect" ? [c.x, c.y, c.w, c.h] : undefined;
+  };
+  assert.deepEqual(fillOf(d, 50), [104, 84, 96, 32]);
+  assert.deepEqual(fillOf(d, 100), [104, 84, 192, 32]);
+  assert.equal(fillOf(d, 0), undefined, "0 이면 채움이 없다");
+  // 채움 색·여백은 스타일 ui.slider
+  const styled = structuredClone(d);
+  styled.ui = { ...styled.ui, slider: { fill: "#00ff0080", pad: 0 } };
+  assert.deepEqual(validateDef(styled, builtinSystems), []);
+  assert.deepEqual(fillOf(styled, 50), [100, 80, 100, 40]);
+  // 키트를 이어받은 프리팹 슬라이더
+  const ext = structuredClone(d);
+  ext.prefabs.vol_slider = { extends: "ui_slider", components: { slider: { var: "vol", step: 25 }, button: { focused: true } } };
+  ext.scenes!.options.widgets = [];
+  ext.scenes!.options.initial = [{ prefab: "vol_slider", pos: { x: 200, y: 100 } }];
+  assert.deepEqual(validateDef(ext, builtinSystems), []);
+  assert.equal(run(ext, [["right"]]).vars.vol, 75);
+
+  const bad = (edit: (e: GameDef) => void) => {
+    const e = structuredClone(d);
+    edit(e);
+    return validateDef(e, builtinSystems).join("\n");
+  };
+  const slider = (e: GameDef) => e.scenes!.options.widgets![0].slider!;
+  assert.match(bad((e) => (slider(e).var = "nope")), /widgets\[0\]\.slider\.var: game\.json vars 의 숫자 변수가 필요 \("nope"\)/);
+  assert.match(bad((e) => (slider(e).max = 0)), /widgets\[0\]\.slider: min < max 필요/);
+  assert.match(bad((e) => (slider(e).step = 0)), /widgets\[0\]\.slider\.step: 양수 필요/);
+  assert.match(bad((e) => (slider(e).step = 30)), /widgets\[0\]\.slider: min·max·step 은 정수, max - min 은 step 의 배수/);
+  assert.match(bad((e) => ((slider(e).max = 1), (slider(e).step = 0.1))), /min·max·step 은 정수/);
+  assert.match(bad((e) => (e.vars.vol = 500)), /widgets\[0\]\.slider\.var: vars\.vol 의 처음 값 500 이 0~100 밖이다/);
+  assert.match(bad((e) => (e.scenes!.options.initial = [{ prefab: "ui_slider", pos: { x: 0, y: 0 } }])), /ui_slider 는 바꿀 변수가 필요하다/);
+  assert.match(bad((e) => (e.prefabs.knob = { extends: "ui_slider", components: { slider: { var: "vol" }, button: { goto: "title" } } })), /prefabs\.knob: 슬라이더는 고르지 않으므로 button 의 goto·push·pop 을 쓸 수 없다/);
+  assert.match(bad((e) => (e.scenes!.options.widgets![1].button!.focused = true)), /처음 포커스는 하나만/);
+  assert.match(bad((e) => ((e.scenes!.options.widgets = [e.scenes!.options.widgets![0]]), delete slider(e).emit, (e.scenes!.options.systems = []))), /슬라이더가 생기므로 focus 가 필요/);
+  assert.match(bad((e) => (e.prefabs.knob = { components: { slider: { var: "vol" } } })), /prefabs\.knob: slider 컴포넌트에는 button 이 함께 필요/);
 });

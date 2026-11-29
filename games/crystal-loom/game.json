@@ -29,9 +29,11 @@
     "selCol": -1,
     "selRow": -1,
     "swapA": 0,
-    "swapB": 0
+    "swapB": 0,
+    "sound": 80
   },
-  "save": {"vars":["best"]},
+  "volume": "sound",
+  "save": {"vars":["best","sound"]},
   "startScene": "title",
   "components": {
     "player": {},
