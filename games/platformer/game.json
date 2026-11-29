@@ -149,7 +149,6 @@
       }
     },
     "fire_walk": {"frames":["slime_fire_a","slime_fire_b"],"frameMs":200},
-    "water_wave": {"frames":["water_top","water_top_low"],"frameMs":450},
     "coin_spin": {"frames":["coin","coin_side"],"frameMs":[900,120]},
     "flag_wave": {"frames":["flag_a","flag_b"],"frameMs":250},
     "checkpoint_on": {"frames":["checkpoint_a","checkpoint_b"],"frameMs":250},
@@ -196,22 +195,13 @@
   "tilemap": {
     "tileSize": 64,
     "legend": {
-      "#": {
-        "solid": true,
-        "sprite": "grass_c",
-        "autotile": {
-          "join": "/\\",
-          "rules": [
-            {"if":"00*0","sprite":"grass_one"},
-            {"if":"0**0","sprite":"grass_tl"},
-            {"if":"00**","sprite":"grass_tr"},
-            {"if":"0***","sprite":"grass_top"},
-            {"if":"*0*0","sprite":"grass_c"},
-            {"if":"***0","sprite":"grass_l"},
-            {"if":"*0**","sprite":"grass_r"}
-          ]
-        }
-      },
+      "#": {"solid":true,"sprite":"grass_top"},
+      "(": {"solid":true,"sprite":"grass_tl"},
+      ")": {"solid":true,"sprite":"grass_tr"},
+      "%": {"solid":true,"sprite":"grass_c"},
+      "[": {"solid":true,"sprite":"grass_l"},
+      "]": {"solid":true,"sprite":"grass_r"},
+      "*": {"solid":true,"sprite":"grass_one"},
       "/": {"slope":"up","sprite":"grass_up"},
       "\\": {"slope":"down","sprite":"grass_down"},
       "^": {"hazard":true,"sprite":"spikes"},
@@ -220,7 +210,7 @@
       "g": {"sprite":"grass"},
       "r": {"sprite":"rock"},
       "x": {"sprite":"sign_right"},
-      "w": {"sprite":"water_wave"},
+      "w": {"sprite":"water_top"},
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
       "e": {"prefab":"slime"},
@@ -237,42 +227,10 @@
       "                 o      ooo                                =",
       "             ooo    o o o o              o o o             =",
       "            ===== L              o      =======       o o  =",
-      "     oooo                        #                         =",
-      " P  /####\\     e         J ^^  C #  o o              e  s F=",
-      "####################  ##########################   #########",
-      "####################ww##########################www#########"
-    ],
-    "layers": [
-      {
-        "rows": [
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "   x       r          r                     r  b            ",
-          "                                                            ",
-          "                                                            "
-        ],
-        "z": -1
-      },
-      {
-        "rows": [
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                 g g                     g                  ",
-          "                                                            ",
-          "                                                            "
-        ],
-        "z": 1
-      }
+      "     oooo                        *                         =",
+      " P x/####\\ r   e g g  r  J ^^  C %  o o  g  r  b     e  s F=",
+      "####%%%%%%#########)  (##########%#############)   (########",
+      "%%%%%%%%%%%%%%%%%%%]ww[%%%%%%%%%%%%%%%%%%%%%%%%]www[%%%%%%%%"
     ]
   },
   "sounds": {

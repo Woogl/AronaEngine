@@ -4,22 +4,12 @@
   "tilemap": {
     "tileSize": 64,
     "legend": {
-      "#": {
-        "solid": true,
-        "sprite": "dirt_c",
-        "autotile": {
-          "join": "/\\",
-          "rules": [
-            {"if":"00*0","sprite":"dirt_one"},
-            {"if":"0**0","sprite":"dirt_tl"},
-            {"if":"00**","sprite":"dirt_tr"},
-            {"if":"0***","sprite":"dirt_top"},
-            {"if":"*0*0","sprite":"dirt_c"},
-            {"if":"***0","sprite":"dirt_l"},
-            {"if":"*0**","sprite":"dirt_r"}
-          ]
-        }
-      },
+      "#": {"solid":true,"sprite":"dirt_top"},
+      "(": {"solid":true,"sprite":"dirt_tl"},
+      ")": {"solid":true,"sprite":"dirt_tr"},
+      "%": {"solid":true,"sprite":"dirt_c"},
+      "[": {"solid":true,"sprite":"dirt_l"},
+      "]": {"solid":true,"sprite":"dirt_r"},
       "/": {"slope":"up","sprite":"dirt_up"},
       "\\": {"slope":"down","sprite":"dirt_down"},
       "^": {"hazard":true,"sprite":"spikes"},
@@ -29,7 +19,7 @@
       "n": {"sprite":"mushroom_brown"},
       "r": {"sprite":"rock"},
       "x": {"sprite":"sign_right"},
-      "w": {"sprite":"water_wave"},
+      "w": {"sprite":"water_top"},
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
       "e": {"prefab":"snail"},
@@ -43,43 +33,11 @@
       "                                              ooo           ",
       "                          ooo                 ---           ",
       "                                           o                ",
-      "                 oo                        ---              ",
+      "                 oo                        ---     m        ",
       "                /##\\   B                          /#\\       ",
-      "  P     e   ^^ /####\\ C             e   ^^       /###\\   F  ",
-      "########################          ##########################",
-      "########################wwwwwwwwww##########################"
-    ],
-    "layers": [
-      {
-        "rows": [
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                   m        ",
-          "                                                            ",
-          "r   x n                                     r          r    ",
-          "                                                            ",
-          "                                                            "
-        ],
-        "z": -1
-      },
-      {
-        "rows": [
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                                            ",
-          "                                               g            ",
-          "                                                            ",
-          "                                                            "
-        ],
-        "z": 1
-      }
+      "r P x n e   ^^ /%%%%\\ C             e   ^^  r  g /%%%\\ r F  ",
+      "###############%%%%%%##)          (##############%%%%%######",
+      "%%%%%%%%%%%%%%%%%%%%%%%]wwwwwwwwww[%%%%%%%%%%%%%%%%%%%%%%%%%"
     ]
   },
   "onWin": "level6",

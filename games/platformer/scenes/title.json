@@ -4,21 +4,8 @@
   "tilemap": {
     "tileSize": 64,
     "legend": {
-      "#": {
-        "solid": true,
-        "sprite": "grass_c",
-        "autotile": {
-          "rules": [
-            {"if":"00*0","sprite":"grass_one"},
-            {"if":"0**0","sprite":"grass_tl"},
-            {"if":"00**","sprite":"grass_tr"},
-            {"if":"0***","sprite":"grass_top"},
-            {"if":"*0*0","sprite":"grass_c"},
-            {"if":"***0","sprite":"grass_l"},
-            {"if":"*0**","sprite":"grass_r"}
-          ]
-        }
-      },
+      "#": {"solid":true,"sprite":"grass_top"},
+      "%": {"solid":true,"sprite":"grass_c"},
       "b": {"sprite":"bush"},
       "g": {"sprite":"grass"},
       "r": {"sprite":"rock"},
@@ -32,41 +19,9 @@
       "               ",
       "               ",
       "               ",
-      "               ",
+      "r  b f  g  r  b",
       "###############",
-      "###############"
-    ],
-    "layers": [
-      {
-        "rows": [
-          "               ",
-          "               ",
-          "               ",
-          "               ",
-          "               ",
-          "               ",
-          "               ",
-          "r  b f     r  b",
-          "               ",
-          "               "
-        ],
-        "z": -1
-      },
-      {
-        "rows": [
-          "               ",
-          "               ",
-          "               ",
-          "               ",
-          "               ",
-          "               ",
-          "               ",
-          "        g      ",
-          "               ",
-          "               "
-        ],
-        "z": 1
-      }
+      "%%%%%%%%%%%%%%%"
     ]
   },
   "initial": [
