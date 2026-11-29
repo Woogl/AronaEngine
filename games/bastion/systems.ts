@@ -4,7 +4,7 @@ import { angleOf, cosSin } from "../../engine/sim/math.ts";
 import { arr, emits, num, obj, opt, ref, system, tags } from "../../engine/sim/params.ts";
 import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import { tileAt } from "../../engine/sim/tilemap.ts";
-import type { GameDef, SystemRegistry } from "../../engine/sim/types.ts";
+import type { Ctx, GameDef, SystemRegistry } from "../../engine/sim/types.ts";
 import { numVar } from "../../engine/sim/vars.ts";
 import { C, F, V, vars } from "./components.gen.ts";
 
@@ -140,14 +140,21 @@ const waves = system(
     bonus: num(),
     stars: arr(num()),
     banner: ref("prefab"),
+    slot: ref("component"),
+    counts: arr(ref("var")),
+    title: ref("var"),
+    iconSize: num(),
     waveEvent: emits(),
     clearEvent: emits(),
   },
   "웨이브: vars.rest 틱을 쉬고 다음 웨이브를 시작한다 (waveEvent, 화면 가운데에 label 이 \"웨이브 N\" 인 banner). 웨이브는 무리 목록이고 무리마다 delayTicks 뒤부터 everyTicks 틱 간격으로 prefab 을 count 마리, spawn 타일에 만든다. " +
-    "다 나오고 enemy 가 하나도 없으면 막아 낸 것: 마지막 웨이브면 승리 (vars.stars = 1 + 남은 lives 가 넘은 stars 기준 수), 아니면 money + bonus 하고 restTicks 를 쉰다 (clearEvent)",
+    "다 나오고 enemy 가 하나도 없으면 막아 낸 것: 마지막 웨이브면 승리 (vars.stars = 1 + 남은 lives 가 넘은 stars 기준 수), 아니면 money + bonus 하고 restTicks 를 쉰다 (clearEvent). " +
+    "미리보기: 다음 웨이브의 적 종류를 나오는 순서대로 slot 엔티티(slot.index)에 그 적의 그림으로 (긴 변이 iconSize), 마릿수를 counts[index] 변수에 \"×N\" 로 둔다 (종류가 모자라면 그림을 지우고 빈 글). title 변수는 \"다음 웨이브 N\" (마지막 웨이브 중이면 \"마지막 웨이브\")",
   (ctx, p) => {
     const v = vars(ctx.game);
     v[V.waves] = p.waves.length;
+    preview(ctx, p, p.waves[v[V.wave]] ?? []);
+    ctx.game.vars[p.title] = v[V.wave] < p.waves.length ? `다음 웨이브 ${v[V.wave] + 1}` : "마지막 웨이브";
     if (v[V.rest] > 0) {
       v[V.rest] -= 1;
       if (v[V.rest] > 0) return;
@@ -180,6 +187,27 @@ const waves = system(
     ctx.emit(p.clearEvent);
   },
 );
+
+/** 웨이브 미리보기: 무리 목록을 종류별 마릿수로 합쳐 slot 엔티티의 그림과 counts 변수 글로 보여 준다 */
+function preview(ctx: Ctx, p: { slot: string; counts: string[]; iconSize: number }, groups: readonly { prefab: string; count: number }[]) {
+  const kinds: { prefab: string; count: number }[] = [];
+  for (const g of groups) {
+    const k = kinds.find((x) => x.prefab === g.prefab);
+    if (k) k.count += g.count;
+    else kinds.push({ prefab: g.prefab, count: g.count });
+  }
+  p.counts.forEach((name, i) => (ctx.game.vars[name] = kinds[i] ? `×${kinds[i].count}` : ""));
+  for (const t of ctx.tables(p.slot)) {
+    const c = core(t), index = numCol(t, F.slot.index), scale = numCol(t, F.look.scale);
+    if (!index || !scale) continue;
+    for (let r = 0; r < t.ids.length; r++) {
+      const pf = kinds[index[r]] && resolvePrefab(ctx.def, kinds[index[r]].prefab);
+      c.sprite[r] = pf?.sprite ?? null;
+      const w = pf?.collider?.w ?? p.iconSize, h = pf?.collider?.h ?? p.iconSize;
+      (c.w[r] = w), (c.h[r] = h), (scale[r] = p.iconSize / Math.max(w, h));
+    }
+  }
+}
 
 const march = system(
   { tag: tags(), leakEvent: emits() },
