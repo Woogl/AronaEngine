@@ -16,8 +16,9 @@ export function inlineScripts(html: string): string[] {
  *  frameSelf: 같은 사이트의 페이지를 iframe 으로 연다 (커뮤니티 게임 격리 틀, tools/game-page.ts) */
 export function gamePageCsp(html: string, recordsUrl: string, frameSelf = false): string {
   // WASM 을 쓰는 번들(기능 모듈 rigid 의 물리 엔진)만 WASM 컴파일을 허용한다. JS 의 eval·new Function 은 그대로 막힌다
-  const wasm = inlineScripts(html).some((js) => js.includes("WebAssembly"));
-  const hashes = inlineScripts(html).map((s) => `'sha256-${createHash("sha256").update(s, "utf8").digest("base64")}'`);
+  const scripts = inlineScripts(html);
+  const wasm = scripts.some((js) => js.includes("WebAssembly"));
+  const hashes = scripts.map((s) => `'sha256-${createHash("sha256").update(s, "utf8").digest("base64")}'`);
   const connect = ["data:", "blob:", GISCUS_ORIGIN, ...(recordsUrl ? [new URL(recordsUrl).origin] : [])];
   return [
     "default-src 'none'",
