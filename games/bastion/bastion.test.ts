@@ -27,6 +27,7 @@ const tagAt = (x: number, y: number) => map.legend[map.rows[Math.floor(y / map.t
 const grass = tiles("build"), road = tiles("path");
 /** 길 바로 옆 풀밭 (타워가 길을 쏠 수 있는 자리) */
 const roadside = grass.filter((g) => road.some((r) => Math.abs(r.x - g.x) + Math.abs(r.y - g.y) === map.tileSize));
+const dist2 = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
 const towers = (s: State) => entitiesWith(s, C.tower);
 const towerAt = (s: State, p: { x: number; y: number }) => towers(s).find((t) => t.pos.x === p.x && t.pos.y === p.y);
 const costs = [def.vars.boltCost, def.vars.frostCost, def.vars.mortarCost] as number[];
@@ -95,11 +96,15 @@ test("타워는 사거리 안의 적을 쏴서 잡고, 적을 잡으면 돈이 �
   let before = 0;
   s.within(def.tickRate * 40, (st, ev) => (ev.some((e) => e.type === E.kill) ? true : ((before = vars(st).money), false)), "타워가 적을 잡는다");
   assert.ok(s.events.some((e) => e.type === E.zap), "타워가 쏘지 않았다");
-  // 쏜 틱에 그 타워의 사거리 안에 적이 있었다
-  const s2 = click(started(), roadside[0]);
-  s2.within(def.tickRate * 40, (_, ev) => ev.some((e) => e.type === E.zap), "타워가 쏜다");
-  const tower = towers(s2.state)[0], range = tower.components.tower.range as number;
-  assert.ok(entitiesWith(s2.state, C.enemy).some((e) => (e.pos.x - tower.pos.x) * (e.pos.x - tower.pos.x) + (e.pos.y - tower.pos.y) * (e.pos.y - tower.pos.y) <= range * range), "사거리 밖의 적을 쐈다");
+  // 문에서 사거리보다 먼 길가에 지은 타워는 적이 문에 나와도 쏘지 않다가, 쏠 때는 겨눈 적이 사거리 안이다
+  const door = tiles("spawn")[0], range = def.prefabs.bolt_tower.components!.tower.range as number;
+  const far = roadside.find((g) => dist2(g, door) > range * range * 4);
+  assert.ok(far, "문에서 먼 길가 풀밭이 없다");
+  const s2 = click(started(), far);
+  s2.within(def.tickRate * 60, (_, ev) => ev.some((e) => e.type === E.zap), "먼 타워도 적이 다가오면 쏜다");
+  const shot = entitiesWith(s2.state, C.shot)[0];
+  const aimed = entities(s2.state).find((e) => e.id === shot.components.shot.target);
+  assert.ok(aimed && dist2(aimed.pos, far) <= range * range, "사거리 밖의 적을 겨눴다");
   assert.ok(vars(s.state).money > before, `적을 잡았는데 돈이 늘지 않았다 (${before} → ${vars(s.state).money})`);
 });
 
@@ -120,15 +125,40 @@ test("서리 탄에 맞은 적은 잠깐 느려진다", () => {
   assert.ok(slow, "느려진 적이 없다");
   const ratio = play.systems!.find((u) => u.use === "march")!.with!.slowRatio as number;
   assert.equal(Math.abs(slow.vel.x) + Math.abs(slow.vel.y), (slow.components.walk.speed as number) * ratio);
-  s.wait(def.tickRate * 10);
-  const fast = entitiesWith(s.state, C.chill).find((e) => e.components.chill.ticks === 0 && has(e, C.enemy));
-  assert.ok(fast && Math.abs(fast.vel.x) + Math.abs(fast.vel.y) === fast.components.walk.speed, "느려짐이 풀리지 않았다");
+  // 느려졌던 바로 그 적이 사거리를 벗어나면 제 속도로 돌아온다
+  const chilled = new Set<number>();
+  s.within(def.tickRate * 90, (st) => {
+    const foes = entitiesWith(st, C.enemy);
+    for (const e of foes) if ((e.components.chill.ticks as number) > 0) chilled.add(e.id);
+    return foes.some((e) => chilled.has(e.id) && e.components.chill.ticks === 0 && Math.abs(e.vel.x) + Math.abs(e.vel.y) === e.components.walk.speed);
+  }, "느려졌던 적이 제 속도로 돌아온다");
 });
 
 test("박격 탄은 주변 적도 함께 다친다", () => {
   const s = click(started(withMoney(costs[2])).tap(KEYS[2]), roadside[0]);
   const hurt = (ev: { type: string }[]) => ev.filter((e) => e.type === E.hit || e.type === E.kill).length;
   s.within(def.tickRate * 120, (_, ev) => ev.some((e) => e.type === E.boom) && hurt(ev) >= 2, "박격 한 발에 적 둘 이상이 다친다");
+});
+
+test("대상이 먼저 잡힌 탄은 가장 가까운 다른 적을 쫓는다", () => {
+  // 볼트 둘과 박격 둘이 같은 선두를 겨눈다: 느린 박격 탄이 날아가는 사이 볼트가 선두를 잡는다
+  let s = started(withMoney(costs[0] * 2 + costs[2] * 2));
+  s = click(click(s, roadside[0]), roadside[1]);
+  s = click(click(s.tap(KEYS[2]), roadside[2]), roadside[3]);
+  const targets: Record<number, number> = {};
+  s.within(def.tickRate * 120, (st) => {
+    let moved = false;
+    for (const shot of entitiesWith(st, C.shot)) {
+      const to = shot.components.shot.target as number;
+      if (targets[shot.id] !== undefined && targets[shot.id] !== to) {
+        assert.ok(!entities(st).some((e) => e.id === targets[shot.id]), "살아 있는 대상을 버렸다");
+        assert.ok(entities(st).some((e) => e.id === to && has(e, C.enemy)), "바꾼 대상이 살아 있는 적이 아니다");
+        moved = true;
+      }
+      targets[shot.id] = to;
+    }
+    return moved;
+  }, "날아가던 탄이 대상을 바꾼다");
 });
 
 {
