@@ -91,6 +91,9 @@
   },
   "music": {"race":{"file":"race","volume":0.55},"title":{"file":"title","volume":0.55}},
   "sounds": {
+    "three": {"file":"three"},
+    "two": {"file":"two"},
+    "one": {"file":"one"},
     "go": {"file":"go"},
     "victory": {"file":"victory"},
     "lose": {"file":"lose"},
@@ -100,6 +103,9 @@
     "lap": {"file":"lap","volume":0.7}
   },
   "sfx": {
+    "one": "one",
+    "two": "two",
+    "three": "three",
     "go": "go",
     "crash": "crash",
     "boost": "pad",

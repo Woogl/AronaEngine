@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
+  "readyTicks": 230,
   "vars": {
-    "count": 1,
     "notice": "",
     "lap": 1,
     "place": 4,
@@ -1322,7 +1322,7 @@
       "use": "animate",
       "with": {"tag":"walker_c","state":"walker.state","pictures":{"idle":"walker_c_idle","walk":"walker_c_walk"}}
     },
-    {"use":"signal","with":{"beeps":[],"go":"go","show":1}},
+    {"use":"signal","with":{"beeps":["one","two","three"],"go":"go","show":1}},
     {
       "use": "drive",
       "with": {

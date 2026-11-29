@@ -45,6 +45,14 @@ await page.waitForFunction(() => window.__engine && window.__engine.renderer() !
   }
 }
 const wait = (ms) => page.waitForTimeout(ms);
+/** 지금 씬이 알린 조작 대기(scenes.<씬>.readyTicks, 출발 카운트다운 등)가 끝날 때까지 기다린다. 적지 않은 씬은 바로 넘어간다 (그런 게임의 검사는 그대로) */
+const settle = (p) =>
+  p
+    .waitForFunction(() => {
+      const e = window.__engine, s = e.getState();
+      return s.sceneTick >= (e.def.scenes?.[s.scene]?.readyTicks ?? 0);
+    }, null, { timeout: 20000 })
+    .catch(() => void (checks.ready = false));
 // 지금 판의 틱별 입력 (리플레이의 마지막 판을 틱마다로 푼다)
 const roundInputs = () => window.__engine.exportReplay().rounds.at(-1).runs.flatMap(([n, ...actions]) => Array.from({ length: n }, () => actions));
 const player = () => page.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
@@ -66,6 +74,7 @@ if (startScene && !(await player())) {
   await wait(300);
   checks.keyTapStart = (await page.evaluate(() => window.__engine.getState().scene)) !== startScene;
 }
+await settle(page);
 {
   const rightKey = await page.evaluate(() => window.__engine.def.actions.right?.keys[0]);
   const b0 = await player();
@@ -135,6 +144,7 @@ if (startScene && !(await player())) {
   await page.evaluate(() => (window.__pad = []));
   checks.padStart = await page.evaluate(() => window.__engine.getState().scene);
 }
+await settle(page);
 const before = await player();
 await page.evaluate(() => (window.__pad = [15])); // D-패드 오른쪽
 await wait(400);
@@ -251,6 +261,7 @@ checks.edit = await page.evaluate(() => {
     await phone.evaluate((ks) => ks.forEach((key) => (dispatchEvent(new KeyboardEvent("keydown", { key })), dispatchEvent(new KeyboardEvent("keyup", { key })))), keys);
     await phone.waitForTimeout(400);
   }
+  await settle(phone);
   // 보여야 할 배치는 엔진이 알려 준다: 이동 조작이 있으면 아래 검사가 반드시 돌아야 한다 (조작이 안 그려지면 건너뛰지 않고 실패)
   const layout = await phone.evaluate(() => window.__engine.touch());
   checks.touchShown = !!layout;
@@ -326,6 +337,7 @@ const failed = Object.entries(checks).filter(([, v]) => v === false);
 // 스모크 계약 (docs/rules/testing.md): 조종하는 엔티티는 player 컴포넌트를 갖고, player 엔티티가 없으면 시작 화면으로 본다
 const MOVE = "player 컴포넌트를 가진 첫 엔티티가 right 액션(키·D-패드)으로 오른쪽(x 증가)으로 움직여야 한다. 그런 엔티티가 없거나, 시작 화면의 데모 엔티티에 player 가 붙어 시작 버튼을 누르지 않았을 수 있다";
 const WHY = {
+  ready: "씬의 readyTicks(조작 대기)가 20초 안에 끝나야 한다 (sceneTick 이 readyTicks 에 닿지 않았다)",
   keyTapStart: "시작 화면(player 엔티티가 없는 씬)에서 액션 키를 한 틱보다 짧게 탭하면 씬이 바뀌어야 한다 (sceneChange)",
   keyHoldRight: MOVE,
   padRight: MOVE,

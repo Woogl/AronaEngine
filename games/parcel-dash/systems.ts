@@ -93,25 +93,24 @@ function remember(t: SystemTable, r: number) {
 
 const signal = system(
   { beeps: arr(emits()), go: emits(), show: num() },
-  "출발 신호: count 변수(틱)가 0 보다 크면 줄이며, 남은 초가 beeps 수 이하로 바뀔 때마다 notice 에 남은 초(3·2·1)를 쓰고 (그 전에는 비워 둔다) beeps[남은 초 - 1] 이벤트, 0 이 되는 틱에 GO! 와 go. GO! 는 show 초 뒤에 지운다 (그동안 count 는 음수로 센다)",
+  "출발 신호 (씬의 readyTicks 가 1 이상일 때): readyTicks(조작이 먹기 시작하는 틱)까지 남은 틱을 count 변수에 쓴다 (0 보다 크면 출발 전). 남은 초가 beeps 수 이하로 바뀔 때마다 notice 에 남은 초(3·2·1)를 쓰고 beeps[남은 초 - 1] 이벤트 (그 전에는 비워 둔다), 0 이 되는 틱에 GO! 와 go. GO! 는 show 초 뒤에 지운다 (그동안 count 는 음수로 센다)",
   (ctx, p) => {
     const v = vars(ctx.game), rate = ctx.def.tickRate;
-    if (v[V.count] > 0) {
-      const before = Math.ceil(v[V.count] / rate);
-      v[V.count] -= 1;
-      const after = Math.ceil(v[V.count] / rate);
-      if (v[V.count] === 0) {
-        v[V.notice] = "GO!";
-        ctx.emit(p.go);
-      } else if (after <= p.beeps.length && (after !== before || v[V.notice] === "")) {
-        v[V.notice] = String(after);
-        const beep = p.beeps[after - 1];
+    const ready = ctx.def.scenes?.[ctx.game.scene]?.readyTicks ?? 0;
+    const left = ready - ctx.game.sceneTick - 1; // 이 틱이 지난 뒤 남은 틱
+    if (left < -p.show * rate) return;
+    v[V.count] = left;
+    if (left === 0) {
+      v[V.notice] = "GO!";
+      ctx.emit(p.go);
+    } else if (left > 0) {
+      const sec = Math.ceil(left / rate);
+      if (sec <= p.beeps.length && (sec !== Math.ceil((left + 1) / rate) || v[V.notice] === "")) {
+        v[V.notice] = String(sec);
+        const beep = p.beeps[sec - 1];
         if (beep) ctx.emit(beep);
       }
-    } else if (v[V.count] > -p.show * rate) {
-      v[V.count] -= 1;
-      if (v[V.count] <= -p.show * rate && v[V.notice] === "GO!") v[V.notice] = "";
-    }
+    } else if (left === -p.show * rate && v[V.notice] === "GO!") v[V.notice] = "";
   },
 );
 

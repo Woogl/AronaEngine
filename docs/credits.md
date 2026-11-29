@@ -83,7 +83,7 @@
 - 모델: Mini Characters (character-male-a·female-a·male-c, 서기·걷기 동작) — Kenney, https://kenney.nl/assets , CC0 (`models/walker_a`·`walker_b`·`walker_c`)
 - 수정(모델): 따로 있던 색 그림(`Textures/colormap.png`)을 각 `.glb` 안에 넣었다 (모양·색 그대로)
 - 음악: Music Loops (Alpha Dance, Space Cadet) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/race`·`audio/title`)
-- 소리: Synth Voice (GO·승패 목소리) · Sci-Fi Sounds (니트로·패드·바퀴) · Impact Sounds (부딪힘) — Kenney, https://kenney.nl/assets , CC0
+- 소리: Synth Voice (카운트다운·GO·승패 목소리) · Sci-Fi Sounds (니트로·패드·바퀴) · Impact Sounds (부딪힘) — Kenney, https://kenney.nl/assets , CC0
 - 수정(소리): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 로 다시 인코딩 (길이·반복 그대로)
 
 ## modules/rigid

@@ -93,7 +93,9 @@ test("검증: 없는 씬/애니메이션 프레임/패드 버튼을 잡는다", 
   d.scenes!.menu.onWin = "nope";
   (d.animations!.run as FrameAnimDef).frames.push("zzz");
   d.actions.start.pad = ["Q"];
+  d.scenes!.menu.readyTicks = 1.5;
   const errs = validateDef(d, systems).join("\n");
+  assert.match(errs, /readyTicks: 0 이상 정수 \(1\.5\)/);
   assert.match(errs, /onWin: 없는 씬 "nope"/);
   assert.match(errs, /없는 스프라이트 "zzz"/);
   assert.match(errs, /없는 버튼 "Q"/);

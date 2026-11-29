@@ -457,6 +457,7 @@
     "game.json scenes.*.post.ripple",
     "game.json scenes.*.post.scanlines",
     "game.json scenes.*.post.vignette",
+    "game.json scenes.*.readyTicks",
     "game.json scenes.*.result",
     "game.json scenes.*.stream",
     "game.json scenes.*.stream.cell",
