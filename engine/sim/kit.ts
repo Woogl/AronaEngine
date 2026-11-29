@@ -10,7 +10,7 @@ const DEFAULT_STYLE = {
 };
 
 /** 적은 값 + 기본값으로 채운 스타일 */
-export function uiStyle(def: GameDef): typeof DEFAULT_STYLE & { dialogue: { tagText: string } } {
+export function uiStyle(def: GameDef): typeof DEFAULT_STYLE & { button: { sprite?: string }; panel: { sprite?: string }; dialogue: { tagText: string } } {
   const s: UiStyle = def.ui ?? {};
   return {
     text: { ...DEFAULT_STYLE.text, ...s.text },
@@ -30,16 +30,16 @@ const TAG_W = 7.5, TAG_H = 1.75;
 export function kitPrefab(def: GameDef, name: string): PrefabDef | undefined {
   const s = uiStyle(def);
   const label = { size: s.text.size, color: s.text.color };
-  const button = (w: number): PrefabDef => ({ collider: { w, h: s.button.h }, color: s.button.color, z: 1, components: { button: { outline: s.button.outline }, label } });
+  const button = (w: number): PrefabDef => ({ collider: { w, h: s.button.h }, color: s.button.color, sprite: s.button.sprite, z: 1, components: { button: { outline: s.button.outline }, label } });
   switch (name) {
     case "ui_button":
       return button(s.button.w);
     case "ui_choice":
       return button(s.dialogue.choiceW);
     case "ui_panel":
-      return { color: s.panel.color };
+      return { color: s.panel.color, sprite: s.panel.sprite };
     case "ui_dialogue":
-      return { collider: { w: s.dialogue.w, h: s.dialogue.h }, color: s.panel.color, components: { dialogue: {}, label: { ...label, align: "left", wrap: true } } };
+      return { collider: { w: s.dialogue.w, h: s.dialogue.h }, color: s.panel.color, sprite: s.panel.sprite, components: { dialogue: {}, label: { ...label, align: "left", wrap: true } } };
     case "ui_speaker":
       return { collider: { w: Math.round(s.text.size * TAG_W), h: Math.round(s.text.size * TAG_H) }, color: s.dialogue.tag, z: 1, components: { speaker: {}, label: { size: Math.round(s.text.size * 0.85), color: s.dialogue.tagText } } };
     default:

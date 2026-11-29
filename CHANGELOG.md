@@ -7,6 +7,31 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
+## 1.7.0
+새 샘플 Gloomspire (고딕 메트로배니아, Gothicvania CC0 에셋).
+- 기능 모듈 `dash`: dash 액션으로 바라보는 쪽으로 잠깐 내달린다 (공중은 착지 전 한 번, 잔상·onlyIf/skipIf). Iron Rumble 의 게임 시스템을 모듈로 올렸다.
+- `jump.airJumps`: 엔티티의 숫자 필드 값만큼 공중에서 더 뛴다 (이단 점프 능력).
+
+## 1.6.0
+9분할 그림: 패널·버튼 그림 하나로 어느 크기든.
+- game.json `sprites.*.slice` `[왼, 위, 오른, 아래]` (PNG 조각·픽셀아트): 테두리는 그대로 두고 가운데만 늘린다. 이 그림을 쓴 엔티티는 collider 상자를 채운다.
+- game.json `ui.button.sprite`·`ui.panel.sprite`: 키트 버튼·패널·대화창의 바탕 그림 (slice 그림). 색을 적은 패널 위젯은 그림 없이 색 상자다.
+
+## 1.5.0
+glTF 가져오기 (M8 셋째 단계).
+- `games/<id>/models/<이름>.glb` (또는 `.gltf` 와 그 `.bin`·그림 파일): 조립이 정의의 `models` (생성물: `.glb` data URI·클립 길이·크기)로 넣는다.
+- 스프라이트 `{ "model", "scale" }`: 가져온 모델을 3D 씬의 엔티티 그림으로 쓴다. 메시·재질(바탕색·바탕 텍스처)·뼈대(스킨)·모프 타깃을 읽는다.
+- 애니메이션 `{ "model", "clip", "loop", "speed" }`: 모델을 glTF 에 든 클립으로 움직인다 (뼈대 애니메이션·모프). 그리기 명령 `mesh` 에 `pose` (클립과 시간).
+
+## 1.4.0
+3D 지형과 단순 3D 충돌 (M8 둘째 단계).
+- game.json `terrain` (`cell`·`heights`·`color`·`bands`·`side`, 게임·씬별): 높이맵 지형. 그림과 충돌이 같은 면을 쓴다. `null` 이 낀 칸은 땅이 없다.
+- 빌트인 시스템 `move3d`: `height` 엔티티를 높이까지 움직이며 지형과 상자(`blocks`)에 부딪힌다 (서기·벽·턱·천장·내리막 붙기).
+- 빌트인 시스템 `standOnTerrain`: 엔티티의 발을 땅 높이에 둔다.
+- `gravity`·`jump` 에 `axis: "z"` (3D 의 위아래, `height.vz`). 빌트인 컴포넌트 `height` 에 `vz`.
+- `overlap`: 둘 다 `height` 가 있으면 높이 구간도 겹쳐야 닿는다.
+- 문서: 타일맵·2D 물리 설명을 `docs/rules/game-tiles.md` 로 나눴다 (3D 게임을 만들 때는 읽지 않는다).
+
 ## 1.3.0
 3D 그리기 (M8 첫 단계). 2D 게임은 그대로 돈다 (깊이 버퍼·멀티샘플은 3D 그림이 있는 게임에만 붙는다).
 - game.json `sprites.<이름>.solids`: 도형(상자·공·원기둥·원뿔)을 쌓아 만든 3D 그림. 엔티티 `sprite` 로 쓴다.

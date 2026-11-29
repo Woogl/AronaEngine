@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {},
+  "collider": {"w":70,"h":90},
+  "sprite": "demon_idle",
+  "facing": -1
+}

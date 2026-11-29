@@ -38,3 +38,21 @@ export function extendsChain(def: GameDef, name: string): { chain: string[]; cyc
   if (cur !== undefined && (KIT_PREFABS as readonly string[]).includes(cur)) chain.push(cur);
   return { chain, cycle: false };
 }
+
+/** tags(with 에 적힌 컴포넌트 이름·배열)를 가진 프리팹 가운데 height 가 없는 것(needTall 이면 height.tall 이 0 인 것도)이 있으면 그 문제를 글로 돌려준다.
+ *  높이를 다루는 시스템의 check 가 쓴다: height 가 없으면 조용히 아무 일도 하지 않으므로 검증에서 막는다 */
+export function heightProblem(def: GameDef, tags: unknown, key: string, needTall = false): string | undefined {
+  const names = typeof tags === "string" ? [tags] : Array.isArray(tags) ? tags.filter((t): t is string => typeof t === "string") : [];
+  for (const pf of Object.keys(def.prefabs ?? {})) {
+    let comps: Record<string, Record<string, unknown>>;
+    try {
+      comps = resolvePrefab(def, pf)?.components ?? {};
+    } catch {
+      continue; // extends 순환은 검증기가 따로 거부한다
+    }
+    if (!names.some((n) => n in comps)) continue;
+    if (!comps.height) return `${key}: 프리팹 "${pf}" 에 height 컴포넌트가 없다 (높이를 다루는 시스템은 height 가 있는 엔티티만 움직인다)`;
+    if (needTall && !(Number(comps.height.tall) > 0)) return `${key}: 프리팹 "${pf}" 의 height.tall 이 0 이다 (몸·상자의 높이가 있어야 부딪힌다)`;
+  }
+  return undefined;
+}

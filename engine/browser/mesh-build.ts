@@ -1,9 +1,10 @@
-// 3D 그림(sprites 의 solids)을 삼각형으로 만든다: 도형(상자·공·원기둥·원뿔)마다 꼭짓점 (자리 3 + 법선 3 + 색 3). 렌더 전용이라 Math.cos 를 쓴다 (상태·해시와 무관).
+// 3D 그림(sprites 의 solids)과 지형(terrain)을 삼각형으로 만든다: 도형(상자·공·원기둥·원뿔)마다 꼭짓점 (자리 3 + 법선 3 + 색 3). 렌더 전용이라 Math.cos 를 쓴다 (상태·해시와 무관).
 import { parseColor } from "./render-atlas.ts";
-import type { SolidPart, SolidSpriteDef } from "../sim/types.ts";
+import { terrainCell } from "../sim/terrain.ts";
+import type { SolidPart, SolidSpriteDef, TerrainDef } from "../sim/types.ts";
 
-/** 꼭짓점 하나의 숫자 수: 자리 x·y·z, 법선 x·y·z, 색 r·g·b */
-export const MESH_VERTEX_FLOATS = 9;
+/** 꼭짓점 하나의 숫자 수: 자리 x·y·z, 법선 x·y·z, 색 r·g·b, 텍스처 자리 u·v (입체·지형은 0, 0: 텍스처 없이 색만) */
+export const MESH_VERTEX_FLOATS = 11;
 /** 둥근 도형의 둘레 조각 수·공의 위아래 조각 수 (로우폴리로 보이되 둥글게 읽히는 만큼) */
 const ROUND_SEGMENTS = 16, BALL_RINGS = 8;
 
@@ -75,11 +76,22 @@ function unitTriangles(shape: SolidPart["shape"]): [V3, V3][] {
   return out;
 }
 
-/** 입체 그림 → 삼각형 목록의 꼭짓점 배열 (MESH_VERTEX_FLOATS 씩). 좌표는 그림의 원점(엔티티 발) 기준 */
-export function buildMesh(sp: SolidSpriteDef): Float32Array {
+/** 삼각형 하나를 꼭짓점 배열에 더한다. 감는 방향을 맞춘다: (b − a) × (c − a) 가 늘 바깥(첫 법선) 쪽 */
+function pushTriangle(data: number[], corner: [V3, V3][], color: number[]) {
+  const [a, b, c] = corner.map(([p]) => p);
+  const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const face = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+  const n0 = corner[0][1];
+  const order = face[0] * n0[0] + face[1] * n0[1] + face[2] * n0[2] < 0 ? [corner[0], corner[2], corner[1]] : corner;
+  for (const [p, n] of order) data.push(p[0], p[1], p[2], n[0], n[1], n[2], color[0], color[1], color[2], 0, 0);
+}
+
+/** 입체 그림이나 지형 → 삼각형 목록의 꼭짓점 배열 (MESH_VERTEX_FLOATS 씩). 좌표는 그림의 원점(엔티티 발, 지형은 월드 원점) 기준 */
+export function buildMesh(sp: SolidSpriteDef | TerrainDef): Float32Array {
+  if (!("solids" in sp)) return buildTerrain(sp);
   const data: number[] = [];
   for (const part of sp.solids) {
-    const [r, g, b] = parseColor(part.color);
+    const color = parseColor(part.color);
     const [sx, sy, sz] = part.size, at = part.at ?? [0, 0, 0];
     const tris = unitTriangles(part.shape);
     for (let i = 0; i < tris.length; i += 3) {
@@ -89,14 +101,47 @@ export function buildMesh(sp: SolidSpriteDef): Float32Array {
         const len = Math.hypot(m[0], m[1], m[2]) || 1;
         return [[q[0] + at[0], q[1] + at[1], q[2] + at[2]], [m[0] / len, m[1] / len, m[2] / len]];
       });
-      // 감는 방향을 맞춘다: (b − a) × (c − a) 가 늘 바깥(법선) 쪽
-      const [a, bb, c] = corner.map(([p]) => p);
-      const e1 = [bb[0] - a[0], bb[1] - a[1], bb[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-      const face = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
-      const n0 = corner[0][1];
-      if (face[0] * n0[0] + face[1] * n0[1] + face[2] * n0[2] < 0) [corner[1], corner[2]] = [corner[2], corner[1]];
-      for (const [p, n] of corner) data.push(p[0], p[1], p[2], n[0], n[1], n[2], r, g, b);
+      pushTriangle(data, corner, color);
     }
   }
+  return new Float32Array(data);
+}
+
+/** 지형 → 삼각형. 칸마다 왼쪽 위 → 오른쪽 아래 대각선으로 나눈 삼각형 둘 (sim 의 terrainHeight 와 같은 면), 면마다 법선 하나(각진 로우폴리),
+ *  색은 면의 평균 높이로 고른 띠 색. side 가 있으면 땅이 끝나는 변(구멍·월드 끝)마다 z = side.to 까지 옆면을 내린다 */
+function buildTerrain(t: TerrainDef): Float32Array {
+  const data: number[] = [];
+  const base = parseColor(t.color), bands = (t.bands ?? []).map((b) => ({ above: b.above, color: parseColor(b.color) }));
+  const side = t.side ? { to: t.side.to, color: parseColor(t.side.color) } : undefined;
+  const face = (a: V3, b: V3, c: V3, color: number[], toward: V3) => {
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let n: V3 = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    if (n[0] * toward[0] + n[1] * toward[1] + n[2] * toward[2] < 0) n = [-n[0], -n[1], -n[2]];
+    const len = Math.hypot(n[0], n[1], n[2]) || 1;
+    n = [n[0] / len, n[1] / len, n[2] / len];
+    pushTriangle(data, [[a, n], [b, n], [c, n]], color);
+  };
+  const rows = t.heights.length - 1, cols = (t.heights[0]?.length ?? 1) - 1, s = t.cell;
+  for (let cy = 0; cy < rows; cy++)
+    for (let cx = 0; cx < cols; cx++) {
+      const h = terrainCell(t, cx, cy);
+      if (!h) continue;
+      const p00: V3 = [cx * s, cy * s, h[0]], p10: V3 = [(cx + 1) * s, cy * s, h[1]], p01: V3 = [cx * s, (cy + 1) * s, h[2]], p11: V3 = [(cx + 1) * s, (cy + 1) * s, h[3]];
+      for (const [a, b, c] of [[p00, p10, p11], [p00, p11, p01]]) {
+        const mean = (a[2] + b[2] + c[2]) / 3;
+        let color = base;
+        for (const band of bands) if (mean >= band.above) color = band.color;
+        face(a, b, c, color, [0, 0, 1]);
+      }
+      if (!side) continue;
+      // 이웃 칸에 땅이 없으면 그 변에 옆면
+      const edges: [V3, V3, number, number, V3][] = [[p00, p10, 0, -1, [0, -1, 0]], [p01, p11, 0, 1, [0, 1, 0]], [p00, p01, -1, 0, [-1, 0, 0]], [p10, p11, 1, 0, [1, 0, 0]]];
+      for (const [a, b, dx, dy, out] of edges) {
+        if (terrainCell(t, cx + dx, cy + dy)) continue;
+        const a0: V3 = [a[0], a[1], side.to], b0: V3 = [b[0], b[1], side.to];
+        face(a, b, b0, side.color, out);
+        face(a, b0, a0, side.color, out);
+      }
+    }
   return new Float32Array(data);
 }

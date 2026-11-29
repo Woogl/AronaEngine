@@ -1,0 +1,4 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "solids": [{"shape":"cylinder","size":[44,44,1],"at":[0,0,0.5],"color":"#0c2a1c"}]
+}

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"squash":{},"look":{},"tween":{},"lifespan":{"ticks":30}},
+  "collider": {"w":48,"h":40},
+  "sprite": "snail_shell"
+}
