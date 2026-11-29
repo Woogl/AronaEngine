@@ -129,3 +129,31 @@ test("공간 해시: 빠르게 움직이는 엔티티도 쓸어 본 경로의 �
   assert.ok(expected.length > still.length + 50, `쓸어 봐서 더 잡히는 쌍이 충분해야 의미가 있다 (${still.length} → ${expected.length})`);
   assert.deepEqual(step(def, builtinSystems, s0, []).events.map((e) => `${e.a}-${e.b}`), expected);
 });
+
+test("공간 해시: b 가 아주 넓게 (음수 좌표까지) 흩어져 칸을 키워도 모든 쌍 비교와 같은 쌍·같은 순서", () => {
+  const h = (i: number, k: number) => (((i * 2654435761 + k * 40503) >>> 0) % 100000) / 100000;
+  const initial: GameDef["initial"] = [];
+  // 대부분은 가운데에 모여 겹치고, 몇몇 b 가 수십만 px 밖에 있어 처음 칸 크기로는 격자가 너무 커진다
+  for (let i = 0; i < 100; i++) initial.push({ prefab: "a", pos: { x: h(i, 1) * 300, y: h(i, 2) * 300 } });
+  for (let i = 0; i < 300; i++) initial.push({ prefab: "b", pos: i % 50 === 0 ? { x: (h(i, 5) - 0.5) * 900000, y: (h(i, 6) - 0.5) * 900000 } : { x: h(i, 3) * 300, y: h(i, 4) * 300 } });
+  const def: GameDef = {
+    id: "t",
+    title: "t",
+    description: "t",
+    tickRate: 60,
+    world: { width: 300, height: 300, background: "#000" },
+    actions: {},
+    vars: {},
+    components: { a: {}, b: {} },
+    prefabs: { a: { components: { a: {} }, collider: { w: 14, h: 14 } }, b: { components: { b: {} }, collider: { shape: "circle", w: 8, h: 8 } } },
+    initial,
+    systems: [{ use: "overlap", with: { a: "a", b: "b", event: "hit" } }],
+  };
+  const s0 = createState(def, 1);
+  const es = entities(s0);
+  const as = es.filter((e) => "a" in e.components), bs = es.filter((e) => "b" in e.components);
+  const expected: string[] = [];
+  for (const a of as) for (const b of bs) if (overlapsView(a, b)) expected.push(`${a.id}-${b.id}`);
+  assert.ok(expected.length > 50, `충돌 쌍이 충분해야 의미가 있다 (${expected.length})`);
+  assert.deepEqual(step(def, builtinSystems, s0, []).events.map((e) => `${e.a}-${e.b}`), expected);
+});
