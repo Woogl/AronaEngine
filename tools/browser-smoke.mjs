@@ -84,18 +84,27 @@ if (startScene && !(await player())) {
   await wait(600); // 앞 검사에서 움직이던 것이 멈춘 뒤에 잰다 (미끄러짐·한 칸 걷기)
   const p0 = await player();
   if (keys.right && p0) {
+    // 키를 누르지 않아도 저절로 오른쪽으로 가는 player(러너)는 위치로 옛 키·새 키를 가릴 수 없다: 그때는 입력 기록만 본다
+    await wait(300);
+    const selfMoving = ((await player())?.x ?? p0.x) > p0.x;
     await page.evaluate(() => window.__engine.rebind("right", "F8"));
+    const n0 = (await page.evaluate(roundInputs)).length;
     await page.keyboard.down(keyName(keys.right[0]));
     await wait(300);
     await page.keyboard.up(keyName(keys.right[0]));
     const p1 = await player();
+    const n1 = (await page.evaluate(roundInputs)).length;
     await page.keyboard.down("F8");
     await wait(400);
     await page.keyboard.up("F8");
     const p2 = await player();
+    const ins = await page.evaluate(roundInputs);
     await page.evaluate(() => window.__engine.resetKeys());
     const back = await page.evaluate(() => window.__engine.keys());
-    checks.rebind = !!p1 && !!p2 && p1.x <= p0.x && p2.x > p1.x && JSON.stringify(back) === JSON.stringify(keys);
+    // 옛 키로는 입력에 right 가 없고 새 키로는 있다 (+ 서 있는 player 는 옛 키로 안 움직이고 새 키로 움직인다)
+    const heard = ins.slice(n0, n1).every((i) => !i.includes("right")) && ins.slice(n1).some((i) => i.includes("right"));
+    const moved = selfMoving || (!!p1 && !!p2 && p1.x <= p0.x && p2.x > p1.x);
+    checks.rebind = heard && moved && JSON.stringify(back) === JSON.stringify(keys);
   }
 }
 
@@ -322,7 +331,7 @@ const WHY = {
   keyPlayerTwo: "players.keys 의 2번 플레이어 키를 누르면 입력에 \"2:액션\" 토큰만 들어가야 한다 (1번의 액션은 누르지 않는다, engine/browser/input.ts)",
   padPlayerTwo: "둘째 게임패드의 D-패드 오른쪽은 \"2:right\" 로만 들어가야 한다 (패드는 꽂힌 순서대로 1번·2번)",
   mouseSteer: "followPointer 게임: 캔버스 위쪽을 누르고 있으면 player 엔티티가 위로(y 감소) 20px 넘게 움직여야 한다",
-  rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 player 엔티티가 오른쪽으로 움직이고, __engine.resetKeys() 가 기본 키로 되돌려야 한다",
+  rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 입력에 right 가 들어가고 (서 있는 player 엔티티는 새 키로만 오른쪽으로 움직이고), __engine.resetKeys() 가 기본 키로 되돌려야 한다",
   font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",
   notBlank: "스모크 스크린샷이 거의 한 색이면 안 된다 (tools/frame-stats.ts). 렌더러가 아무것도 그리지 않았거나 카메라가 빈 곳을 본다",
   playLog: "판을 다시 시작하면(__engine.reset) 끝난 판이 localStorage 의 arona-plays:<게임> 에 PlayLog 로 남아야 한다 (browser.ts createPlays)",

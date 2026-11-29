@@ -106,6 +106,20 @@ test("저장 데이터는 JSON 을 거쳐도 같은 판으로 읽힌다", () => 
   assert.deepEqual(readSave(def, JSON.parse(JSON.stringify(data))), { ...at, events: [], held: [], saves: [] });
 });
 
+test("animSprite 열이 없는 옛 저장: 지금 그림으로 채워 불러온 뒤 애니메이션을 처음부터 다시 돌리지 않는다", () => {
+  const def = base(), store = memorySaves();
+  def.sprites = { a: { pixels: ["a"], palette: { a: "#f00" } }, b: { pixels: ["a"], palette: { a: "#0f0" } } };
+  def.animations = { die: { frames: ["a", "b"], frameMs: 100, loop: false } };
+  def.prefabs.hero.sprite = "die";
+  const at = tick(def, run(def, createState(def, 3), store, 6), store, ["sa"]);
+  const old = JSON.parse(JSON.stringify(stored(store, 1)));
+  for (const t of old.state.ecs.tables) delete t.cols.animSprite; // 이 열이 생기기 전의 저장
+  const s = readSave(def, old);
+  assert.ok(s);
+  const hero = (x: State) => entitiesWith(x, "hero")[0];
+  assert.equal(hero(step(def, systems, s, [])).animStart, hero(at).animStart, "불러온 뒤 틱이 지나도 animStart 그대로");
+});
+
 test("깔린 씬도 함께 저장된다: 일시정지 화면에서 저장하고 불러오면 그 화면과 아래 씬이 그대로다", () => {
   const def = base(), store = memorySaves();
   let s = run(def, createState(def, 1), store, 3);

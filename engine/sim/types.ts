@@ -40,7 +40,7 @@ export interface Entity {
   facing?: number;
   /** moveAndCollide 가 갱신. 바닥에 서 있으면 true */
   onGround?: boolean;
-  /** 현재 애니메이션을 시작한 sceneTick (animate 가 갱신) */
+  /** 현재 애니메이션을 시작한 sceneTick (sprite 가 바뀐 틱이 끝날 때 엔진이 갱신. 같은 그림을 처음부터 다시 돌리려면 시스템이 직접 sceneTick 을 쓴다) */
   animStart?: number;
 }
 
@@ -260,14 +260,20 @@ export interface SceneDef {
   /** 이 씬의 길 찾기 (없으면 게임의 nav) */
   nav?: NavDef;
   transition?: TransitionDef; // 이 씬에 들어올 때의 화면 전환 (없으면 게임의 transition)
+  /** 이 씬에서 이벤트가 나면 틀 화면 전환 (없으면 게임의 transitionOn) */
+  transitionOn?: Record<string, TransitionDef>;
+  /** 이 씬의 후처리: 게임의 post 를 통째로 바꾼다 ({} = 끔). 올린 씬은 화면 전체에 걸고, 올린 씬에 없으면 아래 씬의 것이 이어진다 */
+  post?: PostDef;
   /** 이 씬의 터치 조작 (없으면 게임의 touch. 버튼 위젯이 있는 씬은 없음: 탭으로 고른다) */
   touch?: TouchDef;
 }
 
-/** 화면 전환 효과 (렌더 전용, 시뮬레이션·해시와 무관). 씬이 바뀌면 앞 절반 동안 지난 화면을 덮고, 뒤 절반 동안 새 씬을 연다 (같은 씬을 다시 시작할 때도) */
+/** 화면 전환 효과 (렌더 전용, 시뮬레이션·해시와 무관). 씬이 바뀌면 앞 절반 동안 지난 화면을 덮고, 뒤 절반 동안 새 씬을 연다 (같은 씬을 다시 시작할 때도).
+ *  transitionOn 의 이벤트로 틀면 앞 절반도 지금 화면 위에서 덮는다 (게임이 그 사이에 자리를 옮긴다) */
 export interface TransitionDef {
-  /** fade: color 로 어두워졌다 밝아짐, wipe: color 막이 왼쪽에서 덮고 오른쪽으로 빠짐, iris: 화면 가운데로 원이 닫혔다 열림 */
-  kind: "fade" | "wipe" | "iris";
+  /** fade: color 로 어두워졌다 밝아짐, wipe: color 막이 왼쪽에서 덮고 오른쪽으로 빠짐, iris: 원이 닫혔다 열림 (이벤트로 틀면 그 위치로 닫힌다),
+   *  pixelate: 화면이 굵은 픽셀로 뭉개지며 color 로, dissolve: 작은 칸들이 흩어지듯 color 로 덮였다 걷힘 */
+  kind: "fade" | "wipe" | "iris" | "pixelate" | "dissolve";
   seconds?: number; // 전체 길이, 기본 0.5
   color?: string; // 기본 #000
 }
@@ -446,6 +452,8 @@ export interface GameDef {
   shake?: Record<string, number>;
   /** 씬이 바뀔 때의 화면 전환 (씬마다 덮어쓸 수 있다). 브라우저 전용 */
   transition?: TransitionDef;
+  /** 이벤트 타입 → 그 이벤트가 나면 트는 화면 전환 (죽음·되살아남·스테이지 클리어). 전환 중이면 새로 틀지 않는다. 브라우저 전용 */
+  transitionOn?: Record<string, TransitionDef>;
   post?: PostDef;
 }
 
@@ -668,6 +676,12 @@ export interface PostDef {
   aberration?: number; // 색수차: 가장자리에서 RGB 가 벌어지는 px
   /** 이벤트 타입 → 그 위치에서 퍼지는 파문(화면 일그러짐) 세기 px */
   ripple?: Record<string, number>;
+  /** 색 보정: 1 이 그대로. saturation 0 = 흑백, contrast 대비, brightness 밝기, tint 곱하는 색 (기본 #fff) */
+  grade?: { saturation?: number; contrast?: number; brightness?: number; tint?: string };
+  pixelate?: number; // 화면을 이 크기(게임 px)의 굵은 픽셀로
+  curve?: number; // CRT 화면처럼 가장자리가 휘는 정도 0..1
+  /** 이벤트 타입 → 화면 전체 번쩍임 (맞음·폭발). strength: color 로 덮는 정도 0..1 (기본 0.5), desaturate: 색을 빼는 정도 0..1 (기본 0), seconds 동안 사라진다 (기본 0.25) */
+  flash?: Record<string, { color?: string; strength?: number; desaturate?: number; seconds?: number }>;
 }
 
 export interface TileDef {

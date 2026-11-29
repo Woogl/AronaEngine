@@ -3,6 +3,7 @@
   "components": {
     "block": {"worn":"glass_ball_1","cracked":"glass_ball_2","debris":"debris_glass"},
     "impact": {},
+    "flash": {},
     "body": {"density":1,"friction":0.4,"bounce":0.05},
     "look": {},
     "brittle": {}

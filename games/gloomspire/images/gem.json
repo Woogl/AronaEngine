@@ -269,6 +269,69 @@
       "spriteSourceSize": {"x":0,"y":0,"w":16,"h":16},
       "sourceSize": {"w":16,"h":16},
       "duration": 1000
+    },
+    {
+      "filename": "gem 30",
+      "frame": {"x":480,"y":0,"w":16,"h":16},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":16,"h":16},
+      "sourceSize": {"w":16,"h":16},
+      "duration": 90
+    },
+    {
+      "filename": "gem 31",
+      "frame": {"x":496,"y":0,"w":16,"h":16},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":16,"h":16},
+      "sourceSize": {"w":16,"h":16},
+      "duration": 90
+    },
+    {
+      "filename": "gem 32",
+      "frame": {"x":512,"y":0,"w":16,"h":16},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":16,"h":16},
+      "sourceSize": {"w":16,"h":16},
+      "duration": 90
+    },
+    {
+      "filename": "gem 33",
+      "frame": {"x":528,"y":0,"w":16,"h":16},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":16,"h":16},
+      "sourceSize": {"w":16,"h":16},
+      "duration": 90
+    },
+    {
+      "filename": "gem 34",
+      "frame": {"x":544,"y":0,"w":16,"h":16},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":16,"h":16},
+      "sourceSize": {"w":16,"h":16},
+      "duration": 90
+    },
+    {
+      "filename": "gem 35",
+      "frame": {"x":560,"y":0,"w":16,"h":16},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":16,"h":16},
+      "sourceSize": {"w":16,"h":16},
+      "duration": 90
+    },
+    {
+      "filename": "gem 36",
+      "frame": {"x":576,"y":0,"w":16,"h":16},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":16,"h":16},
+      "sourceSize": {"w":16,"h":16},
+      "duration": 90
     }
   ],
   "meta": {
@@ -276,7 +339,7 @@
     "version": "1.3",
     "image": "gem.png",
     "format": "RGBA8888",
-    "size": {"w":480,"h":16},
+    "size": {"w":592,"h":16},
     "scale": "1",
     "frameTags": [
       {"name":"heal","from":0,"to":6,"direction":"forward"},
@@ -284,7 +347,8 @@
       {"name":"dash","from":14,"to":20,"direction":"forward"},
       {"name":"shard","from":21,"to":27,"direction":"forward"},
       {"name":"hp_full","from":28,"to":28,"direction":"forward"},
-      {"name":"hp_empty","from":29,"to":29,"direction":"forward"}
+      {"name":"hp_empty","from":29,"to":29,"direction":"forward"},
+      {"name":"claw","from":30,"to":36,"direction":"forward"}
     ]
   }
 }

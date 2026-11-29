@@ -12,13 +12,14 @@
         "cellPx": 22,
         "cellPy": 13,
         "originX": 31,
-        "originY": 100,
+        "originY": 80,
         "areas": {
           "gate": {"x":4,"y":2},
           "hall": {"x":8,"y":0},
           "lair": {"x":13,"y":0},
           "crypt": {"x":14,"y":0},
-          "forest": {"x":0,"y":2}
+          "forest": {"x":0,"y":2},
+          "caverns": {"x":4,"y":4}
         },
         "links": [{"x":13,"y":1,"area":"crypt"}],
         "marks": [
@@ -35,7 +36,12 @@
           {"area":"hall","col":7,"row":6,"var":"hasWing","prefab":"map_item"},
           {"area":"crypt","col":32,"row":7,"var":"shardCrypt","prefab":"map_item"},
           {"area":"crypt","col":59,"row":17,"var":"hasDash","prefab":"map_item"},
-          {"area":"lair","col":8,"row":5,"prefab":"map_boss"}
+          {"area":"lair","col":8,"row":5,"prefab":"map_boss"},
+          {"area":"forest","col":59,"row":16,"prefab":"map_door"},
+          {"area":"caverns","col":0,"row":5,"prefab":"map_door"},
+          {"area":"caverns","col":57,"row":5,"var":"shardCaverns","prefab":"map_item"},
+          {"area":"caverns","col":54,"row":20,"var":"hasDagger","prefab":"map_item"},
+          {"area":"crypt","col":50,"row":17,"var":"hasClaw","prefab":"map_item"}
         ],
         "room": "map_room",
         "here": "map_here",
@@ -57,15 +63,15 @@
   ],
   "widgets": [
     {"panel":{"w":480,"h":270,"color":"#000000c8"},"x":240,"y":135},
-    {"panel":{"w":440,"h":176,"color":"#14100cf0"},"x":240,"y":132}
+    {"panel":{"w":440,"h":200,"color":"#14100cf0"},"x":240,"y":138}
   ],
   "hud": [
-    {"text":"지도","x":240,"y":70,"align":"center","size":18,"color":"#e8d9a8"},
-    {"text":"{areaName}","x":240,"y":178,"align":"center","size":12,"color":"#c0b08a"},
-    {"text":"■ 지나온 곳","x":120,"y":196,"align":"center","size":10,"color":"#b0607a"},
-    {"text":"■ 남은 유물","x":200,"y":196,"align":"center","size":10,"color":"#62d0ff"},
-    {"text":"▮ 문","x":265,"y":196,"align":"center","size":10,"color":"#d9a441"},
-    {"text":"■ 첨탑의 주인","x":345,"y":196,"align":"center","size":10,"color":"#ff4a3a"},
-    {"text":"지도 버튼(M)으로 닫기","x":240,"y":212,"align":"center","size":10,"color":"#9fb3b0"}
+    {"text":"지도","x":240,"y":62,"align":"center","size":18,"color":"#e8d9a8"},
+    {"text":"{areaName}","x":240,"y":190,"align":"center","size":12,"color":"#c0b08a"},
+    {"text":"■ 지나온 곳","x":120,"y":206,"align":"center","size":10,"color":"#b0607a"},
+    {"text":"■ 남은 유물","x":200,"y":206,"align":"center","size":10,"color":"#62d0ff"},
+    {"text":"▮ 문","x":265,"y":206,"align":"center","size":10,"color":"#d9a441"},
+    {"text":"■ 첨탑의 주인","x":345,"y":206,"align":"center","size":10,"color":"#ff4a3a"},
+    {"text":"지도 버튼(M)으로 닫기","x":240,"y":222,"align":"center","size":10,"color":"#9fb3b0"}
   ]
 }

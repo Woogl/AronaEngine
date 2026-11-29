@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "blade": {"dmg":1,"pierce":1,"spin":0,"rehit":20},
+    "orbit": {"r":36,"turn":6},
+    "lifespan": {"ticks":240},
+    "look": {"blend":"add","scale":0.7,"alpha":0.85},
+    "glow": {"r":36,"color":"#c070ff"}
+  },
+  "collider": {"w":16,"h":18},
+  "sprite": "spirit_float",
+  "z": 6
+}

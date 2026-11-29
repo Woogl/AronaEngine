@@ -167,8 +167,14 @@
   },
   "fx": {"match":"gem_pop","combo":"combo_burst","shuffle":"shimmer","stage":"combo_burst"},
   "shake": {"combo":4,"invalid":3},
-  "transition": {"kind":"fade","seconds":0.35,"color":"#090d20"},
-  "post": {"bloom":{"strength":0.35,"threshold":0.65,"radius":6},"vignette":0.25,"ripple":{"combo":8}},
+  "transition": {"kind":"dissolve","seconds":0.5,"color":"#090d20"},
+  "post": {
+    "bloom": {"strength":0.35,"threshold":0.65,"radius":6},
+    "vignette": 0.25,
+    "ripple": {"combo":8},
+    "flash": {"combo":{"color":"#fff6d5","strength":0.18,"seconds":0.3}}
+  },
+  "transitionOn": {"stage":{"kind":"iris","seconds":0.9,"color":"#090d20"}},
   "music": {"loom_bgm":{"file":"loom_bgm","volume":0.5}},
   "bgm": "loom_bgm",
   "hud": []

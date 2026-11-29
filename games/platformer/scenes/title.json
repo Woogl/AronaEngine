@@ -40,13 +40,13 @@
     ]
   },
   "initial": [
-    {"prefab":"hero_demo","pos":{"x":120,"y":240}},
-    {"prefab":"foe_a","pos":{"x":360,"y":240}},
-    {"prefab":"coin","pos":{"x":200,"y":200}},
-    {"prefab":"coin","pos":{"x":240,"y":200}},
-    {"prefab":"coin","pos":{"x":280,"y":200}}
+    {"prefab":"hero_demo","pos":{"x":120,"y":242}},
+    {"prefab":"foe_a","pos":{"x":380,"y":240}},
+    {"prefab":"coin","pos":{"x":190,"y":236}},
+    {"prefab":"coin","pos":{"x":230,"y":236}},
+    {"prefab":"honey","pos":{"x":270,"y":236}}
   ],
-  "vars": {"coins":0,"lives":3,"checkX":0,"checkY":0},
+  "vars": {"course":1},
   "bgm": "title",
   "systems": [
     {"use":"patrol","with":{"tag":"enemy","speed":40}},
@@ -54,20 +54,13 @@
     {"use":"moveAndCollide","with":{"tag":"enemy"}},
     {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap","moveEvent":"move"}},
     {"use":"language","with":{"on":"lang"}},
-    {
-      "use": "menu",
-      "with": {
-        "start": "start",
-        "stages": ["level1","level2","level3","level4","level5","level6","boss"],
-        "select": "stages",
-        "lives": 3
-      }
-    }
+    {"use":"menu","with":{"start":"start","stages":["run1","run2","run3"],"select":"stages"}}
   ],
   "hud": [
-    {"text":"ARONA RUN","x":240,"y":92,"align":"center","size":48,"color":"#ffd166"},
-    {"text":"{@tagline}","x":240,"y":126,"align":"center","size":16,"color":"#1b1b2f"},
-    {"text":"BEST {best}","icon":"coin","x":240,"y":300,"align":"center","size":14}
+    {"text":"ARONA RUN","x":240,"y":84,"align":"center","size":48,"color":"#ffd166"},
+    {"text":"{@tagline}","x":240,"y":116,"align":"center","size":16,"color":"#1b1b2f"},
+    {"text":"{@help}","x":240,"y":140,"align":"center","size":12,"color":"#1b1b2f"},
+    {"text":"{@bestScore}","x":240,"y":300,"align":"center","size":14}
   ],
   "widgets": [
     {"button":{"text":"{@start}","emit":"start","focused":true},"x":80,"y":196},

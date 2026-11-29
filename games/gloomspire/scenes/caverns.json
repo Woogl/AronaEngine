@@ -1,0 +1,125 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":1920,"height":736,"background":"#07080a"},
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "1": {"prefab":"door_caverns_forest"},
+      "5": {"prefab":"shard_caverns"},
+      "#": {
+        "solid": true,
+        "sprite": "cave_rock_0",
+        "autotile": {
+          "join": "m",
+          "rules": [
+            {"if":"1110","sprite":"cave_rock_1"},
+            {"if":"1101","sprite":"cave_rock_2"},
+            {"if":"1100","sprite":"cave_rock_3"},
+            {"if":"1011","sprite":"cave_rock_4"},
+            {"if":"1010","sprite":"cave_rock_5"},
+            {"if":"1001","sprite":"cave_rock_6"},
+            {"if":"1000","sprite":"cave_rock_7"},
+            {"if":"0111","sprite":"cave_rock_8"},
+            {"if":"0110","sprite":"cave_rock_9"},
+            {"if":"0101","sprite":"cave_rock_10"},
+            {"if":"0100","sprite":"cave_rock_11"},
+            {"if":"0011","sprite":"cave_rock_12"},
+            {"if":"0010","sprite":"cave_rock_13"},
+            {"if":"0001","sprite":"cave_rock_14"},
+            {"if":"0000","sprite":"cave_rock_15"}
+          ]
+        }
+      },
+      "m": {
+        "solid": true,
+        "sprite": "cave_flesh_0",
+        "autotile": {
+          "join": "#",
+          "rules": [
+            {"if":"1110","sprite":"cave_flesh_1"},
+            {"if":"1101","sprite":"cave_flesh_2"},
+            {"if":"1100","sprite":"cave_flesh_3"},
+            {"if":"1011","sprite":"cave_flesh_4"},
+            {"if":"1010","sprite":"cave_flesh_5"},
+            {"if":"1001","sprite":"cave_flesh_6"},
+            {"if":"1000","sprite":"cave_flesh_7"},
+            {"if":"0111","sprite":"cave_flesh_8"},
+            {"if":"0110","sprite":"cave_flesh_9"},
+            {"if":"0101","sprite":"cave_flesh_10"},
+            {"if":"0100","sprite":"cave_flesh_11"},
+            {"if":"0011","sprite":"cave_flesh_12"},
+            {"if":"0010","sprite":"cave_flesh_13"},
+            {"if":"0001","sprite":"cave_flesh_14"},
+            {"if":"0000","sprite":"cave_flesh_15"}
+          ]
+        }
+      },
+      "^": {"hazard":true,"sprite":"cave_teeth"},
+      "v": {"hazard":true,"sprite":"cave_fangs"},
+      "=": {"platform":true,"sprite":"cave_ledge"},
+      "~": {"hazard":true,"tags":["water"]},
+      "w": {"solid":true,"hazard":true,"tags":["water"]},
+      "@": {"prefab":"hero"},
+      "T": {"prefab":"toad"},
+      "S": {"prefab":"spirit"},
+      "M": {"prefab":"meerman"},
+      "D": {"prefab":"dragon"}
+    },
+    "rows": [
+      "############################################################",
+      "############################################################",
+      "#..........................................................#",
+      "#...............................S.................S........#",
+      "................S..........................................#",
+      "1..@..##..T...............................T..............5.#",
+      "##############....##########################################",
+      "##############....##########################################",
+      "##############==..mmmmmmmmmmmmmmmmm#########################",
+      "##############...........vv................................#",
+      "##############..==.........................................#",
+      "##############...........S.................................#",
+      "##############==...........................................#",
+      "##############...................T.........................#",
+      "##################mmm^^^mmmm^^^mmmm..==..==..##............#",
+      "##################mmmmmmmmmmmmmmmmm..........##..==........#",
+      "##################mmmmmmmmmmmmmmmmm~~~~~~~~~~##............#",
+      "###################################wwwwwwwwww##==.....==...#",
+      "###################################wwwwwwwwww##............#",
+      "###################################wMwwwMwwwM##..==........#",
+      "###################################wwwwwwwwww##........D...#",
+      "############################################################",
+      "############################################################"
+    ]
+  },
+  "initial": [
+    {"prefab":"relic_dagger","pos":{"x":1744,"y":640}},
+    {"prefab":"membrane","pos":{"x":704,"y":128}},
+    {"prefab":"pool","pos":{"x":1280,"y":592}},
+    {"prefab":"flesh_wall","pos":{"x":648,"y":368}},
+    {"prefab":"flesh_wall","pos":{"x":792,"y":368}},
+    {"prefab":"flesh_wall","pos":{"x":936,"y":368}},
+    {"prefab":"flesh_wall","pos":{"x":1048,"y":368}},
+    {"prefab":"weapon_2","pos":{"x":1560,"y":652}},
+    {"prefab":"weapon_4","pos":{"x":1712,"y":650}},
+    {"prefab":"weapon_9","pos":{"x":1830,"y":648}},
+    {"prefab":"weapon_5","pos":{"x":1700,"y":167}},
+    {"prefab":"weapon_1","pos":{"x":1790,"y":179}}
+  ],
+  "backdrop": {
+    "sky": ["#120c1c","#1b1426","#221a30"],
+    "layers": [
+      {"sprite":"bg_cave_back","y":0,"parallax":0.15,"fillBelow":"#1c1726"},
+      {"sprite":"bg_cave_walls","y":40,"parallax":0.35,"fillBelow":"#1a1424"}
+    ]
+  },
+  "dark": "#6c6684",
+  "bgm": "crypt",
+  "vars": {"area":"caverns"},
+  "hud": [
+    {"icon":"gem_29","repeat":"maxHp","x":10,"y":24,"size":12.8},
+    {"icon":"gem_28","repeat":"hp","x":10,"y":24,"size":12.8},
+    {"text":"{banner}","x":240,"y":60,"align":"center","size":20,"color":"#e8d9a8"},
+    {"text":"{relics}","x":470,"y":20,"align":"right","size":11,"color":"#9fb3b0"},
+    {"text":"{soulLine}","x":10,"y":44,"size":10,"color":"#62d0ff"}
+  ]
+}

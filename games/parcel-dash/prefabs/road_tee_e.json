@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"height":{"z":-5},"look":{"angle":180},"road":{}},
+  "collider": {"w":240,"h":240},
+  "sprite": "road_tee",
+  "z": -1
+}

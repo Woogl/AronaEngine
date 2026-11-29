@@ -71,6 +71,7 @@
   "initial": [],
   "systems": [],
   "transition": {"kind":"fade","seconds":0.4,"color":"#1f2a36"},
+  "post": {"flash":{"leak":{"color":"#e74c3c","strength":0.3,"seconds":0.35}}},
   "touch": {"move":"none","buttons":[]},
   "shake": {"leak":6},
   "sounds": {
