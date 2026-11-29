@@ -1,10 +1,1 @@
-{
-  "$schema": "../../../schema/parts/sprites.schema.json",
-  "size": {"x":20,"y":20},
-  "shapes": [
-    {"circle":[10,10,9.5],"color":"#b7791f"},
-    {"circle":[10,10,8],"color":"#ffd447"},
-    {"circle":[10,10,5],"color":"#f6b93b"},
-    {"poly":[9,6,11,6,11,14,9,14],"color":"#fff3bf"}
-  ]
-}
+{"$schema":"../../../schema/parts/sprites.schema.json","image":"td_parts","frame":[374,132,20,20]}

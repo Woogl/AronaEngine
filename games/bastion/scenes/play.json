@@ -1,45 +1,27 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "tilemap": {
-    "tileSize": 60,
-    "legend": {
-      ".": {"sprite":"grass_a","tags":["build"]},
-      ",": {"sprite":"grass_b","tags":["build"]},
-      "#": {"sprite":"path","tags":["path"]},
-      "S": {"sprite":"gate","tags":["spawn"]},
-      "B": {"sprite":"path","tags":["base"]},
-      "=": {"sprite":"strip","tags":["bar"]},
-      "t": {"sprite":"tree"},
-      "o": {"sprite":"rock"}
-    },
-    "rows": [
-      "================",
-      ",.,t,.,.,.,.o.,.",
-      "S####,.,.,####.t",
-      ",.,.#.o.,.#.,#,.",
-      ".t.,#,###,#,.#.,",
-      ",.,.#.#.#.#.,##B",
-      ".,o,###,###,t,.,",
-      ",.,.,.,t,.,.,.o.",
-      "================"
-    ]
-  },
-  "vars": {"money":110,"lives":10,"wave":0,"rest":420,"restMax":420,"waveT":0,"pick":0},
+  "vars": {"money":120,"lives":10,"wave":0,"rest":420,"restMax":420,"waveT":0,"pick":0,"stars":0},
   "bgm": "march",
   "onWin": "won",
   "onLose": "lost",
   "touch": {"move":"none","buttons":["swap"]},
   "initial": [
-    {"prefab":"castle","pos":{"x":930,"y":330}},
-    {"prefab":"card_bolt","pos":{"x":115,"y":510}},
-    {"prefab":"card_frost","pos":{"x":335,"y":510}},
-    {"prefab":"card_mortar","pos":{"x":555,"y":510}},
-    {"prefab":"bolt_icon","pos":{"x":38,"y":510}},
-    {"prefab":"frost_icon","pos":{"x":258,"y":510}},
-    {"prefab":"mortar_icon","pos":{"x":478,"y":510}},
-    {"prefab":"mark","pos":{"x":115,"y":510}},
-    {"prefab":"ring","pos":{"x":450,"y":270}},
-    {"prefab":"cursor","pos":{"x":450,"y":270}}
+    {"prefab":"hq","pos":{"x":992,"y":288}},
+    {"prefab":"panel","pos":{"x":104,"y":32}},
+    {"prefab":"panel","pos":{"x":304,"y":32}},
+    {"prefab":"panel","pos":{"x":512,"y":32}},
+    {"prefab":"panel","pos":{"x":912,"y":32}},
+    {"prefab":"coin_icon","pos":{"x":36,"y":32}},
+    {"prefab":"hq_icon","pos":{"x":238,"y":32}},
+    {"prefab":"card_gun","pos":{"x":104,"y":544}},
+    {"prefab":"card_cannon","pos":{"x":304,"y":544}},
+    {"prefab":"card_missile","pos":{"x":504,"y":544}},
+    {"prefab":"gun_icon","pos":{"x":38,"y":542}},
+    {"prefab":"cannon_icon","pos":{"x":238,"y":542}},
+    {"prefab":"missile_icon","pos":{"x":438,"y":542}},
+    {"prefab":"mark","pos":{"x":104,"y":544}},
+    {"prefab":"ring","pos":{"x":416,"y":288}},
+    {"prefab":"cursor","pos":{"x":416,"y":288}}
   ],
   "systems": [
     {
@@ -55,15 +37,15 @@
         "tower": "tower",
         "ring": "ring",
         "ringRadius": 100,
-        "ok": "cursor_ok",
-        "no": "cursor_no",
-        "idle": "cursor_idle",
+        "ok": "mark_ok",
+        "no": "mark_no",
+        "idle": "mark_tower",
         "builtEvent": "built",
         "denyEvent": "deny",
         "towers": [
-          {"prefab":"bolt_tower","cost":"boltCost"},
-          {"prefab":"frost_tower","cost":"frostCost"},
-          {"prefab":"mortar_tower","cost":"mortarCost"}
+          {"prefab":"gun_tower","cost":"gunCost"},
+          {"prefab":"cannon_tower","cost":"cannonCost"},
+          {"prefab":"missile_tower","cost":"missileCost"}
         ]
       }
     },
@@ -72,49 +54,52 @@
       "with": {
         "enemy": "enemy",
         "restTicks": 360,
-        "bonus": 20,
+        "bonus": 25,
         "waveEvent": "wave",
         "clearEvent": "clear",
         "waves": [
-          [{"prefab":"grunt","count":8,"everyTicks":50,"delayTicks":0}],
+          [{"prefab":"soldier","count":10,"everyTicks":45,"delayTicks":0}],
           [
-            {"prefab":"grunt","count":12,"everyTicks":36,"delayTicks":0},
-            {"prefab":"runner","count":5,"everyTicks":40,"delayTicks":300}
+            {"prefab":"soldier","count":14,"everyTicks":32,"delayTicks":0},
+            {"prefab":"scout","count":6,"everyTicks":40,"delayTicks":300}
           ],
           [
-            {"prefab":"runner","count":10,"everyTicks":26,"delayTicks":0},
-            {"prefab":"grunt","count":10,"everyTicks":36,"delayTicks":200}
+            {"prefab":"fighter","count":5,"everyTicks":70,"delayTicks":0},
+            {"prefab":"soldier","count":12,"everyTicks":30,"delayTicks":120}
           ],
           [
-            {"prefab":"brute","count":4,"everyTicks":110,"delayTicks":0},
-            {"prefab":"grunt","count":12,"everyTicks":32,"delayTicks":120}
+            {"prefab":"tank","count":4,"everyTicks":110,"delayTicks":0},
+            {"prefab":"soldier","count":14,"everyTicks":28,"delayTicks":100}
           ],
           [
-            {"prefab":"runner","count":18,"everyTicks":20,"delayTicks":0},
-            {"prefab":"brute","count":5,"everyTicks":90,"delayTicks":200}
+            {"prefab":"scout","count":18,"everyTicks":20,"delayTicks":0},
+            {"prefab":"fighter","count":6,"everyTicks":50,"delayTicks":240},
+            {"prefab":"tank","count":3,"everyTicks":120,"delayTicks":400}
           ],
           [
-            {"prefab":"grunt","count":22,"everyTicks":18,"delayTicks":0},
-            {"prefab":"brute","count":7,"everyTicks":75,"delayTicks":100},
-            {"prefab":"runner","count":10,"everyTicks":26,"delayTicks":500}
+            {"prefab":"tank","count":8,"everyTicks":70,"delayTicks":0},
+            {"prefab":"bomber","count":3,"everyTicks":150,"delayTicks":200}
           ],
           [
-            {"prefab":"brute","count":10,"everyTicks":55,"delayTicks":0},
-            {"prefab":"runner","count":20,"everyTicks":18,"delayTicks":300}
+            {"prefab":"heavy","count":3,"everyTicks":200,"delayTicks":0},
+            {"prefab":"fighter","count":10,"everyTicks":40,"delayTicks":100},
+            {"prefab":"scout","count":16,"everyTicks":22,"delayTicks":300}
           ],
           [
-            {"prefab":"warlord","count":1,"everyTicks":1,"delayTicks":0},
-            {"prefab":"grunt","count":24,"everyTicks":16,"delayTicks":60},
-            {"prefab":"brute","count":8,"everyTicks":65,"delayTicks":300},
-            {"prefab":"runner","count":16,"everyTicks":18,"delayTicks":600}
+            {"prefab":"heavy","count":5,"everyTicks":150,"delayTicks":0},
+            {"prefab":"bomber","count":6,"everyTicks":110,"delayTicks":200},
+            {"prefab":"tank","count":8,"everyTicks":60,"delayTicks":400},
+            {"prefab":"fighter","count":12,"everyTicks":35,"delayTicks":700}
           ]
-        ]
+        ],
+        "stars": [10,6]
       }
     },
-    {"use":"march","with":{"tag":"enemy","slowRatio":0.5,"slowEveryTicks":8,"slowEvent":"frosty","leakEvent":"leak"}},
-    {"use":"fire","with":{"tag":"bolt","shot":"bolt_shot","target":"enemy","fireEvent":"zap"}},
-    {"use":"fire","with":{"tag":"frost","shot":"frost_shot","target":"enemy","fireEvent":"puff"}},
-    {"use":"fire","with":{"tag":"mortar","shot":"mortar_shot","target":"enemy","fireEvent":"thump"}},
+    {"use":"march","with":{"tag":"ground","leakEvent":"leak"}},
+    {"use":"fly","with":{"tag":"air","leakEvent":"leak"}},
+    {"use":"fire","with":{"tag":"gun","shot":"gun_shot","target":"enemy","fireEvent":"zap"}},
+    {"use":"fire","with":{"tag":"cannon","shot":"cannon_shot","target":"ground","fireEvent":"thump"}},
+    {"use":"fire","with":{"tag":"missile","shot":"missile_shot","target":"air","fireEvent":"whoosh"}},
     {
       "use": "homing",
       "with": {
@@ -123,23 +108,31 @@
         "hitEvent": "hit",
         "killEvent": "kill",
         "boomEvent": "boom",
-        "chillEvent": "chill"
+        "killFx": "burn",
+        "boomFx": "blast",
+        "wreck": "wreck",
+        "wreckFx": "scorch"
       }
     },
     {"use":"move"},
-    {"use":"faceVelocity","with":{"tag":["shot","enemy"]}},
     {"use":"followParent"},
+    {"use":"faceVelocity","with":{"tag":["shot","enemy","shadow"]}},
     {"use":"healthBar","with":{"tag":"bar","of":"enemy.hp"}},
-    {"use":"countdown","with":{"field":["chill.ticks","blink.ticks"]}},
+    {"use":"countdown","with":{"field":"blink.ticks"}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
+    {"use":"tween","with":{"tag":"scorch","field":"look.alpha","from":0.8,"to":0,"seconds":4,"ease":"inQuad"}},
     {"use":"defend","with":{"on":"leak","base":"base","blinkTicks":30}}
   ],
   "hud": [
-    {"icon":"coin","text":"{money}","x":20,"y":40,"size":24,"color":"#ffe08a"},
-    {"icon":"heart","repeat":"lives","x":130,"y":37,"size":16},
-    {"text":"웨이브 {wave} / {waves}","x":510,"y":40,"align":"center","size":24,"color":"#f2f6fa"},
-    {"text":"다음 웨이브","x":720,"y":37,"align":"right","size":15,"color":"#9fb3c8"},
-    {"bar":{"value":"rest","max":"restMax","w":210,"h":12,"back":"#16212e"},"x":732,"y":25,"color":"#ffd447"},
-    {"text":"빈 풀밭을 눌러 타워 짓기","x":946,"y":507,"align":"right","size":15,"color":"#d5dee8"},
-    {"text":"방향키 + Space · 1 2 3 으로 고르기","x":946,"y":528,"align":"right","size":12,"color":"#8fa3b8"}
+    {"text":"기관총 {gunCost}","x":130,"y":551,"align":"center","size":18,"color":"#ffffff"},
+    {"text":"대포 {cannonCost}","x":330,"y":551,"align":"center","size":18,"color":"#ffffff"},
+    {"text":"대공 미사일 {missileCost}","x":530,"y":551,"align":"center","size":18,"color":"#ffffff"},
+    {"text":"{money}","x":60,"y":41,"size":24,"color":"#ffffff"},
+    {"text":"기지 {lives}","x":262,"y":41,"size":22,"color":"#ffffff"},
+    {"text":"웨이브 {wave} / {waves}","x":512,"y":41,"align":"center","size":22,"color":"#ffffff"},
+    {"text":"다음 웨이브","x":912,"y":28,"align":"center","size":14,"color":"#d6ecff"},
+    {"bar":{"value":"rest","max":"restMax","w":150,"h":10,"back":"#1c6ea4"},"x":837,"y":36,"color":"#ffd54a"},
+    {"text":"빈 풀밭을 눌러 포탑 짓기 · 1 2 3 으로 고르기","x":1008,"y":538,"align":"right","size":15,"color":"#ffffff"},
+    {"text":"비행기는 길을 무시한다 · 대포는 못 맞힌다","x":1008,"y":562,"align":"right","size":13,"color":"#e6ffe9"}
   ]
 }

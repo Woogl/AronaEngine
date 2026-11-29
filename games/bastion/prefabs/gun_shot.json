@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "shot",
+  "components": {"shot":{"speed":720,"dmg":2}},
+  "collider": {"w":20,"h":20},
+  "sprite": "bullet"
+}

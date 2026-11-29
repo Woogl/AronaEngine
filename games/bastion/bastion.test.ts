@@ -12,7 +12,7 @@ import * as game from "./index.ts";
 
 const { bots, def, systems } = game;
 const play = def.scenes!.play;
-const map = play.tilemap!;
+const map = def.tilemap!;
 const FULL = def.tickRate * 600; // 10분
 
 gameContract(game, { bot: "builder" });
@@ -30,10 +30,16 @@ const roadside = grass.filter((g) => road.some((r) => Math.abs(r.x - g.x) + Math
 const dist2 = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
 const towers = (s: State) => entitiesWith(s, C.tower);
 const towerAt = (s: State, p: { x: number; y: number }) => towers(s).find((t) => t.pos.x === p.x && t.pos.y === p.y);
-const costs = [def.vars.boltCost, def.vars.frostCost, def.vars.mortarCost] as number[];
+const costs = [def.vars.gunCost, def.vars.cannonCost, def.vars.missileCost] as number[];
 const KEYS = ["one", "two", "three"];
 /** 시작 돈만 바꾼 정의 */
 const withMoney = (money: number): GameDef => ({ ...def, scenes: { ...def.scenes, play: { ...play, vars: { ...play.vars, money } } } });
+/** 첫 웨이브만 바꾼 정의 (비행기 시험) */
+const withFirstWave = (wave: object[], money = 999): GameDef => {
+  const systemsWith = play.systems!.map((u) => (u.use === "waves" ? { ...u, with: { ...u.with, waves: [wave] } } : u));
+  return { ...def, scenes: { ...def.scenes, play: { ...play, systems: systemsWith, vars: { ...play.vars, money } } } };
+};
+const fighters = (n: number) => [{ prefab: "fighter", count: n, everyTicks: 40, delayTicks: 0 }];
 /** 타이틀을 지나 플레이 씬 첫 틱까지 */
 const started = (d: GameDef = def) => scenario({ def: d, systems }).wait(25).within(10, (s) => s.scene === "play", "build 로 시작한다", "build").wait(2);
 /** 마우스(터치)로 그 자리를 한 번 누른다 */
@@ -44,7 +50,7 @@ test("적은 길을 따라 기지 쪽으로 걸어온다 (길 밖을 밟지 않�
   let seen = 0, far = 0;
   for (let i = 0; i < def.tickRate * 40; i++) {
     s.wait(1);
-    for (const e of entitiesWith(s.state, C.enemy)) {
+    for (const e of entitiesWith(s.state, C.ground)) {
       seen++;
       far = Math.max(far, e.pos.x);
       assert.ok(tagAt(e.pos.x, e.pos.y).some((t) => t === "path" || t === "spawn" || t === "base"), `틱 ${s.state.tick}: 적이 길 밖 (${e.pos.x}, ${e.pos.y})`);
@@ -57,7 +63,7 @@ test("적은 길을 따라 기지 쪽으로 걸어온다 (길 밖을 밟지 않�
 test("마우스(터치)로 빈 풀밭 칸을 누르면 고른 타워가 그 칸에 지어진다", () => {
   const s = click(started(), grass[0]);
   const t = towerAt(s.state, grass[0]);
-  assert.ok(t && has(t, C.bolt), "누른 칸에 처음 고른 타워(볼트)가 없다");
+  assert.ok(t && has(t, C.gun), "누른 칸에 처음 고른 타워(기관총)가 없다");
   assert.ok(s.events.some((e) => e.type === E.built));
 });
 
@@ -69,9 +75,9 @@ test("길이나 이미 타워가 있는 칸에는 타워를 지을 수 없다", 
   assert.equal(s.events.filter((e) => e.type === E.deny).length, 2);
 });
 
-test("타워는 세 종류(볼트·서리·박격)이고 골라서 지을 수 있다", () => {
+test("타워는 세 종류(기관총·대포·대공 미사일)이고 골라서 지을 수 있다", () => {
   const s = started(withMoney(999));
-  [C.bolt, C.frost, C.mortar].forEach((kind, i) => {
+  [C.gun, C.cannon, C.missile].forEach((kind, i) => {
     click(s.tap(KEYS[i]), grass[i]);
     const t = towerAt(s.state, grass[i]);
     assert.ok(t && has(t, kind), `${KEYS[i]} 로 고른 뒤 지은 타워가 ${kind} 가 아니다`);
@@ -79,11 +85,11 @@ test("타워는 세 종류(볼트·서리·박격)이고 골라서 지을 수 �
   // 화면 아래 카드를 눌러도 고른다 (터치)
   const card = entitiesWith(s.state, C.card).find((e) => e.components.card.index === 1)!;
   click(click(s, card.pos), grass[3]);
-  assert.ok(has(towerAt(s.state, grass[3])!, C.frost), "서리 카드를 누른 뒤 지은 타워가 서리가 아니다");
+  assert.ok(has(towerAt(s.state, grass[3])!, C.cannon), "대포 카드를 누른 뒤 지은 타워가 대포가 아니다");
 });
 
 test("타워를 지으면 그 값만큼 돈이 줄고, 돈이 모자라면 지을 수 없다", () => {
-  const start = costs[0] + costs[2] - 1; // 볼트 하나는 사고, 남은 돈으로 박격은 못 산다
+  const start = costs[0] + costs[2] - 1; // 기관총 하나는 사고, 남은 돈으로 미사일은 못 산다
   const s = click(started(withMoney(start)), grass[0]);
   assert.equal(vars(s.state).money, start - costs[0]);
   click(s.tap(KEYS[2]), grass[1]);
@@ -97,7 +103,7 @@ test("타워는 사거리 안의 적을 쏴서 잡고, 적을 잡으면 돈이 �
   s.within(def.tickRate * 40, (st, ev) => (ev.some((e) => e.type === E.kill) ? true : ((before = vars(st).money), false)), "타워가 적을 잡는다");
   assert.ok(s.events.some((e) => e.type === E.zap), "타워가 쏘지 않았다");
   // 문에서 사거리보다 먼 길가에 지은 타워는 적이 문에 나와도 쏘지 않다가, 쏠 때는 겨눈 적이 사거리 안이다
-  const door = tiles("spawn")[0], range = def.prefabs.bolt_tower.components!.tower.range as number;
+  const door = tiles("spawn")[0], range = def.prefabs.gun_tower.components!.tower.range as number;
   const far = roadside.find((g) => dist2(g, door) > range * range * 4);
   assert.ok(far, "문에서 먼 길가 풀밭이 없다");
   const s2 = click(started(), far);
@@ -118,33 +124,49 @@ test("적이 기지에 닿으면 목숨이 하나 줄고, 목숨이 다 떨어�
   assert.equal(r.events.filter((e) => e.type === E.leak).length, lives);
 });
 
-test("서리 탄에 맞은 적은 잠깐 느려진다", () => {
-  const s = click(started().tap(KEYS[1]), roadside[0]);
-  s.within(def.tickRate * 40, (_, ev) => ev.some((e) => e.type === E.chill), "서리 타워가 적을 맞힌다").wait(2);
-  const slow = entitiesWith(s.state, C.chill).find((e) => (e.components.chill.ticks as number) > 0);
-  assert.ok(slow, "느려진 적이 없다");
-  const ratio = play.systems!.find((u) => u.use === "march")!.with!.slowRatio as number;
-  assert.equal(Math.abs(slow.vel.x) + Math.abs(slow.vel.y), (slow.components.walk.speed as number) * ratio);
-  // 느려졌던 바로 그 적이 사거리를 벗어나면 제 속도로 돌아온다
-  const chilled = new Set<number>();
-  s.within(def.tickRate * 90, (st) => {
-    const foes = entitiesWith(st, C.enemy);
-    for (const e of foes) if ((e.components.chill.ticks as number) > 0) chilled.add(e.id);
-    return foes.some((e) => chilled.has(e.id) && e.components.chill.ticks === 0 && Math.abs(e.vel.x) + Math.abs(e.vel.y) === e.components.walk.speed);
-  }, "느려졌던 적이 제 속도로 돌아온다");
+test("비행기는 길을 무시하고 기지로 곧장 날아와, 닿으면 목숨이 하나 준다", () => {
+  const base = tiles("base")[0];
+  const s = started(withFirstWave(fighters(1), 0));
+  let last = Infinity, offRoad = false;
+  s.within(def.tickRate * 30, (st, ev) => {
+    const f = entitiesWith(st, C.air)[0];
+    if (f) {
+      const d = dist2(f.pos, base);
+      assert.ok(d < last, "비행기가 기지에서 멀어졌다");
+      last = d;
+      offRoad ||= !tagAt(f.pos.x, f.pos.y).some((t) => t === "path" || t === "spawn" || t === "base");
+    }
+    return ev.some((e) => e.type === E.leak);
+  }, "비행기가 기지에 닿는다");
+  assert.ok(offRoad, "비행기가 길 밖을 날지 않았다");
+  assert.equal(vars(s.state).lives, (play.vars!.lives as number) - 1);
 });
 
-test("박격 탄은 주변 적도 함께 다친다", () => {
-  const s = click(started(withMoney(costs[2])).tap(KEYS[2]), roadside[0]);
+test("대포는 비행기를 쏘지 않고, 대공 미사일은 비행기를 쏴 떨어뜨린다", () => {
+  // 비행기 길(문 → 기지 직선) 가까운 풀밭
+  const door = tiles("spawn")[0], base = tiles("base")[0];
+  const lineDist = (p: { x: number; y: number }) => Math.abs((base.y - door.y) * p.x - (base.x - door.x) * p.y + base.x * door.y - base.y * door.x) / Math.sqrt(dist2(door, base));
+  const near = grass.filter((g) => lineDist(g) < map.tileSize).sort((a, b) => dist2(a, door) - dist2(b, door));
+  assert.ok(near.length >= 2, "비행기 길 가까운 풀밭이 없다");
+  const cannon = click(started(withFirstWave(fighters(3))).tap(KEYS[1]), near[0]);
+  cannon.within(def.tickRate * 30, (_, ev) => ev.some((e) => e.type === E.leak), "비행기가 기지에 닿는다");
+  assert.ok(!cannon.events.some((e) => e.type === E.thump), "대포가 비행기를 쐈다");
+  const missile = click(started(withFirstWave(fighters(1))).tap(KEYS[2]), near[0]);
+  missile.within(def.tickRate * 30, (_, ev) => ev.some((e) => e.type === E.kill), "대공 미사일이 비행기를 떨어뜨린다");
+  assert.ok(missile.events.some((e) => e.type === E.whoosh), "미사일을 쏘지 않았다");
+});
+
+test("대포 탄은 주변 적도 함께 다친다", () => {
+  const s = click(started(withMoney(costs[1])).tap(KEYS[1]), roadside[0]);
   const hurt = (ev: { type: string }[]) => ev.filter((e) => e.type === E.hit || e.type === E.kill).length;
-  s.within(def.tickRate * 120, (_, ev) => ev.some((e) => e.type === E.boom) && hurt(ev) >= 2, "박격 한 발에 적 둘 이상이 다친다");
+  s.within(def.tickRate * 120, (_, ev) => ev.some((e) => e.type === E.boom) && hurt(ev) >= 2, "대포 한 발에 적 둘 이상이 다친다");
 });
 
 test("대상이 먼저 잡힌 탄은 가장 가까운 다른 적을 쫓는다", () => {
-  // 볼트 둘과 박격 둘이 같은 선두를 겨눈다: 느린 박격 탄이 날아가는 사이 볼트가 선두를 잡는다
-  let s = started(withMoney(costs[0] * 2 + costs[2] * 2));
+  // 기관총 둘과 대포 둘이 같은 선두를 겨눈다: 느린 대포 탄이 날아가는 사이 기관총이 선두를 잡는다
+  let s = started(withMoney(costs[0] * 2 + costs[1] * 2));
   s = click(click(s, roadside[0]), roadside[1]);
-  s = click(click(s.tap(KEYS[2]), roadside[2]), roadside[3]);
+  s = click(click(s.tap(KEYS[1]), roadside[2]), roadside[3]);
   const targets: Record<number, number> = {};
   s.within(def.tickRate * 120, (st) => {
     let moved = false;

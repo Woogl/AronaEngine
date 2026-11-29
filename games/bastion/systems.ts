@@ -138,11 +138,12 @@ const waves = system(
     enemy: ref("component"),
     restTicks: num(),
     bonus: num(),
+    stars: arr(num()),
     waveEvent: emits(),
     clearEvent: emits(),
   },
   "웨이브: vars.rest 틱을 쉬고 다음 웨이브를 시작한다 (waveEvent). 웨이브는 무리 목록이고 무리마다 delayTicks 뒤부터 everyTicks 틱 간격으로 prefab 을 count 마리, spawn 타일에 만든다. " +
-    "다 나오고 enemy 가 하나도 없으면 막아 낸 것: 마지막 웨이브면 승리, 아니면 money + bonus 하고 restTicks 를 쉰다 (clearEvent)",
+    "다 나오고 enemy 가 하나도 없으면 막아 낸 것: 마지막 웨이브면 승리 (vars.stars = 1 + 남은 lives 가 넘은 stars 기준 수), 아니면 money + bonus 하고 restTicks 를 쉰다 (clearEvent)",
   (ctx, p) => {
     const v = vars(ctx.game);
     v[V.waves] = p.waves.length;
@@ -168,6 +169,7 @@ const waves = system(
     v[V.waveT] += 1;
     if (busy || ctx.tables(p.enemy).some((t) => t.ids.length > 0)) return;
     if (v[V.wave] >= p.waves.length) {
+      v[V.stars] = 1 + p.stars.filter((s) => v[V.lives] >= s).length;
       ctx.game.status = "won";
       return;
     }
@@ -178,19 +180,19 @@ const waves = system(
 );
 
 const march = system(
-  { tag: tags(), slowRatio: num(), slowEveryTicks: num(), slowEvent: emits(), leakEvent: emits() },
-  "tag 엔티티(walk·chill)가 길(path 타일)을 따라 걷는다: 칸 가운데에 닿을 때마다 앞·왼쪽·오른쪽 중 길이 이어지는 쪽으로 walk.speed (chill.ticks > 0 이면 × slowRatio). " +
-    "base 타일 가운데에 닿으면 leakEvent(a=엔티티)를 내고 사라진다. walk.dist 는 걸은 거리. 느려진 동안 slowEveryTicks 틱마다 slowEvent(a=엔티티, 느려진 표시)",
+  { tag: tags(), leakEvent: emits() },
+  "tag 엔티티(walk)가 길(path 타일)을 따라 걷는다: 칸 가운데에 닿을 때마다 앞·왼쪽·오른쪽 중 길이 이어지는 쪽으로 walk.speed. " +
+    "base 타일 가운데에 닿으면 leakEvent(a=엔티티)를 내고 사라진다. walk.dist 는 걸은 거리",
   (ctx, p) => {
     const def = ctx.def;
     const walkable = (tx: number, ty: number) => tagged(def, tx, ty, TILE.path) || tagged(def, tx, ty, TILE.base);
-    for (const t of ctx.tables(p.tag, C.walk, C.chill)) {
+    for (const t of ctx.tables(p.tag, C.walk)) {
       const c = core(t);
       const speed = numCol(t, F.walk.speed), wdx = numCol(t, F.walk.dx), wdy = numCol(t, F.walk.dy);
-      const wtx = numCol(t, F.walk.tx), wty = numCol(t, F.walk.ty), dist = numCol(t, F.walk.dist), chill = numCol(t, F.chill.ticks);
-      if (!speed || !wdx || !wdy || !wtx || !wty || !dist || !chill) continue;
+      const wtx = numCol(t, F.walk.tx), wty = numCol(t, F.walk.ty), dist = numCol(t, F.walk.dist);
+      if (!speed || !wdx || !wdy || !wtx || !wty || !dist) continue;
       for (let r = 0; r < t.ids.length; r++) {
-        const s = speed[r] * (chill[r] > 0 ? p.slowRatio : 1);
+        const s = speed[r];
         const first = wdx[r] === 0 && wdy[r] === 0;
         if (first || Math.abs(wtx[r] - c.x[r]) + Math.abs(wty[r] - c.y[r]) <= s * ctx.dt) {
           if (!first) (c.x[r] = wtx[r]), (c.y[r] = wty[r]);
@@ -207,7 +209,30 @@ const march = system(
           (wtx[r] = center(def, tx + go[0])), (wty[r] = center(def, ty + go[1]));
         }
         (c.vx[r] = wdx[r] * s), (c.vy[r] = wdy[r] * s);
-        if (chill[r] > 0 && ctx.game.sceneTick % p.slowEveryTicks === 0) ctx.emit(p.slowEvent, t.ids[r]);
+        dist[r] += s * ctx.dt;
+      }
+    }
+  },
+);
+
+const fly = system(
+  { tag: tags(), leakEvent: emits() },
+  "tag 엔티티(walk, 비행기)가 길을 무시하고 base 타일 가운데로 곧장 walk.speed 로 날아간다. 닿으면 leakEvent(a=엔티티)를 내고 사라진다. walk.dist 는 날아온 거리",
+  (ctx, p) => {
+    const def = ctx.def, base = findTile(def, TILE.base);
+    if (!base) return;
+    const bx = center(def, base[0]), by = center(def, base[1]);
+    for (const t of ctx.tables(p.tag, C.walk)) {
+      const c = core(t), speed = numCol(t, F.walk.speed), dist = numCol(t, F.walk.dist);
+      if (!speed || !dist) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        const dx = bx - c.x[r], dy = by - c.y[r], d = Math.sqrt(dx * dx + dy * dy), s = speed[r];
+        if (d <= s * ctx.dt) {
+          ctx.emit(p.leakEvent, t.ids[r]);
+          ctx.destroy(t.ids[r]);
+          continue;
+        }
+        (c.vx[r] = (dx / d) * s), (c.vy[r] = (dy / d) * s);
         dist[r] += s * ctx.dt;
       }
     }
@@ -242,36 +267,44 @@ const fire = system(
 );
 
 const homing = system(
-  { tag: ref("component"), enemy: ref("component"), hitEvent: emits(), killEvent: emits(), boomEvent: emits(), chillEvent: emits() },
-  "tag 탄(shot)이 shot.target 을 shot.speed 로 쫓아가 닿으면 사라지며 피해를 준다: enemy.hp -= max(1, shot.dmg - enemy.armor) (hitEvent). shot.splash > 0 이면 그 거리 안의 enemy 모두 (boomEvent), " +
-    "shot.chillTicks > 0 이면 그만큼 느려진다 (chillEvent). hp 가 0 이하가 되면 killEvent(a=적)를 내고 지우며 money + enemy.bounty. 대상이 먼저 사라진 탄은 가장 가까운 enemy 로 대상을 바꾸고, 없으면 지운다",
+  {
+    tag: ref("component"),
+    enemy: ref("component"),
+    hitEvent: emits(),
+    killEvent: emits(),
+    boomEvent: emits(),
+    killFx: ref("prefab"),
+    boomFx: ref("prefab"),
+    wreck: ref("component"),
+    wreckFx: ref("prefab"),
+  },
+  "tag 탄(shot)이 shot.target 을 shot.speed 로 쫓아가 닿으면 사라지며 피해를 준다: enemy.hp -= max(1, shot.dmg - enemy.armor) (hitEvent). shot.splash > 0 이면 그 거리 안의 enemy 모두 (boomEvent, 맞은 자리에 boomFx). " +
+    "hp 가 0 이하가 되면 killEvent(a=적)를 내고 그 자리에 killFx(wreck 컴포넌트가 있으면 wreckFx 도)를 남기고 지우며 money + enemy.bounty. 대상이 먼저 사라진 탄은 가장 가까운 enemy 로 대상을 바꾸고, 없으면 지운다",
   (ctx, p) => {
     const v = vars(ctx.game);
     const dead = new Set<number>(); // 이번 실행에서 잡은 적 (지운 행은 시스템이 끝날 때까지 테이블에 남는다)
-    const damage = (id: number, dmg: number, chillTicks: number) => {
+    const damage = (id: number, dmg: number) => {
       const l = ctx.locate(id);
       if (!l || dead.has(id)) return;
-      const hp = numCol(l.t, F.enemy.hp), armor = numCol(l.t, F.enemy.armor), bounty = numCol(l.t, F.enemy.bounty), chill = numCol(l.t, F.chill.ticks);
+      const hp = numCol(l.t, F.enemy.hp), armor = numCol(l.t, F.enemy.armor), bounty = numCol(l.t, F.enemy.bounty);
       if (!hp) return;
       hp[l.row] -= Math.max(1, dmg - (armor?.[l.row] ?? 0));
-      if (hp[l.row] <= 0) {
-        dead.add(id);
-        v[V.money] += bounty?.[l.row] ?? 0;
-        ctx.emit(p.killEvent, id);
-        ctx.destroy(id);
+      if (hp[l.row] > 0) {
+        ctx.emit(p.hitEvent, id);
         return;
       }
-      ctx.emit(p.hitEvent, id);
-      if (chill && chillTicks > 0) {
-        chill[l.row] = Math.max(chill[l.row], chillTicks);
-        ctx.emit(p.chillEvent, id);
-      }
+      dead.add(id);
+      v[V.money] += bounty?.[l.row] ?? 0;
+      ctx.emit(p.killEvent, id);
+      if (ctx.get(id)?.components[p.wreck]) ctx.spawn(p.wreckFx, { at: id });
+      ctx.spawn(p.killFx, { at: id });
+      ctx.destroy(id);
     };
     for (const { t, row: r } of ctx.rows(p.tag, C.shot)) {
       const c = core(t), id = t.ids[r];
       let target = numCol(t, F.shot.target)?.[r] ?? 0;
       const speed = numCol(t, F.shot.speed)?.[r] ?? 0;
-      const dmg = numCol(t, F.shot.dmg)?.[r] ?? 0, splash = numCol(t, F.shot.splash)?.[r] ?? 0, chillTicks = numCol(t, F.shot.chillTicks)?.[r] ?? 0;
+      const dmg = numCol(t, F.shot.dmg)?.[r] ?? 0, splash = numCol(t, F.shot.splash)?.[r] ?? 0;
       let l = dead.has(target) ? undefined : ctx.locate(target);
       if (!l) {
         // 대상이 먼저 사라졌으면 탄에서 가장 가까운 적으로 바꾼다 (없으면 지운다)
@@ -296,11 +329,12 @@ const homing = system(
       }
       if (splash > 0) {
         ctx.emit(p.boomEvent, target);
+        ctx.spawn(p.boomFx, { at: target });
         for (const { t: et, row } of ctx.rows(p.enemy)) {
           const o = core(et), ox = o.x[row] - ex, oy = o.y[row] - ey;
-          if (ox * ox + oy * oy <= splash * splash) damage(et.ids[row], dmg, chillTicks);
+          if (ox * ox + oy * oy <= splash * splash) damage(et.ids[row], dmg);
         }
-      } else damage(target, dmg, chillTicks);
+      } else damage(target, dmg);
       ctx.destroy(id);
     }
   },
@@ -340,4 +374,4 @@ const defend = system(
   },
 );
 
-export const systems: SystemRegistry = { pick, command, waves, march, fire, homing, healthBar, defend };
+export const systems: SystemRegistry = { pick, command, waves, march, fly, fire, homing, healthBar, defend };
