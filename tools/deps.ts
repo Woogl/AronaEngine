@@ -96,14 +96,14 @@ export function violation(f: string, spec: string): string | undefined {
     if (!api.includes(engine)) return `${engine} 은 모듈이 쓸 수 있는 엔진 공개 API 가 아니다 (허용: ${api.join(", ")})`;
     return undefined;
   }
-  const game = /^(games|community)\/([^/]+)\/(.+)$/.exec(f);
+  const game = /^(games|community|games-local)\/([^/]+)\/(.+)$/.exec(f);
   if (game) {
     const [, root, id, name] = game;
     if (isNode && root === "community" && isTest && !COMMUNITY_NODE.includes(spec)) return `커뮤니티 게임 테스트는 node: 모듈 중 ${COMMUNITY_NODE.join("·")} 만 쓴다`;
     if (isNode) return isTest ? undefined : "게임 코드는 node: 모듈을 쓰지 않는다 (테스트 제외)";
     if (isPkg) return "게임 코드는 npm 패키지를 import 하지 않는다";
     if (target.startsWith(`${root}/${id}/`)) return undefined;
-    if (target.startsWith("games/") || target.startsWith("community/")) return "다른 게임을 import 하지 않는다 (두 게임이 쓰는 기능은 modules/ 로 올린다)";
+    if (target.startsWith("games/") || target.startsWith("community/") || target.startsWith("games-local/")) return "다른 게임을 import 하지 않는다 (두 게임이 쓰는 기능은 modules/ 로 올린다)";
     if (target.startsWith("modules/")) return name === SYSTEMS_FILE && /^modules\/[^/]+\/index\.ts$/.test(target) ? undefined : `게임은 기능 모듈을 import 하지 않는다 (game.json systems 의 use 로 켜면 조립이 ${SYSTEMS_FILE} 에서 import 한다)`;
     if (!engine) return "게임은 엔진(engine) 외에 import 하지 않는다";
     const api = name === "main.ts" ? MAIN_API : isTest ? [...GAME_API, ...GAME_TEST_API] : GAME_API;
@@ -113,7 +113,7 @@ export function violation(f: string, spec: string): string | undefined {
   return undefined; // tools 는 무엇이든 쓸 수 있다
 }
 
-export const CODE_DIRS = ["engine", "modules", "games", "community", "tools"];
+export const CODE_DIRS = ["engine", "modules", "games", "community", "games-local", "tools"];
 const IGNORED_DIRS = ["node_modules", "dist", ".git", "schema", ".github", ".claude"];
 
 export function checkDeps(): string[] {
@@ -121,15 +121,16 @@ export function checkDeps(): string[] {
   // 코드는 engine·modules·games·tools 에만 둔다 (다른 최상위 폴더의 코드는 어떤 검사도 받지 않으므로 막는다)
   for (const top of readdirSync(".").sort()) {
     if (CODE_DIRS.includes(top) || IGNORED_DIRS.includes(top) || !statSync(top).isDirectory()) continue;
-    for (const f of files(top)) errs.push(`${f}: 코드는 engine/·modules/·games/·community/·tools/ 에만 둔다 (새 폴더면 tools/deps.ts 규칙부터)`);
+    for (const f of files(top)) errs.push(`${f}: 코드는 engine/·modules/·games/·community/·games-local/·tools/ 에만 둔다 (새 폴더면 tools/deps.ts 규칙부터)`);
   }
   for (const f of CODE_DIRS.flatMap(files)) {
     const src = readFileSync(f, "utf8");
     const sim = layerOf(f) === "sim";
     const community = f.startsWith("community/");
-    if (sim || f.startsWith("games/") || community || f.startsWith("modules/")) {
+    const local = f.startsWith("games-local/");
+    if (sim || f.startsWith("games/") || community || local || f.startsWith("modules/")) {
       const code = codeOnly(src);
-      const who = sim ? "sim 층" : f.startsWith("games/") || community ? "게임 코드" : "모듈 코드";
+      const who = sim ? "sim 층" : f.startsWith("games/") || community || local ? "게임 코드" : "모듈 코드";
       const dom = DOM_GLOBALS.exec(code);
       if (dom) errs.push(`${f}: ${who}가 브라우저 전역 ${dom[1]} 을 쓴다 (${sim ? "browser 층으로 옮긴다" : "렌더러·입력 액션·save.vars 같은 엔진 기능을 쓴다"})`);
       const by = BYPASS.exec(code);

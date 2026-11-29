@@ -27,6 +27,8 @@ games/<id>/
 이 밖의 파일·폴더는 거부된다. 폴더 id 는 소문자·숫자·`-` 만.
 다른 사람이 올린 **커뮤니티 게임**은 `community/<id>/` 에 같은 구조로 둔다 (+ 출처 표기 `CREDITS.md`, game.json `author`, 더 좁은 코드 규칙, 배포 페이지에서는 격리 iframe. [CONTRIBUTING.md](../../CONTRIBUTING.md)). 도구는 두 곳을 함께 읽고(`engine/test/game-dirs.ts`) id 는 겹치지 않는다. 샘플이 아니므로 샘플 규칙(장르마다 하나 등)은 적용하지 않는다.
 
+**로컬 전용 게임:** 라이선스상 공개 저장소·Pages 에 올릴 수 없는 에셋을 쓰는 게임은 `games-local/<id>/` 에 같은 구조로 둔다. `.gitignore` 라 커밋되지 않고(커밋되면 CI 실패), 도구·검사는 `games/`·`community/` 와 함께 읽는다 (`engine/test/game-dirs.ts`). id 는 다른 곳과 겹치지 않게. CI·Pages 에는 없다.
+
 ## 새 게임 만들기
 샘플 게임은 **장르마다 하나**다. 새 엔진 기능은 새 게임을 만들지 않고 맞는 장르의 샘플에 넣어 보여 준다. 새 게임은 샘플에 없는 장르일 때만 만든다.
 1. `npm run new -- <id> --title "제목"` 으로 만든다. 늘 **빈 템플릿**(타이틀 씬 + 움직이는 자리표시 플레이어, 분홍·검정 체커 그림과 삑 소리)이라 그림·배경·음악·효과음을 게임마다 새로 만든다 (샘플끼리 같아 보이지 않게). 만든 직후 `npm run check`·`smoke` 를 통과한다. 다른 게임을 복사해서 시작하지 않는다: 필요한 기능은 `schema/systems.md` 에서 골라 game.json `systems` 에 넣는다. 다른 게임은 참고로 읽기만 한다.

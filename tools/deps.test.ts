@@ -33,6 +33,11 @@ test("규칙 위반을 잡는다 (층은 폴더로)", () => {
   assert.match(violation("engine/sim/world.ts", "../../games/ember-crypt/index.ts") ?? "", /engine 밖/);
   assert.match(violation("engine/sim/world.ts", "esbuild") ?? "", /npm 패키지/);
   assert.match(violation("games/a/bots.ts", "../b/bots.ts") ?? "", /다른 게임/);
+  // 로컬 전용 게임(games-local)도 같은 규칙: 자기 폴더·엔진 공개 API 만, 다른 뿌리의 게임과 서로 import 하지 않는다
+  assert.equal(violation("games-local/a/systems.ts", "./components.gen.ts"), undefined);
+  assert.match(violation("games-local/a/bots.ts", "../../engine/sim/world.ts") ?? "", /공개 API 가 아니다/);
+  assert.match(violation("games-local/a/bots.ts", "../../games/b/bots.ts") ?? "", /다른 게임/);
+  assert.match(violation("games/a/bots.ts", "../../games-local/b/bots.ts") ?? "", /다른 게임/);
   assert.match(violation("games/a/bots.ts", "../../engine/sim/world.ts") ?? "", /공개 API 가 아니다/);
   assert.match(violation("games/a/systems.ts", "../../engine/browser/browser.ts") ?? "", /공개 API 가 아니다/);
   assert.equal(violation("games/a/main.ts", "../../engine/browser/browser.ts"), undefined);

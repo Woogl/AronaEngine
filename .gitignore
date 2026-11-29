@@ -9,3 +9,5 @@ community/*/game.gen.json
 community/*/components.gen.ts
 community/*/systems.gen.ts
 tmp/
+# 로컬 전용 게임 (공개 저장소·Pages 에 올릴 수 없는 에셋). 커밋하면 CI 가 실패한다
+games-local/

@@ -65,7 +65,7 @@ function bytes(dir: string): { total: number; big: string[] } {
   return { total, big };
 }
 
-/** 저장소의 모든 커뮤니티 게임 검사 (+ 샘플 게임이 author 를 쓰지 않는지) */
+/** 저장소의 모든 커뮤니티 게임 검사 (+ 샘플·로컬 전용 게임이 author 를 쓰지 않는지) */
 export function communityErrors(base = "."): string[] {
   const errs: string[] = [];
   for (const g of gameFolders(base)) {
@@ -76,7 +76,8 @@ export function communityErrors(base = "."): string[] {
     } catch {
       continue; // JSON 오류는 layout·assemble 이 알린다
     }
-    if (g.root === "games") {
+    if (g.root !== "community") {
+      // 샘플(games/)과 로컬 전용(games-local/)은 커뮤니티 규칙 대상이 아니다
       if (def.author !== undefined) errs.push(`${where}/game.json: author 는 커뮤니티 게임(community/)만 쓴다`);
       continue;
     }

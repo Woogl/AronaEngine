@@ -16,6 +16,7 @@ const FOLDERS: Record<string, string> = {
   tools: "npm 스크립트로 돌리는 CLI·검사기 (package.json scripts)",
   games: "샘플 게임: 게임 하나 = 폴더 하나 (구조: docs/rules/game.md 게임 폴더 구조)",
   community: "커뮤니티 게임: 다른 사람이 PR 로 올린 게임, 구조는 games/ 와 같다 (CONTRIBUTING.md)",
+  "games-local": "로컬 전용 게임: 공개할 수 없는 에셋을 쓰는 게임, 구조는 games/ 와 같다 (.gitignore, 저장소에 없음)",
 };
 
 /** 첫 줄 `// 설명` (BOM 무시). 없으면 undefined */

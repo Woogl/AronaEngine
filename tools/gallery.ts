@@ -82,13 +82,16 @@ export function galleryPage(games: GalleryGame[], records: boolean, head: string
   };
   const items = games.filter((g) => g.root === "games").map(card).join("");
   const community = games.filter((g) => g.root === "community").map(card).join("");
+  // 로컬 전용 게임(games-local/)은 그 PC 의 빌드·개발 서버에만 있다 (CI·Pages 에는 폴더가 없어 칸도 없다)
+  const local = games.filter((g) => g.root === "games-local").map(card).join("");
+  const localHtml = local ? `<section id="local"><h2>로컬 전용 게임</h2><p class="lead">이 PC 에만 있는 게임입니다 (games-local/, 저장소·사이트에 올리지 않음).</p><ul>${local}</ul></section>` : "";
   const communityHtml =
     `<section id="community"><h2>커뮤니티 게임</h2><p class="lead">다른 사람이 AronaEngine 으로 만들어 올린 게임입니다. <a class="d" href="docs/contributing.html">내 게임 올리기</a></p>` +
     (community ? `<ul>${community}</ul>` : `<p class="lead">아직 올라온 게임이 없습니다. 첫 게임을 올려 주세요.</p>`) +
     `</section>`;
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AronaEngine Games</title>
 ${head}
-<style>body{margin:0;padding:24px 16px;background:#020617;color:#e2e8f0;font:16px/1.5 system-ui,sans-serif}main{max-width:1600px;margin:auto}.lead{margin:-8px 0 16px}#records{margin:24px 0 0;font-size:14px}#comments,#community{margin-top:32px}h2{margin:0 0 16px}.by{color:#cbd5e1;font-size:13px}
+<style>body{margin:0;padding:24px 16px;background:#020617;color:#e2e8f0;font:16px/1.5 system-ui,sans-serif}main{max-width:1600px;margin:auto}.lead{margin:-8px 0 16px}#records{margin:24px 0 0;font-size:14px}#comments,#community,#local{margin-top:32px}h2{margin:0 0 16px}.by{color:#cbd5e1;font-size:13px}
 ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px}
 li{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;position:relative;min-width:0;overflow-wrap:anywhere}li:hover{border-color:#38bdf8}
 a{color:#38bdf8;font-size:18px;font-weight:600;text-decoration:none}a b{display:block}li a::after{content:"";position:absolute;inset:0}.d{font-size:inherit;font-weight:400}p{margin:4px 0 0;color:#94a3b8;font-size:14px}
@@ -96,6 +99,6 @@ a{color:#38bdf8;font-size:18px;font-weight:600;text-decoration:none}a b{display:
 #records button{margin:0 0 0 4px;padding:4px 10px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#e2e8f0;font:inherit;font-size:12px;cursor:pointer}
 img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;border-radius:8px;margin-bottom:10px;background:#000;image-rendering:pixelated}
 @media (max-width:600px){ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}li{padding:8px}a{font-size:15px}p,.by{font-size:12px}.f span{font-size:11px;padding:0 5px}}</style></head>
-<body><main><h1>AronaEngine Games</h1><p class="lead"><a class="d" href="docs/index.html">엔진 문서</a></p><ul>${items}</ul>${communityHtml}${records ? RECORDS_HTML : ""}${galleryComments()}</main>
+<body><main><h1>AronaEngine Games</h1><p class="lead"><a class="d" href="docs/index.html">엔진 문서</a></p><ul>${items}</ul>${communityHtml}${localHtml}${records ? RECORDS_HTML : ""}${galleryComments()}</main>
 ${records ? `<script>${RECORDS_SCRIPT}</script>` : ""}</body></html>`;
 }

@@ -1,10 +1,10 @@
-// 게임 폴더가 있는 곳: games/<id>/ (샘플 게임, 엔진의 얼굴) 과 community/<id>/ (다른 사람이 PR 로 올린 커뮤니티 게임). 두 곳의 폴더 구조는 같고 id 는 겹치지 않는다.
+// 게임 폴더가 있는 곳: games/<id>/ (샘플 게임, 엔진의 얼굴), community/<id>/ (다른 사람이 PR 로 올린 커뮤니티 게임), games-local/<id>/ (로컬 전용: 라이선스상 공개할 수 없는 에셋을 쓰는 게임. .gitignore 라 저장소·CI·Pages 에 없고 커밋되면 CI 가 실패한다). 세 곳의 폴더 구조는 같고 id 는 겹치지 않는다.
 // 도구(tools/)와 계약 테스트가 게임 id 로 폴더를 찾을 때 이 파일 하나만 쓴다.
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-/** 게임 폴더를 두는 최상위 폴더 (샘플 → 커뮤니티 순서. 게임 목록도 이 순서로 칸을 나눈다) */
-export const GAME_ROOTS = ["games", "community"] as const;
+/** 게임 폴더를 두는 최상위 폴더 (샘플 → 커뮤니티 → 로컬 전용 순서. 게임 목록도 이 순서로 칸을 나눈다) */
+export const GAME_ROOTS = ["games", "community", "games-local"] as const;
 export type GameRoot = (typeof GAME_ROOTS)[number];
 
 export interface GameFolder {

@@ -13,5 +13,5 @@
     "types": ["node"],
     "skipLibCheck": true
   },
-  "include": ["engine", "modules", "games", "community", "tools"]
+  "include": ["engine", "modules", "games", "community", "games-local", "tools"]
 }

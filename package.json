@@ -4,7 +4,7 @@
   "scripts": {
     "postinstall": "node tools/schema.ts && node tools/assemble.ts",
     "typecheck": "tsc",
-    "test": "node --test \"games/**/*.test.ts\" \"community/**/*.test.ts\" \"engine/**/*.test.ts\" \"modules/**/*.test.ts\" \"tools/**/*.test.ts\"",
+    "test": "node --test \"games/**/*.test.ts\" \"community/**/*.test.ts\" \"games-local/**/*.test.ts\" \"engine/**/*.test.ts\" \"modules/**/*.test.ts\" \"tools/**/*.test.ts\"",
     "sim": "node tools/sim.ts",
     "build": "node tools/build.ts",
     "check": "npm run schema && npm run migrate -- --check && npm run assemble && npm run typecheck && npm run lint && npm run naming && npm run format:check && npm run deps && npm run map -- --check && npm run layout && npm run community && npm run docs:size && npm run api && npm test && npm run build",

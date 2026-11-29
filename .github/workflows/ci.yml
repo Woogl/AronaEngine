@@ -48,6 +48,8 @@ jobs:
         run: npm run map -- --check
       - name: 생성물이 커밋되지 않았다
         run: test -z "$(git ls-files schema dist '*/*/game.gen.json' '*/*/components.gen.ts' '*/*/systems.gen.ts')"
+      - name: 로컬 전용 게임(games-local/)이 커밋되지 않았다 (라이선스상 공개할 수 없는 에셋)
+        run: test -z "$(git ls-files games-local)"
       - name: 게임 폴더 구조
         run: npm run layout
       - name: 커뮤니티 게임 (만든 사람·태그·에셋 출처·크기, PR 은 새 게임이 자기 폴더만 고치는지)
