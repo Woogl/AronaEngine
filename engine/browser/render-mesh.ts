@@ -4,6 +4,7 @@
 import type { GltfModel } from "./gltf.ts";
 import { clipTime, poseModel } from "./gltf-pose.ts";
 import { buildMesh, MESH_VERTEX_FLOATS } from "./mesh-build.ts";
+import { boundOf, frustum, type Sphere } from "./mesh-cull.ts";
 import { parseColor } from "./render-atlas.ts";
 import { MAX_POINT_LIGHTS, viewAxes, type View3d } from "../sim/camera.ts";
 import { MESH_STRIDE, type DrawCmd } from "../sim/draw.ts";
@@ -148,11 +149,14 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
     return buffer;
   };
   const meshes = new WeakMap<SolidSpriteDef | TerrainDef, Part[]>();
+  /** 조각 묶음을 감싸는 공 (시야 밖 입체를 걸러 낼 때) */
+  const bounds = new WeakMap<Part[], Sphere | undefined>();
   const meshOf = (sp: SolidSpriteDef | TerrainDef) => {
     let m = meshes.get(sp);
     if (!m) {
       const data = buildMesh(sp);
       meshes.set(sp, (m = [{ buffer: upload(data, BUF.VERTEX), count: data.length / MESH_VERTEX_FLOATS, texture: white }]));
+      bounds.set(m, boundOf([data]));
     }
     return m;
   };
@@ -174,6 +178,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
       const image = src.gltf.materials[p.material]?.image;
       return { buffer: (slot[i] = upload(p.vertices, BUF.VERTEX, slot[i])), count: p.indices.length, index: m.indices[i], texture: image === undefined ? white : (m.textures[image] ?? white) };
     });
+    bounds.set(parts, boundOf(posed.map((p) => p.vertices)));
     if (!clip) m.rest.set(scale, parts);
     return parts;
   };
@@ -223,16 +228,20 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         const groups = new Map<object | string, MeshCmd[]>();
         for (const c of cmds) groups.get(keyOf(c))?.push(c) ?? groups.set(keyOf(c), [c]);
         const clear: { c: MeshCmd; k: number; far: number }[] = []; // 비치는 입체 (명령, 그 안 번호, 눈에서의 거리²)
+        // 시야 밖 입체는 보내지 않는다 (화면이 바뀌지 않는다: 조금이라도 걸칠 수 있으면 그린다)
+        const dist = Math.hypot(view.target[0] - view.eye[0], view.target[1] - view.eye[1], view.target[2] - view.eye[2]) || 1;
+        const seen = frustum(view, width, height, dist * FAR_RATIO);
         for (const list of groups.values()) {
-          const first = n;
+          const first = n, parts = partsOf(list[0]), bound = bounds.get(parts);
           for (const c of list) {
             const tint = parseColor(c.color), at = c.at;
             for (let k = 0, s = 0; s < at.length; k++, s += MESH_STRIDE) {
+              if (bound && !seen(bound, at[s], at[s + 1], at[s + 2], at[s + 3], at[s + 5], at[s + 6], at[s + 7], at[s + 8])) continue;
               if (at[s + 4] < 1 || tint[3] < 1) clear.push({ c, k, far: (at[s] - view.eye[0]) ** 2 + (at[s + 1] - view.eye[1]) ** 2 + (at[s + 2] - view.eye[2]) ** 2 });
               else put(c, k, tint);
             }
           }
-          if (n > first) for (const mesh of partsOf(list[0])) draws.push({ mesh, first, count: n - first, sheer: false });
+          if (n > first) for (const mesh of parts) draws.push({ mesh, first, count: n - first, sheer: false });
         }
         for (const { c, k } of clear.sort((p, q) => q.far - p.far)) {
           for (const mesh of partsOf(c)) draws.push({ mesh, first: n, count: 1, sheer: true });

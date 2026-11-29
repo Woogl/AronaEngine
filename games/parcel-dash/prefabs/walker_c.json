@@ -2,5 +2,5 @@
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "collider": {"shape":"circle","w":24,"h":24},
   "sprite": "walker_c_idle",
-  "components": {"walker":{},"walker_c":{},"body3d":{"kind":"kinematic"},"height":{"tall":62},"look":{}}
+  "components": {"walker":{},"walker_c":{},"height":{"tall":62},"look":{}}
 }
