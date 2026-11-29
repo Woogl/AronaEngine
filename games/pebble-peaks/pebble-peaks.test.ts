@@ -1,4 +1,4 @@
-// 게임 계약 테스트 + 규칙 테스트 (조각 줍기, 다 모으면 승리).
+// 게임 계약 테스트 + 규칙 테스트 (조각 줍기, 다 모으면 깨어나는 수정, 그림자).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { has } from "../../engine/sim/components.ts";
@@ -31,7 +31,7 @@ test("조각에 닿으면 조각이 사라지고 score 가 1 오른다", () => {
   assert.equal(entities(s.state).filter((e) => has(e, C.shard)).length, before - 1);
 });
 
-test("가만히 있으면 끝나지 않고, 조각을 다 모으면 이긴다", () => {
+test("가만히 있으면 끝나지 않고, 봇은 조각을 다 모으고 수정에 닿아 이긴다", () => {
   const idle = runHeadless(def, systems, { seed: 1, maxTicks: 1200, policy: game.bots.idle });
   assert.equal(idle.final.status, "playing");
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 3600, policy: collector });
@@ -89,8 +89,33 @@ test("그림자: 플레이어 발밑 땅에 붙어 따라가고, 뛰면 땅에 �
   const of = (c: string) => entities(s.state).find((e) => has(e, c));
   s.hold("right", 30);
   const [p, sh] = [of(C.player), of(C.shadow)];
-  assert.ok(p && sh && Math.abs(p.pos.x - sh.pos.x) < 1e-6 && Math.abs(Number(sh.components.height.z) - Number(p.components.height.z) - 2) < 1e-6);
+  assert.ok(p && sh && Math.abs(p.pos.x - sh.pos.x) < 1e-6 && Math.abs(p.pos.y - sh.pos.y) < 1e-6 && Math.abs(Number(sh.components.height.z) - Number(p.components.height.z) - 2) < 1e-6);
   s.hold("jump", 12);
   const [air, low] = [of(C.player), of(C.shadow)];
   assert.ok(air && low && Number(air.components.height.z) > Number(low.components.height.z) + 30 && Number(low.components.look.scale) < 1);
+});
+
+test("잠든 수정에는 닿아도 이기지 않는다", () => {
+  const s = started();
+  let reached = false;
+  for (let i = 0; i < 1500 && !reached; i++) {
+    const me = entities(s.state).find((e) => has(e, C.player)), goal = entities(s.state).find((e) => has(e, C.beacon));
+    if (!me || !goal) break;
+    const dx = goal.pos.x - me.pos.x, dy = goal.pos.y - me.pos.y;
+    reached = Math.abs(dx) < 20 && Math.abs(dy) < 20 && Number(me.components.height.z) > 100;
+    // 상자(480, 330)를 밟고 고원으로: 먼저 상자 오른쪽 아래로 간 뒤 왼쪽 위로 뛰며 간다
+    s.hold([dx > 8 ? "right" : dx < -8 ? "left" : "", dy > 8 ? "down" : dy < -8 ? "up" : "", i % 40 < 30 ? "jump" : ""].filter(Boolean), 1);
+  }
+  assert.ok(reached, "수정 자리에 닿는다");
+  s.hold([], 30);
+  assert.deepEqual([s.state.scene, s.state.status], ["play", "playing"]);
+});
+
+test("그림자: 섬 밖 허공에서는 감춘다", () => {
+  const s = started();
+  const shadow = () => entities(s.state).find((e) => has(e, C.shadow));
+  assert.equal(shadow()?.components.look.alpha, 0.4);
+  s.within(600, () => shadow()?.components.look.alpha === 0, "오른쪽으로 계속 가면 섬 밖으로 나가 그림자가 사라진다", "right");
+  const me = entities(s.state).find((e) => has(e, C.player));
+  assert.ok(me && Number(me.components.height.z) > -200, "떨어지기 시작하자마자 (바닥 아래로 한참 내려가기 전에) 감춘다");
 });

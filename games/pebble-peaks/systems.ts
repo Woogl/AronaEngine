@@ -21,39 +21,38 @@ const collect = system(
       for (let r = 0; state && r < t.ids.length; r++) [state[r], color[r]] = ["awake", p.glow];
     }
     v[V.hint] = p.hint;
-    ctx.emit(p.event, 0);
+    ctx.emit(p.event);
   },
 );
 
-const finish = system({ on: ref("event"), tag: ref("component") }, "on 이벤트(b=tag 엔티티)의 수정이 깨어 있으면 승리", (ctx, p) => {
+const finish = system({ on: ref("event") }, "on 이벤트(b=수정)의 수정이 깨어 있으면 승리", (ctx, p) => {
   for (const { b } of ctx.events(p.on)) {
-    for (const t of ctx.tables(p.tag)) {
-      const state = fieldCol(t, F.beacon.state);
-      for (let r = 0; state && r < t.ids.length; r++) if (t.ids[r] === b && state[r] === "awake") ctx.game.status = "won";
-    }
+    const at = ctx.locate(b);
+    if (at && fieldCol(at.t, F.beacon.state)?.[at.row] === "awake") ctx.game.status = "won";
+  }
+});
+
+const shadowDrop = system({ tag: tags(), to: num() }, "tag 엔티티(그림자)의 높이를 to 로 내려 둔다. 바로 뒤의 standOnTerrain 이 땅이 있는 자리에서만 다시 올리므로, to 에 남아 있으면 발밑에 땅이 없는 것이다", (ctx, p) => {
+  for (const t of ctx.tables(p.tag)) {
+    const z = numCol(t, F.height.z);
+    for (let r = 0; z && r < t.ids.length; r++) z[r] = p.to;
   }
 });
 
 const shadowUnder = system(
-  { tag: tags(), of: ref("component"), lift: num(), fade: num(), shrink: num() },
-  "tag 엔티티(그림자)를 of 엔티티의 발밑에 둔다: x·y 는 그대로 따라가고, 높이는 standOnTerrain 이 둔 땅 높이 (of 가 상자 위에 서 있으면 그 발 높이 + lift). 높이 뜰수록 작아지고 (shrink px 에서 절반), 땅보다 아래로 떨어지면 감춘다 (fade: 평소 투명도)",
+  { tag: tags(), none: num(), lift: num(), fade: num(), shrink: num(), minScale: num() },
+  "tag 엔티티(그림자, 부모의 자식)를 부모 발밑에 맞춘다 (x·y 는 followParent, 땅 높이는 standOnTerrain 이 먼저 둔다): 부모가 서 있으면 그 발 높이 + lift (상자 위), 높이 뜰수록 작아지고 (shrink px 마다 1 씩, minScale 까지), 높이가 none 이거나 (발밑에 땅이 없다) 부모가 그림자보다 아래면 감춘다 (fade: 평소 투명도)",
   (ctx, p) => {
-    let x = 0, y = 0, z = 0, ground = false, found = false;
-    for (const t of ctx.tables(p.of)) {
-      const c = core(t), hz = numCol(t, F.height.z);
-      if (!hz || !t.ids.length) continue;
-      [x, y, z, ground, found] = [c.x[0], c.y[0], hz[0], c.onGround[0] === true, true];
-    }
-    if (!found) return;
     for (const t of ctx.tables(p.tag)) {
-      const c = core(t), hz = numCol(t, F.height.z), alpha = numCol(t, F.look.alpha), scale = numCol(t, F.look.scale);
-      if (!hz || !alpha || !scale) continue;
+      const hz = numCol(t, F.height.z), alpha = numCol(t, F.look.alpha), scale = numCol(t, F.look.scale), parent = numCol(t, F.parent.id);
+      if (!hz || !alpha || !scale || !parent) continue;
       for (let r = 0; r < t.ids.length; r++) {
-        if (ground) hz[r] = z + p.lift;
-        const up = z - hz[r];
-        alpha[r] = up < -p.lift * 2 ? 0 : p.fade;
-        scale[r] = 1 - Math.min(0.5, Math.max(0, up) / (p.shrink * 2));
-        [c.x[r], c.y[r]] = [x, y];
+        const at = ctx.locate(parent[r]);
+        const z = at && numCol(at.t, F.height.z)?.[at.row];
+        if (!at || z === undefined) continue;
+        if (core(at.t).onGround[at.row] === true) hz[r] = z + p.lift;
+        alpha[r] = hz[r] === p.none || z + p.lift < hz[r] ? 0 : p.fade;
+        scale[r] = Math.max(p.minScale, 1 - Math.max(0, z - hz[r]) / p.shrink);
       }
     }
   },
@@ -86,4 +85,4 @@ const pace = system({ tag: tags(), walk: num(), run: num() }, "tag 엔티티의 
   }
 });
 
-export const systems: SystemRegistry = { collect, fallBack, finish, pace, shadowUnder, turnCamera };
+export const systems: SystemRegistry = { collect, fallBack, finish, pace, shadowDrop, shadowUnder, turnCamera };
