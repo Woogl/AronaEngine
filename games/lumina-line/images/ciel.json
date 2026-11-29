@@ -371,7 +371,7 @@
     }
   ],
   "meta": {
-    "app": "Blender toon bake (VRoid model)",
+    "app": "bake.py (Blender)",
     "image": "ciel.png",
     "size": {"w":1344,"h":1008},
     "frameTags": [
