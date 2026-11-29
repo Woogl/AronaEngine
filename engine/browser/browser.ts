@@ -6,6 +6,9 @@ import { createFx } from "./fx.ts";
 import { createInput } from "./input.ts";
 import { createInspector } from "./inspector.ts";
 import { createKeymap, openKeySettings } from "./keys.ts";
+import { openLobby } from "./lobby.ts";
+import type { Link } from "./net.ts";
+import { createOnline, type Online } from "./online.ts";
 import { viewSize } from "../sim/camera.ts";
 import { buildFrame, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
@@ -220,12 +223,14 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   const keymap = createKeymap(def);
   const input = createInput(def, canvas, keymap.actionOf, () => audio.unlock()); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리
+  // 다시 시작 (R, 끝난 화면의 탭·패드 버튼). 온라인 판은 방을 만든 쪽이 새 판을 열어 둘이 함께 다시 시작한다
+  const again = () => (online ? online.again() : reset((seed + 1) | 0));
   addEventListener("keydown", (e) => {
-    if (e.key === "r" || e.key === "R") reset((seed + 1) | 0);
+    if (e.key === "r" || e.key === "R") again();
   });
   // 게임 종료 화면에서 캔버스를 탭/클릭하면 재시작
   canvas.addEventListener("pointerdown", () => {
-    if (state.status !== "playing") reset((seed + 1) | 0);
+    if (state.status !== "playing") again();
   });
   const touchPad = shouldShowTouch() ? createTouchPad(def, input.touch, () => audio.unlock()) : undefined;
 
@@ -254,6 +259,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   // 되감기: 이번 판의 n틱째 상태를 보여 준다 (멈춘다). 다시 돌리면 거기서 이어 간다
   const seek = (n: number) => {
+    if (online) return; // 온라인 판은 둘이 같은 틱을 돌아야 한다: 되감기·값 고치기는 혼자 하는 판에서만
     at = clampTick(timeline, n);
     paused = true;
     state = stateAt(timeline, def, systems, at);
@@ -263,6 +269,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   // 값 고치기: 고치면 지금까지의 리플레이가 재현되지 않으므로, 지금까지를 한 판으로 남기고 고친 State 를 시작으로 새 판을 연다
   const edit = (next: State) => {
+    if (online) return;
     keepRound(true);
     newRound(next, true);
     draw();
@@ -278,12 +285,55 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     setField: (id, path, value) => edit(withField(state, id, path, value)),
     setPaused: (p) => void (paused = p),
     stepOnce: () => {
-      if (state.status !== "playing") return;
+      if (state.status !== "playing" || online) return;
       tick(input.read());
       fx.update(1 / def.tickRate);
       draw();
     },
   });
+  // 온라인 판 (game.json online, engine/browser/online.ts): 이어지면 틱을 넷플레이 세션이 돌린다. 되감기·값 고치기·플레이 기록은 혼자 하는 판에서만 된다
+  let online: Online | undefined;
+  const connect = (link: Link, local: number) => {
+    online = createOnline(
+      {
+        def,
+        systems,
+        build: BUILD,
+        readInput: () => input.read(1),
+        padPressed: () => input.anyPadButton(),
+        now: () => performance.now(),
+        loadSave: save.load,
+        pickSave: save.pick,
+        writeSave: save.write,
+        begin: (s, sv) => {
+          keepRound(true); // 혼자 하던 판은 여기서 끝난다 (온라인 판은 기록하지 않는다)
+          seed = s;
+          saved = sv;
+          newRound(createState(def, seed, saved), false);
+          fx.clear();
+          shown = undefined;
+          return state;
+        },
+        show: (next, events) => {
+          const depth = state.below.length;
+          state = next;
+          audio.onEvents(events);
+          fx.onEvents(events, state.scene, shown);
+          if (state.below.length !== depth) fx.clearWorld();
+        },
+        left: () => {
+          online = undefined;
+          saved = save.load(); // 참가한 쪽은 상대의 저장값으로 하던 판이었다: 내 저장값으로 돌아간다
+          newRound(createState(def, seed, saved), false);
+          fx.clear();
+          shown = undefined;
+        },
+      },
+      link,
+      local,
+      (Date.now() % 1e9) | 0,
+    );
+  };
   const dtMs = 1000 / def.tickRate;
   let acc = 0;
   let last = performance.now();
@@ -293,8 +343,20 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     last = now;
     if (loading) acc = 0;
     while (!paused && acc >= dtMs) {
-      if (state.status === "playing") {
+      if (online) online.tick();
+      else if (state.status === "playing") {
         tick(input.read());
+        // 온라인 방 화면: game.json online 이벤트가 나면 연다 (키 설정 화면과 같은 규칙). 이어지면 온라인 판이 시작된다
+        if (def.online && state.events.some((e) => e.type === def.online)) {
+          paused = true;
+          input.clear();
+          touchPad?.reset();
+          openLobby(def, state, (link, local) => {
+            input.clear();
+            paused = false;
+            if (link && local) connect(link, local);
+          });
+        }
         // 키 설정 화면: game.json keySettings 이벤트가 나면 연다. 열려 있는 동안 시뮬레이션은 멈춘다 (사람이 실시간으로 할 때만: step() 으로 돌리는 도구·봇에는 뜨지 않는다)
         if (def.keySettings && state.events.some((e) => e.type === def.keySettings)) {
           paused = true;
@@ -305,6 +367,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       } else if (input.anyPadButton() && state.tick > 0) reset((seed + 1) | 0);
       acc -= dtMs;
     }
+    online?.frame(now);
     if (paused) acc = 0;
     else fx.update(elapsed / 1000);
     draw();
@@ -313,6 +376,10 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   requestAnimationFrame(frame);
 
+  /** 판을 혼자 되감거나 고치는 디버그 API 는 온라인 판에서 오류다 (둘이 같은 틱을 돌아야 한다) */
+  const soloOnly = (name: string) => {
+    if (online) throw new Error(`${name}: 온라인 판에서는 쓸 수 없다 (혼자 하는 판에서만)`);
+  };
   const api = {
     def,
     getState: () => structuredClone(state),
@@ -328,9 +395,11 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     inspect: (on?: boolean) => (on === undefined ? inspector.enabled : (inspector.enabled = on)),
     pause: () => void (paused = true),
     resume: () => void (paused = false),
-    reset: (s?: number) => reset(s),
+    /** 다시 시작 (온라인 판은 방을 만든 쪽이 새 판을 열어 둘이 함께: 시드는 그쪽이 정한다) */
+    reset: (s?: number) => (online ? online.again() : reset(s)),
     /** 일시정지 상태에서 n틱 진행 (AI가 결정론적으로 조작할 때). 포인터는 "@x,y" 액션으로 (화면 좌표) */
     step: (n = 1, actions: string[] = []) => {
+      soloOnly("step");
       for (let i = 0; i < n && state.status === "playing"; i++) {
         tick(actions);
         fx.update(1 / def.tickRate);
@@ -339,11 +408,11 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       return api.getState();
     },
     /** 되감기: 이번 판의 n틱째(0 ~ 지금까지 돌린 틱 수) 상태로 가서 멈춘다. 거기서 step·resume 하면 그 뒤 기록을 버리고 이어 간다 */
-    seek: (n: number) => (seek(n), api.getState()),
+    seek: (n: number) => (soloOnly("seek"), seek(n), api.getState()),
     /** 변수 값을 고친다 (같은 타입만). 고친 State 가 새 리플레이의 시작이 된다 (exportReplay 의 그 판에 start 로 남는다) */
-    setVar: (name: string, value: Scalar) => (edit(withVar(state, name, value)), api.getState()),
+    setVar: (name: string, value: Scalar) => (soloOnly("setVar"), edit(withVar(state, name, value)), api.getState()),
     /** 엔티티 값을 고친다: path 는 pos.x·vel.y 같은 코어 값이나 "컴포넌트.필드". 고친 State 가 새 리플레이의 시작이 된다 */
-    setField: (id: number, path: string, value: Scalar) => (edit(withField(state, id, path, value)), api.getState()),
+    setField: (id: number, path: string, value: Scalar) => (soloOnly("setField"), edit(withField(state, id, path, value)), api.getState()),
     /** 지금 상태를 그린 프레임이 화면에 오르면 끝나는 Promise (일시정지 중에 스크린샷을 찍기 전에 기다린다. 화면 출력은 한두 프레임 늦고 readback 출력은 더 늦다) */
     shown: () =>
       new Promise<void>((done, fail) => {
@@ -377,6 +446,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     particles: () => fx.count,
     /** 저장 데이터 삭제 (다음 reset 부터 기본값) */
     clearSave: () => {
+      soloOnly("clearSave");
       keepRound(true);
       save.clear();
       saved = {};
@@ -384,6 +454,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       fx.clear();
       shown = undefined;
     },
+    /** 온라인 판의 상태 (혼자 하는 판이면 undefined): 내 플레이어 번호, 판 번호, 세션 틱, 기다린·되감은 횟수, 확정된 틱의 해시들 (두 기기의 같은 틱 해시가 같아야 한다) */
+    online: () => online?.info(),
     /** 플레이 기록: 이 브라우저에 쌓인 지난 판들 + 지금 판(마지막). 파일로 저장 → `npm run sim -- <game> --replay file.json` 으로 재현 */
     exportReplay: (): PlayLog => plays.with(round()),
   };

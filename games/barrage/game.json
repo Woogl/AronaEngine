@@ -14,7 +14,8 @@
     "down": {"keys":["ArrowDown"]},
     "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]},
     "steer": {"keys":[],"mouse":["left"]},
-    "precise": {"keys":["Shift"],"pad":["B","RB"],"label":"정밀"}
+    "precise": {"keys":["Shift"],"pad":["B","RB"],"label":"정밀"},
+    "online": {"keys":["o"],"label":"온라인"}
   },
   "vars": {"score":0,"damage":0,"best":0,"graze":0,"bossHp":400,"bossMax":400,"defeat":0},
   "players": {
@@ -24,6 +25,7 @@
   },
   "save": {"vars":["best"]},
   "startScene": "title",
+  "online": "online",
   "backdrop": {
     "sky": ["#020108","#0a0424","#14062e"],
     "stars": {"count":60,"colors":["#00f0ff","#ff2bd6","#7a5cff"],"speed":160,"size":2},

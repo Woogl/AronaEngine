@@ -92,8 +92,10 @@ test("검증: 플레이어 수·키·pawn 번호·플레이어별 값 참조를 
   assert.match(errs((d) => (d.hud = [{ text: "{p1.coins}", x: 0, y: 0 }])), /없는 변수 \{p1\.coins\}/);
   assert.match(errs((d) => ((d.scenes = { play: { players: { vars: { lives: "x" } } } }), (d.startScene = "play"))), /scenes\.play\.players\.vars\.lives/);
   assert.match(errs((d) => (d.players!.vars = { Score: 0 })), /players\.vars\.Score: 이름은/);
+  assert.match(errs((d) => (d.online = "nope")), /online: "nope" 를 발생시키는 버튼·시스템이 없음/);
   const solo = base();
   solo.players = undefined;
   solo.hud = [];
+  assert.match(validateDef({ ...solo, online: "nope" }, systems).join("\n"), /online: 온라인은 기기마다 한 플레이어라 players\.count 가 2 이상/);
   assert.match(validateDef(solo, systems).join("\n"), /prefabs\.two\.components\.pawn\.player: 1~1/, "players 가 없는 게임에는 1번뿐이다");
 });
