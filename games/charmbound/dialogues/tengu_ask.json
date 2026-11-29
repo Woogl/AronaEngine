@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/dialogues.schema.json",
+  "lines": [
+    {"speaker":"{@tengu}","text":"{@tenguAsk1}"},
+    {"speaker":"{@tengu}","text":"{@tenguAsk2}","choices":["{@yes}","{@no}"]}
+  ]
+}
