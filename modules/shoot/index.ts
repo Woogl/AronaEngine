@@ -24,7 +24,8 @@ const shoot = system(
     tag: tags(),
     shot: ref("prefab"),
     speed: num(),
-    everyTicks: num(),
+    everyTicks: opt(num()),
+    everyBeats: opt(num()),
     action: opt(ref("action")),
     trigger: opt(oneOf(["hold", "press"]), "hold"),
     aim: opt(oneOf(["down", "up", "left", "right", "facing"]), "down"),
@@ -48,11 +49,13 @@ const shoot = system(
     states: opt(arr(str())),
     fireEvent: opt(emits()),
   },
-  "tag 엔티티가 shot 을 speed 로 쏜다. 언제: action 을 누르는 동안(trigger press 면 새로 누른 틱만) 엔티티마다 everyTicks 간격, 없으면 sceneTick 기준 같은 박자. 방향: aimAt 컴포넌트의 첫 엔티티 쪽(가까운 것 아님), 아니면 aim. upAction 을 누르면 위 (diagonalUp 이면 left·right 도 누를 때 바라보는 쪽 위 45°, 그 액션이 없으면 대각선 없음, upSkipIf 필드 > 0 이면 못 겨눔). lift 도 위로. lob(탄 중력 px/s²)이면 aimAt 거리에 떨어지게 lift 도로 던짐 (speed 까지). 모양: count 발을 spread 도 부채꼴(360 이면 고리), turn 도씩 나선, ±jitter 도, gap 이면 나란히. muzzle px 앞에서 (pivot [x,y] 만큼 옮긴 총 자리, x 는 facing 따라). 거르기: reach(aimAt 거리), lineOfSight(solid 가 안 가릴 때), onlyIf/skipIf 필드 > 0, states(fsm.state 중 하나, 이름 검증 없음). 쏘면 fireEvent",
+  "tag 엔티티가 shot 을 speed 로 쏜다. 언제: action 을 누르는 동안(trigger press 면 새로 누른 틱만) 엔티티마다 everyTicks 간격, 없으면 everyTicks 틱마다 자동(sceneTick 기준) 또는 everyBeats 박마다 (ctx.music). 방향: aimAt 컴포넌트의 첫 엔티티 쪽(가까운 것 아님), 아니면 aim. upAction 을 누르면 위 (diagonalUp 이면 left·right 도 누를 때 바라보는 쪽 위 45°, 그 액션이 없으면 대각선 없음, upSkipIf 필드 > 0 이면 못 겨눔). lift 도 위로. lob(탄 중력 px/s²)이면 aimAt 거리에 떨어지게 lift 도로 던짐 (speed 까지). 모양: count 발을 spread 도 부채꼴(360 이면 고리), turn 도씩 나선, ±jitter 도, gap 이면 나란히. muzzle px 앞에서 (pivot [x,y] 만큼 옮긴 총 자리, x 는 facing 따라). 거르기: reach(aimAt 거리), lineOfSight(solid 가 안 가릴 때), onlyIf/skipIf 필드 > 0, states(fsm.state 중 하나, 이름 검증 없음). 쏘면 fireEvent",
   (ctx, p) => {
     const tick = ctx.game.sceneTick;
-    if (!p.action && tick % p.everyTicks !== 0) return;
-    const volley = Math.floor(tick / p.everyTicks);
+    const every = p.everyTicks ?? 0;
+    if (p.everyBeats !== undefined && !ctx.music?.onBeat(p.everyBeats)) return;
+    if (p.everyBeats === undefined && !p.action && tick % every !== 0) return;
+    const volley = p.everyBeats !== undefined ? Math.floor((ctx.music?.beat ?? 0) / p.everyBeats) : Math.floor(tick / every);
     const target = p.aimAt ? firstPos(ctx, p.aimAt) : undefined;
     if (p.aimAt && p.reach !== undefined && !target) return;
     const ring = p.spread >= 360;
@@ -66,7 +69,7 @@ const shoot = system(
       if (p.skipIf !== undefined && (numCol(t, p.skipIf)?.[row] ?? 0) > 0) continue;
       if (p.states && !p.states.includes(String(fieldCol(t, "fsm.state")?.[row]))) continue;
       const last = numCol(t, "shooter.last");
-      if (p.action && last && tick - last[row] < p.everyTicks) continue;
+      if (p.action && last && tick - last[row] < every) continue;
       const c = core(t);
       // 총 자리: 몸 가운데에서 pivot 만큼 (x 는 바라보는 쪽). 조준·시야도 여기서 잰다
       const x = c.x[row] + p.pivot[0] * (c.facing[row] || 1), y = c.y[row] + p.pivot[1];
@@ -110,7 +113,16 @@ const shoot = system(
       if (p.fireEvent) ctx.emit(p.fireEvent, t.ids[row]);
     }
   },
-  { components: { shooter: SHOOTER } },
+  {
+    components: { shooter: SHOOTER },
+    check: (p, def) => {
+      if (p.action !== undefined) return p.everyTicks === undefined || p.everyBeats !== undefined ? "action(버튼 사격)에는 everyTicks 만 쓴다 (everyBeats 는 자동 사격용)" : undefined;
+      if ((p.everyTicks === undefined) === (p.everyBeats === undefined)) return "everyTicks 와 everyBeats 중 하나만 적는다";
+      if (p.everyBeats === undefined) return undefined;
+      if (!(Number(p.everyBeats) > 0)) return "everyBeats 는 양수 박 수";
+      return Object.values(def.music ?? {}).some((m) => m.bpm) ? undefined : "everyBeats 는 bpm 이 있는 곡(music)이 있어야 쏜다";
+    },
+  },
 );
 
 export const systems: SystemRegistry = { shoot };
