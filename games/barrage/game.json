@@ -53,18 +53,47 @@
     "wreck": {},
     "first": {},
     "second": {},
-    "hint": {}
+    "hint": {},
+    "boss_marker": {},
+    "boss_lock": {}
   },
   "initial": [
     {"prefab":"player","pos":{"x":240,"y":560}},
     {"prefab":"boss","pos":{"x":240,"y":110}},
-    {"prefab":"join_hint","pos":{"x":368,"y":61}}
+    {"prefab":"join_hint","pos":{"x":368,"y":61}},
+    {"prefab":"boss_marker","pos":{"x":240,"y":630}}
   ],
   "systems": [
     {"use":"inputMove","with":{"tag":"player","speed":240}},
     {"use":"followPointer","with":{"tag":"player","speed":300}},
     {"use":"preciseMove","with":{"tag":"player","action":"precise","factor":0.45,"dot":"hitbox"}},
     {"use":"sway","with":{"tag":"boss","amplitude":150,"periodTicks":420}},
+    {"use":"trackX","with":{"tag":"boss_marker","target":"boss"}},
+    {"use":"tween","with":{"tag":"boss_lock","field":"look.angle","from":0,"to":360,"seconds":8,"repeat":"loop"}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "boss_lock",
+        "field": "look.scale",
+        "from": 0.94,
+        "to": 1.06,
+        "seconds": 0.6,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
+    {
+      "use": "tween",
+      "with": {
+        "tag": "boss_marker",
+        "field": "look.alpha",
+        "from": 0.55,
+        "to": 1,
+        "seconds": 0.6,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
     {
       "use": "shoot",
       "with": {"tag":"first","shot":"shot","speed":720,"everyTicks":6,"aim":"up","count":2,"gap":12,"muzzle":6}
