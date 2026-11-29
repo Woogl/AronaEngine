@@ -1,0 +1,80 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":320,"height":192,"background":"#121618"},
+  "tilemap": {
+    "tileSize": 16,
+    "legend": {
+      "一": {"solid":true},
+      "丁": {"sprite":"wall_5_0","solid":true},
+      "丂": {"sprite":"wall_6_0","solid":true},
+      "七": {"sprite":"wall_7_0","solid":true},
+      "丄": {"sprite":"wall_8_0","solid":true},
+      "丅": {"sprite":"wall_9_0","solid":true},
+      "丆": {"sprite":"wall_5_1","solid":true},
+      "万": {"sprite":"element_2_9","solid":true},
+      "丈": {},
+      "三": {"sprite":"element_13_4"},
+      "上": {"sprite":"element_14_4"},
+      "下": {"sprite":"element_15_4"},
+      "丌": {"sprite":"element_4_9","solid":true},
+      "不": {"sprite":"wall_9_1","solid":true},
+      "与": {"sprite":"wall_5_2","solid":true},
+      "丏": {"sprite":"element_13_5"},
+      "丐": {"sprite":"element_14_5"},
+      "丑": {"sprite":"element_15_5"},
+      "丒": {"sprite":"wall_9_2","solid":true},
+      "专": {"sprite":"wall_5_3","solid":true},
+      "且": {"sprite":"element_13_6"},
+      "丕": {"sprite":"element_14_6"},
+      "世": {"sprite":"element_15_6"},
+      "丗": {"sprite":"wall_9_3","solid":true},
+      "丘": {"sprite":"element_5_7","solid":true},
+      "丙": {"prefab":"player"},
+      "业": {"prefab":"chest_tent"},
+      "丛": {"sprite":"wall_5_4","solid":true},
+      "东": {"sprite":"wall_6_4","solid":true},
+      "丝": {"sprite":"wall_7_4","solid":true},
+      "丞": {"sprite":"wall_8_4","solid":true},
+      "丟": {"sprite":"wall_9_4","solid":true},
+      "丠": {"prefab":"exit_house_tent"},
+      "両": {"color":"#121618"},
+      "丢": {"sprite":"ifloor_12_1"},
+      "丣": {"sprite":"ifloor_11_5"}
+    },
+    "rows": [
+      "一一一一一一一一一一一一一一一一一一一一",
+      "一一一一一一一一一一一一一一一一一一一一",
+      "一一一一一丁丂七丄丂七丄丂丅一一一一一一",
+      "一一一一一丆万丈三上下丈丌不一一一一一一",
+      "一一一一一与丈丈丏丐丑丈丈丒一一一一一一",
+      "一一一一一专丈丈且丕世丈丈丗一一一一一一",
+      "一一一一一丆丈丈丈丈丈丈丈不一一一一一一",
+      "一一一一一与丘丈丈丙丈丈业丒一一一一一一",
+      "一一一一一丛东丝丞丈丝丞东丟一一一一一一",
+      "一一一一一一一一一丠一一一一一一一一一一",
+      "一一一一一一一一一一一一一一一一一一一一",
+      "一一一一一一一一一一一一一一一一一一一一"
+    ],
+    "layers": [
+      {
+        "rows": [
+          "両両両両両両両両両両両両両両両両両両両両",
+          "両両両両両両両両両両両両両両両両両両両両",
+          "両両両両両両両両両両両両両両両両両両両両",
+          "両両両両両両丢丢丢丢丢丢丢両両両両両両両",
+          "両両両両両両丢丢丢丢丢丢丢両両両両両両両",
+          "両両両両両両丢丢丢丢丢丢丢両両両両両両両",
+          "両両両両両両丢丢丢丢丢丢丢両両両両両両両",
+          "両両両両両両丢丢丢丢丢丢丢両両両両両両両",
+          "両両両両両両両両両丢両両両両両両両両両両",
+          "両両両両両両両両両丣両両両両両両両両両両",
+          "両両両両両両両両両両両両両両両両両両両両",
+          "両両両両両両両両両両両両両両両両両両両両"
+        ],
+        "z": -1
+      }
+    ]
+  },
+  "bgm": "village",
+  "vars": {}
+}

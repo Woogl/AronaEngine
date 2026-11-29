@@ -17,7 +17,7 @@ export const masher: Policy = (s) => {
 export const brawler: Policy = (s) => {
   const hero = entitiesWith(s, C.hero)[0];
   if (!hero) return s.tick % 30 === 0 ? ["start"] : [];
-  const foes = entitiesWith(s, C.foe).filter((e) => fieldOf(e.components, F.fsm.state) !== "dead" && fieldOf(e.components, F.fsm.state) !== "down");
+  const foes = entitiesWith(s, C.foe).filter((e) => !["dead", "down", "land"].includes(String(fieldOf(e.components, F.fsm.state))));
   const hx = hero.pos.x, hy = hero.pos.y;
   const hstate = fieldOf(hero.components, F.fsm.state);
   const item = entitiesWith(s, C.pickup).sort((a, b) => Math.abs(a.pos.x - hx) - Math.abs(b.pos.x - hx))[0];

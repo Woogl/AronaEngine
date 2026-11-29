@@ -42,6 +42,7 @@
           "merchant": "shop",
           "sign": "sign",
           "locked_forest": "locked_forest",
+          "locked_grove": "locked_grove",
           "locked_shrine": "locked_shrine"
         },
         "sign": "sign",

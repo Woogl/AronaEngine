@@ -45,7 +45,7 @@
   },
   "sfx": {"scene":"begin","delivered":"drop","crash":"thud","righted":"flip"},
   "hud": [],
-  "touch": {"move":"stick","buttons":["brake"]},
+  "touch": {"move":"stick","stick":"fixed","buttons":["brake"]},
   "animations": {
     "walker_a_idle": {"model":"walker_a","clip":"idle"},
     "walker_a_walk": {"model":"walker_a","clip":"walk"},
