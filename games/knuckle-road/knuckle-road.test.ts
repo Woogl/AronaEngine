@@ -265,3 +265,34 @@ test("무기를 든 채 쓰러지면 남은 총알과 함께 무기를 떨군다
   assert.equal(String(fieldOf(item.components, F.pickup.weapon)), "rifle");
   assert.equal(Number(fieldOf(item.components, F.pickup.ammo)), 3);
 });
+
+test("빨간 덩치(엘리트)는 슈퍼 아머라 점프킥·어퍼에도 넘어지지 않고 공격을 이어 가며, 체력이 0 일 때만 쓰러진다", () => {
+  const s = start(arena([{ prefab: "brute", x: 380 }]));
+  s.hold("kick", 1).wait(30);
+  assert.ok(s.events.some((e) => e.type === "hit"), "킥이 맞는다");
+  assert.ok(!["down", "hurt"].includes(st(foes(s.state)[0])), `넘어지지 않는다 (${st(foes(s.state)[0])})`);
+  // 같은 킥에 슈퍼 아머가 없는 덩치는 넘어진다 (대조군)
+  const d = arena([{ prefab: "brute", x: 380 }]);
+  const plain = { ...d.prefabs.brute, components: { ...d.prefabs.brute.components, fighter: { hp: 90, maxHp: 90, kind: "brute" } } };
+  const t = start({ ...d, prefabs: { ...d.prefabs, brute: plain } });
+  t.hold("kick", 1).wait(30);
+  assert.ok(t.events.some((e) => e.type === "smash"), "아머가 없으면 넘어진다");
+  // 예비동작 중에 맞아도 내려찍기를 이어 간다
+  const u = start(arena([{ prefab: "brute", x: 380 }]));
+  u.within(300, (state) => st(foes(state)[0]) === "windup", "덩치가 예비동작을 한다");
+  u.hold("attack", 1).wait(2);
+  u.within(60, (state) => st(foes(state)[0]) === "strike", "맞아도 내려찍는다");
+  // 체력이 0 이 되면 쓰러진다
+  const weak = { ...d.prefabs.brute, components: { ...d.prefabs.brute.components, fighter: { hp: 1, maxHp: 90, kind: "brute", superArmor: 1 } } };
+  const v = start({ ...d, prefabs: { ...d.prefabs, brute: weak } });
+  v.hold("attack", 1).within(30, (state) => st(foes(state)[0]) === "down", "체력이 0 이면 쓰러진다");
+});
+
+test("임프를 쓰러뜨리면 늘 산탄총을 떨군다", () => {
+  const d = arena([{ prefab: "imp", x: 370 }]);
+  const weak = { ...d.prefabs.imp, components: { ...d.prefabs.imp.components, fighter: { hp: 1, maxHp: 1, kind: "imp" } } };
+  for (const seed of [1, 2, 3]) {
+    const s = scenario({ def: { ...d, prefabs: { ...d.prefabs, imp: weak } }, systems }, { seed }).wait(2);
+    s.hold("attack", 1).within(200, (state) => entitiesWith(state, C.pickup).some((e) => String(fieldOf(e.components, F.pickup.weapon)) === "shotgun"), `산탄총을 떨군다 (시드 ${seed})`);
+  }
+});
