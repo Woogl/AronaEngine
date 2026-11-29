@@ -18,7 +18,9 @@
       "F": {"prefab":"werewolf"},
       "b": {"prefab":"bird"},
       "N": {"prefab":"nightmare"},
-      "T": {"platform":true,"sprite":"f_grass"}
+      "T": {"platform":true,"sprite":"f_grass"},
+      "o": {"prefab":"orb_eye"},
+      "s": {"prefab":"hint_slide"}
     },
     "rows": [
       "d..........................................................d",
@@ -36,8 +38,8 @@
       "dddddddddddddddddddddddddddd........................==..dddd",
       "dddddddddddddddddddddddddddd............................dddd",
       "dddddddddddddddddddddddddddd......................##....dddd",
-      "dddddddddddddddddddddddddddd......................dd........",
-      "dddddddddddddddddddddddddddd............F.......4.dd.......5",
+      "ddddddddddddddddd...dddddddd......................dd........",
+      "ddddddddddddddddd.o............s........F.......4.dd.......5",
       "dddddddddddddddddddddddddddd############################dddd",
       "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
     ]
