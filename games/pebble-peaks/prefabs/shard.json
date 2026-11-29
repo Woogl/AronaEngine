@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"shard":{},"height":{"tall":48},"look":{},"tween":{}},
+  "collider": {"shape":"circle","w":36,"h":36},
+  "sprite": "shard"
+}

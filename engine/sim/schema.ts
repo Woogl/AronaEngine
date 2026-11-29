@@ -8,6 +8,9 @@ import type { SystemRegistry } from "./types.ts";
 
 type S = Record<string, unknown>;
 
+/** 스키마 노드의 주제 표시: "3d" 인 필드는 스키마 요약에서 빠지고 3D 요약(schema/game-3d.schema.md)에만 나온다 (2D 게임만 만드는 세션이 읽지 않게). 검증은 그대로 한다 */
+const TOPIC = "x-topic";
+
 const EASE_NAMES = Object.keys(EASES);
 const num = { type: "number" };
 const str = { type: "string" };
@@ -20,7 +23,18 @@ const arr = (items: S): S => ({ type: "array", items });
 
 const wave = { enum: ["sine", "square", "triangle", "sawtooth"] };
 const world = obj({ width: num, height: num, background: str }, ["width", "height", "background"]);
-const camera = obj({ follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름" }, lookahead: { ...num, description: "바라보는 쪽으로 앞을 보여줄 px" }, zoom: { ...str, description: "배율을 담은 vars 이름 (2 = 두 배로 크게, 바뀌면 부드럽게 따라감)" } }, ["follow"]);
+const numOrVar = { type: ["number", "string"] };
+const orbit = {
+  ...obj({ distance: numOrVar, pitch: { ...numOrVar, description: "내려다보는 각도 (도, 기본 35)" }, yaw: { ...numOrVar, description: "보는 방향 (도, 0 = +x, 기본 -90 = 2D 화면처럼 -y 쪽)" }, fov: { ...num, description: "세로 시야각 (도, 기본 40)" } }, ["distance"]),
+  description: "3D 카메라: follow 엔티티를 distance 만큼 떨어져 내려다본다. 값은 숫자나 숫자 vars 이름. 있으면 그 씬은 3D 로 그린다 (docs/rules/game-3d.md)",
+  [TOPIC]: "3d",
+};
+const camera = obj({ follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름" }, lookahead: { ...num, description: "바라보는 쪽으로 앞을 보여줄 px" }, zoom: { ...str, description: "배율을 담은 vars 이름 (2 = 두 배로 크게, 바뀌면 부드럽게 따라감)" }, orbit }, ["follow"]);
+const light = {
+  ...obj({ from: { ...arr(num), description: "빛이 오는 쪽 [x,y,z]" }, ambient: { ...num, description: "빛을 등진 면의 밝기 0..1" }, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]) }),
+  description: "3D 빛과 안개 (camera.orbit 씬)",
+  [TOPIC]: "3d",
+};
 const backdrop = obj({
   sky: { ...arr(str), description: "위→아래 그라데이션 색" },
   layers: arr(
@@ -147,6 +161,7 @@ export function gameSchema(registry: SystemRegistry): S {
         world,
         view: obj({ width: num, height: num }, ["width", "height"]),
         camera,
+        light,
         actions: map(
           obj(
             {
@@ -197,6 +212,11 @@ export function gameSchema(registry: SystemRegistry): S {
                 ),
                 description: "뼈대 그림: size 상자 안의 뼈들 (부모가 앞에). 뼈대 애니메이션(animations 의 rig)이 움직인다. 엔티티 sprite 로만",
               },
+              solids: {
+                ...arr(obj({ shape: { enum: ["box", "ball", "cylinder", "cone"] }, size: { ...arr(num), description: "감싼 상자 [x,y,z]" }, at: { ...arr(num), description: "가운데 [x,y,z]" }, turn: { ...arr(num), description: "돌리기 [x축,y축,z축] 도" }, color: str }, ["shape", "size", "color"])),
+                description: "3D 그림: 도형을 쌓은 입체 (x 오른쪽·y 앞·z 위, 원점 = 엔티티 발, 앞 = +x). camera.orbit 씬의 엔티티 sprite 로만 (docs/rules/game-3d.md)",
+                [TOPIC]: "3d",
+              },
               size: { ...vec, description: "벡터 그림 상자 크기 (shapes 좌표계)" },
               shapes: arr(
                 obj(
@@ -214,7 +234,7 @@ export function gameSchema(registry: SystemRegistry): S {
               ),
             }),
           ),
-          description: "그림: 픽셀아트(pixels+palette), 벡터(size+shapes), PNG 조각(image+frame), 또는 뼈대(size+bones)",
+          description: "그림: 픽셀아트(pixels+palette), 벡터(size+shapes), PNG 조각(image+frame), 뼈대(size+bones), 또는 3D 입체(solids)",
         },
         images: { ...map(obj({ src: str, width: num, height: num }, ["src", "width", "height"])), description: "생성물: npm run assemble 이 images/<이름>.png 에서 채운다 (game.json 에 쓰지 않는다)" },
         prefabs: map(
@@ -287,6 +307,7 @@ export function gameSchema(registry: SystemRegistry): S {
           obj({
             world,
             camera,
+            light,
             tilemap,
             initial,
             systems,
@@ -392,8 +413,9 @@ export function checkSchema(schema: S, value: unknown, path = "$"): string[] {
 /**
  * 스키마를 AI가 읽기 좋은 짧은 텍스트로 요약한다 (`npm run schema` → schema/game.schema.md).
  * 표기: `키?` 선택, `T[]` 배열, `{[이름]: T}` 맵, `"a"|"b"` 열거, `A | B` 둘 중 한 꼴, `# 설명`.
+ * topic "3d" 면 3D 전용 필드만 자리(경로)와 함께 (schema/game-3d.schema.md). 기본 요약에는 그 필드가 빠진다
  */
-export function schemaSummary(schema: S): string {
+export function schemaSummary(schema: S, topic?: "3d"): string {
   const t = (s: S): string => {
     if (s.oneOf) return (s.oneOf as S[]).map((alt) => t(alt)).join(" | ");
     if (s.enum) return (s.enum as unknown[]).map((v) => JSON.stringify(v)).join("|");
@@ -404,13 +426,31 @@ export function schemaSummary(schema: S): string {
   };
   const wrap = (x: string) => (x.includes("|") && !x.startsWith("{") ? `(${x})` : x);
   const note = (s: S) => (s.description ? ` # ${s.description}` : "");
+  const shown = ([k, v]: [string, S]) => k !== "$schema" && (topic !== undefined || v[TOPIC] === undefined);
   const fields = (s: S): string[] => {
     const req = (s.required ?? []) as string[];
-    return Object.entries(s.properties as Record<string, S>).map(([k, v]) => `${k}${req.includes(k) ? "" : "?"}: ${t(v)}${note(v) && ` /*${String(v.description)}*/`}`);
+    return Object.entries(s.properties as Record<string, S>).filter(shown).map(([k, v]) => `${k}${req.includes(k) ? "" : "?"}: ${t(v)}${note(v) && ` /*${String(v.description)}*/`}`);
   };
+  const head = (title: string, more: string) => `# ${title} (자동 생성: npm run schema)\n\n표기: \`키?\` 선택, \`T[]\` 배열, \`{[이름]: T}\` 맵, \`"a"|"b"\` 열거. ${more}\n\n\`\`\`\n`;
+  if (topic) {
+    // 주제 필드를 찾아 내려가며 자리와 함께 적는다. 같은 노드(게임과 씬이 함께 쓰는 camera·light)는 처음 자리만
+    const seen = new Set<S>(), out: string[] = [];
+    const walk = (s: S, path: string) => {
+      if (seen.has(s)) return;
+      seen.add(s);
+      for (const [k, v] of Object.entries((s.properties ?? {}) as Record<string, S>)) {
+        if (v[TOPIC] === topic && !seen.has(v)) out.push(`${path}${k}: ${t(v)}${note(v)}`), seen.add(v);
+        else walk(v, `${path}${k}.`);
+      }
+      if (typeof s.additionalProperties === "object") walk(s.additionalProperties as S, `${path}<이름>.`);
+      if (typeof s.items === "object") walk(s.items as S, path);
+    };
+    walk(schema, "");
+    return `${head("game.json 스키마 요약: 3D 필드", "나머지 필드는 game.schema.md, 쓰는 법은 docs/rules/game-3d.md.")}${out.join("\n")}\n\`\`\`\n`;
+  }
   const req = (schema.required ?? []) as string[];
   const lines = Object.entries(schema.properties as Record<string, S>)
-    .filter(([k]) => k !== "$schema")
+    .filter(shown)
     .map(([k, v]) => `${k}${req.includes(k) ? "" : "?"}: ${t(v)}${note(v)}`);
-  return `# game.json 스키마 요약 (자동 생성: npm run schema)\n\n표기: \`키?\` 선택, \`T[]\` 배열, \`{[이름]: T}\` 맵, \`"a"|"b"\` 열거. 전체 스키마는 game.schema.json.\n\n\`\`\`\n${lines.join("\n")}\n\`\`\`\n`;
+  return `${head("game.json 스키마 요약", "전체 스키마는 game.schema.json.")}${lines.join("\n")}\n\`\`\`\n`;
 }

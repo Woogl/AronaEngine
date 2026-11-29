@@ -13,6 +13,8 @@ export type Component = Record<string, Scalar>;
 export interface ComponentDecl {
   fields: Component;
   doc: string;
+  /** "3d" 면 3D 문서(schema/systems-3d.md)에만 나온다 (2D 게임만 만드는 세션이 읽지 않게) */
+  topic?: "3d";
   /** 프리팹 이름 목록 필드 (공백으로 나눈 이름들, 예 "rock rock rock_big"). 시스템 전용 컴포넌트에만 적용: 검증기가 각 이름이 있는 프리팹인지 보고, 그 씬에서 생길 수 있는 프리팹으로 센다 */
   prefabFields?: string[];
 }
@@ -67,6 +69,8 @@ export interface Camera {
   x: number;
   y: number;
   zoom: number;
+  /** camera.orbit 이 있는 씬에서만: 3D 카메라가 바라보는 점 (따라가는 엔티티의 가운데). 그때 x·y 는 0, zoom 은 1 이다 (화면 층은 카메라 없이 화면 좌표) */
+  look?: { x: number; y: number; z: number };
 }
 
 export interface GameEvent {
@@ -217,6 +221,7 @@ export interface SceneDef {
   /** 결과 화면 씬. 헤드리스/봇/sim 은 이 씬에 들어가면 판이 끝난 것으로 보고 이 값을 status 로 보고한다 */
   result?: "won" | "lost";
   backdrop?: BackdropDef;
+  light?: LightDef;
   transition?: TransitionDef; // 이 씬에 들어올 때의 화면 전환 (없으면 게임의 transition)
   /** 이 씬의 터치 조작 (없으면 게임의 touch. 버튼 위젯이 있는 씬은 없음: 탭으로 고른다) */
   touch?: TouchDef;
@@ -323,7 +328,9 @@ export interface GameDef {
   view?: { width: number; height: number };
   /** follow 컴포넌트를 가진 엔티티(번호가 가장 작은 것)를 부드럽게 따라감 (state.camera). lookahead: 바라보는 쪽(facing)으로 px 만큼 앞을 보여줌.
    *  zoom: 배율을 담은 vars 이름 (값 2 = 두 배로 크게, 게임 시스템이 그 변수를 바꾸면 부드럽게 따라간다. 없으면 1) */
-  camera?: { follow: string; lookahead?: number; zoom?: string };
+  camera?: { follow: string; lookahead?: number; zoom?: string; orbit?: OrbitDef };
+  /** 3D 그림을 비추는 빛과 안개 (camera.orbit 이 있는 씬). 없으면 기본 빛 */
+  light?: LightDef;
   sprites?: Record<string, SpriteDef>;
   /** 가져온 PNG (생성물: `npm run assemble` 이 `images/<이름>.png` 에서 채운다. game.json 에 직접 쓰지 않는다) */
   images?: Record<string, ImageDef>;
@@ -379,8 +386,38 @@ export interface LocaleDef {
   strings: Record<string, string[]>;
 }
 
-/** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 가져온 PNG 의 한 조각(image+frame), 또는 뼈대(size+bones) */
-export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef | RigSpriteDef;
+/** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 가져온 PNG 의 한 조각(image+frame), 뼈대(size+bones), 또는 3D 입체(solids) */
+export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef | RigSpriteDef | SolidSpriteDef;
+
+/** 3D 그림: 도형(상자·공·원기둥·원뿔)을 쌓아 만든 입체. 좌표는 x 오른쪽·y 앞(2D 화면의 아래쪽)·z 위이고, 원점은 엔티티의 발(pos 의 바닥)이다. 앞은 +x (look.angle 0).
+ *  camera.orbit 이 있는 씬에서 엔티티 sprite 로만 쓴다 */
+export interface SolidSpriteDef {
+  solids: SolidPart[];
+}
+
+/** 입체 조각 하나. size 는 감싼 상자 [x, y, z] 크기 (공은 타원체, 원기둥·원뿔은 z 축으로 서 있다) */
+export interface SolidPart {
+  shape: "box" | "ball" | "cylinder" | "cone";
+  size: number[];
+  at?: number[]; // 조각 가운데 [x, y, z] (기본 [0, 0, 0])
+  turn?: number[]; // 조각을 가운데 둘레로 돌리는 각도 [x 축, y 축, z 축] (도, x → y → z 순서로)
+  color: string;
+}
+
+/** 3D 카메라: camera.follow 엔티티를 distance 만큼 떨어져 내려다보며 따라간다. 값은 숫자나 그 값을 담은 숫자 vars 이름 (게임이 변수를 바꾸면 카메라가 돈다) */
+export interface OrbitDef {
+  distance: number | string;
+  pitch?: number | string; // 내려다보는 각도 (도, 0 = 수평, 90 = 바로 위에서, 기본 35)
+  yaw?: number | string; // 카메라가 보는 방향 (도, look.angle 과 같은 각도: 0 = +x, -90 = 2D 화면처럼 위쪽(-y)을 본다, 기본 -90)
+  fov?: number; // 세로 시야각 (도, 기본 40)
+}
+
+/** 3D 빛: 한 방향에서 오는 빛 + 고르게 밝히는 빛, 멀수록 색에 묻히는 안개 */
+export interface LightDef {
+  from?: number[]; // 빛이 오는 쪽 [x, y, z] (기본 [-0.4, 0.5, 0.8])
+  ambient?: number; // 빛을 등진 면의 밝기 0..1 (기본 0.45)
+  fog?: { color: string; start: number; end: number }; // 카메라에서 start 부터 흐려져 end 에서 color 가 된다
+}
 
 /** 뼈대(스켈레톤) 그림: size 상자 안에 뼈를 잇고, 뼈마다 조각 그림(픽셀아트·PNG·벡터)을 관절 둘레로 돌려 그린다. 뼈대 애니메이션(animations 의 rig)이 뼈를 움직인다. 엔티티 sprite 로만 쓴다 */
 export interface RigSpriteDef {

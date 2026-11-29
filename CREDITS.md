@@ -11,3 +11,8 @@
 - 그림: New Platformer Pack 1.1 — Kenney, https://kenney.nl/assets/new-platformer-pack , CC0
 - 그림: UI Pack 2.0 — Kenney, https://kenney.nl/assets/ui-pack , CC0
 - 수정: 쓰는 그림만 시트로 묶음, 주인공은 Double 크기를 96px 로 줄여 Aseprite 시트로, 오르막 경사는 내리막을 좌우 반전, 움직이는 발판은 떠 있는 땅 조각을 이어 붙임, 버튼·패널은 9-slice 로 늘림, 가시 슬라임은 몸·가시로 나눠 뼈대로 움직임, 배경 언덕은 위쪽 흰 하늘을 투명하게
+
+## games/bastion
+- 그림: Tower Defense (top-down) 1.0 — Kenney, https://kenney.nl/assets/tower-defense-top-down , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 그림: UI Pack 2.0 — Kenney, https://kenney.nl/assets/ui-pack , CC0
+- 수정: 쓰는 조각만 `images/td_ground.png`(땅)·`td_parts.png`(포탑·적·효과·UI)로 모음. 풀밭 가장자리 타일을 겹쳐 길 모양에 맞는 타일을 만듦, 위를 보는 포탑 머리·로켓은 오른쪽을 보게 90° 돌림, 전차 몸통에 포탑을 얹음, 비행기 그림자는 반투명하게, 카드 아이콘은 포탑을 48px 로 줄임, 노란 테두리 버튼은 안쪽을 비워 고른 카드 표시로 씀

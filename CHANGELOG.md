@@ -7,6 +7,15 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
+## 1.3.0
+3D 그리기 (M8 첫 단계). 2D 게임은 그대로 돈다 (깊이 버퍼·멀티샘플은 3D 그림이 있는 게임에만 붙는다).
+- game.json `sprites.<이름>.solids`: 도형(상자·공·원기둥·원뿔)을 쌓아 만든 3D 그림. 엔티티 `sprite` 로 쓴다.
+- game.json `camera.orbit` (`distance`·`pitch`·`yaw`·`fov`): 있으면 그 씬을 3D 로 그린다. 값은 숫자나 숫자 vars 이름.
+- game.json `light` (`from`·`ambient`·`fog`, 게임·씬별): 3D 빛과 안개.
+- 빌트인 컴포넌트 `height` (`z`·`tall`): 높이는 붙인 엔티티만 갖는다. x·y 는 바닥 평면 그대로다.
+- 그리기 명령 `mesh` 와 3D 카메라 계산 `orbitView`·`projectPoint`·`viewAxes` (`engine/sim/camera.ts`).
+- 문서: `docs/rules/game-3d.md`, 생성 문서 `schema/systems-3d.md`·`schema/game-3d.schema.md`. 문서 예산은 작업 묶음(2D 게임·3D 게임)마다 3만 토큰으로 잰다.
+
 ## 1.2.0
 온라인 멀티플레이 (M7). 게임 코드는 그대로이고 game.json 에 한 줄을 적으면 켜진다.
 - game.json `online`: 이 이벤트가 나면 브라우저가 온라인 방 화면을 띄우고 두 기기를 WebRTC 로 직접 잇는다 (초대 코드·응답 코드, 공개 STUN 만 사용). 기기마다 한 플레이어.

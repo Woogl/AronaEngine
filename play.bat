@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-rem 더블클릭으로 로컬 플레이: 필요하면 npm ci, 개발 서버(npm run dev)를 띄우고 브라우저로 게임 목록을 연다.
+rem 더블클릭으로 로컬 플레이: package-lock.json 이 바뀌었으면 npm ci, 개발 서버(npm run dev)를 띄우고 브라우저로 게임 목록을 연다.
 rem 이 창을 닫거나 Ctrl+C 를 누르면 서버가 꺼진다.
 setlocal
 cd /d "%~dp0"
@@ -11,10 +11,13 @@ if errorlevel 1 goto no_node
 node -e "process.exit(process.features.typescript ? 0 : 1)" >nul 2>nul
 if errorlevel 1 goto old_node
 
-if exist node_modules\ goto installed
-echo 처음 실행이라 필요한 파일을 내려받습니다. 1~2분 걸릴 수 있습니다...
+rem package-lock.json 이 마지막 설치 때와 같으면 건너뛴다 (git pull 로 의존성이 바뀌면 다시 설치)
+node -e "const f=require('fs'),h=require('crypto').createHash('sha1').update(f.readFileSync('package-lock.json')).digest('hex');let o='';try{o=f.readFileSync('node_modules/.play-lock','utf8')}catch{}process.exit(o===h?0:1)"
+if not errorlevel 1 goto installed
+echo 필요한 파일을 내려받습니다 (처음이거나 업데이트 뒤 한 번). 1~2분 걸릴 수 있습니다...
 call npm ci
 if errorlevel 1 goto fail
+node -e "const f=require('fs');f.writeFileSync('node_modules/.play-lock',require('crypto').createHash('sha1').update(f.readFileSync('package-lock.json')).digest('hex'))"
 :installed
 
 if exist dist\thumbs\*.png goto thumbs_ready

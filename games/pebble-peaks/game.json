@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schema/game.schema.json",
+  "schemaVersion": 1,
+  "id": "pebble-peaks",
+  "title": "Pebble Peaks",
+  "description": "하늘에 뜬 섬에서 빛나는 조각을 모으는 3D 모험.",
+  "tickRate": 60,
+  "world": {"width":1200,"height":1200,"background":"#8fd0f5"},
+  "view": {"width":960,"height":540},
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "up": {"keys":["ArrowUp","w"]},
+    "down": {"keys":["ArrowDown","s"]},
+    "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]}
+  },
+  "vars": {"score":0,"total":8,"spin":-90},
+  "startScene": "title",
+  "components": {"player":{},"shard":{}},
+  "initial": [],
+  "systems": [],
+  "light": {"from":[-0.5,0.6,0.9],"ambient":0.5,"fog":{"color":"#bfe6fb","start":900,"end":2600}},
+  "backdrop": {"sky":["#5fb4ee","#bfe6fb","#eaf8ff"]},
+  "sounds": {
+    "pickup": {"wave":"triangle","freq":880,"freqEnd":1760,"duration":0.16,"volume":0.18},
+    "begin": {"wave":"sine","freq":392,"freqEnd":784,"duration":0.25,"volume":0.15}
+  },
+  "sfx": {"pickup":"pickup","scene":"begin"},
+  "hud": []
+}
