@@ -15,7 +15,7 @@
     ]
   },
   "initial": [{"prefab":"hero_demo","pos":{"x":120,"y":225}},{"prefab":"grunt_demo","pos":{"x":380,"y":225}}],
-  "vars": {"score":0,"lives":5,"bossHp":0,"camZoom":1,"bossMax":1},
+  "vars": {"score":0,"lives":5,"bossHp":0,"camZoom":1,"bossMax":0,"bossName":""},
   "bgm": "title",
   "systems": [
     {"use":"patrol","with":{"tag":"walker","speed":40}},
@@ -24,11 +24,11 @@
     {"use":"sceneChange","with":{"action":["jump","fire"],"scene":"mission"}}
   ],
   "hud": [
-    {"text":"IRON RUMBLE","x":240,"y":84,"align":"center","size":40,"color":"#ffd23f"},
+    {"text":"IRON LIZARD","x":240,"y":84,"align":"center","size":40,"color":"#ffd23f"},
     {"text":"— RUN & GUN —","x":240,"y":106,"align":"center","size":14,"color":"#ff8a48"},
     {"text":"우주 기지를 뚫고 들어가 거대 메카를 쓰러뜨려라!","x":240,"y":132,"align":"center","size":14,"color":"#fff3c4"},
     {"text":"←→ 이동 · ↓ 숙이기(공중: 아래 쏘기) · Z 점프 · X 사격 · C 대시 · ↑ 위·대각선","x":240,"y":164,"align":"center","size":14},
-    {"text":"전차에 닿으면 탑승 · ↓+Z 내리기","x":240,"y":184,"align":"center","size":13,"color":"#e0a040"},
+    {"text":"중간의 전차에 닿으면 탑승 · X 기관포 · C 주포 · ↓+Z 내리기","x":240,"y":184,"align":"center","size":13,"color":"#e0a040"},
     {"text":"점프나 사격 버튼으로 출격","x":240,"y":206,"align":"center","size":16,"color":"#ffd23f"},
     {"text":"BEST {best}","x":240,"y":304,"align":"center","size":14},
     {

@@ -484,7 +484,7 @@ export function gameSchema(registry: SystemRegistry): S {
           ),
           description: "대사: 이름 → 줄 목록 (빌트인 시스템 dialogue)",
         },
-        save: obj({ vars: arr(str), slots: num, version: num }, ["vars"]),
+        save: obj({ vars: arr(str), slots: num, version: num, from: { ...arr(str), description: "옛 게임 id 들 (id 를 바꿨을 때): 브라우저가 처음 열 때 새 id 에 없는 저장을 옛 id 에서 복사한다" } }, ["vars"]),
         volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
         musicVolume: str,
         sfxVolume: str,

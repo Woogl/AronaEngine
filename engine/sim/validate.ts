@@ -459,6 +459,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const slots = def.save?.slots, saveVersion = def.save?.version;
   need(slots === undefined || (Number.isInteger(slots) && slots >= 1 && slots <= MAX_SAVE_SLOTS), `save.slots: 1~${MAX_SAVE_SLOTS} 정수 (${slots})`);
   need(saveVersion === undefined || (Number.isInteger(saveVersion) && saveVersion >= 1), `save.version: 1 이상 정수 (${saveVersion})`);
+  for (const old of def.save?.from ?? []) need(old !== def.id && /^[a-z0-9-]+$/.test(old), `save.from: 옛 게임 id 는 이 게임 id 와 다른 소문자·숫자·- 이름 ("${old}")`);
   // 씬
   if (def.scenes) {
     need(def.startScene && scenes.has(def.startScene), `startScene: scenes 에 있는 이름 필요 ("${def.startScene ?? ""}")`);

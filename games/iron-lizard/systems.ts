@@ -1,4 +1,4 @@
-// Iron Rumble 전용 시스템: 보스 단계와 게임 규칙(피해·처치와 사망 연출·한 방 사망과 리스폰·아이템·승패). 조작·순찰·밟기·사격·탄막·스폰은 기능 모듈, 수치는 game.json with.
+// Iron Lizard 전용 시스템: 보스 단계와 게임 규칙(피해·처치와 사망 연출·한 방 사망과 리스폰·아이템·승패). 조작·순찰·밟기·사격·탄막·스폰은 기능 모듈, 수치는 game.json with.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, ref, str, system } from "../../engine/sim/params.ts";
 import { cosSin } from "../../engine/sim/math.ts";
@@ -100,15 +100,16 @@ const mech = system(
 );
 
 /**
- * 규칙. strike(a=탄, b=적): 탄 삭제·피해 1 / stomp(b=적): 피해 stompDamage. 피해는 health.hp 를 줄이고 잠깐 깜빡이며 (보스는 깜빡이지 않음), 보스면 bossHp(체력 막대)도 줄인다.
- * hp 가 0 이 되면 삭제·score 증가와 사망 연출: 병사(trooper)는 downEvent 와 함께 플레이어 반대쪽으로 쓰러지는 corpse,
+ * 규칙. strike(a=탄, b=적): 탄 삭제·피해 1 / stomp(b=적): 피해 stompDamage. 피해는 health.hp 를 줄이고 hitFlashTicks 동안 hitFlashColor 로 번쩍이며 (보스는 번쩍이지 않고, 공격 예고로 번쩍이는 중이면 덮지 않음), 보스면 bossHp(체력 막대)도 줄인다.
+ * hp 가 0 이 되면 삭제·score 증가(그 자리에 scoreText 글의 scorePop, {n} = 점수)와 사망 연출: 병사(trooper)는 downEvent 와 함께 플레이어 반대쪽으로 쓰러지는 corpse,
  * 포탑은 killEvent·boom·turretWreck·scrap 파편, 보스는 killEvent·bossWreck(chainEveryTicks 틱마다 bossBoom 연쇄 폭발, 적 탄 삭제)·bossScore.
  * bossdown(bossWreck 의 fuse 가 다 탐)이면 승리. open(문에 다가감)이면 문의 fsm.state 를 open 으로.
- * 보스방 문(gate)은 플레이어가 지나가면 닫히고(lock) 오른쪽에서 가장 가까운 도착 자리(arrival)에 boss 를 만들고 bossHp·bossMax 를 그 hp 로 채우며, 그 뒤로 플레이어를 문 앞에서 막고, 닫혀 있는 동안 camZoom = roomZoom (아니면 1) 이고 카메라 목표(cam)를 방 한가운데로. 잔해(wreck)는 땅에 닿으면 멈추고, 사라지기 fadeTicks 전부터 깜빡인다.
+ * 보스방 문(gate)은 플레이어가 지나가면 닫히고(lock) 오른쪽에서 가장 가까운 도착 자리(arrival)에 boss 를 만들고 bossHp·bossMax 를 그 hp 로 채우고 bossName 을 HUD 에 적으며, 그 뒤로 플레이어를 문 앞에서 막고, 닫혀 있는 동안 camZoom = roomZoom (아니면 1) 이고 카메라 목표(cam)를 방 한가운데로. 잔해(wreck)는 땅에 닿으면 멈추고, 사라지기 fadeTicks 전부터 깜빡인다.
  * hit(적 탄·폭발·물결·적 몸통에 닿음): 한 방에 쓰러진다. life.safe(리스폰 무적)가 남아 있으면 무시. lives-1·dieEvent, 맞힌 것이 적 탄이면 삭제, 플레이어를 지우고 그 자리에 fallen(쓰러지는 몸, 카메라가 따라감)을
  *   뒤로 knockback 만큼 튕겨 만든다 (몸은 fallTurn 도씩 뒤로 넘어가고 땅에 닿으면 멈춘다). fallen 의 fuse 가 다 타면(revive) lives 가 남았으면 그 자리에 player 를 새로 (무기는 권총부터)
  *   safeTicks 동안 무적·깜빡임으로 되살리고, 없으면 패배 (보스 잔해가 타는 중이면 제외).
  * blast(수류탄 신관이 다 탐): 그 자리에 explosion (닿으면 hit). 수류탄은 착지하면 멈춘다.
+ * HUD: weapon = 지금 무기 이름 (tankName·heavyName·spreadName 의 {n} 은 남은 탄·pistolName).
  * powerup(A): 상자 삭제·gun.ammo(기관총 탄약)=heavyAmmo·부채꼴 끝, 쏠 때(burst)마다 1발. spreadup(F): gun.fanAmmo=spreadAmmo·기관총 끝, 쏠 때(fan)마다 1.
  * 둘 다 0 이면 권총 (gun.special = 둘의 합을 권총 skipIf 가 본다). vars.ammo 에 지금 무기의 남은 탄 / heal: 상자 삭제·lives+1 (maxLives 까지). best = max(best, score).
  */
@@ -116,13 +117,21 @@ const rules = system(
   {
     boom: ref("prefab"),
     boss: ref("prefab"),
+    bossName: str(),
+    pistolName: str(),
+    heavyName: str(),
+    spreadName: str(),
+    tankName: str(),
     roomZoom: num(),
     killEvent: emits(),
     bossBoom: ref("prefab"),
     stompDamage: num(),
     killScore: num(),
     bossScore: num(),
-    hitBlinkTicks: num(),
+    hitFlashTicks: num(),
+    hitFlashColor: str(),
+    scorePop: ref("prefab"),
+    scoreText: str(),
     heavyAmmo: num(),
     spreadAmmo: num(),
     drops: arr(ref("prefab")),
@@ -157,7 +166,7 @@ const rules = system(
     downEvent: emits(),
     chainEvent: emits(),
   },
-  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossHp 도) → hp 0 이면 score 와 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / open: 문 fsm.state=open / gate 를 지나가면 lock·가까운 arrival 자리에 boss·체력 막대 채움, 문 앞에서 막고 camZoom=roomZoom·cam 을 방 가운데로 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hit: life.safe 가 0 이면 한 방에 lives-1·dieEvent·맞힌 적 탄 삭제·플레이어 대신 뒤로 넘어가는 fallen / revive(fallen 의 fuse 끝): lives 가 남았으면 그 자리에 새 player (권총, safeTicks 무적·깜빡임), 없으면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / spreadup: gun.fanAmmo=spreadAmmo (부채꼴, fan 마다 -1, 기관총 끝) / heal: lives+1 (maxLives 까지) / best=max(best,score)",
+  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossHp 도), 살아 있으면 hitFlashTicks 동안 hitFlashColor (보스·예고 중 제외) → hp 0 이면 score·scorePop(scoreText) 과 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / open: 문 fsm.state=open / gate 를 지나가면 lock·가까운 arrival 자리에 boss·체력 막대 채움, 문 앞에서 막고 camZoom=roomZoom·cam 을 방 가운데로 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hit: life.safe 가 0 이면 한 방에 lives-1·dieEvent·맞힌 적 탄 삭제·플레이어 대신 뒤로 넘어가는 fallen / revive(fallen 의 fuse 끝): lives 가 남았으면 그 자리에 새 player (권총, safeTicks 무적·깜빡임), 없으면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / spreadup: gun.fanAmmo=spreadAmmo (부채꼴, fan 마다 -1, 기관총 끝) / heal: lives+1 (maxLives 까지) / weapon=지금 무기 이름 (HUD) / best=max(best,score)",
   (ctx, p) => {
     const v = vars(ctx.game);
     const damage = (id: number | undefined, d: number) => {
@@ -169,9 +178,18 @@ const rules = system(
       const dealt = Math.min(d, hp[l.row]);
       hp[l.row] -= dealt;
       if (boss) v[V.bossHp] -= dealt;
-      // 맞으면 잠깐 깜빡인다 (큰 보스는 계속 맞으면 안 보이게 되니 불꽃만)
-      if (hp[l.row] > 0) return void (boss || ctx.setField(id, F.blink.ticks, p.hitBlinkTicks));
+      // 맞으면 잠깐 hitFlashColor 로 번쩍인다. 큰 보스는 계속 맞으면 그 색만 보이니 불꽃만, 다른 번쩍임(공격 예고)이 켜져 있으면 덮지 않는다
+      if (hp[l.row] > 0) {
+        const lit = (numCol(l.t, F.flash.ticks)?.[l.row] ?? 0) > 0 && fieldCol(l.t, F.flash.color)?.[l.row] !== p.hitFlashColor;
+        if (!boss && !lit) {
+          ctx.setField(id, F.flash.ticks, p.hitFlashTicks);
+          ctx.setField(id, F.flash.color, p.hitFlashColor);
+        }
+        return;
+      }
       const c = core(l.t);
+      // 쓰러뜨린 자리에 얻은 점수가 떠오른다
+      ctx.setField(ctx.spawn(p.scorePop, { pos: { x: c.x[l.row], y: c.y[l.row] - c.h[l.row] / 2 } }), F.label.text, p.scoreText.replace("{n}", String(boss ? p.bossScore : p.killScore)));
       // 플레이어 반대쪽으로 넘어간다 (잔해는 플레이어를 바라본다)
       const pl = ctx.rows(C.player)[0];
       const away = pl && core(pl.t).x[pl.row] > c.x[l.row] ? -1 : 1;
@@ -356,6 +374,7 @@ const rules = system(
           ctx.spawn(p.boss, { at: near.id });
           ctx.destroy(near.id);
           v[V.bossHp] = v[V.bossMax] = Number(ctx.def.prefabs[p.boss]?.components?.health?.hp ?? 0);
+          v[V.bossName] = p.bossName;
         }
       }
       if (state === "lock" && c.x[pl.row] < left) [c.x[pl.row], c.vx[pl.row]] = [left, Math.max(0, c.vx[pl.row])];
@@ -419,6 +438,9 @@ const rules = system(
       if (ammo && spread && special) for (let r = 0; r < t.ids.length; r++) special[r] = ammo[r] + spread[r];
     }
     v[V.ammo] = pl ? (numCol(pl.t, F.gun.special)?.[pl.row] ?? 0) : 0;
+    // HUD 의 무기 이름: 전차 / 기관총·확산탄 (남은 탄 {n}) / 권총
+    const heavy = pl ? (numCol(pl.t, F.gun.ammo)?.[pl.row] ?? 0) : 0;
+    v[V.weapon] = pl?.t.components.includes(C.tank) ? p.tankName : heavy > 0 ? p.heavyName.replace("{n}", String(heavy)) : v[V.ammo] > 0 ? p.spreadName.replace("{n}", String(v[V.ammo])) : p.pistolName;
     v[V.tankHp] = 0; // 타고 있는 전차의 장갑 (HUD)
     for (const { t, row } of ctx.rows(C.tank)) if (ctx.alive(t.ids[row])) v[V.tankHp] = numCol(t, F.tank.hp)?.[row] ?? 0;
     v[V.best] = Math.max(v[V.best], v[V.score]);
@@ -494,6 +516,25 @@ const pose = system(
         else if (up) c.sprite[r] = kicking ? p.upShoot : running ? p.runUp : p.up;
         else if (kicking && !running) c.sprite[r] = p.shoot;
       }
+    }
+  },
+);
+
+/**
+ * 공격 예고: event(shoot 의 windupEvent, a=쏠 엔티티)가 나면 그 엔티티를 ticks 동안 color 로 번쩍인다 (flash).
+ * 부모(parent.id)가 있으면 부모가 번쩍인다 (보스에 달린 안 보이는 포).
+ */
+const telegraph = system(
+  { event: ref("event"), ticks: num(), color: str() },
+  "event(a=쏠 엔티티)마다 a (parent 가 있으면 부모)의 flash 를 ticks 동안 color 로",
+  (ctx, p) => {
+    for (const { a } of ctx.events(p.event)) {
+      const l = ctx.alive(a) ? ctx.locate(a) : undefined;
+      if (!l) continue;
+      const who = numCol(l.t, "parent.id")?.[l.row] ?? a;
+      if (!ctx.alive(who)) continue;
+      ctx.setField(who, F.flash.ticks, p.ticks);
+      ctx.setField(who, F.flash.color, p.color);
     }
   },
 );
@@ -620,6 +661,7 @@ const hover = system(
 
 export const systems: SystemRegistry = {
   rules,
+  telegraph,
   gunPhase,
   mech,
   pose,

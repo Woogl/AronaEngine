@@ -2,7 +2,7 @@
 import { langIndex, renderText } from "../sim/locale.ts";
 import type { GameDef, State } from "../sim/types.ts";
 import { FONT_FAMILY } from "./text-layer.ts";
-import { store } from "./store.ts";
+import { gameSaveKeys, store } from "./store.ts";
 
 /** 액션 → 키 목록 */
 export type Keymap = Record<string, string[]>;
@@ -56,7 +56,7 @@ export function keyLabel(key: string): string {
 
 /** 지금 키 표: game.json 의 키에 저장된 값을 덮은 것. 바꾸면 바로 저장한다 */
 export function createKeymap(def: GameDef) {
-  const storageKey = `arona:${def.id}:keys`;
+  const storageKey = gameSaveKeys(def.id).keys;
   const base = defaultKeys(def);
   // 2번 플레이어부터의 키(game.json players.keys)는 1번의 액션에 줄 수 없다
   const others = new Set((def.players?.keys ?? []).flatMap((m) => Object.values(m).flat().map(keyName)));

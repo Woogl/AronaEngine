@@ -17,7 +17,8 @@ import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { applySaves, saveInfo, type SaveStore } from "../sim/save.ts";
 import { createState, hashState, musicClock, step } from "../sim/world.ts";
 import { createRecords } from "./records.ts";
-import { store } from "./store.ts";
+import { gameSaveKeys, store } from "./store.ts";
+import { migrateSaves } from "./save-from.ts";
 import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, type PlayLog, type PlayRound } from "../sim/playlog.ts";
 import type { GameDef, Scalar, State, SystemRegistry, Vars } from "../sim/types.ts";
 import { clampTick, createTimeline, record, stateAt, truncate, withField, withVar } from "../sim/timeline.ts";
@@ -25,9 +26,8 @@ import { numVar } from "../sim/vars.ts";
 
 /** 저장을 localStorage 에 보관: def.save.vars 변수(키 arona:<id>)와 진행 저장 슬롯(키 arona:<id>:slot<n>). 시뮬레이션은 시작할 때 값만 받는다 (리플레이에도 기록) */
 function createSave(def: GameDef) {
-  const key = `arona:${def.id}`;
+  const { vars: key, slot: slotKey } = gameSaveKeys(def.id);
   const keys = def.save?.vars ?? [];
-  const slotKey = (slot: number) => `${key}:slot${slot}`;
   const pick = (vars: Vars) => Object.fromEntries(keys.filter((k) => k in vars).map((k) => [k, vars[k]]));
   let last = "";
   const load = (): Vars => {
@@ -133,6 +133,11 @@ const SHOWN_MAX_FRAMES = 600;
 const MAX_CANVAS_PIXELS = 2560 * 1440;
 
 export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: number } = {}) {
+  try {
+    migrateSaves(def, store); // id 를 바꾼 게임: 새 id 에 아직 없는 저장을 옛 id 에서 옮겨 온다 (저장·키 설정을 읽기 전에, 이미 있으면 아무것도 안 한다)
+  } catch {
+    /* 저장소를 못 쓰는 환경 (사생활 보호 모드·용량 초과) 은 무시 */
+  }
   const canvas = document.createElement("canvas");
   const view = viewSize(def);
   canvas.width = view.width;
