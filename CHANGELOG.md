@@ -7,6 +7,11 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
+## 1.6.0
+9분할 그림: 패널·버튼 그림 하나로 어느 크기든.
+- game.json `sprites.*.slice` `[왼, 위, 오른, 아래]` (PNG 조각·픽셀아트): 테두리는 그대로 두고 가운데만 늘린다. 이 그림을 쓴 엔티티는 collider 상자를 채운다.
+- game.json `ui.button.sprite`·`ui.panel.sprite`: 키트 버튼·패널·대화창의 바탕 그림 (slice 그림). 색을 적은 패널 위젯은 그림 없이 색 상자다.
+
 ## 1.5.0
 glTF 가져오기 (M8 셋째 단계).
 - `games/<id>/models/<이름>.glb` (또는 `.gltf` 와 그 `.bin`·그림 파일): 조립이 정의의 `models` (생성물: `.glb` data URI·클립 길이·크기)로 넣는다.
