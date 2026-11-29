@@ -26,7 +26,7 @@
   ],
   "hud": [
     {"text":"크리스탈 룸","x":480,"y":325,"align":"center","size":48,"color":"#f8fafc"},
-    {"text":"다섯 빛깔의 결정을 맞바꿔 셋 이상 이어 점수를 모으세요","x":480,"y":362,"align":"center","size":17,"color":"#cbd5e1"},
+    {"text":"결정을 맞바꿔 셋 이상 이어 다섯 스테이지의 목표 점수를 넘으세요","x":480,"y":362,"align":"center","size":17,"color":"#cbd5e1"},
     {"text":"최고 기록 {best}","x":480,"y":502,"align":"center","size":18,"color":"#fde68a"}
   ]
 }

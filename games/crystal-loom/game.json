@@ -1,8 +1,9 @@
 {
   "$schema": "../../schema/game.schema.json",
+  "schemaVersion": 1,
   "id": "crystal-loom",
   "title": "크리스탈 룸",
-  "description": "다섯 빛깔의 벡터 결정을 맞바꿔 셋 이상 이어 연쇄 점수를 쌓는 매치-3 퍼즐.",
+  "description": "결정을 맞바꿔 셋 이상 잇고 연쇄 점수로 다섯 스테이지를 넘는 매치-3 퍼즐.",
   "tickRate": 60,
   "world": {"width":960,"height":540,"background":"#0b1026"},
   "pointer": true,
@@ -17,8 +18,13 @@
   "vars": {
     "score": 0,
     "best": 0,
-    "target": 1500,
-    "moves": 20,
+    "target": 0,
+    "moves": 0,
+    "stage": 1,
+    "stages": 0,
+    "stageScore": 0,
+    "notice": "",
+    "noticeTicks": 0,
     "combo": 0,
     "maxCombo": 0,
     "phase": "idle",
@@ -52,8 +58,16 @@
         "clearTicks": 10,
         "fallSpeed": 9,
         "baseScore": 100,
-        "bonusScore": 50,
-        "gemPrefabs": ["gem_ruby","gem_sapphire","gem_emerald","gem_amber","gem_amethyst"],
+        "bonusScore": 150,
+        "comboStep": 0.5,
+        "stageTargets": [5000,8000,9000,10500,12000],
+        "stageMoves": [12,12,18,19,20],
+        "stageKinds": [5,5,6,6,6],
+        "moveBonus": 200,
+        "stageNotice": "스테이지 클리어!",
+        "shuffleNotice": "다시 섞기",
+        "noticeTicks": 90,
+        "gemPrefabs": ["gem_ruby","gem_sapphire","gem_emerald","gem_amber","gem_amethyst","gem_opal"],
         "sparkPrefab": "spark",
         "cellPrefab": "cell_bg",
         "cursorTag": "cursor",
@@ -67,7 +81,8 @@
         "invalidEvent": "invalid",
         "matchEvent": "match",
         "comboEvent": "combo",
-        "shuffleEvent": "shuffle"
+        "shuffleEvent": "shuffle",
+        "stageEvent": "stage"
       }
     },
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
@@ -103,6 +118,7 @@
     "match": {"wave":"sine","freq":587,"freqEnd":1174,"duration":0.14,"volume":0.16},
     "combo": {"wave":"triangle","freq":880,"freqEnd":1760,"duration":0.2,"volume":0.18},
     "shuffle": {"wave":"sine","freq":330,"freqEnd":990,"duration":0.22,"volume":0.12},
+    "stage": {"wave":"triangle","freq":523,"freqEnd":1568,"duration":0.35,"volume":0.18},
     "click": {"wave":"sine","freq":520,"freqEnd":780,"duration":0.06,"volume":0.12}
   },
   "sfx": {
@@ -113,6 +129,7 @@
     "match": "match",
     "combo": "combo",
     "shuffle": "shuffle",
+    "stage": "stage",
     "click": "click"
   },
   "particles": {
@@ -143,7 +160,7 @@
       "blend": "screen"
     }
   },
-  "fx": {"match":"gem_pop","combo":"combo_burst","shuffle":"shimmer"},
+  "fx": {"match":"gem_pop","combo":"combo_burst","shuffle":"shimmer","stage":"combo_burst"},
   "shake": {"combo":4,"invalid":3},
   "transition": {"kind":"fade","seconds":0.35,"color":"#090d20"},
   "post": {"bloom":{"strength":0.35,"threshold":0.65,"radius":6},"vignette":0.25,"ripple":{"combo":8}},

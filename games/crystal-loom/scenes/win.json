@@ -22,7 +22,7 @@
     }
   ],
   "hud": [
-    {"text":"클리어!","x":480,"y":240,"align":"center","size":40,"color":"#fde047"},
+    {"text":"모든 스테이지 클리어!","x":480,"y":240,"align":"center","size":40,"color":"#fde047"},
     {"text":"점수 {score} · 최고 {best} · 최대 연쇄 {maxCombo}x","x":480,"y":284,"align":"center","size":18,"color":"#e2e8f0"}
   ]
 }

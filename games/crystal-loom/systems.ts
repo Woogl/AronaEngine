@@ -1,6 +1,6 @@
 // 크리스탈 룸 전용 시스템: 매치-3 보드 생성·조작·교환·매치·연쇄 낙하·승패 판정.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
-import { arr, emits, num, ref, system } from "../../engine/sim/params.ts";
+import { arr, emits, num, ref, str, system } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { F, V, vars } from "./components.gen.ts";
 
@@ -126,7 +126,15 @@ const matchBoard = system(
     clearTicks: num("매치 소멸 연출 틱"),
     fallSpeed: num("낙하 속도 px/틱"),
     baseScore: num("보석 하나당 기본 점수"),
-    bonusScore: num("4개 이상 매치 추가 점수"),
+    bonusScore: num("한 번에 3개를 넘겨 지운 보석 하나당 추가 점수"),
+    comboStep: num("연쇄 한 단계마다 점수 배수에 더하는 값 (첫 매치는 1배)"),
+    stageTargets: arr(num(), "스테이지별 목표 점수 (그 스테이지에서 얻은 점수)"),
+    stageMoves: arr(num(), "스테이지별 교환 횟수"),
+    stageKinds: arr(num(), "스테이지별 결정 종류 수 (gemPrefabs 앞에서부터)"),
+    moveBonus: num("스테이지를 넘길 때 남은 횟수 하나당 점수"),
+    stageNotice: str("스테이지를 넘겼을 때 띄우는 글"),
+    shuffleNotice: str("둘 수 있는 수가 없어 다시 섞을 때 띄우는 글"),
+    noticeTicks: num("알림 글을 띄워 두는 틱"),
     gemPrefabs: arr(ref("prefab"), "보석 프리팹 목록"),
     sparkPrefab: ref("prefab", "매치 이펙트 프리팹"),
     cellPrefab: ref("prefab", "보드 칸 배경 프리팹"),
@@ -142,11 +150,18 @@ const matchBoard = system(
     matchEvent: emits("보석 매치 이벤트"),
     comboEvent: emits("연쇄 매치 이벤트"),
     shuffleEvent: emits("교착 재섞기 이벤트"),
+    stageEvent: emits("스테이지 넘김 이벤트"),
   },
   "매치-3 퍼즐 보드: 생성·커서/포인터 조작·교환·매치·연쇄 낙하·승패",
   (ctx, p) => {
     const v = vars(ctx.game);
-    const kindCount = p.gemPrefabs.length;
+    const stageCount = Math.min(p.stageTargets.length, p.stageMoves.length, p.stageKinds.length);
+    const stageIndex = Math.max(0, Math.min(stageCount - 1, v[V.stage] - 1));
+    const kindCount = Math.max(3, Math.min(p.gemPrefabs.length, p.stageKinds[stageIndex]));
+    if (v[V.noticeTicks] > 0) {
+      v[V.noticeTicks] -= 1;
+      if (v[V.noticeTicks] === 0) v[V.notice] = "";
+    }
 
     const spawnGem = (col: number, row: number, kind: number, startY: number): number => {
       const id = ctx.spawn(p.gemPrefabs[kind], {
@@ -203,6 +218,9 @@ const matchBoard = system(
 
     // 첫 틱: 보드 배경 + 보석 생성
     if (gemCount === 0 && ctx.game.sceneTick === 0) {
+      v[V.stages] = stageCount;
+      v[V.target] = p.stageTargets[stageIndex];
+      v[V.moves] = p.stageMoves[stageIndex];
       for (let r = 0; r < p.rows; r++) {
         for (let c = 0; c < p.cols; c++) {
           ctx.spawn(p.cellPrefab, {
@@ -456,9 +474,10 @@ const matchBoard = system(
           ctx.destroy(id);
         }
         if (cleared > 0) {
-          const gained =
-            cleared * p.baseScore * v[V.combo] + Math.max(0, cleared - 3) * p.bonusScore * v[V.combo];
+          const chain = 1 + (v[V.combo] - 1) * p.comboStep;
+          const gained = Math.round((cleared * p.baseScore + Math.max(0, cleared - 3) * p.bonusScore) * chain);
           v[V.score] += gained;
+          v[V.stageScore] += gained;
           if (v[V.score] > v[V.best]) v[V.best] = v[V.score];
         }
 
@@ -520,23 +539,40 @@ const matchBoard = system(
           v[V.phaseTicks] = 0;
         } else {
           v[V.combo] = 0;
-          if (v[V.score] >= v[V.target]) {
+          const cleared = v[V.stageScore] >= v[V.target];
+          const stuck = !hasValidMove(kinds, p.cols, p.rows);
+          if (cleared && v[V.stage] >= stageCount) {
             ctx.game.status = "won";
-          } else if (v[V.moves] <= 0) {
+          } else if (!cleared && v[V.moves] <= 0) {
             ctx.game.status = "lost";
           } else {
             v[V.phase] = "idle";
             v[V.phaseTicks] = 0;
-            if (!hasValidMove(kinds, p.cols, p.rows)) {
-              const nextKinds = generateKinds(ctx, p.cols, p.rows, kindCount);
+            if (cleared) {
+              v[V.score] += v[V.moves] * p.moveBonus;
+              if (v[V.score] > v[V.best]) v[V.best] = v[V.score];
+              v[V.stage] += 1;
+              v[V.stageScore] = 0;
+              v[V.target] = p.stageTargets[v[V.stage] - 1];
+              v[V.moves] = p.stageMoves[v[V.stage] - 1];
+            }
+            if (cleared || stuck) {
+              // 새 판: 지금 결정을 모두 지우고 위에서 새 결정을 떨어뜨린다
+              const nextCount = Math.max(3, Math.min(p.gemPrefabs.length, p.stageKinds[v[V.stage] - 1]));
+              const nextKinds = generateKinds(ctx, p.cols, p.rows, nextCount);
               for (let r = 0; r < p.rows; r++) {
                 for (let c = 0; c < p.cols; c++) {
                   const cell = grid[r][c];
                   if (cell) ctx.destroy(cell.id);
-                  spawnGem(c, r, nextKinds[r][c], cellY(p.originY, p.cellSize, r));
+                  spawnGem(c, r, nextKinds[r][c], cellY(p.originY, p.cellSize, r) - p.rows * p.cellSize);
                 }
               }
-              ctx.emit(p.shuffleEvent, cursorId);
+              v[V.selCol] = -1;
+              v[V.selRow] = -1;
+              v[V.notice] = cleared ? p.stageNotice : p.shuffleNotice;
+              v[V.noticeTicks] = p.noticeTicks;
+              v[V.phase] = "falling";
+              ctx.emit(cleared ? p.stageEvent : p.shuffleEvent, cursorId);
             }
           }
         }
