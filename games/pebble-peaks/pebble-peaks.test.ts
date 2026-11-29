@@ -58,3 +58,14 @@ test("섬 밖으로 걸어 나가면 떨어지고, 처음 자리 위로 되돌�
   assert.deepEqual(player(s)?.pos, from);
   assert.equal(s.state.status, "playing", "떨어져도 판은 이어진다");
 });
+
+test("걸음에 맞는 그림: 서 있으면 fox_idle, 달리면 fox_run, 멈추면 다시 fox_idle", () => {
+  const s = started();
+  const sprite = () => entities(s.state).find((e) => has(e, C.player))?.sprite;
+  s.hold("", 20);
+  assert.equal(sprite(), "fox_idle");
+  s.hold("right", 30);
+  assert.equal(sprite(), "fox_run");
+  s.hold("", 60);
+  assert.equal(sprite(), "fox_idle");
+});

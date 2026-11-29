@@ -1,0 +1,241 @@
+// glTF 가져오기 테스트: .gltf → .glb 묶기, .glb 읽기(노드 순서·스킨·모프·애니메이션), 자세 계산(엔진 좌표·감는 순서), 조립의 models/.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { parseGlb } from "../engine/browser/gltf.ts";
+import { clipTime, modelBounds, poseModel } from "../engine/browser/gltf-pose.ts";
+import { MESH_VERTEX_FLOATS } from "../engine/browser/mesh-build.ts";
+import { assembleGame } from "./assemble.ts";
+import { gltfToGlb, makeGlb } from "./gltf-pack.ts";
+
+const FLOAT = 5126, USHORT = 5123, UBYTE = 5121;
+
+/** accessor 를 하나씩 쌓아 .gltf 의 buffers·bufferViews·accessors 를 만든다 */
+function packer() {
+  const chunks: Buffer[] = [], accessors: object[] = [], bufferViews: object[] = [];
+  let length = 0;
+  const add = (type: string, componentType: number, values: number[], extra: object = {}): number => {
+    const each = componentType === FLOAT ? 4 : componentType === USHORT ? 2 : 1;
+    const size = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[type] ?? 1;
+    const b = Buffer.alloc(Math.ceil((values.length * each) / 4) * 4);
+    values.forEach((v, i) => (componentType === FLOAT ? b.writeFloatLE(v, i * 4) : componentType === USHORT ? b.writeUInt16LE(v, i * 2) : b.writeUInt8(v, i)));
+    bufferViews.push({ buffer: 0, byteOffset: length, byteLength: values.length * each });
+    accessors.push({ bufferView: bufferViews.length - 1, componentType, count: values.length / size, type, ...extra });
+    chunks.push(b);
+    length += b.length;
+    return accessors.length - 1;
+  };
+  return { add, accessors, bufferViews, bin: () => Buffer.concat(chunks) };
+}
+
+/** 뼈 둘(root, 그 위 1 에 tip)에 묶인 네모 (x 0~1, y 0~1). 아래 두 꼭짓점은 root, 위 두 꼭짓점은 tip 을 따른다. 클립 Lean: tip 이 1초 동안 +X 로 2 간다.
+ *  노드는 일부러 자식(tip)을 부모(root)보다 앞에 적는다 */
+function skinned() {
+  const p = packer();
+  const position = p.add("VEC3", FLOAT, [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]);
+  const normal = p.add("VEC3", FLOAT, [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  const uv = p.add("VEC2", FLOAT, [0, 1, 1, 1, 0, 0, 1, 0]);
+  const joints = p.add("VEC4", UBYTE, [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
+  const weights = p.add("VEC4", FLOAT, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
+  const indices = p.add("SCALAR", USHORT, [0, 1, 2, 2, 1, 3]);
+  const inverseBind = p.add("MAT4", FLOAT, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -1, 0, 1]);
+  const times = p.add("SCALAR", FLOAT, [0, 1]);
+  const moves = p.add("VEC3", FLOAT, [0, 1, 0, 2, 1, 0]);
+  const json = {
+    asset: { version: "2.0" },
+    scene: 0,
+    scenes: [{ nodes: [1, 2] }],
+    nodes: [{ name: "tip", translation: [0, 1, 0] }, { name: "root", children: [0] }, { name: "body", mesh: 0, skin: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: position, NORMAL: normal, TEXCOORD_0: uv, JOINTS_0: joints, WEIGHTS_0: weights }, indices, material: 0 }] }],
+    skins: [{ joints: [1, 0], inverseBindMatrices: inverseBind }],
+    materials: [{ pbrMetallicRoughness: { baseColorFactor: [1, 0.5, 0, 1] } }],
+    animations: [{ name: "Lean", channels: [{ sampler: 0, target: { node: 0, path: "translation" } }], samplers: [{ input: times, output: moves, interpolation: "LINEAR" }] }],
+    accessors: p.accessors,
+    bufferViews: p.bufferViews,
+    buffers: [{ byteLength: p.bin().length }],
+  };
+  return { json, bin: p.bin() };
+}
+
+/** 세모 하나에 모프 타깃 하나 (모든 꼭짓점을 +Y 로 1). 클립 Grow: 가중치가 2초 동안 0 → 1 */
+function morphed() {
+  const p = packer();
+  const position = p.add("VEC3", FLOAT, [0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const normal = p.add("VEC3", FLOAT, [0, 1, 0, 0, 1, 0, 0, 1, 0]);
+  const target = p.add("VEC3", FLOAT, [0, 1, 0, 0, 1, 0, 0, 1, 0]);
+  const times = p.add("SCALAR", FLOAT, [0, 2]);
+  const weights = p.add("SCALAR", FLOAT, [0, 1]);
+  const json = {
+    asset: { version: "2.0" },
+    nodes: [{ name: "tri", mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: position, NORMAL: normal }, targets: [{ POSITION: target }] }], weights: [0] }],
+    animations: [{ name: "Grow", channels: [{ sampler: 0, target: { node: 0, path: "weights" } }], samplers: [{ input: times, output: weights }] }],
+    accessors: p.accessors,
+    bufferViews: p.bufferViews,
+    buffers: [{ byteLength: p.bin().length }],
+  };
+  return { json, bin: p.bin() };
+}
+
+const round = (v: ArrayLike<number>, from: number, n: number) => Array.from({ length: n }, (_, i) => Math.round(v[from + i] * 1e4) / 1e4 + 0);
+const spot = (v: Float32Array, i: number) => round(v, i * MESH_VERTEX_FLOATS, 3);
+
+test("glb 읽기: 노드는 부모가 앞 번호가 되게 다시 세우고, 스킨·애니메이션의 노드 번호도 따라 바뀐다", () => {
+  const { json, bin } = skinned();
+  const m = parseGlb(makeGlb(json, bin));
+  const names = m.nodes.map((n) => n.name);
+  const root = names.indexOf("root"), tip = names.indexOf("tip");
+  assert.ok(root < tip && m.nodes[tip].parent === root && m.nodes[root].parent === -1);
+  assert.deepEqual(m.skins[0].joints, [root, tip]);
+  assert.deepEqual(Object.keys(m.clips), ["Lean"]);
+  assert.equal(m.clips.Lean.seconds, 1);
+  assert.equal(m.clips.Lean.tracks[0].node, tip);
+  assert.deepEqual(m.materials[0].color, [1, 0.5, 0, 1]);
+  const prim = m.meshes[0].primitives[0];
+  assert.deepEqual([...prim.indices], [0, 1, 2, 2, 1, 3]);
+  assert.deepEqual([...(prim.joints ?? [])].slice(8, 12), [1, 0, 0, 0]);
+});
+
+test("자세: 쉬는 자세는 glTF (X, Y, Z) 를 엔진 (Z, -X, Y) 로 옮기고 배율을 곱하며, 삼각형은 감는 순서를 바꿔 면이 법선 쪽을 향한다", () => {
+  const { json, bin } = skinned();
+  const [part] = poseModel(parseGlb(makeGlb(json, bin)), 10);
+  assert.equal(part.vertices.length, 4 * MESH_VERTEX_FLOATS);
+  assert.deepEqual([0, 1, 2, 3].map((i) => spot(part.vertices, i)), [[0, 0, 0], [0, -10, 0], [0, 0, 10], [0, -10, 10]]);
+  assert.deepEqual(round(part.vertices, 3, 3), [1, 0, 0], "glTF 의 +Z 법선은 엔진의 +x (앞)");
+  assert.deepEqual(round(part.vertices, 6, 5), [1, 0.5, 0, 0, 1], "재질 바탕색과 UV");
+  assert.deepEqual([...part.indices], [0, 2, 1, 2, 3, 1]);
+  const [a, b, c] = [0, 1, 2].map((k) => spot(part.vertices, part.indices[k]));
+  const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  assert.ok(e1[1] * e2[2] - e1[2] * e2[1] > 0, "(b − a) × (c − a) 가 법선(+x) 쪽");
+});
+
+test("자세: 뼈 애니메이션은 그 뼈에 묶인 꼭짓점만 옮기고, 클립 시간은 loop 면 돌고 아니면 끝에서 멈춘다", () => {
+  const { json, bin } = skinned();
+  const m = parseGlb(makeGlb(json, bin));
+  const at = (seconds: number) => poseModel(m, 1, m.clips.Lean, seconds)[0].vertices;
+  assert.deepEqual(spot(at(0.5), 0), [0, 0, 0], "root 에 묶인 아래 꼭짓점은 그대로");
+  assert.deepEqual(spot(at(0.5), 2), [0, -1, 1], "tip 이 +X 로 1 → 엔진 -y 로 1");
+  assert.deepEqual(spot(at(1), 3), [0, -3, 1]);
+  assert.ok(Math.abs(clipTime(m.clips.Lean, 2.25, true) - 0.25) < 1e-9);
+  assert.equal(clipTime(m.clips.Lean, 2.25, false), 1);
+  assert.equal(clipTime(m.clips.Lean, -1, false), 0);
+});
+
+test("자세: 모프 타깃은 가중치만큼 꼭짓점을 옮기고, 클립이 없으면 메시의 기본 가중치를 쓴다. 재질이 없으면 흰색", () => {
+  const { json, bin } = morphed();
+  const m = parseGlb(makeGlb(json, bin));
+  assert.deepEqual(spot(poseModel(m, 1)[0].vertices, 0), [0, 0, 0]);
+  const half = poseModel(m, 1, m.clips.Grow, 1)[0].vertices;
+  assert.deepEqual([0, 1, 2].map((i) => spot(half, i)), [[0, 0, 0.5], [0, -1, 0.5], [1, 0, 0.5]]);
+  assert.deepEqual(round(half, 6, 3), [1, 1, 1]);
+  assert.deepEqual([...poseModel(m, 1)[0].indices], [0, 2, 1], "indices 가 없으면 꼭짓점 순서대로");
+  assert.deepEqual(modelBounds(m).map((v) => v + 0), [0, -1, 0, 1, 0, 0]);
+});
+
+test("glb 읽기: glb 가 아닌 바이트·지원하지 않는 형식은 까닭을 알리며 던진다", () => {
+  assert.throws(() => parseGlb(new Uint8Array(32)), /glb 파일이 아니다/);
+  const { json, bin } = morphed();
+  const lines = { ...json, meshes: [{ primitives: [{ ...json.meshes[0].primitives[0], mode: 1 }] }] };
+  assert.throws(() => parseGlb(makeGlb(lines, bin)), /삼각형/);
+  const sparse = { ...json, accessors: json.accessors.map((a, i) => (i === 0 ? { ...a, sparse: {} } : a)) };
+  assert.throws(() => parseGlb(makeGlb(sparse, bin)), /sparse/);
+});
+
+test("glb 읽기: 모르는 필수 확장·둘째 UV 텍스처·없는 노드를 가리키는 애니메이션은 던지고, 씬 밖 노드의 메시는 그리지 않는다", () => {
+  const { json, bin } = morphed();
+  assert.throws(() => parseGlb(makeGlb({ ...json, extensionsRequired: ["KHR_draco_mesh_compression"] }, bin)), /지원하지 않는 확장 KHR_draco_mesh_compression/);
+  assert.equal(parseGlb(makeGlb({ ...json, extensionsRequired: ["KHR_mesh_quantization"] }, bin)).meshes.length, 1);
+  assert.throws(() => parseGlb(makeGlb({ ...json, materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0, texCoord: 1 } } }] }, bin)), /TEXCOORD_0/);
+  const lost = { ...json, animations: [{ ...json.animations[0], channels: [{ sampler: 0, target: { node: 7, path: "weights" } }] }] };
+  assert.throws(() => parseGlb(makeGlb(lost, bin)), /없는 노드 7/);
+  const spare = { ...json, nodes: [{ name: "tri", mesh: 0 }, { name: "spare", mesh: 0 }, { name: "group", children: [0] }], scene: 0, scenes: [{ nodes: [2] }] };
+  assert.equal(poseModel(parseGlb(makeGlb(spare, bin)), 1).length, 1);
+  assert.equal(poseModel(parseGlb(makeGlb({ ...spare, scenes: undefined }, bin)), 1).length, 2, "씬이 없으면 모든 노드");
+});
+
+test("자세: 거울처럼 뒤집는 노드의 삼각형은 감는 순서를 한 번 더 바꿔 면이 바깥을 향하게 둔다", () => {
+  const { json, bin } = morphed();
+  const face = (scale: number[]) => {
+    const [part] = poseModel(parseGlb(makeGlb({ ...json, nodes: [{ name: "tri", mesh: 0, scale }] }, bin)), 1);
+    const [a, b, c] = [0, 1, 2].map((k) => spot(part.vertices, part.indices[k]));
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    return Math.sign(e1[0] * e2[1] - e1[1] * e2[0]); // 면이 향하는 쪽의 z
+  };
+  // 이 세모는 glTF 에서 반시계로 보면 -Y 를 향한다 = 엔진 -z. x 를 뒤집어도 면은 같은 쪽을 향해야 한다
+  assert.equal(face([1, 1, 1]), -1);
+  assert.equal(face([-1, 1, 1]), -1);
+  assert.equal(face([-1, -1, 1]), 1, "y 까지 뒤집으면 면도 +z 로");
+});
+
+test(".gltf 묶기: 옆 파일(.bin·그림)과 data URI 를 BIN 하나로 모으고 그림은 bufferView 로 바꾼다", () => {
+  const { json, bin } = skinned();
+  const image = Uint8Array.from([137, 80, 78, 71, 1, 2, 3]);
+  const asked: string[] = [];
+  const glb = gltfToGlb({ ...json, buffers: [{ uri: "body.bin", byteLength: bin.length }], images: [{ uri: "skin%20a.png" }, { uri: `data:image/jpeg;base64,${Buffer.from(image).toString("base64")}` }] }, (uri) => {
+    asked.push(uri);
+    return uri === "body.bin" ? new Uint8Array(bin) : image;
+  });
+  assert.deepEqual(asked, ["body.bin", "skin a.png"]);
+  const m = parseGlb(glb);
+  assert.deepEqual(m.images.map((i) => [i.mime, [...i.bytes]]), [["image/png", [...image]], ["image/jpeg", [...image]]]);
+  assert.deepEqual(spot(poseModel(m, 1)[0].vertices, 3), [0, -1, 1]);
+  assert.throws(() => gltfToGlb({ ...json, buffers: [{ byteLength: 4 }] }, () => new Uint8Array(4)), /buffers\[0\]: uri 가 없다/);
+});
+
+function fixture(files: Record<string, string | Uint8Array>): string {
+  const root = mkdtempSync(join(tmpdir(), "arona-gltf-"));
+  for (const [p, body] of Object.entries(files)) {
+    mkdirSync(join(root, p, ".."), { recursive: true });
+    writeFileSync(join(root, p), body);
+  }
+  return root;
+}
+
+test("models/<이름>.glb·.gltf: 정의의 models 에 .glb data URI·클립 길이·쉬는 자세 크기로 들어간다", () => {
+  const a = skinned(), b = morphed();
+  const glb = makeGlb(a.json, a.bin);
+  const root = fixture({
+    "game.json": JSON.stringify({ schemaVersion: 1, id: "x", sprites: { hero: { model: "hero" }, leaf: { model: "leaf", scale: 2 } } }),
+    "models/hero.glb": glb,
+    "models/leaf.gltf": JSON.stringify({ ...b.json, buffers: [{ uri: "leaf.bin", byteLength: b.bin.length }] }),
+    "models/leaf.bin": b.bin,
+  });
+  try {
+    const { def, errors } = assembleGame(root);
+    assert.deepEqual(errors, []);
+    const models = def.models as Record<string, { src: string; clips: Record<string, number>; size: number[] }>;
+    assert.equal(models.hero.src, `data:model/gltf-binary;base64,${Buffer.from(glb).toString("base64")}`);
+    assert.deepEqual([models.hero.clips, models.hero.size], [{ Lean: 1 }, [0, 1, 1]]);
+    assert.deepEqual([models.leaf.clips, models.leaf.size], [{ Grow: 2 }, [1, 1, 0]]);
+    assert.deepEqual(parseGlb(Uint8Array.from(Buffer.from(models.leaf.src.split(",")[1], "base64"))).meshes[0].weights, [0], ".gltf 는 .glb 로 묶여 들어간다");
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test("models/: 읽지 못하는 모델·없는 모델·쓰지 않는 모델·다른 파일·없는 옆 파일·game.json 에 직접 쓴 models 는 오류", () => {
+  const a = skinned(), b = morphed();
+  const root = fixture({
+    "game.json": JSON.stringify({ schemaVersion: 1, id: "x", models: {}, sprites: { a: { model: "gone" }, b: { model: "broken" }, c: { model: "lost" } } }),
+    "models/broken.glb": "not a glb",
+    "models/spare.glb": makeGlb(a.json, a.bin),
+    "models/lost.gltf": JSON.stringify({ ...b.json, buffers: [{ uri: "nowhere.bin", byteLength: b.bin.length }] }),
+    "models/notes.txt": "",
+    "models/orphan.bin": "",
+  });
+  try {
+    const errs = assembleGame(root).errors.join("\n");
+    assert.match(errs, /game\.json: models 는 직접 쓰지 않는다/);
+    assert.match(errs, /models\/broken\.glb: 모델을 읽지 못했다 \(glb 파일이 아니다/);
+    assert.match(errs, /models\/lost\.gltf: 모델을 읽지 못했다 \("nowhere\.bin" 가 models\/ 에 없다/);
+    assert.match(errs, /models\/notes\.txt: models\/ 에는 <이름>\.glb/);
+    assert.match(errs, /sprites\.a\.model "gone": .*models\/gone\.glb 가 없다/);
+    assert.match(errs, /models\/orphan\.bin: 어느 \.gltf 도 가리키지 않는 파일/);
+    assert.match(errs, /models\/spare: 어느 스프라이트도 쓰지 않는 모델/);
+    assert.equal((errs.match(/broken/g) ?? []).length, 1, "읽지 못한 모델은 한 번만 알린다");
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});

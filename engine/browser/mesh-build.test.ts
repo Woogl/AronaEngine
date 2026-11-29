@@ -23,7 +23,7 @@ test("도형마다: 삼각형이 있고, 감싼 상자 안에 있고, 면과 법
       for (const p of t) {
         assert.ok(Math.abs(p[0] - 100) <= 10 + 1e-4 && Math.abs(p[1] - 50) <= 5 + 1e-4 && Math.abs(p[2] - 15) <= 15 + 1e-4, `${shape}: 상자 밖 ${p.slice(0, 3)}`);
         assert.ok(Math.abs(Math.hypot(p[3], p[4], p[5]) - 1) < 1e-4, `${shape}: 법선 길이`);
-        assert.deepEqual(p.slice(6).map((n) => Math.round(n * 255)), [255, 128, 0]);
+        assert.deepEqual(p.slice(6, 9).map((n) => Math.round(n * 255)), [255, 128, 0]);
       }
       const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
       const face = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
@@ -74,7 +74,7 @@ test("지형: 땅이 있는 칸마다 위를 향한 삼각형 둘, 색은 평균
     const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     assert.ok(e1[0] * e2[1] - e1[1] * e2[0] > 0 && a[5] > 0, "면과 법선이 위(+z)를 향한다");
     const mean = (a[2] + b[2] + c[2]) / 3;
-    assert.deepEqual(a.slice(6).map((v) => Math.round(v * 255)), mean >= 10 ? [255, 255, 255] : [0, 255, 0]);
+    assert.deepEqual(a.slice(6, 9).map((v) => Math.round(v * 255)), mean >= 10 ? [255, 255, 255] : [0, 255, 0]);
   }
   const island = buildMesh({ cell: 10, heights: [[5, 5], [5, 5]], color: "#00ff00", side: { color: "#804000", to: -20 } });
   assert.equal(island.length / n / 3, 2 + 4 * 2, "윗면 2 + 네 변의 옆면 2씩");
