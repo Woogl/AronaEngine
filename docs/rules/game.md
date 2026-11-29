@@ -38,7 +38,7 @@ games/<id>/
 3. `bots.ts` 에 게임을 플레이하는 봇 작성: `Policy = (state, def) => 액션 이름[]` (`engine/sim/headless.ts`). 엔티티는 `entities(state)`·`entitiesWith`·`has` 로, 타일은 `def` 로 읽는다.
 4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이·썸네일·UI 감사 공통 계약. UI 감사는 씬마다 버튼이 화면 안·안 겹침·방향 키로 모두 닿는지 본다) 한 줄과 그 게임만의 동작 계약을 작성.
    **요청을 규칙 목록으로 먼저 고정한다:** 게임을 만들거나 기능을 더하기 전에 사용자 요청을 "~하면 ~한다" 문장 목록(이기는 법·지는 법·조작·요청에 나온 특징)으로 적어 PR 본문에 두고, 문장마다 `test` 하나(이름 = 그 문장)로 확인한다. 실행·빌드가 된다고 요청대로 만든 것은 아니다. 목록은 구현을 보고 고치지 않는다 (요청이 바뀌었을 때만). 정해진 입력을 주고 결과를 보는 테스트는 `scenario` (`engine/test/scenario.ts`): `scenario(game).tap("start").hold("right", 30).within(60, (s, ev) => ev.some((e) => e.type === "coin"), "오른쪽으로 가면 코인을 먹는다")`, 갈래는 `fork()`. 봇으로 끝까지 도는 테스트는 `runHeadless`.
-5. `title`·`description` 은 필수다 (게임 목록 카드와 링크 미리보기). `description` 은 무슨 게임인지 짧은 한 문장 (조작법·수치·출처는 쓰지 않는다. 가져온 에셋의 출처는 루트 `CREDITS.md`). 샘플 게임은 `tags` 도 단다: **플레이어용** 태그 3~6개를 가장 중요한 것부터 (엔진 기능은 정의에서 뽑혀 llms.txt 에 실리니 태그로 쓰지 않는다). 썸네일은 `thumbnail` 을 안 쓰면 **게임 첫 화면**이고 배포 때마다 다시 찍는다. 봇 플레이 화면이나 직접 그린 그림은 사용자가 원할 때만. `npm run thumbs` 후 `dist/thumbs/<id>.png` 를 직접 열어 확인한다.
+5. `title`·`description` 은 필수다 (게임 목록 카드와 링크 미리보기). `description` 은 무슨 게임인지 짧은 한 문장 (조작법·수치·출처는 쓰지 않는다. 가져온 에셋의 출처는 [docs/credits.md](../credits.md)). 샘플 게임은 `tags` 도 단다: **플레이어용** 태그 3~6개를 가장 중요한 것부터 (엔진 기능은 정의에서 뽑혀 llms.txt 에 실리니 태그로 쓰지 않는다). 썸네일은 `thumbnail` 을 안 쓰면 **게임 첫 화면**이고 배포 때마다 다시 찍는다. 봇 플레이 화면이나 직접 그린 그림은 사용자가 원할 때만. `npm run thumbs` 후 `dist/thumbs/<id>.png` 를 직접 열어 확인한다.
 
 ## 레시피
 - **게임에 컴포넌트:** game.json `components` 에 `{ 필드: 기본값 }` → 프리팹 `components` 에 붙임 → 시스템 `tag`·`"이름.필드"` 로 사용 → `npm run sim -- <id>` (검증기가 오타를 잡는다).

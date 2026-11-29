@@ -19,7 +19,7 @@ export function docPages(exists: (path: string) => boolean = existsSync, rules: 
   return [
     page("README.md", "index", "시작"),
     page("CHANGELOG.md", "changelog", "시작"),
-    page("ROADMAP.md", "roadmap", "시작"),
+    page("docs/roadmap.md", "roadmap", "시작"),
     page("CONTRIBUTING.md", "contributing", "시작"),
     page("AGENTS.md", "agents", "작업 규칙"),
     ...rules.map((f) => page(`docs/rules/${f}`, `rules/${f.replace(/\.md$/, "")}`, "작업 규칙")),
@@ -29,7 +29,7 @@ export function docPages(exists: (path: string) => boolean = existsSync, rules: 
     page("schema/systems-3d.md", "schema/systems-3d", "레퍼런스"),
     page("schema/api.md", "schema/api", "레퍼런스"),
     page("docs/aaa-path.md", "aaa-path", "그 밖에"),
-    page("CREDITS.md", "credits", "그 밖에"),
+    page("docs/credits.md", "credits", "그 밖에"),
   ].filter((p) => exists(p.source));
 }
 

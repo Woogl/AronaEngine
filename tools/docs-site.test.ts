@@ -68,7 +68,7 @@ test("사이트: 문서마다 페이지 하나, 목차는 모든 문서와 게�
 
 test("실제 문서: 모든 주제 문서와 생성 레퍼런스가 실리고, 사이트 안 링크가 가리키는 페이지가 모두 있다", () => {
   const all = docPages();
-  for (const s of ["README.md", "AGENTS.md", "CHANGELOG.md", "ROADMAP.md", "docs/rules/game.md", "docs/rules/testing.md", "schema/systems.md", "schema/game.schema.md", "schema/api.md"]) assert.ok(all.some((p) => p.source === s), s);
+  for (const s of ["README.md", "AGENTS.md", "CHANGELOG.md", "docs/roadmap.md", "docs/rules/game.md", "docs/rules/testing.md", "schema/systems.md", "schema/game.schema.md", "schema/api.md"]) assert.ok(all.some((p) => p.source === s), s);
   const site = docsSite(all);
   for (const [out, html] of Object.entries(site)) {
     assert.ok(html.length > 500, out);
