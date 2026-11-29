@@ -159,6 +159,7 @@
         "bridge": {"wood":10,"stone":5},
         "houseStyles": 8,
         "msgTicks": 150,
+        "ghostAlpha": 0.6,
         "keepLevels": [
           {"stone":0,"gold":0,"pop":0,"walls":0},
           {"stone":30,"gold":80,"pop":20,"walls":0},
@@ -183,7 +184,7 @@
         "winterTicks": 1350,
         "years": 6,
         "farm": {"food":2,"workers":2,"millBonus":2},
-        "smithy": {"workers":2,"gold":3,"reserve":20},
+        "smithy": {"workers":2,"wood":1,"gold":3,"reserve":20},
         "houseCap": 5,
         "keepCap": 4,
         "eat": 3,

@@ -183,6 +183,7 @@ const useTools = system(
     bridge: obj({ wood: num(), stone: num() }, "강 위에 길(다리)을 놓는 값"),
     houseStyles: num("새 집·풍차·대장간 모양 가짓수 (thing.style 은 0 ~ houseStyles−1 중 무작위)"),
     msgTicks: num("까닭·알림 글을 보여 주는 틱"),
+    ghostAlpha: num("놓을 자리에 비쳐 보이는 그림의 투명도"),
     keepLevels: arr(obj({ stone: num(), gold: num(), pop: num("올리려면 필요한 인구"), walls: num("올리려면 필요한 성벽 칸 수") }), "성 단계 (첫째가 처음 모습)"),
     picked: emits(),
     placed: emits(),
@@ -244,7 +245,7 @@ const useTools = system(
       const ghost = def.ghostOn?.[kindAt(ctx, g, c, r)] ?? def.ghost;
       for (let i = 0; i < t.ids.length; i++) {
         if (at) (cc.x[i] = at.x), (cc.y[i] = at.y), (cc.sprite[i] = ghost);
-        if (alpha) alpha[i] = ok && def.kind !== "harvest" && def.kind !== "demolish" && def.kind !== "keep" ? 0.6 : 0;
+        if (alpha) alpha[i] = ok && def.kind !== "harvest" && def.kind !== "demolish" && def.kind !== "keep" ? p.ghostAlpha : 0;
       }
     }
     if (!hover || !ctx.pressed.has(p.use) || barSlot >= 0) return;
@@ -361,7 +362,7 @@ const runTown = system(
     winterTicks: num("겨울 틱"),
     years: num("이 해가 지나도록 성을 못 다 지으면 진다"),
     farm: obj({ food: num("이어지고 일꾼이 있는 밭 하나가 하루에 내는 식량 (농사철만)"), workers: num(), millBonus: num("풍차 옆 밭의 추가 식량") }),
-    smithy: obj({ workers: num(), gold: num("하루에 목재 하나로 버는 금"), reserve: num("목재가 이만큼 넘을 때만 쓴다 (짓기에 쓸 목재를 남긴다)") }),
+    smithy: obj({ workers: num(), wood: num("대장간 하나가 하루에 쓰는 목재"), gold: num("하루에 쓴 목재로 버는 금"), reserve: num("목재가 이만큼 넘을 때만 쓴다 (짓기에 쓸 목재를 남긴다)") }),
     chop: obj({ workers: num("나무·선인장·바위 하나를 하루에 거두는 사람 수"), tree: num("나무 하나의 목재"), cactus: num("선인장 하나의 목재"), rock: num("바위 하나의 돌") }),
     sproutTicks: num("봄이 되어 갈아 둔 밭에 싹이 트는 틱 (cropStage 0 → 1, 농사철 반이면 2 익음)"),
     freezeTicks: num("겨울이 되어 강이 얼기까지 틱 (vars.frozen)"),
@@ -444,7 +445,7 @@ const runTown = system(
         for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (inside(g, c + dc, r + dr) && mills.has((r + dr) * g.cols + c + dc)) near = true;
         v[V.food] += p.farm.food + (near ? p.farm.millBonus : 0);
       }
-    for (let i = 0; i < staffedSmithies; i++) if (v[V.wood] > p.smithy.reserve) (v[V.wood] -= 1), (v[V.gold] += p.smithy.gold);
+    for (let i = 0; i < staffedSmithies; i++) if (v[V.wood] > p.smithy.reserve) (v[V.wood] -= p.smithy.wood), (v[V.gold] += p.smithy.gold);
     // 숲이 자란다: 농사철에 나무 옆 빈 풀밭, 가끔은 (숲이 다 베여도) 아무 빈 땅에 새 나무 (모래에는 선인장). 길·밭 바로 옆에는 자라지 않는다
     const trees = g.thing.map((id, i) => (id && strField(ctx, id, F.thing.kind) === "tree" ? i : -1)).filter((i) => i >= 0);
     if (!v[V.winter] && ctx.rng.next() < p.regrow) {
