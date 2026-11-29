@@ -2,7 +2,7 @@
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { angleOf, cosSin } from "../../engine/sim/math.ts";
 import { arr, dict, emits, num, obj, opt, ref, str, system } from "../../engine/sim/params.ts";
-import { hazardAt, solidAt } from "../../engine/sim/tilemap.ts";
+import { groundAt, hazardAt, solidAt } from "../../engine/sim/tilemap.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, F, V, vars } from "./components.gen.ts";
 
@@ -69,7 +69,7 @@ const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱�
     const kind = numCol(t, F.item.kind);
     for (let r = 0; r < t.ids.length; r++) {
       const k = kind?.[r] ?? 0;
-      const gone = (k === 2 && v[V.hasWing]) || (k === 3 && v[V.hasDash]) || (k === 4 && v[V.shardGate]) || (k === 5 && v[V.shardCrypt]);
+      const gone = (k === 2 && v[V.hasWing]) || (k === 3 && v[V.hasDash]) || (k === 4 && v[V.shardGate]) || (k === 5 && v[V.shardCrypt]) || (k === 6 && v[V.shardForest]);
       if (gone) ctx.destroy(t.ids[r]);
     }
   }
@@ -428,23 +428,123 @@ const demonAI = system(
 );
 
 /**
+ * 숲의 적. 늑대인간: sight 안 같은 높이에 들어오면 달려와(run, runSpeed) leapRange 안에서 덮치며 뛰어오르고(leapSpeed·leapJump), 내려앉으면 restTicks 숨을 고른다(rest).
+ * 흰 새: 주인공이 아래쪽 birdSight 안에 오면 그 자리를 향해 diveSpeed 로 내리꽂고(dive, diveTicks), 처음 자리로 riseSpeed 로 돌아간다(rise).
+ * 악몽마: chargeSight 안 같은 높이에 들어오면 windupTicks 발을 구르다(windup) 그쪽으로 chargeSpeed 로 chargeTicks 동안 돌진하고(run, 벽에 막히면 멈춤), restTicks 쉰다
+ */
+const forestFoes = system(
+  {
+    sight: num(), runSpeed: num(), leapRange: num(), leapSpeed: num(), leapJump: num(), restTicks: num(),
+    birdSight: num(), diveSpeed: num(), diveTicks: num(), riseSpeed: num(),
+    chargeSight: num(), windupTicks: num(), chargeSpeed: num(), chargeTicks: num(),
+  },
+  "늑대인간 달려와 덮치기·흰 새 내리꽂기·악몽마 발 구르다 돌진. foes 뒤, foeKnock 앞에 둔다",
+  (ctx, p) => {
+    const h = heroAt(ctx);
+    const each = (tag: string, run: (c: ReturnType<typeof core>, r: number, id: number, st: string, tk: number, homeX: number, homeY: number) => void) => {
+      for (const t of ctx.tables(tag)) {
+        const c = core(t);
+        const state = fieldCol(t, F.fsm.state), ticks = numCol(t, F.fsm.ticks), hx = numCol(t, F.foe.homeX), hy = numCol(t, F.foe.homeY);
+        for (let r = 0; r < t.ids.length; r++) run(c, r, t.ids[r], String(state?.[r] ?? ""), ticks?.[r] ?? 0, hx?.[r] ?? c.x[r], hy?.[r] ?? c.y[r]);
+      }
+    };
+    const near = (x: number, y: number, range: number, height: number) => !!h && Math.abs(h.x - x) < range && Math.abs(h.y - y) < height;
+    each(C.werewolf, (c, r, id, st, tk) => {
+      const dx = h ? h.x - c.x[r] : 0;
+      if (st === "idle" || st === "run") {
+        if (!near(c.x[r], c.y[r], p.sight, 64)) {
+          c.vx[r] = 0;
+          if (st !== "idle") ctx.setFsm(id, "idle");
+          return;
+        }
+        c.facing[r] = sign(dx);
+        if (Math.abs(dx) < p.leapRange && c.onGround[r]) {
+          [c.vx[r], c.vy[r]] = [face(c.facing[r]) * p.leapSpeed, -p.leapJump];
+          ctx.setFsm(id, "jump");
+          return;
+        }
+        // 낭떠러지·물가 앞에서는 멈춰 기다린다 (제 자리를 떠나 굴·웅덩이로 떨어지지 않게)
+        const ahead = c.x[r] + face(c.facing[r]) * (c.w[r] / 2 + 4), foot = c.y[r] + c.h[r] / 2 + 4;
+        const safe = groundAt(ctx.def, ahead, foot) && !hazardAt(ctx.def, ahead, foot - 8);
+        c.vx[r] = safe ? face(c.facing[r]) * p.runSpeed : 0;
+        if (st !== "run") ctx.setFsm(id, "run");
+      } else if (st === "jump" || st === "fall") {
+        if (st === "jump" && c.vy[r] > 0) ctx.setFsm(id, "fall");
+        if (c.onGround[r] && tk > 2) {
+          c.vx[r] = 0;
+          ctx.setFsm(id, "rest");
+        }
+      } else if (st === "rest") {
+        c.vx[r] = 0;
+        if (tk >= p.restTicks) ctx.setFsm(id, "idle");
+      }
+    });
+    each(C.bird, (c, r, id, st, tk, homeX, homeY) => {
+      if (st === "perch") {
+        if (Math.abs(homeX - c.x[r]) + Math.abs(homeY - c.y[r]) > 24) return ctx.setFsm(id, "rise"); // 맞고 밀려났으면 돌아간다
+        const [, s] = cosSin((tk * 4) % 360);
+        [c.vx[r], c.vy[r]] = [0, s * 12];
+        if (h && h.y > c.y[r] && near(c.x[r], c.y[r], p.birdSight, 220)) {
+          const dx = h.x - c.x[r], dy = h.y - c.y[r], len = Math.sqrt(dx * dx + dy * dy) || 1;
+          [c.vx[r], c.vy[r]] = [(dx / len) * p.diveSpeed, (dy / len) * p.diveSpeed];
+          c.facing[r] = sign(dx);
+          ctx.setFsm(id, "dive");
+        }
+      } else if (st === "dive") {
+        if (tk >= p.diveTicks) ctx.setFsm(id, "rise");
+      } else {
+        const dx = homeX - c.x[r], dy = homeY - c.y[r], len = Math.sqrt(dx * dx + dy * dy);
+        if (len < 4) {
+          [c.x[r], c.y[r], c.vx[r], c.vy[r]] = [homeX, homeY, 0, 0];
+          ctx.setFsm(id, "perch");
+        } else {
+          [c.vx[r], c.vy[r]] = [(dx / len) * p.riseSpeed, (dy / len) * p.riseSpeed];
+          c.facing[r] = sign(dx);
+        }
+      }
+    });
+    each(C.nightmare, (c, r, id, st, tk) => {
+      if (st === "idle") {
+        c.vx[r] = 0;
+        if (h && near(c.x[r], c.y[r], p.chargeSight, 60)) {
+          c.facing[r] = sign(h.x - c.x[r]);
+          ctx.setFsm(id, "windup");
+        }
+      } else if (st === "windup") {
+        c.vx[r] = 0;
+        if (tk >= p.windupTicks) ctx.setFsm(id, "run");
+      } else if (st === "run") {
+        c.vx[r] = face(c.facing[r]) * p.chargeSpeed;
+        const ahead = c.x[r] + face(c.facing[r]) * (c.w[r] / 2 + 2);
+        if (tk >= p.chargeTicks || solidAt(ctx.def, ahead, c.y[r])) {
+          c.vx[r] = 0;
+          ctx.setFsm(id, "rest");
+        }
+      } else if (tk >= p.restTicks) ctx.setFsm(id, "idle");
+      else c.vx[r] = 0;
+    });
+  },
+);
+
+/**
  * 베인 적의 넉백·경직: foe.stun 틱 동안 AI 가 정한 속도를 덮어써 foe.kdir 쪽으로 밀려나며 (knockSpeed 에서 줄어듦) 멈칫한다.
- * 보스(ogre·demon)는 bossKnockSpeed 로 조금만. 적 AI(patrol·foes·ogreAI·demonAI·shoot) 뒤, 이동 앞에 둔다
+ * 무거운 적(foe.heavy: 오우거·악마·악몽마)은 bossKnockSpeed 로 조금만. 적 AI(patrol·foes·forestFoes·ogreAI·demonAI·shoot) 뒤, 이동 앞에 둔다
  */
 const foeKnock = system(
   { knockSpeed: num(), bossKnockSpeed: num() },
-  "베인 적을 foe.stun 동안 foe.kdir 쪽으로 밀어내고 AI 속도를 덮어쓴다 (보스는 bossKnockSpeed). 적 AI 뒤, 이동 앞에 둔다",
+  "베인 적을 foe.stun 동안 foe.kdir 쪽으로 밀어내고 AI 속도를 덮어쓴다 (무거운 적은 bossKnockSpeed). 적 AI 뒤, 이동 앞에 둔다",
   (ctx, p) => {
     for (const t of ctx.tables(C.foe)) {
       const c = core(t);
       const stun = numCol(t, F.foe.stun), kdir = numCol(t, F.foe.kdir), stunMax = numCol(t, F.foe.stunMax);
       if (!stun || !kdir || !stunMax) continue;
       const kind = t.ids.length ? ctx.get(t.ids[0])?.components : undefined; // 한 테이블은 같은 컴포넌트 묶음
-      const boss = !!(kind?.ogre || kind?.demon), flying = !!kind?.flyer;
+      const flying = !!kind?.flyer;
+      const heavy = numCol(t, F.foe.heavy);
       for (let r = 0; r < t.ids.length; r++) {
         if (stun[r] <= 0) continue;
         const left = stun[r] / (stunMax[r] || 1);
-        c.vx[r] = kdir[r] * (boss ? p.bossKnockSpeed : p.knockSpeed) * left;
+        c.vx[r] = kdir[r] * (heavy?.[r] ? p.bossKnockSpeed : p.knockSpeed) * left;
         if (flying) c.vy[r] = 0; // 나는 적은 맞으면 위아래로 움직이지 않고 밀려난다
         stun[r] -= 1;
       }
@@ -455,12 +555,13 @@ const foeKnock = system(
 /**
  * 게임 규칙: 칼날이 적을 베면(strike) 체력 -slash.dmg (한 번 휘두름에 한 번), 0 이면 poof·killEvent·가끔 heal 을 떨어뜨림 (오우거면 ogreDown, 악마면 dying).
  * 아래 찍기(hero.aim 3)로 베면 주인공이 bounce 로 튀어 오른다. 맞으면(hurt) 체력 -1·밀려남·대시 끊김, 용암(burn)은 체력 -1 후 마지막에 선 땅으로. 체력 0 이면 쓰러져(fallen) deathTicks 뒤 그 구역 입구에서 다시.
+ * 해골 더미(crack)는 아래 찍기로만 부서지고 (아니면 bonesHint), 안내 자리(hint)에 들어서면 hint.text 를 띄운다.
  * 유물(pickup)은 능력을 주고 relic 씬을 올린다, 문(travel)은 다음 구역으로, 악마가 무너지면(bossEvent) 기록을 남기고 ending 으로
  */
 const rules = system(
   {
     poof: ref("prefab"), spark: ref("prefab"), fallen: ref("prefab"), heal: ref("prefab"), healChance: num(), deathTicks: num(), bannerTicks: num(),
-    relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"), veilHint: str(), stunTicks: num(), bossStunTicks: num(), bounce: num(),
+    relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"), veilHint: str(), stunTicks: num(), bossStunTicks: num(), bounce: num(), bonesHint: str(), crackEvent: emits(),
   },
   "베기·피해·용암·쓰러짐과 다시 시작·유물·문·보스 처치와 기록을 처리한다",
   (ctx, p) => {
@@ -489,7 +590,7 @@ const rules = system(
       if (hp[l.row] > 0) {
         // 살아남으면 칼을 휘두른 쪽으로 밀려나며 멈칫 (쓰러지는 악마의 무너짐은 덮지 않는다)
         const foe0 = ctx.get(e.b);
-        const stunT = foe0?.components.ogre || foe0?.components.demon ? p.bossStunTicks : p.stunTicks;
+        const stunT = Number(foe0?.components.foe?.heavy) ? p.bossStunTicks : p.stunTicks;
         ctx.setField(e.b, F.foe.stun, stunT);
         ctx.setField(e.b, F.foe.stunMax, stunT);
         ctx.setField(e.b, F.foe.kdir, face(s.facing));
@@ -570,6 +671,18 @@ const rules = system(
       }
     }
 
+    // 해골 더미: 아래 찍기 칼날이면 부서지고, 다른 베기면 어떻게 부수는지 알려 준다
+    for (const e of ctx.events("crack")) {
+      if (!ctx.alive(e.b)) continue;
+      const owner = Number(ctx.get(e.a)?.components.slash?.owner ?? 0);
+      if (Number(ctx.get(owner)?.components.hero?.aim) === 3) {
+        ctx.spawn(p.poof, { at: e.b });
+        ctx.emit(p.crackEvent, e.b);
+        ctx.destroy(e.b);
+      } else [v[V.banner], v[V.bannerT]] = [p.bonesHint, 0];
+    }
+    for (const e of ctx.events("hint")) [v[V.banner], v[V.bannerT]] = [String(ctx.get(e.b)?.components.hint?.text ?? ""), 0];
+
     for (const e of ctx.events("pickup")) {
       const it = ctx.get(e.b);
       if (!it) continue;
@@ -590,6 +703,7 @@ const rules = system(
       } else {
         if (kind === 4) v[V.shardGate] = 1;
         if (kind === 5) v[V.shardCrypt] = 1;
+        if (kind === 6) v[V.shardForest] = 1;
         v[V.maxHp] += 1;
         v[V.hp] = v[V.maxHp];
         [v[V.relicName], v[V.relicText]] = ["생명의 조각", "최대 체력이 1 늘었다"];
@@ -680,4 +794,4 @@ const mapDraw = system(
   },
 );
 
-export const systems: SystemRegistry = { arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, ogreAI, demonAI, foeKnock, rules, crows };
+export const systems: SystemRegistry = { arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, ogreAI, demonAI, foeKnock, rules, crows };
