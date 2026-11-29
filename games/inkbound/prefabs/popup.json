@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"popup":{},"label":{"text":"","size":22,"color":"#7a1010","shadow":false},"lifespan":{"ticks":50}},
+  "collider": {"w":140,"h":26},
+  "color": "#0000",
+  "vel": {"x":0,"y":-45},
+  "z": 30
+}

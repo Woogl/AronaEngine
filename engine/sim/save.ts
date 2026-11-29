@@ -107,9 +107,11 @@ function fitStore(def: GameDef, raw: unknown, ids: Set<number>): EcsStore | unde
     if (!Object.values(cols).every((c) => Array.isArray(c) && c.length === n)) return undefined;
     const cell = (col: string, r: number): unknown => (Object.hasOwn(cols, col) ? (cols[col] as unknown[])[r] : undefined);
     const comps = t.components.filter((c) => componentFields(def, c) !== undefined); // 없어진 컴포넌트는 뗀다
+    let last = 0; // 행은 번호 순이어야 한다 (step 의 번호 찾기가 기댄다)
     for (let r = 0; r < n; r++) {
       const id: unknown = t.ids[r];
-      if (!isCount(id) || id < 1 || ids.has(id)) return undefined;
+      if (!isCount(id) || id <= last || ids.has(id)) return undefined;
+      last = id;
       const prefab = cell("prefab", r);
       if (typeof prefab !== "string") return undefined;
       const p = resolvePrefab(def, prefab);
