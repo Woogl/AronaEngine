@@ -126,6 +126,34 @@ test("drawOrder y: 같은 z 안에서 발 자리(pos.y + h/2)가 위쪽인 것�
   assert.deepEqual(at("y", -1), ["circle", "sprite"], "z 가 작으면 아래쪽이어도 먼저");
 });
 
+test("아이소: 엔티티는 pos 를 투영한 자리에 그림의 anchor 점(없으면 아래 가운데)을 놓고, 같은 z 안에서 투영한 발 자리가 아래인 것이 앞", () => {
+  // cell 20 을 40×20 마름모로: 바닥 (x, y) → 평면 (x − y, (x + y) / 2). 화면 100×80, 카메라는 따라갈 것이 없어 (0, 0)
+  const d = def({
+    drawOrder: "y",
+    camera: { follow: "nobody", iso: { cell: 20, tileW: 40, tileH: 20 } },
+    sprites: { a: { ...px("a"), anchor: [1, 0] }, b: px("b") },
+    prefabs: { front: { sprite: "a", collider: { w: 20, h: 20 } }, back: { sprite: "b", collider: { w: 20, h: 20 } } },
+    initial: [{ prefab: "front", pos: { x: 40, y: 30 } }, { prefab: "back", pos: { x: 30, y: 20 } }],
+    hud: [],
+  });
+  const cmds = buildFrame(d, createState(d, 1)).cmds.filter((c) => c.k === "sprite");
+  // back (30,20) → 평면 (10, 25), 그림 b 2×2 아래 가운데 → 왼쪽 위 (9, 23). front (40,30) → (10, 35), anchor [1,0] → (9, 35)
+  assert.deepEqual(cmds.map((c) => [c.x, c.y]), [[9, 23], [9, 35]], "투영한 발이 위쪽인 back 이 먼저");
+});
+
+test("아이소: 글자(label)가 붙은 엔티티도 투영한 자리를 가운데로 글자를 그린다", () => {
+  const d = def({
+    drawOrder: "y",
+    camera: { follow: "nobody", iso: { cell: 20, tileW: 40, tileH: 20 } },
+    prefabs: { sign: { collider: { w: 20, h: 20 }, color: "#fff", components: { label: { text: "hi" } } } },
+    initial: [{ prefab: "sign", pos: { x: 40, y: 30 } }],
+    hud: [],
+  });
+  // (40, 30) → 평면 (10, 35): 글자 가로 가운데 x 10
+  const text = buildFrame(d, createState(d, 1), { measure: (t) => t.length * 5 }).cmds.find((c) => c.k === "text");
+  assert.equal(text?.k === "text" ? text.x : undefined, 10);
+});
+
 test("HUD 막대: vars[value]/vars[max] 만큼 채우고 back 은 전체, 0 이면 채움 없음", () => {
   const d = def({ vars: { time: 30, timeMax: 120 }, hud: [{ x: 5, y: 6, color: "#0f0", bar: { value: "time", max: "timeMax", w: 40, h: 4, back: "#000" } }] });
   const s = createState(d, 1);

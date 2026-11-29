@@ -1,6 +1,7 @@
 // UI 장치: 버튼 포커스 이동과 고르기 (빌트인 시스템 focus), UI 감사(uiProblems: 화면 밖·겹침·방향 키로 닿는지). 버튼·글자는 엔티티다 (빌트인 컴포넌트 button·label), 그리기는 draw.ts.
 import { visibleSize } from "./camera.ts";
 import { core, entities, fieldCol } from "./ecs.ts";
+import { isoProject } from "./math.ts";
 import { either, arr, emits, opt, ref, system } from "./params.ts";
 import type { Ctx, GameDef, State, SystemRegistry } from "./types.ts";
 
@@ -61,9 +62,10 @@ function nextIn<B extends Box>(list: B[], from: B, dx: number, dy: number): B | 
  * def 는 게임 정의 (씬을 적용하기 전): 렌더러처럼 화면 크기를 게임 정의로 잰다
  */
 export function uiProblems(state: State, def: GameDef): string[] {
+  const iso = (def.scenes?.[state.scene]?.camera ?? def.camera)?.iso; // 아이소 씬은 투영한 자리가 화면 자리 (씬의 camera 는 통째로 덮어쓴다)
   const list = entities(state)
     .filter((e) => "button" in e.components)
-    .map((e) => ({ id: e.id, x: e.pos.x, y: e.pos.y, w: e.collider.w, h: e.collider.h, focused: e.components.button.focused === true, name: `버튼 ${e.id}(${String(e.components.label?.text ?? e.prefab)})` }));
+    .map((e) => ({ ...(iso ? isoProject(iso, e.pos.x, e.pos.y) : e.pos), id: e.id, w: e.collider.w, h: e.collider.h, focused: e.components.button.focused === true, name: `버튼 ${e.id}(${String(e.components.label?.text ?? e.prefab)})` }));
   if (!list.length) return [];
   const where = `씬 ${state.scene || "(없음)"}`;
   const out: string[] = [];

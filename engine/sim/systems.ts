@@ -5,7 +5,7 @@
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
 import { arr, bool, CHILDREN_TAG, dict, either, emits, num, oneOf, opt, ref, stageOf, system, tags } from "./params.ts";
 import { visibleSize } from "./camera.ts";
-import { angleOf } from "./math.ts";
+import { angleOf, isoProject } from "./math.ts";
 import { splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
@@ -99,10 +99,12 @@ export const builtinSystems: SystemRegistry = {
         [x0, y0, x1, y1] = [cam.x, cam.y, cam.x + view.width, cam.y + view.height];
       }
       const on = (s: "left" | "right" | "top" | "bottom") => !p.sides || p.sides.includes(s);
+      const iso = p.bounds === "view" ? ctx.def.camera?.iso : undefined; // 아이소 화면은 투영한 자리로 잰다 (state.camera 가 투영 평면 좌표)
       for (const t of ctx.tables(p.tag)) {
         const c = core(t);
         for (let r = 0; r < t.ids.length; r++) {
-          if ((on("left") && c.x[r] < x0 - m) || (on("top") && c.y[r] < y0 - m) || (on("right") && c.x[r] > x1 + m) || (on("bottom") && c.y[r] > y1 + m)) {
+          const { x, y } = iso ? isoProject(iso, c.x[r], c.y[r]) : { x: c.x[r], y: c.y[r] };
+          if ((on("left") && x < x0 - m) || (on("top") && y < y0 - m) || (on("right") && x > x1 + m) || (on("bottom") && y > y1 + m)) {
             if (p.destroy) ctx.destroy(t.ids[r]);
             if (p.event) ctx.emit(p.event, t.ids[r]);
           }

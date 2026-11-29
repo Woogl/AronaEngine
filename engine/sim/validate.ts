@@ -99,6 +99,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   for (const [name, im] of Object.entries(def.images ?? {}))
     need(whole(im.width) && whole(im.height) && im.width > 0 && im.height > 0 && typeof im.src === "string" && im.src.startsWith("data:image/png;base64,"), `images.${name}: 조립이 images/${name}.png 에서 만드는 값이다 (직접 쓰지 않는다)`);
   for (const [name, sp] of Object.entries(def.sprites ?? {})) {
+    if ("anchor" in sp && sp.anchor !== undefined) need(Array.isArray(sp.anchor) && sp.anchor.length === 2 && sp.anchor.every((n) => typeof n === "number" && Number.isFinite(n)), `sprites.${name}.anchor: [x, y] 숫자 둘 (그림 안의 점)`);
     if ("slice" in sp && sp.slice !== undefined) {
       const sl = sp.slice, flat = "image" in sp || "pixels" in sp;
       const ok = flat && Array.isArray(sl) && sl.length === 4 && sl.every((n) => whole(n) && n >= 0);
@@ -604,6 +605,13 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if (d.transition) {
       nd(["fade", "wipe", "iris"].includes(d.transition.kind), `transition.kind: "fade"·"wipe"·"iris" 중 하나 ("${d.transition.kind}")`);
       nd(d.transition.seconds === undefined || d.transition.seconds > 0, `transition.seconds: 0 보다 커야 한다 (${d.transition.seconds})`);
+    }
+    const iso = d.camera?.iso;
+    if (iso) {
+      nd([iso.cell, iso.tileW, iso.tileH].every((v) => typeof v === "number" && v > 0), "camera.iso: cell·tileW·tileH 는 양수");
+      nd(!d.camera?.orbit, "camera.iso: orbit 과 함께 못 씀");
+      nd(!d.tilemap, "camera.iso: 아직 tilemap 을 아이소로 그리지 않는다 (바닥 칸은 엔티티로 놓는다)");
+      nd(def.drawOrder === "y", "camera.iso: drawOrder \"y\" 가 필요하다 (앞 칸이 뒤 칸을 가리게)");
     }
     if (d.camera?.zoom !== undefined) nd(typeof d.camera.zoom === "string" && d.camera.zoom in d.vars && isNumberVar(d.camera.zoom), `camera.zoom: 숫자 vars 가 아닌 "${d.camera.zoom}" (배율 숫자가 아니라 배율을 담은 숫자 변수 이름을 적는다)`);
     for (const h of d.hud ?? []) {

@@ -1,7 +1,7 @@
 // 카메라: 화면 크기, 따라갈 목표 위치·배율, State 의 camera 를 매 틱 부드럽게 옮기기. sim 이 계산해 판정(화면 밖·포인터)과 화면이 같은 값을 쓴다.
 import { core, numCol, type Table } from "./ecs.ts";
-import { cosSin } from "./math.ts";
-import type { Camera, GameDef, State, Vars, Vec } from "./types.ts";
+import { cosSin, isoProject } from "./math.ts";
+import type { Camera, GameDef, IsoDef, State, Vars, Vec } from "./types.ts";
 import { numVar } from "./vars.ts";
 
 /** 목표로 다가가는 빠르기 (초당). 한 틱에 남은 거리의 rate*dt/(1+rate*dt) 만큼 간다 (지수 함수 없이 결정론) */
@@ -21,19 +21,36 @@ export function visibleSize(def: GameDef, zoom: number) {
   return { width: v.width / zoom, height: v.height / zoom };
 }
 
-/** 화면 좌표(view px) → 월드 좌표 */
-export const screenToWorld = (cam: Camera, p: Vec): Vec => ({ x: cam.x + p.x / cam.zoom, y: cam.y + p.y / cam.zoom });
+/** 아이소 평면 좌표 → 바닥 좌표 (isoProject 의 역) */
+function isoUnproject(iso: IsoDef, p: Vec): Vec {
+  const u = (p.x * 2 * iso.cell) / iso.tileW, v = (p.y * 2 * iso.cell) / iso.tileH; // u = x − y, v = x + y
+  return { x: (u + v) / 2, y: (v - u) / 2 };
+}
+
+/** 화면 좌표(view px) → 월드 좌표 (camera.iso 면 바닥 좌표). def 는 씬이 적용된 정의 */
+export function screenToWorld(def: GameDef, cam: Camera, p: Vec): Vec {
+  const at = { x: cam.x + p.x / cam.zoom, y: cam.y + p.y / cam.zoom };
+  return def.camera?.iso ? isoUnproject(def.camera.iso, at) : at;
+}
+
+/** 카메라가 움직일 수 있는 평면의 범위: 월드 사각형 (camera.iso 면 그 네 꼭짓점을 투영한 상자) */
+function cameraBounds(def: GameDef): { x0: number; y0: number; x1: number; y1: number } {
+  const { width: w, height: h } = def.world, iso = def.camera?.iso;
+  if (!iso) return { x0: 0, y0: 0, x1: w, y1: h };
+  const a = isoProject(iso, w, 0), b = isoProject(iso, 0, h), c = isoProject(iso, w, h);
+  return { x0: b.x, y0: 0, x1: a.x, y1: c.y };
+}
 
 /** 카메라 좌상단 월드 좌표(목표값). target(follow 대상) 중심 + 바라보는 쪽 lookahead, 월드 경계로 클램프. 대상이 없으면 (0,0) */
 function cameraAt(def: GameDef, target: { x: number; y: number; facing?: number } | undefined, zoom: number): Vec {
   if (!target || !def.camera) return { x: 0, y: 0 };
-  const view = visibleSize(def, zoom);
-  const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n));
+  const view = visibleSize(def, zoom), bd = cameraBounds(def);
+  // 범위가 보이는 크기보다 작으면 범위의 시작에 붙인다 (아이소 평면은 왼쪽이 음수라 그 경우 가운데)
+  const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
   const look = (def.camera.lookahead ?? 0) * (target.facing ?? 0);
-  return {
-    x: clamp(target.x + look - view.width / 2, def.world.width - view.width),
-    y: clamp(target.y - view.height / 2, def.world.height - view.height),
-  };
+  const t = def.camera.iso ? isoProject(def.camera.iso, target.x, target.y) : target;
+  const fit = (n: number, lo: number, hi: number, size: number) => (hi - lo < size && def.camera?.iso ? (lo + hi - size) / 2 : clamp(n, lo, Math.max(lo, hi - size)));
+  return { x: fit(t.x + look - view.width / 2, bd.x0, bd.x1, view.width), y: fit(t.y - view.height / 2, bd.y0, bd.y1, view.height) };
 }
 
 /** camera.follow 컴포넌트를 가진 엔티티 중 번호가 가장 작은 것 */

@@ -25,3 +25,7 @@
 ## games/gloomspire
 - 그림: Gothicvania Patreon Collection (Legacy Collection) — ansimuz, https://ansimuz.itch.io/gothicvania-patreon-collection , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 수정: 쓰는 캐릭터·적·효과만 프레임을 같은 크기로 잘라 Aseprite 시트로 묶음 (왼쪽을 보는 그림은 오른쪽으로 뒤집음), 타일은 32px 칸으로 모은 `tiles.png`, 배경은 겹 그대로 씀
+
+## games/riverhold
+- 그림: Isometric Medieval Pack — Artyom Zagorskiy, https://artyom-zagorskiy.itch.io/isometric-medieval-pack , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 수정: 팩의 PNG 를 모두 아틀라스 `images/medieval.png` 하나로 묶음 (칸마다 놓을 점 `anchor` 를 정함), 도구 막대 아이콘은 그림을 정사각 여백에 앉힘

@@ -1,6 +1,7 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그린다 (3D 는 mesh 명령).
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
 import { orbitView, projectPoint, viewSize, type View3d } from "./camera.ts";
+import { isoProject } from "./math.ts";
 import { is3d } from "./solid.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
 import { renderText, shownVar } from "./locale.ts";
@@ -8,7 +9,7 @@ import { pictureCmds, spriteSize, type Look } from "./picture.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { rigCmds, rigPose, type Pose } from "./rig.ts";
 import { sceneDef } from "./world.ts";
-import type { FrameAnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, ModelSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, TerrainDef, TilemapDef, Vec } from "./types.ts";
+import type { FrameAnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, IsoDef, ModelSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, TerrainDef, TilemapDef, Vec } from "./types.ts";
 
 /** 섞는 방식 이름들 (Blend, 검증기·렌더러가 쓴다) */
 export const BLEND_MODES: readonly Blend[] = ["normal", "add", "multiply", "screen"];
@@ -170,7 +171,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     // 맨 아래 씬은 씬이 적용된 정의대로 전부, 올린 씬은 바탕을 칠하지 않고 backdrop·tilemap·hud 를 이 씬에 직접 적은 것만 (게임에서 물려받은 것으로 아래 씬을 덮지 않게)
     const def = sceneDef(baseDef, l.scene), own = i === 0 ? def : (baseDef.scenes?.[l.scene] ?? {});
     // 3D 씬(camera.orbit): 입체는 view 의 눈으로 그리고, 화면 층(그림 없는 엔티티·UI·HUD)은 카메라 없이 화면 좌표 그대로 그린다
-    const view = orbitView(def, l.camera, s.vars);
+    const view = orbitView(def, l.camera, s.vars), iso: IsoDef | undefined = def.camera?.iso;
     if (view && opts.shake) view.shift = { x: -opts.shake.x, y: -opts.shake.y };
     const cam = l.camera, zoom = cam.zoom; // 3D 씬에서는 x·y 0, zoom 1 이다 (바라보는 점은 camera.look)
     // 화면 px = (월드 − 카메라) × zoom. 흔들림은 화면 px 이다. 배율 1 이면 카메라를 정수로 맞춰 픽셀아트가 번지지 않는다
@@ -195,7 +196,10 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다
     if (top)
       for (const c of opts.world ?? []) {
-        if (!view) out.push(toScreen(c, cx, cy, zoom)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
+        if (iso) {
+          const at = isoProject(iso, c.x, c.y); // 아이소: 명령의 기준점을 바닥에서 투영한 자리로 옮긴다 (모양은 화면 그대로)
+          out.push(toScreen(c, cx + c.x - at.x, cy + c.y - at.y, zoom));
+        } else if (!view) out.push(toScreen(c, cx, cy, zoom)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
         else if (c.k !== "mesh") {
           const at = projectPoint(view, { width, height }, c.x, c.y, 0);
           if (at) out.push(toScreen(c, c.x - at.x / at.k, c.y - at.y / at.k, at.k));
@@ -281,14 +285,14 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     return v;
   };
   // 행마다 (테이블, 행, z, 깊이, 번호)를 나란한 배열에 모으고 순서 색인만 정렬한다. 이미 순서대로면(테이블 하나·z 하나) 정렬하지 않는다.
-  // 깊이: drawOrder "y" 면 발 자리(pos.y + h/2)의 화면 y (같은 z 안에서 아래쪽이 앞), 아니면 0
-  const byY = def.drawOrder === "y";
+  // 깊이: drawOrder "y" 면 발 자리(pos.y + h/2)의 화면 y (같은 z 안에서 아래쪽이 앞, camera.iso 면 투영한 y), 아니면 0
+  const byY = def.drawOrder === "y", iso = def.camera?.iso;
   const tabs: Table[] = [], rows: number[] = [], zs: number[] = [], ds: number[] = [], ids: number[] = [];
   let sorted = true;
   for (const t of ecs.tables) {
     const c = core(t);
     for (let r = 0; r < t.ids.length; r++) {
-      const z = lookOf(c.prefab[r]).z, d = byY ? c.y[r] + c.h[r] / 2 : 0, id = t.ids[r], n = ids.length;
+      const z = lookOf(c.prefab[r]).z, d = !byY ? 0 : iso ? isoProject(iso, c.x[r], c.y[r] + c.h[r] / 2).y : c.y[r] + c.h[r] / 2, id = t.ids[r], n = ids.length;
       if (n && (zs[n - 1] > z || (zs[n - 1] === z && (ds[n - 1] > d || (ds[n - 1] === d && ids[n - 1] > id))))) sorted = false;
       tabs.push(t), rows.push(r), zs.push(z), ds.push(d), ids.push(id);
     }
@@ -313,7 +317,9 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     const scale = numCol(t, "look.scale")?.[r] ?? 1, alpha = Math.min(1, numCol(t, "look.alpha")?.[r] ?? 1);
     if (alpha <= 0 || scale <= 0) continue;
     const b = fieldCol(t, "look.blend")?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
-    const look: Look = { alpha, blend, angle: numCol(t, "look.angle")?.[r] ?? 0, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom };
+    // at: 엔티티 자리 (아이소면 바닥 pos 를 투영한 평면 좌표, 아니면 pos). 아래는 모두 이 점을 월드 좌표처럼 받는다
+    const at = iso ? isoProject(iso, c.x[r], c.y[r]) : { x: c.x[r], y: c.y[r] };
+    const look: Look = { alpha, blend, angle: numCol(t, "look.angle")?.[r] ?? 0, px: (at.x - cx) * zoom, py: (at.y - cy) * zoom };
     const sp = currentSprite(def, c.sprite[r], c.animStart[r], tick);
     if (is3d(sp)) {
       // 3D 그림: 발 자리에 놓는다. 3D 씬이 아니면 그리지 않고 (처음 엔티티는 검증기가 막는다), 붙은 UI(label 등)도 그리지 않는다
@@ -321,25 +327,30 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
       if (view) out.push({ k: "mesh", mesh: sp, view, x: c.x[r], y: c.y[r], z: numCol(t, "height.z")?.[r] ?? 0, angle: look.angle, scale, color: c.color[r], ...(alpha !== 1 ? { alpha } : {}), ...(pose ? { pose } : {}) });
       continue;
     }
-    if (drawBody(flat, def, sp, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(flat, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
+    const ux = look.px, uy = look.py;
+    if (drawBody(flat, def, sp, c, r, tick, at, !!iso, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(flat, def, t, r, vars, measure, ux, uy, zoom, scale, alpha);
   }
   while (f < fronts.length) fronts[f++].draw();
   if (flat !== out) for (const c of flat) out.push(c);
 }
 
 /** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 그림 상자의 가운데(그림이 없으면 pos)를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */
-function drawBody(out: DrawCmd[], def: GameDef, sp: SpriteDef | undefined, c: ReturnType<typeof core>, r: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number, scale: number, look: Look): boolean {
+function drawBody(out: DrawCmd[], def: GameDef, sp: SpriteDef | undefined, c: ReturnType<typeof core>, r: number, tick: number, at: Vec, anchored: boolean, cx: number, cy: number, zoom: number, width: number, height: number, scale: number, look: Look): boolean {
   if (sp) {
-    // 그림은 원래 크기 (월드 px). collider 의 가로 가운데, 발(아래) 맞춤. 9분할(slice) 그림은 collider 상자를 채우고, 버튼 테두리·글자처럼 돌리지 않는다 (조각 사이가 벌어지지 않게)
+    // 그림은 원래 크기 (월드 px). 9분할(slice) 그림은 collider 상자를 채우고, 버튼 테두리·글자처럼 돌리지 않는다 (조각 사이가 벌어지지 않게)
     const sliced = "slice" in sp && sp.slice !== undefined;
     if (sliced && look.angle !== 0) look = { ...look, angle: 0 };
     const plain = look.alpha === 1 && look.angle === 0 && !look.blend;
     const { x: wd, y: hd } = sliced ? { x: c.w[r], y: c.h[r] } : spriteSize(sp);
     const dw = wd * zoom * scale, dh = hd * zoom * scale;
-    const mid = c.y[r] + c.h[r] / 2 - hd / 2; // 그림 상자 가운데의 월드 y: 키워도 돌려도 이 점은 그대로
-    const x = (c.x[r] - (wd / 2) * scale - cx) * zoom, y = Math.round((scale === 1 ? c.y[r] + c.h[r] / 2 - hd - cy : mid - (hd / 2) * scale - cy) * zoom);
+    // 그림 상자: 아이소(anchored)는 그림의 anchor 점(기본 아래 가운데)을 at 에, 아니면 collider 의 가로 가운데·발(아래)에 맞춘다
+    const an = anchored ? ("anchor" in sp && sp.anchor ? sp.anchor : [wd / 2, hd]) : undefined;
+    const mid = an ? at.y + (hd / 2 - an[1]) * scale : at.y + c.h[r] / 2 - hd / 2; // 그림 상자 가운데의 월드 y: 키워도 돌려도 이 점은 그대로
+    const left = an ? at.x - an[0] * scale : at.x - (wd / 2) * scale;
+    const x = (left - cx) * zoom, y = Math.round((!an && scale === 1 ? at.y + c.h[r] / 2 - hd - cy : mid - (hd / 2) * scale - cy) * zoom);
     const m = look.angle !== 0 ? (dw + dh) / 2 : "shapes" in sp || "bones" in sp ? Math.max(dw, dh) / 2 : 1; // 벡터 그림은 선 굵기만큼, 돌린 그림은 돌아간 만큼(대각선의 절반보다 넉넉히) 상자 밖으로 나간다
     if (x + dw < -m || x > width + m || y + dh < -m || y > height + m) return false;
+    if (an) look.px = x + dw / 2;
     look.py = (mid - cy) * zoom;
     const facing = c.facing[r];
     const flip = facing !== null ? facing < 0 : c.vx[r] < 0;
@@ -348,6 +359,11 @@ function drawBody(out: DrawCmd[], def: GameDef, sp: SpriteDef | undefined, c: Re
     else pictureCmds(out, sp, bx, y, dw, dh, flip, plain ? undefined : look, zoom * scale);
     return true;
   }
+  return drawShape(out, c, r, zoom, width, height, scale, look);
+}
+
+/** 그림 없는 엔티티: (look.px, look.py) 를 가운데로 collider 모양을 그린다. 화면 밖이라 건너뛰었으면 false */
+function drawShape(out: DrawCmd[], c: ReturnType<typeof core>, r: number, zoom: number, width: number, height: number, scale: number, look: Look): boolean {
   const circle = c.shape[r] === "circle";
   const hw = (c.w[r] / 2) * zoom * scale, hh = circle ? hw : (c.h[r] / 2) * zoom * scale, x = look.px, y = look.py; // 원은 반지름 w/2 로 그린다
   const m = look.angle !== 0 ? Math.max(hw, hh) : 0;
@@ -361,10 +377,10 @@ function drawBody(out: DrawCmd[], def: GameDef, sp: SpriteDef | undefined, c: Re
 /** 포커스 테두리 굵기 (월드 px) */
 const OUTLINE = 3;
 
-/** UI 컴포넌트: 포커스된 버튼(button.focused)의 테두리와 글자(label). 몸 위에 그린다. look 의 배율(scale)·투명도(alpha)는 따르고, 돌리지는 않는다 */
-function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, scale: number, alpha: number) {
+/** UI 컴포넌트: 포커스된 버튼(button.focused)의 테두리와 글자(label). 몸 위에, 엔티티 자리의 화면 좌표 (x, y) 를 가운데로 그린다. look 의 배율(scale)·투명도(alpha)는 따르고, 돌리지는 않는다 */
+function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, x: number, y: number, zoom: number, scale: number, alpha: number) {
   const c = core(t), k = zoom * scale;
-  const x = (c.x[r] - cx) * zoom, y = (c.y[r] - cy) * zoom, hw = (c.w[r] / 2) * k, hh = (c.h[r] / 2) * k;
+  const hw = (c.w[r] / 2) * k, hh = (c.h[r] / 2) * k;
   const fade = alpha !== 1 ? { alpha } : {};
   if (fieldCol(t, "button.focused")?.[r] === true) {
     const color = String(fieldCol(t, "button.outline")?.[r]), o = OUTLINE * k;
