@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildFrame, tileSprite } from "./draw.ts";
+import { core } from "./ecs.ts";
 import { triangulate } from "./picture.ts";
 import { buildAtlas, parseColor } from "../browser/render-atlas.ts";
 import { createState } from "./world.ts";
@@ -274,6 +275,31 @@ test("look: 그림 가운데를 중심으로 돌리고 키우고 비치게 그�
   assert.ok(line.k === "line" && [line.x, line.y, line.x2, line.y2].every((v, i) => Math.abs(v - [80, 30, 60, 30][i]) < 1e-9));
   assert.ok(dot.k === "circle" && Math.abs(dot.x - 70) < 1e-9 && Math.abs(dot.y - 40) < 1e-9);
   assert.deepEqual(cmds[4], { k: "sprite", sprite: d.sprites!.a, x: 29, y: 59, w: 2, h: 2, flip: false });
+});
+
+test("9분할(slice): 테두리는 카메라 배율만큼만 커지고, 상자가 테두리보다 작으면 테두리를 줄이고, 좌우 반전은 조각 자리도 뒤집는다", () => {
+  const frame = { pixels: ["abbbba", "b....b", "abbbba"], palette: { a: "#f00", b: "#0f0" }, slice: [2, 1, 1, 1] }; // 6×3
+  const d = def({ sprites: { frame }, prefabs: { box: { sprite: "frame", collider: { w: 40, h: 20 }, facing: 1 } }, initial: [{ prefab: "box", pos: { x: 50, y: 40 } }], hud: [] });
+  const cmds = (s = createState(d, 1)) => buildFrame(d, s).cmds.flatMap((c) => (c.k === "sprite" ? [[c.x, c.y, c.w, c.h, ...(c.part ?? [])]] : []));
+  assert.deepEqual(cmds()[0], [30, 30, 2, 1, 0, 0, 2, 1], "왼쪽 위 모서리는 2×1 그대로");
+  assert.deepEqual(cmds()[4], [32, 31, 37, 18, 2, 1, 3, 1], "가운데가 늘어난다");
+  assert.equal(cmds().length, 9);
+  const zoomed = createState(d, 1);
+  zoomed.camera = { x: 25, y: 20, zoom: 2 };
+  assert.deepEqual(cmds(zoomed)[0], [10, 20, 4, 2, 0, 0, 2, 1], "배율 2: 모서리도 두 배");
+  const flipped = createState(d, 1);
+  for (const t of flipped.ecs.tables) core(t).facing[0] = -1;
+  assert.deepEqual(cmds(flipped)[0], [68, 30, 2, 1, 0, 0, 2, 1], "반전: 왼쪽 모서리 조각이 오른쪽 끝에");
+  // 상자(3×20)가 좌우 테두리(2+1)와 같다: 가운데 열은 사라지고 양 옆만 남는다
+  const thin = def({ sprites: { frame }, prefabs: { box: { sprite: "frame", collider: { w: 3, h: 20 }, facing: 1 } }, initial: [{ prefab: "box", pos: { x: 50, y: 40 } }], hud: [] });
+  assert.equal(buildFrame(thin, createState(thin, 1)).cmds.filter((c) => c.k === "sprite").length, 6);
+});
+
+test("9분할(slice): 테두리가 0 인 쪽은 가운데 조각이 상자 너비를 다 채운다", () => {
+  const bar = { pixels: ["aaaa", "bbbb", "aaaa"], palette: { a: "#f00", b: "#0f0" }, slice: [0, 1, 0, 1] };
+  const d = def({ sprites: { bar }, prefabs: { box: { sprite: "bar", collider: { w: 41, h: 20 }, facing: 1 } }, initial: [{ prefab: "box", pos: { x: 50, y: 40 } }], hud: [] });
+  const parts = buildFrame(d, createState(d, 1)).cmds.flatMap((c) => (c.k === "sprite" ? [[c.x, c.w]] : []));
+  assert.deepEqual(parts, [[30, 41], [30, 41], [30, 41]]);
 });
 
 test("타일 층: z<0 층은 본 층 뒤, z≥0 층은 z 가 그 이하인 엔티티 위·더 큰 엔티티 아래, parallax 는 카메라를 그 배만큼만 따라간다", () => {

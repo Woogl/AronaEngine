@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "surface": [
     "__engine audioStream",
     "__engine clearSave",
@@ -425,6 +425,7 @@
     "game.json sprites.*.size",
     "game.json sprites.*.size.x",
     "game.json sprites.*.size.y",
+    "game.json sprites.*.slice",
     "game.json sprites.*.smooth",
     "game.json sprites.*.solids",
     "game.json sprites.*.solids[].at",
@@ -488,6 +489,7 @@
     "game.json ui.button.gap",
     "game.json ui.button.h",
     "game.json ui.button.outline",
+    "game.json ui.button.sprite",
     "game.json ui.button.w",
     "game.json ui.dialogue",
     "game.json ui.dialogue.choiceW",
@@ -497,6 +499,7 @@
     "game.json ui.dialogue.w",
     "game.json ui.panel",
     "game.json ui.panel.color",
+    "game.json ui.panel.sprite",
     "game.json ui.text",
     "game.json ui.text.color",
     "game.json ui.text.size",
