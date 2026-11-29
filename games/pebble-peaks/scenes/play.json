@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "vars": {"score":0},
+  "vars": {"score":0,"hint":"조각을 모두 모으자"},
   "camera": {"follow":"player","orbit":{"distance":720,"pitch":42}},
   "initial": [
     {"prefab":"island","pos":{"x":600,"y":600}},
@@ -21,6 +21,7 @@
     {"prefab":"rock","pos":{"x":640,"y":880}},
     {"prefab":"crate","pos":{"x":480,"y":330}},
     {"prefab":"crate","pos":{"x":1000,"y":720}},
+    {"prefab":"beacon","pos":{"x":300,"y":220}},
     {"prefab":"shard","pos":{"x":880,"y":330}},
     {"prefab":"shard","pos":{"x":300,"y":880}},
     {"prefab":"shard","pos":{"x":250,"y":270}},
@@ -31,12 +32,16 @@
     {"prefab":"shard","pos":{"x":560,"y":1040}}
   ],
   "systems": [
-    {"use":"standOnTerrain","with":{"tag":"block"}},
+    {"use":"standOnTerrain","with":{"tag":["block","beacon"]}},
     {"use":"standOnTerrain","with":{"tag":"shard","lift":18}},
     {"use":"inputMove","with":{"tag":"player","speed":260,"accel":1800}},
     {"use":"jump","with":{"tag":"player","jump":700,"jumpCut":0.45,"jumpEvent":"hop","axis":"z"}},
     {"use":"gravity","with":{"tag":"player","g":1900,"maxFall":1400,"axis":"z"}},
     {"use":"move3d","with":{"tag":"player","blocks":"block","step":10,"landEvent":"land","landSpeed":420}},
+    {"use":"followParent"},
+    {"use":"shadowDrop","with":{"tag":"shadow","to":-9999}},
+    {"use":"standOnTerrain","with":{"tag":"shadow","lift":2}},
+    {"use":"shadowUnder","with":{"tag":"shadow","none":-9999,"lift":2,"fade":0.4,"shrink":500,"minScale":0.5}},
     {"use":"faceVelocity","with":{"tag":"player"}},
     {"use":"pace","with":{"tag":"player","walk":20,"run":180}},
     {
@@ -45,9 +50,21 @@
     },
     {"use":"fallBack","with":{"tag":"player","below":-500,"x":600,"y":640,"event":"fell","z":160}},
     {"use":"overlap","with":{"a":"player","b":"shard","enterEvent":"pickup"}},
-    {"use":"collect","with":{"on":"pickup"}},
+    {"use":"overlap","with":{"a":"player","b":"beacon","event":"reach"}},
+    {
+      "use": "collect",
+      "with": {"on":"pickup","wake":"beacon","glow":"#ffffff","event":"awake","hint":"고원의 수정이 깨어났다. 수정으로 가자!"}
+    },
+    {"use":"finish","with":{"on":"reach"}},
+    {
+      "use": "animate",
+      "with": {"tag":"beacon","state":"beacon.state","pictures":{"asleep":"beacon","awake":"beacon_pulse"}}
+    },
     {"use":"tween","with":{"tag":"shard","field":"look.angle","from":0,"to":360,"seconds":3,"repeat":"loop"}}
   ],
-  "hud": [{"text":"조각 {score} / {total}","x":24,"y":40,"size":24}],
+  "hud": [
+    {"text":"조각 {score} / {total}","x":24,"y":40,"size":24},
+    {"text":"{hint}","x":480,"y":40,"align":"center","size":22,"color":"#fff3b0"}
+  ],
   "onWin": "clear"
 }

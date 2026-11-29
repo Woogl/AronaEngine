@@ -19,6 +19,7 @@
     {"prefab":"rock","pos":{"x":640,"y":880}},
     {"prefab":"crate","pos":{"x":480,"y":330}},
     {"prefab":"crate","pos":{"x":1000,"y":720}},
+    {"prefab":"beacon","pos":{"x":300,"y":220}},
     {"prefab":"shard","pos":{"x":880,"y":330}},
     {"prefab":"shard","pos":{"x":300,"y":880}},
     {"prefab":"shard","pos":{"x":250,"y":270}},
@@ -29,7 +30,7 @@
     {"prefab":"shard","pos":{"x":560,"y":1040}}
   ],
   "systems": [
-    {"use":"standOnTerrain","with":{"tag":"block"}},
+    {"use":"standOnTerrain","with":{"tag":["block","beacon"]}},
     {"use":"standOnTerrain","with":{"tag":"shard","lift":18}},
     {"use":"turnCamera","with":{"var":"spin","speed":8}},
     {"use":"sceneChange","with":{"action":"start","scene":"play"}},
