@@ -36,7 +36,7 @@
     {"prefab":"skel_demo","pos":{"x":560,"y":430}},
     {"prefab":"skel_demo","pos":{"x":720,"y":400}},
     {"prefab":"warden_demo","pos":{"x":650,"y":300}},
-    {"prefab":"light","pos":{"x":330,"y":500}}
+    {"prefab":"lamp","pos":{"x":330,"y":500}}
   ],
   "bgm": "hall",
   "vars": {"lvl":1},

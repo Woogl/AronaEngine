@@ -2,6 +2,7 @@
 // 글자(HUD)는 2D 캔버스에 그려 텍스처로 올리고, 명령 순서 그대로 화면 크기 사각형으로 겹친다 (뒤 명령이 글자를 덮을 수 있게).
 // post 가 있으면 화면을 텍스처에 그린 뒤 후처리(render-post.ts)를 거쳐 출력한다.
 // 3D 그림을 쓰는 게임(use3d)은 깊이 버퍼와 멀티샘플(가장자리 계단 줄이기)을 붙이고 mesh 명령을 render-mesh.ts 가 같은 패스에 그린다. 2D 게임은 둘 다 없이 전과 같다.
+// 2D 어둠(shade 명령)은 빛들을 따로 둔 빛 지도 텍스처에 더해 그린 뒤, 그 텍스처를 화면에 곱한다.
 // WebGPU 를 쓸 수 없으면 null (renderer.ts → 미지원 안내).
 import { createPost, MAX_RIPPLES } from "./render-post.ts";
 import { buildAtlas, parseColor, type AtlasSprite, type DecodedImages } from "./render-atlas.ts";
@@ -79,6 +80,13 @@ export async function createWebGpuRenderer(
       }),
     ),
   );
+  // 빛 지도에 빛을 더하는 파이프라인 (멀티샘플·깊이 없이 출력 크기 텍스처에)
+  const lightPipe = await device.createRenderPipelineAsync({
+    layout: pipelineLayout,
+    vertex: { module, entryPoint: "vs", buffers: [{ arrayStride: FLOATS * 4, stepMode: "instance", attributes: attrs }] },
+    fragment: { module, entryPoint: "fs", targets: [{ format, blend: { color: BLEND_COLOR.add, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } } }] },
+    primitive: { topology: "triangle-strip" },
+  });
   const meshes = use3d ? await createMeshRenderer(device, format, samples, models) : null;
   const postFx = post ? await createPost(device, format, canvas.width, canvas.height, post) : null;
   const err = await device.popErrorScope();
@@ -130,12 +138,14 @@ export async function createWebGpuRenderer(
   // 글자 겹: 글자 묶음마다 출력 크기 2D 캔버스 하나 → 텍스처 하나 (보통 1~2개). box: 지난번에 그린 영역 (출력 px)
   type Box = [number, number, number, number];
   const layers: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; texture: GPUTexture; bind: GPUBindGroup; key: string; box: Box | null }[] = [];
+  // 빛 지도: shade 명령마다 출력 크기 텍스처 하나 (보통 한 장)
+  const lightMaps: { texture: GPUTexture; bind: GPUBindGroup }[] = [];
   const resize = () => {
     if (canvas.width === cw && canvas.height === ch) return;
     cw = canvas.width;
     ch = canvas.height;
-    for (const l of layers) l.texture.destroy();
-    layers.length = 0;
+    for (const l of [...layers, ...lightMaps]) l.texture.destroy();
+    layers.length = lightMaps.length = 0;
     if (use3d) {
       multi?.destroy();
       depth?.destroy();
@@ -168,6 +178,17 @@ export async function createWebGpuRenderer(
       layers.push({ canvas: c, g: c.getContext("2d", { willReadFrequently: true })!, texture, bind: tb, key: "", box: null });
     }
     return layers[i];
+  };
+  const lightMap = (i: number) => {
+    while (lightMaps.length <= i) {
+      const texture = device.createTexture({ size: [cw, ch], format, usage: TEX.TEXTURE_BINDING | TEX.RENDER_ATTACHMENT });
+      const lb = device.createBindGroup({
+        layout,
+        entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: texture.createView() }, { binding: 2, resource: sampler }, { binding: 3, resource: smoothSampler }],
+      });
+      lightMaps.push({ texture, bind: lb });
+    }
+    return lightMaps[i];
   };
   // 글자 너비는 글꼴 크기만으로 정해진다 (변환·캔버스 크기와 무관) → 따로 둔 작은 캔버스로 잰다
   const measureText = measurer(document.createElement("canvas").getContext("2d")!);
@@ -235,6 +256,7 @@ export async function createWebGpuRenderer(
       // 글자 묶음이 차지하는 대략의 영역. 뒤 명령이 이 영역과 겹칠 때만 묶음을 닫는다 (HUD 아이콘 옆 글자는 한 겹으로)
       let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
       const ripples: number[] = []; // 후처리 파문 (x, y, 반지름, 세기)
+      const shades: { color: readonly number[]; start: number; count: number }[] = []; // 어둠마다: 어둠 색과 빛 인스턴스 구간
       const flushText = () => {
         if (!group.length) return;
         const layer = textLayer(layerIndex++);
@@ -279,6 +301,19 @@ export async function createWebGpuRenderer(
       for (const c of frame.cmds) {
         if (c.k === "ripple") {
           if (ripples.length < MAX_RIPPLES * 4) ripples.push(c.x, c.y, c.r, c.strength);
+          continue;
+        }
+        if (c.k === "shade") {
+          flushText(); // 앞에 적힌 글자도 어두워진다
+          // 빛은 본 패스에서 그리지 않는 인스턴스 (빛 지도 패스가 이 구간을 그린다). 그 뒤에 빛 지도를 화면에 곱하는 사각형 하나
+          const start = n;
+          for (const l of c.lights) {
+            const col = parseColor(l.color);
+            put(n++, l.x - l.r, l.y - l.r, l.r * 2, l.r * 2, 0, 0, 0, 0, col, col, 5, 0);
+          }
+          const map = lightMap(shades.push({ color: parseColor(c.color), start, count: n - start }) - 1);
+          mark(map.bind, "multiply");
+          put(n++, c.x, c.y, c.w, c.h, 0, 0, 1, 1, none, none, 1, 1);
           continue;
         }
         if (c.k === "mesh") {
@@ -353,6 +388,18 @@ export async function createWebGpuRenderer(
       if (n) device.queue.writeBuffer(vbuf, 0, instances, 0, n * FLOATS);
       if (meshBatches.length) meshes?.prepare(meshBatches, frame.width, frame.height);
       const enc = device.createCommandEncoder();
+      // 빛 지도: 어둠 색으로 지우고 빛을 더한다 (본 패스가 이 텍스처를 곱한다)
+      shades.forEach((s, i) => {
+        const [r, g, b] = s.color;
+        const lp = enc.beginRenderPass({ colorAttachments: [{ view: lightMaps[i].texture.createView(), loadOp: "clear", storeOp: "store", clearValue: { r, g, b, a: 1 } }] });
+        if (s.count) {
+          lp.setPipeline(lightPipe);
+          lp.setVertexBuffer(0, vbuf);
+          lp.setBindGroup(0, bind);
+          lp.draw(4, s.count, 0, s.start);
+        }
+        lp.end();
+      });
       const out = target ?? ctx!.getCurrentTexture();
       const shown = (postFx?.sceneFor(out.width, out.height) ?? out).createView();
       // 3D 게임은 멀티샘플 텍스처에 그려 shown 으로 내리고 깊이 버퍼를 붙인다. 패스를 새로 열면 색은 이어 그리고 깊이만 지운다

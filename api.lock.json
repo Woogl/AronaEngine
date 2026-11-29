@@ -1,5 +1,5 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "surface": [
     "__engine audioStream",
     "__engine clearSave",
@@ -47,6 +47,9 @@
     "component fsm",
     "component fsm.state",
     "component fsm.ticks",
+    "component glow",
+    "component glow.color",
+    "component glow.r",
     "component height",
     "component height.tall",
     "component height.vz",
@@ -153,6 +156,7 @@
     "game.json camera.orbit.yaw",
     "game.json camera.zoom",
     "game.json components",
+    "game.json dark",
     "game.json description",
     "game.json dialogues",
     "game.json dialogues.*.lines",
@@ -290,6 +294,7 @@
     "game.json scenes.*.camera.orbit.pitch",
     "game.json scenes.*.camera.orbit.yaw",
     "game.json scenes.*.camera.zoom",
+    "game.json scenes.*.dark",
     "game.json scenes.*.hud",
     "game.json scenes.*.hud[].align",
     "game.json scenes.*.hud[].bar",

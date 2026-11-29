@@ -1,4 +1,4 @@
-// WebGPU 셰이더 (WGSL): 인스턴스 사각형 하나를 단색·텍스처·원·선·삼각형으로 칠한다. 인스턴스 칸 배치는 render-webgpu.ts 의 put 과 맞춘다.
+// WebGPU 셰이더 (WGSL): 인스턴스 사각형 하나를 단색·텍스처·원·선·삼각형·빛으로 칠한다. 인스턴스 칸 배치는 render-webgpu.ts 의 put 과 맞춘다.
 export const SHADER = /* wgsl */ `
 struct View { size: vec2f, scale: f32, scaleY: f32 }; // size: 게임 좌표 화면 크기, scale·scaleY: 게임 1px 당 출력 픽셀 수 (가로·세로)
 @group(0) @binding(0) var<uniform> view: View;
@@ -11,7 +11,7 @@ struct Inst {
   @location(1) uv: vec4f,     // u0, v0, u1, v1
   @location(2) color: vec4f,  // 위 색 (rgba 0..1)
   @location(3) color2: vec4f, // 아래 색 (세로 그라데이션)
-  @location(4) mode: vec2f,   // x: 0 단색, 1 텍스처, 2 원, 3 선, 4 삼각형 / y: 원 고리 굵기 (0 = 채움), 선 반폭 (px), 텍스처는 1 이면 부드럽게
+  @location(4) mode: vec2f,   // x: 0 단색, 1 텍스처, 2 원, 3 선, 4 삼각형, 5 빛 (가운데에서 가장자리로 흐려지는 원) / y: 원 고리 굵기 (0 = 채움), 선 반폭 (px), 텍스처는 1 이면 부드럽게
   @location(5) turn: vec4f,   // x, y: 사각형을 가운데 기준으로 돌리는 cos, sin (삼각형은 셋째 꼭짓점) / z: 투명도 배수 / w: 1 이면 돌린 사각형 (가장자리를 부드럽게)
   @location(6) color3: vec4f, // 삼각형: 셋째 꼭짓점 색 (첫째·둘째는 color·color2)
 };
@@ -83,7 +83,10 @@ fn edgeCover(d: f32, soft: bool) -> f32 {
 
 @fragment fn fs(o: Out) -> @location(0) vec4f {
   var col = o.color;
-  if (o.mode > 3.5) {
+  if (o.mode > 4.5) {
+    // 빛: 가운데가 가장 밝고 반지름에서 0 (부드러운 곡선)
+    col.a = col.a * smoothstep(0.0, 1.0, 1.0 - length(o.local) / max(o.radius, 0.000001));
+  } else if (o.mode > 3.5) {
     // 삼각형: 세 변까지의 거리로 덮임, 넓이 비율(무게중심 좌표)로 꼭짓점 색을 섞는다
     let a = o.seg.xy;
     let b = o.seg.zw;

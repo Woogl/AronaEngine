@@ -27,6 +27,9 @@ export const MAX_PLAYERS = 4;
 /** 엔진이 파라미터 없이 고정 이름으로 내는 이벤트 (씬 전환의 scene) */
 export const FIXED_EVENTS = ["scene", "fsm"] as const;
 
+/** 빛·어둠의 색: 투명도 없는 16진 색 (빛 지도에 그대로 더하고 곱한다) */
+const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const errs: string[] = nameErrors(def, systems);
@@ -377,6 +380,11 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
     const pawn = comps?.pawn?.player;
     need(pawn === undefined || (typeof pawn === "number" && Number.isInteger(pawn) && pawn >= 1 && pawn <= playerCount), `prefabs.${name}.components.pawn.player: 1~${playerCount} (game.json players.count) 의 플레이어 번호 (${pawn})`);
+    if (comps?.glow) {
+      const { r, color } = comps.glow;
+      need(r === undefined || (typeof r === "number" && r > 0), `prefabs.${name}.components.glow.r: 양수 필요 (${String(r)})`);
+      need(color === undefined || (typeof color === "string" && HEX_COLOR.test(color)), `prefabs.${name}.components.glow.color: #rgb·#rrggbb 색 필요 ("${String(color)}")`);
+    }
     const blend = comps?.look?.blend;
     need(blend === undefined || BLEND_MODES.includes(blend as Blend), `prefabs.${name}.components.look.blend: ${BLEND_MODES.join("·")} 중 하나 ("${blend}")`);
     if (!label) continue;
@@ -417,6 +425,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     const nd = (cond: unknown, msg: string) => need(cond, at + msg);
     nd(d.world?.width > 0 && d.world?.height > 0, "world.width/height: 양수 필요");
     nd(Array.isArray(d.initial) && Array.isArray(d.systems), "initial/systems: 배열 필요");
+    if (d.dark !== undefined) {
+      nd(typeof d.dark === "string" && HEX_COLOR.test(d.dark), `dark: #rgb·#rrggbb 색 필요 ("${String(d.dark)}")`);
+      nd(!d.camera?.orbit, "dark: 2D 어둠은 3D 씬(camera.orbit)에 쓸 수 없다 (3D 는 light)");
+    }
     d.initial?.forEach((i, n) => nd(prefabs.has(i.prefab), `initial[${n}].prefab: 없는 프리팹 "${i.prefab}"`));
     const events = new Set<string>(FIXED_EVENTS);
     const listens: Ref[] = [];

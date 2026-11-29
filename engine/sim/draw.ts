@@ -27,6 +27,8 @@ export type DrawCmd =
   /** 3D 그림 하나: 입체나 지형(mesh)을 발 자리 (x, y, z)(월드 좌표)에 angle 도(위에서 보아 시계 방향) 돌리고 scale 배로 놓아 view 의 눈으로 본다. color 는 곱하는 색 (#fff = 그대로).
    *  pose 는 모델의 자세 (클립과 시간). 입체끼리는 깊이로 가리고, 2D 명령과는 적힌 순서대로 겹친다 (앞에 적힌 2D 명령 위, 뒤에 적힌 2D 명령 아래) */
   | { k: "mesh"; mesh: SolidSpriteDef | TerrainDef | ModelSpriteDef; view: View3d; x: number; y: number; z: number; angle: number; scale: number; color: string; alpha?: number; pose?: ModelPose }
+  /** 2D 어둠: 여기까지 그린 화면 전체에 빛 지도를 곱한다. 빛 지도는 color(어둠 색)에서 시작해 빛마다 (x, y) 에서 반지름 r 까지 흐려지는 color 를 더한 것 (1 을 넘지 않는다) */
+  | { k: "shade"; x: number; y: number; w: number; h: number; color: string; lights: { x: number; y: number; r: number; color: string }[] }
   | { k: "vgradient"; x: number; y: number; w: number; h: number; colors: string[] }
   | { k: "text"; text: string; x: number; y: number; size: number; color: string; align: "left" | "center"; shadow: boolean; alpha?: number };
 
@@ -211,6 +213,10 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
         }
       }
 
+    // 어둠: 여기까지(아래 씬 포함) 그린 화면에 곱한다. HUD 는 그 위에 밝게
+    const dark = i === 0 ? def.dark : own.dark;
+    if (dark && !view) out.push({ k: "shade", x: 0, y: 0, w: width, h: height, color: dark, lights: lights(l.ecs, cx, cy, zoom, width, height) });
+
     // 화면 층: HUD (값은 지금의 vars)
     for (const h of own.hud ?? []) hud(out, def, s, h, measure);
   });
@@ -221,6 +227,21 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     out.push({ k: "text", text: "R 키 또는 탭하여 재시작", x: width / 2, y: height / 2 + 32, size: 16, color: "#fff", align: "center", shadow: true });
   }
   return { width, height, cmds: out };
+}
+
+/** glow 를 가진 엔티티 → 빛 (화면 좌표, 번호 순). 화면에 닿지 않는 빛은 뺀다 */
+function lights(ecs: State["ecs"], cx: number, cy: number, zoom: number, width: number, height: number) {
+  const out: { id: number; x: number; y: number; r: number; color: string }[] = [];
+  for (const t of ecs.tables) {
+    const rs = numCol(t, "glow.r"), colors = fieldCol(t, "glow.color");
+    if (!rs) continue;
+    const c = core(t);
+    for (let i = 0; i < t.ids.length; i++) {
+      const x = (c.x[i] - cx) * zoom, y = (c.y[i] - cy) * zoom, r = rs[i] * zoom;
+      if (r > 0 && x + r > 0 && x - r < width && y + r > 0 && y - r < height) out.push({ id: t.ids[i], x, y, r, color: String(colors?.[i]) });
+    }
+  }
+  return out.sort((a, b) => a.id - b.id).map(({ id: _id, ...light }) => light);
 }
 
 /** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick */
@@ -374,6 +395,8 @@ function toScreen(c: DrawCmd, cx: number, cy: number, zoom: number): DrawCmd {
       return { ...c, x, y, r: c.r * zoom, ...(c.ring ? { ring: c.ring * zoom } : {}) };
     case "ripple":
       return { ...c, x, y, r: c.r * zoom };
+    case "shade":
+      return c; // 화면 전체 (buildFrame 이 화면 좌표로 만든다)
     case "text":
       return { ...c, x, y, size: c.size * zoom };
     default:
