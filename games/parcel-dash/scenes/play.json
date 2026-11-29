@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "vars": {"done":0,"ticksLeft":1800,"seconds":30,"notice":"노란 기둥까지 달려 천천히 닿으면 배달"},
-  "nav": {"cell":30,"radius":18,"blocks":["block"]},
+  "nav": {"cell":30,"radius":18,"blocks":["block","road"]},
   "camera": {"follow":"player","orbit":{"distance":1400,"pitch":64,"fov":40}},
   "initial": [
     {"prefab":"space","pos":{"x":0,"y":0}},
@@ -146,9 +146,9 @@
     {"prefab":"shop_a_s","pos":{"x":840,"y":1081}},
     {"prefab":"shop_c_s","pos":{"x":1080,"y":1062}},
     {"prefab":"shop_d_s","pos":{"x":1320,"y":1086}},
-    {"prefab":"sedan_side","pos":{"x":560,"y":840}},
-    {"prefab":"sedan_blue","pos":{"x":700,"y":850}},
-    {"prefab":"sedan","pos":{"x":1300,"y":870}},
+    {"prefab":"sedan_side","pos":{"x":560,"y":800}},
+    {"prefab":"sedan_blue","pos":{"x":700,"y":790}},
+    {"prefab":"sedan","pos":{"x":840,"y":790}},
     {"prefab":"box","pos":{"x":864,"y":850}},
     {"prefab":"box","pos":{"x":900,"y":850}},
     {"prefab":"box","pos":{"x":936,"y":850}},
@@ -251,7 +251,28 @@
     {"prefab":"stop","pos":{"x":2040,"y":1980}},
     {"prefab":"stop","pos":{"x":1620,"y":900}},
     {"prefab":"van","pos":{"x":600,"y":1350}},
-    {"prefab":"arrow","pos":{"x":600,"y":1320}}
+    {"prefab":"arrow","pos":{"x":600,"y":1320}},
+    {"prefab":"spot","pos":{"x":640,"y":930}},
+    {"prefab":"spot","pos":{"x":540,"y":930}},
+    {"prefab":"spot","pos":{"x":1000,"y":800}},
+    {"prefab":"spot","pos":{"x":1400,"y":900}},
+    {"prefab":"spot","pos":{"x":1020,"y":560}},
+    {"prefab":"spot","pos":{"x":760,"y":900}},
+    {"prefab":"spot","pos":{"x":1750,"y":700}},
+    {"prefab":"spot","pos":{"x":2520,"y":700}},
+    {"prefab":"spot","pos":{"x":2480,"y":1010}},
+    {"prefab":"spot","pos":{"x":1850,"y":1000}},
+    {"prefab":"spot","pos":{"x":2250,"y":960}},
+    {"prefab":"spot","pos":{"x":2150,"y":540}},
+    {"prefab":"spot","pos":{"x":2400,"y":540}},
+    {"prefab":"spot","pos":{"x":1860,"y":1150}},
+    {"prefab":"walker_a","pos":{"x":1000,"y":800}},
+    {"prefab":"walker_b","pos":{"x":1400,"y":900}},
+    {"prefab":"walker_c","pos":{"x":540,"y":930}},
+    {"prefab":"walker_c","pos":{"x":1750,"y":700}},
+    {"prefab":"walker_a","pos":{"x":2480,"y":1010}},
+    {"prefab":"walker_b","pos":{"x":2250,"y":960}},
+    {"prefab":"walker_a","pos":{"x":2150,"y":540}}
   ],
   "systems": [
     {
@@ -269,6 +290,23 @@
         "backTicks": 40,
         "perKmh": 5
       }
+    },
+    {
+      "use": "stroll",
+      "with": {"tag":"walker","spots":"spot","yieldTo":"player","speed":70,"rest":90,"reach":24,"yield":170}
+    },
+    {"use":"move","with":{"tag":"walker"}},
+    {
+      "use": "animate",
+      "with": {"tag":"walker_a","state":"walker.state","pictures":{"idle":"walker_a_idle","walk":"walker_a_walk"}}
+    },
+    {
+      "use": "animate",
+      "with": {"tag":"walker_b","state":"walker.state","pictures":{"idle":"walker_b_idle","walk":"walker_b_walk"}}
+    },
+    {
+      "use": "animate",
+      "with": {"tag":"walker_c","state":"walker.state","pictures":{"idle":"walker_c_idle","walk":"walker_c_walk"}}
     },
     {"use":"rigid3d","with":{"hitEvent":"bump"}},
     {"use":"upright","with":{"tag":"player","ticks":90,"lift":30,"event":"righted"}},

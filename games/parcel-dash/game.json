@@ -25,7 +25,13 @@
     "arrow": {},
     "lookout": {},
     "stuck": {"ticks":0},
-    "wedge": {"ticks":0,"back":0}
+    "wedge": {"ticks":0,"back":0},
+    "road": {},
+    "spot": {},
+    "walker": {"to":-1,"rest":0,"state":"idle"},
+    "walker_a": {},
+    "walker_b": {},
+    "walker_c": {}
   },
   "initial": [],
   "systems": [],
@@ -39,5 +45,13 @@
   },
   "sfx": {"scene":"begin","delivered":"drop","crash":"thud","righted":"flip"},
   "hud": [],
-  "touch": {"move":"stick","buttons":["brake"]}
+  "touch": {"move":"stick","buttons":["brake"]},
+  "animations": {
+    "walker_a_idle": {"model":"walker_a","clip":"idle"},
+    "walker_a_walk": {"model":"walker_a","clip":"walk"},
+    "walker_b_idle": {"model":"walker_b","clip":"idle"},
+    "walker_b_walk": {"model":"walker_b","clip":"walk"},
+    "walker_c_idle": {"model":"walker_c","clip":"idle"},
+    "walker_c_walk": {"model":"walker_c","clip":"walk"}
+  }
 }
