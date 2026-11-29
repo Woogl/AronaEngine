@@ -30,13 +30,17 @@ export function transitionCmds(t: TransitionDef, cover: number, closing: boolean
   return [{ k: "circle", x: width / 2, y: height / 2, r: reach * 2, color, ring: reach * 2 - hole }];
 }
 
+/** 효과 난수의 처음 값 (판을 다시 시작하면 여기서 다시 뽑는다) */
+const FX_SEED = 0x9e3779b9;
+
 export function createFx(def: GameDef) {
   let ps: P[] = [];
   // 화면 전환: 씬이 바뀌기 직전에 그린 화면(from)을 앞 절반 동안 덮고, 뒤 절반 동안 새 씬을 연다
   let transition: { def: TransitionDef; age: number; from: Frame | undefined } | undefined;
   let ripples: { x: number; y: number; age: number; strength: number }[] = [];
   let shake = 0; // 현재 흔들림 세기 px
-  let seed = 0x9e3779b9;
+  let offset = { x: 0, y: 0 }; // 지금 흔들림 오프셋 (update 마다 새로 뽑는다: 멈춘 화면은 다시 그려도 그대로)
+  let seed = FX_SEED;
   const rnd = () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -79,7 +83,8 @@ export function createFx(def: GameDef) {
     },
     /** 월드 좌표에 떠 있는 것(파티클·파문)만 지운다 */
     clearWorld: () => void ((ps = []), (ripples = [])),
-    clear: () => void ((ps = []), (ripples = []), (shake = 0), (transition = undefined)),
+    /** 다 지우고 난수도 처음으로: 판을 다시 시작한 뒤의 효과가 그 전에 한 플레이와 상관없이 같게 (스크린샷 비교) */
+    clear: () => void ((ps = []), (ripples = []), (shake = 0), (offset = { x: 0, y: 0 }), (transition = undefined), (seed = FX_SEED)),
     /** 화면 전환을 입힌 프레임: 앞 절반은 지난 화면 + 덮개, 뒤 절반은 새 화면 + 덮개. 전환 중이 아니면 frame 그대로 */
     withTransition(frame: Frame): Frame {
       if (!transition) return frame;
@@ -89,11 +94,12 @@ export function createFx(def: GameDef) {
       const cover = closing ? p * 2 : (1 - p) * 2;
       return { ...frame, cmds: base.cmds.concat(transitionCmds(transition.def, cover, closing, frame.width, frame.height)) };
     },
-    /** 이번 프레임 화면 흔들림 오프셋 */
-    shakeOffset: () => (shake < 0.5 ? { x: 0, y: 0 } : { x: (rnd() * 2 - 1) * shake, y: (rnd() * 2 - 1) * shake }),
+    /** 지금 화면 흔들림 오프셋 */
+    shakeOffset: () => offset,
     update(dt: number) {
       if (transition && (transition.age += dt) >= (transition.def.seconds ?? TRANSITION_SECONDS)) transition = undefined;
       shake *= Math.exp(-dt * 12);
+      offset = shake < 0.5 ? { x: 0, y: 0 } : { x: (rnd() * 2 - 1) * shake, y: (rnd() * 2 - 1) * shake };
       for (const p of ps) {
         p.age += dt;
         p.vy += p.g * dt;

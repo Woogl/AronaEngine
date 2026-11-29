@@ -19,6 +19,7 @@ jobs:
     permissions:
       contents: read
       pages: read # main 에서 배포 주소(SITE_URL) 읽기
+      actions: read # PR 에서 main 의 마지막 스크린샷(아티팩트) 받기
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,6 +67,11 @@ jobs:
         run: for g in $(ls dist/*.html | xargs -n1 basename | sed 's/\.html$//' | grep -v '^index$'); do npm run smoke -- "$g"; done
       - name: 썸네일 생성 + 결정론 (봇 플레이 해시 Node = Chromium = Firefox)
         run: npm run thumbs
+      - name: 스크린샷 회귀 비교 (main 과 달라진 화면을 요약에 보고한다. 막지 않는다)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: npm run shots:diff -- --download
       - uses: actions/upload-artifact@v4
         with:
           name: smoke-screenshots

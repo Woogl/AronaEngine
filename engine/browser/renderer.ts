@@ -10,6 +10,8 @@ export interface Renderer {
   /** HUD 글자 너비 (정렬용) */
   measure: MeasureText;
   draw(frame: Frame): void;
+  /** 화면에 오른 프레임 수 (readback 출력은 비동기라 그린 뒤 늦게 오르고, 그동안 draw 는 건너뛴다) */
+  presented(): number;
 }
 
 /** 정의의 images (PNG data URI) 를 RGBA 픽셀로 푼다. 브라우저의 PNG 디코더를 쓴다 */

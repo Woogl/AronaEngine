@@ -95,6 +95,8 @@ function createPlays(game: string) {
   };
 }
 
+/** __engine.shown() 이 기다리는 프레임 수 상한 (넘으면 그리기가 실패하는 것으로 보고 거부한다) */
+const SHOWN_MAX_FRAMES = 600;
 /** 캔버스 픽셀 수 상한 (2560×1440) */
 const MAX_CANVAS_PIXELS = 2560 * 1440;
 
@@ -300,6 +302,20 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       draw();
       return api.getState();
     },
+    /** 지금 상태를 그린 프레임이 화면에 오르면 끝나는 Promise (일시정지 중에 스크린샷을 찍기 전에 기다린다. 화면 출력은 한두 프레임 늦고 readback 출력은 더 늦다) */
+    shown: () =>
+      new Promise<void>((done, fail) => {
+        // 지금 오르는 중인 프레임은 이전 상태일 수 있다: 그 뒤에 그린 프레임까지 두 장이 오른 다음 프레임에 끝낸다
+        let on = renderer, until = (on?.presented() ?? 0) + 2, frames = 0;
+        const wait = () => {
+          if (!renderer) return done(); // 화면을 못 그리는 상태 (안내를 띄웠거나 장치를 다시 만드는 중)
+          if (renderer !== on) (on = renderer), (until = on.presented() + 2); // 렌더러를 다시 만들었다: 새 렌더러의 프레임으로 다시 센다
+          if (on.presented() >= until) return void requestAnimationFrame(() => done());
+          if (++frames > SHOWN_MAX_FRAMES) return fail(new Error(`shown: ${SHOWN_MAX_FRAMES}프레임을 기다려도 화면에 오르지 않았다 (그리기가 실패하고 있다: 콘솔 오류를 본다)`));
+          requestAnimationFrame(wait);
+        };
+        wait();
+      }),
     mute: (m = true) => audio.setMuted(m),
     /** 게임 소리(효과음+음악)를 MediaStream 으로 (npm run record 가 화면과 함께 녹화) */
     audioStream: () => audio.stream(),

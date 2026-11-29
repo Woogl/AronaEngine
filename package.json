@@ -11,6 +11,7 @@
     "dev": "node tools/dev.ts",
     "smoke": "node tools/browser-smoke.mjs",
     "thumbs": "node tools/thumbnails.ts",
+    "shots:diff": "node tools/shots-diff.ts",
     "record": "node tools/record.ts",
     "schema": "node tools/schema.ts",
     "layout": "node tools/layout.ts",
