@@ -31,7 +31,7 @@
   },
   "bgm": "title",
   "vars": {"area":"title"},
-  "systems": [{"use":"focus","with":{"confirm":["attack","jump","start"],"event":"choose"}}],
+  "systems": [{"use":"focus","with":{"confirm":["attack","jump","start"],"tap":"tap","event":"choose"}}],
   "widgets": [{"menu":[{"text":"어둠 속으로","goto":"gate","focused":true}],"x":240,"y":172}],
   "hud": [
     {"text":"GLOOMSPIRE","x":240,"y":78,"align":"center","size":40,"color":"#e8d9a8"},
