@@ -86,6 +86,14 @@ const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱�
  * 땅에서 down 을 누르고 있으면 숙인다 (몸 높이 crouchH, 위가 막혀 있으면 일어서지 않는다). 공중에서 벽 쪽을 누르며 턱 끝이 머리 아래 grabTop~grabBottom px 에 오면
  * 턱을 잡고 climbTicks 동안 올라선다. 맞은 뒤 stun 동안은 knock 쪽으로 knockSpeed 로 밀려나고 조작이 안 먹는다. 땅에 서 있으면 그 자리를 용암에서 돌아올 곳(safeX·safeY)으로 적는다
  */
+/** owner 가 휘두른 칼날(slash)을 모두 거둔다 (아래 찍기가 끝나거나 맞았을 때 남은 칼날이 엉뚱한 자리에서 베지 않게) */
+function dropSlashes(ctx: Ctx, owner: number) {
+  for (const t of ctx.tables(C.slash)) {
+    const o = numCol(t, F.slash.owner);
+    for (let r = 0; r < t.ids.length; r++) if (o?.[r] === owner) ctx.destroy(t.ids[r]);
+  }
+}
+
 const heroAct = system(
   {
     attack: ref("action"), up: ref("action"), down: ref("action"), left: ref("action"), right: ref("action"), slash: ref("prefab"),
@@ -129,7 +137,9 @@ const heroAct = system(
         if (atk[r] > 0) {
           if (aim[r] === 3) {
             // 아래 찍기: 땅에 닿으면 끝, 그동안 칼날이 끊이지 않게 다시 낸다
+            // 칼날은 하나만 (겹치면 한 번에 두 번 벤다), 땅에 닿으면 남은 칼날도 거둔다
             atk[r] = ground ? 0 : atk[r] - 1;
+            if (atk[r] === 0 || atk[r] % p.strikeAt === 0) dropSlashes(ctx, id);
             if (atk[r] > 0 && atk[r] % p.strikeAt === 0) spawnSlash();
             c.vy[r] = Math.max(c.vy[r], p.plungeFall);
           } else {
@@ -137,8 +147,10 @@ const heroAct = system(
             if (atk[r] === p.attackTicks - p.strikeAt) spawnSlash();
           }
           if (atk[r] === 0 && queued[r]) {
+            // 두 번째 타는 땅에 선 채 대시하지 않을 때만, 숙여 찌르기는 ↓ 를 아직 누르고 있을 때만
             queued[r] = 0;
-            swing(aim[r] === 2 ? 2 : 0, true);
+            if (ground && !dashing?.[r]) swing(aim[r] === 2 && held(p.down) ? 2 : 0, true);
+            else [aim[r], combo[r]] = [0, 0];
           } else if (atk[r] === 0) [aim[r], combo[r]] = [0, 0];
         }
         if (ctx.pressed.has(p.attack) && stun[r] === 0 && !dashing?.[r]) {
@@ -171,7 +183,7 @@ const heroAct = system(
         if (!ground && !crouch[r] && atk[r] === 0 && stun[r] === 0 && !dashing?.[r] && c.vy[r] > -p.plungeFall && held(dir > 0 ? p.right : p.left)) {
           const top = c.y[r] - c.h[r] / 2, fx = c.x[r] + dir * (c.w[r] / 2 + 2);
           const ledge = Math.floor((top + p.grabBottom) / ts) * ts;
-          if (ledge >= top + p.grabTop && solid(fx, ledge + 1) && !solid(fx, ledge - 1) && !solid(fx, ledge - p.standH + 1) && !solid(c.x[r], ledge - p.standH + 1)) {
+          if (ledge >= top + p.grabTop && solid(fx, ledge + 1) && !solid(fx, ledge - 1) && !solid(fx, ledge - p.standH + 1) && !solid(c.x[r], ledge - p.standH + 1) && !hazardAt(ctx.def, fx, ledge + 1)) {
             const tx = Math.floor(fx / ts);
             [fromX[r], fromY[r]] = [c.x[r], c.y[r]];
             [toX[r], toY[r]] = [dir > 0 ? tx * ts + c.w[r] / 2 + 2 : (tx + 1) * ts - c.w[r] / 2 - 2, ledge - c.h[r] / 2 - 0.5];
@@ -466,10 +478,11 @@ const rules = system(
       ctx.setField(e.b, F.blink.ticks, 10);
       ctx.spawn(p.spark, { at: e.b });
       // 아래 찍기로 맞히면 주인공이 bounce 로 튀어 오르고 찍기가 끝난다 (다시 찍을 수 있다)
-      const ol = ctx.locate(Number(s.components.slash?.owner ?? 0));
+      const ownerId = Number(s.components.slash?.owner ?? 0), ol = ctx.locate(ownerId);
       const oAim = ol && numCol(ol.t, F.hero.aim), oAtk = ol && numCol(ol.t, F.hero.atk), oCd = ol && numCol(ol.t, F.hero.cd);
       if (ol && oAim && oAtk && oCd && oAim[ol.row] === 3) {
         [oAim[ol.row], oAtk[ol.row], oCd[ol.row]] = [0, 0, 0];
+        dropSlashes(ctx, ownerId);
         core(ol.t).vy[ol.row] = -p.bounce;
       }
       if (hp[l.row] > 0) {
@@ -508,6 +521,10 @@ const rules = system(
       ctx.setField(e.a, F.hero.stun, 14);
       ctx.setField(e.a, F.hero.knock, me && src ? sign(me.pos.x - src.pos.x) : 1);
       ctx.setField(e.a, F.hero.atk, 0);
+      ctx.setField(e.a, F.hero.queued, 0);
+      ctx.setField(e.a, F.hero.aim, 0);
+      ctx.setField(e.a, F.hero.combo, 0);
+      dropSlashes(ctx, e.a);
       ctx.setField(e.a, F.dash.ticks, 0);
       if (v[V.hp] <= 0) down(e.a);
     }

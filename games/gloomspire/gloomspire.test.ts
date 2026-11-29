@@ -307,7 +307,8 @@ test("공중에서 ↓ 를 누르고 베면 아래로 찍어 내려가고, 적�
   assert.equal(hero(s.state)!.components.hero?.pose, "plunge");
   const n = s.events.length;
   s.within(40, (st) => (hero(st)?.vel.y ?? 0) < -100, "맞히고 튀어 오른다", "down");
-  assert.ok(s.events.slice(n).some((e) => e.type === "strike"), "아래 찍기가 적을 벤다");
+  s.wait(12);
+  assert.equal(s.events.slice(n).filter((e) => e.type === "strike").length, 1, "한 번 찍으면 한 번만 벤다 (남은 칼날이 더 베지 않는다)");
 });
 
 test("공중에서 벽 쪽을 누르면 한 번 뛰어 닿지 않는 3칸 턱을 잡고 오르지만, 4칸 벽(날개 관문)은 못 오른다", () => {
