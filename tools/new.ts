@@ -71,7 +71,7 @@ boot(def as GameDef, systems);
     "systems.ts": `// ${title.replace(/\s+/g, " ")} 전용 시스템 (게임 규칙). 빌트인·기능 모듈은 game.json systems 의 use 로만 켠다 (조립이 systems.gen.ts 에서 합친다).
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 
-// 게임 규칙 예시 (ctx 멤버는 docs/rules/code.md "시스템 작성"). game.json 에 vars.score 와 overlap 이벤트를 두고
+// 게임 규칙 예시 (ctx 멤버는 schema/api.md). game.json 에 vars.score 와 overlap 이벤트를 두고
 // systems 에 { "use": "collect", "with": { "on": "pickup" } } 로 켠다:
 //   import { ref, system } from "../../engine/sim/params.ts";
 //   import { V, vars } from "./components.gen.ts";

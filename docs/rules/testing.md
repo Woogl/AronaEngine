@@ -33,5 +33,5 @@ npm run map                # 코드 지도: 파일마다 하는 일 한 줄
 브라우저는 판마다(다시 시작하거나 페이지를 떠날 때) 입력을 빌드 번호와 함께 그 브라우저에 기록한다. 게임 목록의 "리플레이 내보내기" 버튼(또는 콘솔 `copy(JSON.stringify(__engine.exportReplay()))`)으로 받은 파일을 `npm run sim -- <game> --replay file.json` 에 주면 판마다 끝 상태와 `reproduced`(기록한 해시와 같음)가 나온다. `sameBuild` 가 false 면 기록의 `build` 커밋에서 돌린다. 재현되면 테스트로 박제한 뒤 고친다 (`unpackRuns`·`replayRound`, `engine/sim/playlog.ts`).
 
 ## 브라우저 디버그 API (`window.__engine`)
-`pause() resume() reset(seed) step(n, actions) shown()(지금 상태가 화면에 오르면 끝나는 Promise, 스크린샷 전에) dump(id?) renderer() inspect(on?) getState() hash() exportReplay() mute() music() volume()(지금 나가는 소리 크기 0~1) keys()(액션 → 키) rebind(action, key)(키 바꾸기) resetKeys() touch()(지금 터치 조작 배치, ?touch=1) audioStream() particles() clearSave()`. `step()` 도 효과음을 내므로 조용히 돌릴 때는 먼저 `mute()`. 상태를 볼 때는 `dump()` (엔티티별 JSON), 헤드리스는 `npm run sim -- <game> --dump`.
+목록과 설명은 `schema/api.md` 의 `__engine` 절 (생성물). 자주 쓰는 것: `pause()` `reset(seed)` `step(n, actions)` `dump(id?)` `shown()`(스크린샷 전에 기다린다) `exportReplay()`. `step()` 도 효과음을 내므로 조용히 돌릴 때는 먼저 `mute()`. 헤드리스로 상태를 볼 때는 `npm run sim -- <game> --dump`.
 인스펙터: F2 또는 `?inspect` 로 켠다. 히트박스(초록 사각·하늘색 원·노랑 선택), 상태 패널(틱·씬·vars·아키타입별 수·선택한 엔티티 JSON), P 일시정지·N 한 틱·Alt+클릭 선택. AI 는 `dump()` 를 읽는다.
