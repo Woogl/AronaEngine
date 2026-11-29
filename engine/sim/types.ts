@@ -510,7 +510,7 @@ export interface CameraDef {
   speed?: number | string;
   /** 따라가는 엔티티가 여럿이면 모두 화면 안쪽 margin(화면 px) 안에 들도록 줌을 줄인다 (minZoom 까지, 지금 방·월드보다 넓게 보이지 않을 만큼까지. zoom 변수 값보다 크게는 안 한다) */
   fit?: { margin: number; minZoom: number };
-  /** 방(월드 px 사각형) 목록: 따라갈 점이 들어 있는 첫 방 안에만 카메라가 머문다 (없으면 월드). 방을 옮기면 speed 로 옮겨 간다 */
+  /** 방(월드 px 사각형) 목록: 따라가는 엔티티(여럿이면 가운데)가 들어 있는 첫 방 안에만 카메라가 머문다 (없으면 월드. 겹치면 앞에 적은 방). 방을 옮기면 speed 로 옮겨 간다 */
   rooms?: CameraRoom[];
   /** 배율을 담은 vars 이름 (값 2 = 두 배로 크게, 게임 시스템이 그 변수를 바꾸면 부드럽게 따라간다. 없으면 1) */
   zoom?: string;

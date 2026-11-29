@@ -54,24 +54,24 @@ interface Box {
   y1: number;
 }
 
-/** 따라갈 엔티티들의 따라갈 점(중심 + 앞보기·아래 보기·offset)을 감싼 상자. 없으면 undefined */
-function framedBox(cam: CameraDef, tables: readonly Table[], vars: Vars): Box | undefined {
+/** 따라갈 엔티티들의 따라갈 점(중심 + 앞보기·아래 보기·offset)을 감싼 상자 box 와, 엔티티 중심만 감싼 상자의 가운데 at (방 고르기는 앞보기에 흔들리지 않게 at 으로). 없으면 undefined */
+function framed(cam: CameraDef, tables: readonly Table[], vars: Vars): { box: Box; at: Vec } | undefined {
   const comp = targetComponent(cam, tables, vars);
   const look = cam.lookahead ?? 0, down = cam.lookdown ?? 0, ox = cam.offset?.x ?? 0, oy = cam.offset?.y ?? 0;
-  let box: Box | undefined;
+  let box: Box | undefined, raw: Box | undefined;
+  const grow = (b: Box | undefined, x: number, y: number): Box => (b ? { x0: Math.min(b.x0, x), y0: Math.min(b.y0, y), x1: Math.max(b.x1, x), y1: Math.max(b.y1, y) } : { x0: x, y0: y, x1: x, y1: y });
   for (const t of tables) {
     if (!t.ids.length || !t.components.includes(comp)) continue;
     const c = core(t);
     for (let r = 0; r < t.ids.length; r++) {
-      const x = c.x[r] + look * (c.facing[r] ?? 0) + ox, y = c.y[r] + (c.vy[r] > 0 ? down : 0) + oy;
-      if (!box) box = { x0: x, y0: y, x1: x, y1: y };
-      else box = { x0: Math.min(box.x0, x), y0: Math.min(box.y0, y), x1: Math.max(box.x1, x), y1: Math.max(box.y1, y) };
+      raw = grow(raw, c.x[r], c.y[r]);
+      box = grow(box, c.x[r] + look * (c.facing[r] ?? 0) + ox, c.y[r] + (c.vy[r] > 0 ? down : 0) + oy);
     }
   }
-  return box;
+  return box && raw && { box, at: { x: (raw.x0 + raw.x1) / 2, y: (raw.y0 + raw.y1) / 2 } };
 }
 
-/** 카메라가 머물 범위: 점 (x, y) 가 들어 있는 첫 방, 없으면 월드 */
+/** 카메라가 머물 범위: 점 (x, y) 가 들어 있는 첫 방, 없으면 월드 (NaN 은 어느 방에도 없다) */
 function boundsAt(def: GameDef, x: number, y: number): Box {
   for (const r of def.camera?.rooms ?? []) if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) return { x0: r.x, y0: r.y, x1: r.x + r.width, y1: r.y + r.height };
   return { x0: 0, y0: 0, x1: def.world.width, y1: def.world.height };
@@ -111,9 +111,9 @@ export function followCamera(def: GameDef, state: Pick<State, "camera" | "ecs" |
     const look = snap || !at ? to : { x: at.x + (to.x - at.x) * k, y: at.y + (to.y - at.y) * k, z: at.z + (to.z - at.z) * k };
     return void (state.camera = { x: 0, y: 0, zoom: 1, look });
   }
-  const box = cd ? framedBox(cd, state.ecs.tables, state.vars) : undefined;
-  const aim = box && { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
-  const bd = boundsAt(def, aim?.x ?? Number.NaN, aim?.y ?? Number.NaN); // 대상이 없으면 (NaN 은 어느 방에도 없다) 월드
+  const f = cd ? framed(cd, state.ecs.tables, state.vars) : undefined;
+  const box = f?.box, aim = box && { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
+  const bd = boundsAt(def, f?.at.x ?? Number.NaN, f?.at.y ?? Number.NaN); // 방은 엔티티 중심으로 고른다 (대상이 없으면 월드)
   const zoomTo = zoomTarget(def, state.vars, box, bd);
   const eased = cam.zoom + (zoomTo - cam.zoom) * k;
   const zoom = snap || Math.abs(zoomTo - eased) < ZOOM_SNAP ? zoomTo : eased;

@@ -117,7 +117,7 @@ test("focus: 문자열 변수 값의 컴포넌트를 가진 엔티티로 대상�
   near(centre(d, s).x, 300, "그런 엔티티가 없으면 follow");
 });
 
-test("rooms: 따라갈 점이 든 첫 방 안에만 카메라가 머물고, 방 밖이면 월드 경계", () => {
+test("rooms: 따라가는 엔티티가 든 첫 방 안에만 카메라가 머물고, 방 밖이면 월드 경계", () => {
   const room = { x: 400, y: 100, width: 300, height: 150 };
   const inRoom = def({ rooms: [room] }, { x: 420, y: 120 });
   assert.deepEqual(createState(inRoom, 1).camera, { x: 400, y: 100, zoom: 1 }, "방 왼쪽 위에 붙는다");
@@ -125,6 +125,9 @@ test("rooms: 따라갈 점이 든 첫 방 안에만 카메라가 머물고, 방 
   assert.deepEqual(createState(right, 1).camera, { x: 500, y: 150, zoom: 1 }, "방 오른쪽 아래 (700−200, 250−100)");
   const outside = def({ rooms: [room] }, { x: 300, y: 120 });
   assert.deepEqual(createState(outside, 1).camera, { x: 200, y: 70, zoom: 1 }, "방 밖은 월드 안에서 대상 가운데");
+  const look = def({ rooms: [room], lookahead: 100 }, { x: 390, y: 120 });
+  look.initial[0].facing = 1;
+  assert.equal(createState(look, 1).camera.x, 390, "방은 앞보기·offset 없이 엔티티 중심으로 고른다 (앞보기 점 490 은 방 안이지만 엔티티는 밖)");
   const small = def({ rooms: [{ x: 400, y: 100, width: 100, height: 50 }] }, { x: 450, y: 120 });
   assert.deepEqual(createState(small, 1).camera, { x: 400, y: 100, zoom: 1 }, "화면보다 작은 방은 왼쪽·위에 맞춘다");
 });
