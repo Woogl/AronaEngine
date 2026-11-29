@@ -1,13 +1,13 @@
 ## 커뮤니티 게임
 
 - 게임 id: `community/<id>/`
-- 만든 사람:
 - 한 줄 소개:
 - 조작법:
 
 ## 확인
 - [ ] [CONTRIBUTING.md](../../CONTRIBUTING.md) 의 규칙을 읽었다
 - [ ] 이 PR 은 `community/<id>/` 만 고친다
+- [ ] `game.json` 의 `author` 는 이 PR 을 연 내 GitHub 아이디다
 - [ ] `npm run check` 가 통과한다
 - [ ] 브라우저에서 처음부터 끝까지(또는 한참) 직접 해 봤다
 - [ ] 그림·소리·모델은 모두 `CREDITS.md` 에 출처·라이선스를 적었다

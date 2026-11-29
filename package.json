@@ -51,6 +51,7 @@
   "private": true,
   "license": "MIT",
   "dependencies": {
-    "@dimforge/rapier2d-deterministic-compat": "0.21.0"
+    "@dimforge/rapier2d-deterministic-compat": "0.21.0",
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0"
   }
 }

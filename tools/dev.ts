@@ -8,7 +8,6 @@ import type { GameDef } from "../engine/sim/types.ts";
 import { GAME_ROOTS, gameFolders } from "../engine/test/game-dirs.ts";
 import { assembleAll, GEN_FILE } from "./assemble.ts";
 import { FONT_FILE, fontFace } from "./font.ts";
-import { writeDocsSite } from "./docs-site.ts";
 import { escapeHtml, galleryPage, type GalleryGame } from "./gallery.ts";
 
 const folders = gameFolders().filter((g) => existsSync(`${g.dir}/main.ts`));
@@ -24,7 +23,6 @@ for (const { def } of listed) writeFileSync(`dist/dev/${def.id}.html`, page(def.
 cpSync(FONT_FILE, "dist/dev/font.ttf");
 if (existsSync("dist/thumbs")) cpSync("dist/thumbs", "dist/dev/thumbs", { recursive: true });
 writeFileSync("dist/dev/index.html", galleryPage(listed, false, ""));
-writeDocsSite("dist/dev");
 
 const ctx = await context({
   entryPoints: Object.fromEntries(folders.map((g) => [g.id, `${g.dir}/main.ts`])),

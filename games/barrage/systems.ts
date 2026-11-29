@@ -1,4 +1,4 @@
-// Barrage 전용 시스템: 보스 좌우 흔들기·정밀 이동(느리게·판정 점 보이기)·음악 켜고 끄기·게임 규칙(2번 플레이어 끼어들기·보스 피해·스치기·단계 전환·격파·피격). 수치는 전부 game.json 파라미터.
+// Barrage 전용 시스템: 보스 좌우 흔들기·보스 위치 표지·정밀 이동(느리게·판정 점 보이기)·음악 켜고 끄기·게임 규칙(2번 플레이어 끼어들기·보스 피해·스치기·단계 전환·격파·피격). 수치는 전부 game.json 파라미터.
 import { core } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
 import { dict, emits, num, pair, ref, stageOf, str, system, tags } from "../../engine/sim/params.ts";
@@ -11,6 +11,19 @@ const sway = system({ tag: ref("component"), amplitude: num(), periodTicks: num(
   for (const t of ctx.tables(p.tag)) {
     const c = core(t);
     for (let r = 0; r < t.ids.length; r++) c.x[r] = cx;
+  }
+});
+
+/** 보스 위치 표지: tag 엔티티의 x 를 target 첫 엔티티의 x 로 맞춘다 (화면 아래 가장자리에서 보스가 어디 있는지 보여 준다). target 이 없으면(격파) tag 엔티티를 지운다 */
+const trackX = system({ tag: ref("component"), target: ref("component") }, "tag 엔티티 x = target 첫 엔티티 x (followParent 앞). target 이 없으면 tag 엔티티 삭제", (ctx, p) => {
+  const from = ctx.tables(p.target).find((t) => t.ids.length > 0);
+  for (const t of ctx.tables(p.tag)) {
+    if (!from) {
+      for (const id of t.ids) ctx.destroy(id);
+      continue;
+    }
+    const c = core(t);
+    for (let r = 0; r < t.ids.length; r++) c.x[r] = core(from).x[0];
   }
 });
 
@@ -142,4 +155,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { sway, preciseMove, invite, soundToggle, rules };
+export const systems: SystemRegistry = { sway, trackX, preciseMove, invite, soundToggle, rules };

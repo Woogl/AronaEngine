@@ -2,6 +2,7 @@
   "$schema": "../../../schema/parts/scenes.schema.json",
   "world": {"width":960,"height":540,"background":"#121618"},
   "camera": {"follow":"face"},
+  "post": {"grade":{"saturation":0.25,"brightness":0.9},"vignette":0.45},
   "initial": [],
   "widgets": [
     {"panel":{"w":960,"h":540,"color":"#0b0806cc"},"x":480,"y":270},

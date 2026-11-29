@@ -7,7 +7,7 @@ import { MAX_SAVE_SLOTS } from "./save.ts";
 import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
-import { BLEND_MODES, WHITE } from "./draw.ts";
+import { BLEND_MODES, TRANSITION_KINDS, WHITE } from "./draw.ts";
 import { polyRing, spriteSize } from "./picture.ts";
 import { rigErrors } from "./rig.ts";
 import { is3d, isSolidPicture, solidErrors } from "./solid.ts";
@@ -35,6 +35,10 @@ const SAVE_EVENTS: readonly string[] = ["save", "load", "loaded"];
 /** 빛·어둠의 색: 투명도 없는 16진 색 (빛 지도에 그대로 더하고 곱한다) */
 const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
+/** 게임 제목·설명 최대 글자 수 (게임 목록 카드·링크 미리보기) */
+const MAX_TITLE = 40;
+const MAX_DESCRIPTION = 120;
+
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const errs: string[] = nameErrors(def, systems);
@@ -45,6 +49,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   // 기본 데이터: 게임 목록·링크 미리보기에 쓰인다 (thumbnail 은 선택이고 검사는 봇이 필요해 gameContract 에서)
   need(typeof def.title === "string" && def.title.trim(), "title: 비어 있지 않은 문자열 필요");
   need(typeof def.description === "string" && def.description.trim(), "description: 비어 있지 않은 문자열 필요");
+  // 카드가 넘치지 않게 길이를 묶는다 (글자 = 코드 포인트, 한글·이모지도 한 글자)
+  if (typeof def.title === "string") need([...def.title].length <= MAX_TITLE && !/[\r\n]/.test(def.title), `title: 한 줄 ${MAX_TITLE}자 이하 (지금 ${[...def.title].length}자)`);
+  if (typeof def.description === "string") need([...def.description].length <= MAX_DESCRIPTION && !/[\r\n]/.test(def.description), `description: 한 줄 ${MAX_DESCRIPTION}자 이하 (지금 ${[...def.description].length}자)`);
   if (def.author !== undefined) need(typeof def.author === "string" && def.author.trim() && def.author.length <= 60, "author: 1~60자 문자열 필요");
   errs.push(...gameTagErrors(def.tags));
   for (const k of KIT_PREFABS) need(!Object.hasOwn(def.prefabs ?? {}, k), `prefabs.${k}: 키트 프리팹 이름이다 (엔진이 ui 스타일로 만든다. 다른 이름으로 만들고 extends 로 이어받는다)`);
@@ -663,9 +670,22 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       }
     }
     if (d.camera) nd(hasComponent(d.camera.follow), `camera.follow: 어떤 프리팹에도 없는 컴포넌트 "${d.camera.follow}"`);
-    if (d.transition) {
-      nd(["fade", "wipe", "iris"].includes(d.transition.kind), `transition.kind: "fade"·"wipe"·"iris" 중 하나 ("${d.transition.kind}")`);
-      nd(d.transition.seconds === undefined || d.transition.seconds > 0, `transition.seconds: 0 보다 커야 한다 (${d.transition.seconds})`);
+    for (const [where, t] of [["transition", d.transition], ...Object.entries(d.transitionOn ?? {}).map(([ev, t]) => [`transitionOn.${ev}`, t] as const)] as const) {
+      if (!t) continue;
+      nd(TRANSITION_KINDS.includes(t.kind), `${where}.kind: ${TRANSITION_KINDS.map((k) => `"${k}"`).join("·")} 중 하나 ("${t.kind}")`);
+      nd(t.seconds === undefined || t.seconds > 0, `${where}.seconds: 0 보다 커야 한다 (${t.seconds})`);
+    }
+    if (d.post) {
+      const p = d.post, unit = (n: number | undefined) => n === undefined || (n >= 0 && n <= 1);
+      for (const k of ["vignette", "scanlines", "curve"] as const) nd(unit(p[k]), `post.${k}: 0..1 (${p[k]})`);
+      nd(p.pixelate === undefined || p.pixelate >= 1, `post.pixelate: 1 이상 (게임 px, ${p.pixelate})`);
+      for (const k of ["saturation", "contrast", "brightness"] as const) nd(p.grade?.[k] === undefined || p.grade[k] >= 0, `post.grade.${k}: 0 이상 (1 = 그대로, ${p.grade?.[k]})`);
+      nd(p.grade?.tint === undefined || HEX_COLOR.test(p.grade.tint), `post.grade.tint: #rgb·#rrggbb ("${p.grade?.tint}")`);
+      for (const [ev, f] of Object.entries(p.flash ?? {})) {
+        nd(f.color === undefined || HEX_COLOR.test(f.color), `post.flash.${ev}.color: #rgb·#rrggbb ("${f.color}")`);
+        nd(unit(f.strength) && unit(f.desaturate), `post.flash.${ev}: strength·desaturate 는 0..1`);
+        nd(f.seconds === undefined || f.seconds > 0, `post.flash.${ev}.seconds: 0 보다 커야 한다 (${f.seconds})`);
+      }
     }
     if (d.camera) {
       const c = d.camera, pos = (n: unknown) => typeof n === "number" && n > 0 && Number.isFinite(n);
@@ -740,7 +760,11 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
   check("systems", keys(systems), "camel");
   check("actions", keys(def.actions), "word");
   for (const k of ["sfx", "fx", "shake"] as const) check(k, keys(def[k]), "word");
-  check("post.ripple", keys(def.post?.ripple), "word");
+  for (const d of [def, ...Object.values(def.scenes ?? {})]) {
+    check("post.ripple", keys(d.post?.ripple), "word");
+    check("post.flash", keys(d.post?.flash), "word");
+    check("transitionOn", keys(d.transitionOn), "word");
+  }
   return errs;
 }
 

@@ -8,7 +8,7 @@ import { AUDIO_DIR, AUDIO_EXTS, COMPONENTS_FILE, GEN_FILE, SYSTEMS_FILE, IMAGES_
 /** 게임 폴더 id: 소문자·숫자·- (npm run new 도 같은 규칙) */
 export const GAME_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-/** 커뮤니티 게임 폴더에만 있는 필수 파일: 에셋마다 출처·라이선스 (만든 사람은 game.json author. 샘플은 저장소 루트 CREDITS.md 에 적는다) */
+/** 커뮤니티 게임 폴더에만 있는 필수 파일: 에셋마다 출처·라이선스 (만든 사람은 game.json author. 샘플은 저장소의 docs/credits.md 에 적는다) */
 export const COMMUNITY_CREDITS = "CREDITS.md";
 export const requiredFiles = (id: string, community = false) => ["game.json", "index.ts", "main.ts", "bots.ts", `${id}.test.ts`, ...(community ? [COMMUNITY_CREDITS] : [])];
 /** 게임 id 로 쓸 수 없는 이름 (배포 사이트의 다른 파일 dist/<이름>.html·폴더와 겹친다) */

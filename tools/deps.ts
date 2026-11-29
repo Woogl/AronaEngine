@@ -32,7 +32,7 @@ export const GAME_TEST_API = ["test/contract.ts", "test/scenario.ts"];
 /** 모듈 테스트(modules/<이름>/*.test.ts)가 추가로 쓸 수 있는 엔진 모듈 (시스템 단위 테스트: 한 틱씩 돌리고 정의를 검증한다) */
 export const MODULE_TEST_API = ["test/contract.ts", "sim/world.ts", "sim/validate.ts"];
 /** 기능 모듈이 import 해도 되는 npm 패키지 (모듈 이름 → 패키지). 직접 만들지 않기로 한 것만: 강체 물리는 검증된 결정론 라이브러리를 들인다 (ROADMAP 물리 방침) */
-export const MODULE_PACKAGES: Record<string, readonly string[]> = { rigid: ["@dimforge/rapier2d-deterministic-compat"] };
+export const MODULE_PACKAGES: Record<string, readonly string[]> = { rigid: ["@dimforge/rapier2d-deterministic-compat"], "rigid-3d": ["@dimforge/rapier3d-deterministic-compat"] };
 /** sim 층 코드에 나오면 안 되는 브라우저 전역 */
 export const DOM_GLOBALS = /\b(window|document|localStorage|sessionStorage|navigator|requestAnimationFrame|AudioContext|HTMLElement|HTMLCanvasElement|CanvasRenderingContext2D|fetch|WebSocket)\b/;
 /** 엔진 기능을 건너뛰는 호출 (결정론·리플레이·멀티플레이를 깬다). sim 층과 games/ 전부에서 금지. 객체 키·타입 멤버 이름(`performance: 1`)은 괜찮다 */

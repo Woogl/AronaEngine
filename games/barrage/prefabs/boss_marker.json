@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"boss_marker":{},"tween":{},"look":{"blend":"add"}},
+  "collider": {"w":26,"h":14},
+  "sprite": "boss_marker",
+  "z": 9,
+  "children": [{"prefab":"boss_marker_label","offset":{"x":0,"y":-14}}]
+}

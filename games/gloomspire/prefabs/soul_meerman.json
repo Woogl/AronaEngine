@@ -1,0 +1,4 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"soul":{"name":"인어 괴물의 비늘","text":"물에 들어가도 데지 않는다","foe":"meerman","effect":"fins","power":0}}
+}

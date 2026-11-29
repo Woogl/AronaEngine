@@ -13,7 +13,7 @@ AI First 2D 게임 엔진.
 ```
 npm install
 npm run check                      # 생성물 + 타입체크 + 포맷 + 테스트 + 빌드
-open dist/platformer.html          # 브라우저에서 바로 플레이 (방향키/WASD, 점프=↑/Space, R=재시작)
+open dist/platformer.html          # 브라우저에서 바로 플레이 (저절로 달린다: 점프=↑/Space, 미끄러지기=↓)
 npm run sim -- breakout --seeds 1-20  # 봇 20판 플레이 통계
 npm run dev                        # 개발 서버 (자동 새로고침), 모바일은 터치 패드 자동 표시
 ```
@@ -25,9 +25,9 @@ engine/            폴더가 곧 의존 층 (tools/deps.ts 가 검사)
   browser/         브라우저 전용 (아래 "엔진 browser" 절)
   test/            contract: 모든 게임이 지키는 공통 계약 테스트
 modules/           기능 모듈 (게임 행동 하나씩, game.json 의 use 로 켠다. 아래 "기능 모듈" 절)
-games/             샘플 게임 (장르마다 하나. 목록과 플레이는 위 링크, 그림 출처는 CREDITS.md)
+games/             샘플 게임 (장르마다 하나. 목록과 플레이는 위 링크, 그림 출처는 docs/credits.md)
 community/         커뮤니티 게임 (다른 사람이 PR 로 올린 게임. 올리는 법은 CONTRIBUTING.md)
-tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · gallery.ts(게임 목록 페이지, 배포·개발 서버 공용 + 배포 사이트의 AI 용 안내 llms.txt) · schema.ts(schema/ 생성, 커밋 안 함) · assemble.ts(game.json + 항목 폴더 → game.gen.json) · format.ts(JSON 정규 포맷) · deps.ts(의존 방향) · codemap.ts(코드 지도, `npm run map`) · layout.ts(폴더 구조 검사) · docs-size.ts(문서 예산·AGENTS.md 길이 상한) · browser-smoke.mjs(실브라우저 검증) · thumbnails.ts(게임 썸네일 캡처) · migrate.ts(옛 schemaVersion 게임 올려 쓰기) · api-surface.ts(공개 API 잠금 api.lock.json) · docs-site.ts(문서 사이트 docs/)
+tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · gallery.ts(게임 목록 페이지, 배포·개발 서버 공용 + 배포 사이트의 AI 용 안내 llms.txt) · schema.ts(schema/ 생성, 커밋 안 함) · assemble.ts(game.json + 항목 폴더 → game.gen.json) · format.ts(JSON 정규 포맷) · deps.ts(의존 방향) · codemap.ts(코드 지도, `npm run map`) · layout.ts(폴더 구조 검사) · docs-size.ts(문서 예산·AGENTS.md 길이 상한) · browser-smoke.mjs(실브라우저 검증) · thumbnails.ts(게임 썸네일 캡처) · migrate.ts(옛 schemaVersion 게임 올려 쓰기) · api-surface.ts(공개 API 잠금 api.lock.json)
 .github/workflows/ ci.yml(PR 검증, main 은 GitHub Pages 배포까지)
 AGENTS.md          에이전트 작업 규칙: 핵심 원칙 + 목차 (원본. CLAUDE.md 는 이것을 가리킴)
 docs/rules/        주제별 자세한 규칙 (game·code·naming·testing·merge. AGENTS.md 목차에서 필요할 때 읽음)
