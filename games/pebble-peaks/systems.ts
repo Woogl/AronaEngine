@@ -1,7 +1,7 @@
-// Pebble Peaks 전용 시스템 (게임 규칙): 조각 줍기, 깨어난 수정에 닿으면 승리, 발밑 그림자, 걸음, 섬에서 떨어지면 되돌아오기, 타이틀의 도는 카메라.
+// Pebble Peaks 전용 시스템 (게임 규칙): 조각 줍기, 길을 찾아 조각으로 이끄는 길잡이, 깨어난 수정에 닿으면 승리, 발밑 그림자, 걸음, 섬에서 떨어지면 되돌아오기, 타이틀의 도는 카메라.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { emits, num, ref, str, system, tags } from "../../engine/sim/params.ts";
-import type { SystemRegistry } from "../../engine/sim/types.ts";
+import type { SystemRegistry, Vec } from "../../engine/sim/types.ts";
 import { F, V, vars } from "./components.gen.ts";
 
 const collect = system(
@@ -85,4 +85,41 @@ const pace = system({ tag: tags(), walk: num(), run: num() }, "tag 엔티티의 
   }
 });
 
-export const systems: SystemRegistry = { collect, fallBack, finish, pace, shadowDrop, shadowUnder, turnCamera };
+const gap = (a: Vec, b: Vec) => Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+
+const lead = system(
+  { tag: tags(), who: ref("component"), goals: ref("component"), speed: num(), turn: num(), ahead: num(), far: num(), near: num(), reach: num(), stop: num() },
+  "tag 엔티티(길잡이)가 who 엔티티(플레이어)를 goals 엔티티로 이끈다: 길 찾기(ctx.path)로 걸어서 닿는 goals 가운데 길이 가장 짧은 것으로 간다. " +
+    "who 가 ahead 넘게 뒤처지거나 길잡이까지 곧장 걸어올 수 없으면 (사이에 모퉁이가 있다) 기다리고, far 넘게 멀어지면 되돌아온다. " +
+    "걸어서 닿는 goals 가 없으면 (길의 끝이 goals 에서 reach 밖) who 곁 near 안에 머문다. 빠르기는 speed, 속도는 초당 turn 배로 부드럽게 바뀐다 (stop 보다 느려지면 선다)",
+  (ctx, p) => {
+    const who = ctx.rows(p.who)[0];
+    if (!who) return;
+    const player = { x: core(who.t).x[who.row], y: core(who.t).y[who.row] };
+    const goals = ctx.rows(p.goals).filter(({ t, row }) => ctx.alive(t.ids[row])).map(({ t, row }) => ({ x: core(t).x[row], y: core(t).y[row] }));
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t);
+      for (let r = 0; r < t.ids.length; r++) {
+        const me = { x: c.x[r], y: c.y[r] }, away = gap(me, player);
+        const wait = away > p.ahead || ctx.path(player, me).length > 1;
+        let next: Vec | undefined; // 이번 틱에 향할 점 (없으면 선다)
+        let best = Infinity;
+        for (const g of away > p.far ? [] : goals) {
+          const path = ctx.path(me, g);
+          if (gap(path[path.length - 1] ?? me, g) > p.reach) continue;
+          let length = 0;
+          path.forEach((q, i) => (length += gap(path[i - 1] ?? me, q)));
+          if (length < best) [best, next] = [length, wait ? undefined : path[0]];
+        }
+        if (best === Infinity && away > p.near) next = ctx.path(me, player)[0];
+        const d = next ? gap(me, next) : 0, v = Math.min(p.speed, d / ctx.dt), k = Math.min(1, p.turn * ctx.dt);
+        const vx = c.vx[r] + ((next && d > 0 ? ((next.x - me.x) / d) * v : 0) - c.vx[r]) * k;
+        const vy = c.vy[r] + ((next && d > 0 ? ((next.y - me.y) / d) * v : 0) - c.vy[r]) * k;
+        const still = !next && Math.abs(vx) + Math.abs(vy) < p.stop;
+        [c.vx[r], c.vy[r]] = still ? [0, 0] : [vx, vy];
+      }
+    }
+  },
+);
+
+export const systems: SystemRegistry = { collect, fallBack, finish, lead, pace, shadowDrop, shadowUnder, turnCamera };

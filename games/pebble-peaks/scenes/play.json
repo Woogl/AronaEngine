@@ -1,10 +1,12 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "vars": {"score":0,"hint":"조각을 모두 모으자"},
+  "vars": {"score":0,"hint":"반딧불을 따라가 조각을 모으자"},
+  "nav": {"cell":30,"radius":20,"blocks":["block"],"climb":1,"step":10},
   "camera": {"follow":"player","orbit":{"distance":720,"pitch":42}},
   "initial": [
     {"prefab":"island","pos":{"x":600,"y":600}},
     {"prefab":"player","pos":{"x":600,"y":640}},
+    {"prefab":"wisp","pos":{"x":650,"y":600}},
     {"prefab":"tree","pos":{"x":140,"y":470}},
     {"prefab":"tree","pos":{"x":520,"y":90}},
     {"prefab":"tree","pos":{"x":1090,"y":560}},
@@ -38,6 +40,25 @@
     {"use":"jump","with":{"tag":"player","jump":700,"jumpCut":0.45,"jumpEvent":"hop","axis":"z"}},
     {"use":"gravity","with":{"tag":"player","g":1900,"maxFall":1400,"axis":"z"}},
     {"use":"move3d","with":{"tag":"player","blocks":"block","step":10,"landEvent":"land","landSpeed":420}},
+    {
+      "use": "lead",
+      "with": {
+        "tag": "wisp",
+        "who": "player",
+        "goals": "shard",
+        "speed": 330,
+        "turn": 6,
+        "ahead": 230,
+        "far": 520,
+        "near": 90,
+        "reach": 45,
+        "stop": 4
+      }
+    },
+    {"use":"move","with":{"tag":"wisp"}},
+    {"use":"standOnTerrain","with":{"tag":"wisp","lift":44}},
+    {"use":"faceVelocity","with":{"tag":"wisp"}},
+    {"use":"tween","with":{"tag":"wisp","field":"look.scale","from":0.85,"to":1.2,"seconds":0.6,"repeat":"pingpong"}},
     {"use":"followParent"},
     {"use":"shadowDrop","with":{"tag":"shadow","to":-9999}},
     {"use":"standOnTerrain","with":{"tag":"shadow","lift":2}},

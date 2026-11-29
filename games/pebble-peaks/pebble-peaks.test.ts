@@ -1,4 +1,4 @@
-// 게임 계약 테스트 + 규칙 테스트 (조각 줍기, 다 모으면 깨어나는 수정, 그림자).
+// 게임 계약 테스트 + 규칙 테스트 (조각 줍기, 다 모으면 깨어나는 수정, 그림자, 길잡이).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { has } from "../../engine/sim/components.ts";
@@ -6,7 +6,7 @@ import { entities } from "../../engine/sim/ecs.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
 import { gameContract } from "../../engine/test/contract.ts";
 import { scenario } from "../../engine/test/scenario.ts";
-import { collector } from "./bots.ts";
+import { collector, follower } from "./bots.ts";
 import { C, V, vars } from "./components.gen.ts";
 import * as game from "./index.ts";
 
@@ -118,4 +118,34 @@ test("그림자: 섬 밖 허공에서는 감춘다", () => {
   s.within(600, () => shadow()?.components.look.alpha === 0, "오른쪽으로 계속 가면 섬 밖으로 나가 그림자가 사라진다", "right");
   const me = entities(s.state).find((e) => has(e, C.player));
   assert.ok(me && Number(me.components.height.z) > -200, "떨어지기 시작하자마자 (바닥 아래로 한참 내려가기 전에) 감춘다");
+});
+
+test("길잡이: 반딧불만 따라가도 (뛰지 않고) 걸어서 닿는 조각 6개를 모으고, 반딧불은 나무·바위·상자를 돌아서 간다", () => {
+  const s = started();
+  const blocks = entities(s.state).filter((e) => has(e, C.block));
+  const wisp = () => entities(s.state).find((e) => has(e, C.wisp));
+  let moved = 0;
+  for (let i = 0; i < 3600 && vars(s.state)[V.score] < 6; i++) {
+    const before = wisp()?.pos;
+    s.hold(follower(s.state, def), 1);
+    const w = wisp();
+    assert.ok(w && before);
+    moved += Math.abs(w.pos.x - before.x) + Math.abs(w.pos.y - before.y);
+    for (const b of blocks) assert.ok(Math.abs(w.pos.x - b.pos.x) >= b.collider.w / 2 || Math.abs(w.pos.y - b.pos.y) >= b.collider.h / 2, `틱 ${i}: 반딧불 (${w.pos.x}, ${w.pos.y}) 이 ${b.sprite} 안에 있다`);
+  }
+  assert.equal(vars(s.state)[V.score], 6, "고원 위 둘을 뺀 여섯 개");
+  assert.ok(moved > 2000, "반딧불이 앞장서 움직였다");
+  // 남은 조각은 걸어서 닿지 않으니 플레이어 곁으로 와서 머문다
+  s.hold([], 240);
+  const [w, p] = [wisp(), entities(s.state).find((e) => has(e, C.player))];
+  assert.ok(w && p && Math.abs(w.pos.x - p.pos.x) + Math.abs(w.pos.y - p.pos.y) < 200 && Math.abs(w.vel.x) + Math.abs(w.vel.y) < 1, "플레이어 곁에 선다");
+});
+
+test("길잡이: 플레이어가 따라오지 않으면 앞서가다 기다린다", () => {
+  const s = started();
+  s.hold([], 300);
+  const [w, p] = [entities(s.state).find((e) => has(e, C.wisp)), entities(s.state).find((e) => has(e, C.player))];
+  assert.ok(w && p);
+  const dx = w.pos.x - p.pos.x, dy = w.pos.y - p.pos.y, away = Math.sqrt(dx * dx + dy * dy);
+  assert.ok(away > 200 && away < 320 && Math.abs(w.vel.x) + Math.abs(w.vel.y) < 1, `거리 ${away}, 속도 ${w.vel.x}, ${w.vel.y}`);
 });
