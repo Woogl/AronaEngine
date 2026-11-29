@@ -32,7 +32,7 @@ export function galleryComments(): string {
   return `<section id="comments"><h2>댓글</h2><div class="giscus"></div><script src="https://giscus.app/client.js" ${a} crossorigin="anonymous" async></script></section>`;
 }
 
-/** 게임 페이지: "댓글" 버튼과 오른쪽 패널. 버튼은 캔버스 밖 빈 띠(아래 → 오른쪽 → 왼쪽)에 두어 게임 화면·썸네일·터치 패드를 가리지 않는다
+/** 게임 페이지: "댓글" 버튼과 오른쪽 패널. 버튼은 캔버스 밖 빈 띠(아래 가운데 → 오른쪽 위 → 왼쪽 위, 옆 띠 아래쪽은 터치 패드 자리)에 두어 게임 화면·썸네일·터치 패드를 가리지 않는다
  *  (창 비율이 게임과 똑같아 빈 띠가 없을 때만 오른쪽 아래 구석). 패널은 스스로 스크롤하고 (게임 페이지는 터치 스크롤·선택을 막으므로 패널만 다시 연다),
  *  패널 안에서 누른 키는 게임으로 가지 않는다 (게임은 window 에서 키를 듣는다). Esc 로 닫는다 */
 export function gameComments(gameId: string): string {
@@ -52,8 +52,8 @@ export function gameComments(gameId: string): string {
     Object.assign(st, { left: "", right: "6px", top: "", bottom: "6px" });
     if (!c) return;
     if (vh - c.bottom >= h + 8) Object.assign(st, { right: "auto", left: Math.round(vw / 2 - w / 2) + "px", bottom: Math.round((vh - c.bottom - h) / 2) + "px" });
-    else if (vw - c.right >= w + 8) st.right = Math.round((vw - c.right - w) / 2) + "px";
-    else if (c.left >= w + 8) Object.assign(st, { right: "auto", left: Math.round((c.left - w) / 2) + "px" });
+    else if (vw - c.right >= w + 8) Object.assign(st, { right: Math.round((vw - c.right - w) / 2) + "px", bottom: "auto", top: "6px" });
+    else if (c.left >= w + 8) Object.assign(st, { right: "auto", left: Math.round((c.left - w) / 2) + "px", bottom: "auto", top: "6px" });
   };
   addEventListener("resize", () => requestAnimationFrame(place));
   visualViewport?.addEventListener("resize", () => requestAnimationFrame(place));
