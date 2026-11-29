@@ -307,10 +307,9 @@
             "reach": [0,56],
             "depth": 22,
             "damage": 14,
-            "knock": 260,
+            "knock": 200,
             "stop": 5,
             "height": 66,
-            "launch": true,
             "shot": "wave",
             "speed": 480
           },
@@ -436,14 +435,15 @@
             "button": "attack",
             "move": "rising",
             "label": "승천 어퍼!",
-            "from": ["idle","walk","jab1","jab2","dash","backfist"]
+            "from": ["idle","walk","jab1","jab2","dash","backfist"],
+            "cost": 6
           },
           {
             "keys": ["fore","fore"],
             "button": "attack",
             "move": "dash",
             "label": "돌진 펀치!",
-            "from": ["idle","walk","jab1","jab2","backfist"]
+            "from": ["idle","walk","jab1","jab2"]
           },
           {
             "keys": ["back"],
@@ -455,7 +455,7 @@
           },
           {"keys":["down"],"button":"attack","move":"dive","label":"낙하 찍기!","from":["kick"]}
         ],
-        "commandGap": 14,
+        "commandGap": 10,
         "moveTicks": 45,
         "commandEvent": "command"
       }

@@ -386,6 +386,27 @@ test("→→ + 펀치는 앞으로 달려 나가 치는 돌진 펀치, ↓↑ + 
   assert.ok(rise.events.some((e) => e.type === "smash"), "승천 어퍼로 쓰러뜨림");
 });
 
+test("펀치가 방향보다 먼저면 커맨드가 아니다 (잽 중 펀치 뒤 ← 로 물러나도 백너클이 나가지 않는다)", () => {
+  const s = start(arena([{ prefab: "goblin", x: 380 }]));
+  s.hold("attack", 1).wait(5);
+  keys(s, ["attack", "left"]);
+  const seen = states(s, 30);
+  assert.ok(!seen.includes("backfist"), `백너클이 아니다 (${seen})`);
+  // 대조: ← 를 먼저 누르고 펀치면 백너클
+  const b = start(arena([{ prefab: "goblin", x: 380 }]));
+  b.hold("attack", 1).wait(5);
+  keys(b, ["left", "attack"]);
+  assert.equal(st(hero(b.state)), "backfist");
+});
+
+test("승천 어퍼는 체력을 조금 쓴다", () => {
+  const s = start(arena([]));
+  const hp0 = hp(hero(s.state));
+  keys(s, ["down", "up", "attack"]);
+  assert.equal(st(hero(s.state)), "rising");
+  assert.ok(hp(hero(s.state)) < hp0, `체력 ${hp0} → ${hp(hero(s.state))}`);
+});
+
 test("방향 사이에 펀치를 끼우면 커맨드가 아니다 (→ 펀치 → 펀치는 잽 두 번)", () => {
   const s = start(arena([{ prefab: "goblin", x: 380 }]));
   keys(s, ["right", "attack", "right", "attack"]);
