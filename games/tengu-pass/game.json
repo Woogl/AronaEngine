@@ -161,7 +161,7 @@
     "boss": {"dx":0,"dy":0},
     "blade": {"dmg":1},
     "star": {"dmg":2},
-    "shot": {},
+    "shot": {"dmg":1},
     "pot": {},
     "pickup": {"kind":"coin"},
     "chest": {"id":"","opened":false},
@@ -235,7 +235,9 @@
         "archerWanderEvery": 120,
         "keep": [60,100],
         "sway": 30,
-        "swayStep": 12
+        "swayStep": 12,
+        "wanderPace": 0.5,
+        "still": 1
       }
     },
     {
@@ -281,11 +283,12 @@
     {"use":"overlap","with":{"a":"star","b":"foe","enterEvent":"pierce"}},
     {"use":"overlap","with":{"a":"blade","b":"pot","enterEvent":"crack"}},
     {"use":"overlap","with":{"a":"star","b":"pot","enterEvent":"crack"}},
-    {"use":"overlap","with":{"a":"player","b":"foe","event":"ouch"}},
-    {"use":"overlap","with":{"a":"player","b":"shot","event":"ouch"}},
+    {"use":"overlap","with":{"a":"player","b":"foe","event":"touch"}},
+    {"use":"overlap","with":{"a":"player","b":"shot","event":"touch"}},
     {"use":"overlap","with":{"a":"player","b":"pickup","enterEvent":"pickup"}},
     {"use":"overlap","with":{"a":"player","b":"exit","enterEvent":"leave"}},
     {"use":"overlap","with":{"a":"player","b":"gate","event":"bump"}},
+    {"use":"guard","with":{"touch":"touch","ouch":"ouch"}},
     {"use":"hurt","with":{"on":"ouch","invulnTicks":80,"event":"hurt"}},
     {
       "use": "combat",
@@ -309,7 +312,8 @@
         "bossHeartEvery": 6,
         "heartShare": 4,
         "potCoin": 60,
-        "potHeart": 15
+        "potHeart": 15,
+        "bossKnock": 0.5
       }
     },
     {"use":"collect","with":{"pickup":"pickup","got":"got"}},
@@ -324,7 +328,8 @@
           "shrineGate": {"need":"bigKey","opened":"shrineGate"}
         },
         "talk": "talk",
-        "unlock": "unlock"
+        "unlock": "unlock",
+        "gap": 0.5
       }
     },
     {"use":"tween","with":{"tag":"star","field":"look.angle","from":0,"to":360,"seconds":0.3,"repeat":"loop"}},

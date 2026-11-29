@@ -177,6 +177,21 @@ test("모아 베기: 벤 뒤 꾹 누르고 있다가 떼면 회전 베기(피해
   const sp = spins(40);
   assert.equal(sp.length, 1);
   assert.equal(sp[0].components.blade.dmg, 2);
+  // 체력 3 짜리 슬라임 옆에서: 첫 베기 1 + 회전 베기 2 로 쓰러진다
+  const sl = spawnOf("forest", "slime");
+  const tough = startAt("forest", sl.x - 14, sl.y, { hp: 99, maxHp: 99 });
+  const slime = tough.def.prefabs?.slime;
+  assert.ok(slime?.components);
+  tough.def = { ...tough.def, prefabs: { ...tough.def.prefabs, slime: { ...slime, components: { ...slime.components, foe: { ...slime.components.foe, hp: 3, speed: 0 } } } } };
+  const sc = scenario(tough).wait(1).tap("right");
+  const count = (s: State) => entities(s).filter((e) => C.slime in e.components).length;
+  const gap = (s: State) => Math.min(...entities(s).filter((e) => C.slime in e.components).map((e) => Math.abs(e.pos.x - (player(s)?.pos.x ?? 0)) + Math.abs(e.pos.y - (player(s)?.pos.y ?? 0))));
+  const before = count(sc.state);
+  sc.hold("attack", 40);
+  assert.equal(count(sc.state), before, "한 번 베어서는 안 쓰러진다");
+  // 기운을 모은 채 다가가 바로 옆에서 뗀다
+  sc.within(60, (s) => gap(s) < 18, "기운을 모은 채 슬라임에게 다가간다", ["attack", "right"]).wait(14);
+  assert.equal(count(sc.state), before - 1, "회전 베기로 쓰러진다");
 });
 
 test("보스: 텐구가 쓰러진 뒤에는 남은 깃털·유령에 맞아도 쓰러지지 않고 승리 화면으로 간다", () => {
@@ -184,9 +199,23 @@ test("보스: 텐구가 쓰러진 뒤에는 남은 깃털·유령에 맞아도 �
   const one = startAt("arena", b.x, b.y + 24, { bossMet: true, hp: 1 });
   const tengu = one.def.prefabs?.tengu;
   assert.ok(tengu?.components?.foe);
-  one.def = { ...one.def, prefabs: { ...one.def.prefabs, tengu: { ...tengu, components: { ...tengu.components, foe: { ...tengu.components.foe, hp: 1 } } } } };
-  const sc = scenario(one).wait(2).tap("up").within(30, (s) => vars(s)[V.bossHp] === 0, "텐구를 쓰러뜨린다", "attack");
+  // 방 구석에 깃털·유령을 남겨 둔다
+  const arena = one.def.scenes?.arena;
+  assert.ok(arena);
+  const leftovers = [{ prefab: "feather", pos: { x: 24, y: 200 } }, { prefab: "ghost", pos: { x: 360, y: 200 } }];
+  one.def = {
+    ...one.def,
+    prefabs: { ...one.def.prefabs, tengu: { ...tengu, components: { ...tengu.components, foe: { ...tengu.components.foe, hp: 1 } } } },
+    scenes: { ...one.def.scenes, arena: { ...arena, initial: [...(arena.initial ?? []), ...leftovers] } },
+  };
+  const sc = scenario(one).wait(2);
+  assert.equal(entities(sc.state).filter((e) => C.shot in e.components || C.ghost in e.components).length, 2);
+  sc.tap("up").within(30, (s) => vars(s)[V.bossHp] === 0, "텐구를 쓰러뜨린다", "attack");
+  // 쓰러지면 남은 깃털·유령을 치우고, 쓰러진 텐구에 닿아도 하트가 줄지 않는다
+  sc.wait(2);
+  assert.equal(entities(sc.state).filter((e) => C.shot in e.components || (C.foe in e.components && !(C.boss in e.components))).length, 0);
   sc.within(200, (s) => s.scene === "victory", "승리 화면", ["left", "right"]);
+  assert.equal(vars(sc.state)[V.hp], 1);
 });
 
 test("길: 사람이 걸어서 지날 수 있다 (막히지 않은 칸은 모두 시작 자리에서 걸어서 닿고, 상자·사람 옆엔 설 자리가 있다)", () => {
@@ -212,4 +241,17 @@ test("길: 사람이 걸어서 지날 수 있다 (막히지 않은 칸은 모두
         if (/^(chest|elder|merchant|kid|sign)/.test(pf)) assert.ok([[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => seen.has(`${x + dx},${y + dy}`)), `${name} ${pf} 옆에 설 자리가 없다`);
       }
   }
+});
+
+test("데이터: 상자·문 프리팹의 id 는 chests·doors 표에 있고, 열림 변수는 참거짓·주는 변수는 숫자다", () => {
+  const withOf = (use: string) => (def.systems ?? []).find((x) => typeof x === "object" && "use" in x && x.use === use)?.with ?? {};
+  const chests = withOf("chests").chests as Record<string, { opened: string; gives: string }>;
+  const gates = withOf("doors").gates as Record<string, { opened: string; need: string }>;
+  for (const [name, pf] of Object.entries(def.prefabs ?? {})) {
+    if (pf.components?.chest?.id) assert.ok(chests[String(pf.components.chest.id)], `${name} 의 chest.id`);
+    if (pf.components?.gate?.id) assert.ok(gates[String(pf.components.gate.id)], `${name} 의 gate.id`);
+  }
+  for (const e of [...Object.values(chests), ...Object.values(gates)]) assert.equal(typeof def.vars?.[e.opened], "boolean", e.opened);
+  for (const c of Object.values(chests)) assert.equal(typeof def.vars?.[c.gives], "number", c.gives);
+  for (const g of Object.values(gates)) assert.equal(typeof def.vars?.[g.need], "number", g.need);
 });

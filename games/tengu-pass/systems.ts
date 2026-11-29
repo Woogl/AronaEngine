@@ -71,7 +71,7 @@ const heroSystem = system(
     pry: emits(),
     rattle: emits(),
   },
-  "player(hero) 마다: 넉백 중(hero.kt)이면 hero.kx·ky 로 밀린다. roll 을 새로 누르면 rollTicks 동안 움직이는(서 있으면 보는) 쪽으로 rollSpeed 로 구르며 맞지 않고(hurtable.ticks) 끝나고 rollCool 틱 뒤 다시(roll). 아니면 inputMove 가 정한 속도로 걸으며 걷는 쪽을 hero.dir(아래·위·왼쪽·오른쪽)로. " +
+  "player(hero) 마다: 넉백 중(hero.kt)이면 hero.kx·ky 로 밀린다. roll 을 새로 누르면 rollTicks 동안 움직이는(서 있으면 보는) 쪽으로 rollSpeed 로 구르고(그동안 guard 가 피해를 거른다) 끝나고 rollCool 틱 뒤 다시(roll). 아니면 inputMove 가 정한 속도로 걸으며 걷는 쪽을 hero.dir(아래·위·왼쪽·오른쪽)로. " +
     "attack 을 새로 누르면 바라보는 쪽 talkReach 앞 pickReach 안에 npc 가 있으면 talk 에 npc.who 를 적고 talk 씬을 올리고, gate 면 rattle(a=플레이어, b=문), 열지 않은 chest 면 pry(a=플레이어, b=상자), " +
     "아니면 attackTicks 동안 베며(속도 ×attackSlow) reach 앞(옆으로 벨 땐 sideDrop 아래)에 slash 를 만든다(swing). 벤 뒤 attack 을 chargeTicks 틱 누르고 있으면 기운이 모이고(charged) 떼면 제자리에 spin 을 만든다(whirl). " +
     "throw 를 새로 누르면 stars 를 하나 써서 star 를 starLift 위에서 starSpeed 로 던진다(toss). hero.pose 를 roll_/atk_(기운이 모였을 때도)/walk_/idle_ + 방향 글자로",
@@ -129,10 +129,8 @@ const heroSystem = system(
           charge[r] = 0;
         }
         if (kt[r] > 0) (kt[r] -= 1), (c.vx[r] = kx[r]), (c.vy[r] = ky[r]), (roll[r] = 0);
-        else if (roll[r] > 0) {
-          (roll[r] -= 1), (c.vx[r] = rx[r] * p.rollSpeed), (c.vy[r] = ry[r] * p.rollSpeed);
-          ctx.setField(id, F.hurtable.ticks, Math.max(numCol(t, F.hurtable.ticks)?.[r] ?? 0, 2));
-        } else if (atk[r] > 0) (c.vx[r] *= p.attackSlow), (c.vy[r] *= p.attackSlow);
+        else if (roll[r] > 0) (roll[r] -= 1), (c.vx[r] = rx[r] * p.rollSpeed), (c.vy[r] = ry[r] * p.rollSpeed);
+        else if (atk[r] > 0) (c.vx[r] *= p.attackSlow), (c.vy[r] *= p.attackSlow);
         const charged = charge[r] >= p.chargeTicks;
         pose[r] = `${roll[r] > 0 ? "roll" : atk[r] > 0 || charged ? "atk" : moving ? "walk" : "idle"}_${DIR[d]}`;
         if (atk[r] > 0) atk[r] -= 1;
@@ -169,9 +167,9 @@ const chests = system(
 
 /** 적 움직임 (보스 빼고) */
 const foes = system(
-  { player: ref("component"), hopEvery: num(), hopTicks: num(), wanderEvery: num(), archerWanderEvery: num(), keep: arr(num()), sway: num(), swayStep: num() },
+  { player: ref("component"), hopEvery: num(), hopTicks: num(), wanderEvery: num(), wanderPace: num(), archerWanderEvery: num(), keep: arr(num()), sway: num(), swayStep: num(), still: num() },
   "foe 마다 무적(foe.inv)을 줄이고, 넉백 중(foe.kt)이면 foe.kx·ky 로 밀린다. 아니면 종류대로: slime 은 hopEvery 틱마다 hopTicks 틱 동안 뛰고(sight 안이면 플레이어 쪽, 아니면 아무 쪽), " +
-    "snake·bat·ghost 는 sight 안이면 플레이어를 쫓고(bat 은 swayStep 도/틱 박자로 sway px/s 만큼 옆으로 흔들리며) 아니면 wanderEvery 틱마다 방향을 바꿔 반 속도로 돌아다니고, archer 는 플레이어와 keep [가까이, 멀리] px 거리를 지킨다(안 보이면 archerWanderEvery 로 돌아다님, 쏘기는 shoot). body.pose 를 움직이는(서 있으면 플레이어) 쪽 방향 글자로",
+    "snake·bat·ghost 는 sight 안이면 플레이어를 쫓고(bat 은 swayStep 도/틱 박자로 sway px/s 만큼 옆으로 흔들리며) 아니면 wanderEvery 틱마다 방향을 바꿔 speed×wanderPace 로 돌아다니고, archer 는 플레이어와 keep [가까이, 멀리] px 거리를 지킨다(안 보이면 archerWanderEvery 로 돌아다님, 쏘기는 shoot). body.pose 를 움직이는(속도 합이 still px/s 이하면 서 있는 것으로 보고 플레이어) 쪽 방향 글자로",
   (ctx, p) => {
     const h = ctx.rows(p.player)[0];
     const px = h ? core(h.t).x[h.row] : 0, py = h ? core(h.t).y[h.row] : 0;
@@ -205,7 +203,7 @@ const foes = system(
           if (phase < p.hopTicks) sees ? toward(speed[r]) : ((c.vx[r] = wx[r] * speed[r]), (c.vy[r] = wy[r] * speed[r]));
           else (c.vx[r] = 0), (c.vy[r] = 0);
         } else if (kind.includes(C.archer)) {
-          if (!sees) wander(p.archerWanderEvery, speed[r] / 2);
+          if (!sees) wander(p.archerWanderEvery, speed[r] * p.wanderPace);
           else if (d < p.keep[0]) toward(-speed[r]);
           else if (d > p.keep[1]) toward(speed[r]);
           else (c.vx[r] = 0), (c.vy[r] = 0);
@@ -215,8 +213,8 @@ const foes = system(
             const [, s] = cosSin((tt[r] * p.swayStep) % 360);
             (c.vx[r] += (-dy / d) * s * p.sway), (c.vy[r] += (dx / d) * s * p.sway);
           }
-        } else wander(p.wanderEvery, speed[r] / 2);
-        const moving = Math.abs(c.vx[r]) + Math.abs(c.vy[r]) > 1;
+        } else wander(p.wanderEvery, speed[r] * p.wanderPace);
+        const moving = Math.abs(c.vx[r]) + Math.abs(c.vy[r]) > p.still;
         pose[r] = DIR[moving ? dirOf(c.vx[r], c.vy[r], 0) : dirOf(dx, dy, 0)];
       }
     }
@@ -310,6 +308,16 @@ const tengu = system(
   },
 );
 
+/** 피해 거르기: 구르는 중이거나 보스가 이미 쓰러졌으면 닿아도 맞지 않는다 (hurt 앞에 둔다) */
+const guard = system(
+  { touch: ref("event"), ouch: emits() },
+  "touch(a=플레이어, b=적·탄)마다, a 가 구르는 중(hero.roll > 0)이 아니고 쓰러진 보스(boss 가 있는데 bossHp 0 이하)가 없으면 ouch(a, b) 를 다시 낸다. overlap 과 hurt 사이에 둔다",
+  (ctx, p) => {
+    const down = ctx.rows(C.boss).length > 0 && vars(ctx.game)[V.bossHp] <= 0;
+    for (const { a, b } of ctx.events(p.touch)) if (!down && !(Number(ctx.get(a)?.components.hero?.roll ?? 0) > 0)) ctx.emit(p.ouch, a, b);
+  },
+);
+
 /** 피해·넉백·드롭·쓰러짐 */
 const combat = system(
   {
@@ -325,6 +333,7 @@ const combat = system(
     knock: num(),
     knockTicks: num(),
     bossHeartEvery: num(),
+    bossKnock: num(),
     heartShare: num(),
     potCoin: num(),
     potHeart: num(),
@@ -334,9 +343,9 @@ const combat = system(
     over: ref("scene"),
     drink: emits(),
   },
-  "cut·pierce(a=칼·수리검, b=foe): 무적이 아니면 blade.dmg·star.dmg 만큼 foe.hp 를 깎고(수리검은 사라짐) invTicks 동안 무적·깜빡임, 플레이어 반대쪽으로 knock px/s(보스는 절반)로 knockTicks 동안 밀고(보스는 bossHp 도 맞추고, 깎인 hp 가 bossHeartEvery 의 배수를 넘을 때마다 heart 를 떨군다) hit. " +
+  "cut·pierce(a=칼·수리검, b=foe): 무적이 아니면 blade.dmg·star.dmg 만큼 foe.hp 를 깎고(수리검은 사라짐) invTicks 동안 무적·깜빡임, 플레이어 반대쪽으로 knock px/s(보스는 ×bossKnock)로 knockTicks 동안 밀고(보스는 bossHp 도 맞추고, 깎인 hp 가 bossHeartEvery 의 배수를 넘을 때마다 heart 를 떨군다) hit. " +
     "hp 가 0 이하인 (보스 아닌) foe 는 poof 를 남기고 사라지며 foe.drop% 로 coin(heartShare 개 중 하나는 heart)을 떨군다(kill). crack(b=항아리): 부수고 potCoin% coin·potHeart% heart. " +
-    "hurt(a=플레이어, b=맞힌 것): 쓰러진 보스가 있는 씬이면 무시하고, 아니면 hp 를 1 깎고 b 반대쪽으로 밀고, 맞힌 것이 shot 이면 지운다. hp 가 0 이하면 potions 를 하나 써서 maxHp 로(drink), 없으면 over 씬으로. star·shot 이 solid 타일에 닿으면 사라진다",
+    "hurt(a=플레이어, b=맞힌 것): hp 를 맞힌 것의 foe.dmg·shot.dmg 만큼 깎고 b 반대쪽으로 밀고, 맞힌 것이 shot 이면 지운다. hp 가 0 이하면 potions 를 하나 써서 maxHp 로(drink), 없으면 over 씬으로. star·shot 이 solid 타일에 닿으면 사라진다",
   (ctx, p) => {
     const v = vars(ctx.game);
     const h = hero(ctx);
@@ -349,7 +358,7 @@ const combat = system(
       const l = ctx.locate(ev.b);
       if (!l || !ctx.alive(ev.a)) continue;
       const inv = numCol(l.t, F.foe.inv), hp = numCol(l.t, F.foe.hp);
-      if (!inv || !hp || inv[l.row] > 0) continue;
+      if (!inv || !hp || inv[l.row] > 0 || hp[l.row] <= 0) continue;
       const src = ctx.get(ev.a);
       const dmg = ev.type === p.pierce ? Number(src?.components.star?.dmg ?? 1) : Number(src?.components.blade?.dmg ?? 1);
       if (ev.type === p.pierce) ctx.destroy(ev.a);
@@ -358,15 +367,15 @@ const combat = system(
       ctx.setField(ev.b, F.blink.ticks, p.invTicks);
       ctx.emit(p.hit, ev.b);
       const c = core(l.t);
-      const boss = l.t.components.includes(C.boss), push = boss ? 2 : 1;
+      const boss = l.t.components.includes(C.boss), push = boss ? p.bossKnock : 1;
       const ox = h ? c.x[l.row] - h.x : 0, oy = h ? c.y[l.row] - h.y : 1, d = len(ox, oy) || 1;
-      ctx.setField(ev.b, F.foe.kx, (ox / d) * (p.knock / push));
-      ctx.setField(ev.b, F.foe.ky, (oy / d) * (p.knock / push));
+      ctx.setField(ev.b, F.foe.kx, (ox / d) * p.knock * push);
+      ctx.setField(ev.b, F.foe.ky, (oy / d) * p.knock * push);
       ctx.setField(ev.b, F.foe.kt, p.knockTicks);
       if (boss) {
         v[V.bossHp] = Math.max(0, hp[l.row]);
         ctx.emit(p.stagger, ev.b);
-        if (hp[l.row] > 0 && Math.floor(hp[l.row] / p.bossHeartEvery) < Math.floor((hp[l.row] + dmg) / p.bossHeartEvery)) ctx.spawn(p.heart, { at: ev.b });
+        if (hp[l.row] > 0) for (let n = Math.floor((hp[l.row] + dmg) / p.bossHeartEvery) - Math.floor(hp[l.row] / p.bossHeartEvery); n > 0; n--) ctx.spawn(p.heart, { at: ev.b });
         continue;
       }
       if (hp[l.row] <= 0) {
@@ -384,11 +393,10 @@ const combat = system(
       drop(ev.b, p.potCoin, p.potHeart);
       ctx.destroy(ev.b);
     }
-    const bossDown = ctx.rows(C.boss).length > 0 && v[V.bossHp] <= 0;
     for (const ev of ctx.events(p.hurt)) {
       const l = ctx.locate(ev.a), src = ctx.get(ev.b);
-      if (!l || bossDown) continue;
-      v[V.hp] -= 1;
+      if (!l) continue;
+      v[V.hp] -= Number(src?.components.foe?.dmg ?? src?.components.shot?.dmg ?? 1);
       const c = core(l.t);
       const ox = src ? c.x[l.row] - src.pos.x : 0, oy = src ? c.y[l.row] - src.pos.y : 1, d = len(ox, oy) || 1;
       ctx.setField(ev.a, F.hero.kx, (ox / d) * p.knock);
@@ -422,9 +430,9 @@ const collect = system({ pickup: ref("event"), got: emits() }, "pickup 이벤트
 
 /** 출구·잠긴 문 */
 const doors = system(
-  { leave: ref("event"), bump: ref("event"), rattle: ref("event"), gates: dict(obj({ need: ref("numberVar"), opened: ref("var") })), talk: ref("scene"), unlock: emits() },
+  { leave: ref("event"), bump: ref("event"), rattle: ref("event"), gates: dict(obj({ need: ref("numberVar"), opened: ref("var") })), talk: ref("scene"), gap: num(), unlock: emits() },
   "leave(b=exit): spawnX·spawnY 를 exit.x·y 로 하고 exit.to 씬으로 (쓰러지면 다시 설 곳 home·homeX·homeY 도 그 자리로). gate 는 gate.id 로 gates 에서 찾는다: 씬 첫 틱에 opened 변수가 참인 문은 지운다. " +
-    "bump(문에 닿음)·rattle(문 앞에서 attack)(a=플레이어, b=문): need 변수가 1 이상이면 하나 쓰고 opened 변수를 참으로 하고 같은 id 의 문을 모두 지운다(unlock). 아니면 rattle 은 talk=locked 로 talk 씬을 올리고, bump 는 플레이어를 문 밖(위·아래 중 가까운 쪽)으로 밀어낸다",
+    "bump(문에 닿음)·rattle(문 앞에서 attack)(a=플레이어, b=문): need 변수가 1 이상이면 하나 쓰고 opened 변수를 참으로 하고 같은 id 의 문을 모두 지운다(unlock). 아니면 rattle 은 talk=locked 로 talk 씬을 올리고, bump 는 플레이어를 문 밖(위·아래 중 가까운 쪽, 두 몸 사이 gap px)으로 밀어낸다",
   (ctx, p) => {
     const v = vars(ctx.game), g = ctx.game.vars;
     const idOf = (t: SystemTable, row: number) => String(fieldCol(t, F.gate.id)?.[row]);
@@ -455,7 +463,7 @@ const doors = system(
         continue;
       }
       const c = core(l.t), gate = ctx.get(ev.b), me = ctx.get(ev.a);
-      const half = (gate?.collider?.h ?? 0) / 2 + (me?.collider?.h ?? 0) / 2 + 0.5, gy = core(gl.t).y[gl.row];
+      const half = (gate?.collider?.h ?? 0) / 2 + (me?.collider?.h ?? 0) / 2 + p.gap, gy = core(gl.t).y[gl.row];
       c.y[l.row] = c.y[l.row] < gy ? gy - half : gy + half;
       c.vy[l.row] = 0;
     }
@@ -548,4 +556,4 @@ const talk = system(
   },
 );
 
-export const systems: SystemRegistry = { arrive, hero: heroSystem, chests, foes, tengu, combat, collect, doors, newGame, retry, settings, talk };
+export const systems: SystemRegistry = { arrive, hero: heroSystem, chests, foes, tengu, guard, combat, collect, doors, newGame, retry, settings, talk };

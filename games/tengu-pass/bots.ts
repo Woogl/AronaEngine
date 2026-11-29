@@ -12,9 +12,10 @@ export const idle: Policy = (s) => (s.scene === "title" ? (s.tick % 2 ? ["attack
 /** 봇의 판단 기준 (게임 규칙이 아니라 숙련 플레이어 흉내): 이 거리 안의 적과 싸우고, 이 거리 안이면 벤다 */
 const ENGAGE = 70;
 const STRIKE = 22;
-/** 모아 베기: 게임의 chargeTicks 와 같은 값이 될 때까지 누르고, 이 거리 안에서 뗀다 */
-const CHARGE = 36;
+/** 모아 베기는 이 거리 안에서 뗀다 */
 const SPIN = 22;
+/** 모아 베기에 드는 틱 (game.json hero 시스템의 chargeTicks) */
+const chargeTicks = (def: GameDef) => Number(def.systems?.find((x) => typeof x === "object" && "use" in x && x.use === "hero")?.with?.chargeTicks ?? 0);
 
 type Spot = { x: number; y: number };
 const dist = (a: Spot, b: Spot) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
@@ -90,7 +91,7 @@ export const ninja: Policy = (s, def) => {
     // 보스에게는 모아 베기: 벤 뒤 attack 을 누른 채 물러섰다가, 기운이 모이면 다가가 바로 옆에서 뗀다
     const charge = Number(hero.components.hero?.charge ?? 0);
     if (boss && charge > 0) {
-      const ready = charge >= CHARGE;
+      const ready = charge >= chargeTicks(def);
       if (ready && dist(foe.pos, me) < SPIN) return [];
       const go = ready && state === "walk" ? walk(s, def, me, foe.pos) : retreat(s, def, me, foe.pos);
       return [...go, "attack"];
