@@ -1,7 +1,8 @@
 // UI 장치: 버튼 포커스 이동과 고르기 (빌트인 시스템 focus), UI 감사(uiProblems: 화면 밖·겹침·방향 키로 닿는지). 버튼·글자는 엔티티다 (빌트인 컴포넌트 button·label), 그리기는 draw.ts.
 import { visibleSize } from "./camera.ts";
-import { core, entities, fieldCol } from "./ecs.ts";
+import { core, entities, fieldCol, numCol } from "./ecs.ts";
 import { either, arr, emits, opt, ref, system } from "./params.ts";
+import { numVar } from "./vars.ts";
 import type { Ctx, GameDef, State, SystemRegistry } from "./types.ts";
 
 /** 방향 액션 이름 → 방향 (inputMove 와 같은 액션 이름) */
@@ -21,8 +22,20 @@ interface Box {
   h: number;
 }
 
+/** 슬라이더(slider 컴포넌트)의 값 범위 */
+interface Slider {
+  var: string;
+  min: number;
+  max: number;
+  step: number;
+  /** 누른 채 끄는 중 */
+  held: boolean;
+}
+
 interface Button extends Box {
   focused: boolean;
+  /** 슬라이더면 그 범위 (left/right 가 포커스를 옮기지 않고 값을 바꾼다) */
+  slider?: Slider;
   /** 고르면 할 일 (button 의 goto·push·pop·emit) */
   goto: string;
   push: string;
@@ -30,13 +43,23 @@ interface Button extends Box {
   emit: string;
 }
 
+/** 슬라이더 값 v 에서 가장 가까운 눈금 (min 에서 step 씩) */
+const grid = (s: Slider, v: number) => s.min + Math.round((v - s.min) / s.step) * s.step;
+
+/** v 에서 dx(-1·1) 쪽으로 바로 다음 눈금 (눈금 사이 값에서는 가까운 그쪽 눈금) */
+const nextMark = (s: Slider, v: number, dx: number) => s.min + (dx > 0 ? Math.floor((v - s.min) / s.step) + 1 : Math.ceil((v - s.min) / s.step) - 1) * s.step;
+
 const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : [v]);
 
 function buttons(ctx: Ctx): Button[] {
   return ctx.rows("button").map(({ t, row }) => {
     const c = core(t);
     const text = (f: string) => String(fieldCol(t, `button.${f}`)?.[row] ?? "");
-    return { id: t.ids[row], x: c.x[row], y: c.y[row], w: c.w[row], h: c.h[row], focused: fieldCol(t, "button.focused")?.[row] === true, goto: text("goto"), push: text("push"), pop: fieldCol(t, "button.pop")?.[row] === true, emit: text("emit") };
+    const v = fieldCol(t, "slider.var")?.[row];
+    // 변수 없는 슬라이더(키트 ui_slider 를 그대로 만든 것)는 그냥 버튼이다
+    const num = (f: string) => numCol(t, `slider.${f}`)?.[row] ?? 0;
+    const slider = typeof v === "string" && v !== "" && num("step") > 0 ? { var: v, min: num("min"), max: num("max"), step: num("step"), held: fieldCol(t, "slider.held")?.[row] === true } : undefined;
+    return { slider, id: t.ids[row], x: c.x[row], y: c.y[row], w: c.w[row], h: c.h[row], focused: fieldCol(t, "button.focused")?.[row] === true, goto: text("goto"), push: text("push"), pop: fieldCol(t, "button.pop")?.[row] === true, emit: text("emit") };
   });
 }
 
@@ -63,7 +86,7 @@ function nextIn<B extends Box>(list: B[], from: B, dx: number, dy: number): B | 
 export function uiProblems(state: State, def: GameDef): string[] {
   const list = entities(state)
     .filter((e) => "button" in e.components)
-    .map((e) => ({ id: e.id, x: e.pos.x, y: e.pos.y, w: e.collider.w, h: e.collider.h, focused: e.components.button.focused === true, name: `버튼 ${e.id}(${String(e.components.label?.text ?? e.prefab)})` }));
+    .map((e) => ({ id: e.id, x: e.pos.x, y: e.pos.y, w: e.collider.w, h: e.collider.h, focused: e.components.button.focused === true, slider: "slider" in e.components, name: `버튼 ${e.id}(${String(e.components.label?.text ?? e.prefab)})` }));
   if (!list.length) return [];
   const where = `씬 ${state.scene || "(없음)"}`;
   const out: string[] = [];
@@ -82,6 +105,7 @@ export function uiProblems(state: State, def: GameDef): string[] {
   for (const queue = [start]; queue.length; ) {
     const from = queue.shift()!;
     for (const [, dx, dy] of DIRS) {
+      if (from.slider && dx !== 0) continue; // 슬라이더에서 left/right 는 값을 바꾼다
       const to = nextIn(list, from, dx, dy);
       if (to && !seen.has(to.id)) seen.add(to.id), queue.push(to);
     }
@@ -95,19 +119,41 @@ export const uiSystems: SystemRegistry = {
     { confirm: either(ref("action"), arr(ref("action"))), event: emits(), tap: opt(ref("action")), moveEvent: opt(emits()) },
     "button 컴포넌트 엔티티(버튼) 중 하나에 포커스를 둔다 (button.focused, 화면에 테두리). 방향 액션 left/right/up/down 을 새로 누르면 그쪽으로 가장 가까운 버튼으로 옮기고(moveEvent), " +
       "confirm 을 새로 누르면 event(a=포커스된 버튼). tap(마우스·터치에만 매핑한 액션, confirm 과 달라야 한다. game.json 에 pointer: true 필요)을 새로 누른 자리가 버튼 안이면 그 버튼으로 옮기고 바로 event. " +
-      "포커스가 없으면 번호가 가장 작은 버튼에 둔다 (focused: true 를 주면 그 버튼부터). 고른 버튼의 할 일(button.emit 이벤트 a=버튼·goto·push·pop)도 여기서 한다",
+      "포커스가 없으면 번호가 가장 작은 버튼에 둔다 (focused: true 를 주면 그 버튼부터). 고른 버튼의 할 일(button.emit 이벤트 a=버튼·goto·push·pop)도 여기서 한다. " +
+      "slider 가 붙은 버튼은 고르지 않는다 (confirm·tap 에 event 없음): 포커스된 동안 left/right 가 포커스를 옮기는 대신 그 변수를 step 씩 바꾸고, tap 으로 누르거나 누른 채 끌면 그 자리의 값이 된다 (tap 이 없으면 키로만). 값이 바뀔 때마다 button.emit",
     (ctx, p) => {
       const list = buttons(ctx);
       if (!list.length) return;
       let now = list.find((b) => b.focused) ?? list[0];
       let to = now;
       let chosen = false;
+      const inside = (b: Button, pt: { x: number; y: number }) => Math.abs(pt.x - b.x) * 2 <= b.w && Math.abs(pt.y - b.y) * 2 <= b.h;
       const pt = p.tap !== undefined && ctx.pressed.has(p.tap) ? ctx.pointer : undefined;
-      const hit = pt && list.find((b) => Math.abs(pt.x - b.x) * 2 <= b.w && Math.abs(pt.y - b.y) * 2 <= b.h);
-      if (hit) (to = hit), (chosen = true);
+      const hit = pt && list.find((b) => inside(b, pt));
+      let value: number | undefined; // 슬라이더의 새 값
+      if (hit) (to = hit), (chosen = !hit.slider);
       else {
-        for (const [action, dx, dy] of DIRS) if (ctx.pressed.has(action)) to = nextIn(list, to, dx, dy) ?? to;
-        chosen = (typeof p.confirm === "string" ? [p.confirm] : p.confirm).some((a) => ctx.pressed.has(a));
+        for (const [action, dx, dy] of DIRS) {
+          if (!ctx.pressed.has(action)) continue;
+          if (to.slider && dx !== 0) value = nextMark(to.slider, numVar(ctx.game.vars, to.slider.var), dx);
+          else to = nextIn(list, to, dx, dy) ?? to;
+        }
+        chosen = !to.slider && (typeof p.confirm === "string" ? [p.confirm] : p.confirm).some((a) => ctx.pressed.has(a));
+      }
+      // 슬라이더를 누르면 잡고(slider.held), 떼기 전까지는 포인터가 상자 밖으로 나가도 그 x 자리의 값을 따라간다
+      const drag = p.tap !== undefined && ctx.input.has(p.tap) ? ctx.pointer : undefined;
+      for (const b of list) {
+        if (!b.slider) continue;
+        const held = drag !== undefined && (b === hit || (b.slider.held && b.id === to.id));
+        if (held !== b.slider.held) ctx.setField(b.id, "slider.held", held);
+        if (held) value = grid(b.slider, b.slider.min + ((drag.x - (b.x - b.w / 2)) / b.w) * (b.slider.max - b.slider.min));
+      }
+      if (to.slider && value !== undefined) {
+        const s = to.slider, next = Math.min(s.max, Math.max(s.min, value));
+        if (next !== numVar(ctx.game.vars, s.var)) {
+          ctx.game.vars[s.var] = next;
+          if (to.emit) ctx.emit(to.emit, to.id);
+        }
       }
       // 포커스는 늘 하나: 옮긴 버튼만 켜고 나머지는 끈다 (처음이거나 여럿이 켜져 있던 것도 여기서 맞춘다)
       for (const b of list) if (b.focused !== (b.id === to.id)) ctx.setField(b.id, "button.focused", b.id === to.id);
