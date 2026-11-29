@@ -1,4 +1,4 @@
-// jump 모듈 테스트: 한 번만 점프, 코요테 타임, 점프 버퍼, 가변 점프
+// jump 모듈 테스트: 한 번만 점프, 코요테 타임, 점프 버퍼, 가변 점프, 공중 점프
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { has, withSystemComponents } from "../../engine/sim/components.ts";
@@ -97,7 +97,7 @@ test("전용 컴포넌트 jumper: 조립(withSystemComponents)이 넣고, 없거
   assert.match(validateDef(raw, systems).join("\n"), /jump 의 전용 컴포넌트 components\.jumper 가 없거나 다르다/);
   const { def, errors } = withSystemComponents(raw, systems);
   assert.deepEqual(errors, []);
-  assert.deepEqual(def.components?.jumper, { coyote: 0, jumpBuf: 0 });
+  assert.deepEqual(def.components?.jumper, { coyote: 0, jumpBuf: 0, air: 0 });
   assert.deepEqual(validateDef(def, systems), []);
   assert.match(withSystemComponents(def, systems).errors.join("\n"), /components\.jumper: 시스템 jump 의 전용 컴포넌트다/);
 });
@@ -109,6 +109,50 @@ test("pawn: 그 플레이어가 jump 를 누를 때만 뛴다", () => {
   const grounded = run(def, idle(5));
   assert.equal(run(def, [["jump"]], grounded).events.filter((e) => e.type === "jump").length, 0, "1번이 눌러도 뛰지 않는다");
   assert.equal(run(def, [["2:jump"]], grounded).events.filter((e) => e.type === "jump").length, 1);
+});
+
+test("공중 점프: airJumps 필드 값만큼 공중에서 더 뛰고, 땅에 닿으면 다시 채워진다", () => {
+  const def = world([".....", ".....", ".....", ".....", "..P..", "#####"], {
+    systems: physics({ airJumps: "wings.n" }),
+    components: { hero: {}, enemy: {}, wings: { n: 0 } },
+  });
+  def.prefabs.hero.components = { hero: {}, wings: { n: 1 } };
+  let s = run(def, idle(5));
+  let jumps = 0;
+  const press = (n: number) => {
+    for (let t = 0; t < n; t++) {
+      s = run(def, [t === 0 ? ["jump"] : []], s);
+      jumps += s.events.filter((e) => e.type === "jump").length;
+    }
+  };
+  press(10); // 땅 점프
+  s = run(def, [["jump"]], s); // 공중 점프 (n = 1)
+  jumps += s.events.filter((e) => e.type === "jump").length;
+  assert.ok(hero(s).vel.y < -500, `공중 점프로 다시 위로 (vy ${hero(s).vel.y})`);
+  press(9);
+  assert.equal(jumps, 2);
+  press(10); // 더는 못 뛴다
+  assert.equal(jumps, 2, "n 번 다 쓰면 공중에서 더 뛰지 않는다");
+  for (let t = 0; t < 90; t++) s = run(def, [[]], s);
+  assert.equal(hero(s).onGround, true);
+  press(10);
+  press(10);
+  assert.equal(jumps, 4, "착지하면 공중 점프가 다시 채워진다");
+});
+
+test("공중 점프: 필드가 0 이면 (능력이 없으면) 공중에서 뛰지 않는다", () => {
+  const def = world([".....", ".....", ".....", "..P..", "#####"], {
+    systems: physics({ airJumps: "wings.n" }),
+    components: { hero: {}, enemy: {}, wings: { n: 0 } },
+  });
+  def.prefabs.hero.components = { hero: {}, wings: { n: 0 } };
+  let s = run(def, idle(5));
+  let jumps = 0;
+  for (const i of [["jump"], ...idle(9), ["jump"], ...idle(9)]) {
+    s = run(def, [i], s);
+    jumps += s.events.filter((e) => e.type === "jump").length;
+  }
+  assert.equal(jumps, 1);
 });
 
 test("axis z: 3D 에서는 위로(height.vz) 뛰고, 땅(move3d)에 다시 서면 또 뛸 수 있다", () => {

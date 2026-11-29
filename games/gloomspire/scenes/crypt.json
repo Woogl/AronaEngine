@@ -1,0 +1,58 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":2048,"height":640,"background":"#07080a"},
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "1": {"prefab":"door_crypt_hall"},
+      "3": {"prefab":"shard_crypt"},
+      "=": {"solid":true,"sprite":"t_stone"},
+      "x": {"solid":true,"sprite":"t_brick"},
+      "G": {"solid":true,"sprite":"t_gold1"},
+      "H": {"solid":true,"sprite":"t_gold3"},
+      "J": {"solid":true,"sprite":"t_gold6"},
+      "-": {"platform":true,"sprite":"t_ledge"},
+      "@": {"prefab":"hero"},
+      "r": {"prefab":"reaper"},
+      "b": {"prefab":"beast"},
+      "e": {"prefab":"eye"},
+      "O": {"prefab":"ogre"},
+      "S": {"prefab":"relic_dash"}
+    },
+    "rows": [
+      "GGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJH",
+      "GJ............................................................HG",
+      "JH............................................................GG",
+      "HG............................................................GJ",
+      "GG............................................................JH",
+      "GJ........................---.................................HG",
+      "JH............................................................GG",
+      "HG..............................3.............................GJ",
+      "GG.............................---............................JH",
+      "..................e...........................................HG",
+      "1...@...............................---.......................GG",
+      "HG===========.....................e...........................GJ",
+      "GGxxxxxxxxxxx.................................---......---....JH",
+      "GJ.............---...........=====............................HG",
+      "JH............................GGJ.............................GG",
+      "HG..................---.......GJH.........GJ..................GJ",
+      "GG............................JHG.........JH..................JH",
+      "GJ......r.................b...HGG.....r...HG........O......S..HG",
+      "================================================================",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ]
+  },
+  "initial": [],
+  "backdrop": {
+    "sky": ["#0f2125","#102528"],
+    "layers": [{"sprite":"bg_crypt","y":80,"parallax":0.3,"fillBelow":"#0f2226"}]
+  },
+  "bgm": "crypt",
+  "vars": {"area":"crypt"},
+  "hud": [
+    {"icon":"gem_29","repeat":"maxHp","x":10,"y":24,"size":12.8},
+    {"icon":"gem_28","repeat":"hp","x":10,"y":24,"size":12.8},
+    {"text":"{banner}","x":240,"y":60,"align":"center","size":20,"color":"#e8d9a8"},
+    {"text":"{relics}","x":470,"y":20,"align":"right","size":11,"color":"#9fb3b0"}
+  ]
+}
