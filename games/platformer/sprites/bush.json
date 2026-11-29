@@ -1,1 +1,22 @@
-{"$schema":"../../../schema/parts/sprites.schema.json","image":"tiles","frame":[320,384,64,64]}
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "palette": {"G":"#7ee06f","g":"#3fae49","k":"#1e6b30"},
+  "pixels": [
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "......GGGG......",
+    "....GGGgGGGG....",
+    "...GGgGGGGgGG...",
+    "..GGGGGGgGGGGG..",
+    ".GGgGGGGGGGGgGG.",
+    ".GGGGgGGGGgGGGG.",
+    "GGgGGGGGgGGGGGgG",
+    "gGGGGgGGGGGgGGGg",
+    "ggGgGGGGgGGGgGgg",
+    "kgggggggggggggk."
+  ]
+}

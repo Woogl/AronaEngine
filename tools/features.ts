@@ -56,6 +56,11 @@ export function engineFeatures(def: GameDef, files: GameFiles): string[] {
   add(legend.some((t) => t.slope), "경사로");
   add(legend.some((t) => t.platform), "한쪽 통과 발판");
   add(withs("moveAndCollide", "platforms"), "올라타는 발판");
+  add(withs("moveAndCollide", "obstacles"), "엔티티끼리 막기");
+  add(withs("moveAndCollide", "pushables"), "미는 상자");
+  add(scenes.some((s) => (s.tilemap?.layers?.length ?? 0) > 0), "타일 층 (배경·전경)");
+  add(legend.some((t) => t.autotile), "오토타일");
+  add(legend.some((t) => [t.sprite, ...(t.autotile?.rules.map((r) => r.sprite) ?? [])].some((n) => n && def.animations?.[n])), "애니메이션 타일");
   add(files.tiledMaps, "Tiled 맵");
   add(withs("overlap", "enterEvent") || withs("overlap", "exitEvent"), "트리거 영역");
   add(withs("shoot", "lineOfSight", (v) => v === true), "시야 판정");

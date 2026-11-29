@@ -2,30 +2,37 @@
   "$schema": "../../../schema/parts/scenes.schema.json",
   "vars": {"time":90,"stage":5,"stageName":"2-3"},
   "tilemap": {
-    "tileSize": 64,
+    "tileSize": 32,
     "legend": {
-      "#": {"solid":true,"sprite":"dirt_top"},
-      "(": {"solid":true,"sprite":"dirt_tl"},
-      ")": {"solid":true,"sprite":"dirt_tr"},
-      "%": {"solid":true,"sprite":"dirt_c"},
-      "[": {"solid":true,"sprite":"dirt_l"},
-      "]": {"solid":true,"sprite":"dirt_r"},
-      "/": {"slope":"up","sprite":"dirt_up"},
-      "\\": {"slope":"down","sprite":"dirt_down"},
-      "^": {"hazard":true,"sprite":"spikes"},
-      "-": {"platform":true,"sprite":"bridge_logs"},
-      "g": {"sprite":"grass"},
-      "m": {"sprite":"mushroom_red"},
-      "n": {"sprite":"mushroom_brown"},
-      "r": {"sprite":"rock"},
-      "x": {"sprite":"sign_right"},
-      "w": {"sprite":"water_top"},
+      "#": {
+        "solid": true,
+        "sprite": "dirt",
+        "autotile": {
+          "join": "/\\",
+          "rules": [
+            {"if":"00*0","sprite":"grass_lr"},
+            {"if":"0**0","sprite":"grass_l"},
+            {"if":"00**","sprite":"grass_r"},
+            {"if":"0***","sprite":"grass"},
+            {"if":"*0*0","sprite":"dirt_lr"},
+            {"if":"***0","sprite":"dirt_l"},
+            {"if":"*0**","sprite":"dirt_r"}
+          ]
+        }
+      },
+      "^": {"hazard":true,"sprite":"spike"},
+      "/": {"slope":"up","sprite":"grass_up"},
+      "\\": {"slope":"down","sprite":"grass_down"},
+      "-": {"platform":true,"sprite":"plank"},
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
-      "e": {"prefab":"snail"},
+      "e": {"prefab":"foe_b"},
       "F": {"prefab":"flag"},
       "C": {"prefab":"checkpoint"},
-      "B": {"prefab":"ferry"}
+      "B": {"prefab":"ferry"},
+      "b": {"sprite":"bush"},
+      "f": {"sprite":"flower"},
+      "t": {"sprite":"tuft_sway"}
     },
     "rows": [
       "                                                            ",
@@ -33,20 +40,55 @@
       "                                              ooo           ",
       "                          ooo                 ---           ",
       "                                           o                ",
-      "                 oo                        ---     m        ",
+      "                 oo                        ---              ",
       "                /##\\   B                          /#\\       ",
-      "r P x n e   ^^ /%%%%\\ C             e   ^^  r  g /%%%\\ r F  ",
-      "###############%%%%%%##)          (##############%%%%%######",
-      "%%%%%%%%%%%%%%%%%%%%%%%]wwwwwwwwww[%%%%%%%%%%%%%%%%%%%%%%%%%"
+      "  P     e   ^^ /####\\ C             e   ^^       /###\\   F  ",
+      "########################          ##########################",
+      "########################          ##########################"
+    ],
+    "layers": [
+      {
+        "rows": [
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                     b            bf          fb            ",
+          "                                                            ",
+          "                                                            "
+        ],
+        "z": -1
+      },
+      {
+        "rows": [
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "    t                                                     t ",
+          "                                                            ",
+          "                                                            "
+        ],
+        "z": 1
+      }
     ]
   },
   "onWin": "level6",
   "onLose": "gameover",
   "backdrop": {
-    "sky": ["#c3e3ff","#ddefff"],
+    "sky": ["#1b1b3a","#3d2c5e","#6d597a"],
+    "stars": {"count":50,"colors":["#ffffff","#ffd6a5"],"size":2},
     "layers": [
-      {"sprite":"bg_clouds","y":0,"scale":0.625,"parallax":0.08,"drift":8},
-      {"sprite":"bg_mushrooms","y":210,"scale":0.625,"parallax":0.25,"fillBelow":"#de7e4f"}
+      {"sprite":"mountains_night","y":104,"scale":4,"parallax":0.05,"fillBelow":"#5d5288"},
+      {"sprite":"hill_far_night","y":160,"scale":6,"parallax":0.2,"fillBelow":"#4a3f6b"},
+      {"sprite":"hill_near_night","y":210,"scale":4,"parallax":0.4,"fillBelow":"#2e2a4f"},
+      {"sprite":"treeline_night","y":226,"scale":3,"parallax":0.7,"fillBelow":"#1f1b3d"}
     ]
   }
 }

@@ -10,8 +10,8 @@ npm run sim -- <game> --seeds 1-20   # 봇 플레이 통계 (--bot <이름>, 없
 npm run build              # dist/<game>.html 단일 파일
 npm run smoke -- <game>                           # 실제 브라우저에서 실행 + 스크린샷 (dist/<game>-smoke.png)
 npm run smoke:online -- barrage                   # 브라우저 두 쪽을 온라인 방으로 이어 같은 판·같은 해시인지 (game.json online 이 있는 게임)
-npm run bench              # 엔티티 수별 헤드리스 한 틱 시간 (목표: 10,000 개 16ms 안)
-npm run bench:render       # 스프라이트 수별 프레임 속도 (목표: 5,000 개 60fps, 실제 GPU PC 에서만 판정)
+npm run bench              # 엔티티 수별 헤드리스 한 틱 시간 (목표: 10,000 개 16ms 안). --state 는 State 열 형식별 복사·해시·워커 전달 시간
+npm run bench:render       # 스프라이트 수별 프레임 속도 (목표: 5,000 개 60fps, 실제 GPU PC 에서만 판정). --3d 는 입체 5만
 npm run thumbs             # 게임 썸네일 dist/thumbs/<id>.png + 모든 게임·모든 봇 플레이 해시가 Node = Chromium = Firefox 인지 확인
 npm run baseline -- --base origin/main            # baseline.json 기존 값 변경 확인
 npm run map                # 코드 지도: 파일마다 하는 일 한 줄

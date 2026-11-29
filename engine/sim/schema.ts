@@ -64,11 +64,13 @@ const transition = {
   description: "씬이 바뀔 때의 화면 전환 (렌더 전용): 앞 절반은 지난 화면을 덮고 뒤 절반은 새 씬을 연다",
 };
 const initial = arr(obj({ prefab: str, pos: vec, vel: { ...vec, description: "프리팹 vel 을 덮어씀" }, facing: { enum: [-1, 1], description: "프리팹 facing 을 덮어씀" } }, ["prefab", "pos"]));
+const autotile = obj({ join: str, rules: arr(obj({ if: str, sprite: str }, ["if", "sprite"])) }, ["rules"]); // 뜻은 docs/rules/game-2d.md
 const tilemapRows = obj(
   {
     tileSize: num,
-    legend: map(obj({ solid: bool, slope: { enum: ["up", "down"], description: "45° 경사: up 은 오른쪽으로 갈수록 올라감, down 은 내려감" }, platform: { type: "boolean", description: "위에서만 밟히는 타일: 아래·옆에서는 통과, 위에서 내려오면 윗면에 착지 (moveAndCollide 의 platforms 발판과 같은 규칙)" }, hazard: bool, color: str, sprite: str, prefab: str, tags: { ...arr(str), description: "게임 규칙이 tileAt 으로 읽는 표시 (엔진은 안 씀)" } })),
+    legend: map(obj({ solid: bool, slope: { enum: ["up", "down"], description: "45° 경사: up 은 오른쪽으로 갈수록 올라감, down 은 내려감" }, platform: { type: "boolean", description: "위에서만 밟히는 타일: 아래·옆에서는 통과, 위에서 내려오면 윗면에 착지 (moveAndCollide 의 platforms 발판과 같은 규칙)" }, hazard: bool, color: str, sprite: str, autotile, prefab: str, tags: { ...arr(str), description: "게임 규칙이 tileAt 으로 읽는 표시 (엔진은 안 씀)" } })),
     rows: arr(str),
+    layers: arr(obj({ rows: arr(str), z: num, parallax: num }, ["rows", "z"])),
   },
   ["tileSize", "legend", "rows"],
 );
@@ -123,12 +125,16 @@ export const widgetsSchema = {
         panel: { ...obj({ w: num, h: num, color: str }, ["w", "h"]), description: "패널 (color 를 주면 그 색 상자)" },
         button: widgetButton,
         menu: { ...arr(widgetButton), description: "버튼 세로 목록: 첫 버튼이 (x, y) 이고 처음 포커스" },
+        slider: {
+          ...obj({ var: str, text: str, min: num, max: num, step: num, emit: str, w: num, focused: bool }, ["var"]),
+          description: "슬라이더: 숫자 변수 var 를 min(0)~max(100) 에서 step(10) 씩 (정수, max - min 은 step 의 배수). 값이 바뀌면 emit 이벤트",
+        },
         dialogue: { enum: [true], description: "대화창(ui_dialogue) + 말하는 이 이름표(ui_speaker)" },
       },
       ["x", "y"],
     ),
   ),
-  description: "키트로 놓는 UI: panel·button·menu·dialogue 중 하나씩 (x, y = 가운데). 씬에 들어갈 때 키트 프리팹(ui_*) 엔티티로 만든다. 버튼이 있으면 systems 에 focus",
+  description: "키트로 놓는 UI: panel·button·menu·slider·dialogue 중 하나씩 (x, y = 가운데). 씬에 들어갈 때 키트 프리팹(ui_*) 엔티티로 만든다. 버튼·슬라이더가 있으면 systems 에 focus",
 };
 /** touch(모바일 터치 조작)의 꼴 (검증기도 이것으로 값의 타입을 본다) */
 export const touchSchema = {
@@ -144,9 +150,10 @@ export const uiSchema = {
     text: obj({ size: num, color: str }),
     button: obj({ w: num, h: num, color: str, sprite: { ...str, description: "바탕 그림 (slice 그림)" }, outline: { ...str, description: "포커스 테두리 색" }, gap: { ...num, description: "menu 에서 버튼 사이 간격" } }),
     panel: obj({ color: str, sprite: str }),
+    slider: obj({ fill: { ...str, description: "슬라이더 채움 색" }, pad: { ...num, description: "채움과 가장자리 사이" } }),
     dialogue: obj({ w: num, h: num, tag: { ...str, description: "말하는 이 이름표 색" }, tagText: { ...str, description: "이름표 글자 색 (기본 text.color)" }, choiceW: { ...num, description: "선택지 버튼(ui_choice) 너비" } }),
   }),
-  description: "UI 스타일: 키트 프리팹(ui_button·ui_panel·ui_dialogue·ui_speaker·ui_choice)과 widgets 의 크기·색. 안 적은 값은 엔진 기본값",
+  description: "UI 스타일: 키트 프리팹(ui_button·ui_panel·ui_slider·ui_dialogue·ui_speaker·ui_choice)과 widgets 의 크기·색. 안 적은 값은 엔진 기본값",
 };
 
 /** game.json 스키마. registry = 쓸 수 있는 시스템 (빌트인 + 기능 모듈. tools/schema.ts 가 모듈을 모아 넘긴다) */
@@ -272,7 +279,13 @@ export function gameSchema(registry: SystemRegistry): S {
         ),
         initial,
         tilemap,
-        sounds: map(obj({ wave, freq: num, freqEnd: num, duration: num, volume: num }, ["wave", "freq", "duration"])),
+        audio: { ...map(obj({ src: str }, ["src"])), description: "생성물 (audio/ 폴더)" },
+        sounds: map({
+          oneOf: [
+            obj({ wave, freq: num, freqEnd: num, duration: num, volume: num }, ["wave", "freq", "duration"]),
+            obj({ file: str, volume: num }, ["file"]),
+          ],
+        }),
         sfx: map(str),
         systems,
         hud,
@@ -311,17 +324,31 @@ export function gameSchema(registry: SystemRegistry): S {
           ),
         ),
         fx: { ...map(str), description: "이벤트 타입 → 파티클 이름" },
-        music: map(
-          obj(
-            {
-              bpm: num,
-              stepsPerBeat: num,
-              loop: bool,
-              voices: arr(obj({ wave, notes: { ...str, description: "C4 E4 G4 - _ (- 쉼표, _ 늘임)" }, volume: num }, ["wave", "notes"])),
-            },
-            ["bpm", "voices"],
-          ),
-        ),
+        music: map({
+          oneOf: [
+            obj(
+              {
+                bpm: num,
+                stepsPerBeat: num,
+                loop: bool,
+                voices: arr(obj({ wave, notes: { ...str, description: "C4 E4 G4 - _ (- 쉼표, _ 늘임)" }, volume: num }, ["wave", "notes"])),
+              },
+              ["bpm", "voices"],
+            ),
+            obj(
+              {
+                file: str,
+                bpm: num,
+                offset: num,
+                loop: bool,
+                loopStart: num,
+                loopEnd: num,
+                volume: num,
+              },
+              ["file"],
+            ),
+          ],
+        }),
         bgm: str,
         scenes: map(
           obj({
@@ -341,6 +368,7 @@ export function gameSchema(registry: SystemRegistry): S {
             onLose: str,
             result: { enum: ["won", "lost"], description: "결과 화면 씬: 헤드리스는 여기서 판 종료" },
             backdrop,
+            dark: { ...str, description: "2D 어둠 색 (#rgb·#rrggbb, #fff = 어둠 없음): 월드 층에 곱한다. glow 컴포넌트 엔티티 둘레만 밝다" },
             transition,
             touch: { ...touchSchema, description: "이 씬의 터치 조작 (없으면 게임의 touch, 버튼 위젯이 있는 씬은 없음)" },
           }),
@@ -377,13 +405,17 @@ export function gameSchema(registry: SystemRegistry): S {
           ),
           description: "대사: 이름 → 줄 목록 (빌트인 시스템 dialogue)",
         },
-        save: obj({ vars: arr(str) }, ["vars"]),
+        save: obj({ vars: arr(str), slots: num, version: num }, ["vars"]),
         volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
+        musicVolume: str,
+        sfxVolume: str,
         keySettings: { ...str, description: "키 설정 화면을 여는 이벤트 이름 (설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다" },
         online: { ...str, description: "온라인 방 화면을 여는 이벤트 이름 (players.count 2 이상). 브라우저가 두 기기를 서버 없이 직접 이어(WebRTC) 같은 판을 돌린다: 기기마다 한 플레이어, 방을 만든 쪽이 1번" },
         touch: touchSchema,
         pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
+        drawOrder: { enum: ["y"], description: "y: 같은 z 안에서 발이 아래인 엔티티가 앞" },
         backdrop,
+        dark: { ...str, description: "2D 어둠 색 (#rgb·#rrggbb, #fff = 어둠 없음): 월드 층에 곱한다. glow 컴포넌트 엔티티 둘레만 밝다" },
         shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
         transition,
         post: {

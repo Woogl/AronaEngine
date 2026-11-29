@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"player":{},"hero":{}},
+  "collider": {"w":10,"h":8},
+  "sprite": "hero_d0",
+  "facing": 1,
+  "z": 5
+}

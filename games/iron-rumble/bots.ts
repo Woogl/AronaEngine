@@ -80,7 +80,7 @@ export const commando: Policy = (s, def) => {
   if (!p) return [];
   const ts = def.tilemap!.tileSize;
   const near = (e: Entity, r: number) => Math.abs(e.pos.x - p.pos.x) < r && Math.abs(e.pos.y - p.pos.y) < r;
-  const blinking = Number(p.components.hurtable?.ticks ?? 0) > 0;
+  const blinking = Number(p.components.life?.safe ?? 0) > 0; // 되살아난 뒤 무적
   // 위험: 근처 적 탄, 그리고 (무적이 아니면) 적 몸통
   const danger = all.filter((e) => ((has(e, C.bullet) || has(e, C.explosion) || has(e, C.grenade) || has(e, C.wave)) && near(e, 260)) || (!blinking && has(e, C.enemy) && near(e, 200)));
   // 하고 싶은 쪽: 보스가 가까우면 거리를 두고 마주 보며 쏘고, 포탑 앞에서는 멈춰 쏘고, 아니면 오른쪽

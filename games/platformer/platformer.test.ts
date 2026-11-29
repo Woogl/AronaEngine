@@ -22,9 +22,9 @@ test("레벨: 세 월드의 일곱 스테이지(마지막은 보스)를 지나 �
   assert.equal(r.final.scene, "clear");
   assert.ok(vars(r).coins > 0, "코인을 모은다");
   assert.equal(vars(r).best, vars(r).coins, "최고 기록 갱신");
-  assert.ok(r.events.some((e) => e.type === "stomp"), "슬라임을 밟는다");
+  assert.ok(r.events.some((e) => e.type === "stomp"), "적을 밟는다");
   assert.equal(r.events.filter((e) => e.type === "goal").length, 7, "깃발 일곱 번");
-  assert.equal(r.events.filter((e) => e.type === "kingdown").length, 1, "슬라임 왕을 쓰러뜨린다");
+  assert.equal(r.events.filter((e) => e.type === "kingdown").length, 1, "그림자 소녀를 쓰러뜨린다");
   assert.equal(vars(r).progress, 7, "깬 스테이지 수가 남는다");
 });
 
@@ -36,7 +36,7 @@ test("레벨: 점프 없이 달리기만 하면 목숨 3개를 모두 잃고 게
   assert.equal(r.events.filter((e) => e.type === "respawn").length, 3, "사망 연출 3번");
 });
 
-test("레벨: 가만히 있으면 다가오는 슬라임에게 당해 게임 오버", () => {
+test("레벨: 가만히 있으면 다가오는 적에게 당해 게임 오버", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.idle });
   assert.equal(r.status, "lost");
   assert.equal(r.final.scene, "gameover");
@@ -65,17 +65,17 @@ test("1스테이지 언덕: 오른쪽만 눌러도 경사를 오르내려 언덕
     maxTicks: 300,
     policy: (s) => {
       if (onTitle(s)) return ["jump"];
-      if (crossed) return []; // 언덕을 넘은 뒤(슬라임 등)는 이 테스트 밖
+      if (crossed) return []; // 언덕을 넘은 뒤(적 등)는 이 테스트 밖
       const p = find(s, "player");
       assert.ok(p, `틱 ${s.tick}: 살아 있다`);
-      if (p.pos.x > 11 * 64) return (crossed = true), [];
-      if (p.pos.x > 4 * 64 && p.pos.x < 10 * 64) assert.equal(p.onGround, true, `틱 ${s.tick}: 언덕 위에서 땅에 붙어 있다 (x ${p.pos.x})`);
+      if (p.pos.x > 11 * 32) return (crossed = true), [];
+      if (p.pos.x > 4 * 32 && p.pos.x < 10 * 32) assert.equal(p.onGround, true, `틱 ${s.tick}: 언덕 위에서 땅에 붙어 있다 (x ${p.pos.x})`);
       top = Math.min(top, p.pos.y + p.collider.h / 2);
       return ["right"];
     },
   });
   assert.ok(crossed, "언덕을 넘었다");
-  assert.equal(top, 7 * 64, "언덕 꼭대기에 올랐다");
+  assert.equal(top, 7 * 32, "언덕 꼭대기에 올랐다");
   assert.ok(vars(r).coins >= 4, `꼭대기 코인 (${vars(r).coins})`);
 });
 
@@ -90,9 +90,9 @@ test("1스테이지 발판: 벽돌 끝에서 기다렸다 타면 발판과 함�
       assert.ok(p && lift, `틱 ${s.tick}: 플레이어와 발판이 있다`);
       const onLift = p.onGround && Math.abs(p.pos.y + p.collider.h / 2 - (lift.pos.y - lift.collider.h / 2)) < 0.01;
       if (onLift) return rode++, []; // 발판 위: 가만히
-      if (p.onGround && p.pos.y < 340 && p.pos.x > 1000 && lift.pos.x > 1200) return []; // 벽돌 끝: 발판이 올 때까지 기다린다
-      if (p.pos.y > 400 && p.pos.x < 670) return ["right"];
-      if (p.pos.y > 400 && p.onGround) return ["right", "jump"]; // 벽돌로 뛰어오른다
+      if (p.onGround && p.pos.y < 170 && p.pos.x > 500 && lift.pos.x > 600) return []; // 벽돌 끝: 발판이 올 때까지 기다린다
+      if (p.pos.y > 200 && p.pos.x < 335) return ["right"];
+      if (p.pos.y > 200 && p.onGround) return ["right", "jump"]; // 벽돌로 뛰어오른다
       return p.vel.y < 0 ? ["right", "jump"] : ["right"];
     },
   });
@@ -162,8 +162,8 @@ test("4스테이지: 가시밭은 뛰어서 못 건널 만큼 넓고, 점퍼 봇
   assert.ok(rode > 60, `발판 위에 ${rode}틱`);
 });
 
-test("원웨이 판자는 사람이 오를 수 있다: 세 칸 안의 디딜 곳(땅·언덕·다른 판자)에서 점프 높이(약 238px) 안", () => {
-  const rise = 224; // 끝까지 누른 점프는 발이 약 238px 오른다 (틱 단위 계산), 약간 여유
+test("원웨이 판자는 사람이 오를 수 있다: 세 칸 안의 디딜 곳(땅·언덕·다른 판자)에서 점프 높이(약 119px) 안", () => {
+  const rise = 112; // 끝까지 누른 점프는 발이 약 119px 오른다 (틱 단위 계산), 약간 여유
   for (const [name, sc] of Object.entries(def.scenes!)) {
     const tm = sc.tilemap;
     if (!tm) continue;
@@ -233,9 +233,9 @@ test("일시정지 메뉴: 계속 버튼(처음 포커스)을 고르면 이어 �
   const quit = menu((t) => (t === at + 10 ? ["right"] : t === at + 12 ? ["jump"] : []));
   assert.equal(quit.scene, "title");
   assert.deepEqual(quit.below, [], "타이틀로 가면 깔린 스테이지도 버린다");
-  const tapped = menu((t) => (t === at + 10 ? ["tap", "@630,400"] : []));
+  const tapped = menu((t) => (t === at + 10 ? ["tap", "@325,200"] : []));
   assert.equal(tapped.scene, "title");
-  const missed = menu((t) => (t === at + 10 ? ["tap", "@480,120"] : []));
+  const missed = menu((t) => (t === at + 10 ? ["tap", "@240,60"] : []));
   assert.equal(missed.scene, "pause", "버튼 밖을 누르면 그대로");
 });
 
@@ -274,12 +274,14 @@ test("6스테이지 카메라 줌: 땅에서는 가깝게, 뛰어오르면 넓�
   assert.ok(air.camera.zoom < ground.camera.zoom, "카메라가 따라 넓어진다");
 });
 
-test("그림: 주인공은 Aseprite 시트로 가져온 애니메이션, 땅·적·배경·버튼은 가져온 PNG(Kenney 팩) 다", () => {
-  assert.deepEqual((def.animations?.hero_run as FrameAnimDef | undefined)?.frames, ["hero_2", "hero_3"]);
-  assert.deepEqual((def.animations?.hero_idle as FrameAnimDef | undefined)?.frameMs, [1400, 300]);
-  assert.deepEqual(def.sprites?.hero_0, { image: "hero", frame: [0, 0, 96, 96] });
-  assert.deepEqual(def.sprites?.bg_desert, { image: "bg_desert", smooth: true, frame: [0, 0, 512, 424] });
-  assert.deepEqual(Object.keys(def.images ?? {}).sort(), ["bg_clouds", "bg_desert", "bg_hills", "bg_mushrooms", "bg_trees", "enemies", "hero", "items", "king", "lifts", "tiles", "ui"]);
+test("그림: 주인공은 Aseprite 에서 가져온 애니메이션, 사막 먼 배경·보스·적은 가져온 PNG 다", () => {
+  assert.deepEqual((def.animations?.hero_run as FrameAnimDef | undefined)?.frames, ["hero_2", "hero_3", "hero_4", "hero_5"]);
+  assert.deepEqual((def.animations?.hero_idle as FrameAnimDef | undefined)?.frameMs, [1500, 250]);
+  assert.deepEqual(def.sprites?.hero_0, { image: "hero", frame: [0, 0, 32, 32] });
+  assert.deepEqual(def.sprites?.mesa, { image: "mesa", frame: [0, 0, 256, 96] });
+  assert.deepEqual(def.sprites?.foe_c2, { image: "foes", frame: [32, 64, 32, 32] });
+  assert.deepEqual(def.sprites?.king_flat, { image: "boss", frame: [0, 64, 64, 12] });
+  assert.deepEqual(Object.keys(def.images ?? {}).sort(), ["boss", "dunes", "foes", "hero", "mesa"]);
   assert.equal(def.scenes?.level6.transition?.kind, "wipe");
 });
 
@@ -361,12 +363,12 @@ test("진행 저장: 보스를 깬 판의 저장값으로 다시 열면 시작 �
   assert.equal(scenario(game, { saved }).wait(2).tap("jump").wait(2).state.scene, "stages");
 });
 
-// ── 보스: 슬라임 왕 ──
+// ── 보스: 그림자 소녀 ──
 
 const bossDef = { ...def, startScene: "boss" };
 const kingOf = (s: State) => entities(s).find((e) => "king" in e.components);
 
-test("보스: 점퍼 봇이 슬라임 왕의 머리를 여섯 번 밟아 쓰러뜨리고, 나타난 깃발에 닿아 클리어한다", () => {
+test("보스: 점퍼 봇이 그림자 소녀의 머리를 여섯 번 밟아 쓰러뜨리고, 나타난 깃발에 닿아 클리어한다", () => {
   const r = runHeadless(bossDef, systems, { seed: 1, maxTicks: 60 * 120, policy: bots.jumper });
   assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 왕 체력 ${vars(r).bossHp}`);
   assert.equal(r.final.scene, "clear");
@@ -407,7 +409,7 @@ test("보스: 기절해 깜빡이는 동안에는 다시 밟아도 체력이 줄
   assert.ok(during(bounce, "kingstomp") >= 1, "기절한 왕을 다시 밟았다");
   assert.equal(during(bounce, "kinghit"), 0, "기절 중에는 체력이 줄지 않는다");
   // 옆으로 내려와 걸어 들어간다: 기절 중에는 닿아도 괜찮고, 깨어난 왕에게는 다친다
-  const beside = (k: Entity, p: Entity) => (p.pos.x < k.pos.x + 84 ? ["right"] : p.pos.x > k.pos.x + 100 ? ["left"] : []); // 왕 바로 옆 땅을 겨눈다
+  const beside = (k: Entity, p: Entity) => (p.pos.x < k.pos.x + 42 ? ["right"] : p.pos.x > k.pos.x + 50 ? ["left"] : []); // 왕 바로 옆 땅을 겨눈다
   const side = run((k, p) => (p.onGround ? toward(k, p) : beside(k, p)));
   assert.ok(during(side, "kingtouch") >= 1, "기절한 왕과 옆에서 겹쳤다");
   assert.equal(during(side, "hurt"), 0, "기절 중에는 다치지 않는다");
@@ -440,7 +442,7 @@ test("보스: 내려찍기의 충격파는 양쪽으로 퍼지고, 뛰어넘지 
   let s = landed.fork();
   for (let t = 0; t < 80; t++) {
     const p = find(s.state, "player")!;
-    const near = entities(s.state).some((e) => "wave" in e.components && Math.abs(e.pos.x - p.pos.x) < 112);
+    const near = entities(s.state).some((e) => "wave" in e.components && Math.abs(e.pos.x - p.pos.x) < 56);
     s = s.hold(near || p.vel.y < 0 ? ["jump"] : [], 1);
   }
   assert.equal(vars(s.state).lives, 3, "뛰어넘으면 다치지 않는다");
@@ -466,7 +468,7 @@ function pokedBoss(hp: number, when: (king: { onGround: boolean; vy: number }, w
     systems: { ...systems, poke },
   };
 }
-const GROUND_Y = 512; // 보스 방 바닥 (타일 8번째 줄 윗면)
+const GROUND_Y = 256; // 보스 방 바닥 (타일 8번째 줄 윗면)
 const feet = (e: Entity) => e.pos.y + (e.collider.h ?? 0) / 2;
 
 test("보스: 쓰러질 때 남아 있던 충격파도 함께 사라진다", () => {

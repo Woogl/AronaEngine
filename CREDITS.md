@@ -7,15 +7,25 @@
 - 그림: Explosion Set 1 — Master484, https://opengameart.org/content/explosion-set-1-m484-games , CC0
 - 수정: 배경을 투명하게, 프레임을 잘라 씀, 메카·큰 폭발 정수배 확대, 배경 띠는 타일을 이어 붙여 색·밝기 조정, 부서진 포탑은 포탑 그림을 어둡게 바꿈
 
-## games/platformer (Arona Run)
-- 그림: New Platformer Pack 1.1 — Kenney, https://kenney.nl/assets/new-platformer-pack , CC0
-- 그림: UI Pack 2.0 — Kenney, https://kenney.nl/assets/ui-pack , CC0
-- 수정: 쓰는 그림만 시트로 묶음, 주인공은 Double 크기를 96px 로 줄여 Aseprite 시트로, 오르막 경사는 내리막을 좌우 반전, 움직이는 발판은 떠 있는 땅 조각을 이어 붙임, 버튼·패널은 9-slice 로 늘림, 가시 슬라임은 몸·가시로 나눠 뼈대로 움직임, 배경 언덕은 위쪽 흰 하늘을 투명하게
-
 ## games/bastion
 - 그림: Tower Defense (top-down) 1.0 — Kenney, https://kenney.nl/assets/tower-defense-top-down , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 그림: UI Pack 2.0 — Kenney, https://kenney.nl/assets/ui-pack , CC0
 - 수정: 쓰는 조각만 `images/td_ground.png`(땅)·`td_parts.png`(포탑·적·효과·UI)로 모음. 풀밭 가장자리 타일을 겹쳐 길 모양에 맞는 타일을 만듦, 위를 보는 포탑 머리·로켓은 오른쪽을 보게 90° 돌림, 전차 몸통에 포탑을 얹음, 비행기 그림자는 반투명하게, 카드 아이콘은 포탑을 48px 로 줄임, 노란 테두리 버튼은 안쪽을 비워 고른 카드 표시로 씀
+- 소리: Chaingun, pistol, rifle, shotgun shots (cg1·shotgun) — Michel Baradari (apollo-music.de), https://opengameart.org/content/chaingun-pistol-rifle-shotgun-shots , CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+- 소리: 2 High Quality Explosions (explodemini) — Michel Baradari (apollo-music.de), https://opengameart.org/content/2-high-quality-explosions , CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+- 소리: Impact Sounds (impactMetal_light_001) — Kenney, https://kenney.nl/assets/impact-sounds , CC0
+- 소리: Sci-Fi Sounds (thrusterFire_000·explosionCrunch_000) — Kenney, https://kenney.nl/assets/sci-fi-sounds , CC0
+- 수정(소리): 앞부분만 잘라 끝을 줄여 끄고, 크기를 맞춰 모노 Ogg 로 바꿈 (`audio/gun_fire`·`cannon_fire`·`missile_fire`·`hit`·`death`·`blast`)
+
+## games/barrage
+- 음악: Chiptune Adventures (Stage Select·Boss Fight) — Juhani Junkala, https://juhanijunkala.com/ , CC0
+- 소리: The Essential Retro Video Game Sound Effects Collection (sfx_exp_medium1) — Juhani Junkala, CC0
+- 소리: Space Shooter Redux (sfx_shieldDown·sfx_lose·sfx_twoTone) — Kenney, https://kenney.nl/assets/space-shooter-redux , CC0
+- 수정: 곡은 Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 지점 그대로), 폭발음은 모노 Ogg 로 바꿈
+
+## games/tengu-pass
+- 그림: Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 수정: 지형 타일은 바닥·덮개(나무·집·도리이 등)를 한 칸씩 겹쳐 `images/tiles.png` 로 모음, 얼굴 그림·얼굴 틀은 3배로 키움, 타이틀 그림은 마을 지도 한 장면을 3배로 키움, 화살·깃털은 오른쪽을 보게 45° 돌림
 
 ## games/pebble-peaks
 - 모델: Fox — Khronos glTF Sample Assets, https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox . 모델: PixelMate, CC0. 뼈대·애니메이션: tomkranis, CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/). glTF 변환: AsoboStudio·scurest
@@ -24,3 +34,9 @@
 ## games/gloomspire
 - 그림: Gothicvania Patreon Collection (Legacy Collection) — ansimuz, https://ansimuz.itch.io/gothicvania-patreon-collection , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 수정: 쓰는 캐릭터·적·효과만 프레임을 같은 크기로 잘라 Aseprite 시트로 묶음 (왼쪽을 보는 그림은 오른쪽으로 뒤집음), 타일은 32px 칸으로 모은 `tiles.png`, 배경은 겹 그대로 씀
+
+## games/knuckle-road
+- 그림: Free CC0 Modular Animated Vector Characters 2D — RGS_Dev, https://rgsdev.itch.io/free-cc0-modular-animated-vector-characters-2d (https://opengameart.org/content/free-cc0-modular-animated-vector-characters-2d), CC0
+- 그림: Background Elements Redux — Kenney, https://kenney.nl/assets/background-elements-redux , CC0
+- 그림: Generic Items — Kenney, https://kenney.nl/assets/generic-items , CC0 (붕대·구급상자·장갑 아이템)
+- 수정: 캐릭터는 조각(머리·몸·손·발·눈·입·머리카락·뿔·날개·총 3종)의 쉬는 자세 한 장씩만 잘라 줄이고, 회색 조각에 캐릭터마다 색을 곱해 입힘 (주인공 장갑은 빨갛게 칠함). 동작은 팩의 프레임 대신 엔진 뼈대 애니메이션으로 새로 만듦. 배경은 540px 로 줄이고 성 배경의 바닥을 돌색으로 칠함. 아이템은 56px 로 줄임. 총알·조준 탄·그림자·타격 표시는 코드로 그린 보조 그림

@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":960,"height":540,"background":"#121618"},
+  "camera": {"follow":"face"},
+  "initial": [],
+  "widgets": [{"menu":[{"text":"{@retry}","emit":"retry"},{"text":"{@toTitle}","goto":"title"}],"x":480,"y":330}],
+  "systems": [
+    {"use":"focus","with":{"confirm":"attack","event":"select","tap":"tap","moveEvent":"move"}},
+    {"use":"retry","with":{"on":"retry"}}
+  ],
+  "hud": [{"text":"{@fallen}","x":480,"y":220,"align":"center","size":48,"color":"#ff8a6b"}],
+  "bgm": "sad"
+}

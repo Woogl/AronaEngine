@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":960,"height":544,"background":"#0c0a12"},
+  "initial": [],
+  "widgets": [
+    {"panel":{"w":960,"h":544,"color":"#0c0a12b8"},"x":480,"y":272},
+    {"panel":{"w":340,"h":350},"x":480,"y":280},
+    {
+      "menu": [
+        {"text":"계속하기","pop":true},
+        {"text":"저장하기","emit":"keep"},
+        {"text":"불러오기","emit":"recall"},
+        {"text":"타이틀로","goto":"title"}
+      ],
+      "x": 480,
+      "y": 206
+    }
+  ],
+  "systems": [
+    {"use":"scenePop","with":{"action":"menu"}},
+    {"use":"focus","with":{"confirm":"start","event":"select","tap":"move"}},
+    {
+      "use": "saveSlot",
+      "with": {
+        "slot": 1,
+        "keep": "keep",
+        "recall": "recall",
+        "text": "저장된 판  Lv {lvl} · 골드 {gold} · 처치 {kills}",
+        "empty": "저장된 판이 없다",
+        "color": "#fff7d6",
+        "dimColor": "#6f6880"
+      }
+    }
+  ],
+  "hud": [
+    {"text":"쉼터","x":480,"y":158,"align":"center","size":34,"color":"#ffcf6a"},
+    {"text":"{slotInfo}","x":480,"y":436,"align":"center","size":14,"color":"#a89fbc"}
+  ]
+}

@@ -2,24 +2,37 @@
   "$schema": "../../../schema/parts/scenes.schema.json",
   "vars": {"time":90,"stage":4,"stageName":"2-2"},
   "tilemap": {
-    "tileSize": 64,
+    "tileSize": 32,
     "legend": {
-      "#": {"solid":true,"sprite":"dirt_top"},
-      "%": {"solid":true,"sprite":"dirt_c"},
-      "/": {"slope":"up","sprite":"dirt_up"},
-      "\\": {"slope":"down","sprite":"dirt_down"},
-      "^": {"hazard":true,"sprite":"spikes"},
-      "-": {"platform":true,"sprite":"bridge_logs"},
-      "m": {"sprite":"mushroom_red"},
-      "n": {"sprite":"mushroom_brown"},
-      "r": {"sprite":"rock"},
-      "x": {"sprite":"sign_right"},
+      "#": {
+        "solid": true,
+        "sprite": "dirt",
+        "autotile": {
+          "join": "/\\",
+          "rules": [
+            {"if":"00*0","sprite":"grass_lr"},
+            {"if":"0**0","sprite":"grass_l"},
+            {"if":"00**","sprite":"grass_r"},
+            {"if":"0***","sprite":"grass"},
+            {"if":"*0*0","sprite":"dirt_lr"},
+            {"if":"***0","sprite":"dirt_l"},
+            {"if":"*0**","sprite":"dirt_r"}
+          ]
+        }
+      },
+      "^": {"hazard":true,"sprite":"spike"},
+      "/": {"slope":"up","sprite":"grass_up"},
+      "\\": {"slope":"down","sprite":"grass_down"},
+      "-": {"platform":true,"sprite":"plank"},
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
-      "e": {"prefab":"snail"},
+      "e": {"prefab":"foe_b"},
       "F": {"prefab":"flag"},
       "C": {"prefab":"checkpoint"},
-      "B": {"prefab":"ferry"}
+      "B": {"prefab":"ferry"},
+      "b": {"sprite":"bush"},
+      "f": {"sprite":"flower"},
+      "t": {"sprite":"tuft_sway"}
     },
     "rows": [
       "                                                            ",
@@ -29,18 +42,54 @@
       "                                    oo           o o        ",
       "                                                 ---        ",
       "              B                   /##\\                      ",
-      "r P x n e   C  ^^^^^^^^^^^^^^ m  /%%%%\\n  e r ^^  n  e r F  ",
-      "#################################%%%%%%#####################",
-      "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%"
+      "  P     e   C  ^^^^^^^^^^^^^^    /####\\   e   ^^     e   F  ",
+      "############################################################",
+      "############################################################"
+    ],
+    "layers": [
+      {
+        "rows": [
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                   f                        ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            "
+        ],
+        "z": -1
+      },
+      {
+        "rows": [
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "                                                            ",
+          "    t        t                 t        t        t        t ",
+          "                                                            ",
+          "                                                            "
+        ],
+        "z": 1
+      }
     ]
   },
   "onWin": "level5",
   "onLose": "gameover",
   "backdrop": {
-    "sky": ["#c3e3ff","#ddefff"],
+    "sky": ["#f77f00","#fcbf49","#ffe5b4"],
     "layers": [
-      {"sprite":"bg_clouds","y":0,"scale":0.625,"parallax":0.08,"drift":8},
-      {"sprite":"bg_mushrooms","y":210,"scale":0.625,"parallax":0.25,"fillBelow":"#de7e4f"}
+      {"sprite":"mountains_dusk","y":104,"scale":4,"parallax":0.05,"fillBelow":"#d68f9b"},
+      {"sprite":"cloud_dusk","y":40,"scale":3,"parallax":0.1,"gap":160,"drift":6},
+      {"sprite":"hill_far_dusk","y":150,"scale":6,"parallax":0.2,"fillBelow":"#e29578"},
+      {"sprite":"hill_near_dusk","y":205,"scale":4,"parallax":0.4,"fillBelow":"#b5677d"},
+      {"sprite":"treeline_dusk","y":226,"scale":3,"parallax":0.7,"fillBelow":"#7d4a68"},
+      {"sprite":"water","y":282,"scale":2,"parallax":1,"drift":14,"fillBelow":"#1d4e89"}
     ]
   }
 }

@@ -17,7 +17,8 @@
     "one": {"keys":["1"],"pad":["X"],"label":"기관총"},
     "two": {"keys":["2"],"pad":["Y"],"label":"대포"},
     "three": {"keys":["3"],"pad":["B"],"label":"미사일"},
-    "swap": {"keys":["q","Tab"],"pad":["RB"],"label":"포탑 바꾸기"}
+    "swap": {"keys":["q","Tab"],"pad":["RB"],"label":"포탑 바꾸기"},
+    "skip": {"keys":["n"],"pad":["LB"],"label":"바로 시작"}
   },
   "vars": {
     "money": 0,
@@ -25,13 +26,18 @@
     "wave": 0,
     "waves": 0,
     "rest": 0,
-    "restMax": 1,
     "waveT": 0,
     "pick": 0,
     "stars": 0,
     "gunCost": 50,
     "cannonCost": 100,
-    "missileCost": 90
+    "missileCost": 90,
+    "next1": "",
+    "next2": "",
+    "next3": "",
+    "next4": "",
+    "nextTitle": "",
+    "skipGold": 0
   },
   "startScene": "title",
   "components": {
@@ -39,6 +45,8 @@
     "cursor": {"ptrX":-1,"ptrY":-1},
     "ring": {},
     "card": {"index":0},
+    "slot": {"index":0},
+    "skip": {},
     "mark": {},
     "tower": {"range":100,"everyTicks":60,"cool":0},
     "gun": {},
@@ -65,10 +73,6 @@
   "touch": {"move":"none","buttons":[]},
   "shake": {"leak":6},
   "sounds": {
-    "zap": {"wave":"square","freq":700,"freqEnd":420,"duration":0.03,"volume":0.03},
-    "thump": {"wave":"triangle","freq":150,"freqEnd":60,"duration":0.18,"volume":0.22},
-    "boom": {"wave":"sawtooth","freq":120,"freqEnd":40,"duration":0.22,"volume":0.14},
-    "kill": {"wave":"sine","freq":660,"freqEnd":1100,"duration":0.07,"volume":0.12},
     "built": {"wave":"triangle","freq":330,"freqEnd":660,"duration":0.12,"volume":0.2},
     "deny": {"wave":"square","freq":160,"freqEnd":120,"duration":0.1,"volume":0.1},
     "pick": {"wave":"sine","freq":740,"duration":0.04,"volume":0.1},
@@ -76,21 +80,29 @@
     "wave": {"wave":"triangle","freq":392,"freqEnd":784,"duration":0.3,"volume":0.2},
     "clear": {"wave":"sine","freq":523,"freqEnd":1047,"duration":0.25,"volume":0.18},
     "scene": {"wave":"sine","freq":440,"freqEnd":880,"duration":0.15,"volume":0.15},
-    "whoosh": {"wave":"sawtooth","freq":260,"freqEnd":900,"duration":0.25,"volume":0.06}
+    "gun_fire": {"file":"gun_fire","volume":0.22},
+    "cannon_fire": {"file":"cannon_fire","volume":0.45},
+    "missile_fire": {"file":"missile_fire","volume":0.35},
+    "hit": {"file":"hit","volume":0.3},
+    "death": {"file":"death","volume":0.4},
+    "blast": {"file":"blast","volume":0.45},
+    "skip": {"wave":"triangle","freq":523,"freqEnd":1047,"duration":0.18,"volume":0.18}
   },
   "sfx": {
-    "zap": "zap",
-    "whoosh": "whoosh",
-    "thump": "thump",
-    "boom": "boom",
-    "kill": "kill",
+    "zap": "gun_fire",
+    "whoosh": "missile_fire",
+    "thump": "cannon_fire",
+    "boom": "blast",
+    "kill": "death",
     "built": "built",
     "deny": "deny",
     "pick": "pick",
     "leak": "leak",
     "wave": "wave",
     "clear": "clear",
-    "scene": "scene"
+    "scene": "scene",
+    "hit": "hit",
+    "skip": "skip"
   },
   "music": {
     "calm": {

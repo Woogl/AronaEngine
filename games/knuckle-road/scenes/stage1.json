@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":2400,"height":540,"background":"#cdeefe"},
+  "backdrop": {"sky":["#cdeefe"],"layers":[{"sprite":"bg_forest","y":0,"parallax":1}]},
+  "vars": {"zone":0,"wave":0,"locked":false,"go":"","banner":"STAGE 1 · 숲길","bossHp":0},
+  "initial": [
+    {"prefab":"camrig","pos":{"x":480,"y":270}},
+    {"prefab":"hero","pos":{"x":180,"y":450},"facing":1},
+    {"prefab":"tree_pine","pos":{"x":80,"y":356}},
+    {"prefab":"tree_long","pos":{"x":271,"y":356}},
+    {"prefab":"tree_pine","pos":{"x":483,"y":356}},
+    {"prefab":"tree_long","pos":{"x":716,"y":356}},
+    {"prefab":"tree_pine","pos":{"x":970,"y":356}},
+    {"prefab":"tree_long","pos":{"x":1155,"y":356}},
+    {"prefab":"tree_pine","pos":{"x":1361,"y":356}},
+    {"prefab":"tree_long","pos":{"x":1588,"y":356}},
+    {"prefab":"tree_pine","pos":{"x":1836,"y":356}},
+    {"prefab":"tree_long","pos":{"x":2015,"y":356}},
+    {"prefab":"tree_pine","pos":{"x":2215,"y":356}},
+    {"prefab":"bush3","pos":{"x":120,"y":566}},
+    {"prefab":"bush3","pos":{"x":518,"y":566}},
+    {"prefab":"bush3","pos":{"x":937,"y":566}},
+    {"prefab":"bush3","pos":{"x":1287,"y":566}},
+    {"prefab":"bush3","pos":{"x":1658,"y":566}},
+    {"prefab":"bush3","pos":{"x":2050,"y":566}}
+  ],
+  "bgm": "road"
+}

@@ -1,12 +1,14 @@
 // 그리기 목록(draw.ts)과 WebGPU 색 해석: 백엔드와 무관하게 같은 화면이 나오도록 목록 자체를 검사한다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildFrame } from "./draw.ts";
+import { buildFrame, tileSprite } from "./draw.ts";
 import { core } from "./ecs.ts";
 import { triangulate } from "./picture.ts";
 import { buildAtlas, parseColor } from "../browser/render-atlas.ts";
+import { builtinSystems } from "./systems.ts";
+import { validateDef } from "./validate.ts";
 import { createState } from "./world.ts";
-import type { GameDef } from "./types.ts";
+import type { GameDef, State } from "./types.ts";
 
 const px = (c: string) => ({ pixels: [c + c, c + c], palette: { a: "#f00", b: "#0f0" } });
 const def = (patch: Partial<GameDef> = {}): GameDef => ({
@@ -107,6 +109,21 @@ test("그리기 순서: 프리팹 z 가 클수록 나중에(위에) 그리고, �
   const d = def({ prefabs: { ...base.prefabs, dot: { ...base.prefabs.dot, z: -1 } } });
   const f = buildFrame(d, createState(d, 1), { measure: (t) => t.length * 5 });
   assert.deepEqual(f.cmds.map((c) => c.k), ["rect", "circle", "sprite", "text"]);
+});
+
+test("drawOrder y: 같은 z 안에서 발 자리(pos.y + h/2)가 위쪽인 것부터 그리고, z 가 먼저다", () => {
+  // hero(10x10, 발 y 45) 가 먼저 생겼지만 dot(지름 6, 발 y 53) 이 더 아래라 앞(나중)에. 없으면 생성 순
+  const at = (drawOrder?: "y", dotZ = 0) => {
+    const base = def();
+    const d = def({ ...(drawOrder ? { drawOrder } : {}), prefabs: { ...base.prefabs, dot: { ...base.prefabs.dot, z: dotZ } }, initial: [{ prefab: "hero", pos: { x: 50, y: 40 } }, { prefab: "dot", pos: { x: 10, y: 50 } }] });
+    return buildFrame(d, createState(d, 1), { measure: (t) => t.length * 5 }).cmds.map((c) => c.k).filter((k) => k === "sprite" || k === "circle");
+  };
+  assert.deepEqual(at(), ["sprite", "circle"]);
+  assert.deepEqual(at("y"), ["sprite", "circle"]);
+  const base = def();
+  const d = def({ drawOrder: "y", initial: [{ prefab: "dot", pos: { x: 10, y: 50 } }, { prefab: "hero", pos: { x: 50, y: 40 } }], prefabs: base.prefabs });
+  assert.deepEqual(buildFrame(d, createState(d, 1), { measure: (t) => t.length * 5 }).cmds.map((c) => c.k).filter((k) => k === "sprite" || k === "circle"), ["sprite", "circle"], "생성 순과 반대여도 위쪽(hero)이 먼저");
+  assert.deepEqual(at("y", -1), ["circle", "sprite"], "z 가 작으면 아래쪽이어도 먼저");
 });
 
 test("HUD 막대: vars[value]/vars[max] 만큼 채우고 back 은 전체, 0 이면 채움 없음", () => {
@@ -298,4 +315,190 @@ test("9분할(slice): 테두리가 0 인 쪽은 가운데 조각이 상자 너�
   const d = def({ sprites: { bar }, prefabs: { box: { sprite: "bar", collider: { w: 41, h: 20 }, facing: 1 } }, initial: [{ prefab: "box", pos: { x: 50, y: 40 } }], hud: [] });
   const parts = buildFrame(d, createState(d, 1)).cmds.flatMap((c) => (c.k === "sprite" ? [[c.x, c.w]] : []));
   assert.deepEqual(parts, [[30, 41], [30, 41], [30, 41]]);
+});
+
+test("타일 층: z<0 층은 본 층 뒤, z≥0 층은 z 가 그 이하인 엔티티 위·더 큰 엔티티 아래, parallax 는 카메라를 그 배만큼만 따라간다", () => {
+  const d = def({
+    world: { width: 100, height: 80, background: "#123" },
+    prefabs: { hero: { components: { hero: {} }, color: "#fff", collider: { w: 10, h: 10 } }, spark: { color: "#ff0", collider: { w: 4, h: 4 }, z: 5 } },
+    initial: [{ prefab: "hero", pos: { x: 50, y: 40 } }, { prefab: "spark", pos: { x: 20, y: 20 } }],
+    hud: [],
+    tilemap: {
+      tileSize: 10,
+      legend: { "#": { color: "#111" }, b: { color: "#222" }, f: { color: "#333" } },
+      rows: [..."......."].map(() => "..........").concat(["##########"]),
+      layers: [
+        { rows: ["..f"], z: 1 },
+        { rows: [".b"], z: -1, parallax: 0.5 },
+      ],
+    },
+  });
+  const s = createState(d, 1);
+  s.camera = { x: 20, y: 0, zoom: 1 };
+  const f = buildFrame(d, s);
+  const order = f.cmds.map((c) => ("color" in c ? c.color : c.k));
+  assert.deepEqual(order, ["#123", "#222", ...Array(8).fill("#111"), "#fff", "#333", "#ff0"], "바탕 → 뒤 층 → 본 층 → 엔티티(z 0) → 앞 층(z 1) → 엔티티(z 5)");
+  // 뒤 층(parallax 0.5): 카메라 20 의 절반 10 만큼만 → 칸 (1, 0) 은 화면 x 0
+  assert.deepEqual(f.cmds[1], { k: "rect", x: 0, y: 0, w: 10, h: 10, color: "#222" });
+  assert.deepEqual(f.cmds.find((c) => "color" in c && c.color === "#333"), { k: "rect", x: 0, y: 0, w: 10, h: 10, color: "#333" }, "parallax 1 은 월드와 같이 (칸 2 가 카메라 x 20 자리)");
+  // 줌 2: 본 층은 2배, parallax 0.5 층은 backdrop 층처럼 1 + (2 − 1) × 0.5 = 1.5 배
+  s.camera = { x: 0, y: 0, zoom: 2 };
+  const z = buildFrame(d, s).cmds.filter((c) => c.k === "rect" && (c.color === "#222" || c.color === "#111"));
+  assert.ok(z.some((c) => c.k === "rect" && c.color === "#222" && c.w === 15), "먼 층은 1.5 배");
+  assert.ok(z.every((c) => c.k === "rect" && (c.color === "#222" || c.w === 20)), "본 층은 2 배");
+});
+
+test("애니메이션 타일: legend·autotile 그림에 애니메이션 이름을 쓰면 그 씬의 시계로 프레임이 돈다", () => {
+  const d = def({
+    initial: [],
+    hud: [],
+    sprites: { a: px("a"), b: px("b") },
+    animations: { wave: { frames: ["a", "b"], frameMs: 100 } }, // tickRate 10: 한 틱에 한 프레임
+    tilemap: { tileSize: 10, legend: { w: { sprite: "wave" } }, rows: ["w.........", ...Array(7).fill("..........")] },
+  });
+  const s = createState(d, 1);
+  const tile = () => {
+    const c = buildFrame(d, s).cmds.find((x) => x.k === "sprite");
+    return c && c.k === "sprite" ? c.sprite : undefined;
+  };
+  assert.equal(tile(), d.sprites?.a);
+  s.sceneTick = 1;
+  assert.equal(tile(), d.sprites?.b);
+  s.sceneTick = 2;
+  assert.equal(tile(), d.sprites?.a);
+});
+
+test("검증: 타일 층에는 그림만 (solid·prefab 등은 본 층에), autotile 패턴·join·그림 이름, 타일 그림은 프레임 애니메이션도 된다", () => {
+  const errs = (tilemap: NonNullable<GameDef["tilemap"]>, more: Partial<GameDef> = {}) => validateDef(def({ tilemap, initial: [], ...more }), builtinSystems).join("\n");
+  const base = { tileSize: 10, rows: Array(8).fill("##########") };
+  assert.equal(errs({ ...base, legend: { "#": { sprite: "wave", autotile: { join: "f", rules: [{ if: "0***", sprite: "b" }, { if: "1*1*1*1*", sprite: "a" }] } }, f: { sprite: "a" } }, layers: [{ rows: ["ff"], z: 2, parallax: 0.5 }] }, { animations: { wave: { frames: ["a", "b"], frameMs: 100 } } }), "");
+  assert.match(errs({ ...base, legend: { "#": { solid: true } }, layers: [{ rows: ["#"], z: 1 }] }), /layers\[0\]\.rows: "#" 는 solid/);
+  assert.match(errs({ ...base, legend: { "#": {} }, layers: [{ rows: ["x"], z: 1 }] }), /layers\[0\]\.rows: legend 에 없는 문자 "x"/);
+  assert.match(errs({ ...base, legend: { "#": {} }, layers: [{ rows: ["#"], z: 1, parallax: -1 }] }), /parallax: 0 이상/);
+  assert.match(errs({ ...base, legend: { "#": { autotile: { rules: [{ if: "01", sprite: "a" }] } } } }), /autotile\.rules\[0\]\.if/);
+  assert.match(errs({ ...base, legend: { "#": { autotile: { rules: [{ if: "0000", sprite: "nope" }] } } } }), /autotile\.rules\[0\]\.sprite: 없는 스프라이트 "nope"/);
+  assert.match(errs({ ...base, legend: { "#": { autotile: { join: "#q", rules: [] } } } }), /join: .*"#"[\s\S]*join: .*"q"/);
+});
+
+test("tileSprite: autotile 은 이웃 4칸·8칸 패턴의 처음 맞는 규칙, 맵 밖·join 문자는 같은 무리, 맞는 규칙이 없으면 sprite", () => {
+  const tm = {
+    tileSize: 10,
+    legend: {
+      "#": {
+        solid: true,
+        sprite: "mid",
+        autotile: {
+          join: "/",
+          rules: [
+            { if: "0*0*", sprite: "lone" }, // 위·아래가 비었다
+            { if: "00**", sprite: "top_right" },
+            { if: "0**0", sprite: "top_left" },
+            { if: "0***", sprite: "top" },
+            { if: "11111011", sprite: "inner" }, // 8칸 (위부터 시계 방향): 왼아래만 빈 칸
+          ],
+        },
+      },
+      "/": { slope: "up", sprite: "up" },
+      w: { sprite: "water" },
+    },
+    rows: ["..../", "#####", "#####", "#####"],
+  } as unknown as NonNullable<GameDef["tilemap"]>;
+  const at = (x: number, y: number, rows = tm.rows) => tileSprite(tm, rows, x, y);
+  assert.equal(at(0, 1), "top", "왼쪽 맵 밖은 같은 무리라 왼쪽 위 모서리가 아니다");
+  assert.equal(at(1, 1, ["....", ".##.", ".##."]), "top_left");
+  assert.equal(at(2, 1, ["....", ".##.", ".##."]), "top_right");
+  assert.equal(at(2, 1), "top");
+  assert.equal(at(4, 1), "mid", "위가 join 문자(경사)면 윗면이 아니다");
+  assert.equal(at(2, 3), "mid", "맵 아래 끝은 같은 무리 (바닥 모서리가 생기지 않는다)");
+  assert.equal(at(1, 0), undefined, "빈 칸");
+  assert.equal(at(4, 0), "up", "autotile 이 없으면 sprite 그대로");
+  assert.equal(at(1, 1, ["#.#", "###", "#.#"]), "lone", "위·아래가 비었으면 처음 규칙");
+  assert.equal(at(1, 1, ["...", ".#.", "..."]), "lone");
+  assert.equal(at(1, 1, ["###", "###", ".##"]), "inner", "8칸 패턴: 왼아래만 비었다");
+});
+
+test("2D 어둠(dark): 월드 층 뒤·HUD 앞에 shade 하나, glow 엔티티가 화면 좌표의 빛이 된다 (화면에 닿지 않는 빛은 뺀다)", () => {
+  const d = def({
+    dark: "#202030",
+    view: { width: 50, height: 40 },
+    prefabs: { lamp: { components: { glow: { r: 20, color: "#ffaa66" } }, collider: { w: 0, h: 0 } }, dot: { components: { glow: {} }, collider: { shape: "circle", w: 6, h: 6 }, color: "#0f0" } },
+    initial: [{ prefab: "lamp", pos: { x: 30, y: 20 } }, { prefab: "dot", pos: { x: 60, y: 30 } }, { prefab: "lamp", pos: { x: 95, y: 75 } }],
+  });
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  const s = createState(d, 1);
+  s.camera.x = 10;
+  const f = buildFrame(d, s, { measure: (t) => t.length * 5 });
+  assert.deepEqual(f.cmds.map((c) => c.k), ["rect", "rect", "circle", "shade", "text"]);
+  assert.deepEqual(f.cmds[3], { k: "shade", x: 0, y: 0, w: 50, h: 40, color: "#202030", lights: [{ x: 20, y: 20, r: 20, color: "#ffaa66" }, { x: 50, y: 30, r: 96, color: "#ffffff" }] });
+  // 배율: 빛의 자리와 반지름도 함께 커진다
+  s.camera.zoom = 2;
+  const z = buildFrame(d, s).cmds.find((c) => c.k === "shade");
+  assert.deepEqual(z?.k === "shade" && z.lights[0], { x: 40, y: 40, r: 40, color: "#ffaa66" });
+  // dark 가 없으면 shade 도 없다 (glow 는 아무 일도 하지 않는다)
+  const plain = { ...d, dark: undefined };
+  assert.ok(!buildFrame(plain, createState(plain, 1)).cmds.some((c) => c.k === "shade"));
+  // #fff 는 어둠 없음: 곱해도 그대로라 shade 를 내지 않는다
+  for (const white of ["#fff", "#FFFFFF"]) assert.ok(!buildFrame({ ...d, dark: white }, createState(d, 1)).cmds.some((c) => c.k === "shade"));
+  // 흔들림: 빛도 월드 층과 같이 움직인다 (배율 1 이면 카메라를 정수로 맞춘 뒤)
+  s.camera.zoom = 1;
+  const shaken = buildFrame(d, s, { shake: { x: 3.4, y: -2 } }).cmds.find((c) => c.k === "shade");
+  assert.deepEqual(shaken?.k === "shade" && shaken.lights[0], { x: 17, y: 22, r: 20, color: "#ffaa66" });
+  // look.alpha 만큼 약한 빛, 0 이면 없다
+  const faint = structuredClone(d);
+  faint.prefabs.lamp.components!.look = { alpha: 0.5 };
+  const fl = buildFrame(faint, createState(faint, 1)).cmds.find((c) => c.k === "shade");
+  assert.deepEqual(fl?.k === "shade" && fl.lights[0], { x: 30, y: 20, r: 20, color: "#ffaa66", alpha: 0.5 });
+  faint.prefabs.lamp.components!.look = { alpha: 0 };
+  const off = buildFrame(faint, createState(faint, 1)).cmds.find((c) => c.k === "shade");
+  assert.deepEqual(off?.k === "shade" && off.lights.length, 1);
+  // unlit 엔티티는 어둠 위에 (월드 엔티티보다 z 가 낮아도), 디버그 overlay 는 그 위에. unlit 이 없는 글자 엔티티는 월드처럼 어두워진다
+  const ui = structuredClone(d);
+  ui.prefabs.tag = { components: { label: { text: "hi" }, unlit: {} }, collider: { w: 8, h: 4 }, color: "#abc", z: -5 };
+  ui.prefabs.sign = { components: { label: { text: "inn" } }, collider: { w: 8, h: 4 }, color: "#def" };
+  ui.initial.push({ prefab: "tag", pos: { x: 20, y: 20 } }, { prefab: "sign", pos: { x: 30, y: 30 } });
+  assert.deepEqual(validateDef(ui, builtinSystems), []);
+  const shown = buildFrame(ui, createState(ui, 1), { overlay: [{ k: "rect", x: 2, y: 2, w: 1, h: 1, color: "#222" }] }).cmds.map((c) => (c.k === "rect" ? c.color : c.k === "text" ? c.text : c.k));
+  assert.deepEqual(shown.slice(shown.indexOf("#def")), ["#def", "inn", "shade", "#abc", "hi", "#222", "SCORE 7"]);
+  // 키트 프리팹(패널·버튼)은 unlit 이라 어두운 씬에서도 메뉴가 통째로 밝다
+  const menu = def({ dark: "#202030", widgets: [{ panel: { w: 40, h: 30, color: "#345" }, x: 50, y: 40 }], initial: [], hud: [] });
+  assert.deepEqual(buildFrame(menu, createState(menu, 1)).cmds.map((c) => (c.k === "rect" ? c.color : c.k)), ["#123", "shade", "#345"]);
+  // 월드 명령(파티클)은 어둠 아래, overlay(디버그 히트박스)는 어둠 위·HUD 아래
+  const o = buildFrame(d, createState(d, 1), { world: [{ k: "rect", x: 1, y: 1, w: 1, h: 1, color: "#111" }], overlay: [{ k: "rect", x: 2, y: 2, w: 1, h: 1, color: "#222" }] });
+  assert.deepEqual(o.cmds.slice(-4).map((c) => (c.k === "rect" ? c.color : c.k)), ["#111", "shade", "#222", "text"]);
+
+  const bad = (edit: (e: GameDef) => void) => {
+    const e = structuredClone(d);
+    edit(e);
+    return validateDef(e, builtinSystems).join("\n");
+  };
+  assert.match(bad((e) => (e.dark = "navy")), /dark: #rgb·#rrggbb 색 필요 \("navy"\)/);
+  assert.match(bad((e) => (e.dark = "#20203080")), /dark: #rgb·#rrggbb 색 필요/);
+  assert.match(bad((e) => ((e.startScene = "a"), (e.scenes = { a: { dark: "dim" } }))), /scenes\.a: dark: #rgb·#rrggbb 색 필요 \("dim"\)/);
+  assert.match(bad((e) => (e.prefabs.lamp.components!.glow.r = 0)), /prefabs\.lamp\.components\.glow\.r: 양수 필요 \(0\)/);
+  assert.match(bad((e) => (e.prefabs.lamp.components!.glow.color = "red")), /prefabs\.lamp\.components\.glow\.color: #rgb·#rrggbb 색 필요/);
+});
+
+test("2D 어둠(dark): 씬이 게임의 어둠을 덮어쓰고, 올린 씬은 자기가 적은 어둠만 곱한다", () => {
+  const d = def({
+    dark: "#202030",
+    startScene: "cave",
+    scenes: { cave: {}, day: { dark: "#fff" }, dusk: { dark: "#806060" }, pause: { initial: [], hud: [] } },
+  });
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  const shades = (s: State) => buildFrame(d, s).cmds.filter((c) => c.k === "shade").map((c) => c.k === "shade" && c.color);
+  const s = createState(d, 1);
+  assert.deepEqual(shades(s), ["#202030"]);
+  assert.deepEqual(shades({ ...s, scene: "day" }), [], "#fff 는 어둠 없음");
+  assert.deepEqual(shades({ ...s, scene: "dusk" }), ["#806060"]);
+  // 어두운 씬 위에 올린 씬: 아래 씬의 어둠 한 번뿐 (올린 씬은 게임의 dark 를 물려받아 또 곱하지 않는다)
+  const { below: _b, ...under } = s;
+  assert.deepEqual(shades({ ...s, scene: "pause", below: [under] }), ["#202030"]);
+  // 올린 씬이 자기 어둠을 적으면 한 번 더 곱한다 (자기 엔티티의 빛으로)
+  const e = structuredClone(d);
+  e.prefabs.lamp = { components: { glow: { r: 9 } }, collider: { w: 0, h: 0 } };
+  e.scenes!.pause = { dark: "#101010", initial: [{ prefab: "lamp", pos: { x: 5, y: 5 } }], hud: [] };
+  assert.deepEqual(validateDef(e, builtinSystems), []);
+  const top = createState(e, 1), paused = { ...createState({ ...e, startScene: "pause" }, 1), below: [(({ below: _x, ...u }) => u)(top)] };
+  const both = buildFrame(e, paused).cmds.filter((c) => c.k === "shade");
+  assert.deepEqual(both.map((c) => c.k === "shade" && [c.color, c.lights.map((l) => l.r)]), [["#202030", []], ["#101010", [9]]]);
 });

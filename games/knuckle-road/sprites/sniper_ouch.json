@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "size": {"x":340,"y":240},
+  "bones": [
+    {"name":"root","x":170,"y":238},
+    {"name":"core","parent":"root","x":0,"y":-33},
+    {"name":"footB","parent":"core","x":-8.9,"y":27.1,"sprite":"sniper_foot_b","pivot":[9,6],"z":-2},
+    {"name":"body","parent":"core","x":0,"y":21,"sprite":"sniper_body","pivot":[17.9,38.6]},
+    {"name":"footF","parent":"core","x":12.8,"y":27,"sprite":"sniper_foot_f","pivot":[9,6],"z":1},
+    {"name":"head","parent":"body","x":-0.6,"y":-30,"sprite":"sniper_head","pivot":[47.4,83.4],"z":2},
+    {"name":"eyes","parent":"head","x":14.5,"y":-35.6,"sprite":"sniper_eyes_ouch","pivot":[12,5.5],"z":3},
+    {"name":"mouth","parent":"head","x":8.8,"y":-9.9,"sprite":"sniper_mouth_ouch","pivot":[12,3.5],"z":3},
+    {"name":"hair","parent":"head","x":-1.8,"y":-43.9,"sprite":"sniper_hair","pivot":[47.5,47.5],"z":4},
+    {"name":"horns","parent":"head","x":2.2,"y":-60.9,"sprite":"sniper_horns","pivot":[60,19],"z":5},
+    {"name":"handB","parent":"body","x":-30.3,"y":-14.5,"sprite":"sniper_hand_b","pivot":[13.5,13.5],"z":-3},
+    {"name":"handF","parent":"body","x":30.4,"y":-14.7,"sprite":"sniper_hand_f","pivot":[13.5,13.5],"z":7},
+    {"name":"weapon","parent":"handF","x":0,"y":0,"sprite":"sniper_weapon","pivot":[102.5,55.2],"z":6}
+  ]
+}
