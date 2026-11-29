@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "giant",
+  "components": {"foe":{"hp":22},"brute":{"look":"samurai","walk":32,"rush":200,"ring":0,"lift":26},"samurai":{}},
+  "collider": {"w":24,"h":30},
+  "sprite": "samurai_idle"
+}

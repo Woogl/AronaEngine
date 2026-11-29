@@ -9,13 +9,22 @@
       "with": {
         "cellW": 15,
         "cellH": 9,
-        "cellPx": 28,
-        "cellPy": 17,
-        "originX": 30,
-        "originY": 104,
-        "areas": {"gate":{"x":0,"y":2},"hall":{"x":4,"y":0},"lair":{"x":9,"y":0},"crypt":{"x":10,"y":0}},
-        "links": [{"x":9,"y":1,"area":"crypt"}],
+        "cellPx": 22,
+        "cellPy": 13,
+        "originX": 31,
+        "originY": 100,
+        "areas": {
+          "gate": {"x":4,"y":2},
+          "hall": {"x":8,"y":0},
+          "lair": {"x":13,"y":0},
+          "crypt": {"x":14,"y":0},
+          "forest": {"x":0,"y":2}
+        },
+        "links": [{"x":13,"y":1,"area":"crypt"}],
         "marks": [
+          {"area":"forest","col":59,"row":7,"prefab":"map_door"},
+          {"area":"gate","col":0,"row":7,"prefab":"map_door"},
+          {"area":"forest","col":48,"row":16,"var":"shardForest","prefab":"map_item"},
           {"area":"gate","col":59,"row":7,"prefab":"map_door"},
           {"area":"hall","col":0,"row":18,"prefab":"map_door"},
           {"area":"hall","col":69,"row":6,"prefab":"map_door"},

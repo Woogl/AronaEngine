@@ -507,6 +507,10 @@ export function checkSchema(schema: S, value: unknown, path = "$"): string[] {
  * topic "3d" 면 3D 전용 필드만 자리(경로)와 함께 (schema/game-3d.schema.md). 기본 요약에는 그 필드가 빠진다
  */
 export function schemaSummary(schema: S, topic?: "3d"): string {
+  // 씬의 camera·tilemap·hud 처럼 최상위와 이름·꼴이 같은 필드는 다시 풀어 쓰지 않고 `= 이름` 으로 적는다 (설명이 다르면 그 설명은 남긴다)
+  const shape = (s: S) => JSON.stringify({ ...s, description: undefined });
+  const top = (schema.properties ?? {}) as Record<string, S>;
+  const sameAsTop = (k: string, v: S) => !topic && top[k] !== undefined && (v.type === "object" || v.type === "array" || v.oneOf !== undefined) && shape(top[k]) === shape(v);
   const t = (s: S): string => {
     if (s.oneOf) return (s.oneOf as S[]).filter((alt) => topic !== undefined || alt[TOPIC] === undefined).map((alt) => t(alt)).join(" | ");
     if (s.enum) return (s.enum as unknown[]).map((v) => JSON.stringify(v)).join("|");
@@ -520,9 +524,15 @@ export function schemaSummary(schema: S, topic?: "3d"): string {
   const shown = ([k, v]: [string, S]) => k !== "$schema" && (topic !== undefined || v[TOPIC] === undefined);
   const fields = (s: S): string[] => {
     const req = (s.required ?? []) as string[];
-    return Object.entries(s.properties as Record<string, S>).filter(shown).map(([k, v]) => `${k}${req.includes(k) ? "" : "?"}: ${t(v)}${note(v) && ` /*${String(v.description)}*/`}`);
+    return Object.entries(s.properties as Record<string, S>)
+      .filter(shown)
+      .map(([k, v]) => {
+        const same = s !== schema && sameAsTop(k, v);
+        const desc = note(v) && !(same && v.description === top[k]!.description) ? ` /*${String(v.description)}*/` : "";
+        return `${k}${req.includes(k) ? "" : "?"}: ${same ? `= ${k}` : t(v)}${desc}`;
+      });
   };
-  const head = (title: string, more: string) => `# ${title} (자동 생성: npm run schema)\n\n표기: \`키?\` 선택, \`T[]\` 배열, \`{[이름]: T}\` 맵, \`"a"|"b"\` 열거. ${more}\n\n\`\`\`\n`;
+  const head = (title: string, more: string) => `# ${title} (자동 생성: npm run schema)\n\n표기: \`키?\` 선택, \`T[]\` 배열, \`{[이름]: T}\` 맵, \`"a"|"b"\` 열거${topic ? "" : ", `= 키` 최상위의 같은 이름 필드와 같은 꼴"}. ${more}\n\n\`\`\`\n`;
   if (topic) {
     // 주제 필드를 찾아 내려가며 자리와 함께 적는다. 같은 노드(게임과 씬이 함께 쓰는 camera·light)는 처음 자리만
     const seen = new Set<S>(), out: string[] = [];
