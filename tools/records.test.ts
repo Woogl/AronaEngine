@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { MAX_RECORD_CHARS, recordBody } from "../engine/browser/records.ts";
 import type { PlayRound } from "../engine/sim/playlog.ts";
-import { acceptRecord, handleRecords, RECORDS_PAGE, type RecordsDb, type RecordsEnv } from "./records-worker.ts";
+import { acceptRecord, handleRecords, MAX_RECORD_TICKS, RECORDS_PAGE, type RecordsDb, type RecordsEnv } from "./records-worker.ts";
 import { buildId } from "./build-id.ts";
 import { fetchRounds, logsByBuild } from "./records.ts";
 
@@ -52,6 +52,8 @@ test("acceptRecord: 꼴이 다른 본문은 받지 않는다", () => {
     body({ round: { ...round(), seed: 1.5 } }),
     body({ round: { ...round(), runs: [[0, "jump"]] } }),
     body({ round: { ...round(), hash: "h".repeat(65) } }),
+    body({ round: { ...round(), runs: [[1e12, "jump"]] } }),
+    body({ round: { ...round(), runs: [[MAX_RECORD_TICKS, "jump"], [1]] } }),
     body({ round: { ...round(), start: state } }),
     body({ round: { ...round(), saved: { name: { first: "x" } } } }),
     body({ round: { ...round(), saved: [1] } }),

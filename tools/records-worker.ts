@@ -16,6 +16,8 @@ export interface RecordsEnv {
   READ_TOKEN?: string;
 }
 
+/** 한 판의 틱 수 상한 (60틱/초로 4시간 남짓). 꾸며 보낸 큰 수가 재현(`--replay`)을 멈추게 하지 못하게 */
+export const MAX_RECORD_TICKS = 1_000_000;
 /** 한 번에 내주는 판 수 */
 export const RECORDS_PAGE = 200;
 
@@ -38,6 +40,7 @@ export function acceptRecord(text: string): { id: string; game: string; round: P
   if (typeof id !== "string" || !ID.test(id) || typeof game !== "string" || !GAME.test(game)) return undefined;
   const r = asPlayLog({ game, rounds: [round] })?.rounds[0];
   if (!r || r.start || !BUILD.test(r.build) || !Number.isInteger(r.seed) || r.hash.length > 64) return undefined;
+  if (r.runs.reduce((ticks, run) => ticks + run[0], 0) > MAX_RECORD_TICKS) return undefined;
   const saved: unknown = r.saved;
   if (saved !== undefined && (typeof saved !== "object" || saved === null || Array.isArray(saved) || !Object.values(saved).every(isPlain))) return undefined;
   return { id, game, round: { build: r.build, seed: r.seed, ...(r.saved ? { saved: r.saved } : {}), runs: r.runs, hash: r.hash } };

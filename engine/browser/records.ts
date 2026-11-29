@@ -44,7 +44,7 @@ function askBanner(answer: (yes: boolean) => void): void {
   bar.id = "arona-records";
   bar.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;padding:8px 12px;background:#0f172af2;border-bottom:1px solid #334155;color:#e2e8f0;font:13px/1.5 system-ui,sans-serif";
   const text = document.createElement("span");
-  text.textContent = "게임을 고치는 데 쓰도록 플레이 기록을 보내 주시겠어요? 누른 입력, 게임 저장값(최고 점수·진행·설정), 빌드 번호만 보내고, 누구인지 알 수 있는 정보는 저장하지 않습니다. (Send play records to help improve the games? Only your inputs, the game's save values and the build number. No personal data is stored.)";
+  text.textContent = "게임을 고치는 데 쓰도록 플레이 기록을 보내 주시겠어요? 누른 입력, 게임 저장값(최고 점수·진행·설정), 빌드 번호만 보내고, 누구인지 알 수 있는 정보는 저장하지 않아, 보낸 기록은 골라 지울 수 없습니다. (Send play records to help improve the games? Only your inputs, the game's save values and the build number. No personal data is stored, so sent records cannot be picked out and deleted.)";
   text.style.cssText = "max-width:720px";
   bar.append(text);
   for (const [label, yes] of [["보내기 (Send)", true], ["안 보내기 (No)", false]] as const) {
