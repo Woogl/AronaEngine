@@ -271,6 +271,12 @@ test("아틀라스: 너비 1024 로 높이가 한도를 넘으면 너비를 넓�
   assert.ok(rs.every(([x, y, w, h]) => x + w <= atlas.W && y + h <= atlas.H));
 });
 
+test("아틀라스: 가장 넓혀도 한도를 넘으면 빈 화면 대신 분명한 오류를 낸다", () => {
+  const data = new Uint8ClampedArray(300 * 300 * 4);
+  const pieces = Array.from({ length: 64 }, () => ({ image: "sheet", frame: [0, 0, 300, 300] }));
+  assert.throws(() => buildAtlas(pieces, { sheet: { width: 300, height: 300, data } }, 1024), /GPU 텍스처 한도 1024/);
+});
+
 test("smooth PNG 조각: 아틀라스에서 투명 픽셀 색을 이웃 불투명 색으로 채운다 (투명도 0 그대로), 선명한 조각은 그대로", () => {
   // 3x1 시트: 가운데만 불투명 빨강, 양옆은 투명 검정
   const data = new Uint8ClampedArray([0, 0, 0, 0, 200, 0, 0, 255, 0, 0, 0, 0]);

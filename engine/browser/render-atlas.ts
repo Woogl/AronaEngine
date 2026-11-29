@@ -59,6 +59,7 @@ export function buildAtlas(sprites: AtlasSprite[], images: DecodedImages, maxSiz
   let aw = Math.max(1024, ...sprites.map((sp) => size(sp)[0] + 2)); // 넓은 그림도 한 줄에 들어가게
   let { rects, ah } = pack(aw);
   while (ah > maxSize && aw * 2 <= maxSize) ({ rects, ah } = pack((aw *= 2)));
+  if (aw > maxSize || ah > maxSize) throw new Error(`스프라이트 아틀라스 ${aw}x${ah} 가 GPU 텍스처 한도 ${maxSize} 를 넘는다: 그림을 줄이거나 칸을 잘라 낸다`);
   const data = new Uint8Array(aw * ah * 4);
   for (const [sp, [ax, ay, w, h]] of rects) {
     if ("image" in sp) {

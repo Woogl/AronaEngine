@@ -53,7 +53,9 @@ test("코스트가 모자라면 카드를 내도 아무도 나오지 않는다",
   while (pricey() === undefined) sc.tap(keys[[0, 1, 2, 3].sort((a, b) => cardOf(sc.state, a).cost - cardOf(sc.state, b).cost)[0]]);
   const before = units(sc.state, "ally").length;
   const cost = Number(sc.state.vars.cost);
+  const from = sc.events.length;
   sc.tap(keys[pricey()!]);
+  assert.ok(sc.events.slice(from).some((e) => e.type === "deny"), "거절 이벤트");
   assert.equal(units(sc.state, "ally").length, before);
   assert.equal(Number(sc.state.vars.cost), cost);
 });
@@ -75,6 +77,7 @@ test("유닛은 앞으로 걸어가다가 적을 만나면 멈춰서 자동으�
   sc.within(60 * 40, (s) => ["attack", "idle"].includes(String(fieldOf(entitiesWith(s, C.unit).find((e) => e.id === id)?.components ?? {}, F.fsm.state))), "적 앞에서 멈춰 싸운다");
   const st = me();
   assert.ok(st && st.vel.x === 0);
+  sc.within(60 * 3, (_, ev) => ev.some((e) => (e.type === "strike" && e.b === id) || (["fire", "cast"].includes(e.type) && e.a === id)), "그 소녀가 공격한다");
 });
 
 test("그림자 기지 체력이 0 이 되면 이기고 다음 스테이지가 열린다", () => {
@@ -107,15 +110,23 @@ test("나오는 유닛은 모두 소녀다 (여덟 명과 그림자 여왕)", ()
   for (const n of unitPrefabs) assert.ok(girls.some((g) => resolvePrefab(def, n)?.components?.[g]), n);
 });
 
-test("세 번째 스테이지는 그림자 기지가 깎이면 보스가 나온다", () => {
-  const r = runHeadless(def, systems, { seed: 2, maxTicks: 60 * 300, policy: bots.commander, saved: { cleared: 2 } });
-  assert.ok(r.events.some((e) => e.type === "boss"), "보스 등장 이벤트");
-  assert.ok(r.events.some((e) => e.type === "scene"));
+test("세 번째 스테이지는 그림자 기지가 65% 이하로 깎이면 보스가 나온다", () => {
+  const seen: { scene: string; ratio: number }[] = [];
+  const policy: typeof bots.commander = (s, d) => {
+    if (s.events.some((e) => e.type === "boss")) seen.push({ scene: s.scene, ratio: Number(s.vars.foeHp) / Number(s.vars.foeMax) });
+    return bots.commander(s, d);
+  };
+  runHeadless(def, systems, { seed: 2, maxTicks: 60 * 300, policy, saved: { cleared: 2 } });
+  assert.equal(seen.length, 1, "보스는 한 번 나온다");
+  assert.equal(seen[0].scene, "rift");
+  assert.ok(seen[0].ratio <= 0.65, `기지 체력 ${seen[0].ratio}`);
 });
 
 test("잠긴 스테이지는 고를 수 없다", () => {
   const sc = scenario(game).wait(25).tap("right").tap("confirm").wait(25);
   assert.equal(sc.state.scene, "select");
+  const from = sc.events.length;
   sc.tap("down").tap("confirm").wait(2);
   assert.equal(sc.state.scene, "select", "2스테이지는 1스테이지를 깨야 열린다");
+  assert.ok(sc.events.slice(from).some((e) => e.type === "deny"), "거절 이벤트");
 });

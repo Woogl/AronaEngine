@@ -434,15 +434,16 @@ const fight = system(
       };
       const cool = nums(t, F.unit.cool);
       if (cool[row] > 0) cool[row] -= 1;
-      if (nums(t, F.status.stun)[row] > 0) {
-        c.vx[row] = 0;
-        ctx.setFsm(id, "hit");
-        continue;
-      }
       if (state === "skill") {
+        // 스킬 자세는 기절로 끊기지 않는다 (게이지를 이미 썼다)
         c.vx[row] = 0;
         if (ticks === p.skillImpact) castSkill(ctx, p, rules, list, id, t, row, u.atk);
         if (ticks >= p.skillTicks) ctx.setFsm(id, "idle");
+        continue;
+      }
+      if (nums(t, F.status.stun)[row] > 0) {
+        c.vx[row] = 0;
+        ctx.setFsm(id, "hit");
         continue;
       }
       if (state === "hit") {
@@ -466,7 +467,7 @@ const fight = system(
             ctx.emit(healing || u.splash > 0 || u.shot === "heart" ? p.cast : p.fire, id);
           } else {
             damage(ctx, rules, target, u.atk, false);
-            ctx.emit(p.strike, target);
+            ctx.emit(p.strike, target, id);
           }
         }
         if (ticks >= p.attackTicks) ctx.setFsm(id, "idle");
@@ -633,7 +634,6 @@ const shots = system(
         c.vy[row] = (dy / dist) * speed;
         continue;
       }
-      ctx.destroy(id);
       const side = nums(t, F.shot.side)[row], splash = nums(t, F.shot.splash)[row];
       const heal = nums(t, F.shot.heal)[row], dmg = nums(t, F.shot.dmg)[row];
       if (heal > 0) {
@@ -646,6 +646,7 @@ const shots = system(
         damage(ctx, p, target, dmg, false);
         ctx.emit(p.hit, target);
       }
+      ctx.destroy(id); // 터짐 이벤트(boom)가 발사체 자리를 쓰므로 맨 뒤에 지운다
     }
   },
 );
