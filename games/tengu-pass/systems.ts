@@ -169,9 +169,24 @@ const chests = system(
 
 /** 적 움직임 (보스 빼고) */
 const foes = system(
-  { player: ref("component"), hopEvery: num(), hopTicks: num(), wanderEvery: num(), wanderPace: num(), archerWanderEvery: num(), keep: arr(num()), sway: num(), swayStep: num(), still: num() },
+  {
+    player: ref("component"),
+    hopEvery: num(),
+    hopTicks: num(),
+    wanderEvery: num(),
+    wanderPace: num(),
+    archerWanderEvery: num(),
+    keep: arr(num()),
+    sway: num(),
+    swayStep: num(),
+    still: num(),
+    lunge: obj({ range: num(), wind: num(), dash: num(), rest: num(), speed: num() }),
+    pulse: num(),
+    warn: num(),
+  },
   "foe(boss·brute 빼고) 마다 무적(foe.inv)을 줄이고, 넉백 중(foe.kt)이면 foe.kx·ky 로 밀린다. 아니면 행동 태그대로: hopper 는 hopEvery 틱마다 hopTicks 틱 동안 뛰고(sight 안이면 플레이어 쪽, 아니면 아무 쪽), " +
     "archer·spitter·flamer 는 플레이어와 keep [가까이, 멀리] px 거리를 지키고(안 보이면 archerWanderEvery 로 돌아다님, 쏘기는 shoot), chaser·swayer 는 sight 안이면 플레이어를 쫓고(swayer 는 swayStep 도/틱 박자로 sway px/s 만큼 옆으로 흔들리며) 아니면 wanderEvery 틱마다 방향을 바꿔 speed×wanderPace 로 돌아다닌다. " +
+    "chaser 는 플레이어가 lunge.range 안에 오면 덤벼든다(foe.lt 로 셈): wind 틱 멈춰 붉게 깜빡이며(pulse 틱 박자로 look.mix 를 warn) 노리고 → dash 틱 lunge.speed 로 그쪽으로 뛰어들고 → rest 틱 멈춰 숨을 고른다(이때가 벨 틈). " +
     "body.pose 를 body.look + _ + 움직이는(속도 합이 still px/s 이하면 서 있는 것으로 보고 플레이어) 쪽 방향 글자로",
   (ctx, p) => {
     const h = ctx.rows(p.player)[0];
@@ -181,11 +196,13 @@ const foes = system(
       const c = core(t), kind = t.components;
       const hp = numCol(t, F.foe.hp), speed = numCol(t, F.foe.speed), sight = numCol(t, F.foe.sight), tt = numCol(t, F.foe.t), inv = numCol(t, F.foe.inv);
       const kt = numCol(t, F.foe.kt), kx = numCol(t, F.foe.kx), ky = numCol(t, F.foe.ky), wx = numCol(t, F.foe.wx), wy = numCol(t, F.foe.wy);
-      const pose = fieldCol(t, F.body.pose), look = fieldCol(t, F.body.look);
-      if (!hp || !speed || !sight || !tt || !inv || !kt || !kx || !ky || !wx || !wy || !pose || !look) continue;
+      const pose = fieldCol(t, F.body.pose), look = fieldCol(t, F.body.look), lt = numCol(t, F.foe.lt), mix = numCol(t, F.look.mix);
+      if (!hp || !speed || !sight || !tt || !inv || !kt || !kx || !ky || !wx || !wy || !pose || !look || !lt || !mix) continue;
+      const { range, wind, dash, rest } = p.lunge;
       for (let r = 0; r < t.ids.length; r++) {
         if (inv[r] > 0) inv[r] -= 1;
         tt[r] += 1;
+        mix[r] = 0;
         if (kt[r] > 0) {
           (kt[r] -= 1), (c.vx[r] = kx[r]), (c.vy[r] = ky[r]);
           continue;
@@ -210,6 +227,15 @@ const foes = system(
           else if (d < p.keep[0]) toward(-speed[r]);
           else if (d > p.keep[1]) toward(speed[r]);
           else (c.vx[r] = 0), (c.vy[r] = 0);
+        } else if (kind.includes(C.chaser) && (lt[r] > 0 || (sees && d < range))) {
+          if (lt[r] === 0) lt[r] = wind + dash + rest;
+          lt[r] -= 1;
+          if (lt[r] >= dash + rest) {
+            (c.vx[r] = 0), (c.vy[r] = 0);
+            if (d > 0) (wx[r] = dx / d), (wy[r] = dy / d);
+            if (warnOn(tt[r], p.pulse)) mix[r] = p.warn;
+          } else if (lt[r] >= rest) (c.vx[r] = wx[r] * p.lunge.speed), (c.vy[r] = wy[r] * p.lunge.speed);
+          else (c.vx[r] = 0), (c.vy[r] = 0);
         } else if (sees && (kind.includes(C.chaser) || kind.includes(C.swayer))) {
           toward(speed[r]);
           if (kind.includes(C.swayer)) {
@@ -223,6 +249,9 @@ const foes = system(
     }
   },
 );
+
+/** 덤벼들기 전 붉게 깜빡이는 박자: pulse 틱 중 앞 절반만 켠다 */
+const warnOn = (tick: number, pulse: number) => tick % pulse < pulse / 2;
 
 /** 여덟 방향 */
 const DIRS8 = 8;
@@ -256,10 +285,12 @@ const brutes = system(
     leash: num(),
     poof: ref("prefab"),
     alert: ref("prefab"),
+    pulse: num(),
+    warn: num(),
     brutes: dict(obj({ down: ref("var"), taken: ref("var"), shot: ref("prefab"), drop: ref("prefab") })),
     down: emits(),
   },
-  "brute 마다 brute.look 으로 brutes 에서 찾는다. 씬 첫 틱에 down 변수가 참이면 지우고, taken 변수가 거짓이면(보상을 줍지 않고 떠났으면) 그 자리에 drop 을 다시 놓는다. 넉백 중(foe.kt)이면 밀리기만 한다. fsm: idle(플레이어가 foe.sight 안에 오면 머리 위 brute.lift px 에 alert(놀람 말풍선, parent 로 따라감)를 띄우고) → walk(walkTicks 틱 brute.walk px/s 로 플레이어 쪽, 플레이어가 sight×leash 밖이면 idle 로 멈춤) → wind(windTicks 틱 멈춰 노림, brute.dx·dy) → rush(rushTicks 틱 brute.rush px/s 로 돌진) → rest(restTicks 틱, 들어갈 때 brute.ring 개 그 brute 의 shot 고리를 ringSpeed 로) → walk. " +
+  "brute 마다 brute.look 으로 brutes 에서 찾는다. 씬 첫 틱에 down 변수가 참이면 지우고, taken 변수가 거짓이면(보상을 줍지 않고 떠났으면) 그 자리에 drop 을 다시 놓는다. 넉백 중(foe.kt)이면 밀리기만 한다. fsm: idle(플레이어가 foe.sight 안에 오면 머리 위 brute.lift px 에 alert(놀람 말풍선, parent 로 따라감)를 띄우고) → walk(walkTicks 틱 brute.walk px/s 로 플레이어 쪽, 플레이어가 sight×leash 밖이면 idle 로 멈춤) → wind(windTicks 틱 멈춰 노리며 pulse 틱 박자로 붉게 깜빡임: look.mix 를 warn, brute.dx·dy) → rush(rushTicks 틱 brute.rush px/s 로 돌진) → rest(restTicks 틱, 들어갈 때 brute.ring 개 그 brute 의 shot 고리를 ringSpeed 로) → walk. " +
     "foe.hp 가 0 이하면 poof 를 남기고 drop(하트 그릇·보물, trophy.id = brute.look)을 떨구고 down 변수를 참으로 하고 사라진다(down)",
   (ctx, p) => {
     const g = ctx.game.vars;
@@ -269,8 +300,8 @@ const brutes = system(
       const c = core(t);
       const look = fieldCol(t, F.brute.look), lift = numCol(t, F.brute.lift), walk = numCol(t, F.brute.walk), rush = numCol(t, F.brute.rush), ring = numCol(t, F.brute.ring), bx = numCol(t, F.brute.dx), by = numCol(t, F.brute.dy);
       const hp = numCol(t, F.foe.hp), inv = numCol(t, F.foe.inv), kt = numCol(t, F.foe.kt), kx = numCol(t, F.foe.kx), ky = numCol(t, F.foe.ky), sight = numCol(t, F.foe.sight);
-      const st = fieldCol(t, F.fsm.state), ft = numCol(t, F.fsm.ticks);
-      if (!look || !lift || !walk || !rush || !ring || !bx || !by || !hp || !inv || !kt || !kx || !ky || !sight || !st || !ft) continue;
+      const st = fieldCol(t, F.fsm.state), ft = numCol(t, F.fsm.ticks), mix = numCol(t, F.look.mix);
+      if (!look || !lift || !walk || !rush || !ring || !bx || !by || !hp || !inv || !kt || !kx || !ky || !sight || !st || !ft || !mix) continue;
       for (let r = 0; r < t.ids.length; r++) {
         const id = t.ids[r], e = p.brutes[String(look[r])];
         if (!e) continue;
@@ -289,13 +320,14 @@ const brutes = system(
           ctx.destroy(id);
           continue;
         }
-        (c.vx[r] = 0), (c.vy[r] = 0);
+        (c.vx[r] = 0), (c.vy[r] = 0), (mix[r] = 0);
         if (kt[r] > 0) {
           (kt[r] -= 1), (c.vx[r] = kx[r]), (c.vy[r] = ky[r]);
           continue;
         }
         const dx = px - c.x[r], dy = py - c.y[r], d = len(dx, dy) || 1;
         const s = String(st[r]), f = ft[r];
+        if (s === "wind" && warnOn(f, p.pulse)) mix[r] = p.warn;
         if (s === "idle") {
           if (d < sight[r]) {
             ctx.setFsm(id, "walk");
@@ -349,6 +381,29 @@ const emotes = system(
       }
     }
     for (const c of p.cheers) if (ctx.events(c.on).length) over(c.prefab, hid);
+  },
+);
+
+/** 지금 할 일: 이룬 마지막 목표의 다음을 주인공 머리 위에 잠깐 띄운다 */
+const goals = system(
+  { player: ref("component"), goals: arr(obj({ until: ref("var"), banner: ref("prefab") })), at: ref("numberVar"), lift: num(), downs: arr(ref("var")), felled: ref("numberVar") },
+  "goals 중 until 변수가 game.json vars 의 처음 값에서 바뀐(이룬) 마지막 목표의 다음이 지금 할 일이다 (하나도 안 이뤘으면 첫 목표, 끝까지 이뤘으면 마지막). 플레이어가 있는 씬의 첫 틱이나 지금 할 일이 바뀌면(번호는 at 변수) 그 banner(글 팻말, 앞서 띄운 banner 는 지운다)를 플레이어 머리 위 lift px 에 띄운다(parent 로 따라감). " +
+    "felled 변수는 downs 중 참인 변수 수 (쓰러뜨린 중간 보스)",
+  (ctx, p) => {
+    const g = ctx.game.vars;
+    g[p.felled] = p.downs.filter((d) => g[d] === true).length;
+    const h = ctx.rows(p.player)[0];
+    if (!h || !p.goals.length) return;
+    // 마지막으로 이룬 목표의 다음 (앞 목표를 건너뛰고 뒤 목표를 먼저 이뤘으면 그 다음으로)
+    let done = -1;
+    p.goals.forEach((e, k) => void (g[e.until] !== ctx.def.vars?.[e.until] && (done = k)));
+    const i = Math.min(done + 1, p.goals.length - 1);
+    if (ctx.game.sceneTick !== 0 && numVar(g, p.at) === i) return;
+    g[p.at] = i;
+    for (const { t, row } of ctx.rows(C.banner)) ctx.destroy(t.ids[row]);
+    const id = h.t.ids[h.row], b = ctx.spawn(p.goals[i].banner, { at: id });
+    ctx.setField(b, F.parent.id, id);
+    ctx.setField(b, F.parent.oy, -p.lift);
   },
 );
 
@@ -471,14 +526,15 @@ const combat = system(
     potCoin: num(),
     potHeart: num(),
     invTicks: num(),
+    flashTicks: num(),
     kill: emits(),
     hit: emits(),
     over: ref("scene"),
     drink: emits(),
   },
-  "cut·pierce(a=칼·수리검, b=foe): 무적이 아니면 blade.dmg·star.dmg 만큼 foe.hp 를 깎고(수리검은 사라짐) invTicks 동안 무적·깜빡임, 플레이어 반대쪽으로 knock px/s(보스는 ×bossKnock)로 knockTicks 동안 밀고(보스는 bossHp 도 맞추고, 깎인 hp 가 bossHeartEvery 의 배수를 넘을 때마다 음식을 떨군다) hit. 음식은 foods 중 하나, bigShare 번에 한 번은 bigFoods 중 하나 (하트를 더 채움). " +
+  "cut·pierce(a=칼·수리검, b=foe): 무적이 아니면 blade.dmg·star.dmg 만큼 foe.hp 를 깎고(수리검은 사라짐) flashTicks 동안 하얗게 번쩍이고(flash) invTicks 동안 무적·깜빡임, 플레이어 반대쪽으로 knock px/s(보스는 ×bossKnock)로 knockTicks 동안 밀고(보스는 bossHp 도 맞추고, 깎인 hp 가 bossHeartEvery 의 배수를 넘을 때마다 음식을 떨군다) hit. 음식은 foods 중 하나, bigShare 번에 한 번은 bigFoods 중 하나 (하트를 더 채움). " +
     "hp 가 0 이하인 (보스·brute 아닌) foe 는 poof 를 남기고 사라지며 foe.drop% 로 coin(heartShare 개 중 하나는 음식)을 떨군다(kill). brute 는 brutes 가 쓰러뜨린다. crack(b=항아리): 부수고 potCoin% coin·potHeart% 음식. " +
-    "hurt(a=플레이어, b=맞힌 것): hp 를 맞힌 것의 foe.dmg·shot.dmg 만큼 깎고 b 반대쪽으로 밀고, 맞힌 것이 shot 이면 지운다. hp 가 0 이하면 potions 를 하나 써서 maxHp 로(drink), 없으면 over 씬으로. star·shot 이 solid 타일에 닿으면 사라진다",
+    "hurt(a=플레이어, b=맞힌 것): hp 를 맞힌 것의 foe.dmg·shot.dmg 만큼 깎고 flashTicks 동안 붉게 번쩍이고 b 반대쪽으로 밀고, 맞힌 것이 shot 이면 지운다. hp 가 0 이하면 potions 를 하나 써서 maxHp 로(drink), 없으면 over 씬으로. star·shot 이 solid 타일에 닿으면 사라진다",
   (ctx, p) => {
     const v = vars(ctx.game);
     const h = hero(ctx);
@@ -502,6 +558,7 @@ const combat = system(
       hp[l.row] -= dmg;
       inv[l.row] = p.invTicks;
       ctx.setField(ev.b, F.blink.ticks, p.invTicks);
+      ctx.setField(ev.b, F.flash.ticks, p.flashTicks);
       ctx.emit(p.hit, ev.b);
       const c = core(l.t);
       const boss = l.t.components.includes(C.boss), push = boss || l.t.components.includes(C.brute) ? p.bossKnock : 1;
@@ -534,6 +591,7 @@ const combat = system(
       const l = ctx.locate(ev.a), src = ctx.get(ev.b);
       if (!l) continue;
       v[V.hp] -= Number(src?.components.foe?.dmg ?? src?.components.shot?.dmg ?? 1);
+      ctx.setField(ev.a, F.flash.ticks, p.flashTicks);
       const c = core(l.t);
       const ox = src ? c.x[l.row] - src.pos.x : 0, oy = src ? c.y[l.row] - src.pos.y : 1, d = len(ox, oy) || 1;
       ctx.setField(ev.a, F.hero.kx, (ox / d) * p.knock);
@@ -710,4 +768,4 @@ const talk = system(
   },
 );
 
-export const systems: SystemRegistry = { arrive, hero: heroSystem, chests, foes, critters, brutes, emotes, tengu, guard, combat, collect, doors, newGame, retry, settings, talk };
+export const systems: SystemRegistry = { arrive, hero: heroSystem, chests, foes, critters, brutes, emotes, goals, tengu, guard, combat, collect, doors, newGame, retry, settings, talk };
