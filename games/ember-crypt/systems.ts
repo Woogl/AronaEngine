@@ -123,6 +123,7 @@ const heroControl = system(
       v[V.cd2] = p.dashCd;
       v[V.moving] = 0;
       v[V.target] = -1;
+      ctx.setField(id, "pass.ticks", p.dashTicks + 1); // 돌진하는 동안은 몬스터·통을 뚫고 지나간다 (엔진 pass. 돌진은 다음 틱부터 dashTicks 틱이고 이번 틱 끝에 countdown 이 한 번 줄인다)
       ctx.emit(p.dashEvent, id);
       return;
     }

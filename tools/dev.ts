@@ -1,7 +1,9 @@
 // 개발 서버: 파일을 저장하면 다시 번들하고 브라우저가 자동 새로고침된다.
 //   npm run dev        → http://localhost:8000
+// 앞에 작은 프록시를 둬 모든 HTML 에 연결 유지 스크립트를 붙인다. ARONA_EXIT_WHEN_CLOSED=1(run_arona.bat)이면 열린 페이지가 하나도 없게 된 뒤 잠시 지나 서버가 꺼진다.
 import { context } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, watch, writeFileSync } from "node:fs";
+import { createServer, request, type ServerResponse } from "node:http";
 import type { GameDef } from "../engine/sim/types.ts";
 import { assembleAll, GEN_FILE } from "./assemble.ts";
 import { FONT_FILE, fontFace } from "./font.ts";
@@ -29,7 +31,7 @@ const ctx = await context({
   sourcemap: true,
   outdir: "dist/dev",
   target: "es2022",
-  logLevel: "info",
+  logLevel: "warning", // esbuild 가 내부 주소(127.0.0.1:임의 포트)를 알리지 않게: 사람이 여는 주소는 프록시 하나뿐
 });
 await ctx.watch();
 // 항목 파일(prefabs/*.json 등)이나 game.json 을 고치면 game.gen.json 을 다시 조립한다 → esbuild 가 그 변화를 보고 새로고침
@@ -38,5 +40,59 @@ watch("games", { recursive: true }, (_e, f) => {
   const errs = assembleAll();
   if (errs.length) console.error("게임 정의 조립 오류:\n" + errs.map((e) => `  - ${e}`).join("\n"));
 });
-const { port } = await ctx.serve({ servedir: "dist/dev", port: Number(process.env.PORT ?? 8000) });
-console.log(`개발 서버: http://localhost:${port}  (게임: ${games.join(", ")})`);
+const inner = await ctx.serve({ servedir: "dist/dev", host: "127.0.0.1", port: 0 });
+
+// 페이지마다 /__alive 에 이벤트 스트림을 하나 열어 둔다. 탭을 닫으면 연결이 바로 끊기고(백그라운드 탭의 타이머 늦추기와 무관), 새로고침·페이지 이동은 유예 시간 안에 다시 붙는다
+const ALIVE_PATH = "/__alive";
+const CLOSE_GRACE_MS = 5000;
+const KEEPALIVE_MS = 15000;
+const aliveScript = `<script>new EventSource("${ALIVE_PATH}")</script>`;
+const exitWhenClosed = process.env.ARONA_EXIT_WHEN_CLOSED === "1";
+const pages = new Set<ServerResponse>();
+let closeTimer: NodeJS.Timeout | undefined;
+const onPageClosed = (res: ServerResponse) => {
+  pages.delete(res);
+  if (!exitWhenClosed || pages.size > 0) return;
+  closeTimer = setTimeout(() => {
+    console.log("열린 페이지가 없어 개발 서버를 끕니다.");
+    process.exit(0);
+  }, CLOSE_GRACE_MS);
+};
+setInterval(() => {
+  for (const res of pages) res.write(": keepalive\n\n");
+}, KEEPALIVE_MS);
+
+const server = createServer((req, res) => {
+  if (req.url === ALIVE_PATH) {
+    clearTimeout(closeTimer);
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+    res.write(": open\n\n");
+    pages.add(res);
+    req.on("close", () => onPageClosed(res));
+    return;
+  }
+  const upstream = request({ host: "127.0.0.1", port: inner.port, path: req.url, method: req.method, headers: req.headers }, (up) => {
+    if (!(up.headers["content-type"] ?? "").startsWith("text/html")) {
+      res.writeHead(up.statusCode ?? 502, up.headers);
+      up.pipe(res);
+      return;
+    }
+    const chunks: Buffer[] = [];
+    up.on("data", (c: Buffer) => chunks.push(c));
+    up.on("end", () => {
+      const html = Buffer.concat(chunks).toString("utf8");
+      const body = Buffer.from(html.includes("</body>") ? html.replace("</body>", `${aliveScript}</body>`) : html + aliveScript);
+      res.writeHead(up.statusCode ?? 200, { ...up.headers, "content-length": body.length });
+      res.end(body);
+    });
+  });
+  res.on("close", () => upstream.destroy()); // 탭을 닫거나 새로고침하면 esbuild 쪽 연결(특히 /esbuild 이벤트 스트림)도 닫는다
+  upstream.on("error", () => {
+    if (res.headersSent) return void res.destroy();
+    res.writeHead(502);
+    res.end();
+  });
+  req.pipe(upstream);
+});
+const port = Number(process.env.PORT ?? 8000);
+server.listen(port, () => console.log(`개발 서버: http://localhost:${port}  (게임: ${games.join(", ")})`));

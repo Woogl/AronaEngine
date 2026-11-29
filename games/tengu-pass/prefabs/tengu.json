@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"foe":{"hp":24,"dmg":1,"speed":40,"sight":400,"drop":0},"walker":{},"boss":{},"fsm":{"state":"idle"}},
+  "collider": {"w":24,"h":20},
+  "sprite": "tengu_idle",
+  "facing": 1,
+  "z": 4
+}
