@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "critter",
+  "components": {"body":{"look":"an_hamster","pose":"an_hamster_d"}},
+  "sprite": "an_hamster"
+}
