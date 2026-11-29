@@ -300,9 +300,8 @@ test("타이틀 메뉴: 오른쪽으로 옮겨 스테이지 버튼을 고르면 
   const lang = scenario(game).wait(2).tap("right").tap("right").tap("jump").wait(2).state;
   assert.equal(lang.scene, "title");
   assert.equal(vars(lang).lang, "en");
-  assert.ok(def.save?.vars.includes("lang"));
-  assert.equal(vars(lang).lang, "en");
   assert.deepEqual(def.save?.vars, ["best", "progress", "lang"]);
+  assert.equal(vars(scenario(game, { saved: { lang: "en" } }).wait(2).state).lang, "en", "저장된 언어로 다시 연다");
 });
 
 test("스테이지 선택: 월드 셋에 버튼 일곱 개, 열린 마지막 스테이지에 처음 포커스가 있고 그 뒤는 흐리다", () => {

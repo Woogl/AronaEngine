@@ -1,4 +1,4 @@
-// Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간), 메뉴(시작·스테이지 선택·다시 도전·언어)와 진행 저장, 6스테이지의 저절로 달리기(dash), 보스 슬라임 왕(king). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
+// Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간), 메뉴(시작·스테이지 선택·다시 도전)와 진행 저장, 6스테이지의 저절로 달리기(dash), 보스 슬라임 왕(king). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, opt, ref, str, system } from "../../engine/sim/params.ts";
 import { DEFAULT_COLLIDER, resolvePrefab } from "../../engine/sim/prefabs.ts";
@@ -190,7 +190,7 @@ const king = system(
   (ctx, p) => {
     const v = vars(ctx.game);
     const target = ctx.rows(p.target)[0];
-    const halfHeight = (prefab: string) => ((resolvePrefab(ctx.def, prefab)?.collider ?? DEFAULT_COLLIDER).h ?? 0) / 2; // 발밑에 세울 때 쓴다
+    const halfHeight = (prefab: string) => ((resolvePrefab(ctx.def, prefab)?.collider ?? DEFAULT_COLLIDER).h ?? DEFAULT_COLLIDER.h ?? 0) / 2; // 발밑에 세울 때 쓴다
     const targetX = target ? core(target.t).x[target.row] : undefined;
     const stomped = new Set(ctx.events(p.stomp).map((e) => e.b));
     let left = 0;
