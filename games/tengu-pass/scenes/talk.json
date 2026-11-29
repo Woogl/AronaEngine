@@ -1,0 +1,49 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":960,"height":540,"background":"#121618"},
+  "camera": {"follow":"face"},
+  "initial": [{"prefab":"facebox","pos":{"x":130,"y":440}},{"prefab":"face","pos":{"x":130,"y":440}}],
+  "widgets": [{"dialogue":true,"x":570,"y":448}],
+  "systems": [
+    {"use":"focus","with":{"confirm":"attack","event":"select","tap":"tap","moveEvent":"move"}},
+    {
+      "use": "dialogue",
+      "with": {
+        "advance": ["attack","tap"],
+        "endEvent": "ended",
+        "lineEvent": "line",
+        "choice": "ui_choice",
+        "choiceAt": {"x":800,"y":300},
+        "choiceGap": 60,
+        "select": "select",
+        "choiceEvent": "chose"
+      }
+    },
+    {
+      "use": "talk",
+      "with": {
+        "elderAsk": "elder_ask",
+        "elderAccept": "elder_accept",
+        "elderDecline": "elder_decline",
+        "elderWait": "elder_wait",
+        "elderThanks": "elder_thanks",
+        "shop": "shop",
+        "shopThanks": "shop_thanks",
+        "shopPoor": "shop_poor",
+        "shopBye": "shop_bye",
+        "kid": "kid",
+        "sign": "sign",
+        "tengu": "tengu",
+        "locked": "locked",
+        "choice": "chose",
+        "end": "ended",
+        "potionPrice": 10,
+        "starsPrice": 5,
+        "starsPack": 5,
+        "gift": 8,
+        "buy": "buy"
+      }
+    }
+  ],
+  "hud": []
+}

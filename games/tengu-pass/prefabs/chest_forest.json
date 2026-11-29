@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "chest",
+  "components": {"chest":{"flag":"forestKey","gives":"key"}}
+}
