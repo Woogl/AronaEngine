@@ -461,13 +461,13 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       const solidTags = (d.systems ?? []).filter((x) => x.use === mover).flatMap((x) => tagList(x.with?.tag));
       if (solidTags.length)
         (d.systems ?? []).forEach((x, n) => {
-          if (x.use !== "move") return;
+          if (x.use !== "move" && !(mover === "move3d" && x.use === "moveAndCollide")) return;
           const moveTags = tagList(x.with?.tag);
           if (!moveTags.length) return void nd(false, `systems[${n}]: tag 없는 move 는 모든 엔티티를 움직이는데 ${mover}(${solidTags.join(", ")})도 있다. move 에 tag 를 준다`);
           for (const pf of scenePrefabs) {
             const comps = Object.keys(resolvePrefab(def, pf)?.components ?? {});
             if (comps.some((c) => moveTags.includes(c)) && comps.some((c) => solidTags.includes(c)))
-              nd(false, `systems[${n}]: 프리팹 ${pf} 를 move 와 ${mover} 가 둘 다 움직인다 (한 엔티티는 둘 중 하나로만)`);
+              nd(false, `systems[${n}]: 프리팹 ${pf} 를 ${x.use} 와 ${mover} 가 둘 다 움직인다 (한 엔티티는 둘 중 하나로만)`);
           }
         });
     }

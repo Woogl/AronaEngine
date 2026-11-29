@@ -3,6 +3,7 @@ import { core, numCol } from "./ecs.ts";
 import { emits, num, opt, stageOf, system, tags } from "./params.ts";
 import { STAND_EPS } from "./tilemap.ts";
 import { floorHeight } from "./terrain.ts";
+import { heightProblem } from "./prefabs.ts";
 import type { SystemRegistry } from "./types.ts";
 
 /** 상자 하나: 바닥 평면의 사각형(collider w·h)과 높이 구간 (height.z ~ z + tall) */
@@ -46,6 +47,9 @@ export const spaceSystems: SystemRegistry = {
           const steps = Math.ceil(Math.max(Math.abs(vel.x * dt), Math.abs(vel.y * dt), Math.abs(vz * dt)) / piece);
           const n = steps > 1 && Number.isFinite(steps) ? steps : 1;
           let ground = wasGround;
+          // 땅보다 낮게 놓였으면(처음 자리의 height.z 를 안 맞춘 엔티티) 먼저 땅 위로 올린다: 땅속에서 옆으로 가다 벽으로 보지 않게
+          const under = floorHeight(def, pos.x, pos.y);
+          if (under !== undefined && z < under) z = under;
           for (let k = 0; k < n; k++) {
             const stood = ground && vz <= 0;
             ground = false;
@@ -76,7 +80,8 @@ export const spaceSystems: SystemRegistry = {
                 continue;
               }
               walked += Math.abs(d);
-              if (up > z) (z = up), (vz = Math.max(0, vz)), (ground = true);
+              // 오르막·턱에 올라선다. 뛰어오르는 중이면 땅에 선 것으로 치지 않는다 (공중에서 다시 뛰지 못하게)
+              if (up > z) (z = up), (ground = vz <= 0);
             }
             // 2) 높이: 발 아래 가장 높은 받침(땅·상자 윗면)에 서고, 올라가다 상자 밑면에 머리가 닿으면 멈춘다
             const before = z;
@@ -102,7 +107,7 @@ export const spaceSystems: SystemRegistry = {
         }
       }
     },
-    { topic: "3d", stages: (p) => [{ stage: "move", tag: p.tag }, { stage: "sense", tag: p.blocks ?? [] }] },
+    { topic: "3d", stages: (p) => [{ stage: "move", tag: p.tag }, { stage: "sense", tag: p.blocks ?? [] }], check: (p, def) => heightProblem(def, p.tag, "tag", true) ?? heightProblem(def, p.blocks, "blocks", true) },
   ),
 
   standOnTerrain: system(
@@ -118,6 +123,6 @@ export const spaceSystems: SystemRegistry = {
         }
       }
     },
-    { topic: "3d", stages: stageOf("place") },
+    { topic: "3d", stages: stageOf("place"), check: (p, def) => heightProblem(def, p.tag, "tag") },
   ),
 };

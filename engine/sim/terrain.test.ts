@@ -68,6 +68,15 @@ test("검증: 지형은 3D 씬에서 world 와 같은 크기, 높이는 숫자�
   bad({ terrain: { ...hill, bands: [{ above: 50, color: "#fff" }, { above: 10, color: "#000" }] } }, "bands[1]");
   bad({ terrain: { ...hill, color: "" } }, "terrain.color");
   bad({ systems: [...walk, { use: "move", with: { tag: "hero" } }] }, "move 와 move3d 가 둘 다");
+  bad({ systems: [...walk, { use: "moveAndCollide", with: { tag: "hero" } }] }, "moveAndCollide 와 move3d 가 둘 다");
+  bad({ terrain: { ...hill, side: null } as unknown as TerrainDef }, "terrain.side");
+  const flat = (hero: PrefabDef) => ({ prefabs: { ...def().prefabs, hero } });
+  bad(flat({ components: { hero: {} }, collider: { w: 20, h: 20 } }), "height 컴포넌트가 없다");
+  bad(flat({ components: { hero: {}, height: {} }, collider: { w: 20, h: 20 } }), "height.tall 이 0");
+  bad({ prefabs: { ...def().prefabs, crate: { components: { crate: {} }, collider: { w: 40, h: 40 } } } }, "blocks: 프리팹 \"crate\" 에 height");
+  bad({ ...flat({ components: { hero: {} } }), systems: [{ use: "gravity", with: { tag: "hero", g: 10, axis: "z" } }] }, "height 컴포넌트가 없다");
+  const mixed = def({ scenes: { menu: { camera: { follow: "hero" }, systems: [] }, play: {} }, startScene: "menu" });
+  assert.deepEqual(validateDef(mixed, builtinSystems), [], "게임에서 물려받은 지형은 2D 씬에서 그냥 쓰이지 않는다");
 });
 
 test("move3d: 공중에서 떨어져 땅에 서고 (landEvent), 서 있으면 onGround 가 유지된다", () => {
@@ -149,4 +158,23 @@ test("겹침: 둘 다 height 가 있으면 높이 구간도 겹쳐야 닿는다 
   const at = [{ prefab: "hero", pos: { x: 50, y: 100 } }, { prefab: "coin", pos: { x: 50, y: 100 } }];
   assert.ok(!run(def({ initial: at, systems }), 5).events.includes("got"), "키 40 인 몸은 z 100 의 동전에 닿지 않는다");
   assert.ok(run(def({ initial: at, systems }, { components: { hero: {}, height: { z: 0, vz: 600, tall: 40 } } }), 20).events.includes("got"), "뛰어오르면 닿는다");
+});
+
+test("move3d: 오르막을 달리다 뛰어오르는 동안은 onGround 가 아니다 (공중에서 다시 뛸 수 없다)", () => {
+  const d = def({ initial: [{ prefab: "hero", pos: { x: 210, y: 100 } }] }, { vel: { x: 100, y: 0 } });
+  let s = run(d, 5).s;
+  assert.ok(hero(s).ground);
+  const t = s.ecs.tables.find((x) => x.components.includes("hero"))!;
+  (t.cols["height.vz"] as number[])[0] = 400; // 뛰어오른다 (jump 모듈이 하는 일)
+  for (let i = 0; i < 10; i++) {
+    s = step(d, builtinSystems, s, []);
+    const h = hero(s);
+    assert.ok(!h.ground && h.z > terrainHeight(hill, h.x, 100)!, `틱 ${i}: ${JSON.stringify(h)}`);
+  }
+});
+
+test("move3d: 땅보다 낮게 놓인 엔티티는 땅 위로 올라오고 속도를 잃지 않는다", () => {
+  const d = def({ initial: [{ prefab: "hero", pos: { x: 250, y: 100 } }] }, { vel: { x: 100, y: 0 } });
+  const h = hero(run(d, 1).s);
+  assert.ok(h.x === 252 && Math.abs(h.z - 26) < 1e-6 && h.ground, JSON.stringify(h));
 });

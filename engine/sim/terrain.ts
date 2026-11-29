@@ -35,7 +35,9 @@ export function terrainErrors(def: GameDef, sceneOf: (name: string) => GameDef):
     const t = d.terrain;
     if (!t) continue;
     if (where === "" && def.scenes) continue; // 씬이 있는 게임은 씬마다 본다
-    need(d.camera?.orbit, `${where}terrain: camera.orbit 이 있는 씬(3D)에서만 쓴다`);
+    // 게임에서 물려받은 지형은 2D 씬(타이틀 등)에서 그냥 쓰이지 않는다. 그 자리에 직접 적은 지형만 3D 씬이어야 한다
+    const own = where === "" ? true : def.scenes?.[where.slice("scenes.".length, -1)]?.terrain !== undefined;
+    if (own) need(d.camera?.orbit, `${where}terrain: camera.orbit 이 있는 씬(3D)에서만 쓴다`);
     const rows = Array.isArray(t.heights) ? t.heights : [];
     const w = Array.isArray(rows[0]) ? rows[0].length : 0;
     if (isNum(t.cell) && t.cell > 0 && w >= 2 && rows.length >= 2)
@@ -55,7 +57,7 @@ export function terrainErrors(def: GameDef, sceneOf: (name: string) => GameDef):
       if (isNum(b?.above)) last = b.above;
     }
     need(t.bands === undefined || Array.isArray(t.bands), `${where}terrain.bands: 배열`);
-    need(t.side === undefined || (typeof t.side.color === "string" && t.side.color !== "" && isNum(t.side.to)), `${where}terrain.side: { color, to } (to 는 옆면이 내려가는 z)`);
+    need(t.side === undefined || (typeof t.side === "object" && t.side !== null && typeof t.side.color === "string" && t.side.color !== "" && isNum(t.side.to)), `${where}terrain.side: { color, to } (to 는 옆면이 내려가는 z)`);
   }
   return errs;
 }

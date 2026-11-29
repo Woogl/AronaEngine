@@ -562,6 +562,7 @@
     "import engine/sim/prefabs.ts MAX_CHILD_DEPTH",
     "import engine/sim/prefabs.ts MAX_EXTENDS_DEPTH",
     "import engine/sim/prefabs.ts extendsChain",
+    "import engine/sim/prefabs.ts heightProblem",
     "import engine/sim/prefabs.ts resolvePrefab",
     "import engine/sim/spatial.ts forEachCandidate",
     "import engine/sim/systems.ts builtinSystems",

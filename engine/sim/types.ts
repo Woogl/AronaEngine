@@ -416,7 +416,6 @@ export interface OrbitDef {
   fov?: number; // 세로 시야각 (도, 기본 40)
 }
 
-/** 3D 빛: 한 방향에서 오는 빛 + 고르게 밝히는 빛, 멀수록 색에 묻히는 안개 */
 /** 3D 지형 (높이맵). 충돌(move3d·standOnTerrain)과 그림이 같은 면을 쓴다 */
 export interface TerrainDef {
   /** 칸 한 변의 길이 (월드 px) */
@@ -431,6 +430,7 @@ export interface TerrainDef {
   side?: { color: string; to: number };
 }
 
+/** 3D 빛: 한 방향에서 오는 빛 + 고르게 밝히는 빛, 멀수록 색에 묻히는 안개 */
 export interface LightDef {
   from?: number[]; // 빛이 오는 쪽 [x, y, z] (기본 [-0.4, 0.5, 0.8])
   ambient?: number; // 빛을 등진 면의 밝기 0..1 (기본 0.45)

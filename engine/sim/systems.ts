@@ -14,6 +14,7 @@ import { dialogueSystems } from "./dialogue.ts";
 import { uiSystems } from "./ui.ts";
 import { tweenSystems } from "./tween.ts";
 import { spaceSystems } from "./space.ts";
+import { heightProblem } from "./prefabs.ts";
 import type { SystemRegistry } from "./types.ts";
 
 /** 두 행이 겹치는가 (원·사각 모든 조합 정확히, 원은 w 가 지름).
@@ -169,7 +170,7 @@ export const builtinSystems: SystemRegistry = {
         if (vz) for (let r = 0; r < t.ids.length; r++) vz[r] = Math.max(-max, vz[r] - dv);
       } else for (let r = 0; r < t.ids.length; r++) c.vy[r] = Math.min(max, c.vy[r] + dv);
     }
-  }, { stages: stageOf("steer") }),
+  }, { stages: stageOf("steer"), check: (p, def) => (p.axis === "z" ? heightProblem(def, p.tag, "tag") : undefined) }),
 
   moveAndCollide: system(
     { tag: tags(), platforms: opt(tags()), landEvent: opt(emits()), landSpeed: opt(num(), 200) },
