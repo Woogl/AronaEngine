@@ -37,6 +37,8 @@
     "fall": {"wave":"sawtooth","freq":500,"freqEnd":90,"duration":0.4,"volume":0.14}
   },
   "sfx": {"pickup":"pickup","scene":"begin","hop":"hop","land":"thud","fell":"fall","awake":"wake"},
+  "music": {"peaks":{"file":"peaks","volume":0.5}},
+  "bgm": "peaks",
   "hud": [],
   "terrain": {
     "cell": 60,

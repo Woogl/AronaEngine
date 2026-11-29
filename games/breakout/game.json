@@ -37,35 +37,7 @@
     "layers": [{"sprite":"reef","x":0,"y":600,"scale":5,"parallax":0,"drift":6,"fillBelow":"#063b47"}]
   },
   "bgm": "reef",
-  "music": {
-    "title": {
-      "bpm": 92,
-      "voices": [
-        {"wave":"sine","volume":0.11,"notes":"C3 _ _ _ G2 _ _ _ A2 _ _ _ E2 _ _ _"},
-        {
-          "wave": "triangle",
-          "volume": 0.08,
-          "notes": "E5 - G5 - C6 - G5 - D5 - G5 - B5 - G5 - C5 - E5 - A5 - E5 - B4 - E5 - G5 - E5 -"
-        }
-      ]
-    },
-    "reef": {
-      "bpm": 116,
-      "voices": [
-        {
-          "wave": "sine",
-          "volume": 0.13,
-          "notes": "C3 - C3 G2 - G2 C3 - A2 - A2 E2 - E2 A2 - F2 - F2 C3 - C3 F2 - G2 - G2 D3 - D3 G2 -"
-        },
-        {
-          "wave": "triangle",
-          "volume": 0.07,
-          "notes": "E5 G5 C6 G5 A5 G5 E5 D5 C5 E5 A5 E5 G5 E5 C5 A4 F5 A5 C6 A5 G5 F5 D5 C5 D5 G5 B5 G5 A5 G5 D5 B4"
-        },
-        {"wave":"square","volume":0.02,"notes":"- - C7 - - - - - - - A6 - - - - - - - F6 - - - - - - - G6 - - - - -"}
-      ]
-    }
-  },
+  "music": {"title":{"file":"title","volume":0.5},"reef":{"file":"reef","volume":0.5}},
   "components": {
     "player": {},
     "ball": {},

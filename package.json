@@ -1,6 +1,6 @@
 {
   "name": "arona-engine",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "scripts": {
     "postinstall": "node tools/schema.ts && node tools/assemble.ts",
     "typecheck": "tsc",
@@ -27,6 +27,7 @@
     "assemble": "node tools/assemble.ts",
     "migrate": "node tools/migrate.ts",
     "api": "node tools/api-surface.ts",
+    "release": "node tools/release.ts",
     "records:get": "node tools/records.ts",
     "pretest": "node tools/assemble.ts",
     "presim": "node tools/assemble.ts",

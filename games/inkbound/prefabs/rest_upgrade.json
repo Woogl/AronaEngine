@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "ui_button",
+  "components": {"option":{"what":"upgrade"},"label":{"text":"다듬기: 카드 강화"}}
+}

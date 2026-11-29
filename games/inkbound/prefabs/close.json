@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"close":{},"label":{"text":"닫기 (Esc)","size":15,"color":"#f4ead3"}},
+  "collider": {"w":110,"h":36},
+  "color": "#5a3e2b",
+  "z": 30
+}
