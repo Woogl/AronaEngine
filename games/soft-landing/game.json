@@ -90,6 +90,8 @@
     "fell": {"file":"fell","volume":0.7}
   },
   "sfx": {"pop":"pop","shatter":"shatter","thud":"thud","boom":"boom","landed":"landed","fell":"fell"},
+  "music": {"space":{"file":"space","volume":0.5}},
+  "bgm": "space",
   "particles": {
     "dust": {
       "count": 10,
