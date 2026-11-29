@@ -70,7 +70,7 @@ const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱�
     const kind = numCol(t, F.item.kind);
     for (let r = 0; r < t.ids.length; r++) {
       const k = kind?.[r] ?? 0;
-      const gone = (k === 2 && v[V.hasWing]) || (k === 3 && v[V.hasDash]) || (k === 4 && v[V.shardGate]) || (k === 5 && v[V.shardCrypt]) || (k === 6 && v[V.shardForest]) || (k === 7 && v[V.hasDagger]) || (k === 8 && v[V.shardCaverns]);
+      const gone = (k === 2 && v[V.hasWing]) || (k === 3 && v[V.hasDash]) || (k === 4 && v[V.shardGate]) || (k === 5 && v[V.shardCrypt]) || (k === 6 && v[V.shardForest]) || (k === 7 && (v[V.hasDagger] || !v[V.dragonDown])) || (k === 8 && v[V.shardCaverns]);
       if (gone) ctx.destroy(t.ids[r]);
     }
   }
@@ -535,18 +535,18 @@ const forestFoes = system(
 );
 
 /**
- * 동굴의 적. 두꺼비: toadSight 안 같은 높이에 주인공이 오면 그쪽을 보고, tongueRange 안이면 혀를 뻗고(attack: tongueAt 틱에 앞에 tongue, attackTicks 뒤 idle),
- * 아니면 hopEvery 틱마다 hopSpeed·hopJump 로 뛰어 다가온다 (jump, 내려앉을 곳이 낭떠러지·가시면 뛰지 않는다).
+ * 동굴의 적. 두꺼비: toadSight 안 (높이 차 toadHeight 안)에 주인공이 오면 그쪽을 보고, tongueRange 안이면 혀를 뻗고(attack: tongueAt 틱에 앞에 tongue, attackTicks 뒤 idle),
+ * 아니면 hopEvery 틱마다 hopSpeed·hopJump 로 뛰어 다가온다 (jump, hopLook px 앞 내려앉을 곳이 낭떠러지·가시면 뛰지 않는다).
  * 떠도는 혼령(spirit): 처음 자리에서 spiritBob px 일렁이고, 밀려나면 돌아간다 (쏘기는 shoot 모듈).
  * 인어 괴물: 물속 처음 자리에 숨어 있다가(lurk, 보이지 않음) lurkTicks 가 지나고 주인공이 위쪽 leapRange 안에 오면 leapSpeed 로 뛰어올라(leap) waterFall 중력으로 물에 돌아간다.
- * 드래곤(중간 보스): dragonSight 안에 주인공이 오면, 등 뒤에 있으면 꼬리를 휘두르며 돌아서고(tail: tailAt 틱에 등 뒤 sweep·lashEvent, tailTicks 뒤 반대쪽을 본다),
+ * 드래곤(중간 보스): dragonSight 안 (높이 차 dragonHeight 안)에 주인공이 오면, 등 뒤 turnGap 너머에 있으면 꼬리를 휘두르며 돌아서고(tail: tailAt 틱에 등 뒤 sweep·lashEvent, tailTicks 뒤 반대쪽을 본다),
  * 앞에 있으면 breathEvery 틱마다 불을 뿜는다(breath: breathAt 틱에 입 앞 flame 과 바닥을 기는 fire 를 fireSpeed 로·blazeEvent)
  */
 const cavernFoes = system(
   {
-    toadSight: num(), hopEvery: num(), hopSpeed: num(), hopJump: num(), tongueRange: num(), tongueAt: num(), attackTicks: num(), tongue: ref("prefab"),
+    toadSight: num(), toadHeight: num(), hopLook: num(), hopEvery: num(), hopSpeed: num(), hopJump: num(), tongueRange: num(), tongueAt: num(), attackTicks: num(), tongue: ref("prefab"),
     spiritBob: num(), leapRange: num(), leapSpeed: num(), leapDrift: num(), lurkTicks: num(), waterFall: num(),
-    dragonSight: num(), breathEvery: num(), breathAt: num(), breathTicks: num(), tailAt: num(), tailTicks: num(),
+    dragonSight: num(), dragonHeight: num(), turnGap: num(), breathEvery: num(), breathAt: num(), breathTicks: num(), tailAt: num(), tailTicks: num(),
     flame: ref("prefab"), sweep: ref("prefab"), fire: ref("prefab"), fireSpeed: num(), blazeEvent: emits(), lashEvent: emits(),
   },
   "두꺼비 뛰어 다가와 혀 뻗기·혼령 일렁임·인어 괴물 물에서 뛰어오르기·드래곤 불 뿜기와 꼬리 치며 돌아서기. foes 뒤, foeKnock 앞에 둔다",
@@ -567,10 +567,10 @@ const cavernFoes = system(
         if (tk >= p.attackTicks) ctx.setFsm(id, "idle");
         return;
       }
-      if (!h || Math.abs(dx) > p.toadSight || Math.abs(h.y - c.y[r]) > 64 || !c.onGround[r]) return;
+      if (!h || Math.abs(dx) > p.toadSight || Math.abs(h.y - c.y[r]) > p.toadHeight || !c.onGround[r]) return;
       c.facing[r] = sign(dx);
       if (Math.abs(dx) < p.tongueRange) return ctx.setFsm(id, "attack");
-      const land = c.x[r] + f() * 56, foot = c.y[r] + c.h[r] / 2 + 4;
+      const land = c.x[r] + f() * p.hopLook, foot = c.y[r] + c.h[r] / 2 + 4;
       if (tk >= p.hopEvery && groundAt(ctx.def, land, foot) && !hazardAt(ctx.def, land, foot - 8)) {
         [c.vx[r], c.vy[r]] = [f() * p.hopSpeed, -p.hopJump];
         ctx.setFsm(id, "jump");
@@ -627,8 +627,8 @@ const cavernFoes = system(
         }
         return;
       }
-      if (!h || Math.abs(h.x - c.x[r]) > p.dragonSight || Math.abs(h.y - c.y[r]) > 160) return;
-      if (sign(h.x - c.x[r]) !== f) ctx.setFsm(id, "tail");
+      if (!h || Math.abs(h.x - c.x[r]) > p.dragonSight || Math.abs(h.y - c.y[r]) > p.dragonHeight) return;
+      if (sign(h.x - c.x[r]) !== f && Math.abs(h.x - c.x[r]) > p.turnGap) ctx.setFsm(id, "tail"); // 바로 위(turnGap 안)에 있으면 돌아서지 않는다
       else if (tk >= p.breathEvery) ctx.setFsm(id, "breath");
     });
   },
@@ -722,7 +722,7 @@ const rules = system(
         const stunT = Number(foe0?.components.foe?.heavy) ? p.bossStunTicks : p.stunTicks;
         ctx.setField(e.b, F.foe.stun, stunT);
         ctx.setField(e.b, F.foe.stunMax, stunT);
-        ctx.setField(e.b, F.foe.kdir, face(s.facing));
+        ctx.setField(e.b, F.foe.kdir, s.components.blade ? sign(s.vel.x) : face(s.facing)); // 단검은 날아간 쪽으로
         continue;
       }
       const foe = ctx.get(e.b);
@@ -817,7 +817,7 @@ const rules = system(
     for (const e of ctx.events("hint")) [v[V.banner], v[V.bannerT]] = [String(ctx.get(e.b)?.components.hint?.text ?? ""), 0];
     // 살점 막: 던진 단검이 꿰뚫으면 터지고, 칼로 베면 어떻게 여는지 알려 준다
     for (const e of ctx.events("pierce")) {
-      if (!ctx.alive(e.b)) continue;
+      if (!ctx.alive(e.b) || !ctx.alive(e.a)) continue;
       v[V.membraneOpen] = 1;
       ctx.spawn(p.poof, { at: e.b });
       ctx.emit(p.openEvent, e.b);

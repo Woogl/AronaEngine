@@ -256,7 +256,11 @@
         "fire": "fireball",
         "fireSpeed": 170,
         "blazeEvent": "blaze",
-        "lashEvent": "lash"
+        "lashEvent": "lash",
+        "toadHeight": 64,
+        "hopLook": 56,
+        "dragonHeight": 160,
+        "turnGap": 24
       }
     },
     {

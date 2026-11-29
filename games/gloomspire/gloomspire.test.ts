@@ -472,6 +472,10 @@ test("드래곤은 앞의 주인공에게 불을 뿜고, 등 뒤로 가면 꼬�
   assert.ok(relic, "단검이 남는다");
   place(s.state, hero(s.state)!.id, relic.pos.x, relic.pos.y);
   s.within(5, (st) => st.vars.hasDagger === 1, "단검을 줍는다");
+  const dagger = (st: State) => entities(st).filter((e) => e.components.item?.kind === 7).length;
+  assert.equal(dagger(scenario(from("caverns")).wait(2).state), 0, "드래곤을 쓰러뜨리기 전엔 단검이 없다");
+  assert.equal(dagger(scenario(from("caverns", { dragonDown: 1 })).wait(2).state), 1, "줍기 전에 나갔다 오면 단검이 그대로 있다");
+  assert.equal(dagger(scenario(from("caverns", { dragonDown: 1, hasDagger: 1 })).wait(2).state), 0, "주운 뒤엔 없다");
 });
 
 test("단검 없이는 V 가 아무것도 안 하고, 얻으면 V 로 던져 두꺼비를 쓰러뜨리고, ↑+V 는 위로 던지며, 벽에 닿으면 사라진다", () => {

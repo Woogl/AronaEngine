@@ -92,6 +92,7 @@
     ]
   },
   "initial": [
+    {"prefab":"relic_dagger","pos":{"x":1744,"y":640}},
     {"prefab":"membrane","pos":{"x":704,"y":128}},
     {"prefab":"pool","pos":{"x":1280,"y":592}},
     {"prefab":"flesh_wall","pos":{"x":648,"y":368}},
