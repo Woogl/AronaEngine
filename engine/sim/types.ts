@@ -598,16 +598,35 @@ export interface TileDef {
   platform?: boolean;
   hazard?: boolean; // 닿은 엔티티는 touchHazard 시스템이 이벤트로 알린다
   color?: string;
-  sprite?: string;
+  sprite?: string; // 그림 또는 애니메이션 이름 (애니메이션 타일: 그 씬의 시계로 돈다)
+  /** 이웃 칸 모양에 따라 그림을 고른다 (모서리·윗면 등). 맞는 규칙이 없으면 sprite */
+  autotile?: AutotileDef;
   prefab?: string; // 스폰 마커: 시작 시 이 칸 중앙에 프리팹 스폰, 타일 자체는 빈 칸
   tags?: string[]; // 게임 규칙이 tileAt 으로 읽는 표시 (예: "water", "goal"). 엔진은 쓰지 않는다
 }
 
-/** rows 의 각 문자가 legend 의 타일. " " 과 "." 은 빈 칸 */
+/** 오토타일: rules 를 위에서부터 보고 처음 맞는 규칙의 그림을 쓴다.
+ *  if 는 이웃 4칸(위·오른쪽·아래·왼쪽) 또는 8칸(위부터 시계 방향: 위·오른위·오른쪽·오른아래·아래·왼아래·왼쪽·왼위)의 모양:
+ *  "1" 같은 무리, "0" 다른 칸, "*" 상관없음. 같은 무리 = 같은 문자이거나 join 에 든 문자, 맵 밖은 같은 무리로 본다 */
+export interface AutotileDef {
+  join?: string;
+  rules: { if: string; sprite: string }[];
+}
+
+/** 그리기 전용 타일 층: 본 층(rows)과 같은 legend·tileSize 를 쓰고 충돌·마커는 없다 (autotile 은 이 층의 칸만 이웃으로 본다).
+ *  z 가 0 보다 작으면 본 층 뒤, 0 이상이면 본 층 위에서 프리팹 z 가 그 이하인 엔티티를 덮는다 (전경). parallax: 0 고정 ~ 1 월드와 같이 (기본 1) */
+export interface TileLayerDef {
+  rows: string[];
+  z: number;
+  parallax?: number;
+}
+
+/** rows 의 각 문자가 legend 의 타일. " " 과 "." 은 빈 칸. rows 가 본 층(충돌·마커, 늘 모든 엔티티 아래), layers 는 그리기 전용 층 */
 export interface TilemapDef {
   tileSize: number;
   legend: Record<string, TileDef>;
   rows: string[];
+  layers?: TileLayerDef[];
 }
 
 /** 효과음: 신스(wave) 또는 오디오 파일(file) */
