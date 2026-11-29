@@ -274,7 +274,13 @@ export function gameSchema(registry: SystemRegistry): S {
         ),
         initial,
         tilemap,
-        sounds: map(obj({ wave, freq: num, freqEnd: num, duration: num, volume: num }, ["wave", "freq", "duration"])),
+        audio: { ...map(obj({ src: str }, ["src"])), description: "생성물 (audio/ 폴더)" },
+        sounds: map({
+          oneOf: [
+            obj({ wave, freq: num, freqEnd: num, duration: num, volume: num }, ["wave", "freq", "duration"]),
+            obj({ file: str, volume: num }, ["file"]),
+          ],
+        }),
         sfx: map(str),
         systems,
         hud,
@@ -313,17 +319,31 @@ export function gameSchema(registry: SystemRegistry): S {
           ),
         ),
         fx: { ...map(str), description: "이벤트 타입 → 파티클 이름" },
-        music: map(
-          obj(
-            {
-              bpm: num,
-              stepsPerBeat: num,
-              loop: bool,
-              voices: arr(obj({ wave, notes: { ...str, description: "C4 E4 G4 - _ (- 쉼표, _ 늘임)" }, volume: num }, ["wave", "notes"])),
-            },
-            ["bpm", "voices"],
-          ),
-        ),
+        music: map({
+          oneOf: [
+            obj(
+              {
+                bpm: num,
+                stepsPerBeat: num,
+                loop: bool,
+                voices: arr(obj({ wave, notes: { ...str, description: "C4 E4 G4 - _ (- 쉼표, _ 늘임)" }, volume: num }, ["wave", "notes"])),
+              },
+              ["bpm", "voices"],
+            ),
+            obj(
+              {
+                file: str,
+                bpm: num,
+                offset: num,
+                loop: bool,
+                loopStart: num,
+                loopEnd: num,
+                volume: num,
+              },
+              ["file"],
+            ),
+          ],
+        }),
         bgm: str,
         scenes: map(
           obj({
@@ -381,6 +401,8 @@ export function gameSchema(registry: SystemRegistry): S {
         },
         save: obj({ vars: arr(str) }, ["vars"]),
         volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
+        musicVolume: str,
+        sfxVolume: str,
         keySettings: { ...str, description: "키 설정 화면을 여는 이벤트 이름 (설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다" },
         online: { ...str, description: "온라인 방 화면을 여는 이벤트 이름 (players.count 2 이상). 브라우저가 두 기기를 서버 없이 직접 이어(WebRTC) 같은 판을 돌린다: 기기마다 한 플레이어, 방을 만든 쪽이 1번" },
         touch: touchSchema,
