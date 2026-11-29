@@ -1,6 +1,6 @@
 # game.json 2D 기능
 
-> game.json 의 2D 기능(컴포넌트·프리팹·입력·타일맵·카메라·물리)을 쓸 때 읽는다. 그림·연출은 [game-art.md](game-art.md), 폴더 구조·새 게임은 [game.md](game.md), 씬·화면 흐름은 [game-flow.md](game-flow.md), 핵심 원칙은 [AGENTS.md](../../AGENTS.md). 3D 가 들어오면 같은 꼴로 game-3d.md 를 둔다.
+> game.json 의 2D 기능(컴포넌트·프리팹·입력·타일맵·카메라·물리)을 쓸 때 읽는다. 그림·연출은 [game-art.md](game-art.md), 폴더 구조·새 게임은 [game.md](game.md), 씬·화면 흐름은 [game-flow.md](game-flow.md), 핵심 원칙은 [AGENTS.md](../../AGENTS.md). 3D 는 [game-3d.md](game-3d.md).
 
 - 컴포넌트: `components: { "health": { "hp": 3 }, "player": {} }` 로 선언 (값 = 기본값, 그 타입이 필드 타입, `{}` 는 태그). 프리팹은 `"components": { "player": {}, "health": { "hp": 5 } }` 처럼 붙이고 일부 필드만 덮어쓴다. 시스템의 `tag`·`a`·`b` 파라미터는 컴포넌트 이름, 필드는 `"health.hp"` 처럼 쓴다 (`countdown.field`, shoot 의 `onlyIf`). 선언 안 된 컴포넌트·필드, 타입이 틀린 값은 검증기가 거부한다. 빌트인 컴포넌트(선언 불필요)는 `schema/systems.md` 참고. 엔티티 고정 필드 `pos vel collider color sprite facing onGround animStart` 중 `collider` 는 충돌 모양 `{ "shape": "rect"|"circle", "w", "h" }` (pos 가 가운데, 원은 w = h = 지름, 기본 rect 16×16, shape 를 안 적으면 rect). 저장소의 코어 열은 `x y vx vy w h shape color sprite facing onGround animStart prefab`.
 - 프리팹 상속·자식: `"tank": { "extends": "enemy", "components": { "hp": { "v": 9 } } }` 처럼 이어받아 일부만 덮어쓴다 (components 는 필드별로 합침, 최대 2단계, 덤프의 `prefabs` 에 풀린 최종 값). `"children": [{ "prefab": "gun", "offset": { "x": 8, "y": 0 } }]` 은 부모와 함께 생성되어 빌트인 `parent` 컴포넌트를 받고, `followParent` 시스템(이동·충돌 뒤)이 부모 위치·facing 을 따라가게 하며 부모를 지우면 자식도 함께 지워진다. 벡터(`pos vel`)와 `collider` 는 항목별로 적는다 (안 적은 항목은 부모 값, 없으면 0·collider rect 16×16). 그리는 순서는 프리팹 `z`(클수록 위, 기본 0, 같으면 생성 순).

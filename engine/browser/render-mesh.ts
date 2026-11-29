@@ -1,0 +1,184 @@
+// 3D 그리기 (WebGPU): 그리기 목록의 mesh 명령을 깊이 버퍼로 그린다. 같은 입체는 인스턴스로 한 번에, 비치는(alpha) 것은 먼 것부터 나중에.
+// 빛은 한 방향 빛 + 고른 빛(하늘 쪽 면이 조금 더 밝다) + 안개. 눈의 축은 sim 의 viewAxes 와 같은 값을 쓴다 (판정과 화면이 어긋나지 않게).
+import { buildMesh, MESH_VERTEX_FLOATS } from "./mesh-build.ts";
+import { parseColor } from "./render-atlas.ts";
+import { viewAxes, type View3d } from "../sim/camera.ts";
+import type { DrawCmd } from "../sim/draw.ts";
+import type { SolidSpriteDef } from "../sim/types.ts";
+
+export type MeshCmd = Extract<DrawCmd, { k: "mesh" }>;
+/** 깊이 버퍼 형식 (2D 파이프라인도 3D 를 쓰는 게임에서는 같은 패스에 그리므로 이 형식을 안다) */
+export const DEPTH_FORMAT: GPUTextureFormat = "depth24plus";
+
+const BUF = { COPY_DST: 8, VERTEX: 32, UNIFORM: 64 };
+const INSTANCE_FLOATS = 12; // 자리 x·y·z + 배율, cos·sin·투명도·빈칸, 곱하는 색 r·g·b·a
+const UNIFORM_FLOATS = 32; // viewProj 16 + eye 4 + light 4 + fogColor 4 + fog 4
+/** 가까운·먼 면: 눈에서 바라보는 점까지 거리의 배수 */
+const NEAR_RATIO = 0.02, FAR_RATIO = 100;
+
+const SHADER = /* wgsl */ `
+struct U { viewProj: mat4x4f, eye: vec4f, light: vec4f, fogColor: vec4f, fog: vec4f };
+@group(0) @binding(0) var<uniform> u: U;
+struct VIn {
+  @location(0) pos: vec3f,
+  @location(1) normal: vec3f,
+  @location(2) color: vec3f,
+  @location(3) place: vec4f, // 발 자리 x, y, z + 배율
+  @location(4) turn: vec4f,  // cos, sin (z 축 둘레), 투명도
+  @location(5) tint: vec4f,
+};
+struct VOut { @builtin(position) clip: vec4f, @location(0) normal: vec3f, @location(1) color: vec4f, @location(2) world: vec3f };
+
+@vertex fn vs(v: VIn) -> VOut {
+  let c = v.turn.x;
+  let s = v.turn.y;
+  let p = v.pos * v.place.w;
+  let world = vec3f(p.x * c - p.y * s, p.x * s + p.y * c, p.z) + v.place.xyz;
+  var o: VOut;
+  o.clip = u.viewProj * vec4f(world, 1.0);
+  o.normal = vec3f(v.normal.x * c - v.normal.y * s, v.normal.x * s + v.normal.y * c, v.normal.z);
+  o.color = vec4f(v.color * v.tint.rgb, v.tint.a * v.turn.z);
+  o.world = world;
+  return o;
+}
+
+@fragment fn fs(o: VOut) -> @location(0) vec4f {
+  let n = normalize(o.normal);
+  let direct = max(dot(n, u.light.xyz), 0.0);
+  let sky = 0.75 + 0.25 * (0.5 + 0.5 * n.z); // 고른 빛: 하늘을 보는 면이 조금 더 밝다
+  var rgb = o.color.rgb * (u.light.w * sky + (1.0 - u.light.w) * direct);
+  if (u.fogColor.a > 0.5) {
+    let d = distance(o.world, u.eye.xyz);
+    rgb = mix(rgb, u.fogColor.rgb, clamp((d - u.fog.x) / max(u.fog.y - u.fog.x, 0.000001), 0.0, 1.0));
+  }
+  return vec4f(rgb * o.color.a, o.color.a); // 미리 곱한 알파 (2D 파이프라인과 같은 섞기 식)
+}
+`;
+
+/** 눈 → 클립 좌표 행렬 (열 우선 16칸). aspect: 화면 가로/세로, shift: 화면 흔들림을 클립 좌표 비율로 */
+export function viewProjection(view: View3d, width: number, height: number): Float32Array {
+  const { right, up, forward, t } = viewAxes(view);
+  const e = view.eye;
+  const dist = Math.hypot(view.target[0] - e[0], view.target[1] - e[1], view.target[2] - e[2]) || 1;
+  const near = dist * NEAR_RATIO, far = dist * FAR_RATIO;
+  const a = far / (far - near), b = (-near * far) / (far - near);
+  const kx = (t * height) / width, shiftX = ((view.shift?.x ?? 0) * 2) / width, shiftY = (-(view.shift?.y ?? 0) * 2) / height;
+  const row = (v: readonly number[], w: number) => [v[0], v[1], v[2], -(v[0] * e[0] + v[1] * e[1] + v[2] * e[2]) + w];
+  const add = (p: readonly number[], q: readonly number[], k: number) => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k];
+  const rows = [
+    row(add([right[0] * kx, right[1] * kx, right[2] * kx], forward, shiftX), 0),
+    row(add([up[0] * t, up[1] * t, up[2] * t], forward, shiftY), 0),
+    row([forward[0] * a, forward[1] * a, forward[2] * a], b),
+    row(forward, 0),
+  ];
+  const m = new Float32Array(16);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) m[c * 4 + r] = rows[r][c];
+  return m;
+}
+
+/** 3D 그리기 준비. samples: 멀티샘플 수 (2D 파이프라인과 같은 패스라 같아야 한다) */
+export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFormat, samples: number) {
+  const module = device.createShaderModule({ code: SHADER });
+  const layout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: 3, buffer: {} }] });
+  const vertex: GPUVertexState = {
+    module,
+    entryPoint: "vs",
+    buffers: [
+      { arrayStride: MESH_VERTEX_FLOATS * 4, attributes: [0, 1, 2].map((l) => ({ shaderLocation: l, offset: l * 12, format: "float32x3" as GPUVertexFormat })) },
+      { arrayStride: INSTANCE_FLOATS * 4, stepMode: "instance", attributes: [3, 4, 5].map((l) => ({ shaderLocation: l, offset: (l - 3) * 16, format: "float32x4" as GPUVertexFormat })) },
+    ],
+  };
+  const blend: GPUBlendState = { color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } };
+  const pipeline = (depthWrite: boolean) =>
+    device.createRenderPipelineAsync({
+      layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+      vertex,
+      fragment: { module, entryPoint: "fs", targets: [{ format, blend }] },
+      primitive: { topology: "triangle-list", cullMode: "back", frontFace: "cw" }, // 좌표가 왼손 좌표계라 바깥에서 본 면이 시계 방향이다
+      depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: depthWrite, depthCompare: "less" },
+      multisample: { count: samples },
+    });
+  const [solid, sheer] = await Promise.all([pipeline(true), pipeline(false)]);
+
+  const meshes = new WeakMap<SolidSpriteDef, { buffer: GPUBuffer; count: number }>();
+  const meshOf = (sp: SolidSpriteDef) => {
+    let m = meshes.get(sp);
+    if (!m) {
+      const data = buildMesh(sp);
+      const buffer = device.createBuffer({ size: Math.max(data.byteLength, 4), usage: BUF.VERTEX | BUF.COPY_DST });
+      device.queue.writeBuffer(buffer, 0, data);
+      meshes.set(sp, (m = { buffer, count: data.length / MESH_VERTEX_FLOATS }));
+    }
+    return m;
+  };
+  let instances = new Float32Array(INSTANCE_FLOATS * 256);
+  let ibuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
+  const views: { buffer: GPUBuffer; bind: GPUBindGroup }[] = []; // 눈마다 유니폼 하나 (한 프레임에 여러 3D 씬이 겹칠 수 있다)
+  type Draw = { mesh: { buffer: GPUBuffer; count: number }; first: number; count: number; sheer: boolean };
+  let plans: { bind: GPUBindGroup; draws: Draw[] }[] = [];
+
+  return {
+    /** 이번 프레임의 3D 묶음들(같은 눈으로 이어진 mesh 명령)을 GPU 버퍼에 올린다. 그 뒤 draw(pass, 묶음 번호) */
+    prepare(batches: MeshCmd[][], width: number, height: number) {
+      plans = [];
+      let n = 0;
+      const put = (c: MeshCmd) => {
+        if ((n + 1) * INSTANCE_FLOATS > instances.length) {
+          const bigger = new Float32Array(instances.length * 2);
+          bigger.set(instances);
+          instances = bigger;
+        }
+        const o = n++ * INSTANCE_FLOATS, a = instances, rad = (c.angle * Math.PI) / 180, tint = parseColor(c.color);
+        a[o] = c.x, a[o + 1] = c.y, a[o + 2] = c.z, a[o + 3] = c.scale;
+        a[o + 4] = Math.cos(rad), a[o + 5] = Math.sin(rad), a[o + 6] = c.alpha ?? 1, a[o + 7] = 0;
+        a[o + 8] = tint[0], a[o + 9] = tint[1], a[o + 10] = tint[2], a[o + 11] = tint[3];
+      };
+      batches.forEach((cmds, i) => {
+        const view = cmds[0].view;
+        while (views.length <= i) {
+          const buffer = device.createBuffer({ size: UNIFORM_FLOATS * 4, usage: BUF.UNIFORM | BUF.COPY_DST });
+          views.push({ buffer, bind: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer } }] }) });
+        }
+        const u = new Float32Array(UNIFORM_FLOATS), l = view.light, len = Math.hypot(l.from[0], l.from[1], l.from[2]) || 1;
+        u.set(viewProjection(view, width, height), 0);
+        u.set([view.eye[0], view.eye[1], view.eye[2], 1, l.from[0] / len, l.from[1] / len, l.from[2] / len, l.ambient], 16);
+        if (l.fog) u.set([...parseColor(l.fog.color).slice(0, 3), 1, l.fog.start, l.fog.end, 0, 0], 24);
+        device.queue.writeBuffer(views[i].buffer, 0, u);
+        // 안 비치는 것은 입체별로 모아 인스턴스로, 비치는 것은 눈에서 먼 것부터 하나씩
+        const draws: Draw[] = [];
+        const groups = new Map<SolidSpriteDef, MeshCmd[]>();
+        const clear: MeshCmd[] = [];
+        for (const c of cmds) {
+          if ((c.alpha ?? 1) < 1 || parseColor(c.color)[3] < 1) clear.push(c);
+          else groups.get(c.mesh)?.push(c) ?? groups.set(c.mesh, [c]);
+        }
+        for (const [sp, list] of groups) {
+          draws.push({ mesh: meshOf(sp), first: n, count: list.length, sheer: false });
+          list.forEach(put);
+        }
+        const far = (c: MeshCmd) => (c.x - view.eye[0]) ** 2 + (c.y - view.eye[1]) ** 2 + (c.z - view.eye[2]) ** 2;
+        for (const c of clear.sort((p, q) => far(q) - far(p))) {
+          draws.push({ mesh: meshOf(c.mesh), first: n, count: 1, sheer: true });
+          put(c);
+        }
+        plans.push({ bind: views[i].bind, draws });
+      });
+      if (ibuf.size < n * INSTANCE_FLOATS * 4) {
+        ibuf.destroy();
+        ibuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
+      }
+      if (n) device.queue.writeBuffer(ibuf, 0, instances, 0, n * INSTANCE_FLOATS);
+    },
+    draw(pass: GPURenderPassEncoder, batch: number) {
+      const plan = plans[batch];
+      pass.setBindGroup(0, plan.bind);
+      pass.setVertexBuffer(1, ibuf);
+      for (const d of plan.draws) {
+        if (!d.mesh.count) continue;
+        pass.setPipeline(d.sheer ? sheer : solid);
+        pass.setVertexBuffer(0, d.mesh.buffer);
+        pass.draw(d.mesh.count, d.count, 0, d.first);
+      }
+    },
+  };
+}

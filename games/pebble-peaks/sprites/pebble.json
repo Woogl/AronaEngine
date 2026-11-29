@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "solids": [
+    {"shape":"ball","size":[46,46,40],"at":[0,0,24],"color":"#9aa3ad"},
+    {"shape":"ball","size":[10,10,12],"at":[18,-9,30],"color":"#ffffff"},
+    {"shape":"ball","size":[10,10,12],"at":[18,9,30],"color":"#ffffff"},
+    {"shape":"ball","size":[5,5,6],"at":[22,-9,30],"color":"#20242c"},
+    {"shape":"ball","size":[5,5,6],"at":[22,9,30],"color":"#20242c"},
+    {"shape":"ball","size":[16,14,10],"at":[4,-12,5],"color":"#6b7280"},
+    {"shape":"ball","size":[16,14,10],"at":[4,12,5],"color":"#6b7280"},
+    {"shape":"cone","size":[14,14,12],"at":[-4,0,48],"color":"#6cc24a"}
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "camera": {"follow":"player","orbit":{"distance":1500,"pitch":28,"yaw":"spin"}},
+  "initial": [
+    {"prefab":"island","pos":{"x":600,"y":600}},
+    {"prefab":"tree","pos":{"x":220,"y":240}},
+    {"prefab":"tree","pos":{"x":330,"y":160}},
+    {"prefab":"tree","pos":{"x":980,"y":300}},
+    {"prefab":"tree","pos":{"x":1040,"y":420}},
+    {"prefab":"tree","pos":{"x":180,"y":900}},
+    {"prefab":"tree","pos":{"x":300,"y":1020}},
+    {"prefab":"tree","pos":{"x":900,"y":980}},
+    {"prefab":"tree","pos":{"x":1010,"y":880}},
+    {"prefab":"tree","pos":{"x":640,"y":180}},
+    {"prefab":"rock","pos":{"x":480,"y":360}},
+    {"prefab":"rock","pos":{"x":760,"y":700}},
+    {"prefab":"rock","pos":{"x":300,"y":620}},
+    {"prefab":"rock","pos":{"x":900,"y":560}},
+    {"prefab":"rock","pos":{"x":560,"y":980}},
+    {"prefab":"shard","pos":{"x":600,"y":300}},
+    {"prefab":"shard","pos":{"x":880,"y":420}},
+    {"prefab":"shard","pos":{"x":980,"y":640}},
+    {"prefab":"shard","pos":{"x":820,"y":900}},
+    {"prefab":"shard","pos":{"x":600,"y":1000}},
+    {"prefab":"shard","pos":{"x":360,"y":860}},
+    {"prefab":"shard","pos":{"x":240,"y":600}},
+    {"prefab":"shard","pos":{"x":400,"y":380}}
+  ],
+  "systems": [
+    {"use":"turnCamera","with":{"var":"spin","speed":8}},
+    {"use":"tween","with":{"tag":"shard","field":"look.angle","from":0,"to":360,"seconds":3,"repeat":"loop"}},
+    {"use":"sceneChange","with":{"action":"start","scene":"play"}}
+  ],
+  "hud": [
+    {"text":"Pebble Peaks","x":480,"y":120,"align":"center","size":56},
+    {"text":"Space · A · 클릭으로 시작","x":480,"y":480,"align":"center","size":22}
+  ]
+}

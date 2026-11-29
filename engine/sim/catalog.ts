@@ -1,4 +1,4 @@
-// 시스템 카탈로그 schema/systems.md 만들기: 빌트인·기능 모듈 시스템의 파라미터·단계·설명 한 줄씩 (npm run schema 가 쓴다).
+// 시스템 카탈로그 schema/systems.md 만들기: 빌트인·기능 모듈 시스템의 파라미터·단계·설명 한 줄씩 (npm run schema 가 쓴다). 3D 전용(topic "3d")은 schema/systems-3d.md 에 따로.
 import { CHILDREN_TAG, STAGES, systemDoc } from "./params.ts";
 import { BUILTIN_COMPONENTS } from "./components.ts";
 import { builtinSystems } from "./systems.ts";
@@ -11,8 +11,8 @@ export interface ModuleInfo {
   systems: SystemRegistry;
 }
 
-/** schema/systems.md 내용 (npm run schema 가 쓴다. 손으로 고치지 않는다) */
-export function systemsMarkdown(modules: ModuleInfo[]): string {
+/** schema/systems.md 내용 (npm run schema 가 쓴다. 손으로 고치지 않는다). topic "3d" 면 3D 전용 시스템·컴포넌트만 담은 schema/systems-3d.md 내용 */
+export function systemsMarkdown(modules: ModuleInfo[], topic?: "3d"): string {
   const own = (v: SystemRegistry[string]) => Object.entries(v.components ?? {}).map(([c, d]) => ` (전용 컴포넌트 ${c}${JSON.stringify(d.fields)}: ${d.doc})`).join("");
   const stage = (v: SystemRegistry[string]) => {
     // 파라미터 값 자리에 파라미터 이름을 넣어 어느 엔티티를 다루는지 보인다 (예: move(tag)·sense(platforms))
@@ -22,8 +22,14 @@ export function systemsMarkdown(modules: ModuleInfo[]): string {
     return uses.length ? ` [단계 ${uses.join("·")}]` : "";
   };
   const line = ([k, v]: [string, SystemRegistry[string]]) => `- **${k}** \`${systemDoc({ ...v, doc: "" }).trim()}\`${stage(v)} ${v.doc}${own(v)}`;
-  const lines = Object.entries(builtinSystems).map(line);
-  const mods = modules.flatMap((m) => [`### ${m.name} (\`modules/${m.name}\`) ${m.doc}`, ...Object.entries(m.systems).map(line)]);
+  const mine = <T extends { topic?: "3d" }>(e: [string, T]) => e[1].topic === topic;
+  const lines = Object.entries(builtinSystems).filter(mine).map(line);
+  const mods = modules.flatMap((m) => {
+    const own = Object.entries(m.systems).filter(mine);
+    return own.length ? [`### ${m.name} (\`modules/${m.name}\`) ${m.doc}`, ...own.map(line)] : [];
+  });
+  const components = `빌트인 컴포넌트 (선언 없이 사용): ${Object.entries(BUILTIN_COMPONENTS).filter(mine).map(([k, c]) => `${k}${JSON.stringify(c.fields)} ${c.doc}`).join(" / ")}`;
+  if (topic) return [`# 3D 시스템 카탈로그 (자동 생성: npm run schema)`, "", "3D 씬(camera.orbit)에서 쓰는 것만 모았다. 표기와 나머지 시스템은 schema/systems.md, 쓰는 법은 docs/rules/game-3d.md.", "", ...lines, ...mods, "", components, ""].join("\n");
   return [
     "# 빌트인 시스템 카탈로그 (자동 생성: npm run schema)",
     "",
@@ -38,7 +44,7 @@ export function systemsMarkdown(modules: ModuleInfo[]): string {
     "",
     ...mods,
     "",
-    `빌트인 컴포넌트 (선언 없이 사용): ${Object.entries(BUILTIN_COMPONENTS).map(([k, c]) => `${k}${JSON.stringify(c.fields)} ${c.doc}`).join(" / ")}`,
+    components,
     "",
   ].join("\n");
 }

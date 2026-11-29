@@ -8,6 +8,7 @@ import { tileSpawns } from "./tilemap.ts";
 import { BLEND_MODES } from "./draw.ts";
 import { polyRing } from "./picture.ts";
 import { rigErrors } from "./rig.ts";
+import { isSolidPicture, solidErrors } from "./solid.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
@@ -44,6 +45,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const componentNames = new Set([...Object.keys(BUILTIN_COMPONENTS), ...Object.keys(def.components ?? {})]);
   const isPicture = (n: string) => sprites.has(n) || anims.has(n);
   const isRig = (n: string) => Object.hasOwn(def.sprites ?? {}, n) && "bones" in (def.sprites ?? {})[n];
+  /** 엔티티 sprite 로만 쓰는 그림 (뼈대 그림·입체 그림): 타일·HUD 아이콘·배경 층으로는 그릴 수 없다 */
+  const entityOnly = (n: string) => isRig(n) || isSolidPicture(def, n);
+  const onlyEntity = (n: string) => (isSolidPicture(def, n) ? "입체" : "뼈대");
 
   // 입력
   for (const [name, a] of Object.entries(def.actions ?? {})) {
@@ -100,6 +104,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
     need(!("frame" in sp), `sprites.${name}.frame: image 와 함께만 쓴다`);
     if ("bones" in sp) continue; // 뼈대 그림은 rigErrors
+    if ("solids" in sp) continue; // 3D 그림은 solidErrors
     need(!("smooth" in sp), `sprites.${name}.smooth: image 와 함께만 쓴다 (픽셀아트는 늘 선명하게, 벡터는 늘 매끈하게 그린다)`);
     if ("shapes" in sp) {
       need(!("pixels" in sp) && sp.size?.x > 0 && sp.size?.y > 0 && sp.shapes.length > 0, `sprites.${name}: 벡터 그림은 size(양수)+shapes(1개 이상), pixels 와 함께 못 씀`);
@@ -130,8 +135,11 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(Array.isArray(ms) ? ms.length === an.frames?.length && ms.every(positive) : positive(ms),
       `animations.${name}: frameMs 는 양수 하나(모든 프레임) 또는 frames 와 같은 길이의 양수 배열 (프레임당 ms)`);
     for (const f of an.frames ?? []) need(sprites.has(f) && !isRig(f), `animations.${name}: 없는 스프라이트 "${f}" (뼈대 그림은 뼈대 애니메이션 rig 로)`);
+    const solid = (an.frames ?? []).filter((f) => sprites.has(f) && "solids" in (def.sprites ?? {})[f]).length;
+    need(solid === 0 || solid === an.frames?.length, `animations.${name}: 3D 그림(solids)과 2D 그림을 한 애니메이션에 섞지 않는다`);
   }
   for (const e of rigErrors(def)) need(false, e);
+  for (const e of solidErrors(def, (n) => sceneDef(def, n))) need(false, e);
   // 컴포넌트: 선언은 { 필드: 기본값 }, 프리팹은 선언된 컴포넌트·필드만, 값 타입은 기본값과 같아야 함
   const scalarType = (v: unknown) => (["number", "string", "boolean"].includes(typeof v) ? typeof v : undefined);
   const isPlain = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -521,7 +529,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         `tilemap: 크기 ${w * tm.tileSize}x${tm.rows.length * tm.tileSize} ≠ world ${d.world.width}x${d.world.height}`);
       for (const [ch, t] of Object.entries(tm.legend)) {
         if (t.prefab) nd(prefabs.has(t.prefab), `tilemap.legend["${ch}"].prefab: 없는 프리팹 "${t.prefab}"`);
-        if (t.sprite) nd(sprites.has(t.sprite) && !isRig(t.sprite), `tilemap.legend["${ch}"].sprite: 없는 스프라이트 "${t.sprite}" (뼈대 그림은 엔티티 sprite 로만)`);
+        if (t.sprite) nd(sprites.has(t.sprite) && !entityOnly(t.sprite), `tilemap.legend["${ch}"].sprite: 없는 스프라이트 "${t.sprite}" (${onlyEntity(t.sprite)} 그림은 엔티티 sprite 로만)`);
         if (t.prefab) nd(!t.solid && !t.hazard && !t.tags, `tilemap.legend["${ch}"]: 프리팹 마커 칸은 solid·hazard·tags 를 갖지 않는다 (sprite·color 로 바닥만 그린다)`);
         if (t.platform !== undefined) nd(!t.solid && !t.slope && !t.prefab, `tilemap.legend["${ch}"].platform: solid·slope·prefab 과 함께 쓰지 않는다`);
         if (t.slope !== undefined) nd((t.slope === "up" || t.slope === "down") && !t.solid && !t.prefab, `tilemap.legend["${ch}"].slope: "up" 또는 "down" 이고 solid·prefab 과 함께 쓰지 않는다`);
@@ -540,10 +548,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         for (const k of [h.bar.value, h.bar.max]) nd(shown(k, d.vars, true), `hud: bar 에 숫자 vars 가 아닌 "${k}"`);
         nd(h.bar.w > 0 && h.bar.h > 0 && !h.icon, "hud: bar 는 w·h 가 양수이고 icon 을 쓰지 않는다");
       }
-      if (h.icon) nd(sprites.has(h.icon) && !isRig(h.icon), `hud: 없는 스프라이트 icon "${h.icon}" (뼈대 그림은 엔티티 sprite 로만)`);
+      if (h.icon) nd(sprites.has(h.icon) && !entityOnly(h.icon), `hud: 없는 스프라이트 icon "${h.icon}" (${onlyEntity(h.icon)} 그림은 엔티티 sprite 로만)`);
       if (h.repeat) nd(shown(h.repeat, d.vars, true) && h.icon, `hud: repeat 는 숫자 vars 변수와 icon 필요 ("${h.repeat}")`);
     }
-    for (const l of d.backdrop?.layers ?? []) nd(sprites.has(l.sprite) && !isRig(l.sprite), `backdrop.layers: 없는 스프라이트 "${l.sprite}" (뼈대 그림은 엔티티 sprite 로만)`);
+    for (const l of d.backdrop?.layers ?? []) nd(sprites.has(l.sprite) && !entityOnly(l.sprite), `backdrop.layers: 없는 스프라이트 "${l.sprite}" (${onlyEntity(l.sprite)} 그림은 엔티티 sprite 로만)`);
   }
   // 브라우저 화면을 여는 이벤트 (키 설정·온라인 방): 어디선가 나는 게임 이벤트여야 한다
   for (const key of ["keySettings", "online"] as const) {
