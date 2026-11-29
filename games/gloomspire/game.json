@@ -88,7 +88,7 @@
       "with": {"spawnGap":56,"names":{"gate":"성문 앞 · 잿빛 마을","hall":"대회랑","crypt":"지하 납골당","lair":"첨탑 꼭대기"}}
     },
     {"use":"inputMove","with":{"tag":"hero","speed":135,"axes":"x","accel":1400,"decel":1900,"airControl":0.85}},
-    {"use":"jump","with":{"tag":"hero","jump":420,"jumpCut":0.45,"airJumps":"hero.wing","jumpEvent":"jump"}},
+    {"use":"jump","with":{"tag":"hero","jump":445,"jumpCut":0.45,"airJumps":"hero.wing","jumpEvent":"jump"}},
     {
       "use": "heroAct",
       "with": {
@@ -238,7 +238,8 @@
         "relic": "relic",
         "ending": "ending",
         "killEvent": "kill",
-        "bossEvent": "bossdown"
+        "bossEvent": "bossdown",
+        "lavaHint": "용암이 너무 넓다 · 더 빨리 내달릴 힘이 있어야 한다"
       }
     },
     {"use":"crows","with":{"scareDistance":70,"flySpeed":120}},

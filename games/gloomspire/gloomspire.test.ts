@@ -132,9 +132,28 @@ test("용암 복도는 날개만으로는 못 건너 빠지고(체력 -1, 마지
   const no = cross(0);
   assert.equal(no.vars.hp, 4, "용암에 닿아 체력 -1");
   assert.ok(hero(no)!.pos.x < 31 * TS, "용암 앞 땅으로 돌아온다");
+  assert.equal(no.vars.banner, def.systems.find((u) => u.use === "rules")?.with?.lavaHint, "대시가 필요하다고 알려 준다");
   const yes = cross(1);
   assert.equal(yes.vars.hp, 5);
   assert.ok(hero(yes)!.pos.x > 37 * TS, `건넜다 (x ${hero(yes)!.pos.x})`);
+});
+
+test("대회랑 동쪽 기둥은 날개 없이는 한 번 뛰어서 닿지 않을 만큼 높고, 이단 점프로는 오른다", () => {
+  const climb = (wing: number) => {
+    const s = scenario(from("hall", { hasWing: wing })).wait(3);
+    place(s.state, hero(s.state)!.id, 53 * TS + 8, feet(16));
+    let top = Infinity;
+    s.wait(3).hold(["right"], 6).hold(["right", "jump"], 16).hold(["right"], 6).hold(["right", "jump"], 20);
+    for (let i = 0; i < 40; i++) {
+      s.hold("right", 1);
+      top = Math.min(top, hero(s.state)!.pos.y);
+    }
+    return { top, onPillar: Math.abs(hero(s.state)!.pos.y - feet(12)) < 2 || hero(s.state)!.pos.x > 59 * TS };
+  };
+  const no = climb(0);
+  assert.ok(no.top > feet(12) + 20, `한 번 뛰어서는 기둥 위(${feet(12)})보다 한참 아래 (가장 높이 ${no.top})`);
+  assert.ok(!no.onPillar);
+  assert.ok(climb(1).onPillar, "이단 점프로 기둥에 오른다");
 });
 
 test("먹은 유물은 그 구역에 다시 들어와도 다시 나타나지 않는다", () => {

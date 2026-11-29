@@ -341,7 +341,7 @@ const demonAI = system(
 const rules = system(
   {
     poof: ref("prefab"), spark: ref("prefab"), fallen: ref("prefab"), heal: ref("prefab"), healChance: num(), deathTicks: num(), bannerTicks: num(),
-    relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"),
+    relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"), lavaHint: str(),
   },
   "베기·피해·용암·쓰러짐과 다시 시작·유물·문·보스 처치와 기록을 처리한다",
   (ctx, p) => {
@@ -405,6 +405,11 @@ const rules = system(
         ctx.setField(h.id, F.hero.knock, back);
       }
       v[V.hp] -= 1;
+      // 대시 없이 데면 무엇이 필요한지 알려 준다 (갈 수 없는 길을 헤매지 않게)
+      if (!v[V.hasDash]) {
+        v[V.banner] = p.lavaHint;
+        v[V.bannerT] = 0;
+      }
       if (v[V.hp] <= 0) down(h.id);
     }
     // 쓰러진 뒤 deathTicks 가 지나면 이 구역에 들어온 문에서 다시 (얻은 능력은 그대로)
