@@ -69,6 +69,8 @@ export interface Camera {
   x: number;
   y: number;
   zoom: number;
+  /** camera.rooms 를 쓰는 씬: 지금 머무는 방의 번호 (rooms 안 순서, 월드면 없음). 겹친 곳에서 이 방에 머문다 */
+  room?: number;
   /** camera.orbit 이 있는 씬에서만: 3D 카메라가 바라보는 점 (따라가는 엔티티의 가운데). 그때 x·y 는 0, zoom 은 1 이다 (화면 층은 카메라 없이 화면 좌표) */
   look?: { x: number; y: number; z: number };
 }
@@ -506,7 +508,7 @@ export interface CameraDef {
   offset?: Vec;
   /** 화면 가운데의 이 크기(화면 px) 상자 안에서는 대상이 움직여도 카메라가 서 있다. 벗어난 만큼만 따라간다 */
   deadzone?: { width: number; height: number };
-  /** 따라가는 빠르기 (초당, 기본 10. 클수록 빨리 붙는다). 숫자나 숫자 vars 이름 (게임이 바꾸면 연출용으로 천천히 옮겨 갈 수 있다. 변수가 0 이하면 기본값) */
+  /** 따라가는 빠르기 (초당, 기본 10. 클수록 빨리 붙는다). 숫자나 숫자 vars 이름 (게임이 바꾸면 연출용으로 천천히 옮겨 갈 수 있다. 변수 값이 0 이하면 기본값, 숫자는 양수만) */
   speed?: number | string;
   /** 따라가는 엔티티가 여럿이면 모두 화면 안쪽 margin(화면 px) 안에 들도록 줌을 줄인다 (minZoom 까지, 지금 방·월드보다 넓게 보이지 않을 만큼까지. zoom 변수 값보다 크게는 안 한다). 그래도 다 못 담으면 번호가 가장 작은 엔티티(주인공)를 margin 안에 둔다 */
   fit?: { margin: number; minZoom: number };

@@ -74,11 +74,17 @@ function framed(cam: CameraDef, tables: readonly Table[], vars: Vars): { box: Bo
   return box && raw && lead && { box, at: { x: (raw.x0 + raw.x1) / 2, y: (raw.y0 + raw.y1) / 2 }, lead };
 }
 
-/** 카메라가 머물 범위: 점 p 가 들어 있는 방, 없으면 월드 (NaN 은 어느 방에도 없다). 지금 화면 가운데 now 가 든 방이 p 도 품으면 그 방에 머물고 (겹친 방 사이에서 오가지 않게), 아니면 p 가 든 첫 방 */
-function boundsAt(def: GameDef, p: Vec, now: Vec | undefined): Box {
-  const rooms = def.camera?.rooms ?? [], has = (r: CameraRoom, q: Vec) => q.x >= r.x && q.x < r.x + r.width && q.y >= r.y && q.y < r.y + r.height;
-  const stay = now && rooms.find((r) => has(r, now));
-  const r = stay && has(stay, p) ? stay : rooms.find((r) => has(r, p));
+/** 카메라가 머물 방 번호: 지금 방(was)이 점 p 를 품으면 그 방 (겹친 곳에서 오가지 않게), 아니면 p 가 든 첫 방, 없으면 undefined (월드. NaN 은 어느 방에도 없다) */
+function roomAt(def: GameDef, p: Vec, was: number | undefined): number | undefined {
+  const rooms = def.camera?.rooms ?? [], has = (r: CameraRoom | undefined) => !!r && p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
+  if (was !== undefined && has(rooms[was])) return was;
+  const i = rooms.findIndex(has);
+  return i < 0 ? undefined : i;
+}
+
+/** 방 번호의 범위 (없으면 월드) */
+function boundsOf(def: GameDef, room: number | undefined): Box {
+  const r = room === undefined ? undefined : def.camera?.rooms?.[room];
   return r ? { x0: r.x, y0: r.y, x1: r.x + r.width, y1: r.y + r.height } : { x0: 0, y0: 0, x1: def.world.width, y1: def.world.height };
 }
 
@@ -119,14 +125,15 @@ export function followCamera(def: GameDef, state: Pick<State, "camera" | "ecs" |
   const f = cd ? framed(cd, state.ecs.tables, state.vars) : undefined;
   const box = f?.box, aim = box && { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
   const was = visibleSize(def, cam.zoom);
-  const bd = boundsAt(def, f?.at ?? { x: Number.NaN, y: Number.NaN }, snap ? undefined : { x: cam.x + was.width / 2, y: cam.y + was.height / 2 }); // 방은 엔티티 중심으로 고른다 (대상이 없으면 월드)
+  const room = roomAt(def, f?.at ?? { x: Number.NaN, y: Number.NaN }, snap ? undefined : cam.room); // 방은 엔티티 중심으로 고른다 (대상이 없으면 월드)
+  const bd = boundsOf(def, room), inRoom = room === undefined ? {} : { room };
   const zoomTo = zoomTarget(def, state.vars, box, bd);
   const eased = cam.zoom + (zoomTo - cam.zoom) * k;
   const zoom = snap || Math.abs(zoomTo - eased) < ZOOM_SNAP ? zoomTo : eased;
   const now = visibleSize(def, zoom);
   // 배율이 바뀌면 화면 가운데를 그대로 두고 커진다: 옛 화면의 가운데를 새 배율의 좌상단으로 옮긴 자리에서 목표로 다가간다
   const x = cam.x + (was.width - now.width) / 2, y = cam.y + (was.height - now.height) / 2;
-  if (!aim) return void (state.camera = snap ? { x: 0, y: 0, zoom } : { x: x - x * k, y: y - y * k, zoom }); // 대상이 없으면 (0,0) 으로
+  if (!aim) return void (state.camera = snap ? { x: 0, y: 0, zoom, ...inRoom } : { x: x - x * k, y: y - y * k, zoom, ...inRoom }); // 대상이 없으면 (0,0) 으로
   // 데드존: 지금 화면 가운데에서 상자(화면 px → 월드 px) 밖으로 나간 만큼만 가운데를 옮긴다 (씬에 들어갈 때는 바로 대상에)
   let to = aim;
   if (cd?.deadzone && !snap) {
@@ -140,8 +147,8 @@ export function followCamera(def: GameDef, state: Pick<State, "camera" | "ecs" |
     to = { x: Math.max(f.lead.x - hw, Math.min(f.lead.x + hw, to.x)), y: Math.max(f.lead.y - hh, Math.min(f.lead.y + hh, to.y)) };
   }
   const target = { x: clampIn(to.x - now.width / 2, bd.x0, bd.x1, now.width), y: clampIn(to.y - now.height / 2, bd.y0, bd.y1, now.height) };
-  if (snap) return void (state.camera = { ...target, zoom });
-  state.camera = { x: x + (target.x - x) * k, y: y + (target.y - y) * k, zoom };
+  if (snap) return void (state.camera = { ...target, zoom, ...inRoom });
+  state.camera = { x: x + (target.x - x) * k, y: y + (target.y - y) * k, zoom, ...inRoom };
 }
 
 /** 3D 로 보는 눈: 눈 자리(eye)에서 바라보는 점(target)을 세로 시야각 fov 로 본다. 좌표는 x 오른쪽·y 앞·z 위 */
