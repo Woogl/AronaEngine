@@ -163,13 +163,43 @@ test("밟기: 오른쪽으로 뛰어가기만 해도 적을 밟아 쓰러뜨린�
   assert.ok(r.events.some((e) => (e.type === "down" || e.type === "kill") && e.a === stomp.b && e.tick === stomp.tick), "밟힌 적이 그 틱에 쓰러진다");
 });
 
-test("가만히 있으면 맞기만 하고 이기지 못한다 (무적 시간 동안은 다시 맞지 않는다)", () => {
+test("가만히 있으면 목숨을 다 잃고 진다 (한 방에 하나씩)", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.idle });
-  assert.notEqual(r.status, "won");
-  const hurts = r.events.filter((e) => e.type === "hurt").map((e) => e.tick);
-  assert.ok(hurts.length >= 2 && vars(r).lives < 3, `피격 ${hurts.length}번, 목숨 ${vars(r).lives}`);
-  const blink = Number(def.systems.find((x) => x.use === "hurt")?.with?.invulnTicks);
-  for (let i = 1; i < hurts.length; i++) assert.ok(hurts[i] - hurts[i - 1] >= blink, `연속 피격 간격 ${hurts[i] - hurts[i - 1]}틱`);
+  assert.equal(r.status, "lost");
+  const deaths = r.events.filter((e) => e.type === "die");
+  assert.equal(deaths.length, Number(def.scenes!.title.vars?.lives), "목숨 수만큼 쓰러진다");
+  assert.equal(vars(r).lives, 0);
+  const gap = Number(def.prefabs.hero_down.components?.fuse?.ticks) + Number(def.systems.find((x) => x.use === "rules")?.with?.safeTicks);
+  for (let i = 1; i < deaths.length; i++) assert.ok(deaths[i].tick - deaths[i - 1].tick >= gap, `쓰러짐 + 무적 동안은 다시 쓰러지지 않는다: 간격 ${deaths[i].tick - deaths[i - 1].tick}틱`);
+});
+
+test("한 방 사망: 맞으면 뒤로 넘어가 눕고, 목숨 하나를 잃고, 그 자리에서 권총을 들고 깜빡이며 되살아난다", () => {
+  const rules = def.systems.find((x) => x.use === "rules")!.with!;
+  const safe = Number(rules.safeTicks);
+  const fuse = Number(def.prefabs.hero_down.components?.fuse?.ticks);
+  const d = stage(["  P H      g"]);
+  const policy = (s: State) => (s.scene !== "mission" ? ["jump"] : s.tick < 90 ? ["right"] : []); // 기관총을 먹고 가만히 서서 병사 탄을 맞는다
+  const r = runHeadless(d, systems, { seed: 3, maxTicks: 60 * 20, policy });
+  const die = r.events.find((e) => e.type === "die")!;
+  assert.ok(die, "병사 탄에 맞는다");
+  assert.ok(!r.events.some((e) => e.type === "hurt"), "체력 대신 한 방 사망");
+  const at = (t: number) => runHeadless(d, systems, { seed: 3, maxTicks: t, policy }).final;
+  const before = entities(at(die.tick - 1)).find((e) => has(e, C.player))!;
+  assert.ok(Number(before.components.gun?.ammo) > 0, "맞기 전엔 기관총");
+  const down = at(die.tick + fuse - 2);
+  const body = entities(down).find((e) => has(e, C.fallen))!;
+  assert.ok(body && !entities(down).some((e) => has(e, C.player)), "쓰러진 동안은 몸만 있다");
+  assert.equal(Math.abs(Number(body.components.look?.angle)), 90, "뒤로 넘어가 눕는다");
+  assert.ok(body.onGround && body.pos.x < before.pos.x, "뒤로 튕겨 땅에 눕는다");
+  assert.equal(down.vars.lives, Number(d.scenes!.title.vars?.lives) - 1, "목숨 하나를 잃는다");
+  const up = at(die.tick + fuse + 2);
+  const me = entities(up).find((e) => has(e, C.player))!;
+  assert.ok(me && !entities(up).some((e) => has(e, C.fallen)), "되살아난다");
+  assert.ok(Math.abs(me.pos.x - body.pos.x) < 1, "쓰러진 자리에서");
+  assert.equal(Number(me.components.gun?.ammo), 0, "무기는 권총부터");
+  assert.ok(Number(me.components.life?.safe) > safe - 10 && Number(me.components.blink?.ticks) > 0, "무적으로 깜빡인다");
+  const second = r.events.filter((e) => e.type === "die")[1];
+  assert.ok(!second || second.tick - die.tick >= fuse + safe, "무적 동안은 다시 쓰러지지 않는다");
 });
 
 test("기관총: H 를 먹으면 탄약 heavyAmmo 발, 쏠 때마다 하나씩 준다", () => {
@@ -284,7 +314,7 @@ test("병사: 깨기 전엔 서 있다가, 플레이어 쪽으로 달려와 멈�
   for (const st of ["wait", "run", "aim", "duck"]) assert.ok(seen.has(st), `상태 ${st} (본 것: ${[...seen.keys()]})`);
   const t = def.systems.find((x) => x.use === "trooper")!.with!;
   assert.equal(seen.get("duck"), t.duckHeight);
-  assert.ok(r.events.some((e) => e.type === "hurt"), "가만히 있으면 병사 탄에 맞는다");
+  assert.ok(r.events.some((e) => e.type === "die"), "가만히 있으면 병사 탄에 맞는다");
   assert.ok(feet.size === 1, `평지에서 병사는 뛰지 않는다 (멈췄다 다시 달릴 때 막힌 것으로 보지 않게): 발 높이 ${[...feet]}`);
 });
 

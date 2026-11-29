@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/parts/animations.schema.json",
+  "rig": "hero",
+  "seconds": 0.4,
+  "loop": false,
+  "ease": "linear",
+  "bones": {
+    "core": {"angle":[[0,0],[1,360]],"y":[[0,0],[0.5,-18.8],[1,0]]},
+    "handF": {"x":[[0,-11.8]],"y":[[0,7.1]]},
+    "handB": {"x":[[0,-7.1]],"y":[[0,4.7]]},
+    "footF": {"y":[[0,-9.4]]}
+  }
+}

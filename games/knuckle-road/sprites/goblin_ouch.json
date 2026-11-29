@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "size": {"x":260,"y":230},
+  "bones": [
+    {"name":"root","x":130,"y":228},
+    {"name":"core","parent":"root","x":0,"y":-31.4},
+    {"name":"footB","parent":"core","x":-8.5,"y":25.7,"sprite":"goblin_foot_b","pivot":[8.5,5.5],"z":-2},
+    {"name":"body","parent":"core","x":0,"y":19.9,"sprite":"goblin_body","pivot":[16.9,36.7]},
+    {"name":"footF","parent":"core","x":12.2,"y":25.6,"sprite":"goblin_foot_f","pivot":[8.5,5.5],"z":1},
+    {"name":"head","parent":"body","x":-0.6,"y":-28.5,"sprite":"goblin_head","pivot":[41,75],"z":2},
+    {"name":"eyes","parent":"head","x":13.8,"y":-33.8,"sprite":"goblin_eyes_ouch","pivot":[11.5,5],"z":3},
+    {"name":"mouth","parent":"head","x":8.4,"y":-9.4,"sprite":"goblin_mouth_ouch","pivot":[11,3],"z":3},
+    {"name":"horns","parent":"head","x":7.9,"y":-56.2,"sprite":"goblin_horns","pivot":[51,16.5],"z":5},
+    {"name":"handB","parent":"body","x":-28.8,"y":-13.8,"sprite":"goblin_hand_b","pivot":[13,13],"z":-3},
+    {"name":"handF","parent":"body","x":28.9,"y":-14,"sprite":"goblin_hand_f","pivot":[12.5,13],"z":7}
+  ]
+}

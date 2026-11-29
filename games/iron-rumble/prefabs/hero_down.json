@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"fallen":{},"fuse":{"ticks":80},"look":{"angle":0}},
+  "collider": {"w":20,"h":16},
+  "sprite": "hero_hit",
+  "children": [{"prefab":"camrig"}]
+}
