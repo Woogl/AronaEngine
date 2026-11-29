@@ -7,7 +7,7 @@ import { MAX_SAVE_SLOTS } from "./save.ts";
 import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
-import { BLEND_MODES, WHITE } from "./draw.ts";
+import { BLEND_MODES, TRANSITION_KINDS, WHITE } from "./draw.ts";
 import { polyRing, spriteSize } from "./picture.ts";
 import { rigErrors } from "./rig.ts";
 import { is3d, isSolidPicture, solidErrors } from "./solid.ts";
@@ -663,9 +663,22 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       }
     }
     if (d.camera) nd(hasComponent(d.camera.follow), `camera.follow: 어떤 프리팹에도 없는 컴포넌트 "${d.camera.follow}"`);
-    if (d.transition) {
-      nd(["fade", "wipe", "iris"].includes(d.transition.kind), `transition.kind: "fade"·"wipe"·"iris" 중 하나 ("${d.transition.kind}")`);
-      nd(d.transition.seconds === undefined || d.transition.seconds > 0, `transition.seconds: 0 보다 커야 한다 (${d.transition.seconds})`);
+    for (const [where, t] of [["transition", d.transition], ...Object.entries(d.transitionOn ?? {}).map(([ev, t]) => [`transitionOn.${ev}`, t] as const)] as const) {
+      if (!t) continue;
+      nd(TRANSITION_KINDS.includes(t.kind), `${where}.kind: ${TRANSITION_KINDS.map((k) => `"${k}"`).join("·")} 중 하나 ("${t.kind}")`);
+      nd(t.seconds === undefined || t.seconds > 0, `${where}.seconds: 0 보다 커야 한다 (${t.seconds})`);
+    }
+    if (d.post) {
+      const p = d.post, unit = (n: number | undefined) => n === undefined || (n >= 0 && n <= 1);
+      for (const k of ["vignette", "scanlines", "curve"] as const) nd(unit(p[k]), `post.${k}: 0..1 (${p[k]})`);
+      nd(p.pixelate === undefined || p.pixelate >= 1, `post.pixelate: 1 이상 (게임 px, ${p.pixelate})`);
+      for (const k of ["saturation", "contrast", "brightness"] as const) nd(p.grade?.[k] === undefined || p.grade[k] >= 0, `post.grade.${k}: 0 이상 (1 = 그대로, ${p.grade?.[k]})`);
+      nd(p.grade?.tint === undefined || HEX_COLOR.test(p.grade.tint), `post.grade.tint: #rgb·#rrggbb ("${p.grade?.tint}")`);
+      for (const [ev, f] of Object.entries(p.flash ?? {})) {
+        nd(f.color === undefined || HEX_COLOR.test(f.color), `post.flash.${ev}.color: #rgb·#rrggbb ("${f.color}")`);
+        nd(unit(f.strength) && unit(f.desaturate), `post.flash.${ev}: strength·desaturate 는 0..1`);
+        nd(f.seconds === undefined || f.seconds > 0, `post.flash.${ev}.seconds: 0 보다 커야 한다 (${f.seconds})`);
+      }
     }
     if (d.camera) {
       const c = d.camera, pos = (n: unknown) => typeof n === "number" && n > 0 && Number.isFinite(n);
@@ -740,7 +753,11 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
   check("systems", keys(systems), "camel");
   check("actions", keys(def.actions), "word");
   for (const k of ["sfx", "fx", "shake"] as const) check(k, keys(def[k]), "word");
-  check("post.ripple", keys(def.post?.ripple), "word");
+  for (const d of [def, ...Object.values(def.scenes ?? {})]) {
+    check("post.ripple", keys(d.post?.ripple), "word");
+    check("post.flash", keys(d.post?.flash), "word");
+    check("transitionOn", keys(d.transitionOn), "word");
+  }
   return errs;
 }
 

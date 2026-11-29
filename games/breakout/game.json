@@ -208,7 +208,10 @@
     "vignette": 0.45,
     "scanlines": 0.14,
     "aberration": 0.8,
-    "ripple": {"brick":4,"paddle":3,"miss":22,"boom":30,"power":12}
+    "ripple": {"brick":4,"paddle":3,"miss":22,"boom":30,"power":12},
+    "curve": 0.2,
+    "flash": {"miss":{"color":"#ff5a4f","strength":0.25,"desaturate":0.7,"seconds":0.5}}
   },
+  "transition": {"kind":"pixelate","seconds":0.7,"color":"#021a24"},
   "pointer": true
 }
