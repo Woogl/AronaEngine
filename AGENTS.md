@@ -28,6 +28,7 @@
 | 작업 시작(선점·worktree)·PR·리뷰·머지·배포 | [docs/rules/merge.md](docs/rules/merge.md) |
 | 빌트인 시스템 파라미터·빌트인 컴포넌트 | `schema/systems.md` (생성물, 없으면 `npm run schema`) |
 | game.json 필드 한눈에 보기 | `schema/game.schema.md` (생성물) |
+| `ctx`·import 하는 엔진 함수·`__engine` 을 이름으로 찾을 때 | `schema/api.md` (생성물, 필요한 줄만) |
 
 ## 매번 지킬 것
 - **시작 전:** `gh issue list --label in-progress` 로 겹치는 작업을 보고, 이슈로 선점하고, 최신 main 에서 브랜치 하나 + 새 폴더(worktree) 하나로 일한다. 다른 작업이 쓰는 폴더에서 브랜치를 바꾸거나 커밋하지 않는다.

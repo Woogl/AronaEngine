@@ -79,3 +79,32 @@ export function withSystemComponents(def: GameDef, systems: SystemRegistry): { d
   }
   return { def: owner.size ? { ...def, components } : def, errors };
 }
+
+/** 스모크 계약의 표시 컴포넌트: 엔진 밖(브라우저 스모크)이 읽는다 (docs/rules/testing.md) */
+const MARKER_COMPONENTS = ["player"];
+
+/**
+ * 안 쓰이는 게임 컴포넌트 (계약 테스트가 막는다). code 는 게임 폴더의 TS 코드(생성물 제외)를 이어 붙인 글.
+ * 쓰인다 = 정의의 어느 값(시스템 with·camera.follow·HUD 등)이 그 이름이나 "이름.필드" 를 가리키거나, 게임 코드가 `C.이름`·`F.이름` 을 쓴다.
+ * 값이 우연히 같은 문자열이면 쓰인 것으로 본다 (틀린 오류를 내지 않는 쪽)
+ */
+export function unusedComponents(def: GameDef, systems: SystemRegistry, code: string): string[] {
+  const owned = new Set(usedSystems(def).flatMap((use) => Object.keys((Object.hasOwn(systems, use) ? systems[use].components : undefined) ?? {})));
+  const values = new Set<string>();
+  const walk = (v: unknown): void => {
+    if (typeof v === "string") values.add(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (typeof v === "object" && v !== null) Object.values(v).forEach(walk);
+  };
+  walk({ ...def, images: undefined, sprites: undefined });
+  const errors: string[] = [];
+  for (const name of Object.keys(def.components ?? {})) {
+    if (owned.has(name) || MARKER_COMPONENTS.includes(name)) continue;
+    const attached = Object.values(def.prefabs).some((p) => p.components !== undefined && Object.hasOwn(p.components, name));
+    const inCode = code.includes(`C.${name}`) || code.includes(`F.${name}`) || code.includes(`C["${name}"]`) || code.includes(`F["${name}"]`);
+    const inDef = [...values].some((s) => s === name || s.startsWith(`${name}.`));
+    if (!attached && !inCode) errors.push(`components.${name}: 어느 프리팹에도 붙지 않고 게임 코드도 쓰지 않는다 (지운다)`);
+    else if (!inDef && !inCode) errors.push(`components.${name}: 프리팹에 붙어 있지만 어느 시스템 파라미터·게임 코드도 읽지 않는다 (지우거나, 읽는 시스템의 with 에 적는다)`);
+  }
+  return errors;
+}
