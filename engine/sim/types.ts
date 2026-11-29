@@ -403,7 +403,7 @@ export interface GameDef {
   light?: LightDef;
   /** 3D 지형 (높이맵, camera.orbit 씬) */
   terrain?: TerrainDef;
-  /** 길 찾기 (ctx.path): 걸을 수 있는 곳을 정하는 값 */
+  /** 길 찾기 (ctx.path): 걸을 수 있는 곳을 정하는 값 (지형 기울기·땅 없는 칸·타일맵 solid 칸·blocks 를 피한다) */
   nav?: NavDef;
   sprites?: Record<string, SpriteDef>;
   /** 가져온 PNG (생성물: `npm run assemble` 이 `images/<이름>.png` 에서 채운다. game.json 에 직접 쓰지 않는다) */
@@ -574,7 +574,7 @@ export interface TerrainDef {
   side?: { color: string; to: number };
 }
 
-/** 길 찾기 (ctx.path) 가 걸을 수 있는 곳을 정하는 값. 지형(없으면 평평한 월드)에서 땅이 없거나 가파른 곳, 처음 배치의 blocks 엔티티 자리를 뺀다 */
+/** 길 찾기 (ctx.path) 가 걸을 수 있는 곳을 정하는 값. 지형(없으면 평평한 월드)에서 땅이 없거나 가파른 곳, 타일맵 solid 칸, 처음 배치의 blocks 엔티티 자리를 뺀다 */
 export interface NavDef {
   /** 격자 한 칸 (월드 px): 걷는 몸 너비쯤. 작을수록 좁은 틈을 찾는다 */
   cell: number;

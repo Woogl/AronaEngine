@@ -1,7 +1,8 @@
-// 길 찾기(nav.ts) 테스트: 메시 만들기(지형·상자·반지름), 길이 걸을 수 있는 곳만 지나는지, 꺾이는 점만 남는지, 못 가는 곳·못 걷는 자리 처리, 검증.
+// 길 찾기(nav.ts) 테스트: 메시 만들기(지형·타일 벽·상자·반지름), 길이 걸을 수 있는 곳만 지나는지, 꺾이는 점만 남는지, 못 가는 곳·못 걷는 자리 처리, 검증.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findPath, navErrors, navMesh, type NavMesh } from "./nav.ts";
+import { raycast } from "./tilemap.ts";
 import type { GameDef, NavDef, Vec } from "./types.ts";
 
 /** 평평한 월드 + 상자들 (x, y, w, h) */
@@ -186,4 +187,45 @@ test("nav 가 없는 정의에서 길을 물으면 고칠 곳을 알려 주는 �
   const def = flat(100, 100, { cell: 10 });
   delete def.nav;
   assert.throws(() => navMesh(def), /nav 가 없다/);
+});
+
+/** 타일맵 월드 (한 칸 10px, # 은 solid) */
+const tiles = (rows: string[], nav: NavDef = { cell: 5 }): GameDef => ({
+  ...flat(rows[0].length * 10, rows.length * 10, nav),
+  tilemap: { tileSize: 10, legend: { "#": { solid: true } }, rows },
+});
+
+test("타일 벽: solid 칸을 돌아가는 꺾임점, 곧게 갈 수 있으면 바로, 막혔으면 가장 가까이까지", () => {
+  const d = tiles(["..........", "..........", "#####.....", "..........", ".........."], { cell: 5, radius: 1 }); // 반지름이 있어 꺾임점이 벽 모서리에 딱 붙지 않는다
+  const m = navMesh(d);
+  assert.deepEqual(findPath(m, { x: 5, y: 5 }, { x: 95, y: 5 }), [{ x: 95, y: 5 }], "가리는 것이 없으면 목표 하나");
+  const from = { x: 5, y: 45 }, p = findPath(m, from, { x: 5, y: 5 });
+  assert.ok(p.length >= 2, `벽을 돌아간다 (${JSON.stringify(p)})`);
+  assert.deepEqual(p.at(-1), { x: 5, y: 5 }, "마지막은 목표 그대로");
+  walk(m, from, p);
+  let at = from;
+  for (const q of p) assert.equal(raycast(d, at, q), undefined, `꺾임점 사이는 벽이 없다 ${JSON.stringify(at)} → ${JSON.stringify(q)}`), (at = q);
+  assert.deepEqual(findPath(navMesh(structuredClone(d)), from, { x: 5, y: 5 }), p, "같은 입력이면 같은 길");
+  // 벽 칸 안의 목표는 가장 가까운 걸을 수 있는 자리로
+  const inWall = findPath(m, from, { x: 15, y: 25 }).at(-1)!;
+  assert.ok(walkable(m, inWall.x, inWall.y), `벽 칸 목표 → 걸을 수 있는 자리 ${JSON.stringify(inWall)}`);
+  // 벽으로 갈린 곳: 건너편에 닿지 않는다 (마지막 점이 벽 이쪽)
+  const cut = navMesh(tiles(["..#..", "..#..", "..#.."]));
+  const end = findPath(cut, { x: 5, y: 5 }, { x: 45, y: 5 }).at(-1)!;
+  assert.ok(end.x <= 20, `벽 너머로 가지 않는다 (벽 칸은 x 20~30) ${JSON.stringify(end)}`);
+  // 대각선으로 벽 모서리 두 칸 사이를 빠져나가지 않는다
+  const pinch = navMesh(tiles([".#", "#."]));
+  const corner = findPath(pinch, { x: 5, y: 5 }, { x: 15, y: 15 }).at(-1);
+  assert.ok(!corner || corner.x <= 10 || corner.y <= 10, `모서리 틈 (건너편 칸에 들어가지 않는다) ${JSON.stringify(corner)}`);
+});
+
+test("타일 벽 + radius: 몸 반지름만큼 벽에서 떨어져 걷고, 좁은 틈은 지나지 못한다", () => {
+  // 두 칸(20px) 틈과 한 칸(10px) 틈
+  const rows = ["..........", "..........", "###..#####", "..........", ".........."];
+  const m = navMesh(tiles(rows, { cell: 2, radius: 4 }));
+  const p = findPath(m, { x: 5, y: 45 }, { x: 5, y: 5 });
+  assert.equal(p.at(-1)?.y, 5, "두 칸 틈으로 지나간다");
+  walk(m, { x: 5, y: 45 }, p);
+  const narrow = navMesh(tiles(["..........", "..........", "#####.####", "..........", ".........."], { cell: 2, radius: 6 }));
+  assert.ok((findPath(narrow, { x: 5, y: 45 }, { x: 5, y: 5 }).at(-1)?.y ?? 45) > 25, "몸보다 좁은 한 칸 틈은 못 지난다");
 });
