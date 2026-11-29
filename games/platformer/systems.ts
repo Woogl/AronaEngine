@@ -1,6 +1,6 @@
 // Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간), 메뉴(시작·스테이지 선택·다시 도전)와 진행 저장, 6스테이지의 저절로 달리기(autoRun), 보스 그림자 소녀(king). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
-import { arr, emits, num, opt, ref, str, system } from "../../engine/sim/params.ts";
+import { arr, emits, num, opt, pair, ref, str, system } from "../../engine/sim/params.ts";
 import { DEFAULT_COLLIDER, resolvePrefab } from "../../engine/sim/prefabs.ts";
 import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
@@ -163,6 +163,17 @@ const stageButtons = system(
   },
 );
 
+/** 보스 등장: 씬 첫 ticks[0] 틱 동안 카메라가 on 컴포넌트 엔티티(보스)를 비추고 돌아온다. ticks[1] 틱까지는 slow 빠르기로 천천히, 그 뒤 fast */
+const bossIntro = system(
+  { on: ref("component"), ticks: pair(num()), slow: num(), fast: num() },
+  "씬 첫 ticks[0] 틱 동안 camFocus = on (카메라가 그 엔티티로), 그 뒤 빈 글 (follow 로). camSpeed 는 ticks[1] 틱까지 slow, 그 뒤 fast",
+  (ctx, p) => {
+    const v = vars(ctx.game), t = ctx.game.sceneTick;
+    v[V.camFocus] = t < p.ticks[0] ? p.on : "";
+    v[V.camSpeed] = t < p.ticks[1] ? p.slow : p.fast;
+  },
+);
+
 /** 보스 그림자 소녀: 걸어 다니다 뛰어올라 내려찍고(충격파), 머리를 밟히면 잠깐 기절한다. 단계(fsm.state)는 phases 모듈이 남은 체력으로 정한다 */
 const king = system(
   {
@@ -267,4 +278,4 @@ const king = system(
   },
 );
 
-export const systems: SystemRegistry = { shuttle, autoRun, rules, checkpoint, stage, menu, stageButtons, king };
+export const systems: SystemRegistry = { shuttle, autoRun, rules, checkpoint, stage, menu, stageButtons, king, bossIntro };

@@ -217,3 +217,51 @@ test("악마 군주는 세 번째 공격마다 돌진하고, 체력이 2/3 아�
   assert.equal(t.events.filter((e) => e.type === "summon").length, 1, "2/3 아래면 한 번 부른다");
   assert.ok(foes(t.state).length > 1, "부하가 나온다");
 });
+
+test("쓰러진 총잡이가 떨군 권총을 주우면 여덟 발을 공격 버튼으로 쏘고, 다 쏘면 맨손이 된다", () => {
+  const d = arena([{ prefab: "gunner", x: 370 }]);
+  const pf = d.prefabs;
+  const weak = { ...pf.gunner, components: { ...pf.gunner.components, fighter: { hp: 1, maxHp: 1, kind: "gunner" } } };
+  const sure = (d.systems ?? []).map((x) => (x.use === "rules" ? { ...x, with: { ...x.with, drops: { gunner: [{ prefab: "item_pistol", chance: 1 }] } } } : x));
+  const s = start({ ...d, systems: sure, prefabs: { ...pf, gunner: weak } });
+  s.hold("attack", 1).within(200, (state) => entitiesWith(state, C.pickup).length === 1, "권총을 떨군다");
+  s.within(200, (state) => String(fieldOf(hero(state)?.components ?? {}, F.hero.weapon)) === "pistol", "권총을 줍는다", "right");
+  assert.equal(Number(fieldOf(hero(s.state).components, F.hero.ammo)), 8);
+  assert.equal(s.state.vars[V.weaponText], "권총 ×8");
+  const id = hero(s.state).id;
+  const from = s.events.length;
+  for (let i = 0; i < 8; i++) s.hold("attack", 1).wait(25);
+  assert.equal(s.events.slice(from).filter((e) => e.type === "shot" && e.a === id).length, 8, "여덟 발");
+  assert.equal(String(fieldOf(hero(s.state).components, F.hero.weapon)), "", "다 쏘면 맨손");
+  s.hold("attack", 1).wait(25);
+  assert.equal(s.events.slice(from).filter((e) => e.type === "shot" && e.a === id).length, 8, "맨손이면 쏘지 않는다");
+});
+
+test("주인공이 쏜 총알은 주먹이 닿지 않는 먼 적을 맞힌다", () => {
+  const far = arena([{ prefab: "goblin", x: 800 }]);
+  const armed = { ...far.prefabs.hero, components: { ...far.prefabs.hero.components, hero: { weapon: "pistol", ammo: 2 } } };
+  const t = start({ ...far, prefabs: { ...far.prefabs, hero: armed } });
+  const goblin = foes(t.state)[0].id;
+  t.hold("attack", 1).wait(40);
+  assert.ok(t.events.some((e) => e.type === "hit" && e.b === goblin), "총알이 고블린을 맞힌다");
+});
+
+test("마지막 발을 쏘다 맞아도 빈 총이 손에 남지 않는다", () => {
+  const d = arena([{ prefab: "goblin", x: 360 }]);
+  const armed = { ...d.prefabs.hero, components: { ...d.prefabs.hero.components, hero: { weapon: "pistol", ammo: 1 } } };
+  const s = start({ ...d, prefabs: { ...d.prefabs, hero: armed } });
+  s.hold("attack", 1).wait(1);
+  assert.equal(st(hero(s.state)), "fire_pistol", "마지막 발을 쏜다");
+  assert.equal(String(fieldOf(hero(s.state).components, F.hero.weapon)), "", "쏘는 순간 총을 버린다");
+});
+
+test("무기를 든 채 쓰러지면 남은 총알과 함께 무기를 떨군다", () => {
+  const d = arena([{ prefab: "brute", x: 380 }]);
+  const armed = { ...d.prefabs.hero, components: { ...d.prefabs.hero.components, hero: { weapon: "rifle", ammo: 3 } } };
+  const s = start({ ...d, prefabs: { ...d.prefabs, hero: armed } });
+  s.within(400, (state) => st(hero(state)) === "down", "덩치에게 쓰러진다");
+  assert.equal(String(fieldOf(hero(s.state).components, F.hero.weapon)), "");
+  const item = entitiesWith(s.state, C.pickup)[0];
+  assert.equal(String(fieldOf(item.components, F.pickup.weapon)), "rifle");
+  assert.equal(Number(fieldOf(item.components, F.pickup.ammo)), 3);
+});

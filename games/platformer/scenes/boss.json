@@ -37,6 +37,7 @@
       "####################"
     ]
   },
+  "camera": {"follow":"cam","lookahead":48,"deadzone":{"width":56,"height":0},"focus":"camFocus","speed":"camSpeed"},
   "bgm": "boss",
   "transition": {"kind":"iris","seconds":0.8,"color":"#2b1b4f"},
   "onWin": "clear",
@@ -98,6 +99,7 @@
         "dazed": "king_hit"
       }
     },
+    {"use":"bossIntro","with":{"on":"king","ticks":[90,150],"slow":2.5,"fast":10}},
     {"use":"phases","with":{"tag":"king","field":"king.hp","falling":true,"states":["p1","p2","p3"],"at":[4,2]}},
     {"use":"rules","with":{"ghost":"ghost","coinValue":1,"deathLives":1,"fleeSpeed":150}},
     {"use":"tween","with":{"tag":"flee","field":"look.alpha","from":1,"to":0,"seconds":0.9,"ease":"inQuad"}},
