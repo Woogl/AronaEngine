@@ -244,7 +244,7 @@ export function insertEntity(state: Pick<State, "ecs" | "nextId">, def: GameDef,
     },
     components: structuredClone(e.components),
   };
-  pushRow(tableFor(state.ecs, def, Object.keys(e.components)), def, e.id, init);
+  insertRow(tableFor(state.ecs, def, Object.keys(e.components)), def, e.id, init); // 행은 늘 번호 순 (step 의 번호 찾기가 기댄다)
   state.nextId = Math.max(state.nextId, e.id + 1);
 }
 

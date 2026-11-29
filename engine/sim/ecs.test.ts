@@ -153,3 +153,38 @@ test("상태에 NaN·Infinity 가 있으면 해시가 경로와 함께 오류 (J
   s.vars.speed = Number.NaN;
   assert.throws(() => hashState(s), /state\.vars\.speed/);
 });
+
+test("ECS: 번호로 찾기는 찾는 횟수가 적든 많든(색인을 만든 뒤에도), 삭제·생성·이동 뒤에도 같은 엔티티를 준다", () => {
+  const many: GameDef = { ...def([{ use: "churn" }, { use: "lookAll" }]), initial: Array.from({ length: 400 }, (_, i) => ({ prefab: i % 2 ? "a" : "b", pos: { x: i, y: 0 } })) };
+  const systems: SystemRegistry = {
+    ...builtinSystems,
+    // 몇 개를 지우고, 하나 만들고, 하나는 컴포넌트를 붙여 다른 테이블로 옮긴다
+    churn: system({}, "", (ctx) => {
+      for (const id of [3, 10, 11, 200]) ctx.destroy(id);
+      ctx.spawn("b", { pos: { x: 999 } });
+      ctx.addComponent(21, "hp", { v: 7 }); // 21 번은 a 프리팹 (hp 없음)
+    }),
+    // 틱마다 look 번만 찾는다: 적으면 이분 탐색, 많으면 색인
+    lookAll: system({}, "", (ctx) => {
+      let ok = 1;
+      const look = ctx.game.tick % 2 ? 5 : 2000;
+      for (let k = 0; k < look; k++) {
+        const id = 1 + ((k * 7) % 420);
+        const at = ctx.locate(id);
+        const e = ctx.get(id);
+        if ((at !== undefined) !== ctx.alive(id) || (at !== undefined) !== (e !== undefined)) ok = 0;
+        if (at && (at.t.ids[at.row] !== id || e?.id !== id)) ok = 0;
+      }
+      ctx.game.vars.n = ok;
+    }),
+  };
+  let s = createState(many, 1);
+  for (let i = 0; i < 4; i++) {
+    s = step(many, systems, s, []);
+    assert.equal(s.vars.n, 1, `틱 ${i}`);
+  }
+  const ids = entities(s).map((e) => e.id);
+  assert.ok(![3, 10, 11, 200].some((id) => ids.includes(id)));
+  assert.equal(entities(s).find((e) => e.id === 21)?.components.hp.v, 7);
+  for (const t of s.ecs.tables) assert.deepEqual(t.ids, t.ids.slice().sort((p, q) => p - q)); // 행은 번호 순
+});
