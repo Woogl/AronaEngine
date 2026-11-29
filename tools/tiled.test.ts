@@ -115,3 +115,27 @@ test("Tiled: color 형 속성(#AARRGGBB)은 엔진의 #RRGGBBAA 로, 타일셋�
   assert.deepEqual(tilemap.legend[ch], { solid: true, sprite: "grass" }, "속성 순서만 다른 풀 타일은 첫 풀과 같은 문자");
   assert.equal(tilemap.rows[2][0], ch);
 });
+
+test("Tiled: z 속성이 있는 타일 층은 그리기 전용 층 (parallaxx → parallax), z 없는 층들은 본 층으로 합친다", () => {
+  const ground = map().layers[0];
+  const deco = (z: number, data: number[], over: Record<string, unknown> = {}) => ({ ...ground, id: 5 + z, name: `deco${z}`, data, properties: [{ name: "z", type: "int", value: z }], ...over });
+  const tilesets = [{ ...map().tilesets[0], tiles: [...map().tilesets[0].tiles, { id: 4, properties: [prop("sprite", "bush")] }] }];
+  const back = [5, 5, 5, 5, 5, 5, ...Array(12).fill(0)];
+  const front = [...Array(12).fill(0), 0, 0, 5, 0, 0, 0];
+  const { tilemap, errors } = tiledToTilemap(map({ tilesets, layers: [deco(-1, back, { parallaxx: 0.5, parallaxy: 0.5 }), ...map().layers, deco(1, front)] }));
+  assert.deepEqual(errors, []);
+  assert.ok(tilemap);
+  assert.deepEqual(tilemap.rows, ["!  ##$", "  %$  ", "&&&&'&"], "본 층은 그대로 (같은 칸에 그리기 층 타일이 있어도 겹침 오류가 아니다)");
+  const bush = Object.entries(tilemap.legend).find(([, t]) => t.sprite === "bush")?.[0];
+  assert.deepEqual(tilemap.layers, [
+    { rows: [bush?.repeat(6), "      ", "      "], z: -1, parallax: 0.5 },
+    { rows: ["      ", "      ", `  ${bush}   `], z: 1 },
+  ]);
+  const bad = (layers: unknown[], pattern: RegExp) => assert.match(tiledToTilemap(map({ tilesets, layers })).errors.join(" / "), pattern);
+  bad([{ ...ground, parallaxx: 0.5, parallaxy: 0.5 }], /시차.*z 속성이 있는/);
+  bad([deco(1, back, { parallaxx: 0.5, parallaxy: 1 })], /parallaxx·parallaxy 가 다르다/);
+  bad([{ ...ground, properties: [{ name: "depth", type: "int", value: 1 }] }], /모르는 층 속성 depth/);
+  bad([ground, { ...map().layers[1], properties: [{ name: "z", type: "int", value: 1 }] }], /z 속성은 타일 층에만/);
+  const anim = [{ ...map().tilesets[0], tiles: [{ id: 0, properties: [prop("sprite", "a")], animation: [{ tileid: 0, duration: 100 }] }] }];
+  assert.match(tiledToTilemap(map({ tilesets: anim })).errors.join(" / "), /Tiled 타일 애니메이션은 안 된다/);
+});
