@@ -1,6 +1,6 @@
 // 게임 정의 조립 (`npm run assemble`, install·test·sim·build·check 앞에서 자동으로 돈다).
-// games/<id>/game.json + 항목 폴더(prefabs/·scenes/·sprites/ … 의 <이름>.json 하나씩)를 합쳐 games/<id>/game.gen.json 을 만든다.
-// 함께 games/<id>/components.gen.ts (컴포넌트 이름·필드 경로·변수·이벤트 이름 상수)도 만든다.
+// 게임 폴더(games/<id>·community/<id>)의 game.json + 항목 폴더(prefabs/·scenes/·sprites/ … 의 <이름>.json 하나씩)를 합쳐 그 폴더의 game.gen.json 을 만든다.
+// 함께 components.gen.ts (컴포넌트 이름·필드 경로·변수·이벤트 이름 상수)도 만든다.
 // 항목을 파일 하나씩으로 나누면 여러 작업이 다른 프리팹·씬을 고쳐도 충돌하지 않는다. game.gen.json 은 생성물이라 커밋하지 않는다.
 //   npm run assemble            모든 게임 조립
 //   npm run assemble -- --check 조립 결과가 game.gen.json 과 같은지만 검사 (다르면 실패)
@@ -10,6 +10,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BUILTIN_COMPONENTS, withSystemComponents } from "../engine/sim/components.ts";
 import type { GameDef, SystemRegistry } from "../engine/sim/types.ts";
+import { gameFolders } from "../engine/test/game-dirs.ts";
 import type { Report } from "../engine/sim/params.ts";
 import { allSystems, modules } from "./modules.ts";
 import { FIXED_EVENTS } from "../engine/sim/validate.ts";
@@ -324,11 +325,8 @@ function resolveAudio(dir: string, def: Record<string, unknown>, errors: string[
   if (Object.keys(audio).length) def.audio = audio;
 }
 
-export const gameDirs = (root = "games") =>
-  readdirSync(root)
-    .sort()
-    .filter((g) => existsSync(join(root, g, "game.json")))
-    .map((g) => `${root}/${g}`);
+/** 모든 게임 폴더 경로 (games/<id> 샘플과 community/<id> 커뮤니티 게임, engine/test/game-dirs.ts). base 는 저장소 루트 */
+export const gameDirs = (base = ".") => gameFolders(base).map((g) => g.dir);
 
 type LooseSystem = { use?: unknown; with?: unknown };
 const record = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -448,9 +446,9 @@ function ownSystems(dir: string, errs: string[]): SystemRegistry {
 }
 
 /** 모든 게임을 조립해 game.gen.json 을 쓴다 (check 면 쓰지 않고 다른지만 본다). 오류 목록을 돌려준다 */
-export function assembleAll(root = "games", check = false): string[] {
+export function assembleAll(base = ".", check = false): string[] {
   const errs: string[] = [];
-  for (const dir of gameDirs(root)) {
+  for (const dir of gameDirs(base)) {
     const { def, errors } = assembleGame(dir);
     errs.push(...errors);
     if (errors.length) continue;
@@ -469,7 +467,7 @@ export function assembleAll(root = "games", check = false): string[] {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const errs = assembleAll("games", process.argv.includes("--check"));
+  const errs = assembleAll(".", process.argv.includes("--check"));
   if (errs.length) {
     console.error(`게임 정의 조립 오류 ${errs.length}개:\n` + errs.map((e) => `  - ${e}`).join("\n"));
     process.exit(1);

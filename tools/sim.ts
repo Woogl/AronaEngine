@@ -16,6 +16,7 @@ import { validateDef } from "../engine/sim/validate.ts";
 import { asPlayLog, replayRound } from "../engine/sim/playlog.ts";
 import { hashState } from "../engine/sim/world.ts";
 import { buildId, sameBuild } from "./build-id.ts";
+import { gameFolder } from "../engine/test/game-dirs.ts";
 import type { Policy } from "../engine/sim/headless.ts";
 import type { GameDef, SystemRegistry } from "../engine/sim/types.ts";
 
@@ -44,10 +45,12 @@ if (!name) fail("usage", "사용법", ["npm run sim -- <game>"]);
 const asmErrs = assembleAll();
 if (asmErrs.length) fail("assemble", "게임 정의 조립 오류", asmErrs);
 let game: { def: GameDef; systems: SystemRegistry; bots: Record<string, Policy> };
+const folder = gameFolder(name);
+if (!folder) fail("game", "게임 오류", [`게임 "${name}" 가 games/·community/ 에 없다`]);
 try {
-  game = await import(`../games/${name}/index.ts`);
+  game = await import(`../${folder.dir}/index.ts`);
 } catch (e) {
-  fail("game", "게임 오류", [`games/${name}/index.ts 를 읽지 못했다: ${String(e)}`]);
+  fail("game", "게임 오류", [`${folder.dir}/index.ts 를 읽지 못했다: ${String(e)}`]);
 }
 const errs = [...validateDef(game.def, game.systems), ...thumbnailErrors(game.def, game.bots)];
 if (errs.length) fail("definition", "정의 오류", errs);

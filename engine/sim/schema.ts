@@ -168,9 +168,10 @@ export function gameSchema(registry: SystemRegistry): S {
       {
         $schema: str,
         schemaVersion: { ...num, description: `game.json 형식 버전 (지금 ${SCHEMA_VERSION}). 옛 버전은 조립이 읽을 때 올리고 npm run migrate 가 파일을 고쳐 쓴다` },
-        id: { ...str, description: "게임 id (= games/<id> 폴더 이름)" },
+        id: { ...str, description: "게임 id (= games/<id>·community/<id> 폴더 이름)" },
         title: str,
         description: { ...str, description: "게임 목록에 보이는 한두 문장 소개" },
+        author: { ...str, description: "만든 사람 (게임 목록 카드에 보인다). 커뮤니티 게임(community/<id>)은 필수, 샘플 게임은 쓰지 않는다" },
         tags: { type: "array", items: { enum: [...GAME_TAGS] }, minItems: MIN_GAME_TAGS, maxItems: MAX_GAME_TAGS, uniqueItems: true, description: `게임 목록 카드의 플레이어용 태그 ${MIN_GAME_TAGS}~${MAX_GAME_TAGS}개 (스팀 태그처럼 장르·시점·그림체·분위기·길이·인원). 공용 어휘(engine/sim/game-tags.ts)에서만 고르고, 엔진 기능 이름은 쓰지 않는다` },
         thumbnail: {
           ...obj({

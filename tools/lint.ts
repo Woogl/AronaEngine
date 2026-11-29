@@ -4,7 +4,8 @@
 //   - 억제 주석 금지: 타입 검사(@ts-…)·eslint·biome·prettier·커버리지 무시 지시어 (오류는 고치지 숨기지 않는다)
 //   - 테스트 건너뛰기 금지: test.skip/todo/only, { skip }, { todo }, { only } (실패하는 테스트는 고친다)
 // 대상: src, games, tools 아래 .ts (억제 주석은 .js/.mjs 도).
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { GAME_ROOTS } from "../engine/test/game-dirs.ts";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -158,7 +159,7 @@ function* sourceFiles(dir: string): Generator<string> {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const dirs = ["engine", "modules", "games", "tools"];
+  const dirs = ["engine", "modules", ...GAME_ROOTS, "tools"].filter((d) => existsSync(d));
   const errs = dirs.flatMap((d) =>
     [...sourceFiles(d)].flatMap((f) => {
       const name = f.replaceAll("\\", "/");

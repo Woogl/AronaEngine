@@ -1,4 +1,5 @@
-// 새 게임 만들기 (`npm run new -- <id> [--title "제목"]`): 바로 `npm run check` 를 통과하는 빈 템플릿 게임 폴더를 만든다.
+// 새 게임 만들기 (`npm run new -- <id> [--title "제목"] [--community --author "이름"]`): 바로 `npm run check` 를 통과하는 빈 템플릿 게임 폴더를 만든다.
+//   - --community: 샘플(games/) 대신 커뮤니티 게임(community/<id>/, CONTRIBUTING.md)으로 만든다. game.json author 와 출처 표기 CREDITS.md 가 함께 생긴다
 //   - 타이틀 씬 + 움직이는 자리표시 플레이어, 교체용 자리표시 그림·소리. 다른 게임을 복사하지 않고, 필요한 기능 모듈은 game.json systems 의 use 로 켠다
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -7,10 +8,16 @@ import { fileURLToPath } from "node:url";
 import { SCHEMA_VERSION } from "../engine/sim/migrate.ts";
 import { assembleAll } from "./assemble.ts";
 import { formatJson } from "./format.ts";
-import { GAME_ID } from "./layout.ts";
+import { COMMUNITY_CREDITS, GAME_ID } from "./layout.ts";
+import { gameFolder } from "../engine/test/game-dirs.ts";
+
+/** 커뮤니티 게임으로 만들 때: 만든 사람 (game.json author·CREDITS.md) */
+export interface CommunityOpts {
+  author: string;
+}
 
 /** 빈 템플릿: 게임이 check·smoke 를 통과하는 데 필요한 것만. 그림·소리는 눈에 띄는 자리표시라 바꿔야 한다 */
-function templateFiles(id: string, title: string): Record<string, string> {
+function templateFiles(id: string, title: string, community?: CommunityOpts): Record<string, string> {
   const json = (v: unknown) => formatJson(v);
   const part = (dir: string) => `../../../schema/parts/${dir}.schema.json`;
   return {
@@ -20,6 +27,7 @@ function templateFiles(id: string, title: string): Record<string, string> {
       id,
       title,
       description: `${title}: 빈 템플릿에서 시작한 새 게임 (설명을 고친다)`,
+      ...(community ? { author: community.author } : {}),
       tags: ["아케이드", "캐주얼", "짧은"], // 자리표시: 게임에 맞는 플레이어용 태그로 고친다 (docs/rules/game.md)
       tickRate: 60,
       world: { width: 960, height: 540, background: "#202020" },
@@ -99,6 +107,19 @@ export const wander: Policy = (s) => (s.scene === "title" ? ["start"] : Math.flo
 
 export const bots = { idle, wander };
 `,
+    ...(community
+      ? {
+          [COMMUNITY_CREDITS]: `# ${title}
+
+만든 사람: ${community.author}
+
+## 에셋
+그림·소리·모델 파일(images/·audio/·models/·thumbnail.png)을 더하면 파일마다 한 줄씩 적는다 (CONTRIBUTING.md):
+- 직접 만들었으면 \`- images/hero.png: 직접 만듦\`
+- 가져왔으면 \`- audio/theme.ogg: CC0 (만든 사람, https://출처 주소)\`
+`,
+        }
+      : {}),
     [`${id}.test.ts`]: `// 게임 계약 테스트. 게임 규칙을 만들면 이겨야 하는 조건·져야 하는 조건을 테스트로 더한다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -123,14 +144,15 @@ test("조작: 시작 후 right 를 누르면 플레이어가 오른쪽으로 움
   };
 }
 
-/** root 아래 games/<id> 에 빈 템플릿 게임을 만든다. 만든 파일 목록을 돌려준다 */
-export function newGame(root: string, id: string, title?: string): string[] {
+/** root 아래 games/<id> (community 면 community/<id>) 에 빈 템플릿 게임을 만든다. 만든 파일 목록을 돌려준다 */
+export function newGame(root: string, id: string, title?: string, community?: CommunityOpts): string[] {
   if (!GAME_ID.test(id)) throw new Error(`게임 id "${id}": 소문자·숫자·'-' 만 쓴다`);
-  const dst = join(root, "games", id);
-  if (existsSync(dst)) throw new Error(`games/${id} 가 이미 있다`);
+  const taken = gameFolder(id, root);
+  if (taken) throw new Error(`${taken.root}/${id} 가 이미 있다`);
+  const dst = join(root, community ? "community" : "games", id);
   const made: string[] = [];
   try {
-    for (const [rel, text] of Object.entries(templateFiles(id, title ?? id))) {
+    for (const [rel, text] of Object.entries(templateFiles(id, title ?? id, community))) {
       const path = join(dst, rel);
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, text);
@@ -144,14 +166,16 @@ export function newGame(root: string, id: string, title?: string): string[] {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { positionals, values } = parseArgs({ allowPositionals: true, options: { title: { type: "string" } } });
+  const { positionals, values } = parseArgs({ allowPositionals: true, options: { title: { type: "string" }, community: { type: "boolean", default: false }, author: { type: "string" } } });
   const id = positionals[0];
-  if (!id) throw new Error('사용법: npm run new -- <id> [--title "제목"]');
-  newGame(".", id, values.title);
+  if (!id) throw new Error('사용법: npm run new -- <id> [--title "제목"] [--community --author "이름"]');
+  if (values.community && !values.author?.trim()) throw new Error('--community 는 --author "만든 사람" 이 필요하다');
+  const dir = `${values.community ? "community" : "games"}/${id}`;
+  newGame(".", id, values.title, values.community ? { author: (values.author ?? "").trim() } : undefined);
   const errs = assembleAll();
   if (errs.length) {
-    rmSync(join("games", id), { recursive: true, force: true }); // 반쯤 만든 게임을 남기지 않는다
+    rmSync(dir, { recursive: true, force: true }); // 반쯤 만든 게임을 남기지 않는다
     throw new Error("조립 오류:\n" + errs.join("\n"));
   }
-  console.log(`games/${id} 를 빈 템플릿으로 만들었다 (자리표시 그림·소리를 바꾼다). 다음: game.json·항목 파일을 고치고 필요한 모듈을 systems.ts 에서 켠 뒤 npm run sim -- ${id}, 그다음 npm run check.`);
+  console.log(`${dir} 를 빈 템플릿으로 만들었다 (자리표시 그림·소리를 바꾼다). 다음: game.json·항목 파일을 고치고 필요한 모듈을 systems.ts 에서 켠 뒤 npm run sim -- ${id}, 그다음 npm run check.`);
 }
