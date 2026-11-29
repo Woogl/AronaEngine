@@ -35,6 +35,20 @@ const light = {
   description: "3D 빛과 안개 (camera.orbit 씬)",
   [TOPIC]: "3d",
 };
+const terrain = {
+  ...obj(
+    {
+      cell: { ...num, description: "칸 한 변 px" },
+      heights: { ...arr(arr({ type: ["number", "null"] })), description: "칸 모서리의 높이 z (줄 = y, 칸 수 + 1). null 이 낀 칸은 땅 없음" },
+      color: str,
+      bands: { ...arr(obj({ above: num, color: str }, ["above", "color"])), description: "면의 평균 높이가 above 이상이면 그 색 (오름차순)" },
+      side: { ...obj({ color: str, to: num }, ["color", "to"]), description: "땅 가장자리 옆면을 z = to 까지 그린다" },
+    },
+    ["cell", "heights", "color"],
+  ),
+  description: "3D 지형 (높이맵, world 와 같은 크기)",
+  [TOPIC]: "3d",
+};
 const backdrop = obj({
   sky: { ...arr(str), description: "위→아래 그라데이션 색" },
   layers: arr(
@@ -106,7 +120,7 @@ export const widgetsSchema = {
       {
         x: num,
         y: num,
-        panel: { ...obj({ w: num, h: num, color: str }, ["w", "h"]), description: "색 상자 (color 를 주면 ui.panel.color 대신)" },
+        panel: { ...obj({ w: num, h: num, color: str }, ["w", "h"]), description: "패널 (color 를 주면 그 색 상자)" },
         button: widgetButton,
         menu: { ...arr(widgetButton), description: "버튼 세로 목록: 첫 버튼이 (x, y) 이고 처음 포커스" },
         dialogue: { enum: [true], description: "대화창(ui_dialogue) + 말하는 이 이름표(ui_speaker)" },
@@ -128,8 +142,8 @@ export const touchSchema = {
 export const uiSchema = {
   ...obj({
     text: obj({ size: num, color: str }),
-    button: obj({ w: num, h: num, color: str, outline: { ...str, description: "포커스 테두리 색" }, gap: { ...num, description: "menu 에서 버튼 사이 간격" } }),
-    panel: obj({ color: str }),
+    button: obj({ w: num, h: num, color: str, sprite: { ...str, description: "바탕 그림 (slice 그림)" }, outline: { ...str, description: "포커스 테두리 색" }, gap: { ...num, description: "menu 에서 버튼 사이 간격" } }),
+    panel: obj({ color: str, sprite: str }),
     dialogue: obj({ w: num, h: num, tag: { ...str, description: "말하는 이 이름표 색" }, tagText: { ...str, description: "이름표 글자 색 (기본 text.color)" }, choiceW: { ...num, description: "선택지 버튼(ui_choice) 너비" } }),
   }),
   description: "UI 스타일: 키트 프리팹(ui_button·ui_panel·ui_dialogue·ui_speaker·ui_choice)과 widgets 의 크기·색. 안 적은 값은 엔진 기본값",
@@ -162,6 +176,7 @@ export function gameSchema(registry: SystemRegistry): S {
         view: obj({ width: num, height: num }, ["width", "height"]),
         camera,
         light,
+        terrain,
         actions: map(
           obj(
             {
@@ -192,6 +207,7 @@ export function gameSchema(registry: SystemRegistry): S {
               image: { ...str, description: "가져온 PNG: images/<이름>.png 의 이름" },
               frame: { ...arr(num), description: "PNG 에서 쓸 조각 [x,y,w,h] px (빼면 그림 전체)" },
               smooth: { ...bool, description: "PNG 조각만: true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·일러스트). 없으면 선명하게 (도트)" },
+              slice: { ...arr(num), description: "9분할 [왼, 위, 오른, 아래] px (PNG 조각·픽셀아트): 가운데만 늘려 collider 상자를 채운다" },
               pixels: { ...arr(str), description: "픽셀아트: 한 행씩, 문자 = palette 색, '.' 투명" },
               palette: map(str),
               bones: {
@@ -217,6 +233,8 @@ export function gameSchema(registry: SystemRegistry): S {
                 description: "3D 그림: 도형을 쌓은 입체 (x 오른쪽·y 앞·z 위, 원점 = 엔티티 발, 앞 = +x). camera.orbit 씬의 엔티티 sprite 로만 (docs/rules/game-3d.md)",
                 [TOPIC]: "3d",
               },
+              model: { ...str, description: "가져온 glTF 모델 (models/<이름>.glb)", [TOPIC]: "3d" },
+              scale: { ...num, description: "모델 단위 1 = 몇 px (기본 1)", [TOPIC]: "3d" },
               size: { ...vec, description: "벡터 그림 상자 크기 (shapes 좌표계)" },
               shapes: arr(
                 obj(
@@ -237,6 +255,7 @@ export function gameSchema(registry: SystemRegistry): S {
           description: "그림: 픽셀아트(pixels+palette), 벡터(size+shapes), PNG 조각(image+frame), 뼈대(size+bones), 또는 3D 입체(solids)",
         },
         images: { ...map(obj({ src: str, width: num, height: num }, ["src", "width", "height"])), description: "생성물: npm run assemble 이 images/<이름>.png 에서 채운다 (game.json 에 쓰지 않는다)" },
+        models: { ...map(obj({ src: str, clips: map(num), size: arr(num) }, ["src", "clips", "size"])), description: "생성물 (직접 쓰지 않는다)", [TOPIC]: "3d" },
         prefabs: map(
           obj({
             extends: { ...str, description: "이어받을 프리팹. 적은 값만 덮어쓰고 components 는 필드별로 합침" },
@@ -272,6 +291,7 @@ export function gameSchema(registry: SystemRegistry): S {
               },
               ["rig", "seconds", "bones"],
             ),
+            { ...obj({ model: str, clip: str, loop: bool, speed: num }, ["model", "clip"]), description: "모델 애니메이션: 모델 그림 model 을 glTF 클립 clip 으로", [TOPIC]: "3d" },
           ],
         }),
         particles: map(
@@ -308,6 +328,7 @@ export function gameSchema(registry: SystemRegistry): S {
             world,
             camera,
             light,
+            terrain,
             tilemap,
             initial,
             systems,
@@ -417,7 +438,7 @@ export function checkSchema(schema: S, value: unknown, path = "$"): string[] {
  */
 export function schemaSummary(schema: S, topic?: "3d"): string {
   const t = (s: S): string => {
-    if (s.oneOf) return (s.oneOf as S[]).map((alt) => t(alt)).join(" | ");
+    if (s.oneOf) return (s.oneOf as S[]).filter((alt) => topic !== undefined || alt[TOPIC] === undefined).map((alt) => t(alt)).join(" | ");
     if (s.enum) return (s.enum as unknown[]).map((v) => JSON.stringify(v)).join("|");
     if (s.type === "array") return `${wrap(t(s.items as S))}[]`;
     if (s.type === "object" && s.properties) return `{${fields(s).join(", ")}}`;
@@ -444,6 +465,8 @@ export function schemaSummary(schema: S, topic?: "3d"): string {
       }
       if (typeof s.additionalProperties === "object") walk(s.additionalProperties as S, `${path}<이름>.`);
       if (typeof s.items === "object") walk(s.items as S, path);
+      // 여러 꼴 가운데 주제 전용 꼴 (예: 모델 애니메이션)
+      for (const alt of (s.oneOf ?? []) as S[]) if (alt[TOPIC] === topic && !seen.has(alt)) out.push(`${path.slice(0, -1)}: ${t(alt)}${note(alt)}`), seen.add(alt);
     };
     walk(schema, "");
     return `${head("game.json 스키마 요약: 3D 필드", "나머지 필드는 game.schema.md, 쓰는 법은 docs/rules/game-3d.md.")}${out.join("\n")}\n\`\`\`\n`;

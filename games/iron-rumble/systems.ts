@@ -370,37 +370,6 @@ const pose = system(
   },
 );
 
-/**
- * 대시: action 을 새로 누르면 dashTicks 동안 바라보는 쪽으로 speed 로 내달린다 (공중이면 그동안 높이를 유지, 공중 대시는 땅에 닿을 때까지 한 번).
- * 끝난 뒤 cooldownTicks 가 지나야 다시. 내달리는 동안은 점프를 받지 않고, 맞으면(rules) 끊긴다. 내달리는 동안 ghostEveryTicks 마다 그 자리에 ghost(잔상)를 남기고, 시작할 때 event. 숙인 동안은 못 한다. gravity 뒤, moveAndCollide 앞에 둔다
- */
-const dash = system(
-  { tag: ref("component"), action: ref("action"), speed: num(), dashTicks: num(), cooldownTicks: num(), ghost: ref("prefab"), ghostEveryTicks: num(), event: emits() },
-  "action 을 새로 누르면 dashTicks 동안 facing 쪽으로 speed (세로 속도 0, 공중 대시는 착지 전 한 번, 숙인 동안 안 됨), 끝나고 cooldownTicks 뒤 다시. ghostEveryTicks 마다 ghost 잔상, 시작할 때 event. dash.ticks 는 남은 틱. gravity 뒤에 둔다",
-  (ctx, p) => {
-    const go = ctx.pressed.has(p.action);
-    for (const t of ctx.tables(p.tag)) {
-      const c = core(t);
-      const [left, cool, used, dir, ducked] = [numCol(t, F.dash.ticks), numCol(t, F.dash.cool), numCol(t, F.dash.air), numCol(t, F.dash.dir), numCol(t, F.crouch.on)];
-      if (!left || !cool || !used || !dir) continue;
-      for (let r = 0; r < t.ids.length; r++) {
-        const id = t.ids[r];
-        if (cool[r] > 0) cool[r] -= 1;
-        if (c.onGround[r]) used[r] = 0;
-        if (go && left[r] === 0 && cool[r] === 0 && !used[r] && !ducked?.[r]) {
-          [left[r], cool[r], dir[r]] = [p.dashTicks, p.dashTicks + p.cooldownTicks, c.facing[r] || 1];
-          if (!c.onGround[r]) used[r] = 1;
-          ctx.emit(p.event, id);
-        }
-        if (left[r] === 0) continue;
-        if ((p.dashTicks - left[r]) % p.ghostEveryTicks === 0) ctx.spawn(p.ghost, { at: id });
-        left[r] -= 1;
-        [c.vx[r], c.vy[r]] = [dir[r] * p.speed, 0];
-      }
-    }
-  },
-);
-
 /** 플레이어와 가로 거리가 range 안이면 foe.awake=1 (적은 그 전까지 움직이거나 쏘지 않는다) */
 const wake = system(
   { tag: ref("component"), range: num() },
@@ -527,7 +496,6 @@ export const systems: SystemRegistry = {
   mech,
   pose,
   crouch,
-  dash,
   wake,
   watch,
   trooper,

@@ -17,9 +17,10 @@ games/<id>/
                  "$schema": "../../../schema/parts/prefabs.schema.json" 로 자동완성
   images/        선택. 가져온 PNG <이름>.png (sprites 에 {"image": "<이름>", "frame": [x,y,w,h]}, game-art.md).
                  옆에 Aseprite 가 내보낸 <이름>.json 을 두면 스프라이트 <이름>_<프레임 번호>·애니메이션 <이름>_<태그> 가 생긴다
-  maps/          선택. Tiled 가 내보낸 JSON 맵 <이름>.json (tilemap 에 {"tiled": "<이름>"}, game-2d.md)
+  maps/          선택. Tiled 가 내보낸 JSON 맵 <이름>.json (tilemap 에 {"tiled": "<이름>"}, game-tiles.md)
+  models/        선택. 가져온 glTF <이름>.glb (game-3d.md)
   game.gen.json  생성물 (커밋 안 함). npm run assemble 이 game.json + 항목 폴더를 합친 것. index.ts·main.ts 가 읽는다
-  components.gen.ts 생성물 (커밋 안 함). 컴포넌트 이름 `C.player`·필드 경로 `F.health.hp`·변수 `V.lives`·빌트인 시스템이 내는 이벤트 `E.hit` 상수. 게임 코드(봇·시스템·테스트)는 문자열 대신 이것을 써서 오타·game.json 의 이름 바꾸기를 타입 오류로 잡는다 (게임 시스템이 직접 내는 이벤트는 E 에 없다)
+  components.gen.ts 생성물 (커밋 안 함). 컴포넌트 이름 `C.player`·필드 경로 `F.health.hp`·변수 `V.lives`·빌트인 시스템이 내는 이벤트 `E.hit` 상수. 게임 코드는 문자열 대신 이것을 써서 오타·이름 바꾸기를 타입 오류로 잡는다 (게임 시스템이 직접 내는 이벤트는 E 에 없다)
 ```
 같은 이름이 game.json 과 항목 파일 양쪽에 있으면 오류. 새 프리팹·씬·스프라이트는 항목 파일로 만든다 (다른 작업과 충돌하지 않게). `npm test`·`sim`·`build`·`dev` 는 먼저 자동으로 조립한다.
 이 밖의 파일·폴더는 거부된다. 폴더 id 는 소문자·숫자·`-` 만.
@@ -38,4 +39,4 @@ games/<id>/
 - **기능 모듈 켜기·끄기:** 빌트인처럼 game.json `systems` 에 `{ "use": "patrol", ... }` 를 적으면 켜지고 지우면 꺼진다. 코드는 고치지 않는다 (조립이 쓰는 모듈만 `systems.gen.ts` 에 넣는다).
 - **게임 전용 시스템:** `games/<id>/systems.ts` 에 `system(shape, 설명, run)` → `export const systems: SystemRegistry = { 이름 }` (게임 시스템만) → game.json `systems` 의 맞는 순서에 `{ "use", "with" }` → 게임 계약 테스트. 시스템 작성 규칙은 [code.md](code.md).
 
-game.json 의 2D 기능(컴포넌트·프리팹·입력·타일맵·카메라·물리)은 [game-2d.md](game-2d.md), 그림·연출은 [game-art.md](game-art.md), 씬·씬 겹치기는 [game-flow.md](game-flow.md).
+game.json 의 기본 기능(컴포넌트·프리팹·입력)은 [game-2d.md](game-2d.md), 타일맵·2D 물리는 [game-tiles.md](game-tiles.md), 그림·연출은 [game-art.md](game-art.md), 씬·씬 겹치기는 [game-flow.md](game-flow.md).

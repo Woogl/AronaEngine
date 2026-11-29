@@ -1,7 +1,7 @@
 // 막는 엔티티 (moveAndCollide 의 obstacles·pushables): 움직이는 몸을 사각형(collider w·h)으로 막고, 밀리고, 겹친 몸을 빼낸다. 많으면 공간 격자로 가까운 것만 본다.
 import { core, type CoreCols } from "./ecs.ts";
 import type { RowRef } from "./spatial.ts";
-import { overlappingTiles, STAND_EPS, tileAt } from "./tilemap.ts";
+import { overlappingTiles, platformTiles, STAND_EPS, tileAt } from "./tilemap.ts";
 import type { GameDef, Vec } from "./types.ts";
 
 /** 이보다 얕게 겹친 것은 맞닿은 것으로 본다 (px, 나란히 놓인 상자 이음매에 걸리지 않게) */
@@ -16,6 +16,8 @@ const CELL_MAX = 512;
 const CELL_SLACK = 8;
 /** 한 엔티티가 이보다 많은 칸을 덮으면(긴 벽) 칸에 넣지 않고 늘 본다 */
 const BIG_CELLS = 16;
+/** free 가 한 틱에 겹친 막는 엔티티에서 빼내는 횟수의 상한 (빼낸 자리에서 또 겹치면 다시 본다) */
+const FREE_TRIES = 4;
 
 type Axis = "x" | "y";
 
@@ -36,15 +38,15 @@ export interface ObstacleField {
   free(id: number, pos: Vec, half: Vec, reach: number): void;
   /** (free 뒤에) 발밑의 움직이는 막는 엔티티가 이번 틱에 실어 가는 거리 (vel*dt, 위로 오르는 몫은 free 가 밀어 올리므로 0). 없으면 undefined */
   ride(id: number, pos: Vec, half: Vec, dt: number): Vec | undefined;
-  /** (free 뒤에) 한 축을 from 에서 pos 까지 옮긴 뒤: 가는 길의 막는 엔티티 면에 pos 를 맞춘다 (밀리는 것은 밀 수 있는 만큼 밀고 따라간다). 막혔으면 true.
-   *  옮기기 전에 이미 겹쳐 있던 것은 막지 않는다 (걸어 나올 수 있게) */
-  block(axis: Axis, id: number, pos: Vec, half: Vec, from: number): boolean;
+  /** (free 뒤에) 한 축을 from 에서 pos 까지 옮긴 뒤: 가는 길의 막는 엔티티 면에 pos 를 맞춘다 (밀리는 것은 밀 수 있는 만큼 밀고 따라간다).
+   *  막혔으면 가던 쪽 (+ 쪽으로 가다 막히면 1, - 쪽이면 -1), 아니면 0. 옮기기 전에 이미 겹쳐 있던 것은 막지 않는다 (걸어 나올 수 있게) */
+  block(axis: Axis, id: number, pos: Vec, half: Vec, from: number): -1 | 0 | 1;
   /** 이 시스템이 방금 옮긴 엔티티가 막는 엔티티이기도 하면 격자의 자리를 고친다 */
   moved(id: number): void;
 }
 
-/** rows: 막는 엔티티 (번호 순, ctx.rows), pushable: 그중 밀리는 것 */
-export function obstacleField(def: GameDef, rows: RowRef[], pushable: (row: RowRef) => boolean): ObstacleField {
+/** rows: 막는 엔티티 (번호 순, ctx.rows), pushable: 그중 밀리는 것, pushAxes: 미는 축 ("x" 면 옆으로만 밀고 위아래로는 밀리지 않는 것처럼 막는다) */
+export function obstacleField(def: GameDef, rows: RowRef[], pushable: (row: RowRef) => boolean, pushAxes: "x" | "xy"): ObstacleField {
   const list: Obstacle[] = rows.map((r) => ({ id: r.t.ids[r.row], c: core(r.t), row: r.row, push: pushable(r), box: [0, 0, 0, 0] }));
   const ts = def.tilemap?.tileSize ?? 1;
   const all = list.map((_, i) => i);
@@ -119,8 +121,9 @@ export function obstacleField(def: GameDef, rows: RowRef[], pushable: (row: RowR
     return (forward ? from > f + TOUCH_EPS : from < f - TOUCH_EPS) ? undefined : f;
   };
 
-  /** 밀리는 엔티티 i 를 한 축으로 want 만큼 민다: solid 타일·월드 좌우 끝·다른 막는 엔티티(밀리는 것도, 미는 몸 by 는 빼고)에 막힌 데까지. 실제로 간 거리 */
-  const push = (i: number, axis: Axis, want: number, by: number): number => {
+  /** 밀리는 엔티티 i 를 한 축으로 want 만큼 민다: solid·slope 타일(경사는 오르지 못한다), 아래로 밀 때의 platform 타일, 월드 좌우 끝, 다른 막는 엔티티(밀리는 것도, 미는 몸 by 는 빼고)에 막힌 데까지.
+   *  실제로 간 거리. dry 면 옮기지 않고 갈 수 있는 거리만 잰다 */
+  const push = (i: number, axis: Axis, want: number, by: number, dry: boolean): number => {
     const b = list[i];
     const pos = { x: b.c.x[b.row], y: b.c.y[b.row] };
     const half = { x: b.c.w[b.row] / 2, y: b.c.h[b.row] / 2 };
@@ -128,12 +131,15 @@ export function obstacleField(def: GameDef, rows: RowRef[], pushable: (row: RowR
     const forward = want > 0;
     const stop = (f: number) => void (pos[axis] = forward ? Math.min(pos[axis], f) : Math.max(pos[axis], f));
     pos[axis] = goal;
-    if (def.tilemap)
+    if (def.tilemap) {
       for (const [tx, ty] of overlappingTiles(def, pos, { x: half.x * 2, y: half.y * 2 })) {
-        if (!tileAt(def, tx, ty).solid) continue;
+        const tile = tileAt(def, tx, ty);
+        if (!tile.solid && !tile.slope) continue;
         const k = axis === "x" ? tx : ty;
         stop(forward ? k * ts - half[axis] : (k + 1) * ts + half[axis]);
       }
+      if (axis === "y" && forward) for (const q of platformTiles(def, pos.x - half.x, pos.x + half.x, start + half.y - TOUCH_EPS, goal + half.y)) stop(q.top - half.y);
+    }
     if (axis === "x") stop(forward ? def.world.width - half.x : half.x);
     const lo = Math.min(start, pos[axis]) - half[axis], hi = Math.max(start, pos[axis]) + half[axis];
     for (const j of axis === "x" ? near(lo, pos.y - half.y, hi, pos.y + half.y) : near(pos.x - half.x, lo, pos.x + half.x, hi)) {
@@ -143,37 +149,50 @@ export function obstacleField(def: GameDef, rows: RowRef[], pushable: (row: RowR
     }
     // 이미 타일·다른 엔티티에 묻혀 있던 것을 뒤로 당기지는 않는다
     pos[axis] = forward ? Math.max(start, pos[axis]) : Math.min(start, pos[axis]);
-    if (axis === "x") b.c.x[b.row] = pos.x;
-    else b.c.y[b.row] = pos.y;
-    moved(i);
+    if (!dry) {
+      if (axis === "x") b.c.x[b.row] = pos.x;
+      else b.c.y[b.row] = pos.y;
+      moved(i);
+    }
     return pos[axis] === goal ? want : pos[axis] - start; // 다 갔으면 받은 값 그대로 (미는 몸이 반올림 오차로 멈추지 않게)
   };
 
   /** 가장 빠른 막는 엔티티의 속력 (px/s): 0 이면 실어 갈 것이 없다 */
   let fastest = 0;
   for (const b of list) fastest = Math.max(fastest, Math.abs(b.c.vx[b.row]), Math.abs(b.c.vy[b.row]));
-  /** 지금 옮기는 몸 둘레의 막는 엔티티 (free 가 정한다) */
+  /** 지금 옮기는 몸 둘레의 막는 엔티티와 그것을 찾은 범위 (free 가 정하고, block 이 그 밖으로 나가면 넓힌다) */
   let around = all;
+  let seenBox: [number, number, number, number] = [0, 0, 0, 0];
+  const look = (x0: number, y0: number, x1: number, y1: number) => {
+    seenBox = [x0, y0, x1, y1];
+    around = near(x0, y0, x1, y1);
+  };
 
   return {
     free(id, pos, half, reach) {
-      const look = () => (around = near(pos.x - half.x - reach, pos.y - half.y - reach, pos.x + half.x + reach, pos.y + half.y + reach));
-      const from = { x: pos.x, y: pos.y };
-      for (const i of look()) {
-        const b = list[i];
-        if (b.id === id) continue;
-        const px = half.x + halfOf(b, "x") - Math.abs(pos.x - at(b, "x"));
-        const py = half.y + halfOf(b, "y") - Math.abs(pos.y - at(b, "y"));
-        if (!(px > TOUCH_EPS && py > TOUCH_EPS)) continue;
-        for (const axis of px <= py ? (["x", "y"] as const) : (["y", "x"] as const)) {
-          const to = { x: pos.x, y: pos.y };
-          to[axis] += (axis === "x" ? px : py) * (pos[axis] < at(b, axis) ? -1 : 1);
-          if (inSolid(to, half)) continue;
-          pos[axis] = to[axis];
-          break;
+      // 겹친 것 가운데 번호가 가장 앞서고 뺄 수 있는 것 하나에서 빼낸 뒤, 새 자리 둘레를 다시 찾아 되풀이한다 (격자가 있든 없든 같은 순서)
+      for (let tries = 0; ; tries++) {
+        look(pos.x - half.x - reach, pos.y - half.y - reach, pos.x + half.x + reach, pos.y + half.y + reach);
+        if (tries >= FREE_TRIES) return;
+        let freed = false;
+        for (const i of around) {
+          const b = list[i];
+          if (b.id === id) continue;
+          const px = half.x + halfOf(b, "x") - Math.abs(pos.x - at(b, "x"));
+          const py = half.y + halfOf(b, "y") - Math.abs(pos.y - at(b, "y"));
+          if (!(px > TOUCH_EPS && py > TOUCH_EPS)) continue;
+          for (const axis of px <= py ? (["x", "y"] as const) : (["y", "x"] as const)) {
+            const to = { x: pos.x, y: pos.y };
+            to[axis] += (axis === "x" ? px : py) * (pos[axis] < at(b, axis) ? -1 : 1);
+            if (inSolid(to, half)) continue;
+            pos[axis] = to[axis];
+            freed = true;
+            break;
+          }
+          if (freed) break;
         }
+        if (!freed) return;
       }
-      if (pos.x !== from.x || pos.y !== from.y) look(); // 빼낸 자리 둘레로 다시
     },
 
     ride(id, pos, half, dt) {
@@ -192,10 +211,14 @@ export function obstacleField(def: GameDef, rows: RowRef[], pushable: (row: RowR
     },
 
     block(axis, id, pos, half, from) {
-      if (pos[axis] === from) return false;
+      if (pos[axis] === from) return 0;
       const forward = pos[axis] > from;
+      // 쓸고 간 길이 찾아 둔 범위를 벗어났으면 (타일이 묻힌 몸을 멀리 밀어냈을 때) 그만큼 넓혀 다시 찾는다
+      const lo = Math.min(from, pos[axis]) - half[axis], hi = Math.max(from, pos[axis]) + half[axis];
+      const [x0, y0, x1, y1] = axis === "x" ? [lo, pos.y - half.y, hi, pos.y + half.y] : [pos.x - half.x, lo, pos.x + half.x, hi];
+      if (!(x0 >= seenBox[0] && y0 >= seenBox[1] && x1 <= seenBox[2] && y1 <= seenBox[3])) look(Math.min(x0, seenBox[0]), Math.min(y0, seenBox[1]), Math.max(x1, seenBox[2]), Math.max(y1, seenBox[3]));
       const reached = (f: number, limit: number) => (forward ? limit > f : limit < f);
-      // 1) 밀리지 않는 것이 막는 자리까지 줄이고  2) 밀리는 것은 번호 순으로, 거기까지 가는 데 걸리는 만큼 민다
+      // 1) 밀리지 않는 것이 막는 자리까지 줄이고  2) 밀리는 것마다 거기까지 갈 수 있는지 재어 더 줄인 뒤  3) 그 자리까지만 민다 (하나가 막히면 나머지도 그만큼만)
       let limit = pos[axis];
       const pushes: number[] = [];
       for (const i of around) {
@@ -203,19 +226,20 @@ export function obstacleField(def: GameDef, rows: RowRef[], pushable: (row: RowR
         if (b.id === id) continue;
         const f = face(b, axis, pos, half, from);
         if (f === undefined || !reached(f, limit)) continue;
-        if (b.push) pushes.push(i);
+        if (b.push && (axis === "x" || pushAxes === "xy")) pushes.push(i);
         else limit = f;
       }
-      for (const i of pushes) {
-        const f = face(list[i], axis, pos, half, from);
-        if (f === undefined || !reached(f, limit)) continue;
-        const want = limit - f;
-        const got = push(i, axis, want, id);
-        if (got !== want) limit = f + got;
-      }
-      if (limit === pos[axis]) return false;
+      for (const dry of [true, false])
+        for (const i of pushes) {
+          const f = face(list[i], axis, pos, half, from);
+          if (f === undefined || !reached(f, limit)) continue;
+          const want = limit - f;
+          const got = push(i, axis, want, id, dry);
+          if (got !== want) limit = f + got;
+        }
+      if (limit === pos[axis]) return 0;
       pos[axis] = limit;
-      return true;
+      return forward ? 1 : -1;
     },
 
     moved(id) {

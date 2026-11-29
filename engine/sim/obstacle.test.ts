@@ -325,10 +325,88 @@ test("격자: 긴 벽과 자리가 유한하지 않은 엔티티가 있어도 ne
   // obstacleField 를 직접: 격자가 켜진 묶음에서 멀리 있는 몸은 막히지 않고 가까운 몸은 막힌다
   const s = seen[0];
   const rows = s.ecs.tables.filter((t) => t.components.includes("crate")).flatMap((t) => t.ids.map((_, row) => ({ t, row })));
-  const field = obstacleField(def, rows, () => false);
+  const field = obstacleField(def, rows, () => false, "xy");
   const pos = { x: 100, y: 280 };
-  assert.equal(field.block("y", -1, pos, { x: 10, y: 10 }, 270), false, "닿지 않으면 그대로");
+  assert.equal(field.block("y", -1, pos, { x: 10, y: 10 }, 270), 0, "닿지 않으면 그대로");
   pos.y = 295;
-  assert.equal(field.block("y", -1, pos, { x: 10, y: 10 }, 280), true);
+  assert.equal(field.block("y", -1, pos, { x: 10, y: 10 }, 280), 1);
   assert.equal(pos.y, 282);
+});
+
+test("격자: 겹친 채 시작해 멀리 빼낸 자리에서 또 겹쳐도, 타일에 묻혀 멀리 밀려나도 모두 볼 때와 같은 결과", () => {
+  const rnd = (seed: number) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  for (let seed = 1; seed <= 60; seed++) {
+    const r = rnd(seed);
+    const rows = Array.from({ length: 12 }, (_, y) => Array.from({ length: 24 }, (_, x) => (y === 11 || (x + y * 7 + seed) % 23 === 0 ? "#" : ".")).join(""));
+    const initial: GameDef["initial"] = [];
+    // 크기가 제각각인 막는 엔티티와 그 위·안에 겹쳐 놓인 몸들 (타일 속에서 시작하는 것도 있다)
+    const prefabs: GameDef["prefabs"] = { far: { components: { wall: {} }, collider: { w: 16, h: 16 } } };
+    for (let i = 0; i < 12; i++) {
+      prefabs[`w${i}`] = { components: i % 4 === 0 ? { crate: {} } : { wall: {} }, collider: { w: 8 + Math.floor(r() * 120), h: 8 + Math.floor(r() * 120) } };
+      initial.push({ prefab: `w${i}`, pos: { x: 40 + r() * 680, y: 20 + r() * 300 } });
+    }
+    for (let i = 0; i < 14; i++) {
+      prefabs[`b${i}`] = { components: { foe: {} }, collider: { w: 6 + Math.floor(r() * 30), h: 6 + Math.floor(r() * 34) } };
+      initial.push({ prefab: `b${i}`, pos: { x: 40 + r() * 680, y: 20 + r() * 300 }, vel: { x: (r() - 0.5) * 500, y: (r() - 0.5) * 300 } });
+    }
+    const sys = [{ use: "gravity", with: { tag: "foe", g: 900 } }, collide({ tag: "foe", obstacles: ["wall", "foe"], pushables: "crate", pushAxes: seed % 2 ? "x" : "xy" })];
+    const few = world(rows, { prefabs, components: { wall: {}, crate: {}, foe: {} }, initial, systems: sys });
+    // 닿지 않는 먼 곳에 막는 엔티티를 더해 격자만 켠 판
+    const many = { ...few, initial: [...initial, ...Array.from({ length: 60 }, (_, i) => ({ prefab: "far", pos: { x: 100000 + i * 40, y: 0 } }))] };
+    let a = createState(few, 1), b = createState(many, 1);
+    const near = (s: State) => entities(s).filter((e) => e.prefab !== "far").map((e) => [e.pos.x, e.pos.y, e.vel.x, e.vel.y, e.onGround]);
+    for (let i = 0; i < 90; i++) {
+      a = step(few, builtinSystems, a, []);
+      b = step(many, builtinSystems, b, []);
+      assert.deepEqual(near(b), near(a), `시드 ${seed} 틱 ${i}`);
+    }
+  }
+});
+
+test("pushAxes x: 떠 있는 상자 위에 서도 눌려 내려가지 않고 onGround, 머리로 받아도 밀려 올라가지 않는다. 옆으로는 민다", () => {
+  const sys = [{ use: "gravity", with: { tag: "hero", g: 1500 } }, collide({ tag: "hero", pushables: "crate", pushAxes: "x" })];
+  let def = world(FLOOR, { initial: [{ prefab: "hero", pos: { x: 80, y: 10 } }, { prefab: "crate", pos: { x: 80, y: 60 } }], systems: sys });
+  let seen = run(def, {}, 40);
+  let s = seen[seen.length - 1];
+  assert.equal(one(s, "crate").pos.y, 60, "상자는 그대로");
+  assert.equal(bottom(one(s, "hero")), top(one(s, "crate")));
+  assert.equal(one(s, "hero").onGround, true);
+  def = world(FLOOR, { initial: [{ prefab: "hero", pos: { x: 80, y: 3 * TS - 14 }, vel: { x: 0, y: -500 } }, { prefab: "crate", pos: { x: 80, y: 30 } }], systems: sys });
+  seen = run(def, {}, 40);
+  assert.equal(one(seen[seen.length - 1], "crate").pos.y, 30, "머리로 받아도 그대로");
+  def = world(FLOOR, { initial: [{ prefab: "hero", pos: { x: 40, y: 3 * TS - 14 } }, { prefab: "crate", pos: { x: 100, y: 3 * TS - 16 } }], systems: sys });
+  s = run(def, { hero: { vx: 100 } }, 40).pop()!;
+  assert.ok(one(s, "crate").pos.x > 110, "옆으로는 밀린다");
+});
+
+test("밀기: 아래로 밀린 상자는 platform 타일 위에서 멈추고, 옆으로 밀린 상자는 경사 앞에서 멈춘다 (오르지 못한다)", () => {
+  const legend = { "#": { solid: true }, "=": { platform: true }, "/": { slope: "up" as const } };
+  // 발판 타일 위의 상자에 위에서 떨어져 내려앉는다
+  let rows = ["..........", "..........", ".===......", "..........", "##########"];
+  let def = world(rows, {
+    tilemap: { tileSize: TS, legend, rows },
+    initial: [{ prefab: "hero", pos: { x: 80, y: 0 } }, { prefab: "crate", pos: { x: 80, y: 2 * TS - 16 } }],
+    systems: [{ use: "gravity", with: { tag: ["hero", "crate"], g: 1500 } }, collide({ tag: "crate", obstacles: "crate" }), collide({ tag: "hero", pushables: "crate" })],
+  });
+  let s = run(def, {}, 60).pop()!;
+  assert.equal(bottom(one(s, "crate")), 2 * TS, "상자는 발판 위에 그대로");
+  assert.equal(bottom(one(s, "hero")), top(one(s, "crate")), "주인공은 상자 위에 선다");
+  // 경사 쪽으로 민다
+  rows = ["..........", "..........", "...../####", "##########"];
+  def = world(rows, { tilemap: { tileSize: TS, legend, rows }, initial: [{ prefab: "hero", pos: { x: 30, y: 3 * TS - 14 } }, { prefab: "crate", pos: { x: 90, y: 3 * TS - 16 } }], systems: [collide({ tag: "hero", pushables: "crate" })] });
+  s = run(def, { hero: { vx: 100 } }, 120).pop()!;
+  assert.equal(right(one(s, "crate")), 5 * TS, "상자는 경사 칸 앞에서 멈춘다");
+  assert.equal(right(one(s, "hero")), left(one(s, "crate")));
+});
+
+test("밀기: 나란한 상자 둘 중 하나가 막히면 다른 하나도 혼자 밀려 가지 않는다 (번호 순서와 무관)", () => {
+  for (const flip of [false, true]) {
+    const rows = ["..........", "......#...", "..........", "..........", ".........."];
+    // 위 상자(y 48)는 벽 타일 바로 앞, 아래 상자(y 80)는 앞이 비었다. hero 는 둘에 걸쳐 민다
+    const crates = [{ prefab: "crate", pos: { x: 6 * TS - 16, y: 48 } }, { prefab: "crate", pos: { x: 6 * TS - 16, y: 80 } }];
+    const def = world(rows, { initial: [...(flip ? crates.reverse() : crates), { prefab: "hero", pos: { x: 100, y: 64 } }], systems: [collide({ tag: "hero", pushables: "crate" })] });
+    const s = run(def, { hero: { vx: 120 } }, 60).pop()!;
+    for (const n of [0, 1]) assert.equal(one(s, "crate", n).pos.x, 6 * TS - 16, `뒤집기 ${flip}: 상자 ${n} 은 그대로`);
+    assert.equal(right(one(s, "hero")), 6 * TS - 32);
+  }
 });

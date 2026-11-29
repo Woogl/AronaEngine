@@ -14,6 +14,8 @@ import { overlappingTiles, platformTiles, slopeStep, slopeSurface, STAND_EPS, ti
 import { dialogueSystems } from "./dialogue.ts";
 import { uiSystems } from "./ui.ts";
 import { tweenSystems } from "./tween.ts";
+import { spaceSystems } from "./space.ts";
+import { heightProblem } from "./prefabs.ts";
 import type { SystemRegistry } from "./types.ts";
 
 /** 두 행이 겹치는가 (원·사각 모든 조합 정확히, 원은 w 가 지름).
@@ -128,7 +130,7 @@ export const builtinSystems: SystemRegistry = {
 
   overlap: system(
     { a: ref("component"), b: ref("component"), event: opt(emits()), enterEvent: opt(emits()), exitEvent: opt(emits()) },
-    "컴포넌트 a·b 를 가진 엔티티가 겹치면 매 틱 event(a.id, b.id), 겹치기 시작한 틱에 enterEvent, 지난 틱에 겹쳤는데 이번 틱에 떨어졌거나 한쪽이 사라졌으면 exitEvent (셋 중 하나 이상. 지난 틱 쌍은 state.touching 에 JSON 으로, 씬에 들어가면 비운다). 원·사각 조합은 정확히 판정하고, 이번 틱 이동 경로(pos - vel*dt → pos)를 쓸어 보므로 빠른 총알도 얇은 상대를 건너뛰지 않는다 (vel 을 이번 틱 실제 이동으로 본다). 무적 같은 거르기는 이벤트를 받는 쪽(hurt·게임 규칙)이 한다",
+    "컴포넌트 a·b 를 가진 엔티티가 겹치면 매 틱 event(a.id, b.id), 겹치기 시작한 틱에 enterEvent, 지난 틱에 겹쳤는데 이번 틱에 떨어졌거나 한쪽이 사라졌으면 exitEvent (셋 중 하나 이상. 지난 틱 쌍은 state.touching 에 JSON 으로, 씬에 들어가면 비운다). 원·사각 조합은 정확히 판정하고, 이번 틱 이동 경로(pos - vel*dt → pos)를 쓸어 보므로 빠른 총알도 얇은 상대를 건너뛰지 않는다 (vel 을 이번 틱 실제 이동으로 본다). 둘 다 height 가 있으면 높이도 겹쳐야 한다 (3D). 무적 같은 거르기는 이벤트를 받는 쪽(hurt·게임 규칙)이 한다",
     (ctx, p) => {
       // 이벤트 순서가 반응 결과를 바꾸므로 엔티티 번호 순서로 짝을 맞춘다
       const bs = ctx.rows(p.b);
@@ -143,6 +145,9 @@ export const builtinSystems: SystemRegistry = {
         const { t: tb, row: j } = bs[k];
         const a = ta.ids[i], b = tb.ids[j];
         if (a === b || !overlaps(core(ta), i, core(tb), j, ctx.dt)) return;
+        // 둘 다 height 가 있으면 높이 구간(z ~ z + tall)도 겹쳐야 한다 (뛰어넘으면 닿지 않는다)
+        const az = numCol(ta, "height.z"), bz = numCol(tb, "height.z");
+        if (az && bz && (az[i] > bz[j] + (numCol(tb, "height.tall")?.[j] ?? 0) || bz[j] > az[i] + (numCol(ta, "height.tall")?.[i] ?? 0))) return;
         if (p.event) ctx.emit(p.event, a, b);
         if (!key) return;
         now.push(a, b);
@@ -157,18 +162,20 @@ export const builtinSystems: SystemRegistry = {
     { stages: (p) => [{ stage: "sense", tag: [p.a, p.b] }] },
   ),
 
-  gravity: system({ tag: tags(), g: num(), maxFall: opt(num()) }, "아래로 가속 (px/s²)", (ctx, p) => {
+  gravity: system({ tag: tags(), g: num(), maxFall: opt(num()), axis: opt(oneOf(["y", "z"] as const), "y") }, "아래로 가속 (px/s²). axis z 는 3D (height.vz)", (ctx, p) => {
     const max = p.maxFall ?? Infinity;
     const dv = p.g * ctx.dt;
     for (const t of ctx.tables(p.tag)) {
-      const c = core(t);
-      for (let r = 0; r < t.ids.length; r++) c.vy[r] = Math.min(max, c.vy[r] + dv);
+      const c = core(t), vz = p.axis === "z" ? numCol(t, "height.vz") : undefined;
+      if (p.axis === "z") {
+        if (vz) for (let r = 0; r < t.ids.length; r++) vz[r] = Math.max(-max, vz[r] - dv);
+      } else for (let r = 0; r < t.ids.length; r++) c.vy[r] = Math.min(max, c.vy[r] + dv);
     }
-  }, { stages: stageOf("steer") }),
+  }, { stages: stageOf("steer"), check: (p, def) => (p.axis === "z" ? heightProblem(def, p.tag, "tag") : undefined) }),
 
   moveAndCollide: system(
-    { tag: tags(), platforms: opt(tags()), obstacles: opt(tags()), pushables: opt(tags()), landEvent: opt(emits()), landSpeed: opt(num(), 200) },
-    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (위에서 내려오거나 낮은 쪽에서 올라올 때만 받치고 아래·옆에서는 통과). platforms 엔티티와 platform 타일은 위에서만 밟히는 발판 (아래·옆에서는 통과): 올라탄 엔티티는 발판이 움직인 만큼(vel*dt) 같이 간다. obstacles 엔티티는 solid 타일처럼 사방에서 막는다 (w·h 사각형. 위에 서면 onGround, 움직이면 실려 가고, 겹쳐 있으면 밀려난다. tag 와 같은 컴포넌트면 서로 막는다). pushables 는 tag 가 밀 수 있는 obstacles (상자): 타일·다른 obstacles 에 닿으면 미는 쪽도 멈춘다. landSpeed px/s 보다 빠르게 착지하면 landEvent",
+    { tag: tags(), platforms: opt(tags()), obstacles: opt(tags()), pushables: opt(tags()), pushAxes: opt(oneOf(["xy", "x"] as const), "xy"), landEvent: opt(emits()), landSpeed: opt(num(), 200) },
+    "solid 타일과 충돌하며 이동, onGround 갱신. slope 타일(45°)은 표면을 따라 오르내린다 (위에서 내려오거나 낮은 쪽에서 올라올 때만 받치고 아래·옆에서는 통과). platforms 엔티티와 platform 타일은 위에서만 밟히는 발판 (아래·옆에서는 통과): 올라탄 엔티티는 발판이 움직인 만큼(vel*dt) 같이 간다 (발판 위로 올렸을 때 solid 와 겹치면 올리지 않는다). obstacles 엔티티는 solid 타일처럼 사방에서 막는다 (w·h 사각형. 위에 서면 onGround, 움직이면 실려 가고, 겹쳐 있으면 밀려난다. tag 와 같은 컴포넌트면 서로 막는다). pushables 는 tag 가 밀 수 있는 obstacles (상자): solid·slope 타일(경사는 오르지 못한다)·월드 좌우 끝·다른 obstacles 에 닿으면 멈추고 미는 쪽도 막힌다. pushAxes x 면 옆으로만 민다 (중력이 있는 게임: 위에 서거나 머리로 받으면 밀리지 않고 막는다). obstacles 는 이 줄보다 먼저 움직여 두지 않아도 된다 (늦게 움직인 것은 다음 틱에 밀어낸다). landSpeed px/s 보다 빠르게 착지하면 landEvent",
     (ctx, p) => {
       const def = ctx.def;
       const dt = ctx.dt;
@@ -186,7 +193,7 @@ export const builtinSystems: SystemRegistry = {
       let lifts = 0;
       for (const q of plats) lifts = Math.max(lifts, Math.abs(q.dx), Math.abs(q.dy));
       for (const o of solid) lifts = Math.max(lifts, Math.abs(core(o.t).vx[o.row]) * dt, Math.abs(core(o.t).vy[o.row]) * dt);
-      const field = p.obstacles || p.pushables ? obstacleField(def, solid, (o) => pushTables.has(o.t)) : undefined;
+      const field = p.obstacles || p.pushables ? obstacleField(def, solid, (o) => pushTables.has(o.t), p.pushAxes) : undefined;
       for (const t of ctx.tables(p.tag)) {
         const c = core(t);
         const pass = numCol(t, "pass.ticks");
@@ -220,6 +227,7 @@ export const builtinSystems: SystemRegistry = {
             // 앞 조각에서 착지해 세로 이동이 멈췄으면 이 조각은 STAND_EPS 만큼 아래로 더듬어 같은 판정으로 땅(바닥·경사·발판)을 다시 찾는다 (턱을 벗어났으면 공중)
             const probe = k > 1 && stood && vel.y * dt + carry.y === 0 ? STAND_EPS : 0;
             const startBottom = pos.y + half.y;
+            const startX = pos.x;
             const back = (n - k) / n; // 이 조각 끝에서 틱 끝까지 남은 비율 (발판 위치를 그 시점으로)
             const subPlats = n === 1 ? plats : plats.map((q) => ({ ...q, x: q.x - q.dx * back, top: q.top - q.dy * back, dx: q.dx / n, dy: q.dy / n }));
             const move = { x: (vel.x * dt + carry.x) / n, y: (vel.y * dt + carry.y) / n + probe }; // 이 조각에 가려던 거리 (경사가 받칠 수 있는 깊이)
@@ -232,8 +240,12 @@ export const builtinSystems: SystemRegistry = {
               for (const [tx, ty] of def.tilemap ? overlappingTiles(def, pos, size) : []) {
                 if (!tileAt(def, tx, ty).solid) continue;
                 // 경사 꼭대기 옆 칸: 발이 윗면에서 반 너비 안이면 옆으로는 막지 않고 (경사에서 올라서게),
-                // 중심이 아직 경사 위면 세로로도 받치지 않는다 (높이는 경사 표면이 정한다)
-                if (slopeStep(def, tx, ty, pos.y + half.y, half.x) && (axis === "x" || Math.floor(pos.x / ts) !== tx)) continue;
+                // 중심이 아직 경사 위면 세로로도 받치지 않는다 (높이는 경사 표면이 정한다).
+                // 경사 위에서 이 칸 쪽으로 걸어 올 때는 발 높이가 가로로 움직이기 전 자리의 경사 표면이라 그 거리만큼 낮다: 두 축 모두 그만큼 더 봐준다
+                // (아니면 꼭대기에서 막히거나 윗면으로 튀어 올랐다 떨어진다). 반대쪽(빈 공중)에서 오면 더 봐주지 않는다
+                const startCol = Math.floor(startX / ts);
+                const fromSlope = (move.x > 0 && startCol === tx - 1 && tileAt(def, tx - 1, ty).slope === "up") || (move.x < 0 && startCol === tx + 1 && tileAt(def, tx + 1, ty).slope === "down");
+                if (slopeStep(def, tx, ty, pos.y + half.y, half.x + (fromSlope ? Math.abs(move.x) : 0)) && (axis === "x" || Math.floor(pos.x / ts) !== tx)) continue;
                 const k2 = axis === "x" ? tx : ty;
                 if (d > 0) pos[axis] = Math.min(pos[axis], k2 * ts - half[axis]);
                 else pos[axis] = Math.max(pos[axis], (k2 + 1) * ts + half[axis]);
@@ -241,8 +253,9 @@ export const builtinSystems: SystemRegistry = {
                 vel[axis] = 0;
                 carry[axis] = 0;
               }
-              if (obs?.block(axis, id, pos, half, from)) {
-                if (axis === "y" && d > 0) ground = true;
+              const hit = obs?.block(axis, id, pos, half, from);
+              if (hit) {
+                if (axis === "y" && hit > 0) ground = true;
                 vel[axis] = 0;
                 carry[axis] = 0;
               }
@@ -364,9 +377,8 @@ export const builtinSystems: SystemRegistry = {
 
   followParent: system(
     {},
-    "parent 컴포넌트(id, ox, oy, flip)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감 (flip 은 parent 컴포넌트 설명). 부모를 지우면(ctx.destroy) 자식도 같은 때 지워진다",
+    "parent 컴포넌트(id, ox, oy, flip)를 가진 엔티티를 부모 위치 + 오프셋에 두고 부모 속도를 따라감 (flip 은 parent 컴포넌트 설명). 부모를 지우면(ctx.destroy) 자식도 같은 때 지워진다 (parent.id 를 없는 번호로 바꾼 자식은 여기서 삭제). 부모 번호가 자식보다 크면(실행 중에 parent.id 를 바꾼 경우) 한 틱 늦게 따라감",
     (ctx) => {
-      // parent.id 를 없는 번호로 바꾼 자식은 여기서 지운다. 부모 번호가 자식보다 크면(실행 중에 parent.id 를 바꾼 경우) 한 틱 늦게 따라간다
       // 번호 순: 부모(작은 번호)가 자식보다 먼저 갱신되어 손자까지 한 틱에 따라간다
       for (const { t, row } of ctx.rows("parent")) {
         const id = t.ids[row];
@@ -415,5 +427,6 @@ export const builtinSystems: SystemRegistry = {
 
   ...uiSystems,
   ...tweenSystems,
+  ...spaceSystems,
   ...dialogueSystems,
 };
