@@ -322,7 +322,8 @@ export async function createWebGpuRenderer(
           putTri(n++, c);
         } else if (c.k === "sprite") {
           if (group.length && overlapsText(c.x, c.y, c.w, c.h, c.angle)) flushText();
-          const [ax, ay, w, h] = atlas.rects.get(c.sprite)!;
+          const [rx, ry, rw, rh] = atlas.rects.get(c.sprite)!;
+          const [ax, ay, w, h] = c.part ? [rx + c.part[0], ry + c.part[1], c.part[2], c.part[3]] : [rx, ry, rw, rh];
           const u0 = ax / atlas.W, u1 = (ax + w) / atlas.W, v0 = ay / atlas.H, v1 = (ay + h) / atlas.H;
           mark(bind, c.blend);
           put(n++, c.x, c.y, c.w, c.h, c.flip ? u1 : u0, v0, c.flip ? u0 : u1, v1, none, none, 1, "image" in c.sprite && c.sprite.smooth ? 1 : 0, c.alpha, c.angle);

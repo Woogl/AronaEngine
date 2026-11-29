@@ -7,12 +7,8 @@
   "touch": {"move":"none","buttons":["swap"]},
   "initial": [
     {"prefab":"hq","pos":{"x":992,"y":288}},
-    {"prefab":"panel","pos":{"x":104,"y":32}},
-    {"prefab":"panel","pos":{"x":304,"y":32}},
-    {"prefab":"panel","pos":{"x":512,"y":32}},
-    {"prefab":"panel","pos":{"x":912,"y":32}},
     {"prefab":"coin_icon","pos":{"x":36,"y":32}},
-    {"prefab":"hq_icon","pos":{"x":238,"y":32}},
+    {"prefab":"hq_icon","pos":{"x":182,"y":32}},
     {"prefab":"card_gun","pos":{"x":104,"y":544}},
     {"prefab":"card_cannon","pos":{"x":304,"y":544}},
     {"prefab":"card_missile","pos":{"x":504,"y":544}},
@@ -22,6 +18,12 @@
     {"prefab":"mark","pos":{"x":104,"y":544}},
     {"prefab":"ring","pos":{"x":416,"y":288}},
     {"prefab":"cursor","pos":{"x":416,"y":288}}
+  ],
+  "widgets": [
+    {"panel":{"w":136,"h":64},"x":76,"y":32},
+    {"panel":{"w":152,"h":64},"x":228,"y":32},
+    {"panel":{"w":224,"h":64},"x":500,"y":32},
+    {"panel":{"w":192,"h":64},"x":912,"y":32}
   ],
   "systems": [
     {
@@ -156,8 +158,8 @@
     {"text":"대포 {cannonCost}","x":330,"y":551,"align":"center","size":18,"color":"#ffffff"},
     {"text":"대공 미사일 {missileCost}","x":530,"y":551,"align":"center","size":18,"color":"#ffffff"},
     {"text":"{money}","x":60,"y":41,"size":24,"color":"#ffffff"},
-    {"text":"기지 {lives}","x":262,"y":41,"size":22,"color":"#ffffff"},
-    {"text":"웨이브 {wave} / {waves}","x":512,"y":41,"align":"center","size":22,"color":"#ffffff"},
+    {"text":"기지 {lives}","x":206,"y":41,"size":22,"color":"#ffffff"},
+    {"text":"웨이브 {wave} / {waves}","x":500,"y":41,"align":"center","size":22,"color":"#ffffff"},
     {"text":"다음 웨이브","x":912,"y":28,"align":"center","size":14,"color":"#d6ecff"},
     {"bar":{"value":"rest","max":"restMax","w":150,"h":10,"back":"#1c6ea4"},"x":837,"y":36,"color":"#ffd54a"},
     {"text":"빈 풀밭을 눌러 포탑 짓기 · 1 2 3 으로 고르기","x":1008,"y":538,"align":"right","size":15,"color":"#ffffff"},

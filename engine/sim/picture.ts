@@ -71,15 +71,33 @@ export function triangulate(p: number[]): number[] {
 
 /** 그림을 (x,y,w,h) 상자에 그리는 명령. 픽셀아트·PNG 조각은 sprite 하나, 벡터는 선·원·삼각형으로 펼친다 (flip: 좌우 반전, look: 돌리기·투명도, 반전한 뒤 돌린다).
  *  뼈대 그림은 조각 그림이 필요해 rig.ts 의 rigCmds 로 그린다 (여기서는 그리지 않는다, 검증기가 엔티티 sprite 로만 쓰게 한다) */
-export function pictureCmds(out: DrawCmd[], sp: SpriteDef, x: number, y: number, w: number, h: number, flip = false, look?: Look) {
+export function pictureCmds(out: DrawCmd[], sp: SpriteDef, x: number, y: number, w: number, h: number, flip = false, look?: Look, unit = 1) {
   if ("bones" in sp || "solids" in sp) return;
   const fade = { ...(look && look.alpha !== 1 ? { alpha: look.alpha } : {}), ...(look?.blend ? { blend: look.blend } : {}) };
   const cs = look && look.angle !== 0 ? cosSin(look.angle) : undefined;
   const at = (px: number, py: number): [number, number] => (look && cs ? turned(look, cs, px, py) : [px, py]);
   if (!("shapes" in sp)) {
-    if (!look || !cs) return void out.push({ k: "sprite", sprite: sp, x, y, w, h, flip, ...fade });
-    const [mx, my] = at(x + w / 2, y + h / 2); // 상자 가운데를 옮기고, 상자는 그 자리에서 돈다
-    return void out.push({ k: "sprite", sprite: sp, x: mx - w / 2, y: my - h / 2, w, h, flip, ...fade, angle: look.angle });
+    // 조각 하나 (part 가 없으면 그림 전체). 돌릴 때는 상자 가운데를 옮기고, 상자는 그 자리에서 돈다
+    const piece = (bx: number, by: number, bw: number, bh: number, part?: number[]) => {
+      const cut = part ? { part } : {};
+      if (!look || !cs) return void out.push({ k: "sprite", sprite: sp, x: bx, y: by, w: bw, h: bh, ...cut, flip, ...fade });
+      const [mx, my] = at(bx + bw / 2, by + bh / 2);
+      out.push({ k: "sprite", sprite: sp, x: mx - bw / 2, y: my - bh / 2, w: bw, h: bh, ...cut, flip, ...fade, angle: look.angle });
+    };
+    if (!sp.slice) return piece(x, y, w, h);
+    // 9분할: 테두리는 unit 배(그림 1px 이 화면에서 차지하는 px)로, 가운데만 상자에 맞게 늘린다. 상자가 테두리보다 작으면 테두리를 같은 비율로 줄인다
+    const { x: sw, y: sh } = spriteSize(sp), [l, t, r, b] = sp.slice;
+    const kx = Math.min(unit, l + r > 0 ? w / (l + r) : unit), ky = Math.min(unit, t + b > 0 ? h / (t + b) : unit);
+    // 조각 경계는 정수 px 로: 이웃 조각 사이에 틈·겹침이 없다
+    const xs = [x, Math.round(x + l * kx), Math.round(x + w - r * kx), x + w], srcX = [0, l, sw - r, sw];
+    const ys = [y, Math.round(y + t * ky), Math.round(y + h - b * ky), y + h], srcY = [0, t, sh - b, sh];
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 3; i++) {
+        const bw = xs[i + 1] - xs[i], bh = ys[j + 1] - ys[j], pw = srcX[i + 1] - srcX[i], ph = srcY[j + 1] - srcY[j];
+        if (bw <= 0 || bh <= 0 || pw <= 0 || ph <= 0) continue;
+        piece(flip ? x + x + w - xs[i + 1] : xs[i], ys[j], bw, bh, [srcX[i], srcY[j], pw, ph]);
+      }
+    return;
   }
   const sx = w / sp.size.x, sy = h / sp.size.y, sw = (sx + sy) / 2;
   const px = (v: number) => x + (flip ? sp.size.x - v : v) * sx;

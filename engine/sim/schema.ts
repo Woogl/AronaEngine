@@ -142,8 +142,8 @@ export const touchSchema = {
 export const uiSchema = {
   ...obj({
     text: obj({ size: num, color: str }),
-    button: obj({ w: num, h: num, color: str, outline: { ...str, description: "포커스 테두리 색" }, gap: { ...num, description: "menu 에서 버튼 사이 간격" } }),
-    panel: obj({ color: str }),
+    button: obj({ w: num, h: num, color: str, sprite: { ...str, description: "바탕 그림 (slice 그림)" }, outline: { ...str, description: "포커스 테두리 색" }, gap: { ...num, description: "menu 에서 버튼 사이 간격" } }),
+    panel: obj({ color: str, sprite: str }),
     dialogue: obj({ w: num, h: num, tag: { ...str, description: "말하는 이 이름표 색" }, tagText: { ...str, description: "이름표 글자 색 (기본 text.color)" }, choiceW: { ...num, description: "선택지 버튼(ui_choice) 너비" } }),
   }),
   description: "UI 스타일: 키트 프리팹(ui_button·ui_panel·ui_dialogue·ui_speaker·ui_choice)과 widgets 의 크기·색. 안 적은 값은 엔진 기본값",
@@ -207,6 +207,7 @@ export function gameSchema(registry: SystemRegistry): S {
               image: { ...str, description: "가져온 PNG: images/<이름>.png 의 이름" },
               frame: { ...arr(num), description: "PNG 에서 쓸 조각 [x,y,w,h] px (빼면 그림 전체)" },
               smooth: { ...bool, description: "PNG 조각만: true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·일러스트). 없으면 선명하게 (도트)" },
+              slice: { ...arr(num), description: "9분할 [왼, 위, 오른, 아래] px (PNG 조각·픽셀아트): 가운데만 늘려 collider 상자를 채운다" },
               pixels: { ...arr(str), description: "픽셀아트: 한 행씩, 문자 = palette 색, '.' 투명" },
               palette: map(str),
               bones: {

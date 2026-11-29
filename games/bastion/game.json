@@ -125,6 +125,7 @@
     }
   },
   "bgm": "calm",
+  "ui": {"panel":{"sprite":"card"}},
   "hud": [],
   "tilemap": {
     "tileSize": 64,

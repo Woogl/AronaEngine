@@ -1,6 +1,7 @@
 // UI 키트: game.json ui(스타일)·widgets 가 키트 프리팹 엔티티를 만들고, 버튼의 goto·push·pop·emit 을 focus 가 실행한다. 검증.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { buildFrame } from "./draw.ts";
 import { entities } from "./ecs.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
@@ -121,4 +122,33 @@ test("검증: widgets 와 버튼의 할 일, 스타일, 키트 이름", () => {
   assert.match(bad((d) => (d.ui = { button: { w: 0 } })), /ui\.button\.w: 양수 필요/);
   assert.match(bad((d) => (d.prefabs.ui_button = {})), /prefabs\.ui_button: 키트 프리팹 이름/);
   assert.match(bad((d) => (d.prefabs.b = { components: { button: { push: "nope" } } })), /prefabs\.b\.components\.button\.push: 없는 씬 "nope"/);
+});
+
+test("9분할(slice): ui 의 sprite 가 버튼·패널을 collider 크기로 채우고, 색을 적은 패널은 그림 없는 색 상자다", () => {
+  const d = base();
+  d.sprites = { frame: { pixels: ["abba", "b..b", "b..b", "abba"], palette: { a: "#fff", b: "#888" }, slice: [1, 1, 1, 1] } };
+  d.ui = { ...d.ui, button: { ...d.ui?.button, sprite: "frame" }, panel: { color: "#abcdef", sprite: "frame" } };
+  d.scenes!.title.widgets!.push({ panel: { w: 400, h: 300, color: "#00000080" }, x: 200, y: 150 });
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  const s = createState(d, 1), es = entities(s);
+  assert.deepEqual(es.map((e) => e.sprite), ["frame", "frame", "frame", "frame", undefined], "패널·버튼 셋은 그림, 색을 적은 패널은 그림 없음");
+  // 패널 (가운데 200,150, 300×200) 이 아홉 조각으로 상자를 꼭 채운다: 모서리는 1px 그대로, 가운데만 늘어난다
+  const parts = buildFrame(d, s).cmds.filter((c) => c.k === "sprite").slice(0, 9);
+  assert.deepEqual(parts.map((c) => [c.x, c.y, c.w, c.h, c.part]), [
+    [50, 50, 1, 1, [0, 0, 1, 1]], [51, 50, 298, 1, [1, 0, 2, 1]], [349, 50, 1, 1, [3, 0, 1, 1]],
+    [50, 51, 1, 198, [0, 1, 1, 2]], [51, 51, 298, 198, [1, 1, 2, 2]], [349, 51, 1, 198, [3, 1, 1, 2]],
+    [50, 249, 1, 1, [0, 3, 1, 1]], [51, 249, 298, 1, [1, 3, 2, 1]], [349, 249, 1, 1, [3, 3, 1, 1]],
+  ]);
+
+  const bad = (edit: (d: GameDef) => void) => {
+    const e = base();
+    e.sprites = { frame: { pixels: ["abba", "b..b", "b..b", "abba"], palette: { a: "#fff", b: "#888" }, slice: [1, 1, 1, 1] }, plain: { pixels: ["a"], palette: { a: "#fff" } }, vec: { size: { x: 4, y: 4 }, shapes: [{ circle: [2, 2, 1], color: "#fff" }] } };
+    edit(e);
+    return validateDef(e, builtinSystems).join("\n");
+  };
+  assert.match(bad((e) => (e.ui = { panel: { sprite: "plain" } })), /ui\.panel\.sprite: "plain" 는 slice 가 있는 스프라이트여야 한다/);
+  assert.match(bad((e) => (e.ui = { button: { sprite: "nope" } })), /ui\.button\.sprite: "nope" 는 slice 가 있는/);
+  assert.match(bad((e) => (e.sprites!.frame = { pixels: ["abba"], palette: { a: "#fff", b: "#888" }, slice: [2, 0, 2, 0] })), /sprites\.frame\.slice: 테두리가 그림\(4×1\)을 다 덮는다/);
+  assert.match(bad((e) => (e.sprites!.frame = { pixels: ["abba"], palette: { a: "#fff", b: "#888" }, slice: [1, 0, 1] })), /sprites\.frame\.slice: PNG 조각·픽셀아트에만/);
+  assert.match(bad((e) => Object.assign(e.sprites!.vec, { slice: [1, 1, 1, 1] })), /sprites\.vec\.slice: PNG 조각·픽셀아트에만/);
 });
