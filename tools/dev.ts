@@ -38,10 +38,10 @@ await ctx.watch();
 // 항목 파일(prefabs/*.json 등)이나 game.json 을 고치면 game.gen.json 을 다시 조립한다 → esbuild 가 그 변화를 보고 새로고침
 for (const root of gameRoots())
   watch(root, { recursive: true }, (_e, f) => {
-  if (f?.endsWith(GEN_FILE) || (f && /\.(ts|mjs)$/.test(f)) || (f && /^[^/\\]+[/\\]thumbnail\.png$/.test(f))) return; // .json·images/*.png 뿐 아니라 폴더 삭제·이름 바꾸기도 다시 조립
-  const errs = assembleAll();
-  if (errs.length) console.error("게임 정의 조립 오류:\n" + errs.map((e) => `  - ${e}`).join("\n"));
-});
+    if (f?.endsWith(GEN_FILE) || (f && /\.(ts|mjs)$/.test(f)) || (f && /^[^/\\]+[/\\]thumbnail\.png$/.test(f))) return; // .json·images/*.png 뿐 아니라 폴더 삭제·이름 바꾸기도 다시 조립
+    const errs = assembleAll();
+    if (errs.length) console.error("게임 정의 조립 오류:\n" + errs.map((e) => `  - ${e}`).join("\n"));
+  });
 const inner = await ctx.serve({ servedir: "dist/dev", host: "127.0.0.1", port: 0 });
 
 // 페이지마다 /__alive 에 이벤트 스트림을 하나 열어 둔다. 탭을 닫으면 연결이 바로 끊기고(백그라운드 탭의 타이머 늦추기와 무관), 새로고침·페이지 이동은 유예 시간 안에 다시 붙는다

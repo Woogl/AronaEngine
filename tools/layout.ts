@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AUDIO_DIR, AUDIO_EXTS, COMPONENTS_FILE, GEN_FILE, SYSTEMS_FILE, IMAGES_DIR, MAPS_DIR, MODELS_DIR, MODEL_EXTS, PART_DIRS, PART_NAME } from "./assemble.ts";
+import { gameRoots } from "./game-roots.ts";
 
 /** 게임 폴더 id: 소문자·숫자·- (npm run new 도 같은 규칙) */
 export const GAME_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -57,10 +58,11 @@ export function checkLayout(gamesDir = "games"): string[] {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const errs = checkLayout(process.argv[2] ?? "games");
+  const roots = process.argv[2] ? [process.argv[2]] : gameRoots();
+  const errs = roots.flatMap((r) => checkLayout(r));
   if (errs.length) {
     console.error(`게임 폴더 구조 오류 ${errs.length}개:\n` + errs.map((e) => `  - ${e}`).join("\n"));
     process.exit(1);
   }
-  console.log(`게임 폴더 구조 OK (${readdirSync(process.argv[2] ?? "games").length}개)`);
+  console.log(`게임 폴더 구조 OK (${roots.map((r) => readdirSync(r).length).reduce((a, b) => a + b, 0)}개)`);
 }

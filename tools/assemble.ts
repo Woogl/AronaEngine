@@ -448,8 +448,7 @@ function ownSystems(dir: string, errs: string[]): SystemRegistry {
   }
 }
 
-/** 모든 게임을 조립해 game.gen.json 을 쓴다 (check 면 쓰지 않고 다른지만 본다). 오류 목록을 돌려준다 */
-/** 게임 정의를 조립해 생성물을 쓴다. root 를 안 주면 모든 게임 뿌리(games·games-local) */
+/** 게임을 조립해 game.gen.json 등 생성물을 쓴다 (check 면 쓰지 않고 다른지만 본다). root 를 안 주면 모든 게임 뿌리(games·games-local). 오류 목록을 돌려준다 */
 export function assembleAll(root?: string, check = false): string[] {
   const errs: string[] = [];
   for (const dir of (root ? [root] : gameRoots()).flatMap((r) => gameDirs(r))) {

@@ -5,6 +5,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { codeOnly } from "./lint.ts";
 import { NAME_RULES } from "../engine/sim/validate.ts";
+import { GAME_ROOTS, gameRoots } from "./game-roots.ts";
 
 const PASCAL = /^[A-Z][a-zA-Z0-9]*$/;
 const UPPER_SNAKE = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
@@ -52,10 +53,10 @@ function* sourceFiles(dir: string): Generator<string> {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const errs: string[] = [];
-  for (const dir of ["engine", "modules", "tools", "games"]) {
+  for (const dir of ["engine", "modules", "tools", ...gameRoots()]) {
     for (const f of sourceFiles(dir)) {
       // games/ 의 파일 이름은 npm run layout 이 정한다 (index.ts, <id>.test.ts …)
-      const fe = dir === "games" ? undefined : fileNameError(f);
+      const fe = GAME_ROOTS.includes(dir) ? undefined : fileNameError(f);
       if (fe) errs.push(fe);
       errs.push(...namingErrors(f, readFileSync(f, "utf8")));
     }

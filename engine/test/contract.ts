@@ -43,7 +43,7 @@ export function gameContract(game: GameModule, opts: { bot: string; ticks?: numb
   const maxTicks = opts.ticks ?? 1200;
   test(`[${def.id}] 게임 정의가 유효하다`, () => assert.deepEqual(validateDef(def, systems), []));
   test(`[${def.id}] 안 쓰이는 컴포넌트가 없다`, () => {
-    // 공개 게임(games/) 또는 로컬 전용 게임(games-local/, 저장소에 없음) 폴더
+    // 공개 게임(games/) 또는 로컬 전용 게임(games-local/, 저장소에 없음) 폴더. 목록은 tools/game-roots.ts 의 GAME_ROOTS 와 같게 (엔진은 tools 를 import 하지 않는다)
     const dirs = ["games", "games-local"].map((root) => new URL(`../../${root}/${def.id}/`, import.meta.url));
     const dir = dirs.find((d) => existsSync(d)) ?? dirs[0];
     const code = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".gen.ts")).map((f) => readFileSync(new URL(f, dir), "utf8"));

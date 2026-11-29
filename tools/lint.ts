@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gameRoots } from "./game-roots.ts";
 
 /** 주석·문자열·정규식 리터럴을 공백으로 바꾼 코드 (줄 번호 유지) */
 export function codeOnly(src: string, comments?: [number, number][]): string {
@@ -158,7 +159,7 @@ function* sourceFiles(dir: string): Generator<string> {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const dirs = ["engine", "modules", "games", "tools"];
+  const dirs = ["engine", "modules", ...gameRoots(), "tools"];
   const errs = dirs.flatMap((d) =>
     [...sourceFiles(d)].flatMap((f) => {
       const name = f.replaceAll("\\", "/");
