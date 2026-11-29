@@ -49,7 +49,7 @@ export function forEachCandidate(as: RowRef[], bs: RowRef[], visit: (a: RowRef, 
   let loX = Infinity, loY = Infinity, hiX = -Infinity, hiY = -Infinity; // a 들이 살피는 범위 (유한한 a 만)
   for (const a of as) {
     const c = core(a.t), r = reach(c, a.row), x = c.x[a.row], y = c.y[a.row];
-    if (!Number.isFinite(x + y + r)) continue;
+    if (!(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(r))) continue; // 하나씩 본다: 더하면 유한한 값끼리도 넘친다
     loX = Math.min(loX, x - r);
     hiX = Math.max(hiX, x + r);
     loY = Math.min(loY, y - r);
