@@ -167,7 +167,6 @@
     "wave": {},
     "gate": {},
     "arrival": {},
-    "dash": {"ticks":0,"cool":0,"air":0,"dir":0},
     "ghost": {}
   },
   "initial": [],
@@ -459,6 +458,7 @@
         "cooldownTicks": 24,
         "ghost": "ghost",
         "ghostEveryTicks": 3,
+        "skipIf": "crouch.on",
         "event": "dash"
       }
     },

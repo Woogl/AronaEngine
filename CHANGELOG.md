@@ -7,12 +7,17 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
-## 1.7.0
+## 1.8.0
 타일맵 여러 층·오토타일·애니메이션 타일. 옛 게임은 그대로 돈다.
 - game.json `tilemap.layers` (`rows`·`z`·`parallax`): 그림만 그리는 타일 층. `z` < 0 은 본 층 뒤, 0 이상은 엔티티와 z 로 섞이는 전경. 충돌·마커는 지금처럼 본 층 `rows` 만.
 - game.json `tilemap.legend.*.autotile` (`join`·`rules[].if`·`rules[].sprite`): 이웃 4칸·8칸 모양으로 그림을 고른다.
 - 타일 `sprite` 에 애니메이션 이름을 쓸 수 있다 (그 씬의 시계로 돈다).
 - Tiled 가져오기: 사용자 속성 `z` 가 있는 타일 층은 `layers` 한 층 (parallaxx → `parallax`). Tiled 타일 애니메이션은 이유와 함께 오류.
+
+## 1.7.0
+새 샘플 Gloomspire (고딕 메트로배니아, Gothicvania CC0 에셋).
+- 기능 모듈 `dash`: dash 액션으로 바라보는 쪽으로 잠깐 내달린다 (공중은 착지 전 한 번, 잔상·onlyIf/skipIf). Iron Rumble 의 게임 시스템을 모듈로 올렸다.
+- `jump.airJumps`: 엔티티의 숫자 필드 값만큼 공중에서 더 뛴다 (이단 점프 능력).
 
 ## 1.6.0
 9분할 그림: 패널·버튼 그림 하나로 어느 크기든.

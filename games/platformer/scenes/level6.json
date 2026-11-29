@@ -89,7 +89,7 @@
     ]
   },
   "systems": [
-    {"use":"dash","with":{"tag":"player","speed":460,"groundZoom":1.15,"airZoom":1}},
+    {"use":"autoRun","with":{"tag":"player","speed":460,"groundZoom":1.15,"airZoom":1}},
     {"use":"jump","with":{"tag":"player","jump":1220,"jumpCut":0.45,"jumpEvent":"jump"}},
     {"use":"patrol","with":{"tag":"enemy","speed":90}},
     {"use":"gravity","with":{"tag":["player","enemy"],"g":3000,"maxFall":1520}},

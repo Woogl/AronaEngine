@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "beacon",
+  "components": {"beacon":{"state":"awake"}},
+  "sprite": "beacon_pulse",
+  "color": "#ffffff"
+}

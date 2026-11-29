@@ -20,3 +20,7 @@
 ## games/pebble-peaks
 - 모델: Fox — Khronos glTF Sample Assets, https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox . 모델: PixelMate, CC0. 뼈대·애니메이션: tomkranis, CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/). glTF 변환: AsoboStudio·scurest
 - 수정: 없음 (Fox.glb 그대로)
+
+## games/gloomspire
+- 그림: Gothicvania Patreon Collection (Legacy Collection) — ansimuz, https://ansimuz.itch.io/gothicvania-patreon-collection , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 수정: 쓰는 캐릭터·적·효과만 프레임을 같은 크기로 잘라 Aseprite 시트로 묶음 (왼쪽을 보는 그림은 오른쪽으로 뒤집음), 타일은 32px 칸으로 모은 `tiles.png`, 배경은 겹 그대로 씀

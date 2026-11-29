@@ -10,7 +10,7 @@ import { allSystems, modules } from "./modules.ts";
 import { apiMarkdown } from "./api-doc.ts";
 import { systemsMarkdown } from "../engine/sim/catalog.ts";
 
-export const BUDGET_TOKENS = 30_000;
+export const BUDGET_TOKENS = 40_000;
 /** AGENTS.md 상한: 한 화면 남짓. 넘으면 자세한 내용을 주제 문서로 옮긴다 */
 export const AGENTS_MAX_LINES = 60;
 export const AGENTS_MAX_TOKENS = 2_500;

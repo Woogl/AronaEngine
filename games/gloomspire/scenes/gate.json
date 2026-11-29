@@ -1,0 +1,53 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":1920,"height":320,"background":"#07080a"},
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "1": {"prefab":"shard_gate"},
+      "2": {"prefab":"door_gate_hall"},
+      "=": {"solid":true,"sprite":"t_stone"},
+      "x": {"solid":true,"sprite":"t_brick"},
+      "G": {"solid":true,"sprite":"t_gold1"},
+      "H": {"solid":true,"sprite":"t_gold3"},
+      "J": {"solid":true,"sprite":"t_gold6"},
+      "-": {"platform":true,"sprite":"t_ledge"},
+      "@": {"prefab":"hero"},
+      "h": {"prefab":"hound"},
+      "c": {"prefab":"crow"}
+    },
+    "rows": [
+      "G.......................................................GGJH",
+      "G.......................................................GJHG",
+      "J..................1....................................JHGG",
+      "H................----...................................HGGJ",
+      "G.......................................................GGJH",
+      "G...............................................---.....GJHG",
+      "J.................................G.........................",
+      "H..@......====..........h....c...GG.....h....c......h......2",
+      "============================================================",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ]
+  },
+  "initial": [],
+  "backdrop": {
+    "sky": ["#0b1416","#14262a","#1f3a3c"],
+    "layers": [
+      {"sprite":"bg_sky","y":0,"parallax":0.02},
+      {"sprite":"bg_clouds","y":0,"parallax":0.06,"drift":6},
+      {"sprite":"bg_mountains","y":30,"parallax":0.1},
+      {"sprite":"bg_lights","y":30,"parallax":0.1},
+      {"sprite":"bg_buildings","y":150,"parallax":0.2},
+      {"sprite":"bg_forest","y":140,"parallax":0.3},
+      {"sprite":"bg_town","y":150,"parallax":0.45,"fillBelow":"#0c1515"}
+    ]
+  },
+  "bgm": "gate",
+  "vars": {"area":"gate"},
+  "hud": [
+    {"icon":"gem_29","repeat":"maxHp","x":10,"y":24,"size":12.8},
+    {"icon":"gem_28","repeat":"hp","x":10,"y":24,"size":12.8},
+    {"text":"{banner}","x":240,"y":60,"align":"center","size":20,"color":"#e8d9a8"},
+    {"text":"{relics}","x":470,"y":20,"align":"right","size":11,"color":"#9fb3b0"}
+  ]
+}
