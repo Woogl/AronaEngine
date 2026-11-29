@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "initial": [],
+  "widgets": [
+    {"panel":{"w":960,"h":540,"color":"#1a1020cc"},"x":480,"y":270},
+    {"button":{"text":"계속하기","pop":true,"focused":true,"w":200},"x":350,"y":480},
+    {"button":{"text":"타이틀로","goto":"title","w":200},"x":610,"y":480}
+  ],
+  "systems": [{"use":"scenePop","with":{"action":"pause"}},{"use":"focus","with":{"confirm":"start","event":"select"}}],
+  "hud": [
+    {"text":"일시정지 · 기술표","x":480,"y":70,"align":"center","size":38,"color":"#ffd23f"},
+    {"text":"→ 는 바라보는 쪽, ← 는 등 뒤","x":480,"y":104,"align":"center","size":18,"color":"#d9d4cc"},
+    {"text":"펀치 연타","x":230,"y":150,"align":"left","size":24,"color":"#ffffff"},
+    {"text":"잽 · 잽 · 어퍼","x":470,"y":150,"align":"left","size":24},
+    {"text":"↓ → + 펀치","x":230,"y":190,"align":"left","size":24,"color":"#ff7a3d"},
+    {"text":"기공파 (멀리 날아간다)","x":470,"y":190,"align":"left","size":24},
+    {"text":"↓ ↑ + 펀치","x":230,"y":230,"align":"left","size":24,"color":"#ff7a3d"},
+    {"text":"승천 어퍼 (무적, 체력 조금)","x":470,"y":230,"align":"left","size":24},
+    {"text":"→ → + 펀치","x":230,"y":270,"align":"left","size":24,"color":"#ff7a3d"},
+    {"text":"돌진 펀치","x":470,"y":270,"align":"left","size":24},
+    {"text":"치는 중 ← + 펀치","x":230,"y":310,"align":"left","size":24,"color":"#ff7a3d"},
+    {"text":"백너클 (돌아서 친다)","x":470,"y":310,"align":"left","size":24},
+    {"text":"점프킥 중 ↓ + 펀치","x":230,"y":350,"align":"left","size":24,"color":"#ff7a3d"},
+    {"text":"낙하 찍기","x":470,"y":350,"align":"left","size":24},
+    {"text":"잽이 맞은 뒤 커맨드를 넣으면 콤보로 이어진다","x":480,"y":405,"align":"center","size":20,"color":"#ffd23f"}
+  ]
+}
