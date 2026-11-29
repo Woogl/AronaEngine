@@ -137,6 +137,9 @@ const heroControl = system(
       ctx.emit(p.novaEvent, id);
     }
 
+    // 마우스는 이 판에서 새로 누른 뒤부터 듣는다: 쉼터·타이틀 버튼을 누른 채 돌아오거나(메뉴가 click 을 끈다) 저장을 불러온 직후에 그 자리로 걸어가지 않게
+    if (!ctx.input.has("move") || ctx.events(E.loaded).length > 0) v[V.click] = 0;
+    else if (ctx.pressed.has("move")) v[V.click] = 1;
     // 걸을 곳: 방향 키가 이기고, 마우스를 누르고 있으면 그 자리(적 위면 그 적), attack 은 가까운 적
     const kx = (ctx.input.has("right") ? 1 : 0) - (ctx.input.has("left") ? 1 : 0);
     const ky = (ctx.input.has("down") ? 1 : 0) - (ctx.input.has("up") ? 1 : 0);
@@ -148,9 +151,6 @@ const heroControl = system(
       v[V.target] = -1;
       return;
     }
-    // 마우스는 이 판에서 새로 누른 뒤부터 듣는다: 쉼터 버튼을 누른 채 돌아오거나 저장을 불러온 직후에 그 자리로 걸어가지 않게
-    if (!ctx.input.has("move") || ctx.events(E.loaded).length > 0) v[V.click] = 0;
-    else if (ctx.pressed.has("move")) v[V.click] = 1;
     if (v[V.click] === 1 && pointer) {
       const under = foes.find((f) => len(f.x - pointer.x, f.y - p.body - pointer.y) <= p.pick + f.w / 2);
       if (under) (v[V.target] = under.id), (v[V.moving] = 0);
@@ -469,6 +469,7 @@ const saveSlot = system(
   (ctx, p) => {
     const v = vars(ctx.game);
     const saved = ctx.game.saves[p.slot - 1];
+    v[V.click] = 0; // 메뉴에서 누른 마우스는 게임 화면의 이동이 아니다 (heroControl)
     v[V.slotInfo] = saved ? p.text.replace(/\{(\w+)\}/g, (_, name: string) => String(saved[name] ?? "")) : p.empty;
     for (const t of ctx.tables("button", "label")) {
       const emit = fieldCol(t, "button.emit"), color = fieldCol(t, "label.color");

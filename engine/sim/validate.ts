@@ -27,6 +27,8 @@ export const MAX_PLAYERS = 4;
 
 /** 엔진이 파라미터 없이 고정 이름으로 내는 이벤트 (씬 전환의 scene, 상태 머신의 fsm, 진행 저장의 save·load·loaded) */
 export const FIXED_EVENTS = ["scene", "fsm", "save", "load", "loaded"] as const;
+/** 그중 게임이 직접 낼 수 없는 것 (ctx.emit 이 막는다: 이 이벤트가 저장소를 움직인다) */
+const SAVE_EVENTS: readonly string[] = ["save", "load", "loaded"];
 
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
@@ -433,7 +435,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const w of widgets.length ? widgetSpawns(d) : []) scenePrefabs.add(w.prefab);
     if (widgets.some((w) => w.dialogue)) nd(d.systems?.some((x) => x.use === "dialogue"), "widgets: 대화창이 있으므로 systems 에 dialogue 가 필요");
     // 버튼이 고르면 내는 이벤트 (위젯·이 씬에서 생길 수 있는 프리팹의 button.emit)
-    for (const b of widgetButtons) if (typeof b.emit === "string" && b.emit !== "") events.add(b.emit);
+    for (const b of widgetButtons) if (typeof b.emit === "string" && b.emit !== "") nd(!SAVE_EVENTS.includes(b.emit), `widgets: 버튼의 emit "${b.emit}" 는 진행 저장이 쓰는 이벤트라 낼 수 없음`), events.add(b.emit);
     // vars 는 씬을 넘어 이어지므로 기본 vars + 모든 씬의 vars 를 받는다
     const allVars = new Set([...Object.keys(def.vars ?? {}), ...Object.values(def.scenes ?? {}).flatMap((sc) => Object.keys(sc.vars ?? {}))]);
     // 이름 참조 종류 → 있는지 확인. 시스템 파라미터 정의(params.ts 의 ref)가 무엇을 가리키는지 정한다.
@@ -461,7 +463,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
           badEvents.add(ref.name); // 씬·사용처마다 반복하지 않고 이름당 한 번
           nd(false, `${ref.path}: 이벤트 이름 "${ref.name}" 은 ${NAME_RULES.word.doc}`);
         }
-        if (ref.kind === "emits") events.add(ref.name);
+        if (ref.kind === "emits") nd(!SAVE_EVENTS.includes(ref.name), `${ref.path}: "${ref.name}" 는 진행 저장이 쓰는 이벤트라 낼 수 없음 (저장·불러오기는 ctx.save·ctx.load)`), events.add(ref.name);
         else if (ref.kind === "event") listens.push(ref);
         else {
           if (ref.kind === "prefab") scenePrefabs.add(ref.name);
@@ -537,7 +539,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const pf of scenePrefabs) {
       const button = extendsChain(def, pf).cycle ? undefined : resolvePrefab(def, pf)?.components?.button;
       if (button) acts.push(button);
-      if (typeof button?.emit === "string" && button.emit !== "") events.add(button.emit);
+      if (typeof button?.emit === "string" && button.emit !== "") nd(!SAVE_EVENTS.includes(button.emit), `button.emit "${button.emit}" 는 진행 저장이 쓰는 이벤트라 낼 수 없음`), events.add(button.emit);
     }
     const does = (v: unknown) => v !== undefined && v !== "" && v !== false;
     if (acts.some((b) => does(b.goto) || does(b.push) || does(b.pop) || does(b.emit))) nd(d.systems?.some((x) => x.use === "focus"), "systems: 할 일(goto·push·pop·emit)이 있는 버튼이 생기므로 focus 가 필요");

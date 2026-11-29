@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { scenario } from "../test/scenario.ts";
 import { entities, entitiesWith } from "./ecs.ts";
 import { runHeadless } from "./headless.ts";
-import { ref, system } from "./params.ts";
+import { emits, ref, system } from "./params.ts";
 import { replayRound } from "./playlog.ts";
 import { applySaves, BELOW_KEYS, loadState, memorySaves, readSave, SAVE_FORMAT, SAVE_MIGRATIONS, saveData, saveInfo, STATE_KEYS, type SaveData } from "./save.ts";
 import { builtinSystems } from "./systems.ts";
@@ -151,6 +151,13 @@ test("빈 슬롯·없는 슬롯은 오류다", () => {
   assert.throws(() => step(def, systems, s, ["la"]), /load: 슬롯 1 은 비어 있다/);
   // 게임이 진행 저장의 이벤트 이름을 직접 낼 수 없다 (이벤트가 저장소를 움직이므로)
   for (const type of ["save", "load", "loaded"]) assert.throws(() => step(def, { ...systems, slots: system({}, "테스트: 이벤트를 직접 낸다", (ctx) => ctx.emit(type, 1)) }, s, []), /진행 저장이 쓰는 이벤트/);
+  // 정의 검증도 그 이름을 내는 시스템 파라미터·버튼을 막는다
+  const loud: SystemRegistry = { ...systems, shout: system({ event: emits() }, "테스트: 이벤트를 낸다", (ctx, p) => ctx.emit(p.event)) };
+  const withShout = (event: string): GameDef => ({ ...def, scenes: { ...def.scenes, pause: { ...def.scenes!.pause, systems: [{ use: "shout", with: { event } }] } } });
+  assert.deepEqual(validateDef(withShout("ping"), loud), []);
+  for (const type of ["save", "load", "loaded"]) assert.ok(validateDef(withShout(type), loud).some((e) => e.includes("진행 저장이 쓰는 이벤트")), type);
+  const withButton: GameDef = { ...def, scenes: { ...def.scenes, pause: { ...def.scenes!.pause, widgets: [{ button: { text: "x", emit: "save" }, x: 50, y: 50 }], systems: [{ use: "focus", with: { confirm: "keep", event: "pick" } }] } } };
+  assert.ok(validateDef(withButton, systems).some((e) => e.includes("진행 저장이 쓰는 이벤트")));
   const bad: SystemRegistry = { ...systems, slots: system({}, "테스트: 없는 슬롯", (ctx) => ctx.save(3)) };
   assert.throws(() => step(def, bad, s, []), /save: 없는 슬롯 3 \(game.json save.slots 는 2\)/);
 });

@@ -132,3 +132,19 @@ test("진행 저장: 쉼터 버튼을 마우스로 누른 채 돌아와도 주�
   s.wait(2).hold(save, 40);
   assert.notDeepEqual(hero(s.state).pos, at, "뗐다가 다시 누르면 걷는다");
 });
+
+test("진행 저장: 마우스를 누른 채 쉼터를 열었다가 버튼을 눌러 돌아와도 걸어가지 않고, 방향 키를 떼면 누르고 있던 마우스를 따라간다", () => {
+  const s = scenario(game).tap("start").wait(20);
+  const far = ["move", "@700,300"], save = ["move", "@480,262"];
+  s.hold(far, 3);
+  const dest = [vars(s.state)[V.destX], vars(s.state)[V.destY]];
+  s.hold([...far, "menu"], 1).wait(2).hold(save, 6);
+  assert.equal(s.state.scene, "play");
+  s.hold(save, 40);
+  assert.deepEqual([vars(s.state)[V.destX], vars(s.state)[V.destY]], dest, "가던 곳은 그대로고 버튼 자리가 새 목적지가 되지 않는다");
+  // 방향 키로 걷는 중에 누른 마우스: 키를 떼면 마우스 쪽으로
+  s.wait(2).hold("left", 10).hold(["left", ...far], 10);
+  const x = hero(s.state).pos.x;
+  s.hold(far, 30);
+  assert.ok(hero(s.state).pos.x > x + 20, `x ${x} → ${hero(s.state).pos.x}`);
+});
