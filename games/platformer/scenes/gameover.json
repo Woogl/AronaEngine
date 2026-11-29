@@ -9,7 +9,7 @@
   },
   "systems": [
     {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap","moveEvent":"move"}},
-    {"use":"buttonSkin"},
+    {"use":"animate","with":{"tag":"wide_button","state":"button.focused","pictures":{"true":"btn_on","false":"btn"}}},
     {
       "use": "menu",
       "with": {

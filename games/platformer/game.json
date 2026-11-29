@@ -187,7 +187,8 @@
     "king": {"hp":6,"stun":0,"wait":0,"air":0},
     "wave": {},
     "spring": {},
-    "skin": {"normal":"","on":""}
+    "wide_button": {},
+    "small_button": {}
   },
   "ui": {"text":{"size":36},"button":{"w":256,"h":72,"color":"#1ea7e1","outline":"#ffffff"}},
   "initial": [],

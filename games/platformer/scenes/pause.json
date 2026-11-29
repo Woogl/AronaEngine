@@ -6,7 +6,7 @@
   "systems": [
     {"use":"scenePop","with":{"action":"pause"}},
     {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap"}},
-    {"use":"buttonSkin"}
+    {"use":"animate","with":{"tag":"wide_button","state":"button.focused","pictures":{"true":"btn_on","false":"btn"}}}
   ],
   "hud": [{"text":"{@paused}","x":480,"y":280,"align":"center","size":80,"color":"#ffcc00"}]
 }

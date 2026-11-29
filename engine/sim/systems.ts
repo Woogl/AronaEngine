@@ -204,6 +204,7 @@ export const builtinSystems: SystemRegistry = {
             // 앞 조각에서 착지해 세로 이동이 멈췄으면 이 조각은 STAND_EPS 만큼 아래로 더듬어 같은 판정으로 땅(바닥·경사·발판)을 다시 찾는다 (턱을 벗어났으면 공중)
             const probe = k > 1 && stood && vel.y * dt + carry.y === 0 ? STAND_EPS : 0;
             const startBottom = pos.y + half.y;
+            const startX = pos.x;
             const back = (n - k) / n; // 이 조각 끝에서 틱 끝까지 남은 비율 (발판 위치를 그 시점으로)
             const subPlats = n === 1 ? plats : plats.map((q) => ({ ...q, x: q.x - q.dx * back, top: q.top - q.dy * back, dx: q.dx / n, dy: q.dy / n }));
             const move = { x: (vel.x * dt + carry.x) / n, y: (vel.y * dt + carry.y) / n + probe }; // 이 조각에 가려던 거리 (경사가 받칠 수 있는 깊이)
@@ -216,8 +217,11 @@ export const builtinSystems: SystemRegistry = {
                 if (!tileAt(def, tx, ty).solid) continue;
                 // 경사 꼭대기 옆 칸: 발이 윗면에서 반 너비 안이면 옆으로는 막지 않고 (경사에서 올라서게),
                 // 중심이 아직 경사 위면 세로로도 받치지 않는다 (높이는 경사 표면이 정한다).
-                // 발 높이는 이번 조각에서 가로로 움직이기 전 자리의 경사 표면이라 그 거리만큼 낮다: 두 축 모두 그만큼 더 봐준다 (아니면 꼭대기에서 막히거나 윗면으로 튀어 올랐다 떨어진다)
-                if (slopeStep(def, tx, ty, pos.y + half.y, half.x + Math.abs(move.x)) && (axis === "x" || Math.floor(pos.x / ts) !== tx)) continue;
+                // 경사 위에서 이 칸 쪽으로 걸어 올 때는 발 높이가 가로로 움직이기 전 자리의 경사 표면이라 그 거리만큼 낮다: 두 축 모두 그만큼 더 봐준다
+                // (아니면 꼭대기에서 막히거나 윗면으로 튀어 올랐다 떨어진다). 반대쪽(빈 공중)에서 오면 더 봐주지 않는다
+                const startCol = Math.floor(startX / ts);
+                const fromSlope = (move.x > 0 && startCol === tx - 1 && tileAt(def, tx - 1, ty).slope === "up") || (move.x < 0 && startCol === tx + 1 && tileAt(def, tx + 1, ty).slope === "down");
+                if (slopeStep(def, tx, ty, pos.y + half.y, half.x + (fromSlope ? Math.abs(move.x) : 0)) && (axis === "x" || Math.floor(pos.x / ts) !== tx)) continue;
                 const k2 = axis === "x" ? tx : ty;
                 if (d > 0) pos[axis] = Math.min(pos[axis], k2 * ts - half[axis]);
                 else pos[axis] = Math.max(pos[axis], (k2 + 1) * ts + half[axis]);
