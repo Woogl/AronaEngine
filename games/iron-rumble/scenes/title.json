@@ -15,7 +15,7 @@
     ]
   },
   "initial": [{"prefab":"hero_demo","pos":{"x":120,"y":225}},{"prefab":"grunt_demo","pos":{"x":380,"y":225}}],
-  "vars": {"score":0,"lives":3,"bossHp":0,"camZoom":1,"bossMax":1},
+  "vars": {"score":0,"lives":5,"bossHp":0,"camZoom":1,"bossMax":1},
   "bgm": "title",
   "systems": [
     {"use":"patrol","with":{"tag":"walker","speed":40}},
