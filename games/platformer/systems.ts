@@ -39,8 +39,8 @@ const autoRun = system(
 
 /** 코인·밟기·죽음 (overlap·stomp·jump 가 낸 이벤트) */
 const rules = system(
-  { corpse: ref("prefab"), ghost: ref("prefab"), coinValue: num(), deathLives: num() },
-  "pickup: 코인 삭제·coins+coinValue / stomp: 적 자리에 corpse·적 삭제 / hurt·spiked·fell: 플레이어 자리에 ghost·플레이어 삭제·lives-deathLives (한 틱에 여러 번 죽어도 한 번)",
+  { ghost: ref("prefab"), coinValue: num(), deathLives: num(), fleeSpeed: num() },
+  "pickup: 코인 삭제·coins+coinValue / stomp(a=플레이어, b=적): 적 자리에 그 적의 enemy.corpse 프리팹(빈 글이면 없음)을 a 반대쪽으로 fleeSpeed 로 달아나게 놓고 적 삭제 / hurt·spiked·fell: 플레이어 자리에 ghost·플레이어 삭제·lives-deathLives (한 틱에 여러 번 죽어도 한 번)",
   (ctx, p) => {
     const v = vars(ctx.game);
     for (const { b } of ctx.events(E.pickup)) {
@@ -48,9 +48,15 @@ const rules = system(
       v[V.coins] += p.coinValue;
     }
     // 지우기 전에 그 자리에 만든다 (지운 엔티티는 바로 get 에서 사라진다). 이미 지운 엔티티의 두 번째 이벤트는 무시
-    for (const { b } of ctx.events(E.stomp)) {
-      if (!ctx.alive(b)) continue;
-      ctx.spawn(p.corpse, { at: b });
+    for (const { a, b } of ctx.events(E.stomp)) {
+      const at = ctx.locate(b);
+      if (!at) continue;
+      const corpse = String(fieldCol(at.t, F.enemy.corpse)?.[at.row] ?? "");
+      if (corpse !== "") {
+        const from = ctx.locate(a);
+        const dir = from && core(from.t).x[from.row] > core(at.t).x[at.row] ? -1 : 1; // 밟은 쪽 반대로
+        ctx.spawn(corpse, { at: b, vel: { x: dir * p.fleeSpeed, y: 0 }, facing: dir });
+      }
       ctx.destroy(b);
     }
     for (const death of [E.hurt, E.spiked, E.fell])
