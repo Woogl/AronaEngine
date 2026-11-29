@@ -19,7 +19,7 @@
     "dash": {"keys":["c","Shift","l"],"pad":["RB","LB","Y"],"label":"대시"}
   },
   "touch": {"move":"dpad","buttons":["jump","fire","dash"]},
-  "vars": {"score":0,"lives":5,"best":0,"ammo":0,"bossHp":0,"bossMax":1,"camZoom":1},
+  "vars": {"score":0,"lives":5,"tankHp":0,"best":0,"ammo":0,"bossHp":0,"bossMax":1,"camZoom":1},
   "save": {"vars":["best"]},
   "startScene": "title",
   "backdrop": {
@@ -28,60 +28,7 @@
     "layers": [{"sprite":"bg_far","y":150,"parallax":0.3,"fillBelow":"#1a1f3d"}]
   },
   "bgm": "march",
-  "music": {
-    "title": {
-      "bpm": 96,
-      "stepsPerBeat": 4,
-      "voices": [
-        {
-          "wave": "triangle",
-          "volume": 0.1,
-          "notes": "A4 _ _ _ D5 _ _ _ F5 _ _ E5 D5 _ _ _ C5 _ _ _ F5 _ _ _ A5 _ _ G5 F5 _ E5 _ D5 _ _ _ F5 _ A5 _ D6 _ _ _ C6 _ A5 _ A#5 _ _ _ A5 _ _ _ G5 _ _ _ A5 _ _ _"
-        },
-        {
-          "wave": "triangle",
-          "volume": 0.13,
-          "notes": "D2 _ _ _ _ _ _ _ A1 _ _ _ _ _ _ _ F2 _ _ _ _ _ _ _ C2 _ _ _ _ _ _ _ D2 _ _ _ _ _ _ _ F2 _ _ _ _ _ _ _ A#1 _ _ _ _ _ _ _ A1 _ _ _ _ _ _ _"
-        },
-        {
-          "wave": "sine",
-          "volume": 0.12,
-          "notes": "C2 - - - - - - - C2 - - - - - C2 - C2 - - - - - - - C2 - - - - - C2 - C2 - - - - - - - C2 - - - - - C2 - C2 - - - - - - - C2 - - - - - C2 -"
-        }
-      ]
-    },
-    "march": {
-      "bpm": 148,
-      "stepsPerBeat": 4,
-      "voices": [
-        {
-          "wave": "square",
-          "volume": 0.035,
-          "notes": "D5 _ _ F5 _ G5 _ A5 _ _ _ G5 F5 _ D5 _ C5 _ _ D5 _ F5 _ G5 _ _ _ F5 _ D5 C5 _ D5 _ _ F5 _ G5 _ A5 _ C6 _ A5 G5 _ F5 _ G5 _ _ _ A5 _ _ _ E5 _ _ _ C#5 _ _ _ A5 _ A5 _ G5 _ A5 _ C6 _ A5 _ G5 F5 _ _ G5 _ G5 _ F5 _ G5 _ A#5 _ G5 _ F5 E5 _ _ F5 _ _ A5 _ D6 _ C6 _ A5 _ G5 _ F5 E5 _ D5 _ _ _ _ _ _ _ A4 _ C#5 _ E5 _ _ _"
-        },
-        {
-          "wave": "sawtooth",
-          "volume": 0.05,
-          "notes": "D2 - D3 - D2 D2 - D3 D2 - D3 - A2 - D3 - C2 - C3 - C2 C2 - C3 C2 - C3 - G2 - C3 - D2 - D3 - D2 D2 - D3 D2 - D3 - A2 - D3 - A2 - A3 - A2 A2 - A3 A2 - A3 - E2 - A3 - F2 - F3 - F2 F2 - F3 F2 - F3 - C2 - F3 - G2 - G3 - G2 G2 - G3 G2 - G3 - D2 - G3 - A#1 - A#2 - A#1 A#1 - A#2 A#1 - A#2 - F2 - A#2 - A2 - A3 - A2 A2 - A3 A2 - A3 - E2 - A3 -"
-        },
-        {
-          "wave": "triangle",
-          "volume": 0.06,
-          "notes": "- - F4 - - - A4 - - - F4 - - A4 - - - - E4 - - - G4 - - - E4 - - G4 - - - - F4 - - - A4 - - - F4 - - A4 - - - - C#4 - - - E4 - - - C#4 - - E4 - - - - A4 - - - C5 - - - A4 - - C5 - - - - A#4 - - - D5 - - - A#4 - - D5 - - - - D4 - - - F4 - - - D4 - - F4 - - - - C#4 - - - E4 - - - C#4 - - E4 - -"
-        },
-        {
-          "wave": "sine",
-          "volume": 0.16,
-          "notes": "C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - - C2 - - - - - C2 - C2 - - C2 - - - -"
-        },
-        {
-          "wave": "square",
-          "volume": 0.008,
-          "notes": "- - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6 - - G6 - - - G6 - - - G6 - - - G6 G6"
-        }
-      ]
-    }
-  },
+  "music": {"title":{"file":"title","volume":0.5},"march":{"file":"march","volume":0.5}},
   "animations": {
     "hero_idle": {"frames":["hero"],"frameMs":1000},
     "hero_run": {
@@ -126,6 +73,8 @@
       "loop": false
     },
     "wave_burn": {"frames":["wave1","wave2"],"frameMs":60},
+    "tank_idle": {"frames":["tank1"],"frameMs":1000},
+    "tank_roll": {"frames":["tank1","tank2","tank3","tank4"],"frameMs":70},
     "door_close": {
       "frames": ["door10","door9","door8","door7","door6","door5","door4","door3","door2","door1"],
       "frameMs": 45,
@@ -169,6 +118,10 @@
     "gate": {},
     "arrival": {},
     "ghost": {},
+    "soldier": {},
+    "cannonball": {"power":1},
+    "tank": {"hp":6},
+    "vehicle": {"hp":6,"cool":0},
     "fallen": {},
     "life": {"safe":0}
   },
@@ -199,6 +152,7 @@
       "n": {"platform":true,"sprite":"plat_panel"},
       "u": {"platform":true,"sprite":"plat_hull"},
       "P": {"prefab":"player"},
+      "R": {"prefab":"tank_parked"},
       "g": {"prefab":"trooper"},
       "t": {"prefab":"turret"},
       "f": {"prefab":"flyer"},
@@ -230,20 +184,20 @@
       "                                 456=:=====:=====:=====:=====:=Y===:=====:46_O___O___O__4",
       "                   +             456o---{}--Q-G-o---{}--o---o---oG--o{}-o-46_________Z__4",
       "                  ~~~            456----<>-nnnnnn---<>--------nnnnnn-<>---46_k__________4",
-      "              H            g  t  789---v----v----v----v----v----v----v----79uuu_________4",
+      "      R       H            g  t  789---v----v----v----v----v----v----v----79uuu_________4",
       "  P       g  123 g   g t 1222223   D-------------K-M--N--13--G-------T-GK--E___V___V___V4",
       "2222222222222555222222222555555522222222222222222222222225522222222222222223____________4",
       "55555555555555555555555555555555555555555555555555555555555555555555555555552222222222225"
     ]
   },
   "systems": [
-    {"use":"inputMove","with":{"tag":"player","speed":170,"axes":"x","accel":1500,"decel":2200,"airControl":0.65}},
-    {"use":"crouch","with":{"tag":"player","downAction":"down","duckHeight":18}},
-    {"use":"jump","with":{"tag":"player","jump":560,"jumpCut":0.45,"jumpEvent":"jump"}},
+    {"use":"inputMove","with":{"tag":"soldier","speed":170,"axes":"x","accel":1500,"decel":2200,"airControl":0.65}},
+    {"use":"crouch","with":{"tag":"soldier","downAction":"down","duckHeight":18}},
+    {"use":"jump","with":{"tag":"soldier","jump":560,"jumpCut":0.45,"jumpEvent":"jump"}},
     {
       "use": "shoot",
       "with": {
-        "tag": "player",
+        "tag": "soldier",
         "shot": "shot",
         "speed": 520,
         "action": "fire",
@@ -257,13 +211,16 @@
         "onlyIf": "gun.ammo",
         "fireEvent": "burst",
         "diagonalUp": true,
-        "upSkipIf": "crouch.on"
+        "upSkipIf": "crouch.on",
+        "downAction": "down",
+        "diagonalDown": true,
+        "downSkipIf": "crouch.on"
       }
     },
     {
       "use": "shoot",
       "with": {
-        "tag": "player",
+        "tag": "soldier",
         "shot": "shot",
         "speed": 520,
         "action": "fire",
@@ -276,6 +233,9 @@
         "trigger": "press",
         "diagonalUp": true,
         "upSkipIf": "crouch.on",
+        "downAction": "down",
+        "diagonalDown": true,
+        "downSkipIf": "crouch.on",
         "onlyIf": "gun.fanAmmo",
         "count": 3,
         "spread": 24
@@ -284,7 +244,7 @@
     {
       "use": "shoot",
       "with": {
-        "tag": "player",
+        "tag": "soldier",
         "shot": "shot",
         "speed": 520,
         "action": "fire",
@@ -297,7 +257,27 @@
         "fireEvent": "fire",
         "trigger": "press",
         "diagonalUp": true,
-        "upSkipIf": "crouch.on"
+        "upSkipIf": "crouch.on",
+        "downAction": "down",
+        "diagonalDown": true,
+        "downSkipIf": "crouch.on"
+      }
+    },
+    {"use":"inputMove","with":{"tag":"tank","speed":120,"axes":"x","accel":900,"decel":1400,"airControl":0.5}},
+    {"use":"jump","with":{"tag":"tank","jump":430,"jumpCut":0.5,"jumpEvent":"jump"}},
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "tank",
+        "shot": "tank_shell",
+        "speed": 480,
+        "action": "fire",
+        "trigger": "press",
+        "aim": "facing",
+        "muzzle": 46,
+        "pivot": [8,-9],
+        "everyTicks": 22,
+        "fireEvent": "tankfire"
       }
     },
     {"use":"spawner"},
@@ -445,16 +425,17 @@
     {
       "use": "gravity",
       "with": {
-        "tag": ["player","trooper","turret","wallgun","boss","wreck","heavy","fan","medkit","fallen"],
+        "tag": ["player","trooper","turret","wallgun","boss","wreck","heavy","fan","medkit","fallen","vehicle"],
         "g": 1500,
         "maxFall": 760
       }
     },
     {"use":"gravity","with":{"tag":"grenade","g":900,"maxFall":600}},
+    {"use":"gravity","with":{"tag":"cannonball","g":520,"maxFall":700}},
     {
       "use": "dash",
       "with": {
-        "tag": "player",
+        "tag": "soldier",
         "action": "dash",
         "speed": 430,
         "dashTicks": 12,
@@ -466,16 +447,25 @@
       }
     },
     {"use":"moveAndCollide","with":{"tag":"player","landEvent":"land"}},
-    {"use":"moveAndCollide","with":{"tag":["enemy","wreck","heavy","fan","medkit","wave","fallen"]}},
-    {"use":"moveAndCollide","with":{"tag":"grenade"}},
+    {"use":"moveAndCollide","with":{"tag":["enemy","wreck","heavy","fan","medkit","wave","fallen","vehicle"]}},
+    {"use":"moveAndCollide","with":{"tag":["grenade","cannonball"]}},
     {"use":"move","with":{"tag":["shot","bullet"]}},
-    {"use":"faceVelocity","with":{"tag":"shot"}},
+    {"use":"faceVelocity","with":{"tag":["shot","cannonball"]}},
     {"use":"followParent"},
-    {"use":"motionState","with":{"tag":"player","minSpeed":20}},
+    {"use":"motionState","with":{"tag":"soldier","minSpeed":20}},
+    {"use":"motionState","with":{"tag":"tank","minSpeed":20}},
     {
       "use": "animate",
       "with": {
-        "tag": "player",
+        "tag": "tank",
+        "state": "motion.state",
+        "pictures": {"idle":"tank_idle","run":"tank_roll","jump":"tank_idle","fall":"tank_idle"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "soldier",
         "state": "motion.state",
         "pictures": {"idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_drop"}
       }
@@ -483,7 +473,7 @@
     {
       "use": "pose",
       "with": {
-        "tag": "player",
+        "tag": "soldier",
         "upAction": "up",
         "shoot": "hero",
         "up": "hero_up",
@@ -495,7 +485,9 @@
         "duck": "hero_duck",
         "diag": "hero_diag",
         "runDiag": "hero_rundiag",
-        "dash": "hero_run4"
+        "dash": "hero_run4",
+        "downAim": "hero_aim_down",
+        "downDiag": "hero_aim_diagdown"
       }
     },
     {
@@ -517,15 +509,17 @@
         }
       }
     },
-    {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hit","bounce":380}},
+    {"use":"stomp","with":{"a":"soldier","b":"enemy","stompEvent":"stomp","hitEvent":"hit","bounce":380}},
     {"use":"overlap","with":{"a":"player","b":"door","enterEvent":"open"}},
     {"use":"overlap","with":{"a":"shot","b":"enemy","event":"strike"}},
+    {"use":"overlap","with":{"a":"cannonball","b":"enemy","event":"strike"}},
     {"use":"overlap","with":{"a":"player","b":"bullet","event":"hit"}},
     {"use":"overlap","with":{"a":"player","b":"explosion","event":"hit"}},
     {"use":"overlap","with":{"a":"player","b":"wave","event":"hit"}},
     {"use":"overlap","with":{"a":"player","b":"heavy","event":"powerup"}},
     {"use":"overlap","with":{"a":"player","b":"fan","event":"spreadup"}},
     {"use":"overlap","with":{"a":"player","b":"medkit","event":"heal"}},
+    {"use":"overlap","with":{"a":"soldier","b":"vehicle","event":"board"}},
     {"use":"countdown","with":{"tag":"wreck","field":"fuse.ticks","destroyAtZero":true}},
     {"use":"countdown","with":{"tag":"bosswreck","field":"fuse.ticks","destroyAtZero":true,"event":"bossdown"}},
     {"use":"countdown","with":{"tag":"grenade","field":"fuse.ticks","destroyAtZero":true,"event":"blast"}},
@@ -546,6 +540,16 @@
         "safeTicks": 150,
         "fallTurn": 9,
         "dieEvent": "die",
+        "tank": "tank",
+        "parked": "tank_parked",
+        "exitHold": "down",
+        "exitPress": "jump",
+        "ejectSpeed": 380,
+        "ejectBack": 6,
+        "boardCoolTicks": 60,
+        "tankSafeTicks": 60,
+        "boardEvent": "mount",
+        "wreckEvent": "tankdown",
         "corpse": "grunt_corpse",
         "turretWreck": "turret_wreck",
         "bossWreck": "boss_wreck",
@@ -569,7 +573,7 @@
     },
     {"use":"phases","with":{"tag":"boss","field":"health.hp","falling":true,"states":["phase1","phase2"],"at":[50]}},
     {"use":"gunPhase","with":{"guns":"bossgun"}},
-    {"use":"countdown","with":{"field":["blink.ticks","kick.ticks","life.safe"]}},
+    {"use":"countdown","with":{"field":["blink.ticks","kick.ticks","life.safe","vehicle.cool"]}},
     {"use":"tween","with":{"tag":"ghost","field":"look.alpha","from":0.6,"to":0,"seconds":0.25,"ease":"outQuad"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"outside","with":{"tag":"bullet","margin":16,"destroy":true}},
@@ -632,9 +636,24 @@
     "spreadup": "glow",
     "quake": "rubble",
     "overheat": "blast",
-    "dash": "dust"
+    "dash": "dust",
+    "mount": "glow",
+    "tankfire": "dust",
+    "tankdown": "blast"
   },
-  "shake": {"kill":3,"stomp":3,"die":6,"land":1,"chain":4,"down":1.5,"blast":5,"quake":7,"overheat":8},
+  "shake": {
+    "kill": 3,
+    "stomp": 3,
+    "die": 6,
+    "land": 1,
+    "chain": 4,
+    "down": 1.5,
+    "blast": 5,
+    "quake": 7,
+    "overheat": 8,
+    "tankfire": 2,
+    "tankdown": 6
+  },
   "sounds": {
     "shoot": {"wave":"square","freq":900,"freqEnd":300,"duration":0.06,"volume":0.06},
     "clank": {"wave":"triangle","freq":2200,"freqEnd":1600,"duration":0.025,"volume":0.05},
@@ -670,11 +689,15 @@
     "quake": "thud",
     "overheat": "boom",
     "cannon": "cannon",
-    "dash": "whoosh"
+    "dash": "whoosh",
+    "mount": "door",
+    "tankfire": "cannon",
+    "tankdown": "boom"
   },
   "hud": [
     {"icon":"dogtag","repeat":"lives","x":12,"y":28,"size":18},
     {"text":"AMMO {ammo}","x":12,"y":54,"size":13,"color":"#8ecae6"},
+    {"icon":"tank_pip","repeat":"tankHp","x":12,"y":80,"size":14},
     {"text":"{score}","x":240,"y":30,"align":"center","size":20},
     {"text":"MECH","x":340,"y":30,"align":"right","size":13,"color":"#ffb347"},
     {"bar":{"value":"bossHp","max":"bossMax","w":120,"h":8,"back":"#2a2350"},"x":348,"y":21,"color":"#ff8a48"}

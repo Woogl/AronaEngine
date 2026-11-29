@@ -102,10 +102,24 @@ test("그리기 목록: 3D 씬의 입체는 발 자리·돌리기·배율·곱�
   assert.deepEqual(f.cmds.map((c) => c.k), ["rect", "mesh", "mesh", "rect"]);
   const hero = f.cmds[1], panel = f.cmds[3];
   assert.ok(hero.k === "mesh" && hero.mesh === d.sprites?.crate);
-  assert.deepEqual({ ...hero, mesh: 0, view: 0 }, { k: "mesh", mesh: 0, view: 0, x: 120, y: 40, z: 30, angle: 90, scale: 2, color: "#f00" });
+  assert.deepEqual({ ...hero, mesh: 0, view: 0 }, { k: "mesh", mesh: 0, view: 0, color: "#f00", at: Float32Array.of(120, 40, 30, 90, 2, 1) }, "at: x, y, z, angle, scale, alpha");
   const box = f.cmds[2];
-  assert.ok(box.k === "mesh" && box.z === 0 && box.angle === 0 && box.view === hero.view, "height 가 없으면 바닥, 같은 씬은 같은 눈");
+  assert.ok(box.k === "mesh" && box.at[2] === 0 && box.at[3] === 0 && box.view === hero.view, "height 가 없으면 바닥, 같은 씬은 같은 눈");
   assert.deepEqual(panel, { k: "rect", x: 40, y: 15, w: 20, h: 10, color: "#000" }, "화면 좌표 그대로");
+});
+
+test("그리기 목록: 같은 입체·같은 색은 mesh 명령 하나에 번호 순서로 모이고, 색이 다르면 따로 나온다. 비치기(look.alpha)는 at 에 담긴다", () => {
+  const base = def();
+  const d = def({
+    prefabs: { ...base.prefabs, ghost: { sprite: "crate", components: { look: { alpha: 0.5 } } } },
+    initial: [{ prefab: "hero", pos: { x: 1, y: 2 } }, { prefab: "box", pos: { x: 3, y: 4 } }, { prefab: "hero", pos: { x: 5, y: 6 } }, { prefab: "ghost", pos: { x: 7, y: 8 } }, { prefab: "box", pos: { x: 9, y: 10 } }],
+  });
+  const meshes = buildFrame(d, createState(d, 1)).cmds.flatMap((c) => (c.k === "mesh" ? [c] : []));
+  assert.deepEqual(meshes.map((c) => c.color), ["#f00", meshes[1].color], "처음 나온 순서대로 두 묶음");
+  assert.notEqual(meshes[1].color, "#f00");
+  assert.deepEqual(meshes[0].at, Float32Array.of(1, 2, 30, 90, 2, 1, 5, 6, 30, 90, 2, 1));
+  assert.deepEqual(meshes[1].at, Float32Array.of(3, 4, 0, 0, 1, 1, 7, 8, 0, 0, 1, 0.5, 9, 10, 0, 0, 1, 1));
+  assert.ok(meshes.every((c) => c.mesh === d.sprites?.crate && c.view === meshes[0].view));
 });
 
 test("그리기 목록: 3D 카메라가 없는 씬에서는 입체를 그리지 않고, 화면 흔들림은 눈에 실린다", () => {

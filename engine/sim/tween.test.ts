@@ -66,7 +66,7 @@ test("tween 시스템: tween.ticks 시계로 여러 필드를 함께 바꾸고, 
   assert.deepEqual(seen[5], [2, 1 - 0.25 * 0.25], "5틱 = 0.5초: scale 반, alpha 는 inQuad 로 0.25 진행의 제곱");
   assert.deepEqual(seen[12], [3, 1 - 0.6 * 0.6], "1초가 지나면 scale 은 끝 값에 멈춘다");
   assert.deepEqual(seen[15], [1, 1], "시계를 0 으로 되돌리면 처음부터");
-  assert.deepEqual(entities(s).find((e) => !("tween" in e.components))!.components.look, { angle: 0, scale: 1, alpha: 1, blend: "normal" });
+  assert.deepEqual(entities(s).find((e) => !("tween" in e.components))!.components.look, { angle: 0, scale: 1, alpha: 1, blend: "normal", tint: "#ffffff", mix: 0 });
 });
 
 test("tween 검증: 없는 필드·숫자가 아닌 필드·모르는 ease 는 거부", () => {

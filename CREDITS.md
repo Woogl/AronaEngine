@@ -5,7 +5,11 @@
 ## games/iron-rumble
 - 그림: Open Gunner Starter Kit — Master484, https://opengameart.org/content/open-gunner-starter-kit , CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
 - 그림: Explosion Set 1 — Master484, https://opengameart.org/content/explosion-set-1-m484-games , CC0
-- 수정: 배경을 투명하게, 프레임을 잘라 씀, 메카·큰 폭발 정수배 확대, 배경 띠는 타일을 이어 붙여 색·밝기 조정, 부서진 포탑은 포탑 그림을 어둡게 바꿈
+- 그림: 전차(tank-unit) — ansimuz, Sideview Sci-Fi Patreon Collection, https://opengameart.org/content/sideview-sci-fi-patreon-collection , CC0
+- 수정: 배경을 투명하게, 프레임을 잘라 씀, 메카·큰 폭발 정수배 확대, 배경 띠는 타일을 이어 붙여 색·밝기 조정, 부서진 포탑은 포탑 그림을 어둡게 바꿈, 전차 장갑 아이콘은 직접 그림
+- 음악: JRPG Music Pack #1 Exploration (Military Base) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/title`)
+- 음악: Retro Game Music Pack (Level 2) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/march`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
 ## games/bastion
 - 그림: Tower Defense (top-down) 1.0 — Kenney, https://kenney.nl/assets/tower-defense-top-down , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
@@ -27,8 +31,8 @@
 - 수정: 곡은 Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 지점 그대로), 폭발음은 모노 Ogg 로 바꿈
 
 ## games/tengu-pass
-- 그림: Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
-- 수정: 지형 타일은 바닥·덮개(나무·집·도리이 등)를 한 칸씩 겹쳐 `images/tiles.png` 로 모음, 얼굴 그림·얼굴 틀은 3배로 키움, 타이틀 그림은 마을 지도 한 장면을 3배로 키움, 화살·깃털은 오른쪽을 보게 45° 돌림
+- 그림·음악·효과음: Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 수정: 타일셋은 그대로 쓰고 지도에서 칸을 골라 씀, 얼굴 그림·얼굴 틀은 3배로 키움, 타이틀 그림은 마을 지도 한 장면을 3배로 키움, 화살·깃털은 오른쪽을 보게 45° 돌림, 음악·효과음은 모노 22050Hz Ogg Vorbis 로 다시 인코딩
 
 ## games/pebble-peaks
 - 모델: Fox — Khronos glTF Sample Assets, https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox . 모델: PixelMate, CC0. 뼈대·애니메이션: tomkranis, CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/). glTF 변환: AsoboStudio·scurest
@@ -39,6 +43,9 @@
 ## games/gloomspire
 - 그림: Gothicvania Patreon Collection (Legacy Collection) — ansimuz, https://ansimuz.itch.io/gothicvania-patreon-collection , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 수정: 쓰는 캐릭터·적·효과만 프레임을 같은 크기로 잘라 Aseprite 시트로 묶음 (왼쪽을 보는 그림은 오른쪽으로 뒤집음), 타일은 32px 칸으로 모은 `tiles.png`, 배경은 겹 그대로 씀
+- 음악: JRPG Music Pack #3 Evil (Ancient Evil Awakens·Witch's Lair·Apocalypse) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/title`·`hall`·`boss`)
+- 음악: Generic RPG Pack (Foggy Woods·Nocturnal Mysteries) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/gate`·`crypt`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
 ## games/knuckle-road
 - 그림: Free CC0 Modular Animated Vector Characters 2D — RGS_Dev, https://rgsdev.itch.io/free-cc0-modular-animated-vector-characters-2d (https://opengameart.org/content/free-cc0-modular-animated-vector-characters-2d), CC0
@@ -47,10 +54,6 @@
 - 수정: 캐릭터는 조각(머리·몸·손·발·눈·입·머리카락·뿔·날개·총 3종)의 쉬는 자세 한 장씩만 잘라 줄이고, 회색 조각에 캐릭터마다 색을 곱해 입힘 (주인공 장갑은 빨갛게 칠함). 동작은 팩의 프레임 대신 엔진 뼈대 애니메이션으로 새로 만듦. 배경은 540px 로 줄이고 성 배경의 바닥을 돌색으로 칠함. 아이템은 56px 로 줄임. 총알·조준 탄·그림자·타격 표시는 코드로 그린 보조 그림
 - 음악: Retro Game Music Pack (Title Screen·Level 3) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/title`·`road`)
 - 음악: Epic Boss Battle — Juhani Junkala, https://opengameart.org/content/boss-battle-music , CC0 (`audio/boss`)
-- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
-
-## games/platformer
-- 음악: Sunny Land 음악 (joyful·up_and_right·hurry_up_and_run·Maniac) — Luis Zuno (ansimuz), https://ansimuz.itch.io/sunny-land-pixel-game-art , CC0 (`audio/title`·`level`·`dash`·`boss`)
 - 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
 ## games/breakout
@@ -67,4 +70,8 @@
 - 수정: 흰 바탕을 투명하게 하고 선을 잉크 색 한 가지로 맞춤 (가는 회색 선 팩은 선을 조금 굵게), 카드 그림은 104×76 으로 잘라 줄임, 인물·괴물은 크기를 맞춰 줄이고 몇 장은 좌우로 뒤집음, 전부 `images/ink.png` 한 장(32단계 투명도 팔레트)으로 묶음
 - 음악: JRPG Music Pack #1 Exploration (Prairie Nights) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/calm`)
 - 음악: Ninja Adventure Asset Pack (34 - Fight) — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/fight`)
+- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
+
+## games/crystal-loom
+- 음악: Generic RPG Pack (Celestial) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/loom_bgm`)
 - 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)

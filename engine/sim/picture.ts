@@ -17,6 +17,9 @@ export interface Look {
   angle: number;
   px: number;
   py: number;
+  /** 색 바꾸기: mix(0~1) 만큼 tint 색으로 (없으면 그대로) */
+  tint?: string;
+  mix?: number;
 }
 
 /** 점 (x, y) 를 look 의 중심 둘레로 돌린 자리 */
@@ -73,7 +76,7 @@ export function triangulate(p: number[]): number[] {
  *  뼈대 그림은 조각 그림이 필요해 rig.ts 의 rigCmds 로 그린다 (여기서는 그리지 않는다, 검증기가 엔티티 sprite 로만 쓰게 한다) */
 export function pictureCmds(out: DrawCmd[], sp: SpriteDef, x: number, y: number, w: number, h: number, flip = false, look?: Look, unit = 1) {
   if ("bones" in sp || "solids" in sp || "model" in sp) return;
-  const fade = { ...(look && look.alpha !== 1 ? { alpha: look.alpha } : {}), ...(look?.blend ? { blend: look.blend } : {}) };
+  const fade = { ...(look && look.alpha !== 1 ? { alpha: look.alpha } : {}), ...(look?.blend ? { blend: look.blend } : {}), ...(look?.tint && look.mix ? { tint: look.tint, mix: look.mix } : {}) };
   const cs = look && look.angle !== 0 ? cosSin(look.angle) : undefined;
   const at = (px: number, py: number): [number, number] => (look && cs ? turned(look, cs, px, py) : [px, py]);
   if (!("shapes" in sp)) {

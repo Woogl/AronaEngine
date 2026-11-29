@@ -212,11 +212,17 @@ export async function createWebGpuRenderer(
     a[o + 18] = angle ? Math.cos(rad) : 1, a[o + 19] = angle ? Math.sin(rad) : 0, a[o + 20] = alpha, a[o + 21] = angle ? 1 : 0;
     a[o + 22] = a[o + 23] = a[o + 24] = a[o + 25] = 0;
   };
+  /** 색 바꾸기 (tint·mix): 색을 mix 만큼 tint 로 (투명도는 그대로) */
+  const tintOf = (col: readonly number[], c: { tint?: string; mix?: number }): readonly number[] => {
+    if (!c.tint || !c.mix) return col;
+    const t = parseColor(c.tint), m = Math.min(1, Math.max(0, c.mix));
+    return [col[0] + (t[0] - col[0]) * m, col[1] + (t[1] - col[1]) * m, col[2] + (t[2] - col[2]) * m, col[3]];
+  };
   /** 삼각형 하나: 꼭짓점 셋을 감싼 상자(가장자리를 부드럽게 깎을 1px 여유)에 그린다. 셋째 꼭짓점은 turn.xy, 셋째 색은 color3 */
   const putTri = (n: number, c: Extract<DrawCmd, { k: "tri" }>) => {
     const x0 = Math.min(c.x, c.x2, c.x3) - 1, y0 = Math.min(c.y, c.y2, c.y3) - 1;
     const x1 = Math.max(c.x, c.x2, c.x3) + 1, y1 = Math.max(c.y, c.y2, c.y3) + 1;
-    const top = parseColor(c.color), bottom = c.color2 ? parseColor(c.color2) : top;
+    const top = tintOf(parseColor(c.color), c), bottom = c.color2 ? tintOf(parseColor(c.color2), c) : top;
     const [c1, c2, c3] = (c.t ?? [0, 0, 0]).map((t) => top.map((v, k) => v + (bottom[k] - v) * t));
     put(n, x0, y0, x1 - x0, y1 - y0, c.x, c.y, c.x2, c.y2, c1, c2, 4, c.edges, c.alpha);
     const o = n * FLOATS, a = instances;
@@ -251,6 +257,13 @@ export async function createWebGpuRenderer(
         else batches.push({ bind: b, pipe, start: n, count: 1 });
       };
       const none = [0, 0, 0, 0];
+      // 그림의 색 바꾸기 (tint·mix): 셰이더가 섞게 (rgb, 정도)를 준다 (단색 명령은 tintOf 로 미리 섞는다)
+      type Tinted = { tint?: string; mix?: number };
+      const swap = (c: Tinted): readonly number[] => {
+        if (!c.tint || !c.mix) return none;
+        const t = parseColor(c.tint);
+        return [t[0], t[1], t[2], Math.min(1, Math.max(0, c.mix))];
+      };
       let layerIndex = 0;
       let group: DrawCmd[] = [];
       // 글자 묶음이 차지하는 대략의 영역. 뒤 명령이 이 영역과 겹칠 때만 묶음을 닫는다 (HUD 아이콘 옆 글자는 한 겹으로)
@@ -335,20 +348,20 @@ export async function createWebGpuRenderer(
         }
         if (c.k === "rect") {
           if (group.length && overlapsText(c.x, c.y, c.w, c.h, c.angle)) flushText();
-          const col = parseColor(c.color);
+          const col = tintOf(parseColor(c.color), c);
           mark(bind, c.blend);
           put(n++, c.x, c.y, c.w, c.h, 0, 0, 0, 0, col, col, 0, 0, c.alpha, c.angle);
         } else if (c.k === "circle") {
           const d = c.r * 2;
           if (group.length && overlapsText(c.x - c.r, c.y - c.r, d, d)) flushText();
-          const col = parseColor(c.color);
+          const col = tintOf(parseColor(c.color), c);
           mark(bind, c.blend);
           put(n++, c.x - c.r, c.y - c.r, d, d, 0, 0, 0, 0, col, col, 2, c.ring ?? 0, c.alpha);
         } else if (c.k === "line") {
           const hw = c.width / 2 + 1; // 끝점 상자 + 반폭 + 1px 여백
           const x = Math.min(c.x, c.x2) - hw, y = Math.min(c.y, c.y2) - hw, w = Math.abs(c.x2 - c.x) + hw * 2, h = Math.abs(c.y2 - c.y) + hw * 2;
           if (group.length && overlapsText(x, y, w, h)) flushText();
-          const col = parseColor(c.color);
+          const col = tintOf(parseColor(c.color), c);
           mark(bind, c.blend);
           put(n++, x, y, w, h, c.x, c.y, c.x2, c.y2, col, col, 3, c.width / 2, c.alpha);
         } else if (c.k === "tri") {
@@ -362,7 +375,8 @@ export async function createWebGpuRenderer(
           const [ax, ay, w, h] = c.part ? [rx + c.part[0], ry + c.part[1], c.part[2], c.part[3]] : [rx, ry, rw, rh];
           const u0 = ax / atlas.W, u1 = (ax + w) / atlas.W, v0 = ay / atlas.H, v1 = (ay + h) / atlas.H;
           mark(bind, c.blend);
-          put(n++, c.x, c.y, c.w, c.h, c.flip ? u1 : u0, v0, c.flip ? u0 : u1, v1, none, none, 1, "image" in c.sprite && c.sprite.smooth ? 1 : 0, c.alpha, c.angle);
+          const sw = swap(c);
+          put(n++, c.x, c.y, c.w, c.h, c.flip ? u1 : u0, v0, c.flip ? u0 : u1, v1, sw, sw, 1, "image" in c.sprite && c.sprite.smooth ? 1 : 0, c.alpha, c.angle);
         } else {
           if (group.length && overlapsText(c.x, c.y, c.w, c.h)) flushText();
           const k = c.colors.length - 1;

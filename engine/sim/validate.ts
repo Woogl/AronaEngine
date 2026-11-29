@@ -291,12 +291,15 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   }
   if (def.bgm) need(music.has(def.bgm), `bgm: 없는 음악 "${def.bgm}"`);
   for (const [name, p] of Object.entries(def.particles ?? {})) {
-    need(p.count > 0 && p.lifespan > 0, `particles.${name}: count/lifespan 양수 필요`);
+    need((p.count === undefined || p.count > 0) && p.lifespan > 0, `particles.${name}: count/lifespan 양수 필요`);
     need(p.colors?.length > 0, `particles.${name}.colors: 비어 있음`);
     need(p.speed?.length === 2 && p.speed[0] <= p.speed[1], `particles.${name}.speed: [min, max] 필요`);
     need(p.blend === undefined || BLEND_MODES.includes(p.blend), `particles.${name}.blend: ${BLEND_MODES.join("·")} 중 하나 ("${p.blend}")`);
   }
-  for (const [ev, pt] of Object.entries(def.fx ?? {})) need(def.particles?.[pt], `fx.${ev}: 없는 파티클 "${pt}"`);
+  for (const [ev, pt] of Object.entries(def.fx ?? {})) {
+    need(def.particles?.[pt], `fx.${ev}: 없는 파티클 "${pt}"`);
+    need(!def.particles?.[pt] || def.particles[pt].count !== undefined, `fx.${ev}: 파티클 "${pt}" 에 count 필요 (한 번에 터지는 수)`);
+  }
   // 다국어 글
   const strings = new Set<string>();
   if (def.locale) {
@@ -395,11 +398,24 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
     const pawn = comps?.pawn?.player;
     need(pawn === undefined || (typeof pawn === "number" && Number.isInteger(pawn) && pawn >= 1 && pawn <= playerCount), `prefabs.${name}.components.pawn.player: 1~${playerCount} (game.json players.count) 의 플레이어 번호 (${pawn})`);
+    if (comps?.emitter) {
+      const { particles, rate, w, h } = comps.emitter;
+      need(typeof particles === "string" && Object.hasOwn(def.particles ?? {}, particles), `prefabs.${name}.components.emitter.particles: particles 에 없는 이름 "${String(particles)}"`);
+      need(rate === undefined || (typeof rate === "number" && rate >= 0), `prefabs.${name}.components.emitter.rate: 0 이상 필요 (${String(rate)})`);
+      for (const [k, v] of [["w", w], ["h", h]] as const) need(v === undefined || (typeof v === "number" && v >= 0), `prefabs.${name}.components.emitter.${k}: 0 이상 필요 (${String(v)})`);
+      for (const k of ["x", "y"] as const) need(comps.emitter[k] === undefined || typeof comps.emitter[k] === "number", `prefabs.${name}.components.emitter.${k}: 숫자 필요 (${String(comps.emitter[k])})`);
+    }
     if (comps?.glow) {
       const { r, color } = comps.glow;
       need(r === undefined || (typeof r === "number" && r > 0), `prefabs.${name}.components.glow.r: 양수 필요 (${String(r)})`);
       need(color === undefined || (typeof color === "string" && HEX_COLOR.test(color)), `prefabs.${name}.components.glow.color: #rgb·#rrggbb 색 필요 ("${String(color)}")`);
     }
+    for (const [comp, field] of [["look", "tint"], ["flash", "color"]] as const) {
+      const v = comps?.[comp]?.[field];
+      need(v === undefined || (typeof v === "string" && HEX_COLOR.test(v)), `prefabs.${name}.components.${comp}.${field}: #rgb·#rrggbb 색 필요 ("${String(v)}")`);
+    }
+    const mix = comps?.look?.mix;
+    need(mix === undefined || (typeof mix === "number" && mix >= 0 && mix <= 1), `prefabs.${name}.components.look.mix: 0~1 (${String(mix)})`);
     const blend = comps?.look?.blend;
     need(blend === undefined || BLEND_MODES.includes(blend as Blend), `prefabs.${name}.components.look.blend: ${BLEND_MODES.join("·")} 중 하나 ("${blend}")`);
     if (!label) continue;
@@ -646,6 +662,20 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if (d.transition) {
       nd(["fade", "wipe", "iris"].includes(d.transition.kind), `transition.kind: "fade"·"wipe"·"iris" 중 하나 ("${d.transition.kind}")`);
       nd(d.transition.seconds === undefined || d.transition.seconds > 0, `transition.seconds: 0 보다 커야 한다 (${d.transition.seconds})`);
+    }
+    if (d.camera) {
+      const c = d.camera, pos = (n: unknown) => typeof n === "number" && n > 0 && Number.isFinite(n);
+      if (c.focus !== undefined) nd(c.focus in d.vars && typeof d.vars[c.focus] === "string", `camera.focus: 문자열 vars 가 아닌 "${c.focus}" (값으로 컴포넌트 이름을 담는 문자열 변수 이름을 적는다)`);
+      if (typeof c.speed === "string") nd(c.speed in d.vars && isNumberVar(c.speed), `camera.speed: 숫자나 숫자 vars 이름 ("${c.speed}")`);
+      else if (c.speed !== undefined) nd(pos(c.speed), `camera.speed: 양수 (${c.speed})`);
+      for (const k of ["lookahead", "lookdown"] as const) if (c[k] !== undefined) nd(Number.isFinite(c[k]), `camera.${k}: 수 (${c[k]})`);
+      if (c.deadzone) nd(c.deadzone.width >= 0 && c.deadzone.height >= 0, `camera.deadzone: width·height 는 0 이상 (화면 px)`);
+      if (c.fit) {
+        const v = d.view ?? d.world;
+        nd(c.fit.margin >= 0 && 2 * c.fit.margin < Math.min(v.width, v.height), `camera.fit.margin: 0 이상이고 화면 짧은 변의 절반보다 작게 (${c.fit.margin})`);
+        nd(pos(c.fit.minZoom), `camera.fit.minZoom: 양수 (${c.fit.minZoom})`);
+      }
+      (c.rooms ?? []).forEach((r, i) => nd(pos(r.width) && pos(r.height), `camera.rooms[${i}]: width·height 는 양수`));
     }
     if (d.camera?.zoom !== undefined) nd(typeof d.camera.zoom === "string" && d.camera.zoom in d.vars && isNumberVar(d.camera.zoom), `camera.zoom: 숫자 vars 가 아닌 "${d.camera.zoom}" (배율 숫자가 아니라 배율을 담은 숫자 변수 이름을 적는다)`);
     for (const h of d.hud ?? []) {

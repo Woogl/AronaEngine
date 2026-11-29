@@ -228,7 +228,7 @@ export async function benchState(n: number, host: Host, reps = 11): Promise<{ en
     });
     rows.push({ name: "워커로 JSON 글자 보내기 (적기 + 그쪽에서 읽기)", plain: await time(() => echo.send(JSON.stringify(state.ecs), undefined, true)), numeric: null, typed: null });
     rows.push({ name: "그리기 목록 만들기 (buildFrame)", plain: await time(() => buildFrame(def, state)), numeric: null, typed: null, note: `명령 ${frame.cmds.length}개` });
-    rows.push({ name: "워커로 그리기 목록 보내기 (복사)", plain: await time(() => echo.send(frame)), numeric: null, typed: null, note: "명령마다 객체 하나라 구조 복제가 느리다" });
+    rows.push({ name: "워커로 그리기 목록 보내기 (복사)", plain: await time(() => echo.send(frame)), numeric: null, typed: null, note: "입체는 그림마다 명령 하나 (자리는 Float32Array)" });
     rows.push({
       name: "워커로 그리기용 묶음 보내기 (만들기 + 넘겨주기)",
       plain: await time(() => {

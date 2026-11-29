@@ -124,6 +124,26 @@
       "angle": -90,
       "spread": 200
     },
+    "flame": {
+      "speed": [12,40],
+      "lifespan": 0.9,
+      "size": 2,
+      "colors": ["#ffd04a","#ff7a1a","#fff6c8"],
+      "gravity": -30,
+      "angle": -90,
+      "spread": 50,
+      "blend": "add"
+    },
+    "mote": {
+      "speed": [8,26],
+      "lifespan": 1.1,
+      "size": 2,
+      "colors": ["#c9b3ff","#9a7bff","#ffffff"],
+      "angle": -90,
+      "spread": 70,
+      "blend": "add"
+    },
+    "trail": {"speed":[4,26],"lifespan":0.35,"size":3,"colors":["#ffd04a","#ff7a1a"],"blend":"add"},
     "spark": {"count":8,"speed":[80,220],"lifespan":0.25,"size":3,"colors":["#fff7d6","#ffb347"],"blend":"add"},
     "goo": {"count":30,"speed":[80,280],"lifespan":0.7,"size":5,"colors":["#c8ff6a","#8fd14a","#4d7a2a"],"blend":"add"},
     "gleam": {

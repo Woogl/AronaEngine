@@ -196,8 +196,8 @@ test("씬 겹치기: 화면은 아래 씬부터 덧그린다 (씬마다 자기 �
   assert.deepEqual(kinds, ["rect #123", "sprite", "GAME 1", "rect #f00", "PAUSED"]);
   const heroCmd = cmds[1], card = cmds[3];
   assert.equal(s.below[0].camera.x, 251);
-  assert.equal(heroCmd.x, 50, "아래 씬은 멈춘 순간의 자기 카메라로 (화면 가운데)");
-  assert.equal(card.x, 40, "올린 씬은 자기 카메라(0,0)로");
+  assert.equal(heroCmd.k === "sprite" && heroCmd.x, 50, "아래 씬은 멈춘 순간의 자기 카메라로 (화면 가운데)");
+  assert.equal(card.k === "rect" && card.x, 40, "올린 씬은 자기 카메라(0,0)로");
 });
 
 test("씬 겹치기: 멈춘 동안 뗀 키는 내린 뒤 released 가 나고, 누른 채 돌아온 키는 새로 눌린 게 아니다", () => {
