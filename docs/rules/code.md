@@ -12,6 +12,7 @@
 - **기능 모듈(두 번째 게임이 같은 기능을 쓸 때 올리기):** `modules/<케밥 이름>/index.ts` 첫 줄 `// 기능 모듈 <시스템 이름>: 하는 일 한 문장` ("그리고" 없이), 시스템을 옮기고 `export const systems: SystemRegistry = { 이름 }` → 옆에 `<이름>.test.ts` 단위 테스트 → 쓰는 게임의 `systems.ts` 에서 옛 시스템을 지운다 (game.json `use` 는 그대로) → `npm run schema`. 이벤트 이름은 고정하지 않고 `emits()` 파라미터로 받는다. 모듈의 내부 상태는 모듈 컴포넌트에만 둔다 (`vars` 에 숨기지 않는다. 엔티티 없이 도는 기능이면 스포너처럼 설정·상태를 가진 엔티티를 씬 `initial` 에 둔다). 모듈 시스템만 쓰는 내부 상태 컴포넌트는 `system(shape, 설명, run, { components: { 이름: { fields, doc } } })` 로 시스템에 둔다 (조립이 그 시스템을 쓰는 게임의 `components` 에 넣는다, 손으로 만든 정의는 `withSystemComponents`, 프리팹 이름 목록 필드는 `prefabFields` 로 검증). 포인터를 읽는 시스템은 `{ pointer: true }`.
 - **빌트인 시스템 (엔진 핵심, 기준은 AGENTS.md 원칙 4):** 장치(이동·충돌·중력·`moveAndCollide`·`animate`·`followParent`·씬 전환)만 `engine/sim/systems.ts` `builtinSystems` 에 둔다 (shape 가 문서·스키마를 만든다) → `gameplay.test.ts`·`features.test.ts` 에 단위 테스트 → `npm run schema` → `npm run docs:size`.
 - **game.json 필드:** `types.ts` → `schema.ts` → 필요하면 `validate.ts` → `npm run schema` → 테스트. 게임 쪽 레시피는 [game.md](game.md).
+- **game.json 형식 바꾸기 (1.0 이후, 이름 바꾸기·지우기·뜻 바꾸기):** `engine/sim/migrate.ts` 의 `SCHEMA_VERSION` 을 1 올리고 `MIGRATIONS` 에 그 전 버전에서 올리는 함수를 더한다 (없으면 테스트 실패) → `npm run migrate` 로 저장소 게임을 고쳐 쓴다 → 옛 형식 조각을 올리는 테스트. 선택 필드를 더하기만 하면 버전을 올리지 않는다. 조립은 옛 `schemaVersion` 을 읽을 때마다 올리므로 저장소 밖 옛 게임도 그대로 돈다.
 
 ## 시스템 작성 (타입 강제)
 - 시스템은 `system(shape, 설명, run)` 으로 만든다 (`engine/sim/params.ts`). shape 하나가 run 의 `p` 타입, game.json `with` 검증, 카탈로그 문서, JSON Schema 를 모두 만든다. 문서를 따로 적지 않는다.

@@ -1,5 +1,6 @@
 // game.json 의 JSON Schema. 에디터 자동완성/검증용 (`npm run schema` 로 schema/game.schema.json 생성).
 // types.ts 의 GameDef 를 바꾸면 여기도 같이 바꾼다. schema.test.ts 가 샘플 게임으로 어긋남을 잡는다.
+import { SCHEMA_VERSION } from "./migrate.ts";
 import { systemDoc } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { EASES } from "./tween.ts";
@@ -129,6 +130,7 @@ export function gameSchema(registry: SystemRegistry): S {
     ...obj(
       {
         $schema: str,
+        schemaVersion: { ...num, description: `game.json 형식 버전 (지금 ${SCHEMA_VERSION}). 옛 버전은 조립이 읽을 때 올리고 npm run migrate 가 파일을 고쳐 쓴다` },
         id: { ...str, description: "게임 id (= games/<id> 폴더 이름)" },
         title: str,
         description: { ...str, description: "게임 목록에 보이는 한두 문장 소개" },
@@ -340,7 +342,7 @@ export function gameSchema(registry: SystemRegistry): S {
           description: "화면 후처리 (렌더 전용)",
         },
       },
-      ["id", "title", "description", "tickRate", "world", "actions", "vars", "initial", "systems"],
+      ["schemaVersion", "id", "title", "description", "tickRate", "world", "actions", "vars", "initial", "systems"],
     ),
   };
 }

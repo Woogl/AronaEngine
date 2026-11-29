@@ -13,6 +13,7 @@ import type { GameDef, SystemRegistry } from "../engine/sim/types.ts";
 import type { Report } from "../engine/sim/params.ts";
 import { allSystems, modules } from "./modules.ts";
 import { FIXED_EVENTS } from "../engine/sim/validate.ts";
+import { MIGRATIONS, migrateDef, SCHEMA_VERSION, type Migration } from "../engine/sim/migrate.ts";
 import { formatJson } from "./format.ts";
 import { asepriteToParts } from "./aseprite.ts";
 import { tiledToTilemap } from "./tiled.ts";
@@ -34,10 +35,18 @@ const BOM = /^﻿/;
 
 const readJson = (p: string): unknown => JSON.parse(readFileSync(p, "utf8").replace(BOM, ""));
 
-/** 한 게임 폴더를 조립한다. 오류가 있으면 errors 에 (파일 경로와 함께) */
-export function assembleGame(dir: string): { def: Record<string, unknown>; errors: string[] } {
+/** 항목 파일 하나: 어느 항목 폴더의 어떤 이름인지, 첫 줄에 "$schema" 가 있었는지 (`npm run migrate` 가 같은 자리에 다시 쓴다) */
+export interface PartFile {
+  part: (typeof PART_DIRS)[number];
+  name: string;
+  schemaLine: boolean;
+}
+
+/** 게임 폴더의 원본을 읽어 합친다: game.json + 항목 폴더의 <이름>.json (마이그레이션·가져온 그림·Tiled 맵 풀기 전). files = 항목 파일에서 온 것, inline = game.json 에 직접 적힌 항목 맵 */
+export function readSources(dir: string): { def: Record<string, unknown>; errors: string[]; files: PartFile[]; inline: Record<string, unknown> } {
   dir = dir.replaceAll("\\", "/");
   const errors: string[] = [];
+  const files: PartFile[] = [];
   let def: Record<string, unknown> = {};
   try {
     const raw = readJson(join(dir, "game.json"));
@@ -46,6 +55,8 @@ export function assembleGame(dir: string): { def: Record<string, unknown>; error
   } catch (e) {
     errors.push(`${dir}/game.json: JSON 파싱 실패 (${(e as Error).message})`);
   }
+  const inline: Record<string, unknown> = {}; // game.json 에 직접 적힌 항목 맵 (항목 파일과 합치기 전)
+  for (const part of PART_DIRS) if (def[part] !== undefined) inline[part] = def[part];
   for (const part of PART_DIRS) {
     const sub = join(dir, part);
     if (!existsSync(sub) || !statSync(sub).isDirectory()) continue;
@@ -68,14 +79,28 @@ export function assembleGame(dir: string): { def: Record<string, unknown>; error
       }
       try {
         const v = readJson(join(sub, file));
-        if (typeof v === "object" && v !== null && !Array.isArray(v)) delete (v as Record<string, unknown>).$schema; // 에디터 자동완성용
+        const schemaLine = typeof v === "object" && v !== null && !Array.isArray(v) && Object.hasOwn(v, "$schema");
+        if (schemaLine) delete (v as Record<string, unknown>).$schema; // 에디터 자동완성용
         merged[name] = v;
+        files.push({ part, name, schemaLine });
       } catch (e) {
         errors.push(`${path}: JSON 파싱 실패 (${(e as Error).message})`);
       }
     }
     if (own !== undefined || Object.keys(merged).length) def[part] = merged; // 빈 폴더는 항목을 만들지 않는다
   }
+  return { def, errors, files, inline };
+}
+
+/** 한 게임 폴더를 조립한다. 오류가 있으면 errors 에 (파일 경로와 함께). 옛 schemaVersion 은 메모리에서 지금 버전으로 올린다 (migrations: 시험용으로 바꿔 넣는다) */
+export function assembleGame(dir: string, migrations: Readonly<Record<number, Migration>> = MIGRATIONS, target = SCHEMA_VERSION): { def: Record<string, unknown>; errors: string[] } {
+  dir = dir.replaceAll("\\", "/");
+  const src = readSources(dir);
+  const errors = src.errors;
+  // game.json 을 읽지 못했으면 버전 오류를 덧붙이지 않는다
+  const migrated = errors.length ? { def: src.def, errors: [] } : migrateDef(src.def, migrations, target);
+  for (const e of migrated.errors) errors.push(`${dir}/game.json: ${e}`);
+  const def = migrated.def;
   resolveTiled(dir, def, errors);
   resolveImages(dir, def, errors);
   def.prefabs ??= {};

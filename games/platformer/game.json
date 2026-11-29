@@ -1,5 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
+  "schemaVersion": 1,
   "id": "platformer",
   "title": "Arona Run",
   "description": "슬라임을 밟고 코인을 모으며 여섯 스테이지를 달리는 플랫포머.",

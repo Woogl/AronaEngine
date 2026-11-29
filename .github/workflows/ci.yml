@@ -40,6 +40,8 @@ jobs:
         run: npm run lint
       - name: JSON 정규 포맷
         run: npm run format:check
+      - name: 게임 원본이 지금 schemaVersion 이다
+        run: npm run migrate -- --check
       - name: 의존 방향
         run: npm run deps
       - name: 코드 지도 (파일 첫 줄 설명 주석, 큰 파일 경고)

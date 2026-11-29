@@ -1,5 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
+  "schemaVersion": 1,
   "id": "mosskeep",
   "title": "Moss Keep",
   "description": "이끼 낀 성채에서 장로의 부탁을 들어주는 짧은 퍼즐 RPG.",

@@ -5,7 +5,7 @@
 ## 게임 폴더 구조 (고정, `npm run layout` 이 CI 에서 검사)
 ```
 games/<id>/
-  game.json      필수. "id" 는 폴더 이름과 같아야 한다
+  game.json      필수. "id" 는 폴더 이름과 같아야 한다. "schemaVersion" 은 형식 버전 (npm run new 가 적는다, 옛 버전은 npm run migrate)
   index.ts       필수. 헤드리스/테스트 진입점: { def, systems, bots } export
   main.ts        필수. 브라우저 진입점: boot(def, systems)
   bots.ts        필수. 봇 하나 이상
