@@ -1,7 +1,7 @@
 // Gloomspire 전용 시스템 (게임 규칙): 구역 도착·칼 공격·적 행동·보스·피해·유물·문. 빌트인·기능 모듈은 game.json systems 의 use 로만 켠다.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { angleOf, cosSin } from "../../engine/sim/math.ts";
-import { dict, emits, num, ref, str, system } from "../../engine/sim/params.ts";
+import { arr, dict, emits, num, obj, opt, ref, str, system } from "../../engine/sim/params.ts";
 import { hazardAt, solidAt } from "../../engine/sim/tilemap.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, F, V, vars } from "./components.gen.ts";
@@ -75,6 +75,7 @@ const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱�
   }
   if (v[V.ogreDown]) for (const t of ctx.tables(C.ogre)) for (const id of t.ids) ctx.destroy(id);
   v[V.banner] = p.names[v[V.area]] ?? "";
+  v[V.areaName] = v[V.banner];
   v[V.bannerT] = 0;
   v[V.relics] = relicLine(ctx);
 });
@@ -630,4 +631,53 @@ const crows = system({ scareDistance: num(), flySpeed: num() }, "까마귀: 주�
   }
 });
 
-export const systems: SystemRegistry = { arrive, heroAct, swordFollow, pose, foes, ogreAI, demonAI, foeKnock, rules, crows };
+/** 지도 칸 이름 "구역:칸x,칸y" (칸 하나 = 타일 cellW×cellH) */
+const cellKey = (scene: string, tx: number, ty: number, cellW: number, cellH: number) => `${scene}:${Math.floor(tx / cellW)},${Math.floor(ty / cellH)}`;
+
+/** 지도 기록: 주인공이 선 칸(타일 cellW×cellH 묶음)을 vars.mapSeen 에 "|구역:x,y|" 로 더하고, 지금 칸을 vars.mapHere 에 적는다 */
+const mapTrack = system({ cellW: num(), cellH: num() }, "주인공이 지나간 지도 칸과 지금 칸을 vars 에 적는다", (ctx, p) => {
+  const h = heroAt(ctx);
+  if (!h) return;
+  const ts = ctx.def.tilemap?.tileSize ?? 32;
+  const v = vars(ctx.game);
+  const key = cellKey(ctx.game.scene ?? "", h.x / ts, h.y / ts, p.cellW, p.cellH);
+  v[V.mapHere] = key;
+  if (!v[V.mapSeen].includes(`|${key}|`)) v[V.mapSeen] = `${v[V.mapSeen] || "|"}${key}|`;
+});
+
+/**
+ * 지도 화면 (메트로배니아식): 첫 틱에 지나간 칸(mapSeen)마다 room 을, 지금 칸에 here 를, 지나간 칸 안의 표시(marks: 문·아직 안 먹은 유물)를 놓는다.
+ * 구역 areas[구역] 은 지도 위 칸 자리 x·y. 칸 하나는 화면에서 cellPx×cellPy, 지도 왼쪽 위는 originX·originY.
+ * links 는 구역 사이 통로 칸: area 의 칸을 하나라도 지나갔으면 link 를 놓는다. marks 의 var 가 참이면(먹었으면) 그 표시는 빼고, var 가 없으면 늘 놓는다
+ */
+const mapDraw = system(
+  {
+    cellW: num(), cellH: num(), cellPx: num(), cellPy: num(), originX: num(), originY: num(),
+    areas: dict(obj({ x: num(), y: num() })),
+    links: arr(obj({ x: num(), y: num(), area: str() })),
+    marks: arr(obj({ area: str(), col: num(), row: num(), var: opt(ref("var")), prefab: ref("prefab") })),
+    room: ref("prefab"), here: ref("prefab"), link: ref("prefab"),
+  },
+  "지도 화면을 연 첫 틱에 지나간 칸·지금 칸·통로·문과 남은 유물 표시를 놓는다 (지도 씬에 둔다)",
+  (ctx, p) => {
+    if (ctx.game.sceneTick !== 0) return;
+    const v = vars(ctx.game);
+    const seen = String(v[V.mapSeen]);
+    const at = (area: string, cx: number, cy: number) => ({ x: p.originX + (p.areas[area].x + cx) * p.cellPx, y: p.originY + (p.areas[area].y + cy) * p.cellPy });
+    for (const key of seen.split("|")) {
+      const [area, xy] = key.split(":");
+      if (!xy || !p.areas[area]) continue;
+      const [cx, cy] = xy.split(",").map(Number);
+      const c = at(area, cx + 0.5, cy + 0.5);
+      ctx.spawn(p.room, { pos: c });
+      if (key === v[V.mapHere]) ctx.spawn(p.here, { pos: c });
+    }
+    for (const l of p.links) if (seen.includes(`|${l.area}:`)) ctx.spawn(p.link, { pos: { x: p.originX + (l.x + 0.5) * p.cellPx, y: p.originY + (l.y + 0.5) * p.cellPy } });
+    for (const m of p.marks) {
+      if (!p.areas[m.area] || (m.var && ctx.game.vars[m.var]) || !seen.includes(`|${cellKey(m.area, m.col, m.row, p.cellW, p.cellH)}|`)) continue;
+      ctx.spawn(m.prefab, { pos: at(m.area, (m.col + 0.5) / p.cellW, (m.row + 0.5) / p.cellH) });
+    }
+  },
+);
+
+export const systems: SystemRegistry = { arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, ogreAI, demonAI, foeKnock, rules, crows };

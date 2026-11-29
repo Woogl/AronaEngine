@@ -17,9 +17,10 @@
     "jump": {"keys":["z"," ","k"],"pad":["A"],"label":"점프"},
     "attack": {"keys":["x","j"],"pad":["X","B"],"label":"공격"},
     "dash": {"keys":["c","Shift","l"],"pad":["RB","LB","Y"],"label":"대시"},
-    "start": {"keys":["Enter"],"pad":["Start"],"label":"시작"}
+    "start": {"keys":["Enter"],"pad":["Start"],"label":"시작"},
+    "map": {"keys":["m","Tab"],"pad":["Back"],"label":"지도"}
   },
-  "touch": {"move":"dpad","buttons":["jump","attack","dash"]},
+  "touch": {"move":"dpad","buttons":["jump","attack","dash","map"]},
   "vars": {
     "hp": 5,
     "maxHp": 5,
@@ -42,7 +43,10 @@
     "downT": 0,
     "timeText": "",
     "best": 0,
-    "bestText": "-"
+    "bestText": "-",
+    "mapSeen": "",
+    "mapHere": "",
+    "areaName": ""
   },
   "save": {"vars":["best","bestText"]},
   "startScene": "title",
@@ -90,7 +94,8 @@
     "veil": {},
     "door": {"to":"","entry":0,"id":0,"side":1},
     "trail": {},
-    "crow": {"scared":0}
+    "crow": {"scared":0},
+    "map_here": {}
   },
   "initial": [],
   "systems": [
@@ -98,6 +103,7 @@
       "use": "arrive",
       "with": {"spawnGap":56,"names":{"gate":"성문 앞 · 잿빛 마을","hall":"대회랑","crypt":"지하 납골당","lair":"첨탑 꼭대기"}}
     },
+    {"use":"mapTrack","with":{"cellW":15,"cellH":9}},
     {"use":"inputMove","with":{"tag":"hero","speed":135,"axes":"x","accel":1400,"decel":1900,"airControl":0.85}},
     {"use":"jump","with":{"tag":"hero","jump":445,"jumpCut":0.45,"airJumps":"hero.wing","jumpEvent":"jump"}},
     {
@@ -279,6 +285,7 @@
         "bounce": 300
       }
     },
+    {"use":"scenePush","with":{"scene":"map","action":"map"}},
     {"use":"crows","with":{"scareDistance":70,"flySpeed":120}},
     {"use":"outside","with":{"tag":"shot","margin":16,"destroy":true}},
     {"use":"countdown","with":{"field":"blink.ticks"}},
