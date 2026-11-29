@@ -148,3 +148,44 @@ test("3D 카메라 값이 NaN 이 되어도 눈 자리는 유한하다", () => {
   const v = orbitView(def({ camera: { follow: "hero", orbit: { distance: "far", pitch: "turn", yaw: "turn" } } }), cam, { far: NaN, turn: NaN })!;
   assert.ok(v.eye.every((n) => Number.isFinite(n)), JSON.stringify(v.eye));
 });
+
+const withModel = (patch: Partial<GameDef> = {}): GameDef => {
+  const base = def();
+  return def({
+    models: { fox: { src: "data:model/gltf-binary;base64,AAAA", clips: { Run: 2 }, size: [10, 4, 6] } },
+    sprites: { ...base.sprites, fox: { model: "fox", scale: 0.5 } },
+    animations: { fox_run: { model: "fox", clip: "Run", speed: 2 }, fox_once: { model: "fox", clip: "Run", loop: false } },
+    prefabs: { ...base.prefabs, box: { sprite: "fox" }, hero: { ...base.prefabs.hero, sprite: "fox_run" } },
+    ...patch,
+  });
+};
+
+test("검증: 모델 그림은 models 에 있는 모델만, 모델 애니메이션은 모델 그림과 그 모델에 든 클립만, 3D 씬의 엔티티 sprite 로만", () => {
+  assert.deepEqual(validateDef(withModel(), builtinSystems), []);
+  const bad = (patch: Partial<GameDef>, part: string) => assert.ok(validateDef(withModel(patch), builtinSystems).some((e) => e.includes(part)), `${part} 오류가 없다: ${validateDef(withModel(patch), builtinSystems).join(" / ")}`);
+  const base = withModel();
+  bad({ models: {} }, 'sprites.fox.model: 없는 모델 "fox"');
+  bad({ models: { fox: { src: "fox.glb", clips: {}, size: [1, 1, 1] } } }, "models.fox");
+  bad({ sprites: { ...base.sprites, fox: { model: "fox", scale: 0 } } }, "sprites.fox.scale");
+  bad({ animations: { fox_run: { model: "fox", clip: "Fly" } } }, 'animations.fox_run.clip: 모델에 없는 클립 "Fly" (가능: Run)');
+  bad({ animations: { fox_run: { model: "crate", clip: "Run" } } }, "animations.fox_run.model");
+  bad({ animations: { fox_run: { model: "fox", clip: "Run", speed: 0 } } }, "animations.fox_run.speed");
+  bad({ camera: undefined }, "camera.orbit 이 있는 씬에서만");
+  bad({ sprites: { ...base.sprites, crate: { ...crate, scale: 2 } as SolidSpriteDef } }, "sprites.crate.scale: model 과 함께만");
+  bad({ hud: [{ repeat: "turn", icon: "fox", x: 0, y: 0 }] }, "hud: 없는 스프라이트 icon");
+});
+
+test("그리기 목록: 모델은 mesh 명령으로, 모델 애니메이션은 클립 이름과 흐른 시간(빠르기 배율 적용)을 pose 에 담는다", () => {
+  const d = withModel();
+  let s = createState(d, 1);
+  for (let i = 0; i < 5; i++) s = step(d, builtinSystems, s, []);
+  const meshes = buildFrame(d, s).cmds.flatMap((c) => (c.k === "mesh" ? [c] : []));
+  assert.equal(meshes.length, 2);
+  const [hero, box] = meshes;
+  assert.ok(hero.mesh === d.sprites?.fox && box.mesh === d.sprites?.fox);
+  assert.deepEqual(hero.pose, { clip: "Run", seconds: 1, loop: true }, "5틱 / 10틱레이트 × speed 2");
+  assert.equal(box.pose, undefined, "애니메이션이 아니면 쉬는 자세");
+  const once = withModel({ prefabs: { ...d.prefabs, hero: { ...d.prefabs.hero, sprite: "fox_once" } } });
+  const cmd = buildFrame(once, createState(once, 1)).cmds.find((c) => c.k === "mesh");
+  assert.deepEqual(cmd?.k === "mesh" && cmd.pose, { clip: "Run", seconds: 0, loop: false });
+});

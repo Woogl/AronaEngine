@@ -84,6 +84,18 @@ test("가져온 그림 폴더 images/ 는 허용, 안에는 <이름>.png 와 Ase
   }
 });
 
+test("가져온 모델 폴더 models/ 는 허용, 안에는 glTF 파일(.glb·.gltf 와 그 .bin·그림)만", () => {
+  const root = fixture({ ...ok("demo"), "demo/models/fox.glb": "", "demo/models/tree.gltf": "{}", "demo/models/tree.bin": "", "demo/models/tree.png": "", "demo/models/Bad.glb": "", "demo/models/fox.blend": "" });
+  try {
+    const errs = checkLayout(root).sort();
+    assert.equal(errs.length, 2);
+    assert.match(errs[0], /demo\/models\/Bad\.glb: models\/ 에는/);
+    assert.match(errs[1], /demo\/models\/fox\.blend: models\/ 에는/);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
 test("Tiled 맵 폴더 maps/ 는 허용, 안에는 <이름>.json 만 (.tmx·.tsx 는 안 된다)", () => {
   const root = fixture({ ...ok("demo"), "demo/maps/stage3.json": "{}", "demo/maps/stage3.tmx": "", "demo/maps/Bad.json": "{}" });
   try {

@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"player":{},"height":{"tall":46},"look":{}},
+  "components": {"player":{},"height":{"tall":46},"look":{},"pace":{}},
   "collider": {"w":40,"h":40},
-  "sprite": "pebble"
+  "sprite": "fox_idle"
 }

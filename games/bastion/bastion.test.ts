@@ -194,6 +194,15 @@ test("모든 웨이브를 막으면 남은 기지만큼 별(1~3개)을 받는다
   assert.ok(v.stars >= 1 && v.stars <= 3);
 });
 
+test("웨이브가 시작되면 가운데에 배너가 뜨고, 적을 잡으면 그 자리에 번 돈(+N)이 뜬다", () => {
+  const s = started().within(def.tickRate * 10, (_, ev) => ev.some((e) => e.type === E.wave), "첫 웨이브가 시작된다").wait(1);
+  const banner = entities(s.state).find((e) => e.prefab === "banner");
+  assert.equal(banner?.components.label.text, "웨이브 1");
+  click(s, roadside[0]).within(def.tickRate * 40, (_, ev) => ev.some((e) => e.type === E.kill), "포탑이 적을 잡는다").wait(1);
+  const pop = entities(s.state).find((e) => e.prefab === "bounty_pop");
+  assert.equal(pop?.components.label.text, `+${def.prefabs.soldier.components!.enemy.bounty}`);
+});
+
 test("대포 탄은 주변 적도 함께 다친다", () => {
   const s = click(started(withMoney(costs[1])).tap(KEYS[1]), roadside[0]);
   const hurt = (ev: { type: string }[]) => ev.filter((e) => e.type === E.hit || e.type === E.kill).length;
