@@ -1,5 +1,5 @@
 // 브라우저 입력 → 액션 이름 배열. 키보드·게임패드·마우스·터치가 모두 같은 액션으로 모인다.
-// 시뮬레이션에는 액션 이름과 토큰(def.pointer 일 때 "@x,y" 포인터, 스틱을 기울이면 "~x,y")만 들어간다 (멀티플레이/리플레이 경계).
+// 시뮬레이션에는 액션 이름과 토큰(def.pointer 일 때 "@x,y" 포인터, 스틱을 기울이면 "~x,y", def.mouseLook 일 때 민 거리 "^x,y")만 들어간다 (멀티플레이/리플레이 경계).
 // 플레이어가 여럿인 게임(game.json players): 키보드는 players.keys 의 키가 2번부터의 것이고, 게임패드는 꽂힌 순서대로 1번·2번…, 마우스·터치는 1번이다. 2번부터의 토큰은 앞에 "2:" 가 붙는다.
 import { viewSize } from "../sim/camera.ts";
 import { DIR_ACTIONS, type GameDef } from "../sim/types.ts";
@@ -25,6 +25,9 @@ const MOUSE_BUTTON = ["left", "middle", "right"] as const;
 /** 패드 스틱을 이 길이보다 덜 기울이면 안 기울인 것 (손 떨림·낡은 스틱 쏠림). 그 밖은 0~1 로 다시 펴서 살짝 기울이면 천천히.
  *  방향 액션도 이 데드존부터 눌리니 (움직임과 어긋나지 않게) 쏠림이 이보다 큰 패드는 혼자 걷는다 */
 const STICK_DEAD = 0.25;
+
+/** 마우스 시점 게임의 터치: 이만큼(px) 넘게 끌면 시점 돌리기, 그보다 덜 움직이고 TAP_MS 안에 떼면 탭 (마우스 left) */
+const LOOK_DRAG_PX = 8, LOOK_TAP_MS = 300;
 
 const WHEEL_NOTCH_PX = 80; // 휠 한 칸으로 치는 거리 (보통 마우스는 한 칸에 100px)
 const WHEEL_LINE_PX = 40; // 줄 단위(deltaMode 1)로 오는 휠의 한 줄
@@ -122,7 +125,21 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
     const r = canvas.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * view.width, y: ((e.clientY - r.top) / r.height) * view.height };
   };
-  canvas.addEventListener("pointermove", (e) => void (pointer = toCanvas(e)));
+  // 마우스 시점 (def.mouseLook): 잠근 마우스·끄는 손가락이 민 거리를 모았다가 틱마다 정수 토큰으로 내보낸다 (남은 소수는 다음 틱에)
+  const look = { x: 0, y: 0 };
+  const drags = new Map<number, { x: number; y: number; at: number; moved: boolean }>(); // 시점을 끄는 손가락 (브라우저 층 상태)
+  canvas.addEventListener("pointermove", (e) => {
+    const drag = drags.get(e.pointerId);
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) <= LOOK_DRAG_PX) return;
+      drag.moved = true;
+      [look.x, look.y, drag.x, drag.y] = [look.x + dx, look.y + dy, e.clientX, e.clientY];
+      return;
+    }
+    if (def.mouseLook && document.pointerLockElement === canvas) return void ((look.x += e.movementX), (look.y += e.movementY));
+    pointer = toCanvas(e);
+  });
   /** 캔버스를 누름: 그 자리가 포인터가 되고 btn 에 매핑된 액션을 누른다 (조이스틱 영역을 짧게 탭한 것도 여기로 온다) */
   const pressAt = (e: { clientX: number; clientY: number }, btn: string | undefined) => {
     onUserGesture();
@@ -135,10 +152,25 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
   };
   canvas.addEventListener("pointerdown", (e) => {
     canvas.setPointerCapture?.(e.pointerId);
+    if (def.mouseLook && e.pointerType !== "mouse") {
+      // 터치는 끌면 시점, 짧게 탭하면 마우스 left (떼는 때 정한다)
+      onUserGesture();
+      drags.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, moved: false });
+      return void e.preventDefault();
+    }
+    if (def.mouseLook && document.pointerLockElement !== canvas) canvas.requestPointerLock?.()?.catch?.(() => {}); // 잠그지 못해도 (권한·지원 없음) 누른 것은 그대로
     pressAt(e, e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left");
     if (mouseToAction.size || def.pointer) e.preventDefault();
   });
-  const up = (e: PointerEvent) => lift(e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left", e.pointerType !== "mouse");
+  const up = (e: PointerEvent) => {
+    const drag = drags.get(e.pointerId);
+    if (drag) {
+      drags.delete(e.pointerId);
+      if (!drag.moved && e.type === "pointerup" && e.timeStamp - drag.at < LOOK_TAP_MS) (pressAt(e, "left"), lift("left", true));
+      return;
+    }
+    lift(e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left", e.pointerType !== "mouse");
+  };
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
   // 휠 한 칸(80px, 줄 단위면 2줄) = 한 번 누른 액션 (wheelUp·wheelDown 에 매핑한 것만, 그때만 페이지 스크롤을 막는다)
@@ -201,6 +233,8 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       tapPoint = undefined;
       if (def.pointer && at) list.push(`@${Math.round(at.x)},${Math.round(at.y)}`);
       sticks.forEach((t, n) => t && list.push(tokenOf(n + 1, t)));
+      const lx = Math.trunc(look.x), ly = Math.trunc(look.y);
+      if (def.mouseLook && (lx || ly)) (list.push(`^${lx},${ly}`), (look.x -= lx), (look.y -= ly));
       return list;
     },
     /** 아무 게임패드 버튼이라도 눌렸는지 (게임 오버 화면 재시작용) */
@@ -215,6 +249,8 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       wheel.clear();
       mouseHeld.clear();
       tapPoint = undefined;
+      [look.x, look.y] = [0, 0];
+      drags.clear();
     },
   };
 }

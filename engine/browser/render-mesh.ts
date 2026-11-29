@@ -22,8 +22,8 @@ const BUF = { COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64 };
 const TEX = { COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
 const INSTANCE_FLOATS = 12; // 자리 x·y·z + 배율, cos·sin·투명도·빈칸, 곱하는 색 r·g·b·a
 const UNIFORM_FLOATS = 32; // viewProj 16 + eye 4 + light 4 + fogColor 4 + fog 4
-/** 가까운·먼 면: 눈에서 바라보는 점까지 거리의 배수 */
-const NEAR_RATIO = 0.02, FAR_RATIO = 100;
+/** 가까운 면: 눈에서 바라보는 점까지 거리의 배수 (NEAR_MIN px 보다 가깝게는 두지 않는다: 1인칭처럼 거리가 아주 짧은 카메라). 먼 면은 가까운 면의 DEPTH_SPAN 배 */
+const NEAR_RATIO = 0.02, NEAR_MIN = 1, DEPTH_SPAN = 5000;
 
 const SHADER = /* wgsl */ `
 struct U { viewProj: mat4x4f, eye: vec4f, light: vec4f, fogColor: vec4f, fog: vec4f };
@@ -73,7 +73,7 @@ export function viewProjection(view: View3d, width: number, height: number): Flo
   const { right, up, forward, t } = viewAxes(view);
   const e = view.eye;
   const dist = Math.hypot(view.target[0] - e[0], view.target[1] - e[1], view.target[2] - e[2]) || 1;
-  const near = dist * NEAR_RATIO, far = dist * FAR_RATIO;
+  const near = Math.max(dist * NEAR_RATIO, NEAR_MIN), far = near * DEPTH_SPAN;
   const a = far / (far - near), b = (-near * far) / (far - near);
   const kx = (t * height) / width, shiftX = ((view.shift?.x ?? 0) * 2) / width, shiftY = (-(view.shift?.y ?? 0) * 2) / height;
   const row = (v: readonly number[], w: number) => [v[0], v[1], v[2], -(v[0] * e[0] + v[1] * e[1] + v[2] * e[2]) + w];

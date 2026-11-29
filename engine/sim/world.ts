@@ -173,15 +173,17 @@ function prefabRow(def: GameDef, prefab: string, o: SpawnOverrides = {}): RowIni
 /** 스틱 토큰 "~x,y" 의 1 (끝까지 기울임) */
 export const STICK_SCALE = 100;
 const STICK_TOKEN = /^~(-?\d+),(-?\d+)$/;
+/** 마우스 시점 토큰 "^x,y": 이번 틱에 마우스(포인터 잠금)·터치 끌기로 민 화면 px (정수) */
+const LOOK_TOKEN = /^\^(-?\d+),(-?\d+)$/;
 
 const PLAYER_TOKEN = /^([2-9]):(.+)$/;
 /** n번 플레이어의 입력 토큰으로: 1번은 그대로, 2번부터는 앞에 "n:" 을 붙인다 (step 에 넣을 한 틱 입력은 모든 플레이어의 토큰을 이어 붙인 것) */
 export const asPlayer = (n: number, tokens: readonly string[]): string[] => (n === 1 ? [...tokens] : tokens.map((t) => `${n}:${t}`));
 
-/** 한 틱 입력을 플레이어별로 나눈다 ([0] 이 1번). 토큰: "@x,y" = 포인터 화면 좌표 (step 이 카메라를 더해 월드 좌표로), "~x,y" = 아날로그 스틱 (-100~100 정수, 아래가 +y, 0,0 이나 정수가 아니면 무시), 나머지는 액션 이름.
+/** 한 틱 입력을 플레이어별로 나눈다 ([0] 이 1번). 토큰: "@x,y" = 포인터 화면 좌표 (step 이 카메라를 더해 월드 좌표로), "~x,y" = 아날로그 스틱 (-100~100 정수, 아래가 +y, 0,0 이나 정수가 아니면 무시), "^x,y" = 마우스 시점 (민 화면 px 정수, 0,0 이나 정수가 아니면 무시), 나머지는 액션 이름.
  *  앞에 "2:" 처럼 번호가 붙으면 그 플레이어의 것이고 (없으면 1번), players 를 넘는 번호는 버린다 */
-export function parseInput(input: Iterable<string>, players = 1): { actions: Set<string>; pointer?: Vec; stick?: Vec }[] {
-  const out: { actions: Set<string>; pointer?: Vec; stick?: Vec }[] = Array.from({ length: players }, () => ({ actions: new Set<string>(), pointer: undefined, stick: undefined }));
+export function parseInput(input: Iterable<string>, players = 1): { actions: Set<string>; pointer?: Vec; stick?: Vec; mouseLook?: Vec }[] {
+  const out: { actions: Set<string>; pointer?: Vec; stick?: Vec; mouseLook?: Vec }[] = Array.from({ length: players }, () => ({ actions: new Set<string>(), pointer: undefined, stick: undefined, mouseLook: undefined }));
   for (const token of input) {
     const m = PLAYER_TOKEN.exec(token);
     const who = out[m ? Number(m[1]) - 1 : 0];
@@ -198,6 +200,10 @@ export function parseInput(input: Iterable<string>, players = 1): { actions: Set
       const len = Math.sqrt(x * x + y * y) / STICK_SCALE;
       const k = len > 1 ? 1 / len : 1;
       who.stick = { x: (x / STICK_SCALE) * k, y: (y / STICK_SCALE) * k };
+    } else if (a.startsWith("^")) {
+      const s = LOOK_TOKEN.exec(a);
+      const x = s ? Number(s[1]) : 0, y = s ? Number(s[2]) : 0;
+      if (x !== 0 || y !== 0) who.mouseLook = { x, y };
     } else who.actions.add(a);
   }
   return out;
@@ -244,6 +250,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     released: new Set([...heldBy[i]].filter((a) => !p.actions.has(a))),
     pointer: baseDef.pointer && p.pointer ? screenToWorld(def, state.camera, p.pointer) : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라, iso 면 바닥 좌표)
     stick: p.stick,
+    mouseLook: baseDef.mouseLook ? p.mouseLook : undefined,
   }));
   const merged = <K extends "input" | "pressed" | "released">(k: K) => (count === 1 ? each[0][k] : new Set(each.flatMap((p) => [...p[k]])));
   const store = state.ecs;
@@ -346,6 +353,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     released: merged("released"),
     pointer: each.find((p) => p.pointer)?.pointer,
     stick: each.find((p) => p.stick)?.stick,
+    mouseLook: each.find((p) => p.mouseLook)?.mouseLook,
     player: (n) => {
       if (!Number.isInteger(n) || n < 1 || n > count) throw new Error(`player: 없는 플레이어 ${n} (game.json players.count 는 ${count})`);
       return each[n - 1];

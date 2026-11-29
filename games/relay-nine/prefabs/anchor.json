@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"anchor":{},"height":{"z":110,"tall":0}},
+  "color": "#0000"
+}
