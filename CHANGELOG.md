@@ -7,11 +7,19 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
-## 1.8.0
+## 1.9.0
 슬라이더: 숫자 변수를 바꾸는 UI.
 - 빌트인 컴포넌트 `slider` (`var`·`min`·`max`·`step`·`fill`·`pad`·`held`, `button` 과 함께): `focus` 가 포커스된 슬라이더에서 left/right·누르기·끌기로 숫자 변수를 바꾸고, 값만큼 채워 그린다. 값이 바뀌면 `button.emit` 이벤트.
 - game.json `ui.slider` (`fill`·`pad`): 슬라이더 채움 색과 여백.
 - 키트 프리팹 `ui_slider`, 위젯 `{ "slider": { "var", "text", "min", "max", "step", "emit", "w" }, "x", "y" }`.
+
+## 1.8.0
+오디오 파일 재생. 옛 게임은 그대로 돈다 (신스 소리·음표 곡은 그대로).
+- 게임 폴더 `audio/<이름>.ogg·mp3·wav`: 조립이 game.json `audio` (생성물, data URI) 에 넣어 단일 HTML 에 들어간다.
+- `sounds.<이름>` 에 파일 효과음 `{ file, volume? }`, `music.<이름>` 에 파일 곡 `{ file, bpm?, offset?, loop?, loopStart?, loopEnd?, volume? }` (반복 구간은 이음매 없이).
+- game.json `musicVolume`·`sfxVolume`: 음악·효과음만의 소리 크기 vars 이름 (`volume` 과 곱한다).
+- `ctx.music` (음악 시계): bgm 이 바뀐 틱부터 센 `seconds`, bpm 이 있으면 `beat`·`onBeat(every)`. 틱으로 세므로 결정론적이고, 브라우저가 파일 곡의 재생 위치를 이 시계에 맞춘다. 상태에 `music` (곡 이름·시작 틱) 이 생겨 음악이 있는 게임의 상태 해시가 바뀐다.
+- `shoot` 에 `everyBeats` (곡 박자마다 자동 사격, `everyTicks` 대신).
 
 ## 1.7.0
 새 샘플 Gloomspire (고딕 메트로배니아, Gothicvania CC0 에셋).

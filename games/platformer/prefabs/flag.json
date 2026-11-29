@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"goal":{}},
-  "collider": {"w":48,"h":64},
+  "collider": {"w":24,"h":32},
   "sprite": "flag_wave"
 }

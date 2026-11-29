@@ -3,9 +3,10 @@
   "initial": [{"prefab":"boss_demo","pos":{"x":240,"y":400}}],
   "systems": [
     {"use":"sceneChange","with":{"action":"start","scene":"play"}},
-    {"use":"invite","with":{"action":"online","event":"online"}}
+    {"use":"invite","with":{"action":"online","event":"online"}},
+    {"use":"soundToggle","with":{"action":"music","var":"musicVol","on":100}}
   ],
-  "touch": {"move":"none","buttons":["online"]},
+  "touch": {"move":"none","buttons":["online","music"]},
   "bgm": "title",
   "hud": [
     {"text":"BARRAGE","x":240,"y":220,"align":"center","size":60,"color":"#00f0ff"},
@@ -14,6 +15,7 @@
     {"text":"둘이서: WASD 로 움직이고 F 로 참가 (G 천천히)","x":240,"y":466,"align":"center","size":13,"color":"#ffe600"},
     {"text":"멀리 있는 친구와: O 를 눌러 온라인 방 열기","x":240,"y":488,"align":"center","size":13,"color":"#00f0ff"},
     {"text":"Space · A · 클릭으로 시작","x":240,"y":540,"align":"center","size":16},
+    {"text":"M 음악 켜기·끄기","x":240,"y":606,"align":"center","size":12,"color":"#7a5cff"},
     {"text":"BEST {best}","x":240,"y":580,"align":"center","size":14,"color":"#ffe600"}
   ]
 }

@@ -263,7 +263,17 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   };
   // 사운드 / 음악 / 파티클
   for (const [ev, snd] of Object.entries(def.sfx ?? {})) need(def.sounds?.[snd], `sfx.${ev}: 없는 사운드 "${snd}"`);
+  const unit = (v: number | undefined) => v === undefined || (v >= 0 && v <= 1);
+  for (const [name, snd] of Object.entries(def.sounds ?? {})) need(unit(snd.volume), `sounds.${name}.volume: 0~1 (${snd.volume})`);
   for (const [name, m] of Object.entries(def.music ?? {})) {
+    if ("file" in m) {
+      need(unit(m.volume), `music.${name}.volume: 0~1 (${m.volume})`);
+      need(m.bpm === undefined || m.bpm > 0, `music.${name}.bpm: 양수 필요`);
+      const start = m.loopStart ?? 0;
+      need(start >= 0 && (m.offset ?? 0) >= 0, `music.${name}: loopStart·offset 은 0 이상 (초)`);
+      need(m.loopEnd === undefined || m.loopEnd > start, `music.${name}.loopEnd: loopStart(${start}) 보다 커야 한다 (${m.loopEnd})`);
+      continue;
+    }
     need(m.bpm > 0, `music.${name}.bpm: 양수 필요`);
     need(m.voices?.length > 0, `music.${name}.voices: 비어 있음`);
     m.voices?.forEach((v, i) => {
@@ -383,10 +393,12 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if (typeof label.text === "string") textRefs(need, `prefabs.${name}.components.label.text`, label.text, def.vars);
     need(label.align === undefined || ["center", "left", "right"].includes(String(label.align)), `prefabs.${name}.components.label.align: center·left·right 중 하나 ("${label.align}")`);
   }
-  if (def.volume !== undefined) {
-    const vol = def.volume, own = typeof vol === "string" && Object.hasOwn(def.vars, vol);
-    need(own, `volume: vars 에 없는 변수 "${vol}" (소리 크기 0~100 을 담은 변수 이름을 적는다)`);
-    if (own) need(typeof def.vars[vol] === "number" && def.vars[vol] >= 0 && def.vars[vol] <= 100, `volume: vars.${vol} 의 값은 0~100 숫자 (${def.vars[vol]})`);
+  for (const key of ["volume", "musicVolume", "sfxVolume"] as const) {
+    const vol = def[key];
+    if (vol === undefined) continue;
+    const own = typeof vol === "string" && Object.hasOwn(def.vars, vol);
+    need(own, `${key}: vars 에 없는 변수 "${vol}" (소리 크기 0~100 을 담은 변수 이름을 적는다)`);
+    if (own) need(typeof def.vars[vol] === "number" && def.vars[vol] >= 0 && def.vars[vol] <= 100, `${key}: vars.${vol} 의 값은 0~100 숫자 (${def.vars[vol]})`);
     for (const [name, sc] of Object.entries(def.scenes ?? {})) need(!(own && sc?.vars && Object.hasOwn(sc.vars, vol)), `scenes.${name}.vars: 소리 크기 변수 "${vol}" 는 씬이 덮어쓰지 않는다 (설정이 씬을 넘어 남게)`);
   }
   // 변수의 타입: 처음 값(game.json vars, 씬에만 있는 변수는 처음 나온 씬)의 타입. 씬이 덮어쓰는 값도 같은 타입이어야 한다

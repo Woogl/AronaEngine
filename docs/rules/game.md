@@ -17,6 +17,7 @@ games/<id>/
                  "$schema": "../../../schema/parts/prefabs.schema.json" 로 자동완성
   images/        선택. 가져온 PNG <이름>.png (sprites 에 {"image": "<이름>", "frame": [x,y,w,h]}, game-art.md).
                  옆에 Aseprite 가 내보낸 <이름>.json 을 두면 스프라이트 <이름>_<프레임 번호>·애니메이션 <이름>_<태그> 가 생긴다
+  audio/         선택. 소리 <이름>.ogg·mp3·wav (sounds·music 의 {"file": "<이름>"})
   maps/          선택. Tiled 가 내보낸 JSON 맵 <이름>.json (tilemap 에 {"tiled": "<이름>"}, game-tiles.md)
   models/        선택. 가져온 glTF <이름>.glb (game-3d.md)
   game.gen.json  생성물 (커밋 안 함). npm run assemble 이 game.json + 항목 폴더를 합친 것. index.ts·main.ts 가 읽는다

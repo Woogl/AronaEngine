@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"enemy":{"corpse":"slime_dead"}},
-  "collider": {"w":52,"h":40},
+  "components": {"enemy":{}},
+  "collider": {"w":26,"h":20},
   "sprite": "slime_walk",
   "facing": -1
 }

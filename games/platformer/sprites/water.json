@@ -1,1 +1,13 @@
-{"$schema":"../../../schema/parts/sprites.schema.json","image":"tiles","frame":[384,448,64,64]}
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "palette": {"w":"#bde0fe","b":"#3a86ff","d":"#1d4e89"},
+  "pixels": [
+    "................",
+    "..ww......ww....",
+    ".wbbw....wbbw...",
+    "wbbbbwwwwbbbbwww",
+    "bbbbbbbbbbbbbbbb",
+    "dbdbdbdbdbdbdbdb",
+    "dddddddddddddddd"
+  ]
+}

@@ -1,8 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "extends": "ui_button",
-  "components": {"stage_button":{},"button":{"emit":"pick","outline":"#0000"},"label":{"size":32},"look":{}},
-  "collider": {"w":88,"h":80},
-  "color": "#0000",
-  "sprite": "btn_stage"
+  "components": {"stage_button":{},"button":{"emit":"pick"},"look":{}},
+  "collider": {"w":52,"h":44}
 }

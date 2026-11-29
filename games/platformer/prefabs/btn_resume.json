@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "btn",
-  "components": {"button":{"pop":true,"focused":true},"label":{"text":"{@resume}"}}
-}
