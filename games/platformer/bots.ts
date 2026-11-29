@@ -25,7 +25,7 @@ function safeColumn(def: Parameters<Policy>[1], x: number, feet: number): boolea
 
 /** 보스전: 충격파는 뛰어넘고, 슬라임 왕이 걷는 동안 다가가 머리 위로 뛰어 밟고, 기절·웅크림·내려찍기 동안은 물러난다. 쓰러뜨리면 깃발로 간다 */
 function duel(s: State, p: Entity): string[] {
-  const toward = (x: number, slack = 6) => (p.pos.x < x - slack ? ["right"] : p.pos.x > x + slack ? ["left"] : []);
+  const toward = (x: number, slack = 12) => (p.pos.x < x - slack ? ["right"] : p.pos.x > x + slack ? ["left"] : []);
   const king = entities(s).find((e) => has(e, C.king));
   if (!king) {
     const flag = entities(s).find((e) => has(e, C.goal));
@@ -36,21 +36,21 @@ function duel(s: State, p: Entity): string[] {
   const k = king.components.king;
   const calm = Number(k.stun) <= 0 && king.onGround && king.sprite === "king_walk"; // 걷는 중: 밟을 수 있다
   // 다가오는 충격파가 가까우면 제자리에서 뛴다
-  const shock = entities(s).some((e) => has(e, C.wave) && Math.abs(e.pos.x - p.pos.x) < 56 && (e.pos.x - p.pos.x) * e.vel.x < 0);
+  const shock = entities(s).some((e) => has(e, C.wave) && Math.abs(e.pos.x - p.pos.x) < 112 && (e.pos.x - p.pos.x) * e.vel.x < 0);
   if (!p.onGround) {
     const rising = p.vel.y < 0 ? ["jump"] : [];
     if (Number(k.stun) > 0) return [...away, ...rising]; // 밟고 튕긴 뒤: 멀어진다
     return [...(calm || !king.onGround ? toward(king.pos.x) : []), ...rising];
   }
   if (shock) return ["jump"];
-  if (!calm) return Math.abs(dx) < 150 ? away : [];
-  return Math.abs(dx) < 110 ? [...toward(king.pos.x), "jump"] : toward(king.pos.x);
+  if (!calm) return Math.abs(dx) < 300 ? away : [];
+  return Math.abs(dx) < 220 ? [...toward(king.pos.x), "jump"] : toward(king.pos.x);
 }
 
 /** 움직이는 발판(platform 컴포넌트 엔티티) */
 const ferries = (s: State) => entities(s).filter((e: Entity) => has(e, C.platform));
 
-/** 오른쪽으로 달리다가 벽·구덩이·가시·적(슬라임·가시두더지)이 앞에 있으면 점프. 올라가는 동안 버튼을 유지해 최대 높이로.
+/** 오른쪽으로 달리다가 벽·구덩이·가시·적(슬라임·달팽이·가시 슬라임)이 앞에 있으면 점프. 올라가는 동안 버튼을 유지해 최대 높이로.
  *  뛰어서 못 건널 만큼 넓은 가시밭·구덩이 앞에서는 움직이는 발판이 앞에 올 때까지 기다렸다 올라타고, 건너편 땅이 닿으면 내린다 */
 export const jumper: Policy = (s, def) => {
   if (onMenu(s)) return ["jump"];
@@ -66,11 +66,11 @@ export const jumper: Policy = (s, def) => {
   if (!p.onGround) {
     // 발판 쪽으로 떨어지는 중이면 발판 가운데로 몸을 맞춘다
     const target = ferries(s).find((f) => below(f) || Math.abs(p.pos.x - f.pos.x) < ts * 2.5);
-    const steer = target && !safeColumn(def, p.pos.x, feet) ? (p.pos.x < target.pos.x - 6 ? ["right"] : p.pos.x > target.pos.x + 6 ? ["left"] : []) : ["right"];
+    const steer = target && !safeColumn(def, p.pos.x, feet) ? (p.pos.x < target.pos.x - 12 ? ["right"] : p.pos.x > target.pos.x + 12 ? ["left"] : []) : ["right"];
     return p.vel.y < 0 ? [...steer, "jump"] : steer; // 가변 점프: 올라가는 동안 끝까지 누름
   }
   const ahead = (dx: number) => front + dx;
-  const wall = solidAt(def, ahead(ts * 0.5), feet - 4);
+  const wall = solidAt(def, ahead(ts * 0.5), feet - 8);
   // 구덩이 = 앞쪽 아래로 월드 끝까지 바닥이 없음 (플랫폼 끝은 그냥 걸어서 내려감)
   let gap = true;
   for (let y = feet + 4; y < def.world.height; y += ts / 2) if (solidAt(def, ahead(ts * 0.4), y)) gap = false;

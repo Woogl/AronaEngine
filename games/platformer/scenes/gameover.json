@@ -1,11 +1,15 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "world": {"width":480,"height":320,"background":"#1b1b2f"},
-  "initial": [],
+  "world": {"width":960,"height":640,"background":"#1e3a5f"},
+  "initial": [{"prefab":"btn_retry","pos":{"x":330,"y":500}},{"prefab":"btn_quit","pos":{"x":630,"y":500}}],
   "result": "lost",
-  "backdrop": {"sky":["#1b1b2f","#3d2c5e"],"stars":{"count":40,"colors":["#ffffff","#ffd6a5"],"size":2}},
+  "backdrop": {
+    "sky": ["#1e3a5f","#3c6e9f"],
+    "layers": [{"sprite":"bg_clouds","y":0,"scale":0.625,"parallax":0,"drift":8}]
+  },
   "systems": [
     {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap","moveEvent":"move"}},
+    {"use":"buttonSkin"},
     {
       "use": "menu",
       "with": {
@@ -17,13 +21,9 @@
     }
   ],
   "hud": [
-    {"text":"GAME OVER","x":240,"y":120,"align":"center","size":44,"color":"#ef476f"},
-    {"text":"{stageName}","x":240,"y":146,"align":"center","size":14,"color":"#cbd5e1"},
-    {"text":"{coins}","icon":"coin","x":240,"y":170,"align":"center","size":20},
-    {"text":"BEST {best}","x":240,"y":200,"align":"center","size":14,"color":"#cbd5e1"}
-  ],
-  "widgets": [
-    {"button":{"text":"{@retry}","emit":"retry","focused":true},"x":155,"y":250},
-    {"button":{"text":"{@quit}","goto":"title"},"x":325,"y":250}
+    {"text":"GAME OVER","x":480,"y":240,"align":"center","size":88,"color":"#ef476f"},
+    {"text":"{stageName}","x":480,"y":292,"align":"center","size":28,"color":"#cbd5e1"},
+    {"text":"{coins}","icon":"hud_coin","x":480,"y":340,"align":"center","size":40},
+    {"text":"BEST {best}","x":480,"y":400,"align":"center","size":28,"color":"#cbd5e1"}
   ]
 }
