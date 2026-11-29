@@ -311,7 +311,7 @@ function tileCmds(out: DrawCmd[], def: GameDef, tm: TilemapDef, rows: string[], 
     }
 }
 
-/** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick.
+/** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 drawOrder "y" 일 때 발 자리 y 순, 그다음 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick.
  *  fronts: 사이사이에 끼워 그릴 앞 타일 층 (z 순). bright: 주면 unlit 엔티티를 out 대신 여기에 (어둠 위에 그릴 것) */
 function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined, fronts: Front[], bright?: DrawCmd[]) {
   const look = new Map<string, { z: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
@@ -320,19 +320,21 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     if (!v) look.set(prefab, (v = { z: resolvePrefab(def, prefab)?.z ?? 0 }));
     return v;
   };
-  // 행마다 (테이블, 행, z, 번호)를 나란한 배열에 모으고 순서 색인만 정렬한다. 이미 순서대로면(테이블 하나·z 하나) 정렬하지 않는다
-  const tabs: Table[] = [], rows: number[] = [], zs: number[] = [], ids: number[] = [];
+  // 행마다 (테이블, 행, z, 깊이, 번호)를 나란한 배열에 모으고 순서 색인만 정렬한다. 이미 순서대로면(테이블 하나·z 하나) 정렬하지 않는다.
+  // 깊이: drawOrder "y" 면 발 자리(pos.y + h/2)의 화면 y (같은 z 안에서 아래쪽이 앞), 아니면 0
+  const byY = def.drawOrder === "y";
+  const tabs: Table[] = [], rows: number[] = [], zs: number[] = [], ds: number[] = [], ids: number[] = [];
   let sorted = true;
   for (const t of ecs.tables) {
-    const prefab = core(t).prefab;
+    const c = core(t);
     for (let r = 0; r < t.ids.length; r++) {
-      const z = lookOf(prefab[r]).z, id = t.ids[r], n = ids.length;
-      if (n && (zs[n - 1] > z || (zs[n - 1] === z && ids[n - 1] > id))) sorted = false;
-      tabs.push(t), rows.push(r), zs.push(z), ids.push(id);
+      const z = lookOf(c.prefab[r]).z, d = byY ? c.y[r] + c.h[r] / 2 : 0, id = t.ids[r], n = ids.length;
+      if (n && (zs[n - 1] > z || (zs[n - 1] === z && (ds[n - 1] > d || (ds[n - 1] === d && ids[n - 1] > id))))) sorted = false;
+      tabs.push(t), rows.push(r), zs.push(z), ds.push(d), ids.push(id);
     }
   }
   const order = ids.map((_, i) => i);
-  if (!sorted) order.sort((a, b) => zs[a] - zs[b] || ids[a] - ids[b]);
+  if (!sorted) order.sort((a, b) => zs[a] - zs[b] || ds[a] - ds[b] || ids[a] - ids[b]);
   const blinkOff = Math.floor(tick / 4) % 2 === 0; // blink 깜빡임 (보이기만, 피격 무적은 hurt 모듈)
   const ui = new Map<Table, boolean>(); // 테이블 → button·label 이 있는가 (엔티티마다 다시 찾지 않게)
   const hasUi = (t: Table) => {

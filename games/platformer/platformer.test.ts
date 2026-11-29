@@ -24,7 +24,7 @@ test("레벨: 세 월드의 일곱 스테이지(마지막은 보스)를 지나 �
   assert.equal(vars(r).best, vars(r).coins, "최고 기록 갱신");
   assert.ok(r.events.some((e) => e.type === "stomp"), "슬라임을 밟는다");
   assert.equal(r.events.filter((e) => e.type === "goal").length, 7, "깃발 일곱 번");
-  assert.equal(r.events.filter((e) => e.type === "kingdown").length, 1, "슬라임 왕을 쓰러뜨린다");
+  assert.equal(r.events.filter((e) => e.type === "kingdown").length, 1, "그림자 소녀를 쓰러뜨린다");
   assert.equal(vars(r).progress, 7, "깬 스테이지 수가 남는다");
 });
 
@@ -274,12 +274,13 @@ test("6스테이지 카메라 줌: 땅에서는 가깝게, 뛰어오르면 넓�
   assert.ok(air.camera.zoom < ground.camera.zoom, "카메라가 따라 넓어진다");
 });
 
-test("그림: 주인공은 Aseprite 에서 가져온 애니메이션, 사막 먼 배경은 가져온 PNG 다", () => {
+test("그림: 주인공은 Aseprite 에서 가져온 애니메이션, 사막 먼 배경과 보스는 가져온 PNG 다", () => {
   assert.deepEqual((def.animations?.hero_run as FrameAnimDef | undefined)?.frames, ["hero_2", "hero_3", "hero_4", "hero_5"]);
   assert.deepEqual((def.animations?.hero_idle as FrameAnimDef | undefined)?.frameMs, [1500, 250]);
   assert.deepEqual(def.sprites?.hero_0, { image: "hero", frame: [0, 0, 32, 32] });
   assert.deepEqual(def.sprites?.mesa, { image: "mesa", frame: [0, 0, 256, 96] });
-  assert.deepEqual(Object.keys(def.images ?? {}).sort(), ["dunes", "hero", "mesa"]);
+  assert.deepEqual(def.sprites?.king_flat, { image: "boss", frame: [0, 64, 64, 12] });
+  assert.deepEqual(Object.keys(def.images ?? {}).sort(), ["boss", "dunes", "hero", "mesa"]);
   assert.equal(def.scenes?.level6.transition?.kind, "wipe");
 });
 
@@ -361,12 +362,12 @@ test("진행 저장: 보스를 깬 판의 저장값으로 다시 열면 시작 �
   assert.equal(scenario(game, { saved }).wait(2).tap("jump").wait(2).state.scene, "stages");
 });
 
-// ── 보스: 슬라임 왕 ──
+// ── 보스: 그림자 소녀 ──
 
 const bossDef = { ...def, startScene: "boss" };
 const kingOf = (s: State) => entities(s).find((e) => "king" in e.components);
 
-test("보스: 점퍼 봇이 슬라임 왕의 머리를 여섯 번 밟아 쓰러뜨리고, 나타난 깃발에 닿아 클리어한다", () => {
+test("보스: 점퍼 봇이 그림자 소녀의 머리를 여섯 번 밟아 쓰러뜨리고, 나타난 깃발에 닿아 클리어한다", () => {
   const r = runHeadless(bossDef, systems, { seed: 1, maxTicks: 60 * 120, policy: bots.jumper });
   assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 왕 체력 ${vars(r).bossHp}`);
   assert.equal(r.final.scene, "clear");

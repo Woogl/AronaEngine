@@ -23,7 +23,7 @@ function safeColumn(def: Parameters<Policy>[1], x: number, feet: number): boolea
   return false;
 }
 
-/** 보스전: 충격파는 뛰어넘고, 슬라임 왕이 걷는 동안 다가가 머리 위로 뛰어 밟고, 기절·웅크림·내려찍기 동안은 물러난다. 쓰러뜨리면 깃발로 간다 */
+/** 보스전: 충격파는 뛰어넘고, 그림자 소녀가 걷는 동안 다가가 머리 위로 뛰어 밟고, 기절·웅크림·내려찍기 동안은 물러난다. 쓰러뜨리면 깃발로 간다 */
 function duel(s: State, p: Entity): string[] {
   const toward = (x: number, slack = 6) => (p.pos.x < x - slack ? ["right"] : p.pos.x > x + slack ? ["left"] : []);
   const king = entities(s).find((e) => has(e, C.king));

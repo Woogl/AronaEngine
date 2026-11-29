@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "slash",
+  "components": {"blade":{"dmg":2},"lifespan":{"ticks":12}},
+  "collider": {"w":40,"h":40},
+  "sprite": "spin"
+}
