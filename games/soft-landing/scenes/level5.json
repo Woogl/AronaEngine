@@ -34,7 +34,7 @@
     "par": 2,
     "next": "level6",
     "hint": "얼음은 미끄럽고 고무는 튕겨요",
-    "taps": 0,
+    "cuts": 0,
     "phase": 0,
     "timer": 0,
     "calm": 0,

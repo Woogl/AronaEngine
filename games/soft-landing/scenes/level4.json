@@ -44,7 +44,7 @@
     "par": 1,
     "next": "level5",
     "hint": "공을 굴려 도미노를 넘어뜨리세요",
-    "taps": 0,
+    "cuts": 0,
     "phase": 0,
     "timer": 0,
     "calm": 0,

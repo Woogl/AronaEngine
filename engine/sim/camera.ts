@@ -56,6 +56,20 @@ function first(comp: string, tables: readonly Table[]): { t: Table; row: number 
   return best;
 }
 
+/** 월드 스트리밍이 둘레를 올릴 엔티티들의 자리: camera.follow 컴포넌트를 가진 것 모두와, camera.focus 변수가 가리키는 것 모두 (연출로 다른 곳을 봐도 주인공 둘레는 남는다) */
+export function followed(def: GameDef, state: Pick<State, "ecs" | "vars">): Vec[] {
+  const cd = def.camera;
+  if (!cd) return [];
+  const tables = state.ecs.tables, focus = targetComponent(cd, tables, state.vars);
+  const out: Vec[] = [];
+  for (const t of tables) {
+    if (!t.components.includes(cd.follow) && !t.components.includes(focus)) continue;
+    const c = core(t);
+    for (let r = 0; r < t.ids.length; r++) out.push({ x: c.x[r], y: c.y[r] });
+  }
+  return out;
+}
+
 interface Box {
   x0: number;
   y0: number;

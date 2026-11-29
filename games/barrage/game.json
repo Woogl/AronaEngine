@@ -8,6 +8,7 @@
   "tickRate": 60,
   "world": {"width":480,"height":640,"background":"#04020c"},
   "pointer": true,
+  "touch": {"move":"none","buttons":[]},
   "actions": {
     "left": {"keys":["ArrowLeft"]},
     "right": {"keys":["ArrowRight"]},

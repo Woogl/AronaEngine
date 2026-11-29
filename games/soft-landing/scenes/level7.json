@@ -21,7 +21,7 @@
     "par": 1,
     "next": "level8",
     "hint": "유리는 세게 맞으면 깨져요",
-    "taps": 0,
+    "cuts": 0,
     "phase": 0,
     "timer": 0,
     "calm": 0,

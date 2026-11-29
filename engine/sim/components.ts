@@ -26,6 +26,7 @@ export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
     fields: { var: "", min: 0, max: 100, step: 10, fill: "#ffd16680", pad: 4, held: false },
     doc: "슬라이더 (button 과 함께, 키트 ui_slider): focus 가 숫자 변수 var 를 min~max 에서 step 씩 바꾸고 (모두 정수), 값만큼 가장자리 pad 안쪽을 fill 색으로 채워 그린다. held 는 누른 채 끄는 중 (focus 가 쓴다)",
   },
+  streamed: { fields: { entry: 0 }, doc: "월드 스트리밍(씬 stream)이 올린 엔티티: 처음 배치의 몇 번째 항목(entry)에서 왔는지. 엔진이 붙이고 읽는다 (직접 붙이지 않는다)" },
   speaker: { fields: {}, doc: "말하는 이 이름표: dialogue 시스템이 지금 줄의 말하는 이를 이 엔티티의 label 에 쓴다 (키트 ui_speaker)" },
   pass: { fields: { ticks: 0 }, doc: "ticks > 0 동안 moveAndCollide 의 obstacles·pushables 에 막히지도 막지도 않는다 (돌진·구르기). 끝날 때 겹쳐 있으면 밀려난다. countdown 으로 줄인다" },
   pawn: { fields: { player: 1 }, doc: "조종 대상: 조작 모듈(inputMove·jump·followPointer·shoot)이 이 엔티티를 player 번 플레이어의 입력(ctx.player)으로만 움직인다. 없으면 누구의 입력이든 듣는다 (docs/rules/game-2d.md)" },

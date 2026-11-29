@@ -5,11 +5,12 @@
 import { componentFields } from "./components.ts";
 import { insertRow, tableFor, type EcsStore, type RowInit } from "./ecs.ts";
 import { resolvePrefab } from "./prefabs.ts";
-import { sceneBgm, sceneDef } from "./world.ts";
+import { streamPlan } from "./stream.ts";
+import { sceneBgm, sceneDef, settle } from "./world.ts";
 import type { Camera, Component, GameDef, Scalar, SceneBelow, State, Status, Vars } from "./types.ts";
 
 /** 저장 데이터 형식 버전 = 담긴 State 의 모양. State·SceneBelow·Table 의 모양(types.ts·ecs.ts)을 바꾸는 PR 이 1 올리고 SAVE_MIGRATIONS 에 그 전 버전에서 올리는 함수를 더한다 */
-export const SAVE_FORMAT = 1;
+export const SAVE_FORMAT = 2;
 
 /** 진행 저장 슬롯 수 상한 (game.json save.slots) */
 export const MAX_SAVE_SLOTS = 9;
@@ -17,12 +18,14 @@ export const MAX_SAVE_SLOTS = 9;
 /** 담긴 State(JSON 그대로)를 한 버전 올린다. 받은 객체를 고쳐도 된다 */
 export type SaveMigration = (state: Record<string, unknown>) => Record<string, unknown>;
 
-/** 버전 N → N+1 로 올리는 함수 (키 = N). 1 이 첫 버전이라 아직 비어 있다 */
-export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {};
+/** 버전 N → N+1 로 올리는 함수 (키 = N) */
+export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
+  1: (state) => state, // 2: State·SceneBelow 에 stream 이 생겼다 (월드 스트리밍 씬에만 있다. 옛 저장에는 없어서, 그 씬이 이제 스트리밍을 쓰면 fitState 가 빈 슬롯으로 본다)
+};
 
 /** SAVE_FORMAT 이 담는 State·SceneBelow 의 필드 이름. 테스트가 실제 State 와 견준다: 달라졌으면 SAVE_FORMAT 을 올리고 마이그레이션을 더한 뒤 여기와 fitState 를 맞춘다 */
-export const STATE_KEYS = ["tick", "scene", "sceneTick", "below", "camera", "seed", "rng", "nextId", "status", "vars", "players", "ecs", "events", "held", "touching", "saves", "music"] as const;
-export const BELOW_KEYS = ["scene", "sceneTick", "camera", "ecs", "touching", "held"] as const;
+export const STATE_KEYS = ["tick", "scene", "sceneTick", "below", "camera", "seed", "rng", "nextId", "status", "vars", "players", "ecs", "events", "held", "touching", "saves", "music", "stream"] as const;
+export const BELOW_KEYS = ["scene", "sceneTick", "camera", "ecs", "touching", "held", "stream"] as const;
 
 /** 슬롯 하나에 담기는 것 */
 export interface SaveData {
@@ -98,6 +101,21 @@ function fitTouching(raw: unknown): State["touching"] | undefined {
   return out;
 }
 
+/** 저장된 스트리밍 기억을 지금 정의(씬이 적용된 것)에 맞춘다. 스트리밍 씬이 아니면 기억 없음 ({}).
+ *  맞출 수 없으면 undefined (그대로 이으면 같은 것이 둘 생기거나 빠진다): 저장한 때와 지금 중 한쪽만 스트리밍을 쓰거나, 엔티티의 항목 번호가 지금 배치에서 다른 프리팹을 가리킬 때.
+ *  같은 프리팹끼리 번호가 밀린 것까지는 알 수 없다 (배치를 바꾸면 게임이 save.version 을 올린다) */
+function fitStream(def: GameDef, raw: unknown, ecs: EcsStore): { stream?: State["stream"] } | undefined {
+  const tagged = ecs.tables.some((t) => Object.hasOwn(t.cols, "streamed.entry"));
+  if (!def.stream) return raw === undefined && !tagged ? {} : undefined; // 스트리밍을 쓰던 때의 저장: 올라와 있던 것만 담겨 있어 이을 수 없다
+  if (!isRec(raw) || !Array.isArray(raw.gone)) return undefined;
+  const entries = streamPlan(def).entries;
+  for (const t of ecs.tables) {
+    const entry = t.cols["streamed.entry"], prefab = t.cols.prefab;
+    if (entry) for (let r = 0; r < t.ids.length; r++) if (entries[Number(entry[r])]?.prefab !== prefab[r]) return undefined;
+  }
+  return { stream: { gone: [...new Set(raw.gone.filter((e): e is number => isCount(e) && e < entries.length))].sort((a, b) => a - b) } };
+}
+
 /** 저장된 테이블들을 지금 정의의 열로 다시 짠다. ids 에는 남은 엔티티 번호를 더한다 */
 function fitStore(def: GameDef, raw: unknown, ids: Set<number>): EcsStore | undefined {
   if (!isRec(raw) || !Array.isArray(raw.tables)) return undefined;
@@ -170,14 +188,17 @@ function fitState(def: GameDef, raw: Rec): State | undefined {
   for (const b of raw.below as unknown[]) {
     if (!isRec(b) || !sceneOk(b.scene) || open.has(b.scene) || !isCount(b.sceneTick) || !isStrings(b.held)) return undefined;
     const cam = fitCamera(b.camera), touch = fitTouching(b.touching), ecs = fitStore(sceneDef(def, b.scene), b.ecs, ids);
-    if (!cam || !touch || !ecs) return undefined;
+    const mem = ecs && fitStream(sceneDef(def, b.scene), b.stream, ecs);
+    if (!cam || !touch || !ecs || !mem) return undefined;
     open.add(b.scene);
-    below.push({ scene: b.scene, sceneTick: b.sceneTick, camera: cam, ecs, touching: touch, held: [...b.held] });
+    below.push({ scene: b.scene, sceneTick: b.sceneTick, camera: cam, ecs, touching: touch, held: [...b.held], ...mem });
   }
   const ecs = fitStore(sceneDef(def, raw.scene), raw.ecs, ids);
   if (!ecs || [...ids].some((id) => id >= (raw.nextId as number))) return undefined;
+  const mem = fitStream(sceneDef(def, raw.scene), raw.stream, ecs);
+  if (!mem) return undefined;
   const status: Status = raw.status;
-  const state: State = { tick: raw.tick, scene: raw.scene, sceneTick: raw.sceneTick, below, camera, seed: raw.seed, rng: raw.rng as number, nextId: raw.nextId, status, vars, players, ecs, events: [], held: [], touching, saves: [] };
+  const state: State = { tick: raw.tick, scene: raw.scene, sceneTick: raw.sceneTick, below, camera, seed: raw.seed, rng: raw.rng as number, nextId: raw.nextId, status, vars, players, ecs, events: [], held: [], touching, saves: [], ...mem };
   // 음악 시계: 지금 정의의 곡과 같으면 저장된 시작 틱을 잇고, 곡이 바뀌었으면 불러온 틱부터 다시 센다
   const bgm = sceneBgm(def, state);
   if (bgm) {
@@ -185,7 +206,7 @@ function fitState(def: GameDef, raw: Rec): State | undefined {
     const kept = isRec(m) && m.name === bgm && isCount(m.start) && m.start <= raw.tick;
     state.music = { name: bgm, start: kept ? (m.start as number) : raw.tick };
   }
-  return state;
+  return settle(state);
 }
 
 /** 저장소에서 읽은 값 → 지금 정의에 맞춘 State. 다른 게임·다른 save.version·모르는 형식·깨진 값이면 undefined (빈 슬롯으로 본다) */

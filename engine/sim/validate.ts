@@ -12,6 +12,7 @@ import { polyRing, spriteSize } from "./picture.ts";
 import { rigErrors } from "./rig.ts";
 import { is3d, isSolidPicture, solidErrors } from "./solid.ts";
 import { navErrors } from "./nav.ts";
+import { streamErrors } from "./stream.ts";
 import { terrainErrors } from "./terrain.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
@@ -175,6 +176,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   for (const e of solidErrors(def, (n) => sceneDef(def, n))) need(false, e);
   for (const e of terrainErrors(def, (n) => sceneDef(def, n))) need(false, e);
   for (const e of navErrors(def, (n) => sceneDef(def, n))) need(false, e);
+  for (const e of streamErrors(def, (n) => sceneDef(def, n))) need(false, e);
   // 컴포넌트: 선언은 { 필드: 기본값 }, 프리팹은 선언된 컴포넌트·필드만, 값 타입은 기본값과 같아야 함
   const scalarType = (v: unknown) => (["number", "string", "boolean"].includes(typeof v) ? typeof v : undefined);
   const isPlain = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -366,6 +368,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(new Set(bs).size === bs.length, `${where}.buttons: 같은 액션을 두 번 적었다`);
     for (const b of bs) need(!DIR_ACTIONS.includes(b), `${where}.buttons: 방향 액션 "${b}" 은 touch.move 가 누른다`);
     need(!t.move || t.move === "none" || dirAction, `${where}.move: "${t.move}" 가 누를 방향 액션(left/right/up/down)이 없다`);
+    need(t.move !== "sides" || ["left", "right"].every((d) => Object.hasOwn(def.actions ?? {}, d)), `${where}.move: "sides" 는 left·right 액션이 둘 다 있어야 한다`);
+    need(t.stick === undefined || t.move === undefined || t.move === "stick", `${where}.stick: 조이스틱 모양은 move 가 "stick" 일 때만 쓴다 (지금 "${t.move}")`);
   }
   // 스타일: 꼴(없는 키·타입)은 스키마로, 크기는 양수
   const uiErrs = def.ui === undefined ? [] : checkSchema(uiSchema, def.ui, "ui");

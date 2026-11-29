@@ -113,7 +113,7 @@
     "tap": {"keys":[],"mouse":["left"]},
     "menu": {"keys":["Escape","p"],"pad":["Back"],"label":"멈춤"}
   },
-  "touch": {"move":"stick","buttons":["dash","menu"]},
+  "touch": {"move":"stick","stick":"floating","buttons":["dash","menu"]},
   "vars": {
     "zoom": 2,
     "one": 1,
