@@ -1,6 +1,7 @@
 // 모든 게임이 공통으로 지켜야 하는 계약 테스트. 각 게임 테스트 파일에서 gameContract(game) 한 줄로 등록한다.
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { unusedComponents } from "../sim/components.ts";
 import { runHeadless, type Policy } from "../sim/headless.ts";
@@ -9,6 +10,7 @@ import { uiProblems } from "../sim/ui.ts";
 import { createState, sceneDef, step } from "../sim/world.ts";
 import { validateDef } from "../sim/validate.ts";
 import type { GameDef, SystemRegistry } from "../sim/types.ts";
+import { gameFolder } from "./game-dirs.ts";
 
 export interface GameModule {
   def: GameDef;
@@ -43,10 +45,9 @@ export function gameContract(game: GameModule, opts: { bot: string; ticks?: numb
   const maxTicks = opts.ticks ?? 1200;
   test(`[${def.id}] 게임 정의가 유효하다`, () => assert.deepEqual(validateDef(def, systems), []));
   test(`[${def.id}] 안 쓰이는 컴포넌트가 없다`, () => {
-    // 공개 게임(games/) 또는 로컬 전용 게임(games-local/, 저장소에 없음) 폴더. 목록은 tools/game-roots.ts 의 GAME_ROOTS 와 같게 (엔진은 tools 를 import 하지 않는다)
-    const dirs = ["games", "games-local"].map((root) => new URL(`../../${root}/${def.id}/`, import.meta.url));
-    const dir = dirs.find((d) => existsSync(d)) ?? dirs[0];
-    const code = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".gen.ts")).map((f) => readFileSync(new URL(f, dir), "utf8"));
+    const folder = gameFolder(def.id, fileURLToPath(new URL("../../", import.meta.url)));
+    assert.ok(folder, `게임 폴더 ${def.id} 가 games/·community/ 에 없다`);
+    const code = readdirSync(folder.dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".gen.ts")).map((f) => readFileSync(`${folder.dir}/${f}`, "utf8"));
     assert.deepEqual(unusedComponents(def, systems, code.join("\n")), []);
   });
   test(`[${def.id}] 썸네일: 정의가 유효하고 봇 캡처는 플레이 중 프레임을 찍는다`, () => {

@@ -1,14 +1,14 @@
 // JSON 정규 포맷 (`npm run format` 이 고치고, `npm run format:check` 가 CI 에서 검사한다).
-// 대상: games/ 아래 모든 .json. 규칙은 값만 보고 정해지므로 누가 어떤 편집기로 고쳐도 같은 바이트가 나온다.
+// 대상: games/·community/ 아래 모든 .json. 규칙은 값만 보고 정해지므로 누가 어떤 편집기로 고쳐도 같은 바이트가 나온다.
 //   - 키 순서는 파일에 쓴 순서 그대로 (다시 정렬하지 않는다). 단 "2" 같은 정수 모양 키는 JSON.parse 규칙대로 맨 앞에 오름차순
 //   - 객체·배열은 한 줄로 쓴 결과(공백 없는 JSON)가 들여쓰기 포함 WIDTH 글자 안에 들어가면 한 줄, 아니면 원소마다 한 줄
 //   - 그림 격자(GRID_KEYS: 스프라이트 pixels, 타일맵 rows)는 짧아도 항상 한 줄에 한 행
 //   - 들여쓰기 2칸, LF, 파일 끝 줄바꿈 하나
 // 충돌을 풀 때는 내용만 맞추고 `npm run format` 을 다시 돌리면 된다.
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { GAME_ROOTS } from "../engine/test/game-dirs.ts";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gameRoots } from "./game-roots.ts";
 
 export const WIDTH = 120;
 export const GRID_KEYS = ["pixels", "rows"];
@@ -70,7 +70,7 @@ export function formatFiles(files: string[], fix: boolean): string[] {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes("--check");
-  const bad = formatFiles(gameRoots().flatMap((r) => jsonFiles(r)), !check);
+  const bad = formatFiles(GAME_ROOTS.filter((r) => existsSync(r)).flatMap((r) => jsonFiles(r)), !check);
   if (check && bad.length) {
     console.error(`정규 포맷이 아닌 JSON: ${bad.join(", ")}\n→ npm run format`);
     process.exit(1);

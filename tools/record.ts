@@ -11,7 +11,7 @@ import { thumbnailBot } from "../engine/sim/thumbnail.ts";
 import type { GameModule } from "../engine/test/contract.ts";
 import { launchBrowser, openReplay, type EngineWindow, type Replay } from "./browser-replay.ts";
 import { decodePng, encodeGif, type Rgba } from "./gif.ts";
-import { gameDir } from "./game-roots.ts";
+import { gameFolder } from "../engine/test/game-dirs.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -28,7 +28,9 @@ const { positionals, values } = parseArgs({
 const id = positionals[0];
 if (!id) throw new Error("사용법: npm run record -- <game> [--bot <이름>] [--seed 1] [--seconds 10] [--gif [--fps 20]] [--scale 1] [--out 파일]");
 if (!existsSync(`dist/${id}.html`)) throw new Error(`dist/${id}.html 없음: 먼저 npm run build`);
-const game = (await import(`../${gameDir(id)}/index.ts`)) as GameModule;
+const folder = gameFolder(id);
+if (!folder) throw new Error(`게임 "${id}" 가 games/·community/ 에 없다`);
+const game = (await import(`../${folder.dir}/index.ts`)) as GameModule;
 const bot = values.bot ?? thumbnailBot(game.def, game.bots);
 if (!bot || !game.bots[bot]) throw new Error(`없는 봇 "${bot}" (가능: ${Object.keys(game.bots).join(", ")})`);
 const seed = Number(values.seed);

@@ -3,6 +3,7 @@
 // 처음 한 번: npx playwright install chromium firefox
 import { resolve } from "node:path";
 import { chromium, firefox, type Browser, type Page } from "playwright";
+import { enginePage } from "./game-page.ts";
 
 interface EngineApi {
   pause(): void;
@@ -46,7 +47,7 @@ export async function openReplay(browser: Browser, id: string, seed: number, { s
   page.on("console", (m) => m.type() === "error" && (render || m.text() !== "이 브라우저에 WebGPU 가 없다") && errors.push(m.text()));
   // 리눅스(CI) 헤드리스의 소프트웨어 GPU 는 WebGPU 캔버스 출력에서 장치를 잃는다 → 출력만 픽셀 읽기로 (browser-smoke.mjs 와 같음)
   const present = process.env.ARONA_PRESENT ?? (process.platform === "linux" ? "&present=readback" : "");
-  await page.goto("file://" + resolve(`dist/${id}.html`) + `?seed=${seed}` + present);
+  await page.goto("file://" + resolve(enginePage(id)) + `?seed=${seed}` + present);
   await page.waitForFunction(() => !!(window as EngineWindow).__engine && (window as EngineWindow).__engine!.renderer() !== "pending");
   const kind = await page.evaluate(({ s, sound }) => {
     const e = (window as EngineWindow).__engine!;

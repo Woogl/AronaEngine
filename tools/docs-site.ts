@@ -20,6 +20,7 @@ export function docPages(exists: (path: string) => boolean = existsSync, rules: 
     page("README.md", "index", "시작"),
     page("CHANGELOG.md", "changelog", "시작"),
     page("ROADMAP.md", "roadmap", "시작"),
+    page("CONTRIBUTING.md", "contributing", "시작"),
     page("AGENTS.md", "agents", "작업 규칙"),
     ...rules.map((f) => page(`docs/rules/${f}`, `rules/${f.replace(/\.md$/, "")}`, "작업 규칙")),
     page("schema/game.schema.md", "schema/game", "레퍼런스"),

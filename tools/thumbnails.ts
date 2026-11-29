@@ -1,18 +1,19 @@
 // 게임 썸네일 생성 + 브라우저 결정론 확인: dist/thumbs/<id>.png (`npm run build` 다음에 `npm run thumbs`).
 //   썸네일: game.json thumbnail 이 없으면 게임 첫 화면, { bot, seed, seconds } 면 봇 플레이 화면을 Chromium(WebGPU) 캔버스에서 찍고,
-//   { image } 면 games/<id>/thumbnail.png 를 복사한다.
+//   { image } 면 게임 폴더의 thumbnail.png 를 복사한다. 샘플(games/)과 커뮤니티(community/) 게임 모두.
 //   결정론: 썸네일 계획 + 봇마다 긴 플레이(replayPlans)를 Chromium(그리며)·Firefox(시뮬레이션만)에서 재생해,
 //   끝 해시가 헤드리스(Node)와 셋 다 같은지 본다. 하나라도 다르면 실패. 찍은 썸네일이 빈 화면(tools/frame-stats.ts)이어도 실패.
 // 처음 한 번: npx playwright install chromium firefox
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { gameFolders } from "../engine/test/game-dirs.ts";
 import { replayPlans, thumbnailPlan, type ThumbnailPlan } from "../engine/sim/thumbnail.ts";
 import type { GameModule } from "../engine/test/contract.ts";
 import type { Browser } from "playwright";
 import { launchBrowser, openReplay, type Replay } from "./browser-replay.ts";
 import { blankReason, frameStats } from "./frame-stats.ts";
-import { gameDir, gameIds } from "./game-roots.ts";
 
-const games = process.argv[2] ? [process.argv[2]] : gameIds();
+const folders = gameFolders().filter((g) => !process.argv[2] || g.id === process.argv[2]);
+if (process.argv[2] && !folders.length) throw new Error(`게임 "${process.argv[2]}" 가 games/·community/ 에 없다`);
 if (!process.argv[2]) rmSync("dist/thumbs", { recursive: true, force: true }); // 지운/이름 바꾼 게임의 옛 썸네일 제거
 mkdirSync("dist/thumbs", { recursive: true });
 /** 썸네일이 빈 화면이 아니게 될 때까지 기다리는 최대 시간 */
@@ -35,16 +36,16 @@ async function check(b: Browser, name: string, id: string, plan: ThumbnailPlan, 
 let failed = false;
 try {
   firefox = await launchBrowser("firefox");
-  for (const id of games) {
+  for (const { id, dir } of folders) {
     const out = `dist/thumbs/${id}.png`;
-    const game = (await import(`../${gameDir(id)}/index.ts`)) as GameModule;
+    const game = (await import(`../${dir}/index.ts`)) as GameModule;
     if (!existsSync(`dist/${id}.html`)) throw new Error(`dist/${id}.html 없음: 먼저 npm run build`);
     const problems: string[] = [];
     const image = game.def.thumbnail?.image;
     let from: string;
     if (image) {
-      copyFileSync(`${gameDir(id)}/${image}`, out);
-      from = `${gameDir(id)}/${image} 복사`;
+      copyFileSync(`${dir}/${image}`, out);
+      from = `${dir}/${image} 복사`;
     } else {
       const plan = thumbnailPlan(game.def, game.systems, game.bots);
       from = plan.bot ? `봇 ${plan.bot} 시드 ${plan.seed} ${plan.inputs.length}틱` : "첫 화면";

@@ -5,6 +5,8 @@
 //   - 게임은 엔진 공개 API(GAME_API, main.ts 는 MAIN_API)만 쓰고 다른 게임·tools 를 모른다. 기능 모듈은 game.json 의 use 로만 켜고, import 는 조립 생성물 systems.gen.ts 만 한다
 //   - 기능 모듈(modules/<이름>/)은 엔진 공개 API(GAME_API)만 쓰고 다른 모듈·게임·tools 를 모른다. 엔진은 모듈을 모른다
 //   - 엔진 우회 금지: sim 층과 게임·모듈 코드는 난수·시계·타이머·DOM 을 직접 쓰지 않는다 (ctx.rng, ctx.dt/state.tick, 시스템, 렌더러를 쓴다)
+//   - 커뮤니티 게임(community/<id>/, 다른 사람이 PR 로 올린 코드)은 게임 규칙에 더해: 동적 코드·전역 객체로 가는 길(eval·Function·this·constructor 등)과
+//     네트워크·페이지 이동 API 를 쓰지 않고, 테스트도 node:test·node:assert 만 쓴다. 글자 검사라 우회가 있으므로 실제 방어는 격리 iframe(tools/game-page.ts)·CSP(tools/csp.ts)·사람의 리뷰다
 //   - 결정론 수학: sim 층과 게임·모듈 코드는 엔진마다 결과가 다른 Math 함수(sin·exp·pow·hypot 등)와 ** 를 쓰지 않는다 (engine/sim/math.ts)
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
@@ -36,6 +38,13 @@ export const BYPASS = /(?<![\w$.])(Math\s*\??\.\s*random\b|Math\s*\[|=\s*Math(?!
 /** 명세가 정확도를 정하지 않아 JS 엔진(브라우저·Node 버전)마다 마지막 자리가 다른 연산 (리플레이 해시가 갈린다). sim 층과 games/ 전부에서 금지.
  *  사칙연산·floor·round·abs·min·max 는 IEEE 754 로 같고 Math.sqrt 는 명세가 아니라 관행으로 모든 주요 엔진이 정확히 반올림한다. 삼각함수는 engine/sim/math.ts */
 export const NONDET_MATH = /((?<![\w$.])Math\s*\??\.\s*(?:sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log1p|log2|log10|pow|cbrt|hypot)\b|\*\*)/;
+/** 커뮤니티 게임 코드(community/<id>/*.ts)에 나오면 안 되는 이름: 동적 코드 실행, 전역 객체(window 의 다른 이름 self·top·parent 등)·함수 생성자로 가는 길, 네트워크·저장소·페이지 이동.
+ *  전역 객체에 닿지 못하면 같은 사이트의 저장값(다른 게임 세이브·댓글 로그인)도 못 읽는다. 게임 코드는 ctx·엔진 함수만으로 충분하다 (이름이 겹치는 지역 변수는 이름을 바꾼다). 문자열·주석은 보지 않는다 (속성 이름 문자열은 COMMUNITY_BANNED_KEYS) */
+export const COMMUNITY_BANNED = /((?<![\w$.])(?!(?<=[{,]\s*)(?:eval|Function|this|self|top|parent|frames|opener|Reflect|Proxy|require|XMLHttpRequest|EventSource|Worker|SharedWorker|WebAssembly|RTCPeerConnection|indexedDB|caches|Image|Audio)\s*\??:)(?:eval|Function|this|self|top|parent|frames|opener|Reflect|Proxy|require|XMLHttpRequest|EventSource|Worker|SharedWorker|WebAssembly|RTCPeerConnection|indexedDB|caches|Image|Audio)(?![\w$])|(?<![\w$.])(?:with|open|import)\s*\(|(?<![\w$])import\s*\.\s*meta\b|(?<![\w$])(?:constructor|prototype|__proto__|location|cookie|postMessage|sendBeacon|importScripts|ownerDocument|defaultView|contentWindow)(?![\w$]))/;
+/** 커뮤니티 게임 코드의 문자열로 꺼내면 안 되는 속성 이름 (obj["constructor"] 꼴로 함수 생성자에 닿는 우회). 객체 키는 { top: 1 } 처럼 쓸 수 있다 */
+export const COMMUNITY_BANNED_KEYS = /["'`](constructor|prototype|__proto__)["'`]/;
+/** 커뮤니티 게임 테스트가 쓸 수 있는 node: 모듈 (CI 에서 남의 코드가 파일·프로세스·네트워크에 닿지 않게) */
+export const COMMUNITY_NODE = ["node:test", "node:assert", "node:assert/strict"];
 /** games/<id>/main.ts 가 import 할 수 있는 엔진 모듈 */
 export const MAIN_API = ["browser/browser.ts", "sim/types.ts"];
 
@@ -87,13 +96,14 @@ export function violation(f: string, spec: string): string | undefined {
     if (!api.includes(engine)) return `${engine} 은 모듈이 쓸 수 있는 엔진 공개 API 가 아니다 (허용: ${api.join(", ")})`;
     return undefined;
   }
-  const game = /^(games|games-local)\/([^/]+)\/(.+)$/.exec(f);
+  const game = /^(games|community|games-local)\/([^/]+)\/(.+)$/.exec(f);
   if (game) {
     const [, root, id, name] = game;
+    if (isNode && root === "community" && isTest && !COMMUNITY_NODE.includes(spec)) return `커뮤니티 게임 테스트는 node: 모듈 중 ${COMMUNITY_NODE.join("·")} 만 쓴다`;
     if (isNode) return isTest ? undefined : "게임 코드는 node: 모듈을 쓰지 않는다 (테스트 제외)";
     if (isPkg) return "게임 코드는 npm 패키지를 import 하지 않는다";
     if (target.startsWith(`${root}/${id}/`)) return undefined;
-    if (target.startsWith("games/") || target.startsWith("games-local/")) return "다른 게임을 import 하지 않는다 (두 게임이 쓰는 기능은 modules/ 로 올린다)";
+    if (target.startsWith("games/") || target.startsWith("community/") || target.startsWith("games-local/")) return "다른 게임을 import 하지 않는다 (두 게임이 쓰는 기능은 modules/ 로 올린다)";
     if (target.startsWith("modules/")) return name === SYSTEMS_FILE && /^modules\/[^/]+\/index\.ts$/.test(target) ? undefined : `게임은 기능 모듈을 import 하지 않는다 (game.json systems 의 use 로 켜면 조립이 ${SYSTEMS_FILE} 에서 import 한다)`;
     if (!engine) return "게임은 엔진(engine) 외에 import 하지 않는다";
     const api = name === "main.ts" ? MAIN_API : isTest ? [...GAME_API, ...GAME_TEST_API] : GAME_API;
@@ -103,28 +113,34 @@ export function violation(f: string, spec: string): string | undefined {
   return undefined; // tools 는 무엇이든 쓸 수 있다
 }
 
-export const CODE_DIRS = ["engine", "modules", "games", "games-local", "tools"];
+export const CODE_DIRS = ["engine", "modules", "games", "community", "games-local", "tools"];
 const IGNORED_DIRS = ["node_modules", "dist", ".git", "schema", ".github", ".claude"];
 
 export function checkDeps(): string[] {
   const errs: string[] = [];
-  // 코드는 engine·modules·games(·로컬 전용 games-local)·tools 에만 둔다 (다른 최상위 폴더의 코드는 어떤 검사도 받지 않으므로 막는다)
+  // 코드는 engine·modules·games·tools 에만 둔다 (다른 최상위 폴더의 코드는 어떤 검사도 받지 않으므로 막는다)
   for (const top of readdirSync(".").sort()) {
     if (CODE_DIRS.includes(top) || IGNORED_DIRS.includes(top) || !statSync(top).isDirectory()) continue;
-    for (const f of files(top)) errs.push(`${f}: 코드는 engine/·modules/·games/·tools/ 에만 둔다 (새 폴더면 tools/deps.ts 규칙부터)`);
+    for (const f of files(top)) errs.push(`${f}: 코드는 engine/·modules/·games/·community/·games-local/·tools/ 에만 둔다 (새 폴더면 tools/deps.ts 규칙부터)`);
   }
   for (const f of CODE_DIRS.flatMap(files)) {
     const src = readFileSync(f, "utf8");
     const sim = layerOf(f) === "sim";
-    if (sim || f.startsWith("games/") || f.startsWith("games-local/") || f.startsWith("modules/")) {
+    const community = f.startsWith("community/");
+    const local = f.startsWith("games-local/");
+    if (sim || f.startsWith("games/") || community || local || f.startsWith("modules/")) {
       const code = codeOnly(src);
-      const who = sim ? "sim 층" : f.startsWith("modules/") ? "모듈 코드" : "게임 코드";
+      const who = sim ? "sim 층" : f.startsWith("games/") || community || local ? "게임 코드" : "모듈 코드";
       const dom = DOM_GLOBALS.exec(code);
       if (dom) errs.push(`${f}: ${who}가 브라우저 전역 ${dom[1]} 을 쓴다 (${sim ? "browser 층으로 옮긴다" : "렌더러·입력 액션·save.vars 같은 엔진 기능을 쓴다"})`);
       const by = BYPASS.exec(code);
       if (by) errs.push(`${f}: ${who}가 엔진을 우회한다 (${by[1]}): 난수는 ctx.rng, 시간은 ctx.dt/state.tick, 지연은 countdown 같은 시스템으로`);
       const nd = NONDET_MATH.exec(code);
       if (nd) errs.push(`${f}: ${who}가 엔진마다 결과가 다른 연산 ${nd[1]} 을 쓴다 (리플레이 해시가 갈린다): 곱셈·Math.sqrt 로 풀거나 engine/sim/math.ts 의 cosSin 을 쓴다`);
+      const cb = community && !f.endsWith(".gen.ts") ? COMMUNITY_BANNED.exec(code) : null;
+      if (cb) errs.push(`${f}: 커뮤니티 게임 코드가 ${cb[1].replace(/\s+/g, "")} 을 쓴다 (동적 코드·전역 객체·네트워크·페이지 이동은 막는다. 게임은 ctx 와 엔진 함수만 쓴다, CONTRIBUTING.md)`);
+      const ck = community && !f.endsWith(".gen.ts") ? COMMUNITY_BANNED_KEYS.exec(src) : null;
+      if (ck) errs.push(`${f}: 커뮤니티 게임 코드가 속성 이름 문자열 ${ck[1]} 을 쓴다 (전역 객체·함수 생성자로 가는 우회)`);
     }
     for (const spec of importsOf(src)) {
       const why = violation(f, spec);

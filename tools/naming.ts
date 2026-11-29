@@ -1,11 +1,11 @@
 // 코드 이름 규칙 검사 (`npm run naming`, CI): 파일은 케밥, 타입은 PascalCase, 함수·변수는 camelCase, 모듈 최상위 상수만 UPPER_SNAKE.
 // game.json 데이터 이름(snake_case 등)은 validateDef 가 검사한다 (npm test·sim). 규칙 원본: docs/rules/naming.md.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { GAME_ROOTS } from "../engine/test/game-dirs.ts";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { codeOnly } from "./lint.ts";
 import { NAME_RULES } from "../engine/sim/validate.ts";
-import { GAME_ROOTS, gameRoots } from "./game-roots.ts";
 
 const PASCAL = /^[A-Z][a-zA-Z0-9]*$/;
 const UPPER_SNAKE = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
@@ -53,10 +53,10 @@ function* sourceFiles(dir: string): Generator<string> {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const errs: string[] = [];
-  for (const dir of ["engine", "modules", "tools", ...gameRoots()]) {
+  for (const dir of ["engine", "modules", "tools", ...GAME_ROOTS].filter((d) => existsSync(d))) {
     for (const f of sourceFiles(dir)) {
-      // games/ 의 파일 이름은 npm run layout 이 정한다 (index.ts, <id>.test.ts …)
-      const fe = GAME_ROOTS.includes(dir) ? undefined : fileNameError(f);
+      // 게임 폴더(games/·community/)의 파일 이름은 npm run layout 이 정한다 (index.ts, <id>.test.ts …)
+      const fe = (GAME_ROOTS as readonly string[]).includes(dir) ? undefined : fileNameError(f);
       if (fe) errs.push(fe);
       errs.push(...namingErrors(f, readFileSync(f, "utf8")));
     }

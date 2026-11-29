@@ -8,7 +8,6 @@ import { fileURLToPath } from "node:url";
 import { MIGRATIONS, migrateDef, SCHEMA_VERSION, type Migration } from "../engine/sim/migrate.ts";
 import { gameDirs, PART_DIRS, readSources } from "./assemble.ts";
 import { formatJson } from "./format.ts";
-import { gameRoots } from "./game-roots.ts";
 
 const record = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
@@ -55,7 +54,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes("--check");
   const errs: string[] = [];
   let changed = 0;
-  for (const dir of gameRoots().flatMap((r) => gameDirs(r))) {
+  for (const dir of gameDirs()) {
     const r = migrateGame(dir, !check);
     errs.push(...r.errors);
     if (!r.changed) continue;
