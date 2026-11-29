@@ -11,5 +11,5 @@
 - **화면 층:** 3D 씬에서 입체가 아닌 엔티티(버튼·글자·패널)와 HUD 는 카메라 없이 **화면 좌표** 그대로 입체 위에 그리고, 포인터도 화면 좌표다 (`state.camera` 의 x·y 는 0, 바라보는 점은 `camera.look`). `backdrop` 은 입체 뒤에 그린다. 타일맵은 그리지 않는다.
 - **지형·이동:** `"terrain": { "cell", "heights": [[z, ...], ...], "color", "bands", "side" }` 는 높이맵이다 (게임·씬별, world 와 같은 크기. `null` 이 낀 칸은 땅이 없다: 구멍·섬 가장자리). 그림과 충돌이 같은 면을 쓴다. `move3d` 가 `height` 엔티티를 지형과 상자(`blocks`) 위에서 움직이고(`onGround`), 중력·점프는 `gravity`·`jump` 에 `"axis": "z"`. 나무·바위는 `standOnTerrain` 으로 땅 위에 놓는다. `overlap` 은 높이도 본다 (뛰어넘으면 닿지 않는다). 예: `games/pebble-peaks`.
 - **빛:** `"light": { "from": [x, y, z], "ambient": 0~1, "fog": { "color", "start", "end" } }` (게임·씬별). `from` 은 빛이 오는 쪽, `ambient` 는 등진 면의 밝기, `fog` 는 카메라에서 `start` 부터 흐려져 `end` 에서 그 색이 된다.
-- **그리기 계약 (엔진 코드를 고칠 때):** 3D 는 그리기 명령 `mesh` 하나다 (`engine/sim/draw.ts`). 눈과 화면에 비친 자리는 sim 이 계산하고 (`orbitView`·`projectPoint`) 렌더러(`engine/browser/render-mesh.ts`)는 그리기만 한다 (모델은 `gltf.ts`·`gltf-pose.ts`).
+- **그리기 계약 (엔진 코드를 고칠 때):** 3D 는 그리기 명령 `mesh` 하나다 (`engine/sim/draw.ts`): 같은 그림·색의 입체를 한 명령에 모아 자리를 `at` (Float32Array) 에 담는다. 눈과 화면에 비친 자리는 sim 이 계산하고 (`orbitView`·`projectPoint`) 렌더러(`engine/browser/render-mesh.ts`)는 그리기만 한다 (모델은 `gltf.ts`·`gltf-pose.ts`).
 - **확인:** `npm run smoke -- <game>` 스크린샷을 직접 본다.
