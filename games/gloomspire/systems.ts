@@ -334,6 +334,31 @@ const demonAI = system(
 );
 
 /**
+ * 베인 적의 넉백·경직: foe.stun 틱 동안 AI 가 정한 속도를 덮어써 foe.kdir 쪽으로 밀려나며 (knockSpeed 에서 줄어듦) 멈칫한다.
+ * 보스(ogre·demon)는 bossKnockSpeed 로 조금만. 적 AI(patrol·foes·ogreAI·demonAI·shoot) 뒤, 이동 앞에 둔다
+ */
+const foeKnock = system(
+  { knockSpeed: num(), bossKnockSpeed: num() },
+  "베인 적을 foe.stun 동안 foe.kdir 쪽으로 밀어내고 AI 속도를 덮어쓴다 (보스는 bossKnockSpeed). 적 AI 뒤, 이동 앞에 둔다",
+  (ctx, p) => {
+    for (const t of ctx.tables(C.foe)) {
+      const c = core(t);
+      const stun = numCol(t, F.foe.stun), kdir = numCol(t, F.foe.kdir), stunMax = numCol(t, F.foe.stunMax);
+      if (!stun || !kdir || !stunMax) continue;
+      const kind = t.ids.length ? ctx.get(t.ids[0])?.components : undefined; // 한 테이블은 같은 컴포넌트 묶음
+      const boss = !!(kind?.ogre || kind?.demon), flying = !!kind?.flyer;
+      for (let r = 0; r < t.ids.length; r++) {
+        if (stun[r] <= 0) continue;
+        const left = stun[r] / (stunMax[r] || 1);
+        c.vx[r] = kdir[r] * (boss ? p.bossKnockSpeed : p.knockSpeed) * left;
+        if (flying) c.vy[r] = 0; // 나는 적은 맞으면 위아래로 움직이지 않고 밀려난다
+        stun[r] -= 1;
+      }
+    }
+  },
+);
+
+/**
  * 게임 규칙: 칼날이 적을 베면(strike) 체력 -slash.dmg (한 번 휘두름에 한 번), 0 이면 poof·killEvent·가끔 heal 을 떨어뜨림 (오우거면 ogreDown, 악마면 dying).
  * 맞으면(hurt) 체력 -1·밀려남·대시 끊김, 용암(burn)은 체력 -1 후 마지막에 선 땅으로. 체력 0 이면 쓰러져(fallen) deathTicks 뒤 그 구역 입구에서 다시.
  * 유물(pickup)은 능력을 주고 relic 씬을 올린다, 문(travel)은 다음 구역으로, 악마가 무너지면(bossEvent) 기록을 남기고 ending 으로
@@ -341,7 +366,7 @@ const demonAI = system(
 const rules = system(
   {
     poof: ref("prefab"), spark: ref("prefab"), fallen: ref("prefab"), heal: ref("prefab"), healChance: num(), deathTicks: num(), bannerTicks: num(),
-    relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"),
+    relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"), veilHint: str(), stunTicks: num(), bossStunTicks: num(),
   },
   "베기·피해·용암·쓰러짐과 다시 시작·유물·문·보스 처치와 기록을 처리한다",
   (ctx, p) => {
@@ -359,7 +384,15 @@ const rules = system(
       hp[l.row] -= Number(s.components.slash?.dmg ?? 1);
       ctx.setField(e.b, F.blink.ticks, 10);
       ctx.spawn(p.spark, { at: e.b });
-      if (hp[l.row] > 0) continue;
+      if (hp[l.row] > 0) {
+        // 살아남으면 칼을 휘두른 쪽으로 밀려나며 멈칫 (쓰러지는 악마의 무너짐은 덮지 않는다)
+        const foe0 = ctx.get(e.b);
+        const stunT = foe0?.components.ogre || foe0?.components.demon ? p.bossStunTicks : p.stunTicks;
+        ctx.setField(e.b, F.foe.stun, stunT);
+        ctx.setField(e.b, F.foe.stunMax, stunT);
+        ctx.setField(e.b, F.foe.kdir, face(s.facing));
+        continue;
+      }
       const foe = ctx.get(e.b);
       if (foe?.components.demon) {
         ctx.setFsm(e.b, "dying");
@@ -406,6 +439,20 @@ const rules = system(
       }
       v[V.hp] -= 1;
       if (v[V.hp] <= 0) down(h.id);
+    }
+    // 그림자 장막: 대시 중이 아니면 들어온 쪽으로 되밀고, 무엇이 필요한지 알려 준다
+    for (const e of ctx.events("veil")) {
+      const l = ctx.locate(e.a), veil = ctx.get(e.b);
+      const dashing = l ? numCol(l.t, F.dash.ticks)?.[l.row] : 0;
+      if (!l || !veil || dashing) continue;
+      const c = core(l.t);
+      const side = c.x[l.row] < veil.pos.x ? -1 : 1;
+      c.x[l.row] = veil.pos.x + side * ((veil.collider?.w ?? 0) / 2 + 9);
+      c.vx[l.row] = 0;
+      if (v[V.banner] !== p.veilHint) {
+        v[V.banner] = p.veilHint;
+        v[V.bannerT] = 0;
+      }
     }
     // 쓰러진 뒤 deathTicks 가 지나면 이 구역에 들어온 문에서 다시 (얻은 능력은 그대로)
     if (v[V.hp] <= 0 && !heroAt(ctx)) {
@@ -478,4 +525,4 @@ const crows = system({ scareDistance: num(), flySpeed: num() }, "까마귀: 주�
   }
 });
 
-export const systems: SystemRegistry = { arrive, heroAct, swordFollow, pose, foes, ogreAI, demonAI, rules, crows };
+export const systems: SystemRegistry = { arrive, heroAct, swordFollow, pose, foes, ogreAI, demonAI, foeKnock, rules, crows };
