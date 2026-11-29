@@ -28,7 +28,7 @@
     "wedge": {"ticks":0,"back":0},
     "road": {},
     "spot": {},
-    "walker": {"to":-1,"rest":0,"state":"idle"},
+    "walker": {"to":-1,"at":-1,"rest":0,"state":"idle"},
     "walker_a": {},
     "walker_b": {},
     "walker_c": {}

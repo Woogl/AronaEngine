@@ -133,12 +133,15 @@ test("행인: 쉬었다가 걸어서 닿는 다른 자리로 건물·나무·길
   const from = walkers(s.state).map((e) => ({ ...e.pos }));
   assert.equal(from.length, 7);
   const far = from.map(() => 0);
+  const moved = from.map(() => false); // 다른 자리에 닿은 적이 있다
   let walked = 0, rested = 0;
   for (let i = 0; i < 1500; i++) {
     s.wait(1);
     walkers(s.state).forEach((e, k) => {
       far[k] = Math.max(far[k], Math.abs(e.pos.x - from[k].x) + Math.abs(e.pos.y - from[k].y));
       const moving = e.vel.x !== 0 || e.vel.y !== 0;
+      assert.ok(num(e, "walker", "to") < 0 || num(e, "walker", "to") !== num(e, "walker", "at"), `틱 ${i}: 행인 ${k} 가 방금 있던 자리를 다시 골랐다`);
+      if (num(e, "walker", "at") >= 0) moved[k] = true;
       assert.equal(e.components.walker.state, moving ? "walk" : "idle");
       if (i > 0) assert.ok((e.sprite ?? "").endsWith(moving ? "_walk" : "_idle"), `그림 ${e.sprite}`);
       if (moving) walked += 1;
@@ -149,6 +152,7 @@ test("행인: 쉬었다가 걸어서 닿는 다른 자리로 건물·나무·길
   }
   assert.ok(far.every((d) => d > 150), `모두 다른 자리까지 걸었다 ${far.map(Math.round)}`);
   assert.ok(walked > 0 && rested > 0, "걷기도 쉬기도 했다");
+  assert.ok(moved.every(Boolean), `모두 다른 자리에 닿았다 ${moved}`);
 });
 
 test("행인: 차가 가까이 있으면 멈춰 서고, 차가 떠나면 다시 걷는다", () => {
