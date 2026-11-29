@@ -314,3 +314,34 @@ test("임프를 쓰러뜨리면 늘 산탄총을 떨군다", () => {
     s.hold("attack", 1).within(200, (state) => entitiesWith(state, C.pickup).some((e) => String(fieldOf(e.components, F.pickup.weapon)) === "shotgun"), `산탄총을 떨군다 (시드 ${seed})`);
   }
 });
+
+test("초록 깡패는 잽에 움찔하지 않고 두 번 휘두르지만 점프킥에는 쓰러진다", () => {
+  const d = arena([{ prefab: "thug", x: 370 }]);
+  const jab = start(d).hold("attack", 1).wait(12);
+  assert.ok(jab.events.some((e) => e.type === "hit"), "잽이 맞는다");
+  assert.notEqual(st(foes(jab.state)[0]), "hurt", "잽에 움찔하지 않는다");
+  assert.ok(start(d).hold("kick", 1).wait(30).events.some((e) => e.type === "smash"), "점프킥에 쓰러진다");
+  // 한 번 휘두르는 동안 주인공을 두 번 친다
+  const s = start(arena([{ prefab: "thug", x: 385 }]));
+  s.within(300, (state) => st(foes(state)[0]) === "strike", "깡패가 휘두른다");
+  const from = s.events.length;
+  s.wait(45);
+  assert.equal(s.events.slice(from).filter((e) => e.type === "ouch").length, 2, "가만히 있으면 두 번 맞는다");
+});
+
+test("빨간 돌진꾼은 멀리서 예비동작 뒤 달려와 주인공을 들이받아 쓰러뜨린다", () => {
+  const s = start(arena([{ prefab: "ram", x: 760 }]));
+  s.within(400, (state) => st(foes(state)[0]) === "rush", "돌진한다");
+  const x0 = foes(s.state)[0].pos.x;
+  s.within(60, (state) => st(hero(state)) === "down", "들이받혀 쓰러진다");
+  assert.ok(x0 - foes(s.state)[0].pos.x > 100, `달려왔다 (${x0} → ${foes(s.state)[0].pos.x})`);
+});
+
+test("보라 날쌘돌이는 고블린보다 빨리 다가와 먼저 친다", () => {
+  const first = (prefab: string) => {
+    const s = start(arena([{ prefab, x: 700 }]));
+    s.within(400, (state, ev) => ev.some((e) => e.type === "ouch"), `${prefab} 가 친다`);
+    return s.state.tick;
+  };
+  assert.ok(first("skulk") < first("goblin"), "날쌘돌이가 더 빨리 친다");
+});

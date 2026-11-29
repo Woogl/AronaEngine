@@ -75,7 +75,9 @@
     "samuraiDown": false,
     "samuraiTaken": false,
     "gspiritDown": false,
-    "gspiritTaken": false
+    "gspiritTaken": false,
+    "goalAt": -1,
+    "felled": 0
   },
   "locale": {
     "langs": ["ko","en"],
@@ -259,7 +261,13 @@
         "이 마을은 오래전 혼령에게 버려졌지. 남동쪽 큰 혼령이 아직 떠돈다네.",
         "Spirits drove everyone away long ago. A great spirit still roams the southeast."
       ],
-      "pilgrim1": ["숲의 사당으로 가는 길이 막혔다면 숲 상자의 열쇠를 찾게.","If the shrine road is blocked, find the key in a forest chest."]
+      "pilgrim1": ["숲의 사당으로 가는 길이 막혔다면 숲 상자의 열쇠를 찾게.","If the shrine road is blocked, find the key in a forest chest."],
+      "goalElder": ["목표: 촌장님께 이야기를 듣자","Goal: talk to the elder"],
+      "goalKey": ["목표: 북쪽 대숲에서 열쇠 상자를 찾자","Goal: find the key chest in the bamboo woods (north)"],
+      "goalGate": ["목표: 대숲 위쪽 문을 열쇠로 열자","Goal: unlock the gate at the top of the woods"],
+      "goalBigKey": ["목표: 옛 사당에서 큰 열쇠를 찾자","Goal: find the big key in the old shrine"],
+      "goalShrine": ["목표: 사당 안쪽 큰 문을 열자","Goal: open the great door inside the shrine"],
+      "goalTengu": ["목표: 고개 위의 텐구를 쓰러뜨리자","Goal: defeat the tengu on the pass"]
     }
   },
   "save": {"vars":["lang","volume"]},
@@ -269,7 +277,7 @@
   "components": {
     "player": {},
     "hero": {"pose":"idle_d","dir":0,"atk":0,"kt":0,"kx":0,"ky":0,"roll":0,"rx":0,"ry":0,"cool":0,"charge":0},
-    "foe": {"hp":2,"dmg":1,"speed":30,"sight":96,"t":0,"inv":0,"kt":0,"kx":0,"ky":0,"wx":0,"wy":0,"drop":30},
+    "foe": {"hp":2,"dmg":1,"speed":30,"sight":96,"t":0,"inv":0,"kt":0,"kx":0,"ky":0,"wx":0,"wy":0,"drop":30,"lt":0},
     "body": {"pose":"","look":""},
     "walker": {},
     "flyer": {},
@@ -301,7 +309,8 @@
     "dcyclop": {},
     "gflam": {},
     "samurai": {},
-    "gspirit": {}
+    "gspirit": {},
+    "banner": {}
   },
   "ui": {
     "text": {"size":24,"color":"#fff4dc"},
@@ -320,7 +329,7 @@
       "with": {
         "attackTicks": 12,
         "attackSlow": 0.25,
-        "reach": 12,
+        "reach": 16,
         "sideDrop": 4,
         "chargeTicks": 36,
         "spin": "spin",
@@ -374,7 +383,10 @@
         "sway": 30,
         "swayStep": 12,
         "wanderPace": 0.5,
-        "still": 1
+        "still": 1,
+        "lunge": {"range":44,"wind":30,"dash":14,"rest":36,"speed":170},
+        "pulse": 8,
+        "warn": 0.7
       }
     },
     {"use":"critters","with":{"every":100,"speed":14,"stagger":17,"stops":4}},
@@ -401,7 +413,9 @@
         },
         "down": "felled",
         "leash": 1.6,
-        "alert": "alert"
+        "alert": "alert",
+        "pulse": 8,
+        "warn": 0.7
       }
     },
     {
@@ -524,7 +538,8 @@
           "food_calamari",
           "food_octopus",
           "food_sushi2"
-        ]
+        ],
+        "flashTicks": 6
       }
     },
     {
@@ -551,6 +566,34 @@
       "with": {"player":"player","near":34,"bubble":"bubble","lift":20,"cheers":[{"on":"grow","prefab":"cheer"}]}
     },
     {
+      "use": "goals",
+      "with": {
+        "player": "player",
+        "goals": [
+          {"until":"quest","banner":"banner_elder"},
+          {"until":"forestKey","banner":"banner_key"},
+          {"until":"forestGate","banner":"banner_gate"},
+          {"until":"shrineKey","banner":"banner_bigkey"},
+          {"until":"shrineGate","banner":"banner_shrine"},
+          {"until":"bossMet","banner":"banner_tengu"}
+        ],
+        "at": "goalAt",
+        "lift": 20,
+        "downs": [
+          "gslimeDown",
+          "gfrogDown",
+          "gbambooDown",
+          "gracoonDown",
+          "squidDown",
+          "dcyclopDown",
+          "gflamDown",
+          "samuraiDown",
+          "gspiritDown"
+        ],
+        "felled": "felled"
+      }
+    },
+    {
       "use": "doors",
       "with": {
         "leave": "leave",
@@ -566,7 +609,7 @@
       }
     },
     {"use":"tween","with":{"tag":"star","field":"look.angle","from":0,"to":360,"seconds":0.3,"repeat":"loop"}},
-    {"use":"countdown","with":{"field":["blink.ticks"]}},
+    {"use":"countdown","with":{"field":["blink.ticks","flash.ticks"]}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {
       "use": "animate",
@@ -1067,7 +1110,9 @@
     {"icon":"bigkey","repeat":"bigKey","x":14,"y":130,"size":24},
     {"icon":"wpn_sword","x":226,"y":90,"size":28,"repeat":"show"},
     {"icon":"wpn_katana","x":256,"y":90,"size":28,"repeat":"katana"},
-    {"icon":"wpn_bigsword","x":286,"y":90,"size":28,"repeat":"bigSword"}
+    {"icon":"wpn_bigsword","x":286,"y":90,"size":28,"repeat":"bigSword"},
+    {"icon":"cup","x":330,"y":92,"size":24,"repeat":"show"},
+    {"text":"{felled}/9","x":360,"y":92,"size":22}
   ],
   "transition": {"kind":"fade","seconds":0.4,"color":"#0b0806"},
   "sprites": {
@@ -3344,22 +3389,28 @@
     "gspirit_hit0": {"image":"gspirit_hit","frame":[0,0,50,50]},
     "gspirit_hit1": {"image":"gspirit_hit","frame":[50,0,50,50]},
     "gspirit_hit2": {"image":"gspirit_hit","frame":[100,0,50,50]},
-    "slash0": {"image":"slash","frame":[0,0,32,32]},
-    "slash1": {"image":"slash","frame":[32,0,32,32]},
-    "slash2": {"image":"slash","frame":[64,0,32,32]},
-    "slash3": {"image":"slash","frame":[96,0,32,32]},
-    "swipe0": {"image":"swipe","frame":[0,0,32,32]},
-    "swipe1": {"image":"swipe","frame":[32,0,32,32]},
-    "swipe2": {"image":"swipe","frame":[64,0,32,32]},
-    "swipe3": {"image":"swipe","frame":[96,0,32,32]},
-    "cross0": {"image":"cross","frame":[0,0,32,32]},
-    "cross1": {"image":"cross","frame":[32,0,32,32]},
-    "cross2": {"image":"cross","frame":[64,0,32,32]},
-    "cross3": {"image":"cross","frame":[96,0,32,32]},
-    "spin0": {"image":"spin","frame":[0,0,32,32]},
-    "spin1": {"image":"spin","frame":[32,0,32,32]},
-    "spin2": {"image":"spin","frame":[64,0,32,32]},
-    "spin3": {"image":"spin","frame":[96,0,32,32]},
+    "slash0": {"image":"slash","frame":[0,0,34,38]},
+    "slash1": {"image":"slash","frame":[34,0,34,38]},
+    "slash2": {"image":"slash","frame":[68,0,34,38]},
+    "slash3": {"image":"slash","frame":[102,0,34,38]},
+    "slash4": {"image":"slash","frame":[136,0,34,38]},
+    "slash5": {"image":"slash","frame":[170,0,34,38]},
+    "swipe0": {"image":"swipe","frame":[0,0,42,57]},
+    "swipe1": {"image":"swipe","frame":[42,0,42,57]},
+    "swipe2": {"image":"swipe","frame":[84,0,42,57]},
+    "swipe3": {"image":"swipe","frame":[126,0,42,57]},
+    "cross0": {"image":"cross","frame":[0,0,50,66]},
+    "cross1": {"image":"cross","frame":[50,0,50,66]},
+    "cross2": {"image":"cross","frame":[100,0,50,66]},
+    "cross3": {"image":"cross","frame":[150,0,50,66]},
+    "cross4": {"image":"cross","frame":[200,0,50,66]},
+    "cross5": {"image":"cross","frame":[250,0,50,66]},
+    "spin0": {"image":"spin","frame":[0,0,63,55]},
+    "spin1": {"image":"spin","frame":[63,0,63,55]},
+    "spin2": {"image":"spin","frame":[126,0,63,55]},
+    "spin3": {"image":"spin","frame":[189,0,63,55]},
+    "spin4": {"image":"spin","frame":[252,0,63,55]},
+    "spin5": {"image":"spin","frame":[315,0,63,55]},
     "smoke0": {"image":"smoke","frame":[0,0,32,32]},
     "smoke1": {"image":"smoke","frame":[32,0,32,32]},
     "smoke2": {"image":"smoke","frame":[64,0,32,32]},
@@ -3988,10 +4039,10 @@
       "frameMs": 90
     },
     "gspirit_hit": {"frames":["gspirit_hit0","gspirit_hit1","gspirit_hit2"],"frameMs":90},
-    "slash": {"frames":["slash0","slash1","slash2","slash3"],"frameMs":40,"loop":false},
-    "swipe": {"frames":["swipe0","swipe1","swipe2","swipe3"],"frameMs":40,"loop":false},
-    "cross": {"frames":["cross0","cross1","cross2","cross3"],"frameMs":45,"loop":false},
-    "spin": {"frames":["spin0","spin1","spin2","spin3"],"frameMs":50,"loop":false},
+    "slash": {"frames":["slash1","slash1","slash2","slash2","slash3","slash4"],"frameMs":25,"loop":false},
+    "swipe": {"frames":["swipe1","swipe1","swipe2","swipe2","swipe3"],"frameMs":30,"loop":false},
+    "cross": {"frames":["cross1","cross1","cross2","cross2","cross3","cross4"],"frameMs":25,"loop":false},
+    "spin": {"frames":["spin1","spin2","spin2","spin3","spin3","spin4"],"frameMs":33,"loop":false},
     "smoke": {"frames":["smoke0","smoke1","smoke2","smoke3","smoke4","smoke5"],"frameMs":60,"loop":false},
     "flame": {
       "frames": ["flame0","flame1","flame2","flame3","flame4","flame5","flame6","flame7","flame8","flame9"],

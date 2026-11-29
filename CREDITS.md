@@ -45,7 +45,7 @@
 - 그림: Free CC0 Modular Animated Vector Characters 2D — RGS_Dev, https://rgsdev.itch.io/free-cc0-modular-animated-vector-characters-2d (https://opengameart.org/content/free-cc0-modular-animated-vector-characters-2d), CC0
 - 그림: Background Elements Redux — Kenney, https://kenney.nl/assets/background-elements-redux , CC0
 - 그림: Generic Items — Kenney, https://kenney.nl/assets/generic-items , CC0 (붕대·구급상자·장갑 아이템)
-- 수정: 캐릭터는 조각(머리·몸·손·발·눈·입·머리카락·뿔·날개·총 3종)의 쉬는 자세 한 장씩만 잘라 줄이고, 회색 조각에 캐릭터마다 색을 곱해 입힘 (주인공 장갑은 빨갛게 칠함). 동작은 팩의 프레임 대신 엔진 뼈대 애니메이션으로 새로 만듦. 배경은 540px 로 줄이고 성 배경의 바닥을 돌색으로 칠함. 아이템은 56px 로 줄임. 총알·조준 탄·그림자·타격 표시는 코드로 그린 보조 그림
+- 수정: 캐릭터는 조각(머리·몸·손·발·눈·입·머리카락·뿔·날개·총 3종)의 쉬는 자세 한 장씩만 잘라 줄이고, 회색 조각에 캐릭터마다 색을 곱해 입힘 (주인공 장갑은 빨갛게 칠함). 팩의 완성형 적 3종(Enemy 1·2·4)은 같은 조각과 그 색으로 다시 조립해 날쌘돌이·깡패·돌진꾼으로 씀. 동작은 팩의 프레임 대신 엔진 뼈대 애니메이션으로 새로 만듦. 배경은 540px 로 줄이고 성 배경의 바닥을 돌색으로 칠함. 배경 요소 69종(나무·덤불·집·성·피라미드·선인장·구름·해·달)은 크기 그대로 씀. 아이템은 56px 로 줄임. 총알·조준 탄·그림자·타격 표시는 코드로 그린 보조 그림
 - 음악: Retro Game Music Pack (Title Screen·Level 3) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/title`·`road`)
 - 음악: Epic Boss Battle — Juhani Junkala, https://opengameart.org/content/boss-battle-music , CC0 (`audio/boss`)
 - 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
