@@ -95,6 +95,11 @@ test("타워는 사거리 안의 적을 쏴서 잡고, 적을 잡으면 돈이 �
   let before = 0;
   s.within(def.tickRate * 40, (st, ev) => (ev.some((e) => e.type === E.kill) ? true : ((before = vars(st).money), false)), "타워가 적을 잡는다");
   assert.ok(s.events.some((e) => e.type === E.zap), "타워가 쏘지 않았다");
+  // 쏜 틱에 그 타워의 사거리 안에 적이 있었다
+  const s2 = click(started(), roadside[0]);
+  s2.within(def.tickRate * 40, (_, ev) => ev.some((e) => e.type === E.zap), "타워가 쏜다");
+  const tower = towers(s2.state)[0], range = tower.components.tower.range as number;
+  assert.ok(entitiesWith(s2.state, C.enemy).some((e) => (e.pos.x - tower.pos.x) * (e.pos.x - tower.pos.x) + (e.pos.y - tower.pos.y) * (e.pos.y - tower.pos.y) <= range * range), "사거리 밖의 적을 쐈다");
   assert.ok(vars(s.state).money > before, `적을 잡았는데 돈이 늘지 않았다 (${before} → ${vars(s.state).money})`);
 });
 
@@ -108,8 +113,27 @@ test("적이 기지에 닿으면 목숨이 하나 줄고, 목숨이 다 떨어�
   assert.equal(r.events.filter((e) => e.type === E.leak).length, lives);
 });
 
-for (const seed of [1, 2]) {
-  test(`웨이브를 모두 막으면 이긴다 (숙련 봇, seed ${seed})`, () => {
+test("서리 탄에 맞은 적은 잠깐 느려진다", () => {
+  const s = click(started().tap(KEYS[1]), roadside[0]);
+  s.within(def.tickRate * 40, (_, ev) => ev.some((e) => e.type === E.chill), "서리 타워가 적을 맞힌다").wait(2);
+  const slow = entitiesWith(s.state, C.chill).find((e) => (e.components.chill.ticks as number) > 0);
+  assert.ok(slow, "느려진 적이 없다");
+  const ratio = play.systems!.find((u) => u.use === "march")!.with!.slowRatio as number;
+  assert.equal(Math.abs(slow.vel.x) + Math.abs(slow.vel.y), (slow.components.walk.speed as number) * ratio);
+  s.wait(def.tickRate * 10);
+  const fast = entitiesWith(s.state, C.chill).find((e) => e.components.chill.ticks === 0 && has(e, C.enemy));
+  assert.ok(fast && Math.abs(fast.vel.x) + Math.abs(fast.vel.y) === fast.components.walk.speed, "느려짐이 풀리지 않았다");
+});
+
+test("박격 탄은 주변 적도 함께 다친다", () => {
+  const s = click(started(withMoney(costs[2])).tap(KEYS[2]), roadside[0]);
+  const hurt = (ev: { type: string }[]) => ev.filter((e) => e.type === E.hit || e.type === E.kill).length;
+  s.within(def.tickRate * 120, (_, ev) => ev.some((e) => e.type === E.boom) && hurt(ev) >= 2, "박격 한 발에 적 둘 이상이 다친다");
+});
+
+{
+  const seed = 1; // 난수를 쓰지 않는 게임이라 시드 하나면 된다
+  test("웨이브를 모두 막으면 이긴다 (숙련 봇)", () => {
     const r = runHeadless(def, systems, { seed, maxTicks: FULL, policy: bots.builder });
     assert.equal(r.status, "won");
     assert.equal(r.final.scene, "won");

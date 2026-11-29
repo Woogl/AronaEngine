@@ -57,6 +57,7 @@
         "ringRadius": 100,
         "ok": "cursor_ok",
         "no": "cursor_no",
+        "idle": "cursor_idle",
         "builtEvent": "built",
         "denyEvent": "deny",
         "towers": [
@@ -110,7 +111,7 @@
         ]
       }
     },
-    {"use":"march","with":{"tag":"enemy","slowRatio":0.5,"leakEvent":"leak"}},
+    {"use":"march","with":{"tag":"enemy","slowRatio":0.5,"slowEveryTicks":8,"slowEvent":"frosty","leakEvent":"leak"}},
     {"use":"fire","with":{"tag":"bolt","shot":"bolt_shot","target":"enemy","fireEvent":"zap"}},
     {"use":"fire","with":{"tag":"frost","shot":"frost_shot","target":"enemy","fireEvent":"puff"}},
     {"use":"fire","with":{"tag":"mortar","shot":"mortar_shot","target":"enemy","fireEvent":"thump"}},

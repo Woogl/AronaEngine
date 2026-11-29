@@ -74,12 +74,13 @@ const command = system(
     ringRadius: num(),
     ok: ref("picture"),
     no: ref("picture"),
+    idle: ref("picture"),
     builtEvent: emits(),
     denyEvent: emits(),
   },
   "커서(tag)와 짓기: 포인터가 움직이거나 tap 을 누르면 그 칸으로, 방향 액션을 새로 누르면 한 칸 옮긴다 (UI 띠로는 안 감). action 을 누르거나 tap 으로 들판을 누르면 " +
     "towers[vars.pick] 을 커서 칸에 짓고 cost 변수만큼 money 를 줄인다 (builtEvent). 풀밭이 아니거나 tower 가 이미 있거나 돈이 모자라면 denyEvent. " +
-    "커서 그림은 지을 수 있으면 ok 아니면 no, ring 엔티티는 커서 자리에 고른 타워의 tower.range 크기로 (ring 그림 반지름 ringRadius)",
+    "커서 그림은 지을 수 있으면 ok, 타워가 이미 있는 칸이면 idle(타워를 가리지 않는 테두리), 그 밖에는 no, ring 엔티티는 커서 자리에 고른 타워의 tower.range 크기로 (ring 그림 반지름 ringRadius)",
   (ctx, p) => {
     const def = ctx.def, ts = tileSize(def), v = vars(ctx.game);
     const choice = p.towers[v[V.pick]] ?? p.towers[0];
@@ -106,14 +107,15 @@ const command = system(
         if (onField(tx, ty + dy)) ty += dy;
         const x = center(def, tx), y = center(def, ty);
         (c.x[r] = x), (c.y[r] = y), (cx = x), (cy = y), (seen = true);
-        const can = tagged(def, tx, ty, TILE.build) && !occupied(x, y) && v[V.money] >= cost;
-        c.sprite[r] = can ? p.ok : p.no;
+        const taken = occupied(x, y);
+        const can = tagged(def, tx, ty, TILE.build) && !taken && v[V.money] >= cost;
+        c.sprite[r] = can ? p.ok : taken ? p.idle : p.no;
         if (!tapped && !ctx.pressed.has(p.action)) continue;
         if (can) {
           v[V.money] -= cost;
           ctx.spawn(choice.prefab, { pos: { x, y } });
           ctx.emit(p.builtEvent, t.ids[r]);
-          c.sprite[r] = p.no;
+          c.sprite[r] = p.idle;
         } else ctx.emit(p.denyEvent, t.ids[r]);
       }
     }
@@ -176,9 +178,9 @@ const waves = system(
 );
 
 const march = system(
-  { tag: tags(), slowRatio: num(), leakEvent: emits() },
+  { tag: tags(), slowRatio: num(), slowEveryTicks: num(), slowEvent: emits(), leakEvent: emits() },
   "tag 엔티티(walk·chill)가 길(path 타일)을 따라 걷는다: 칸 가운데에 닿을 때마다 앞·왼쪽·오른쪽 중 길이 이어지는 쪽으로 walk.speed (chill.ticks > 0 이면 × slowRatio). " +
-    "base 타일 가운데에 닿으면 leakEvent(a=엔티티)를 내고 사라진다. walk.dist 는 걸은 거리",
+    "base 타일 가운데에 닿으면 leakEvent(a=엔티티)를 내고 사라진다. walk.dist 는 걸은 거리. 느려진 동안 slowEveryTicks 틱마다 slowEvent(a=엔티티, 느려진 표시)",
   (ctx, p) => {
     const def = ctx.def;
     const walkable = (tx: number, ty: number) => tagged(def, tx, ty, TILE.path) || tagged(def, tx, ty, TILE.base);
@@ -205,6 +207,7 @@ const march = system(
           (wtx[r] = center(def, tx + go[0])), (wty[r] = center(def, ty + go[1]));
         }
         (c.vx[r] = wdx[r] * s), (c.vy[r] = wdy[r] * s);
+        if (chill[r] > 0 && ctx.game.sceneTick % p.slowEveryTicks === 0) ctx.emit(p.slowEvent, t.ids[r]);
         dist[r] += s * ctx.dt;
       }
     }
@@ -241,7 +244,7 @@ const fire = system(
 const homing = system(
   { tag: ref("component"), enemy: ref("component"), hitEvent: emits(), killEvent: emits(), boomEvent: emits(), chillEvent: emits() },
   "tag 탄(shot)이 shot.target 을 shot.speed 로 쫓아가 닿으면 사라지며 피해를 준다: enemy.hp -= max(1, shot.dmg - enemy.armor) (hitEvent). shot.splash > 0 이면 그 거리 안의 enemy 모두 (boomEvent), " +
-    "shot.chillTicks > 0 이면 그만큼 느려진다 (chillEvent). hp 가 0 이하가 되면 killEvent(a=적)를 내고 지우며 money + enemy.bounty. 대상이 먼저 사라진 탄은 지운다",
+    "shot.chillTicks > 0 이면 그만큼 느려진다 (chillEvent). hp 가 0 이하가 되면 killEvent(a=적)를 내고 지우며 money + enemy.bounty. 대상이 먼저 사라진 탄은 가장 가까운 enemy 로 대상을 바꾸고, 없으면 지운다",
   (ctx, p) => {
     const v = vars(ctx.game);
     const dead = new Set<number>(); // 이번 실행에서 잡은 적 (지운 행은 시스템이 끝날 때까지 테이블에 남는다)
@@ -266,12 +269,24 @@ const homing = system(
     };
     for (const { t, row: r } of ctx.rows(p.tag, C.shot)) {
       const c = core(t), id = t.ids[r];
-      const target = numCol(t, F.shot.target)?.[r] ?? 0, speed = numCol(t, F.shot.speed)?.[r] ?? 0;
+      let target = numCol(t, F.shot.target)?.[r] ?? 0;
+      const speed = numCol(t, F.shot.speed)?.[r] ?? 0;
       const dmg = numCol(t, F.shot.dmg)?.[r] ?? 0, splash = numCol(t, F.shot.splash)?.[r] ?? 0, chillTicks = numCol(t, F.shot.chillTicks)?.[r] ?? 0;
-      const l = dead.has(target) ? undefined : ctx.locate(target);
+      let l = dead.has(target) ? undefined : ctx.locate(target);
       if (!l) {
-        ctx.destroy(id);
-        continue;
+        // 대상이 먼저 사라졌으면 탄에서 가장 가까운 적으로 바꾼다 (없으면 지운다)
+        let near = 0, nearD = -1;
+        for (const { t: et, row } of ctx.rows(p.enemy)) {
+          const o = core(et), ox = o.x[row] - c.x[r], oy = o.y[row] - c.y[r], od = ox * ox + oy * oy;
+          if (!dead.has(et.ids[row]) && (nearD < 0 || od < nearD)) (near = et.ids[row]), (nearD = od);
+        }
+        l = near ? ctx.locate(near) : undefined;
+        if (!l) {
+          ctx.destroy(id);
+          continue;
+        }
+        ctx.setField(id, F.shot.target, near);
+        target = near;
       }
       const e = core(l.t), ex = e.x[l.row], ey = e.y[l.row];
       const dx = ex - c.x[r], dy = ey - c.y[r], d = Math.sqrt(dx * dx + dy * dy);

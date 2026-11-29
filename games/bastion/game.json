@@ -56,11 +56,12 @@
   "particles": {
     "pop": {"count":10,"speed":[40,150],"lifespan":0.45,"size":4,"colors":["#ffd447","#fff3bf","#ffffff"]},
     "blast": {"count":22,"speed":[60,220],"lifespan":0.5,"size":5,"colors":["#ee8f3e","#f7ad62","#ffd447","#4a3a30"]},
+    "frost_trail": {"count":2,"speed":[10,40],"lifespan":0.5,"size":4,"colors":["#bff4ff","#ffffff","#4fd0e6"]},
     "frostbite": {"count":6,"speed":[20,80],"lifespan":0.4,"size":3,"colors":["#bff4ff","#ffffff","#4fd0e6"]},
     "dust": {"count":12,"speed":[30,110],"lifespan":0.4,"size":4,"colors":["#d8dde6","#5f7389","#ffffff"]},
     "breach": {"count":26,"speed":[60,240],"lifespan":0.7,"size":5,"colors":["#ef5350","#ffb3bd","#e7edf4"]}
   },
-  "fx": {"kill":"pop","boom":"blast","chill":"frostbite","built":"dust","leak":"breach"},
+  "fx": {"kill":"pop","boom":"blast","chill":"frostbite","frosty":"frost_trail","built":"dust","leak":"breach"},
   "shake": {"leak":8,"boom":2},
   "sounds": {
     "zap": {"wave":"square","freq":880,"freqEnd":520,"duration":0.04,"volume":0.04},
