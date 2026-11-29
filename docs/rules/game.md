@@ -25,7 +25,10 @@ games/<id>/
 ```
 같은 이름이 game.json 과 항목 파일 양쪽에 있으면 오류. 새 프리팹·씬·스프라이트는 항목 파일로 만든다 (다른 작업과 충돌하지 않게). `npm test`·`sim`·`build`·`dev` 는 먼저 자동으로 조립한다.
 이 밖의 파일·폴더는 거부된다. 폴더 id 는 소문자·숫자·`-` 만.
-다른 사람이 올린 **커뮤니티 게임**은 `community/<id>/` 에 같은 구조로 둔다 (+ 출처 표기 `CREDITS.md`, game.json `author`, 더 좁은 코드 규칙, 배포 페이지에서는 격리 iframe. [CONTRIBUTING.md](../../CONTRIBUTING.md)). 도구는 두 곳을 함께 읽고(`engine/test/game-dirs.ts`) id 는 겹치지 않는다. 샘플이 아니므로 샘플 규칙(장르마다 하나 등)은 적용하지 않는다.
+다른 사람이 올린 **커뮤니티 게임**은 `community/<id>/` 에 같은 구조로 둔다 (올리는 사람용 안내는 [CONTRIBUTING.md](../../CONTRIBUTING.md)). 도구는 두 곳을 함께 읽고(`engine/test/game-dirs.ts`) id 는 겹치지 않는다. 샘플이 아니므로 샘플 규칙(장르마다 하나 등)은 적용하지 않는다. 샘플과 다른 점:
+- 필수: game.json `author`·`tags`, 에셋 출처 `CREDITS.md` (허용 라이선스·크기 상한은 `tools/community.ts`, `npm run community`). 새 게임 PR 은 자기 폴더만 고친다 (`--base`)
+- 코드: 동적 코드·전역 객체·네트워크·페이지 이동 이름 금지, 테스트는 `node:test`·`node:assert` 만 (`tools/deps.ts`). 글자 검사라 보조일 뿐이다
+- 배포: 틀 `dist/<id>.html`(댓글) 안 sandbox iframe 으로 본체 `dist/play/<id>.html` 을 연다 (`tools/game-page.ts`). 사이트 저장소·바깥 페이지·팝업에 닿지 못하고, 저장은 탭 안에서만, 플레이 기록은 모으지 않는다. 본체를 바로 열면 틀로 보낸다. 모든 게임 페이지에 CSP (`tools/csp.ts`)
 
 **로컬 전용 게임:** 라이선스상 공개 저장소·Pages 에 올릴 수 없는 에셋을 쓰는 게임은 `games-local/<id>/` 에 같은 구조로 둔다. `.gitignore` 라 커밋되지 않고(커밋되면 CI 실패), 도구·검사는 `games/`·`community/` 와 함께 읽는다 (`engine/test/game-dirs.ts`). id 는 다른 곳과 겹치지 않게. CI·Pages 에는 없다.
 
