@@ -26,7 +26,7 @@
       "-": {"platform":true,"sprite":"plank"},
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
-      "e": {"prefab":"slime"},
+      "e": {"prefab":"foe_b"},
       "F": {"prefab":"flag"},
       "C": {"prefab":"checkpoint"},
       "B": {"prefab":"ferry"},

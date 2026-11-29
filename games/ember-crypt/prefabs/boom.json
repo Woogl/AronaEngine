@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"fx":{"grow":1},"look":{},"lifespan":{"ticks":16}},
+  "components": {"fx":{"grow":1},"look":{},"lifespan":{"ticks":16},"glow":{"r":140,"color":"#ff7a30"}},
   "collider": {"w":96,"h":96},
   "sprite": "boom",
   "z": 7

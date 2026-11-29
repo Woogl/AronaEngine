@@ -1967,7 +1967,7 @@
         {
           "id": 13,
           "name": "",
-          "type": "slime",
+          "type": "foe_b",
           "x": 720,
           "y": 240,
           "width": 0,
@@ -1991,7 +1991,7 @@
         {
           "id": 15,
           "name": "",
-          "type": "slime",
+          "type": "foe_b",
           "x": 1136,
           "y": 240,
           "width": 0,
@@ -2003,7 +2003,7 @@
         {
           "id": 16,
           "name": "",
-          "type": "slime",
+          "type": "foe_b",
           "x": 1616,
           "y": 240,
           "width": 0,

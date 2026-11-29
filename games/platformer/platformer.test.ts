@@ -22,7 +22,7 @@ test("레벨: 세 월드의 일곱 스테이지(마지막은 보스)를 지나 �
   assert.equal(r.final.scene, "clear");
   assert.ok(vars(r).coins > 0, "코인을 모은다");
   assert.equal(vars(r).best, vars(r).coins, "최고 기록 갱신");
-  assert.ok(r.events.some((e) => e.type === "stomp"), "슬라임을 밟는다");
+  assert.ok(r.events.some((e) => e.type === "stomp"), "적을 밟는다");
   assert.equal(r.events.filter((e) => e.type === "goal").length, 7, "깃발 일곱 번");
   assert.equal(r.events.filter((e) => e.type === "kingdown").length, 1, "그림자 소녀를 쓰러뜨린다");
   assert.equal(vars(r).progress, 7, "깬 스테이지 수가 남는다");
@@ -36,7 +36,7 @@ test("레벨: 점프 없이 달리기만 하면 목숨 3개를 모두 잃고 게
   assert.equal(r.events.filter((e) => e.type === "respawn").length, 3, "사망 연출 3번");
 });
 
-test("레벨: 가만히 있으면 다가오는 슬라임에게 당해 게임 오버", () => {
+test("레벨: 가만히 있으면 다가오는 적에게 당해 게임 오버", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.idle });
   assert.equal(r.status, "lost");
   assert.equal(r.final.scene, "gameover");
@@ -65,7 +65,7 @@ test("1스테이지 언덕: 오른쪽만 눌러도 경사를 오르내려 언덕
     maxTicks: 300,
     policy: (s) => {
       if (onTitle(s)) return ["jump"];
-      if (crossed) return []; // 언덕을 넘은 뒤(슬라임 등)는 이 테스트 밖
+      if (crossed) return []; // 언덕을 넘은 뒤(적 등)는 이 테스트 밖
       const p = find(s, "player");
       assert.ok(p, `틱 ${s.tick}: 살아 있다`);
       if (p.pos.x > 11 * 32) return (crossed = true), [];
@@ -274,13 +274,14 @@ test("6스테이지 카메라 줌: 땅에서는 가깝게, 뛰어오르면 넓�
   assert.ok(air.camera.zoom < ground.camera.zoom, "카메라가 따라 넓어진다");
 });
 
-test("그림: 주인공은 Aseprite 에서 가져온 애니메이션, 사막 먼 배경과 보스는 가져온 PNG 다", () => {
+test("그림: 주인공은 Aseprite 에서 가져온 애니메이션, 사막 먼 배경·보스·적은 가져온 PNG 다", () => {
   assert.deepEqual((def.animations?.hero_run as FrameAnimDef | undefined)?.frames, ["hero_2", "hero_3", "hero_4", "hero_5"]);
   assert.deepEqual((def.animations?.hero_idle as FrameAnimDef | undefined)?.frameMs, [1500, 250]);
   assert.deepEqual(def.sprites?.hero_0, { image: "hero", frame: [0, 0, 32, 32] });
   assert.deepEqual(def.sprites?.mesa, { image: "mesa", frame: [0, 0, 256, 96] });
+  assert.deepEqual(def.sprites?.foe_c2, { image: "foes", frame: [32, 64, 32, 32] });
   assert.deepEqual(def.sprites?.king_flat, { image: "boss", frame: [0, 64, 64, 12] });
-  assert.deepEqual(Object.keys(def.images ?? {}).sort(), ["boss", "dunes", "hero", "mesa"]);
+  assert.deepEqual(Object.keys(def.images ?? {}).sort(), ["boss", "dunes", "foes", "hero", "mesa"]);
   assert.equal(def.scenes?.level6.transition?.kind, "wipe");
 });
 
