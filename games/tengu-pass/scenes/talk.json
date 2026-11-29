@@ -40,7 +40,15 @@
           "farmer": "farmer",
           "farmer2": "farmer2",
           "monk": "monk",
-          "hunter": "hunter"
+          "hunter": "hunter",
+          "sultan": "sultan",
+          "princess": "princess",
+          "noble": "noble",
+          "eskimo": "eskimo",
+          "shaman": "shaman",
+          "caveman": "caveman",
+          "hermit": "hermit",
+          "monk2": "monk2"
         },
         "sign": "sign",
         "elderAsk": "elder_ask",

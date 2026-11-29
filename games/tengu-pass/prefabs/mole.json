@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "foe",
+  "components": {
+    "walker": {},
+    "hopper": {},
+    "foe": {"hp":2,"speed":44,"sight":100,"drop":35,"dmg":1},
+    "body": {"look":"mole","pose":"mole_d"}
+  },
+  "sprite": "mole_d"
+}

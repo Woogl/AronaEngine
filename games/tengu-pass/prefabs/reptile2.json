@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "foe",
+  "components": {
+    "walker": {},
+    "swayer": {},
+    "foe": {"hp":4,"speed":44,"sight":120,"drop":45,"dmg":1},
+    "body": {"look":"reptile2","pose":"reptile2_d"}
+  },
+  "sprite": "reptile2_d"
+}
