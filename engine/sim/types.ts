@@ -227,9 +227,11 @@ export interface ActionDef {
 
 /** 모바일 터치 조작 (터치 기기·?touch=1 에서만 보인다). 누르면 그 액션 이름이 입력에 들어간다 (키보드와 같은 길) */
 export interface TouchDef {
-  /** 이동: stick = 왼쪽 아래 아무 데나 대면 생기는 조이스틱, dpad = 고정 방향키, none = 없음 (캔버스 탭·끌기만). 둘 다 8방향으로 left/right/up/down 을 누른다.
+  /** 이동: stick = 조이스틱 (모양은 stick), dpad = 고정 방향키, sides = 아래 양쪽 모퉁이의 왼쪽·오른쪽 버튼 (좌우만 움직이는 게임), none = 없음 (캔버스 탭·끌기만). 둘 다 8방향으로 left/right/up/down 을 누른다 (조이스틱은 아날로그 ~x,y 도).
    *  없으면 방향 액션이 있고 pointer 게임이 아닐 때 stick */
-  move?: "stick" | "dpad" | "none";
+  move?: "stick" | "dpad" | "sides" | "none";
+  /** 조이스틱 모양: floating = 왼쪽 아래 아무 데나 대면 그 자리에 생기고 멀리 끌면 따라온다 (기본), fixed = 왼쪽 아래 늘 같은 자리 (받침 둘레를 대야 잡힌다) */
+  stick?: "fixed" | "floating";
   /** 오른쪽 아래 버튼으로 둘 액션 (첫 번째가 구석의 큰 버튼, 나머지는 둘레). 이름은 액션 label. 없으면 방향도 마우스도 아닌 액션 모두 */
   buttons?: string[];
 }

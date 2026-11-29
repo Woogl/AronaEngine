@@ -19,7 +19,7 @@
     "menu": {"keys":["Escape","p"],"pad":["Start"],"label":"{@keyMenu}"},
     "tap": {"keys":[],"mouse":["left"]}
   },
-  "touch": {"move":"stick","buttons":["attack","roll","menu"]},
+  "touch": {"move":"stick","stick":"floating","buttons":["attack","roll","menu"]},
   "vars": {
     "lang": "ko",
     "volume": 80,

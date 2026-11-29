@@ -366,6 +366,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(new Set(bs).size === bs.length, `${where}.buttons: 같은 액션을 두 번 적었다`);
     for (const b of bs) need(!DIR_ACTIONS.includes(b), `${where}.buttons: 방향 액션 "${b}" 은 touch.move 가 누른다`);
     need(!t.move || t.move === "none" || dirAction, `${where}.move: "${t.move}" 가 누를 방향 액션(left/right/up/down)이 없다`);
+    need(t.move !== "sides" || ["left", "right"].every((d) => Object.hasOwn(def.actions ?? {}, d)), `${where}.move: "sides" 는 left·right 액션이 둘 다 있어야 한다`);
+    need(t.stick === undefined || t.move === undefined || t.move === "stick", `${where}.stick: 조이스틱 모양은 move 가 "stick" 일 때만 쓴다 (지금 "${t.move}")`);
   }
   // 스타일: 꼴(없는 키·타입)은 스키마로, 크기는 양수
   const uiErrs = def.ui === undefined ? [] : checkSchema(uiSchema, def.ui, "ui");
