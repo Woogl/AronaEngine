@@ -72,3 +72,24 @@ test("화면 전환 검증: 모르는 kind 와 0 이하 seconds 는 거부 (씬�
   const errs = validateDef(bad, {});
   assert.ok(errs.some((e) => e.includes("transition.kind")) && errs.some((e) => e.includes("transition.seconds")), errs.join("\n"));
 });
+
+test("화면 흔들림: 오프셋은 update 때만 새로 뽑고(멈춘 화면은 다시 그려도 그대로), clear 뒤에는 같은 순서로 다시 나온다", () => {
+  const fx = createFx(def({ shake: { hit: 8 } }));
+  const hit: GameEvent[] = [{ tick: 1, type: "hit", a: 0, b: 0 }];
+  const run = () => {
+    fx.onEvents(hit, "a", undefined);
+    const offsets = [];
+    for (let i = 0; i < 3; i++) {
+      fx.update(1 / 60);
+      offsets.push(fx.shakeOffset());
+      assert.deepEqual(fx.shakeOffset(), offsets[i]); // 같은 update 안에서는 같은 값
+    }
+    return offsets;
+  };
+  const first = run();
+  assert.ok(first[0].x !== 0 || first[0].y !== 0);
+  assert.notDeepEqual(first[0], first[1]);
+  fx.clear();
+  assert.deepEqual(fx.shakeOffset(), { x: 0, y: 0 });
+  assert.deepEqual(run(), first);
+});

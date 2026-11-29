@@ -10,8 +10,8 @@ import { decodePng, type Rgba } from "./gif.ts";
 
 /** 채널 값이 이보다 크게 다르면 다른 픽셀 (압축·섞기 오차는 넘긴다) */
 export const CHANNEL_TOLERANCE = 8;
-/** 다른 픽셀이 이 비율을 넘으면 바뀐 화면으로 보고한다 */
-export const CHANGED_RATIO = 0.001;
+/** 다른 픽셀이 이 개수 이상이면 바뀐 화면으로 보고한다 (HUD 숫자 하나·작은 스프라이트 하나도 잡는다) */
+export const CHANGED_PIXELS = 50;
 
 export type ShotDiff =
   | { kind: "same" }
@@ -29,8 +29,7 @@ export function diffShots(base: Rgba, next: Rgba): ShotDiff {
     n++;
     (x0 = Math.min(x0, x)), (y0 = Math.min(y0, y)), (x1 = Math.max(x1, x)), (y1 = Math.max(y1, y));
   }
-  const ratio = n / (next.width * next.height);
-  return ratio > CHANGED_RATIO ? { kind: "changed", ratio, box: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } } : { kind: "same" };
+  return n >= CHANGED_PIXELS ? { kind: "changed", ratio: n / (next.width * next.height), box: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } } : { kind: "same" };
 }
 
 /** 비교할 스크린샷 (폴더 기준 경로): 스모크 화면과 썸네일 */
@@ -47,7 +46,13 @@ export function shotsReport(baseDir: string, nextDir: string): string[] {
   for (const f of next) {
     if (!base.includes(f)) lines.push(`- \`${f}\` 새로 생김`);
     else {
-      const d = diffShots(decodePng(readFileSync(join(baseDir, f))), decodePng(readFileSync(join(nextDir, f))));
+      let d: ShotDiff;
+      try {
+        d = diffShots(decodePng(readFileSync(join(baseDir, f))), decodePng(readFileSync(join(nextDir, f))));
+      } catch (e) {
+        lines.push(`- \`${f}\` 비교하지 못함: ${String(e)}`); // 이 파일만 건너뛰고 나머지는 견준다
+        continue;
+      }
       if (d.kind === "changed") lines.push(`- \`${f}\` 바뀜: 픽셀 ${(d.ratio * 100).toFixed(1)}%, 바뀐 영역 x ${d.box.x} y ${d.box.y} 크기 ${d.box.w}×${d.box.h}`);
       if (d.kind === "resized") lines.push(`- \`${f}\` 크기 바뀜: ${d.from} → ${d.to}`);
     }

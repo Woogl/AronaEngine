@@ -44,7 +44,7 @@ test("diffShots: 같은 그림·작은 오차는 same, 다른 픽셀은 비율�
   const a = image(100, 50, () => 100);
   assert.deepEqual(diffShots(a, image(100, 50, () => 100)), { kind: "same" });
   assert.deepEqual(diffShots(a, image(100, 50, () => 108)), { kind: "same" }); // 채널 오차 8 까지
-  assert.deepEqual(diffShots(a, image(100, 50, (x, y) => (x === 3 && y === 4 ? 255 : 100))), { kind: "same" }); // 0.1% 이하
+  assert.deepEqual(diffShots(a, image(100, 50, (x, y) => (x < 7 && y < 7 ? 255 : 100))), { kind: "same" }); // 49픽셀: 50개 미만
   assert.deepEqual(diffShots(a, image(100, 50, (x, y) => (x >= 10 && x < 30 && y >= 5 && y < 15 ? 200 : 100))), { kind: "changed", ratio: 0.04, box: { x: 10, y: 5, w: 20, h: 10 } });
   assert.deepEqual(diffShots(a, image(50, 50, () => 100)), { kind: "resized", from: "100×50", to: "50×50" });
 });
@@ -61,4 +61,9 @@ test("shotsReport: 스모크·썸네일만 견주고 바뀜·새로 생김·없�
   assert.deepEqual(report.slice(1), ["- `a-smoke.png` 바뀜: 픽셀 50.0%, 바뀐 영역 x 0 y 0 크기 20×20", "- `thumbs/b.png` 새로 생김", "- `gone-smoke.png` 없어짐"]);
   assert.deepEqual(shotsReport(join(root, "next"), join(root, "next")), ["스크린샷 3개 모두 main 과 같다."]);
   assert.deepEqual(shotsReport(join(root, "none"), join(root, "next")), ["견줄 main 스크린샷이 없다."]);
+  // 풀지 못하는 파일은 그 파일만 알리고 나머지는 견준다
+  writeFileSync(join(root, "base", "thumbs/a.png"), "PNG 아님");
+  const broken = shotsReport(join(root, "base"), join(root, "next"));
+  assert.match(broken.join("\n"), /`thumbs\/a\.png` 비교하지 못함/);
+  assert.match(broken.join("\n"), /`a-smoke\.png` 바뀜/);
 });
