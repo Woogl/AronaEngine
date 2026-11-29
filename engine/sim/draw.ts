@@ -1,4 +1,4 @@
-// 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그리고, 나중에 3D 백엔드도 같은 계약을 쓴다.
+// 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그린다 (3D 는 mesh 명령).
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
 import { orbitView, projectPoint, viewSize, type View3d } from "./camera.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
@@ -156,7 +156,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     // 3D 씬(camera.orbit): 입체는 view 의 눈으로 그리고, 화면 층(그림 없는 엔티티·UI·HUD)은 카메라 없이 화면 좌표 그대로 그린다
     const view = orbitView(def, l.camera, s.vars);
     if (view && opts.shake) view.shift = { x: -opts.shake.x, y: -opts.shake.y };
-    const cam = view ? { x: 0, y: 0, zoom: 1 } : l.camera, zoom = cam.zoom;
+    const cam = l.camera, zoom = cam.zoom; // 3D 씬에서는 x·y 0, zoom 1 이다 (바라보는 점은 camera.look)
     // 화면 px = (월드 − 카메라) × zoom. 흔들림은 화면 px 이다. 배율 1 이면 카메라를 정수로 맞춰 픽셀아트가 번지지 않는다
     const sx = view ? 0 : (opts.shake?.x ?? 0), sy = view ? 0 : (opts.shake?.y ?? 0);
     const cx = zoom === 1 ? Math.round(cam.x + sx) : cam.x + sx / zoom, cy = zoom === 1 ? Math.round(cam.y + sy) : cam.y + sy / zoom;
@@ -243,20 +243,19 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     if (alpha <= 0 || scale <= 0) continue;
     const b = fieldCol(t, "look.blend")?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
     const look: Look = { alpha, blend, angle: numCol(t, "look.angle")?.[r] ?? 0, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom };
-    const solid = currentSprite(def, c.sprite[r], c.animStart[r], tick);
-    if (solid && "solids" in solid) {
-      // 3D 그림: 발 자리에 놓는다 (3D 씬이 아니면 그리지 않는다: 검증기가 막는다)
-      if (view) out.push({ k: "mesh", mesh: solid, view, x: c.x[r], y: c.y[r], z: numCol(t, "height.z")?.[r] ?? 0, angle: look.angle, scale, color: c.color[r], ...(alpha !== 1 ? { alpha } : {}) });
+    const sp = currentSprite(def, c.sprite[r], c.animStart[r], tick);
+    if (sp && "solids" in sp) {
+      // 3D 그림: 발 자리에 놓는다. 3D 씬이 아니면 그리지 않고 (처음 엔티티는 검증기가 막는다), 붙은 UI(label 등)도 그리지 않는다
+      if (view) out.push({ k: "mesh", mesh: sp, view, x: c.x[r], y: c.y[r], z: numCol(t, "height.z")?.[r] ?? 0, angle: look.angle, scale, color: c.color[r], ...(alpha !== 1 ? { alpha } : {}) });
       continue;
     }
-    if (drawBody(flat, def, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(flat, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
+    if (drawBody(flat, def, sp, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(flat, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
   }
   if (flat !== out) for (const c of flat) out.push(c);
 }
 
 /** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 그림 상자의 가운데(그림이 없으면 pos)를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */
-function drawBody(out: DrawCmd[], def: GameDef, c: ReturnType<typeof core>, r: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number, scale: number, look: Look): boolean {
-  const sp = currentSprite(def, c.sprite[r], c.animStart[r], tick);
+function drawBody(out: DrawCmd[], def: GameDef, sp: SpriteDef | undefined, c: ReturnType<typeof core>, r: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number, scale: number, look: Look): boolean {
   const plain = look.alpha === 1 && look.angle === 0 && !look.blend;
   if (sp) {
     const { x: wd, y: hd } = spriteSize(sp); // 그림은 원래 크기 (월드 px). collider 의 가로 가운데, 발(아래) 맞춤

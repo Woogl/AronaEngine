@@ -94,7 +94,7 @@ export function rigErrors(def: GameDef): string[] {
       if (b.sprite !== undefined) {
         const part = Object.hasOwn(sprites, b.sprite) ? sprites[b.sprite] : undefined;
         need(!!part, `${at}.sprite: 없는 스프라이트 "${b.sprite}"`);
-        need(!part || !("bones" in part), `${at}.sprite: 조각은 뼈대 그림이 아닌 그림 ("${b.sprite}")`);
+        need(!part || !("bones" in part || "solids" in part), `${at}.sprite: 조각은 뼈대 그림이 아닌 그림, 입체 그림도 안 된다 ("${b.sprite}")`);
       }
       need(b.pivot === undefined || (Array.isArray(b.pivot) && b.pivot.length === 2 && b.pivot.every(num)), `${at}.pivot: [x, y]`);
       seen.add(b.name);

@@ -69,8 +69,8 @@ export interface Camera {
   x: number;
   y: number;
   zoom: number;
-  /** camera.orbit 이 있는 씬에서만: 그때 x·y·z 는 카메라가 바라보는 점 (따라가는 엔티티의 가운데) */
-  z?: number;
+  /** camera.orbit 이 있는 씬에서만: 3D 카메라가 바라보는 점 (따라가는 엔티티의 가운데). 그때 x·y 는 0, zoom 은 1 이다 (화면 층은 카메라 없이 화면 좌표) */
+  look?: { x: number; y: number; z: number };
 }
 
 export interface GameEvent {

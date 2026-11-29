@@ -51,7 +51,7 @@ test("turn: z 축 둘레 90도는 +x 를 +y 로 (look.angle 과 같은 쪽), x �
 
 test("눈 행렬: 바라보는 점은 화면 가운데·깊이 0~1 사이, 오른쪽(+x)은 오른쪽·위(+z)는 위, 흔들림은 화면을 옮긴다", () => {
   const def = { camera: { follow: "p", orbit: { distance: 100, pitch: 30 } }, vars: {} } as unknown as GameDef;
-  const view = orbitView(def, { x: 5, y: 6, z: 7, zoom: 1 }, {})!;
+  const view = orbitView(def, { x: 0, y: 0, zoom: 1, look: { x: 5, y: 6, z: 7 } }, {})!;
   const clip = (m: Float32Array, p: number[]) => {
     const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
     return [0, 1, 2].map((r) => (m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]) / w);

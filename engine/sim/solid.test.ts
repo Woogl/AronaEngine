@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { followCamera, orbitView, projectPoint } from "./camera.ts";
 import { buildFrame } from "./draw.ts";
 import { builtinSystems } from "./systems.ts";
+import { uiProblems } from "./ui.ts";
 import { validateDef } from "./validate.ts";
 import { createState, step } from "./world.ts";
 import type { GameDef, SolidSpriteDef } from "./types.ts";
@@ -43,6 +44,9 @@ test("검증: 입체 조각의 도형·크기·자리·색, 3D 카메라와 빛�
   bad({ camera: { follow: "hero", orbit: { distance: "nope" } } }, "camera.orbit.distance");
   bad({ camera: { follow: "hero", orbit: { distance: 100, yaw: "missing" } } }, "camera.orbit.yaw");
   bad({ camera: { follow: "hero", orbit: { distance: 100 }, lookahead: 10 } }, "orbit 과 lookahead");
+  bad({ hud: [{ repeat: "turn", icon: "crate", x: 0, y: 0 }] }, "hud: 없는 스프라이트 icon");
+  bad({ backdrop: { layers: [{ sprite: "crate", y: 0 }] } }, "backdrop.layers");
+  bad({ sprites: { crate, doll: { size: { x: 10, y: 10 }, bones: [{ name: "body", x: 0, y: 0, sprite: "crate" }] } } }, "bones[0].sprite");
   bad({ light: { from: [0, 0, 0] } }, "light.from");
   bad({ light: { ambient: 2 } }, "light.ambient");
   bad({ light: { fog: { color: "#fff", start: 10, end: 5 } } }, "light.fog");
@@ -58,16 +62,17 @@ test("검증: 3D 그림을 쓰는 처음 엔티티는 camera.orbit 이 있는 �
 test("3D 카메라: 바라보는 점은 따라가는 엔티티의 가운데(발 높이 + 몸 높이 절반)로 다가가고, 씬에 들어갈 때는 바로 맞춘다", () => {
   const d = def();
   const s = createState(d, 1);
-  assert.deepEqual(s.camera, { x: 120, y: 40, z: 40, zoom: 1 });
-  s.camera = { x: 0, y: 0, z: 0, zoom: 1 };
+  assert.deepEqual(s.camera, { x: 0, y: 0, zoom: 1, look: { x: 120, y: 40, z: 40 } }, "화면 층의 카메라(x·y·zoom)는 그대로다");
+  s.camera = { x: 0, y: 0, zoom: 1, look: { x: 0, y: 0, z: 0 } };
   followCamera(d, s);
-  assert.ok(s.camera.x > 0 && s.camera.x < 120 && (s.camera.z ?? 0) > 0 && (s.camera.z ?? 0) < 40, "한 틱에 일부만 다가간다");
+  const at = s.camera.look ?? { x: 0, y: 0, z: 0 };
+  assert.ok(at.x > 0 && at.x < 120 && at.z > 0 && at.z < 40 && s.camera.x === 0, "한 틱에 일부만 다가간다");
   const none = createState(def({ initial: [] }), 1);
-  assert.deepEqual(none.camera, { x: 100, y: 50, z: 0, zoom: 1 }, "따라갈 엔티티가 없으면 월드 가운데 바닥");
+  assert.deepEqual(none.camera.look, { x: 100, y: 50, z: 0 }, "따라갈 엔티티가 없으면 월드 가운데 바닥");
 });
 
 test("3D 카메라의 눈: 기본은 2D 화면처럼 -y 쪽을 보며 pitch 만큼 내려다보고, 값은 숫자나 변수에서 읽는다", () => {
-  const cam = { x: 0, y: 0, z: 0, zoom: 1 };
+  const cam = { x: 0, y: 0, zoom: 1, look: { x: 0, y: 0, z: 0 } };
   const v = orbitView(def({ camera: { follow: "hero", orbit: { distance: 100, pitch: 30 } } }), cam, {})!;
   assert.ok(Math.abs(v.eye[0]) < 1e-9 && Math.abs(v.eye[1] - 100 * Math.cos(Math.PI / 6)) < 1e-9 && Math.abs(v.eye[2] - 50) < 1e-9, `눈 ${v.eye}`);
   assert.equal(v.fov, 40);
@@ -77,7 +82,7 @@ test("3D 카메라의 눈: 기본은 2D 화면처럼 -y 쪽을 보며 pitch 만�
 });
 
 test("화면에 비친 자리: 바라보는 점은 화면 가운데, 오른쪽(+x)·위(+z)의 점은 화면 오른쪽·위쪽, 눈 뒤는 없다", () => {
-  const v = orbitView(def(), { x: 0, y: 0, z: 0, zoom: 1 }, {})!;
+  const v = orbitView(def(), { x: 0, y: 0, zoom: 1, look: { x: 0, y: 0, z: 0 } }, {})!;
   const size = { width: 200, height: 100 };
   const at = (x: number, y: number, z: number) => projectPoint(v, size, x, y, z);
   const mid = at(0, 0, 0)!;
@@ -119,5 +124,27 @@ test("3D 씬도 결정론이다: 같은 입력이면 카메라까지 같은 상�
     return JSON.stringify(s);
   };
   assert.equal(run(), run());
-  assert.ok(JSON.parse(run()).camera.x > 120);
+  assert.ok(JSON.parse(run()).camera.look.x > 120);
+});
+
+test("3D 씬의 화면 층: 화면 안의 버튼은 UI 감사에서 화면 밖이 아니고, 누른 화면 자리 그대로 버튼에 닿는다", () => {
+  const base = def();
+  const d = def({
+    pointer: true,
+    actions: { left: { keys: [] }, right: { keys: [] }, up: { keys: [] }, down: { keys: [] }, ok: { keys: [] }, tap: { keys: [], mouse: ["left"] } },
+    prefabs: { ...base.prefabs, ok: { components: { button: { emit: "go" } }, collider: { w: 40, h: 20 } } },
+    initial: [...base.initial, { prefab: "ok", pos: { x: 30, y: 20 } }],
+    systems: [{ use: "focus", with: { confirm: "ok", event: "select", tap: "tap" } }],
+  });
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  const s = createState(d, 1);
+  assert.deepEqual(uiProblems(s, d), []);
+  const after = step(d, builtinSystems, s, ["tap", "@30,20"]);
+  assert.ok(after.events.some((e) => e.type === "go"), "바라보는 점(120, 40)을 더하지 않고 화면 좌표로 닿는다");
+});
+
+test("3D 카메라 값이 NaN 이 되어도 눈 자리는 유한하다", () => {
+  const cam = { x: 0, y: 0, zoom: 1, look: { x: 0, y: 0, z: 0 } };
+  const v = orbitView(def({ camera: { follow: "hero", orbit: { distance: "far", pitch: "turn", yaw: "turn" } } }), cam, { far: NaN, turn: NaN })!;
+  assert.ok(v.eye.every((n) => Number.isFinite(n)), JSON.stringify(v.eye));
 });

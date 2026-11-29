@@ -49,7 +49,6 @@
     "component fsm.ticks",
     "component height",
     "component height.tall",
-    "component height.vz",
     "component height.z",
     "component label",
     "component label.align",

@@ -68,8 +68,9 @@ export function followCamera(def: GameDef, state: Pick<State, "camera" | "ecs" |
       const c = core(best.t), r = best.row;
       to = { x: c.x[r], y: c.y[r], z: (numCol(best.t, "height.z")?.[r] ?? 0) + (numCol(best.t, "height.tall")?.[r] ?? 0) / 2 };
     }
-    const z = cam.z ?? to.z;
-    return void (state.camera = snap || cam.z === undefined ? { ...to, zoom: 1 } : { x: cam.x + (to.x - cam.x) * k, y: cam.y + (to.y - cam.y) * k, z: z + (to.z - z) * k, zoom: 1 });
+    const at = cam.look;
+    const look = snap || !at ? to : { x: at.x + (to.x - at.x) * k, y: at.y + (to.y - at.y) * k, z: at.z + (to.z - at.z) * k };
+    return void (state.camera = { x: 0, y: 0, zoom: 1, look });
   }
   const v = def.camera?.zoom ? numVar(state.vars, def.camera.zoom, 1) : 1;
   const zoomTo = v >= MIN_ZOOM ? Math.min(v, MAX_ZOOM) : MIN_ZOOM; // NaN 은 비교가 거짓이라 하한이 된다
@@ -98,15 +99,18 @@ const PITCH_DEFAULT = 35, YAW_DEFAULT = -90, FOV_DEFAULT = 40;
 const PITCH_MIN = -89, PITCH_MAX = 89;
 const LIGHT_FROM: [number, number, number] = [-0.4, 0.5, 0.8], AMBIENT_DEFAULT = 0.45;
 
-/** camera.orbit 이 있는 씬의 눈: 바라보는 점(state.camera)에서 yaw 반대쪽으로 distance 만큼 물러나 pitch 만큼 내려다본다. orbit 이 없으면 undefined. def 는 씬이 적용된 정의 */
+/** camera.orbit 이 있는 씬의 눈: 바라보는 점(state.camera.look)에서 yaw 반대쪽으로 distance 만큼 물러나 pitch 만큼 내려다본다. orbit 이 없으면 undefined. def 는 씬이 적용된 정의 */
 export function orbitView(def: GameDef, cam: Camera, vars: Vars): View3d | undefined {
   const o = def.camera?.orbit;
   if (!o) return undefined;
   const val = (v: number | string | undefined, d: number) => (typeof v === "string" ? numVar(vars, v, d) : (v ?? d));
-  const pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, val(o.pitch, PITCH_DEFAULT)));
-  const dist = Math.max(1, val(o.distance, 1));
-  const [cy, sy] = cosSin(val(o.yaw, YAW_DEFAULT)), [cp, sp] = cosSin(pitch);
-  const target: [number, number, number] = [cam.x, cam.y, cam.z ?? 0];
+  // NaN 은 비교가 거짓이라 기본값·하한이 된다 (변수가 망가져도 화면이 비지 않게)
+  const fin = (v: number, d: number) => (v - v === 0 ? v : d);
+  const pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, fin(val(o.pitch, PITCH_DEFAULT), PITCH_DEFAULT)));
+  const dist = Math.max(1, fin(val(o.distance, 1), 1));
+  const [cy, sy] = cosSin(fin(val(o.yaw, YAW_DEFAULT), YAW_DEFAULT)), [cp, sp] = cosSin(pitch);
+  const at = cam.look ?? { x: 0, y: 0, z: 0 };
+  const target: [number, number, number] = [at.x, at.y, at.z];
   const l = def.light, f = l?.from;
   return {
     eye: [target[0] - cy * cp * dist, target[1] - sy * cp * dist, target[2] + sp * dist],
