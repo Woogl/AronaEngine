@@ -27,6 +27,40 @@ const MOUSE_BUTTON = ["left", "middle", "right"] as const;
 const STICK_DEAD = 0.25;
 
 /** 기울기 (길이 0~1 이상) → 스틱 토큰 "~x,y" (-100~100 정수), 데드존 안이면 undefined. 터치 조이스틱·게임패드가 같은 규칙을 쓴다 */
+const WHEEL_NOTCH_PX = 80; // 휠 한 칸으로 치는 거리 (보통 마우스는 한 칸에 100px)
+const WHEEL_LINE_PX = 40; // 줄 단위(deltaMode 1)로 오는 휠의 한 줄
+const WHEEL_QUEUE_MAX = 4; // 밀린 칸은 이만큼만 (트랙패드를 세게 밀어도 목록이 한참 굴러가지 않게)
+
+/** 휠: 굴린 거리를 칸으로 바꿔 줄을 세우고, 한 칸씩 틱을 하나 비워 가며 내준다.
+ *  트랙패드처럼 매 틱 이벤트가 와도 칸마다 "새로 누름"(ctx.pressed)이 된다 */
+export function wheelSteps() {
+  const queue: string[][] = [];
+  let distance = 0;
+  let gap = false;
+  return {
+    /** px 단위 세로 거리 dy 만큼 굴렸다 (방향이 바뀌면 남은 거리를 버린다) */
+    scroll(acts: string[], dy: number) {
+      if (Math.sign(dy) !== Math.sign(distance)) distance = 0;
+      distance += dy;
+      while (Math.abs(distance) >= WHEEL_NOTCH_PX) {
+        distance -= Math.sign(distance) * WHEEL_NOTCH_PX;
+        if (queue.length < WHEEL_QUEUE_MAX) queue.push(acts);
+      }
+    },
+    /** 이번 틱에 누를 액션 (칸 사이에는 빈 틱) */
+    next(): string[] {
+      if (gap || !queue.length) return ((gap = false), []);
+      gap = true;
+      return queue.shift() ?? [];
+    },
+    clear() {
+      queue.length = 0;
+      distance = 0;
+      gap = false;
+    },
+  };
+}
+
 export function stickToken(x: number, y: number, dead = STICK_DEAD): string | undefined {
   const len = Math.hypot(x, y);
   if (len <= dead) return undefined;
@@ -52,6 +86,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
   const mouseHeld = new Set<string>();
   // 한 틱보다 짧게 눌렀다 뗀 키·마우스·터치도 다음 틱에 한 번은 들어가게 기억한다 (빠른 탭이 사라지지 않게)
   const tapped = new Set<string>();
+  const wheel = wheelSteps();
   const mouseToAction = new Map<string, string[]>();
   for (const [name, a] of Object.entries(def.actions)) {
     for (const m of a.mouse ?? []) mouseToAction.set(m, [...(mouseToAction.get(m) ?? []), name]);
@@ -105,7 +140,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
   const up = (e: PointerEvent) => lift(e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left", e.pointerType !== "mouse");
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
-  // 휠 한 칸 = 그 틱에 한 번 누른 액션 (wheelUp·wheelDown 에 매핑한 것만, 그때만 페이지 스크롤을 막는다)
+  // 휠 한 칸(80px, 줄 단위면 2줄) = 한 번 누른 액션 (wheelUp·wheelDown 에 매핑한 것만, 그때만 페이지 스크롤을 막는다)
   canvas.addEventListener(
     "wheel",
     (e) => {
@@ -113,7 +148,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       if (!acts) return;
       e.preventDefault();
       onUserGesture();
-      for (const a of acts) tapped.add(a);
+      wheel.scroll(acts, e.deltaMode === 1 ? e.deltaY * WHEEL_LINE_PX : e.deltaY);
     },
     { passive: false },
   );
@@ -137,6 +172,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
     read(seats = def.players?.count ?? 1): string[] {
       const out = new Set([...held, ...mouseHeld, ...touchHeld, ...tapped].filter((a) => seats > 1 || !/^\d:/.test(a)));
       tapped.clear();
+      for (const a of wheel.next()) out.add(a);
       const pads = (navigator.getGamepads?.() ?? []).filter((gp): gp is Gamepad => !!gp);
       const seat = (i: number) => (i < seats ? i + 1 : 1); // 패드는 꽂힌 순서대로 1번·2번…, 남는 패드는 1번
       pads.forEach((gp, i) => {
@@ -175,6 +211,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       touchHeld.clear();
       touchStick = undefined;
       tapped.clear();
+      wheel.clear();
       mouseHeld.clear();
       tapPoint = undefined;
     },

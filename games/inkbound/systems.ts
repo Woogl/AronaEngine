@@ -112,7 +112,7 @@ const shape = {
   rewards: obj({ gold: pair(num()), eliteGold: pair(num()), choices: num(), rarity: arr(num(), "흔함·특별·희귀 비율"), eliteRarity: arr(num()), hint: str("카드를 고를 때 보이는 안내") }),
   shop: obj({ price: arr(num(), "희귀도별 카드 값 (1·2·3)"), jitter: num("카드 값 ± 흔들림"), rarity: arr(num(), "흔함·특별·희귀 비율"), cards: num(), relic: num(), remove: num() }),
   rest: obj({ healPct: num("쉬면 최대 체력의 몇 % 회복") }),
-  timing: obj({ enemyGap: num("적 행동 사이 틱"), endDelay: num("전투가 끝나고 넘어가기까지 틱"), lerp: num("카드가 목표 자리로 가는 비율 (0~1)") }),
+  timing: obj({ hitBlink: num("맞으면 깜빡이는 틱"), lunge: num("공격할 때 몸을 내미는 틱 (반은 나가고 반은 돌아온다)"), lungeStep: num("내미는 틱마다 px"), enemyGap: num("적 행동 사이 틱"), endDelay: num("전투가 끝나고 넘어가기까지 틱"), lerp: num("카드가 목표 자리로 가는 비율 (0~1)") }),
   layout: obj({
     handX: num(),
     handY: num(),
@@ -141,6 +141,23 @@ const shape = {
     choiceY: num("상점 카드 y"),
     rewardY: num("보상 카드 y"),
     lootY: num("보상 유물 그림 y"),
+    screenH: num("화면 높이 (view.y)"),
+    hideX: num("안 보이게 치워 둘 x (화면 밖)"),
+    barW: num("체력 막대 폭"),
+    barY: num("발에서 체력 막대까지"),
+    statusY: num("발에서 상태 글까지"),
+    shieldDx: num("체력 막대 왼끝에서 방어도 방패까지"),
+    ringDy: num("대상 고리: 발에서 아래로"),
+    foeHitW: num("적을 잡는 칸 폭"),
+    foeHitPad: num("적을 잡는 칸: 그림 높이에 더할 여유 (반은 발 아래)"),
+    dragSlop: num("이만큼 움직여야 끌기 (px)"),
+    priceDy: num("카드 아래 값표까지"),
+    mapDeckX: num(),
+    mapDeckY: num(),
+    closeX: num("덱 보기 닫기 버튼"),
+    closeY: num(),
+    deckTop: num("덱 보기 목록 위 끝"),
+    deckPad: num("덱 보기 목록 아래 여유"),
     npcX: num("만남 방 인물 x"),
     npcY: num("만남 방 인물 발 y"),
     meetX: num("만남 방 선택지 x"),
@@ -336,6 +353,13 @@ function child(ctx: Ctx, prefab: string, parent: number, ox: number, oy: number,
 }
 const inside = (pt: { x: number; y: number } | undefined, c: { x: number; y: number }, w: number, h: number): boolean =>
   !!pt && Math.abs(pt.x - c.x) * 2 <= w && Math.abs(pt.y - c.y) * 2 <= h;
+/** 포인터가 엔티티의 충돌 상자(collider) 안에 있나 */
+function onBox(ctx: Ctx, id: number, pt: { x: number; y: number } | undefined): boolean {
+  const l = ctx.locate(id);
+  if (!l) return false;
+  const c = core(l.t);
+  return inside(pt, { x: c.x[l.row], y: c.y[l.row] }, c.w[l.row], c.h[l.row]);
+}
 const ids = (ctx: Ctx, tag: string): number[] => ctx.rows(tag).map(({ t, row }) => t.ids[row]);
 function shuffle<T>(ctx: Ctx, a: T[]): T[] {
   for (let i = a.length - 1; i > 0; i--) {
@@ -497,11 +521,11 @@ function hurt(ctx: Ctx, p: P, tgt: Fighter, amount: number, from: number) {
   if (lost > 0) {
     ctx.emit(p.events.hit, tgt.id, from);
     popup(ctx, p, tgt.id, `-${lost}`, "#7a1010");
-    setN(ctx, tgt.id, F.blink.ticks, 12);
+    setN(ctx, tgt.id, F.blink.ticks, p.timing.hitBlink);
   } else popup(ctx, p, tgt.id, "막음", "#1d3a6b");
 }
 /** 몸을 앞으로 한 번 내민다 (공격 연출) */
-const lunge = (ctx: Ctx, id: number) => setN(ctx, id, F.fighter.kick, 12);
+const lunge = (ctx: Ctx, p: P, id: number) => setN(ctx, id, F.fighter.kick, p.timing.lunge);
 
 /** 싸우는 자 아래 정보 (체력 막대·글자·방어도·상태) */
 function refreshFighter(ctx: Ctx, p: P, id: number) {
@@ -533,12 +557,13 @@ function spawnFighter(ctx: Ctx, p: P, prefab: string, x: number, y: number, hp: 
   ctx.setField(e, F.fighter.hp, hp);
   ctx.setField(e, F.fighter.maxHp, maxHp);
   ctx.setField(e, F.fighter.homeX, x);
-  const barW = 120;
-  const back = child(ctx, p.prefabs.barBack, e, 0, 18, x, y);
-  const bar = child(ctx, p.prefabs.barFill, e, 0, 18, x, y);
-  const hpText = child(ctx, p.prefabs.hpText, e, 0, 18, x, y);
-  const shield = child(ctx, p.prefabs.shield, e, -barW / 2 - 14, 18, x, y);
-  const status = child(ctx, p.prefabs.status, e, 0, 40, x, y);
+  const lay = p.layout;
+  const barW = lay.barW;
+  const back = child(ctx, p.prefabs.barBack, e, 0, lay.barY, x, y);
+  const bar = child(ctx, p.prefabs.barFill, e, 0, lay.barY, x, y);
+  const hpText = child(ctx, p.prefabs.hpText, e, 0, lay.barY, x, y);
+  const shield = child(ctx, p.prefabs.shield, e, -barW / 2 - lay.shieldDx, lay.barY, x, y);
+  const status = child(ctx, p.prefabs.status, e, 0, lay.statusY, x, y);
   void back;
   ctx.setField(e, F.fighter.bar, bar);
   ctx.setField(e, F.fighter.barW, barW);
@@ -659,7 +684,7 @@ function startBattle(ctx: Ctx, p: P) {
     ctx.setField(nameTag, F.parent.oy, -e.tall - 8);
     ctx.setField(icon, F.intent_info.name, nameTag);
   });
-  ctx.spawn(p.prefabs.ring, { pos: { x: -400, y: lay.enemyY + 6 } });
+  ctx.spawn(p.prefabs.ring, { pos: { x: lay.hideX, y: lay.enemyY + lay.ringDy } });
   ctx.spawn(p.prefabs.cursor, { pos: { x: 0, y: lay.handY } });
   ctx.spawn(p.prefabs.endTurn, { pos: { x: lay.endX, y: lay.endY } });
   // 덱: 섞어서 뽑을 더미로
@@ -735,7 +760,7 @@ function playCard(ctx: Ctx, p: P, cardId: number, target: number) {
     hero.block += card.block;
     ctx.emit(p.events.guard, hero.id);
   }
-  if (card.dmg || card.burst) lunge(ctx, hero.id);
+  if (card.dmg || card.burst) lunge(ctx, p, hero.id);
   for (const t of targets) {
     const f = fighter(ctx, t);
     for (let h = 0; h < (n0(card.hits) || 1) && card.dmg; h++) hurt(ctx, p, f, damageOf(card.dmg, hero, f), hero.id);
@@ -796,7 +821,7 @@ function foeAct(ctx: Ctx, p: P, id: number) {
   const me = fighter(ctx, id);
   const hero = fighter(ctx, heroId(ctx));
   if (m.dmg) {
-    lunge(ctx, id);
+    lunge(ctx, p, id);
     for (let h = 0; h < (n0(m.hits) || 1); h++) hurt(ctx, p, hero, damageOf(m.dmg, me, hero), id);
   }
   if (m.block) {
@@ -842,7 +867,8 @@ function foeAt(ctx: Ctx, p: P): number {
   for (const id of foes(ctx)) {
     const at = posOf(ctx, id);
     const tall = p.enemies[getS(ctx, id, F.foe.kind)].tall;
-    if (inside(pt, { x: at.x, y: at.y + 30 - (tall + 60) / 2 }, 150, tall + 60)) return id;
+    const pad = p.layout.foeHitPad;
+    if (inside(pt, { x: at.x, y: at.y + pad / 2 - (tall + pad) / 2 }, p.layout.foeHitW, tall + pad)) return id;
   }
   return 0;
 }
@@ -872,7 +898,7 @@ function battle(ctx: Ctx, p: P) {
     const dir = id === hero ? 1 : -1;
     if (kick > 0) setN(ctx, id, F.fighter.kick, kick - 1);
     const l = ctx.locate(id);
-    if (l) core(l.t).x[l.row] = home + dir * (kick > 6 ? (12 - kick) * 5 : kick * 5);
+    if (l) core(l.t).x[l.row] = home + dir * p.timing.lungeStep * (kick > p.timing.lunge / 2 ? p.timing.lunge - kick : kick);
   }
   const hand = pileOf(ctx, "hand");
   const living = foes(ctx);
@@ -941,7 +967,7 @@ function battle(ctx: Ctx, p: P) {
     const hovered = v[V.drag] ? foeAt(ctx, p) : 0;
     const t = hovered || (needs ? targetFoe(ctx) : 0);
     const at = t ? posOf(ctx, t) : undefined;
-    place(ctx, ring, at ? at.x : -400, p.layout.enemyY + 6);
+    place(ctx, ring, at ? at.x : p.layout.hideX, p.layout.enemyY + p.layout.ringDy);
   }
 }
 
@@ -978,7 +1004,7 @@ function heroInput(ctx: Ctx, p: P, hand: number[]) {
   }
   // 마우스·터치
   if (ctx.pressed.has(act.click) && pt) {
-    if (endBtn !== undefined && inside(pt, posOf(ctx, endBtn), 120, 48)) {
+    if (endBtn !== undefined && onBox(ctx, endBtn, pt)) {
       endHeroTurn(ctx, p);
       return;
     }
@@ -1002,7 +1028,7 @@ function heroInput(ctx: Ctx, p: P, hand: number[]) {
   if (v[V.drag] && !ctx.input.has(act.click)) {
     v[V.drag] = false;
     const c = selCard();
-    const moved = pt ? Math.abs(pt.x - v[V.pressX]) + Math.abs(pt.y - v[V.pressY]) > 24 : false;
+    const moved = pt ? Math.abs(pt.x - v[V.pressX]) + Math.abs(pt.y - v[V.pressY]) > p.layout.dragSlop : false;
     if (c !== undefined && moved && pt) {
       const card = cardOf(p, getS(ctx, c, F.card.id));
       const foe = foeAt(ctx, p);
@@ -1129,7 +1155,7 @@ function mapScreen(ctx: Ctx, p: P) {
     }
     const here = nodePos(p, v[V.node]);
     ctx.spawn(p.prefabs.token, { pos: here });
-    ctx.spawn(p.prefabs.mapDeck, { pos: { x: 70, y: 505 } });
+    ctx.spawn(p.prefabs.mapDeck, { pos: { x: p.layout.mapDeckX, y: p.layout.mapDeckY } });
     v[V.pick] = 0;
     v[V.walking] = false;
     return;
@@ -1139,7 +1165,7 @@ function mapScreen(ctx: Ctx, p: P) {
   const pt = ctx.pointer;
   // 덱 보기
   const deckBtn = ids(ctx, C.map_deck)[0];
-  if (ctx.pressed.has(act.deck) || (ctx.pressed.has(act.click) && deckBtn !== undefined && inside(pt, posOf(ctx, deckBtn), 120, 40))) {
+  if (ctx.pressed.has(act.deck) || (ctx.pressed.has(act.click) && deckBtn !== undefined && onBox(ctx, deckBtn, pt))) {
     v[V.deckMode] = "view";
     ctx.push("deck");
     return;
@@ -1207,7 +1233,7 @@ function offerCards(ctx: Ctx, p: P, cards: string[], prices: number[], y: number
     ctx.setField(e, F.card.pile, "offer");
     ctx.setField(e, F.card.price, prices[i] ?? 0);
     if (prices[i]) {
-      const tag = ctx.spawn(p.prefabs.price, { pos: { x, y: y + lay.cardH / 2 + 18 } });
+      const tag = ctx.spawn(p.prefabs.price, { pos: { x, y: y + lay.cardH / 2 + lay.priceDy } });
       ctx.setField(tag, F.label.text, `${prices[i]} 금화`);
       ctx.setField(e, F.card.tag, tag);
     }
@@ -1395,8 +1421,8 @@ function deckScreen(ctx: Ctx, p: P) {
       ctx.setField(e, F.card.order, k);
       if (!pickable(id)) ctx.setField(e, F.look.alpha, 0.35);
     });
-    ctx.spawn(p.prefabs.cursor, { pos: { x: -200, y: 0 } });
-    ctx.spawn(p.prefabs.close, { pos: { x: 900, y: 34 } });
+    ctx.spawn(p.prefabs.cursor, { pos: { x: lay.hideX, y: 0 } });
+    ctx.spawn(p.prefabs.close, { pos: { x: lay.closeX, y: lay.closeY } });
     v[V.scroll] = 0;
     v[V.listSel] = mode === "view" ? -1 : 0;
     v[V.deckTitle] = mode === "upgrade" ? "강화할 카드를 고르세요" : mode === "remove" ? `없앨 카드를 고르세요 (${p.shop.remove} 금화)` : `덱 ${deck.length}장`;
@@ -1404,10 +1430,10 @@ function deckScreen(ctx: Ctx, p: P) {
   }
   const cards = pileOf(ctx, "list");
   const rows = Math.ceil(cards.length / lay.deckCols);
-  const maxScroll = Math.max(0, lay.deckY0 + (rows - 1) * lay.deckDy + lay.cardH / 2 + 16 - 540);
+  const maxScroll = Math.max(0, lay.deckY0 + (rows - 1) * lay.deckDy + lay.cardH / 2 + lay.deckPad - lay.screenH);
   const close = ids(ctx, C.close)[0];
   const pt = ctx.pointer;
-  if (ctx.pressed.has(act.back) || (ctx.pressed.has(act.click) && close !== undefined && inside(pt, posOf(ctx, close), 60, 40))) {
+  if (ctx.pressed.has(act.back) || (ctx.pressed.has(act.click) && close !== undefined && onBox(ctx, close, pt))) {
     v[V.deckPicked] = "";
     ctx.pop();
     return;
@@ -1429,8 +1455,8 @@ function deckScreen(ctx: Ctx, p: P) {
     for (const [a, d] of dirs) if (ctx.pressed.has(a)) v[V.listSel] = Math.min(n - 1, Math.max(0, v[V.listSel] + d));
     const selRow = Math.floor(v[V.listSel] / lay.deckCols);
     const y = lay.deckY0 + selRow * lay.deckDy - v[V.scroll];
-    if (y + lay.cardH / 2 > 540) v[V.scroll] += y + lay.cardH / 2 - 530;
-    if (y - lay.cardH / 2 < 70) v[V.scroll] -= 70 - (y - lay.cardH / 2);
+    if (y + lay.cardH / 2 > lay.screenH) v[V.scroll] += y + lay.cardH / 2 - (lay.screenH - lay.deckPad);
+    if (y - lay.cardH / 2 < lay.deckTop) v[V.scroll] -= lay.deckTop - (y - lay.cardH / 2);
   }
   v[V.scroll] = Math.min(maxScroll, Math.max(0, v[V.scroll]));
   cards.forEach((e, k) => {
@@ -1438,7 +1464,7 @@ function deckScreen(ctx: Ctx, p: P) {
     const y = lay.deckY0 + Math.floor(k / lay.deckCols) * lay.deckDy - v[V.scroll];
     place(ctx, e, x, y);
     aim(ctx, e, x, y);
-    if (mode !== "view" && pt && y > 70 && inside(pt, { x, y }, lay.cardW, lay.cardH)) {
+    if (mode !== "view" && pt && y > lay.deckTop && inside(pt, { x, y }, lay.cardW, lay.cardH)) {
       v[V.listSel] = k;
       if (ctx.pressed.has(act.click) && pickable(getS(ctx, e, F.card.id))) choose(e);
     }

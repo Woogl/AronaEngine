@@ -189,11 +189,9 @@ test("만남 방에서 선택지를 고르면 그 값을 치르고 효과를 얻
   assert.equal(vars(poor.state)[V.gold], 10);
 });
 
-test("덱 보기에서 휠을 굴리면 목록이 넘어가고, 닫으면 지도로 돌아온다", () => {
+test("덱 보기에서 휠을 굴리면 목록이 넘어가고, Esc 나 닫기 버튼으로 지도로 돌아온다", () => {
   const deck = Array.from({ length: 24 }, () => "strike").join(" ");
   const sc = scenario(game).wait(25).tap("play").wait(2);
-  const s0: State = { ...sc.state };
-  void s0;
   vars(sc.state)[V.deck] = deck;
   sc.tap("deck").wait(2);
   assert.equal(sc.state.scene, "deck");
@@ -201,6 +199,11 @@ test("덱 보기에서 휠을 굴리면 목록이 넘어가고, 닫으면 지도
   sc.tap("scrolldown");
   assert.ok(entitiesWith(sc.state, C.card)[0].pos.y < y0, "아래로 넘겼다");
   sc.tap("back");
+  assert.equal(sc.state.scene, "map");
+  // 닫기 버튼은 보이는 상자 어디를 눌러도 닫힌다 (가장자리 포함)
+  sc.tap("deck").wait(2);
+  const close = entitiesWith(sc.state, C.close)[0];
+  sc.hold(["click", `@${Math.round(close.pos.x + close.collider.w / 2 - 2)},${Math.round(close.pos.y)}`], 1).wait(2);
   assert.equal(sc.state.scene, "map");
 });
 
