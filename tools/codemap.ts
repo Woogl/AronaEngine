@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { layerOf, SOURCE_FILE } from "./deps.ts";
+import { GAME_ROOTS, gameFolders } from "../engine/test/game-dirs.ts";
 
 /** 이 줄 수를 넘으면 쪼개라고 경고한다 (실패는 아님) */
 export const BIG_FILE_LINES = 400;
@@ -13,7 +14,8 @@ const FOLDERS: Record<string, string> = {
   "engine": "엔진. 폴더가 곧 층: sim/ 결정론 시뮬레이션(DOM 모름) · browser/ 렌더·소리·입력 · test/ 계약 테스트 (tools/deps.ts)",
   modules: "기능 모듈: 게임 행동 하나씩(점프 조작·순찰·밟기·스폰 등), game.json 의 use 로 켠다 (docs/rules/code.md)",
   tools: "npm 스크립트로 돌리는 CLI·검사기 (package.json scripts)",
-  games: "게임 하나 = 폴더 하나 (구조: docs/rules/game.md 게임 폴더 구조)",
+  games: "샘플 게임: 게임 하나 = 폴더 하나 (구조: docs/rules/game.md 게임 폴더 구조)",
+  community: "커뮤니티 게임: 다른 사람이 PR 로 올린 게임, 구조는 games/ 와 같다 (CONTRIBUTING.md)",
 };
 
 /** 첫 줄 `// 설명` (BOM 무시). 없으면 undefined */
@@ -52,10 +54,11 @@ export function codeMap(): MapResult {
   section("engine", FOLDERS["engine"]);
   if (existsSync("modules")) section("modules", FOLDERS.modules);
   section("tools", FOLDERS.tools);
-  out.push(`games/ — ${FOLDERS.games}`);
-  for (const id of readdirSync("games").sort()) {
-    const json = `games/${id}/game.json`;
-    if (!existsSync(json)) continue;
+  for (const root of GAME_ROOTS) {
+    if (!existsSync(root)) continue;
+    out.push(`${root}/ — ${FOLDERS[root]}`);
+    for (const { id, dir } of gameFolders(".", [root])) {
+    const json = `${dir}/game.json`;
     let def: { title?: unknown; description?: unknown };
     try {
       def = JSON.parse(readFileSync(json, "utf8").replace(BOM, "")) as typeof def;
@@ -63,6 +66,7 @@ export function codeMap(): MapResult {
       def = { title: "⚠ game.json 을 읽을 수 없음", description: "npm run format 으로 확인" };
     }
     out.push(`  ${id}/ — ${String(def.title)}: ${String(def.description)}`);
+    }
   }
   out.push("  (게임 폴더 파일의 역할은 모든 게임이 같다: docs/rules/game.md 게임 폴더 구조)", "");
   return { text: out.join("\n"), missing, big };

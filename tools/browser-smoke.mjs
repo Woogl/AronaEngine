@@ -1,10 +1,11 @@
 // 실제 브라우저(Chromium)에서 빌드 결과를 열어 __engine API로 조작하고 스크린샷을 남긴다.
 //   node tools/browser-smoke.mjs breakout
-// 확인하는 것: 페이지 오류 없음, 빈 화면 아님, 결정론적 스텝, 씬 전환(시작 버튼), 파티클, 게임패드 입력, 마우스 입력(followPointer 게임)
+// 확인하는 것: 커뮤니티 게임은 격리 틀까지, 페이지 오류 없음, 빈 화면 아님, 결정론적 스텝, 씬 전환(시작 버튼), 파티클, 게임패드 입력, 마우스 입력(followPointer 게임)
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"); // 처음 한 번: npx playwright install chromium
 import { resolve } from "node:path";
 import { blankReason, frameStats } from "./frame-stats.ts";
+import { enginePage } from "./game-page.ts";
 const game = process.argv[2] ?? "breakout";
 // 렌더러는 WebGPU 하나다. CI(리눅스)는 Playwright Chromium 의 소프트웨어 WebGPU(SwiftShader), Windows 는 설치된 Edge 로 돈다
 // (Playwright 기본 headless 브라우저는 Windows 에서 WebGPU 장치를 만들지 못한다). ARONA_BROWSER=chrome 등으로 바꿀 수 있다
@@ -33,7 +34,7 @@ await page.addInitScript(() => {
   // 둘째 패드는 window.__pad2 에 버튼을 넣는 동안만 꽂혀 있다
   navigator.getGamepads = () => [pad(0, window.__axes, window.__pad), ...(window.__pad2 ? [pad(1, [0, 0, 0, 0], window.__pad2)] : [])];
 });
-await page.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42" + present);
+await page.goto("file://" + resolve(enginePage(game)) + "?seed=42" + present);
 await page.waitForFunction(() => window.__engine && window.__engine.renderer() !== "pending");
 {
   const kind = await page.evaluate(() => window.__engine.renderer());
@@ -231,7 +232,7 @@ checks.edit = await page.evaluate(() => {
   const phone = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
   phone.on("pageerror", (e) => errors.push(String(e)));
   phone.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await phone.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42&touch=1" + present);
+  await phone.goto("file://" + resolve(enginePage(game)) + "?seed=42&touch=1" + present);
   await phone.waitForFunction(() => window.__engine && window.__engine.renderer() !== "pending");
   await phone.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
   const hasPlayer = () => phone.evaluate(() => window.__engine.dump().entities.some((e) => "player" in e.components));
@@ -282,6 +283,21 @@ checks.edit = await page.evaluate(() => {
   }
   await phone.close();
 }
+// 커뮤니티 게임: 격리 틀(dist/<id>.html)이 sandbox iframe 안에서 게임을 WebGPU 로 띄우고, 그 안에서는 사이트 저장소·바깥 페이지에 닿지 못해야 한다 (tools/game-page.ts)
+if (enginePage(game) !== `dist/${game}.html`) {
+  const outer = await browser.newPage({ viewport: { width: 800, height: 500 } });
+  outer.on("pageerror", (e) => errors.push(`틀: ${e}`));
+  outer.on("console", (m) => m.type() === "error" && errors.push(`틀: ${m.text()}`));
+  await outer.goto("file://" + resolve(`dist/${game}.html`) + "?seed=42" + present);
+  const frame = (await (await outer.waitForSelector("#arona-frame")).contentFrame());
+  await frame.waitForFunction(() => window.__engine && window.__engine.renderer() !== "pending");
+  checks.frameWebgpu = (await frame.evaluate(() => window.__engine.renderer())) === "webgpu";
+  checks.frameIsolated = await frame.evaluate(() => {
+    const blocked = (f) => { try { f(); return false; } catch { return true; } };
+    return blocked(() => localStorage.length) && blocked(() => top.location.href);
+  });
+  await outer.close();
+}
 console.log(JSON.stringify({ ...r, checks, errors }));
 } finally {
   await browser.close();
@@ -312,6 +328,8 @@ const WHY = {
   touchMove: "?touch=1 휴대폰 화면: 이동 조작이 있는 씬에 player 엔티티와 이동 조작([data-touch])이 있어야 하고, 그것을 오른쪽으로 밀면 입력에 right 가 들어가고 player 엔티티가 오른쪽으로 가야 한다 (touch.ts)",
   touchMulti: "?touch=1: 이동 조작을 민 채 다른 손가락으로 첫 버튼을 누르면 같은 틱 입력에 right 와 그 버튼 액션이 함께 있어야 한다 (멀티터치)",
   touchRelease: "?touch=1: 손가락을 모두 떼면 다음 틱 입력에 누른 액션이 남지 않아야 한다",
+  frameWebgpu: "커뮤니티 게임 틀(dist/<id>.html)의 sandbox iframe 안에서 게임이 WebGPU 로 떠야 한다 (tools/game-page.ts 의 SANDBOX·FRAME_ALLOW)",
+  frameIsolated: "커뮤니티 게임 틀의 iframe 안에서는 localStorage 와 top.location 이 막혀야 한다 (sandbox 에 allow-same-origin 이 없다)",
 };
 if (errors.length || failed.length) {
   console.error(["스모크 실패:", ...failed.map(([k]) => ` - ${k}: ${WHY[k] ?? ""}`), ...errors].join("\n"));
