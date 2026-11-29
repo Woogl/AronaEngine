@@ -40,7 +40,7 @@
   ],
   "bgm": "hall",
   "vars": {"lvl":1},
-  "systems": [{"use":"followParent"},{"use":"sceneChange","with":{"action":"start","scene":"play","afterTicks":30}}],
+  "systems": [{"use":"sceneChange","with":{"action":"start","scene":"play","afterTicks":30}}],
   "hud": [
     {"text":"EMBER CRYPT","x":480,"y":150,"align":"center","size":72,"color":"#ffcf6a"},
     {"text":"꺼져 가는 지하 묘지, 뼈의 파수꾼을 쓰러뜨려라","x":480,"y":196,"align":"center","size":20,"color":"#d8cfe8"},

@@ -189,7 +189,6 @@
     {"use":"orient","with":{"tag":"missile"}},
     {"use":"moveAndCollide","with":{"tag":["player","foe"]}},
     {"use":"move","with":{"tag":["missile","bolt","fx","label"]}},
-    {"use":"followParent"},
     {"use":"overlap","with":{"a":"missile","b":"player","event":"hit"}},
     {"use":"overlap","with":{"a":"bolt","b":"foe","event":"burn"}},
     {"use":"overlap","with":{"a":"player","b":"loot","event":"grab"}},

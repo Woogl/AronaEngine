@@ -366,7 +366,7 @@ export function gameSchema(registry: SystemRegistry): S {
             onLose: str,
             result: { enum: ["won", "lost"], description: "결과 화면 씬: 헤드리스는 여기서 판 종료" },
             backdrop,
-            dark: { ...str, description: "2D 어둠 색 (#rrggbb): 월드 층에 곱한다. glow 컴포넌트 엔티티 둘레만 밝다" },
+            dark: { ...str, description: "2D 어둠 색 (#rgb·#rrggbb, #fff = 어둠 없음): 월드 층에 곱한다. glow 컴포넌트 엔티티 둘레만 밝다" },
             transition,
             touch: { ...touchSchema, description: "이 씬의 터치 조작 (없으면 게임의 touch, 버튼 위젯이 있는 씬은 없음)" },
           }),
@@ -412,7 +412,7 @@ export function gameSchema(registry: SystemRegistry): S {
         touch: touchSchema,
         pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
         backdrop,
-        dark: { ...str, description: "2D 어둠 색 (#rrggbb): 월드 층에 곱한다. glow 컴포넌트 엔티티 둘레만 밝다" },
+        dark: { ...str, description: "2D 어둠 색 (#rgb·#rrggbb, #fff = 어둠 없음): 월드 층에 곱한다. glow 컴포넌트 엔티티 둘레만 밝다" },
         shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
         transition,
         post: {

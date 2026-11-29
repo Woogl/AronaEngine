@@ -44,6 +44,7 @@ test("검증: 입체 조각의 도형·크기·자리·색, 3D 카메라와 빛�
   bad({ camera: { follow: "hero", orbit: { distance: "nope" } } }, "camera.orbit.distance");
   bad({ camera: { follow: "hero", orbit: { distance: 100, yaw: "missing" } } }, "camera.orbit.yaw");
   bad({ camera: { follow: "hero", orbit: { distance: 100 }, lookahead: 10 } }, "orbit 과 lookahead");
+  bad({ dark: "#202030" }, "dark: 2D 어둠은 3D 씬(camera.orbit)에 쓸 수 없다");
   bad({ hud: [{ repeat: "turn", icon: "crate", x: 0, y: 0 }] }, "hud: 없는 스프라이트 icon");
   bad({ backdrop: { layers: [{ sprite: "crate", y: 0 }] } }, "backdrop.layers");
   bad({ sprites: { crate, doll: { size: { x: 10, y: 10 }, bones: [{ name: "body", x: 0, y: 0, sprite: "crate" }] } } }, "bones[0].sprite");

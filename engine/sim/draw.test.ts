@@ -322,6 +322,23 @@ test("2D 어둠(dark): 월드 층 뒤·HUD 앞에 shade 하나, glow 엔티티�
   // dark 가 없으면 shade 도 없다 (glow 는 아무 일도 하지 않는다)
   const plain = { ...d, dark: undefined };
   assert.ok(!buildFrame(plain, createState(plain, 1)).cmds.some((c) => c.k === "shade"));
+  // #fff 는 어둠 없음: 곱해도 그대로라 shade 를 내지 않는다
+  for (const white of ["#fff", "#FFFFFF"]) assert.ok(!buildFrame({ ...d, dark: white }, createState(d, 1)).cmds.some((c) => c.k === "shade"));
+  // 흔들림: 빛도 월드 층과 같이 움직인다 (배율 1 이면 카메라를 정수로 맞춘 뒤)
+  s.camera.zoom = 1;
+  const shaken = buildFrame(d, s, { shake: { x: 3.4, y: -2 } }).cmds.find((c) => c.k === "shade");
+  assert.deepEqual(shaken?.k === "shade" && shaken.lights[0], { x: 17, y: 22, r: 20, color: "#ffaa66" });
+  // look.alpha 만큼 약한 빛, 0 이면 없다
+  const faint = structuredClone(d);
+  faint.prefabs.lamp.components!.look = { alpha: 0.5 };
+  const fl = buildFrame(faint, createState(faint, 1)).cmds.find((c) => c.k === "shade");
+  assert.deepEqual(fl?.k === "shade" && fl.lights[0], { x: 30, y: 20, r: 20, color: "#ffaa66", alpha: 0.5 });
+  faint.prefabs.lamp.components!.look = { alpha: 0 };
+  const off = buildFrame(faint, createState(faint, 1)).cmds.find((c) => c.k === "shade");
+  assert.deepEqual(off?.k === "shade" && off.lights.length, 1);
+  // 월드 명령(파티클)은 어둠 아래, overlay(디버그 히트박스)는 어둠 위·HUD 아래
+  const o = buildFrame(d, createState(d, 1), { world: [{ k: "rect", x: 1, y: 1, w: 1, h: 1, color: "#111" }], overlay: [{ k: "rect", x: 2, y: 2, w: 1, h: 1, color: "#222" }] });
+  assert.deepEqual(o.cmds.slice(-4).map((c) => (c.k === "rect" ? c.color : c.k)), ["#111", "shade", "#222", "text"]);
 
   const bad = (edit: (e: GameDef) => void) => {
     const e = structuredClone(d);
@@ -330,6 +347,7 @@ test("2D 어둠(dark): 월드 층 뒤·HUD 앞에 shade 하나, glow 엔티티�
   };
   assert.match(bad((e) => (e.dark = "navy")), /dark: #rgb·#rrggbb 색 필요 \("navy"\)/);
   assert.match(bad((e) => (e.dark = "#20203080")), /dark: #rgb·#rrggbb 색 필요/);
+  assert.match(bad((e) => ((e.startScene = "a"), (e.scenes = { a: { dark: "dim" } }))), /scenes\.a: dark: #rgb·#rrggbb 색 필요 \("dim"\)/);
   assert.match(bad((e) => (e.prefabs.lamp.components!.glow.r = 0)), /prefabs\.lamp\.components\.glow\.r: 양수 필요 \(0\)/);
   assert.match(bad((e) => (e.prefabs.lamp.components!.glow.color = "red")), /prefabs\.lamp\.components\.glow\.color: #rgb·#rrggbb 색 필요/);
 });
@@ -338,14 +356,23 @@ test("2D 어둠(dark): 씬이 게임의 어둠을 덮어쓰고, 올린 씬은 �
   const d = def({
     dark: "#202030",
     startScene: "cave",
-    scenes: { cave: {}, day: { dark: "#fff" }, pause: { initial: [], hud: [] } },
+    scenes: { cave: {}, day: { dark: "#fff" }, dusk: { dark: "#806060" }, pause: { initial: [], hud: [] } },
   });
   assert.deepEqual(validateDef(d, builtinSystems), []);
   const shades = (s: State) => buildFrame(d, s).cmds.filter((c) => c.k === "shade").map((c) => c.k === "shade" && c.color);
   const s = createState(d, 1);
   assert.deepEqual(shades(s), ["#202030"]);
-  assert.deepEqual(shades({ ...s, scene: "day" }), ["#fff"]);
+  assert.deepEqual(shades({ ...s, scene: "day" }), [], "#fff 는 어둠 없음");
+  assert.deepEqual(shades({ ...s, scene: "dusk" }), ["#806060"]);
   // 어두운 씬 위에 올린 씬: 아래 씬의 어둠 한 번뿐 (올린 씬은 게임의 dark 를 물려받아 또 곱하지 않는다)
   const { below: _b, ...under } = s;
   assert.deepEqual(shades({ ...s, scene: "pause", below: [under] }), ["#202030"]);
+  // 올린 씬이 자기 어둠을 적으면 한 번 더 곱한다 (자기 엔티티의 빛으로)
+  const e = structuredClone(d);
+  e.prefabs.lamp = { components: { glow: { r: 9 } }, collider: { w: 0, h: 0 } };
+  e.scenes!.pause = { dark: "#101010", initial: [{ prefab: "lamp", pos: { x: 5, y: 5 } }], hud: [] };
+  assert.deepEqual(validateDef(e, builtinSystems), []);
+  const top = createState(e, 1), paused = { ...createState({ ...e, startScene: "pause" }, 1), below: [(({ below: _x, ...u }) => u)(top)] };
+  const both = buildFrame(e, paused).cmds.filter((c) => c.k === "shade");
+  assert.deepEqual(both.map((c) => c.k === "shade" && [c.color, c.lights.map((l) => l.r)]), [["#202030", []], ["#101010", [9]]]);
 });

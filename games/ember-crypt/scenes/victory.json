@@ -34,7 +34,7 @@
   "initial": [{"prefab":"hero_demo","pos":{"x":480,"y":360}},{"prefab":"lamp","pos":{"x":480,"y":440}}],
   "result": "won",
   "bgm": "hall",
-  "systems": [{"use":"followParent"},{"use":"sceneChange","with":{"action":"start","scene":"title","afterTicks":60}}],
+  "systems": [{"use":"sceneChange","with":{"action":"start","scene":"title","afterTicks":60}}],
   "hud": [
     {"text":"파수꾼을 쓰러뜨렸다","x":480,"y":170,"align":"center","size":60,"color":"#ffcf6a"},
     {"text":"묘지에 다시 불이 켜진다","x":480,"y":210,"align":"center","size":18,"color":"#d8cfe8"},

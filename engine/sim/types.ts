@@ -247,7 +247,8 @@ export interface SceneDef {
   /** 결과 화면 씬. 헤드리스/봇/sim 은 이 씬에 들어가면 판이 끝난 것으로 보고 이 값을 status 로 보고한다 */
   result?: "won" | "lost";
   backdrop?: BackdropDef;
-  dark?: string; // 이 씬의 어둠 색 (없으면 게임의 dark)
+  /** 이 씬의 어둠 색 (없으면 게임의 dark, #fff 면 어둠 없음) */
+  dark?: string;
   light?: LightDef;
   /** 3D 지형 (높이맵, camera.orbit 씬) */
   terrain?: TerrainDef;

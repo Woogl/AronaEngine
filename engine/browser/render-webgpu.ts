@@ -309,7 +309,7 @@ export async function createWebGpuRenderer(
           const start = n;
           for (const l of c.lights) {
             const col = parseColor(l.color);
-            put(n++, l.x - l.r, l.y - l.r, l.r * 2, l.r * 2, 0, 0, 0, 0, col, col, 5, 0);
+            put(n++, l.x - l.r, l.y - l.r, l.r * 2, l.r * 2, 0, 0, 0, 0, col, col, 5, 0, l.alpha);
           }
           const map = lightMap(shades.push({ color: parseColor(c.color), start, count: n - start }) - 1);
           mark(map.bind, "multiply");
