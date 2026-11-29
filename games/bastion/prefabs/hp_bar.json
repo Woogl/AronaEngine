@@ -3,5 +3,5 @@
   "components": {"bar":{"w":30}},
   "collider": {"w":30,"h":4},
   "color": "#7dff8e",
-  "z": 9
+  "z": 10
 }

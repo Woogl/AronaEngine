@@ -1,1 +1,1 @@
-{"$schema":"../../../schema/parts/prefabs.schema.json","sprite":"island"}
+{"$schema":"../../../schema/parts/prefabs.schema.json","components":{"height":{"z":0}},"sprite":"island"}

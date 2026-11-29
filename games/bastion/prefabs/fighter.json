@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "flyer",
+  "components": {"enemy":{"hp":16,"bounty":6},"walk":{"speed":120}},
+  "collider": {"w":64,"h":64},
+  "sprite": "fighter",
+  "children": [
+    {"prefab":"fighter_shadow","offset":{"x":14,"y":22},"flip":false},
+    {"prefab":"hp_bar","offset":{"x":0,"y":-30},"flip":false}
+  ]
+}

@@ -6,8 +6,8 @@ import { tileAt } from "../../engine/sim/tilemap.ts";
 import type { GameDef } from "../../engine/sim/types.ts";
 import { C, vars } from "./components.gen.ts";
 
-/** 봇이 지을 순서 (타워 번호 = vars.pick: 0 볼트·1 서리·2 박격). 끝나면 처음부터 되풀이한다 */
-const ORDER = [0, 0, 1, 2, 0, 2, 1, 2];
+/** 봇이 지을 순서 (포탑 번호 = vars.pick: 0 기관총·1 대포·2 대공 미사일). 끝나면 처음부터 되풀이한다 */
+const ORDER = [0, 0, 2, 1, 0, 2, 1, 1];
 const KEYS = ["one", "two", "three"];
 /** 자리 점수를 매길 때 보는 거리 (칸) */
 const NEAR_TILES = 2;
@@ -39,7 +39,7 @@ export const builder: Policy = (s, def) => {
   const v = vars(s);
   const towers = entities(s).filter((e) => has(e, C.tower));
   const want = ORDER[towers.length % ORDER.length];
-  if (v.money < [v.boltCost, v.frostCost, v.mortarCost][want]) return [];
+  if (v.money < [v.gunCost, v.cannonCost, v.missileCost][want]) return [];
   if (v.pick !== want) return [KEYS[want]];
   const spot = spots(def).find((p) => !towers.some((t) => t.pos.x === p.x && t.pos.y === p.y));
   return spot ? ["tap", `@${spot.x},${spot.y}`] : [];

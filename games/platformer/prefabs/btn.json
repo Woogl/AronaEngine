@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "ui_button",
+  "components": {"button":{"outline":"#0000"},"label":{"size":32},"wide_button":{}},
+  "collider": {"w":256,"h":72},
+  "color": "#0000",
+  "sprite": "btn"
+}

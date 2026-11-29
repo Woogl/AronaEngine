@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "card",
-  "components": {"card":{"index":0},"label":{"text":"1 볼트 · {boltCost}"}}
-}

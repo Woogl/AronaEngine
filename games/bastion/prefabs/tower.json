@@ -1,7 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "components": {"tower":{},"look":{}},
-  "collider": {"w":48,"h":48},
-  "z": 5,
-  "children": [{"prefab":"pad","flip":false}]
+  "collider": {"w":64,"h":64},
+  "z": 6
 }

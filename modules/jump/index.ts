@@ -1,6 +1,7 @@
 // 기능 모듈 jump: 땅에 있는 엔티티가 jump 액션으로 뛴다 (코요테 타임·점프 버퍼·가변 높이).
 import { core, numCol } from "../../engine/sim/ecs.ts";
-import { emits, num, opt, ref, stageOf, system, tags } from "../../engine/sim/params.ts";
+import { emits, num, oneOf, opt, ref, stageOf, system, tags } from "../../engine/sim/params.ts";
+import { heightProblem } from "../../engine/sim/prefabs.ts";
 import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
 
 /** 이 모듈 전용 컴포넌트: 코요테 타임·점프 버퍼 (조립이 이 시스템을 쓰는 게임에 넣는다) */
@@ -15,8 +16,9 @@ const jump = system(
     jumpCut: opt(num()),
     airJumps: opt(ref("numberField")),
     jumpEvent: opt(emits()),
+    axis: opt(oneOf(["y", "z"] as const), "y"),
   },
-  "jump 액션으로 위로 jump px/s. 땅(onGround)에 있거나 막 벗어난 지 coyoteTicks 안이면 뛰고, 착지 bufferTicks 전에 누른 것도 기억한다. jumpCut(0~1) 이면 올라가는 중에 떼면 속도에 곱해 낮게 뛴다. airJumps 필드 값만큼 공중에서 더 뛴다. 뛰면 jumpEvent. 좌우 이동은 inputMove",
+  "jump 액션으로 위로 jump px/s. 땅(onGround)에 있거나 막 벗어난 지 coyoteTicks 안이면 뛰고, 착지 bufferTicks 전에 누른 것도 기억한다. jumpCut(0~1) 이면 올라가는 중에 떼면 속도에 곱해 낮게 뛴다. airJumps 필드 값만큼 공중에서 더 뛴다. 뛰면 jumpEvent. 좌우 이동은 inputMove. axis z 는 3D (height.vz, 땅은 move3d)",
   (ctx, p) => {
     const init = JUMPER.fields;
     for (const t of ctx.tables(p.tag)) {
@@ -27,6 +29,8 @@ const jump = system(
       const airCol = numCol(t, "jumper.air");
       const allowed = p.airJumps ? numCol(t, p.airJumps) : undefined;
       const pawn = numCol(t, "pawn.player");
+      const vz = p.axis === "z" ? numCol(t, "height.vz") : undefined;
+      if (p.axis === "z" && !vz) continue;
       for (let r = 0; r < t.ids.length; r++) {
         const who = pawn ? ctx.player(pawn[r]) : ctx;
         const pressed = who.pressed.has("jump"), released = who.released.has("jump");
@@ -38,7 +42,8 @@ const jump = system(
         // 땅 점프가 먼저, 못 뛰는데 공중에서 새로 눌렀고 공중 점프가 남았으면 공중 점프
         const airJump = !(buf > 0 && coyote > 0) && pressed && !ground && allowed !== undefined && air < allowed[r];
         if ((buf > 0 && coyote > 0) || airJump) {
-          c.vy[r] = -p.jump;
+          if (vz) vz[r] = p.jump;
+          else c.vy[r] = -p.jump;
           c.onGround[r] = false;
           if (airJump) air += 1;
           coyote = 0;
@@ -46,7 +51,10 @@ const jump = system(
           if (p.jumpEvent) ctx.emit(p.jumpEvent, t.ids[r]);
         }
         // 가변 점프: 올라가는 중에 버튼을 떼면 속도를 줄인다
-        if (released && c.vy[r] < 0 && p.jumpCut !== undefined) c.vy[r] *= p.jumpCut;
+        if (released && p.jumpCut !== undefined) {
+          if (vz) vz[r] = vz[r] > 0 ? vz[r] * p.jumpCut : vz[r];
+          else if (c.vy[r] < 0) c.vy[r] *= p.jumpCut;
+        }
         if (coyoteCol && bufCol && airCol) {
           coyoteCol[r] = coyote;
           bufCol[r] = buf;
@@ -55,7 +63,7 @@ const jump = system(
       }
     }
   },
-  { components: { jumper: JUMPER }, stages: stageOf("steer") },
+  { components: { jumper: JUMPER }, stages: stageOf("steer"), check: (p, def) => (p.axis === "z" ? heightProblem(def, p.tag, "tag") : undefined) },
 );
 
 export const systems: SystemRegistry = { jump };

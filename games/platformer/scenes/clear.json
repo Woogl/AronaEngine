@@ -1,17 +1,15 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "world": {"width":480,"height":320,"background":"#a9e4ff"},
+  "world": {"width":960,"height":640,"background":"#c3e3ff"},
   "tilemap": {
-    "tileSize": 32,
+    "tileSize": 64,
     "legend": {
-      "#": {"solid":true,"sprite":"grass"},
-      "%": {"solid":true,"sprite":"dirt"},
-      "=": {"solid":true,"sprite":"brick"},
-      "^": {"hazard":true,"sprite":"spike"},
-      "P": {"prefab":"player"},
-      "o": {"prefab":"coin"},
-      "e": {"prefab":"slime"},
-      "F": {"prefab":"flag"}
+      "#": {"solid":true,"sprite":"grass_top"},
+      "%": {"solid":true,"sprite":"grass_c"},
+      "b": {"sprite":"bush"},
+      "g": {"sprite":"grass"},
+      "r": {"sprite":"rock"},
+      "f": {"sprite":"fence"}
     },
     "rows": [
       "               ",
@@ -21,31 +19,27 @@
       "               ",
       "               ",
       "               ",
-      "               ",
+      "r  b f  g  r  b",
       "###############",
       "%%%%%%%%%%%%%%%"
     ]
   },
-  "initial": [{"prefab":"hero_demo","pos":{"x":240,"y":240}}],
+  "initial": [{"prefab":"hero_demo","pos":{"x":480,"y":480}}],
   "result": "won",
   "bgm": "title",
   "backdrop": {
-    "sky": ["#f77f00","#fcbf49","#ffe5b4"],
+    "sky": ["#c3e3ff","#ddefff"],
     "layers": [
-      {"sprite":"mountains_dusk","y":104,"scale":4,"parallax":0.05,"fillBelow":"#d68f9b"},
-      {"sprite":"cloud_dusk","y":40,"scale":3,"parallax":0.1,"gap":160,"drift":6},
-      {"sprite":"hill_far_dusk","y":150,"scale":6,"parallax":0.2,"fillBelow":"#e29578"},
-      {"sprite":"hill_near_dusk","y":205,"scale":4,"parallax":0.4,"fillBelow":"#b5677d"},
-      {"sprite":"treeline_dusk","y":226,"scale":3,"parallax":0.7,"fillBelow":"#7d4a68"},
-      {"sprite":"water","y":282,"scale":2,"parallax":1,"drift":14,"fillBelow":"#1d4e89"}
+      {"sprite":"bg_clouds","y":0,"scale":0.625,"parallax":0.08,"drift":8},
+      {"sprite":"bg_hills","y":210,"scale":0.625,"parallax":0.25,"fillBelow":"#2ecc71"}
     ]
   },
   "systems": [{"use":"sceneChange","with":{"action":"jump","scene":"title","afterTicks":60}}],
   "hud": [
-    {"text":"ALL CLEAR!","x":240,"y":92,"align":"center","size":44,"color":"#ffd166"},
-    {"text":"{@allClear}","x":240,"y":112,"align":"center","size":14,"color":"#1b1b2f"},
-    {"text":"{coins}","icon":"coin","x":240,"y":136,"align":"center","size":24},
-    {"text":"BEST {best}","x":240,"y":166,"align":"center","size":14,"color":"#1b1b2f"},
-    {"text":"{@toTitle}","x":240,"y":300,"align":"center","size":14}
+    {"text":"ALL CLEAR!","x":480,"y":184,"align":"center","size":88,"color":"#ffd166"},
+    {"text":"{@allClear}","x":480,"y":224,"align":"center","size":28,"color":"#1b1b2f"},
+    {"text":"{coins}","icon":"hud_coin","x":480,"y":272,"align":"center","size":48},
+    {"text":"BEST {best}","x":480,"y":332,"align":"center","size":28,"color":"#1b1b2f"},
+    {"text":"{@toTitle}","x":480,"y":600,"align":"center","size":28}
   ]
 }

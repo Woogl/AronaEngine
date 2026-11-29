@@ -3,5 +3,12 @@
   "vars": {"time":90,"stage":3,"stageName":"2-1"},
   "tilemap": {"tiled":"stage3"},
   "onWin": "level4",
-  "onLose": "gameover"
+  "onLose": "gameover",
+  "backdrop": {
+    "sky": ["#c3e3ff","#ddefff"],
+    "layers": [
+      {"sprite":"bg_clouds","y":0,"scale":0.625,"parallax":0.08,"drift":8},
+      {"sprite":"bg_mushrooms","y":210,"scale":0.625,"parallax":0.25,"fillBelow":"#de7e4f"}
+    ]
+  }
 }

@@ -2,17 +2,21 @@
   "$schema": "../../../schema/parts/scenes.schema.json",
   "vars": {"time":90,"stage":4,"stageName":"2-2"},
   "tilemap": {
-    "tileSize": 32,
+    "tileSize": 64,
     "legend": {
-      "#": {"solid":true,"sprite":"grass"},
-      "%": {"solid":true,"sprite":"dirt"},
-      "^": {"hazard":true,"sprite":"spike"},
-      "/": {"slope":"up","sprite":"grass_up"},
-      "\\": {"slope":"down","sprite":"grass_down"},
-      "-": {"platform":true,"sprite":"plank"},
+      "#": {"solid":true,"sprite":"dirt_top"},
+      "%": {"solid":true,"sprite":"dirt_c"},
+      "/": {"slope":"up","sprite":"dirt_up"},
+      "\\": {"slope":"down","sprite":"dirt_down"},
+      "^": {"hazard":true,"sprite":"spikes"},
+      "-": {"platform":true,"sprite":"bridge_logs"},
+      "m": {"sprite":"mushroom_red"},
+      "n": {"sprite":"mushroom_brown"},
+      "r": {"sprite":"rock"},
+      "x": {"sprite":"sign_right"},
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
-      "e": {"prefab":"slime"},
+      "e": {"prefab":"snail"},
       "F": {"prefab":"flag"},
       "C": {"prefab":"checkpoint"},
       "B": {"prefab":"ferry"}
@@ -25,22 +29,18 @@
       "                                    oo           o o        ",
       "                                                 ---        ",
       "              B                   /##\\                      ",
-      "  P     e   C  ^^^^^^^^^^^^^^    /####\\   e   ^^     e   F  ",
-      "############################################################",
+      "r P x n e   C  ^^^^^^^^^^^^^^ m  /%%%%\\n  e r ^^  n  e r F  ",
+      "#################################%%%%%%#####################",
       "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%"
     ]
   },
   "onWin": "level5",
   "onLose": "gameover",
   "backdrop": {
-    "sky": ["#f77f00","#fcbf49","#ffe5b4"],
+    "sky": ["#c3e3ff","#ddefff"],
     "layers": [
-      {"sprite":"mountains_dusk","y":104,"scale":4,"parallax":0.05,"fillBelow":"#d68f9b"},
-      {"sprite":"cloud_dusk","y":40,"scale":3,"parallax":0.1,"gap":160,"drift":6},
-      {"sprite":"hill_far_dusk","y":150,"scale":6,"parallax":0.2,"fillBelow":"#e29578"},
-      {"sprite":"hill_near_dusk","y":205,"scale":4,"parallax":0.4,"fillBelow":"#b5677d"},
-      {"sprite":"treeline_dusk","y":226,"scale":3,"parallax":0.7,"fillBelow":"#7d4a68"},
-      {"sprite":"water","y":282,"scale":2,"parallax":1,"drift":14,"fillBelow":"#1d4e89"}
+      {"sprite":"bg_clouds","y":0,"scale":0.625,"parallax":0.08,"drift":8},
+      {"sprite":"bg_mushrooms","y":210,"scale":0.625,"parallax":0.25,"fillBelow":"#de7e4f"}
     ]
   }
 }
