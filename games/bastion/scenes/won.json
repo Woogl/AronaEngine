@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "backdrop": {"sky":["#1d4d6b","#3fae73","#86cf6f"]},
+  "bgm": "calm",
+  "result": "won",
+  "initial": [{"prefab":"crest","pos":{"x":480,"y":170}}],
+  "systems": [{"use":"sceneChange","with":{"action":["build","tap"],"scene":"title","afterTicks":60}}],
+  "hud": [
+    {"text":"승리!","x":480,"y":310,"align":"center","size":56,"color":"#ffe08a"},
+    {"text":"모든 웨이브를 막아 냈다 · 남은 목숨 {lives}","x":480,"y":355,"align":"center","size":20,"color":"#ffffff"},
+    {"text":"클릭 · Space 로 처음으로","x":480,"y":470,"align":"center","size":20,"color":"#d9ecff"}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "size": {"x":60,"y":60},
+  "shapes": [
+    {"poly":[0,0,60,0,60,60,0,60],"color":"#edd9a3"},
+    {"circle":[14,18,3],"color":"#e0c98c"},
+    {"circle":[42,12,2],"color":"#e0c98c"},
+    {"circle":[46,42,3.5],"color":"#e0c98c"},
+    {"circle":[20,46,2],"color":"#e0c98c"},
+    {"circle":[30,30,2],"color":"#f5e6bb"}
+  ]
+}

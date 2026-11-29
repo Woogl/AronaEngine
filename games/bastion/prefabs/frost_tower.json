@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "tower",
+  "components": {"frost":{},"tower":{"range":125,"everyTicks":42}},
+  "sprite": "frost"
+}

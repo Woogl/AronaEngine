@@ -1,0 +1,144 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "tilemap": {
+    "tileSize": 60,
+    "legend": {
+      ".": {"sprite":"grass_a","tags":["build"]},
+      ",": {"sprite":"grass_b","tags":["build"]},
+      "#": {"sprite":"path","tags":["path"]},
+      "S": {"sprite":"gate","tags":["spawn"]},
+      "B": {"sprite":"path","tags":["base"]},
+      "=": {"sprite":"strip","tags":["bar"]},
+      "t": {"sprite":"tree"},
+      "o": {"sprite":"rock"}
+    },
+    "rows": [
+      "================",
+      ",.,t,.,.,.,.o.,.",
+      "S####,.,.,####.t",
+      ",.,.#.o.,.#.,#,.",
+      ".t.,#,###,#,.#.,",
+      ",.,.#.#.#.#.,##B",
+      ".,o,###,###,t,.,",
+      ",.,.,.,t,.,.,.o.",
+      "================"
+    ]
+  },
+  "vars": {"money":110,"lives":10,"wave":0,"rest":420,"restMax":420,"waveT":0,"pick":0},
+  "bgm": "march",
+  "onWin": "won",
+  "onLose": "lost",
+  "touch": {"move":"none","buttons":["swap"]},
+  "initial": [
+    {"prefab":"castle","pos":{"x":930,"y":330}},
+    {"prefab":"card_bolt","pos":{"x":115,"y":510}},
+    {"prefab":"card_frost","pos":{"x":335,"y":510}},
+    {"prefab":"card_mortar","pos":{"x":555,"y":510}},
+    {"prefab":"bolt_icon","pos":{"x":38,"y":510}},
+    {"prefab":"frost_icon","pos":{"x":258,"y":510}},
+    {"prefab":"mortar_icon","pos":{"x":478,"y":510}},
+    {"prefab":"mark","pos":{"x":115,"y":510}},
+    {"prefab":"ring","pos":{"x":450,"y":270}},
+    {"prefab":"cursor","pos":{"x":450,"y":270}}
+  ],
+  "systems": [
+    {
+      "use": "pick",
+      "with": {"keys":["one","two","three"],"swap":"swap","tap":"tap","card":"card","mark":"mark","event":"pick"}
+    },
+    {
+      "use": "command",
+      "with": {
+        "tag": "player",
+        "action": "build",
+        "tap": "tap",
+        "tower": "tower",
+        "ring": "ring",
+        "ringRadius": 100,
+        "ok": "cursor_ok",
+        "no": "cursor_no",
+        "builtEvent": "built",
+        "denyEvent": "deny",
+        "towers": [
+          {"prefab":"bolt_tower","cost":"boltCost"},
+          {"prefab":"frost_tower","cost":"frostCost"},
+          {"prefab":"mortar_tower","cost":"mortarCost"}
+        ]
+      }
+    },
+    {
+      "use": "waves",
+      "with": {
+        "enemy": "enemy",
+        "restTicks": 360,
+        "bonus": 20,
+        "waveEvent": "wave",
+        "clearEvent": "clear",
+        "waves": [
+          [{"prefab":"grunt","count":8,"everyTicks":50,"delayTicks":0}],
+          [
+            {"prefab":"grunt","count":12,"everyTicks":36,"delayTicks":0},
+            {"prefab":"runner","count":5,"everyTicks":40,"delayTicks":300}
+          ],
+          [
+            {"prefab":"runner","count":10,"everyTicks":26,"delayTicks":0},
+            {"prefab":"grunt","count":10,"everyTicks":36,"delayTicks":200}
+          ],
+          [
+            {"prefab":"brute","count":4,"everyTicks":110,"delayTicks":0},
+            {"prefab":"grunt","count":12,"everyTicks":32,"delayTicks":120}
+          ],
+          [
+            {"prefab":"runner","count":18,"everyTicks":20,"delayTicks":0},
+            {"prefab":"brute","count":5,"everyTicks":90,"delayTicks":200}
+          ],
+          [
+            {"prefab":"grunt","count":22,"everyTicks":18,"delayTicks":0},
+            {"prefab":"brute","count":7,"everyTicks":75,"delayTicks":100},
+            {"prefab":"runner","count":10,"everyTicks":26,"delayTicks":500}
+          ],
+          [
+            {"prefab":"brute","count":10,"everyTicks":55,"delayTicks":0},
+            {"prefab":"runner","count":20,"everyTicks":18,"delayTicks":300}
+          ],
+          [
+            {"prefab":"warlord","count":1,"everyTicks":1,"delayTicks":0},
+            {"prefab":"grunt","count":24,"everyTicks":16,"delayTicks":60},
+            {"prefab":"brute","count":8,"everyTicks":65,"delayTicks":300},
+            {"prefab":"runner","count":16,"everyTicks":18,"delayTicks":600}
+          ]
+        ]
+      }
+    },
+    {"use":"march","with":{"tag":"enemy","slowRatio":0.5,"leakEvent":"leak"}},
+    {"use":"fire","with":{"tag":"bolt","shot":"bolt_shot","target":"enemy","fireEvent":"zap"}},
+    {"use":"fire","with":{"tag":"frost","shot":"frost_shot","target":"enemy","fireEvent":"puff"}},
+    {"use":"fire","with":{"tag":"mortar","shot":"mortar_shot","target":"enemy","fireEvent":"thump"}},
+    {
+      "use": "homing",
+      "with": {
+        "tag": "shot",
+        "enemy": "enemy",
+        "hitEvent": "hit",
+        "killEvent": "kill",
+        "boomEvent": "boom",
+        "chillEvent": "chill"
+      }
+    },
+    {"use":"move"},
+    {"use":"faceVelocity","with":{"tag":["shot","enemy"]}},
+    {"use":"followParent"},
+    {"use":"healthBar","with":{"tag":"bar","of":"enemy.hp"}},
+    {"use":"countdown","with":{"field":["chill.ticks","blink.ticks"]}},
+    {"use":"defend","with":{"on":"leak","base":"base","blinkTicks":30}}
+  ],
+  "hud": [
+    {"icon":"coin","text":"{money}","x":20,"y":40,"size":24,"color":"#ffe08a"},
+    {"icon":"heart","repeat":"lives","x":130,"y":37,"size":16},
+    {"text":"웨이브 {wave} / {waves}","x":510,"y":40,"align":"center","size":24,"color":"#f2f6fa"},
+    {"text":"다음 웨이브","x":720,"y":37,"align":"right","size":15,"color":"#9fb3c8"},
+    {"bar":{"value":"rest","max":"restMax","w":210,"h":12,"back":"#16212e"},"x":732,"y":25,"color":"#ffd447"},
+    {"text":"빈 풀밭을 눌러 타워 짓기","x":946,"y":507,"align":"right","size":15,"color":"#d5dee8"},
+    {"text":"방향키 + Space · 1 2 3 으로 고르기","x":946,"y":528,"align":"right","size":12,"color":"#8fa3b8"}
+  ]
+}
