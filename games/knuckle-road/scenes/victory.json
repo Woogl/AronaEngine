@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "result": "won",
+  "backdrop": {"sky":["#cdeefe"],"layers":[{"sprite":"bg_village","y":0,"parallax":1}]},
+  "bgm": "title",
+  "initial": [{"prefab":"show_hero_win","pos":{"x":480,"y":470},"facing":1}],
+  "systems": [{"use":"sceneChange","with":{"action":"start","scene":"title","afterTicks":60}},{"use":"followParent"}],
+  "hud": [
+    {"text":"악마 군주를 쓰러뜨렸다!","x":480,"y":170,"align":"center","size":48,"color":"#ffd23f"},
+    {"text":"SCORE {score} · BEST {best}","x":480,"y":230,"align":"center","size":26},
+    {"text":"Space · Enter · 클릭으로 타이틀로","x":480,"y":280,"align":"center","size":20}
+  ]
+}

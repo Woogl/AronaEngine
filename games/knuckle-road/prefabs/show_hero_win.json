@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "collider": {"w":40,"h":14},
+  "sprite": "hero_win",
+  "children": [{"prefab":"shadow","offset":{"x":0,"y":0}}]
+}

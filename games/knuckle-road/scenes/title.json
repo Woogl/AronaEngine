@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "backdrop": {"sky":["#cdeefe"],"layers":[{"sprite":"bg_forest","y":0,"parallax":1}]},
+  "bgm": "title",
+  "vars": {"score":0,"lives":3},
+  "initial": [
+    {"prefab":"show_boss","pos":{"x":720,"y":420},"facing":-1},
+    {"prefab":"show_brute","pos":{"x":560,"y":470},"facing":-1},
+    {"prefab":"show_goblin","pos":{"x":820,"y":500},"facing":-1},
+    {"prefab":"show_imp","pos":{"x":650,"y":525},"facing":-1},
+    {"prefab":"show_hero","pos":{"x":260,"y":490},"facing":1},
+    {"prefab":"bush_alt1","pos":{"x":90,"y":572}},
+    {"prefab":"bush2","pos":{"x":420,"y":574}}
+  ],
+  "systems": [{"use":"sceneChange","with":{"action":"start","scene":"stage1"}},{"use":"followParent"}],
+  "hud": [
+    {"text":"KNUCKLE ROAD","x":480,"y":118,"align":"center","size":72,"color":"#ffd23f"},
+    {"text":"주먹 하나로 악마 군주까지","x":480,"y":160,"align":"center","size":22,"color":"#1d3557"},
+    {
+      "text": "이동 ←↑↓→ · 펀치 Z · 점프킥 X · 회전 공격 C · 구르기 Shift",
+      "x": 480,
+      "y": 208,
+      "align": "center",
+      "size": 18,
+      "color": "#1d3557"
+    },
+    {"text":"Space · Enter · 클릭으로 시작","x":480,"y":250,"align":"center","size":24},
+    {"text":"BEST {best}","x":944,"y":32,"align":"right","size":20}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"fighter":{"hp":420,"maxHp":420,"kind":"boss","armor":1},"fsm":{"state":"idle"},"foe":{},"boss":{}},
+  "collider": {"w":92,"h":26},
+  "sprite": "boss_idle",
+  "children": [{"prefab":"shadow_boss","offset":{"x":0,"y":0}}]
+}

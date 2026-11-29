@@ -11,3 +11,8 @@
 - 그림: Tower Defense (top-down) 1.0 — Kenney, https://kenney.nl/assets/tower-defense-top-down , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 그림: UI Pack 2.0 — Kenney, https://kenney.nl/assets/ui-pack , CC0
 - 수정: 쓰는 조각만 `images/td_ground.png`(땅)·`td_parts.png`(포탑·적·효과·UI)로 모음. 풀밭 가장자리 타일을 겹쳐 길 모양에 맞는 타일을 만듦, 위를 보는 포탑 머리·로켓은 오른쪽을 보게 90° 돌림, 전차 몸통에 포탑을 얹음, 비행기 그림자는 반투명하게, 카드 아이콘은 포탑을 48px 로 줄임, 노란 테두리 버튼은 안쪽을 비워 고른 카드 표시로 씀
+
+## games/knuckle-road
+- 그림: Free CC0 Modular Animated Vector Characters 2D — RGS_Dev, https://rgsdev.itch.io/free-cc0-modular-animated-vector-characters-2d (https://opengameart.org/content/free-cc0-modular-animated-vector-characters-2d), CC0
+- 그림: Background Elements Redux — Kenney, https://kenney.nl/assets/background-elements-redux , CC0
+- 수정: 캐릭터는 조각(머리·몸·손·발·눈·입·머리카락·뿔·날개·샷건)의 쉬는 자세 한 장씩만 잘라 줄이고, 회색 조각에 캐릭터마다 색을 곱해 입힘 (주인공 장갑은 빨갛게 칠함). 동작은 팩의 프레임 대신 엔진 뼈대 애니메이션으로 새로 만듦. 배경은 540px 로 줄이고 성 배경의 바닥을 돌색으로 칠함

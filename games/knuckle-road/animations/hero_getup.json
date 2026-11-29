@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/animations.schema.json",
+  "rig": "hero",
+  "seconds": 0.35,
+  "loop": false,
+  "ease": "linear",
+  "bones": {"core":{"angle":[[0,-90],[1,0]],"y":[[0,30.6],[0.6,-7.1],[1,0]]}}
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":2400,"height":540,"background":"#cdeefe"},
+  "backdrop": {"sky":["#cdeefe"],"layers":[{"sprite":"bg_castle","y":0,"parallax":1}]},
+  "vars": {"zone":0,"wave":0,"locked":false,"go":"","banner":"STAGE 3 · 성문","next":"","bossHp":0},
+  "initial": [
+    {"prefab":"camrig","pos":{"x":480,"y":270}},
+    {"prefab":"hero","pos":{"x":180,"y":450},"facing":1},
+    {"prefab":"tower","pos":{"x":60,"y":356}},
+    {"prefab":"tree_dead","pos":{"x":271,"y":356}},
+    {"prefab":"fence_iron","pos":{"x":503,"y":356}},
+    {"prefab":"fence_iron","pos":{"x":756,"y":356}},
+    {"prefab":"castle_wall","pos":{"x":1030,"y":356}},
+    {"prefab":"castle_wall","pos":{"x":1235,"y":356}},
+    {"prefab":"tower_alt","pos":{"x":1461,"y":356}},
+    {"prefab":"tower","pos":{"x":1708,"y":356}},
+    {"prefab":"tree_dead","pos":{"x":1976,"y":356}},
+    {"prefab":"fence_iron","pos":{"x":2175,"y":356}},
+    {"prefab":"fence_iron","pos":{"x":2395,"y":356}},
+    {"prefab":"bush3","pos":{"x":200,"y":580}},
+    {"prefab":"bush3","pos":{"x":678,"y":580}},
+    {"prefab":"bush3","pos":{"x":1177,"y":580}},
+    {"prefab":"bush3","pos":{"x":1607,"y":580}},
+    {"prefab":"bush3","pos":{"x":2058,"y":580}}
+  ],
+  "bgm": "boss"
+}
