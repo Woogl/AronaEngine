@@ -49,9 +49,6 @@
 - 음악: Epic Boss Battle — Juhani Junkala, https://opengameart.org/content/boss-battle-music , CC0 (`audio/boss`)
 - 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
-## games/platformer
-- 음악: Sunny Land 음악 (joyful·up_and_right·hurry_up_and_run·Maniac) — Luis Zuno (ansimuz), https://ansimuz.itch.io/sunny-land-pixel-game-art , CC0 (`audio/title`·`level`·`dash`·`boss`)
-- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
 ## games/breakout
 - 음악: Music Loops (Night at the Beach) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/title`)
