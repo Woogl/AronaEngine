@@ -15,7 +15,7 @@ import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { applySaves, saveInfo, type SaveStore } from "../sim/save.ts";
-import { createState, hashState, sceneBgm, step } from "../sim/world.ts";
+import { createState, hashState, musicClock, step } from "../sim/world.ts";
 import { createRecords } from "./records.ts";
 import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, type PlayLog, type PlayRound } from "../sim/playlog.ts";
 import type { GameDef, Scalar, State, SystemRegistry, Vars } from "../sim/types.ts";
@@ -280,8 +280,10 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     }
   };
   const draw = () => {
-    audio.setMusic(sceneBgm(def, state));
-    if (def.volume) audio.setVolume(numVar(state.vars, def.volume));
+    if (def.volume) audio.setVolume("master", numVar(state.vars, def.volume));
+    if (def.musicVolume) audio.setVolume("music", numVar(state.vars, def.musicVolume));
+    if (def.sfxVolume) audio.setVolume("sfx", numVar(state.vars, def.sfxVolume));
+    audio.setMusic(musicClock(def, state));
     touchPad?.update(state);
     if (!renderer) return;
     try {

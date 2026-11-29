@@ -211,3 +211,47 @@ test("이벤트 상수 E: 게임 전용 시스템이 emits 파라미터로 내�
   assert.doesNotMatch(componentsSource(def), /"checkpoint": "checkpoint"/);
   assert.match(componentsSource(def, gameSystems), /"checkpoint": "checkpoint"/);
 });
+
+test("audio/<이름>.ogg·mp3·wav: 정의의 audio 에 data URI 로 들어가고 sounds·music 의 file 이 가리킨다", () => {
+  const ogg = Buffer.from("OggS\0\x02rest", "latin1"), wav = Buffer.from("RIFF\0\0\0\0WAVEfmt ", "latin1"), mp3 = Buffer.from("ID3\x04\0\0", "latin1");
+  const root = fixture({
+    "game.json": JSON.stringify({ schemaVersion: 1, id: "x", sounds: { boom: { file: "boom" }, ping: { file: "ping" } }, music: { song: { file: "song", bpm: 120 } } }),
+  });
+  mkdirSync(join(root, "audio"));
+  writeFileSync(join(root, "audio", "song.ogg"), ogg);
+  writeFileSync(join(root, "audio", "boom.wav"), wav);
+  writeFileSync(join(root, "audio", "ping.mp3"), mp3);
+  try {
+    const { def, errors } = assembleGame(root);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(def.audio, {
+      boom: { src: `data:audio/wav;base64,${wav.toString("base64")}` },
+      ping: { src: `data:audio/mpeg;base64,${mp3.toString("base64")}` },
+      song: { src: `data:audio/ogg;base64,${ogg.toString("base64")}` },
+    });
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test("audio/: 형식이 다른 파일·없는 파일·쓰지 않는 파일·같은 이름 둘·game.json 에 직접 쓴 audio 는 오류", () => {
+  const root = fixture({
+    "game.json": JSON.stringify({ schemaVersion: 1, id: "x", audio: {}, sounds: { a: { file: "gone" }, b: { file: "fake" }, c: { file: "twin" } } }),
+    "audio/fake.ogg": "not ogg",
+    "audio/notes.txt": "",
+    "audio/twin.ogg": "OggS",
+    "audio/twin.wav": "RIFF\0\0\0\0WAVE",
+    "audio/spare.ogg": "OggS",
+  });
+  try {
+    const errs = assembleGame(root).errors.join("\n");
+    assert.match(errs, /game\.json: audio 는 직접 쓰지 않는다/);
+    assert.match(errs, /audio\/fake\.ogg: ogg 파일이 아니다/);
+    assert.match(errs, /audio\/notes\.txt: audio\/ 에는 <이름>\.ogg·mp3·wav 만/);
+    assert.match(errs, /audio\/twin\.wav: 같은 이름 "twin"/);
+    assert.match(errs, /sounds\.a\.file "gone": .*audio\/gone\.ogg·mp3·wav 가 없다/);
+    assert.match(errs, /audio\/spare: 어느 sounds·music 도 쓰지 않는/);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});

@@ -189,6 +189,19 @@ test("게임이 바뀐 뒤의 옛 저장: 없어진 컴포넌트·필드·변수
   assert.equal(step(next, systems, s, []).tick, s.tick + 1); // 맞춘 판은 그대로 돈다
 });
 
+test("음악 시계도 저장된다: 같은 곡이면 저장한 때의 자리에서 잇고, 곡이 바뀌었거나 깨진 값이면 불러온 틱부터 다시 센다", () => {
+  const song = { bpm: 120, voices: [{ wave: "square" as const, notes: "C4" }] };
+  const def: GameDef = { ...base(), music: { a: song, b: song }, bgm: "a" };
+  const store = memorySaves();
+  const at = tick(def, run(def, createState(def, 1), store, 7), store, ["sa"]);
+  assert.deepEqual(at.music, { name: "a", start: 0 });
+  const data = stored(store, 1);
+  assert.deepEqual(readSave(def, data)?.music, { name: "a", start: 0 });
+  assert.deepEqual(readSave({ ...def, bgm: "b" }, data)?.music, { name: "b", start: at.tick });
+  assert.equal(readSave({ ...def, bgm: undefined }, data)?.music, undefined);
+  for (const music of [undefined, 3, { name: "a", start: at.tick + 1 }, { name: "a", start: "0" }]) assert.deepEqual(readSave(def, { ...data, state: { ...data.state, music } })?.music, { name: "a", start: at.tick });
+});
+
 test("맞출 수 없는 저장은 빈 슬롯이다: 다른 게임·다른 save.version·없어진 씬·모르는 형식·깨진 값", () => {
   const def = base(), store = memorySaves();
   tick(def, createState(def, 1), store, ["sa"]);
@@ -216,7 +229,8 @@ test("옛 형식의 저장은 한 버전씩 올려 읽고, 올릴 길이 없으�
 });
 
 test("SAVE_FORMAT 은 State 의 모양이다: State·SceneBelow 의 필드가 바뀌면 SAVE_FORMAT 을 올리고 SAVE_MIGRATIONS·STATE_KEYS·fitState 를 맞춘다", () => {
-  const def = base();
+  // 있을 때만 생기는 필드(music)도 나오도록 곡이 있는 게임으로 본다
+  const def: GameDef = { ...base(), music: { a: { bpm: 120, voices: [{ wave: "square", notes: "C4" }] } }, bgm: "a" };
   const s = step(def, systems, run(def, createState(def, 1), memorySaves(), 2), ["pause"]);
   assert.deepEqual(Object.keys(s).sort(), [...STATE_KEYS].sort());
   assert.deepEqual(Object.keys(s.below[0]).sort(), [...BELOW_KEYS].sort());

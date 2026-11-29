@@ -5,7 +5,7 @@
 import { componentFields } from "./components.ts";
 import { insertRow, tableFor, type EcsStore, type RowInit } from "./ecs.ts";
 import { resolvePrefab } from "./prefabs.ts";
-import { sceneDef } from "./world.ts";
+import { sceneBgm, sceneDef } from "./world.ts";
 import type { Camera, Component, GameDef, Scalar, SceneBelow, State, Status, Vars } from "./types.ts";
 
 /** 저장 데이터 형식 버전 = 담긴 State 의 모양. State·SceneBelow·Table 의 모양(types.ts·ecs.ts)을 바꾸는 PR 이 1 올리고 SAVE_MIGRATIONS 에 그 전 버전에서 올리는 함수를 더한다 */
@@ -21,7 +21,7 @@ export type SaveMigration = (state: Record<string, unknown>) => Record<string, u
 export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {};
 
 /** SAVE_FORMAT 이 담는 State·SceneBelow 의 필드 이름. 테스트가 실제 State 와 견준다: 달라졌으면 SAVE_FORMAT 을 올리고 마이그레이션을 더한 뒤 여기와 fitState 를 맞춘다 */
-export const STATE_KEYS = ["tick", "scene", "sceneTick", "below", "camera", "seed", "rng", "nextId", "status", "vars", "players", "ecs", "events", "held", "touching", "saves"] as const;
+export const STATE_KEYS = ["tick", "scene", "sceneTick", "below", "camera", "seed", "rng", "nextId", "status", "vars", "players", "ecs", "events", "held", "touching", "saves", "music"] as const;
 export const BELOW_KEYS = ["scene", "sceneTick", "camera", "ecs", "touching", "held"] as const;
 
 /** 슬롯 하나에 담기는 것 */
@@ -171,7 +171,15 @@ function fitState(def: GameDef, raw: Rec): State | undefined {
   const ecs = fitStore(sceneDef(def, raw.scene), raw.ecs, ids);
   if (!ecs || [...ids].some((id) => id >= (raw.nextId as number))) return undefined;
   const status: Status = raw.status;
-  return { tick: raw.tick, scene: raw.scene, sceneTick: raw.sceneTick, below, camera, seed: raw.seed, rng: raw.rng as number, nextId: raw.nextId, status, vars, players, ecs, events: [], held: [], touching, saves: [] };
+  const state: State = { tick: raw.tick, scene: raw.scene, sceneTick: raw.sceneTick, below, camera, seed: raw.seed, rng: raw.rng as number, nextId: raw.nextId, status, vars, players, ecs, events: [], held: [], touching, saves: [] };
+  // 음악 시계: 지금 정의의 곡과 같으면 저장된 시작 틱을 잇고, 곡이 바뀌었으면 불러온 틱부터 다시 센다
+  const bgm = sceneBgm(def, state);
+  if (bgm) {
+    const m = raw.music;
+    const kept = isRec(m) && m.name === bgm && isCount(m.start) && m.start <= raw.tick;
+    state.music = { name: bgm, start: kept ? (m.start as number) : raw.tick };
+  }
+  return state;
 }
 
 /** 저장소에서 읽은 값 → 지금 정의에 맞춘 State. 다른 게임·다른 save.version·모르는 형식·깨진 값이면 undefined (빈 슬롯으로 본다) */
