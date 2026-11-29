@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "girl",
+  "components": {
+    "umbra": {},
+    "boss": {},
+    "foe": {},
+    "look": {"tint":"#6a1fb0","mix":0.3},
+    "glow": {"r":150,"color":"#ff6bd6"},
+    "unit": {
+      "hp": 6000,
+      "max": 6000,
+      "atk": 60,
+      "range": 230,
+      "every": 96,
+      "speed": 22,
+      "shot": "orb_big",
+      "splash": 70,
+      "heal": 0,
+      "skill": "queen",
+      "power": 140,
+      "reach": 420,
+      "secs": 70,
+      "need": 600,
+      "kind": "umbra",
+      "side": -1
+    }
+  },
+  "collider": {"w":54,"h":160},
+  "sprite": "umbra_walk",
+  "children": [
+    {"prefab":"hp_back","offset":{"x":0,"y":-70},"flip":false},
+    {"prefab":"hp_fill_foe","offset":{"x":0,"y":-70},"flip":false}
+  ],
+  "facing": -1
+}

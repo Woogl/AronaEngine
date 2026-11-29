@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"bar":{"w":30}},
+  "components": {"meter":{"w":30}},
   "collider": {"w":30,"h":4},
   "color": "#7dff8e",
   "z": 10

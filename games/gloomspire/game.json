@@ -65,7 +65,8 @@
     "soulText": "",
     "soulState": "",
     "soulLine": "",
-    "soulPick": 0
+    "soulPick": 0,
+    "hasClaw": 0
   },
   "save": {"vars":["best","bestText","souls","soulActive","soulPassive"]},
   "startScene": "title",
@@ -98,7 +99,13 @@
       "toss": 0,
       "soulCd": 0,
       "edge": 0,
-      "fins": 0
+      "fins": 0,
+      "slide": 0,
+      "tossAim": 0,
+      "claw": 0,
+      "cling": 0,
+      "clingT": 0,
+      "kick": 0
     },
     "slash": {"owner":0,"dmg":1},
     "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0,"stun":0,"stunMax":0,"kdir":0,"heavy":0,"pierceCd":0},
@@ -145,7 +152,7 @@
       "effect": "",
       "power": 0
     },
-    "soul_orb": {"soul":""},
+    "soul_orb": {"soul":"","free":0},
     "homing": {"turn":0},
     "orbit": {"r":0,"turn":0,"a":0},
     "soul_card": {},
@@ -193,7 +200,20 @@
         "grabBottom": 36,
         "climbTicks": 14,
         "swingEvent": "swing",
-        "climbEvent": "climb"
+        "climbEvent": "climb",
+        "dash": "dash",
+        "slideSpeed": 300,
+        "slideTicks": 24,
+        "slideEvent": "slide",
+        "jump": "jump",
+        "wallFall": 80,
+        "wallJump": 420,
+        "wallKick": 260,
+        "kickTicks": 12,
+        "clingGrace": 6,
+        "wallEvent": "kick",
+        "slideEnd": 0.4,
+        "slideRest": 18
       }
     },
     {
@@ -227,7 +247,8 @@
         "ghost": "afterimage",
         "ghostEveryTicks": 3,
         "onlyIf": "hero.dash",
-        "event": "dash"
+        "event": "dash",
+        "skipIf": "hero.crouch"
       }
     },
     {"use":"patrol","with":{"tag":"hound","speed":55}},
@@ -382,7 +403,11 @@
           "thrust": "knight_thrust",
           "plunge": "knight_plunge",
           "climb": "knight_climb",
-          "throw": "knight_throw"
+          "throw": "knight_throw",
+          "throwup": "knight_throwup",
+          "crouchthrow": "knight_crouchthrow",
+          "slide": "knight_slide",
+          "wallslide": "knight_wallslide"
         }
       }
     },
@@ -492,7 +517,9 @@
         "soulOrb": "soul_orb",
         "soulChance": 0.2,
         "soulMenuHint": "Q 영혼 메뉴에서 바꿔 낄 수 있다",
-        "soulRise": 6
+        "soulRise": 6,
+        "up": "up",
+        "ogreTrophy": "relic_claw"
       }
     },
     {
@@ -575,7 +602,9 @@
     "dash": "dust",
     "bossdown": "soul",
     "burst": "blood",
-    "cast": "glow"
+    "cast": "glow",
+    "slide": "dust",
+    "kick": "dust"
   },
   "shake": {"hurt":4,"kill":2,"smash":5,"bossdown":9,"burn":3,"blaze":2,"burst":4},
   "sounds": {
@@ -614,7 +643,9 @@
     "blaze": "fire",
     "lash": "whoosh",
     "wisp": "fire",
-    "cast": "whoosh"
+    "cast": "whoosh",
+    "slide": "whoosh",
+    "kick": "hop"
   },
   "music": {
     "title": {"file":"title","volume":0.5},

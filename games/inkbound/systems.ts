@@ -1,6 +1,7 @@
 // 잉크바운드 전용 시스템: 원정(지도·덱·유물)과 카드 전투·보상·휴식·상점·덱 보기를 씬마다 돌린다.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, bool, dict, emits, num, obj, oneOf, opt, pair, ref, str, system } from "../../engine/sim/params.ts";
+import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, F, V, vars } from "./components.gen.ts";
 
@@ -143,7 +144,6 @@ const shape = {
     lootY: num("보상 유물 그림 y"),
     screenH: num("화면 높이 (view.y)"),
     hideX: num("안 보이게 치워 둘 x (화면 밖)"),
-    barW: num("체력 막대 폭"),
     barY: num("발에서 체력 막대까지"),
     statusY: num("발에서 상태 글까지"),
     shieldDx: num("체력 막대 왼끝에서 방어도 방패까지"),
@@ -541,14 +541,7 @@ const lunge = (ctx: Ctx, p: P, id: number) => setN(ctx, id, F.fighter.kick, p.ti
 /** 싸우는 자 아래 정보 (체력 막대·글자·방어도·상태) */
 function refreshFighter(ctx: Ctx, p: P, id: number) {
   const f = fighter(ctx, id);
-  const bar = getN(ctx, id, F.fighter.bar), txt = getN(ctx, id, F.fighter.hpText), sh = getN(ctx, id, F.fighter.shield), st = getN(ctx, id, F.fighter.status);
-  const l = ctx.locate(bar);
-  if (l) {
-    const full = getN(ctx, id, F.fighter.barW);
-    const w = f.maxHp > 0 ? Math.max(0, Math.round((full * f.hp) / f.maxHp)) : 0;
-    core(l.t).w[l.row] = w;
-    setN(ctx, bar, F.parent.ox, -(full - w) / 2);
-  }
+  const txt = getN(ctx, id, F.fighter.hpText), sh = getN(ctx, id, F.fighter.shield), st = getN(ctx, id, F.fighter.status);
   setText(ctx, txt, `${f.hp}/${f.maxHp}`);
   setText(ctx, sh, f.block > 0 ? String(f.block) : "");
   setAlpha(ctx, sh, f.block > 0 ? 1 : 0);
@@ -571,15 +564,12 @@ function spawnFighter(ctx: Ctx, p: P, prefab: string, x: number, y: number, hp: 
   ctx.setField(e, F.fighter.maxHp, maxHp);
   ctx.setField(e, F.fighter.homeX, x);
   const lay = p.layout;
-  const barW = lay.barW;
-  const back = child(ctx, p.prefabs.barBack, e, 0, lay.barY, x, y);
-  const bar = child(ctx, p.prefabs.barFill, e, 0, lay.barY, x, y);
+  const barW = resolvePrefab(ctx.def, p.prefabs.barFill)?.collider?.w ?? 0; // 막대 너비는 healthBar 모듈이 줄인다 (meter.w)
+  child(ctx, p.prefabs.barBack, e, 0, lay.barY, x, y);
+  child(ctx, p.prefabs.barFill, e, 0, lay.barY, x, y);
   const hpText = child(ctx, p.prefabs.hpText, e, 0, lay.barY, x, y);
   const shield = child(ctx, p.prefabs.shield, e, -barW / 2 - lay.shieldDx, lay.barY, x, y);
   const status = child(ctx, p.prefabs.status, e, 0, lay.statusY, x, y);
-  void back;
-  ctx.setField(e, F.fighter.bar, bar);
-  ctx.setField(e, F.fighter.barW, barW);
   ctx.setField(e, F.fighter.hpText, hpText);
   ctx.setField(e, F.fighter.shield, shield);
   ctx.setField(e, F.fighter.status, status);

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"hint":{"text":"낮은 틈 · ↓ 로 숙인 채 대시(C)하면 미끄러져 지난다"}},
+  "collider": {"w":48,"h":96},
+  "color": "#0000"
+}

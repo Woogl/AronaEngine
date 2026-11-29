@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "mimi",
+  "components": {"ally":{},"unit":{"side":1}},
+  "facing": 1
+}

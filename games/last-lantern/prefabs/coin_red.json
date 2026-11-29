@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "coin",
+  "components": {"gem":{"xp":25},"look":{"tint":"#ff5a6a","mix":0.75},"glow":{"r":18,"color":"#ff6a7a"}}
+}

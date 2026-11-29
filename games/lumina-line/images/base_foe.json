@@ -1,0 +1,64 @@
+{
+  "frames": [
+    {
+      "filename": "base_foe 0",
+      "frame": {"x":0,"y":0,"w":208,"h":226},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":208,"h":226},
+      "sourceSize": {"w":208,"h":226},
+      "duration": 120
+    },
+    {
+      "filename": "base_foe 1",
+      "frame": {"x":208,"y":0,"w":208,"h":226},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":208,"h":226},
+      "sourceSize": {"w":208,"h":226},
+      "duration": 120
+    },
+    {
+      "filename": "base_foe 2",
+      "frame": {"x":416,"y":0,"w":208,"h":226},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":208,"h":226},
+      "sourceSize": {"w":208,"h":226},
+      "duration": 120
+    },
+    {
+      "filename": "base_foe 3",
+      "frame": {"x":624,"y":0,"w":208,"h":226},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":208,"h":226},
+      "sourceSize": {"w":208,"h":226},
+      "duration": 120
+    },
+    {
+      "filename": "base_foe 4",
+      "frame": {"x":832,"y":0,"w":208,"h":226},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":208,"h":226},
+      "sourceSize": {"w":208,"h":226},
+      "duration": 120
+    },
+    {
+      "filename": "base_foe 5",
+      "frame": {"x":1040,"y":0,"w":208,"h":226},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":208,"h":226},
+      "sourceSize": {"w":208,"h":226},
+      "duration": 120
+    }
+  ],
+  "meta": {
+    "app": "Blender toon bake",
+    "image": "base_foe.png",
+    "size": {"w":1664,"h":226},
+    "frameTags": [{"name":"idle","from":0,"to":5,"direction":"forward"}]
+  }
+}
