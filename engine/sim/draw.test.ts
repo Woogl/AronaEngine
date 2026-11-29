@@ -45,6 +45,18 @@ test("view.expand: 창 비율에 맞춰 view 둘레를 더 그리고, view 는 �
   assert.match(validateDef({ ...d, camera: { follow: "hero", orbit: { distance: 10 } } }, builtinSystems).join("\n"), /view\.expand: 3D 씬/);
 });
 
+test("view.expand: 배경 레이어·타일은 넓힌 화면에서도 view 안의 월드와 같은 자리에 맞고, 화면 끝까지 이어진다", () => {
+  const tilemap = { tileSize: 10, legend: { "#": { color: "#456" } }, rows: ["", "", "", "", "", "", "", "##########"] };
+  const d = def({ view: { width: 100, height: 80, expand: true }, backdrop: { sky: ["#111"], layers: [{ sprite: "b", y: 50, parallax: 0.5, fillBelow: "#222" }] }, tilemap, initial: [] });
+  const s = createState(d, 1), plain = buildFrame({ ...d, view: { width: 100, height: 80 } }, s), tall = buildFrame(d, s, { aspect: 0.5 }); // 100×200: 위아래로 60 씩 더
+  const layerY = (f: typeof plain) => f.cmds.find((c) => c.k === "sprite")?.y;
+  assert.equal(layerY(tall), Number(layerY(plain)) + 60, "레이어는 view 와 함께 60 아래로");
+  const fill = tall.cmds.find((c) => c.k === "rect" && c.color === "#222");
+  assert.ok(fill?.k === "rect" && fill.y + fill.h === 200, "아래 채움은 넓힌 화면 바닥까지");
+  const tiles = (f: typeof plain) => f.cmds.filter((c) => c.k === "rect" && c.color === "#456").map((c) => (c.k === "rect" ? c.y : 0));
+  assert.deepEqual([...new Set(tiles(tall))], [70 + 60], "타일 줄도 view 와 함께");
+});
+
 test("그리기 목록: 배경 → 월드(스프라이트·원) → HUD 순서, 좌우 반전 스프라이트는 같은 칸에, 그림은 원래 크기로 collider 아래쪽 가운데에", () => {
   const f = buildFrame(def(), createState(def(), 1), { measure: (t) => t.length * 5 });
   assert.deepEqual(f.cmds.map((c) => c.k), ["rect", "sprite", "circle", "text"]);

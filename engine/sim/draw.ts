@@ -63,6 +63,9 @@ export const MESH_STRIDE = 9;
 export interface Frame {
   width: number;
   height: number;
+  /** view 가 화면 안에 놓인 자리 (view.expand 로 넓힌 화면, 아니면 없다). view 좌표 + (ox, oy) = 화면 좌표 */
+  ox?: number;
+  oy?: number;
   cmds: DrawCmd[];
 }
 
@@ -120,8 +123,12 @@ const hash01 = (n: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
-/** cam: 배율 1 이었다면의 카메라 좌상단 (같은 곳을 가운데에 둔). 레이어는 화면 가운데를 기준으로 1 + (zoom − 1) × parallax 배 (먼 레이어일수록 덜 커진다) */
-function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, zoom: number, t: number, w: number, h: number) {
+/** 그리는 화면: 크기 width×height 안에서 view 가 (ox, oy) 에 놓인다 (view.expand 가 아니면 view 와 같고 0, 0) */
+type Screen = { width: number; height: number; ox: number; oy: number; view: { width: number; height: number } };
+
+/** cam: 배율 1 이었다면의 view 카메라 좌상단 (같은 곳을 가운데에 둔). 레이어는 view 가운데를 기준으로 1 + (zoom − 1) × parallax 배 (먼 레이어일수록 덜 커진다). 넓힌 화면이면 view 자리(ox, oy)만큼 옮겨 화면 끝까지 잇는다 */
+function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, zoom: number, t: number, sc: Screen) {
+  const { width: w, height: h, ox, oy } = sc, hw = sc.view.width / 2, hh = sc.view.height / 2;
   const sky = bd.sky ?? [def.world.background];
   out.push(sky.length > 1 ? { k: "vgradient", x: 0, y: 0, w, h, colors: sky } : { k: "rect", x: 0, y: 0, w, h, color: sky[0] });
   if (bd.stars) {
@@ -142,9 +149,9 @@ function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, zoom:
     const sz = spriteSize(sp);
     const sw = sz.x * scale, sh = sz.y * scale;
     const period = sw + (l.gap ?? 0) * ze;
-    const off = (cam.x * par - t * (l.drift ?? 0) - (l.x ?? 0) + w / 2) * ze - w / 2;
+    const off = (cam.x * par - t * (l.drift ?? 0) - (l.x ?? 0) + hw) * ze - hw - ox;
     const start = -(((off % period) + period) % period);
-    const y = Math.round((l.y - cam.y * par - h / 2) * ze + h / 2);
+    const y = Math.round((l.y - cam.y * par - hh) * ze + hh + oy);
     // 양 끝을 따로 반올림한다: 줌으로 크기가 소수가 되어도 이어 붙인 그림 사이·그림과 아래 채움 사이에 틈(뒤 레이어가 비치는 줄)이 없다
     const bottom = Math.round(y + sh);
     for (let x = start; x < w; x += period) pictureCmds(out, sp, Math.round(x), y, Math.round(x + sw) - Math.round(x), bottom - y);
@@ -207,16 +214,17 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
     // 화면 px = (월드 − 카메라) × zoom. 흔들림은 화면 px 이다. 배율 1 이면 카메라를 정수로 맞춰 픽셀아트가 번지지 않는다
     const sx = view ? 0 : (opts.shake?.x ?? 0), sy = view ? 0 : (opts.shake?.y ?? 0);
     // view.expand 로 넓힌 화면이면 view 가 (ox, oy) 에 오도록 카메라를 그만큼 왼쪽 위로 (보이기만)
-    const cx = (zoom === 1 ? Math.round(cam.x + sx) : cam.x + sx / zoom) - ox / zoom, cy = (zoom === 1 ? Math.round(cam.y + sy) : cam.y + sy / zoom) - oy / zoom;
+    const vx = zoom === 1 ? Math.round(cam.x + sx) : cam.x + sx / zoom, vy = zoom === 1 ? Math.round(cam.y + sy) : cam.y + sy / zoom; // view 의 왼쪽 위
+    const cx = vx - ox / zoom, cy = vy - oy / zoom;
     // 배경은 판 전체 시계(s.tick)로 흐른다: 씬을 다시 시작해도 구름·별이 튀지 않고, 멈춘 씬 뒤에서도 흐른다. 엔티티 애니메이션은 씬의 시계
-    if (own.backdrop) backdrop(out, def, own.backdrop, { x: cx + (width / zoom - width) / 2, y: cy + (height / zoom - height) / 2 }, zoom, s.tick / def.tickRate, width, height);
+    if (own.backdrop) backdrop(out, def, own.backdrop, { x: vx + (v.width / zoom - v.width) / 2, y: vy + (v.height / zoom - v.height) / 2 }, zoom, s.tick / def.tickRate, { width, height, ox, oy, view: v });
     else if (i === 0) out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: def.world.background });
 
     // 월드 층: 화면 좌표로 바로 넣는다 (명령을 다시 복사하지 않는다). 타일 층은 z<0 층 → 본 층 → (엔티티와 z 로 섞이는) z≥0 층
     const tm = own.tilemap, fronts: Front[] = [];
     if (tm && !view) {
       const layers = (tm.layers ?? []).map((t, n) => ({ t, n })).sort((a, b) => a.t.z - b.t.z || a.n - b.n);
-      const drawLayer = (rows: string[], parallax: number) => tileCmds(out, def, tm, rows, cx, cy, zoom, width, height, parallax, l.sceneTick);
+      const drawLayer = (rows: string[], parallax: number) => tileCmds(out, def, tm, rows, vx, vy, zoom, { width, height, ox, oy, view: v }, parallax, l.sceneTick);
       for (const { t } of layers) if (t.z < 0) drawLayer(t.rows, t.parallax ?? 1);
       drawLayer(tm.rows, 1);
       for (const { t } of layers) if (t.z >= 0) fronts.push({ z: t.z, draw: () => drawLayer(t.rows, t.parallax ?? 1) });
@@ -264,7 +272,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
     const { ripple: _r, flash: _f, ...look } = post;
     out.push({ k: "post", ...look });
   }
-  return { width, height, cmds: out };
+  return { width, height, ...(ox || oy ? { ox, oy } : {}), cmds: out };
 }
 
 /** 어둠 없음 (곱해도 그대로라 shade 를 내지 않는다) */
@@ -321,11 +329,12 @@ interface Front {
 
 /** 타일 층 하나를 보이는 칸만 그린다. parallax: 카메라를 그 배만큼만 따라간다 (1 = 월드와 같이). backdrop 층과 같은 기준: 배율 1 이었다면의 카메라 좌상단 × parallax,
  *  줌은 화면 가운데를 기준으로 1 + (zoom − 1) × parallax 배 (먼 층일수록 덜 커진다). tick: 애니메이션 타일 프레임을 고르는 그 씬의 시계 */
-function tileCmds(out: DrawCmd[], def: GameDef, tm: TilemapDef, rows: string[], cx: number, cy: number, viewZoom: number, width: number, height: number, parallax: number, tick: number) {
+function tileCmds(out: DrawCmd[], def: GameDef, tm: TilemapDef, rows: string[], cx: number, cy: number, viewZoom: number, sc: Screen, parallax: number, tick: number) {
   const ts = tm.tileSize, zoom = parallax === 1 ? viewZoom : Math.max(0.1, 1 + (viewZoom - 1) * parallax);
-  // 화면 x = (월드 x − lx) × zoom
-  let lx = (cx + width / viewZoom / 2 - width / 2) * parallax + width / 2 - width / zoom / 2;
-  let ly = (cy + height / viewZoom / 2 - height / 2) * parallax + height / 2 - height / zoom / 2;
+  const { width, height } = sc, vw = sc.view.width, vh = sc.view.height;
+  // 화면 x = (월드 x − lx) × zoom. cx·cy 는 view 카메라, 넓힌 화면이면 view 자리(ox, oy)만큼 옮긴다
+  let lx = (cx + vw / viewZoom / 2 - vw / 2) * parallax + vw / 2 - vw / zoom / 2 - sc.ox / zoom;
+  let ly = (cy + vh / viewZoom / 2 - vh / 2) * parallax + vh / 2 - vh / zoom / 2 - sc.oy / zoom;
   if (zoom === 1) (lx = Math.round(lx)), (ly = Math.round(ly));
   const x0 = Math.floor(lx / ts), x1 = Math.ceil((lx + width / zoom) / ts);
   const y0 = Math.floor(ly / ts), y1 = Math.ceil((ly + height / zoom) / ts);
