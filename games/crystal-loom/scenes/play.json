@@ -1,0 +1,46 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "vars": {
+    "score": 0,
+    "moves": 20,
+    "combo": 0,
+    "maxCombo": 0,
+    "phase": "idle",
+    "phaseTicks": 0,
+    "selCol": -1,
+    "selRow": -1,
+    "swapA": 0,
+    "swapB": 0
+  },
+  "initial": [{"prefab":"player","pos":{"x":399,"y":243}},{"prefab":"select_ring","pos":{"x":399,"y":243}}],
+  "widgets": [
+    {"panel":{"w":210,"h":432,"color":"#111633cc"},"x":130,"y":270},
+    {"panel":{"w":210,"h":432,"color":"#111633cc"},"x":830,"y":270}
+  ],
+  "hud": [
+    {"text":"크리스탈 룸","x":130,"y":96,"align":"center","size":24,"color":"#fde68a"},
+    {"text":"점수","x":46,"y":146,"size":16,"color":"#94a3b8"},
+    {"text":"{score}","x":214,"y":148,"align":"right","size":26,"color":"#ffffff"},
+    {"text":"목표","x":46,"y":186,"size":16,"color":"#94a3b8"},
+    {"text":"{target}","x":214,"y":188,"align":"right","size":22,"color":"#7dd3fc"},
+    {"bar":{"value":"score","max":"target","w":168,"h":14,"back":"#1e293b"},"x":46,"y":206,"color":"#38bdf8"},
+    {"text":"남은 횟수","x":46,"y":266,"size":16,"color":"#94a3b8"},
+    {"text":"{moves}","x":214,"y":270,"align":"right","size":32,"color":"#fcd34d"},
+    {"text":"연쇄","x":46,"y":326,"size":16,"color":"#94a3b8"},
+    {"text":"{combo}x","x":214,"y":328,"align":"right","size":24,"color":"#f472b6"},
+    {"text":"최고 기록","x":46,"y":396,"size":16,"color":"#94a3b8"},
+    {"text":"{best}","x":214,"y":398,"align":"right","size":22,"color":"#fde68a"},
+    {"text":"조작","x":830,"y":96,"align":"center","size":22,"color":"#fde68a"},
+    {"text":"방향키 · WASD","x":830,"y":142,"align":"center","size":15,"color":"#e2e8f0"},
+    {"text":"커서 이동","x":830,"y":164,"align":"center","size":14,"color":"#94a3b8"},
+    {"text":"Space · Enter","x":830,"y":212,"align":"center","size":15,"color":"#e2e8f0"},
+    {"text":"결정 선택 · 교환","x":830,"y":234,"align":"center","size":14,"color":"#94a3b8"},
+    {"text":"마우스 클릭 · 터치","x":830,"y":282,"align":"center","size":15,"color":"#e2e8f0"},
+    {"text":"칸 바로 선택 · 교환","x":830,"y":304,"align":"center","size":14,"color":"#94a3b8"},
+    {"text":"규칙","x":830,"y":366,"align":"center","size":20,"color":"#7dd3fc"},
+    {"text":"같은 결정 3개 연결","x":830,"y":398,"align":"center","size":14,"color":"#cbd5e1"},
+    {"text":"연쇄할수록 높은 점수","x":830,"y":422,"align":"center","size":14,"color":"#cbd5e1"}
+  ],
+  "onWin": "win",
+  "onLose": "lose"
+}

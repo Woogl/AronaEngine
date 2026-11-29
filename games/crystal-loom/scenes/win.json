@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "result": "won",
+  "initial": [{"prefab":"title_crest","pos":{"x":480,"y":115}}],
+  "widgets": [
+    {"panel":{"w":460,"h":270,"color":"#111633dd"},"x":480,"y":320},
+    {"menu":[{"text":"다시 하기","goto":"play"},{"text":"타이틀로","goto":"title"}],"x":480,"y":352}
+  ],
+  "systems": [
+    {"use":"focus","with":{"confirm":"select","tap":"tap","event":"click"}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "crest",
+        "field": "look.scale",
+        "from": 0.94,
+        "to": 1.06,
+        "seconds": 1.8,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    }
+  ],
+  "hud": [
+    {"text":"클리어!","x":480,"y":240,"align":"center","size":40,"color":"#fde047"},
+    {"text":"점수 {score} · 최고 {best} · 최대 연쇄 {maxCombo}x","x":480,"y":284,"align":"center","size":18,"color":"#e2e8f0"}
+  ]
+}
