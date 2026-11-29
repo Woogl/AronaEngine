@@ -2,13 +2,13 @@
   "$schema": "../../../schema/parts/scenes.schema.json",
   "initial": [
     {"prefab":"space","pos":{"x":0,"y":0}},
-    {"prefab":"ground","pos":{"x":800,"y":865}},
-    {"prefab":"pad","pos":{"x":800,"y":795}},
-    {"prefab":"alien_green","pos":{"x":740,"y":530}},
-    {"prefab":"alien_pink","pos":{"x":800,"y":410}},
-    {"prefab":"alien_blue","pos":{"x":860,"y":290}},
-    {"prefab":"alien_yellow","pos":{"x":770,"y":170}},
-    {"prefab":"alien_beige","pos":{"x":830,"y":50}}
+    {"prefab":"ground","pos":{"x":480,"y":865}},
+    {"prefab":"pad","pos":{"x":480,"y":795}},
+    {"prefab":"alien_green","pos":{"x":420,"y":530}},
+    {"prefab":"alien_pink","pos":{"x":480,"y":410}},
+    {"prefab":"alien_blue","pos":{"x":540,"y":290}},
+    {"prefab":"alien_yellow","pos":{"x":450,"y":170}},
+    {"prefab":"alien_beige","pos":{"x":510,"y":50}}
   ],
   "result": "won",
   "vars": {"notice":"","stars":0,"hint":""},
@@ -18,11 +18,11 @@
     "layers": [{"sprite":"sand","y":830,"parallax":1,"gap":0,"fillBelow":"#c9a36a"}]
   },
   "hud": [
-    {"text":"모두 착륙!","x":800,"y":220,"align":"center","size":100,"color":"#1b2a41","shadow":false},
+    {"text":"모두 착륙!","x":480,"y":220,"align":"center","size":100,"color":"#1b2a41","shadow":false},
     {
       "icon": "star_gold",
       "text": "{total} / 24",
-      "x": 800,
+      "x": 480,
       "y": 310,
       "align": "center",
       "size": 48,
