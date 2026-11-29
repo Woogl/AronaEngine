@@ -84,6 +84,14 @@ export function apiMarkdown(read: (path: string) => string = (p) => readFileSync
     "",
     ...list(members(read("engine/sim/types.ts"), /^export interface Ctx \{/)),
     "",
+    "### ctx.rng (`Rng`)",
+    "",
+    ...list(members(read("engine/sim/types.ts"), /^export interface Rng \{/)),
+    "",
+    "### ctx.spawn 의 overrides (`SpawnOverrides`)",
+    "",
+    ...list(members(read("engine/sim/types.ts"), /^export interface SpawnOverrides \{/)),
+    "",
     "## 게임·모듈 코드가 import 하는 함수와 상수",
     ...files.flatMap((f) => {
       const entries = exportedValues(read(f));
