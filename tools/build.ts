@@ -11,7 +11,7 @@ import { frameBody, guardedScript, PLAY_DIR } from "./game-page.ts";
 import { embeddedFontFace } from "./font.ts";
 import { buildId } from "./build-id.ts";
 import { gameComments } from "./comments.ts";
-import { escapeHtml, galleryPage, llmsTxt, type GalleryGame } from "./gallery.ts";
+import { escapeHtml, galleryPage, llmsTxt, SITE_TITLE, type GalleryGame } from "./gallery.ts";
 
 mkdirSync("dist", { recursive: true });
 const only = process.argv[2];
@@ -57,7 +57,7 @@ ${body}</html>`;
 // 게임 목록 페이지 (GitHub Pages 첫 화면)
 if (!only) {
   const first = built[0]?.def.id;
-  writeFileSync("dist/index.html", galleryPage(built, recordsUrl !== "", first ? meta("AronaEngine Games", "AronaEngine 으로 만든 브라우저 게임 모음", `thumbs/${first}.png`, "") : ""));
+  writeFileSync("dist/index.html", galleryPage(built, recordsUrl !== "", first ? meta(SITE_TITLE, "Arona Engine 으로 만든 브라우저 게임 모음", `thumbs/${first}.png`, "") : ""));
   console.log("dist/index.html");
   writeFileSync("dist/llms.txt", llmsTxt(built));
   console.log("dist/llms.txt");

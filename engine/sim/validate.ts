@@ -35,6 +35,10 @@ const SAVE_EVENTS: readonly string[] = ["save", "load", "loaded"];
 /** 빛·어둠의 색: 투명도 없는 16진 색 (빛 지도에 그대로 더하고 곱한다) */
 const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
+/** 게임 제목·설명 최대 글자 수 (게임 목록 카드·링크 미리보기) */
+const MAX_TITLE = 40;
+const MAX_DESCRIPTION = 120;
+
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const errs: string[] = nameErrors(def, systems);
@@ -45,6 +49,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   // 기본 데이터: 게임 목록·링크 미리보기에 쓰인다 (thumbnail 은 선택이고 검사는 봇이 필요해 gameContract 에서)
   need(typeof def.title === "string" && def.title.trim(), "title: 비어 있지 않은 문자열 필요");
   need(typeof def.description === "string" && def.description.trim(), "description: 비어 있지 않은 문자열 필요");
+  // 카드가 넘치지 않게 길이를 묶는다 (글자 = 코드 포인트, 한글·이모지도 한 글자)
+  if (typeof def.title === "string") need([...def.title].length <= MAX_TITLE && !def.title.includes("\n"), `title: 한 줄 ${MAX_TITLE}자 이하 (지금 ${[...def.title].length}자)`);
+  if (typeof def.description === "string") need([...def.description].length <= MAX_DESCRIPTION && !def.description.includes("\n"), `description: 한 줄 ${MAX_DESCRIPTION}자 이하 (지금 ${[...def.description].length}자)`);
   if (def.author !== undefined) need(typeof def.author === "string" && def.author.trim() && def.author.length <= 60, "author: 1~60자 문자열 필요");
   errs.push(...gameTagErrors(def.tags));
   for (const k of KIT_PREFABS) need(!Object.hasOwn(def.prefabs ?? {}, k), `prefabs.${k}: 키트 프리팹 이름이다 (엔진이 ui 스타일로 만든다. 다른 이름으로 만들고 extends 로 이어받는다)`);
