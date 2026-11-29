@@ -17,7 +17,12 @@
   },
   "vars": {"score":0,"total":8,"spin":-90},
   "startScene": "title",
-  "components": {"player":{},"shard":{},"block":{}},
+  "components": {"player":{},"shard":{},"block":{},"pace":{"state":"idle"}},
+  "animations": {
+    "fox_idle": {"model":"fox","clip":"Survey"},
+    "fox_walk": {"model":"fox","clip":"Walk"},
+    "fox_run": {"model":"fox","clip":"Run"}
+  },
   "initial": [],
   "systems": [],
   "light": {"from":[-0.5,0.6,0.9],"ambient":0.5,"fog":{"color":"#bfe6fb","start":900,"end":2600}},

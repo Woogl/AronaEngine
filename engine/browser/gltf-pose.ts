@@ -1,0 +1,169 @@
+// glTF 모델의 자세 잡기 (렌더 전용, CPU): 애니메이션 클립의 시간 t 에서 노드 행렬을 구하고, 모프 타깃을 섞고, 뼈 가중치로 꼭짓점을 옮겨 엔진 좌표의 꼭짓점 배열을 만든다.
+// 좌표 바꾸기: glTF (X 오른쪽, Y 위, Z 앞, 오른손) → 엔진 (x 앞, y 오른쪽의 반대, z 위, 왼손) 은 (x, y, z) = (Z, -X, Y). 그래서 모델의 앞(+Z)이 엔진의 앞(+x)이 된다.
+// 상태·해시와 무관하다 (그리기만): sim 은 클립 이름과 시간만 정한다.
+import type { GltfClip, GltfModel, GltfTrack } from "./gltf.ts";
+import { MESH_VERTEX_FLOATS } from "./mesh-build.ts";
+
+type Mat = Float32Array; // 4x4 열 우선
+
+function trs(t: ArrayLike<number>, r: ArrayLike<number>, s: ArrayLike<number>, out: Mat) {
+  const [x, y, z, w] = [r[0], r[1], r[2], r[3]];
+  const xx = x * x, yy = y * y, zz = z * z, xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
+  out[0] = (1 - 2 * (yy + zz)) * s[0];
+  out[1] = 2 * (xy + wz) * s[0];
+  out[2] = 2 * (xz - wy) * s[0];
+  out[4] = 2 * (xy - wz) * s[1];
+  out[5] = (1 - 2 * (xx + zz)) * s[1];
+  out[6] = 2 * (yz + wx) * s[1];
+  out[8] = 2 * (xz + wy) * s[2];
+  out[9] = 2 * (yz - wx) * s[2];
+  out[10] = (1 - 2 * (xx + yy)) * s[2];
+  out[12] = t[0];
+  out[13] = t[1];
+  out[14] = t[2];
+  out[3] = out[7] = out[11] = 0;
+  out[15] = 1;
+}
+
+/** out = a × b (아핀: 마지막 행은 0 0 0 1) */
+function mul(a: ArrayLike<number>, ao: number, b: ArrayLike<number>, bo: number, out: Mat, oo: number) {
+  for (let c = 0; c < 4; c++) {
+    const b0 = b[bo + c * 4], b1 = b[bo + c * 4 + 1], b2 = b[bo + c * 4 + 2], b3 = b[bo + c * 4 + 3];
+    for (let r = 0; r < 3; r++) out[oo + c * 4 + r] = a[ao + r] * b0 + a[ao + 4 + r] * b1 + a[ao + 8 + r] * b2 + a[ao + 12 + r] * b3;
+    out[oo + c * 4 + 3] = c === 3 ? 1 : 0;
+  }
+}
+
+/** 트랙의 시간 t 값 (size 개). 키 사이는 직선 (돌리기는 가까운 쪽으로 섞어 길이를 1 로), STEP 은 앞 키 */
+function sample(tr: GltfTrack, t: number, out: number[]) {
+  const n = tr.times.length;
+  let i = 0;
+  while (i < n - 1 && tr.times[i + 1] <= t) i++;
+  const j = Math.min(n - 1, i + 1);
+  const span = tr.times[j] - tr.times[i];
+  const k = tr.step || span <= 0 ? 0 : Math.min(1, Math.max(0, (t - tr.times[i]) / span));
+  const a = i * tr.size, b = j * tr.size;
+  let sign = 1;
+  if (tr.path === "r") {
+    let d = 0;
+    for (let c = 0; c < 4; c++) d += tr.values[a + c] * tr.values[b + c];
+    if (d < 0) sign = -1;
+  }
+  for (let c = 0; c < tr.size; c++) out[c] = tr.values[a + c] * (1 - k) + tr.values[b + c] * k * sign;
+  if (tr.path === "r") {
+    const len = Math.hypot(out[0], out[1], out[2], out[3]) || 1;
+    for (let c = 0; c < 4; c++) out[c] /= len;
+  }
+}
+
+/** 클립 안의 시간: loop 면 길이로 나눈 나머지, 아니면 끝에서 멈춘다 */
+export function clipTime(clip: GltfClip, seconds: number, loop: boolean): number {
+  if (clip.seconds <= 0) return 0;
+  return loop ? ((seconds % clip.seconds) + clip.seconds) % clip.seconds : Math.min(Math.max(0, seconds), clip.seconds);
+}
+
+/** 그릴 조각 하나: 꼭짓점 (MESH_VERTEX_FLOATS 씩: 자리·법선·색·UV, 엔진 좌표), 삼각형 번호, 재질 */
+export interface PosedPart {
+  vertices: Float32Array;
+  indices: Uint32Array;
+  material: number;
+}
+
+/** 모델을 clip 의 seconds 초 자세로 (clip 이 없으면 쉬는 자세) 엔진 좌표의 조각들로 만든다. scale 은 모델 배율 */
+export function poseModel(m: GltfModel, scale: number, clip?: GltfClip, seconds = 0): PosedPart[] {
+  const n = m.nodes.length;
+  const t = m.nodes.map((x) => [...x.t]), r = m.nodes.map((x) => [...x.r]), s = m.nodes.map((x) => [...x.s]);
+  const morph = new Map<number, number[]>();
+  for (const tr of clip?.tracks ?? []) {
+    if (tr.node < 0 || tr.node >= n) continue;
+    if (tr.path === "w") {
+      const w = new Array<number>(tr.size).fill(0);
+      sample(tr, seconds, w);
+      morph.set(tr.node, w);
+    } else sample(tr, seconds, tr.path === "t" ? t[tr.node] : tr.path === "r" ? r[tr.node] : s[tr.node]);
+  }
+  // 노드의 모델 공간 행렬 (부모가 늘 앞 번호)
+  const global = new Float32Array(n * 16), local = new Float32Array(16);
+  for (let i = 0; i < n; i++) {
+    trs(t[i], r[i], s[i], local);
+    if (m.nodes[i].parent < 0) global.set(local, i * 16);
+    else mul(global, m.nodes[i].parent * 16, local, 0, global, i * 16);
+  }
+  const parts: PosedPart[] = [];
+  const joint = new Float32Array(16);
+  m.nodes.forEach((node, ni) => {
+    const mesh = node.mesh === undefined ? undefined : m.meshes[node.mesh];
+    if (!mesh) return;
+    const skin = node.skin === undefined ? undefined : m.skins[node.skin];
+    const bones = skin ? new Float32Array(skin.joints.length * 16) : undefined;
+    if (skin && bones) skin.joints.forEach((j, k) => mul(global, j * 16, skin.inverseBind, k * 16, bones, k * 16));
+    const weights = morph.get(ni) ?? mesh.weights;
+    for (const p of mesh.primitives) {
+      const count = p.positions.length / 3;
+      const mat = m.materials[p.material] ?? m.materials[m.materials.length - 1];
+      const out = new Float32Array(count * MESH_VERTEX_FLOATS);
+      for (let v = 0; v < count; v++) {
+        let px = p.positions[v * 3], py = p.positions[v * 3 + 1], pz = p.positions[v * 3 + 2];
+        for (let k = 0; k < p.targets.length; k++) {
+          const w = weights[k] ?? 0;
+          if (!w) continue;
+          px += p.targets[k][v * 3] * w;
+          py += p.targets[k][v * 3 + 1] * w;
+          pz += p.targets[k][v * 3 + 2] * w;
+        }
+        const nx = p.normals[v * 3], ny = p.normals[v * 3 + 1], nz = p.normals[v * 3 + 2];
+        // 꼭짓점을 옮기는 행렬: 뼈 가중치가 있으면 뼈 행렬을 가중치로 섞고, 없으면 이 노드의 행렬
+        let mtx: ArrayLike<number> = global, mo = ni * 16;
+        if (bones && p.joints && p.weights) {
+          joint.fill(0);
+          let total = 0;
+          for (let k = 0; k < 4; k++) {
+            const w = p.weights[v * 4 + k], b = p.joints[v * 4 + k] * 16;
+            if (!w || b >= bones.length) continue;
+            total += w;
+            for (let e = 0; e < 16; e++) joint[e] += bones[b + e] * w;
+          }
+          if (total > 0) {
+            if (total !== 1) for (let e = 0; e < 16; e++) joint[e] /= total;
+            (mtx = joint), (mo = 0);
+          }
+        }
+        const gx = mtx[mo] * px + mtx[mo + 4] * py + mtx[mo + 8] * pz + mtx[mo + 12];
+        const gy = mtx[mo + 1] * px + mtx[mo + 5] * py + mtx[mo + 9] * pz + mtx[mo + 13];
+        const gz = mtx[mo + 2] * px + mtx[mo + 6] * py + mtx[mo + 10] * pz + mtx[mo + 14];
+        let hx = mtx[mo] * nx + mtx[mo + 4] * ny + mtx[mo + 8] * nz;
+        let hy = mtx[mo + 1] * nx + mtx[mo + 5] * ny + mtx[mo + 9] * nz;
+        let hz = mtx[mo + 2] * nx + mtx[mo + 6] * ny + mtx[mo + 10] * nz;
+        const len = Math.hypot(hx, hy, hz) || 1;
+        (hx /= len), (hy /= len), (hz /= len);
+        const o = v * MESH_VERTEX_FLOATS;
+        // glTF (X, Y, Z) → 엔진 (Z, -X, Y)
+        out[o] = gz * scale;
+        out[o + 1] = -gx * scale;
+        out[o + 2] = gy * scale;
+        out[o + 3] = hz;
+        out[o + 4] = -hx;
+        out[o + 5] = hy;
+        out[o + 6] = mat.color[0] * (p.colors ? p.colors[v * 4] : 1);
+        out[o + 7] = mat.color[1] * (p.colors ? p.colors[v * 4 + 1] : 1);
+        out[o + 8] = mat.color[2] * (p.colors ? p.colors[v * 4 + 2] : 1);
+        out[o + 9] = p.uvs ? p.uvs[v * 2] : 0;
+        out[o + 10] = p.uvs ? p.uvs[v * 2 + 1] : 0;
+      }
+      // 좌표를 바꾸면 손 방향이 뒤집히므로 삼각형의 감는 순서를 바꾼다 (엔진: (b − a) × (c − a) 가 바깥)
+      const indices = new Uint32Array(p.indices.length);
+      for (let i = 0; i + 2 < indices.length; i += 3) (indices[i] = p.indices[i]), (indices[i + 1] = p.indices[i + 2]), (indices[i + 2] = p.indices[i + 1]);
+      parts.push({ vertices: out, indices, material: p.material });
+    }
+  });
+  return parts;
+}
+
+/** 쉬는 자세의 감싼 상자 (엔진 좌표, scale 1): [min x, y, z, max x, y, z] */
+export function modelBounds(m: GltfModel): number[] {
+  const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (const part of poseModel(m, 1))
+    for (let i = 0; i < part.vertices.length; i += MESH_VERTEX_FLOATS)
+      for (let k = 0; k < 3; k++) (b[k] = Math.min(b[k], part.vertices[i + k])), (b[k + 3] = Math.max(b[k + 3], part.vertices[i + k]));
+  return b.map((v) => (Number.isFinite(v) ? v : 0));
+}
