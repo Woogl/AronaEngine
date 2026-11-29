@@ -3,5 +3,5 @@
   "extends": "hero_body",
   "components": {"ghost":{},"cam":{}},
   "sprite": "hero_hurt",
-  "vel": {"x":0,"y":-960}
+  "vel": {"x":0,"y":-480}
 }

@@ -1,8 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "extends": "ui_button",
-  "components": {"button":{"goto":"title","outline":"#0000"},"label":{"text":"{@back}","size":28},"small_button":{}},
-  "collider": {"w":128,"h":64},
-  "color": "#0000",
-  "sprite": "btn_small"
+  "components": {"button":{"goto":"title"},"label":{"text":"{@back}","size":14}},
+  "collider": {"w":60,"h":36}
 }
