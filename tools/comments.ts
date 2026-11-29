@@ -32,10 +32,12 @@ export function galleryComments(): string {
   return `<section id="comments"><h2>댓글</h2><div class="giscus"></div><script src="https://giscus.app/client.js" ${a} crossorigin="anonymous" async></script></section>`;
 }
 
-/** 게임 페이지: 아래 가운데 "댓글" 버튼과 오른쪽 패널. 패널은 스스로 스크롤한다 (게임 페이지는 터치 스크롤·선택을 막으므로 패널만 다시 연다) */
+/** 게임 페이지: "댓글" 버튼과 오른쪽 패널. 버튼은 캔버스 밖 빈 띠(아래 → 오른쪽 → 왼쪽)에 두어 게임 화면·썸네일·터치 패드를 가리지 않는다
+ *  (창 비율이 게임과 똑같아 빈 띠가 없을 때만 오른쪽 아래 구석). 패널은 스스로 스크롤하고 (게임 페이지는 터치 스크롤·선택을 막으므로 패널만 다시 연다),
+ *  패널 안에서 누른 키는 게임으로 가지 않는다 (게임은 window 에서 키를 듣는다). Esc 로 닫는다 */
 export function gameComments(gameId: string): string {
   const css =
-    "#arona-comments-open{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:15;padding:3px 12px;border:1px solid #334155;border-radius:12px;background:#0f172acc;color:#cbd5e1;font:12px/1.5 system-ui,sans-serif;cursor:pointer;opacity:.7;touch-action:manipulation}" +
+    "#arona-comments-open{position:fixed;right:6px;bottom:6px;z-index:15;box-sizing:border-box;height:26px;padding:0 12px;border:1px solid #334155;border-radius:13px;background:#0f172acc;color:#cbd5e1;font:12px/1 system-ui,sans-serif;cursor:pointer;opacity:.7;touch-action:manipulation}" +
     "#arona-comments-open:hover{opacity:1}" +
     "#arona-comments{position:fixed;top:0;right:0;bottom:0;z-index:30;box-sizing:border-box;width:min(440px,100vw);padding:12px 16px;overflow:auto;overscroll-behavior:contain;background:#0f172a;border-left:1px solid #334155;color:#e2e8f0;font:14px/1.5 system-ui,sans-serif;touch-action:pan-y;user-select:text;-webkit-user-select:text}" +
     "#arona-comments[hidden]{display:none}#arona-comments header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}" +
@@ -43,10 +45,29 @@ export function gameComments(gameId: string): string {
   const script = `(() => {
   const open = document.getElementById("arona-comments-open"), panel = document.getElementById("arona-comments");
   let loaded = false;
+  // 캔버스 밖 빈 띠에 버튼을 둔다 (캔버스가 없으면, 예: WebGPU 안내 화면, 기본 자리인 오른쪽 아래)
+  const place = () => {
+    const c = document.getElementById("arona-canvas")?.getBoundingClientRect();
+    const st = open.style, w = open.offsetWidth || 52, h = open.offsetHeight || 26, vw = innerWidth, vh = innerHeight;
+    Object.assign(st, { left: "", right: "6px", top: "", bottom: "6px" });
+    if (!c) return;
+    if (vh - c.bottom >= h + 8) Object.assign(st, { right: "auto", left: Math.round(vw / 2 - w / 2) + "px", bottom: Math.round((vh - c.bottom - h) / 2) + "px" });
+    else if (vw - c.right >= w + 8) st.right = Math.round((vw - c.right - w) / 2) + "px";
+    else if (c.left >= w + 8) Object.assign(st, { right: "auto", left: Math.round((c.left - w) / 2) + "px" });
+  };
+  addEventListener("resize", () => requestAnimationFrame(place));
+  visualViewport?.addEventListener("resize", () => requestAnimationFrame(place));
+  requestAnimationFrame(place);
+  panel.tabIndex = -1;
+  panel.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") show(false);
+  });
   const show = (on) => {
     panel.hidden = !on;
     open.hidden = on;
     if (!on) return document.getElementById("arona-canvas")?.focus();
+    panel.focus();
     if (loaded) return;
     loaded = true;
     const s = document.createElement("script");
