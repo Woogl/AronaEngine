@@ -1,0 +1,123 @@
+// 3D 그림 테스트: 입체 정의 검증, 3D 카메라(따라가기·눈 자리·화면에 비친 자리), 그리기 목록의 mesh 명령.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { followCamera, orbitView, projectPoint } from "./camera.ts";
+import { buildFrame } from "./draw.ts";
+import { builtinSystems } from "./systems.ts";
+import { validateDef } from "./validate.ts";
+import { createState, step } from "./world.ts";
+import type { GameDef, SolidSpriteDef } from "./types.ts";
+
+const crate: SolidSpriteDef = { solids: [{ shape: "box", size: [10, 10, 10], at: [0, 0, 5], color: "#a52" }] };
+const def = (patch: Partial<GameDef> = {}): GameDef => ({
+  id: "t",
+  title: "t",
+  description: "t",
+  tickRate: 10,
+  world: { width: 200, height: 100, background: "#123" },
+  actions: {},
+  vars: { turn: 0 },
+  components: { hero: {} },
+  sprites: { crate, dot: { pixels: ["a"], palette: { a: "#f00" } } },
+  prefabs: {
+    hero: { components: { hero: {}, height: { z: 30, tall: 20 }, look: { angle: 90, scale: 2 } }, sprite: "crate", color: "#f00" },
+    box: { sprite: "crate" },
+    panel: { collider: { w: 20, h: 10 }, color: "#000" },
+  },
+  initial: [{ prefab: "panel", pos: { x: 50, y: 20 } }, { prefab: "hero", pos: { x: 120, y: 40 } }, { prefab: "box", pos: { x: 10, y: 10 } }],
+  systems: [],
+  camera: { follow: "hero", orbit: { distance: 100 } },
+  ...patch,
+});
+
+test("검증: 입체 조각의 도형·크기·자리·색, 3D 카메라와 빛의 값", () => {
+  assert.deepEqual(validateDef(def(), builtinSystems), []);
+  const bad = (patch: Partial<GameDef>, part: string) => assert.ok(validateDef(def(patch), builtinSystems).some((e) => e.includes(part)), `${part} 오류가 없다`);
+  const solids = (s: object) => ({ sprites: { crate: { solids: [{ ...crate.solids[0], ...s }] } as SolidSpriteDef } });
+  bad(solids({ shape: "pyramid" }), "solids[0].shape");
+  bad(solids({ size: [10, 0, 10] }), "solids[0].size");
+  bad(solids({ at: [1, 2] }), "solids[0].at");
+  bad(solids({ turn: [90] }), "solids[0].turn");
+  bad({ sprites: { crate: { solids: [] } } }, "sprites.crate.solids");
+  bad({ camera: { follow: "hero", orbit: { distance: 0 } } }, "camera.orbit.distance");
+  bad({ camera: { follow: "hero", orbit: { distance: "nope" } } }, "camera.orbit.distance");
+  bad({ camera: { follow: "hero", orbit: { distance: 100, yaw: "missing" } } }, "camera.orbit.yaw");
+  bad({ camera: { follow: "hero", orbit: { distance: 100 }, lookahead: 10 } }, "orbit 과 lookahead");
+  bad({ light: { from: [0, 0, 0] } }, "light.from");
+  bad({ light: { ambient: 2 } }, "light.ambient");
+  bad({ light: { fog: { color: "#fff", start: 10, end: 5 } } }, "light.fog");
+});
+
+test("검증: 3D 그림을 쓰는 처음 엔티티는 camera.orbit 이 있는 씬에만 둔다", () => {
+  assert.ok(validateDef(def({ camera: undefined }), builtinSystems).some((e) => e.includes("camera.orbit 이 있는 씬에서만")));
+  const scenes = { flat: { initial: [{ prefab: "box", pos: { x: 0, y: 0 } }] }, deep: { camera: { follow: "hero", orbit: { distance: 50 } }, initial: [{ prefab: "box", pos: { x: 0, y: 0 } }] } };
+  const errs = validateDef(def({ camera: undefined, initial: [], scenes, startScene: "deep" }), builtinSystems);
+  assert.deepEqual(errs.filter((e) => e.includes("camera.orbit")).map((e) => e.split(":")[0]), ["scenes.flat.initial"]);
+});
+
+test("3D 카메라: 바라보는 점은 따라가는 엔티티의 가운데(발 높이 + 몸 높이 절반)로 다가가고, 씬에 들어갈 때는 바로 맞춘다", () => {
+  const d = def();
+  const s = createState(d, 1);
+  assert.deepEqual(s.camera, { x: 120, y: 40, z: 40, zoom: 1 });
+  s.camera = { x: 0, y: 0, z: 0, zoom: 1 };
+  followCamera(d, s);
+  assert.ok(s.camera.x > 0 && s.camera.x < 120 && (s.camera.z ?? 0) > 0 && (s.camera.z ?? 0) < 40, "한 틱에 일부만 다가간다");
+  const none = createState(def({ initial: [] }), 1);
+  assert.deepEqual(none.camera, { x: 100, y: 50, z: 0, zoom: 1 }, "따라갈 엔티티가 없으면 월드 가운데 바닥");
+});
+
+test("3D 카메라의 눈: 기본은 2D 화면처럼 -y 쪽을 보며 pitch 만큼 내려다보고, 값은 숫자나 변수에서 읽는다", () => {
+  const cam = { x: 0, y: 0, z: 0, zoom: 1 };
+  const v = orbitView(def({ camera: { follow: "hero", orbit: { distance: 100, pitch: 30 } } }), cam, {})!;
+  assert.ok(Math.abs(v.eye[0]) < 1e-9 && Math.abs(v.eye[1] - 100 * Math.cos(Math.PI / 6)) < 1e-9 && Math.abs(v.eye[2] - 50) < 1e-9, `눈 ${v.eye}`);
+  assert.equal(v.fov, 40);
+  const east = orbitView(def({ camera: { follow: "hero", orbit: { distance: "far", pitch: 0, yaw: "turn" } } }), cam, { far: 10, turn: 0 })!;
+  assert.deepEqual(east.eye.map((n) => Math.round(n * 1e9) / 1e9), [-10, 0, 0], "yaw 0 은 +x 를 본다: 눈은 -x 쪽에");
+  assert.equal(orbitView(def({ camera: undefined }), cam, {}), undefined);
+});
+
+test("화면에 비친 자리: 바라보는 점은 화면 가운데, 오른쪽(+x)·위(+z)의 점은 화면 오른쪽·위쪽, 눈 뒤는 없다", () => {
+  const v = orbitView(def(), { x: 0, y: 0, z: 0, zoom: 1 }, {})!;
+  const size = { width: 200, height: 100 };
+  const at = (x: number, y: number, z: number) => projectPoint(v, size, x, y, z);
+  const mid = at(0, 0, 0)!;
+  assert.ok(Math.abs(mid.x - 100) < 1e-9 && Math.abs(mid.y - 50) < 1e-9);
+  assert.ok(at(10, 0, 0)!.x > 100 && at(0, 0, 10)!.y < 50 && at(0, -10, 0)!.y < 50, "오른쪽·위·먼 쪽");
+  assert.ok(at(0, -40, 0)!.k < mid.k, "멀수록 작게 보인다");
+  assert.equal(at(0, 1000, 0), undefined);
+  const shaken = projectPoint({ ...v, shift: { x: 3, y: -2 } }, size, 0, 0, 0)!;
+  assert.ok(Math.abs(shaken.x - 103) < 1e-9 && Math.abs(shaken.y - 48) < 1e-9, "흔들림만큼 옮겨진다");
+});
+
+test("그리기 목록: 3D 씬의 입체는 발 자리·돌리기·배율·곱하는 색을 담은 mesh 명령으로 먼저 나오고, 화면 층(그림 없는 엔티티)은 그 위에 카메라 없이 그린다", () => {
+  const d = def();
+  const f = buildFrame(d, createState(d, 1));
+  assert.deepEqual(f.cmds.map((c) => c.k), ["rect", "mesh", "mesh", "rect"]);
+  const hero = f.cmds[1], panel = f.cmds[3];
+  assert.ok(hero.k === "mesh" && hero.mesh === d.sprites?.crate);
+  assert.deepEqual({ ...hero, mesh: 0, view: 0 }, { k: "mesh", mesh: 0, view: 0, x: 120, y: 40, z: 30, angle: 90, scale: 2, color: "#f00" });
+  const box = f.cmds[2];
+  assert.ok(box.k === "mesh" && box.z === 0 && box.angle === 0 && box.view === hero.view, "height 가 없으면 바닥, 같은 씬은 같은 눈");
+  assert.deepEqual(panel, { k: "rect", x: 40, y: 15, w: 20, h: 10, color: "#000" }, "화면 좌표 그대로");
+});
+
+test("그리기 목록: 3D 카메라가 없는 씬에서는 입체를 그리지 않고, 화면 흔들림은 눈에 실린다", () => {
+  const flat = def({ camera: undefined });
+  assert.deepEqual(buildFrame(flat, createState(flat, 1)).cmds.map((c) => c.k), ["rect", "rect"]);
+  const d = def();
+  const f = buildFrame(d, createState(d, 1), { shake: { x: 4, y: 0 } });
+  const m = f.cmds[1];
+  assert.ok(m.k === "mesh" && m.view.shift?.x === -4);
+  assert.deepEqual(f.cmds[3], { k: "rect", x: 40, y: 15, w: 20, h: 10, color: "#000" }, "화면 층은 흔들리지 않는다");
+});
+
+test("3D 씬도 결정론이다: 같은 입력이면 카메라까지 같은 상태", () => {
+  const d = def({ systems: [{ use: "move" }], prefabs: { ...def().prefabs, hero: { components: { hero: {}, height: { z: 3 } }, sprite: "crate", vel: { x: 7, y: -3 } } } });
+  const run = () => {
+    let s = createState(d, 5);
+    for (let i = 0; i < 20; i++) s = step(d, builtinSystems, s, []);
+    return JSON.stringify(s);
+  };
+  assert.equal(run(), run());
+  assert.ok(JSON.parse(run()).camera.x > 120);
+});

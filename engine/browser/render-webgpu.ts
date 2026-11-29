@@ -1,9 +1,11 @@
 // WebGPU 렌더러 (유일한 렌더러): 그리기 목록(draw.ts)을 인스턴스 사각형으로 그린다. 스프라이트는 아틀라스 텍스처 한 장(render-atlas.ts), 원·선·삼각형은 셰이더(render-shader.ts) 거리 계산.
 // 글자(HUD)는 2D 캔버스에 그려 텍스처로 올리고, 명령 순서 그대로 화면 크기 사각형으로 겹친다 (뒤 명령이 글자를 덮을 수 있게).
 // post 가 있으면 화면을 텍스처에 그린 뒤 후처리(render-post.ts)를 거쳐 출력한다.
+// 3D 그림을 쓰는 게임(use3d)은 깊이 버퍼와 멀티샘플(가장자리 계단 줄이기)을 붙이고 mesh 명령을 render-mesh.ts 가 같은 패스에 그린다. 2D 게임은 둘 다 없이 전과 같다.
 // WebGPU 를 쓸 수 없으면 null (renderer.ts → 미지원 안내).
 import { createPost, MAX_RIPPLES } from "./render-post.ts";
 import { buildAtlas, parseColor, type AtlasSprite, type DecodedImages } from "./render-atlas.ts";
+import { createMeshRenderer, DEPTH_FORMAT, type MeshCmd } from "./render-mesh.ts";
 import { SHADER } from "./render-shader.ts";
 import { drawText, measurer } from "./text-layer.ts";
 import { BLEND_MODES, type DrawCmd, type Frame } from "../sim/draw.ts";
@@ -21,6 +23,8 @@ const BLEND_COLOR: Record<Blend, GPUBlendComponent> = {
 // WebGPU 사용 플래그 (사양의 값. TS 표준 타입에 상수가 없어 여기 둔다)
 const BUF = { MAP_READ: 1, COPY_DST: 8, VERTEX: 32, UNIFORM: 64 };
 const TEX = { COPY_SRC: 1, COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
+/** 3D 를 쓰는 게임의 멀티샘플 수 */
+const SAMPLES_3D = 4;
 const STAGE = { VERTEX: 1, FRAGMENT: 2 };
 
 const FLOATS = 26; // 인스턴스 하나: rect 4 + uv 4 + color 4 + color2 4 + mode 2 + turn 4 + color3 4
@@ -37,6 +41,7 @@ export async function createWebGpuRenderer(
   onLost?: (reason: string) => void,
   present: "canvas" | "readback" = "canvas",
   post?: PostDef,
+  use3d = false,
 ) {
   const gpu = navigator.gpu;
   if (!gpu) return null;
@@ -59,6 +64,7 @@ export async function createWebGpuRenderer(
     ],
   });
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
+  const samples = use3d ? SAMPLES_3D : 1;
   const pipelines = await Promise.all(
     BLEND_MODES.map((b) =>
       device.createRenderPipelineAsync({
@@ -66,9 +72,13 @@ export async function createWebGpuRenderer(
         vertex: { module, entryPoint: "vs", buffers: [{ arrayStride: FLOATS * 4, stepMode: "instance", attributes: attrs }] },
         fragment: { module, entryPoint: "fs", targets: [{ format, blend: { color: BLEND_COLOR[b], alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } } }] },
         primitive: { topology: "triangle-strip" },
+        multisample: { count: samples },
+        // 3D 게임: 같은 패스에 깊이 버퍼가 붙는다. 2D 명령은 깊이를 보지도 쓰지도 않고 적힌 순서대로 덮는다
+        ...(use3d ? { depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: "always" as GPUCompareFunction } } : {}),
       }),
     ),
   );
+  const meshes = use3d ? await createMeshRenderer(device, format, samples) : null;
   const postFx = post ? await createPost(device, format, canvas.width, canvas.height, post) : null;
   const err = await device.popErrorScope();
   if (err) throw new Error(`WebGPU 파이프라인 오류: ${err.message}`);
@@ -85,6 +95,7 @@ export async function createWebGpuRenderer(
   let rowBytes = 0; // copyTextureToBuffer 는 줄 길이가 256 의 배수여야 한다
   let target: GPUTexture | null = null;
   let readBuf: GPUBuffer | null = null;
+  let multi: GPUTexture | null = null, depth: GPUTexture | null = null; // 3D 게임: 멀티샘플 색 텍스처와 깊이 텍스처
   let reading = false; // 읽는 중이면 다음 프레임은 건너뛴다
   let presented = 0; // 화면에 오른 프레임 수
   device.addEventListener("uncapturederror", (e) => console.error("WebGPU 오류:", (e as GPUUncapturedErrorEvent).error.message));
@@ -124,6 +135,12 @@ export async function createWebGpuRenderer(
     ch = canvas.height;
     for (const l of layers) l.texture.destroy();
     layers.length = 0;
+    if (use3d) {
+      multi?.destroy();
+      depth?.destroy();
+      multi = device.createTexture({ size: [cw, ch], format, sampleCount: samples, usage: TEX.RENDER_ATTACHMENT });
+      depth = device.createTexture({ size: [cw, ch], format: DEPTH_FORMAT, sampleCount: samples, usage: TEX.RENDER_ATTACHMENT });
+    }
     if (present === "readback") {
       target?.destroy();
       readBuf?.destroy();
@@ -203,10 +220,12 @@ export async function createWebGpuRenderer(
       }
       // 명령 → 인스턴스. 바인드(아틀라스/글자 겹)나 섞는 방식이 바뀌는 곳에서 드로 콜을 나눈다
       let n = 0;
-      const batches: { bind: GPUBindGroup; pipe: GPURenderPipeline; start: number; count: number }[] = [];
+      // mesh: 같은 눈(view)으로 이어진 3D 명령 묶음의 번호 (meshBatches)
+      const batches: ({ bind: GPUBindGroup; pipe: GPURenderPipeline; start: number; count: number } | { mesh: number })[] = [];
+      const meshBatches: MeshCmd[][] = [];
       const mark = (b: GPUBindGroup, blend?: Blend) => {
         const pipe = pipelines[blend ? Math.max(0, BLEND_MODES.indexOf(blend)) : 0], last = batches[batches.length - 1];
-        if (last && last.bind === b && last.pipe === pipe) last.count++;
+        if (last && !("mesh" in last) && last.bind === b && last.pipe === pipe) last.count++;
         else batches.push({ bind: b, pipe, start: n, count: 1 });
       };
       const none = [0, 0, 0, 0];
@@ -259,6 +278,13 @@ export async function createWebGpuRenderer(
       for (const c of frame.cmds) {
         if (c.k === "ripple") {
           if (ripples.length < MAX_RIPPLES * 4) ripples.push(c.x, c.y, c.r, c.strength);
+          continue;
+        }
+        if (c.k === "mesh") {
+          flushText(); // 입체는 앞에 적힌 글자 위에 그려진다
+          const last = meshBatches[meshBatches.length - 1], tail = batches[batches.length - 1];
+          if (last && tail && "mesh" in tail && last[0].view === c.view) last.push(c);
+          else batches.push({ mesh: meshBatches.push([c]) - 1 });
           continue;
         }
         if (c.k === "text") {
@@ -323,14 +349,31 @@ export async function createWebGpuRenderer(
         device.queue.writeBuffer(uniform, 0, size);
       }
       if (n) device.queue.writeBuffer(vbuf, 0, instances, 0, n * FLOATS);
+      if (meshBatches.length) meshes?.prepare(meshBatches, frame.width, frame.height);
       const enc = device.createCommandEncoder();
       const out = target ?? ctx!.getCurrentTexture();
-      const pass = enc.beginRenderPass({
-        colorAttachments: [{ view: (postFx?.sceneFor(out.width, out.height) ?? out).createView(), loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
-      });
-      pass.setVertexBuffer(0, vbuf);
+      const shown = (postFx?.sceneFor(out.width, out.height) ?? out).createView();
+      // 3D 게임은 멀티샘플 텍스처에 그려 shown 으로 내리고 깊이 버퍼를 붙인다. 패스를 새로 열면 색은 이어 그리고 깊이만 지운다
+      const begin = (first: boolean) =>
+        enc.beginRenderPass({
+          colorAttachments: [{ view: multi ? multi.createView() : shown, ...(multi ? { resolveTarget: shown } : {}), loadOp: first ? "clear" : "load", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 1 } }],
+          ...(depth ? { depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "discard" } } : {}),
+        });
+      let pass = begin(true);
       let pipe: GPURenderPipeline | null = null;
+      let flat = false; // 2D 인스턴스 버퍼가 0번 자리에 걸려 있는가
+      let deep: MeshCmd["view"] | undefined; // 이 패스에 이미 그린 3D 묶음의 눈
       for (const b of batches) {
+        if ("mesh" in b) {
+          if (!meshes) continue;
+          // 다른 눈의 3D 묶음(겹친 3D 씬)은 앞 묶음의 깊이에 가려지지 않게 새 패스에서 깊이를 지우고 그린다
+          const view = meshBatches[b.mesh][0].view;
+          if (deep && deep !== view) (pass.end(), (pass = begin(false)));
+          meshes.draw(pass, b.mesh);
+          (deep = view), (flat = false), (pipe = null);
+          continue;
+        }
+        if (!flat) (pass.setVertexBuffer(0, vbuf), (flat = true));
         if (b.pipe !== pipe) pass.setPipeline((pipe = b.pipe));
         pass.setBindGroup(0, b.bind);
         pass.draw(4, b.count, 0, b.start);

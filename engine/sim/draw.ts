@@ -1,13 +1,13 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그리고, 나중에 3D 백엔드도 같은 계약을 쓴다.
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
-import { viewSize } from "./camera.ts";
+import { orbitView, projectPoint, viewSize, type View3d } from "./camera.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
 import { renderText, shownVar } from "./locale.ts";
 import { pictureCmds, spriteSize, type Look } from "./picture.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { rigCmds, rigPose, type Pose } from "./rig.ts";
 import { sceneDef } from "./world.ts";
-import type { FrameAnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, PixelSpriteDef, SpriteDef, State, Vec } from "./types.ts";
+import type { FrameAnimDef, BackdropDef, Blend, GameDef, HudItem, ImageSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, Vec } from "./types.ts";
 
 /** 섞는 방식 이름들 (Blend, 검증기·렌더러가 쓴다) */
 export const BLEND_MODES: readonly Blend[] = ["normal", "add", "multiply", "screen"];
@@ -22,6 +22,9 @@ export type DrawCmd =
   | { k: "sprite"; sprite: PixelSpriteDef | ImageSpriteDef; x: number; y: number; w: number; h: number; flip?: boolean; alpha?: number; angle?: number; blend?: Blend }
   /** 후처리 파문 (그리지 않고 post 가 화면을 일그러뜨린다). r: 지금 반지름 px, strength: 세기 px */
   | { k: "ripple"; x: number; y: number; r: number; strength: number }
+  /** 3D 그림 하나: 입체(mesh)를 발 자리 (x, y, z)(월드 좌표)에 angle 도(위에서 보아 시계 방향) 돌리고 scale 배로 놓아 view 의 눈으로 본다. color 는 곱하는 색 (#fff = 그대로).
+   *  입체끼리는 깊이로 가리고, 2D 명령과는 적힌 순서대로 겹친다 (앞에 적힌 2D 명령 위, 뒤에 적힌 2D 명령 아래) */
+  | { k: "mesh"; mesh: SolidSpriteDef; view: View3d; x: number; y: number; z: number; angle: number; scale: number; color: string; alpha?: number }
   | { k: "vgradient"; x: number; y: number; w: number; h: number; colors: string[] }
   | { k: "text"; text: string; x: number; y: number; size: number; color: string; align: "left" | "center"; shadow: boolean; alpha?: number };
 
@@ -150,9 +153,12 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     const top = i === layers.length - 1;
     // 맨 아래 씬은 씬이 적용된 정의대로 전부, 올린 씬은 바탕을 칠하지 않고 backdrop·tilemap·hud 를 이 씬에 직접 적은 것만 (게임에서 물려받은 것으로 아래 씬을 덮지 않게)
     const def = sceneDef(baseDef, l.scene), own = i === 0 ? def : (baseDef.scenes?.[l.scene] ?? {});
-    const cam = l.camera, zoom = cam.zoom;
+    // 3D 씬(camera.orbit): 입체는 view 의 눈으로 그리고, 화면 층(그림 없는 엔티티·UI·HUD)은 카메라 없이 화면 좌표 그대로 그린다
+    const view = orbitView(def, l.camera, s.vars);
+    if (view && opts.shake) view.shift = { x: -opts.shake.x, y: -opts.shake.y };
+    const cam = view ? { x: 0, y: 0, zoom: 1 } : l.camera, zoom = cam.zoom;
     // 화면 px = (월드 − 카메라) × zoom. 흔들림은 화면 px 이다. 배율 1 이면 카메라를 정수로 맞춰 픽셀아트가 번지지 않는다
-    const sx = opts.shake?.x ?? 0, sy = opts.shake?.y ?? 0;
+    const sx = view ? 0 : (opts.shake?.x ?? 0), sy = view ? 0 : (opts.shake?.y ?? 0);
     const cx = zoom === 1 ? Math.round(cam.x + sx) : cam.x + sx / zoom, cy = zoom === 1 ? Math.round(cam.y + sy) : cam.y + sy / zoom;
     // 배경은 판 전체 시계(s.tick)로 흐른다: 씬을 다시 시작해도 구름·별이 튀지 않고, 멈춘 씬 뒤에서도 흐른다. 엔티티 애니메이션은 씬의 시계
     if (own.backdrop) backdrop(out, def, own.backdrop, { x: cx + (width / zoom - width) / 2, y: cy + (height / zoom - height) / 2 }, zoom, s.tick / def.tickRate, width, height);
@@ -160,7 +166,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
 
     // 월드 층: 화면 좌표로 바로 넣는다 (명령을 다시 복사하지 않는다)
     const tm = own.tilemap;
-    if (tm) {
+    if (tm && !view) {
       const ts = tm.tileSize;
       const x0 = Math.floor(cx / ts), x1 = Math.ceil((cx + width / zoom) / ts);
       const y0 = Math.floor(cy / ts), y1 = Math.ceil((cy + height / zoom) / ts);
@@ -176,8 +182,16 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
           else if (tile.color) out.push({ k: "rect", x, y, w, h, color: tile.color });
         }
     }
-    entityCmds(out, def, l.ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height);
-    if (top) for (const c of opts.world ?? []) out.push(toScreen(c, cx, cy, zoom)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
+    entityCmds(out, def, l.ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view);
+    // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다
+    if (top)
+      for (const c of opts.world ?? []) {
+        if (!view) out.push(toScreen(c, cx, cy, zoom)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
+        else if (c.k !== "mesh") {
+          const at = projectPoint(view, { width, height }, c.x, c.y, 0);
+          if (at) out.push(toScreen(c, c.x - at.x / at.k, c.y - at.y / at.k, at.k));
+        }
+      }
 
     // 화면 층: HUD (값은 지금의 vars)
     for (const h of own.hud ?? []) hud(out, def, s, h, measure);
@@ -192,7 +206,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
 }
 
 /** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick */
-function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number) {
+function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined) {
   const look = new Map<string, { z: number }>(); // 프리팹 → 그리기 전용 값 (이 프레임 동안)
   const lookOf = (prefab: string) => {
     let v = look.get(prefab);
@@ -219,6 +233,8 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     if (v === undefined) ui.set(t, (v = fieldCol(t, "button.focused") !== undefined || fieldCol(t, "label.text") !== undefined));
     return v;
   };
+  // 3D 씬: 입체를 먼저 모두 내고(서로는 깊이로 가린다) 그 위에 화면 층(그림 없는 엔티티·UI)을 순서대로 그린다
+  const flat: DrawCmd[] = view ? [] : out;
   for (const i of order) {
     const t = tabs[i], r = rows[i], c = core(t);
     if (blinkOff && (numCol(t, "blink.ticks")?.[r] ?? 0) > 0) continue;
@@ -227,8 +243,15 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     if (alpha <= 0 || scale <= 0) continue;
     const b = fieldCol(t, "look.blend")?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
     const look: Look = { alpha, blend, angle: numCol(t, "look.angle")?.[r] ?? 0, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom };
-    if (drawBody(out, def, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(out, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
+    const solid = currentSprite(def, c.sprite[r], c.animStart[r], tick);
+    if (solid && "solids" in solid) {
+      // 3D 그림: 발 자리에 놓는다 (3D 씬이 아니면 그리지 않는다: 검증기가 막는다)
+      if (view) out.push({ k: "mesh", mesh: solid, view, x: c.x[r], y: c.y[r], z: numCol(t, "height.z")?.[r] ?? 0, angle: look.angle, scale, color: c.color[r], ...(alpha !== 1 ? { alpha } : {}) });
+      continue;
+    }
+    if (drawBody(flat, def, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(flat, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
   }
+  if (flat !== out) for (const c of flat) out.push(c);
 }
 
 /** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 그림 상자의 가운데(그림이 없으면 pos)를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */
@@ -312,6 +335,8 @@ function wrapLine(text: string, size: number, w: number, measure: MeasureText): 
 function toScreen(c: DrawCmd, cx: number, cy: number, zoom: number): DrawCmd {
   const x = (c.x - cx) * zoom, y = (c.y - cy) * zoom;
   switch (c.k) {
+    case "mesh":
+      return c; // 입체는 월드 좌표 그대로 view 의 눈으로 본다
     case "line":
       return { ...c, x, y, x2: (c.x2 - cx) * zoom, y2: (c.y2 - cy) * zoom, width: c.width * zoom };
     case "tri":

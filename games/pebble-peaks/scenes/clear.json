@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "result": "won",
+  "camera": {"follow":"player","orbit":{"distance":1500,"pitch":28,"yaw":"spin"}},
+  "initial": [
+    {"prefab":"island","pos":{"x":600,"y":600}},
+    {"prefab":"tree","pos":{"x":220,"y":240}},
+    {"prefab":"tree","pos":{"x":330,"y":160}},
+    {"prefab":"tree","pos":{"x":980,"y":300}},
+    {"prefab":"tree","pos":{"x":1040,"y":420}},
+    {"prefab":"tree","pos":{"x":180,"y":900}},
+    {"prefab":"tree","pos":{"x":300,"y":1020}},
+    {"prefab":"tree","pos":{"x":900,"y":980}},
+    {"prefab":"tree","pos":{"x":1010,"y":880}},
+    {"prefab":"tree","pos":{"x":640,"y":180}},
+    {"prefab":"rock","pos":{"x":480,"y":360}},
+    {"prefab":"rock","pos":{"x":760,"y":700}},
+    {"prefab":"rock","pos":{"x":300,"y":620}},
+    {"prefab":"rock","pos":{"x":900,"y":560}},
+    {"prefab":"rock","pos":{"x":560,"y":980}}
+  ],
+  "systems": [
+    {"use":"turnCamera","with":{"var":"spin","speed":8}},
+    {"use":"sceneChange","with":{"action":"start","scene":"title","afterTicks":60}}
+  ],
+  "hud": [
+    {"text":"조각을 모두 모았다!","x":480,"y":120,"align":"center","size":44,"color":"#fff3b0"},
+    {"text":"Space · A · 클릭으로 처음으로","x":480,"y":480,"align":"center","size":22}
+  ]
+}
