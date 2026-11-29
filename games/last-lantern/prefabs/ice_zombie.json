@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"foe":{"hp":70,"maxHp":70,"dmg":10,"speed":34,"xp":3,"knock":0.6}},
+  "collider": {"w":10,"h":8},
+  "sprite": "dungeon_ice_zombie",
+  "facing": -1,
+  "z": 4
+}

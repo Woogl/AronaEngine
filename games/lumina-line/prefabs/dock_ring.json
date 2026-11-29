@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "collider": {"w":66,"h":66},
+  "sprite": "dock_ring",
+  "z": 50,
+  "components": {"unlit":{}}
+}

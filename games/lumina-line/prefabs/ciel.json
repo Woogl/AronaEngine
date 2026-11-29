@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "girl",
+  "components": {
+    "ciel": {},
+    "unit": {
+      "hp": 400,
+      "max": 400,
+      "atk": 70,
+      "range": 340,
+      "every": 110,
+      "speed": 34,
+      "shot": "shell",
+      "splash": 56,
+      "heal": 0,
+      "skill": "barrage",
+      "power": 170,
+      "reach": 70,
+      "secs": 0,
+      "need": 720,
+      "kind": "ciel"
+    }
+  },
+  "sprite": "ciel_walk"
+}

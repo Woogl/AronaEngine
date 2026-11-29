@@ -39,6 +39,19 @@ test("방향키로 조준 고리를 옮기고 select 로 그 자리의 블록을
   assert.equal(count(sc.state, "wood_sq"), 2);
 });
 
+test("조준 고리는 마우스·터치로 누르는 동안만 보이고, 키보드로 조준하면 다시 보인다", () => {
+  const sc = at("level1");
+  const alpha = () => Number(where(sc.state, "cursor").components.look?.alpha);
+  assert.equal(alpha(), 0);
+  sc.hold(["tap", "@120,120"], 10);
+  assert.equal(alpha(), 1);
+  assert.deepEqual(where(sc.state, "cursor").pos, { x: 120, y: 120 });
+  sc.wait(1);
+  assert.equal(alpha(), 0);
+  sc.hold("right", 1);
+  assert.equal(alpha(), 1);
+});
+
 test("돌·쇠·유리·외계인은 눌러도 그대로다", () => {
   const sc = at("level7");
   for (const prefab of ["stone_sq", "glass_plank", "metal_tall", "alien_beige", "pad"]) sc.hold(poke(sc.state, prefab), 1).wait(1);

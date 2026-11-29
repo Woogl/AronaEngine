@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":960,"height":540,"background":"#0b0910"},
+  "camera": {"follow":"card"},
+  "initial": [{"prefab":"build_board","pos":{"x":480,"y":250}}],
+  "widgets": [
+    {"panel":{"w":960,"h":540,"color":"#0b0910c0"},"x":480,"y":270},
+    {
+      "menu": [{"text":"이어 하기","pop":true},{"text":"저장하고 나가기","emit":"suspend"},{"text":"포기하고 타이틀로","goto":"title"}],
+      "x": 480,
+      "y": 392
+    }
+  ],
+  "hud": [
+    {"text":"멈춤","x":480,"y":110,"align":"center","size":40,"color":"#ffd98a"},
+    {
+      "text": "{heroName}  ·  {clock}  ·  Lv {lvl}  ·  처치 {kills}",
+      "x": 480,
+      "y": 146,
+      "align": "center",
+      "size": 17,
+      "color": "#e6d6b8"
+    }
+  ],
+  "systems": [
+    {"use":"scenePop","with":{"action":"menu"}},
+    {"use":"focus","with":{"confirm":"confirm","event":"select","tap":"tap","moveEvent":"move"}},
+    {"use":"suspendRun","with":{"slot":1,"suspend":"suspend"}}
+  ]
+}

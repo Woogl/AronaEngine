@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "flask": {"t":0,"dmg":0,"r":0,"life":0},
+    "look": {"angle":0},
+    "unlit": {},
+    "glow": {"r":16,"color":"#7ab8ff"}
+  },
+  "collider": {"w":6,"h":6},
+  "sprite": "dungeon_flask_big_blue",
+  "z": 7
+}

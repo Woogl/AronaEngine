@@ -86,8 +86,6 @@
       "plague": 0,
       "kick": 0,
       "homeX": 0,
-      "bar": 0,
-      "barW": 0,
       "hpText": 0,
       "shield": 0,
       "status": 0
@@ -1092,7 +1090,6 @@
           "meetDy": 64,
           "screenH": 540,
           "hideX": -400,
-          "barW": 120,
           "barY": 18,
           "statusY": 40,
           "shieldDx": 14,
@@ -1314,6 +1311,7 @@
     },
     {"use":"tween","with":{"tag":"ghost","field":"look.alpha","from":0.9,"to":0,"seconds":0.6,"ease":"inQuad"}},
     {"use":"tween","with":{"tag":"ghost","field":"look.angle","from":0,"to":-14,"seconds":0.6,"ease":"outQuad"}},
+    {"use":"healthBar","with":{"of":"fighter.hp","max":"fighter.maxHp"}},
     {"use":"followParent"},
     {"use":"inkArt"}
   ],

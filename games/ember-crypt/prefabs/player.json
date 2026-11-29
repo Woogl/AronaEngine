@@ -1,8 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"player":{},"cam":{},"glow":{"r":230,"color":"#ffe6c4"}},
-  "collider": {"w":22,"h":14},
-  "sprite": "hero_idle",
-  "facing": 1,
-  "z": 5
-}
