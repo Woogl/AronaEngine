@@ -106,7 +106,7 @@
       "乡": {"sprite":"floor_17_8"},
       "乢": {"prefab":"owl2"},
       "乣": {"sprite":"floor_13_8"},
-      "乤": {"prefab":"monk2"},
+      "乤": {"prefab":"pilgrim"},
       "乥": {"prefab":"caveman"},
       "书": {"sprite":"floor_11_9"},
       "乧": {"prefab":"hermit"},
