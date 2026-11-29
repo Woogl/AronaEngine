@@ -39,7 +39,7 @@ const camera = obj(
     deadzone: { ...obj({ width: num, height: num }, ["width", "height"]), description: "화면 가운데 이 크기(화면 px) 안에서는 카메라가 서 있다" },
     speed: { ...numOrVar, description: "따라가는 빠르기 (초당, 기본 10). 숫자나 숫자 vars 이름" },
     fit: { ...obj({ margin: num, minZoom: num }, ["margin", "minZoom"]), description: "따라가는 엔티티 모두가 화면 안쪽 margin px 안에 들도록 줌을 줄인다 (minZoom 까지)" },
-    rooms: { ...arr(obj({ x: num, y: num, width: num, height: num }, ["x", "y", "width", "height"])), description: "카메라가 머물 방(월드 px 사각형): 따라갈 점이 든 첫 방 안에만 (없으면 월드)" },
+    rooms: { ...arr(obj({ x: num, y: num, width: num, height: num }, ["x", "y", "width", "height"])), description: "카메라가 머물 방(월드 px 사각형): 따라가는 엔티티(여럿이면 가운데)가 든 방 안에만 (없으면 월드, 겹친 곳에서는 지금 방)" },
     zoom: { ...str, description: "배율을 담은 vars 이름 (2 = 두 배로 크게, 바뀌면 부드럽게 따라감)" },
     orbit,
   },

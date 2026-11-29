@@ -6,7 +6,11 @@
     "lookahead": 48,
     "lookdown": 40,
     "deadzone": {"width":40,"height":56},
-    "rooms": [{"x":0,"y":0,"width":2240,"height":288},{"x":0,"y":288,"width":2240,"height":384}]
+    "rooms": [
+      {"x":0,"y":0,"width":384,"height":672},
+      {"x":256,"y":0,"width":1984,"height":288},
+      {"x":256,"y":288,"width":1984,"height":384}
+    ]
   },
   "tilemap": {
     "tileSize": 32,

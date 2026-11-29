@@ -74,6 +74,7 @@ test("speed: 따라가는 빠르기 (숫자·숫자 변수). 변수를 바꾸면
   near(moved(30), 400 * k(30), "숫자");
   near(moved("camSpeed", { camSpeed: 2 }), 400 * k(2), "변수 값");
   near(moved("camSpeed", { camSpeed: Number.NaN }), 400 * k(10), "망가진 변수는 기본값");
+  near(moved("camSpeed", { camSpeed: 0 }), 400 * k(10), "0 이하도 기본값 (카메라가 굳지 않게)");
 });
 
 test("lookdown·offset: 아래로 움직이는 동안만 아래를 더 보고, offset 만큼 따라갈 점을 옮긴다", () => {
@@ -97,6 +98,9 @@ test("여러 대상: follow 를 가진 엔티티 모두를 감싼 가운데를 �
   d.initial = [{ prefab: "cam", pos: { x: 100, y: 200 } }, { prefab: "cam", pos: { x: 900, y: 200 } }];
   d.camera = { follow: "cam", fit: { margin: 20, minZoom: 0.1 } };
   near(createState(d, 1).camera.zoom, 0.25, "월드(1000×400)보다 넓게는 안 본다: 화면 100 / 월드 400");
+  d.camera = { follow: "cam", fit: { margin: 20, minZoom: 1 } };
+  const lead = createState(d, 1);
+  assert.ok(lead.camera.x <= 100 - 20 && lead.camera.x + 200 >= 100 + 20, `다 못 담으면 주인공(번호가 가장 작은 엔티티 x=100)은 margin 안에: 화면 [${lead.camera.x}, ${lead.camera.x + 200}]`);
   d.initial = [{ prefab: "cam", pos: { x: 500, y: 200 } }, { prefab: "cam", pos: { x: 520, y: 200 } }];
   d.camera = { follow: "cam", fit: { margin: 20, minZoom: 0.25 } };
   assert.equal(createState(d, 1).camera.zoom, 1, "이미 들어오면 zoom 변수 값(없으면 1) 그대로, 더 키우지 않는다");
@@ -128,6 +132,18 @@ test("rooms: 따라가는 엔티티가 든 첫 방 안에만 카메라가 머물
   const look = def({ rooms: [room], lookahead: 100 }, { x: 390, y: 120 });
   look.initial[0].facing = 1;
   assert.equal(createState(look, 1).camera.x, 390, "방은 앞보기·offset 없이 엔티티 중심으로 고른다 (앞보기 점 490 은 방 안이지만 엔티티는 밖)");
+  const two = def({ rooms: [{ x: 0, y: 0, width: 600, height: 400 }, { x: 400, y: 0, width: 600, height: 400 }], speed: 1e12 }, { x: 300, y: 200 });
+  const ts = createState(two, 1);
+  const move = (x: number) => {
+    const c = ts.ecs.tables.find((t) => t.components.includes("cam"));
+    if (!c) throw new Error("cam");
+    core(c).x[0] = x;
+    followCamera(two, ts);
+    return ts.camera.x;
+  };
+  near(move(500), 400, "겹친 곳(400~600)에 들어가도 지금 방(첫 방, 오른쪽 끝 600−200)에 머문다");
+  near(move(650), 550, "그 방을 나가면 다음 방");
+  near(move(500), 400, "돌아와도 겹친 곳에서는 지금 방(둘째 방, 왼쪽 끝 400)");
   const small = def({ rooms: [{ x: 400, y: 100, width: 100, height: 50 }] }, { x: 450, y: 120 });
   assert.deepEqual(createState(small, 1).camera, { x: 400, y: 100, zoom: 1 }, "화면보다 작은 방은 왼쪽·위에 맞춘다");
 });
