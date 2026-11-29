@@ -2,15 +2,15 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AUDIO_DIR, AUDIO_EXTS, COMPONENTS_FILE, GEN_FILE, SYSTEMS_FILE, IMAGES_DIR, MAPS_DIR, PART_DIRS, PART_NAME } from "./assemble.ts";
+import { AUDIO_DIR, AUDIO_EXTS, COMPONENTS_FILE, GEN_FILE, SYSTEMS_FILE, IMAGES_DIR, MAPS_DIR, MODELS_DIR, MODEL_EXTS, PART_DIRS, PART_NAME } from "./assemble.ts";
 
 /** 게임 폴더 id: 소문자·숫자·- (npm run new 도 같은 규칙) */
 export const GAME_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export const requiredFiles = (id: string) => ["game.json", "index.ts", "main.ts", "bots.ts", `${id}.test.ts`];
 export const optionalFiles = ["systems.ts", "thumbnail.png", GEN_FILE, COMPONENTS_FILE, SYSTEMS_FILE]; // thumbnail.png 는 game.json 에 thumbnail.image 로 선언했을 때만. game.gen.json 은 조립 생성물
-/** 항목별 파일 폴더 (prefabs/ 등)와 Tiled 맵 폴더 maps/ 는 안에 <이름>.json 만, 가져온 그림 폴더 images/ 는 <이름>.png 와 Aseprite 의 <이름>.json 만, 오디오 폴더 audio/ 는 <이름>.ogg·mp3·wav 만 (npm run assemble 도 검사) */
-export const optionalDirs: readonly string[] = [...PART_DIRS, MAPS_DIR, IMAGES_DIR, AUDIO_DIR];
+/** 항목별 파일 폴더 (prefabs/ 등)와 Tiled 맵 폴더 maps/ 는 안에 <이름>.json 만, 가져온 그림 폴더 images/ 는 <이름>.png 와 Aseprite 의 <이름>.json 만, 가져온 모델 폴더 models/ 는 glTF 파일만, 오디오 폴더 audio/ 는 <이름>.ogg·mp3·wav 만 (npm run assemble 도 검사) */
+export const optionalDirs: readonly string[] = [...PART_DIRS, MAPS_DIR, IMAGES_DIR, MODELS_DIR, AUDIO_DIR];
 
 /** 규칙 위반 목록을 돌려준다 (없으면 []). */
 export function checkLayout(gamesDir = "games"): string[] {
@@ -29,7 +29,7 @@ export function checkLayout(gamesDir = "games"): string[] {
     for (const f of present) {
       if (required.includes(f) || optionalFiles.includes(f)) continue;
       if (optionalDirs.includes(f) && statSync(join(dir, f)).isDirectory()) {
-        const exts: readonly string[] = f === IMAGES_DIR ? [".png", ".json"] : f === AUDIO_DIR ? AUDIO_EXTS : [".json"];
+        const exts: readonly string[] = f === IMAGES_DIR ? [".png", ".json"] : f === MODELS_DIR ? MODEL_EXTS : f === AUDIO_DIR ? AUDIO_EXTS : [".json"];
         for (const x of readdirSync(join(dir, f))) {
           const ext = exts.find((e) => x.endsWith(e));
           if (!ext || !PART_NAME.test(x.slice(0, -ext.length)) || !statSync(join(dir, f, x)).isFile())

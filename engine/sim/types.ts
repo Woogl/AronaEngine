@@ -250,7 +250,15 @@ export interface TransitionDef {
 }
 
 /** 애니메이션: 그림을 차례로 바꾸는 프레임 애니메이션, 또는 뼈대 그림(rig)의 뼈를 움직이는 뼈대 애니메이션 */
-export type AnimDef = FrameAnimDef | RigAnimDef;
+export type AnimDef = FrameAnimDef | RigAnimDef | ModelAnimDef;
+
+/** 모델 애니메이션: 모델 그림(sprites 의 model)을 그 glTF 에 든 클립 clip 으로 움직인다 (뼈대 애니메이션·모프 타깃) */
+export interface ModelAnimDef {
+  model: string; // sprites 의 모델 그림 이름
+  clip: string; // glTF 애니메이션 이름
+  loop?: boolean; // 기본 true. false 면 끝에서 멈춤
+  speed?: number; // 빠르기 배율 (기본 1)
+}
 
 export interface FrameAnimDef {
   frames: string[]; // sprites 이름들
@@ -366,6 +374,8 @@ export interface GameDef {
   images?: Record<string, ImageDef>;
   /** 가져온 오디오 파일 (생성물: `npm run assemble` 이 `audio/<이름>.ogg·mp3·wav` 에서 채운다. game.json 에 직접 쓰지 않는다) */
   audio?: Record<string, AudioFileDef>;
+  /** 가져온 3D 모델 (생성물: `npm run assemble` 이 `models/<이름>.glb` 에서 채운다. game.json 에 직접 쓰지 않는다) */
+  models?: Record<string, ModelDef>;
   tilemap?: TilemapDef;
   sounds?: Record<string, SoundDef>;
   /** 이벤트 타입 → 사운드 이름. 브라우저에서만 재생 (시뮬레이션에 영향 없음) */
@@ -422,8 +432,26 @@ export interface LocaleDef {
   strings: Record<string, string[]>;
 }
 
-/** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 가져온 PNG 의 한 조각(image+frame), 뼈대(size+bones), 또는 3D 입체(solids) */
-export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef | RigSpriteDef | SolidSpriteDef;
+/** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 가져온 PNG 의 한 조각(image+frame), 뼈대(size+bones), 3D 입체(solids), 또는 3D 모델(model) */
+export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef | RigSpriteDef | SolidSpriteDef | ModelSpriteDef;
+
+/** 3D 모델 그림: 가져온 glTF `models/<model>.glb` (또는 .gltf). 원점은 엔티티의 발, 모델의 앞(+Z)이 엔진의 앞(+x)이 된다. camera.orbit 씬의 엔티티 sprite 로만 쓴다.
+ *  움직임은 animations 의 { model, clip } (모델 애니메이션) */
+export interface ModelSpriteDef {
+  model: string;
+  /** 모델 단위 1 이 월드 px 몇인가 (기본 1) */
+  scale?: number;
+}
+
+/** 가져온 3D 모델 (생성물: `npm run assemble` 이 `models/` 에서 채운다. game.json 에 직접 쓰지 않는다) */
+export interface ModelDef {
+  /** .glb 파일 (data URI) */
+  src: string;
+  /** 들어 있는 애니메이션 클립 이름 → 길이(초) */
+  clips: Record<string, number>;
+  /** 쉬는 자세의 크기 [x, y, z] (엔진 좌표, 모델 단위) */
+  size: number[];
+}
 
 /** 3D 그림: 도형(상자·공·원기둥·원뿔)을 쌓아 만든 입체. 좌표는 x 오른쪽·y 앞(2D 화면의 아래쪽)·z 위이고, 원점은 엔티티의 발(pos 의 바닥)이다. 앞은 +x (look.angle 0).
  *  camera.orbit 이 있는 씬에서 엔티티 sprite 로만 쓴다 */

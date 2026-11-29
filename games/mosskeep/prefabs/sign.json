@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"solid":{},"npc":{"who":"sign"}},
-  "collider": {"w":32,"h":40},
-  "sprite": "sign",
-  "z": 1
-}

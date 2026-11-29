@@ -3,8 +3,8 @@ import { parseColor } from "./render-atlas.ts";
 import { terrainCell } from "../sim/terrain.ts";
 import type { SolidPart, SolidSpriteDef, TerrainDef } from "../sim/types.ts";
 
-/** 꼭짓점 하나의 숫자 수: 자리 x·y·z, 법선 x·y·z, 색 r·g·b */
-export const MESH_VERTEX_FLOATS = 9;
+/** 꼭짓점 하나의 숫자 수: 자리 x·y·z, 법선 x·y·z, 색 r·g·b, 텍스처 자리 u·v (입체·지형은 0, 0: 텍스처 없이 색만) */
+export const MESH_VERTEX_FLOATS = 11;
 /** 둥근 도형의 둘레 조각 수·공의 위아래 조각 수 (로우폴리로 보이되 둥글게 읽히는 만큼) */
 const ROUND_SEGMENTS = 16, BALL_RINGS = 8;
 
@@ -83,7 +83,7 @@ function pushTriangle(data: number[], corner: [V3, V3][], color: number[]) {
   const face = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
   const n0 = corner[0][1];
   const order = face[0] * n0[0] + face[1] * n0[1] + face[2] * n0[2] < 0 ? [corner[0], corner[2], corner[1]] : corner;
-  for (const [p, n] of order) data.push(p[0], p[1], p[2], n[0], n[1], n[2], color[0], color[1], color[2]);
+  for (const [p, n] of order) data.push(p[0], p[1], p[2], n[0], n[1], n[2], color[0], color[1], color[2], 0, 0);
 }
 
 /** 입체 그림이나 지형 → 삼각형 목록의 꼭짓점 배열 (MESH_VERTEX_FLOATS 씩). 좌표는 그림의 원점(엔티티 발, 지형은 월드 원점) 기준 */

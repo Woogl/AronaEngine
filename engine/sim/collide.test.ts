@@ -73,6 +73,46 @@ test("경사: 언덕을 오르고 내려가는 내내 땅에 붙어 막히지 �
   assert.ok(last.pos.x > 6 * TS && bottom(last) === 3 * TS, "언덕을 넘어 바닥으로 내려왔다");
 });
 
+test("경사: 꼭대기 옆 칸에 닿는 틱이 어디서 오든 (빠르기·출발 자리) 멈추거나 튀어 오르지 않고 올라선다", () => {
+  for (const vx of [120, 200, 300, 400])
+    for (const x of [16, 17, 19.5, 21]) {
+      const def = world(HILL, { initial: [{ prefab: "hero", pos: { x, y: 3 * TS - 14 } }], systems: physics });
+      const seen = walk(def, vx, 40);
+      for (const [i, e] of seen.entries()) {
+        if (e.pos.x > 5 * TS) break;
+        assert.equal(e.onGround, true, `vx ${vx}, 출발 ${x}, 틱 ${i}: 땅에 붙어 있다 (x ${e.pos.x}, 발 ${bottom(e)})`);
+        if (i > 0) assert.ok(e.pos.x > seen[i - 1].pos.x, `vx ${vx}, 출발 ${x}, 틱 ${i}: 앞으로 간다`);
+      }
+    }
+});
+
+test("경사: 왼쪽으로 내려오는 쪽 꼭대기에 닿을 때도 (빠르기·출발 자리) 멈추거나 튀어 오르지 않고 올라선다", () => {
+  for (const vx of [120, 200, 300, 400])
+    for (const x of [7 * TS + 16, 7 * TS + 15, 7 * TS + 12.5, 7 * TS + 11]) {
+      const def = world(HILL, { initial: [{ prefab: "hero", pos: { x, y: 3 * TS - 14 } }], systems: physics });
+      const seen = walk(def, -vx, 40);
+      for (const [i, e] of seen.entries()) {
+        if (e.pos.x < 3 * TS) break;
+        assert.equal(e.onGround, true, `vx -${vx}, 출발 ${x}, 틱 ${i}: 땅에 붙어 있다 (x ${e.pos.x}, 발 ${bottom(e)})`);
+        if (i > 0) assert.ok(e.pos.x < seen[i - 1].pos.x, `vx -${vx}, 출발 ${x}, 틱 ${i}: 앞으로 간다`);
+      }
+    }
+});
+
+test("경사: 경사 반대쪽(빈 공중)에서 꼭대기 칸 옆면에 부딪히면 윗면으로 끌어올리지 않고 막혀 떨어진다", () => {
+  // 블록 왼쪽은 절벽, 오른쪽은 내리막. 블록 윗면보다 조금 아래에서 오른쪽으로 날아와 옆면에 부딪힌다
+  const rows = ["........", "........", "........", "..#\\....", "########"];
+  for (const [vx, vy] of [[300, 0], [700, 200], [400, 100]]) {
+    const def = world(rows, { initial: [{ prefab: "hero", pos: { x: 20, y: 86.6 }, vel: { x: vx, y: vy } }], systems: physics });
+    let s = createState(def, 1);
+    for (let i = 0; i < 30; i++) {
+      s = step(def, builtinSystems, s, []);
+      const e = hero(s);
+      assert.ok(!(e.pos.x + e.collider.w / 2 > 2 * TS && bottom(e) <= 3 * TS + 0.01 && e.pos.x < 4 * TS), `vx ${vx}, 틱 ${i}: 블록 윗면으로 올라서지 않는다 (x ${e.pos.x}, 발 ${bottom(e)})`);
+    }
+  }
+});
+
 test("경사: 왼쪽으로도 같은 언덕을 넘는다", () => {
   const def = world(HILL, { initial: [{ prefab: "hero", pos: { x: 7 * TS + 16, y: 3 * TS - 14 } }], systems: physics });
   const seen = walk(def, -120, 90);

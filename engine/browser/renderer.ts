@@ -1,8 +1,11 @@
 // 렌더러 인터페이스와 만들기. 지금 백엔드는 WebGPU 하나다 (2026-11-28 결정: 그리기를 한 번만 구현한다).
-// WebGPU 가 없는 브라우저는 renderer: null → browser.ts 가 미지원 안내를 띄운다. 3D 는 나중에 같은 인터페이스·WebGPU 위에 올린다.
+// WebGPU 가 없는 브라우저는 renderer: null → browser.ts 가 미지원 안내를 띄운다. 3D 도 같은 인터페이스·WebGPU 위에 올린다.
+import { parseGlb } from "./gltf.ts";
 import type { DecodedImages } from "./render-atlas.ts";
+import type { DecodedModels } from "./render-mesh.ts";
 import { createWebGpuRenderer } from "./render-webgpu.ts";
 import type { Frame, MeasureText } from "../sim/draw.ts";
+import { is3d } from "../sim/solid.ts";
 import type { GameDef } from "../sim/types.ts";
 
 export interface Renderer {
@@ -30,20 +33,33 @@ async function decodeImages(def: GameDef): Promise<DecodedImages> {
   return out;
 }
 
+/** 정의의 models (.glb data URI) 를 풀고, 그 안의 그림(PNG·JPEG)을 브라우저의 디코더로 푼다 */
+async function decodeModels(def: GameDef): Promise<DecodedModels> {
+  const out: DecodedModels = {};
+  await Promise.all(
+    Object.entries(def.models ?? {}).map(async ([name, m]) => {
+      const gltf = parseGlb(new Uint8Array(await (await fetch(m.src)).arrayBuffer()));
+      const images = await Promise.all(gltf.images.map((im) => createImageBitmap(new Blob([im.bytes.slice()], { type: im.mime }), { premultiplyAlpha: "none", colorSpaceConversion: "none" })));
+      out[name] = { gltf, images };
+    }),
+  );
+  return out;
+}
+
 /** WebGPU 렌더러를 만든다. 이 브라우저에서 쓸 수 없으면 이유와 함께 renderer: null (cause "images" = 게임 그림을 풀지 못함, "webgpu" = WebGPU 를 못 씀) */
 export async function createRenderer(canvas: HTMLCanvasElement, def: GameDef, onLost?: (reason: string) => void): Promise<{ renderer: Renderer } | { renderer: null; reason: string; cause: "webgpu" | "images" }> {
-  let images: DecodedImages;
+  let images: DecodedImages, models: DecodedModels;
   try {
-    images = await decodeImages(def);
+    [images, models] = await Promise.all([decodeImages(def), decodeModels(def)]);
   } catch (e) {
-    return { renderer: null, reason: `이미지를 풀지 못했다 (images/ 의 PNG 가 깨졌는지 확인): ${String(e)}`, cause: "images" };
+    return { renderer: null, reason: `이미지·모델을 풀지 못했다 (images/ 의 PNG, models/ 의 glTF 가 깨졌는지 확인): ${String(e)}`, cause: "images" };
   }
   try {
     // ?present=readback: 캔버스 출력이 안 되는 소프트웨어 GPU(CI 헤드리스)용. 그리기는 똑같이 WebGPU
     const present = new URLSearchParams(location.search).get("present") === "readback" ? "readback" : "canvas";
-    const sprites = Object.values(def.sprites ?? {}).flatMap((sp) => ("shapes" in sp || "bones" in sp || "solids" in sp ? [] : [sp]));
-    const use3d = Object.values(def.sprites ?? {}).some((sp) => "solids" in sp) || !!def.terrain || Object.values(def.scenes ?? {}).some((sc) => sc.terrain); // 3D 그림·지형이 있는 게임만 깊이 버퍼·멀티샘플을 붙인다
-    const r = await createWebGpuRenderer(canvas, sprites, images, onLost, present, def.post, use3d);
+    const sprites = Object.values(def.sprites ?? {}).flatMap((sp) => ("shapes" in sp || "bones" in sp || "solids" in sp || "model" in sp ? [] : [sp]));
+    const use3d = Object.values(def.sprites ?? {}).some(is3d) || !!def.terrain || Object.values(def.scenes ?? {}).some((sc) => sc.terrain); // 3D 그림·지형이 있는 게임만 깊이 버퍼·멀티샘플을 붙인다
+    const r = await createWebGpuRenderer(canvas, sprites, images, onLost, present, def.post, use3d, models);
     return r ? { renderer: r } : { renderer: null, reason: navigator.gpu ? "WebGPU 어댑터를 얻지 못했다" : "이 브라우저에 WebGPU 가 없다", cause: "webgpu" };
   } catch (e) {
     return { renderer: null, reason: `WebGPU 초기화 실패: ${String(e)}`, cause: "webgpu" };

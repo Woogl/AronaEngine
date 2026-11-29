@@ -19,8 +19,9 @@ games/<id>/
                  옆에 Aseprite 가 내보낸 <이름>.json 을 두면 스프라이트 <이름>_<프레임 번호>·애니메이션 <이름>_<태그> 가 생긴다
   audio/         선택. 소리 <이름>.ogg·mp3·wav (sounds·music 의 {"file": "<이름>"})
   maps/          선택. Tiled 가 내보낸 JSON 맵 <이름>.json (tilemap 에 {"tiled": "<이름>"}, game-tiles.md)
+  models/        선택. 가져온 glTF <이름>.glb (game-3d.md)
   game.gen.json  생성물 (커밋 안 함). npm run assemble 이 game.json + 항목 폴더를 합친 것. index.ts·main.ts 가 읽는다
-  components.gen.ts 생성물 (커밋 안 함). 컴포넌트 이름 `C.player`·필드 경로 `F.health.hp`·변수 `V.lives`·빌트인 시스템이 내는 이벤트 `E.hit` 상수. 게임 코드(봇·시스템·테스트)는 문자열 대신 이것을 써서 오타·game.json 의 이름 바꾸기를 타입 오류로 잡는다 (게임 시스템이 직접 내는 이벤트는 E 에 없다)
+  components.gen.ts 생성물 (커밋 안 함). 컴포넌트 이름 `C.player`·필드 경로 `F.health.hp`·변수 `V.lives`·빌트인 시스템이 내는 이벤트 `E.hit` 상수. 게임 코드는 문자열 대신 이것을 써서 오타·이름 바꾸기를 타입 오류로 잡는다 (게임 시스템이 직접 내는 이벤트는 E 에 없다)
 ```
 같은 이름이 game.json 과 항목 파일 양쪽에 있으면 오류. 새 프리팹·씬·스프라이트는 항목 파일로 만든다 (다른 작업과 충돌하지 않게). `npm test`·`sim`·`build`·`dev` 는 먼저 자동으로 조립한다.
 이 밖의 파일·폴더는 거부된다. 폴더 id 는 소문자·숫자·`-` 만.
