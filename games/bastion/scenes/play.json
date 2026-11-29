@@ -176,7 +176,7 @@
     {"use":"move"},
     {"use":"followParent"},
     {"use":"faceVelocity","with":{"tag":["shot","enemy","shadow"]}},
-    {"use":"healthBar","with":{"tag":"bar","of":"enemy.hp"}},
+    {"use":"healthBar","with":{"of":"enemy.hp"}},
     {"use":"countdown","with":{"field":"blink.ticks"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"tween","with":{"tag":"scorch","field":"look.alpha","from":0.8,"to":0,"seconds":4,"ease":"inQuad"}},

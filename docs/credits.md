@@ -55,9 +55,11 @@
 - 음악: Sunny Land 음악 (synthwave-palms) — Luis Zuno (ansimuz), https://ansimuz.itch.io/sunny-land-pixel-game-art , CC0 (`audio/reef`)
 - 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
-## games/ember-crypt
-- 음악: JRPG Music Pack #3 Evil (Catacombs·Whispers From Beyond) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/crypt`·`hall`)
-- 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
+## games/last-lantern
+- 그림: 16x16 DungeonTileset II — 0x72, https://0x72.itch.io/dungeontileset-ii , CC0 (`images/dungeon.png`: 바닥·벽·분수·소품·주인공 다섯·몬스터·무기·물약·상자·동전·하트 그대로, 애니메이션 태그를 Aseprite JSON 으로 적음)
+- 음악: Ninja Adventure Asset Pack (14 - Curse, 24 - Final Area) — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/title`·`crypt`)
+- 소리: Ninja Adventure Asset Pack 효과음·징글 — Pixel-boy · AAA, 같은 주소, CC0 (`audio/` 의 나머지)
+- 수정(음악·소리): Ogg Vorbis 로 다시 인코딩 (길이·반복 그대로)
 
 ## games/inkbound
 - 그림: Fantasy Art Pack 1·3·4, Character Doodles (NPC Pack) — Gordy Higgins, https://gordyh.itch.io/ , 퍼블릭 도메인 (손으로 그린 잉크 그림, 출처 표시 의무 없음)
@@ -95,3 +97,11 @@
 
 ## modules/rigid-3d
 - 물리 엔진: Rapier 3D (`@dimforge/rapier3d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0
+
+## games/lumina-line
+- 그림(소녀 8명·보스): VRoid 샘플 모델 Sendagaya Shibu·Sendagaya Shino·Vivi·Vita·Victoria Rubin·HairSample_Female — pixiv (VRoid), https://vroid.com , CC0 (모델 메타데이터의 licenseName). 받은 곳: https://github.com/madjin/vrm-samples
+- 그림(하나·카에데): VRoid 샘플 모델 AvatarSample_A·AvatarSample_B — pixiv (VRoid), https://vroid.com , VRoid 샘플 모델 이용 조건 (무료로 쓰고 고치고 다시 나눌 수 있음, CC0 아님)
+- 수정: Blender 로 3D 모델에 자세를 잡아 툰 셰이딩·외곽선을 넣고 2.5D 스프라이트 시트(대기·걷기·공격·스킬·피격·쓰러짐·승리)와 카드·컷인 초상화로 구움, 무기·배경·기지는 직접 만듦, 그림자 쪽은 같은 소녀를 보라색으로 물들임
+- 음악: Ninja Adventure Asset Pack (31 - Sunny·35 - Adventure·24 - Final Area) — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/title`·`battle`·`boss`)
+- 효과음: Ninja Adventure Asset Pack (Slash·Slash2·Hit5·Impact·Explosion·Explosion4·Magic1·Magic3·Heal·Accept·Cancel·PowerUp1·Move1·LevelUp1·GameOver·Launch·Spirit) — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0
+- 수정(음악·효과음): 음악은 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로, 효과음은 모노 22050Hz Ogg Vorbis 로 다시 인코딩

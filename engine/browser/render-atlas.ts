@@ -37,21 +37,29 @@ export type AtlasSprite = PixelSpriteDef | ImageSpriteDef;
 export type DecodedImages = Record<string, { width: number; height: number; data: Uint8ClampedArray }>;
 
 /** 스프라이트 아틀라스: 픽셀아트와 PNG 조각을 모두 한 텍스처에 (사이 1px 투명 여백). PNG 는 조각마다 따로 복사해 옆 조각 색이 번지지 않는다.
+ *  키가 큰 그림부터 선반에 놓고, 너비 1024 로 높이가 maxSize(GPU 텍스처 한 변 한도)를 넘으면 너비를 두 배씩 넓힌다 (애니메이션 시트가 많은 게임).
  *  smooth 조각은 투명 픽셀의 색을 이웃 불투명 색으로 채운다 (투명도는 0 그대로): 선형 보간이 투명 칸의 검정을 섞어 가장자리가 어둡게 번지지 않게 */
-export function buildAtlas(sprites: AtlasSprite[], images: DecodedImages) {
+export function buildAtlas(sprites: AtlasSprite[], images: DecodedImages, maxSize = 8192) {
   const size = (sp: AtlasSprite) => ("image" in sp ? [sp.frame[2], sp.frame[3]] : [sp.pixels[0].length, sp.pixels.length]);
-  const aw = Math.max(1024, ...sprites.map((sp) => size(sp)[0] + 2)); // 넓은 그림도 한 줄에 들어가게
-  const rects = new Map<AtlasSprite, [number, number, number, number]>();
-  let x = 1, y = 1, rowH = 0;
-  for (const sp of sprites) {
-    const [w, h] = size(sp);
-    if (x + w + 1 > aw) (x = 1), (y += rowH + 1), (rowH = 0);
-    rects.set(sp, [x, y, w, h]);
-    x += w + 1;
-    rowH = Math.max(rowH, h);
-  }
-  let ah = 1;
-  while (ah < y + rowH + 1) ah *= 2;
+  const order = [...sprites].sort((a, b) => size(b)[1] - size(a)[1]);
+  const pack = (aw: number) => {
+    const rects = new Map<AtlasSprite, [number, number, number, number]>();
+    let x = 1, y = 1, rowH = 0;
+    for (const sp of order) {
+      const [w, h] = size(sp);
+      if (x + w + 1 > aw) (x = 1), (y += rowH + 1), (rowH = 0);
+      rects.set(sp, [x, y, w, h]);
+      x += w + 1;
+      rowH = Math.max(rowH, h);
+    }
+    let ah = 1;
+    while (ah < y + rowH + 1) ah *= 2;
+    return { rects, ah };
+  };
+  let aw = Math.max(1024, ...sprites.map((sp) => size(sp)[0] + 2)); // 넓은 그림도 한 줄에 들어가게
+  let { rects, ah } = pack(aw);
+  while (ah > maxSize && aw * 2 <= maxSize) ({ rects, ah } = pack((aw *= 2)));
+  if (aw > maxSize || ah > maxSize) throw new Error(`스프라이트 아틀라스 ${aw}x${ah} 가 GPU 텍스처 한도 ${maxSize} 를 넘는다: 그림을 줄이거나 칸을 잘라 낸다`);
   const data = new Uint8Array(aw * ah * 4);
   for (const [sp, [ax, ay, w, h]] of rects) {
     if ("image" in sp) {

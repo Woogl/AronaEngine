@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "size": {"x":960,"y":120},
+  "shapes": [{"poly":[0,0,960,0,960,120,0,120],"color":"#1a1230c0","color2":"#1a123000"}]
+}

@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/animations.schema.json",
-  "frames": ["hero_2","hero_3","hero_4","hero_5"],
-  "frameMs": [110,110,110,110]
-}

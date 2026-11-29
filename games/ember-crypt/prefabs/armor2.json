@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"loot":{"power":0,"value":0,"rarity":2},"armor":{}},
-  "collider": {"w":24,"h":16},
-  "sprite": "armor2",
-  "z": 1
-}

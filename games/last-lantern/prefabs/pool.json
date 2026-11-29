@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "hitter": {"dmg":0,"pierce":-1,"everyTicks":20,"knock":0,"r":0},
+    "lifespan": {"ticks":180},
+    "look": {"scale":1,"blend":"add","alpha":0.85},
+    "glow": {"r":50,"color":"#ff8a3a"},
+    "emitter": {"particles":"flame","rate":34,"w":30,"h":18}
+  },
+  "collider": {"shape":"circle","w":36,"h":36},
+  "sprite": "fire_pool",
+  "z": 1
+}

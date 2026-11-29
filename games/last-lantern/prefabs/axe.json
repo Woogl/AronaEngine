@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "hitter": {"dmg":0,"pierce":-1,"everyTicks":14,"knock":110,"r":0},
+    "axe": {},
+    "look": {"angle":0},
+    "unlit": {},
+    "emitter": {"particles":"axe_trail","rate":20}
+  },
+  "collider": {"shape":"circle","w":16,"h":16},
+  "sprite": "dungeon_weapon_throwing_axe",
+  "z": 6
+}

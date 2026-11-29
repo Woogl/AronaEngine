@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "girl",
+  "components": {
+    "mimi": {},
+    "unit": {
+      "hp": 360,
+      "max": 360,
+      "atk": 14,
+      "range": 230,
+      "every": 70,
+      "speed": 40,
+      "shot": "spark",
+      "splash": 0,
+      "heal": 34,
+      "skill": "heal",
+      "power": 35,
+      "reach": 0,
+      "secs": 0,
+      "need": 660,
+      "kind": "mimi"
+    }
+  },
+  "sprite": "mimi_walk"
+}

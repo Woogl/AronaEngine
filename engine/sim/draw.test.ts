@@ -260,6 +260,23 @@ test("채운 다각형 그리기: 삼각형 명령, color2 면 꼭짓점마다 �
   assert.deepEqual(c.k === "tri" && c.t, [0, 0, 1], "그라데이션은 그림 안의 위치라 함께 돈다");
 });
 
+test("아틀라스: 너비 1024 로 높이가 한도를 넘으면 너비를 넓혀 한도 안에 담고, 조각끼리 겹치지 않는다", () => {
+  const data = new Uint8ClampedArray(300 * 300 * 4);
+  const pieces = Array.from({ length: 64 }, () => ({ image: "sheet", frame: [0, 0, 300, 300] }));
+  const atlas = buildAtlas(pieces, { sheet: { width: 300, height: 300, data } }, 4096);
+  assert.ok(atlas.W > 1024 && atlas.W <= 4096 && atlas.H <= 4096, `${atlas.W}x${atlas.H}`);
+  const rs = pieces.map((p) => atlas.rects.get(p)!);
+  for (const [i, a] of rs.entries())
+    for (const b of rs.slice(i + 1)) assert.ok(a[0] + a[2] < b[0] || b[0] + b[2] < a[0] || a[1] + a[3] < b[1] || b[1] + b[3] < a[1], "겹침");
+  assert.ok(rs.every(([x, y, w, h]) => x + w <= atlas.W && y + h <= atlas.H));
+});
+
+test("아틀라스: 가장 넓혀도 한도를 넘으면 빈 화면 대신 분명한 오류를 낸다", () => {
+  const data = new Uint8ClampedArray(300 * 300 * 4);
+  const pieces = Array.from({ length: 64 }, () => ({ image: "sheet", frame: [0, 0, 300, 300] }));
+  assert.throws(() => buildAtlas(pieces, { sheet: { width: 300, height: 300, data } }, 1024), /GPU 텍스처 한도 1024/);
+});
+
 test("smooth PNG 조각: 아틀라스에서 투명 픽셀 색을 이웃 불투명 색으로 채운다 (투명도 0 그대로), 선명한 조각은 그대로", () => {
   // 3x1 시트: 가운데만 불투명 빨강, 양옆은 투명 검정
   const data = new Uint8ClampedArray([0, 0, 0, 0, 200, 0, 0, 255, 0, 0, 0, 0]);
@@ -572,4 +589,14 @@ test("그리기 목록: 맨 위 씬부터 post 를 적은 첫 씬의 것을 맨 
   assert.deepEqual(over("a", "b"), { k: "post", grade: { saturation: 0 } }, "올린 씬에 post 가 없으면 아래 씬의 것");
   assert.deepEqual(over("c", "b"), { k: "post" }, "올린 씬의 post 가 이긴다");
   assert.notEqual(buildFrame(def(), createState(def(), 1)).cmds.at(-1)?.k, "post", "post 가 없으면 명령도 없다");
+});
+
+test("height.z: 2D 그림은 z 만큼 위에 그리고, 그리는 순서는 바닥 자리 그대로", () => {
+  const base = def();
+  const d = def({ drawOrder: "y", prefabs: { ...base.prefabs, hero: { ...base.prefabs.hero, components: { hero: {}, height: { z: 30 } } } }, initial: [{ prefab: "hero", pos: { x: 50, y: 40 } }, { prefab: "dot", pos: { x: 10, y: 30 } }] });
+  const cmds = buildFrame(d, createState(d, 1), { measure: (t) => t.length * 5 }).cmds.filter((c) => c.k === "sprite" || c.k === "circle");
+  // hero 그림 20x20 은 collider 아래(발 y 45)에 맞춰 왼쪽 위 y 25 → 30 위로 -5. 발 y 45 가 dot(발 33) 보다 아래라 뒤에 그린다
+  assert.deepEqual(cmds.map((c) => c.k), ["circle", "sprite"]);
+  const hero = cmds[1];
+  assert.equal(hero.k === "sprite" ? hero.y : undefined, -5);
 });

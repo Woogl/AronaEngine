@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "nyx",
+  "components": {"foe":{},"unit":{"side":-1},"look":{"tint":"#4b1f80","mix":0.58}},
+  "children": [
+    {"prefab":"hp_back","offset":{"x":0,"y":-70},"flip":false},
+    {"prefab":"hp_fill_foe","offset":{"x":0,"y":-70},"flip":false}
+  ],
+  "facing": -1
+}
