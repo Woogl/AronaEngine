@@ -21,3 +21,12 @@ test("커뮤니티 게임 본체는 틀 안(출처 \"null\")에서만 돌고, �
   assert.deepEqual(ran, ["game", "replace ../hop.html"]);
   assert.ok(FRAME_ALLOW.includes("clipboard-write"), "온라인 초대 코드 복사");
 });
+
+test("게임 번들은 모듈 스크립트다: 최상위 await 가 든 번들도 틀 안 검사로 감싼 채 모듈로 읽힌다", async () => {
+  const g = guardedScript("hop", "await 0;globalThis.hopRan=1;");
+  assert.equal(g, 'if(self.origin==="null"){await 0;globalThis.hopRan=1;}else location.replace("../hop.html");');
+  // 모듈로 읽혀야 한다 (문법 오류면 import 가 던진다). 틀 안인 척 self.origin 을 "null" 로 둔다
+  Object.assign(globalThis, { self: { origin: "null" } });
+  await import(`data:text/javascript,${encodeURIComponent(g)}`);
+  assert.equal((globalThis as { hopRan?: number }).hopRan, 1);
+});

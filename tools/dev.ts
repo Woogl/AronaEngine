@@ -16,7 +16,7 @@ const games = folders.map((g) => g.id);
 mkdirSync("dist/dev", { recursive: true });
 const page = (g: string, title: string) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${escapeHtml(title)}</title>
 <style>${fontFace("url(font.ttf)")}html,body{margin:0;height:100%;background:#020617;display:flex;align-items:center;justify-content:center}</style></head>
-<body><script src="${g}.js"></script><script>new EventSource("/esbuild").addEventListener("change", () => location.reload())</script></body></html>`;
+<body><script type="module" src="${g}.js"></script><script>new EventSource("/esbuild").addEventListener("change", () => location.reload())</script></body></html>`;
 // 첫 화면은 배포 사이트와 같은 목록 페이지. 썸네일은 `npm run thumbs` 가 만든 dist/thumbs 가 있으면 복사해 쓴다
 const listed: GalleryGame[] = [];
 for (const { root, dir } of folders) listed.push({ def: (await import(`../${dir}/index.ts`)).def as GameDef, root, dir });
@@ -29,7 +29,7 @@ writeDocsSite("dist/dev");
 const ctx = await context({
   entryPoints: Object.fromEntries(folders.map((g) => [g.id, `${g.dir}/main.ts`])),
   bundle: true,
-  format: "iife",
+  format: "esm",
   sourcemap: true,
   outdir: "dist/dev",
   target: "es2022",

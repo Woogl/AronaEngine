@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "initial": [
+    {"prefab":"space","pos":{"x":0,"y":0}},
+    {"prefab":"ground","pos":{"x":800,"y":865}},
+    {"prefab":"metal_post","pos":{"x":500,"y":720}},
+    {"prefab":"metal_post","pos":{"x":570,"y":720}},
+    {"prefab":"tnt_sq","pos":{"x":500,"y":575}},
+    {"prefab":"alien_yellow","pos":{"x":570,"y":577}},
+    {"prefab":"pad","pos":{"x":900,"y":795}},
+    {"prefab":"pad","pos":{"x":1120,"y":795}},
+    {"prefab":"metal_post","pos":{"x":1265,"y":720}},
+    {"prefab":"flag","pos":{"x":1340,"y":795}},
+    {"prefab":"rock","pos":{"x":105,"y":795}},
+    {"prefab":"rock","pos":{"x":245,"y":795}},
+    {"prefab":"rock","pos":{"x":1505,"y":795}},
+    {"prefab":"cursor","pos":{"x":800,"y":450}}
+  ],
+  "vars": {"level":4,"par":1,"next":"level5","taps":0,"phase":0,"timer":0,"calm":0,"stars":0,"notice":""},
+  "backdrop": {
+    "sky": ["#9fc7e8","#e6f0d8"],
+    "layers": [{"sprite":"dirt","y":830,"parallax":1,"gap":0,"fillBelow":"#6b4a2e"}]
+  }
+}

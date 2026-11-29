@@ -57,7 +57,9 @@ export function gameComments(gameId: string): string {
   };
   addEventListener("resize", () => requestAnimationFrame(place));
   visualViewport?.addEventListener("resize", () => requestAnimationFrame(place));
-  requestAnimationFrame(place);
+  // 게임 번들은 모듈 스크립트라 이 스크립트보다 늦게 돌 수 있다 (WASM 을 올리는 게임은 더 늦다): 캔버스가 생길 때까지 프레임마다 다시 잰다
+  const settle = () => (place(), document.getElementById("arona-canvas") || requestAnimationFrame(settle));
+  requestAnimationFrame(settle);
   panel.tabIndex = -1;
   panel.addEventListener("keydown", (e) => {
     e.stopPropagation();

@@ -75,3 +75,11 @@
 ## games/crystal-loom
 - 음악: Generic RPG Pack (Celestial) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/loom_bgm`)
 - 수정(음악): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
+
+## games/soft-landing
+- 그림: Physics Assets — Kenney, https://kenney.nl/assets/physics-assets , CC0 (블록·외계인·파편·땅·깃발·별 시트 그대로)
+- 소리: Impact Sounds (impactWood_medium·heavy, impactGlass_medium) · Sci-Fi Sounds (explosionCrunch) · Music Jingles (jingles_PIZZI07·10) — Kenney, https://kenney.nl/assets , CC0
+
+## modules/rigid
+- 물리 엔진: Rapier 2D (`@dimforge/rapier2d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0
+

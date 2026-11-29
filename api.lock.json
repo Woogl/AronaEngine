@@ -867,6 +867,8 @@
     "system phases.states",
     "system phases.tag",
     "system phases.var",
+    "system rigid",
+    "system rigid.hitEvent",
     "system sceneChange",
     "system sceneChange.action",
     "system sceneChange.afterTicks",
