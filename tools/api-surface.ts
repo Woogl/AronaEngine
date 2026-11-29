@@ -93,7 +93,7 @@ export function apiErrors(c: ApiCheck): string[] {
   const was = parseVersion(c.base.version);
   if (!was) return errs; // 기준이 버전 꼴을 갖추기 전
   if (compare(now, was) < 0) errs.push(`package.json version ${c.version}: 기준(${c.base.version})보다 낮다`);
-  if (was[0] < 1) return errs; // 1.0 전에는 형식이 바뀌면 같은 PR 에서 모든 사용처를 옮긴다 (AGENTS.md 원칙 6)
+  if (was[0] < 1) return errs; // 1.0 전 버전에는 semver 를 약속하지 않았다 (CHANGELOG.md 0.1.0)
   const before = new Set(c.base.lock.surface);
   const removed = c.base.lock.surface.filter((n) => !locked.has(n)), added = c.lock.surface.filter((n) => !before.has(n));
   if (removed.length && now[0] <= was[0])
