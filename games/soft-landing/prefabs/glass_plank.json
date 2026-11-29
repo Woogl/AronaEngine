@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "block": {"worn":"glass_plank_1","cracked":"glass_plank_2","debris":"debris_glass"},
+    "impact": {},
+    "body": {"density":1,"friction":0.4,"bounce":0.05},
+    "look": {},
+    "brittle": {}
+  },
+  "collider": {"w":220,"h":70},
+  "sprite": "glass_plank_0",
+  "z": 2
+}

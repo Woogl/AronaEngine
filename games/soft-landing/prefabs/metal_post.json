@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"body":{"kind":"fixed","friction":0.8}},
+  "collider": {"w":70,"h":220},
+  "sprite": "metal_post_0",
+  "z": 1
+}

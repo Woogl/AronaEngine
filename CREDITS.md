@@ -44,3 +44,11 @@
 ## games/inkbound
 - 그림: Fantasy Art Pack 1·3·4, Character Doodles (NPC Pack) — Gordy Higgins, https://gordyh.itch.io/ , 퍼블릭 도메인 (손으로 그린 잉크 그림, 출처 표시 의무 없음)
 - 수정: 흰 바탕을 투명하게 하고 선을 잉크 색 한 가지로 맞춤 (가는 회색 선 팩은 선을 조금 굵게), 카드 그림은 104×76 으로 잘라 줄임, 인물·괴물은 크기를 맞춰 줄이고 몇 장은 좌우로 뒤집음, 전부 `images/ink.png` 한 장(32단계 투명도 팔레트)으로 묶음
+
+## games/soft-landing
+- 그림: Physics Assets — Kenney, https://kenney.nl/assets/physics-assets , CC0 (블록·외계인·파편·땅·깃발·별 시트 그대로)
+- 소리: Impact Sounds (impactWood_medium·heavy, impactGlass_medium) · Sci-Fi Sounds (explosionCrunch) · Music Jingles (jingles_PIZZI07·10) — Kenney, https://kenney.nl/assets , CC0
+
+## modules/rigid
+- 물리 엔진: Rapier 2D (`@dimforge/rapier2d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0
+

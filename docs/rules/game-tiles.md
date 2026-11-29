@@ -6,3 +6,10 @@
 - 탑다운(중력 없음): `inputMove`(axes xy) + `moveAndCollide` 면 solid 타일에 막힌다. `patrol` 은 solid 타일과 월드 좌우 끝에서 돌아선다 (낭떠러지가 없으면 `turnAtLedge: false`). world 세로는 타일 크기의 배수로 (32px 타일이면 544).
 - 물리: `inputMove`(axes: x)·`jump` → `gravity` → `moveAndCollide` → `followParent` → `overlap` 순서 (검증기가 막는다). 타일 충돌이 필요하면 `move` 대신 `moveAndCollide`. 움직이는 발판은 `move` 로 움직이는 엔티티에 컴포넌트를 붙이고 `moveAndCollide` 의 `platforms` 로 고른다 (위에서만 밟히고 올라탄 엔티티를 싣는다, 예: platformer `lift`). 엔티티끼리 막기는 `moveAndCollide` 의 `obstacles`(벽·문, `tag` 와 같은 컴포넌트면 서로 막는 캐릭터)·`pushables`(미는 상자)에 컴포넌트를 적는다: 누가 누구에게 막히는지는 줄마다 따로 고르고(층·마스크 대신), 중력이 있는 게임은 `pushAxes: "x"`, 돌진처럼 잠깐 지나가기는 `pass.ticks` (예: ember-crypt). 가시(`hazard` 타일)는 `touchHazard`, 낙사는 `outside`(`sides: ["bottom"]`, `margin` = 키의 반) 이벤트.
 - 플랫포머 조작감: `inputMove` 의 `accel/decel/airControl`, `jump` 의 `jumpCut` 과 내장 코요테 타임·점프 버퍼. 적은 `patrol` + `stomp`(밟기/피격). 예: `games/platformer`.
+
+## 강체 물리 (쌓기·구르기·튕기기)
+- 직접 만든 충돌(`moveAndCollide`·`overlap`)로 안 되는 진짜 강체가 필요할 때만 기능 모듈 `rigid` 를 켠다 (Rapier 2D 결정론 빌드, 켠 게임만 WASM 2.4MB 를 싣는다). 씬에 물리 세계 엔티티 하나 (`space: { "gx": 0, "gy": 1400 }` = 중력) 와 `body` 엔티티들을 두고 `systems` 에 `{ "use": "rigid", "with": { "hitEvent": "hit" } }`.
+- `body: { "kind": "dynamic"|"fixed"|"kinematic", "angle", "spin", "bounce", "friction", "density", "turn" }`: 모양은 프리팹 `collider`(네모·원, pos 가 가운데). `fixed` 는 벽·바닥, `kinematic` 은 다른 시스템(`move`·`tween`)이 옮기는 발판 (그 시스템을 `rigid` 앞에). `look` 을 붙이면 그림이 `body.angle` 만큼 돈다. body 엔티티에는 `gravity`·`move`·`moveAndCollide` 를 쓰지 않는다.
+- 게임 규칙은 평소처럼 엔티티 값으로: `pos`·`vel`·`body.angle`·`spin` 을 고치면 (순간 이동·밀어 주기·폭발) 물리가 그 값에서 이어 가고, 엔티티를 지우면 몸도 사라진다. 두 몸이 닿기 시작하면 `hitEvent`(a < b). 세기는 게임이 잰다 (`rigid` 앞에서 속도를 적어 두고 견준다, `games/soft-landing` 의 `recall`·`wear`). `bounce`·`friction`·`density`·`kind`·`collider` 는 만들 때 값이다.
+- 물리 세계는 통째로 State 에 들어 있다 (`space_state.snap`, base64 스냅샷): 되감기·저장·씬 겹치기·리플레이에서 같은 결과. 덤프에서는 긴 문자열이니 읽지 않는다. 관절·다각형 모양·타일맵 벽은 아직 없다 (벽은 `fixed` 엔티티로). 예: `games/soft-landing`.
+

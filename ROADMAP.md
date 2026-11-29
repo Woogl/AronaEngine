@@ -23,7 +23,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 
 ## 현재
 결정론적 `step(state, input)`(새 State 를 돌려준다), game.json + 항목 폴더 SSOT, 정통 ECS(아키타입 + 열 배열, 명령 버퍼), 타입 있는 컴포넌트와 생성 상수(`C`·`F`·`V`·`E`), 프리팹 상속·부모/자식, 공간 해시 충돌, WebGPU 렌더러, 헤드리스 봇 시뮬레이션, 리플레이·해시, 스프라이트(문자 픽셀아트·벡터 그림), 타일맵, 중력/점프, 카메라, 효과음·BGM(신스·음표 문자열), 키보드·터치·게임패드·마우스 입력, 애니메이션, 파티클, 화면 흔들림, 후처리(블룸·비네트 등), 패럴랙스 배경(`backdrop`), 씬, 저장, 인스펙터(되감기·값 고치기), 사람 플레이 기록(`__engine.exportReplay()`), `npm run new`, CI, Pages 배포, 결정론 수학(엔진마다 다른 `Math` 함수·`**` 금지, 각도는 `cosSin`), 터널링 없는 이동·쓸어 보는 겹침·원/사각 정확 판정, 원웨이 타일, 레이캐스트(`raycast`), 겹침 진입/이탈 이벤트, Tiled 맵 가져오기, Node·Chromium·Firefox 해시 일치 CI. 기능 모듈: `inputMove`·`followPointer`·`jump`·`patrol`·`stomp`·`spawner`·`hurt`·`shoot`. 게임 규칙은 각 게임의 `systems.ts`(TypeScript)에 있다.
-샘플 (장르마다 하나): `platformer`(Arona Run), `iron-rumble`, `barrage`, `breakout`, `ember-crypt`, `bastion`, `crystal-loom`. 바로 플레이: https://woogl.github.io/AronaEngine/
+샘플 (장르마다 하나): `platformer`(Arona Run), `iron-rumble`, `barrage`, `breakout`, `ember-crypt`, `bastion`, `crystal-loom`, `soft-landing`(물리 퍼즐). 바로 플레이: https://woogl.github.io/AronaEngine/
 
 ---
 
@@ -81,7 +81,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 
 **목표:** 액션 게임에 필요한 충돌을 믿을 수 있게 만든다.
 
-**방침:** 충돌 판정(겹침·타일·공간 해시)은 결정론과 AI 가 읽기 쉬운 코드를 위해 직접 만든다. 관절·래그돌·쌓기 같은 진짜 강체 물리가 필요해지면 직접 만들지 않고, 검증된 무료 라이브러리(예: Rapier, 결정론 모드)를 들여온다.
+**방침:** 충돌 판정(겹침·타일·공간 해시)은 결정론과 AI 가 읽기 쉬운 코드를 위해 직접 만든다. 관절·래그돌·쌓기 같은 진짜 강체 물리가 필요해지면 직접 만들지 않고, 검증된 무료 라이브러리(예: Rapier, 결정론 모드)를 들여온다. 2D 는 들였다: 기능 모듈 `rigid`(Rapier 2D 결정론 빌드, 물리 세계 스냅샷을 State 에 넣는다, 샘플 `soft-landing`).
 
 **한 것 (PR 하나씩):** 1) 결정론 점검: CI 의 `npm run thumbs` 가 모든 게임 봇 플레이를 Node·Chromium·Firefox 에서 돌려 해시가 같은지 확인 (JS 엔진 V8·SpiderMonkey. Safari 는 아직, 어긋나면 고정소수점 검토) 2) 원웨이 타일 (legend `platform`, 움직이는 발판과 같은 착지 경로) 3) 터널링 막기 (`moveAndCollide` 조각 이동, `overlap` 이동 경로 쓸기) + 원/사각 정확 판정 4) 레이캐스트 (`raycast`, shoot `lineOfSight`, tinpot) 5) 트리거 진입/이탈 (`overlap` 의 `enterEvent`·`exitEvent`, platformer 체크포인트) 6) Tiled 맵 가져오기 (`"tilemap": {"tiled": "<이름>"}` → `maps/<이름>.json`, `npm run assemble` 이 바꾼다) 7) platformer 5스테이지. 앞서 M1 에서 움직이는 발판·45° 경사와 결정론 수학(`cosSin`, 엔진마다 다른 `Math` 함수 금지)을 앞당겼다.
 
