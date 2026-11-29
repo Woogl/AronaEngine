@@ -22,6 +22,27 @@
     {
       "use": "talk",
       "with": {
+        "lines": {
+          "merchant": "shop",
+          "smith": "smith_shop",
+          "kid": "kid",
+          "sign": "sign",
+          "tengu": "tengu",
+          "locked": "locked",
+          "cook": "cook",
+          "fisher": "fisher",
+          "guard": "guard",
+          "granny": "granny",
+          "boy": "boy",
+          "girl": "girl",
+          "trainer": "trainer",
+          "traveler": "traveler",
+          "farmer": "farmer",
+          "farmer2": "farmer2",
+          "monk": "monk",
+          "hunter": "hunter"
+        },
+        "sign": "sign",
         "elderAsk": "elder_ask",
         "elderAccept": "elder_accept",
         "elderDecline": "elder_decline",
@@ -31,10 +52,6 @@
         "shopThanks": "shop_thanks",
         "shopPoor": "shop_poor",
         "shopBye": "shop_bye",
-        "kid": "kid",
-        "sign": "sign",
-        "tengu": "tengu",
-        "locked": "locked",
         "choice": "chose",
         "end": "ended",
         "potionPrice": 10,
@@ -43,7 +60,13 @@
         "gift": 8,
         "buy": "buy",
         "shopSold": "shop_sold",
-        "heartPrice": 25
+        "heartPrice": 25,
+        "forge": "smith_shop",
+        "forgeThanks": "smith_thanks",
+        "forgePoor": "smith_poor",
+        "forgeBye": "smith_bye",
+        "forgeSold": "smith_sold",
+        "blades": [{"price":40,"owned":"katana"},{"price":90,"owned":"bigSword"}]
       }
     }
   ],

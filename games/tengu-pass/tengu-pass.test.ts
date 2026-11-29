@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { entities } from "../../engine/sim/ecs.ts";
 import { runHeadless } from "../../engine/sim/headless.ts";
-import { tileSpawns } from "../../engine/sim/tilemap.ts";
+import { solidAt, tileSpawns } from "../../engine/sim/tilemap.ts";
 import type { GameDef, State } from "../../engine/sim/types.ts";
 import { gameContract } from "../../engine/test/contract.ts";
 import { scenario } from "../../engine/test/scenario.ts";
@@ -27,6 +27,8 @@ const spawnOf = (scene: string, prefab: string) => {
   return { x: m.pos.x ?? 0, y: m.pos.y ?? 0 };
 };
 const player = (s: State) => entities(s).find((e) => C.player in e.components);
+const looks = (look: string) => (e: ReturnType<typeof entities>[number]) => e.components.body?.look === look;
+const isSlime = looks("slime");
 const talkScene = (s: State) => s.scene === "talk";
 /** n 번 눌렀다 뗐다 (메뉴·대사 넘기기·연속 베기) */
 const taps = (sc: ReturnType<typeof scenario>, action: string, n: number, gap = 6) => {
@@ -68,13 +70,13 @@ test("가게: 상인에게 엽전 10냥으로 물약을 사고, 엽전이 모자
 });
 
 test("전투: 칼에 베인 슬라임은 뒤로 밀리고, 두 번 베이면 사라진다", () => {
-  const sl = spawnOf("forest", "slime");
-  const sc = scenario(startAt("forest", sl.x - 16, sl.y, { hp: 99, maxHp: 99 })).wait(1).tap("right");
-  const count = (s: State) => entities(s).filter((e) => C.slime in e.components).length;
+  const sl = spawnOf("field", "slime");
+  const sc = scenario(startAt("field", sl.x - 16, sl.y, { hp: 99, maxHp: 99 })).wait(1).tap("right");
+  const count = (s: State) => entities(s).filter(isSlime).length;
   const before = count(sc.state);
-  const x0 = entities(sc.state).filter((e) => C.slime in e.components).sort((a, b) => Math.abs(a.pos.x - sl.x) - Math.abs(b.pos.x - sl.x))[0].pos.x;
+  const x0 = entities(sc.state).filter(isSlime).sort((a, b) => Math.abs(a.pos.x - sl.x) - Math.abs(b.pos.x - sl.x))[0].pos.x;
   taps(sc, "attack", 1, 12);
-  const pushed = entities(sc.state).filter((e) => C.slime in e.components).sort((a, b) => Math.abs(a.pos.x - x0) - Math.abs(b.pos.x - x0))[0];
+  const pushed = entities(sc.state).filter(isSlime).sort((a, b) => Math.abs(a.pos.x - x0) - Math.abs(b.pos.x - x0))[0];
   assert.ok(pushed.pos.x > x0 + 10, `밀림 ${x0} → ${pushed.pos.x}`);
   assert.equal(pushed.components.foe.hp, 1);
   for (let i = 0; i < 6 && count(sc.state) === before; i++) sc.hold("right", 8).tap("attack").wait(12);
@@ -82,16 +84,16 @@ test("전투: 칼에 베인 슬라임은 뒤로 밀리고, 두 번 베이면 사
 });
 
 test("피해: 적에 닿으면 하트가 하나 줄고, 하트가 0 이 되면 쓰러짐 화면으로 간다", () => {
-  const sl = spawnOf("forest", "slime");
-  const sc = scenario(startAt("forest", sl.x, sl.y, { hp: 2 })).within(30, (s) => vars(s)[V.hp] === 1, "닿으면 하트가 준다");
+  const sl = spawnOf("field", "slime");
+  const sc = scenario(startAt("field", sl.x, sl.y, { hp: 2 })).within(30, (s) => vars(s)[V.hp] === 1, "닿으면 하트가 준다");
   sc.within(400, (s) => s.scene === "fallen", "하트가 0 이면 쓰러진다", ["left", "right"]);
 });
 
 test("물약: 물약이 있으면 하트가 0 이 되어도 하트가 가득 차서 일어선다", () => {
-  const sl = spawnOf("forest", "slime");
-  const sc = scenario(startAt("forest", sl.x, sl.y, { hp: 1, potions: 1 })).within(30, (s) => vars(s)[V.potions] === 0, "물약을 쓴다");
+  const sl = spawnOf("field", "slime");
+  const sc = scenario(startAt("field", sl.x, sl.y, { hp: 1, potions: 1 })).within(30, (s) => vars(s)[V.potions] === 0, "물약을 쓴다");
   assert.equal(vars(sc.state)[V.hp], vars(sc.state)[V.maxHp]);
-  assert.equal(sc.state.scene, "forest");
+  assert.equal(sc.state.scene, "field");
 });
 
 test("열쇠: 숲 상자를 열면 열쇠가 나오고, 열쇠가 없으면 잠긴 문에 막히며, 있으면 문이 열린다", () => {
@@ -166,8 +168,8 @@ test("구르기: roll 을 누르면 빠르게 구르고, 구르는 동안은 적
   const x1 = player(sc.tap("roll").wait(12).state)?.pos.x ?? 0;
   assert.ok(x1 - x0 > 30, `구른 거리 ${x1 - x0}`);
   // 슬라임 위에서 구르는 동안은 맞지 않는다
-  const sl = spawnOf("forest", "slime");
-  const on = scenario(startAt("forest", sl.x, sl.y)).tap("roll").wait(10).state;
+  const sl = spawnOf("field", "slime");
+  const on = scenario(startAt("field", sl.x, sl.y)).tap("roll").wait(10).state;
   assert.equal(vars(on)[V.hp], 4);
 });
 
@@ -178,14 +180,14 @@ test("모아 베기: 벤 뒤 꾹 누르고 있다가 떼면 회전 베기(피해
   assert.equal(sp.length, 1);
   assert.equal(sp[0].components.blade.dmg, 2);
   // 체력 3 짜리 슬라임 옆에서: 첫 베기 1 + 회전 베기 2 로 쓰러진다
-  const sl = spawnOf("forest", "slime");
-  const tough = startAt("forest", sl.x - 14, sl.y, { hp: 99, maxHp: 99 });
+  const sl = spawnOf("field", "slime");
+  const tough = startAt("field", sl.x - 14, sl.y, { hp: 99, maxHp: 99 });
   const slime = tough.def.prefabs?.slime;
   assert.ok(slime?.components);
   tough.def = { ...tough.def, prefabs: { ...tough.def.prefabs, slime: { ...slime, components: { ...slime.components, foe: { ...slime.components.foe, hp: 3, speed: 0 } } } } };
   const sc = scenario(tough).wait(1).tap("right");
-  const count = (s: State) => entities(s).filter((e) => C.slime in e.components).length;
-  const gap = (s: State) => Math.min(...entities(s).filter((e) => C.slime in e.components).map((e) => Math.abs(e.pos.x - (player(s)?.pos.x ?? 0)) + Math.abs(e.pos.y - (player(s)?.pos.y ?? 0))));
+  const count = (s: State) => entities(s).filter(isSlime).length;
+  const gap = (s: State) => Math.min(...entities(s).filter(isSlime).map((e) => Math.abs(e.pos.x - (player(s)?.pos.x ?? 0)) + Math.abs(e.pos.y - (player(s)?.pos.y ?? 0))));
   const before = count(sc.state);
   sc.hold("attack", 40);
   assert.equal(count(sc.state), before, "한 번 베어서는 안 쓰러진다");
@@ -209,7 +211,7 @@ test("보스: 텐구가 쓰러진 뒤에는 남은 깃털·유령에 맞아도 �
     scenes: { ...one.def.scenes, arena: { ...arena, initial: [...(arena.initial ?? []), ...leftovers] } },
   };
   const sc = scenario(one).wait(2);
-  assert.equal(entities(sc.state).filter((e) => C.shot in e.components || C.ghost in e.components).length, 2);
+  assert.equal(entities(sc.state).filter((e) => C.shot in e.components || looks("ghost")(e)).length, 2);
   sc.tap("up").within(30, (s) => vars(s)[V.bossHp] === 0, "텐구를 쓰러뜨린다", "attack");
   // 쓰러지면 남은 깃털·유령을 치우고, 쓰러진 텐구에 닿아도 하트가 줄지 않는다
   sc.wait(2);
@@ -219,7 +221,7 @@ test("보스: 텐구가 쓰러진 뒤에는 남은 깃털·유령에 맞아도 �
 });
 
 test("길: 사람이 걸어서 지날 수 있다 (막히지 않은 칸은 모두 시작 자리에서 걸어서 닿고, 상자·사람 옆엔 설 자리가 있다)", () => {
-  for (const name of ["village", "forest", "shrine", "arena"]) {
+  for (const name of ["village", "field", "lake", "forest", "shrine", "arena"]) {
     const sd = { ...def, ...def.scenes?.[name] } as GameDef;
     const tm = sd.tilemap;
     assert.ok(tm);
@@ -238,7 +240,7 @@ test("길: 사람이 걸어서 지날 수 있다 (막히지 않은 칸은 모두
       for (let x = 0; x < w; x++) {
         if (open(x, y)) assert.ok(seen.has(`${x},${y}`), `${name} (${x},${y}) 은 열려 보이는데 닿을 수 없다`);
         const pf = cell(x, y).prefab ?? "";
-        if (/^(chest|elder|merchant|kid|sign)/.test(pf)) assert.ok([[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => seen.has(`${x + dx},${y + dy}`)), `${name} ${pf} 옆에 설 자리가 없다`);
+        if (/^(chest|sign)/.test(pf) || def.prefabs?.[pf]?.components?.npc) assert.ok([[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => seen.has(`${x + dx},${y + dy}`)), `${name} ${pf} 옆에 설 자리가 없다`);
       }
   }
 });
@@ -254,4 +256,70 @@ test("데이터: 상자·문 프리팹의 id 는 chests·doors 표에 있고, �
   for (const e of [...Object.values(chests), ...Object.values(gates)]) assert.equal(typeof def.vars?.[e.opened], "boolean", e.opened);
   for (const c of Object.values(chests)) assert.equal(typeof def.vars?.[c.gives], "number", c.gives);
   for (const g of Object.values(gates)) assert.equal(typeof def.vars?.[g.need], "number", g.need);
+});
+
+/** 그 씬의 사람·물건 옆 빈 자리에서 그쪽을 보고 선 채로 시작한다 */
+const besideOf = (scene: string, prefab: string, v: Partial<GameVars> = {}) => {
+  const at = spawnOf(scene, prefab), sd = { ...def, ...def.scenes?.[scene] } as GameDef;
+  const sides: [number, number, string][] = [[0, 1, "up"], [0, -1, "down"], [-1, 0, "right"], [1, 0, "left"]];
+  const [dx, dy, look] = sides.find(([dx, dy]) => !solidAt(sd, at.x + dx * 16, at.y + dy * 16)) ?? sides[0];
+  return scenario(startAt(scene, at.x + dx * 16, at.y + dy * 16, v)).wait(2).tap(look).wait(2);
+};
+
+test("대장간: 엽전 40냥으로 카타나를 사면 칼이 세지고(베기 2), 이미 가진 칼은 다시 팔지 않으며, 엽전이 모자라면 대검을 살 수 없다", () => {
+  const sc = besideOf("village", "smith", { coins: 50 }).within(4, talkScene, "대화 씬", "attack").wait(4).tap("attack").wait(4);
+  assert.deepEqual([vars(sc.state)[V.weapon], vars(sc.state)[V.katana], vars(sc.state)[V.coins]], [2, 1, 10]);
+  // 다시 와서 카타나(첫 줄)를 고르면 팔지 않고, 대검(둘째 줄)은 엽전이 모자라 못 산다
+  const again = (pick: string[]) => {
+    const s2 = besideOf("village", "smith", { coins: 10, weapon: 2, katana: 1 }).within(4, talkScene, "대화 씬", "attack").wait(4);
+    for (const a of pick) s2.tap(a).wait(2);
+    return vars(s2.tap("attack").wait(4).state);
+  };
+  assert.deepEqual([again([])[V.coins], again(["down"])[V.coins], again(["down"])[V.weapon]], [10, 10, 2]);
+  // 카타나로 베면 베기 피해가 2 다
+  const cut = scenario(startAt("field", 200, 280, { weapon: 2 })).wait(2).tap("attack").wait(1).state;
+  assert.equal(entities(cut).find((e) => C.blade in e.components)?.components.blade.dmg, 2);
+});
+
+test("중간 보스: 거대 슬라임을 쓰러뜨리면 하트 그릇이 남고, 주우면 최대 하트가 하나 늘고, 다시 와도 나오지 않는다", () => {
+  const g = spawnOf("field", "gslime");
+  const one = startAt("field", g.x - 30, g.y, { hp: 20, maxHp: 20 });
+  const gs = one.def.prefabs?.gslime;
+  assert.ok(gs?.components);
+  one.def = { ...one.def, prefabs: { ...one.def.prefabs, gslime: { ...gs, components: { ...gs.components, foe: { ...gs.components.foe, hp: 1 } } } } };
+  const sc = scenario(one).wait(2).tap("right");
+  for (let i = 0; i < 60 && !vars(sc.state)[V.gslimeDown]; i++) sc.tap("attack").wait(3);
+  assert.equal(vars(sc.state)[V.gslimeDown], true, "거대 슬라임을 쓰러뜨린다");
+  for (let i = 0; i < 120 && vars(sc.state)[V.maxHp] === 20; i++) {
+    const vessel = entities(sc.state).find((e) => e.prefab === "vessel"), me = player(sc.state);
+    assert.ok(vessel && me, "하트 그릇이 남아 있다");
+    const dx = vessel.pos.x - me.pos.x, dy = vessel.pos.y - me.pos.y;
+    sc.hold(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down", 2);
+  }
+  assert.deepEqual([vars(sc.state)[V.maxHp], vars(sc.state)[V.hp]], [21, 21]);
+  const back = scenario(startAt("field", g.x - 30, g.y, { gslimeDown: true })).wait(3).state;
+  assert.equal(entities(back).filter((e) => C.gslime in e.components).length, 0);
+});
+
+test("음식: 작은 음식은 하트 하나, 큰 음식은 하트 둘을 채운다 (최대 하트까지)", () => {
+  const eat = (food: string, hp: number) => {
+    const at = { ...startAt("village", 300, 200, { hp, maxHp: 4 }) };
+    const v = at.def.scenes?.village;
+    assert.ok(v);
+    at.def = { ...at.def, scenes: { ...at.def.scenes, village: { ...v, initial: [...(v.initial ?? []), { prefab: food, pos: { x: 300, y: 200 } }] } } };
+    return vars(scenario(at).wait(3).state)[V.hp];
+  };
+  assert.deepEqual([eat("food_onigiri", 1), eat("food_meat", 1), eat("food_meat", 3)], [2, 3, 4]);
+});
+
+test("지역: 마을에서 출구를 따라가면 들판·호수·대숲·사당·고개에 모두 닿는다", () => {
+  const seen = new Set(["village"]), q = ["village"];
+  while (q.length) {
+    const name = q.pop() ?? "";
+    for (const s of tileSpawns({ ...def, ...def.scenes?.[name] } as GameDef) ?? []) {
+      const to = String(def.prefabs?.[s.prefab]?.components?.exit?.to ?? "");
+      if (to && !seen.has(to)) seen.add(to), q.push(to);
+    }
+  }
+  assert.deepEqual([...seen].sort(), ["arena", "field", "forest", "lake", "shrine", "village"]);
 });
