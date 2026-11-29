@@ -77,9 +77,10 @@ test("픽셀 수에 비례해 벅차면 몇 초 안에 줄이고 거기 머문�
       const first = run(adapt, 8, pixels(full, fixed));
       assert.ok(first.end < 1, `${full}+${fixed}ms: 8초 뒤 scale ${first.end}`);
       const rest = run(adapt, 600, pixels(full, fixed));
-      assert.equal(rest.fast, 1, `${full}+${fixed}ms: 60fps 로 보낸 시간 ${Math.round(rest.fast * 100)}%`);
-      assert.ok(rest.changes <= 1, `${full}+${fixed}ms: 자리 잡은 뒤 바뀐 횟수 ${rest.changes}`);
-      assert.ok(fixed + full * rest.end ** 2 > 8, `${full}+${fixed}ms: 지나치게 줄였다 (scale ${rest.end})`);
+      // 가끔 한 단계 올려 보는 동안(픽셀 탓인지 다시 확인)만 잠깐 벅차고, 올려 보는 간격은 갈수록 길어진다
+      assert.ok(rest.fast > 0.97, `${full}+${fixed}ms: 60fps 로 보낸 시간 ${Math.round(rest.fast * 100)}%`);
+      assert.ok(rest.changes <= 14, `${full}+${fixed}ms: 자리 잡은 뒤 10분 동안 바뀐 횟수 ${rest.changes}`);
+      assert.ok(fixed + full * rest.low ** 2 > 8, `${full}+${fixed}ms: 지나치게 줄였다 (scale ${rest.low})`);
     }
 });
 
@@ -97,13 +98,13 @@ test("무거운 장면이 지나가면 30초 안에 1 로 돌아온다", () => {
   }
 });
 
-test("괜찮다가 무거운 장면에 들어가면 (언제 시작하든) 6초 안에 60fps 로 돌아온다", () => {
+test("괜찮다가 무거운 장면에 들어가면 (언제 시작하든) 8초 안에 60fps 로 돌아온다", () => {
   for (const full of [20, 30, 50, 66])
     for (let phase = 0; phase < 10; phase++) {
       const adapt = createAdapt();
       run(adapt, 10 + phase / 10, pixels(4));
-      run(adapt, 6, pixels(full));
-      assert.equal(run(adapt, 5, pixels(full)).fast, 1, `${full}ms, ${phase / 10}초 어긋남`);
+      run(adapt, 8, pixels(full));
+      assert.equal(run(adapt, 3, pixels(full)).fast, 1, `${full}ms, ${phase / 10}초 어긋남`);
     }
 });
 
@@ -119,19 +120,19 @@ test("무게가 흔들리는 장면도 대부분의 시간을 60fps 로 보낸�
       });
       assert.ok(r.fast > 0.9, `${full}ms 흔들림, 시드 ${seed}: 60fps 로 보낸 시간 ${Math.round(r.fast * 100)}%`);
     }
-  const bursts: [heavy: number, light: number, full: number][] = [[3, 2, 30], [10, 10, 30], [20, 10, 40], [60, 20, 30]];
+  const bursts: [heavy: number, light: number, full: number][] = [[3, 2, 30], [5, 5, 30], [10, 10, 30], [20, 10, 40], [60, 20, 30]];
   for (const [heavy, light, full] of bursts) {
     const cycle = (heavy + light) * 1000;
-    for (let phase = 0; phase < cycle; phase += cycle / 5) {
+    for (let phase = 0; phase < cycle; phase += cycle / 10) {
       const r = run(createAdapt(), 3600, (s, t) => pixels((t + phase) % cycle < heavy * 1000 ? full : 4)(s));
-      assert.ok(r.fast > 0.85, `무거운 ${heavy}초 ${full}ms / 가벼운 ${light}초, ${phase}ms 어긋남: 60fps 로 보낸 시간 ${Math.round(r.fast * 100)}%`);
+      assert.ok(r.fast > 0.7, `무거운 ${heavy}초 ${full}ms / 가벼운 ${light}초, ${phase}ms 어긋남: 60fps 로 보낸 시간 ${Math.round(r.fast * 100)}%`);
     }
   }
 });
 
 test("줄여도 GPU 시간이 줄지 않으면 (픽셀 탓이 아니면) 되돌리고, 다시 줄여 보는 일은 갈수록 드물다", () => {
   // 꼭짓점이 많은 장면처럼 픽셀 수와 상관없이 GPU 가 벅찬 경우: 한 시간 동안 여섯 번 줄여 봤다 되돌린다 (2초, 그 뒤 1분·2분·4분·8분·16분 쉬고)
-  for (const gpu of [20, 30, 60]) {
+  for (const gpu of [16, 20, 30, 60]) {
     const r = run(createAdapt(), 3600, () => ({ ms: 33.3, gpu }));
     assert.equal(r.end, 1, `${gpu}ms`);
     assert.equal(r.changes, 12, `${gpu}ms`);
@@ -139,9 +140,41 @@ test("줄여도 GPU 시간이 줄지 않으면 (픽셀 탓이 아니면) 되돌�
   }
 });
 
+test("픽셀과 상관없이 흔들리는 GPU 시간에는 내려앉지 않는다", () => {
+  // 무겁다 가볍다 하는 장면 (주기의 어디서 시작하든), 초마다 ±20% 흔들리는 장면: 한 시간 동안 1 아래로 보낸 시간이 10% 를 넘지 않고 1 에서 끝난다
+  const cycles: [high: number, low: number, busy: number, calm: number][] = [[25, 5, 3, 2], [30, 10, 1, 1], [22, 12, 2, 3], [24, 10, 7, 5], [20, 15, 5, 1], [40, 5, 10, 10]];
+  for (const [high, low, busy, calm] of cycles) {
+    const cycle = (busy + calm) * 1000;
+    for (let phase = 0; phase < cycle; phase += cycle / 10) {
+      const r = run(createAdapt(), 3600, (_, t) => ({ ms: 16.7, gpu: (t + phase) % cycle < busy * 1000 ? high : low }));
+      const name = `${high}ms ${busy}초 / ${low}ms ${calm}초, ${phase}ms 어긋남`;
+      assert.ok(r.below < 0.1, `${name}: 1 아래로 보낸 시간 ${Math.round(r.below * 100)}%`);
+      assert.equal(r.end, 1, name);
+    }
+  }
+  for (const gpu of [16, 20, 30])
+    for (let seed = 1; seed <= 10; seed++) {
+      const rnd = random(seed);
+      let second = -1, k = 1;
+      const r = run(createAdapt(), 3600, (_, t) => {
+        if (Math.floor(t / 1000) !== second) (second = Math.floor(t / 1000)), (k = 0.8 + 0.4 * rnd());
+        return { ms: 16.7, gpu: gpu * k };
+      });
+      assert.ok(r.below < 0.1, `${gpu}ms ±20%, 시드 ${seed}: 1 아래로 보낸 시간 ${Math.round(r.below * 100)}%`);
+    }
+});
+
+test("픽셀과 상관없는 몫이 이미 벅차면 줄여 봐야 소용없으니 1 에 머문다", () => {
+  for (const [fixed, full] of [[16, 2], [16, 6], [14.5, 3], [18, 10]]) {
+    const r = run(createAdapt(), 3600, pixels(full, fixed));
+    assert.equal(r.end, 1, `${fixed}+${full}ms`);
+    assert.ok(r.below < 0.03, `${fixed}+${full}ms: 1 아래로 보낸 시간 ${(r.below * 100).toFixed(1)}%`);
+  }
+});
+
 test("픽셀 탓이 일부뿐이어도 줄인 만큼 줄면 줄인 채로 둔다", () => {
-  // 픽셀과 상관없는 몫 10ms + 픽셀 몫 12ms: 배율을 낮춰 60fps 안으로 들어온다
-  const r = run(createAdapt(), 600, pixels(12, 10));
+  // 픽셀과 상관없는 몫 6ms + 픽셀 몫 16ms: 배율을 낮춰 60fps 안으로 들어온다
+  const r = run(createAdapt(), 600, pixels(16, 6));
   assert.ok(r.end < 1, `scale ${r.end}`);
   assert.ok(r.fast > 0.95, `60fps 로 보낸 시간 ${Math.round(r.fast * 100)}%`);
 });

@@ -153,7 +153,6 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   // 적응 해상도 (adapt.ts): GPU 가 프레임을 그리기 벅차면 픽셀 수를 줄인다. 자동화 브라우저(스모크·썸네일·벤치)는 스크린샷·측정이 흔들리지 않게 늘 1
   const adapt = navigator.webdriver ? undefined : createAdapt();
   let renderScale = 1;
-  let gpuMs = 0; // GPU 가 가장 최근에 끝낸 프레임을 그리는 데 걸린 시간 (아직 없으면 0)
   // view.expand 면 창을 꽉 채우고 view 둘레를 더 그린다 (aspect: 그리는 화면의 가로/세로)
   let aspect: number | undefined;
   const fit = () => {
@@ -303,9 +302,6 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     try {
       shown = buildFrame(def, state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure });
       renderer.draw(fx.withScreenFx(shown));
-      // GPU 시간: 그리기를 보낸 때부터 GPU 가 끝냈다고 알릴 때까지 (적응 해상도가 본다)
-      const sent = performance.now();
-      void renderer.done()?.then(() => void (gpuMs = performance.now() - sent), () => undefined); // 장치를 잃으면 거부된다
     } catch (e) {
       console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게
     }
@@ -395,7 +391,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const frame = (now: number) => {
     const elapsed = Math.min(250, now - last);
     acc += elapsed;
-    const scale = renderer ? (adapt?.frame(now - last, gpuMs) ?? 1) : renderScale;
+    const scale = renderer ? (adapt?.frame(now - last, renderer.gpuMs()) ?? 1) : renderScale;
     if (scale !== renderScale) (renderScale = scale), fit();
     last = now;
     if (loading) acc = 0;
@@ -453,8 +449,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     renderer: () => rendererState,
     /** 적응 해상도의 지금 한 변 배율 (1 = 줄이지 않음. GPU 가 벅차면 0.5 까지 내려간다. 자동화 브라우저에서는 늘 1) */
     renderScale: () => renderScale,
-    /** GPU 가 가장 최근에 끝낸 프레임을 그리는 데 걸린 시간 ms (그리기를 보낸 때부터 끝났다는 알림까지. 아직 없으면 0) */
-    gpuMs: () => gpuMs,
+    /** GPU 가 한 프레임을 그리는 데 쓴 시간 ms (가장 최근에 읽힌 값. 이 기기가 GPU 시각을 못 재거나 아직 없으면 0) */
+    gpuMs: () => renderer?.gpuMs() ?? 0,
     /** 인스펙터(히트박스·상태 패널) 켜기/끄기. 인자 없으면 현재 상태 */
     inspect: (on?: boolean) => (on === undefined ? inspector.enabled : (inspector.enabled = on)),
     pause: () => void (paused = true),

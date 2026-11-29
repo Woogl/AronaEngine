@@ -15,8 +15,8 @@ export interface Renderer {
   draw(frame: Frame): void;
   /** 화면에 오른 프레임 수 (readback 출력은 비동기라 그린 뒤 늦게 오르고, 그동안 draw 는 건너뛴다) */
   presented(): number;
-  /** 마지막 draw 가 보낸 프레임을 GPU 가 끝내면 풀리는 Promise (그 draw 가 그리지 않고 건너뛰었으면 undefined). browser.ts 가 GPU 시간을 재는 데 쓴다 */
-  done(): Promise<void> | undefined;
+  /** GPU 가 한 프레임의 패스들을 그리는 데 쓴 시간 ms: 가장 최근에 읽힌 값 (몇 프레임 늦다). 이 기기가 GPU 시각(timestamp-query)을 못 재거나 아직 없으면 0 */
+  gpuMs(): number;
 }
 
 /** 정의의 images (PNG data URI) 를 RGBA 픽셀로 푼다. 브라우저의 PNG 디코더를 쓴다 */
