@@ -4,7 +4,7 @@ import { emits, num, opt, ref, stageOf, system, tags } from "../../engine/sim/pa
 import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
 
 /** 이 모듈 전용 컴포넌트: 코요테 타임·점프 버퍼 (조립이 이 시스템을 쓰는 게임에 넣는다) */
-const JUMPER: ComponentDecl = { fields: { coyote: 0, jumpBuf: 0 }, doc: "jump 내부 상태 (자동으로 붙음)" };
+const JUMPER: ComponentDecl = { fields: { coyote: 0, jumpBuf: 0, air: 0 }, doc: "jump 내부 상태: 코요테·버퍼 남은 틱, 쓴 공중 점프 수 (자동으로 붙음)" };
 
 const jump = system(
   {
@@ -13,9 +13,10 @@ const jump = system(
     coyoteTicks: opt(num(), 6),
     bufferTicks: opt(num(), 6),
     jumpCut: opt(num()),
+    airJumps: opt(ref("numberField")),
     jumpEvent: opt(emits()),
   },
-  "jump 액션으로 위로 jump px/s. 땅(onGround, moveAndCollide 가 정함)에 있거나 막 벗어난 지 coyoteTicks 안이면 뛰고, 착지 bufferTicks 전에 누른 것도 기억한다. jumpCut(0~1) 이면 올라가는 중에 떼면 속도에 곱해 낮게 뛴다. 뛰면 jumpEvent. 좌우 이동은 inputMove",
+  "jump 액션으로 위로 jump px/s. 땅(onGround)에 있거나 막 벗어난 지 coyoteTicks 안이면 뛰고, 착지 bufferTicks 전에 누른 것도 기억한다. jumpCut(0~1) 이면 올라가는 중에 떼면 속도에 곱해 낮게 뛴다. airJumps 필드 값만큼 공중에서 더 뛴다. 뛰면 jumpEvent. 좌우 이동은 inputMove",
   (ctx, p) => {
     const init = JUMPER.fields;
     for (const t of ctx.tables(p.tag)) {
@@ -23,6 +24,8 @@ const jump = system(
       // 내부 상태는 전용 컴포넌트 jumper. 없으면 기본값으로 계산하고 붙인다
       const coyoteCol = numCol(t, "jumper.coyote");
       const bufCol = numCol(t, "jumper.jumpBuf");
+      const airCol = numCol(t, "jumper.air");
+      const allowed = p.airJumps ? numCol(t, p.airJumps) : undefined;
       const pawn = numCol(t, "pawn.player");
       for (let r = 0; r < t.ids.length; r++) {
         const who = pawn ? ctx.player(pawn[r]) : ctx;
@@ -31,19 +34,24 @@ const jump = system(
         // 코요테 타임(발판을 막 벗어나도 잠깐 점프 가능) + 점프 버퍼(착지 직전 입력 기억)
         let coyote = ground ? p.coyoteTicks : Math.max(0, (coyoteCol ? coyoteCol[r] : Number(init.coyote)) - 1);
         let buf = pressed ? p.bufferTicks : Math.max(0, (bufCol ? bufCol[r] : Number(init.jumpBuf)) - 1);
-        if (buf > 0 && coyote > 0) {
+        let air = ground ? 0 : airCol ? airCol[r] : Number(init.air);
+        // 땅 점프가 먼저, 못 뛰는데 공중에서 새로 눌렀고 공중 점프가 남았으면 공중 점프
+        const airJump = !(buf > 0 && coyote > 0) && pressed && !ground && allowed !== undefined && air < allowed[r];
+        if ((buf > 0 && coyote > 0) || airJump) {
           c.vy[r] = -p.jump;
           c.onGround[r] = false;
+          if (airJump) air += 1;
           coyote = 0;
           buf = 0;
           if (p.jumpEvent) ctx.emit(p.jumpEvent, t.ids[r]);
         }
         // 가변 점프: 올라가는 중에 버튼을 떼면 속도를 줄인다
         if (released && c.vy[r] < 0 && p.jumpCut !== undefined) c.vy[r] *= p.jumpCut;
-        if (coyoteCol && bufCol) {
+        if (coyoteCol && bufCol && airCol) {
           coyoteCol[r] = coyote;
           bufCol[r] = buf;
-        } else ctx.addComponent(t.ids[r], "jumper", { coyote, jumpBuf: buf });
+          airCol[r] = air;
+        } else ctx.addComponent(t.ids[r], "jumper", { coyote, jumpBuf: buf, air });
       }
     }
   },
