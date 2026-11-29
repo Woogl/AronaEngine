@@ -102,7 +102,7 @@ test("그리기 목록: 3D 씬의 입체는 발 자리·돌리기·배율·곱�
   assert.deepEqual(f.cmds.map((c) => c.k), ["rect", "mesh", "mesh", "rect"]);
   const hero = f.cmds[1], panel = f.cmds[3];
   assert.ok(hero.k === "mesh" && hero.mesh === d.sprites?.crate);
-  assert.deepEqual({ ...hero, mesh: 0, view: 0 }, { k: "mesh", mesh: 0, view: 0, color: "#f00", at: Float32Array.of(120, 40, 30, 90, 2, 1) }, "at: x, y, z, angle, scale, alpha");
+  assert.deepEqual({ ...hero, mesh: 0, view: 0 }, { k: "mesh", mesh: 0, view: 0, color: "#f00", at: Float32Array.of(120, 40, 30, 90, 2, 1, 0, 0, 0, 0) }, "at: x, y, z, angle, scale, alpha, tilt 쿼터니언 (없으면 0 넷 = angle 로 돌린다)");
   const box = f.cmds[2];
   assert.ok(box.k === "mesh" && box.at[2] === 0 && box.at[3] === 0 && box.view === hero.view, "height 가 없으면 바닥, 같은 씬은 같은 눈");
   assert.deepEqual(panel, { k: "rect", x: 40, y: 15, w: 20, h: 10, color: "#000" }, "화면 좌표 그대로");
@@ -117,9 +117,19 @@ test("그리기 목록: 같은 입체·같은 색은 mesh 명령 하나에 번�
   const meshes = buildFrame(d, createState(d, 1)).cmds.flatMap((c) => (c.k === "mesh" ? [c] : []));
   assert.deepEqual(meshes.map((c) => c.color), ["#f00", meshes[1].color], "처음 나온 순서대로 두 묶음");
   assert.notEqual(meshes[1].color, "#f00");
-  assert.deepEqual(meshes[0].at, Float32Array.of(1, 2, 30, 90, 2, 1, 5, 6, 30, 90, 2, 1));
-  assert.deepEqual(meshes[1].at, Float32Array.of(3, 4, 0, 0, 1, 1, 7, 8, 0, 0, 1, 0.5, 9, 10, 0, 0, 1, 1));
+  assert.deepEqual(meshes[0].at, Float32Array.of(1, 2, 30, 90, 2, 1, 0, 0, 0, 0, 5, 6, 30, 90, 2, 1, 0, 0, 0, 0));
+  assert.deepEqual(meshes[1].at, Float32Array.of(3, 4, 0, 0, 1, 1, 0, 0, 0, 0, 7, 8, 0, 0, 1, 0.5, 0, 0, 0, 0, 9, 10, 0, 0, 1, 1, 0, 0, 0, 0));
   assert.ok(meshes.every((c) => c.mesh === d.sprites?.crate && c.view === meshes[0].view));
+});
+
+test("그리기 목록: tilt 가 있으면 쿼터니언이 at 에 담기고, 몸 가운데(발 + tall/2) 둘레로 돌도록 발 자리를 옮긴다", () => {
+  const h = Math.SQRT1_2; // x 축 둘레로 90도: 몸의 위(+z)가 -y 쪽으로 눕는다
+  const d = def({ prefabs: { hero: { components: { hero: {}, height: { z: 30, tall: 20 }, tilt: { x: h, y: 0, z: 0, w: h } }, sprite: "crate" } }, initial: [{ prefab: "hero", pos: { x: 120, y: 40 } }] });
+  const [m] = buildFrame(d, createState(d, 1)).cmds.flatMap((c) => (c.k === "mesh" ? [c] : []));
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-4;
+  // 가운데는 (120, 40, 40). 누운 몸의 발은 가운데에서 +y 로 tall/2 = 10 떨어진 (120, 50, 40)
+  assert.ok(near(m.at[0], 120) && near(m.at[1], 50) && near(m.at[2], 40), `발 자리 ${m.at.slice(0, 3)}`);
+  assert.ok(near(m.at[6], h) && near(m.at[7], 0) && near(m.at[8], 0) && near(m.at[9], h), "쿼터니언 x, y, z, w");
 });
 
 test("그리기 목록: 3D 카메라가 없는 씬에서는 입체를 그리지 않고, 화면 흔들림은 눈에 실린다", () => {

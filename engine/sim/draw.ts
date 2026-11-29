@@ -27,7 +27,7 @@ export type DrawCmd =
   /** 후처리 파문 (그리지 않고 post 가 화면을 일그러뜨린다). r: 지금 반지름 px, strength: 세기 px */
   | { k: "ripple"; x: number; y: number; r: number; strength: number }
   /** 3D 그림 묶음: 같은 입체·지형·모델(mesh)을 at 에 담긴 자리마다 놓아 view 의 눈으로 본다. at 은 하나에 MESH_STRIDE 칸씩:
-   *  발 자리 x·y·z (월드 좌표), angle 도(위에서 보아 시계 방향), scale 배, alpha 투명도. color 는 곱하는 색 (#fff = 그대로), pose 는 모델의 자세 (클립과 시간).
+   *  발 자리 x·y·z (월드 좌표), angle 도(위에서 보아 시계 방향), scale 배, alpha 투명도, 3D 자세 쿼터니언 x·y·z·w (모두 0 이면 angle 만 쓴다, 아니면 angle 대신 발 자리 둘레로 이만큼 돌린다). color 는 곱하는 색 (#fff = 그대로), pose 는 모델의 자세 (클립과 시간).
    *  입체 수만 개가 명령 몇 개에 담긴다 (객체를 하나씩 만들지 않고, 버퍼째 다른 스레드로 넘길 수 있다).
    *  입체끼리는 깊이로 가리고, 2D 명령과는 적힌 순서대로 겹친다 (앞에 적힌 2D 명령 위, 뒤에 적힌 2D 명령 아래) */
   | { k: "mesh"; mesh: SolidSpriteDef | TerrainDef | ModelSpriteDef; view: View3d; color: string; at: Float32Array; pose?: ModelPose }
@@ -45,8 +45,8 @@ export interface Light {
   alpha?: number;
 }
 
-/** mesh 명령의 at 에서 입체 하나가 차지하는 칸 수: x, y, z, angle, scale, alpha */
-export const MESH_STRIDE = 6;
+/** mesh 명령의 at 에서 입체 하나가 차지하는 칸 수: x, y, z, angle, scale, alpha, 쿼터니언 x, y, z, w */
+export const MESH_STRIDE = 10;
 
 /** 한 프레임. 명령은 순서대로 그린다 (뒤가 위) */
 export interface Frame {
@@ -208,7 +208,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
       for (const { t } of layers) if (t.z >= 0) fronts.push({ z: t.z, draw: () => drawLayer(t.rows, t.parallax ?? 1) });
     }
     // 3D 지형: 월드 원점에 놓인 mesh 하나 (입체들과 깊이로 가린다)
-    if (view && own.terrain) out.push({ k: "mesh", mesh: own.terrain, view, color: "#fff", at: Float32Array.of(0, 0, 0, 0, 1, 1) });
+    if (view && own.terrain) out.push({ k: "mesh", mesh: own.terrain, view, color: "#fff", at: Float32Array.of(0, 0, 0, 0, 1, 1, 0, 0, 0, 0) });
     // 어둠: 여기까지(아래 씬 포함) 그린 화면에 곱한다. unlit 엔티티(bright)와 HUD 는 그 위에 밝게
     const dark = i === 0 ? def.dark : own.dark;
     const bright: DrawCmd[] | undefined = dark && !view && !WHITE.test(dark) ? [] : undefined;
@@ -379,7 +379,13 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
       // 3D 그림: 발 자리에 놓는다. 3D 씬이 아니면 그리지 않고 (처음 엔티티는 검증기가 막는다), 붙은 UI(label 등)도 그리지 않는다
       if (!meshes) return;
       const pose = "model" in sp ? currentClip(def, c.sprite[r], c.animStart[r], tick) : undefined;
-      meshes.add(sp, c.color[r], pose, c.x[r], c.y[r], dc.z?.[r] ?? 0, angle, scale, alpha);
+      const z = dc.z?.[r] ?? 0, tw = dc.tiltW?.[r];
+      if (tw === undefined || !dc.tiltX || !dc.tiltY || !dc.tiltZ) meshes.add(sp, c.color[r], pose, c.x[r], c.y[r], z, angle, scale, alpha, 0, 0, 0, 0);
+      else {
+        // tilt: 몸 가운데(발에서 tall/2 위) 둘레로 돈다. 그림의 원점은 발이라, 돌아간 뒤의 발 자리를 구해 넘긴다
+        const qx = dc.tiltX[r], qy = dc.tiltY[r], qz = dc.tiltZ[r], half = ((dc.tall?.[r] ?? 0) / 2) * scale;
+        meshes.add(sp, c.color[r], pose, c.x[r] - 2 * (qx * qz + tw * qy) * half, c.y[r] - 2 * (qy * qz - tw * qx) * half, z + 2 * (qx * qx + qy * qy) * half, angle, scale, alpha, qx, qy, qz, tw);
+      }
       return;
     }
     const b = dc.blend?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
@@ -420,7 +426,7 @@ function meshBatcher() {
   const list: Batch[] = [];
   let last: Batch | undefined;
   return {
-    add(mesh: SolidSpriteDef | ModelSpriteDef, color: string, pose: ModelPose | undefined, x: number, y: number, z: number, angle: number, scale: number, alpha: number) {
+    add(mesh: SolidSpriteDef | ModelSpriteDef, color: string, pose: ModelPose | undefined, x: number, y: number, z: number, angle: number, scale: number, alpha: number, qx: number, qy: number, qz: number, qw: number) {
       let b = last;
       // 바로 앞 입체와 같은 묶음이면 찾지 않는다 (자세가 있는 모델은 시간까지 같아야 하므로 늘 찾는다)
       if (!b || b.mesh !== mesh || b.color !== color || pose || b.pose) {
@@ -442,7 +448,7 @@ function meshBatcher() {
         b.at = bigger;
       }
       const a = b.at;
-      a[o] = x, a[o + 1] = y, a[o + 2] = z, a[o + 3] = angle, a[o + 4] = scale, a[o + 5] = alpha;
+      a[o] = x, a[o + 1] = y, a[o + 2] = z, a[o + 3] = angle, a[o + 4] = scale, a[o + 5] = alpha, a[o + 6] = qx, a[o + 7] = qy, a[o + 8] = qz, a[o + 9] = qw;
     },
     flush(out: DrawCmd[], view: View3d) {
       for (const b of list) out.push({ k: "mesh", mesh: b.mesh, view, color: b.color, at: b.at.subarray(0, b.n * MESH_STRIDE), ...(b.pose ? { pose: b.pose } : {}) });
@@ -463,6 +469,11 @@ const drawCols = (t: Table) => ({
   flash: numCol(t, "flash.ticks"),
   flashColor: fieldCol(t, "flash.color"),
   z: numCol(t, "height.z"),
+  tall: numCol(t, "height.tall"),
+  tiltX: numCol(t, "tilt.x"),
+  tiltY: numCol(t, "tilt.y"),
+  tiltZ: numCol(t, "tilt.z"),
+  tiltW: numCol(t, "tilt.w"),
   unlit: t.components.includes("unlit"),
 });
 
