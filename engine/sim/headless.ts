@@ -6,7 +6,6 @@ import type { GameDef, GameEvent, State, SystemRegistry, Vars } from "./types.ts
 export type Policy = (state: State, def: GameDef) => string[];
 
 export interface Replay {
-  game: string;
   seed: number;
   inputs: string[][]; // 틱별 액션 ("@x,y" 는 포인터 위치, "~x,y" 는 아날로그 스틱)
   saved?: Vars; // 시작 시 저장 데이터 (def.save)
@@ -43,7 +42,7 @@ export function runHeadless(
     vars: state.vars,
     hash: hashState(state),
     events,
-    replay: { game: def.id, seed: opts.seed, inputs, ...(opts.saved ? { saved: opts.saved } : {}) },
+    replay: { seed: opts.seed, inputs, ...(opts.saved ? { saved: opts.saved } : {}) },
     final: state,
   };
 }

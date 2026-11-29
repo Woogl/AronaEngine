@@ -15,7 +15,7 @@ import { thumbnailBot, thumbnailErrors } from "../engine/sim/thumbnail.ts";
 import { validateDef } from "../engine/sim/validate.ts";
 import { asPlayLog, replayRound } from "../engine/sim/playlog.ts";
 import { hashState } from "../engine/sim/world.ts";
-import { buildId } from "./build-id.ts";
+import { buildId, sameBuild } from "./build-id.ts";
 import type { Policy } from "../engine/sim/headless.ts";
 import type { GameDef, SystemRegistry } from "../engine/sim/types.ts";
 
@@ -68,7 +68,7 @@ if (values.replay) {
   const rounds = log.rounds.map((round, i) => {
     const s = (last = replayRound(game.def, game.systems, round));
     const hash = hashState(s);
-    return { round: i + 1, status: game.def.scenes?.[s.scene]?.result ?? s.status, scene: s.scene, ticks: s.tick, seconds: +(s.tick / game.def.tickRate).toFixed(1), vars: s.vars, hash, reproduced: hash === round.hash, sameBuild: round.build === build };
+    return { round: i + 1, status: game.def.scenes?.[s.scene]?.result ?? s.status, scene: s.scene, ticks: s.tick, seconds: +(s.tick / game.def.tickRate).toFixed(1), vars: s.vars, hash, reproduced: hash === round.hash, sameBuild: sameBuild(round.build, build) };
   });
   const dump = values.dump && last ? dumpState(last, game.def) : undefined;
   if (values.json) console.log(JSON.stringify({ ok: true, game: name, rounds, ...(dump ? { dump } : {}) }, null, 2));

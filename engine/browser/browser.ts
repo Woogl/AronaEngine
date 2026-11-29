@@ -12,7 +12,7 @@ import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { createState, hashState, sceneBgm, step } from "../sim/world.ts";
-import { addRound, asPlayLog, packInputs, playLogKey, type PlayLog, type PlayRound } from "../sim/playlog.ts";
+import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, type PlayLog, type PlayRound } from "../sim/playlog.ts";
 import type { GameDef, State, SystemRegistry, Vars } from "../sim/types.ts";
 import { numVar } from "../sim/vars.ts";
 
@@ -55,28 +55,42 @@ function createSave(def: GameDef) {
 /** 이 번들을 만든 빌드(커밋). 빌드 도구가 esbuild define 으로 넣는다 (없으면 개발 서버) */
 declare const ARONA_BUILD: string | undefined;
 const BUILD = typeof ARONA_BUILD === "string" ? ARONA_BUILD : "dev";
-/** 게임 하나의 플레이 기록 글자 수 상한 (넘으면 오래된 판부터 버린다) */
-const MAX_PLAY_LOG_CHARS = 1_000_000;
+/** 게임 하나의 플레이 기록 글자 수 상한 (넘으면 오래된 판부터 버린다). localStorage 는 사이트 전체가 약 500만 자를 게임 저장과 함께 쓴다 */
+const MAX_PLAY_LOG_CHARS = 300_000;
 
 /** 플레이 기록: 끝난 판(다시 시작·페이지를 떠남)을 localStorage 에 PlayLog 로 쌓는다. 게임 목록 페이지의 "리플레이 내보내기" 가 그대로 내려받는다 */
 function createPlays(game: string) {
-  const key = playLogKey(game);
-  let base: PlayLog = { game, rounds: [] }; // 끝난 판들 (지금 판은 뺀 것)
-  try {
-    base = asPlayLog(JSON.parse(localStorage.getItem(key) ?? "null")) ?? base;
-  } catch {
-    /* 저장 불가 환경은 이 페이지 안에서만 기록한다 */
-  }
+  const key = PLAY_LOG_PREFIX + game;
+  let kept: PlayLog = { game, rounds: [] }; // 저장소를 못 쓰는 환경에서 이 페이지가 기억하는 끝난 판들
+  let open: string | undefined; // 저장소 마지막 판이 아직 안 끝난 지금 판이면 그 해시 (다시 쓸 때 덮어쓴다)
+  // 끝난 판들 (지금 판은 뺀 것). 쓸 때마다 저장소를 다시 읽는다: 다른 탭이 쌓은 판을 지우지 않게
+  const done = (): PlayLog => {
+    let log = kept;
+    try {
+      log = asPlayLog(JSON.parse(localStorage.getItem(key) ?? "null")) ?? kept;
+    } catch {
+      /* 저장 불가 환경 */
+    }
+    return open !== undefined && log.rounds.at(-1)?.hash === open ? { game, rounds: log.rounds.slice(0, -1) } : log;
+  };
   return {
     /** 끝난 판들 + 지금 판 */
-    with: (round: PlayRound): PlayLog => addRound(base, round, MAX_PLAY_LOG_CHARS),
-    /** 지금 판까지 저장한다. done 이면 판이 끝난 것이라 다음 저장부터는 새 판으로 쌓는다 (아니면 같은 판을 덮어쓴다: 페이지를 숨겼다 돌아온 경우) */
-    write(round: PlayRound, done: boolean) {
-      const log = addRound(base, round, MAX_PLAY_LOG_CHARS);
-      if (done) base = log;
-      try {
-        localStorage.setItem(key, JSON.stringify(log));
-      } catch {}
+    with: (round: PlayRound): PlayLog => addRound(done(), round, MAX_PLAY_LOG_CHARS),
+    /** 지금 판까지 저장한다. ended 면 판이 끝난 것이라 다음 저장부터는 새 판으로 쌓는다 (아니면 같은 판을 덮어쓴다: 페이지를 숨겼다 돌아온 경우) */
+    write(round: PlayRound, ended: boolean) {
+      let log = addRound(done(), round, MAX_PLAY_LOG_CHARS);
+      open = ended ? undefined : round.hash;
+      if (ended) kept = log;
+      // 저장소가 꽉 찼으면 오래된 판을 절반씩 버리며 다시 쓴다 (새 판은 남긴다)
+      for (;;) {
+        try {
+          localStorage.setItem(key, JSON.stringify(log));
+          return;
+        } catch {
+          if (log.rounds.length <= 1) return;
+          log = { game, rounds: log.rounds.slice(Math.ceil(log.rounds.length / 2)) };
+        }
+      }
     },
   };
 }
@@ -304,6 +318,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     particles: () => fx.count,
     /** 저장 데이터 삭제 (다음 reset 부터 기본값) */
     clearSave: () => {
+      keepRound(true);
       save.clear();
       saved = {};
       state = createState(def, seed, {});

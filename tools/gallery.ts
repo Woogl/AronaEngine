@@ -4,7 +4,7 @@
 // 이 브라우저에 플레이 기록이 있는 게임은 카드에 "리플레이 내보내기" 버튼이 뜬다 (engine/browser/browser.ts 가 기록).
 // 같은 목록을 AI 가 읽는 llms.txt(https://llmstxt.org 형식: 제목·요약·링크 목록)로도 낸다: 작업 규칙 문서와 게임 링크.
 import { readdirSync, readFileSync } from "node:fs";
-import { playLogKey } from "../engine/sim/playlog.ts";
+import { PLAY_LOG_PREFIX } from "../engine/sim/playlog.ts";
 import type { GameDef } from "../engine/sim/types.ts";
 import { engineFeatures, gameFiles } from "./features.ts";
 
@@ -35,20 +35,24 @@ export function llmsTxt(games: GameDef[]): string {
 }
 
 /** 리플레이 내보내기: 이 브라우저에서 한 판이 기록돼 있는 게임 카드에 버튼을 띄우고, 누르면 그 기록(PlayLog)을 <id>-replay.json 으로 내려받는다 */
-const PLAYS_SCRIPT = `for (const b of document.querySelectorAll("[data-plays]")) {
-  try {
-    const id = b.dataset.plays, text = localStorage.getItem(${JSON.stringify(playLogKey(""))} + id), n = JSON.parse(text).rounds.length;
-    if (!n) continue;
+const PLAYS_SCRIPT = `const plays = (id) => localStorage.getItem(${JSON.stringify(PLAY_LOG_PREFIX)} + id);
+const showPlays = () => {
+  for (const b of document.querySelectorAll("[data-plays]")) {
+    let n = 0;
+    try {
+      n = JSON.parse(plays(b.dataset.plays)).rounds.length;
+    } catch {}
+    b.hidden = !n;
     b.textContent = "리플레이 내보내기 (" + n + "판)";
-    b.hidden = false;
     b.onclick = () => {
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-      a.download = id + "-replay.json";
+      a.href = URL.createObjectURL(new Blob([plays(b.dataset.plays)], { type: "application/json" }));
+      a.download = b.dataset.plays + "-replay.json";
       a.click();
     };
-  } catch {}
-}`;
+  }
+};
+addEventListener("pageshow", showPlays);`; // 게임에서 뒤로 가기로 돌아와도 다시 읽는다
 
 /** head: <head> 끝에 넣을 추가 태그(og 메타, 개발 서버 자동 새로고침 등). */
 export function galleryPage(games: GameDef[], head: string): string {

@@ -57,7 +57,7 @@ export function scenario(game: { def: GameDef; systems: SystemRegistry }, opts: 
         return at.events;
       },
       get replay() {
-        return { game: def.id, seed, inputs: [...at.inputs], ...(opts.saved ? { saved: opts.saved } : {}) };
+        return { seed, inputs: [...at.inputs], ...(opts.saved ? { saved: opts.saved } : {}) };
       },
       hold(actions, ticks) {
         for (let i = 0; i < ticks; i++) tick(list(actions));
