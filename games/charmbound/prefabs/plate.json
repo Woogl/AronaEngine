@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"nameplate":{},"label":{"size":26,"color":"#fff4dc","align":"left"}},
-  "collider": {"w":320,"h":30},
+  "components": {"nameplate":{},"label":{"size":26,"color":"#3b2418","align":"left","shadow":false}},
+  "collider": {"w":332,"h":30},
   "color": "#0000",
-  "z": 3
+  "z": 4
 }

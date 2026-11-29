@@ -311,11 +311,8 @@ const battle = system(
     bindHurt: num(),
     salve: num(),
     salveFx: ref("prefab"),
-    picks: arr(ref("event")),
-    charm: ref("event"),
-    heal: ref("event"),
-    swap: ref("event"),
-    flee: ref("event"),
+    grid: arr(ref("event")),
+    back: arr(ref("action")),
     ledger: ref("var"),
     lost: ref("scene"),
     gift: ref("var"),
@@ -334,8 +331,9 @@ const battle = system(
     awaken: emits(),
   },
   "매 틱 동료 표를 맞춘다: 칸마다 max 를 그 종·레벨의 최대 기운(바탕 × (lv + growth.base) / growth.div), 기운이 음수면 max 로, tag 를 '이름 Lv'(빈 칸은 빈 글). bound 는 ledger(인연을 맺은 종을 쉼표로 이은 글)의 종 수. " +
-    "씬 첫 틱: gift 변수(종)가 있으면 첫 만남이다: 첫 빈 칸에 giftLv 레벨로 넣고(ledger 에도, 기운은 가득) gift 를 비우고, 내 쪽에만 그 요괴를 보이고 logMeet 를 띄운 뒤 끝낸다. 아니면 arena 그림을 grounds[where 변수](없으면 grounds 의 첫 것)로, 첫 칸부터 기운이 남은 동료를 내보내고(active), 상대를 준비한다: 첫 칸부터 기운이 남은 동료를 내보내고(active), 상대를 준비한다: foeKeeper 가 있으면 그 사당지기 팀의 keeperStep 번째, 아니면 foeSp·foeLv. 그림(mon 의 side: foe 는 종의 front, me 는 back, look.scale 은 종의 scale)·이름표(nameplate: '이름 Lv')·기운표(elplate)·기술 버튼 글(button.emit 이 picks[i] 인 버튼의 label 에 기술 이름, 없으면 '-')을 맞춘다. " +
-    "phase 가 menu 일 때만 고른다: picks[i] = 그 기술, charm = 부적(야생만, 동료 칸이 비어 있어야: 확률 bind×(bindHurt - 남은 기운 비율)%, bindMax% 까지. 맺으면(bind) 빈 칸에 넣고 ledger 에 더한다), heal = 약(salve 비율만큼 되찾음), swap = 다음 동료로 바꾸기(나올 동료 이름은 swapTo 변수), flee = 도망(야생만, 빠르기가 같거나 빠르면 늘, 아니면 fleeOdds%). " +
+    "씬 첫 틱: gift 변수(종)가 있으면 첫 만남이다: 첫 빈 칸에 giftLv 레벨로 넣고(ledger 에도, 기운은 가득) gift 를 비우고, 내 쪽에만 그 요괴를 보이고 logMeet 를 띄운 뒤 끝낸다. 아니면 arena 그림을 grounds[where 변수](없으면 grounds 의 첫 것)로, 첫 칸부터 기운이 남은 동료를 내보내고(active), 상대를 준비한다: 첫 칸부터 기운이 남은 동료를 내보내고(active), 상대를 준비한다: foeKeeper 가 있으면 그 사당지기 팀의 keeperStep 번째, 아니면 foeSp·foeLv. 그림(mon 의 side: foe 는 종의 front, me 는 back, look.scale 은 종의 scale)·이름표(nameplate: '이름 Lv')·기운표(elplate: 기운 이름, 바탕은 그 기운 색)·myHp·myMax·myLv·myXp·myXpMax 를 맞춘다. " +
+    "명령 상자: button.emit 이 grid[i] 인 버튼 넷(2×2)의 글을 battleMenu 변수(top·fight·bag·party)에 따라 쓴다. top = 싸우기·가방·동료·도망, fight = 기술 넷(없으면 '-', 포커스된 기술의 기운·세기·상성을 log 에), bag = 부적·약·(빈 칸)·뒤로, party = 기운이 남은 뒤 동료 이름(칸 차례로 셋까지, 포커스된 동료의 레벨·기운을 log 에)·뒤로. 하위 메뉴에서 back 액션을 새로 누르면 top 으로. 메뉴가 바뀌거나 menu 차례가 오면 포커스를 첫 칸에. " +
+    "phase 가 menu 일 때만 고른다: 기술 = 아래 차례, 부적(야생만, 동료 칸이 비어 있어야: 확률 bind×(bindHurt - 남은 기운 비율)%, bindMax% 까지. 맺으면(bind) 빈 칸에 넣고 ledger 에 더한다), 약(salve 비율만큼 되찾음), 동료 = 고른 동료로 바꾸기, 도망(야생만, 빠르기가 같거나 빠르면 늘, 아니면 fleeOdds%). " +
     "기술을 고르면 상대도 쓸 기술을 하나 고르고 빠른 쪽부터 한 번씩: 피해 = 세기/powerDiv × 공격/방어 × (lv + levelDiv)/levelDiv × 상성(기술 기운이 상대 기운을 이기면 strong, 상대 기운이 기술 기운을 이기면 weak) × spread[0]~spread[1]% (1 이상). " +
     "기술 하나마다 actTicks 틱 기다리며 기록(log)을 보여 주고, 맞은 쪽 자리(fxAt)에 기술 fx 를 띄우고 번쩍인다(hit). 상대가 쓰러지면(faint) 내 동료가 경험 foeLv×xpPer(사당지기는 ×keeperXp)·엽전 foeLv×coinPer 를 얻고, 기운이 남은 다른 동료도 그 benchXp 배를 얻는다. 경험이 lv×xpNeed 를 넘으면 레벨이 오르고(level) 새 기술을 익히며, 종의 at 레벨이 되면 into 종으로 깨어난다(awaken). " +
     "사당지기는 팀 다음 요괴가 나오고, 다 쓰러지면 인장 변수를 참으로·seals 변수 +1·엽전 prize(won), after 가 있으면 그 씬으로. 우두머리를 이기거나 맺으면 foeLord 변수를 참으로. 내 동료가 쓰러지면 다음 동료가 나오고, 없으면 lost 씬으로. 끝나면 endTicks 뒤 battle 씬을 내린다",
@@ -373,10 +371,24 @@ const battle = system(
     const sideRows = (tag: string, side: string, field: string) =>
       ctx.rows(tag).filter(({ t, row }) => fieldCol(t, field)?.[row] === side).map(({ t, row }) => t.ids[row]);
     const monOf = (side: string) => sideRows(C.mon, side, F.mon.side)[0] ?? 0;
-    /** 교체로 나올 동료: 지금 칸 다음부터 돌며 기운이 남은 첫 칸 (없으면 -1) */
-    const nextUp = () => {
-      for (let k = 1; k < slots.length; k++) if (alive(slots[(v[V.active] + k) % slots.length])) return (v[V.active] + k) % slots.length;
-      return -1;
+    /** 동료 메뉴에 나오는 뒤 동료: 앞장선 칸을 뺀 기운이 남은 칸 (칸 차례로, 명령 칸 수 - 1 까지: 마지막 칸은 뒤로) */
+    const bench = () => slots.map((s, i) => (i !== v[V.active] && alive(s) ? i : -1)).filter((i) => i >= 0).slice(0, p.grid.length - 1);
+    const buttons = () => ctx.rows(C.button).map(({ t, row }) => ({ id: t.ids[row], i: p.grid.indexOf(String(fieldCol(t, "button.emit")?.[row])), focused: fieldCol(t, "button.focused")?.[row] === true }));
+    /** 명령 상자 글: 지금 메뉴(battleMenu)의 네 칸 */
+    const cmdTexts = (): string[] => {
+      const menu = v[V.battleMenu];
+      if (menu === "fight") return [0, 1, 2, 3].map((i) => movesOf(spec[mySp()], myLv(), els, p.common, p.most, mvs)[i]).map((m) => (m ? say(ctx, mvs[m]?.name ?? m) : "-"));
+      if (menu === "bag") return ["{@btnCharm}", "{@btnSalve}", "-", "{@cmdBack}"];
+      if (menu === "party") {
+        const b = bench();
+        return [0, 1, 2].map((k) => (b[k] === undefined ? "-" : name(String(g[slots[b[k]].sp])))).concat("{@cmdBack}");
+      }
+      return ["{@cmdFight}", "{@cmdBag}", "{@cmdParty}", "{@cmdRun}"];
+    };
+    /** 메뉴를 바꾸고 포커스를 첫 칸에 */
+    const openMenu = (menu: string) => {
+      v[V.battleMenu] = menu;
+      for (const b of buttons()) if (b.i >= 0) ctx.setField(b.id, "button.focused", b.i === 0);
     };
     const show = () => {
       const fSp = v[V.foeSp], mSp = mySp();
@@ -391,17 +403,12 @@ const battle = system(
         for (const id of sideRows(C.elplate, side, F.elplate.side)) {
           const e = s ? els[s.element] : undefined;
           ctx.setField(id, F.label.text, e ? say(ctx, e.name) : "");
-          if (e) ctx.setField(id, F.label.color, e.color);
+          const l = ctx.locate(id);
+          if (l) core(l.t).color[l.row] = e ? e.color : "#0000";
         }
       }
-      const mine = movesOf(spec[mSp], myLv(), els, p.common, p.most, mvs);
-      for (const { t, row } of ctx.rows(C.button)) {
-        const i = p.picks.indexOf(String(fieldCol(t, "button.emit")?.[row]));
-        if (i >= 0) ctx.setField(t.ids[row], F.label.text, mine[i] ? say(ctx, mvs[mine[i]]?.name ?? mine[i]) : "-");
-      }
       (v[V.myHp] = numVar(g, slot().hp)), (v[V.myMax] = maxOf(mSp, myLv())), (v[V.myLv] = myLv());
-      const up = nextUp();
-      v[V.swapTo] = up < 0 ? "-" : name(String(g[slots[up].sp]));
+      (v[V.myXp] = numVar(g, slot().xp)), (v[V.myXpMax] = myLv() * p.xpNeed);
     };
     const sendFoe = () => {
       if (keeper) {
@@ -411,7 +418,11 @@ const battle = system(
       v[V.foeMax] = maxOf(v[V.foeSp], v[V.foeLv]);
       v[V.foeHp] = v[V.foeMax];
     };
+    // 명령 상자 글 (지난 틱까지의 메뉴)
+    const texts = cmdTexts();
+    for (const b of buttons()) if (b.i >= 0) ctx.setField(b.id, F.label.text, texts[b.i] ?? "-");
     if (ctx.game.sceneTick === 0) {
+      openMenu("top");
       const ground = p.grounds[String(g[p.where])] ?? Object.values(p.grounds)[0] ?? "";
       for (const { t, row } of ctx.rows(C.arena)) core(t).sprite[row] = ground;
     }
@@ -554,27 +565,29 @@ const battle = system(
         }
       }
       v[V.phase] = "menu";
+      openMenu("top");
       v[V.log] = say(ctx, "logMenu", { a: name(mySp()) });
       return;
     }
     if (v[V.phase] !== "menu") return;
     const foeTurn = () => (foePick(), act("foe"), show(), wait("act", p.actTicks));
-    for (const ev of ctx.events(...p.picks)) {
-      const mine = movesOf(spec[mySp()], myLv(), els, p.common, p.most, mvs);
-      const mv = mine[p.picks.indexOf(ev.type)];
+    const doMove = (i: number) => {
+      const mv = movesOf(spec[mySp()], myLv(), els, p.common, p.most, mvs)[i];
       if (!mv) return;
+      openMenu("top");
       v[V.myMove] = mv;
       foePick();
       const meFirst = statOf(mySp(), myLv(), "spd") >= statOf(v[V.foeSp], v[V.foeLv], "spd");
       v[V.pending] = meFirst ? "foe" : "me";
       act(meFirst ? "me" : "foe");
       show();
-      return wait("act", p.actTicks);
-    }
-    if (ctx.events(p.charm).length) {
+      wait("act", p.actTicks);
+    };
+    const doCharm = () => {
       if (keeper || !spec[v[V.foeSp]]?.bind) return log("logNoCharm");
       if (v[V.charms] <= 0) return log("logOutOfCharms");
       if (!free) return log("logFull");
+      openMenu("top");
       v[V.charms] -= 1;
       const chance = Math.min(p.bindMax, spec[v[V.foeSp]].bind * (p.bindHurt - v[V.foeHp] / v[V.foeMax]));
       if (ctx.rng.int(0, 99) < chance) {
@@ -588,9 +601,10 @@ const battle = system(
       log("logSlip");
       v[V.pending] = "";
       return foeTurn();
-    }
-    if (ctx.events(p.heal).length) {
+    };
+    const doSalve = () => {
       if (v[V.salves] <= 0) return log("logOutOfSalves");
+      openMenu("top");
       v[V.salves] -= 1;
       const max = maxOf(mySp(), myLv()), had = numVar(g, slot().hp), now = Math.min(max, had + Math.max(1, Math.floor(max * p.salve))), got = now - had;
       g[slot().hp] = now;
@@ -601,11 +615,10 @@ const battle = system(
       act("foe");
       v[V.log] = say(ctx, "logSalve", { a: name(mySp()), c: got }) + " " + String(v[V.log]);
       show();
-      return wait("act", p.actTicks);
-    }
-    if (ctx.events(p.swap).length) {
-      const to = nextUp();
-      if (to < 0) return log("logNoSwap");
+      wait("act", p.actTicks);
+    };
+    const doSwap = (to: number) => {
+      openMenu("top");
       v[V.active] = to;
       v[V.pending] = "";
       show();
@@ -613,15 +626,53 @@ const battle = system(
       act("foe");
       v[V.log] = say(ctx, "logSwap", { a: name(mySp()) }) + " " + String(v[V.log]);
       show();
-      return wait("act", p.actTicks);
-    }
-    if (ctx.events(p.flee).length) {
+      wait("act", p.actTicks);
+    };
+    const doFlee = () => {
       if (keeper) return log("logNoFlee");
       const fast = statOf(mySp(), myLv(), "spd") >= statOf(v[V.foeSp], v[V.foeLv], "spd");
       if (fast || ctx.rng.int(0, 99) < p.fleeOdds) return end("logFled");
       v[V.pending] = "";
       foeTurn();
       v[V.log] = say(ctx, "logFleeFail") + " " + String(v[V.log]);
+    };
+    const menu = v[V.battleMenu];
+    if (menu !== "top" && p.back.some((a) => ctx.pressed.has(a))) {
+      openMenu("top");
+      return log("logMenu", { a: name(mySp()) });
+    }
+    for (const ev of ctx.events(...p.grid)) {
+      const i = p.grid.indexOf(ev.type);
+      if (menu === "top") {
+        if (i === 0) return openMenu("fight");
+        if (i === 1) return openMenu("bag"), log("logBag");
+        if (i === 2) return bench().length ? (openMenu("party"), log("logParty")) : log("logNoSwap");
+        return doFlee();
+      }
+      if (menu === "fight") return doMove(i);
+      if (menu === "bag") return i === 0 ? doCharm() : i === 1 ? doSalve() : i === p.grid.length - 1 ? (openMenu("top"), log("logMenu", { a: name(mySp()) })) : undefined;
+      if (menu === "party") {
+        const to = bench()[i];
+        if (to !== undefined) return doSwap(to);
+        if (i === p.grid.length - 1) return openMenu("top"), log("logMenu", { a: name(mySp()) });
+        return;
+      }
+    }
+    // 포커스된 칸 설명: 기술은 기운·세기·상성, 동료는 기운
+    const at = buttons().find((b) => b.focused)?.i ?? -1;
+    if (menu === "fight") {
+      const mv = mvs[movesOf(spec[mySp()], myLv(), els, p.common, p.most, mvs)[at] ?? ""];
+      if (!mv) return log("infoBack");
+      const el = say(ctx, els[mv.element]?.name ?? mv.element), dEl = spec[v[V.foeSp]]?.element ?? "";
+      if (mv.heal > 0) return (v[V.log] = say(ctx, "infoHeal", { a: el, b: Math.round(mv.heal * 100) }) + "\n" + say(ctx, "infoBack"));
+      const mult = els[mv.element]?.beats === dEl ? "infoStrong" : els[dEl]?.beats === mv.element ? "infoWeak" : "";
+      v[V.log] = say(ctx, "infoMove", { a: el, b: mv.power }) + (mult ? " · " + say(ctx, mult) : "") + "\n" + say(ctx, "infoBack");
+    }
+    if (menu === "party") {
+      const to = bench()[at];
+      if (to === undefined) return log("logParty");
+      const s = slots[to];
+      v[V.log] = say(ctx, "infoMate", { a: String(g[s.tag]), b: numVar(g, s.hp), c: numVar(g, s.max) }) + "\n" + say(ctx, "infoBack");
     }
   },
 );
