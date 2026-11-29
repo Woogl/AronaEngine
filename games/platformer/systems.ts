@@ -1,4 +1,4 @@
-// Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간), 메뉴(시작·스테이지 선택·다시 도전)와 진행 저장, 6스테이지의 저절로 달리기(autoRun), 보스 슬라임 왕(king). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
+// Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간), 메뉴(시작·스테이지 선택·다시 도전)와 진행 저장, 6스테이지의 저절로 달리기(dash), 보스 슬라임 왕(king). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, opt, ref, str, system } from "../../engine/sim/params.ts";
 import { DEFAULT_COLLIDER, resolvePrefab } from "../../engine/sim/prefabs.ts";
@@ -21,7 +21,7 @@ const shuttle = system({}, "shuttle 컴포넌트(vx·vy·turnTicks·ticks)의 �
 });
 
 /** 6스테이지(사막 질주) 저절로 달리기: 버튼은 점프 하나뿐이다. 달린 거리(칸)를 dist 에 적고, 땅에서는 가까이 공중에서는 넓게 보이도록 camZoom 을 정한다 */
-const autoRun = system(
+const dash = system(
   { tag: ref("component"), speed: num(), groundZoom: num(), airZoom: num() },
   "tag 엔티티의 가로 속도를 speed 로 두고, dist = 지나온 타일 칸 수, camZoom = 땅에 있으면 groundZoom·공중이면 airZoom (카메라가 부드럽게 따라간다). jump·gravity 앞에 둔다",
   (ctx, p) => {
@@ -37,10 +37,10 @@ const autoRun = system(
   },
 );
 
-/** 코인·밟기·스프링·죽음 (overlap·stomp·jump 가 낸 이벤트) */
+/** 코인·밟기·죽음 (overlap·stomp·jump 가 낸 이벤트) */
 const rules = system(
-  { ghost: ref("prefab"), coinValue: num(), deathLives: num(), spring: opt(ref("event")), springPicture: opt(ref("picture")) },
-  "pickup: 코인 삭제·coins+coinValue / stomp: 적 자리에 그 적의 enemy.corpse 프리팹(빈 글이면 없음)·적 삭제 / spring(b=스프링): 스프링 그림을 springPicture 로 처음부터 / hurt·spiked·fell: 플레이어 자리에 ghost·플레이어 삭제·lives-deathLives (한 틱에 여러 번 죽어도 한 번)",
+  { corpse: ref("prefab"), ghost: ref("prefab"), coinValue: num(), deathLives: num() },
+  "pickup: 코인 삭제·coins+coinValue / stomp: 적 자리에 corpse·적 삭제 / hurt·spiked·fell: 플레이어 자리에 ghost·플레이어 삭제·lives-deathLives (한 틱에 여러 번 죽어도 한 번)",
   (ctx, p) => {
     const v = vars(ctx.game);
     for (const { b } of ctx.events(E.pickup)) {
@@ -49,18 +49,9 @@ const rules = system(
     }
     // 지우기 전에 그 자리에 만든다 (지운 엔티티는 바로 get 에서 사라진다). 이미 지운 엔티티의 두 번째 이벤트는 무시
     for (const { b } of ctx.events(E.stomp)) {
-      const at = ctx.locate(b);
-      if (!at) continue;
-      const corpse = String(fieldCol(at.t, F.enemy.corpse)?.[at.row] ?? "");
-      if (corpse !== "") ctx.spawn(corpse, { at: b });
+      if (!ctx.alive(b)) continue;
+      ctx.spawn(p.corpse, { at: b });
       ctx.destroy(b);
-    }
-    for (const { b } of p.spring ? ctx.events(p.spring) : []) {
-      const at = ctx.locate(b);
-      if (!at || !p.springPicture) continue;
-      const c = core(at.t);
-      c.sprite[at.row] = p.springPicture;
-      c.animStart[at.row] = ctx.game.sceneTick;
     }
     for (const death of [E.hurt, E.spiked, E.fell])
       for (const { a } of ctx.events(death)) {
@@ -192,11 +183,10 @@ const king = system(
     walk: ref("picture"),
     charge: ref("picture"),
     dazed: ref("picture"),
-    leap: ref("picture"),
   },
   "tag 보스(king: hp·stun·wait·air): stomp(b=보스)마다 기절 중이 아니면 hp-1·stun=stunTicks(같은 시간 깜빡임)·hitEvent. hp 가 0 이면 땅에 닿은 틱에 corpse 와 flag 를 발밑에 두고 보스와 waves 엔티티를 지우고 downEvent (공중에서 쓰러지면 내려앉을 때) / touch(a=플레이어, b=보스)는 기절 중이 아닐 때만 hurtEvent(a) / " +
     "기절이 끝나면 target 쪽을 보고 (뛰는 단계면 바로 웅크린다), 단계 i(fsm.state 가 states[i])의 speed[i] 로 걷다 wallAhead 앞이 벽이면 돌아선다. hopEveryTicks[i](0 이면 안 뜀)마다 chargeTicks 동안 웅크렸다가 hop 으로 뛰고, 내려앉으면 landEvent 와 함께 양쪽 발밑에서 wave 를 waveSpeed 로 보낸다. " +
-    "그림은 walk·charge·dazed·leap(뛰어오른 동안), bossHp = 남은 체력. stomp·overlap 뒤, phases·rules 앞에 둔다",
+    "그림은 walk·charge·dazed, bossHp = 남은 체력. stomp·overlap 뒤, phases·rules 앞에 둔다",
   (ctx, p) => {
     const v = vars(ctx.game);
     const target = ctx.rows(p.target)[0];
@@ -248,10 +238,7 @@ const king = system(
           }
           continue;
         }
-        if (!grounded) {
-          show(p.leap); // 뛰어오른 동안 (제자리 뛰기)
-          continue;
-        }
+        if (!grounded) continue; // 뛰어오른 동안은 그대로 (제자리 뛰기)
         const every = p.hopEveryTicks[phase] ?? 0;
         if (every > 0 && ++wait[r] >= every - p.chargeTicks) {
           c.vx[r] = 0;
@@ -274,4 +261,4 @@ const king = system(
   },
 );
 
-export const systems: SystemRegistry = { shuttle, autoRun, rules, checkpoint, stage, menu, stageButtons, king };
+export const systems: SystemRegistry = { shuttle, dash, rules, checkpoint, stage, menu, stageButtons, king };

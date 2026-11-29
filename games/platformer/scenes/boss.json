@@ -1,53 +1,51 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "world": {"width":1280,"height":640,"background":"#c3e3ff"},
+  "world": {"width":640,"height":320,"background":"#2b1b4f"},
   "vars": {"time":120,"stage":7,"stageName":"3-2","bossHp":6,"bossMax":6},
   "tilemap": {
-    "tileSize": 64,
+    "tileSize": 32,
     "legend": {
-      "#": {"solid":true,"sprite":"stone_top"},
-      "(": {"solid":true,"sprite":"stone_tl"},
-      ")": {"solid":true,"sprite":"stone_tr"},
-      "%": {"solid":true,"sprite":"stone_c"},
-      "[": {"solid":true,"sprite":"stone_l"},
-      "]": {"solid":true,"sprite":"stone_r"},
-      "x": {"sprite":"sign_right"},
+      "#": {"solid":true,"sprite":"sand_top"},
+      "%": {"solid":true,"sprite":"sand"},
+      "=": {"solid":true,"sprite":"brick"},
       "P": {"prefab":"player"},
       "K": {"prefab":"king"}
     },
     "rows": [
-      ")                  (",
-      "]                  [",
-      "]                  [",
-      "]                  [",
-      "]                  [",
-      "]                  [",
-      "]                  [",
-      "]  P x          K  [",
-      "%##################%",
+      "=                  =",
+      "=                  =",
+      "=                  =",
+      "=                  =",
+      "=                  =",
+      "=                  =",
+      "=                  =",
+      "=  P            K  =",
+      "####################",
       "%%%%%%%%%%%%%%%%%%%%"
     ]
   },
   "bgm": "boss",
-  "transition": {"kind":"iris","seconds":0.8,"color":"#1e3a5f"},
+  "transition": {"kind":"iris","seconds":0.8,"color":"#2b1b4f"},
   "onWin": "clear",
   "onLose": "gameover",
   "backdrop": {
-    "sky": ["#c3e3ff","#ddefff"],
+    "sky": ["#2b1b4f","#8a3a78","#e2685f","#ffb36b"],
+    "stars": {"count":30,"colors":["#fff7d6","#ffd6a5","#c9b6ff"],"size":2},
     "layers": [
-      {"sprite":"bg_clouds","y":0,"scale":0.625,"parallax":0.08,"drift":8},
-      {"sprite":"bg_desert","y":210,"scale":0.625,"parallax":0.25,"fillBelow":"#f3c7a5"}
+      {"sprite":"sun","x":330,"y":64,"scale":5,"parallax":0,"gap":4000},
+      {"sprite":"mesa","y":66,"scale":2,"parallax":0.12,"fillBelow":"#3b2358"},
+      {"sprite":"dunes","y":140,"scale":2,"parallax":0.4,"fillBelow":"#6e2f45"}
     ]
   },
   "systems": [
-    {"use":"inputMove","with":{"tag":"player","speed":400,"axes":"x","accel":3200,"decel":4800,"airControl":0.65}},
-    {"use":"jump","with":{"tag":"player","jump":1220,"jumpCut":0.45,"jumpEvent":"jump"}},
-    {"use":"gravity","with":{"tag":["player","king"],"g":3000,"maxFall":1520}},
-    {"use":"gravity","with":{"tag":"ghost","g":3000}},
+    {"use":"inputMove","with":{"tag":"player","speed":200,"axes":"x","accel":1600,"decel":2400,"airControl":0.65}},
+    {"use":"jump","with":{"tag":"player","jump":610,"jumpCut":0.45,"jumpEvent":"jump"}},
+    {"use":"gravity","with":{"tag":["player","king"],"g":1500,"maxFall":760}},
+    {"use":"gravity","with":{"tag":"ghost","g":1500}},
     {"use":"moveAndCollide","with":{"tag":"player","landEvent":"land"}},
     {"use":"moveAndCollide","with":{"tag":"king"}},
     {"use":"move","with":{"tag":["ghost","wave"]}},
-    {"use":"motionState","with":{"tag":"player","minSpeed":40}},
+    {"use":"motionState","with":{"tag":"player","minSpeed":20}},
     {
       "use": "animate",
       "with": {
@@ -56,10 +54,7 @@
         "pictures": {"idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_air"}
       }
     },
-    {
-      "use": "stomp",
-      "with": {"a":"player","b":"king","stompEvent":"kingstomp","hitEvent":"kingtouch","bounce":920,"headMargin":12}
-    },
+    {"use":"stomp","with":{"a":"player","b":"king","stompEvent":"kingstomp","hitEvent":"kingtouch","bounce":460}},
     {"use":"overlap","with":{"a":"player","b":"wave","event":"hurt"}},
     {"use":"overlap","with":{"a":"player","b":"goal","event":"goal"}},
     {
@@ -74,39 +69,37 @@
         "landEvent": "kingland",
         "downEvent": "kingdown",
         "states": ["p1","p2","p3"],
-        "speed": [90,150,210],
+        "speed": [45,75,105],
         "hopEveryTicks": [0,200,130],
-        "hop": 1040,
+        "hop": 520,
         "chargeTicks": 24,
         "stunTicks": 70,
         "wave": "shock",
         "waves": "wave",
-        "waveSpeed": 340,
-        "wallAhead": 4,
+        "waveSpeed": 170,
+        "wallAhead": 2,
         "corpse": "king_dead",
         "flag": "flag",
         "walk": "king_walk",
-        "charge": "king_b",
-        "dazed": "king_rest",
-        "leap": "king_jump"
+        "charge": "king_charge",
+        "dazed": "king_hit"
       }
     },
     {"use":"phases","with":{"tag":"king","field":"king.hp","falling":true,"states":["p1","p2","p3"],"at":[4,2]}},
-    {"use":"rules","with":{"ghost":"ghost","coinValue":1,"deathLives":1}},
+    {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {"use":"tween","with":{"tag":"squash","field":"look.alpha","from":1,"to":0,"seconds":0.5,"ease":"inQuad"}},
-    {"use":"tween","with":{"tag":"wave","field":"look.angle","from":0,"to":360,"seconds":0.5,"repeat":"loop"}},
     {"use":"countdown","with":{"field":["lifespan.ticks"],"destroyAtZero":true}},
     {"use":"countdown","with":{"field":"blink.ticks"}},
-    {"use":"outside","with":{"tag":"ghost","margin":96,"destroy":true,"event":"respawn"}},
+    {"use":"outside","with":{"tag":"ghost","margin":48,"destroy":true,"event":"respawn"}},
     {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}},
     {"use":"scenePush","with":{"scene":"pause","action":"pause"}}
   ],
   "hud": [
-    {"icon":"heart","repeat":"lives","x":24,"y":56,"size":36},
-    {"text":"{coins}","icon":"hud_coin","x":480,"y":56,"align":"center","size":36},
-    {"text":"TIME {time}","x":936,"y":56,"align":"right","size":32},
-    {"text":"{stageName}","x":24,"y":96,"size":24},
-    {"text":"{@kingName}","x":480,"y":104,"align":"center","size":24,"color":"#1e3a5f"},
-    {"bar":{"value":"bossHp","max":"bossMax","w":400,"h":16,"back":"#1e3a5f"},"x":280,"y":116,"color":"#2ecc71"}
+    {"icon":"heart","repeat":"lives","x":12,"y":28,"size":18},
+    {"text":"{coins}","icon":"coin","x":240,"y":28,"align":"center","size":18},
+    {"text":"TIME {time}","x":468,"y":28,"align":"right","size":16},
+    {"text":"{stageName}","x":12,"y":48,"size":12},
+    {"text":"{@kingName}","x":240,"y":52,"align":"center","size":12,"color":"#ffd166"},
+    {"bar":{"value":"bossHp","max":"bossMax","w":200,"h":8,"back":"#2b1b4f"},"x":140,"y":58,"color":"#8ac926"}
   ]
 }
