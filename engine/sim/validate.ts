@@ -6,7 +6,7 @@ import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { BLEND_MODES } from "./draw.ts";
-import { polyRing } from "./picture.ts";
+import { polyRing, spriteSize } from "./picture.ts";
 import { rigErrors } from "./rig.ts";
 import { is3d, isSolidPicture, solidErrors } from "./solid.ts";
 import { terrainErrors } from "./terrain.ts";
@@ -46,9 +46,13 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const componentNames = new Set([...Object.keys(BUILTIN_COMPONENTS), ...Object.keys(def.components ?? {})]);
   const isPicture = (n: string) => sprites.has(n) || anims.has(n);
   const isRig = (n: string) => Object.hasOwn(def.sprites ?? {}, n) && "bones" in (def.sprites ?? {})[n];
-  /** 엔티티 sprite 로만 쓰는 그림 (뼈대 그림·입체 그림): 타일·HUD 아이콘·배경 층으로는 그릴 수 없다 */
-  const entityOnly = (n: string) => isRig(n) || isSolidPicture(def, n);
-  const onlyEntity = (n: string) => (isSolidPicture(def, n) ? "입체" : "뼈대");
+  const isSliced = (n: string) => {
+    const sp = Object.hasOwn(def.sprites ?? {}, n) ? (def.sprites ?? {})[n] : undefined;
+    return !!sp && "slice" in sp && sp.slice !== undefined;
+  };
+  /** 엔티티 sprite 로만 쓰는 그림 (뼈대 그림·입체 그림·9분할 그림): 타일·HUD 아이콘·배경 층으로는 그릴 수 없다 */
+  const entityOnly = (n: string) => isRig(n) || isSolidPicture(def, n) || isSliced(n);
+  const onlyEntity = (n: string) => (isSolidPicture(def, n) ? "입체" : isSliced(n) ? "9분할" : "뼈대");
 
   // 입력
   for (const [name, a] of Object.entries(def.actions ?? {})) {
@@ -92,6 +96,13 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   for (const [name, im] of Object.entries(def.images ?? {}))
     need(whole(im.width) && whole(im.height) && im.width > 0 && im.height > 0 && typeof im.src === "string" && im.src.startsWith("data:image/png;base64,"), `images.${name}: 조립이 images/${name}.png 에서 만드는 값이다 (직접 쓰지 않는다)`);
   for (const [name, sp] of Object.entries(def.sprites ?? {})) {
+    if ("slice" in sp && sp.slice !== undefined) {
+      const sl = sp.slice, flat = "image" in sp || "pixels" in sp;
+      const ok = flat && Array.isArray(sl) && sl.length === 4 && sl.every((n) => whole(n) && n >= 0);
+      need(ok, `sprites.${name}.slice: PNG 조각·픽셀아트에만, [왼, 위, 오른, 아래] 0 이상 정수`);
+      const size = ok && ("image" in sp ? Array.isArray(sp.frame) && sp.frame.length === 4 : Array.isArray(sp.pixels) && sp.pixels.length > 0) ? spriteSize(sp) : undefined;
+      if (size) need(sl[0] + sl[2] < size.x && sl[1] + sl[3] < size.y, `sprites.${name}.slice: 테두리가 그림(${size.x}×${size.y})을 다 덮는다 (늘릴 가운데가 1px 이상 남아야 한다)`);
+    }
     if ("image" in sp) {
       const im = Object.hasOwn(def.images ?? {}, sp.image) ? def.images?.[sp.image] : undefined;
       need(!("pixels" in sp) && !("shapes" in sp), `sprites.${name}: image 는 pixels·shapes 와 함께 못 씀`);
@@ -139,6 +150,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const f of an.frames ?? []) need(sprites.has(f) && !isRig(f), `animations.${name}: 없는 스프라이트 "${f}" (뼈대 그림은 뼈대 애니메이션 rig 로)`);
     const solid = (an.frames ?? []).filter((f) => sprites.has(f) && is3d((def.sprites ?? {})[f])).length;
     need(solid === 0 || solid === an.frames?.length, `animations.${name}: 3D 그림(solids)과 2D 그림을 한 애니메이션에 섞지 않는다`);
+    const sliced = (an.frames ?? []).filter(isSliced).length;
+    need(sliced === 0 || sliced === an.frames?.length, `animations.${name}: 9분할 그림(slice)과 다른 그림을 한 애니메이션에 섞지 않는다 (collider 를 채우는 그림과 원래 크기 그림이 번갈아 나온다)`);
   }
   for (const e of rigErrors(def)) need(false, e);
   for (const e of solidErrors(def, (n) => sceneDef(def, n))) need(false, e);
@@ -324,7 +337,13 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const uiErrs = def.ui === undefined ? [] : checkSchema(uiSchema, def.ui, "ui");
   for (const e of uiErrs) need(false, e);
   for (const [k, part] of Object.entries(uiErrs.length ? {} : (def.ui ?? {})))
-    for (const [f, v] of Object.entries(part ?? {})) if (typeof v === "number") need(v > 0 || (f === "gap" && v === 0), `ui.${k}.${f}: 양수 필요 (${v})`);
+    for (const [f, v] of Object.entries(part ?? {})) {
+      if (typeof v === "number") need(v > 0 || (f === "gap" && v === 0), `ui.${k}.${f}: 양수 필요 (${v})`);
+      if (f === "sprite" && typeof v === "string") {
+        const sp = Object.hasOwn(def.sprites ?? {}, v) ? def.sprites?.[v] : undefined;
+        need(!!sp && "slice" in sp && sp.slice !== undefined, `ui.${k}.sprite: "${v}" 는 slice 가 있는 스프라이트여야 한다 (크기가 다른 버튼·패널을 채운다)`);
+      }
+    }
   for (const [name, act] of Object.entries(def.actions ?? {})) if (typeof act.label === "string") textRefs(need, `actions.${name}.label`, act.label, def.vars);
   need(def.dialogues === undefined || isPlain(def.dialogues), "dialogues: { 이름: { lines } } 객체여야 함");
   for (const [name, d] of Object.entries(isPlain(def.dialogues) ? (def.dialogues ?? {}) : {})) {

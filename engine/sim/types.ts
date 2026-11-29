@@ -137,8 +137,8 @@ export interface SystemRef {
 /** UI 스타일: 키트 프리팹(ui_button 등)과 widgets 의 모양. 안 적은 값은 엔진 기본값 */
 export interface UiStyle {
   text?: { size?: number; color?: string }; // 버튼·대화창 글자
-  button?: { w?: number; h?: number; color?: string; outline?: string; gap?: number }; // outline: 포커스 테두리 색, gap: 메뉴에서 버튼 사이
-  panel?: { color?: string }; // 패널·대화창 바탕
+  button?: { w?: number; h?: number; color?: string; sprite?: string; outline?: string; gap?: number }; // sprite: 바탕 그림 (slice 그림, color 대신), outline: 포커스 테두리 색, gap: 메뉴에서 버튼 사이
+  panel?: { color?: string; sprite?: string }; // 패널·대화창 바탕 (sprite: slice 그림, color 대신)
   dialogue?: { w?: number; h?: number; tag?: string; tagText?: string; choiceW?: number }; // tag: 말하는 이 이름표 색, tagText: 그 글자 색 (기본 text.color), choiceW: 선택지 버튼 너비
 }
 
@@ -532,12 +532,16 @@ export interface ImageSpriteDef {
   frame: number[]; // [x, y, w, h] (game.gen.json 을 읽은 타입이 number[] 라 튜플로 좁히지 않는다. 검증기가 4개를 확인)
   /** true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·고해상도 일러스트). 없으면 픽셀을 선명하게 (도트) */
   smooth?: boolean;
+  /** 9분할 [왼, 위, 오른, 아래] px: 그 테두리는 그대로 두고 가운데만 늘린다. 이 그림을 쓴 엔티티는 collider 상자를 채운다 (패널·버튼). 엔티티 sprite 로만 쓰고 look.angle 로 돌리지 않는다 */
+  slice?: number[];
 }
 
 /** 픽셀아트를 문자열로 정의. 각 문자는 palette 의 색, "." 은 투명. AI가 텍스트로 직접 그릴 수 있다 */
 export interface PixelSpriteDef {
   pixels: string[];
   palette: Record<string, string>;
+  /** 9분할 [왼, 위, 오른, 아래] px (ImageSpriteDef.slice 와 같다) */
+  slice?: number[];
 }
 
 /** 벡터 그림: size 상자(px) 좌표의 선·원·채운 다각형. 그릴 크기로 늘어나고(선 굵기도 함께) 어떤 배율에서도 매끈하다 (네온·와이어프레임·플랫·종이 공예) */

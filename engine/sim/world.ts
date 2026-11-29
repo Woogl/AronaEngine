@@ -116,7 +116,7 @@ function enterScene(def: GameDef, state: State, scene: string) {
     const r = prefabRow(d, w.prefab, { pos: w.pos });
     r.core.w = w.size?.w ?? r.core.w;
     r.core.h = w.size?.h ?? r.core.h;
-    r.core.color = w.color ?? r.core.color;
+    if (w.color !== undefined) (r.core.color = w.color), (r.core.sprite = null); // 색을 적은 패널은 그림 없이 그 색 상자 (화면을 덮는 반투명 가림막)
     for (const [c, v] of Object.entries(w.components ?? {})) r.components[c] = { ...makeComponent(d, c), ...r.components[c], ...v };
     add(r);
   }
