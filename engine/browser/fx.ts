@@ -84,6 +84,7 @@ export function createFx(def: GameDef) {
     /** at: 이번 틱이 끝난 뒤의 씬·깔린 씬·카메라 (카메라는 이벤트 자리를 화면 자리로), shown: 지금 화면에 보이는 프레임 (씬이 바뀌었으면 지난 씬의 마지막 화면) */
     onEvents(events: GameEvent[], at: Pick<State, "scene" | "below" | "camera">, shown: Frame | undefined) {
       const sd = sceneDef(def, at.scene), post = scenePost(def, at), camera = at.camera;
+      const sceneChanged = events.some((ev) => ev.type === "scene"); // 같은 틱에 씬이 바뀌면 씬 전환이 지난 화면을 덮는다 (이벤트 전환은 틀지 않는다)
       for (const ev of events) {
         if (ev.type === "scene") {
           const t = sd.transition;
@@ -94,7 +95,7 @@ export function createFx(def: GameDef) {
           transition = t && { def: t, age: closing ? half : (1 - p) * 2 * half, from: closing ? undefined : shown };
         }
         const on = sd.transitionOn?.[ev.type];
-        if (on && !transition) {
+        if (on && !transition && !sceneChanged) {
           // 2D 카메라만 월드 자리를 화면 자리로 옮길 수 있다 (3D·아이소 씬은 가운데로)
           const flat = !sd.camera?.orbit && !sd.camera?.iso && ev.x !== undefined && ev.y !== undefined;
           transition = { def: on, age: 0, from: undefined, live: true, ...(flat ? { at: { x: (ev.x! - camera.x) * camera.zoom, y: (ev.y! - camera.y) * camera.zoom } } : {}) };

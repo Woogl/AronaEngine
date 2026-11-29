@@ -673,7 +673,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       for (const k of ["vignette", "scanlines", "curve"] as const) nd(unit(p[k]), `post.${k}: 0..1 (${p[k]})`);
       nd(p.pixelate === undefined || p.pixelate >= 1, `post.pixelate: 1 이상 (게임 px, ${p.pixelate})`);
       for (const k of ["saturation", "contrast", "brightness"] as const) nd(p.grade?.[k] === undefined || p.grade[k] >= 0, `post.grade.${k}: 0 이상 (1 = 그대로, ${p.grade?.[k]})`);
+      nd(p.grade?.tint === undefined || HEX_COLOR.test(p.grade.tint), `post.grade.tint: #rgb·#rrggbb ("${p.grade?.tint}")`);
       for (const [ev, f] of Object.entries(p.flash ?? {})) {
+        nd(f.color === undefined || HEX_COLOR.test(f.color), `post.flash.${ev}.color: #rgb·#rrggbb ("${f.color}")`);
         nd(unit(f.strength) && unit(f.desaturate), `post.flash.${ev}: strength·desaturate 는 0..1`);
         nd(f.seconds === undefined || f.seconds > 0, `post.flash.${ev}.seconds: 0 보다 커야 한다 (${f.seconds})`);
       }

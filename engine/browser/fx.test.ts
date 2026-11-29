@@ -99,6 +99,10 @@ test("이벤트 화면 전환(transitionOn): 지금 화면 위에서 덮었다 �
   assert.ok(opening.k === "circle" && opening.x === 50 && opening.y === 40);
   fx.update(0.3);
   assert.equal(fx.withScreenFx(live), live, "끝나면 그대로");
+  const both = createFx(def({ transitionOn: { died: { kind: "iris", seconds: 1 } } }));
+  both.onEvents([...died, ...scene], at("a"), old); // 같은 틱에 씬도 바뀌면 씬 전환(fade)이 지난 화면을 덮는다
+  both.update(0.25);
+  assert.deepEqual(both.withScreenFx(live).cmds, [...old.cmds, { k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 0.5 }]);
   const errs = validateDef(def({ transitionOn: { died: { kind: "spin" as "fade" } } }), {});
   assert.ok(errs.some((e) => e.includes("transitionOn.died.kind")), errs.join("\n"));
 });

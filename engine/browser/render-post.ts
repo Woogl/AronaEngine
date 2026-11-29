@@ -56,6 +56,7 @@ fn hash(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(12.9898, 78.233))) * 43
     uv = c * (1.0 + vec2f(c.y * c.y, c.x * c.x) * u.curve * 0.25) * 0.5 + 0.5;
     if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) { return vec4f(0.0, 0.0, 0.0, 1.0); }
   }
+  let crt = uv; // 휜 화면 좌표 (스캔라인도 함께 휜다)
   var p = uv * u.size;
   for (var i = 0; i < i32(u.count); i++) {
     let r = u.ripples[i];
@@ -75,7 +76,7 @@ fn hash(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(12.9898, 78.233))) * 43
   c = mix(c, u.flashColor.rgb, u.flash);
   let v = uv - 0.5;
   c *= 1.0 - u.vignette * smoothstep(0.1, 0.5, dot(v, v));
-  c *= 1.0 - u.scanlines * (0.5 + 0.5 * sin(o.uv.y * u.size.y * 2.0944)); // 게임 좌표 3px 주기 (출력 해상도와 무관하게 같은 모양)
+  c *= 1.0 - u.scanlines * (0.5 + 0.5 * sin(crt.y * u.size.y * 2.0944)); // 게임 좌표 3px 주기 (출력 해상도와 무관하게 같은 모양)
   if (u.dissolve.w > 0.0 && hash(floor(o.uv * u.size / 8.0)) < u.dissolve.w) { c = u.dissolve.rgb; } // 8px 칸마다 정해진 차례로 덮인다
   return vec4f(clamp(c, vec3f(0.0), vec3f(1.0)), 1.0);
 }
