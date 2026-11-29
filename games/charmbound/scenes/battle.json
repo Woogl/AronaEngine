@@ -1107,13 +1107,13 @@
         "keepers": {
           "hunter": {
             "name": "hunter",
-            "team": [{"sp":"fish","lv":7},{"sp":"kappa","lv":8},{"sp":"octopus3","lv":9}],
+            "team": [{"sp":"fish","lv":6},{"sp":"kappa","lv":7},{"sp":"octopus3","lv":8}],
             "seal": "sealLake",
             "prize": 60
           },
           "sultan": {
             "name": "sultan",
-            "team": [{"sp":"lizard","lv":11},{"sp":"reptile","lv":12},{"sp":"trex","lv":13}],
+            "team": [{"sp":"lizard","lv":10},{"sp":"reptile","lv":11},{"sp":"trex","lv":12}],
             "seal": "sealDesert",
             "prize": 100
           },
@@ -1169,7 +1169,17 @@
           "ruins": "bg_ruins",
           "forest": "bg_forest",
           "shrine": "bg_shrine",
-          "arena": "bg_arena"
+          "arena": "bg_arena",
+          "house_elder": "bg_village",
+          "house_smith": "bg_village",
+          "house_cook": "bg_village",
+          "house_shop": "bg_village",
+          "house_inn": "bg_village",
+          "house_boy": "bg_village",
+          "house_dojo": "bg_village",
+          "house_barn": "bg_village",
+          "house_hut": "bg_village",
+          "house_tent": "bg_village"
         },
         "where": "home",
         "fxAt": {"foe":{"x":700,"y":160},"me":{"x":250,"y":280}},

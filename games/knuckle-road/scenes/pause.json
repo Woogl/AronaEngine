@@ -15,7 +15,7 @@
     {"text":"↓ → + 펀치","x":230,"y":190,"align":"left","size":24,"color":"#ff7a3d"},
     {"text":"기공파 (멀리 날아간다)","x":470,"y":190,"align":"left","size":24},
     {"text":"↓ ↑ + 펀치","x":230,"y":230,"align":"left","size":24,"color":"#ff7a3d"},
-    {"text":"승천 어퍼 (무적, 체력 조금)","x":470,"y":230,"align":"left","size":24},
+    {"text":"승천 어퍼 (무적, 띄워서 저글링)","x":470,"y":230,"align":"left","size":24},
     {"text":"→ → + 펀치","x":230,"y":270,"align":"left","size":24,"color":"#ff7a3d"},
     {"text":"돌진 펀치","x":470,"y":270,"align":"left","size":24},
     {"text":"치는 중 ← + 펀치","x":230,"y":310,"align":"left","size":24,"color":"#ff7a3d"},

@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "backdrop": {"layers":[{"sprite":"bg_rift","y":0,"parallax":0}]},
+  "bgm": "title",
+  "result": "lost",
+  "initial": [
+    {"prefab":"cast_mimi","pos":{"x":400,"y":335}},
+    {"prefab":"cast_hana","pos":{"x":560,"y":335},"facing":-1}
+  ],
+  "widgets": [
+    {"x":360,"y":480,"button":{"text":"다시 도전","emit":"retry","focused":true,"w":220}},
+    {"x":600,"y":480,"button":{"text":"스테이지 선택","goto":"select","w":220}}
+  ],
+  "systems": [
+    {"use":"focus","with":{"confirm":"confirm","event":"pick","tap":"tap","moveEvent":"move"}},
+    {"use":"menu","with":{"btn":"stage_btn","stages":["plaza","dusk","rift"],"deny":"deny","retry":"retry"}}
+  ],
+  "hud": [
+    {"text":"기지가 무너졌다…","x":480,"y":130,"align":"center","size":48,"color":"#ffffff"},
+    {"text":"카드 순서와 스킬 타이밍을 바꿔 다시 도전하자","x":480,"y":166,"align":"center","size":18,"color":"#e8dcff"}
+  ]
+}

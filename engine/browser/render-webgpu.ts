@@ -114,7 +114,8 @@ export async function createWebGpuRenderer(
     onLost?.(`WebGPU 장치를 잃었다: ${info.message}`);
   });
 
-  let atlas = buildAtlas(sprites, images);
+  const maxAtlas = device.limits.maxTextureDimension2D;
+  let atlas = buildAtlas(sprites, images, maxAtlas);
   let texture: GPUTexture;
   const sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
   const smoothSampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
@@ -243,7 +244,7 @@ export async function createWebGpuRenderer(
       const missing = new Set<AtlasSprite>();
       for (const c of frame.cmds) if (c.k === "sprite" && !atlas.rects.has(c.sprite)) missing.add(c.sprite);
       if (missing.size) {
-        atlas = buildAtlas([...atlas.rects.keys(), ...missing], images);
+        atlas = buildAtlas([...atlas.rects.keys(), ...missing], images, maxAtlas);
         upload();
       }
       // 명령 → 인스턴스. 바인드(아틀라스/글자 겹)나 섞는 방식이 바뀌는 곳에서 드로 콜을 나눈다

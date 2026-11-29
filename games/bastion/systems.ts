@@ -409,27 +409,6 @@ const homing = system(
   },
 );
 
-const healthBar = system(
-  { tag: ref("component"), of: ref("numberField") },
-  "tag 체력 막대(bar, 프리팹 children 으로 붙인 자식)의 너비를 부모의 of 필드 ÷ 부모 프리팹에 적힌 처음 값만큼으로 줄인다 (왼쪽 끝은 그대로, 전체 너비 bar.w)",
-  (ctx, p) => {
-    const [component, field] = p.of.split(".");
-    for (const t of ctx.tables(p.tag, C.parent)) {
-      const c = core(t), full = numCol(t, F.bar.w), parent = numCol(t, F.parent.id), ox = numCol(t, F.parent.ox);
-      if (!full || !parent || !ox) continue;
-      for (let r = 0; r < t.ids.length; r++) {
-        const l = ctx.locate(parent[r]);
-        const now = l && numCol(l.t, p.of)?.[l.row];
-        if (!l || now === undefined) continue;
-        const max = prefabNum(ctx.def, core(l.t).prefab[l.row], component, field);
-        const w = max > 0 ? full[r] * Math.max(0, Math.min(1, now / max)) : full[r];
-        c.w[r] = w;
-        ox[r] = (w - full[r]) / 2;
-      }
-    }
-  },
-);
-
 const defend = system(
   { on: ref("event"), base: ref("component"), blinkTicks: num() },
   "on 이벤트(적이 기지에 닿음)마다 lives - 1, base 엔티티가 blinkTicks 동안 깜빡인다. lives 가 0 이면 패배",
@@ -443,4 +422,4 @@ const defend = system(
   },
 );
 
-export const systems: SystemRegistry = { pick, command, skip, waves, march, fly, fire, homing, healthBar, defend };
+export const systems: SystemRegistry = { pick, command, skip, waves, march, fly, fire, homing, defend };
