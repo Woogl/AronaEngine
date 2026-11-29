@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 rem 더블클릭으로 로컬 플레이: package-lock.json 이 바뀌었으면 npm ci, 개발 서버(npm run dev)를 띄우고 브라우저로 게임 목록을 연다.
-rem 이 창을 닫거나 Ctrl+C 를 누르면 서버가 꺼진다.
+rem 게임 탭을 모두 닫거나, 이 창을 닫거나, Ctrl+C 를 누르면 서버가 꺼진다.
 setlocal
 cd /d "%~dp0"
 title AronaEngine 로컬 플레이
@@ -35,8 +35,10 @@ rem 서버가 응답하면 기본 브라우저로 연다 (최대 약 4분 기다
 start "" /b powershell -NoProfile -Command "for($i=0;$i -lt 100;$i++){try{$null=Invoke-WebRequest http://127.0.0.1:8000/ -UseBasicParsing -TimeoutSec 2;Start-Process http://localhost:8000/;break}catch{Start-Sleep -Milliseconds 500}}"
 echo.
 echo 게임 목록: http://localhost:8000  (브라우저가 곧 열립니다)
-echo 끝내려면 이 창을 닫거나 Ctrl+C 를 누르세요.
+echo 브라우저의 게임 탭을 모두 닫으면 이 창도 닫힙니다 (Ctrl+C 로도 끌 수 있어요).
 echo.
+rem 브라우저에서 게임 페이지를 모두 닫으면 서버가 스스로 꺼지고 이 창도 닫힌다
+set ARONA_EXIT_WHEN_CLOSED=1
 call npm run dev
 if %errorlevel% neq 0 goto fail
 exit /b 0

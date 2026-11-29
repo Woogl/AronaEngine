@@ -111,6 +111,21 @@ test("그리기 순서: 프리팹 z 가 클수록 나중에(위에) 그리고, �
   assert.deepEqual(f.cmds.map((c) => c.k), ["rect", "circle", "sprite", "text"]);
 });
 
+test("drawOrder y: 같은 z 안에서 발 자리(pos.y + h/2)가 위쪽인 것부터 그리고, z 가 먼저다", () => {
+  // hero(10x10, 발 y 45) 가 먼저 생겼지만 dot(지름 6, 발 y 53) 이 더 아래라 앞(나중)에. 없으면 생성 순
+  const at = (drawOrder?: "y", dotZ = 0) => {
+    const base = def();
+    const d = def({ ...(drawOrder ? { drawOrder } : {}), prefabs: { ...base.prefabs, dot: { ...base.prefabs.dot, z: dotZ } }, initial: [{ prefab: "hero", pos: { x: 50, y: 40 } }, { prefab: "dot", pos: { x: 10, y: 50 } }] });
+    return buildFrame(d, createState(d, 1), { measure: (t) => t.length * 5 }).cmds.map((c) => c.k).filter((k) => k === "sprite" || k === "circle");
+  };
+  assert.deepEqual(at(), ["sprite", "circle"]);
+  assert.deepEqual(at("y"), ["sprite", "circle"]);
+  const base = def();
+  const d = def({ drawOrder: "y", initial: [{ prefab: "dot", pos: { x: 10, y: 50 } }, { prefab: "hero", pos: { x: 50, y: 40 } }], prefabs: base.prefabs });
+  assert.deepEqual(buildFrame(d, createState(d, 1), { measure: (t) => t.length * 5 }).cmds.map((c) => c.k).filter((k) => k === "sprite" || k === "circle"), ["sprite", "circle"], "생성 순과 반대여도 위쪽(hero)이 먼저");
+  assert.deepEqual(at("y", -1), ["circle", "sprite"], "z 가 작으면 아래쪽이어도 먼저");
+});
+
 test("HUD 막대: vars[value]/vars[max] 만큼 채우고 back 은 전체, 0 이면 채움 없음", () => {
   const d = def({ vars: { time: 30, timeMax: 120 }, hud: [{ x: 5, y: 6, color: "#0f0", bar: { value: "time", max: "timeMax", w: 40, h: 4, back: "#000" } }] });
   const s = createState(d, 1);

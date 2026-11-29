@@ -1,5 +1,5 @@
 {
-  "version": "1.11.0",
+  "version": "1.12.0",
   "surface": [
     "__engine audioStream",
     "__engine clearSave",
@@ -164,6 +164,7 @@
     "game.json dialogues.*.lines[].choices",
     "game.json dialogues.*.lines[].speaker",
     "game.json dialogues.*.lines[].text",
+    "game.json drawOrder",
     "game.json fx",
     "game.json hud",
     "game.json hud[].align",

@@ -7,11 +7,14 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
-## 1.11.0
+## 1.12.0
 슬라이더: 숫자 변수를 바꾸는 UI.
 - 빌트인 컴포넌트 `slider` (`var`·`min`·`max`·`step`·`fill`·`pad`·`held`, `button` 과 함께): `focus` 가 포커스된 슬라이더에서 left/right·누르기·끌기로 숫자 변수를 바꾸고, 값만큼 채워 그린다. 값이 바뀌면 `button.emit` 이벤트.
 - game.json `ui.slider` (`fill`·`pad`): 슬라이더 채움 색과 여백.
 - 키트 프리팹 `ui_slider`, 위젯 `{ "slider": { "var", "text", "min", "max", "step", "emit", "w" }, "x", "y" }`.
+
+## 1.11.0
+- game.json `drawOrder: "y"`: 같은 프리팹 z 안에서 발 자리(pos.y + h/2)가 위쪽인 엔티티부터 그린다 (아래쪽이 앞을 가린다).
 
 ## 1.10.0
 타일맵 여러 층·오토타일·애니메이션 타일. 옛 게임은 그대로 돈다.
