@@ -58,4 +58,10 @@ test("max 필드를 주면 그 값이 최대다 (프리팹보다 커진 체력)"
   setMob(s, "top", 80);
   s = step(def(true), systems, s, []);
   assert.equal(bar(s).collider.w, 15, "40/80");
+  setMob(s, "top", 20);
+  s = step(def(true), systems, s, []);
+  assert.equal(bar(s).collider.w, 30, "최대보다 많아도 가득 찬 너비에서 멈춘다");
+  setMob(s, "top", 0);
+  s = step(def(true), systems, s, []);
+  assert.equal(bar(s).collider.w, 30, "최대가 0 이면 가득 찬 너비");
 });

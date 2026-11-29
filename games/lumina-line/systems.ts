@@ -106,14 +106,18 @@ function damage(ctx: Ctx, r: HitRules, id: number, amount: number, heavy: boolea
     c.vx[l.row] = 0;
     ctx.setField(id, F.lifespan.ticks, r.dieTicks);
     ctx.emit(r.down, id);
-    // 쓰러진 소녀의 체력 막대(배경·채움 자식)를 치운다
-    for (const tag of [C.hpbar, C.meter]) for (const { t, row } of ctx.rows(tag)) if (nums(t, F.parent.id)[row] === id) ctx.destroy(t.ids[row]);
+    dropBars(ctx, id);
     return;
   }
   if (heavy || dmg * 100 >= max[l.row] * r.heavy) {
     if (state !== "skill") ctx.setFsm(id, "hit");
     c.x[l.row] -= side * r.knock * (heavy ? 2 : 1);
   }
+}
+
+/** 쓰러지거나 승리 자세가 된 소녀의 체력 막대(배경·채움 자식)를 치운다 */
+function dropBars(ctx: Ctx, id: number): void {
+  for (const tag of [C.hpbar, C.meter]) for (const { t, row } of ctx.rows(tag)) if (nums(t, F.parent.id)[row] === id) ctx.destroy(t.ids[row]);
 }
 
 /** 회복: 최대 체력을 넘지 않게 */
@@ -666,6 +670,7 @@ const ending = system(
         const id = t.ids[row];
         if (!ctx.alive(id) || OUT.has(String(fieldCol(t, F.fsm.state)?.[row]))) continue;
         const mine = nums(t, F.unit.side)[row] > 0;
+        dropBars(ctx, id);
         if (mine === win) ctx.setFsm(id, "win");
         else {
           ctx.setFsm(id, "die");
