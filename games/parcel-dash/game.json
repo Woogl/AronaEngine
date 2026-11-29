@@ -11,11 +11,10 @@
   "actions": {
     "left": {"keys":["ArrowLeft","a"]},
     "right": {"keys":["ArrowRight","d"]},
-    "up": {"keys":["ArrowUp","w"],"pad":["RT","A"],"label":"가속"},
-    "down": {"keys":["ArrowDown","s"],"pad":["LT"],"label":"브레이크"},
-    "nitro": {"keys":["Shift","x"],"pad":["X","RB"],"label":"니트로"},
+    "down": {"keys":["ArrowDown","s"],"label":"브레이크"},
+    "nitro": {"keys":["x","c"],"pad":["X","RB","RT"],"label":"니트로"},
     "drift": {"keys":[" ","z"],"pad":["B","LB"],"label":"드리프트"},
-    "reset": {"keys":["r"],"pad":["Y"],"label":"되돌리기"},
+    "reset": {"keys":["q"],"pad":["Y"],"label":"되돌리기"},
     "start": {"keys":["Enter"],"pad":["A","Start"],"mouse":["left"]}
   },
   "vars": {
@@ -92,9 +91,6 @@
   },
   "music": {"race":{"file":"race","volume":0.55},"title":{"file":"title","volume":0.55}},
   "sounds": {
-    "three": {"file":"three"},
-    "two": {"file":"two"},
-    "one": {"file":"one"},
     "go": {"file":"go"},
     "victory": {"file":"victory"},
     "lose": {"file":"lose"},
@@ -104,9 +100,6 @@
     "lap": {"file":"lap","volume":0.7}
   },
   "sfx": {
-    "one": "one",
-    "two": "two",
-    "three": "three",
     "go": "go",
     "crash": "crash",
     "boost": "pad",

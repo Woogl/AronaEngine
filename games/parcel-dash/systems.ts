@@ -117,10 +117,10 @@ const signal = system(
 
 const drive = system(
   {
-    tag: tags(), left: ref("action"), right: ref("action"), gas: ref("action"), brake: ref("action"), nitro: ref("action"), drift: ref("action"),
+    tag: tags(), left: ref("action"), right: ref("action"), brake: ref("action"), nitro: ref("action"), drift: ref("action"),
     steerRate: num(), calm: num(), slow: num(), boostPower: num(), boostTop: num(), drain: num(), refill: num(), driftGrip: num(), driftSpeed: num(), driftRefill: num(), perKmh: num(), boost: emits(),
   },
-  "tag 차를 플레이어가 몬다 (count 변수가 0 보다 크면 출발 전이라 브레이크): left·right(스틱 x)로 핸들을 steerRate 씩 돌려 꺾고 (속력이 calm 일 때 절반만 꺾인다), gas(스틱 위)로 달리고, brake(스틱 아래)는 속력이 slow 보다 빠르면 브레이크·느리면 후진. nitro 를 누르는 동안 nitro 변수(0~100)를 틱마다 drain 씩 써서 power×boostPower·top×boostTop (boosting 변수 1, 켜지는 틱에 boost 이벤트). drift 를 누른 채 driftSpeed 보다 빠르게 꺾으면 grip×driftGrip 으로 미끄러지며 nitro 를 driftRefill 씩 채운다. 그 밖에도 nitro 는 틱마다 refill 씩 찬다. speed 변수에 속력(px/s ÷ perKmh, 화면의 km/h)",
+  "tag 차를 플레이어가 몬다 (count 변수가 0 보다 크면 출발 전이라 브레이크): left·right(스틱 x)로 핸들을 steerRate 씩 돌려 꺾고 (속력이 calm 일 때 절반만 꺾인다), 늘 저절로 가속하고 (아케이드식), brake(스틱 아래)는 속력이 slow 보다 빠르면 브레이크·느리면 후진. nitro 를 누르는 동안 nitro 변수(0~100)를 틱마다 drain 씩 써서 power×boostPower·top×boostTop (boosting 변수 1, 켜지는 틱에 boost 이벤트). drift 를 누른 채 driftSpeed 보다 빠르게 꺾으면 grip×driftGrip 으로 미끄러지며 nitro 를 driftRefill 씩 채운다. 그 밖에도 nitro 는 틱마다 refill 씩 찬다. speed 변수에 속력(px/s ÷ perKmh, 화면의 km/h)",
   (ctx, p) => {
     const v = vars(ctx.game);
     for (const t of ctx.tables(p.tag)) {
@@ -135,11 +135,10 @@ const drive = system(
         wheel[r] += Math.max(-p.steerRate, Math.min(p.steerRate, want - wheel[r]));
         const fast = Math.abs(speed[r]);
         steer[r] = wheel[r] / (1 + fast / p.calm);
-        const go = stick ? stick.y < -0.3 : ctx.input.has(p.gas);
         const stop = stick ? stick.y > 0.4 : ctx.input.has(p.brake);
         if (v[V.count] > 0) [gas[r], brake[r]] = [0, 1];
         else if (stop) [gas[r], brake[r]] = speed[r] > p.slow ? [0, 1] : [-1, 0];
-        else [gas[r], brake[r]] = [go ? 1 : 0, 0];
+        else [gas[r], brake[r]] = [1, 0];
         const boosting = v[V.count] <= 0 && ctx.input.has(p.nitro) && v[V.nitro] > 0 && gas[r] > 0;
         if (boosting && v[V.boosting] === 0) ctx.emit(p.boost, t.ids[r]);
         v[V.boosting] = boosting ? 1 : 0;

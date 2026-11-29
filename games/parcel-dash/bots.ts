@@ -20,7 +20,7 @@ function craft(def: GameDef): Craft {
   return use.with as unknown as Craft;
 }
 
-/** 안내점을 따라 달리는 사람: 라이벌과 같은 길잡이로 핸들·가속·브레이크를 키로 누르고, 곧은 길에서 니트로 */
+/** 안내점을 따라 달리는 사람: 라이벌과 같은 길잡이로 핸들·브레이크를 키로 누르고 (가속은 저절로), 곧은 길에서 니트로 */
 export const racer: Policy = (s, def) => {
   const me = player(s);
   if (!me) return ["start"];
@@ -33,7 +33,6 @@ export const racer: Policy = (s, def) => {
   if (out.steer > 0.15) keys.push("right");
   if (out.steer < -0.15) keys.push("left");
   if (out.brake > 0.3) keys.push("down");
-  else if (out.gas) keys.push("up");
   if (out.gas && out.allowed > speed + 500 && vars(s)[V.nitro] > 30) keys.push("nitro");
   return keys;
 };
