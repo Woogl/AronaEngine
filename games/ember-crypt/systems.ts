@@ -1,8 +1,8 @@
-// Ember Crypt 전용 시스템: 주인공 조작(클릭 이동·근접 공격·스킬·물약), 몬스터 행동(추격·활·폭발·보스 소환), 전투 규칙(피해·죽음·전리품·경험치·승패), 효과 연출.
+// Ember Crypt 전용 시스템: 주인공 조작(클릭 이동·근접 공격·스킬·물약), 몬스터 행동(추격·활·폭발·보스 소환), 전투 규칙(피해·죽음·전리품·경험치·승패), 효과 연출, 진행 저장 메뉴.
 // 길찾기는 엔진 findPath, 활·보스 탄막은 shoot 모듈, 무적·깜빡임은 hurt 모듈. 수치·색·글은 전부 game.json 의 with·vars·프리팹.
-import { core, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
+import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
-import { emits, num, ref, str, system } from "../../engine/sim/params.ts";
+import { emits, num, opt, ref, str, system } from "../../engine/sim/params.ts";
 import { findPath, raycast, solidAt } from "../../engine/sim/tilemap.ts";
 import type { Ctx, SystemRegistry, Vec } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
@@ -137,6 +137,9 @@ const heroControl = system(
       ctx.emit(p.novaEvent, id);
     }
 
+    // 마우스는 이 판에서 새로 누른 뒤부터 듣는다: 쉼터·타이틀 버튼을 누른 채 돌아오거나(메뉴가 click 을 끈다) 저장을 불러온 직후에 그 자리로 걸어가지 않게
+    if (!ctx.input.has("move") || ctx.events(E.loaded).length > 0) v[V.click] = 0;
+    else if (ctx.pressed.has("move")) v[V.click] = 1;
     // 걸을 곳: 방향 키가 이기고, 마우스를 누르고 있으면 그 자리(적 위면 그 적), attack 은 가까운 적
     const kx = (ctx.input.has("right") ? 1 : 0) - (ctx.input.has("left") ? 1 : 0);
     const ky = (ctx.input.has("down") ? 1 : 0) - (ctx.input.has("up") ? 1 : 0);
@@ -148,7 +151,7 @@ const heroControl = system(
       v[V.target] = -1;
       return;
     }
-    if (ctx.input.has("move") && pointer) {
+    if (v[V.click] === 1 && pointer) {
       const under = foes.find((f) => len(f.x - pointer.x, f.y - p.body - pointer.y) <= p.pick + f.w / 2);
       if (under) (v[V.target] = under.id), (v[V.moving] = 0);
       else if (ctx.pressed.has("move") || v[V.target] < 0) (v[V.destX] = aim.x), (v[V.destY] = aim.y), (v[V.moving] = 1), (v[V.target] = -1);
@@ -458,4 +461,43 @@ const fxFade = system({ grow: num(), fadeTicks: num() }, "fx 엔티티의 look.s
   }
 });
 
-export const systems: SystemRegistry = { heroControl, foeAI, orient, combat, fxFade };
+/** 진행 저장 메뉴 (타이틀의 이어하기, 쉼터의 저장하기·불러오기): 슬롯 하나에 판 전체를 담고 꺼낸다 */
+const saveSlot = system(
+  { slot: num(), keep: opt(ref("event")), recall: ref("event"), text: str(), empty: str(), color: str(), dimColor: str() },
+  "진행 저장 메뉴: keep 이벤트가 나면 지금 판을 slot 에 저장하며 이 화면을 내리고 (게임 화면으로 돌아온 판이 담긴다. 올린 씬에서만 적는다), recall 이벤트가 나면 slot 의 판을 불러온다. " +
+    "슬롯 요약을 글 변수 slotInfo 에 쓴다: text 의 {이름} 을 저장된 판의 변수 값으로 채운 글, 빈 슬롯이면 empty. recall 버튼의 글자는 저장이 있으면 color, 없으면 dimColor. focus 뒤에 둔다",
+  (ctx, p) => {
+    const v = vars(ctx.game);
+    const saved = ctx.game.saves[p.slot - 1];
+    v[V.click] = 0; // 메뉴에서 누른 마우스는 게임 화면의 이동이 아니다 (heroControl)
+    v[V.slotInfo] = saved ? p.text.replace(/\{(\w+)\}/g, (_, name: string) => String(saved[name] ?? "")) : p.empty;
+    for (const t of ctx.tables("button", "label")) {
+      const emit = fieldCol(t, "button.emit"), color = fieldCol(t, "label.color");
+      if (emit && color) for (let r = 0; r < t.ids.length; r++) if (emit[r] === p.recall) color[r] = saved ? p.color : p.dimColor;
+    }
+    if (p.keep !== undefined && ctx.events(p.keep).length > 0) {
+      v[V.notice] = 1;
+      ctx.save(p.slot);
+      ctx.pop();
+    } else if (saved && ctx.events(p.recall).length > 0) ctx.load(p.slot);
+  },
+);
+
+/** 저장·불러오기 알림: 주인공 머리 위에 글을 띄운다 */
+const saveNotice = system(
+  { popup: ref("prefab"), saved: str(), loaded: str(), color: str(), lift: num() },
+  "주인공 위 lift px 에 popup 을 띄운다: 진행 저장을 불러온 판의 첫 틱(loaded 이벤트)이면 loaded 글, 아니고 notice 변수가 0 이 아니면(막 저장했다) saved 글. 띄우면 notice 를 0 으로",
+  (ctx, p) => {
+    const v = vars(ctx.game);
+    const text = ctx.events(E.loaded).length > 0 ? p.loaded : v[V.notice] !== 0 ? p.saved : undefined;
+    if (text === undefined) return;
+    v[V.notice] = 0;
+    const h = heroOf(ctx);
+    if (!h) return;
+    const n = ctx.spawn(p.popup, { pos: { x: h.c.x[h.row], y: h.c.y[h.row] - p.lift } });
+    ctx.setField(n, "label.text", text);
+    ctx.setField(n, "label.color", p.color);
+  },
+);
+
+export const systems: SystemRegistry = { heroControl, foeAI, orient, combat, fxFade, saveSlot, saveNotice };

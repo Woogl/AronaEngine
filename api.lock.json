@@ -1,5 +1,5 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "surface": [
     "__engine audioStream",
     "__engine clearSave",
@@ -85,6 +85,7 @@
     "ctx get",
     "ctx goto",
     "ctx input",
+    "ctx load",
     "ctx locate",
     "ctx music",
     "ctx player",
@@ -95,6 +96,7 @@
     "ctx released",
     "ctx rng",
     "ctx rows",
+    "ctx save",
     "ctx setField",
     "ctx setFsm",
     "ctx spawn",
@@ -263,7 +265,9 @@
     "game.json prefabs.*.vel.y",
     "game.json prefabs.*.z",
     "game.json save",
+    "game.json save.slots",
     "game.json save.vars",
+    "game.json save.version",
     "game.json scenes",
     "game.json scenes.*.backdrop",
     "game.json scenes.*.backdrop.layers",

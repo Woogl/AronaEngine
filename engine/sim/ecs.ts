@@ -261,6 +261,7 @@ export function cloneState(s: State): State {
     events: s.events.map((e) => ({ ...e })),
     touching: cloneTouching(s.touching),
     ecs: cloneStore(s.ecs),
+    saves: s.saves.map((v) => (v ? { ...v } : null)),
     below: s.below.slice(), // 멈춘 씬은 내릴 때까지 아무도 고치지 않으므로 함께 쓴다 (step 은 꺼낼 때 복사한다)
   };
 }
