@@ -1,5 +1,5 @@
 // 배포 페이지 댓글 (giscus: 댓글을 이 저장소의 GitHub Discussions 에 저장하는 위젯. 서버 없음, 쓰는 사람은 GitHub 로그인).
-// 게임 목록은 맨 아래 댓글 칸, 게임 페이지는 아래쪽 작은 "댓글" 버튼 → 오른쪽 패널. 게임 화면을 가리지 않게 패널은 누를 때만 열고, giscus 도 그때 처음 불러온다.
+// 게임 목록은 맨 아래 댓글 칸, 게임 페이지는 캔버스 밖 작은 "댓글" 버튼 → 오른쪽 패널. 게임 화면을 가리지 않게 패널은 누를 때만 열고, giscus 도 그때 처음 불러온다.
 // 페이지마다 토론 하나: 게임은 게임 id, 목록은 "gallery" 를 제목으로 찾는다 (주소·제목이 바뀌어도 같은 토론).
 /** giscus 설정 (https://giscus.app 이 저장소 이름으로 알려 주는 번호). Announcements 분류라 새 토론은 giscus·관리자만 만든다 */
 const GISCUS = {
@@ -45,7 +45,7 @@ export function gameComments(gameId: string): string {
   const script = `(() => {
   const open = document.getElementById("arona-comments-open"), panel = document.getElementById("arona-comments");
   let loaded = false;
-  // 캔버스 밖 빈 띠에 버튼을 둔다 (캔버스가 없으면, 예: WebGPU 안내 화면, 기본 자리인 오른쪽 아래)
+  // 캔버스 밖 빈 띠에 버튼을 둔다 (창 크기가 바뀔 때 다시 잰다. 캔버스가 없으면 기본 자리인 오른쪽 아래)
   const place = () => {
     const c = document.getElementById("arona-canvas")?.getBoundingClientRect();
     const st = open.style, w = open.offsetWidth || 52, h = open.offsetHeight || 26, vw = innerWidth, vh = innerHeight;
