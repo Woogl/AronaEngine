@@ -23,6 +23,30 @@ function safeColumn(def: Parameters<Policy>[1], x: number, feet: number): boolea
   return false;
 }
 
+/** 보스전: 충격파는 뛰어넘고, 슬라임 왕이 걷는 동안 다가가 머리 위로 뛰어 밟고, 기절·웅크림·내려찍기 동안은 물러난다. 쓰러뜨리면 깃발로 간다 */
+function duel(s: State, p: Entity): string[] {
+  const toward = (x: number, slack = 6) => (p.pos.x < x - slack ? ["right"] : p.pos.x > x + slack ? ["left"] : []);
+  const king = entities(s).find((e) => has(e, C.king));
+  if (!king) {
+    const flag = entities(s).find((e) => has(e, C.goal));
+    return flag ? toward(flag.pos.x, 2) : [];
+  }
+  const dx = king.pos.x - p.pos.x;
+  const away = dx > 0 ? ["left"] : ["right"];
+  const k = king.components.king;
+  const calm = Number(k.stun) <= 0 && king.onGround && king.sprite === "king_walk"; // 걷는 중: 밟을 수 있다
+  // 다가오는 충격파가 가까우면 제자리에서 뛴다
+  const shock = entities(s).some((e) => has(e, C.wave) && Math.abs(e.pos.x - p.pos.x) < 56 && (e.pos.x - p.pos.x) * e.vel.x < 0);
+  if (!p.onGround) {
+    const rising = p.vel.y < 0 ? ["jump"] : [];
+    if (Number(k.stun) > 0) return [...away, ...rising]; // 밟고 튕긴 뒤: 멀어진다
+    return [...(calm || !king.onGround ? toward(king.pos.x) : []), ...rising];
+  }
+  if (shock) return ["jump"];
+  if (!calm) return Math.abs(dx) < 150 ? away : [];
+  return Math.abs(dx) < 110 ? [...toward(king.pos.x), "jump"] : toward(king.pos.x);
+}
+
 /** 움직이는 발판(platform 컴포넌트 엔티티) */
 const ferries = (s: State) => entities(s).filter((e: Entity) => has(e, C.platform));
 
@@ -32,6 +56,7 @@ export const jumper: Policy = (s, def) => {
   if (onMenu(s)) return ["jump"];
   const p = player(s);
   if (!p) return [];
+  if (s.scene === "boss") return duel(s, p);
   const ts = def.tilemap!.tileSize;
   const front = p.pos.x + p.collider.w / 2;
   const feet = p.pos.y + p.collider.h / 2;

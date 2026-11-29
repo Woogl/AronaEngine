@@ -42,7 +42,8 @@
   },
   "systems": [{"use":"sceneChange","with":{"action":"jump","scene":"title","afterTicks":60}}],
   "hud": [
-    {"text":"STAGE CLEAR!","x":240,"y":92,"align":"center","size":44,"color":"#ffd166"},
+    {"text":"ALL CLEAR!","x":240,"y":92,"align":"center","size":44,"color":"#ffd166"},
+    {"text":"{@allClear}","x":240,"y":112,"align":"center","size":14,"color":"#1b1b2f"},
     {"text":"{coins}","icon":"coin","x":240,"y":136,"align":"center","size":24},
     {"text":"BEST {best}","x":240,"y":166,"align":"center","size":14,"color":"#1b1b2f"},
     {"text":"{@toTitle}","x":240,"y":300,"align":"center","size":14}

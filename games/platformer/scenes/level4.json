@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "vars": {"time":90},
+  "vars": {"time":90,"stage":4,"stageName":"2-2"},
   "tilemap": {
     "tileSize": 32,
     "legend": {

@@ -10,17 +10,21 @@ import * as game from "./index.ts";
 import { vars } from "./components.gen.ts";
 
 const { bots, def, systems } = game;
-const MAX = 60 * 570; // 타이틀 + 스테이지 6개 (각 90초) + 재시작 여유
+const STAGES = ["level1", "level2", "level3", "level4", "level5", "level6", "boss"];
+const MAX = 60 * 700; // 타이틀 + 스테이지 6개 (각 90초) + 보스 (120초) + 재시작 여유
 
 gameContract(game, { bot: "jumper" });
 
-test("레벨: 여섯 스테이지를 지나 클리어 화면에 도착할 수 있다 (밟기·코인·최고 기록)", () => {
+test("레벨: 세 월드의 일곱 스테이지(마지막은 보스)를 지나 클리어 화면에 도착할 수 있다 (밟기·코인·최고 기록·진행 저장)", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: bots.jumper });
   assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 씬 ${r.final.scene}`);
   assert.equal(r.final.scene, "clear");
   assert.ok(vars(r).coins > 0, "코인을 모은다");
   assert.equal(vars(r).best, vars(r).coins, "최고 기록 갱신");
   assert.ok(r.events.some((e) => e.type === "stomp"), "슬라임을 밟는다");
+  assert.equal(r.events.filter((e) => e.type === "goal").length, 7, "깃발 일곱 번");
+  assert.equal(r.events.filter((e) => e.type === "kingdown").length, 1, "슬라임 왕을 쓰러뜨린다");
+  assert.equal(vars(r).progress, 7, "깬 스테이지 수가 남는다");
 });
 
 test("레벨: 점프 없이 달리기만 하면 목숨 3개를 모두 잃고 게임 오버", () => {
@@ -129,7 +133,7 @@ test("체크포인트: 깃발 앞에 서 있어도 닿은 이벤트는 한 번, 
 
 test("3~5스테이지: 경사·원웨이 판자·움직이는 발판이 있고, 3스테이지는 Tiled 맵(maps/stage3.json)에서 조립된다", () => {
   const sc = def.scenes!;
-  assert.deepEqual(["level1", "level2", "level3", "level4", "level5", "level6"].map((n) => sc[n].onWin), ["level2", "level3", "level4", "level5", "level6", "clear"]);
+  assert.deepEqual(["level1", "level2", "level3", "level4", "level5", "level6", "boss"].map((n) => sc[n].onWin), ["level2", "level3", "level4", "level5", "level6", "boss", "clear"]);
   const legend = (n: string) => Object.values(sc[n].tilemap!.legend);
   const level3 = legend("level3");
   assert.ok(level3.some((t) => t.slope) && level3.some((t) => t.platform), "3: 경사와 원웨이");
@@ -276,4 +280,147 @@ test("그림: 주인공은 Aseprite 에서 가져온 애니메이션, 사막 먼
   assert.deepEqual(def.sprites?.mesa, { image: "mesa", frame: [0, 0, 256, 96] });
   assert.deepEqual(Object.keys(def.images ?? {}).sort(), ["dunes", "hero", "mesa"]);
   assert.equal(def.scenes?.level6.transition?.kind, "wipe");
+});
+
+// ── 메뉴와 진행 저장 ──
+
+test("타이틀 시작: 처음에는 1스테이지로, 저장된 진행이 있으면 아직 깨지 않은 첫 스테이지로, 다 깼으면 스테이지 선택으로 간다", () => {
+  const start = (progress: number) => scenario(game, { saved: { progress } }).wait(2).tap("jump").wait(2).state;
+  assert.equal(start(0).scene, "level1");
+  assert.equal(start(3).scene, "level4");
+  assert.equal(start(6).scene, "boss");
+  assert.equal(start(7).scene, "stages");
+  const s = start(3);
+  assert.deepEqual([vars(s).lives, vars(s).coins, vars(s).stage, vars(s).stageName], [3, 0, 4, "2-2"]);
+});
+
+test("타이틀 메뉴: 오른쪽으로 옮겨 스테이지 버튼을 고르면 스테이지 선택으로, 언어 버튼은 글을 영어로 바꾸고 저장 대상이다", () => {
+  assert.equal(scenario(game).wait(2).tap("right").tap("jump").wait(2).state.scene, "stages");
+  const lang = scenario(game).wait(2).tap("right").tap("right").tap("jump").wait(2).state;
+  assert.equal(lang.scene, "title");
+  assert.equal(vars(lang).lang, "en");
+  assert.deepEqual(def.save?.vars, ["best", "progress", "lang"]);
+});
+
+test("스테이지 선택: 월드 셋에 버튼 일곱 개, 열린 마지막 스테이지에 처음 포커스가 있고 그 뒤는 흐리다", () => {
+  const s = scenario({ def: { ...def, startScene: "stages" }, systems }, { saved: { progress: 2 } }).wait(3).state;
+  const buttons = entities(s).filter((e) => "stagebtn" in e.components).sort((a, b) => a.pos.x - b.pos.x);
+  assert.deepEqual(buttons.map((b) => b.components.label.text), ["1-1", "1-2", "2-1", "2-2", "2-3", "3-1", "3-2"]);
+  assert.deepEqual(buttons.map((b) => b.components.stagebtn.stage), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(buttons.map((b) => b.components.button.focused), [false, false, true, false, false, false, false]);
+  assert.deepEqual(buttons.map((b) => b.components.look.alpha), [1, 1, 1, 0.35, 0.35, 0.35, 0.35]);
+});
+
+test("스테이지 선택: 열린 스테이지를 누르면 그 스테이지로 가고, 잠긴 스테이지는 locked 만 나고 그대로다, 뒤로는 타이틀로", () => {
+  const at = scenario({ def: { ...def, startScene: "stages" }, systems }, { saved: { progress: 2 } }).wait(3);
+  const buttons = entities(at.state).filter((e) => "stagebtn" in e.components).sort((a, b) => a.pos.x - b.pos.x);
+  const tap = (e: Entity) => at.fork().hold(["tap", `@${e.pos.x},${e.pos.y}`], 1).wait(2);
+  STAGES.slice(0, 3).forEach((scene, i) => assert.equal(tap(buttons[i]).state.scene, scene));
+  const locked = tap(buttons[3]);
+  assert.equal(locked.state.scene, "stages");
+  assert.ok(locked.events.some((e) => e.type === "locked"));
+  assert.equal(tap(entities(at.state).find((e) => e.prefab === "back_button")!).state.scene, "title");
+  // 키로도: 포커스(2-1)에서 왼쪽 한 번 → 1-2
+  assert.equal(at.fork().tap("left").tap("jump").wait(2).state.scene, "level2");
+});
+
+test("게임 오버: 다시 도전은 진 스테이지를 목숨 3개로 다시 시작하고, 타이틀 버튼은 타이틀로 간다", () => {
+  const over = scenario({ def: { ...def, startScene: "gameover", vars: { ...def.vars, stage: 5, lives: 0, coins: 9 } }, systems }).wait(3);
+  const retry = over.fork().tap("jump").wait(2).state;
+  assert.equal(retry.scene, "level5");
+  assert.deepEqual([vars(retry).lives, vars(retry).coins], [3, 0]);
+  assert.equal(over.fork().tap("right").tap("jump").wait(2).state.scene, "title");
+});
+
+test("진행 저장: 스테이지를 깨면 progress 가 그 번호로 오르고, 이미 더 멀리 갔으면 줄지 않는다", () => {
+  const clear2 = (progress: number) => runHeadless({ ...def, startScene: "level2", scenes: { ...def.scenes, level3: { ...def.scenes!.level3, result: "won" } } }, systems, { seed: 1, maxTicks: 60 * 90, policy: bots.jumper, saved: { progress } });
+  assert.equal(clear2(0).final.scene, "level3");
+  assert.equal(vars(clear2(0)).progress, 2);
+  assert.equal(vars(clear2(5)).progress, 5);
+});
+
+// ── 보스: 슬라임 왕 ──
+
+const bossDef = { ...def, startScene: "boss" };
+const kingOf = (s: State) => entities(s).find((e) => "king" in e.components);
+
+test("보스: 점퍼 봇이 슬라임 왕의 머리를 여섯 번 밟아 쓰러뜨리고, 나타난 깃발에 닿아 클리어한다", () => {
+  const r = runHeadless(bossDef, systems, { seed: 1, maxTicks: 60 * 120, policy: bots.jumper });
+  assert.equal(r.status, "won", `상태 ${r.status}, ${r.ticks}틱, 왕 체력 ${vars(r).bossHp}`);
+  assert.equal(r.final.scene, "clear");
+  assert.equal(r.events.filter((e) => e.type === "kinghit").length, 6);
+  const down = r.events.find((e) => e.type === "kingdown")!, goal = r.events.find((e) => e.type === "goal")!;
+  assert.ok(goal.tick > down.tick, "깃발은 왕이 쓰러진 뒤에 닿는다");
+  assert.equal(vars(r).bossHp, 0);
+  assert.equal(vars(r).progress, 7);
+});
+
+test("보스: 체력이 4 이하면 2단계, 2 이하면 3단계가 되고, 2단계부터는 뛰어올라 내려찍는다", () => {
+  const r = runHeadless(bossDef, systems, { seed: 1, maxTicks: 60 * 120, policy: bots.jumper });
+  const hits = r.events.filter((e) => e.type === "kinghit").map((e) => e.tick);
+  assert.deepEqual(r.events.filter((e) => e.type === "fsm").map((e) => e.tick), [hits[1], hits[3]], "두 번째·네 번째로 밟힌 틱에 단계가 바뀐다");
+  const lands = r.events.filter((e) => e.type === "kingland").map((e) => e.tick);
+  assert.ok(lands.length >= 2, `내려찍기 ${lands.length}번`);
+  assert.ok(lands.every((t) => t > hits[1]), "1단계에서는 뛰지 않는다");
+});
+
+test("보스: 기절해 깜빡이는 동안에는 다시 밟아도 체력이 줄지 않고 닿아도 다치지 않는다", () => {
+  // after: 처음 밟은 뒤 플레이어가 할 일 (왕과 자기를 보고 누를 것)
+  const run = (after: (k: Entity, p: Entity) => string[]) =>
+    runHeadless(bossDef, systems, {
+      seed: 1,
+      maxTicks: 60 * 20,
+      policy: (s, d) => {
+        const k = kingOf(s), p = find(s, "player");
+        return !k || !p || Number(k.components.king.hp) === 6 ? bots.jumper(s, d) : after(k, p);
+      },
+    });
+  const toward = (k: Entity, p: Entity) => (p.pos.x < k.pos.x - 4 ? ["right"] : p.pos.x > k.pos.x + 4 ? ["left"] : []);
+  const stunTicks = 70;
+  // 왕 위에서 계속 튕긴다: 기절이 끝나기 전의 밟기는 체력을 깎지 않는다
+  const bounce = run(toward);
+  const first = bounce.events.find((e) => e.type === "kinghit")!.tick;
+  const awake = first + stunTicks - 1; // 기절은 밟힌 틱부터 stunTicks 틱
+  const during = (r: typeof bounce, type: string) => r.events.filter((e) => e.type === type && e.tick > first && e.tick < awake).length;
+  assert.ok(during(bounce, "kingstomp") >= 1, "기절한 왕을 다시 밟았다");
+  assert.equal(during(bounce, "kinghit"), 0, "기절 중에는 체력이 줄지 않는다");
+  // 옆으로 내려와 걸어 들어간다: 기절 중에는 닿아도 괜찮고, 깨어난 왕에게는 다친다
+  const beside = (k: Entity, p: Entity) => (p.pos.x < k.pos.x + 42 ? ["right"] : p.pos.x > k.pos.x + 50 ? ["left"] : []); // 왕 바로 옆 땅을 겨눈다
+  const side = run((k, p) => (p.onGround ? toward(k, p) : beside(k, p)));
+  assert.ok(during(side, "kingtouch") >= 1, "기절한 왕과 옆에서 겹쳤다");
+  assert.equal(during(side, "hurt"), 0, "기절 중에는 다치지 않는다");
+  assert.ok(side.events.some((e) => e.type === "hurt" && e.tick >= awake), "깨어난 왕에게 닿으면 다친다");
+});
+
+test("보스: 가만히 서 있으면 걸어온 왕에게 닿아 목숨을 잃는다", () => {
+  const r = scenario({ def: bossDef, systems }).within(600, (_s, ev) => ev.some((e) => e.type === "hurt"), "왕이 걸어와 닿는다");
+  assert.equal(vars(r.state).lives, 2);
+});
+
+test("보스: 내려찍기의 충격파는 양쪽으로 퍼지고, 뛰어넘지 않으면 다친다", () => {
+  // 걷지 않고 제자리에서 뛰기만 하는 2단계 왕 (체력 4)
+  const still = {
+    ...bossDef,
+    prefabs: { ...def.prefabs, king: { ...def.prefabs.king, components: { ...def.prefabs.king.components, king: { hp: 4 } } } },
+    scenes: { ...def.scenes, boss: { ...def.scenes!.boss, systems: def.scenes!.boss.systems!.map((s) => (s.use === "king" ? { ...s, with: { ...s.with, speed: [0, 0, 0], hopEveryTicks: [60, 60, 60] } } : s)) } },
+  };
+  const lands = (_s: State, ev: { type: string }[]) => ev.some((e) => e.type === "kingland");
+  // 시작 자리(멀리)에서는 충격파가 닿기 전에 사라진다
+  const far = scenario({ def: still, systems }).within(200, lands, "왕이 내려찍는다").wait(80);
+  assert.equal(vars(far.state).lives, 3, "멀리서는 충격파가 닿지 않는다");
+  // 가까이 다가가 서서 내려찍기를 기다린다
+  const landed = scenario({ def: still, systems }).hold("right", 70).within(200, lands, "왕이 내려찍는다").wait(1);
+  const waves = entities(landed.state).filter((e) => "wave" in e.components);
+  assert.deepEqual(waves.map((w) => Math.sign(w.vel.x)).sort(), [-1, 1]);
+  const hit = landed.fork().within(120, (_s, ev) => ev.some((e) => e.type === "hurt"), "서 있으면 충격파에 맞는다");
+  assert.equal(vars(hit.state).lives, 2);
+  // 충격파가 가까이 왔을 때 뛰면 넘는다
+  let s = landed.fork();
+  for (let t = 0; t < 80; t++) {
+    const p = find(s.state, "player")!;
+    const near = entities(s.state).some((e) => "wave" in e.components && Math.abs(e.pos.x - p.pos.x) < 56);
+    s = s.hold(near || p.vel.y < 0 ? ["jump"] : [], 1);
+  }
+  assert.equal(vars(s.state).lives, 3, "뛰어넘으면 다치지 않는다");
+  assert.ok(!entities(s.state).some((e) => waves.some((w) => w.id === e.id)), "충격파는 곧 사라진다");
 });
