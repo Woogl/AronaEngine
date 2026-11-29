@@ -1,4 +1,0 @@
-{
-  "$schema": "../../../schema/parts/dialogues.schema.json",
-  "lines": [{"speaker":"{@signName}","text":"{@signText}"},{"speaker":"{@signName}","text":"{@signText2}"}]
-}
