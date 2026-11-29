@@ -101,7 +101,7 @@
       "fins": 0
     },
     "slash": {"owner":0,"dmg":1},
-    "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0,"stun":0,"stunMax":0,"kdir":0,"heavy":0},
+    "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0,"stun":0,"stunMax":0,"kdir":0,"heavy":0,"pierceCd":0},
     "harm": {},
     "shot": {},
     "walker": {},
@@ -130,7 +130,7 @@
     "spirit": {},
     "meerman": {},
     "dragon": {},
-    "blade": {"dmg":1,"pierce":0,"spin":1},
+    "blade": {"dmg":1,"pierce":0,"spin":1,"rehit":0},
     "membrane": {},
     "soul": {
       "name": "",
@@ -151,7 +151,8 @@
     "soul_card": {},
     "soul_cursor": {},
     "soul_mark": {},
-    "soul_icon": {"soul":""}
+    "soul_icon": {"soul":""},
+    "dagger": {}
   },
   "initial": [],
   "systems": [
@@ -352,7 +353,7 @@
     {"use":"foeKnock","with":{"knockSpeed":260,"bossKnockSpeed":70}},
     {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land","obstacles":["bones","membrane"]}},
     {"use":"moveAndCollide","with":{"tag":"walker","obstacles":["bones","membrane"]}},
-    {"use":"move","with":{"tag":["flyer","shot","blade"]}},
+    {"use":"move","with":{"tag":["flyer","shot","blade","soul_orb"]}},
     {"use":"blades","with":{"hit":"dagger_hit","wallProbe":10,"homeRange":260}},
     {
       "use": "swordFollow",
@@ -455,7 +456,7 @@
     {"use":"overlap","with":{"a":"slash","b":"foe","event":"strike"}},
     {"use":"overlap","with":{"a":"slash","b":"bones","event":"crack"}},
     {"use":"overlap","with":{"a":"blade","b":"foe","event":"strike"}},
-    {"use":"overlap","with":{"a":"blade","b":"membrane","enterEvent":"pierce"}},
+    {"use":"overlap","with":{"a":"dagger","b":"membrane","enterEvent":"pierce"}},
     {"use":"overlap","with":{"a":"slash","b":"membrane","enterEvent":"nick"}},
     {"use":"overlap","with":{"a":"hero","b":"hint","enterEvent":"hint"}},
     {"use":"overlap","with":{"a":"hero","b":"harm","event":"ouch"}},
@@ -490,13 +491,28 @@
         "openEvent": "burst",
         "soulOrb": "soul_orb",
         "soulChance": 0.2,
-        "soulMenuHint": "Q 영혼 메뉴에서 바꿔 낄 수 있다"
+        "soulMenuHint": "Q 영혼 메뉴에서 바꿔 낄 수 있다",
+        "soulRise": 6
       }
     },
-    {"use":"souls","with":{"action":"skill","tossTicks":14,"castEvent":"cast","ready":"· F","wait":"· …"}},
+    {
+      "use": "souls",
+      "with": {
+        "action": "skill",
+        "tossTicks": 14,
+        "castEvent": "cast",
+        "ready": "· F",
+        "wait": "· …",
+        "killEvent": "kill",
+        "jumpEvent": "jump",
+        "muzzle": [14,-6],
+        "pull": 120
+      }
+    },
     {"use":"scenePush","with":{"scene":"map","action":"map"}},
     {"use":"scenePush","with":{"scene":"souls","action":"souls"}},
     {"use":"outside","with":{"tag":["shot","blade"],"margin":16,"destroy":true}},
+    {"use":"countdown","with":{"field":"foe.pierceCd"}},
     {"use":"countdown","with":{"field":"blink.ticks"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {

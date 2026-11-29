@@ -630,3 +630,30 @@ test("Q 로 영혼 화면을 열어 방향으로 고르고 공격으로 끼거�
   assert.equal(s.state.scene, "gate", "Q 로 닫는다");
   assert.equal(s.state.vars.maxHp, 5, "오우거의 심장을 빼면 최대 체력이 돌아온다");
 });
+
+test("영혼 기술은 살점 막을 열지 못하고, 꿰뚫는 기술은 한 적을 rehit 틱에 한 번만 베며, 영혼 구슬은 주인공에게 끌려온다", () => {
+  const s = scenario(from("caverns", { hp: 99, souls: "|soul_beast|", soulActive: "soul_beast" })).wait(3);
+  for (const p of all(s.state, C.spirit)) place(s.state, p.id, 5 * TS, 3 * TS);
+  const wall = all(s.state, C.membrane)[0];
+  place(s.state, hero(s.state)!.id, wall.pos.x - 80, feet(6));
+  s.wait(2).hold("right", 1).tap("skill").wait(40);
+  assert.equal(all(s.state, C.membrane).length, 1, "지옥불로는 안 열린다");
+  assert.equal(s.state.vars.membraneOpen, 0);
+  const w = scenario(from("lair", { hp: 99, souls: "|soul_spirit|", soulActive: "soul_spirit" })).wait(3);
+  const demon = all(w.state, C.demon)[0];
+  const hp0 = Number(demon.components.foe?.hp);
+  w.tap("skill").wait(1);
+  for (let i = 0; i < 40; i++) {
+    const h = hero(w.state)!;
+    place(w.state, demon.id, h.pos.x + 36, h.pos.y);
+    w.wait(1);
+  }
+  const lost = hp0 - Number(all(w.state, C.demon)[0].components.foe?.hp);
+  assert.ok(lost >= 1 && lost <= 6, `40틱에 혼령 둘이 rehit 20 마다: ${lost}`);
+  const o = scenario(sure("gate", { hp: 99 })).wait(3);
+  const dog = all(o.state, C.hound)[0];
+  place(o.state, hero(o.state)!.id, dog.pos.x - 36, feet(8));
+  for (let i = 0; i < 4 * 24 && !all(o.state, C.soul_orb).length; i++) o.hold(i % 24 === 0 ? "attack" : [], 1);
+  place(o.state, hero(o.state)!.id, all(o.state, C.soul_orb)[0].pos.x - 150, feet(8));
+  o.within(120, (st) => st.vars.souls === "|soul_hound|", "구슬이 날아와 흡수된다");
+});
