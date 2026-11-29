@@ -19,8 +19,9 @@
 | 언제 | 문서 |
 |---|---|
 | 게임을 만들거나 game.json·항목 파일을 고칠 때 (폴더 구조·새 게임·레시피) | [docs/rules/game.md](docs/rules/game.md) |
-| game.json 2D 기능(입력·타일맵·카메라·물리)을 쓸 때 | [docs/rules/game-2d.md](docs/rules/game-2d.md) |
-| 3D 씬(입체 그림·3D 카메라·빛·높이)을 쓸 때만 | [docs/rules/game-3d.md](docs/rules/game-3d.md) |
+| game.json 기본 기능(컴포넌트·입력·화면·소리)을 쓸 때 | [docs/rules/game-2d.md](docs/rules/game-2d.md) |
+| 타일맵·2D 물리(플랫포머·탑다운)를 쓸 때 | [docs/rules/game-tiles.md](docs/rules/game-tiles.md) |
+| 3D 씬(입체·카메라·빛·지형)을 쓸 때만 | [docs/rules/game-3d.md](docs/rules/game-3d.md) |
 | 그림(스프라이트·벡터·look·트윈·뼈대)·애니메이션·파티클·배경 연출을 쓸 때 | [docs/rules/game-art.md](docs/rules/game-art.md) |
 | 씬(타이틀·스테이지·결과 화면)·씬 겹치기(일시정지·인벤토리)·UI(스타일·키트·버튼·글자)·모바일 터치 조작·대사·다국어 글을 쓸 때 | [docs/rules/game-flow.md](docs/rules/game-flow.md) |
 | engine·tools·systems.ts 코드를 고칠 때 (의존 방향·레시피·시스템 작성·ECS) | [docs/rules/code.md](docs/rules/code.md) |
@@ -37,7 +38,7 @@
 - **머지 전:** 작성자와 분리된 리뷰어가 diff 를 리뷰하고 **검증 약화**와 **억지 끼워 맞추기**를 따로 보고한다. 리뷰가 깨끗하면 AI 가 자동 머지를 켜고(CI 통과 시 GitHub 가 머지, 폴링 안 함) 머지되면 한 줄로 알린다 (예외는 [merge.md](docs/rules/merge.md)).
 - **테스트 뒤:** 테스트용으로 띄운 브라우저·탭·개발 서버는 끝나면 닫는다.
 - **같은 개념은 엔진·game.json·문서에서 같은 이름**을 쓴다.
-- **문서 크기:** 작업 하나에서 읽는 문서 묶음(2D 게임·3D 게임, `tools/docs-size.ts`)마다 3만 토큰, 이 파일은 한 화면 길이 상한. 늘릴 때는 중복부터 줄이고 자세한 내용은 주제 문서로 보낸다.
+- **문서 크기:** 작업별 문서 묶음(`tools/docs-size.ts`)마다 3만 토큰, 이 파일은 한 화면. 늘릴 때는 중복부터 줄이고 자세한 내용은 주제 문서로.
 
 ## CI 가 막는 규칙 (메시지를 보고 고친다)
 - `npm run lint`: `any`·억제 주석(`@ts-…`·`eslint-disable`·`biome-ignore` 등)·테스트 건너뛰기(`test.skip/only/todo`·`{ skip }`·`t.skip()`)·클래스 상속 금지.

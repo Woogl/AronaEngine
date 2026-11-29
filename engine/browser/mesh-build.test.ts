@@ -64,3 +64,23 @@ test("눈 행렬: 바라보는 점은 화면 가운데·깊이 0~1 사이, 오�
   const shaken = clip(viewProjection({ ...view, shift: { x: 10, y: 5 } }, 200, 100), [5, 6, 7]);
   assert.ok(Math.abs(shaken[0] - 0.1) < 1e-5 && Math.abs(shaken[1] + 0.1) < 1e-5, `흔들림 ${shaken}`);
 });
+
+test("지형: 땅이 있는 칸마다 위를 향한 삼각형 둘, 색은 평균 높이의 띠, side 가 있으면 땅이 끝나는 변에 옆면이 바깥을 향한다", () => {
+  const flat = buildMesh({ cell: 10, heights: [[0, 0, null], [0, 0, 0], [30, 30, 30]], color: "#00ff00", bands: [{ above: 10, color: "#ffffff" }] });
+  const n = MESH_VERTEX_FLOATS;
+  assert.equal(flat.length / n / 3, 6, "땅이 있는 칸 3개 × 삼각형 2개 (null 이 낀 칸은 없다)");
+  for (let i = 0; i < flat.length; i += n * 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => [...flat.subarray(i + k * n, i + (k + 1) * n)]);
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    assert.ok(e1[0] * e2[1] - e1[1] * e2[0] > 0 && a[5] > 0, "면과 법선이 위(+z)를 향한다");
+    const mean = (a[2] + b[2] + c[2]) / 3;
+    assert.deepEqual(a.slice(6).map((v) => Math.round(v * 255)), mean >= 10 ? [255, 255, 255] : [0, 255, 0]);
+  }
+  const island = buildMesh({ cell: 10, heights: [[5, 5], [5, 5]], color: "#00ff00", side: { color: "#804000", to: -20 } });
+  assert.equal(island.length / n / 3, 2 + 4 * 2, "윗면 2 + 네 변의 옆면 2씩");
+  for (let i = n * 6; i < island.length; i += n) {
+    const p = [...island.subarray(i, i + n)];
+    assert.ok(p[2] === 5 || p[2] === -20);
+    assert.ok(p[5] === 0 && (p[3] !== 0 ? Math.sign(p[3]) === Math.sign(p[0] - 5) : Math.sign(p[4]) === Math.sign(p[1] - 5)), `옆면 법선은 섬 바깥쪽: ${p}`);
+  }
+});

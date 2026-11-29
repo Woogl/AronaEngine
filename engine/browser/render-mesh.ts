@@ -4,7 +4,7 @@ import { buildMesh, MESH_VERTEX_FLOATS } from "./mesh-build.ts";
 import { parseColor } from "./render-atlas.ts";
 import { viewAxes, type View3d } from "../sim/camera.ts";
 import type { DrawCmd } from "../sim/draw.ts";
-import type { SolidSpriteDef } from "../sim/types.ts";
+import type { SolidSpriteDef, TerrainDef } from "../sim/types.ts";
 
 export type MeshCmd = Extract<DrawCmd, { k: "mesh" }>;
 /** 깊이 버퍼 형식 (2D 파이프라인도 3D 를 쓰는 게임에서는 같은 패스에 그리므로 이 형식을 안다) */
@@ -100,8 +100,8 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
     });
   const [solid, sheer] = await Promise.all([pipeline(true), pipeline(false)]);
 
-  const meshes = new WeakMap<SolidSpriteDef, { buffer: GPUBuffer; count: number }>();
-  const meshOf = (sp: SolidSpriteDef) => {
+  const meshes = new WeakMap<SolidSpriteDef | TerrainDef, { buffer: GPUBuffer; count: number }>();
+  const meshOf = (sp: SolidSpriteDef | TerrainDef) => {
     let m = meshes.get(sp);
     if (!m) {
       const data = buildMesh(sp);
@@ -146,7 +146,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         device.queue.writeBuffer(views[i].buffer, 0, u);
         // 안 비치는 것은 입체별로 모아 인스턴스로, 비치는 것은 눈에서 먼 것부터 하나씩
         const draws: Draw[] = [];
-        const groups = new Map<SolidSpriteDef, MeshCmd[]>();
+        const groups = new Map<SolidSpriteDef | TerrainDef, MeshCmd[]>();
         const clear: MeshCmd[] = [];
         for (const c of cmds) {
           if ((c.alpha ?? 1) < 1 || parseColor(c.color)[3] < 1) clear.push(c);

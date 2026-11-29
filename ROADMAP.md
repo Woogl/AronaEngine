@@ -23,7 +23,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 
 ## 현재
 결정론적 `step(state, input)`(새 State 를 돌려준다), game.json + 항목 폴더 SSOT, 정통 ECS(아키타입 + 열 배열, 명령 버퍼), 타입 있는 컴포넌트와 생성 상수(`C`·`F`·`V`·`E`), 프리팹 상속·부모/자식, 공간 해시 충돌, WebGPU 렌더러, 헤드리스 봇 시뮬레이션, 리플레이·해시, 스프라이트(문자 픽셀아트·벡터 그림), 타일맵, 중력/점프, 카메라, 효과음·BGM(신스·음표 문자열), 키보드·터치·게임패드·마우스 입력, 애니메이션, 파티클, 화면 흔들림, 후처리(블룸·비네트 등), 패럴랙스 배경(`backdrop`), 씬, 저장, 인스펙터(되감기·값 고치기), 사람 플레이 기록(`__engine.exportReplay()`), `npm run new`, CI, Pages 배포, 결정론 수학(엔진마다 다른 `Math` 함수·`**` 금지, 각도는 `cosSin`), 터널링 없는 이동·쓸어 보는 겹침·원/사각 정확 판정, 원웨이 타일, 레이캐스트(`raycast`), 겹침 진입/이탈 이벤트, Tiled 맵 가져오기, Node·Chromium·Firefox 해시 일치 CI. 기능 모듈: `inputMove`·`followPointer`·`jump`·`patrol`·`stomp`·`spawner`·`hurt`·`shoot`. 게임 규칙은 각 게임의 `systems.ts`(TypeScript)에 있다.
-샘플 (장르마다 하나): `platformer`(Arona Run), `iron-rumble`, `barrage`, `breakout`, `mosskeep`, `ember-crypt`, `bastion`, `crystal-loom`. 바로 플레이: https://woogl.github.io/AronaEngine/
+샘플 (장르마다 하나): `platformer`(Arona Run), `iron-rumble`, `barrage`, `breakout`, `ember-crypt`, `bastion`, `crystal-loom`. 바로 플레이: https://woogl.github.io/AronaEngine/
 
 ---
 
@@ -115,8 +115,8 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 **목표:** 메뉴·대화·인벤토리가 있는 "제대로 된 게임"의 껍데기를 만든다. 대사·UI 배치는 JSON 데이터, 분기 조건과 UI 동작은 TypeScript (JSON 에 조건 언어를 두지 않는다).
 
 **범위**
-- game.json 기반 UI (완료): UI 는 엔티티다. 게임마다 `ui` 에 스타일(글자·버튼·패널·대화창의 크기와 색)을 적으면 엔진이 그 모양의 키트 프리팹(`ui_button`·`ui_panel`·`ui_dialogue`·`ui_speaker`·`ui_choice`)을 주고, 화면은 `widgets`(패널·버튼·메뉴·대화창)로 놓는다. 버튼의 할 일(`goto`·`push`·`pop`·`emit`)은 버튼에 적고 빌트인 `focus` 가 방향 액션·확인·터치(마우스)로 골라 실행한다. 게임만의 일은 `emit` 이벤트를 게임 TS 가 읽는다. 게이지는 HUD `bar`. platformer 일시정지 화면과 Moss Keep 의 메뉴·대화가 키트를 쓴다.
-- 일시정지, 설정 화면 (완료): 설정은 변수다. 소리 크기는 `volume` 에 적은 변수(0~100), 언어는 `locale.var` 변수이고 `save.vars` 로 남는다. 설정 화면은 올린 씬의 버튼이 그 변수를 바꾼다 (Moss Keep). 키 재설정은 브라우저 일: `keySettings` 이벤트가 나면 엔진이 키 설정 화면을 띄우고 바꾼 키를 브라우저에 저장한다 (시뮬레이션 입력은 그대로 액션 이름).
+- game.json 기반 UI (완료): UI 는 엔티티다. 게임마다 `ui` 에 스타일(글자·버튼·패널·대화창의 크기와 색)을 적으면 엔진이 그 모양의 키트 프리팹(`ui_button`·`ui_panel`·`ui_dialogue`·`ui_speaker`·`ui_choice`)을 주고, 화면은 `widgets`(패널·버튼·메뉴·대화창)로 놓는다. 버튼의 할 일(`goto`·`push`·`pop`·`emit`)은 버튼에 적고 빌트인 `focus` 가 방향 액션·확인·터치(마우스)로 골라 실행한다. 게임만의 일은 `emit` 이벤트를 게임 TS 가 읽는다. 게이지는 HUD `bar`. platformer 일시정지 화면이 키트를 쓴다.
+- 일시정지, 설정 화면 (완료): 설정은 변수다. 소리 크기는 `volume` 에 적은 변수(0~100), 언어는 `locale.var` 변수이고 `save.vars` 로 남는다. 설정 화면은 올린 씬의 버튼이 그 변수를 바꾼다. 키 재설정은 브라우저 일: `keySettings` 이벤트가 나면 엔진이 키 설정 화면을 띄우고 바꾼 키를 브라우저에 저장한다 (시뮬레이션 입력은 그대로 액션 이름).
 - **씬 겹치기 (완료):** 월드를 둔 채 위에 띄우는 화면(일시정지·인벤토리·대화창·설정)은 씬을 올리기·내리기로 만든다: `ctx.push(씬)`·`ctx.pop()`, 빌트인 `scenePush`·`scenePop`. `state.scene` 은 그대로 지금 도는(맨 위) 씬이고, 아래에 깔린 씬은 `state.below` 에 엔티티 저장소·카메라·`sceneTick` 째로 멈춘 채 보존된다 (씬마다 저장소가 따로라 올린 씬의 시스템이 아래 씬 엔티티를 건드릴 수 없다). 그리기는 아래 씬부터 씬마다 자기 카메라로 덧그리고, BGM 은 위 씬에 `bgm` 이 없으면 이어 가며, 승패(`onWin`·`onLose`)는 올린 씬에서는 보지 않는다. 씬 안의 시간(애니메이션 시작·주기)은 멈춘 동안 흐르지 않는 `sceneTick` 으로 센다. platformer 에 일시정지 화면.
 - 다국어 문자열 테이블 (완료, 언어는 설정 화면에서 고른다): `locale` 에 문자열마다 언어별 글을 나란히 적고 글에서 `{@키}` 로 쓴다. 지금 언어는 문자열 변수(`langs` 의 언어 코드)라 봇·리플레이가 그대로 재현한다.
 - 글꼴 (완료): 게임 글자는 함께 실은 Noto Sans KR Bold (OFL, `engine/browser/fonts/`) 로 그려 어느 기계에서나 같게 나온다. 빌드는 게임 번들에 나오는 글자만 추려(약 50 KB) HTML 에 넣고, 개발 서버는 글꼴 파일을 통째로 준다. 실리지 않은 글자는 시스템 글꼴로 나온다. 게임마다 다른 글꼴은 UI 스타일 규격에서.
@@ -125,9 +125,9 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 - UI 는 시뮬레이션 입력을 거쳐 동작해 봇이 메뉴를 조작할 수 있다.
 
 **완료 기준**
-- 봇이 타이틀 → 설정 변경 → 게임 → 일시정지 → 재개를 UI 만으로 수행. (완료: Moss Keep 의 봇 `tourist`, `games/mosskeep/mosskeep.test.ts`)
+- 봇이 타이틀 → 설정 변경 → 게임 → 일시정지 → 재개를 UI 만으로 수행. (완료, 쇼케이스였던 Moss Keep 은 뒤에 삭제)
 
-**쇼케이스:** 메뉴와 인벤토리가 있는 짧은 퍼즐 RPG. Moss Keep (`games/mosskeep`, 완료): 한 칸씩 걷기·말 걸기·대화와 선택지·클리어, 타이틀·일시정지·설정 메뉴, 상자 밀기와 열쇠 문 퍼즐, 가방(인벤토리) 화면. 그림은 도트가 아닌 종이 오리기 스타일(벡터 `poly`).
+**쇼케이스:** 메뉴와 인벤토리가 있는 짧은 퍼즐 RPG. Moss Keep (완료, 뒤에 품질 미달로 삭제): 한 칸씩 걷기·말 걸기·대화와 선택지·클리어, 타이틀·일시정지·설정 메뉴, 상자 밀기와 열쇠 문 퍼즐, 가방(인벤토리) 화면. 그림은 도트가 아닌 종이 오리기 스타일(벡터 `poly`).
 
 ## M5. AI용 도구와 디버깅 (완료)
 **목표:** AI가 더 빨리, 덜 틀리게 일한다.

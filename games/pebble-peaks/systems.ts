@@ -1,5 +1,6 @@
-// Pebble Peaks 전용 시스템 (게임 규칙): 조각 줍기와 승리, 타이틀의 도는 카메라.
-import { num, ref, system } from "../../engine/sim/params.ts";
+// Pebble Peaks 전용 시스템 (게임 규칙): 조각 줍기와 승리, 섬에서 떨어지면 되돌아오기, 타이틀의 도는 카메라.
+import { core, numCol } from "../../engine/sim/ecs.ts";
+import { emits, num, ref, system, tags } from "../../engine/sim/params.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { V, vars } from "./components.gen.ts";
 
@@ -17,4 +18,16 @@ const turnCamera = system({ var: ref("numberVar"), speed: num() }, "var(카메�
   ctx.game.vars[p.var] = (Number(ctx.game.vars[p.var]) + p.speed * ctx.dt) % 360;
 });
 
-export const systems: SystemRegistry = { collect, turnCamera };
+const fallBack = system({ tag: tags(), below: num(), x: num(), y: num(), z: num(), event: emits() }, "tag 엔티티가 높이 below 아래로 떨어지면 (x, y) 의 높이 z 로 되돌리고 event", (ctx, p) => {
+  for (const t of ctx.tables(p.tag)) {
+    const c = core(t), z = numCol(t, "height.z"), vz = numCol(t, "height.vz");
+    if (!z || !vz) continue;
+    for (let r = 0; r < t.ids.length; r++) {
+      if (z[r] >= p.below) continue;
+      [c.x[r], c.y[r], c.vx[r], c.vy[r], z[r], vz[r]] = [p.x, p.y, 0, 0, p.z, 0];
+      ctx.emit(p.event, t.ids[r]);
+    }
+  }
+});
+
+export const systems: SystemRegistry = { collect, fallBack, turnCamera };
