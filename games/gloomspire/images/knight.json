@@ -403,7 +403,7 @@
       "trimmed": false,
       "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
       "sourceSize": {"w":104,"h":58},
-      "duration": 100
+      "duration": 80
     },
     {
       "filename": "knight 45",
@@ -412,7 +412,7 @@
       "trimmed": false,
       "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
       "sourceSize": {"w":104,"h":58},
-      "duration": 40
+      "duration": 130
     },
     {
       "filename": "knight 46",
@@ -421,7 +421,7 @@
       "trimmed": false,
       "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
       "sourceSize": {"w":104,"h":58},
-      "duration": 60
+      "duration": 40
     },
     {
       "filename": "knight 47",
@@ -430,7 +430,7 @@
       "trimmed": false,
       "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
       "sourceSize": {"w":104,"h":58},
-      "duration": 160
+      "duration": 60
     },
     {
       "filename": "knight 48",
@@ -439,7 +439,7 @@
       "trimmed": false,
       "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
       "sourceSize": {"w":104,"h":58},
-      "duration": 60
+      "duration": 160
     },
     {
       "filename": "knight 49",
@@ -448,7 +448,7 @@
       "trimmed": false,
       "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
       "sourceSize": {"w":104,"h":58},
-      "duration": 180
+      "duration": 50
     },
     {
       "filename": "knight 50",
@@ -457,7 +457,7 @@
       "trimmed": false,
       "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
       "sourceSize": {"w":104,"h":58},
-      "duration": 70
+      "duration": 60
     },
     {
       "filename": "knight 51",
@@ -466,7 +466,7 @@
       "trimmed": false,
       "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
       "sourceSize": {"w":104,"h":58},
-      "duration": 70
+      "duration": 140
     },
     {
       "filename": "knight 52",
@@ -475,7 +475,7 @@
       "trimmed": false,
       "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
       "sourceSize": {"w":104,"h":58},
-      "duration": 70
+      "duration": 80
     },
     {
       "filename": "knight 53",
@@ -484,7 +484,7 @@
       "trimmed": false,
       "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
       "sourceSize": {"w":104,"h":58},
-      "duration": 80
+      "duration": 70
     },
     {
       "filename": "knight 54",
@@ -493,7 +493,7 @@
       "trimmed": false,
       "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
       "sourceSize": {"w":104,"h":58},
-      "duration": 80
+      "duration": 70
     },
     {
       "filename": "knight 55",
@@ -502,7 +502,7 @@
       "trimmed": false,
       "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
       "sourceSize": {"w":104,"h":58},
-      "duration": 80
+      "duration": 70
     },
     {
       "filename": "knight 56",
@@ -521,6 +521,33 @@
       "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
       "sourceSize": {"w":104,"h":58},
       "duration": 80
+    },
+    {
+      "filename": "knight 58",
+      "frame": {"x":6032,"y":0,"w":104,"h":58},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
+      "sourceSize": {"w":104,"h":58},
+      "duration": 80
+    },
+    {
+      "filename": "knight 59",
+      "frame": {"x":6136,"y":0,"w":104,"h":58},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
+      "sourceSize": {"w":104,"h":58},
+      "duration": 80
+    },
+    {
+      "filename": "knight 60",
+      "frame": {"x":6240,"y":0,"w":104,"h":58},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":104,"h":58},
+      "sourceSize": {"w":104,"h":58},
+      "duration": 80
     }
   ],
   "meta": {
@@ -528,7 +555,7 @@
     "version": "1.3",
     "image": "knight.png",
     "format": "RGBA8888",
-    "size": {"w":6032,"h":58},
+    "size": {"w":6344,"h":58},
     "scale": "1",
     "frameTags": [
       {"name":"idle","from":0,"to":3,"direction":"forward"},
@@ -541,11 +568,11 @@
       {"name":"dash","from":35,"to":35,"direction":"forward"},
       {"name":"crouch","from":36,"to":37,"direction":"forward","repeat":"1"},
       {"name":"crouchslash","from":38,"to":41,"direction":"forward","repeat":"1"},
-      {"name":"crouchthrust","from":42,"to":44,"direction":"forward","repeat":"1"},
-      {"name":"upslash","from":45,"to":47,"direction":"forward","repeat":"1"},
-      {"name":"thrust","from":48,"to":49,"direction":"forward","repeat":"1"},
-      {"name":"plunge","from":50,"to":52,"direction":"forward"},
-      {"name":"climb","from":53,"to":57,"direction":"forward","repeat":"1"}
+      {"name":"crouchthrust","from":42,"to":45,"direction":"forward","repeat":"1"},
+      {"name":"upslash","from":46,"to":48,"direction":"forward","repeat":"1"},
+      {"name":"thrust","from":49,"to":52,"direction":"forward","repeat":"1"},
+      {"name":"plunge","from":53,"to":55,"direction":"forward"},
+      {"name":"climb","from":56,"to":60,"direction":"forward","repeat":"1"}
     ]
   }
 }
