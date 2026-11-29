@@ -3,33 +3,27 @@
   "world": {"width":480,"height":320,"background":"#1b1b2f"},
   "initial": [{"prefab":"back_button","pos":{"x":440,"y":262}}],
   "widgets": [
-    {"panel":{"w":116,"h":110,"color":"#3a7d44"},"x":91,"y":170},
-    {"panel":{"w":174,"h":110,"color":"#7d4a68"},"x":236,"y":170},
-    {"panel":{"w":116,"h":110,"color":"#b5651d"},"x":381,"y":170}
+    {"panel":{"w":130,"h":110,"color":"#3a7d44"},"x":90,"y":170},
+    {"panel":{"w":130,"h":110,"color":"#b5677d"},"x":240,"y":170},
+    {"panel":{"w":130,"h":110,"color":"#b5651d"},"x":390,"y":170}
   ],
   "bgm": "title",
   "backdrop": {"sky":["#1b1b2f","#3d2c5e"],"stars":{"count":40,"colors":["#ffffff","#ffd6a5"],"size":2}},
   "touch": {"move":"none","buttons":[]},
   "systems": [
-    {"use":"stageButtons","with":{"button":"stage_button","worlds":[2,3,2],"x":62,"y":186,"gap":58,"lockedAlpha":0.35}},
-    {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap","moveEvent":"move"}},
     {
-      "use": "menu",
-      "with": {
-        "pick": "pick",
-        "lockedEvent": "locked",
-        "stages": ["level1","level2","level3","level4","level5","level6","boss"],
-        "select": "stages",
-        "lives": 3
-      }
+      "use": "stageButtons",
+      "with": {"button":"stage_button","labels":["1","2","3"],"x":90,"y":186,"gap":150,"lockedAlpha":0.35}
     },
+    {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap","moveEvent":"move"}},
+    {"use":"menu","with":{"pick":"pick","lockedEvent":"locked","stages":["run1","run2","run3"],"select":"stages"}},
     {"use":"sceneChange","with":{"action":"pause","scene":"title","afterTicks":10}}
   ],
   "hud": [
     {"text":"{@pickStage}","x":240,"y":70,"align":"center","size":28,"color":"#ffd166"},
-    {"text":"{@world1}","x":91,"y":146,"align":"center","size":16},
-    {"text":"{@world2}","x":236,"y":146,"align":"center","size":16},
-    {"text":"{@world3}","x":381,"y":146,"align":"center","size":16},
-    {"text":"BEST {best}","icon":"coin","x":240,"y":300,"align":"center","size":14}
+    {"text":"{@world1}","x":90,"y":146,"align":"center","size":16},
+    {"text":"{@world2}","x":240,"y":146,"align":"center","size":16},
+    {"text":"{@world3}","x":390,"y":146,"align":"center","size":16},
+    {"text":"{@bestScore}","x":240,"y":300,"align":"center","size":14}
   ]
 }
