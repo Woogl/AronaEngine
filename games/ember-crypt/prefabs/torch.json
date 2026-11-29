@@ -1,6 +1,11 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"torch":{},"glow":{"r":210,"color":"#ffb873"},"tween":{}},
+  "components": {
+    "torch": {},
+    "emitter": {"particles":"flame","rate":20,"y":-22,"w":8},
+    "glow": {"r":210,"color":"#ffb873"},
+    "tween": {}
+  },
   "collider": {"w":20,"h":6},
   "sprite": "torch_burn",
   "z": 1

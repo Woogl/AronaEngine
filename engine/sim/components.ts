@@ -12,6 +12,7 @@ export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
   choice: { fields: { index: 0, box: 0, of: "" }, doc: "선택지 버튼: dialogue 시스템이 만든 버튼에 붙이는 번호(index, 0부터)와 어느 대화창(box)의 어느 줄(of)의 선택지인지. 직접 붙이지 않는다" },
   dialogue: { fields: { id: "", line: 0, choice: -1 }, doc: "대화창: 대사(id)의 몇 번째 줄(line, 0부터, -1 이면 쉼)인지와 고른 선택지 번호(choice). label 과 함께 붙이고, 게임 시스템이 ctx.setField 로 id·line 을 바꿔 시작·분기한다" },
   fsm: { fields: { state: "", ticks: 0 }, doc: "상태 머신: 지금 상태(state)와 그 상태로 지난 틱 수(ticks, 엔진이 늘림). 바꾸기는 ctx.setFsm 으로만. 프리팹에 처음 상태를 둔다" },
+  emitter: { fields: { particles: "", rate: 10, x: 0, y: 0, w: 0, h: 0 }, doc: "파티클을 계속 낸다: 엔티티 자리에서 (x, y) 만큼 옮긴 w×h 상자 안 아무 데서나 particles(game.json particles 이름)를 1초에 rate 개 (연기·불씨·비·발밑 먼지). rate 를 ctx.setField·tween 으로 바꿔 켜고 끈다 (0 = 쉼). 보이기만 한다: 브라우저 전용, 시뮬레이션·해시와 무관 (docs/rules/game-art.md)" },
   flash: { fields: { ticks: 0, color: "#ffffff" }, doc: "번쩍임: ticks > 0 동안 그림을 color 한 색 실루엣으로 그린다 (맞았을 때 하얗게). countdown 으로 줄인다. 보이기만 하고, 2D 그림에만 (3D 입체는 그대로)" },
   glow: { fields: { r: 96, color: "#ffffff" }, doc: "빛 (2D): 어두운 씬(game.json dark)에서 이 엔티티 자리(pos, collider 가운데)부터 반지름 r(월드 px)까지 color 빛으로 밝힌다 (가운데가 가장 밝고 가장자리로 갈수록 흐려진다. 겹치면 더 밝고, look.alpha 만큼 약해진다). r 은 tween·ctx.setField 로 바꿔 일렁이게 (docs/rules/game-art.md)" },
   unlit: { fields: {}, doc: "어둠을 받지 않는다 (2D): 어두운 씬(dark)에서 이 엔티티를 어둠 위에 그린다 (빛도 받지 않고 제 색 그대로, unlit 끼리는 z 순). 키트 프리팹(ui_*)은 모두 가진다. 어둠 속에서도 또렷해야 하는 표지·말풍선에 붙인다" },

@@ -303,7 +303,7 @@ export interface RigKeys {
 }
 
 export interface ParticleDef {
-  count: number;
+  count?: number; // 한 번에 터지는 수 (fx 로 터뜨릴 때 필수, emitter 는 안 본다)
   speed: number[]; // [min, max] px/s
   lifespan: number; // 초
   size?: number; // px, 기본 4
@@ -403,7 +403,7 @@ export interface GameDef {
   sfx?: Record<string, string>;
   animations?: Record<string, AnimDef>;
   particles?: Record<string, ParticleDef>;
-  /** 이벤트 타입 → 파티클 이름. 이벤트 위치에서 터진다. 브라우저에서만 (시뮬레이션에 영향 없음) */
+  /** 이벤트 타입 → 파티클 이름. 이벤트 위치에서 터진다. 브라우저에서만 (시뮬레이션에 영향 없음). 계속 내려면 emitter 컴포넌트 */
   fx?: Record<string, string>;
   music?: Record<string, MusicDef>;
   bgm?: string; // 기본 배경음악 (music 이름)

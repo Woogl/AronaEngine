@@ -323,6 +323,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     stepOnce: () => {
       if (state.status !== "playing" || online) return;
       tick(input.read());
+      fx.emit(state.ecs, 1 / def.tickRate);
       fx.update(1 / def.tickRate);
       draw();
     },
@@ -406,7 +407,10 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     }
     online?.frame(now);
     if (paused) acc = 0;
-    else fx.update(elapsed / 1000);
+    else {
+      fx.emit(state.ecs, elapsed / 1000);
+      fx.update(elapsed / 1000);
+    }
     draw();
     inspector.update(now, rendererState);
     requestAnimationFrame(frame);
@@ -439,6 +443,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       soloOnly("step");
       for (let i = 0; i < n && state.status === "playing"; i++) {
         tick(actions);
+        fx.emit(state.ecs, 1 / def.tickRate);
         fx.update(1 / def.tickRate);
       }
       draw();
