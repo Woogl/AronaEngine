@@ -90,6 +90,16 @@ function buildMesh(def: GameDef): NavMesh {
     const r0 = Math.max(0, Math.floor((y - hh) / cell)), r1 = Math.min(rows - 1, Math.ceil((y + hh) / cell) - 1);
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) walk[r * cols + c] = 0;
   }
+  // 모서리만 맞닿은 칸(대각선 둘만 열린 2x2)은 아래쪽 칸을 뺀다: 폭이 0 인 틈이라 지나갈 수 없는데, 그 꼭짓점에 선 점이 건너편 칸으로 읽히지 않게
+  for (let again = true; again; ) {
+    again = false;
+    for (let r = 0; r + 1 < rows; r++)
+      for (let c = 0; c + 1 < cols; c++) {
+        const a = walk[r * cols + c], b = walk[r * cols + c + 1], d = walk[(r + 1) * cols + c], e = walk[(r + 1) * cols + c + 1];
+        if (a && e && !b && !d) (walk[(r + 1) * cols + c + 1] = 0), (again = true);
+        else if (b && d && !a && !e) (walk[(r + 1) * cols + c] = 0), (again = true);
+      }
+  }
   // 4) 걸을 수 있는 칸을 큰 사각형으로 묶는다: 오른쪽으로 끝까지, 그 폭 그대로 아래로 끝까지
   const poly = new Int32Array(cols * rows).fill(-1);
   const rects: NavRect[] = [];
