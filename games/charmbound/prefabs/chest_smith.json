@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "chest",
+  "sprite": "chest",
+  "components": {"chest":{"id":"smithCoins"}}
+}
