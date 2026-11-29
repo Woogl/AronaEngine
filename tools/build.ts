@@ -10,7 +10,6 @@ import { cspMeta, gamePageCsp } from "./csp.ts";
 import { frameBody, guardedScript, PLAY_DIR } from "./game-page.ts";
 import { embeddedFontFace } from "./font.ts";
 import { buildId } from "./build-id.ts";
-import { writeDocsSite } from "./docs-site.ts";
 import { gameComments } from "./comments.ts";
 import { escapeHtml, galleryPage, llmsTxt, type GalleryGame } from "./gallery.ts";
 
@@ -62,6 +61,4 @@ if (!only) {
   console.log("dist/index.html");
   writeFileSync("dist/llms.txt", llmsTxt(built));
   console.log("dist/llms.txt");
-  // 문서 사이트 (docs/): 저장소의 마크다운 문서와 생성 레퍼런스
-  console.log(`dist/docs/ (${writeDocsSite("dist")}쪽)`);
 }

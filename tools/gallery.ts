@@ -12,7 +12,7 @@ import { engineFeatures, gameFiles } from "./features.ts";
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-/** 저장소 주소 (llms.txt 와 문서 사이트의 저장소 파일 링크) */
+/** 저장소 주소 (llms.txt·게임 목록의 저장소 문서 링크) */
 export const REPO = "https://github.com/Woogl/AronaEngine";
 
 /** 목록에 싣는 게임 하나: 정의, 어느 칸(games 샘플·community 커뮤니티)인지, 폴더 */
@@ -22,7 +22,7 @@ export interface GalleryGame {
   dir: string;
 }
 
-/** 커뮤니티 게임을 올리는 법 (저장소 문서. 게임 목록은 같은 사이트의 문서 사이트 쪽으로 링크한다) */
+/** 커뮤니티 게임을 올리는 법 (저장소 문서. 게임 목록이 GitHub 의 이 문서로 링크한다) */
 export const CONTRIBUTING_URL = `${REPO}/blob/main/CONTRIBUTING.md`;
 
 /** 배포 사이트의 llms.txt: 이 엔진으로 일하려는 AI 가 먼저 읽을 문서(AGENTS.md·docs/rules/ 주제 문서)와 게임 목록 */
@@ -86,7 +86,7 @@ export function galleryPage(games: GalleryGame[], records: boolean, head: string
   const local = games.filter((g) => g.root === "games-local").map(card).join("");
   const localHtml = local ? `<section id="local"><h2>로컬 전용 게임</h2><p class="lead">이 PC 에만 있는 게임입니다 (games-local/, 저장소·사이트에 올리지 않음).</p><ul>${local}</ul></section>` : "";
   const communityHtml =
-    `<section id="community"><h2>커뮤니티 게임</h2><p class="lead">다른 사람이 AronaEngine 으로 만들어 올린 게임입니다. <a class="d" href="docs/contributing.html">내 게임 올리기</a></p>` +
+    `<section id="community"><h2>커뮤니티 게임</h2><p class="lead">다른 사람이 AronaEngine 으로 만들어 올린 게임입니다. <a class="d" href="${CONTRIBUTING_URL}">내 게임 올리기</a></p>` +
     (community ? `<ul>${community}</ul>` : `<p class="lead">아직 올라온 게임이 없습니다. 첫 게임을 올려 주세요.</p>`) +
     `</section>`;
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AronaEngine Games</title>
@@ -99,6 +99,6 @@ a{color:#38bdf8;font-size:18px;font-weight:600;text-decoration:none}a b{display:
 #records button{margin:0 0 0 4px;padding:4px 10px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#e2e8f0;font:inherit;font-size:12px;cursor:pointer}
 img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;border-radius:8px;margin-bottom:10px;background:#000;image-rendering:pixelated}
 @media (max-width:600px){ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}li{padding:8px}a{font-size:15px}p,.by{font-size:12px}.f span{font-size:11px;padding:0 5px}}</style></head>
-<body><main><h1>AronaEngine Games</h1><p class="lead"><a class="d" href="docs/index.html">엔진 문서</a></p><ul>${items}</ul>${communityHtml}${localHtml}${records ? RECORDS_HTML : ""}${galleryComments()}</main>
+<body><main><h1>AronaEngine Games</h1><ul>${items}</ul>${communityHtml}${localHtml}${records ? RECORDS_HTML : ""}${galleryComments()}</main>
 ${records ? `<script>${RECORDS_SCRIPT}</script>` : ""}</body></html>`;
 }
