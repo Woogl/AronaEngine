@@ -343,35 +343,65 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     if (v === undefined) ui.set(t, (v = fieldCol(t, "button.focused") !== undefined || fieldCol(t, "label.text") !== undefined));
     return v;
   };
+  // 테이블마다 그리기에 쓰는 열을 한 번만 찾는다 (엔티티마다 다시 찾으면 수만 개에서 그리기 목록 시간의 큰 몫이 된다)
+  const colsBy = new Map<Table, ReturnType<typeof drawCols>>();
+  let lastT: Table | undefined, dc = undefined as ReturnType<typeof drawCols> | undefined;
   // 3D 씬: 입체를 먼저 모두 내고(서로는 깊이로 가린다) 그 위에 화면 층(그림 없는 엔티티·UI)을 순서대로 그린다
   const flat: DrawCmd[] = view ? [] : out;
   let f = 0;
   for (const i of order) {
     while (f < fronts.length && fronts[f].z < zs[i]) fronts[f++].draw();
-    const t = tabs[i], r = rows[i], c = core(t);
-    if (blinkOff && (numCol(t, "blink.ticks")?.[r] ?? 0) > 0) continue;
+    const t = tabs[i], r = rows[i];
+    if (t !== lastT || !dc) {
+      lastT = t;
+      dc = colsBy.get(t);
+      if (!dc) colsBy.set(t, (dc = drawCols(t)));
+    }
+    const c = dc.c;
+    if (blinkOff && (dc.blink?.[r] ?? 0) > 0) continue;
     // look: 그리는 모습 (돌리기·배율·투명도). 중심은 그림 상자의 가운데 (그림이 없으면 pos, drawBody 가 정한다)
-    const scale = numCol(t, "look.scale")?.[r] ?? 1, alpha = Math.min(1, numCol(t, "look.alpha")?.[r] ?? 1);
+    const scale = dc.scale?.[r] ?? 1, alpha = Math.min(1, dc.alpha?.[r] ?? 1);
     if (alpha <= 0 || scale <= 0) continue;
-    const b = fieldCol(t, "look.blend")?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
-    // 색 바꾸기: 번쩍이는 동안(flash.ticks > 0)은 flash.color 한 색, 아니면 look.tint 를 look.mix 만큼
-    const lit = (numCol(t, "flash.ticks")?.[r] ?? 0) > 0;
-    const mix = lit ? 1 : Math.min(1, Math.max(0, numCol(t, "look.mix")?.[r] ?? 0));
-    const look: Look = { alpha, blend, angle: numCol(t, "look.angle")?.[r] ?? 0, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom, ...(mix > 0 ? { tint: String(fieldCol(t, lit ? "flash.color" : "look.tint")?.[r]), mix } : {}) };
+    const angle = dc.angle?.[r] ?? 0;
     const sp = currentSprite(def, c.sprite[r], c.animStart[r], tick);
     if (is3d(sp)) {
       // 3D 그림: 발 자리에 놓는다. 3D 씬이 아니면 그리지 않고 (처음 엔티티는 검증기가 막는다), 붙은 UI(label 등)도 그리지 않는다
-      const pose = view && "model" in sp ? currentClip(def, c.sprite[r], c.animStart[r], tick) : undefined;
-      if (view) out.push({ k: "mesh", mesh: sp, view, x: c.x[r], y: c.y[r], z: numCol(t, "height.z")?.[r] ?? 0, angle: look.angle, scale, color: c.color[r], ...(alpha !== 1 ? { alpha } : {}), ...(pose ? { pose } : {}) });
+      if (!view) continue;
+      const cmd: DrawCmd & { k: "mesh" } = { k: "mesh", mesh: sp, view, x: c.x[r], y: c.y[r], z: dc.z?.[r] ?? 0, angle, scale, color: c.color[r] };
+      if (alpha !== 1) cmd.alpha = alpha;
+      const pose = "model" in sp ? currentClip(def, c.sprite[r], c.animStart[r], tick) : undefined;
+      if (pose) cmd.pose = pose;
+      out.push(cmd);
       continue;
     }
+    const b = dc.blend?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
+    // 색 바꾸기: 번쩍이는 동안(flash.ticks > 0)은 flash.color 한 색, 아니면 look.tint 를 look.mix 만큼
+    const lit = (dc.flash?.[r] ?? 0) > 0;
+    const mix = lit ? 1 : Math.min(1, Math.max(0, dc.mix?.[r] ?? 0));
+    const look: Look = { alpha, blend, angle, px: (c.x[r] - cx) * zoom, py: (c.y[r] - cy) * zoom, ...(mix > 0 ? { tint: String((lit ? dc.flashColor : dc.tint)?.[r]), mix } : {}) };
     // 어두운 씬: unlit 엔티티는 어둠 위에 그린다 (bright)
-    const to = bright && t.components.includes("unlit") ? bright : flat;
+    const to = bright && dc.unlit ? bright : flat;
     if (drawBody(to, def, sp, c, r, tick, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(to, def, t, r, vars, measure, cx, cy, zoom, scale, alpha);
   }
   while (f < fronts.length) fronts[f++].draw();
   if (flat !== out) for (const c of flat) out.push(c);
 }
+
+/** 테이블에서 엔티티 그리기가 읽는 열들 (없는 컴포넌트의 열은 undefined) */
+const drawCols = (t: Table) => ({
+  c: core(t),
+  blink: numCol(t, "blink.ticks"),
+  scale: numCol(t, "look.scale"),
+  alpha: numCol(t, "look.alpha"),
+  angle: numCol(t, "look.angle"),
+  blend: fieldCol(t, "look.blend"),
+  tint: fieldCol(t, "look.tint"),
+  mix: numCol(t, "look.mix"),
+  flash: numCol(t, "flash.ticks"),
+  flashColor: fieldCol(t, "flash.color"),
+  z: numCol(t, "height.z"),
+  unlit: t.components.includes("unlit"),
+});
 
 /** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 그림 상자의 가운데(그림이 없으면 pos)를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */
 function drawBody(out: DrawCmd[], def: GameDef, sp: SpriteDef | undefined, c: ReturnType<typeof core>, r: number, tick: number, cx: number, cy: number, zoom: number, width: number, height: number, scale: number, look: Look): boolean {

@@ -14,7 +14,7 @@ interface P {
 const RIPPLE_LIFE = 0.7; // 파문이 퍼지는 시간 (초)
 const RIPPLE_SPEED = 420; // 파문 반지름이 커지는 속도 (px/s)
 const TRANSITION_SECONDS = 0.5; // 화면 전환 기본 길이
-const MAX_PARTICLES = 4000; // emitter 가 이보다 많이는 내지 않는다 (느린 기기에서 화면이 멈추지 않게)
+const MAX_PARTICLES = 4000; // 한 번에 떠 있는 파티클 수의 상한: 넘으면 오래된 것부터 지운다 (느린 기기에서 화면이 멈추지 않게)
 
 /** 화면 전환의 덮개 명령 (화면 좌표). cover: 0 = 안 덮음 … 1 = 다 덮음. closing: 덮는 중(앞 절반)인지 여는 중(뒤 절반)인지 */
 export function transitionCmds(t: TransitionDef, cover: number, closing: boolean, width: number, height: number): DrawCmd[] {
@@ -52,7 +52,7 @@ export function createFx(def: GameDef) {
   let owed: Record<number, number> = {}; // emitter 엔티티 id → 아직 못 낸 파티클 수 (1 이 차면 하나 낸다)
   /** 파티클 하나를 (x, y) 에서 쏜다 */
   const one = (d: ParticleDef, x: number, y: number) => {
-    const a = (((d.angle ?? -90) + (rnd() - 0.5) * (d.spread ?? 360)) * Math.PI) / 180;
+    const a = ((d.angle ?? -90) * Math.PI) / 180 + (rnd() - 0.5) * (((d.spread ?? 360) * Math.PI) / 180);
     const sp = d.speed[0] + rnd() * ((d.speed[1] ?? d.speed[0]) - d.speed[0]);
     ps.push({
       x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
@@ -109,7 +109,7 @@ export function createFx(def: GameDef) {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
       }
-      ps = ps.filter((p) => p.age < p.lifespan);
+      ps = ps.filter((p) => p.age < p.lifespan).slice(-MAX_PARTICLES);
       for (const r of ripples) r.age += dt;
       ripples = ripples.filter((r) => r.age < RIPPLE_LIFE);
     },
@@ -124,7 +124,7 @@ export function createFx(def: GameDef) {
           const d = def.particles?.[String(names[i])];
           if (!d || !(rates[i] > 0)) continue;
           let n = (owed[t.ids[i]] ?? 0) + rates[i] * dt;
-          for (; n >= 1 && ps.length < MAX_PARTICLES; n--) {
+          for (n = Math.min(n, MAX_PARTICLES); n >= 1; n--) {
             one(d, c.x[i] + (xs?.[i] ?? 0) + (rnd() - 0.5) * (ws?.[i] ?? 0), c.y[i] + (ys?.[i] ?? 0) + (rnd() - 0.5) * (hs?.[i] ?? 0));
           }
           next[t.ids[i]] = n % 1;

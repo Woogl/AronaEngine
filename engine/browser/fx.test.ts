@@ -128,4 +128,20 @@ test("emitter: 엔티티 자리의 상자 안에서 1초에 rate 개씩 계속 �
   fx.clearWorld();
   fx.emit(state.ecs, 0.2); // 지우면 모아 둔 것도 처음부터
   assert.equal(fx.count, 0);
+  // 상한: 아무리 많이 내도 떠 있는 것은 4000 개까지, 오래된 것부터 지워 뒤 엔티티도 계속 낸다
+  const many = structuredClone(d);
+  many.prefabs.vent.components!.emitter.rate = 100000;
+  many.prefabs.idle.components!.emitter = { particles: "smoke", rate: 10, x: 500 };
+  const crowd = createState(many, 1);
+  const fx2 = createFx(many);
+  for (let i = 0; i < 3; i++) {
+    fx2.emit(crowd.ecs, 1);
+    fx2.update(1);
+  }
+  assert.equal(fx2.count, 4000);
+  assert.ok(fx2.cmds().some((c) => c.k === "rect" && c.x === 499), "뒤 엔티티의 파티클도 남아 있다");
+  // 사라진 엔티티는 더 내지 않는다
+  const none = createFx(d);
+  none.emit({ ...state.ecs, tables: [] }, 5);
+  assert.equal(none.count, 0);
 });

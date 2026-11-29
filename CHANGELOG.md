@@ -7,10 +7,7 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - **minor**: 공개 이름이 생긴다 (옛 게임은 그대로 돈다).
 - **patch**: 공개 이름은 그대로인 고침.
 
-## 1.15.0
-스프라이트 색 바꾸기와 번쩍임.
-- `look` 에 `tint`(색)·`mix`(0~1): 그림 색을 그만큼 그 색으로 바꾼다 (모양·투명도는 그대로). 그리기 명령 rect·circle·line·tri·sprite 에 `tint`·`mix`.
-- 빌트인 컴포넌트 `flash` (`ticks`·`color`): ticks > 0 동안 그림을 한 색 실루엣으로 (맞았을 때 번쩍임).
+PR 은 이 파일과 버전을 고치지 않고 `changes/<이름>.md` 조각을 더한다. main 에 머지되면 `npm run release` 가 조각을 모아 여기 항목을 넣는다 ([merge.md](docs/rules/merge.md)).
 
 ## 1.14.0
 마우스 휠 입력과 그림자 없는 글. 덱빌딩 샘플 잉크바운드. 옛 게임은 그대로 돈다.

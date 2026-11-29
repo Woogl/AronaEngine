@@ -401,6 +401,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       need(typeof particles === "string" && Object.hasOwn(def.particles ?? {}, particles), `prefabs.${name}.components.emitter.particles: particles 에 없는 이름 "${String(particles)}"`);
       need(rate === undefined || (typeof rate === "number" && rate >= 0), `prefabs.${name}.components.emitter.rate: 0 이상 필요 (${String(rate)})`);
       for (const [k, v] of [["w", w], ["h", h]] as const) need(v === undefined || (typeof v === "number" && v >= 0), `prefabs.${name}.components.emitter.${k}: 0 이상 필요 (${String(v)})`);
+      for (const k of ["x", "y"] as const) need(comps.emitter[k] === undefined || typeof comps.emitter[k] === "number", `prefabs.${name}.components.emitter.${k}: 숫자 필요 (${String(comps.emitter[k])})`);
     }
     if (comps?.glow) {
       const { r, color } = comps.glow;
