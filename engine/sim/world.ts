@@ -53,6 +53,16 @@ export function sceneBgm(def: GameDef, state: Pick<State, "scene" | "below">): s
   return def.bgm;
 }
 
+/** 있을 때만 있는 필드(music·stream)를 늘 같은 순서로 맨 뒤에 둔다: 해시는 JSON 글자라 필드 순서도 같아야 한다 (씬을 올렸다 내린 State 와 저장했다 읽은 State 가 같은 해시) */
+export function settle(state: State): State {
+  const { music, stream } = state;
+  delete state.music;
+  delete state.stream;
+  if (music) state.music = music;
+  if (stream) state.stream = stream;
+  return state;
+}
+
 /** 지금 곡이 바뀌었으면 그 곡의 시작 틱을 지금으로 (같은 곡이면 시계가 이어진다) */
 function syncMusic(def: GameDef, state: State) {
   const name = sceneBgm(def, state);
@@ -107,7 +117,7 @@ export function createState(def: GameDef, seed: number, saved: Vars = {}, slots:
   for (const k of def.save?.vars ?? []) if (Object.hasOwn(saved, k) && typeof saved[k] === typeof def.vars[k]) state.vars[k] = saved[k]; // 같은 타입만 (옛 저장 값이 숫자였던 변수 등은 버린다)
   enterScene(def, state, state.scene);
   syncMusic(def, state);
-  return state;
+  return settle(state);
 }
 
 function enterScene(def: GameDef, state: State, scene: string) {
@@ -522,7 +532,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     state.events.push({ tick: state.tick - 1, type: "save", a: slot, b: 0 });
   }
   if (loading !== undefined) state.events.push({ tick: state.tick - 1, type: "load", a: loading, b: 0 });
-  return state;
+  return settle(state);
 }
 
 /** 상태에서 처음 나오는 NaN·Infinity 의 경로 (없으면 undefined). JSON 은 이것을 null 로 바꿔 버리므로 상태에 있으면 안 된다 */

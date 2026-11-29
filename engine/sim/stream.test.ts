@@ -188,10 +188,59 @@ test("씬을 올렸다 내려도 지운 기억이 이어진다 (올린 씬은 �
   assert.equal(entities(createState(whole, 1)).length, 1);
 });
 
-test("검증: cell·range 는 양수, camera.follow 가 있어야 한다", () => {
+test("camera.focus 로 먼 곳을 봐도 주인공 둘레는 남고, 보는 곳 둘레도 올라온다", () => {
+  const def = strip();
+  const play = def.scenes?.play;
+  assert.ok(play);
+  const far: GameDef = { ...def, vars: { focus: "" }, scenes: { ...def.scenes, play: { ...play, camera: { follow: "hero", focus: "focus" }, systems: [...(play.systems ?? []), { use: "look" }] } } };
+  const sys: SystemRegistry = {
+    ...systems,
+    look: system({}, "테스트: 10틱에 x 9000 에 표시를 만들고 그것을 보다가 200틱에 돌아온다", (ctx) => {
+      if (ctx.game.sceneTick === 10) ctx.spawn("mark", { pos: { x: 9000, y: 100 } });
+      ctx.game.vars.focus = ctx.game.sceneTick >= 10 && ctx.game.sceneTick < 200 ? "mark" : "";
+    }),
+  };
+  let s = createState(far, 1);
+  for (let i = 0; i < 100; i++) s = step(far, sys, s, []);
+  assert.equal(hero(s).pos.x, 250);
+  assert.ok(xs(s, "coin").includes(50) && xs(s, "coin").includes(8950));
+  for (let i = 0; i < 200; i++) s = step(far, sys, s, []);
+  assert.equal(hero(s).pos.x, 250);
+  assert.ok(xs(s, "coin").every((x) => x < 2000), `${xs(s, "coin")}`);
+  assert.equal(s.vars.focus, "");
+});
+
+test("해시는 지나온 길과 무관하다: 곡이 있는 씬에서 씬을 올렸다 내린 State 와 그것을 저장했다 읽은 State 가 같은 해시", () => {
+  const def: GameDef = { ...strip(), music: { a: { bpm: 120, voices: [{ wave: "square", notes: "C4" }] } }, bgm: "a" };
+  let s = step(def, systems, createState(def, 1), ["take"]);
+  s = step(def, systems, step(def, systems, s, ["pause"]), ["back"]);
+  s = step(def, systems, s, []);
+  assert.equal(s.scene, "play");
+  const read = readSave(def, JSON.parse(JSON.stringify(saveData(def, s))));
+  assert.ok(read);
+  assert.equal(hashState({ ...read, held: s.held, saves: s.saves, events: s.events }), hashState(s));
+  assert.deepEqual(Object.keys(read), Object.keys(s));
+});
+
+test("저장: 스트리밍을 쓰기 전의 저장이나 처음 배치가 달라진 저장은 빈 슬롯으로 본다 (같은 것이 둘 생기지 않게)", () => {
+  const def = strip();
+  const play = def.scenes?.play;
+  assert.ok(play?.initial);
+  const { stream: _s, ...plain } = play;
+  const old: GameDef = { ...def, scenes: { ...def.scenes, play: plain } };
+  assert.equal(readSave(def, JSON.parse(JSON.stringify(saveData(old, createState(old, 1))))), undefined);
+  const data = JSON.parse(JSON.stringify(saveData(def, createState(def, 1))));
+  assert.ok(readSave(def, data));
+  const shifted: GameDef = { ...def, scenes: { ...def.scenes, play: { ...play, initial: [play.initial[0], { prefab: "crate", pos: { x: 300, y: 150 } }, ...play.initial.slice(1)] } } };
+  assert.equal(readSave(shifted, data), undefined);
+});
+
+test("검증: cell·range 는 양수, camera.follow 가 있어야 한다, range 는 cell 의 16배까지, streamed 는 프리팹에 적지 않는다", () => {
   const def = strip();
   const play = def.scenes?.play;
   assert.ok(play);
   const errs = validateDef({ ...def, scenes: { ...def.scenes, play: { ...play, camera: undefined, stream: { cell: 0, range: -1 } } } }, systems);
   assert.equal(errs.filter((e) => e.includes("stream")).length, 3, errs.join("\n"));
+  const more = validateDef({ ...def, prefabs: { ...def.prefabs, coin: { components: { coin: {}, streamed: {} } } }, scenes: { ...def.scenes, play: { ...play, stream: { cell: 10, range: 800 } } } }, systems);
+  assert.equal(more.filter((e) => e.includes("stream")).length, 2, more.join("\n"));
 });

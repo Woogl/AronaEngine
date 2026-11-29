@@ -56,18 +56,14 @@ function first(comp: string, tables: readonly Table[]): { t: Table; row: number 
   return best;
 }
 
-/** 지금 카메라가 따라가는 엔티티들의 자리 (3D 는 번호가 가장 작은 하나, 2D 는 모두). 월드 스트리밍이 이 둘레를 올린다 */
+/** 월드 스트리밍이 둘레를 올릴 엔티티들의 자리: camera.follow 컴포넌트를 가진 것 모두와, camera.focus 변수가 가리키는 것 모두 (연출로 다른 곳을 봐도 주인공 둘레는 남는다) */
 export function followed(def: GameDef, state: Pick<State, "ecs" | "vars">): Vec[] {
   const cd = def.camera;
   if (!cd) return [];
-  const tables = state.ecs.tables, comp = targetComponent(cd, tables, state.vars);
-  if (cd.orbit) {
-    const best = first(comp, tables);
-    return best ? [{ x: core(best.t).x[best.row], y: core(best.t).y[best.row] }] : [];
-  }
+  const tables = state.ecs.tables, focus = targetComponent(cd, tables, state.vars);
   const out: Vec[] = [];
   for (const t of tables) {
-    if (!t.components.includes(comp)) continue;
+    if (!t.components.includes(cd.follow) && !t.components.includes(focus)) continue;
     const c = core(t);
     for (let r = 0; r < t.ids.length; r++) out.push({ x: c.x[r], y: c.y[r] });
   }

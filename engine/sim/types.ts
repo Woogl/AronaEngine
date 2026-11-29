@@ -583,7 +583,9 @@ export interface TerrainDef {
 
 /** 월드 스트리밍: 처음 배치(initial·타일맵 프리팹)를 한 변 cell 인 칸으로 나누고, camera.follow 엔티티에서 range 안에 걸친 칸의 것만 State 에 올린다 (시뮬레이션·그리기·물리가 그것만 본다).
  *  멀어진 것은 내리고 (지금 자리와 제 칸이 둘 다 range + 칸의 절반보다 멀 때), 칸이 다시 가까워지면 정의에서 새로 만든다: 옮겨진 것은 제자리·처음 값으로 돌아오고, 게임이 지운(ctx.destroy) 것은 다시 생기지 않는다.
- *  게임이 ctx.spawn 으로 만든 것은 내리지 않는다. 올린 엔티티는 빌트인 컴포넌트 streamed 를 갖는다 */
+ *  게임이 ctx.spawn 으로 만든 것은 내리지 않는다 (올린 엔티티의 자식으로 붙인 것은 부모와 함께 내린다). 프리팹 children 은 부모와 한 몸이다: 자식만 지우면 부모를 다시 올릴 때 함께 돌아온다.
+ *  내린 엔티티와 겹쳐 있던 쌍은 지운 것과 같이 overlap 의 exitEvent 가 난다. 둘레는 camera.follow 엔티티 모두와 camera.focus 가 가리키는 엔티티 모두의 둘레다.
+ *  올린 엔티티는 빌트인 컴포넌트 streamed 를 갖는다. 진행 저장은 항목 번호를 담으므로, 이 씬의 처음 배치를 바꾸면 save.version 을 올린다 */
 export interface StreamDef {
   /** 칸 한 변 (월드 px) */
   cell: number;

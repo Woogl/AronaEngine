@@ -6,6 +6,8 @@ import type { GameDef, State, Vec } from "./types.ts";
 
 /** 올린 엔티티는 range 보다 칸의 이 비율만큼 더 멀어져야 내린다 (칸 경계를 오갈 때 올렸다 내렸다 하지 않게) */
 const KEEP = 0.5;
+/** range 는 cell 의 이 배수까지 (틱마다 둘레 칸을 모두 훑으므로) */
+export const STREAM_MAX_REACH = 16;
 
 /** 스트리밍하는 씬의 배치: 항목(번호 = streamed.entry)과 칸마다의 항목 번호 */
 export interface StreamPlan {
@@ -103,12 +105,14 @@ export function streamTick(def: GameDef, state: Pick<State, "ecs" | "stream">, f
   const near: { gap: number; cx: number; cy: number }[] = [];
   const seen = new Set<string>();
   for (const f of focus) {
-    for (let cy = Math.floor((f.y - sd.range) / size); cy <= Math.floor((f.y + sd.range) / size); cy++)
-      for (let cx = Math.floor((f.x - sd.range) / size); cx <= Math.floor((f.x + sd.range) / size); cx++) {
+    // 한 칸 넉넉히 훑고 거리로 거른다 (변이 딱 range 에 닿은 칸도 양쪽이 같게)
+    for (let cy = Math.floor((f.y - sd.range) / size) - 1; cy <= Math.floor((f.y + sd.range) / size); cy++)
+      for (let cx = Math.floor((f.x - sd.range) / size) - 1; cx <= Math.floor((f.x + sd.range) / size); cx++) {
         const key = `${cx},${cy}`;
         if (seen.has(key) || !plan.cells.has(key)) continue;
         seen.add(key);
-        near.push({ gap: cellGap(focus, size, cx, cy), cx, cy });
+        const gap = cellGap(focus, size, cx, cy);
+        if (gap <= sd.range) near.push({ gap, cx, cy });
       }
   }
   near.sort((a, b) => a.gap - b.gap || a.cy - b.cy || a.cx - b.cx);
@@ -142,7 +146,9 @@ export function streamErrors(def: GameDef, sceneOf: (name: string) => GameDef): 
     const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
     if (!pos(s.cell)) errs.push(`${where}stream.cell: 칸 크기(px) 양수`);
     if (!pos(s.range)) errs.push(`${where}stream.range: 양수 (px)`);
+    if (pos(s.cell) && pos(s.range) && s.range / s.cell > STREAM_MAX_REACH) errs.push(`${where}stream: range 가 cell 의 ${STREAM_MAX_REACH}배를 넘는다 (cell 을 키운다: 틱마다 둘레 칸을 모두 훑는다)`);
     if (!d.camera) errs.push(`${where}stream: camera.follow 가 있어야 한다 (따라가는 엔티티 둘레를 올린다)`);
   }
+  for (const [name, p] of Object.entries(def.prefabs ?? {})) if (p.components && Object.hasOwn(p.components, "streamed")) errs.push(`prefabs.${name}.components.streamed: 엔진이 붙이는 컴포넌트라 프리팹에 적지 않는다`);
   return errs;
 }
