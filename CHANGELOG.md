@@ -12,3 +12,4 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 - game.json 형식 버전 `schemaVersion` (지금 1)과 `npm run migrate`.
 - 공개 API 표면 잠금 `api.lock.json` 과 `npm run api`.
 - 기능 모듈 `language`: 이벤트마다 화면 글을 다음 언어로 바꾼다.
+- 사람 플레이 기록 수집 (동의한 사람의 입력 리플레이만): `npm run records:get`, 수집 서버 `tools/records-worker.ts`.

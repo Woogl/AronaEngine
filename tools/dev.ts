@@ -19,7 +19,7 @@ for (const g of games) defs.push((await import(`../games/${g}/index.ts`)).def as
 for (const [i, g] of games.entries()) writeFileSync(`dist/dev/${g}.html`, page(g, defs[i].title));
 cpSync(FONT_FILE, "dist/dev/font.ttf");
 if (existsSync("dist/thumbs")) cpSync("dist/thumbs", "dist/dev/thumbs", { recursive: true });
-writeFileSync("dist/dev/index.html", galleryPage(defs, ""));
+writeFileSync("dist/dev/index.html", galleryPage(defs, false, ""));
 writeDocsSite("dist/dev");
 
 const ctx = await context({

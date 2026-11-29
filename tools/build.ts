@@ -17,7 +17,9 @@ const meta = (title: string, description: string, image: string, url: string) =>
   `<meta property="og:description" content="${escapeHtml(description)}"><meta property="og:image" content="${site}${image}">${site ? `<meta property="og:url" content="${site}${url}">` : ""}` +
   `<meta name="twitter:card" content="summary_large_image">`;
 
-const define = { ARONA_BUILD: JSON.stringify(buildId()) }; // 리플레이에 남는 빌드 번호 (engine/browser/browser.ts)
+// 리플레이에 남는 빌드 번호와 사람 플레이 기록 수집 서버 주소 (engine/browser/browser.ts). 주소가 없으면 수집하지 않는 빌드다
+const recordsUrl = process.env.ARONA_RECORDS_URL ?? "";
+const define = { ARONA_BUILD: JSON.stringify(buildId()), ARONA_RECORDS: JSON.stringify(recordsUrl) };
 const built: GameDef[] = [];
 for (const g of games) {
   const out = await build({ entryPoints: [`games/${g}/main.ts`], bundle: true, minify: true, format: "iife", write: false, target: "es2022", charset: "utf8", define });
@@ -35,7 +37,7 @@ ${meta(def.title, def.description, `thumbs/${g}.png`, `${g}.html`)}
 // 게임 목록 페이지 (GitHub Pages 첫 화면)
 if (!process.argv[2]) {
   const first = built[0]?.id;
-  writeFileSync("dist/index.html", galleryPage(built, first ? meta("AronaEngine Games", "AronaEngine 으로 만든 브라우저 게임 모음", `thumbs/${first}.png`, "") : ""));
+  writeFileSync("dist/index.html", galleryPage(built, recordsUrl !== "", first ? meta("AronaEngine Games", "AronaEngine 으로 만든 브라우저 게임 모음", `thumbs/${first}.png`, "") : ""));
   console.log("dist/index.html");
   writeFileSync("dist/llms.txt", llmsTxt(built));
   console.log("dist/llms.txt");
