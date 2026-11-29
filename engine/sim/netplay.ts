@@ -180,7 +180,7 @@ export function netAdvance(s: NetSession, tokens: readonly string[]): { state: S
   while (s.have[me] < now + delay) mine([]);
   const fresh = clean(tokens);
   if (s.have[me] === now + delay) mine((s.last[me] = [...new Set([...s.carry, ...fresh])])), (s.carry = []);
-  else s.carry = [...new Set([...s.carry, ...fresh.filter((t) => !/^[@~]/.test(t) && !s.last[me].includes(t))])]; // 이미 보낸 입력에 없던, 새로 누른 액션만 (자리 토큰은 그때의 것을 쓴다)
+  else s.carry = [...new Set([...s.carry, ...fresh.filter((t) => !/^[@~^]/.test(t) && !s.last[me].includes(t))])]; // 이미 보낸 입력에 없던, 새로 누른 액션만 (자리 토큰은 그때의 것을 쓴다)
   // 3) 나아갈 수 있는가: 입력이 가장 늦은 플레이어보다 rollback 틱까지만 앞서고, 상대보다 한 틱 넘게 앞서 돌고 있으면 한 틱 쉰다
   const predicted = now + 1 - Math.min(...s.have);
   if (predicted > rollback) return { state: netState(s), events, stalled: true };

@@ -42,6 +42,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   need(def.id && typeof def.id === "string", "id: 문자열 필요");
   need(def.schemaVersion === undefined || def.schemaVersion === SCHEMA_VERSION, `schemaVersion ${def.schemaVersion}: 지금 버전은 ${SCHEMA_VERSION} (조립을 거치면 올라간다: npm run assemble)`);
   need(def.tickRate > 0, "tickRate: 양수 필요");
+  need(!(def.mouseLook && def.pointer), "mouseLook 과 pointer 는 함께 켜지 않는다 (마우스를 잠그면 포인터 위치가 멈춘다)");
   // 기본 데이터: 게임 목록·링크 미리보기에 쓰인다 (thumbnail 은 선택이고 검사는 봇이 필요해 gameContract 에서)
   need(typeof def.title === "string" && def.title.trim(), "title: 비어 있지 않은 문자열 필요");
   need(typeof def.description === "string" && def.description.trim(), "description: 비어 있지 않은 문자열 필요");

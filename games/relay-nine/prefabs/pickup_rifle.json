@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
   "extends": "pickup",
-  "components": {"pickup":{"kind":"rifle","amount":60}},
+  "components": {"pickup":{"kind":"rifle"}},
   "sprite": "blaster_d"
 }

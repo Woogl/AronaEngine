@@ -476,6 +476,11 @@ test("마우스 시점: '^x,y' 토큰은 mouseLook 게임에서만 ctx.mouseLook
   assert.match(validateDef({ ...base(), actions: { ...base().actions, "^go": { keys: [] } } }, systems).join("\n"), /actions\.\^go/);
 });
 
+test("마우스 시점과 포인터는 함께 켜면 검증기가 막는다", () => {
+  const errs = validateDef({ ...base(), mouseLook: true, pointer: true }, systems);
+  assert.ok(errs.some((e) => e.includes("mouseLook")), errs.join("\n"));
+});
+
 test("저장: saved 값으로 시작하고 리플레이에 기록된다", () => {
   const d = { ...base(), scenes: undefined, startScene: undefined };
   assert.equal(createState(d, 1, { best: 42, score: 999 }).vars.best, 42);

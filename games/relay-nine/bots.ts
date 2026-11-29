@@ -89,11 +89,12 @@ export const clearer: Policy = (s, def) => {
   const rooms = roomsOf(def);
   const n = v[V.room] as number;
   const yaw = v[V.yaw] as number;
+  const sens = Number(def.scenes?.play?.systems?.find((x) => x.use === "fpsLook")?.with?.sens);
   const look = (p: Spot) => {
     let d = angleOf(p.x - me.x, p.y - me.y) - yaw;
     d = ((d % 360) + 540) % 360 - 180;
-    const px = Math.max(-MOUSE_MAX, Math.min(MOUSE_MAX, Math.trunc(d / 0.14)));
-    const py = Math.trunc(-(v[V.pitch] as number) / 0.14);
+    const px = Math.max(-MOUSE_MAX, Math.min(MOUSE_MAX, Math.trunc(d / sens)));
+    const py = Math.trunc(-(v[V.pitch] as number) / sens);
     if (px || py) out.push(`^${px},${py}`);
     return Math.abs(d);
   };

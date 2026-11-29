@@ -717,6 +717,7 @@
             "spread": 0,
             "push": 120,
             "kick": 8,
+            "owned": "",
             "ammo": "",
             "event": "shot"
           },
@@ -728,6 +729,7 @@
             "spread": 1.2,
             "push": 60,
             "kick": 5,
+            "owned": "hasRifle",
             "ammo": "rifleAmmo",
             "event": "rapid"
           },
@@ -739,6 +741,7 @@
             "spread": 6,
             "push": 90,
             "kick": 14,
+            "owned": "hasShotgun",
             "ammo": "shotgunAmmo",
             "event": "blast"
           }
@@ -746,7 +749,9 @@
         "hitEvent": "hit",
         "killEvent": "kill",
         "emptyEvent": "empty",
-        "shotEvents": ["shot","rapid","blast"]
+        "shotEvents": ["shot","rapid","blast"],
+        "markTicks": 10,
+        "flashTicks": 6
       }
     },
     {
@@ -756,18 +761,44 @@
         "walls": "wall",
         "orb": "orb",
         "orbSpeed": 430,
+        "muzzle": 30,
+        "head": 0.7,
+        "fan": 14,
+        "fanDamage": 0.5,
         "stunTicks": 14,
+        "stunDrag": 0.85,
+        "recover": 18,
+        "slack": 24,
+        "stopAt": 0.8,
         "deadTicks": 110,
         "eye": 60,
         "hurtEvent": "hurt",
         "shootEvent": "shoot",
-        "summon": "robot_melee"
+        "summon": "robot_melee",
+        "summonGap": 30,
+        "spread": 4
       }
     },
     {"use":"move3d","with":{"tag":["small","big","giant"],"blocks":"wall"}},
     {"use":"move","with":{"tag":"orb"}},
-    {"use":"orbs","with":{"tag":"orb","who":"player","walls":"wall","spark":"spark","hurtEvent":"hurt"}},
-    {"use":"pickups","with":{"tag":"pickup","who":"player","reach":52,"event":"pickup","spin":90}},
+    {"use":"orbs","with":{"tag":"orb","who":"player","walls":"wall","spark":"spark","hurtEvent":"hurt","graze":4}},
+    {
+      "use": "pickups",
+      "with": {
+        "tag": "pickup",
+        "who": "player",
+        "reach": 52,
+        "event": "pickup",
+        "spin": 90,
+        "sayTicks": 150,
+        "kinds": {
+          "health": {"heal":35,"owned":"","take":"","ammo":{},"text":"수리 키트 +35"},
+          "rifle": {"heal":0,"owned":"hasRifle","take":"rifle","ammo":{"rifleAmmo":60},"text":"연사 소총! (무기 바꾸기: 휠·X)"},
+          "shotgun": {"heal":0,"owned":"hasShotgun","take":"shotgun","ammo":{"shotgunAmmo":16},"text":"산탄총!"},
+          "ammo": {"heal":0,"owned":"","take":"","ammo":{"rifleAmmo":40,"shotgunAmmo":10},"text":"탄약 보급"}
+        }
+      }
+    },
     {
       "use": "rooms",
       "with": {
@@ -861,7 +892,8 @@
         "fieldEvent": "lasers",
         "bossEvent": "bossup",
         "winScene": "clear",
-        "winTicks": 150
+        "winTicks": 150,
+        "sayTicks": 150
       }
     },
     {
@@ -917,7 +949,10 @@
         "x": 700,
         "y": 440,
         "bob": 7,
+        "bobSpeed": 9,
+        "walking": 40,
         "kick": 2.5,
+        "fireKick": 2,
         "pictures": {"blaster":"gun_blaster","rifle":"gun_rifle","shotgun":"gun_shotgun"},
         "fire": {"blaster":"gun_blaster_fire","rifle":"gun_rifle_fire","shotgun":"gun_shotgun_fire"}
       }

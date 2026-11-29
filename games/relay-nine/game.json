@@ -54,7 +54,8 @@
     "pause": 0,
     "mark": "",
     "gunName": "블래스터",
-    "zone": ""
+    "zone": "",
+    "hurtTicks": 24
   },
   "startScene": "title",
   "components": {
@@ -81,7 +82,7 @@
     "target": {},
     "orb": {"damage":8,"vz":0},
     "spark": {},
-    "pickup": {"kind":"health","amount":30},
+    "pickup": {"kind":"health"},
     "dancer": {},
     "anchor": {},
     "field": {},
