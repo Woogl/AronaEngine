@@ -1,4 +1,4 @@
-// 변경 조각으로 버전 올리기 (`npm run release`, main 에 머지되면 .github/workflows/release.yml 이 실행). PR 은 버전·변경 로그를 직접 고치지 않고 changes/<이름>.md 조각을 더한다.
+// 변경 조각으로 버전 올리기 (`npm run release`, 최신 main 에서 돌려 그 변경만 담은 release PR 로 낸다. docs/rules/merge.md). PR 은 버전·변경 로그를 직접 고치지 않고 changes/<이름>.md 조각을 더한다.
 // 조각 = 첫 줄 major|minor|patch + 변경 로그 글. 쌓인 조각 중 가장 큰 단계로 package.json 버전을 (package-lock.json 도) 올리고 CHANGELOG.md 맨 위에 "## 새 버전" 항목을 넣은 뒤 조각을 지운다. 조각이 없으면 아무것도 하지 않는다.
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
