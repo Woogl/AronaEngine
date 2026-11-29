@@ -2,8 +2,6 @@
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
 import { num, ref, str, system, emits, arr, stageOf, tags } from "../../engine/sim/params.ts";
-import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as shoot from "../../modules/shoot/index.ts";
 import type { Ctx, SystemRegistry, Vec } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
@@ -226,4 +224,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...shoot.systems, paddleControl, rules };
+export const systems: SystemRegistry = { paddleControl, rules };

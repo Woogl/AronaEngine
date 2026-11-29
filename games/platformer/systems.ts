@@ -1,12 +1,6 @@
 // Platformer 전용 시스템: 게임 규칙(코인·밟기·죽음·재시작·골·제한 시간)과 6스테이지의 저절로 달리기(dash). 이동·충돌·적 같은 메커니즘은 빌트인. 수치·프리팹 이름은 game.json 의 with 파라미터.
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { emits, num, ref, system } from "../../engine/sim/params.ts";
-import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as inputMove from "../../modules/input-move/index.ts";
-import * as jump from "../../modules/jump/index.ts";
-import * as motionState from "../../modules/motion-state/index.ts";
-import * as patrol from "../../modules/patrol/index.ts";
-import * as stomp from "../../modules/stomp/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
@@ -116,4 +110,4 @@ const stage = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems, ...jump.systems, ...motionState.systems, ...patrol.systems, ...stomp.systems, shuttle, dash, rules, checkpoint, stage };
+export const systems: SystemRegistry = { shuttle, dash, rules, checkpoint, stage };

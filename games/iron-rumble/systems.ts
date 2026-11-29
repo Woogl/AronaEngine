@@ -2,16 +2,6 @@
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, ref, system } from "../../engine/sim/params.ts";
 import { cosSin } from "../../engine/sim/math.ts";
-import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as hurt from "../../modules/hurt/index.ts";
-import * as motionState from "../../modules/motion-state/index.ts";
-import * as patrol from "../../modules/patrol/index.ts";
-import * as phases from "../../modules/phases/index.ts";
-import * as inputMove from "../../modules/input-move/index.ts";
-import * as jump from "../../modules/jump/index.ts";
-import * as spawner from "../../modules/spawner/index.ts";
-import * as shoot from "../../modules/shoot/index.ts";
-import * as stomp from "../../modules/stomp/index.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
@@ -369,15 +359,6 @@ const hover = system(
 );
 
 export const systems: SystemRegistry = {
-  ...builtinSystems,
-  ...inputMove.systems, ...jump.systems,
-  ...motionState.systems,
-  ...patrol.systems,
-  ...stomp.systems,
-  ...spawner.systems,
-  ...phases.systems,
-  ...shoot.systems,
-  ...hurt.systems,
   rules,
   gunPhase,
   pose,

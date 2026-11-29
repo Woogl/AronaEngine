@@ -10,7 +10,7 @@ games/<id>/
   main.ts        필수. 브라우저 진입점: boot(def, systems)
   bots.ts        필수. 봇 하나 이상
   <id>.test.ts   필수. gameContract + 게임별 계약
-  systems.ts     선택. 게임 전용 시스템
+  systems.ts     선택. 게임 전용 시스템만
   thumbnail.png  선택. game.json 에 "thumbnail": { "image": "thumbnail.png" } 로 선언했을 때만
   prefabs/ scenes/ sprites/ components/ animations/ sounds/ music/ particles/ dialogues/
                  선택. <이름>.json 하나에 항목 하나 (예: prefabs/enemy.json = 프리팹 "enemy"). 첫 줄
@@ -26,7 +26,7 @@ games/<id>/
 
 ## 새 게임 만들기
 샘플 게임은 **장르마다 하나**다. 새 엔진 기능은 새 게임을 만들지 않고 맞는 장르의 샘플에 넣어 보여 준다. 새 게임은 샘플에 없는 장르일 때만 만든다.
-1. `npm run new -- <id> --title "제목"` 으로 만든다. 늘 **빈 템플릿**(타이틀 씬 + 움직이는 자리표시 플레이어, 분홍·검정 체커 그림과 삑 소리)이라 그림·배경·음악·효과음을 게임마다 새로 만든다 (샘플끼리 같아 보이지 않게). 만든 직후 `npm run check`·`smoke` 를 통과한다. 다른 게임을 복사해서 시작하지 않는다: 필요한 기능은 `schema/systems.md` 에서 골라 `systems.ts` 에서 모듈을 켜고 game.json 에 넣는다. 다른 게임은 참고로 읽기만 한다.
+1. `npm run new -- <id> --title "제목"` 으로 만든다. 늘 **빈 템플릿**(타이틀 씬 + 움직이는 자리표시 플레이어, 분홍·검정 체커 그림과 삑 소리)이라 그림·배경·음악·효과음을 게임마다 새로 만든다 (샘플끼리 같아 보이지 않게). 만든 직후 `npm run check`·`smoke` 를 통과한다. 다른 게임을 복사해서 시작하지 않는다: 필요한 기능은 `schema/systems.md` 에서 골라 game.json `systems` 에 넣는다. 다른 게임은 참고로 읽기만 한다.
 2. `game.json` 수정 → `npm run sim -- <id>` 가 정의 오류를 먼저 알려준다.
 3. `bots.ts` 에 게임을 플레이하는 봇 작성: `Policy = (state, def) => 액션 이름[]` (`engine/sim/headless.ts`). 엔티티는 `entities(state)`·`entitiesWith`·`has` 로, 타일은 `def` 로 읽는다.
 4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이·썸네일·UI 감사 공통 계약. UI 감사는 씬마다 첫 화면과 봇 플레이 중 버튼이 화면 안·안 겹침·방향 키로 모두 닿는지 본다) 한 줄과 그 게임만의 동작 계약을 작성.
@@ -35,7 +35,7 @@ games/<id>/
 
 ## 레시피
 - **게임에 컴포넌트:** game.json `components` 에 `{ 필드: 기본값 }` → 프리팹 `components` 에 붙임 → 시스템 `tag`·`"이름.필드"` 로 사용 → `npm run sim -- <id>` (검증기가 오타를 잡는다).
-- **기능 모듈 켜기:** `schema/systems.md` "기능 모듈" 절의 모듈은 `systems.ts` 에서 `import * as patrol from "../../modules/patrol/index.ts"` → `{ ...builtinSystems, ...patrol.systems }`, 그 뒤 game.json `systems` 에 `{ "use": "patrol", ... }`.
-- **게임 전용 시스템:** `games/<id>/systems.ts` 에 `system(shape, 설명, run)` → `export const systems = { ...builtinSystems, 이름 }` → game.json `systems` 의 맞는 순서에 `{ "use", "with" }` → 게임 계약 테스트. 시스템 작성 규칙은 [code.md](code.md).
+- **기능 모듈 켜기·끄기:** 빌트인처럼 game.json `systems` 에 `{ "use": "patrol", ... }` 를 적으면 켜지고 지우면 꺼진다. 코드는 고치지 않는다 (조립이 쓰는 모듈만 `systems.gen.ts` 에 넣는다).
+- **게임 전용 시스템:** `games/<id>/systems.ts` 에 `system(shape, 설명, run)` → `export const systems: SystemRegistry = { 이름 }` (게임 시스템만) → game.json `systems` 의 맞는 순서에 `{ "use", "with" }` → 게임 계약 테스트. 시스템 작성 규칙은 [code.md](code.md).
 
 game.json 의 2D 기능(컴포넌트·프리팹·입력·타일맵·카메라·물리)은 [game-2d.md](game-2d.md), 그림·연출은 [game-art.md](game-art.md), 씬·씬 겹치기는 [game-flow.md](game-flow.md).

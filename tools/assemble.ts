@@ -5,12 +5,13 @@
 //   npm run assemble            모든 게임 조립
 //   npm run assemble -- --check 조립 결과가 game.gen.json 과 같은지만 검사 (다르면 실패)
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { createRequire } from "node:module";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BUILTIN_COMPONENTS, withSystemComponents } from "../engine/sim/components.ts";
-import type { GameDef } from "../engine/sim/types.ts";
+import type { GameDef, SystemRegistry } from "../engine/sim/types.ts";
 import type { Report } from "../engine/sim/params.ts";
-import { allSystems } from "./modules.ts";
+import { allSystems, modules } from "./modules.ts";
 import { FIXED_EVENTS } from "../engine/sim/validate.ts";
 import { formatJson } from "./format.ts";
 import { asepriteToParts } from "./aseprite.ts";
@@ -26,6 +27,8 @@ export const MAPS_DIR = "maps";
 export const IMAGES_DIR = "images";
 /** 이름 상수 (생성물). 게임 코드가 문자열 대신 C.player·F.health.hp·V.lives·E.hit 로 써서 오타·이름 바꾸기를 타입 오류로 잡는다 */
 export const COMPONENTS_FILE = "components.gen.ts";
+/** 시스템 목록 (생성물): 빌트인 + game.json 이 use 로 켠 기능 모듈만 + 게임 전용 시스템(systems.ts 의 systems). index.ts·main.ts 가 이것을 쓴다 */
+export const SYSTEMS_FILE = "systems.gen.ts";
 export const PART_NAME = /^[a-z0-9_]+$/; // 소문자 snake_case (docs/rules/naming.md, 대소문자만 다른 파일이 OS 마다 다르게 동작하지 않게)
 const BOM = /^﻿/;
 
@@ -203,35 +206,61 @@ function varTypes(def: Record<string, unknown>): [string, string][] {
   return [...types].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-/** 빌트인·기능 모듈 시스템이 발생시키는 이벤트 이름 (with 의 emits 파라미터, 씬 포함) + 고정 이름 이벤트(scene) */
-function eventNames(def: Record<string, unknown>): string[] {
-  const names = new Set<string>(FIXED_EVENTS);
+/** game.json 과 씬들의 systems 항목 ({ use, with }) 전부 */
+function systemItems(def: Record<string, unknown>): LooseSystem[] {
   const lists = [def.systems, ...Object.values(record(def.scenes)).map((sc) => record(sc).systems)];
-  for (const list of lists) {
-    if (!Array.isArray(list)) continue;
-    for (const item of list as unknown[]) {
-      const s: LooseSystem = record(item);
-      const sys = typeof s.use === "string" && Object.hasOwn(allSystems, s.use) ? allSystems[s.use] : undefined;
-      if (!sys) continue;
-      const r: Report = { errors: [], refs: [] };
-      sys.params.check(s.with ?? {}, "", r);
-      for (const ref of r.refs) if (ref.kind === "emits") names.add(ref.name);
-    }
+  return lists.flatMap((list) => (Array.isArray(list) ? (list as unknown[]).map((item): LooseSystem => record(item)) : []));
+}
+
+/** 시스템이 발생시키는 이벤트 이름 (with 의 emits 파라미터, 씬 포함: 빌트인·기능 모듈 + 게임 전용 시스템 own) + 고정 이름 이벤트(scene) */
+function eventNames(def: Record<string, unknown>, own: SystemRegistry): string[] {
+  const names = new Set<string>(FIXED_EVENTS);
+  const known: SystemRegistry = { ...allSystems, ...own };
+  for (const s of systemItems(def)) {
+    const sys = typeof s.use === "string" && Object.hasOwn(known, s.use) ? known[s.use] : undefined;
+    if (!sys) continue;
+    const r: Report = { errors: [], refs: [] };
+    sys.params.check(s.with ?? {}, "", r);
+    for (const ref of r.refs) if (ref.kind === "emits") names.add(ref.name);
   }
   return [...names].sort();
 }
 
+/** game.json(씬 포함)이 use 로 켠 시스템이 들어 있는 기능 모듈 이름 (이름 순) */
+export function usedModules(def: Record<string, unknown>): string[] {
+  const used = new Set(systemItems(def).map((s) => s.use));
+  return modules.filter((m) => Object.keys(m.systems).some((k) => used.has(k))).map((m) => m.name);
+}
+
+/** 모듈 폴더 이름(케밥, 글자로 시작) → import 이름 (카멜 + Module, 생성 코드의 builtinSystems·own 과 겹치지 않게) */
+const camel = (name: string) => `${name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase())}Module`;
+
+/** systems.gen.ts 내용: 빌트인 + 쓰는 기능 모듈 + 게임 전용 시스템 (ownFile: 게임 폴더에 systems.ts 가 있는가) */
+export function systemsSource(def: Record<string, unknown>, ownFile: boolean): string {
+  const mods = usedModules(def);
+  return [
+    "// 생성물 (npm run assemble, 커밋 안 함): 이 게임의 시스템 목록 = 빌트인 + game.json 이 use 로 켠 기능 모듈만 + 게임 전용 시스템(systems.ts). 모듈을 켜고 끄려면 game.json 의 systems 만 고친다.",
+    'import { builtinSystems } from "../../engine/sim/systems.ts";',
+    'import type { SystemRegistry } from "../../engine/sim/types.ts";',
+    ...mods.map((m) => `import { systems as ${camel(m)} } from "../../modules/${m}/index.ts";`),
+    ...(ownFile ? ['import { systems as own } from "./systems.ts";'] : []),
+    "",
+    `export const systems: SystemRegistry = { ${["builtinSystems", ...mods.map(camel), ...(ownFile ? ["own"] : [])].map((n) => `...${n}`).join(", ")} };`,
+    "",
+  ].join("\n");
+}
+
 const constMap = (name: string, keys: string[]) => [`export const ${name} = {`, ...keys.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(k)},`), "} as const;"];
 
-/** 조립된 정의 → components.gen.ts 내용 (컴포넌트 C·필드 F·변수 V·빌트인이 내는 이벤트 E) */
-export function componentsSource(def: Record<string, unknown>): string {
+/** 조립된 정의 → components.gen.ts 내용 (컴포넌트 C·필드 F·변수 V·시스템이 내는 이벤트 E). gameSystems = 게임 전용 시스템 (그 emits 도 E 에 넣는다) */
+export function componentsSource(def: Record<string, unknown>, gameSystems: SystemRegistry = {}): string {
   const own = (typeof def.components === "object" && def.components !== null ? def.components : {}) as Record<string, Record<string, unknown>>;
   const all: Record<string, string[]> = {};
   for (const [name, c] of Object.entries(BUILTIN_COMPONENTS)) all[name] = Object.keys(c.fields);
   for (const [name, fields] of Object.entries(own)) all[name] = Object.keys(fields ?? {});
   const names = Object.keys(all).sort();
   const lines = [
-    "// 생성물 (npm run assemble, 커밋 안 함): 이 게임의 컴포넌트 이름(C)·필드 경로(F)·변수(V, 타입이 붙은 vars(ctx.game))·빌트인 시스템이 내는 이벤트(E). 문자열 대신 쓰면 오타·이름 바꾸기가 타입 오류가 된다. 키는 이름이 규칙에 어긋나도 깨지지 않게 따옴표로 쓴다.",
+    "// 생성물 (npm run assemble, 커밋 안 함): 이 게임의 컴포넌트 이름(C)·필드 경로(F)·변수(V, 타입이 붙은 vars(ctx.game))·시스템(빌트인·모듈·게임 전용)이 emits 파라미터로 내는 이벤트(E). 문자열 대신 쓰면 오타·이름 바꾸기가 타입 오류가 된다. 키는 이름이 규칙에 어긋나도 깨지지 않게 따옴표로 쓴다.",
     ...constMap("C", names),
     "export const F = {",
     ...names.map((n) => `  ${JSON.stringify(n)}: {${all[n].length ? ` ${all[n].map((f) => `${JSON.stringify(f)}: ${JSON.stringify(`${n}.${f}`)}`).join(", ")} ` : ""}},`),
@@ -243,7 +272,7 @@ export function componentsSource(def: Record<string, unknown>): string {
     "};",
     "/** 이 게임의 vars 를 타입이 붙은 채로 읽고 쓴다: 시스템은 const v = vars(ctx.game); v[V.score] += 1, 봇·테스트는 vars(state) */",
     "export const vars = (s: { vars: object }): GameVars => s.vars as GameVars;",
-    ...constMap("E", eventNames(def)),
+    ...constMap("E", eventNames(def, gameSystems)),
     "",
   ];
   return lines.join("\n");
@@ -256,6 +285,21 @@ const writeIfChanged = (path: string, text: string, check: boolean, errs: string
   else writeFileSync(path, text);
 };
 
+const requireHere = createRequire(import.meta.url);
+/** games/<id>/systems.ts 의 게임 전용 시스템 (없으면 {}). 읽지 못하면 errs 에 */
+function ownSystems(dir: string, errs: string[]): SystemRegistry {
+  const path = join(dir, "systems.ts");
+  if (!existsSync(path)) return {};
+  try {
+    // 한 프로세스에서는 처음 읽은 systems.ts 가 남는다 (require(esm) 캐시는 지울 수 없다): 개발 서버를 켠 채 emits 시스템을 더하면 서버를 다시 켜야 E 에 생긴다
+    const mod = requireHere(resolve(path)) as { systems?: SystemRegistry };
+    return mod.systems ?? {};
+  } catch (e) {
+    errs.push(`${path.replaceAll("\\", "/")}: 읽지 못했다 (${(e as Error).message})`);
+    return {};
+  }
+}
+
 /** 모든 게임을 조립해 game.gen.json 을 쓴다 (check 면 쓰지 않고 다른지만 본다). 오류 목록을 돌려준다 */
 export function assembleAll(root = "games", check = false): string[] {
   const errs: string[] = [];
@@ -264,7 +308,13 @@ export function assembleAll(root = "games", check = false): string[] {
     errs.push(...errors);
     if (errors.length) continue;
     writeIfChanged(join(dir, GEN_FILE), formatJson(def), check, errs, "조립 결과와 다르다 (npm run assemble)");
-    writeIfChanged(join(dir, COMPONENTS_FILE), componentsSource(def), check, errs, "컴포넌트 상수가 정의와 다르다 (npm run assemble)");
+    // 게임 전용 시스템의 emits 도 E 에 넣으려면 systems.ts 를 읽어야 하는데, systems.ts 는 components.gen.ts 를 import 한다.
+    // 그래서 처음(파일이 없을 때)은 게임 시스템 없이 한 번 쓰고, systems.ts 를 읽은 뒤 다시 만든다 (시스템 모양은 E 값에 기대지 않는다)
+    const compPath = join(dir, COMPONENTS_FILE);
+    if (!check && !existsSync(compPath)) writeFileSync(compPath, componentsSource(def));
+    const own = ownSystems(dir, errs);
+    writeIfChanged(compPath, componentsSource(def, own), check, errs, "컴포넌트 상수가 정의와 다르다 (npm run assemble)");
+    writeIfChanged(join(dir, SYSTEMS_FILE), systemsSource(def, existsSync(join(dir, "systems.ts"))), check, errs, "시스템 목록이 정의와 다르다 (npm run assemble)");
   }
   return errs;
 }

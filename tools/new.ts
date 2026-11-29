@@ -1,5 +1,5 @@
 // 새 게임 만들기 (`npm run new -- <id> [--title "제목"]`): 바로 `npm run check` 를 통과하는 빈 템플릿 게임 폴더를 만든다.
-//   - 타이틀 씬 + 움직이는 자리표시 플레이어, 교체용 자리표시 그림·소리. 다른 게임을 복사하지 않고, 필요한 기능 모듈을 systems.ts 에서 켠다
+//   - 타이틀 씬 + 움직이는 자리표시 플레이어, 교체용 자리표시 그림·소리. 다른 게임을 복사하지 않고, 필요한 기능 모듈은 game.json systems 의 use 로 켠다
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
@@ -57,20 +57,18 @@ function templateFiles(id: string, title: string): Record<string, string> {
     "index.ts": `// 게임 모듈 진입점 (헤드리스/테스트/CLI 용). 모든 게임은 { def, systems, bots } 를 export 한다.
 import json from "./game.gen.json" with { type: "json" };
 import type { GameDef } from "../../engine/sim/types.ts";
-export { systems } from "./systems.ts";
+export { systems } from "./systems.gen.ts";
 export { bots } from "./bots.ts";
 export const def = json as GameDef;
 `,
     "main.ts": `import def from "./game.gen.json" with { type: "json" };
 import { boot } from "../../engine/browser/browser.ts";
 import type { GameDef } from "../../engine/sim/types.ts";
-import { systems } from "./systems.ts";
+import { systems } from "./systems.gen.ts";
 
 boot(def as GameDef, systems);
 `,
-    "systems.ts": `// ${title.replace(/\s+/g, " ")} 시스템 목록: 빌트인 + 쓰는 기능 모듈. 게임 전용 시스템은 여기에 system(...) 으로 더한다.
-import { builtinSystems } from "../../engine/sim/systems.ts";
-import * as inputMove from "../../modules/input-move/index.ts";
+    "systems.ts": `// ${title.replace(/\s+/g, " ")} 전용 시스템 (게임 규칙). 빌트인·기능 모듈은 game.json systems 의 use 로만 켠다 (조립이 systems.gen.ts 에서 합친다).
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 
 // 게임 규칙 예시 (ctx 멤버는 docs/rules/code.md "시스템 작성"). game.json 에 vars.score 와 overlap 이벤트를 두고
@@ -85,7 +83,7 @@ import type { SystemRegistry } from "../../engine/sim/types.ts";
 //   });
 //   그리고 아래 systems 에 collect 를 더한다.
 
-export const systems: SystemRegistry = { ...builtinSystems, ...inputMove.systems };
+export const systems: SystemRegistry = {};
 `,
     "bots.ts": `// 플레이테스트 봇 (하한 → 상한 순). 타이틀(플레이어가 없는 씬)에서는 start 로 시작한다. 게임 규칙을 만들면 숙련 봇으로 바꾼다.
 import type { Policy } from "../../engine/sim/headless.ts";

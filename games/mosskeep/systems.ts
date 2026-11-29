@@ -1,7 +1,6 @@
 // Moss Keep 전용 시스템: 한 칸씩 걷기(상자 밀기·열쇠 문), 줍기, 가방, 말 걸기, 설정, 대화의 분기. 수치·이름은 game.json 의 with.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, obj, ref, str, system } from "../../engine/sim/params.ts";
-import { builtinSystems } from "../../engine/sim/systems.ts";
 import { tileAt } from "../../engine/sim/tilemap.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, F, V, vars } from "./components.gen.ts";
@@ -188,4 +187,4 @@ const talk = system(
   },
 );
 
-export const systems: SystemRegistry = { ...builtinSystems, gridWalk, collect, bag, interact, settings, talk };
+export const systems: SystemRegistry = { gridWalk, collect, bag, interact, settings, talk };

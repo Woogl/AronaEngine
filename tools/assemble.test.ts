@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { assembleAll, assembleGame } from "./assemble.ts";
+import { assembleAll, assembleGame, componentsSource, systemsSource, usedModules } from "./assemble.ts";
+import { emits, system } from "../engine/sim/params.ts";
 
 test("저장소 게임의 game.gen.json 이 항목 파일과 일치한다 (아니면 npm run assemble)", () => {
   assert.deepEqual(assembleAll("games", true), []);
@@ -191,4 +192,22 @@ test("images/<이름>.json: 짝 PNG 가 없거나, 만든 이름이 이미 있�
   } finally {
     rmSync(root, { recursive: true });
   }
+});
+
+test("시스템 목록: game.json(씬 포함)이 use 로 켠 기능 모듈만 import 하고, 게임 전용 시스템은 systems.ts 가 있을 때만", () => {
+  const def = { systems: [{ use: "move" }, { use: "inputMove" }], scenes: { play: { systems: [{ use: "jump" }, { use: "rules" }] } } };
+  assert.deepEqual(usedModules(def), ["input-move", "jump"]);
+  const src = systemsSource(def, true);
+  assert.match(src, /import \{ systems as inputMoveModule \} from "\.\.\/\.\.\/modules\/input-move\/index\.ts";/);
+  assert.match(src, /import \{ systems as own \} from "\.\/systems\.ts";/);
+  assert.match(src, /\{ \.\.\.builtinSystems, \.\.\.inputMoveModule, \.\.\.jumpModule, \.\.\.own \}/);
+  assert.doesNotMatch(src, /modules\/patrol/);
+  assert.doesNotMatch(systemsSource({ systems: [{ use: "move" }] }, false), /own|modules\//);
+});
+
+test("이벤트 상수 E: 게임 전용 시스템이 emits 파라미터로 내는 이벤트도 들어간다", () => {
+  const gameSystems = { reachFlag: system({ event: emits() }, "깃발에 닿으면 event", () => {}) };
+  const def = { systems: [{ use: "reachFlag", with: { event: "checkpoint" } }] };
+  assert.doesNotMatch(componentsSource(def), /"checkpoint": "checkpoint"/);
+  assert.match(componentsSource(def, gameSystems), /"checkpoint": "checkpoint"/);
 });

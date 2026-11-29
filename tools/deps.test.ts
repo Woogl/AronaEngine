@@ -54,7 +54,7 @@ test("엔진마다 결과가 다른 Math 함수와 ** 를 잡는다 (sqrt·floor
   assert.equal(hit('// Math.sin\nconst s = "Math.cos"; Math.sqrt(x * x); Math.floor(Math.PI * Math.SQRT1_2); Math.round(x); o.sin(1); /** x ** 2 */'), undefined);
 });
 
-test("기능 모듈: 엔진 공개 API 만 쓰고, 다른 모듈·게임을 모르며, 엔진은 모듈을 모른다. 게임은 모듈의 index.ts 만", () => {
+test("기능 모듈: 엔진 공개 API 만 쓰고, 다른 모듈·게임을 모르며, 엔진은 모듈을 모른다. 게임은 모듈을 import 하지 않고 조립 생성물 systems.gen.ts 만 모듈의 index.ts 를", () => {
   assert.equal(violation("modules/patrol/index.ts", "../../engine/sim/ecs.ts"), undefined);
   assert.equal(violation("modules/patrol/index.ts", "./helper.ts"), undefined);
   assert.match(violation("modules/patrol/index.ts", "../stomp/index.ts") ?? "", /모듈끼리/);
@@ -63,6 +63,8 @@ test("기능 모듈: 엔진 공개 API 만 쓰고, 다른 모듈·게임을 모�
   assert.equal(violation("modules/patrol/patrol.test.ts", "../../engine/sim/world.ts"), undefined);
   assert.match(violation("modules/patrol/index.ts", "node:fs") ?? "", /node:/);
   assert.match(violation("engine/sim/systems.ts", "../../modules/patrol/index.ts") ?? "", /engine 밖/);
-  assert.equal(violation("games/ember-crypt/systems.ts", "../../modules/spawner/index.ts"), undefined);
-  assert.match(violation("games/ember-crypt/systems.ts", "../../modules/spawner/other.ts") ?? "", /index\.ts 만/);
+  assert.equal(violation("games/ember-crypt/systems.gen.ts", "../../modules/spawner/index.ts"), undefined);
+  assert.match(violation("games/ember-crypt/systems.gen.ts", "../../modules/spawner/other.ts") ?? "", /use 로 켜면/);
+  assert.match(violation("games/ember-crypt/systems.ts", "../../modules/spawner/index.ts") ?? "", /use 로 켜면/);
+  assert.match(violation("games/ember-crypt/bots.ts", "../../modules/spawner/index.ts") ?? "", /use 로 켜면/);
 });

@@ -3,11 +3,7 @@
 import { core, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
 import { emits, num, ref, str, system } from "../../engine/sim/params.ts";
-import { builtinSystems } from "../../engine/sim/systems.ts";
 import { findPath, raycast, solidAt } from "../../engine/sim/tilemap.ts";
-import * as hurt from "../../modules/hurt/index.ts";
-import * as motionState from "../../modules/motion-state/index.ts";
-import * as shoot from "../../modules/shoot/index.ts";
 import type { Ctx, SystemRegistry, Vec } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
@@ -462,4 +458,4 @@ const fxFade = system({ grow: num(), fadeTicks: num() }, "fx 엔티티의 look.s
   }
 });
 
-export const systems: SystemRegistry = { ...builtinSystems, ...hurt.systems, ...motionState.systems, ...shoot.systems, heroControl, foeAI, orient, combat, fxFade };
+export const systems: SystemRegistry = { heroControl, foeAI, orient, combat, fxFade };

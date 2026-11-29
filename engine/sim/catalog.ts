@@ -34,7 +34,7 @@ export function systemsMarkdown(modules: ModuleInfo[]): string {
     "",
     "## 기능 모듈",
     "",
-    "게임이 골라 켠다: `games/<id>/systems.ts` 에서 `import * as 이름 from \"../../modules/<모듈>/index.ts\"` 후 `{ ...builtinSystems, ...이름.systems, ... }`.",
+    "빌트인처럼 game.json `systems` 에 `{ use, with }` 로 적기만 하면 켜진다 (import 없음, 조립이 쓰는 모듈만 `games/<id>/systems.gen.ts` 에 넣는다).",
     "",
     ...mods,
     "",
