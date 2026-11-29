@@ -302,7 +302,7 @@ test("9분할(slice): 테두리가 0 인 쪽은 가운데 조각이 상자 너�
   assert.deepEqual(parts, [[30, 41], [30, 41], [30, 41]]);
 });
 
-test("2D 어둠(dark): 월드 층 뒤·HUD 앞에 shade 하나, glow 엔티티가 화면 좌표의 빛이 된다 (번호 순, 화면에 닿지 않는 빛은 뺀다)", () => {
+test("2D 어둠(dark): 월드 층 뒤·HUD 앞에 shade 하나, glow 엔티티가 화면 좌표의 빛이 된다 (화면에 닿지 않는 빛은 뺀다)", () => {
   const d = def({
     dark: "#202030",
     view: { width: 50, height: 40 },
