@@ -15,8 +15,8 @@ rem 다른 창의 서버가 켜져 있으면 그 서버가 node_modules 파일�
 node -e "require('net').connect(8000,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"
 if %errorlevel% equ 0 goto busy
 
-rem package-lock.json 이 마지막 설치 때와 같으면 건너뛴다 (git pull 로 의존성이 바뀌면 다시 설치)
-node -e "const f=require('fs'),h=require('crypto').createHash('sha1').update(f.readFileSync('package-lock.json')).digest('hex');let o='';try{o=f.readFileSync('node_modules/.play-lock','utf8')}catch{}process.exit(o===h?0:1)"
+rem package-lock.json 이 마지막 설치 때와 같고 package.json 의 패키지가 다 있으면 건너뛴다 (pull 로 바뀌었거나 설치가 깨졌으면 다시 설치)
+node -e "const f=require('fs'),p=JSON.parse(f.readFileSync('package.json','utf8')),h=require('crypto').createHash('sha1').update(f.readFileSync('package-lock.json')).digest('hex');let o='';try{o=f.readFileSync('node_modules/.play-lock','utf8')}catch{}const all=Object.keys({...p.dependencies,...p.devDependencies}).every(n=>f.existsSync('node_modules/'+n+'/package.json'));process.exit(o===h?(all?0:1):1)"
 if %errorlevel% equ 0 goto installed
 echo 필요한 파일을 내려받습니다 (처음이거나 업데이트 뒤 한 번). 1~2분 걸릴 수 있습니다...
 rem npm 은 음수 코드(-4048 등)로도 실패하므로 errorlevel 1 이 아니라 0 과 다른지 본다
@@ -28,7 +28,7 @@ node -e "const f=require('fs');f.writeFileSync('node_modules/.play-lock',require
 if exist dist\thumbs\*.png goto thumbs_ready
 echo 게임 목록 썸네일을 만드는 중입니다. 처음 한 번만 합니다...
 call npm run build >nul 2>nul && call npm run thumbs >nul 2>nul
-if errorlevel 1 echo 썸네일을 만들지 못했습니다. 그림 없이 목록만 보입니다.
+if %errorlevel% neq 0 echo 썸네일을 만들지 못했습니다. 그림 없이 목록만 보입니다.
 :thumbs_ready
 
 rem 서버가 응답하면 기본 브라우저로 연다 (최대 약 4분 기다림)
@@ -42,8 +42,8 @@ if %errorlevel% neq 0 goto fail
 exit /b 0
 
 :busy
-echo 게임 서버가 이미 다른 창에서 실행 중입니다 (8000 포트).
-echo 그 창을 닫은 뒤 run_arona.bat 을 다시 실행하세요.
+echo 8000 포트를 이미 쓰고 있습니다 (다른 run_arona.bat 창이나 다른 프로그램).
+echo 그 창이나 프로그램을 닫은 뒤 run_arona.bat 을 다시 실행하세요.
 pause
 exit /b 1
 
