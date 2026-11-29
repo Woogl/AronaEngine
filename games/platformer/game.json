@@ -3,11 +3,11 @@
   "schemaVersion": 1,
   "id": "platformer",
   "title": "Arona Run",
-  "description": "슬라임을 밟고 코인을 모으며 초원·버섯 숲·사막을 달려 슬라임 왕을 쓰러뜨리는 플랫포머.",
+  "description": "슬라임을 밟고 코인을 모으며 세 월드를 달려 슬라임 왕을 쓰러뜨리는 플랫포머.",
   "tickRate": 60,
-  "world": {"width":3840,"height":640,"background":"#c3e3ff"},
-  "view": {"width":960,"height":640},
-  "camera": {"follow":"cam","lookahead":96},
+  "world": {"width":1920,"height":320,"background":"#a9e4ff"},
+  "view": {"width":480,"height":320},
+  "camera": {"follow":"cam","lookahead":48},
   "pointer": true,
   "actions": {
     "left": {"keys":["ArrowLeft","a"]},
@@ -52,7 +52,7 @@
       "pickStage": ["스테이지 선택","Select a stage"],
       "back": ["뒤로","Back"],
       "world1": ["초원","Meadow"],
-      "world2": ["버섯 숲","Mushroom Woods"],
+      "world2": ["고원","Highland"],
       "world3": ["사막","Desert"],
       "retry": ["다시 도전","Retry"],
       "kingName": ["슬라임 왕","King Slime"],
@@ -61,10 +61,15 @@
   },
   "startScene": "title",
   "backdrop": {
-    "sky": ["#c3e3ff","#ddefff"],
+    "sky": ["#4cc9f0","#a9e4ff","#e0f7ff"],
     "layers": [
-      {"sprite":"bg_clouds","y":0,"scale":0.625,"parallax":0.08,"drift":8},
-      {"sprite":"bg_hills","y":210,"scale":0.625,"parallax":0.25,"fillBelow":"#2ecc71"}
+      {"sprite":"mountains","y":96,"scale":4,"parallax":0.05,"fillBelow":"#a3bde3"},
+      {"sprite":"cloud","y":30,"scale":3,"parallax":0.1,"gap":140,"drift":6},
+      {"sprite":"cloud","y":90,"scale":2,"parallax":0.2,"gap":230,"drift":10},
+      {"sprite":"hill_far","y":150,"scale":6,"parallax":0.2,"fillBelow":"#b7e4d4"},
+      {"sprite":"hill_near","y":205,"scale":4,"parallax":0.4,"fillBelow":"#86d19d"},
+      {"sprite":"treeline","y":226,"scale":3,"parallax":0.7,"fillBelow":"#4f9e6a"},
+      {"sprite":"water","y":282,"scale":2,"parallax":1,"drift":14,"fillBelow":"#1d4e89"}
     ]
   },
   "bgm": "level",
@@ -138,44 +143,96 @@
     }
   },
   "animations": {
-    "slime_walk": {"frames":["slime_a","slime_b"],"frameMs":250},
-    "snail_walk": {"frames":["snail_a","snail_b"],"frameMs":300},
+    "slime_walk": {"frames":["slime1","slime2"],"frameMs":250},
     "spiker_walk": {
       "rig": "spiker",
       "seconds": 0.6,
       "bones": {
-        "body": {"angle":[[0,-5],[0.5,5],[1,-5]],"y":[[0,0],[0.25,-3],[0.5,0],[0.75,-3],[1,0]]},
-        "spike": {"angle":[[0,10],[0.5,-10],[1,10]]}
+        "legBack": {"angle":[[0,28],[0.5,-28],[1,28]]},
+        "legFront": {"angle":[[0,-28],[0.5,28],[1,-28]]},
+        "body": {"angle":[[0,-4],[0.5,4],[1,-4]],"y":[[0,0],[0.25,-2],[0.5,0],[0.75,-2],[1,0]]}
       }
     },
-    "fire_walk": {"frames":["slime_fire_a","slime_fire_b"],"frameMs":200},
-    "coin_spin": {"frames":["coin","coin_side"],"frameMs":[900,120]},
-    "flag_wave": {"frames":["flag_a","flag_b"],"frameMs":250},
-    "checkpoint_on": {"frames":["checkpoint_a","checkpoint_b"],"frameMs":250},
-    "king_walk": {"frames":["king_a","king_b"],"frameMs":220},
-    "spring_boing": {"frames":["spring_out","spring"],"frameMs":[250,100],"loop":false}
+    "coin_spin": {"frames":["coin","coin","coin","coin_thin","coin_edge","coin_thin"],"frameMs":125},
+    "flag_wave": {"frames":["flag1","flag2"],"frameMs":250},
+    "king_walk": {"frames":["king1","king2"],"frameMs":220}
   },
   "particles": {
-    "dust": {"count":6,"speed":[40,120],"lifespan":0.3,"size":6,"colors":["#ffffff","#e2e8f0"],"angle":90,"spread":170},
-    "puff": {
-      "count": 8,
-      "speed": [60,180],
-      "lifespan": 0.35,
-      "size": 6,
-      "colors": ["#ffffff","#e9d5ff"],
+    "sparkle": {
+      "count": 12,
+      "speed": [60,160],
+      "lifespan": 0.5,
+      "size": 3,
+      "colors": ["#fcd34d","#fffbeb","#ffffff"],
+      "gravity": 200
+    },
+    "dust": {"count":8,"speed":[30,90],"lifespan":0.3,"size":3,"colors":["#f8fafc","#e2e8f0"],"angle":90,"spread":170},
+    "pop": {
+      "count": 16,
+      "speed": [60,200],
+      "lifespan": 0.5,
+      "size": 4,
+      "colors": ["#8ac926","#e9ffd0","#5a9216"],
       "gravity": 400,
       "angle": -90,
       "spread": 200
+    },
+    "burst": {
+      "count": 28,
+      "speed": [80,240],
+      "lifespan": 0.8,
+      "size": 4,
+      "colors": ["#ef476f","#ffd166","#ffffff"],
+      "gravity": 300
+    },
+    "confetti": {
+      "count": 40,
+      "speed": [120,320],
+      "lifespan": 1.2,
+      "size": 4,
+      "colors": ["#ef476f","#ffd166","#06d6a0","#118ab2"],
+      "gravity": 300,
+      "angle": -90,
+      "spread": 120
+    },
+    "slam": {
+      "count": 18,
+      "speed": [60,220],
+      "lifespan": 0.4,
+      "size": 4,
+      "colors": ["#ffe5b4","#fcbf49","#ffffff"],
+      "angle": -90,
+      "spread": 170,
+      "gravity": 500
+    },
+    "royal": {
+      "count": 60,
+      "speed": [100,360],
+      "lifespan": 1.4,
+      "size": 5,
+      "colors": ["#ffd166","#8ac926","#e9ffd0","#ef476f"],
+      "gravity": 350
     }
   },
-  "fx": {"jump":"dust","land":"dust","stomp":"puff","kinghit":"puff","kingland":"dust","bounce":"dust"},
-  "shake": {"hurt":8,"spiked":8,"fell":6,"kinghit":6,"kingland":8,"kingdown":12},
-  "transition": {"kind":"iris","seconds":0.6,"color":"#1e3a5f"},
+  "fx": {
+    "pickup": "sparkle",
+    "jump": "dust",
+    "land": "dust",
+    "stomp": "pop",
+    "hurt": "burst",
+    "spiked": "burst",
+    "goal": "confetti",
+    "kinghit": "pop",
+    "kingland": "slam",
+    "kingdown": "royal"
+  },
+  "shake": {"stomp":3,"hurt":7,"spiked":7,"fell":5,"land":1.5,"kinghit":6,"kingland":6,"kingdown":12},
+  "transition": {"kind":"iris","seconds":0.6,"color":"#0f172a"},
   "components": {
     "player": {},
     "cam": {},
     "ghost": {},
-    "enemy": {"corpse":""},
+    "enemy": {},
     "coin": {},
     "goal": {},
     "checkpoint": {},
@@ -185,52 +242,38 @@
     "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0},
     "stage_button": {"stage":0},
     "king": {"hp":6,"stun":0,"wait":0,"air":0},
-    "wave": {},
-    "spring": {},
-    "wide_button": {},
-    "small_button": {}
+    "wave": {}
   },
-  "ui": {"text":{"size":36},"button":{"w":256,"h":72,"color":"#1ea7e1","outline":"#ffffff"}},
+  "ui": {"text":{"size":18},"button":{"w":150,"h":40,"color":"#1e293b"}},
   "initial": [],
   "tilemap": {
-    "tileSize": 64,
+    "tileSize": 32,
     "legend": {
-      "#": {"solid":true,"sprite":"grass_top"},
-      "(": {"solid":true,"sprite":"grass_tl"},
-      ")": {"solid":true,"sprite":"grass_tr"},
-      "%": {"solid":true,"sprite":"grass_c"},
-      "[": {"solid":true,"sprite":"grass_l"},
-      "]": {"solid":true,"sprite":"grass_r"},
-      "*": {"solid":true,"sprite":"grass_one"},
-      "/": {"slope":"up","sprite":"grass_up"},
-      "\\": {"slope":"down","sprite":"grass_down"},
-      "^": {"hazard":true,"sprite":"spikes"},
-      "=": {"solid":true,"sprite":"bricks_brown"},
-      "b": {"sprite":"bush"},
-      "g": {"sprite":"grass"},
-      "r": {"sprite":"rock"},
-      "x": {"sprite":"sign_right"},
-      "w": {"sprite":"water_top"},
+      "#": {"solid":true,"sprite":"grass"},
+      "%": {"solid":true,"sprite":"dirt"},
+      "=": {"solid":true,"sprite":"brick"},
+      "^": {"hazard":true,"sprite":"spike"},
       "P": {"prefab":"player"},
       "o": {"prefab":"coin"},
       "e": {"prefab":"slime"},
       "s": {"prefab":"spiker"},
       "F": {"prefab":"flag"},
       "C": {"prefab":"checkpoint"},
-      "L": {"prefab":"lift"},
-      "J": {"prefab":"spring"}
+      "/": {"slope":"up","sprite":"grass_up"},
+      "\\": {"slope":"down","sprite":"grass_down"},
+      "L": {"prefab":"lift"}
     },
     "rows": [
       "                                                            ",
       "                                                           =",
-      "                         o                                 =",
-      "                 o      ooo                                =",
+      "                                                           =",
+      "                 o                                         =",
       "             ooo    o o o o              o o o             =",
       "            ===== L              o      =======       o o  =",
-      "     oooo                        *                         =",
-      " P x/####\\ r   e g g  r  J ^^  C %  o o  g  r  b     e  s F=",
-      "####%%%%%%#########)  (##########%#############)   (########",
-      "%%%%%%%%%%%%%%%%%%%]ww[%%%%%%%%%%%%%%%%%%%%%%%%]www[%%%%%%%%"
+      "     oooo                        #                         =",
+      " P  /####\\     e           ^^  C %  o o              e  s F=",
+      "####################  ###########%##############   #########",
+      "%%%%%%%%%%%%%%%%%%%%  %%%%%%%%%%%%%%%%%%%%%%%%%%   %%%%%%%%%"
     ]
   },
   "sounds": {
@@ -245,8 +288,7 @@
     "slam": {"wave":"sawtooth","freq":140,"freqEnd":40,"duration":0.25,"volume":0.2},
     "deny": {"wave":"square","freq":180,"freqEnd":120,"duration":0.12,"volume":0.1},
     "kinghit": {"wave":"square","freq":500,"freqEnd":90,"duration":0.3,"volume":0.18},
-    "pick": {"wave":"triangle","freq":660,"freqEnd":880,"duration":0.06,"volume":0.12},
-    "boing": {"wave":"sine","freq":260,"freqEnd":900,"duration":0.25,"volume":0.18}
+    "pick": {"wave":"triangle","freq":660,"freqEnd":880,"duration":0.06,"volume":0.12}
   },
   "sfx": {
     "jump": "jump",
@@ -263,24 +305,23 @@
     "kingland": "slam",
     "kingdown": "win",
     "locked": "deny",
-    "move": "pick",
-    "bounce": "boing"
+    "move": "pick"
   },
   "systems": [
     {"use":"shuttle"},
     {"use":"move","with":{"tag":"shuttle"}},
-    {"use":"inputMove","with":{"tag":"player","speed":400,"axes":"x","accel":3200,"decel":4800,"airControl":0.65}},
-    {"use":"jump","with":{"tag":"player","jump":1220,"jumpCut":0.45,"jumpEvent":"jump"}},
-    {"use":"patrol","with":{"tag":"enemy","speed":90}},
-    {"use":"patrol","with":{"tag":"spiker","speed":72}},
-    {"use":"gravity","with":{"tag":["player","enemy","spiker"],"g":3000,"maxFall":1520}},
-    {"use":"gravity","with":{"tag":"ghost","g":3000}},
+    {"use":"inputMove","with":{"tag":"player","speed":200,"axes":"x","accel":1600,"decel":2400,"airControl":0.65}},
+    {"use":"jump","with":{"tag":"player","jump":610,"jumpCut":0.45,"jumpEvent":"jump"}},
+    {"use":"patrol","with":{"tag":"enemy","speed":45}},
+    {"use":"patrol","with":{"tag":"spiker","speed":36}},
+    {"use":"gravity","with":{"tag":["player","enemy","spiker"],"g":1500,"maxFall":760}},
+    {"use":"gravity","with":{"tag":"ghost","g":1500}},
     {"use":"moveAndCollide","with":{"tag":"player","platforms":"platform","landEvent":"land"}},
     {"use":"touchHazard","with":{"tag":"player","event":"spiked"}},
-    {"use":"outside","with":{"tag":"player","sides":["bottom"],"margin":28,"event":"fell"}},
+    {"use":"outside","with":{"tag":"player","sides":["bottom"],"margin":14,"event":"fell"}},
     {"use":"moveAndCollide","with":{"tag":["enemy","spiker"]}},
     {"use":"move","with":{"tag":"ghost"}},
-    {"use":"motionState","with":{"tag":"player","minSpeed":40}},
+    {"use":"motionState","with":{"tag":"player","minSpeed":20}},
     {
       "use": "animate",
       "with": {
@@ -289,14 +330,7 @@
         "pictures": {"idle":"hero_idle","run":"hero_run","jump":"hero_air","fall":"hero_air"}
       }
     },
-    {
-      "use": "stomp",
-      "with": {"a":"player","b":"spring","stompEvent":"bounce","hitEvent":"bump","bounce":1300,"headMargin":12}
-    },
-    {
-      "use": "stomp",
-      "with": {"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hurt","bounce":840,"headMargin":12}
-    },
+    {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hurt","bounce":420}},
     {"use":"overlap","with":{"a":"player","b":"spiker","event":"hurt"}},
     {"use":"overlap","with":{"a":"player","b":"coin","event":"pickup"}},
     {"use":"overlap","with":{"a":"player","b":"goal","event":"goal"}},
@@ -305,20 +339,29 @@
       "use": "checkpoint",
       "with": {"reach":"reach","flag":"checkpoint","lit":"checkpoint_on","player":"player","event":"checkpoint"}
     },
+    {"use":"rules","with":{"corpse":"slime_dead","ghost":"ghost","coinValue":1,"deathLives":1}},
     {
-      "use": "rules",
-      "with": {"ghost":"ghost","coinValue":1,"deathLives":1,"spring":"bounce","springPicture":"spring_boing"}
+      "use": "tween",
+      "with": {
+        "tag": "coin",
+        "field": "look.scale",
+        "from": 1,
+        "to": 1.2,
+        "seconds": 0.6,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
     },
     {"use":"tween","with":{"tag":"squash","field":"look.alpha","from":1,"to":0,"seconds":0.5,"ease":"inQuad"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
-    {"use":"outside","with":{"tag":"ghost","margin":96,"destroy":true,"event":"respawn"}},
+    {"use":"outside","with":{"tag":"ghost","margin":48,"destroy":true,"event":"respawn"}},
     {"use":"stage","with":{"ghost":"ghost","timeEveryTicks":60,"timeStep":1}},
     {"use":"scenePush","with":{"scene":"pause","action":"pause"}}
   ],
   "hud": [
-    {"icon":"heart","repeat":"lives","x":20,"y":56,"size":36},
-    {"text":"{coins}","icon":"hud_coin","x":480,"y":56,"align":"center","size":36},
-    {"text":"TIME {time}","x":940,"y":56,"align":"right","size":32},
-    {"text":"{stageName}","x":24,"y":96,"size":24}
+    {"icon":"heart","repeat":"lives","x":12,"y":28,"size":18},
+    {"text":"{coins}","icon":"coin","x":240,"y":28,"align":"center","size":18},
+    {"text":"TIME {time}","x":468,"y":28,"align":"right","size":16},
+    {"text":"{stageName}","x":12,"y":48,"size":12}
   ]
 }

@@ -15,15 +15,17 @@
     "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]},
     "steer": {"keys":[],"mouse":["left"]},
     "precise": {"keys":["Shift"],"pad":["B","RB"],"label":"정밀"},
-    "online": {"keys":["o"],"label":"온라인"}
+    "online": {"keys":["o"],"label":"온라인"},
+    "music": {"keys":["m"],"label":"음악"}
   },
-  "vars": {"score":0,"damage":0,"best":0,"graze":0,"bossHp":400,"bossMax":400,"defeat":0},
+  "vars": {"score":0,"damage":0,"best":0,"graze":0,"bossHp":400,"bossMax":400,"defeat":0,"musicVol":100},
   "players": {
     "count": 2,
     "vars": {"score":0,"lives":0,"graze":0,"joined":false},
     "keys": [{"left":["a"],"right":["d"],"up":["w"],"down":["s"],"start":["f"],"precise":["g"]}]
   },
-  "save": {"vars":["best"]},
+  "save": {"vars":["best","musicVol"]},
+  "musicVolume": "musicVol",
   "startScene": "title",
   "online": "online",
   "backdrop": {
@@ -32,35 +34,7 @@
     "layers": [{"sprite":"nebula","x":0,"y":0,"scale":4,"parallax":0},{"sprite":"grid","x":0,"y":0,"parallax":0}]
   },
   "bgm": "boss",
-  "music": {
-    "title": {
-      "bpm": 96,
-      "voices": [
-        {"wave":"sine","volume":0.12,"notes":"D3 _ _ _ _ _ _ _ A#2 _ _ _ _ _ _ _ F2 _ _ _ _ _ _ _ C3 _ _ _ _ _ _ _"},
-        {
-          "wave": "square",
-          "volume": 0.025,
-          "notes": "D5 F5 A5 F5 D5 F5 A5 D6 A#4 D5 F5 D5 A#4 D5 F5 A#5 F4 A4 C5 A4 F4 A4 C5 F5 C5 E5 G5 E5 C5 E5 G5 C6"
-        }
-      ]
-    },
-    "boss": {
-      "bpm": 140,
-      "voices": [
-        {
-          "wave": "sawtooth",
-          "volume": 0.07,
-          "notes": "D2 D3 D2 D3 D2 D3 D2 D3 A#1 A#2 A#1 A#2 A#1 A#2 A#1 A#2 F1 F2 F1 F2 F1 F2 F1 F2 C2 C3 C2 C3 C2 C3 E2 E3"
-        },
-        {
-          "wave": "square",
-          "volume": 0.025,
-          "notes": "A5 - F5 - D5 - A5 G5 F5 - D5 - A#4 - F5 - A5 - C6 - A5 - F5 - G5 - E5 - C5 - E5 G5"
-        },
-        {"wave":"sine","volume":0.05,"notes":"D4 _ _ _ _ _ _ _ D4 _ _ _ _ _ _ _ C4 _ _ _ _ _ _ _ C4 _ _ _ E4 _ _ _"}
-      ]
-    }
-  },
+  "music": {"title":{"file":"title","bpm":180,"volume":0.7},"boss":{"file":"boss","bpm":174,"volume":0.7}},
   "animations": {
     "ship_fly": {"frames":["ship1","ship2"],"frameMs":83},
     "boss_spin": {"frames":["boss1","boss2","boss3","boss4"],"frameMs":100},
@@ -101,7 +75,17 @@
     },
     {
       "use": "shoot",
-      "with": {"tag":"boss","shot":"bullet","count":14,"everyTicks":24,"speed":130,"turn":9,"jitter":10,"spread":360}
+      "with": {
+        "tag": "boss",
+        "shot": "bullet",
+        "count": 14,
+        "everyBeats": 1,
+        "speed": 130,
+        "turn": 9,
+        "jitter": 10,
+        "spread": 360,
+        "fireEvent": "pulse"
+      }
     },
     {
       "use": "shoot",
@@ -109,7 +93,7 @@
         "tag": "boss",
         "shot": "bullet_gold",
         "count": 5,
-        "everyTicks": 50,
+        "everyBeats": 2,
         "speed": 190,
         "spread": 50,
         "aimAt": "player",
@@ -148,7 +132,7 @@
         "tag": "boss",
         "shot": "bullet",
         "count": 36,
-        "everyTicks": 30,
+        "everyBeats": 2,
         "speed": 70,
         "turn": 5,
         "states": ["phase3"],
@@ -213,13 +197,14 @@
   "fx": {"hurt":"burst","strike":"spark","graze":"glint","blast":"boom","defeat":"burst","down":"burst"},
   "shake": {"hurt":10,"blast":5,"defeat":16,"down":12},
   "sounds": {
-    "hit": {"wave":"square","freq":640,"freqEnd":60,"duration":0.32,"volume":0.16},
+    "hit": {"file":"hurt","volume":0.8},
     "tick": {"wave":"sine","freq":2200,"freqEnd":1700,"duration":0.025,"volume":0.04},
     "graze": {"wave":"triangle","freq":3200,"freqEnd":2600,"duration":0.03,"volume":0.03},
-    "blast": {"wave":"sawtooth","freq":180,"freqEnd":30,"duration":0.4,"volume":0.18},
-    "start": {"wave":"sawtooth","freq":220,"freqEnd":880,"duration":0.25,"volume":0.12}
+    "blast": {"file":"blast","volume":0.5},
+    "start": {"file":"start","volume":0.6},
+    "down": {"file":"down","volume":0.8}
   },
-  "sfx": {"hurt":"hit","strike":"tick","graze":"graze","blast":"blast","defeat":"blast","scene":"start","down":"blast"},
+  "sfx": {"hurt":"hit","strike":"tick","graze":"graze","blast":"blast","defeat":"blast","scene":"start","down":"down"},
   "hud": [
     {"icon":"heart","repeat":"p1.lives","x":12,"y":30,"size":18},
     {"text":"{p1.score}","x":12,"y":66,"size":13,"color":"#00f0ff"},
@@ -232,6 +217,6 @@
     "bloom": {"strength":1.6,"threshold":0.3,"radius":12},
     "vignette": 0.5,
     "aberration": 1.2,
-    "ripple": {"hurt":14,"defeat":40}
+    "ripple": {"hurt":14,"defeat":40,"pulse":3}
   }
 }
