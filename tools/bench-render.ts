@@ -14,7 +14,7 @@ import { resolve } from "node:path";
 import { launchBrowser } from "./browser-replay.ts";
 
 const TARGET_FPS = 60;
-const UNIT = process.argv.includes("--3d") ? "입체" : "스프라이트";
+
 const SECONDS = 5;
 const WARMUP_MS = 1000; // 처음 1초는 버린다 (셰이더·아틀라스 준비, JIT)
 
@@ -29,6 +29,7 @@ const quantile = (sorted: number[], p: number) => sorted[Math.min(sorted.length 
 
 const args = process.argv.slice(2);
 const is3d = args.includes("--3d");
+const UNIT = is3d ? "입체" : "스프라이트";
 const given = args.filter((a) => !a.startsWith("--")).map(Number);
 const sizes = given.length ? given : is3d ? [5000, 20000, 50000] : [1000, 5000, 10000, 20000];
 if (sizes.some((n) => !Number.isInteger(n) || n <= 0)) throw new Error("크기는 양의 정수: npm run bench:render -- 5000");

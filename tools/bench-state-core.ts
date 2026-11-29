@@ -1,7 +1,7 @@
 // State 열 형식 측정의 몸통 (`npm run bench -- --state`, Node·브라우저 공통): 같은 3D 벤치 장면의 State 를 지금 형식(일반 배열)과 타입 배열 형식으로 놓고 틱·복사·해시·저장·워커 전달 시간을 잰다.
 //   ROADMAP "측정 후 결정 (1)" (원칙 3 "State 는 JSON" 의 해석)의 근거 숫자를 낸다. 엔진의 저장 형식은 바꾸지 않는다: 타입 배열 쪽은 이 파일 안의 실험용 변환이다.
 import { buildFrame } from "../engine/sim/draw.ts";
-import { cloneState, type Cell, type EcsStore } from "../engine/sim/ecs.ts";
+import { cloneStore, type Cell, type EcsStore } from "../engine/sim/ecs.ts";
 import { builtinSystems } from "../engine/sim/systems.ts";
 import { createState, hashState, step } from "../engine/sim/world.ts";
 import { renderBench3dDef } from "./bench-render-def.ts";
@@ -162,17 +162,26 @@ function packDraw(ecs: EcsStore): Float32Array {
   return out;
 }
 
+/** 표본 하나가 적어도 이만큼 걸리게 묶는다 (ms), 묶음은 이 횟수까지 */
+const SAMPLE_MS = 5, MAX_BATCH = 500;
+
 const median = (xs: number[]) => xs.slice().sort((a, b) => a - b)[xs.length >> 1];
 
 export async function benchState(n: number, host: Host, reps = 11): Promise<{ entities: number; rows: Row[] }> {
+  // 한 번이 짧은 일은 여러 번 묶어 잰다: 브라우저 시계는 0.1ms 단위이고, 몇 번만 돌리면 JIT 가 덜 된 코드를 재게 된다
   const time = async (run: () => unknown): Promise<number> => {
-    for (let i = 0; i < 3; i++) await run(); // 준비 운동 (JIT)
-    const xs: number[] = [];
-    for (let i = 0; i < reps; i++) {
+    const t = host.now();
+    await run();
+    const once = host.now() - t;
+    const batch = Math.max(1, Math.min(MAX_BATCH, Math.ceil(SAMPLE_MS / Math.max(once, 0.001))));
+    const sample = async () => {
       const t0 = host.now();
-      await run();
-      xs.push(host.now() - t0);
-    }
+      for (let i = 0; i < batch; i++) await run();
+      return (host.now() - t0) / batch;
+    };
+    for (let i = 0; i < 3; i++) await sample(); // 준비 운동 (JIT)
+    const xs: number[] = [];
+    for (let i = 0; i < reps; i++) xs.push(await sample());
     return median(xs);
   };
   const def = renderBench3dDef(n);
@@ -183,14 +192,15 @@ export async function benchState(n: number, host: Host, reps = 11): Promise<{ en
   const canShare = typeof SharedArrayBuffer !== "undefined";
   const shared = canShare ? toTyped(state.ecs, true, true) : undefined;
   const frame = buildFrame(def, state);
-  const json = JSON.stringify(state);
+  const json = JSON.stringify(state.ecs);
+  const moved = cloneStore(state.ecs); // 열 순회가 고쳐 쓰는 복사본 (잴 State 는 그대로 둔다)
   const echo = host.echo();
   const rows: Row[] = [];
   try {
     rows.push({ name: "한 틱 (step, 3D 벤치 장면)", plain: await time(() => void (state = step(def, builtinSystems, state, []))), numeric: null, typed: null });
-    rows.push({ name: "열 순회 (x += vx·dt)", plain: await time(() => movePlain(state.ecs)), numeric: await time(() => moveTyped(numeric)), typed: await time(() => moveTyped(typed)) });
-    rows.push({ name: "State 복사 (틱마다 한 번)", plain: await time(() => cloneState(state)), numeric: await time(() => cloneTyped(numeric)), typed: await time(() => cloneTyped(typed)) });
-    rows.push({ name: "해시", plain: await time(() => hashState(state)), numeric: null, typed: await time(() => hashTyped(typed)), note: "지금: JSON 글자 전체를 FNV. 타입 배열: 열 바이트를 바로 FNV" });
+    rows.push({ name: "열 순회 (x += vx·dt)", plain: await time(() => movePlain(moved)), numeric: await time(() => moveTyped(numeric)), typed: await time(() => moveTyped(typed)) });
+    rows.push({ name: "저장소 복사 (틱마다 한 번)", plain: await time(() => cloneStore(state.ecs)), numeric: await time(() => cloneTyped(numeric)), typed: await time(() => cloneTyped(typed)) });
+    rows.push({ name: "해시", plain: await time(() => hashState(state)), numeric: null, typed: await time(() => hashTyped(typed)), note: "지금: State 전체의 JSON 글자를 FNV. 타입 배열: 열 값만 바이트로 바로 FNV (이름·저장소 밖 값은 뺀 어림)" });
     rows.push({ name: "JSON 으로 적기 (저장·리플레이·덤프)", plain: await time(() => JSON.stringify(state.ecs)), numeric: await time(() => typedJson(numeric)), typed: await time(() => typedJson(typed)), note: `글자 ${(json.length / 1e6).toFixed(1)}MB` });
     rows.push({
       name: "워커로 State 보내기 (복사)",

@@ -55,7 +55,7 @@ export function renderBenchDef(n: number): GameDef {
   };
 }
 
-/** 입체 하나가 차지하는 바닥 한 변 (촘촘하지만 겹치지 않을 만큼) */
+/** 입체 하나가 차지하는 바닥 한 변 (자리는 흩어 놓아 겹치기도 한다: 밀도만 정한다) */
 const SPACING = 44;
 
 /** 3D 벤치 장면: 입체 n 개(상자·나무·공·기둥 4종)가 바닥 판 위에서 튕기며 움직이고 궤도 카메라가 전체를 내려다본다 (step → buildFrame 의 mesh 명령 → WebGPU 인스턴싱) */
