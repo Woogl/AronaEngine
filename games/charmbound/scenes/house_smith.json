@@ -85,6 +85,7 @@
       }
     ]
   },
+  "nav": {"cell":2,"radius":6},
   "bgm": "village",
   "vars": {}
 }

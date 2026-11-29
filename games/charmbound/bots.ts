@@ -41,9 +41,9 @@ function steer(from: Spot, to: Spot, slack = 2): string[] {
 /** 벽을 돌아 목표로 걷는 방향 (이어진 길이 없으면 가장 가까이 가는 쪽, 이미 닿았으면 곧장) */
 function walk(s: State, def: GameDef, me: Spot, to: Spot): string[] {
   const path = botPath(def, me, to); // Policy 가 받은 def 는 씬이 적용된 정의: 그 씬 nav (몸 반지름 6)
-  // 꺾임점은 벽에서 반지름만큼만 떨어져 있으니 1px 까지 맞춰 간다 (어긋난 채 벽 모서리에 걸리지 않게). 목표가 걸을 수 있는 곳 밖이면 마지막은 곧장
+  // 꺾임점은 벽에서 반지름만큼만 떨어져 있으니 1px 까지 맞춰 간다 (어긋난 채 벽 모서리에 걸리지 않게). 마지막 구간은 목표(문·사람 옆처럼 걸을 수 있는 곳 밖일 수 있다)로 곧장
   const next = path.find((p) => steer(me, p, 1).length > 0);
-  return next && next !== path.at(-1) ? steer(me, next, 1) : steer(me, next ?? to);
+  return next && next !== path.at(-1) ? steer(me, next, 1) : steer(me, to);
 }
 
 /** 이 쪽을 본다 (이미 보고 있으면 홀수 틱마다 attack 을 새로 누른다) */
