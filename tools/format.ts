@@ -8,6 +8,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gameRoots } from "./game-roots.ts";
 
 export const WIDTH = 120;
 export const GRID_KEYS = ["pixels", "rows"];
@@ -69,7 +70,7 @@ export function formatFiles(files: string[], fix: boolean): string[] {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes("--check");
-  const bad = formatFiles(jsonFiles(), !check);
+  const bad = formatFiles(gameRoots().flatMap((r) => jsonFiles(r)), !check);
   if (check && bad.length) {
     console.error(`정규 포맷이 아닌 JSON: ${bad.join(", ")}\n→ npm run format`);
     process.exit(1);

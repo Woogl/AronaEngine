@@ -21,6 +21,7 @@ import { buildId, sameBuild } from "./build-id.ts";
 import { profiled } from "./profile.ts";
 import type { Policy } from "../engine/sim/headless.ts";
 import type { GameDef, SystemRegistry } from "../engine/sim/types.ts";
+import { gameDir } from "./game-roots.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -49,9 +50,9 @@ const asmErrs = assembleAll();
 if (asmErrs.length) fail("assemble", "게임 정의 조립 오류", asmErrs);
 let game: { def: GameDef; systems: SystemRegistry; bots: Record<string, Policy> };
 try {
-  game = await import(`../games/${name}/index.ts`);
+  game = await import(`../${gameDir(name)}/index.ts`);
 } catch (e) {
-  fail("game", "게임 오류", [`games/${name}/index.ts 를 읽지 못했다: ${String(e)}`]);
+  fail("game", "게임 오류", [`${gameDir(name)}/index.ts 를 읽지 못했다: ${String(e)}`]);
 }
 const errs = [...validateDef(game.def, game.systems), ...thumbnailErrors(game.def, game.bots)];
 if (errs.length) fail("definition", "정의 오류", errs);

@@ -9,9 +9,10 @@ import { buildId } from "./build-id.ts";
 import { writeDocsSite } from "./docs-site.ts";
 import { gameComments } from "./comments.ts";
 import { escapeHtml, galleryPage, llmsTxt } from "./gallery.ts";
+import { gameDir, gameIds } from "./game-roots.ts";
 
 mkdirSync("dist", { recursive: true });
-const games = process.argv[2] ? [process.argv[2]] : readdirSync("games").filter((g) => existsSync(`games/${g}/main.ts`));
+const games = process.argv[2] ? [process.argv[2]] : gameIds("main.ts");
 const site = process.env.SITE_URL ? process.env.SITE_URL.replace(/\/?$/, "/") : "";
 const meta = (title: string, description: string, image: string, url: string) =>
   `<meta name="description" content="${escapeHtml(description)}"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(title)}">` +
@@ -23,9 +24,9 @@ const recordsUrl = process.env.ARONA_RECORDS_URL ?? "";
 const define = { ARONA_BUILD: JSON.stringify(buildId()), ARONA_RECORDS: JSON.stringify(recordsUrl) };
 const built: GameDef[] = [];
 for (const g of games) {
-  const out = await build({ entryPoints: [`games/${g}/main.ts`], bundle: true, minify: true, format: "iife", write: false, target: "es2022", charset: "utf8", define });
+  const out = await build({ entryPoints: [`${gameDir(g)}/main.ts`], bundle: true, minify: true, format: "iife", write: false, target: "es2022", charset: "utf8", define });
   const js = out.outputFiles[0].text.replace(/<\/script/g, "<\\/script");
-  const def = (await import(`../games/${g}/index.ts`)).def as GameDef;
+  const def = (await import(`../${gameDir(g)}/index.ts`)).def as GameDef;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${escapeHtml(def.title)}</title>
 ${meta(def.title, def.description, `thumbs/${g}.png`, `${g}.html`)}
 <style>${await embeddedFontFace(out.outputFiles[0].text)}html,body{margin:0;height:100%;background:#020617;display:flex;align-items:center;justify-content:center}</style></head>

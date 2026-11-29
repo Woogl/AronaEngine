@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { GameDef, PostDef, SceneDef, SystemRef, TransitionDef } from "../engine/sim/types.ts";
 import { IMAGES_DIR, MAPS_DIR } from "./assemble.ts";
+import { gameDir } from "./game-roots.ts";
 
 const TRANSITION: Record<TransitionDef["kind"], string> = { fade: "페이드", wipe: "와이프", iris: "아이리스" };
 const POST: Record<keyof PostDef, string> = { bloom: "블룸", vignette: "비네트", aberration: "색수차", scanlines: "스캔라인", ripple: "파문" };
@@ -15,10 +16,11 @@ export interface GameFiles {
 }
 
 export function gameFiles(id: string): GameFiles {
-  const json = (dir: string) => existsSync(`games/${id}/${dir}`) && readdirSync(`games/${id}/${dir}`).some((f) => f.endsWith(".json"));
-  const code = readdirSync(`games/${id}`)
+  const root = gameDir(id);
+  const json = (dir: string) => existsSync(`${root}/${dir}`) && readdirSync(`${root}/${dir}`).some((f) => f.endsWith(".json"));
+  const code = readdirSync(root)
     .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
-    .map((f) => readFileSync(`games/${id}/${f}`, "utf8"))
+    .map((f) => readFileSync(`${root}/${f}`, "utf8"))
     .join("\n");
   return { tiledMaps: json(MAPS_DIR), aseprite: json(IMAGES_DIR), pushInCode: /\bctx\.push\(/.test(code) };
 }

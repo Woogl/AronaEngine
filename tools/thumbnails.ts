@@ -10,8 +10,9 @@ import type { GameModule } from "../engine/test/contract.ts";
 import type { Browser } from "playwright";
 import { launchBrowser, openReplay, type Replay } from "./browser-replay.ts";
 import { blankReason, frameStats } from "./frame-stats.ts";
+import { gameDir, gameIds } from "./game-roots.ts";
 
-const games = process.argv[2] ? [process.argv[2]] : readdirSync("games").filter((g) => existsSync(`games/${g}/game.json`));
+const games = process.argv[2] ? [process.argv[2]] : gameIds();
 if (!process.argv[2]) rmSync("dist/thumbs", { recursive: true, force: true }); // 지운/이름 바꾼 게임의 옛 썸네일 제거
 mkdirSync("dist/thumbs", { recursive: true });
 /** 썸네일이 빈 화면이 아니게 될 때까지 기다리는 최대 시간 */
@@ -36,14 +37,14 @@ try {
   firefox = await launchBrowser("firefox");
   for (const id of games) {
     const out = `dist/thumbs/${id}.png`;
-    const game = (await import(`../games/${id}/index.ts`)) as GameModule;
+    const game = (await import(`../${gameDir(id)}/index.ts`)) as GameModule;
     if (!existsSync(`dist/${id}.html`)) throw new Error(`dist/${id}.html 없음: 먼저 npm run build`);
     const problems: string[] = [];
     const image = game.def.thumbnail?.image;
     let from: string;
     if (image) {
-      copyFileSync(`games/${id}/${image}`, out);
-      from = `games/${id}/${image} 복사`;
+      copyFileSync(`${gameDir(id)}/${image}`, out);
+      from = `${gameDir(id)}/${image} 복사`;
     } else {
       const plan = thumbnailPlan(game.def, game.systems, game.bots);
       from = plan.bot ? `봇 ${plan.bot} 시드 ${plan.seed} ${plan.inputs.length}틱` : "첫 화면";

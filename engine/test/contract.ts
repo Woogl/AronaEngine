@@ -1,6 +1,6 @@
 // 모든 게임이 공통으로 지켜야 하는 계약 테스트. 각 게임 테스트 파일에서 gameContract(game) 한 줄로 등록한다.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { unusedComponents } from "../sim/components.ts";
 import { runHeadless, type Policy } from "../sim/headless.ts";
@@ -43,7 +43,9 @@ export function gameContract(game: GameModule, opts: { bot: string; ticks?: numb
   const maxTicks = opts.ticks ?? 1200;
   test(`[${def.id}] 게임 정의가 유효하다`, () => assert.deepEqual(validateDef(def, systems), []));
   test(`[${def.id}] 안 쓰이는 컴포넌트가 없다`, () => {
-    const dir = new URL(`../../games/${def.id}/`, import.meta.url);
+    // 공개 게임(games/) 또는 로컬 전용 게임(games-local/, 저장소에 없음) 폴더
+    const dirs = ["games", "games-local"].map((root) => new URL(`../../${root}/${def.id}/`, import.meta.url));
+    const dir = dirs.find((d) => existsSync(d)) ?? dirs[0];
     const code = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".gen.ts")).map((f) => readFileSync(new URL(f, dir), "utf8"));
     assert.deepEqual(unusedComponents(def, systems, code.join("\n")), []);
   });
