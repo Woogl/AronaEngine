@@ -1,0 +1,129 @@
+{
+  "$schema": "../../schema/game.schema.json",
+  "id": "bastion",
+  "title": "바스티온 라인",
+  "description": "길을 따라 몰려오는 적을 세 가지 타워로 막아 내는 타워 디펜스.",
+  "tickRate": 60,
+  "world": {"width":960,"height":540,"background":"#1c2a3a"},
+  "pointer": true,
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "up": {"keys":["ArrowUp","w"]},
+    "down": {"keys":["ArrowDown","s"]},
+    "build": {"keys":[" ","Enter"],"pad":["A","Start"],"label":"짓기"},
+    "tap": {"keys":[],"mouse":["left"]},
+    "one": {"keys":["1"],"pad":["X"],"label":"볼트"},
+    "two": {"keys":["2"],"pad":["Y"],"label":"서리"},
+    "three": {"keys":["3"],"pad":["B"],"label":"박격"},
+    "swap": {"keys":["q","Tab"],"pad":["RB"],"label":"타워 바꾸기"}
+  },
+  "vars": {
+    "money": 0,
+    "lives": 0,
+    "wave": 0,
+    "waves": 0,
+    "rest": 0,
+    "restMax": 1,
+    "waveT": 0,
+    "pick": 0,
+    "boltCost": 50,
+    "frostCost": 70,
+    "mortarCost": 120
+  },
+  "startScene": "title",
+  "components": {
+    "player": {},
+    "cursor": {"ptrX":-1,"ptrY":-1},
+    "ring": {},
+    "card": {"index":0},
+    "mark": {},
+    "tower": {"range":100,"everyTicks":60,"cool":0},
+    "bolt": {},
+    "frost": {},
+    "mortar": {},
+    "shot": {"target":0,"speed":400,"dmg":1,"splash":0,"chillTicks":0},
+    "enemy": {"hp":1,"armor":0,"bounty":1},
+    "walk": {"speed":60,"dx":0,"dy":0,"tx":0,"ty":0,"dist":0},
+    "chill": {"ticks":0},
+    "bar": {"w":30},
+    "base": {}
+  },
+  "initial": [],
+  "systems": [],
+  "transition": {"kind":"fade","seconds":0.4,"color":"#16324f"},
+  "touch": {"move":"none","buttons":[]},
+  "particles": {
+    "pop": {"count":10,"speed":[40,150],"lifespan":0.45,"size":4,"colors":["#ffd447","#fff3bf","#ffffff"]},
+    "blast": {"count":22,"speed":[60,220],"lifespan":0.5,"size":5,"colors":["#ee8f3e","#f7ad62","#ffd447","#4a3a30"]},
+    "frost_trail": {"count":2,"speed":[10,40],"lifespan":0.5,"size":4,"colors":["#bff4ff","#ffffff","#4fd0e6"]},
+    "frostbite": {"count":6,"speed":[20,80],"lifespan":0.4,"size":3,"colors":["#bff4ff","#ffffff","#4fd0e6"]},
+    "dust": {"count":12,"speed":[30,110],"lifespan":0.4,"size":4,"colors":["#d8dde6","#5f7389","#ffffff"]},
+    "breach": {"count":26,"speed":[60,240],"lifespan":0.7,"size":5,"colors":["#ef5350","#ffb3bd","#e7edf4"]}
+  },
+  "fx": {"kill":"pop","boom":"blast","chill":"frostbite","frosty":"frost_trail","built":"dust","leak":"breach"},
+  "shake": {"leak":8,"boom":2},
+  "sounds": {
+    "zap": {"wave":"square","freq":880,"freqEnd":520,"duration":0.04,"volume":0.04},
+    "puff": {"wave":"sine","freq":1300,"freqEnd":700,"duration":0.09,"volume":0.07},
+    "thump": {"wave":"triangle","freq":150,"freqEnd":60,"duration":0.18,"volume":0.22},
+    "boom": {"wave":"sawtooth","freq":120,"freqEnd":40,"duration":0.22,"volume":0.14},
+    "kill": {"wave":"sine","freq":660,"freqEnd":1100,"duration":0.07,"volume":0.12},
+    "built": {"wave":"triangle","freq":330,"freqEnd":660,"duration":0.12,"volume":0.2},
+    "deny": {"wave":"square","freq":160,"freqEnd":120,"duration":0.1,"volume":0.1},
+    "pick": {"wave":"sine","freq":740,"duration":0.04,"volume":0.1},
+    "leak": {"wave":"sawtooth","freq":300,"freqEnd":70,"duration":0.4,"volume":0.2},
+    "wave": {"wave":"triangle","freq":392,"freqEnd":784,"duration":0.3,"volume":0.2},
+    "clear": {"wave":"sine","freq":523,"freqEnd":1047,"duration":0.25,"volume":0.18},
+    "scene": {"wave":"sine","freq":440,"freqEnd":880,"duration":0.15,"volume":0.15}
+  },
+  "sfx": {
+    "zap": "zap",
+    "puff": "puff",
+    "thump": "thump",
+    "boom": "boom",
+    "kill": "kill",
+    "built": "built",
+    "deny": "deny",
+    "pick": "pick",
+    "leak": "leak",
+    "wave": "wave",
+    "clear": "clear",
+    "scene": "scene"
+  },
+  "music": {
+    "calm": {
+      "bpm": 84,
+      "voices": [
+        {"wave":"sine","volume":0.1,"notes":"D3 _ _ _ A2 _ _ _ B2 _ _ _ G2 _ _ _"},
+        {
+          "wave": "triangle",
+          "volume": 0.07,
+          "notes": "F#4 - A4 - D5 - A4 - E4 - A4 - C#5 - A4 - D4 - F#4 - B4 - F#4 - D4 - G4 - B4 - G4 -"
+        }
+      ]
+    },
+    "march": {
+      "bpm": 112,
+      "voices": [
+        {
+          "wave": "triangle",
+          "volume": 0.12,
+          "notes": "A2 - A2 E3 A2 - A2 E3 F2 - F2 C3 F2 - F2 C3 G2 - G2 D3 G2 - G2 D3 E2 - E2 B2 E2 - E3 B2"
+        },
+        {
+          "wave": "square",
+          "volume": 0.035,
+          "notes": "A4 _ C5 E5 _ D5 C5 _ A4 _ C5 F5 _ E5 C5 _ B4 _ D5 G5 _ F5 D5 _ B4 _ E5 G#5 _ E5 B4 _"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.06,
+          "notes": "E4 _ _ _ E4 _ _ _ F4 _ _ _ F4 _ _ _ D4 _ _ _ D4 _ _ _ E4 _ _ _ G#4 _ _ _"
+        }
+      ]
+    }
+  },
+  "bgm": "calm",
+  "hud": []
+}

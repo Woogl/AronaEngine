@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "card",
+  "components": {"card":{"index":1},"label":{"text":"2 서리 · {frostCost}"}}
+}

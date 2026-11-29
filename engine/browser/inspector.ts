@@ -90,7 +90,9 @@ export function createInspector(host: InspectorHost) {
   // 뗀 키(keyup)는 막지 않는다: 누른 채 글 칸으로 옮겨 와 떼도 게임에서 눌린 채로 남지 않게
   for (const box of [editName, editValue]) box.addEventListener("keydown", (e) => e.key !== "F2" && e.stopPropagation());
   // 막대를 놓으면 게임으로 초점을 돌린다 (막대에 남은 초점이 방향키를 가져가지 않게)
-  seekBar.addEventListener("change", () => host.canvas.focus());
+  for (const type of ["change", "pointerup"] as const) seekBar.addEventListener(type, () => host.canvas.focus());
+  // "고치기" 버튼도 누른 뒤 초점을 돌린다 (버튼에 남은 초점이 Space·Enter 로 같은 고침을 또 하지 않게). 글 칸에서 Enter 로 고칠 때는 그대로 둔다
+  editGo.addEventListener("pointerup", () => host.canvas.focus());
   // 게임 화면을 누르면 글 칸에서 빠져나와 다시 게임 키가 먹는다 (캔버스의 입력 처리가 기본 포커스 이동을 막는다)
   host.canvas.addEventListener("pointerdown", () => panel.contains(document.activeElement) && host.canvas.focus());
   const show = () => {
