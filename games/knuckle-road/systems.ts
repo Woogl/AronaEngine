@@ -36,8 +36,8 @@ const command = obj({ keys: arr(str()), button: str(), move: str(), label: str()
 
 /** 공중 저글링: 띄운 적(air 상태, height.z·vz)은 gravity × (1 + heavier × 공중에서 맞은 수) 로 떨어지고, 떠 있는 동안 맞으면 (어느 공격이든) 다시 lift 로 뜬다.
  *  공중에서 hits 번 맞으면 땅에 닿을 때까지 맞지 않는다. 공중에서 밀리는 속도는 knock 배, 매 틱 friction 을 곱한다. 맞는 높이: 공격의 height + reach 보다 높이 뜬 적은 닿지 않는다.
- *  땅에 닿으면 down (down 그림의 land 초 자리부터: 누운 자세) */
-const juggle = obj({ gravity: num(), heavier: num(), lift: num(), hits: num(), knock: num(), friction: num(), reach: num(), land: num() });
+ *  땅에 닿으면 land (누운 자세로 떨어진 down: 쓰러짐 시간·일어나기·KO 는 down 과 같다) */
+const juggle = obj({ gravity: num(), heavier: num(), lift: num(), hits: num(), knock: num(), friction: num(), reach: num() });
 type Command = Infer<typeof command>;
 
 /** 적 종류마다 생각하는 값: speed·speedY 로 다가가 상대와 가로 gap px 에서 멈추고 (위아래는 lane px 안으로), 쉬는 틱 cool 이 끝나면 windup 틱 예비동작 뒤 attack 상태 */
@@ -167,7 +167,7 @@ function reel(ctx: Ctx, r: Row, p: Brawl, rec: Infer<typeof recover>, done: () =
   if (s === "hurt") {
     slide(r, p, p.friction[0]);
     if (tk >= rec.hurt) done();
-  } else if (s === "down") {
+  } else if (s === "down" || s === "land") {
     slide(r, p, p.friction[1]);
     if (tk >= rec.down && nf(r, F.fighter.hp) > 0) enter(ctx, r, "getup");
     else if (tk === rec.down) onOut();
@@ -343,7 +343,7 @@ function bossThink(ctx: Ctx, p: Brawl, r: Row, b: Infer<typeof brain>, at: Scene
   return false;
 }
 
-/** 공중(air) 한 틱: 밀리며 떨어지다 땅에 닿으면 down (누운 자세부터) */
+/** 공중(air) 한 틱: 밀리며 떨어지다 땅에 닿으면 land */
 function fly(ctx: Ctx, p: Brawl, r: Row) {
   const c = core(r.t), kvx = nf(r, F.fighter.kvx);
   const vz = nf(r, "height.vz") - p.air.gravity * (1 + p.air.heavier * nf(r, F.fighter.juggle)) * ctx.dt;
@@ -359,8 +359,7 @@ function fly(ctx: Ctx, p: Brawl, r: Row) {
   setNf(r, "height.z", 0);
   setNf(r, "height.vz", 0);
   setNf(r, F.fighter.juggle, 0);
-  enter(ctx, r, "down");
-  c.animStart[r.row] = ctx.game.sceneTick - Math.round(p.air.land * ctx.def.tickRate);
+  enter(ctx, r, "land");
 }
 
 /** 적 한 틱: 주인공 옆 gap 자리로 다가가 쉬는 틱이 끝나면 (동시 공격 maxAttackers 명까지) windup → attack / 맞으면 밀려났다 일어나거나 dead. busy 는 지금 공격 중인 적 수 */
@@ -425,7 +424,7 @@ function hits(ctx: Ctx, p: Brawl) {
   const safe = (r: Row) => {
     const s = state(r);
     const spent = s === "air" && (nf(r, F.fighter.juggle) >= p.air.hits || nf(r, F.fighter.hp) <= 0); // 저글링 한도를 넘었거나 쓰러진 채 떠 있다
-    return nf(r, F.fighter.inv) > 0 || s === "down" || s === "getup" || s === "dead" || spent || (isHero(r) && p.dodge.includes(s));
+    return nf(r, F.fighter.inv) > 0 || s === "down" || s === "land" || s === "getup" || s === "dead" || spent || (isHero(r) && p.dodge.includes(s));
   };
   /** 이 공격의 이 타격(k 번째, once 면 0)에 이미 맞았나: 맞은 쪽이 마지막으로 맞은 공격(누가·몇 번째 휘두름·몇 번째 타격)을 기억한다 */
   const already = (vic: Row, by: number, swing: number, k: number) => nf(vic, F.fighter.lastBy) === by && nf(vic, F.fighter.lastSwing) === swing && nf(vic, F.fighter.lastHit) === k;
@@ -739,7 +738,7 @@ const rules = system(
           const hx = core(heroRow.t).x[heroRow.row];
           for (const r of ctx.rows(C.foe)) {
             const s = state(r), dx = core(r.t).x[r.row] - hx;
-            if (s === "dead" || s === "down" || s === "air" || nf(r, F.fighter.superArmor) > 0 || Math.abs(dx) > p.blast) continue;
+            if (s === "dead" || s === "down" || s === "land" || s === "air" || nf(r, F.fighter.superArmor) > 0 || Math.abs(dx) > p.blast) continue;
             setNf(r, F.fighter.kvx, (Math.sign(dx) || 1) * p.blastKnock);
             enter(ctx, r, "down");
           }

@@ -418,15 +418,19 @@ function launched(change: (w: Record<string, unknown>) => Record<string, unknown
   return s;
 }
 
-test("승천 어퍼에 맞은 적은 공중에 떠올랐다가 떨어져 땅에 닿으면 쓰러진다", () => {
+test("승천 어퍼에 맞은 적은 공중에 떠올랐다가 떨어져 땅에 닿으면 누운 자세로 쓰러졌다가 일어난다", () => {
   const s = launched();
   let top = 0;
   s.within(120, (state) => {
     top = Math.max(top, z(foes(state)[0]));
-    return st(foes(state)[0]) === "down";
+    return st(foes(state)[0]) === "land";
   }, "떨어져 쓰러진다");
   assert.ok(top > 80, `높이 뜬다 (${top})`);
-  assert.equal(z(foes(s.state)[0]), 0, "바닥에 눕는다");
+  s.wait(1);
+  const f = foes(s.state)[0];
+  assert.equal(z(f), 0, "바닥에 눕는다");
+  assert.equal(f.sprite, "goblin_land", "처음부터 누운 자세 그림 (서 있다 넘어지는 down 그림이 아니다)");
+  s.within(200, (state) => st(foes(state)[0]) === "getup", "일어난다");
 });
 
 test("떠 있는 적을 치면 다시 떠오르고 (저글링), 맞을수록 빨리 떨어지며 몇 번 뒤로는 맞지 않는다", () => {
@@ -439,7 +443,7 @@ test("떠 있는 적을 치면 다시 떠오르고 (저글링), 맞을수록 빨
     if (st(f) === "air" && vz > 0 && wasVz <= 0) lifts += 1;
     wasVz = vz;
     if (st(f) === "air") hits = airHits();
-    landed = st(f) === "down";
+    landed = st(f) === "land";
   }
   assert.ok(landed, "결국 떨어진다 (무한 저글링이 아니다)");
   assert.ok(lifts >= 2, `떠 있는 동안 맞아 다시 뜬다 (${lifts} 번)`);

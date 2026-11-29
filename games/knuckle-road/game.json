@@ -387,7 +387,7 @@
         "foeRecover": {"hurt":20,"down":70,"getup":21},
         "friction": [0.85,0.9],
         "slideStop": 8,
-        "air": {"gravity":1500,"heavier":0.5,"lift":280,"hits":5,"knock":0.35,"friction":0.97,"reach":50,"land":0.4},
+        "air": {"gravity":1500,"heavier":0.5,"lift":280,"hits":5,"knock":0.35,"friction":0.97,"reach":50},
         "brains": {
           "goblin": {"speed":120,"gap":74,"lane":10,"cool":[40,90],"windup":24,"speedY":84,"attack":"strike"},
           "imp": {"speed":100,"gap":345,"lane":8,"cool":[70,120],"windup":36,"speedY":70,"attack":"shoot"},
@@ -563,6 +563,7 @@
           "hurt": "goblin_hurt",
           "down": "goblin_down",
           "air": "goblin_air",
+          "land": "goblin_land",
           "getup": "goblin_getup",
           "dead": "goblin_down"
         }
@@ -581,6 +582,7 @@
           "hurt": "skulk_hurt",
           "down": "skulk_down",
           "air": "skulk_air",
+          "land": "skulk_land",
           "getup": "skulk_getup",
           "dead": "skulk_down"
         }
@@ -599,6 +601,7 @@
           "hurt": "thug_hurt",
           "down": "thug_down",
           "air": "thug_air",
+          "land": "thug_land",
           "getup": "thug_getup",
           "dead": "thug_down"
         }
@@ -616,6 +619,7 @@
           "hurt": "ram_hurt",
           "down": "ram_down",
           "air": "ram_air",
+          "land": "ram_land",
           "getup": "ram_getup",
           "dead": "ram_down",
           "rush": "ram_rush"
@@ -635,6 +639,7 @@
           "hurt": "imp_hurt",
           "down": "imp_down",
           "air": "imp_air",
+          "land": "imp_land",
           "getup": "imp_getup",
           "dead": "imp_down"
         }
@@ -670,6 +675,7 @@
           "hurt": "boss_hurt",
           "down": "boss_down",
           "air": "boss_air",
+          "land": "boss_land",
           "getup": "boss_getup",
           "dead": "boss_down",
           "charge": "boss_charge",
@@ -690,6 +696,7 @@
           "hurt": "gunner_hurt",
           "down": "gunner_down",
           "air": "gunner_air",
+          "land": "gunner_land",
           "getup": "gunner_getup",
           "dead": "gunner_down"
         }
@@ -708,6 +715,7 @@
           "hurt": "sniper_hurt",
           "down": "sniper_down",
           "air": "sniper_air",
+          "land": "sniper_land",
           "getup": "sniper_getup",
           "dead": "sniper_down"
         }
