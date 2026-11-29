@@ -29,7 +29,22 @@ const orbit = {
   description: "3D 카메라: follow 엔티티를 distance 만큼 떨어져 내려다본다. 값은 숫자나 숫자 vars 이름. 있으면 그 씬은 3D 로 그린다 (docs/rules/game-3d.md)",
   [TOPIC]: "3d",
 };
-const camera = obj({ follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름" }, lookahead: { ...num, description: "바라보는 쪽으로 앞을 보여줄 px" }, zoom: { ...str, description: "배율을 담은 vars 이름 (2 = 두 배로 크게, 바뀌면 부드럽게 따라감)" }, orbit }, ["follow"]);
+const camera = obj(
+  {
+    follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름 (2D 는 가진 엔티티 모두를 감싼 가운데)" },
+    focus: { ...str, description: "문자열 vars 이름: 값이 컴포넌트 이름이면 follow 대신 그 엔티티를 따라간다 (빈 글이면 follow)" },
+    lookahead: { ...num, description: "바라보는 쪽으로 앞을 보여줄 px" },
+    lookdown: { ...num, description: "아래로 움직이는 동안 아래를 더 보여줄 px" },
+    offset: { ...obj({ x: num, y: num }, ["x", "y"]), description: "따라갈 점을 옮기는 월드 px" },
+    deadzone: { ...obj({ width: num, height: num }, ["width", "height"]), description: "화면 가운데 이 크기(화면 px) 안에서는 카메라가 서 있다" },
+    speed: { ...numOrVar, description: "따라가는 빠르기 (초당, 기본 10). 숫자나 숫자 vars 이름" },
+    fit: { ...obj({ margin: num, minZoom: num }, ["margin", "minZoom"]), description: "따라가는 엔티티 모두가 화면 안쪽 margin px 안에 들도록 줌을 줄인다 (minZoom 까지)" },
+    rooms: { ...arr(obj({ x: num, y: num, width: num, height: num }, ["x", "y", "width", "height"])), description: "카메라가 머물 방(월드 px 사각형): 따라갈 점이 든 첫 방 안에만 (없으면 월드)" },
+    zoom: { ...str, description: "배율을 담은 vars 이름 (2 = 두 배로 크게, 바뀌면 부드럽게 따라감)" },
+    orbit,
+  },
+  ["follow"],
+);
 const light = {
   ...obj({ from: { ...arr(num), description: "빛이 오는 쪽 [x,y,z]" }, ambient: { ...num, description: "빛을 등진 면의 밝기 0..1" }, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]) }),
   description: "3D 빛과 안개 (camera.orbit 씬)",

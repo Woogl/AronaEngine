@@ -1,6 +1,13 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "world": {"width":2240,"height":672,"background":"#07080a"},
+  "camera": {
+    "follow": "player",
+    "lookahead": 48,
+    "lookdown": 40,
+    "deadzone": {"width":40,"height":56},
+    "rooms": [{"x":0,"y":0,"width":2240,"height":288},{"x":0,"y":288,"width":2240,"height":384}]
+  },
   "tilemap": {
     "tileSize": 32,
     "legend": {

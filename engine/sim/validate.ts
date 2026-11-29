@@ -645,6 +645,20 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       nd(["fade", "wipe", "iris"].includes(d.transition.kind), `transition.kind: "fade"·"wipe"·"iris" 중 하나 ("${d.transition.kind}")`);
       nd(d.transition.seconds === undefined || d.transition.seconds > 0, `transition.seconds: 0 보다 커야 한다 (${d.transition.seconds})`);
     }
+    if (d.camera) {
+      const c = d.camera, pos = (n: unknown) => typeof n === "number" && n > 0 && Number.isFinite(n);
+      if (c.focus !== undefined) nd(c.focus in d.vars && typeof d.vars[c.focus] === "string", `camera.focus: 문자열 vars 가 아닌 "${c.focus}" (값으로 컴포넌트 이름을 담는 문자열 변수 이름을 적는다)`);
+      if (typeof c.speed === "string") nd(c.speed in d.vars && isNumberVar(c.speed), `camera.speed: 숫자나 숫자 vars 이름 ("${c.speed}")`);
+      else if (c.speed !== undefined) nd(pos(c.speed), `camera.speed: 양수 (${c.speed})`);
+      for (const k of ["lookahead", "lookdown"] as const) if (c[k] !== undefined) nd(Number.isFinite(c[k]), `camera.${k}: 수 (${c[k]})`);
+      if (c.deadzone) nd(c.deadzone.width >= 0 && c.deadzone.height >= 0, `camera.deadzone: width·height 는 0 이상 (화면 px)`);
+      if (c.fit) {
+        const v = d.view ?? d.world;
+        nd(c.fit.margin >= 0 && 2 * c.fit.margin < Math.min(v.width, v.height), `camera.fit.margin: 0 이상이고 화면 짧은 변의 절반보다 작게 (${c.fit.margin})`);
+        nd(pos(c.fit.minZoom), `camera.fit.minZoom: 양수 (${c.fit.minZoom})`);
+      }
+      (c.rooms ?? []).forEach((r, i) => nd(pos(r.width) && pos(r.height), `camera.rooms[${i}]: width·height 는 양수`));
+    }
     if (d.camera?.zoom !== undefined) nd(typeof d.camera.zoom === "string" && d.camera.zoom in d.vars && isNumberVar(d.camera.zoom), `camera.zoom: 숫자 vars 가 아닌 "${d.camera.zoom}" (배율 숫자가 아니라 배율을 담은 숫자 변수 이름을 적는다)`);
     for (const h of d.hud ?? []) {
       nd([h.text, h.repeat, h.bar].filter((x) => x !== undefined).length === 1, "hud: text·repeat·bar 중 하나만");

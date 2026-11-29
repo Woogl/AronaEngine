@@ -380,9 +380,8 @@ export interface GameDef {
   widgets?: WidgetDef[];
   /** 캔버스(화면) 크기. 없으면 world 크기. world 보다 작으면 camera 로 스크롤 */
   view?: { width: number; height: number };
-  /** follow 컴포넌트를 가진 엔티티(번호가 가장 작은 것)를 부드럽게 따라감 (state.camera). lookahead: 바라보는 쪽(facing)으로 px 만큼 앞을 보여줌.
-   *  zoom: 배율을 담은 vars 이름 (값 2 = 두 배로 크게, 게임 시스템이 그 변수를 바꾸면 부드럽게 따라간다. 없으면 1) */
-  camera?: { follow: string; lookahead?: number; zoom?: string; orbit?: OrbitDef };
+  /** 화면이 따라갈 대상과 따라가는 방식 (state.camera). 2D 는 follow 엔티티 모두를, 3D(orbit)는 번호가 가장 작은 것을 */
+  camera?: CameraDef;
   /** 2D 어둠: 월드 층(배경·타일·엔티티·파티클)에 곱하는 색 (#000 = 캄캄, #fff = 그대로). glow 컴포넌트를 가진 엔티티 둘레만 밝다. HUD 와 unlit 컴포넌트 엔티티는 어두워지지 않는다 */
   dark?: string;
   /** 3D 그림을 비추는 빛과 안개 (camera.orbit 이 있는 씬). 없으면 기본 빛 */
@@ -489,6 +488,40 @@ export interface SolidPart {
   at?: number[]; // 조각 가운데 [x, y, z] (기본 [0, 0, 0])
   turn?: number[]; // 조각을 가운데 둘레로 돌리는 각도 [x 축, y 축, z 축] (도, x → y → z 순서로)
   color: string;
+}
+
+/** 카메라 (2D). follow 컴포넌트를 가진 엔티티 모두를 감싼 상자의 가운데를 부드럽게 따라간다 (하나면 그 엔티티).
+ *  orbit 이 있으면 3D 카메라: follow·focus·speed·orbit 만 쓴다 */
+export interface CameraDef {
+  /** 따라갈 엔티티의 컴포넌트 이름 */
+  follow: string;
+  /** 문자열 vars 이름: 값이 컴포넌트 이름이면 follow 대신 그 컴포넌트를 가진 엔티티를 따라간다 (빈 글이거나 그런 엔티티가 없으면 follow). 게임 시스템이 바꾸면 카메라가 speed 로 옮겨 간다 (보스 등장·연출) */
+  focus?: string;
+  /** 바라보는 쪽(facing)으로 px 만큼 앞을 보여 준다 */
+  lookahead?: number;
+  /** 아래로 움직이는(vel.y > 0) 동안 px 만큼 아래를 더 보여 준다 (떨어질 때 착지할 곳) */
+  lookdown?: number;
+  /** 따라갈 점을 이만큼(월드 px) 옮긴다 (예: y 음수면 대상이 화면 아래쪽에) */
+  offset?: Vec;
+  /** 화면 가운데의 이 크기(화면 px) 상자 안에서는 대상이 움직여도 카메라가 서 있다. 벗어난 만큼만 따라간다 */
+  deadzone?: { width: number; height: number };
+  /** 따라가는 빠르기 (초당, 기본 10. 클수록 빨리 붙는다). 숫자나 숫자 vars 이름 (게임이 바꾸면 연출용으로 천천히 옮겨 갈 수 있다) */
+  speed?: number | string;
+  /** 따라가는 엔티티가 여럿이면 모두 화면 안쪽 margin(화면 px) 안에 들도록 줌을 줄인다 (minZoom 까지, 지금 방·월드보다 넓게 보이지 않을 만큼까지. zoom 변수 값보다 크게는 안 한다) */
+  fit?: { margin: number; minZoom: number };
+  /** 방(월드 px 사각형) 목록: 따라갈 점이 들어 있는 첫 방 안에만 카메라가 머문다 (없으면 월드). 방을 옮기면 speed 로 옮겨 간다 */
+  rooms?: CameraRoom[];
+  /** 배율을 담은 vars 이름 (값 2 = 두 배로 크게, 게임 시스템이 그 변수를 바꾸면 부드럽게 따라간다. 없으면 1) */
+  zoom?: string;
+  orbit?: OrbitDef;
+}
+
+/** 카메라가 머물 방: 왼쪽 위 (x, y) 와 크기 (월드 px). 보이는 크기보다 작은 쪽은 방의 왼쪽·위에 맞춘다 */
+export interface CameraRoom {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /** 3D 카메라: camera.follow 엔티티를 distance 만큼 떨어져 내려다보며 따라간다. 값은 숫자나 그 값을 담은 숫자 vars 이름 (게임이 변수를 바꾸면 카메라가 돈다) */
