@@ -1,0 +1,724 @@
+{
+  "frames": [
+    {
+      "filename": "necromancer 0",
+      "frame": {"x":0,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 420
+    },
+    {
+      "filename": "necromancer 1",
+      "frame": {"x":64,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 420
+    },
+    {
+      "filename": "necromancer 2",
+      "frame": {"x":128,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 420
+    },
+    {
+      "filename": "necromancer 3",
+      "frame": {"x":192,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 420
+    },
+    {
+      "filename": "necromancer 4",
+      "frame": {"x":256,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 420
+    },
+    {
+      "filename": "necromancer 5",
+      "frame": {"x":320,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 420
+    },
+    {
+      "filename": "necromancer 6",
+      "frame": {"x":384,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 420
+    },
+    {
+      "filename": "necromancer 7",
+      "frame": {"x":448,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 420
+    },
+    {
+      "filename": "necromancer 8",
+      "frame": {"x":512,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 420
+    },
+    {
+      "filename": "necromancer 9",
+      "frame": {"x":576,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 420
+    },
+    {
+      "filename": "necromancer 10",
+      "frame": {"x":640,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 11",
+      "frame": {"x":704,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 12",
+      "frame": {"x":768,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 13",
+      "frame": {"x":832,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 14",
+      "frame": {"x":896,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 15",
+      "frame": {"x":960,"y":0,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 16",
+      "frame": {"x":0,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 17",
+      "frame": {"x":64,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 18",
+      "frame": {"x":128,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 19",
+      "frame": {"x":192,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 20",
+      "frame": {"x":256,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 21",
+      "frame": {"x":320,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 22",
+      "frame": {"x":384,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 23",
+      "frame": {"x":448,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 24",
+      "frame": {"x":512,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 25",
+      "frame": {"x":576,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 26",
+      "frame": {"x":640,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 27",
+      "frame": {"x":704,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 28",
+      "frame": {"x":768,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 29",
+      "frame": {"x":832,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 30",
+      "frame": {"x":896,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 31",
+      "frame": {"x":960,"y":64,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 32",
+      "frame": {"x":0,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 33",
+      "frame": {"x":64,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 34",
+      "frame": {"x":128,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 35",
+      "frame": {"x":192,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 36",
+      "frame": {"x":256,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 37",
+      "frame": {"x":320,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 38",
+      "frame": {"x":384,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 39",
+      "frame": {"x":448,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 100
+    },
+    {
+      "filename": "necromancer 40",
+      "frame": {"x":512,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 41",
+      "frame": {"x":576,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 42",
+      "frame": {"x":640,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 43",
+      "frame": {"x":704,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 44",
+      "frame": {"x":768,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 45",
+      "frame": {"x":832,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 46",
+      "frame": {"x":896,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 47",
+      "frame": {"x":960,"y":128,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 48",
+      "frame": {"x":0,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 49",
+      "frame": {"x":64,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 50",
+      "frame": {"x":128,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 51",
+      "frame": {"x":192,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 52",
+      "frame": {"x":256,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 53",
+      "frame": {"x":320,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 54",
+      "frame": {"x":384,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 55",
+      "frame": {"x":448,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 56",
+      "frame": {"x":512,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 57",
+      "frame": {"x":576,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 58",
+      "frame": {"x":640,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 59",
+      "frame": {"x":704,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 60",
+      "frame": {"x":768,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 61",
+      "frame": {"x":832,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 62",
+      "frame": {"x":896,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 63",
+      "frame": {"x":960,"y":192,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 64",
+      "frame": {"x":0,"y":256,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 90
+    },
+    {
+      "filename": "necromancer 65",
+      "frame": {"x":64,"y":256,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 120
+    },
+    {
+      "filename": "necromancer 66",
+      "frame": {"x":128,"y":256,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 120
+    },
+    {
+      "filename": "necromancer 67",
+      "frame": {"x":192,"y":256,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 120
+    },
+    {
+      "filename": "necromancer 68",
+      "frame": {"x":256,"y":256,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 120
+    },
+    {
+      "filename": "necromancer 69",
+      "frame": {"x":320,"y":256,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 120
+    },
+    {
+      "filename": "necromancer 70",
+      "frame": {"x":384,"y":256,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 120
+    },
+    {
+      "filename": "necromancer 71",
+      "frame": {"x":448,"y":256,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 120
+    },
+    {
+      "filename": "necromancer 72",
+      "frame": {"x":512,"y":256,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 120
+    },
+    {
+      "filename": "necromancer 73",
+      "frame": {"x":576,"y":256,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 120
+    },
+    {
+      "filename": "necromancer 74",
+      "frame": {"x":640,"y":256,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 120
+    },
+    {
+      "filename": "necromancer 75",
+      "frame": {"x":704,"y":256,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 120
+    },
+    {
+      "filename": "necromancer 76",
+      "frame": {"x":768,"y":256,"w":64,"h":64},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
+      "sourceSize": {"w":64,"h":64},
+      "duration": 120
+    }
+  ],
+  "meta": {
+    "app": "https://www.aseprite.org/",
+    "image": "necromancer.png",
+    "format": "RGBA8888",
+    "size": {"w":1024,"h":320},
+    "scale": "1",
+    "frameTags": [
+      {"name":"idle_s","from":0,"to":1,"direction":"forward"},
+      {"name":"idle_se","from":2,"to":3,"direction":"forward"},
+      {"name":"idle_e","from":4,"to":5,"direction":"forward"},
+      {"name":"idle_ne","from":6,"to":7,"direction":"forward"},
+      {"name":"idle_n","from":8,"to":9,"direction":"forward"},
+      {"name":"walk_s","from":10,"to":15,"direction":"forward"},
+      {"name":"walk_se","from":16,"to":21,"direction":"forward"},
+      {"name":"walk_e","from":22,"to":27,"direction":"forward"},
+      {"name":"walk_ne","from":28,"to":33,"direction":"forward"},
+      {"name":"walk_n","from":34,"to":39,"direction":"forward"},
+      {"name":"attack_s","from":40,"to":44,"direction":"forward","repeat":"1"},
+      {"name":"attack_se","from":45,"to":49,"direction":"forward","repeat":"1"},
+      {"name":"attack_e","from":50,"to":54,"direction":"forward","repeat":"1"},
+      {"name":"attack_ne","from":55,"to":59,"direction":"forward","repeat":"1"},
+      {"name":"attack_n","from":60,"to":64,"direction":"forward","repeat":"1"},
+      {"name":"die_s","from":65,"to":68,"direction":"forward","repeat":"1"},
+      {"name":"die_e","from":69,"to":72,"direction":"forward","repeat":"1"},
+      {"name":"die_n","from":73,"to":76,"direction":"forward","repeat":"1"}
+    ]
+  }
+}

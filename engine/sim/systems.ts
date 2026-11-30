@@ -15,6 +15,7 @@ import { listSystems } from "./list.ts";
 import { uiSystems } from "./ui.ts";
 import { tweenSystems } from "./tween.ts";
 import { spaceSystems } from "./space.ts";
+import { crowdSystems } from "./crowd.ts";
 import { heightProblem } from "./prefabs.ts";
 import type { SystemRegistry } from "./types.ts";
 
@@ -430,4 +431,5 @@ export const builtinSystems: SystemRegistry = {
   ...listSystems,
   ...tweenSystems,
   ...spaceSystems,
+  ...crowdSystems,
 };

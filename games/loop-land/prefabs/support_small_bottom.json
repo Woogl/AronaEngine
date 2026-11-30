@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "sprite": "support_small_bottom",
-  "components": {"look":{},"height":{}}
-}

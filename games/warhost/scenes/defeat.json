@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":1280,"height":720,"background":"#2a2230"},
+  "initial": [],
+  "result": "lost",
+  "systems": [{"use":"sceneChange","with":{"action":["start","all","tap"],"scene":"title","afterTicks":60}}],
+  "hud": [
+    {"text":"패배","x":640,"y":330,"align":"center","size":84,"color":"#d9b8ff"},
+    {"text":"군단이 쓰러졌다","x":640,"y":390,"align":"center","size":22},
+    {"text":"눌러서 처음으로","x":640,"y":470,"align":"center","size":20}
+  ]
+}

@@ -3,7 +3,7 @@
 import { moveDebris, pieceTurn, type Blocks, type Piece } from "./debris.ts";
 import { MAX_RIPPLES } from "./render-post.ts";
 import type { DrawCmd, Frame } from "../sim/draw.ts";
-import type { View3d } from "../sim/camera.ts";
+import { viewSize, visibleSize, type View3d } from "../sim/camera.ts";
 import { sceneDef, scenePost } from "../sim/world.ts";
 import { tileAt } from "../sim/tilemap.ts";
 import { floorHeight } from "../sim/terrain.ts";
@@ -66,7 +66,24 @@ const RIPPLE_SPEED = 420; // 파문 반지름이 커지는 속도 (px/s)
 const TRANSITION_SECONDS = 0.5; // 화면 전환 기본 길이
 const FLASH_SECONDS = 0.25; // 화면 번쩍임 기본 길이
 const FLASH_STRENGTH = 0.5; // 화면 번쩍임이 color 로 덮는 기본 정도
-const MAX_PARTICLES = 4000; // 한 번에 떠 있는 파티클 수의 상한: 넘으면 오래된 것부터 지운다 (느린 기기에서 화면이 멈추지 않게)
+/** 한 번에 떠 있는 파티클 수의 상한: 넘으면 오래된 것부터 지운다 (느린 기기에서 화면이 멈추지 않게). 처음 값이고, 기기에 맞춰 스스로 오르내린다 (budget) */
+export const BASE_PARTICLES = 4000;
+/** 상한이 오르내리는 범위 */
+export const MIN_PARTICLES = 1000, MAX_PARTICLES = 16000;
+/** 상한을 다시 정하는 간격 (ms) */
+const BUDGET_MS = 1000;
+/** 구간의 평균 GPU 시간이 이보다 길면 상한을 줄이고, 이보다 짧은데 상한에 걸렸으면 늘린다 (적응 해상도 adapt.ts 의 HIGH·LOW 와 같은 값: 60fps 한 프레임에 여유를 둔 것) */
+const BUDGET_HIGH_MS = 14, BUDGET_LOW_MS = 9;
+/** 화면 밖에서 난 이벤트의 파티클은 내지 않는다: 화면 가장자리에서 이만큼(view px)까지는 낸다 (날아 들어오는 것이 보이게) */
+const OFFSCREEN_MARGIN = 160;
+
+/** 다음 파티클 상한: 지난 구간의 평균 GPU 시간(ms, 모르면 0)과 그동안 상한에 걸렸는지로 정한다. 벅차면 3/4 로, 여유가 있는데 걸렸으면 1.5 배로, 아니면 그대로 */
+export function nextParticleCap(cap: number, gpuMs: number, full: boolean): number {
+  if (!(gpuMs > 0)) return cap;
+  if (gpuMs > BUDGET_HIGH_MS) return Math.max(MIN_PARTICLES, Math.floor(cap * 0.75));
+  if (gpuMs < BUDGET_LOW_MS && full) return Math.min(MAX_PARTICLES, Math.floor(cap * 1.5));
+  return cap;
+}
 
 /** 화면 전환의 덮개 명령 (화면 좌표). cover: 0 = 안 덮음 … 1 = 다 덮음. closing: 덮는 중(앞 절반)인지 여는 중(뒤 절반)인지.
  *  at: iris 가 닫히는 화면 자리 (없으면 가운데, 여는 중에는 늘 가운데). pixelate·dissolve 는 후처리(post 명령)로 그린다 */
@@ -114,6 +131,9 @@ export function createFx(def: GameDef) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  let cap = BASE_PARTICLES; // 지금 파티클 상한 (budget 이 기기에 맞춰 바꾼다)
+  let full = false; // 이번 구간에 상한에 걸려 파티클을 버렸는가
+  let budgetMs = 0, gpuSum = 0, gpuN = 0; // 이번 구간에 모은 시간, GPU 시간 합·수
   let owed: Record<number, number> = {}; // emitter 엔티티 id → 아직 못 낸 파티클 수 (1 이 차면 하나 낸다)
   let space = false; // 지금 씬이 3D(camera.orbit)인가: 새 파티클이 높이를 갖고 입체로 그려진다 (onEvents·emit 이 그 씬으로 정한다)
   /** 파티클 하나를 (x, y) 에서 쏜다. z 가 있으면 3D: 바닥 평면 방향은 2D 와 같은 angle 둘레, 위아래로도 같은 spread 만큼 (360 이면 모든 방향 고르게) */
@@ -160,6 +180,12 @@ export function createFx(def: GameDef) {
     onEvents(events: GameEvent[], at: Pick<State, "scene" | "below" | "camera" | "ecs">, shown: Frame | undefined) {
       const sd = sceneDef(def, at.scene), post = scenePost(def, at), camera = at.camera;
       space = !!sd.camera?.orbit;
+      // 2D 카메라 씬: 화면에서 멀리 벗어난 자리의 파티클은 내지 않는다 (큰 전장의 화면 밖 싸움이 상한을 채우지 않게). 3D·아이소는 월드 자리가 화면 자리와 달라 모두 낸다
+      const flatView = !sd.camera?.orbit && !sd.camera?.iso;
+      // 보이는 월드 크기에, view.expand 로 넓혀 그린 둘레(shown 이 view 보다 큰 만큼)와 여유를 더한다
+      const vis = visibleSize(sd, camera.zoom), view = viewSize(sd);
+      const mx = OFFSCREEN_MARGIN + Math.max(0, (shown?.width ?? view.width) - view.width) / 2 / camera.zoom, my = OFFSCREEN_MARGIN + Math.max(0, (shown?.height ?? view.height) - view.height) / 2 / camera.zoom;
+      const onScreen = (x: number, y: number) => x >= camera.x - mx && x <= camera.x + vis.width + mx && y >= camera.y - my && y <= camera.y + vis.height + my;
       const sceneChanged = events.some((ev) => ev.type === "scene"); // 같은 틱에 씬이 바뀌면 씬 전환이 지난 화면을 덮는다 (이벤트 전환은 틀지 않는다)
       for (const ev of events) {
         if (ev.type === "scene") {
@@ -177,7 +203,7 @@ export function createFx(def: GameDef) {
           transition = { def: on, age: 0, from: undefined, live: true, ...(flat ? { at: { x: (ev.x! - camera.x) * camera.zoom, y: (ev.y! - camera.y) * camera.zoom } } : {}) };
         }
         const name = def.fx?.[ev.type];
-        if (name && ev.x !== undefined && ev.y !== undefined) burst(name, ev.x, ev.y, space ? middle(at.ecs, ev.a) : undefined); // 3D 는 a 엔티티 몸 가운데 높이에서
+        if (name && ev.x !== undefined && ev.y !== undefined && (!flatView || onScreen(ev.x, ev.y))) burst(name, ev.x, ev.y, space ? middle(at.ecs, ev.a) : undefined); // 3D 는 a 엔티티 몸 가운데 높이에서
         const rip = post?.ripple?.[ev.type];
         if (rip && ev.x !== undefined && ev.y !== undefined) ripples.push({ x: ev.x, y: ev.y, age: 0, strength: rip });
         const fl = post?.flash?.[ev.type];
@@ -235,9 +261,25 @@ export function createFx(def: GameDef) {
         p.y += p.vy * dt;
         if (p.z !== undefined) p.z = Math.max(0, p.z + p.vz * dt);
       }
-      ps = ps.filter((p) => p.age < p.lifespan).slice(-MAX_PARTICLES);
+      ps = ps.filter((p) => p.age < p.lifespan);
+      if (ps.length > cap) {
+        ps = ps.slice(-cap);
+        full = true;
+      }
       for (const r of ripples) r.age += dt;
       ripples = ripples.filter((r) => r.age < RIPPLE_LIFE);
+    },
+    /** 파티클 상한을 기기에 맞춘다: 프레임마다 간격(ms)과 GPU 시간(ms, 모르면 0)을 넣으면 1초마다 nextParticleCap 으로 다시 정한다. 자동화 브라우저는 부르지 않아 늘 BASE_PARTICLES (스크린샷이 흔들리지 않게) */
+    budget(ms: number, gpuMs: number) {
+      budgetMs += ms;
+      if (gpuMs > 0) (gpuSum += gpuMs), gpuN++;
+      if (budgetMs < BUDGET_MS) return;
+      cap = nextParticleCap(cap, gpuN ? gpuSum / gpuN : 0, full);
+      [budgetMs, gpuSum, gpuN, full] = [0, 0, 0, false];
+    },
+    /** 지금 파티클 상한 */
+    get cap() {
+      return cap;
     },
     /** emitter 엔티티가 dt 초 동안 낼 파티클을 낸다: 엔티티 자리에서 (x, y) 만큼 옮긴 w×h 상자 안 아무 데서나, 1초에 rate 개 (3D 씬은 몸 가운데 높이에서) */
     emit(s: Pick<State, "ecs" | "scene">, dt: number) {
@@ -253,7 +295,7 @@ export function createFx(def: GameDef) {
           const d = def.particles?.[String(names[i])];
           if (!d || !(rates[i] > 0)) continue;
           let n = (owed[t.ids[i]] ?? 0) + rates[i] * dt;
-          for (n = Math.min(n, MAX_PARTICLES); n >= 1; n--) {
+          for (n = Math.min(n, cap); n >= 1; n--) {
             one(d, c.x[i] + (xs?.[i] ?? 0) + (rnd() - 0.5) * (ws?.[i] ?? 0), c.y[i] + (ys?.[i] ?? 0) + (rnd() - 0.5) * (hs?.[i] ?? 0), space ? (hz?.[i] ?? 0) + (tall?.[i] ?? 0) / 2 : undefined);
           }
           next[t.ids[i]] = n % 1;

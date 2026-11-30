@@ -469,6 +469,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     const elapsed = Math.min(250, now - last);
     acc += elapsed;
     const scale = renderer ? (adapt?.frame(now - last, renderer.gpuMs()) ?? 1) : renderScale;
+    if (adapt && renderer) fx.budget(now - last, renderer.gpuMs()); // 파티클 상한도 같은 GPU 시간으로 맞춘다 (자동화 브라우저는 그대로)
     if (scale !== renderScale) (renderScale = scale), fit();
     last = now;
     if (loading || feel?.frozen(now)) acc = 0; // 히트스톱 동안 흐른 시간은 따라잡지 않는다 (멈췄다가 그대로 이어 간다)

@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "soldier",
+  "components": {
+    "unit": {
+      "hp": 26,
+      "max": 26,
+      "dmg": 0,
+      "reach": 0,
+      "rate": 70,
+      "speed": 46,
+      "aggro": 0,
+      "mass": 1,
+      "shot": "",
+      "splash": 0,
+      "heal": 7,
+      "raise": 0
+    }
+  },
+  "collider": {"shape":"circle","w":13,"h":13},
+  "sprite": "druid_idle_e"
+}

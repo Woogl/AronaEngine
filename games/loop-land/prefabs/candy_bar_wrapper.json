@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "sprite": "candy_bar_wrapper",
-  "components": {"look":{},"height":{}}
-}

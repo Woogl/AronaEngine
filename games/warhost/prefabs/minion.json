@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "undead",
+  "components": {
+    "unit": {
+      "hp": 11,
+      "max": 11,
+      "dmg": 2,
+      "reach": 6,
+      "rate": 50,
+      "speed": 52,
+      "aggro": 90,
+      "mass": 1,
+      "shot": "",
+      "splash": 0,
+      "heal": 0,
+      "raise": 0
+    }
+  },
+  "collider": {"shape":"circle","w":12,"h":12},
+  "sprite": "minion_idle_s"
+}

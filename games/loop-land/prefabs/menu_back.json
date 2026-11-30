@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "ui_panel",
-  "collider": {"w":620,"h":440},
-  "components": {"menu":{},"uihit":{}}
-}

@@ -6,6 +6,16 @@ import { clamp } from "../sim/math.ts";
 
 /** 곡의 재생 위치가 음악 시계에서 이만큼(초, 세 틱보다는 길게) 벗어나면 시계 자리로 다시 맞춘다 */
 const DRIFT_SEC = 0.1;
+/** 같은 효과음을 다시 내기까지 두는 틈 (초). 한 프레임에 같은 일이 수백 번 일어나도 소리는 한 번 */
+const SFX_GAP = 0.04;
+
+/** 이 효과음을 지금(now 초) 내도 되는가: 마지막으로 낸 지 SFX_GAP 초가 지났으면 낸 때를 적고 true */
+export function sfxDue(heard: Map<string, number>, name: string, now: number): boolean {
+  const last = heard.get(name);
+  if (last !== undefined && now >= last && now - last < SFX_GAP) return false;
+  heard.set(name, now);
+  return true;
+}
 
 /** 음악 시계의 초 → 곡 안의 위치 (반복 구간을 돈다). 반복하지 않는 곡이 끝났으면 undefined */
 export function trackPosition(m: FileMusicDef, duration: number, seconds: number): number | undefined {
@@ -33,6 +43,7 @@ export function createAudio(def: GameDef) {
   let muted = false;
   const volume = { master: 1, music: 1, sfx: 1 }; // 0~1 (def.volume·musicVolume·sfxVolume 변수)
   const level = () => (muted ? 0 : volume.master);
+  const heard = new Map<string, number>(); // 효과음 이름 → 마지막으로 낸 때 (오디오 시계 초)
   const buffers = new Map<string, AudioBuffer>(); // 풀어 놓은 오디오 파일 (이름 → 소리)
   let wanted: MusicClock | undefined; // 지금 틀어야 하는 곡과 그 시계
   let lastSeconds: number | undefined; // 지난번 시계 (시계가 멈췄으면 위치를 다시 맞추지 않는다)
@@ -240,10 +251,14 @@ export function createAudio(def: GameDef) {
       return playing?.name;
     },
     onEvents(events: GameEvent[]) {
+      const now = ac?.currentTime ?? 0;
       for (const ev of events) {
         const name = def.sfx?.[ev.type];
         const snd = name && def.sounds?.[name];
-        if (snd) play(snd);
+        if (!snd) continue;
+        // 같은 소리는 SFX_GAP 초에 한 번만: 수백 명이 한꺼번에 치고받아도 소리가 뭉개지거나 소리 마디가 쌓이지 않게
+        if (!sfxDue(heard, name, now)) continue;
+        play(snd);
       }
     },
   };

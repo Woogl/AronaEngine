@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":0,"tall":40},
+    "look": {"angle":0,"tint":"#ffffff","mix":0},
+    "block": {},
+    "spot": {"id":"chest","say":"궤짝 열기"}
+  },
+  "collider": {"w":62,"h":70},
+  "sprite": "chest_part"
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"halo":{},"parent":{"flip":false},"look":{"alpha":0}},
+  "collider": {"w":8,"h":8},
+  "sprite": "halo",
+  "z": 0
+}

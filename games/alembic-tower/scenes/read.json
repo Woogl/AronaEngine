@@ -1,0 +1,57 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "mouseLook": false,
+  "pointer": true,
+  "initial": [],
+  "post": {"vignette":0.45},
+  "widgets": [
+    {"x":480,"y":270,"panel":{"w":960,"h":540,"color":"#0c0a10c0"}},
+    {"x":480,"y":250,"panel":{"w":640,"h":380,"color":"#e4d6b0"}},
+    {"x":480,"y":490,"button":{"text":"닫기","pop":true,"w":170,"focused":true}}
+  ],
+  "systems": [
+    {"use":"focus","with":{"confirm":"confirm","tap":"click","event":"press","moveEvent":"move"}},
+    {
+      "use": "reader",
+      "with": {
+        "pages": {
+          "note": {
+            "title": "스승의 쪽지",
+            "lines": [
+              "제자야, 내가 돌아오지 않으면 탑은 스스로 잠긴다.",
+              "문은 '차가운 불'에만 열린다.",
+              "조리법은 궤짝에 넣어 두었다.",
+              "열쇠는… 솥 옆에서 떨어뜨렸는데",
+              "쇠창살 밑으로 굴러 들어갔구나. 미안하다.",
+              ""
+            ]
+          },
+          "recipe": {
+            "title": "〈차가운 불〉 조리법",
+            "lines": ["솥에 불을 지피고, 차례대로 붓는다.","하나.  {r1}","둘.  {r2}","셋.  {r3}","다 되면 횃불을 담가라.","차가운 불은 숨은 것을 비춘다."]
+          }
+        },
+        "riddles": {
+          "bBed": "잠든 이의 머리맡을 지키는 것",
+          "bCoins": "금화 더미에 파묻힌 것",
+          "bMoon": "달빛을 가장 먼저 마시는 것",
+          "bKeg": "술통 꼭지 아래에서 눈물을 받는 것",
+          "bFeast": "차려 놓고 아무도 앉지 않은 식탁의 것",
+          "bShield": "방패 밑에 숨어 싸우지 않는 것"
+        },
+        "title": "read0",
+        "lines": ["read1","read2","read3","read4","read5","read6"]
+      }
+    },
+    {"use":"scenePop","with":{"action":["bag","use"]}}
+  ],
+  "hud": [
+    {"text":"{read0}","x":480,"y":105,"align":"center","size":28,"color":"#3a2a20"},
+    {"text":"{read1}","x":480,"y":172,"align":"center","size":20,"color":"#3a2a20"},
+    {"text":"{read2}","x":480,"y":214,"align":"center","size":20,"color":"#3a2a20"},
+    {"text":"{read3}","x":480,"y":256,"align":"center","size":20,"color":"#3a2a20"},
+    {"text":"{read4}","x":480,"y":298,"align":"center","size":20,"color":"#3a2a20"},
+    {"text":"{read5}","x":480,"y":340,"align":"center","size":20,"color":"#3a2a20"},
+    {"text":"{read6}","x":480,"y":382,"align":"center","size":20,"color":"#3a2a20"}
+  ]
+}

@@ -4,7 +4,7 @@ import { arr, emits, num, opt, ref, str, system } from "../../engine/sim/params.
 import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
-import { clamp } from "../../engine/sim/math.ts";
+import { angleOf, clamp, len } from "../../engine/sim/math.ts";
 
 /** 움직이는 발판: shuttle 속도로 가다가 turnTicks 틱마다 되돌아온다 (위치는 뒤의 move 가 옮긴다) */
 const shuttle = system({}, "shuttle 컴포넌트(vx·vy·turnTicks·ticks)의 속도를 vel 로 두고, ticks 가 turnTicks(0 이면 안 함)에 닿으면 0 으로 돌리고 방향을 뒤집는다. move 앞에 둔다", (ctx) => {
@@ -178,4 +178,56 @@ const stageButtons = system(
   },
 );
 
-export const systems: SystemRegistry = { shuttle, autoRun, runnerBody, rules, menu, stageButtons };
+/** 줄 타기: 공중에서 앞 위의 고리에 닿을 만큼 가까워지면 저절로 줄(빌트인 tether)을 잡고, 고리 앞으로 충분히 감아 오르면 놓는다 (매달린 동안 점프를 눌렀으면 놓으며 높이 튄다) */
+const rope = system(
+  { tag: ref("component"), hooks: ref("component"), reach: num(), action: ref("action"), fling: num(), letGo: num(), line: ref("prefab"), grabEvent: emits() },
+  "줄이 없는 tag 엔티티가 공중에 있고 hooks 엔티티가 앞(오른쪽) reach 안이면 그 고리에 tether 를 그 거리 길이로 걸고 line 프리팹(rope_line.owner = 몸)을 만들어 grabEvent(a=몸, b=고리). " +
+    "달리는 힘이 줄을 앞으로 감아 올려 고리 앞으로 줄 길이 × letGo 넘게 나가거나 땅에 서면 놓는다. 매달린 동안 action 을 눌렀으면 (runner.release 에 기억) 놓을 때 위로 적어도 fling 으로 튄다. 매달린 동안 runner.hang = 1 (jump 의 skipIf 로 점프를 막는다). jump 앞, tether 앞에 둔다",
+  (ctx, p) => {
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t), on = fieldCol(t, F.tether.on), ax = numCol(t, F.tether.x), ay = numCol(t, F.tether.y), length = numCol(t, F.tether.length), want = numCol(t, F.runner.release), hang = numCol(t, F.runner.hang);
+      if (!on || !ax || !ay || !length || !want || !hang) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        if (on[r]) {
+          if (ctx.pressed.has(p.action)) want[r] = 1; // 누른 것은 기억했다가 놓을 때 튀어 오른다
+          const ahead = c.x[r] - ax[r];
+          if (ahead >= length[r] * p.letGo || c.onGround[r]) on[r] = false;
+          if (!on[r] && want[r]) c.vy[r] = Math.min(c.vy[r], -p.fling);
+          hang[r] = on[r] ? 1 : 0;
+          continue;
+        }
+        if (c.onGround[r]) continue;
+        let best = 0, bx = 0, by = 0, bd = p.reach;
+        for (const { t: ht, row } of ctx.rows(p.hooks)) {
+          const h = core(ht), id = ht.ids[row], dx = h.x[row] - c.x[r], dy = h.y[row] - c.y[r], d = len(dx, dy);
+          if (dx > 0 && d <= bd) [best, bx, by, bd] = [id, h.x[row], h.y[row], d];
+        }
+        if (!best) continue;
+        [on[r], ax[r], ay[r], length[r], want[r], hang[r]] = [true, bx, by, bd, ctx.pressed.has(p.action) ? 1 : 0, 1]; // 잡는 틱에 누른 것도 기억한다
+        const id = ctx.spawn(p.line, { pos: { x: (c.x[r] + bx) / 2, y: (c.y[r] + by) / 2 } });
+        ctx.setField(id, F.rope_line.owner, t.ids[r]);
+        ctx.emit(p.grabEvent, t.ids[r], best);
+      }
+    }
+  },
+);
+
+/** 줄 그리기: rope_line 엔티티를 주인의 손에서 고리까지 늘이고 돌린다 (그림만, 몸이 옮겨진 뒤). 주인이 줄을 놓았거나 없어지면 지운다 */
+const ropeLine = system({ hand: num() }, "rope_line 엔티티마다 주인(rope_line.owner)이 tether.on 이면 손(몸 가운데 위 hand)과 고정점 가운데에 두고 길이를 collider h 로, 방향을 look.angle 로 맞춘다. 아니면 지운다. 이동 뒤에 둔다", (ctx, p) => {
+  for (const t of ctx.tables(C.rope_line)) {
+    const c = core(t), owner = numCol(t, F.rope_line.owner), angle = numCol(t, F.look.angle);
+    if (!owner || !angle) continue;
+    for (let r = 0; r < t.ids.length; r++) {
+      const o = ctx.locate(owner[r]), on = o && fieldCol(o.t, F.tether.on), ax = o && numCol(o.t, F.tether.x), ay = o && numCol(o.t, F.tether.y);
+      if (!o || !on?.[o.row] || !ax || !ay) {
+        ctx.destroy(t.ids[r]);
+        continue;
+      }
+      const oc = core(o.t), hx = oc.x[o.row], hy = oc.y[o.row] - p.hand, dx = ax[o.row] - hx, dy = ay[o.row] - hy;
+      [c.x[r], c.y[r], c.h[r]] = [(hx + ax[o.row]) / 2, (hy + ay[o.row]) / 2, len(dx, dy)];
+      angle[r] = angleOf(dx, dy) - 90; // 세로 막대를 줄 쪽으로
+    }
+  }
+});
+
+export const systems: SystemRegistry = { shuttle, autoRun, runnerBody, rules, menu, stageButtons, rope, ropeLine };

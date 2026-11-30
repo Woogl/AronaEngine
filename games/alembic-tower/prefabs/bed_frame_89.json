@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":0,"tall":30},
+    "look": {"angle":270,"tint":"#ffffff","mix":0},
+    "block": {},
+    "spot": {"id":"bed","say":"침대 살펴보기"}
+  },
+  "collider": {"w":60,"h":120},
+  "sprite": "bed_frame"
+}
