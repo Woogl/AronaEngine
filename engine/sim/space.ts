@@ -2,7 +2,7 @@
 import { core, fieldCol, numCol } from "./ecs.ts";
 import { emits, num, opt, stageOf, system, tags } from "./params.ts";
 import { STAND_EPS } from "./tilemap.ts";
-import { cosSin } from "./math.ts";
+import { clamp, cosSin, len } from "./math.ts";
 import { floorHeight } from "./terrain.ts";
 import { heightProblem } from "./prefabs.ts";
 import type { SystemRegistry } from "./types.ts";
@@ -134,15 +134,15 @@ export const spaceSystems: SystemRegistry = {
       const dt = ctx.dt;
       if (!(dt > 0)) return;
       for (const t of ctx.tables(p.tag)) {
-        const c = core(t), on = fieldCol(t, "tether.on"), ax = numCol(t, "tether.x"), ay = numCol(t, "tether.y"), az = numCol(t, "tether.z"), len = numCol(t, "tether.length");
+        const c = core(t), on = fieldCol(t, "tether.on"), ax = numCol(t, "tether.x"), ay = numCol(t, "tether.y"), az = numCol(t, "tether.z"), ropes = numCol(t, "tether.length");
         const zs = numCol(t, "height.z"), vzs = numCol(t, "height.vz"), talls = numCol(t, "height.tall");
-        if (!on || !ax || !ay || !az || !len || !zs || !vzs || !talls) continue;
+        if (!on || !ax || !ay || !az || !ropes || !zs || !vzs || !talls) continue;
         for (let r = 0; r < t.ids.length; r++) {
           if (!on[r]) continue;
           const hz = zs[r] + talls[r];
           // 이번 틱 끝에 갈 자리 (고정점 기준)
           const dx = c.x[r] + c.vx[r] * dt - ax[r], dy = c.y[r] + c.vy[r] * dt - ay[r], dz = hz + vzs[r] * dt - az[r];
-          const d = Math.sqrt(dx * dx + dy * dy + dz * dz), L = Math.max(0, len[r]);
+          const d = Math.sqrt(dx * dx + dy * dy + dz * dz), L = Math.max(0, ropes[r]);
           if (d <= L || d === 0) continue;
           const k = L / d;
           c.vx[r] = (ax[r] + dx * k - c.x[r]) / dt;
@@ -165,11 +165,11 @@ export const spaceSystems: SystemRegistry = {
         if (!on || !sink || !brake || !lift || !cruise || !drag || !vzs) continue;
         for (let r = 0; r < t.ids.length; r++) {
           if (!on[r] || c.onGround[r]) continue;
-          let h = Math.sqrt(c.vx[r] * c.vx[r] + c.vy[r] * c.vy[r]);
+          let h = len(c.vx[r], c.vy[r]);
           let fx = 1, fy = 0;
           if (h > 0) (fx = c.vx[r] / h), (fy = c.vy[r] / h);
           else if (angle) [fx, fy] = cosSin(angle[r]);
-          const slow = Math.max(0, Math.min(-sink[r] - vzs[r], brake[r] * dt)); // 이번 틱에 줄일 낙하 속력
+          const slow = clamp(-sink[r] - vzs[r], 0, brake[r] * dt); // 이번 틱에 줄일 낙하 속력
           vzs[r] += slow;
           if (h < cruise[r]) h = Math.min(cruise[r], h + slow * lift[r]); // 떨어지는 힘은 cruise 까지만 앞으로 바꾼다 (그보다 빠른 것은 줄·다이빙 몫)
           else h -= (h - cruise[r]) * Math.min(1, drag[r] * dt);

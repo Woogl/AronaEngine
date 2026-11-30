@@ -1,6 +1,6 @@
 // 바스티온 라인 전용 시스템 (게임 규칙). 빌트인·기능 모듈은 game.json systems 의 use 로만 켠다 (조립이 systems.gen.ts 에서 합친다).
 import { core, numCol } from "../../engine/sim/ecs.ts";
-import { angleOf, cosSin } from "../../engine/sim/math.ts";
+import { angleOf, cosSin, len } from "../../engine/sim/math.ts";
 import { arr, emits, num, obj, opt, ref, system, tags } from "../../engine/sim/params.ts";
 import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import { tileAt } from "../../engine/sim/tilemap.ts";
@@ -286,7 +286,7 @@ const fly = system(
       const c = core(t), speed = numCol(t, F.walk.speed), dist = numCol(t, F.walk.dist);
       if (!speed || !dist) continue;
       for (let r = 0; r < t.ids.length; r++) {
-        const dx = bx - c.x[r], dy = by - c.y[r], d = Math.sqrt(dx * dx + dy * dy), s = speed[r];
+        const dx = bx - c.x[r], dy = by - c.y[r], d = len(dx, dy), s = speed[r];
         if (d <= s * ctx.dt) {
           ctx.emit(p.leakEvent, t.ids[r]);
           ctx.destroy(t.ids[r]);
@@ -391,7 +391,7 @@ const homing = system(
         target = near;
       }
       const e = core(l.t), ex = e.x[l.row], ey = e.y[l.row];
-      const dx = ex - c.x[r], dy = ey - c.y[r], d = Math.sqrt(dx * dx + dy * dy);
+      const dx = ex - c.x[r], dy = ey - c.y[r], d = len(dx, dy);
       if (d > speed * ctx.dt + e.w[l.row] / 2) {
         (c.vx[r] = (dx / d) * speed), (c.vy[r] = (dy / d) * speed);
         continue;

@@ -9,7 +9,7 @@ import { gameContract } from "../../engine/test/contract.ts";
 import { scenario } from "../../engine/test/scenario.ts";
 import { C, E, V, vars } from "./components.gen.ts";
 import * as game from "./index.ts";
-import { span } from "./systems.ts";
+import { len } from "../../engine/sim/math.ts";
 
 const { def, systems } = game;
 const car = (s: State) => entities(s).find((e) => has(e, C.player))!;
@@ -61,7 +61,7 @@ test("되돌리기: reset 을 누르면 차가 마지막 안내점으로 돌아�
   s.tap("reset").wait(2);
   assert.ok(s.events.some((e) => e.type === E.reborn), "reborn 이벤트");
   const back = car(s.state).pos;
-  assert.ok(span(back.x - off.x, back.y - off.y) > 30, `자리를 옮겼다 (${off.x},${off.y}) → (${back.x},${back.y})`);
+  assert.ok(len(back.x - off.x, back.y - off.y) > 30, `자리를 옮겼다 (${off.x},${off.y}) → (${back.x},${back.y})`);
   const passed = num(car(s.state), "racer", "passed");
   s.within(240, (st) => num(car(st), "racer", "passed") > passed, "손을 떼도 다음 안내점을 지난다 (길 방향을 본다)");
 });
@@ -74,7 +74,7 @@ test("광장 관중: 길 찾기로 화분을 돌아 걷고, 걷는 동안은 걷
   const [x0, x1] = [Math.min(...spots.map((p) => p.x)) - 40, Math.max(...spots.map((p) => p.x)) + 40];
   const [y0, y1] = [Math.min(...spots.map((p) => p.y)) - 40, Math.max(...spots.map((p) => p.y)) + 40];
   s.wait(600);
-  const moved = walkers(s.state).filter((e) => span(e.pos.x - start.get(e.id)!.x, e.pos.y - start.get(e.id)!.y) > 50);
+  const moved = walkers(s.state).filter((e) => len(e.pos.x - start.get(e.id)!.x, e.pos.y - start.get(e.id)!.y) > 50);
   assert.ok(moved.length >= 3, `움직인 관중 ${moved.length}`);
   for (const e of walkers(s.state)) assert.ok(e.pos.x > x0 && e.pos.x < x1 && e.pos.y > y0 && e.pos.y < y1, `광장 안 (${e.pos.x},${e.pos.y})`);
 });

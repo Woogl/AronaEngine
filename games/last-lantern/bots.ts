@@ -3,6 +3,7 @@ import { entitiesWith } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
 import type { GameDef, State } from "../../engine/sim/types.ts";
 import { C } from "./components.gen.ts";
+import { len } from "../../engine/sim/math.ts";
 
 /** 메뉴 씬이면 confirm 을 한 틱 걸러 누른다 (새로 누를 때만 고르므로). 주인공 고르기에서는 오른쪽으로 heroIndex 칸 옮긴 뒤 */
 function menu(s: State, heroIndex: number): string[] | undefined {
@@ -36,7 +37,7 @@ function kiter(heroIndex: number): Policy {
       const dx = hero.pos.x - b.pos.x, dy = hero.pos.y - b.pos.y, d2 = dx * dx + dy * dy;
       if (d2 < 60 * 60) (fx += (dx * 2) / Math.max(40, d2)), (fy += (dy * 2) / Math.max(40, d2));
     }
-    const danger = Math.sqrt(fx * fx + fy * fy);
+    const danger = len(fx, fy);
     if (danger < 0.01) {
       // 안전하면 가까운 동전·상자·물약 쪽으로
       let best: { x: number; y: number } | undefined, bd = Infinity;
@@ -49,7 +50,7 @@ function kiter(heroIndex: number): Policy {
     // 벽과 귀퉁이에 몰리지 않게 가운데로 당긴다
     const cx = def.world.width / 2, cy = def.world.height / 2;
     const ex = (hero.pos.x - cx) / (def.world.width / 2), ey = (hero.pos.y - cy) / (def.world.height / 2);
-    const k = Math.sqrt(fx * fx + fy * fy) || 1;
+    const k = len(fx, fy) || 1;
     fx = fx / k - (Math.abs(ex) > 0.6 ? ex : 0) * 1.5;
     fy = fy / k - (Math.abs(ey) > 0.6 ? ey : 0) * 1.5;
     const out: string[] = [];

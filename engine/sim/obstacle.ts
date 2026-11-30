@@ -3,6 +3,7 @@ import { core, type CoreCols } from "./ecs.ts";
 import type { RowRef } from "./spatial.ts";
 import { overlappingTiles, platformTiles, STAND_EPS, tileAt } from "./tilemap.ts";
 import type { GameDef, Vec } from "./types.ts";
+import { clamp } from "./math.ts";
 
 /** 이보다 얕게 겹친 것은 맞닿은 것으로 본다 (px, 나란히 놓인 상자 이음매에 걸리지 않게) */
 const TOUCH_EPS = 0.001;
@@ -55,7 +56,7 @@ export function obstacleField(def: GameDef, rows: RowRef[], pushable: (row: RowR
   let cell = 0;
   let size = 0;
   for (const b of list) size += Math.max(b.c.w[b.row], b.c.h[b.row]);
-  if (list.length >= GRID_MIN && Number.isFinite(size)) cell = Math.min(CELL_MAX, Math.max(CELL_MIN, (size / list.length) * CELL_SIZES));
+  if (list.length >= GRID_MIN && Number.isFinite(size)) cell = clamp((size / list.length) * CELL_SIZES, CELL_MIN, CELL_MAX);
   const grid = new Map<number, number[]>();
   const big: number[] = [];
   const byId = new Map<number, number>();

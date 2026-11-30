@@ -1,6 +1,6 @@
 // 플레이테스트 봇 (하한 → 상한 순). 타이틀에서는 start 로 시작한다.
 import { entitiesWith } from "../../engine/sim/ecs.ts";
-import { cosSin } from "../../engine/sim/math.ts";
+import { cosSin, len } from "../../engine/sim/math.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
 import type { Entity, State } from "../../engine/sim/types.ts";
 import { C } from "./components.gen.ts";
@@ -14,10 +14,10 @@ const bool = (e: Entity, comp: string, field: string) => e.components[comp]?.[fi
 
 /** 바닥 평면의 방향 (dx, dy) 를 카메라(yaw) 기준 방향키로 (8방향) */
 export function keysToward(s: State, dx: number, dy: number): string[] {
-  const len = Math.sqrt(dx * dx + dy * dy);
-  if (len < 1) return [];
+  const mag = len(dx, dy);
+  if (mag < 1) return [];
   const [fx, fy] = cosSin(Number(s.vars.camYaw));
-  const f = (dx * fx + dy * fy) / len, r = (dx * -fy + dy * fx) / len;
+  const f = (dx * fx + dy * fy) / mag, r = (dx * -fy + dy * fx) / mag;
   const out: string[] = [];
   if (f > 0.38) out.push("up");
   else if (f < -0.38) out.push("down");
@@ -34,7 +34,7 @@ export function flyTo(s: State, to: Pt & { z: number }): string[] {
   const me = entitiesWith(s, C.player)[0];
   if (!me) return [];
   const z = num(me, "height", "z"), vz = num(me, "height", "vz"), ground = !!me.onGround;
-  const dx = to.x - me.pos.x, dy = to.y - me.pos.y, far = Math.sqrt(dx * dx + dy * dy);
+  const dx = to.x - me.pos.x, dy = to.y - me.pos.y, far = len(dx, dy);
   const keys = keysToward(s, dx, dy);
   const hooked = bool(me, "tether", "on");
   if (hooked) {

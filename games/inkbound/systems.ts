@@ -4,6 +4,7 @@ import { arr, bool, dict, emits, num, obj, oneOf, opt, pair, ref, str, system } 
 import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, F, V, vars } from "./components.gen.ts";
+import { clamp, len } from "../../engine/sim/math.ts";
 
 // ---------------------------------------------------------------- 데이터 모양
 
@@ -873,7 +874,7 @@ function targetFoe(ctx: Ctx): number {
   const list2 = foes(ctx);
   if (!list2.length) return 0;
   const v = vars(ctx.game);
-  v[V.target] = Math.min(Math.max(0, v[V.target]), list2.length - 1);
+  v[V.target] = clamp(v[V.target], 0, list2.length - 1);
   return list2[v[V.target]];
 }
 
@@ -1074,7 +1075,7 @@ export function makeMap(ctx: Ctx, p: P): { map: string; links: string } {
     for (let r = 0; r < R; r++) {
       types[r * Ln + lane] = "F";
       if (r === R - 1) break;
-      let next = Math.min(Ln - 1, Math.max(0, lane + ctx.rng.int(-1, 1)));
+      let next = clamp(lane + ctx.rng.int(-1, 1), 0, Ln - 1);
       // 길이 엇갈리지 않게: 옆 칸이 반대로 건너가고 있으면 곧게 간다
       if (next === lane + 1 && links[r * Ln + lane + 1] & 1) next = lane;
       if (next === lane - 1 && links[r * Ln + lane - 1] & 4) next = lane;
@@ -1173,7 +1174,7 @@ function mapScreen(ctx: Ctx, p: P) {
     if (hover >= 0) v[V.pick] = hover;
     if (ctx.pressed.has(act.play) || (ctx.pressed.has(act.click) && hover >= 0)) v[V.walking] = true;
   }
-  v[V.pick] = Math.min(Math.max(0, v[V.pick]), open.length - 1);
+  v[V.pick] = clamp(v[V.pick], 0, open.length - 1);
   const dest = open[v[V.pick]];
   for (const g of ids(ctx, C.halo)) setAlpha(ctx, g, getN(ctx, g, F.room.node) === dest ? 1 : 0.35);
   // 걷기: 오른쪽을 누르는 동안, 또는 고른 뒤 끝까지
@@ -1181,7 +1182,7 @@ function mapScreen(ctx: Ctx, p: P) {
   if (v[V.walking] || ctx.input.has("right")) {
     const at = posOf(ctx, token), to = nodePos(p, dest);
     const dx = to.x - at.x, dy = to.y - at.y;
-    const d = Math.sqrt(dx * dx + dy * dy);
+    const d = len(dx, dy);
     if (ctx.game.sceneTick % 12 === 0) ctx.emit(p.events.walk, token);
     if (d <= p.map.walk) {
       place(ctx, token, to.x, to.y);

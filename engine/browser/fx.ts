@@ -5,6 +5,7 @@ import type { DrawCmd, Frame } from "../sim/draw.ts";
 import { sceneDef, scenePost } from "../sim/world.ts";
 import { core, fieldCol, numCol } from "../sim/ecs.ts";
 import type { GameDef, GameEvent, ParticleDef, PostDef, State, TransitionDef, Vec } from "../sim/types.ts";
+import { clamp } from "../sim/math.ts";
 
 interface P {
   x: number; y: number; vx: number; vy: number;
@@ -39,7 +40,7 @@ export function transitionCmds(t: TransitionDef, cover: number, closing: boolean
   }
   if (t.kind === "dissolve") return [{ k: "post", dissolve: { color, amount: k } }];
   // iris: 구멍(반지름 hole)만 남기고 덮는 큰 고리. 구멍 가운데에서 가장 먼 모서리까지 덮는다
-  const c = closing && at ? { x: Math.min(width, Math.max(0, at.x)), y: Math.min(height, Math.max(0, at.y)) } : { x: width / 2, y: height / 2 }; // 화면 밖 자리는 가장자리로
+  const c = closing && at ? { x: clamp(at.x, 0, width), y: clamp(at.y, 0, height) } : { x: width / 2, y: height / 2 }; // 화면 밖 자리는 가장자리로
   const reach = Math.max(Math.hypot(c.x, c.y), Math.hypot(width - c.x, c.y), Math.hypot(c.x, height - c.y), Math.hypot(width - c.x, height - c.y));
   const hole = reach * (1 - k);
   return [{ k: "circle", x: c.x, y: c.y, r: reach * 2, color, ring: reach * 2 - hole }];

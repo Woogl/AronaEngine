@@ -1,7 +1,7 @@
 // 기능 모듈 rigid3d: 3D 강체 물리 세계(Rapier 3D 결정론 빌드)에서 body3d 엔티티가 쌓이고 구르고 넘어지고, car 엔티티는 바퀴 넷으로 달린다.
 import RAPIER from "@dimforge/rapier3d-deterministic-compat";
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
-import { cosSin } from "../../engine/sim/math.ts";
+import { clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { emits, num, opt, stageOf, system, tags } from "../../engine/sim/params.ts";
 import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import type { ComponentDecl, Ctx, GameDef, SystemRegistry } from "../../engine/sim/types.ts";
@@ -194,13 +194,12 @@ function drive(world: RAPIER.World, body: RAPIER.RigidBody, t: SystemTable, r: n
   car.indexUpAxis = 2;
   car.setIndexForwardAxis = 0;
   const x = Math.max(0, c.w[r] / 2 - radius), y = Math.max(0, c.h[r] / 2 - radius / 2), z = radius + rest - tall(t, r) / 2;
-  const clamp = (v: number, lo: number) => Math.min(1, Math.max(lo, v));
-  const steer = (n("lock") * clamp(n("steer"), -1) * Math.PI) / 180;
+  const steer = (n("lock") * clamp(n("steer"), -1, 1) * Math.PI) / 180;
   // 가는 쪽 속력이 top 에 가까울수록 힘이 빠진다 (top 에서 0: 최고 속력)
-  const gas = clamp(n("gas"), -1), fwd = body.linvel(), q = body.rotation();
+  const gas = clamp(n("gas"), -1, 1), fwd = body.linvel(), q = body.rotation();
   const along = fwd.x * (1 - 2 * (q.y * q.y + q.z * q.z)) + fwd.y * 2 * (q.x * q.y + q.w * q.z) + fwd.z * 2 * (q.x * q.z - q.w * q.y); // 몸의 앞(+x) 쪽 속력
   const fade = n("top") > 0 ? Math.max(0, 1 - Math.max(0, along * Math.sign(gas)) / n("top")) : 1;
-  const force = (n("power") * gas * fade * mass) / 4, brake = (n("stop") * clamp(n("brake"), 0) * mass * dt) / 4;
+  const force = (n("power") * gas * fade * mass) / 4, brake = (n("stop") * clamp(n("brake"), 0, 1) * mass * dt) / 4;
   [[x, y], [x, -y], [-x, y], [-x, -y]].forEach(([wx, wy], i) => {
     car.addWheel({ x: wx, y: wy, z }, { x: 0, y: 0, z: -1 }, { x: 0, y: -1, z: 0 }, rest, radius);
     car.setWheelSuspensionStiffness(i, spring);
@@ -311,8 +310,8 @@ const upright = system(
         const up = 1 - 2 * (x[r] * x[r] + y[r] * y[r]); // 몸의 위(+z)가 하늘을 보는 정도
         stuck[r] = wheels[r] === 0 || up < 0.5 ? stuck[r] + 1 : 0;
         if (stuck[r] < p.ticks) continue;
-        const len = Math.sqrt(z[r] * z[r] + w[r] * w[r]);
-        [x[r], y[r], z[r], w[r]] = len > 0 ? [0, 0, z[r] / len, w[r] / len] : [0, 0, 0, 1];
+        const mag = len(z[r], w[r]);
+        [x[r], y[r], z[r], w[r]] = mag > 0 ? [0, 0, z[r] / mag, w[r] / mag] : [0, 0, 0, 1];
         [c.vx[r], c.vy[r], vz[r], stuck[r]] = [0, 0, 0, 0];
         hz[r] += p.lift;
         ctx.emit(p.event, t.ids[r]);

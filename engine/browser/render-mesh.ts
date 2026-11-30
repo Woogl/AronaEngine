@@ -9,6 +9,7 @@ import { parseColor } from "./render-atlas.ts";
 import { MAX_POINT_LIGHTS, viewAxes, type View3d } from "../sim/camera.ts";
 import { MESH_STRIDE, type DrawCmd } from "../sim/draw.ts";
 import type { ModelSpriteDef, SolidSpriteDef, TerrainDef } from "../sim/types.ts";
+import { clamp } from "../sim/math.ts";
 
 /** 풀어 놓은 모델 (이름 → glTF 와 그 안 그림들). renderer.ts 가 정의의 models 를 풀어 넘긴다 */
 export type DecodedModels = Record<string, { gltf: GltfModel; images: (ImageBitmap | undefined)[] }>;
@@ -26,7 +27,7 @@ const TEX = { COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
 const INSTANCE_FLOATS = 17; // 자리 x·y·z + 배율, 자세 쿼터니언 x·y·z·w, 곱하는 색 r·g·b·a (투명도를 곱한 값), 빛 받기 (1 = 받는다, 0 = unlit), 바꾸는 색 r·g·b + 정도 (look.tint·mix)
 const NO_PAINT = [0, 0, 0, 0];
 /** mesh 명령의 바꾸는 색 (rgb + 정도) */
-const paintOf = (c: MeshCmd) => [...parseColor(c.tint ?? "#fff").slice(0, 3), Math.min(1, Math.max(0, c.mix ?? 0))];
+const paintOf = (c: MeshCmd) => [...parseColor(c.tint ?? "#fff").slice(0, 3), clamp(c.mix ?? 0, 0, 1)];
 const POINT_AT = 36; // uniform 안 점광원 자리 (vec4 x·y·z·r 와 vec4 r·g·b·세기를 MAX_POINT_LIGHTS 개)
 const SHADOW_AT = POINT_AT + MAX_POINT_LIGHTS * 8; // uniform 안 그림자 행렬 (빛 쪽에서 본 직교 투영 16) 과 그림자 값 (진하기, 켬, 한 칸 크기, 0)
 const UNIFORM_FLOATS = SHADOW_AT + 20; // viewProj 16 + eye 4 + light 4 + fogColor 4 + fog 4 + 점광원 수 4 + 점광원들 + 그림자

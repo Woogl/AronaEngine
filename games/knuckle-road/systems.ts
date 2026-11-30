@@ -5,6 +5,7 @@ import { arr, bool, dict, emits, num, obj, opt, pair, ref, str, system } from ".
 import type { Infer, Resolved, Shape } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, F, V, vars } from "./components.gen.ts";
+import { clamp } from "../../engine/sim/math.ts";
 
 /** 공격 한 가지: ticks 동안 이어지고 hitAt 틱마다 앞쪽 reach[0]~reach[1] px(뒤가 음수)·위아래 depth px 안의 상대를 친다.
  *  once 면 한 상대를 한 번만, launch 면 쓰러뜨리고 lift 면 띄운다. step 은 앞으로 나가는 속도(px/s, stepTicks 가 있으면 그 틱까지만).
@@ -385,7 +386,7 @@ function foeThink(ctx: Ctx, p: Brawl, r: Row, at: Scene, busy: { n: number }) {
     const lo = at.cam + p.edge, hi = at.cam + at.view - p.edge;
     let side = c.x[i] < at.hx ? -1 : 1;
     if (at.hx + side * b.gap < lo || at.hx + side * b.gap > hi) side = -side;
-    const dx = Math.max(lo, Math.min(hi, at.hx + side * b.gap)) - c.x[i], dy = at.hy - c.y[i];
+    const dx = clamp(at.hx + side * b.gap, lo, hi) - c.x[i], dy = at.hy - c.y[i];
     c.facing[i] = at.hx < c.x[i] ? -1 : 1;
     const inPlace = Math.abs(dx) < p.settle && Math.abs(dy) < b.lane; // 화면 끝에 잘린 목표 자리도 이 자리다
     const onScreen = c.x[i] > at.cam && c.x[i] < at.cam + at.view;
@@ -631,7 +632,7 @@ const stage = system(
       });
     for (const r of ctx.rows(C.fighter)) {
       const c = core(r.t), h = c.h[r.row] / 2;
-      c.y[r.row] = Math.max(p.band[0] - h, Math.min(p.band[1] - h, c.y[r.row]));
+      c.y[r.row] = clamp(c.y[r.row], p.band[0] - h, p.band[1] - h);
     }
     if (ctx.events(p.summonOn).length) call(p.summon, ctx.game.camera.x + half, 0);
     if (!heroRow || !rig) return;
@@ -648,7 +649,7 @@ const stage = system(
     }
     // 주인공을 화면 안에 (잠겼으면 구역 안)
     const left = g[V.locked] && zone ? zone.x - half : ctx.game.camera.x;
-    hc.x[h] = Math.max(left + p.margin, Math.min(Math.min(left + view, width) - p.margin, hc.x[h]));
+    hc.x[h] = Math.max(left + p.margin, Math.min(Math.min(left + view, width) - p.margin, hc.x[h])); // 칸이 좁으면 왼쪽 끝 (clamp 는 오른쪽)
     if (g[V.locked] && zone) {
       if (g[V.wave] < zone.waves.length && foes.length <= p.nextAt) {
         call(zone.waves[g[V.wave]], zone.x, g[V.wave]);
@@ -702,7 +703,7 @@ const rules = system(
       if (!l) continue;
       g[V.score] += p.koScore[kindOf(l)] ?? 0;
       // 화면 밖으로 날아가 쓰러져도 주울 수 있게 화면 안 dropInset px 안쪽에, 겹치지 않게 dropGap px 씩 띄워 떨군다
-      const cam = ctx.game.camera.x, x = Math.max(cam + p.dropInset, Math.min(cam + viewWidth(ctx) - p.dropInset, core(l.t).x[l.row]));
+      const cam = ctx.game.camera.x, x = clamp(core(l.t).x[l.row], cam + p.dropInset, cam + viewWidth(ctx) - p.dropInset);
       let n = 0;
       for (const drop of p.drops[kindOf(l)] ?? []) {
         if (ctx.rng.next() >= drop.chance) continue;

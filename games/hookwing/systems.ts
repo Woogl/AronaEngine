@@ -1,13 +1,13 @@
 // Hookwing 전용 시스템 (게임 규칙): 달리기·뛰기·벽 타기·줄 걸기 조종, 지붕 배달·보석·시간, 줄·날개·조준점 그리기, 길 안내 화살표, 타이틀 카메라 돌리기.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
-import { angleOf, cosSin } from "../../engine/sim/math.ts";
+import { angleOf, clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { arr, emits, num, obj, ref, str, system, tags } from "../../engine/sim/params.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { F, V, vars } from "./components.gen.ts";
 
 type Pt = { x: number; y: number; z: number };
 const dist = (a: Pt, b: Pt) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z));
-const flat = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+const flat = (a: { x: number; y: number }, b: { x: number; y: number }) => len(a.x - b.x, a.y - b.y);
 /** 발 자리 (x, y, 발 높이) */
 const feet = (t: SystemTable, r: number): Pt => ({ x: core(t).x[r], y: core(t).y[r], z: numCol(t, F.height.z)?.[r] ?? 0 });
 /** 상자 하나 (바닥 사각형 × 높이 구간) */
@@ -16,27 +16,26 @@ const boxOf = (t: SystemTable, r: number): Box => {
   const c = core(t), z = numCol(t, F.height.z)?.[r] ?? 0;
   return { x0: c.x[r] - c.w[r] / 2, x1: c.x[r] + c.w[r] / 2, y0: c.y[r] - c.h[r] / 2, y1: c.y[r] + c.h[r] / 2, z0: z, z1: z + (numCol(t, F.height.tall)?.[r] ?? 0) };
 };
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** 바닥 평면에서 카메라가 보는 쪽(yaw 도) 기준 입력 방향 (길이 0~1). 스틱이 있으면 스틱, 없으면 방향키 */
 function wish(ctx: Parameters<Parameters<typeof system>[2]>[0], p: { left: string; right: string; up: string; down: string }, yaw: number) {
   const s = ctx.stick;
   let ix = s ? s.x : (ctx.input.has(p.right) ? 1 : 0) - (ctx.input.has(p.left) ? 1 : 0);
   let iy = s ? -s.y : (ctx.input.has(p.up) ? 1 : 0) - (ctx.input.has(p.down) ? 1 : 0);
-  const len = Math.sqrt(ix * ix + iy * iy);
-  if (len > 1) (ix /= len), (iy /= len);
+  const mag = len(ix, iy);
+  if (mag > 1) (ix /= mag), (iy /= mag);
   const [fx, fy] = cosSin(yaw); // 앞
   const [rx, ry] = [-fy, fx]; // 오른쪽 (위에서 보아 시계 방향 90도)
-  return { x: fx * iy + rx * ix, y: fy * iy + ry * ix, n: Math.min(1, len) };
+  return { x: fx * iy + rx * ix, y: fy * iy + ry * ix, n: Math.min(1, mag) };
 }
 
 const courier = system(
   {
     tag: tags(), anchors: ref("component"), walls: ref("component"), yaw: ref("numberVar"), left: ref("action"), right: ref("action"), up: ref("action"), down: ref("action"), line: ref("action"),
-    run: num(), accel: num(), airAccel: num(), glideTurn: num(), glideMin: num(), swingAccel: num(), top: num(), jump: num(), lineDelay: num(), minTall: num(), ahead: num(), rise: num(), minRise: num(), minLen: num(), maxLen: num(), reel: num(), minRope: num(), fling: num(), climb: num(), reach: num(),
+    run: num(), accel: num(), airAccel: num(), glideTurn: num(), glideMin: num(), swingAccel: num(), top: num(), jump: num(), lineDelay: num(), minTall: num(), ahead: num(), rise: num(), minRise: num(), minLen: num(), maxLen: num(), reel: num(), minRope: num(), fling: num(), climb: num(), reach: num(), letGo: num(), fore: num(), back: num(), dead: num(), push: num(), still: num(), meter: num(),
     hook: emits(),
   },
-  "배달부 조종: 방향 입력은 카메라(yaw 변수)가 보는 쪽 기준. 땅·지붕에서는 run 속력으로 달리고 (초당 accel 비율로 따라붙는다) line 을 누르면 jump 로 뛴다. 공중에서 line 을 누르고 있으면 (뛴 뒤 lineDelay 틱부터) 입력 쪽(없으면 가는 쪽) ahead·위 rise 에 가장 가까운 anchors 상자(높이 minTall 넘는 건물)의 면에 줄(tether)을 건다: 고정점이 몸 위끝보다 minRise 넘게 높고 거리 minLen~maxLen 이고 앞쪽일 때만. 매달린 동안 줄을 초당 reel 씩 minRope 까지 줄이고 입력 쪽으로 swingAccel 로 민다. line 을 떼거나 고정점보다 높이 올라가면 줄을 풀고 위로 fling 만큼 튀어 오른다. 줄 없이 떨어지고 발밑(땅·walls 윗면)에서 glideMin 넘게 떠 있으면 날개(glide)를 편다 (활공 중 입력은 가는 쪽을 초당 glideTurn 비율로 튼다, 뒤로 당기면 늦춘다). 그 밖의 공중 입력은 airAccel, 가로 속력은 top 까지. walls 상자(건물·차·나무)를 향해 밀면 (몸 옆 reach 안에 벽) climb 속력으로 기어오른다. courier.aim·ax·ay·az 에 지금 걸 수 있는 고정점, courier.pose 에 그림 상태 (idle·run·jump·fall·swing·glide·climb). 줄을 걸면 hook(a=몸)",
+  "배달부 조종: 방향 입력은 카메라(yaw 변수)가 보는 쪽 기준. 땅·지붕에서는 run 속력으로 달리고 (초당 accel 비율로 따라붙는다) line 을 누르면 jump 로 뛴다. 공중에서 line 을 누르고 있으면 (뛴 뒤 lineDelay 틱부터) 입력 쪽(없으면 가는 쪽) ahead·위 rise 에 가장 가까운 anchors 상자(높이 minTall 넘는 건물)의 면에 줄(tether)을 건다: 고정점이 몸 위끝보다 minRise 넘게 높고 거리 minLen~maxLen 이고 앞쪽(줄 길이의 fore 비율 넘게)일 때만. 매달린 동안 줄을 초당 reel 씩 minRope 까지 줄이고 입력 쪽으로 swingAccel 로 민다. line 을 떼거나 고정점 letGo 아래까지 올라가면 줄을 풀고 위로 fling 만큼 튀어 오른다. 줄 없이 떨어지고 발밑(땅·walls 윗면)에서 glideMin 넘게 떠 있으면 날개(glide)를 편다 (활공 중 입력은 가는 쪽을 초당 glideTurn 비율로 튼다, 가는 쪽과 내적이 -back 보다 작게 뒤로 당기면 늦춘다). 그 밖의 공중 입력은 airAccel, 가로 속력은 top 까지. walls 상자(건물·차·나무)를 향해 push 넘게 밀면 (몸 옆 reach 안에 벽) climb 속력으로 기어오른다. courier.aim·ax·ay·az 에 지금 걸 수 있는 고정점, courier.pose 에 그림 상태 (idle·run·jump·fall·swing·glide·climb). 입력은 dead 넘어야, 가는 쪽은 still 속력 넘어야 친다. speed 변수 = km/h (meter px = 1 m).  줄을 걸면 hook(a=몸)",
   (ctx, p) => {
     const dt = ctx.dt, v = vars(ctx.game), held = ctx.input.has(p.line), pressed = ctx.pressed.has(p.line);
     const walls = ctx.rows(p.walls).map(({ t, row }) => boxOf(t, row)), blocks = ctx.rows(p.anchors).map(({ t, row }) => boxOf(t, row)).filter((b) => b.z1 - b.z0 > p.minTall);
@@ -48,11 +47,11 @@ const courier = system(
       if (!zs || !vzs || !talls || !angle || !on || !tx || !ty || !tz || !tl || !gl || !pose || !air || !climbing || !aim || !ax || !ay || !az) continue;
       for (let r = 0; r < t.ids.length; r++) {
         const id = t.ids[r], ground = !!c.onGround[r], top = zs[r] + talls[r];
-        const w = wish(ctx, p, Number(v[V.camYaw]));
+        const w = wish(ctx, p, Number(ctx.game.vars[p.yaw]));
         air[r] = ground ? 0 : air[r] + 1;
         // 줄을 걸 쪽: 입력이 있으면 그쪽, 없으면 가로로 움직이는 쪽, 멈춰 있으면 보는 쪽
-        const h = Math.sqrt(c.vx[r] * c.vx[r] + c.vy[r] * c.vy[r]);
-        const [fx, fy] = w.n > 0.2 ? [w.x / w.n, w.y / w.n] : h > 60 ? [c.vx[r] / h, c.vy[r] / h] : cosSin(angle[r]);
+        const h = len(c.vx[r], c.vy[r]);
+        const [fx, fy] = w.n > p.dead ? [w.x / w.n, w.y / w.n] : h > p.still ? [c.vx[r] / h, c.vy[r] / h] : cosSin(angle[r]);
         // 걸 수 있는 고정점: 앞 ahead·위 rise 의 점에 가장 가까운 건물 면의 점
         const want = { x: c.x[r] + fx * p.ahead, y: c.y[r] + fy * p.ahead, z: top + p.rise };
         let best: Pt | undefined, score = Infinity;
@@ -61,7 +60,7 @@ const courier = system(
             const q = { x: clamp(want.x, b.x0, b.x1), y: clamp(want.y, b.y0, b.y1), z: clamp(want.z, b.z0, b.z1) };
             const len = dist(q, { x: c.x[r], y: c.y[r], z: top }), s = dist(q, want);
             const fore = (q.x - c.x[r]) * fx + (q.y - c.y[r]) * fy; // 앞쪽으로 얼마나 (뒤·옆으로 당기는 줄은 걸지 않는다)
-            if (q.z - top > p.minRise && len >= p.minLen && len <= p.maxLen && fore > len * 0.35 && s < score) [best, score] = [q, s];
+            if (q.z - top > p.minRise && len >= p.minLen && len <= p.maxLen && fore > len * p.fore && s < score) [best, score] = [q, s];
           }
         aim[r] = !!best;
         if (best) [ax[r], ay[r], az[r]] = [best.x, best.y, best.z];
@@ -77,15 +76,15 @@ const courier = system(
           tl[r] = Math.max(p.minRope, tl[r] - p.reel * dt);
           c.vx[r] += w.x * p.swingAccel * dt;
           c.vy[r] += w.y * p.swingAccel * dt;
-          if (!held || top > tz[r] - 10) {
+          if (!held || top > tz[r] - p.letGo) {
             on[r] = false;
             vzs[r] = Math.max(vzs[r], 0) + p.fling;
           }
         } else {
-          if (gl[r] && h > 1 && w.n > 0.2) {
+          if (gl[r] && h > 1 && w.n > p.dead) {
             // 활공 중에는 속력은 그대로 두고 가는 쪽을 입력 쪽으로 튼다 (뒤로 당기면 늦춘다)
-            const ux = w.x / w.n, uy = w.y / w.n, back = (c.vx[r] * ux + c.vy[r] * uy) / h < -0.5;
-            const k = Math.min(1, p.glideTurn * dt), nx = c.vx[r] / h + ux * k, ny = c.vy[r] / h + uy * k, nl = Math.sqrt(nx * nx + ny * ny) || 1;
+            const ux = w.x / w.n, uy = w.y / w.n, back = (c.vx[r] * ux + c.vy[r] * uy) / h < -p.back;
+            const k = Math.min(1, p.glideTurn * dt), nx = c.vx[r] / h + ux * k, ny = c.vy[r] / h + uy * k, nl = len(nx, ny) || 1;
             const speed = back ? Math.max(0, h - p.airAccel * dt) : h;
             if (!back) [c.vx[r], c.vy[r]] = [(nx / nl) * speed, (ny / nl) * speed];
             else [c.vx[r], c.vy[r]] = [(c.vx[r] / h) * speed, (c.vy[r] / h) * speed];
@@ -103,19 +102,19 @@ const courier = system(
         // 벽 타기: 입력 쪽 몸 옆 reach 안에 건물 벽이 있고 아직 그 지붕보다 낮으면 기어오른다
         // 몸 상자를 입력 쪽으로 reach 만큼 옮겨 벽에 닿는지 본다 (두 건물 사이 틈에 낀 몸도 벽을 찾는다)
         const hx = c.w[r] / 2, hy = c.h[r] / 2, px = c.x[r] + w.x * p.reach, py = c.y[r] + w.y * p.reach;
-        climbing[r] = !on[r] && w.n > 0.5 && walls.some((b) => px + hx > b.x0 && px - hx < b.x1 && py + hy > b.y0 && py - hy < b.y1 && zs[r] < b.z1 && top > b.z0);
+        climbing[r] = !on[r] && w.n > p.push && walls.some((b) => px + hx > b.x0 && px - hx < b.x1 && py + hy > b.y0 && py - hy < b.y1 && zs[r] < b.z1 && top > b.z0);
         if (climbing[r]) vzs[r] = Math.max(vzs[r], p.climb);
         // 가로 속력 한도
-        const hs = Math.sqrt(c.vx[r] * c.vx[r] + c.vy[r] * c.vy[r]);
+        const hs = len(c.vx[r], c.vy[r]);
         if (hs > p.top) (c.vx[r] *= p.top / hs), (c.vy[r] *= p.top / hs);
         // 날개: 떨어지는 중이고 발밑(땅·지붕)에서 glideMin 넘게 떠 있을 때만 (낮은 턱·벽 꼭대기에서는 그냥 내려선다)
         const below = walls.reduce((f, b) => (c.x[r] > b.x0 && c.x[r] < b.x1 && c.y[r] > b.y0 && c.y[r] < b.y1 && b.z1 <= zs[r] + 1 ? Math.max(f, b.z1) : f), 0);
         gl[r] = !ground && !on[r] && !climbing[r] && vzs[r] < 0 && zs[r] - below > p.glideMin;
         // 보는 쪽 (카메라가 따라온다): 입력이 있으면 입력 쪽, 땅·활공 중에는 가는 쪽. 줄에 매달려 오가는 동안은 그대로 (카메라가 흔들리지 않게)
-        if (w.n > 0.2) angle[r] = angleOf(w.x, w.y);
-        else if (!on[r] && hs > 40) angle[r] = angleOf(c.vx[r], c.vy[r]);
-        pose[r] = climbing[r] ? "climb" : ground ? (hs > 60 ? "run" : "idle") : on[r] ? "swing" : gl[r] ? "glide" : vzs[r] > 0 ? "jump" : "fall";
-        v[V.speed] = Math.round(Math.sqrt(hs * hs + vzs[r] * vzs[r]) / 6.1);
+        if (w.n > p.dead) angle[r] = angleOf(w.x, w.y);
+        else if (!on[r] && hs > p.still) angle[r] = angleOf(c.vx[r], c.vy[r]);
+        pose[r] = climbing[r] ? "climb" : ground ? (hs > p.still ? "run" : "idle") : on[r] ? "swing" : gl[r] ? "glide" : vzs[r] > 0 ? "jump" : "fall";
+        v[V.speed] = Math.round((len(hs, vzs[r]) / p.meter) * 3.6) // m/s → km/h;
       }
     }
   },
@@ -124,7 +123,7 @@ const courier = system(
 const deliver = system(
   {
     tag: ref("component"), roofs: ref("component"), drops: ref("component"), drop: ref("prefab"), gems: ref("component"),
-    tripMin: num(), tripMax: num(), radius: num(), gemRadius: num(), pace: num(), bonus: num(), gemBonus: num(), meter: num(),
+    tripMin: num(), tripMax: num(), radius: num(), gemRadius: num(), pace: num(), bonus: num(), gemBonus: num(),
     places: arr(obj({ name: str(), x: num(), y: num() })), delivered: emits(), gem: emits(), win: emits(), lose: emits(),
   },
   "지붕 배달: 배달할 곳(drops)이 없으면 tag 배달부에서 tripMin~tripMax 떨어진 roofs 자리 하나(그 높이)에 drop 을 세우고 (맞는 거리가 없으면 가장 먼 자리), 남은 시간 + 거리 ÷ pace 초, target 변수 = 가장 가까운 places 이름. 배달부 몸 가운데가 drop 에서 radius 안에 들면 parcels+1, 남은 시간 + bonus 초, drop 을 지우고 delivered(a=배달부). parcels 가 quota 가 되면 남은 초로 best 를 고치고 승리(win). gems 보석에 gemRadius 안으로 닿으면 지우고 gems+1, 남은 시간 + gemBonus 초, gem(a=보석). 남은 시간(ticksLeft, 화면은 seconds)이 다 되면 패배(lose)",
@@ -222,8 +221,8 @@ const gear = system(
 );
 
 const guide = system(
-  { tag: ref("component"), arrow: ref("component"), goals: ref("component"), lift: num(), meter: num(), above: str(), below: str() },
-  "길 안내: arrow 엔티티를 tag 배달부 위 lift 높이에 두고 goals(배달할 곳)를 가리키게 돌린다. meters 변수 = 거기까지 바닥 거리(px ÷ meter), rise 변수 = 높이 차이 글 (above·below 앞에 m 수, 거의 같으면 빈 글). 갈 곳이 없으면 화살표를 숨긴다",
+  { tag: ref("component"), arrow: ref("component"), goals: ref("component"), lift: num(), meter: num(), level: num(), above: str(), below: str() },
+  "길 안내: arrow 엔티티를 tag 배달부 위 lift 높이에 두고 goals(배달할 곳)를 가리키게 돌린다. meters 변수 = 거기까지 바닥 거리(px ÷ meter), rise 변수 = 높이 차이 글 (above·below 앞에 m 수, level m 미만이면 빈 글). 갈 곳이 없으면 화살표를 숨긴다",
   (ctx, p) => {
     const me = ctx.rows(p.tag)[0];
     if (!me) return;
@@ -231,7 +230,7 @@ const guide = system(
     const to = ctx.rows(p.goals).map(({ t, row }) => feet(t, row))[0];
     v[V.meters] = to ? Math.round(flat(to, at) / p.meter) : 0;
     const up = to ? Math.round((to.z - at.z) / p.meter) : 0;
-    v[V.rise] = up >= 3 ? `${p.above} ${up} m` : up <= -3 ? `${p.below} ${-up} m` : "";
+    v[V.rise] = up >= p.level ? `${p.above} ${up} m` : up <= -p.level ? `${p.below} ${-up} m` : "";
     for (const { t, row } of ctx.rows(p.arrow)) {
       const a = core(t), hz = numCol(t, F.height.z), angle = numCol(t, F.look.angle), alpha = numCol(t, F.look.alpha);
       [a.x[row], a.y[row]] = [at.x, at.y];

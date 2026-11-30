@@ -2,6 +2,7 @@
 import { cloneState, core, fieldCol } from "./ecs.ts";
 import { step } from "./world.ts";
 import type { GameDef, Scalar, State, SystemRegistry } from "./types.ts";
+import { clamp } from "./math.ts";
 
 /** 처음에 상태 사본을 두는 간격 (틱) */
 const KEY_EVERY = 60;
@@ -34,7 +35,7 @@ export function record(tl: Timeline, input: string[], after: State) {
 /** n 을 이 판의 틱(0 ~ 적힌 틱 수의 정수)으로 묶는다. 숫자가 아니면 오류 */
 export function clampTick(tl: Timeline, n: number): number {
   if (!Number.isFinite(n)) throw new Error(`틱은 숫자여야 한다 (받은 값 ${String(n)})`);
-  return Math.max(0, Math.min(tl.inputs.length, Math.floor(n)));
+  return clamp(Math.floor(n), 0, tl.inputs.length);
 }
 
 /** 시작에서 n틱 뒤 상태 (가까운 사본에서 입력을 다시 돌린다). n 은 0 ~ 적힌 틱 수로 묶는다 */

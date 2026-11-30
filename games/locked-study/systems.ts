@@ -1,6 +1,6 @@
 // Locked Study 전용 시스템 (게임 규칙): 보는 쪽으로 걷기, 바라보는 물건 고르기·강조, 조사하기(퍼즐 진행), 인벤토리(고르기·합치기), 물건 살펴보기(돌려 보기), 키패드, 경첩·서랍 자세, 힌트·시계, 탈출.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
-import { cosSin } from "../../engine/sim/math.ts";
+import { clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { arr, dict, emits, num, obj, ref, stageOf, str, system, tags } from "../../engine/sim/params.ts";
 import { rayHit } from "../../engine/sim/spatial.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
@@ -57,8 +57,8 @@ const viewWalk = system(
     let fwd = (ctx.input.has("up") ? 1 : 0) - (ctx.input.has("down") ? 1 : 0);
     let side = (ctx.input.has("right") ? 1 : 0) - (ctx.input.has("left") ? 1 : 0);
     if (ctx.stick) [fwd, side] = [-ctx.stick.y, ctx.stick.x];
-    const len = Math.sqrt(fwd * fwd + side * side);
-    if (len > 1) [fwd, side] = [fwd / len, side / len];
+    const mag = len(fwd, side);
+    if (mag > 1) [fwd, side] = [fwd / mag, side / mag];
     const tx = (cy * fwd - sy * side) * p.speed, ty = (sy * fwd + cy * side) * p.speed;
     const k = Math.min(1, p.accel * ctx.dt);
     for (const t of ctx.tables(p.tag)) {
@@ -255,11 +255,11 @@ const inspect = system(
       ctx.setField(t.ids[row], "look.alpha", shown ? 1 : 0);
     });
     const at = ctx.pointer, last = v[V.dragX] !== -1 && ctx.input.has(p.drag) ? { x: v[V.dragX], y: v[V.dragY] } : undefined;
-    if (at && last) [v[V.spin], v[V.tilt]] = [v[V.spin] + (at.x - last.x) * p.sens, Math.max(-p.tiltMax, Math.min(p.tiltMax, v[V.tilt] + (at.y - last.y) * p.sens))];
+    if (at && last) [v[V.spin], v[V.tilt]] = [v[V.spin] + (at.x - last.x) * p.sens, clamp(v[V.tilt] + (at.y - last.y) * p.sens, -p.tiltMax, p.tiltMax)];
     [v[V.dragX], v[V.dragY]] = at && ctx.input.has(p.drag) ? [at.x, at.y] : [-1, -1];
     const k = p.turn * ctx.dt;
     v[V.spin] += (ctx.input.has("right") ? k : 0) - (ctx.input.has("left") ? k : 0);
-    v[V.tilt] = Math.max(-p.tiltMax, Math.min(p.tiltMax, v[V.tilt] + (ctx.input.has("down") ? k : 0) - (ctx.input.has("up") ? k : 0)));
+    v[V.tilt] = clamp(v[V.tilt] + (ctx.input.has("down") ? k : 0) - (ctx.input.has("up") ? k : 0), -p.tiltMax, p.tiltMax);
     v[V.spin] = ((v[V.spin] % 360) + 360) % 360;
     const face = p.faces[pick], back = v[V.spin] >= p.backFrom && v[V.spin] <= p.backTo;
     v[V.faceText] = face ? (back ? face.back : face.front) : "";

@@ -2,7 +2,7 @@
 import { visibleSize } from "./camera.ts";
 import { core, entities, fieldCol, numCol } from "./ecs.ts";
 import { listHidden } from "./list.ts";
-import { isoProject } from "./math.ts";
+import { clamp, isoProject } from "./math.ts";
 import { either, arr, emits, opt, ref, system } from "./params.ts";
 import { numVar } from "./vars.ts";
 import type { Ctx, GameDef, State, SystemRegistry } from "./types.ts";
@@ -194,7 +194,7 @@ export const uiSystems: SystemRegistry = {
         if (held) value = grid(b.slider, b.slider.min + ((drag.x - (b.x - b.w / 2)) / b.w) * (b.slider.max - b.slider.min));
       }
       if (to.slider && value !== undefined) {
-        const s = to.slider, next = Math.min(s.max, Math.max(s.min, value));
+        const s = to.slider, next = clamp(value, s.min, s.max);
         if (next !== numVar(ctx.game.vars, s.var)) {
           ctx.game.vars[s.var] = next;
           if (to.emit) ctx.emit(to.emit, to.id);

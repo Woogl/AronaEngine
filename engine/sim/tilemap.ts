@@ -1,6 +1,7 @@
 // 타일맵 조회. 타일맵은 정적 데이터(def)이므로 State 에 들어가지 않는다.
 // 바뀌어야 하는 것(코인, 문 등)은 타일 대신 legend 의 prefab 마커로 엔티티를 스폰한다.
 import type { GameDef, TileDef, Vec } from "./types.ts";
+import { clamp } from "./math.ts";
 
 const EMPTY: TileDef = {};
 
@@ -65,7 +66,7 @@ export function slopeSurface(def: GameDef, tx: number, ty: number, x: number): n
   const slope = tileAt(def, tx, ty).slope;
   if (!slope) return undefined;
   const ts = def.tilemap?.tileSize ?? 1;
-  const fx = Math.min(ts, Math.max(0, x - tx * ts));
+  const fx = clamp(x - tx * ts, 0, ts);
   return ty * ts + (slope === "up" ? ts - fx : fx);
 }
 

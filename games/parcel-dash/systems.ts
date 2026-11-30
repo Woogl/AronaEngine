@@ -1,12 +1,9 @@
 // Parcel Dash(Neon Rush) 전용 시스템 (게임 규칙): 출발 신호, 플레이어 차 조종(니트로·드리프트), 라이벌 차 운전, 랩·순위·부스트 패드·되돌리기, 차에 붙은 빛(전조등·불꽃), 타이틀 카메라 흔들기. (뒤집힌 차 세우기 upright·부딪힘 소리 crash·광장 관중 걷기 stroll·뒤를 따라가는 카메라 chase 는 기능 모듈)
 import { core, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
-import { angleOf, cosSin } from "../../engine/sim/math.ts";
+import { angleOf, clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { arr, emits, num, ref, system, tags } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { F, V, vars } from "./components.gen.ts";
-
-/** (x, y) 의 길이 (Math.hypot 은 엔진마다 결과가 달라 쓰지 않는다) */
-export const span = (x: number, y: number) => Math.sqrt(x * x + y * y);
 
 type Pt = { x: number; y: number };
 
@@ -15,8 +12,8 @@ function heading(t: SystemTable, r: number): Pt {
   const w = numCol(t, F.tilt.w)?.[r];
   if (w === undefined) return { x: 1, y: 0 };
   const x = numCol(t, F.tilt.x)?.[r] ?? 0, y = numCol(t, F.tilt.y)?.[r] ?? 0, z = numCol(t, F.tilt.z)?.[r] ?? 0;
-  const fx = 1 - 2 * (y * y + z * z), fy = 2 * (x * y + w * z), len = Math.sqrt(fx * fx + fy * fy);
-  return len > 0 ? { x: fx / len, y: fy / len } : { x: 1, y: 0 };
+  const fx = 1 - 2 * (y * y + z * z), fy = 2 * (x * y + w * z), mag = len(fx, fy);
+  return mag > 0 ? { x: fx / mag, y: fy / mag } : { x: 1, y: 0 };
 }
 
 /** 길 안내점 하나: 자리, 진행 방향(앞뒤 점을 이은 쪽), 그 점에서 길이 휜 반지름 (곧으면 Infinity) */
@@ -31,11 +28,11 @@ export function course(points: Pt[]): Waypoint[] {
   const n = points.length;
   return points.map((p, i) => {
     const a = points[(i - 1 + n) % n], b = points[(i + 1) % n];
-    const dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy) || 1;
+    const dx = b.x - a.x, dy = b.y - a.y, mag = len(dx, dy) || 1;
     // 세 점을 지나는 원의 반지름 (나란하면 Infinity)
-    const ab = span(p.x - a.x, p.y - a.y), bc = span(b.x - p.x, b.y - p.y), ca = span(b.x - a.x, b.y - a.y);
+    const ab = len(p.x - a.x, p.y - a.y), bc = len(b.x - p.x, b.y - p.y), ca = len(b.x - a.x, b.y - a.y);
     const area2 = Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x));
-    return { x: p.x, y: p.y, tx: dx / len, ty: dy / len, radius: area2 < 1e-6 ? Infinity : (ab * bc * ca) / (2 * area2) };
+    return { x: p.x, y: p.y, tx: dx / mag, ty: dy / mag, radius: area2 < 1e-6 ? Infinity : (ab * bc * ca) / (2 * area2) };
   });
 }
 
@@ -54,30 +51,30 @@ export interface Craft {
 export function pilotInput(wps: Waypoint[], next: number, at: Pt, face: Pt, speed: number, lane: number, c: Craft) {
   const n = wps.length;
   // 앞을 볼 점: next 부터 길을 따라 look 만큼 간 안내점 (lane 만큼 옆으로)
-  let i = next % n, walked = span(wps[i].x - at.x, wps[i].y - at.y);
+  let i = next % n, walked = len(wps[i].x - at.x, wps[i].y - at.y);
   const ahead = c.look + Math.abs(speed) * c.lookSpeed;
   for (let k = 0; k < n && walked < ahead; k++) {
     const j = (i + 1) % n;
-    walked += span(wps[j].x - wps[i].x, wps[j].y - wps[i].y);
+    walked += len(wps[j].x - wps[i].x, wps[j].y - wps[i].y);
     i = j;
   }
   // 옆으로 비켜 달리기(lane)는 곧은 길에서만 다 하고, 휜 곳에서는 반지름 laneRadius 아래로 갈수록 가운데로 (벽을 긁지 않게)
   const w = wps[i], side = lane * Math.min(1, w.radius / c.laneRadius), aim = { x: w.x - w.ty * side, y: w.y + w.tx * side };
-  const dx = aim.x - at.x, dy = aim.y - at.y, len = span(dx, dy) || 1;
+  const dx = aim.x - at.x, dy = aim.y - at.y, mag = len(dx, dy) || 1;
   const angle = (angleOf(face.x * dx + face.y * dy, face.x * dy - face.y * dx) * Math.PI) / 180; // + 면 시계 방향 (1도 단위)
-  const steer = Math.max(-1, Math.min(1, angle * c.turn));
+  const steer = clamp(angle * c.turn, -1, 1);
   // 낼 수 있는 속력: 앞 코너마다 (√(grip × 반지름))² + 2 × decel × 거리 의 가장 작은 것
-  let allowed = Infinity, dist = span(wps[next % n].x - at.x, wps[next % n].y - at.y);
+  let allowed = Infinity, dist = len(wps[next % n].x - at.x, wps[next % n].y - at.y);
   const horizon = (speed * speed) / (2 * c.decel) + c.look;
   for (let k = 0, j = next % n; k < n && dist < horizon; k++) {
     const corner = c.grip * wps[j].radius;
     allowed = Math.min(allowed, Math.sqrt(corner + 2 * c.decel * dist));
     const nx = (j + 1) % n;
-    dist += span(wps[nx].x - wps[j].x, wps[nx].y - wps[j].y);
+    dist += len(wps[nx].x - wps[j].x, wps[nx].y - wps[j].y);
     j = nx;
   }
   const over = speed - allowed;
-  return { steer, gas: over < -c.margin ? 1 : 0, brake: over > c.margin ? Math.min(1, over / (4 * c.margin)) : 0, allowed, aimLen: len };
+  return { steer, gas: over < -c.margin ? 1 : 0, brake: over > c.margin ? Math.min(1, over / (4 * c.margin)) : 0, allowed, aimLen: mag };
 }
 
 const waypoints = (ctx: Ctx, tag: string) => course(ctx.rows(tag).map(({ t, row }) => ({ x: core(t).x[row], y: core(t).y[row] })));
@@ -131,7 +128,7 @@ const drive = system(
         v[V.speed] = Math.round(Math.abs(speed[r]) / p.perKmh);
         const stick = ctx.stick;
         const want = stick ? stick.x : (ctx.input.has(p.right) ? 1 : 0) - (ctx.input.has(p.left) ? 1 : 0);
-        wheel[r] += Math.max(-p.steerRate, Math.min(p.steerRate, want - wheel[r]));
+        wheel[r] += clamp(want - wheel[r], -p.steerRate, p.steerRate);
         const fast = Math.abs(speed[r]);
         steer[r] = wheel[r] / (1 + fast / p.calm);
         const stop = stick ? stick.y > 0.4 : ctx.input.has(p.brake);
@@ -175,7 +172,7 @@ const pilot = system(
           [gas[r], brake[r], steer[r]] = [0, 1, 0];
           continue;
         }
-        const k = Math.max(p.rubberMin, Math.min(p.rubberMax, 1 + (leadPassed - next[r]) * p.rubber));
+        const k = clamp(1 + (leadPassed - next[r]) * p.rubber, p.rubberMin, p.rubberMax);
         base.p[r] = base.power * k;
         base.tp[r] = base.top * k;
         const at = { x: c.x[r], y: c.y[r] }, face = heading(t, r);
@@ -265,7 +262,7 @@ const race = system(
             ctx.emit(p.reborn, t.ids[r]);
           }
         }
-        cars.push({ id: t.ids[r], t, r, me, passed: passed[r], done: done[r], finish: finish[r], gap: span(c.x[r] - w.x, c.y[r] - w.y) });
+        cars.push({ id: t.ids[r], t, r, me, passed: passed[r], done: done[r], finish: finish[r], gap: len(c.x[r] - w.x, c.y[r] - w.y) });
       }
     }
     cars.sort((a, b) => b.done - a.done || (a.done ? a.finish - b.finish : 0) || b.passed - a.passed || a.gap - b.gap || a.id - b.id);

@@ -1,6 +1,6 @@
 // 기능 모듈 shoot: 엔티티가 발사체를 버튼이나 일정 주기로 단일·부채꼴·고리·나선 모양으로 쏜다.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
-import { angleOf, cosSin } from "../../engine/sim/math.ts";
+import { angleOf, cosSin, len } from "../../engine/sim/math.ts";
 import { arr, bool, emits, num, oneOf, opt, pair, ref, str, system, tags } from "../../engine/sim/params.ts";
 import { raycast } from "../../engine/sim/tilemap.ts";
 import type { ComponentDecl, Ctx, SystemRegistry } from "../../engine/sim/types.ts";
@@ -95,8 +95,8 @@ const shoot = system(
       const x = c.x[row] + p.pivot[0] * (c.facing[row] || 1), y = c.y[row] + p.pivot[1];
       // 기준 방향 (ux, uy): 조준이면 대상 쪽 단위 벡터 (sqrt 는 IEEE 로 어디서나 같다), 아니면 aim
       const dx = target ? target.x - x : 0, dy = target ? target.y - y : 0;
-      const len = Math.sqrt(dx * dx + dy * dy) || 1;
-      if (target && p.reach !== undefined && len > p.reach) continue;
+      const mag = len(dx, dy) || 1;
+      if (target && p.reach !== undefined && mag > p.reach) continue;
       if (target && p.lineOfSight && raycast(ctx.def, { x, y }, target)) continue;
       if (windup > 0 && !dueNow) {
         // 쏠 차례: 예고(windupEvent)만 하고 windupTicks 뒤에 쏜다
@@ -122,8 +122,8 @@ const shoot = system(
         const sin2 = cosSin(2 * p.lift)[1];
         speed = Math.min(p.speed, Math.sqrt((p.lob * Math.max(0, Math.abs(dx) - p.muzzle)) / (sin2 || 1))); // muzzle 앞에서 나오니 그만큼 덜 던진다
       } else if (target) {
-        ux = dx / len;
-        uy = dy / len;
+        ux = dx / mag;
+        uy = dy / mag;
       } else if (p.aim === "facing") [ux, uy] = [c.facing[row] || 1, 0];
       else [ux, uy] = AIMS[p.aim];
       // 쓸어 쏘기: 이어 쏘는 중(지난 발이 everyTicks 두 번 안)이면 지난 방향에서 sweep 도까지만 돈다.

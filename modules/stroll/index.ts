@@ -2,6 +2,7 @@
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { num, opt, ref, stageOf, system, tags } from "../../engine/sim/params.ts";
 import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
+import { len } from "../../engine/sim/math.ts";
 
 /** 이 모듈 전용 컴포넌트 (행인 프리팹에 붙인다) */
 const WALKER: ComponentDecl = {
@@ -36,9 +37,9 @@ const stroll = system(
           if (!next || (path.length === 1 && !far(next, me, p.speed * ctx.dt))) [next, going[r], rest[r]] = [undefined, 0, p.rest];
         }
         if (cars.some((car) => !far(car, me, p.yield))) next = undefined;
-        const dx = (next?.x ?? me.x) - me.x, dy = (next?.y ?? me.y) - me.y, len = Math.sqrt(dx * dx + dy * dy);
-        [c.vx[r], c.vy[r]] = next && len > 0 ? [(dx / len) * p.speed, (dy / len) * p.speed] : [0, 0];
-        ctx.setField(t.ids[r], "walker.state", next && len > 0 ? "walk" : "idle");
+        const dx = (next?.x ?? me.x) - me.x, dy = (next?.y ?? me.y) - me.y, mag = len(dx, dy);
+        [c.vx[r], c.vy[r]] = next && mag > 0 ? [(dx / mag) * p.speed, (dy / mag) * p.speed] : [0, 0];
+        ctx.setField(t.ids[r], "walker.state", next && mag > 0 ? "walk" : "idle");
       }
     }
   },

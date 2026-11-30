@@ -1,7 +1,7 @@
 // 플레이테스트 봇. idle 은 하한(가만히 있으면 진다), clearer 는 숙련 플레이어 흉내 (길은 게임이 저절로 가니 마우스로 겨눠 쏘기만 한다: 날아오는 탄을 먼저, 그다음 가까운 로봇, 할 일이 없으면 보이는 보급품).
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
-import { angleOf } from "../../engine/sim/math.ts";
+import { angleOf, clamp, len } from "../../engine/sim/math.ts";
 import type { State } from "../../engine/sim/types.ts";
 import { C, V, vars } from "./components.gen.ts";
 
@@ -68,7 +68,7 @@ export const clearer: Policy = (s, def) => {
   const eye = Number(systems.find((x) => x.use === "weapons")?.with?.eye);
   const me: Aim = { x: core(pt).x[0], y: core(pt).y[0], z: eye, half: 0 };
   const walls = tables(s, C.wall);
-  const dist = (a: Aim) => Math.sqrt((a.x - me.x) * (a.x - me.x) + (a.y - me.y) * (a.y - me.y));
+  const dist = (a: Aim) => len(a.x - me.x, a.y - me.y);
   const near = (list: Aim[]) => list.filter((a) => !hitsWall(walls, me, a)).sort((a, b) => dist(a) - dist(b))[0];
   const living = (t: SystemTable, r: number) => fieldCol(t, "fsm.state")?.[r] !== "dead";
   const orb = near(aims(s, C.orb).filter((a) => dist(a) < ORB_WITHIN));
@@ -80,7 +80,7 @@ export const clearer: Policy = (s, def) => {
   const d = dist(goal);
   const dy = ((((angleOf(goal.x - me.x, goal.y - me.y) - (v[V.yaw] as number)) % 360) + 540) % 360) - 180;
   const dp = angleOf(d, me.z - goal.z) - (v[V.pitch] as number);
-  const mx = Math.max(-MOUSE_MAX, Math.min(MOUSE_MAX, Math.trunc(dy / sens))), my = Math.max(-MOUSE_MAX, Math.min(MOUSE_MAX, Math.trunc(dp / sens)));
+  const mx = clamp(Math.trunc(dy / sens), -MOUSE_MAX, MOUSE_MAX), my = clamp(Math.trunc(dp / sens), -MOUSE_MAX, MOUSE_MAX);
   if (mx || my) out.push(`^${mx},${my}`);
   const within = angleOf(d, goal.half * AIM_SHARE); // 이 도 안이면 맞는다
   const want = goal === foe && d < SHOTGUN_WITHIN && v[V.hasShotgun] && v[V.shotgunAmmo] > 0 ? "shotgun" : v[V.rifleAmmo] > 0 ? "rifle" : "blaster";

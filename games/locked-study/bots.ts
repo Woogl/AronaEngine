@@ -1,7 +1,7 @@
 // 플레이테스트 봇. idle 은 하한(가만히 있으면 못 나간다), solver 는 퍼즐을 아는 플레이어 흉내 (물건 앞으로 걸어가 겨눠 조사하고, 가방에서 쪽지를 맞춰 뒤집어 본 숫자를 키패드에 넣고 나간다).
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
-import { angleOf } from "../../engine/sim/math.ts";
+import { angleOf, clamp, len } from "../../engine/sim/math.ts";
 import type { GameDef, State } from "../../engine/sim/types.ts";
 import { C, V, vars } from "./components.gen.ts";
 
@@ -49,7 +49,7 @@ export function paramsOf(def: GameDef, scene: string, use: string): Record<strin
 }
 
 const tables = (s: State, tag: string) => s.ecs.tables.filter((t) => t.components.includes(tag)) as unknown as SystemTable[];
-const dist = (a: Spot, b: Spot) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+const dist = (a: Spot, b: Spot) => len(a.x - b.x, a.y - b.y);
 
 interface Box extends Spot {
   z: number;
@@ -161,7 +161,7 @@ export const visit = (want: string): Policy => (s, def) => {
   const turn = (yaw: number, pitch: number) => {
     let dy = yaw - (v[V.yaw] as number);
     dy = ((dy % 360) + 540) % 360 - 180;
-    const px = Math.max(-MOUSE_MAX, Math.min(MOUSE_MAX, Math.trunc(dy / sens))), py = Math.max(-MOUSE_MAX, Math.min(MOUSE_MAX, Math.trunc((pitch - (v[V.pitch] as number)) / sens)));
+    const px = clamp(Math.trunc(dy / sens), -MOUSE_MAX, MOUSE_MAX), py = clamp(Math.trunc((pitch - (v[V.pitch] as number)) / sens), -MOUSE_MAX, MOUSE_MAX);
     if (px || py) out.push(`^${px},${py}`);
     return Math.abs(dy);
   };
@@ -174,8 +174,7 @@ export const visit = (want: string): Policy => (s, def) => {
   const t = seen.get(want);
   if (!t) return out;
   // 사람이 보는 쪽 면을 겨눈다 (가운데는 책상 같은 가구 속일 수 있다): 상자 안쪽 FACE 만큼 들어간 자리 가운데 나와 가장 가까운 곳
-  const clamp = (a: number, c: number, half: number) => Math.max(c - half * FACE, Math.min(c + half * FACE, a));
-  const at = { x: clamp(me.x, t.x, t.w / 2), y: clamp(me.y, t.y, t.h / 2) };
+  const at = { x: clamp(me.x, t.x - (t.w / 2) * FACE, t.x + (t.w / 2) * FACE), y: clamp(me.y, t.y - (t.h / 2) * FACE, t.y + (t.h / 2) * FACE) };
   const flat = dist(me, at), off = turn(angleOf(at.x - me.x, at.y - me.y), angleOf(flat, eye - t.z));
   if (off < 3 && v[V.aim] === want && odd) out.push("use");
   return out;

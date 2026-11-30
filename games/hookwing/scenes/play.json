@@ -922,6 +922,13 @@
         "fling": 330,
         "climb": 420,
         "reach": 16,
+        "letGo": 10,
+        "fore": 0.35,
+        "back": 0.5,
+        "dead": 0.2,
+        "push": 0.5,
+        "still": 60,
+        "meter": 22,
         "hook": "hook",
         "glideTurn": 2.2,
         "glideMin": 140,
@@ -980,7 +987,6 @@
         "pace": 460,
         "bonus": 2,
         "gemBonus": 2,
-        "meter": 22,
         "places": [
           {"name":"시청","x":11160,"y":11160},
           {"name":"타워 거리","x":11160,"y":9240},
@@ -1009,7 +1015,7 @@
     {"use":"gear","with":{"tag":"player","ropes":"rope","wing":"wing","aim":"aim","hand":52,"back":34}},
     {
       "use": "guide",
-      "with": {"tag":"player","arrow":"arrow","goals":"drop","lift":96,"meter":22,"above":"위로","below":"아래로"}
+      "with": {"tag":"player","arrow":"arrow","goals":"drop","lift":96,"meter":22,"level":3,"above":"위로","below":"아래로"}
     },
     {
       "use": "chase",

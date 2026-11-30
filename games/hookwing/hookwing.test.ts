@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { entitiesWith, entityCount } from "../../engine/sim/ecs.ts";
+import { angleOf } from "../../engine/sim/math.ts";
 import { tileSpawns } from "../../engine/sim/tilemap.ts";
 import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { gameContract } from "../../engine/test/contract.ts";
@@ -13,7 +14,7 @@ import * as game from "./index.ts";
 const { def, systems } = game;
 const play: GameDef = { ...def, ...def.scenes!.play } as GameDef;
 const withOf = (use: string) => play.systems.find((u) => u.use === use)!.with as Record<string, number>;
-const rules = withOf("courier"), jobs = withOf("deliver");
+const rules = withOf("courier"), jobs = withOf("deliver"), signs = withOf("guide");
 const hero = (s: State) => entitiesWith(s, C.player)[0];
 const num = (e: Entity, path: string) => Number(e.components[path.split(".")[0]][path.split(".")[1]]);
 const flat = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
@@ -34,14 +35,14 @@ const hooked = () => started().hold(["up", "line"], 20).within(60, (s) => num(he
 gameContract(game, { bot: "courier" });
 
 test("도시는 약 1km² 이고, 어디를 날든 State 의 엔티티 수는 둘레 크기만큼이다", () => {
-  assert.ok(def.world.width / jobs.meter >= 1000 && def.world.height / jobs.meter >= 1000, `한 변 ${def.world.width / jobs.meter} m`);
+  assert.ok(def.world.width / signs.meter >= 1000 && def.world.height / signs.meter >= 1000, `한 변 ${def.world.width / signs.meter} m`);
   const all = play.initial.length + tileSpawns(play).length;
   assert.ok(all > 8000, `처음 배치 ${all} 개`);
   const s = started();
   let most = entityCount(s.state);
   const from = hero(s.state).pos;
-  fly(s, (st) => flat(hero(st).pos, from) > 3000, 3000, "봇이 3000px 넘게 간다", (st) => (most = Math.max(most, entityCount(st))));
-  assert.ok(most < all / 6, `가장 많을 때 ${most} 개 (처음 배치 ${all} 개)`);
+  fly(s, (st) => flat(hero(st).pos, from) > 4000, 4000, "봇이 4000px 넘게 간다", (st) => (most = Math.max(most, entityCount(st))));
+  assert.ok(most < all / 8, `가장 많을 때 ${most} 개 (처음 배치 ${all} 개)`);
 });
 
 test("공중에서 줄을 누르고 있으면 앞쪽 위 건물에 줄을 걸고, 줄 길이를 넘지 않고 흔들린다", () => {
@@ -109,6 +110,18 @@ test("지붕 위 빛기둥에 닿으면 배달되고 시간이 늘며 다음 배
   const next = entitiesWith(s.state, C.drop);
   assert.equal(next.length, 1);
   assert.notEqual(next[0].id, first.id);
+});
+
+test("화살표가 배달할 곳을 가리키고, 남은 거리와 높이 차이를 m 로 보여 준다", () => {
+  const s = started().wait(2);
+  const drop = entitiesWith(s.state, C.drop)[0], me = hero(s.state), arrow = entitiesWith(s.state, C.arrow)[0];
+  const want = angleOf(drop.pos.x - me.pos.x, drop.pos.y - me.pos.y);
+  const diff = (((Number(arrow.components.look.angle) - want) % 360) + 540) % 360 - 180;
+  assert.ok(Math.abs(diff) < 1, `화살표 ${Number(arrow.components.look.angle)} / 바란 쪽 ${want}`);
+  assert.equal(arrow.components.look.alpha, 1);
+  assert.equal(vars(s.state)[V.meters], Math.round(flat(drop.pos, me.pos) / signs.meter));
+  const up = Math.round((num(drop, "height.z") - num(me, "height.z")) / signs.meter);
+  assert.equal(vars(s.state)[V.rise], up >= signs.level ? `위로 ${up} m` : up <= -signs.level ? `아래로 ${-up} m` : "");
 });
 
 test("하늘의 보석에 닿으면 사라지고 보석 수와 시간이 는다", () => {

@@ -11,6 +11,7 @@ import { SHADER } from "./render-shader.ts";
 import { drawText, measurer } from "./text-layer.ts";
 import { BLEND_MODES, type DrawCmd, type Frame, type PostLook } from "../sim/draw.ts";
 import type { Blend } from "../sim/types.ts";
+import { clamp } from "../sim/math.ts";
 
 /** 3D 그리기 코드를 싣는가. 빌드가 3D 그림·지형이 없으면 false 를 넣는다 (engine/browser/parts.ts) */
 declare const ARONA_3D: boolean | undefined;
@@ -228,7 +229,7 @@ export async function createWebGpuRenderer(
   /** 색 바꾸기 (tint·mix): 색을 mix 만큼 tint 로 (투명도는 그대로) */
   const tintOf = (col: readonly number[], c: { tint?: string; mix?: number }): readonly number[] => {
     if (!c.tint || !c.mix) return col;
-    const t = parseColor(c.tint), m = Math.min(1, Math.max(0, c.mix));
+    const t = parseColor(c.tint), m = clamp(c.mix, 0, 1);
     return [col[0] + (t[0] - col[0]) * m, col[1] + (t[1] - col[1]) * m, col[2] + (t[2] - col[2]) * m, col[3]];
   };
   /** 삼각형 하나: 꼭짓점 셋을 감싼 상자(가장자리를 부드럽게 깎을 1px 여유)에 그린다. 셋째 꼭짓점은 turn.xy, 셋째 색은 color3 */
@@ -276,7 +277,7 @@ export async function createWebGpuRenderer(
       const swap = (c: Tinted): readonly number[] => {
         if (!c.tint || !c.mix) return none;
         const t = parseColor(c.tint);
-        return [t[0], t[1], t[2], Math.min(1, Math.max(0, c.mix))];
+        return [t[0], t[1], t[2], clamp(c.mix, 0, 1)];
       };
       let layerIndex = 0;
       let group: DrawCmd[] = [];

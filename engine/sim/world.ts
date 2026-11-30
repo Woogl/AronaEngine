@@ -10,6 +10,7 @@ import { streamGone, streamPlan, streamShown, streamStart, streamTick } from "./
 import { tileSpawns } from "./tilemap.ts";
 import { widgetSpawns } from "./kit.ts";
 import type { Component, Ctx, Entity, GameDef, MusicClock, PlayerInput, PostDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
+import { len } from "./math.ts";
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
 
@@ -268,8 +269,8 @@ export function parseInput(input: Iterable<string>, players = 1): { actions: Set
       const x = s ? Number(s[1]) : 0, y = s ? Number(s[2]) : 0;
       if (x === 0 && y === 0) continue;
       // 길이 1 을 넘지 않게 (정수 토큰이라 리플레이·기계마다 같은 값)
-      const len = Math.sqrt(x * x + y * y) / STICK_SCALE;
-      const k = len > 1 ? 1 / len : 1;
+      const mag = len(x, y) / STICK_SCALE;
+      const k = mag > 1 ? 1 / mag : 1;
       who.stick = { x: (x / STICK_SCALE) * k, y: (y / STICK_SCALE) * k };
     } else if (a.startsWith("^")) {
       const s = LOOK_TOKEN.exec(a);

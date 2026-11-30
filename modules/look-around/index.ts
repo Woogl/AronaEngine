@@ -2,6 +2,7 @@
 import { num, opt, ref, system } from "../../engine/sim/params.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { numVar } from "../../engine/sim/vars.ts";
+import { clamp } from "../../engine/sim/math.ts";
 
 const lookAround = system(
   { yaw: ref("numberVar"), pitch: ref("numberVar"), sens: num(), turn: opt(num(), 0), left: opt(ref("action")), right: opt(ref("action")), pitchMax: num() },
@@ -12,7 +13,7 @@ const lookAround = system(
     if (p.left && ctx.input.has(p.left)) yaw -= p.turn * ctx.dt;
     if (p.right && ctx.input.has(p.right)) yaw += p.turn * ctx.dt;
     v[p.yaw] = ((yaw % 360) + 360) % 360;
-    v[p.pitch] = Math.max(-p.pitchMax, Math.min(p.pitchMax, numVar(v, p.pitch) + (m ? m.y * p.sens : 0)));
+    v[p.pitch] = clamp(numVar(v, p.pitch) + (m ? m.y * p.sens : 0), -p.pitchMax, p.pitchMax);
   },
 );
 
