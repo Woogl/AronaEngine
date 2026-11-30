@@ -698,7 +698,7 @@
       "use": "lookAround",
       "with": {"yaw":"yaw","pitch":"pitch","sens":0.14,"turn":150,"left":"lookleft","right":"lookright","pitchMax":70}
     },
-    {"use":"viewWalk","with":{"tag":"player","yaw":"yaw","speed":250,"accel":14}},
+    {"use":"fpsWalk","with":{"tag":"player","speed":250,"accel":14}},
     {"use":"jump","with":{"tag":"player","jump":520,"axis":"z"}},
     {"use":"gravity","with":{"tag":"player","g":1500,"maxFall":1400,"axis":"z"}},
     {"use":"move3d","with":{"tag":"player","blocks":"wall","step":14}},

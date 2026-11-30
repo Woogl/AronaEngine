@@ -1113,11 +1113,6 @@
     "system upright.event",
     "system upright.lift",
     "system upright.tag",
-    "system upright.ticks",
-    "system viewWalk",
-    "system viewWalk.accel",
-    "system viewWalk.speed",
-    "system viewWalk.tag",
-    "system viewWalk.yaw"
+    "system upright.ticks"
   ]
 }
