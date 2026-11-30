@@ -1,4 +1,4 @@
-// UI 키트: 엔진이 주는 UI 프리팹(ui_button·ui_panel·ui_slider·ui_dialogue·ui_speaker·ui_choice·ui_list)과 game.json widgets(패널·버튼·메뉴·슬라이더·대화창·목록 상자를 한 줄로 놓기). 모양은 game.json ui(스타일)가 정한다.
+// UI 키트: 엔진이 주는 UI 프리팹(ui_button·ui_panel·ui_slider·ui_dialogue·ui_speaker·ui_choice·ui_list·ui_tip)과 game.json widgets(패널·버튼·메뉴·슬라이더·대화창·목록 상자를 한 줄로 놓기). 모양은 game.json ui(스타일)가 정한다.
 import type { Component, GameDef, PrefabDef, UiStyle, Vec, WidgetButton, WidgetList, WidgetSlider } from "./types.ts";
 
 /** ui(스타일)에 적지 않은 값 */
@@ -7,6 +7,7 @@ const DEFAULT_STYLE = {
   button: { w: 240, h: 44, color: "#334155", outline: "#ffd166", gap: 12 },
   panel: { color: "#0f172ae6" },
   dialogue: { w: 640, h: 120, tag: "#475569", choiceW: 200 },
+  tip: { w: 300, h: 60 },
 };
 
 /** 적은 값 + 기본값으로 채운 스타일 */
@@ -18,11 +19,12 @@ export function uiStyle(def: GameDef): typeof DEFAULT_STYLE & { button: { sprite
     panel: { ...DEFAULT_STYLE.panel, ...s.panel },
     slider: { ...s.slider },
     dialogue: { ...DEFAULT_STYLE.dialogue, tagText: s.text?.color ?? DEFAULT_STYLE.text.color, ...s.dialogue },
+    tip: { ...DEFAULT_STYLE.tip, ...s.tip },
   };
 }
 
 /** 키트 프리팹 이름 (게임은 이 이름으로 프리팹을 만들 수 없다) */
-export const KIT_PREFABS = ["ui_button", "ui_panel", "ui_slider", "ui_dialogue", "ui_speaker", "ui_choice", "ui_list"] as const;
+export const KIT_PREFABS = ["ui_button", "ui_panel", "ui_slider", "ui_dialogue", "ui_speaker", "ui_choice", "ui_list", "ui_tip"] as const;
 
 /** 이름표(ui_speaker)의 크기: 글자 크기의 배수 */
 const TAG_W = 7.5, TAG_H = 1.75;
@@ -50,6 +52,9 @@ function kitLook(def: GameDef, name: string): PrefabDef | undefined {
     }
     case "ui_panel":
       return { color: s.panel.color, sprite: s.panel.sprite };
+    case "ui_tip":
+      // 설명 상자: focus 가 자리·글·보이기(look.alpha)를 정한다. 버튼(z 1) 위에
+      return { collider: { w: s.tip.w, h: s.tip.h }, color: s.panel.color, sprite: s.panel.sprite, z: 2, components: { tooltip: {}, look: { alpha: 0 }, label: { size: Math.round(s.text.size * 0.8), color: s.text.color, wrap: true } } };
     case "ui_list":
       return { color: s.panel.color, sprite: s.panel.sprite, components: { list: {} } };
     case "ui_dialogue":
@@ -77,6 +82,7 @@ function buttonSpawn(b: WidgetButton, pos: Vec, focused: boolean): WidgetSpawn {
   if (b.push !== undefined) act.push = b.push;
   if (b.pop !== undefined) act.pop = b.pop;
   if (b.emit !== undefined) act.emit = b.emit;
+  if (b.tip !== undefined) act.tip = b.tip;
   return { prefab: "ui_button", pos, size: b.w === undefined ? undefined : { w: b.w }, components: { button: { ...act, focused }, label: { text: b.text } } };
 }
 
@@ -88,6 +94,7 @@ function sliderSpawn(sl: WidgetSlider, pos: Vec): WidgetSpawn {
   if (sl.step !== undefined) slider.step = sl.step;
   const button: Component = { focused: sl.focused === true };
   if (sl.emit !== undefined) button.emit = sl.emit;
+  if (sl.tip !== undefined) button.tip = sl.tip;
   return { prefab: "ui_slider", pos, size: sl.w === undefined ? undefined : { w: sl.w }, components: { button, slider, label: { text: sl.text ?? "" } } };
 }
 
@@ -119,5 +126,8 @@ export function widgetSpawns(def: GameDef): WidgetSpawn[] {
       out.push({ prefab: "ui_speaker", pos: { x: w.x - s.dialogue.w / 2 + (tag?.w ?? 0) / 2, y: w.y - s.dialogue.h / 2 - (tag?.h ?? 0) / 2 } });
     }
   }
+  // 버튼 위젯에 tip 이 하나라도 있으면 설명 상자 하나 (맨 위에, 자리는 focus 가 정한다)
+  const tips = (def.widgets ?? []).some((w) => w.button?.tip || w.slider?.tip || w.menu?.some((b) => b.tip));
+  if (tips) out.push({ prefab: "ui_tip", pos: { x: 0, y: 0 } });
   return out;
 }

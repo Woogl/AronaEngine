@@ -500,6 +500,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       if (w.slider) {
         sliderRefs(nd, `${at2}.slider`, w.slider);
         textRefs(nd, `${at2}.slider.text`, w.slider.text ?? "", d.vars);
+        if (w.slider.tip !== undefined) textRefs(nd, `${at2}.slider.tip`, w.slider.tip, d.vars);
         nd(w.slider.w === undefined || w.slider.w > 0, `${at2}.slider.w: 양수 필요`);
         buttonRefs(nd, `${at2}.slider`, w.slider);
         if (w.slider.emit !== undefined) widgetButtons.push({ text: "", emit: w.slider.emit });
@@ -512,6 +513,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         widgetButtons.push(b);
         nd(b.text !== "", `${where}.text: 글이 필요`);
         textRefs(nd, `${where}.text`, b.text, d.vars);
+        if (b.tip !== undefined) textRefs(nd, `${where}.tip`, b.tip, d.vars);
         nd(b.w === undefined || b.w > 0, `${where}.w: 양수 필요`);
         nd(b.goto !== undefined || b.push !== undefined || b.pop === true || b.emit !== undefined, `${where}: 고르면 할 일이 없다 (goto·push·pop·emit 중 하나)`);
         buttonRefs(nd, where, b);
