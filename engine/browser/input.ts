@@ -146,10 +146,10 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       return void ((look.x += e.movementX), (look.y += e.movementY));
     }
     pointer = toCanvas(e);
-    mouse = e.pointerType === "mouse";
+    mouse = e.pointerType !== "touch"; // 마우스·펜 (펜은 띄워 든 채로도 움직임이 온다)
   });
   // 마우스가 캔버스를 떠나면 커서 그림도 없다 (포인터 값은 시뮬레이션 입력이라 그대로 둔다)
-  canvas.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && (mouse = false));
+  canvas.addEventListener("pointerleave", (e) => e.pointerType !== "touch" && (mouse = false));
   /** 캔버스를 누름: 그 자리가 포인터가 되고 btn 에 매핑된 액션을 누른다 (조이스틱 영역을 짧게 탭한 것도 여기로 온다) */
   const pressAt = (e: { clientX: number; clientY: number }, btn: string | undefined) => {
     onUserGesture();
@@ -161,6 +161,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
     if (touch) pointer = undefined; // 손가락을 떼면 포인터 없음
   };
   canvas.addEventListener("pointerdown", (e) => {
+    mouse = e.pointerType !== "touch"; // 손가락으로 누르면 커서 그림을 감춘다
     if (locked()) lockJump = true;
     if (document.pointerLockElement !== canvas) canvas.setPointerCapture?.(e.pointerId); // 마우스를 잠근 동안 잡기(capture)는 오류를 던져 누른 것이 사라진다
     if (def.mouseLook && e.pointerType !== "mouse") {

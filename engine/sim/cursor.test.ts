@@ -1,8 +1,8 @@
-// 마우스 커서(game.json cursor): 그림 고르기(over 순서·숨은 엔티티·목록 밖 칸), 맨 위에 그리기(anchor), 씬 덮어쓰기, 검증.
+// 마우스 커서(game.json cursor): 그림 고르기(over 순서·숨은 엔티티·목록 밖 칸), 그리기(anchor, buildFrame 밖에서), 씬 덮어쓰기, 검증.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cursorSprite } from "./cursor.ts";
-import { buildFrame } from "./draw.ts";
+import { buildFrame, cursorCmds } from "./draw.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
 import { createState, step } from "./world.ts";
@@ -45,19 +45,18 @@ test("cursor: 정의가 유효하고, 포인터 아래 엔티티의 컴포넌트
   assert.equal(at(10, 10), "arrow");
 });
 
-test("cursor: buildFrame 이 cursor 자리(그림의 anchor 만큼 당겨)에 그림을 맨 위로 그리고, 자리가 없거나 cursor 가 없는 씬이면 그리지 않는다", () => {
+test("cursor: cursorCmds 가 포인터 자리(그림의 anchor 만큼 당겨)에 그림을 그리고, cursor 가 없는 씬이면 빈 목록이다", () => {
   const d = base();
   d.scenes = { menu: { cursor: { sprite: "hand" } } };
   const s = step(d, builtinSystems, createState(d, 1), []);
-  const last = buildFrame(d, s, { cursor: { x: 60, y: 55 } }).cmds.at(-1)!;
-  assert.deepEqual([last.k, last.k === "rect" || last.k === "sprite" ? [last.x, last.y] : []], [last.k, [59, 54]]);
-  assert.ok(JSON.stringify(last).includes("#0f0"), "버튼 위라 hand 그림");
-  const n = buildFrame(d, s).cmds.length;
-  assert.equal(buildFrame(d, s, { cursor: { x: 10, y: 10 } }).cmds.length > n, true);
-  const noCursor = { ...d, cursor: undefined };
-  assert.equal(buildFrame(noCursor, s, { cursor: { x: 10, y: 10 } }).cmds.length, n);
-  const inMenu = buildFrame(d, { ...s, scene: "menu" }, { cursor: { x: 60, y: 55 } }).cmds.at(-1)!;
-  assert.ok(JSON.stringify(inMenu).includes("#0f0"), "씬의 cursor 가 게임 것을 덮는다");
+  const cmds = cursorCmds(d, s, { x: 60, y: 55 });
+  const first = cmds[0]!;
+  assert.deepEqual(first.k === "rect" || first.k === "sprite" ? [first.x, first.y] : [], [59, 54]);
+  assert.ok(JSON.stringify(cmds).includes("#0f0"), "버튼 위라 hand 그림");
+  assert.ok(cursorCmds(d, s, { x: 10, y: 10 }).length > 0);
+  assert.deepEqual(cursorCmds({ ...d, cursor: undefined }, s, { x: 10, y: 10 }), []);
+  assert.ok(JSON.stringify(cursorCmds(d, { ...s, scene: "menu" }, { x: 60, y: 55 })).includes("#0f0"), "씬의 cursor 가 게임 것을 덮는다");
+  assert.equal(JSON.stringify(buildFrame(d, s).cmds).includes("#0f0"), false, "buildFrame 은 커서를 그리지 않는다");
 });
 
 test("cursor: 없는 그림·3D 그림·없는 컴포넌트를 막는다", () => {

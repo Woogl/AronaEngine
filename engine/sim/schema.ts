@@ -307,7 +307,7 @@ export function gameSchema(registry: SystemRegistry): S {
             obj({
               image: { ...str, description: "가져온 PNG: images/<이름>.png 의 이름" },
               frame: { ...arr(num), description: "PNG 에서 쓸 조각 [x,y,w,h] px (빼면 그림 전체)" },
-              anchor: { ...arr(num), description: "iso 에서 pos 에 놓을 그림 안의 점 [x,y]" },
+              anchor: { ...arr(num), description: "그림 안의 기준점 [x,y]: iso 에서 pos 에 놓을 점 (없으면 아래 가운데), game.json cursor 그림이면 포인터 끝 (없으면 왼쪽 위)" },
               smooth: { ...bool, description: "PNG 조각만: true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·일러스트). 없으면 선명하게 (도트)" },
               slice: { ...arr(num), description: "9분할 [왼, 위, 오른, 아래] px (PNG 조각·픽셀아트): 가운데만 늘려 collider 상자를 채운다" },
               pixels: { ...arr(str), description: "픽셀아트: 한 행씩, 문자 = palette 색, '.' 투명" },

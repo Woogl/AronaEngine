@@ -11,7 +11,7 @@ import { openLobby } from "./lobby.ts";
 import type { Link } from "./net.ts";
 import { createOnline, type Online } from "./online.ts";
 import { screenFrame, viewSize } from "../sim/camera.ts";
-import { buildFrame, type Frame } from "../sim/draw.ts";
+import { buildFrame, cursorCmds, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
@@ -305,8 +305,9 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       const cursor = custom ? input.cursorAt() : undefined;
       const css = custom ? "none" : "";
       if (canvas.style.cursor !== css) canvas.style.cursor = css;
-      shown = buildFrame(def, state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure, cursor });
-      renderer.draw(fx.withScreenFx(shown));
+      shown = buildFrame(def, state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure });
+      const frame = fx.withScreenFx(shown); // 커서는 전환 연출 위에, 지금 자리에
+      renderer.draw(cursor ? { ...frame, cmds: frame.cmds.concat(cursorCmds(def, state, cursor, aspect)) } : frame);
     } catch (e) {
       console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게
     }

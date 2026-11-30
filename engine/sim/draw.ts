@@ -206,10 +206,23 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
 }
 
 /**
- * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.aspect: 창 비율 (가로/세로, view.expand 면 view 둘레를 더 그린다), opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.overlay: 어둠(dark) 위에 그릴 월드 좌표 명령 (디버그 히트박스), opts.measure: 글자 너비, opts.cursor: 마우스 포인터의 화면 자리 (view 좌표, game.json cursor 가 있으면 그 그림을 맨 위에).
+ * 마우스 커서 그림 명령: 브라우저가 준 화면 자리 pt (view 좌표)에 맨 위 씬의 cursor 그림 (포인터 아래 엔티티에 따라 over 그림). 그림의 anchor 가 포인터 끝.
+ * buildFrame 과 따로 둔다: 화면 전환(덮개·멈춘 옛 화면) 위에도 커서는 지금 자리에 그린다. cursor 가 없는 씬이면 빈 목록
+ */
+export function cursorCmds(baseDef: GameDef, s: State, pt: Vec, aspect?: number): DrawCmd[] {
+  const d = sceneDef(baseDef, s.scene), sp = d.cursor && d.sprites?.[cursorSprite(d.cursor, s, screenToWorld(d, s.camera, pt))];
+  if (!sp) return [];
+  const { ox, oy } = screenFrame(baseDef, aspect), { x: w, y: h } = spriteSize(sp), [hx, hy] = ("anchor" in sp && sp.anchor) || [0, 0];
+  const out: DrawCmd[] = [];
+  pictureCmds(out, sp, Math.round(pt.x + ox - hx), Math.round(pt.y + oy - hy), w, h);
+  return out;
+}
+
+/**
+ * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.aspect: 창 비율 (가로/세로, view.expand 면 view 둘레를 더 그린다), opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.overlay: 어둠(dark) 위에 그릴 월드 좌표 명령 (디버그 히트박스), opts.measure: 글자 너비.
  * 아래에 깔린 씬(s.below)부터 차례로 그리고 현재 씬을 맨 위에 덧그린다. 씬마다 자기 카메라와 자기 시계(sceneTick)를 쓰므로 멈춘 씬의 애니메이션은 멈춘 프레임에 서 있다
  */
-export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; shake?: Vec; world?: DrawCmd[]; overlay?: DrawCmd[]; measure?: MeasureText; cursor?: Vec } = {}): Frame {
+export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; shake?: Vec; world?: DrawCmd[]; overlay?: DrawCmd[]; measure?: MeasureText } = {}): Frame {
   const v = viewSize(baseDef), { width, height, ox, oy } = screenFrame(baseDef, opts.aspect);
   // HUD 를 화면 가장자리에 붙인다 (view 의 1/3 마다 왼쪽·가운데·오른쪽, 위·가운데·아래). 넓히지 않았으면 0
   const edge = (p: number, size: number, o: number) => (p < size / 3 ? 0 : p > (size * 2) / 3 ? 2 * o : o);
@@ -283,15 +296,6 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
     out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: "#000", alpha: 0.6 });
     out.push({ k: "text", text: s.status === "won" ? "YOU WIN" : "GAME OVER", x: width / 2, y: height / 2, size: 32, color: "#fff", align: "center", shadow: true });
     out.push({ k: "text", text: "R 키 또는 탭하여 재시작", x: width / 2, y: height / 2 + 32, size: 16, color: "#fff", align: "center", shadow: true });
-  }
-  // 마우스 커서: 브라우저가 준 화면 자리(view 좌표)에 맨 위 씬의 cursor 그림 (포인터 아래 엔티티에 따라 over 그림)
-  const cd = opts.cursor && sceneDef(baseDef, s.scene), cur = cd && cd.cursor;
-  if (opts.cursor && cd && cur) {
-    const sp = cd.sprites?.[cursorSprite(cur, s, screenToWorld(cd, s.camera, opts.cursor))];
-    if (sp) {
-      const { x: w, y: h } = spriteSize(sp), [hx, hy] = ("anchor" in sp && sp.anchor) || [0, 0]; // 그림의 anchor 가 포인터 끝
-      pictureCmds(out, sp, Math.round(opts.cursor.x + ox - hx), Math.round(opts.cursor.y + oy - hy), w, h);
-    }
   }
   // 후처리: 맨 위 씬부터 post 를 적은 첫 씬의 것 (없으면 게임의 post). 이벤트로 켜는 ripple·flash 는 브라우저 연출(fx)이 따로 낸다
   const post = scenePost(baseDef, s);
