@@ -86,6 +86,8 @@ const coasterShape = obj({
   ride: num("손님이 앉는 높이 (모델 단위, 레일 기준)"),
   support: str("기둥 모델 앞이름 (support_small·support_large)"),
   unlock: num("열리는 목표 번호 (0 = 처음부터)"),
+  hang: opt(bool("열차가 레일 아래에 매달린다")),
+  hideRiders: opt(bool("탄 손님을 숨긴다 (지붕 덮인 칸)")),
   note: str(),
 });
 const shopShape = obj({
@@ -153,6 +155,18 @@ const parkShape = {
   }),
   ui: obj({ pick: ref("event", "패널 버튼이 내는 이벤트 (focus event)") }),
   demoTrack: opt(str("타이틀 화면에 미리 지어 둘 트랙")),
+  entranceX: num("입구 문 칸 (가로, 맨 아래 줄)"),
+  startShops: arr(obj({ shop: str(), x: num("칸"), y: num() }), "처음부터 놓여 있는 시설"),
+  demoShops: arr(obj({ shop: str(), x: num("칸"), y: num() }), "타이틀 화면에 놓을 가게"),
+  demoEye: obj({ x: num("타이틀 화면 카메라 칸"), y: num() }),
+  loopGravity: num("루프 안 중력 배수 (낮을수록 넘기 쉽다)"),
+  queueMax: num("놀이기구 줄 최대 길이"),
+  price: obj({ min: num("놀이기구 요금 최소"), base: num(), perExcite: num("흥분도 1 마다 더하는 요금") }),
+  rating: obj({ mood: num("손님 기분 평균 배수"), perRide: num("열린 놀이기구 하나당 점수"), maxRides: num("점수를 주는 놀이기구 수 상한"), litter: num("쓰레기 하나당 깎는 점수"), noRides: num("놀이기구가 없을 때 깎는 점수") }),
+  upkeep: obj({ ride: num("놀이기구 하루 유지비 (짓는 값 비율)"), shop: num("가게 하나 하루 유지비") }),
+  guestMoney: obj({ min: num("손님이 가져오는 돈"), max: num() }),
+  chairChance: num("손님이 휠체어를 탈 확률"),
+  zoom: obj({ min: num("카메라 거리"), max: num(), step: num() }),
 };
 
 // ───────────────────────── 트랙 기하 ─────────────────────────
@@ -402,14 +416,14 @@ function sample(c: Course, s: number): { x: number; y: number; z: number; yaw: n
 }
 
 /** 시험 운행: 역에서 출발해 한 바퀴 돈다. 루프 꼭대기를 못 넘으면 ok=false. 통계로 흥분도·강도를 낸다 */
-export function testRun(c: Course, coaster: CoasterDef, g: number, minSpeed: number, liftSpeed: number) {
+export function testRun(c: Course, coaster: CoasterDef, g: number, minSpeed: number, liftSpeed: number, loopG: number) {
   const dt = 1 / 30;
   let s = PARK_S, v = liftSpeed, t = 0, vmax = 0, ok = true, top = 0, air = 0;
   while (s < c.len + PARK_S && t < 600) {
     const p = sample(c, s);
     top = Math.max(top, p.z);
     if (p.lift) v = Math.max(v, liftSpeed);
-    const v2 = v * v - 2 * g * (p.loop ? LOOP_G : 1) * p.slope * v * dt;
+    const v2 = v * v - 2 * g * (p.loop ? loopG : 1) * p.slope * v * dt;
     if (v2 <= 0.05 && p.loop) {
       ok = false;
       break;
@@ -426,12 +440,11 @@ export function testRun(c: Course, coaster: CoasterDef, g: number, minSpeed: num
 /** 정차 자리: 맨 앞 칸이 역(길이 4) 안의 이 거리에 선다 */
 const PARK_S = 3.4;
 /** 루프 안에서 받는 중력 배율 (놀이공원 코스터답게 루프를 조금 덜 어렵게) */
-const LOOP_G = 0.6;
 /** 칸 사이 거리 (단위) */
 const CAR_GAP = 1.45;
 
 /** 트랙 글자열의 흥분도·강도 (0~10) 와 알맞은 요금 */
-export function rateTrack(track: string, c: Course, coaster: CoasterDef, run: ReturnType<typeof testRun>) {
+export function rateTrack(track: string, c: Course, coaster: CoasterDef, run: ReturnType<typeof testRun>, price: P["price"]) {
   let loops = 0, turns = 0, drops = 0, bumps = 0;
   for (const ch of track) {
     if (ch === "O") loops++;
@@ -443,7 +456,7 @@ export function rateTrack(track: string, c: Course, coaster: CoasterDef, run: Re
   const e = coaster.excite * (0.4 + 0.07 * len + 0.95 * loops + 0.35 * drops + 0.12 * turns + 0.3 * bumps + 0.18 * run.vmax + 0.15 * run.top + 0.3 * run.air);
   const i = coaster.intense * (0.5 + 0.28 * run.vmax + 0.9 * loops + 0.08 * turns + 0.12 * drops + 0.4 * run.air);
   const excite = Math.round(clamp(e, 0, 9.9) * 10) / 10, intense = Math.round(clamp(i, 0, 9.9) * 10) / 10;
-  return { excite, intense, price: Math.max(2, Math.round(1 + excite * 1.3)) };
+  return { excite, intense, price: Math.max(price.min, Math.round(price.base + excite * price.perExcite)) };
 }
 
 // ───────────────────────── 공원: 차리기·카메라·커서·도구·짓기 ─────────────────────────
@@ -511,7 +524,7 @@ function setupPark(ctx: Ctx, p: P) {
     for (let tx = 0; tx < cols; tx++) {
       const c = tileCenter(tile, tx, ty), tg = tags(def, tx, ty);
       if (tg.includes("path")) {
-        if (ty >= rows - 2 && tx === 20) continue; // 입구 문 아래는 문이 덮는다
+        if (ty >= rows - 2 && tx === p.entranceX) continue; // 입구 문 아래는 문이 덮는다
         const s = pathShape(def, tx, ty);
         put(ctx, s.model, c.x, c.y, s.angle);
       } else if (tg.includes("tree")) {
@@ -524,7 +537,7 @@ function setupPark(ctx: Ctx, p: P) {
     const id = put(ctx, "lot_ground", (l.x + 2 * l.cols) * tile, (l.y + 2 * l.rows) * tile);
     ctx.setField(id, "lot_mark.lot", i);
   });
-  put(ctx, "park_entrance", 20.5 * tile, (rows - 1.5) * tile, 90);
+  put(ctx, "park_entrance", (p.entranceX + 0.5) * tile, (rows - 1.5) * tile, 90);
 }
 
 /** 화면 px 를 바닥 타일로 (orbit 카메라의 눈 광선이 z 0 평면에 닿는 곳) */
@@ -557,7 +570,7 @@ const shopOf = (p: P, key: string) => p.shops.find((s) => s.key === key);
 const unlocked = (ctx: Ctx, need: number) => vars(ctx.game)[V.goal] >= need;
 
 /** 카메라: 돌리기(90° 단위로 부드럽게)·가까이/멀리, 데모는 천천히 돈다 */
-function cameraControl(ctx: Ctx, demo: boolean) {
+function cameraControl(ctx: Ctx, p: P, demo: boolean) {
   const v = vars(ctx.game);
   if (demo) {
     v[V.camYaw] = v[V.camYaw] + 6 * ctx.dt;
@@ -565,8 +578,8 @@ function cameraControl(ctx: Ctx, demo: boolean) {
   }
   if (ctx.pressed.has("rotl")) v[V.yawTo] -= 90;
   if (ctx.pressed.has("rotr")) v[V.yawTo] += 90;
-  if (ctx.pressed.has("zoomin")) v[V.camDist] = Math.max(360, v[V.camDist] - 120);
-  if (ctx.pressed.has("zoomout")) v[V.camDist] = Math.min(1500, v[V.camDist] + 120);
+  if (ctx.pressed.has("zoomin")) v[V.camDist] = Math.max(p.zoom.min, v[V.camDist] - p.zoom.step);
+  if (ctx.pressed.has("zoomout")) v[V.camDist] = Math.min(p.zoom.max, v[V.camDist] + p.zoom.step);
   const d = v[V.yawTo] - v[V.camYaw];
   v[V.camYaw] = Math.abs(d) < 0.5 ? v[V.yawTo] : v[V.camYaw] + d * Math.min(1, 10 * ctx.dt);
 }
@@ -841,9 +854,9 @@ function buildAction(ctx: Ctx, p: P, key: string) {
     ctx.setField(ride, "ride.cost", getNum(ctx, ride, F.ride.cost) - back);
   } else if (key === "finish") {
     if (!closes(layTrack(lot, track, coaster).end, lot)) return say(ctx, "트랙 끝이 역 뒤쪽으로 돌아와야 완성돼요");
-    const c = courseOf(lot, track, coaster), run = testRun(c, coaster, p.gravity, p.minSpeed, p.liftSpeed);
+    const c = courseOf(lot, track, coaster), run = testRun(c, coaster, p.gravity, p.minSpeed, p.liftSpeed, p.loopGravity);
     if (!run.ok) return say(ctx, "시험 운행 실패: 열차가 루프를 못 넘었어요. 루프 앞에 큰 낙하를 두세요", 300);
-    const r = rateTrack(track, c, coaster, run);
+    const r = rateTrack(track, c, coaster, run, p.price);
     ctx.setField(ride, "ride.excite", r.excite);
     ctx.setField(ride, "ride.intense", r.intense);
     ctx.setField(ride, "ride.price", r.price);
@@ -924,7 +937,7 @@ function placeTrain(ctx: Ctx, p: P, ride: number) {
   if (!coaster) return;
   const c = courseOf(lot, getStr(ctx, ride, F.ride.track), coaster), s = getNum(ctx, ride, F.ride.s);
   const cars = carsOf(ctx, ride), riders = ridersOf(ctx, ride);
-  const hang = coaster.key === "hanging";
+  const hang = coaster.hang === true;
   cars.forEach((car, i) => {
     const at = sample(c, s - i * CAR_GAP);
     const q = yawPitch(at.yaw, at.pitch);
@@ -948,7 +961,6 @@ function queueSpot(lot: LotDef, i: number): Pt {
   const q = queueRow(lot);
   return { x: q.front + 0.75 - i * 0.42, y: q.y + 0.5 };
 }
-const QUEUE_MAX = 9;
 function runRides(ctx: Ctx, p: P, dt: number) {
   for (const ride of ridesOf(ctx)) {
     const coaster = coasterOf(p, getStr(ctx, ride, F.ride.kind));
@@ -970,7 +982,13 @@ function runRides(ctx: Ctx, p: P, dt: number) {
       if (st !== "open") continue;
       const riders = ridersOf(ctx, ride), seats = coaster.seats * coaster.cars.length;
       if (riders.length < seats && timer > 10)
-        for (const g of queueOf(ctx, ride).slice(0, seats - riders.length)) board(ctx, p, g, ride, coaster, riders.length + ridersOf(ctx, ride).length);
+        {
+          // 빈 자리 번호를 앞부터 (setField 는 틱 끝에 반영되므로 이번 틱에 태운 손님은 직접 센다)
+          const taken = new Set(riders.map((id) => getNum(ctx, id, F.guest.seat)));
+          const free: number[] = [];
+          for (let k = 0; k < seats; k++) if (!taken.has(k)) free.push(k);
+          queueOf(ctx, ride).slice(0, free.length).forEach((g, i) => board(ctx, p, g, ride, coaster, free[i]));
+        }
       const anyone = ridersOf(ctx, ride).length > 0;
       if (timer >= p.loadTicks && (anyone || timer >= p.loadTicks * 3)) {
         ctx.setField(ride, "ride.phase", "run");
@@ -982,7 +1000,7 @@ function runRides(ctx: Ctx, p: P, dt: number) {
       let s = getNum(ctx, ride, F.ride.s), v = getNum(ctx, ride, F.ride.v);
       const at = sample(c, s);
       if (at.lift) v = Math.max(v, p.liftSpeed);
-      v = Math.sqrt(Math.max(v * v - 2 * p.gravity * (at.loop ? LOOP_G : 1) * at.slope * v * dt, at.loop ? 0.05 : p.minSpeed * p.minSpeed));
+      v = Math.sqrt(Math.max(v * v - 2 * p.gravity * (at.loop ? p.loopGravity : 1) * at.slope * v * dt, at.loop ? 0.05 : p.minSpeed * p.minSpeed));
       if (s > c.len - 1.5) v = Math.max(p.minSpeed, v - 6 * dt); // 역 앞 브레이크
       s += v * dt;
       if (s >= c.len + PARK_S) {
@@ -1028,7 +1046,7 @@ function board(ctx: Ctx, p: P, g: number, ride: number, coaster: CoasterDef, sea
   ctx.setField(g, "guest.seat", seat);
   const skin = getStr(ctx, g, F.guest.skin), chair = getNum(ctx, g, F.guest.chair);
   setSprite(ctx, g, `${skin}_${chair ? "wheelchair_sit" : "sit"}`);
-  if (coaster.key === "monorail") ctx.setField(g, "look.alpha", 0);
+  if (coaster.hideRiders) ctx.setField(g, "look.alpha", 0);
   if (chair) ctx.setField(chair, "look.alpha", 0);
   dropItem(ctx, g);
 }
@@ -1132,7 +1150,7 @@ const LAST = ["준", "연", "우", "린", "아", "호", "빈", "율", "온", "�
 /** 공원 입구 (월드 px) */
 function gate(ctx: Ctx, p: P): Pt {
   const { rows } = mapSize(ctx.def);
-  return { x: 20.5 * p.tile, y: (rows - 0.6) * p.tile };
+  return { x: (p.entranceX + 0.5) * p.tile, y: (rows - 0.6) * p.tile };
 }
 const pathTiles = new WeakMap<GameDef, Pt[]>();
 /** 길 타일 전체 (정의에서 나오는 값이라 State 밖에 기억한다) */
@@ -1154,7 +1172,7 @@ function guestCount(ctx: Ctx): number {
 function arrive(ctx: Ctx, p: P) {
   const at = gate(ctx, p), skin = p.guests[ctx.rng.int(0, p.guests.length - 1)];
   const g = ctx.spawn(skin, { pos: { x: at.x + ctx.rng.range(-10, 10), y: at.y } });
-  const v = vars(ctx.game), money = ctx.rng.int(50, 120);
+  const v = vars(ctx.game), money = ctx.rng.int(p.guestMoney.min, p.guestMoney.max);
   ctx.addComponent(g, "guest", {
     st: "idle",
     skin,
@@ -1171,7 +1189,7 @@ function arrive(ctx: Ctx, p: P) {
     thought: "어디부터 가 볼까?",
   });
   ctx.addComponent(g, "crossfade", { seconds: 0.2 });
-  if (ctx.rng.next() < 0.1 && p.chairs.length) {
+  if (ctx.rng.next() < p.chairChance && p.chairs.length) {
     const chair = ctx.spawn(p.chairs[ctx.rng.int(0, p.chairs.length - 1)], { pos: { x: at.x, y: at.y } });
     ctx.addComponent(chair, "held", { by: g, kind: "chair" });
     ctx.setField(g, "guest.chair", chair);
@@ -1243,7 +1261,7 @@ function decide(ctx: Ctx, p: P, g: number) {
   for (const r of ridesOf(ctx)) {
     if (getStr(ctx, r, F.ride.state) !== "open") continue;
     const q = queueOf(ctx, r).length, price = getNum(ctx, r, F.ride.price), it = getNum(ctx, r, F.ride.intense);
-    if (q >= QUEUE_MAX || price > money) continue;
+    if (q >= p.queueMax || price > money) continue;
     if (it > n("tol") + 2.5) continue;
     const sc = getNum(ctx, r, F.ride.excite) - q * 0.3 - (r === n("last") ? 4 : 0) + ctx.rng.range(0, 3);
     if (sc > score) (score = sc), (pick = r);
@@ -1276,7 +1294,7 @@ function reach(ctx: Ctx, p: P, g: number) {
   }
   if (aim === "ride") {
     if (!ctx.alive(tgt) || getStr(ctx, tgt, F.ride.state) !== "open") return think(ctx, g, "놀이기구가 멈췄네...", -1);
-    if (queueOf(ctx, tgt).length >= QUEUE_MAX) return think(ctx, g, "줄이 너무 길어!", -1);
+    if (queueOf(ctx, tgt).length >= p.queueMax) return think(ctx, g, "줄이 너무 길어!", -1);
     v[V.qseq] += 1;
     ctx.setField(g, "guest.st", "queue");
     ctx.setField(g, "guest.ride", tgt);
@@ -1562,13 +1580,12 @@ function placeShop(ctx: Ctx, p: P, s: ShopDef, tx: number, ty: number, free = fa
   const face = angleOf(g.x - c.x, g.y - c.y);
   const id = put(ctx, s.stall, c.x, c.y, s.kind === "deco" ? ctx.rng.int(0, 3) * 90 : face + FRONT);
   ctx.addComponent(id, "stall", { shop: s.key, gx: g.x, gy: g.y });
-  const child = (prefab: string, ox: number, oy: number, z: number, scale: number, tag = "") => {
+  const child = (prefab: string, ox: number, oy: number, z: number, scale: number) => {
     const k = put(ctx, prefab, c.x + ox, c.y + oy, face, z, scale);
     ctx.addComponent(k, "parent", { id, ox, oy, flip: false });
-    if (tag) ctx.addComponent(k, tag, {});
   };
-  // 지붕 위 큰 간판 (천천히 돈다) 과 계산대 위 소품
-  if (s.sign) child(s.sign, 0, 0, 1.5 * tile, 1.3, "spin");
+  // 지붕 위 큰 간판 (sign_ 프리팹의 tween 이 돌린다) 과 계산대 위 소품
+  if (s.sign) child(s.sign, 0, 0, 1.5 * tile, 1.3);
   const [fc, fs] = cosSin(face);
   s.props.forEach((prop, i) => {
     const side = (i - (s.props.length - 1) / 2) * 0.28;
@@ -1646,7 +1663,7 @@ function runEconomy(ctx: Ctx, p: P, dt: number) {
     for (let r = 0; r < t.ids.length; r++) moods.push(h?.[r] ?? 50);
   }
   const avg = moods.length ? moods.reduce((a, b) => a + b, 0) / moods.length : 50, rides = openRides(ctx).length;
-  const target = clamp(avg * 0.85 + Math.min(4, rides) * 4 - countLitter(ctx) * 0.8 - (rides ? 0 : 15), 0, 100);
+  const target = clamp(avg * p.rating.mood + Math.min(p.rating.maxRides, rides) * p.rating.perRide - countLitter(ctx) * p.rating.litter - (rides ? 0 : p.rating.noRides), 0, 100);
   v[V.rating] = Math.round(v[V.ratingF] = v[V.ratingF] + (target - v[V.ratingF]) * Math.min(1, dt * 0.5));
   // 손님이 온다 (평점이 높을수록 자주, 공원이 클수록 많이)
   const cap = Math.round(p.maxGuests + openRides(ctx).reduce((a, r) => a + p.perRide + p.perExcite * getNum(ctx, r, F.ride.excite), 0)) + p.perShop * countShops(ctx, p, ["food", "drink", "toilet", "info"]);
@@ -1662,7 +1679,7 @@ function runEconomy(ctx: Ctx, p: P, dt: number) {
   v[V.dayT] += dt * 60;
   if (v[V.dayT] >= p.dayTicks) {
     v[V.dayT] = 0;
-    const upkeep = Math.round(ridesOf(ctx).reduce((a, r) => a + getNum(ctx, r, F.ride.cost) * 0.03, 0) + v[V.staff] * p.staffWage + countShops(ctx, p, ["food", "drink", "toilet", "info"]) * 4);
+    const upkeep = Math.round(ridesOf(ctx).reduce((a, r) => a + getNum(ctx, r, F.ride.cost) * p.upkeep.ride, 0) + v[V.staff] * p.staffWage + countShops(ctx, p, ["food", "drink", "toilet", "info"]) * p.upkeep.shop);
     v[V.money] -= upkeep;
     say(ctx, `${v[V.day]}일째 결산: 번 돈 $${v[V.income]} · 유지비 $${upkeep}`, 300);
     v[V.income] = 0;
@@ -1670,7 +1687,7 @@ function runEconomy(ctx: Ctx, p: P, dt: number) {
     v[V.debt] = v[V.money] < 0 ? v[V.debt] + 1 : 0;
     ctx.emit(p.events.day, 0);
     if (v[V.debt] >= p.bankruptDays) return finish(ctx, p, false, `빚을 ${p.bankruptDays}일 동안 못 갚아 공원이 문을 닫았어요`);
-    if (v[V.day] > p.days) return finish(ctx, p, false, `축제 날까지 손님 ${p.goalGuests}명 · 평점 ${p.goalRating} 을 못 이뤘어요`);
+    if (v[V.day] > p.days && !v[V.won]) return finish(ctx, p, false, `축제 날까지 손님 ${p.goalGuests}명 · 평점 ${p.goalRating} 을 못 이뤘어요`);
   }
   // 목표
   const goal = p.goals[v[V.goal]];
@@ -1875,9 +1892,8 @@ function setupDemo(ctx: Ctx, p: P) {
     v[V.build] = ride;
     buildAction(ctx, p, "finish");
     refreshTrack(ctx, p, ride);
-    const spots: [string, number, number][] = [["burger", 12, 21], ["drinks", 14, 21], ["icecream", 21, 12], ["tree", 22, 19], ["bench", 18, 21], ["toilets", 19, 25], ["flowers", 16, 21], ["tree_large", 2, 10], ["hotdog", 21, 8]];
-    for (const [k, x, y] of spots) {
-      const s = shopOf(p, k);
+    for (const { shop, x, y } of p.demoShops) {
+      const s = shopOf(p, shop);
       if (s) placeShop(ctx, p, s, x, y, true);
     }
     for (let i = 0; i < 26; i++) arrive(ctx, p);
@@ -1891,7 +1907,7 @@ function setupDemo(ctx: Ctx, p: P) {
         ctx.setField(g, "guest.money", 300);
       }
     const eye = eyeId(ctx);
-    if (eye) setPos(ctx, eye, 12 * tile, 12 * tile);
+    if (eye) setPos(ctx, eye, p.demoEye.x * tile, p.demoEye.y * tile);
     say(ctx, "", 0);
   }
   v[V.stage] += 1;
@@ -1905,13 +1921,12 @@ function setupPlay(ctx: Ctx, p: P) {
   v[V.goal] = 0;
   spawnToolbar(ctx);
   const eye = eyeId(ctx);
-  if (eye) setPos(ctx, eye, 20.5 * tile, (rows - 8) * tile);
-  v[V.cx] = 20;
+  if (eye) setPos(ctx, eye, (p.entranceX + 0.5) * tile, (rows - 8) * tile);
+  v[V.cx] = p.entranceX;
   v[V.cy] = rows - 8;
   // 입구 둘레의 처음 시설
-  const free: [string, number, number][] = [["bench", 19, 38], ["bin", 21, 38], ["info", 21, 35]];
-  for (const [k, x, y] of free) {
-    const s = shopOf(p, k);
+  for (const { shop, x, y } of p.startShops) {
+    const s = shopOf(p, shop);
     if (s) placeShop(ctx, p, s, x, y, true);
   }
   say(ctx, "어서 와요! 1 키나 왼쪽 단추로 첫 롤러코스터를 지어 보세요", 420);
@@ -1935,7 +1950,7 @@ const park = system(
       return;
     }
     if (demo && v[V.stage] < 4) return setupDemo(ctx, p);
-    cameraControl(ctx, demo);
+    cameraControl(ctx, p, demo);
     const dt = ctx.dt * (demo ? 1 : v[V.speed]);
     if (!demo) {
       if (ctx.pressed.has("speed")) v[V.speed] = v[V.speed] >= 3 ? 1 : v[V.speed] + 1;
@@ -1964,7 +1979,6 @@ const park = system(
     runGuests(ctx, p, dt);
     runStaff(ctx, p, dt);
     placeHeld(ctx, p);
-    for (const t of ctx.tables(C.spin)) for (const id of t.ids) ctx.setField(id, "look.angle", getNum(ctx, id, "look.angle") + 40 * ctx.dt);
     if (!demo) runEconomy(ctx, p, dt);
     if (v[V.msgT] > 0 && (v[V.msgT] -= 1) <= 0) v[V.msg] = "";
     v[V.guests] = guestCount(ctx);

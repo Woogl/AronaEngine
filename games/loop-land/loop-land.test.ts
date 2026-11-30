@@ -142,3 +142,25 @@ test("빚을 진 채로 3일이 지나면 공원이 문을 닫는다", () => {
   assert.equal(r.status, "lost");
   assert.match(String(r.vars.endText), /빚/);
 });
+
+test("탄 손님은 저마다 다른 열차 자리에 앉는다", () => {
+  const sc = busy();
+  for (let i = 0; i < 40; i++) {
+    sc.wait(150);
+    const cars = entitiesWith(sc.state, "car").length;
+    const seats = entitiesWith(sc.state, "guest")
+      .map((e) => e.components.guest as { st: string; seat: number })
+      .filter((g) => g.st === "ride")
+      .map((g) => g.seat);
+    assert.equal(new Set(seats).size, seats.length, "자리가 겹친다");
+    assert.ok(seats.every((k) => k >= 0 && k < cars * 2), `열차에 없는 자리: ${seats}`);
+  }
+});
+
+test("이긴 뒤 계속 운영하면 축제 날이 지나도 지지 않는다", () => {
+  const sc = play();
+  sc.state.vars.won = true;
+  sc.state.vars.day = park.days + 1;
+  sc.wait(park.dayTicks + 60);
+  assert.notEqual(sc.state.scene, "lost");
+});
