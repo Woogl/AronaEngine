@@ -73,8 +73,8 @@ export function solidErrors(def: GameDef, sceneOf: (name: string) => GameDef): s
     if (l) {
       need(l.from === undefined || (triple(l.from) && l.from.some((n) => n !== 0)), `${where}light.from: 빛이 오는 쪽 [x, y, z] (0 벡터 아님)`);
       need(l.ambient === undefined || (isNum(l.ambient) && l.ambient >= 0 && l.ambient <= 1), `${where}light.ambient: 0~1`);
-      need(l.shadow === undefined || (isNum(l.shadow.range) && l.shadow.range > 0 && (l.shadow.strength === undefined || (isNum(l.shadow.strength) && l.shadow.strength >= 0 && l.shadow.strength <= 1))), `${where}light.shadow: { range > 0, strength 0~1 }`);
-      need(l.fog === undefined || (typeof l.fog.color === "string" && isNum(l.fog.start) && isNum(l.fog.end) && l.fog.start >= 0 && l.fog.end > l.fog.start), `${where}light.fog: { color, start, end } (0 <= start < end)`);
+      need(l.shadow === undefined || (typeof l.shadow === "object" && l.shadow !== null && isNum(l.shadow.range) && l.shadow.range > 0 && (l.shadow.strength === undefined || (isNum(l.shadow.strength) && l.shadow.strength >= 0 && l.shadow.strength <= 1))), `${where}light.shadow: { range > 0, strength 0~1 }`);
+      need(l.fog === undefined || (typeof l.fog === "object" && l.fog !== null && typeof l.fog.color === "string" && isNum(l.fog.start) && isNum(l.fog.end) && l.fog.start >= 0 && l.fog.end > l.fog.start), `${where}light.fog: { color, start, end } (0 <= start < end)`);
     }
     if (where === "" && def.scenes) continue; // 씬이 있는 게임은 씬마다 본다
     if (o) continue;

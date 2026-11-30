@@ -78,7 +78,7 @@ fn spin(q: vec4f, p: vec3f) -> vec3f {
 fn sunlit(world: vec3f, n: vec3f) -> f32 {
   let p = u.shadowProj * vec4f(world, 1.0);
   let uv = vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
-  let bias = u.shadow.z * (1.5 + 2.0 * (1.0 - max(dot(n, u.light.xyz), 0.0)));
+  let bias = u.shadow.z * (2.0 + 4.0 * (1.0 - max(dot(n, u.light.xyz), 0.0)));
   var sum = 0.0;
   for (var y = -1; y <= 1; y++) {
     for (var x = -1; x <= 1; x++) {
@@ -274,7 +274,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
   // 눈마다 유니폼 하나 (한 프레임에 여러 3D 씬이 겹칠 수 있다). 그림자를 켠 눈은 제 그림자 지도를 갖는다
   const views: { buffer: GPUBuffer; bind: GPUBindGroup; shadowBind: GPUBindGroup; map?: GPUTexture }[] = [];
   const viewBind = (buffer: GPUBuffer, map: GPUTexture) => device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer } }, { binding: 1, resource: map.createView() }, { binding: 2, resource: shadowSampler }] });
-  type Draw = { mesh: Part; first: number; count: number; sheer: boolean };
+  type Draw = { mesh: Part; first: number; count: number; sheer: boolean; casts?: number }; // casts: 그림자 패스가 그리는 수 (화면 밖 그림자만 드리우는 것까지)
   let plans: { bind: GPUBindGroup; draws: Draw[]; shadow?: { map: GPUTexture; bind: GPUBindGroup } }[] = [];
 
   return {
@@ -323,23 +323,36 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         // 시야 밖 입체는 보내지 않는다 (화면이 바뀌지 않는다: 조금이라도 걸칠 수 있으면 그린다)
         const dist = Math.hypot(view.target[0] - view.eye[0], view.target[1] - view.eye[1], view.target[2] - view.eye[2]) || 1;
         const seen = frustum(view, width, height, depthRange(dist)[1]);
+        // 그림자를 켜면 화면 밖이어도 그림자 네모 안의 안 비치는 입체는 그림자만 드리운다 (본 패스는 seen 개만, 그림자 패스는 그 뒤까지)
+        const t = view.target, reach = shade ? shade.range * 0.75 : 0;
+        const casts = (bound: Sphere | undefined, x: number, y: number, z: number, scale: number) => {
+          const r = reach + (bound ? (Math.hypot(bound.x, bound.y, bound.z) + bound.r) * scale : 0);
+          return (x - t[0]) ** 2 + (y - t[1]) ** 2 + (z - t[2]) ** 2 < r * r;
+        };
         for (const list of groups.values()) {
           const first = n, parts = partsOf(list[0]), bound = bounds.get(parts);
+          const offscreen: { c: MeshCmd; k: number; tint: number[] }[] = [];
           for (const c of list) {
             const tint = parseColor(c.color), at = c.at;
             for (let k = 0, s = 0; s < at.length; k++, s += MESH_STRIDE) {
-              if (bound && !seen(bound, at[s], at[s + 1], at[s + 2], at[s + 3], at[s + 5], at[s + 6], at[s + 7], at[s + 8])) continue;
-              if (at[s + 4] < 1 || tint[3] < 1) clear.push({ c, k, far: (at[s] - view.eye[0]) ** 2 + (at[s + 1] - view.eye[1]) ** 2 + (at[s + 2] - view.eye[2]) ** 2 });
+              const sheerOne = at[s + 4] < 1 || tint[3] < 1;
+              if (bound && !seen(bound, at[s], at[s + 1], at[s + 2], at[s + 3], at[s + 5], at[s + 6], at[s + 7], at[s + 8])) {
+                if (shade && !sheerOne && casts(bound, at[s], at[s + 1], at[s + 2], at[s + 3])) offscreen.push({ c, k, tint });
+                continue;
+              }
+              if (sheerOne) clear.push({ c, k, far: (at[s] - view.eye[0]) ** 2 + (at[s + 1] - view.eye[1]) ** 2 + (at[s + 2] - view.eye[2]) ** 2 });
               else put(c, k, tint);
             }
           }
-          if (n > first) for (const mesh of parts) draws.push({ mesh, first, count: n - first, sheer: false });
+          const shown = n - first;
+          for (const o of offscreen) put(o.c, o.k, o.tint);
+          if (n > first) for (const mesh of parts) draws.push({ mesh, first, count: shown, sheer: false, casts: n - first });
         }
         for (const { c, k } of clear.sort((p, q) => q.far - p.far)) {
           for (const mesh of partsOf(c)) draws.push({ mesh, first: n, count: 1, sheer: true });
           put(c, k, parseColor(c.color));
         }
-        plans.push({ bind: vw.map && shade ? vw.bind : viewBind(vw.buffer, noShadow), draws, ...(shade && vw.map ? { shadow: { map: vw.map, bind: vw.shadowBind } } : {}) });
+        plans.push({ bind: vw.bind, draws, ...(shade && vw.map ? { shadow: { map: vw.map, bind: vw.shadowBind } } : {}) });
       });
       if (ibuf.size < n * INSTANCE_FLOATS * 4) {
         ibuf.destroy();
@@ -356,12 +369,13 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         pass.setBindGroup(0, plan.shadow.bind);
         pass.setVertexBuffer(1, ibuf);
         for (const d of plan.draws) {
-          if (!d.mesh.count || d.sheer) continue;
+          const count = d.casts ?? d.count;
+          if (!d.mesh.count || d.sheer || !count) continue;
           pass.setVertexBuffer(0, d.mesh.buffer);
           if (d.mesh.index) {
             pass.setIndexBuffer(d.mesh.index, "uint32");
-            pass.drawIndexed(d.mesh.count, d.count, 0, 0, d.first);
-          } else pass.draw(d.mesh.count, d.count, 0, d.first);
+            pass.drawIndexed(d.mesh.count, count, 0, 0, d.first);
+          } else pass.draw(d.mesh.count, count, 0, d.first);
         }
         pass.end();
       }
