@@ -288,6 +288,14 @@ export interface SceneDef {
   post?: PostDef;
   /** 이 씬의 터치 조작 (없으면 게임의 touch. 버튼 위젯이 있는 씬은 없음: 탭으로 고른다) */
   touch?: TouchDef;
+  /** 이 씬의 마우스 커서 (없으면 게임의 cursor) */
+  cursor?: CursorDef;
+}
+
+/** 마우스 커서 (렌더 전용, 시뮬레이션·해시와 무관): 브라우저 화살표 대신 그림을 포인터 자리에 화면 맨 위로 그린다. 터치·마우스 잠금(mouseLook) 중에는 그리지 않는다 */
+export interface CursorDef {
+  sprite: string; // 기본 그림 (sprites 이름, 원래 크기). 그림의 anchor 가 포인터 끝 (없으면 왼쪽 위)
+  over?: Record<string, string>; // 컴포넌트 → 그림: 포인터가 그 컴포넌트를 가진 엔티티(충돌 상자) 위면 그 그림 (적은 순서대로 먼저 맞는 것, 예: { "button": "hand", "enemy": "sword" })
 }
 
 /** 화면 전환 효과 (렌더 전용, 시뮬레이션·해시와 무관). 씬이 바뀌면 앞 절반 동안 지난 화면을 덮고, 뒤 절반 동안 새 씬을 연다 (같은 씬을 다시 시작할 때도).
@@ -464,6 +472,8 @@ export interface GameDef {
   touch?: TouchDef;
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */
   pointer?: boolean;
+  /** 마우스 커서 그림 (렌더 전용). 없으면 브라우저 기본 화살표 */
+  cursor?: CursorDef;
   /** true 면 캔버스를 누를 때 마우스를 잠그고 (포인터 잠금, Esc 로 풂) 민 거리가 ctx.mouseLook 으로 들어간다. 터치는 캔버스를 끌면 같은 값이 되고 짧게 탭하면 마우스 left 다 (1인칭 시점) */
   mouseLook?: boolean;
   /** 엔티티를 그리는 순서: 늘 프리팹 z 순이고, 같은 z 안에서 "y" 면 발 자리(pos.y + h/2)가 위쪽인 것부터 (아래쪽이 앞을 가린다: 벨트스크롤·탑다운·아이소). 없으면 같은 z 안에서 번호(생성) 순 */

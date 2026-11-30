@@ -1,7 +1,8 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그린다 (3D 는 mesh 명령).
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
+import { cursorSprite } from "./cursor.ts";
 import { listHidden } from "./list.ts";
-import { MAX_POINT_LIGHTS, orbitView, projectPoint, screenFrame, viewSize, type PointLight, type View3d } from "./camera.ts";
+import { MAX_POINT_LIGHTS, orbitView, projectPoint, screenFrame, screenToWorld, viewSize, type PointLight, type View3d } from "./camera.ts";
 import { cosSin, isoProject } from "./math.ts";
 import { is3d } from "./solid.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
@@ -202,6 +203,19 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
     x += iconW + 4;
   }
   out.push({ k: "text", text, x, y: h.y, size, color: h.color ?? "#fff", align: "left", shadow: h.shadow !== false });
+}
+
+/**
+ * 마우스 커서 그림 명령: 브라우저가 준 화면 자리 pt (view 좌표)에 맨 위 씬의 cursor 그림 (포인터 아래 엔티티에 따라 over 그림). 그림의 anchor 가 포인터 끝.
+ * buildFrame 과 따로 둔다: 화면 전환(덮개·멈춘 옛 화면) 위에도 커서는 지금 자리에 그린다. cursor 가 없는 씬이면 빈 목록
+ */
+export function cursorCmds(baseDef: GameDef, s: State, pt: Vec, aspect?: number): DrawCmd[] {
+  const d = sceneDef(baseDef, s.scene), sp = d.cursor && d.sprites?.[cursorSprite(d.cursor, s, screenToWorld(d, s.camera, pt))];
+  if (!sp) return [];
+  const { ox, oy } = screenFrame(baseDef, aspect), { x: w, y: h } = spriteSize(sp), [hx, hy] = ("anchor" in sp && sp.anchor) || [0, 0];
+  const out: DrawCmd[] = [];
+  pictureCmds(out, sp, Math.round(pt.x + ox - hx), Math.round(pt.y + oy - hy), w, h);
+  return out;
 }
 
 /**

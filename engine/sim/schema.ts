@@ -211,6 +211,17 @@ export const widgetsSchema = {
   ),
   description: "키트로 놓는 UI: panel·button·menu·slider·list 중 하나씩 (x, y = 가운데). 씬에 들어갈 때 키트 프리팹(ui_*) 엔티티로 만든다. 버튼·슬라이더가 있으면 systems 에 focus",
 };
+/** cursor(마우스 커서)의 꼴 (검증기도 이것으로 값의 타입을 본다) */
+export const cursorSchema = {
+  ...obj(
+    {
+      sprite: { ...str, description: "기본 그림 (sprites 이름, 원래 크기). 그림의 anchor 가 포인터 끝 (없으면 왼쪽 위)" },
+      over: { ...map(str), description: "컴포넌트 → 그림: 포인터가 그 컴포넌트를 가진 엔티티(충돌 상자) 위면 그 그림. 적은 순서대로 먼저 맞는 것 (예: { \"button\": \"hand\" })" },
+    },
+    ["sprite"],
+  ),
+  description: "마우스 커서 그림 (렌더 전용): 브라우저 화살표 대신 포인터 자리에 화면 맨 위로 그린다. 터치·마우스 잠금 중에는 없다",
+};
 /** touch(모바일 터치 조작)의 꼴 (검증기도 이것으로 값의 타입을 본다) */
 export const touchSchema = {
   ...obj({
@@ -296,7 +307,7 @@ export function gameSchema(registry: SystemRegistry): S {
             obj({
               image: { ...str, description: "가져온 PNG: images/<이름>.png 의 이름" },
               frame: { ...arr(num), description: "PNG 에서 쓸 조각 [x,y,w,h] px (빼면 그림 전체)" },
-              anchor: { ...arr(num), description: "iso 에서 pos 에 놓을 그림 안의 점 [x,y]" },
+              anchor: { ...arr(num), description: "그림 안의 기준점 [x,y]: iso 에서 pos 에 놓을 점 (없으면 아래 가운데), game.json cursor 그림이면 포인터 끝 (없으면 왼쪽 위)" },
               smooth: { ...bool, description: "PNG 조각만: true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·일러스트). 없으면 선명하게 (도트)" },
               slice: { ...arr(num), description: "9분할 [왼, 위, 오른, 아래] px (PNG 조각·픽셀아트): 가운데만 늘려 collider 상자를 채운다" },
               pixels: { ...arr(str), description: "픽셀아트: 한 행씩, 문자 = palette 색, '.' 투명" },
@@ -460,6 +471,7 @@ export function gameSchema(registry: SystemRegistry): S {
             transitionOn,
             post: { ...post, description: "이 씬의 후처리 (게임의 post 를 통째로 바꾼다, {} = 끔). 올린 씬에 없으면 아래 씬의 것이 이어진다" },
             touch: { ...touchSchema, description: "이 씬의 터치 조작 (없으면 게임의 touch, 버튼 위젯이 있는 씬은 없음)" },
+            cursor: { ...cursorSchema, description: "이 씬의 마우스 커서 (없으면 게임의 cursor)" },
           }),
         ),
         startScene: str,
@@ -481,6 +493,7 @@ export function gameSchema(registry: SystemRegistry): S {
         keySettings: { ...str, description: "키 설정 화면을 여는 이벤트 이름 (설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다" },
         online: { ...str, description: "온라인 방 화면을 여는 이벤트 이름 (players.count 2 이상). 브라우저가 두 기기를 서버 없이 직접 이어(WebRTC) 같은 판을 돌린다: 기기마다 한 플레이어, 방을 만든 쪽이 1번" },
         touch: touchSchema,
+        cursor: cursorSchema,
         pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
         mouseLook: { ...bool, description: "캔버스를 누르면 마우스를 잠그고 민 거리(화면 px)를 ctx.mouseLook 으로 전달 (터치는 끌기). 1인칭 시점" },
         drawOrder: { enum: ["y"], description: "y: 같은 z 안에서 발이 아래인 엔티티가 앞" },

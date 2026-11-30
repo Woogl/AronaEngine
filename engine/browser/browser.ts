@@ -11,12 +11,12 @@ import { openLobby } from "./lobby.ts";
 import type { Link } from "./net.ts";
 import { createOnline, type Online } from "./online.ts";
 import { screenFrame, viewSize } from "../sim/camera.ts";
-import { buildFrame, type Frame } from "../sim/draw.ts";
+import { buildFrame, cursorCmds, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { applySaves, saveInfo, type SaveStore } from "../sim/save.ts";
-import { createState, hashState, musicClock, step } from "../sim/world.ts";
+import { createState, hashState, musicClock, sceneDef, step } from "../sim/world.ts";
 import { createRecords } from "./records.ts";
 import { gameSaveKeys, store } from "./store.ts";
 import { migrateSaves } from "./save-from.ts";
@@ -302,8 +302,14 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     touchPad?.update(state);
     if (!renderer) return;
     try {
+      // game.json cursor 가 있는 씬은 브라우저 화살표를 숨기고 그 그림을 그린다
+      const custom = !!sceneDef(def, state.scene).cursor;
+      const cursor = custom ? input.cursorAt() : undefined;
+      const css = custom ? "none" : "";
+      if (canvas.style.cursor !== css) canvas.style.cursor = css;
       shown = buildFrame(def, state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure });
-      renderer.draw(fx.withScreenFx(shown));
+      const frame = fx.withScreenFx(shown); // 커서는 전환 연출 위에, 지금 자리에
+      renderer.draw(cursor ? { ...frame, cmds: frame.cmds.concat(cursorCmds(def, state, cursor, aspect)) } : frame);
     } catch (e) {
       console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게
     }
