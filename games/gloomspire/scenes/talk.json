@@ -17,8 +17,27 @@
       }
     },
     {
+      "use": "shop",
+      "with": {
+        "shop": "shop",
+        "money": "jades",
+        "wares": [
+          {"price":30,"gives":"maxHp","amount":1,"once":"shopShard"},
+          {"price":40,"gives":"edgeShop","amount":1,"once":"shopEdge"},
+          {"price":25,"gives":"soulSlots","amount":1,"once":"shopVessel"}
+        ],
+        "thanks": "shop_thanks",
+        "poor": "shop_poor",
+        "sold": "shop_sold",
+        "bye": "shop_bye",
+        "choice": "chose",
+        "buy": "buy"
+      }
+    },
+    {
       "use": "talk",
       "with": {
+        "guide": "heroine",
         "hints": [
           {"until":"hasWing","say":"hint_wing"},
           {"until":"hasDash","say":"hint_dash"},
@@ -26,19 +45,9 @@
           {"until":"hasDagger","say":"hint_dagger"}
         ],
         "lastHint": "hint_lair",
-        "shop": "shop",
-        "thanks": "shop_thanks",
-        "poor": "shop_poor",
-        "sold": "shop_sold",
-        "bye": "shop_bye",
-        "wares": [
-          {"price":30,"gives":"maxHp","flag":"shopShard"},
-          {"price":40,"gives":"edgeShop","flag":"shopEdge"},
-          {"price":25,"gives":"soulSlots","flag":"shopVessel"}
-        ],
-        "choice": "chose",
-        "end": "ended",
-        "buy": "buy"
+        "lines": {"dancer":"shop"},
+        "buy": "buy",
+        "end": "ended"
       }
     }
   ],

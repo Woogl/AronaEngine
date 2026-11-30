@@ -687,7 +687,8 @@
         "downEvent": "lordfall",
         "jade": "jade",
         "jades": 8,
-        "jadeGap": 14
+        "jadeGap": 14,
+        "jadeRise": 14
       }
     },
     {"use":"knockback","with":{"tag":"hero","on":"scald","speed":300,"ticks":14,"axes":"x"}},

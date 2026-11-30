@@ -827,7 +827,7 @@ const settings = system({ volume: ref("event"), volumeStep: num() }, "volume 이
   for (let n = ctx.events(p.volume).length; n > 0; n--) v[V.volume] = v[V.volume] + p.volumeStep > v[V.volumeMax] ? 0 : v[V.volume] + p.volumeStep;
 });
 
-/** 대화: 누구와 말하는지(talk)에 따라 대사를 걸고, 첫 동료 고르기·회복·가게·사당지기 도전을 가른다 */
+/** 대화: 누구와 말하는지(talk)에 따라 대사를 걸고, 첫 동료 고르기·회복·사당지기 도전을 가른다 (가게 선택지는 shop 모듈) */
 const talk = system(
   {
     lines: dict(entry("dialogues")),
@@ -839,20 +839,14 @@ const talk = system(
     gift: ref("var"),
     healers: dict(entry("dialogues")),
     slots: arr(slotParam),
-    shop: entry("dialogues"),
-    shopThanks: entry("dialogues"),
-    shopPoor: entry("dialogues"),
-    shopBye: entry("dialogues"),
-    wares: arr(obj({ price: num(), gives: ref("numberVar"), amount: num() })),
     keepers: dict(obj({ ask: entry("dialogues"), done: entry("dialogues"), seal: ref("var") })),
     pending: ref("var"),
     choice: ref("event"),
     end: ref("event"),
-    buy: emits(),
     cure: emits(),
   },
   "씬 첫 틱: talk(npc.who·sign·locked)에 맞는 대사를 대화창에 걸고 face 그림을 face_<누구>로 (locked 로 시작하는 문 대사는 주인공). 촌장은 quest 가 none 이면 elderAsk(첫 동료 고르기), 아니면 elderHeal(동료 slots 모두의 기운을 max 로, cure). healers 의 사람도 그 대사와 함께 기운을 채운다. keepers 의 사당지기는 인장이 없으면 ask(도전?), 있으면 done. 나머지는 lines[누구] (없으면 sign). " +
-    "choice: elderAsk 의 i 번째면 gift 변수를 starters[i](종)로(대화가 끝나면 필드의 encounter 가 첫 만남 battle 을 연다) quest=accepted, elderAccept. shop 의 i 번째는 wares[i] (price 엽전으로 gives + amount, 모자라면 shopPoor), 마지막 다음은 shopBye. 사당지기 ask 의 첫 선택지면 pending 에 그 이름을 적고 대화를 닫는다 (필드의 encounter 가 전투를 연다). end: 대화 씬을 내린다. dialogue 뒤에 둔다",
+    "choice: elderAsk 의 i 번째면 gift 변수를 starters[i](종)로(대화가 끝나면 필드의 encounter 가 첫 만남 battle 을 연다) quest=accepted, elderAccept. 사당지기 ask 의 첫 선택지면 pending 에 그 이름을 적고 대화를 닫는다 (필드의 encounter 가 전투를 연다). end: 대화 씬을 내린다. dialogue 뒤에 둔다",
   (ctx, p) => {
     const v = vars(ctx.game), g = ctx.game.vars;
     const sayBox = (box: number, id: string) => (ctx.setField(box, F.dialogue.id, id), ctx.setField(box, F.dialogue.line, 0));
@@ -877,11 +871,6 @@ const talk = system(
         g[p.gift] = s;
         v[V.quest] = "accepted";
         sayBox(a, p.elderAccept);
-      } else if (id === p.shop) {
-        const w = p.wares[pick];
-        if (!w) sayBox(a, p.shopBye);
-        else if (v[V.coins] < w.price) sayBox(a, p.shopPoor);
-        else (v[V.coins] -= w.price), (g[w.gives] = numVar(g, w.gives) + w.amount), ctx.emit(p.buy, a), sayBox(a, p.shopThanks);
       } else if (p.keepers[who] && id === p.keepers[who].ask && pick === 0) {
         g[p.pending] = who;
         ctx.pop();

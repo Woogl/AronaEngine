@@ -492,13 +492,13 @@ const demonAI = system(
  * 보스 방 (rules 뒤): rooms 중 지금 구역(area)의 것마다. room = [왼칸, 윗줄, 오른칸, 아랫줄].
  * 첫 틱에 이미 쓰러뜨린(down 변수) 보스(tag 컴포넌트 엔티티)를 지운다. 주인공이 아직 안 쓰러뜨린 방 안에 들어서면 깨어나(bossRoom = 몇 번째 방 + 1), lord 프리팹이 있으면 at 칸에 부르고,
  * seals 칸마다 seal 을 세워(모두 발이 그 칸 바닥) 방을 닫고 wakeEvent. 깨어난 동안 보스 체력을 bossName·bossHp·bossMax 에 적는다 (bossMax 0 이면 HUD 막대가 숨는다).
- * 보스가 모두 사라지면(쓰러짐: 깨어난 방이거나, 처음부터 놓인 보스면 방 밖에서 쓰러뜨려도) down 변수를 켜고 drop 칸에 trophy·heal 과 그 위에 jade 를 jades 개(jadeGap 간격) 놓고 돌기둥을 걷고 downEvent.
+ * 보스가 모두 사라지면(쓰러짐: 깨어난 방이거나, 처음부터 놓인 보스면 방 밖에서 쓰러뜨려도) down 변수를 켜고 drop 칸에 trophy·heal 과 그 위에 jade 를 jades 개(jadeGap 간격, jadeRise px 위) 놓고 돌기둥을 걷고 downEvent.
  * 한 번에 한 방만 깨어나므로 씬의 seal 은 모두 그 방의 것이다. 돌기둥이 없는 방은 주인공이 나가면 잠든다
  */
 const arenas = system(
   {
     rooms: arr(obj({ area: str(), name: str(), room: arr(num()), seals: arr(arr(num())), lord: opt(ref("prefab")), at: opt(arr(num())), tag: ref("component"), down: ref("numberVar"), trophy: ref("prefab"), drop: arr(num()) })),
-    seal: ref("prefab"), heal: ref("prefab"), jade: ref("prefab"), jades: num(), jadeGap: num(), poof: ref("prefab"), wakeEvent: emits(), downEvent: emits(),
+    seal: ref("prefab"), heal: ref("prefab"), jade: ref("prefab"), jades: num(), jadeGap: num(), jadeRise: num(), poof: ref("prefab"), wakeEvent: emits(), downEvent: emits(),
   },
   "보스 방: 들어서면 보스를 부르고 돌기둥으로 방을 닫고 체력 막대를 띄우고, 쓰러뜨리면 유물을 놓고 방을 연다. rules 뒤에 둔다",
   (ctx, p) => {
@@ -516,7 +516,7 @@ const arenas = system(
         ctx.spawn(a.trophy, { pos: standAt(a.trophy, a.drop) });
         ctx.spawn(p.heal, { pos: standAt(p.heal, a.drop) });
         const at = standAt(p.jade, a.drop);
-        for (let k = 0; k < p.jades; k++) ctx.spawn(p.jade, { pos: { x: at.x + (k - (p.jades - 1) / 2) * p.jadeGap, y: at.y - p.jadeGap } });
+        for (let k = 0; k < p.jades; k++) ctx.spawn(p.jade, { pos: { x: at.x + (k - (p.jades - 1) / 2) * p.jadeGap, y: at.y - p.jadeRise } });
         for (const t of ctx.tables(C.seal))
           for (const id of t.ids) {
             ctx.spawn(p.poof, { at: id });
@@ -989,6 +989,9 @@ const souls = system(
   }
   v[V.soulLine] = "";
   const fx: Record<string, number> = { heart: 0, edge: 0, leech: 0, spring: 1, fins: 0, nose: 0 };
+  // 영혼 칸(soulSlots)은 제단 저장으로 되돌아가지만 낀 영혼(soulPassive)은 save.vars 라 남으니, 칸보다 많이 낀 것은 뒤쪽만 남긴다
+  const worn = listOf(v[V.soulPassive]);
+  if (worn.length > v[V.soulSlots]) v[V.soulPassive] = listText(worn.slice(worn.length - v[V.soulSlots]));
   for (const name of listOf(v[V.soulPassive])) {
     const sd = soulOf(ctx, name);
     if (!sd || !(sd.effect in fx)) continue;
@@ -1149,7 +1152,7 @@ const rules = system(
       }
       ctx.spawn(p.poof, { at: e.b });
       if (ctx.rng.next() < p.healChance) ctx.spawn(p.heal, { at: e.b });
-      if (ctx.rng.next() < p.jadeChance) ctx.spawn(p.jade, { pos: { x: foe?.pos.x ?? 0, y: (foe?.pos.y ?? 0) - p.jadeRise } });
+      if (foe && ctx.rng.next() < p.jadeChance) ctx.spawn(p.jade, { pos: { x: foe.pos.x, y: foe.pos.y - p.jadeRise } });
       if (foe) dropSoul(ctx, foe, p.soulOrb, p.soulChance, p.soulRise);
       ctx.emit(p.killEvent, e.b);
       ctx.destroy(e.b);
@@ -1461,41 +1464,23 @@ const npcs = system({ up: ref("action"), talk: ref("scene") }, "마을 사람: �
 });
 
 /**
- * 대화 (talk 씬): 첫 틱에 talk 가 heroine 이면 hints 중 until 변수가 아직 거짓인 첫 대사(다 참이면 lastHint), dancer 면 shop 을 대화창에 건다.
- * shop 에서 i 번째를 고르면 wares[i]: 이미 산 것(flag)이면 sold, 보석(jades)이 price 보다 적으면 poor, 아니면 jades -price, gives 변수 +1, flag 1, buy 이벤트, thanks
- * (gives 가 maxHp 면 체력도 가득). 마지막 선택지는 bye. 대사가 끝나면(end) 씬을 내린다. dialogue 뒤에 둔다
+ * 대화 (talk 씬): 첫 틱에 talk 가 guide 면 hints 중 until 변수가 아직 거짓인 첫 대사(다 참이면 lastHint), 아니면 lines[talk] 를 대화창에 건다.
+ * buy(가게에서 샀다)가 나면 체력을 가득 채운다 (생명의 조각을 사면 늘어난 칸까지). 대사가 끝나면(end) 씬을 내린다. shop 뒤에 둔다
  */
 const talk = system(
   {
-    hints: arr(obj({ until: ref("numberVar"), say: entry("dialogues") })), lastHint: entry("dialogues"),
-    shop: entry("dialogues"), thanks: entry("dialogues"), poor: entry("dialogues"), sold: entry("dialogues"), bye: entry("dialogues"),
-    wares: arr(obj({ price: num(), gives: ref("numberVar"), flag: ref("numberVar") })),
-    choice: ref("event"), end: ref("event"), buy: emits(),
+    guide: str(), hints: arr(obj({ until: ref("numberVar"), say: entry("dialogues") })), lastHint: entry("dialogues"), lines: dict(entry("dialogues")),
+    buy: ref("event"), end: ref("event"),
   },
-  "대화: 리아는 진행에 맞는 길잡이 말, 세라는 보석 가게. dialogue 뒤에 둔다",
+  "대화: 길잡이(guide)는 진행에 맞는 힌트, 다른 사람은 lines 의 대사. 가게에서 사면 체력 가득. shop 뒤에 둔다",
   (ctx, p) => {
     const v = vars(ctx.game), g = ctx.game.vars;
-    const say = (box: number, id: string) => (ctx.setField(box, F.dialogue.id, id), ctx.setField(box, F.dialogue.line, 0));
     if (ctx.game.sceneTick === 0) {
-      const line = v[V.talk] === "dancer" ? p.shop : (p.hints.find((h) => !g[h.until])?.say ?? p.lastHint);
-      for (const t of ctx.tables(C.dialogue)) for (const id of t.ids) say(id, line);
+      const who = v[V.talk];
+      const line = who === p.guide ? (p.hints.find((h) => !g[h.until])?.say ?? p.lastHint) : p.lines[who];
+      if (line) for (const t of ctx.tables(C.dialogue)) for (const id of t.ids) ctx.setField(id, F.dialogue.id, line), ctx.setField(id, F.dialogue.line, 0);
     }
-    for (const { a } of ctx.events(p.choice)) {
-      const box = ctx.get(a);
-      if (!box || String(box.components.dialogue.id) !== p.shop) continue;
-      const w = p.wares[Number(box.components.dialogue.choice)];
-      if (!w) say(a, p.bye);
-      else if (g[w.flag]) say(a, p.sold);
-      else if (v[V.jades] < w.price) say(a, p.poor);
-      else {
-        v[V.jades] -= w.price;
-        g[w.gives] = Number(g[w.gives]) + 1;
-        g[w.flag] = 1;
-        if (w.gives === V.maxHp) v[V.hp] = v[V.maxHp];
-        ctx.emit(p.buy, a);
-        say(a, p.thanks);
-      }
-    }
+    if (ctx.events(p.buy).length) v[V.hp] = v[V.maxHp];
     if (ctx.events(p.end).length) ctx.pop();
   },
 );

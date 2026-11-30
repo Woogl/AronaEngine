@@ -665,6 +665,8 @@ test("영혼은 저장되고, 늘 켜짐 영혼은 체력·칼 피해·뛰는 �
   assert.deepEqual(def.save?.vars?.filter((n) => n.startsWith("soul")), ["souls", "soulActive", "soulPassive"]);
   const heart = scenario(from("gate", { souls: "|soul_ogre|", soulPassive: "|soul_ogre|" })).wait(3);
   assert.equal(heart.state.vars.maxHp, 7, "오우거의 심장: 최대 체력 +2");
+  const over = scenario(from("gate", { souls: "|soul_ogre|soul_skull|soul_toad|", soulPassive: "|soul_ogre|soul_skull|soul_toad|" })).wait(3);
+  assert.equal(over.state.vars.soulPassive, "|soul_skull|soul_toad|", "칸(soulSlots)보다 많이 낀 영혼은 뒤쪽만 남는다 (가게 영혼 그릇이 저장 전에 되돌아간 경우)");
   const edge = scenario(from("gate", { hp: 99, souls: "|soul_skull|", soulPassive: "|soul_skull|" })).wait(3);
   const dog = all(edge.state, C.hound)[0];
   place(edge.state, hero(edge.state)!.id, dog.pos.x - 36, feet(8));
