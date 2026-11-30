@@ -1,7 +1,8 @@
-// 3D 장치 (빌트인 시스템): move3d (높이까지 움직이며 지형·상자와 충돌), standOnTerrain (땅 높이에 세우기). 높이는 선택 컴포넌트 height, 지형 높이는 terrain.ts.
-import { core, numCol } from "./ecs.ts";
+// 3D 장치 (빌트인 시스템): move3d (높이까지 움직이며 지형·상자와 충돌), standOnTerrain (땅 높이에 세우기), tether (줄에 매달려 흔들리기), glide (활공). 높이는 선택 컴포넌트 height, 지형 높이는 terrain.ts.
+import { core, fieldCol, numCol } from "./ecs.ts";
 import { emits, num, opt, stageOf, system, tags } from "./params.ts";
 import { STAND_EPS } from "./tilemap.ts";
+import { cosSin } from "./math.ts";
 import { floorHeight } from "./terrain.ts";
 import { heightProblem } from "./prefabs.ts";
 import type { SystemRegistry } from "./types.ts";
@@ -124,5 +125,59 @@ export const spaceSystems: SystemRegistry = {
       }
     },
     { topic: "3d", stages: stageOf("place"), check: (p, def) => heightProblem(def, p.tag, "tag") },
+  ),
+
+  tether: system(
+    { tag: tags() },
+    "tether.on 인 tag 의 몸 위끝(발 + tall)이 다음 틱에 고정점에서 length 보다 멀어지면 그 구 위로 오게 속도를 고친다 (팽팽하면 흔들리고 늘어지면 그대로)",
+    (ctx, p) => {
+      const dt = ctx.dt;
+      if (!(dt > 0)) return;
+      for (const t of ctx.tables(p.tag)) {
+        const c = core(t), on = fieldCol(t, "tether.on"), ax = numCol(t, "tether.x"), ay = numCol(t, "tether.y"), az = numCol(t, "tether.z"), len = numCol(t, "tether.length");
+        const zs = numCol(t, "height.z"), vzs = numCol(t, "height.vz"), talls = numCol(t, "height.tall");
+        if (!on || !ax || !ay || !az || !len || !zs || !vzs || !talls) continue;
+        for (let r = 0; r < t.ids.length; r++) {
+          if (!on[r]) continue;
+          const hz = zs[r] + talls[r];
+          // 이번 틱 끝에 갈 자리 (고정점 기준)
+          const dx = c.x[r] + c.vx[r] * dt - ax[r], dy = c.y[r] + c.vy[r] * dt - ay[r], dz = hz + vzs[r] * dt - az[r];
+          const d = Math.sqrt(dx * dx + dy * dy + dz * dz), L = Math.max(0, len[r]);
+          if (d <= L || d === 0) continue;
+          const k = L / d;
+          c.vx[r] = (ax[r] + dx * k - c.x[r]) / dt;
+          c.vy[r] = (ay[r] + dy * k - c.y[r]) / dt;
+          vzs[r] = (az[r] + dz * k - hz) / dt;
+        }
+      }
+    },
+    { topic: "3d", stages: stageOf("steer"), check: (p, def) => heightProblem(def, p.tag, "tag") },
+  ),
+
+  glide: system(
+    { tag: tags() },
+    "glide.on 이고 공중인 tag 에 날개를 적용한다 (앞은 가로 속도 쪽, 멈춰 있으면 look.angle. 방향은 게임이 vel 로 튼다)",
+    (ctx, p) => {
+      const dt = ctx.dt;
+      for (const t of ctx.tables(p.tag)) {
+        const c = core(t), on = fieldCol(t, "glide.on"), sink = numCol(t, "glide.sink"), brake = numCol(t, "glide.brake"), lift = numCol(t, "glide.lift"), cruise = numCol(t, "glide.cruise"), drag = numCol(t, "glide.drag");
+        const vzs = numCol(t, "height.vz"), angle = numCol(t, "look.angle");
+        if (!on || !sink || !brake || !lift || !cruise || !drag || !vzs) continue;
+        for (let r = 0; r < t.ids.length; r++) {
+          if (!on[r] || c.onGround[r]) continue;
+          let h = Math.sqrt(c.vx[r] * c.vx[r] + c.vy[r] * c.vy[r]);
+          let fx = 1, fy = 0;
+          if (h > 0) (fx = c.vx[r] / h), (fy = c.vy[r] / h);
+          else if (angle) [fx, fy] = cosSin(angle[r]);
+          const slow = Math.max(0, Math.min(-sink[r] - vzs[r], brake[r] * dt)); // 이번 틱에 줄일 낙하 속력
+          vzs[r] += slow;
+          if (h < cruise[r]) h = Math.min(cruise[r], h + slow * lift[r]); // 떨어지는 힘은 cruise 까지만 앞으로 바꾼다 (그보다 빠른 것은 줄·다이빙 몫)
+          else h -= (h - cruise[r]) * Math.min(1, drag[r] * dt);
+          c.vx[r] = fx * h;
+          c.vy[r] = fy * h;
+        }
+      }
+    },
+    { topic: "3d", stages: stageOf("steer"), check: (p, def) => heightProblem(def, p.tag, "tag") },
   ),
 };
