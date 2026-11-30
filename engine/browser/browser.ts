@@ -20,7 +20,7 @@ import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { applySaves, saveInfo, type SaveStore } from "../sim/save.ts";
 import { createState, hashState, musicClock, sceneDef, step } from "../sim/world.ts";
 import { createRecords } from "./records.ts";
-import { createShareUi, dailyDate, decodeShared, encodeShared, SHARE_HASH, type SharedRound } from "./share.ts";
+import { createShareUi, decodeShared, encodeShared, SHARE_HASH, type SharedRound } from "./share.ts";
 import { framed, gameSaveKeys, store } from "./store.ts";
 import { migrateSaves } from "./save-from.ts";
 import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, unpackRuns, type PlayLog, type PlayRound } from "../sim/playlog.ts";
@@ -228,9 +228,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   start();
   const params = new URLSearchParams(location.search);
   const urlSeed = Number(params.get("seed"));
-  // 오늘의 도전 (game.json daily, 주소 ?daily): 그날 모두가 같은 시드로 하고, 다시 해도 같은 시드다
-  let daily = def.daily && params.has("daily") ? dailyDate(new Date()) : undefined;
-  let seed = daily ?? opts.seed ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
+  let seed = opts.seed ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
   const save = createSave(def);
   let saved = save.load();
   let slots = save.slotInfo();
@@ -276,7 +274,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const keymap = createKeymap(def);
   const input = createInput(def, canvas, keymap.actionOf, () => audio.unlock(), () => sceneDef(def, state.scene)); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리. 마우스 쓰는 법은 지금 씬의 것
   // 다시 시작 (R, 끝난 화면의 탭·패드 버튼). 온라인 판은 방을 만든 쪽이 새 판을 열어 둘이 함께 다시 시작한다
-  const again = () => (online ? online.again() : watch ? startWatch(watch.shared) : reset(daily ?? (seed + 1) | 0));
+  const again = () => (online ? online.again() : watch ? startWatch(watch.shared) : reset((seed + 1) | 0));
   addEventListener("keydown", (e) => {
     if (e.key === "r" || e.key === "R") again();
   });
@@ -318,7 +316,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     if (def.sfxVolume) audio.setVolume("sfx", numVar(state.vars, def.sfxVolume));
     audio.setMusic(musicClock(def, state));
     touchPad?.update(state);
-    shareUi?.update(state, { watch: watch && { done: at >= watch.inputs.length || state.status !== "playing", differs: watch.differs }, canShare: canShare(), daily });
+    shareUi?.update(state, { watch: watch && { done: at >= watch.inputs.length || state.status !== "playing", differs: watch.differs }, canShare: canShare() });
     if (!renderer) return;
     try {
       // game.json cursor 가 있는 씬은 브라우저 화살표를 숨기고 그 그림을 그린다
@@ -421,7 +419,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const canShare = () => !!def.share && !framed && !edited && !online && !watch && at > 0;
   const shareLink = async (): Promise<string | undefined> => {
     if (!canShare()) return undefined;
-    const shared: SharedRound = { game: def.id, round: round(), ...(daily ? { daily } : {}) };
+    const shared: SharedRound = { game: def.id, round: round() };
     return location.href.split(/[?#]/)[0] + SHARE_HASH + (await encodeShared(shared));
   };
   const startWatch = (shared: SharedRound) => {
@@ -433,16 +431,15 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     fx.clear();
     shown = undefined;
   };
-  const shareUi = def.share || daily ? createShareUi(def, {
+  const shareUi = def.share ? createShareUi(def, {
     link: shareLink,
     again: () => watch && startWatch(watch.shared),
     play: () => {
-      // 직접 하기: 주소에서 공유한 판을 지우고 내 저장값으로 새 판 (오늘의 도전 판이었으면 그날의 시드로)
+      // 직접 하기: 주소에서 공유한 판을 지우고 내 저장값으로 새 판
       history.replaceState(null, "", location.href.split("#")[0]);
-      daily = watch?.shared.daily ?? daily;
       watch = undefined;
       saved = save.load();
-      seed = daily ?? (Date.now() % 1e9) | 0;
+      seed = (Date.now() % 1e9) | 0;
       newRound(fresh(), false);
       fx.clear();
       shown = undefined;
