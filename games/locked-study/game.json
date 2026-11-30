@@ -9,6 +9,7 @@
   "world": {"width":480,"height":400,"background":"#1a1410"},
   "view": {"width":960,"height":540},
   "mouseLook": true,
+  "lookSpeed": "lookSpeed",
   "actions": {
     "up": {"keys":["w","ArrowUp"],"label":"앞"},
     "down": {"keys":["s","ArrowDown"],"label":"뒤"},
@@ -57,9 +58,10 @@
     "dragY": -1,
     "faceText": "",
     "escaped": false,
-    "done": ""
+    "done": "",
+    "lookSpeed": 100
   },
-  "save": {"vars":["best"],"slots":1},
+  "save": {"vars":["best","lookSpeed"],"slots":1},
   "startScene": "title",
   "components": {
     "player": {},

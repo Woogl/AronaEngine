@@ -26,6 +26,7 @@ import { migrateSaves } from "./save-from.ts";
 import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, unpackRuns, type PlayLog, type PlayRound } from "../sim/playlog.ts";
 import type { GameDef, Scalar, State, SystemRegistry, Vars } from "../sim/types.ts";
 import { clampTick, createTimeline, record, stateAt, truncate, withField, withVar } from "../sim/timeline.ts";
+import { clamp } from "../sim/math.ts";
 import { numVar } from "../sim/vars.ts";
 
 /** 저장을 localStorage 에 보관: def.save.vars 변수(키 arona:<id>)와 진행 저장 슬롯(키 arona:<id>:slot<n>). 시뮬레이션은 시작할 때 값만 받는다 (리플레이에도 기록) */
@@ -273,7 +274,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     shown = undefined; // 지난 판의 화면이 새 판의 화면 전환에 쓰이지 않게
   };
   const keymap = createKeymap(def);
-  const input = createInput(def, canvas, keymap.actionOf, () => audio.unlock(), () => sceneDef(def, state.scene)); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리. 마우스 쓰는 법은 지금 씬의 것
+  const input = createInput(def, canvas, keymap.actionOf, () => audio.unlock(), () => sceneDef(def, state.scene), () => (def.lookSpeed ? clamp(numVar(state.vars, def.lookSpeed), 10, 400) : 100)); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리. 마우스 쓰는 법은 지금 씬의 것
   // 다시 시작 (R, 끝난 화면의 탭·패드 버튼). 온라인 판은 방을 만든 쪽이 새 판을 열어 둘이 함께 다시 시작한다
   const again = () => (online ? online.again() : watch ? startWatch(watch.shared) : reset((seed + 1) | 0));
   addEventListener("keydown", (e) => {

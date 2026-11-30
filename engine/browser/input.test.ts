@@ -34,39 +34,24 @@ const drain = (t: ReturnType<typeof touchLook>) => {
   return { sum: xs.reduce((a, b) => a + b, 0), xs };
 };
 
-test("touchLook: 짧은 변을 천천히 끝까지 끌면 화면 크기와 상관없이 같은 거리, 빨리 휙 끌면 더 많이", () => {
-  const slow = (short: number) => {
+test("touchLook: 짧은 변을 끝까지 끌면 화면 크기·빠르기와 상관없이 같은 거리 (가속 없음)", () => {
+  const drag = (short: number, steps: number) => {
     const t = touchLook();
-    for (let i = 0; i < 200; i++) t.move(short / 200, 0, 16, short); // 3.2초에 짧은 변 한 번
+    for (let i = 0; i < steps; i++) t.move(short / steps, 0, short);
     return drain(t).sum;
   };
-  assert.ok(Math.abs(slow(390) - 700) < 1, "폰");
-  assert.ok(Math.abs(slow(1024) - 700) < 1, "태블릿도 같은 각도");
-  const fast = touchLook();
-  for (let i = 0; i < 30; i++) fast.move(39, 0, 16, 390); // 0.16초에 짧은 변 한 번 빠르기로 세 번
-  const sum = drain(fast).sum;
-  assert.ok(sum > 3 * 700 * 1.4 && sum < 3 * 700 * 1.6 + 1, "빠르면 최대 1.6배 (빠르기가 오르는 동안은 덜)");
+  assert.ok(Math.abs(drag(390, 200) - 700) < 1e-9, "폰, 천천히");
+  assert.ok(Math.abs(drag(390, 5) - 700) < 1e-9, "폰, 휙");
+  assert.ok(Math.abs(drag(1024, 50) - 700) < 1e-9, "태블릿도 같은 각도");
 });
 
-test("touchLook: 이벤트 시각이 들쭉날쭉해도 고르게 끄는 손가락의 배율은 떨지 않는다", () => {
+test("touchLook: 한 틱에 몰려 온 이동을 다음 틱으로 나누고 남김없이 다 내보낸다", () => {
   const t = touchLook();
-  const gains: number[] = [];
-  for (let i = 0; i < 60; i++) {
-    const ms = i % 2 ? 8 : 40; // 손가락은 고르게 (한 번에 20px) 움직이는데 이벤트 시각만 들쭉날쭉하다
-    t.move(20, 0, ms, 390);
-    gains.push(drain(t).sum / 20 / (700 / 390));
-  }
-  const tail = gains.slice(30);
-  assert.ok(Math.max(...tail) - Math.min(...tail) < 0.1, `배율 ${Math.min(...tail)} ~ ${Math.max(...tail)}`);
-});
-
-test("touchLook: 한 틱에 몰려 온 이동을 다음 틱들로 고르게 나누고 남김없이 다 내보낸다", () => {
-  const t = touchLook();
-  t.move(10, 0, 100, 390);
+  t.move(10, 0, 390);
   const { sum, xs } = drain(t);
   assert.ok(xs[0] < sum * 0.6 && xs[1] > 0, "첫 틱에 다 쏟지 않는다");
   assert.ok(Math.abs(sum - 10 * (700 / 390)) < 1e-9, "합은 그대로");
-  t.move(5, 0, 16, 390);
+  t.move(5, 0, 390);
   t.clear();
   assert.equal(t.next().x, 0, "clear 뒤에는 없음");
 });
@@ -75,18 +60,9 @@ test("touchLook: 손가락 이벤트가 두 틱에 한 번 와도 틱마다 같�
   const t = touchLook();
   const out: number[] = [];
   for (let i = 0; i < 20; i++) {
-    if (i % 2 === 0) t.move(10, 0, 100, 390);
+    if (i % 2 === 0) t.move(10, 0, 390);
     out.push(t.next().x);
   }
   const tail = out.slice(1);
   assert.ok(Math.max(...tail) - Math.min(...tail) < 1e-9, `틱별 ${tail.join(" ")}`);
-});
-
-test("touchLook: 새로 댄 손가락은 지난 끌기의 빠르기를 잊는다", () => {
-  const t = touchLook();
-  for (let i = 0; i < 30; i++) t.move(39, 0, 16, 390); // 휙
-  drain(t);
-  t.start();
-  t.move(2, 0, 16, 390); // 천천히
-  assert.ok(Math.abs(drain(t).sum - 2 * (700 / 390)) < 1e-9, "1배");
 });

@@ -456,6 +456,12 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     if (typeof label.text === "string") textRefs(need, `prefabs.${name}.components.label.text`, label.text, def.vars);
     need(label.align === undefined || ["center", "left", "right"].includes(String(label.align)), `prefabs.${name}.components.label.align: center·left·right 중 하나 ("${label.align}")`);
   }
+  if (def.lookSpeed !== undefined) {
+    const v = def.vars[def.lookSpeed];
+    need(typeof v === "number" && v >= 10 && v <= 400, `lookSpeed: vars.${def.lookSpeed} 는 10~400 숫자여야 한다 (시점 감도 %, 100 = 기본) (${v})`);
+    need(!!def.mouseLook || Object.values(def.scenes ?? {}).some((sc) => sc?.mouseLook), "lookSpeed: mouseLook 을 쓰는 게임에만 둔다");
+    for (const [name, sc] of Object.entries(def.scenes ?? {})) need(!(sc?.vars && Object.hasOwn(sc.vars, def.lookSpeed)), `scenes.${name}.vars: 시점 감도 변수 "${def.lookSpeed}" 는 씬이 덮어쓰지 않는다`);
+  }
   for (const key of ["volume", "musicVolume", "sfxVolume"] as const) {
     const vol = def[key];
     if (vol === undefined) continue;

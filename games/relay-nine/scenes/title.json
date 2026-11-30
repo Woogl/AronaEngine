@@ -1,5 +1,7 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
+  "mouseLook": false,
+  "pointer": true,
   "bgm": "core",
   "vars": {"spin":200},
   "camera": {"follow":"anchor","orbit":{"distance":1100,"pitch":38,"yaw":"spin","fov":55}},
@@ -61,18 +63,21 @@
     {"prefab":"dancer","pos":{"x":564,"y":2148}},
     {"prefab":"dancer","pos":{"x":804,"y":2148}}
   ],
+  "widgets": [
+    {"button":{"text":"게임 시작","goto":"play","focused":true},"x":480,"y":372},
+    {"slider":{"var":"lookSpeed","text":"시점 감도 {lookSpeed}%","min":25,"max":300,"step":25},"x":480,"y":428}
+  ],
   "systems": [
-    {"use":"turnCamera","with":{"var":"spin","speed":10}},
-    {"use":"sceneChange","with":{"action":"start","scene":"play"}}
+    {"use":"focus","with":{"confirm":"start","tap":"click","event":"press"}},
+    {"use":"turnCamera","with":{"var":"spin","speed":10}}
   ],
   "hud": [
     {"text":"RELAY NINE","x":480,"y":96,"align":"center","size":64},
     {"text":"로봇이 점거한 중계 기지를 되찾아라","x":480,"y":164,"align":"center","size":22},
-    {"text":"클릭 · Enter 로 시작","x":480,"y":440,"align":"center","size":24},
     {
       "text": "길은 저절로 간다 · 마우스 조준 · 클릭 쏘기 · 휠/X 무기 · 적 탄·보급품도 쏴 맞힌다 · Esc 마우스 풀기",
       "x": 480,
-      "y": 484,
+      "y": 492,
       "align": "center",
       "size": 16,
       "color": "#c9c3e6"

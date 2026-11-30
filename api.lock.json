@@ -292,6 +292,7 @@
     "game.json locale.langs",
     "game.json locale.strings",
     "game.json locale.var",
+    "game.json lookSpeed",
     "game.json models",
     "game.json models.*.clips",
     "game.json models.*.size",
