@@ -1,0 +1,102 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":1920,"height":864,"background":"#0b1c2e"},
+  "initial": [
+    {"prefab":"shrine","pos":{"x":224,"y":160}},
+    {"prefab":"shard_wreck","pos":{"x":336,"y":664}},
+    {"prefab":"boat","pos":{"x":832,"y":420}},
+    {"prefab":"boat","pos":{"x":1152,"y":644}}
+  ],
+  "backdrop": {
+    "sky": ["#16486a","#103452","#0b2440"],
+    "layers": [
+      {"sprite":"bg_wreck_water","y":0,"parallax":0.08,"fillBelow":"#0e2b46"},
+      {"sprite":"bg_reef_far","y":70,"parallax":0.2,"fillBelow":"#173a5a"},
+      {"sprite":"bg_wreck_boat_far","y":150,"parallax":0.3,"gap":260},
+      {"sprite":"bg_wreck_boat_mid","y":160,"parallax":0.4,"gap":420},
+      {"sprite":"bg_reef_sand","y":90,"parallax":0.5}
+    ]
+  },
+  "dark": "#8fb0d8",
+  "bgm": "crypt",
+  "vars": {"area":"wreck"},
+  "hud": [
+    {"icon":"gem_29","repeat":"maxHp","x":10,"y":24,"size":12.8},
+    {"icon":"gem_28","repeat":"hp","x":10,"y":24,"size":12.8},
+    {"text":"{banner}","x":240,"y":60,"align":"center","size":20,"color":"#e8d9a8"},
+    {"text":"{relics}","x":470,"y":20,"align":"right","size":11,"color":"#9fb3b0"},
+    {"text":"{bossName}","x":240,"y":250,"align":"center","size":12,"color":"#ff9a9a"},
+    {"bar":{"value":"bossHp","max":"bossMax","w":240,"h":6,"back":"#2a0d12"},"x":120,"y":256,"color":"#e0303c"},
+    {"text":"{soulLine}","x":10,"y":44,"size":10,"color":"#62d0ff"},
+    {"icon":"jade_0","text":"{jades}","x":10,"y":62,"size":10,"color":"#62e0c0"}
+  ],
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "1": {"prefab":"door_wreck_caverns"},
+      "2": {"prefab":"door_wreck_hoard"},
+      "#": {
+        "solid": true,
+        "sprite": "cave_rock_0",
+        "autotile": {
+          "join": "s",
+          "rules": [
+            {"if":"1110","sprite":"cave_rock_1"},
+            {"if":"1101","sprite":"cave_rock_2"},
+            {"if":"1100","sprite":"cave_rock_3"},
+            {"if":"1011","sprite":"cave_rock_4"},
+            {"if":"1010","sprite":"cave_rock_5"},
+            {"if":"1001","sprite":"cave_rock_6"},
+            {"if":"1000","sprite":"cave_rock_7"},
+            {"if":"0111","sprite":"cave_rock_8"},
+            {"if":"0110","sprite":"cave_rock_9"},
+            {"if":"0101","sprite":"cave_rock_10"},
+            {"if":"0100","sprite":"cave_rock_11"},
+            {"if":"0011","sprite":"cave_rock_12"},
+            {"if":"0010","sprite":"cave_rock_13"},
+            {"if":"0001","sprite":"cave_rock_14"},
+            {"if":"0000","sprite":"cave_rock_15"}
+          ]
+        }
+      },
+      "s": {
+        "solid": true,
+        "sprite": "wreck_sand",
+        "autotile": {"join":"#","rules":[{"if":"0***","sprite":"wreck_sand_top"}]}
+      },
+      "D": {"prefab":"diver"},
+      "G": {"prefab":"ghost"},
+      "S": {"prefab":"spirit"},
+      "@": {"prefab":"hero"}
+    },
+    "rows": [
+      "############################################################",
+      "############################################################",
+      "####....................####...#############################",
+      "........................####...#############################",
+      "........................####........####................####",
+      "1..@................................####................####",
+      "sssssssss.............S.............####........G.......####",
+      "ssss..........D.........................................####",
+      "####....................................................####",
+      "####..........sss.........................D.............####",
+      "####..........sss.......................................####",
+      "####..........###..........................s............####",
+      "####......................................sss...........####",
+      "####..............s............sssssssssssssss..........####",
+      "####.............sss...........sssssssssssssss..........####",
+      "####ssssssssssssssss....sssssss###############....D.....####",
+      "####ssssssssssssssss....sssssss###############..........####",
+      "########...................................................#",
+      "########......................D............................#",
+      "########.......D........................G..................#",
+      "########.......................s............................",
+      "########......................sss..........................2",
+      "########ssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "########ssssssssssssssssssssssssssssssssssssssssssssssssssss",
+      "############################################################",
+      "############################################################",
+      "############################################################"
+    ]
+  }
+}

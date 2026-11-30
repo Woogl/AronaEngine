@@ -19,7 +19,9 @@
           "caverns": {"x":4,"y":5},
           "hall": {"x":8,"y":0},
           "crypt": {"x":13,"y":2},
-          "lair": {"x":13,"y":0}
+          "lair": {"x":13,"y":0},
+          "wreck": {"x":8,"y":7},
+          "hoard": {"x":12,"y":9}
         },
         "links": [],
         "marks": [
@@ -50,7 +52,13 @@
           {"area":"forest","col":9,"row":2,"var":"wolfDown","prefab":"map_boss"},
           {"area":"crypt","col":46,"row":2,"var":"lampDown","prefab":"map_boss"},
           {"area":"crypt","col":44,"row":24,"var":"ogreDown","prefab":"map_boss"},
-          {"area":"caverns","col":49,"row":19,"var":"dragonDown","prefab":"map_boss"}
+          {"area":"caverns","col":49,"row":19,"var":"dragonDown","prefab":"map_boss"},
+          {"area":"caverns","col":59,"row":25,"prefab":"map_door"},
+          {"area":"wreck","col":0,"row":5,"prefab":"map_door"},
+          {"area":"wreck","col":59,"row":21,"prefab":"map_door"},
+          {"area":"wreck","col":10,"row":20,"var":"shardWreck","prefab":"map_item"},
+          {"area":"hoard","col":0,"row":6,"prefab":"map_door"},
+          {"area":"hoard","col":14,"row":6,"var":"hoardTaken","prefab":"map_item"}
         ],
         "room": "map_room",
         "here": "map_here",

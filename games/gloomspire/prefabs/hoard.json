@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "item",
+  "components": {"item":{"kind":17}},
+  "collider": {"w":32,"h":32},
+  "sprite": "jade_big_spin"
+}
