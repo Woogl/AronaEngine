@@ -6,7 +6,7 @@
   "description": "저절로 달리는 아로나가 뛰고 미끄러지며 코인을 모으고, 꿀단지로 체력을 채워 끝까지 달리는 러너.",
   "tags": ["러너","액션","횡스크롤","픽셀 그래픽","귀여운","캐주얼"],
   "tickRate": 60,
-  "world": {"width":12896,"height":320,"background":"#a9e4ff"},
+  "world": {"width":13888,"height":320,"background":"#a9e4ff"},
   "view": {"width":480,"height":320},
   "camera": {"follow":"cam","lookahead":120},
   "pointer": true,
@@ -54,6 +54,7 @@
       "shareText": ["Arona Run {score}점","Arona Run: {score} pts"],
       "tagline": ["저절로 달린다! 뛰고 미끄러지며 끝까지 가자","Auto-running! Jump, slide, and make it to the end"],
       "help": ["점프 ↑·Space (공중에서 한 번 더) · 미끄러지기 ↓","Jump ↑/Space (again in the air) · Slide ↓"],
+      "helpRope": ["고리로 뛰어오르면 줄을 잡고 흔들려 건넌다","Jump into a ring to grab a rope and swing across"],
       "paused": ["일시정지","PAUSED"],
       "resume": ["계속","Resume"],
       "quit": ["타이틀로","Title"],
@@ -228,7 +229,9 @@
     "goal": {},
     "platform": {},
     "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0},
-    "runner": {"airJumps":1,"sliding":0,"pose":"run"},
+    "runner": {"airJumps":1,"sliding":0,"pose":"run","release":0},
+    "hook": {},
+    "rope_line": {"owner":0},
     "stage_button": {"stage":0},
     "pop_in": {}
   },
@@ -264,51 +267,52 @@
       "H": {"prefab":"bramble"},
       "e": {"prefab":"foe_a"},
       "L": {"prefab":"lift"},
+      "R": {"prefab":"hook"},
       "F": {"prefab":"flag"},
       "b": {"sprite":"bush"},
       "f": {"sprite":"flower"},
       "t": {"sprite":"tuft_sway"}
     },
     "rows": [
-      "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-      "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-      "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-      "                                                                                                                                                                      oo                                                                                                                                                      oo                                                                                   ",
-      "                                                                                                            o                                                        o  o         oooooooo                          o                                                                 oo                          oo         o  o                                                   o                              ",
-      "                  o          oo                       oo         oo                     oo                 o o        ooo                      oo         oo                      --------                         o o                                          oo         oo        o  o      oo                                         oo         oo                            o o                             ",
-      "                                         ooooo                               H                                                   HHHH                               o    o                               oooo                                     HHHHHH                                                          ==        o    o                                    HHHHH                                        ",
-      "P     oooooooooooo^oooooooooo  oooooooooo/###\\oooooooo  ooooeoooo  ooooooooooooooooooooo^^oooooooohoooooooo   oooooooo===oooooooooooooooooooooo  ooooeoooo  oooooooo      oooooooo ^^^^^^ oooooohoooooooo/##\\oooooo^^^oooooooooo   L  L   oooooooooooooooooooooo  ooooeoooo  oooooooo    oooooo^^oooooooohoooooooo==oooooooo      oooooooo  ooooeoooo  oooooooohooooooooooooooooooo^^^ooooooooooooooF              ",
-      "#############################  #######################  #########  ########################################   #################################  #########  ########      ######################################################          ######################  #########  ########    ###################################      ########  #########  ############################################################",
-      "#############################  #######################  #########  ########################################   #################################  #########  ########      ######################################################          ######################  #########  ########    ###################################      ########  #########  ############################################################"
+      "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+      "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+      "                                                                                                                                                                                                                                                                                                                                                                            R      R      R                                                       ",
+      "                                                                                                                                                                      oo                                                                                                                                                      oo                                                               oo                                                 ",
+      "                                                                                                            o                                                        o  o         oooooooo                          o                                                                 oo                          oo         o  o                                        ooo     oo    oo                          o                              ",
+      "                  o          oo                       oo         oo                     oo                 o o        ooo                      oo         oo                      --------                         o o                                          oo         oo        o  o      oo                                         oo         oo                 o                                         o o                             ",
+      "                                         ooooo                               H                                                   HHHH                               o    o                               oooo                                     HHHHHH                                                          ==        o    o                                     o       oo   oo     oo        HHHHH                                        ",
+      "P     oooooooooooo^oooooooooo  oooooooooo/###\\oooooooo  ooooeoooo  ooooooooooooooooooooo^^oooooooohoooooooo   oooooooo===oooooooooooooooooooooo  ooooeoooo  oooooooo      oooooooo ^^^^^^ oooooohoooooooo/##\\oooooo^^^oooooooooo   L  L   oooooooooooooooooooooo  ooooeoooo  oooooooo    oooooo^^oooooooohoooooooo==oooooooo      oooooooo  ooooeoooo  oooooooohoooooooo                      oooooooooooooooooooo^^^ooooooooooooooF              ",
+      "#############################  #######################  #########  ########################################   #################################  #########  ########      ######################################################          ######################  #########  ########    ###################################      ########  #########  #################                     #####################################################",
+      "#############################  #######################  #########  ########################################   #################################  #########  ########      ######################################################          ######################  #########  ########    ###################################      ########  #########  #################                     #####################################################"
     ],
     "layers": [
       {
         "rows": [
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "   b                                                                                                                                                                              f      b                                                                                                                                                                                                                 b      f",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   "
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "   b                                                                                                                                                                              f      b                                                                                                                                                                                                                                                b      f",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  "
         ],
         "z": -1
       },
       {
         "rows": [
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "     t                                                                                                                                                                                                                                                                                                                                                                                                t          t ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   ",
-          "                                                                                                                                                                                                                                                                                                                                                                                                                   "
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "     t                                                                                                                                                                                                                                                                                                                                                                                                                               t          t ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                  "
         ],
         "z": 1
       }
@@ -327,7 +331,8 @@
     "pick": {"wave":"triangle","freq":660,"freqEnd":880,"duration":0.06,"volume":0.12},
     "sip": {"wave":"sine","freq":520,"freqEnd":1040,"duration":0.18,"volume":0.18},
     "slide": {"wave":"triangle","freq":260,"freqEnd":180,"duration":0.1,"volume":0.1},
-    "achieved": {"wave":"triangle","freq":784,"freqEnd":1568,"duration":0.35,"volume":0.2}
+    "achieved": {"wave":"triangle","freq":784,"freqEnd":1568,"duration":0.35,"volume":0.2},
+    "grab": {"wave":"triangle","freq":440,"freqEnd":660,"duration":0.08,"volume":0.14}
   },
   "sfx": {
     "jump": "jump",
@@ -341,17 +346,33 @@
     "scene": "start",
     "locked": "deny",
     "move": "pick",
-    "achieved": "achieved"
+    "achieved": "achieved",
+    "grab": "grab"
   },
   "systems": [
     {"use":"shuttle"},
     {"use":"move","with":{"tag":"shuttle"}},
     {"use":"autoRun","with":{"tag":"player","finish":"goal","accel":4,"groundZoom":1.1,"airZoom":1}},
     {"use":"jump","with":{"tag":"player","jump":600,"jumpCut":0.5,"airJumps":"runner.airJumps","jumpEvent":"jump"}},
+    {
+      "use": "rope",
+      "with": {
+        "tag": "player",
+        "hooks": "hook",
+        "reach": 170,
+        "action": "jump",
+        "fling": 420,
+        "letGo": 0.8,
+        "line": "rope_line",
+        "grabEvent": "grab"
+      }
+    },
     {"use":"patrol","with":{"tag":"enemy","speed":40}},
     {"use":"gravity","with":{"tag":["player","enemy"],"g":1500,"maxFall":760}},
     {"use":"gravity","with":{"tag":"ghost","g":1500}},
+    {"use":"tether","with":{"tag":"player"}},
     {"use":"moveAndCollide","with":{"tag":"player","platforms":"platform","landEvent":"land"}},
+    {"use":"ropeLine","with":{"hand":10}},
     {"use":"runnerBody","with":{"tag":"runner","action":"slide","tall":28,"low":14,"hurtAbove":40}},
     {"use":"touchHazard","with":{"tag":"player","event":"hit"}},
     {"use":"outside","with":{"tag":"player","sides":["bottom"],"margin":14,"event":"fell"}},
