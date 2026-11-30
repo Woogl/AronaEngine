@@ -6,6 +6,7 @@ import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import type { SystemTable } from "../../engine/sim/ecs.ts";
 import type { Ctx, GameDef, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, F, V, vars } from "./components.gen.ts";
+import { len } from "../../engine/sim/math.ts";
 
 /** 이 테이블에 꼭 있는 숫자 열 (쿼리한 컴포넌트의 필드) */
 function nums(t: SystemTable, path: string): NonNullable<ReturnType<typeof numCol>> {
@@ -633,7 +634,7 @@ const shots = system(
         ty[row] = core(tl.t).y[tl.row] - (numCol(tl.t, F.base.side) ? 30 : 10);
       }
       const dx = tx[row] - c.x[row], dy = ty[row] - c.y[row];
-      const dist = Math.sqrt(dx * dx + dy * dy);
+      const dist = len(dx, dy);
       const speed = nums(t, F.shot.speed)[row];
       if (dist > speed * ctx.dt + 10) {
         c.vx[row] = (dx / dist) * speed;

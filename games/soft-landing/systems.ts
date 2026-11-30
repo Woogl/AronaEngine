@@ -1,6 +1,6 @@
 // Soft Landing 전용 시스템 (게임 규칙). 빌트인·기능 모듈은 game.json systems 의 use 로만 켠다 (조립이 systems.gen.ts 에서 합친다).
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
-import { angleOf, cosSin } from "../../engine/sim/math.ts";
+import { angleOf, clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { emits, num, ref, system } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry, Vec } from "../../engine/sim/types.ts";
 import { C, F, V, vars } from "./components.gen.ts";
@@ -32,7 +32,7 @@ function smash(ctx: Ctx, t: SystemTable, r: number, count: number, scatter: numb
 /** 점 (px, py) 에서 선분 a-b 까지 거리의 제곱 */
 function segDist2(px: number, py: number, a: Vec, b: Vec): number {
   const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy;
-  const k = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / len2));
+  const k = len2 === 0 ? 0 : clamp(((px - a.x) * dx + (py - a.y) * dy) / len2, 0, 1);
   const ex = a.x + dx * k - px, ey = a.y + dy * k - py;
   return ex * ex + ey * ey;
 }
@@ -74,18 +74,18 @@ const slice = system(
     else if (["left", "right", "up", "down", "select"].some((a) => ctx.input.has(a))) ctx.setField(id, F.look.alpha, 1);
     if (ctx.pressed.has("select")) path = [from, from];
     if (!path) return;
-    const [a, b] = path, len = Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+    const [a, b] = path, mag = len(b.x - a.x, b.y - a.y);
     // 잔상: 선을 따라 gap px 마다 칼날 자국 (선 방향으로 눕힌다)
-    if (len > 0) {
+    if (mag > 0) {
       const angle = angleOf(b.x - a.x, b.y - a.y);
-      for (let d = 0; d < len; d += p.gap) {
-        const k = d / len, mark = ctx.spawn(p.trail, { pos: { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k } });
+      for (let d = 0; d < mag; d += p.gap) {
+        const k = d / mag, mark = ctx.spawn(p.trail, { pos: { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k } });
         ctx.setField(mark, F.look.angle, angle);
       }
     }
     if (v[V.phase] !== PLAYING) return;
     // 선에 걸린 것을 모아 선이 먼저 닿은 것부터 벤다 (k: 선 위 자리 0~1)
-    const steps = Math.max(1, Math.ceil(len / p.step));
+    const steps = Math.max(1, Math.ceil(mag / p.step));
     const hits: { k: number; d: number; t: SystemTable; row: number }[] = []; // d: 고리면 선까지 거리², 나무·폭약이면 -1
     for (const { t, row } of ctx.rows(C.block)) {
       if (!t.components.includes(C.soft) && !t.components.includes(C.tnt)) continue;
@@ -101,11 +101,11 @@ const slice = system(
       const x = core(t).x[row], y = core(t).y[row];
       const d = segDist2(x, y, a, b);
       if (d > p.reach * p.reach) continue;
-      hits.push({ k: len === 0 ? 0 : ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / (len * len), d, t, row });
+      hits.push({ k: mag === 0 ? 0 : ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / (mag * mag), d, t, row });
     }
     // 선은 먼저 닿은 것부터 모두, 키보드·패드의 한 점은 하나만 (나무·폭약이 있으면 그것, 없으면 가장 가까운 고리)
-    hits.sort((m, n) => (len === 0 ? m.d - n.d : m.k - n.k) || m.t.ids[m.row] - n.t.ids[n.row]);
-    for (const { t, row } of len === 0 ? hits.slice(0, 1) : hits) {
+    hits.sort((m, n) => (mag === 0 ? m.d - n.d : m.k - n.k) || m.t.ids[m.row] - n.t.ids[n.row]);
+    for (const { t, row } of mag === 0 ? hits.slice(0, 1) : hits) {
       const hitId = t.ids[row];
       if (!ctx.alive(hitId)) continue; // 같은 줄의 다른 고리나 폭발로 이미 사라졌다
       v[V.cuts] += 1;
@@ -145,7 +145,7 @@ function blast(ctx: Ctx, p: SliceParams, t: SystemTable, row: number) {
   ctx.emit(p.boomEvent, t.ids[row]);
   for (const o of ctx.rows(C.impact)) {
     if (o.t.ids[o.row] === t.ids[row] || !ctx.alive(o.t.ids[o.row])) continue;
-    const oc = core(o.t), dx = oc.x[o.row] - c.x[row], dy = oc.y[o.row] - c.y[row], d = Math.sqrt(dx * dx + dy * dy);
+    const oc = core(o.t), dx = oc.x[o.row] - c.x[row], dy = oc.y[o.row] - c.y[row], d = len(dx, dy);
     if (d >= p.radius || d === 0) continue;
     if (o.t.components.includes(C.brittle)) {
       ctx.emit(p.shatterEvent, o.t.ids[o.row]);
@@ -176,7 +176,7 @@ const wear = system(
     };
     for (const ev of ctx.events(p.on)) {
       const va = before(ev.a), vb = before(ev.b), dx = va.x - vb.x, dy = va.y - vb.y;
-      const speed = Math.sqrt(dx * dx + dy * dy);
+      const speed = len(dx, dy);
       if (speed < p.chip) continue;
       ctx.emit(p.thudEvent, ev.a, ev.b);
       for (const id of [ev.a, ev.b]) {

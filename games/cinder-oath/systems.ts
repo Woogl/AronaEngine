@@ -1,6 +1,6 @@
 // Cinder Oath 전용 시스템 (게임 규칙): 3인칭 시점·자동 겨냥, 기사의 걷기·구르기(무적)·스태미나·공격(화톳불·상자 상호작용 겸), 해골들의 잠·추격·공격·화살 마법, 골렘 분노·내려찍기, 화톳불 쉬기·죽음·부활·승리.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
-import { angleOf, cosSin } from "../../engine/sim/math.ts";
+import { angleOf, clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { dict, emits, num, obj, ref, str, system, tags } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { V, vars } from "./components.gen.ts";
@@ -11,7 +11,7 @@ const wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
 /** a 에서 b 쪽으로 최대 step 도 돌린 각도 */
 const turnToward = (a: number, b: number, step: number) => {
   const d = wrap(b - a);
-  return a + Math.max(-step, Math.min(step, d));
+  return a + clamp(d, -step, step);
 };
 
 /** (dx, dy) 가 d 보다 먼가 */
@@ -59,7 +59,7 @@ const aimCam = system(
     const m = ctx.mouseLook;
     if (m) {
       v[V.yaw] = (((v[V.yaw] + m.x * p.sens) % 360) + 360) % 360;
-      v[V.pitch] = Math.max(p.pitchMin, Math.min(p.pitchMax, v[V.pitch] + m.y * p.sens));
+      v[V.pitch] = clamp(v[V.pitch] + m.y * p.sens, p.pitchMin, p.pitchMax);
     } else if (me && ctx.input.has("up")) {
       const facing = numCol(me.t, "look.angle")?.[me.row] ?? v[V.yaw];
       if (Math.abs(wrap(facing - v[V.yaw])) <= p.followArc) v[V.yaw] = (((turnToward(v[V.yaw], facing, p.follow * ctx.dt) % 360) + 360) % 360);
@@ -128,9 +128,9 @@ const knight = system(
     let fwd = (ctx.input.has("up") ? 1 : 0) - (ctx.input.has("down") ? 1 : 0);
     let side = (ctx.input.has("right") ? 1 : 0) - (ctx.input.has("left") ? 1 : 0);
     if (ctx.stick) [fwd, side] = [-ctx.stick.y, ctx.stick.x];
-    const len = Math.sqrt(fwd * fwd + side * side);
-    if (len > 1) [fwd, side] = [fwd / len, side / len];
-    const mx = cy * fwd - sy * side, my = sy * fwd + cy * side, moving = len > 0.1;
+    const mag = len(fwd, side);
+    if (mag > 1) [fwd, side] = [fwd / mag, side / mag];
+    const mx = cy * fwd - sy * side, my = sy * fwd + cy * side, moving = mag > 0.1;
     const lockAt = v[V.lock] ? ctx.locate(v[V.lock]) : undefined;
     const lock = lockAt ? spotOf(lockAt.t, lockAt.row) : undefined;
     v[V.safe] = 0;
@@ -220,7 +220,7 @@ const knight = system(
         if (moving) faceTo(angleOf(mx, my), p.turn * ctx.dt);
         if (v[V.stWait] <= 0) v[V.st] = Math.min(v[V.maxSt], v[V.st] + p.regen * ctx.dt);
         if (s !== "idle") ctx.setFsm(id, "idle");
-        const pace = Math.sqrt(c.vx[r] * c.vx[r] + c.vy[r] * c.vy[r]);
+        const pace = len(c.vx[r], c.vy[r]);
         c.sprite[r] = pace > p.speed * p.runAt ? p.anims.run : pace > p.stepPace ? p.anims.walk : p.anims.idle;
         if (!ready) continue;
         if (ctx.pressed.has("roll")) startRoll();
@@ -243,7 +243,7 @@ function strike(ctx: Ctx, p: { foes: string; reachZ: number; glintTicks: number;
   for (const { t, row } of ctx.rows(p.foes)) {
     const c = core(t), state = fieldCol(t, "fsm.state"), hp = numCol(t, "foe.hp"), hits = numCol(t, "foe.hits"), poise = numCol(t, "foe.poise"), mark = numCol(t, "foe.swing"), glint = numCol(t, "foe.glint");
     if (!state || !hp || !hits || !poise || !mark || !glint || state[row] === "dead" || mark[row] === serial) continue;
-    const dx = c.x[row] - x, dy = c.y[row] - y, d = Math.sqrt(dx * dx + dy * dy) - c.w[row] / 2;
+    const dx = c.x[row] - x, dy = c.y[row] - y, d = len(dx, dy) - c.w[row] / 2;
     const fz = numCol(t, "height.z")?.[row] ?? 0;
     if (d > sw.reach || Math.abs(fz - z) > p.reachZ || Math.abs(wrap(angleOf(dx, dy) - angle)) > sw.arc / 2) continue;
     const id = t.ids[row];
@@ -265,7 +265,7 @@ function strike(ctx: Ctx, p: { foes: string; reachZ: number; glintTicks: number;
     if (hits[row] > poise[row]) {
       hits[row] = 0;
       ctx.setFsm(id, "hit");
-      const n = Math.sqrt(dx * dx + dy * dy) || 1;
+      const n = len(dx, dy) || 1;
       [c.vx[row], c.vy[row]] = [(dx / n) * sw.push, (dy / n) * sw.push];
     }
   }
@@ -284,7 +284,7 @@ function hitPlayer(ctx: Ctx, p: Blow, dmg: number, fromX: number, fromY: number)
   const me = ctx.rows(p.who)[0];
   if (!me || v[V.hp] <= 0 || v[V.safe]) return;
   const c = core(me.t), r = me.row, id = me.t.ids[r];
-  const dx = c.x[r] - fromX, dy = c.y[r] - fromY, n = Math.sqrt(dx * dx + dy * dy) || 1;
+  const dx = c.x[r] - fromX, dy = c.y[r] - fromY, n = len(dx, dy) || 1;
   v[V.hp] = Math.max(0, v[V.hp] - dmg);
   [c.vx[r], c.vy[r]] = [(dx / n) * p.knock, (dy / n) * p.knock];
   if (v[V.hp] <= 0) {
@@ -358,17 +358,17 @@ const foes = system(
         if (s === "dead") {
           [c.vx[r], c.vy[r]] = [0, 0];
           pic("die");
-          if (alpha) alpha[r] = Math.max(0, Math.min(1, 1 - (tk - p.fadeAfter) / p.fadeTicks));
+          if (alpha) alpha[r] = clamp(1 - (tk - p.fadeAfter) / p.fadeTicks, 0, 1);
           continue;
         }
         const enraged = k === p.boss && hp[r] < maxHp[r] * p.rage.at;
         const pace = speed[r] * (enraged ? p.rage.speed : 1);
-        const dx = me ? me.x - c.x[r] : 0, dy = me ? me.y - c.y[r] : 0, dist = Math.sqrt(dx * dx + dy * dy);
+        const dx = me ? me.x - c.x[r] : 0, dy = me ? me.y - c.y[r] : 0, dist = len(dx, dy);
         const dz = me ? Math.abs(me.z - hz[r]) : Infinity;
         const toPlayer = angleOf(dx, dy);
         const walkTo = (x: number, y: number, sp: number) => {
           const next = ctx.path({ x: c.x[r], y: c.y[r] }, { x, y })[0];
-          const nx = next ? next.x - c.x[r] : 0, ny = next ? next.y - c.y[r] : 0, nd = Math.sqrt(nx * nx + ny * ny);
+          const nx = next ? next.x - c.x[r] : 0, ny = next ? next.y - c.y[r] : 0, nd = len(nx, ny);
           [c.vx[r], c.vy[r]] = nd > 1 ? [(nx / nd) * sp, (ny / nd) * sp] : [0, 0];
           if (nd > 1) angle[r] = turnToward(angle[r], angleOf(nx, ny), p.turn * ctx.dt);
         };

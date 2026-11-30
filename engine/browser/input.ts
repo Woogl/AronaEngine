@@ -6,6 +6,7 @@ import { DIR_ACTIONS, type GameDef } from "../sim/types.ts";
 import { asPlayer, STICK_SCALE } from "../sim/world.ts";
 import { keyName } from "./keys.ts";
 import { stickDirs, type TouchSink } from "./touch.ts";
+import { len } from "../sim/math.ts";
 
 /** n번 플레이어의 토큰 하나 (1번은 그대로, 2번부터 "2:left") */
 const tokenOf = (n: number, token: string): string => asPlayer(n, [token])[0];
@@ -66,9 +67,9 @@ export function wheelSteps() {
 
 /** 기울기 (길이 0~1 이상) → 스틱 토큰 "~x,y" (-100~100 정수), 데드존 안이면 undefined. 터치 조이스틱·게임패드가 같은 규칙을 쓴다 */
 export function stickToken(x: number, y: number, dead = STICK_DEAD): string | undefined {
-  const len = Math.hypot(x, y);
-  if (len <= dead) return undefined;
-  const k = Math.min(1, (len - dead) / (1 - dead)) / len;
+  const mag = len(x, y);
+  if (mag <= dead) return undefined;
+  const k = Math.min(1, (mag - dead) / (1 - dead)) / mag;
   return `~${Math.round(x * k * STICK_SCALE)},${Math.round(y * k * STICK_SCALE)}`;
 }
 
@@ -137,7 +138,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
     const drag = drags.get(e.pointerId);
     if (drag) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      if (!drag.moved && Math.hypot(dx, dy) <= LOOK_DRAG_PX) return;
+      if (!drag.moved && len(dx, dy) <= LOOK_DRAG_PX) return;
       drag.moved = true;
       [look.x, look.y, drag.x, drag.y] = [look.x + dx, look.y + dy, e.clientX, e.clientY];
       return;

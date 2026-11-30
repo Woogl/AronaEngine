@@ -2,6 +2,7 @@
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { num, opt, ref, stageOf, system, tags } from "../../engine/sim/params.ts";
 import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
+import { len } from "../../engine/sim/math.ts";
 
 /** 이 모듈 전용 컴포넌트: action 없이 따라갈 때 지난 틱 포인터와 따라가는 중인지 (조립이 이 시스템을 쓰는 게임에 넣는다) */
 const CHASER: ComponentDecl = {
@@ -40,7 +41,7 @@ const followPointer = system(
         }
         if (!chase || !pt) continue;
         const dx = pt.x - c.x[r], dy = pt.y - c.y[r];
-        const d = Math.sqrt(dx * dx + dy * dy);
+        const d = len(dx, dy);
         const k = d > p.deadZone ? Math.min(p.speed, d / ctx.dt) / d : 0;
         c.vx[r] = dx * k;
         c.vy[r] = dy * k;

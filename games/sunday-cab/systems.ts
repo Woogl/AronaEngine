@@ -1,12 +1,12 @@
 // Sunday Cab 전용 시스템 (게임 규칙): 택시 조종, 손님 태우기·내려 주기·요금·시간, 길 안내 화살표, 타이틀 카메라 돌리기.
 import { core, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
-import { angleOf } from "../../engine/sim/math.ts";
+import { angleOf, clamp, len } from "../../engine/sim/math.ts";
 import { arr, emits, num, obj, ref, str, system, tags } from "../../engine/sim/params.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { F, V, vars } from "./components.gen.ts";
 
 type Pt = { x: number; y: number };
-const span = (a: Pt, b: Pt) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+const span = (a: Pt, b: Pt) => len(a.x - b.x, a.y - b.y);
 const at = (t: SystemTable, row: number): Pt => ({ x: core(t).x[row], y: core(t).y[row] });
 
 const drive = system(
@@ -21,7 +21,7 @@ const drive = system(
         const want = stick ? stick.x : (ctx.input.has(p.right) ? 1 : 0) - (ctx.input.has(p.left) ? 1 : 0);
         const stop = stick ? stick.y > p.back : ctx.input.has(p.brake);
         const go = stick ? stick.x * stick.x + stick.y * stick.y > p.dead * p.dead : ctx.input.has(p.gas) || want !== 0;
-        wheel[r] += Math.max(-p.steerRate, Math.min(p.steerRate, want - wheel[r]));
+        wheel[r] += clamp(want - wheel[r], -p.steerRate, p.steerRate);
         steer[r] = wheel[r] / (1 + Math.abs(speed[r]) / p.calm);
         if (stop) [gas[r], brake[r]] = speed[r] > p.slow ? [0, 1] : [-1, 0];
         else [gas[r], brake[r]] = go ? [1, 0] : [0, p.coast];

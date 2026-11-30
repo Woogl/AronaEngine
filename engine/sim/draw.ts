@@ -3,7 +3,7 @@
 import { cursorSprite } from "./cursor.ts";
 import { listHidden } from "./list.ts";
 import { MAX_POINT_LIGHTS, orbitView, projectPoint, screenFrame, screenToWorld, viewSize, type PointLight, type View3d } from "./camera.ts";
-import { cosSin, isoProject } from "./math.ts";
+import { clamp, cosSin, isoProject } from "./math.ts";
 import { is3d } from "./solid.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
 import { renderText, shownVar } from "./locale.ts";
@@ -116,7 +116,7 @@ export function animFrame(an: FrameAnimDef, ms: number): number {
   const n = an.frames.length, d = an.frameMs;
   if (typeof d === "number") {
     const f = Math.floor(ms / d);
-    return an.loop === false ? Math.max(0, Math.min(f, n - 1)) : ((f % n) + n) % n;
+    return an.loop === false ? clamp(f, 0, n - 1) : ((f % n) + n) % n;
   }
   let total = 0;
   for (let i = 0; i < n; i++) total += d[i];
@@ -190,7 +190,7 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
   }
   if (h.bar) {
     const b = h.bar, max = num(b.max);
-    const f = max > 0 ? Math.min(1, Math.max(0, num(b.value) / max)) : 0;
+    const f = max > 0 ? clamp(num(b.value) / max, 0, 1) : 0;
     if (b.back) out.push({ k: "rect", x: h.x, y: h.y, w: b.w, h: b.h, color: b.back });
     if (f > 0) out.push({ k: "rect", x: h.x, y: h.y, w: b.w * f, h: b.h, color: h.color ?? "#fff" });
     return;
@@ -448,7 +448,7 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
       const pose = "model" in sp ? currentClip(def, c.sprite[r], c.animStart[r], tick, fs ? { seconds: fs, from: String(dc.fadeFrom?.[r] ?? ""), fromStart: dc.fadeStart?.[r] ?? 0 } : undefined) : undefined;
       const z = dc.z?.[r] ?? 0, tw = dc.tiltW?.[r];
       // 색 바꾸기는 2D 와 같다: 번쩍이는 동안은 flash.color 한 색, 아니면 look.tint 를 look.mix 만큼 (보는 물건 강조·맞은 몸 번쩍임)
-      const lit = (dc.flash?.[r] ?? 0) > 0, mix = lit ? 1 : Math.min(1, Math.max(0, dc.mix?.[r] ?? 0));
+      const lit = (dc.flash?.[r] ?? 0) > 0, mix = lit ? 1 : clamp(dc.mix?.[r] ?? 0, 0, 1);
       const paint = mix > 0 ? { tint: String((lit ? dc.flashColor : dc.tint)?.[r]), mix } : undefined;
       if (tw === undefined || !dc.tiltX || !dc.tiltY || !dc.tiltZ) {
         // tilt 가 없으면 look.angle 만큼 z 축 둘레로 (발 자리는 그대로)
@@ -464,7 +464,7 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     const b = dc.blend?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
     // 색 바꾸기: 번쩍이는 동안(flash.ticks > 0)은 flash.color 한 색, 아니면 look.tint 를 look.mix 만큼
     const lit = (dc.flash?.[r] ?? 0) > 0;
-    const mix = lit ? 1 : Math.min(1, Math.max(0, dc.mix?.[r] ?? 0));
+    const mix = lit ? 1 : clamp(dc.mix?.[r] ?? 0, 0, 1);
     // at: 엔티티 자리 (아이소면 바닥 pos 를 투영한 평면 좌표, 아니면 pos) 를 height.z 만큼 위로 (2D 씬의 뜬 몸. 그리는 순서는 바닥 자리 그대로). 아래는 모두 이 점을 월드 좌표처럼 받는다
     // screen 엔티티(2D): 카메라 없이 view 좌표 그대로 (아이소 투영·높이도 없다)
     const fixed = !!screen && !view && dc.screen;
@@ -635,7 +635,7 @@ function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: Pick<St
   const sv = fieldCol(t, "slider.var")?.[r];
   if (typeof sv === "string") {
     const min = numCol(t, "slider.min")?.[r] ?? 0, max = numCol(t, "slider.max")?.[r] ?? 0;
-    const f = max > min ? Math.min(1, Math.max(0, (Number(shownVar(vars, sv) ?? min) - min) / (max - min))) : 0;
+    const f = max > min ? clamp((Number(shownVar(vars, sv) ?? min) - min) / (max - min), 0, 1) : 0;
     const pad = Math.min((numCol(t, "slider.pad")?.[r] ?? 0) * k, hh / 2);
     if (f > 0) out.push({ k: "rect", x: x - hw + pad, y: y - hh + pad, w: (hw * 2 - pad * 2) * f, h: hh * 2 - pad * 2, color: String(fieldCol(t, "slider.fill")?.[r]), ...fade });
   }

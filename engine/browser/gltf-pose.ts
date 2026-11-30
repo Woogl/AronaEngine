@@ -3,6 +3,7 @@
 // 상태·해시와 무관하다 (그리기만): sim 은 클립 이름과 시간만 정한다.
 import type { GltfClip, GltfModel, GltfTrack } from "./gltf.ts";
 import { MESH_VERTEX_FLOATS } from "./mesh-build.ts";
+import { clamp } from "../sim/math.ts";
 
 type Mat = Float32Array; // 4x4 열 우선
 
@@ -41,7 +42,7 @@ function sample(tr: GltfTrack, t: number, out: number[]) {
   while (i < n - 1 && tr.times[i + 1] <= t) i++;
   const j = Math.min(n - 1, i + 1);
   const span = tr.times[j] - tr.times[i];
-  const k = tr.step || span <= 0 ? 0 : Math.min(1, Math.max(0, (t - tr.times[i]) / span));
+  const k = tr.step || span <= 0 ? 0 : clamp((t - tr.times[i]) / span, 0, 1);
   const a = i * tr.size, b = j * tr.size;
   let sign = 1;
   if (tr.path === "r") {
@@ -59,7 +60,7 @@ function sample(tr: GltfTrack, t: number, out: number[]) {
 /** 클립 안의 시간: loop 면 길이로 나눈 나머지, 아니면 끝에서 멈춘다 */
 export function clipTime(clip: GltfClip, seconds: number, loop: boolean): number {
   if (clip.seconds <= 0) return 0;
-  return loop ? ((seconds % clip.seconds) + clip.seconds) % clip.seconds : Math.min(Math.max(0, seconds), clip.seconds);
+  return loop ? ((seconds % clip.seconds) + clip.seconds) % clip.seconds : clamp(seconds, 0, clip.seconds);
 }
 
 /** 그릴 조각 하나: 꼭짓점 (MESH_VERTEX_FLOATS 씩: 자리·법선·색·UV, 엔진 좌표), 삼각형 번호, 재질 */

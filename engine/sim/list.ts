@@ -2,6 +2,7 @@
 import { core, fieldCol, numCol, type SystemTable } from "./ecs.ts";
 import { opt, ref, system } from "./params.ts";
 import type { Ctx, SystemRegistry } from "./types.ts";
+import { clamp } from "./math.ts";
 
 /** 방향 액션: 포커스를 옮기는 키 (focus 와 같은 이름). 이걸 누른 틱에 포커스된 칸이 보이게 넘긴다 */
 const DIR_ACTIONS = ["left", "right", "up", "down"];
@@ -89,7 +90,7 @@ export const listSystems: SystemRegistry = {
             scroll = Math.min(Math.max(scroll, top + ch + pad - lh), top - pad);
           }
         }
-        scroll = Math.min(maxScroll, Math.max(0, scroll));
+        scroll = clamp(scroll, 0, maxScroll);
         if (scroll !== num("scroll")) numCol(t, "list.scroll")![row] = scroll;
         items.forEach(({ t: it, row: r }, k) => {
           const ox = -lw / 2 + pad + (k % cols) * (cw + gap) + cw / 2, oy = -lh / 2 + pad + Math.floor(k / cols) * step + ch / 2 - scroll;

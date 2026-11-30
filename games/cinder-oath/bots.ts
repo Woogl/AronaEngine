@@ -1,6 +1,6 @@
 // 플레이테스트 봇 (하한 → 상한 순). 타이틀·결과 화면에서는 start 로 넘어간다.
 import { viewRow } from "../../engine/sim/ecs.ts";
-import { cosSin } from "../../engine/sim/math.ts";
+import { clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { botPath, type Policy } from "../../engine/sim/headless.ts";
 import type { Entity, State } from "../../engine/sim/types.ts";
 
@@ -21,12 +21,12 @@ const str = (e: Entity, path: string) => {
   const [c, f] = path.split(".");
   return String(e.components[c]?.[f] ?? "");
 };
-const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => len(a.x - b.x, a.y - b.y);
 
 /** 월드 방향 (dx, dy) 로 가는 방향 액션 (카메라 yaw 기준) */
 function steer(s: State, dx: number, dy: number): string[] {
   const [cy, sy] = cosSin(Number(s.vars.yaw));
-  const n = Math.sqrt(dx * dx + dy * dy) || 1;
+  const n = len(dx, dy) || 1;
   const fwd = (dx * cy + dy * sy) / n, side = (-dx * sy + dy * cy) / n;
   const out: string[] = [];
   if (fwd > 0.38) out.push("up");
@@ -54,7 +54,7 @@ function segment(p: { x: number; y: number }): number {
   let best = 0, bd = Infinity;
   for (let i = 0; i + 1 < WAY.length; i++) {
     const a = WAY[i], b = WAY[i + 1], ex = b.x - a.x, ey = b.y - a.y;
-    const t = Math.max(0, Math.min(1, ((p.x - a.x) * ex + (p.y - a.y) * ey) / (ex * ex + ey * ey)));
+    const t = clamp(((p.x - a.x) * ex + (p.y - a.y) * ey) / (ex * ex + ey * ey), 0, 1);
     const d = dist(p, { x: a.x + ex * t, y: a.y + ey * t });
     if (d < bd) [bd, best] = [d, i];
   }

@@ -1,7 +1,7 @@
 // 루프 랜드 전용 시스템 (게임 규칙): 공원 차리기, 카메라·커서·도구 막대, 롤러코스터 트랙 짓기와 열차 달리기, 손님(필요·길 찾기·줄·타기·먹기·쓰레기), 가게·청소부, 돈·평점·목표.
 // 공원 지도는 game.json tilemap (길 = 걷는 칸, 나머지 = 막힌 칸이라 손님 길 찾기 ctx.path 가 길로만 다닌다), 수치·가게·놀이기구 종류는 각 시스템의 with.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
-import { angleOf, cosSin } from "../../engine/sim/math.ts";
+import { angleOf, clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { arr, bool, emits, num, obj, opt, ref, str, system, type Infer, type Resolved } from "../../engine/sim/params.ts";
 import { screenRay } from "../../engine/sim/spatial.ts";
 import { tileAt } from "../../engine/sim/tilemap.ts";
@@ -11,8 +11,6 @@ import { C, F, V, vars } from "./components.gen.ts";
 // ───────────────────────── 공용 도우미 ─────────────────────────
 
 type Pt = { x: number; y: number };
-const span = (x: number, y: number) => Math.sqrt(x * x + y * y);
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** 엔티티 하나의 행 (살아 있을 때) */
@@ -403,7 +401,7 @@ function sample(c: Course, s: number): { x: number; y: number; z: number; yaw: n
   }
   const a = c.pts[lo], b = c.pts[hi], seg = c.acc[hi] - c.acc[lo] || 1, k = (s - c.acc[lo]) / seg;
   const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
-  const flat = Math.sqrt(dx * dx + dy * dy);
+  const flat = len(dx, dy);
   // 루프에서는 바닥 방향이 거꾸로 뒤집히므로 조각이 들어온 방향을 기준으로 앞뒤를 가린다
   let yaw = angleOf(dx, dy), fwd = flat;
   if (c.loop[hi]) {
@@ -1074,7 +1072,7 @@ function faceYaw(ctx: Ctx, id: number, deg: number) {
 }
 /** from 에서 to 로 step px 만큼 걷는다 (도착하면 true) */
 function walkToward(ctx: Ctx, id: number, from: Pt, to: Pt, step: number): boolean {
-  const dx = to.x - from.x, dy = to.y - from.y, d = span(dx, dy);
+  const dx = to.x - from.x, dy = to.y - from.y, d = len(dx, dy);
   if (d <= step || d < 0.5) {
     setPos(ctx, id, to.x, to.y);
     return true;
@@ -1100,7 +1098,7 @@ function followRoute(ctx: Ctx, id: number, field: string, step: number): boolean
   while (at && step > 0) {
     const head = routeHead(route);
     if (!head) break;
-    const d = span(head.x - at.x, head.y - at.y);
+    const d = len(head.x - at.x, head.y - at.y);
     if (!walkToward(ctx, id, at, head, step)) break;
     step -= d;
     at = head;
@@ -1233,7 +1231,7 @@ function decide(ctx: Ctx, p: P, g: number) {
     for (const s of all) {
       const def = shopOf(p, s.shop);
       if (!def || !kinds.includes(def.kind) || !cost(def)) continue;
-      const d = span(s.gx - at.x, s.gy - at.y) + ctx.rng.range(0, 3 * tile);
+      const d = len(s.gx - at.x, s.gy - at.y) + ctx.rng.range(0, 3 * tile);
       if (d < bd) (bd = d), (best = s);
     }
     return best;
@@ -1377,7 +1375,7 @@ function litter(ctx: Ctx, p: P, g: number) {
   dropItem(ctx, g);
   if (!at) return;
   const tile = p.tile;
-  for (const s of stalls(ctx)) if (shopOf(p, s.shop)?.kind === "bin" && span(s.x - at.x, s.y - at.y) < 4 * tile) return;
+  for (const s of stalls(ctx)) if (shopOf(p, s.shop)?.kind === "bin" && len(s.x - at.x, s.y - at.y) < 4 * tile) return;
   if (!p.litter.length) return;
   const id = put(ctx, p.litter[ctx.rng.int(0, p.litter.length - 1)], at.x + ctx.rng.range(-8, 8), at.y + ctx.rng.range(-8, 8), ctx.rng.int(0, 359));
   ctx.addComponent(id, "litter", {});
@@ -1538,7 +1536,7 @@ function runStaff(ctx: Ctx, p: P, dt: number) {
         let best: (typeof trash)[number] | undefined, bd = Infinity;
         for (const l of trash) {
           if (taken.has(l.id)) continue;
-          const d = span(l.x - at.x, l.y - at.y);
+          const d = len(l.x - at.x, l.y - at.y);
           if (d < bd) (bd = d), (best = l);
         }
         if (best) {
@@ -1809,7 +1807,7 @@ function worldClick(ctx: Ctx, p: P) {
     const c = core(t), st = fieldCol(t, F.guest.st);
     for (let r = 0; r < t.ids.length; r++) {
       if (st?.[r] === "ride") continue;
-      const d = span(c.x[r] - aim.x, c.y[r] - aim.y);
+      const d = len(c.x[r] - aim.x, c.y[r] - aim.y);
       if (d < bd) (bd = d), (best = t.ids[r]);
     }
   }

@@ -3,6 +3,7 @@ import { core, numCol } from "../../engine/sim/ecs.ts";
 import { opt, ref, system } from "../../engine/sim/params.ts";
 import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import type { ComponentDecl, GameDef, SystemRegistry } from "../../engine/sim/types.ts";
+import { clamp } from "../../engine/sim/math.ts";
 
 /** 이 모듈 전용 컴포넌트: 막대가 가득 찼을 때 너비 (프리팹에 적는다) */
 const METER: ComponentDecl = { fields: { w: 0 }, doc: "healthBar 막대: 가득 찼을 때 너비 w (부모 따라가기 자식으로 붙인다)" };
@@ -26,7 +27,7 @@ const healthBar = system(
         const now = l && numCol(l.t, p.of)?.[l.row];
         if (!l || now === undefined) continue;
         const max = p.max !== undefined ? (numCol(l.t, p.max)?.[l.row] ?? 0) : prefabNum(ctx.def, core(l.t).prefab[l.row], component, field);
-        const w = max > 0 ? full[r] * Math.max(0, Math.min(1, now / max)) : full[r];
+        const w = max > 0 ? full[r] * clamp(now / max, 0, 1) : full[r];
         c.w[r] = w;
         ox[r] = (w - full[r]) / 2;
       }

@@ -6,6 +6,7 @@ import { botPath, type Policy } from "../../engine/sim/headless.ts";
 import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { C, V, vars } from "./components.gen.ts";
+import { len } from "../../engine/sim/math.ts";
 
 /** 시작만 누르고 아무것도 안 함 */
 export const idle: Policy = (s) => (s.scene === "title" ? (s.tick % 2 ? ["attack"] : []) : []);
@@ -22,7 +23,7 @@ const SWAP_GAP = 3;
 const WEAK = 0.45;
 
 type Spot = { x: number; y: number };
-const dist = (a: Spot, b: Spot) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+const dist = (a: Spot, b: Spot) => len(a.x - b.x, a.y - b.y);
 
 /** 지금 씬이 적용된 정의 (길 찾기는 씬의 타일맵으로) */
 const sceneDef = (s: State, def: GameDef): GameDef => ({ ...def, ...(def.scenes?.[s.scene] ?? {}) }) as GameDef;

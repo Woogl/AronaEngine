@@ -2,16 +2,15 @@
 // 전투 규칙(피해·밀림·죽음·전리품), 동전 끌어오기·레벨 업·강화 카드, 시간표대로 적 부르기·보스, 승패와 최고 기록.
 // 무적·깜빡임은 hurt 모듈, 이동은 inputMove·moveAndCollide·move, 닿음은 overlap. 수치·글·프리팹 이름은 전부 game.json 의 with·vars·프리팹.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
-import { angleOf, cosSin } from "../../engine/sim/math.ts";
+import { angleOf, clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { arr, bool, dict, emits, num, obj, ref, str, system } from "../../engine/sim/params.ts";
 import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { Ctx, SystemRegistry, Vec } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars, type GameVars } from "./components.gen.ts";
 
-const len = (x: number, y: number) => Math.sqrt(x * x + y * y);
 const has = (t: SystemTable, tag: string) => t.components.includes(tag);
 /** 레벨(1부터)에 맞는 표의 값 (표보다 높은 레벨은 마지막 값) */
-const at = (list: number[], level: number) => list[Math.min(list.length, Math.max(1, level)) - 1];
+const at = (list: number[], level: number) => list[clamp(level, 1, list.length) - 1];
 /** 이름으로 받은 숫자 변수 (강화 표의 var) 읽기·쓰기 */
 const getNum = (v: GameVars, name: string): number => {
   const x: unknown = (v as Record<string, unknown>)[name];
@@ -817,8 +816,8 @@ const director = system(
     const place = (prefab: string, deg: number, dist: number, scale: boolean) => {
       for (let tries = 0; tries < 6; tries++) {
         const [cx, sy] = cosSin(deg + tries * 47);
-        const x = Math.min(world.width - p.margin, Math.max(p.margin, h.x + cx * dist));
-        const y = Math.min(world.height - p.margin, Math.max(p.margin, h.y + sy * dist));
+        const x = clamp(h.x + cx * dist, p.margin, world.width - p.margin);
+        const y = clamp(h.y + sy * dist, p.margin, world.height - p.margin);
         if (solidAt(ctx.def, x, y) || len(x - h.x, y - h.y) < dist * 0.6) continue;
         const id = ctx.spawn(prefab, { pos: { x, y } });
         if (scale) {
