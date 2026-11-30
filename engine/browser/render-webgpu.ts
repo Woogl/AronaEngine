@@ -419,6 +419,7 @@ export async function createWebGpuRenderer(
       if (n) device.queue.writeBuffer(vbuf, 0, instances, 0, n * FLOATS);
       if (meshBatches.length) meshes?.prepare(meshBatches, frame.width, frame.height);
       const enc = device.createCommandEncoder();
+      if (meshBatches.length) meshes?.shadows(enc); // 그림자 지도는 본 패스 전에
       // 이번 프레임의 시각을 읽어 올 버퍼 (셋 다 읽는 중이면 이번 프레임은 재지 않는다)
       const stampRead = stamps ? stampReads.find((r) => !r.busy) : undefined;
       let stamped = 0; // 시각을 적은 패스 수 (칸이 모자라면 그 뒤 패스는 재지 않는다)

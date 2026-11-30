@@ -18,12 +18,19 @@ const POSE_STEP = 1 / 60;
 export type MeshCmd = Extract<DrawCmd, { k: "mesh" }>;
 /** 깊이 버퍼 형식 (2D 파이프라인도 3D 를 쓰는 게임에서는 같은 패스에 그리므로 이 형식을 안다) */
 export const DEPTH_FORMAT: GPUTextureFormat = "depth24plus";
+/** 그림자 지도 형식 (비교 표본을 읽는다) */
+const SHADOW_FORMAT: GPUTextureFormat = "depth32float";
 
 const BUF = { COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64 };
 const TEX = { COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
 const INSTANCE_FLOATS = 13; // 자리 x·y·z + 배율, 자세 쿼터니언 x·y·z·w, 곱하는 색 r·g·b·a (투명도를 곱한 값), 빛 받기 (1 = 받는다, 0 = unlit)
 const POINT_AT = 36; // uniform 안 점광원 자리 (vec4 x·y·z·r 와 vec4 r·g·b·세기를 MAX_POINT_LIGHTS 개)
-const UNIFORM_FLOATS = POINT_AT + MAX_POINT_LIGHTS * 8; // viewProj 16 + eye 4 + light 4 + fogColor 4 + fog 4 + 점광원 수 4 + 점광원들
+const SHADOW_AT = POINT_AT + MAX_POINT_LIGHTS * 8; // uniform 안 그림자 행렬 (빛 쪽에서 본 직교 투영 16) 과 그림자 값 (진하기, 켬, 한 칸 크기, 0)
+const UNIFORM_FLOATS = SHADOW_AT + 20; // viewProj 16 + eye 4 + light 4 + fogColor 4 + fog 4 + 점광원 수 4 + 점광원들 + 그림자
+/** 그림자 지도 한 변 (텍셀). 바라보는 점 둘레 light.shadow.range 네모를 이 크기로 나눈다 */
+const SHADOW_SIZE = 2048;
+/** 그림자 지도의 깊이: 빛 쪽으로 range 의 이 배수만큼 물러난 자리에서 그 두 배 깊이까지 (높은 벽·나무도 그림자를 드리운다) */
+const SHADOW_DEPTH = 2;
 /** 가까운·먼 면: 눈에서 바라보는 점까지 거리의 배수. 가까운 면은 NEAR_MIN px 보다 가깝게 두지 않고 (1인칭처럼 거리가 아주 짧은 카메라) 먼 면은 그만큼 함께 민다 */
 const NEAR_RATIO = 0.02, NEAR_MIN = 1, FAR_RATIO = 100;
 const depthRange = (dist: number): [number, number] => {
@@ -33,8 +40,10 @@ const depthRange = (dist: number): [number, number] => {
 
 const SHADER = /* wgsl */ `
 struct Point { at: vec4f, color: vec4f };
-struct U { viewProj: mat4x4f, eye: vec4f, light: vec4f, fogColor: vec4f, fog: vec4f, count: vec4f, points: array<Point, ${MAX_POINT_LIGHTS}> };
+struct U { viewProj: mat4x4f, eye: vec4f, light: vec4f, fogColor: vec4f, fog: vec4f, count: vec4f, points: array<Point, ${MAX_POINT_LIGHTS}>, shadowProj: mat4x4f, shadow: vec4f };
 @group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var shadowMap: texture_depth_2d;
+@group(0) @binding(2) var shadowSamp: sampler_comparison;
 @group(1) @binding(0) var tex: texture_2d<f32>;
 @group(1) @binding(1) var samp: sampler;
 struct VIn {
@@ -65,9 +74,26 @@ fn spin(q: vec4f, p: vec3f) -> vec3f {
   return o;
 }
 
+// 그림자: 빛 쪽에서 본 깊이 지도와 견주어 3×3 칸을 고르게 섞는다 (1 = 빛을 받는다, 0 = 그림자 속). 네모 밖은 받는다
+fn sunlit(world: vec3f, n: vec3f) -> f32 {
+  let p = u.shadowProj * vec4f(world, 1.0);
+  let uv = vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
+  let bias = u.shadow.z * (1.5 + 2.0 * (1.0 - max(dot(n, u.light.xyz), 0.0)));
+  var sum = 0.0;
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      sum += textureSampleCompareLevel(shadowMap, shadowSamp, uv + vec2f(f32(x), f32(y)) / ${SHADOW_SIZE}.0, p.z - bias);
+    }
+  }
+  let inside = u.shadow.y > 0.5 && all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0)) && p.z <= 1.0;
+  let edge = smoothstep(0.85, 1.0, max(abs(p.x), abs(p.y))); // 네모 가장자리에서는 그림자가 흐려져 경계선이 보이지 않게
+  return select(1.0, mix(sum / 9.0, 1.0, edge), inside);
+}
+
 @fragment fn fs(o: VOut) -> @location(0) vec4f {
   let n = normalize(o.normal);
-  let direct = max(dot(n, u.light.xyz), 0.0);
+  let vis = 1.0 - u.shadow.x * (1.0 - sunlit(o.world, n));
+  let direct = max(dot(n, u.light.xyz), 0.0) * vis;
   let sky = 0.75 + 0.25 * (0.5 + 0.5 * n.z); // 고른 빛: 하늘을 보는 면이 조금 더 밝다
   let base = o.color.rgb * textureSample(tex, samp, o.uv).rgb;
   var light = vec3f(u.light.w * sky + (1.0 - u.light.w) * direct);
@@ -88,6 +114,44 @@ fn spin(q: vec4f, p: vec3f) -> vec3f {
   return vec4f(rgb * o.color.a, o.color.a); // 미리 곱한 알파 (2D 파이프라인과 같은 섞기 식)
 }
 `;
+
+// 그림자 지도 그리기: 빛 쪽 직교 투영으로 깊이만 적는다 (꼭짓점 배치는 본 셰이더와 같다)
+const SHADOW_SHADER = /* wgsl */ `
+struct Point { at: vec4f, color: vec4f };
+struct U { viewProj: mat4x4f, eye: vec4f, light: vec4f, fogColor: vec4f, fog: vec4f, count: vec4f, points: array<Point, ${MAX_POINT_LIGHTS}>, shadowProj: mat4x4f, shadow: vec4f };
+@group(0) @binding(0) var<uniform> u: U;
+fn spin(q: vec4f, p: vec3f) -> vec3f {
+  return p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p);
+}
+@vertex fn vs(@location(0) pos: vec3f, @location(3) place: vec4f, @location(4) turn: vec4f) -> @builtin(position) vec4f {
+  return u.shadowProj * vec4f(spin(turn, pos * place.w) + place.xyz, 1.0);
+}
+`;
+
+/** 빛 쪽에서 본 직교 투영 (열 우선 16칸): 바라보는 점 둘레 range 네모를 클립 좌표 -1..1 로, 깊이는 빛에서 멀수록 0..1. 텍셀 크기로 맞춰 카메라가 움직여도 그림자 가장자리가 떨리지 않게 */
+export function shadowProjection(view: View3d, range: number): Float32Array {
+  const f = view.light.from, len = Math.hypot(f[0], f[1], f[2]) || 1;
+  const l = [f[0] / len, f[1] / len, f[2] / len];
+  // 빛 방향에 수직인 두 축 (빛이 거의 바로 위에서 오면 x 축을 기준으로)
+  const ref = Math.abs(l[2]) > 0.99 ? [1, 0, 0] : [0, 0, 1];
+  let rx = ref[1] * l[2] - ref[2] * l[1], ry = ref[2] * l[0] - ref[0] * l[2], rz = ref[0] * l[1] - ref[1] * l[0];
+  const rl = Math.hypot(rx, ry, rz) || 1;
+  (rx /= rl), (ry /= rl), (rz /= rl);
+  const ux = l[1] * rz - l[2] * ry, uy = l[2] * rx - l[0] * rz, uz = l[0] * ry - l[1] * rx;
+  const half = range / 2, texel = range / SHADOW_SIZE, t = view.target;
+  const snap = (v: number) => Math.round(v / texel) * texel;
+  const cr = snap(rx * t[0] + ry * t[1] + rz * t[2]), cu = snap(ux * t[0] + uy * t[1] + uz * t[2]);
+  const back = range * SHADOW_DEPTH, depth = back * 2, cl = l[0] * t[0] + l[1] * t[1] + l[2] * t[2];
+  const rows = [
+    [rx / half, ry / half, rz / half, -cr / half],
+    [ux / half, uy / half, uz / half, -cu / half],
+    [-l[0] / depth, -l[1] / depth, -l[2] / depth, (cl + back) / depth],
+    [0, 0, 0, 1],
+  ];
+  const m = new Float32Array(16);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) m[c * 4 + r] = rows[r][c];
+  return m;
+}
 
 /** 눈 → 클립 좌표 행렬 (열 우선 16칸). aspect: 화면 가로/세로, shift: 화면 흔들림을 클립 좌표 비율로 */
 export function viewProjection(view: View3d, width: number, height: number): Float32Array {
@@ -113,7 +177,17 @@ export function viewProjection(view: View3d, width: number, height: number): Flo
 /** 3D 그리기 준비. samples: 멀티샘플 수 (2D 파이프라인과 같은 패스라 같아야 한다) */
 export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFormat, samples: number, models: DecodedModels = {}) {
   const module = device.createShaderModule({ code: SHADER });
-  const layout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: 3, buffer: {} }] });
+  const layout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: 3, buffer: {} },
+      { binding: 1, visibility: 2, texture: { sampleType: "depth" } },
+      { binding: 2, visibility: 2, sampler: { type: "comparison" } },
+    ],
+  });
+  const shadowLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: 1, buffer: {} }] });
+  const shadowSampler = device.createSampler({ compare: "less", magFilter: "linear", minFilter: "linear" });
+  const depthMap = (size: number) => device.createTexture({ size: [size, size], format: SHADOW_FORMAT, usage: TEX.TEXTURE_BINDING | TEX.RENDER_ATTACHMENT });
+  const noShadow = depthMap(1); // 그림자를 끈 눈이 묶는 빈 지도 (u.shadow.y 가 0 이라 읽지 않는다)
   const texLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: 2, texture: {} }, { binding: 1, visibility: 2, sampler: {} }] });
   const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "repeat", addressModeV: "repeat" });
   const textureOf = (source?: ImageBitmap): GPUBindGroup => {
@@ -142,7 +216,14 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: depthWrite, depthCompare: "less" },
       multisample: { count: samples },
     });
-  const [solid, sheer] = await Promise.all([pipeline(true), pipeline(false)]);
+  const shadowModule = device.createShaderModule({ code: SHADOW_SHADER });
+  const shadowPipeline = device.createRenderPipelineAsync({
+    layout: device.createPipelineLayout({ bindGroupLayouts: [shadowLayout] }),
+    vertex: { ...vertex, module: shadowModule, entryPoint: "vs" },
+    primitive: { topology: "triangle-list", cullMode: "none" }, // 두 면 모두: 얇은 판·뒤집힌 모델도 그림자를 드리운다
+    depthStencil: { format: SHADOW_FORMAT, depthWriteEnabled: true, depthCompare: "less" },
+  });
+  const [solid, sheer, shadowPipe] = await Promise.all([pipeline(true), pipeline(false), shadowPipeline]);
 
   /** 그릴 조각 하나: 꼭짓점 버퍼 (+ 삼각형 번호 버퍼) 와 텍스처 */
   type Part = { buffer: GPUBuffer; count: number; index?: GPUBuffer; texture: GPUBindGroup };
@@ -190,9 +271,11 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
   };
   let instances = new Float32Array(INSTANCE_FLOATS * 256);
   let ibuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
-  const views: { buffer: GPUBuffer; bind: GPUBindGroup }[] = []; // 눈마다 유니폼 하나 (한 프레임에 여러 3D 씬이 겹칠 수 있다)
+  // 눈마다 유니폼 하나 (한 프레임에 여러 3D 씬이 겹칠 수 있다). 그림자를 켠 눈은 제 그림자 지도를 갖는다
+  const views: { buffer: GPUBuffer; bind: GPUBindGroup; shadowBind: GPUBindGroup; map?: GPUTexture }[] = [];
+  const viewBind = (buffer: GPUBuffer, map: GPUTexture) => device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer } }, { binding: 1, resource: map.createView() }, { binding: 2, resource: shadowSampler }] });
   type Draw = { mesh: Part; first: number; count: number; sheer: boolean };
-  let plans: { bind: GPUBindGroup; draws: Draw[] }[] = [];
+  let plans: { bind: GPUBindGroup; draws: Draw[]; shadow?: { map: GPUTexture; bind: GPUBindGroup } }[] = [];
 
   return {
     /** 이번 프레임의 3D 묶음들(같은 눈으로 이어진 mesh 명령)을 GPU 버퍼에 올린다. 그 뒤 draw(pass, 묶음 번호) */
@@ -216,8 +299,10 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         const view = cmds[0].view;
         while (views.length <= i) {
           const buffer = device.createBuffer({ size: UNIFORM_FLOATS * 4, usage: BUF.UNIFORM | BUF.COPY_DST });
-          views.push({ buffer, bind: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer } }] }) });
+          views.push({ buffer, bind: viewBind(buffer, noShadow), shadowBind: device.createBindGroup({ layout: shadowLayout, entries: [{ binding: 0, resource: { buffer } }] }) });
         }
+        const vw = views[i], shade = view.light.shadow;
+        if (shade && !vw.map) (vw.map = depthMap(SHADOW_SIZE)), (vw.bind = viewBind(vw.buffer, vw.map));
         const u = new Float32Array(UNIFORM_FLOATS), l = view.light, len = Math.hypot(l.from[0], l.from[1], l.from[2]) || 1;
         u.set(viewProjection(view, width, height), 0);
         u.set([view.eye[0], view.eye[1], view.eye[2], 1, l.from[0] / len, l.from[1] / len, l.from[2] / len, l.ambient], 16);
@@ -225,7 +310,8 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         const points = (l.points ?? []).slice(0, MAX_POINT_LIGHTS);
         u[32] = points.length;
         points.forEach((p, k) => u.set([p.x, p.y, p.z, p.r, ...parseColor(p.color).slice(0, 3), p.strength], POINT_AT + k * 8));
-        device.queue.writeBuffer(views[i].buffer, 0, u);
+        if (shade) u.set([...shadowProjection(view, shade.range), shade.strength, 1, 1 / (SHADOW_SIZE * SHADOW_DEPTH * 2), 0], SHADOW_AT);
+        device.queue.writeBuffer(vw.buffer, 0, u);
         // 안 비치는 것은 입체별로 모아 인스턴스로, 비치는 것은 눈에서 먼 것부터 하나씩
         const draws: Draw[] = [];
         // 묶는 열쇠: 입체·지형은 정의 그 자체, 모델은 그림 + 자세 (같은 시간의 같은 클립이면 꼭짓점을 함께 쓴다)
@@ -253,13 +339,32 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
           for (const mesh of partsOf(c)) draws.push({ mesh, first: n, count: 1, sheer: true });
           put(c, k, parseColor(c.color));
         }
-        plans.push({ bind: views[i].bind, draws });
+        plans.push({ bind: vw.map && shade ? vw.bind : viewBind(vw.buffer, noShadow), draws, ...(shade && vw.map ? { shadow: { map: vw.map, bind: vw.shadowBind } } : {}) });
       });
       if (ibuf.size < n * INSTANCE_FLOATS * 4) {
         ibuf.destroy();
         ibuf = device.createBuffer({ size: instances.byteLength, usage: BUF.VERTEX | BUF.COPY_DST });
       }
       if (n) device.queue.writeBuffer(ibuf, 0, instances, 0, n * INSTANCE_FLOATS);
+    },
+    /** prepare 뒤, 본 패스 전에: 그림자를 켠 묶음마다 빛 쪽에서 본 깊이를 그림자 지도에 그린다 (비치는 입체는 드리우지 않는다) */
+    shadows(enc: GPUCommandEncoder) {
+      for (const plan of plans) {
+        if (!plan.shadow) continue;
+        const pass = enc.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: plan.shadow.map.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } });
+        pass.setPipeline(shadowPipe);
+        pass.setBindGroup(0, plan.shadow.bind);
+        pass.setVertexBuffer(1, ibuf);
+        for (const d of plan.draws) {
+          if (!d.mesh.count || d.sheer) continue;
+          pass.setVertexBuffer(0, d.mesh.buffer);
+          if (d.mesh.index) {
+            pass.setIndexBuffer(d.mesh.index, "uint32");
+            pass.drawIndexed(d.mesh.count, d.count, 0, 0, d.first);
+          } else pass.draw(d.mesh.count, d.count, 0, d.first);
+        }
+        pass.end();
+      }
     },
     draw(pass: GPURenderPassEncoder, batch: number) {
       const plan = plans[batch];
