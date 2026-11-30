@@ -2,7 +2,7 @@
 import RAPIER from "@dimforge/rapier3d-deterministic-compat";
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { cosSin } from "../../engine/sim/math.ts";
-import { emits, opt, stageOf, system } from "../../engine/sim/params.ts";
+import { emits, num, opt, stageOf, system, tags } from "../../engine/sim/params.ts";
 import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import type { ComponentDecl, Ctx, GameDef, SystemRegistry } from "../../engine/sim/types.ts";
 
@@ -27,6 +27,7 @@ const CAR: ComponentDecl = {
 /** 내부 상태: 물리 엔진의 세계 통째 (접촉 기억까지). State 에 들어 있어야 되감기·저장·씬 겹치기 뒤에도 똑같이 이어 간다 */
 const SPACE_STATE: ComponentDecl = { fields: { snap: "" }, doc: "rigid3d 내부 상태: 물리 세계 스냅샷 (base64, 자동으로 붙음)" };
 const BODY_STATE: ComponentDecl = { fields: { handle: -1 }, doc: "rigid3d 내부 상태: 물리 세계 안의 몸 번호 (자동으로 붙음)" };
+const STUCK: ComponentDecl = { fields: { ticks: 0 }, doc: "upright 가 세울 차 (car 와 함께 프리팹에 붙인다): ticks 는 넘어져 있던 틱 수" };
 
 const PX_PER_METER = 100; // 물리 엔진의 길이 단위: 허용 오차·잠들기 기준을 px 크기에 맞춘다
 const TILT_SLACK = 1e-5; // fixed·kinematic 몸의 자세를 "안 고쳤다" 고 보는 차이 (f32 반올림보다 크게)
@@ -298,4 +299,27 @@ const rigid3d = system(
   },
 );
 
-export const systems: SystemRegistry = { rigid3d };
+const upright = system(
+  { tag: tags(), ticks: num(), lift: num(), event: emits() },
+  "tag 차(car·stuck)가 ticks 틱 내내 넘어져 있으면 (바퀴가 하나도 땅에 안 닿거나 옆으로 누웠다) 보던 쪽 그대로 lift 만큼 들어 바로 세우고 event(a=차)",
+  (ctx, p) => {
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t), stuck = numCol(t, "stuck.ticks"), wheels = numCol(t, "car.wheels"), hz = numCol(t, "height.z"), vz = numCol(t, "height.vz");
+      const x = numCol(t, "tilt.x"), y = numCol(t, "tilt.y"), z = numCol(t, "tilt.z"), w = numCol(t, "tilt.w");
+      if (!stuck || !wheels || !hz || !vz || !x || !y || !z || !w) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        const up = 1 - 2 * (x[r] * x[r] + y[r] * y[r]); // 몸의 위(+z)가 하늘을 보는 정도
+        stuck[r] = wheels[r] === 0 || up < 0.5 ? stuck[r] + 1 : 0;
+        if (stuck[r] < p.ticks) continue;
+        const len = Math.sqrt(z[r] * z[r] + w[r] * w[r]);
+        [x[r], y[r], z[r], w[r]] = len > 0 ? [0, 0, z[r] / len, w[r] / len] : [0, 0, 0, 1];
+        [c.vx[r], c.vy[r], vz[r], stuck[r]] = [0, 0, 0, 0];
+        hz[r] += p.lift;
+        ctx.emit(p.event, t.ids[r]);
+      }
+    }
+  },
+  { components: { stuck: STUCK }, topic: "3d", stages: stageOf("place") },
+);
+
+export const systems: SystemRegistry = { rigid3d, upright };

@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "camera": {"follow":"lookout","orbit":{"distance":3000,"pitch":30,"yaw":"titleYaw","fov":48}},
+  "initial": [{"prefab":"ground","pos":{"x":11160,"y":11160}},{"prefab":"lookout","pos":{"x":11160,"y":11160}}],
+  "systems": [
+    {"use":"pan","with":{"yaw":"titleYaw","rate":6}},
+    {"use":"sceneChange","with":{"action":"start","scene":"play"}}
+  ],
+  "hud": [
+    {"text":"Sunday Cab","x":480,"y":150,"align":"center","size":84,"color":"#ffd166"},
+    {"text":"손님을 태워 목적지까지. 시간이 끝나기 전에 ${quota} 를 벌어 보세요","x":480,"y":250,"align":"center","size":22},
+    {"text":"방향키·WASD 로 운전 (↓ 브레이크·후진) · 손님 옆에 천천히 서면 탑니다","x":480,"y":284,"align":"center","size":18},
+    {"text":"최고 수입 ${best}","x":480,"y":400,"align":"center","size":22,"color":"#fff3b0"},
+    {"text":"Space · A · 클릭으로 시작","x":480,"y":460,"align":"center","size":24}
+  ],
+  "bgm": "title"
+}
