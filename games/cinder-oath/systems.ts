@@ -52,7 +52,7 @@ const scatter = system({ tag: tags(), keep: ref("component") }, "씬 첫 틱에 
 
 const aimCam = system(
   { who: ref("component"), foes: ref("component"), mark: ref("component"), sens: num(), pitchMin: num(), pitchMax: num(), range: num(), rise: num(), lift: num(), bob: num(), follow: num(), followArc: num() },
-  "3인칭 시점: 마우스·터치 끌기(ctx.mouseLook, px 당 sens 도)로 yaw·pitch 변수를 돌린다 (pitch 는 pitchMin~pitchMax). 끌지 않고 걸을 때는 기사가 보는 쪽이 yaw 에서 followArc 도 안이면 yaw 가 초당 follow 도로 그쪽을 따라간다 (패드·키보드만으로도 시점이 돈다). 겨냥은 저절로: who 둘레 range 안·높이 차 rise 안의 가장 가까운 깨어 있는 foes 를 vars.lock 에 두고 (없으면 0), mark 엔티티(표지)를 그 머리 위 lift 에 bob 만큼 오르내리며 띄운다 (없으면 숨김). 기사는 휘두를 때 그쪽을 본다",
+  "3인칭 시점: 마우스·터치 끌기(ctx.mouseLook, px 당 sens 도)로 yaw·pitch 변수를 돌린다 (pitch 는 pitchMin~pitchMax). 끌지 않고 앞(up)으로 걸을 때는 기사가 보는 쪽이 yaw 에서 followArc 도 안이면 yaw 가 초당 follow 도로 그쪽을 따라간다 (패드·키보드만으로도 시점이 돈다). 겨냥은 저절로: who 둘레 range 안·높이 차 rise 안의 가장 가까운 깨어 있는 foes 를 vars.lock 에 두고 (없으면 0), mark 엔티티(표지)를 그 머리 위 lift 에 bob 만큼 오르내리며 띄운다 (없으면 숨김). 기사는 휘두를 때 그쪽을 본다",
   (ctx, p) => {
     const v = vars(ctx.game);
     const me = playerSpot(ctx, p.who);
@@ -60,7 +60,7 @@ const aimCam = system(
     if (m) {
       v[V.yaw] = (((v[V.yaw] + m.x * p.sens) % 360) + 360) % 360;
       v[V.pitch] = Math.max(p.pitchMin, Math.min(p.pitchMax, v[V.pitch] + m.y * p.sens));
-    } else if (me && ["up", "down", "left", "right"].some((a) => ctx.input.has(a))) {
+    } else if (me && ctx.input.has("up")) {
       const facing = numCol(me.t, "look.angle")?.[me.row] ?? v[V.yaw];
       if (Math.abs(wrap(facing - v[V.yaw])) <= p.followArc) v[V.yaw] = (((turnToward(v[V.yaw], facing, p.follow * ctx.dt) % 360) + 360) % 360);
     }
