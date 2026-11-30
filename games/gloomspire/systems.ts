@@ -899,7 +899,7 @@ const listOf = (list: unknown) => String(list).split("|").filter(Boolean);
 const listText = (names: string[]) => (names.length ? `|${names.join("|")}|` : "");
 
 /** 낀 늘 켜짐 영혼 중에 그 효과(effect)를 가진 것이 있는지 */
-const wears = (ctx: Ctx, effect: string) => listOf(vars(ctx.game)[V.soulPassive]).some((n) => soulOf(ctx, n)?.effect === effect);
+const wears = (ctx: Ctx, effect: string) => listOf(vars(ctx.game)[V.soulPassive]).slice(-vars(ctx.game)[V.soulSlots]).some((n) => soulOf(ctx, n)?.effect === effect);
 /** 두 점 사이에 단단한 타일이 없는지 (반 타일 간격으로 본다) */
 function clearLine(ctx: Ctx, x0: number, y0: number, x1: number, y1: number) {
   const step = (ctx.def.tilemap?.tileSize ?? 32) / 2, n = Math.ceil(len(x1 - x0, y1 - y0) / step);
@@ -997,14 +997,14 @@ const souls = system(
     }
   }
   v[V.soulLine] = "";
-  const fx: Record<string, number> = { heart: 0, edge: 0, leech: 0, spring: 1, fins: 0, nose: 0 };
+  const fx: Record<string, number> = { heart: 0, edge: 0, leech: 0, spring: 1, nose: 0 };
   // 영혼 칸(soulSlots)은 제단 저장으로 되돌아가지만 낀 영혼(soulPassive)은 save.vars 라 남으니, 칸보다 많이 낀 것은 뒤쪽만 남긴다
   const worn = listOf(v[V.soulPassive]);
   if (worn.length > v[V.soulSlots]) v[V.soulPassive] = listText(worn.slice(worn.length - v[V.soulSlots]));
   for (const name of listOf(v[V.soulPassive])) {
     const sd = soulOf(ctx, name);
     if (!sd || !(sd.effect in fx)) continue;
-    fx[sd.effect] = sd.effect === "spring" ? fx.spring * sd.power : sd.effect === "fins" || sd.effect === "nose" ? 1 : fx[sd.effect] + sd.power;
+    fx[sd.effect] = sd.effect === "spring" ? fx.spring * sd.power : sd.effect === "nose" ? 1 : fx[sd.effect] + sd.power;
   }
   if (v[V.heartOn] !== fx.heart) {
     v[V.maxHp] += fx.heart - v[V.heartOn];
@@ -1529,6 +1529,7 @@ const swim = system(
         if (!ctx.alive(id) || climb[r] > 0) continue;
         const water = (y: number) => deep || !!tileAt(ctx.def, Math.floor(c.x[r] / ts), Math.floor(y / ts)).tags?.includes("water");
         const wet = water(c.y[r]) || water(c.y[r] + c.h[r] / 2 - 4); // 몸 가운데나 발이 물에 잠겼으면
+        if (!deep) v[V.breath] = 0; // 잠긴 구역을 나가면 숨이 돌아온다
         if (!wet) continue;
         if (!fins[r]) {
           v[V.breath] = deep ? v[V.breath] + 1 : 0;
