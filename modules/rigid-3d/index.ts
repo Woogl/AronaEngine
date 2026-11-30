@@ -25,8 +25,8 @@ const CAR: ComponentDecl = {
   doc: "차 (dynamic body3d 와 함께): 몸 네 귀퉁이 아래 바퀴 넷이 땅을 짚고 달린다 (앞이 +x, 바퀴는 반지름 wheel px, 서스펜션 길이 ride px·세기 spring). 게임이 매 틱 gas(-1 후진 ~ 1 전진)·steer(-1 ~ 1, 위에서 보아 시계 방향이 +)·brake(0~1) 를 쓰면 가속 power·제동 stop (px/s²), 최고 속력 top (px/s, 가까워질수록 가속이 준다), 앞바퀴 꺾는 각 lock(도), 미끄러지지 않는 힘 grip 으로 움직인다. speed(앞쪽 속력 px/s, 후진은 −)·wheels(땅에 닿은 바퀴 수)는 물리가 쓴다. 몸 상자는 바퀴 반지름만큼 떠 있고 무게중심이 낮다 (그림의 바퀴는 발 높이에 그린다)",
 };
 /** 내부 상태: 물리 엔진의 세계 통째 (접촉 기억까지). State 에 들어 있어야 되감기·저장·씬 겹치기 뒤에도 똑같이 이어 간다 */
-const SPACE_STATE: ComponentDecl = { fields: { snap: "" }, doc: "rigid3d 내부 상태: 물리 세계 스냅샷 (base64, 자동으로 붙음)" };
-const BODY_STATE: ComponentDecl = { fields: { handle: -1 }, doc: "rigid3d 내부 상태: 물리 세계 안의 몸 번호 (자동으로 붙음)" };
+const SPACE_STATE: ComponentDecl = { fields: { snap: "" }, doc: "rigid3d 내부 상태 (자동으로 붙음)" }; // 물리 세계 스냅샷 (base64)
+const BODY_STATE: ComponentDecl = { fields: { handle: -1 }, doc: "rigid3d 내부 상태 (자동으로 붙음)" }; // 물리 세계 안의 몸 번호
 const STUCK: ComponentDecl = { fields: { ticks: 0 }, doc: "upright 가 세울 차 (car 와 함께 프리팹에 붙인다): ticks 는 넘어져 있던 틱 수" };
 
 const PX_PER_METER = 100; // 물리 엔진의 길이 단위: 허용 오차·잠들기 기준을 px 크기에 맞춘다
@@ -277,7 +277,7 @@ function run(ctx: Ctx, hitEvent: string | undefined) {
 
 const rigid3d = system(
   { hitEvent: opt(emits()) },
-  "3D 강체 물리 한 걸음: space3d 엔티티(중력)가 있는 씬에서 body3d 엔티티를 물리 세계에 넣고, 쌓이고 구르고 넘어진 결과(pos·vel·height·tilt)를 엔티티에 쓴다. car 를 가진 몸은 바퀴로 달린다. 두 body3d 가 닿기 시작하면 hitEvent(a·b = 번호가 작은 쪽·큰 쪽). dynamic body3d 엔티티에는 gravity·move·move3d 를 쓰지 않는다 (kinematic 은 옮기는 시스템을 이 앞에 둔다). Rapier 3D 결정론 빌드를 쓰므로 리플레이·되감기에서도 같은 결과다",
+  "3D 강체 물리 한 걸음: space3d 엔티티(중력)가 있는 씬에서 body3d 엔티티를 물리 세계에 넣고, 쌓이고 구르고 넘어진 결과를 엔티티에 쓴다. car 를 가진 몸은 바퀴로 달린다. 두 body3d 가 닿기 시작하면 hitEvent(a·b = 번호가 작은 쪽·큰 쪽). dynamic body3d 엔티티에는 gravity·move·move3d 를 쓰지 않는다 (kinematic 은 옮기는 시스템을 이 앞에 둔다).",
   (ctx, p) => run(ctx, p.hitEvent),
   {
     components: { space3d: SPACE, body3d: BODY, car: CAR, space3d_state: SPACE_STATE, body3d_state: BODY_STATE },
