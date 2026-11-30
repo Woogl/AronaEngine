@@ -15,9 +15,11 @@ test("히트스톱: 이벤트 뒤 ms 동안 세우고, 멈춘 만큼 다시 흐�
   assert.ok(!f.frozen(1131), "연타: 멈춘 120ms 만큼 흐르기 전(1240)에는 받지 않는다");
   f.onEvents([ev("hit")], 1240, { stop: true, buzz: false });
   assert.ok(f.frozen(1289) && !f.frozen(1290));
+  f.onEvents([ev("smash")], 1295, { stop: true, buzz: false });
+  assert.ok(f.frozen(1414) && !f.frozen(1415), "쉬는 틈이어도 더 긴 멈춤은 받는다");
   f.clear();
-  f.onEvents([ev("hit")], 1300, { stop: true, buzz: false });
-  assert.ok(f.frozen(1300), "새 판(clear)이면 바로 받는다");
+  f.onEvents([ev("hit")], 1420, { stop: true, buzz: false });
+  assert.ok(f.frozen(1420), "새 판(clear)이면 바로 받는다");
 });
 
 test("히트스톱: stop 이 거짓이면(온라인 판) 세우지 않고, 모르는 이벤트는 무시", () => {
