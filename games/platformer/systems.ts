@@ -4,6 +4,7 @@ import { arr, emits, num, opt, ref, str, system } from "../../engine/sim/params.
 import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
+import { clamp } from "../../engine/sim/math.ts";
 
 /** 움직이는 발판: shuttle 속도로 가다가 turnTicks 틱마다 되돌아온다 (위치는 뒤의 move 가 옮긴다) */
 const shuttle = system({}, "shuttle 컴포넌트(vx·vy·turnTicks·ticks)의 속도를 vel 로 두고, ticks 가 turnTicks(0 이면 안 함)에 닿으면 0 으로 돌리고 방향을 뒤집는다. move 앞에 둔다", (ctx) => {
@@ -77,15 +78,17 @@ const rules = system(
     heal: num(),
     damage: num(),
     drain: num(),
+    clutchHp: num(),
   },
-  "pickup(b=코인): 삭제·coins+1·score+coinScore / sip(b=꿀단지): 삭제·hp=min(hpMax, hp+heal) / stomp(a=플레이어, b=적): 적 자리에 그 적의 enemy.corpse 프리팹(빈 글이면 없음)을 a 반대쪽으로 fleeSpeed 로 달아나게 놓고 적 삭제·score+stompScore / hurt: hp-damage / " +
-    "플레이어가 있으면 hp 가 초당 drain 씩 준다. hp<=0 이거나 fell 이면 플레이어 자리에 ghost 를 놓고 플레이어 삭제 / goal: score+floor(hp)×hpScore·best=max(best,score)·progress=max(progress,course)·승리 / 플레이어도 ghosts 도 없으면(유령이 화면 밖으로 나간 뒤) best=max(best,score)·패배",
+  "pickup(b=코인): 삭제·coins+1·coinsTotal+1·score+coinScore / sip(b=꿀단지): 삭제·hp=min(hpMax, hp+heal) / stomp(a=플레이어, b=적): 적 자리에 그 적의 enemy.corpse 프리팹(빈 글이면 없음)을 a 반대쪽으로 fleeSpeed 로 달아나게 놓고 적 삭제·score+stompScore·stompsTotal+1 / hurt: hp-damage / " +
+    "플레이어가 있으면 hp 가 초당 drain 씩 준다. hp<=0 이거나 fell 이면 플레이어 자리에 ghost 를 놓고 플레이어 삭제 / goal: score+floor(hp)×hpScore·best=max(best,score)·progress=max(progress,course)·hp 가 clutchHp 미만이면 clutch=true·승리 / 플레이어도 ghosts 도 없으면(유령이 화면 밖으로 나간 뒤) best=max(best,score)·패배",
   (ctx, p) => {
     const v = vars(ctx.game);
     for (const { b } of ctx.events(E.pickup)) {
       if (!ctx.alive(b)) continue;
       ctx.destroy(b);
       v[V.coins] += 1;
+      v[V.coinsTotal] += 1; // 업적용 누적 (save.vars)
       v[V.score] += p.coinScore;
     }
     for (const { b } of ctx.events(E.sip)) {
@@ -105,6 +108,7 @@ const rules = system(
       }
       ctx.destroy(b);
       v[V.score] += p.stompScore;
+      v[V.stompsTotal] += 1;
     }
     v[V.hp] -= p.damage * ctx.events(E.hurt).length;
     const runners = ctx.rows(p.player);
@@ -114,6 +118,7 @@ const rules = system(
       v[V.score] += Math.floor(v[V.hp]) * p.hpScore;
       v[V.best] = Math.max(v[V.best], v[V.score]);
       v[V.progress] = Math.max(v[V.progress], v[V.course]); // 깬 코스까지 저장된다 (save.vars)
+      if (v[V.hp] < p.clutchHp) v[V.clutch] = true;
       ctx.game.status = "won";
       return;
     }
@@ -139,7 +144,7 @@ const menu = system(
   (ctx, p) => {
     const v = vars(ctx.game);
     const count = p.stages.length;
-    const enter = (no: number) => ctx.goto(p.stages[Math.min(Math.max(no, 1), count) - 1]);
+    const enter = (no: number) => ctx.goto(p.stages[clamp(no, 1, count) - 1]);
     const open = Math.min(Math.max(Math.floor(v[V.progress]), 0) + 1, count); // 열린 마지막 코스 (저장값이 이상해도 범위 안)
     if (p.start && ctx.events(p.start).length) v[V.progress] < count ? enter(open) : ctx.goto(p.select);
     for (const { a } of p.pick ? ctx.events(p.pick) : []) {

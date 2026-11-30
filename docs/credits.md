@@ -86,6 +86,14 @@
 - 소리: Synth Voice (카운트다운·GO·승패 목소리) · Sci-Fi Sounds (니트로·패드·바퀴) · Impact Sounds (부딪힘) — Kenney, https://kenney.nl/assets , CC0
 - 수정(소리): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 로 다시 인코딩 (길이·반복 그대로)
 
+## games/sunday-cab
+- 모델: Car Kit 3.1 (taxi·sedan·suv·van·truck·police·cone·box) · City Kit Roads 2.0 (길·횡단보도·포장) · City Kit Suburban 2.0 (집 10채·나무·화분) · City Kit Commercial 2.1 (가게 10채·마천루 5채) — Kenney, https://kenney.nl/assets , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 모델: Mini Characters (character-male-a·female-a·male-c, 서기·걷기 동작) — Kenney, https://kenney.nl/assets , CC0 (`models/walker_a`·`walker_b`·`walker_c`)
+- 수정(모델): 따로 있던 색 그림(`Textures/colormap.png`)을 각 `.glb` 안에 넣었다 (모양·색 그대로)
+- 음악: Music Loops (Cheerful Annoyance, Farm Frolics) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/play`·`audio/title`)
+- 소리: Interface Sounds (타기·바로 서기) · Casino Audio (요금) · Impact Sounds (부딪힘) · Music Jingles (판 끝) — Kenney, https://kenney.nl/assets , CC0
+- 수정(소리): 소리 크기를 맞추고 Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
+
 ## modules/rigid
 - 물리 엔진: Rapier 2D (`@dimforge/rapier2d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0
 
@@ -106,3 +114,22 @@
 - 효과음: Sci-Fi Sounds — Kenney, https://kenney.nl/assets/sci-fi-sounds , CC0
 - 음악: Chiptune Adventures (Stage 1·Stage 2) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/station`·`core`)
 - 수정: 모델은 그림 파일을 glb 안에 넣고 안 쓰는 접선·텍스처 변환·클립을 빼서 다시 묶음, 로봇은 같은 모델을 크기·색만 바꿔 근접·사격·돌격·보스로 씀. 손에 든 총은 Blaster Kit 모델을 엔진으로 찍은 그림(불꽃은 코드로 그린 보조 그림), 구급상자·적 탄·불똥은 엔진 입체. 음악은 -14 LUFS 로 맞추고 Ogg Vorbis 품질 1 로 다시 인코딩
+
+## games/loop-land
+- 모델: Coaster Kit — Kenney, https://kenney.nl/assets/coaster-kit , CC0 (트랙 조각 6종·열차·역·기둥·길·줄·놀이공원 문·가게·나무)
+- 모델: Mini Characters — Kenney, https://kenney.nl/assets/mini-characters , CC0 (손님 12명·휠체어 3종, 클립 걷기·앉기·몸짓 등)
+- 모델: Food Kit — Kenney, https://kenney.nl/assets/food-kit , CC0 (가게 간판·파는 것·계산대 소품·쓰레기)
+- 음악: Music Loops (Polka Train·Swinging Pants) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/park`·`audio/title`)
+- 수정: 모델은 같은 팔레트 그림(colormap)을 작게 줄여 glb 안에 넣고 안 쓰는 클립을 빼서 다시 묶음. 목록 아이콘은 모델을 엔진으로 찍은 그림. 음악은 -14 LUFS 로 맞추고 Ogg Vorbis 품질 1 로 다시 인코딩
+
+## games/cinder-oath
+- 모델: KayKit Adventurers (Knight), KayKit Character Animations (Rig_Medium 클립), KayKit Skeletons (Minion·Warrior·Rogue·Mage·Golem), KayKit Fantasy Weapons, KayKit Dungeon Remastered, KayKit Forest Nature Pack — Kay Lousberg, https://kaylousberg.itch.io/ , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 음악: JRPG Music Pack #3 Evil (Ancient Evil Awakens) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/title`)
+- 음악: Generic RPG Pack (Foggy Woods·Nocturnal Mysteries) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/woods`·`dawn`)
+- 효과음: Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/` 의 휘두르기·맞기·구르기·상자·화톳불 등), Impact Sounds·Sci-Fi Sounds — Kenney, https://kenney.nl/assets , CC0 (`audio/quake`)
+- 수정: 캐릭터는 따로 든 애니메이션 리그 GLB 의 클립을 같은 뼈 이름으로 캐릭터 GLB 에 합치고 무기·방패를 손 뼈(handslot)에 붙여 다시 묶음. 숲·던전 모델은 gltf 그대로 쓰고 파일 이름만 소문자로 바꿈. 소리는 다른 샘플 게임에서 쓰는 같은 파일
+
+## games/locked-study
+- 그림: KayKit Furniture Bits 1.0 — Kay Lousberg, https://kaylousberg.itch.io/furniture-bits , CC0 (가구 35 종 glTF 그대로, 파일 이름만 소문자로)
+- 소리: RPG Audio (bookFlip2·cloth1·doorOpen_1·drawKnife1·metalClick·metalLatch) · Interface Sounds (click_002·confirmation_002·drop_002·error_004·open_002·select_003) — Kenney, https://kenney.nl/assets , CC0
+- 음악: Music Loops (Mission Plausible) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/study`)

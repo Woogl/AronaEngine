@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "sprite": "coaster_train_front",
+  "components": {"look":{},"height":{}}
+}

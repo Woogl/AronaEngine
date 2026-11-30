@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { entities, rowsById } from "./ecs.ts";
-import { rayHit } from "./spatial.ts";
+import { orbitView, projectPoint } from "./camera.ts";
+import { rayHit, screenRay } from "./spatial.ts";
 import { builtinSystems } from "./systems.ts";
 import { createState, step } from "./world.ts";
 import type { Entity, GameDef } from "./types.ts";
@@ -197,4 +198,23 @@ test("rayHit: 광선이 처음 닿는 몸 (collider × height 상자), 거리·�
   assert.equal(rayHit({ x: NaN, y: 0, z: 20 }, { x: 1, y: 0, z: 0 }, 500, rows), undefined, "숫자가 아닌 자리는 닿지 않는다");
   assert.equal(rayHit({ x: 0, y: NaN, z: 20 }, { x: 1, y: 0, z: 0 }, 500, rows), undefined, "움직이지 않는 축이 숫자가 아니어도 닿지 않는다");
   assert.equal(rayHit(eye, { x: Infinity, y: 0, z: 0 }, 500, rows), undefined, "끝없는 방향은 없음");
+});
+
+test("screenRay: 화면에 보이는 점을 지나는 광선은 그 월드 점을 지나고, 화면 가운데는 바라보는 점을 향한다. orbit 이 없으면 undefined", () => {
+  const def = { world: { width: 2000, height: 2000, background: "#000" }, view: { width: 960, height: 540 }, camera: { follow: "x", orbit: { distance: 600, pitch: 50, yaw: -70, fov: 45 } } } as unknown as GameDef;
+  const game = { camera: { x: 0, y: 0, zoom: 1, look: { x: 400, y: 300, z: 20 } }, vars: {} };
+  const view = orbitView(def, game.camera, game.vars)!;
+  for (const w of [{ x: 400, y: 300, z: 20 }, { x: 520, y: 180, z: 0 }, { x: 250, y: 420, z: 75 }]) {
+    const at = projectPoint(view, { width: 960, height: 540 }, w.x, w.y, w.z)!;
+    const ray = screenRay(def, game, at)!;
+    const len = Math.sqrt(ray.dir.x * ray.dir.x + ray.dir.y * ray.dir.y + ray.dir.z * ray.dir.z);
+    assert.ok(Math.abs(len - 1) < 1e-9, "dir 은 길이 1");
+    // 눈 → 월드 점 방향이 광선 방향과 같다
+    const v = { x: w.x - ray.from.x, y: w.y - ray.from.y, z: w.z - ray.from.z }, d = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+    assert.ok(Math.abs(v.x / d - ray.dir.x) < 1e-9 && Math.abs(v.y / d - ray.dir.y) < 1e-9 && Math.abs(v.z / d - ray.dir.z) < 1e-9, JSON.stringify(w));
+  }
+  // 바닥 점 구하기 (문서의 공식)
+  const at = projectPoint(view, { width: 960, height: 540 }, 520, 180, 0)!, r = screenRay(def, game, at)!, k = -r.from.z / r.dir.z;
+  assert.ok(Math.abs(r.from.x + r.dir.x * k - 520) < 1e-6 && Math.abs(r.from.y + r.dir.y * k - 180) < 1e-6);
+  assert.equal(screenRay({ ...def, camera: { follow: "x" } } as GameDef, game, { x: 1, y: 1 }), undefined);
 });

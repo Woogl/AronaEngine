@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "sprite": "ginger_bread_cutter",
+  "components": {"look":{},"height":{}}
+}

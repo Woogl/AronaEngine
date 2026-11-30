@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "ui_list",
+  "components": {"achievement_list":{},"list":{"cols":2,"gap":8,"pad":8}},
+  "collider": {"w":452,"h":130},
+  "color": "#0000"
+}

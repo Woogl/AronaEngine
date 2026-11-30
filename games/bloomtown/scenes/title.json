@@ -231,7 +231,7 @@
   ],
   "hud": [
     {"text":"블룸타운","x":480,"y":104,"align":"center","size":64,"color":"#fffbe8"},
-    {"text":"길을 깔고 구역을 칠하면 도시가 스스로 자랍니다","x":480,"y":144,"align":"center","size":20,"color":"#fffbe8"},
+    {"text":"미션을 따라 작은 마을을 빌딩 숲 대도시로 키워요","x":480,"y":144,"align":"center","size":20,"color":"#fffbe8"},
     {"text":"클릭 · Space 로 시작","x":480,"y":490,"align":"center","size":22,"color":"#fff3b0"}
   ],
   "touch": {"buttons":["start"]}

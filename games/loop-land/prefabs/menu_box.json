@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "ui_list",
+  "collider": {"w":640,"h":340},
+  "color": "#00000000",
+  "components": {"menu":{},"list":{"cols":2,"gap":8,"pad":6}}
+}

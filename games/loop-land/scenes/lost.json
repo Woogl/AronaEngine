@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "initial": [],
+  "result": "lost",
+  "systems": [{"use":"focus","with":{"confirm":"pick","tap":"tap","event":"chose"}}],
+  "widgets": [
+    {"x":480,"y":270,"panel":{"w":620,"h":300}},
+    {"x":480,"y":330,"menu":[{"text":"다시 하기","goto":"play"},{"text":"처음으로","goto":"title"}]}
+  ],
+  "hud": [
+    {"text":"공원 문을 닫았어요","x":480,"y":180,"size":40,"color":"#ff9b9b"},
+    {"text":"{endText}","x":480,"y":230,"size":20}
+  ]
+}

@@ -17,7 +17,7 @@ import { terrainErrors } from "./terrain.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import { CHILDREN_TAG, dataDecls, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
-import { checkSchema, touchSchema, uiSchema, widgetsSchema } from "./schema.ts";
+import { checkSchema, cursorSchema, touchSchema, uiSchema, widgetsSchema } from "./schema.ts";
 import type { Blend, GameDef, SystemRegistry, TouchDef, WidgetButton } from "./types.ts";
 import { DIR_ACTIONS } from "./types.ts";
 
@@ -47,7 +47,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   need(def.id && typeof def.id === "string", "id: 문자열 필요");
   need(def.schemaVersion === undefined || def.schemaVersion === SCHEMA_VERSION, `schemaVersion ${def.schemaVersion}: 지금 버전은 ${SCHEMA_VERSION} (조립을 거치면 올라간다: npm run assemble)`);
   need(def.tickRate > 0, "tickRate: 양수 필요");
-  need(!(def.mouseLook && def.pointer), "mouseLook 과 pointer 는 함께 켜지 않는다 (마우스를 잠그면 포인터 위치가 멈춘다)");
+  for (const name of [undefined, ...Object.keys(def.scenes ?? {})]) {
+    const d = name === undefined ? def : sceneDef(def, name);
+    need(!(d.mouseLook && d.pointer), `${name === undefined ? "" : `scenes.${name}: `}mouseLook 과 pointer 는 한 씬에서 함께 켜지 않는다 (마우스를 잠그면 포인터 위치가 멈춘다. 메뉴 씬은 "mouseLook": false, "pointer": true)`);
+  }
   // 기본 데이터: 게임 목록·링크 미리보기에 쓰인다 (thumbnail 은 선택이고 검사는 봇이 필요해 gameContract 에서)
   need(typeof def.title === "string" && def.title.trim(), "title: 비어 있지 않은 문자열 필요");
   need(typeof def.description === "string" && def.description.trim(), "description: 비어 있지 않은 문자열 필요");
@@ -214,6 +217,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       for (const n of names) need(prefabs.has(n), `${path}: 없는 프리팹 "${n}"`);
     }
     if (p.sprite) need(isPicture(p.sprite), `prefabs.${name}.sprite: 없는 스프라이트/애니메이션 "${p.sprite}"`);
+    const own = !extendsChain(def, name).cycle ? resolvePrefab(def, name)?.components : undefined;
+    if (own?.screen) need(!own.button, `prefabs.${name}: screen 엔티티는 아직 button 과 함께 못 쓴다 (포인터는 월드 좌표다)`);
     for (const [c, values] of Object.entries(p.components ?? {})) {
       usedComponents.add(c);
       const fields = componentFields(def, c);
@@ -364,10 +369,14 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     const bad = checkSchema(touchSchema, t, where);
     for (const e of bad) need(false, e);
     if (bad.length) continue;
-    const bs = t.buttons ?? [];
-    for (const b of bs) need(Object.hasOwn(def.actions ?? {}, b), `${where}.buttons: 없는 액션 "${b}"`);
-    need(new Set(bs).size === bs.length, `${where}.buttons: 같은 액션을 두 번 적었다`);
-    for (const b of bs) need(!DIR_ACTIONS.includes(b), `${where}.buttons: 방향 액션 "${b}" 은 touch.move 가 누른다`);
+    for (const key of ["buttons", "leftButtons"] as const) {
+      const bs = t[key] ?? [];
+      for (const b of bs) need(Object.hasOwn(def.actions ?? {}, b), `${where}.${key}: 없는 액션 "${b}"`);
+      for (const b of bs) need(!DIR_ACTIONS.includes(b), `${where}.${key}: 방향 액션 "${b}" 은 touch.move 가 누른다`);
+    }
+    const all = [...(t.buttons ?? []), ...(t.leftButtons ?? [])];
+    need(new Set(all).size === all.length, `${where}.buttons·leftButtons: 같은 액션을 두 번 적었다`);
+    need(!t.leftButtons?.length || t.move === "none", `${where}.leftButtons: 왼쪽 아래는 이동 조작 자리라 move 가 "none" 일 때만 쓴다 (지금 "${t.move ?? "자동"}")`);
     need(!t.move || t.move === "none" || dirAction, `${where}.move: "${t.move}" 가 누를 방향 액션(left/right/up/down)이 없다`);
     need(t.move !== "sides" || ["left", "right"].every((d) => Object.hasOwn(def.actions ?? {}, d)), `${where}.move: "sides" 는 left·right 액션이 둘 다 있어야 한다`);
     need(t.stick === undefined || t.move === undefined || t.move === "stick", `${where}.stick: 조이스틱 모양은 move 가 "stick" 일 때만 쓴다 (지금 "${t.move}")`);
@@ -508,6 +517,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       if (w.slider) {
         sliderRefs(nd, `${at2}.slider`, w.slider);
         textRefs(nd, `${at2}.slider.text`, w.slider.text ?? "", d.vars);
+        if (w.slider.tip !== undefined) textRefs(nd, `${at2}.slider.tip`, w.slider.tip, d.vars);
         nd(w.slider.w === undefined || w.slider.w > 0, `${at2}.slider.w: 양수 필요`);
         buttonRefs(nd, `${at2}.slider`, w.slider);
         if (w.slider.emit !== undefined) widgetButtons.push({ text: "", emit: w.slider.emit });
@@ -520,6 +530,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         widgetButtons.push(b);
         nd(b.text !== "", `${where}.text: 글이 필요`);
         textRefs(nd, `${where}.text`, b.text, d.vars);
+        if (b.tip !== undefined) textRefs(nd, `${where}.tip`, b.tip, d.vars);
         nd(b.w === undefined || b.w > 0, `${where}.w: 양수 필요`);
         nd(b.goto !== undefined || b.push !== undefined || b.pop === true || b.emit !== undefined, `${where}: 고르면 할 일이 없다 (goto·push·pop·emit 중 하나)`);
         buttonRefs(nd, where, b);
@@ -571,8 +582,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         const have = def.components && Object.hasOwn(def.components, c) ? def.components[c] : undefined;
         nd(have && JSON.stringify(have) === JSON.stringify(decl.fields), `systems[${n}]: ${s.use} 의 전용 컴포넌트 components.${c} 가 없거나 다르다 (빌트인·모듈 시스템의 전용 컴포넌트는 npm run assemble 이 넣는다. 손으로 만든 정의는 withSystemComponents)`);
       }
-      if (sys.pointer) nd(def.pointer, `systems[${n}]: ${s.use} 는 game.json 에 "pointer": true 필요`);
-      const problem = r.errors.length ? undefined : sys.check?.(s.with ?? {}, def);
+      if (sys.pointer) nd(d.pointer, `systems[${n}]: ${s.use} 는 game.json(또는 이 씬)에 "pointer": true 필요`);
+      const problem = r.errors.length ? undefined : sys.check?.(s.with ?? {}, d);
       nd(!problem, `systems[${n}]: ${s.use} 의 ${problem}`);
     });
     // 이 씬에서 생길 수 있는 프리팹 중 자식이 있으면 이 씬의 systems 에 followParent 가 있어야 한다
@@ -686,6 +697,17 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         if (t.platform !== undefined) nd(!t.solid && !t.slope && !t.prefab, `tilemap.legend["${ch}"].platform: solid·slope·prefab 과 함께 쓰지 않는다`);
         if (t.slope !== undefined) nd((t.slope === "up" || t.slope === "down") && !t.solid && !t.prefab, `tilemap.legend["${ch}"].slope: "up" 또는 "down" 이고 solid·prefab 과 함께 쓰지 않는다`);
       }
+    }
+    // 마우스 커서: 그림은 2D 그림, 컴포넌트는 있는 것 (게임 것을 물려받은 씬도 이 씬의 컴포넌트로 본다)
+    const cursorErrs = d.cursor === undefined ? [] : checkSchema(cursorSchema, d.cursor, "cursor");
+    for (const e of cursorErrs) nd(false, e);
+    if (d.cursor && !cursorErrs.length) {
+      const cur = d.cursor;
+      for (const [where, name] of [["cursor.sprite", cur.sprite], ...Object.entries(cur.over ?? {}).map(([c, n]) => [`cursor.over.${c}`, n])]) {
+        const sp = Object.hasOwn(d.sprites ?? {}, name) ? d.sprites?.[name] : undefined;
+        nd(!!sp && !("bones" in sp || "solids" in sp || "model" in sp), `${where}: 없는 2D 그림 "${name}"`);
+      }
+      for (const c of Object.keys(cur.over ?? {})) nd(hasComponent(c), `cursor.over: 어떤 프리팹에도 없는 컴포넌트 "${c}"`);
     }
     if (d.camera) nd(hasComponent(d.camera.follow), `camera.follow: 어떤 프리팹에도 없는 컴포넌트 "${d.camera.follow}"`);
     const avoid = d.camera?.orbit?.avoid;

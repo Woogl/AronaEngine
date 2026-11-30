@@ -3,6 +3,7 @@ import { core } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
 import type { GameDef, State } from "../../engine/sim/types.ts";
 import { C } from "./components.gen.ts";
+import { clamp, len } from "../../engine/sim/math.ts";
 
 /** 시작만 누르고 아무것도 안 함 */
 export const idle: Policy = (s) => (s.scene === "title" ? ["start"] : []);
@@ -48,13 +49,13 @@ function pilot(s: State, def: GameDef, ship: string, side: number): string[] | u
   for (const [actions, mx, my] of MOVES) {
     let cost = 0;
     for (const k of LOOK) {
-      const x = Math.min(width, Math.max(0, p.x + mx * speed * k));
-      const y = Math.min(height, Math.max(0, p.y + my * speed * k));
+      const x = clamp(p.x + mx * speed * k, 0, width);
+      const y = clamp(p.y + my * speed * k, 0, height);
       for (const b of near) {
         const bx = b.x + (b.vx * k) / def.tickRate;
         const by = b.y + (b.vy * k) / def.tickRate;
         const reach = b.r + p.r + 6;
-        const d = Math.sqrt((bx - x) * (bx - x) + (by - y) * (by - y));
+        const d = len(bx - x, by - y);
         const near2 = (reach * 2 - d) / reach;
         if (d < reach * 2) cost += near2 * near2 * (k <= 6 ? 60 : 10) / k;
       }

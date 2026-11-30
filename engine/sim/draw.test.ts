@@ -672,3 +672,14 @@ test("label: wrap 이면 collider 폭에 맞춰 띄어쓰기에서(없으면 글
   d.prefabs.box.components = { label: { text: "one {coins}", size: 10 } };
   assert.deepEqual(buildFrame(d, createState(d, 1)).cmds.flatMap((c) => (c.k === "text" ? [c.text] : [])), ["one 3"], "글 속의 변수를 채운다");
 });
+
+test("screen 엔티티는 카메라·배율과 상관없이 view 좌표 그대로, HUD 위에 그린다", () => {
+  const d = def({ prefabs: { pin: { components: { screen: {} }, collider: { w: 10, h: 6 }, color: "#0f0" }, dot: { collider: { w: 10, h: 6 }, color: "#00f" } }, initial: [{ prefab: "pin", pos: { x: 20, y: 10 } }, { prefab: "dot", pos: { x: 20, y: 10 } }] });
+  const s = createState(d, 1);
+  s.camera = { x: 30, y: 20, zoom: 2 };
+  const cmds = buildFrame(d, s).cmds;
+  const rect = (color: string) => cmds.find((c) => c.k === "rect" && c.color === color) as { x: number; y: number; w: number } | undefined;
+  assert.deepEqual([rect("#0f0")!.x, rect("#0f0")!.y, rect("#0f0")!.w], [15, 7, 10], "화면 엔티티: pos 가 화면 자리, 배율 1");
+  assert.equal(rect("#00f"), undefined, "월드 엔티티는 카메라를 따른다 (여기서는 화면 밖)");
+  assert.ok(cmds.indexOf(cmds.find((c) => c.k === "rect" && c.color === "#0f0")!) > cmds.findIndex((c) => c.k === "text"), "HUD 위");
+});

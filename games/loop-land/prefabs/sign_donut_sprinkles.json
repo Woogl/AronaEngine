@@ -1,0 +1,1 @@
+{"$schema":"../../../schema/parts/prefabs.schema.json","extends":"donut_sprinkles","components":{"spin":{},"tween":{}}}

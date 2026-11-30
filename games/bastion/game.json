@@ -8,6 +8,7 @@
   "tickRate": 60,
   "world": {"width":1024,"height":576,"background":"#2ecc71"},
   "pointer": true,
+  "cursor": {"sprite":"cursor_arrow","over":{"button":"cursor_hand","card":"cursor_hand","skip":"cursor_hand"}},
   "actions": {
     "left": {"keys":["ArrowLeft","a"]},
     "right": {"keys":["ArrowRight","d"]},

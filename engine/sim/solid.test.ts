@@ -42,6 +42,10 @@ test("검증: 입체 조각의 도형·크기·자리·색, 3D 카메라와 빛�
   bad(solids({ size: [10, 0, 10] }), "solids[0].size");
   bad(solids({ at: [1, 2] }), "solids[0].at");
   bad(solids({ turn: [90] }), "solids[0].turn");
+  bad({ light: { shadow: { range: 0 } } }, "light.shadow");
+  bad({ light: { shadow: null } } as unknown as Partial<GameDef>, "light.shadow");
+  bad({ light: { fog: null } } as unknown as Partial<GameDef>, "light.fog");
+  bad({ light: { shadow: { range: 100, strength: 2 } } }, "light.shadow");
   bad({ sprites: { crate: { solids: [] } } }, "sprites.crate.solids");
   bad({ camera: { follow: "hero", orbit: { distance: 0 } } }, "camera.orbit.distance");
   bad({ camera: { follow: "hero", orbit: { distance: "nope" } } }, "camera.orbit.distance");
@@ -261,6 +265,16 @@ test("crossfade: 같은 모델의 다른 클립으로 바꾸면 seconds 동안 �
   assert.ok(p.from && p.from.mix > 0 && p.from.mix < 1, `넘어가는 중: ${p.from?.mix}`);
   for (let i = 0; i < 4; i++) s = step(d, builtinSystems, s, []);
   assert.equal(heroPose().from, undefined, "seconds 가 지나면 새 클립만");
+});
+
+test("그리기 목록: 3D 입체도 look.tint·mix 와 flash 로 색을 바꾼다 (따로 묶이고 mesh 명령에 tint·mix 가 실린다)", () => {
+  const base = def();
+  const d = def({
+    prefabs: { ...base.prefabs, glowing: { sprite: "crate", components: { look: { tint: "#ff0", mix: 0.4 } } }, hit: { sprite: "crate", components: { flash: { ticks: 3, color: "#fff" } } } },
+    initial: [{ prefab: "box", pos: { x: 1, y: 2 } }, { prefab: "glowing", pos: { x: 3, y: 4 } }, { prefab: "hit", pos: { x: 5, y: 6 } }, { prefab: "box", pos: { x: 7, y: 8 } }],
+  });
+  const meshes = buildFrame(d, createState(d, 1)).cmds.flatMap((c) => (c.k === "mesh" ? [c] : []));
+  assert.deepEqual(meshes.map((c) => [c.tint, c.mix, c.at.length / 9]), [[undefined, undefined, 2], ["#ff0", 0.4, 1], ["#fff", 1, 1]], "바꾸지 않는 입체끼리 한 묶음, 강조·번쩍임은 따로");
 });
 
 test("orbit.avoid: 바라보는 점과 눈 사이의 avoid 상자·지형 앞까지 카메라를 당기고, 트이면 따라가는 빠르기로 다시 물러난다", () => {

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"height":{"tall":50},"look":{"angle":300},"block":{}},
+  "collider": {"w":28,"h":28},
+  "sprite": "chair_a_wood"
+}

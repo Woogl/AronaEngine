@@ -4,6 +4,7 @@ import { renderText } from "../sim/locale.ts";
 import { DIR_ACTIONS as DIRS, type GameDef, type State, type TouchDef } from "../sim/types.ts";
 import { sceneDef } from "../sim/world.ts";
 import { FONT_FAMILY } from "./text-layer.ts";
+import { clamp, len } from "../sim/math.ts";
 
 /** 8방향 칸 (오른쪽부터 시계 방향, 화면 y 는 아래로) → 누를 방향 액션 */
 const SECTORS = [["right"], ["right", "down"], ["down"], ["down", "left"], ["left"], ["left", "up"], ["up"], ["up", "right"]];
@@ -64,19 +65,20 @@ export function touchLayout(def: GameDef, scene = ""): Required<TouchDef> {
   const d = sceneDef(def, scene);
   const own = scene ? def.scenes?.[scene]?.touch : undefined;
   const menu = (d.widgets ?? []).some((w) => w.button !== undefined || w.menu !== undefined);
-  const t: TouchDef = own ?? (menu ? { move: "none", buttons: [] } : (def.touch ?? {}));
+  const t: TouchDef = own ?? (menu ? { move: "none", buttons: [], leftButtons: [] } : (def.touch ?? {}));
   return {
-    move: t.move ?? (DIRS.some((a) => a in def.actions) && !def.pointer ? "stick" : "none"),
+    move: t.move ?? (DIRS.some((a) => a in def.actions) && !d.pointer ? "stick" : "none"),
     stick: t.stick ?? "floating",
-    buttons: t.buttons ?? Object.keys(def.actions).filter((a) => !DIRS.includes(a) && !def.actions[a].mouse?.length),
+    buttons: t.buttons ?? Object.keys(def.actions).filter((a) => !DIRS.includes(a) && !def.actions[a].mouse?.length && !t.leftButtons?.includes(a)),
+    leftButtons: t.leftButtons ?? [],
   };
 }
 
 /** 중심에서 (dx, dy) 만큼 민 손가락 → 8방향 칸 (오른쪽 0부터 시계 방향), 반지름 r 의 dead 안쪽은 -1.
  *  prev(지금 누르던 칸)를 주면 경계를 SECTOR_HOLD 만큼 넘어야 바뀌고, 데드존의 DEAD_HOLD 까지 들어와야 뗀다 */
 export function stickSector(dx: number, dy: number, r: number, dead = DEAD, prev = -1): number {
-  const len = Math.hypot(dx, dy);
-  if (len <= r * dead * (prev < 0 ? 1 : DEAD_HOLD)) return -1;
+  const mag = len(dx, dy);
+  if (mag <= r * dead * (prev < 0 ? 1 : DEAD_HOLD)) return -1;
   const a = Math.atan2(dy, dx);
   if (prev >= 0) {
     const off = Math.abs(((a - (prev * Math.PI) / 4 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
@@ -178,13 +180,15 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
   // ── 버튼: 이름은 액션 label (update 가 지금 언어로 채운다)
   //    sides 이동이면 left·right 도 버튼으로 아래 양쪽 모퉁이에 (따로 누르고, 옆으로 밀면 바뀐다)
   const sideDirs = layout.move === "sides" ? (["left", "right"] as const).filter(has) : [];
-  const buttons = [...sideDirs, ...layout.buttons].map((action, i) => {
+  const lefts = new Set(layout.leftButtons);
+  const buttons = [...sideDirs, ...layout.buttons, ...layout.leftButtons].map((action, i) => {
     const side = i < sideDirs.length ? sideDirs[i] : undefined;
+    const hand = lefts.has(action) ? ("left" as const) : ("right" as const);
     const node = el(`border-radius:${side ? "28%" : "50%"};background:${soft(fill, 30)};border:2px solid ${soft(edge, 55)};color:${ink};font:bold 15px ${FONT_FAMILY};display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;word-break:keep-all;overflow:hidden;pointer-events:auto`);
     if (side) node.dataset.side = side;
     else node.dataset.action = action;
     if (side === "right") node.dataset.touch = "sides"; // 이동 조작 표시 (스모크가 이 자리를 밀어 본다)
-    return { action, node, label: def.actions[action]?.label, size: 1, side };
+    return { action, node, label: def.actions[action]?.label, size: 1, side, hand };
   });
   const lit = (action: string, on: boolean) => {
     const b = buttons.find((x) => x.action === action);
@@ -200,13 +204,13 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
 
   /** 긴 이름은 글자를 줄여 두 줄까지 원 안에 넣는다 */
   function fitLabels() {
-    for (const b of buttons) b.node.style.fontSize = `${Math.round(b.size * (b.side ? 0.4 : Math.max(0.15, Math.min(0.26, 1.6 / Math.max(1, b.node.textContent?.length ?? 1)))))}px`;
+    for (const b of buttons) b.node.style.fontSize = `${Math.round(b.size * (b.side ? 0.4 : clamp(1.6 / Math.max(1, b.node.textContent?.length ?? 1), 0.15, 0.26)))}px`;
   }
   const place = () => {
     const vw = innerWidth, vh = innerHeight;
-    u = Math.max(48, Math.min(80, Math.round(Math.min(vw, vh) * 0.12)));
+    u = clamp(Math.round(Math.min(vw, vh) * 0.12), 48, 80);
     const m = Math.round(u * 0.45);
-    moveRadius = Math.max(60, Math.min(96, Math.round(u * 1.3))); // 엄지로 끝까지 밀 거리: 너무 짧으면 조금만 움직여도 끝까지 간다
+    moveRadius = clamp(Math.round(u * 1.3), 60, 96); // 엄지로 끝까지 밀 거리: 너무 짧으면 조금만 움직여도 끝까지 간다
     restCenter = { x: m + moveRadius * 1.15, y: vh - m - moveRadius * 1.15 };
     if (layout.move === "stick" && !floating && zone) {
       const reach = moveRadius * FIXED_REACH;
@@ -231,19 +235,21 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
       b.size = sideSize;
       Object.assign(b.node.style, { width: `${sideSize}px`, height: `${sideSize}px`, left: `${b.side === "left" ? m : vw - m - sideSize}px`, top: `${vh - m - sideSize}px`, padding: "0" });
     }
-    buttons.filter((b) => !b.side).forEach((b, i) => {
-      const size = i === 0 ? big : u;
-      const { dx, dy } = buttonSpot(i);
-      b.size = size;
-      Object.assign(b.node.style, { width: `${size}px`, height: `${size}px`, left: `${cx - dx * u - size / 2}px`, top: `${cy - dy * u - size / 2}px`, padding: `0 ${Math.round(size * 0.08)}px` });
-    });
+    for (const hand of ["right", "left"] as const)
+      buttons.filter((b) => !b.side && b.hand === hand).forEach((b, i) => {
+        const size = i === 0 ? big : u;
+        const { dx, dy } = buttonSpot(i);
+        const x = hand === "right" ? cx - dx * u : vw - cx + dx * u; // 왼손 버튼은 오른쪽 배치의 거울
+        b.size = size;
+        Object.assign(b.node.style, { width: `${size}px`, height: `${size}px`, left: `${x - size / 2}px`, top: `${cy - dy * u - size / 2}px`, padding: `0 ${Math.round(size * 0.08)}px` });
+      });
     fitLabels();
   };
 
   // ── 손가락: 누른 자리로 주인을 정하고, 움직임·뗌은 창에서 손가락 번호로 따라간다 (멀티터치). 터치는 누른 요소가 포인터를 잡아도 창까지 올라온다
   const moveTo = (x: number, y: number) => {
     let dx = x - moveCenter.x, dy = y - moveCenter.y;
-    const r = moveRadius, dist = Math.hypot(dx, dy);
+    const r = moveRadius, dist = len(dx, dy);
     if (layout.move === "stick" && floating && dist > r) {
       // 떠 있는 조이스틱 밖으로 끌면 받침이 손가락을 따라온다 (엄지가 미끄러져도 방향이 끊기지 않고, 되돌릴 때 바로 반대로 간다)
       moveCenter = { x: x - (dx / dist) * r, y: y - (dy / dist) * r };
@@ -253,7 +259,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
     setDirs(sectorDirs(sector, has));
     if (layout.move === "stick") {
       // 고정 조이스틱은 받침 밖으로 나가도 손잡이는 테두리에 머물고 기울기는 끝(1)까지
-      const k = Math.min(1, r / Math.max(1e-9, Math.hypot(dx, dy)));
+      const k = Math.min(1, r / Math.max(1e-9, len(dx, dy)));
       sink.stick((dx * k) / r, (dy * k) / r, ANALOG_DEAD);
       placeKnob(dx * k, dy * k);
     } else showArms();
@@ -279,7 +285,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
     const o = owners.get(e.pointerId);
     if (!o) return;
     if (o.kind === "move") {
-      o.moved ||= Math.hypot(e.clientX - o.x, e.clientY - o.y) >= moveRadius * DEAD; // 처음 댄 자리에서 (고정 조이스틱은 가운데가 아닌 데를 대도 탭일 수 있다)
+      o.moved ||= len(e.clientX - o.x, e.clientY - o.y) >= moveRadius * DEAD; // 처음 댄 자리에서 (고정 조이스틱은 가운데가 아닌 데를 대도 탭일 수 있다)
       return moveTo(e.clientX, e.clientY);
     }
     const now = buttonAt(e.clientX, e.clientY); // 옆 버튼으로 밀면 그 버튼으로 바뀐다
@@ -356,7 +362,7 @@ export function createTouchPad(def: GameDef, sink: TouchSink, onTap: () => void)
     layout: () => current,
     update(state: State) {
       // 판이 끝나면 숨긴다 (게임 종료 화면의 재시작 탭을 막지 않게)
-      const layout = state.status === "playing" ? touchLayout(def, state.scene) : { move: "none" as const, stick: "floating" as const, buttons: [] };
+      const layout = state.status === "playing" ? touchLayout(def, state.scene) : { move: "none" as const, stick: "floating" as const, buttons: [], leftButtons: [] };
       current = layout;
       const next = JSON.stringify(layout);
       if (next !== key) {

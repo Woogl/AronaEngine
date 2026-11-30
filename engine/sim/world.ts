@@ -10,6 +10,7 @@ import { streamGone, streamPlan, streamShown, streamStart, streamTick } from "./
 import { tileSpawns } from "./tilemap.ts";
 import { widgetSpawns } from "./kit.ts";
 import type { Component, Ctx, Entity, GameDef, MusicClock, PlayerInput, PostDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
+import { len } from "./math.ts";
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
 
@@ -268,8 +269,8 @@ export function parseInput(input: Iterable<string>, players = 1): { actions: Set
       const x = s ? Number(s[1]) : 0, y = s ? Number(s[2]) : 0;
       if (x === 0 && y === 0) continue;
       // 길이 1 을 넘지 않게 (정수 토큰이라 리플레이·기계마다 같은 값)
-      const len = Math.sqrt(x * x + y * y) / STICK_SCALE;
-      const k = len > 1 ? 1 / len : 1;
+      const mag = len(x, y) / STICK_SCALE;
+      const k = mag > 1 ? 1 / mag : 1;
       who.stick = { x: (x / STICK_SCALE) * k, y: (y / STICK_SCALE) * k };
     } else if (a.startsWith("^")) {
       const s = LOOK_TOKEN.exec(a);
@@ -319,9 +320,9 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     input: p.actions,
     pressed: new Set([...p.actions].filter((a) => !heldBy[i].has(a))),
     released: new Set([...heldBy[i]].filter((a) => !p.actions.has(a))),
-    pointer: baseDef.pointer && p.pointer ? screenToWorld(def, state.camera, p.pointer) : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라, iso 면 바닥 좌표)
+    pointer: def.pointer && p.pointer ? screenToWorld(def, state.camera, p.pointer) : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라, iso 면 바닥 좌표)
     stick: p.stick,
-    mouseLook: baseDef.mouseLook ? p.mouseLook : undefined,
+    mouseLook: def.mouseLook ? p.mouseLook : undefined,
   }));
   const merged = <K extends "input" | "pressed" | "released">(k: K) => (count === 1 ? each[0][k] : new Set(each.flatMap((p) => [...p[k]])));
   const store = state.ecs;

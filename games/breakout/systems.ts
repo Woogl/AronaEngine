@@ -1,11 +1,10 @@
 // Coral Break 전용 시스템: 패들 조작(키·마우스), 게임 규칙(반사·벽돌 체력·폭탄·아이템·콤보·서브·승패). 수치는 game.json 의 with 파라미터.
 import { core, numCol } from "../../engine/sim/ecs.ts";
-import { cosSin } from "../../engine/sim/math.ts";
+import { clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { num, ref, str, system, emits, arr, stageOf, tags } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry, Vec } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
-const len = (x: number, y: number) => Math.sqrt(x * x + y * y);
 
 /** 패들: 방향 키를 누르면 keySpeed 로, 마우스·손가락을 움직이면 그 x 를 따라간다 (한 틱에 pointerSpeed/tickRate 까지) */
 const paddleControl = system(
@@ -21,7 +20,7 @@ const paddleControl = system(
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) {
         if (k) c.vx[r] = k * p.keySpeed;
-        else if (pt && v[V.pointerOn]) c.vx[r] = Math.max(-p.pointerSpeed, Math.min(p.pointerSpeed, (pt.x - c.x[r]) * ctx.def.tickRate));
+        else if (pt && v[V.pointerOn]) c.vx[r] = clamp((pt.x - c.x[r]) * ctx.def.tickRate, -p.pointerSpeed, p.pointerSpeed);
         else c.vx[r] = 0;
       }
     }
@@ -62,7 +61,7 @@ const rules = system(
   "bump(a=공, b=block): 겹친 쪽으로 반사(한 틱 한 번) / paddle(a=공): 맞은 자리로 각도, 속도 +speedUp, 콤보 0 / zap(a=레이저, b=block): 레이저 삭제 / " +
     "brick 에 닿으면 hp-1: 남으면 cracked 그림·crackEvent, 0 이면 삭제·점수(points×(1+콤보×comboStep))·콤보+1·breakEvent, bomb 이면 bombRadius 안 벽돌도 연쇄로 깨고 boomEvent, dropChance 로 capsules 중 하나(lifeChance 면 lifeCapsule) / " +
     "catch(b=캡슐): wide·laser·slow 는 그 틱 수만큼, multi 는 공마다 ±multiSpread 도로 둘 더(최대 maxBalls), life 는 목숨+1, powerEvent / " +
-    "공이 다 없어지면 목숨-1·아이템 효과 끝, serveTicks 뒤 다시 서브(serveEvent). 깨지는 벽돌(brick)이 없으면 승리, 목숨이 없으면 패배",
+    "공이 다 없어지면 목숨-1·아이템 효과 끝, serveTicks 뒤 다시 서브(serveEvent). 깨지는 벽돌(brick)이 없으면 reefs=max(reefs, stage)·승리 (콤보마다 bestCombo=max), 목숨이 없으면 패배",
   (ctx, p) => {
     const v = vars(ctx.game);
     const tr = ctx.def.tickRate;
@@ -91,6 +90,7 @@ const rules = system(
       const gain = Math.round(pts[l.row] * (1 + v[V.combo] * p.comboStep));
       v[V.score] += gain;
       v[V.combo] += 1;
+      v[V.bestCombo] = Math.max(v[V.bestCombo], v[V.combo]); // 업적용 최고 기록 (save.vars)
       if (v[V.combo] >= p.comboShow) pop(at.x, at.y, `x${v[V.combo]} +${gain}`, p.comboColor);
       ctx.emit(p.breakEvent, id);
       ctx.destroy(id);
@@ -120,7 +120,7 @@ const rules = system(
       if (ev.type === p.paddle) {
         const ball = ctx.get(ev.a), padE = ctx.get(ev.b);
         if (!ball || !padE || ball.vel.y < 0) continue; // 이미 올라가는 공은 무시
-        const off = Math.max(-1, Math.min(1, (ball.pos.x - padE.pos.x) / (padE.collider.w / 2)));
+        const off = clamp((ball.pos.x - padE.pos.x) / (padE.collider.w / 2), -1, 1);
         v[V.rally] += 1;
         v[V.combo] = 0;
         const sp = speedNow(), vx = off * p.maxSideRatio;
@@ -199,7 +199,10 @@ const rules = system(
     }
     v[V.best] = Math.max(v[V.best], v[V.score]);
     if (v[V.lives] <= 0) return void (ctx.game.status = "lost");
-    if (ctx.rows(C.brick).every(({ t, row }) => !ctx.alive(t.ids[row]))) return void (ctx.game.status = "won");
+    if (ctx.rows(C.brick).every(({ t, row }) => !ctx.alive(t.ids[row]))) {
+      v[V.reefs] = Math.max(v[V.reefs], v[V.stage]); // 깬 산호초 (업적, save.vars)
+      return void (ctx.game.status = "won");
+    }
 
     // 패들 모양: 넓은 패들은 다른 프리팹 (그림·충돌 상자가 함께 바뀐다), 레이저면 포신 그림·gun.on
     if (pad) {

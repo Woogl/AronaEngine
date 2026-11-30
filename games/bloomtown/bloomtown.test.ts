@@ -29,6 +29,9 @@ function play(vars: Record<string, number | boolean> = {}) {
 }
 const cell = (s: State, c: number, r: number) => entitiesWith(s, C.cell).find((e) => e.components.cell.col === c && e.components.cell.row === r)?.components.cell;
 const month = Number((def.systems.find((x) => x.use === "runCity")?.with as { monthTicks: number }).monthTicks);
+const quest = def.systems.find((x) => x.use === "runMissions")?.with as { missions: { reward: number }[]; showTicks: number; every: number };
+/** 모든 도구가 열린 마지막 미션 (시청 짓기)부터 시작 */
+const open = { mission: quest.missions.length - 1 };
 /** 큰길은 10행 0~6열 (지도 왼쪽 끝이 바깥과 이어진다), 시작 카메라는 (8, 10), (4, 14) 는 호수 */
 
 test("숫자 키나 화면 아래 도구 막대를 누르면 그 도구를 고른다", () => {
@@ -36,6 +39,34 @@ test("숫자 키나 화면 아래 도구 막대를 누르면 그 도구를 고�
   assert.equal(sc.state.vars.tool, 3);
   assert.equal(sc.fork().hold(["use", "@150,516"], 1).wait(1).state.vars.tool, 2); // 막대 칸 하나는 96px
   assert.equal(sc.hold(["use", "@900,516"], 1).wait(1).state.vars.tool, 10);
+});
+
+test("미션은 하나씩 보이고, 마치면 보상을 받고 그 미션이 잠근 도구가 열린다", () => {
+  const sc = play();
+  assert.equal(sc.state.vars.missionNo, `1/${quest.missions.length}`);
+  assert.match(String(sc.state.vars.locked), / homes /);
+  const money = Number(sc.state.vars.money);
+  sc.tap("road");
+  for (let c = 7; c <= 14; c++) sc.hold(["use", at(sc.state, c, 10)], 1); // 큰길 7칸 + 8칸 = 15칸
+  sc.within(quest.showTicks + quest.every, (s) => s.vars.mission === 1, "첫 미션(길 15칸)을 마친다");
+  assert.equal(sc.state.vars.money, money - 80 + quest.missions[0].reward);
+  assert.doesNotMatch(String(sc.state.vars.locked), / homes /);
+  assert.ok(sc.events.some((e) => e.type === E.cleared));
+  assert.match(String(sc.state.vars.msg), /미션 완료/);
+});
+
+test("미션 목록(M)은 미션마다 한 줄을 보여 주고 다시 누르면 닫힌다", () => {
+  const sc = play({ mission: 2 }).tap("missions").wait(1);
+  assert.equal(sc.state.scene, "missions");
+  const rows = entitiesWith(sc.state, C.label).map((e) => String(e.components.label.text));
+  assert.equal(rows.length, quest.missions.length);
+  assert.match(rows[0], /^완료 1\./);
+  assert.match(rows[2], /^▶ 3\./);
+  assert.match(rows[3], /^· 4\./);
+  sc.wait(25).tap("use").wait(1);
+  assert.equal(sc.state.scene, "missions"); // 클릭으로는 닫지 않는다 (닫은 뒤 누른 채로 남아 칸에 도구를 쓰지 않게)
+  sc.tap("missions").wait(1);
+  assert.equal(sc.state.scene, "play");
 });
 
 test("길은 누른 채 끌면 지나는 칸마다 깔리고 칸마다 값이 든다", () => {
@@ -56,7 +87,7 @@ test("물에 길을 놓으면 다리가 되고 다리 값이 든다", () => {
 });
 
 test("구역은 바깥 큰길과 이어진 길에 닿고 전기가 들어야 건물이 자란다", () => {
-  const sc = play();
+  const sc = play(open);
   use(sc, "homes", 7, 11); // 큰길 끝 (6,10) 과 닿지 않는다 (대각선)
   use(sc, "power", 5, 11); // 큰길 (5,10) 옆
   sc.wait(month * 4);
@@ -70,7 +101,7 @@ test("구역은 바깥 큰길과 이어진 길에 닿고 전기가 들어야 건
 });
 
 test("발전소가 없으면 이어진 구역도 자라지 않고 까닭을 알려 준다", () => {
-  const sc = play();
+  const sc = play(open);
   use(sc, "homes", 6, 11);
   sc.wait(month * 4);
   assert.equal(cell(sc.state, 6, 11)?.linked, true);
@@ -79,7 +110,7 @@ test("발전소가 없으면 이어진 구역도 자라지 않고 까닭을 알�
 });
 
 test("건물이 자라면 그 칸에 층 그림이 위로 쌓인다", () => {
-  const sc = play();
+  const sc = play(open);
   use(sc, "power", 5, 11);
   use(sc, "homes", 6, 11);
   use(sc, "park", 7, 11); // 땅값이 1 이면 1층까지만 오른다
@@ -92,10 +123,10 @@ test("건물이 자라면 그 칸에 층 그림이 위로 쌓인다", () => {
   assert.ok(lifts[lifts.length - 1] > lifts[0]);
 });
 
-test("학교·경찰서·시청은 인구 단계가 되기 전에는 잠겨 있다", () => {
+test("도구는 그것을 잠근 미션을 마치기 전에는 쓸 수 없다", () => {
   const sc = play();
   const money = Number(sc.state.vars.money);
-  use(sc, "school", 6, 11);
+  use(sc, "homes", 6, 11);
   assert.equal(cell(sc.state, 6, 11)?.kind, "grass");
   assert.equal(sc.state.vars.money, money);
   assert.match(String(sc.state.vars.msg), /잠겨/);
@@ -114,18 +145,18 @@ test("세율을 올리면 세율이 오르고 수요가 준다", () => {
 });
 
 test("공공 건물을 허물면 값의 절반을 돌려받는다", () => {
-  const sc = use(play(), "power", 5, 11);
+  const sc = use(play(open), "power", 5, 11);
   const money = Number(sc.state.vars.money);
   use(sc, "bulldoze", 5, 11);
   assert.equal(cell(sc.state, 5, 11)?.kind, "grass");
   assert.equal(sc.state.vars.money, money - 1 + 300);
 });
 
-test("시청을 지으면 이긴다", () => {
-  const sc = play({ milestone: 3, money: 9000 });
+test("마지막 미션(시청 짓기)을 마치면 이긴다", () => {
+  const sc = play({ ...open, money: 9000 });
   assert.equal(sc.state.status, "playing");
   use(sc, "hall", 5, 11);
-  assert.equal(sc.state.status, "won");
+  sc.within(quest.showTicks + quest.every + 2, (s) => s.status === "won", "시청을 세고 이긴다");
 });
 
 test("빚이 너무 많은 채로 여러 달이 지나면 진다", () => {

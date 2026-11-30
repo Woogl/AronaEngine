@@ -4,7 +4,8 @@ import { viewRow } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
 import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { C, V, vars } from "./components.gen.ts";
-import { course, pilotInput, span, type Craft } from "./systems.ts";
+import { course, pilotInput, type Craft } from "./systems.ts";
+import { len } from "../../engine/sim/math.ts";
 
 const withComp = (s: State, comp: string): Entity[] => s.ecs.tables.filter((t) => t.components.includes(comp)).flatMap((t) => t.ids.map((_, r) => viewRow(t, r)));
 const player = (s: State) => withComp(s, C.player)[0];
@@ -26,9 +27,9 @@ export const racer: Policy = (s, def) => {
   if (!me) return ["start"];
   const wps = course(withComp(s, C.wp).sort((a, b) => a.id - b.id).map((e) => e.pos));
   const q = { x: num(me, "tilt", "x"), y: num(me, "tilt", "y"), z: num(me, "tilt", "z"), w: has(me, "tilt") ? num(me, "tilt", "w") : 1 };
-  const fx = 1 - 2 * (q.y * q.y + q.z * q.z), fy = 2 * (q.x * q.y + q.w * q.z), len = span(fx, fy) || 1;
+  const fx = 1 - 2 * (q.y * q.y + q.z * q.z), fy = 2 * (q.x * q.y + q.w * q.z), mag = len(fx, fy) || 1;
   const speed = num(me, "car", "speed");
-  const out = pilotInput(wps, num(me, "racer", "passed") % wps.length, me.pos, { x: fx / len, y: fy / len }, speed, 0, craft(def));
+  const out = pilotInput(wps, num(me, "racer", "passed") % wps.length, me.pos, { x: fx / mag, y: fy / mag }, speed, 0, craft(def));
   const keys: string[] = [];
   if (out.steer > 0.15) keys.push("right");
   if (out.steer < -0.15) keys.push("left");

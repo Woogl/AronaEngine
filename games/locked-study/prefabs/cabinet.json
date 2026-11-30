@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"height":{"tall":40},"look":{"angle":180},"spot":{"id":"cabinet","say":"작은 장 살펴보기"},"block":{}},
+  "collider": {"w":40,"h":40},
+  "sprite": "cabinet_small_decorated"
+}

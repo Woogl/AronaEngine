@@ -1345,21 +1345,20 @@
       "with": {
         "tag": "player",
         "rig": "rig",
-        "beam": "beam",
-        "flame": "flame",
+        "yaw": "camYaw",
+        "view": "camFov",
         "ahead": 130,
         "lift": 50,
         "turnRate": 5,
         "fov": 52,
         "fovSpeed": 16,
-        "fovBoost": 10,
         "fovRate": 3,
         "top": 1300,
-        "beamAhead": 260,
-        "flameBack": 66,
-        "flameLift": 16
+        "boost": "boosting",
+        "fovBoost": 10
       }
-    }
+    },
+    {"use":"lamps","with":{"tag":"player","beam":"beam","flame":"flame","beamAhead":260,"flameBack":66,"flameLift":16}}
   ],
   "hud": [
     {"text":"{place}/{racers}","x":28,"y":18,"size":46,"color":"#ffffff"},

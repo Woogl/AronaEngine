@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "sprite": "burger_cheese_double",
+  "components": {"look":{},"height":{}}
+}

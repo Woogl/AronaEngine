@@ -1,6 +1,6 @@
 // Gloomspire 전용 시스템 (게임 규칙): 구역 도착·칼 공격·적 행동·보스·피해·유물·문. 빌트인·기능 모듈은 game.json systems 의 use 로만 켠다.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
-import { angleOf, cosSin } from "../../engine/sim/math.ts";
+import { angleOf, clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { arr, dict, emits, num, obj, opt, ref, str, system } from "../../engine/sim/params.ts";
 import { groundAt, hazardAt, solidAt, tileAt } from "../../engine/sim/tilemap.ts";
 import type { Ctx, Entity, SystemRegistry } from "../../engine/sim/types.ts";
@@ -348,8 +348,8 @@ const foes = system(
           ctx.setField(id, F.look.alpha, 1);
           if ((ticks?.[r] ?? 0) >= 30) ctx.setFsm(id, "chase");
         } else if (h) {
-          const len = Math.sqrt(dx * dx + dy * dy) || 1;
-          [c.vx[r], c.vy[r]] = [(dx / len) * p.ghostSpeed, (dy / len) * p.ghostSpeed];
+          const mag = len(dx, dy) || 1;
+          [c.vx[r], c.vy[r]] = [(dx / mag) * p.ghostSpeed, (dy / mag) * p.ghostSpeed];
           c.facing[r] = sign(dx);
         }
       }
@@ -537,20 +537,20 @@ const forestFoes = system(
         const [, s] = cosSin((tk * 4) % 360);
         [c.vx[r], c.vy[r]] = [0, s * 12];
         if (h && h.y > c.y[r] && near(c.x[r], c.y[r], p.birdSight, 220)) {
-          const dx = h.x - c.x[r], dy = h.y - c.y[r], len = Math.sqrt(dx * dx + dy * dy) || 1;
-          [c.vx[r], c.vy[r]] = [(dx / len) * p.diveSpeed, (dy / len) * p.diveSpeed];
+          const dx = h.x - c.x[r], dy = h.y - c.y[r], mag = len(dx, dy) || 1;
+          [c.vx[r], c.vy[r]] = [(dx / mag) * p.diveSpeed, (dy / mag) * p.diveSpeed];
           c.facing[r] = sign(dx);
           ctx.setFsm(id, "dive");
         }
       } else if (st === "dive") {
         if (tk >= p.diveTicks) ctx.setFsm(id, "rise");
       } else {
-        const dx = homeX - c.x[r], dy = homeY - c.y[r], len = Math.sqrt(dx * dx + dy * dy);
-        if (len < 4) {
+        const dx = homeX - c.x[r], dy = homeY - c.y[r], mag = len(dx, dy);
+        if (mag < 4) {
           [c.x[r], c.y[r], c.vx[r], c.vy[r]] = [homeX, homeY, 0, 0];
           ctx.setFsm(id, "perch");
         } else {
-          [c.vx[r], c.vy[r]] = [(dx / len) * p.riseSpeed, (dy / len) * p.riseSpeed];
+          [c.vx[r], c.vy[r]] = [(dx / mag) * p.riseSpeed, (dy / mag) * p.riseSpeed];
           c.facing[r] = sign(dx);
         }
       }
@@ -709,10 +709,10 @@ const blades = system({ hit: ref("prefab"), wallProbe: num(), homeRange: num() }
           if (d < bestD) [best, bestD] = [f, d];
         }
         if (best) {
-          const speed = Math.sqrt(c.vx[r] * c.vx[r] + c.vy[r] * c.vy[r]);
+          const speed = len(c.vx[r], c.vy[r]);
           const now = angleOf(c.vx[r], c.vy[r]), want = angleOf(best.x - c.x[r], best.y - c.y[r]);
           const diff = ((want - now + 540) % 360) - 180;
-          const [vx, vy] = cosSin(now + Math.max(-turn[r], Math.min(turn[r], diff)));
+          const [vx, vy] = cosSin(now + clamp(diff, -turn[r], turn[r]));
           [c.vx[r], c.vy[r]] = [vx * speed, vy * speed];
         }
       }
@@ -720,8 +720,8 @@ const blades = system({ hit: ref("prefab"), wallProbe: num(), homeRange: num() }
         c.facing[r] = 1;
         ctx.setField(id, F.look.angle, angleOf(c.vx[r], c.vy[r]));
       } else if (Math.abs(c.vx[r]) > 1) c.facing[r] = sign(c.vx[r]);
-      const len = Math.sqrt(c.vx[r] * c.vx[r] + c.vy[r] * c.vy[r]) || 1;
-      if (solidAt(ctx.def, c.x[r] + (c.vx[r] / len) * p.wallProbe, c.y[r] + (c.vy[r] / len) * p.wallProbe)) {
+      const mag = len(c.vx[r], c.vy[r]) || 1;
+      if (solidAt(ctx.def, c.x[r] + (c.vx[r] / mag) * p.wallProbe, c.y[r] + (c.vy[r] / mag) * p.wallProbe)) {
         ctx.spawn(p.hit, { at: id });
         ctx.destroy(id);
       }
@@ -859,7 +859,7 @@ const souls = system(
     const c = core(t), free = numCol(t, F.soul_orb.free);
     for (let r = 0; r < t.ids.length && hp0; r++) {
       if (!free?.[r]) continue;
-      const dx = hp0.x - c.x[r], dy = hp0.y - c.y[r], d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const dx = hp0.x - c.x[r], dy = hp0.y - c.y[r], d = len(dx, dy) || 1;
       [c.vx[r], c.vy[r]] = [(dx / d) * p.pull, (dy / d) * p.pull];
     }
   }
@@ -944,7 +944,7 @@ const soulMenu = system(
     if (ctx.pressed.has(p.right)) col += 1;
     if (ctx.pressed.has(p.up)) row = 0;
     if (ctx.pressed.has(p.down)) row = 1;
-    col = Math.max(0, Math.min(rows[row].length - 1, col));
+    col = Math.max(0, Math.min(rows[row].length - 1, col)); // 빈 목록이면 0 (clamp 는 hi 인 -1)
     v[V.soulPick] = row ? p.actives.length + col : col;
     const name = rows[row][col], sd = soulOf(ctx, name), owned = listHas(v[V.souls], name);
     if (owned && sd && ctx.pressed.has(p.toggle)) {
@@ -1208,8 +1208,8 @@ const crows = system({ sight: num(), flySpeed: num() }, "까마귀: 주인공을
         c.sprite[r] = "crow_fly";
         c.animStart[r] = ctx.game.sceneTick;
       }
-      const len = Math.sqrt(dx * dx + dy * dy) || 1;
-      [c.vx[r], c.vy[r]] = [(dx / len) * p.flySpeed, (dy / len) * p.flySpeed];
+      const mag = len(dx, dy) || 1;
+      [c.vx[r], c.vy[r]] = [(dx / mag) * p.flySpeed, (dy / mag) * p.flySpeed];
       if (Math.abs(dx) > 2) c.facing[r] = sign(dx);
     }
   }

@@ -11,6 +11,16 @@ export function isoProject(iso: IsoDef, x: number, y: number): Vec {
   return { x: ((x - y) * iso.tileW) / (2 * iso.cell), y: ((x + y) * iso.tileH) / (2 * iso.cell) };
 }
 
+/** v 를 lo~hi 안으로 (lo > hi 면 hi) */
+export function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+/** 벡터 (x, y) 의 길이. 거리는 len(bx - ax, by - ay). Math.hypot 은 엔진마다 결과가 달라 쓰지 않는다 */
+export function len(x: number, y: number): number {
+  return Math.sqrt(x * x + y * y);
+}
+
 /** 결정론 [cos, sin] (도 단위). 90° 단위로 접은 뒤 테일러 다항식(오차 약 1e-15)으로 계산한다.
  *  cos(-θ) === cos(θ), sin(-θ) === -sin(θ) 가 비트 단위로 성립하고, -0 은 돌려주지 않는다. */
 export function cosSin(deg: number): [number, number] {

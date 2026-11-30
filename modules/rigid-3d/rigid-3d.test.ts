@@ -243,6 +243,29 @@ test("원점에서 멀어도 (4km 도시의 끝, 88,000 px) 차와 상자가 원
   }
 });
 
+test("upright: 뒤집힌 차는 ticks 틱 뒤에 보던 쪽 그대로 바로 서고 event 를 낸다. 바로 선 차는 건드리지 않는다", () => {
+  // 차를 x 축 둘레로 180도 뒤집어 떨어뜨린다 (지붕이 땅에). 보던 쪽은 +x 그대로
+  const make = (tilt: Record<string, number>) =>
+    withSystemComponents({ ...game([{ prefab: "car", pos: { x: 500, y: 500 }, components: { stuck: {}, height: { z: 30 }, tilt } }]), systems: [{ use: "rigid3d" }, { use: "upright", with: { tag: "driver", ticks: 30, lift: 20, event: "righted" } }] }, systems).def;
+  const flipped = make({ x: 1, y: 0, z: 0, w: 0 });
+  assert.deepEqual(validateDef(flipped, systems), []);
+  let s = createState(flipped, 1), at = -1;
+  for (let i = 0; i < 200 && at < 0; i++) {
+    s = step(flipped, systems, s, []);
+    if (s.events.some((e) => e.type === "righted" && e.a === one(s, "car").id)) at = i;
+  }
+  assert.ok(at >= 29, `ticks 틱이 지나야 세운다 (${at})`);
+  s = run(flipped, 120, s);
+  const car = one(s, "car"), tx = Number(car.components.tilt.x), ty = Number(car.components.tilt.y), up = 1 - 2 * (tx * tx + ty * ty);
+  assert.ok(up > 0.95 && car.components.car.wheels === 4, `바로 섰다 (up ${up}, 바퀴 ${car.components.car.wheels})`);
+  assert.equal(s.events.filter((e) => e.type === "righted").length, 0, "선 뒤에는 다시 세우지 않는다");
+  // 처음부터 바로 선 차: 이벤트 없음
+  const fine = make({ x: 0, y: 0, z: 0, w: 1 });
+  let t = createState(fine, 1), righted = 0;
+  for (let i = 0; i < 200; i++) righted += (t = step(fine, systems, t, [])).events.filter((e) => e.type === "righted").length;
+  assert.equal(righted, 0);
+});
+
 test("검증: 모르는 kind, height 없는 body3d, dynamic 이 아닌 car, 네모가 아닌 car 는 오류", () => {
   const def = game([]);
   def.prefabs.crate = { ...BASE.crate, components: { ...BASE.crate.components, body3d: { kind: "static" } } };

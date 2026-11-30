@@ -3,6 +3,7 @@
 // 진짜 입력이 예측과 다르면 그 틱으로 되감아 다시 돌린다 (롤백: step 이 받은 State 를 고치지 않으므로 지난 State 를 그대로 들고 있다). rollback 이 0 이면 예측 없이 모든 입력을 기다린다 (락스텝).
 import { asPlayer, hashState, step } from "./world.ts";
 import type { GameDef, GameEvent, State, SystemRegistry } from "./types.ts";
+import { clamp } from "./math.ts";
 
 export interface NetConfig {
   players: number; // 함께 하는 인원 (기기마다 한 명, game.json players.count 이하)
@@ -230,7 +231,7 @@ export function netReceive(s: NetSession, raw: unknown): boolean {
     s.last[p] = tokens;
     s.have[p]++;
   }
-  const lead = Math.max(-MAX_AHEAD, Math.min(MAX_AHEAD, m.lead));
+  const lead = clamp(m.lead, -MAX_AHEAD, MAX_AHEAD);
   s.skew[p] += ((leadOver(s, p) - lead) / 2 - s.skew[p]) * SKEW_BLEND;
   if (Array.isArray(m.hash) && whole(m.hash[0]) && typeof m.hash[1] === "string" && m.hash[1].length <= MAX_TOKEN_CHARS && m.hash[0] % HASH_EVERY === 0 && m.hash[0] <= netTick(s) + MAX_AHEAD) s.theirs.set(m.hash[0], m.hash[1]);
   return true;
