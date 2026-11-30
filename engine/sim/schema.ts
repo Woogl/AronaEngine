@@ -430,6 +430,8 @@ export function gameSchema(registry: SystemRegistry): S {
               spread: { ...num, description: "퍼짐 각도(도), 기본 360" },
               blend: { enum: ["normal", "add", "multiply", "screen"], description: "섞는 방식, 기본 normal. add 면 겹칠수록 밝게 (불꽃·빛)" },
               stretch: { ...num, description: "3D: 날아가는 쪽으로 size 의 몇 배로 늘인다, 기본 1" },
+              solid: { ...bool, description: "벽·바닥·강체에 튀는 조각 (연출만)" },
+              bounce: { ...num, description: "solid 탄성 0~1" },
             },
             ["speed", "lifespan", "colors"],
           ),
