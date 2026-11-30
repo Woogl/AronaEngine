@@ -669,6 +669,7 @@ function openMenu(ctx: Ctx, p: P, cat: string) {
   closePanel(ctx);
   const v = vars(ctx.game);
   v[V.mode] = "menu";
+  v[V.menuCat] = cat;
   v[V.msg] = ""; // 안내 글이 창 제목을 덮지 않게
 
   const vw = ctx.def.view?.width ?? 960;
@@ -1866,6 +1867,14 @@ function numberKeys(ctx: Ctx, p: P) {
     } else if (i < TOOLS.length) useTool(ctx, p, TOOLS[i][0]);
   });
 }
+/** 게임패드의 짓기 버튼: 짓기 창이 없으면 첫 짓기 창, 열려 있으면 다음 짓기로 (숫자 키 대신) */
+function nextTool(ctx: Ctx, p: P) {
+  const v = vars(ctx.game);
+  if (v[V.mode] === "build") return;
+  const menus = TOOLS.filter(([k]) => k !== "staff"); // 청소부 고용은 창 없이 바로 돈을 쓰므로 돌아가며 열지 않는다
+  const i = v[V.mode] === "menu" ? menus.findIndex(([k]) => k === v[V.menuCat]) : -1;
+  useTool(ctx, p, menus[(i + 1) % menus.length][0]);
+}
 /** 패널 글 (정보 창은 매 틱 새로) */
 function refreshInfo(ctx: Ctx, p: P) {
   const v = vars(ctx.game);
@@ -1959,6 +1968,7 @@ const park = system(
       if (v[V.mode] !== "menu" && v[V.mode] !== "info") moveCursor(ctx, p);
       for (const ev of ctx.events(p.ui.pick)) onPick(ctx, p, getStr(ctx, ev.a, F.pick.key));
       numberKeys(ctx, p);
+      if (ctx.pressed.has("tools")) nextTool(ctx, p);
       if (v[V.mode] === "build" && ctx.pressed.has("undo")) buildAction(ctx, p, "undo");
       if (v[V.mode] === "build" && ctx.pressed.has("done")) buildAction(ctx, p, "finish");
       if (ctx.pressed.has("back")) {

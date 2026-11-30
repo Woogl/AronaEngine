@@ -21,8 +21,8 @@
     "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"],"label":"시작"},
     "zoomin": {"keys":["e","="],"pad":["RB"],"mouse":["wheelUp"],"label":"확대"},
     "zoomout": {"keys":["q","-"],"pad":["LB"],"mouse":["wheelDown"],"label":"축소"},
-    "taxup": {"keys":["]","x"],"label":"세금 ▲"},
-    "taxdown": {"keys":["[","z"],"label":"세금 ▼"},
+    "taxup": {"keys":["]","x"],"pad":["RT"],"label":"세금 ▲"},
+    "taxdown": {"keys":["[","z"],"pad":["LT"],"label":"세금 ▼"},
     "view": {"keys":["v","Tab"],"pad":["Y"],"label":"보기"},
     "road": {"keys":["1"]},
     "homes": {"keys":["2"]},
@@ -96,11 +96,11 @@
   "locale": {
     "strings": {
       "start": {"keys":"클릭 · Space 로 시작","touch":"탭해서 시작","pad":"A 버튼으로 시작"},
-      "tax": {"keys":"세금 {tax}% ( [ ] )","touch":"세금 {tax}%"},
-      "taxHow": {"keys":"세금([ ])","touch":"세금"},
+      "taxHow": {"keys":"세금([ ])","touch":"세금(▼▲ 탭)","pad":"세금(LT RT)"},
       "view": {"keys":"보기: {viewName} (V)","touch":"보기: {viewName}","pad":"보기: {viewName} (Y)"},
       "missionsKey": {"keys":"M 미션 목록","touch":"미션 버튼: 목록","pad":"Back: 미션 목록"},
-      "missionsClose": {"keys":"M · Esc 로 닫기","touch":"닫기 버튼으로 닫기","pad":"B 로 닫기"}
+      "missionsClose": {"keys":"M · Esc 로 닫기","touch":"닫기 버튼으로 닫기","pad":"B 로 닫기"},
+      "taxKeys": {"keys":"[ ]","touch":"▼▲ 탭","pad":"LT RT"}
     }
   },
   "startScene": "title",
@@ -333,6 +333,8 @@
         "bridgeCost": 60,
         "taxUp": "taxup",
         "taxDown": "taxdown",
+        "taxDownBox": {"x":228,"y":36,"w":26,"h":26},
+        "taxUpBox": {"x":287,"y":36,"w":26,"h":26},
         "tax": [0,20],
         "view": "view",
         "views": 4,
@@ -591,7 +593,11 @@
     {"text":"$ {money}","x":20,"y":32,"size":24,"color":"#ffe27a"},
     {"text":"{flow}","x":20,"y":56,"size":16,"color":"#d9f7c9"},
     {"text":"인구 {pop} · 일자리 {jobs}","x":200,"y":32,"size":20},
-    {"text":"{@tax}","x":200,"y":56,"size":16,"color":"#e8f1ff"},
+    {"text":"세금","x":200,"y":56,"size":16,"color":"#e8f1ff"},
+    {"text":"▼","x":234,"y":56,"size":16,"color":"#ffe27a"},
+    {"text":"{tax}%","x":271,"y":56,"size":16,"align":"center","color":"#e8f1ff"},
+    {"text":"▲","x":293,"y":56,"size":16,"color":"#ffe27a"},
+    {"text":"{@taxKeys}","x":318,"y":56,"size":13,"color":"#c9d8ea"},
     {"text":"{year}년 {month}월","x":940,"y":32,"size":20,"align":"right"},
     {"text":"주거","x":440,"y":30,"size":14,"color":"#9ff0a8"},
     {"bar":{"value":"demandR","max":"demandMax","w":70,"h":8,"back":"#00000055"},"x":478,"y":21,"color":"#5bd16a"},
