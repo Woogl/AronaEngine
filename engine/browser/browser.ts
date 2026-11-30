@@ -133,8 +133,9 @@ function createPlays(game: string) {
   };
 }
 
-/** __engine.shown() 이 기다리는 프레임 수 상한 (넘으면 그리기가 실패하는 것으로 보고 거부한다) */
-const SHOWN_MAX_FRAMES = 600;
+/** __engine.shown() 이 기다리는 시간 상한 ms (넘으면 그리기가 실패하는 것으로 보고 거부한다).
+ *  프레임 수로 세지 않는다: 소프트웨어 GPU(CI)는 큰 3D 화면 한 장에 몇 초가 걸려, 느릴 뿐인 그리기를 실패로 잘못 본다 */
+const SHOWN_MAX_MS = 60_000;
 /** 캔버스 픽셀 수 상한 (2560×1440) */
 const MAX_CANVAS_PIXELS = 2560 * 1440;
 
@@ -553,12 +554,13 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     shown: () =>
       new Promise<void>((done, fail) => {
         // 지금 오르는 중인 프레임은 이전 상태일 수 있다: 그 뒤에 그린 프레임까지 두 장이 오른 다음 프레임에 끝낸다
-        let on = renderer, until = (on?.presented() ?? 0) + 2, frames = 0;
+        let on = renderer, until = (on?.presented() ?? 0) + 2;
+        const since = performance.now();
         const wait = () => {
           if (!renderer) return done(); // 화면을 못 그리는 상태 (안내를 띄웠거나 장치를 다시 만드는 중)
           if (renderer !== on) (on = renderer), (until = on.presented() + 2); // 렌더러를 다시 만들었다: 새 렌더러의 프레임으로 다시 센다
           if (on.presented() >= until) return void requestAnimationFrame(() => done());
-          if (++frames > SHOWN_MAX_FRAMES) return fail(new Error(`shown: ${SHOWN_MAX_FRAMES}프레임을 기다려도 화면에 오르지 않았다 (그리기가 실패하고 있다: 콘솔 오류를 본다)`));
+          if (performance.now() - since > SHOWN_MAX_MS) return fail(new Error(`shown: ${SHOWN_MAX_MS / 1000}초를 기다려도 화면에 오르지 않았다 (그리기가 실패하고 있다: 콘솔 오류를 본다)`));
           requestAnimationFrame(wait);
         };
         wait();

@@ -37,10 +37,11 @@ export interface Replay {
 }
 
 /** 게임을 열고 일시정지·저장 삭제 후 seed 로 리셋한 상태에서 돌려준다. sound 가 아니면 음소거.
+ *  view: 창 크기 (화면을 찍지 않고 해시만 볼 때는 작게: 소프트웨어 GPU 는 픽셀 수만큼 느리다).
  *  Firefox(launchBrowser("firefox"))는 WebGPU 를 껐으니 렌더러를 따지지 않고 시뮬레이션만 돌려 해시를 본다 */
-export async function openReplay(browser: Browser, id: string, seed: number, { scale = 1, sound = false } = {}): Promise<Replay> {
+export async function openReplay(browser: Browser, id: string, seed: number, { scale = 1, sound = false, view = { width: 1600, height: 1200 } } = {}): Promise<Replay> {
   const render = browser.browserType().name() !== "firefox";
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: scale });
+  const page = await browser.newPage({ viewport: view, deviceScaleFactor: scale });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   // 렌더러를 따지지 않을 때는 WebGPU 미지원 안내(browser.ts 의 console.error)만 오류로 치지 않는다
