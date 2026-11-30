@@ -250,6 +250,8 @@ export interface TouchDef {
   stick?: "fixed" | "floating";
   /** 오른쪽 아래 버튼으로 둘 액션 (첫 번째가 구석의 큰 버튼, 나머지는 둘레). 이름은 액션 label. 없으면 방향도 마우스도 아닌 액션 모두 */
   buttons?: string[];
+  /** 왼쪽 아래 버튼으로 둘 액션 (buttons 의 거울 자리: 첫 번째가 구석의 큰 버튼). move 가 "none" 일 때만 (왼쪽 아래가 비어 있을 때). 없으면 없음 */
+  leftButtons?: string[];
 }
 
 /** 씬: 게임 정의의 일부를 덮어쓴다. 씬에 들어갈 때 엔티티를 새로 만들고 vars 를 덮어쓴다.

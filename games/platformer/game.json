@@ -18,7 +18,7 @@
     "pause": {"keys":["Escape","p"],"pad":["Start"],"label":"{@btnPause}"},
     "tap": {"keys":[],"mouse":["left"]}
   },
-  "touch": {"move":"none","buttons":["slide","jump","pause"]},
+  "touch": {"move":"none","buttons":["slide","pause"],"leftButtons":["jump"]},
   "vars": {
     "camZoom": 1,
     "coins": 0,
