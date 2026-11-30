@@ -3,7 +3,7 @@ import { componentFields, makeComponent, splitField } from "./components.ts";
 import { cloneState, cloneStore, cloneTouching, compact, core, fieldCol, insertRow, numCol, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type EcsStore, type RowInit, type Table } from "./ecs.ts";
 import { withDefaults } from "./params.ts";
 import { DEFAULT_COLLIDER, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
-import { followCamera, followed, screenToWorld } from "./camera.ts";
+import { followCamera, followed, screenToWorld, visibleSize } from "./camera.ts";
 import { findPath, navMesh } from "./nav.ts";
 import { createRng } from "./rng.ts";
 import { streamGone, streamPlan, streamShown, streamStart, streamTick } from "./stream.ts";
@@ -210,19 +210,18 @@ function streamRow(def: GameDef, entry: number): RowInit {
   return r;
 }
 
-/** 한 정의가 기억해 두는 "그리기만 하는 칸" 수 (넘으면 비우고 다시 만든다) */
-const FAR_CELLS = 1024;
 const farCache = new WeakMap<GameDef, Map<string, { sig: string; tables: Table[] }>>();
 
 /** 그릴 엔티티 저장소: 스트리밍 씬(stream.show)이면 State 의 것에, 올리지 않은 먼 칸의 처음 배치를 그리기용 테이블로 덧붙인다 (State 는 그대로, 번호는 뜻 없음).
- *  칸마다 한 번 만들어 기억한다 (칸 안에서 빠진 항목이 달라지면 그 칸만 다시). def 는 씬이 적용된 정의 */
-export function streamFar(def: GameDef, layer: Pick<State, "ecs" | "stream" | "vars">): EcsStore {
+ *  칸마다 한 번 만들어 기억하고 (칸 안에서 빠진 항목이 달라지면 그 칸만 다시), 기억한 칸이 지금 그리는 칸의 두 배를 넘으면 그리지 않는 칸을 잊는다.
+ *  둘레의 가운데는 따라가는 엔티티들이고, 없으면 (주인공이 사라진 동안) 카메라가 보는 자리다. def 는 씬이 적용된 정의 */
+export function streamFar(def: GameDef, layer: Pick<State, "ecs" | "stream" | "vars" | "camera">): EcsStore {
   if (!def.stream?.show || !layer.stream) return layer.ecs;
-  const shown = streamShown(def, layer, followed(def, layer));
+  const on = followed(def, layer), cam = layer.camera, seen = visibleSize(def, cam.zoom);
+  const shown = streamShown(def, layer, on.length ? on : [cam.look ?? { x: cam.x + seen.width / 2, y: cam.y + seen.height / 2 }]);
   if (!shown.length) return layer.ecs;
   let cache = farCache.get(def);
   if (!cache) farCache.set(def, (cache = new Map()));
-  if (cache.size > FAR_CELLS) cache.clear();
   const tables = layer.ecs.tables.slice();
   for (const { key, entries, whole } of shown) {
     const sig = whole ? "" : entries.join(",");
@@ -234,6 +233,10 @@ export function streamFar(def: GameDef, layer: Pick<State, "ecs" | "stream" | "v
       cache.set(key, (cell = { sig, tables: store.tables }));
     }
     for (const t of cell.tables) tables.push(t);
+  }
+  if (cache.size > shown.length * 2) {
+    const live = new Set(shown.map((c) => c.key));
+    for (const key of cache.keys()) if (!live.has(key)) cache.delete(key);
   }
   return { tables };
 }

@@ -210,7 +210,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
     // 3D 씬(camera.orbit): 입체는 view 의 눈으로 그리고, 화면 층(그림 없는 엔티티·UI·HUD)은 카메라 없이 화면 좌표 그대로 그린다
     const view = orbitView(def, l.camera, s.vars), iso: IsoDef | undefined = def.camera?.iso;
     if (view && opts.shake) view.shift = { x: -opts.shake.x, y: -opts.shake.y };
-    const ecs = streamFar(def, { ecs: l.ecs, stream: l.stream, vars: s.vars }); // 스트리밍 씬이면 올리지 않은 먼 칸의 처음 배치도 그린다
+    const ecs = streamFar(def, { ecs: l.ecs, stream: l.stream, vars: s.vars, camera: l.camera }); // 스트리밍 씬이면 올리지 않은 먼 칸의 처음 배치도 그린다
     if (view) {
       const points = glowPoints(ecs, view);
       if (points.length) view.light.points = points;

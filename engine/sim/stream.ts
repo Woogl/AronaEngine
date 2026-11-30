@@ -190,6 +190,16 @@ export function streamErrors(def: GameDef, sceneOf: (name: string) => GameDef): 
     if (s.show !== undefined && !(pos(s.show) && pos(s.range) && s.show > s.range)) errs.push(`${where}stream.show: range(${s.range}) 보다 큰 수 (px)`);
     if (pos(s.cell) && pos(s.show) && (s.show ?? 0) / s.cell > STREAM_MAX_SHOW) errs.push(`${where}stream: show 가 cell 의 ${STREAM_MAX_SHOW}배를 넘는다 (cell 을 키운다: 프레임마다 그 칸들을 훑는다)`);
     if (s.always !== undefined && !(Array.isArray(s.always) && s.always.every((c) => typeof c === "string"))) errs.push(`${where}stream.always: 컴포넌트 이름 배열`);
+    for (const c of Array.isArray(s.always) ? s.always : []) {
+      const used = Object.keys(d.prefabs ?? {}).some((pf) => {
+        try {
+          return Object.hasOwn(resolvePrefab(d, pf)?.components ?? {}, c);
+        } catch {
+          return true; // extends 순환은 검증기가 따로 거부한다
+        }
+      });
+      if (typeof c === "string" && !used) errs.push(`${where}stream.always: "${c}" 컴포넌트를 가진 프리팹이 없다`);
+    }
     if (!d.camera) errs.push(`${where}stream: camera.follow 가 있어야 한다 (따라가는 엔티티 둘레를 올린다)`);
   }
   for (const [name, p] of Object.entries(def.prefabs ?? {})) if (p.components && Object.hasOwn(p.components, "streamed")) errs.push(`prefabs.${name}.components.streamed: 엔진이 붙이는 컴포넌트라 프리팹에 적지 않는다`);

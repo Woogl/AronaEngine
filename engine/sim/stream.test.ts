@@ -260,8 +260,7 @@ test("검증: cell·range 는 양수, camera.follow 가 있어야 한다, range 
   assert.equal(more.filter((e) => e.includes("stream")).length, 2, more.join("\n"));
 });
 
-test("show: range 밖 show 안의 칸은 State 에 올리지 않고 처음 배치 그대로 그린다 (게임이 지운 것은 빼고, State·해시는 그대로)", async () => {
-  const { buildFrame } = await import("./draw.ts");
+test("show: range 밖 show 안의 칸은 State 에 올리지 않고 처음 배치 그대로 그린다 (게임이 지운 것은 빼고, State·해시는 그대로)", () => {
   const def = strip();
   const play = def.scenes?.play;
   assert.ok(play);
@@ -283,6 +282,9 @@ test("show: range 밖 show 안의 칸은 State 에 올리지 않고 처음 배�
   s = run(shown, s, 200, ["right"]);
   assert.ok(!xs(s, "coin").includes(150));
   assert.equal(xs(far(s), "coin")[0], 150);
+  // 주인공이 사라져도 (따라갈 것이 없다) 카메라가 보는 자리 둘레를 그대로 그린다
+  const lost = { ...s, ecs: { tables: s.ecs.tables.filter((t) => !t.components.includes("hero")) } };
+  assert.deepEqual(xs(far(lost), "coin"), xs(far(s), "coin"));
   // 같은 State 를 다시 그리면 같은 테이블을 다시 쓴다 (칸마다 한 번만 만든다)
   const a = far(s).ecs.tables, b = far(s).ecs.tables;
   assert.ok(a.length > s.ecs.tables.length && a.every((t, i) => t === b[i]));
@@ -296,6 +298,7 @@ test("검증: show 는 range 보다 크고 cell 의 32배까지", () => {
   assert.equal(errs({ cell: 500, range: 800, show: 800 }).length, 1);
   assert.equal(errs({ cell: 100, range: 800, show: 4000 }).length, 1);
   assert.equal(errs({ cell: 500, range: 800, show: 4000 }).length, 0);
+  assert.equal(validateDef({ ...def, scenes: { ...def.scenes, play: { ...play, stream: { cell: 500, range: 800, always: ["crate", "nope"] } } } }, systems).filter((e) => e.includes("stream.always")).length, 1);
 });
 
 test("always: 그 컴포넌트를 가진 처음 배치는 멀리 있어도 처음부터 끝까지 올라와 있다 (게임이 지우면 없는 채로)", () => {
