@@ -1,6 +1,11 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"car":{"ride":"ride_sedan"},"block":{},"height":{"tall":44},"look":{"angle":0}},
+  "components": {
+    "boardable": {"ride":"ride_sedan","long":113,"wide":50},
+    "block": {},
+    "height": {"tall":44},
+    "look": {"angle":0}
+  },
   "collider": {"w":113,"h":50},
   "sprite": "car_sedan"
 }

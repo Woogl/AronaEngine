@@ -48,7 +48,7 @@ const run = (def: GameDef, n: number, see: (s: State, tick: number) => void = ()
   for (let i = 0; i < n; i++) see((s = step(def, systems, s, [])), i);
   return s;
 };
-/** 차가 길 칸의 오른쪽 차로에 있는가: 가는 쪽의 오른쪽으로 칸 가운데에서 LANE (돌아 나오는 갈림길 근처는 넉넉히) */
+/** 차가 길 칸 위에 있는가 (차로는 테스트 안에서 곧게 갈 때만 본다) */
 const onRoad = (e: Entity) => {
   const tx = Math.floor(e.pos.x / SIZE), ty = Math.floor(e.pos.y / SIZE);
   return ROWS[ty]?.[tx] === "#";
@@ -77,15 +77,21 @@ test("둘레에 count 대까지 생기고, 도로 칸 위로만 오른쪽 차로
 test("앞 gap 안에 yieldTo 엔티티가 있으면 서고, 발이 over 보다 높으면 (flyer) 지나간다", () => {
   // 북쪽 길 (y 0..100) 의 가운데: 두 차로(동쪽으로 y 70, 서쪽으로 y 30)에 사람을 하나씩 세운다
   const stand = (prefab: string) => {
-    let stopped = 0;
+    let stopped = 0, passed = 0;
     const people = [{ x: 350, y: 70 }, { x: 350, y: 30 }];
     run(game(people.map((pos) => ({ prefab, pos })), { count: 1, near: 0, far: 1000 }), 900, (s) => {
-      for (const c of cars(s)) if (len(c.vel.x, c.vel.y) < 1 && people.some((p) => Math.abs(c.pos.y - p.y) < 2 && Math.abs(c.pos.x - p.x) < 80 + 30)) stopped++;
+      for (const c of cars(s)) {
+        if (len(c.vel.x, c.vel.y) < 1 && people.some((p) => Math.abs(c.pos.y - p.y) < 2 && Math.abs(c.pos.x - p.x) < 80 + 30)) stopped++;
+        if (people.some((p) => Math.abs(c.pos.y - p.y) < 2 && Math.abs(c.pos.x - p.x) < 5)) passed++;
+      }
     });
-    return stopped;
+    return { stopped, passed };
   };
-  assert.ok(stand("walker") > 30, "사람 앞에서 선다");
-  assert.equal(stand("flyer"), 0, "위에 떠 있는 것은 막지 않는다");
+  const walker = stand("walker"), flyer = stand("flyer");
+  assert.ok(walker.stopped > 30, "사람 앞에서 선다");
+  assert.equal(walker.passed, 0, "사람을 뚫고 지나가지 않는다");
+  assert.equal(flyer.stopped, 0, "위에 떠 있는 것은 막지 않는다");
+  assert.ok(flyer.passed > 0, "그 아래로 지나간다");
 });
 
 test("둘레를 잴 엔티티가 leave 보다 멀어지면 차가 사라지고, 그 엔티티가 없으면 모든 차가 선다", () => {

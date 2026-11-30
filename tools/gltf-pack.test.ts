@@ -152,6 +152,18 @@ test("자세: 모프 타깃은 가중치만큼 꼭짓점을 옮기고, 클립이
   assert.deepEqual(modelBounds(m).map((v) => v + 0), [0, -1, 0, 1, 0, 0]);
 });
 
+test("glb 읽기: 꼭짓점 색(COLOR_0)도 선형 rgb 를 sRGB 로 바꾸고 알파는 그대로, rgb 만 있으면 알파 1", () => {
+  const { json } = morphed(), p = packer();
+  const position = p.add("VEC3", FLOAT, [0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const rgba = p.add("VEC4", FLOAT, [0.5, 0, 1, 0.5, 0.5, 0, 1, 0.5, 0.5, 0, 1, 0.5]);
+  const rgb = p.add("VEC3", FLOAT, [0.5, 0, 1, 0.5, 0, 1, 0.5, 0, 1]);
+  const part = (color: number) => ({ attributes: { POSITION: position, COLOR_0: color } });
+  const g = { ...json, meshes: [{ primitives: [part(rgba), part(rgb)] }], animations: [], accessors: p.accessors, bufferViews: p.bufferViews, buffers: [{ byteLength: p.bin().length }] };
+  const [a, b] = parseGlb(makeGlb(g, p.bin())).meshes[0].primitives;
+  assert.deepEqual(round(a.colors ?? [], 0, 4), [0.7354, 0, 1, 0.5]);
+  assert.deepEqual(round(b.colors ?? [], 4, 4), [0.7354, 0, 1, 1]);
+});
+
 test("glb 읽기: glb 가 아닌 바이트·지원하지 않는 형식은 까닭을 알리며 던진다", () => {
   assert.throws(() => parseGlb(new Uint8Array(32)), /glb 파일이 아니다/);
   const { json, bin } = morphed();

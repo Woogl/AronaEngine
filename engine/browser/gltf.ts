@@ -131,9 +131,10 @@ export function parseGlb(bytes: Uint8Array): GltfModel {
     return { data: out, size };
   };
 
+  const toSrgb = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
   const factor = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
-  /** glTF 의 baseColorFactor 는 선형 값이고 렌더러는 그림(텍스처) 바이트처럼 sRGB 값으로 칠하므로 rgb 를 sRGB 로 바꾼다 (알파는 그대로) */
-  const srgb = (c: number[]) => c.map((v, k) => (k === 3 ? v : v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
+  /** glTF 의 baseColorFactor·COLOR_0 은 선형 값이고 렌더러는 그림(텍스처) 바이트처럼 sRGB 값으로 칠하므로 rgb 를 sRGB 로 바꾼다 (알파는 그대로) */
+  const srgb = (c: number[]) => c.map((v, k) => (k === 3 ? v : toSrgb(v)));
   const materials: GltfMaterial[] = list(json.materials).map((m, i) => {
     const pbr = (m.pbrMetallicRoughness ?? {}) as Json;
     const base = pbr.baseColorTexture as Json | undefined;
@@ -169,7 +170,10 @@ export function parseGlb(bytes: Uint8Array): GltfModel {
       };
       if (at.TEXCOORD_0 !== undefined) prim.uvs = Float32Array.from(read(at.TEXCOORD_0, `${what}.TEXCOORD_0`).data);
       // 꼭짓점 색은 RGB 나 RGBA: 늘 4개씩으로 맞춘다
-      if (color) prim.colors = Float32Array.from({ length: count * 4 }, (_, i) => (i % 4 < color.size ? color.data[Math.floor(i / 4) * color.size + (i % 4)] : 1));
+      if (color) prim.colors = Float32Array.from({ length: count * 4 }, (_, i) => {
+          const k = i % 4, v = k < color.size ? color.data[Math.floor(i / 4) * color.size + k] : 1;
+          return k < 3 ? toSrgb(v) : v;
+        });
       if (at.JOINTS_0 !== undefined && at.WEIGHTS_0 !== undefined) {
         prim.joints = Uint16Array.from(read(at.JOINTS_0, `${what}.JOINTS_0`).data);
         prim.weights = Float32Array.from(read(at.WEIGHTS_0, `${what}.WEIGHTS_0`).data);

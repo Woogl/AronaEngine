@@ -1,10 +1,11 @@
-// 기능 모듈 traffic: 차가 타일맵의 도로 칸을 따라 오른쪽 차로로 달리고, 갈림길에서는 한 대씩 들어가며, 앞을 막는 것 앞에서 서고, 둘레를 잴 엔티티 가까이에서 생기고 멀어지면 사라진다.
+// 기능 모듈 traffic: 도로 칸을 달리는 교통 (차로·갈림길·멈춤, 둘레에서 생기고 멀면 사라진다).
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { angleOf, clamp, cosSin, len, wrapAngle } from "../../engine/sim/math.ts";
 import { arr, num, ref, stageOf, system, tags } from "../../engine/sim/params.ts";
 import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
 
 /** 이 모듈 전용 컴포넌트 (달리는 차 프리팹에 붙인다) */
+// dir 은 가는 쪽 (0..3 = 동·남·서·북), (wx, wy) 는 지금 칸을 나가는 문, speed 는 지금 속력
 const DRIVER: ComponentDecl = {
   fields: { dir: 0, wx: 0, wy: 0, speed: 0, long: 90, wide: 50 },
   doc: "traffic 의 차 (long·wide 길이·너비)",
@@ -16,7 +17,7 @@ const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 
 const traffic = system(
   { tag: tags(), around: ref("component"), yieldTo: tags(), cars: arr(ref("prefab")), roads: arr(ref("prefab")), count: num(), near: num(), far: num(), leave: num(), speed: num(), accel: num(), brake: num(), lane: num(), gap: num(), side: num(), close: num(), back: num(), apart: num(), over: num(), turnRate: num() },
-  "tag 차가 roads 칸의 오른쪽 차로(lane)로 speed 까지 달리며 칸마다 이어진 길을 고른다. 앞 gap 안(옆 너비/2 + side)의 yieldTo(발 높이 over 미만)·같은 쪽 차(close 안) 앞에서 brake 로 선다. 갈림길은 먼저 온 한 대씩 (기다리면 back 물러섬). around 둘레 near~far 길에 (apart 안이 비면) cars 로 count 대까지 생기고 leave 밖이면 사라진다. turnRate 도/초로 돈다",
+  "tag 차가 roads 칸의 오른쪽 차로(lane)로 speed 까지 달리며 칸마다 이어진 길을 무작위로 고른다 (막다른 길에서만 돈다). 앞 gap 안(옆 너비/2 + side)의 yieldTo(발 높이 over 미만)·같은 쪽 차(close 안이면 옆으로 벗어나도) 앞에서 brake 로 선다. 갈림길은 먼저 온 한 대씩 (기다리면 back 물러섬). around 둘레 near~far 의 두 갈래 길에 (apart 안이 비면) cars 로 count 대까지 생기고 leave 밖이면 사라진다 (around 없으면 모두 선다). turnRate 도/초로 돈다",
   (ctx, p) => {
     const tm = ctx.def.tilemap, me = ctx.rows(p.around)[0];
     if (!tm || !me) {

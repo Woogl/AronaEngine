@@ -14,12 +14,6 @@ const boxOf = (t: SystemTable, r: number): Box => {
   const c = core(t);
   return { x0: c.x[r] - c.w[r] / 2, x1: c.x[r] + c.w[r] / 2, y0: c.y[r] - c.h[r] / 2, y1: c.y[r] + c.h[r] / 2 };
 };
-/** 향한 각도(도)에 맞춘 차 몸 상자의 가로·세로 (몸 상자는 축에 나란하다) */
-const turnedBox = (angle: number, long: number, wide: number) => {
-  const [cos, sin] = cosSin(angle);
-  return { w: Math.abs(cos) * long + Math.abs(sin) * wide, h: Math.abs(sin) * long + Math.abs(cos) * wide };
-};
-
 /** 카메라(yaw 도) 기준 방향키 입력을 바닥 평면 방향으로 (길이 0~1). 스틱이 있으면 스틱 */
 function wish(ctx: Ctx, yaw: number) {
   const s = ctx.stick;
@@ -33,8 +27,8 @@ function wish(ctx: Ctx, yaw: number) {
 }
 
 const walk = system(
-  { tag: tags(), yaw: ref("numberVar"), run: num(), walkBelow: num(), accel: num(), turnRate: num() },
-  "걷기: tag 엔티티를 카메라(yaw 변수)가 보는 쪽 기준 방향키·스틱 쪽으로 run 속력까지 초당 accel 비율로 다가가게 움직이고, 움직이는 쪽으로 초당 turnRate 도까지 돌린다. stride.pose 는 idle·walk(walkBelow 보다 느릴 때)·run",
+  { tag: tags(), yaw: ref("numberVar"), run: num(), idleBelow: num(), walkBelow: num(), accel: num(), turnRate: num() },
+  "걷기: tag 엔티티를 카메라(yaw 변수)가 보는 쪽 기준 방향키·스틱 쪽으로 run 속력까지 초당 accel 비율로 다가가게 움직이고, 움직이는 쪽으로 초당 turnRate 도까지 돌린다. 손을 떼면 idleBelow 보다 느려질 때 선다. stride.pose 는 idle(idleBelow 보다 느릴 때)·walk(walkBelow 보다 느릴 때)·run",
   (ctx, p) => {
     const yaw = Number(ctx.game.vars[p.yaw]);
     const want = wish(ctx, yaw), k = Math.min(1, p.accel * ctx.dt);
@@ -43,9 +37,9 @@ const walk = system(
       c.vx[row] += (want.x * p.run - c.vx[row]) * k;
       c.vy[row] += (want.y * p.run - c.vy[row]) * k;
       const sp = len(c.vx[row], c.vy[row]);
-      if (sp < 1) [c.vx[row], c.vy[row]] = [0, 0];
-      if (angle && want.n > 0.1) angle[row] = wrapAngle(angle[row] + clamp(wrapAngle(angleOf(want.x, want.y) - angle[row]), -p.turnRate * ctx.dt, p.turnRate * ctx.dt));
-      ctx.setField(t.ids[row], F.stride.pose, sp < 10 ? "idle" : sp < p.walkBelow ? "walk" : "run");
+      if (!want.n && sp < p.idleBelow) [c.vx[row], c.vy[row]] = [0, 0];
+      if (angle && want.n) angle[row] = wrapAngle(angle[row] + clamp(wrapAngle(angleOf(want.x, want.y) - angle[row]), -p.turnRate * ctx.dt, p.turnRate * ctx.dt));
+      ctx.setField(t.ids[row], F.stride.pose, sp < p.idleBelow ? "idle" : sp < p.walkBelow ? "walk" : "run");
     }
   },
 );
@@ -74,72 +68,75 @@ const drive = system(
   },
 );
 
+/** 걷는 엔티티 근처에서 탈 수 있는 가장 가까운 차 */
+function nearestCar(ctx: Ctx, cars: string | string[], me: Pt, reach: number) {
+  let best: { t: SystemTable; row: number } | undefined, near = reach;
+  for (const r of ctx.rows(cars)) {
+    const d = flat(me, { x: core(r.t).x[r.row], y: core(r.t).y[r.row] });
+    if (d < near) [best, near] = [r, d];
+  }
+  return best;
+}
+
 const ride = system(
-  { tag: tags(), cars: tags(), driving: tags(), blocks: tags(), action: str(), hero: ref("prefab"), reach: num(), slow: num(), door: num(), long: num(), wide: num(), enter: emits(), leave: emits() },
-  "차 타고 내리기: 걷는 tag 엔티티(하나)가 cars 차(car 컴포넌트) reach 안에서 action 을 누르면 가장 가까운 차를 그 차의 car.ride 프리팹(내가 모는 차)으로 바꾸고 걷는 엔티티는 지운다 (enter 이벤트). 모는 차(wheel)가 slow 보다 느릴 때 누르면 차를 wheel.park 프리팹(세워 둔 차)으로 되돌리고, 왼쪽 door 거리(막혔으면 오른쪽)에 hero 프리팹을 세운다 (leave 이벤트). 세워 둔 차의 몸 상자는 향한 쪽에 맞춘다 (car.fit 이 1 인 것, 길이 long·너비 wide)",
+  { tag: tags(), cars: tags(), driving: tags(), blocks: tags(), action: str(), hero: ref("prefab"), reach: num(), slow: num(), door: num(), clear: num(), hint: ref("var"), enterText: str(), leaveText: str(), enter: emits(), leave: emits() },
+  "차 타고 내리기: 걷는 tag 엔티티(하나)가 cars 차(boardable) reach 안에서 action 을 누르면 가장 가까운 차를 그 차의 boardable.ride 프리팹(내가 모는 차)으로 바꾸고 걷는 엔티티는 지운다 (enter 이벤트). 모는 차(wheel)가 slow 보다 느릴 때 누르면 차를 wheel.park 프리팹(세워 둔 차)으로 되돌리고, 왼쪽 door 거리(막혔으면 오른쪽, blocks 상자에서 clear 만큼 떨어진 곳)에 hero 프리팹을 세운다 (leave 이벤트. 둘 다 막혔으면 못 내린다). 탈 수 있으면 hint 변수에 enterText, 내릴 수 있으면 leaveText (아니면 빈 글). 세워 둔 차(driver 가 없는 것)의 몸 상자는 늘 향한 쪽에 맞춘다 (boardable.long·wide)",
   (ctx, p) => {
-    // 내린 자리에 세운 차: 몸 상자를 향한 쪽에 맞춘다 (생긴 다음 틱)
-    for (const { t, row } of ctx.rows(p.cars)) {
-      const fit = numCol(t, F.car.fit), angle = numCol(t, F.look.angle);
-      if (!fit?.[row] || !angle) continue;
-      const box = turnedBox(angle[row], p.long, p.wide);
-      [core(t).w[row], core(t).h[row], fit[row]] = [box.w, box.h, 0];
-    }
-    if (!ctx.pressed.has(p.action)) return;
-    const walker = ctx.rows(p.tag)[0], driving = ctx.rows(p.driving)[0];
-    if (walker) {
-      const me = { x: core(walker.t).x[walker.row], y: core(walker.t).y[walker.row] };
-      let best: { t: SystemTable; row: number } | undefined, near = p.reach;
-      for (const r of ctx.rows(p.cars)) {
-        const d = flat(me, { x: core(r.t).x[r.row], y: core(r.t).y[r.row] });
-        if (d < near) [best, near] = [r, d];
+    // 세워 둔 차: 몸 상자를 향한 쪽에 (몸 상자는 축에 나란하다. 달리는 차는 traffic 이 맞춘다)
+    for (const t of ctx.tables(p.cars)) {
+      const angle = numCol(t, F.look.angle), long = numCol(t, F.boardable.long), wide = numCol(t, F.boardable.wide), c = core(t);
+      if (!angle || !long || !wide || numCol(t, F.driver.long)) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        const [cos, sin] = cosSin(angle[r]);
+        [c.w[r], c.h[r]] = [Math.abs(cos) * long[r] + Math.abs(sin) * wide[r], Math.abs(sin) * long[r] + Math.abs(cos) * wide[r]];
       }
+    }
+    const v = ctx.game.vars, walker = ctx.rows(p.tag)[0], driving = ctx.rows(p.driving)[0], go = ctx.pressed.has(p.action);
+    v[p.hint] = "";
+    if (walker) {
+      const best = nearestCar(ctx, p.cars, { x: core(walker.t).x[walker.row], y: core(walker.t).y[walker.row] }, p.reach);
       if (!best) return;
+      v[p.hint] = p.enterText;
+      if (!go) return;
       const id = best.t.ids[best.row], at = { x: core(best.t).x[best.row], y: core(best.t).y[best.row] };
-      const prefab = ctx.get(id)?.components.car?.ride, angle = numCol(best.t, F.look.angle)?.[best.row] ?? 0;
+      const prefab = ctx.get(id)?.components.boardable?.ride, angle = numCol(best.t, F.look.angle)?.[best.row] ?? 0;
       if (typeof prefab !== "string" || !prefab) return;
       ctx.destroy(id);
       ctx.destroy(walker.t.ids[walker.row]);
       const car = ctx.spawn(prefab, { pos: at });
       ctx.setField(car, F.look.angle, angle);
       ctx.emit(p.enter, car);
+      v[p.hint] = "";
       return;
     }
     if (!driving) return;
     const { t, row } = driving, c = core(t), speed = numCol(t, F.wheel.speed)?.[row] ?? 0, angle = numCol(t, F.look.angle)?.[row] ?? 0;
     if (Math.abs(speed) > p.slow) return;
-    const park = ctx.get(t.ids[row])?.components.wheel?.park;
-    if (typeof park !== "string" || !park) return;
-    // 내릴 자리: 왼쪽 문 앞, 막혔으면 오른쪽 (둘 다 막혔으면 못 내린다)
+    // 내릴 자리: 왼쪽 문 앞, 막혔으면 오른쪽
     const boxes = ctx.rows(p.blocks).map((r) => boxOf(r.t, r.row));
     const [fx, fy] = cosSin(angle);
-    const free = (q: Pt) => boxes.every((b) => q.x < b.x0 - p.wide / 2 || q.x > b.x1 + p.wide / 2 || q.y < b.y0 - p.wide / 2 || q.y > b.y1 + p.wide / 2);
+    const free = (q: Pt) => boxes.every((b) => q.x < b.x0 - p.clear || q.x > b.x1 + p.clear || q.y < b.y0 - p.clear || q.y > b.y1 + p.clear);
     const spot = [1, -1].map((s) => ({ x: c.x[row] + fy * p.door * s, y: c.y[row] - fx * p.door * s })).find(free);
-    if (!spot) return;
+    const park = ctx.get(t.ids[row])?.components.wheel?.park;
+    if (!spot || typeof park !== "string" || !park) return;
+    v[p.hint] = p.leaveText;
+    if (!go) return;
     ctx.destroy(t.ids[row]);
     const parked = ctx.spawn(park, { pos: { x: c.x[row], y: c.y[row] } });
     ctx.setField(parked, F.look.angle, angle);
-    ctx.setField(parked, F.car.fit, 1);
     const hero = ctx.spawn(p.hero, { pos: spot });
     ctx.setField(hero, F.look.angle, angle);
     ctx.emit(p.leave, hero);
+    v[p.hint] = "";
   },
 );
 
 const gauge = system(
-  { tag: tags(), cars: tags(), driving: tags(), near: num(), slow: num(), meter: num(), enter: str(), leave: str() },
-  "안내와 계기판: 걷는 tag 엔티티 near 안에 cars 차가 있으면 hint 변수에 enter 글을, 모는 차(driving)가 slow 보다 느리면 leave 글을 둔다. speed 변수는 모는 차의 속력 글 (예: 42 km/h, meter px = 1m. 걸을 때는 빈 글)",
+  { driving: tags(), meter: num() },
+  "계기판: speed 변수에 모는 차(driving 의 wheel.speed)의 속력 글을 둔다 (예: 42 km/h, meter px = 1m. 걸을 때는 빈 글)",
   (ctx, p) => {
-    const v = vars(ctx.game), walker = ctx.rows(p.tag)[0], driving = ctx.rows(p.driving)[0];
-    if (driving) {
-      const sp = Math.abs(numCol(driving.t, F.wheel.speed)?.[driving.row] ?? 0);
-      v[V.speed] = `${Math.round((sp / p.meter) * 3.6)} km/h`;
-      v[V.hint] = sp < p.slow ? p.leave : "";
-      return;
-    }
-    v[V.speed] = "";
-    const me = walker && { x: core(walker.t).x[walker.row], y: core(walker.t).y[walker.row] };
-    v[V.hint] = me && ctx.rows(p.cars).some((r) => flat(me, { x: core(r.t).x[r.row], y: core(r.t).y[r.row] }) < p.near) ? p.enter : "";
+    const driving = ctx.rows(p.driving)[0];
+    vars(ctx.game)[V.speed] = driving ? `${Math.round((Math.abs(numCol(driving.t, F.wheel.speed)?.[driving.row] ?? 0) / p.meter) * 3.6)} km/h` : "";
   },
 );
 
@@ -183,9 +180,9 @@ const frame = system(
       const hz = numCol(t, F.height.z);
       if (hz) hz[row] = z + p.lift;
     }
-    if (!ctx.input.has("up") || len(c.vx[me.row], c.vy[me.row]) < 1) return;
+    if (!ctx.input.has("up") || (!c.vx[me.row] && !c.vy[me.row])) return;
     const yaw = Number(v[p.yaw]), diff = wrapAngle(angleOf(c.vx[me.row], c.vy[me.row]) - yaw);
-    v[p.yaw] = (((yaw + diff * Math.min(1, p.follow * ctx.dt)) % 360) + 360) % 360;
+    v[p.yaw] = wrapAngle(yaw + diff * Math.min(1, p.follow * ctx.dt));
   },
 );
 

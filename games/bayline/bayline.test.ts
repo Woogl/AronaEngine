@@ -20,7 +20,7 @@ const rows = def.scenes!.play.tilemap!.rows as string[], SIZE = def.scenes!.play
 const started = (d: GameDef = def, seed = 1) => scenario({ def: d, systems }, { seed }).within(120, (s) => s.scene === "play", "start 를 누르면 play 씬으로 간다", "start");
 const hero = (s: State) => entitiesWith(s, C.player)[0] as Entity | undefined;
 const driven = (s: State) => entitiesWith(s, C.wheel)[0] as Entity | undefined;
-const parked = (s: State) => entitiesWith(s, C.car).filter((c) => !c.components.driver);
+const parked = (s: State) => entitiesWith(s, C.boardable).filter((c) => !c.components.driver);
 const far = (a: { x: number; y: number }, b: { x: number; y: number }) => len(a.x - b.x, a.y - b.y);
 const speedOf = (s: State) => Math.abs(Number(driven(s)?.components.wheel.speed ?? 0));
 /** 가장 가까운 차로 걸어가 타기를 눌러 오른다 */
@@ -66,7 +66,11 @@ test("달리는 차에서는 못 내리고, 멈춘 차에서 타기를 누르면
   assert.ok(far(me.pos, at) > 50 && far(me.pos, at) < 90, `차 옆 문 앞에 선다 (${Math.round(far(me.pos, at))}px)`);
   const car = parked(sc.state).find((c) => far(c.pos, at) < 1);
   assert.ok(car, "차는 그 자리에 세워진다");
-  assert.ok(Math.abs(car.collider.w + car.collider.h - 163) < 1, `세운 차의 몸 상자는 향한 쪽에 맞는다 (${car.collider.w}×${car.collider.h})`);
+  const { long, wide } = car.components.boardable as { long: number; wide: number }, [cos, sin] = cosSin(Number(car.components.look.angle));
+  const want = { w: Math.abs(cos) * long + Math.abs(sin) * wide, h: Math.abs(sin) * long + Math.abs(cos) * wide };
+  assert.ok(Math.abs(car.collider.w - want.w) < 1 && Math.abs(car.collider.h - want.h) < 1, `세운 차의 몸 상자는 향한 쪽에 맞는다 (${car.collider.w}×${car.collider.h}, 바라는 것 ${want.w}×${want.h})`);
+  assert.ok(Math.abs(sin) > 0.5, "후진만 했으니 처음처럼 남북을 본다 (상자가 세로로 길다)");
+  assert.ok(car.collider.h > car.collider.w);
   board(sc);
 });
 

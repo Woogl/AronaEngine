@@ -29,7 +29,7 @@ export function boardNearest(s: State): string[] {
   const me = entitiesWith(s, C.player)[0];
   if (!me) return [];
   let best: Pt | undefined, near = Infinity;
-  for (const c of entitiesWith(s, C.car)) {
+  for (const c of entitiesWith(s, C.boardable)) {
     const d = len(c.pos.x - me.pos.x, c.pos.y - me.pos.y);
     if (d < near) [best, near] = [c.pos, d];
   }
@@ -41,6 +41,8 @@ export function boardNearest(s: State): string[] {
 export function driveTo(s: State, def: GameDef, to: Pt): string[] {
   const car = entitiesWith(s, C.wheel)[0], tm = def.scenes?.[s.scene]?.tilemap ?? def.tilemap;
   if (!car || !tm || !("rows" in tm)) return [];
+  // 오른쪽 차로: traffic 의 lane (가는 쪽의 오른쪽으로 칸 가운데에서)
+  const lane = Number(def.scenes?.[s.scene]?.systems?.find((u) => u.use === "traffic")?.with?.lane ?? 0);
   const size = tm.tileSize, rows = tm.rows, angle = Number(car.components.look?.angle ?? 0), speed = Number(car.components.wheel?.speed ?? 0);
   const road = (x: number, y: number) => /[-|+^>v<Lr7J=:]/.test(rows[y]?.[x] ?? " ");
   const tx = Math.floor(car.pos.x / size), ty = Math.floor(car.pos.y / size);
@@ -64,8 +66,7 @@ export function driveTo(s: State, def: GameDef, to: Pt): string[] {
     };
     const pick = dirs.sort((a, b) => score(a) - score(b))[0] ?? heading;
     const [dx, dy] = cosSin(pick);
-    // 오른쪽 차로로: 가는 쪽의 오른쪽 46px
-    aim = { x: (tx + 0.5 + Math.round(dx) * 1.2) * size - Math.round(dy) * 46, y: (ty + 0.5 + Math.round(dy) * 1.2) * size + Math.round(dx) * 46 };
+    aim = { x: (tx + 0.5 + Math.round(dx) * 1.2) * size - Math.round(dy) * lane, y: (ty + 0.5 + Math.round(dy) * 1.2) * size + Math.round(dx) * lane };
   }
   const turn = wrapAngle(angleOf(aim.x - car.pos.x, aim.y - car.pos.y) - angle);
   // 막혀 서 있으면 (봇은 기억이 없으니 틱으로 나눠) 잠깐 돌며 물러난다

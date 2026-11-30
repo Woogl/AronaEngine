@@ -17,7 +17,7 @@
       "use": "ride",
       "with": {
         "tag": "player",
-        "cars": "car",
+        "cars": "boardable",
         "driving": "wheel",
         "blocks": "block",
         "action": "ride",
@@ -25,13 +25,18 @@
         "reach": 130,
         "slow": 60,
         "door": 70,
-        "long": 113,
-        "wide": 50,
+        "clear": 12,
+        "hint": "hint",
+        "enterText": "차에 탈 수 있어요",
+        "leaveText": "멈췄으니 내릴 수 있어요",
         "enter": "entered",
         "leave": "left"
       }
     },
-    {"use":"walk","with":{"tag":"player","yaw":"camYaw","run":330,"walkBelow":160,"accel":10,"turnRate":720}},
+    {
+      "use": "walk",
+      "with": {"tag":"player","yaw":"camYaw","run":330,"idleBelow":10,"walkBelow":160,"accel":10,"turnRate":720}
+    },
     {
       "use": "drive",
       "with": {"tag":"wheel","power":520,"top":900,"back":260,"stop":1300,"drag":260,"turn":150,"grip":220}
@@ -137,19 +142,7 @@
         "follow": 2
       }
     },
-    {
-      "use": "gauge",
-      "with": {
-        "tag": "player",
-        "cars": "car",
-        "driving": "wheel",
-        "near": 130,
-        "slow": 60,
-        "meter": 22,
-        "enter": "차에 탈 수 있어요",
-        "leave": "멈췄으니 내릴 수 있어요"
-      }
-    }
+    {"use":"gauge","with":{"driving":"wheel","meter":22}}
   ],
   "hud": [
     {"text":"{hint}","x":480,"y":470,"align":"center","size":24,"color":"#fff3b0"},

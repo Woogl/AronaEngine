@@ -1,10 +1,11 @@
-// 기능 모듈 stroll: 엔티티가 자리 사이를 길 찾기로 걸어 다니며 비켜 줄 엔티티가 다가오면 멈춰 선다.
+// 기능 모듈 stroll: 자리 사이를 길 찾기로 걷는 행인.
 import { core, numCol } from "../../engine/sim/ecs.ts";
 import { num, opt, ref, stageOf, system, tags } from "../../engine/sim/params.ts";
 import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
 import { len } from "../../engine/sim/math.ts";
 
 /** 이 모듈 전용 컴포넌트 (걷는 엔티티 프리팹에 붙인다) */
+// going 이 1 이면 (x, y) 로 가는 중, rest 는 쉬는 남은 틱, (nx, ny) 는 향하는 점, fresh 는 길을 다시 찾기까지 틱
 const WALKER: ComponentDecl = {
   fields: { going: 0, x: 0, y: 0, rest: 0, state: "idle", nx: 0, ny: 0, fresh: 0 },
   doc: "stroll 로 걷는 엔티티 (state 는 animate 에 쓴다)",
@@ -14,7 +15,7 @@ const REPATH_TICKS = 15;
 
 const stroll = system(
   { tag: tags(), spots: ref("component"), yieldTo: ref("component"), speed: num(), rest: num(), reach: num(), yield: num(), roam: opt(num()) },
-  "tag 엔티티가 spots 자리 사이를 길 찾기로 speed 로 걷는다: 닿으면 rest 틱 쉬고 다른 자리를 무작위로 (roam 안, 길 끝이 reach 안에 닿는 곳만) 고른다. yieldTo 가 yield 안에 오면 선다. walker.state 는 walk·idle",
+  "tag 엔티티가 spots 자리 사이를 길 찾기로 speed 로 걷는다: 닿으면 rest 틱 쉬고 다른 자리를 무작위로 (roam 안, 길 끝이 reach 안에 닿는 곳만) 고른다 (자리 엔티티가 사라져도 그 좌표로). yieldTo 가 yield 안에 오면 선다. walker.state 는 walk·idle",
   (ctx, p) => {
     const spots = ctx.rows(p.spots).map(({ t, row }) => ({ x: core(t).x[row], y: core(t).y[row] }));
     const yielders = ctx.rows(p.yieldTo).map(({ t, row }) => ({ x: core(t).x[row], y: core(t).y[row] }));

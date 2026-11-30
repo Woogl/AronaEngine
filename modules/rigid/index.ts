@@ -18,13 +18,13 @@ const BODY: ComponentDecl = {
   doc: "강체: collider 모양(네모·원)대로 물리 세계(space)에서 부딪힌다. kind 는 dynamic(힘을 받는다)·fixed(안 움직이는 벽·바닥)·kinematic(다른 시스템이 옮기는 대로 밀고 지나간다: 움직이는 발판). angle(도, 시계 방향)·spin(도/초)·pos·vel 은 물리가 매 틱 쓰고, 게임이 고치면 그 값에서 이어 간다. bounce(탄성: 0 이면 안 튀고 1 이면 그대로, 더 크면 더 세게 튄다. 두 몸의 평균)·friction(마찰)·density(밀도)·turn(false 면 돌지 않는다)·drag(공기 저항: 클수록 움직임·회전이 빨리 잦아든다)·solid(false 면 아무것과도 부딪히지 않고 hitEvent 도 없다: 핀으로만 이어진 줄 고리)·kind·collider 는 만들 때 값. look 이 있으면 그림도 angle 만큼 돈다",
 };
 /** 내부 상태: 물리 엔진의 세계 통째 (접촉 기억까지). State 에 들어 있어야 되감기·저장·씬 겹치기 뒤에도 똑같이 이어 간다 */
-const SPACE_STATE: ComponentDecl = { fields: { snap: "" }, doc: "rigid 내부 상태: 물리 세계 스냅샷 (base64, 자동으로 붙음)" };
+const SPACE_STATE: ComponentDecl = { fields: { snap: "" }, doc: "rigid 내부 상태 (자동으로 붙음)" }; // 물리 세계 스냅샷 (base64)
 const PIN: ComponentDecl = {
   fields: {},
   doc: "핀(경첩): 이 엔티티 자리(pos)에 겹쳐 있는 두 body 를 그 점에서 잇는다. 둘은 그 점을 축으로 자유롭게 돌고 서로 부딪히지 않는다 (시소 = 받침(fixed) + 널빤지, 사슬 = 고리끼리, 매달기 = 천장(fixed) + 고리). 핀은 이은 점을 따라다니고, 핀 엔티티를 지우면 이음이 끊기며, 이은 몸이 사라지면 핀도 사라진다. 그 자리에 body 가 둘이 될 때까지 기다리고, 셋 이상이면 ctx.rows 순서로 앞의 둘",
 };
-const PIN_STATE: ComponentDecl = { fields: { handle: -1 }, doc: "rigid 내부 상태: 물리 세계 안의 이음 번호 (자동으로 붙음)" };
-const BODY_STATE: ComponentDecl = { fields: { handle: -1 }, doc: "rigid 내부 상태: 물리 세계 안의 몸 번호 (자동으로 붙음)" };
+const PIN_STATE: ComponentDecl = { fields: { handle: -1 }, doc: "rigid 내부 상태 (자동으로 붙음)" }; // 물리 세계 안의 이음 번호
+const BODY_STATE: ComponentDecl = { fields: { handle: -1 }, doc: "rigid 내부 상태 (자동으로 붙음)" }; // 물리 세계 안의 몸 번호
 
 const RAD = Math.PI / 180; // 도 → 라디안
 const PX_PER_METER = 100; // 물리 엔진의 길이 단위: 허용 오차·잠들기 기준을 px 크기에 맞춘다

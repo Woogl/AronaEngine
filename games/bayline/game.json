@@ -21,7 +21,7 @@
     "player": {},
     "avatar": {},
     "stride": {"pose":"idle"},
-    "car": {"ride":"","fit":0},
+    "boardable": {"ride":"","long":0,"wide":0},
     "wheel": {"speed":0,"park":""},
     "rig": {},
     "lookout": {},
