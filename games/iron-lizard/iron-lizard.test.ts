@@ -127,34 +127,47 @@ test("메카: 처음 내려설 땐 물결 없이 버티고, 그 뒤 쿵 뛸 때�
   assert.equal(entities(h.final).find((e) => has(e, C.boss))?.sprite?.startsWith("mech_hot"), true, "과열하면 주황 그림");
 });
 
-test("대시: 누르면 짧게 내달리며 잔상을 남기고, 공중 대시는 착지 전 한 번, 쉬는 시간 뒤 다시", () => {
-  const w = def.systems.find((x) => x.use === "dash")!.with!;
-  const d = stage(["", "", "", "", "", "  P"]);
-  const me = (st: State) => entities(st).find((e) => has(e, C.player))!;
-  const run = (n: number, keys: (s: State) => string[]) => runHeadless(d, systems, { seed: 1, maxTicks: n, policy: (s) => (s.scene !== "mission" ? ["jump"] : keys(s)) });
-  const tap = (t: number) => (s: State) => (s.tick === t ? ["dash"] : []);
-  const r = run(60, tap(40));
-  const go = r.events.filter((e) => e.type === "dash");
-  assert.equal(go.length, 1, "한 번 누르면 한 번");
-  const before = me(run(40, tap(40)).final).pos.x;
-  const mid = me(run(41 + Number(w.dashTicks) / 2, tap(40)).final);
-  assert.equal(mid.vel.x, w.speed, "내달리는 속도");
-  assert.ok(me(r.final).pos.x - before > Number(w.speed) * Number(w.dashTicks) * 0.8 / 60, "앞으로 나아간다");
-  assert.ok(entities(run(43, tap(40)).final).some((e) => has(e, C.ghost)), "잔상이 남는다");
-  // 연타해도 쉬는 시간(dashTicks + cooldownTicks) 안에는 다시 안 나간다
-  const spam = run(40 + Number(w.dashTicks) + Number(w.cooldownTicks) + 5, (s) => (s.tick >= 40 && s.tick % 2 === 0 ? ["dash"] : []));
-  const ticks = spam.events.filter((e) => e.type === "dash").map((e) => e.tick);
-  assert.equal(ticks.length, 2, `대시 ${ticks}`);
-  assert.ok(ticks[1] - ticks[0] >= Number(w.dashTicks) + Number(w.cooldownTicks));
-  // 공중: 점프 뒤 대시는 높이를 유지하고, 공중 대시를 쓴 표시(dash.air)는 착지하면 풀린다
-  const airDash = (s: State) => (s.tick === 40 ? ["jump"] : s.tick === 48 ? ["dash"] : []);
-  const hang = me(run(52, airDash).final);
-  assert.equal(hang.vel.y, 0, "공중 대시 중에는 떨어지지 않는다");
-  assert.equal(hang.components.dash?.air, 1, "공중 대시를 썼다");
-  const landed = me(run(150, airDash).final);
-  assert.ok(landed.onGround && landed.components.dash?.air === 0, "착지하면 다시 공중 대시할 수 있다");
-  const twice = run(80, (s) => (s.tick === 40 ? ["jump"] : s.tick === 41 || s.tick === 48 ? ["dash"] : s.tick === 45 ? ["jump"] : []));
-  assert.equal(twice.events.filter((e) => e.type === "dash").length, 1, "쉬는 시간 안에 다시 누르면 나가지 않는다");
+test("폭탄: 누르면 포물선으로 던져 닿은 자리에서 터지고, 둘레의 적을 함께 부순다 (플레이어는 안 다침)", () => {
+  const w = def.systems.find((x) => x.use === "rules")!.with!;
+  const run = (rows: string[], n: number, keys: (s: State) => string[]) => runHeadless(stage(["", "", "", "", "", ...rows]), systems, { seed: 1, maxTicks: n, policy: (s) => (s.scene !== "mission" ? ["jump"] : keys(s)) });
+  const once = (s: State) => (s.tick === 40 ? ["bomb"] : []);
+  const start = Number(def.prefabs.player.components?.gun?.bombs);
+  // 바로 앞 포탑: 날아가 몸에 닿으면(fraghit) 터져 부순다
+  const r = run(["  P   t"], 90, once);
+  const toss = r.events.filter((e) => e.type === "toss");
+  assert.equal(toss.length, 1, "한 번 누르면 한 개");
+  const after = run(["  P   t"], toss[0].tick + 6, once);
+  assert.equal(entities(after.final).find((e) => has(e, C.player))?.components.gun?.bombs, start - 1, "폭탄이 하나 준다");
+  assert.equal(vars(after).bombs, start - 1, "HUD 의 폭탄 수");
+  const mid = entities(after.final).find((e) => has(e, C.frag))!;
+  assert.ok(mid.vel.y < 0 && mid.vel.x > 0, "앞으로 높이 던진다");
+  const hitBoom = r.events.find((e) => e.type === w.fragEvent)!;
+  assert.ok(r.events.some((e) => e.type === "fraghit" && e.tick === hitBoom.tick), "적 몸에 닿아 터진다");
+  assert.ok(r.events.some((e) => e.type === "kill" && e.tick === hitBoom.tick), "포탑(hp 5)을 한 방에");
+  // 조금 먼 포탑: 땅에 떨어져 터져도 둘레(fragRadius) 안이면 부순다
+  const near = run(["  P    t"], 90, once);
+  const boom = near.events.find((e) => e.type === w.fragEvent)!;
+  assert.ok(!near.events.some((e) => e.type === "fraghit"), "몸에 닿지 않고 땅에서 터진다");
+  assert.ok(near.events.some((e) => e.type === "kill" && e.tick === boom.tick), "폭발 둘레의 적도 부순다");
+  // 빈 땅: 플레이어 발밑 가까이 터져도 플레이어는 안 다친다
+  const self = run(["  P"], 120, (s) => (s.tick === 40 ? ["bomb", "left"] : []));
+  assert.ok(self.events.some((e) => e.type === w.fragEvent) && !self.events.some((e) => e.type === "die"), "자기 폭탄에는 안 다친다");
+  // 다 쓰면 안 나간다
+  const spam = run(["  P"], 40 + 25 * (start + 2), (s) => (s.tick >= 40 && s.tick % 25 === 0 ? ["bomb"] : []));
+  assert.equal(spam.events.filter((e) => e.type === "toss").length, start, "가진 만큼만");
+});
+
+test("폭탄 상자: B 를 먹으면 폭탄이 늘고 bombMax 를 넘지 않는다, 전차를 타고 내려도 이어진다", () => {
+  const w = def.systems.find((x) => x.use === "rules")!.with!;
+  const start = Number(def.prefabs.player.components?.gun?.bombs);
+  const d = stage(["", "", "", "", "", "  P bbb"]);
+  const r = runHeadless(d, systems, { seed: 1, maxTicks: 120, policy: (s) => (s.scene !== "mission" ? ["jump"] : ["right"]) });
+  assert.equal(r.events.filter((e) => e.type === "bombup").length, 3);
+  assert.equal(vars(r).bombs, Math.min(Number(w.bombMax), start + 3 * Number(w.bombBox)));
+  const t = stage(["", "", "", "", "", "  P  R"]);
+  const ride = runHeadless(t, systems, { seed: 1, maxTicks: 200, policy: (s) => (s.scene !== "mission" ? ["jump"] : s.tick < 100 ? ["right"] : s.tick === 140 ? ["down", "jump"] : s.tick > 130 ? ["down"] : []) });
+  assert.ok(ride.events.some((e) => e.type === "mount"), "전차에 탄다");
+  assert.equal(entities(ride.final).find((e) => has(e, C.soldier))?.components.gun?.bombs, start, "내려도 폭탄 수 그대로");
 });
 
 test("밟기: 오른쪽으로 뛰어가기만 해도 적을 밟아 쓰러뜨린다", () => {

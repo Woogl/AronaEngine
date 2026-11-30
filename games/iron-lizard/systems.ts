@@ -109,6 +109,8 @@ const mech = system(
  *   뒤로 knockback 만큼 튕겨 만든다 (몸은 fallTurn 도씩 뒤로 넘어가고 땅에 닿으면 멈춘다). fallen 의 fuse 가 다 타면(revive) lives 가 남았으면 그 자리에 player 를 새로 (무기는 권총부터)
  *   safeTicks 동안 무적·깜빡임으로 되살리고, 없으면 패배 (보스 잔해가 타는 중이면 제외).
  * blast(수류탄 신관이 다 탐): 그 자리에 explosion (닿으면 hit). 수류탄은 착지하면 멈춘다.
+ * 폭탄(frag, 플레이어가 던짐): 땅·벽에 닿거나 적에 닿으면(fraghit) 그 자리에서 fragBoom·fragEvent 와 함께 터져 fragRadius px 안(몸 상자까지 거리)의 적 모두에게 fragDamage. 던질 때(toss)마다 gun.bombs-1,
+ *   bombup(B 상자): gun.bombs+bombBox (bombMax 까지). 전차를 타고 내릴 때 폭탄 수는 이어지고, 되살아나면 player 프리팹의 수부터. vars.bombs 는 HUD.
  * HUD: weapon = 지금 무기 이름 (tankName·heavyName·spreadName 의 {n} 은 남은 탄·pistolName).
  * powerup(A): 상자 삭제·gun.ammo(기관총 탄약)=heavyAmmo·부채꼴 끝, 쏠 때(burst)마다 1발. spreadup(F): gun.fanAmmo=spreadAmmo·기관총 끝, 쏠 때(fan)마다 1.
  * 둘 다 0 이면 권총 (gun.special = 둘의 합을 권총 skipIf 가 본다). vars.ammo 에 지금 무기의 남은 탄 / heal: 상자 삭제·lives+1 (maxLives 까지). best = max(best, score).
@@ -165,8 +167,14 @@ const rules = system(
     chainEveryTicks: num(),
     downEvent: emits(),
     chainEvent: emits(),
+    fragBoom: ref("prefab"),
+    fragRadius: num(),
+    fragDamage: num(),
+    fragEvent: emits(),
+    bombBox: num(),
+    bombMax: num(),
   },
-  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossHp 도), 살아 있으면 hitFlashTicks 동안 hitFlashColor (보스·예고 중 제외) → hp 0 이면 score·scorePop(scoreText) 과 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / open: 문 fsm.state=open / gate 를 지나가면 lock·가까운 arrival 자리에 boss·체력 막대 채움, 문 앞에서 막고 camZoom=roomZoom·cam 을 방 가운데로 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hit: life.safe 가 0 이면 한 방에 lives-1·dieEvent·맞힌 적 탄 삭제·플레이어 대신 뒤로 넘어가는 fallen / revive(fallen 의 fuse 끝): lives 가 남았으면 그 자리에 새 player (권총, safeTicks 무적·깜빡임), 없으면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / spreadup: gun.fanAmmo=spreadAmmo (부채꼴, fan 마다 -1, 기관총 끝) / heal: lives+1 (maxLives 까지) / weapon=지금 무기 이름 (HUD) / best=max(best,score)",
+  "strike: 탄 삭제·적 hp-1 / stomp: 적 hp-stompDamage (보스면 bossHp 도), 살아 있으면 hitFlashTicks 동안 hitFlashColor (보스·예고 중 제외) → hp 0 이면 score·scorePop(scoreText) 과 사망 연출 (볼트봇 corpse·downEvent / 포탑 boom·turretWreck·scrap·killEvent / 보스 bossWreck 연쇄 폭발·killEvent) / bossdown: 승리 / open: 문 fsm.state=open / gate 를 지나가면 lock·가까운 arrival 자리에 boss·체력 막대 채움, 문 앞에서 막고 camZoom=roomZoom·cam 을 방 가운데로 / blast: explosion 생성, 수류탄은 착지하면 멈춤 / 잔해는 착지하면 멈추고 fadeTicks 전부터 깜빡임 / hit: life.safe 가 0 이면 한 방에 lives-1·dieEvent·맞힌 적 탄 삭제·플레이어 대신 뒤로 넘어가는 fallen / revive(fallen 의 fuse 끝): lives 가 남았으면 그 자리에 새 player (권총, safeTicks 무적·깜빡임), 없으면 패배 (보스 잔해가 타는 중이면 제외) / powerup: gun.ammo=heavyAmmo (기관총 탄약, burst 마다 -1, vars.ammo 로 표시) / spreadup: gun.fanAmmo=spreadAmmo (부채꼴, fan 마다 -1, 기관총 끝) / heal: lives+1 (maxLives 까지) / 폭탄(frag): 땅·벽·적에 닿으면 fragBoom·fragEvent, 터진 자리 fragRadius 안 적 모두 hp-fragDamage. toss 마다 gun.bombs-1, bombup: gun.bombs+bombBox (bombMax 까지) / weapon=지금 무기 이름 (HUD), bombs=남은 폭탄 / best=max(best,score)",
   (ctx, p) => {
     const v = vars(ctx.game);
     const damage = (id: number | undefined, d: number) => {
@@ -238,6 +246,7 @@ const rules = system(
       const id = ctx.spawn(p.player, { pos, vel: { y: -p.ejectSpeed }, facing: face });
       ctx.setField(id, F.gun.ammo, numCol(l.t, F.gun.ammo)?.[l.row] ?? 0);
       ctx.setField(id, F.gun.fanAmmo, numCol(l.t, F.gun.fanAmmo)?.[l.row] ?? 0);
+      ctx.setField(id, F.gun.bombs, numCol(l.t, F.gun.bombs)?.[l.row] ?? 0);
       const safe = numCol(l.t, F.life.safe)?.[l.row] ?? 0; // 남은 무적은 이어진다
       ctx.setField(id, F.life.safe, safe);
       ctx.setField(id, F.blink.ticks, safe);
@@ -252,6 +261,7 @@ const rules = system(
       ctx.setField(id, F.tank.hp, numCol(lv.t, F.vehicle.hp)?.[lv.row] ?? 0);
       ctx.setField(id, F.gun.ammo, numCol(ls.t, F.gun.ammo)?.[ls.row] ?? 0);
       ctx.setField(id, F.gun.fanAmmo, numCol(ls.t, F.gun.fanAmmo)?.[ls.row] ?? 0);
+      ctx.setField(id, F.gun.bombs, numCol(ls.t, F.gun.bombs)?.[ls.row] ?? 0);
       const safe = numCol(ls.t, F.life.safe)?.[ls.row] ?? 0; // 리스폰 무적은 전차로 이어진다
       ctx.setField(id, F.life.safe, safe);
       ctx.setField(id, F.blink.ticks, safe);
@@ -396,6 +406,42 @@ const rules = system(
           ctx.destroy(t.ids[r]);
         }
     }
+    // 폭탄: 땅·벽에 닿거나 적에 닿으면 터져 fragRadius 안의 적 모두에게 fragDamage (플레이어는 다치지 않는다)
+    const blow = new Set<number>();
+    for (const t of ctx.tables(C.frag)) {
+      const c = core(t);
+      for (let r = 0; r < t.ids.length; r++) if (c.onGround[r] || c.vx[r] === 0) blow.add(t.ids[r]);
+    }
+    for (const { a } of ctx.events(E.fraghit)) blow.add(a);
+    for (const id of blow) {
+      const l = ctx.alive(id) ? ctx.locate(id) : undefined;
+      if (!l) continue;
+      const [x, y] = [core(l.t).x[l.row], core(l.t).y[l.row]];
+      ctx.spawn(p.fragBoom, { at: id });
+      ctx.emit(p.fragEvent, id);
+      ctx.destroy(id);
+      const hurt: number[] = [];
+      for (const t of ctx.tables(C.enemy)) {
+        const c = core(t);
+        for (let r = 0; r < t.ids.length; r++) {
+          const dx = Math.max(0, Math.abs(c.x[r] - x) - c.w[r] / 2), dy = Math.max(0, Math.abs(c.y[r] - y) - c.h[r] / 2);
+          if (dx * dx + dy * dy <= p.fragRadius * p.fragRadius) hurt.push(t.ids[r]);
+        }
+      }
+      for (const e of hurt) damage(e, p.fragDamage);
+    }
+    for (const { a } of ctx.events(E.toss)) {
+      const l = ctx.locate(a);
+      const bombs = l && numCol(l.t, F.gun.bombs);
+      if (l && bombs) bombs[l.row] = Math.max(0, bombs[l.row] - 1);
+    }
+    for (const { a, b } of ctx.events(E.bombup)) {
+      if (!ctx.alive(b)) continue;
+      ctx.destroy(b);
+      const l = ctx.locate(a);
+      const bombs = l && numCol(l.t, F.gun.bombs);
+      if (l && bombs) bombs[l.row] = Math.min(p.bombMax, bombs[l.row] + p.bombBox);
+    }
     // 수류탄: 땅에 닿으면 구르지 않고 멈춘다. 신관이 다 타면(blast) 그 자리에 폭발 (폭발에 닿으면 피격)
     for (const t of ctx.tables(C.grenade)) {
       const c = core(t);
@@ -441,6 +487,7 @@ const rules = system(
     // HUD 의 무기 이름: 전차 / 기관총·확산탄 (남은 탄 {n}) / 권총
     const heavy = pl ? (numCol(pl.t, F.gun.ammo)?.[pl.row] ?? 0) : 0;
     v[V.weapon] = pl?.t.components.includes(C.tank) ? p.tankName : heavy > 0 ? p.heavyName.replace("{n}", String(heavy)) : v[V.ammo] > 0 ? p.spreadName.replace("{n}", String(v[V.ammo])) : p.pistolName;
+    v[V.bombs] = pl ? (numCol(pl.t, F.gun.bombs)?.[pl.row] ?? 0) : 0;
     v[V.tankHp] = 0; // 타고 있는 전차의 장갑 (HUD)
     for (const { t, row } of ctx.rows(C.tank)) if (ctx.alive(t.ids[row])) v[V.tankHp] = numCol(t, F.tank.hp)?.[row] ?? 0;
     v[V.best] = Math.max(v[V.best], v[V.score]);
@@ -479,14 +526,14 @@ const crouch = system(
 );
 
 /**
- * 사격 자세: animate 뒤에 돌며 쏠 때의 그림으로 바꾼다. 쏘면(fire·burst) kick.ticks=kickTicks 동안 반동 자세,
- * upAction 을 누르고 있으면 위로 겨눈 자세(쏘는 중이면 upShoot, 달리는 중이면 runUp). 대시 중에는 dash 그림. 공중에서는 위·대각선 위·아래·대각선 아래로 겨눈 자세, 안 누르면 animate 그림 그대로.
+ * 사격 자세: animate 뒤에 돌며 쏠 때의 그림으로 바꾼다. 쏘면(fire·burst·toss) kick.ticks=kickTicks 동안 반동 자세,
+ * upAction 을 누르고 있으면 위로 겨눈 자세(쏘는 중이면 upShoot, 달리는 중이면 runUp). 폭탄을 던질 때(toss)도 반동 자세. 공중에서는 위·대각선 위·아래·대각선 아래로 겨눈 자세, 안 누르면 animate 그림 그대로.
  */
 const pose = system(
-  { tag: ref("component"), upAction: ref("action"), downAction: ref("action"), dash: ref("picture"), shoot: ref("picture"), up: ref("picture"), upShoot: ref("picture"), runUp: ref("picture"), duck: ref("picture"), diag: ref("picture"), runDiag: ref("picture"), downAim: ref("picture"), downDiag: ref("picture"), kickTicks: num(), runSpeed: num() },
-  "대시 중(dash.ticks)이면 dash 그림, 쏘면 kick.ticks=kickTicks 동안 반동 그림(shoot), downAction 이면 숙인 그림(duck), upAction+옆이면 대각선(diag·달리면 runDiag), upAction 만이면 위로 겨눈 그림(up·쏘는 중 upShoot·|vx| > runSpeed 면 runUp). 대시 그림은 땅·공중 모두. 공중에서는 위·대각선 위(up·diag)와 downAction 이면 아래(downAim)·옆과 함께면 대각선 아래(downDiag), 아무것도 안 누르면 animate 그림 그대로. animate 뒤에 둔다",
+  { tag: ref("component"), upAction: ref("action"), downAction: ref("action"), shoot: ref("picture"), up: ref("picture"), upShoot: ref("picture"), runUp: ref("picture"), duck: ref("picture"), diag: ref("picture"), runDiag: ref("picture"), downAim: ref("picture"), downDiag: ref("picture"), kickTicks: num(), runSpeed: num() },
+  "쏘거나 폭탄을 던지면(toss) kick.ticks=kickTicks 동안 반동 그림(shoot), downAction 이면 숙인 그림(duck), upAction+옆이면 대각선(diag·달리면 runDiag), upAction 만이면 위로 겨눈 그림(up·쏘는 중 upShoot·|vx| > runSpeed 면 runUp). 공중에서는 위·대각선 위(up·diag)와 downAction 이면 아래(downAim)·옆과 함께면 대각선 아래(downDiag), 아무것도 안 누르면 animate 그림 그대로. animate 뒤에 둔다",
   (ctx, p) => {
-    for (const ev of [...ctx.events(E.fire), ...ctx.events(E.burst)]) {
+    for (const ev of [...ctx.events(E.fire), ...ctx.events(E.burst), ...ctx.events(E.toss)]) {
       const l = ctx.locate(ev.a);
       const kick = l && numCol(l.t, F.kick.ticks);
       if (l && kick) kick[l.row] = p.kickTicks;
@@ -497,12 +544,7 @@ const pose = system(
     for (const t of ctx.tables(p.tag)) {
       const c = core(t);
       const kick = numCol(t, F.kick.ticks);
-      const dashing = numCol(t, F.dash.ticks);
       for (let r = 0; r < t.ids.length; r++) {
-        if (dashing?.[r]) {
-          c.sprite[r] = p.dash; // 내달리는 중 (땅·공중 모두)
-          continue;
-        }
         if (!c.onGround[r]) {
           // 공중: 겨눈 쪽 자세 (아무것도 안 누르면 animate 의 점프·낙하 그림)
           if (up) c.sprite[r] = sideways ? p.diag : p.up;
