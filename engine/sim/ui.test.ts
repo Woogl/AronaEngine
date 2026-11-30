@@ -98,7 +98,7 @@ test("focus: 프리팹에 focused: true 를 준 버튼부터 시작하고, 포�
 test("검증: tap 을 쓰는데 pointer 가 없거나, tap 이 confirm 과 같은 액션이면 거부한다", () => {
   const d = base();
   delete d.pointer;
-  assert.match(validateDef(d, builtinSystems).join("\n"), /focus 의 tap 을 쓰려면 game\.json 에 "pointer": true/);
+  assert.match(validateDef(d, builtinSystems).join("\n"), /focus 의 tap 을 쓰려면 game\.json\(또는 이 씬\)에 "pointer": true/);
   for (const confirm of ["tap", ["ok", "tap"]]) {
     const same = base();
     same.systems = [{ use: "focus", with: { confirm, event: "select", tap: "tap" } }];
