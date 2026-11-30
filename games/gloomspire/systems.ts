@@ -1154,11 +1154,11 @@ const rules = system(
       } else if (kind === 3) {
         v[V.hasDash] = 1;
         ctx.setField(e.a, F.hero.dash, 1);
-        [v[V.relicName], v[V.relicText]] = ["그림자 망토", "C 로 앞으로 순식간에 내달린다 (공중에서도)"];
+        [v[V.relicName], v[V.relicText]] = ["그림자 망토", "{@relicDash}"];
       } else if (kind === 7) {
         v[V.hasDagger] = 1;
         ctx.setField(e.a, F.hero.knife, 1);
-        [v[V.relicName], v[V.relicText]] = ["던지는 단검", "V 로 단검을 던진다 (↑ 를 누르며 던지면 위로)"];
+        [v[V.relicName], v[V.relicText]] = ["던지는 단검", "{@relicDagger}"];
       } else if (kind === 10) {
         v[V.hasClaw] = 1;
         ctx.setField(e.a, F.hero.claw, 1);

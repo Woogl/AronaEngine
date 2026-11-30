@@ -867,12 +867,12 @@
         "texts": {
           "rest": "화톳불 곁에서 쉬었다. 해골들이 다시 일어난다",
           "light": "화톳불이 타오른다",
-          "prompt": "공격 버튼: 쉬기",
-          "promptLight": "공격 버튼: 불 붙이기",
+          "prompt": "{@promptRest}",
+          "promptLight": "{@promptLight}",
           "dead": "잿불이 꺼졌다",
           "won": "잿불 맹세를 지켰다",
           "rage": "골렘이 분노한다",
-          "promptChest": "공격 버튼: 상자 열기",
+          "promptChest": "{@promptChest}",
           "chest": "잿불 심장을 찾았다: 최대 체력 +25"
         },
         "restEvent": "rest",

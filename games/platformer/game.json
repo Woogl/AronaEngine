@@ -53,7 +53,11 @@
     "strings": {
       "shareText": ["Arona Run {score}점","Arona Run: {score} pts"],
       "tagline": ["저절로 달린다! 뛰고 미끄러지며 끝까지 가자","Auto-running! Jump, slide, and make it to the end"],
-      "help": ["점프 ↑·Space (공중에서 한 번 더) · 미끄러지기 ↓","Jump ↑/Space (again in the air) · Slide ↓"],
+      "help": {
+        "keys": ["점프 ↑·Space (공중에서 한 번 더) · 미끄러지기 ↓","Jump ↑/Space (again in the air) · Slide ↓"],
+        "touch": ["점프 버튼 (공중에서 한 번 더) · 미끄러지기 버튼","Jump button (again in the air) · Slide button"],
+        "pad": ["점프 A (공중에서 한 번 더) · 미끄러지기 B","Jump A (again in the air) · Slide B"]
+      },
       "paused": ["일시정지","PAUSED"],
       "resume": ["계속","Resume"],
       "quit": ["타이틀로","Title"],

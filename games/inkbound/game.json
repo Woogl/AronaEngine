@@ -67,6 +67,15 @@
     "meetText": "",
     "meetNpc": ""
   },
+  "locale": {
+    "strings": {
+      "mapHint": {"keys":"위·아래로 길 고르기 · 오른쪽(누르고 있기)·Enter·클릭으로 가기","touch":"갈 길을 탭해서 가기","pad":"위·아래로 길 고르기 · A 로 가기"},
+      "deckScroll": {"keys":"휠·방향 키로 넘기기","touch":"넘기기 버튼으로 넘기기","pad":"십자키로 넘기기"},
+      "close": {"keys":"닫기 (Esc)","touch":"닫기","pad":"닫기 (B)"},
+      "endTurn": {"keys":"턴 종료 (E)","touch":"턴 종료","pad":"턴 종료 (Y)"},
+      "deckView": {"keys":"덱 보기 (Q)","touch":"덱 보기","pad":"덱 보기 (X)"}
+    }
+  },
   "save": {"vars":["bestFloor","wins"]},
   "share": {"text":"잉크바운드 {floor}층"},
   "startScene": "title",

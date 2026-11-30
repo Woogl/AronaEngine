@@ -32,6 +32,16 @@
     "swapB": 0,
     "sound": 80
   },
+  "locale": {
+    "strings": {
+      "ctl1": {"keys":"방향키 · WASD","touch":"결정을 탭","pad":"십자키 · 왼쪽 스틱"},
+      "ctl1Do": {"keys":"커서 이동","touch":"고르기","pad":"커서 이동"},
+      "ctl2": {"keys":"Space · Enter","touch":"옆 결정을 탭","pad":"A 버튼"},
+      "ctl2Do": {"keys":"결정 선택 · 교환","touch":"맞바꾸기","pad":"결정 선택 · 교환"},
+      "ctl3": {"keys":"마우스 클릭","touch":"다른 칸을 탭","pad":"옆 칸에서 다시 A"},
+      "ctl3Do": {"keys":"칸 바로 선택 · 교환","touch":"다시 고르기","pad":"맞바꾸기"}
+    }
+  },
   "volume": "sound",
   "save": {"vars":["best","sound"]},
   "startScene": "title",

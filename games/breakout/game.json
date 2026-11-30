@@ -34,6 +34,12 @@
     "reefs": 0,
     "trophiesSeen": ""
   },
+  "locale": {
+    "strings": {
+      "start": {"keys":"Space · 클릭으로 시작","touch":"화면을 탭해서 시작","pad":"A 버튼으로 시작"},
+      "again": {"keys":"Space · 클릭으로 다시","touch":"화면을 탭해서 다시","pad":"A 버튼으로 다시"}
+    }
+  },
   "save": {"vars":["best","bestCombo","reefs"]},
   "achievements": {
     "first_reef": {"title":"첫 산호초","text":"첫 산호초 깨기","var":"reefs","goal":1,"icon":"brick_coral"},

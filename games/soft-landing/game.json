@@ -20,6 +20,12 @@
     "retry": {"keys":["z","Backspace"],"pad":["Y"],"label":"다시"}
   },
   "vars": {"level":0,"par":0,"next":"","cuts":0,"phase":0,"timer":0,"calm":0,"stars":0,"total":0,"notice":"","hint":""},
+  "locale": {
+    "strings": {
+      "retry": {"keys":"Z 다시","touch":"다시 버튼","pad":"Y 다시"},
+      "start": {"keys":"클릭 · Space 로 시작","touch":"화면을 탭해서 시작","pad":"A 버튼으로 시작"}
+    }
+  },
   "startScene": "title",
   "components": {
     "block": {"worn":"","cracked":"","debris":"","wear":0},
@@ -146,7 +152,7 @@
     {"text":"STAGE {level}","x":40,"y":64,"size":40,"color":"#1b2a41","shadow":false},
     {"text":"벤 횟수 {cuts} · 목표 {par}","x":40,"y":106,"size":24,"color":"#1b2a41","shadow":false},
     {"text":"{hint}","x":480,"y":64,"align":"center","size":30,"color":"#1b2a41","shadow":false},
-    {"text":"Z 다시","x":920,"y":64,"align":"right","size":24,"color":"#1b2a41","shadow":false},
+    {"text":"{@retry}","x":920,"y":64,"align":"right","size":24,"color":"#1b2a41","shadow":false},
     {"text":"{notice}","x":480,"y":250,"align":"center","size":64},
     {"icon":"star_gold","repeat":"stars","x":375,"y":340,"size":56}
   ]

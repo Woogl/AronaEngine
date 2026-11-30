@@ -157,6 +157,8 @@ const tilemapRows = obj(
   ["tileSize", "legend", "rows"],
 );
 // Tiled 맵: npm run assemble 이 games/<id>/maps/<이름>.json 을 위 꼴로 바꿔 넣는다 (game.gen.json 에는 늘 rows 꼴)
+/** 언어별 글: langs 가 있으면 언어마다 하나씩인 배열, 없으면 문자열 */
+const localeText = { oneOf: [str, arr(str)] };
 const tilemap = { oneOf: [tilemapRows, obj({ tiled: { ...str, description: "maps/<이름>.json (Tiled JSON 맵) 의 이름" } }, ["tiled"])] };
 // 시스템의 with 는 시스템 정의(params.ts)에서 스키마를 만든다 (에디터 자동완성용, 타입과 같은 원천)
 const systemsSchema = (registry: SystemRegistry) => arr({
@@ -494,11 +496,14 @@ export function gameSchema(registry: SystemRegistry): S {
         locale: {
           ...obj(
             {
-              langs: { ...arr(str), description: "언어 코드 (예: [\"ko\", \"en\"]). 첫 번째가 기본 언어" },
+              langs: { ...arr(str), description: "언어 코드 (예: [\"ko\", \"en\"]). 첫 번째가 기본 언어. 없으면 언어 하나 (var 도 뺀다)" },
               var: { ...str, description: "지금 언어 코드(langs 의 하나)를 담은 문자열 vars 이름" },
-              strings: { ...map(arr(str)), description: "키 → 언어별 글 (langs 와 같은 순서). 글에서 {@키} 로 쓴다" },
+              strings: {
+                ...map({ oneOf: [localeText, obj({ keys: localeText, touch: localeText, pad: localeText }, ["keys"])] }),
+                description: "키 → 글 (langs 순서의 배열, langs 가 없으면 문자열). 글에서 {@키} 로 쓴다. 장치마다 다른 글은 { keys(키보드·마우스), touch, pad } (빠지면 keys): 마지막으로 쓴 장치의 글이 보인다",
+              },
             },
-            ["langs", "var", "strings"],
+            ["strings"],
           ),
           description: "다국어 글",
         },

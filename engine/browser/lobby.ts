@@ -34,7 +34,7 @@ const TEXT = {
 
 /** 온라인 화면·알림의 글 (엔진 글은 한국어·영어만: 게임의 지금 언어가 ko 로 시작하면 한국어, 언어 표가 없어도 한국어. 키 설정 화면과 같은 규칙) */
 export const onlineText = (def: GameDef, state: Pick<State, "vars">) => {
-  const lang = def.locale ? (def.locale.langs[langIndex(def, state.vars)].startsWith("ko") ? 0 : 1) : 0;
+  const lang = def.locale?.langs ? (def.locale.langs[langIndex(def, state.vars)].startsWith("ko") ? 0 : 1) : 0;
   return (k: keyof typeof TEXT): string => TEXT[k][lang];
 };
 

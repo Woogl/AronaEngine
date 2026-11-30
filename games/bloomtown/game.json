@@ -93,6 +93,16 @@
     "tallShops": 0,
     "halls": 0
   },
+  "locale": {
+    "strings": {
+      "start": {"keys":"클릭 · Space 로 시작","touch":"탭해서 시작","pad":"A 버튼으로 시작"},
+      "tax": {"keys":"세금 {tax}% ( [ ] )","touch":"세금 {tax}%"},
+      "taxHow": {"keys":"세금([ ])","touch":"세금"},
+      "view": {"keys":"보기: {viewName} (V)","touch":"보기: {viewName}","pad":"보기: {viewName} (Y)"},
+      "missionsKey": {"keys":"M 미션 목록","touch":"미션 버튼: 목록","pad":"Back: 미션 목록"},
+      "missionsClose": {"keys":"M · Esc 로 닫기","touch":"닫기 버튼으로 닫기","pad":"B 로 닫기"}
+    }
+  },
   "startScene": "title",
   "components": {
     "eye": {},
@@ -272,7 +282,7 @@
           },
           {
             "title": "살림 꾸리기",
-            "hint": "세금([ ])과 유지비를 맞춰 한 달에 돈이 남게 해요",
+            "hint": "{@taxHow}과 유지비를 맞춰 한 달에 돈이 남게 해요",
             "count": "한 달 남는 돈",
             "stat": "income",
             "goal": 150,
@@ -581,7 +591,7 @@
     {"text":"$ {money}","x":20,"y":32,"size":24,"color":"#ffe27a"},
     {"text":"{flow}","x":20,"y":56,"size":16,"color":"#d9f7c9"},
     {"text":"인구 {pop} · 일자리 {jobs}","x":200,"y":32,"size":20},
-    {"text":"세금 {tax}% ( [ ] )","x":200,"y":56,"size":16,"color":"#e8f1ff"},
+    {"text":"{@tax}","x":200,"y":56,"size":16,"color":"#e8f1ff"},
     {"text":"{year}년 {month}월","x":940,"y":32,"size":20,"align":"right"},
     {"text":"주거","x":440,"y":30,"size":14,"color":"#9ff0a8"},
     {"bar":{"value":"demandR","max":"demandMax","w":70,"h":8,"back":"#00000055"},"x":478,"y":21,"color":"#5bd16a"},
@@ -589,7 +599,7 @@
     {"bar":{"value":"demandC","max":"demandMax","w":70,"h":8,"back":"#00000055"},"x":478,"y":37,"color":"#4aa3ff"},
     {"text":"공업","x":440,"y":62,"size":14,"color":"#ffe08f"},
     {"bar":{"value":"demandI","max":"demandMax","w":70,"h":8,"back":"#00000055"},"x":478,"y":53,"color":"#ffc94a"},
-    {"text":"보기: {viewName} (V)","x":560,"y":46,"size":14,"color":"#e8f1ff"},
+    {"text":"{@view}","x":560,"y":46,"size":14,"color":"#e8f1ff"},
     {"text":"{toolCost}","x":20,"y":476,"size":16,"color":"#fff7c2"},
     {"text":"1 도로","x":48,"y":514,"size":16,"align":"center"},
     {"text":"{mark1}","x":48,"y":534,"size":13,"align":"center","color":"#ffd166"},
@@ -620,7 +630,7 @@
       "y": 96,
       "color": "#7fd36b"
     },
-    {"text":"M 미션 목록","x":940,"y":124,"size":13,"align":"right","color":"#c9d8ea"},
+    {"text":"{@missionsKey}","x":940,"y":124,"size":13,"align":"right","color":"#c9d8ea"},
     {"text":"{msg}","x":480,"y":160,"size":22,"align":"center","color":"#fff3b0"}
   ]
 }

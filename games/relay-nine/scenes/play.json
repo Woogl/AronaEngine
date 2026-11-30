@@ -807,7 +807,7 @@
             "owned": "hasRifle",
             "take": "rifle",
             "ammo": [{"var":"rifleAmmo","add":60}],
-            "text": "연사 소총! (무기 바꾸기: 휠·X)"
+            "text": "{@gotRifle}"
           },
           "shotgun": {
             "heal": 0,

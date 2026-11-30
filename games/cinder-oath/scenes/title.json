@@ -23,8 +23,8 @@
   "hud": [
     {"text":"Cinder Oath","x":480,"y":96,"align":"center","size":64,"color":"#ffd9a0"},
     {"text":"잿불 맹세","x":480,"y":150,"align":"center","size":24},
-    {"text":"WASD 이동 · 마우스 시점 · 클릭/J 공격(쉬기·상자 열기 겸) · Space 구르기","x":480,"y":470,"align":"center","size":15},
-    {"text":"Enter · 클릭으로 시작","x":480,"y":502,"align":"center","size":22}
+    {"text":"{@controls}","x":480,"y":470,"align":"center","size":15},
+    {"text":"{@start}","x":480,"y":502,"align":"center","size":22}
   ],
   "bgm": "title",
   "camera": {"follow":"demo","orbit":{"distance":260,"pitch":6,"yaw":282,"fov":46}}

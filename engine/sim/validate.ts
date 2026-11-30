@@ -2,7 +2,7 @@
 import { parseNotes } from "./music.ts";
 import { SCHEMA_VERSION } from "./migrate.ts";
 import { gameTagErrors } from "./game-tags.ts";
-import { playerRef, STRING_REF, VAR_REF } from "./locale.ts";
+import { DEVICES, isDeviceText, playerRef, STRING_REF, VAR_REF } from "./locale.ts";
 import { MAX_SAVE_SLOTS } from "./save.ts";
 import { sceneDef } from "./world.ts";
 import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
@@ -18,7 +18,7 @@ import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./
 import { CHILDREN_TAG, dataDecls, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
 import { checkSchema, cursorSchema, touchSchema, uiSchema, widgetsSchema } from "./schema.ts";
-import type { Blend, GameDef, SystemRegistry, TouchDef, WidgetButton } from "./types.ts";
+import type { Blend, GameDef, InputDevice, SystemRegistry, TouchDef, WidgetButton } from "./types.ts";
 import { DIR_ACTIONS } from "./types.ts";
 
 const PAD_BUTTONS = new Set(
@@ -324,17 +324,35 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const strings = new Set<string>();
   if (def.locale) {
     const { langs, strings: table } = def.locale;
-    need(Array.isArray(langs) && langs.length > 0 && new Set(langs).size === langs.length && langs.every((l) => typeof l === "string" && l.trim() !== ""), "locale.langs: 서로 다른 언어 코드가 하나 이상 필요");
     const lv = def.locale.var;
-    need(typeof lv === "string" && Object.hasOwn(def.vars, lv), `locale.var: vars 에 없는 변수 "${lv}"`);
-    if (typeof lv === "string" && Object.hasOwn(def.vars, lv)) need(typeof def.vars[lv] === "string" && langs?.includes(String(def.vars[lv])), `locale.var: vars.${lv} 의 값은 langs 의 언어 코드 (${langs?.join("·")}) ("${def.vars[lv]}")`);
-    for (const [name, sc] of Object.entries(def.scenes ?? {})) need(!(typeof lv === "string" && sc?.vars && Object.hasOwn(sc.vars, lv)), `scenes.${name}.vars: 언어 변수 "${lv}" 는 씬이 덮어쓰지 않는다 (고른 언어가 사라진다)`);
-    for (const [k, texts] of Object.entries(table ?? {})) {
+    need((langs === undefined) === (lv === undefined), "locale: langs 와 var 는 함께 적거나 함께 뺀다 (빼면 언어가 하나)");
+    need(typeof table === "object" && table !== null && !Array.isArray(table), "locale.strings: 키 → 글 묶음이 필요");
+    if (langs !== undefined) {
+      need(Array.isArray(langs) && langs.length > 0 && new Set(langs).size === langs.length && langs.every((l) => typeof l === "string" && l.trim() !== ""), "locale.langs: 서로 다른 언어 코드가 하나 이상 필요");
+      need(typeof lv === "string" && Object.hasOwn(def.vars, lv), `locale.var: vars 에 없는 변수 "${lv}"`);
+      if (typeof lv === "string" && Object.hasOwn(def.vars, lv)) need(typeof def.vars[lv] === "string" && langs?.includes(String(def.vars[lv])), `locale.var: vars.${lv} 의 값은 langs 의 언어 코드 (${langs?.join("·")}) ("${def.vars[lv]}")`);
+      for (const [name, sc] of Object.entries(def.scenes ?? {})) need(!(typeof lv === "string" && sc?.vars && Object.hasOwn(sc.vars, lv)), `scenes.${name}.vars: 언어 변수 "${lv}" 는 씬이 덮어쓰지 않는다 (고른 언어가 사라진다)`);
+    }
+    /** 언어별 글 하나: langs 가 있으면 언어마다 하나씩인 배열, 없으면 문자열 하나 */
+    const texts = (where: string, t: unknown) => {
+      const list = langs ? (Array.isArray(t) ? t : []) : [t];
+      const full = (x: unknown) => typeof x === "string" && x !== "";
+      need(langs ? Array.isArray(t) && t.length === langs.length && t.every(full) : full(t), langs ? `${where}: 언어마다 글 하나씩 필요 (langs ${langs.length}개)` : `${where}: 언어가 하나(langs 없음)면 글은 빈 글이 아닌 문자열 하나`);
+      for (const x of list) {
+        need(typeof x !== "string" || !x.includes("{@"), `${where}: 문자열 안에서 다른 문자열({@키})을 쓰지 않는다`);
+        for (const m of typeof x === "string" ? x.matchAll(VAR_REF) : []) need(shown(m[1], def.vars), `${where}: 없는 변수 {${m[1]}}`);
+      }
+    };
+    for (const [k, t] of Object.entries(table ?? {})) {
       strings.add(k);
-      need(Array.isArray(texts) && texts.length === langs?.length && texts.every((t) => typeof t === "string" && t !== ""), `locale.strings.${k}: 언어마다 글 하나씩 필요 (langs ${langs?.length}개)`);
-      for (const t of Array.isArray(texts) ? texts : []) {
-        need(typeof t !== "string" || !t.includes("{@"), `locale.strings.${k}: 문자열 안에서 다른 문자열({@키})을 쓰지 않는다`);
-        for (const m of typeof t === "string" ? t.matchAll(VAR_REF) : []) need(shown(m[1], def.vars), `locale.strings.${k}: 없는 변수 {${m[1]}}`);
+      if (!isDeviceText(t)) {
+        texts(`locale.strings.${k}`, t);
+        continue;
+      }
+      need(t.keys !== undefined, `locale.strings.${k}: 장치별 글은 keys(키보드·마우스)의 글이 꼭 있다`);
+      for (const [d, dt] of Object.entries(t)) {
+        need(DEVICES.includes(d as InputDevice), `locale.strings.${k}.${d}: 입력 장치는 ${DEVICES.join("·")}`);
+        texts(`locale.strings.${k}.${d}`, dt);
       }
     }
   }

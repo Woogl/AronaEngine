@@ -65,7 +65,7 @@ test("처치 회복: 해골을 쓰러뜨리면 hp 가 조금 찬다", () => {
 
 test("상자: 공격 버튼으로 열면 최대 hp 가 늘고 다 찬다", () => {
   const sc = arena([at("player", 3000, 1960), at("chest", 3000, 1880)], { hp: 40 });
-  assert.equal(sc.state.vars.prompt, "공격 버튼: 상자 열기");
+  assert.equal(sc.state.vars.prompt, "{@promptChest}") // 화면이 장치별 글로 바꾼다;
   sc.tap("attack").wait(5);
   assert.equal(sc.state.vars.maxHp, 125);
   assert.equal(sc.state.vars.hp, 125);
@@ -75,7 +75,7 @@ test("상자: 공격 버튼으로 열면 최대 hp 가 늘고 다 찬다", () =>
 
 test("화톳불: 공격 버튼으로 불을 붙여 쉬면 hp 가 차고 그 자리가 부활 지점이 된다", () => {
   const sc = arena([at("player", 3000, 1960), at("bonfire", 3000, 1900), at("flame", 3000, 1900)], { hp: 30 });
-  assert.equal(sc.state.vars.prompt, "공격 버튼: 불 붙이기");
+  assert.equal(sc.state.vars.prompt, "{@promptLight}");
   sc.tap("attack").wait(5);
   assert.equal(sc.state.vars.hp, 100);
   assert.equal(field(entitiesWith(sc.state, "bonfire")[0], "bonfire.lit"), true);

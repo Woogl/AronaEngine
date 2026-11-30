@@ -511,13 +511,26 @@ export interface PlayersDef {
   keys?: Record<string, string[]>[];
 }
 
-/** 다국어 글. 글(HUD text)에서 `{@키}` 로 쓰면 지금 언어의 문자열이 나온다. 고른 언어는 문자열 변수(langs 의 언어 코드)다 */
+/** 다국어 글. 글(HUD text)에서 `{@키}` 로 쓰면 지금 언어·지금 입력 장치의 문자열이 나온다. 고른 언어는 문자열 변수(langs 의 언어 코드)다 */
 export interface LocaleDef {
-  langs: string[]; // 언어 코드 (예: ["ko", "en"]). 첫 번째가 기본 언어
-  var: string; // 지금 언어 코드(langs 의 하나)를 담은 문자열 vars 이름. 게임 시스템이 바꾸고, save.vars 에 넣으면 다음에도 남는다
-  /** 키 → 언어별 글 (langs 와 같은 순서·같은 개수). 글 안에 `{변수}` 를 쓸 수 있다 */
-  strings: Record<string, string[]>;
+  langs?: string[]; // 언어 코드 (예: ["ko", "en"]). 첫 번째가 기본 언어. 없으면 언어가 하나라 글을 문자열 하나로 적는다 (var 도 함께 뺀다)
+  var?: string; // 지금 언어 코드(langs 의 하나)를 담은 문자열 vars 이름. 게임 시스템이 바꾸고, save.vars 에 넣으면 다음에도 남는다
+  /** 키 → 글. 글 안에 `{변수}` 를 쓸 수 있다. 입력 장치마다 다른 글(조작 안내)은 { keys, touch, pad } 로 나눈다 */
+  strings: Record<string, LocaleText | DeviceText>;
 }
+
+/** 언어별 글: langs 가 있으면 langs 와 같은 순서·같은 개수의 배열, 없으면 문자열 하나 */
+export type LocaleText = string | string[];
+
+/** 입력 장치마다 다른 글: keys(키보드·마우스)는 꼭, touch·pad 가 없으면 keys 의 글 */
+export interface DeviceText {
+  keys: LocaleText;
+  touch?: LocaleText;
+  pad?: LocaleText;
+}
+
+/** 사람이 마지막으로 쓴 입력 장치: keys = 키보드·마우스, touch = 터치 화면, pad = 게임패드. 브라우저만 알고 State 에는 없다 (보이는 글만 바뀐다) */
+export type InputDevice = "keys" | "touch" | "pad";
 
 /** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 가져온 PNG 의 한 조각(image+frame), 뼈대(size+bones), 3D 입체(solids), 또는 3D 모델(model) */
 export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef | RigSpriteDef | SolidSpriteDef | ModelSpriteDef;
