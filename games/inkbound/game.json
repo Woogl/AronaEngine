@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "inkbound",
   "title": "잉크바운드",
   "description": "잉크로 그린 카드로 덱을 키우며 갈림길 지도를 지나 탑의 주인을 쓰러뜨리는 덱빌딩 로그라이트.",
@@ -59,8 +59,6 @@
     "deckMode": "",
     "deckPicked": "",
     "deckTitle": "",
-    "scroll": 0,
-    "listSel": -1,
     "shopRelic": "",
     "shopRelicText": "",
     "removed": false,
@@ -111,6 +109,7 @@
   "initial": [],
   "systems": [
     {"use":"focus","with":{"confirm":"play","tap":"click","event":"choose","moveEvent":"browse"}},
+    {"use":"list","with":{"scrollUp":"scrollup","scrollDown":"scrolldown"}},
     {
       "use": "inkRun",
       "with": {
@@ -1073,12 +1072,6 @@
           "discardY": 620,
           "endX": 880,
           "endY": 418,
-          "deckCols": 6,
-          "deckX0": 160,
-          "deckY0": 170,
-          "deckDx": 128,
-          "deckDy": 184,
-          "scrollStep": 92,
           "choiceY": 250,
           "choiceDx": 130,
           "rewardY": 330,
@@ -1088,7 +1081,6 @@
           "meetX": 640,
           "meetY": 300,
           "meetDy": 64,
-          "screenH": 540,
           "hideX": -400,
           "barY": 18,
           "statusY": 40,
@@ -1101,13 +1093,12 @@
           "mapDeckX": 70,
           "mapDeckY": 505,
           "closeX": 900,
-          "closeY": 34,
-          "deckTop": 70,
-          "deckPad": 10
+          "closeY": 34
         },
         "prefabs": {
           "card": "card",
           "offer": "offer",
+          "deckCard": "deck_card",
           "cardArt": "card_art",
           "cardCost": "card_cost",
           "cardName": "card_name",
@@ -1152,15 +1143,7 @@
           "intent": {"attack":"intent_attack","block":"intent_block","buff":"intent_buff","debuff":"intent_debuff"},
           "treasure": "pic_treasure"
         },
-        "actions": {
-          "click": "click",
-          "play": "play",
-          "end": "end",
-          "back": "back",
-          "deck": "deck",
-          "scrollUp": "scrollup",
-          "scrollDown": "scrolldown"
-        },
+        "actions": {"click":"click","play":"play","end":"end","back":"back","deck":"deck"},
         "events": {
           "play": "play",
           "hit": "hit",

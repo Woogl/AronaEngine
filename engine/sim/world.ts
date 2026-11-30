@@ -320,9 +320,9 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     input: p.actions,
     pressed: new Set([...p.actions].filter((a) => !heldBy[i].has(a))),
     released: new Set([...heldBy[i]].filter((a) => !p.actions.has(a))),
-    pointer: baseDef.pointer && p.pointer ? screenToWorld(def, state.camera, p.pointer) : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라, iso 면 바닥 좌표)
+    pointer: def.pointer && p.pointer ? screenToWorld(def, state.camera, p.pointer) : undefined, // 화면 좌표 → 월드 (이번 틱 시작의 카메라, iso 면 바닥 좌표)
     stick: p.stick,
-    mouseLook: baseDef.mouseLook ? p.mouseLook : undefined,
+    mouseLook: def.mouseLook ? p.mouseLook : undefined,
   }));
   const merged = <K extends "input" | "pressed" | "released">(k: K) => (count === 1 ? each[0][k] : new Set(each.flatMap((p) => [...p[k]])));
   const store = state.ecs;

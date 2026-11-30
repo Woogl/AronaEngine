@@ -133,17 +133,10 @@ const shape = {
     discardY: num(),
     endX: num(),
     endY: num(),
-    deckCols: num(),
-    deckX0: num(),
-    deckY0: num(),
-    deckDx: num(),
-    deckDy: num(),
-    scrollStep: num(),
     choiceDx: num("보상·상점 카드 사이 간격 (handX 를 가운데로 늘어놓는다)"),
     choiceY: num("상점 카드 y"),
     rewardY: num("보상 카드 y"),
     lootY: num("보상 유물 그림 y"),
-    screenH: num("화면 높이 (view.y)"),
     hideX: num("안 보이게 치워 둘 x (화면 밖)"),
     barY: num("발에서 체력 막대까지"),
     statusY: num("발에서 상태 글까지"),
@@ -157,8 +150,6 @@ const shape = {
     mapDeckY: num(),
     closeX: num("덱 보기 닫기 버튼"),
     closeY: num(),
-    deckTop: num("덱 보기 목록 위 끝"),
-    deckPad: num("덱 보기 목록 아래 여유"),
     npcX: num("만남 방 인물 x"),
     npcY: num("만남 방 인물 발 y"),
     meetX: num("만남 방 선택지 x"),
@@ -168,6 +159,7 @@ const shape = {
   prefabs: obj({
     card: ref("prefab"),
     offer: ref("prefab", "고를 수 있는 카드 (card + button)"),
+    deckCard: ref("prefab", "덱 보기 카드 (card + button + parent: 목록 상자 ui_list 의 칸)"),
     cardArt: ref("prefab"),
     cardCost: ref("prefab"),
     cardName: ref("prefab"),
@@ -203,8 +195,6 @@ const shape = {
     end: ref("action"),
     back: ref("action"),
     deck: ref("action"),
-    scrollUp: ref("action"),
-    scrollDown: ref("action"),
   }),
   events: obj({
     play: emits(),
@@ -1410,83 +1400,51 @@ function shopScreen(ctx: Ctx, p: P) {
   }
 }
 
-// ---------------------------------------------------------------- 덱 보기 (올린 씬: 휠·위아래로 넘기고, 고르는 모드면 카드 하나를 고른다)
+// ---------------------------------------------------------------- 덱 보기 (올린 씬: 카드는 목록 상자(ui_list)의 칸이라 엔진이 늘어놓고 휠·방향 키로 넘긴다. 고르는 모드면 카드 하나를 고른다)
 
 function deckScreen(ctx: Ctx, p: P) {
   const v = vars(ctx.game);
   const lay = p.layout;
-  const act = p.actions;
   const mode = v[V.deckMode];
   const deck = list(v[V.deck]);
-  const pickable = (id: string) => mode === "view" || (mode === "upgrade" ? canUpgrade(p, id) : true);
+  const pickable = (id: string) => mode !== "view" && (mode === "upgrade" ? canUpgrade(p, id) : true);
   if (ctx.game.sceneTick === 0) {
+    const box = ids(ctx, C.list)[0];
     const order = deck.map((id, i) => ({ id, i })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : a.i - b.i));
-    order.forEach(({ id }, k) => {
-      const e = spawnCard(ctx, p, id, 0, 0);
+    for (const { id } of order) {
+      const e = spawnCard(ctx, p, id, lay.hideX, 0, p.prefabs.deckCard);
       ctx.setField(e, F.card.pile, "list");
-      ctx.setField(e, F.card.order, k);
-      if (!pickable(id)) ctx.setField(e, F.look.alpha, 0.35);
-    });
+      if (box !== undefined) ctx.setField(e, F.parent.id, box);
+      if (mode !== "view" && !pickable(id)) ctx.setField(e, F.look.alpha, 0.35);
+    }
     ctx.spawn(p.prefabs.cursor, { pos: { x: lay.hideX, y: 0 } });
     ctx.spawn(p.prefabs.close, { pos: { x: lay.closeX, y: lay.closeY } });
-    v[V.scroll] = 0;
-    v[V.listSel] = mode === "view" ? -1 : 0;
     v[V.deckTitle] = mode === "upgrade" ? "강화할 카드를 고르세요" : mode === "remove" ? `없앨 카드를 고르세요 (${p.shop.remove} 금화)` : `덱 ${deck.length}장`;
     return;
   }
-  const cards = pileOf(ctx, "list");
-  const rows = Math.ceil(cards.length / lay.deckCols);
-  const maxScroll = Math.max(0, lay.deckY0 + (rows - 1) * lay.deckDy + lay.cardH / 2 + lay.deckPad - lay.screenH);
   const close = ids(ctx, C.close)[0];
-  const pt = ctx.pointer;
-  if (ctx.pressed.has(act.back) || (ctx.pressed.has(act.click) && close !== undefined && onBox(ctx, close, pt))) {
+  if (ctx.pressed.has(p.actions.back) || (ctx.pressed.has(p.actions.click) && close !== undefined && onBox(ctx, close, ctx.pointer))) {
     v[V.deckPicked] = "";
     ctx.pop();
     return;
   }
-  // 넘기기: 휠·위아래 (고르는 모드면 위아래는 고른 카드를 옮긴다)
-  if (ctx.pressed.has(act.scrollDown)) v[V.scroll] += lay.scrollStep;
-  if (ctx.pressed.has(act.scrollUp)) v[V.scroll] -= lay.scrollStep;
-  if (mode === "view") {
-    if (ctx.input.has("down")) v[V.scroll] += lay.scrollStep / 8;
-    if (ctx.input.has("up")) v[V.scroll] -= lay.scrollStep / 8;
-  } else {
-    const n = cards.length;
-    const dirs: [string, number][] = [
-      ["left", -1],
-      ["right", 1],
-      ["up", -lay.deckCols],
-      ["down", lay.deckCols],
-    ];
-    for (const [a, d] of dirs) if (ctx.pressed.has(a)) v[V.listSel] = clamp(v[V.listSel] + d, 0, n - 1);
-    const selRow = Math.floor(v[V.listSel] / lay.deckCols);
-    const y = lay.deckY0 + selRow * lay.deckDy - v[V.scroll];
-    if (y + lay.cardH / 2 > lay.screenH) v[V.scroll] += y + lay.cardH / 2 - (lay.screenH - lay.deckPad);
-    if (y - lay.cardH / 2 < lay.deckTop) v[V.scroll] -= lay.deckTop - (y - lay.cardH / 2);
-  }
-  v[V.scroll] = clamp(v[V.scroll], 0, maxScroll);
-  cards.forEach((e, k) => {
-    const x = lay.deckX0 + (k % lay.deckCols) * lay.deckDx;
-    const y = lay.deckY0 + Math.floor(k / lay.deckCols) * lay.deckDy - v[V.scroll];
-    place(ctx, e, x, y);
-    aim(ctx, e, x, y);
-    if (mode !== "view" && pt && y > lay.deckTop && inside(pt, { x, y }, lay.cardW, lay.cardH)) {
-      v[V.listSel] = k;
-      if (ctx.pressed.has(act.click) && pickable(getS(ctx, e, F.card.id))) choose(e);
-    }
-  });
+  // 커서는 포커스된 카드 밑에 (목록이 상자 밖으로 넘긴 카드면 숨긴다: 그 카드는 탭을 받지 않고 그려지지도 않는다)
   const cursor = ids(ctx, C.player)[0];
-  const cur = cards[v[V.listSel]];
+  const cur = pileOf(ctx, "list").find((e) => getS(ctx, e, F.button.focused) === "true");
   if (cursor !== undefined) {
     const at = cur !== undefined ? posOf(ctx, cur) : undefined;
     if (at) place(ctx, cursor, at.x, at.y + lay.cardH / 2 - 4);
-    setAlpha(ctx, cursor, at ? 1 : 0);
+    const box = ctx.locate(ids(ctx, C.list)[0] ?? -1);
+    const shown = !!at && !!box && Math.abs(at.y - core(box.t).y[box.row]) * 2 + lay.cardH <= core(box.t).h[box.row];
+    setAlpha(ctx, cursor, shown && mode !== "view" ? 1 : 0);
   }
-  if (mode !== "view" && ctx.pressed.has(act.play) && cur !== undefined && pickable(getS(ctx, cur, F.card.id))) choose(cur);
-  function choose(e: number) {
-    v[V.deckPicked] = getS(ctx, e, F.card.id);
-    ctx.emit(p.events.enter, e);
+  for (const ev of ctx.events(p.ui.pick)) {
+    const id = getS(ctx, ev.a, F.card.id);
+    if (!pickable(id)) continue;
+    v[V.deckPicked] = id;
+    ctx.emit(p.events.enter, ev.a);
     ctx.pop();
+    return;
   }
 }
 

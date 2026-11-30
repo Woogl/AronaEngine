@@ -1,0 +1,1 @@
+{"$schema":"../../../schema/parts/prefabs.schema.json","extends":"soda_bottle","components":{"spin":{},"tween":{}}}

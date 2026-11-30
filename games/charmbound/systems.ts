@@ -1,7 +1,7 @@
 // Charmbound 전용 시스템: 닌자 조작(말 걸기·구르기), 필드 요괴 움직임과 마주침, 턴제 요괴 전투(다섯 기운 상성·부적으로 인연 맺기·성장), 동료 표, 사당지기 시련, 대화 분기, 상자·문·출구, 설정. 수치·이름은 game.json 의 with.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { cosSin, len } from "../../engine/sim/math.ts";
-import { arr, dict, emits, num, obj, opt, ref, str, system } from "../../engine/sim/params.ts";
+import { arr, dict, emits, entry, num, obj, opt, ref, str, system } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { numVar } from "../../engine/sim/vars.ts";
 import { C, F, V, vars } from "./components.gen.ts";
@@ -101,12 +101,12 @@ const chests = system(
       if (col) col[row] = true;
       core(t).sprite[row] = `${core(t).sprite[row]}_open`;
     };
-    const entry = (t: SystemTable, row: number) => p.chests[String(fieldCol(t, F.chest.id)?.[row])];
-    if (ctx.game.sceneTick === 0) for (const { t, row } of ctx.rows(C.chest)) if (g[entry(t, row)?.opened ?? ""] === true) open(t, row);
+    const chestOf = (t: SystemTable, row: number) => p.chests[String(fieldCol(t, F.chest.id)?.[row])];
+    if (ctx.game.sceneTick === 0) for (const { t, row } of ctx.rows(C.chest)) if (g[chestOf(t, row)?.opened ?? ""] === true) open(t, row);
     for (const { b } of ctx.events(p.pry)) {
       const l = ctx.locate(b);
       if (!l || fieldCol(l.t, F.chest.opened)?.[l.row] === true) continue;
-      const e = entry(l.t, l.row);
+      const e = chestOf(l.t, l.row);
       if (!e) continue;
       open(l.t, l.row);
       (g[e.opened] = true), (g[e.gives] = numVar(g, e.gives) + e.amount);
@@ -827,21 +827,21 @@ const settings = system({ volume: ref("event"), volumeStep: num() }, "volume 이
 /** 대화: 누구와 말하는지(talk)에 따라 대사를 걸고, 첫 동료 고르기·회복·가게·사당지기 도전을 가른다 */
 const talk = system(
   {
-    lines: dict(ref("dialogue")),
-    sign: ref("dialogue"),
-    elderAsk: ref("dialogue"),
-    elderAccept: ref("dialogue"),
-    elderHeal: ref("dialogue"),
+    lines: dict(entry("dialogues")),
+    sign: entry("dialogues"),
+    elderAsk: entry("dialogues"),
+    elderAccept: entry("dialogues"),
+    elderHeal: entry("dialogues"),
     starters: arr(str()),
     gift: ref("var"),
-    healers: dict(ref("dialogue")),
+    healers: dict(entry("dialogues")),
     slots: arr(slotParam),
-    shop: ref("dialogue"),
-    shopThanks: ref("dialogue"),
-    shopPoor: ref("dialogue"),
-    shopBye: ref("dialogue"),
+    shop: entry("dialogues"),
+    shopThanks: entry("dialogues"),
+    shopPoor: entry("dialogues"),
+    shopBye: entry("dialogues"),
     wares: arr(obj({ price: num(), gives: ref("numberVar"), amount: num() })),
-    keepers: dict(obj({ ask: ref("dialogue"), done: ref("dialogue"), seal: ref("var") })),
+    keepers: dict(obj({ ask: entry("dialogues"), done: entry("dialogues"), seal: ref("var") })),
     pending: ref("var"),
     choice: ref("event"),
     end: ref("event"),

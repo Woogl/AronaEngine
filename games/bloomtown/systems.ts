@@ -1,4 +1,4 @@
-// 블룸타운 전용 시스템 (게임 규칙): 칸 지도 깔기, 카메라 옮기기, 도구로 길·구역·건물 놓기, 달마다 도시 시뮬레이션(연결·전기·오염·땅값·수요·성장·예산·목표), 칸 모습 고르기(길 이음·층 쌓기·보기 모드).
+// 블룸타운 전용 시스템 (게임 규칙): 칸 지도 깔기, 카메라 옮기기, 미션(목표·보상·도구 열기·승리)과 미션 목록, 도구로 길·구역·건물 놓기, 달마다 도시 시뮬레이션(연결·전기·오염·땅값·수요·성장·예산), 칸 모습 고르기(길 이음·층 쌓기·보기 모드).
 // 게임 로직은 위에서 본 바닥 칸(col, row)으로만 한다. 마름모로 그리고 층을 들어 올리는 일은 엔진(camera.iso·height.z)이 한다.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { clamp, isoProject } from "../../engine/sim/math.ts";
@@ -139,6 +139,114 @@ const panCamera = system(
   },
 );
 
+/** 잠긴 도구 액션들 (vars.locked: 앞뒤·사이가 빈칸인 글) 에 이 액션이 있는가 */
+const isLocked = (locked: string, action: string) => locked.includes(` ${action} `);
+
+const missionShape = obj({
+  title: str("미션 이름"),
+  hint: str("할 일 설명 (HUD)"),
+  count: str("진행 막대 앞에 보일 셀 것 이름"),
+  stat: ref("var", "이 숫자 변수가 goal 이상이 되면 마친다"),
+  goal: num(),
+  reward: num("마치면 받는 돈 ($)"),
+  unlock: opt(arr(ref("action"), "마치기 전까지 잠긴 도구 (useTools.keys 의 액션)")),
+  news: opt(str("마칠 때 보상 뒤에 알릴 말 (열린 도구 등)")),
+});
+
+/** 미션 목록 화면에 넘기는 한 줄: "상태 글" (상태 done·now·later) */
+const logLine = (state: string, text: string) => `${state} ${text}`;
+
+const runMissions = system(
+  {
+    ...gridShape,
+    missions: arr(missionShape, "차례로 하는 미션 (한 번에 하나, 마지막 미션을 마치면 이긴다)"),
+    tallHome: num("높은 집으로 셀 주거 층 수 (vars.tallHomes)"),
+    tallShop: num("높은 상가로 셀 상업 층 수 (vars.tallShops)"),
+    showTicks: num("새 미션을 보여 준 뒤 마칠 수 있기까지의 틱 (이미 된 미션도 하나씩 보이게)"),
+    every: num("칸을 다시 세는 틱 간격"),
+    msgTicks: num("마친 알림을 보여 주는 틱"),
+    done: emits("미션을 마쳤을 때 (a = 마친 미션 번호, 0부터)"),
+  },
+  "칸을 세어 미션이 보는 수(vars.roads·homeZones·litHomes·parkHomes·tallHomes·tallShops·halls)를 쓰고, 지금 미션(vars.mission)의 stat 이 goal 이 되면 보상을 주고 다음 미션으로 넘긴다. 아직 안 마친 미션의 unlock 도구는 vars.locked 에 둔다 (useTools 가 막는다). 마지막 미션을 마치고 그 화면을 한 번 그린 뒤 이긴다. 미션 목록 화면에 쓸 줄들은 vars.missionLog",
+  (ctx, p) => {
+    const v = vars(ctx.game);
+    if (ctx.game.sceneTick % p.every === 0) {
+      const g = readGrid(ctx, p.cols, p.rows, p.size);
+      let roads = 0, homeZones = 0, litHomes = 0, parkHomes = 0, tallHomes = 0, tallShops = 0, halls = 0;
+      g.cells.forEach((cell, i) => {
+        if (!cell) return;
+        const c = i % g.cols, r = (i - c) / g.cols;
+        if (isWay(cell.kind)) roads += 1;
+        else if (cell.kind === "hall") halls += 1;
+        else if (cell.kind === "park") {
+          let home = false;
+          around(g, c, r, 1, (o) => (o.kind === "zone" && o.zone === "R" && o.level > 0 ? (home = true) : 0));
+          if (home) parkHomes += 1;
+        } else if (cell.kind === "zone" && cell.zone === "R") {
+          if (SIDES.some((s) => isWay(at(g, c + s.dc, r + s.dr)?.kind ?? ""))) homeZones += 1;
+          if (cell.linked && cell.powered) litHomes += 1;
+          if (cell.level >= p.tallHome) tallHomes += 1;
+        } else if (cell.kind === "zone" && cell.zone === "C" && cell.level >= p.tallShop) tallShops += 1;
+      });
+      (v[V.roads] = roads), (v[V.homeZones] = homeZones), (v[V.litHomes] = litHomes), (v[V.parkHomes] = parkHomes);
+      (v[V.tallHomes] = tallHomes), (v[V.tallShops] = tallShops), (v[V.halls] = halls);
+    }
+    const n = p.missions.length;
+    if (v[V.mission] >= n) {
+      if (!v[V.dirty]) ctx.game.status = "won"; // 마지막 미션을 마친 화면을 한 틱 그린 뒤
+      return;
+    }
+    const m = p.missions[v[V.mission]];
+    const stat = ctx.game.vars[m.stat];
+    const have = typeof stat === "number" ? stat : stat === true ? 1 : 0;
+    v[V.missionTicks] += 1;
+    if (v[V.missionTicks] >= p.showTicks && have >= m.goal) {
+      v[V.money] += m.reward;
+      v[V.msg] = `미션 완료: ${m.title}! 보상 $${m.reward}${m.news ? ` · ${m.news}` : ""}`;
+      v[V.msgTicks] = p.msgTicks;
+      ctx.emit(p.done, v[V.mission]);
+      v[V.mission] += 1;
+      v[V.missionTicks] = 0;
+      v[V.dirty] = true;
+    }
+    const now = p.missions[v[V.mission]];
+    v[V.missionNo] = now ? `${v[V.mission] + 1}/${n}` : `${n}/${n}`;
+    v[V.missionTitle] = now ? now.title : "모든 미션 완료!";
+    v[V.missionHint] = now ? now.hint : "";
+    v[V.missionCount] = now ? now.count : "";
+    v[V.missionGoal] = now ? now.goal : 1;
+    const nowStat = now ? ctx.game.vars[now.stat] : 1;
+    v[V.missionHave] = Math.min(v[V.missionGoal], typeof nowStat === "number" ? Math.max(0, nowStat) : nowStat === true ? 1 : 0);
+    v[V.locked] = ` ${p.missions.slice(v[V.mission]).flatMap((x) => x.unlock ?? []).join(" ")} `;
+    v[V.missionLog] = p.missions
+      .map((x, i) => logLine(i < v[V.mission] ? "done" : i === v[V.mission] ? "now" : "later", `${i + 1}. ${x.title}  ·  ${x.count} ${x.goal}${x.reward ? `  ·  보상 $${x.reward}` : ""}${x.news ? `, ${x.news}` : ""}`))
+      .join("\n");
+  },
+);
+
+const missionLog = system(
+  {
+    row: ref("prefab", "목록 한 줄 (label + parent: 목록 상자 ui_list 의 칸)"),
+    colors: obj({ done: str("마친 미션 글 색"), now: str("지금 미션"), later: str("남은 미션") }),
+    marks: obj({ done: str("마친 미션 앞 표시"), now: str(), later: str() }),
+  },
+  "미션 목록 씬 첫 틱에 vars.missionLog 의 줄마다 목록 상자(list 컴포넌트) 안에 row 를 만들고 상태(마침·지금·남음)에 맞는 표시와 색을 칠한다",
+  (ctx, p) => {
+    if (ctx.game.sceneTick !== 0) return;
+    let box = -1;
+    for (const t of ctx.tables(C.list)) if (t.ids.length) box = t.ids[0];
+    if (box < 0) return;
+    for (const line of String(vars(ctx.game)[V.missionLog]).split("\n")) {
+      if (!line) continue;
+      const cut = line.indexOf(" "), state = line.slice(0, cut) as keyof typeof p.colors, text = line.slice(cut + 1);
+      const row = ctx.spawn(p.row, { pos: { x: 0, y: 0 } });
+      ctx.setField(row, F.parent.id, box);
+      ctx.setField(row, F.label.text, `${p.marks[state] ?? ""} ${text}`);
+      ctx.setField(row, F.label.color, p.colors[state] ?? "#ffffff");
+    }
+  },
+);
+
 const toolShape = obj({
   name: str("도구 이름 (HUD)"),
   kind: str("road·zone·park·power·school·police·hall·bulldoze"),
@@ -146,7 +254,6 @@ const toolShape = obj({
   cost: num("한 칸 값 ($)"),
   ghost: ref("picture", "놓을 자리에 비쳐 보일 그림"),
   note: str("고를 때 HUD 에 보일 설명"),
-  unlock: opt(num("이 인구가 되어야 쓸 수 있다")),
   mark: ref("var", "도구 막대 이 칸 밑에 고른 표시(▲)·잠김을 쓸 vars"),
 });
 
@@ -219,14 +326,14 @@ const useTools = system(
     if (tool !== v[V.tool]) ctx.emit(p.picked);
     v[V.tool] = tool;
     const def = p.tools[tool - 1];
-    const locked = (t: { unlock?: number }) => (t.unlock ?? 0) > v[V.milestonePop];
+    const locked = (i: number) => isLocked(v[V.locked], p.keys[i]);
     v[V.toolName] = def.name;
-    v[V.toolCost] = locked(def) ? `${def.name}: 인구 ${def.unlock} 이 되면 열려요` : def.note;
-    p.tools.forEach((t, i) => (ctx.game.vars[t.mark] = i + 1 === tool ? "▲" : locked(t) ? "잠김" : ""));
+    v[V.toolCost] = locked(tool - 1) ? `${def.name}: 미션을 마치면 열려요 (M 미션 목록)` : def.note;
+    p.tools.forEach((t, i) => (ctx.game.vars[t.mark] = i + 1 === tool ? "▲" : locked(i) ? "잠김" : ""));
 
     const c = target ? Math.floor(target.x / p.size) : -1, r = target ? Math.floor(target.y / p.size) : -1;
     const cell = at(g, c, r);
-    const reason = cell ? (locked(def) ? "아직 잠겨 있어요" : why(cell, def.kind)) : "";
+    const reason = cell ? (locked(tool - 1) ? "아직 잠겨 있어요: 미션을 마치면 열려요" : why(cell, def.kind)) : "";
     const ok = !!cell && !reason;
     const spot = cell ? centerOf(g, c, r) : undefined;
     for (const t of ctx.tables(C.cursor)) {
@@ -271,7 +378,6 @@ const useTools = system(
       case "bulldoze": {
         const refund = SERVICES.includes(cell.kind) || cell.kind === "park" ? Math.floor((p.tools.find((t) => t.kind === cell.kind)?.cost ?? 0) * p.refund) : 0;
         v[V.money] += refund;
-        if (cell.kind === "hall") v[V.hall] = false;
         // 다리를 허물면 물, 건물이 선 구역은 빈 구역, 빈 구역·길·공공 건물은 풀밭
         if (cell.kind === "bridge") setCell(ctx, cell.id, "water");
         else if (cell.kind === "zone" && cell.level > 0) setCell(ctx, cell.id, "zone", cell.zone);
@@ -281,7 +387,6 @@ const useTools = system(
       default:
         setCell(ctx, cell.id, def.kind, "", 1);
         ctx.setField(cell.id, F.flash.ticks, p.flashTicks);
-        if (def.kind === "hall") v[V.hall] = true;
         if (!SIDES.some((s) => isWay(at(g, c + s.dc, r + s.dr)?.kind ?? ""))) {
           v[V.msg] = "길에 닿아야 일해요";
           v[V.msgTicks] = p.msgTicks;
@@ -350,8 +455,6 @@ const runCity = system(
     growth: obj({ base: num("수요가 있을 때 한 칸이 한 달에 자랄 기본 확률"), perDemand: num("수요 1 에 더하는 확률"), perMonth: num("한 달에 자라는 칸 수 기본"), perPop: num("인구 이만큼마다 한 달에 한 칸 더"), decline: num("수요가 크게 모자랄 때 줄어들 확률"), abandon: num("길·전기가 끊긴 건물이 줄어들 확률"), crowd: num("이 수요 아래(음수)면 줄어든다") }),
     levels: obj({ R: num("주거 최고 층"), C: num(), I: num(), schoolFor: num("이 층부터 주거는 학교 반경 안이어야 한다"), policeFor: num("이 층부터 상업은 경찰서 반경 안이어야 한다") }),
     taxIncome: obj({ perPerson: num("세율 100% 일 때 사람 하나의 달 세금"), perJob: num("일자리 하나의 달 세금") }),
-    milestones: arr(obj({ pop: num(), name: str(), bonus: num("이 단계에 처음 오르면 받는 지원금") }), "인구 단계 (도구 unlock 은 이 pop 과 맞춘다)"),
-    goals: arr(str(), "단계마다 HUD 에 보일 다음 목표"),
     bankrupt: num("돈이 이 아래로 debtLimit 달 이어지면 파산 (진다)"),
     debtLimit: num(),
     msgTicks: num("알림 글을 보여 주는 틱"),
@@ -360,37 +463,22 @@ const runCity = system(
     flashTicks: num("건물이 자라면 칸이 번쩍이는 틱"),
     grew: emits(),
     shrank: emits(),
-    milestone: emits(),
     paid: emits("달마다 세금을 걷은 뒤"),
     warn: emits(),
   },
-  "달마다: 바깥 큰길에서 이어진 칸(cell.linked)·전기(cell.powered)·오염·땅값(cell.value)을 다시 구하고, 주거·상업·공업 수요를 세고, 수요·땅값·전기·학교·경찰서에 맞춰 구역 건물을 한 층씩 키우거나 줄이고, 세금과 유지비를 셈하고, 인구 단계·목표를 올린다. 시청을 지으면 이기고 빚이 오래가면 진다",
+  "달마다: 바깥 큰길에서 이어진 칸(cell.linked)·전기(cell.powered)·오염·땅값(cell.value)을 다시 구하고, 주거·상업·공업 수요를 세고, 수요·땅값·전기·학교·경찰서에 맞춰 구역 건물을 한 층씩 키우거나 줄이고, 세금과 유지비를 셈한다 (vars.income = 이번 달 세금 − 유지비). 빚이 오래가면 진다",
   (ctx, p) => {
     const v = vars(ctx.game);
     if (v[V.msgTicks] > 0 && --v[V.msgTicks] === 0) v[V.msg] = "";
-    if (v[V.hall] && !v[V.dirty]) return void (ctx.game.status = "won"); // 시청을 한 틱 그린 뒤
     const g = readGrid(ctx, p.cols, p.rows, p.size);
     const say = (msg: string) => ((v[V.msg] = msg), (v[V.msgTicks] = p.msgTicks));
-    // 단계·목표 (인구가 바뀌면 바로)
+    // 인구·일자리 (바뀌면 바로)
     const cap = p.capacity;
     const now = census(g, cap);
     v[V.pop] = now.pop;
     v[V.jobsC] = now.jobsC;
     v[V.jobsI] = now.jobsI;
     v[V.jobs] = now.jobsC + now.jobsI;
-    let stage = 0;
-    p.milestones.forEach((m, i) => {
-      if (v[V.pop] >= m.pop) stage = i;
-    });
-    if (stage > v[V.milestone]) {
-      v[V.milestone] = stage;
-      v[V.money] += p.milestones[stage].bonus;
-      say(`${p.milestones[stage].name} 달성! 지원금 $${p.milestones[stage].bonus}`);
-      ctx.emit(p.milestone);
-    }
-    v[V.milestonePop] = p.milestones[v[V.milestone]].pop;
-    v[V.stage] = p.milestones[v[V.milestone]].name;
-    v[V.goal] = p.goals[Math.min(v[V.milestone], p.goals.length - 1)];
     if (++v[V.monthTicks] < p.monthTicks) return;
     v[V.monthTicks] = 0;
     v[V.dirty] = true;
@@ -487,6 +575,7 @@ const runCity = system(
     const income = Math.floor(((after.pop * p.taxIncome.perPerson + (after.jobsC + after.jobsI) * p.taxIncome.perJob) * v[V.tax]) / 100);
     const flow = income - Math.round(upkeep);
     v[V.money] += flow;
+    v[V.income] = flow;
     v[V.flow] = `${flow >= 0 ? "+" : ""}${flow} / 달 · 유지비 ${Math.round(upkeep)}`;
     ctx.emit(p.paid);
     if (++v[V.month] > p.months) (v[V.month] = 1), (v[V.year] += 1);
@@ -636,4 +725,4 @@ const dressCity = system(
   },
 );
 
-export const systems: SystemRegistry = { setupCity, panCamera, useTools, runCity, dressCity };
+export const systems: SystemRegistry = { setupCity, panCamera, runMissions, missionLog, useTools, runCity, dressCity };

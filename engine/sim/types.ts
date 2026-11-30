@@ -73,6 +73,8 @@ export interface Camera {
   room?: number;
   /** camera.orbit 이 있는 씬에서만: 3D 카메라가 바라보는 점 (따라가는 엔티티의 가운데). 그때 x·y 는 0, zoom 은 1 이다 (화면 층은 카메라 없이 화면 좌표) */
   look?: { x: number; y: number; z: number };
+  /** camera.orbit.avoid 가 있는 씬에서만: 벽·땅에 막혀 당긴 눈까지의 거리 (막히지 않으면 orbit.distance) */
+  reach?: number;
 }
 
 export interface GameEvent {
@@ -143,11 +145,11 @@ export interface SystemRef {
 
 /** UI 스타일: 키트 프리팹(ui_button 등)과 widgets 의 모양. 안 적은 값은 엔진 기본값 */
 export interface UiStyle {
-  text?: { size?: number; color?: string }; // 버튼·대화창 글자
+  text?: { size?: number; color?: string }; // 버튼 글자
   button?: { w?: number; h?: number; color?: string; sprite?: string; outline?: string; gap?: number }; // sprite: 바탕 그림 (slice 그림, color 대신), outline: 포커스 테두리 색, gap: 메뉴에서 버튼 사이
-  panel?: { color?: string; sprite?: string }; // 패널·대화창 바탕 (sprite: slice 그림, color 대신)
+  panel?: { color?: string; sprite?: string }; // 패널 바탕 (sprite: slice 그림, color 대신)
   slider?: { fill?: string; pad?: number }; // 슬라이더(ui_slider)의 채움 색, 채움과 가장자리 사이
-  dialogue?: { w?: number; h?: number; tag?: string; tagText?: string; choiceW?: number }; // tag: 말하는 이 이름표 색, tagText: 그 글자 색 (기본 text.color), choiceW: 선택지 버튼 너비
+  tip?: { w?: number; h?: number }; // 설명 상자(ui_tip) 크기 (바탕은 panel)
 }
 
 /** 버튼 위젯: 글 + 고르면 할 일 (goto·push·pop·emit 중 하나) */
@@ -159,6 +161,7 @@ export interface WidgetButton {
   emit?: string; // 이 이벤트를 낸다 (a=버튼). 게임 시스템이 읽어 처리한다
   w?: number; // 너비 (기본: ui.button.w)
   focused?: boolean; // 처음 포커스 (menu 는 첫 버튼)
+  tip?: string; // 포커스된 동안 설명 상자(ui_tip)에 보일 글 ({변수}·{@문자열 키})
 }
 
 /** 슬라이더 위젯: 숫자 변수 하나를 left/right·누르기·끌기로 바꾼다 (소리 크기 등) */
@@ -171,9 +174,19 @@ export interface WidgetSlider {
   emit?: string; // 값이 바뀌면 내는 이벤트 (a=슬라이더)
   w?: number; // 너비 (기본: ui.button.w)
   focused?: boolean; // 처음 포커스
+  tip?: string; // 포커스된 동안 설명 상자(ui_tip)에 보일 글
 }
 
-/** 위젯: 키트 프리팹을 한 줄로 놓는다 (x, y = 가운데, 월드 좌표). panel·button·menu·slider·dialogue 중 하나 */
+/** 목록 위젯: 게임이 만든 칸(자식 엔티티)을 줄지어 넘기는 상자 (키트 ui_list, 빌트인 list 컴포넌트·시스템) */
+export interface WidgetList {
+  w: number; // 보이는 상자 크기
+  h: number;
+  cols?: number; // 한 줄 칸 수 (기본 1)
+  gap?: number; // 칸 사이 (기본 8)
+  pad?: number; // 가장자리와 칸 사이 (기본 8)
+}
+
+/** 위젯: 키트 프리팹을 한 줄로 놓는다 (x, y = 가운데, 월드 좌표). panel·button·menu·slider·list 중 하나 */
 export interface WidgetDef {
   x: number;
   y: number;
@@ -181,7 +194,7 @@ export interface WidgetDef {
   button?: WidgetButton;
   menu?: WidgetButton[]; // 버튼 세로 목록: 첫 버튼이 (x, y), 아래로 이어진다
   slider?: WidgetSlider;
-  dialogue?: true; // 대화창(ui_dialogue) + 말하는 이 이름표(ui_speaker)
+  list?: WidgetList;
 }
 
 export interface HudItem {
@@ -237,6 +250,8 @@ export interface TouchDef {
   stick?: "fixed" | "floating";
   /** 오른쪽 아래 버튼으로 둘 액션 (첫 번째가 구석의 큰 버튼, 나머지는 둘레). 이름은 액션 label. 없으면 방향도 마우스도 아닌 액션 모두 */
   buttons?: string[];
+  /** 왼쪽 아래 버튼으로 둘 액션 (buttons 의 거울 자리: 첫 번째가 구석의 큰 버튼). move 가 "none" 일 때만 (왼쪽 아래가 비어 있을 때). 없으면 없음 */
+  leftButtons?: string[];
 }
 
 /** 씬: 게임 정의의 일부를 덮어쓴다. 씬에 들어갈 때 엔티티를 새로 만들고 vars 를 덮어쓴다.
@@ -256,6 +271,9 @@ export interface SceneDef {
   onLose?: string; // status 가 lost 가 되면 이 씬으로 (없으면 게임 패배로 종료). 다른 씬 위에 올린 씬에서는 보지 않는다
   /** 이 씬에서 플레이어 조작이 먹기 시작하는 sceneTick (출발 카운트다운처럼 처음 readyTicks 틱은 일부러 입력에 반응하지 않는다고 알린다. 기본 0). 게임 시스템이 읽어 그동안 조작을 막고, 브라우저 스모크 검사는 이만큼 기다린 뒤 입력 반응을 본다 */
   readyTicks?: number;
+  /** 이 씬에서만 마우스 쓰는 법을 바꾼다 (없으면 게임의 값). 1인칭 게임(mouseLook)의 메뉴·키패드 씬은 "mouseLook": false, "pointer": true 로 마우스를 풀고 버튼을 누른다 */
+  mouseLook?: boolean;
+  pointer?: boolean;
   /** 결과 화면 씬. 헤드리스/봇/sim 은 이 씬에 들어가면 판이 끝난 것으로 보고 이 값을 status 로 보고한다 */
   result?: "won" | "lost";
   backdrop?: BackdropDef;
@@ -275,6 +293,14 @@ export interface SceneDef {
   post?: PostDef;
   /** 이 씬의 터치 조작 (없으면 게임의 touch. 버튼 위젯이 있는 씬은 없음: 탭으로 고른다) */
   touch?: TouchDef;
+  /** 이 씬의 마우스 커서 (없으면 게임의 cursor) */
+  cursor?: CursorDef;
+}
+
+/** 마우스 커서 (렌더 전용, 시뮬레이션·해시와 무관): 브라우저 화살표 대신 그림을 포인터 자리에 화면 맨 위로 그린다. 터치·마우스 잠금(mouseLook) 중에는 그리지 않는다 */
+export interface CursorDef {
+  sprite: string; // 기본 그림 (sprites 이름, 원래 크기). 그림의 anchor 가 포인터 끝 (없으면 왼쪽 위)
+  over?: Record<string, string>; // 컴포넌트 → 그림: 포인터가 그 컴포넌트를 가진 엔티티(충돌 상자) 위면 그 그림 (적은 순서대로 먼저 맞는 것, 예: { "button": "hand", "enemy": "sword" })
 }
 
 /** 화면 전환 효과 (렌더 전용, 시뮬레이션·해시와 무관). 씬이 바뀌면 앞 절반 동안 지난 화면을 덮고, 뒤 절반 동안 새 씬을 연다 (같은 씬을 다시 시작할 때도).
@@ -365,14 +391,6 @@ export interface ThumbnailDef {
   seconds?: number;
 }
 
-/** 대사 한 줄. 글은 HUD text 처럼 {변수}·{@문자열 키} 를 쓴다 */
-export interface DialogueLine {
-  speaker?: string; // 말하는 이 (없으면 빈 칸)
-  text: string;
-  /** 선택지 글 목록. 있으면 넘기기 대신 고르기를 기다린다 (무엇으로 이어질지는 게임 시스템이 정한다) */
-  choices?: string[];
-}
-
 export interface GameDef {
   $schema?: string; // 에디터용 JSON Schema 경로
   /** game.json 형식 버전 (engine/sim/migrate.ts 의 SCHEMA_VERSION). game.json 에는 필수이고 조립이 옛 버전을 지금 버전으로 올린다 */
@@ -398,9 +416,9 @@ export interface GameDef {
   initial: { prefab: string; pos: Vec; vel?: Partial<Vec>; facing?: number }[]; // vel·facing 은 프리팹 값을 덮어씀
   systems: SystemRef[]; // 매 틱 이 순서대로 실행
   hud?: HudItem[];
-  /** UI 스타일 (글자·버튼·패널·대화창의 크기와 색). 키트 프리팹과 widgets 가 이 모양으로 만들어진다 */
+  /** UI 스타일 (글자·버튼·패널의 크기와 색). 키트 프리팹과 widgets 가 이 모양으로 만들어진다 */
   ui?: UiStyle;
-  /** 키트로 놓는 UI (패널·버튼·메뉴·대화창). 씬에 들어갈 때 initial 다음에 엔티티로 만든다 */
+  /** 키트로 놓는 UI (패널·버튼·메뉴·슬라이더·목록 상자). 씬에 들어갈 때 initial 다음에 엔티티로 만든다 */
   widgets?: WidgetDef[];
   /** 캔버스(화면) 크기. 없으면 world 크기. world 보다 작으면 camera 로 스크롤 */
   view?: {
@@ -441,8 +459,6 @@ export interface GameDef {
   scenes?: Record<string, SceneDef>;
   startScene?: string; // scenes 가 있으면 필수
   locale?: LocaleDef;
-  /** 대사: 이름 → 줄 목록. 빌트인 시스템 dialogue 가 대화창 엔티티에 한 줄씩 보여 준다 */
-  dialogues?: Record<string, { lines: DialogueLine[] }>;
   /** 저장. vars: 판이 바뀌어도 남는 변수들 (최고 점수·설정, 다음 판이 이 값으로 시작하고 진행을 불러와도 지금 값이 남는다).
    *  slots: 진행 저장 슬롯 수 (ctx.save·ctx.load 가 판 전체를 슬롯에 저장하고 불러온다). version: 옛 저장을 더는 이어 갈 수 없게 게임을 바꿨을 때 올리는 정수 (기본 1, 다른 버전의 저장은 빈 슬롯이 된다).
    *  from: 이 게임의 옛 id 들 (게임 id 를 바꿨을 때): 브라우저가 처음 열 때 새 id 에 없는 저장(변수·슬롯·키 설정)을 옛 id 에서 복사한다. 브라우저는 localStorage 에 둔다 */
@@ -461,6 +477,8 @@ export interface GameDef {
   touch?: TouchDef;
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */
   pointer?: boolean;
+  /** 마우스 커서 그림 (렌더 전용). 없으면 브라우저 기본 화살표 */
+  cursor?: CursorDef;
   /** true 면 캔버스를 누를 때 마우스를 잠그고 (포인터 잠금, Esc 로 풂) 민 거리가 ctx.mouseLook 으로 들어간다. 터치는 캔버스를 끌면 같은 값이 되고 짧게 탭하면 마우스 left 다 (1인칭 시점) */
   mouseLook?: boolean;
   /** 엔티티를 그리는 순서: 늘 프리팹 z 순이고, 같은 z 안에서 "y" 면 발 자리(pos.y + h/2)가 위쪽인 것부터 (아래쪽이 앞을 가린다: 벨트스크롤·탑다운·아이소). 없으면 같은 z 안에서 번호(생성) 순 */
@@ -577,6 +595,8 @@ export interface OrbitDef {
   pitch?: number | string; // 내려다보는 각도 (도, 0 = 수평, 90 = 바로 위에서, 기본 35)
   yaw?: number | string; // 카메라가 보는 방향 (도, look.angle 과 같은 각도: 0 = +x, -90 = 2D 화면처럼 위쪽(-y)을 본다, 기본 -90)
   fov?: number | string; // 세로 시야각 (도, 기본 40)
+  /** 카메라가 뚫지 않을 상자 컴포넌트 이름: 바라보는 점과 눈 사이에 이 상자(collider × height)나 지형이 있으면 그 앞까지 당긴다 */
+  avoid?: string;
 }
 
 /** 3D 지형 (높이맵). 충돌(move3d·standOnTerrain)과 그림이 같은 면을 쓴다 */
@@ -629,6 +649,8 @@ export interface LightDef {
   from?: number[]; // 빛이 오는 쪽 [x, y, z] (기본 [-0.4, 0.5, 0.8])
   ambient?: number; // 빛을 등진 면의 밝기 0..1 (기본 0.45)
   fog?: { color: string; start: number; end: number }; // 카메라에서 start 부터 흐려져 end 에서 color 가 된다
+  /** 그림자: 바라보는 점 둘레 range(월드 px) 네모 안의 입체가 빛 반대쪽에 그림자를 드리운다. strength 0..1 (기본 0.7) 은 그림자 속에서 줄어드는 빛의 비율 */
+  shadow?: { range: number; strength?: number };
 }
 
 /** 뼈대(스켈레톤) 그림: size 상자 안에 뼈를 잇고, 뼈마다 조각 그림(픽셀아트·PNG·벡터)을 관절 둘레로 돌려 그린다. 뼈대 애니메이션(animations 의 rig)이 뼈를 움직인다. 엔티티 sprite 로만 쓴다 */

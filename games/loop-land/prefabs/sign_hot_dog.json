@@ -1,0 +1,1 @@
+{"$schema":"../../../schema/parts/prefabs.schema.json","extends":"hot_dog","components":{"spin":{},"tween":{}}}

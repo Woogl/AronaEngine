@@ -1,0 +1,61 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "mouseLook": false,
+  "pointer": true,
+  "world": {"width":400,"height":400,"background":"#120c08"},
+  "vars": {"spin":20,"tilt":20,"dragX":-1,"dragY":-1},
+  "camera": {"follow":"stand","orbit":{"distance":150,"pitch":"tilt","yaw":"spin","fov":40}},
+  "light": {"from":[-0.3,0.4,0.85],"ambient":0.75},
+  "backdrop": {"sky":["#2a1d14","#120c08"]},
+  "initial": [
+    {"prefab":"stand","pos":{"x":200,"y":200}},
+    {"prefab":"showcase","pos":{"x":200,"y":200}},
+    {"prefab":"digit","pos":{"x":200.8,"y":214.4}},
+    {"prefab":"digit","pos":{"x":200.8,"y":204.8}},
+    {"prefab":"digit","pos":{"x":200.8,"y":195.2}},
+    {"prefab":"digit","pos":{"x":200.8,"y":185.6}}
+  ],
+  "widgets": [{"x":480,"y":490,"button":{"text":"닫기","pop":true,"w":160,"focused":true}}],
+  "systems": [
+    {"use":"focus","with":{"confirm":"confirm","tap":"click","event":"press"}},
+    {
+      "use": "inspect",
+      "with": {
+        "tag": "showcase",
+        "pictures": {"key":"key","driver":"driver","noteA":"note_a_up","noteB":"note_b_up","note":"note_up"},
+        "digits": "digit",
+        "numerals": [
+          "digit_0",
+          "digit_1",
+          "digit_2",
+          "digit_3",
+          "digit_4",
+          "digit_5",
+          "digit_6",
+          "digit_7",
+          "digit_8",
+          "digit_9"
+        ],
+        "drag": "click",
+        "sens": 0.5,
+        "turn": 120,
+        "tiltMax": 80,
+        "seenEvent": "seen",
+        "faces": {
+          "note": {"front":"앞면: \"내 서재의 비밀번호는 잊지 않게 뒷면에 적어 둔다\"","back":"뒷면에 숫자 네 개가 적혀 있다!"},
+          "noteA": {"front":"찢어진 쪽지의 왼쪽 반. 글이 반만 보인다","back":"뒷면에 숫자의 반쪽이 보인다"},
+          "noteB": {"front":"찢어진 쪽지의 오른쪽 반","back":"뒷면에 숫자의 반쪽이 보인다"},
+          "key": {"front":"작은 황동 열쇠","back":"작은 황동 열쇠"},
+          "driver": {"front":"일자 드라이버","back":"일자 드라이버"}
+        },
+        "backFrom": 90,
+        "backTo": 270
+      }
+    },
+    {"use":"scenePop","with":{"action":"bag"}}
+  ],
+  "hud": [
+    {"text":"끌거나 방향 키로 돌려 보기","x":480,"y":40,"align":"center","size":18,"color":"#ffffffaa"},
+    {"text":"{faceText}","x":480,"y":430,"align":"center","size":22,"color":"#fff1b8"}
+  ]
+}

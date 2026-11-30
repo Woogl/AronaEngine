@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "ui_panel",
+  "components": {"achievement":{},"parent":{"flip":false},"look":{}},
+  "collider": {"w":214,"h":44},
+  "color": "#0b1220cc",
+  "children": [
+    {"prefab":"trophy_icon","offset":{"x":-85,"y":0}},
+    {"prefab":"trophy_title","offset":{"x":22,"y":-8}},
+    {"prefab":"trophy_text","offset":{"x":22,"y":9}}
+  ]
+}

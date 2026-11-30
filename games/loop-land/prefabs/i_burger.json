@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "sprite": "i_burger",
+  "z": 3,
+  "components": {"parent":{"flip":false,"oy":22},"look":{"scale":0.7}}
+}

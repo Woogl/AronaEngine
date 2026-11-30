@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "solids": [
+    {"shape":"box","size":[72,5,148],"at":[0,0,74],"color":"#7a4a2e"},
+    {"shape":"box","size":[56,6,54],"at":[0,0,110],"color":"#8b5735"},
+    {"shape":"box","size":[56,6,54],"at":[0,0,44],"color":"#8b5735"},
+    {"shape":"cylinder","size":[6,6,4],"at":[27,5,72],"color":"#e2b54a","turn":[90,0,0]},
+    {"shape":"cylinder","size":[6,6,4],"at":[27,-5,72],"color":"#e2b54a","turn":[90,0,0]}
+  ]
+}

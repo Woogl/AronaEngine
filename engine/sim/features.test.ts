@@ -479,7 +479,7 @@ test("포인터: '@x,y' 토큰은 ctx.pointer 가 되고 액션이 아니다", (
   let s = createState(d, 1);
   s = step(d, systems, s, ["@30,10"]);
   assert.deepEqual(entities(s)[0].pos, { x: 30, y: 10 });
-  assert.match(validateDef({ ...d, pointer: undefined }, systems).join("\n"), /systems\[0\]: toPointer 는 game.json 에 "pointer": true 필요/);
+  assert.match(validateDef({ ...d, pointer: undefined }, systems).join("\n"), /systems\[0\]: toPointer 는 game.json\(또는 이 씬\)에 "pointer": true 필요/);
 });
 
 test("스틱: '~x,y' 토큰은 ctx.stick(길이 0~1, 넘으면 1 로 묶음)이 되고 액션이 아니다", () => {
@@ -506,6 +506,17 @@ test("마우스 시점: '^x,y' 토큰은 mouseLook 게임에서만 ctx.mouseLook
 test("마우스 시점과 포인터는 함께 켜면 검증기가 막는다", () => {
   const errs = validateDef({ ...base(), mouseLook: true, pointer: true }, systems);
   assert.ok(errs.some((e) => e.includes("mouseLook")), errs.join("\n"));
+});
+
+test("씬마다 마우스 쓰는 법: mouseLook 게임의 메뉴 씬은 mouseLook false + pointer true 로 ctx.pointer 를 받고 ctx.mouseLook 은 받지 않는다. 한 씬에 둘 다 켜면 막는다", () => {
+  const seen: unknown[] = [];
+  const look: SystemRegistry = { look: system({}, "본 값을 적는다", (ctx) => void seen.push(ctx.mouseLook, ctx.pointer)) };
+  const d: GameDef = { ...base(), mouseLook: true, pointer: false, startScene: "menu", scenes: { menu: { mouseLook: false, pointer: true, systems: [{ use: "look" }] } }, systems: [{ use: "look" }] };
+  assert.deepEqual(validateDef(d, look).filter((e) => e.includes("mouseLook")), []);
+  step(d, look, createState(d, 1), ["^7,-2", "@10,20"]);
+  assert.deepEqual(seen, [undefined, { x: 10, y: 20 }], "메뉴 씬에서는 포인터만");
+  const both: GameDef = { ...d, scenes: { menu: { pointer: true } } };
+  assert.ok(validateDef(both, look).some((e) => e.includes("scenes.menu") && e.includes("mouseLook")), "게임의 mouseLook 을 이어받은 씬에 pointer 만 켜면 막는다");
 });
 
 test("저장: saved 값으로 시작하고 리플레이에 기록된다", () => {

@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "sprite": "styrofoam_dinner",
+  "components": {"look":{},"height":{}}
+}

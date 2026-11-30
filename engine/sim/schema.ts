@@ -2,7 +2,7 @@
 // types.ts 의 GameDef 를 바꾸면 여기도 같이 바꾼다. schema.test.ts 가 샘플 게임으로 어긋남을 잡는다.
 import { SCHEMA_VERSION } from "./migrate.ts";
 import { GAME_TAGS, MAX_GAME_TAGS, MIN_GAME_TAGS } from "./game-tags.ts";
-import { systemDoc } from "./params.ts";
+import { dataDecls, systemDoc } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { EASES } from "./tween.ts";
 import { TRANSITION_KINDS } from "./draw.ts";
@@ -27,7 +27,7 @@ const wave = { enum: ["sine", "square", "triangle", "sawtooth"] };
 const world = obj({ width: num, height: num, background: str }, ["width", "height", "background"]);
 const numOrVar = { type: ["number", "string"] };
 const orbit = {
-  ...obj({ distance: numOrVar, pitch: { ...numOrVar, description: "내려다보는 각도 (도, 기본 35)" }, yaw: { ...numOrVar, description: "보는 방향 (도, 0 = +x, 기본 -90 = 2D 화면처럼 -y 쪽)" }, fov: { ...numOrVar, description: "세로 시야각 (도, 기본 40, 1~179 로 자른다)" } }, ["distance"]),
+  ...obj({ distance: numOrVar, pitch: { ...numOrVar, description: "내려다보는 각도 (도, 기본 35)" }, yaw: { ...numOrVar, description: "보는 방향 (도, 0 = +x, 기본 -90 = 2D 화면처럼 -y 쪽)" }, fov: { ...numOrVar, description: "세로 시야각 (도, 기본 40, 1~179 로 자른다)" }, avoid: { ...str, description: "카메라가 뚫지 않을 상자 컴포넌트 이름: 바라보는 점과 눈 사이를 이 상자(collider × height)나 지형이 막으면 그 앞까지 당겼다가 트이면 다시 물러난다 (3인칭)" } }, ["distance"]),
   description: "3D 카메라: follow 엔티티를 distance 만큼 떨어져 내려다본다. 값은 숫자나 숫자 vars 이름. 있으면 그 씬은 3D 로 그린다 (docs/rules/game-3d.md)",
   [TOPIC]: "3d",
 };
@@ -50,7 +50,7 @@ const camera = obj(
   ["follow"],
 );
 const light = {
-  ...obj({ from: { ...arr(num), description: "빛이 오는 쪽 [x,y,z]" }, ambient: { ...num, description: "빛을 등진 면의 밝기 0..1" }, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]) }),
+  ...obj({ from: { ...arr(num), description: "빛이 오는 쪽 [x,y,z]" }, ambient: { ...num, description: "빛을 등진 면의 밝기 0..1" }, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]), shadow: { ...obj({ range: { ...num, description: "그림자를 그리는 네모 한 변 (월드 px, 바라보는 점 둘레)" }, strength: { ...num, description: "그림자 진하기 0..1 (기본 0.7)" } }, ["range"]), description: "그림자 (빛 from 반대쪽으로 입체·모델·지형이 드리운다)" } }),
   description: "3D 빛과 안개 (camera.orbit 씬)",
   [TOPIC]: "3d",
 };
@@ -183,6 +183,7 @@ const widgetButton = obj(
     emit: { ...str, description: "고르면 이 이벤트를 낸다 (a=버튼). 게임 시스템이 읽는다" },
     w: { ...num, description: "너비 (기본 ui.button.w)" },
     focused: { ...bool, description: "처음 포커스" },
+    tip: { ...str, description: "포커스된 동안 설명 상자(ui_tip, 위젯에 tip 이 있으면 엔진이 하나 만든다)에 보일 글 ({변수}·{@문자열 키})" },
   },
   ["text"],
 );
@@ -197,15 +198,29 @@ export const widgetsSchema = {
         button: widgetButton,
         menu: { ...arr(widgetButton), description: "버튼 세로 목록: 첫 버튼이 (x, y) 이고 처음 포커스" },
         slider: {
-          ...obj({ var: str, text: str, min: num, max: num, step: num, emit: str, w: num, focused: bool }, ["var"]),
+          ...obj({ var: str, text: str, min: num, max: num, step: num, emit: str, w: num, focused: bool, tip: str }, ["var"]),
           description: "슬라이더: 숫자 변수 var 를 min(0)~max(100) 에서 step(10) 씩 (정수, max - min 은 step 의 배수). 값이 바뀌면 emit 이벤트",
         },
-        dialogue: { enum: [true], description: "대화창(ui_dialogue) + 말하는 이 이름표(ui_speaker)" },
+        list: {
+          ...obj({ w: num, h: num, cols: num, gap: num, pad: num }, ["w", "h"]),
+          description: "목록 상자(ui_list): 보이는 상자 w×h. 게임이 만든 칸(parent.id 가 이 상자)을 cols(1) 칸씩 gap(8)·pad(8) 간격으로 늘어놓고 넘긴다. systems 에 list",
+        },
       },
       ["x", "y"],
     ),
   ),
-  description: "키트로 놓는 UI: panel·button·menu·slider·dialogue 중 하나씩 (x, y = 가운데). 씬에 들어갈 때 키트 프리팹(ui_*) 엔티티로 만든다. 버튼·슬라이더가 있으면 systems 에 focus",
+  description: "키트로 놓는 UI: panel·button·menu·slider·list 중 하나씩 (x, y = 가운데). 씬에 들어갈 때 키트 프리팹(ui_*) 엔티티로 만든다. 버튼·슬라이더가 있으면 systems 에 focus",
+};
+/** cursor(마우스 커서)의 꼴 (검증기도 이것으로 값의 타입을 본다) */
+export const cursorSchema = {
+  ...obj(
+    {
+      sprite: { ...str, description: "기본 그림 (sprites 이름, 원래 크기). 그림의 anchor 가 포인터 끝 (없으면 왼쪽 위)" },
+      over: { ...map(str), description: "컴포넌트 → 그림: 포인터가 그 컴포넌트를 가진 엔티티(충돌 상자) 위면 그 그림. 적은 순서대로 먼저 맞는 것 (예: { \"button\": \"hand\" })" },
+    },
+    ["sprite"],
+  ),
+  description: "마우스 커서 그림 (렌더 전용): 브라우저 화살표 대신 포인터 자리에 화면 맨 위로 그린다. 터치·마우스 잠금 중에는 없다",
 };
 /** touch(모바일 터치 조작)의 꼴 (검증기도 이것으로 값의 타입을 본다) */
 export const touchSchema = {
@@ -213,6 +228,7 @@ export const touchSchema = {
     move: { enum: ["stick", "dpad", "sides", "none"], description: "이동: stick(조이스틱, 모양은 stick)·dpad(왼쪽 아래 고정 십자 키패드)·sides(아래 양쪽 모퉁이의 왼쪽·오른쪽 버튼, 액션 버튼은 오른쪽 화살표 위로)·none. 8방향으로 left/right/up/down. 없으면 방향 액션이 있고 pointer 게임이 아닐 때 stick" },
     stick: { enum: ["fixed", "floating"], description: "조이스틱 모양: floating(왼쪽 아래 아무 데나 대면 그 자리에 생기고 끌면 따라온다, 기본)·fixed(왼쪽 아래 늘 같은 자리). 마구 돌아다니는 게임은 floating, 정확한 방향 입력이 중요한 게임은 fixed" },
     buttons: { ...arr(str), description: "오른쪽 아래 버튼으로 둘 액션 (첫 번째가 큰 버튼). 이름은 액션 label. 없으면 방향도 마우스도 아닌 액션 모두" },
+    leftButtons: { ...arr(str), description: "왼쪽 아래 버튼 액션 (buttons 의 거울 자리). move 가 none 일 때만" },
   }),
   description: "모바일 터치 조작 (터치 기기·?touch=1 에서만 보임). 누르면 그 액션이 입력에 들어간다. 없으면 actions 에서 자동",
 };
@@ -223,9 +239,9 @@ export const uiSchema = {
     button: obj({ w: num, h: num, color: str, sprite: { ...str, description: "바탕 그림 (slice 그림)" }, outline: { ...str, description: "포커스 테두리 색" }, gap: { ...num, description: "menu 에서 버튼 사이 간격" } }),
     panel: obj({ color: str, sprite: str }),
     slider: obj({ fill: { ...str, description: "슬라이더 채움 색" }, pad: { ...num, description: "채움과 가장자리 사이" } }),
-    dialogue: obj({ w: num, h: num, tag: { ...str, description: "말하는 이 이름표 색" }, tagText: { ...str, description: "이름표 글자 색 (기본 text.color)" }, choiceW: { ...num, description: "선택지 버튼(ui_choice) 너비" } }),
+    tip: { ...obj({ w: num, h: num }), description: "설명 상자(ui_tip) 크기 (바탕은 panel, 글은 text 보다 조금 작게)" },
   }),
-  description: "UI 스타일: 키트 프리팹(ui_button·ui_panel·ui_slider·ui_dialogue·ui_speaker·ui_choice)과 widgets 의 크기·색. 안 적은 값은 엔진 기본값",
+  description: "UI 스타일: 키트 프리팹(ui_button·ui_panel·ui_slider·ui_list·ui_tip)과 widgets 의 크기·색. 안 적은 값은 엔진 기본값",
 };
 
 /** game.json 스키마. registry = 쓸 수 있는 시스템 (빌트인 + 기능 모듈. tools/schema.ts 가 모듈을 모아 넘긴다) */
@@ -292,7 +308,7 @@ export function gameSchema(registry: SystemRegistry): S {
             obj({
               image: { ...str, description: "가져온 PNG: images/<이름>.png 의 이름" },
               frame: { ...arr(num), description: "PNG 에서 쓸 조각 [x,y,w,h] px (빼면 그림 전체)" },
-              anchor: { ...arr(num), description: "iso 에서 pos 에 놓을 그림 안의 점 [x,y]" },
+              anchor: { ...arr(num), description: "그림 안의 기준점 [x,y]: iso 에서 pos 에 놓을 점 (없으면 아래 가운데), game.json cursor 그림이면 포인터 끝 (없으면 왼쪽 위)" },
               smooth: { ...bool, description: "PNG 조각만: true 면 늘리고 줄일 때 픽셀 사이를 부드럽게 섞는다 (그린 그림·일러스트). 없으면 선명하게 (도트)" },
               slice: { ...arr(num), description: "9분할 [왼, 위, 오른, 아래] px (PNG 조각·픽셀아트): 가운데만 늘려 collider 상자를 채운다" },
               pixels: { ...arr(str), description: "픽셀아트: 한 행씩, 문자 = palette 색, '.' 투명" },
@@ -449,6 +465,8 @@ export function gameSchema(registry: SystemRegistry): S {
             onWin: str,
             onLose: str,
             readyTicks: { ...num, description: "이 씬에서 플레이어 조작이 먹기 시작하는 sceneTick (출발 카운트다운처럼 처음 n 틱은 일부러 입력에 반응하지 않는다. 기본 0). 게임 시스템이 ctx.def.scenes 에서 읽어 그동안 조작을 막고, 브라우저 스모크 검사는 이만큼 기다린 뒤 입력 반응을 본다" },
+            mouseLook: { ...bool, description: "이 씬만의 mouseLook (없으면 올린 씬도 게임 값. 메뉴 씬은 false + pointer true)" },
+            pointer: { ...bool, description: "이 씬만의 pointer (없으면 게임 값)" },
             result: { enum: ["won", "lost"], description: "결과 화면 씬: 헤드리스는 여기서 판 종료" },
             backdrop,
             dark: { ...str, description: "2D 어둠 색 (#rgb·#rrggbb, #fff = 어둠 없음): 월드 층에 곱한다. glow 컴포넌트 엔티티 둘레만 밝다" },
@@ -456,6 +474,7 @@ export function gameSchema(registry: SystemRegistry): S {
             transitionOn,
             post: { ...post, description: "이 씬의 후처리 (게임의 post 를 통째로 바꾼다, {} = 끔). 올린 씬에 없으면 아래 씬의 것이 이어진다" },
             touch: { ...touchSchema, description: "이 씬의 터치 조작 (없으면 게임의 touch, 버튼 위젯이 있는 씬은 없음)" },
+            cursor: { ...cursorSchema, description: "이 씬의 마우스 커서 (없으면 게임의 cursor)" },
           }),
         ),
         startScene: str,
@@ -470,26 +489,6 @@ export function gameSchema(registry: SystemRegistry): S {
           ),
           description: "다국어 글",
         },
-        dialogues: {
-          ...map(
-            obj(
-              {
-                lines: arr(
-                  obj(
-                    {
-                      speaker: { ...str, description: "말하는 이 (글, 없으면 빈 칸)" },
-                      text: { ...str, description: "대사. HUD text 처럼 {변수}·{@문자열 키}" },
-                      choices: { ...arr(str), description: "선택지 글 목록 (있으면 고르기를 기다린다)" },
-                    },
-                    ["text"],
-                  ),
-                ),
-              },
-              ["lines"],
-            ),
-          ),
-          description: "대사: 이름 → 줄 목록 (빌트인 시스템 dialogue)",
-        },
         save: obj({ vars: arr(str), slots: num, version: num, from: { ...arr(str), description: "옛 게임 id 들 (id 를 바꿨을 때): 브라우저가 처음 열 때 새 id 에 없는 저장을 옛 id 에서 복사한다" } }, ["vars"]),
         volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
         musicVolume: str,
@@ -497,6 +496,7 @@ export function gameSchema(registry: SystemRegistry): S {
         keySettings: { ...str, description: "키 설정 화면을 여는 이벤트 이름 (설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다" },
         online: { ...str, description: "온라인 방 화면을 여는 이벤트 이름 (players.count 2 이상). 브라우저가 두 기기를 서버 없이 직접 이어(WebRTC) 같은 판을 돌린다: 기기마다 한 플레이어, 방을 만든 쪽이 1번" },
         touch: touchSchema,
+        cursor: cursorSchema,
         pointer: { ...bool, description: "마우스/터치 위치를 ctx.pointer 로 시뮬레이션에 전달" },
         mouseLook: { ...bool, description: "캔버스를 누르면 마우스를 잠그고 민 거리(화면 px)를 ctx.mouseLook 으로 전달 (터치는 끌기). 1인칭 시점" },
         drawOrder: { enum: ["y"], description: "y: 같은 z 안에서 발이 아래인 엔티티가 앞" },
@@ -506,6 +506,8 @@ export function gameSchema(registry: SystemRegistry): S {
         transition,
         transitionOn,
         post,
+        // 기능 모듈 데이터 (dataMap): 그 모듈을 쓰는 게임만
+        ...Object.fromEntries(dataDecls(registry).map((d) => [d.key, { ...map(d.item.schema()), description: `${d.doc} (기능 모듈 데이터)` }])),
       },
       ["schemaVersion", "id", "title", "description", "tickRate", "world", "actions", "vars", "initial", "systems"],
     ),

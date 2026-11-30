@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "sprite": "hanging_cap_back",
+  "components": {"look":{},"height":{}}
+}

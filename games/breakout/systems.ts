@@ -61,7 +61,7 @@ const rules = system(
   "bump(a=공, b=block): 겹친 쪽으로 반사(한 틱 한 번) / paddle(a=공): 맞은 자리로 각도, 속도 +speedUp, 콤보 0 / zap(a=레이저, b=block): 레이저 삭제 / " +
     "brick 에 닿으면 hp-1: 남으면 cracked 그림·crackEvent, 0 이면 삭제·점수(points×(1+콤보×comboStep))·콤보+1·breakEvent, bomb 이면 bombRadius 안 벽돌도 연쇄로 깨고 boomEvent, dropChance 로 capsules 중 하나(lifeChance 면 lifeCapsule) / " +
     "catch(b=캡슐): wide·laser·slow 는 그 틱 수만큼, multi 는 공마다 ±multiSpread 도로 둘 더(최대 maxBalls), life 는 목숨+1, powerEvent / " +
-    "공이 다 없어지면 목숨-1·아이템 효과 끝, serveTicks 뒤 다시 서브(serveEvent). 깨지는 벽돌(brick)이 없으면 승리, 목숨이 없으면 패배",
+    "공이 다 없어지면 목숨-1·아이템 효과 끝, serveTicks 뒤 다시 서브(serveEvent). 깨지는 벽돌(brick)이 없으면 reefs=max(reefs, stage)·승리 (콤보마다 bestCombo=max), 목숨이 없으면 패배",
   (ctx, p) => {
     const v = vars(ctx.game);
     const tr = ctx.def.tickRate;
@@ -90,6 +90,7 @@ const rules = system(
       const gain = Math.round(pts[l.row] * (1 + v[V.combo] * p.comboStep));
       v[V.score] += gain;
       v[V.combo] += 1;
+      v[V.bestCombo] = Math.max(v[V.bestCombo], v[V.combo]); // 업적용 최고 기록 (save.vars)
       if (v[V.combo] >= p.comboShow) pop(at.x, at.y, `x${v[V.combo]} +${gain}`, p.comboColor);
       ctx.emit(p.breakEvent, id);
       ctx.destroy(id);
@@ -198,7 +199,10 @@ const rules = system(
     }
     v[V.best] = Math.max(v[V.best], v[V.score]);
     if (v[V.lives] <= 0) return void (ctx.game.status = "lost");
-    if (ctx.rows(C.brick).every(({ t, row }) => !ctx.alive(t.ids[row]))) return void (ctx.game.status = "won");
+    if (ctx.rows(C.brick).every(({ t, row }) => !ctx.alive(t.ids[row]))) {
+      v[V.reefs] = Math.max(v[V.reefs], v[V.stage]); // 깬 산호초 (업적, save.vars)
+      return void (ctx.game.status = "won");
+    }
 
     // 패들 모양: 넓은 패들은 다른 프리팹 (그림·충돌 상자가 함께 바뀐다), 레이저면 포신 그림·gun.on
     if (pad) {

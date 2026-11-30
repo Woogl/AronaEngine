@@ -88,7 +88,9 @@ function fitCamera(raw: unknown): Camera | undefined {
   const cam: Camera = { x: raw.x, y: raw.y, zoom: raw.zoom, ...(room === undefined ? {} : { room }) };
   if (look === undefined) return cam;
   if (!isRec(look) || !isNum(look.x) || !isNum(look.y) || !isNum(look.z)) return undefined;
-  return { ...cam, look: { x: look.x, y: look.y, z: look.z } };
+  const reach = raw.reach;
+  if (reach !== undefined && (!isNum(reach) || reach < 0)) return undefined;
+  return { ...cam, look: { x: look.x, y: look.y, z: look.z }, ...(reach === undefined ? {} : { reach }) };
 }
 
 function fitTouching(raw: unknown): State["touching"] | undefined {

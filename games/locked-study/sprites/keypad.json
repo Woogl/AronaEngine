@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "solids": [
+    {"shape":"box","size":[28,4,40],"at":[0,2,0],"color":"#2f3338"},
+    {"shape":"box","size":[22,1,7],"at":[0,4.5,13],"color":"#7fd18b"},
+    {"shape":"box","size":[5,1.5,5],"at":[-7,4.5,4],"color":"#c9cdd2"},
+    {"shape":"box","size":[5,1.5,5],"at":[0,4.5,4],"color":"#c9cdd2"},
+    {"shape":"box","size":[5,1.5,5],"at":[7,4.5,4],"color":"#c9cdd2"},
+    {"shape":"box","size":[5,1.5,5],"at":[-7,4.5,-3],"color":"#c9cdd2"},
+    {"shape":"box","size":[5,1.5,5],"at":[0,4.5,-3],"color":"#c9cdd2"},
+    {"shape":"box","size":[5,1.5,5],"at":[7,4.5,-3],"color":"#c9cdd2"},
+    {"shape":"box","size":[5,1.5,5],"at":[-7,4.5,-10],"color":"#c9cdd2"},
+    {"shape":"box","size":[5,1.5,5],"at":[0,4.5,-10],"color":"#c9cdd2"},
+    {"shape":"box","size":[5,1.5,5],"at":[7,4.5,-10],"color":"#c9cdd2"},
+    {"shape":"box","size":[5,1.5,5],"at":[-7,4.5,-17],"color":"#c9cdd2"},
+    {"shape":"box","size":[5,1.5,5],"at":[0,4.5,-17],"color":"#c9cdd2"},
+    {"shape":"box","size":[5,1.5,5],"at":[7,4.5,-17],"color":"#c9cdd2"}
+  ]
+}

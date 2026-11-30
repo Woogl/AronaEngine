@@ -2,8 +2,12 @@
   "$schema": "../../../schema/parts/scenes.schema.json",
   "world": {"width":960,"height":540,"background":"#121618"},
   "camera": {"follow":"face"},
-  "initial": [{"prefab":"facebox","pos":{"x":130,"y":440}},{"prefab":"face","pos":{"x":130,"y":440}}],
-  "widgets": [{"dialogue":true,"x":570,"y":448}],
+  "initial": [
+    {"prefab":"facebox","pos":{"x":130,"y":440}},
+    {"prefab":"face","pos":{"x":130,"y":440}},
+    {"prefab":"dialogue_box","pos":{"x":570,"y":448}},
+    {"prefab":"dialogue_speaker","pos":{"x":300,"y":352}}
+  ],
   "systems": [
     {"use":"focus","with":{"confirm":"attack","event":"select","tap":"tap","moveEvent":"move"}},
     {
@@ -12,7 +16,7 @@
         "advance": ["attack","tap"],
         "endEvent": "ended",
         "lineEvent": "line",
-        "choice": "ui_choice",
+        "choice": "dialogue_choice",
         "choiceAt": {"x":800,"y":150},
         "choiceGap": 60,
         "select": "select",

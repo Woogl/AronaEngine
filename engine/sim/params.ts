@@ -8,11 +8,14 @@ import type { ComponentDecl, Ctx, GameDef } from "./types.ts";
 type Json = Record<string, unknown>;
 
 /** 파라미터 값이 가리키는 이름의 종류. validateDef 가 실제로 있는 이름인지 확인한다. */
-export type RefKind = "component" | "field" | "numberField" | "prefab" | "scene" | "action" | "picture" | "var" | "numberVar" | "event" | "dialogue";
+export type RefKind = "component" | "field" | "numberField" | "prefab" | "scene" | "action" | "picture" | "var" | "numberVar" | "event";
 export interface Ref {
-  kind: RefKind | "emits";
+  /** entry: 모듈 데이터(of)의 항목 이름, text: 화면 글 (name 에 글 전체) */
+  kind: RefKind | "emits" | "entry" | "text";
   name: string;
   path: string;
+  /** entry 의 모듈 데이터 키 (game.json 최상위 항목 이름) */
+  of?: string;
 }
 export interface Report {
   errors: string[];
@@ -67,6 +70,10 @@ export const str = (description?: string) => prim<string>("string", "str", descr
 export const bool = (description?: string) => prim<boolean>("boolean", "bool", description);
 /** 다른 정의의 이름 (컴포넌트·"컴포넌트.필드"·프리팹·씬·액션·스프라이트/애니메이션·변수·이벤트). 없는 이름이면 validateDef 가 거부한다. */
 export const ref = (kind: RefKind, description?: string) => prim<string>("string", kind, description, (name, path, r) => void r.refs.push({ kind, name, path }));
+/** 기능 모듈 데이터(dataMap) key 에 있는 항목 이름 (예: entry("dialogues") = 대사 이름). 없는 이름이면 validateDef 가 거부한다 */
+export const entry = (key: string, description?: string) => prim<string>("string", key, description, (name, path, r) => void r.refs.push({ kind: "entry", name, path, of: key }));
+/** 화면에 보일 글: HUD text 처럼 {변수}·{@문자열 키} 를 쓴다 (validateDef 가 있는 변수·문자열인지 본다) */
+export const text = (description?: string) => prim<string>("string", "text", description, (t, path, r) => void r.refs.push({ kind: "text", name: t, path }));
 /** 대상 엔티티를 고르는 tag 파라미터: 컴포넌트 이름 하나 또는 여럿(그중 하나라도 가진 엔티티). ctx.tables(p.tag)·ctx.rows(p.tag) 에 그대로 넘긴다 */
 export const tags = (description?: string) => either(ref("component"), arr(ref("component")), description);
 /** 이 시스템이 발생시키는 이벤트 이름 (ref("event") 로 받는 시스템의 검증이 이 이름을 찾는다) */
@@ -212,6 +219,39 @@ export interface StageUse {
 /** tag 파라미터로 고른 엔티티를 그 단계에서 다루는 시스템의 stages (대부분의 시스템) */
 export const stageOf = (stage: Stage) => (p: Record<string, unknown>): StageUse[] => [{ stage, tag: p.tag }];
 
+/** 기능 모듈 데이터: 모듈이 game.json 최상위에 두는 이름 → 항목 맵 하나 (예: dialogue 모듈의 dialogues). key 가 game.json 항목 이름이자 항목 폴더 이름(<key>/<이름>.json)이다.
+ *  항목 꼴은 item(파라미터 정의)이 검증·JSON Schema·문서를 만들고, check 는 꼴로 못 잡는 조건을 글로 돌려준다. 그 시스템을 쓰는 게임만 이 항목을 쓸 수 있다 */
+export interface DataDecl {
+  readonly key: string;
+  readonly item: Param<unknown>;
+  readonly doc: string;
+  readonly check?: (name: string, value: unknown, def: GameDef) => string | undefined;
+}
+export interface DataMap<T> extends DataDecl {
+  /** 정의의 이 항목 맵 (없으면 빈 맵). 검증을 통과한 정의라고 가정한다 */
+  read(def: GameDef): Readonly<Record<string, T>>;
+}
+/** 기능 모듈 데이터를 선언한다. 시스템의 { data: [이것] } 에 넣고, run 에서 read(ctx.def) 로 읽는다 */
+export function dataMap<T>(key: string, item: Param<T>, doc: string, check?: (name: string, value: T, def: GameDef) => string | undefined): DataMap<T> {
+  return {
+    key,
+    item,
+    doc,
+    check: check && ((name, value, def) => check(name, value as T, def)),
+    read: (def) => {
+      const v = (def as unknown as Record<string, unknown>)[key];
+      return typeOf(v) === "object" ? (v as Record<string, T>) : {};
+    },
+  };
+}
+
+/** 시스템들이 선언한 모듈 데이터 (key 마다 하나, 시스템 순서) */
+export function dataDecls(systems: Readonly<Record<string, { readonly data?: readonly DataDecl[] }>>): DataDecl[] {
+  const out = new Map<string, DataDecl>();
+  for (const s of Object.values(systems)) for (const d of s.data ?? []) if (!out.has(d.key)) out.set(d.key, d);
+  return [...out.values()];
+}
+
 export interface SystemDef<T> {
   /** game.json 의 with 검사기 */
   readonly params: Param<unknown>;
@@ -221,6 +261,8 @@ export interface SystemDef<T> {
   readonly pointer?: boolean;
   /** 이 시스템만 쓰는 내부 상태 컴포넌트. 조립(withSystemComponents)이 이 시스템을 쓰는 게임의 components 에 넣는다 */
   readonly components?: Record<string, ComponentDecl>;
+  /** 이 시스템(모듈)이 갖는 game.json 데이터 맵 (dataMap). 조립이 항목 폴더를 읽고, 검증·스키마·문서가 item 에서 나온다 */
+  readonly data?: readonly DataDecl[];
   /** 파라미터 하나하나의 타입으로는 못 잡는 조건 (파라미터끼리·game.json 과의 관계). game.json 의 with 를 그대로 받아 문제를 글로 돌려주면 검증 오류가 된다 */
   readonly check?: (p: Record<string, unknown>, def: GameDef) => string | undefined;
   /** 실행 단계 (STAGES). game.json 의 with 를 받아 단계와 다루는 엔티티를 돌려준다. 같은 엔티티를 다루는 시스템이 단계 순서와 어긋나게 적히면 검증 오류 */
@@ -235,6 +277,7 @@ export interface SystemDef<T> {
 export interface SystemOptions {
   pointer?: boolean;
   components?: Record<string, ComponentDecl>;
+  data?: readonly DataDecl[];
   check?: (p: Record<string, unknown>, def: GameDef) => string | undefined;
   stages?: (p: Record<string, unknown>) => StageUse[];
   topic?: "3d";

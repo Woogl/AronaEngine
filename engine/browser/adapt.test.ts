@@ -6,8 +6,12 @@ import { createAdapt, MIN_RENDER_SCALE } from "./adapt.ts";
 interface Run {
   /** 끝 배율 */
   end: number;
-  /** 가장 낮았던 배율 */
+  /** 머문 배율 가운데 가장 낮은 것 (1초 안에 돌아오는 것은 뺀다: 픽셀 탓인지 보려고 잠깐 줄여 보는 것) */
   low: number;
+  /** 잠깐 줄여 본 것까지 쳐서 가장 낮았던 배율 */
+  floor: number;
+  /** MIN_RENDER_SCALE 아래에 이어서 머문 가장 긴 시간 (ms) */
+  under: number;
   /** 배율이 바뀐 횟수 */
   changes: number;
   /** GPU 시간이 60fps 한 프레임(16.7ms) 안이었던 시간의 몫 (0~1) */
@@ -20,17 +24,21 @@ type Load = (scale: number, t: number) => { ms: number; gpu: number };
 
 /** seconds 초 동안 프레임을 넣는다 */
 function run(adapt: ReturnType<typeof createAdapt>, seconds: number, load: Load): Run {
-  let scale = adapt.frame(0, 0), low = scale, changes = 0, fast = 0, below = 0, t = 0;
+  let scale = adapt.frame(0, 0), low = scale, floor = scale, under = 0, changes = 0, fast = 0, below = 0, t = 0, held = 0;
   while (t < seconds * 1000) {
     const { ms, gpu } = load(scale, t);
     if (gpu <= 16.7) fast += ms;
     if (scale < 1) below += ms;
     t += ms;
     const next = adapt.frame(ms, gpu);
-    if (next !== scale) changes++;
-    low = Math.min(low, (scale = next));
+    if (next !== scale) changes++, (held = 0);
+    scale = next;
+    if ((held += ms) >= 1000) low = Math.min(low, scale);
+    floor = Math.min(floor, scale);
+    if (scale < MIN_RENDER_SCALE) under = Math.max(under, held);
   }
-  return { end: scale, low, changes, fast: fast / t, below: below / t };
+  low = Math.min(low, scale);
+  return { end: scale, low, floor, under, changes, fast: fast / t, below: below / t };
 }
 /** GPU 시간이 픽셀 수(배율²)에 비례하는 장면: 배율 1 에서 full ms + 픽셀과 상관없는 fixed ms. 프레임 간격은 60Hz 수직 동기에 묶인다 */
 const pixels = (full: number, fixed = 0) => (scale: number) => {
@@ -77,7 +85,7 @@ test("픽셀 수에 비례해 벅차면 몇 초 안에 줄이고 거기 머문�
       const first = run(adapt, 8, pixels(full, fixed));
       assert.ok(first.end < 1, `${full}+${fixed}ms: 8초 뒤 scale ${first.end}`);
       const rest = run(adapt, 600, pixels(full, fixed));
-      // 가끔 한 단계 올려 보는 동안(픽셀 탓인지 다시 확인)만 잠깐 벅차고, 올려 보는 간격은 갈수록 길어진다
+      // 가끔 잠깐 한 단계 줄여 본다 (픽셀 탓인지 다시 확인). 그 간격은 갈수록 길어진다
       assert.ok(rest.fast > 0.97, `${full}+${fixed}ms: 60fps 로 보낸 시간 ${Math.round(rest.fast * 100)}%`);
       assert.ok(rest.changes <= 14, `${full}+${fixed}ms: 자리 잡은 뒤 10분 동안 바뀐 횟수 ${rest.changes}`);
       assert.ok(fixed + full * rest.low ** 2 > 8, `${full}+${fixed}ms: 지나치게 줄였다 (scale ${rest.low})`);
@@ -88,6 +96,9 @@ test("아주 벅차도 아래 끝에서 멈춘다", () => {
   const r = run(createAdapt(), 120, pixels(200));
   assert.equal(r.end, MIN_RENDER_SCALE);
   assert.equal(r.low, MIN_RENDER_SCALE);
+  // 픽셀 탓인지 보려고 잠깐 줄여 볼 때만 아래 끝보다 한 단계(픽셀 수 1/1.5) 더 내려가고, 1초 안에 돌아온다
+  assert.ok(r.floor >= Math.round((MIN_RENDER_SCALE / Math.sqrt(1.5)) * 100) / 100, `가장 낮았던 배율 ${r.floor}`);
+  assert.ok(r.under < 1000, `아래 끝보다 낮게 머문 가장 긴 시간 ${Math.round(r.under)}ms`);
 });
 
 test("무거운 장면이 지나가면 30초 안에 1 로 돌아온다", () => {
@@ -177,4 +188,44 @@ test("픽셀 탓이 일부뿐이어도 줄인 만큼 줄면 줄인 채로 둔다
   const r = run(createAdapt(), 600, pixels(16, 6));
   assert.ok(r.end < 1, `scale ${r.end}`);
   assert.ok(r.fast > 0.95, `60fps 로 보낸 시간 ${Math.round(r.fast * 100)}%`);
+});
+
+test("픽셀 탓인 기기에서는 자리 잡은 뒤로 한 프레임을 넘기지 않는다 (픽셀 탓인지 다시 볼 때 올려 보지 않고 잠깐 줄여 본다)", () => {
+  // 배율 1 에서 full ms 가 드는 기기 (휴대폰): 줄여서 자리 잡은 뒤(30초)로 한 시간 동안 GPU 시간이 16.7ms 를 넘는 프레임이 없고, 배율이 올라가는 일도 없다
+  for (const full of [18, 22, 25, 30, 40]) {
+    let late = 0, top = 0;
+    const r = run(createAdapt(), 3600, (s, t) => {
+      const f = pixels(full)(s);
+      if (t >= 30_000 && f.gpu > 16.7) late += f.ms;
+      if (t >= 30_000) top = Math.max(top, f.gpu);
+      return f;
+    });
+    assert.ok(r.below > 0.99, `${full}ms: 줄인 채로 있다`);
+    assert.equal(late, 0, `${full}ms: 한 프레임을 넘긴 시간 ${Math.round(late)}ms`);
+    assert.ok(top <= 14, `${full}ms: 자리 잡은 뒤 가장 길었던 GPU 시간 ${top.toFixed(1)}ms`);
+  }
+});
+
+test("줄인 채로 장면이 조금 가벼워지면 (LOW 와 HIGH 사이) 올려 보지 않고도 셈해서 올린다", () => {
+  // 10분 동안 무겁다가 (배율 1 에서 30ms) 배율 1 에서도 한 프레임 안인 장면이 된다: 10분 안에 1 로 돌아오고, 그동안 한 프레임을 넘기지 않는다
+  for (const [fixed, full] of [[0, 13], [0, 11], [6, 7]]) {
+    const adapt = createAdapt();
+    run(adapt, 600, pixels(30));
+    let late = 0;
+    const r = run(adapt, 600, (s, t) => {
+      const f = pixels(full, fixed)(s);
+      if (f.gpu > 16.7) late += f.ms;
+      return f;
+    });
+    assert.equal(r.end, 1, `${fixed}+${full}ms`);
+    assert.equal(late, 0, `${fixed}+${full}ms: 한 프레임을 넘긴 시간 ${Math.round(late)}ms`);
+  }
+});
+
+test("픽셀 몫이 작은 고른 장면에서 줄였다 올렸다를 되풀이하지 않는다", () => {
+  // 고정 몫이 크고 배율 1 에서 HIGH 를 살짝 넘는 장면: 줄인 것은 받아들여지는데 줄여 보면 픽셀 탓이 아니라고 나오는 경계. 한 시간 동안 배율이 바뀌는 일이 60번을 넘지 않는다
+  for (const [fixed, full] of [[9, 5.5], [9.5, 10], [9.5, 16], [10, 5], [9.5, 18.5]]) {
+    const r = run(createAdapt(), 3600, pixels(full, fixed));
+    assert.ok(r.changes <= 60, `${fixed}+${full}ms: 바뀐 횟수 ${r.changes}`);
+  }
 });

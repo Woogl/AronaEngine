@@ -1,5 +1,7 @@
-// 공간 질의: 충돌 쌍 후보를 격자 칸으로 줄이는 공간 해시 (결과 순서는 모든 쌍 비교와 같다, 결정론), 3D 광선이 처음 닿는 몸 찾기 (rayHit).
+// 공간 질의: 충돌 쌍 후보를 격자 칸으로 줄이는 공간 해시 (결과 순서는 모든 쌍 비교와 같다, 결정론), 3D 광선이 처음 닿는 몸 찾기 (rayHit), 화면의 점을 지나는 눈의 광선 (screenRay).
+import { orbitView, viewAxes, viewSize } from "./camera.ts";
 import { core, numCol, type SystemTable } from "./ecs.ts";
+import type { GameDef, State, Vec } from "./types.ts";
 
 export interface RowRef {
   t: SystemTable;
@@ -153,4 +155,19 @@ export function rayHit(from: Vec3, dir: Vec3, range: number, rows: readonly RowR
     best = { t: ref.t, row: r, id: ref.t.ids[r], dist: lo, at: { x: o[0] + d[0] * lo, y: o[1] + d[1] * lo, z: o[2] + d[2] * lo } };
   }
   return best;
+}
+
+/**
+ * 화면의 점 p (view px: 3D 씬의 ctx.pointer) 를 지나는 눈의 광선: 눈 자리 from 과 보는 쪽 dir (길이 1). orbit 카메라가 없는 씬이면 undefined.
+ * 마우스로 가리킨 물건은 rayHit(from, dir, 거리, 행들), 바닥(z 0)의 자리는 dir.z < 0 일 때 from + dir × (−from.z / dir.z). 화면과 같은 눈(지난 틱 끝 카메라)이다.
+ * def 는 씬이 적용된 정의 (시스템의 ctx.def), game 은 ctx.game. view.expand 로 넓힌 화면의 둘레는 view 밖이라 고를 수 없다
+ */
+export function screenRay(def: GameDef, game: Pick<State, "camera" | "vars">, p: Vec): { from: Vec3; dir: Vec3 } | undefined {
+  const view = orbitView(def, game.camera, game.vars);
+  if (!view) return undefined;
+  const { width, height } = viewSize(def), { right, up, forward, t } = viewAxes(view);
+  const half = height / 2, rx = (p.x - width / 2) / (t * half), uy = (half - p.y) / (t * half); // projectPoint 의 거꾸로: 깊이 1 에서 화면 오른쪽·위로 간 거리
+  const d = [forward[0] + right[0] * rx + up[0] * uy, forward[1] + right[1] * rx + up[1] * uy, forward[2] + right[2] * rx + up[2] * uy];
+  const n = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+  return { from: { x: view.eye[0], y: view.eye[1], z: view.eye[2] }, dir: { x: d[0] / n, y: d[1] / n, z: d[2] / n } };
 }

@@ -681,31 +681,33 @@
     {"prefab":"target","pos":{"x":684,"y":2978.4}},
     {"prefab":"target","pos":{"x":828,"y":3002.4}},
     {"prefab":"pickup_rifle","pos":{"x":684,"y":2748}},
-    {"prefab":"pickup_health","pos":{"x":300,"y":2076}},
-    {"prefab":"pickup_ammo","pos":{"x":684,"y":1500}},
+    {"prefab":"pickup_health","pos":{"x":468,"y":2292}},
+    {"prefab":"pickup_ammo","pos":{"x":900,"y":1740}},
     {"prefab":"pickup_shotgun","pos":{"x":1260,"y":2268}},
     {"prefab":"pickup_health","pos":{"x":1260,"y":2172}},
     {"prefab":"pickup_ammo","pos":{"x":2028,"y":1404}},
     {"prefab":"pickup_health","pos":{"x":2364,"y":2412}},
     {"prefab":"pickup_ammo","pos":{"x":1692,"y":1740}},
+    {"prefab":"pickup_health","pos":{"x":1692,"y":828}},
+    {"prefab":"pickup_ammo","pos":{"x":2364,"y":828}},
     {"prefab":"player","pos":{"x":684,"y":3396}},
     {"prefab":"eye","pos":{"x":684,"y":3396}},
     {"prefab":"gun","pos":{"x":700,"y":440}},
     {"prefab":"veil","pos":{"x":480,"y":270}}
   ],
   "systems": [
-    {"use":"fpsLook","with":{"sens":0.14,"turn":150,"pitchMax":70}},
-    {"use":"fpsWalk","with":{"tag":"player","speed":250,"accel":14}},
-    {"use":"jump","with":{"tag":"player","jump":520,"axis":"z"}},
-    {"use":"gravity","with":{"tag":"player","g":1500,"maxFall":1400,"axis":"z"}},
-    {"use":"move3d","with":{"tag":"player","blocks":"wall","step":14}},
-    {"use":"eyeFollow","with":{"tag":"eye","who":"player","height":72}},
+    {
+      "use": "lookAround",
+      "with": {"yaw":"yaw","pitch":"pitch","sens":0.14,"turn":150,"left":"lookleft","right":"lookright","pitchMax":70}
+    },
     {
       "use": "weapons",
       "with": {
         "eye": 72,
         "range": 2400,
         "walls": "wall",
+        "orbs": "orb",
+        "pickups": "pickup",
         "spark": "spark",
         "order": ["blaster","rifle","shotgun"],
         "guns": {
@@ -738,6 +740,7 @@
         "hitEvent": "hit",
         "killEvent": "kill",
         "emptyEvent": "empty",
+        "popEvent": "pop",
         "shotEvents": ["shot","rapid","blast"],
         "markTicks": 10,
         "flashTicks": 6
@@ -780,6 +783,7 @@
         "event": "pickup",
         "spin": 90,
         "sayTicks": 150,
+        "full": "체력이 가득하다",
         "kinds": {
           "health": {"heal":35,"take":"","ammo":[],"text":"수리 키트"},
           "rifle": {
@@ -814,8 +818,10 @@
             "y0": 2940,
             "x1": 972,
             "y1": 3516,
+            "path": [],
             "sx": 684,
-            "sy": 3420,
+            "sy": 3396,
+            "face": -90,
             "dx": 684,
             "dy": 2940,
             "waves": [],
@@ -826,17 +832,27 @@
             "y0": 1596,
             "x1": 972,
             "y1": 2556,
+            "path": [{"x":684,"y":2940},{"x":684,"y":2748}],
             "sx": 684,
-            "sy": 2460,
+            "sy": 2412,
+            "face": -90,
             "dx": 972,
             "dy": 2076,
             "waves": [
               [{"kind":"melee","x":540,"y":1788},{"kind":"melee","x":828,"y":1788},{"kind":"melee","x":684,"y":1692}],
               [
+                {"kind":"gunner","x":492,"y":1740},
+                {"kind":"gunner","x":876,"y":1740},
                 {"kind":"melee","x":492,"y":1980},
-                {"kind":"melee","x":876,"y":1980},
+                {"kind":"melee","x":876,"y":1980}
+              ],
+              [
+                {"kind":"melee","x":492,"y":1884},
+                {"kind":"melee","x":876,"y":1884},
                 {"kind":"gunner","x":684,"y":1692},
-                {"kind":"melee","x":684,"y":2172}
+                {"kind":"melee","x":684,"y":2076},
+                {"kind":"melee","x":588,"y":1692},
+                {"kind":"melee","x":780,"y":1692}
               ]
             ],
             "name": "화물 구역"
@@ -846,8 +862,10 @@
             "y0": 1596,
             "x1": 2508,
             "y1": 2556,
+            "path": [{"x":684,"y":2076},{"x":1260,"y":2076},{"x":1260,"y":2244},{"x":1260,"y":2076}],
             "sx": 1644,
             "sy": 2076,
+            "face": 0,
             "dx": 2028,
             "dy": 1596,
             "waves": [
@@ -865,9 +883,17 @@
               ],
               [
                 {"kind":"gunner","x":1980,"y":1740},
-                {"kind":"brute","x":2316,"y":2172},
+                {"kind":"gunner","x":2268,"y":2124},
+                {"kind":"gunner","x":2124,"y":2412},
                 {"kind":"melee","x":1980,"y":2268},
                 {"kind":"melee","x":2124,"y":2364}
+              ],
+              [
+                {"kind":"brute","x":2316,"y":2172},
+                {"kind":"brute","x":1980,"y":1788},
+                {"kind":"melee","x":1980,"y":2268},
+                {"kind":"melee","x":2268,"y":1980},
+                {"kind":"gunner","x":2412,"y":1740}
               ]
             ],
             "name": "관제 구역"
@@ -877,16 +903,28 @@
             "y0": 252,
             "x1": 2508,
             "y1": 1212,
+            "path": [{"x":2028,"y":2076},{"x":2028,"y":1404}],
             "sx": 2028,
             "sy": 1116,
+            "face": -90,
             "dx": 2028,
             "dy": 1212,
-            "waves": [[{"kind":"boss","x":2028,"y":444}]],
+            "waves": [
+              [
+                {"kind":"gunner","x":1932,"y":492},
+                {"kind":"gunner","x":2124,"y":492},
+                {"kind":"melee","x":1836,"y":780},
+                {"kind":"melee","x":2220,"y":780}
+              ],
+              [{"kind":"boss","x":2028,"y":444}]
+            ],
             "name": "코어실"
           }
         ],
         "kinds": {"melee":"robot_melee","gunner":"robot_gunner","brute":"robot_brute","boss":"boss"},
         "who": "player",
+        "speed": 260,
+        "steer": 150,
         "pause": 60,
         "near": 80,
         "barrier": "field_bar",
@@ -902,6 +940,8 @@
         "sayTicks": 150
       }
     },
+    {"use":"move","with":{"tag":"player"}},
+    {"use":"eyeFollow","with":{"tag":"eye","who":"player","height":72}},
     {
       "use": "animate",
       "with": {

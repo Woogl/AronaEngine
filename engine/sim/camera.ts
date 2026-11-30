@@ -1,7 +1,8 @@
 // 카메라: 화면 크기, 따라갈 목표 위치·배율, State 의 camera 를 매 틱 부드럽게 옮기기. sim 이 계산해 판정(화면 밖·포인터)과 화면이 같은 값을 쓴다.
 import { core, numCol, type Table } from "./ecs.ts";
 import { clamp, cosSin, isoProject } from "./math.ts";
-import type { Camera, CameraDef, CameraRoom, GameDef, IsoDef, State, Vars, Vec } from "./types.ts";
+import { terrainHeight } from "./terrain.ts";
+import type { Camera, CameraDef, CameraRoom, GameDef, IsoDef, OrbitDef, State, Vars, Vec } from "./types.ts";
 import { numVar } from "./vars.ts";
 
 /** 목표로 다가가는 빠르기 기본값 (초당, camera.speed). 한 틱에 남은 거리의 rate*dt/(1+rate*dt) 만큼 간다 (지수 함수 없이 결정론) */
@@ -156,7 +157,13 @@ export function followCamera(def: GameDef, state: Pick<State, "camera" | "ecs" |
     }
     const at = cam.look;
     const look = snap || !at ? to : { x: at.x + (to.x - at.x) * k, y: at.y + (to.y - at.y) * k, z: at.z + (to.z - at.z) * k };
-    return void (state.camera = { x: 0, y: 0, zoom: 1, look });
+    const avoid = cd.orbit.avoid;
+    if (avoid === undefined) return void (state.camera = { x: 0, y: 0, zoom: 1, look });
+    // 벽 피하기: 바라보는 점에서 눈 쪽으로 가다 지형·avoid 상자에 닿으면 그 앞까지만 물러난다 (닿으면 바로 당기고, 트이면 따라가는 빠르기로 다시 물러난다)
+    const { dir, dist } = orbitAim(cd.orbit, state.vars);
+    const free = cameraReach(def, state.ecs.tables, look, dir, dist, avoid), was = cam.reach ?? dist;
+    const reach = snap || free <= was ? free : was + (free - was) * k;
+    return void (state.camera = { x: 0, y: 0, zoom: 1, look, reach });
   }
   const f = cd ? framed(cd, state.ecs.tables, state.vars) : undefined;
   const box = f?.box, aim = box && { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
@@ -192,7 +199,7 @@ export interface View3d {
   eye: [number, number, number];
   target: [number, number, number];
   fov: number;
-  light: { from: [number, number, number]; ambient: number; fog?: { color: string; start: number; end: number }; points?: PointLight[] };
+  light: { from: [number, number, number]; ambient: number; fog?: { color: string; start: number; end: number }; points?: PointLight[]; shadow?: { range: number; strength: number } };
   /** 화면 흔들림: 그린 화면을 이만큼(화면 px) 옮긴다 */
   shift?: Vec;
 }
@@ -214,28 +221,96 @@ const PITCH_DEFAULT = 35, YAW_DEFAULT = -90, FOV_DEFAULT = 40;
 const PITCH_MIN = -89, PITCH_MAX = 89;
 /** 시야각 한계 (0·180 도에서는 화면을 만들 수 없다: 변수 값이 넘으면 자른다) */
 const FOV_MIN = 1, FOV_MAX = 179;
-const LIGHT_FROM: [number, number, number] = [-0.4, 0.5, 0.8], AMBIENT_DEFAULT = 0.45;
+const LIGHT_FROM: [number, number, number] = [-0.4, 0.5, 0.8], AMBIENT_DEFAULT = 0.45, SHADOW_STRENGTH = 0.7;
+
+type V3 = [number, number, number];
+/** orbit 카메라의 눈 방향(바라보는 점 → 눈, 길이 1)과 거리 (변수 값을 읽고 범위를 자른다) */
+function orbitAim(o: OrbitDef, vars: Vars): { dir: V3; dist: number } {
+  const pitch = clamp(fin(valueOf(vars, o.pitch, PITCH_DEFAULT), PITCH_DEFAULT), PITCH_MIN, PITCH_MAX);
+  const [cy, sy] = cosSin(fin(valueOf(vars, o.yaw, YAW_DEFAULT), YAW_DEFAULT)), [cp, sp] = cosSin(pitch);
+  return { dir: [-cy * cp, -sy * cp, sp], dist: Math.max(1, fin(valueOf(vars, o.distance, 1), 1)) };
+}
+
+/** 눈이 벽·땅에서 떨어질 거리 (월드 px): 막힌 곳 바로 앞에 서면 가까운 면이 화면을 가르므로 조금 앞에 선다 */
+const AVOID_PAD = 12;
+
+/** 바라보는 점 from 에서 dir 쪽으로 dist 까지 가는 동안 지형이나 avoid 컴포넌트 상자(collider × height)에 처음 닿는 거리 (안 닿으면 dist).
+ *  눈은 벽·땅에서 AVOID_PAD 만큼 떨어진다. 바라보는 점이 그 여유보다 가까우면 여유를 그만큼 줄이고, 상자 안이면 그 상자는 무시한다 (상자 위에 선 엔티티) */
+function cameraReach(def: GameDef, tables: Table[], from: { x: number; y: number; z: number }, dir: V3, dist: number, avoid: string): number {
+  let best = dist;
+  const o: V3 = [from.x, from.y, from.z];
+  for (const t of tables) {
+    if (!t.components.includes(avoid)) continue;
+    const c = core(t), zs = numCol(t, "height.z"), talls = numCol(t, "height.tall");
+    for (let r = 0; r < t.ids.length; r++) {
+      const z0 = zs?.[r] ?? 0, z1 = z0 + (talls?.[r] ?? 0), hw = c.w[r] / 2, hh = c.h[r] / 2;
+      // 바라보는 점에서 상자 겉면까지의 거리 (안이면 0): 여유는 그보다 크지 않게
+      const gx = Math.max(0, Math.abs(o[0] - c.x[r]) - hw), gy = Math.max(0, Math.abs(o[1] - c.y[r]) - hh), gz = Math.max(0, z0 - o[2], o[2] - z1);
+      const gap = Math.sqrt(gx * gx + gy * gy + gz * gz);
+      if (gap <= 0) continue;
+      const pad = Math.min(AVOID_PAD, gap * 0.5);
+      const lo: V3 = [c.x[r] - hw - pad, c.y[r] - hh - pad, z0 - pad], hi: V3 = [c.x[r] + hw + pad, c.y[r] + hh + pad, z1 + pad];
+      // 판 자르기: 세 축마다 상자 두 면 사이에 든 구간을 겹친다
+      let near = 0, far = best;
+      for (let a = 0; a < 3 && near <= far; a++) {
+        if (Math.abs(dir[a]) < 1e-9) {
+          if (o[a] < lo[a] || o[a] > hi[a]) far = -1;
+          continue;
+        }
+        const t1 = (lo[a] - o[a]) / dir[a], t2 = (hi[a] - o[a]) / dir[a];
+        near = Math.max(near, Math.min(t1, t2));
+        far = Math.min(far, Math.max(t1, t2));
+      }
+      if (near <= far && near < best) best = near;
+    }
+  }
+  const tr = def.terrain;
+  if (tr) {
+    // 땅: 눈이 땅 위 여유보다 낮아지는 첫 자리. 칸 1/4 걸음으로 찾고 그 사이는 반씩 좁힌다 (땅이 없는 칸은 지나간다)
+    const h0 = terrainHeight(tr, o[0], o[1]);
+    const pad = h0 === undefined ? AVOID_PAD : clamp(o[2] - h0, 0, AVOID_PAD);
+    const under = (d: number) => {
+      const h = terrainHeight(tr, o[0] + dir[0] * d, o[1] + dir[1] * d);
+      return h !== undefined && o[2] + dir[2] * d < h + pad;
+    };
+    const stepLen = Math.max(1, tr.cell / 4);
+    let clear = 0;
+    for (let d = stepLen; clear < best; d += stepLen) {
+      const at = Math.min(d, best);
+      if (!under(at)) {
+        clear = at;
+        continue;
+      }
+      let hit = at;
+      for (let i = 0; i < 10; i++) {
+        const mid = (clear + hit) / 2;
+        if (under(mid)) hit = mid;
+        else clear = mid;
+      }
+      best = clear;
+      break;
+    }
+  }
+  return best;
+}
 
 /** camera.orbit 이 있는 씬의 눈: 바라보는 점(state.camera.look)에서 yaw 반대쪽으로 distance 만큼 물러나 pitch 만큼 내려다본다. orbit 이 없으면 undefined. def 는 씬이 적용된 정의 */
 export function orbitView(def: GameDef, cam: Camera, vars: Vars): View3d | undefined {
   const o = def.camera?.orbit;
   if (!o) return undefined;
-  const val = (v: number | string | undefined, d: number) => valueOf(vars, v, d);
-  const pitch = clamp(fin(val(o.pitch, PITCH_DEFAULT), PITCH_DEFAULT), PITCH_MIN, PITCH_MAX);
-  const dist = Math.max(1, fin(val(o.distance, 1), 1));
-  const [cy, sy] = cosSin(fin(val(o.yaw, YAW_DEFAULT), YAW_DEFAULT)), [cp, sp] = cosSin(pitch);
+  const { dir, dist: far } = orbitAim(o, vars);
+  const dist = Math.max(1, Math.min(far, cam.reach ?? far)); // avoid: 벽에 막히면 그 앞까지만 (state.camera.reach)
   const at = cam.look ?? { x: 0, y: 0, z: 0 };
   const target: [number, number, number] = [at.x, at.y, at.z];
   const l = def.light, f = l?.from;
   return {
-    eye: [target[0] - cy * cp * dist, target[1] - sy * cp * dist, target[2] + sp * dist],
+    eye: [target[0] + dir[0] * dist, target[1] + dir[1] * dist, target[2] + dir[2] * dist],
     target,
-    fov: clamp(fin(val(o.fov, FOV_DEFAULT), FOV_DEFAULT), FOV_MIN, FOV_MAX),
-    light: { from: f && f.length === 3 ? [f[0], f[1], f[2]] : LIGHT_FROM, ambient: l?.ambient ?? AMBIENT_DEFAULT, ...(l?.fog ? { fog: l.fog } : {}) },
+    fov: clamp(fin(valueOf(vars, o.fov, FOV_DEFAULT), FOV_DEFAULT), FOV_MIN, FOV_MAX),
+    light: { from: f && f.length === 3 ? [f[0], f[1], f[2]] : LIGHT_FROM, ambient: l?.ambient ?? AMBIENT_DEFAULT, ...(l?.fog ? { fog: l.fog } : {}), ...(l?.shadow ? { shadow: { range: l.shadow.range, strength: l.shadow.strength ?? SHADOW_STRENGTH } } : {}) },
   };
 }
 
-type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

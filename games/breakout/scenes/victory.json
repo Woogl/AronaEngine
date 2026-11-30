@@ -1,7 +1,22 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "initial": [{"prefab":"paddle_demo","pos":{"x":240,"y":440}}],
-  "systems": [{"use":"sceneChange","with":{"action":"start","scene":"stage1","afterTicks":60}}],
+  "systems": [
+    {"use":"sceneChange","with":{"action":"start","scene":"stage1","afterTicks":60}},
+    {
+      "use": "achievements",
+      "with": {
+        "event": "achieved",
+        "toast": "trophy_toast",
+        "toastAt": {"x":240,"y":36},
+        "toastGap": 58,
+        "seen": "trophiesSeen"
+      }
+    },
+    {"use":"tween","with":{"tag":"pop_in","field":"look.alpha","from":0,"to":1,"seconds":0.3,"ease":"outQuad"}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
+    {"use":"followParent"}
+  ],
   "result": "won",
   "bgm": "title",
   "hud": [
