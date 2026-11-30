@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":960,"height":540,"background":"#a8dcef"},
+  "camera": {"follow":"eye"},
+  "initial": [],
+  "widgets": [
+    {"panel":{"w":960,"h":540,"color":"#0e1a26c8"},"x":480,"y":270},
+    {"panel":{"w":720,"h":470},"x":480,"y":290},
+    {"list":{"w":700,"h":440,"gap":4,"pad":10},"x":480,"y":296}
+  ],
+  "systems": [
+    {
+      "use": "missionLog",
+      "with": {
+        "row": "mission_row",
+        "colors": {"done":"#9fe6a8","now":"#ffe27a","later":"#c9d3de"},
+        "marks": {"done":"완료","now":"▶","later":"·"}
+      }
+    },
+    {"use":"list","with":{}},
+    {"use":"scenePop","with":{"action":["missions","back"]}}
+  ],
+  "hud": [
+    {"text":"미션 목록","x":480,"y":38,"size":26,"align":"center","color":"#fffbe8"},
+    {"text":"M · Esc 로 닫기","x":480,"y":532,"size":14,"align":"center","color":"#c9d8ea"}
+  ],
+  "touch": {"move":"none","buttons":["back"]}
+}
