@@ -316,8 +316,8 @@ export function rigPose(m: GltfModel, rig: Rig, scale: number, clip: GltfClip | 
     const r = rig.reach[e * 4 + 3], o = at + e * 16;
     if (r < 0) continue;
     const x = rig.reach[e * 4], y = rig.reach[e * 4 + 1], z = rig.reach[e * 4 + 2];
-    // 공의 반지름은 행렬이 가장 많이 늘리는 축만큼 늘린다
-    const grow = Math.max(Math.hypot(out[o], out[o + 1], out[o + 2]), Math.hypot(out[o + 4], out[o + 5], out[o + 6]), Math.hypot(out[o + 8], out[o + 9], out[o + 10]));
+    // 공의 반지름은 행렬이 늘릴 수 있는 가장 큰 배율만큼 늘린다 (아홉 칸의 제곱합의 제곱근: 축마다 배율이 다르고 비틀려도 모자라지 않다)
+    const grow = Math.hypot(out[o], out[o + 1], out[o + 2], out[o + 4], out[o + 5], out[o + 6], out[o + 8], out[o + 9], out[o + 10]);
     for (let a = 0; a < 3; a++) {
       const c = out[o + a] * x + out[o + 4 + a] * y + out[o + 8 + a] * z + out[o + 12 + a];
       (b[a] = Math.min(b[a], c - r * grow)), (b[a + 3] = Math.max(b[a + 3], c + r * grow));
