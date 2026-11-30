@@ -150,7 +150,8 @@ await page.evaluate(() => (window.__pad = [15])); // D-패드 오른쪽
 await wait(400);
 await page.evaluate(() => (window.__pad = []));
 const after = await player();
-checks.padRight = !!before && !!after && after.x > before.x;
+// 움직이는 right 액션이 없는 게임(레일 슈터처럼 걷지 않는 게임)은 위 keyHoldRight 처럼 건너뛴다
+if (await page.evaluate(() => !!window.__engine.def.actions.right)) checks.padRight = !!before && !!after && after.x > before.x;
 // 게임패드 왼쪽 스틱을 살짝(0.4) 기울이면 아날로그 스틱 토큰 "~x,0" 과 같은 쪽 방향 액션 right 가 함께 들어간다 (데드존·8방향이 터치 조이스틱과 같다)
 {
   const n0 = (await page.evaluate(roundInputs)).length;
