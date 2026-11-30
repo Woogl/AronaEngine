@@ -1,7 +1,7 @@
 // 배포 페이지 댓글 (giscus: 댓글을 이 저장소의 GitHub Discussions 에 저장하는 위젯. 서버 없음, 쓰는 사람은 GitHub 로그인).
 // 게임 목록은 맨 아래 댓글 칸, 게임 페이지는 캔버스 밖 작은 "댓글" 버튼 → 오른쪽 패널. 게임 화면을 가리지 않게 패널은 누를 때만 열고, giscus 도 그때 처음 불러온다.
 // 페이지마다 토론 하나: 게임은 게임 id, 목록은 "gallery" 를 제목으로 찾는다 (주소·제목이 바뀌어도 같은 토론).
-/** giscus 설정 (https://giscus.app 이 저장소 이름으로 알려 주는 번호). Announcements 분류라 새 토론은 giscus·관리자만 만든다 */
+/** giscus 설정 (https://giscus.app 이 저장소 이름으로 알려 주는 번호. 저장소 이름·분류를 바꾸면 거기서 다시 받는다). Announcements 분류라 새 토론은 giscus·관리자만 만든다 */
 const GISCUS = {
   repo: "Woogl/AronaEngine",
   repoId: "R_kgDOV-15XQ",
