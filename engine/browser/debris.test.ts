@@ -77,3 +77,23 @@ test("fx: solid 파티클은 그 씬의 solid 타일 바닥에 쌓여 남고, �
   for (const c of chips) assert.ok(c.k === "rect" && c.y + c.h <= 101 && c.y + c.h >= 96 && (c.alpha ?? 1) === 1, `바닥(100) 위에 그대로: ${JSON.stringify(c)}`);
   assert.ok(dust.every((c) => c.k === "rect" && c.y > 100), "보통 파티클은 막히지 않는다");
 });
+
+test("멈춘 조각은 아래만 살피고 쉬다가, 받치던 것이 사라지면 다시 떨어진다", () => {
+  let calls = 0, floorY = 100;
+  const counted: Blocks = { hits: (x0, y0, x1, y1) => (calls++, y1 > floorY || x1 > 50 || x0 < -1000 || y0 < -1000) };
+  const p = run(piece({ y: 0, vy: 0 }), counted, 3);
+  assert.ok(p.grounded && p.vx === 0 && p.vy === 0);
+  calls = 0;
+  moveDebris(p, 1 / 60, counted);
+  assert.equal(calls, 1, "쉬는 조각은 한 번만 묻는다");
+  floorY = 200;
+  run(p, counted, 1);
+  assert.ok(p.y > 150, `받침이 내려가면 따라 떨어진다 (${p.y})`);
+});
+
+test("아주 느린 프레임(0.25초)에도 빠른 조각이 얇은 벽을 뚫지 않는다", () => {
+  const thin: Blocks = { hits: (x0, _y0, x1) => x1 > 60 && x0 < 62 };
+  const p = piece({ x: 0, vx: 420, g: 0, size: 7 });
+  moveDebris(p, 0.25, thin);
+  assert.ok(p.x < 60, `벽 앞에 남는다 (${p.x})`);
+});

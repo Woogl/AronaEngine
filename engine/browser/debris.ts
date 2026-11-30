@@ -37,14 +37,20 @@ const FRICTION = 3;
 const SETTLE = 30;
 /** 한 걸음에 이보다 멀리 가면 나눠 옮긴다 (조각 반쪽에 곱한다: 빠른 조각이 얇은 벽을 뚫지 않게) */
 const STEP_OF_HALF = 1;
-/** 나눠 옮기는 횟수의 끝 */
-const MAX_SUBSTEPS = 8;
+/** 나눠 옮기는 횟수의 끝 (느린 프레임 0.25초에도 빠른 조각이 얇은 벽을 뚫지 않을 만큼) */
+const MAX_SUBSTEPS = 32;
+/** 바닥에 멈춘 조각: 이보다 느리면 아래가 그대로 막혀 있는지만 보고 옮기지 않는다 (수천 개가 쉬어도 가볍게) */
+const REST = 1;
 /** 공중에서 도는 속도가 1초에 줄어드는 몫 (바닥에서는 굴림이 정한다) */
 const SPIN_DRAG = 0.5;
 
 /** 조각을 dt 초 옮긴다 */
 export function moveDebris(p: Piece, dt: number, blocks: Blocks) {
   const half = p.size / 2, space = p.z !== undefined;
+  if (p.grounded && Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(p.vz) < REST && resting(p, half, blocks)) {
+    p.vx = p.vy = p.vz = p.spin = 0;
+    return;
+  }
   const fast = Math.max(Math.abs(p.vx), Math.abs(p.vy), Math.abs(p.vz)) * dt;
   const n = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil(fast / (half * STEP_OF_HALF))));
   const h = dt / n;
@@ -86,6 +92,15 @@ function step(p: Piece, dt: number, half: number, space: boolean, blocks: Blocks
     land(p, "vz");
   } else p.z = nz;
 }
+
+/** 멈춘 조각 바로 아래가 아직 막혀 있는가 (받치던 몸이 떠났으면 다시 떨어진다) */
+function resting(p: Piece, half: number, blocks: Blocks) {
+  const s = SUPPORT;
+  if (p.z === undefined) return blocks.hits(p.x - half, p.y - half + s, p.x + half, p.y + half + s);
+  return (blocks.floor?.(p.x, p.y) ?? 0) >= p.z - half - s || blocks.hits(p.x - half, p.y - half, p.x + half, p.y + half, p.z - half - s, p.z + half - s);
+}
+/** 아래를 살피는 깊이 (px) */
+const SUPPORT = 0.5;
 
 /** 위아래로 막혔다: 떨어지던 중이면 바닥에 닿은 것 (느리면 튀지 않는다), 오르던 중이면 천장에서 튕긴다 */
 function land(p: Piece, k: "vy" | "vz") {

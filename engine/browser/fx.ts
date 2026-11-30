@@ -33,10 +33,17 @@ function blocksOf(def: GameDef, at: Pick<State, "scene" | "ecs">): Blocks {
   for (const t of at.ecs.tables) {
     const flat = t.components.includes("body_state"), deep = t.components.includes("body3d_state");
     if (!flat && !deep) continue;
-    const c = core(t), turn = numCol(t, "body.angle"), hz = numCol(t, "height.z"), tall = numCol(t, "height.tall");
+    const c = core(t), hz = numCol(t, "height.z"), tall = numCol(t, "height.tall"), solid = fieldCol(t, "body.solid");
+    const turn = numCol(t, "body.angle"), look = numCol(t, "look.angle"), tw = numCol(t, "tilt.w"), tx = numCol(t, "tilt.x"), ty = numCol(t, "tilt.y"), tz = numCol(t, "tilt.z");
     for (let r = 0; r < t.ids.length; r++) {
-      // 돌아간 몸은 돌아간 상자를 감싸는 상자로 (3D 몸의 기울기는 보지 않는다)
-      const a = ((turn?.[r] ?? 0) * Math.PI) / 180, cs = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+      if (solid?.[r] === false) continue; // 아무것과도 부딪히지 않는 몸 (핀으로만 이어진 줄 고리)
+      // 돌아간 몸은 돌아간 상자를 감싸는 상자로. 2D 는 body.angle, 3D 는 rigid-3d 처럼 tilt 의 z 축 둘레 돌림(없으면 look.angle). 3D 의 앞뒤·옆 기울기는 보지 않는다
+      let a = ((deep ? (look?.[r] ?? 0) : (turn?.[r] ?? 0)) * Math.PI) / 180;
+      if (deep && tw) {
+        const qx = tx?.[r] ?? 0, qy = ty?.[r] ?? 0, qz = tz?.[r] ?? 0, qw = tw[r];
+        a = Math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz));
+      }
+      const cs = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
       const hw = (c.w[r] / 2) * cs + (c.h[r] / 2) * sn, hh = (c.w[r] / 2) * sn + (c.h[r] / 2) * cs;
       const z0 = deep ? (hz?.[r] ?? 0) : -Infinity, z1 = deep ? z0 + (tall?.[r] ?? 0) : Infinity;
       boxes.push(c.x[r] - hw, c.y[r] - hh, c.x[r] + hw, c.y[r] + hh, z0, z1);
