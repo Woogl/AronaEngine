@@ -3,7 +3,7 @@
   "schemaVersion": 2,
   "id": "bloomtown",
   "title": "블룸타운",
-  "description": "길을 깔고 주거·상업·공업 구역을 칠해 작은 마을을 빌딩 숲 대도시로 키우는 도시 시뮬레이션.",
+  "description": "미션을 하나씩 깨며 길을 깔고 구역을 칠해 작은 마을을 대도시로 키우는 도시 시뮬레이션.",
   "tags": ["시뮬레이션","도시 건설","아이소메트릭","캐주얼"],
   "tickRate": 60,
   "world": {"width":704,"height":704,"background":"#a8dcef"},
@@ -11,7 +11,7 @@
   "pointer": true,
   "drawOrder": "y",
   "camera": {"follow":"eye","zoom":"camZoom","iso":{"cell":32,"tileW":88,"tileH":44}},
-  "touch": {"move":"dpad","buttons":["zoomin","zoomout","view"]},
+  "touch": {"move":"dpad","buttons":["zoomin","zoomout","view","missions"]},
   "actions": {
     "left": {"keys":["ArrowLeft","a"]},
     "right": {"keys":["ArrowRight","d"]},
@@ -33,7 +33,9 @@
     "school": {"keys":["7"]},
     "police": {"keys":["8"]},
     "hall": {"keys":["9"]},
-    "bulldoze": {"keys":["0"]}
+    "bulldoze": {"keys":["0"]},
+    "missions": {"keys":["m"],"pad":["Back"],"label":"미션"},
+    "back": {"keys":["Escape"],"pad":["B"],"label":"닫기"}
   },
   "vars": {
     "camZoom": 0.8,
@@ -51,8 +53,6 @@
     "demandC": 0,
     "demandI": 0,
     "demandMax": 100,
-    "stage": "",
-    "goal": "",
     "tool": 1,
     "toolName": "",
     "toolCost": "",
@@ -61,9 +61,7 @@
     "dirty": true,
     "view": 0,
     "viewName": "",
-    "milestone": 0,
     "debtMonths": 0,
-    "hall": false,
     "mark1": "",
     "mark2": "",
     "mark3": "",
@@ -75,8 +73,25 @@
     "mark9": "",
     "mark10": "",
     "lastCell": -1,
-    "milestonePop": 0,
-    "checked": false
+    "checked": false,
+    "income": 0,
+    "mission": 0,
+    "missionTicks": 0,
+    "missionNo": "",
+    "missionTitle": "",
+    "missionHint": "",
+    "missionCount": "",
+    "missionHave": 0,
+    "missionGoal": 1,
+    "missionLog": "",
+    "locked": " homes power shops factories park school police hall ",
+    "roads": 0,
+    "homeZones": 0,
+    "litHomes": 0,
+    "parkHomes": 0,
+    "tallHomes": 0,
+    "tallShops": 0,
+    "halls": 0
   },
   "startScene": "title",
   "components": {
@@ -157,6 +172,134 @@
     },
     {"use":"panCamera","with":{"speed":420,"zoom":[0.5,1.4],"zoomStep":0.1,"zoomIn":"zoomin","zoomOut":"zoomout"}},
     {
+      "use": "runMissions",
+      "with": {
+        "cols": 22,
+        "rows": 22,
+        "size": 32,
+        "missions": [
+          {
+            "title": "길 닦기",
+            "hint": "큰길 끝(왼쪽)에서 길을 이어 깔아요. 1 도로를 고르고 끌면 길게 깔려요",
+            "count": "길",
+            "stat": "roads",
+            "goal": 15,
+            "reward": 150,
+            "unlock": ["homes"],
+            "news": "주거 구역이 열렸어요"
+          },
+          {
+            "title": "집터 칠하기",
+            "hint": "2 주거로 길 바로 옆 빈 땅을 칠해요. 구역은 길에 닿아야 해요",
+            "count": "길 옆 주거 구역",
+            "stat": "homeZones",
+            "goal": 8,
+            "reward": 150,
+            "unlock": ["power"],
+            "news": "발전소가 열렸어요"
+          },
+          {
+            "title": "불 밝히기",
+            "hint": "6 발전소를 큰길 옆에 지어 둘레 8칸에 전기를 보내요",
+            "count": "전기 든 주거 구역",
+            "stat": "litHomes",
+            "goal": 8,
+            "reward": 300
+          },
+          {
+            "title": "첫 이웃",
+            "hint": "길과 전기가 닿은 구역에 곧 집이 들어서요. 잠시 기다려 보세요",
+            "count": "인구",
+            "stat": "pop",
+            "goal": 20,
+            "reward": 200,
+            "unlock": ["shops","factories"],
+            "news": "상업·공업 구역이 열렸어요"
+          },
+          {
+            "title": "일터 만들기",
+            "hint": "주민은 일자리를 따라 늘어요. 3 상업·4 공업을 칠해요 (공장 연기는 집에서 멀리)",
+            "count": "일자리",
+            "stat": "jobs",
+            "goal": 40,
+            "reward": 300,
+            "unlock": ["park"],
+            "news": "공원이 열렸어요"
+          },
+          {
+            "title": "공원 옆 집",
+            "hint": "5 공원을 집 바로 옆에 지어요. 땅값이 올라 집이 높아져요",
+            "count": "집 옆 공원",
+            "stat": "parkHomes",
+            "goal": 3,
+            "reward": 300
+          },
+          {
+            "title": "마을이 되다",
+            "hint": "수요 막대가 높은 구역을 더 칠해 마을을 키워요",
+            "count": "인구",
+            "stat": "pop",
+            "goal": 200,
+            "reward": 800,
+            "unlock": ["school"],
+            "news": "학교가 열렸어요"
+          },
+          {
+            "title": "배움터",
+            "hint": "7 학교를 집 가까이 지어요. 학교 둘레 6칸, 땅값 높은 집은 4층까지 올라요",
+            "count": "4층 집",
+            "stat": "tallHomes",
+            "goal": 2,
+            "reward": 600
+          },
+          {
+            "title": "소도시",
+            "hint": "길을 넓히고 구역을 고루 늘려 소도시로 키워요",
+            "count": "인구",
+            "stat": "pop",
+            "goal": 600,
+            "reward": 1200,
+            "unlock": ["police"],
+            "news": "경찰서가 열렸어요"
+          },
+          {
+            "title": "번화가",
+            "hint": "8 경찰서 둘레 6칸의 상가는 3층 넘게 올라요. 상업 수요가 없으면 세금을 내려 보세요",
+            "count": "3층 넘는 상가",
+            "stat": "tallShops",
+            "goal": 4,
+            "reward": 800
+          },
+          {
+            "title": "살림 꾸리기",
+            "hint": "세금([ ])과 유지비를 맞춰 한 달에 돈이 남게 해요",
+            "count": "한 달 남는 돈",
+            "stat": "income",
+            "goal": 150,
+            "reward": 1000
+          },
+          {
+            "title": "도시",
+            "hint": "빌딩 숲 대도시까지 한 걸음 남았어요",
+            "count": "인구",
+            "stat": "pop",
+            "goal": 1100,
+            "reward": 2000,
+            "unlock": ["hall"],
+            "news": "시청이 열렸어요"
+          },
+          {"title":"블룸타운 완성","hint":"9 시청을 지으면 블룸타운이 완성돼요","count":"시청","stat":"halls","goal":1,"reward":0}
+        ],
+        "tallHome": 4,
+        "tallShop": 3,
+        "showTicks": 90,
+        "every": 10,
+        "msgTicks": 210,
+        "done": "cleared"
+      }
+    },
+    {"use":"scenePush","with":{"scene":"missions","action":"missions"}},
+    {
       "use": "useTools",
       "with": {
         "cols": 22,
@@ -169,33 +312,9 @@
           {"name":"공업","kind":"zone","zone":"I","cost":5,"ghost":"l067","note":"공업 구역 $5 (끌어서 칠하기)","mark":"mark4"},
           {"name":"공원","kind":"park","cost":60,"ghost":"c075","note":"공원 $60 · 둘레 땅값 ▲","mark":"mark5"},
           {"name":"발전소","kind":"power","cost":600,"ghost":"b019","note":"발전소 $600 · 둘레 8칸에 전기, 오염","mark":"mark6"},
-          {
-            "name": "학교",
-            "kind": "school",
-            "cost": 500,
-            "ghost": "b037",
-            "note": "학교 $500 · 주거 4층까지",
-            "unlock": 200,
-            "mark": "mark7"
-          },
-          {
-            "name": "경찰서",
-            "kind": "police",
-            "cost": 700,
-            "ghost": "b041",
-            "note": "경찰서 $700 · 상업 3층부터",
-            "unlock": 600,
-            "mark": "mark8"
-          },
-          {
-            "name": "시청",
-            "kind": "hall",
-            "cost": 3000,
-            "ghost": "b022",
-            "note": "시청 $3000 · 지으면 대도시 완성!",
-            "unlock": 1200,
-            "mark": "mark9"
-          },
+          {"name":"학교","kind":"school","cost":500,"ghost":"b037","note":"학교 $500 · 주거 4층까지","mark":"mark7"},
+          {"name":"경찰서","kind":"police","cost":700,"ghost":"b041","note":"경찰서 $700 · 상업 3층부터","mark":"mark8"},
+          {"name":"시청","kind":"hall","cost":3000,"ghost":"b022","note":"시청 $3000 · 지으면 대도시 완성!","mark":"mark9"},
           {"name":"허물기","kind":"bulldoze","cost":1,"ghost":"l083","note":"허물기 $1 (끌어서 여러 칸)","mark":"mark10"}
         ],
         "keys": ["road","homes","shops","factories","park","power","school","police","hall","bulldoze"],
@@ -246,13 +365,6 @@
         "growth": {"base":0.2,"perDemand":0.6,"perMonth":3,"perPop":120,"decline":0.12,"abandon":0.25,"crowd":-0.4},
         "levels": {"R":4,"C":4,"I":3,"schoolFor":4,"policeFor":3},
         "taxIncome": {"perPerson":3,"perJob":1.5},
-        "milestones": [
-          {"pop":0,"name":"작은 마을","bonus":0},
-          {"pop":200,"name":"마을","bonus":800},
-          {"pop":600,"name":"소도시","bonus":1500},
-          {"pop":1200,"name":"도시","bonus":3000}
-        ],
-        "goals": ["인구 200 (학교)","인구 600 (경찰서)","인구 1200 (시청)","시청 짓기"],
         "bankrupt": -1000,
         "debtLimit": 6,
         "msgTicks": 150,
@@ -261,7 +373,6 @@
         "flashTicks": 8,
         "grew": "grew",
         "shrank": "shrank",
-        "milestone": "milestone",
         "warn": "warn",
         "paid": "payday"
       }
@@ -462,7 +573,7 @@
     "picked": "click",
     "payday": "coin",
     "warn": "alarm",
-    "milestone": "fanfare"
+    "cleared": "fanfare"
   },
   "music": {"stroll":{"file":"stroll","volume":0.5}},
   "bgm": "stroll",
@@ -472,7 +583,6 @@
     {"text":"인구 {pop} · 일자리 {jobs}","x":200,"y":32,"size":20},
     {"text":"세금 {tax}% ( [ ] )","x":200,"y":56,"size":16,"color":"#e8f1ff"},
     {"text":"{year}년 {month}월","x":940,"y":32,"size":20,"align":"right"},
-    {"text":"{stage} · 다음: {goal}","x":940,"y":56,"size":15,"align":"right","color":"#e8f1ff"},
     {"text":"주거","x":440,"y":30,"size":14,"color":"#9ff0a8"},
     {"bar":{"value":"demandR","max":"demandMax","w":70,"h":8,"back":"#00000055"},"x":478,"y":21,"color":"#5bd16a"},
     {"text":"상업","x":440,"y":46,"size":14,"color":"#9fd0ff"},
@@ -480,7 +590,6 @@
     {"text":"공업","x":440,"y":62,"size":14,"color":"#ffe08f"},
     {"bar":{"value":"demandI","max":"demandMax","w":70,"h":8,"back":"#00000055"},"x":478,"y":53,"color":"#ffc94a"},
     {"text":"보기: {viewName} (V)","x":560,"y":46,"size":14,"color":"#e8f1ff"},
-    {"text":"{msg}","x":480,"y":108,"size":22,"align":"center","color":"#fff3b0"},
     {"text":"{toolCost}","x":20,"y":476,"size":16,"color":"#fff7c2"},
     {"text":"1 도로","x":48,"y":514,"size":16,"align":"center"},
     {"text":"{mark1}","x":48,"y":534,"size":13,"align":"center","color":"#ffd166"},
@@ -501,6 +610,17 @@
     {"text":"9 시청","x":816,"y":514,"size":16,"align":"center"},
     {"text":"{mark9}","x":816,"y":534,"size":13,"align":"center","color":"#ffd166"},
     {"text":"0 허물기","x":912,"y":514,"size":16,"align":"center"},
-    {"text":"{mark10}","x":912,"y":534,"size":13,"align":"center","color":"#ffd166"}
+    {"text":"{mark10}","x":912,"y":534,"size":13,"align":"center","color":"#ffd166"},
+    {"text":"미션 {missionNo} · {missionTitle}","x":940,"y":58,"size":17,"align":"right","color":"#ffe27a"},
+    {"text":"{missionHint}","x":940,"y":80,"size":14,"align":"right","color":"#f4f8ff"},
+    {"text":"{missionCount} {missionHave} / {missionGoal}","x":830,"y":104,"size":14,"align":"right","color":"#d9f7c9"},
+    {
+      "bar": {"value":"missionHave","max":"missionGoal","w":100,"h":8,"back":"#00000055"},
+      "x": 840,
+      "y": 96,
+      "color": "#7fd36b"
+    },
+    {"text":"M 미션 목록","x":940,"y":124,"size":13,"align":"right","color":"#c9d8ea"},
+    {"text":"{msg}","x":480,"y":160,"size":22,"align":"center","color":"#fff3b0"}
   ]
 }

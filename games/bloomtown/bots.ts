@@ -11,7 +11,8 @@ export const idle: Policy = (s) => (s.scene === "title" ? ["start"] : []);
 const TOOL_ACTIONS: Record<string, string> = { road: "road", R: "homes", C: "shops", I: "factories", park: "park", power: "power", school: "school", police: "police", hall: "hall", bulldoze: "bulldoze" };
 
 interface ToolsWith {
-  tools: { kind: string; zone?: string; cost: number; unlock?: number }[];
+  tools: { kind: string; zone?: string; cost: number }[];
+  keys: string[];
   bar: { y: number };
   bridgeCost: number;
 }
@@ -129,7 +130,7 @@ function clickCell(s: State, def: GameDef, c: number, r: number, barY: number): 
   return pan.length ? pan : ["use", `@${x},${y}`];
 }
 
-/** 계획대로 길·구역·발전소·공원을 놓고, 열리는 대로 학교·경찰서·시청을 짓는다. 돈이 모자라면 기다리고, 빚이면 세금을 올린다 */
+/** 계획대로 길·구역·발전소·공원을 놓는다. 미션이 아직 잠근 도구의 칸은 건너뛰고 (열리면 돌아온다), 돈이 모자라면 기다리고, 빚이거나 흑자 미션이면 세금을 올린다 */
 export const builder: Policy = (s, def) => {
   if (s.scene !== "play") return ["start"];
   if (s.tick % 2) return []; // 누른 것을 한 틱 뗀다 (다음 누름이 새로 눌림이 되게)
@@ -137,6 +138,9 @@ export const builder: Policy = (s, def) => {
   if (!w) return [];
   const num = (k: string) => (typeof s.vars[k] === "number" ? (s.vars[k] as number) : 0);
   if (num("money") < 0 && num("tax") < 12) return ["taxup"];
+  const quest = def.systems.find((x) => x.use === "runMissions")?.with as unknown as { missions: { stat: string }[] } | undefined;
+  if (quest?.missions[num("mission")]?.stat === "income" && num("monthTicks") < 2 && num("tax") < 13) return ["taxup"]; // 흑자 미션: 달마다 세금을 올린다
+  if (num("money") > 3000 && num("tax") > 8 && num("monthTicks") < 2) return ["taxdown"]; // 돈이 넉넉하면 세금을 내려 수요를 살린다
   const kinds = read(s);
   for (const [tool, c, r] of PLAN) {
     const have = kinds.get(`${c},${r}`);
@@ -144,7 +148,7 @@ export const builder: Policy = (s, def) => {
     if (tool !== "road" && tool !== "R" && tool !== "C" && tool !== "I" ? have !== "grass" : have !== "grass" && !(tool === "road" && have === "water")) continue; // 이미 다른 것이 선 칸은 건너뛴다
     const i = w.tools.findIndex((t) => (t.zone ?? t.kind) === tool);
     const t = w.tools[i];
-    if ((t.unlock ?? 0) > num("milestonePop")) return []; // 다음 단계까지 기다린다
+    if (String(s.vars.locked).includes(` ${w.keys[i]} `)) continue; // 미션을 마치면 열린다
     const cost = tool === "road" && have === "water" ? w.bridgeCost : t.cost;
     if (num("money") < cost + (tool === "hall" ? 0 : 100)) return [];
     return num("tool") !== i + 1 ? [TOOL_ACTIONS[tool]] : clickCell(s, def, c, r, w.bar.y);
