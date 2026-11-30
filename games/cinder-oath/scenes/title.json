@@ -1,0 +1,37 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "initial": [
+    {"prefab":"knight_demo","pos":{"x":3000,"y":1060}},
+    {"prefab":"golem_demo","pos":{"x":3000,"y":760}},
+    {"prefab":"torch","pos":{"x":2800,"y":1360}},
+    {"prefab":"torch","pos":{"x":3200,"y":1360}},
+    {"prefab":"pillar_deco","pos":{"x":3560,"y":720}},
+    {"prefab":"pillar_deco","pos":{"x":3453,"y":990}},
+    {"prefab":"pillar_deco","pos":{"x":3173,"y":1157}},
+    {"prefab":"pillar_deco","pos":{"x":2827,"y":1157}},
+    {"prefab":"pillar_deco","pos":{"x":2547,"y":990}},
+    {"prefab":"pillar_deco","pos":{"x":2440,"y":720}},
+    {"prefab":"pillar_deco","pos":{"x":2547,"y":450}},
+    {"prefab":"pillar_deco","pos":{"x":2827,"y":283}},
+    {"prefab":"pillar_deco","pos":{"x":3173,"y":283}},
+    {"prefab":"pillar_deco","pos":{"x":3453,"y":450}}
+  ],
+  "systems": [
+    {"use":"standOnTerrain","with":{"tag":"prop"}},
+    {"use":"sceneChange","with":{"action":"start","scene":"play"}}
+  ],
+  "hud": [
+    {"text":"Cinder Oath","x":480,"y":96,"align":"center","size":64,"color":"#ffd9a0"},
+    {"text":"잿불 맹세","x":480,"y":150,"align":"center","size":24},
+    {
+      "text": "WASD 이동 · Shift 달리기 · Space 구르기 · J/클릭 공격 · K 강공격 · L/우클릭 막기 · Q 락온 · F 회복약 · E 쉬기",
+      "x": 480,
+      "y": 470,
+      "align": "center",
+      "size": 15
+    },
+    {"text":"Enter · 클릭으로 시작","x":480,"y":502,"align":"center","size":22}
+  ],
+  "bgm": "title",
+  "camera": {"follow":"demo","orbit":{"distance":260,"pitch":6,"yaw":282,"fov":46}}
+}
