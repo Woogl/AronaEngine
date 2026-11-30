@@ -89,7 +89,7 @@ export const clearer: Policy = (s, def) => {
   const rooms = roomsOf(def);
   const n = v[V.room] as number;
   const yaw = v[V.yaw] as number;
-  const sens = Number(def.scenes?.play?.systems?.find((x) => x.use === "fpsLook")?.with?.sens);
+  const sens = Number(def.scenes?.play?.systems?.find((x) => x.use === "lookAround")?.with?.sens);
   const look = (p: Spot) => {
     let d = angleOf(p.x - me.x, p.y - me.y) - yaw;
     d = ((d % 360) + 540) % 360 - 180;
