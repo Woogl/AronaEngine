@@ -133,13 +133,15 @@ test("다음 의뢰의 시작 자리에 기둥이 서고 화살표가 그쪽을 
   const arrow = entitiesWith(sc.state, C.arrow)[0], me = hero(sc.state)!.pos;
   assert.ok(Math.abs(wrapAngle(Number(arrow.components.look.angle) - angleOf(beam.pos.x - me.x, beam.pos.y - me.y))) < 1, "화살표가 기둥 쪽");
   const list = errandsUse(def).list;
-  for (let i = 0; i < 60 * 60 * 35 && Number(sc.state.vars.next) < list.length; i++) sc.hold(game.bots.errands(sc.state, def), 1);
-  assert.equal(sc.state.vars.next, list.length, `의뢰 봇이 35분 안에 의뢰 ${list.length}개를 끝낸다`);
+  for (let i = 0; i < 60 * 60 * 25 && Number(sc.state.vars.next) < list.length; i++) sc.hold(game.bots.errands(sc.state, def), 1);
+  assert.equal(sc.state.vars.next, list.length, `의뢰 봇이 25분 안에 의뢰 ${list.length}개를 끝낸다`);
   assert.equal(sc.state.vars.money, list.reduce((a, m) => a + m.reward, 0));
   assert.equal(sc.events.filter((e) => e.type === "won").length, list.length);
-  // 시간 제한·미행 의뢰는 실패하면 다시 할 수 있다 (봇도 다시 한다). 처음 두 의뢰는 한 번에 끝낸다
-  const second = sc.events.filter((e) => e.type === "won")[1].tick;
-  assert.equal(sc.events.filter((e) => e.type === "failed" && e.tick < second).length, 0, "처음 두 의뢰는 실패 없이");
+  // 시간 제한·미행 의뢰는 실패하면 다시 할 수 있다 (봇도 다시 한다, 다섯 번까지). 처음 두 의뢰는 5분 안에 한 번에 끝낸다
+  const second = sc.events.filter((e) => e.type === "won")[1].tick, failed = sc.events.filter((e) => e.type === "failed");
+  assert.ok(second < 60 * 300, `처음 두 의뢰는 5분 안에 (${second / 60}초)`);
+  assert.equal(failed.filter((e) => e.tick < second).length, 0, "처음 두 의뢰는 실패 없이");
+  assert.ok(failed.length <= 5, `다시 한 의뢰 ${failed.length}번`);
   sc.wait(1);
   assert.equal(sc.state.vars.goal, "모든 의뢰를 마쳤어요. 자유롭게 달려 보세요");
 });

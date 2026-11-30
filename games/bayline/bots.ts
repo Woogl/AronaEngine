@@ -34,7 +34,10 @@ export function boardNearest(s: State): string[] {
     if (d < near) [best, near] = [c.pos, d];
   }
   if (!best) return [];
-  return near < 120 ? (s.tick % 2 ? ["ride"] : []) : keysToward(s, best.x - me.pos.x, best.y - me.pos.y);
+  if (near < 120) return s.tick % 2 ? ["ride"] : [];
+  const [dx, dy] = [best.x - me.pos.x, best.y - me.pos.y];
+  // 막혀 서 있으면 잠깐 옆으로 비켜 걷는다 (walkTo 와 같음)
+  return len(me.vel.x, me.vel.y) < 20 && s.tick % 120 < 40 ? keysToward(s, dx - dy, dy + dx) : keysToward(s, dx, dy);
 }
 
 /** 길 칸 사이의 가장 짧은 길 (네 방향, 너비 우선): from 칸에서 to 칸(길 아니면 가장 가까운 길 칸)까지 칸 목록, 없으면 빈 목록 */
@@ -97,7 +100,7 @@ export function driveTo(s: State, def: GameDef, to: Pt, pass = false): string[] 
   // 막혀 서 있으면 (봇은 기억이 없으니 틱으로 나눠) 잠깐 돌며 물러난다
   // 돌 쪽은 번갈아 바꾼다 (같은 쪽으로만 물러나면 같은 자리에 다시 박힌다)
   // 그래도 막혀 있으면 가끔 내려서 가까운 차를 다시 탄다 (앞뒤가 모두 막혀 끼었을 때: 막은 차를 타고 나온다)
-  if (speed < 15 && s.tick % 900 >= 870) return s.tick % 2 ? ["ride"] : [];
+  if (speed < 15 && s.held.includes("up") && s.tick % 900 === 0) return ["ride"];
   if (speed < 15 && s.tick % 150 < 60) return ["down", (turn > 0) !== (Math.floor(s.tick / 150) % 3 === 2) ? "left" : "right"];
   // 다음 칸에서 꺾는 길이면 미리 늦춘다 (빠르게 들어가면 모퉁이 건물에 박힌다)
   const i = start === here ? 1 : 0, corner = path.length > i + 1 && (path[i + 1].x - path[i].x !== Math.sign(path[i].x - here.x) || path[i + 1].y - path[i].y !== Math.sign(path[i].y - here.y));
