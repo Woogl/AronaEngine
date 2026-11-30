@@ -497,7 +497,7 @@ const demonAI = system(
  */
 const arenas = system(
   {
-    rooms: arr(obj({ area: str(), name: str(), room: arr(num()), seals: arr(arr(num())), lord: opt(ref("prefab")), at: arr(num()), tag: ref("component"), down: ref("numberVar"), trophy: ref("prefab"), drop: arr(num()) })),
+    rooms: arr(obj({ area: str(), name: str(), room: arr(num()), seals: arr(arr(num())), lord: opt(ref("prefab")), at: opt(arr(num())), tag: ref("component"), down: ref("numberVar"), trophy: ref("prefab"), drop: arr(num()) })),
     seal: ref("prefab"), heal: ref("prefab"), poof: ref("prefab"), wakeEvent: emits(), downEvent: emits(),
   },
   "보스 방: 들어서면 보스를 부르고 돌기둥으로 방을 닫고 체력 막대를 띄우고, 쓰러뜨리면 유물을 놓고 방을 연다. rules 뒤에 둔다",
@@ -529,7 +529,7 @@ const arenas = system(
       if (!on && !v[V.bossRoom]) {
         if (!inside) return;
         v[V.bossRoom] = i + 1;
-        if (a.lord) ctx.spawn(a.lord, { pos: standAt(a.lord, a.at) });
+        if (a.lord && a.at) ctx.spawn(a.lord, { pos: standAt(a.lord, a.at) });
         for (const cell of a.seals) ctx.spawn(p.poof, { at: ctx.spawn(p.seal, { pos: standAt(p.seal, cell) }) });
         ctx.emit(p.wakeEvent);
         [v[V.bossName], v[V.bossMax]] = [a.name, 0];
