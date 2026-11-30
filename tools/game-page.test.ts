@@ -7,11 +7,11 @@ import { FRAME_ALLOW, frameBody, guardedScript, SANDBOX } from "./game-page.ts";
 
 test("격리 틀의 iframe 은 스크립트만 허용하고 같은 출처·팝업·바깥 이동·폼은 막는다", () => {
   for (const no of ["allow-same-origin", "allow-popups", "allow-top-navigation", "allow-forms", "allow-modals"]) assert.ok(!SANDBOX.includes(no), no);
-  const body = frameBody("hop", "Hop <1>", "some-one", "<aside></aside>");
+  const body = frameBody("hop", "Hop <1>", "some-one");
   assert.match(body, /setAttribute\("sandbox", "allow-scripts allow-pointer-lock"\)/);
   assert.match(body, /<b>Hop &lt;1&gt;<\/b><span>만든 사람 <a href="https:\/\/github\.com\/some-one"[^>]*>@some-one<\/a>/, "위 띠에 제목·게시자");
   assert.match(body, /"play\/hop\.html" \+ location\.search/);
-  assert.ok(body.endsWith("<aside></aside></body>"), "댓글은 틀 쪽에 붙는다");
+  assert.ok(!body.includes("giscus"), "게임 화면에는 댓글이 없다");
 });
 
 test("커뮤니티 게임 본체는 틀 안(출처 \"null\")에서만 돌고, 사이트에서 바로 열면 틀로 간다 (use strict 는 맨 앞에 남는다)", () => {
@@ -36,7 +36,7 @@ test("게임 번들은 모듈 스크립트다: 최상위 await 가 든 번들도
 
 test("격리 틀의 저장 연결: 그 게임 칸 값만 iframe 이름으로 넘기고, 그 iframe 이 보낸 그 게임 칸의 상한 안 쓰기만 사이트 저장소에 쓴다", () => {
   const data = new Map<string, string>([["arona:hop", "1"], ["arona:hop:keys", "k"], ["arona:hopper", "남의 것"], ["arona:other", "남의 것"], [PLAY_LOG_PREFIX + "hop", "p"]]);
-  const { frame, send } = openFrame(frameBody("hop", "Hop", "a", ""), data);
+  const { frame, send } = openFrame(frameBody("hop", "Hop", "a"), data);
   assert.equal(frame.src, "play/hop.html?seed=1");
   assert.deepEqual(JSON.parse(frame.name), { "arona:hop": "1", "arona:hop:keys": "k", [PLAY_LOG_PREFIX + "hop"]: "p" });
   send({ type: FRAME_STORE_MESSAGE, key: "arona:hop:slot1", value: "s" });
@@ -56,7 +56,7 @@ test("격리 틀의 저장 연결: 커뮤니티 게임 칸을 모두 합친 크�
   const data = new Map<string, string>(Array.from({ length: Math.floor(MAX_COMMUNITY_STORE_CHARS / big.length) }, (_, i) => [`arona:g${i}`, big]));
   data.set("arona:platformer", big); // 샘플 게임 칸은 세지 않는다
   const ids = ["hop", ...Array.from({ length: data.size - 1 }, (_, i) => `g${i}`)];
-  const { send } = openFrame(frameBody("hop", "Hop", "a", "", ids), data);
+  const { send } = openFrame(frameBody("hop", "Hop", "a", ids), data);
   send({ type: FRAME_STORE_MESSAGE, key: "arona:hop", value: "y".repeat(1000) });
   assert.equal(data.get("arona:hop"), undefined, "합계 초과");
   send({ type: FRAME_STORE_MESSAGE, key: "arona:hop", value: "y" });
