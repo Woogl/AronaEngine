@@ -943,6 +943,14 @@
     "system list",
     "system list.scrollDown",
     "system list.scrollUp",
+    "system lookAround",
+    "system lookAround.left",
+    "system lookAround.pitch",
+    "system lookAround.pitchMax",
+    "system lookAround.right",
+    "system lookAround.sens",
+    "system lookAround.turn",
+    "system lookAround.yaw",
     "system motionState",
     "system motionState.air",
     "system motionState.minSpeed",
@@ -1071,6 +1079,11 @@
     "system upright.event",
     "system upright.lift",
     "system upright.tag",
-    "system upright.ticks"
+    "system upright.ticks",
+    "system viewWalk",
+    "system viewWalk.accel",
+    "system viewWalk.speed",
+    "system viewWalk.tag",
+    "system viewWalk.yaw"
   ]
 }

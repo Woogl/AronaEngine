@@ -12,7 +12,7 @@ import * as game from "./index.ts";
 const { bots, def, systems } = game;
 const MAX = 60 * 150; // 2분 반
 const START = 30; // 타이틀에서 시작을 누르고 플레이 씬이 뜰 때까지 넉넉히
-const look = def.scenes?.play.systems?.find((x) => x.use === "fpsLook")?.with ?? {};
+const look = def.scenes?.play.systems?.find((x) => x.use === "lookAround")?.with ?? {};
 const sens = Number(look.sens);
 
 const player = (s: State) => entities(s).find((e) => e.components[C.player] !== undefined);

@@ -1,4 +1,4 @@
-// Relay Nine 전용 시스템 (게임 규칙): 1인칭 시점·걷기, 눈 높이 카메라, 히트스캔 무기, 로봇의 길 찾기·공격, 적 탄, 줍기, 방·웨이브·문 진행, 손에 든 총 그림, 타이틀 카메라.
+// Relay Nine 전용 시스템 (게임 규칙): 눈 높이 카메라, 히트스캔 무기, 로봇의 길 찾기·공격, 적 탄, 줍기, 방·웨이브·문 진행, 손에 든 총 그림, 타이틀 카메라.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { angleOf, cosSin } from "../../engine/sim/math.ts";
 import { rayHit, type RowRef } from "../../engine/sim/spatial.ts";
@@ -48,43 +48,6 @@ function hurtPlayer(ctx: Ctx, damage: number, event: string) {
   v[V.hurt] = v[V.hurtTicks];
   ctx.emit(event);
 }
-
-const fpsLook = system(
-  { sens: num(), turn: num(), pitchMax: num() },
-  "마우스 시점(ctx.mouseLook, 화면 px)으로 yaw·pitch 변수를 돌린다 (px 당 sens 도, 아래로 밀면 내려다본다). lookleft·lookright 를 누르면 초당 turn 도. pitch 는 ±pitchMax",
-  (ctx, p) => {
-    const v = vars(ctx.game);
-    const m = ctx.mouseLook;
-    let yaw = v[V.yaw] + (m ? m.x * p.sens : 0);
-    if (ctx.input.has("lookleft")) yaw -= p.turn * ctx.dt;
-    if (ctx.input.has("lookright")) yaw += p.turn * ctx.dt;
-    v[V.yaw] = ((yaw % 360) + 360) % 360;
-    v[V.pitch] = Math.max(-p.pitchMax, Math.min(p.pitchMax, v[V.pitch] + (m ? m.y * p.sens : 0)));
-  },
-);
-
-const fpsWalk = system(
-  { tag: tags(), speed: num(), accel: num() },
-  "tag 엔티티를 보는 방향(yaw) 기준으로 걷게 한다: up 앞·down 뒤·left·right 옆걸음 (스틱이면 그 세기로). 속도는 초당 accel 배로 목표에 다가가고, 손을 떼면 1px/초 아래에서 멈춘다",
-  (ctx, p) => {
-    const v = vars(ctx.game);
-    const [cy, sy] = cosSin(v[V.yaw]);
-    let fwd = (ctx.input.has("up") ? 1 : 0) - (ctx.input.has("down") ? 1 : 0);
-    let side = (ctx.input.has("right") ? 1 : 0) - (ctx.input.has("left") ? 1 : 0);
-    if (ctx.stick) [fwd, side] = [-ctx.stick.y, ctx.stick.x];
-    const len = Math.sqrt(fwd * fwd + side * side);
-    if (len > 1) [fwd, side] = [fwd / len, side / len];
-    const tx = (cy * fwd - sy * side) * p.speed, ty = (sy * fwd + cy * side) * p.speed;
-    const k = Math.min(1, p.accel * ctx.dt);
-    for (const t of ctx.tables(p.tag)) {
-      const c = core(t);
-      for (let r = 0; r < t.ids.length; r++) {
-        [c.vx[r], c.vy[r]] = [c.vx[r] + (tx - c.vx[r]) * k, c.vy[r] + (ty - c.vy[r]) * k];
-        if (!tx && !ty && Math.abs(c.vx[r]) + Math.abs(c.vy[r]) < 1) [c.vx[r], c.vy[r]] = [0, 0]; // 손을 떼면 끝내 멈춘다 (한없이 미끄러지지 않게)
-      }
-    }
-  },
-);
 
 const eyeFollow = system({ tag: tags(), who: ref("component"), height: num() }, "tag 엔티티(카메라가 따라가는 눈)를 who 엔티티 발 위 height 에 둔다", (ctx, p) => {
   const who = ctx.rows(p.who)[0];
@@ -515,4 +478,4 @@ const turnCamera = system({ var: ref("numberVar"), speed: num() }, "var(카메�
   ctx.game.vars[p.var] = (Number(ctx.game.vars[p.var]) + p.speed * ctx.dt) % 360;
 });
 
-export const systems: SystemRegistry = { eyeFollow, fpsLook, fpsWalk, hurtTint, orbs, pickups, robots, rooms, turnCamera, viewGun, weapons };
+export const systems: SystemRegistry = { eyeFollow, hurtTint, orbs, pickups, robots, rooms, turnCamera, viewGun, weapons };
