@@ -186,6 +186,30 @@ if (pointer) {
   checks.mouseSteer = !!p0 && !!p1 && p1.y < p0.y - 20;
 }
 
+// 2b) 마우스 시점 게임 (mouseLook): 캔버스를 눌러 마우스를 잠근 뒤에도 누르기가 마우스 left 액션으로 들어가고, 누르고 떼는 것만으로 시점이 튀지 않아야 한다
+const lookLeft = await page.evaluate(() => {
+  const { def } = window.__engine;
+  return def.mouseLook ? Object.entries(def.actions).filter(([, a]) => a.mouse?.includes("left")).map(([n]) => n) : [];
+});
+if (lookLeft.length && (await player())) {
+  const box = await page.locator("canvas").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down(); // 처음 누르면 잠근다
+  await page.mouse.up();
+  await wait(200);
+  const locked = await page.evaluate(() => document.pointerLockElement?.tagName === "CANVAS");
+  const n0 = (await page.evaluate(roundInputs)).length;
+  await page.mouse.down();
+  await wait(150);
+  await page.mouse.up();
+  await wait(150);
+  const ins = (await page.evaluate(roundInputs)).slice(n0);
+  const pressed = ins.some((i) => lookLeft.some((a) => i.includes(a)));
+  const jumped = ins.some((i) => i.some((t) => /^\^/.test(t)));
+  checks.mouseLookClick = locked && pressed && !jumped; // headless Chromium 도 잠근다: 잠그지 못한 것도 실패
+  await page.evaluate(() => document.exitPointerLock?.());
+}
+
 // 3) 결정론적 스텝 (스크린샷용). 시작 화면이면 시작 액션부터
 r = await page.evaluate(() => {
   const e = window.__engine;
@@ -340,6 +364,7 @@ const WHY = {
   ready: "씬의 readyTicks(조작 대기)가 20초 안에 끝나야 한다 (sceneTick 이 readyTicks 에 닿지 않았다)",
   keyTapStart: "시작 화면(player 엔티티가 없는 씬)에서 액션 키를 한 틱보다 짧게 탭하면 씬이 바뀌어야 한다 (sceneChange)",
   keyHoldRight: MOVE,
+  mouseLookClick: "mouseLook 게임: 캔버스를 누르면 마우스가 잠기고, 잠근 뒤 누르면 마우스 left 액션이 입력에 들어가고, 누르고 떼기만 해서는 시점 토큰 \"^x,y\" 이 생기지 않아야 한다 (engine/browser/input.ts)",
   padRight: MOVE,
   keyPlayerTwo: "players.keys 의 2번 플레이어 키를 누르면 입력에 \"2:액션\" 토큰만 들어가야 한다 (1번의 액션은 누르지 않는다, engine/browser/input.ts)",
   padPlayerTwo: "둘째 게임패드의 D-패드 오른쪽은 \"2:right\" 로만 들어가야 한다 (패드는 꽂힌 순서대로 1번·2번)",
