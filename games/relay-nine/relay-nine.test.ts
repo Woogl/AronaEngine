@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { entities } from "../../engine/sim/ecs.ts";
 import { runHeadless, type Policy } from "../../engine/sim/headless.ts";
 import { gameContract } from "../../engine/test/contract.ts";
+import { angleOf } from "../../engine/sim/math.ts";
 import type { State } from "../../engine/sim/types.ts";
 import { C, V, vars } from "./components.gen.ts";
 import * as game from "./index.ts";
@@ -34,6 +35,31 @@ test("가만히: 첫 방의 과녁을 쏘지 않으면 문이 열리지 않아 �
   assert.equal(r.status, "playing");
   assert.equal(vars(r.final)[V.room], 0);
   assert.ok(entities(r.final).some((e) => e.components[C.bar] !== undefined), "문 빗장이 사라졌다");
+});
+
+test("과녁: 그림의 아래쪽·가장자리를 겨눠 쏴도 맞고, 셋을 다 맞히면 첫 방 문이 열린다 (사람은 가운데만 노리지 않는다)", () => {
+  const eye = Number(def.scenes?.play.systems?.find((x) => x.use === "weapons")?.with?.eye);
+  // 남은 과녁마다 그림(발 height.z 위로 tall)의 아래 1/4·옆 1/3 자리를 마우스로 겨눠 쏜다
+  const policy: Policy = (s) => {
+    if (s.scene !== "play") return ["start"];
+    const me = player(s);
+    const t = entities(s).find((e) => e.components[C.target] !== undefined);
+    if (!me || !t) return [];
+    const h = t.components.height as { z: number; tall: number };
+    const side = (t.collider?.w ?? 0) / 3;
+    const at = { x: t.pos.x + side, y: t.pos.y, z: h.z + h.tall / 4 };
+    const dist = Math.sqrt((at.x - me.pos.x) * (at.x - me.pos.x) + (at.y - me.pos.y) * (at.y - me.pos.y));
+    const v = vars(s);
+    const dy = (((angleOf(at.x - me.pos.x, at.y - me.pos.y) - v[V.yaw]) % 360) + 540) % 360 - 180;
+    const dp = angleOf(dist, eye - at.z) - v[V.pitch];
+    const out = [`^${Math.trunc(dy / sens)},${Math.trunc(dp / sens)}`];
+    if (Math.abs(dy) < 0.5 && Math.abs(dp) < 0.5) out.push("fire");
+    return out;
+  };
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 10, policy });
+  assert.equal(entities(r.final).filter((e) => e.components[C.target] !== undefined).length, 0, "과녁이 남았다");
+  assert.equal(vars(r.final)[V.room], 1);
+  assert.ok(!entities(r.final).some((e) => e.components[C.bar] !== undefined && Math.abs(e.pos.y - player(r.final)!.pos.y) < 400), "첫 방 문 빗장이 남았다");
 });
 
 test("마우스 시점: 민 화면 px 만큼 보는 방향(yaw)이 돌고, 아래로 밀면 내려다보되 pitchMax 에서 멈춘다", () => {

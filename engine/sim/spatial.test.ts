@@ -1,7 +1,8 @@
 // 공간 해시 충돌이 모든 쌍 비교와 같은 쌍을 같은 순서로 내는지 (결정론·리플레이 호환).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { entities } from "./ecs.ts";
+import { entities, rowsById } from "./ecs.ts";
+import { rayHit } from "./spatial.ts";
 import { builtinSystems } from "./systems.ts";
 import { createState, step } from "./world.ts";
 import type { Entity, GameDef } from "./types.ts";
@@ -156,4 +157,44 @@ test("공간 해시: a·b 몇 개가 아주 멀리 (음수 좌표까지) 떨어�
   for (const a of as) for (const b of bs) if (overlapsView(a, b)) expected.push(`${a.id}-${b.id}`);
   assert.ok(expected.length > 50, `충돌 쌍이 충분해야 의미가 있다 (${expected.length})`);
   assert.deepEqual(step(def, builtinSystems, s0, []).events.map((e) => `${e.a}-${e.b}`), expected);
+});
+
+test("rayHit: 광선이 처음 닿는 몸 (collider × height 상자), 거리·닿은 점, 범위·시작점 안·납작한 몸", () => {
+  const def: GameDef = {
+    id: "t",
+    title: "t",
+    description: "t",
+    tickRate: 60,
+    world: { width: 400, height: 300, background: "#000" },
+    actions: {},
+    vars: {},
+    components: { box: {} },
+    prefabs: {
+      box: { components: { box: {}, height: { z: 0, tall: 40 } }, collider: { w: 20, h: 20 } },
+      flat: { components: { box: {} }, collider: { w: 20, h: 20 } },
+    },
+    initial: [
+      { prefab: "box", pos: { x: 100, y: 0 } },
+      { prefab: "box", pos: { x: 60, y: 0 } },
+      { prefab: "flat", pos: { x: 0, y: 100 } },
+    ],
+    systems: [],
+  };
+  const rows = rowsById(createState(def, 1).ecs.tables);
+  const [far, near] = rows.filter((r) => r.t.ids[r.row] <= 2).map((r) => r.t.ids[r.row]);
+  const eye = { x: 0, y: 0, z: 20 };
+  const hit = rayHit(eye, { x: 2, y: 0, z: 0 }, 500, rows);
+  assert.equal(hit?.id, near, "가까운 상자가 먼저 (rows 순서와 상관없이)");
+  assert.equal(hit?.dist, 50);
+  assert.deepEqual(hit?.at, { x: 50, y: 0, z: 20 });
+  assert.equal(rayHit(eye, { x: 1, y: 0, z: 0 }, 49, rows), undefined, "range 밖은 안 닿는다");
+  assert.equal(rayHit({ x: 0, y: 0, z: 50 }, { x: 1, y: 0, z: 0 }, 500, rows), undefined, "상자 위로 지나가면 안 닿는다");
+  assert.equal(rayHit(eye, { x: 1, y: 0, z: 0 }, 500, rows.filter((r) => r.t.ids[r.row] !== near))?.id, far, "부르는 쪽이 거른 몸은 건너뛴다");
+  assert.equal(rayHit({ x: 60, y: 0, z: 10 }, { x: 0, y: 1, z: 0 }, 500, rows)?.dist, 0, "시작점이 몸 안이면 거리 0");
+  const down = rayHit({ x: 0, y: 100, z: 30 }, { x: 0, y: 0, z: -1 }, 500, rows);
+  assert.equal(down?.dist, 30, "height 가 없으면 z 0 의 납작한 면");
+  assert.equal(rayHit(eye, { x: 0, y: 0, z: 0 }, 500, rows), undefined, "방향이 0 이면 없음");
+  assert.equal(rayHit({ x: NaN, y: 0, z: 20 }, { x: 1, y: 0, z: 0 }, 500, rows), undefined, "숫자가 아닌 자리는 닿지 않는다");
+  assert.equal(rayHit({ x: 0, y: NaN, z: 20 }, { x: 1, y: 0, z: 0 }, 500, rows), undefined, "움직이지 않는 축이 숫자가 아니어도 닿지 않는다");
+  assert.equal(rayHit(eye, { x: Infinity, y: 0, z: 0 }, 500, rows), undefined, "끝없는 방향은 없음");
 });

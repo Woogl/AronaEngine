@@ -174,7 +174,9 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
     const scale = sp.scale ?? 1, clip = pose && Object.hasOwn(src.gltf.clips, pose.clip) ? src.gltf.clips[pose.clip] : undefined;
     const fixed = clip ? undefined : m.rest.get(scale); // 쉬는 자세는 배율마다 한 번만 만든다
     if (fixed) return fixed;
-    const posed = poseModel(src.gltf, scale, clip, clip && pose ? clipTime(clip, pose.seconds, pose.loop) : 0);
+    const fc = clip && pose?.from && Object.hasOwn(src.gltf.clips, pose.from.clip) ? src.gltf.clips[pose.from.clip] : undefined;
+    const from = fc && pose?.from ? { clip: fc, seconds: clipTime(fc, pose.from.seconds, pose.from.loop), mix: pose.from.mix } : undefined;
+    const posed = poseModel(src.gltf, scale, clip, clip && pose ? clipTime(clip, pose.seconds, pose.loop) : 0, from);
     const slot = clip ? (m.slots[m.used] ??= []) : [];
     if (clip) m.used++;
     const parts = posed.map((p, i): Part => {
@@ -228,7 +230,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         const draws: Draw[] = [];
         // 묶는 열쇠: 입체·지형은 정의 그 자체, 모델은 그림 + 자세 (같은 시간의 같은 클립이면 꼭짓점을 함께 쓴다)
         const partsOf = (c: MeshCmd) => ("model" in c.mesh ? modelParts(c.mesh, c.pose) : meshOf(c.mesh));
-        const keyOf = (c: MeshCmd): object | string => (!("model" in c.mesh) ? c.mesh : `${c.mesh.model}|${c.mesh.scale ?? 1}|${c.pose ? `${c.pose.clip}|${c.pose.loop}|${Math.round(c.pose.seconds / POSE_STEP)}` : ""}`);
+        const keyOf = (c: MeshCmd): object | string => (!("model" in c.mesh) ? c.mesh : `${c.mesh.model}|${c.mesh.scale ?? 1}|${c.pose ? `${c.pose.clip}|${c.pose.loop}|${Math.round(c.pose.seconds / POSE_STEP)}${c.pose.from ? `|${c.pose.from.clip}|${c.pose.from.loop}|${Math.round(c.pose.from.seconds / POSE_STEP)}|${Math.round(c.pose.from.mix * 32)}` : ""}` : ""}`);
         const groups = new Map<object | string, MeshCmd[]>();
         for (const c of cmds) groups.get(keyOf(c))?.push(c) ?? groups.set(keyOf(c), [c]);
         const clear: { c: MeshCmd; k: number; far: number }[] = []; // 비치는 입체 (명령, 그 안 번호, 눈에서의 거리²)

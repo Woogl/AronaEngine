@@ -14,6 +14,7 @@
 - **스타일은 game.json `ui`** (안 적은 값은 엔진 기본값). 엔진이 이 모양으로 **키트 프리팹** `ui_button`·`ui_panel`·`ui_slider`·`ui_dialogue`·`ui_speaker`·`ui_choice` 를 만든다. 프리팹 이름처럼 쓰고, 조금 다른 버튼은 게임 프리팹이 `"extends": "ui_button"` 으로 이어받는다 (`ui_*` 이름으로는 만들지 못한다).
 - **화면은 `widgets` 로 놓는다** (게임·씬에, `x`·`y` = 가운데). 씬에 들어갈 때 `initial` 다음에 적은 순서대로 키트 엔티티가 된다 (패널·대화창은 z 0, 버튼·이름표는 z 1, 같은 z 에서는 뒤에 적은 것이 위. 처음 포커스는 하나만). 슬라이더는 포커스된 동안 left/right 가 값을 바꾸므로 위아래로 놓는다. 화면을 어둡게 덮으려면 화면 크기 `panel` 에 반투명 `color`(`#rrggbbaa`).
 - **버튼의 할 일은 버튼에 적는다**: `goto`·`push`·`pop` 중 하나, 게임만의 일은 `emit` 이벤트를 게임 시스템이 `ctx.events` 로 읽는다. 버튼이 있는 씬에는 시스템 `focus` 가 필요하다. 방향 액션 이름은 `inputMove` 와 같아 고정이고, 한 키는 한 액션이므로 `confirm` 에 쓰는 키(예: 점프의 ↑)로는 포커스를 옮기지 못한다.
+- **목록(인벤토리·덱·상점)은 `list` 위젯** (키트 `ui_list`, 시스템 `list` 를 `focus` 뒤·`followParent` 앞에): 칸은 게임 TS 가 만들고 `ctx.setField(칸, "parent.id", 상자)` 로 넣는다 (칸 프리팹에 `parent: { "flip": false }`, 고르려면 `button`). 엔진이 번호 순으로 늘어놓고 휠·포커스를 따라 넘기며, 상자 밖 칸은 숨는다 (예: `games/inkbound` 덱 보기).
 - UI 는 엔티티다: 키트로 모자라면 프리팹에 빌트인 `button`·`label` 을 직접 붙인다 (자리·크기는 네모 `collider`, 바탕은 `color`·`sprite`, 글만 보이려면 `color` 를 `#0000`). 글이 화면에 붙으면 HUD `text`, 엔티티(버튼·말풍선)에 붙으면 `label`, 게이지는 HUD `bar`.
 - 입력이 액션과 토큰뿐이라 봇·테스트·리플레이가 메뉴를 그대로 조작한다 (`["right"]`, `["tap", "@325,200"]`). 봇은 `button.goto` 같은 필드로 버튼을 찾는다.
 

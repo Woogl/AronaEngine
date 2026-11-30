@@ -237,3 +237,28 @@ test("그리기 목록: 모델은 mesh 명령으로, 모델 애니메이션은 �
   const cmd = buildFrame(once, createState(once, 1)).cmds.find((c) => c.k === "mesh");
   assert.deepEqual(cmd?.k === "mesh" && cmd.pose, { clip: "Run", seconds: 0, loop: false });
 });
+
+test("crossfade: 같은 모델의 다른 클립으로 바꾸면 seconds 동안 앞 클립 자세(pose.from)에서 비중 mix 를 0 → 1 로 옮긴다", () => {
+  const base = withModel();
+  const d = withModel({
+    models: { fox: { src: "data:model/gltf-binary;base64,AAAA", clips: { Run: 2, Idle: 1 }, size: [10, 4, 6] } },
+    animations: { ...base.animations, fox_idle: { model: "fox", clip: "Idle" } },
+    prefabs: { ...base.prefabs, box: { sprite: "crate" }, hero: { ...base.prefabs.hero, sprite: "fox_run", components: { ...base.prefabs.hero.components, crossfade: { seconds: 0.4 } } } },
+  });
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  let s = createState(d, 1);
+  for (let i = 0; i < 3; i++) s = step(d, builtinSystems, s, []);
+  const heroPose = () => buildFrame(d, s).cmds.flatMap((c) => (c.k === "mesh" && c.pose ? [c.pose] : []))[0];
+  assert.equal(heroPose().from, undefined, "바꾸기 전에는 섞지 않는다");
+  const t = s.ecs.tables.find((x) => x.components.includes("crossfade"))!;
+  t.cols.sprite[0] = "fox_idle";
+  s = step(d, builtinSystems, s, []); // 이 틱 끝에 바뀐 것을 본다: animStart = 3, 앞 클립 fox_run 은 0 부터
+  s = step(d, builtinSystems, s, []);
+  const p = heroPose();
+  assert.equal(p.clip, "Idle");
+  assert.equal(p.from?.clip, "Run");
+  assert.ok(Math.abs((p.from?.seconds ?? 0) - 1) < 1e-9, "앞 클립 시계는 그대로 흐른다: 5틱 / 10 × speed 2");
+  assert.ok(p.from && p.from.mix > 0 && p.from.mix < 1, `넘어가는 중: ${p.from?.mix}`);
+  for (let i = 0; i < 4; i++) s = step(d, builtinSystems, s, []);
+  assert.equal(heroPose().from, undefined, "seconds 가 지나면 새 클립만");
+});
