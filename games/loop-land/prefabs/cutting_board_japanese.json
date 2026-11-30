@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "sprite": "cutting_board_japanese",
-  "components": {"look":{},"height":{}}
-}

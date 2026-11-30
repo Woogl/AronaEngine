@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "sprite": "i_coaster",
-  "z": 3,
-  "components": {"parent":{"flip":false,"oy":22},"look":{"scale":0.7}}
-}
