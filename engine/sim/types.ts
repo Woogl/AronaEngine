@@ -196,6 +196,18 @@ export interface HudItem {
   repeat?: string; // 이 vars 값만큼 icon 을 반복해서 그림 (하트 목숨 등)
   /** 막대 (남은 시간·체력): x,y 가 왼쪽 위, 너비 w 중 vars[value]/vars[max] 만큼 color 로 채움. back: 빈 부분 색 (없으면 안 그림) */
   bar?: { value: string; max: string; w: number; h: number; back?: string };
+  /** 업적 목록 (game.json achievements): x,y 가 왼쪽 위, 칸 너비 w, columns 칸(기본 1)에 적은 순서대로. 달성 못 한 것은 흐리게. size 는 제목 글자 크기 (기본 14) */
+  achievements?: { w: number; columns?: number };
+}
+
+/** 업적 하나. 달성 여부는 var 변수에서 읽는다 (참거짓은 true, 숫자는 goal 이상). var 는 save.vars 에 있어야 판이 바뀌어도 남는다 */
+export interface AchievementDef {
+  title: string; // HUD text 처럼 {변수}·{@문자열 키}
+  text: string; // 설명 (어떻게 달성하나)
+  var: string; // 달성을 담은 변수 (save.vars 의 참거짓·숫자 변수). 게임 규칙이 이 변수를 바꾸면 엔진이 "achieved" 이벤트를 내고 알림을 띄운다
+  goal?: number; // 숫자 변수면 이 값 이상이 달성 (필수). 숫자가 다시 줄면 다시 잠기니 최고 기록·누적 수를 쓴다
+  icon?: string; // 스프라이트 (없으면 동그라미)
+  hidden?: boolean; // 달성 전에는 목록에 "???" 로
 }
 
 /** 배경 (렌더 전용). 하늘 그라데이션 + 시차(parallax) 스크롤 레이어 + 별 */
@@ -447,6 +459,8 @@ export interface GameDef {
    *  slots: 진행 저장 슬롯 수 (ctx.save·ctx.load 가 판 전체를 슬롯에 저장하고 불러온다). version: 옛 저장을 더는 이어 갈 수 없게 게임을 바꿨을 때 올리는 정수 (기본 1, 다른 버전의 저장은 빈 슬롯이 된다).
    *  from: 이 게임의 옛 id 들 (게임 id 를 바꿨을 때): 브라우저가 처음 열 때 새 id 에 없는 저장(변수·슬롯·키 설정)을 옛 id 에서 복사한다. 브라우저는 localStorage 에 둔다 */
   save?: { vars: string[]; slots?: number; version?: number; from?: string[] };
+  /** 업적 목록 (적은 순서 = 업적 번호, "achieved" 이벤트의 a). 목록 화면은 hud 의 achievements, 달성 알림은 브라우저가 띄운다 */
+  achievements?: AchievementDef[];
   /** 소리 크기(0~100, 효과음·음악 전체)를 담은 vars 이름. 게임 시스템이 그 변수를 바꾸면 바로 따라간다 (설정 화면, save.vars 에 넣으면 남는다). 브라우저 전용 */
   volume?: string;
   /** 음악만의 소리 크기(0~100)를 담은 vars 이름 (volume 과 곱한다). 브라우저 전용 */

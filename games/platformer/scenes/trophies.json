@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":480,"height":320,"background":"#1b1b2f"},
+  "initial": [{"prefab":"back_button","pos":{"x":440,"y":290}}],
+  "bgm": "title",
+  "backdrop": {"sky":["#1b1b2f","#3d2c5e"],"stars":{"count":40,"colors":["#ffffff","#ffd6a5"],"size":2}},
+  "touch": {"move":"none","buttons":[]},
+  "systems": [
+    {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap"}},
+    {"use":"sceneChange","with":{"action":"pause","scene":"title","afterTicks":10}}
+  ],
+  "hud": [
+    {"text":"{@trophies}","x":240,"y":50,"align":"center","size":28,"color":"#ffd166"},
+    {"x":14,"y":76,"achievements":{"w":222,"columns":2},"size":13}
+  ]
+}

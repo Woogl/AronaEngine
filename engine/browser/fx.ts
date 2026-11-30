@@ -1,6 +1,7 @@
 // 파티클·파문 연출. 시뮬레이션 이벤트(위치 포함)를 보고 브라우저에서만 그린다. State 에 들어가지 않으므로 결정론·해시와 무관.
 // 그래도 스크린샷이 매번 같도록 자체 시드 난수를 쓴다.
 import { MAX_RIPPLES } from "./render-post.ts";
+import { achievementToastCmds, TOAST_SECONDS } from "../sim/achievements.ts";
 import type { DrawCmd, Frame } from "../sim/draw.ts";
 import { sceneDef, scenePost } from "../sim/world.ts";
 import { core, fieldCol, numCol } from "../sim/ecs.ts";
@@ -55,6 +56,9 @@ export function createFx(def: GameDef) {
   let transition: { def: TransitionDef; age: number; from: Frame | undefined; live?: boolean; at?: Vec } | undefined;
   let flashes: { def: NonNullable<PostDef["flash"]>[string]; age: number }[] = []; // 화면 번쩍임
   let ripples: { x: number; y: number; age: number; strength: number }[] = [];
+  // 업적 달성 알림: 하나씩 차례로 (맨 앞 것만 age 가 흐른다). s: 달성한 때의 vars (제목·설명의 {변수}·언어)
+  let toasts: { index: number; age: number; s: Pick<State, "vars" | "players"> }[] = [];
+  const toastLife = TOAST_SECONDS.in + TOAST_SECONDS.stay + TOAST_SECONDS.out;
   let shake = 0; // 현재 흔들림 세기 px
   let offset = { x: 0, y: 0 }; // 지금 흔들림 오프셋 (update 마다 새로 뽑는다: 멈춘 화면은 다시 그려도 그대로)
   let seed = FX_SEED;
@@ -81,8 +85,8 @@ export function createFx(def: GameDef) {
     for (let i = 0; i < (d.count ?? 0); i++) one(d, x, y);
   };
   return {
-    /** at: 이번 틱이 끝난 뒤의 씬·깔린 씬·카메라 (카메라는 이벤트 자리를 화면 자리로), shown: 지금 화면에 보이는 프레임 (씬이 바뀌었으면 지난 씬의 마지막 화면) */
-    onEvents(events: GameEvent[], at: Pick<State, "scene" | "below" | "camera">, shown: Frame | undefined) {
+    /** at: 이번 틱이 끝난 뒤의 씬·깔린 씬·카메라 (카메라는 이벤트 자리를 화면 자리로)·vars (업적 알림의 글), shown: 지금 화면에 보이는 프레임 (씬이 바뀌었으면 지난 씬의 마지막 화면) */
+    onEvents(events: GameEvent[], at: Pick<State, "scene" | "below" | "camera"> & Partial<Pick<State, "vars" | "players">>, shown: Frame | undefined) {
       const sd = sceneDef(def, at.scene), post = scenePost(def, at), camera = at.camera;
       const sceneChanged = events.some((ev) => ev.type === "scene"); // 같은 틱에 씬이 바뀌면 씬 전환이 지난 화면을 덮는다 (이벤트 전환은 틀지 않는다)
       for (const ev of events) {
@@ -107,15 +111,16 @@ export function createFx(def: GameDef) {
         const fl = post?.flash?.[ev.type];
         if (fl) flashes.push({ def: fl, age: 0 });
         shake = Math.max(shake, def.shake?.[ev.type] ?? 0);
+        if (ev.type === "achieved") toasts.push({ index: ev.a, age: 0, s: { vars: at.vars ?? {}, players: at.players ?? [] } });
       }
     },
     /** 월드 좌표에 떠 있는 것(파티클·파문)만 지운다 */
     clearWorld: () => void ((ps = []), (ripples = []), (owed = {})),
     /** 다 지우고 난수도 처음으로: 판을 다시 시작한 뒤의 효과가 그 전에 한 플레이와 상관없이 같게 (스크린샷 비교) */
-    clear: () => void ((ps = []), (ripples = []), (flashes = []), (shake = 0), (offset = { x: 0, y: 0 }), (transition = undefined), (owed = {}), (seed = FX_SEED)),
-    /** 화면 연출을 입힌 프레임: 화면 번쩍임(post 명령) + 화면 전환 (앞 절반은 지난 화면(이벤트로 틀면 지금 화면) + 덮개, 뒤 절반은 새 화면 + 덮개). 둘 다 없으면 frame 그대로 */
+    clear: () => void ((ps = []), (ripples = []), (flashes = []), (shake = 0), (offset = { x: 0, y: 0 }), (transition = undefined), (owed = {}), (toasts = []), (seed = FX_SEED)),
+    /** 화면 연출을 입힌 프레임: 화면 번쩍임(post 명령) + 화면 전환 (앞 절반은 지난 화면(이벤트로 틀면 지금 화면) + 덮개, 뒤 절반은 새 화면 + 덮개) + 업적 달성 알림 (맨 위). 모두 없으면 frame 그대로 */
     withScreenFx(frame: Frame): Frame {
-      if (!transition && !flashes.length) return frame;
+      if (!transition && !flashes.length && !toasts.length) return frame;
       let base = frame, cover: DrawCmd[] = [];
       if (transition) {
         const p = transition.age / (transition.def.seconds ?? TRANSITION_SECONDS); // 0..1
@@ -132,7 +137,8 @@ export function createFx(def: GameDef) {
         if (!flash || amount > flash.amount) flash = { color: f.def.color ?? "#fff", amount, desaturate: Math.max(desaturate, flash?.desaturate ?? 0) };
         else flash.desaturate = Math.max(flash.desaturate, desaturate);
       }
-      return { ...frame, cmds: base.cmds.concat(flash ? [{ k: "post", flash }] : [], cover) };
+      const toast = toasts[0] ? achievementToastCmds(def, toasts[0].s, toasts[0].index, toasts[0].age, frame.width) : [];
+      return { ...frame, cmds: base.cmds.concat(flash ? [{ k: "post", flash }] : [], cover, toast) };
     },
     /** 지금 화면 흔들림 오프셋 */
     shakeOffset: () => offset,
@@ -140,6 +146,7 @@ export function createFx(def: GameDef) {
       if (transition && (transition.age += dt) >= (transition.def.seconds ?? TRANSITION_SECONDS)) transition = undefined;
       for (const f of flashes) f.age += dt;
       flashes = flashes.filter((f) => f.age < (f.def.seconds ?? FLASH_SECONDS));
+      if (toasts[0] && (toasts[0].age += dt) >= toastLife) toasts.shift();
       shake *= Math.exp(-dt * 12);
       offset = shake < 0.5 ? { x: 0, y: 0 } : { x: (rnd() * 2 - 1) * shake, y: (rnd() * 2 - 1) * shake };
       for (const p of ps) {

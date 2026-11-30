@@ -32,9 +32,20 @@
     "speed": 230,
     "topSpeed": 280,
     "course": 1,
-    "progress": 0
+    "progress": 0,
+    "coinsTotal": 0,
+    "stompsTotal": 0,
+    "clutch": false
   },
-  "save": {"vars":["best","progress","lang"]},
+  "save": {"vars":["best","progress","lang","coinsTotal","stompsTotal","clutch"]},
+  "achievements": [
+    {"title":"{@achFirst}","text":"{@achFirstText}","var":"progress","goal":1,"icon":"flag1"},
+    {"title":"{@achAll}","text":"{@achAllText}","var":"progress","goal":3,"icon":"sun"},
+    {"title":"{@achCoins}","text":"{@achCoinsText}","var":"coinsTotal","goal":500,"icon":"coin"},
+    {"title":"{@achStomp}","text":"{@achStompText}","var":"stompsTotal","goal":30,"icon":"foe_a1"},
+    {"title":"{@achScore}","text":"{@achScoreText}","var":"best","goal":3000,"icon":"flower"},
+    {"title":"{@achClutch}","text":"{@achClutchText}","var":"clutch","icon":"heart","hidden":true}
+  ],
   "locale": {
     "langs": ["ko","en"],
     "var": "lang",
@@ -61,7 +72,20 @@
       "over": ["아쉬워요!","So close!"],
       "clear": ["코스 완주!","Course complete!"],
       "score": ["점수 {score}","SCORE {score}"],
-      "bestScore": ["최고 {best}","BEST {best}"]
+      "bestScore": ["최고 {best}","BEST {best}"],
+      "trophies": ["업적","Achievements"],
+      "achFirst": ["첫 완주","First Finish"],
+      "achFirstText": ["초원 코스를 끝까지 달린다","Finish the Meadow course"],
+      "achAll": ["세 코스 정복","Course Master"],
+      "achAllText": ["세 코스를 모두 깬다","Clear all three courses"],
+      "achCoins": ["동전 부자","Coin Hoarder"],
+      "achCoinsText": ["동전을 모두 합쳐 500개 모은다","Collect 500 coins in total"],
+      "achStomp": ["밟기 달인","Stomp Pro"],
+      "achStompText": ["적을 모두 합쳐 30번 밟는다","Stomp 30 foes in total"],
+      "achScore": ["고득점","High Scorer"],
+      "achScoreText": ["한 판에 3000점을 넘긴다","Score 3000 in one run"],
+      "achClutch": ["아슬아슬","By a Hair"],
+      "achClutchText": ["체력 20 미만으로 골인한다","Reach the goal with under 20 HP"]
     }
   },
   "startScene": "title",
@@ -352,7 +376,8 @@
         "fleeSpeed": 150,
         "heal": 30,
         "damage": 20,
-        "drain": 3.5
+        "drain": 3.5,
+        "clutchHp": 20
       }
     },
     {

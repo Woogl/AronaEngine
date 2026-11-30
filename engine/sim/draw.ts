@@ -5,6 +5,7 @@ import { cosSin, isoProject } from "./math.ts";
 import { is3d } from "./solid.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
 import { renderText, shownVar } from "./locale.ts";
+import { achievementListCmds } from "./achievements.ts";
 import { pictureCmds, spriteSize, type Look } from "./picture.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { rigCmds, rigPose, type Pose } from "./rig.ts";
@@ -175,6 +176,7 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
     for (let i = 0; i < n; i++, x += iconW + 2) pictureCmds(out, icon, Math.round(x), Math.round(h.y - size), iconW, iconW);
     return;
   }
+  if (h.achievements) return achievementListCmds(out, def, s, h, measure);
   if (h.bar) {
     const b = h.bar, max = num(b.max);
     const f = max > 0 ? Math.min(1, Math.max(0, num(b.value) / max)) : 0;

@@ -168,6 +168,10 @@ const hud = arr(
         ...obj({ value: str, max: str, w: num, h: num, back: str }, ["value", "max", "w", "h"]),
         description: "막대: x,y 왼쪽 위, 너비 w 중 vars[value]/vars[max] 만큼 color 로 채움 (back: 빈 부분 색)",
       },
+      achievements: {
+        ...obj({ w: num, columns: num }, ["w"]),
+        description: "업적 목록: x,y 왼쪽 위부터 columns 칸(기본 1)에 achievements 를 적은 순서대로, 칸 너비 w (달성 못 한 것은 흐리게, size 는 제목 글자 크기 기본 14)",
+      },
     },
     ["x", "y"],
   ),
@@ -489,6 +493,22 @@ export function gameSchema(registry: SystemRegistry): S {
           description: "대사: 이름 → 줄 목록 (빌트인 시스템 dialogue)",
         },
         save: obj({ vars: arr(str), slots: num, version: num, from: { ...arr(str), description: "옛 게임 id 들 (id 를 바꿨을 때): 브라우저가 처음 열 때 새 id 에 없는 저장을 옛 id 에서 복사한다" } }, ["vars"]),
+        achievements: {
+          ...arr(
+            obj(
+              {
+                title: { ...str, description: "제목 (HUD text 처럼 {변수}·{@문자열 키})" },
+                text: { ...str, description: "설명 (어떻게 달성하나)" },
+                var: { ...str, description: "달성을 담은 save.vars 변수: 참거짓은 true, 숫자는 goal 이상이면 달성. 게임 규칙이 바꾸면 엔진이 achieved 이벤트(a = 업적 번호)를 내고 알림을 띄운다" },
+                goal: { ...num, description: "숫자 변수의 달성 값 (숫자 변수면 필수, 다시 줄면 다시 잠기니 최고 기록·누적 수를 쓴다)" },
+                icon: { ...str, description: "스프라이트 (없으면 동그라미)" },
+                hidden: { ...bool, description: "달성 전에는 목록에 ??? 로" },
+              },
+              ["title", "text", "var"],
+            ),
+          ),
+          description: "업적 목록 (적은 순서 = 업적 번호). 목록 화면은 hud 의 achievements",
+        },
         volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
         musicVolume: str,
         sfxVolume: str,

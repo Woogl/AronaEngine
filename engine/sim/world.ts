@@ -9,6 +9,7 @@ import { createRng } from "./rng.ts";
 import { streamGone, streamPlan, streamStart, streamTick } from "./stream.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { widgetSpawns } from "./kit.ts";
+import { ENGINE_EVENTS, engineEventWhy, newlyAchieved } from "./achievements.ts";
 import type { Component, Ctx, Entity, GameDef, MusicClock, PlayerInput, PostDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
@@ -419,7 +420,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       for (const [kid, init] of pending) if (init.components.parent?.id === id) ctx.destroy(kid);
     },
     emit: (type, a = 0, b = 0) => {
-      if (type === "save" || type === "load" || type === "loaded") throw new Error(`emit: "${type}" 는 진행 저장이 쓰는 이벤트라 낼 수 없다 (저장·불러오기는 ctx.save·ctx.load)`);
+      if (ENGINE_EVENTS.includes(type)) throw new Error(`emit: "${type}" 는 ${engineEventWhy(type)} (저장·불러오기는 ctx.save·ctx.load)`);
       const at = locate(a);
       const p = !at && !dead.has(a) ? pending.get(a)?.core : undefined;
       const src = at ? { x: core(at.t).x[at.row], y: core(at.t).y[at.row] } : p;
@@ -540,6 +541,8 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     state.events.push({ tick: state.tick - 1, type: "save", a: slot, b: 0 });
   }
   if (loading !== undefined) state.events.push({ tick: state.tick - 1, type: "load", a: loading, b: 0 });
+  // 업적: 이번 틱에 달성된 것 (달성은 저장되는 변수에서 읽으므로 따로 담지 않는다)
+  for (const i of newlyAchieved(baseDef, prev.vars, state.vars)) state.events.push({ tick: state.tick - 1, type: "achieved", a: i, b: 0 });
   return settle(state);
 }
 

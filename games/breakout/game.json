@@ -29,9 +29,17 @@
     "slowT": 0,
     "wideMax": 1,
     "laserMax": 1,
-    "slowMax": 1
+    "slowMax": 1,
+    "bestCombo": 0,
+    "reefs": 0
   },
-  "save": {"vars":["best"]},
+  "save": {"vars":["best","bestCombo","reefs"]},
+  "achievements": [
+    {"title":"첫 산호초","text":"첫 번째 산호초를 깬다","var":"reefs","goal":1,"icon":"reef"},
+    {"title":"산호초 정복","text":"다섯 산호초를 모두 깬다","var":"reefs","goal":5,"icon":"pearl_big"},
+    {"title":"연쇄 반응","text":"한 번에 콤보 15를 잇는다","var":"bestCombo","goal":15,"icon":"brick_bomb"},
+    {"title":"만 점 돌파","text":"한 판에 10000점을 넘긴다","var":"best","goal":10000,"icon":"bolt"}
+  ],
   "startScene": "title",
   "backdrop": {
     "sky": ["#021a24","#05445e","#0a6b78"],

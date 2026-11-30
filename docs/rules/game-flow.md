@@ -17,6 +17,9 @@
 - UI 는 엔티티다: 키트로 모자라면 프리팹에 빌트인 `button`·`label` 을 직접 붙인다 (자리·크기는 네모 `collider`, 바탕은 `color`·`sprite`, 글만 보이려면 `color` 를 `#0000`). 글이 화면에 붙으면 HUD `text`, 엔티티(버튼·말풍선)에 붙으면 `label`, 게이지는 HUD `bar`.
 - 입력이 액션과 토큰뿐이라 봇·테스트·리플레이가 메뉴를 그대로 조작한다 (`["right"]`, `["tap", "@325,200"]`). 봇은 `button.goto` 같은 필드로 버튼을 찾는다.
 
+## 업적
+- 목록은 game.json `achievements` (데이터), 달성은 **저장되는 변수**(`save.vars` 의 참거짓·숫자)다: 게임 규칙은 업적을 따로 부르지 않고 그 변수만 바꾼다 (깬 코스·누적 수·최고 기록·`true` 로 켜는 숨은 업적). 숫자 업적은 `goal` 이상이면 달성이고 값이 다시 줄면 잠기니 줄지 않는 기록 변수를 쓴다. 변수가 달성 값에 닿은 틱에 엔진이 `achieved` 이벤트(a = 업적 번호)를 내고 (`sfx` 로 소리), 브라우저가 화면 위에 알림을 띄운다. 목록 화면은 HUD `achievements` (예: `games/platformer/scenes/trophies.json`, 타이틀에 바로 놓은 `games/breakout`).
+
 ## 입력 화면 (터치 조작·키 재설정)
 - 터치 조작: 터치 기기(`?touch=1`)에서 엔진이 `touch` 대로 띄운다 (씬마다 덮어쓰고, 버튼 위젯 씬은 기본 없음, 안 적으면 자동). 조이스틱 모양 `stick` 은 게임에 맞게 고른다: 마구 돌아다니는 게임은 `floating`(댄 자리에 생김, 예: `games/last-lantern`), 정확한 방향 입력·운전은 `fixed`(늘 같은 자리, 예: `games/knuckle-road`). 십자 키패드 `dpad` 는 방향이 또렷해야 하는 게임(고전 RPG 걷기·횡스크롤 액션, 예: `games/charmbound`·`games/iron-lizard`). 좌우만 움직이면 아래 양쪽 모퉁이 버튼 `sides`(`games/breakout`). 손가락 끌기로 충분한 게임은 `{ "move": "none", "buttons": [] }`(`games/barrage`).
 - 키 재설정: `"keySettings": 이벤트` 를 설정 메뉴 버튼이 `emit` 하면 엔진이 키 설정 화면(DOM)을 띄운다 (이름은 액션 `label`, 바꾼 키는 이 브라우저에만, 그동안 시뮬레이션은 멈춤).
