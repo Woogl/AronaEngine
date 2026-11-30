@@ -310,7 +310,8 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         const points = (l.points ?? []).slice(0, MAX_POINT_LIGHTS);
         u[32] = points.length;
         points.forEach((p, k) => u.set([p.x, p.y, p.z, p.r, ...parseColor(p.color).slice(0, 3), p.strength], POINT_AT + k * 8));
-        if (shade) u.set([...shadowProjection(view, shade.range), shade.strength, 1, 1 / (SHADOW_SIZE * SHADOW_DEPTH * 2), 0], SHADOW_AT);
+        const sm = shade ? shadowProjection(view, shade.range) : undefined;
+        if (shade && sm) u.set([...sm, shade.strength, 1, 1 / (SHADOW_SIZE * SHADOW_DEPTH * 2), 0], SHADOW_AT);
         device.queue.writeBuffer(vw.buffer, 0, u);
         // 안 비치는 것은 입체별로 모아 인스턴스로, 비치는 것은 눈에서 먼 것부터 하나씩
         const draws: Draw[] = [];
@@ -324,10 +325,12 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         const dist = Math.hypot(view.target[0] - view.eye[0], view.target[1] - view.eye[1], view.target[2] - view.eye[2]) || 1;
         const seen = frustum(view, width, height, depthRange(dist)[1]);
         // 그림자를 켜면 화면 밖이어도 그림자 네모 안의 안 비치는 입체는 그림자만 드리운다 (본 패스는 seen 개만, 그림자 패스는 그 뒤까지)
-        const t = view.target, reach = shade ? shade.range * 0.75 : 0;
-        const casts = (bound: Sphere | undefined, x: number, y: number, z: number, scale: number) => {
-          const r = reach + (bound ? (Math.hypot(bound.x, bound.y, bound.z) + bound.r) * scale : 0);
-          return (x - t[0]) ** 2 + (y - t[1]) ** 2 + (z - t[2]) ** 2 < r * r;
+        // 그림자 상자 안인가: 입체를 감싸는 공(발 자리 둘레 반지름)을 빛 좌표로 옮겨 네모(-1..1)·깊이(0..1)와 겹치는지 본다
+        const casts = (bound: Sphere, x: number, y: number, z: number, scale: number) => {
+          if (!sm || !shade) return false;
+          const r = (Math.hypot(bound.x, bound.y, bound.z) + bound.r) * Math.abs(scale), rx = r / (shade.range / 2), rz = r / (shade.range * SHADOW_DEPTH * 2);
+          const lx = sm[0] * x + sm[4] * y + sm[8] * z + sm[12], ly = sm[1] * x + sm[5] * y + sm[9] * z + sm[13], lz = sm[2] * x + sm[6] * y + sm[10] * z + sm[14];
+          return Math.abs(lx) <= 1 + rx && Math.abs(ly) <= 1 + rx && lz >= -rz && lz <= 1 + rz;
         };
         for (const list of groups.values()) {
           const first = n, parts = partsOf(list[0]), bound = bounds.get(parts);
@@ -385,7 +388,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
       pass.setBindGroup(0, plan.bind);
       pass.setVertexBuffer(1, ibuf);
       for (const d of plan.draws) {
-        if (!d.mesh.count) continue;
+        if (!d.mesh.count || !d.count) continue;
         pass.setPipeline(d.sheer ? sheer : solid);
         pass.setBindGroup(1, d.mesh.texture);
         pass.setVertexBuffer(0, d.mesh.buffer);

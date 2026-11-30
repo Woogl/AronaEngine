@@ -44,6 +44,7 @@ test("검증: 입체 조각의 도형·크기·자리·색, 3D 카메라와 빛�
   bad(solids({ turn: [90] }), "solids[0].turn");
   bad({ light: { shadow: { range: 0 } } }, "light.shadow");
   bad({ light: { shadow: null } } as unknown as Partial<GameDef>, "light.shadow");
+  bad({ light: { fog: null } } as unknown as Partial<GameDef>, "light.fog");
   bad({ light: { shadow: { range: 100, strength: 2 } } }, "light.shadow");
   bad({ sprites: { crate: { solids: [] } } }, "sprites.crate.solids");
   bad({ camera: { follow: "hero", orbit: { distance: 0 } } }, "camera.orbit.distance");
