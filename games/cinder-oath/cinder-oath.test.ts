@@ -65,7 +65,7 @@ test("처치 회복: 해골을 쓰러뜨리면 hp 가 조금 찬다", () => {
 
 test("상자: 공격 버튼으로 열면 최대 hp 가 늘고 다 찬다", () => {
   const sc = arena([at("player", 3000, 1960), at("chest", 3000, 1880)], { hp: 40 });
-  assert.equal(sc.state.vars.prompt, "{@promptChest}") // 화면이 장치별 글로 바꾼다;
+  assert.equal(sc.state.vars.prompt, "{@promptChest}"); // 화면이 장치별 글로 바꾼다
   sc.tap("attack").wait(5);
   assert.equal(sc.state.vars.maxHp, 125);
   assert.equal(sc.state.vars.hp, 125);
