@@ -3,7 +3,7 @@
 import { moveDebris, pieceTurn, type Blocks, type Piece } from "./debris.ts";
 import { MAX_RIPPLES } from "./render-post.ts";
 import type { DrawCmd, Frame } from "../sim/draw.ts";
-import type { View3d } from "../sim/camera.ts";
+import { viewSize, visibleSize, type View3d } from "../sim/camera.ts";
 import { sceneDef, scenePost } from "../sim/world.ts";
 import { tileAt } from "../sim/tilemap.ts";
 import { floorHeight } from "../sim/terrain.ts";
@@ -182,8 +182,10 @@ export function createFx(def: GameDef) {
       space = !!sd.camera?.orbit;
       // 2D 카메라 씬: 화면에서 멀리 벗어난 자리의 파티클은 내지 않는다 (큰 전장의 화면 밖 싸움이 상한을 채우지 않게). 3D·아이소는 월드 자리가 화면 자리와 달라 모두 낸다
       const flatView = !sd.camera?.orbit && !sd.camera?.iso;
-      const vw = (def.view ?? sd.world).width / camera.zoom, vh = (def.view ?? sd.world).height / camera.zoom;
-      const onScreen = (x: number, y: number) => x >= camera.x - OFFSCREEN_MARGIN && x <= camera.x + vw + OFFSCREEN_MARGIN && y >= camera.y - OFFSCREEN_MARGIN && y <= camera.y + vh + OFFSCREEN_MARGIN;
+      // 보이는 월드 크기에, view.expand 로 넓혀 그린 둘레(shown 이 view 보다 큰 만큼)와 여유를 더한다
+      const vis = visibleSize(sd, camera.zoom), view = viewSize(sd);
+      const mx = OFFSCREEN_MARGIN + Math.max(0, (shown?.width ?? view.width) - view.width) / 2 / camera.zoom, my = OFFSCREEN_MARGIN + Math.max(0, (shown?.height ?? view.height) - view.height) / 2 / camera.zoom;
+      const onScreen = (x: number, y: number) => x >= camera.x - mx && x <= camera.x + vis.width + mx && y >= camera.y - my && y <= camera.y + vis.height + my;
       const sceneChanged = events.some((ev) => ev.type === "scene"); // 같은 틱에 씬이 바뀌면 씬 전환이 지난 화면을 덮는다 (이벤트 전환은 틀지 않는다)
       for (const ev of events) {
         if (ev.type === "scene") {

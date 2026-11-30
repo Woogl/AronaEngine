@@ -273,3 +273,14 @@ test("2D 씬에서 화면 밖 멀리서 난 이벤트는 파티클을 내지 않
   fx.onEvents(hit(2000), at("a", { x: 1950, y: 0, zoom: 1 }), undefined);
   assert.equal(fx.count, 6);
 });
+
+test("view.expand 로 넓혀 그린 화면에서는 넓어진 둘레에서 난 이벤트도 파티클을 낸다", () => {
+  const d: GameDef = { ...def(), world: { width: 3000, height: 3000, background: "#000" }, view: { width: 100, height: 80, expand: true }, particles: { spark: { count: 3, speed: [10, 10], lifespan: 9, colors: ["#fff"], size: 2 } }, fx: { hit: "spark" } };
+  const hit: GameEvent[] = [{ tick: 1, type: "hit", a: 0, b: 0, x: 50, y: 500 }]; // view 아래로 420px
+  const narrow = createFx(d);
+  narrow.onEvents(hit, at("a"), { width: 100, height: 80, cmds: [] });
+  assert.equal(narrow.count, 0);
+  const tall = createFx(d);
+  tall.onEvents(hit, at("a"), { width: 100, height: 1000, cmds: [] }); // 세로로 긴 창: 위아래 460px 씩 더 그린다
+  assert.equal(tall.count, 3);
+});

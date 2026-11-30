@@ -3,6 +3,9 @@ import { entitiesWith } from "../../engine/sim/ecs.ts";
 import { fieldOf } from "../../engine/sim/components.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
 
+/** 깃발은 부대 가운데보다 이만큼 위에 뜬다 (roster 의 flagUp 기본값): 깃발 아래 병사들을 겨눈다 */
+const FLAG_UP = 34;
+
 /** 시작만 누르고 아무것도 안 함: 병사들이 알아서 싸운다 */
 export const idle: Policy = (s) => (s.scene === "title" || s.scene === "victory" || s.scene === "defeat" ? ["start"] : []);
 
@@ -21,7 +24,7 @@ export const commander: Policy = (s, def) => {
   }
   // 화면 밖의 적은 화면 가장자리 쪽을 눌러 그쪽으로 간다 (포인터 토큰은 화면 좌표)
   const view = def.view ?? def.world;
-  const px = Math.round(Math.min(view.width - 4, Math.max(4, to.pos.x - s.camera.x))), py = Math.round(Math.min(view.height - 4, Math.max(4, to.pos.y + 34 - s.camera.y)));
+  const px = Math.round(Math.min(view.width - 4, Math.max(4, to.pos.x - s.camera.x))), py = Math.round(Math.min(view.height - 4, Math.max(4, to.pos.y + FLAG_UP - s.camera.y)));
   const at = `@${px},${py}`, t = s.sceneTick % 45;
   if (t === 0) return ["all"];
   if (t === 2) return ["order", at];

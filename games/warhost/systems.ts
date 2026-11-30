@@ -21,14 +21,14 @@ function facingOf(dx: number, dy: number): [number, number] {
   return [dy > 0 ? 1 : 3, flip];
 }
 
-/** 대열: count 명을 (x, y) 가운데 gap 간격의 네모로 세울 때 i 번째 자리 */
-function slot(i: number, count: number, x: number, y: number, gap: number): { x: number; y: number } {
-  const rows = Math.max(1, Math.round(Math.sqrt(count / 1.6))), cols = Math.ceil(count / rows);
+/** 대열: count 명을 (x, y) 가운데 gap 간격의 네모 (가로가 세로의 wide 배쯤) 로 세울 때 i 번째 자리 */
+function slot(i: number, count: number, x: number, y: number, gap: number, wide: number): { x: number; y: number } {
+  const rows = Math.max(1, Math.round(Math.sqrt(count / wide))), cols = Math.ceil(count / rows);
   return { x: x + (Math.floor(i / rows) - (cols - 1) / 2) * gap, y: y + ((i % rows) - (rows - 1) / 2) * gap };
 }
 
 /** 부대 하나를 만든다: 깃발(부대 엔티티) + 병사 count 명 */
-function raise(ctx: Ctx, banner: string, prefab: string, count: number, x: number, y: number, side: number, gap: number) {
+function raise(ctx: Ctx, banner: string, prefab: string, count: number, x: number, y: number, side: number, gap: number, wide: number) {
   const v = vars(ctx.game), n = (v[V.squads] += 1);
   const flag = ctx.spawn(banner, { pos: { x, y } });
   ctx.setField(flag, F.squad.n, n);
@@ -37,7 +37,7 @@ function raise(ctx: Ctx, banner: string, prefab: string, count: number, x: numbe
   ctx.setField(flag, F.squad.ty, y);
   if (side === 1) ctx.setField(flag, F.label.text, String(n));
   for (let i = 0; i < count; i++) {
-    const id = ctx.spawn(prefab, { pos: slot(i, count, x, y, gap), facing: side === 1 ? 1 : -1 });
+    const id = ctx.spawn(prefab, { pos: slot(i, count, x, y, gap, wide), facing: side === 1 ? 1 : -1 });
     ctx.setField(id, F.unit.squad, n);
   }
 }
@@ -45,19 +45,19 @@ function raise(ctx: Ctx, banner: string, prefab: string, count: number, x: numbe
 const troop = obj({ prefab: ref("prefab"), count: num(), x: num(), y: num() });
 
 const muster = system(
-  { host: arr(troop), waves: arr(obj({ at: num("초"), prefab: ref("prefab"), count: num(), x: num(), y: num() })), banner: ref("prefab"), foeBanner: ref("prefab"), gap: opt(num(), 19), waveEvent: emits() },
+  { host: arr(troop), waves: arr(obj({ at: num("초"), prefab: ref("prefab"), count: num(), x: num(), y: num() })), banner: ref("prefab"), foeBanner: ref("prefab"), gap: opt(num(), 19), wide: opt(num(), 1.6), waveEvent: emits() },
   "씬 첫 틱에 아군 부대 host 를 세우고, waves 의 때(at 초)마다 적 부대를 그 자리에 세운다 (waveEvent). 남은 물결 수와 다음 물결까지 초를 변수에 적는다",
   (ctx, p) => {
     const v = vars(ctx.game), tick = ctx.game.sceneTick, rate = ctx.def.tickRate;
     if (tick === 0) {
       v[V.squads] = 0;
-      for (const h of p.host) raise(ctx, p.banner, h.prefab, h.count, h.x, h.y, 1, p.gap);
+      for (const h of p.host) raise(ctx, p.banner, h.prefab, h.count, h.x, h.y, 1, p.gap, p.wide);
     }
     let left = 0, next = -1;
     for (const w of p.waves) {
       const at = Math.round(w.at * rate);
       if (at === tick) {
-        raise(ctx, p.foeBanner, w.prefab, w.count, w.x, w.y, 2, p.gap);
+        raise(ctx, p.foeBanner, w.prefab, w.count, w.x, w.y, 2, p.gap, p.wide);
         ctx.emit(p.waveEvent);
       } else if (at > tick) {
         left++;
@@ -77,7 +77,7 @@ function banners(ctx: Ctx) {
 const command = system(
   {
     tap: ref("action"), order: ref("action"), all: ref("action"), picks: arr(ref("action")), charge: ref("action"), volley: ref("action"),
-    box: ref("prefab"), mark: ref("prefab"), near: opt(num(), 26), spread: opt(num(), 84),
+    box: ref("prefab"), mark: ref("prefab"), near: opt(num(), 26), spread: opt(num(), 84), drag: opt(num(), 12), lift: opt(num(), 10), flight: opt(num(), 6),
     chargeTicks: num(), chargeWait: num(), volleyWait: num(), volleyRadius: num(), volleyRange: num(), volleyShot: ref("prefab"), volleySplash: opt(num(), 14), volleyPace: opt(num("px/틱"), 4), archer: ref("component"),
     pickEvent: emits(), orderEvent: emits(), chargeEvent: emits(), volleyEvent: emits(), denyEvent: emits(),
   },
@@ -89,6 +89,7 @@ const command = system(
       const col = fieldCol(b.t, F.squad.picked);
       if (col) col[b.row] = on;
     };
+    [v[V.chargeMax], v[V.volleyMax]] = [p.chargeWait, p.volleyWait]; // HUD 막대의 끝값
     if (v[V.chargeCd] > 0) v[V.chargeCd] -= 1;
     if (v[V.volleyCd] > 0) v[V.volleyCd] -= 1;
     if (ctx.pressed.has(p.all)) {
@@ -116,7 +117,7 @@ const command = system(
     // 끌어서 고르기: 누른 자리를 기억해 두고, 뗄 때 상자가 충분히 크면 상자 안에 병사가 있는 부대를 고른다
     if (pt && ctx.pressed.has(p.tap)) [v[V.dragging], v[V.dragX], v[V.dragY]] = [true, pt.x, pt.y];
     const boxes = ctx.rows(C.dragbox);
-    const wide = pt && v[V.dragging] && (Math.abs(pt.x - v[V.dragX]) > 12 || Math.abs(pt.y - v[V.dragY]) > 12);
+    const wide = pt && v[V.dragging] && (Math.abs(pt.x - v[V.dragX]) > p.drag || Math.abs(pt.y - v[V.dragY]) > p.drag);
     if (wide && ctx.input.has(p.tap) && !boxes.length) ctx.spawn(p.box, { pos: { x: pt.x, y: pt.y } });
     for (const { t, row } of boxes) {
       const c = core(t);
@@ -167,7 +168,7 @@ const command = system(
           let ox = ctx.rng.range(-1, 1), oy = ctx.rng.range(-1, 1);
           const far = len(ox, oy);
           if (far > 1) [ox, oy] = [ox / far / far, oy / far / far];
-          fire(ctx, p.volleyShot, c.x[row], c.y[row], pt.x + ox * p.volleyRadius, pt.y + oy * p.volleyRadius, 0, dmg, 1, p.volleySplash, p.volleyPace);
+          fire(ctx, p.volleyShot, c.x[row], c.y[row], pt.x + ox * p.volleyRadius, pt.y + oy * p.volleyRadius, 0, dmg, 1, p.volleySplash, p.volleyPace, p.lift, p.flight);
         }
         ctx.emit(p.volleyEvent, ctx.spawn(p.mark, { pos: { x: pt.x, y: pt.y } }));
       }
@@ -176,10 +177,10 @@ const command = system(
   { pointer: true },
 );
 
-/** 발사체를 (x, y) 에서 (tx, ty) 로 쏜다: px/틱 속도 pace 로 날아가 닿는 틱에 피해 */
-function fire(ctx: Ctx, prefab: string, x: number, y: number, tx: number, ty: number, target: number, dmg: number, side: number, splash: number, pace: number) {
-  const d = len(tx - x, ty - y), ticks = Math.max(6, Math.round(d / pace)), per = ctx.def.tickRate / ticks;
-  const id = ctx.spawn(prefab, { pos: { x, y: y - 10 }, vel: { x: (tx - x) * per, y: (ty - (y - 10)) * per } });
+/** 발사체를 (x, y) 의 lift 위에서 (tx, ty) 로 쏜다: px/틱 속도 pace 로 날아가 (적어도 least 틱) 닿는 틱에 피해 */
+function fire(ctx: Ctx, prefab: string, x: number, y: number, tx: number, ty: number, target: number, dmg: number, side: number, splash: number, pace: number, lift: number, least: number) {
+  const d = len(tx - x, ty - y), ticks = Math.max(least, Math.round(d / pace)), per = ctx.def.tickRate / ticks;
+  const id = ctx.spawn(prefab, { pos: { x, y: y - lift }, vel: { x: (tx - x) * per, y: (ty - (y - lift)) * per } });
   ctx.setField(id, F.shot.ticks, ticks);
   ctx.setField(id, F.shot.target, target);
   ctx.setField(id, F.shot.dmg, dmg);
@@ -201,15 +202,15 @@ function blast(g: NearGrid, x: number, y: number, r: number, dmg: number) {
 }
 
 const battle = system(
-  { think: opt(num(), 12), swing: opt(num(), 27), boost: opt(num(), 1.5), pace: opt(num(), 5), hitEvent: emits(), shootEvent: emits(), castEvent: emits(), healEvent: emits(), raiseEvent: emits(), minion: ref("prefab"), healRadius: opt(num(), 70), raiseEvery: opt(num(), 300) },
+  { think: opt(num(), 12), swing: opt(num(), 27), boost: opt(num(), 1.5), pace: opt(num(), 5), hitEvent: emits(), shootEvent: emits(), castEvent: emits(), healEvent: emits(), raiseEvent: emits(), minion: ref("prefab"), healRadius: opt(num(), 70), raiseEvery: opt(num(), 300), raiseRange: opt(num(), 50), cell: opt(num(), 48), hold: opt(num(), 10), holdPer: opt(num(), 6), foeHold: opt(num(), 24), sparkEvery: opt(num(), 3), lift: opt(num(), 10), flight: opt(num(), 6) },
   "병사마다: think 틱마다 눈에 드는(aggro) 가장 가까운 적을 겨누고, 닿으면(reach) 서서 rate 틱마다 친다 (shot 이 있으면 쏜다, splash 는 둘레 피해), 멀면 쫓고, 적이 없으면 부대 목표로 흐름장을 따라 걷는다. heal 은 둘레 아군을 고치고 raise 는 minion 을 일으킨다. 돌격(squad.boost) 중인 부대는 boost 배로 빠르고 세다",
   (ctx, p) => {
-    const tick = ctx.game.sceneTick, grids = sides(ctx, 48);
+    const tick = ctx.game.sceneTick, grids = sides(ctx, p.cell);
     // 부대 목표와 돌격 (n → 값)
     const goal: { x: number; y: number; r: number; boost: boolean }[] = [];
     for (const b of banners(ctx)) {
       const count = numCol(b.t, F.squad.count)?.[b.row] ?? 0;
-      goal[b.n] = { x: numCol(b.t, F.squad.tx)?.[b.row] ?? 0, y: numCol(b.t, F.squad.ty)?.[b.row] ?? 0, r: b.side === 1 ? 10 + Math.sqrt(count) * 6 : 24, boost: (numCol(b.t, F.squad.boost)?.[b.row] ?? 0) > 0 };
+      goal[b.n] = { x: numCol(b.t, F.squad.tx)?.[b.row] ?? 0, y: numCol(b.t, F.squad.ty)?.[b.row] ?? 0, r: b.side === 1 ? p.hold + Math.sqrt(count) * p.holdPer : p.foeHold, boost: (numCol(b.t, F.squad.boost)?.[b.row] ?? 0) > 0 };
     }
     for (const t of ctx.tables(C.unit)) {
       const c = core(t), mine = t.components.includes(C.host) ? 0 : 1, foes = grids[1 - mine], friends = grids[mine];
@@ -256,7 +257,7 @@ const battle = system(
               c.animStart[r] = tick;
               const hit = dmg[r] * fast;
               if (shot[r]) {
-                fire(ctx, shot[r], x, y, o.x[at.row], o.y[at.row], target[r], hit, mine + 1, splash[r], p.pace);
+                fire(ctx, shot[r], x, y, o.x[at.row], o.y[at.row], target[r], hit, mine + 1, splash[r], p.pace, p.lift, p.flight);
                 ctx.emit(splash[r] > 0 ? p.castEvent : p.shootEvent, id);
               } else {
                 if (splash[r] > 0) blast(foes, o.x[at.row], o.y[at.row], splash[r], hit);
@@ -264,7 +265,7 @@ const battle = system(
                   const oh = numCol(at.t, F.unit.hp);
                   if (oh) oh[at.row] -= hit;
                 }
-                if ((tick + id) % 3 === 0 || splash[r] > 0) ctx.emit(p.hitEvent, target[r]); // 불꽃은 셋에 하나만 (수천이 싸울 때)
+                if ((tick + id) % p.sparkEvery === 0 || splash[r] > 0) ctx.emit(p.hitEvent, target[r]); // 불꽃은 sparkEvery 에 하나만 (수천이 싸울 때)
               }
             }
           } else if (cool[r] <= rate[r] - p.swing && d > 0) {
@@ -280,7 +281,7 @@ const battle = system(
         // 강령술: raise 명씩 minion 을 둘레에 일으켜 제 부대에 넣는다
         if (summon[r] > 0 && (tick + id) % p.raiseEvery === 0 && at) {
           for (let i = 0; i < summon[r]; i++) {
-            const kid = ctx.spawn(p.minion, { pos: { x: x + ctx.rng.range(-50, 50), y: y + ctx.rng.range(-50, 50) } });
+            const kid = ctx.spawn(p.minion, { pos: { x: x + ctx.rng.range(-p.raiseRange, p.raiseRange), y: y + ctx.rng.range(-p.raiseRange, p.raiseRange) } });
             ctx.setField(kid, F.unit.squad, squad[r]);
             ctx.emit(p.raiseEvent, kid);
           }
@@ -298,7 +299,7 @@ const battle = system(
 );
 
 const shots = system(
-  { boomEvent: emits(), boomRadius: opt(num(), 24) },
+  { boomEvent: emits(), boomRadius: opt(num(), 24), cell: opt(num(), 48) },
   "날아가는 것(shot): 닿는 틱에 겨눈 적에게 피해 (splash 가 있으면 떨어진 자리 둘레 모두, boomRadius 이상이면 boomEvent) 를 주고 사라진다",
   (ctx, p) => {
     let grids: [NearGrid, NearGrid] | undefined;
@@ -307,7 +308,7 @@ const shots = system(
       if (!ticks || (ticks[row] -= 1) > 0) continue;
       const c = core(t), dmg = numCol(t, F.shot.dmg)?.[row] ?? 0, splash = numCol(t, F.shot.splash)?.[row] ?? 0, side = numCol(t, F.shot.side)?.[row] ?? 1;
       if (splash > 0) {
-        grids ??= sides(ctx, 48);
+        grids ??= sides(ctx, p.cell);
         blast(grids[side === 1 ? 1 : 0], c.x[row], c.y[row], splash, dmg);
         if (splash >= p.boomRadius) ctx.emit(p.boomEvent, t.ids[row]);
       } else {
@@ -320,10 +321,10 @@ const shots = system(
 );
 
 const roster = system(
-  { dieEvent: emits(), fallEvent: emits(), corpse: str("전사자 프리팹 이름 뒤에 붙는 말"), halo: ref("component"), retarget: opt(num(), 45), wonEvent: emits(), lostEvent: emits() },
+  { dieEvent: emits(), fallEvent: emits(), corpse: str("전사자 프리팹 이름 뒤에 붙는 말"), halo: ref("component"), retarget: opt(num(), 45), bigWidth: opt(num(), 20), flagUp: opt(num(), 34), haloBase: opt(num(), 0.3), haloPer: opt(num(), 0.085), wonEvent: emits(), lostEvent: emits() },
   "전사자(hp 0 이하)를 쓰러진 모습(<프리팹><corpse>)으로 바꾸고, 부대마다 남은 수와 가운데를 깃발에 적는다 (깃발은 부대 위에 뜬다, 다 죽은 부대의 깃발은 내린다). 적 부대는 retarget 틱마다 가장 가까운 아군 부대를 목표로 삼는다. 아군이 다 죽으면 패배, 물결이 끝나고 적이 다 죽으면 승리",
   (ctx, p) => {
-    const v = vars(ctx.game), tick = ctx.game.sceneTick;
+    const v = vars(ctx.game), tick = ctx.game.sceneTick, snap = ctx.def.nav?.cell ?? 1;
     const count: number[] = [], sx: number[] = [], sy: number[] = [];
     let allies = 0, foes = 0;
     for (const t of ctx.tables(C.unit)) {
@@ -331,7 +332,7 @@ const roster = system(
       if (!hp || !squad || !dir) continue;
       for (let r = 0; r < t.ids.length; r++) {
         if (hp[r] <= 0) {
-          const big = c.w[r] > 20;
+          const big = c.w[r] > p.bigWidth;
           ctx.emit(big ? p.fallEvent : p.dieEvent, t.ids[r]);
           ctx.spawn(`${c.prefab[r]}${p.corpse}_${DIE_DIRS[dir[r]]}`, { at: t.ids[r] });
           ctx.destroy(t.ids[r]);
@@ -356,7 +357,7 @@ const roster = system(
         if (tick > 1) ctx.destroy(b.id);
         continue;
       }
-      [c.x[b.row], c.y[b.row]] = [sx[b.n] / n, sy[b.n] / n - 34];
+      [c.x[b.row], c.y[b.row]] = [sx[b.n] / n, sy[b.n] / n - p.flagUp];
       const on = fieldCol(b.t, F.squad.picked)?.[b.row] === true, pic = b.side === 1 ? (on ? "banner_on" : "banner") : c.sprite[b.row];
       if (c.sprite[b.row] !== pic) c.sprite[b.row] = pic;
       if (b.side === 2 && ours.length && (tick + b.n * 7) % p.retarget === 0) {
@@ -366,8 +367,8 @@ const roster = system(
           if (d < best) [best, to] = [d, o];
         }
         const tx = numCol(b.t, F.squad.tx), ty = numCol(b.t, F.squad.ty);
-        // 16px 칸에 맞춰 둔다: 목표가 조금 움직일 때마다 흐름장을 새로 만들지 않게
-        if (tx && ty) [tx[b.row], ty[b.row]] = [Math.round(sx[to.n] / count[to.n] / 16) * 16, Math.round(sy[to.n] / count[to.n] / 16) * 16];
+        // 내비메시 칸에 맞춰 둔다: 목표가 조금 움직일 때마다 흐름장을 새로 만들지 않게
+        if (tx && ty) [tx[b.row], ty[b.row]] = [Math.round(sx[to.n] / count[to.n] / snap) * snap, Math.round(sy[to.n] / count[to.n] / snap) * snap];
       }
     }
     // 고른 부대의 발밑 고리: 부대가 퍼진 만큼 키운다
@@ -378,8 +379,8 @@ const roster = system(
         const at = ctx.locate(pid[r]);
         const on = at && fieldCol(at.t, F.squad.picked)?.[at.row] === true, n = at ? (numCol(at.t, F.squad.count)?.[at.row] ?? 0) : 0;
         alpha[r] = on ? 0.5 : 0;
-        scale[r] = 0.3 + Math.sqrt(n) * 0.085;
-        oy[r] = 34;
+        scale[r] = p.haloBase + Math.sqrt(n) * p.haloPer;
+        oy[r] = p.flagUp;
       }
     }
     if (tick > 1 && allies === 0) {

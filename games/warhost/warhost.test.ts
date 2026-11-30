@@ -10,7 +10,7 @@ import * as game from "./index.ts";
 
 const { def, systems } = game;
 
-gameContract(game, { bot: "commander", ticks: 400 }); // 병사 수백 명의 싸움이라 계약 테스트는 첫 물결과 맞붙기 전까지만 돈다
+gameContract(game, { bot: "commander" });
 
 /** 1막이 열리고 아군이 선 지점 */
 const open = (s: Scenario) => s.within(90, (st) => st.scene === "vale" && Number(st.vars.allies) > 0, "start 를 누르면 1막이 열리고 아군이 선다", "start");

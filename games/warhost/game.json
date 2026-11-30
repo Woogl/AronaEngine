@@ -40,8 +40,8 @@
     "waveIn": 0,
     "chargeCd": 0,
     "volleyCd": 0,
-    "chargeMax": 1200,
-    "volleyMax": 900,
+    "chargeMax": 1,
+    "volleyMax": 1,
     "dragging": false,
     "dragX": 0,
     "dragY": 0
