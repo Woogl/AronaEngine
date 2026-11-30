@@ -73,6 +73,8 @@ export interface Camera {
   room?: number;
   /** camera.orbit 이 있는 씬에서만: 3D 카메라가 바라보는 점 (따라가는 엔티티의 가운데). 그때 x·y 는 0, zoom 은 1 이다 (화면 층은 카메라 없이 화면 좌표) */
   look?: { x: number; y: number; z: number };
+  /** camera.orbit.avoid 가 있는 씬에서만: 벽·땅에 막혀 당긴 눈까지의 거리 (막히지 않으면 orbit.distance) */
+  reach?: number;
 }
 
 export interface GameEvent {
@@ -577,6 +579,8 @@ export interface OrbitDef {
   pitch?: number | string; // 내려다보는 각도 (도, 0 = 수평, 90 = 바로 위에서, 기본 35)
   yaw?: number | string; // 카메라가 보는 방향 (도, look.angle 과 같은 각도: 0 = +x, -90 = 2D 화면처럼 위쪽(-y)을 본다, 기본 -90)
   fov?: number | string; // 세로 시야각 (도, 기본 40)
+  /** 카메라가 뚫지 않을 상자 컴포넌트 이름: 바라보는 점과 눈 사이에 이 상자(collider × height)나 지형이 있으면 그 앞까지 당긴다 */
+  avoid?: string;
 }
 
 /** 3D 지형 (높이맵). 충돌(move3d·standOnTerrain)과 그림이 같은 면을 쓴다 */
