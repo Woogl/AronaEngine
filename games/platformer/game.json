@@ -32,9 +32,21 @@
     "speed": 230,
     "topSpeed": 280,
     "course": 1,
-    "progress": 0
+    "progress": 0,
+    "coinsTotal": 0,
+    "stompsTotal": 0,
+    "clutch": false,
+    "trophiesSeen": ""
   },
-  "save": {"vars":["best","progress","lang"]},
+  "save": {"vars":["best","progress","lang","coinsTotal","stompsTotal","clutch"]},
+  "achievements": {
+    "first_finish": {"title":"{@achFirst}","text":"{@achFirstText}","var":"progress","goal":1,"icon":"flower"},
+    "all_courses": {"title":"{@achAll}","text":"{@achAllText}","var":"progress","goal":3,"icon":"sun"},
+    "coin_hoarder": {"title":"{@achCoins}","text":"{@achCoinsText}","var":"coinsTotal","goal":500,"icon":"coin"},
+    "stomp_pro": {"title":"{@achStomp}","text":"{@achStompText}","var":"stompsTotal","goal":30,"icon":"thorn"},
+    "high_score": {"title":"{@achScore}","text":"{@achScoreText}","var":"best","goal":3000,"icon":"honey"},
+    "by_a_hair": {"title":"{@achClutch}","text":"{@achClutchText}","var":"clutch","icon":"heart","hidden":true}
+  },
   "locale": {
     "langs": ["ko","en"],
     "var": "lang",
@@ -61,7 +73,20 @@
       "over": ["아쉬워요!","So close!"],
       "clear": ["코스 완주!","Course complete!"],
       "score": ["점수 {score}","SCORE {score}"],
-      "bestScore": ["최고 {best}","BEST {best}"]
+      "bestScore": ["최고 {best}","BEST {best}"],
+      "trophies": ["업적","Achievements"],
+      "achFirst": ["첫 완주","First Finish"],
+      "achFirstText": ["초원 코스 끝까지 달리기","Finish the Meadow course"],
+      "achAll": ["세 코스 정복","Course Master"],
+      "achAllText": ["세 코스 모두 깨기","Clear all three courses"],
+      "achCoins": ["동전 부자","Coin Hoarder"],
+      "achCoinsText": ["동전 합쳐서 500개 모으기","Collect 500 coins in total"],
+      "achStomp": ["밟기 달인","Stomp Pro"],
+      "achStompText": ["적 합쳐서 30번 밟기","Stomp 30 foes in total"],
+      "achScore": ["고득점","High Scorer"],
+      "achScoreText": ["한 판에 3000점 넘기기","Score 3000 in one run"],
+      "achClutch": ["아슬아슬","By a Hair"],
+      "achClutchText": ["체력 20 미만으로 골인","Reach the goal under 20 HP"]
     }
   },
   "startScene": "title",
@@ -201,7 +226,8 @@
     "platform": {},
     "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0},
     "runner": {"airJumps":1,"sliding":0,"pose":"run"},
-    "stage_button": {"stage":0}
+    "stage_button": {"stage":0},
+    "pop_in": {}
   },
   "ui": {"text":{"size":18},"button":{"w":150,"h":40,"color":"#1e293b"}},
   "initial": [],
@@ -297,7 +323,8 @@
     "deny": {"wave":"square","freq":180,"freqEnd":120,"duration":0.12,"volume":0.1},
     "pick": {"wave":"triangle","freq":660,"freqEnd":880,"duration":0.06,"volume":0.12},
     "sip": {"wave":"sine","freq":520,"freqEnd":1040,"duration":0.18,"volume":0.18},
-    "slide": {"wave":"triangle","freq":260,"freqEnd":180,"duration":0.1,"volume":0.1}
+    "slide": {"wave":"triangle","freq":260,"freqEnd":180,"duration":0.1,"volume":0.1},
+    "achieved": {"wave":"triangle","freq":784,"freqEnd":1568,"duration":0.35,"volume":0.2}
   },
   "sfx": {
     "jump": "jump",
@@ -310,7 +337,8 @@
     "goal": "win",
     "scene": "start",
     "locked": "deny",
-    "move": "pick"
+    "move": "pick",
+    "achieved": "achieved"
   },
   "systems": [
     {"use":"shuttle"},
@@ -352,9 +380,22 @@
         "fleeSpeed": 150,
         "heal": 30,
         "damage": 20,
-        "drain": 3.5
+        "drain": 3.5,
+        "clutchHp": 20
       }
     },
+    {
+      "use": "achievements",
+      "with": {
+        "event": "achieved",
+        "toast": "trophy_toast",
+        "toastAt": {"x":240,"y":82},
+        "toastGap": 50,
+        "seen": "trophiesSeen"
+      }
+    },
+    {"use":"followParent"},
+    {"use":"tween","with":{"tag":"pop_in","field":"look.alpha","from":0,"to":1,"seconds":0.3,"ease":"outQuad"}},
     {
       "use": "tween",
       "with": {
