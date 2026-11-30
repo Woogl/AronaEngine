@@ -61,7 +61,7 @@
       "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
     ]
   },
-  "initial": [],
+  "initial": [{"prefab":"shrine","pos":{"x":336,"y":576}},{"prefab":"shrine","pos":{"x":2032,"y":192}}],
   "backdrop": {
     "sky": ["#050607","#0a0c0e"],
     "layers": [{"sprite":"bg_hall","y":70,"parallax":0.12,"fillBelow":"#08090b"}]

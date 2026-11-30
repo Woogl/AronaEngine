@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":40,"tall":100},
+    "look": {"angle":0,"tint":"#ffffff","mix":0},
+    "spot": {"id":"shelf","say":"약재 선반 살펴보기"}
+  },
+  "collider": {"w":130,"h":36},
+  "color": "#0000"
+}

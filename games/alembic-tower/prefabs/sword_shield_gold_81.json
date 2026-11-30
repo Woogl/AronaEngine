@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":104,"tall":60},
+    "look": {"angle":180,"tint":"#ffffff","mix":0},
+    "spot": {"id":"shield","say":"방패 살펴보기"}
+  },
+  "collider": {"w":22,"h":86},
+  "sprite": "sword_shield_gold"
+}

@@ -33,7 +33,7 @@ const clock = (ticks: number) => {
 
 /**
  * 구역에 들어온 첫 틱: 들어온 문(vars.entry 와 door.id 가 같은 문) 옆 spawnGap px 에 주인공을 세우고, 얻은 능력을 주인공 필드(wing·dash·knife·claw)로 옮기고,
- * 이미 먹은 유물·조각·가진 영혼의 구슬, 쓰러뜨린 오우거·드래곤, 꿰뚫은 살점 막을 지우고, 구역 이름(names[area])을 띄운다. 체력이 0 이면(쓰러진 뒤) 가득 채운다
+ * 이미 먹은 유물·조각·가진 영혼의 구슬, 쓰러뜨린 오우거·드래곤, 꿰뚫은 살점 막을 지우고, 구역 이름(names[area])을 띄운다. 체력이 0 이면(아직 제단에서 쉰 적 없이 쓰러진 뒤) 가득 채운다
  */
 const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱에 주인공을 들어온 문 옆에 세우고 능력·먹은 유물·쓰러진 중간 보스·열린 막·구역 이름을 정리한다", (ctx, p) => {
   const v = vars(ctx.game);
@@ -944,7 +944,7 @@ const soulMenu = system(
 /**
  * 게임 규칙: 칼날·던진 단검이 적을 베면(strike) 체력 -slash.dmg·blade.dmg (한 번 휘두름·한 자루에 한 번, 단검은 꽂히면 사라진다, 꿰뚫는 영혼 기술은 적마다 blade.rehit 틱에 한 번), 0 이면 poof·killEvent·가끔 heal 을 떨어뜨림
  * (오우거면 ogreDown 과 ogreTrophy, 드래곤이면 dragonDown 과 trophy, 악마면 dying).
- * 아래 찍기(hero.aim 3)로 베면 주인공이 bounce 로 튀어 오른다. 맞으면(hurt) 체력 -1·밀려남·대시 끊김, 용암(burn)은 체력 -1 후 마지막에 선 땅으로. 체력 0 이면 쓰러져(fallen) deathTicks 뒤 그 구역 입구에서 다시.
+ * 아래 찍기(hero.aim 3)로 베면 주인공이 bounce 로 튀어 오른다. 맞으면(hurt) 체력 -1·밀려남·대시 끊김, 용암(burn)은 체력 -1 후 마지막에 선 땅으로. 체력 0 이면 쓰러져(fallen) deathTicks 뒤 마지막으로 쉰 제단의 판으로 (없으면 그 구역 입구에서 다시). 제단(rest)에 들어서면 체력을 채우고 slot 에 저장한다.
  * 해골 더미(crack)는 아래 찍기로만 부서지고 (아니면 bonesHint), 살점 막은 던진 단검(dagger 가 닿으면 pierce)으로만 열리고 (membraneOpen·openEvent, 칼로 베면 membraneHint), 안내 자리(hint)에 들어서면 hint.text 를 띄운다.
  * 단검을 던지면(toss) 주인공이 tossTicks 동안 던지는 그림.
  * 유물(pickup)은 능력을 주고 relic 씬을 올린다, 문(travel)은 다음 구역으로, 악마가 무너지면(bossEvent) 기록을 남기고 ending 으로
@@ -953,7 +953,7 @@ const rules = system(
   {
     poof: ref("prefab"), spark: ref("prefab"), fallen: ref("prefab"), heal: ref("prefab"), healChance: num(), deathTicks: num(), bannerTicks: num(),
     relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"), veilHint: str(), staggerEvent: emits(), heavyStaggerEvent: emits(), scaldEvent: emits(), bounce: num(), bonesHint: str(), crackEvent: emits(),
-    trophy: ref("prefab"), ogreTrophy: ref("prefab"), membraneHint: str(), tossTicks: num(), openEvent: emits(), soulOrb: ref("prefab"), soulChance: num(), soulRise: num(), soulMenuHint: str(), up: ref("action"),
+    trophy: ref("prefab"), ogreTrophy: ref("prefab"), membraneHint: str(), tossTicks: num(), openEvent: emits(), soulOrb: ref("prefab"), soulChance: num(), soulRise: num(), soulMenuHint: str(), up: ref("action"), slot: num(), restText: str(), wakeText: str(),
   },
   "베기·피해·용암·쓰러짐과 다시 시작·유물·문·보스 처치와 기록을 처리한다",
   (ctx, p) => {
@@ -1061,13 +1061,23 @@ const rules = system(
         v[V.bannerT] = 0;
       }
     }
-    // 쓰러진 뒤 deathTicks 가 지나면 이 구역에 들어온 문에서 다시 (얻은 능력은 그대로)
+    // 제단: 살아서 들어서면 체력을 채우고 이 판을 slot 에 저장한다 (같은 틱에 쓰러졌으면 저장하지 않는다). 불러온 판의 첫 틱에는 깨어났다고 알린다
+    if (ctx.events("rest").length && v[V.hp] > 0 && heroAt(ctx)) {
+      v[V.rested] = 1;
+      v[V.hp] = v[V.maxHp];
+      [v[V.banner], v[V.bannerT]] = [p.restText, 0];
+      ctx.save(p.slot);
+    }
+    if (ctx.events("loaded").length) [v[V.banner], v[V.bannerT]] = [p.wakeText, 0];
+    // 쓰러진 뒤 deathTicks 가 지나면 마지막으로 쉰 제단의 판으로 돌아간다 (그 뒤에 얻은 것은 잃는다. 쓰러진 횟수와 영혼은 save.vars 라 남는다).
+    // 이번 판에서 아직 쉰 적이 없으면(vars.rested 0: 슬롯에 앞 판의 저장이 남아 있어도) 이 구역에 들어온 문에서 다시
     if (v[V.hp] <= 0 && !heroAt(ctx)) {
       v[V.downT] += 1;
       if (v[V.downT] >= p.deathTicks) {
         v[V.downT] = 0;
         v[V.deaths] += 1;
-        ctx.goto(v[V.area]);
+        if (v[V.rested] && ctx.game.saves[p.slot - 1]) ctx.load(p.slot);
+        else ctx.goto(v[V.area]);
       }
     }
 
@@ -1229,4 +1239,33 @@ const mapDraw = system(
   },
 );
 
-export const systems: SystemRegistry = { arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, cavernFoes, ogreAI, demonAI, blades, rules, souls, soulMenu };
+/**
+ * 타이틀: 저장된 판이 있으면 이어하기 버튼(emit 이 resume)에 그 판의 구역 이름을 보이고 처음 포커스를 두며, 고르면 불러온다. 없으면 그 버튼을 치운다.
+ * 새로 시작(fresh)은 save.vars 가 아닌 변수와 쓰러진 횟수를 game.json 처음 값으로 돌리고 start 씬으로 간다 (앞 판의 유물·조각이 남지 않게)
+ */
+const resume = system(
+  { slot: num(), resume: ref("event", "이어하기 버튼의 emit"), fresh: ref("event", "새로 시작 버튼의 emit"), start: ref("scene") },
+  "타이틀의 이어하기(저장된 판 불러오기)와 새로 시작(진행 변수 되돌리기)",
+  (ctx, p) => {
+    const v = vars(ctx.game);
+    const saved = ctx.game.saves[p.slot - 1];
+    for (const t of ctx.tables(C.button)) {
+      const emit = fieldCol(t, F.button.emit);
+      if (!emit) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        if (!saved && emit[r] === p.resume) ctx.destroy(t.ids[r]);
+        else if (saved && ctx.game.sceneTick === 0) ctx.setField(t.ids[r], F.button.focused, emit[r] === p.resume);
+      }
+    }
+    if (saved) v[V.saveInfo] = String(saved.areaName ?? "");
+    if (saved && ctx.events(p.resume).length) ctx.load(p.slot);
+    else if (ctx.events(p.fresh).length) {
+      const kept = ctx.def.save?.vars ?? [];
+      for (const [name, value] of Object.entries(ctx.def.vars)) if (!kept.includes(name)) ctx.game.vars[name] = value;
+      v[V.deaths] = 0; // 쓰러진 횟수는 불러와도 남게 save.vars 에 있어서 새 판에서 따로 지운다
+      ctx.goto(p.start);
+    }
+  },
+);
+
+export const systems: SystemRegistry = { resume, arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, cavernFoes, ogreAI, demonAI, blades, rules, souls, soulMenu };

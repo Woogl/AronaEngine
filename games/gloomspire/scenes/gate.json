@@ -30,7 +30,7 @@
       "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
     ]
   },
-  "initial": [],
+  "initial": [{"prefab":"shrine","pos":{"x":208,"y":224}}],
   "backdrop": {
     "sky": ["#0b1416","#14262a","#1f3a3c"],
     "layers": [
