@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildFrame } from "./draw.ts";
-import { core, entities, entitiesWith } from "./ecs.ts";
+import { core, entities, entitiesWith, numCol } from "./ecs.ts";
 import { system } from "./params.ts";
 import { readSave, saveData } from "./save.ts";
 import { builtinSystems } from "./systems.ts";
@@ -288,6 +288,15 @@ test("show: range 밖 show 안의 칸은 State 에 올리지 않고 처음 배�
   // 같은 State 를 다시 그리면 같은 테이블을 다시 쓴다 (칸마다 한 번만 만든다)
   const a = far(s).ecs.tables, b = far(s).ecs.tables;
   assert.ok(a.length > s.ecs.tables.length && a.every((t, i) => t === b[i]));
+  // 먼 칸들은 칸마다가 아니라 아키타입마다 테이블 하나로 합친다 (칸이 수백 개여도 테이블은 몇 개)
+  const farTables = a.slice(s.ecs.tables.length), keys = farTables.map((t) => t.key);
+  assert.equal(new Set(keys).size, keys.length);
+  // 합친 번호는 겹치지 않고, 자식의 부모 번호(parent.id)는 합친 뒤의 부모를 가리킨다
+  const farIds = farTables.flatMap((t) => t.ids);
+  assert.equal(new Set(farIds).size, farIds.length);
+  const crateIds = new Set(farTables.filter((t) => t.components.includes("crate")).flatMap((t) => t.ids));
+  const parents = farTables.filter((t) => t.components.includes("flag")).flatMap((t) => [...(numCol(t, "parent.id") ?? [])]);
+  assert.ok(parents.length > 0 && parents.every((id) => crateIds.has(id)));
 });
 
 test("검증: show 는 range 보다 크고 cell 의 32배까지", () => {

@@ -211,10 +211,11 @@ function streamRow(def: GameDef, entry: number): RowInit {
   return r;
 }
 
-const farCache = new WeakMap<GameDef, Map<string, { sig: string; tables: Table[] }>>();
+const farCache = new WeakMap<GameDef, { cells: Map<string, { sig: string; tables: Table[] }>; merged?: { sig: string; tables: Table[] } }>();
 
 /** 그릴 엔티티 저장소: 스트리밍 씬(stream.show)이면 State 의 것에, 올리지 않은 먼 칸의 처음 배치를 그리기용 테이블로 덧붙인다 (State 는 그대로, 번호는 뜻 없음).
  *  칸마다 한 번 만들어 기억하고 (칸 안에서 빠진 항목이 달라지면 그 칸만 다시), 기억한 칸이 지금 그리는 칸의 두 배를 넘으면 그리지 않는 칸을 잊는다.
+ *  보이는 칸들의 테이블은 같은 아키타입끼리 하나로 합쳐 둔다 (칸 수백 개 × 아키타입이면 테이블이 천 개를 넘어 그리기 목록이 테이블마다 드는 일에 시간을 쓴다). 보이는 칸 묶음이 바뀔 때만 (칸 키 순서로) 다시 합친다.
  *  둘레의 가운데는 따라가는 엔티티들이고, 없으면 (주인공이 사라진 동안) 카메라가 보는 자리다. def 는 씬이 적용된 정의 */
 export function streamFar(def: GameDef, layer: Pick<State, "ecs" | "stream" | "vars" | "camera">): EcsStore {
   if (!def.stream?.show || !layer.stream) return layer.ecs;
@@ -222,24 +223,46 @@ export function streamFar(def: GameDef, layer: Pick<State, "ecs" | "stream" | "v
   const shown = streamShown(def, layer, on.length ? on : [cam.look ?? screenToWorld(def, cam, { x: view.width / 2, y: view.height / 2 })]); // 화면 가운데의 월드 자리 (아이소면 바닥 좌표)
   if (!shown.length) return layer.ecs;
   let cache = farCache.get(def);
-  if (!cache) farCache.set(def, (cache = new Map()));
-  const tables = layer.ecs.tables.slice();
+  if (!cache) farCache.set(def, (cache = { cells: new Map() }));
+  const cells = cache.cells, parts: { key: string; sig: string; tables: Table[] }[] = [];
   for (const { key, entries, whole } of shown) {
     const sig = whole ? "" : entries.join(",");
-    let cell = cache.get(key);
+    let cell = cells.get(key);
     if (!cell || cell.sig !== sig) {
       const store: EcsStore = { tables: [] };
       let id = 1;
       for (const e of entries) spawnTree(def, streamRow(def, e), (r) => (pushRow(tableFor(store, def, Object.keys(r.components)), def, id, r), id++));
-      cache.set(key, (cell = { sig, tables: store.tables }));
+      cells.set(key, (cell = { sig, tables: store.tables }));
     }
-    for (const t of cell.tables) tables.push(t);
+    parts.push({ key, sig, tables: cell.tables });
   }
-  if (cache.size > shown.length * 2) {
+  // 칸 키 순서로 잇는다: 보이는 칸들의 거리 순서만 바뀐 때는 다시 합치지 않고, 겹친 그림의 앞뒤(같은 z·깊이면 번호 순)도 흔들리지 않는다
+  parts.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const sig = parts.map((p) => `${p.key}:${p.sig}`).join(";");
+  if (cache.merged?.sig !== sig) {
+    // 같은 아키타입 테이블 끝에 잇는다. 칸 안 번호(1부터)에 앞 칸들의 행 수를 더해 겹치지 않게 하고, 부모 번호(parent.id)도 같이 옮긴다
+    const store: EcsStore = { tables: [] };
+    let base = 0;
+    for (const part of parts) {
+      let rows = 0;
+      for (const t of part.tables) {
+        const into = tableFor(store, def, t.components);
+        for (const name of Object.keys(into.cols)) {
+          const to = into.cols[name];
+          for (const v of t.cols[name]) to.push(name === "parent.id" && typeof v === "number" && v > 0 ? v + base : v);
+        }
+        for (const id of t.ids) into.ids.push(id + base);
+        rows += t.ids.length;
+      }
+      base += rows;
+    }
+    cache.merged = { sig, tables: store.tables };
+  }
+  if (cells.size > shown.length * 2) {
     const live = new Set(shown.map((c) => c.key));
-    for (const key of cache.keys()) if (!live.has(key)) cache.delete(key);
+    for (const key of cells.keys()) if (!live.has(key)) cells.delete(key);
   }
-  return { tables };
+  return { tables: [...layer.ecs.tables, ...cache.merged.tables] };
 }
 
 /** 스틱 토큰 "~x,y" 의 1 (끝까지 기울임) */
