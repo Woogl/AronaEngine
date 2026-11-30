@@ -1,10 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {
-    "height": {"z":25,"tall":125},
-    "look": {"angle":180,"tint":"#ffffff","mix":0},
-    "spot": {"id":"bannerYellow","say":"노란 깃발 살펴보기"}
-  },
-  "collider": {"w":62,"h":60},
+  "components": {"height":{"z":25,"tall":0},"look":{"angle":180,"tint":"#ffffff","mix":0},"part":{"of":"bannerYellow"}},
+  "collider": {"w":0,"h":0},
   "sprite": "banner_yellow"
 }

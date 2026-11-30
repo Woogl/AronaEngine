@@ -22,6 +22,15 @@ const walk = (step: (s: State) => string | undefined): Policy => (s, d) => {
 /** 끝낸 단계 수만큼 목록을 따라간다 */
 const chain = (...ids: string[]) => walk((s) => ids[Number(vars(s)[V.stage])]);
 /** 숨은 점 가운데 보이는 것 (깃발 색 → 수) */
+/** 불이 켜져 보이는 색초(flame.of 가 seal…) 이름들 */
+function litSeals(s: State): string[] {
+  const out: string[] = [];
+  for (const t of s.ecs.tables.filter((x) => x.components.includes(C.flame))) {
+    const of = fieldCol(t as never, "flame.of"), alpha = numCol(t as never, "look.alpha");
+    t.ids.forEach((_, r) => String(of?.[r]).startsWith("seal") && (alpha?.[r] ?? 0) > 0 && out.push(String(of?.[r])));
+  }
+  return out;
+}
 function dots(s: State): Record<string, number> {
   const out: Record<string, number> = {};
   for (const t of s.ecs.tables.filter((x) => x.components.includes(C.mark))) {
@@ -88,6 +97,7 @@ test("횃불은 촛불에 대야 붙고, 불붙은 횃불이 있어야 솥 아�
   const cold = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 15, policy: chain("torch", "cauldron") });
   assert.equal(vars(cold.final)[V.torch], "unlit");
   assert.equal(vars(cold.final)[V.fire], false, "불 없는 횃불로 장작에 불이 붙었다");
+  assert.ok(String(vars(cold.final)[V.msg]).includes("장작"), `솥까지 가지 못했다: ${String(vars(cold.final)[V.msg])}`);
   const warm = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 25, policy: chain("torch", "candle", "cauldron") });
   assert.equal(vars(warm.final)[V.torch], "warm");
   assert.equal(vars(warm.final)[V.fire], true);
@@ -105,30 +115,37 @@ test("조리법과 다른 순서로 병 셋을 부으면 솥이 넘치고 병들
   const policy = walk((s) => {
     const v = vars(s), done = csv(v[V.done]);
     for (const [step, id] of [["torch", "torch"], ["lit", "candle"], ["fire", "cauldron"]]) if (!done.includes(step)) return id;
-    if (s.tick > 60 * 150) return undefined;
+    if (spilled.yes || s.tick > 60 * 150) return undefined;
     const want = wrong(s)[csv(v[V.brew]).length];
     return v[V.hand] === want ? "cauldron" : want;
   });
-  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 160, policy });
+  const spilled = { yes: false };
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 160, policy: (s, d) => ((spilled.yes ||= s.events.some((e) => e.type === "fizzle")), policy(s, d)) });
   assert.ok(types(r).has("fizzle"), "fizzle 이벤트 없음");
   assert.ok(!types(r).has("brewed"));
   assert.equal(vars(r.final)[V.brewed], false);
+  assert.equal(vars(r.final)[V.brew], "");
+  assert.equal(vars(r.final)[V.hand], "");
+  for (const id of ["bBed", "bCoins", "bMoon", "bKeg", "bFeast", "bShield"]) assert.ok(spots(r.final).has(id), `${id} 병이 제자리에 없다`);
 });
 
 test("차가운 불을 들기 전에는 숨은 점이 보이지 않고 색초에 불이 붙지 않는다", () => {
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 25, policy: chain("torch", "candle", "sealRed") });
   assert.equal(vars(r.final)[V.torch], "warm");
   assert.equal(vars(r.final)[V.sealLit], "");
+  assert.ok(types(r).has("locked"), "색초까지 가서 조사하지 못했다");
   assert.deepEqual(dots(r.final), {});
 });
 
 test("차가운 불을 들면 깃발마다 그 색 초의 차례만큼 점이 떠오른다", () => {
-  const stop: Policy = (s, d) => (vars(s)[V.torch] === "cold" ? visit("bannerRed")(s, d) : bots.solver(s, d));
-  const r = runHeadless(def, systems, { seed: 2, maxTicks: MAX, policy: (s, d) => (vars(s)[V.torch] === "cold" && String(vars(s)[V.msg]).includes("점") ? [] : stop(s, d)) });
-  const order = csv(vars(r.final)[V.sealOrder]);
-  assert.equal(vars(r.final)[V.torch], "cold");
-  assert.equal(dots(r.final).red, order.indexOf("red") + 1);
-  assert.ok(String(vars(r.final)[V.msg]).includes(`${order.indexOf("red") + 1}개`), String(vars(r.final)[V.msg]));
+  for (const color of ["red", "green", "blue", "yellow"]) {
+    const stop: Policy = (s, d) => (vars(s)[V.torch] === "cold" ? visit(`banner${cap(color)}`)(s, d) : bots.solver(s, d));
+    const r = runHeadless(def, systems, { seed: 2, maxTicks: MAX, policy: (s, d) => (vars(s)[V.torch] === "cold" && String(vars(s)[V.msg]).includes("점") ? [] : stop(s, d)) });
+    const n = csv(vars(r.final)[V.sealOrder]).indexOf(color) + 1;
+    assert.equal(vars(r.final)[V.torch], "cold");
+    assert.equal(dots(r.final)[color], n, `${color} 깃발의 점`);
+    assert.ok(String(vars(r.final)[V.msg]).includes(`${n}개`), String(vars(r.final)[V.msg]));
+  }
 });
 
 test("색초 넷을 틀린 순서로 붙이면 한꺼번에 꺼지고 문은 봉인된 채다", () => {
@@ -143,6 +160,7 @@ test("색초 넷을 틀린 순서로 붙이면 한꺼번에 꺼지고 문은 봉
   const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy: (s, d) => ((r0.failed ||= s.events.some((e) => e.type === "sealfail")), policy(s, d)) });
   assert.ok(types(r).has("sealfail"), "sealfail 이벤트 없음");
   assert.equal(vars(r.final)[V.sealLit], "");
+  assert.deepEqual(litSeals(r.final), [], "색초 불꽃이 남아 있다");
   assert.equal(vars(r.final)[V.doorOpen], false);
   assert.equal(r.status, "playing");
 });

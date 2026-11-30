@@ -101,7 +101,7 @@ const viewWalk = system(
 const offset = obj({ ahead: num(), side: num(), down: num() });
 const fire = obj({ sprite: ref("picture"), color: str(), r: num() });
 const hands = system(
-  { who: ref("component"), eye: num(), torch: offset, flameUp: num(), bottle: offset, warm: fire, cold: fire, models: dict(ref("picture")), carry: str(), items: dict(str()) },
+  { who: ref("component"), eye: num(), torch: offset, flameUp: num(), sway: obj({ amount: num(), ticks: num() }), bottle: offset, warm: fire, cold: fire, models: dict(ref("picture")), carry: str(), items: dict(str()) },
   "손에 든 것을 눈앞에 둔다: held 엔티티를 who(플레이어) 눈(발 + eye)에서 보는 쪽으로 ahead, 오른쪽으로 side, 아래로 down 만큼 옮긴다. 횃불(what torch)은 횃불이 있을 때, 불꽃(flame)은 불이 붙었을 때 횃불 끝(flameUp 위)에 warm·cold 의 그림·빛으로, 병(bottle)은 든 병(hand)의 models 그림으로 보인다. 든 병 이름은 handText 에 (carry 글 틀의 {item})",
   (ctx, p) => {
     const v = vars(ctx.game), me = ctx.rows(p.who)[0];
@@ -123,7 +123,7 @@ const hands = system(
         alpha[i] = kind === "torch" ? (torch ? 1 : 0) : kind === "flame" ? (torch === "warm" || torch === "cold" ? 1 : 0) : hand ? 1 : 0;
         if (kind === "flame") {
           c.sprite[i] = burn.sprite;
-          if (r && color) [r[i], color[i]] = [burn.r * (1 + 0.05 * wave(ctx.game.sceneTick / 19)), burn.color];
+          if (r && color) [r[i], color[i]] = [burn.r * (1 + p.sway.amount * wave(ctx.game.sceneTick / p.sway.ticks)), burn.color];
         }
         if (kind === "bottle" && p.models[hand]) c.sprite[i] = p.models[hand];
       }
@@ -143,13 +143,13 @@ function sayKey(ctx: Ctx, aim: string): string {
   if (aim === "candle") return torch === "unlit" ? "candleLight" : "";
   if (aim.startsWith("sconce") && !aim.endsWith("On")) return torch === "warm" ? "sconceLight" : "";
   if (aim === "grate") return invOf(ctx).includes("blade") ? "gratePry" : "";
-  if (aim === "chestOpen") return doneOf(ctx).includes("recipe") ? "" : "chestTake";
+  if (aim === "chestOpen") return doneOf(ctx).includes("recipe") ? "chestLook" : "chestTake";
   return "";
 }
 
 const gaze = system(
   { who: ref("component"), eye: num(), reach: num(), blocks: tags(), tint: str(), mix: num(), prompt: str(), says: dict(str()) },
-  "who(플레이어) 눈(발 + eye)에서 보는 방향(yaw·pitch)으로 광선을 쏴 reach 안에서 처음 닿은 것이 보이는 spot 이면 aim(spot.id)·prompt(prompt 글 틀의 {say} = spot.say, 지금 할 수 있는 일이 따로 있으면 says 의 글)에 적고 그 물건만 tint 색으로 mix 만큼 강조한다. blocks(가구·벽)가 먼저 닿으면 아무것도 고르지 않는다",
+  "who(플레이어) 눈(발 + eye)에서 보는 방향(yaw·pitch)으로 광선을 쏴 reach 안에서 처음 닿은 것이 보이는 spot 이면 aim(spot.id)·prompt(prompt 글 틀의 {say} = spot.say, 지금 할 수 있는 일이 따로 있으면 says 의 글)에 적고 그 물건(과 part.of 가 그 spot 인 것)만 tint 색으로 mix 만큼 강조한다. blocks(가구·벽)가 먼저 닿으면 아무것도 고르지 않는다",
   (ctx, p) => {
     const v = vars(ctx.game), me = ctx.rows(p.who)[0];
     let aim = "", sayText = "", aimId = 0;
@@ -167,6 +167,10 @@ const gaze = system(
       const mix = numCol(t, "look.mix"), tint = fieldCol(t, "look.tint");
       if (!mix || !tint) continue;
       [mix[row], tint[row]] = [t.ids[row] === aimId ? p.mix : 0, p.tint];
+    }
+    for (const { t, row } of ctx.rows("part")) {
+      const mix = numCol(t, "look.mix"), tint = fieldCol(t, "look.tint");
+      if (mix && tint) [mix[row], tint[row]] = [aim && fieldCol(t, "part.of")?.[row] === aim ? p.mix : 0, p.tint];
     }
   },
 );
@@ -335,15 +339,15 @@ const interact = system(
 );
 
 const flames = system(
-  { flicker: num() },
-  "불(flame)의 빛 glow.r 을 flame.r 둘레에서 flicker 비율만큼 일렁이게 한다 (불마다 박자가 다르다. 꺼진 불은 look.alpha 0 이라 빛나지 않는다)",
+  { flicker: num(), slow: num(), fast: num(), blend: num(), spread: num() },
+  "불(flame)의 빛 glow.r 을 flame.r 둘레에서 flicker 비율만큼 일렁이게 한다: slow 틱·fast 틱 두 박자를 blend 대 나머지로 섞고, 불마다 spread 틱씩 어긋나게 한다 (꺼진 불은 look.alpha 0 이라 빛나지 않는다)",
   (ctx, p) => {
     for (const t of ctx.tables("flame")) {
       const r = numCol(t, "flame.r"), glow = numCol(t, "glow.r");
       if (!r || !glow) continue;
       for (let i = 0; i < t.ids.length; i++) {
-        const k = ctx.game.sceneTick + t.ids[i] * 37;
-        glow[i] = r[i] * (1 + p.flicker * (0.6 * wave(k / 23) + 0.4 * wave(k / 7)));
+        const k = ctx.game.sceneTick + t.ids[i] * p.spread;
+        glow[i] = r[i] * (1 + p.flicker * (p.blend * wave(k / p.slow) + (1 - p.blend) * wave(k / p.fast)));
       }
     }
   },

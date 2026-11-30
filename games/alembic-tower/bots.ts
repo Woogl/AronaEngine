@@ -51,16 +51,6 @@ const CELL = 8;
 /** 겨누는 자리: 상자 가운데에서 면까지의 이만큼 */
 const FACE = 0.7;
 
-/** 화면에서 field(글 label.text·할 일 button.emit) 가 value 인 버튼을 누르는 입력 (사람이 보고 누르듯 버튼 엔티티 자리로, 없으면 빈 입력) */
-export function tap(s: State, field: string, value: string): string[] {
-  for (const t of s.ecs.tables as unknown as SystemTable[]) {
-    const col = fieldCol(t, field);
-    if (!col || !t.components.includes(C.button)) continue;
-    const c = core(t);
-    for (let r = 0; r < t.ids.length; r++) if (col[r] === value) return [`@${Math.round(c.x[r])},${Math.round(c.y[r])}`, "click"];
-  }
-  return [];
-}
 /** 씬 scene 의 시스템 use 에 적은 값 (game.json) */
 export function paramsOf(def: GameDef, scene: string, use: string): Record<string, unknown> {
   const x = def.scenes?.[scene]?.systems?.find((y) => typeof y === "object" && y.use === use);

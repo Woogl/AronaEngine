@@ -81,6 +81,7 @@
     "scroll": {},
     "bottle": {},
     "spot": {"id":"","say":""},
+    "part": {"of":""},
     "flame": {"of":"","r":0,"on":false},
     "mark": {"color":"","n":0},
     "held": {"what":""},
