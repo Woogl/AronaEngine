@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"shot":{"speed":380},"look":{"blend":"screen"},"glow":{"r":40,"color":"#ffffff"}},
-  "collider": {"w":34,"h":34},
-  "sprite": "orb_big",
-  "z": 30
-}

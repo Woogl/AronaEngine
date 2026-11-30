@@ -1,8 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"base":{"side":-1},"foe":{},"flash":{"color":"#ffffff"},"glow":{"r":120,"color":"#ff7ae0"}},
-  "collider": {"w":90,"h":40},
-  "sprite": "base_foe_idle",
-  "facing": -1,
-  "z": 8
-}
