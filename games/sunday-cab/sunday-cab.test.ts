@@ -51,13 +51,16 @@ test("손님 옆에 천천히 서면 탄다", () => {
   assert.equal(entitiesWith(started().wait(5).state, C.customer).length, fares.want, "기다리는 손님이 선다");
   const s = picked();
   assert.equal(vars(s.state)[V.carrying], 1);
-  assert.ok(speed(s.state) < fares.slow + 30, `천천히 ${speed(s.state)}`);
+  assert.ok(speed(s.state) < fares.slow, `천천히 ${speed(s.state)}`);
   assert.equal(entitiesWith(s.state, C.goal).length, 1, "목적지가 선다");
   assert.ok(vars(s.state)[V.fare] > fares.base, `요금 ${vars(s.state)[V.fare]}`);
   assert.notEqual(vars(s.state)[V.target], fares.hail, "목적지 이름");
-  const fast = started().hold("up", 140);
-  assert.ok(speed(fast.state) > fares.slow, "달리는 중");
-  assert.ok(!fast.events.some((e) => e.type === E.pickup), "달리며 지나치면 타지 않는다");
+  // 태우기 전에 손님의 radius 안을 slow 보다 빠르게 지난 틱이 있고, 그 틱에는 타지 않았다 (ride 는 pickup 이 나면 멈춘다)
+  let fast = 0;
+  ride(started(), happened(E.pickup), 900, "첫 손님을 태운다", (st) => {
+    if (vars(st)[V.carrying] === 0 && speed(st) >= fares.slow && entitiesWith(st, C.customer).some((c) => span(c.pos, cab(st).pos) < fares.radius)) fast++;
+  });
+  assert.ok(fast > 0, "달리며 손님 곁을 지난 틱이 있다 (그때는 타지 않았다)");
 });
 
 test("손님을 태우고 목적지에 서면 요금을 받고 시간이 늘어난다", () => {

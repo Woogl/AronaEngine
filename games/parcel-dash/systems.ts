@@ -1,4 +1,4 @@
-// Parcel Dash(Neon Rush) 전용 시스템 (게임 규칙): 출발 신호, 플레이어 차 조종(니트로·드리프트), 라이벌 차 운전, 랩·순위·부스트 패드·되돌리기, 뒤를 따라가는 카메라, 타이틀 카메라 흔들기. (뒤집힌 차 세우기 upright·부딪힘 소리 crash·광장 관중 걷기 stroll 은 기능 모듈)
+// Parcel Dash(Neon Rush) 전용 시스템 (게임 규칙): 출발 신호, 플레이어 차 조종(니트로·드리프트), 라이벌 차 운전, 랩·순위·부스트 패드·되돌리기, 차에 붙은 빛(전조등·불꽃), 타이틀 카메라 흔들기. (뒤집힌 차 세우기 upright·부딪힘 소리 crash·광장 관중 걷기 stroll·뒤를 따라가는 카메라 chase 는 기능 모듈)
 import { core, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { angleOf, cosSin } from "../../engine/sim/math.ts";
 import { arr, emits, num, ref, system, tags } from "../../engine/sim/params.ts";
@@ -295,20 +295,14 @@ const race = system(
   },
 );
 
-const chase = system(
-  { tag: tags(), rig: ref("component"), beam: ref("component"), flame: ref("component"), ahead: num(), lift: num(), turnRate: num(), fov: num(), fovSpeed: num(), fovBoost: num(), fovRate: num(), top: num(), beamAhead: num(), flameBack: num(), flameLift: num() },
-  "뒤를 따라가는 카메라: rig 엔티티를 tag 차 앞 ahead·위 lift 에 두고 (카메라가 이것을 따라간다), camYaw 변수를 차가 향한 쪽으로 초당 turnRate 비율씩 돌린다. camFov 는 fov + 속력/top × fovSpeed (니트로 boosting 이면 + fovBoost) 로 초당 fovRate 비율씩 다가간다. beam(전조등 빛)은 차 앞 beamAhead 에, flame(니트로 불꽃)은 차 뒤 flameBack·위 flameLift 에 차가 보는 쪽으로 두고 boosting 일 때만 보인다",
+const lamps = system(
+  { tag: tags(), beam: ref("component"), flame: ref("component"), beamAhead: num(), flameBack: num(), flameLift: num() },
+  "차에 붙은 빛: beam(전조등 빛)은 tag 차 앞 beamAhead 에, flame(니트로 불꽃)은 차 뒤 flameBack·위 flameLift 에 차가 보는 쪽으로 두고 flame 은 boosting 일 때만 보인다",
   (ctx, p) => {
-    const v = vars(ctx.game), dt = ctx.dt;
-    const car = ctx.rows(p.tag)[0];
+    const v = vars(ctx.game), car = ctx.rows(p.tag)[0];
     if (!car) return;
-    const c = core(car.t), r = car.row, f = heading(car.t, r);
-    const z = numCol(car.t, F.height.z)?.[r] ?? 0, speed = Math.abs(numCol(car.t, F.car.speed)?.[r] ?? 0);
-    const want = angleOf(f.x, f.y);
-    const diff = ((((want - v[V.camYaw]) % 360) + 540) % 360) - 180;
-    v[V.camYaw] = ((v[V.camYaw] + diff * Math.min(1, p.turnRate * dt)) % 360 + 360) % 360;
-    const fov = p.fov + (Math.min(speed, p.top) / p.top) * p.fovSpeed + (v[V.boosting] ? p.fovBoost : 0);
-    v[V.camFov] += (fov - v[V.camFov]) * Math.min(1, p.fovRate * dt);
+    const c = core(car.t), r = car.row, f = heading(car.t, r), want = angleOf(f.x, f.y);
+    const z = numCol(car.t, F.height.z)?.[r] ?? 0;
     const place = (tag: string, dist: number, lift: number) => {
       for (const { t, row } of ctx.rows(tag)) {
         const o = core(t);
@@ -321,7 +315,6 @@ const chase = system(
         if (alpha && tag === p.flame) alpha[row] = v[V.boosting] ? 1 : 0;
       }
     };
-    place(p.rig, p.ahead, p.lift);
     place(p.beam, p.beamAhead, 0);
     place(p.flame, -p.flameBack, p.flameLift);
   },
@@ -331,4 +324,4 @@ const swing = system({ yaw: ref("numberVar"), center: num(), amplitude: num(), p
   ctx.game.vars[p.yaw] = p.center + p.amplitude * cosSin((360 * (ctx.game.sceneTick % p.periodTicks)) / p.periodTicks)[1];
 });
 
-export const systems: SystemRegistry = { signal, drive, pilot, race, chase, swing };
+export const systems: SystemRegistry = { signal, drive, pilot, race, lamps, swing };

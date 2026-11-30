@@ -543,6 +543,8 @@
         "brake": "down",
         "left": "left",
         "right": "right",
+        "dead": 0.3,
+        "back": 0.4,
         "steerRate": 0.12,
         "calm": 700,
         "slow": 60,
@@ -626,6 +628,8 @@
       "with": {
         "tag": "player",
         "rig": "rig",
+        "yaw": "camYaw",
+        "view": "camFov",
         "ahead": 110,
         "lift": 50,
         "turnRate": 4,
