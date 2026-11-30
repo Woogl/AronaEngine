@@ -29,9 +29,18 @@
     "slowT": 0,
     "wideMax": 1,
     "laserMax": 1,
-    "slowMax": 1
+    "slowMax": 1,
+    "bestCombo": 0,
+    "reefs": 0,
+    "trophiesSeen": ""
   },
-  "save": {"vars":["best"]},
+  "save": {"vars":["best","bestCombo","reefs"]},
+  "achievements": {
+    "first_reef": {"title":"첫 산호초","text":"첫 산호초 깨기","var":"reefs","goal":1,"icon":"brick_coral"},
+    "all_reefs": {"title":"산호초 정복","text":"다섯 산호초 모두 깨기","var":"reefs","goal":5,"icon":"brick_tough"},
+    "chain": {"title":"연쇄 반응","text":"콤보 15 잇기","var":"bestCombo","goal":15,"icon":"brick_bomb"},
+    "ten_thousand": {"title":"만 점 돌파","text":"한 판 10000점","var":"best","goal":10000,"icon":"cap_multi"}
+  },
   "startScene": "title",
   "backdrop": {
     "sky": ["#021a24","#05445e","#0a6b78"],
@@ -53,7 +62,8 @@
     "laser": {},
     "slow": {},
     "life": {},
-    "bolt": {}
+    "bolt": {},
+    "pop_in": {}
   },
   "initial": [],
   "systems": [
@@ -136,6 +146,18 @@
         "serveEvent": "serve"
       }
     },
+    {
+      "use": "achievements",
+      "with": {
+        "event": "achieved",
+        "toast": "trophy_toast",
+        "toastAt": {"x":240,"y":36},
+        "toastGap": 58,
+        "seen": "trophiesSeen"
+      }
+    },
+    {"use":"followParent"},
+    {"use":"tween","with":{"tag":"pop_in","field":"look.alpha","from":0,"to":1,"seconds":0.3,"ease":"outQuad"}},
     {"use":"countdown","with":{"tag":"lifespan","field":"lifespan.ticks","destroyAtZero":true}}
   ],
   "particles": {
@@ -180,7 +202,8 @@
     "clang": {"wave":"square","freq":880,"freqEnd":860,"duration":0.05,"volume":0.08},
     "boom": {"wave":"sawtooth","freq":200,"freqEnd":60,"duration":0.4,"volume":0.3},
     "power": {"wave":"triangle","freq":660,"freqEnd":1320,"duration":0.22,"volume":0.2},
-    "laser": {"wave":"square","freq":1400,"freqEnd":900,"duration":0.05,"volume":0.06}
+    "laser": {"wave":"square","freq":1400,"freqEnd":900,"duration":0.05,"volume":0.06},
+    "achieved": {"wave":"triangle","freq":784,"freqEnd":1568,"duration":0.35,"volume":0.2}
   },
   "sfx": {
     "brick": "brick",
@@ -193,7 +216,8 @@
     "boom": "boom",
     "power": "power",
     "laser": "laser",
-    "serve": "start"
+    "serve": "start",
+    "achieved": "achieved"
   },
   "hud": [
     {"icon":"orb","repeat":"lives","x":12,"y":30,"size":16},

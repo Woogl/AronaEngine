@@ -17,7 +17,7 @@ import { terrainErrors } from "./terrain.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import { CHILDREN_TAG, dataDecls, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
-import { checkSchema, touchSchema, uiSchema, widgetsSchema } from "./schema.ts";
+import { checkSchema, cursorSchema, touchSchema, uiSchema, widgetsSchema } from "./schema.ts";
 import type { Blend, GameDef, SystemRegistry, TouchDef, WidgetButton } from "./types.ts";
 import { DIR_ACTIONS } from "./types.ts";
 
@@ -214,6 +214,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       for (const n of names) need(prefabs.has(n), `${path}: 없는 프리팹 "${n}"`);
     }
     if (p.sprite) need(isPicture(p.sprite), `prefabs.${name}.sprite: 없는 스프라이트/애니메이션 "${p.sprite}"`);
+    const own = !extendsChain(def, name).cycle ? resolvePrefab(def, name)?.components : undefined;
+    if (own?.screen) need(!own.button, `prefabs.${name}: screen 엔티티는 아직 button 과 함께 못 쓴다 (포인터는 월드 좌표다)`);
     for (const [c, values] of Object.entries(p.components ?? {})) {
       usedComponents.add(c);
       const fields = componentFields(def, c);
@@ -508,6 +510,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       if (w.slider) {
         sliderRefs(nd, `${at2}.slider`, w.slider);
         textRefs(nd, `${at2}.slider.text`, w.slider.text ?? "", d.vars);
+        if (w.slider.tip !== undefined) textRefs(nd, `${at2}.slider.tip`, w.slider.tip, d.vars);
         nd(w.slider.w === undefined || w.slider.w > 0, `${at2}.slider.w: 양수 필요`);
         buttonRefs(nd, `${at2}.slider`, w.slider);
         if (w.slider.emit !== undefined) widgetButtons.push({ text: "", emit: w.slider.emit });
@@ -520,6 +523,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         widgetButtons.push(b);
         nd(b.text !== "", `${where}.text: 글이 필요`);
         textRefs(nd, `${where}.text`, b.text, d.vars);
+        if (b.tip !== undefined) textRefs(nd, `${where}.tip`, b.tip, d.vars);
         nd(b.w === undefined || b.w > 0, `${where}.w: 양수 필요`);
         nd(b.goto !== undefined || b.push !== undefined || b.pop === true || b.emit !== undefined, `${where}: 고르면 할 일이 없다 (goto·push·pop·emit 중 하나)`);
         buttonRefs(nd, where, b);
@@ -686,6 +690,17 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         if (t.platform !== undefined) nd(!t.solid && !t.slope && !t.prefab, `tilemap.legend["${ch}"].platform: solid·slope·prefab 과 함께 쓰지 않는다`);
         if (t.slope !== undefined) nd((t.slope === "up" || t.slope === "down") && !t.solid && !t.prefab, `tilemap.legend["${ch}"].slope: "up" 또는 "down" 이고 solid·prefab 과 함께 쓰지 않는다`);
       }
+    }
+    // 마우스 커서: 그림은 2D 그림, 컴포넌트는 있는 것 (게임 것을 물려받은 씬도 이 씬의 컴포넌트로 본다)
+    const cursorErrs = d.cursor === undefined ? [] : checkSchema(cursorSchema, d.cursor, "cursor");
+    for (const e of cursorErrs) nd(false, e);
+    if (d.cursor && !cursorErrs.length) {
+      const cur = d.cursor;
+      for (const [where, name] of [["cursor.sprite", cur.sprite], ...Object.entries(cur.over ?? {}).map(([c, n]) => [`cursor.over.${c}`, n])]) {
+        const sp = Object.hasOwn(d.sprites ?? {}, name) ? d.sprites?.[name] : undefined;
+        nd(!!sp && !("bones" in sp || "solids" in sp || "model" in sp), `${where}: 없는 2D 그림 "${name}"`);
+      }
+      for (const c of Object.keys(cur.over ?? {})) nd(hasComponent(c), `cursor.over: 어떤 프리팹에도 없는 컴포넌트 "${c}"`);
     }
     if (d.camera) nd(hasComponent(d.camera.follow), `camera.follow: 어떤 프리팹에도 없는 컴포넌트 "${d.camera.follow}"`);
     const avoid = d.camera?.orbit?.avoid;

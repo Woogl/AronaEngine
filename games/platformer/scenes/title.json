@@ -65,6 +65,7 @@
   "widgets": [
     {"button":{"text":"{@start}","emit":"start","focused":true},"x":80,"y":196},
     {"button":{"text":"{@stages}","goto":"stages"},"x":240,"y":196},
-    {"button":{"text":"{@language}","emit":"lang"},"x":400,"y":196}
+    {"button":{"text":"{@language}","emit":"lang"},"x":400,"y":196},
+    {"button":{"text":"{@trophies}","goto":"trophies"},"x":240,"y":246}
   ]
 }

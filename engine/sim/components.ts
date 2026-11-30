@@ -5,18 +5,20 @@ import type { Component, ComponentDecl, GameDef, SystemRegistry } from "./types.
 /** 엔진이 쓰는 컴포넌트 (선언 없이 쓸 수 있음, 게임이 같은 이름을 선언할 수 없음) */
 export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
   button: {
-    fields: { focused: false, outline: "#ffd166", goto: "", push: "", pop: false, emit: "" },
-    doc: "버튼: focus 시스템이 포커스(focused, outline 색 테두리)를 두고, 고르면 적은 할 일 goto·push·pop·emit(a=버튼) 중 하나를 한다 (docs/rules/game-flow.md)",
+    fields: { focused: false, outline: "#ffd166", goto: "", push: "", pop: false, emit: "", tip: "", px: -1, py: -1 },
+    doc: "버튼: focus 시스템이 포커스(focused, outline 색 테두리)를 두고, 고르면 적은 할 일 goto·push·pop·emit(a=버튼) 중 하나를 한다. tip: 포커스된 동안 설명 상자(tooltip)에 보일 글 ({변수}·{@키}). px·py: focus 가 기억하는 지난 틱의 포인터 자리 (-1 = 모름, 직접 쓰지 않는다) (docs/rules/game-flow.md)",
   },
   list: {
     fields: { cols: 1, gap: 8, pad: 8, scroll: 0 },
     doc: "목록 상자 (키트 ui_list): 빌트인 시스템 list 가 자식(parent.id 가 이 번호)을 collider 상자 안에 cols 칸씩 gap 간격, 가장자리 pad 안쪽에 늘어놓고 scroll(px)만큼 위로 민다. 상자 밖으로 넘어간 칸은 그리지 않는다 (docs/rules/game-flow.md)",
   },
+  tooltip: { fields: {}, doc: "설명 상자 (키트 ui_tip): focus 가 포커스된 버튼의 button.tip 을 이 엔티티의 label 에 쓰고 그 버튼 오른쪽(자리가 없으면 왼쪽·아래·위)에 놓는다. tip 이 없으면 look.alpha 0 으로 숨긴다. widgets 의 버튼에 tip 이 있으면 엔진이 하나 만들고, 게임 프리팹 버튼에만 tip 을 줄 때는 씬 initial 에 ui_tip 을 놓는다" },
   blink: { fields: { ticks: 0 }, doc: "ticks > 0 동안 렌더러가 깜빡여 그림 (보이기만 한다. 피격 무적은 hurt 모듈). countdown 으로 줄인다" },
   fsm: { fields: { state: "", ticks: 0 }, doc: "상태 머신: 지금 상태(state)와 그 상태로 지난 틱 수(ticks, 엔진이 늘림). 바꾸기는 ctx.setFsm 으로만. 프리팹에 처음 상태를 둔다" },
   emitter: { fields: { particles: "", rate: 10, x: 0, y: 0, w: 0, h: 0 }, doc: "파티클을 계속 낸다: 엔티티 자리에서 (x, y) 만큼 옮긴 w×h 상자 안 아무 데서나 particles(game.json particles 이름)를 1초에 rate 개 (연기·불씨·비·발밑 먼지). rate 를 ctx.setField·tween 으로 바꿔 켜고 끈다 (0 = 쉼). 보이기만 한다: 브라우저 전용, 시뮬레이션·해시와 무관 (docs/rules/game-art.md)" },
   flash: { fields: { ticks: 0, color: "#ffffff" }, doc: "번쩍임: ticks > 0 동안 그림을 color 한 색 실루엣으로 그린다 (맞았을 때 하얗게). countdown 으로 줄인다. 보이기만 한다. 3D 입체·모델은 빛을 받기 전 색이 color 가 된다" },
   glow: { fields: { r: 96, color: "#ffffff" }, doc: "빛: 2D 는 어두운 씬(game.json dark)에서 이 엔티티 자리(pos, collider 가운데)부터 반지름 r(월드 px)까지 color 빛으로 밝힌다 (가운데가 가장 밝고 가장자리로 갈수록 흐려진다. 겹치면 더 밝고, look.alpha 만큼 약해진다). 3D 씬(camera.orbit)에서는 점광원: 몸 가운데(발 + tall/2)에서 r 안의 입체 면을 color 로 비춘다 (바라보는 점에서 가까운 16개까지). r 은 tween·ctx.setField 로 바꿔 일렁이게 (docs/rules/game-art.md)" },
+  screen: { fields: {}, doc: "화면에 붙는다 (2D 씬): 카메라가 움직이거나 배율이 바뀌어도 pos 를 view 좌표(왼쪽 위 0, 0)로 보고 HUD 위에 그린다 (스크롤하는 판 위의 알림·떠 있는 패널). 그리기만 그렇고 충돌·판정은 월드 좌표 그대로라 화면 엔티티끼리만 쓴다. 아직 button 과 함께 못 쓴다. 3D 씬의 그림 없는 엔티티는 원래 화면 층이다" },
   unlit: { fields: {}, doc: "빛·어둠을 받지 않는다: 2D 는 어두운 씬(dark)에서 이 엔티티를 어둠 위에 그린다 (빛도 받지 않고 제 색 그대로, unlit 끼리는 z 순). 키트 프리팹(ui_*)은 모두 가진다. 어둠 속에서도 또렷해야 하는 표지·말풍선에 붙인다. 3D 씬에서는 입체를 빛(light·glow) 없이 제 색으로 그린다 (네온·불빛·화면, 안개는 받는다)" },
   height: { fields: { z: 0, vz: 0, tall: 0 }, doc: "높이: 발 높이 z(위가 +), 위쪽 속도 vz, 몸 높이 tall. 없는 엔티티는 바닥(z 0). 2D 그림은 z 만큼 위에 그린다 (그리는 순서·충돌은 바닥 pos 그대로, height 없는 자식 그림자는 바닥에: 벨트스크롤에서 띄운 적)" },
   crossfade: { topic: "3d", fields: { seconds: 0.15, prev: "", prevStart: 0 }, doc: "모델 애니메이션 넘기기: 그림(sprite)을 같은 모델의 다른 클립 애니메이션으로 바꾸면 seconds 초 동안 앞 자세에서 새 자세로 부드럽게 섞는다 (툭 끊기지 않게). prev·prevStart 는 엔진이 쓴다 (앞 애니메이션 이름과 그 시작 sceneTick). 섞는 도중에 또 바꾸면 바로 앞 클립에서 다시 섞는다. 보이기만 하고 sim 의 클립 시계(animStart)는 바꾼 틱부터 센다" },

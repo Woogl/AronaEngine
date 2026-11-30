@@ -13,10 +13,15 @@
 ## UI (스타일·키트·버튼·글자)
 - **스타일은 game.json `ui`** (안 적은 값은 엔진 기본값). 엔진이 이 모양으로 **키트 프리팹** `ui_button`·`ui_panel`·`ui_slider` 를 만든다. 프리팹 이름처럼 쓰고, 조금 다른 버튼은 게임 프리팹이 `"extends": "ui_button"` 으로 이어받는다 (`ui_*` 이름으로는 만들지 못한다).
 - **화면은 `widgets` 로 놓는다** (게임·씬에, `x`·`y` = 가운데). 씬에 들어갈 때 `initial` 다음에 적은 순서대로 키트 엔티티가 된다 (패널은 z 0, 버튼은 z 1, 같은 z 에서는 뒤에 적은 것이 위. 처음 포커스는 하나만). 슬라이더는 포커스된 동안 left/right 가 값을 바꾸므로 위아래로 놓는다. 화면을 어둡게 덮으려면 화면 크기 `panel` 에 반투명 `color`(`#rrggbbaa`).
-- **버튼의 할 일은 버튼에 적는다**: `goto`·`push`·`pop` 중 하나, 게임만의 일은 `emit` 이벤트를 게임 시스템이 `ctx.events` 로 읽는다. 버튼이 있는 씬에는 시스템 `focus` 가 필요하다. 방향 액션 이름은 `inputMove` 와 같아 고정이고, 한 키는 한 액션이므로 `confirm` 에 쓰는 키(예: 점프의 ↑)로는 포커스를 옮기지 못한다.
+- **버튼의 할 일은 버튼에 적는다**: `goto`·`push`·`pop` 중 하나, 게임만의 일은 `emit` 이벤트를 게임 시스템이 `ctx.events` 로 읽는다. 버튼이 있는 씬에는 시스템 `focus` 가 필요하다. 방향 액션 이름은 `inputMove` 와 같아 고정이고, 한 키는 한 액션이므로 `confirm` 에 쓰는 키(예: 점프의 ↑)로는 포커스를 옮기지 못한다. 마우스·터치 게임(`tap`)은 포인터가 새로 올라선 버튼으로도 포커스가 옮겨진다. 버튼에 `tip` 을 적으면 포커스된 동안 그 옆에 설명 상자(키트 `ui_tip`, 크기는 `ui.tip`)가 뜬다 (예: `games/last-lantern` 멈춤 메뉴).
 - **목록(인벤토리·덱·상점)은 `list` 위젯** (키트 `ui_list`, 시스템 `list` 를 `focus` 뒤·`followParent` 앞에): 칸은 게임 TS 가 만들고 `ctx.setField(칸, "parent.id", 상자)` 로 넣는다 (칸 프리팹에 `parent: { "flip": false }`, 고르려면 `button`). 엔진이 번호 순으로 늘어놓고 휠·포커스를 따라 넘기며, 상자 밖 칸은 숨는다 (예: `games/inkbound` 덱 보기).
+- **마우스 커서**는 game.json `cursor` (씬마다 덮어씀): 기본 그림과 `over`(컴포넌트 → 그림, 예: 버튼·카드 위에서 손 모양). 그림의 `anchor` 가 포인터 끝이다. 브라우저 화살표 대신 화면 맨 위에 그리고, 터치·마우스 잠금 중에는 없다. `over` 는 포인터를 월드 자리로 바꿔 맞히므로 3D 궤도 카메라 씬에서는 화면 층 UI 만 맞는다 (렌더 전용, 예: `games/bastion`).
 - UI 는 엔티티다: 키트로 모자라면 프리팹에 빌트인 `button`·`label` 을 직접 붙인다 (자리·크기는 네모 `collider`, 바탕은 `color`·`sprite`, 글만 보이려면 `color` 를 `#0000`). 글이 화면에 붙으면 HUD `text`, 엔티티(버튼·말풍선)에 붙으면 `label`, 게이지는 HUD `bar`.
 - 입력이 액션과 토큰뿐이라 봇·테스트·리플레이가 메뉴를 그대로 조작한다 (`["right"]`, `["tap", "@325,200"]`). 봇은 `button.goto` 같은 필드로 버튼을 찾는다.
+
+## 업적
+- 모듈 `achievements`: 목록은 game.json `achievements` (데이터), 달성은 **저장되는 변수**(`save.vars` 의 참거짓·숫자)다. 게임 규칙은 업적을 부르지 않고 그 변수만 바꾼다 (깬 코스·누적 수·최고 기록, 숨은 업적은 `true` 로 켜는 변수). 숫자 업적은 `goal` 이상이면 달성이고 값이 줄면 다시 잠기니 줄지 않는 기록 변수를 쓴다.
+- 알림·목록 칸은 게임 프리팹이다 (`achievement` 바탕 + `achievement_part` 자식 title·text·icon). 스크롤하는 판 위에 뜨는 알림은 빌트인 `screen` 을 붙인다. 목록 화면은 `ui_list` 를 이어받은 상자에 `achievement_list` (예: `games/platformer/scenes/trophies.json`, 타이틀에 바로 놓은 `games/breakout`).
 
 ## 입력 화면 (터치 조작·키 재설정)
 - 터치 조작: 터치 기기(`?touch=1`)에서 엔진이 `touch` 대로 띄운다 (씬마다 덮어쓰고, 버튼 위젯 씬은 기본 없음, 안 적으면 자동). 조이스틱 모양 `stick` 은 게임에 맞게 고른다: 마구 돌아다니는 게임은 `floating`(댄 자리에 생김, 예: `games/last-lantern`), 정확한 방향 입력·운전은 `fixed`(늘 같은 자리, 예: `games/knuckle-road`). 십자 키패드 `dpad` 는 방향이 또렷해야 하는 게임(고전 RPG 걷기·횡스크롤 액션, 예: `games/charmbound`·`games/iron-lizard`). 좌우만 움직이면 아래 양쪽 모퉁이 버튼 `sides`(`games/breakout`). 손가락 끌기로 충분한 게임은 `{ "move": "none", "buttons": [] }`(`games/barrage`).

@@ -16,7 +16,20 @@
   },
   "systems": [
     {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap","moveEvent":"move"}},
-    {"use":"menu","with":{"retry":"retry","next":"next","stages":["run1","run2","run3"],"select":"stages"}}
+    {"use":"menu","with":{"retry":"retry","next":"next","stages":["run1","run2","run3"],"select":"stages"}},
+    {
+      "use": "achievements",
+      "with": {
+        "event": "achieved",
+        "toast": "trophy_toast",
+        "toastAt": {"x":240,"y":34},
+        "toastGap": 50,
+        "seen": "trophiesSeen"
+      }
+    },
+    {"use":"tween","with":{"tag":"pop_in","field":"look.alpha","from":0,"to":1,"seconds":0.3,"ease":"outQuad"}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
+    {"use":"followParent"}
   ],
   "hud": [
     {"text":"{@clear}","x":240,"y":100,"align":"center","size":36,"color":"#ffffff"},

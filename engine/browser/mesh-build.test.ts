@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildMesh, MESH_VERTEX_FLOATS } from "./mesh-build.ts";
-import { viewProjection } from "./render-mesh.ts";
+import { shadowProjection, viewProjection } from "./render-mesh.ts";
 import { orbitView } from "../sim/camera.ts";
 import { SOLID_SHAPES } from "../sim/solid.ts";
 import type { GameDef, SolidPart } from "../sim/types.ts";
@@ -63,6 +63,19 @@ test("눈 행렬: 바라보는 점은 화면 가운데·깊이 0~1 사이, 오�
   assert.ok(clip(m, [5, -20, 7])[2] > mid[2], "먼 점의 깊이가 더 크다");
   const shaken = clip(viewProjection({ ...view, shift: { x: 10, y: 5 } }, 200, 100), [5, 6, 7]);
   assert.ok(Math.abs(shaken[0] - 0.1) < 1e-5 && Math.abs(shaken[1] + 0.1) < 1e-5, `흔들림 ${shaken}`);
+});
+
+test("그림자 행렬: 바라보는 점 둘레 range 네모가 -1..1, 빛 쪽에 가까운 점일수록 깊이가 작고, 깊이는 0~1 사이", () => {
+  const def = { camera: { follow: "p", orbit: { distance: 100 } }, light: { from: [0, 0, 1], shadow: { range: 400 } }, vars: {} } as unknown as GameDef;
+  const view = orbitView(def, { x: 0, y: 0, zoom: 1, look: { x: 100, y: 50, z: 0 } }, {})!;
+  assert.deepEqual(view.light.shadow, { range: 400, strength: 0.7 });
+  const m = shadowProjection(view, 400);
+  const at = (p: number[]) => [0, 1, 2].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
+  const mid = at([100, 50, 0]);
+  assert.ok(Math.abs(mid[0]) < 0.01 && Math.abs(mid[1]) < 0.01 && mid[2] > 0 && mid[2] < 1, `가운데 ${mid}`);
+  assert.ok(Math.abs(Math.abs(at([300, 50, 0])[0]) + Math.abs(at([300, 50, 0])[1]) - 1) < 0.01, "range/2 떨어진 점은 가장자리");
+  assert.ok(at([100, 50, 50])[2] < mid[2], "빛(위)에 가까운 점의 깊이가 더 작다");
+  assert.ok(at([100, 50, 700])[2] > 0 && at([100, 50, -700])[2] < 1, "range 의 두 배 안 높이는 깊이 범위 안");
 });
 
 test("지형: 땅이 있는 칸마다 위를 향한 삼각형 둘, 색은 평균 높이의 띠, side 가 있으면 땅이 끝나는 변에 옆면이 바깥을 향한다", () => {

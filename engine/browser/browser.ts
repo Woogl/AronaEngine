@@ -11,12 +11,12 @@ import { openLobby } from "./lobby.ts";
 import type { Link } from "./net.ts";
 import { createOnline, type Online } from "./online.ts";
 import { screenFrame, viewSize } from "../sim/camera.ts";
-import { buildFrame, type Frame } from "../sim/draw.ts";
+import { buildFrame, cursorCmds, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { applySaves, saveInfo, type SaveStore } from "../sim/save.ts";
-import { createState, hashState, musicClock, step } from "../sim/world.ts";
+import { createState, hashState, musicClock, sceneDef, step } from "../sim/world.ts";
 import { createRecords } from "./records.ts";
 import { gameSaveKeys, store } from "./store.ts";
 import { migrateSaves } from "./save-from.ts";
@@ -88,6 +88,8 @@ const BUILD = typeof ARONA_BUILD === "string" ? ARONA_BUILD : "dev";
 /** 사람 플레이 기록 수집 서버 주소. 빌드 도구가 환경 변수 ARONA_RECORDS_URL 을 넣는다 (없으면 수집하지 않는다, engine/browser/records.ts) */
 declare const ARONA_RECORDS: string | undefined;
 const RECORDS_URL = typeof ARONA_RECORDS === "string" ? ARONA_RECORDS : "";
+/** 온라인 판 코드를 싣는가. 빌드가 game.json online 이 없으면 false 를 넣는다 (engine/browser/parts.ts) */
+declare const ARONA_ONLINE: boolean | undefined;
 /** 게임 하나의 플레이 기록 글자 수 상한 (넘으면 오래된 판부터 버린다). localStorage 는 사이트 전체가 약 500만 자를 게임 저장과 함께 쓴다 */
 const MAX_PLAY_LOG_CHARS = 300_000;
 
@@ -300,8 +302,14 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     touchPad?.update(state);
     if (!renderer) return;
     try {
+      // game.json cursor 가 있는 씬은 브라우저 화살표를 숨기고 그 그림을 그린다
+      const custom = !!sceneDef(def, state.scene).cursor;
+      const cursor = custom ? input.cursorAt() : undefined;
+      const css = custom ? "none" : "";
+      if (canvas.style.cursor !== css) canvas.style.cursor = css;
       shown = buildFrame(def, state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure });
-      renderer.draw(fx.withScreenFx(shown));
+      const frame = fx.withScreenFx(shown); // 커서는 전환 연출 위에, 지금 자리에
+      renderer.draw(cursor ? { ...frame, cmds: frame.cmds.concat(cursorCmds(def, state, cursor, aspect)) } : frame);
     } catch (e) {
       console.error("그리기 실패 (게임은 계속 돈다):", e); // 렌더 오류가 시뮬레이션 루프를 멈추지 않게
     }
@@ -344,7 +352,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   // 온라인 판 (game.json online, engine/browser/online.ts): 이어지면 틱을 넷플레이 세션이 돌린다. 되감기·값 고치기·플레이 기록은 혼자 하는 판에서만 된다
   let online: Online | undefined;
   const connect = (link: Link, local: number) => {
-    online = createOnline(
+    if (typeof ARONA_ONLINE === "undefined" || ARONA_ONLINE)
+      online = createOnline(
       {
         def,
         systems,
@@ -400,7 +409,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       else if (state.status === "playing") {
         tick(input.read());
         // 온라인 방 화면: game.json online 이벤트가 나면 연다 (키 설정 화면과 같은 규칙). 이어지면 온라인 판이 시작된다
-        if (def.online && state.events.some((e) => e.type === def.online)) {
+        if ((typeof ARONA_ONLINE === "undefined" || ARONA_ONLINE) && def.online && state.events.some((e) => e.type === def.online)) {
           paused = true;
           input.clear();
           touchPad?.reset();

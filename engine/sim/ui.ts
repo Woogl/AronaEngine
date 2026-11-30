@@ -43,6 +43,11 @@ interface Button extends Box {
   push: string;
   pop: boolean;
   emit: string;
+  /** 포커스된 동안 설명 상자에 보일 글 */
+  tip: string;
+  /** 이 버튼이 기억하는 지난 틱의 포인터 자리 (-1 = 모름) */
+  px: number;
+  py: number;
 }
 
 /** 슬라이더 값 v 에서 가장 가까운 눈금 (min 에서 step 씩) */
@@ -61,7 +66,7 @@ function buttons(ctx: Ctx): Button[] {
     // 변수 없는 슬라이더(키트 ui_slider 를 그대로 만든 것)는 그냥 버튼이다
     const num = (f: string) => numCol(t, `slider.${f}`)?.[row] ?? 0;
     const slider = typeof v === "string" && v !== "" && num("step") > 0 ? { var: v, min: num("min"), max: num("max"), step: num("step"), held: fieldCol(t, "slider.held")?.[row] === true } : undefined;
-    return { slider, id: t.ids[row], x: c.x[row], y: c.y[row], w: c.w[row], h: c.h[row], focused: fieldCol(t, "button.focused")?.[row] === true, goto: text("goto"), push: text("push"), pop: fieldCol(t, "button.pop")?.[row] === true, emit: text("emit") };
+    return { slider, id: t.ids[row], x: c.x[row], y: c.y[row], w: c.w[row], h: c.h[row], focused: fieldCol(t, "button.focused")?.[row] === true, goto: text("goto"), push: text("push"), pop: fieldCol(t, "button.pop")?.[row] === true, emit: text("emit"), tip: text("tip"), px: numCol(t, "button.px")?.[row] ?? -1, py: numCol(t, "button.py")?.[row] ?? -1 };
   });
 }
 
@@ -120,11 +125,35 @@ export function uiProblems(state: State, def: GameDef): string[] {
   return out;
 }
 
+/** 설명 상자(tooltip 컴포넌트): 포커스된 버튼의 tip 을 쓰고 그 버튼 옆(오른쪽, 안 되면 왼쪽)에, 옆에 자리가 없으면 아래(안 되면 위)에 화면 안으로 맞춰 놓는다. tip 이 없으면 숨긴다 */
+function showTip(ctx: Ctx, b: Button) {
+  const boxes = ctx.rows("tooltip");
+  if (!boxes.length) return;
+  const { width: vw, height: vh } = visibleSize(ctx.def, ctx.game.camera.zoom);
+  const { x: cx, y: cy } = ctx.game.camera;
+  for (const { t, row } of boxes) {
+    const c = core(t), w = c.w[row], h = c.h[row];
+    // 오른쪽 → 왼쪽 (세로 메뉴의 이웃 버튼을 가리지 않게) → 아래 → 위. 세로는 화면 안으로 맞춘다
+    const right = b.x + b.w / 2 + TIP_GAP + w / 2, left = b.x - b.w / 2 - TIP_GAP - w / 2, below = b.y + b.h / 2 + TIP_GAP + h / 2;
+    const side = right + w / 2 <= cx + vw ? right : left - w / 2 >= cx ? left : undefined;
+    if (side !== undefined) (c.x[row] = side), (c.y[row] = Math.min(Math.max(b.y, cy + h / 2), cy + vh - h / 2));
+    else (c.x[row] = Math.min(Math.max(b.x, cx + w / 2), cx + vw - w / 2)), (c.y[row] = below + h / 2 <= cy + vh ? below : b.y - b.h / 2 - TIP_GAP - h / 2);
+    const id = t.ids[row];
+    if (fieldCol(t, "label.text")?.[row] !== b.tip) ctx.setField(id, "label.text", b.tip);
+    const alpha = b.tip === "" ? 0 : 1;
+    if (numCol(t, "look.alpha")?.[row] !== alpha) ctx.setField(id, "look.alpha", alpha);
+  }
+}
+
+/** 설명 상자와 버튼 사이 (px) */
+const TIP_GAP = 6;
+
 export const uiSystems: SystemRegistry = {
   focus: system(
     { confirm: either(ref("action"), arr(ref("action"))), event: emits(), tap: opt(ref("action")), moveEvent: opt(emits()) },
     "button 컴포넌트 엔티티(버튼) 중 하나에 포커스를 둔다 (button.focused, 화면에 테두리). 방향 액션 left/right/up/down 을 새로 누르면 그쪽으로 가장 가까운 버튼으로 옮기고(moveEvent), " +
       "confirm 을 새로 누르면 event(a=포커스된 버튼). tap(마우스·터치에만 매핑한 액션, confirm 과 달라야 한다. game.json 에 pointer: true 필요)을 새로 누른 자리가 버튼 안이면 그 버튼으로 옮기고 바로 event. " +
+      "tap 이 있으면 포인터가 새로 올라선 버튼으로도 옮긴다(hover). 포커스된 버튼의 tip 은 설명 상자(tooltip 컴포넌트, 키트 ui_tip)에 보인다. " +
       "포커스가 없으면 번호가 가장 작은 버튼에 둔다 (focused: true 를 주면 그 버튼부터). 고른 버튼의 할 일(button.emit 이벤트 a=버튼·goto·push·pop)도 여기서 한다. " +
       "slider 가 붙은 버튼은 고르지 않는다 (confirm·tap 에 event 없음): 포커스된 동안 left/right 가 포커스를 옮기는 대신 그 변수를 step 씩 바꾸고, tap 으로 누르거나 누른 채 끌면 그 자리의 값이 된다 (tap 이 없으면 키로만). 값이 바뀔 때마다 button.emit",
     (ctx, p) => {
@@ -135,8 +164,17 @@ export const uiSystems: SystemRegistry = {
       let chosen = false;
       const inside = (b: Button, pt: { x: number; y: number }) => Math.abs(pt.x - b.x) * 2 <= b.w && Math.abs(pt.y - b.y) * 2 <= b.h;
       const pt = p.tap !== undefined && ctx.pressed.has(p.tap) ? ctx.pointer : undefined;
-      const clipped = pt ? listHidden([...ctx.tables("parent"), ...ctx.tables("list")]) : undefined; // 목록 상자 밖으로 넘어가 안 보이는 칸은 누르지 못한다
-      const hit = pt && list.find((b) => !clipped?.has(b.id) && inside(b, pt));
+      // 포인터 (tap 이 있을 때만: 마우스·터치 게임). 목록 상자 밖으로 넘어가 안 보이는 칸은 누르지도 올라서지도 못한다
+      const at = p.tap !== undefined ? ctx.pointer : undefined;
+      const clipped = at ? listHidden([...ctx.tables("parent"), ...ctx.tables("list")]) : undefined;
+      const under = at && list.find((b) => !clipped?.has(b.id) && inside(b, at));
+      const hit = pt && under;
+      // 올라서기(hover): 포인터가 움직인 틱에만 그 아래 버튼으로 포커스를 옮긴다. 멈춘 포인터 아래로 버튼이 새로 생기거나 넘어와도(씬 시작·목록 넘기기) 키 포커스를 빼앗지 않고,
+      // 누른 채 끄는 동안(슬라이더 끌기·터치)은 옮기지 않는다. 지난 자리는 버튼마다 기억한다 (새로 생긴 버튼은 모른다: 아는 버튼이 하나도 없으면 움직였다고 보지 않는다)
+      const seen = list.find((b) => b.px >= 0);
+      const moved = !!at && !!seen && (at.x !== seen.px || at.y !== seen.py);
+      if (moved && under && p.tap !== undefined && !ctx.input.has(p.tap)) to = under;
+      if (at) for (const b of list) if (b.px !== at.x || b.py !== at.y) (ctx.setField(b.id, "button.px", at.x), ctx.setField(b.id, "button.py", at.y));
       let value: number | undefined; // 슬라이더의 새 값
       if (hit) (to = hit), (chosen = !hit.slider);
       else {
@@ -165,6 +203,7 @@ export const uiSystems: SystemRegistry = {
       // 포커스는 늘 하나: 옮긴 버튼만 켜고 나머지는 끈다 (처음이거나 여럿이 켜져 있던 것도 여기서 맞춘다)
       for (const b of list) if (b.focused !== (b.id === to.id)) ctx.setField(b.id, "button.focused", b.id === to.id);
       if (to.id !== now.id && p.moveEvent) ctx.emit(p.moveEvent, to.id);
+      showTip(ctx, to);
       now = to;
       if (!chosen) return;
       ctx.emit(p.event, now.id);

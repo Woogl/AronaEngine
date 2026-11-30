@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "sunday-cab",
   "title": "Sunday Cab",
   "description": "일요일의 한적한 도시를 택시로 누비며 손님을 태워 나르는 오픈월드 드라이빙.",
