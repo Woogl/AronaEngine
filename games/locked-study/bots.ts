@@ -2,7 +2,7 @@
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
 import { angleOf } from "../../engine/sim/math.ts";
-import type { State } from "../../engine/sim/types.ts";
+import type { GameDef, State } from "../../engine/sim/types.ts";
 import { C, V, vars } from "./components.gen.ts";
 
 /** 타이틀에서 새로 시작만 누르고 가만히 있는다 */
@@ -32,13 +32,21 @@ const MOUSE_MAX = 120;
 const BODY = 16;
 /** 겨누는 자리: 상자 가운데에서 면까지의 이만큼 */
 const FACE = 0.85;
-/** 키패드·가방 단추 자리 (game.json 위젯과 같은 자리를 사람이 화면에서 보고 누른다) */
-const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "지움", "0", "확인"];
-const keyAt = (k: string) => {
-  const i = KEYS.indexOf(k);
-  return `@${400 + 80 * (i % 3)},${200 + 70 * Math.floor(i / 3)}`;
-};
-const BAG_X = [210, 390, 570, 750];
+/** 화면에서 field(글 label.text·할 일 button.emit) 가 value 인 버튼을 누르는 입력 (사람이 보고 누르듯 버튼 엔티티 자리로, 없으면 빈 입력) */
+export function tap(s: State, field: string, value: string): string[] {
+  for (const t of s.ecs.tables as unknown as SystemTable[]) {
+    const col = fieldCol(t, field);
+    if (!col || !t.components.includes(C.button)) continue;
+    const c = core(t);
+    for (let r = 0; r < t.ids.length; r++) if (col[r] === value) return [`@${Math.round(c.x[r])},${Math.round(c.y[r])}`, "click"];
+  }
+  return [];
+}
+/** 씬 scene 의 시스템 use 에 적은 값 (game.json) */
+export function paramsOf(def: GameDef, scene: string, use: string): Record<string, unknown> {
+  const x = def.scenes?.[scene]?.systems?.find((y) => typeof y === "object" && y.use === use);
+  return (typeof x === "object" ? x.with : undefined) ?? {};
+}
 
 const tables = (s: State, tag: string) => s.ecs.tables.filter((t) => t.components.includes(tag)) as unknown as SystemTable[];
 const dist = (a: Spot, b: Spot) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
@@ -85,9 +93,9 @@ function hitsBlock(blocks: SystemTable[], a: Spot, b: Spot): boolean {
 let known = "";
 
 /** 화면에 보이는 숫자 그림을 왼쪽부터 읽는다 (뒷면이 카메라 쪽일 때만: spin 이 뒤쪽) */
-function readDigits(s: State): string {
-  const v = vars(s), spin = v[V.spin] as number;
-  if (spin < 120 || spin > 240) return "";
+function readDigits(s: State, def: GameDef): string {
+  const v = vars(s), spin = v[V.spin] as number, p = paramsOf(def, "inspect", "inspect");
+  if (spin < Number(p.backFrom) || spin > Number(p.backTo)) return "";
   const marks: { y: number; n: string }[] = [];
   for (const t of tables(s, C.digit)) {
     const c = core(t), alpha = numCol(t, "look.alpha");
@@ -114,25 +122,25 @@ export const solver: Policy = (s, def) => {
   }
   if (s.scene === "keypad") {
     const typed = String(v[V.typed]);
-    const next = typed.length < known.length ? known[typed.length] : "확인";
-    return odd ? [keyAt(next), "click"] : [];
+    const next = typed.length < known.length ? known[typed.length] : String(paramsOf(def, "keypad", "keypad").enter);
+    return odd ? tap(s, "label.text", next) : [];
   }
   if (s.scene === "bag") {
     const inv = String(v[V.inv]).split(",").filter(Boolean);
     if (known) return odd ? ["bag"] : [];
     if (inv.includes("noteA")) {
       const want = v[V.pick] === "noteA" ? "noteB" : "noteA";
-      return odd ? [`@${BAG_X[inv.indexOf(want)]},240`, "click"] : [];
+      return odd ? tap(s, "label.text", `{slot${inv.indexOf(want) + 1}}`) : [];
     }
-    if (v[V.pick] !== "note") return odd ? [`@${BAG_X[inv.indexOf("note")]},240`, "click"] : [];
-    return odd ? ["@380,400", "click"] : [];
+    if (v[V.pick] !== "note") return odd ? tap(s, "label.text", `{slot${inv.indexOf("note") + 1}}`) : [];
+    return odd ? tap(s, "button.emit", String(paramsOf(def, "bag", "inventory").lookEvent)) : [];
   }
   if (s.scene === "inspect") {
-    known = readDigits(s);
+    known = readDigits(s, def);
     return known ? (odd ? ["bag"] : []) : ["right"];
   }
   if (s.scene !== "play") return [];
-  if (!v[V.codeSeen]) known = "";
+  if (!String(v[V.done]).split(",").includes("seen")) known = "";
   const want = goal(s, spots(s));
   // 가방은 쪽지를 다 모은 뒤 한 번 연다 (맞춘 뒤에는 암호를 안다)
   if (want === "bag" || (want === "keypad" && !known)) return odd ? ["bag"] : [];

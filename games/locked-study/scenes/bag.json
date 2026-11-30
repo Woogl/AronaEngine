@@ -18,7 +18,10 @@
       "use": "inventory",
       "with": {
         "items": {"key":"작은 열쇠","driver":"드라이버","noteA":"쪽지 왼쪽","noteB":"쪽지 오른쪽","note":"맞춘 쪽지"},
-        "slots": 4,
+        "slots": ["slot1","slot2","slot3","slot4"],
+        "slot": "{n}. {item}{mark}",
+        "empty": "{n}. —",
+        "mark": " ◀",
         "pickEvent": "slot",
         "lookEvent": "look",
         "joins": [{"a":"noteA","b":"noteB","to":"note"}],

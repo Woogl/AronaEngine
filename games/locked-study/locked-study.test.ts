@@ -5,7 +5,7 @@ import { fieldCol } from "../../engine/sim/ecs.ts";
 import { runHeadless, type Policy } from "../../engine/sim/headless.ts";
 import type { State } from "../../engine/sim/types.ts";
 import { gameContract } from "../../engine/test/contract.ts";
-import { visit } from "./bots.ts";
+import { paramsOf, tap, visit } from "./bots.ts";
 import { C, V, vars } from "./components.gen.ts";
 import * as game from "./index.ts";
 
@@ -23,6 +23,10 @@ for (const seed of [1, 2]) {
     assert.equal(r.status, "won", `결과 ${r.status}, 단계 ${vars(r.final)[V.stage]}`);
     const types = new Set(r.events.map((e) => e.type));
     for (const t of ["lifted", "pickup", "opened", "joined", "seen", "beep", "unlocked"]) assert.ok(types.has(t), `${t} 이벤트 없음`);
+    // 힌트가 기다리는 단계를 모두 끝내고, 깬 판으로 저장해 타이틀이 이어하기를 내놓지 않는다
+    const done = String(vars(r.final)[V.done]).split(",");
+    for (const h of paramsOf(def, "play", "clock").hints as { until: string[] }[]) for (const x of h.until) assert.ok(done.includes(x), `${x} 단계를 끝내지 않음`);
+    assert.equal(r.final.saves?.[0]?.[V.escaped], true);
   });
 }
 
@@ -58,12 +62,35 @@ test("키패드: 틀린 번호를 넣으면 지워지고 문은 잠긴 채다", 
   const policy: Policy = (s, d) => {
     if (s.scene !== "keypad") return visit("keypad")(s, d);
     const code = String(vars(s)[V.code]), wrong = `${code.slice(0, 3)}${(Number(code[3]) + 1) % 10}`;
-    const typed = String(vars(s)[V.typed]), next = typed.length < 4 ? wrong[typed.length] : "확인";
-    const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "지움", "0", "확인"], i = keys.indexOf(next);
-    return s.tick % 2 ? [`@${400 + 80 * (i % 3)},${200 + 70 * Math.floor(i / 3)}`, "click"] : [];
+    const typed = String(vars(s)[V.typed]), next = typed.length < 4 ? wrong[typed.length] : String(paramsOf(d, "keypad", "keypad").enter);
+    return s.tick % 2 ? tap(s, "label.text", next) : [];
   };
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 10, policy });
   // 틀릴 때마다 지워지므로 같은 틀린 번호를 몇 번이고 다시 넣게 된다
   assert.ok(r.events.filter((e) => e.type === "wrong").length >= 2, "틀린 번호가 지워지지 않음");
+  assert.equal(vars(r.final)[V.doorOpen], false);
+});
+
+test("키패드: 맞는 번호를 넣어도 확인을 누르기 전에는 문이 열리지 않는다", () => {
+  const policy: Policy = (s, d) => {
+    if (s.scene !== "keypad") return visit("keypad")(s, d);
+    const code = String(vars(s)[V.code]), typed = String(vars(s)[V.typed]);
+    return s.tick % 2 && typed.length < code.length ? tap(s, "label.text", code[typed.length]) : [];
+  };
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 10, policy });
+  assert.equal(vars(r.final)[V.typed], vars(r.final)[V.code]);
+  assert.equal(vars(r.final)[V.doorOpen], false);
+});
+
+test("살펴보기: 맞춘 쪽지를 앞면만 보면 뒷면 보기 단계가 끝나지 않는다", () => {
+  let looked = false;
+  const policy: Policy = (s, d) => {
+    if (s.scene !== "inspect") return bots.solver(s, d);
+    looked ||= vars(s)[V.pick] === "note";
+    return [];
+  };
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy });
+  assert.ok(looked, "맞춘 쪽지를 살펴보지 못함");
+  assert.ok(!r.events.some((e) => e.type === "seen"), "앞면만 봤는데 seen");
   assert.equal(vars(r.final)[V.doorOpen], false);
 });

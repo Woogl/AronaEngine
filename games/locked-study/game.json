@@ -57,7 +57,7 @@
     "dragY": -1,
     "faceText": "",
     "escaped": false,
-    "codeSeen": false
+    "done": ""
   },
   "save": {"vars":["best"],"slots":1},
   "startScene": "title",

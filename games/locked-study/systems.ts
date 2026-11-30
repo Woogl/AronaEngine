@@ -14,6 +14,13 @@ function spotId(ctx: Ctx, id: string): number {
   for (const { t, row } of ctx.rows("spot")) if (fieldCol(t, "spot.id")?.[row] === id && ctx.alive(t.ids[row])) return t.ids[row];
   return 0;
 }
+/** 끝낸 퍼즐 단계 (vars.done 은 쉼표로 이은 단계 이름, stage 는 그 수) */
+const doneOf = (ctx: Ctx) => String(vars(ctx.game)[V.done]).split(",").filter(Boolean);
+const mark = (ctx: Ctx, step: string) => {
+  const v = vars(ctx.game), done = doneOf(ctx);
+  if (done.includes(step)) return;
+  [v[V.done], v[V.stage]] = [[...done, step].join(","), done.length + 1];
+};
 /** 글 틀의 {이름} 을 값으로 바꾼다 */
 const fill = (text: string, vals: Record<string, string>) => text.replace(/\{(\w+)\}/g, (all, k: string) => vals[k] ?? all);
 /** 초를 "분:초" 글로 */
@@ -100,23 +107,21 @@ const investigate = system(
     lockedEvent: emits(),
     lampEvent: emits(),
     lampGlow: num(),
-    saveSlot: num(),
   },
   "action 을 새로 누르면 지금 고른 물건(aim)을 조사한다: 쿠션은 들려 열쇠가 보이고 (liftEvent), 열쇠·쪽지·드라이버는 주워 인벤토리에 넣는다 (pickEvent). 서랍은 열쇠가 있으면 열리고 (openEvent), 액자는 드라이버가 있으면 떨어지고 (dropEvent, 쓴 물건은 사라진다) 없으면 lines 의 안내 (lockedEvent). " +
-    "키패드는 keypad 씬을 올리고, 문은 열렸으면 나가는 길이다. 책상 스탠드는 켜고 끈다 (glow.r 0 ↔ lampGlow, lampEvent). 퍼즐이 한 단계 나아갈 때마다 saveSlot 에 저장한다. 글은 lines[이름] (주우면 got 의 {item}, items 는 물건 id → 이름)",
+    "키패드는 keypad 씬을 올리고, 문은 열렸으면 나가는 길이다. 책상 스탠드는 켜고 끈다 (glow.r 0 ↔ lampGlow, lampEvent). 쿠션·물건·서랍·액자는 그 이름의 단계를 끝낸다 (done). 글은 lines[이름] (주우면 got 의 {item}, items 는 물건 id → 이름)",
   (ctx, p) => {
     const v = vars(ctx.game);
     if (!ctx.pressed.has(p.action) || !v[V.aim]) return;
     const inv = invOf(ctx), aim = String(v[V.aim]);
     const tell = (name: string, vals: Record<string, string> = {}) => p.lines[name] && say(ctx, fill(p.lines[name].text, vals), p.lines[name].ticks);
-    const step = () => (v[V.stage] += 1, ctx.save(p.saveSlot));
     const take = (id: string) => {
       const e = spotId(ctx, id);
       if (e) ctx.destroy(e);
       setInv(ctx, [...inv, id]);
       tell("got", { item: object(p.items[id] ?? id) });
       ctx.emit(p.pickEvent);
-      step();
+      mark(ctx, id);
     };
     const use = (item: string, open: string, event: string, ...shows: string[]) => {
       if (!inv.includes(item)) return void (tell(`${open}Locked`), ctx.emit(p.lockedEvent));
@@ -129,7 +134,7 @@ const investigate = system(
       for (const s of shows) reveal(ctx, s);
       tell(`${open}Opened`);
       ctx.emit(event);
-      step();
+      mark(ctx, open);
     };
     if (aim === "pillow") {
       play(ctx, "pillow");
@@ -138,7 +143,7 @@ const investigate = system(
       reveal(ctx, "key");
       tell("pillow");
       ctx.emit(p.liftEvent);
-      step();
+      mark(ctx, "pillow");
     } else if (aim === "key" || aim === "noteA" || aim === "noteB" || aim === "driver") take(aim);
     else if (aim === "drawer") use("key", "drawer", p.openEvent, "noteA", "driver");
     else if (aim === "frame") use("driver", "frame", p.dropEvent, "noteB");
@@ -186,50 +191,57 @@ const escape = system(
 );
 
 const clock = system(
-  { action: ref("action"), hints: arr(str()), hint: str(), hintTicks: num(), nudgeTicks: num(), nudge: str() },
-  "판 시간(seconds, timeText)과 글 시간을 센다. action 을 누르면 지금 단계(stage)의 힌트(hint 글 틀의 {text} = hints[stage])를 hintTicks 동안 보이고, nudgeTicks 동안 진행이 없으면 nudge 를 띄운다",
+  { action: ref("action"), hints: arr(obj({ text: str(), until: arr(str()) })), hint: str(), saveSlot: num(), hintTicks: num(), nudgeTicks: num(), nudge: str() },
+  "판 시간(seconds, timeText)과 글 시간을 센다. 퍼즐이 한 단계 나아가면(stage) saveSlot 에 저장한다. action 을 누르면 until 단계가 아직 다 끝나지 않은(done) 첫 힌트(hint 글 틀의 {text})를 hintTicks 동안 보이고, nudgeTicks 동안 진행이 없으면 nudge 를 띄운다",
   (ctx, p) => {
     const v = vars(ctx.game);
     v[V.seconds] += ctx.dt;
     v[V.timeText] = clockText(v[V.seconds]);
     if (v[V.msgTicks] > 0 && --v[V.msgTicks] === 0) v[V.msg] = "";
     if (v[V.hintTicks] > 0 && --v[V.hintTicks] === 0) v[V.hint] = "";
-    if (v[V.stage] !== v[V.seenStage]) [v[V.seenStage], v[V.idle]] = [v[V.stage], 0];
+    if (v[V.stage] !== v[V.seenStage]) {
+      [v[V.seenStage], v[V.idle]] = [v[V.stage], 0];
+      ctx.save(p.saveSlot);
+    }
     v[V.idle] += 1;
     if (v[V.idle] === p.nudgeTicks && !v[V.hint]) [v[V.hint], v[V.hintTicks]] = [p.nudge, p.hintTicks];
-    if (ctx.pressed.has(p.action)) [v[V.hint], v[V.hintTicks]] = [fill(p.hint, { text: p.hints[Math.min(v[V.stage], p.hints.length - 1)] }), p.hintTicks];
+    const done = doneOf(ctx), next = p.hints.find((h) => !h.until.every((x) => done.includes(x))) ?? p.hints[p.hints.length - 1];
+    if (ctx.pressed.has(p.action) && next) [v[V.hint], v[V.hintTicks]] = [fill(p.hint, { text: next.text }), p.hintTicks];
   },
 );
 
 const inventory = system(
-  { items: dict(str()), slots: num(), pickEvent: ref("event"), lookEvent: ref("event"), joins: arr(obj({ a: str(), b: str(), to: str() })), joinEvent: emits(), inspect: ref("scene"), joined: obj({ text: str(), ticks: num() }), picked: str(), none: str() },
-  "인벤토리 화면: 가진 물건을 slot1~slots 변수(버튼 글)에 쓴다. pickEvent(a=버튼)로 고른 칸의 물건을 pick 에 두고, 이미 고른 물건과 joins 의 짝이면 둘을 합쳐 to 로 바꾼다 (joinEvent, joined 글 틀의 {a}·{b}·{to}). 고른 물건은 pickName 에 (picked 의 {item}, 없으면 none). lookEvent 면 고른 물건을 inspect 씬에서 살펴본다",
+  { items: dict(str()), slots: arr(ref("var")), slot: str(), empty: str(), mark: str(), pickEvent: ref("event"), lookEvent: ref("event"), joins: arr(obj({ a: str(), b: str(), to: str() })), joinEvent: emits(), inspect: ref("scene"), joined: obj({ text: str(), ticks: num() }), picked: str(), none: str() },
+  "인벤토리 화면: 가진 물건을 차례로 slots 변수(버튼 글 \"{slot1}\" 등)에 쓴다 (slot 글 틀의 {n}·{item}·{mark}, 고른 물건이면 {mark} = mark, 빈 칸은 empty). pickEvent(a=버튼)로 고른 칸(버튼 글이 그 변수)의 물건을 pick 에 두고, 이미 고른 물건과 joins 의 짝이면 둘을 합쳐 to 로 바꾼다 (joinEvent, joined 글 틀의 {a}·{b}·{to}, to 단계를 끝낸다). 고른 물건은 pickName 에 (picked 의 {item}, 없으면 none). lookEvent 면 고른 물건을 inspect 씬에서 살펴본다",
   (ctx, p) => {
     const v = vars(ctx.game), inv = invOf(ctx);
     for (const e of ctx.events(p.pickEvent)) {
       const text = String(ctx.get(e.a)?.components.label?.text ?? "");
-      const n = Number(/\d+/.exec(text)?.[0] ?? 0), item = inv[n - 1];
+      const item = inv[p.slots.findIndex((name) => text === `{${name}}`)];
       if (!item) continue;
       const pick = String(v[V.pick]), join = p.joins.find((j) => (j.a === pick && j.b === item) || (j.b === pick && j.a === item));
       if (join) {
         setInv(ctx, [...inv.filter((x) => x !== join.a && x !== join.b), join.to]);
         v[V.pick] = join.to;
         say(ctx, fill(p.joined.text, { a: p.items[join.a], b: p.items[join.b], to: p.items[join.to] }), p.joined.ticks);
-        v[V.stage] += 1;
+        mark(ctx, join.to);
         ctx.emit(p.joinEvent);
       } else v[V.pick] = item;
     }
     if (ctx.events(p.lookEvent).length && v[V.pick]) ctx.push(p.inspect);
     const now = invOf(ctx);
-    const names = Array.from({ length: p.slots }, (_, i) => (now[i] ? `${i + 1}. ${p.items[now[i]] ?? now[i]}${now[i] === v[V.pick] ? " ◀" : ""}` : `${i + 1}. —`));
-    [v[V.slot1], v[V.slot2], v[V.slot3], v[V.slot4]] = [names[0] ?? "", names[1] ?? "", names[2] ?? "", names[3] ?? ""];
+    const all = ctx.game.vars as Record<string, unknown>;
+    p.slots.forEach((name, i) => {
+      const n = String(i + 1), item = now[i];
+      all[name] = item ? fill(p.slot, { n, item: p.items[item] ?? item, mark: item === v[V.pick] ? p.mark : "" }) : fill(p.empty, { n });
+    });
     v[V.pickName] = v[V.pick] ? fill(p.picked, { item: p.items[String(v[V.pick])] ?? String(v[V.pick]) }) : p.none;
   },
 );
 
 const inspect = system(
   { tag: tags(), pictures: dict(ref("picture")), digits: tags(), numerals: arr(ref("picture")), tiltMax: num(), seenEvent: emits(), drag: ref("action"), sens: num(), turn: num(), faces: dict(obj({ front: str(), back: str() })), backFrom: num(), backTo: num() },
-  "살펴보기 화면: tag 엔티티(받침)의 그림을 고른 물건(pick)의 pictures 로 바꾸고, drag 를 누른 채 포인터를 끌거나 방향 키로 돌린다 (spin·tilt 변수, px 당 sens 도, 키는 초당 turn 도, tilt 는 ±tiltMax). 맞춘 쪽지(code 를 아는 물건 note)면 digits 엔티티(y 가 큰 것부터 암호의 앞자리)를 numerals[숫자] 그림으로 보이고, 아니면 숨긴다. spin 이 backFrom~backTo 면 faces 의 back 글, 아니면 front 글을 faceText 에. 맞춘 쪽지의 뒷면을 처음 보면 다음 단계로 (seenEvent)",
+  "살펴보기 화면: tag 엔티티(받침)의 그림을 고른 물건(pick)의 pictures 로 바꾸고, drag 를 누른 채 포인터를 끌거나 방향 키로 돌린다 (spin·tilt 변수, px 당 sens 도, 키는 초당 turn 도, tilt 는 ±tiltMax). 맞춘 쪽지(code 를 아는 물건 note)면 digits 엔티티(y 가 큰 것부터 암호의 앞자리)를 numerals[숫자] 그림으로 보이고, 아니면 숨긴다. spin 이 backFrom~backTo 면 faces 의 back 글, 아니면 front 글을 faceText 에. 맞춘 쪽지의 뒷면을 처음 보면 seen 단계를 끝낸다 (seenEvent)",
   (ctx, p) => {
     const v = vars(ctx.game), pick = String(v[V.pick]);
     for (const t of ctx.tables(p.tag)) {
@@ -251,16 +263,16 @@ const inspect = system(
     v[V.spin] = ((v[V.spin] % 360) + 360) % 360;
     const face = p.faces[pick], back = v[V.spin] >= p.backFrom && v[V.spin] <= p.backTo;
     v[V.faceText] = face ? (back ? face.back : face.front) : "";
-    if (shown && back && !v[V.codeSeen]) {
-      [v[V.codeSeen], v[V.stage]] = [true, v[V.stage] + 1];
+    if (shown && back && !doneOf(ctx).includes("seen")) {
+      mark(ctx, "seen");
       ctx.emit(p.seenEvent);
     }
   },
 );
 
 const keypad = system(
-  { event: ref("event"), length: num(), clear: str(), enter: str(), ok: obj({ text: str(), ticks: num() }), okEvent: emits(), wrongEvent: emits(), beepEvent: emits(), saveSlot: num() },
-  "키패드 화면: event(a=버튼)의 글이 숫자면 typed 뒤에 붙이고 (length 자까지, beepEvent), clear 글이면 비우고, enter 글이면 code 와 같은지 본다: 같으면 doorOpen 하고 ok 글을 띄운 뒤 내린다 (okEvent, 저장, 문은 doorSwing 이 연다), 다르면 비운다 (wrongEvent)",
+  { event: ref("event"), length: num(), clear: str(), enter: str(), ok: obj({ text: str(), ticks: num() }), okEvent: emits(), wrongEvent: emits(), beepEvent: emits() },
+  "키패드 화면: event(a=버튼)의 글이 숫자면 typed 뒤에 붙이고 (length 자까지, beepEvent), clear 글이면 비우고, enter 글이면 code 와 같은지 본다: 같으면 doorOpen 하고 ok 글을 띄운 뒤 내린다 (okEvent, keypad 단계를 끝낸다, 문은 doorSwing 이 연다), 다르면 비운다 (wrongEvent)",
   (ctx, p) => {
     const v = vars(ctx.game);
     if (ctx.game.sceneTick === 0) v[V.typed] = "";
@@ -273,11 +285,10 @@ const keypad = system(
       else if (text !== p.enter) continue;
       else if (String(v[V.typed]) === String(v[V.code])) {
         v[V.doorOpen] = true;
-        v[V.stage] += 1;
+        mark(ctx, "keypad");
         ctx.emit(p.okEvent);
         say(ctx, p.ok.text, p.ok.ticks);
         ctx.pop();
-        ctx.save(p.saveSlot);
       } else {
         v[V.typed] = "";
         ctx.emit(p.wrongEvent);
@@ -321,7 +332,7 @@ const titleMenu = system(
     v[V.titleYaw] = (v[V.titleYaw] + p.spin * ctx.dt) % 360;
     v[V.saveInfo] = saved ? p.savedText : "";
     v[V.bestText] = v[V.best] ? fill(p.bestText, { time: clockText(v[V.best]) }) : "";
-    const fresh = () => ([v[V.code], v[V.inv], v[V.pick], v[V.stage], v[V.seconds], v[V.doorOpen], v[V.escaped], v[V.codeSeen]] = ["", "", "", 0, 0, false, false, false], ctx.goto(p.scene));
+    const fresh = () => ([v[V.code], v[V.inv], v[V.pick], v[V.done], v[V.stage], v[V.seenStage], v[V.seconds], v[V.doorOpen], v[V.escaped]] = ["", "", "", "", 0, 0, 0, false, false], ctx.goto(p.scene));
     if (ctx.events(p.continueEvent).length) saved ? ctx.load(p.slot) : fresh();
     else if (ctx.events(p.newEvent).length) fresh();
   },
