@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "loop-land",
   "title": "루프 랜드",
   "description": "롤러코스터 트랙을 한 조각씩 이어 짓고 가게를 열어, 축제 날까지 손님 가득한 놀이공원을 만드세요.",

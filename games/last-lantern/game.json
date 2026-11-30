@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "last-lantern",
   "title": "Last Lantern",
   "description": "등불 하나를 들고 몰려오는 괴물 떼 속에서 새벽까지 버티는 서바이버 액션.",
@@ -199,7 +199,7 @@
     "dwarf": {},
     "wizard": {},
     "lizard": {},
-    "foe": {"hp":10,"maxHp":10,"dmg":5,"speed":40,"xp":1,"knock":1,"stun":0,"lastSrc":-1,"lastTick":-9999},
+    "foe": {"hp":10,"maxHp":10,"dmg":5,"speed":40,"xp":1,"knock":1,"lastSrc":-1,"lastTick":-9999},
     "caster": {"every":0,"t":0,"aim":0,"count":0,"speed":0,"summon":"","n":0},
     "keeper": {},
     "elite": {},

@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "gloomspire",
   "title": "Gloomspire",
   "description": "저주받은 첨탑을 탐험하며 잃어버린 힘을 되찾고 악마를 쓰러뜨리는 고딕 메트로배니아.",
@@ -79,8 +79,6 @@
     "hero": {
       "atk": 0,
       "cd": 0,
-      "stun": 0,
-      "knock": 0,
       "pose": "idle",
       "arrived": 0,
       "wing": 0,
@@ -110,7 +108,7 @@
       "kick": 0
     },
     "slash": {"owner":0,"dmg":1},
-    "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0,"stun":0,"stunMax":0,"kdir":0,"heavy":0,"pierceCd":0},
+    "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0,"heavy":0,"pierceCd":0},
     "harm": {},
     "shot": {},
     "walker": {},
@@ -194,7 +192,6 @@
         "attackTicks": 20,
         "strikeAt": 5,
         "cooldownTicks": 24,
-        "knockSpeed": 150,
         "standH": 38,
         "crouchH": 24,
         "plungeFall": 420,
@@ -232,7 +229,7 @@
         "muzzle": 10,
         "pivot": [0,-6],
         "onlyIf": "hero.knife",
-        "skipIf": "hero.stun",
+        "skipIf": "knock.ticks",
         "fireEvent": "toss"
       }
     },
@@ -373,7 +370,8 @@
         "fireEvent": "wisp"
       }
     },
-    {"use":"foeKnock","with":{"knockSpeed":260,"bossKnockSpeed":70}},
+    {"use":"knocked","with":{"tag":["hero","walker","beast"],"axes":"x"}},
+    {"use":"knocked","with":{"tag":"flyer"}},
     {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land","obstacles":["bones","membrane"]}},
     {"use":"moveAndCollide","with":{"tag":"walker","obstacles":["bones","membrane"]}},
     {"use":"move","with":{"tag":["flyer","shot","blade","soul_orb"]}},
@@ -491,7 +489,8 @@
     {"use":"overlap","with":{"a":"hero","b":"door","enterEvent":"travel"}},
     {"use":"overlap","with":{"a":"hero","b":"veil","event":"veil"}},
     {"use":"touchHazard","with":{"tag":"hero","event":"burn"}},
-    {"use":"hurt","with":{"on":"ouch","invulnTicks":70,"knockback":200,"event":"hurt"}},
+    {"use":"hurt","with":{"on":"ouch","invulnTicks":70,"event":"hurt"}},
+    {"use":"knockback","with":{"tag":"hero","on":"hurt","speed":300,"ticks":14,"lift":200,"axes":"x"}},
     {
       "use": "rules",
       "with": {
@@ -507,8 +506,9 @@
         "killEvent": "kill",
         "bossEvent": "bossdown",
         "veilHint": "그림자 장막 · 내달려야 지난다",
-        "stunTicks": 18,
-        "bossStunTicks": 6,
+        "staggerEvent": "stagger",
+        "heavyStaggerEvent": "reel",
+        "scaldEvent": "scald",
         "bounce": 300,
         "bonesHint": "해골 더미 · 공중에서 ↓+공격으로 찍어 부순다",
         "crackEvent": "shatter",
@@ -524,6 +524,9 @@
         "ogreTrophy": "relic_claw"
       }
     },
+    {"use":"knockback","with":{"tag":"hero","on":"scald","speed":300,"ticks":14,"axes":"x"}},
+    {"use":"knockback","with":{"tag":"foe","on":"stagger","speed":260,"ticks":18,"axes":"x"}},
+    {"use":"knockback","with":{"tag":"foe","on":"reel","speed":70,"ticks":6,"axes":"x"}},
     {
       "use": "souls",
       "with": {
