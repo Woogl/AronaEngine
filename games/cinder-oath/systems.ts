@@ -624,6 +624,7 @@ const fate = system(
         const hp = numCol(t, "foe.hp"), maxHp = numCol(t, "foe.maxHp"), landed = numCol(t, "foe.landed"), hits = numCol(t, "foe.hits"), cool = numCol(t, "foe.cool"), hx = numCol(t, "foe.homeX"), hy = numCol(t, "foe.homeY"), hzz = numCol(t, "foe.homeZ"), z = numCol(t, "height.z"), alpha = numCol(t, "look.alpha");
         if (!hp || !maxHp || !hx || !hy || !hzz || maxHp[row] === 0) continue;
         if (kind?.[row] === p.boss && st?.[row] === "dead") continue;
+        if (kind?.[row] === p.boss) v[V.raged] = false;
         [f.x[row], f.y[row], f.vx[row], f.vy[row], hp[row]] = [hx[row], hy[row], 0, 0, maxHp[row]];
         if (z) z[row] = hzz[row];
         if (alpha) alpha[row] = 1;

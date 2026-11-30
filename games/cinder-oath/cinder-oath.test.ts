@@ -117,5 +117,8 @@ test("부활 뒤에도 기사를 쓰러뜨린 해골의 칼은 다시 맞는다"
   const sc = arena([at("player", 3000, 1900), at("warrior", 3000, 1820)], { hp: 5 });
   sc.within(600, (s) => field(knightOf(s), "fsm.state") === "dead", "기사가 쓰러짐");
   sc.within(400, (s) => field(knightOf(s), "fsm.state") === "idle", "부활");
-  sc.within(900, (s) => Number(s.vars.hp) < 100, "부활 뒤 다시 맞음");
+  // 되살아난 해골의 첫 휘두르기 한 번이 끝날 때까지 안에 맞아야 한다 (지난 판의 "이미 맞힘" 표시가 남으면 첫 칼이 빗나간다)
+  sc.within(600, (s) => field(foeOf(s), "fsm.state") === "atk", "해골이 다시 휘두름");
+  sc.within(200, (s) => field(foeOf(s), "fsm.state") !== "atk", "휘두르기 끝");
+  assert.ok(Number(sc.state.vars.hp) < 100, `hp ${sc.state.vars.hp}`);
 });
