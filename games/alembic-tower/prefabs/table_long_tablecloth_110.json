@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":0,"tall":40},
+    "look": {"angle":90,"tint":"#ffffff","mix":0},
+    "block": {},
+    "spot": {"id":"table","say":"식탁 살펴보기"}
+  },
+  "collider": {"w":80,"h":160},
+  "sprite": "table_long_tablecloth"
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":116,"tall":0},
+    "look": {"angle":0,"scale":1,"alpha":0},
+    "unlit": {},
+    "glow": {"r":250,"color":"#ffa24a"},
+    "flame": {"of":"sconce3","r":250,"on":false}
+  },
+  "collider": {"w":0,"h":0},
+  "sprite": "flame_warm"
+}

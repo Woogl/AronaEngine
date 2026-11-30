@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":60,"tall":70},
+    "look": {"angle":0,"tint":"#ffffff","mix":0},
+    "spot": {"id":"window","say":"창밖 내다보기"}
+  },
+  "collider": {"w":90,"h":30},
+  "color": "#0000"
+}

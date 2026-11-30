@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"height":{"z":54.5,"tall":0},"look":{"angle":0,"tint":"#26343a","mix":1},"liquid":{}},
+  "collider": {"w":0,"h":0},
+  "sprite": "liquid"
+}

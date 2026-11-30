@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":25,"tall":125},
+    "look": {"angle":90,"tint":"#ffffff","mix":0},
+    "spot": {"id":"bannerRed","say":"붉은 깃발 살펴보기"}
+  },
+  "collider": {"w":60,"h":62},
+  "sprite": "banner_red"
+}
