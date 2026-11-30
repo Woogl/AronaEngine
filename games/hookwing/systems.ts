@@ -1,4 +1,4 @@
-// Hookwing 전용 시스템 (게임 규칙): 달리기·뛰기·벽 타기·줄 걸기 조종, 활공(날개), 지붕 배달·보석·시간, 줄·날개·조준점 그리기, 길 안내 화살표, 타이틀 카메라 돌리기.
+// Hookwing 전용 시스템 (게임 규칙): 달리기·뛰기·벽 타기·줄 걸기 조종, 활공(날개), 지붕 배달·보석·시간, 줄·날개·조준점 그리기, 길 안내 화살표, 타이틀 카메라 돌리기, 하루의 흐름(낮밤 시계·가로등).
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { angleOf, clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { arr, emits, num, obj, ref, str, system, tags } from "../../engine/sim/params.ts";
@@ -270,4 +270,18 @@ const pan = system({ yaw: ref("numberVar"), rate: num() }, "yaw 변수(카메라
   ctx.game.vars[p.yaw] = (Number(ctx.game.vars[p.yaw]) + p.rate * ctx.dt) % 360;
 });
 
-export const systems: SystemRegistry = { courier, deliver, gear, glide, guide, pan };
+const daytime = system(
+  { clock: ref("numberVar"), dayTicks: num(), lamps: ref("component"), dusk: num(), dawn: num(), fade: num() },
+  "하루의 흐름: clock 변수(0..1, 0 = 한밤·0.5 = 한낮)를 dayTicks 틱에 한 바퀴 돌린다 (빛·하늘은 light.cycle 이 이 값으로 정한다). lamps(가로등 불)는 dusk 부터 다음 날 dawn 까지 켜지고 fade 동안 서서히 밝아지고 꺼진다 (look.alpha)",
+  (ctx, p) => {
+    const t = (Number(ctx.game.vars[p.clock]) + 1 / p.dayTicks) % 1;
+    ctx.game.vars[p.clock] = t;
+    const lit = clamp(Math.max((t - p.dusk) / p.fade, (p.dawn - t) / p.fade), 0, 1);
+    for (const tb of ctx.tables(p.lamps)) {
+      const alpha = numCol(tb, F.look.alpha);
+      if (alpha) for (let r = 0; r < tb.ids.length; r++) alpha[r] = lit; // 스트리밍으로 방금 올라온 가로등도 지금 밝기로
+    }
+  },
+);
+
+export const systems: SystemRegistry = { courier, deliver, gear, glide, guide, pan, daytime };

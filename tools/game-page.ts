@@ -26,11 +26,11 @@ export function guardedScript(id: string, js: string): string {
 /** 틀 위 띠의 높이 (px). 게임은 그 아래 iframe 을 꽉 채운다 */
 export const BAR_PX = 28;
 
-/** 격리 틀의 <body>: 위 띠(제목·게시자) + 게임을 꽉 채운 iframe (주소의 ?seed= 등을 그대로 넘긴다) + 댓글. 키 입력이 바로 게임으로 가게 iframe 에 포커스를 준다.
+/** 격리 틀의 <body>: 위 띠(제목·게시자) + 게임을 꽉 채운 iframe (주소의 ?seed= 등을 그대로 넘긴다). 키 입력이 바로 게임으로 가게 iframe 에 포커스를 준다.
  *  저장 연결: iframe 이름에 그 게임 칸의 저장 값을 JSON 으로 실어 보내고(게임이 시작할 때 window.name 으로 읽는다), 게임이 보낸 바꾼 값은
  *  보낸 쪽이 이 iframe 이고 키가 그 게임 칸이며 칸 전체와 커뮤니티 게임(community: 모든 커뮤니티 게임 id) 칸 합이 상한 안일 때만 사이트 localStorage 에 쓴다
  *  (커뮤니티 게임 여럿이 사이트 저장소를 채워 샘플 게임 저장이 막히지 않게) */
-export function frameBody(id: string, title: string, author: string, comments: string, community: string[] = [id]): string {
+export function frameBody(id: string, title: string, author: string, community: string[] = [id]): string {
   const src = JSON.stringify(`${PLAY_DIR}/${id}.html`);
   const { prefix, exact } = gameStoreKeys(id);
   const by = `<a href="https://github.com/${encodeURIComponent(author)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(author)}</a>`;
@@ -71,7 +71,7 @@ export function frameBody(id: string, title: string, author: string, comments: s
   f.src = ${src} + location.search;
   f.addEventListener("load", () => f.focus());
   document.getElementById("arona-bar").after(f);
-})();</script>${comments}</body>`;
+})();</script></body>`;
 }
 
 /** 격리 틀 페이지의 추가 스타일: 위 띠 + 그 아래를 꽉 채운 iframe */

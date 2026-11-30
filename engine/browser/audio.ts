@@ -53,6 +53,8 @@ export function createAudio(def: GameDef) {
       sfxBus = ac.createGain();
       sfxBus.connect(master);
       applyGains();
+      // 탭을 숨기면 소리를 세운다 (숨긴 동안은 시뮬레이션·음악 시계도 서므로 곡이 혼자 흘러가지 않고, 숨긴 탭이 소리 처리에 CPU·전지를 쓰지 않는다). 돌아오면 멈춘 자리부터
+      document.addEventListener("visibilitychange", () => void (document.hidden ? ac?.suspend() : ac?.resume()));
       // 파일을 미리 다 풀어 둔다 (처음 나는 효과음이 늦지 않게). 못 푸는 파일은 조용히 건너뛴다 (콘솔에 알림)
       for (const [name, f] of Object.entries(def.audio ?? {}))
         ac.decodeAudioData(dataBytes(f.src)).then(

@@ -19,5 +19,5 @@
 
 ## 배포
 main 에 머지되면 CI(`.github/workflows/ci.yml`)가 검사(`check`)를 통과한 커밋을 `site` 가 다시 빌드하고 `deploy` 가 GitHub Pages 에 배포한다 (`/` = 게임 목록, `/<game>.html`). `check` 는 커뮤니티 게임 코드를 실행하므로 `site` 는 게임 코드를 실행하지 않고, `check` 에서 썸네일 PNG·커뮤니티 게임 전용 이벤트 이름만 데이터로 받는다.
-- **댓글** (`tools/comments.ts`, giscus): 페이지마다 이 저장소 Discussions 의 Announcements 분류에 토론 하나 (게임 id, 목록은 `gallery`). 저장소 이름·분류를 바꾸면 https://giscus.app 에서 번호를 다시 받아 `GISCUS` 를 고친다.
+- **댓글** (`tools/comments.ts`, giscus): 게임 목록 맨 아래에만 (Discussions Announcements 분류 토론 `gallery`). 저장소 이름·분류를 바꾸면 https://giscus.app 에서 번호를 다시 받아 `GISCUS` 를 고친다.
 - **사람 플레이 기록 수집** (`tools/records-worker.ts`, Cloudflare Workers + D1): 저장소 변수 `ARONA_RECORDS_URL` 이 있을 때만 게임 페이지가 동의한 사람의 판을 보낸다 (없으면 묻지도 보내지도 않는다). 서버 배포 명령은 `tools/records-worker.ts` 첫머리 (사람의 `CLOUDFLARE_API_TOKEN` 필요). 기록 읽기: `ARONA_RECORDS_URL=… ARONA_RECORDS_TOKEN=… npm run records:get -- <game>` → 그 빌드 커밋에서 `npm run sim -- <game> --replay tmp/records/<game>-<build>.json`.

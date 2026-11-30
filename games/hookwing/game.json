@@ -30,7 +30,8 @@
     "camYaw": 270,
     "camFov": 56,
     "titleYaw": 215,
-    "rise": ""
+    "rise": "",
+    "clock": 0.6
   },
   "save": {"vars":["best"]},
   "startScene": "title",
@@ -53,7 +54,8 @@
     "walker_a": {},
     "walker_b": {},
     "walker_c": {},
-    "building": {}
+    "building": {},
+    "lamp": {}
   },
   "animations": {
     "walker_a_idle": {"model":"walker_a","clip":"idle"},
@@ -243,7 +245,73 @@
   "nav": {"cell":30,"radius":10,"blocks":["block","lane"]},
   "initial": [],
   "systems": [],
-  "light": {"from":[-0.6,0.45,0.55],"ambient":0.5,"fog":{"color":"#f2d6c4","start":2800,"end":5800}},
+  "light": {
+    "from": [-0.6,0.45,0.55],
+    "ambient": 0.5,
+    "fog": {"color":"#f2d6c4","start":2800,"end":5800},
+    "shadow": {"range":3600,"strength":0.55},
+    "cycle": {
+      "clock": "clock",
+      "keys": [
+        {
+          "at": 0,
+          "from": [0.25,0.4,0.85],
+          "color": "#6c7fd0",
+          "ambient": 0.62,
+          "fog": {"color":"#141b3d","start":2800,"end":5800},
+          "sky": ["#060a1f","#0f1a44","#22346e","#3a4a86"]
+        },
+        {
+          "at": 0.2,
+          "from": [0.25,0.4,0.85],
+          "color": "#6c7fd0",
+          "ambient": 0.62,
+          "fog": {"color":"#141b3d","start":2800,"end":5800},
+          "sky": ["#060a1f","#0f1a44","#22346e","#3a4a86"]
+        },
+        {
+          "at": 0.27,
+          "from": [0.9,0.3,0.22],
+          "color": "#ffb48c",
+          "ambient": 0.52,
+          "fog": {"color":"#f3bfa6","start":2800,"end":5800},
+          "sky": ["#3b4f9c","#a878ac","#f6a98a","#ffdcb4"]
+        },
+        {
+          "at": 0.36,
+          "from": [0.7,0.45,0.6],
+          "color": "#ffffff",
+          "ambient": 0.5,
+          "fog": {"color":"#d4e6f5","start":2800,"end":5800},
+          "sky": ["#2f6fd6","#6fa4ea","#bcd9f5","#e8f3ff"]
+        },
+        {
+          "at": 0.6,
+          "from": [-0.6,0.45,0.55],
+          "color": "#ffffff",
+          "ambient": 0.5,
+          "fog": {"color":"#f2d6c4","start":2800,"end":5800},
+          "sky": ["#3c6fcf","#86a9e8","#f3c49e","#ffe3c4"]
+        },
+        {
+          "at": 0.72,
+          "from": [-0.9,0.3,0.2],
+          "color": "#ff9c6c",
+          "ambient": 0.52,
+          "fog": {"color":"#e9966f","start":2800,"end":5800},
+          "sky": ["#2b2f70","#8c4f90","#f0825c","#ffc47c"]
+        },
+        {
+          "at": 0.8,
+          "from": [0.25,0.4,0.85],
+          "color": "#6c7fd0",
+          "ambient": 0.62,
+          "fog": {"color":"#141b3d","start":2800,"end":5800},
+          "sky": ["#060a1f","#0f1a44","#22346e","#3a4a86"]
+        }
+      ]
+    }
+  },
   "backdrop": {"sky":["#3c6fcf","#86a9e8","#f3c49e","#ffe3c4"]},
   "music": {"play":{"file":"play","volume":0.5},"title":{"file":"title","volume":0.5}},
   "sounds": {

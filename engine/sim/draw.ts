@@ -248,7 +248,9 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
     const vx = zoom === 1 ? Math.round(cam.x + sx) : cam.x + sx / zoom, vy = zoom === 1 ? Math.round(cam.y + sy) : cam.y + sy / zoom; // view 의 왼쪽 위
     const cx = vx - ox / zoom, cy = vy - oy / zoom;
     // 배경은 판 전체 시계(s.tick)로 흐른다: 씬을 다시 시작해도 구름·별이 튀지 않고, 멈춘 씬 뒤에서도 흐른다. 엔티티 애니메이션은 씬의 시계
-    if (own.backdrop) backdrop(out, def, own.backdrop, { x: vx + (v.width / zoom - v.width) / 2, y: vy + (v.height / zoom - v.height) / 2 }, zoom, s.tick / def.tickRate, { width, height, ox, oy, view: v });
+    // 낮밤(light.cycle)이 하늘을 정하면 backdrop.sky 대신 그 색으로 칠한다 (제 backdrop 을 적은 올린 3D 씬도 같다)
+    const sky = view?.light.sky, bd = sky && (own.backdrop || i === 0) ? { ...own.backdrop, sky } : own.backdrop;
+    if (bd) backdrop(out, def, bd, { x: vx + (v.width / zoom - v.width) / 2, y: vy + (v.height / zoom - v.height) / 2 }, zoom, s.tick / def.tickRate, { width, height, ox, oy, view: v });
     else if (i === 0) out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: def.world.background });
 
     // 월드 층: 화면 좌표로 바로 넣는다 (명령을 다시 복사하지 않는다). 타일 층은 z<0 층 → 본 층 → (엔티티와 z 로 섞이는) z≥0 층
