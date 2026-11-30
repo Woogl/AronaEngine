@@ -2,7 +2,7 @@
 // 조립(`npm run assemble`)이 읽을 때마다 메모리에서 올리므로 옛 game.json 도 그대로 돈다. 파일을 고쳐 쓰는 것은 `npm run migrate`.
 
 /** 지금 엔진이 읽는 game.json 형식 버전. 형식을 바꾸는 PR 이 1 올리고 MIGRATIONS 에 그 전 버전에서 올리는 함수를 더한다 */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** 조립 전 정의(game.json + 항목 파일을 합친 것, 가져온 그림·Tiled 맵은 아직 이름만)를 한 버전 올린다. 받은 객체를 고쳐도 된다 */
 export type Migration = (def: Record<string, unknown>) => Record<string, unknown>;
@@ -67,7 +67,13 @@ function dialogueKitToPrefabs(def: Record<string, unknown>): Record<string, unkn
 }
 
 /** 버전 N → N+1 로 올리는 함수 (키 = N) */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: dialogueKitToPrefabs };
+/** 2 → 3: 오늘의 도전(daily)이 없어졌다. 필드만 지운다 (게임 목록의 링크가 사라질 뿐 게임은 그대로 돈다) */
+function dropDaily(def: Record<string, unknown>): Record<string, unknown> {
+  const { daily: _d, ...rest } = def;
+  return rest;
+}
+
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: dialogueKitToPrefabs, 2: dropDaily };
 
 /** 정의를 target 버전까지 올린다. 이미 그 버전이면 그대로 돌려준다. 버전이 없거나 엔진보다 새것이거나 올릴 길이 없으면 errors 에 */
 export function migrateDef(

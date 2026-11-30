@@ -68,3 +68,12 @@ test("1 → 2: 키트 대화창(widgets 의 dialogue, ui_choice·ui_dialogue·ui
   const plain = migrateDef({ schemaVersion: 1, ui: { dialogue: {} }, prefabs: { a: {} } }, MIGRATIONS, 2).def;
   assert.deepEqual([plain.ui, plain.prefabs], [undefined, { a: {} }], "대화창을 안 쓰던 게임은 프리팹을 더하지 않는다");
 });
+
+test("2 → 3: 오늘의 도전(daily) 필드를 지운다", () => {
+  const r = migrateDef({ schemaVersion: 2, id: "g", title: "G", daily: true });
+  assert.deepEqual(r.errors, []);
+  const out = r.def as Record<string, unknown>;
+  assert.equal(out.daily, undefined);
+  assert.equal(out.schemaVersion, SCHEMA_VERSION);
+  assert.equal(out.title, "G");
+});
