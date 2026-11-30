@@ -16,6 +16,6 @@
 - **광선 집기:** 보는 물건 고르기·히트스캔·시야 가림은 엔진 `rayHit` (몸은 `ctx.rows(...)` 를 걸러 넘긴다).
 - **강체 물리·차:** 쌓이고 구르는 몸, 바퀴 달린 차가 필요할 때만 모듈 `rigid-3d` 를 켠다 (켠 게임만 WASM 3MB. 걷는 캐릭터는 `move3d`). 씬에 `space3d` 하나(중력)와 `body3d` 들(`height` 필수)을 두고 `systems` 에 `{ "use": "rigid3d", "with": { "hitEvent": "bump" } }`. 쓰는 법은 2D `rigid` ([game-tiles.md](game-tiles.md)) 와 같다.
   - 모양·처음 방향·땅은 `body3d` 설명대로이고, 그 뒤로는 물리가 `pos`·`vel`·`height`·`tilt` 를 쓴다.
-  - 차: dynamic `body3d` + `car` (게임 시스템이 `rigid3d` 앞에서 `car.gas`·`steer`·`brake` 만 쓴다. 차체 `friction` 0 이면 벽·턱에 걸리지 않는다). 카메라는 모듈 `chase`, 뒤집힌 차는 같은 모듈의 `upright`, 세게 부딪힌 소리는 `hitEvent` 를 기능 모듈 `crash` 로 걸러 낸다.
-  - 물리 세계는 State 에 있다 (동네 하나에 약 220KB·틱당 2ms). 쌓인 몸이 1000개를 넘기 전에 잰다. 관절·오목한 모양은 아직 없다. 예: `games/parcel-dash`.
+  - 차: dynamic `body3d` + `car` (게임 시스템이 `rigid3d` 앞에서 `car.gas`·`steer`·`brake` 만 쓴다. 차체 `friction` 0 이면 벽·턱에 안 걸린다). 카메라는 모듈 `chase`, 뒤집힌 차는 그 모듈의 `upright`, 세게 부딪힌 소리는 `hitEvent` 를 모듈 `crash` 로 거른다.
+  - 물리 세계는 State 에 있다 (동네 하나에 약 220KB·틱당 2ms). 몸이 1000개를 넘기 전에 잰다. 관절·오목한 모양은 없다. 예: `games/parcel-dash`.
 - **그리기 계약 (엔진 코드를 고칠 때):** 3D 는 그리기 명령 `mesh` 하나다 (`engine/sim/draw.ts` 의 주석). 눈·화면 자리는 sim 이 계산하고 렌더러(`render-mesh.ts`)는 그리기만 한다.
