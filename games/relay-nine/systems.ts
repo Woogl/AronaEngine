@@ -63,25 +63,19 @@ const eyeFollow = system({ tag: tags(), who: ref("component"), height: num() }, 
 
 const weapon = obj({ name: str(), cooldown: num(), damage: num(), pellets: num(), spread: num(), push: num(), kick: num(), owned: opt(ref("var")), ammo: opt(ref("numberVar")), event: str(), tracer: ref("prefab") });
 
-/** 궤적: from 에서 to 로 초당 speed px 로 날아가 닿을 때 사라지는 tracer 엔티티 (그림의 +x 를 날아가는 쪽으로 눕힌다, 높이는 bolts 시스템이 bolt.vz 로) */
+/** 궤적: from 에서 to 로 초당 speed px 로 날아가 닿을 때 사라지는 tracer 엔티티 (그림의 +x 를 날아가는 쪽으로 눕힌다, 움직임은 move3d 가 vel·height.vz 로) */
 function tracer(ctx: Ctx, prefab: string, from: V3, to: V3, speed: number) {
   const d: V3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], len = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
   if (len < 1) return;
   const u: V3 = [d[0] / len, d[1] / len, d[2] / len];
   const id = ctx.spawn(prefab, { pos: { x: from[0], y: from[1] }, vel: { x: u[0] * speed, y: u[1] * speed } });
   ctx.setField(id, "height.z", from[2] - Number(ctx.get(id)?.components.height?.tall ?? 0) / 2);
-  ctx.setField(id, "bolt.vz", u[2] * speed);
-  ctx.setField(id, "lifespan.ticks", Math.max(1, Math.round(len / speed / ctx.dt)));
+  ctx.setField(id, "height.vz", u[2] * speed);
+  ctx.setField(id, "lifespan.ticks", Math.ceil(len / speed / ctx.dt) + 1); // countdown 은 0 이 되는 틱에 지우니 한 틱 더 (가까운 벽에 쏜 궤적도 한 프레임은 보이게)
   const [qy, qz, qw] = u[0] < -0.9999 ? [0, 1, 0] : [-u[2], u[1], 1 + u[0]], q = Math.sqrt(qy * qy + qz * qz + qw * qw); // +x 를 u 로 돌리는 쿼터니언
   for (const [k, n] of [["x", 0], ["y", qy / q], ["z", qz / q], ["w", qw / q]] as const) ctx.setField(id, `tilt.${k}`, n);
 }
 
-const bolts = system({ tag: tags() }, "tag 엔티티(날아가는 궤적)의 높이를 초당 bolt.vz 만큼 바꾼다 (바닥 평면 움직임은 move)", (ctx, p) => {
-  for (const t of ctx.tables(p.tag)) {
-    const z = numCol(t, "height.z"), vz = numCol(t, "bolt.vz");
-    for (let r = 0; z && vz && r < t.ids.length; r++) z[r] += vz[r] * ctx.dt;
-  }
-});
 
 const weapons = system(
   {
@@ -552,4 +546,4 @@ const turnCamera = system({ var: ref("numberVar"), speed: num() }, "var(카메�
   ctx.game.vars[p.var] = (Number(ctx.game.vars[p.var]) + p.speed * ctx.dt) % 360;
 });
 
-export const systems: SystemRegistry = { bolts, eyeFollow, hurtTint, orbs, pickups, robots, rooms, turnCamera, viewGun, weapons };
+export const systems: SystemRegistry = { eyeFollow, hurtTint, orbs, pickups, robots, rooms, turnCamera, viewGun, weapons };

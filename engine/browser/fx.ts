@@ -68,7 +68,7 @@ export function createFx(def: GameDef) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
   let owed: Record<number, number> = {}; // emitter 엔티티 id → 아직 못 낸 파티클 수 (1 이 차면 하나 낸다)
-  let space = false; // 지금 씬이 3D(camera.orbit)인가: 새 파티클이 높이를 갖고 입체로 그려진다
+  let space = false; // 지금 씬이 3D(camera.orbit)인가: 새 파티클이 높이를 갖고 입체로 그려진다 (onEvents·emit 이 그 씬으로 정한다)
   /** 파티클 하나를 (x, y) 에서 쏜다. z 가 있으면 3D: 바닥 평면 방향은 2D 와 같은 angle 둘레, 위아래로도 같은 spread 만큼 (360 이면 모든 방향 고르게) */
   const one = (d: ParticleDef, x: number, y: number, z?: number) => {
     const spread = ((d.spread ?? 360) * Math.PI) / 180;
@@ -87,7 +87,7 @@ export function createFx(def: GameDef) {
     if (!d) return;
     for (let i = 0; i < (d.count ?? 0); i++) one(d, x, y, z);
   };
-  /** 3D 씬에서 엔티티 몸 가운데 높이 (height.z + tall/2, height 가 없으면 바닥 0). 없는 엔티티면 바닥 */
+  /** 3D 씬에서 엔티티 몸 가운데 높이 (height.z + tall/2, height 가 없으면 바닥 0). 이미 지운 엔티티(그 틱에 destroy 한 a)는 찾을 수 없어 바닥이다: 3D 게임은 남아 있는 엔티티(맞은 자리의 불꽃 등)로 이벤트를 낸다 */
   const middle = (ecs: State["ecs"], id: number) => {
     for (const t of ecs.tables) {
       const r = t.ids.indexOf(id);
@@ -178,7 +178,9 @@ export function createFx(def: GameDef) {
       ripples = ripples.filter((r) => r.age < RIPPLE_LIFE);
     },
     /** emitter 엔티티가 dt 초 동안 낼 파티클을 낸다: 엔티티 자리에서 (x, y) 만큼 옮긴 w×h 상자 안 아무 데서나, 1초에 rate 개 (3D 씬은 몸 가운데 높이에서) */
-    emit(ecs: State["ecs"], dt: number) {
+    emit(s: Pick<State, "ecs" | "scene">, dt: number) {
+      const ecs = s.ecs;
+      space = !!sceneDef(def, s.scene).camera?.orbit;
       const next: Record<number, number> = {};
       for (const t of ecs.tables) {
         const rates = numCol(t, "emitter.rate"), names = fieldCol(t, "emitter.particles");

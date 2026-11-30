@@ -87,7 +87,7 @@
     "giant": {},
     "hud_gun": {},
     "veil": {},
-    "bolt": {"vz":0}
+    "bolt": {}
   },
   "animations": {
     "robot_idle": {"model":"robot","clip":"Idle"},

@@ -365,7 +365,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       if (state.status !== "playing" || online) return;
       const mine = input.read();
       tick(watch ? (watch.inputs[at] ?? []) : mine);
-      fx.emit(state.ecs, 1 / def.tickRate);
+      fx.emit(state, 1 / def.tickRate);
       fx.update(1 / def.tickRate);
       draw();
     },
@@ -501,7 +501,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     online?.frame(now);
     if (paused || decoding) acc = 0;
     else {
-      fx.emit(state.ecs, elapsed / 1000);
+      fx.emit(state, elapsed / 1000);
       fx.update(elapsed / 1000);
     }
     draw();
@@ -540,7 +540,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       soloOnly("step");
       for (let i = 0; i < n && state.status === "playing"; i++) {
         tick(actions);
-        fx.emit(state.ecs, 1 / def.tickRate);
+        fx.emit(state, 1 / def.tickRate);
         fx.update(1 / def.tickRate);
       }
       draw();

@@ -787,8 +787,8 @@
       }
     },
     {"use":"move3d","with":{"tag":["small","big","giant"],"blocks":"wall"}},
-    {"use":"move","with":{"tag":["orb","bolt"]}},
-    {"use":"bolts","with":{"tag":"bolt"}},
+    {"use":"move","with":{"tag":"orb"}},
+    {"use":"move3d","with":{"tag":"bolt"}},
     {"use":"orbs","with":{"tag":"orb","who":"player","walls":"wall","spark":"spark","hurtEvent":"hurt","graze":4}},
     {
       "use": "pickups",

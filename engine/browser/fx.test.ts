@@ -156,11 +156,11 @@ test("emitter: 엔티티 자리의 상자 안에서 1초에 rate 개씩 계속 �
   };
   const state = createState(d, 1);
   const fx = createFx(d);
-  fx.emit(state.ecs, 0.2); // 0.8 개: 아직
+  fx.emit(state, 0.2); // 0.8 개: 아직
   assert.equal(fx.count, 0);
-  fx.emit(state.ecs, 0.2); // 1.6 개: 하나
+  fx.emit(state, 0.2); // 1.6 개: 하나
   assert.equal(fx.count, 1);
-  fx.emit(state.ecs, 1); // 5.6 개: 다섯
+  fx.emit(state, 1); // 5.6 개: 다섯
   assert.equal(fx.count, 5);
   for (const c of fx.cmds()) {
     assert.ok(c.k === "rect" && c.x >= 105 && c.x <= 113 && c.y === 29, JSON.stringify(c)); // (100+10±4, 50-20) 에서 크기 2 의 반을 뺀 왼쪽 위
@@ -175,7 +175,7 @@ test("emitter: 엔티티 자리의 상자 안에서 1초에 rate 개씩 계속 �
   assert.match(bad((e) => (e.prefabs.vent.components!.emitter.rate = -1)), /emitter\.rate: 0 이상 필요/);
   assert.match(bad((e) => (e.fx = { hit: "smoke" })), /fx\.hit: 파티클 "smoke" 에 count 필요/);
   fx.clearWorld();
-  fx.emit(state.ecs, 0.2); // 지우면 모아 둔 것도 처음부터
+  fx.emit(state, 0.2); // 지우면 모아 둔 것도 처음부터
   assert.equal(fx.count, 0);
   // 상한: 아무리 많이 내도 떠 있는 것은 4000 개까지, 오래된 것부터 지워 뒤 엔티티도 계속 낸다
   const many = structuredClone(d);
@@ -184,14 +184,14 @@ test("emitter: 엔티티 자리의 상자 안에서 1초에 rate 개씩 계속 �
   const crowd = createState(many, 1);
   const fx2 = createFx(many);
   for (let i = 0; i < 3; i++) {
-    fx2.emit(crowd.ecs, 1);
+    fx2.emit(crowd, 1);
     fx2.update(1);
   }
   assert.equal(fx2.count, 4000);
   assert.ok(fx2.cmds().some((c) => c.k === "rect" && c.x === 499), "뒤 엔티티의 파티클도 남아 있다");
   // 사라진 엔티티는 더 내지 않는다
   const none = createFx(d);
-  none.emit({ ...state.ecs, tables: [] }, 5);
+  none.emit({ ...state, ecs: { tables: [] } }, 5);
   assert.equal(none.count, 0);
 });
 
@@ -222,4 +222,19 @@ test("3D 씬 파티클: a 엔티티 몸 가운데 높이에서 터져 아래로 
   const later = fx.cmds(view)[0];
   assert.ok(later.k === "mesh" && later.at[0] > 50 && later.at[2] < 30 && later.at[4] < 1, "앞으로 날아가며 떨어지고 흐려진다");
   assert.ok(later.k === "mesh" && later.at[6] > 0, "떨어지는 쪽(−z)으로 고개를 숙인다 (y 축 둘레)");
+});
+
+test("3D 씬 emitter: 이벤트 없이도 그 씬으로 3D 를 알아 몸 가운데 높이에서 낸다 (첫 틱 전 프레임)", () => {
+  const d: GameDef = {
+    ...def(),
+    particles: { trail: { speed: [0, 0], lifespan: 1, colors: ["#fff"], size: 2 } },
+    prefabs: { orb: { components: { emitter: { particles: "trail", rate: 10 }, height: { z: 20, tall: 10 } } } },
+    initial: [{ prefab: "orb", pos: { x: 5, y: 6 } }],
+    scenes: { a: { camera: { follow: "orb", orbit: { distance: 300, pitch: 30 } } } },
+  };
+  const state = createState(d, 1);
+  const fx = createFx(d);
+  fx.emit(state, 0.1);
+  const m = fx.cmds(orbitView(sceneDef(d, "a"), state.camera, state.vars)!)[0];
+  assert.ok(m?.k === "mesh" && m.at[2] === 25, JSON.stringify(m));
 });
