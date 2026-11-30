@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"cover":{"wall":"16,16"}},
+  "sprite": "cover_forest",
+  "z": 6,
+  "collider": {"w":160,"h":96}
+}

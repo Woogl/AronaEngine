@@ -35,6 +35,9 @@ const clock = (ticks: number) => {
  * 구역에 들어온 첫 틱: 들어온 문(vars.entry 와 door.id 가 같은 문) 옆 spawnGap px 에 주인공을 세우고, 얻은 능력을 주인공 필드(wing·dash·knife·claw)로 옮기고,
  * 이미 먹은 유물·조각·가진 영혼의 구슬, 쓰러뜨린 오우거·드래곤, 꿰뚫은 살점 막을 지우고, 구역 이름(names[area])을 띄운다. 체력이 0 이면(아직 제단에서 쉰 적 없이 쓰러진 뒤) 가득 채운다
  */
+/** 금 간 벽의 저장 이름: "구역:칸,줄" (벽 가운데의 타일 칸) */
+const wallKey = (area: string, x: number, y: number) => `${area}:${Math.floor(x / 32)},${Math.floor(y / 32)}`;
+
 const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱에 주인공을 들어온 문 옆에 세우고 능력·먹은 유물·쓰러진 중간 보스·열린 막·구역 이름을 정리한다", (ctx, p) => {
   const v = vars(ctx.game);
   for (const t of ctx.tables(C.hero)) {
@@ -71,10 +74,19 @@ const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱�
     const kind = numCol(t, F.item.kind);
     for (let r = 0; r < t.ids.length; r++) {
       const k = kind?.[r] ?? 0;
-      const gone = (k === 2 && (v[V.hasWing] || !v[V.ogreDown])) || (k === 3 && v[V.hasDash]) || (k === 4 && v[V.shardGate]) || (k === 5 && v[V.shardCrypt]) || (k === 6 && v[V.shardForest]) || (k === 7 && (v[V.hasDagger] || !v[V.dragonDown])) || (k === 8 && v[V.shardCaverns]) || (k === 10 && v[V.hasClaw]) || (k === 11 && v[V.shardHall]);
+      const gone = (k === 2 && (v[V.hasWing] || !v[V.ogreDown])) || (k === 3 && v[V.hasDash]) || (k === 4 && v[V.shardGate]) || (k === 5 && v[V.shardCrypt]) || (k === 6 && v[V.shardForest]) || (k === 7 && (v[V.hasDagger] || !v[V.dragonDown])) || (k === 8 && v[V.shardCaverns]) || (k === 10 && v[V.hasClaw]) || (k === 11 && v[V.shardHall]) || (k === 12 && v[V.edgeForest]) || (k === 13 && v[V.edgeHall]) || (k === 14 && v[V.shardDeep]);
       const placedSoul = k === 9 && listHas(v[V.souls], String(ctx.get(t.ids[r])?.components.soul_orb?.soul ?? ""));
       if (gone || placedSoul) ctx.destroy(t.ids[r]);
     }
+  }
+  // 무너뜨린 금 간 벽 (vars.broken 에 "구역:칸,줄")
+  for (const t of ctx.tables(C.crumble)) {
+    const c = core(t);
+    for (let r = 0; r < t.ids.length; r++) if (listHas(v[V.broken], wallKey(String(v[V.area]), c.x[r], c.y[r]))) ctx.destroy(t.ids[r]);
+  }
+  for (const t of ctx.tables(C.cover)) {
+    const wall = fieldCol(t, F.cover.wall);
+    if (wall) for (let r = 0; r < t.ids.length; r++) if (listHas(v[V.broken], `${v[V.area]}:${wall[r]}`)) ctx.destroy(t.ids[r]);
   }
   if (v[V.ogreDown]) for (const t of ctx.tables(C.ogre)) for (const id of t.ids) ctx.destroy(id);
   if (v[V.dragonDown]) for (const t of ctx.tables(C.dragon)) for (const id of t.ids) ctx.destroy(id);
@@ -856,7 +868,7 @@ const souls = system(
     if (!edge || !fins || !cd || !stun || !climb || !toss) continue;
     for (let r = 0; r < t.ids.length; r++) {
       const id = t.ids[r];
-      edge[r] = fx.edge;
+      edge[r] = fx.edge + v[V.edgeForest] + v[V.edgeHall]; // 불꽃 칼날 영혼 + 숨은 방의 칼날
       fins[r] = fx.fins;
       if (cd[r] > 0) cd[r] -= 1;
       if (fx.spring !== 1) for (const e of ctx.events(p.jumpEvent)) if (e.a === id) c.vy[r] *= fx.spring;
@@ -953,7 +965,7 @@ const rules = system(
   {
     poof: ref("prefab"), spark: ref("prefab"), fallen: ref("prefab"), heal: ref("prefab"), healChance: num(), deathTicks: num(), bannerTicks: num(),
     relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"), veilHint: str(), staggerEvent: emits(), heavyStaggerEvent: emits(), scaldEvent: emits(), bounce: num(), bonesHint: str(), crackEvent: emits(),
-    trophy: ref("prefab"), ogreTrophy: ref("prefab"), membraneHint: str(), tossTicks: num(), openEvent: emits(), soulOrb: ref("prefab"), soulChance: num(), soulRise: num(), soulMenuHint: str(), up: ref("action"), slot: num(), restText: str(), wakeText: str(),
+    trophy: ref("prefab"), ogreTrophy: ref("prefab"), membraneHint: str(), tossTicks: num(), openEvent: emits(), soulOrb: ref("prefab"), soulChance: num(), soulRise: num(), soulMenuHint: str(), up: ref("action"), slot: num(), restText: str(), wakeText: str(), chipEvent: emits(),
   },
   "베기·피해·용암·쓰러짐과 다시 시작·유물·문·보스 처치와 기록을 처리한다",
   (ctx, p) => {
@@ -1091,6 +1103,21 @@ const rules = system(
         ctx.destroy(e.b);
       } else [v[V.banner], v[V.bannerT]] = [p.bonesHint, 0];
     }
+    // 금 간 벽: 칼로 베면 무너져 숨은 방(벽 그림 cover 로 덮여 있다)이 열리고, 다시 들어와도 열려 있다
+    for (const e of ctx.events("chip")) {
+      const wall = ctx.get(e.b);
+      if (!wall || !ctx.alive(e.b)) continue;
+      v[V.broken] = `${v[V.broken] || "|"}${wallKey(String(v[V.area]), wall.pos.x, wall.pos.y)}|`;
+      ctx.spawn(p.poof, { at: e.b });
+      ctx.emit(p.chipEvent, e.b);
+      ctx.destroy(e.b);
+      // 숨은 방을 덮고 있던 벽 그림(cover.wall 이 이 벽의 칸)도 걷는다
+      const at = wallKey("", wall.pos.x, wall.pos.y).slice(1);
+      for (const t of ctx.tables(C.cover)) {
+        const w = fieldCol(t, F.cover.wall);
+        if (w) for (let r = 0; r < t.ids.length; r++) if (w[r] === at) ctx.destroy(t.ids[r]);
+      }
+    }
     for (const e of ctx.events("hint")) [v[V.banner], v[V.bannerT]] = [String(ctx.get(e.b)?.components.hint?.text ?? ""), 0];
     // 살점 막: 던진 단검이 꿰뚫으면 터지고, 칼로 베면 어떻게 여는지 알려 준다
     for (const e of ctx.events("pierce")) {
@@ -1133,6 +1160,10 @@ const rules = system(
         v[V.hasDagger] = 1;
         ctx.setField(e.a, F.hero.knife, 1);
         [v[V.relicName], v[V.relicText]] = ["던지는 단검", "{@relicDagger}"];
+      } else if (kind === 12 || kind === 13) {
+        if (kind === 12) v[V.edgeForest] = 1;
+        else v[V.edgeHall] = 1;
+        [v[V.relicName], v[V.relicText]] = ["잊힌 칼날", "칼 피해가 1 늘었다"];
       } else if (kind === 10) {
         v[V.hasClaw] = 1;
         ctx.setField(e.a, F.hero.claw, 1);
@@ -1143,6 +1174,7 @@ const rules = system(
         if (kind === 6) v[V.shardForest] = 1;
         if (kind === 8) v[V.shardCaverns] = 1;
         if (kind === 11) v[V.shardHall] = 1;
+        if (kind === 14) v[V.shardDeep] = 1;
         v[V.maxHp] += 1;
         v[V.hp] = v[V.maxHp];
         [v[V.relicName], v[V.relicText]] = ["생명의 조각", "최대 체력이 1 늘었다"];

@@ -46,7 +46,10 @@
           {"area":"crypt","col":0,"row":24,"prefab":"map_door"},
           {"area":"crypt","col":50,"row":24,"var":"hasWing","prefab":"map_item"},
           {"area":"lair","col":7,"row":2,"prefab":"map_boss"},
-          {"area":"lair","col":0,"row":7,"prefab":"map_door"}
+          {"area":"lair","col":0,"row":7,"prefab":"map_door"},
+          {"area":"forest","col":12,"row":16,"var":"edgeForest","prefab":"map_item"},
+          {"area":"hall","col":58,"row":28,"var":"edgeHall","prefab":"map_item"},
+          {"area":"caverns","col":9,"row":11,"var":"shardDeep","prefab":"map_item"}
         ],
         "room": "map_room",
         "here": "map_here",

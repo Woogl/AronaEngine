@@ -71,7 +71,11 @@
     "hasClaw": 0,
     "saveInfo": "",
     "rested": 0,
-    "shardHall": 0
+    "shardHall": 0,
+    "broken": "",
+    "edgeForest": 0,
+    "edgeHall": 0,
+    "shardDeep": 0
   },
   "locale": {
     "strings": {
@@ -200,7 +204,9 @@
     "soul_mark": {},
     "soul_icon": {"soul":""},
     "dagger": {},
-    "shrine": {}
+    "shrine": {},
+    "crumble": {},
+    "cover": {"wall":""}
   },
   "initial": [],
   "systems": [
@@ -413,8 +419,8 @@
     },
     {"use":"knocked","with":{"tag":["hero","walker","beast"],"axes":"x"}},
     {"use":"knocked","with":{"tag":"flyer"}},
-    {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land","obstacles":["bones","membrane"]}},
-    {"use":"moveAndCollide","with":{"tag":"walker","obstacles":["bones","membrane"]}},
+    {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land","obstacles":["bones","membrane","crumble"]}},
+    {"use":"moveAndCollide","with":{"tag":"walker","obstacles":["bones","membrane","crumble"]}},
     {"use":"move","with":{"tag":["flyer","shot","blade","soul_orb"]}},
     {"use":"blades","with":{"hit":"dagger_hit","wallProbe":10,"homeRange":260}},
     {
@@ -521,6 +527,7 @@
     },
     {"use":"overlap","with":{"a":"slash","b":"foe","event":"strike"}},
     {"use":"overlap","with":{"a":"slash","b":"bones","event":"crack"}},
+    {"use":"overlap","with":{"a":"slash","b":"crumble","enterEvent":"chip"}},
     {"use":"overlap","with":{"a":"blade","b":"foe","event":"strike"}},
     {"use":"overlap","with":{"a":"dagger","b":"membrane","enterEvent":"pierce"}},
     {"use":"overlap","with":{"a":"slash","b":"membrane","enterEvent":"nick"}},
@@ -566,7 +573,8 @@
         "ogreTrophy": "relic_wing",
         "slot": 1,
         "restText": "제단의 불 · 여정을 새겼다",
-        "wakeText": "제단의 불 곁에서 깨어났다"
+        "wakeText": "제단의 불 곁에서 깨어났다",
+        "chipEvent": "crumble"
       }
     },
     {"use":"knockback","with":{"tag":"hero","on":"scald","speed":300,"ticks":14,"axes":"x"}},
@@ -698,7 +706,8 @@
     "cast": "whoosh",
     "slide": "whoosh",
     "kick": "hop",
-    "rest": "chime"
+    "rest": "chime",
+    "crumble": "thud"
   },
   "music": {
     "title": {"file":"title","volume":0.5},

@@ -877,3 +877,33 @@ test("납골당 위층 낮은 틈은 선 채로 못 지나고 미끄러져야 �
   s.hold("right", 20);
   assert.ok(hero(s.state)!.pos.x > 33 * TS, `미끄러져 지난다 (x ${hero(s.state)!.pos.x})`);
 });
+
+test("금 간 벽은 베면 무너져 숨은 방이 열리고(다시 들어와도 열림), 숨은 칼날은 칼 피해를 1 늘린다", () => {
+  for (const [scene, row, dir] of [["forest", 17, "left"], ["hall", 29, "right"], ["caverns", 12, "left"]] as const) {
+    const s = scenario(from(scene, { hp: 99 })).wait(3);
+    for (const o of all(s.state, C.foe)) place(s.state, o.id, 30 * TS, 2 * TS);
+    const wall = all(s.state, C.crumble)[0];
+    assert.ok(wall, `${scene}: 금 간 벽이 있다`);
+    const side = dir === "left" ? 1 : -1;
+    place(s.state, hero(s.state)!.id, wall.pos.x + side * 34, feet(row));
+    s.wait(3).hold(dir, 8);
+    assert.ok(Math.abs(hero(s.state)!.pos.x - wall.pos.x) > 20, `${scene}: 벽이 막는다`);
+    assert.equal(all(s.state, C.cover).length, 1, `${scene}: 숨은 방은 벽 그림으로 덮여 있다`);
+    slashUntil(s, 4, (st) => all(st, C.crumble).length === 0, `${scene}: 베면 무너진다`, () => s.tap(dir));
+    s.wait(1);
+    assert.equal(all(s.state, C.cover).length, 0, `${scene}: 무너지면 숨은 방이 드러난다`);
+    assert.match(String(s.state.vars.broken), new RegExp(`\\|${scene}:`));
+    const n = s.state.vars.maxHp;
+    s.within(200, (st) => st.scene === "relic", `${scene}: 숨은 방의 보물에 닿는다`, dir);
+    if (scene === "caverns") assert.equal(s.state.vars.maxHp, Number(n) + 1, "동굴 숨은 방: 생명의 조각");
+    else assert.equal(s.state.vars.relicName, "잊힌 칼날");
+    const again = scenario(from(scene, { broken: String(s.state.vars.broken) })).wait(2);
+    assert.equal(all(again.state, C.crumble).length + all(again.state, C.cover).length, 0, `${scene}: 다시 들어와도 열려 있다`);
+  }
+  const edge = (v: Record<string, number>) => {
+    const s = scenario(from("gate", v)).wait(3);
+    return Number(hero(s.state)!.components.hero?.edge ?? 0);
+  };
+  assert.equal(edge({}), 0);
+  assert.equal(edge({ edgeForest: 1, edgeHall: 1 }), 2, "숨은 칼날 둘이면 칼 피해 +2");
+});
