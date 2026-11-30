@@ -1101,3 +1101,59 @@ test("적을 쓰러뜨리면 가끔 푸른 보석이 떨어지고, 닿으면 줍
   const n = all(s.state, C.item).filter((e) => e.components.item?.kind === 15).length + Number(s.state.vars.jades);
   assert.ok(n >= 8, `보스는 보석 여덟 개 (${n}, 씬 ${s.state.scene})`);
 });
+
+const scale = { souls: "|soul_meerman|", soulPassive: "|soul_meerman|" };
+
+test("헤엄: 인어 비늘을 끼면 물속에서 천천히 가라앉고 점프로 물을 차오른다. 잠긴 구역에서 비늘이 없으면 숨이 막힌다", () => {
+  const s = scenario(from("wreck", { hp: 99, ...scale })).wait(3);
+  for (const f of all(s.state, C.foe)) place(s.state, f.id, 2 * TS, 25 * TS);
+  place(s.state, hero(s.state)!.id, 12 * TS, 5 * TS);
+  s.wait(30);
+  assert.ok(hero(s.state)!.vel.y <= 70 && hero(s.state)!.vel.y > 0, `천천히 가라앉는다 (${hero(s.state)!.vel.y})`);
+  const y0 = hero(s.state)!.pos.y;
+  for (let i = 0; i < 6; i++) s.tap("jump").wait(6);
+  assert.ok(hero(s.state)!.pos.y < y0 - 2 * TS, `물을 차고 오른다 (${y0} → ${hero(s.state)!.pos.y})`);
+  const dry = scenario(from("wreck", { hp: 5 })).wait(3);
+  for (const f of all(dry.state, C.foe)) place(dry.state, f.id, 2 * TS, 25 * TS);
+  dry.wait(200);
+  assert.ok(Number(dry.state.vars.hp) < 5, "비늘 없이 잠긴 구역에 있으면 숨이 막혀 다친다");
+});
+
+test("가라앉은 배 무덤: 동굴 웅덩이 밑 물길로 들어가 끝의 보물 동굴에서 보석 더미를 얻고, 다시 오면 없다", () => {
+  const s = scenario(from("caverns", { hp: 99, ...scale })).wait(3);
+  for (const f of all(s.state, C.foe)) place(s.state, f.id, 2 * TS, 3 * TS);
+  place(s.state, hero(s.state)!.id, 42 * TS, 20 * TS);
+  s.within(200, (st) => hero(st)!.pos.y > 24 * TS, "웅덩이 바닥 구멍으로 가라앉는다");
+  s.within(600, (st) => st.scene === "wreck", "웅덩이 밑 물길을 헤엄쳐 배 무덤으로", "right").wait(3);
+  assert.equal(s.state.vars.areaName, "가라앉은 배 무덤");
+  assert.ok(hero(s.state)!.pos.x < 3 * TS, "물길 문 옆에 선다");
+  const back = scenario(from("wreck", { hp: 5, ...scale })).wait(3);
+  for (const f of all(back.state, C.foe)) place(back.state, f.id, 2 * TS, 25 * TS);
+  back.within(120, (st) => st.scene === "caverns", "물길로 돌아간다", "left").wait(20);
+  assert.equal(Number(back.state.vars.hp), 5, "비늘이 있으면 물길에 돌아와도 데지 않는다");
+  for (const f of all(back.state, C.foe)) place(back.state, f.id, 2 * TS, 3 * TS);
+  back.hold("left", 260);
+  for (let i = 0; i < 12 && hero(back.state)!.pos.y > 15 * TS; i++) back.hold(["left", "jump"], 14).hold("left", 2);
+  assert.ok(hero(back.state)!.pos.y < 15 * TS, `물길을 거슬러 헤엄쳐 웅덩이 밖으로 뛰어오른다 (${hero(back.state)!.pos.x},${hero(back.state)!.pos.y})`);
+  const h = scenario(from("wreck", { hp: 99, jades: 3, ...scale })).wait(3);
+  for (const f of all(h.state, C.foe)) place(h.state, f.id, 2 * TS, 25 * TS);
+  place(h.state, hero(h.state)!.id, 57 * TS, 21 * TS);
+  h.within(120, (st) => st.scene === "hoard", "보물 동굴로", "right").wait(3);
+  const pile = entities(h.state).find((e) => e.prefab === "hoard")!;
+  place(h.state, hero(h.state)!.id, pile.pos.x, feet(7));
+  h.wait(3);
+  assert.deepEqual([h.state.vars.jades, h.state.vars.hoardTaken], [28, 1], "보석 더미: 푸른 보석 25개");
+  h.tap("start").wait(5).within(400, (st) => st.scene === "wreck", "배 무덤으로 돌아간다", "left");
+  h.wait(5).hold("right", 1);
+  place(h.state, hero(h.state)!.id, 57 * TS, 21 * TS);
+  h.within(120, (st) => st.scene === "hoard", "다시 보물 동굴로", "right").wait(3);
+  assert.ok(!entities(h.state).some((e) => e.prefab === "hoard"), "먹은 보물 더미는 다시 없다");
+});
+
+test("잠수 인어는 주인공을 보면 헤엄쳐 다가오고 가끔 달려든다", () => {
+  const s = scenario(from("wreck", { hp: 99, ...scale })).wait(3);
+  const d = all(s.state, C.diver)[0];
+  place(s.state, hero(s.state)!.id, d.pos.x + 120, d.pos.y);
+  s.within(30, (st) => all(st, C.diver).some((x) => x.components.fsm?.state === "chase"), "다가온다");
+  s.within(120, (st) => all(st, C.diver).some((x) => x.components.fsm?.state === "lunge"), "달려든다");
+});

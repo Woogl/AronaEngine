@@ -39,16 +39,16 @@ const wallCell = (ctx: Ctx, x: number, y: number) => {
 };
 
 /**
- * 구역에 들어온 첫 틱: 무너뜨린 금 간 벽과 그 숨은 방 덮개를 치우고, 들어온 문(vars.entry 와 door.id 가 같은 문) 옆 spawnGap px 에 주인공을 세우고, 얻은 능력을 주인공 필드(wing·dash·knife·claw)로 옮기고,
+ * 구역에 들어온 첫 틱: 무너뜨린 금 간 벽과 그 숨은 방 덮개를 치우고, 들어온 문(vars.entry 와 door.id 가 같은 문) 옆 spawnGap px 에 주인공을 세우고, 얻은 능력을 주인공 필드(wing·dash·knife·claw, 낀 인어 비늘은 fins)로 옮기고,
  * 이미 먹은 유물·조각·가진 영혼의 구슬, 꿰뚫은 살점 막을 지우고, 보스 체력 막대를 숨기고(bossMax 0), 구역 이름(names[area])을 띄운다. 체력이 0 이면(아직 제단에서 쉰 적 없이 쓰러진 뒤) 가득 채운다
  */
 const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱에 주인공을 들어온 문 옆에 세우고 능력·먹은 유물·쓰러진 중간 보스·열린 막·구역 이름을 정리한다", (ctx, p) => {
   const v = vars(ctx.game);
   for (const t of ctx.tables(C.hero)) {
     const c = core(t);
-    const arrived = numCol(t, F.hero.arrived), wing = numCol(t, F.hero.wing), dash = numCol(t, F.hero.dash), knife = numCol(t, F.hero.knife), claw = numCol(t, F.hero.claw);
+    const arrived = numCol(t, F.hero.arrived), wing = numCol(t, F.hero.wing), dash = numCol(t, F.hero.dash), knife = numCol(t, F.hero.knife), claw = numCol(t, F.hero.claw), fins = numCol(t, F.hero.fins);
     const safeX = numCol(t, F.hero.safeX), safeY = numCol(t, F.hero.safeY);
-    if (!arrived || !wing || !dash || !knife || !claw || !safeX || !safeY) continue;
+    if (!arrived || !wing || !dash || !knife || !claw || !fins || !safeX || !safeY) continue;
     for (let r = 0; r < t.ids.length; r++) {
       if (arrived[r]) continue;
       arrived[r] = 1;
@@ -56,6 +56,7 @@ const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱�
       dash[r] = v[V.hasDash];
       knife[r] = v[V.hasDagger];
       claw[r] = v[V.hasClaw];
+      fins[r] = listOf(v[V.soulPassive]).some((n) => soulOf(ctx, n)?.effect === "fins") ? 1 : 0; // 물길 문으로 들어온 첫 틱에 데지 않게 (souls 보다 먼저)
       if (v[V.hp] <= 0) v[V.hp] = v[V.maxHp];
       const ts = ctx.def.tilemap?.tileSize ?? 32;
       for (const d of ctx.tables(C.door)) {
@@ -78,7 +79,7 @@ const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱�
     const kind = numCol(t, F.item.kind);
     for (let r = 0; r < t.ids.length; r++) {
       const k = kind?.[r] ?? 0;
-      const gone = (k === 2 && (v[V.hasWing] || !v[V.ogreDown])) || (k === 3 && (v[V.hasDash] || !v[V.wolfDown])) || (k === 4 && v[V.shardGate]) || (k === 5 && v[V.shardCrypt]) || (k === 6 && v[V.shardForest]) || (k === 7 && (v[V.hasDagger] || !v[V.dragonDown])) || (k === 8 && v[V.shardCaverns]) || (k === 10 && (v[V.hasClaw] || !v[V.lampDown])) || (k === 11 && v[V.shardHall]) || (k === 12 && v[V.edgeForest]) || (k === 13 && v[V.edgeHall]) || (k === 14 && v[V.shardDeep]);
+      const gone = (k === 2 && (v[V.hasWing] || !v[V.ogreDown])) || (k === 3 && (v[V.hasDash] || !v[V.wolfDown])) || (k === 4 && v[V.shardGate]) || (k === 5 && v[V.shardCrypt]) || (k === 6 && v[V.shardForest]) || (k === 7 && (v[V.hasDagger] || !v[V.dragonDown])) || (k === 8 && v[V.shardCaverns]) || (k === 10 && (v[V.hasClaw] || !v[V.lampDown])) || (k === 11 && v[V.shardHall]) || (k === 12 && v[V.edgeForest]) || (k === 13 && v[V.edgeHall]) || (k === 14 && v[V.shardDeep]) || (k === 16 && v[V.shardWreck]) || (k === 17 && v[V.hoardTaken]);
       const placedSoul = k === 9 && listHas(v[V.souls], String(ctx.get(t.ids[r])?.components.soul_orb?.soul ?? ""));
       if (gone || placedSoul) ctx.destroy(t.ids[r]);
     }
@@ -1102,13 +1103,13 @@ const soulMenu = system(
  * 아래 찍기(hero.aim 3)로 베면 주인공이 bounce 로 튀어 오른다. 맞으면(hurt) 체력 -1·밀려남·대시 끊김, 용암(burn)은 체력 -1 후 마지막에 선 땅으로. 체력 0 이면 쓰러져(fallen) deathTicks 뒤 마지막으로 쉰 제단의 판으로 (없으면 그 구역 입구에서 다시). 제단(rest)에 들어서면 체력을 채우고 slot 에 저장한다.
  * 해골 더미(crack)는 아래 찍기로만 부서지고 (아니면 bonesHint), 살점 막은 던진 단검(dagger 가 닿으면 pierce)으로만 열리고 (membraneOpen·openEvent, 칼로 베면 membraneHint), 안내 자리(hint)에 들어서면 hint.text 를 띄운다.
  * 단검을 던지면(toss) 주인공이 tossTicks 동안 던지는 그림.
- * 유물(pickup)은 능력을 주고 relic 씬을 올린다, 문(travel)은 다음 구역으로, 악마가 무너지면(bossEvent) 기록을 남기고 ending 으로
+ * 유물(pickup)은 능력을 주고 relic 씬을 올린다 (물밑 보물 더미는 푸른 보석 hoardJades 개), 문(travel)은 다음 구역으로, 악마가 무너지면(bossEvent) 기록을 남기고 ending 으로
  */
 const rules = system(
   {
     poof: ref("prefab"), spark: ref("prefab"), fallen: ref("prefab"), heal: ref("prefab"), healChance: num(), deathTicks: num(), bannerTicks: num(),
     relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"), veilHint: str(), staggerEvent: emits(), heavyStaggerEvent: emits(), scaldEvent: emits(), bounce: num(), bonesHint: str(), crackEvent: emits(),
-    membraneHint: str(), tossTicks: num(), openEvent: emits(), soulOrb: ref("prefab"), soulChance: num(), soulRise: num(), soulMenuHint: str(), up: ref("action"), slot: num(), restText: str(), wakeText: str(), chipEvent: emits(), jade: ref("prefab"), jadeChance: num(), jadeRise: num(),
+    membraneHint: str(), tossTicks: num(), openEvent: emits(), soulOrb: ref("prefab"), soulChance: num(), soulRise: num(), soulMenuHint: str(), up: ref("action"), slot: num(), restText: str(), wakeText: str(), chipEvent: emits(), jade: ref("prefab"), jadeChance: num(), jadeRise: num(), hoardJades: num(),
   },
   "베기·피해·용암·쓰러짐과 다시 시작·유물·문·보스 처치와 기록을 처리한다",
   (ctx, p) => {
@@ -1288,6 +1289,13 @@ const rules = system(
         v[V.jades] += 1;
         continue;
       }
+      if (kind === 17) {
+        v[V.hoardTaken] = 1;
+        v[V.jades] += p.hoardJades;
+        [v[V.relicName], v[V.relicText]] = ["물밑 보물 더미", `푸른 보석 ${p.hoardJades}개를 얻었다`];
+        ctx.push(p.relic);
+        continue;
+      }
       if (kind === 2) {
         v[V.hasWing] = 1;
         ctx.setField(e.a, F.hero.wing, 1);
@@ -1315,6 +1323,7 @@ const rules = system(
         if (kind === 8) v[V.shardCaverns] = 1;
         if (kind === 11) v[V.shardHall] = 1;
         if (kind === 14) v[V.shardDeep] = 1;
+        if (kind === 16) v[V.shardWreck] = 1;
         v[V.maxHp] += 1;
         v[V.hp] = v[V.maxHp];
         [v[V.relicName], v[V.relicText]] = ["생명의 조각", "최대 체력이 1 늘었다"];
@@ -1485,4 +1494,73 @@ const talk = system(
   },
 );
 
-export const systems: SystemRegistry = { resume, arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, cavernFoes, ogreAI, lampAI, demonAI, blades, rules, arenas, souls, soulMenu, npcs, talk };
+/**
+ * 헤엄: 물 타일(water 태그) 안이거나 물에 잠긴 구역(deepAreas)이면 물속이다. 인어 비늘 영혼(hero.fins)을 낀 주인공은 물속에서 lift px/s² 만큼 떠받쳐지고 가라앉는 속도가 sink px/s 를 넘지 않고,
+ * 가로 속도는 speed 를 넘지 않으며, jump 를 새로 누를 때마다 stroke px/s 로 위로 헤엄친다 (머리가 물 밖인 수면에서는 leap px/s 로 뛰어오른다, 공중 점프 횟수는 다시 채워진다). strokeEvent.
+ * 물에 잠긴 구역에서 비늘이 없으면 breathTicks 마다 choke(주인공, 주인공) 로 다치고 chokeText 를 띄운다. gravity·dash 뒤, knocked·moveAndCollide 앞에 둔다
+ */
+const swim = system(
+  { jump: ref("action"), deepAreas: arr(str()), lift: num(), sink: num(), speed: num(), stroke: num(), leap: num(), breathTicks: num(), chokeText: str(), strokeEvent: emits(), choke: emits() },
+  "물속에서 인어 비늘을 끼면 헤엄친다 (천천히 가라앉고 점프로 물을 차오른다). 잠긴 구역에서 비늘이 없으면 숨이 막힌다. gravity·dash 뒤에 둔다",
+  (ctx, p) => {
+    const v = vars(ctx.game);
+    const deep = p.deepAreas.includes(String(v[V.area]));
+    const ts = ctx.def.tilemap?.tileSize ?? 32;
+    for (const t of ctx.tables(C.hero)) {
+      const c = core(t);
+      const fins = numCol(t, F.hero.fins), air = numCol(t, F.jumper.air), climb = numCol(t, F.hero.climb);
+      if (!fins || !air || !climb) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        const id = t.ids[r];
+        if (!ctx.alive(id) || climb[r] > 0) continue;
+        const water = (y: number) => deep || !!tileAt(ctx.def, Math.floor(c.x[r] / ts), Math.floor(y / ts)).tags?.includes("water");
+        const wet = water(c.y[r]) || water(c.y[r] + c.h[r] / 2 - 4); // 몸 가운데나 발이 물에 잠겼으면
+        if (!wet) continue;
+        if (!fins[r]) {
+          if (deep && ctx.game.sceneTick % p.breathTicks === p.breathTicks - 1) {
+            ctx.emit(p.choke, id, id);
+            [v[V.banner], v[V.bannerT]] = [p.chokeText, 0];
+          }
+          continue;
+        }
+        air[r] = 0;
+        c.vy[r] = Math.min(c.vy[r] - p.lift * ctx.dt, p.sink);
+        c.vx[r] = clamp(c.vx[r], -p.speed, p.speed);
+        if (ctx.pressed.has(p.jump) && !c.onGround[r]) {
+          c.vy[r] = water(c.y[r] - c.h[r] / 2 - 2) ? -p.stroke : -p.leap; // 머리가 물 밖이면(수면) 뭍으로 뛰어오른다
+          ctx.emit(p.strokeEvent, id);
+        }
+      }
+    }
+  },
+);
+
+/**
+ * 가라앉은 배 무덤의 적. 잠수 인어(diver): 처음 자리에서 bob px 일렁이다가 주인공이 sight 안에 오면 speed 로 다가가고(chase),
+ * lungeEvery 틱마다 lungeTicks 동안 lungeSpeed 로 달려든다(lunge). 주인공이 sight×2 밖으로 가면 처음 자리로 돌아간다. knocked 앞에 둔다
+ */
+const wreckFoes = system(
+  { bob: num(), sight: num(), speed: num(), lungeEvery: num(), lungeTicks: num(), lungeSpeed: num() },
+  "잠수 인어: 주인공을 보면 헤엄쳐 다가오다 가끔 달려든다. knocked 앞에 둔다",
+  (ctx, p) => {
+    const h = heroAt(ctx);
+    eachFoe(ctx, C.diver, (c, r, id, st, tk, homeX, homeY) => {
+      const dx = h ? h.x - c.x[r] : 1e9, dy = h ? h.y - c.y[r] : 1e9, d = len(dx, dy) || 1;
+      if (h) c.facing[r] = sign(dx);
+      if (st === "idle") {
+        const [, s] = cosSin((tk * 3) % 360);
+        [c.vx[r], c.vy[r]] = [(homeX - c.x[r]) * 2, (homeY + s * p.bob - c.y[r]) * 3];
+        if (d < p.sight) ctx.setFsm(id, "chase");
+        return;
+      }
+      if (d > p.sight * 2) return ctx.setFsm(id, "idle");
+      const lunging = st === "lunge";
+      const sp = lunging ? p.lungeSpeed : p.speed;
+      [c.vx[r], c.vy[r]] = [(dx / d) * sp, (dy / d) * sp];
+      if (lunging && tk >= p.lungeTicks) ctx.setFsm(id, "chase");
+      if (!lunging && tk >= p.lungeEvery) ctx.setFsm(id, "lunge");
+    });
+  },
+);
+
+export const systems: SystemRegistry = { resume, arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, cavernFoes, wreckFoes, swim, ogreAI, lampAI, demonAI, blades, rules, arenas, souls, soulMenu, npcs, talk };
