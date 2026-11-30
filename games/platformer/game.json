@@ -51,6 +51,7 @@
     "langs": ["ko","en"],
     "var": "lang",
     "strings": {
+      "shareText": ["Arona Run {score}점","Arona Run: {score} pts"],
       "tagline": ["저절로 달린다! 뛰고 미끄러지며 끝까지 가자","Auto-running! Jump, slide, and make it to the end"],
       "help": ["점프 ↑·Space (공중에서 한 번 더) · 미끄러지기 ↓","Jump ↑/Space (again in the air) · Slide ↓"],
       "paused": ["일시정지","PAUSED"],
@@ -89,6 +90,8 @@
       "achClutchText": ["체력 20 미만으로 골인","Reach the goal under 20 HP"]
     }
   },
+  "share": {"text":"{@shareText}"},
+  "ghost": {"tag":"player","finish":"clear"},
   "startScene": "title",
   "backdrop": {
     "sky": ["#4cc9f0","#a9e4ff","#e0f7ff"],
@@ -381,7 +384,8 @@
         "heal": 30,
         "damage": 20,
         "drain": 3.5,
-        "clutchHp": 20
+        "clutchHp": 20,
+        "clear": "clear"
       }
     },
     {

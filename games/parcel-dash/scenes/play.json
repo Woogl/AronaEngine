@@ -1335,6 +1335,7 @@
         "dnf": 25,
         "lap": "lap",
         "pad": "boost",
+        "finish": "finish",
         "win": "victory",
         "lose": "defeat",
         "reborn": "reborn"

@@ -4,6 +4,7 @@ import { createAdapt } from "./adapt.ts";
 import { dumpState } from "../sim/ecs.ts";
 import { createAudio } from "./audio.ts";
 import { createFx } from "./fx.ts";
+import { createGhosts } from "./ghost.ts";
 import { createInput } from "./input.ts";
 import { createInspector } from "./inspector.ts";
 import { createKeymap, openKeySettings } from "./keys.ts";
@@ -18,9 +19,10 @@ import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
 import { applySaves, saveInfo, type SaveStore } from "../sim/save.ts";
 import { createState, hashState, musicClock, sceneDef, step } from "../sim/world.ts";
 import { createRecords } from "./records.ts";
-import { gameSaveKeys, store } from "./store.ts";
+import { createShareUi, dailyDate, decodeShared, encodeShared, SHARE_HASH, type SharedRound } from "./share.ts";
+import { framed, gameSaveKeys, store } from "./store.ts";
 import { migrateSaves } from "./save-from.ts";
-import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, type PlayLog, type PlayRound } from "../sim/playlog.ts";
+import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, unpackRuns, type PlayLog, type PlayRound } from "../sim/playlog.ts";
 import type { GameDef, Scalar, State, SystemRegistry, Vars } from "../sim/types.ts";
 import { clampTick, createTimeline, record, stateAt, truncate, withField, withVar } from "../sim/timeline.ts";
 import { numVar } from "../sim/vars.ts";
@@ -223,8 +225,11 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     });
   };
   start();
-  const urlSeed = Number(new URLSearchParams(location.search).get("seed"));
-  let seed = opts.seed ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
+  const params = new URLSearchParams(location.search);
+  const urlSeed = Number(params.get("seed"));
+  // 오늘의 도전 (game.json daily, 주소 ?daily): 그날 모두가 같은 시드로 하고, 다시 해도 같은 시드다
+  let daily = def.daily && params.has("daily") ? dailyDate(new Date()) : undefined;
+  let seed = daily ?? opts.seed ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
   const save = createSave(def);
   let saved = save.load();
   let slots = save.slotInfo();
@@ -235,7 +240,11 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   let timeline = createTimeline(state);
   let at = 0;
   let edited = false; // 값을 고친 판: 시작 상태(timeline.start)를 리플레이에 함께 남긴다
-  const newRound = (s: State, isEdited: boolean) => ((state = s), (timeline = createTimeline(s)), (at = 0), (edited = isEdited));
+  const ghosts = createGhosts(def); // 최고 기록 고스트 (game.json ghost)
+  // 공유된 판 보기 (주소 #replay=…, game.json share): 입력 대신 그 판의 입력을 틱마다 넣는다. 보는 동안은 저장·기록·고스트를 남기지 않는다
+  let watch: { shared: SharedRound; inputs: string[][]; differs: boolean } | undefined;
+  let rewound = false; // 이번 판을 되감은 적이 있다 (값을 고친 판·불러온 판과 함께 고스트 기록으로 남기지 않는다)
+  const newRound = (s: State, isEdited: boolean) => ((state = s), (timeline = createTimeline(s)), (at = 0), (edited = isEdited), (rewound = false), ghosts?.clear());
   let paused = false;
   const audio = createAudio(def);
   const fx = createFx(def);
@@ -247,7 +256,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   // 자동화 브라우저(스모크·썸네일·봇)는 사람이 아니라 묻지도 보내지도 않는다
   const records = createRecords(def.id, navigator.webdriver ? "" : RECORDS_URL);
   const keepRound = (done: boolean) => {
-    if (!at) return;
+    if (!at || watch) return;
     const r = round();
     plays.write(r, done);
     records.send(r, done);
@@ -265,7 +274,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const keymap = createKeymap(def);
   const input = createInput(def, canvas, keymap.actionOf, () => audio.unlock(), () => sceneDef(def, state.scene)); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리. 마우스 쓰는 법은 지금 씬의 것
   // 다시 시작 (R, 끝난 화면의 탭·패드 버튼). 온라인 판은 방을 만든 쪽이 새 판을 열어 둘이 함께 다시 시작한다
-  const again = () => (online ? online.again() : reset((seed + 1) | 0));
+  const again = () => (online ? online.again() : watch ? startWatch(watch.shared) : reset(daily ?? (seed + 1) | 0));
   addEventListener("keydown", (e) => {
     if (e.key === "r" || e.key === "R") again();
   });
@@ -281,9 +290,16 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     state = step(def, systems, state, actions);
     record(timeline, actions, state);
     at = timeline.inputs.length;
+    ghosts?.tick(state, !watch && !edited && !rewound); // 고스트는 처음부터 그대로 한 판만 남긴다
     audio.onEvents(state.events); // step() 으로 진행해도 소리를 낸다 (녹화). 조용히 돌릴 도구는 mute() 한다
     fx.onEvents(state.events, state, shown);
     if (state.below.length !== depth) fx.clearWorld(); // 씬을 올리거나 내리면 카메라가 바뀐다: 지난 씬 자리의 파티클·파문(이번 틱 것도)이 엉뚱한 곳에 그려지지 않게
+    if (watch) {
+      // 공유된 판: 입력을 다 넣은 State 가 공유한 쪽의 끝 State 와 같은지 본다 (게임이 바뀌었으면 다르게 흘러간다). 그 전에 판이 끝나도 다르다
+      if (at === watch.inputs.length) watch.differs ||= hashState(state) !== watch.shared.round.hash;
+      else if (state.status !== "playing" && at < watch.inputs.length) watch.differs = true;
+      return; // 보는 사람의 저장·진행 슬롯은 건드리지 않는다
+    }
     save.write(state.vars);
     // 진행 저장: 저장은 슬롯에 담고, 불러오면 지금까지를 한 판으로 남기고 불러온 State 를 시작으로 새 판을 연다 (값 고치기와 같다: 이 판의 입력만으로는 재현되지 않는다)
     const loaded = applySaves(def, state, save.slots);
@@ -300,6 +316,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     if (def.sfxVolume) audio.setVolume("sfx", numVar(state.vars, def.sfxVolume));
     audio.setMusic(musicClock(def, state));
     touchPad?.update(state);
+    shareUi?.update(state, { watch: watch && { done: at >= watch.inputs.length || state.status !== "playing", differs: watch.differs }, canShare: canShare(), daily });
     if (!renderer) return;
     try {
       // game.json cursor 가 있는 씬은 브라우저 화살표를 숨기고 그 그림을 그린다
@@ -307,7 +324,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       const cursor = custom ? input.cursorAt() : undefined;
       const css = custom ? "none" : "";
       if (canvas.style.cursor !== css) canvas.style.cursor = css;
-      shown = buildFrame(def, state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure });
+      shown = buildFrame(def, ghosts && !watch ? ghosts.view(state) : state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure });
       const frame = fx.withScreenFx(shown); // 커서는 전환 연출 위에, 지금 자리에
       renderer.draw(cursor ? { ...frame, cmds: frame.cmds.concat(cursorCmds(def, state, cursor, aspect)) } : frame);
     } catch (e) {
@@ -318,6 +335,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const seek = (n: number) => {
     if (online) return; // 온라인 판은 둘이 같은 틱을 돌아야 한다: 되감기·값 고치기는 혼자 하는 판에서만
     at = clampTick(timeline, n);
+    rewound = true;
     paused = true;
     state = stateAt(timeline, def, systems, at);
     fx.clear();
@@ -343,7 +361,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     setPaused: (p) => void (paused = p),
     stepOnce: () => {
       if (state.status !== "playing" || online) return;
-      tick(input.read());
+      const mine = input.read();
+      tick(watch ? (watch.inputs[at] ?? []) : mine);
       fx.emit(state.ecs, 1 / def.tickRate);
       fx.update(1 / def.tickRate);
       draw();
@@ -394,6 +413,51 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       (Date.now() % 1e9) | 0,
     );
   };
+  // 기록 공유: 지금 판(끝난 판)을 담은 주소. 값을 고친 판·불러온 판(시작 State 가 크다)·온라인 판·남의 판은 공유하지 않는다
+  // 격리 틀 안 커뮤니티 게임은 공유하지 않는다: 틀 안 주소(play/<id>.html)는 밖에서 열면 틀로 돌아가며 #replay 를 잃는다
+  const canShare = () => !!def.share && !framed && !edited && !online && !watch && at > 0;
+  const shareLink = async (): Promise<string | undefined> => {
+    if (!canShare()) return undefined;
+    const shared: SharedRound = { game: def.id, round: round(), ...(daily ? { daily } : {}) };
+    return location.href.split(/[?#]/)[0] + SHARE_HASH + (await encodeShared(shared));
+  };
+  const startWatch = (shared: SharedRound) => {
+    keepRound(true);
+    const r = shared.round;
+    watch = { shared, inputs: unpackRuns(r.runs), differs: false };
+    seed = r.seed;
+    newRound(createState(def, r.seed, r.saved ?? {}, r.slots ?? []), false);
+    fx.clear();
+    shown = undefined;
+  };
+  const shareUi = def.share || daily ? createShareUi(def, {
+    link: shareLink,
+    again: () => watch && startWatch(watch.shared),
+    play: () => {
+      // 직접 하기: 주소에서 공유한 판을 지우고 내 저장값으로 새 판 (오늘의 도전 판이었으면 그날의 시드로)
+      history.replaceState(null, "", location.href.split("#")[0]);
+      daily = watch?.shared.daily ?? daily;
+      watch = undefined;
+      saved = save.load();
+      seed = daily ?? (Date.now() % 1e9) | 0;
+      newRound(fresh(), false);
+      fx.clear();
+      shown = undefined;
+    },
+  }) : undefined;
+  // 주소에 공유된 판이 있으면 (처음 열 때, 같은 탭에 공유 주소를 붙여 넣었을 때) 풀어서 본다. 온라인 판 중에는 보지 않는다
+  let decoding = 0;
+  const watchFromHash = () => {
+    if (!def.share || online || !location.hash.startsWith(SHARE_HASH)) return;
+    const my = ++decoding; // 판을 풀 때까지 시뮬레이션을 세운다 (paused 와 따로: 그 사이 다른 화면·도구가 멈춘 것을 풀지 않게)
+    void decodeShared(location.hash.slice(SHARE_HASH.length)).then((r) => {
+      if (my !== decoding) return;
+      decoding = 0;
+      if (r && r.game === def.id && !online) startWatch(r);
+    });
+  };
+  watchFromHash();
+  addEventListener("hashchange", watchFromHash);
   const dtMs = 1000 / def.tickRate;
   let acc = 0;
   let last = performance.now();
@@ -404,12 +468,13 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     if (scale !== renderScale) (renderScale = scale), fit();
     last = now;
     if (loading) acc = 0;
-    while (!paused && acc >= dtMs) {
+    while (!paused && !decoding && acc >= dtMs) {
       if (online) online.tick();
       else if (state.status === "playing") {
-        tick(input.read());
+        const mine = input.read(); // 공유된 판을 보는 동안에도 읽어 둔다 (누른 순간이 쌓이지 않게)
+        tick(watch ? (watch.inputs[at] ?? []) : mine);
         // 온라인 방 화면: game.json online 이벤트가 나면 연다 (키 설정 화면과 같은 규칙). 이어지면 온라인 판이 시작된다
-        if ((typeof ARONA_ONLINE === "undefined" || ARONA_ONLINE) && def.online && state.events.some((e) => e.type === def.online)) {
+        if ((typeof ARONA_ONLINE === "undefined" || ARONA_ONLINE) && !watch && def.online && state.events.some((e) => e.type === def.online)) {
           paused = true;
           input.clear();
           touchPad?.reset();
@@ -420,17 +485,17 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
           });
         }
         // 키 설정 화면: game.json keySettings 이벤트가 나면 연다. 열려 있는 동안 시뮬레이션은 멈춘다 (사람이 실시간으로 할 때만: step() 으로 돌리는 도구·봇에는 뜨지 않는다)
-        if (def.keySettings && state.events.some((e) => e.type === def.keySettings)) {
+        if (!watch && def.keySettings && state.events.some((e) => e.type === def.keySettings)) {
           paused = true;
           input.clear();
           touchPad?.reset();
           openKeySettings(def, keymap, state, () => (input.clear(), (paused = false))); // 열린 동안 __engine.pause() 를 불렀어도 닫으면 이어 간다 (사람이 연 화면이다)
         }
-      } else if (input.anyPadButton() && state.tick > 0) reset((seed + 1) | 0);
+      } else if (input.anyPadButton() && state.tick > 0) again();
       acc -= dtMs;
     }
     online?.frame(now);
-    if (paused) acc = 0;
+    if (paused || decoding) acc = 0;
     else {
       fx.emit(state.ecs, elapsed / 1000);
       fx.update(elapsed / 1000);
@@ -528,6 +593,10 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     online: () => online?.info(),
     /** 플레이 기록: 이 브라우저에 쌓인 지난 판들 + 지금 판(마지막). 파일로 저장 → `npm run sim -- <game> --replay file.json` 으로 재현 */
     exportReplay: (): PlayLog => plays.with(round()),
+    /** 기록 공유 주소: 지금 판을 담은 주소 (game.json share 가 있는 게임, 값을 고친 판·온라인 판은 undefined). 열면 그 판을 그대로 다시 보여 준다 */
+    shareLink,
+    /** 공유된 판을 보는 중이면 { 다 본 틱, 판의 틱 수, 다르게 재생됐나 } */
+    watching: () => watch && { at, total: watch.inputs.length, differs: watch.differs },
   };
   (window as Window & { __engine?: typeof api }).__engine = api;
   return api;

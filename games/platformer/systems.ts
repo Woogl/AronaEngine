@@ -79,9 +79,10 @@ const rules = system(
     damage: num(),
     drain: num(),
     clutchHp: num(),
+    clear: emits(),
   },
   "pickup(b=코인): 삭제·coins+1·coinsTotal+1·score+coinScore / sip(b=꿀단지): 삭제·hp=min(hpMax, hp+heal) / stomp(a=플레이어, b=적): 적 자리에 그 적의 enemy.corpse 프리팹(빈 글이면 없음)을 a 반대쪽으로 fleeSpeed 로 달아나게 놓고 적 삭제·score+stompScore·stompsTotal+1 / hurt: hp-damage / " +
-    "플레이어가 있으면 hp 가 초당 drain 씩 준다. hp<=0 이거나 fell 이면 플레이어 자리에 ghost 를 놓고 플레이어 삭제 / goal: score+floor(hp)×hpScore·best=max(best,score)·progress=max(progress,course)·hp 가 clutchHp 미만이면 clutch=true·승리 / 플레이어도 ghosts 도 없으면(유령이 화면 밖으로 나간 뒤) best=max(best,score)·패배",
+    "플레이어가 있으면 hp 가 초당 drain 씩 준다. hp<=0 이거나 fell 이면 플레이어 자리에 ghost 를 놓고 플레이어 삭제 / goal: score+floor(hp)×hpScore·best=max(best,score)·progress=max(progress,course)·hp 가 clutchHp 미만이면 clutch=true·clear 이벤트·승리 / 플레이어도 ghosts 도 없으면(유령이 화면 밖으로 나간 뒤) best=max(best,score)·패배",
   (ctx, p) => {
     const v = vars(ctx.game);
     for (const { b } of ctx.events(E.pickup)) {
@@ -119,6 +120,7 @@ const rules = system(
       v[V.best] = Math.max(v[V.best], v[V.score]);
       v[V.progress] = Math.max(v[V.progress], v[V.course]); // 깬 코스까지 저장된다 (save.vars)
       if (v[V.hp] < p.clutchHp) v[V.clutch] = true;
+      ctx.emit(p.clear);
       ctx.game.status = "won";
       return;
     }

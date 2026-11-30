@@ -18,10 +18,10 @@ export const MAX_FRAME_STORE_CHARS = 500_000;
 /** 모든 커뮤니티 게임이 합쳐 둘 수 있는 글자 수 (나머지는 샘플 게임 저장·플레이 기록 몫. 틀이 확인한다, tools/game-page.ts) */
 export const MAX_COMMUNITY_STORE_CHARS = 2_000_000;
 
-/** 게임 id 의 저장 키: 저장 변수(vars), 키 설정(keys), 진행 슬롯 n(slot(n)). 모두 gameStoreKeys(id).prefix 칸 안 */
+/** 게임 id 의 저장 키: 저장 변수(vars), 키 설정(keys), 진행 슬롯 n(slot(n)), 씬의 최고 기록 고스트(ghost(씬)). 모두 gameStoreKeys(id).prefix 칸 안 */
 export const gameSaveKeys = (id: string) => {
   const vars = `arona:${id}`;
-  return { vars, keys: `${vars}:keys`, slot: (n: number) => `${vars}:slot${n}` };
+  return { vars, keys: `${vars}:keys`, slot: (n: number) => `${vars}:slot${n}`, ghost: (scene: string) => `${vars}:ghost:${scene}` };
 };
 
 /** 게임 id 의 칸: 키가 prefix 와 같거나 `prefix:` 로 시작하면(저장·슬롯·키 설정), 또는 exact 와 같으면(플레이 기록) 그 게임 것이다 */
@@ -72,3 +72,5 @@ function pick(): KeyValueStore {
 
 /** 엔진이 쓰는 저장소 (페이지마다 하나) */
 export const store: KeyValueStore = pick();
+/** 격리 틀 안이라 틀이 넘겨 준 칸(MAX_FRAME_STORE_CHARS)을 쓰는가 */
+export const framed = store !== local;

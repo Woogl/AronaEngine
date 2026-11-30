@@ -133,9 +133,11 @@ export function galleryPage(games: GalleryGame[], records: boolean, head: string
     const chips = (g.tags ?? []).map((t) => `<span>${escapeHtml(t)}</span>`).join("");
     // 게시자: 커뮤니티 게임 author = 올린 사람의 GitHub 아이디 (tools/community.ts 가 모양을, CI 가 PR 을 연 사람과 같은지 본다)
     const by = g.author ? `<p class="by">만든 사람 <a href="https://github.com/${encodeURIComponent(g.author)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(g.author)}</a></p>` : "";
+    // 오늘의 도전 (game.json daily): 그날의 시드로 하는 판 (커뮤니티 게임 틀도 주소의 ?daily 를 게임에 넘긴다)
+    const daily = g.daily ? `<a class="day" href="${g.id}.html?daily">오늘의 도전</a>` : "";
     // 찾기 줄이 거르는 값: s 검색할 글(소문자), t 태그(| 로 잇는다. 태그 어휘에 | 는 없다)
     const s = [g.title, g.author ?? "", g.description, ...(g.tags ?? [])].join(" ").toLowerCase();
-    return `<li data-k="${root}" data-s="${escapeHtml(s)}" data-t="${escapeHtml((g.tags ?? []).join("|"))}"><a href="${g.id}.html"><img src="thumbs/${g.id}.png" alt="${escapeHtml(g.title)} 플레이 화면" loading="lazy" onerror="this.remove()"><b>${escapeHtml(g.title)}</b></a>${by}<p>${escapeHtml(g.description)}</p>${chips ? `<div class="f">${chips}</div>` : ""}</li>`;
+    return `<li data-k="${root}" data-s="${escapeHtml(s)}" data-t="${escapeHtml((g.tags ?? []).join("|"))}"><a href="${g.id}.html"><img src="thumbs/${g.id}.png" alt="${escapeHtml(g.title)} 플레이 화면" loading="lazy" onerror="this.remove()"><b>${escapeHtml(g.title)}</b></a>${by}<p>${escapeHtml(g.description)}</p>${daily}${chips ? `<div class="f">${chips}</div>` : ""}</li>`;
   };
   const items = games.filter((g) => g.root === "games").map(card).join("");
   // 태그 칩은 목록에 있는 게임이 쓰는 태그만, 공용 어휘 순서(장르 → 시점 → 그림체 …)로
@@ -170,6 +172,7 @@ header p{margin:8px 0 0;color:#f0f9ff;font-size:15px}
 main{max-width:1600px;margin:-8px auto 0;padding:0 16px 40px}.lead{margin:-8px 0 16px}#records{margin:28px 0 0;font-size:14px}#comments,#community,#local{margin-top:40px}
 h2{margin:0 0 16px;font-size:22px;font-weight:800;padding-left:12px;border-left:5px solid var(--sky);position:relative}h2::after{content:"";position:absolute;left:-5px;bottom:0;width:5px;height:35%;background:var(--pink)}
 ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:18px}
+.day{position:relative;z-index:1;display:inline-block;font-size:14px;margin:0 0 8px;padding:4px 12px;border-radius:999px;background:#ffd166;color:#0b2545;font-weight:700;text-decoration:none}.day:hover{background:#fbbf24}.day::after{content:none}
 li{background:var(--card);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:16px;padding:12px;position:relative;min-width:0;overflow-wrap:anywhere;box-shadow:0 6px 18px rgba(14,165,233,.10);transition:transform .15s,box-shadow .15s,border-color .15s}
 li:hover{border-color:var(--sky);transform:translateY(-3px);box-shadow:0 12px 26px rgba(14,165,233,.22)}
 a{color:var(--deep);font-size:18px;font-weight:800;text-decoration:none}a b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}li>p:not(.by){display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}li a::after{content:"";position:absolute;inset:0}.d{font-size:inherit;font-weight:600;text-decoration:underline}p{margin:4px 0 0;color:var(--muted);font-size:14px}.by{color:#9d174d;font-size:13px;font-weight:600}.by a{position:relative;z-index:1;display:inline;color:inherit;font-size:inherit;font-weight:700;text-decoration:underline}.by a::after{content:none}

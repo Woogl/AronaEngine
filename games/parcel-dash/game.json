@@ -44,6 +44,8 @@
     "wrongText": "역주행!"
   },
   "save": {"vars":["record","recordText"]},
+  "share": {"text":"Neon Rush {place}위 {finishText}"},
+  "ghost": {"tag":"player","finish":"finish"},
   "startScene": "title",
   "components": {
     "player": {},
