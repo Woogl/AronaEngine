@@ -24,8 +24,12 @@ const TEX = { COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
 const INSTANCE_FLOATS = 13; // 자리 x·y·z + 배율, 자세 쿼터니언 x·y·z·w, 곱하는 색 r·g·b·a (투명도를 곱한 값), 빛 받기 (1 = 받는다, 0 = unlit)
 const POINT_AT = 36; // uniform 안 점광원 자리 (vec4 x·y·z·r 와 vec4 r·g·b·세기를 MAX_POINT_LIGHTS 개)
 const UNIFORM_FLOATS = POINT_AT + MAX_POINT_LIGHTS * 8; // viewProj 16 + eye 4 + light 4 + fogColor 4 + fog 4 + 점광원 수 4 + 점광원들
-/** 가까운·먼 면: 눈에서 바라보는 점까지 거리의 배수 */
-const NEAR_RATIO = 0.02, FAR_RATIO = 100;
+/** 가까운·먼 면: 눈에서 바라보는 점까지 거리의 배수. 가까운 면은 NEAR_MIN px 보다 가깝게 두지 않고 (1인칭처럼 거리가 아주 짧은 카메라) 먼 면은 그만큼 함께 민다 */
+const NEAR_RATIO = 0.02, NEAR_MIN = 1, FAR_RATIO = 100;
+const depthRange = (dist: number): [number, number] => {
+  const near = Math.max(dist * NEAR_RATIO, NEAR_MIN);
+  return [near, (near * FAR_RATIO) / NEAR_RATIO];
+};
 
 const SHADER = /* wgsl */ `
 struct Point { at: vec4f, color: vec4f };
@@ -90,7 +94,7 @@ export function viewProjection(view: View3d, width: number, height: number): Flo
   const { right, up, forward, t } = viewAxes(view);
   const e = view.eye;
   const dist = Math.hypot(view.target[0] - e[0], view.target[1] - e[1], view.target[2] - e[2]) || 1;
-  const near = dist * NEAR_RATIO, far = dist * FAR_RATIO;
+  const [near, far] = depthRange(dist);
   const a = far / (far - near), b = (-near * far) / (far - near);
   const kx = (t * height) / width, shiftX = ((view.shift?.x ?? 0) * 2) / width, shiftY = (-(view.shift?.y ?? 0) * 2) / height;
   const row = (v: readonly number[], w: number) => [v[0], v[1], v[2], -(v[0] * e[0] + v[1] * e[1] + v[2] * e[2]) + w];
@@ -230,7 +234,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         const clear: { c: MeshCmd; k: number; far: number }[] = []; // 비치는 입체 (명령, 그 안 번호, 눈에서의 거리²)
         // 시야 밖 입체는 보내지 않는다 (화면이 바뀌지 않는다: 조금이라도 걸칠 수 있으면 그린다)
         const dist = Math.hypot(view.target[0] - view.eye[0], view.target[1] - view.eye[1], view.target[2] - view.eye[2]) || 1;
-        const seen = frustum(view, width, height, dist * FAR_RATIO);
+        const seen = frustum(view, width, height, depthRange(dist)[1]);
         for (const list of groups.values()) {
           const first = n, parts = partsOf(list[0]), bound = bounds.get(parts);
           for (const c of list) {

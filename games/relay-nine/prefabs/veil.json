@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"veil":{},"look":{"alpha":0}},
+  "collider": {"w":960,"h":540},
+  "color": "#ff2030",
+  "z": 20
+}

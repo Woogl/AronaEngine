@@ -106,3 +106,11 @@
 - 음악: Ninja Adventure Asset Pack (31 - Sunny·35 - Adventure·24 - Final Area) — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/title`·`battle`·`boss`)
 - 효과음: Ninja Adventure Asset Pack (Slash·Slash2·Hit5·Impact·Explosion·Explosion4·Magic1·Magic3·Heal·Accept·Cancel·PowerUp1·Move1·LevelUp1·GameOver·Launch·Spirit) — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0
 - 수정(음악·효과음): 음악은 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로, 효과음은 모노 22050Hz Ogg Vorbis 로 다시 인코딩
+
+## games/relay-nine
+- 모델: Modular Space Kit — Kenney, https://kenney.nl/assets/modular-space-kit , CC0 (방·복도·문·레이저 문·기둥·상자·바닥 장식)
+- 모델: Blaster Kit — Kenney, https://kenney.nl/assets/blaster-kit , CC0 (손에 든 총 3종·탄창·과녁)
+- 모델: RobotExpressive — Tomás Laulhé (Quaternius), 손질 Don McCurdy, https://quaternius.com , CC0 (로봇 셋·보스, 클립 Idle·Running·Walking·Punch·Death·Dance)
+- 효과음: Sci-Fi Sounds — Kenney, https://kenney.nl/assets/sci-fi-sounds , CC0
+- 음악: Chiptune Adventures (Stage 1·Stage 2) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/station`·`core`)
+- 수정: 모델은 그림 파일을 glb 안에 넣고 안 쓰는 접선·텍스처 변환·클립을 빼서 다시 묶음, 로봇은 같은 모델을 크기·색만 바꿔 근접·사격·돌격·보스로 씀. 손에 든 총은 Blaster Kit 모델을 엔진으로 찍은 그림(불꽃은 코드로 그린 보조 그림), 구급상자·적 탄·불똥은 엔진 입체. 음악은 -14 LUFS 로 맞추고 Ogg Vorbis 품질 1 로 다시 인코딩
