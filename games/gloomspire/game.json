@@ -91,7 +91,8 @@
     "breath": 0,
     "done": 0,
     "endTitle": "첨탑에 새벽이 온다",
-    "endText": ""
+    "endText": "악마는 쓰러졌지만 성의 많은 비밀이 아직 어둠 속에 잠들어 있다",
+    "runSouls": ""
   },
   "locale": {
     "strings": {
@@ -762,7 +763,8 @@
         "jade": "jade",
         "jades": 8,
         "jadeGap": 14,
-        "jadeRise": 14
+        "jadeRise": 14,
+        "soulOrb": "soul_orb"
       }
     },
     {"use":"knockback","with":{"tag":"hero","on":"scald","speed":300,"ticks":14,"axes":"x"}},

@@ -1169,8 +1169,12 @@ test("탐사율: 유물·조각·보스·영혼을 모은 비율이 지도에 �
   assert.ok(counts.length >= 20 && souls.length >= 10, `셀 것: 변수 ${counts.length}개, 영혼 ${souls.length}종`);
   const at = (v: Record<string, number | string>) => scenario(from("gate", v)).wait(2).state.vars.done;
   assert.equal(at({}), 0);
-  assert.equal(at({ hasWing: 1, shardGate: 1, souls: `|${souls[0]}|` }), Math.floor((100 * 3) / total));
-  const all100 = { ...Object.fromEntries(counts.map((n) => [n, 1])), souls: `|${souls.join("|")}|` };
+  assert.equal(at({ hasWing: 1, shardGate: 1, runSouls: `|${souls[0]}|` }), Math.floor((100 * 3) / total));
+  assert.equal(at({ souls: `|${souls.join("|")}|` }), 0, "앞 판에 모은 영혼(souls 는 판을 넘어 남는다)은 이번 판 탐사율에 들지 않는다");
+  const arenaDowns = ((def.systems.find((x) => x.use === "arenas")?.with?.rooms ?? []) as { down: string }[]).map((r) => r.down);
+  const items = Object.keys(def.vars).filter((n) => /^(has|shard|edge|shop)[A-Z]/.test(n) && n !== "edgeShop");
+  for (const n of [...arenaDowns, ...items, "hoardTaken"]) assert.ok(counts.includes(n), `탐사율이 ${n} 을 센다`);
+  const all100 = { ...Object.fromEntries(counts.map((n) => [n, 1])), runSouls: `|${souls.join("|")}|` };
   assert.equal(at(all100), 100);
   const end = (v: Record<string, number | string>) => {
     const s = scenario(from("gate", { hp: 99, ...v })).wait(3);
@@ -1182,4 +1186,11 @@ test("탐사율: 유물·조각·보스·영혼을 모은 비율이 지도에 �
   const most = { ...Object.fromEntries(counts.slice(0, 20).map((n) => [n, 1])) };
   assert.deepEqual(end(most), { title: "잿빛 마을에 종이 울린다", cast: ["heroine"] });
   assert.deepEqual(end(all100), { title: "모든 영혼이 잠들다", cast: ["heroine", "dancer"] });
+});
+
+test("쓰러뜨린 보스의 영혼을 거두기 전에 나갔으면, 다시 들어올 때 그 자리에 영혼 구슬이 놓여 있다", () => {
+  const orbs = (v: Record<string, number | string>) => all(scenario(from("crypt", v)).wait(2).state, C.soul_orb).map((o) => String(o.components.soul_orb?.soul));
+  assert.ok(orbs({ ogreDown: 1 }).includes("soul_ogre"), "오우거 영혼 구슬");
+  assert.ok(!orbs({ ogreDown: 1, souls: "|soul_ogre|" }).includes("soul_ogre"), "거둔 뒤에는 없다");
+  assert.ok(!orbs({}).includes("soul_ogre"), "쓰러뜨리기 전에는 없다");
 });
