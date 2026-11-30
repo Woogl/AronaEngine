@@ -79,7 +79,13 @@
     "wolfDown": 0,
     "lampDown": 0,
     "bossName": "",
-    "bossRoom": 0
+    "bossRoom": 0,
+    "talk": "",
+    "jades": 0,
+    "shopShard": 0,
+    "shopEdge": 0,
+    "shopVessel": 0,
+    "edgeShop": 0
   },
   "locale": {
     "strings": {
@@ -214,7 +220,8 @@
     "seal": {},
     "lamp": {},
     "alpha": {},
-    "pup": {}
+    "pup": {},
+    "npc": {"who":""}
   },
   "initial": [],
   "systems": [
@@ -585,6 +592,7 @@
     {"use":"touchHazard","with":{"tag":"hero","event":"burn"}},
     {"use":"hurt","with":{"on":"ouch","invulnTicks":70,"event":"hurt"}},
     {"use":"knockback","with":{"tag":"hero","on":"hurt","speed":300,"ticks":14,"lift":200,"axes":"x"}},
+    {"use":"npcs","with":{"up":"up","talk":"talk"}},
     {
       "use": "rules",
       "with": {
@@ -617,7 +625,10 @@
         "slot": 1,
         "restText": "제단의 불 · 여정을 새겼다",
         "wakeText": "제단의 불 곁에서 깨어났다",
-        "chipEvent": "crumble"
+        "chipEvent": "crumble",
+        "jade": "jade",
+        "jadeChance": 0.35,
+        "jadeRise": 8
       }
     },
     {
@@ -673,7 +684,10 @@
         "heal": "heal",
         "poof": "poof",
         "wakeEvent": "lordwake",
-        "downEvent": "lordfall"
+        "downEvent": "lordfall",
+        "jade": "jade",
+        "jades": 8,
+        "jadeGap": 14
       }
     },
     {"use":"knockback","with":{"tag":"hero","on":"scald","speed":300,"ticks":14,"axes":"x"}},
@@ -813,7 +827,8 @@
     "howl": "roar",
     "lampcast": "fire",
     "lampsink": "thud",
-    "lordfall": "roar"
+    "lordfall": "roar",
+    "buy": "chime"
   },
   "music": {
     "title": {"file":"title","volume":0.5},

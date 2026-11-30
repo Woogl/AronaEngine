@@ -1021,3 +1021,81 @@ test("금 간 벽은 베면 무너져 숨은 방이 열리고(다시 들어와�
   assert.equal(edge({}), 0);
   assert.equal(edge({ edgeForest: 1, edgeHall: 1 }), 2, "숨은 칼날 둘이면 칼 피해 +2");
 });
+
+/** 성문 앞 마을 사람(who)에게 다가가 ↑ 로 말을 건다 */
+function talkTo(v: Record<string, number | string>, who: string) {
+  const s = scenario(from("gate", { hp: 99, ...v })).wait(3);
+  for (const f of all(s.state, C.foe)) place(s.state, f.id, 50 * TS, 2 * TS);
+  const npc = all(s.state, C.npc).find((e) => e.components.npc?.who === who)!;
+  place(s.state, hero(s.state)!.id, npc.pos.x, feet(8));
+  s.wait(3).tap("up").wait(2);
+  assert.equal(s.state.scene, "talk", `${who}: 말을 건다`);
+  return s;
+}
+const saying = (s: ReturnType<typeof scenario>) => String(all(s.state, C.dialogue)[0]?.components.dialogue?.id);
+
+test("다리지기 리아에게 ↑ 로 말을 걸면 지금 찾아야 할 곳을 알려 주고, 대화가 끝나면 성문으로 돌아온다", () => {
+  const s = talkTo({}, "heroine");
+  assert.equal(saying(s), "hint_wing");
+  for (let i = 0; i < 6 && s.state.scene === "talk"; i++) s.tap("attack").wait(2);
+  assert.equal(s.state.scene, "gate", "대사를 넘기면 돌아온다");
+  assert.equal(saying(talkTo({ hasWing: 1 }, "heroine")), "hint_dash");
+  assert.equal(saying(talkTo({ hasWing: 1, hasDash: 1 }, "heroine")), "hint_claw");
+  assert.equal(saying(talkTo({ hasWing: 1, hasDash: 1, hasClaw: 1, hasDagger: 1 }, "heroine")), "hint_lair");
+});
+
+test("보석 상인 세라: 푸른 보석으로 생명의 조각·칼 숫돌·영혼 그릇을 하나씩 산다 (모자라면 못 사고, 산 것은 다시 못 산다)", () => {
+  const buy = (s: ReturnType<typeof scenario>, i: number) => {
+    s.wait(3);
+    for (let k = 0; k < i; k++) s.tap("down").wait(1);
+    s.tap("attack").wait(3);
+    return saying(s);
+  };
+  assert.equal(buy(talkTo({ jades: 5 }, "dancer"), 0), "shop_poor", "보석이 모자라면 못 산다");
+  const s = talkTo({ jades: 100 }, "dancer");
+  assert.equal(saying(s), "shop");
+  assert.equal(buy(s, 0), "shop_thanks");
+  assert.equal(s.state.vars.maxHp, 6);
+  assert.equal(s.state.vars.hp, 6, "체력도 가득");
+  assert.equal(s.state.vars.jades, 70);
+  const again = talkTo({ jades: 100, shopShard: 1 }, "dancer");
+  assert.equal(buy(again, 0), "shop_sold", "산 것은 다시 못 산다");
+  const edge = talkTo({ jades: 100 }, "dancer");
+  buy(edge, 1);
+  assert.equal(edge.state.vars.edgeShop, 1);
+  for (let i = 0; i < 6 && edge.state.scene === "talk"; i++) edge.tap("attack").wait(2);
+  edge.wait(3);
+  assert.equal(Number(hero(edge.state)!.components.hero?.edge), 1, "숫돌: 칼 피해 +1");
+  const vessel = talkTo({ jades: 100 }, "dancer");
+  buy(vessel, 2);
+  assert.equal(vessel.state.vars.soulSlots, 3, "영혼 그릇: 늘 켜짐 칸 +1");
+});
+
+test("적을 쓰러뜨리면 가끔 푸른 보석이 떨어지고, 닿으면 줍는다. 보스는 여러 개를 남긴다", () => {
+  let dropped = 0;
+  for (let seed = 1; seed <= 12 && !dropped; seed++) {
+    const s = scenario(from("gate", { hp: 99 }), { seed }).wait(3);
+    const dog = all(s.state, C.hound)[0];
+    place(s.state, hero(s.state)!.id, dog.pos.x - 36, feet(8));
+    slashUntil(s, 4, (st) => !all(st, C.hound).some((d) => d.id === dog.id), "사냥개를 쓰러뜨린다");
+    const jade = all(s.state, C.item).find((e) => e.components.item?.kind === 15);
+    if (!jade && !s.state.vars.jades) continue;
+    dropped += 1;
+    if (jade) place(s.state, hero(s.state)!.id, jade.pos.x, jade.pos.y);
+    s.wait(3);
+    assert.equal(s.state.vars.jades, 1, "보석을 줍는다");
+  }
+  assert.ok(dropped, "열두 판 중에 한 번은 떨어진다");
+  const s = scenario(from("crypt", { hp: 99 })).wait(3);
+  place(s.state, hero(s.state)!.id, 20 * TS, feet(25));
+  s.wait(3);
+  const ogre = all(s.state, C.ogre)[0];
+  setHp(s.state, ogre.id, 1);
+  slashUntil(s, 4, (st) => st.vars.ogreDown === 1, "오우거를 쓰러뜨린다", () => {
+    const o = all(s.state, C.ogre)[0];
+    if (o) place(s.state, hero(s.state)!.id, o.pos.x - 40, feet(25)), s.wait(1).tap("right");
+  });
+  for (let i = 0; i < 4 && s.state.scene !== "crypt"; i++) s.wait(25).tap("start").wait(2); // 오우거 영혼 설명 화면을 닫는다
+  const n = all(s.state, C.item).filter((e) => e.components.item?.kind === 15).length + Number(s.state.vars.jades);
+  assert.ok(n >= 8, `보스는 보석 여덟 개 (${n}, 씬 ${s.state.scene})`);
+});

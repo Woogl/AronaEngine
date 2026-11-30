@@ -127,6 +127,7 @@
     {"text":"{relics}","x":470,"y":20,"align":"right","size":11,"color":"#9fb3b0"},
     {"text":"{bossName}","x":240,"y":250,"align":"center","size":12,"color":"#ff9a9a"},
     {"bar":{"value":"bossHp","max":"bossMax","w":240,"h":6,"back":"#2a0d12"},"x":120,"y":256,"color":"#e0303c"},
-    {"text":"{soulLine}","x":10,"y":44,"size":10,"color":"#62d0ff"}
+    {"text":"{soulLine}","x":10,"y":44,"size":10,"color":"#62d0ff"},
+    {"icon":"jade_0","text":"{jades}","x":10,"y":62,"size":10,"color":"#62e0c0"}
   ]
 }
