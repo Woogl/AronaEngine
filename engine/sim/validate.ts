@@ -679,6 +679,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       }
     }
     if (d.camera) nd(hasComponent(d.camera.follow), `camera.follow: 어떤 프리팹에도 없는 컴포넌트 "${d.camera.follow}"`);
+    const avoid = d.camera?.orbit?.avoid;
+    if (avoid !== undefined) nd(hasComponent(avoid), `camera.orbit.avoid: 어떤 프리팹에도 없는 컴포넌트 "${avoid}"`);
     for (const [where, t] of [["transition", d.transition], ...Object.entries(d.transitionOn ?? {}).map(([ev, t]) => [`transitionOn.${ev}`, t] as const)] as const) {
       if (!t) continue;
       nd(TRANSITION_KINDS.includes(t.kind), `${where}.kind: ${TRANSITION_KINDS.map((k) => `"${k}"`).join("·")} 중 하나 ("${t.kind}")`);
