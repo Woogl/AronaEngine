@@ -242,10 +242,11 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   let at = 0;
   let edited = false; // 값을 고친 판: 시작 상태(timeline.start)를 리플레이에 함께 남긴다
   const ghosts = createGhosts(def); // 최고 기록 고스트 (game.json ghost)
+  const feel = createFeel(def); // 히트스톱·진동 (game.json hitStop·vibrate)
   // 공유된 판 보기 (주소 #replay=…, game.json share): 입력 대신 그 판의 입력을 틱마다 넣는다. 보는 동안은 저장·기록·고스트를 남기지 않는다
   let watch: { shared: SharedRound; inputs: string[][]; differs: boolean } | undefined;
   let rewound = false; // 이번 판을 되감은 적이 있다 (값을 고친 판·불러온 판과 함께 고스트 기록으로 남기지 않는다)
-  const newRound = (s: State, isEdited: boolean) => ((state = s), (timeline = createTimeline(s)), (at = 0), (edited = isEdited), (rewound = false), ghosts?.clear());
+  const newRound = (s: State, isEdited: boolean) => ((state = s), (timeline = createTimeline(s)), (at = 0), (edited = isEdited), (rewound = false), ghosts?.clear(), feel?.clear());
   let paused = false;
   const audio = createAudio(def);
   const fx = createFx(def);
@@ -463,7 +464,6 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const dtMs = 1000 / def.tickRate;
   let acc = 0;
   let last = performance.now();
-  const feel = createFeel(def); // 히트스톱·진동 (game.json hitStop·vibrate)
   const frame = (now: number) => {
     const elapsed = Math.min(250, now - last);
     acc += elapsed;

@@ -813,7 +813,6 @@
     "command": "flash"
   },
   "shake": {"hit":2,"smash":5,"ouch":4,"revive":6,"summon":5,"lock":1,"command":3},
-  "hitStop": {"hit":45,"smash":90,"ouch":60},
   "vibrate": {"smash":35,"ouch":70},
   "sounds": {
     "punch": {"wave":"square","freq":220,"freqEnd":70,"duration":0.07,"volume":0.16},

@@ -12,7 +12,7 @@ export interface Feel {
 export function createFeel(def: GameDef): Feel | undefined {
   const stops = def.hitStop, buzzes = def.vibrate;
   if (!stops && !buzzes) return undefined;
-  let until = 0;
+  let until = 0, rest = 0; // 멈춤이 끝나는 시각, 그 뒤 다음 멈춤을 받지 않는 시각
   return {
     onEvents(events, now, o) {
       let stop = 0, buzz = 0;
@@ -20,12 +20,12 @@ export function createFeel(def: GameDef): Feel | undefined {
         stop = Math.max(stop, stops?.[e.type] ?? 0);
         buzz = Math.max(buzz, buzzes?.[e.type] ?? 0);
       }
-      // 겹친 히트스톱은 늘리지 않고 더 긴 쪽까지만 (연타가 화면을 계속 세우지 않게)
-      if (o.stop && stop > 0) until = Math.max(until, now + stop);
+      // 연타가 게임을 느리게 하지 않게: 멈춘 만큼 다시 흐르기 전에는 새로 멈추지 않는다 (진행 속도는 적어도 절반)
+      if (o.stop && stop > 0 && now >= rest) (until = now + stop), (rest = until + stop);
       // 진동은 기기가 지원할 때만 (iOS Safari·데스크톱은 없다. 사용자가 페이지를 누른 뒤에만 울린다)
       if (o.buzz && buzz > 0 && typeof navigator.vibrate === "function") navigator.vibrate(buzz);
     },
     frozen: (now) => now < until,
-    clear: () => void (until = 0),
+    clear: () => void (until = rest = 0),
   };
 }
