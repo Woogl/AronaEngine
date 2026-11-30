@@ -64,11 +64,12 @@ export function touchLayout(def: GameDef, scene = ""): Required<TouchDef> {
   const d = sceneDef(def, scene);
   const own = scene ? def.scenes?.[scene]?.touch : undefined;
   const menu = (d.widgets ?? []).some((w) => w.button !== undefined || w.menu !== undefined);
-  const t: TouchDef = own ?? (menu ? { move: "none", buttons: [] } : (def.touch ?? {}));
+  const t: TouchDef = own ?? (menu ? { move: "none", buttons: [], leftButtons: [] } : (def.touch ?? {}));
   return {
     move: t.move ?? (DIRS.some((a) => a in def.actions) && !d.pointer ? "stick" : "none"),
     stick: t.stick ?? "floating",
-    buttons: t.buttons ?? Object.keys(def.actions).filter((a) => !DIRS.includes(a) && !def.actions[a].mouse?.length),
+    buttons: t.buttons ?? Object.keys(def.actions).filter((a) => !DIRS.includes(a) && !def.actions[a].mouse?.length && !t.leftButtons?.includes(a)),
+    leftButtons: t.leftButtons ?? [],
   };
 }
 
@@ -178,13 +179,15 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
   // ── 버튼: 이름은 액션 label (update 가 지금 언어로 채운다)
   //    sides 이동이면 left·right 도 버튼으로 아래 양쪽 모퉁이에 (따로 누르고, 옆으로 밀면 바뀐다)
   const sideDirs = layout.move === "sides" ? (["left", "right"] as const).filter(has) : [];
-  const buttons = [...sideDirs, ...layout.buttons].map((action, i) => {
+  const lefts = new Set(layout.leftButtons);
+  const buttons = [...sideDirs, ...layout.buttons, ...layout.leftButtons].map((action, i) => {
     const side = i < sideDirs.length ? sideDirs[i] : undefined;
+    const hand = lefts.has(action) ? ("left" as const) : ("right" as const);
     const node = el(`border-radius:${side ? "28%" : "50%"};background:${soft(fill, 30)};border:2px solid ${soft(edge, 55)};color:${ink};font:bold 15px ${FONT_FAMILY};display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;word-break:keep-all;overflow:hidden;pointer-events:auto`);
     if (side) node.dataset.side = side;
     else node.dataset.action = action;
     if (side === "right") node.dataset.touch = "sides"; // 이동 조작 표시 (스모크가 이 자리를 밀어 본다)
-    return { action, node, label: def.actions[action]?.label, size: 1, side };
+    return { action, node, label: def.actions[action]?.label, size: 1, side, hand };
   });
   const lit = (action: string, on: boolean) => {
     const b = buttons.find((x) => x.action === action);
@@ -231,12 +234,14 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
       b.size = sideSize;
       Object.assign(b.node.style, { width: `${sideSize}px`, height: `${sideSize}px`, left: `${b.side === "left" ? m : vw - m - sideSize}px`, top: `${vh - m - sideSize}px`, padding: "0" });
     }
-    buttons.filter((b) => !b.side).forEach((b, i) => {
-      const size = i === 0 ? big : u;
-      const { dx, dy } = buttonSpot(i);
-      b.size = size;
-      Object.assign(b.node.style, { width: `${size}px`, height: `${size}px`, left: `${cx - dx * u - size / 2}px`, top: `${cy - dy * u - size / 2}px`, padding: `0 ${Math.round(size * 0.08)}px` });
-    });
+    for (const hand of ["right", "left"] as const)
+      buttons.filter((b) => !b.side && b.hand === hand).forEach((b, i) => {
+        const size = i === 0 ? big : u;
+        const { dx, dy } = buttonSpot(i);
+        const x = hand === "right" ? cx - dx * u : vw - cx + dx * u; // 왼손 버튼은 오른쪽 배치의 거울
+        b.size = size;
+        Object.assign(b.node.style, { width: `${size}px`, height: `${size}px`, left: `${x - size / 2}px`, top: `${cy - dy * u - size / 2}px`, padding: `0 ${Math.round(size * 0.08)}px` });
+      });
     fitLabels();
   };
 
@@ -356,7 +361,7 @@ export function createTouchPad(def: GameDef, sink: TouchSink, onTap: () => void)
     layout: () => current,
     update(state: State) {
       // 판이 끝나면 숨긴다 (게임 종료 화면의 재시작 탭을 막지 않게)
-      const layout = state.status === "playing" ? touchLayout(def, state.scene) : { move: "none" as const, stick: "floating" as const, buttons: [] };
+      const layout = state.status === "playing" ? touchLayout(def, state.scene) : { move: "none" as const, stick: "floating" as const, buttons: [], leftButtons: [] };
       current = layout;
       const next = JSON.stringify(layout);
       if (next !== key) {
