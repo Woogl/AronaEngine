@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { BUILTIN_COMPONENTS, withSystemComponents } from "../engine/sim/components.ts";
 import type { GameDef, SystemRegistry } from "../engine/sim/types.ts";
 import { gameFolders } from "../engine/test/game-dirs.ts";
-import type { Report } from "../engine/sim/params.ts";
+import { dataDecls, type Report } from "../engine/sim/params.ts";
 import { allSystems, modules } from "./modules.ts";
 import { FIXED_EVENTS } from "../engine/sim/validate.ts";
 import { MIGRATIONS, migrateDef, SCHEMA_VERSION, type Migration } from "../engine/sim/migrate.ts";
@@ -22,8 +22,8 @@ import { parseGlb } from "../engine/browser/gltf.ts";
 import { modelBounds } from "../engine/browser/gltf-pose.ts";
 import { gltfToGlb } from "./gltf-pack.ts";
 
-/** 파일 하나씩으로 나눌 수 있는 game.json 의 맵 항목 (폴더 이름 = 항목 이름) */
-export const PART_DIRS = ["components", "prefabs", "scenes", "sprites", "animations", "sounds", "music", "particles", "dialogues"] as const;
+/** 파일 하나씩으로 나눌 수 있는 game.json 의 맵 항목 (폴더 이름 = 항목 이름): 엔진 항목 + 기능 모듈 데이터(dataMap, 예: dialogue 의 dialogues) */
+export const PART_DIRS: readonly string[] = ["components", "prefabs", "scenes", "sprites", "animations", "sounds", "music", "particles", ...dataDecls(allSystems).map((d) => d.key)];
 export const GEN_FILE = "game.gen.json";
 /** Tiled 맵 폴더: "tilemap": { "tiled": "<이름>" } 이 maps/<이름>.json (Tiled JSON) 을 가리킨다 (tools/tiled.ts 가 타일맵으로 바꾼다) */
 export const MAPS_DIR = "maps";
@@ -49,7 +49,7 @@ const readJson = (p: string): unknown => JSON.parse(readFileSync(p, "utf8").repl
 
 /** 항목 파일 하나: 어느 항목 폴더의 어떤 이름인지, 첫 줄 "$schema" 값 (없었으면 undefined. `npm run migrate` 가 같은 자리에 그대로 다시 쓴다) */
 export interface PartFile {
-  part: (typeof PART_DIRS)[number];
+  part: string;
   name: string;
   schemaLine: unknown;
 }

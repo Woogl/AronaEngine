@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "lumina-line",
   "title": "루미나 라인",
   "description": "빛의 소녀 카드를 내보내 레인을 밀고 나가 그림자 기지를 무너뜨리는 2.5D 타워 오펜스.",

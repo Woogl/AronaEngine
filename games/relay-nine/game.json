@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "relay-nine",
   "title": "Relay Nine",
   "description": "로봇이 점거한 우주 중계 기지를 방 하나씩 되찾는 1인칭 슈터.",

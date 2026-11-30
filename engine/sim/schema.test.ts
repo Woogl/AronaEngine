@@ -5,13 +5,7 @@ import { test } from "node:test";
 import { checkSchema, gameSchema, schemaSummary } from "./schema.ts";
 import { builtinSystems } from "./systems.ts";
 
-// schema/ 아래 파일은 생성물이라 커밋하지 않는다 (npm install·npm run check 가 npm run schema 로 만든다).
-// game.json 은 항목 폴더(prefabs/ 등)와 합쳐진 game.gen.json(npm run assemble) 으로 검사한다
-for (const g of readdirSync("games").filter((g) => existsSync(`games/${g}/game.json`))) {
-  test(`[${g}] 조립된 게임 정의가 JSON Schema 를 만족한다`, () => {
-    assert.deepEqual(checkSchema(gameSchema(builtinSystems), JSON.parse(readFileSync(`games/${g}/game.gen.json`, "utf8"))), []);
-  });
-}
+// 샘플 게임의 조립된 정의는 tools/game-schema.test.ts 가 그 게임의 시스템(기능 모듈 데이터 포함)으로 만든 스키마로 검사한다
 
 test("tilemap 은 rows 꼴과 {tiled} 꼴 중 하나: 꼴 안의 잘못된 필드도 잡고, 조립 결과에는 rows 꼴만 남는다", () => {
   const schema = gameSchema(builtinSystems);
