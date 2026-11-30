@@ -279,6 +279,9 @@ function onBar(bar: { x: number; y: number; w: number; h: number; count: number 
   return p.y >= bar.y && p.y < bar.y + bar.h && i >= 0 && i < bar.count ? i : -1;
 }
 
+/** 화면 점 p 가 네모 box 안인지 */
+const inBox = (box: { x: number; y: number; w: number; h: number }, p: { x: number; y: number }) => p.x >= box.x && p.x < box.x + box.w && p.y >= box.y && p.y < box.y + box.h;
+
 const useTools = system(
   {
     ...gridShape,
@@ -289,6 +292,8 @@ const useTools = system(
     bridgeCost: num("물 위에 길(다리)을 놓는 값"),
     taxUp: ref("action"),
     taxDown: ref("action"),
+    taxDownBox: obj({ x: num(), y: num(), w: num(), h: num() }, "HUD 세금 ▼ 자리 (화면 px): use 로 누르면 세율을 내린다 (터치·마우스)"),
+    taxUpBox: obj({ x: num(), y: num(), w: num(), h: num() }, "HUD 세금 ▲ 자리 (화면 px): use 로 누르면 세율을 올린다"),
     tax: pair(num(), "세율 범위 [가장 낮게, 가장 높게] (%)"),
     view: ref("action", "보기 모드를 돌리는 액션"),
     views: num("보기 모드 수 (vars.view 0 ~ views−1)"),
@@ -314,8 +319,15 @@ const useTools = system(
     let target = ctx.pointer, barSlot = -1;
     if (ctx.pointer && iso) {
       const sp = isoProject(iso, ctx.pointer.x, ctx.pointer.y);
-      barSlot = onBar(p.bar, { x: (sp.x - cam.x) * cam.zoom, y: (sp.y - cam.y) * cam.zoom });
+      const scr = { x: (sp.x - cam.x) * cam.zoom, y: (sp.y - cam.y) * cam.zoom };
+      barSlot = onBar(p.bar, scr);
       if (barSlot >= 0) target = undefined;
+      // HUD 의 세금 ▼·▲ 를 누르면 세율을 바꾸고 그 칸에는 도구를 쓰지 않는다
+      const taxStep = inBox(p.taxDownBox, scr) ? -1 : inBox(p.taxUpBox, scr) ? 1 : 0;
+      if (taxStep) {
+        target = undefined;
+        if (ctx.pressed.has(p.use)) v[V.tax] = clamp(v[V.tax] + taxStep, p.tax[0], p.tax[1]);
+      }
     }
     if (!ctx.pointer) for (const t of ctx.tables(C.eye)) if (t.ids.length) target = { x: core(t).x[0], y: core(t).y[0] };
     let tool = v[V.tool];

@@ -9,7 +9,7 @@ import type { SystemRegistry } from "./types.ts";
 export const crowdSystems: SystemRegistry = {
   separate: system(
     { tag: tags(), strength: opt(num(), 1), mass: opt(ref("numberField")), walk: opt(bool(), false) },
-    "무리 흩기: tag 끼리 몸(collider.w 지름의 원)이 겹치면 서로 민다 (strength: 틱마다 푸는 비율, mass: 무게 필드). walk 면 nav 의 걷는 칸 안에 둔다",
+    "tag 끼리 겹친 몸(지름 collider.w)을 서로 민다 (mass: 무게 필드). walk 면 nav 의 걷는 칸 안에 둔다",
     (ctx, p) => {
       const tables = ctx.tables(p.tag);
       let widest = 0;

@@ -1,17 +1,64 @@
 // 파티클·파문 연출. 시뮬레이션 이벤트(위치 포함)를 보고 브라우저에서만 그린다. State 에 들어가지 않으므로 결정론·해시와 무관.
 // 그래도 스크린샷이 매번 같도록 자체 시드 난수를 쓴다.
+import { moveDebris, pieceTurn, type Blocks, type Piece } from "./debris.ts";
 import { MAX_RIPPLES } from "./render-post.ts";
 import type { DrawCmd, Frame } from "../sim/draw.ts";
 import type { View3d } from "../sim/camera.ts";
 import { sceneDef, scenePost } from "../sim/world.ts";
+import { tileAt } from "../sim/tilemap.ts";
+import { floorHeight } from "../sim/terrain.ts";
 import { core, fieldCol, numCol } from "../sim/ecs.ts";
 import type { GameDef, GameEvent, ParticleDef, PostDef, SolidSpriteDef, State, TransitionDef, Vec } from "../sim/types.ts";
 import { clamp } from "../sim/math.ts";
 
-/** 파티클 하나. z 가 있으면 3D 씬의 것 (z 는 높이, 중력은 아래(−z)로, 그림은 빛을 받지 않는 작은 상자 입체) */
+/** 파티클 하나. z 가 있으면 3D 씬의 것 (z 는 높이, 중력은 아래(−z)로, 그림은 빛을 받지 않는 작은 상자 입체). piece: solid 파티클의 부딪히는 몸 (자리·속도는 거기에) */
 interface P {
   x: number; y: number; vx: number; vy: number; z?: number; vz: number;
   age: number; lifespan: number; size: number; color: string; g: number; blend?: ParticleDef["blend"]; stretch: number;
+  piece?: Piece;
+}
+
+/** solid 파티클이 사라지기 전 흐려지는 몫 (수명의 끝 이만큼만: 떨어진 조각이 바닥에 한동안 그대로 남는다) */
+const SOLID_FADE = 0.25;
+/** 투명도: 보통 파티클은 수명 내내 흐려지고, solid 파티클은 끝 SOLID_FADE 동안만 */
+const fadeOf = (p: P) => Math.max(0, Math.min(1, p.piece ? (1 - p.age / p.lifespan) / SOLID_FADE : 1 - p.age / p.lifespan));
+/** solid 파티클의 기본 탄성 */
+const SOLID_BOUNCE = 0.35;
+/** solid 파티클이 처음 도는 빠르기의 끝 (도/초) */
+const SOLID_SPIN = 720;
+/** 지금 씬에서 solid 파티클을 막는 것: solid 타일, 강체(rigid·rigid3d 모듈의 몸) 상자, 3D 는 바닥·지형 */
+function blocksOf(def: GameDef, at: Pick<State, "scene" | "ecs">): Blocks {
+  const d = sceneDef(def, at.scene), ts = d.tilemap?.tileSize ?? 1;
+  const boxes: number[] = []; // 상자마다 x0, y0, x1, y1, z0, z1 (2D 는 z 가 ±무한)
+  for (const t of at.ecs.tables) {
+    const flat = t.components.includes("body_state"), deep = t.components.includes("body3d_state");
+    if (!flat && !deep) continue;
+    const c = core(t), hz = numCol(t, "height.z"), tall = numCol(t, "height.tall"), solid = fieldCol(t, "body.solid");
+    const turn = numCol(t, "body.angle"), look = numCol(t, "look.angle"), tw = numCol(t, "tilt.w"), tx = numCol(t, "tilt.x"), ty = numCol(t, "tilt.y"), tz = numCol(t, "tilt.z");
+    for (let r = 0; r < t.ids.length; r++) {
+      if (solid?.[r] === false) continue; // 아무것과도 부딪히지 않는 몸 (핀으로만 이어진 줄 고리)
+      // 돌아간 몸은 돌아간 상자를 감싸는 상자로. 2D 는 body.angle, 3D 는 rigid-3d 처럼 tilt 의 z 축 둘레 돌림(없으면 look.angle). 3D 의 앞뒤·옆 기울기는 보지 않는다
+      let a = ((deep ? (look?.[r] ?? 0) : (turn?.[r] ?? 0)) * Math.PI) / 180;
+      if (deep && tw) {
+        const qx = tx?.[r] ?? 0, qy = ty?.[r] ?? 0, qz = tz?.[r] ?? 0, qw = tw[r];
+        a = Math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz));
+      }
+      const cs = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+      const hw = (c.w[r] / 2) * cs + (c.h[r] / 2) * sn, hh = (c.w[r] / 2) * sn + (c.h[r] / 2) * cs;
+      const z0 = deep ? (hz?.[r] ?? 0) : -Infinity, z1 = deep ? z0 + (tall?.[r] ?? 0) : Infinity;
+      boxes.push(c.x[r] - hw, c.y[r] - hh, c.x[r] + hw, c.y[r] + hh, z0, z1);
+    }
+  }
+  return {
+    hits(x0, y0, x1, y1, z0 = 0, z1 = 0) {
+      for (let i = 0; i < boxes.length; i += 6) if (x0 < boxes[i + 2] && x1 > boxes[i] && y0 < boxes[i + 3] && y1 > boxes[i + 1] && z0 < boxes[i + 5] && z1 > boxes[i + 4]) return true;
+      if (!d.tilemap || z1 !== 0) return false; // 3D 씬은 타일로 막지 않는다
+      for (let ty = Math.floor(y0 / ts); ty <= Math.floor((y1 - 0.001) / ts); ty++)
+        for (let tx = Math.floor(x0 / ts); tx <= Math.floor((x1 - 0.001) / ts); tx++) if (tileAt(d, tx, ty).solid) return true;
+      return false;
+    },
+    floor: (x, y) => floorHeight(d, x, y) ?? 0,
+  };
 }
 
 const RIPPLE_LIFE = 0.7; // 파문이 퍼지는 시간 (초)
@@ -96,11 +143,17 @@ export function createFx(def: GameDef) {
     const sp = d.speed[0] + rnd() * ((d.speed[1] ?? d.speed[0]) - d.speed[0]);
     const up = z === undefined ? 0 : spread >= 2 * Math.PI ? Math.asin(rnd() * 2 - 1) : (rnd() - 0.5) * Math.min(spread, Math.PI);
     const flat = Math.cos(up) * sp;
-    ps.push({
+    const p: P = {
       x, y, vx: Math.cos(a) * flat, vy: Math.sin(a) * flat, ...(z === undefined ? {} : { z }), vz: Math.sin(up) * sp,
       age: 0, lifespan: d.lifespan * (0.6 + rnd() * 0.4), size: d.size ?? 4, stretch: d.stretch ?? 1,
       color: d.colors[Math.floor(rnd() * d.colors.length)], g: d.gravity ?? 0, blend: d.blend,
-    });
+    };
+    if (d.solid) {
+      // 도는 축은 고르게 아무 쪽 (3D), 빠르기는 ±SOLID_SPIN 안
+      const az = rnd() * 2 - 1, t = rnd() * 2 * Math.PI, ring = Math.sqrt(1 - az * az);
+      p.piece = { x: p.x, y: p.y, ...(z === undefined ? {} : { z }), vx: p.vx, vy: p.vy, vz: p.vz, size: p.size, g: p.g, bounce: d.bounce ?? SOLID_BOUNCE, angle: rnd() * 360, spin: (rnd() * 2 - 1) * SOLID_SPIN, ax: ring * Math.cos(t), ay: ring * Math.sin(t), az, grounded: false };
+    }
+    ps.push(p);
   };
   const burst = (name: string, x: number, y: number, z?: number) => {
     const d = def.particles?.[name];
@@ -183,14 +236,23 @@ export function createFx(def: GameDef) {
     },
     /** 지금 화면 흔들림 오프셋 */
     shakeOffset: () => offset,
-    update(dt: number) {
+    /** dt 초 흐르게 한다. at: 지금 씬 (solid 파티클이 그 씬의 타일·강체·바닥에 부딪힌다. 없으면 막는 것 없이) */
+    update(dt: number, at?: Pick<State, "scene" | "ecs">) {
       if (transition && (transition.age += dt) >= (transition.def.seconds ?? TRANSITION_SECONDS)) transition = undefined;
       for (const f of flashes) f.age += dt;
       flashes = flashes.filter((f) => f.age < (f.def.seconds ?? FLASH_SECONDS));
       shake *= Math.exp(-dt * 12);
       offset = shake < 0.5 ? { x: 0, y: 0 } : { x: (rnd() * 2 - 1) * shake, y: (rnd() * 2 - 1) * shake };
+      let blocks: Blocks | undefined;
       for (const p of ps) {
         p.age += dt;
+        const pc = p.piece;
+        if (pc) {
+          moveDebris(pc, dt, (blocks ??= at ? blocksOf(def, at) : { hits: () => false }));
+          (p.x = pc.x), (p.y = pc.y), (p.vx = pc.vx), (p.vy = pc.vy), (p.vz = pc.vz);
+          if (pc.z !== undefined) p.z = pc.z;
+          continue;
+        }
         if (p.z === undefined) p.vy += p.g * dt;
         else p.vz -= p.g * dt; // 3D: 중력은 아래로
         p.x += p.vx * dt;
@@ -250,10 +312,16 @@ export function createFx(def: GameDef) {
         const mesh = solidOf(p);
         let g = groups.get(mesh);
         if (!g) groups.set(mesh, (g = { color: p.color, at: [] }));
+        if (p.piece) {
+          // 부딪히는 조각: 상자 가운데(z) 둘레로 돈 자세. 그림의 원점은 바닥 가운데라 돌아간 뒤의 바닥 자리를 넘긴다
+          const [qx, qy, qz, qw] = pieceTurn(p.piece), half = p.size / 2;
+          g.at.push(p.x - 2 * (qx * qz + qw * qy) * half, p.y - 2 * (qy * qz - qw * qx) * half, p.z - half + 2 * (qx * qx + qy * qy) * half, 1, fadeOf(p), qx, qy, qz, qw);
+          continue;
+        }
         // 상자의 +x 를 날아가는 쪽으로 돌리는 쿼터니언 (거의 반대쪽이면 z 축 둘레 반 바퀴)
         const len = Math.hypot(p.vx, p.vy, p.vz), [dx, dy, dz] = len > 0 ? [p.vx / len, p.vy / len, p.vz / len] : [1, 0, 0];
         const [qy, qz, qw] = dx < -0.9999 ? [0, 1, 0] : [-dz, dy, 1 + dx], ql = Math.hypot(qy, qz, qw);
-        g.at.push(p.x, p.y, p.z, 1, Math.max(0, 1 - p.age / p.lifespan), 0, qy / ql, qz / ql, qw / ql);
+        g.at.push(p.x, p.y, p.z, 1, fadeOf(p), 0, qy / ql, qz / ql, qw / ql);
       }
       for (const [mesh, g] of groups) out.push({ k: "mesh", mesh, view: view!, color: g.color, at: Float32Array.from(g.at), unlit: true });
       return out.concat(ps.filter((p) => p.z === undefined).map((p) => ({
@@ -263,8 +331,9 @@ export function createFx(def: GameDef) {
         w: p.size,
         h: p.size,
         color: p.color,
-        alpha: Math.max(0, 1 - p.age / p.lifespan),
+        alpha: fadeOf(p),
         ...(p.blend && p.blend !== "normal" ? { blend: p.blend } : {}),
+        ...(p.piece && p.piece.angle % 360 !== 0 ? { angle: p.piece.angle % 360 } : {}),
       })));
     },
     get count() {

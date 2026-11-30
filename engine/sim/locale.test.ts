@@ -100,3 +100,43 @@ test("다국어 검증: 빠진 번역, 없는 키·변수, 겹친 언어, 이름
   delete none.locale;
   assert.match(validateDef(none, systems).join("\n"), /hud: locale\.strings 에 없는 문자열 \{@title\}/);
 });
+
+test("장치별 글: {@키} 는 지금 입력 장치(keys·touch·pad)의 글, 빠진 장치는 keys 의 글. 장치는 State 가 아니라 그리기 옵션이다", () => {
+  const d = base();
+  d.locale!.strings.start = { keys: ["Space 로 시작", "Press Space"], touch: ["탭해서 시작", "Tap to start"] };
+  assert.deepEqual(validateDef(d, systems), []);
+  const s = createState(d, 1);
+  assert.equal(renderText(d, s, "{@start}"), "Space 로 시작", "기본은 keys");
+  assert.equal(renderText(d, s, "{@start}", "touch"), "탭해서 시작");
+  assert.equal(renderText(d, s, "{@start}", "pad"), "Space 로 시작", "pad 글이 없으면 keys 의 글");
+  d.hud = [{ text: "{@start}", x: 0, y: 0 }];
+  const shown = (device?: "keys" | "touch" | "pad") => buildFrame(d, s, { device }).cmds.flatMap((c) => (c.k === "text" ? [c.text] : []));
+  assert.deepEqual(shown("touch"), ["탭해서 시작"]);
+  assert.deepEqual(shown(), ["Space 로 시작"]);
+});
+
+test("언어가 하나인 locale: langs·var 없이 글을 문자열 하나로 적는다 (장치별 글도)", () => {
+  const d = base();
+  d.locale = { strings: { start: { keys: "Space · 클릭으로 시작", touch: "탭해서 시작", pad: "A 로 시작" }, title: "아로나 런", coins: "코인 {coins}" } };
+  assert.deepEqual(validateDef(d, systems), []);
+  const s = createState(d, 1);
+  assert.equal(renderText(d, s, "{@title}: {@start}", "pad"), "아로나 런: A 로 시작");
+  assert.equal(renderText(d, s, "{@start}", "touch"), "탭해서 시작");
+  d.locale = { strings: { a: ["배열"], b: { touch: "x" } as never, c: { keys: "k", mouse: "m" } as never, e: "" } };
+  const errs = validateDef(d, systems).join("\n");
+  assert.match(errs, /locale\.strings\.a: 언어가 하나\(langs 없음\)면 글은 빈 글이 아닌 문자열 하나/);
+  assert.match(errs, /locale\.strings\.b: 장치별 글은 keys/);
+  assert.match(errs, /locale\.strings\.c\.mouse: 입력 장치는 keys·touch·pad/);
+  assert.match(errs, /locale\.strings\.e: 언어가 하나/);
+  d.locale = { langs: ["ko"], strings: {} } as never;
+  assert.match(validateDef(d, systems).join("\n"), /locale: langs 와 var 는 함께/);
+});
+
+test("변수 값이 {@키} 면 (게임 TS 가 고른 안내) 그 문자열도 지금 장치·언어로 바꾼다 (한 번만)", () => {
+  const d = base();
+  d.locale!.strings.tip = { keys: ["Z 로 점프 {coins}", "Z to jump"], touch: ["점프 버튼 {coins}", "Jump button"] };
+  const s = { vars: { lang: "ko", coins: 2, hint: "{@tip}", loop: "{hint}" }, players: [] };
+  assert.equal(renderText(d, s, "> {hint}", "touch"), "> 점프 버튼 2");
+  assert.equal(renderText(d, s, "> {hint}"), "> Z 로 점프 2");
+  assert.equal(renderText(d, s, "{loop}"), "{hint}", "변수 속 변수는 더 풀지 않는다");
+});

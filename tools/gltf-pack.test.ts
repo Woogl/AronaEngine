@@ -1,11 +1,11 @@
 // glTF 가져오기 테스트: .gltf → .glb 묶기, .glb 읽기(노드 순서·스킨·모프·애니메이션), 자세 계산(엔진 좌표·감는 순서), 조립의 models/.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { parseGlb } from "../engine/browser/gltf.ts";
-import { clipTime, modelBounds, poseModel } from "../engine/browser/gltf-pose.ts";
+import { parseGlb, type GltfModel } from "../engine/browser/gltf.ts";
+import { clipTime, modelBounds, poseModel, RIG_SKIN_FLOATS, rigModel, rigPose, type PoseFrom } from "../engine/browser/gltf-pose.ts";
 import { MESH_VERTEX_FLOATS } from "../engine/browser/mesh-build.ts";
 import { assembleGame } from "./assemble.ts";
 import { gltfToGlb, makeGlb } from "./gltf-pack.ts";
@@ -184,6 +184,55 @@ test("자세: 거울처럼 뒤집는 노드의 삼각형은 감는 순서를 한
   assert.equal(face([1, 1, 1]), -1);
   assert.equal(face([-1, 1, 1]), -1);
   assert.equal(face([-1, -1, 1]), 1, "y 까지 뒤집으면 면도 +z 로");
+});
+
+/** rigModel·rigPose 의 결과를 GPU 셰이더와 같은 식으로 옮겨 (행렬을 가중치로 섞는다) poseModel 과 견준다. 돌려주는 값은 가장 큰 자리 차이와 감싸는 공 밖으로 나간 거리 */
+function rigGap(m: GltfModel, scale: number, clip: string | undefined, seconds: number, from?: PoseFrom) {
+  const rig = rigModel(m, { rough: 0.5 });
+  assert.ok(rig);
+  const out = new Float32Array(16 + rig.count * 16), at = 16;
+  const bound = rigPose(m, rig, scale, clip ? m.clips[clip] : undefined, seconds, from, out, at);
+  const cpu = poseModel(m, scale, clip ? m.clips[clip] : undefined, seconds, from, { rough: 0.5 });
+  assert.equal(rig.parts.length, cpu.length);
+  let gap = 0, outside = 0;
+  rig.parts.forEach((part, i) => {
+    assert.deepEqual([...part.indices], [...cpu[i].indices], "삼각형 번호");
+    for (let v = 0; v * MESH_VERTEX_FLOATS < part.vertices.length; v++) {
+      const o = v * MESH_VERTEX_FLOATS, k = v * RIG_SKIN_FLOATS, mtx = new Float64Array(16);
+      for (let c = 0; c < 4; c++) for (let e = 0; e < 16; e++) mtx[e] += out[at + part.skin[k + c] * 16 + e] * part.skin[k + 4 + c];
+      const [x, y, z] = [part.vertices[o], part.vertices[o + 1], part.vertices[o + 2]], [nx, ny, nz] = [part.vertices[o + 3], part.vertices[o + 4], part.vertices[o + 5]];
+      const pos = [0, 1, 2].map((r) => mtx[r] * x + mtx[4 + r] * y + mtx[8 + r] * z + mtx[12 + r]);
+      const nor = [0, 1, 2].map((r) => mtx[r] * nx + mtx[4 + r] * ny + mtx[8 + r] * nz), len = Math.hypot(nor[0], nor[1], nor[2]) || 1;
+      for (let r = 0; r < 3; r++) gap = Math.max(gap, Math.abs(pos[r] - cpu[i].vertices[o + r]), Math.abs(nor[r] / len - cpu[i].vertices[o + 3 + r]));
+      for (let r = 6; r < MESH_VERTEX_FLOATS; r++) assert.equal(part.vertices[o + r], cpu[i].vertices[o + r], "색·UV·재질은 그대로");
+      if (bound) outside = Math.max(outside, Math.hypot(pos[0] - bound.x, pos[1] - bound.y, pos[2] - bound.z) - bound.r);
+    }
+  });
+  return { gap, outside, bound, count: rig.count };
+}
+
+test("뼈대로 옮기기 (GPU): rigModel 의 꼭짓점을 rigPose 의 행렬로 옮기면 poseModel 과 같고, 감싸는 공이 모든 꼭짓점을 덮는다", () => {
+  const lean = parseGlb(makeGlb(skinned().json, skinned().bin));
+  for (const [seconds, from] of [[0, undefined], [0.5, undefined], [1, { clip: lean.clips.Lean, seconds: 0, mix: 0.25 }]] as const) {
+    const { gap, outside, count } = rigGap(lean, 3, "Lean", seconds, from);
+    assert.ok(gap < 1e-5 && outside < 1e-5, `${seconds} 초: 차이 ${gap}, 공 밖 ${outside}`);
+    assert.equal(count, 3, "메시 노드 1 + 뼈 2");
+  }
+  // 뼈에 묶이지 않은 조각은 제 노드의 행렬 하나로 옮긴다 (거울처럼 뒤집는 노드도)
+  const { json, bin } = morphed();
+  const plain = { ...json, meshes: [{ primitives: [{ attributes: json.meshes[0].primitives[0].attributes }] }], animations: undefined };
+  for (const scale of [[1, 1, 1], [-1, 2, 1]]) assert.ok(rigGap(parseGlb(makeGlb({ ...plain, nodes: [{ name: "tri", mesh: 0, scale, translation: [1, 2, 3] }] }, bin)), 2, undefined, 0).gap < 1e-5);
+  assert.equal(rigModel(parseGlb(makeGlb(json, bin))), undefined, "모프 타깃이 있는 모델은 poseModel 로 옮긴다");
+});
+
+test("뼈대로 옮기기 (GPU): 샘플 게임의 움직이는 모델도 CPU 자세와 같다", () => {
+  for (const [file, clip] of [["games/hookwing/models/walker_a.glb", "walk"], ["games/cinder-oath/models/knight.glb", "Running_A"]]) {
+    const b = readFileSync(file), m = parseGlb(new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
+    for (const seconds of [0, 0.31]) {
+      const { gap, outside, bound } = rigGap(m, 20, clip, seconds, { clip: m.clips[Object.keys(m.clips)[1]], seconds: 0.2, mix: 0.6 });
+      assert.ok(gap < 2e-3 && outside < 1e-3 && bound, `${file} ${seconds} 초: 차이 ${gap}, 공 밖 ${outside}`);
+    }
+  }
 });
 
 test(".gltf 묶기: 옆 파일(.bin·그림)과 data URI 를 BIN 하나로 모으고 그림은 bufferView 로 바꾼다", () => {

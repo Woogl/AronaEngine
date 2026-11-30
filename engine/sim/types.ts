@@ -358,6 +358,8 @@ export interface ParticleDef {
   spread?: number; // 퍼짐 각도(도), 기본 360
   blend?: Blend; // 섞는 방식, 기본 normal. add 면 겹칠수록 밝게 (불꽃·빛)
   stretch?: number; // 3D 씬에서 날아가는 쪽으로 size 의 몇 배 길이로 늘인다 (꼬리·궤적), 기본 1
+  solid?: boolean; // 부딪히는 조각: solid 타일·강체(rigid·rigid3d 의 몸)·3D 바닥과 지형에 부딪혀 튀고 구르다 멈추고, 수명 끝에만 흐려진다 (파편·탄피·돌 부스러기). 화면 연출 전용이라 State·해시와 무관, 조각끼리는 부딪히지 않는다
+  bounce?: number; // solid 조각의 탄성 (0 이면 안 튀고 1 이면 그대로), 기본 0.35
 }
 
 /** 섞는 방식: normal 덮기 (기본), add 더하기 (빛·네온, 겹칠수록 밝다), multiply 곱하기 (그림자·물감, 겹칠수록 어둡다), screen 스크린 (부드러운 빛) */
@@ -513,13 +515,26 @@ export interface PlayersDef {
   keys?: Record<string, string[]>[];
 }
 
-/** 다국어 글. 글(HUD text)에서 `{@키}` 로 쓰면 지금 언어의 문자열이 나온다. 고른 언어는 문자열 변수(langs 의 언어 코드)다 */
+/** 다국어 글. 글(HUD text)에서 `{@키}` 로 쓰면 지금 언어·지금 입력 장치의 문자열이 나온다. 고른 언어는 문자열 변수(langs 의 언어 코드)다 */
 export interface LocaleDef {
-  langs: string[]; // 언어 코드 (예: ["ko", "en"]). 첫 번째가 기본 언어
-  var: string; // 지금 언어 코드(langs 의 하나)를 담은 문자열 vars 이름. 게임 시스템이 바꾸고, save.vars 에 넣으면 다음에도 남는다
-  /** 키 → 언어별 글 (langs 와 같은 순서·같은 개수). 글 안에 `{변수}` 를 쓸 수 있다 */
-  strings: Record<string, string[]>;
+  langs?: string[]; // 언어 코드 (예: ["ko", "en"]). 첫 번째가 기본 언어. 없으면 언어가 하나라 글을 문자열 하나로 적는다 (var 도 함께 뺀다)
+  var?: string; // 지금 언어 코드(langs 의 하나)를 담은 문자열 vars 이름. 게임 시스템이 바꾸고, save.vars 에 넣으면 다음에도 남는다
+  /** 키 → 글. 글 안에 `{변수}` 를 쓸 수 있다. 입력 장치마다 다른 글(조작 안내)은 { keys, touch, pad } 로 나눈다 */
+  strings: Record<string, LocaleText | DeviceText>;
 }
+
+/** 언어별 글: langs 가 있으면 langs 와 같은 순서·같은 개수의 배열, 없으면 문자열 하나 */
+export type LocaleText = string | string[];
+
+/** 입력 장치마다 다른 글: keys(키보드·마우스)는 꼭, touch·pad 가 없으면 keys 의 글 */
+export interface DeviceText {
+  keys: LocaleText;
+  touch?: LocaleText;
+  pad?: LocaleText;
+}
+
+/** 사람이 마지막으로 쓴 입력 장치: keys = 키보드·마우스, touch = 터치 화면, pad = 게임패드. 브라우저만 알고 State 에는 없다 (보이는 글만 바뀐다) */
+export type InputDevice = "keys" | "touch" | "pad";
 
 /** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 가져온 PNG 의 한 조각(image+frame), 뼈대(size+bones), 3D 입체(solids), 또는 3D 모델(model) */
 export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef | RigSpriteDef | SolidSpriteDef | ModelSpriteDef;
@@ -886,7 +901,7 @@ export interface Ctx {
   alive(id: number): boolean;
   /** 길 찾기 (game.json nav): from 에서 to 로 걸어가며 차례로 지나갈 점들 (마지막이 도착점, 곧장 걸어갈 수 있으면 점 하나, 이미 도착점이면 빈 목록). 못 걷는 자리는 가장 가까운 걸을 수 있는 자리로 옮겨서 찾고, 이어진 길이 없으면 to 에 가장 가까이 가는 길 */
   path(from: Vec, to: Vec): Vec[];
-  /** 흐름장 (nav): from 에서 to 로 지금 향할 쪽 (길이 1, 도착·길 없음은 0·0). 목표마다 한 번만 계산한다 */
+  /** 흐름장 (nav): to 로 가려면 from 에서 향할 쪽 (길이 1, 도착·길 없음은 0·0). 목표마다 한 번 계산 */
   flow(from: Vec, to: Vec): Vec;
   /** "컴포넌트.필드" 에 값을 쓴다. 컴포넌트가 없으면 기본값으로 붙인다 (이 시스템이 끝난 뒤 반영) */
   setField(id: number, path: string, value: Scalar): void;

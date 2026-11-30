@@ -17,6 +17,7 @@ import { buildFrame, cursorCmds, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
+import { trackInputDevice } from "./device.ts";
 import { applySaves, saveInfo, type SaveStore } from "../sim/save.ts";
 import { createState, hashState, musicClock, sceneDef, step } from "../sim/world.ts";
 import { createRecords } from "./records.ts";
@@ -285,6 +286,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     if (state.status !== "playing") again();
   });
   const touchPad = shouldShowTouch() ? createTouchPad(def, input.touch, () => audio.unlock()) : undefined;
+  const device = trackInputDevice(touchPad ? "touch" : "keys"); // 조작 안내 글을 고르는 마지막 입력 장치 (State 밖)
 
   const tick = (actions: string[]) => {
     truncate(timeline, at); // 되감은 자리에서 다시 돌리면 그 뒤 기록은 버린다
@@ -326,7 +328,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       const cursor = custom ? input.cursorAt() : undefined;
       const css = custom ? "none" : "";
       if (canvas.style.cursor !== css) canvas.style.cursor = css;
-      shown = buildFrame(def, ghosts && !watch ? ghosts.view(state) : state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(orbitView(sceneDef(def, state.scene), state.camera, state.vars)), overlay: inspector.worldCmds(), measure: renderer.measure });
+      shown = buildFrame(def, ghosts && !watch ? ghosts.view(state) : state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(orbitView(sceneDef(def, state.scene), state.camera, state.vars)), overlay: inspector.worldCmds(), measure: renderer.measure, device: device.current() });
       const frame = fx.withScreenFx(shown); // 커서는 전환 연출 위에, 지금 자리에
       renderer.draw(cursor ? { ...frame, cmds: frame.cmds.concat(cursorCmds(def, state, cursor, aspect)) } : frame);
     } catch (e) {
@@ -366,7 +368,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       const mine = input.read();
       tick(watch ? (watch.inputs[at] ?? []) : mine);
       fx.emit(state, 1 / def.tickRate);
-      fx.update(1 / def.tickRate);
+      fx.update(1 / def.tickRate, state);
       draw();
     },
   });
@@ -502,7 +504,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     if (paused || decoding) acc = 0;
     else {
       fx.emit(state, elapsed / 1000);
-      fx.update(elapsed / 1000);
+      fx.update(elapsed / 1000, state);
     }
     draw();
     inspector.update(now, rendererState);
@@ -541,7 +543,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       for (let i = 0; i < n && state.status === "playing"; i++) {
         tick(actions);
         fx.emit(state, 1 / def.tickRate);
-        fx.update(1 / def.tickRate);
+        fx.update(1 / def.tickRate, state);
       }
       draw();
       return api.getState();
@@ -582,6 +584,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     resetKeys: () => keymap.reset(),
     /** 지금 보이는 터치 조작 배치 { move, stick, buttons, leftButtons } (터치 화면이 아니면 undefined, ?touch=1 로 켠다) */
     touch: () => touchPad?.layout(),
+    /** 사람이 마지막으로 쓴 입력 장치 "keys"(키보드·마우스)·"touch"·"pad": 화면의 조작 안내 글(locale.strings 의 장치별 글)이 이것을 따른다 */
+    device: () => device.current(),
     /** 화면에 떠 있는 파티클 수 */
     particles: () => fx.count,
     /** 저장 데이터 삭제 (save.vars 변수와 진행 저장 슬롯 모두. 바로 기본값으로 새 판) */

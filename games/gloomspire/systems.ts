@@ -98,12 +98,12 @@ function dropSlashes(ctx: Ctx, owner: number) {
  * 방향으로 갈래: up 을 누르면 위 베기(aim 1), 땅에서 down 이면 숙여 베기(aim 2), 공중에서 down 이면 아래 찍기(aim 3: 땅에 닿거나 적을 벨 때까지 plungeFall 로 내려꽂으며 칼날이 계속 나온다).
  * 땅에서 휘두르는 중(strikeAt 뒤)에 다시 누르면 끝나자마자 두 번째 타(찌르기, combo 1)가 쿨다운 없이 나간다.
  * 땅에서 down 을 누르고 있으면 숙인다 (몸 높이 crouchH, 위가 막혀 있으면 일어서지 않는다). 공중에서 벽 쪽을 누르며 턱 끝이 머리 아래 grabTop~grabBottom px 에 오면
- * 턱을 잡고 climbTicks 동안 올라선다. 맞은 뒤 stun 동안은 knock 쪽으로 knockSpeed 로 밀려나고 조작이 안 먹는다. 땅에 서 있으면 그 자리를 용암에서 돌아올 곳(safeX·safeY)으로 적는다
+ * 턱을 잡고 climbTicks 동안 올라선다. 맞은 뒤 경직(knock.ticks, knockback 모듈) 동안은 베기·숙이기·미끄러지기를 못 한다 (밀려나는 속도는 knocked). 땅에 서 있으면 그 자리를 용암에서 돌아올 곳(safeX·safeY)으로 적는다
  */
 const heroAct = system(
   {
     attack: ref("action"), up: ref("action"), down: ref("action"), left: ref("action"), right: ref("action"), slash: ref("prefab"),
-    attackTicks: num(), strikeAt: num(), cooldownTicks: num(), knockSpeed: num(), standH: num(), crouchH: num(), plungeFall: num(),
+    attackTicks: num(), strikeAt: num(), cooldownTicks: num(), standH: num(), crouchH: num(), plungeFall: num(),
     grabTop: num(), grabBottom: num(), climbTicks: num(), swingEvent: emits(), climbEvent: emits(), dash: ref("action"), slideSpeed: num(), slideEnd: num(), slideTicks: num(), slideRest: num(),
     slideEvent: emits(), jump: ref("action"), wallFall: num(), wallJump: num(), wallKick: num(), kickTicks: num(), clingGrace: num(), wallEvent: emits(),
   },
@@ -115,18 +115,17 @@ const heroAct = system(
     for (const t of ctx.tables(C.hero)) {
       const c = core(t);
       const col = (f: string) => numCol(t, f);
-      const [atk, cd, stun, knock, safeX, safeY] = [col(F.hero.atk), col(F.hero.cd), col(F.hero.stun), col(F.hero.knock), col(F.hero.safeX), col(F.hero.safeY)];
+      const [atk, cd, stun, safeX, safeY] = [col(F.hero.atk), col(F.hero.cd), col(F.knock.ticks), col(F.hero.safeX), col(F.hero.safeY)];
       const [aim, combo, queued, crouch, climb, toss, slide] = [col(F.hero.aim), col(F.hero.combo), col(F.hero.queued), col(F.hero.crouch), col(F.hero.climb), col(F.hero.toss), col(F.hero.slide)];
       const [fromX, fromY, toX, toY] = [col(F.hero.fromX), col(F.hero.fromY), col(F.hero.toX), col(F.hero.toY)];
       const [claw, cling, clingT, kick] = [col(F.hero.claw), col(F.hero.cling), col(F.hero.clingT), col(F.hero.kick)];
       const air = col(F.jumper.air);
       const dashing = col(F.dash.ticks);
-      if (!atk || !cd || !stun || !knock || !safeX || !safeY || !aim || !combo || !queued || !crouch || !climb || !toss || !slide || !fromX || !fromY || !toX || !toY || !claw || !cling || !clingT || !kick) continue;
+      if (!atk || !cd || !stun || !safeX || !safeY || !aim || !combo || !queued || !crouch || !climb || !toss || !slide || !fromX || !fromY || !toX || !toY || !claw || !cling || !clingT || !kick) continue;
       for (let r = 0; r < t.ids.length; r++) {
         const id = t.ids[r];
         const ground = !!c.onGround[r];
         if (cd[r] > 0) cd[r] -= 1;
-        if (stun[r] > 0) stun[r] -= 1;
         if (toss[r] > 0) toss[r] -= 1;
         // 턱 오르기: 잡은 자리에서 턱 위로 옮겨 가는 동안 다른 조작은 없다
         if (climb[r] > 0) {
@@ -197,7 +196,6 @@ const heroAct = system(
         if (crouch[r] && slide[r] <= 0 && held(p.left) !== held(p.right)) c.facing[r] = held(p.left) ? -1 : 1; // 숙인 채 돌아선다 (좁은 틈에서 되돌아 미끄러지게)
         if (slide[r] > 0) c.vx[r] = face(c.facing[r]) * p.slideSpeed * (p.slideEnd + ((1 - p.slideEnd) * slide[r]) / p.slideTicks);
         else if (crouch[r] || (atk[r] > 0 && ground && aim[r] !== 3)) c.vx[r] = 0;
-        if (stun[r] > 0) c.vx[r] = knock[r] * p.knockSpeed;
         // 벽 타기 (hero.claw): 공중에서 옆 벽 쪽을 누르면 벽에 붙어 떨어질 때는 wallFall 로 천천히 미끄러진다 (cling = 붙은 쪽).
         // 붙어 있거나 막 떨어진 지 clingGrace 틱 안에 점프를 누르면 벽 반대쪽 위로 차고 오른다 (kickTicks 동안 반대쪽으로, 공중 점프 수는 처음으로)
         const wallAt = (sd: number) => solid(c.x[r] + sd * (c.w[r] / 2 + 2), c.y[r] - c.h[r] / 4) && solid(c.x[r] + sd * (c.w[r] / 2 + 2), c.y[r] + c.h[r] / 4);
@@ -281,7 +279,7 @@ const pose = system({ tag: ref("component") }, "hero.pose 를 맞음·턱 오르
   for (const t of ctx.tables(p.tag)) {
     const c = core(t);
     const out = fieldCol(t, F.hero.pose), motion = fieldCol(t, F.motion.state);
-    const [atk, stun, dashing, aim, combo, crouch, climb, toss, slide, tossAim, clingT, kick] = [F.hero.atk, F.hero.stun, F.dash.ticks, F.hero.aim, F.hero.combo, F.hero.crouch, F.hero.climb, F.hero.toss, F.hero.slide, F.hero.tossAim, F.hero.clingT, F.hero.kick].map((f) => numCol(t, f));
+    const [atk, stun, dashing, aim, combo, crouch, climb, toss, slide, tossAim, clingT, kick] = [F.hero.atk, F.knock.ticks, F.dash.ticks, F.hero.aim, F.hero.combo, F.hero.crouch, F.hero.climb, F.hero.toss, F.hero.slide, F.hero.tossAim, F.hero.clingT, F.hero.kick].map((f) => numCol(t, f));
     const clinging = (r: number) => !c.onGround[r] && !kick?.[r] && (clingT?.[r] ?? 0) > 0;
     if (!out) continue;
     for (let r = 0; r < t.ids.length; r++) {
@@ -496,7 +494,7 @@ const forestFoes = system(
     birdSight: num(), diveSpeed: num(), diveTicks: num(), riseSpeed: num(),
     chargeSight: num(), windupTicks: num(), chargeSpeed: num(), chargeTicks: num(),
   },
-  "늑대인간 달려와 덮치기·흰 새 내리꽂기·악몽마 발 구르다 돌진. foes 뒤, foeKnock 앞에 둔다",
+  "늑대인간 달려와 덮치기·흰 새 내리꽂기·악몽마 발 구르다 돌진. foes 뒤, knocked 앞에 둔다",
   (ctx, p) => {
     const h = heroAt(ctx);
     const each = (tag: string, run: FoeRun) => eachFoe(ctx, tag, run);
@@ -593,7 +591,7 @@ const cavernFoes = system(
     dragonSight: num(), dragonHeight: num(), turnGap: num(), breathEvery: num(), breathAt: num(), breathTicks: num(), tailAt: num(), tailTicks: num(),
     flame: ref("prefab"), sweep: ref("prefab"), fire: ref("prefab"), fireSpeed: num(), blazeEvent: emits(), lashEvent: emits(),
   },
-  "두꺼비 뛰어 다가와 혀 뻗기·혼령 일렁임·인어 괴물 물에서 뛰어오르기·드래곤 불 뿜기와 꼬리 치며 돌아서기. foes 뒤, foeKnock 앞에 둔다",
+  "두꺼비 뛰어 다가와 혀 뻗기·혼령 일렁임·인어 괴물 물에서 뛰어오르기·드래곤 불 뿜기와 꼬리 치며 돌아서기. foes 뒤, knocked 앞에 둔다",
   (ctx, p) => {
     const h = heroAt(ctx);
     eachFoe(ctx, C.toad, (c, r, id, st, tk) => {
@@ -729,32 +727,6 @@ const blades = system({ hit: ref("prefab"), wallProbe: num(), homeRange: num() }
   }
 });
 
-/**
- * 베인 적의 넉백·경직: foe.stun 틱 동안 AI 가 정한 속도를 덮어써 foe.kdir 쪽으로 밀려나며 (knockSpeed 에서 줄어듦) 멈칫한다.
- * 무거운 적(foe.heavy: 오우거·악마·악몽마)은 bossKnockSpeed 로 조금만. 적 AI(patrol·foes·forestFoes·crows·cavernFoes·ogreAI·demonAI·shoot) 뒤, 이동 앞에 둔다
- */
-const foeKnock = system(
-  { knockSpeed: num(), bossKnockSpeed: num() },
-  "베인 적을 foe.stun 동안 foe.kdir 쪽으로 밀어내고 AI 속도를 덮어쓴다 (무거운 적은 bossKnockSpeed). 적 AI 뒤, 이동 앞에 둔다",
-  (ctx, p) => {
-    for (const t of ctx.tables(C.foe)) {
-      const c = core(t);
-      const stun = numCol(t, F.foe.stun), kdir = numCol(t, F.foe.kdir), stunMax = numCol(t, F.foe.stunMax);
-      if (!stun || !kdir || !stunMax) continue;
-      const kind = t.ids.length ? ctx.get(t.ids[0])?.components : undefined; // 한 테이블은 같은 컴포넌트 묶음
-      const flying = !!kind?.flyer;
-      const heavy = numCol(t, F.foe.heavy);
-      for (let r = 0; r < t.ids.length; r++) {
-        if (stun[r] <= 0) continue;
-        const left = stun[r] / (stunMax[r] || 1);
-        c.vx[r] = kdir[r] * (heavy?.[r] ? p.bossKnockSpeed : p.knockSpeed) * left;
-        if (flying) c.vy[r] = 0; // 나는 적은 맞으면 위아래로 움직이지 않고 밀려난다
-        stun[r] -= 1;
-      }
-    }
-  },
-);
-
 /** 영혼 프리팹(soul 컴포넌트)의 값: 이름·설명, active 면 기술(shot 을 count 발 spread 도 부채꼴로 speed, cooldown 틱), 아니면 늘 켜지는 effect(power) */
 interface SoulDef {
   name: string; text: string; active: boolean; foe: string; shot: string; count: number; speed: number; spread: number; cooldown: number; effect: string; power: number;
@@ -880,7 +852,7 @@ const souls = system(
   const sd = soulOf(ctx, String(v[V.soulActive]));
   for (const t of ctx.tables(C.hero)) {
     const c = core(t);
-    const [edge, fins, cd, stun, climb, toss] = [F.hero.edge, F.hero.fins, F.hero.soulCd, F.hero.stun, F.hero.climb, F.hero.toss].map((f) => numCol(t, f));
+    const [edge, fins, cd, stun, climb, toss] = [F.hero.edge, F.hero.fins, F.hero.soulCd, F.knock.ticks, F.hero.climb, F.hero.toss].map((f) => numCol(t, f));
     if (!edge || !fins || !cd || !stun || !climb || !toss) continue;
     for (let r = 0; r < t.ids.length; r++) {
       const id = t.ids[r];
@@ -980,7 +952,7 @@ const soulMenu = system(
 const rules = system(
   {
     poof: ref("prefab"), spark: ref("prefab"), fallen: ref("prefab"), heal: ref("prefab"), healChance: num(), deathTicks: num(), bannerTicks: num(),
-    relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"), veilHint: str(), stunTicks: num(), bossStunTicks: num(), bounce: num(), bonesHint: str(), crackEvent: emits(),
+    relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"), veilHint: str(), staggerEvent: emits(), heavyStaggerEvent: emits(), scaldEvent: emits(), bounce: num(), bonesHint: str(), crackEvent: emits(),
     trophy: ref("prefab"), ogreTrophy: ref("prefab"), membraneHint: str(), tossTicks: num(), openEvent: emits(), soulOrb: ref("prefab"), soulChance: num(), soulRise: num(), soulMenuHint: str(), up: ref("action"),
   },
   "베기·피해·용암·쓰러짐과 다시 시작·유물·문·보스 처치와 기록을 처리한다",
@@ -1014,12 +986,8 @@ const rules = system(
         core(ol.t).vy[ol.row] = -p.bounce;
       }
       if (hp[l.row] > 0) {
-        // 살아남으면 칼을 휘두른 쪽으로 밀려나며 멈칫 (쓰러지는 악마의 무너짐은 덮지 않는다)
-        const foe0 = ctx.get(e.b);
-        const stunT = Number(foe0?.components.foe?.heavy) ? p.bossStunTicks : p.stunTicks;
-        ctx.setField(e.b, F.foe.stun, stunT);
-        ctx.setField(e.b, F.foe.stunMax, stunT);
-        ctx.setField(e.b, F.foe.kdir, s.components.blade ? sign(core(l.t).x[l.row] - s.pos.x) : face(s.facing)); // 던진 것·영혼 기술은 맞은 자리에서 먼 쪽으로
+        // 살아남으면 벤 주인공(던진 것·영혼 기술은 그 자신)에게서 먼 쪽으로 밀려나며 멈칫 (knockback 이 받는다, 무거운 적은 덜. 쓰러지는 악마의 무너짐은 덮지 않는다)
+        ctx.emit(Number(ctx.get(e.b)?.components.foe?.heavy) ? p.heavyStaggerEvent : p.staggerEvent, e.b, s.components.slash && ol ? ownerId : e.a);
         continue;
       }
       const foe = ctx.get(e.b);
@@ -1053,9 +1021,6 @@ const rules = system(
       const src = ctx.get(e.b);
       if (src?.components.shot) ctx.destroy(e.b);
       v[V.hp] -= 1;
-      const me = ctx.get(e.a);
-      ctx.setField(e.a, F.hero.stun, 14);
-      ctx.setField(e.a, F.hero.knock, me && src ? sign(me.pos.x - src.pos.x) : 1);
       ctx.setField(e.a, F.hero.atk, 0);
       ctx.setField(e.a, F.hero.queued, 0);
       ctx.setField(e.a, F.hero.aim, 0);
@@ -1072,13 +1037,12 @@ const rules = system(
       const l = hl;
       const sx = numCol(l.t, F.hero.safeX), sy = numCol(l.t, F.hero.safeY);
       if (sx && sy) {
-        const c = core(l.t);
-        const d = sx[l.row] - c.x[l.row], back = d ? sign(d) : -face(c.facing[l.row]);
+        const c = core(l.t), back = Math.sign(sx[l.row] - c.x[l.row]);
+        if (back) c.facing[l.row] = -back; // 용암 쪽을 보게 해서 돌아온 땅 쪽으로 밀려나게
         [c.x[l.row], c.y[l.row], c.vx[l.row], c.vy[l.row]] = [sx[l.row], sy[l.row], 0, 0];
         ctx.setField(h.id, F.dash.ticks, 0);
         ctx.setField(h.id, F.blink.ticks, 50);
-        ctx.setField(h.id, F.hero.stun, 14);
-        ctx.setField(h.id, F.hero.knock, back);
+        ctx.emit(p.scaldEvent, h.id); // 바라보는 쪽(용암)의 반대로 밀려난다 (knockback)
       }
       v[V.hp] -= 1;
       if (v[V.hp] <= 0) down(h.id);
@@ -1154,11 +1118,11 @@ const rules = system(
       } else if (kind === 3) {
         v[V.hasDash] = 1;
         ctx.setField(e.a, F.hero.dash, 1);
-        [v[V.relicName], v[V.relicText]] = ["그림자 망토", "C 로 앞으로 순식간에 내달린다 (공중에서도)"];
+        [v[V.relicName], v[V.relicText]] = ["그림자 망토", "{@relicDash}"];
       } else if (kind === 7) {
         v[V.hasDagger] = 1;
         ctx.setField(e.a, F.hero.knife, 1);
-        [v[V.relicName], v[V.relicText]] = ["던지는 단검", "V 로 단검을 던진다 (↑ 를 누르며 던지면 위로)"];
+        [v[V.relicName], v[V.relicText]] = ["던지는 단검", "{@relicDagger}"];
       } else if (kind === 10) {
         v[V.hasClaw] = 1;
         ctx.setField(e.a, F.hero.claw, 1);
@@ -1189,8 +1153,8 @@ const rules = system(
   },
 );
 
-/** 까마귀: 주인공이 sight 안에 오면 날아올라(crow_fly) flySpeed 로 주인공에게 달려든다 (베면 쓰러진다). 적 AI 처럼 foeKnock 앞에 둔다 */
-const crows = system({ sight: num(), flySpeed: num() }, "까마귀: 주인공을 알아채면 날아올라 주인공에게 달려든다. foeKnock 앞에 둔다", (ctx, p) => {
+/** 까마귀: 주인공이 sight 안에 오면 날아올라(crow_fly) flySpeed 로 주인공에게 달려든다 (베면 쓰러진다). 적 AI 처럼 knocked 앞에 둔다 */
+const crows = system({ sight: num(), flySpeed: num() }, "까마귀: 주인공을 알아채면 날아올라 주인공에게 달려든다. knocked 앞에 둔다", (ctx, p) => {
   const h = heroAt(ctx);
   for (const t of ctx.tables(C.crow)) {
     const c = core(t);
@@ -1265,4 +1229,4 @@ const mapDraw = system(
   },
 );
 
-export const systems: SystemRegistry = { arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, cavernFoes, ogreAI, demonAI, foeKnock, blades, rules, souls, soulMenu };
+export const systems: SystemRegistry = { arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, cavernFoes, ogreAI, demonAI, blades, rules, souls, soulMenu };

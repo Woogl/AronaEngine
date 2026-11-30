@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "loop-land",
   "title": "루프 랜드",
   "description": "롤러코스터 트랙을 한 조각씩 이어 짓고 가게를 열어, 축제 날까지 손님 가득한 놀이공원을 만드세요.",
@@ -74,7 +74,7 @@
     "right": {"keys":["ArrowRight","d"]},
     "up": {"keys":["ArrowUp","w"]},
     "down": {"keys":["ArrowDown","s"]},
-    "use": {"keys":[" "],"label":"놓기"},
+    "use": {"keys":[" "],"pad":["X"],"label":"놓기"},
     "pick": {"keys":["Enter"],"pad":["A"],"label":"고르기"},
     "tap": {"keys":[],"mouse":["left"]},
     "back": {"keys":["Escape"],"mouse":["right"],"pad":["B"],"label":"취소"},
@@ -85,7 +85,8 @@
     "undo": {"keys":["Backspace"],"label":"되돌리기"},
     "done": {"keys":["f"],"label":"완성·개장"},
     "speed": {"keys":["Tab"],"pad":["Y"],"label":"빠르게"},
-    "help": {"keys":["h"],"label":"도움말"},
+    "help": {"keys":["h"],"pad":["Back"],"label":"도움말"},
+    "tools": {"keys":[],"pad":["RT"],"label":"짓기"},
     "one": {"keys":["1"]},
     "two": {"keys":["2"]},
     "three": {"keys":["3"]},
@@ -115,6 +116,7 @@
     "msgT": 0,
     "voice": "",
     "mode": "",
+    "menuCat": "",
     "tool": "",
     "build": 0,
     "info": 0,
@@ -141,6 +143,35 @@
     "px": 0,
     "py": 0,
     "stage": 0
+  },
+  "locale": {
+    "strings": {
+      "hintBuild": {
+        "keys": "숫자·Z·X 또는 단추: 트랙 조각 · Backspace: 되돌리기 · F: 완성·개장 · Esc: 나가기",
+        "touch": "단추: 트랙 조각 · 되돌리기 · 완성·개장 · 나가기",
+        "pad": "십자키·A: 트랙 조각 · 완성·개장 · B: 나가기"
+      },
+      "hintMenu": {"keys":"Enter·클릭: 고르기 · Esc: 닫기","touch":"탭: 고르기 · 취소 버튼: 닫기","pad":"A: 고르기 · RT: 다음 짓기 · B: 닫기"},
+      "hintPlace": {"keys":"클릭·Space: 놓기 · Esc·오른쪽 클릭: 그만","touch":"탭: 놓기 · 취소 버튼: 그만","pad":"X: 놓기 · B: 그만"},
+      "hintIdle": {
+        "keys": "클릭: 살펴보기 · 1~6: 짓기 · Q/E: 돌리기 · 휠: 확대 · Tab: 빠르게 · H: 도움말",
+        "touch": "탭: 살펴보기 · 왼쪽 단추: 짓기 · 돌리기·확대·빠르게 버튼",
+        "pad": "X: 살펴보기 · RT: 짓기 · LB/RB: 돌리기 · Y: 빠르게 · Back: 도움말"
+      },
+      "finishBtn": {"keys":"F 완성·개장","touch":"완성·개장","pad":"완성·개장"},
+      "trackHow": {"keys":"아래 조각 버튼·숫자 키","touch":"아래 조각 버튼","pad":"아래 조각 버튼, 십자키·A"},
+      "keepOrStop": {"keys":"계속 놓거나 Esc","touch":"계속 놓거나 취소 버튼","pad":"계속 놓거나 B"},
+      "welcome": {
+        "keys": "어서 와요! 1 키나 왼쪽 단추로 첫 롤러코스터를 지어 보세요",
+        "touch": "어서 와요! 왼쪽 단추로 첫 롤러코스터를 지어 보세요",
+        "pad": "어서 와요! RT 로 짓기를 열어 첫 롤러코스터를 지어 보세요"
+      },
+      "helpKeys": {
+        "keys": "방향키·WASD: 커서 · Q/E: 화면 돌리기 · 휠: 확대 · Tab: 빠르게 · Esc: 취소",
+        "touch": "탭: 고르기 · 십자키: 커서 · 돌리기·확대·빠르게·취소 버튼",
+        "pad": "십자키: 커서 · X: 놓기 · RT: 짓기 · LB/RB: 화면 돌리기 · Y: 빠르게 · B: 취소"
+      }
+    }
   },
   "startScene": "title",
   "initial": [],
