@@ -71,7 +71,7 @@ const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱�
     const kind = numCol(t, F.item.kind);
     for (let r = 0; r < t.ids.length; r++) {
       const k = kind?.[r] ?? 0;
-      const gone = (k === 2 && v[V.hasWing]) || (k === 3 && v[V.hasDash]) || (k === 4 && v[V.shardGate]) || (k === 5 && v[V.shardCrypt]) || (k === 6 && v[V.shardForest]) || (k === 7 && (v[V.hasDagger] || !v[V.dragonDown])) || (k === 8 && v[V.shardCaverns]) || (k === 10 && (v[V.hasClaw] || !v[V.ogreDown]));
+      const gone = (k === 2 && (v[V.hasWing] || !v[V.ogreDown])) || (k === 3 && v[V.hasDash]) || (k === 4 && v[V.shardGate]) || (k === 5 && v[V.shardCrypt]) || (k === 6 && v[V.shardForest]) || (k === 7 && (v[V.hasDagger] || !v[V.dragonDown])) || (k === 8 && v[V.shardCaverns]) || (k === 10 && v[V.hasClaw]) || (k === 11 && v[V.shardHall]);
       const placedSoul = k === 9 && listHas(v[V.souls], String(ctx.get(t.ids[r])?.components.soul_orb?.soul ?? ""));
       if (gone || placedSoul) ctx.destroy(t.ids[r]);
     }
@@ -1142,6 +1142,7 @@ const rules = system(
         if (kind === 5) v[V.shardCrypt] = 1;
         if (kind === 6) v[V.shardForest] = 1;
         if (kind === 8) v[V.shardCaverns] = 1;
+        if (kind === 11) v[V.shardHall] = 1;
         v[V.maxHp] += 1;
         v[V.hp] = v[V.maxHp];
         [v[V.relicName], v[V.relicText]] = ["생명의 조각", "최대 체력이 1 늘었다"];

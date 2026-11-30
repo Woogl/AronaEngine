@@ -1,23 +1,14 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "world": {"width":2240,"height":672,"background":"#07080a"},
-  "camera": {
-    "follow": "player",
-    "lookahead": 48,
-    "lookdown": 40,
-    "deadzone": {"width":40,"height":56},
-    "rooms": [
-      {"x":0,"y":0,"width":384,"height":672},
-      {"x":256,"y":0,"width":1984,"height":288},
-      {"x":256,"y":288,"width":1984,"height":384}
-    ]
-  },
+  "world": {"width":2400,"height":1440,"background":"#07080a"},
   "tilemap": {
     "tileSize": 32,
     "legend": {
       "1": {"prefab":"door_hall_gate"},
       "2": {"prefab":"door_hall_crypt"},
-      "3": {"prefab":"door_hall_lair"},
+      "3": {"prefab":"door_hall_vault"},
+      "4": {"prefab":"door_hall_pit"},
+      "5": {"prefab":"door_hall_lair"},
       "=": {"solid":true,"sprite":"t_stone"},
       "x": {"solid":true,"sprite":"t_brick"},
       "G": {"solid":true,"sprite":"t_gold1"},
@@ -32,36 +23,69 @@
       "g": {"prefab":"ghost"},
       "r": {"prefab":"reaper"},
       "b": {"prefab":"beast"},
-      "W": {"prefab":"relic_wing"},
       "V": {"prefab":"veil"},
       "o": {"prefab":"orb_skull"},
-      "m": {"prefab":"orb_meerman"}
+      "m": {"prefab":"orb_meerman"},
+      "h": {"prefab":"shard_hall"},
+      "s": {"prefab":"hint_slide"},
+      "O": {"prefab":"orb_hound"}
     },
     "rows": [
-      "GGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGGJHGG",
-      "GJ........................HGGJHGGJHGGJHGG...........................GJ",
-      "JH........................GGJHGGJHGGJHGGJ...........................JH",
-      "HG........................GJHGGJHGGJHGGJH...........................HG",
-      "GG....................................................................",
-      "GJ....................g..........V..........xxxxxxxxx.................",
-      "JH.....W........................................o...x...b............3",
-      "HG...===========~~==================================================HG",
-      "GG...xxxxxxxxxxxLLxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxm.xxxxxxxxxxxxxxxxxxGG",
-      "GJ---..........................................x..x...................",
-      "JH.............................................x..x..................2",
-      "HG....---......................................x..x.........========HG",
-      "GG..........................r.......g........g.x..x......JH.xxxxxxxxGG",
-      "GJ......=====================================..x..x......JH.........GJ",
-      "JH....I.......I.......I.......I.......I.......Ix..x......HG.........JH",
-      "HG..---.......I.......I.......I.......I.......Ix..x......GG.........HG",
-      "GG....I.......I.......I.......I.......I.......Ix..x..---.GJ.........GG",
-      "..---.I.......I.......I.......I.......I.......I..........JH.........GJ",
-      "1..@..I.......I.....k.I.......I.......I.......I...k......HG.........JH",
-      "======================================================================",
-      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      "GHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJGHJ",
+      "Jxxxxxxxx.........................................xxxxxxxxxxxxxxxxxxxxxxxxH",
+      "Hxxxxxxxx.........................................xxxxxxxxxxxxxxxxxxxxxxxxG",
+      "Gxxxxxxxx.........................................xxxxxxxxxxxxxxxxxxxxxxxxJ",
+      "J.........................................................................H",
+      "H.........................g...............................................G",
+      "G..........................................................................",
+      "J..O..................................b...................................5",
+      "H=========..==============================================================G",
+      "Gxxxxxxxxx..x.................................xxxxxxxxxxxxxxxxxxxxxxxxxxxxJ",
+      "Jxxxxxxxxx..x.................................xxxxxxxxxxxxxxxxxxxxxxxxxxxxH",
+      "Hxxxxxxxxx..x.................................xxxxxxxxxxxxxxxxxxxxxxxxxxxxG",
+      "Gxxxxxxxxx..x.................................xxxxxxxxxxxxxxxxxxxxxxxxxxxxJ",
+      "Jxxxxxxxxx..x.................................xxxxxxxxxxxxxxxxxxxxxxxxxxxxH",
+      "Hxxxxxxxxx..x.................................xxxxxxxxxxxxxxxxxxxxxxxxxxxxG",
+      "Gxxxxxxxxx..x.................................xxxxxxxxxxxxxxxxxxxxxxxxxxxxJ",
+      "Jxxxxxxxxx..x.................g...............xxxxxxxxxxxxxxxxxxxxxxxxxxxxH",
+      "H.....xxxx..x.............................................................G",
+      "G.....xxx.........................................V..........k.............",
+      "J.h.o....s..............r.................................................3",
+      "H=====================================....================================G",
+      "G...........I...............I.................I...........................J",
+      "J...........I...............I...........---...I...........................H",
+      "H...........I...............I.................I............................",
+      "G...........I...............I.................I................r..........2",
+      "J...........I...............I..g...GGG........I.....======================H",
+      "H...........I...............I.................I.....xxxxxxxxxxxxxxxxxxxxxxG",
+      "............I...k...........I.................I.....xxxxxxxxxxxxxxxxxxxxxxJ",
+      "1..@........I...............I.................I.....xxxxxxxxxxxxxxxxxxxxxxH",
+      "H===================..====================================================G",
+      "Gxxxxxxxxxxxxxxxxxxx..xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxJ",
+      "Jxxxxxxxxxxxxxxxxxxx..xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxH",
+      "Hxxxxxxxxxxxxxxxxxxx..xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxG",
+      "Gxxxxxxxxxxxxxxxxxxx..xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxJ",
+      "Jxxxxxxxxxxxxxxxxxxx..xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxH",
+      "Hxxxxxxxxxxxxxxxxxxx..xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxG",
+      "Gxxxxxxxxxxxxxxxxxxx..xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxJ",
+      "J.........................................................................H",
+      "H.........................................................................G",
+      "G..............................................k..........................J",
+      "J..............................k..........................................H",
+      "H........---...............................................................",
+      "G..m........................................................r.............4",
+      "J======~~~~~~~====================~~========~~======~~====================H",
+      "xxxxxxxLLLLLLLxxxxxxxxxxxxxxxxxxxxLLxxxxxxxxLLxxxxxxLLxxxxxxxxxxxxxxxxxxxxx"
     ]
   },
-  "initial": [{"prefab":"shrine","pos":{"x":336,"y":576}},{"prefab":"shrine","pos":{"x":2032,"y":192}}],
+  "initial": [
+    {"prefab":"shrine","pos":{"x":240,"y":896}},
+    {"prefab":"shrine","pos":{"x":784,"y":1344}},
+    {"prefab":"shrine","pos":{"x":1776,"y":224}},
+    {"prefab":"bones","pos":{"x":672,"y":976}},
+    {"prefab":"hint_bones","pos":{"x":672,"y":864}},
+    {"prefab":"membrane","pos":{"x":2016,"y":192}}
+  ],
   "backdrop": {
     "sky": ["#050607","#0a0c0e"],
     "layers": [{"sprite":"bg_hall","y":70,"parallax":0.12,"fillBelow":"#08090b"}]
@@ -74,5 +98,17 @@
     {"text":"{banner}","x":240,"y":60,"align":"center","size":20,"color":"#e8d9a8"},
     {"text":"{relics}","x":470,"y":20,"align":"right","size":11,"color":"#9fb3b0"},
     {"text":"{soulLine}","x":10,"y":44,"size":10,"color":"#62d0ff"}
-  ]
+  ],
+  "camera": {
+    "follow": "player",
+    "lookahead": 48,
+    "lookdown": 40,
+    "deadzone": {"width":40,"height":56},
+    "rooms": [
+      {"x":0,"y":0,"width":2400,"height":288},
+      {"x":0,"y":256,"width":2400,"height":416},
+      {"x":0,"y":640,"width":2400,"height":320},
+      {"x":0,"y":928,"width":2400,"height":512}
+    ]
+  }
 }

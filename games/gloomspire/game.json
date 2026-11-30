@@ -70,7 +70,8 @@
     "soulPick": 0,
     "hasClaw": 0,
     "saveInfo": "",
-    "rested": 0
+    "rested": 0,
+    "shardHall": 0
   },
   "locale": {
     "strings": {
@@ -562,7 +563,7 @@
         "soulMenuHint": "{@soulMenuHint}",
         "soulRise": 6,
         "up": "up",
-        "ogreTrophy": "relic_claw",
+        "ogreTrophy": "relic_wing",
         "slot": 1,
         "restText": "제단의 불 · 여정을 새겼다",
         "wakeText": "제단의 불 곁에서 깨어났다"
