@@ -31,13 +31,16 @@ const clock = (ticks: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
+/** 금 간 벽이 선 타일 칸 "칸,줄" (벽 가운데). 무너뜨린 벽은 vars.broken 에 "|구역:칸,줄|", 숨은 방 덮개는 cover.wall 에 "칸,줄" */
+const wallCell = (ctx: Ctx, x: number, y: number) => {
+  const ts = ctx.def.tilemap?.tileSize ?? 32;
+  return `${Math.floor(x / ts)},${Math.floor(y / ts)}`;
+};
+
 /**
- * 구역에 들어온 첫 틱: 들어온 문(vars.entry 와 door.id 가 같은 문) 옆 spawnGap px 에 주인공을 세우고, 얻은 능력을 주인공 필드(wing·dash·knife·claw)로 옮기고,
+ * 구역에 들어온 첫 틱: 무너뜨린 금 간 벽과 그 숨은 방 덮개를 치우고, 들어온 문(vars.entry 와 door.id 가 같은 문) 옆 spawnGap px 에 주인공을 세우고, 얻은 능력을 주인공 필드(wing·dash·knife·claw)로 옮기고,
  * 이미 먹은 유물·조각·가진 영혼의 구슬, 쓰러뜨린 오우거·드래곤, 꿰뚫은 살점 막을 지우고, 구역 이름(names[area])을 띄운다. 체력이 0 이면(아직 제단에서 쉰 적 없이 쓰러진 뒤) 가득 채운다
  */
-/** 금 간 벽의 저장 이름: "구역:칸,줄" (벽 가운데의 타일 칸) */
-const wallKey = (area: string, x: number, y: number) => `${area}:${Math.floor(x / 32)},${Math.floor(y / 32)}`;
-
 const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱에 주인공을 들어온 문 옆에 세우고 능력·먹은 유물·쓰러진 중간 보스·열린 막·구역 이름을 정리한다", (ctx, p) => {
   const v = vars(ctx.game);
   for (const t of ctx.tables(C.hero)) {
@@ -82,7 +85,7 @@ const arrive = system({ spawnGap: num(), names: dict(str()) }, "구역 첫 틱�
   // 무너뜨린 금 간 벽 (vars.broken 에 "구역:칸,줄")
   for (const t of ctx.tables(C.crumble)) {
     const c = core(t);
-    for (let r = 0; r < t.ids.length; r++) if (listHas(v[V.broken], wallKey(String(v[V.area]), c.x[r], c.y[r]))) ctx.destroy(t.ids[r]);
+    for (let r = 0; r < t.ids.length; r++) if (listHas(v[V.broken], `${v[V.area]}:${wallCell(ctx, c.x[r], c.y[r])}`)) ctx.destroy(t.ids[r]);
   }
   for (const t of ctx.tables(C.cover)) {
     const wall = fieldCol(t, F.cover.wall);
@@ -984,7 +987,7 @@ const rules = system(
       if (piercing ? pierceCd[l.row] > 0 : hitBy[l.row] === e.a) continue;
       if (piercing) pierceCd[l.row] = Number(s.components.blade?.rehit ?? 0);
       else hitBy[l.row] = e.a;
-      const edge = s.components.slash ? Number(ctx.get(Number(s.components.slash.owner))?.components.hero?.edge ?? 0) : 0; // 불꽃 칼날 영혼
+      const edge = s.components.slash ? Number(ctx.get(Number(s.components.slash.owner))?.components.hero?.edge ?? 0) : 0; // 불꽃 칼날 영혼 + 숨은 방의 칼날
       hp[l.row] -= Number(s.components.slash?.dmg ?? s.components.blade?.dmg ?? 1) + edge;
       ctx.setField(e.b, F.blink.ticks, 10);
       ctx.spawn(p.spark, { at: e.b });
@@ -1107,12 +1110,12 @@ const rules = system(
     for (const e of ctx.events("chip")) {
       const wall = ctx.get(e.b);
       if (!wall || !ctx.alive(e.b)) continue;
-      v[V.broken] = `${v[V.broken] || "|"}${wallKey(String(v[V.area]), wall.pos.x, wall.pos.y)}|`;
+      const at = wallCell(ctx, wall.pos.x, wall.pos.y);
+      v[V.broken] = `${v[V.broken] || "|"}${v[V.area]}:${at}|`;
       ctx.spawn(p.poof, { at: e.b });
       ctx.emit(p.chipEvent, e.b);
       ctx.destroy(e.b);
       // 숨은 방을 덮고 있던 벽 그림(cover.wall 이 이 벽의 칸)도 걷는다
-      const at = wallKey("", wall.pos.x, wall.pos.y).slice(1);
       for (const t of ctx.tables(C.cover)) {
         const w = fieldCol(t, F.cover.wall);
         if (w) for (let r = 0; r < t.ids.length; r++) if (w[r] === at) ctx.destroy(t.ids[r]);

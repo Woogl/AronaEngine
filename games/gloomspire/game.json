@@ -114,7 +114,7 @@
       "soulMenuHint": {"keys":"Q 영혼 메뉴에서 바꿔 낄 수 있다","touch":"영혼 메뉴 버튼에서 바꿔 낄 수 있다","pad":"LT 영혼 메뉴에서 바꿔 낄 수 있다"}
     }
   },
-  "save": {"vars":["best","bestText","souls","soulActive","soulPassive","deaths"],"slots":1},
+  "save": {"vars":["best","bestText","souls","soulActive","soulPassive","deaths"],"slots":1,"version":2},
   "startScene": "title",
   "transition": {"kind":"fade","seconds":0.5,"color":"#000000"},
   "post": {"bloom":{"strength":0.5,"threshold":0.72,"radius":6},"vignette":0.45},
