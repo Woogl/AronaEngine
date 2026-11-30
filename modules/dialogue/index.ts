@@ -1,7 +1,7 @@
 // 기능 모듈 dialogue: 대화창 엔티티에 game.json dialogues 의 대사를 한 줄씩 보여 주고 선택지를 받는다.
 import { fieldCol } from "../../engine/sim/ecs.ts";
 import { arr, dataMap, either, emits, num, obj, opt, ref, system, text } from "../../engine/sim/params.ts";
-import { resolvePrefab } from "../../engine/sim/prefabs.ts";
+import { extendsChain, resolvePrefab } from "../../engine/sim/prefabs.ts";
 import type { ComponentDecl, GameDef, SystemRegistry } from "../../engine/sim/types.ts";
 
 /** 대사: 이름 → 줄 목록 (game.json dialogues, 항목 폴더 dialogues/<이름>.json) */
@@ -39,6 +39,7 @@ const COMPONENTS: Record<string, ComponentDecl> = {
 /** 대화창 프리팹은 label 과 함께, 처음 대사(dialogue.id)는 있는 대사여야 한다 */
 function prefabProblem(def: GameDef): string | undefined {
   for (const name of Object.keys(def.prefabs ?? {})) {
+    if (extendsChain(def, name).cycle) continue; // 순환은 엔진 검증이 알린다
     const comps = resolvePrefab(def, name)?.components;
     if (comps?.dialogue && !comps.label) return `프리팹 ${name}: dialogue 컴포넌트에는 label 이 함께 필요하다 (대사를 쓸 곳)`;
     if (comps?.speaker && !comps.label) return `프리팹 ${name}: speaker 컴포넌트에는 label 이 함께 필요하다`;
@@ -118,7 +119,7 @@ const dialogue = system(
     check: (p, def) => {
       const given = ["choice", "choiceAt", "select", "choiceEvent"].filter((k) => p[k] !== undefined);
       if (given.length > 0 && given.length < 4) return "choice·choiceAt·select·choiceEvent 는 함께 적는다 (선택지를 쓸 때)";
-      const comps = typeof p.choice === "string" ? resolvePrefab(def, p.choice)?.components : undefined;
+      const comps = typeof p.choice === "string" && !extendsChain(def, p.choice).cycle ? resolvePrefab(def, p.choice)?.components : undefined;
       if (comps && !(comps.button && comps.label)) return `choice 프리팹 "${p.choice}" 에는 button 과 label 컴포넌트가 필요하다`;
       return prefabProblem(def);
     },

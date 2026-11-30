@@ -102,12 +102,12 @@ const chests = system(
       if (col) col[row] = true;
       core(t).sprite[row] = `${core(t).sprite[row]}_open`;
     };
-    const entry = (t: SystemTable, row: number) => p.chests[String(fieldCol(t, F.chest.id)?.[row])];
-    if (ctx.game.sceneTick === 0) for (const { t, row } of ctx.rows(C.chest)) if (g[entry(t, row)?.opened ?? ""] === true) open(t, row);
+    const chestOf = (t: SystemTable, row: number) => p.chests[String(fieldCol(t, F.chest.id)?.[row])];
+    if (ctx.game.sceneTick === 0) for (const { t, row } of ctx.rows(C.chest)) if (g[chestOf(t, row)?.opened ?? ""] === true) open(t, row);
     for (const { b } of ctx.events(p.pry)) {
       const l = ctx.locate(b);
       if (!l || fieldCol(l.t, F.chest.opened)?.[l.row] === true) continue;
-      const e = entry(l.t, l.row);
+      const e = chestOf(l.t, l.row);
       if (!e) continue;
       open(l.t, l.row);
       (g[e.opened] = true), (g[e.gives] = numVar(g, e.gives) + e.amount);

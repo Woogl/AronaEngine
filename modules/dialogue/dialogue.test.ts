@@ -153,6 +153,8 @@ test("검증: 없는 대사·빈 대사·없는 문자열 키, 선택지가 있�
   assert.match(errs((d) => (d.prefabs.box.components = { dialogue: {} })), /dialogue 컴포넌트에는 label 이 함께 필요/);
   assert.match(errs((d) => (d.dialogues.hello.lines[1].choices = [""])), /choices\[0\]: 빈 글/);
   assert.match(errs((d) => (d.dialogues = { "Bad-Name": { lines: [{ text: "x" }] } })), /dialogues\.Bad-Name: 이름은/);
+  const cyc = errs((d) => ((d.prefabs.a = { extends: "b" }), (d.prefabs.b = { extends: "a" })));
+  assert.match(cyc, /prefabs\.a\.extends: .*순환/, "프리팹 순환이 있어도 검증이 멈추지 않고 순환을 알린다");
   const plain = withTag();
   plain.systems[1].with = { advance: "ok", endEvent: "ended" };
   assert.throws(() => run(plain, [[], ["ok"], []]), /선택지가 있는 대사 "hello" 에는 choice/, "choice 설정 없이 선택지 줄에 닿으면 알려 준다");

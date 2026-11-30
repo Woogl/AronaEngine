@@ -42,11 +42,12 @@ function dialogueKitToPrefabs(def: Record<string, unknown>): Record<string, unkn
     if (keep.length) holder.widgets = keep;
     else delete holder.widgets;
   }
-  // 키트 이름을 가리키던 값(initial·extends·시스템 with 등)을 새 프리팹 이름으로
+  // 키트 이름을 가리키던 값(initial·extends·시스템 with 등)을 새 프리팹 이름으로. 화면 글(대사·다국어 글·HUD·label)은 그대로
+  const textKeys = new Set(["dialogues", "locale", "hud", "text", "title", "description"]);
   const walk = (v: unknown): unknown => {
     if (typeof v === "string" && Object.hasOwn(names, v)) return used.add(v), names[v];
     if (Array.isArray(v)) return v.map(walk);
-    if (typeof v === "object" && v !== null) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    if (typeof v === "object" && v !== null) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, textKeys.has(k) ? x : walk(x)]));
     return v;
   };
   const out = rec(walk(def));

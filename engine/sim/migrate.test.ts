@@ -39,7 +39,7 @@ test("1 → 2: 키트 대화창(widgets 의 dialogue, ui_choice·ui_dialogue·ui
   const old = {
     schemaVersion: 1,
     ui: { text: { size: 20, color: "#eee" }, button: { h: 40 }, dialogue: { w: 300, h: 100, tag: "#123", choiceW: 150 } },
-    prefabs: { dialogue_box: { color: "#000" }, mine: { extends: "ui_dialogue" } },
+    prefabs: { dialogue_box: { color: "#000" }, mine: { extends: "ui_dialogue" }, sign: { components: { label: { text: "ui_choice" } } } },
     scenes: {
       talk: {
         initial: [{ prefab: "face", pos: { x: 1, y: 2 } }],
@@ -60,6 +60,7 @@ test("1 → 2: 키트 대화창(widgets 의 dialogue, ui_choice·ui_dialogue·ui
   assert.deepEqual((talk.systems as { with: Record<string, unknown> }[])[0].with.choice, "dialogue_choice");
   const prefabs = def.prefabs as Record<string, Record<string, unknown>>;
   assert.equal(prefabs.mine.extends, "dialogue_box_2", "이미 있는 이름은 피한다");
+  assert.deepEqual(prefabs.sign, { components: { label: { text: "ui_choice" } } }, "화면 글은 바꾸지 않는다");
   assert.deepEqual(prefabs.dialogue_box_2, { extends: "ui_panel", collider: { w: 300, h: 100 }, components: { dialogue: {}, label: { size: 20, color: "#eee", align: "left", wrap: true } } });
   assert.deepEqual(prefabs.dialogue_speaker, { collider: { w: 150, h: 35 }, color: "#123", z: 1, components: { speaker: {}, label: { size: 17, color: "#eee" }, unlit: {} } });
   assert.deepEqual(prefabs.dialogue_choice, { extends: "ui_button", collider: { w: 150, h: 40 } });
