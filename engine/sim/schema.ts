@@ -344,12 +344,14 @@ export function gameSchema(registry: SystemRegistry): S {
                 description: "뼈대 그림: size 상자 안의 뼈들 (부모가 앞에). 뼈대 애니메이션(animations 의 rig)이 움직인다. 엔티티 sprite 로만",
               },
               solids: {
-                ...arr(obj({ shape: { enum: ["box", "ball", "cylinder", "cone"] }, size: { ...arr(num), description: "감싼 상자 [x,y,z]" }, at: { ...arr(num), description: "가운데 [x,y,z]" }, turn: { ...arr(num), description: "돌리기 [x축,y축,z축] 도" }, color: str }, ["shape", "size", "color"])),
+                ...arr(obj({ shape: { enum: ["box", "ball", "cylinder", "cone"] }, size: { ...arr(num), description: "감싼 상자 [x,y,z]" }, at: { ...arr(num), description: "가운데 [x,y,z]" }, turn: { ...arr(num), description: "돌리기 [x축,y축,z축] 도" }, color: str, rough: { ...num, description: "거칠기 0..1 (낮으면 반짝인다)" }, metal: { ...num, description: "금속성 0..1" } }, ["shape", "size", "color"])),
                 description: "3D 그림: 도형을 쌓은 입체 (x 오른쪽·y 앞·z 위, 원점 = 엔티티 발, 앞 = +x). camera.orbit 씬의 엔티티 sprite 로만 (docs/rules/game-3d.md)",
                 [TOPIC]: "3d",
               },
               model: { ...str, description: "가져온 glTF 모델 (models/<이름>.glb)", [TOPIC]: "3d" },
               scale: { ...num, description: "모델 단위 1 = 몇 px (기본 1)", [TOPIC]: "3d" },
+              rough: { ...num, description: "모델 재질의 거칠기·금속성 (없으면 glTF 값. 둘 다 적는다)", [TOPIC]: "3d" },
+              metal: { ...num, [TOPIC]: "3d" },
               size: { ...vec, description: "벡터 그림 상자 크기 (shapes 좌표계)" },
               shapes: arr(
                 obj(
@@ -428,7 +430,7 @@ export function gameSchema(registry: SystemRegistry): S {
               spread: { ...num, description: "퍼짐 각도(도), 기본 360" },
               blend: { enum: ["normal", "add", "multiply", "screen"], description: "섞는 방식, 기본 normal. add 면 겹칠수록 밝게 (불꽃·빛)" },
               stretch: { ...num, description: "3D: 날아가는 쪽으로 size 의 몇 배로 늘인다, 기본 1" },
-              solid: { ...bool, description: "벽·바닥·강체에 튀고 구르는 조각 (연출만)" },
+              solid: { ...bool, description: "벽·바닥·강체에 튀는 조각 (연출만)" },
               bounce: { ...num, description: "solid 탄성 0~1" },
             },
             ["speed", "lifespan", "colors"],

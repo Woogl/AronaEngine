@@ -530,6 +530,9 @@ export interface ModelSpriteDef {
   model: string;
   /** 모델 단위 1 이 월드 px 몇인가 (기본 1) */
   scale?: number;
+  /** 모델의 모든 재질의 거칠기·금속성을 이 값으로 바꾼다 (없으면 glTF 재질 값) */
+  rough?: number;
+  metal?: number;
 }
 
 /** 가져온 3D 모델 (생성물: `npm run assemble` 이 `models/` 에서 채운다. game.json 에 직접 쓰지 않는다) */
@@ -555,6 +558,9 @@ export interface SolidPart {
   at?: number[]; // 조각 가운데 [x, y, z] (기본 [0, 0, 0])
   turn?: number[]; // 조각을 가운데 둘레로 돌리는 각도 [x 축, y 축, z 축] (도, x → y → z 순서로)
   color: string;
+  /** 재질: 거칠기 0..1 (기본 1, 낮을수록 빛이 또렷하게 반사된다) 와 금속성 0..1 (기본 0, 높을수록 반사가 제 색을 띠고 하늘을 비춘다) */
+  rough?: number;
+  metal?: number;
 }
 
 /** 카메라 (2D). follow 컴포넌트를 가진 엔티티 모두를 감싼 상자의 가운데를 부드럽게 따라간다 (하나면 그 엔티티).
