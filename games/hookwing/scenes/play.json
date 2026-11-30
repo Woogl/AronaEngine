@@ -2133,6 +2133,42 @@
     },
     {"use":"glide","with":{"tag":"player","sink":170,"brake":2600,"lift":0.9,"cruise":620,"drag":0.45}},
     {"use":"tether","with":{"tag":"player"}},
+    {
+      "use": "traffic",
+      "with": {
+        "tag": "driver",
+        "around": "player",
+        "yieldTo": ["walker","player"],
+        "cars": ["drive_sedan","drive_suv","drive_van","drive_truck"],
+        "roads": [
+          "road_h",
+          "road_v",
+          "road_cross",
+          "road_tee_w",
+          "road_tee_e",
+          "road_tee_n",
+          "road_tee_s",
+          "road_bend_nw",
+          "road_bend_ne",
+          "road_bend_sw",
+          "road_bend_se",
+          "zebra_h",
+          "zebra_v"
+        ],
+        "count": 60,
+        "near": 1500,
+        "far": 2600,
+        "leave": 3300,
+        "speed": 260,
+        "accel": 220,
+        "brake": 700,
+        "lane": 34,
+        "gap": 150,
+        "over": 80,
+        "turnRate": 240
+      }
+    },
+    {"use":"move","with":{"tag":"driver"}},
     {"use":"move3d","with":{"tag":"player","blocks":"block","step":20,"landEvent":"landed","landSpeed":1300}},
     {
       "use": "stroll",
