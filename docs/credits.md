@@ -135,3 +135,12 @@
 - 효과음: RPG Audio (`audio/slash`·`fell`·`draw`·`rustle`) · Impact Sounds (`audio/thud`·`clang`) — Kenney, https://kenney.nl/ , CC0
 - 효과음: Essential Retro Video Game Sound Effects Collection (`audio/blast`) — Juhani Junkala, https://opengameart.org/content/512-sound-effects-8-bit-style , CC0
 - 수정(소리): 소리 크기를 맞추고 Ogg Vorbis 로 다시 인코딩
+
+## games/bayline
+- 모델: City Builder Bits 1.0 (건물 8채·길 6종·차 5대·소품) — Kay Lousberg (KayKit), https://kaylousberg.itch.io/city-builder-bits , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 수정(모델): 함께 쓰는 색 그림(`citybits_texture.png`, 1024px)을 256px 로 줄여 `models/citybits.png` 로 두었다
+- 모델: Ultimate Animated Character Pack (Casual2_Female 는 주인공 `models/hero`, Casual_Male·Suit_Male·Worker_Female 은 행인 `models/walker_a`·`walker_b`·`walker_c`) — Quaternius, https://quaternius.com , CC0
+- 수정(모델): 쓰는 동작(Idle·Walk·Run)만 남기고 나머지 동작을 뺐다 (모양·색 그대로)
+- 음악: Music Loops (Retro Reggae, Time Driving) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/play`·`audio/title`)
+- 소리: Impact Sounds (impactMetal_heavy_001·light_002, 차 문) — Kenney, https://kenney.nl/assets/impact-sounds , CC0
+- 수정(소리): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)

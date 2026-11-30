@@ -66,8 +66,7 @@
     "walker_b": {},
     "walker_c": {},
     "building": {},
-    "lamp": {},
-    "driver": {"dir":0,"wx":0,"wy":0,"speed":0,"long":90,"wide":50}
+    "lamp": {}
   },
   "animations": {
     "walker_a_idle": {"model":"walker_a","clip":"idle"},
