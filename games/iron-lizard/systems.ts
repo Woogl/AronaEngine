@@ -252,6 +252,19 @@ const rules = system(
       ctx.setField(id, F.blink.ticks, safe);
       return id;
     };
+    // 폭탄 수: 던질 때(toss) -1, B 상자(bombup) +bombBox. 같은 틱에 전차에 타도 줄어든 수가 넘어가게 타기보다 먼저
+    for (const { a } of ctx.events(E.toss)) {
+      const l = ctx.locate(a);
+      const bombs = l && numCol(l.t, F.gun.bombs);
+      if (l && bombs) bombs[l.row] = Math.max(0, bombs[l.row] - 1);
+    }
+    for (const { a, b } of ctx.events(E.bombup)) {
+      if (!ctx.alive(b)) continue;
+      ctx.destroy(b);
+      const l = ctx.locate(a);
+      const bombs = l && numCol(l.t, F.gun.bombs);
+      if (l && bombs) bombs[l.row] = Math.min(p.bombMax, bombs[l.row] + p.bombBox);
+    }
     // 타기: 병사가 세워 둔 전차(vehicle, cool 이 0)에 닿으면 올라타 조종한다 (병사의 탄약은 전차가 맡는다)
     for (const { a, b } of ctx.events(E.board)) {
       const ls = ctx.alive(a) ? ctx.locate(a) : undefined;
@@ -429,18 +442,6 @@ const rules = system(
         }
       }
       for (const e of hurt) damage(e, p.fragDamage);
-    }
-    for (const { a } of ctx.events(E.toss)) {
-      const l = ctx.locate(a);
-      const bombs = l && numCol(l.t, F.gun.bombs);
-      if (l && bombs) bombs[l.row] = Math.max(0, bombs[l.row] - 1);
-    }
-    for (const { a, b } of ctx.events(E.bombup)) {
-      if (!ctx.alive(b)) continue;
-      ctx.destroy(b);
-      const l = ctx.locate(a);
-      const bombs = l && numCol(l.t, F.gun.bombs);
-      if (l && bombs) bombs[l.row] = Math.min(p.bombMax, bombs[l.row] + p.bombBox);
     }
     // 수류탄: 땅에 닿으면 구르지 않고 멈춘다. 신관이 다 타면(blast) 그 자리에 폭발 (폭발에 닿으면 피격)
     for (const t of ctx.tables(C.grenade)) {
