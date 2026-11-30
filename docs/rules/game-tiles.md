@@ -9,7 +9,7 @@
 - 물리: `inputMove`(axes x)·`jump` → `gravity` → `moveAndCollide` → `followParent` → `overlap` 순서 (검증기가 막는다). 타일 충돌이 필요하면 `move` 대신 `moveAndCollide`. 움직이는 발판은 `move` 로 움직이는 엔티티를 `platforms` 로 고른다 (예: platformer `lift`). 엔티티끼리 막기는 `obstacles`(벽·문, `tag` 와 같은 컴포넌트면 서로 막는 캐릭터)·`pushables`(미는 상자): 누가 누구에게 막히는지는 줄마다 따로 고르고 (층·마스크 대신), 중력이 있는 게임은 `pushAxes: "x"`, 돌진처럼 잠깐 지나가기는 `pass.ticks`. 가시(`hazard` 타일)는 `touchHazard`, 낙사는 `outside`(`sides: ["bottom"]`, `margin` = 키의 반).
 - 플랫포머 조작감: `inputMove` 의 `accel/decel/airControl`, `jump` 의 `jumpCut` 과 내장 코요테 타임·점프 버퍼. 적은 `patrol` + `stomp`. 예: `games/iron-lizard`. 저절로 달리는 러너(`jump` 의 `airJumps` 로 2단 점프, 미끄러지기는 collider 높이를 바꾼다)는 `games/platformer`.
 
-- **줄에 매달려 흔들리기:** 빌트인 `tether` 는 `height` 없는 2D 엔티티에도 된다 (`gravity` 뒤·이동 앞, 고정점과 `length` 는 게임이 정한다). 강체 줄(아래)보다 가볍다.
+- **줄에 매달려 흔들리기:** 빌트인 `tether` 는 `height` 없는 2D 엔티티에도 된다 (`gravity` 뒤·이동 앞, 고정점과 `length` 는 게임이 정한다). 강체 줄(아래)보다 가볍다. 예: `games/platformer` 첫 코스의 줄 구덩이 (게임 규칙 `rope` 가 고리를 잡고 놓는다).
 
 ## 강체 물리 (쌓기·구르기·튕기기)
 - 직접 만든 충돌(`moveAndCollide`·`overlap`)로 안 되는 진짜 강체가 필요할 때만 기능 모듈 `rigid` 를 켠다 (Rapier 2D 결정론 빌드, 켠 게임만 WASM 2.4MB 를 싣는다). 씬에 `space` 엔티티 하나(중력)와 `body` 엔티티들을 두고 `systems` 에 `{ "use": "rigid", "with": { "hitEvent": "hit" } }`. `body` 필드는 `schema/systems.md`.
