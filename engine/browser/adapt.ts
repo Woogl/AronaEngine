@@ -3,7 +3,7 @@
 //   프레임 간격은 시뮬레이션이 느려도, 화면이 60Hz 가 아니어도 길어져서 픽셀 탓인지 가릴 수 없다. GPU 시간은 그런 것과 상관없다.
 //   GPU 시간은 픽셀 수에 거의 비례하므로 목표 시간에 맞는 배율을 바로 셈한다. 그래도 픽셀 탓이 아닐 수 있어서 (꼭짓점이 많은 장면 등) 두 가지로 확인한다:
 //   - 줄였는데 셈한 만큼 줄지 않았으면 되돌리고 한동안 줄이지 않는다.
-//   - 줄인 채로는 때마다 한 단계 올려 본다. 셈한 만큼 늘지 않으면 픽셀 탓이 아니니 올린 채로 두고, 늘어서 벅차면 올리기 전으로 돌아가 다음에는 더 오래 기다린다.
+//   - 줄인 채로는 때마다 한 단계 올려 본다 (잠깐만: 픽셀 탓이면 그동안 프레임을 놓치므로 PROBE_MS 만 재고 바로 정한다. 그래도 자리 잡는 시간까지 0.8초쯤은 놓친다). 셈한 만큼 늘지 않으면 픽셀 탓이 아니니 올린 채로 두고, 늘어서 벅차면 올리기 전으로 돌아가 다음에는 더 오래 기다린다.
 
 /** 한 구간으로 모으는 프레임 시간 (ms) */
 const PERIOD_MS = 1000;
@@ -21,8 +21,10 @@ const TARGET_MS = 11.5;
 const CUT_PERIODS = 2, RAISE_PERIODS = 4;
 /** 한 번에 바꾸는 픽셀 수 배율의 끝 (줄일 때·올릴 때) */
 const CUT_MIN = 0.5, RAISE_MAX = 1.5;
-/** 확인: 배율을 바꾸기 전·후로 견주는 구간 수 */
+/** 확인: 줄였을 때 줄이기 전·후로 견주는 구간 수 (올려 볼 때는 PROBE_MS 한 번) */
 const JUDGE_PERIODS = 3;
+/** 올려 본 뒤 재는 시간 (ms). 줄인 것을 확인할 때(JUDGE_PERIODS 구간)보다 훨씬 짧다: 픽셀 탓인 기기에서는 올려 본 동안 60fps 가 깨지므로 판정할 수 있는 한 짧게 본다 (SETTLE_MS 와 합쳐 0.8초쯤) */
+const PROBE_MS = 500;
 /** 확인: GPU 시간이 셈한 만큼의 이 몫도 달라지지 않았으면 픽셀 탓이 아닌 것 */
 const FOLLOWED = 1 / 3;
 /** 올려 볼 때 곱하는 배율 (픽셀 수로 1.5배: 장면 무게가 흔들려도 GPU 시간이 따라 느는지 보일 만큼) */
@@ -60,8 +62,9 @@ export function createAdapt(): Adapt {
   };
   /** 배율을 바꾸고 확인을 건다 */
   const tryScale = (kind: "cut" | "probe", next: number) => {
-    // 줄일 때는 줄이게 만든 벅찬 구간들만 견준다 (무거운 장면이 막 시작됐으면 그 앞 구간에는 가볍던 때가 섞여 있다)
-    const from = scale, before = mean(kind === "cut" ? recent.slice(-CUT_PERIODS) : recent);
+    // 줄일 때는 줄이게 만든 벅찬 구간들만 견준다 (무거운 장면이 막 시작됐으면 그 앞 구간에는 가볍던 때가 섞여 있다).
+    // 올려 볼 때는 바로 앞 구간과 견준다 (올려 본 짧은 시간과 가장 가까운 때라 장면 무게가 덜 달라져 있다)
+    const from = scale, before = mean(recent.slice(kind === "cut" ? -CUT_PERIODS : -1));
     set(next);
     trial = { kind, from, before, expect: before * (scale / from) ** 2 };
   };
@@ -78,8 +81,8 @@ export function createAdapt(): Adapt {
     recent.push(gpu);
     if (recent.length > JUDGE_PERIODS) recent.shift();
     if (trial) {
-      if (since < JUDGE_PERIODS) return;
-      const { kind, from, before, expect } = trial, after = mean(recent);
+      if (trial.kind === "cut" && since < JUDGE_PERIODS) return;
+      const { kind, from, before, expect } = trial, after = kind === "cut" ? mean(recent) : gpu;
       trial = undefined;
       const followed = Math.abs(after - before) >= Math.abs(expect - before) * FOLLOWED && after > before === expect > before;
       if (!followed && Math.max(before, after) > HIGH_MS) rest(); // 벅찬데 픽셀 수를 바꿔도 꿈쩍하지 않는다
@@ -101,7 +104,7 @@ export function createAdapt(): Adapt {
       time += ms;
       sum += gpuMs;
       n++;
-      if (time >= PERIOD_MS) {
+      if (time >= (trial?.kind === "probe" ? PROBE_MS : PERIOD_MS)) {
         const gpu = sum / n;
         time = sum = n = 0;
         period(gpu);

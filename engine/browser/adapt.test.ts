@@ -178,3 +178,22 @@ test("픽셀 탓이 일부뿐이어도 줄인 만큼 줄면 줄인 채로 둔다
   assert.ok(r.end < 1, `scale ${r.end}`);
   assert.ok(r.fast > 0.95, `60fps 로 보낸 시간 ${Math.round(r.fast * 100)}%`);
 });
+
+test("픽셀 탓인 기기에서 줄인 채로 올려 볼 때 한 프레임을 넘기는 것은 한 번에 1초 안쪽이다", () => {
+  // 배율 1 에서 full ms 가 드는 기기 (휴대폰): 줄여서 자리 잡은 뒤(30초)로는 올려 볼 때만 16.7ms 를 넘기고, 그 시간은 한 번에 1초가 안 되며 한 시간에 모두 15초가 안 된다
+  for (const full of [18, 22, 25, 30, 40]) {
+    let late = 0, streak = 0, longest = 0;
+    const r = run(createAdapt(), 3600, (s, t) => {
+      const f = pixels(full)(s);
+      if (t >= 30_000) {
+        streak = f.gpu > 16.7 ? streak + f.ms : 0;
+        if (f.gpu > 16.7) late += f.ms;
+        longest = Math.max(longest, streak);
+      }
+      return f;
+    });
+    assert.ok(r.below > 0.99, `${full}ms: 줄인 채로 있다`);
+    assert.ok(longest < 1000, `${full}ms: 한 프레임을 넘긴 가장 긴 시간 ${Math.round(longest)}ms`);
+    assert.ok(late < 15_000, `${full}ms: 한 시간에 한 프레임을 넘긴 시간 ${Math.round(late)}ms`);
+  }
+});
