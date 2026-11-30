@@ -1,6 +1,7 @@
 // Relay Nine 전용 시스템 (게임 규칙): 1인칭 시점·걷기, 눈 높이 카메라, 히트스캔 무기, 로봇의 길 찾기·공격, 적 탄, 줍기, 방·웨이브·문 진행, 손에 든 총 그림, 타이틀 카메라.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { angleOf, cosSin } from "../../engine/sim/math.ts";
+import { rayHit, type RowRef } from "../../engine/sim/spatial.ts";
 import { arr, dict, emits, num, obj, opt, ref, str, system, tags } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { V, vars } from "./components.gen.ts";
@@ -22,25 +23,14 @@ const boxOf = (t: SystemTable, r: number, pad = 0): Box => {
   return { id: t.ids[r], x0: c.x[r] - c.w[r] / 2 - pad, x1: c.x[r] + c.w[r] / 2 + pad, y0: c.y[r] - c.h[r] / 2 - pad, y1: c.y[r] + c.h[r] / 2 + pad, z0: z, z1: z + (numCol(t, "height.tall")?.[r] ?? 0) };
 };
 
-/** 반직선 o + d·t 가 상자에 처음 닿는 t (안 닿으면 Infinity, 시작점이 안에 있으면 0) */
-function rayBox(o: V3, d: V3, b: Box): number {
-  let lo = 0, hi = Infinity;
-  const slab = (p: number, v: number, a: number, z: number) => {
-    if (v === 0) return p >= a && p <= z;
-    let t0 = (a - p) / v, t1 = (z - p) / v;
-    if (t0 > t1) [t0, t1] = [t1, t0];
-    lo = Math.max(lo, t0);
-    hi = Math.min(hi, t1);
-    return lo <= hi;
-  };
-  return slab(o[0], d[0], b.x0, b.x1) && slab(o[1], d[1], b.y0, b.y1) && slab(o[2], d[2], b.z0, b.z1) ? lo : Infinity;
-}
-
-/** 이 테이블들의 상자 */
+/** 이 테이블들의 상자 (적 탄이 몸·벽 안에 들었나) */
 const boxes = (ctx: Ctx, tag: string | readonly string[]): Box[] => ctx.rows(tag).map(({ t, row }) => boxOf(t, row));
 
-/** o 에서 d 방향(단위 벡터)으로 len 안에 벽이 가로막는가 */
-const blocked = (walls: Box[], o: V3, d: V3, len: number) => walls.some((w) => rayBox(o, d, w) < len);
+/** 엔진 rayHit 에 넘길 점·방향 */
+const v3 = (a: V3) => ({ x: a[0], y: a[1], z: a[2] });
+
+/** o 에서 d 방향으로 len 안에 벽(walls 행)이 가로막는가 */
+const blocked = (walls: readonly RowRef[], o: V3, d: V3, len: number) => rayHit(v3(o), v3(d), len, walls) !== undefined;
 
 /** 보는 방향 (단위 벡터): yaw 는 바닥 평면 각도, pitch 는 내려다보는 각도 */
 function aim(yaw: number, pitch: number): V3 {
@@ -148,17 +138,13 @@ const weapons = system(
     if (gun.event) ctx.emit(gun.event);
     const pc = core(me.t);
     const eye: V3 = [pc.x[me.row], pc.y[me.row], (numCol(me.t, "height.z")?.[me.row] ?? 0) + p.eye];
-    const walls = boxes(ctx, p.walls);
-    const foes = ctx.rows("foe").filter(({ t, row }) => ctx.alive(t.ids[row]) && fieldCol(t, "fsm.state")?.[row] !== "dead");
+    const walls = ctx.rows(p.walls);
     for (let i = 0; i < gun.pellets; i++) {
       const d = aim(v[V.yaw] + (gun.spread ? ctx.rng.range(-gun.spread, gun.spread) : 0), v[V.pitch] + (gun.spread ? ctx.rng.range(-gun.spread, gun.spread) / 2 : 0));
-      let best = p.range, target: { t: SystemTable; row: number } | undefined;
-      for (const w of walls) best = Math.min(best, rayBox(eye, d, w));
-      for (const f of foes) {
-        if (!ctx.alive(f.t.ids[f.row]) || (numCol(f.t, "foe.hp")?.[f.row] ?? 0) <= 0) continue; // 산탄 한 방의 여러 알이 막 쓰러진 로봇을 또 세지 않게
-        const t = rayBox(eye, d, boxOf(f.t, f.row));
-        if (t < best) [best, target] = [t, f];
-      }
+      // 벽을 앞에 두어 같은 거리면 벽이 막는다. 산탄 한 방의 여러 알이 막 쓰러진 로봇을 또 세지 않게 알마다 다시 거른다
+      const foes = ctx.rows("foe").filter(({ t, row }) => ctx.alive(t.ids[row]) && fieldCol(t, "fsm.state")?.[row] !== "dead" && (numCol(t, "foe.hp")?.[row] ?? 0) > 0);
+      const shot = rayHit(v3(eye), v3(d), p.range, [...walls, ...foes]);
+      const best = shot?.dist ?? p.range, target = shot && foes.some((f) => f.t === shot.t && f.row === shot.row) ? shot : undefined;
       const hit: V3 = [eye[0] + d[0] * best, eye[1] + d[1] * best, eye[2] + d[2] * best];
       const spark = ctx.spawn(p.spark, { pos: { x: hit[0] - d[0] * 4, y: hit[1] - d[1] * 4 } });
       ctx.setField(spark, "height.z", Math.max(0, hit[2] - d[2] * 4));
@@ -223,7 +209,7 @@ const robots = system(
     const pc = core(who.t);
     const pz = numCol(who.t, "height.z")?.[who.row] ?? 0;
     const player = { x: pc.x[who.row], y: pc.y[who.row] };
-    const walls = boxes(ctx, p.walls);
+    const walls = ctx.rows(p.walls);
     for (const t of ctx.tables("foe")) {
       const c = core(t), kind = fieldCol(t, "foe.kind"), hp = numCol(t, "foe.hp"), speed = numCol(t, "foe.speed"), reach = numCol(t, "foe.reach");
       const damage = numCol(t, "foe.damage"), windup = numCol(t, "foe.windup"), rest = numCol(t, "foe.rest"), range = numCol(t, "foe.range"), timer = numCol(t, "foe.timer");
