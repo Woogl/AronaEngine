@@ -127,3 +127,11 @@
 - 소리: RPG Audio · Interface Sounds — Kenney, https://kenney.nl/assets , CC0 (`audio/` 의 paper·latch·door·drop·select·open·wrong·cloth), Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/` 의 fire·chest·heal·drink·cast·unlock)
 - 음악: Generic RPG Pack (Nocturnal Mysteries) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/tower`)
 - 수정: glb 를 텍스처 하나를 함께 쓰는 gltf 로 바꾸고 파일 이름을 소문자로 바꿈. 궤짝 뚜껑과 문짝은 따로 움직이도록 모델을 둘로 나눔. 소리는 다른 샘플 게임에서 쓰는 같은 파일
+
+## games/warhost
+- 그림: KayKit Adventurers · KayKit Skeletons · KayKit Character Animations · KayKit Forest Nature Pack — Kay Lousberg, https://kaylousberg.com/ , CC0
+- 수정: 3D 모델에 애니메이션을 입혀 다섯 방향 스프라이트 시트로 굽고 (서 있기·걷기·치기·쓰러지기) 줄여서 외곽선을 둘렀다. 나무·바위·덤불도 같은 방법으로 한 장씩 구웠다
+- 음악: JRPG Music Pack #1 Exploration (Tha'el Mines `audio/camp`, Military Base `audio/march`) · JRPG Music Pack #5 Evil (Catacombs `audio/dread`) — Juhani Junkala, https://juhanijunkala.com/ , CC0
+- 효과음: RPG Audio (`audio/slash`·`fell`·`draw`·`rustle`) · Impact Sounds (`audio/thud`·`clang`) — Kenney, https://kenney.nl/ , CC0
+- 효과음: Essential Retro Video Game Sound Effects Collection (`audio/blast`) — Juhani Junkala, https://opengameart.org/content/512-sound-effects-8-bit-style , CC0
+- 수정(소리): 소리 크기를 맞추고 Ogg Vorbis 로 다시 인코딩

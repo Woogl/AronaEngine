@@ -5,6 +5,7 @@ import { withDefaults } from "./params.ts";
 import { DEFAULT_COLLIDER, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { followCamera, followed, screenToWorld, visibleSize } from "./camera.ts";
 import { findPath, navMesh } from "./nav.ts";
+import { flowDir } from "./flow.ts";
 import { createRng } from "./rng.ts";
 import { streamGone, streamPlan, streamShown, streamStart, streamTick } from "./stream.ts";
 import { tileSpawns } from "./tilemap.ts";
@@ -486,6 +487,7 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
     locate,
     get,
     path: (from, to) => findPath(navMesh(def), from, to),
+    flow: (from, to) => flowDir(navMesh(def), from, to),
     alive,
     setField: (id, path, value) => {
       const [comp, field] = splitField(path);

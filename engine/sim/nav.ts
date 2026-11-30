@@ -50,7 +50,7 @@ export function navMesh(def: GameDef): NavMesh {
 
 function buildMesh(def: GameDef): NavMesh {
   const nav = def.nav;
-  if (!nav) throw new Error("ctx.path: game.json 에 nav 가 없다 (길 찾기를 쓰는 게임·씬에 nav 를 적는다)");
+  if (!nav) throw new Error("길 찾기(ctx.path·ctx.flow·separate 의 walk): game.json 에 nav 가 없다 (길 찾기를 쓰는 게임·씬에 nav 를 적는다. 씬이 world 를 따로 적으면 nav 도 그 씬에)");
   const cell = nav.cell, radius = nav.radius ?? 0, climb = nav.climb ?? 1, step = nav.step ?? 0;
   const { width, height } = def.world;
   const cols = Math.ceil(width / cell), rows = Math.ceil(height / cell);
@@ -186,7 +186,7 @@ function cross(l: Link, px: number, py: number, gx: number, gy: number): [number
 const open = (m: NavMesh, c: number, r: number) => c >= 0 && r >= 0 && c < m.cols && r < m.rows && m.poly[r * m.cols + c] >= 0;
 
 /** a 에서 b 까지 곧장 걸을 수 있는가: 선분이 지나는 칸이 모두 걸을 수 있는 칸인가. 칸의 경계선을 따라가면 어느 한쪽이, 모서리를 대각선으로 지나면 그 옆 칸 하나가 걸을 수 있어야 한다 */
-function clear(m: NavMesh, a: Vec, b: Vec): boolean {
+export function lineClear(m: NavMesh, a: Vec, b: Vec): boolean {
   const dx = b.x - a.x, dy = b.y - a.y, cell = m.cell;
   // 선분이 격자선을 넘는 자리 (0~1) 를 차례로 놓고, 사이 구간마다 가운데 점이 든 칸을 본다
   const ts = [0, 1];
@@ -228,7 +228,7 @@ export function findPath(m: NavMesh, from: Vec, to: Vec): Vec[] {
   if (!s || !g) return [];
   if (from.x === g.x && from.y === g.y) return [];
   const start: Vec = { x: s.x, y: s.y };
-  if (clear(m, start, g)) return [{ x: g.x, y: g.y }];
+  if (lineClear(m, start, g)) return [{ x: g.x, y: g.y }];
   // A*: 마디 = 사각형, 들어선 점(문 위)까지의 거리로 잰다. 열린 목록은 (f, 번호) 순 이진 힙
   const { seen, done, cost, ex, ey, via, door } = m.work;
   const stamp = ++m.work.stamp;
@@ -321,7 +321,7 @@ export function findPath(m: NavMesh, from: Vec, to: Vec): Vec[] {
   let at = start;
   for (let i = 0; i < out.length; i++) {
     if (same(out[i], at)) continue;
-    if (i + 1 < out.length && clear(m, at, out[i + 1])) continue;
+    if (i + 1 < out.length && lineClear(m, at, out[i + 1])) continue;
     path.push((at = { x: out[i].x, y: out[i].y }));
   }
   if (!path.length && !same(from, goal)) path.push({ x: goal.x, y: goal.y }); // 못 걷는 자리에서 출발해 옮긴 자리가 곧 도착점일 때

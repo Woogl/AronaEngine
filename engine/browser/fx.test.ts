@@ -1,7 +1,7 @@
 // 화면 전환(fx.ts): 씬이 바뀌면 앞 절반은 지난 화면을 덮고 뒤 절반은 새 화면을 연다 (렌더 전용이라 그리기 목록만 본다).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createFx, transitionCmds } from "./fx.ts";
+import { createFx, nextParticleCap, transitionCmds } from "./fx.ts";
 import { createState, sceneDef } from "../sim/world.ts";
 import { orbitView } from "../sim/camera.ts";
 import type { Frame } from "../sim/draw.ts";
@@ -237,4 +237,50 @@ test("3D 씬 emitter: 이벤트 없이도 그 씬으로 3D 를 알아 몸 가운
   fx.emit(state, 0.1);
   const m = fx.cmds(orbitView(sceneDef(d, "a"), state.camera, state.vars)!)[0];
   assert.ok(m?.k === "mesh" && m.at[2] === 25, JSON.stringify(m));
+});
+
+test("파티클 상한은 기기에 맞춰 오르내린다: GPU 가 벅차면 줄고, 여유가 있는데 상한에 걸렸으면 늘고, GPU 시간을 모르면 그대로다", () => {
+  assert.equal(nextParticleCap(4000, 20, true), 3000);
+  assert.equal(nextParticleCap(4000, 5, true), 6000);
+  assert.equal(nextParticleCap(4000, 5, false), 4000, "상한에 안 걸렸으면 늘릴 까닭이 없다");
+  assert.equal(nextParticleCap(4000, 11, true), 4000);
+  assert.equal(nextParticleCap(4000, 0, true), 4000);
+  assert.equal(nextParticleCap(1000, 30, true), 1000);
+  assert.equal(nextParticleCap(16000, 2, true), 16000);
+  const d: GameDef = { ...def(), particles: { spark: { count: 5000, speed: [10, 10], lifespan: 9, colors: ["#fff"], size: 2 } }, fx: { hit: "spark" } };
+  const fx = createFx(d);
+  const hit: GameEvent[] = [{ tick: 1, type: "hit", a: 0, b: 0, x: 50, y: 40 }];
+  fx.onEvents(hit, at("a"), undefined);
+  fx.update(0.1);
+  assert.equal(fx.count, 4000);
+  for (let i = 0; i < 10; i++) fx.budget(100, 4); // 1초 동안 GPU 4ms: 여유가 있고 상한에 걸렸다
+  assert.equal(fx.cap, 6000);
+  fx.onEvents(hit, at("a"), undefined);
+  fx.update(0.1);
+  assert.equal(fx.count, 6000);
+  for (let i = 0; i < 10; i++) fx.budget(100, 20);
+  assert.equal(fx.cap, 4500);
+});
+
+test("2D 씬에서 화면 밖 멀리서 난 이벤트는 파티클을 내지 않는다 (가장자리 가까이는 낸다)", () => {
+  const d: GameDef = { ...def(), world: { width: 3000, height: 80, background: "#000" }, view: { width: 100, height: 80 }, particles: { spark: { count: 3, speed: [10, 10], lifespan: 9, colors: ["#fff"], size: 2 } }, fx: { hit: "spark" } };
+  const fx = createFx(d);
+  const hit = (x: number): GameEvent[] => [{ tick: 1, type: "hit", a: 0, b: 0, x, y: 40 }];
+  fx.onEvents(hit(2000), at("a"), undefined);
+  assert.equal(fx.count, 0);
+  fx.onEvents(hit(200), at("a"), undefined); // 화면 오른쪽 끝(100)에서 100px 밖
+  assert.equal(fx.count, 3);
+  fx.onEvents(hit(2000), at("a", { x: 1950, y: 0, zoom: 1 }), undefined);
+  assert.equal(fx.count, 6);
+});
+
+test("view.expand 로 넓혀 그린 화면에서는 넓어진 둘레에서 난 이벤트도 파티클을 낸다", () => {
+  const d: GameDef = { ...def(), world: { width: 3000, height: 3000, background: "#000" }, view: { width: 100, height: 80, expand: true }, particles: { spark: { count: 3, speed: [10, 10], lifespan: 9, colors: ["#fff"], size: 2 } }, fx: { hit: "spark" } };
+  const hit: GameEvent[] = [{ tick: 1, type: "hit", a: 0, b: 0, x: 50, y: 500 }]; // view 아래로 420px
+  const narrow = createFx(d);
+  narrow.onEvents(hit, at("a"), { width: 100, height: 80, cmds: [] });
+  assert.equal(narrow.count, 0);
+  const tall = createFx(d);
+  tall.onEvents(hit, at("a"), { width: 100, height: 1000, cmds: [] }); // 세로로 긴 창: 위아래 460px 씩 더 그린다
+  assert.equal(tall.count, 3);
 });

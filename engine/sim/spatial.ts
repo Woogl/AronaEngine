@@ -1,4 +1,4 @@
-// 공간 질의: 충돌 쌍 후보를 격자 칸으로 줄이는 공간 해시 (결과 순서는 모든 쌍 비교와 같다, 결정론), 3D 광선이 처음 닿는 몸 찾기 (rayHit), 화면의 점을 지나는 눈의 광선 (screenRay).
+// 공간 질의: 충돌 쌍 후보를 격자 칸으로 줄이는 공간 해시 (결과 순서는 모든 쌍 비교와 같다, 결정론), 한 점 둘레의 엔티티 찾기 (nearGrid·forEachNear), 3D 광선이 처음 닿는 몸 찾기 (rayHit), 화면의 점을 지나는 눈의 광선 (screenRay).
 import { orbitView, viewAxes, viewSize } from "./camera.ts";
 import { core, numCol, type SystemTable } from "./ecs.ts";
 import type { GameDef, State, Vec } from "./types.ts";
@@ -111,6 +111,77 @@ export function forEachCandidate(as: RowRef[], bs: RowRef[], visit: (a: RowRef, 
       }
     if (found.length > 1) found.sort((p, q) => p - q);
     for (let k = 0; k < found.length; k++) visit(a, found[k]);
+  }
+}
+
+/** 한 점 둘레의 엔티티를 찾는 격자 (nearGrid 가 만든다). 만든 뒤 엔티티가 움직여도 만들 때의 자리로 찾는다 */
+export interface NearGrid {
+  cell: number;
+  /** 격자 왼쪽 위 칸 번호와 칸 수 */
+  cx0: number;
+  cy0: number;
+  cols: number;
+  rows: number;
+  /** 칸 k 의 엔티티 = order[start[k] .. start[k+1]) (넣은 순서) */
+  start: Int32Array;
+  order: Int32Array;
+  /** 넣은 순서대로: 테이블, 행, 만들 때의 자리 */
+  tables: SystemTable[];
+  rowOf: Int32Array;
+  xs: Float64Array;
+  ys: Float64Array;
+}
+
+/** 엔티티들을 cell px 격자에 넣는다 (틱마다 한 번, forEachNear 로 묻는다) */
+export function nearGrid(tables: readonly SystemTable[], cell: number): NearGrid {
+  let n = 0;
+  for (const t of tables) n += t.ids.length;
+  const ts: SystemTable[] = [], rowOf = new Int32Array(n), xs = new Float64Array(n), ys = new Float64Array(n);
+  let k = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const t of tables) {
+    const c = core(t);
+    for (let r = 0; r < t.ids.length; r++) {
+      const x = c.x[r], y = c.y[r];
+      if (!(Number.isFinite(x) && Number.isFinite(y))) continue;
+      ts.push(t);
+      [rowOf[k], xs[k], ys[k]] = [r, x, y];
+      k++;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    }
+  }
+  let size = cell > 0 && Number.isFinite(cell) ? cell : 1;
+  let cx0 = 0, cy0 = 0, cols = 0, rows = 0;
+  while (k > 0) {
+    cx0 = Math.floor(minX / size);
+    cy0 = Math.floor(minY / size);
+    cols = Math.floor(maxX / size) - cx0 + 1;
+    rows = Math.floor(maxY / size) - cy0 + 1;
+    if (cols * rows <= k * CELLS_PER_B + CELLS_BASE) break;
+    size *= 2;
+  }
+  const at = new Int32Array(k), start = new Int32Array(cols * rows + 1);
+  for (let i = 0; i < k; i++) start[(at[i] = (Math.floor(ys[i] / size) - cy0) * cols + (Math.floor(xs[i] / size) - cx0)) + 1]++;
+  for (let c = 0; c < cols * rows; c++) start[c + 1] += start[c];
+  const fill = start.slice(0, cols * rows), order = new Int32Array(k);
+  for (let i = 0; i < k; i++) order[fill[at[i]]++] = i;
+  return { cell: size, cx0, cy0, cols, rows, start, order, tables: ts, rowOf, xs: xs.subarray(0, k), ys: ys.subarray(0, k) };
+}
+
+/** (x, y) 둘레 r 안 엔티티마다 visit (늘 같은 차례, 자신도 나온다). true 면 그만둔다 */
+export function forEachNear(g: NearGrid, x: number, y: number, r: number, visit: (t: SystemTable, row: number, d2: number, index: number) => boolean | void) {
+  if (!g.cols || !(r >= 0)) return;
+  const x0 = Math.max(Math.floor((x - r) / g.cell), g.cx0), x1 = Math.min(Math.floor((x + r) / g.cell), g.cx0 + g.cols - 1);
+  const y0 = Math.max(Math.floor((y - r) / g.cell), g.cy0), y1 = Math.min(Math.floor((y + r) / g.cell), g.cy0 + g.rows - 1);
+  const r2 = r * r;
+  for (let cy = y0; cy <= y1; cy++) {
+    const base = (cy - g.cy0) * g.cols - g.cx0;
+    for (let k = g.start[base + x0], end = x0 <= x1 ? g.start[base + x1 + 1] : 0; k < end; k++) {
+      const i = g.order[k], dx = g.xs[i] - x, dy = g.ys[i] - y, d2 = dx * dx + dy * dy;
+      if (d2 <= r2 && visit(g.tables[i], g.rowOf[i], d2, i)) return;
+    }
   }
 }
 

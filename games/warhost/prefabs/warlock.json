@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "undead",
+  "components": {
+    "unit": {
+      "hp": 16,
+      "max": 16,
+      "dmg": 10,
+      "reach": 170,
+      "rate": 170,
+      "speed": 42,
+      "aggro": 200,
+      "mass": 1,
+      "shot": "hex",
+      "splash": 28,
+      "heal": 0,
+      "raise": 0
+    }
+  },
+  "collider": {"shape":"circle","w":13,"h":13},
+  "sprite": "warlock_idle_s"
+}

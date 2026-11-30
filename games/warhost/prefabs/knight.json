@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "soldier",
+  "components": {
+    "unit": {
+      "hp": 90,
+      "max": 90,
+      "dmg": 9,
+      "reach": 6,
+      "rate": 54,
+      "speed": 46,
+      "aggro": 90,
+      "mass": 2,
+      "shot": "",
+      "splash": 0,
+      "heal": 0,
+      "raise": 0
+    }
+  },
+  "collider": {"shape":"circle","w":14,"h":14},
+  "sprite": "knight_idle_e"
+}

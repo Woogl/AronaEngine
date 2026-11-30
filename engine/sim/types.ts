@@ -901,6 +901,8 @@ export interface Ctx {
   alive(id: number): boolean;
   /** 길 찾기 (game.json nav): from 에서 to 로 걸어가며 차례로 지나갈 점들 (마지막이 도착점, 곧장 걸어갈 수 있으면 점 하나, 이미 도착점이면 빈 목록). 못 걷는 자리는 가장 가까운 걸을 수 있는 자리로 옮겨서 찾고, 이어진 길이 없으면 to 에 가장 가까이 가는 길 */
   path(from: Vec, to: Vec): Vec[];
+  /** 흐름장 (nav): to 로 가려면 from 에서 향할 쪽 (길이 1, 도착·길 없음은 0·0). 목표마다 한 번 계산 */
+  flow(from: Vec, to: Vec): Vec;
   /** "컴포넌트.필드" 에 값을 쓴다. 컴포넌트가 없으면 기본값으로 붙인다 (이 시스템이 끝난 뒤 반영) */
   setField(id: number, path: string, value: Scalar): void;
   /** 컴포넌트를 붙인다 (이미 있으면 값만 덮어씀). 테이블 이동은 이 시스템이 끝난 뒤 */

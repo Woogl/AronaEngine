@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "undead",
+  "components": {
+    "unit": {
+      "hp": 700,
+      "max": 700,
+      "dmg": 26,
+      "reach": 14,
+      "rate": 80,
+      "speed": 38,
+      "aggro": 130,
+      "mass": 14,
+      "shot": "",
+      "splash": 26,
+      "heal": 0,
+      "raise": 0
+    }
+  },
+  "collider": {"shape":"circle","w":30,"h":30},
+  "sprite": "golem_idle_s"
+}
