@@ -254,7 +254,7 @@ const daytime = system(
     const lit = clamp(Math.max((t - p.dusk) / p.fade, (p.dawn - t) / p.fade), 0, 1);
     for (const tb of ctx.tables(p.lamps)) {
       const alpha = numCol(tb, F.look.alpha);
-      if (alpha && alpha[0] !== lit) for (let r = 0; r < tb.ids.length; r++) alpha[r] = lit;
+      if (alpha) for (let r = 0; r < tb.ids.length; r++) alpha[r] = lit; // 스트리밍으로 방금 올라온 가로등도 지금 밝기로
     }
   },
 );

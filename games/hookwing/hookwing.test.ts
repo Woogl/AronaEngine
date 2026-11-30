@@ -159,7 +159,8 @@ test("하루가 흐른다: 시계가 한낮에서 시작해 돌고, 해가 지�
   vars(s.state)[V.clock] = day.dusk + day.fade;
   s.hold([], 2);
   assert.equal(lampAlpha(), 1);
-  assert.ok(entitiesWith(s.state, C.lamp).length > 100, "가로등은 온 도시에 늘 올라 있다 (stream.always)");
+  const lamps = entitiesWith(s.state, C.lamp);
+  assert.ok(lamps.length > 0 && lamps.every((l) => l.components.look.alpha === 1), `둘레에 올라온 가로등 ${lamps.length}개가 모두 켜진다`);
   // 새벽이 지나면 꺼진다
   vars(s.state)[V.clock] = day.dawn + 0.01;
   s.hold([], 2);

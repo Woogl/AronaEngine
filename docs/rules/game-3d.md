@@ -10,7 +10,7 @@
 - **모습:** `look.angle` 은 z 축 둘레로 돌리기(`faceVelocity` 가 움직이는 쪽으로), `look.scale` 은 발 기준 배율, `look.alpha` 는 비치기. 프리팹 `color` 는 입체에 **곱하는 색**이다 (기본 `#fff`). `look.tint`·`mix` 와 `flash` 도 2D 처럼 색을 바꾼다 (빛을 받기 전 색). 입체 엔티티에 붙인 `label` 등 UI 는 그리지 않는다.
 - **기울기:** 빌트인 `tilt` (보통 `rigid3d` 가 쓰고, 고정된 경사로는 프리팹에 적는다).
 - **화면 층:** 3D 씬에서 입체가 아닌 엔티티(버튼·글자·패널)와 HUD 는 카메라 없이 **화면 좌표** 그대로 입체 위에 그리고, 포인터도 화면 좌표다 (`state.camera` 의 x·y 는 0, 바라보는 점은 `camera.look`). `backdrop` 은 입체 뒤에 그린다. 타일맵은 그리지 않는다.
-- **지형·이동:** `terrain` 높이맵은 그림과 충돌이 같은 면을 쓴다 (`null` 칸은 구멍·섬 가장자리). `move3d` 가 `height` 엔티티를 지형과 상자(`blocks`) 위에서 움직이고, 중력·점프는 `gravity`·`jump` 에 `"axis": "z"`. 나무·바위는 `standOnTerrain`. `overlap` 은 높이도 본다 . 빛·안개·그림자·낮밤은 `light`, 둘레를 비추는 점광원은 빌트인 `glow`, 빛을 받지 않고 제 색으로 빛나는 네온·화면은 빌트인 `unlit` (후처리 `post.bloom` 과 함께 쓰면 번진다).
+- **지형·이동:** `terrain` 높이맵은 그림과 충돌이 같은 면을 쓴다 (`null` 칸은 구멍·섬 가장자리). `move3d` 가 `height` 엔티티를 지형과 상자(`blocks`) 위에서 움직이고, 중력·점프는 `gravity`·`jump` 에 `"axis": "z"`. 나무·바위는 `standOnTerrain`. `overlap` 은 높이도 본다. 빛·안개·그림자·낮밤은 `light`, 둘레를 비추는 점광원은 빌트인 `glow`, 빛을 받지 않고 제 색으로 빛나는 네온·화면은 빌트인 `unlit` (후처리 `post.bloom` 과 함께 쓰면 번진다).
 - **줄·활공:** 빌트인 `tether`·`glide` (중력 뒤·`move3d` 앞, 예: `games/hookwing`)
 - **길 찾기:** `nav` 를 적으면 게임 시스템이 `ctx.path(from, to)` 로 지형·상자(·타일맵 solid 칸)를 피해 걸어갈 길을 받는다 (`climb`·`step` 은 `move3d` 와 같게). 매 틱 불러 첫 점으로 간다. 닿는지는 마지막 점이 목표와 가까운지로 본다. 움직이는 장애물·뛰어야 닿는 곳은 모른다. 자리 사이를 걸어 다니는 행인은 기능 모듈 `stroll` (예: `games/hookwing`).
 - **광선 집기:** 보는 물건 고르기·히트스캔·시야 가림은 엔진 `rayHit` (고를 몸은 `ctx.rows(...)` 를 걸러 넘긴다). 예: `games/relay-nine`.

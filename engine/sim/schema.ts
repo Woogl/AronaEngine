@@ -55,7 +55,7 @@ const light = {
     cycle: {
       ...obj(
         {
-          clock: { ...str, description: "숫자 vars 이름 (0..1 을 돈다)" },
+          clock: { ...str, description: "숫자 vars 이름 (0..1, 게임 시스템이 돌린다)" },
           keys: { ...arr(obj({ at: num, from: arr(num), color: str, ambient: num, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]), sky: arr(str) }, ["at"])), description: "at(0..1 오름차순) 때의 빛·하늘(backdrop.sky 대신). 이웃한 둘을 섞는다" },
         },
         ["clock", "keys"],

@@ -28,7 +28,8 @@ const mix = (a: number, b: number, f: number) => a + (b - a) * f;
 export function mixColor(a: string, b: string, f: number): string {
   const x = rgbOf(a), y = rgbOf(b);
   if (!x || !y) return a;
-  return "#" + x.map((v, i) => Math.round(mix(v, y[i], f)).toString(16).padStart(2, "0")).join("");
+  const w = f >= 0 && f <= 1 ? f : f > 1 ? 1 : 0; // 0..1 밖·NaN 은 끝 값
+  return "#" + x.map((v, i) => Math.round(mix(v, y[i], w)).toString(16).padStart(2, "0")).join("");
 }
 
 /** def(씬이 적용된 정의)의 빛을 vars 의 시계로 푼 값 */

@@ -695,3 +695,16 @@ test("낮밤(light.cycle): 3D 씬의 하늘은 시계 변수로 섞은 색이고
   const bad = validateDef({ ...d, light: { color: "red", cycle: { clock: "nope", keys: [{ at: 0.5 }, { at: 0.2, sky: ["#fff"], color: "blue" }] } } }, builtinSystems).join("\n");
   for (const want of [/light\.color/, /light\.cycle\.clock/, /keys\[1\]\.at/, /keys\[1\]\.color/, /sky 의 색 수/]) assert.match(bad, want);
 });
+
+test("낮밤 검증: 꼴이 틀린 cycle 은 예외 없이 오류로, 섞다가 튀거나 사라지는 열쇠도 막는다", () => {
+  const base = { vars: { score: 7, clock: 0 }, camera: { follow: "hero", orbit: { distance: 100 } } };
+  const errs = (light: unknown, more: Partial<GameDef> = {}) => validateDef(def({ ...base, ...more, light: light as GameDef["light"] }), builtinSystems).join("\n");
+  assert.match(errs({ cycle: { clock: "clock" } }), /keys: 열쇠 둘 이상/);
+  assert.match(errs({ cycle: { clock: "clock", keys: {} } }), /keys: 열쇠 둘 이상/);
+  assert.match(errs({ cycle: { clock: "clock", keys: [{ at: 0, from: ["a", "b", "c"], ambient: "0.5" }, { at: "0.5" }] } }), /keys\[0\]\.from[\s\S]*keys\[0\]\.ambient[\s\S]*keys\[1\]\.at/);
+  assert.match(errs({ cycle: { clock: "clock", keys: [{ at: 0, fog: { color: "#fff", start: 100, end: 100 } }, { at: 0.5, fog: { color: "#fff", start: 0, end: 10 } }] } }), /keys\[0\]\.fog/);
+  assert.match(errs({ cycle: { clock: "clock", keys: [{ at: 0, from: [1, 0, 0] }, { at: 0.5, from: [-1, 0, 0] }] } }), /정반대/);
+  assert.match(errs({ cycle: { clock: "clock", keys: [{ at: 0, fog: { color: "#fff", start: 0, end: 10 } }, { at: 0.5 }] } }), /fog 를 적으려면/);
+  assert.match(errs({ cycle: { clock: "clock", keys: [{ at: 0, sky: ["#fff"] }, { at: 0.5 }] } }), /sky 를 적으려면/);
+  assert.equal(errs({ fog: { color: "#000", start: 0, end: 9 }, cycle: { clock: "clock", keys: [{ at: 0, sky: ["#fff"], fog: { color: "#fff", start: 0, end: 10 } }, { at: 0.5, from: [1, 0, 1] }] } }, { backdrop: { sky: ["#000"] } }), "");
+});

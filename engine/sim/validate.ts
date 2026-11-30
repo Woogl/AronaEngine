@@ -500,27 +500,6 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       nd(typeof d.dark === "string" && HEX_COLOR.test(d.dark), `dark: #rgb·#rrggbb 색 필요 ("${String(d.dark)}")`);
       nd(!d.camera?.orbit || WHITE.test(String(d.dark)), "dark: 2D 어둠은 3D 씬(camera.orbit)에 쓸 수 없다 (3D 는 light. 게임의 dark 를 3D 씬에서 끄려면 #fff)");
     }
-    if (d.light?.color !== undefined) nd(HEX_COLOR.test(String(d.light.color)), `light.color: #rgb·#rrggbb 색 필요 ("${String(d.light.color)}")`);
-    const cyc = d.light?.cycle;
-    if (cyc) {
-      // 낮밤은 색을 섞으므로 섞이는 색(열쇠와 그 기본값)은 모두 16진수여야 한다
-      const hex = (c: unknown) => typeof c === "string" && HEX_COLOR.test(c);
-      nd(typeof d.vars?.[cyc.clock] === "number", `light.cycle.clock: 숫자 vars 가 아닌 "${cyc.clock}"`);
-      nd(cyc.keys.length >= 2, "light.cycle.keys: 열쇠가 둘 이상 필요");
-      nd(!d.light?.fog || hex(d.light.fog.color), "light.cycle: light.fog.color 는 #rgb·#rrggbb (섞는 색)");
-      nd(!cyc.keys.some((k) => k.sky) || (d.backdrop?.sky ?? []).every(hex), "light.cycle: backdrop.sky 는 #rgb·#rrggbb (섞는 색)");
-      const stops = new Set([...(d.backdrop?.sky ? [d.backdrop.sky.length] : []), ...cyc.keys.flatMap((k) => (k.sky ? [k.sky.length] : []))]);
-      nd(stops.size <= 1, "light.cycle.keys: sky 의 색 수는 열쇠끼리(그리고 backdrop.sky 와) 같아야 섞인다");
-      cyc.keys.forEach((k, n) => {
-        const w = `light.cycle.keys[${n}]`;
-        nd(k.at >= 0 && k.at < 1 && (n === 0 || k.at > cyc.keys[n - 1].at), `${w}.at: 0 이상 1 미만, 앞 열쇠보다 크게 (${k.at})`);
-        nd(k.from === undefined || (k.from.length === 3 && k.from.some((v) => v !== 0)), `${w}.from: [x,y,z] (0 벡터 아님)`);
-        nd(k.color === undefined || hex(k.color), `${w}.color: #rgb·#rrggbb 색 필요`);
-        nd(k.ambient === undefined || (k.ambient >= 0 && k.ambient <= 1), `${w}.ambient: 0..1`);
-        nd(!k.fog || hex(k.fog.color), `${w}.fog.color: #rgb·#rrggbb 색 필요`);
-        nd(!k.sky || (k.sky.length > 0 && k.sky.every(hex)), `${w}.sky: #rgb·#rrggbb 색들`);
-      });
-    }
     d.initial?.forEach((i, n) => nd(prefabs.has(i.prefab), `initial[${n}].prefab: 없는 프리팹 "${i.prefab}"`));
     const events = new Set<string>(FIXED_EVENTS);
     const listens: Ref[] = [];

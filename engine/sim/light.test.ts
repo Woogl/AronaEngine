@@ -10,6 +10,7 @@ test("mixColor: 16진수 두 색을 섞고, 아닌 색이 끼면 앞의 색", ()
   assert.equal(mixColor("#000", "#ffffff", 0.5), "#808080");
   assert.equal(mixColor("#102030", "#102030", 0.3), "#102030");
   assert.equal(mixColor("red", "#fff", 0.5), "red");
+  assert.deepEqual([mixColor("#fff", "#000", 1.2), mixColor("#fff", "#000", Number.NaN)], ["#000000", "#ffffff"]);
 });
 
 test("lightNow: cycle 이 없으면 기본값을 채운 light 그대로", () => {

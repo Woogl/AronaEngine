@@ -241,7 +241,7 @@
       "{---_-=-_---_---_-=-_-=-_---_-=-_-=-_---_---_---_-=-_---_---_---_-=-_-=-_---_---_---_---_---}"
     ]
   },
-  "stream": {"cell":960,"range":1440,"show":5760,"always":["ground","roof","rope","wing","aim","rig","arrow","lamp"]},
+  "stream": {"cell":960,"range":1440,"show":5760,"always":["ground","roof","rope","wing","aim","rig","arrow"]},
   "nav": {"cell":30,"radius":10,"blocks":["block","lane"]},
   "initial": [],
   "systems": [],
