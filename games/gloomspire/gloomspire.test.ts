@@ -776,3 +776,36 @@ test("휴대폰에서 타이틀·엔딩 메뉴 버튼을 손가락으로 누르�
   ending.wait(5).hold(["tap", "@240,168"], 1).wait(5);
   assert.equal(ending.state.scene, "title");
 });
+
+test("제단에 들어서면 체력이 차고 저장되며, 쓰러지면 그 제단의 판으로 돌아간다", () => {
+  const s = scenario(from("gate", { hp: 2 })).wait(3);
+  assert.equal(s.state.saves[0], null, "아직 저장이 없다");
+  const shrine = all(s.state, C.shrine)[0];
+  place(s.state, hero(s.state)!.id, shrine.pos.x, feet(8));
+  s.wait(3);
+  assert.equal(s.state.vars.hp, s.state.vars.maxHp, "체력이 가득 찬다");
+  assert.ok(s.state.saves[0], "슬롯에 저장됐다");
+  // 제단을 떠나 조각을 얻은 것처럼 하고 쓰러진다: 저장한 판으로 돌아가 조각은 없고 쓰러진 횟수는 남는다
+  place(s.state, hero(s.state)!.id, shrine.pos.x + 200, feet(8));
+  s.state.vars.shardGate = 1;
+  s.state.vars.hp = 1;
+  const dog = all(s.state, C.hound)[0];
+  s.within(600, (st) => {
+    const h = hero(st);
+    if (h && st.vars.shardGate === 1) place(st, dog.id, h.pos.x, h.pos.y);
+    return st.vars.shardGate === 0 && !!hero(st);
+  }, "쓰러진 뒤 제단의 판으로");
+  assert.equal(s.state.vars.deaths, 1);
+  assert.equal(s.state.vars.hp, s.state.vars.maxHp);
+  assert.ok(Math.abs(hero(s.state)!.pos.x - shrine.pos.x) < 24, "제단 곁에서 깨어난다");
+});
+
+test("끝난 뒤 타이틀에서 새로 시작하면 앞 판의 유물이 남지 않는다 (저장이 없으면 이어하기 버튼도 없다)", () => {
+  const s = scenario(from("ending")).wait(2);
+  [s.state.vars.hasWing, s.state.vars.maxHp] = [1, 7];
+  s.wait(25).within(40, (st) => st.scene === "title", "엔딩에서 타이틀로", "start").wait(25);
+  assert.ok(!all(s.state, C.button).some((b) => b.components.button?.emit === "resume"), "이어하기 버튼이 없다");
+  s.within(40, (st) => st.scene === "gate", "새로 시작", "start").wait(3);
+  assert.equal(s.state.vars.hasWing, 0);
+  assert.equal(s.state.vars.maxHp, 5);
+});

@@ -44,7 +44,7 @@
       "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
     ]
   },
-  "initial": [{"prefab":"bones","pos":{"x":1184,"y":304}}],
+  "initial": [{"prefab":"bones","pos":{"x":1184,"y":304}},{"prefab":"shrine","pos":{"x":176,"y":224}}],
   "backdrop": {
     "sky": ["#0d0716","#1d1030","#2a1640"],
     "layers": [

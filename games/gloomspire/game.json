@@ -68,9 +68,10 @@
     "soulState": "",
     "soulLine": "",
     "soulPick": 0,
-    "hasClaw": 0
+    "hasClaw": 0,
+    "saveInfo": ""
   },
-  "save": {"vars":["best","bestText","souls","soulActive","soulPassive"]},
+  "save": {"vars":["best","bestText","souls","soulActive","soulPassive","deaths"],"slots":1},
   "startScene": "title",
   "transition": {"kind":"fade","seconds":0.5,"color":"#000000"},
   "post": {"bloom":{"strength":0.5,"threshold":0.72,"radius":6},"vignette":0.45},
@@ -161,7 +162,8 @@
     "soul_cursor": {},
     "soul_mark": {},
     "soul_icon": {"soul":""},
-    "dagger": {}
+    "dagger": {},
+    "shrine": {}
   },
   "initial": [],
   "systems": [
@@ -488,6 +490,7 @@
     {"use":"overlap","with":{"a":"hero","b":"hint","enterEvent":"hint"}},
     {"use":"overlap","with":{"a":"hero","b":"harm","event":"ouch"}},
     {"use":"overlap","with":{"a":"hero","b":"item","enterEvent":"pickup"}},
+    {"use":"overlap","with":{"a":"hero","b":"shrine","enterEvent":"rest"}},
     {"use":"overlap","with":{"a":"hero","b":"door","enterEvent":"travel"}},
     {"use":"overlap","with":{"a":"hero","b":"veil","event":"veil"}},
     {"use":"touchHazard","with":{"tag":"hero","event":"burn"}},
@@ -521,7 +524,10 @@
         "soulMenuHint": "Q 영혼 메뉴에서 바꿔 낄 수 있다",
         "soulRise": 6,
         "up": "up",
-        "ogreTrophy": "relic_claw"
+        "ogreTrophy": "relic_claw",
+        "slot": 1,
+        "restText": "제단의 불 · 여정을 새겼다",
+        "wakeText": "제단의 불 곁에서 깨어났다"
       }
     },
     {
@@ -649,7 +655,8 @@
     "wisp": "fire",
     "cast": "whoosh",
     "slide": "whoosh",
-    "kick": "hop"
+    "kick": "hop",
+    "rest": "chime"
   },
   "music": {
     "title": {"file":"title","volume":0.5},
