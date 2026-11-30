@@ -491,7 +491,7 @@ const demonAI = system(
 
 /**
  * 보스 방 (rules 뒤): rooms 중 지금 구역(area)의 것마다. room = [왼칸, 윗줄, 오른칸, 아랫줄].
- * 첫 틱에 이미 쓰러뜨린(down 변수) 보스(tag 컴포넌트 엔티티)를 지운다. 주인공이 아직 안 쓰러뜨린 방 안에 들어서면 깨어나(bossRoom = 몇 번째 방 + 1), lord 프리팹이 있으면 at 칸에 부르고,
+ * 첫 틱에 이미 쓰러뜨린(down 변수) 보스(tag 컴포넌트 엔티티)를 지우고, 그 보스(lord, 없으면 tag 프리팹)의 영혼을 아직 못 거뒀으면 drop 칸에 soulOrb 를 놓는다. 주인공이 아직 안 쓰러뜨린 방 안에 들어서면 깨어나(bossRoom = 몇 번째 방 + 1), lord 프리팹이 있으면 at 칸에 부르고,
  * seals 칸마다 seal 을 세워(모두 발이 그 칸 바닥) 방을 닫고 wakeEvent. 깨어난 동안 보스 체력을 bossName·bossHp·bossMax 에 적는다 (bossMax 0 이면 HUD 막대가 숨는다).
  * 보스가 모두 사라지면(쓰러짐: 깨어난 방이거나, 처음부터 놓인 보스면 방 밖에서 쓰러뜨려도) down 변수를 켜고 drop 칸에 trophy·heal 과 그 위에 jade 를 jades 개(jadeGap 간격, jadeRise px 위) 놓고 돌기둥을 걷고 downEvent.
  * 한 번에 한 방만 깨어나므로 씬의 seal 은 모두 그 방의 것이다. 돌기둥이 없는 방은 주인공이 나가면 잠든다
@@ -499,7 +499,7 @@ const demonAI = system(
 const arenas = system(
   {
     rooms: arr(obj({ area: str(), name: str(), room: arr(num()), seals: arr(arr(num())), lord: opt(ref("prefab")), at: opt(arr(num())), tag: ref("component"), down: ref("numberVar"), trophy: ref("prefab"), drop: arr(num()) })),
-    seal: ref("prefab"), heal: ref("prefab"), jade: ref("prefab"), jades: num(), jadeGap: num(), jadeRise: num(), poof: ref("prefab"), wakeEvent: emits(), downEvent: emits(),
+    seal: ref("prefab"), heal: ref("prefab"), jade: ref("prefab"), jades: num(), jadeGap: num(), jadeRise: num(), soulOrb: ref("prefab"), poof: ref("prefab"), wakeEvent: emits(), downEvent: emits(),
   },
   "보스 방: 들어서면 보스를 부르고 돌기둥으로 방을 닫고 체력 막대를 띄우고, 쓰러뜨리면 유물을 놓고 방을 연다. rules 뒤에 둔다",
   (ctx, p) => {
@@ -551,7 +551,16 @@ const arenas = system(
       }
     });
     if (ctx.game.sceneTick === 0)
-      for (const a of p.rooms) if (a.area === v[V.area] && ctx.game.vars[a.down]) for (const t of ctx.tables(a.tag)) for (const id of t.ids) ctx.destroy(id);
+      for (const a of p.rooms) {
+        if (a.area !== v[V.area] || !ctx.game.vars[a.down]) continue;
+        for (const t of ctx.tables(a.tag)) for (const id of t.ids) ctx.destroy(id);
+        // 쓰러뜨린 보스의 영혼을 아직 못 거뒀으면(구슬이 오기 전에 나갔으면) drop 칸에 영혼 구슬을 다시 놓는다 (보스는 다시 나오지 않으므로)
+        for (const name of Object.keys(ctx.def.prefabs ?? {})) {
+          if (soulOf(ctx, name)?.foe !== (a.lord ?? a.tag) || listHas(v[V.souls], name)) continue;
+          const id = ctx.spawn(p.soulOrb, { pos: standAt(p.soulOrb, a.drop) });
+          ctx.setField(id, F.soul_orb.soul, name);
+        }
+      }
   },
 );
 
@@ -969,6 +978,7 @@ function absorbSoul(ctx: Ctx, name: string, hint: string) {
   const sd = soulOf(ctx, name);
   if (!sd) return false;
   if (!listHas(v[V.souls], name)) v[V.souls] = listText([...listOf(v[V.souls]), name]);
+  if (!listHas(v[V.runSouls], name)) v[V.runSouls] = listText([...listOf(v[V.runSouls]), name]); // 이번 판에 거둔 영혼 (탐사율)
   if (sd.active && !v[V.soulActive]) v[V.soulActive] = name;
   const worn = listOf(v[V.soulPassive]);
   if (!sd.active && !worn.includes(name) && worn.length < v[V.soulSlots]) v[V.soulPassive] = listText([...worn, name]);
@@ -1581,4 +1591,32 @@ const wreckFoes = system(
   },
 );
 
-export const systems: SystemRegistry = { resume, arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, cavernFoes, wreckFoes, swim, ogreAI, lampAI, demonAI, blades, rules, arenas, souls, soulMenu, npcs, talk };
+/**
+ * 탐사율: counts 의 변수(유물·조각·칼날·쓰러뜨린 보스·보물·가게 물건) 중 참인 것과 이번 판에 거둔 영혼(runSouls, soul 컴포넌트가 있는 프리팹 수 중. souls 는 판을 넘어 남는다)을 세어 percent 에 0~100 으로 적는다.
+ * bossEvent(마지막 보스가 쓰러짐)가 나면 percent 가 at 이상인 endings 중 마지막 것의 title·text 를 endTitle·endText 에 적는다 (엔딩 화면이 보여 준다). rules 앞에 둔다 (rules 가 그 틱에 엔딩으로 넘어간다)
+ */
+const progress = system(
+  { counts: arr(ref("var")), percent: ref("numberVar"), bossEvent: ref("event"), endings: arr(obj({ at: num(), title: str(), text: str() })), endTitle: ref("var"), endText: ref("var") },
+  "유물·조각·보스·영혼을 모은 비율(탐사율)을 적고, 마지막 보스가 쓰러지면 탐사율에 맞는 엔딩 글을 고른다. rules 앞에 둔다",
+  (ctx, p) => {
+    const g = ctx.game.vars, v = vars(ctx.game);
+    const kinds = Object.keys(ctx.def.prefabs ?? {}).filter((n) => soulOf(ctx, n));
+    const got = p.counts.filter((n) => !!g[n]).length + kinds.filter((n) => listHas(v[V.runSouls], n)).length;
+    g[p.percent] = Math.floor((100 * got) / (p.counts.length + kinds.length));
+    if (!ctx.events(p.bossEvent).length) return;
+    const end = p.endings.filter((e) => Number(g[p.percent]) >= e.at).pop();
+    if (end) [g[p.endTitle], g[p.endText]] = [end.title, end.text];
+  },
+);
+
+/** 엔딩 화면: 첫 틱에 percent(탐사율)가 at 이상인 cast 의 사람(prefab)을 x·y 에 세운다 (엔딩 씬에 둔다) */
+const endingCast = system(
+  { percent: ref("numberVar"), cast: arr(obj({ at: num(), prefab: ref("prefab"), x: num(), y: num() })) },
+  "엔딩 화면 첫 틱에 탐사율에 맞춰 마을 사람들을 세운다 (엔딩 씬에 둔다)",
+  (ctx, p) => {
+    if (ctx.game.sceneTick !== 0) return;
+    for (const c of p.cast) if (Number(ctx.game.vars[p.percent]) >= c.at) ctx.spawn(c.prefab, { pos: { x: c.x, y: c.y } });
+  },
+);
+
+export const systems: SystemRegistry = { resume, arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, cavernFoes, wreckFoes, swim, ogreAI, lampAI, demonAI, blades, rules, progress, endingCast, arenas, souls, soulMenu, npcs, talk };

@@ -237,6 +237,8 @@ test("오우거는 다가와 곤봉으로 내려찍고, 쓰러뜨리면 다시 �
   slashUntil(s, 3, (st) => st.vars.ogreDown === 1, "쓰러뜨린다", aim);
   for (let i = 0; i < 4 && s.state.scene !== "crypt"; i++) s.wait(25).tap("start").wait(2); // 오우거 영혼 설명 화면을 닫는다
   assert.ok(s.state.vars.hasWing === 1 || all(s.state, C.item).some((e) => e.components.item?.kind === 2), "쓰러진 자리에 박쥐 날개를 남긴다");
+  const wing = all(s.state, C.item).find((e) => e.components.item?.kind === 2);
+  if (wing) s.within(300, (st) => st.vars.hasWing === 1, "걸어가 박쥐 날개를 줍는다", wing.pos.x > hero(s.state)!.pos.x ? "right" : "left");
   assert.equal(all(scenario(from("crypt", { ogreDown: 1 })).wait(2).state, C.ogre).length, 0);
 });
 
@@ -1158,4 +1160,37 @@ test("잠수 인어는 주인공을 보면 헤엄쳐 다가오고 가끔 달려�
   place(s.state, hero(s.state)!.id, d.pos.x + 120, d.pos.y);
   s.within(30, (st) => all(st, C.diver).some((x) => x.components.fsm?.state === "chase"), "다가온다");
   s.within(120, (st) => all(st, C.diver).some((x) => x.components.fsm?.state === "lunge"), "달려든다");
+});
+
+test("탐사율: 유물·조각·보스·영혼을 모은 비율이 지도에 나오고, 엔딩 글과 마을 사람은 탐사율에 따라 달라진다", () => {
+  const counts = (def.systems.find((x) => x.use === "progress")?.with?.counts ?? []) as string[];
+  const souls = Object.keys(def.prefabs ?? {}).filter((n) => def.prefabs?.[n]?.components?.soul);
+  const total = counts.length + souls.length;
+  assert.ok(counts.length >= 20 && souls.length >= 10, `셀 것: 변수 ${counts.length}개, 영혼 ${souls.length}종`);
+  const at = (v: Record<string, number | string>) => scenario(from("gate", v)).wait(2).state.vars.done;
+  assert.equal(at({}), 0);
+  assert.equal(at({ hasWing: 1, shardGate: 1, runSouls: `|${souls[0]}|` }), Math.floor((100 * 3) / total));
+  assert.equal(at({ souls: `|${souls.join("|")}|` }), 0, "앞 판에 모은 영혼(souls 는 판을 넘어 남는다)은 이번 판 탐사율에 들지 않는다");
+  const arenaDowns = ((def.systems.find((x) => x.use === "arenas")?.with?.rooms ?? []) as { down: string }[]).map((r) => r.down);
+  const items = Object.keys(def.vars).filter((n) => /^(has|shard|edge|shop)[A-Z]/.test(n) && n !== "edgeShop");
+  for (const n of [...arenaDowns, ...items, "hoardTaken"]) assert.ok(counts.includes(n), `탐사율이 ${n} 을 센다`);
+  const all100 = { ...Object.fromEntries(counts.map((n) => [n, 1])), runSouls: `|${souls.join("|")}|` };
+  assert.equal(at(all100), 100);
+  const end = (v: Record<string, number | string>) => {
+    const s = scenario(from("gate", { hp: 99, ...v })).wait(3);
+    s.state.events.push({ tick: s.state.tick, type: "bossdown", a: 0, b: 0 });
+    s.within(5, (st) => st.scene === "ending", "엔딩으로").wait(3);
+    return { title: s.state.vars.endTitle, cast: entities(s.state).map((e) => e.prefab).filter((n) => n === "heroine" || n === "dancer") };
+  };
+  assert.deepEqual(end({}), { title: "첨탑에 새벽이 온다", cast: [] });
+  const most = { ...Object.fromEntries(counts.slice(0, 20).map((n) => [n, 1])) };
+  assert.deepEqual(end(most), { title: "잿빛 마을에 종이 울린다", cast: ["heroine"] });
+  assert.deepEqual(end(all100), { title: "모든 영혼이 잠들다", cast: ["heroine", "dancer"] });
+});
+
+test("쓰러뜨린 보스의 영혼을 거두기 전에 나갔으면, 다시 들어올 때 그 자리에 영혼 구슬이 놓여 있다", () => {
+  const orbs = (v: Record<string, number | string>) => all(scenario(from("crypt", v)).wait(2).state, C.soul_orb).map((o) => String(o.components.soul_orb?.soul));
+  assert.ok(orbs({ ogreDown: 1 }).includes("soul_ogre"), "오우거 영혼 구슬");
+  assert.ok(!orbs({ ogreDown: 1, souls: "|soul_ogre|" }).includes("soul_ogre"), "거둔 뒤에는 없다");
+  assert.ok(!orbs({}).includes("soul_ogre"), "쓰러뜨리기 전에는 없다");
 });
