@@ -87,7 +87,8 @@
     "shopVessel": 0,
     "edgeShop": 0,
     "shardWreck": 0,
-    "hoardTaken": 0
+    "hoardTaken": 0,
+    "breath": 0
   },
   "locale": {
     "strings": {
@@ -328,7 +329,7 @@
         "breathTicks": 90,
         "chokeText": "숨이 막힌다 · 인어 비늘 영혼을 끼어야 물속에서 숨 쉰다",
         "strokeEvent": "stroke",
-        "choke": "ouch",
+        "choke": "choke",
         "lift": 700,
         "leap": 430
       }
@@ -660,7 +661,8 @@
         "jade": "jade",
         "jadeChance": 0.35,
         "jadeRise": 8,
-        "hoardJades": 25
+        "hoardJades": 25,
+        "choke": "choke"
       }
     },
     {
@@ -862,7 +864,8 @@
     "lampsink": "thud",
     "lordfall": "roar",
     "buy": "chime",
-    "stroke": "hop"
+    "stroke": "hop",
+    "choke": "ouch"
   },
   "music": {
     "title": {"file":"title","volume":0.5},

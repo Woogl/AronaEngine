@@ -1117,6 +1117,8 @@ test("헤엄: 인어 비늘을 끼면 물속에서 천천히 가라앉고 점프
   for (const f of all(dry.state, C.foe)) place(dry.state, f.id, 2 * TS, 25 * TS);
   dry.wait(200);
   assert.ok(Number(dry.state.vars.hp) < 5, "비늘 없이 잠긴 구역에 있으면 숨이 막혀 다친다");
+  assert.ok(!dry.events.some((e) => e.type === "travel"), "숨이 막혀도 밀려나지 않는다 (입구 문으로 되밀려 동굴과 오가지 않는다)");
+  assert.equal(Number(dry.state.vars.hp), 5 - Math.floor(200 / 90), "숨은 breathTicks 마다 한 번 막힌다");
 });
 
 test("가라앉은 배 무덤: 동굴 웅덩이 밑 물길로 들어가 끝의 보물 동굴에서 보석 더미를 얻고, 다시 오면 없다", () => {
