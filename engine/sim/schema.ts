@@ -199,11 +199,15 @@ export const widgetsSchema = {
           description: "슬라이더: 숫자 변수 var 를 min(0)~max(100) 에서 step(10) 씩 (정수, max - min 은 step 의 배수). 값이 바뀌면 emit 이벤트",
         },
         dialogue: { enum: [true], description: "대화창(ui_dialogue) + 말하는 이 이름표(ui_speaker)" },
+        list: {
+          ...obj({ w: num, h: num, cols: num, gap: num, pad: num }, ["w", "h"]),
+          description: "목록 상자(ui_list): 보이는 상자 w×h. 게임이 만든 칸(parent.id 가 이 상자)을 cols(1) 칸씩 gap(8)·pad(8) 간격으로 늘어놓고 넘긴다. systems 에 list",
+        },
       },
       ["x", "y"],
     ),
   ),
-  description: "키트로 놓는 UI: panel·button·menu·slider·dialogue 중 하나씩 (x, y = 가운데). 씬에 들어갈 때 키트 프리팹(ui_*) 엔티티로 만든다. 버튼·슬라이더가 있으면 systems 에 focus",
+  description: "키트로 놓는 UI: panel·button·menu·slider·dialogue·list 중 하나씩 (x, y = 가운데). 씬에 들어갈 때 키트 프리팹(ui_*) 엔티티로 만든다. 버튼·슬라이더가 있으면 systems 에 focus",
 };
 /** touch(모바일 터치 조작)의 꼴 (검증기도 이것으로 값의 타입을 본다) */
 export const touchSchema = {
@@ -223,7 +227,7 @@ export const uiSchema = {
     slider: obj({ fill: { ...str, description: "슬라이더 채움 색" }, pad: { ...num, description: "채움과 가장자리 사이" } }),
     dialogue: obj({ w: num, h: num, tag: { ...str, description: "말하는 이 이름표 색" }, tagText: { ...str, description: "이름표 글자 색 (기본 text.color)" }, choiceW: { ...num, description: "선택지 버튼(ui_choice) 너비" } }),
   }),
-  description: "UI 스타일: 키트 프리팹(ui_button·ui_panel·ui_slider·ui_dialogue·ui_speaker·ui_choice)과 widgets 의 크기·색. 안 적은 값은 엔진 기본값",
+  description: "UI 스타일: 키트 프리팹(ui_button·ui_panel·ui_slider·ui_dialogue·ui_speaker·ui_choice·ui_list)과 widgets 의 크기·색. 안 적은 값은 엔진 기본값",
 };
 
 /** game.json 스키마. registry = 쓸 수 있는 시스템 (빌트인 + 기능 모듈. tools/schema.ts 가 모듈을 모아 넘긴다) */

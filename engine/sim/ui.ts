@@ -1,6 +1,7 @@
 // UI 장치: 버튼 포커스 이동과 고르기 (빌트인 시스템 focus), UI 감사(uiProblems: 화면 밖·겹침·방향 키로 닿는지). 버튼·글자는 엔티티다 (빌트인 컴포넌트 button·label), 그리기는 draw.ts.
 import { visibleSize } from "./camera.ts";
 import { core, entities, fieldCol, numCol } from "./ecs.ts";
+import { listHidden } from "./list.ts";
 import { isoProject } from "./math.ts";
 import { either, arr, emits, opt, ref, system } from "./params.ts";
 import { numVar } from "./vars.ts";
@@ -92,14 +93,17 @@ export function uiProblems(state: State, def: GameDef): string[] {
   if (!list.length) return [];
   const where = `씬 ${state.scene || "(없음)"}`;
   const out: string[] = [];
+  const clipped = listHidden(state.ecs.tables); // 목록 상자 밖으로 넘긴 칸은 화면 밖·겹침을 보지 않는다 (넘기면 들어온다)
   const { x: cx, y: cy, zoom } = state.camera;
   const { width: vw, height: vh } = visibleSize(def, zoom);
   for (const b of list) {
+    if (clipped.has(b.id)) continue;
     if (b.x - b.w / 2 < cx || b.y - b.h / 2 < cy || b.x + b.w / 2 > cx + vw || b.y + b.h / 2 > cy + vh) out.push(`${where}: ${b.name} 이 화면(${vw}×${vh}) 밖으로 나간다`);
   }
   for (let i = 0; i < list.length; i++)
     for (let j = i + 1; j < list.length; j++) {
       const [a, b] = [list[i], list[j]];
+      if (clipped.has(a.id) || clipped.has(b.id)) continue;
       if (Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h) out.push(`${where}: ${a.name} 과 ${b.name} 이 겹친다`);
     }
   const start = list.find((b) => b.focused) ?? list[0];
@@ -131,7 +135,8 @@ export const uiSystems: SystemRegistry = {
       let chosen = false;
       const inside = (b: Button, pt: { x: number; y: number }) => Math.abs(pt.x - b.x) * 2 <= b.w && Math.abs(pt.y - b.y) * 2 <= b.h;
       const pt = p.tap !== undefined && ctx.pressed.has(p.tap) ? ctx.pointer : undefined;
-      const hit = pt && list.find((b) => inside(b, pt));
+      const clipped = pt ? listHidden([...ctx.tables("parent"), ...ctx.tables("list")]) : undefined; // 목록 상자 밖으로 넘어가 안 보이는 칸은 누르지 못한다
+      const hit = pt && list.find((b) => !clipped?.has(b.id) && inside(b, pt));
       let value: number | undefined; // 슬라이더의 새 값
       if (hit) (to = hit), (chosen = !hit.slider);
       else {
