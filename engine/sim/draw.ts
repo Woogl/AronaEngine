@@ -8,7 +8,7 @@ import { renderText, shownVar } from "./locale.ts";
 import { pictureCmds, spriteSize, type Look } from "./picture.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { rigCmds, rigPose, type Pose } from "./rig.ts";
-import { sceneDef, scenePost } from "./world.ts";
+import { sceneDef, scenePost, streamFar } from "./world.ts";
 import type { FrameAnimDef, BackdropDef, Blend, GameDef, PostDef, TransitionDef, HudItem, ImageSpriteDef, IsoDef, ModelSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, TerrainDef, TilemapDef, Vec } from "./types.ts";
 
 /** 섞는 방식 이름들 (Blend, 검증기·렌더러가 쓴다) */
@@ -210,8 +210,9 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
     // 3D 씬(camera.orbit): 입체는 view 의 눈으로 그리고, 화면 층(그림 없는 엔티티·UI·HUD)은 카메라 없이 화면 좌표 그대로 그린다
     const view = orbitView(def, l.camera, s.vars), iso: IsoDef | undefined = def.camera?.iso;
     if (view && opts.shake) view.shift = { x: -opts.shake.x, y: -opts.shake.y };
+    const ecs = streamFar(def, { ecs: l.ecs, stream: l.stream, vars: s.vars, camera: l.camera }); // 스트리밍 씬이면 올리지 않은 먼 칸의 처음 배치도 그린다
     if (view) {
-      const points = glowPoints(l.ecs, view);
+      const points = glowPoints(ecs, view);
       if (points.length) view.light.points = points;
     }
     const cam = l.camera, zoom = cam.zoom; // 3D 씬에서는 x·y 0, zoom 1 이다 (바라보는 점은 camera.look)
@@ -238,7 +239,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
     // 어둠: 여기까지(아래 씬 포함) 그린 화면에 곱한다. unlit 엔티티(bright)와 HUD 는 그 위에 밝게
     const dark = i === 0 ? def.dark : own.dark;
     const bright: DrawCmd[] | undefined = dark && !view && !WHITE.test(dark) ? [] : undefined;
-    entityCmds(out, def, l.ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view, fronts, bright);
+    entityCmds(out, def, ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view, fronts, bright);
     // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다
     const world = (cmds: DrawCmd[] = []) => {
       for (const c of cmds) {
@@ -256,7 +257,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
     if (top) world(opts.world);
 
     if (dark && bright) {
-      out.push({ k: "shade", x: 0, y: 0, w: width, h: height, color: dark, lights: lights(l.ecs, cx, cy, zoom, width, height) });
+      out.push({ k: "shade", x: 0, y: 0, w: width, h: height, color: dark, lights: lights(ecs, cx, cy, zoom, width, height) });
       for (const c of bright) out.push(c);
     }
     if (top) world(opts.overlay);

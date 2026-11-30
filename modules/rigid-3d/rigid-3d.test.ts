@@ -48,6 +48,8 @@ const BASE: GameDef["prefabs"] = {
         walker: { components: { walker: {}, body3d: { kind: "kinematic" }, height: { tall: 40 } }, collider: { w: 20, h: 20 } },
         car: { components: { driver: {}, body3d: {}, car: {}, height: { tall: 24 } }, collider: { w: 70, h: 36 } },
 };
+/** 원점에서 먼 곳의 물리가 원점 근처와 어긋나도 되는 한도 (px, 4초 달린 뒤) */
+const FAR_DRIFT = 1;
 const run = (def: GameDef, n: number, s: State = createState(def, 1)) => {
   for (let i = 0; i < n; i++) s = step(def, systems, s, []);
   return s;
@@ -219,6 +221,26 @@ test("차: 달리며 도는 동안 매 틱 State 를 JSON 으로 옮겼다 되�
   }
   const car = one(whole, "car");
   assert.ok(Number(car.components.car.speed) > 300 && Math.abs(car.pos.y - 800) > 50, `돌며 달렸다 ${car.pos.x}, ${car.pos.y}`);
+});
+
+test("원점에서 멀어도 (4km 도시의 끝, 88,000 px) 차와 상자가 원점 근처와 거의 같은 길을 간다: 원점 이동 없이 큰 월드를 쓴다", () => {
+  const all = { ...systems, wheel };
+  // steer 0.4 는 상자 탑을 비껴 달리고, -0.4 는 탑을 들이받는다 (닿으면 32비트 반올림 차이가 더 빨리 커진다)
+  const at = (off: number, steer: number) => {
+    const spots: Spot[] = [{ prefab: "car", pos: { x: 300 + off, y: 800 + off }, components: { driver: { gas: 1, steer } } }, ...tower(3).map((c) => ({ ...c, pos: { x: c.pos.x + off, y: c.pos.y + off } }))];
+    const def = withSystemComponents({ ...game(spots, { world: { width: 2000 + off, height: 2000 + off, background: "#000" } }), systems: [{ use: "wheel" }, { use: "rigid3d" }] }, all).def;
+    let s = createState(def, 1);
+    for (let i = 0; i < 240; i++) s = step(def, all, s, []);
+    return entities(s).filter((e) => has(e, "body3d")).map((e) => [e.pos.x - off, e.pos.y - off, z(e)]);
+  };
+  for (const steer of [0.4, -0.4]) {
+    const near = at(0, steer);
+    if (steer < 0) assert.ok(near.slice(1).some((p) => Math.abs(p[0] - 500) + Math.abs(p[1] - 500) > 5), "탑을 들이받아 상자가 밀렸다");
+    for (const off of [22000, 88000]) {
+      const drift = Math.max(...at(off, steer).flatMap((p, i) => p.map((v, k) => Math.abs(v - near[i][k]))));
+      assert.ok(drift < FAR_DRIFT, `원점에서 ${off} 떨어진 곳의 어긋남 ${drift} px (steer ${steer})`);
+    }
+  }
 });
 
 test("검증: 모르는 kind, height 없는 body3d, dynamic 이 아닌 car, 네모가 아닌 car 는 오류", () => {

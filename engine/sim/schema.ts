@@ -72,7 +72,9 @@ const stream = {
   ...obj(
     {
       cell: { ...num, description: "칸 한 변 px" },
-      range: { ...num, description: "camera.follow 엔티티에서 이 거리 안에 걸친 칸을 올린다 (화면에 보이는 거리보다 크게)" },
+      range: { ...num, description: "camera.follow 엔티티에서 이 거리 안에 걸친 칸을 올린다 (show 가 없으면 화면에 보이는 거리보다 크게)" },
+      show: { ...num, description: "이 거리 안에 걸친 칸은 올리지 않고도 처음 배치 그대로 그린다 (시뮬레이션 없음. range 보다 크게, 보이는 거리쯤)" },
+      always: { ...arr(str), description: "이 컴포넌트를 가진 처음 배치는 어디에 있든 늘 올려 둔다 (물리 세계 space3d, 규칙이 멀리서도 찾는 것)" },
     },
     ["cell", "range"],
   ),
