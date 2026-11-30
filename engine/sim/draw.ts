@@ -33,10 +33,10 @@ export type DrawCmd =
   /** 후처리 값 (그리지 않는다). 렌더러는 프레임의 post 명령을 적힌 순서대로 합친다 (뒤 명령의 값이 이기고, pixelate 는 큰 쪽) */
   | ({ k: "post" } & PostLook)
   /** 3D 그림 묶음: 같은 입체·지형·모델(mesh)을 at 에 담긴 자리마다 놓아 view 의 눈으로 본다. at 은 하나에 MESH_STRIDE 칸씩:
-   *  발 자리 x·y·z (월드 좌표), scale 배, alpha 투명도, 발 자리 둘레로 돌리는 쿼터니언 x·y·z·w (tilt, 없으면 look.angle 을 z 축 둘레 돌리기로 바꾼 값). color 는 곱하는 색 (#fff = 그대로), pose 는 모델의 자세 (클립과 시간).
+   *  발 자리 x·y·z (월드 좌표), scale 배, alpha 투명도, 발 자리 둘레로 돌리는 쿼터니언 x·y·z·w (tilt, 없으면 look.angle 을 z 축 둘레 돌리기로 바꾼 값). color 는 곱하는 색 (#fff = 그대로), pose 는 모델의 자세 (클립과 시간), tint·mix 는 곱한 색을 mix(0~1) 만큼 tint 로 바꾸기 (look.tint·mix·flash, 빛은 그 뒤에 받는다).
    *  입체 수만 개가 명령 몇 개에 담긴다 (객체를 하나씩 만들지 않고, 버퍼째 다른 스레드로 넘길 수 있다).
    *  입체끼리는 깊이로 가리고, 2D 명령과는 적힌 순서대로 겹친다 (앞에 적힌 2D 명령 위, 뒤에 적힌 2D 명령 아래). unlit 이면 빛을 받지 않고 제 색 그대로 (네온·불빛, 안개는 받는다) */
-  | { k: "mesh"; mesh: SolidSpriteDef | TerrainDef | ModelSpriteDef; view: View3d; color: string; at: Float32Array; pose?: ModelPose; unlit?: true }
+  | { k: "mesh"; mesh: SolidSpriteDef | TerrainDef | ModelSpriteDef; view: View3d; color: string; at: Float32Array; pose?: ModelPose; unlit?: true; tint?: string; mix?: number }
   /** 2D 어둠: 여기까지 그린 화면 전체에 빛 지도를 곱한다. 빛 지도는 color(어둠 색)에서 시작해 빛마다 (x, y) 에서 반지름 r 까지 흐려지는 color 를 더한 것 (1 을 넘지 않는다) */
   | { k: "shade"; x: number; y: number; w: number; h: number; color: string; lights: Light[] }
   | { k: "vgradient"; x: number; y: number; w: number; h: number; colors: string[] }
@@ -433,14 +433,17 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
       const fs = dc.fadeSeconds?.[r];
       const pose = "model" in sp ? currentClip(def, c.sprite[r], c.animStart[r], tick, fs ? { seconds: fs, from: String(dc.fadeFrom?.[r] ?? ""), fromStart: dc.fadeStart?.[r] ?? 0 } : undefined) : undefined;
       const z = dc.z?.[r] ?? 0, tw = dc.tiltW?.[r];
+      // 색 바꾸기는 2D 와 같다: 번쩍이는 동안은 flash.color 한 색, 아니면 look.tint 를 look.mix 만큼 (보는 물건 강조·맞은 몸 번쩍임)
+      const lit = (dc.flash?.[r] ?? 0) > 0, mix = lit ? 1 : Math.min(1, Math.max(0, dc.mix?.[r] ?? 0));
+      const paint = mix > 0 ? { tint: String((lit ? dc.flashColor : dc.tint)?.[r]), mix } : undefined;
       if (tw === undefined || !dc.tiltX || !dc.tiltY || !dc.tiltZ) {
         // tilt 가 없으면 look.angle 만큼 z 축 둘레로 (발 자리는 그대로)
         const [cos, sin] = angle === 0 ? [1, 0] : cosSin(angle / 2);
-        meshes.add(sp, c.color[r], pose, dc.unlit, c.x[r], c.y[r], z, scale, alpha, 0, 0, sin, cos);
+        meshes.add(sp, c.color[r], paint, pose, dc.unlit, c.x[r], c.y[r], z, scale, alpha, 0, 0, sin, cos);
       } else {
         // tilt: 몸 가운데(발에서 tall/2 위) 둘레로 돈다. 그림의 원점은 발이라, 돌아간 뒤의 발 자리를 구해 넘긴다
         const qx = dc.tiltX[r], qy = dc.tiltY[r], qz = dc.tiltZ[r], half = ((dc.tall?.[r] ?? 0) / 2) * scale;
-        meshes.add(sp, c.color[r], pose, dc.unlit, c.x[r] - 2 * (qx * qz + tw * qy) * half, c.y[r] - 2 * (qy * qz - tw * qx) * half, z + 2 * (qx * qx + qy * qy) * half, scale, alpha, qx, qy, qz, tw);
+        meshes.add(sp, c.color[r], paint, pose, dc.unlit, c.x[r] - 2 * (qx * qz + tw * qy) * half, c.y[r] - 2 * (qy * qz - tw * qx) * half, z + 2 * (qx * qx + qy * qy) * half, scale, alpha, qx, qy, qz, tw);
       }
       return;
     }
@@ -499,22 +502,23 @@ function glowPoints(ecs: State["ecs"], view: View3d): PointLight[] {
 
 /** 입체를 같은 그림·색·자세끼리 mesh 명령 하나로 모은다 (처음 나온 순서대로 낸다) */
 function meshBatcher() {
-  type Batch = { mesh: SolidSpriteDef | ModelSpriteDef; color: string; pose: ModelPose | undefined; unlit: boolean; at: Float32Array; n: number };
+  type Paint = { tint: string; mix: number };
+  type Batch = { mesh: SolidSpriteDef | ModelSpriteDef; color: string; paint: Paint | undefined; pose: ModelPose | undefined; unlit: boolean; at: Float32Array; n: number };
   const byMesh = new Map<object, Map<string, Batch>>();
   const list: Batch[] = [];
   let last: Batch | undefined;
   return {
-    add(mesh: SolidSpriteDef | ModelSpriteDef, color: string, pose: ModelPose | undefined, unlit: boolean, x: number, y: number, z: number, scale: number, alpha: number, qx: number, qy: number, qz: number, qw: number) {
+    add(mesh: SolidSpriteDef | ModelSpriteDef, color: string, paint: Paint | undefined, pose: ModelPose | undefined, unlit: boolean, x: number, y: number, z: number, scale: number, alpha: number, qx: number, qy: number, qz: number, qw: number) {
       let b = last;
       // 바로 앞 입체와 같은 묶음이면 찾지 않는다 (자세가 있는 모델은 시간까지 같아야 하므로 늘 찾는다)
-      if (!b || b.mesh !== mesh || b.color !== color || b.unlit !== unlit || pose || b.pose) {
+      if (!b || b.mesh !== mesh || b.color !== color || b.unlit !== unlit || paint || b.paint || pose || b.pose) {
         const f = pose?.from;
-        const key = `${unlit ? "unlit|" : ""}${pose ? `${color}|${pose.clip}|${pose.loop}|${pose.seconds}${f ? `|${f.clip}|${f.loop}|${f.seconds}|${f.mix}` : ""}` : color}`;
+        const key = `${unlit ? "unlit|" : ""}${paint ? `${paint.tint}|${paint.mix}|` : ""}${pose ? `${color}|${pose.clip}|${pose.loop}|${pose.seconds}${f ? `|${f.clip}|${f.loop}|${f.seconds}|${f.mix}` : ""}` : color}`;
         let m = byMesh.get(mesh);
         if (!m) byMesh.set(mesh, (m = new Map()));
         b = m.get(key);
         if (!b) {
-          b = { mesh, color, pose, unlit, at: new Float32Array(MESH_STRIDE * 8), n: 0 };
+          b = { mesh, color, paint, pose, unlit, at: new Float32Array(MESH_STRIDE * 8), n: 0 };
           m.set(key, b);
           list.push(b);
         }
@@ -530,7 +534,7 @@ function meshBatcher() {
       a[o] = x, a[o + 1] = y, a[o + 2] = z, a[o + 3] = scale, a[o + 4] = alpha, a[o + 5] = qx, a[o + 6] = qy, a[o + 7] = qz, a[o + 8] = qw;
     },
     flush(out: DrawCmd[], view: View3d) {
-      for (const b of list) out.push({ k: "mesh", mesh: b.mesh, view, color: b.color, at: b.at.subarray(0, b.n * MESH_STRIDE), ...(b.pose ? { pose: b.pose } : {}), ...(b.unlit ? { unlit: true as const } : {}) });
+      for (const b of list) out.push({ k: "mesh", mesh: b.mesh, view, color: b.color, at: b.at.subarray(0, b.n * MESH_STRIDE), ...(b.paint ? b.paint : {}), ...(b.pose ? { pose: b.pose } : {}), ...(b.unlit ? { unlit: true as const } : {}) });
     },
   };
 }

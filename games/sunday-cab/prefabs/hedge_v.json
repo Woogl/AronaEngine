@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"edge":{},"body3d":{"kind":"fixed"},"height":{"tall":56}},
+  "collider": {"w":40,"h":22400},
+  "sprite": "hedge_v"
+}

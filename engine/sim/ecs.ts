@@ -194,7 +194,12 @@ export function entities(state: Pick<State, "ecs">): Entity[] {
 }
 
 /** 이 컴포넌트를 가진 엔티티들 (id 순). 봇·테스트용 */
-export const entitiesWith = (state: Pick<State, "ecs">, component: string) => entities(state).filter((e) => Object.hasOwn(e.components, component));
+export function entitiesWith(state: Pick<State, "ecs">, component: string): Entity[] {
+  const out: Entity[] = [];
+  // 그 컴포넌트가 있는 테이블만 읽는다 (엔티티가 많은 월드에서 봇이 매 틱 불러도 싸게)
+  for (const t of state.ecs.tables) if (t.components.includes(component)) for (let r = 0; r < t.ids.length; r++) out.push(viewRow(t, r));
+  return out.sort((a, b) => a.id - b.id);
+}
 
 export const entityCount = (state: Pick<State, "ecs">) => state.ecs.tables.reduce((n, t) => n + t.ids.length, 0);
 
