@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "charmbound",
   "title": "Charmbound",
   "description": "부적으로 요괴와 인연을 맺어 동료로 키우고, 다섯 기운의 상성으로 턴제 겨룸을 이겨 텐구 고개를 넘는 요괴 수집 RPG.",

@@ -224,7 +224,7 @@ function run(ctx: Ctx, hitEvent: string | undefined) {
 
 const rigid = system(
   { hitEvent: opt(emits()) },
-  "강체 물리 한 걸음: space 엔티티(중력)가 있는 씬에서 body 엔티티를 collider 모양대로 물리 세계에 넣고, 쌓이고 구르고 튕긴 결과(pos·vel·body.angle·spin)를 엔티티에 쓴다. pin 엔티티는 그 자리의 두 body 를 경첩으로 잇는다. 두 body 가 닿기 시작하면 hitEvent(a·b = 번호가 작은 쪽·큰 쪽). body 엔티티에는 gravity·move·moveAndCollide 를 쓰지 않는다 (kinematic 은 옮기는 시스템을 이 앞에 둔다). Rapier 2D 결정론 빌드를 쓰므로 리플레이·되감기에서도 같은 결과다",
+  "강체 물리 한 걸음: space 엔티티(중력)가 있는 씬에서 body 엔티티를 collider 모양대로 물리 세계에 넣고, 쌓이고 구르고 튕긴 결과(pos·vel·body.angle·spin)를 엔티티에 쓴다. pin 엔티티는 그 자리의 두 body 를 경첩으로 잇는다. 두 body 가 닿기 시작하면 hitEvent(a·b = 번호가 작은 쪽·큰 쪽). body 엔티티에는 gravity·move·moveAndCollide 를 쓰지 않는다 (kinematic 은 옮기는 시스템을 이 앞에 둔다)",
   (ctx, p) => run(ctx, p.hitEvent),
   {
     components: { space: SPACE, body: BODY, pin: PIN, space_state: SPACE_STATE, body_state: BODY_STATE, pin_state: PIN_STATE },

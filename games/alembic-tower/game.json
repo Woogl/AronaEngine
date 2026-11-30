@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "alembic-tower",
   "title": "Alembic Tower",
   "description": "사라진 스승의 탑에서 '차가운 불'을 빚어 봉인된 문을 여는 1인칭 방탈출.",

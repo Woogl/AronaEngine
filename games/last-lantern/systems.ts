@@ -97,12 +97,11 @@ const heroPace = system(
   },
 );
 
-/** 적 행동: 주인공을 쫓는다 (맞아 밀리는 동안은 미끄러지기만). seeker 는 벽을 돌아가는 길(ctx.path, game.json nav)의 다음 꺾임점으로 간다. keeper 는 거리를 두고, caster 는 every 틱마다 탄을 쏘거나(aim 이면 주인공 쪽, 아니면 고리) 부하를 부른다 */
+/** 적 행동: 주인공을 쫓는다 (맞아 밀리는 동안(knock.ticks)은 아무것도 안 한다, 밀리는 속도는 knocked). seeker 는 벽을 돌아가는 길(ctx.path, game.json nav)의 다음 꺾임점으로 간다. keeper 는 거리를 두고, caster 는 every 틱마다 탄을 쏘거나(aim 이면 주인공 쪽, 아니면 고리) 부하를 부른다 */
 const foeAI = system(
   {
     keepNear: num("keeper 가 물러서는 거리 px"),
     keepFar: num("keeper 가 다가오는 거리 px"),
-    slideRatio: num("밀리는 동안 틱마다 속도에 곱하는 값"),
     aimedBolt: ref("prefab"),
     ringBolt: ref("prefab"),
     bossBolt: ref("prefab"),
@@ -124,20 +123,15 @@ const foeAI = system(
     for (const t of ctx.tables(C.foe)) count += t.ids.length;
     for (const t of ctx.tables(C.foe)) {
       const c = core(t);
-      const speed = numCol(t, F.foe.speed), stun = numCol(t, F.foe.stun), hp = numCol(t, F.foe.hp), maxHp = numCol(t, F.foe.maxHp);
+      const speed = numCol(t, F.foe.speed), stun = numCol(t, F.knock.ticks), hp = numCol(t, F.foe.hp), maxHp = numCol(t, F.foe.maxHp);
       const every = numCol(t, F.caster.every), timer = numCol(t, F.caster.t), aim = numCol(t, F.caster.aim), n = numCol(t, F.caster.n);
       const shots = numCol(t, F.caster.count), boltSpeed = numCol(t, F.caster.speed), summon = fieldCol(t, F.caster.summon);
       const keeper = has(t, C.keeper), boss = has(t, C.boss);
       const tx = numCol(t, F.seeker.tx), ty = numCol(t, F.seeker.ty), st = numCol(t, F.seeker.t), on = numCol(t, F.seeker.on);
-      if (!speed || !stun || !hp || !maxHp) continue;
+      if (!speed || !hp || !maxHp) continue;
       for (let r = 0; r < t.ids.length; r++) {
         if (!ctx.alive(t.ids[r])) continue;
-        if (stun[r] > 0) {
-          stun[r] -= 1;
-          c.vx[r] *= p.slideRatio;
-          c.vy[r] *= p.slideRatio;
-          continue;
-        }
+        if (stun && stun[r] > 0) continue;
         const dx = h.x - c.x[r], dy = h.y - c.y[r], d = len(dx, dy) || 1;
         let s = speed[r];
         if (keeper && !calm) s = d < p.keepNear ? -s : d > p.keepFar ? s : 0;
@@ -342,29 +336,21 @@ const weapons = system(
 /** 피해 연출 값 */
 interface HitLook {
   flashTicks: number;
-  stunTicks: number;
   popup: string;
   maxPopups: number;
   struck: string;
 }
 
-/** 적 하나에게 피해: hp 를 깎고 번쩍이며 from 반대쪽으로 밀린다 (밀림 비율 foe.knock). 숫자를 띄운다 (너무 많으면 건너뜀) */
-function damageFoe(ctx: Ctx, id: number, dmg: number, from: Vec, knock: number, look: HitLook, popups: { n: number }) {
+/** 적 하나에게 피해: hp 를 깎고 번쩍이며 struck(a=적, b=맞힌 것: knockback 이 밀어낸다) 을 낸다. 숫자를 띄운다 (너무 많으면 건너뜀) */
+function damageFoe(ctx: Ctx, id: number, dmg: number, by: number, look: HitLook, popups: { n: number }) {
   const l = ctx.locate(id);
   if (!l || !ctx.alive(id)) return;
-  const hp = numCol(l.t, F.foe.hp), stun = numCol(l.t, F.foe.stun), resist = numCol(l.t, F.foe.knock);
-  if (!hp || !stun || !resist) return;
+  const hp = numCol(l.t, F.foe.hp);
+  if (!hp) return;
   hp[l.row] -= dmg;
   ctx.setField(id, F.flash.ticks, look.flashTicks);
   const c = core(l.t);
-  const push = knock * resist[l.row];
-  if (push > 1) {
-    const dx = c.x[l.row] - from.x, dy = c.y[l.row] - from.y, d = len(dx, dy) || 1;
-    c.vx[l.row] = (dx / d) * push;
-    c.vy[l.row] = (dy / d) * push;
-    stun[l.row] = Math.max(stun[l.row], look.stunTicks);
-  }
-  ctx.emit(look.struck, id);
+  ctx.emit(look.struck, id, by);
   if (popups.n < look.maxPopups) {
     popups.n += 1;
     const n = ctx.spawn(look.popup, { pos: { x: c.x[l.row] + ctx.rng.int(-4, 4), y: c.y[l.row] - c.h[l.row] - 10 } });
@@ -379,7 +365,6 @@ const combat = system(
     strike: ref("event", "overlap(hitter, foe) 이벤트"),
     ouch: ref("event", "hurt 의 피격 이벤트 (a = 주인공, b = 적이나 탄)"),
     flashTicks: num(),
-    stunTicks: num(),
     popup: ref("prefab"),
     maxPopups: num("한 틱에 띄우는 피해 숫자 수"),
     coins: arr(obj({ xp: num(), prefab: ref("prefab") }), "경험치가 xp 이상이면 그 동전 (큰 것부터)"),
@@ -409,23 +394,20 @@ const combat = system(
   (ctx, p) => {
     const v = vars(ctx.game);
     const h = heroOf(ctx);
-    const look: HitLook = { flashTicks: p.flashTicks, stunTicks: p.stunTicks, popup: p.popup, maxPopups: p.maxPopups, struck: p.struckEvent };
+    const look: HitLook = { flashTicks: p.flashTicks, popup: p.popup, maxPopups: p.maxPopups, struck: p.struckEvent };
     const popups = { n: 0 };
     const tick = ctx.game.sceneTick;
     let hits = 0;
     for (const e of ctx.events(p.strike)) {
       const src = ctx.locate(e.a), foe = ctx.locate(e.b);
       if (!src || !foe || !ctx.alive(e.a) || !ctx.alive(e.b)) continue;
-      const dmg = numCol(src.t, F.hitter.dmg), pierce = numCol(src.t, F.hitter.pierce), every = numCol(src.t, F.hitter.everyTicks), knock = numCol(src.t, F.hitter.knock);
+      const dmg = numCol(src.t, F.hitter.dmg), pierce = numCol(src.t, F.hitter.pierce), every = numCol(src.t, F.hitter.everyTicks);
       const lastSrc = numCol(foe.t, F.foe.lastSrc), lastTick = numCol(foe.t, F.foe.lastTick), fhp = numCol(foe.t, F.foe.hp);
-      if (!dmg || !pierce || !every || !knock || !lastSrc || !lastTick || !fhp || fhp[foe.row] <= 0) continue;
+      if (!dmg || !pierce || !every || !lastSrc || !lastTick || !fhp || fhp[foe.row] <= 0) continue;
       if (lastSrc[foe.row] === e.a && tick - lastTick[foe.row] < every[src.row]) continue;
       lastSrc[foe.row] = e.a;
       lastTick[foe.row] = tick;
-      const sc = core(src.t);
-      // 날아가는 것은 날아온 쪽에서, 도는 것·불바다·파동은 그 가운데에서 민다
-      const from = sc.vx[src.row] || sc.vy[src.row] ? { x: core(foe.t).x[foe.row] - sc.vx[src.row], y: core(foe.t).y[foe.row] - sc.vy[src.row] } : { x: sc.x[src.row], y: sc.y[src.row] };
-      damageFoe(ctx, e.b, dmg[src.row], from, knock[src.row], look, popups);
+      damageFoe(ctx, e.b, dmg[src.row], e.a, look, popups); // 날아가는 것은 날아가는 쪽으로, 도는 것·불바다·파동은 그 가운데에서 민다 (knockback push travel)
       hits += 1;
       if (pierce[src.row] >= 0) {
         pierce[src.row] -= 1;

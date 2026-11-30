@@ -74,7 +74,6 @@
       "with": {
         "keepNear": 90,
         "keepFar": 140,
-        "slideRatio": 0.84,
         "aimedBolt": "ember_bolt",
         "ringBolt": "rock_bolt",
         "bossBolt": "demon_bolt",
@@ -88,6 +87,7 @@
       }
     },
     {"use":"moveAndCollide","with":{"tag":"player","obstacles":["pillar","crate"],"pushables":"crate"}},
+    {"use":"knocked","with":{"tag":"foe"}},
     {"use":"moveAndCollide","with":{"tag":"foe","obstacles":["foe","pillar","crate"]}},
     {"use":"move","with":{"tag":["hitter","bolt","flask","gem","pop"]}},
     {"use":"followParent"},
@@ -151,7 +151,6 @@
         "strike": "strike",
         "ouch": "ouch",
         "flashTicks": 5,
-        "stunTicks": 9,
         "popup": "popup",
         "maxPopups": 6,
         "coins": [{"xp":20,"prefab":"coin_red"},{"xp":4,"prefab":"coin_blue"},{"xp":1,"prefab":"coin"}],
@@ -176,6 +175,18 @@
         "hurtEvent": "hurt",
         "fallEvent": "fall",
         "dawnEvent": "dawn"
+      }
+    },
+    {
+      "use": "knockback",
+      "with": {
+        "tag": "foe",
+        "on": "struck",
+        "speed": 1,
+        "ticks": 9,
+        "resist": "foe.knock",
+        "power": "hitter.knock",
+        "push": "travel"
       }
     },
     {

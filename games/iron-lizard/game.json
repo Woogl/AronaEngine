@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "iron-lizard",
   "title": "Iron Lizard: Run & Gun",
   "description": "우주 기지를 뚫고 들어가는 런앤건.",
@@ -657,21 +657,38 @@
     },
     "chip": {
       "count": 8,
-      "speed": [40,140],
-      "lifespan": 0.35,
-      "size": 2,
+      "speed": [60,160],
+      "lifespan": 2.5,
+      "size": 3,
       "colors": ["#a9b8c6","#fff3c4","#f4a259"],
-      "gravity": 300
+      "angle": -90,
+      "spread": 140,
+      "gravity": 700,
+      "solid": true
     },
     "rubble": {
       "count": 22,
       "speed": [60,200],
-      "lifespan": 0.5,
+      "lifespan": 3,
       "size": 4,
       "colors": ["#a9b8c6","#6b6b6b","#f3c677"],
       "angle": -90,
       "spread": 120,
-      "gravity": 500
+      "gravity": 700,
+      "solid": true,
+      "bounce": 0.3
+    },
+    "scrap": {
+      "count": 18,
+      "speed": [120,320],
+      "lifespan": 3,
+      "size": 5,
+      "colors": ["#4a5560","#6b6b6b","#a9b8c6","#f4a259"],
+      "angle": -90,
+      "spread": 150,
+      "gravity": 800,
+      "solid": true,
+      "bounce": 0.4
     }
   },
   "fx": {
@@ -693,7 +710,7 @@
     "dash": "dust",
     "mount": "glow",
     "tankfire": "dust",
-    "tankdown": "blast"
+    "tankdown": "scrap"
   },
   "shake": {
     "kill": 3,
