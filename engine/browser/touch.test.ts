@@ -51,9 +51,9 @@ const def = (over: Partial<GameDef> = {}): GameDef => ({
 });
 
 test("touchLayout: 안 적으면 방향 액션은 조이스틱, 방향도 마우스도 아닌 액션은 버튼", () => {
-  assert.deepEqual(touchLayout(def()), { move: "stick", stick: "floating", buttons: ["jump", "fire"] });
-  assert.deepEqual(touchLayout(def({ actions: { go: { keys: ["z"] } } })), { move: "none", stick: "floating", buttons: ["go"] });
-  assert.deepEqual(touchLayout(def({ touch: { move: "dpad", buttons: ["fire"] } })), { move: "dpad", stick: "floating", buttons: ["fire"] });
+  assert.deepEqual(touchLayout(def()), { move: "stick", stick: "floating", buttons: ["jump", "fire"], leftButtons: [] });
+  assert.deepEqual(touchLayout(def({ actions: { go: { keys: ["z"] } } })), { move: "none", stick: "floating", buttons: ["go"], leftButtons: [] });
+  assert.deepEqual(touchLayout(def({ touch: { move: "dpad", buttons: ["fire"] } })), { move: "dpad", stick: "floating", buttons: ["fire"], leftButtons: [] });
   assert.deepEqual(touchLayout(def({ touch: { move: "stick", stick: "fixed" } })).stick, "fixed");
   assert.deepEqual(touchLayout(def({ pointer: true })).move, "none", "pointer 게임은 손가락 자리로 조종하니 조이스틱을 자동으로 두지 않는다");
   assert.deepEqual(touchLayout(def({ pointer: true, touch: { move: "stick" } })).move, "stick");
@@ -70,6 +70,10 @@ test("buttonSpot: 첫 버튼이 구석, 나머지는 서로 겹치지 않게 둘
     }
 });
 
+test("touchLayout: leftButtons 에 적은 액션은 자동 buttons 에서 빠진다", () => {
+  assert.deepEqual(touchLayout(def({ touch: { move: "none", leftButtons: ["jump"] } })), { move: "none", stick: "floating", buttons: ["fire"], leftButtons: ["jump"] });
+});
+
 test("검증: touch 의 모양·없는 액션·방향 액션·중복", () => {
   const errs = (touch: unknown, over: Partial<GameDef> = {}) => validateDef({ ...def(over), touch } as GameDef, builtinSystems).join("\n");
   assert.equal(errs({ move: "dpad", buttons: ["jump", "fire"] }), "");
@@ -82,6 +86,11 @@ test("검증: touch 의 모양·없는 액션·방향 액션·중복", () => {
   assert.match(errs({ buttons: ["dash"] }), /touch\.buttons: 없는 액션 "dash"/);
   assert.match(errs({ buttons: ["jump", "jump"] }), /두 번/);
   assert.match(errs({ buttons: ["left"] }), /방향 액션 "left"/);
+  assert.equal(errs({ move: "none", buttons: ["fire"], leftButtons: ["jump"] }), "");
+  assert.match(errs({ move: "stick", leftButtons: ["jump"] }), /touch\.leftButtons: 왼쪽 아래는 이동 조작 자리/);
+  assert.match(errs({ leftButtons: ["jump"] }), /touch\.leftButtons: .*"자동"/);
+  assert.match(errs({ move: "none", buttons: ["jump"], leftButtons: ["jump"] }), /두 번/);
+  assert.match(errs({ move: "none", leftButtons: ["dash"] }), /touch\.leftButtons: 없는 액션 "dash"/);
   assert.match(errs({ move: "stick" }, { actions: { go: { keys: ["z"] } } }), /touch\.move: "stick" 가 누를 방향 액션/);
 });
 
@@ -95,9 +104,9 @@ test("touchLayout: 씬의 touch 가 이기고, 버튼 위젯이 있는 씬은 �
     },
     startScene: "title",
   });
-  assert.deepEqual(touchLayout(d, "title"), { move: "none", stick: "floating", buttons: [] });
-  assert.deepEqual(touchLayout(d, "play"), { move: "dpad", stick: "floating", buttons: ["jump"] });
-  assert.deepEqual(touchLayout(d, "boss"), { move: "stick", stick: "floating", buttons: ["fire", "jump"] }, "씬 touch 에 안 적은 값은 자동 (게임의 touch 를 섞지 않는다)");
+  assert.deepEqual(touchLayout(d, "title"), { move: "none", stick: "floating", buttons: [], leftButtons: [] });
+  assert.deepEqual(touchLayout(d, "play"), { move: "dpad", stick: "floating", buttons: ["jump"], leftButtons: [] });
+  assert.deepEqual(touchLayout(d, "boss"), { move: "stick", stick: "floating", buttons: ["fire", "jump"], leftButtons: [] }, "씬 touch 에 안 적은 값은 자동 (게임의 touch 를 섞지 않는다)");
   const errs = validateDef({ ...d, scenes: { ...d.scenes, play: { touch: { buttons: ["nope"] } } } } as GameDef, builtinSystems).join("\n");
   assert.match(errs, /scenes\.play\.touch\.buttons: 없는 액션 "nope"/);
 });
