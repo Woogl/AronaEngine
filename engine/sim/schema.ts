@@ -182,7 +182,7 @@ const hud = arr(
       repeat: { ...str, description: "이 변수 값만큼 icon 반복" },
       bar: {
         ...obj({ value: str, max: str, w: num, h: num, back: str }, ["value", "max", "w", "h"]),
-        description: "막대: x,y 왼쪽 위, 너비 w 를 vars[value]/vars[max] 만큼 color 로 (back: 빈 칸 색, max≤0 숨김)",
+        description: "막대: x,y 왼쪽 위, 너비 w 를 value/max 만큼 color 로 (back: 빈 칸 색, max≤0 숨김)",
       },
     },
     ["x", "y"],
