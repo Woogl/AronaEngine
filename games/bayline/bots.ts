@@ -60,9 +60,11 @@ function roadPath(rows: string[], from: Pt, to: Pt): Pt[] {
   return out;
 }
 const ROAD = /[-|+^>v<Lr7J=:]/;
+/** 봇이 꺾을 칸 앞에서 늦추는 속도 */
+const CORNER = 300;
 
-/** 차를 몰고 to 로 간다: 길 칸의 가장 짧은 길을 따라 오른쪽 차로(traffic 의 lane)로, 마지막 칸에서는 to 로 곧장 (막혀 서 있으면 잠깐 돌며 물러난다) */
-export function driveTo(s: State, def: GameDef, to: Pt): string[] {
+/** 차를 몰고 to 로 간다: 길 칸의 가장 짧은 길을 따라 오른쪽 차로(traffic 의 lane)로 (pass 면 앞에 선 차를 맞은편 차로로 앞지른다), 마지막 칸에서는 to 로 곧장 (막혀 서 있으면 잠깐 돌며 물러난다) */
+export function driveTo(s: State, def: GameDef, to: Pt, pass = false): string[] {
   const car = entitiesWith(s, C.wheel)[0], tm = def.scenes?.[s.scene]?.tilemap ?? def.tilemap;
   if (!car || !tm || !("rows" in tm)) return [];
   const lane = Number(def.scenes?.[s.scene]?.systems?.find((u) => u.use === "traffic")?.with?.lane ?? 0);
@@ -76,21 +78,46 @@ export function driveTo(s: State, def: GameDef, to: Pt): string[] {
     for (let y = here.y - 3; y <= here.y + 3; y++) for (let x = here.x - 3; x <= here.x + 3; x++) if (ROAD.test(tm.rows[y]?.[x] ?? " ") && len(x - here.x, y - here.y) < near) [start, near] = [{ x, y }, len(x - here.x, y - here.y)];
   }
   const path = roadPath(tm.rows, start, goal);
+  // pass 면: 바로 앞 차로에 같은 쪽으로 가다 선 차가 있을 때 맞은편 차로로 비켜 앞지른다 (따라가는 차를 놓치지 않게)
+  const [fx, fy] = cosSin(angle);
+  const blocked = pass && entitiesWith(s, C.driver).some((e) => {
+    const [rx, ry] = [e.pos.x - car.pos.x, e.pos.y - car.pos.y], ahead = rx * fx + ry * fy, [ex, ey] = cosSin(Number(e.components.look?.angle ?? 0));
+    return Math.abs(speed) < 60 && e.id !== car.id && ex * fx + ey * fy > 0 && ahead > 0 && ahead < size && Math.abs(rx * fy - ry * fx) < lane;
+  });
+  const side = blocked ? -lane : lane;
   let aim: Pt;
   if (path.length <= 1 && start === here) aim = to;
   else {
     // 다음 칸 (지금 칸이 길 밖이면 그 길 칸) 가운데에서 가는 쪽의 오른쪽 lane
     const next = start === here ? path[1] : path[0], from = start === here ? here : { x: next.x - Math.sign(next.x - here.x), y: next.y - Math.sign(next.y - here.y) };
     const dx = Math.sign(next.x - from.x), dy = Math.sign(next.y - from.y);
-    aim = { x: (next.x + 0.5) * size - dy * lane, y: (next.y + 0.5) * size + dx * lane };
+    aim = { x: (next.x + 0.5) * size - dy * side, y: (next.y + 0.5) * size + dx * side };
   }
   const turn = wrapAngle(angleOf(aim.x - car.pos.x, aim.y - car.pos.y) - angle);
   // 막혀 서 있으면 (봇은 기억이 없으니 틱으로 나눠) 잠깐 돌며 물러난다
-  if (speed < 15 && s.tick % 150 < 60) return ["down", turn > 0 ? "left" : "right"];
-  const keys = [Math.abs(turn) > 100 && speed > 200 ? "down" : "up"];
+  // 돌 쪽은 번갈아 바꾼다 (같은 쪽으로만 물러나면 같은 자리에 다시 박힌다)
+  // 그래도 막혀 있으면 가끔 내려서 가까운 차를 다시 탄다 (앞뒤가 모두 막혀 끼었을 때: 막은 차를 타고 나온다)
+  if (speed < 15 && s.tick % 900 >= 870) return s.tick % 2 ? ["ride"] : [];
+  if (speed < 15 && s.tick % 150 < 60) return ["down", (turn > 0) !== (Math.floor(s.tick / 150) % 3 === 2) ? "left" : "right"];
+  // 다음 칸에서 꺾는 길이면 미리 늦춘다 (빠르게 들어가면 모퉁이 건물에 박힌다)
+  const i = start === here ? 1 : 0, corner = path.length > i + 1 && (path[i + 1].x - path[i].x !== Math.sign(path[i].x - here.x) || path[i + 1].y - path[i].y !== Math.sign(path[i].y - here.y));
+  const keys = [(Math.abs(turn) > 100 || corner) && speed > CORNER ? "down" : "up"];
   if (turn > 6) keys.push("right");
   else if (turn < -6) keys.push("left");
   return keys;
+}
+
+/** 걸어서 to 로 간다: 길 칸의 가장 짧은 길을 따라 다음 칸 가운데로 (마지막 칸에서는 곧장) */
+export function walkTo(s: State, def: GameDef, to: Pt): string[] {
+  const me = entitiesWith(s, C.player)[0], tm = def.scenes?.[s.scene]?.tilemap ?? def.tilemap;
+  if (!me || !tm || !("rows" in tm)) return [];
+  const size = tm.tileSize, here = { x: Math.floor(me.pos.x / size), y: Math.floor(me.pos.y / size) };
+  const path = roadPath(tm.rows, here, { x: Math.floor(to.x / size), y: Math.floor(to.y / size) });
+  const next = path.length > 1 ? { x: (path[1].x + 0.5) * size, y: (path[1].y + 0.5) * size } : to;
+  const [dx, dy] = [next.x - me.pos.x, next.y - me.pos.y];
+  // 막혀 서 있으면 (봇은 기억이 없으니 틱으로 나눠) 잠깐 옆으로 비켜 걷는다 (선 차·사람을 돌아간다)
+  if (len(me.vel.x, me.vel.y) < 20 && s.tick % 120 < 40) return keysToward(s, dx - dy, dy + dx);
+  return keysToward(s, dx, dy);
 }
 
 /** 드라이브 봇: 가장 가까운 차에 올라타 도시 가운데에서 먼 쪽 끝까지 몰고 간다 */
@@ -100,7 +127,7 @@ export const joyride: Policy = (s, def) => {
   return driveTo(s, def, { x: def.world.width * 0.15, y: def.world.height * 0.15 });
 };
 
-type Step = { at?: [number, number]; stop?: boolean; tail?: string };
+type Step = { at?: [number, number]; stop?: boolean; tail?: string; foot?: boolean };
 type Errand = { start: [number, number]; steps: Step[] };
 
 /** 의뢰 봇: 다음 의뢰의 시작 자리로 가 단계를 차례로 해 낸다 (멀면 가까운 차를 타고 길을 따라, 세워야 하면 다가가며 늦춘다, 따라갈 차는 그 차 쪽으로) */
@@ -119,6 +146,11 @@ export const errands: Policy = (s, def) => {
     if (walking && len(to.x - me.pos.x, to.y - me.pos.y) < 600) return keysToward(s, to.x - me.pos.x, to.y - me.pos.y);
   } else {
     const st = use.list[mission].steps[Number(s.vars.step)];
+    if (st.foot && st.at) {
+      // 걸어서 가는 단계: 차에서 서서 내리고, 길 칸을 따라 걷는다
+      if (!walking) return Math.abs(Number(me.components.wheel?.speed ?? 0)) > use.slow / 2 ? ["down"] : s.tick % 2 ? ["ride"] : [];
+      return walkTo(s, def, spot(st.at));
+    }
     if (st.tail) to = entitiesWith(s, C.beacon)[0]?.pos;
     else if (st.at) [to, stop] = [spot(st.at), !!st.stop];
   }
@@ -126,13 +158,15 @@ export const errands: Policy = (s, def) => {
   if (!to) return [];
   const d = len(to.x - me.pos.x, to.y - me.pos.y), speed = Math.abs(Number(me.components.wheel?.speed ?? 0));
   // 세울 곳 가까이: 닿을 때까지 천천히, 닿으면 선다 (따라가는 차는 너무 붙지 않게)
-  const near = mission >= 0 && use.list[mission].steps[Number(s.vars.step)].tail ? 350 : stop ? 700 : 0;
+  const tail = mission >= 0 && !!use.list[mission].steps[Number(s.vars.step)].tail, near = tail ? 350 : stop ? 700 : 0;
   if (d < near) {
     if (stop && d < use.radius * 0.6) return speed > use.slow / 2 ? ["down"] : [];
-    const keys = driveTo(s, def, to);
+    const keys = driveTo(s, def, to, tail);
+    // 따라가는 차 바로 뒤: 들이받지 않게 밟지 않고 방향만 맞춘다 (빠르면 늦춘다)
+    if (tail && d < near * 0.7) return [...(speed > 150 ? ["down"] : []), ...keys.filter((k) => k === "left" || k === "right")];
     return speed > (stop ? 220 : 320) ? keys.filter((k) => k !== "up") : keys;
   }
-  return driveTo(s, def, to);
+  return driveTo(s, def, to, tail);
 };
 
 export const bots = { idle, joyride, errands };
