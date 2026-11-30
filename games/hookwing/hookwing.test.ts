@@ -144,3 +144,25 @@ test("소포를 다 나르면 이기고 남은 초가 최고 기록이 되며, �
   assert.equal(s.state.scene, "lost");
   assert.equal(vars(s.state)[V.best], best);
 });
+
+test("하루가 흐른다: 시계가 한낮에서 시작해 돌고, 해가 지면 가로등이 켜진다 (빛과 하늘은 같은 시계로 light.cycle 이 섞는다)", () => {
+  assert.equal(play.light?.cycle?.clock, V.clock);
+  const s = started(), day = withOf("daytime");
+  const clock = () => Number(vars(s.state)[V.clock]);
+  const lampAlpha = () => Number(entitiesWith(s.state, C.lamp)[0].components.look.alpha);
+  const t0 = clock();
+  assert.ok(t0 > 0.4 && t0 < day.dusk, `한낮에 시작한다 (${t0})`);
+  assert.equal(lampAlpha(), 0);
+  s.hold([], 60);
+  assert.ok(Math.abs(clock() - t0 - 60 / day.dayTicks) < 1e-9, "dayTicks 틱에 한 바퀴");
+  // 해가 진 뒤로 건너뛴다 (시계는 State 의 변수 하나다)
+  vars(s.state)[V.clock] = day.dusk + day.fade;
+  s.hold([], 2);
+  assert.equal(lampAlpha(), 1);
+  const lamps = entitiesWith(s.state, C.lamp);
+  assert.ok(lamps.length > 0 && lamps.every((l) => l.components.look.alpha === 1), `둘레에 올라온 가로등 ${lamps.length}개가 모두 켜진다`);
+  // 새벽이 지나면 꺼진다
+  vars(s.state)[V.clock] = day.dawn + 0.01;
+  s.hold([], 2);
+  assert.equal(lampAlpha(), 0);
+});

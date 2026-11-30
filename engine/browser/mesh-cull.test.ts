@@ -5,7 +5,7 @@ import { MESH_VERTEX_FLOATS } from "./mesh-build.ts";
 import { boundOf, frustum } from "./mesh-cull.ts";
 import type { View3d } from "../sim/camera.ts";
 
-const view: View3d = { eye: [0, 0, 0], target: [100, 0, 0], fov: 60, light: { from: [0, 0, 1], ambient: 0.5 } };
+const view: View3d = { eye: [0, 0, 0], target: [100, 0, 0], fov: 60, light: { from: [0, 0, 1], color: "#fff", ambient: 0.5 } };
 const unit = { x: 0, y: 0, z: 0, r: 1 };
 const seen = frustum(view, 200, 100, 1000);
 const at = (x: number, y: number, z: number, s = unit) => seen(s, x, y, z, 1, 0, 0, 0, 1);

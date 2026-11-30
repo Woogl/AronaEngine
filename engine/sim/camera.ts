@@ -1,5 +1,6 @@
 // 카메라: 화면 크기, 따라갈 목표 위치·배율, State 의 camera 를 매 틱 부드럽게 옮기기. sim 이 계산해 판정(화면 밖·포인터)과 화면이 같은 값을 쓴다.
 import { core, numCol, type Table } from "./ecs.ts";
+import { lightNow, type LightNow } from "./light.ts";
 import { clamp, cosSin, isoProject } from "./math.ts";
 import { terrainHeight } from "./terrain.ts";
 import type { Camera, CameraDef, CameraRoom, GameDef, IsoDef, OrbitDef, State, Vars, Vec } from "./types.ts";
@@ -199,7 +200,7 @@ export interface View3d {
   eye: [number, number, number];
   target: [number, number, number];
   fov: number;
-  light: { from: [number, number, number]; ambient: number; fog?: { color: string; start: number; end: number }; points?: PointLight[]; shadow?: { range: number; strength: number } };
+  light: LightNow & { points?: PointLight[] };
   /** 화면 흔들림: 그린 화면을 이만큼(화면 px) 옮긴다 */
   shift?: Vec;
 }
@@ -221,7 +222,6 @@ const PITCH_DEFAULT = 35, YAW_DEFAULT = -90, FOV_DEFAULT = 40;
 const PITCH_MIN = -89, PITCH_MAX = 89;
 /** 시야각 한계 (0·180 도에서는 화면을 만들 수 없다: 변수 값이 넘으면 자른다) */
 const FOV_MIN = 1, FOV_MAX = 179;
-const LIGHT_FROM: [number, number, number] = [-0.4, 0.5, 0.8], AMBIENT_DEFAULT = 0.45, SHADOW_STRENGTH = 0.7;
 
 type V3 = [number, number, number];
 /** orbit 카메라의 눈 방향(바라보는 점 → 눈, 길이 1)과 거리 (변수 값을 읽고 범위를 자른다) */
@@ -302,12 +302,11 @@ export function orbitView(def: GameDef, cam: Camera, vars: Vars): View3d | undef
   const dist = Math.max(1, Math.min(far, cam.reach ?? far)); // avoid: 벽에 막히면 그 앞까지만 (state.camera.reach)
   const at = cam.look ?? { x: 0, y: 0, z: 0 };
   const target: [number, number, number] = [at.x, at.y, at.z];
-  const l = def.light, f = l?.from;
   return {
     eye: [target[0] + dir[0] * dist, target[1] + dir[1] * dist, target[2] + dir[2] * dist],
     target,
     fov: clamp(fin(valueOf(vars, o.fov, FOV_DEFAULT), FOV_DEFAULT), FOV_MIN, FOV_MAX),
-    light: { from: f && f.length === 3 ? [f[0], f[1], f[2]] : LIGHT_FROM, ambient: l?.ambient ?? AMBIENT_DEFAULT, ...(l?.fog ? { fog: l.fog } : {}), ...(l?.shadow ? { shadow: { range: l.shadow.range, strength: l.shadow.strength ?? SHADOW_STRENGTH } } : {}) },
+    light: lightNow(def, vars),
   };
 }
 
