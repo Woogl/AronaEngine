@@ -214,6 +214,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       for (const n of names) need(prefabs.has(n), `${path}: 없는 프리팹 "${n}"`);
     }
     if (p.sprite) need(isPicture(p.sprite), `prefabs.${name}.sprite: 없는 스프라이트/애니메이션 "${p.sprite}"`);
+    const own = !extendsChain(def, name).cycle ? resolvePrefab(def, name)?.components : undefined;
+    if (own?.screen) need(!own.button, `prefabs.${name}: screen 엔티티는 아직 button 과 함께 못 쓴다 (포인터는 월드 좌표다)`);
     for (const [c, values] of Object.entries(p.components ?? {})) {
       usedComponents.add(c);
       const fields = componentFields(def, c);

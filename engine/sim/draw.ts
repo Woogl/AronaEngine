@@ -251,7 +251,8 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
     // 어둠: 여기까지(아래 씬 포함) 그린 화면에 곱한다. unlit 엔티티(bright)와 HUD 는 그 위에 밝게
     const dark = i === 0 ? def.dark : own.dark;
     const bright: DrawCmd[] | undefined = dark && !view && !WHITE.test(dark) ? [] : undefined;
-    entityCmds(out, def, ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view, fronts, bright);
+    const screen: DrawCmd[] = []; // screen 엔티티: 카메라와 상관없이 화면 층 (HUD 위)
+    entityCmds(out, def, ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view, fronts, bright, { out: screen, x: -ox, y: -oy });
     // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다
     const world = (cmds: DrawCmd[] = []) => {
       for (const c of cmds) {
@@ -276,6 +277,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
 
     // 화면 층: HUD (값은 지금의 vars)
     for (const h of own.hud ?? []) hud(out, def, s, ox || oy ? { ...h, x: h.x + edge(h.x, v.width, ox), y: h.y + edge(h.y, v.height, oy) } : h, measure);
+    for (const c of screen) out.push(c);
   });
   // 결과 문구
   if (s.status !== "playing") {
@@ -369,8 +371,9 @@ function tileCmds(out: DrawCmd[], def: GameDef, tm: TilemapDef, rows: string[], 
 }
 
 /** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 drawOrder "y" 일 때 발 자리 y 순, 그다음 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick.
- *  fronts: 사이사이에 끼워 그릴 앞 타일 층 (z 순). bright: 주면 unlit 엔티티를 out 대신 여기에 (어둠 위에 그릴 것) */
-function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined, fronts: Front[], bright?: DrawCmd[]) {
+ *  fronts: 사이사이에 끼워 그릴 앞 타일 층 (z 순). bright: 주면 unlit 엔티티를 out 대신 여기에 (어둠 위에 그릴 것).
+ *  screen: 2D 씬의 screen 엔티티를 카메라 없이(배율 1, view 왼쪽 위가 (x, y) 화면 자리) 그려 넣을 곳. 3D 씬은 그림 없는 엔티티가 이미 화면 층이라 그대로 */
+function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined, fronts: Front[], bright?: DrawCmd[], screen?: { out: DrawCmd[]; x: number; y: number }) {
   const zBy = new Map<string, number>(); // 프리팹 → z (이 프레임 동안)
   let lastPrefab: string | undefined, lastZ = 0;
   const zOf = (prefab: string) => {
@@ -446,13 +449,16 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     const lit = (dc.flash?.[r] ?? 0) > 0;
     const mix = lit ? 1 : Math.min(1, Math.max(0, dc.mix?.[r] ?? 0));
     // at: 엔티티 자리 (아이소면 바닥 pos 를 투영한 평면 좌표, 아니면 pos) 를 height.z 만큼 위로 (2D 씬의 뜬 몸. 그리는 순서는 바닥 자리 그대로). 아래는 모두 이 점을 월드 좌표처럼 받는다
-    const ground = iso ? isoProject(iso, c.x[r], c.y[r]) : { x: c.x[r], y: c.y[r] };
-    const at = { x: ground.x, y: ground.y - (view ? 0 : (dc.z?.[r] ?? 0)) };
-    const look: Look = { alpha, blend, angle, px: (at.x - cx) * zoom, py: (at.y - cy) * zoom, ...(mix > 0 ? { tint: String((lit ? dc.flashColor : dc.tint)?.[r]), mix } : {}) };
+    // screen 엔티티(2D): 카메라 없이 view 좌표 그대로 (아이소 투영·높이도 없다)
+    const fixed = !!screen && !view && dc.screen;
+    const ex = fixed ? screen.x : cx, ey = fixed ? screen.y : cy, ez = fixed ? 1 : zoom;
+    const ground = iso && !fixed ? isoProject(iso, c.x[r], c.y[r]) : { x: c.x[r], y: c.y[r] };
+    const at = { x: ground.x, y: ground.y - (view || fixed ? 0 : (dc.z?.[r] ?? 0)) };
+    const look: Look = { alpha, blend, angle, px: (at.x - ex) * ez, py: (at.y - ey) * ez, ...(mix > 0 ? { tint: String((lit ? dc.flashColor : dc.tint)?.[r]), mix } : {}) };
     // 어두운 씬: unlit 엔티티는 어둠 위에 그린다 (bright)
-    const to = bright && dc.unlit ? bright : flat;
+    const to = fixed ? screen.out : bright && dc.unlit ? bright : flat;
     const ux = look.px, uy = look.py;
-    if (drawBody(to, def, sp, c, r, tick, at, !!iso, cx, cy, zoom, width, height, scale, look) && hasUi(t)) uiCmds(to, def, t, r, vars, measure, ux, uy, zoom, scale, alpha);
+    if (drawBody(to, def, sp, c, r, tick, at, !!iso && !fixed, ex, ey, ez, width, height, scale, look) && hasUi(t)) uiCmds(to, def, t, r, vars, measure, ux, uy, ez, scale, alpha);
   };
   if (sorted) {
     for (const t of ecs.tables) {
@@ -548,6 +554,7 @@ const drawCols = (t: Table) => ({
   tiltZ: numCol(t, "tilt.z"),
   tiltW: numCol(t, "tilt.w"),
   unlit: t.components.includes("unlit"),
+  screen: t.components.includes("screen"),
   fadeSeconds: numCol(t, "crossfade.seconds"),
   fadeFrom: fieldCol(t, "crossfade.prev"),
   fadeStart: numCol(t, "crossfade.prevStart"),

@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"achievement_part":{"part":"title"},"label":{"size":15,"color":"#ffd166","align":"left"}},
+  "color": "#0000",
+  "z": 1,
+  "collider": {"w":162,"h":16}
+}

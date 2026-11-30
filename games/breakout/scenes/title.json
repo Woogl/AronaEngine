@@ -1,7 +1,12 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "initial": [{"prefab":"paddle_demo","pos":{"x":240,"y":420}}],
-  "systems": [{"use":"sceneChange","with":{"action":"start","scene":"stage1"}}],
+  "initial": [{"prefab":"paddle_demo","pos":{"x":240,"y":420}},{"prefab":"trophy_list","pos":{"x":240,"y":356}}],
+  "systems": [
+    {"use":"sceneChange","with":{"action":"start","scene":"stage1"}},
+    {"use":"list"},
+    {"use":"achievements","with":{"event":"achieved","log":"trophy_log","row":"trophy_row"}},
+    {"use":"followParent"}
+  ],
   "bgm": "title",
   "hud": [
     {"text":"CORAL BREAK","x":240,"y":230,"align":"center","size":64,"color":"#ffe066"},
