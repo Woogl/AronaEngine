@@ -2164,6 +2164,10 @@
         "brake": 700,
         "lane": 34,
         "gap": 150,
+        "side": 22,
+        "close": 120,
+        "back": 60,
+        "apart": 300,
         "over": 80,
         "turnRate": 240
       }
