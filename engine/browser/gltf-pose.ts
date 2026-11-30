@@ -69,8 +69,8 @@ export interface PosedPart {
   material: number;
 }
 
-/** 모델을 clip 의 seconds 초 자세로 (clip 이 없으면 쉬는 자세) 엔진 좌표의 조각들로 만든다. scale 은 모델 배율 */
-export function poseModel(m: GltfModel, scale: number, clip?: GltfClip, seconds = 0): PosedPart[] {
+/** 노드마다의 자리·돌리기·배율과 모프 가중치: 쉬는 자세에 clip 의 seconds 초 값을 덮는다 */
+function nodePose(m: GltfModel, clip: GltfClip | undefined, seconds: number) {
   const n = m.nodes.length;
   const t = m.nodes.map((x) => [...x.t]), r = m.nodes.map((x) => [...x.r]), s = m.nodes.map((x) => [...x.s]);
   const morph = new Map<number, number[]>();
@@ -82,6 +82,44 @@ export function poseModel(m: GltfModel, scale: number, clip?: GltfClip, seconds 
       morph.set(tr.node, w);
     } else sample(tr, seconds, tr.path === "t" ? t[tr.node] : tr.path === "r" ? r[tr.node] : s[tr.node]);
   }
+  return { t, r, s, morph };
+}
+
+/** 앞 클립에서 넘어가는 중: 앞 자세(from)를 mix 만큼 이 자세(to)로 섞어 to 에 쓴다 (자리·배율·모프는 직선, 돌리기는 가까운 쪽으로 섞어 길이 1) */
+function mixPose(m: GltfModel, to: ReturnType<typeof nodePose>, from: ReturnType<typeof nodePose>, mix: number) {
+  const a = 1 - mix;
+  for (let i = 0; i < m.nodes.length; i++) {
+    for (let c = 0; c < 3; c++) (to.t[i][c] = from.t[i][c] * a + to.t[i][c] * mix), (to.s[i][c] = from.s[i][c] * a + to.s[i][c] * mix);
+    const q = to.r[i], p = from.r[i];
+    const sign = p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3] < 0 ? -1 : 1;
+    for (let c = 0; c < 4; c++) q[c] = p[c] * a + q[c] * mix * sign;
+    const len = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+    for (let c = 0; c < 4; c++) q[c] /= len;
+  }
+  for (const [node, wf] of from.morph) {
+    const wt = to.morph.get(node) ?? m.meshes[m.nodes[node].mesh ?? -1]?.weights ?? [];
+    to.morph.set(node, wf.map((w, k) => w * a + (wt[k] ?? 0) * mix));
+  }
+  for (const [node, wt] of to.morph) {
+    if (from.morph.has(node)) continue;
+    const wf = m.meshes[m.nodes[node].mesh ?? -1]?.weights ?? [];
+    to.morph.set(node, wt.map((w, k) => (wf[k] ?? 0) * a + w * mix));
+  }
+}
+
+/** 넘어가는 중인 앞 클립: 그 클립의 seconds 초 자세를 mix(0 = 앞 자세 그대로, 1 = 새 자세만)만큼 새 자세로 섞는다 */
+export interface PoseFrom {
+  clip: GltfClip;
+  seconds: number;
+  mix: number;
+}
+
+/** 모델을 clip 의 seconds 초 자세로 (clip 이 없으면 쉬는 자세, from 이 있으면 그 자세에서 섞어) 엔진 좌표의 조각들로 만든다. scale 은 모델 배율 */
+export function poseModel(m: GltfModel, scale: number, clip?: GltfClip, seconds = 0, from?: PoseFrom): PosedPart[] {
+  const n = m.nodes.length;
+  const pose = nodePose(m, clip, seconds);
+  if (from && from.mix < 1) mixPose(m, pose, nodePose(m, from.clip, from.seconds), Math.max(0, from.mix));
+  const { t, r, s, morph } = pose;
   // 노드의 모델 공간 행렬 (부모가 늘 앞 번호)
   const global = new Float32Array(n * 16), local = new Float32Array(16);
   for (let i = 0; i < n; i++) {
