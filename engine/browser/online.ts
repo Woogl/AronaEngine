@@ -49,9 +49,10 @@ export interface Online {
 }
 
 /** 화면 위쪽의 한 줄 알림 (기다리는 중·끊김) */
-const note = document.createElement("p");
+let note: HTMLParagraphElement | undefined;
 let noteTimer = 0;
 function say(text: string, ms = 0) {
+  note ??= document.createElement("p"); // 처음 쓸 때 만든다 (온라인 판이 없는 빌드에서 이 파일이 통째로 빠지게)
   note.id = "arona-online-note";
   note.style.cssText = `position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:15;margin:0;padding:6px 14px;border-radius:8px;background:rgba(2,6,23,.85);color:#ffd166;font:bold 14px ${FONT_FAMILY};pointer-events:none`;
   clearTimeout(noteTimer);
@@ -125,7 +126,7 @@ export function createOnline(host: OnlineHost, link: Link, local: number, firstS
       waited = r.stalled ? waited + 1 : 0;
       if (r.stalled) stalls++;
       if (waited === WAIT_TICKS) say(text("waiting"));
-      else if (!waited && note.textContent === text("waiting")) say("");
+      else if (!waited && note?.textContent === text("waiting")) say("");
       if (session.desync !== undefined) leave(text("desync"));
       else if (r.state.status !== "playing" && host.padPressed()) again();
     },
