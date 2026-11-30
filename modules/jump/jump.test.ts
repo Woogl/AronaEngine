@@ -180,3 +180,13 @@ test("axis z: 3D 에서는 위로(height.vz) 뛰고, 땅(move3d)에 다시 서�
   s = run(def, [["jump"]], s);
   assert.equal(s.events.filter((e) => e.type === "jump").length, 1);
 });
+
+test("jump: skipIf 필드 > 0 인 엔티티는 뛰지 않는다", () => {
+  const raw = world(["     ", "     ", "  P  ", "#####"], { components: { hero: { hold: 0 }, enemy: {} }, systems: physics({ skipIf: "hero.hold", jumpCut: 0.5 }) });
+  raw.prefabs.hero.components = { hero: { hold: 1 } };
+  const still = run(raw, [...idle(5), ["jump"]]);
+  assert.equal(hero(still).vel.y, 0, "막혀서 뛰지 않는다");
+  raw.prefabs.hero.components = { hero: { hold: 0 } };
+  const up = run(raw, [...idle(5), ["jump"]]);
+  assert.ok(hero(up).vel.y < 0, "막지 않으면 뛴다");
+});

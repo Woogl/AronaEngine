@@ -43,6 +43,7 @@ for (const [i, course] of COURSES.entries()) {
     assert.ok(count(r, "sip") >= 2, "꿀단지로 체력을 채운다");
     assert.ok(doubled, "공중에서 한 번 더 뛴다");
     assert.ok(slid, "미끄러진다");
+    if (course === "run1") assert.ok(count(r, "grab") >= 3, `줄 구덩이에서 고리 셋을 잡고 건넌다 (${count(r, "grab")})`);
   });
 }
 
@@ -171,4 +172,42 @@ test("코스: 첫 코스는 경사·한쪽 통과 판자·오르내리는 발판
   const hills = sc.run2.tilemap!;
   assert.ok(!("tiled" in hills), "조립이 Tiled 맵을 타일맵으로 바꿨다");
   assert.ok(Object.values(hills.legend).some((t) => t.prefab === "bramble") && Object.values(hills.legend).some((t) => t.prefab === "foe_b"));
+});
+
+/** 첫 코스의 줄 구덩이 (고리 R 셋) 만 떼어 낸 코스: 왼쪽 땅 4칸 맨 앞에서 출발한다 */
+function ropePit(): GameDef {
+  const rows = def.tilemap!.rows, from = rows.findIndex((r) => r.includes("R")), at = rows[from].indexOf("R") - 8, w = 31;
+  const cut = rows.map((r, y) => (y === 7 ? "P" + r.slice(at + 1, at + w) : r.slice(at, at + w)));
+  return { ...def, startScene: "run1", world: { ...def.world, width: w * 32 }, tilemap: { ...def.tilemap!, rows: cut, layers: undefined } };
+}
+/** 구덩이 끝(땅 4칸)에서 뛰고, 매달린 동안 press(누르는 틱 고르기)대로 점프를 눌러 본다. 건너편 땅에 서면 멈춘다 */
+function swing(press: (tick: number) => boolean) {
+  const d = ropePit(), sc = scenario({ def: d, systems });
+  let top = Infinity, lines = 0;
+  sc.within(60, (s) => (find(s, "player")?.pos.x ?? 0) >= 4 * 32 - 24, "구덩이 끝까지 달린다");
+  sc.hold("jump", 20);
+  for (let i = 0; i < 400; i++) {
+    const p = find(sc.state, "player");
+    if (!p) break;
+    if (p.pos.x > 25 * 32 && p.onGround) break;
+    if (p.pos.x > 21 * 32) top = Math.min(top, p.pos.y);
+    lines = Math.max(lines, entities(sc.state).filter((e) => "rope_line" in e.components).length);
+    sc.hold(p.components.tether?.on && press(i) ? ["jump"] : [], 1);
+  }
+  return { player: find(sc.state, "player"), grabs: count(sc, "grab"), top, lines, coins: vars(sc.state).coins, left: entities(sc.state).filter((e) => "rope_line" in e.components).length };
+}
+
+test("줄 구덩이: 뛰어서 고리에 닿으면 저절로 줄을 잡고, 달리는 힘으로 감아 올라 다음 고리로 넘어가 건넌다 (줄은 매달린 동안만 보인다)", () => {
+  const r = swing(() => false);
+  assert.ok(r.player?.onGround, "건너편 땅에 선다");
+  assert.equal(r.grabs, 3, "고리 셋");
+  assert.equal(r.lines, 1, "매달린 동안 줄 하나");
+  assert.equal(r.left, 0, "놓으면 줄이 사라진다");
+  assert.ok(r.coins >= 15, `줄을 따라 놓인 코인 ${r.coins}`);
+});
+
+test("줄 구덩이: 매달린 동안 점프를 누르면 놓을 때 높이 튀어 오르고, 마구 눌러도 떨어지지 않는다", () => {
+  const calm = swing(() => false), flung = swing((i) => i % 30 === 5), mash = swing((i) => i % 2 === 0);
+  assert.ok(flung.player?.onGround && mash.player?.onGround, "누르는 때와 상관없이 건넌다");
+  assert.ok(flung.top < calm.top - 20, `마지막 고리에서 더 높이 (${flung.top} < ${calm.top})`);
 });
