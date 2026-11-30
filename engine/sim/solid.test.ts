@@ -291,5 +291,12 @@ test("orbit.avoid: 바라보는 점과 눈 사이의 avoid 상자·지형 앞까
   const hill = def({ terrain: { cell: 20, color: "#3a5", heights: Array.from({ length: 11 }, (_, y) => Array.from({ length: 11 }, () => (y >= 4 ? 200 : 0))) }, camera: { follow: "hero", orbit: { distance: 100, avoid: "hero" } } });
   const h = step(hill, builtinSystems, createState(hill, 1), []);
   assert.ok((h.camera.reach ?? 100) < 100, `언덕에 막힘: ${h.camera.reach}`);
+  // 평평한 땅에 낮게 선 엔티티 (바라보는 점이 땅 위 여유보다 낮다): 땅 때문에 1인칭으로 붙지 않는다
+  const flat = def({ terrain: { cell: 20, color: "#3a5", heights: Array.from({ length: 11 }, () => Array.from({ length: 11 }, () => 0)) }, prefabs: { ...base.prefabs, hero: { ...base.prefabs.hero, components: { hero: {}, height: { z: 0, tall: 4 } } } }, camera: { follow: "hero", orbit: { distance: 100, avoid: "hero" } } });
+  assert.equal(step(flat, builtinSystems, createState(flat, 1), []).camera.reach, 100, "평지는 막지 않는다");
+  // 등을 벽에 붙인 엔티티 (여유보다 가까운 벽): 벽을 뚫지 않는다
+  const back = def({ ...d, initial: [{ prefab: "hero", pos: { x: 120, y: 40 } }, { prefab: "wall", pos: { x: 120, y: 50 } }] });
+  const br = step(back, builtinSystems, createState(back, 1), []).camera.reach ?? 100;
+  assert.ok(br < 5 / cosSin(35)[0] + 1e-6, `벽(앞면 y 45)보다 앞: ${br}`);
   assert.equal(step(base, builtinSystems, createState(base, 1), []).camera.reach, undefined, "avoid 가 없으면 그대로");
 });

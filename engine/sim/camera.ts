@@ -234,16 +234,21 @@ function orbitAim(o: OrbitDef, vars: Vars): { dir: V3; dist: number } {
 /** 눈이 벽·땅에서 떨어질 거리 (월드 px): 막힌 곳 바로 앞에 서면 가까운 면이 화면을 가르므로 조금 앞에 선다 */
 const AVOID_PAD = 12;
 
-/** 바라보는 점 from 에서 dir 쪽으로 dist 까지 가는 동안 지형(땅 위 AVOID_PAD 아래)이나 avoid 컴포넌트 상자(collider × height, AVOID_PAD 만큼 부풀림)에 처음 닿는 거리 (안 닿으면 dist).
- *  바라보는 점이 이미 상자 안이면 그 상자는 무시한다 (따라가는 엔티티가 상자 위에 서 있을 때) */
-export function cameraReach(def: GameDef, tables: Table[], from: { x: number; y: number; z: number }, dir: V3, dist: number, avoid: string): number {
+/** 바라보는 점 from 에서 dir 쪽으로 dist 까지 가는 동안 지형이나 avoid 컴포넌트 상자(collider × height)에 처음 닿는 거리 (안 닿으면 dist).
+ *  눈은 벽·땅에서 AVOID_PAD 만큼 떨어진다. 바라보는 점이 그 여유보다 가까우면 여유를 그만큼 줄이고, 상자 안이면 그 상자는 무시한다 (상자 위에 선 엔티티) */
+function cameraReach(def: GameDef, tables: Table[], from: { x: number; y: number; z: number }, dir: V3, dist: number, avoid: string): number {
   let best = dist;
   const o: V3 = [from.x, from.y, from.z];
   for (const t of tables) {
     if (!t.components.includes(avoid)) continue;
     const c = core(t), zs = numCol(t, "height.z"), talls = numCol(t, "height.tall");
     for (let r = 0; r < t.ids.length; r++) {
-      const z0 = zs?.[r] ?? 0, lo: V3 = [c.x[r] - c.w[r] / 2 - AVOID_PAD, c.y[r] - c.h[r] / 2 - AVOID_PAD, z0 - AVOID_PAD], hi: V3 = [c.x[r] + c.w[r] / 2 + AVOID_PAD, c.y[r] + c.h[r] / 2 + AVOID_PAD, z0 + (talls?.[r] ?? 0) + AVOID_PAD];
+      const z0 = zs?.[r] ?? 0, z1 = z0 + (talls?.[r] ?? 0), hw = c.w[r] / 2, hh = c.h[r] / 2;
+      // 바라보는 점에서 상자 겉면까지의 거리 (안이면 0): 여유는 그보다 크지 않게
+      const gap = Math.hypot(Math.max(0, Math.abs(o[0] - c.x[r]) - hw), Math.max(0, Math.abs(o[1] - c.y[r]) - hh), Math.max(0, z0 - o[2], o[2] - z1));
+      if (gap <= 0) continue;
+      const pad = Math.min(AVOID_PAD, gap * 0.5);
+      const lo: V3 = [c.x[r] - hw - pad, c.y[r] - hh - pad, z0 - pad], hi: V3 = [c.x[r] + hw + pad, c.y[r] + hh + pad, z1 + pad];
       // 판 자르기: 세 축마다 상자 두 면 사이에 든 구간을 겹친다
       let near = 0, far = best;
       for (let a = 0; a < 3 && near <= far; a++) {
@@ -255,20 +260,34 @@ export function cameraReach(def: GameDef, tables: Table[], from: { x: number; y:
         near = Math.max(near, Math.min(t1, t2));
         far = Math.min(far, Math.max(t1, t2));
       }
-      const inside = o.every((v, a) => v >= lo[a] && v <= hi[a]);
-      if (!inside && near <= far && near < best) best = near;
+      if (near <= far && near < best) best = near;
     }
   }
   const tr = def.terrain;
   if (tr) {
-    // 땅: 칸 절반 걸음으로 가며 눈이 땅 위 AVOID_PAD 보다 낮아지는 첫 자리 (땅이 없는 칸은 지나간다)
-    const stepLen = Math.max(1, tr.cell / 2);
-    for (let d = stepLen; d < best + stepLen; d += stepLen) {
-      const at = Math.min(d, best), h = terrainHeight(tr, o[0] + dir[0] * at, o[1] + dir[1] * at);
-      if (h !== undefined && o[2] + dir[2] * at < h + AVOID_PAD) {
-        best = Math.max(0, at - stepLen);
-        break;
+    // 땅: 눈이 땅 위 여유보다 낮아지는 첫 자리. 칸 1/4 걸음으로 찾고 그 사이는 반씩 좁힌다 (땅이 없는 칸은 지나간다)
+    const h0 = terrainHeight(tr, o[0], o[1]);
+    const pad = h0 === undefined ? AVOID_PAD : Math.max(0, Math.min(AVOID_PAD, o[2] - h0));
+    const under = (d: number) => {
+      const h = terrainHeight(tr, o[0] + dir[0] * d, o[1] + dir[1] * d);
+      return h !== undefined && o[2] + dir[2] * d < h + pad;
+    };
+    const stepLen = Math.max(1, tr.cell / 4);
+    let clear = 0;
+    for (let d = stepLen; clear < best; d += stepLen) {
+      const at = Math.min(d, best);
+      if (!under(at)) {
+        clear = at;
+        continue;
       }
+      let hit = at;
+      for (let i = 0; i < 10; i++) {
+        const mid = (clear + hit) / 2;
+        if (under(mid)) hit = mid;
+        else clear = mid;
+      }
+      best = clear;
+      break;
     }
   }
   return best;
