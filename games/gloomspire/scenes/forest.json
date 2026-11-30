@@ -20,7 +20,8 @@
       "N": {"prefab":"nightmare"},
       "T": {"platform":true,"sprite":"f_grass"},
       "o": {"prefab":"orb_eye"},
-      "s": {"prefab":"hint_slide"}
+      "s": {"prefab":"hint_slide"},
+      "D": {"prefab":"relic_dash"}
     },
     "rows": [
       "d..........................................................d",
@@ -30,7 +31,7 @@
       "d...............................................b..........d",
       "d..........................................................d",
       "d..........................===..............................",
-      "d..@....###...W................N..?.......W..F.............1",
+      "d..@.D..###...W................N..?.......W..F.............1",
       "##################~~################..##############TT######",
       "ddddddddddddddddddwwdddddddddddddddd..dddddddddddddd..dddddd",
       "dddddddddddddddddddddddddddddddddddd..dddddddddddd..==dddddd",
@@ -44,7 +45,7 @@
       "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
     ]
   },
-  "initial": [{"prefab":"bones","pos":{"x":1184,"y":304}},{"prefab":"shrine","pos":{"x":176,"y":224}}],
+  "initial": [{"prefab":"bones","pos":{"x":1184,"y":304}},{"prefab":"shrine","pos":{"x":1744,"y":224}}],
   "backdrop": {
     "sky": ["#0d0716","#1d1030","#2a1640"],
     "layers": [
