@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "locked-study",
   "title": "Locked Study",
   "description": "잠긴 서재에서 단서를 찾아 문을 여는 1인칭 방탈출.",

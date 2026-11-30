@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "platformer",
   "title": "Arona Run",
   "description": "저절로 달리는 아로나가 뛰고 미끄러지며 코인을 모으고, 꿀단지로 체력을 채워 끝까지 달리는 러너.",

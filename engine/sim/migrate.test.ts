@@ -77,3 +77,18 @@ test("2 → 3: 오늘의 도전(daily) 필드를 지운다", () => {
   assert.equal(out.schemaVersion, SCHEMA_VERSION);
   assert.equal(out.title, "G");
 });
+
+test("3 → 4: spawner 의 atSelf 는 상자 0 으로, 옛 위쪽 스포너는 월드 폭 상자를 월드 위쪽에", () => {
+  const r = migrateDef({
+    schemaVersion: 3,
+    world: { width: 400, height: 300 },
+    prefabs: { hatch: { components: { spawner: { prefab: "a", atSelf: true } }, collider: { w: 1, h: 1 } }, rain: { components: { spawner: { prefab: "a" } } }, a: {} },
+    initial: [{ prefab: "rain", pos: { x: 0, y: 0 } }, { prefab: "hatch", pos: { x: 50, y: 60 } }],
+  });
+  assert.deepEqual(r.errors, []);
+  const prefabs = r.def.prefabs as Record<string, { components: { spawner: Record<string, unknown> }; collider: unknown }>;
+  assert.deepEqual(prefabs.hatch.components.spawner, { prefab: "a" });
+  assert.deepEqual(prefabs.hatch.collider, { w: 0, h: 0 });
+  assert.deepEqual(prefabs.rain.collider, { w: 400, h: 0 });
+  assert.deepEqual(r.def.initial, [{ prefab: "rain", pos: { x: 200, y: -8 } }, { prefab: "hatch", pos: { x: 50, y: 60 } }]);
+});
