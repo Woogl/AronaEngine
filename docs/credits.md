@@ -86,12 +86,12 @@
 - 소리: Synth Voice (카운트다운·GO·승패 목소리) · Sci-Fi Sounds (니트로·패드·바퀴) · Impact Sounds (부딪힘) — Kenney, https://kenney.nl/assets , CC0
 - 수정(소리): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 로 다시 인코딩 (길이·반복 그대로)
 
-## games/sunday-cab
-- 모델: Car Kit 3.1 (taxi·sedan·suv·van·truck·police·cone·box) · City Kit Roads 2.0 (길·횡단보도·포장) · City Kit Suburban 2.0 (집 10채·나무·화분) · City Kit Commercial 2.1 (가게 10채·마천루 5채) — Kenney, https://kenney.nl/assets , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
-- 모델: Mini Characters (character-male-a·female-a·male-c, 서기·걷기 동작) — Kenney, https://kenney.nl/assets , CC0 (`models/walker_a`·`walker_b`·`walker_c`)
+## games/hookwing
+- 모델: Car Kit 3.1 (sedan·suv·van·truck·police·cone·box) · City Kit Roads 2.0 (길·횡단보도·포장) · City Kit Suburban 2.0 (집 10채·나무·화분) · City Kit Commercial 2.1 (가게 10채·마천루 5채) — Kenney, https://kenney.nl/assets , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 모델: Mini Characters (character-female-d 는 주인공 `models/hero`, character-male-a·female-a·male-c 는 행인 `models/walker_a`·`walker_b`·`walker_c`) — Kenney, https://kenney.nl/assets , CC0
 - 수정(모델): 따로 있던 색 그림(`Textures/colormap.png`)을 각 `.glb` 안에 넣었다 (모양·색 그대로)
 - 음악: Music Loops (Cheerful Annoyance, Farm Frolics) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/play`·`audio/title`)
-- 소리: Interface Sounds (타기·바로 서기) · Casino Audio (요금) · Impact Sounds (부딪힘) · Music Jingles (판 끝) — Kenney, https://kenney.nl/assets , CC0
+- 소리: Interface Sounds (줄 걸기·보석) · Casino Audio (배달) · Impact Sounds (착지) · Music Jingles (판 끝) — Kenney, https://kenney.nl/assets , CC0
 - 수정(소리): 소리 크기를 맞추고 Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
 ## modules/rigid

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"rope":{},"height":{"tall":40},"tilt":{},"look":{"alpha":0}},
+  "collider": {"w":0,"h":0},
+  "sprite": "rope"
+}

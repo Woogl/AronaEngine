@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"block":{},"body3d":{"kind":"fixed"},"height":{"z":-3,"tall":43}},
-  "collider": {"w":70,"h":94},
-  "sprite": "planter"
-}

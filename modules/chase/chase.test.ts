@@ -55,3 +55,12 @@ test("view 변수가 fov + 속력/top × fovSpeed (boost 면 + fovBoost) 로 다
   near(Number(run(game({ x: 0, y: 3000 }, 0), 600).vars.view), 70, "top 넘으면 fov + fovSpeed");
   near(Number(run(game({ x: 0, y: 0 }, 1), 600).vars.view), 60, "boost");
 });
+
+test("tilt 가 없는 몸이면 look.angle 쪽을 따라간다", () => {
+  const def = game({ x: 0, y: 0 }, 0);
+  const noTilt: GameDef = { ...def, prefabs: { ...def.prefabs, car: { components: { car: {}, height: { z: 20 }, look: { angle: 90 } } } } };
+  const s = run(noTilt, 600);
+  near(Number(s.vars.yaw), 90, "yaw");
+  const rig = entitiesWith(s, "rig")[0];
+  near(rig.pos.y, 280, "rig 도 look.angle 앞");
+});

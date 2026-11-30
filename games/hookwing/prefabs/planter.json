@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"block":{},"height":{"z":-3,"tall":43}},
+  "collider": {"w":70,"h":94},
+  "sprite": "planter"
+}
