@@ -1,12 +1,13 @@
 // 월드 스트리밍(stream.ts) 테스트: 가까운 칸만 올리기, 멀어지면 내리고 다시 오면 처음 값으로, 게임이 지운 것은 그대로, 결정론, 씬 올리기·저장, 검증.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { buildFrame } from "./draw.ts";
 import { core, entities, entitiesWith } from "./ecs.ts";
 import { system } from "./params.ts";
 import { readSave, saveData } from "./save.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
-import { createState, hashState, step } from "./world.ts";
+import { createState, hashState, sceneDef, step, streamFar } from "./world.ts";
 import type { GameDef, State, SystemRegistry } from "./types.ts";
 
 const SPEED = 600; // 주인공이 달리는 빠르기 (px/초, 한 틱에 10)
@@ -257,4 +258,57 @@ test("검증: cell·range 는 양수, camera.follow 가 있어야 한다, range 
   assert.equal(errs.filter((e) => e.includes("stream")).length, 3, errs.join("\n"));
   const more = validateDef({ ...def, prefabs: { ...def.prefabs, coin: { components: { coin: {}, streamed: {} } } }, scenes: { ...def.scenes, play: { ...play, stream: { cell: 10, range: 800 } } } }, systems);
   assert.equal(more.filter((e) => e.includes("stream")).length, 2, more.join("\n"));
+});
+
+test("show: range 밖 show 안의 칸은 State 에 올리지 않고 처음 배치 그대로 그린다 (게임이 지운 것은 빼고, State·해시는 그대로)", async () => {
+  const { buildFrame } = await import("./draw.ts");
+  const def = strip();
+  const play = def.scenes?.play;
+  assert.ok(play);
+  const shown: GameDef = { ...def, scenes: { ...def.scenes, play: { ...play, stream: { cell: 500, range: 800, show: 3000 } } } };
+  assert.deepEqual(validateDef(shown, systems), []);
+  // 화면 400 폭에는 가까운 것만 보이므로, 그릴 저장소를 바로 본다
+  const far = (s: State) => ({ ...s, ecs: streamFar(sceneDef(shown, "play"), s) });
+  let s = createState(shown, 1);
+  const before = hashState(s);
+  // 주인공 250: 올린 칸 0~2 (1500 까지), 그리기만 하는 칸은 3250 에 걸친 칸 6 (3500 까지)
+  assert.deepEqual(xs(far(s), "coin"), Array.from({ length: 35 }, (_, i) => 50 + i * 100));
+  assert.deepEqual(xs(far(s), "crate"), [600, 1600, 2600]);
+  assert.equal(entitiesWith(far(s), "flag").length, 3); // 자식도 그린다
+  assert.equal(xs(s, "coin").length, 15);
+  assert.equal(hashState(s), before);
+  assert.ok(buildFrame(shown, s).cmds.length > 0);
+  // 지운 동전은 멀어져도 그리지 않는다: 50 을 지우고 오른쪽으로 2000 달린다 (칸 0 은 내려가고 show 안)
+  s = step(shown, systems, s, ["take"]);
+  s = run(shown, s, 200, ["right"]);
+  assert.ok(!xs(s, "coin").includes(150));
+  assert.equal(xs(far(s), "coin")[0], 150);
+  // 같은 State 를 다시 그리면 같은 테이블을 다시 쓴다 (칸마다 한 번만 만든다)
+  const a = far(s).ecs.tables, b = far(s).ecs.tables;
+  assert.ok(a.length > s.ecs.tables.length && a.every((t, i) => t === b[i]));
+});
+
+test("검증: show 는 range 보다 크고 cell 의 32배까지", () => {
+  const def = strip();
+  const play = def.scenes?.play;
+  assert.ok(play);
+  const errs = (stream: { cell: number; range: number; show: number }) => validateDef({ ...def, scenes: { ...def.scenes, play: { ...play, stream } } }, systems).filter((e) => e.includes("stream"));
+  assert.equal(errs({ cell: 500, range: 800, show: 800 }).length, 1);
+  assert.equal(errs({ cell: 100, range: 800, show: 4000 }).length, 1);
+  assert.equal(errs({ cell: 500, range: 800, show: 4000 }).length, 0);
+});
+
+test("always: 그 컴포넌트를 가진 처음 배치는 멀리 있어도 처음부터 끝까지 올라와 있다 (게임이 지우면 없는 채로)", () => {
+  const def = strip();
+  const play = def.scenes?.play;
+  assert.ok(play);
+  const kept: GameDef = { ...def, scenes: { ...def.scenes, play: { ...play, stream: { cell: 500, range: 800, show: 3000, always: ["crate"] } } } };
+  assert.deepEqual(validateDef(kept, systems), []);
+  let s = createState(kept, 1);
+  assert.equal(xs(s, "crate").length, 10);
+  assert.equal(entitiesWith(s, "flag").length, 10);
+  assert.equal(xs(s, "coin").length, 15);
+  s = run(kept, s, 400, ["right"]);
+  assert.deepEqual(xs(s, "crate"), Array.from({ length: 10 }, (_, i) => 600 + i * 1000));
+  assert.equal(xs({ ...s, ecs: streamFar(sceneDef(kept, "play"), s) }, "crate").length, 10); // 그리기용으로 한 번 더 넣지 않는다
 });

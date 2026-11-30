@@ -1,12 +1,12 @@
 // 시뮬레이션 코어: createState(초기 상태)·step(한 틱: 시스템 실행, 명령 버퍼 반영, 씬 전환)·시스템 컨텍스트(ctx).
 import { componentFields, makeComponent, splitField } from "./components.ts";
-import { cloneState, cloneStore, cloneTouching, compact, core, fieldCol, insertRow, numCol, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type RowInit, type Table } from "./ecs.ts";
+import { cloneState, cloneStore, cloneTouching, compact, core, fieldCol, insertRow, numCol, pushRow, readRow, rowsById, tableFor, viewInit, viewRow, type EcsStore, type RowInit, type Table } from "./ecs.ts";
 import { withDefaults } from "./params.ts";
 import { DEFAULT_COLLIDER, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { followCamera, followed, screenToWorld } from "./camera.ts";
 import { findPath, navMesh } from "./nav.ts";
 import { createRng } from "./rng.ts";
-import { streamGone, streamPlan, streamStart, streamTick } from "./stream.ts";
+import { streamGone, streamPlan, streamShown, streamStart, streamTick } from "./stream.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { widgetSpawns } from "./kit.ts";
 import type { Component, Ctx, Entity, GameDef, MusicClock, PlayerInput, PostDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
@@ -208,6 +208,34 @@ function streamRow(def: GameDef, entry: number): RowInit {
   const r = prefabRow(def, init.prefab, { pos: init.pos, vel: init.vel, facing: init.facing });
   r.components.streamed = makeComponent(def, "streamed", { entry });
   return r;
+}
+
+/** 한 정의가 기억해 두는 "그리기만 하는 칸" 수 (넘으면 비우고 다시 만든다) */
+const FAR_CELLS = 1024;
+const farCache = new WeakMap<GameDef, Map<string, { sig: string; tables: Table[] }>>();
+
+/** 그릴 엔티티 저장소: 스트리밍 씬(stream.show)이면 State 의 것에, 올리지 않은 먼 칸의 처음 배치를 그리기용 테이블로 덧붙인다 (State 는 그대로, 번호는 뜻 없음).
+ *  칸마다 한 번 만들어 기억한다 (칸 안에서 빠진 항목이 달라지면 그 칸만 다시). def 는 씬이 적용된 정의 */
+export function streamFar(def: GameDef, layer: Pick<State, "ecs" | "stream" | "vars">): EcsStore {
+  if (!def.stream?.show || !layer.stream) return layer.ecs;
+  const shown = streamShown(def, layer, followed(def, layer));
+  if (!shown.length) return layer.ecs;
+  let cache = farCache.get(def);
+  if (!cache) farCache.set(def, (cache = new Map()));
+  if (cache.size > FAR_CELLS) cache.clear();
+  const tables = layer.ecs.tables.slice();
+  for (const { key, entries, whole } of shown) {
+    const sig = whole ? "" : entries.join(",");
+    let cell = cache.get(key);
+    if (!cell || cell.sig !== sig) {
+      const store: EcsStore = { tables: [] };
+      let id = 1;
+      for (const e of entries) spawnTree(def, streamRow(def, e), (r) => (pushRow(tableFor(store, def, Object.keys(r.components)), def, id, r), id++));
+      cache.set(key, (cell = { sig, tables: store.tables }));
+    }
+    for (const t of cell.tables) tables.push(t);
+  }
+  return { tables };
 }
 
 /** 스틱 토큰 "~x,y" 의 1 (끝까지 기울임) */
