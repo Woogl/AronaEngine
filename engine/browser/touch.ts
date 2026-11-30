@@ -66,7 +66,7 @@ export function touchLayout(def: GameDef, scene = ""): Required<TouchDef> {
   const menu = (d.widgets ?? []).some((w) => w.button !== undefined || w.menu !== undefined);
   const t: TouchDef = own ?? (menu ? { move: "none", buttons: [] } : (def.touch ?? {}));
   return {
-    move: t.move ?? (DIRS.some((a) => a in def.actions) && !def.pointer ? "stick" : "none"),
+    move: t.move ?? (DIRS.some((a) => a in def.actions) && !d.pointer ? "stick" : "none"),
     stick: t.stick ?? "floating",
     buttons: t.buttons ?? Object.keys(def.actions).filter((a) => !DIRS.includes(a) && !def.actions[a].mouse?.length),
   };

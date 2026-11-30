@@ -25,7 +25,7 @@
 
 ## 입력 화면 (터치 조작·키 재설정)
 - 터치 조작: 터치 기기(`?touch=1`)에서 엔진이 `touch` 대로 띄운다 (씬마다 덮어쓰고, 버튼 위젯 씬은 기본 없음, 안 적으면 자동). 조이스틱 모양 `stick` 은 게임에 맞게 고른다: 마구 돌아다니는 게임은 `floating`(댄 자리에 생김, 예: `games/last-lantern`), 정확한 방향 입력·운전은 `fixed`(늘 같은 자리, 예: `games/knuckle-road`). 십자 키패드 `dpad` 는 방향이 또렷해야 하는 게임(고전 RPG 걷기·횡스크롤 액션, 예: `games/charmbound`·`games/iron-lizard`). 좌우만 움직이면 아래 양쪽 모퉁이 버튼 `sides`(`games/breakout`). 손가락 끌기로 충분한 게임은 `{ "move": "none", "buttons": [] }`(`games/barrage`).
-- 1인칭 게임(`mouseLook`)의 메뉴·키패드처럼 커서로 누르는 씬은 씬에 `"mouseLook": false, "pointer": true` 를 적는다 (그 씬에 들어가면 잠근 마우스가 풀리고, 다시 mouseLook 씬을 누르면 잠긴다). 예: `games/locked-study`.
+- 1인칭 게임(`mouseLook`)의 메뉴·키패드처럼 커서로 누르는 씬은 씬에 `"mouseLook": false, "pointer": true` 를 적는다 (그 씬에 들어가면 잠근 마우스가 풀리고, 다시 mouseLook 씬을 누르면 잠긴다). 올린 씬도 아래 씬이 아니라 게임 값을 이어받으니 일시정지 화면도 직접 적는다.
 - 키 재설정: `"keySettings": 이벤트` 를 설정 메뉴 버튼이 `emit` 하면 엔진이 키 설정 화면(DOM)을 띄운다 (이름은 액션 `label`, 바꾼 키는 이 브라우저에만, 그동안 시뮬레이션은 멈춤).
 
 ## 대사
