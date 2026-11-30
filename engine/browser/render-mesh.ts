@@ -174,7 +174,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
     const scale = sp.scale ?? 1, clip = pose && Object.hasOwn(src.gltf.clips, pose.clip) ? src.gltf.clips[pose.clip] : undefined;
     const fixed = clip ? undefined : m.rest.get(scale); // 쉬는 자세는 배율마다 한 번만 만든다
     if (fixed) return fixed;
-    const fc = pose?.from && Object.hasOwn(src.gltf.clips, pose.from.clip) ? src.gltf.clips[pose.from.clip] : undefined;
+    const fc = clip && pose?.from && Object.hasOwn(src.gltf.clips, pose.from.clip) ? src.gltf.clips[pose.from.clip] : undefined;
     const from = fc && pose?.from ? { clip: fc, seconds: clipTime(fc, pose.from.seconds, pose.from.loop), mix: pose.from.mix } : undefined;
     const posed = poseModel(src.gltf, scale, clip, clip && pose ? clipTime(clip, pose.seconds, pose.loop) : 0, from);
     const slot = clip ? (m.slots[m.used] ??= []) : [];
