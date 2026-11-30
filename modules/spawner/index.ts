@@ -12,7 +12,7 @@ const SPAWNER: ComponentDecl = {
 
 const spawner = system(
   {},
-  "spawner 컴포넌트를 가진 엔티티(스포너)마다 설정대로 스포너 상자(collider w·h) 안 무작위 자리에 프리팹을 만든다 (상자가 0 이면 스포너 자리 그대로). 스포너는 씬 initial 이나 타일맵 마커로 둔다 (위에서 쏟아지게 하려면 월드 폭의 상자를 위쪽 밖에)",
+  "spawner 컴포넌트를 가진 엔티티(스포너)마다 설정대로 스포너 상자(collider w·h) 안 무작위 자리에 프리팹을 만든다 (collider w·h 0 이면 스포너 자리 그대로. 안 적으면 기본 상자). 스포너는 씬 initial 이나 타일맵 마커로 둔다 (위에서 쏟아지게 하려면 월드 폭의 상자를 위쪽 밖에)",
   (ctx) => {
     for (const t of ctx.tables("spawner")) {
       const prefab = fieldCol(t, "spawner.prefab") as string[];

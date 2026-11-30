@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "gloomspire",
   "title": "Gloomspire",
   "description": "저주받은 첨탑을 탐험하며 잃어버린 힘을 되찾고 악마를 쓰러뜨리는 고딕 메트로배니아.",

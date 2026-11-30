@@ -145,22 +145,25 @@ test("소포를 다 나르면 이기고 남은 초가 최고 기록이 되며, �
   assert.equal(vars(s.state)[V.best], best);
 });
 
-test("날개(glide): 떨어지는 속력을 sink 로 줄이고 줄인 만큼 앞으로 빨라진다, 접으면 빨리 떨어진다", () => {
-  const glider = (on: boolean): GameDef => ({
+/** 날개 시험판: 높이 z 에서 vx 로 가는 배달부 하나 (glide 는 gravity 뒤·move3d 앞, ground 면 move3d 뒤) */
+const glider = (on: boolean, vx = 0, z = 3000, ground = false): GameDef => ({
     ...def,
     scenes: undefined,
     startScene: undefined,
     stream: undefined,
     tilemap: undefined,
     camera: { follow: "player", orbit: { distance: 300 } },
-    prefabs: { hero: { components: { player: {}, courier: { glide: on }, height: { z: 3000, tall: 40 }, look: { angle: 90 } }, collider: { w: 20, h: 20 } } },
+    prefabs: { hero: { components: { player: {}, courier: { glide: on }, height: { z, tall: 40 }, look: { angle: 90 } }, collider: { w: 20, h: 20 }, vel: { x: vx, y: 0 } } },
     initial: [{ prefab: "hero", pos: { x: 1000, y: 1000 } }],
     systems: [
       { use: "gravity", with: { tag: "player", g: 1500, axis: "z" } },
+      ...(ground ? [{ use: "move3d", with: { tag: "player" } }] : []),
       { use: "glide", with: { tag: "player", sink: 120, brake: 3000, lift: 0.8, cruise: 700, drag: 0.6 } },
-      { use: "move3d", with: { tag: "player" } },
+      ...(ground ? [] : [{ use: "move3d", with: { tag: "player" } }]),
     ],
-  } as GameDef);
+  }) as GameDef;
+
+test("날개(glide): 떨어지는 속력을 sink 로 줄이고 줄인 만큼 앞으로 빨라진다, 접으면 빨리 떨어진다", () => {
   const after = (on: boolean) => {
     const sc = scenario({ def: glider(on), systems });
     sc.hold([], 60);
@@ -171,4 +174,15 @@ test("날개(glide): 떨어지는 속력을 sink 로 줄이고 줄인 만큼 앞
   assert.ok(Math.abs(on.vz + 120) < 1e-6, `떨어지는 속력이 sink: ${on.vz}`);
   assert.ok(on.vy > 100, `look.angle 90 쪽(+y)으로 간다 ${on.vy}`);
   assert.ok(off.vz < -1400 && on.z > off.z + 500, `날개를 접으면 빨리 떨어진다 (${on.z} / ${off.z})`);
+});
+
+test("날개(glide): 가로 속력이 cruise 보다 빠르면 cruise 쪽으로 줄고, 땅에 서면 아무 일도 안 한다", () => {
+  const run = (d: GameDef, ticks: number) => {
+    const sc = scenario({ def: d, systems });
+    sc.hold([], ticks);
+    return hero(sc.state).vel.x;
+  };
+  const fast = run(glider(true, 2000), 240);
+  assert.ok(fast < 900 && fast > 600, `cruise 근처로 준다 ${fast}`);
+  assert.equal(run(glider(true, 2000, 0, true), 30), 2000, "땅 위에서는 줄이지 않는다");
 });
