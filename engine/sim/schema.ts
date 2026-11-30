@@ -50,7 +50,7 @@ const camera = obj(
   ["follow"],
 );
 const light = {
-  ...obj({ from: { ...arr(num), description: "빛이 오는 쪽 [x,y,z]" }, ambient: { ...num, description: "빛을 등진 면의 밝기 0..1" }, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]) }),
+  ...obj({ from: { ...arr(num), description: "빛이 오는 쪽 [x,y,z]" }, ambient: { ...num, description: "빛을 등진 면의 밝기 0..1" }, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]), shadow: { ...obj({ range: { ...num, description: "그림자를 그리는 네모 한 변 (월드 px, 바라보는 점 둘레)" }, strength: { ...num, description: "그림자 진하기 0..1 (기본 0.7)" } }, ["range"]), description: "그림자 (빛 from 반대쪽으로 입체·모델·지형이 드리운다)" } }),
   description: "3D 빛과 안개 (camera.orbit 씬)",
   [TOPIC]: "3d",
 };

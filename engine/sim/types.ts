@@ -644,6 +644,8 @@ export interface LightDef {
   from?: number[]; // 빛이 오는 쪽 [x, y, z] (기본 [-0.4, 0.5, 0.8])
   ambient?: number; // 빛을 등진 면의 밝기 0..1 (기본 0.45)
   fog?: { color: string; start: number; end: number }; // 카메라에서 start 부터 흐려져 end 에서 color 가 된다
+  /** 그림자: 바라보는 점 둘레 range(월드 px) 네모 안의 입체가 빛 반대쪽에 그림자를 드리운다. strength 0..1 (기본 0.7) 은 그림자 속에서 줄어드는 빛의 비율 */
+  shadow?: { range: number; strength?: number };
 }
 
 /** 뼈대(스켈레톤) 그림: size 상자 안에 뼈를 잇고, 뼈마다 조각 그림(픽셀아트·PNG·벡터)을 관절 둘레로 돌려 그린다. 뼈대 애니메이션(animations 의 rig)이 뼈를 움직인다. 엔티티 sprite 로만 쓴다 */
