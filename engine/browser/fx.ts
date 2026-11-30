@@ -2,14 +2,16 @@
 // 그래도 스크린샷이 매번 같도록 자체 시드 난수를 쓴다.
 import { MAX_RIPPLES } from "./render-post.ts";
 import type { DrawCmd, Frame } from "../sim/draw.ts";
+import type { View3d } from "../sim/camera.ts";
 import { sceneDef, scenePost } from "../sim/world.ts";
 import { core, fieldCol, numCol } from "../sim/ecs.ts";
-import type { GameDef, GameEvent, ParticleDef, PostDef, State, TransitionDef, Vec } from "../sim/types.ts";
+import type { GameDef, GameEvent, ParticleDef, PostDef, SolidSpriteDef, State, TransitionDef, Vec } from "../sim/types.ts";
 import { clamp } from "../sim/math.ts";
 
+/** 파티클 하나. z 가 있으면 3D 씬의 것 (z 는 높이, 중력은 아래(−z)로, 그림은 빛을 받지 않는 작은 상자 입체) */
 interface P {
-  x: number; y: number; vx: number; vy: number;
-  age: number; lifespan: number; size: number; color: string; g: number; blend?: ParticleDef["blend"];
+  x: number; y: number; vx: number; vy: number; z?: number; vz: number;
+  age: number; lifespan: number; size: number; color: string; g: number; blend?: ParticleDef["blend"]; stretch: number;
 }
 
 const RIPPLE_LIFE = 0.7; // 파문이 퍼지는 시간 (초)
@@ -66,25 +68,45 @@ export function createFx(def: GameDef) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
   let owed: Record<number, number> = {}; // emitter 엔티티 id → 아직 못 낸 파티클 수 (1 이 차면 하나 낸다)
-  /** 파티클 하나를 (x, y) 에서 쏜다 */
-  const one = (d: ParticleDef, x: number, y: number) => {
-    const a = ((d.angle ?? -90) * Math.PI) / 180 + (rnd() - 0.5) * (((d.spread ?? 360) * Math.PI) / 180);
+  let space = false; // 지금 씬이 3D(camera.orbit)인가: 새 파티클이 높이를 갖고 입체로 그려진다
+  /** 파티클 하나를 (x, y) 에서 쏜다. z 가 있으면 3D: 바닥 평면 방향은 2D 와 같은 angle 둘레, 위아래로도 같은 spread 만큼 (360 이면 모든 방향 고르게) */
+  const one = (d: ParticleDef, x: number, y: number, z?: number) => {
+    const spread = ((d.spread ?? 360) * Math.PI) / 180;
+    const a = ((d.angle ?? -90) * Math.PI) / 180 + (rnd() - 0.5) * spread;
     const sp = d.speed[0] + rnd() * ((d.speed[1] ?? d.speed[0]) - d.speed[0]);
+    const up = z === undefined ? 0 : spread >= 2 * Math.PI ? Math.asin(rnd() * 2 - 1) : (rnd() - 0.5) * Math.min(spread, Math.PI);
+    const flat = Math.cos(up) * sp;
     ps.push({
-      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-      age: 0, lifespan: d.lifespan * (0.6 + rnd() * 0.4), size: d.size ?? 4,
+      x, y, vx: Math.cos(a) * flat, vy: Math.sin(a) * flat, ...(z === undefined ? {} : { z }), vz: Math.sin(up) * sp,
+      age: 0, lifespan: d.lifespan * (0.6 + rnd() * 0.4), size: d.size ?? 4, stretch: d.stretch ?? 1,
       color: d.colors[Math.floor(rnd() * d.colors.length)], g: d.gravity ?? 0, blend: d.blend,
     });
   };
-  const burst = (name: string, x: number, y: number) => {
+  const burst = (name: string, x: number, y: number, z?: number) => {
     const d = def.particles?.[name];
     if (!d) return;
-    for (let i = 0; i < (d.count ?? 0); i++) one(d, x, y);
+    for (let i = 0; i < (d.count ?? 0); i++) one(d, x, y, z);
+  };
+  /** 3D 씬에서 엔티티 몸 가운데 높이 (height.z + tall/2, height 가 없으면 바닥 0). 없는 엔티티면 바닥 */
+  const middle = (ecs: State["ecs"], id: number) => {
+    for (const t of ecs.tables) {
+      const r = t.ids.indexOf(id);
+      if (r >= 0) return (numCol(t, "height.z")?.[r] ?? 0) + (numCol(t, "height.tall")?.[r] ?? 0) / 2;
+    }
+    return 0;
+  };
+  const solids = new Map<string, SolidSpriteDef>(); // 3D 파티클 입체 (렌더러가 입체 정의마다 메시를 한 번 만든다)
+  const solidOf = (p: P) => {
+    const key = `${p.size}|${p.stretch}|${p.color}`;
+    let d = solids.get(key);
+    if (!d) solids.set(key, (d = { solids: [{ shape: "box", size: [p.size * p.stretch, p.size, p.size], color: "#fff" }] }));
+    return d;
   };
   return {
     /** at: 이번 틱이 끝난 뒤의 씬·깔린 씬·카메라 (카메라는 이벤트 자리를 화면 자리로), shown: 지금 화면에 보이는 프레임 (씬이 바뀌었으면 지난 씬의 마지막 화면) */
-    onEvents(events: GameEvent[], at: Pick<State, "scene" | "below" | "camera">, shown: Frame | undefined) {
+    onEvents(events: GameEvent[], at: Pick<State, "scene" | "below" | "camera" | "ecs">, shown: Frame | undefined) {
       const sd = sceneDef(def, at.scene), post = scenePost(def, at), camera = at.camera;
+      space = !!sd.camera?.orbit;
       const sceneChanged = events.some((ev) => ev.type === "scene"); // 같은 틱에 씬이 바뀌면 씬 전환이 지난 화면을 덮는다 (이벤트 전환은 틀지 않는다)
       for (const ev of events) {
         if (ev.type === "scene") {
@@ -102,7 +124,7 @@ export function createFx(def: GameDef) {
           transition = { def: on, age: 0, from: undefined, live: true, ...(flat ? { at: { x: (ev.x! - camera.x) * camera.zoom, y: (ev.y! - camera.y) * camera.zoom } } : {}) };
         }
         const name = def.fx?.[ev.type];
-        if (name && ev.x !== undefined && ev.y !== undefined) burst(name, ev.x, ev.y);
+        if (name && ev.x !== undefined && ev.y !== undefined) burst(name, ev.x, ev.y, space ? middle(at.ecs, ev.a) : undefined); // 3D 는 a 엔티티 몸 가운데 높이에서
         const rip = post?.ripple?.[ev.type];
         if (rip && ev.x !== undefined && ev.y !== undefined) ripples.push({ x: ev.x, y: ev.y, age: 0, strength: rip });
         const fl = post?.flash?.[ev.type];
@@ -145,39 +167,54 @@ export function createFx(def: GameDef) {
       offset = shake < 0.5 ? { x: 0, y: 0 } : { x: (rnd() * 2 - 1) * shake, y: (rnd() * 2 - 1) * shake };
       for (const p of ps) {
         p.age += dt;
-        p.vy += p.g * dt;
+        if (p.z === undefined) p.vy += p.g * dt;
+        else p.vz -= p.g * dt; // 3D: 중력은 아래로
         p.x += p.vx * dt;
         p.y += p.vy * dt;
+        if (p.z !== undefined) p.z = Math.max(0, p.z + p.vz * dt);
       }
       ps = ps.filter((p) => p.age < p.lifespan).slice(-MAX_PARTICLES);
       for (const r of ripples) r.age += dt;
       ripples = ripples.filter((r) => r.age < RIPPLE_LIFE);
     },
-    /** emitter 엔티티가 dt 초 동안 낼 파티클을 낸다: 엔티티 자리에서 (x, y) 만큼 옮긴 w×h 상자 안 아무 데서나, 1초에 rate 개 */
+    /** emitter 엔티티가 dt 초 동안 낼 파티클을 낸다: 엔티티 자리에서 (x, y) 만큼 옮긴 w×h 상자 안 아무 데서나, 1초에 rate 개 (3D 씬은 몸 가운데 높이에서) */
     emit(ecs: State["ecs"], dt: number) {
       const next: Record<number, number> = {};
       for (const t of ecs.tables) {
         const rates = numCol(t, "emitter.rate"), names = fieldCol(t, "emitter.particles");
         if (!rates || !names) continue;
         const c = core(t), xs = numCol(t, "emitter.x"), ys = numCol(t, "emitter.y"), ws = numCol(t, "emitter.w"), hs = numCol(t, "emitter.h");
+        const hz = numCol(t, "height.z"), tall = numCol(t, "height.tall");
         for (let i = 0; i < t.ids.length; i++) {
           const d = def.particles?.[String(names[i])];
           if (!d || !(rates[i] > 0)) continue;
           let n = (owed[t.ids[i]] ?? 0) + rates[i] * dt;
           for (n = Math.min(n, MAX_PARTICLES); n >= 1; n--) {
-            one(d, c.x[i] + (xs?.[i] ?? 0) + (rnd() - 0.5) * (ws?.[i] ?? 0), c.y[i] + (ys?.[i] ?? 0) + (rnd() - 0.5) * (hs?.[i] ?? 0));
+            one(d, c.x[i] + (xs?.[i] ?? 0) + (rnd() - 0.5) * (ws?.[i] ?? 0), c.y[i] + (ys?.[i] ?? 0) + (rnd() - 0.5) * (hs?.[i] ?? 0), space ? (hz?.[i] ?? 0) + (tall?.[i] ?? 0) / 2 : undefined);
           }
           next[t.ids[i]] = n % 1;
         }
       }
       owed = next;
     },
-    /** 월드 좌표 그리기 명령 (draw.ts 의 world 층에 넣는다) */
-    cmds(): DrawCmd[] {
+    /** 월드 좌표 그리기 명령 (draw.ts 의 world 층에 넣는다). view: 3D 씬의 눈 (3D 파티클은 빛을 받지 않는 작은 상자 입체로, 크기·늘이기·색이 같은 것끼리 mesh 명령 하나에 담는다. 늘인 것은 날아가는 쪽으로 눕는다) */
+    cmds(view?: View3d): DrawCmd[] {
       const out: DrawCmd[] = ripples
         .slice(-MAX_RIPPLES)
         .map((r) => ({ k: "ripple", x: r.x, y: r.y, r: r.age * RIPPLE_SPEED, strength: r.strength * (1 - r.age / RIPPLE_LIFE) }));
-      return out.concat(ps.map((p) => ({
+      const groups = new Map<SolidSpriteDef, { color: string; at: number[] }>();
+      for (const p of ps) {
+        if (p.z === undefined || !view) continue;
+        const mesh = solidOf(p);
+        let g = groups.get(mesh);
+        if (!g) groups.set(mesh, (g = { color: p.color, at: [] }));
+        // 상자의 +x 를 날아가는 쪽으로 돌리는 쿼터니언 (거의 반대쪽이면 z 축 둘레 반 바퀴)
+        const len = Math.hypot(p.vx, p.vy, p.vz), [dx, dy, dz] = len > 0 ? [p.vx / len, p.vy / len, p.vz / len] : [1, 0, 0];
+        const [qy, qz, qw] = dx < -0.9999 ? [0, 1, 0] : [-dz, dy, 1 + dx], ql = Math.hypot(qy, qz, qw);
+        g.at.push(p.x, p.y, p.z, 1, Math.max(0, 1 - p.age / p.lifespan), 0, qy / ql, qz / ql, qw / ql);
+      }
+      for (const [mesh, g] of groups) out.push({ k: "mesh", mesh, view: view!, color: g.color, at: Float32Array.from(g.at), unlit: true });
+      return out.concat(ps.filter((p) => p.z === undefined).map((p) => ({
         k: "rect" as const,
         x: Math.round(p.x - p.size / 2),
         y: Math.round(p.y - p.size / 2),

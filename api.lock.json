@@ -323,6 +323,7 @@
     "game.json particles.*.size",
     "game.json particles.*.speed",
     "game.json particles.*.spread",
+    "game.json particles.*.stretch",
     "game.json players",
     "game.json players.count",
     "game.json players.keys",

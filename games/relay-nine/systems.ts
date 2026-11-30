@@ -61,11 +61,33 @@ const eyeFollow = system({ tag: tags(), who: ref("component"), height: num() }, 
   }
 });
 
-const weapon = obj({ name: str(), cooldown: num(), damage: num(), pellets: num(), spread: num(), push: num(), kick: num(), owned: opt(ref("var")), ammo: opt(ref("numberVar")), event: str() });
+const weapon = obj({ name: str(), cooldown: num(), damage: num(), pellets: num(), spread: num(), push: num(), kick: num(), owned: opt(ref("var")), ammo: opt(ref("numberVar")), event: str(), tracer: ref("prefab") });
+
+/** 궤적: from 에서 to 로 초당 speed px 로 날아가 닿을 때 사라지는 tracer 엔티티 (그림의 +x 를 날아가는 쪽으로 눕힌다, 높이는 bolts 시스템이 bolt.vz 로) */
+function tracer(ctx: Ctx, prefab: string, from: V3, to: V3, speed: number) {
+  const d: V3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], len = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+  if (len < 1) return;
+  const u: V3 = [d[0] / len, d[1] / len, d[2] / len];
+  const id = ctx.spawn(prefab, { pos: { x: from[0], y: from[1] }, vel: { x: u[0] * speed, y: u[1] * speed } });
+  ctx.setField(id, "height.z", from[2] - Number(ctx.get(id)?.components.height?.tall ?? 0) / 2);
+  ctx.setField(id, "bolt.vz", u[2] * speed);
+  ctx.setField(id, "lifespan.ticks", Math.max(1, Math.round(len / speed / ctx.dt)));
+  const [qy, qz, qw] = u[0] < -0.9999 ? [0, 1, 0] : [-u[2], u[1], 1 + u[0]], q = Math.sqrt(qy * qy + qz * qz + qw * qw); // +x 를 u 로 돌리는 쿼터니언
+  for (const [k, n] of [["x", 0], ["y", qy / q], ["z", qz / q], ["w", qw / q]] as const) ctx.setField(id, `tilt.${k}`, n);
+}
+
+const bolts = system({ tag: tags() }, "tag 엔티티(날아가는 궤적)의 높이를 초당 bolt.vz 만큼 바꾼다 (바닥 평면 움직임은 move)", (ctx, p) => {
+  for (const t of ctx.tables(p.tag)) {
+    const z = numCol(t, "height.z"), vz = numCol(t, "bolt.vz");
+    for (let r = 0; z && vz && r < t.ids.length; r++) z[r] += vz[r] * ctx.dt;
+  }
+});
 
 const weapons = system(
   {
     eye: num(),
+    muzzle: obj({ forward: num(), right: num(), down: num() }),
+    boltSpeed: num(),
     range: num(),
     walls: tags(),
     orbs: tags(),
@@ -77,12 +99,13 @@ const weapons = system(
     killEvent: emits(),
     emptyEvent: emits(),
     popEvent: emits(),
+    impactEvent: emits(),
     shotEvents: arr(emits()),
     markTicks: num(),
     flashTicks: num(),
   },
   "무기: swap 으로 가진 무기(order 순, owned 가 빈 글이거나 그 불 변수가 참인 것)를 바꾸고, fire 를 누르고 있으면 cooldown 틱마다 쏜다. 한 발은 눈(플레이어 발 + eye)에서 보는 방향으로 range 까지 곧게 가서 처음 닿은 로봇·과녁(foe)·적 탄(orbs)이나 벽에 멈춘다 (pellets 발을 ±spread 도로 흩뿌림). 적 탄은 맞으면 터져 사라진다. 줍는 것(pickups)은 탄을 막지 않고, 로봇에 닿지 않은 탄이 지나가면 pickup.shot 이 참이 된다 (pickups 시스템이 줍는다). " +
-    "쏘면 무기의 event (shotEvents 에 모두 적는다). 로봇은 damage 만큼 hp 가 줄고 push 만큼 밀리며 잠깐 멈칫한다(fsm hurt, 보스 제외). 0 이 되면 쓰러진다 (fsm dead, killEvent). 과녁은 바로 사라진다. 닿은 자리에 spark, 맞히면 hitEvent·markTicks 동안 marker, 맞은 로봇은 flashTicks 동안 하얗다. 적 탄을 맞히면 popEvent. ammo 가 있는 무기는 그 변수를 한 발에 1 씩 쓰고 없으면 emptyEvent",
+    "쏘면 무기의 event (shotEvents 에 모두 적는다). 로봇은 damage 만큼 hp 가 줄고 push 만큼 밀리며 잠깐 멈칫한다(fsm hurt, 보스 제외). 0 이 되면 쓰러진다 (fsm dead, killEvent). 과녁은 바로 사라진다. 닿은 자리에 spark, 맞히면 hitEvent·markTicks 동안 marker, 맞은 로봇은 flashTicks 동안 하얗다. 탄마다 총구(눈에서 muzzle 만큼 앞·오른쪽·아래)에서 닿은 자리로 무기의 tracer 를 초당 boltSpeed px 로 날리고, 닿은 자리의 spark 로 impactEvent (적 탄을 맞혔으면 popEvent 도 spark 로). ammo 가 있는 무기는 그 변수를 한 발에 1 씩 쓰고 없으면 emptyEvent",
   (ctx, p) => {
     const v = vars(ctx.game);
     const me = playerRow(ctx);
@@ -117,10 +140,13 @@ const weapons = system(
       const hit: V3 = [eye[0] + d[0] * best, eye[1] + d[1] * best, eye[2] + d[2] * best];
       const spark = ctx.spawn(p.spark, { pos: { x: hit[0] - d[0] * 4, y: hit[1] - d[1] * 4 } });
       ctx.setField(spark, "height.z", Math.max(0, hit[2] - d[2] * 4));
+      ctx.emit(p.impactEvent, spark);
+      const [cy, sy] = cosSin(v[V.yaw]); // 총구: 보는 쪽(바닥 평면)으로 forward, 오른쪽으로 right, 아래로 down
+      tracer(ctx, gun.tracer, [eye[0] + cy * p.muzzle.forward - sy * p.muzzle.right, eye[1] + sy * p.muzzle.forward + cy * p.muzzle.right, eye[2] - p.muzzle.down], hit, p.boltSpeed);
       if (shot && is(orbs)) {
         ctx.destroy(shot.t.ids[shot.row]);
         [v[V.marker], v[V.mark]] = [p.markTicks, "✕"];
-        ctx.emit(p.popEvent, shot.t.ids[shot.row]);
+        ctx.emit(p.popEvent, spark);
         continue;
       }
       const target = shot && is(foes) ? shot : undefined;
@@ -526,4 +552,4 @@ const turnCamera = system({ var: ref("numberVar"), speed: num() }, "var(카메�
   ctx.game.vars[p.var] = (Number(ctx.game.vars[p.var]) + p.speed * ctx.dt) % 360;
 });
 
-export const systems: SystemRegistry = { eyeFollow, hurtTint, orbs, pickups, robots, rooms, turnCamera, viewGun, weapons };
+export const systems: SystemRegistry = { bolts, eyeFollow, hurtTint, orbs, pickups, robots, rooms, turnCamera, viewGun, weapons };

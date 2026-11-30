@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createFx, transitionCmds } from "./fx.ts";
-import { createState } from "../sim/world.ts";
+import { createState, sceneDef } from "../sim/world.ts";
+import { orbitView } from "../sim/camera.ts";
 import type { Frame } from "../sim/draw.ts";
 import { validateDef } from "../sim/validate.ts";
 import type { Camera, GameDef, GameEvent } from "../sim/types.ts";
@@ -26,7 +27,7 @@ const def = (patch: Partial<GameDef> = {}): GameDef => ({
 const frame = (color: string): Frame => ({ width: 100, height: 80, cmds: [{ k: "rect", x: 0, y: 0, w: 100, h: 80, color }] });
 const scene: GameEvent[] = [{ tick: 1, type: "scene", a: 0, b: 0 }];
 /** 이벤트가 난 뒤의 씬 (깔린 씬 없음)과 카메라 */
-const at = (name: string, camera: Camera = { x: 0, y: 0, zoom: 1 }) => ({ scene: name, below: [], camera });
+const at = (name: string, camera: Camera = { x: 0, y: 0, zoom: 1 }) => ({ scene: name, below: [], camera, ecs: { tables: [] } });
 
 test("화면 전환 덮개: fade 는 투명도, wipe 는 왼쪽에서 덮고 오른쪽으로 빠지고, iris 는 가운데 구멍이 닫힌다", () => {
   assert.deepEqual(transitionCmds({ kind: "fade" }, 0.25, true, 100, 80), [{ k: "rect", x: 0, y: 0, w: 100, h: 80, color: "#000", alpha: 0.25 }]);
@@ -192,4 +193,33 @@ test("emitter: 엔티티 자리의 상자 안에서 1초에 rate 개씩 계속 �
   const none = createFx(d);
   none.emit({ ...state.ecs, tables: [] }, 5);
   assert.equal(none.count, 0);
+});
+
+test("3D 씬 파티클: a 엔티티 몸 가운데 높이에서 터져 아래로 떨어지고, 빛을 받지 않는 상자 입체(mesh)로 그린다. 늘인 것은 날아가는 쪽으로 눕는다", () => {
+  const d: GameDef = {
+    ...def(),
+    particles: { spark: { count: 3, speed: [100, 100], lifespan: 1, colors: ["#ffcc00"], size: 4, gravity: 200, angle: 0, spread: 0, stretch: 5 } },
+    fx: { hit: "spark" },
+    prefabs: { bot: { components: { height: { z: 10, tall: 40 } } } },
+    initial: [{ prefab: "bot", pos: { x: 50, y: 40 } }],
+    scenes: { a: { camera: { follow: "bot", orbit: { distance: 300, pitch: 30 } } } },
+  };
+  const state = createState(d, 1);
+  const fx = createFx(d);
+  const id = state.ecs.tables.find((t) => t.ids.length)!.ids[0];
+  fx.onEvents([{ tick: 1, type: "hit", a: id, b: 0, x: 50, y: 40 }], { ...at("a"), ecs: state.ecs }, undefined);
+  const view = orbitView(sceneDef(d, "a"), state.camera, state.vars)!;
+  const first = fx.cmds(view);
+  assert.equal(first.length, 1, "같은 크기·늘이기·색은 mesh 명령 하나");
+  const m = first[0];
+  assert.ok(m.k === "mesh" && m.unlit && m.color === "#ffcc00" && m.at.length === 3 * 9, JSON.stringify(m));
+  if (m.k !== "mesh" || !("solids" in m.mesh)) return;
+  assert.deepEqual(m.mesh.solids[0].size, [20, 4, 4], "길이 = size × stretch");
+  assert.deepEqual([...m.at.subarray(0, 3)], [50, 40, 30], "몸 가운데 높이 10 + 40/2");
+  assert.ok(Math.abs(m.at[8] - 1) < 1e-6, "+x 로 날아가면 돌리지 않는다");
+  assert.deepEqual(fx.cmds(), [], "눈이 없으면(2D 로 그릴 수 없으니) 3D 파티클은 그리지 않는다");
+  fx.update(0.1);
+  const later = fx.cmds(view)[0];
+  assert.ok(later.k === "mesh" && later.at[0] > 50 && later.at[2] < 30 && later.at[4] < 1, "앞으로 날아가며 떨어지고 흐려진다");
+  assert.ok(later.k === "mesh" && later.at[6] > 0, "떨어지는 쪽(−z)으로 고개를 숙인다 (y 축 둘레)");
 });

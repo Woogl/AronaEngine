@@ -12,7 +12,7 @@ import { createKeymap, openKeySettings } from "./keys.ts";
 import { openLobby } from "./lobby.ts";
 import type { Link } from "./net.ts";
 import { createOnline, type Online } from "./online.ts";
-import { screenFrame, viewSize } from "../sim/camera.ts";
+import { orbitView, screenFrame, viewSize } from "../sim/camera.ts";
 import { buildFrame, cursorCmds, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
@@ -326,7 +326,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       const cursor = custom ? input.cursorAt() : undefined;
       const css = custom ? "none" : "";
       if (canvas.style.cursor !== css) canvas.style.cursor = css;
-      shown = buildFrame(def, ghosts && !watch ? ghosts.view(state) : state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(), overlay: inspector.worldCmds(), measure: renderer.measure });
+      shown = buildFrame(def, ghosts && !watch ? ghosts.view(state) : state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(orbitView(sceneDef(def, state.scene), state.camera, state.vars)), overlay: inspector.worldCmds(), measure: renderer.measure });
       const frame = fx.withScreenFx(shown); // 커서는 전환 연출 위에, 지금 자리에
       renderer.draw(cursor ? { ...frame, cmds: frame.cmds.concat(cursorCmds(def, state, cursor, aspect)) } : frame);
     } catch (e) {

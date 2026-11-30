@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"bolt":{},"height":{"tall":6},"tilt":{},"unlit":{},"lifespan":{"ticks":1}},
+  "collider": {"w":2,"h":2},
+  "sprite": "bolt_blaster"
+}
