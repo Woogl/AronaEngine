@@ -62,6 +62,10 @@ export function touchLook() {
       ahead = [...rest, { x: 0, y: 0 }];
       return out;
     },
+    /** 손가락을 새로 댔다: 지난 끌기의 빠르기를 잊는다 (휙 끈 뒤 천천히 겨냥할 때 배율이 남지 않게) */
+    start() {
+      speed = 0;
+    },
     clear() {
       [pending.x, pending.y, speed] = [0, 0, 0];
       ahead = due();
@@ -213,6 +217,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
     if (mode().mouseLook && e.pointerType !== "mouse") {
       // 터치는 끌면 시점, 짧게 탭하면 마우스 left (떼는 때 정한다)
       onUserGesture();
+      if (!drags.size) touchMoves.start();
       drags.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, last: e.timeStamp, moved: false });
       return void e.preventDefault();
     }

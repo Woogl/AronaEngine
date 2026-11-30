@@ -81,3 +81,12 @@ test("touchLook: 손가락 이벤트가 두 틱에 한 번 와도 틱마다 같�
   const tail = out.slice(1);
   assert.ok(Math.max(...tail) - Math.min(...tail) < 1e-9, `틱별 ${tail.join(" ")}`);
 });
+
+test("touchLook: 새로 댄 손가락은 지난 끌기의 빠르기를 잊는다", () => {
+  const t = touchLook();
+  for (let i = 0; i < 30; i++) t.move(39, 0, 16, 390); // 휙
+  drain(t);
+  t.start();
+  t.move(2, 0, 16, 390); // 천천히
+  assert.ok(Math.abs(drain(t).sum - 2 * (700 / 390)) < 1e-9, "1배");
+});
