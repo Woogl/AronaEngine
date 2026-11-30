@@ -42,7 +42,7 @@
     "relicName": "",
     "relicText": "",
     "bossHp": 0,
-    "bossMax": 1,
+    "bossMax": 0,
     "time": 0,
     "deaths": 0,
     "downT": 0,
@@ -79,7 +79,7 @@
     "wolfDown": 0,
     "lampDown": 0,
     "bossName": "",
-    "bossBack": 0
+    "bossRoom": 0
   },
   "locale": {
     "strings": {
@@ -118,7 +118,7 @@
       "soulMenuHint": {"keys":"Q 영혼 메뉴에서 바꿔 낄 수 있다","touch":"영혼 메뉴 버튼에서 바꿔 낄 수 있다","pad":"LT 영혼 메뉴에서 바꿔 낄 수 있다"}
     }
   },
-  "save": {"vars":["best","bestText","souls","soulActive","soulPassive","deaths"],"slots":1,"version":2},
+  "save": {"vars":["best","bestText","souls","soulActive","soulPassive","deaths"],"slots":1,"version":3},
   "startScene": "title",
   "transition": {"kind":"fade","seconds":0.5,"color":"#000000"},
   "post": {"bloom":{"strength":0.5,"threshold":0.72,"radius":6},"vignette":0.45},
@@ -211,7 +211,6 @@
     "shrine": {},
     "crumble": {},
     "cover": {"wall":""},
-    "arena": {"name":"","room":"","seals":"","lord":"","at":"","tag":"","down":"","trophy":"","on":0},
     "seal": {},
     "lamp": {},
     "alpha": {},
@@ -343,7 +342,8 @@
         "angryRest": 14,
         "pup": "pup",
         "pups": 2,
-        "howlEvent": "howl"
+        "howlEvent": "howl",
+        "pupGap": 40
       }
     },
     {"use":"crows","with":{"sight":120,"flySpeed":70}},
@@ -403,7 +403,9 @@
         "sinkChance": 0.5,
         "blink": 110,
         "castEvent": "lampcast",
-        "sinkEvent": "lampsink"
+        "sinkEvent": "lampsink",
+        "muzzle": [16,-10],
+        "holdGap": 20
       }
     },
     {
@@ -423,7 +425,6 @@
         "bossEvent": "bossdown"
       }
     },
-    {"use":"arenas","with":{"seal":"seal","poof":"poof","wakeEvent":"lordwake"}},
     {
       "use": "shoot",
       "with": {
@@ -616,8 +617,65 @@
         "slot": 1,
         "restText": "제단의 불 · 여정을 새겼다",
         "wakeText": "제단의 불 곁에서 깨어났다",
-        "chipEvent": "crumble",
-        "lordEvent": "lorddown"
+        "chipEvent": "crumble"
+      }
+    },
+    {
+      "use": "arenas",
+      "with": {
+        "rooms": [
+          {
+            "area": "forest",
+            "name": "피의 늑대 우두머리",
+            "room": [1,0,12,7],
+            "seals": [[14,7],[14,4],[14,1]],
+            "lord": "alpha",
+            "at": [4,1],
+            "tag": "alpha",
+            "down": "wolfDown",
+            "trophy": "relic_dash",
+            "drop": [5,7]
+          },
+          {
+            "area": "crypt",
+            "name": "등불 사신",
+            "room": [34,1,58,7],
+            "seals": [[33,7]],
+            "lord": "lamp",
+            "at": [43,7],
+            "tag": "lamp",
+            "down": "lampDown",
+            "trophy": "relic_claw",
+            "drop": [55,7]
+          },
+          {
+            "area": "crypt",
+            "name": "납골당 오우거",
+            "room": [17,18,58,24],
+            "seals": [[16,24],[16,21]],
+            "at": [],
+            "tag": "ogre",
+            "down": "ogreDown",
+            "trophy": "relic_wing",
+            "drop": [50,24]
+          },
+          {
+            "area": "caverns",
+            "name": "동굴 드래곤",
+            "room": [47,9,58,20],
+            "seals": [],
+            "at": [],
+            "tag": "dragon",
+            "down": "dragonDown",
+            "trophy": "relic_dagger",
+            "drop": [54,20]
+          }
+        ],
+        "seal": "seal",
+        "heal": "heal",
+        "poof": "poof",
+        "wakeEvent": "lordwake",
+        "downEvent": "lordfall"
       }
     },
     {"use":"knockback","with":{"tag":"hero","on":"scald","speed":300,"ticks":14,"axes":"x"}},
@@ -706,12 +764,11 @@
     "cast": "glow",
     "slide": "dust",
     "kick": "dust",
-    "lorddown": "soul",
     "lampcast": "glow",
     "lampsink": "dust"
   },
-  "shake": {"hurt":4,"kill":2,"smash":5,"bossdown":9,"burn":3,"blaze":2,"burst":4,"lordwake":6,"lorddown":7,"howl":3},
-  "hitStop": {"kill":50,"smash":80,"hurt":60,"bossdown":200,"lorddown":160},
+  "shake": {"hurt":4,"kill":2,"smash":5,"bossdown":9,"burn":3,"blaze":2,"burst":4,"lordwake":6,"howl":3,"lordfall":7},
+  "hitStop": {"kill":50,"smash":80,"hurt":60,"bossdown":200,"lordfall":160},
   "vibrate": {"hurt":60,"smash":30,"bossdown":250},
   "sounds": {
     "swing": {"wave":"sawtooth","freq":1400,"freqEnd":300,"duration":0.08,"volume":0.05},
@@ -755,10 +812,10 @@
     "rest": "chime",
     "crumble": "thud",
     "lordwake": "roar",
-    "lorddown": "roar",
     "howl": "roar",
     "lampcast": "fire",
-    "lampsink": "thud"
+    "lampsink": "thud",
+    "lordfall": "roar"
   },
   "music": {
     "title": {"file":"title","volume":0.5},

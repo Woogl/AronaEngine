@@ -197,7 +197,7 @@ test("아이소: 글자(label)가 붙은 엔티티도 투영한 자리를 가운
   assert.equal(text?.k === "text" ? text.x : undefined, 10);
 });
 
-test("HUD 막대: vars[value]/vars[max] 만큼 채우고 back 은 전체, 0 이면 채움 없음", () => {
+test("HUD 막대: vars[value]/vars[max] 만큼 채우고 back 은 전체, 0 이면 채움 없음, max 가 0 이면 숨김", () => {
   const d = def({ vars: { time: 30, timeMax: 120 }, hud: [{ x: 5, y: 6, color: "#0f0", bar: { value: "time", max: "timeMax", w: 40, h: 4, back: "#000" } }] });
   const s = createState(d, 1);
   assert.deepEqual(buildFrame(d, s).cmds.slice(-2), [
@@ -206,6 +206,8 @@ test("HUD 막대: vars[value]/vars[max] 만큼 채우고 back 은 전체, 0 이�
   ]);
   s.vars.time = 0;
   assert.deepEqual(buildFrame(d, s).cmds.at(-1), { k: "rect", x: 5, y: 6, w: 40, h: 4, color: "#000" });
+  s.vars.timeMax = 0;
+  assert.ok(!buildFrame(d, s).cmds.some((c) => c.k === "rect" && c.x === 5 && c.y === 6), "max 가 0 이면 막대를 숨긴다");
 });
 
 test("PNG 조각 그림: 크기는 frame, 픽셀아트와 같은 sprite 명령으로 나가고 아틀라스에 조각만 복사된다", () => {

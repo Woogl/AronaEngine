@@ -190,7 +190,8 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
   }
   if (h.bar) {
     const b = h.bar, max = num(b.max);
-    const f = max > 0 ? clamp(num(b.value) / max, 0, 1) : 0;
+    if (!(max > 0)) return; // max 가 0 이하면 막대 전체를 숨긴다 (보스가 없을 때)
+    const f = clamp(num(b.value) / max, 0, 1);
     if (b.back) out.push({ k: "rect", x: h.x, y: h.y, w: b.w, h: b.h, color: b.back });
     if (f > 0) out.push({ k: "rect", x: h.x, y: h.y, w: b.w * f, h: b.h, color: h.color ?? "#fff" });
     return;

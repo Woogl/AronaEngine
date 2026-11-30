@@ -332,6 +332,20 @@ test("지도에는 본 칸의 아직 못 쓰러뜨린 보스 자리가 보이고
   assert.equal(bosses({ wolfDown: 1, lampDown: 1, ogreDown: 1, dragonDown: 1 }), 0);
 });
 
+test("드래곤 굴은 돌기둥 없이, 들어서면 체력 막대가 뜨고 나가면 거둔다 (보스가 없으면 막대는 숨는다)", () => {
+  const s = scenario(from("caverns", { hp: 99 })).wait(3);
+  assert.equal(s.state.vars.bossMax, 0, "처음엔 막대가 숨어 있다");
+  place(s.state, hero(s.state)!.id, 50 * TS, feet(13));
+  s.wait(3);
+  assert.equal(s.state.vars.bossName, "동굴 드래곤");
+  assert.ok(Number(s.state.vars.bossMax) > 0);
+  assert.equal(all(s.state, C.seal).length, 0);
+  place(s.state, hero(s.state)!.id, 30 * TS, feet(13));
+  s.wait(3);
+  assert.equal(s.state.vars.bossName, "");
+  assert.equal(s.state.vars.bossMax, 0);
+});
+
 test("오우거의 방에 들어서면 돌기둥이 뒤를 닫고 체력 막대가 뜬다", () => {
   const s = scenario(from("crypt", { hp: 99 })).wait(3);
   place(s.state, hero(s.state)!.id, 20 * TS, feet(25));
