@@ -63,7 +63,9 @@ test("미션 목록(M)은 미션마다 한 줄을 보여 주고 다시 누르면
   assert.match(rows[0], /^완료 1\./);
   assert.match(rows[2], /^▶ 3\./);
   assert.match(rows[3], /^· 4\./);
-  sc.wait(25).tap("missions").wait(1);
+  sc.wait(25).tap("use").wait(1);
+  assert.equal(sc.state.scene, "missions"); // 클릭으로는 닫지 않는다 (닫은 뒤 누른 채로 남아 칸에 도구를 쓰지 않게)
+  sc.tap("missions").wait(1);
   assert.equal(sc.state.scene, "play");
 });
 

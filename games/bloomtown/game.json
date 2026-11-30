@@ -84,7 +84,7 @@
     "missionHave": 0,
     "missionGoal": 1,
     "missionLog": "",
-    "locked": " homes power shops factories park school police hall ",
+    "locked": "",
     "roads": 0,
     "homeZones": 0,
     "litHomes": 0,
@@ -264,8 +264,8 @@
           },
           {
             "title": "번화가",
-            "hint": "8 경찰서 둘레 6칸의 상가는 3층 넘게 올라요. 상업 수요가 없으면 세금을 내려 보세요",
-            "count": "3층 넘는 상가",
+            "hint": "8 경찰서 둘레 6칸의 상가는 3층 이상 올라요. 상업 수요가 없으면 세금을 내려 보세요",
+            "count": "3층 이상 상가",
             "stat": "tallShops",
             "goal": 4,
             "reward": 800
