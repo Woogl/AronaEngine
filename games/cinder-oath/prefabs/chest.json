@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "prop": {},
+    "fixed": {},
+    "solid": {},
+    "chest": {},
+    "height": {"tall":40},
+    "look": {},
+    "glow": {"r":160,"color":"#ffd36a"}
+  },
+  "collider": {"w":50,"h":36},
+  "sprite": "chest"
+}
