@@ -1,6 +1,6 @@
 // 기능 모듈 shoot: 엔티티가 발사체를 버튼이나 일정 주기로 단일·부채꼴·고리·나선 모양으로 쏜다.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
-import { angleOf, cosSin, len } from "../../engine/sim/math.ts";
+import { angleOf, cosSin, len, wrapAngle } from "../../engine/sim/math.ts";
 import { arr, bool, emits, num, oneOf, opt, pair, ref, str, system, tags } from "../../engine/sim/params.ts";
 import { raycast } from "../../engine/sim/tilemap.ts";
 import type { ComponentDecl, Ctx, SystemRegistry } from "../../engine/sim/types.ts";
@@ -14,11 +14,8 @@ const SHOOTER: ComponentDecl = {
 /** 기본 방향 단위 벡터 */
 const AIMS = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] } as const;
 
-/** 각을 -180 초과 180 이하로 접는다 */
-function wrapAngle(deg: number): number {
-  const d = ((deg % 360) + 360) % 360;
-  return d > 180 ? d - 360 : d;
-}
+/** sweep: 이보다 크게(도) 방향을 바꾸면 쓸지 않고 바로 그 방향으로 쏜다 (뒤돌아 쏘기) */
+const SWEEP_SNAP = 135;
 
 /** 컴포넌트를 가진 첫 엔티티(번호 순)의 위치 */
 function firstPos(ctx: Ctx, component: string): { x: number; y: number } | undefined {
@@ -134,7 +131,7 @@ const shoot = system(
       if (p.sweep !== undefined) {
         const prev = angle?.[row] ?? want;
         const diff = wrapAngle(want - prev); // 가까운 쪽으로
-        const steady = last !== undefined && tick - last[row] <= every * 2 && Math.abs(diff) <= 135;
+        const steady = last !== undefined && tick - last[row] <= every * 2 && Math.abs(diff) <= SWEEP_SNAP;
         if (steady && Math.abs(diff) > p.sweep) {
           aimed = wrapAngle(prev + (diff > 0 ? p.sweep : -p.sweep));
           [ux, uy] = cosSin(aimed); // 돌 때만 다시 만든다 (아니면 원래 방향 그대로)

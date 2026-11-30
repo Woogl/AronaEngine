@@ -1344,6 +1344,7 @@
     {
       "use": "chase",
       "with": {
+        "speed": "car.speed",
         "tag": "player",
         "rig": "rig",
         "yaw": "camYaw",

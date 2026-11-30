@@ -1,6 +1,6 @@
 // Gloomspire 전용 시스템 (게임 규칙): 구역 도착·칼 공격·적 행동·보스·피해·유물·문. 빌트인·기능 모듈은 game.json systems 의 use 로만 켠다.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
-import { angleOf, clamp, cosSin, len } from "../../engine/sim/math.ts";
+import { angleOf, clamp, cosSin, len, wrapAngle } from "../../engine/sim/math.ts";
 import { arr, dict, emits, num, obj, opt, ref, str, system } from "../../engine/sim/params.ts";
 import { groundAt, hazardAt, solidAt, tileAt } from "../../engine/sim/tilemap.ts";
 import type { Ctx, Entity, SystemRegistry } from "../../engine/sim/types.ts";
@@ -711,7 +711,7 @@ const blades = system({ hit: ref("prefab"), wallProbe: num(), homeRange: num() }
         if (best) {
           const speed = len(c.vx[r], c.vy[r]);
           const now = angleOf(c.vx[r], c.vy[r]), want = angleOf(best.x - c.x[r], best.y - c.y[r]);
-          const diff = ((want - now + 540) % 360) - 180;
+          const diff = wrapAngle(want - now);
           const [vx, vy] = cosSin(now + clamp(diff, -turn[r], turn[r]));
           [c.vx[r], c.vy[r]] = [vx * speed, vy * speed];
         }

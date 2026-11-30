@@ -1,7 +1,7 @@
 // 플레이테스트 봇. idle 은 하한(가만히 있으면 진다), clearer 는 숙련 플레이어 흉내 (길은 게임이 저절로 가니 마우스로 겨눠 쏘기만 한다: 날아오는 탄을 먼저, 그다음 가까운 로봇, 할 일이 없으면 보이는 보급품).
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
-import { angleOf, clamp, len } from "../../engine/sim/math.ts";
+import { angleOf, clamp, len, wrapAngle } from "../../engine/sim/math.ts";
 import type { State } from "../../engine/sim/types.ts";
 import { C, V, vars } from "./components.gen.ts";
 
@@ -78,7 +78,7 @@ export const clearer: Policy = (s, def) => {
   if (!goal) return [];
   const out: string[] = [];
   const d = dist(goal);
-  const dy = ((((angleOf(goal.x - me.x, goal.y - me.y) - (v[V.yaw] as number)) % 360) + 540) % 360) - 180;
+  const dy = wrapAngle(angleOf(goal.x - me.x, goal.y - me.y) - (v[V.yaw] as number));
   const dp = angleOf(d, me.z - goal.z) - (v[V.pitch] as number);
   const mx = clamp(Math.trunc(dy / sens), -MOUSE_MAX, MOUSE_MAX), my = clamp(Math.trunc(dp / sens), -MOUSE_MAX, MOUSE_MAX);
   if (mx || my) out.push(`^${mx},${my}`);

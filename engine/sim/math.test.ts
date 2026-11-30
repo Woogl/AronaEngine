@@ -1,7 +1,7 @@
 // 결정론 삼각함수 cosSin 의 정확도·좌우 대칭·-0 없음을 확인한다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { angleOf, clamp, cosSin, len } from "./math.ts";
+import { angleOf, clamp, cosSin, len, wrapAngle } from "./math.ts";
 
 /** -720°~720° 를 1/128° 간격으로 (약 18만 개, 45° 배수 같은 경계값 포함) */
 function angles(): number[] {
@@ -81,4 +81,14 @@ test("len: 벡터 길이", () => {
   assert.equal(len(3, 4), 5);
   assert.equal(len(-3, -4), 5);
   assert.equal(len(0, 0), 0);
+});
+
+test("wrapAngle: -180 초과 180 이하로 접는다", () => {
+  assert.equal(wrapAngle(0), 0);
+  assert.equal(wrapAngle(190), -170);
+  assert.equal(wrapAngle(-190), 170);
+  assert.equal(wrapAngle(180), 180);
+  assert.equal(wrapAngle(-180), 180);
+  assert.equal(wrapAngle(720 + 30), 30);
+  assert.equal(wrapAngle(-350), 10);
 });

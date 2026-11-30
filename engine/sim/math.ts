@@ -16,6 +16,12 @@ export function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
+/** 각도(도)를 -180 초과 180 이하로 접는다. 두 방향의 차이(돌 쪽·크기)는 wrapAngle(b - a) */
+export function wrapAngle(deg: number): number {
+  const d = ((deg % 360) + 360) % 360;
+  return d > 180 ? d - 360 : d;
+}
+
 /** 벡터 (x, y) 의 길이. 거리는 len(bx - ax, by - ay). Math.hypot 은 엔진마다 결과가 달라 쓰지 않는다 */
 export function len(x: number, y: number): number {
   return Math.sqrt(x * x + y * y);

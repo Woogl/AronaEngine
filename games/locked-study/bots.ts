@@ -1,7 +1,7 @@
 // 플레이테스트 봇. idle 은 하한(가만히 있으면 못 나간다), solver 는 퍼즐을 아는 플레이어 흉내 (물건 앞으로 걸어가 겨눠 조사하고, 가방에서 쪽지를 맞춰 뒤집어 본 숫자를 키패드에 넣고 나간다).
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
-import { angleOf, clamp, len } from "../../engine/sim/math.ts";
+import { angleOf, clamp, len, wrapAngle } from "../../engine/sim/math.ts";
 import type { GameDef, State } from "../../engine/sim/types.ts";
 import { C, V, vars } from "./components.gen.ts";
 
@@ -159,8 +159,7 @@ export const visit = (want: string): Policy => (s, def) => {
   const sens = Number(def.scenes?.play?.systems?.find((x) => x.use === "lookAround")?.with?.sens);
   const eye = Number(def.scenes?.play?.systems?.find((x) => x.use === "gaze")?.with?.eye);
   const turn = (yaw: number, pitch: number) => {
-    let dy = yaw - (v[V.yaw] as number);
-    dy = ((dy % 360) + 540) % 360 - 180;
+    const dy = wrapAngle(yaw - (v[V.yaw] as number));
     const px = clamp(Math.trunc(dy / sens), -MOUSE_MAX, MOUSE_MAX), py = clamp(Math.trunc((pitch - (v[V.pitch] as number)) / sens), -MOUSE_MAX, MOUSE_MAX);
     if (px || py) out.push(`^${px},${py}`);
     return Math.abs(dy);

@@ -64,3 +64,10 @@ test("tilt 가 없는 몸이면 look.angle 쪽을 따라간다", () => {
   const rig = entitiesWith(s, "rig")[0];
   near(rig.pos.y, 280, "rig 도 look.angle 앞");
 });
+
+test("speed 필드를 주면 vel 대신 그 필드를 속력으로 본다", () => {
+  const def = game({ x: 0, y: 0 }, 0);
+  def.components = { ...def.components, car: { speed: 3000 } };
+  def.systems = [{ use: "chase", with: { ...def.systems[0].with, speed: "car.speed" } }];
+  near(Number(run(def, 600).vars.view), 70, "필드 속력 3000 > top");
+});
