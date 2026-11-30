@@ -4,7 +4,7 @@
 //   값 고치기: 이름 칸에 변수 이름(엔티티를 골랐으면 pos.x·health.hp 같은 경로), 값 칸에 값을 적고 Enter.
 //   AI 는 같은 정보를 __engine.dump() 로 읽는다. 이 화면은 사람이 확인할 때 쓴다.
 import { core, entities, fieldCol, numCol, viewRow } from "../sim/ecs.ts";
-import { screenToWorld, viewSize } from "../sim/camera.ts";
+import { screenFrame, screenToWorld } from "../sim/camera.ts";
 import { sceneDef } from "../sim/world.ts";
 import type { DrawCmd } from "../sim/draw.ts";
 import type { GameDef, Scalar, State, Vec } from "../sim/types.ts";
@@ -121,8 +121,8 @@ export function createInspector(host: InspectorHost) {
     e.preventDefault();
     const r = host.canvas.getBoundingClientRect();
     const cam = host.state().camera;
-    const view = viewSize(host.def);
-    const { x, y } = screenToWorld(sceneDef(host.def, host.state().scene), cam, { x: ((e.clientX - r.left) / r.width) * view.width, y: ((e.clientY - r.top) / r.height) * view.height });
+    const f = screenFrame(host.def, r.width / r.height);
+    const { x, y } = screenToWorld(sceneDef(host.def, host.state().scene), cam, { x: ((e.clientX - r.left) / r.width) * f.width - f.ox, y: ((e.clientY - r.top) / r.height) * f.height - f.oy });
     const hit = entities(host.state())
       .filter((en) => Math.abs(en.pos.x - x) * 2 <= Math.max(en.collider.w, 8) && Math.abs(en.pos.y - y) * 2 <= Math.max(en.collider.h, 8))
       .pop(); // 위에 그려진(나중에 만든) 것

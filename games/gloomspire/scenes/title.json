@@ -31,12 +31,13 @@
   },
   "bgm": "title",
   "vars": {"area":"title"},
-  "systems": [{"use":"focus","with":{"confirm":["attack","jump","start"],"event":"choose"}}],
+  "systems": [{"use":"focus","with":{"confirm":["attack","jump","start"],"tap":"tap","event":"choose"}}],
   "widgets": [{"menu":[{"text":"어둠 속으로","goto":"gate","focused":true}],"x":240,"y":172}],
   "hud": [
     {"text":"GLOOMSPIRE","x":240,"y":78,"align":"center","size":40,"color":"#e8d9a8"},
     {"text":"글룸스파이어 · 저주받은 첨탑","x":240,"y":102,"align":"center","size":13,"color":"#c0525a"},
     {"text":"←→ 이동 · Z 점프 · X 공격 · C 대시","x":240,"y":132,"align":"center","size":11,"color":"#9fb3b0"},
+    {"text":"F 영혼 기술 · Q 영혼 메뉴 · M 지도","x":240,"y":146,"align":"center","size":10,"color":"#9fb3b0"},
     {"text":"최고 기록 {bestText}","x":240,"y":262,"align":"center","size":10,"color":"#9fb3b0"}
   ]
 }

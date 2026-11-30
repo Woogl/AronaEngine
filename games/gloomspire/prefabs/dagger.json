@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"blade":{},"look":{}},
+  "components": {"blade":{},"look":{},"dagger":{}},
   "collider": {"w":22,"h":6},
   "sprite": "dagger",
   "z": 6

@@ -27,7 +27,7 @@ const wave = { enum: ["sine", "square", "triangle", "sawtooth"] };
 const world = obj({ width: num, height: num, background: str }, ["width", "height", "background"]);
 const numOrVar = { type: ["number", "string"] };
 const orbit = {
-  ...obj({ distance: numOrVar, pitch: { ...numOrVar, description: "내려다보는 각도 (도, 기본 35)" }, yaw: { ...numOrVar, description: "보는 방향 (도, 0 = +x, 기본 -90 = 2D 화면처럼 -y 쪽)" }, fov: { ...num, description: "세로 시야각 (도, 기본 40)" } }, ["distance"]),
+  ...obj({ distance: numOrVar, pitch: { ...numOrVar, description: "내려다보는 각도 (도, 기본 35)" }, yaw: { ...numOrVar, description: "보는 방향 (도, 0 = +x, 기본 -90 = 2D 화면처럼 -y 쪽)" }, fov: { ...numOrVar, description: "세로 시야각 (도, 기본 40, 1~179 로 자른다)" } }, ["distance"]),
   description: "3D 카메라: follow 엔티티를 distance 만큼 떨어져 내려다본다. 값은 숫자나 숫자 vars 이름. 있으면 그 씬은 3D 로 그린다 (docs/rules/game-3d.md)",
   [TOPIC]: "3d",
 };
@@ -67,6 +67,16 @@ const terrain = {
   ),
   description: "3D 지형 (높이맵, world 와 같은 크기)",
   [TOPIC]: "3d",
+};
+const stream = {
+  ...obj(
+    {
+      cell: { ...num, description: "칸 한 변 px" },
+      range: { ...num, description: "camera.follow 엔티티에서 이 거리 안에 걸친 칸을 올린다 (화면에 보이는 거리보다 크게)" },
+    },
+    ["cell", "range"],
+  ),
+  description: "월드 스트리밍: 처음 배치를 칸으로 나눠 따라가는 엔티티 둘레만 올린다 (멀어지면 내리고, 다시 오면 정의에서 새로 만든다. 게임이 지운 것은 다시 생기지 않는다)",
 };
 const nav = {
   ...obj(
@@ -198,7 +208,8 @@ export const widgetsSchema = {
 /** touch(모바일 터치 조작)의 꼴 (검증기도 이것으로 값의 타입을 본다) */
 export const touchSchema = {
   ...obj({
-    move: { enum: ["stick", "dpad", "none"], description: "이동: stick(대면 생기는 조이스틱)·dpad(고정 방향키)·none. 8방향으로 left/right/up/down. 없으면 방향 액션이 있고 pointer 게임이 아닐 때 stick" },
+    move: { enum: ["stick", "dpad", "sides", "none"], description: "이동: stick(조이스틱, 모양은 stick)·dpad(왼쪽 아래 고정 십자 키패드)·sides(아래 양쪽 모퉁이의 왼쪽·오른쪽 버튼, 액션 버튼은 오른쪽 화살표 위로)·none. 8방향으로 left/right/up/down. 없으면 방향 액션이 있고 pointer 게임이 아닐 때 stick" },
+    stick: { enum: ["fixed", "floating"], description: "조이스틱 모양: floating(왼쪽 아래 아무 데나 대면 그 자리에 생기고 끌면 따라온다, 기본)·fixed(왼쪽 아래 늘 같은 자리). 마구 돌아다니는 게임은 floating, 정확한 방향 입력이 중요한 게임은 fixed" },
     buttons: { ...arr(str), description: "오른쪽 아래 버튼으로 둘 액션 (첫 번째가 큰 버튼). 이름은 액션 label. 없으면 방향도 마우스도 아닌 액션 모두" },
   }),
   description: "모바일 터치 조작 (터치 기기·?touch=1 에서만 보임). 누르면 그 액션이 입력에 들어간다. 없으면 actions 에서 자동",
@@ -241,11 +252,15 @@ export function gameSchema(registry: SystemRegistry): S {
         },
         tickRate: { ...num, description: "초당 시뮬레이션 틱 수" },
         world,
-        view: obj({ width: num, height: num }, ["width", "height"]),
+        view: obj(
+          { width: num, height: num, expand: { ...bool, description: "true 면 창 비율이 view 와 다를 때 검은 띠 대신 view 둘레의 월드·배경을 더 그린다 (2D, 보이기만). HUD 는 가까운 화면 가장자리에 붙는다" } },
+          ["width", "height"],
+        ),
         camera,
         light,
         terrain,
         nav,
+        stream,
         actions: map(
           obj(
             {
@@ -421,6 +436,7 @@ export function gameSchema(registry: SystemRegistry): S {
             terrain,
             nav,
             tilemap,
+            stream,
             initial,
             systems,
             hud,
@@ -430,6 +446,7 @@ export function gameSchema(registry: SystemRegistry): S {
             bgm: str,
             onWin: str,
             onLose: str,
+            readyTicks: { ...num, description: "이 씬에서 플레이어 조작이 먹기 시작하는 sceneTick (출발 카운트다운처럼 처음 n 틱은 일부러 입력에 반응하지 않는다. 기본 0). 게임 시스템이 ctx.def.scenes 에서 읽어 그동안 조작을 막고, 브라우저 스모크 검사는 이만큼 기다린 뒤 입력 반응을 본다" },
             result: { enum: ["won", "lost"], description: "결과 화면 씬: 헤드리스는 여기서 판 종료" },
             backdrop,
             dark: { ...str, description: "2D 어둠 색 (#rgb·#rrggbb, #fff = 어둠 없음): 월드 층에 곱한다. glow 컴포넌트 엔티티 둘레만 밝다" },
@@ -471,7 +488,7 @@ export function gameSchema(registry: SystemRegistry): S {
           ),
           description: "대사: 이름 → 줄 목록 (빌트인 시스템 dialogue)",
         },
-        save: obj({ vars: arr(str), slots: num, version: num }, ["vars"]),
+        save: obj({ vars: arr(str), slots: num, version: num, from: { ...arr(str), description: "옛 게임 id 들 (id 를 바꿨을 때): 브라우저가 처음 열 때 새 id 에 없는 저장을 옛 id 에서 복사한다" } }, ["vars"]),
         volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
         musicVolume: str,
         sfxVolume: str,

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "hitter": {"dmg":0,"pierce":0,"everyTicks":9999,"knock":70,"r":0},
+    "lifespan": {"ticks":70},
+    "look": {"angle":0},
+    "unlit": {}
+  },
+  "collider": {"shape":"circle","w":8,"h":8},
+  "sprite": "dungeon_weapon_knife",
+  "z": 6
+}

@@ -11,7 +11,7 @@
   "bgm": "title",
   "vars": {"score":0,"lives":3,"power":0},
   "initial": [
-    {"prefab":"show_boss","pos":{"x":720,"y":420},"facing":-1},
+    {"prefab":"show_boss","pos":{"x":770,"y":445},"facing":-1},
     {"prefab":"show_brute","pos":{"x":580,"y":470},"facing":-1},
     {"prefab":"show_goblin","pos":{"x":870,"y":525},"facing":-1},
     {"prefab":"show_imp","pos":{"x":660,"y":530},"facing":-1},
@@ -29,7 +29,7 @@
     {"text":"KNUCKLE ROAD","x":480,"y":118,"align":"center","size":72,"color":"#ffd23f"},
     {"text":"주먹 하나로 악마 군주까지","x":480,"y":160,"align":"center","size":22,"color":"#1d3557"},
     {
-      "text": "이동 ←↑↓→ · 펀치 Z · 점프킥 X · 회전 공격 C · 구르기 Shift",
+      "text": "이동 ←↑↓→ · 펀치 Z · 점프킥 X · 회전 공격 C · 구르기 Shift · 기술표 Esc",
       "x": 480,
       "y": 208,
       "align": "center",

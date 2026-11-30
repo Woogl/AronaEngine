@@ -1,6 +1,1 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"body3d":{"density":0.5},"height":{"tall":144}},
-  "collider": {"w":12,"h":12},
-  "sprite": "lamp"
-}
+{"$schema":"../../../schema/parts/prefabs.schema.json","collider":{"w":0,"h":0},"sprite":"lamp","color":"#9a98c8"}

@@ -117,7 +117,7 @@ test("커뮤니티 게임은 CREDITS.md 가 필수이고, 샘플과 id 가 겹�
     assert.match(errs, /community\/demo\/CREDITS\.md: 필수 파일이 없음/);
     assert.match(errs, /community\/demo: games\/demo 와 id 가 겹친다/);
     assert.match(errs, /community\/index: "index" 는 배포 사이트가 쓰는 이름/);
-    assert.doesNotMatch(errs, /games\/demo\/CREDITS/, "샘플은 루트 CREDITS.md 를 쓴다");
+    assert.doesNotMatch(errs, /games\/demo\/CREDITS/, "샘플은 docs/credits.md 를 쓴다");
   } finally {
     rmSync(root, { recursive: true });
   }

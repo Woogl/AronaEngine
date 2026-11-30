@@ -345,3 +345,171 @@ test("보라 날쌘돌이는 고블린보다 빨리 다가와 먼저 친다", ()
   };
   assert.ok(first("skulk") < first("goblin"), "날쌘돌이가 더 빨리 친다");
 });
+
+/** 방향·버튼을 한 틱씩 차례로 누른다 (사이에 한 틱 쉰다) */
+function keys(s: ReturnType<typeof start>, seq: string[]) {
+  for (const k of seq) s.hold(k, 1).wait(1);
+  return s;
+}
+/** n 틱 동안 주인공이 거친 상태들 */
+function states(s: ReturnType<typeof start>, n: number) {
+  const seen: string[] = [];
+  for (let i = 0; i < n; i++) {
+    s.wait(1);
+    const now = st(hero(s.state));
+    if (seen[seen.length - 1] !== now) seen.push(now);
+  }
+  return seen;
+}
+
+test("↓→ + 펀치는 기공파를 쏴 주먹이 닿지 않는 먼 적을 맞히고 기술 이름을 띄운다", () => {
+  const s = start(arena([{ prefab: "goblin", x: 760 }]));
+  keys(s, ["down", "right", "attack"]);
+  assert.equal(st(hero(s.state)), "wave");
+  assert.equal(s.state.vars[V.moveText], "기공파!");
+  const goblin = foes(s.state)[0].id;
+  s.within(60, (_, ev) => ev.some((e) => e.type === "hit" && e.b === goblin), "기공파가 먼 고블린을 맞힌다");
+});
+
+test("→→ + 펀치는 앞으로 달려 나가 치는 돌진 펀치, ↓↑ + 펀치는 쓰러뜨리는 승천 어퍼", () => {
+  const dash = start(arena([{ prefab: "goblin", x: 560 }]));
+  const x0 = hero(dash.state).pos.x;
+  keys(dash, ["right", "right", "attack"]);
+  assert.equal(st(hero(dash.state)), "dash");
+  dash.wait(20);
+  assert.ok(hero(dash.state).pos.x - x0 > 100, `달려 나간다 (${x0} → ${hero(dash.state).pos.x})`);
+  assert.ok(dash.events.some((e) => e.type === "smash"), "돌진 펀치로 쓰러뜨림");
+  const rise = start(arena([{ prefab: "goblin", x: 370 }]));
+  keys(rise, ["down", "up", "attack"]);
+  assert.equal(st(hero(rise.state)), "rising");
+  rise.wait(20);
+  assert.ok(rise.events.some((e) => e.type === "smash"), "승천 어퍼로 쓰러뜨림");
+});
+
+test("펀치가 방향보다 먼저면 커맨드가 아니다 (잽 중 펀치 뒤 ← 로 물러나도 백너클이 나가지 않는다)", () => {
+  const s = start(arena([{ prefab: "goblin", x: 380 }]));
+  s.hold("attack", 1).wait(5);
+  keys(s, ["attack", "left"]);
+  const seen = states(s, 30);
+  assert.ok(!seen.includes("backfist"), `백너클이 아니다 (${seen})`);
+  // 대조: ← 를 먼저 누르고 펀치면 백너클
+  const b = start(arena([{ prefab: "goblin", x: 380 }]));
+  b.hold("attack", 1).wait(5);
+  keys(b, ["left", "attack"]);
+  assert.equal(st(hero(b.state)), "backfist");
+});
+
+test("승천 어퍼는 체력을 쓰지 않는다", () => {
+  const s = start(arena([]));
+  const hp0 = hp(hero(s.state));
+  keys(s, ["down", "up", "attack"]);
+  assert.equal(st(hero(s.state)), "rising");
+  assert.equal(hp(hero(s.state)), hp0);
+});
+
+const z = (e: Entity | undefined) => Number(e ? fieldOf(e.components, "height.z") : NaN);
+/** 승천 어퍼로 고블린(체력 넉넉히)을 띄운 시나리오 */
+function launched(change: (w: Record<string, unknown>) => Record<string, unknown> = (w) => w) {
+  const d = tuned(arena([{ prefab: "goblin", x: 370 }]), change);
+  const tough = { ...d.prefabs.goblin, components: { ...d.prefabs.goblin.components, fighter: { hp: 999, maxHp: 999, kind: "goblin" } } };
+  const s = start({ ...d, prefabs: { ...d.prefabs, goblin: tough } });
+  keys(s, ["down", "up", "attack"]);
+  s.within(20, (state) => st(foes(state)[0]) === "air", "승천 어퍼에 뜬다");
+  return s;
+}
+
+test("승천 어퍼에 맞은 적은 공중에 떠올랐다가 떨어져 땅에 닿으면 누운 자세로 쓰러졌다가 일어난다", () => {
+  const s = launched();
+  let top = 0;
+  s.within(120, (state) => {
+    top = Math.max(top, z(foes(state)[0]));
+    return st(foes(state)[0]) === "land";
+  }, "떨어져 쓰러진다");
+  assert.ok(top > 80, `높이 뜬다 (${top})`);
+  s.wait(1);
+  const f = foes(s.state)[0];
+  assert.equal(z(f), 0, "바닥에 눕는다");
+  assert.equal(f.sprite, "goblin_land", "처음부터 누운 자세 그림 (서 있다 넘어지는 down 그림이 아니다)");
+  s.within(200, (state) => st(foes(state)[0]) === "getup", "일어난다");
+});
+
+test("공중에서 쓰러뜨린 적은 누운 채로 사라진다 (dead 그림도 누운 자세)", () => {
+  const d = arena([{ prefab: "goblin", x: 370 }]);
+  const weak = { ...d.prefabs.goblin, components: { ...d.prefabs.goblin.components, fighter: { hp: 10, maxHp: 10, kind: "goblin" } } };
+  const s = start({ ...d, prefabs: { ...d.prefabs, goblin: weak } });
+  keys(s, ["down", "up", "attack"]);
+  s.within(200, (state) => st(foes(state)[0]) === "dead", "쓰러진다");
+  assert.equal(foes(s.state)[0].sprite, "goblin_land");
+});
+
+test("떠 있는 적을 치면 다시 떠오르고 (저글링), 맞을수록 빨리 떨어지며 몇 번 뒤로는 맞지 않는다", () => {
+  const s = launched();
+  const airHits = () => s.events.filter((e) => e.type === "hit").length;
+  let hits = 0, lifts = 0, wasVz = 0, landed = false;
+  for (let i = 0; i < 400 && !landed; i++) {
+    s.hold(i % 5 === 0 ? "attack" : [], 1);
+    const f = foes(s.state)[0], vz = Number(fieldOf(f.components, "height.vz"));
+    if (st(f) === "air" && vz > 0 && wasVz <= 0) lifts += 1;
+    wasVz = vz;
+    if (st(f) === "air") hits = airHits();
+    landed = st(f) === "land";
+  }
+  assert.ok(landed, "결국 떨어진다 (무한 저글링이 아니다)");
+  assert.ok(lifts >= 2, `떠 있는 동안 맞아 다시 뜬다 (${lifts} 번)`);
+  assert.ok(hits <= 1 + 5, `공중 타수는 한도까지만 (${hits})`);
+});
+
+test("떠 있는 적은 맞을수록 무겁게 떨어진다 (heavier 가 0 이면 같은 연타에 더 오래 뜬다)", () => {
+  const airtime = (change: (w: Record<string, unknown>) => Record<string, unknown>) => {
+    const s = launched(change);
+    let n = 0;
+    for (; n < 400 && st(foes(s.state)[0]) === "air"; n++) s.hold(n % 5 === 0 ? "attack" : [], 1);
+    return n;
+  };
+  const air = (w: Record<string, unknown>) => w.air as Record<string, unknown>;
+  assert.ok(airtime((w) => w) < airtime((w) => ({ ...w, air: { ...air(w), heavier: 0 } })), "맞은 수만큼 무거워진다");
+});
+
+test("방향 사이에 펀치를 끼우면 커맨드가 아니다 (→ 펀치 → 펀치는 잽 두 번)", () => {
+  const s = start(arena([{ prefab: "goblin", x: 380 }]));
+  keys(s, ["right", "attack", "right", "attack"]);
+  const seen = states(s, 30);
+  assert.ok(!seen.includes("dash") && !st(hero(s.state)).includes("dash"), `돌진하지 않는다 (${seen})`);
+});
+
+test("잽이 맞은 뒤 커맨드를 넣으면 캔슬로 이어지고, 치는 중 ← + 펀치는 돌아서서 등 뒤의 적을 친다", () => {
+  const s = start(arena([{ prefab: "goblin", x: 380 }]));
+  s.hold("attack", 1).wait(5); // 잽1 의 첫 타격 뒤
+  keys(s, ["down", "right", "attack"]);
+  assert.equal(st(hero(s.state)), "wave", "잽에서 기공파로 캔슬");
+  // 등 뒤 (왼쪽) 적: 오른쪽으로 잽을 치다가 ← + 펀치
+  const b = start(arena([{ prefab: "goblin", x: 230, facing: 1 }]));
+  b.hold("attack", 1).wait(5);
+  keys(b, ["left", "attack"]);
+  assert.equal(st(hero(b.state)), "backfist");
+  assert.equal(hero(b.state).facing, -1, "돌아선다");
+  const goblin = foes(b.state)[0].id;
+  b.within(20, (_, ev) => ev.some((e) => e.type === "hit" && e.b === goblin), "등 뒤 고블린을 친다");
+});
+
+test("점프킥 중 ↓ + 펀치는 낙하 찍기로 내려찍는다", () => {
+  // 슈퍼 아머 덩치라 킥에 쓰러지지 않고 그대로 서 있어 낙하 찍기도 맞는다
+  const s = start(arena([{ prefab: "brute", x: 420 }]));
+  s.hold("kick", 1).wait(13);
+  keys(s, ["down", "attack"]);
+  s.within(20, (state) => st(hero(state)) === "dive", "킥의 타격 정지가 끝나면 낙하 찍기");
+  const from = s.events.length;
+  s.wait(20);
+  assert.ok(s.events.slice(from).some((e) => e.type === "hit"), "낙하 찍기가 맞는다");
+});
+
+test("일시정지 키를 누르면 기술표 화면이 올라와 싸움이 멈추고, 다시 누르면 이어진다", () => {
+  const s = start(arena([{ prefab: "goblin", x: 600 }]));
+  s.hold("pause", 1).wait(1);
+  assert.equal(s.state.scene, "pause");
+  const before = JSON.stringify(foes(s.state).map((f) => f.pos));
+  s.wait(30);
+  assert.equal(JSON.stringify(foes(s.state).map((f) => f.pos)), before, "멈춰 있다");
+  s.hold("pause", 1).wait(2);
+  assert.equal(s.state.scene, "stage1");
+});

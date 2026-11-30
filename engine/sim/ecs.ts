@@ -57,8 +57,10 @@ export interface CoreCols {
   readonly facing: Column<number | null>;
   readonly onGround: Column<boolean | null>;
   readonly animStart: Column<number | null>;
+  /** animStart 가 세는 그림: 틱이 끝날 때 sprite 와 다르면 엔진이 sprite 로 맞추고, 애니메이션이면 animStart 를 그 틱으로 (그림을 바꾼 시스템이 무엇이든 처음부터 재생) */
+  readonly animSprite: Column<string | null>;
 }
-const CORE_COLS: readonly (keyof CoreCols)[] = ["prefab", "x", "y", "vx", "vy", "w", "h", "shape", "color", "sprite", "facing", "onGround", "animStart"];
+const CORE_COLS: readonly (keyof CoreCols)[] = ["prefab", "x", "y", "vx", "vy", "w", "h", "shape", "color", "sprite", "facing", "onGround", "animStart", "animSprite"];
 
 /** 테이블의 코어 열 (타입 있는 배열로) */
 export const core = (t: SystemTable) => t.cols as unknown as CoreCols;
@@ -140,7 +142,7 @@ export function readRow(t: Table, row: number): RowInit {
   }
   return {
     prefab: c.prefab[row],
-    core: { x: c.x[row], y: c.y[row], vx: c.vx[row], vy: c.vy[row], w: c.w[row], h: c.h[row], shape: c.shape[row], color: c.color[row], sprite: c.sprite[row], facing: c.facing[row], onGround: c.onGround[row], animStart: c.animStart[row] },
+    core: { x: c.x[row], y: c.y[row], vx: c.vx[row], vy: c.vy[row], w: c.w[row], h: c.h[row], shape: c.shape[row], color: c.color[row], sprite: c.sprite[row], facing: c.facing[row], onGround: c.onGround[row], animStart: c.animStart[row], animSprite: c.animSprite[row] },
     components,
   };
 }
@@ -241,6 +243,7 @@ export function insertEntity(state: Pick<State, "ecs" | "nextId">, def: GameDef,
       facing: e.facing ?? null,
       onGround: e.onGround ?? null,
       animStart: e.animStart ?? null,
+      animSprite: e.sprite ?? null, // 넣은 그림은 animStart 그대로 (다음 틱 끝에 다시 시작하지 않게)
     },
     components: structuredClone(e.components),
   };

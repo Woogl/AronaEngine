@@ -26,7 +26,8 @@ const def = (vx: number, vy: number, extra: Record<string, unknown> = {}): GameD
   world: { width: 320, height: 96, background: "#000" },
   actions: {},
   vars: {},
-  sprites: { stand: px, walk: px, up: px, down: px },
+  sprites: { stand: px, walk: px, down: px },
+  animations: { up: { frames: ["stand", "down"], frameMs: 100 } }, // 애니메이션만 바뀐 틱부터 다시 돈다 (animStart)
   components: { hero: {} },
   prefabs: { hero: { components: { hero: {}, fsm: { state: "boss" } }, collider: { w: 20, h: 28 }, sprite: "stand", facing: 1 } },
   initial: [{ prefab: "hero", pos: { x: 160, y: 50 } }],

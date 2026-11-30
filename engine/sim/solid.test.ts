@@ -83,6 +83,8 @@ test("3D 카메라의 눈: 기본은 2D 화면처럼 -y 쪽을 보며 pitch 만�
   assert.equal(v.fov, 40);
   const east = orbitView(def({ camera: { follow: "hero", orbit: { distance: "far", pitch: 0, yaw: "turn" } } }), cam, { far: 10, turn: 0 })!;
   assert.deepEqual(east.eye.map((n) => Math.round(n * 1e9) / 1e9), [-10, 0, 0], "yaw 0 은 +x 를 본다: 눈은 -x 쪽에");
+  const wide = (fov: number) => orbitView(def({ camera: { follow: "hero", orbit: { distance: 100, fov: "fov" } } }), cam, { fov })!.fov;
+  assert.deepEqual([wide(65), wide(0), wide(400)], [65, 1, 179], "fov 도 변수에서 읽고, 넘친 값은 1~179 로 자른다");
   assert.equal(orbitView(def({ camera: undefined }), cam, {}), undefined);
 });
 
@@ -123,6 +125,23 @@ test("그리기 목록: 같은 입체·같은 색은 mesh 명령 하나에 번�
   assert.deepEqual(meshes[0].at, Float32Array.of(1, 2, 30, 2, 1, 0, 0, TURN[1], TURN[0], 5, 6, 30, 2, 1, 0, 0, TURN[1], TURN[0]));
   assert.deepEqual(meshes[1].at, Float32Array.of(3, 4, 0, 1, 1, 0, 0, 0, 1, 7, 8, 0, 1, 0.5, 0, 0, 0, 1, 9, 10, 0, 1, 1, 0, 0, 0, 1));
   assert.ok(meshes.every((c) => c.mesh === d.sprites?.crate && c.view === meshes[0].view));
+});
+
+test("그리기 목록: 3D 씬의 unlit 입체는 따로 묶여 unlit 이 붙고, glow 엔티티는 바라보는 점에서 가까운 것부터 눈의 점광원이 된다", () => {
+  const base = def();
+  const lamps = Array.from({ length: 18 }, (_, i) => ({ prefab: "lamp", pos: { x: 120 + i * 10, y: 40 } }));
+  const d = def({
+    prefabs: { ...base.prefabs, neon: { sprite: "crate", components: { unlit: {} } }, lamp: { collider: { w: 0, h: 0 }, components: { glow: { r: 50, color: "#0ff" }, height: { z: 10, tall: 20 } } }, dim: { collider: { w: 0, h: 0 }, components: { glow: { r: 50 }, look: { alpha: 0 } } } },
+    initial: [{ prefab: "box", pos: { x: 1, y: 2 } }, { prefab: "neon", pos: { x: 3, y: 4 } }, { prefab: "box", pos: { x: 5, y: 6 } }, { prefab: "dim", pos: { x: 120, y: 40 } }, ...lamps, { prefab: "hero", pos: { x: 120, y: 40 } }],
+  });
+  const s = createState(d, 1);
+  const meshes = buildFrame(d, s).cmds.flatMap((c) => (c.k === "mesh" ? [c] : []));
+  const crates = meshes.filter((c) => c.color !== "#f00");
+  assert.deepEqual(crates.map((c) => [c.unlit, c.at.length / 9]), [[undefined, 2], [true, 1]], "같은 입체·색이라도 unlit 은 다른 묶음");
+  const points = meshes[0].view.light.points ?? [];
+  assert.equal(points.length, 16, "16개까지 (투명한 glow 는 빼고)");
+  assert.deepEqual(points[0], { x: 120, y: 40, z: 20, r: 50, color: "#0ff", strength: 1 }, "가장 가까운 것부터, 몸 가운데 높이");
+  assert.ok(points.every((p) => p.x <= 270), "먼 두 개가 빠진다");
 });
 
 test("그리기 목록: tilt 가 있으면 쿼터니언이 at 에 담기고, 몸 가운데(발 + tall/2) 둘레로 돌도록 발 자리를 옮긴다", () => {

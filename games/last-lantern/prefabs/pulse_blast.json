@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"hitter":{"dmg":0,"pierce":-1,"everyTicks":9999,"knock":240,"r":0},"lifespan":{"ticks":2}},
+  "collider": {"shape":"circle","w":100,"h":100},
+  "color": "#0000",
+  "z": 0
+}

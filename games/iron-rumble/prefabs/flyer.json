@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"enemy":{},"foe":{},"flyer":{},"drone":{},"health":{"hp":3},"blink":{}},
-  "collider": {"w":40,"h":30},
-  "sprite": "flyer_hover",
-  "facing": -1
-}

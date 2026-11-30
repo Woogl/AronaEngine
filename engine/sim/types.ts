@@ -40,7 +40,7 @@ export interface Entity {
   facing?: number;
   /** moveAndCollide 가 갱신. 바닥에 서 있으면 true */
   onGround?: boolean;
-  /** 현재 애니메이션을 시작한 sceneTick (animate 가 갱신) */
+  /** 현재 애니메이션을 시작한 sceneTick (sprite 가 바뀐 틱이 끝날 때 엔진이 갱신. 같은 그림을 처음부터 다시 돌리려면 시스템이 직접 sceneTick 을 쓴다) */
   animStart?: number;
 }
 
@@ -111,6 +111,8 @@ export interface State {
   saves: (Vars | null)[];
   /** 지금 곡과 그 곡이 시작된 tick (씬 bgm 이 바뀐 틱에 엔진이 바꾼다, 곡이 없으면 없음. 올린 씬이 다른 곡을 틀었다 내리면 아래 곡은 처음부터). 게임 코드는 ctx.music 으로 읽는다 */
   music?: { name: string; start: number };
+  /** 월드 스트리밍 (씬 stream 이 있을 때만): gone = 처음 배치 항목 중 게임이 없앤 것의 번호 (번호 순). 그 칸을 다시 올릴 때 만들지 않는다. 씬에 들어가면 비운다 */
+  stream?: { gone: readonly number[] };
 }
 
 /** 음악 시계 (ctx.music, 상태가 아니라 상태에서 계산한 값): 지금 곡이 시작된 뒤 흐른 시간. 시뮬레이션 틱으로 세므로 결정론적이고, 브라우저가 곡 재생 위치를 이것에 맞춘다 */
@@ -131,6 +133,7 @@ export interface SceneBelow {
   ecs: EcsStore;
   touching: Record<string, number[]>;
   held: string[]; // 멈추는 틱에 눌려 있던 액션. 이어 갈 때 멈춘 동안 뗀 키가 released 로 나게 한다 (점프를 누른 채 멈췄다 떼고 돌아오면 뗀 것으로)
+  stream?: { gone: readonly number[] };
 }
 
 export interface SystemRef {
@@ -227,9 +230,11 @@ export interface ActionDef {
 
 /** 모바일 터치 조작 (터치 기기·?touch=1 에서만 보인다). 누르면 그 액션 이름이 입력에 들어간다 (키보드와 같은 길) */
 export interface TouchDef {
-  /** 이동: stick = 왼쪽 아래 아무 데나 대면 생기는 조이스틱, dpad = 고정 방향키, none = 없음 (캔버스 탭·끌기만). 둘 다 8방향으로 left/right/up/down 을 누른다.
+  /** 이동: stick = 조이스틱 (모양은 stick), dpad = 고정 방향키, sides = 아래 양쪽 모퉁이의 왼쪽·오른쪽 버튼 (좌우만 움직이는 게임), none = 없음 (캔버스 탭·끌기만). 둘 다 8방향으로 left/right/up/down 을 누른다 (조이스틱은 아날로그 ~x,y 도).
    *  없으면 방향 액션이 있고 pointer 게임이 아닐 때 stick */
-  move?: "stick" | "dpad" | "none";
+  move?: "stick" | "dpad" | "sides" | "none";
+  /** 조이스틱 모양: floating = 왼쪽 아래 아무 데나 대면 그 자리에 생기고 멀리 끌면 따라온다 (기본), fixed = 왼쪽 아래 늘 같은 자리 (받침 둘레를 대야 잡힌다) */
+  stick?: "fixed" | "floating";
   /** 오른쪽 아래 버튼으로 둘 액션 (첫 번째가 구석의 큰 버튼, 나머지는 둘레). 이름은 액션 label. 없으면 방향도 마우스도 아닌 액션 모두 */
   buttons?: string[];
 }
@@ -249,6 +254,8 @@ export interface SceneDef {
   bgm?: string; // music 이름. 없으면 게임의 bgm (다른 씬 위에 올린 씬이면 아래 씬의 음악이 이어진다)
   onWin?: string; // status 가 won 이 되면 이 씬으로 (없으면 게임 승리로 종료). 다른 씬 위에 올린 씬에서는 보지 않는다
   onLose?: string; // status 가 lost 가 되면 이 씬으로 (없으면 게임 패배로 종료). 다른 씬 위에 올린 씬에서는 보지 않는다
+  /** 이 씬에서 플레이어 조작이 먹기 시작하는 sceneTick (출발 카운트다운처럼 처음 readyTicks 틱은 일부러 입력에 반응하지 않는다고 알린다. 기본 0). 게임 시스템이 읽어 그동안 조작을 막고, 브라우저 스모크 검사는 이만큼 기다린 뒤 입력 반응을 본다 */
+  readyTicks?: number;
   /** 결과 화면 씬. 헤드리스/봇/sim 은 이 씬에 들어가면 판이 끝난 것으로 보고 이 값을 status 로 보고한다 */
   result?: "won" | "lost";
   backdrop?: BackdropDef;
@@ -259,6 +266,8 @@ export interface SceneDef {
   terrain?: TerrainDef;
   /** 이 씬의 길 찾기 (없으면 게임의 nav) */
   nav?: NavDef;
+  /** 이 씬의 월드 스트리밍 (없으면 게임의 stream) */
+  stream?: StreamDef;
   transition?: TransitionDef; // 이 씬에 들어올 때의 화면 전환 (없으면 게임의 transition)
   /** 이 씬에서 이벤트가 나면 틀 화면 전환 (없으면 게임의 transitionOn) */
   transitionOn?: Record<string, TransitionDef>;
@@ -394,7 +403,12 @@ export interface GameDef {
   /** 키트로 놓는 UI (패널·버튼·메뉴·대화창). 씬에 들어갈 때 initial 다음에 엔티티로 만든다 */
   widgets?: WidgetDef[];
   /** 캔버스(화면) 크기. 없으면 world 크기. world 보다 작으면 camera 로 스크롤 */
-  view?: { width: number; height: number };
+  view?: {
+    width: number;
+    height: number;
+    /** true 면 창 비율이 view 와 다를 때 검은 띠 대신 view 둘레의 월드·배경을 더 그린다 (2D 만, 보이기만: 판정·해시는 view 그대로). view 는 늘 다 보이는 칸이 된다. HUD 는 x·y 가 view 의 왼쪽·가운데·오른쪽(위·가운데·아래) 1/3 중 어디냐에 따라 화면 가장자리·가운데에 붙는다 */
+    expand?: boolean;
+  };
   /** 화면이 따라갈 대상과 따라가는 방식 (state.camera). 2D 는 follow 엔티티 모두를, 3D(orbit)는 번호가 가장 작은 것을 */
   camera?: CameraDef;
   /** 2D 어둠: 월드 층(배경·타일·엔티티·파티클)에 곱하는 색 (#000 = 캄캄, #fff = 그대로). glow 컴포넌트를 가진 엔티티 둘레만 밝다. HUD 와 unlit 컴포넌트 엔티티는 어두워지지 않는다 */
@@ -403,8 +417,10 @@ export interface GameDef {
   light?: LightDef;
   /** 3D 지형 (높이맵, camera.orbit 씬) */
   terrain?: TerrainDef;
-  /** 길 찾기 (ctx.path): 걸을 수 있는 곳을 정하는 값 */
+  /** 길 찾기 (ctx.path): 걸을 수 있는 곳을 정하는 값 (지형 기울기·땅 없는 칸·타일맵 solid 칸·blocks 를 피한다) */
   nav?: NavDef;
+  /** 월드 스트리밍: 큰 월드에서 따라가는 엔티티 둘레만 올린다 */
+  stream?: StreamDef;
   sprites?: Record<string, SpriteDef>;
   /** 가져온 PNG (생성물: `npm run assemble` 이 `images/<이름>.png` 에서 채운다. game.json 에 직접 쓰지 않는다) */
   images?: Record<string, ImageDef>;
@@ -428,8 +444,9 @@ export interface GameDef {
   /** 대사: 이름 → 줄 목록. 빌트인 시스템 dialogue 가 대화창 엔티티에 한 줄씩 보여 준다 */
   dialogues?: Record<string, { lines: DialogueLine[] }>;
   /** 저장. vars: 판이 바뀌어도 남는 변수들 (최고 점수·설정, 다음 판이 이 값으로 시작하고 진행을 불러와도 지금 값이 남는다).
-   *  slots: 진행 저장 슬롯 수 (ctx.save·ctx.load 가 판 전체를 슬롯에 저장하고 불러온다). version: 옛 저장을 더는 이어 갈 수 없게 게임을 바꿨을 때 올리는 정수 (기본 1, 다른 버전의 저장은 빈 슬롯이 된다). 브라우저는 localStorage 에 둔다 */
-  save?: { vars: string[]; slots?: number; version?: number };
+   *  slots: 진행 저장 슬롯 수 (ctx.save·ctx.load 가 판 전체를 슬롯에 저장하고 불러온다). version: 옛 저장을 더는 이어 갈 수 없게 게임을 바꿨을 때 올리는 정수 (기본 1, 다른 버전의 저장은 빈 슬롯이 된다).
+   *  from: 이 게임의 옛 id 들 (게임 id 를 바꿨을 때): 브라우저가 처음 열 때 새 id 에 없는 저장(변수·슬롯·키 설정)을 옛 id 에서 복사한다. 브라우저는 localStorage 에 둔다 */
+  save?: { vars: string[]; slots?: number; version?: number; from?: string[] };
   /** 소리 크기(0~100, 효과음·음악 전체)를 담은 vars 이름. 게임 시스템이 그 변수를 바꾸면 바로 따라간다 (설정 화면, save.vars 에 넣으면 남는다). 브라우저 전용 */
   volume?: string;
   /** 음악만의 소리 크기(0~100)를 담은 vars 이름 (volume 과 곱한다). 브라우저 전용 */
@@ -557,7 +574,7 @@ export interface OrbitDef {
   distance: number | string;
   pitch?: number | string; // 내려다보는 각도 (도, 0 = 수평, 90 = 바로 위에서, 기본 35)
   yaw?: number | string; // 카메라가 보는 방향 (도, look.angle 과 같은 각도: 0 = +x, -90 = 2D 화면처럼 위쪽(-y)을 본다, 기본 -90)
-  fov?: number; // 세로 시야각 (도, 기본 40)
+  fov?: number | string; // 세로 시야각 (도, 기본 40)
 }
 
 /** 3D 지형 (높이맵). 충돌(move3d·standOnTerrain)과 그림이 같은 면을 쓴다 */
@@ -574,7 +591,19 @@ export interface TerrainDef {
   side?: { color: string; to: number };
 }
 
-/** 길 찾기 (ctx.path) 가 걸을 수 있는 곳을 정하는 값. 지형(없으면 평평한 월드)에서 땅이 없거나 가파른 곳, 처음 배치의 blocks 엔티티 자리를 뺀다 */
+/** 월드 스트리밍: 처음 배치(initial·타일맵 프리팹)를 한 변 cell 인 칸으로 나누고, camera.follow 엔티티에서 range 안에 걸친 칸의 것만 State 에 올린다 (시뮬레이션·그리기·물리가 그것만 본다).
+ *  멀어진 것은 내리고 (지금 자리와 제 칸이 둘 다 range + 칸의 절반보다 멀 때), 칸이 다시 가까워지면 정의에서 새로 만든다: 옮겨진 것은 제자리·처음 값으로 돌아오고, 게임이 지운(ctx.destroy) 것은 다시 생기지 않는다.
+ *  게임이 ctx.spawn 으로 만든 것은 내리지 않는다 (올린 엔티티의 자식으로 붙인 것은 부모와 함께 내린다). 프리팹 children 은 부모와 한 몸이다: 자식만 지우면 부모를 다시 올릴 때 함께 돌아온다.
+ *  내린 엔티티와 겹쳐 있던 쌍은 지운 것과 같이 overlap 의 exitEvent 가 난다. 둘레는 camera.follow 엔티티 모두와 camera.focus 가 가리키는 엔티티 모두의 둘레다.
+ *  올린 엔티티는 빌트인 컴포넌트 streamed 를 갖는다. 진행 저장은 항목 번호를 담으므로, 이 씬의 처음 배치를 바꾸면 save.version 을 올린다 */
+export interface StreamDef {
+  /** 칸 한 변 (월드 px) */
+  cell: number;
+  /** 따라가는 엔티티에서 이 거리(가로·세로 중 큰 쪽, 월드 px) 안에 걸친 칸을 올린다. 화면에 보이는 거리보다 크게 */
+  range: number;
+}
+
+/** 길 찾기 (ctx.path) 가 걸을 수 있는 곳을 정하는 값. 지형(없으면 평평한 월드)에서 땅이 없거나 가파른 곳, 타일맵 solid 칸, 처음 배치의 blocks 엔티티 자리를 뺀다 */
 export interface NavDef {
   /** 격자 한 칸 (월드 px): 걷는 몸 너비쯤. 작을수록 좁은 틈을 찾는다 */
   cell: number;

@@ -1,8 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"player":{},"hero":{},"flash":{"color":"#ff4a4a"}},
-  "collider": {"w":10,"h":8},
-  "sprite": "hero_d0",
-  "facing": 1,
-  "z": 5
-}

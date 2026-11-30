@@ -1,0 +1,83 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":320,"height":192,"background":"#121618"},
+  "tilemap": {
+    "tileSize": 16,
+    "legend": {
+      "一": {"solid":true},
+      "丁": {"sprite":"wall_0_6","solid":true},
+      "丂": {"sprite":"wall_3_6","solid":true},
+      "七": {"sprite":"wall_1_6","solid":true},
+      "丄": {"sprite":"wall_2_6","solid":true},
+      "丅": {"sprite":"wall_4_6","solid":true},
+      "丆": {"sprite":"wall_0_9","solid":true},
+      "万": {"sprite":"element_12_4","solid":true},
+      "丈": {"sprite":"house_16_11","solid":true},
+      "三": {"sprite":"house_17_11","solid":true},
+      "上": {},
+      "下": {"sprite":"house_24_16"},
+      "丌": {"sprite":"element_4_9","solid":true},
+      "不": {"sprite":"house_19_15","solid":true},
+      "与": {"sprite":"house_16_15","solid":true},
+      "丏": {"sprite":"wall_4_9","solid":true},
+      "丐": {"sprite":"wall_0_7","solid":true},
+      "丑": {"sprite":"element_12_5","solid":true},
+      "丒": {"sprite":"house_16_12","solid":true},
+      "专": {"sprite":"house_17_12","solid":true},
+      "且": {"sprite":"house_24_17"},
+      "丕": {"sprite":"wall_4_7","solid":true},
+      "世": {"sprite":"wall_0_8","solid":true},
+      "丗": {"sprite":"house_24_18"},
+      "丘": {"sprite":"wall_4_8","solid":true},
+      "丙": {"prefab":"chest_barn"},
+      "业": {"sprite":"house_19_14","solid":true},
+      "丛": {"sprite":"house_18_15","solid":true},
+      "东": {"prefab":"player"},
+      "丝": {"sprite":"wall_0_10","solid":true},
+      "丞": {"sprite":"wall_3_10","solid":true},
+      "丟": {"sprite":"wall_1_10","solid":true},
+      "丠": {"sprite":"wall_2_10","solid":true},
+      "両": {"sprite":"wall_4_10","solid":true},
+      "丢": {"prefab":"exit_house_barn"},
+      "丣": {"color":"#121618"},
+      "两": {"sprite":"ifloor_1_13"},
+      "严": {"sprite":"ifloor_11_5"}
+    },
+    "rows": [
+      "一一一一一一一一一一一一一一一一一一一一",
+      "一一一一丁丂七丄丂七丄丂七丄丂丅一一一一",
+      "一一一一丆万万丈三上下上丌不与丏一一一一",
+      "一一一一丐丑丑丒专上且上上上上丕一一一一",
+      "一一一一世上上上上上丗上上上上丘一一一一",
+      "一一一一丆丙上上上上上上上上上丏一一一一",
+      "一一一一丐上上上上上上上上上业丕一一一一",
+      "一一一一世丛上上上东上上上上丌丘一一一一",
+      "一一一一丝丞丟丠丞上丠丞丟丠丞両一一一一",
+      "一一一一一一一一一丢一一一一一一一一一一",
+      "一一一一一一一一一一一一一一一一一一一一",
+      "一一一一一一一一一一一一一一一一一一一一"
+    ],
+    "layers": [
+      {
+        "rows": [
+          "丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣",
+          "丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣",
+          "丣丣丣丣丣两两两两两两两两两两丣丣丣丣丣",
+          "丣丣丣丣丣两两两两两两两两两两丣丣丣丣丣",
+          "丣丣丣丣丣两两两两两两两两两两丣丣丣丣丣",
+          "丣丣丣丣丣两两两两两两两两两两丣丣丣丣丣",
+          "丣丣丣丣丣两两两两两两两两两两丣丣丣丣丣",
+          "丣丣丣丣丣两两两两两两两两两两丣丣丣丣丣",
+          "丣丣丣丣丣丣丣丣丣两丣丣丣丣丣丣丣丣丣丣",
+          "丣丣丣丣丣丣丣丣丣严丣丣丣丣丣丣丣丣丣丣",
+          "丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣",
+          "丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣丣"
+        ],
+        "z": -1
+      }
+    ]
+  },
+  "nav": {"cell":2,"radius":6},
+  "bgm": "village",
+  "vars": {}
+}

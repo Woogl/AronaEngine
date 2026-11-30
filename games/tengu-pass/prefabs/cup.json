@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"pickup":{"kind":"coin","amount":30},"trophy":{}},
-  "collider": {"w":12,"h":12},
-  "sprite": "cup",
-  "z": 3
-}

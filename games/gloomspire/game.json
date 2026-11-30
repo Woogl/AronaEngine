@@ -19,9 +19,13 @@
     "dash": {"keys":["c","Shift","l"],"pad":["RB","LB"],"label":"대시"},
     "start": {"keys":["Enter"],"pad":["Start"],"label":"시작"},
     "throw": {"keys":["v","i"],"pad":["Y"],"label":"단검"},
-    "map": {"keys":["m","Tab"],"pad":["Back"],"label":"지도"}
+    "map": {"keys":["m","Tab"],"pad":["Back"],"label":"지도"},
+    "skill": {"keys":["f","u"],"pad":["RT"],"label":"영혼 기술"},
+    "souls": {"keys":["q","o"],"pad":["LT"],"label":"영혼 메뉴"},
+    "tap": {"keys":[],"mouse":["left"]}
   },
-  "touch": {"move":"dpad","buttons":["jump","attack","dash","throw","map"]},
+  "pointer": true,
+  "touch": {"move":"dpad","buttons":["jump","attack","dash","throw","skill","map","souls"]},
   "vars": {
     "hp": 5,
     "maxHp": 5,
@@ -52,9 +56,21 @@
     "hasDagger": 0,
     "shardCaverns": 0,
     "dragonDown": 0,
-    "membraneOpen": 0
+    "membraneOpen": 0,
+    "souls": "",
+    "soulActive": "",
+    "soulPassive": "",
+    "soulSlots": 2,
+    "heartOn": 0,
+    "soulNose": 0,
+    "soulName": "",
+    "soulText": "",
+    "soulState": "",
+    "soulLine": "",
+    "soulPick": 0,
+    "hasClaw": 0
   },
-  "save": {"vars":["best","bestText"]},
+  "save": {"vars":["best","bestText","souls","soulActive","soulPassive"]},
   "startScene": "title",
   "transition": {"kind":"fade","seconds":0.5,"color":"#000000"},
   "post": {"bloom":{"strength":0.5,"threshold":0.72,"radius":6},"vignette":0.45},
@@ -82,10 +98,19 @@
       "toX": 0,
       "toY": 0,
       "knife": 0,
-      "toss": 0
+      "toss": 0,
+      "soulCd": 0,
+      "edge": 0,
+      "fins": 0,
+      "slide": 0,
+      "tossAim": 0,
+      "claw": 0,
+      "cling": 0,
+      "clingT": 0,
+      "kick": 0
     },
     "slash": {"owner":0,"dmg":1},
-    "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0,"stun":0,"stunMax":0,"kdir":0,"heavy":0},
+    "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0,"stun":0,"stunMax":0,"kdir":0,"heavy":0,"pierceCd":0},
     "harm": {},
     "shot": {},
     "walker": {},
@@ -114,8 +139,29 @@
     "spirit": {},
     "meerman": {},
     "dragon": {},
-    "blade": {"dmg":1},
-    "membrane": {}
+    "blade": {"dmg":1,"pierce":0,"spin":1,"rehit":0},
+    "membrane": {},
+    "soul": {
+      "name": "",
+      "text": "",
+      "active": 0,
+      "foe": "",
+      "shot": "",
+      "count": 1,
+      "speed": 0,
+      "spread": 0,
+      "cooldown": 60,
+      "effect": "",
+      "power": 0
+    },
+    "soul_orb": {"soul":"","free":0},
+    "homing": {"turn":0},
+    "orbit": {"r":0,"turn":0,"a":0},
+    "soul_card": {},
+    "soul_cursor": {},
+    "soul_mark": {},
+    "soul_icon": {"soul":""},
+    "dagger": {}
   },
   "initial": [],
   "systems": [
@@ -156,7 +202,20 @@
         "grabBottom": 36,
         "climbTicks": 14,
         "swingEvent": "swing",
-        "climbEvent": "climb"
+        "climbEvent": "climb",
+        "dash": "dash",
+        "slideSpeed": 300,
+        "slideTicks": 24,
+        "slideEvent": "slide",
+        "jump": "jump",
+        "wallFall": 80,
+        "wallJump": 420,
+        "wallKick": 260,
+        "kickTicks": 12,
+        "clingGrace": 6,
+        "wallEvent": "kick",
+        "slideEnd": 0.4,
+        "slideRest": 18
       }
     },
     {
@@ -190,7 +249,8 @@
         "ghost": "afterimage",
         "ghostEveryTicks": 3,
         "onlyIf": "hero.dash",
-        "event": "dash"
+        "event": "dash",
+        "skipIf": "hero.crouch"
       }
     },
     {"use":"patrol","with":{"tag":"hound","speed":55}},
@@ -316,8 +376,8 @@
     {"use":"foeKnock","with":{"knockSpeed":260,"bossKnockSpeed":70}},
     {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land","obstacles":["bones","membrane"]}},
     {"use":"moveAndCollide","with":{"tag":"walker","obstacles":["bones","membrane"]}},
-    {"use":"move","with":{"tag":["flyer","shot","blade"]}},
-    {"use":"blades","with":{"hit":"dagger_hit"}},
+    {"use":"move","with":{"tag":["flyer","shot","blade","soul_orb"]}},
+    {"use":"blades","with":{"hit":"dagger_hit","wallProbe":10,"homeRange":260}},
     {
       "use": "swordFollow",
       "with": {"reach":22,"rise":4,"upReach":6,"upRise":34,"lowRise":-6,"downRise":-26,"thrustReach":34}
@@ -345,7 +405,11 @@
           "thrust": "knight_thrust",
           "plunge": "knight_plunge",
           "climb": "knight_climb",
-          "throw": "knight_throw"
+          "throw": "knight_throw",
+          "throwup": "knight_throwup",
+          "crouchthrow": "knight_crouchthrow",
+          "slide": "knight_slide",
+          "wallslide": "knight_wallslide"
         }
       }
     },
@@ -419,7 +483,7 @@
     {"use":"overlap","with":{"a":"slash","b":"foe","event":"strike"}},
     {"use":"overlap","with":{"a":"slash","b":"bones","event":"crack"}},
     {"use":"overlap","with":{"a":"blade","b":"foe","event":"strike"}},
-    {"use":"overlap","with":{"a":"blade","b":"membrane","enterEvent":"pierce"}},
+    {"use":"overlap","with":{"a":"dagger","b":"membrane","enterEvent":"pierce"}},
     {"use":"overlap","with":{"a":"slash","b":"membrane","enterEvent":"nick"}},
     {"use":"overlap","with":{"a":"hero","b":"hint","enterEvent":"hint"}},
     {"use":"overlap","with":{"a":"hero","b":"harm","event":"ouch"}},
@@ -451,11 +515,33 @@
         "trophy": "relic_dagger",
         "membraneHint": "살점 막 · 칼이 박히지 않는다. 날붙이를 던져 꿰뚫어야 한다",
         "tossTicks": 14,
-        "openEvent": "burst"
+        "openEvent": "burst",
+        "soulOrb": "soul_orb",
+        "soulChance": 0.2,
+        "soulMenuHint": "Q 영혼 메뉴에서 바꿔 낄 수 있다",
+        "soulRise": 6,
+        "up": "up",
+        "ogreTrophy": "relic_claw"
+      }
+    },
+    {
+      "use": "souls",
+      "with": {
+        "action": "skill",
+        "tossTicks": 14,
+        "castEvent": "cast",
+        "ready": "· F",
+        "wait": "· …",
+        "killEvent": "kill",
+        "jumpEvent": "jump",
+        "muzzle": [14,-6],
+        "pull": 120
       }
     },
     {"use":"scenePush","with":{"scene":"map","action":"map"}},
+    {"use":"scenePush","with":{"scene":"souls","action":"souls"}},
     {"use":"outside","with":{"tag":["shot","blade"],"margin":16,"destroy":true}},
+    {"use":"countdown","with":{"field":"foe.pierceCd"}},
     {"use":"countdown","with":{"field":"blink.ticks"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {
@@ -517,7 +603,10 @@
     "kill": "soul",
     "dash": "dust",
     "bossdown": "soul",
-    "burst": "blood"
+    "burst": "blood",
+    "cast": "glow",
+    "slide": "dust",
+    "kick": "dust"
   },
   "shake": {"hurt":4,"kill":2,"smash":5,"bossdown":9,"burn":3,"blaze":2,"burst":4},
   "sounds": {
@@ -555,7 +644,10 @@
     "burst": "thud",
     "blaze": "fire",
     "lash": "whoosh",
-    "wisp": "fire"
+    "wisp": "fire",
+    "cast": "whoosh",
+    "slide": "whoosh",
+    "kick": "hop"
   },
   "music": {
     "title": {"file":"title","volume":0.5},

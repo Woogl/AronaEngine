@@ -1,6 +1,6 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그린다 (3D 는 mesh 명령).
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
-import { orbitView, projectPoint, viewSize, type View3d } from "./camera.ts";
+import { MAX_POINT_LIGHTS, orbitView, projectPoint, screenFrame, viewSize, type PointLight, type View3d } from "./camera.ts";
 import { cosSin, isoProject } from "./math.ts";
 import { is3d } from "./solid.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
@@ -34,8 +34,8 @@ export type DrawCmd =
   /** 3D 그림 묶음: 같은 입체·지형·모델(mesh)을 at 에 담긴 자리마다 놓아 view 의 눈으로 본다. at 은 하나에 MESH_STRIDE 칸씩:
    *  발 자리 x·y·z (월드 좌표), scale 배, alpha 투명도, 발 자리 둘레로 돌리는 쿼터니언 x·y·z·w (tilt, 없으면 look.angle 을 z 축 둘레 돌리기로 바꾼 값). color 는 곱하는 색 (#fff = 그대로), pose 는 모델의 자세 (클립과 시간).
    *  입체 수만 개가 명령 몇 개에 담긴다 (객체를 하나씩 만들지 않고, 버퍼째 다른 스레드로 넘길 수 있다).
-   *  입체끼리는 깊이로 가리고, 2D 명령과는 적힌 순서대로 겹친다 (앞에 적힌 2D 명령 위, 뒤에 적힌 2D 명령 아래) */
-  | { k: "mesh"; mesh: SolidSpriteDef | TerrainDef | ModelSpriteDef; view: View3d; color: string; at: Float32Array; pose?: ModelPose }
+   *  입체끼리는 깊이로 가리고, 2D 명령과는 적힌 순서대로 겹친다 (앞에 적힌 2D 명령 위, 뒤에 적힌 2D 명령 아래). unlit 이면 빛을 받지 않고 제 색 그대로 (네온·불빛, 안개는 받는다) */
+  | { k: "mesh"; mesh: SolidSpriteDef | TerrainDef | ModelSpriteDef; view: View3d; color: string; at: Float32Array; pose?: ModelPose; unlit?: true }
   /** 2D 어둠: 여기까지 그린 화면 전체에 빛 지도를 곱한다. 빛 지도는 color(어둠 색)에서 시작해 빛마다 (x, y) 에서 반지름 r 까지 흐려지는 color 를 더한 것 (1 을 넘지 않는다) */
   | { k: "shade"; x: number; y: number; w: number; h: number; color: string; lights: Light[] }
   | { k: "vgradient"; x: number; y: number; w: number; h: number; colors: string[] }
@@ -63,6 +63,9 @@ export const MESH_STRIDE = 9;
 export interface Frame {
   width: number;
   height: number;
+  /** view 가 화면 안에 놓인 자리 (view.expand 로 넓힌 화면, 아니면 없다). view 좌표 + (ox, oy) = 화면 좌표 */
+  ox?: number;
+  oy?: number;
   cmds: DrawCmd[];
 }
 
@@ -120,8 +123,12 @@ const hash01 = (n: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
-/** cam: 배율 1 이었다면의 카메라 좌상단 (같은 곳을 가운데에 둔). 레이어는 화면 가운데를 기준으로 1 + (zoom − 1) × parallax 배 (먼 레이어일수록 덜 커진다) */
-function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, zoom: number, t: number, w: number, h: number) {
+/** 그리는 화면: 크기 width×height 안에서 view 가 (ox, oy) 에 놓인다 (view.expand 가 아니면 view 와 같고 0, 0) */
+type Screen = { width: number; height: number; ox: number; oy: number; view: { width: number; height: number } };
+
+/** cam: 배율 1 이었다면의 view 카메라 좌상단 (같은 곳을 가운데에 둔). 레이어는 view 가운데를 기준으로 1 + (zoom − 1) × parallax 배 (먼 레이어일수록 덜 커진다). 넓힌 화면이면 view 자리(ox, oy)만큼 옮겨 화면 끝까지 잇는다 */
+function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, zoom: number, t: number, sc: Screen) {
+  const { width: w, height: h, ox, oy } = sc, hw = sc.view.width / 2, hh = sc.view.height / 2;
   const sky = bd.sky ?? [def.world.background];
   out.push(sky.length > 1 ? { k: "vgradient", x: 0, y: 0, w, h, colors: sky } : { k: "rect", x: 0, y: 0, w, h, color: sky[0] });
   if (bd.stars) {
@@ -142,9 +149,9 @@ function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, zoom:
     const sz = spriteSize(sp);
     const sw = sz.x * scale, sh = sz.y * scale;
     const period = sw + (l.gap ?? 0) * ze;
-    const off = (cam.x * par - t * (l.drift ?? 0) - (l.x ?? 0) + w / 2) * ze - w / 2;
+    const off = (cam.x * par - t * (l.drift ?? 0) - (l.x ?? 0) + hw) * ze - hw - ox;
     const start = -(((off % period) + period) % period);
-    const y = Math.round((l.y - cam.y * par - h / 2) * ze + h / 2);
+    const y = Math.round((l.y - cam.y * par - hh) * ze + hh + oy);
     // 양 끝을 따로 반올림한다: 줌으로 크기가 소수가 되어도 이어 붙인 그림 사이·그림과 아래 채움 사이에 틈(뒤 레이어가 비치는 줄)이 없다
     const bottom = Math.round(y + sh);
     for (let x = start; x < w; x += period) pictureCmds(out, sp, Math.round(x), y, Math.round(x + sw) - Math.round(x), bottom - y);
@@ -186,11 +193,13 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
 }
 
 /**
- * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.overlay: 어둠(dark) 위에 그릴 월드 좌표 명령 (디버그 히트박스), opts.measure: 글자 너비.
+ * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.aspect: 창 비율 (가로/세로, view.expand 면 view 둘레를 더 그린다), opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.overlay: 어둠(dark) 위에 그릴 월드 좌표 명령 (디버그 히트박스), opts.measure: 글자 너비.
  * 아래에 깔린 씬(s.below)부터 차례로 그리고 현재 씬을 맨 위에 덧그린다. 씬마다 자기 카메라와 자기 시계(sceneTick)를 쓰므로 멈춘 씬의 애니메이션은 멈춘 프레임에 서 있다
  */
-export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; world?: DrawCmd[]; overlay?: DrawCmd[]; measure?: MeasureText } = {}): Frame {
-  const { width, height } = viewSize(baseDef);
+export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; shake?: Vec; world?: DrawCmd[]; overlay?: DrawCmd[]; measure?: MeasureText } = {}): Frame {
+  const v = viewSize(baseDef), { width, height, ox, oy } = screenFrame(baseDef, opts.aspect);
+  // HUD 를 화면 가장자리에 붙인다 (view 의 1/3 마다 왼쪽·가운데·오른쪽, 위·가운데·아래). 넓히지 않았으면 0
+  const edge = (p: number, size: number, o: number) => (p < size / 3 ? 0 : p > (size * 2) / 3 ? 2 * o : o);
   const out: DrawCmd[] = [];
   const measure = opts.measure ?? roughMeasure;
   const layers = [...s.below, s];
@@ -201,19 +210,25 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     // 3D 씬(camera.orbit): 입체는 view 의 눈으로 그리고, 화면 층(그림 없는 엔티티·UI·HUD)은 카메라 없이 화면 좌표 그대로 그린다
     const view = orbitView(def, l.camera, s.vars), iso: IsoDef | undefined = def.camera?.iso;
     if (view && opts.shake) view.shift = { x: -opts.shake.x, y: -opts.shake.y };
+    if (view) {
+      const points = glowPoints(l.ecs, view);
+      if (points.length) view.light.points = points;
+    }
     const cam = l.camera, zoom = cam.zoom; // 3D 씬에서는 x·y 0, zoom 1 이다 (바라보는 점은 camera.look)
     // 화면 px = (월드 − 카메라) × zoom. 흔들림은 화면 px 이다. 배율 1 이면 카메라를 정수로 맞춰 픽셀아트가 번지지 않는다
     const sx = view ? 0 : (opts.shake?.x ?? 0), sy = view ? 0 : (opts.shake?.y ?? 0);
-    const cx = zoom === 1 ? Math.round(cam.x + sx) : cam.x + sx / zoom, cy = zoom === 1 ? Math.round(cam.y + sy) : cam.y + sy / zoom;
+    // view.expand 로 넓힌 화면이면 view 가 (ox, oy) 에 오도록 카메라를 그만큼 왼쪽 위로 (보이기만)
+    const vx = zoom === 1 ? Math.round(cam.x + sx) : cam.x + sx / zoom, vy = zoom === 1 ? Math.round(cam.y + sy) : cam.y + sy / zoom; // view 의 왼쪽 위
+    const cx = vx - ox / zoom, cy = vy - oy / zoom;
     // 배경은 판 전체 시계(s.tick)로 흐른다: 씬을 다시 시작해도 구름·별이 튀지 않고, 멈춘 씬 뒤에서도 흐른다. 엔티티 애니메이션은 씬의 시계
-    if (own.backdrop) backdrop(out, def, own.backdrop, { x: cx + (width / zoom - width) / 2, y: cy + (height / zoom - height) / 2 }, zoom, s.tick / def.tickRate, width, height);
+    if (own.backdrop) backdrop(out, def, own.backdrop, { x: vx + (v.width / zoom - v.width) / 2, y: vy + (v.height / zoom - v.height) / 2 }, zoom, s.tick / def.tickRate, { width, height, ox, oy, view: v });
     else if (i === 0) out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: def.world.background });
 
     // 월드 층: 화면 좌표로 바로 넣는다 (명령을 다시 복사하지 않는다). 타일 층은 z<0 층 → 본 층 → (엔티티와 z 로 섞이는) z≥0 층
     const tm = own.tilemap, fronts: Front[] = [];
     if (tm && !view) {
       const layers = (tm.layers ?? []).map((t, n) => ({ t, n })).sort((a, b) => a.t.z - b.t.z || a.n - b.n);
-      const drawLayer = (rows: string[], parallax: number) => tileCmds(out, def, tm, rows, cx, cy, zoom, width, height, parallax, l.sceneTick);
+      const drawLayer = (rows: string[], parallax: number) => tileCmds(out, def, tm, rows, vx, vy, zoom, { width, height, ox, oy, view: v }, parallax, l.sceneTick);
       for (const { t } of layers) if (t.z < 0) drawLayer(t.rows, t.parallax ?? 1);
       drawLayer(tm.rows, 1);
       for (const { t } of layers) if (t.z >= 0) fronts.push({ z: t.z, draw: () => drawLayer(t.rows, t.parallax ?? 1) });
@@ -247,7 +262,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     if (top) world(opts.overlay);
 
     // 화면 층: HUD (값은 지금의 vars)
-    for (const h of own.hud ?? []) hud(out, def, s, h, measure);
+    for (const h of own.hud ?? []) hud(out, def, s, ox || oy ? { ...h, x: h.x + edge(h.x, v.width, ox), y: h.y + edge(h.y, v.height, oy) } : h, measure);
   });
   // 결과 문구
   if (s.status !== "playing") {
@@ -261,7 +276,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { shake?: Vec; worl
     const { ripple: _r, flash: _f, ...look } = post;
     out.push({ k: "post", ...look });
   }
-  return { width, height, cmds: out };
+  return { width, height, ...(ox || oy ? { ox, oy } : {}), cmds: out };
 }
 
 /** 어둠 없음 (곱해도 그대로라 shade 를 내지 않는다) */
@@ -318,11 +333,12 @@ interface Front {
 
 /** 타일 층 하나를 보이는 칸만 그린다. parallax: 카메라를 그 배만큼만 따라간다 (1 = 월드와 같이). backdrop 층과 같은 기준: 배율 1 이었다면의 카메라 좌상단 × parallax,
  *  줌은 화면 가운데를 기준으로 1 + (zoom − 1) × parallax 배 (먼 층일수록 덜 커진다). tick: 애니메이션 타일 프레임을 고르는 그 씬의 시계 */
-function tileCmds(out: DrawCmd[], def: GameDef, tm: TilemapDef, rows: string[], cx: number, cy: number, viewZoom: number, width: number, height: number, parallax: number, tick: number) {
+function tileCmds(out: DrawCmd[], def: GameDef, tm: TilemapDef, rows: string[], cx: number, cy: number, viewZoom: number, sc: Screen, parallax: number, tick: number) {
   const ts = tm.tileSize, zoom = parallax === 1 ? viewZoom : Math.max(0.1, 1 + (viewZoom - 1) * parallax);
-  // 화면 x = (월드 x − lx) × zoom
-  let lx = (cx + width / viewZoom / 2 - width / 2) * parallax + width / 2 - width / zoom / 2;
-  let ly = (cy + height / viewZoom / 2 - height / 2) * parallax + height / 2 - height / zoom / 2;
+  const { width, height } = sc, vw = sc.view.width, vh = sc.view.height;
+  // 화면 x = (월드 x − lx) × zoom. cx·cy 는 view 카메라, 넓힌 화면이면 view 자리(ox, oy)만큼 옮긴다
+  let lx = (cx + vw / viewZoom / 2 - vw / 2) * parallax + vw / 2 - vw / zoom / 2 - sc.ox / zoom;
+  let ly = (cy + vh / viewZoom / 2 - vh / 2) * parallax + vh / 2 - vh / zoom / 2 - sc.oy / zoom;
   if (zoom === 1) (lx = Math.round(lx)), (ly = Math.round(ly));
   const x0 = Math.floor(lx / ts), x1 = Math.ceil((lx + width / zoom) / ts);
   const y0 = Math.floor(ly / ts), y1 = Math.ceil((ly + height / zoom) / ts);
@@ -401,11 +417,11 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
       if (tw === undefined || !dc.tiltX || !dc.tiltY || !dc.tiltZ) {
         // tilt 가 없으면 look.angle 만큼 z 축 둘레로 (발 자리는 그대로)
         const [cos, sin] = angle === 0 ? [1, 0] : cosSin(angle / 2);
-        meshes.add(sp, c.color[r], pose, c.x[r], c.y[r], z, scale, alpha, 0, 0, sin, cos);
+        meshes.add(sp, c.color[r], pose, dc.unlit, c.x[r], c.y[r], z, scale, alpha, 0, 0, sin, cos);
       } else {
         // tilt: 몸 가운데(발에서 tall/2 위) 둘레로 돈다. 그림의 원점은 발이라, 돌아간 뒤의 발 자리를 구해 넘긴다
         const qx = dc.tiltX[r], qy = dc.tiltY[r], qz = dc.tiltZ[r], half = ((dc.tall?.[r] ?? 0) / 2) * scale;
-        meshes.add(sp, c.color[r], pose, c.x[r] - 2 * (qx * qz + tw * qy) * half, c.y[r] - 2 * (qy * qz - tw * qx) * half, z + 2 * (qx * qx + qy * qy) * half, scale, alpha, qx, qy, qz, tw);
+        meshes.add(sp, c.color[r], pose, dc.unlit, c.x[r] - 2 * (qx * qz + tw * qy) * half, c.y[r] - 2 * (qy * qz - tw * qx) * half, z + 2 * (qx * qx + qy * qy) * half, scale, alpha, qx, qy, qz, tw);
       }
       return;
     }
@@ -413,10 +429,9 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     // 색 바꾸기: 번쩍이는 동안(flash.ticks > 0)은 flash.color 한 색, 아니면 look.tint 를 look.mix 만큼
     const lit = (dc.flash?.[r] ?? 0) > 0;
     const mix = lit ? 1 : Math.min(1, Math.max(0, dc.mix?.[r] ?? 0));
-    // at: 엔티티 자리 (아이소면 바닥 pos 를 투영한 평면 좌표, 아니면 pos). 아래는 모두 이 점을 월드 좌표처럼 받는다
-    // 아이소면 height.z 만큼 화면 위로 들어 올린다 (평면 px, 그리는 순서는 발 자리 그대로라 같은 칸에 쌓은 층이 함께 가려진다)
-    const at = iso ? isoProject(iso, c.x[r], c.y[r]) : { x: c.x[r], y: c.y[r] };
-    if (iso) at.y -= dc.z?.[r] ?? 0;
+    // at: 엔티티 자리 (아이소면 바닥 pos 를 투영한 평면 좌표, 아니면 pos) 를 height.z 만큼 위로 (2D 씬의 뜬 몸. 그리는 순서는 바닥 자리 그대로). 아래는 모두 이 점을 월드 좌표처럼 받는다
+    const ground = iso ? isoProject(iso, c.x[r], c.y[r]) : { x: c.x[r], y: c.y[r] };
+    const at = { x: ground.x, y: ground.y - (view ? 0 : (dc.z?.[r] ?? 0)) };
     const look: Look = { alpha, blend, angle, px: (at.x - cx) * zoom, py: (at.y - cy) * zoom, ...(mix > 0 ? { tint: String((lit ? dc.flashColor : dc.tint)?.[r]), mix } : {}) };
     // 어두운 씬: unlit 엔티티는 어둠 위에 그린다 (bright)
     const to = bright && dc.unlit ? bright : flat;
@@ -442,23 +457,41 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
   if (flat !== out) for (const c of flat) out.push(c);
 }
 
+/** 3D 씬의 점광원: glow 엔티티 (가운데 = 발 + tall/2) 중 바라보는 점에서 가까운 MAX_POINT_LIGHTS 개 (같은 거리면 번호 순) */
+function glowPoints(ecs: State["ecs"], view: View3d): PointLight[] {
+  const found: { p: PointLight; far: number; id: number }[] = [];
+  for (const t of ecs.tables) {
+    const r0 = numCol(t, "glow.r"), color = fieldCol(t, "glow.color");
+    if (!r0 || !color) continue;
+    const c = core(t), z = numCol(t, "height.z"), tall = numCol(t, "height.tall"), alpha = numCol(t, "look.alpha");
+    for (let r = 0; r < t.ids.length; r++) {
+      const strength = Math.min(1, alpha?.[r] ?? 1);
+      if (r0[r] <= 0 || strength <= 0) continue;
+      const p = { x: c.x[r], y: c.y[r], z: (z?.[r] ?? 0) + (tall?.[r] ?? 0) / 2, r: r0[r], color: String(color[r]), strength };
+      const dx = p.x - view.target[0], dy = p.y - view.target[1], dz = p.z - view.target[2];
+      found.push({ p, far: dx * dx + dy * dy + dz * dz, id: t.ids[r] });
+    }
+  }
+  return found.sort((a, b) => a.far - b.far || a.id - b.id).slice(0, MAX_POINT_LIGHTS).map((f) => f.p);
+}
+
 /** 입체를 같은 그림·색·자세끼리 mesh 명령 하나로 모은다 (처음 나온 순서대로 낸다) */
 function meshBatcher() {
-  type Batch = { mesh: SolidSpriteDef | ModelSpriteDef; color: string; pose: ModelPose | undefined; at: Float32Array; n: number };
+  type Batch = { mesh: SolidSpriteDef | ModelSpriteDef; color: string; pose: ModelPose | undefined; unlit: boolean; at: Float32Array; n: number };
   const byMesh = new Map<object, Map<string, Batch>>();
   const list: Batch[] = [];
   let last: Batch | undefined;
   return {
-    add(mesh: SolidSpriteDef | ModelSpriteDef, color: string, pose: ModelPose | undefined, x: number, y: number, z: number, scale: number, alpha: number, qx: number, qy: number, qz: number, qw: number) {
+    add(mesh: SolidSpriteDef | ModelSpriteDef, color: string, pose: ModelPose | undefined, unlit: boolean, x: number, y: number, z: number, scale: number, alpha: number, qx: number, qy: number, qz: number, qw: number) {
       let b = last;
       // 바로 앞 입체와 같은 묶음이면 찾지 않는다 (자세가 있는 모델은 시간까지 같아야 하므로 늘 찾는다)
-      if (!b || b.mesh !== mesh || b.color !== color || pose || b.pose) {
-        const key = pose ? `${color}|${pose.clip}|${pose.loop}|${pose.seconds}` : color;
+      if (!b || b.mesh !== mesh || b.color !== color || b.unlit !== unlit || pose || b.pose) {
+        const key = `${unlit ? "unlit|" : ""}${pose ? `${color}|${pose.clip}|${pose.loop}|${pose.seconds}` : color}`;
         let m = byMesh.get(mesh);
         if (!m) byMesh.set(mesh, (m = new Map()));
         b = m.get(key);
         if (!b) {
-          b = { mesh, color, pose, at: new Float32Array(MESH_STRIDE * 8), n: 0 };
+          b = { mesh, color, pose, unlit, at: new Float32Array(MESH_STRIDE * 8), n: 0 };
           m.set(key, b);
           list.push(b);
         }
@@ -474,7 +507,7 @@ function meshBatcher() {
       a[o] = x, a[o + 1] = y, a[o + 2] = z, a[o + 3] = scale, a[o + 4] = alpha, a[o + 5] = qx, a[o + 6] = qy, a[o + 7] = qz, a[o + 8] = qw;
     },
     flush(out: DrawCmd[], view: View3d) {
-      for (const b of list) out.push({ k: "mesh", mesh: b.mesh, view, color: b.color, at: b.at.subarray(0, b.n * MESH_STRIDE), ...(b.pose ? { pose: b.pose } : {}) });
+      for (const b of list) out.push({ k: "mesh", mesh: b.mesh, view, color: b.color, at: b.at.subarray(0, b.n * MESH_STRIDE), ...(b.pose ? { pose: b.pose } : {}), ...(b.unlit ? { unlit: true as const } : {}) });
     },
   };
 }

@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "collider": {"w":0,"h":0},
+  "sprite": "road_curve",
+  "color": "#7f86b8",
+  "components": {"look":{"angle":180}}
+}

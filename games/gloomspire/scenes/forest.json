@@ -18,7 +18,9 @@
       "F": {"prefab":"werewolf"},
       "b": {"prefab":"bird"},
       "N": {"prefab":"nightmare"},
-      "T": {"platform":true,"sprite":"f_grass"}
+      "T": {"platform":true,"sprite":"f_grass"},
+      "o": {"prefab":"orb_eye"},
+      "s": {"prefab":"hint_slide"}
     },
     "rows": [
       "d..........................................................d",
@@ -36,8 +38,8 @@
       "dddddddddddddddddddddddddddd........................==..dddd",
       "dddddddddddddddddddddddddddd............................dddd",
       "dddddddddddddddddddddddddddd......................##....dddd",
-      "dddddddddddddddddddddddddddd......................dd........",
-      "dddddddddddddddddddddddddddd............F.......4.dd.......5",
+      "ddddddddddddddddd...dddddddd......................dd........",
+      "ddddddddddddddddd.o............s........F.......4.dd.......5",
       "dddddddddddddddddddddddddddd############################dddd",
       "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
     ]
@@ -56,6 +58,7 @@
     {"icon":"gem_29","repeat":"maxHp","x":10,"y":24,"size":12.8},
     {"icon":"gem_28","repeat":"hp","x":10,"y":24,"size":12.8},
     {"text":"{banner}","x":240,"y":60,"align":"center","size":20,"color":"#e8d9a8"},
-    {"text":"{relics}","x":470,"y":20,"align":"right","size":11,"color":"#9fb3b0"}
+    {"text":"{relics}","x":470,"y":20,"align":"right","size":11,"color":"#9fb3b0"},
+    {"text":"{soulLine}","x":10,"y":44,"size":10,"color":"#62d0ff"}
   ]
 }

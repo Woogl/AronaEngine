@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "soul": {
+      "name": "지옥불",
+      "text": "앞으로 불덩이를 곧게 쏜다",
+      "active": 1,
+      "foe": "beast",
+      "shot": "hellfire",
+      "count": 1,
+      "speed": 260,
+      "spread": 0,
+      "cooldown": 45
+    }
+  }
+}
