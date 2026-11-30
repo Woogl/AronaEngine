@@ -105,6 +105,8 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
   let pointer: { x: number; y: number } | undefined;
   /** 마지막으로 누른 자리: 한 틱보다 짧은 터치(누르자마자 떼어 pointer 가 사라짐)도 다음 틱에 누른 자리와 함께 들어가게 기억한다 */
   let tapPoint: { x: number; y: number } | undefined;
+  /** 마우스가 캔버스 위에 있다 (game.json cursor 그림을 그린다. 터치·마우스 잠금 중에는 아니다) */
+  let mouse = false;
 
   addEventListener("keydown", (e) => {
     onUserGesture();
@@ -144,7 +146,10 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       return void ((look.x += e.movementX), (look.y += e.movementY));
     }
     pointer = toCanvas(e);
+    mouse = e.pointerType === "mouse";
   });
+  // 마우스가 캔버스를 떠나면 커서 그림도 없다 (포인터 값은 시뮬레이션 입력이라 그대로 둔다)
+  canvas.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && (mouse = false));
   /** 캔버스를 누름: 그 자리가 포인터가 되고 btn 에 매핑된 액션을 누른다 (조이스틱 영역을 짧게 탭한 것도 여기로 온다) */
   const pressAt = (e: { clientX: number; clientY: number }, btn: string | undefined) => {
     onUserGesture();
@@ -195,6 +200,8 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
   canvas.addEventListener("contextmenu", (e) => mouseToAction.has("right") && e.preventDefault());
 
   return {
+    /** 커서 그림을 그릴 화면 자리 (view 좌표): 마우스가 캔버스 위에 있고 잠그지 않았을 때만 */
+    cursorAt: () => (mouse && !locked() ? pointer : undefined),
     /** 터치 조작이 누르고 뗀다: 누른 것은 한 틱보다 짧아도 다음 틱에 한 번은 들어간다 (키보드와 같다) */
     touch: {
       press: (a: string) => (touchHeld.add(a), tapped.add(a)),

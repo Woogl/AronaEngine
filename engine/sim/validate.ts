@@ -17,7 +17,7 @@ import { terrainErrors } from "./terrain.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import { CHILDREN_TAG, dataDecls, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
-import { checkSchema, touchSchema, uiSchema, widgetsSchema } from "./schema.ts";
+import { checkSchema, cursorSchema, touchSchema, uiSchema, widgetsSchema } from "./schema.ts";
 import type { Blend, GameDef, SystemRegistry, TouchDef, WidgetButton } from "./types.ts";
 import { DIR_ACTIONS } from "./types.ts";
 
@@ -688,6 +688,17 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         if (t.platform !== undefined) nd(!t.solid && !t.slope && !t.prefab, `tilemap.legend["${ch}"].platform: solid·slope·prefab 과 함께 쓰지 않는다`);
         if (t.slope !== undefined) nd((t.slope === "up" || t.slope === "down") && !t.solid && !t.prefab, `tilemap.legend["${ch}"].slope: "up" 또는 "down" 이고 solid·prefab 과 함께 쓰지 않는다`);
       }
+    }
+    // 마우스 커서: 그림은 2D 그림, 컴포넌트는 있는 것 (게임 것을 물려받은 씬도 이 씬의 컴포넌트로 본다)
+    const cursorErrs = d.cursor === undefined ? [] : checkSchema(cursorSchema, d.cursor, "cursor");
+    for (const e of cursorErrs) nd(false, e);
+    if (d.cursor && !cursorErrs.length) {
+      const cur = d.cursor;
+      for (const [where, name] of [["cursor.sprite", cur.sprite], ...Object.entries(cur.over ?? {}).map(([c, n]) => [`cursor.over.${c}`, n])]) {
+        const sp = Object.hasOwn(d.sprites ?? {}, name) ? d.sprites?.[name] : undefined;
+        nd(!!sp && !("bones" in sp || "solids" in sp || "model" in sp), `${where}: 없는 2D 그림 "${name}"`);
+      }
+      for (const c of Object.keys(cur.over ?? {})) nd(hasComponent(c), `cursor.over: 어떤 프리팹에도 없는 컴포넌트 "${c}"`);
     }
     if (d.camera) nd(hasComponent(d.camera.follow), `camera.follow: 어떤 프리팹에도 없는 컴포넌트 "${d.camera.follow}"`);
     const avoid = d.camera?.orbit?.avoid;
