@@ -199,7 +199,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
   }
   const usedComponents = new Set<string>();
-  // 시스템 전용 컴포넌트의 프리팹 목록 필드 (예: spawner.prefab = "rock rock rock_big")
+  // 시스템 전용 컴포넌트의 프리팹 목록 필드 (예: spawner.prefab = "bat bat bat_big")
   const prefabFields = new Map<string, string[]>();
   for (const use of usedSystems(def))
     for (const [c, decl] of Object.entries((Object.hasOwn(systems, use) ? systems[use].components : undefined) ?? {})) if (decl.prefabFields) prefabFields.set(c, decl.prefabFields);
