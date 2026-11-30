@@ -1433,7 +1433,9 @@ function deckScreen(ctx: Ctx, p: P) {
   if (cursor !== undefined) {
     const at = cur !== undefined ? posOf(ctx, cur) : undefined;
     if (at) place(ctx, cursor, at.x, at.y + lay.cardH / 2 - 4);
-    setAlpha(ctx, cursor, at && mode !== "view" ? 1 : 0);
+    const box = ctx.locate(ids(ctx, C.list)[0] ?? -1);
+    const shown = !!at && !!box && Math.abs(at.y - core(box.t).y[box.row]) * 2 + lay.cardH <= core(box.t).h[box.row];
+    setAlpha(ctx, cursor, shown && mode !== "view" ? 1 : 0);
   }
   for (const ev of ctx.events(p.ui.pick)) {
     const id = getS(ctx, ev.a, F.card.id);
