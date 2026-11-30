@@ -43,7 +43,7 @@
       "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
     ]
   },
-  "initial": [{"prefab":"relic_claw","pos":{"x":1600,"y":560}}],
+  "initial": [{"prefab":"relic_claw","pos":{"x":1600,"y":560}},{"prefab":"shrine","pos":{"x":240,"y":320}}],
   "backdrop": {
     "sky": ["#0f2125","#102528"],
     "layers": [{"sprite":"bg_crypt","y":80,"parallax":0.3,"fillBelow":"#0f2226"}]

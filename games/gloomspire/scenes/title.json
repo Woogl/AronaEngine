@@ -31,8 +31,14 @@
   },
   "bgm": "title",
   "vars": {"area":"title"},
-  "systems": [{"use":"focus","with":{"confirm":["attack","jump","start"],"tap":"tap","event":"choose"}}],
-  "widgets": [{"menu":[{"text":"어둠 속으로","goto":"gate","focused":true}],"x":240,"y":172}],
+  "systems": [
+    {"use":"focus","with":{"confirm":["attack","jump","start"],"tap":"tap","event":"choose"}},
+    {"use":"resume","with":{"slot":1,"resume":"resume","fresh":"fresh","start":"gate"}}
+  ],
+  "widgets": [
+    {"button":{"text":"어둠 속으로","emit":"fresh","focused":true,"w":220},"x":240,"y":172},
+    {"button":{"text":"이어하기 · {saveInfo}","emit":"resume","w":220},"x":240,"y":204}
+  ],
   "hud": [
     {"text":"GLOOMSPIRE","x":240,"y":78,"align":"center","size":40,"color":"#e8d9a8"},
     {"text":"글룸스파이어 · 저주받은 첨탑","x":240,"y":102,"align":"center","size":13,"color":"#c0525a"},
