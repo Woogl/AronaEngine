@@ -229,6 +229,7 @@ const rigid = system(
   {
     components: { space: SPACE, body: BODY, pin: PIN, space_state: SPACE_STATE, body_state: BODY_STATE, pin_state: PIN_STATE },
     stages: () => stageOf("move")({ tag: "body" }),
+    topic: "2d",
     check: (_p, def) => {
       for (const name of Object.keys(def.prefabs)) {
         const body = resolvePrefab(def, name)?.components?.body;

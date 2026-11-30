@@ -47,11 +47,22 @@ test("작업 묶음: 어느 묶음에도 없는 주제 문서와 없는 문서�
   assert.equal(BUDGET_TOKENS, 40_000);
 });
 
-test("저장소의 작업 묶음은 있는 문서만 빼고, 기본 문서(AGENTS·카탈로그·스키마 요약)는 모든 묶음에 든다", () => {
+test("저장소의 작업 묶음은 있는 문서만 빼고, 기본 문서(AGENTS·카탈로그·스키마 요약)는 모든 묶음에 든다 (빼는 생성 문서는 2D·3D 전용뿐)", () => {
   const topics = readdirSync(TOPIC_DIR).filter((f) => f.endsWith(".md"));
   const names = docParts().map((p) => p.name);
   for (const b of Object.values(BUNDLES)) {
     for (const t of b.skipTopics) assert.ok(topics.includes(t), t);
-    for (const g of b.skipGenerated) assert.ok(names.includes(g) && g.includes("3D"), g);
+    // 뺄 수 있는 생성 문서는 한 차원 전용(3D·2D 카탈로그·요약)뿐: 공통 카탈로그·스키마 요약은 늘 든다
+    for (const g of b.skipGenerated) assert.ok(names.includes(g) && /^[23]D /.test(g), g);
   }
+});
+
+test("카탈로그 주제: 2D 전용 시스템은 schema/systems-2d.md 에만, 3D 전용은 systems-3d.md 에만, 나머지는 공통 카탈로그에 나온다", () => {
+  const part = (name: string) => docParts().find((p) => p.name.includes(name))?.text ?? "";
+  const [common, two, three] = [part("(schema/systems.md)"), part("(schema/systems-2d.md)"), part("(schema/systems-3d.md)")];
+  const has = (text: string, system: string) => text.includes(`- **${system}** `);
+  assert.deepEqual([has(common, "moveAndCollide"), has(two, "moveAndCollide"), has(three, "moveAndCollide")], [false, true, false]);
+  assert.deepEqual([has(common, "rigid"), has(two, "rigid"), has(three, "rigid")], [false, true, false]);
+  assert.deepEqual([has(common, "move3d"), has(two, "move3d"), has(three, "move3d")], [false, false, true]);
+  assert.deepEqual([has(common, "move"), has(two, "move"), has(three, "move")], [true, false, false]);
 });

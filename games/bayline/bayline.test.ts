@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { entitiesWith } from "../../engine/sim/ecs.ts";
-import { cosSin, len } from "../../engine/sim/math.ts";
+import { angleOf, cosSin, len, wrapAngle } from "../../engine/sim/math.ts";
 import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { gameContract } from "../../engine/test/contract.ts";
 import { scenario, type Scenario } from "../../engine/test/scenario.ts";
@@ -110,4 +110,48 @@ test("달려오는 차 앞의 행인은 옆으로 비켜서 차가 막히지 않
   }
   assert.ok(side > 40, `행인이 옆으로 ${Math.round(side)}px 비켰다`);
   assert.ok(slowest > 150, `차가 막히지 않는다 (가장 느린 속력 ${Math.round(slowest)})`);
+});
+
+type Errand = { title: string; reward: number; time?: number; start: [number, number]; steps: { text?: string; at?: [number, number]; tail?: string; seconds?: number }[] };
+const errandsUse = (d: GameDef) => d.scenes!.play.systems!.find((u) => u.use === "missions")!.with as { list: Errand[]; lose: number };
+/** 의뢰 목록만 바꾼 정의 */
+const withErrands = (list: Errand[]): GameDef => {
+  const play = def.scenes!.play;
+  return { ...def, scenes: { ...def.scenes, play: { ...play, systems: play.systems!.map((u) => (u.use === "missions" ? { ...u, with: { ...u.with, list } } : u)) } } };
+};
+
+test("의뢰의 모든 자리(시작·갈 곳·따라갈 차가 서는 곳)는 길 칸 위다", () => {
+  for (const m of errandsUse(def).list)
+    for (const [x, y] of [m.start, ...m.steps.flatMap((s) => (s.at ? [s.at] : []))]) assert.match(rows[y][x], ROAD, `${m.title}: (${x}, ${y})`);
+});
+
+test("다음 의뢰의 시작 자리에 기둥이 서고 화살표가 그쪽을 가리키며, 의뢰 봇은 차를 타고 가 첫 두 의뢰를 끝내고 보수를 받는다", () => {
+  const sc = started().wait(1);
+  const beam = entitiesWith(sc.state, C.beacon)[0], [s0] = errandsUse(def).list;
+  assert.ok(beam && far(beam.pos, { x: (s0.start[0] + 0.5) * SIZE, y: (s0.start[1] + 0.5) * SIZE }) < 1, "첫 의뢰 시작 자리에 기둥");
+  assert.equal(sc.state.vars.goal, `다음 의뢰: ${s0.title}`);
+  const arrow = entitiesWith(sc.state, C.arrow)[0], me = hero(sc.state)!.pos;
+  assert.ok(Math.abs(wrapAngle(Number(arrow.components.look.angle) - angleOf(beam.pos.x - me.x, beam.pos.y - me.y))) < 1, "화살표가 기둥 쪽");
+  for (let i = 0; i < 60 * 300 && Number(sc.state.vars.next) < 2; i++) sc.hold(game.bots.errands(sc.state, def), 1);
+  assert.equal(sc.state.vars.next, 2, "의뢰 봇이 5분 안에 의뢰 둘을 끝낸다");
+  assert.equal(sc.state.vars.money, 350);
+  assert.equal(sc.events.filter((e) => e.type === "won").length, 2);
+  assert.equal(sc.events.filter((e) => e.type === "failed").length, 0);
+});
+
+test("시간이 다 되면 의뢰가 실패하고 (failed) 시작 자리에서 다시 할 수 있다. 따라갈 차를 lose 초 넘게 놓쳐도 실패", () => {
+  // 주인공이 서 있는 칸에서 시작하는 의뢰: 곧바로 시작된다
+  const here: [number, number] = [63, 64];
+  const timed = started(withErrands([{ title: "t", reward: 1, time: 2, start: here, steps: [{ text: "가기", at: [100, 100] }] }]));
+  timed.within(5, (s) => Number(s.vars.mission) === 0, "서 있는 칸의 의뢰는 기둥이 서자마자 시작된다");
+  timed.within(60 * 3, (s) => s.vars.say === "시간이 다 됐어요. 의뢰 실패", "2초가 지나면 실패");
+  assert.ok(timed.events.some((e) => e.type === "failed"));
+  timed.wait(2);
+  assert.equal(timed.events.filter((e) => e.type === "begun").length, 2, "시작 자리에 서 있으니 다시 시작한다");
+  const lose = errandsUse(def).lose;
+  const tail = started(withErrands([{ title: "t", reward: 1, start: here, steps: [{ text: "따라가기", at: [100, 100], tail: "mark_sedan", seconds: 30 }] }]));
+  tail.within(5, (s) => Number(s.vars.mission) === 0, "시작");
+  tail.wait(60 * lose - 10);
+  assert.equal(tail.state.vars.mission, 0, `${lose}초까지는 기다린다`);
+  tail.within(30, (s) => s.vars.say === "놓쳤어요. 의뢰 실패", "멀리 있는 차는 놓친 것");
 });

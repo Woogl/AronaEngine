@@ -1,6 +1,6 @@
 // 에이전트 문서 크기 예산 검사 (`npm run docs:size`, CI 에서 실행). 넘으면 실패한다.
 // 예산은 "작업 하나에서 읽는 문서 묶음"(BUNDLES)마다 잰다: AGENTS.md + 그 작업의 생성 문서(시스템 카탈로그·스키마 요약) + 그 작업의 주제 문서.
-// 2D 게임을 만드는 세션은 3D 문서를 읽지 않고, 3D 게임을 만드는 세션은 2D 그림·타일맵 문서를 읽지 않는다 (컴포넌트·입력 같은 기본 기능 문서 game-2d.md 는 읽는다). 묶음마다 같은 예산 안이어야 하고, 모든 주제 문서는 어느 묶음엔가 들어야 한다.
+// 2D 게임을 만드는 세션은 3D 문서를 읽지 않고, 3D 게임을 만드는 세션은 2D 그림·타일맵 문서와 2D 전용 시스템(schema/systems-2d.md)을 읽지 않는다 (컴포넌트·입력 같은 기본 기능 문서 game-2d.md 는 읽는다). 묶음마다 같은 예산 안이어야 하고, 모든 주제 문서는 어느 묶음엔가 들어야 한다.
 // AGENTS.md 는 핵심 규칙 + 목차만 둔다: 줄 수·토큰 상한을 따로 두고, 목차 링크가 docs/rules/ 의 모든 주제 문서를 가리키는지 본다. 주제 문서는 파일마다 상한도 있다.
 // 토큰 수는 의존성 없는 근사치다: ASCII 4글자 = 1토큰, 그 밖의 글자(한글 등) 1글자 = 1토큰. 실제 토크나이저보다 약간 넉넉하게(크게) 잡힌다.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -30,10 +30,13 @@ export function estimateTokens(text: string): number {
 /** 3D 게임을 만들 때만 읽는 생성 문서 (schema/systems-3d.md·game-3d.schema.md) */
 const GEN_3D = ["3D 시스템 카탈로그 (schema/systems-3d.md)", "3D 스키마 요약 (schema/game-3d.schema.md)"];
 
+/** 2D 게임을 만들 때만 읽는 생성 문서 (schema/systems-2d.md) */
+const GEN_2D = ["2D 시스템 카탈로그 (schema/systems-2d.md)"];
+
 /** 작업 묶음: 이름 → 그 작업에서 읽지 않는 주제 문서(skipTopics)·생성 문서(skipGenerated). 나머지는 모두 읽는다 */
 export const BUNDLES: Record<string, { skipTopics: string[]; skipGenerated: string[] }> = {
   "2D 게임": { skipTopics: ["game-3d.md"], skipGenerated: GEN_3D },
-  "3D 게임": { skipTopics: ["game-art.md", "game-tiles.md"], skipGenerated: [] },
+  "3D 게임": { skipTopics: ["game-art.md", "game-tiles.md"], skipGenerated: GEN_2D },
 };
 
 export function docParts(): { name: string; text: string }[] {
@@ -45,6 +48,7 @@ export function docParts(): { name: string; text: string }[] {
     { name: "스키마 요약 (schema/game.schema.md)", text: schemaSummary(schema) },
     { name: GEN_3D[0], text: systemsMarkdown(modules, "3d") },
     { name: GEN_3D[1], text: schemaSummary(schema, "3d") },
+    { name: GEN_2D[0], text: systemsMarkdown(modules, "2d") },
   ];
 }
 

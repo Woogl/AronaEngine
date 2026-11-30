@@ -1,7 +1,7 @@
-// Bayline 전용 시스템 (게임 규칙): 카메라 기준으로 걷기, 아무 차에나 타고 내리기, 운전, 달려오는 차 앞에서 비키는 행인, 안내 글·속력 계기판, 카메라 거리, 타이틀 카메라 돌리기.
+// Bayline 전용 시스템 (게임 규칙): 카메라 기준으로 걷기, 아무 차에나 타고 내리기, 운전, 달려오는 차 앞에서 비키는 행인, 안내 글·속력 계기판, 의뢰(단계를 이어 붙인 임무), 카메라 거리, 타이틀 카메라 돌리기.
 import { core, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { angleOf, clamp, cosSin, len, wrapAngle } from "../../engine/sim/math.ts";
-import { emits, num, ref, str, system, tags } from "../../engine/sim/params.ts";
+import { arr, bool, emits, num, obj, opt, pair, ref, str, system, tags } from "../../engine/sim/params.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { F, V, vars } from "./components.gen.ts";
 
@@ -163,6 +163,110 @@ const dodge = system(
   },
 );
 
+/** 의뢰의 한 단계: at 칸으로 가기 (car 면 차로, stop 이면 서서), at 이 없으면 차에 타기, tail 이면 그 차를 seconds 초 동안 따라가기 */
+const STEP = obj({ text: str(), at: opt(pair(num())), car: opt(bool(), false), stop: opt(bool(), false), show: opt(ref("prefab")), leave: opt(ref("prefab")), tail: opt(ref("prefab")), dir: opt(num(), 0), seconds: opt(num(), 0) });
+
+const missions = system(
+  {
+    tag: tags(), driving: tags(), job: tags(), start: ref("prefab"), goal: ref("prefab"), radius: num(), slow: num(), far: num(), lose: num(), say: num(),
+    list: arr(obj({ title: str(), reward: num(), time: opt(num(), 0), start: pair(num()), steps: arr(STEP) })),
+    offer: str(), timeout: str(), lost: str(), won: str(), unit: str(), last: str(), left: str(),
+    begin: emits(), step: emits(), win: emits(), fail: emits(),
+  },
+  "의뢰: list 의 의뢰를 차례로 준다. 다음 의뢰의 시작 칸(start, 타일 좌표)에 start 프리팹을 세우고, tag 엔티티가 radius 안에 오면 시작한다 (begin). 단계마다 goal 문구를 보이고, at 칸에는 goal 프리팹(과 show 프리팹)을 세운다. at 칸 radius 안에 오면 (car 면 driving 차를 몰고, stop 이면 slow 보다 느리게) 다음 단계 (step 이벤트, leave 프리팹을 남긴다). at 이 없으면 차에 타면 된다. tail 단계는 at 칸에 tail 차를 dir(0..3 = 동·남·서·북) 쪽으로 세우고, far 안에서 seconds 초 따라가면 된다 (lose 초 넘게 멀어지거나 차가 사라지면 실패). time 초가 지나도 실패 (fail). 끝나면 money += reward (win). 단계·의뢰가 끝나면 job 엔티티를 지운다. say 초 동안 보이는 알림은 say 변수",
+  (ctx, p) => {
+    const v = vars(ctx.game), rate = ctx.def.tickRate, size = ctx.def.tilemap?.tileSize ?? 1;
+    const spot = ([tx, ty]: [number, number]) => ({ x: (tx + 0.5) * size, y: (ty + 0.5) * size });
+    const tell = (text: string) => ((v[V.say] = text), (v[V.sayTicks] = p.say * rate));
+    if (v[V.sayTicks] > 0 && --v[V.sayTicks] === 0) v[V.say] = "";
+    const me = ctx.rows(p.tag)[0];
+    if (!me) return;
+    const at = { x: core(me.t).x[me.row], y: core(me.t).y[me.row] }, car = ctx.rows(p.driving)[0];
+    const speed = car ? Math.abs(numCol(car.t, F.wheel.speed)?.[car.row] ?? 0) : 0;
+    const clear = () => ctx.rows(p.job).forEach(({ t, row }) => ctx.destroy(t.ids[row]));
+    /** 단계 i 를 펼친다: 문구, 갈 곳 표시, 따라갈 차 */
+    const enter = (m: (typeof p.list)[number], i: number) => {
+      const s = m.steps[i];
+      [v[V.step], v[V.held], v[V.lost], v[V.goal]] = [i, 0, 0, s.text];
+      if (!s.at) return;
+      const to = spot(s.at);
+      if (s.tail) {
+        const id = ctx.spawn(s.tail, { pos: to });
+        ctx.setField(id, F.driver.dir, s.dir ?? 0);
+        ctx.setField(id, F.driver.wx, to.x);
+        ctx.setField(id, F.driver.wy, to.y);
+        ctx.setField(id, F.look.angle, (s.dir ?? 0) * 90);
+        return;
+      }
+      ctx.spawn(p.goal, { pos: to });
+      if (s.show) ctx.spawn(s.show, { pos: to });
+    };
+    const end = () => {
+      clear();
+      [v[V.mission], v[V.clock]] = [-1, ""];
+    };
+    if (v[V.mission] < 0) {
+      const m = p.list[v[V.next]];
+      if (!m) {
+        v[V.goal] = p.last;
+        return;
+      }
+      const to = spot(m.start);
+      v[V.goal] = `${p.offer}${m.title}`;
+      // 기둥을 먼저 세우고 (만든 엔티티는 다음 틱에 생긴다) 그다음 틱부터 닿았는지 본다
+      if (!ctx.rows(p.job).length) return void ctx.spawn(p.start, { pos: to });
+      if (flat(at, to) >= p.radius) return;
+      clear();
+      [v[V.mission], v[V.left]] = [v[V.next], (m.time ?? 0) * rate];
+      tell(m.title);
+      enter(m, 0);
+      ctx.emit(p.begin, me.t.ids[me.row]);
+      return;
+    }
+    const m = p.list[v[V.mission]], s = m.steps[v[V.step]];
+    if (m.time) {
+      v[V.left] -= 1;
+      const sec = Math.max(0, Math.ceil(v[V.left] / rate));
+      v[V.clock] = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+      if (v[V.left] <= 0) {
+        end();
+        tell(p.timeout);
+        ctx.emit(p.fail, me.t.ids[me.row]);
+        return;
+      }
+    }
+    let done = false;
+    if (s.tail) {
+      const mark = ctx.rows(p.job)[0], gone = !mark || flat(at, { x: core(mark.t).x[mark.row], y: core(mark.t).y[mark.row] }) > p.far;
+      v[V.lost] = gone ? v[V.lost] + 1 : 0;
+      v[V.held] += gone ? 0 : 1;
+      v[V.goal] = `${s.text} (${p.left} ${Math.max(0, Math.ceil((s.seconds ?? 0) - v[V.held] / rate))}초)`;
+      if (!mark || v[V.lost] > p.lose * rate) {
+        end();
+        tell(p.lost);
+        ctx.emit(p.fail, me.t.ids[me.row]);
+        return;
+      }
+      done = v[V.held] >= (s.seconds ?? 0) * rate;
+    } else if (!s.at) done = !!car;
+    else done = flat(at, spot(s.at)) < p.radius && (!s.car || !!car) && (!s.stop || (!!car && speed < p.slow) || !s.car);
+    if (!done) return;
+    clear();
+    if (s.leave && s.at) ctx.spawn(s.leave, { pos: spot(s.at) });
+    if (v[V.step] + 1 < m.steps.length) {
+      enter(m, v[V.step] + 1);
+      ctx.emit(p.step, me.t.ids[me.row]);
+      return;
+    }
+    v[V.money] += m.reward;
+    v[V.done] += 1;
+    v[V.next] += 1;
+    end();
+    tell(`${p.won}${m.reward}${p.unit}`);
+    ctx.emit(p.win, me.t.ids[me.row]);
+  },
+);
+
 const pan = system({ yaw: ref("numberVar"), rate: num() }, "yaw 변수(카메라가 보는 쪽)를 초당 rate 도씩 돌린다 (타이틀에서 도시를 천천히 둘러본다)", (ctx, p) => {
   ctx.game.vars[p.yaw] = wrapAngle(Number(ctx.game.vars[p.yaw]) + p.rate * ctx.dt);
 });
@@ -187,4 +291,4 @@ const frame = system(
   },
 );
 
-export const systems: SystemRegistry = { walk, drive, ride, dodge, gauge, pan, frame };
+export const systems: SystemRegistry = { walk, drive, ride, dodge, gauge, missions, pan, frame };

@@ -1,4 +1,4 @@
-// Hookwing 전용 시스템 (게임 규칙): 달리기·뛰기·벽 타기·줄 걸기 조종, 활공(날개), 지붕 배달·보석·시간, 줄·날개·조준점 그리기, 길 안내 화살표, 타이틀 카메라 돌리기, 하루의 흐름(낮밤 시계·가로등).
+// Hookwing 전용 시스템 (게임 규칙): 달리기·뛰기·벽 타기·줄 걸기 조종, 활공(날개), 지붕 배달·보석·시간, 줄·날개·조준점 그리기, 타이틀 카메라 돌리기, 하루의 흐름(낮밤 시계·가로등).
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { angleOf, clamp, cosSin, len, wrapAngle } from "../../engine/sim/math.ts";
 import { arr, emits, num, obj, ref, str, system, tags } from "../../engine/sim/params.ts";
@@ -220,27 +220,6 @@ const gear = system(
   },
 );
 
-const guide = system(
-  { tag: ref("component"), arrow: ref("component"), goals: ref("component"), lift: num(), meter: num(), level: num(), above: str(), below: str() },
-  "길 안내: arrow 엔티티를 tag 배달부 위 lift 높이에 두고 goals(배달할 곳)를 가리키게 돌린다. meters 변수 = 거기까지 바닥 거리(px ÷ meter), rise 변수 = 높이 차이 글 (above·below 앞에 m 수, level m 미만이면 빈 글). 갈 곳이 없으면 화살표를 숨긴다",
-  (ctx, p) => {
-    const me = ctx.rows(p.tag)[0];
-    if (!me) return;
-    const at = feet(me.t, me.row), v = vars(ctx.game);
-    const to = ctx.rows(p.goals).map(({ t, row }) => feet(t, row))[0];
-    v[V.meters] = to ? Math.round(flat(to, at) / p.meter) : 0;
-    const up = to ? Math.round((to.z - at.z) / p.meter) : 0;
-    v[V.rise] = up >= p.level ? `${p.above} ${up} m` : up <= -p.level ? `${p.below} ${-up} m` : "";
-    for (const { t, row } of ctx.rows(p.arrow)) {
-      const a = core(t), hz = numCol(t, F.height.z), angle = numCol(t, F.look.angle), alpha = numCol(t, F.look.alpha);
-      [a.x[row], a.y[row]] = [at.x, at.y];
-      if (hz) hz[row] = at.z + p.lift;
-      if (angle && to) angle[row] = angleOf(to.x - at.x, to.y - at.y);
-      if (alpha) alpha[row] = to ? 1 : 0;
-    }
-  },
-);
-
 const glide = system(
   { tag: tags(), sink: num(), brake: num(), lift: num(), cruise: num(), drag: num() },
   "날개: courier.glide 이고 공중인 tag 의 낙하 속력을 sink 까지 초당 brake 씩 줄여 그 lift 배를 앞으로 (cruise 까지, 앞은 가로 속도 쪽, 멈춰 있으면 look.angle). cruise 넘는 가로 속력은 초당 drag 비율씩 준다. 중력 뒤·move3d 앞",
@@ -285,5 +264,5 @@ const daytime = system(
 );
 
 
-export const systems: SystemRegistry = { courier, deliver, gear, glide, guide, pan, daytime };
+export const systems: SystemRegistry = { courier, deliver, gear, glide, pan, daytime };
 

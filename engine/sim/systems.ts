@@ -311,7 +311,7 @@ export const builtinSystems: SystemRegistry = {
         }
       }
     },
-    { stages: (p) => [{ stage: "move", tag: p.tag }, { stage: "sense", tag: p.platforms ?? [] }] }, // 발판은 이미 움직인 뒤여야 한다
+    { topic: "2d", stages: (p) => [{ stage: "move", tag: p.tag }, { stage: "sense", tag: p.platforms ?? [] }] }, // 발판은 이미 움직인 뒤여야 한다
   ),
 
   animate: system(

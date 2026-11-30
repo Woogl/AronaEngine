@@ -130,6 +130,17 @@ test("move3d 상자: 낮은 턱(step 이하)은 걸어 오르고, 높은 상자�
   assert.deepEqual(hero(run(above, 40).s), { x: 120, y: 100, z: 30, vz: 0, ground: true });
 });
 
+test("move3d 상자: 이미 겹친 높은 상자에서 멀어지는 쪽으로는 빠져나가고, 더 파고드는 쪽은 막는다", () => {
+  const tall = { ...def().prefabs, crate: { components: { crate: {}, height: { tall: 30 } }, collider: { w: 40, h: 40 } } };
+  const stuck = (vx: number) => {
+    const d = def({ initial: [{ prefab: "hero", pos: { x: 75, y: 100 } }, { prefab: "crate", pos: { x: 100, y: 100 } }], prefabs: tall });
+    d.prefabs.hero = { ...d.prefabs.hero, vel: { x: vx, y: 0 } };
+    return hero(run(d, 25).s).x;
+  };
+  assert.ok(stuck(-100) < 60, "왼쪽(상자 반대쪽)으로 빠져나간다");
+  assert.equal(stuck(100), 75, "상자 쪽으로는 더 들어가지 못한다");
+});
+
 test("move3d 상자: 올라가다 떠 있는 상자의 밑면에 머리가 닿으면 멈추고 다시 떨어진다", () => {
   const d = def({ initial: [{ prefab: "hero", pos: { x: 120, y: 100 } }, { prefab: "crate", pos: { x: 120, y: 100 } }] }, { components: { hero: {}, height: { vz: 600, tall: 40 } } });
   d.prefabs.crate = { components: { crate: {}, height: { z: 80, tall: 10 } }, collider: { w: 40, h: 40 } };
