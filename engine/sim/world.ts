@@ -512,9 +512,16 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
   const anims = def.animations ?? {};
   for (const t of store.tables) {
     const c = core(t);
+    const fadeFrom = fieldCol(t, "crossfade.prev"), fadeStart = numCol(t, "crossfade.prevStart");
     for (let r = 0; r < t.ids.length; r++) {
       const sp = c.sprite[r];
       if (sp === c.animSprite[r]) continue;
+      // crossfade: 앞 그림이 애니메이션이었으면 그 이름과 시작 틱을 남긴다 (그리기가 앞 자세에서 섞는다)
+      if (fadeFrom && fadeStart) {
+        const prev = c.animSprite[r];
+        fadeFrom[r] = prev !== null && Object.hasOwn(anims, prev) ? prev : "";
+        fadeStart[r] = c.animStart[r] ?? 0;
+      }
       c.animSprite[r] = sp;
       if (sp !== null && Object.hasOwn(anims, sp)) c.animStart[r] = state.sceneTick;
     }

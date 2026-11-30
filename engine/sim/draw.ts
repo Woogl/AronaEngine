@@ -90,12 +90,23 @@ export interface ModelPose {
   clip: string;
   seconds: number;
   loop: boolean;
+  /** 넘어가는 중이면 앞 클립의 자세와 이 클립의 비중 (0 = 앞 클립 그대로, 1 = 이 클립만). 빌트인 crossfade 가 정한다 */
+  from?: { clip: string; seconds: number; loop: boolean; mix: number };
 }
 
 /** sprite 가 모델 애니메이션이면 지금 틀 클립과 시간 (아니면 undefined: 모델은 쉬는 자세) */
-export function currentClip(def: GameDef, sprite: string | null, animStart: number | null, tick: number): ModelPose | undefined {
+export function currentClip(def: GameDef, sprite: string | null, animStart: number | null, tick: number, fade?: { seconds: number; from: string; fromStart: number }): ModelPose | undefined {
   const an = sprite ? def.animations?.[sprite] : undefined;
-  return an && "clip" in an ? { clip: an.clip, seconds: ((tick - (animStart ?? 0)) / def.tickRate) * (an.speed ?? 1), loop: an.loop !== false } : undefined;
+  if (!an || !("clip" in an)) return undefined;
+  const since = (tick - (animStart ?? 0)) / def.tickRate;
+  const pose: ModelPose = { clip: an.clip, seconds: since * (an.speed ?? 1), loop: an.loop !== false };
+  // crossfade: 바꾼 뒤 fade.seconds 동안 앞 클립(fade.from)에서 이 클립으로 비중을 옮긴다 (같은 모델의 클립끼리만)
+  const prev = fade && fade.from && fade.seconds > 0 && since < fade.seconds && Object.hasOwn(def.animations ?? {}, fade.from) ? def.animations?.[fade.from] : undefined;
+  if (prev && "clip" in prev && prev.model === an.model) {
+    const k = Math.max(0, since) / fade!.seconds, mix = k * k * (3 - 2 * k);
+    pose.from = { clip: prev.clip, seconds: ((tick - fade!.fromStart) / def.tickRate) * (prev.speed ?? 1), loop: prev.loop !== false, mix };
+  }
+  return pose;
 }
 
 /** 애니메이션을 시작한 지 ms 가 지났을 때의 프레임 번호. loop 가 false 면 마지막 프레임에서 멈춘다 */
@@ -413,7 +424,8 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     if (is3d(sp)) {
       // 3D 그림: 발 자리에 놓는다. 3D 씬이 아니면 그리지 않고 (처음 엔티티는 검증기가 막는다), 붙은 UI(label 등)도 그리지 않는다
       if (!meshes) return;
-      const pose = "model" in sp ? currentClip(def, c.sprite[r], c.animStart[r], tick) : undefined;
+      const fs = dc.fadeSeconds?.[r];
+      const pose = "model" in sp ? currentClip(def, c.sprite[r], c.animStart[r], tick, fs ? { seconds: fs, from: String(dc.fadeFrom?.[r] ?? ""), fromStart: dc.fadeStart?.[r] ?? 0 } : undefined) : undefined;
       const z = dc.z?.[r] ?? 0, tw = dc.tiltW?.[r];
       if (tw === undefined || !dc.tiltX || !dc.tiltY || !dc.tiltZ) {
         // tilt 가 없으면 look.angle 만큼 z 축 둘레로 (발 자리는 그대로)
@@ -487,7 +499,8 @@ function meshBatcher() {
       let b = last;
       // 바로 앞 입체와 같은 묶음이면 찾지 않는다 (자세가 있는 모델은 시간까지 같아야 하므로 늘 찾는다)
       if (!b || b.mesh !== mesh || b.color !== color || b.unlit !== unlit || pose || b.pose) {
-        const key = `${unlit ? "unlit|" : ""}${pose ? `${color}|${pose.clip}|${pose.loop}|${pose.seconds}` : color}`;
+        const f = pose?.from;
+        const key = `${unlit ? "unlit|" : ""}${pose ? `${color}|${pose.clip}|${pose.loop}|${pose.seconds}${f ? `|${f.clip}|${f.loop}|${f.seconds}|${f.mix}` : ""}` : color}`;
         let m = byMesh.get(mesh);
         if (!m) byMesh.set(mesh, (m = new Map()));
         b = m.get(key);
@@ -532,6 +545,9 @@ const drawCols = (t: Table) => ({
   tiltZ: numCol(t, "tilt.z"),
   tiltW: numCol(t, "tilt.w"),
   unlit: t.components.includes("unlit"),
+  fadeSeconds: numCol(t, "crossfade.seconds"),
+  fadeFrom: fieldCol(t, "crossfade.prev"),
+  fadeStart: numCol(t, "crossfade.prevStart"),
 });
 
 /** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 그림 상자의 가운데(그림이 없으면 pos)를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */
