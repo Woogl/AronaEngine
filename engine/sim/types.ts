@@ -149,6 +149,7 @@ export interface UiStyle {
   button?: { w?: number; h?: number; color?: string; sprite?: string; outline?: string; gap?: number }; // sprite: 바탕 그림 (slice 그림, color 대신), outline: 포커스 테두리 색, gap: 메뉴에서 버튼 사이
   panel?: { color?: string; sprite?: string }; // 패널 바탕 (sprite: slice 그림, color 대신)
   slider?: { fill?: string; pad?: number }; // 슬라이더(ui_slider)의 채움 색, 채움과 가장자리 사이
+  tip?: { w?: number; h?: number }; // 설명 상자(ui_tip) 크기 (바탕은 panel)
 }
 
 /** 버튼 위젯: 글 + 고르면 할 일 (goto·push·pop·emit 중 하나) */
@@ -160,6 +161,7 @@ export interface WidgetButton {
   emit?: string; // 이 이벤트를 낸다 (a=버튼). 게임 시스템이 읽어 처리한다
   w?: number; // 너비 (기본: ui.button.w)
   focused?: boolean; // 처음 포커스 (menu 는 첫 버튼)
+  tip?: string; // 포커스된 동안 설명 상자(ui_tip)에 보일 글 ({변수}·{@문자열 키})
 }
 
 /** 슬라이더 위젯: 숫자 변수 하나를 left/right·누르기·끌기로 바꾼다 (소리 크기 등) */
@@ -172,6 +174,7 @@ export interface WidgetSlider {
   emit?: string; // 값이 바뀌면 내는 이벤트 (a=슬라이더)
   w?: number; // 너비 (기본: ui.button.w)
   focused?: boolean; // 처음 포커스
+  tip?: string; // 포커스된 동안 설명 상자(ui_tip)에 보일 글
 }
 
 /** 목록 위젯: 게임이 만든 칸(자식 엔티티)을 줄지어 넘기는 상자 (키트 ui_list, 빌트인 list 컴포넌트·시스템) */

@@ -71,7 +71,7 @@ test("focus: confirm 을 새로 누르면 포커스된 버튼으로 event, 같�
   assert.deepEqual(events(seen[4], "select"), [b]);
 });
 
-test("focus: tap 을 누른 자리가 버튼 안이면 그 버튼으로 옮기고 바로 고른다, 버튼 밖이면 아무 일도 없다", () => {
+test("focus: tap 을 누른 자리가 버튼 안이면 그 버튼으로 옮기고 바로 고른다, 버튼 밖이면 아무 일도 없다, 올라서기만 하면 포커스만 옮긴다", () => {
   const d = base();
   const seen = run(d, [[], ["tap", "@100,100"], [], ["tap", "@60,125"], ["@150,50"]]);
   const [a, , c] = entities(seen[0]).map((e) => e.id);
@@ -80,7 +80,8 @@ test("focus: tap 을 누른 자리가 버튼 안이면 그 버튼으로 옮기�
   assert.deepEqual(focused(seen[3]), [c]);
   assert.deepEqual(events(seen[3], "select"), [c]);
   assert.deepEqual(events(seen[3], "move"), [c]);
-  assert.deepEqual(focused(seen[4]), [c], "누르지 않고 지나가기만 하면 그대로");
+  assert.deepEqual(focused(seen[4]), [entities(seen[0])[1].id], "누르지 않고 올라서기만 하면 포커스만 옮긴다 (hover)");
+  assert.deepEqual(events(seen[4], "select"), [], "고르지는 않는다");
 });
 
 test("focus: 프리팹에 focused: true 를 준 버튼부터 시작하고, 포커스는 State 에 있어 같은 입력이면 같은 해시", () => {
@@ -195,4 +196,55 @@ test("UI 감사: 화면 밖·겹침·방향 키로 닿지 않는 버튼을 알�
   const at = [[47, 91], [102, 143], [52, 107], [163, 32], [28, 124]].map(([x, y]) => ({ prefab: "dot", pos: { x, y } }));
   const far: GameDef = { ...d, prefabs: { ...d.prefabs, dot: { collider: { w: 10, h: 10 }, components: { button: {} } } }, initial: at };
   assert.deepEqual(uiProblems(createState(far, 1), far), ["씬 (없음): 버튼 4(dot) 에 방향 키로 닿지 않는다 (처음 포커스 버튼 1(dot) 에서)"]);
+});
+
+test("focus: 포인터가 새로 올라선 버튼으로 포커스를 옮기고(hover), 멈춘 포인터는 방향 키 포커스를 빼앗지 않는다", () => {
+  const d = base();
+  // 첫 포인터(@10,10)는 지난 자리를 모르므로 움직임이 아니다. 그 뒤로 움직인 틱에만 그 아래 버튼으로
+  const seen = run(d, [["@150,50"], ["@10,10"], ["@150,50"], ["@150,50"], ["down", "@150,50"], ["@150,50"], ["@50,120"], ["@10,10"], ["@150,50"]]);
+  const [a, b, c] = entities(seen[0]).map((e) => e.id);
+  assert.deepEqual(seen.map((s) => focused(s)[0]), [a, a, b, b, c, c, c, c, b]);
+  assert.deepEqual(events(seen[2], "move"), [b], "hover 도 moveEvent");
+  assert.deepEqual(events(seen[2], "select"), [], "올라서기만으로는 고르지 않는다");
+});
+
+test("focus: 포커스된 버튼의 tip 을 설명 상자(ui_tip)에 쓰고 버튼 옆(자리가 없으면 아래·위)에 놓으며, tip 이 없으면 숨긴다", () => {
+  const d: GameDef = {
+    ...base(),
+    initial: [],
+    widgets: [
+      { x: 100, y: 40, button: { text: "a", emit: "x", tip: "{coins} 개", focused: true } },
+      { x: 100, y: 170, button: { text: "b", emit: "x", w: 100 } },
+    ],
+    ui: { button: { h: 40 }, tip: { w: 120, h: 30 } },
+  };
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  const seen = run(d, [[], [], ["down"], ["up"]]);
+  const tip = (s: State) => entities(s).find((e) => "tooltip" in e.components)!;
+  const t1 = tip(seen[1]);
+  assert.deepEqual([t1.pos.x, t1.pos.y, t1.components.label.text, t1.components.look.alpha], [100, 40 + 20 + 6 + 15, "{coins} 개", 1]);
+  assert.equal(tip(seen[2]).components.look.alpha, 0, "tip 없는 버튼");
+  assert.ok(buildFrame(d, seen[1]).cmds.some((c) => c.k === "text" && c.text === "3 개"), "글의 {변수} 를 채워 그린다");
+  // 아래 버튼(y 170)에 tip 을 주면 아래로는 화면(200) 밖이라 위에
+  d.widgets![1].button!.tip = "아래";
+  const s = run(d, [[], [], ["down"], []])[3];
+  assert.deepEqual([tip(s).pos.y, tip(s).components.look.alpha], [170 - 20 - 6 - 15, 1]);
+  // 넓은 화면이면 옆(오른쪽, 오른쪽이 모자라면 왼쪽)
+  const wide = { ...d, world: { ...d.world, width: 600 }, view: { width: 600, height: 200 } };
+  const w1 = tip(run(wide, [[], []])[1]);
+  assert.deepEqual([w1.pos.x, w1.pos.y], [100 + 120 + 6 + 60, 40]);
+  const wideR = { ...wide, widgets: wide.widgets!.map((w) => ({ ...w, x: 500 })) };
+  assert.deepEqual(tip(run(wideR, [[], []])[1]).pos.x, 500 - 120 - 6 - 60);
+  const none = { ...d, widgets: d.widgets!.map((w) => ({ ...w, button: { ...w.button!, tip: undefined } })) };
+  assert.ok(!run(none, [[]])[0].ecs.tables.some((t) => t.cols["tooltip"] !== undefined || Object.keys(t.cols).some((k) => k.startsWith("tooltip"))), "tip 이 없으면 설명 상자도 없다");
+});
+
+test("focus: 멈춘 포인터 아래로 버튼이 생기거나 넘어와도 포커스를 빼앗지 않고, 누른 채 끄는 동안은 옮기지 않는다", () => {
+  const d = base();
+  // 씬 시작: 포인터가 b 위에 가만히 있어도 처음 포커스(a) 그대로
+  const still = run(d, [["@150,50"], ["@150,50"], ["@150,50"]]);
+  assert.deepEqual(still.map((s) => focused(s)[0]), Array(3).fill(entities(still[0])[0].id));
+  // 누른 채(tap) b 위로 끌어도 포커스는 그대로 (슬라이더 끌기를 놓지 않게)
+  const drag = run(d, [["@10,10"], ["tap", "@10,10"], ["tap", "@150,50"], ["tap", "@150,60"]]);
+  assert.deepEqual(drag.map((s) => focused(s)[0]), Array(4).fill(entities(drag[0])[0].id));
 });
