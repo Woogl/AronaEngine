@@ -182,17 +182,18 @@ const stageButtons = system(
 const rope = system(
   { tag: ref("component"), hooks: ref("component"), reach: num(), action: ref("action"), fling: num(), letGo: num(), line: ref("prefab"), grabEvent: emits() },
   "줄이 없는 tag 엔티티가 공중에 있고 hooks 엔티티가 앞(오른쪽) reach 안이면 그 고리에 tether 를 그 거리 길이로 걸고 line 프리팹(rope_line.owner = 몸)을 만들어 grabEvent(a=몸, b=고리). " +
-    "달리는 힘이 줄을 앞으로 감아 올려 고리 앞으로 줄 길이 × letGo 넘게 나가거나 땅에 서면 놓는다. 매달린 동안 action 을 눌렀으면 (runner.release 에 기억) 놓을 때 위로 적어도 fling 으로 튄다. jump 뒤, tether 앞에 둔다",
+    "달리는 힘이 줄을 앞으로 감아 올려 고리 앞으로 줄 길이 × letGo 넘게 나가거나 땅에 서면 놓는다. 매달린 동안 action 을 눌렀으면 (runner.release 에 기억) 놓을 때 위로 적어도 fling 으로 튄다. 매달린 동안 runner.hang = 1 (jump 의 skipIf 로 점프를 막는다). jump 앞, tether 앞에 둔다",
   (ctx, p) => {
     for (const t of ctx.tables(p.tag)) {
-      const c = core(t), on = fieldCol(t, F.tether.on), ax = numCol(t, F.tether.x), ay = numCol(t, F.tether.y), length = numCol(t, F.tether.length), want = numCol(t, F.runner.release);
-      if (!on || !ax || !ay || !length || !want) continue;
+      const c = core(t), on = fieldCol(t, F.tether.on), ax = numCol(t, F.tether.x), ay = numCol(t, F.tether.y), length = numCol(t, F.tether.length), want = numCol(t, F.runner.release), hang = numCol(t, F.runner.hang);
+      if (!on || !ax || !ay || !length || !want || !hang) continue;
       for (let r = 0; r < t.ids.length; r++) {
         if (on[r]) {
           if (ctx.pressed.has(p.action)) want[r] = 1; // 누른 것은 기억했다가 놓을 때 튀어 오른다
           const ahead = c.x[r] - ax[r];
           if (ahead >= length[r] * p.letGo || c.onGround[r]) on[r] = false;
           if (!on[r] && want[r]) c.vy[r] = Math.min(c.vy[r], -p.fling);
+          hang[r] = on[r] ? 1 : 0;
           continue;
         }
         if (c.onGround[r]) continue;
@@ -202,7 +203,7 @@ const rope = system(
           if (dx > 0 && d <= bd) [best, bx, by, bd] = [id, h.x[row], h.y[row], d];
         }
         if (!best) continue;
-        [on[r], ax[r], ay[r], length[r], want[r]] = [true, bx, by, bd, 0];
+        [on[r], ax[r], ay[r], length[r], want[r], hang[r]] = [true, bx, by, bd, 0, 1];
         const id = ctx.spawn(p.line, { pos: { x: (c.x[r] + bx) / 2, y: (c.y[r] + by) / 2 } });
         ctx.setField(id, F.rope_line.owner, t.ids[r]);
         ctx.emit(p.grabEvent, t.ids[r], best);

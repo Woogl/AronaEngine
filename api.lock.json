@@ -1028,6 +1028,7 @@
     "system jump.jump",
     "system jump.jumpCut",
     "system jump.jumpEvent",
+    "system jump.skipIf",
     "system jump.tag",
     "system knockback",
     "system knockback.axes",
