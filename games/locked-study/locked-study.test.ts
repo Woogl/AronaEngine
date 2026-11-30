@@ -1,0 +1,68 @@
+// 게임 계약 테스트: 공통 계약 + 방 탈출 한 판 (숙련 봇이 쿠션 → 열쇠 → 서랍 → 드라이버 → 액자 → 쪽지 맞추기 → 키패드 → 문 순서로 나간다, 가만히 있으면 못 나간다, 열쇠 없이는 서랍이 안 열린다, 틀린 번호로는 문이 안 열린다, 한 단계마다 저장한다).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fieldCol } from "../../engine/sim/ecs.ts";
+import { runHeadless, type Policy } from "../../engine/sim/headless.ts";
+import type { State } from "../../engine/sim/types.ts";
+import { gameContract } from "../../engine/test/contract.ts";
+import { visit } from "./bots.ts";
+import { C, V, vars } from "./components.gen.ts";
+import * as game from "./index.ts";
+
+const { bots, def, systems } = game;
+const MAX = 60 * 60;
+
+/** 살아 있는 spot 들의 id */
+const spotIds = (s: State) => s.ecs.tables.filter((t) => t.components.includes(C.spot)).flatMap((t) => t.ids.map((_, r) => String(fieldCol(t as never, "spot.id")?.[r])));
+
+gameContract(game, { bot: "solver" });
+
+for (const seed of [1, 2]) {
+  test(`숙련 봇 (seed ${seed}): 단서를 차례로 풀어 키패드 암호를 넣고 열린 문으로 나간다`, () => {
+    const r = runHeadless(def, systems, { seed, maxTicks: MAX, policy: bots.solver });
+    assert.equal(r.status, "won", `결과 ${r.status}, 단계 ${vars(r.final)[V.stage]}`);
+    const types = new Set(r.events.map((e) => e.type));
+    for (const t of ["pickup", "opened", "joined", "beep", "unlocked"]) assert.ok(types.has(t), `${t} 이벤트 없음`);
+  });
+}
+
+test("암호: 판마다(seed) 네 자리 숫자가 새로 정해진다", () => {
+  const code = (seed: number) => String(vars(runHeadless(def, systems, { seed, maxTicks: 30, policy: bots.idle }).final)[V.code]);
+  assert.match(code(1), /^[1-9]\d{3}$/);
+  assert.notEqual(code(1), code(2));
+});
+
+test("가만히: 아무것도 조사하지 않으면 문이 잠긴 채 끝나지 않는다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 30, policy: bots.idle });
+  assert.equal(r.status, "playing");
+  assert.equal(vars(r.final)[V.doorOpen], false);
+});
+
+test("잠긴 서랍: 열쇠 없이 서랍을 조사하면 잠겼다고만 하고 열리지 않는다", () => {
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 8, policy: visit("drawer") });
+  assert.ok(r.events.some((e) => e.type === "locked"), "locked 이벤트 없음");
+  assert.ok(!r.events.some((e) => e.type === "opened"));
+  assert.ok(spotIds(r.final).includes("drawer"), "서랍이 열렸다");
+  assert.equal(vars(r.final)[V.inv], "");
+});
+
+test("쿠션: 들추면 그 밑의 열쇠가 보이고, 주우면 가방에 들어가며 진행이 저장된다", () => {
+  const policy: Policy = (s, d) => (vars(s)[V.inv] ? [] : visit(spotIds(s).includes("pillow") ? "pillow" : "key")(s, d));
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 10, policy });
+  assert.equal(vars(r.final)[V.inv], "key");
+  assert.ok(!spotIds(r.final).includes("key"), "주운 열쇠가 방에 남았다");
+  assert.equal(r.final.saves[0]?.[V.inv], "key", "저장 슬롯에 열쇠가 없다");
+});
+
+test("키패드: 틀린 번호를 넣으면 지워지고 문은 잠긴 채다", () => {
+  const policy: Policy = (s, d) => {
+    if (s.scene !== "keypad") return visit("keypad")(s, d);
+    const code = String(vars(s)[V.code]), wrong = `${code.slice(0, 3)}${(Number(code[3]) + 1) % 10}`;
+    const typed = String(vars(s)[V.typed]), next = typed.length < 4 ? wrong[typed.length] : "확인";
+    const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "지움", "0", "확인"], i = keys.indexOf(next);
+    return s.tick % 2 ? [`@${400 + 80 * (i % 3)},${200 + 70 * Math.floor(i / 3)}`, "click"] : [];
+  };
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 10, policy });
+  assert.ok(r.events.some((e) => e.type === "wrong"), "wrong 이벤트 없음");
+  assert.equal(vars(r.final)[V.doorOpen], false);
+});

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"height":{"tall":34},"look":{"angle":0},"spot":{"id":"cactus","say":"선인장 살펴보기"},"block":{}},
+  "collider": {"w":30,"h":30},
+  "sprite": "cactus_medium_a"
+}

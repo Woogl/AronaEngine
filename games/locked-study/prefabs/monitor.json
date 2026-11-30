@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"height":{"tall":44,"z":40},"look":{"angle":0},"spot":{"id":"monitor","say":"모니터 보기"}},
+  "collider": {"w":10,"h":50},
+  "sprite": "monitor"
+}

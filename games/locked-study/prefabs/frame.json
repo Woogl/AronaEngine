@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"tall":48,"z":90},
+    "look": {"angle":90},
+    "spot": {"id":"frame","say":"액자 살펴보기"},
+    "picture": {},
+    "tween": {"ticks":-100000000}
+  },
+  "collider": {"w":80,"h":10},
+  "sprite": "pictureframe_large_b"
+}
