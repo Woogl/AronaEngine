@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { entities } from "../../engine/sim/ecs.ts";
 import { runHeadless, type Policy } from "../../engine/sim/headless.ts";
 import { gameContract } from "../../engine/test/contract.ts";
-import { angleOf } from "../../engine/sim/math.ts";
+import { angleOf, wrapAngle } from "../../engine/sim/math.ts";
 import type { State } from "../../engine/sim/types.ts";
 import { C, V, vars } from "./components.gen.ts";
 import * as game from "./index.ts";
@@ -50,7 +50,7 @@ test("과녁: 그림의 아래쪽·가장자리를 겨눠 쏴도 맞고, 셋을 
     const at = { x: t.pos.x + side, y: t.pos.y, z: h.z + h.tall / 4 };
     const dist = Math.sqrt((at.x - me.pos.x) * (at.x - me.pos.x) + (at.y - me.pos.y) * (at.y - me.pos.y));
     const v = vars(s);
-    const dy = (((angleOf(at.x - me.pos.x, at.y - me.pos.y) - v[V.yaw]) % 360) + 540) % 360 - 180;
+    const dy = wrapAngle(angleOf(at.x - me.pos.x, at.y - me.pos.y) - v[V.yaw]);
     const dp = angleOf(dist, eye - at.z) - v[V.pitch];
     const out = [`^${Math.trunc(dy / sens)},${Math.trunc(dp / sens)}`];
     if (Math.abs(dy) < 0.5 && Math.abs(dp) < 0.5) out.push("fire");
@@ -85,7 +85,7 @@ test("레일: 걷는 키가 없고, 첫 방을 되찾으면 손을 놓아도 둘
   assert.equal(v[V.room], 1);
   assert.ok(Math.abs(me.x - rooms[1].sx) + Math.abs(me.y - rooms[1].sy) < 1e-6, `서는 자리 ${JSON.stringify(me)}`);
   assert.ok(v[V.wave] >= 0, "둘째 방 웨이브가 시작되지 않았다");
-  assert.ok(Math.abs(((v[V.yaw] - rooms[1].face + 540) % 360) - 180) < 1, `보는 방향 ${v[V.yaw]}`);
+  assert.ok(Math.abs(wrapAngle(v[V.yaw] - rooms[1].face)) < 1, `보는 방향 ${v[V.yaw]}`);
   assert.ok(r.events.some((e) => e.type === "pickup"), "길 위의 소총을 줍지 않았다");
 });
 

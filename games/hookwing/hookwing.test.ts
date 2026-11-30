@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { entitiesWith, entityCount } from "../../engine/sim/ecs.ts";
-import { angleOf } from "../../engine/sim/math.ts";
+import { angleOf, wrapAngle } from "../../engine/sim/math.ts";
 import { tileSpawns } from "../../engine/sim/tilemap.ts";
 import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { gameContract } from "../../engine/test/contract.ts";
@@ -116,7 +116,7 @@ test("화살표가 배달할 곳을 가리키고, 남은 거리와 높이 차이
   const s = started().wait(2);
   const drop = entitiesWith(s.state, C.drop)[0], me = hero(s.state), arrow = entitiesWith(s.state, C.arrow)[0];
   const want = angleOf(drop.pos.x - me.pos.x, drop.pos.y - me.pos.y);
-  const diff = (((Number(arrow.components.look.angle) - want) % 360) + 540) % 360 - 180;
+  const diff = wrapAngle(Number(arrow.components.look.angle) - want);
   assert.ok(Math.abs(diff) < 1, `화살표 ${Number(arrow.components.look.angle)} / 바란 쪽 ${want}`);
   assert.equal(arrow.components.look.alpha, 1);
   assert.equal(vars(s.state)[V.meters], Math.round(flat(drop.pos, me.pos) / signs.meter));

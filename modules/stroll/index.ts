@@ -12,7 +12,7 @@ const WALKER: ComponentDecl = {
 
 const stroll = system(
   { tag: tags(), spots: ref("component"), yieldTo: ref("component"), speed: num(), rest: num(), reach: num(), yield: num(), roam: opt(num()) },
-  "tag 엔티티(walker 컴포넌트)가 spots 자리 사이를 걸어 다닌다: 자리에 닿으면 rest 틱 쉬고, 다른 자리 하나를 무작위로 골라 (roam 을 주면 그 거리 안, 길 끝이 reach 안에 닿는 자리만. 자리 엔티티가 사라져도 그 좌표로 간다) 길 찾기(ctx.path)의 첫 점 쪽으로 speed 로 걷는다. yieldTo 엔티티가 yield 안에 있으면 멈춰 선다. walker.state 는 walk·idle",
+  "tag 엔티티(walker 컴포넌트)가 spots 자리 사이를 걸어 다닌다: 자리에 닿으면 rest 틱 쉬고, 다른 자리 하나를 무작위로 골라 (roam 을 주면 그 거리 안에서만. 길 끝이 reach 안에 닿는 자리만. 자리 엔티티가 사라져도 그 좌표로 간다) 길 찾기(ctx.path)의 첫 점 쪽으로 speed 로 걷는다. yieldTo 엔티티가 yield 안에 있으면 멈춰 선다. walker.state 는 walk·idle",
   (ctx, p) => {
     const spots = ctx.rows(p.spots).map(({ t, row }) => ({ x: core(t).x[row], y: core(t).y[row] }));
     const yielders = ctx.rows(p.yieldTo).map(({ t, row }) => ({ x: core(t).x[row], y: core(t).y[row] }));
