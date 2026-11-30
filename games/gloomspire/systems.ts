@@ -1,7 +1,7 @@
 // Gloomspire 전용 시스템 (게임 규칙): 구역 도착·칼 공격·적 행동·보스·피해·유물·문. 빌트인·기능 모듈은 game.json systems 의 use 로만 켠다.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { angleOf, clamp, cosSin, len, wrapAngle } from "../../engine/sim/math.ts";
-import { arr, dict, emits, num, obj, opt, ref, str, system } from "../../engine/sim/params.ts";
+import { arr, dict, emits, entry, num, obj, opt, ref, str, system } from "../../engine/sim/params.ts";
 import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import { groundAt, hazardAt, solidAt, tileAt } from "../../engine/sim/tilemap.ts";
 import type { Ctx, Entity, SystemRegistry } from "../../engine/sim/types.ts";
@@ -492,13 +492,13 @@ const demonAI = system(
  * 보스 방 (rules 뒤): rooms 중 지금 구역(area)의 것마다. room = [왼칸, 윗줄, 오른칸, 아랫줄].
  * 첫 틱에 이미 쓰러뜨린(down 변수) 보스(tag 컴포넌트 엔티티)를 지운다. 주인공이 아직 안 쓰러뜨린 방 안에 들어서면 깨어나(bossRoom = 몇 번째 방 + 1), lord 프리팹이 있으면 at 칸에 부르고,
  * seals 칸마다 seal 을 세워(모두 발이 그 칸 바닥) 방을 닫고 wakeEvent. 깨어난 동안 보스 체력을 bossName·bossHp·bossMax 에 적는다 (bossMax 0 이면 HUD 막대가 숨는다).
- * 보스가 모두 사라지면(쓰러짐: 깨어난 방이거나, 처음부터 놓인 보스면 방 밖에서 쓰러뜨려도) down 변수를 켜고 drop 칸에 trophy 와 heal 을 놓고 돌기둥을 걷고 downEvent.
+ * 보스가 모두 사라지면(쓰러짐: 깨어난 방이거나, 처음부터 놓인 보스면 방 밖에서 쓰러뜨려도) down 변수를 켜고 drop 칸에 trophy·heal 과 그 위에 jade 를 jades 개(jadeGap 간격, jadeRise px 위) 놓고 돌기둥을 걷고 downEvent.
  * 한 번에 한 방만 깨어나므로 씬의 seal 은 모두 그 방의 것이다. 돌기둥이 없는 방은 주인공이 나가면 잠든다
  */
 const arenas = system(
   {
     rooms: arr(obj({ area: str(), name: str(), room: arr(num()), seals: arr(arr(num())), lord: opt(ref("prefab")), at: opt(arr(num())), tag: ref("component"), down: ref("numberVar"), trophy: ref("prefab"), drop: arr(num()) })),
-    seal: ref("prefab"), heal: ref("prefab"), poof: ref("prefab"), wakeEvent: emits(), downEvent: emits(),
+    seal: ref("prefab"), heal: ref("prefab"), jade: ref("prefab"), jades: num(), jadeGap: num(), jadeRise: num(), poof: ref("prefab"), wakeEvent: emits(), downEvent: emits(),
   },
   "보스 방: 들어서면 보스를 부르고 돌기둥으로 방을 닫고 체력 막대를 띄우고, 쓰러뜨리면 유물을 놓고 방을 연다. rules 뒤에 둔다",
   (ctx, p) => {
@@ -515,6 +515,8 @@ const arenas = system(
         ctx.game.vars[a.down] = 1;
         ctx.spawn(a.trophy, { pos: standAt(a.trophy, a.drop) });
         ctx.spawn(p.heal, { pos: standAt(p.heal, a.drop) });
+        const at = standAt(p.jade, a.drop);
+        for (let k = 0; k < p.jades; k++) ctx.spawn(p.jade, { pos: { x: at.x + (k - (p.jades - 1) / 2) * p.jadeGap, y: at.y - p.jadeRise } });
         for (const t of ctx.tables(C.seal))
           for (const id of t.ids) {
             ctx.spawn(p.poof, { at: id });
@@ -987,6 +989,9 @@ const souls = system(
   }
   v[V.soulLine] = "";
   const fx: Record<string, number> = { heart: 0, edge: 0, leech: 0, spring: 1, fins: 0, nose: 0 };
+  // 영혼 칸(soulSlots)은 제단 저장으로 되돌아가지만 낀 영혼(soulPassive)은 save.vars 라 남으니, 칸보다 많이 낀 것은 뒤쪽만 남긴다
+  const worn = listOf(v[V.soulPassive]);
+  if (worn.length > v[V.soulSlots]) v[V.soulPassive] = listText(worn.slice(worn.length - v[V.soulSlots]));
   for (const name of listOf(v[V.soulPassive])) {
     const sd = soulOf(ctx, name);
     if (!sd || !(sd.effect in fx)) continue;
@@ -1006,7 +1011,7 @@ const souls = system(
     if (!edge || !fins || !cd || !stun || !climb || !toss) continue;
     for (let r = 0; r < t.ids.length; r++) {
       const id = t.ids[r];
-      edge[r] = fx.edge + v[V.edgeForest] + v[V.edgeHall]; // 불꽃 칼날 영혼 + 숨은 방의 칼날
+      edge[r] = fx.edge + v[V.edgeForest] + v[V.edgeHall] + v[V.edgeShop]; // 불꽃 칼날 영혼 + 숨은 방의 칼날 + 가게 숫돌
       fins[r] = fx.fins;
       if (cd[r] > 0) cd[r] -= 1;
       if (fx.spring !== 1) for (const e of ctx.events(p.jumpEvent)) if (e.a === id) c.vy[r] *= fx.spring;
@@ -1092,7 +1097,7 @@ const soulMenu = system(
 );
 
 /**
- * 게임 규칙: 칼날·던진 단검이 적을 베면(strike) 체력 -slash.dmg·blade.dmg (한 번 휘두름·한 자루에 한 번, 단검은 꽂히면 사라진다, 꿰뚫는 영혼 기술은 적마다 blade.rehit 틱에 한 번), 0 이면 poof·killEvent·가끔 heal 을 떨어뜨림
+ * 게임 규칙: 칼날·던진 단검이 적을 베면(strike) 체력 -slash.dmg·blade.dmg (한 번 휘두름·한 자루에 한 번, 단검은 꽂히면 사라진다, 꿰뚫는 영혼 기술은 적마다 blade.rehit 틱에 한 번), 0 이면 poof·killEvent·가끔 heal·jade(푸른 보석, jadeChance 확률로 jadeRise px 위에)를 떨어뜨림
  * (악마면 dying, 보스 방의 보스를 쓰러뜨린 뒤의 일은 arenas).
  * 아래 찍기(hero.aim 3)로 베면 주인공이 bounce 로 튀어 오른다. 맞으면(hurt) 체력 -1·밀려남·대시 끊김, 용암(burn)은 체력 -1 후 마지막에 선 땅으로. 체력 0 이면 쓰러져(fallen) deathTicks 뒤 마지막으로 쉰 제단의 판으로 (없으면 그 구역 입구에서 다시). 제단(rest)에 들어서면 체력을 채우고 slot 에 저장한다.
  * 해골 더미(crack)는 아래 찍기로만 부서지고 (아니면 bonesHint), 살점 막은 던진 단검(dagger 가 닿으면 pierce)으로만 열리고 (membraneOpen·openEvent, 칼로 베면 membraneHint), 안내 자리(hint)에 들어서면 hint.text 를 띄운다.
@@ -1103,7 +1108,7 @@ const rules = system(
   {
     poof: ref("prefab"), spark: ref("prefab"), fallen: ref("prefab"), heal: ref("prefab"), healChance: num(), deathTicks: num(), bannerTicks: num(),
     relic: ref("scene"), ending: ref("scene"), killEvent: emits(), bossEvent: ref("event"), veilHint: str(), staggerEvent: emits(), heavyStaggerEvent: emits(), scaldEvent: emits(), bounce: num(), bonesHint: str(), crackEvent: emits(),
-    membraneHint: str(), tossTicks: num(), openEvent: emits(), soulOrb: ref("prefab"), soulChance: num(), soulRise: num(), soulMenuHint: str(), up: ref("action"), slot: num(), restText: str(), wakeText: str(), chipEvent: emits(),
+    membraneHint: str(), tossTicks: num(), openEvent: emits(), soulOrb: ref("prefab"), soulChance: num(), soulRise: num(), soulMenuHint: str(), up: ref("action"), slot: num(), restText: str(), wakeText: str(), chipEvent: emits(), jade: ref("prefab"), jadeChance: num(), jadeRise: num(),
   },
   "베기·피해·용암·쓰러짐과 다시 시작·유물·문·보스 처치와 기록을 처리한다",
   (ctx, p) => {
@@ -1147,6 +1152,7 @@ const rules = system(
       }
       ctx.spawn(p.poof, { at: e.b });
       if (ctx.rng.next() < p.healChance) ctx.spawn(p.heal, { at: e.b });
+      if (foe && ctx.rng.next() < p.jadeChance) ctx.spawn(p.jade, { pos: { x: foe.pos.x, y: foe.pos.y - p.jadeRise } });
       if (foe) dropSoul(ctx, foe, p.soulOrb, p.soulChance, p.soulRise);
       ctx.emit(p.killEvent, e.b);
       ctx.destroy(e.b);
@@ -1276,6 +1282,10 @@ const rules = system(
       }
       if (kind === 1) {
         v[V.hp] = Math.min(v[V.maxHp], v[V.hp] + 1);
+        continue;
+      }
+      if (kind === 15) {
+        v[V.jades] += 1;
         continue;
       }
       if (kind === 2) {
@@ -1431,4 +1441,48 @@ const resume = system(
   },
 );
 
-export const systems: SystemRegistry = { resume, arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, cavernFoes, ogreAI, lampAI, demonAI, blades, rules, arenas, souls, soulMenu };
+/**
+ * 마을 사람: up 을 새로 누를 때 땅에 선 주인공이 npc 와 겹쳐 있으면 talk 변수에 npc.who 를 적고 talk 씬을 올린다. npc 는 주인공 쪽을 본다
+ */
+const npcs = system({ up: ref("action"), talk: ref("scene") }, "마을 사람: 겹친 채 ↑ 를 누르면 말을 건다(talk 씬). 사람은 주인공을 본다", (ctx, p) => {
+  const h = heroAt(ctx);
+  const hb = h && ctx.get(h.id);
+  if (!h || !hb) return;
+  for (const t of ctx.tables(C.npc)) {
+    const c = core(t);
+    const who = fieldCol(t, F.npc.who);
+    for (let r = 0; r < t.ids.length; r++) {
+      c.facing[r] = sign(h.x - c.x[r]);
+      const touching = Math.abs(h.x - c.x[r]) < (c.w[r] + hb.collider.w) / 2 && Math.abs(h.y - c.y[r]) < (c.h[r] + hb.collider.h) / 2;
+      if (touching && hb.onGround && ctx.pressed.has(p.up)) {
+        vars(ctx.game)[V.talk] = String(who?.[r] ?? "");
+        ctx.push(p.talk);
+        return;
+      }
+    }
+  }
+});
+
+/**
+ * 대화 (talk 씬): 첫 틱에 talk 가 guide 면 hints 중 until 변수가 아직 거짓인 첫 대사(다 참이면 lastHint), 아니면 lines[talk] 를 대화창에 건다.
+ * buy(가게에서 샀다)가 나면 체력을 가득 채운다 (생명의 조각을 사면 늘어난 칸까지). 대사가 끝나면(end) 씬을 내린다. shop 뒤에 둔다
+ */
+const talk = system(
+  {
+    guide: str(), hints: arr(obj({ until: ref("numberVar"), say: entry("dialogues") })), lastHint: entry("dialogues"), lines: dict(entry("dialogues")),
+    buy: ref("event"), end: ref("event"),
+  },
+  "대화: 길잡이(guide)는 진행에 맞는 힌트, 다른 사람은 lines 의 대사. 가게에서 사면 체력 가득. shop 뒤에 둔다",
+  (ctx, p) => {
+    const v = vars(ctx.game), g = ctx.game.vars;
+    if (ctx.game.sceneTick === 0) {
+      const who = v[V.talk];
+      const line = who === p.guide ? (p.hints.find((h) => !g[h.until])?.say ?? p.lastHint) : p.lines[who];
+      if (line) for (const t of ctx.tables(C.dialogue)) for (const id of t.ids) ctx.setField(id, F.dialogue.id, line), ctx.setField(id, F.dialogue.line, 0);
+    }
+    if (ctx.events(p.buy).length) v[V.hp] = v[V.maxHp];
+    if (ctx.events(p.end).length) ctx.pop();
+  },
+);
+
+export const systems: SystemRegistry = { resume, arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, cavernFoes, ogreAI, lampAI, demonAI, blades, rules, arenas, souls, soulMenu, npcs, talk };

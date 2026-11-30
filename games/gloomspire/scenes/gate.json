@@ -30,7 +30,11 @@
       "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
     ]
   },
-  "initial": [{"prefab":"shrine","pos":{"x":496,"y":224}}],
+  "initial": [
+    {"prefab":"shrine","pos":{"x":496,"y":224}},
+    {"prefab":"heroine","pos":{"x":336,"y":231.5}},
+    {"prefab":"dancer","pos":{"x":592,"y":231.5}}
+  ],
   "backdrop": {
     "sky": ["#0b1416","#14262a","#1f3a3c"],
     "layers": [
@@ -50,6 +54,7 @@
     {"icon":"gem_28","repeat":"hp","x":10,"y":24,"size":12.8},
     {"text":"{banner}","x":240,"y":60,"align":"center","size":20,"color":"#e8d9a8"},
     {"text":"{relics}","x":470,"y":20,"align":"right","size":11,"color":"#9fb3b0"},
-    {"text":"{soulLine}","x":10,"y":44,"size":10,"color":"#62d0ff"}
+    {"text":"{soulLine}","x":10,"y":44,"size":10,"color":"#62d0ff"},
+    {"icon":"jade_0","text":"{jades}","x":10,"y":62,"size":10,"color":"#62e0c0"}
   ]
 }

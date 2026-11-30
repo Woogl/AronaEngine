@@ -24,6 +24,19 @@
       }
     },
     {
+      "use": "shop",
+      "with": {
+        "shop": "shop",
+        "money": "coins",
+        "wares": [{"price":30,"gives":"charms","amount":5},{"price":12,"gives":"salves","amount":1}],
+        "thanks": "shop_thanks",
+        "poor": "shop_poor",
+        "bye": "shop_bye",
+        "choice": "chose",
+        "buy": "buy"
+      }
+    },
+    {
       "use": "talk",
       "with": {
         "lines": {
@@ -64,11 +77,6 @@
           {"sp":"s5sp","lv":"s5lv","hp":"s5hp","xp":"s5xp","max":"s5max","tag":"s5tag"},
           {"sp":"s6sp","lv":"s6lv","hp":"s6hp","xp":"s6xp","max":"s6max","tag":"s6tag"}
         ],
-        "shop": "shop",
-        "shopThanks": "shop_thanks",
-        "shopPoor": "shop_poor",
-        "shopBye": "shop_bye",
-        "wares": [{"price":30,"gives":"charms","amount":5},{"price":12,"gives":"salves","amount":1}],
         "keepers": {
           "hunter": {"ask":"hunter_ask","done":"hunter_done","seal":"sealLake"},
           "sultan": {"ask":"sultan_ask","done":"sultan_done","seal":"sealDesert"},
@@ -78,7 +86,6 @@
         "pending": "challenge",
         "choice": "chose",
         "end": "ended",
-        "buy": "buy",
         "cure": "cure"
       }
     }

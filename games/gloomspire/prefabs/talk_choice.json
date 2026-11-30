@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "ui_button",
+  "collider": {"w":200,"h":22},
+  "components": {"label":{"size":11}}
+}
