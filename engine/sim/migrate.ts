@@ -66,13 +66,13 @@ function dialogueKitToPrefabs(def: Record<string, unknown>): Record<string, unkn
   return out;
 }
 
-/** 버전 N → N+1 로 올리는 함수 (키 = N) */
 /** 2 → 3: 오늘의 도전(daily)이 없어졌다. 필드만 지운다 (게임 목록의 링크가 사라질 뿐 게임은 그대로 돈다) */
 function dropDaily(def: Record<string, unknown>): Record<string, unknown> {
   const { daily: _d, ...rest } = def;
   return rest;
 }
 
+/** 버전 N → N+1 로 올리는 함수 (키 = N) */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: dialogueKitToPrefabs, 2: dropDaily };
 
 /** 정의를 target 버전까지 올린다. 이미 그 버전이면 그대로 돌려준다. 버전이 없거나 엔진보다 새것이거나 올릴 길이 없으면 errors 에 */
