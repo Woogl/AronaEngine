@@ -708,3 +708,11 @@ test("낮밤 검증: 꼴이 틀린 cycle 은 예외 없이 오류로, 섞다가 
   assert.match(errs({ cycle: { clock: "clock", keys: [{ at: 0, sky: ["#fff"] }, { at: 0.5 }] } }), /sky 를 적으려면/);
   assert.equal(errs({ fog: { color: "#000", start: 0, end: 9 }, cycle: { clock: "clock", keys: [{ at: 0, sky: ["#fff"], fog: { color: "#fff", start: 0, end: 10 } }, { at: 0.5, from: [1, 0, 1] }] } }, { backdrop: { sky: ["#000"] } }), "");
 });
+
+test("재질 검증: 입체 조각과 모델 그림의 rough·metal 은 0~1", () => {
+  const errs = (sprites: GameDef["sprites"]) => validateDef(def({ sprites: { ...def().sprites, ...sprites } }), builtinSystems).join("\n");
+  assert.match(errs({ s: { solids: [{ shape: "box", size: [1, 1, 1], color: "#fff", rough: 2 }] } }), /solids\[0\]\.rough: 0~1/);
+  assert.match(errs({ s: { solids: [{ shape: "box", size: [1, 1, 1], color: "#fff", metal: -1 }] } }), /solids\[0\]\.metal: 0~1/);
+  assert.doesNotMatch(errs({ s: { solids: [{ shape: "box", size: [1, 1, 1], color: "#fff", rough: 0.3, metal: 1 }] } }), /rough|metal/);
+  assert.match(errs({ m: { model: "car", rough: 2, metal: -0.1 } }), /sprites\.m\.rough: 0~1[\s\S]*sprites\.m\.metal: 0~1/);
+});

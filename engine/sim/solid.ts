@@ -9,6 +9,7 @@ export const SOLID_SHAPES = ["box", "ball", "cylinder", "cone"] as const;
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 /** 낮밤의 이웃한 두 빛 방향이 이보다 더 마주 보면(코사인) 정반대로 본다 */
 const OPPOSITE = -0.98;
+const unit = (v: unknown) => isNum(v) && v >= 0 && v <= 1;
 const triple = (v: unknown): v is number[] => Array.isArray(v) && v.length === 3 && v.every(isNum);
 
 /** 3D 그림인가 (입체 solids·가져온 모델 model): mesh 명령으로 그리고 2D 상자에는 그려지지 않는다 */
@@ -34,6 +35,7 @@ export function solidErrors(def: GameDef, sceneOf: (name: string) => GameDef): s
       need(!("pixels" in sp) && !("shapes" in sp) && !("image" in sp) && !("bones" in sp) && !("solids" in sp), `sprites.${name}: 3D 모델(model)은 다른 그림 종류와 함께 못 씀`);
       need(typeof sp.model === "string" && Object.hasOwn(models, sp.model), `sprites.${name}.model: 없는 모델 "${sp.model}" (models/${sp.model}.glb)`);
       need(sp.scale === undefined || (isNum(sp.scale) && sp.scale > 0), `sprites.${name}.scale: 양수`);
+      for (const k of ["rough", "metal"] as const) need(sp[k] === undefined || unit(sp[k]), `sprites.${name}.${k}: 0~1`);
       continue;
     }
     if (!("solids" in sp)) continue;
@@ -41,6 +43,7 @@ export function solidErrors(def: GameDef, sceneOf: (name: string) => GameDef): s
     need(Array.isArray(sp.solids) && sp.solids.length > 0, `sprites.${name}.solids: 조각이 하나 이상 필요`);
     (Array.isArray(sp.solids) ? sp.solids : []).forEach((s, i) => {
       const at = `sprites.${name}.solids[${i}]`;
+      for (const k of ["rough", "metal"] as const) need(s?.[k] === undefined || unit(s[k]), `${at}.${k}: 0~1`);
       need(SOLID_SHAPES.includes(s?.shape), `${at}.shape: ${SOLID_SHAPES.join("·")} 중 하나 ("${s?.shape}")`);
       need(triple(s?.size) && s.size.every((n) => n > 0), `${at}.size: [x, y, z] 양수 셋`);
       need(s?.at === undefined || triple(s.at), `${at}.at: [x, y, z] 숫자 셋`);

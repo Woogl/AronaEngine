@@ -97,3 +97,14 @@ test("지형: 땅이 있는 칸마다 위를 향한 삼각형 둘, 색은 평균
     assert.ok(p[5] === 0 && (p[3] !== 0 ? Math.sign(p[3]) === Math.sign(p[0] - 5) : Math.sign(p[4]) === Math.sign(p[1] - 5)), `옆면 법선은 섬 바깥쪽: ${p}`);
   }
 });
+
+test("재질: 조각의 rough·metal 이 꼭짓점 끝 두 칸에 들어가고, 안 적으면 거칠기 1·금속성 0 (반사 없음)", () => {
+  const ends = (part: SolidPart) => {
+    const v = buildMesh({ solids: [part] });
+    const seen = new Set<string>();
+    for (let i = 0; i < v.length; i += MESH_VERTEX_FLOATS) seen.add(`${v[i + MESH_VERTEX_FLOATS - 2]},${v[i + MESH_VERTEX_FLOATS - 1]}`);
+    return [...seen];
+  };
+  assert.deepEqual(ends({ shape: "box", size: [2, 2, 2], color: "#fff" }), ["1,0"]);
+  assert.deepEqual(ends({ shape: "ball", size: [2, 2, 2], color: "#fff", rough: 0.25, metal: 0.5 }), ["0.25,0.5"]);
+});
