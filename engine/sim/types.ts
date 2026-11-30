@@ -207,7 +207,7 @@ export interface HudItem {
   shadow?: boolean; // 글자 그림자, 기본 true (밝은 바탕의 어두운 글은 false)
   icon?: string; // 글자 앞에 그릴 스프라이트 (글자 크기에 맞춤)
   repeat?: string; // 이 vars 값만큼 icon 을 반복해서 그림 (하트 목숨 등)
-  /** 막대 (남은 시간·체력): x,y 가 왼쪽 위, 너비 w 중 vars[value]/vars[max] 만큼 color 로 채움. back: 빈 부분 색 (없으면 안 그림) */
+  /** 막대 (남은 시간·체력): x,y 가 왼쪽 위, 너비 w 중 vars[value]/vars[max] 만큼 color 로 채움. back: 빈 부분 색 (없으면 안 그림). vars[max] 가 0 이하면 막대 전체를 그리지 않는다 */
   bar?: { value: string; max: string; w: number; h: number; back?: string };
 }
 

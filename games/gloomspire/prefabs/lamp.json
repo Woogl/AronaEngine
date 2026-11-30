@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "foe",
+  "components": {"foe":{"hp":16,"heavy":1},"walker":{},"lamp":{},"fsm":{"state":"rise"}},
+  "collider": {"w":40,"h":88},
+  "sprite": "lamp_rise"
+}

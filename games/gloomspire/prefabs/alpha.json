@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "werewolf",
+  "components": {"foe":{"hp":18,"heavy":1},"alpha":{},"look":{"scale":1.4,"tint":"#ff3030","mix":0.25}},
+  "collider": {"w":40,"h":60}
+}

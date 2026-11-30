@@ -46,7 +46,11 @@
           {"area":"crypt","col":0,"row":24,"prefab":"map_door"},
           {"area":"crypt","col":50,"row":24,"var":"hasWing","prefab":"map_item"},
           {"area":"lair","col":7,"row":2,"prefab":"map_boss"},
-          {"area":"lair","col":0,"row":7,"prefab":"map_door"}
+          {"area":"lair","col":0,"row":7,"prefab":"map_door"},
+          {"area":"forest","col":9,"row":2,"var":"wolfDown","prefab":"map_boss"},
+          {"area":"crypt","col":46,"row":2,"var":"lampDown","prefab":"map_boss"},
+          {"area":"crypt","col":44,"row":24,"var":"ogreDown","prefab":"map_boss"},
+          {"area":"caverns","col":49,"row":19,"var":"dragonDown","prefab":"map_boss"}
         ],
         "room": "map_room",
         "here": "map_here",
