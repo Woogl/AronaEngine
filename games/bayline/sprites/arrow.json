@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "solids": [
+    {"shape":"box","size":[40,12,8],"at":[-8,0,4],"color":"#ffd166"},
+    {"shape":"cone","size":[8,30,28],"at":[26,0,4],"turn":[0,90,0],"color":"#ffb703"}
+  ]
+}

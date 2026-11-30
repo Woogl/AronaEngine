@@ -20,7 +20,7 @@ interface Block {
 export const spaceSystems: SystemRegistry = {
   move3d: system(
     { tag: tags(), blocks: opt(tags()), step: opt(num(), 0), climb: opt(num(), 1), landEvent: opt(emits()), landSpeed: opt(num(), 200) },
-    "height 가 있는 tag 엔티티를 높이까지 움직이며(height.z += vz*dt) 지형(terrain, 없으면 z 0 평면)과 blocks 엔티티(멈춰 있는 상자: collider 가 바닥 넓이, height.z ~ z+tall 이 높이)에 부딪힌다. 몸은 collider 를 감싼 사각형 × tall. " +
+    "height 가 있는 tag 엔티티를 높이까지 움직이며(height.z += vz*dt) 지형(terrain, 없으면 z 0 평면)과 blocks 엔티티(멈춰 있는 상자: collider 가 바닥 넓이, height.z ~ z+tall 이 높이)에 부딪힌다 (이미 겹친 상자에서 멀어지는 쪽은 막지 않는다). 몸은 collider 를 감싼 사각형 × tall. " +
       "땅·윗면에 서면 onGround, 옆면·밑면에 막히면 그 축 속도 0. 지형은 기울기 climb(기본 1 = 45도)까지 걸어 오르고(더 가파르면 벽, 뛰어서는 오른다) 내리막은 붙어 내려간다. step px 이하의 상자 턱은 걸어 오른다. " +
       "땅이 없는 칸·지형 밖에서는 떨어진다 (낙사는 게임 규칙이 height.z 로). landSpeed 보다 빠르게 떨어지다 서면 landEvent. 중력·점프는 gravity·jump 의 axis z. move 와 함께 못 쓴다",
     (ctx, p) => {
@@ -59,11 +59,14 @@ export const spaceSystems: SystemRegistry = {
               const d = (vel[axis] * dt) / n;
               if (!d) continue;
               const from = pos[axis];
+              // 이미 겹쳐 있던 상자 (돌다가 몸 상자가 바뀌었거나 상자가 밀고 들어왔다): 그 상자에서 멀어지는 쪽으로는 막지 않는다 (서로 낀 채 굳지 않게)
+              const inside = blocks.filter((b) => over(b) && z < b.z1 && z + tall > b.z0);
               pos[axis] += d;
               let up = z;
               let blocked = false;
               for (const b of blocks) {
                 if (!over(b) || z >= b.z1 || z + tall <= b.z0) continue;
+                if (inside.includes(b) && Math.sign(d) === Math.sign(from - (axis === "x" ? b.x0 + b.x1 : b.y0 + b.y1) / 2)) continue;
                 if (stood && b.z1 - z <= p.step) up = Math.max(up, b.z1);
                 else blocked = true;
               }

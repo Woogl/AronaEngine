@@ -3,7 +3,7 @@
 //   2) game.json 검증 (validateDef 가 systems[].with 를 실행 전에 검사, 이름 참조도 확인)
 //   3) 문서 (schema/systems.md 한 줄 요약, JSON Schema 자동완성)
 // 예: system({ tag: ref("tag"), speed: num(), margin: opt(num(), 32) }, "설명", (ctx, p) => { p.margin ... })
-import type { ComponentDecl, Ctx, GameDef } from "./types.ts";
+import type { ComponentDecl, Ctx, GameDef, Topic } from "./types.ts";
 
 type Json = Record<string, unknown>;
 
@@ -267,8 +267,8 @@ export interface SystemDef<T> {
   readonly check?: (p: Record<string, unknown>, def: GameDef) => string | undefined;
   /** 실행 단계 (STAGES). game.json 의 with 를 받아 단계와 다루는 엔티티를 돌려준다. 같은 엔티티를 다루는 시스템이 단계 순서와 어긋나게 적히면 검증 오류 */
   readonly stages?: (p: Record<string, unknown>) => StageUse[];
-  /** "3d" 면 3D 카탈로그(schema/systems-3d.md)에만 나온다 */
-  readonly topic?: "3d";
+  /** "3d" 면 3D 카탈로그(schema/systems-3d.md)에만, "2d" 면 2D 카탈로그(schema/systems-2d.md)에만 나온다 */
+  readonly topic?: Topic;
   /** 기본값을 채운 파라미터를 받는다 */
   run(ctx: Ctx, p: T): void;
 }
@@ -280,7 +280,7 @@ export interface SystemOptions {
   data?: readonly DataDecl[];
   check?: (p: Record<string, unknown>, def: GameDef) => string | undefined;
   stages?: (p: Record<string, unknown>) => StageUse[];
-  topic?: "3d";
+  topic?: Topic;
 }
 
 /** 시스템 하나를 정의한다. 파라미터 타입·검증·문서가 shape 하나에서 나온다. */

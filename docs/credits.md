@@ -143,4 +143,5 @@
 - 수정(모델): 쓰는 동작(Idle·Walk·Run)만 남기고 나머지 동작을 뺐다 (모양·색 그대로)
 - 음악: Music Loops (Retro Reggae, Time Driving) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/play`·`audio/title`)
 - 소리: Impact Sounds (impactMetal_heavy_001·light_002, 차 문) — Kenney, https://kenney.nl/assets/impact-sounds , CC0
+- 소리: Interface Sounds (maximize_006·confirmation_001·confirmation_004·error_006, 의뢰 시작·단계·완료·실패) — Kenney, https://kenney.nl/assets/interface-sounds , CC0
 - 수정(소리): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)

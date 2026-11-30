@@ -10,11 +10,14 @@ export type Vars = Record<string, Scalar>;
 /** 컴포넌트 하나의 값. 필드 이름 → 값. 필드와 타입은 game.json components (또는 빌트인 컴포넌트) 가 정한다 */
 export type Component = Record<string, Scalar>;
 /** 컴포넌트 선언: 필드 기본값 + 한 줄 설명 (빌트인 컴포넌트와 시스템 전용 컴포넌트) */
+/** 문서 주제: 그 차원의 게임을 만드는 세션만 읽는 카탈로그에 나온다 (없으면 공통) */
+export type Topic = "2d" | "3d";
+
 export interface ComponentDecl {
   fields: Component;
   doc: string;
-  /** "3d" 면 3D 문서(schema/systems-3d.md)에만 나온다 (2D 게임만 만드는 세션이 읽지 않게) */
-  topic?: "3d";
+  /** "3d" 면 3D 문서(schema/systems-3d.md)에만 (2D 게임만 만드는 세션이 읽지 않게), "2d" 면 2D 문서(schema/systems-2d.md)에만 나온다 */
+  topic?: Topic;
   /** 프리팹 이름 목록 필드 (공백으로 나눈 이름들, 예 "rock rock rock_big"). 시스템 전용 컴포넌트에만 적용: 검증기가 각 이름이 있는 프리팹인지 보고, 그 씬에서 생길 수 있는 프리팹으로 센다 */
   prefabFields?: string[];
 }

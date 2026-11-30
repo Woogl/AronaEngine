@@ -70,7 +70,7 @@
     {"prefab":"signal_b","on":"+","at":[[-106,-106]],"chance":0.5},
     {"prefab":"signal_a","on":"^v<>","at":[[106,106]],"chance":0.4},
     {"prefab":"signal_c","on":"+","at":[[106,106]],"chance":0.3},
-    {"prefab":"spot","on":"=:.","at":[[0,0]]},
+    {"prefab":"spot","on":".*","at":[[0,0]]},
     {"prefab":"walker_a","on":".*py","at":[[-40,30]],"chance":0.12},
     {"prefab":"walker_b","on":".*qy","at":[[40,-30]],"chance":0.12},
     {"prefab":"walker_c","on":".*pq","at":[[0,60]],"chance":0.12}

@@ -15,7 +15,28 @@
     "ride": {"keys":["e","f","Enter"],"pad":["Y"],"label":"타기"},
     "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]}
   },
-  "vars": {"camYaw":270,"camFov":56,"camDist":380,"camPitch":14,"titleYaw":215,"speed":"","hint":""},
+  "vars": {
+    "camYaw": 270,
+    "camFov": 56,
+    "camDist": 380,
+    "camPitch": 14,
+    "titleYaw": 215,
+    "speed": "",
+    "hint": "",
+    "money": 0,
+    "done": 0,
+    "goal": "",
+    "clock": "",
+    "say": "",
+    "sayTicks": 0,
+    "meters": 0,
+    "mission": -1,
+    "next": 0,
+    "step": 0,
+    "left": 0,
+    "lost": 0,
+    "held": 0
+  },
   "startScene": "title",
   "components": {
     "player": {},
@@ -32,7 +53,10 @@
     "walker_a": {},
     "walker_b": {},
     "walker_c": {},
-    "ground": {}
+    "ground": {},
+    "job": {},
+    "beacon": {},
+    "arrow": {}
   },
   "initial": [],
   "systems": [],
@@ -68,11 +92,18 @@
     "hero_walk": {"model":"hero","clip":"Walk"},
     "hero_run": {"model":"hero","clip":"Run"}
   },
-  "stream": {"cell":960,"range":1440,"show":5760,"always":["ground","avatar","rig","lookout"]},
+  "stream": {"cell":960,"range":1440,"show":5760,"always":["ground","avatar","rig","lookout","arrow","job"]},
   "nav": {"cell":30,"radius":10,"blocks":["block","lane"]},
   "backdrop": {"sky":["#3d7fd6","#7fb2ea","#cfe4f7","#f2f6fb"]},
   "touch": {"move":"stick","stick":"fixed","buttons":["ride"]},
-  "sounds": {"door":{"file":"door","volume":0.7},"shut":{"file":"shut","volume":0.6}},
-  "sfx": {"entered":"door","left":"shut"},
+  "sounds": {
+    "door": {"file":"door","volume":0.7},
+    "shut": {"file":"shut","volume":0.6},
+    "begin": {"file":"begin","volume":0.6},
+    "step": {"file":"step","volume":0.6},
+    "win": {"file":"win","volume":0.7},
+    "fail": {"file":"fail","volume":0.6}
+  },
+  "sfx": {"entered":"door","left":"shut","begun":"begin","stepped":"step","won":"win","failed":"fail"},
   "music": {"play":{"file":"play","volume":0.5},"title":{"file":"title","volume":0.5}}
 }

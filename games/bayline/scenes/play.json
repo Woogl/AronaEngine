@@ -1,6 +1,26 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "vars": {"camYaw":270,"camFov":56,"camDist":380,"camPitch":14,"speed":"","hint":""},
+  "vars": {
+    "camYaw": 270,
+    "camFov": 56,
+    "camDist": 380,
+    "camPitch": 14,
+    "speed": "",
+    "hint": "",
+    "money": 0,
+    "done": 0,
+    "goal": "",
+    "clock": "",
+    "say": "",
+    "sayTicks": 0,
+    "meters": 0,
+    "mission": -1,
+    "next": 0,
+    "step": 0,
+    "left": 0,
+    "lost": 0,
+    "held": 0
+  },
   "camera": {
     "follow": "rig",
     "speed": 30,
@@ -10,7 +30,8 @@
   "initial": [
     {"prefab":"ground","pos":{"x":15480,"y":15480}},
     {"prefab":"rig","pos":{"x":15240,"y":15440}},
-    {"prefab":"hero","pos":{"x":15240,"y":15440}}
+    {"prefab":"hero","pos":{"x":15240,"y":15440}},
+    {"prefab":"arrow","pos":{"x":15240,"y":15440}}
   ],
   "systems": [
     {
@@ -141,11 +162,97 @@
         "follow": 2
       }
     },
-    {"use":"gauge","with":{"driving":"wheel","meter":22}}
+    {"use":"gauge","with":{"driving":"wheel","meter":22}},
+    {
+      "use": "missions",
+      "with": {
+        "tag": "avatar",
+        "driving": "wheel",
+        "job": "job",
+        "start": "start_beam",
+        "goal": "goal_beam",
+        "radius": 150,
+        "slow": 60,
+        "far": 1100,
+        "lose": 4,
+        "say": 3,
+        "list": [
+          {
+            "title": "첫 출근",
+            "reward": 100,
+            "start": [57,64],
+            "steps": [
+              {"text":"아무 차에나 타세요 (세워 둔 차 옆에서 타기)"},
+              {"text":"항구 사무소 앞에 차를 세우세요","at":[81,52],"car":true,"stop":true}
+            ]
+          },
+          {
+            "title": "급한 택배",
+            "reward": 250,
+            "time": 150,
+            "start": [86,56],
+            "steps": [
+              {"text":"물류 창고 앞에 차를 세워 짐을 실으세요","at":[90,40],"car":true,"stop":true,"show":"parcel"},
+              {"text":"꽃집 앞에 차를 세워 짐을 내려 주세요","at":[102,72],"car":true,"stop":true}
+            ]
+          },
+          {
+            "title": "택시 손님",
+            "reward": 300,
+            "time": 170,
+            "start": [98,76],
+            "steps": [
+              {"text":"기다리는 손님 앞에 차를 세우세요","at":[106,80],"car":true,"stop":true,"show":"fare"},
+              {"text":"손님을 극장 앞에 내려 주세요","at":[69,84],"car":true,"stop":true,"leave":"walker_b"}
+            ]
+          },
+          {
+            "title": "골목 달리기",
+            "reward": 400,
+            "time": 150,
+            "start": [66,88],
+            "steps": [
+              {"text":"첫째 깃발 (1/6)","at":[74,92],"car":true},
+              {"text":"둘째 깃발 (2/6)","at":[57,96],"car":true},
+              {"text":"셋째 깃발 (3/6)","at":[44,90],"car":true},
+              {"text":"넷째 깃발 (4/6)","at":[40,74],"car":true},
+              {"text":"다섯째 깃발 (5/6)","at":[50,64],"car":true},
+              {"text":"마지막 깃발 (6/6)","at":[48,57],"car":true}
+            ]
+          },
+          {
+            "title": "수상한 세단",
+            "reward": 500,
+            "start": [46,56],
+            "steps": [
+              {"text":"차에 타세요"},
+              {"text":"수상한 세단을 놓치지 말고 따라가세요","at":[49,56],"tail":"mark_sedan","dir":0,"seconds":45}
+            ]
+          }
+        ],
+        "offer": "다음 의뢰: ",
+        "timeout": "시간이 다 됐어요. 의뢰 실패",
+        "lost": "놓쳤어요. 의뢰 실패",
+        "won": "의뢰 완료! +",
+        "unit": "원",
+        "last": "모든 의뢰를 마쳤어요. 자유롭게 달려 보세요",
+        "left": "남은 시간",
+        "begin": "begun",
+        "step": "stepped",
+        "win": "won",
+        "fail": "failed"
+      }
+    },
+    {"use":"guide","with":{"tag":"avatar","arrow":"arrow","goals":"beacon","lift":120,"meter":22,"meters":"meters"}}
   ],
   "hud": [
     {"text":"{hint}","x":480,"y":470,"align":"center","size":24,"color":"#fff3b0"},
-    {"text":"{speed}","x":932,"y":470,"align":"right","size":44}
+    {"text":"{speed}","x":932,"y":470,"align":"right","size":44},
+    {"text":"{goal}","x":24,"y":40,"size":22},
+    {"text":"{clock}","x":24,"y":78,"size":30,"color":"#ffd166"},
+    {"text":"{money}원","x":932,"y":40,"align":"right","size":28},
+    {"text":"{meters} m","x":932,"y":74,"align":"right","size":20,"color":"#9fe3ff"},
+    {"text":"{say}","x":480,"y":150,"align":"center","size":34,"color":"#ffe08a"}
   ],
   "bgm": "play"
 }

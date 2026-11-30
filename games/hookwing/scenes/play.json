@@ -2251,7 +2251,18 @@
     {"use":"gear","with":{"tag":"player","ropes":"rope","wing":"wing","aim":"aim","hand":52,"back":34}},
     {
       "use": "guide",
-      "with": {"tag":"player","arrow":"arrow","goals":"drop","lift":96,"meter":22,"level":3,"above":"위로","below":"아래로"}
+      "with": {
+        "tag": "player",
+        "arrow": "arrow",
+        "goals": "drop",
+        "lift": 96,
+        "meter": 22,
+        "meters": "meters",
+        "rise": "rise",
+        "level": 3,
+        "above": "위로",
+        "below": "아래로"
+      }
     },
     {
       "use": "chase",
