@@ -1,7 +1,7 @@
 // 최고 기록 고스트 (game.json ghost): 판마다 tag 엔티티의 모습을 씬마다 담고, finish 이벤트까지 가장 빨리 간 판을 씬마다 이 브라우저에 남겨 다음 판에 반투명하게 함께 그린다.
 import { asGhost, finishTicks, sampleGhost, withGhost, type Ghost, type GhostTrack } from "../sim/ghost.ts";
 import type { GameDef, State } from "../sim/types.ts";
-import { gameSaveKeys, store } from "./store.ts";
+import { framed, gameSaveKeys, store } from "./store.ts";
 
 export interface Ghosts {
   /** 한 틱을 돌린 뒤 부른다: 모습을 담고, finish 이벤트가 났으면 더 빠른 기록일 때 그 씬의 고스트로 남긴다. keep 이 거짓이면 담기만 한다 (공유된 판 보기) */
@@ -46,6 +46,7 @@ export function createGhosts(def: GameDef): Ghosts | undefined {
       const old = load(ghost.scene);
       if (!keep || (old && old.ticks <= ghost.ticks)) return;
       saved.set(ghost.scene, ghost);
+      if (framed) return; // 격리 틀 안 커뮤니티 게임: 고스트(수십 KB)가 틀이 준 칸을 채워 게임 저장을 밀어내지 않게 이 페이지에서만 쓴다
       try {
         store.set(keyOf(ghost.scene), JSON.stringify(ghost));
       } catch {

@@ -228,8 +228,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const params = new URLSearchParams(location.search);
   const urlSeed = Number(params.get("seed"));
   // 오늘의 도전 (game.json daily, 주소 ?daily): 그날 모두가 같은 시드로 하고, 다시 해도 같은 시드다
-  const daily = def.daily && params.has("daily") ? dailyDate(new Date()) : undefined;
-  let seed = opts.seed ?? daily ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
+  let daily = def.daily && params.has("daily") ? dailyDate(new Date()) : undefined;
+  let seed = daily ?? opts.seed ?? (Number.isFinite(urlSeed) && urlSeed ? urlSeed : (Date.now() % 1e9) | 0);
   const save = createSave(def);
   let saved = save.load();
   let slots = save.slotInfo();
@@ -242,8 +242,9 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   let edited = false; // 값을 고친 판: 시작 상태(timeline.start)를 리플레이에 함께 남긴다
   const ghosts = createGhosts(def); // 최고 기록 고스트 (game.json ghost)
   // 공유된 판 보기 (주소 #replay=…, game.json share): 입력 대신 그 판의 입력을 틱마다 넣는다. 보는 동안은 저장·기록·고스트를 남기지 않는다
-  let watch: { round: SharedRound; inputs: string[][]; differs: boolean } | undefined;
-  const newRound = (s: State, isEdited: boolean) => ((state = s), (timeline = createTimeline(s)), (at = 0), (edited = isEdited), ghosts?.clear());
+  let watch: { shared: SharedRound; inputs: string[][]; differs: boolean } | undefined;
+  let rewound = false; // 이번 판을 되감은 적이 있다 (값을 고친 판·불러온 판과 함께 고스트 기록으로 남기지 않는다)
+  const newRound = (s: State, isEdited: boolean) => ((state = s), (timeline = createTimeline(s)), (at = 0), (edited = isEdited), (rewound = false), ghosts?.clear());
   let paused = false;
   const audio = createAudio(def);
   const fx = createFx(def);
@@ -273,7 +274,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const keymap = createKeymap(def);
   const input = createInput(def, canvas, keymap.actionOf, () => audio.unlock(), () => sceneDef(def, state.scene)); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리. 마우스 쓰는 법은 지금 씬의 것
   // 다시 시작 (R, 끝난 화면의 탭·패드 버튼). 온라인 판은 방을 만든 쪽이 새 판을 열어 둘이 함께 다시 시작한다
-  const again = () => (online ? online.again() : watch ? startWatch(watch.round) : reset(daily ?? (seed + 1) | 0));
+  const again = () => (online ? online.again() : watch ? startWatch(watch.shared) : reset(daily ?? (seed + 1) | 0));
   addEventListener("keydown", (e) => {
     if (e.key === "r" || e.key === "R") again();
   });
@@ -289,13 +290,13 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     state = step(def, systems, state, actions);
     record(timeline, actions, state);
     at = timeline.inputs.length;
-    ghosts?.tick(state, !watch);
+    ghosts?.tick(state, !watch && !edited && !rewound); // 고스트는 처음부터 그대로 한 판만 남긴다
     audio.onEvents(state.events); // step() 으로 진행해도 소리를 낸다 (녹화). 조용히 돌릴 도구는 mute() 한다
     fx.onEvents(state.events, state, shown);
     if (state.below.length !== depth) fx.clearWorld(); // 씬을 올리거나 내리면 카메라가 바뀐다: 지난 씬 자리의 파티클·파문(이번 틱 것도)이 엉뚱한 곳에 그려지지 않게
     if (watch) {
       // 공유된 판: 입력을 다 넣은 State 가 공유한 쪽의 끝 State 와 같은지 본다 (게임이 바뀌었으면 다르게 흘러간다). 그 전에 판이 끝나도 다르다
-      if (at === watch.inputs.length) watch.differs ||= hashState(state) !== watch.round.hash;
+      if (at === watch.inputs.length) watch.differs ||= hashState(state) !== watch.shared.round.hash;
       else if (state.status !== "playing" && at < watch.inputs.length) watch.differs = true;
       return; // 보는 사람의 저장·진행 슬롯은 건드리지 않는다
     }
@@ -334,6 +335,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const seek = (n: number) => {
     if (online) return; // 온라인 판은 둘이 같은 틱을 돌아야 한다: 되감기·값 고치기는 혼자 하는 판에서만
     at = clampTick(timeline, n);
+    rewound = true;
     paused = true;
     state = stateAt(timeline, def, systems, at);
     fx.clear();
@@ -359,7 +361,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     setPaused: (p) => void (paused = p),
     stepOnce: () => {
       if (state.status !== "playing" || online) return;
-      tick(input.read());
+      const mine = input.read();
+      tick(watch ? (watch.inputs[at] ?? []) : mine);
       fx.emit(state.ecs, 1 / def.tickRate);
       fx.update(1 / def.tickRate);
       draw();
@@ -411,16 +414,18 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     );
   };
   // 기록 공유: 지금 판(끝난 판)을 담은 주소. 값을 고친 판·불러온 판(시작 State 가 크다)·온라인 판·남의 판은 공유하지 않는다
-  const canShare = () => !!def.share && !edited && !online && !watch && at > 0;
+  // 격리 틀 안 커뮤니티 게임은 공유하지 않는다: 틀 안 주소(play/<id>.html)는 밖에서 열면 틀로 돌아가며 #replay 를 잃는다
+  const sandboxed = self.origin === "null" && parent !== self;
+  const canShare = () => !!def.share && !sandboxed && !edited && !online && !watch && at > 0;
   const shareLink = async (): Promise<string | undefined> => {
     if (!canShare()) return undefined;
-    const r = round();
-    const data: SharedRound = { game: def.id, build: BUILD, seed, ...(r.saved ? { saved: r.saved } : {}), ...(r.slots ? { slots: r.slots } : {}), runs: r.runs, hash: r.hash, ...(daily ? { daily } : {}) };
-    return location.href.split(/[?#]/)[0] + SHARE_HASH + (await encodeShared(data));
+    const shared: SharedRound = { game: def.id, round: round(), ...(daily ? { daily } : {}) };
+    return location.href.split(/[?#]/)[0] + SHARE_HASH + (await encodeShared(shared));
   };
-  const startWatch = (r: SharedRound) => {
+  const startWatch = (shared: SharedRound) => {
     keepRound(true);
-    watch = { round: r, inputs: unpackRuns(r.runs), differs: false };
+    const r = shared.round;
+    watch = { shared, inputs: unpackRuns(r.runs), differs: false };
     seed = r.seed;
     newRound(createState(def, r.seed, r.saved ?? {}, r.slots ?? []), false);
     fx.clear();
@@ -428,10 +433,11 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   const shareUi = def.share || daily ? createShareUi(def, {
     link: shareLink,
-    again: () => watch && startWatch(watch.round),
+    again: () => watch && startWatch(watch.shared),
     play: () => {
-      // 직접 하기: 주소에서 공유한 판을 지우고 내 저장값으로 새 판
+      // 직접 하기: 주소에서 공유한 판을 지우고 내 저장값으로 새 판 (오늘의 도전 판이었으면 그날의 시드로)
       history.replaceState(null, "", location.href.split("#")[0]);
+      daily = watch?.shared.daily ?? daily;
       watch = undefined;
       saved = save.load();
       seed = daily ?? (Date.now() % 1e9) | 0;
@@ -440,13 +446,15 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       shown = undefined;
     },
   }) : undefined;
-  // 주소에 공유된 판이 있으면 (처음 열 때, 같은 탭에 공유 주소를 붙여 넣었을 때) 풀어서 본다
+  // 주소에 공유된 판이 있으면 (처음 열 때, 같은 탭에 공유 주소를 붙여 넣었을 때) 풀어서 본다. 온라인 판 중에는 보지 않는다
+  let decoding = 0;
   const watchFromHash = () => {
-    if (!def.share || !location.hash.startsWith(SHARE_HASH)) return;
-    paused = true; // 판을 풀 때까지 기다린다
+    if (!def.share || online || !location.hash.startsWith(SHARE_HASH)) return;
+    const my = ++decoding; // 판을 풀 때까지 시뮬레이션을 세운다 (paused 와 따로: 그 사이 다른 화면·도구가 멈춘 것을 풀지 않게)
     void decodeShared(location.hash.slice(SHARE_HASH.length)).then((r) => {
-      if (r && r.game === def.id) startWatch(r);
-      paused = false;
+      if (my !== decoding) return;
+      decoding = 0;
+      if (r && r.game === def.id && !online) startWatch(r);
     });
   };
   watchFromHash();
@@ -461,7 +469,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     if (scale !== renderScale) (renderScale = scale), fit();
     last = now;
     if (loading) acc = 0;
-    while (!paused && acc >= dtMs) {
+    while (!paused && !decoding && acc >= dtMs) {
       if (online) online.tick();
       else if (state.status === "playing") {
         const mine = input.read(); // 공유된 판을 보는 동안에도 읽어 둔다 (누른 순간이 쌓이지 않게)
@@ -488,7 +496,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       acc -= dtMs;
     }
     online?.frame(now);
-    if (paused) acc = 0;
+    if (paused || decoding) acc = 0;
     else {
       fx.emit(state.ecs, elapsed / 1000);
       fx.update(elapsed / 1000);

@@ -1,20 +1,13 @@
 // 기록 공유 (game.json share): 끝난 판(시드·저장값·입력)을 주소 하나(#replay=…)에 담고, 그 주소를 연 사람은 같은 판을 그대로 다시 본다 (결정론). 오늘의 도전(?daily)의 날짜 시드도 여기서 정한다.
 import { langIndex, renderText } from "../sim/locale.ts";
-import type { PlayRound } from "../sim/playlog.ts";
+import { asPlayLog, type PlayRound } from "../sim/playlog.ts";
 import type { GameDef, State, Vars } from "../sim/types.ts";
 import { FONT_FAMILY } from "./text-layer.ts";
 
-/** 주소에 담는 판 (값을 고친 판·불러온 판의 시작 State 는 너무 커서 담지 않는다: 그런 판은 공유하지 않는다) */
+/** 주소에 담는 것: 게임 id + 플레이 기록의 판 하나 (값을 고친 판·불러온 판은 시작 State 가 너무 커서 공유하지 않는다) + 오늘의 도전 날짜 (YYYYMMDD) */
 export interface SharedRound {
   game: string;
-  build: string;
-  seed: number;
-  saved?: Vars;
-  slots?: (Vars | null)[];
-  runs: PlayRound["runs"];
-  /** 끝난 State 의 해시 (다시 본 끝이 같은지 확인한다) */
-  hash: string;
-  /** 오늘의 도전 날짜 (YYYYMMDD) */
+  round: PlayRound;
   daily?: number;
 }
 
@@ -39,10 +32,11 @@ export async function decodeShared(text: string): Promise<SharedRound | undefine
   try {
     const v: unknown = JSON.parse(new TextDecoder().decode(await pipe(fromB64(text), new DecompressionStream("deflate-raw"))));
     if (typeof v !== "object" || v === null) return undefined;
-    const { game, build, seed, runs, hash } = v as Record<string, unknown>;
-    const ok = typeof game === "string" && typeof build === "string" && typeof seed === "number" && typeof hash === "string" && Array.isArray(runs) &&
-      runs.every((u: unknown) => Array.isArray(u) && Number.isInteger(u[0]) && u[0] > 0 && u.slice(1).every((a: unknown) => typeof a === "string"));
-    return ok ? (v as SharedRound) : undefined;
+    const { game, round, daily } = v as Record<string, unknown>;
+    // 판의 꼴은 플레이 기록과 같은 검사로 본다 (시작 State 를 가진 판은 공유하지 않는다)
+    const log = typeof game === "string" ? asPlayLog({ game, rounds: [round] }) : undefined;
+    if (!log || log.rounds[0].start !== undefined || (daily !== undefined && typeof daily !== "number")) return undefined;
+    return { game: log.game, round: log.rounds[0], ...(typeof daily === "number" ? { daily } : {}) };
   } catch {
     return undefined;
   }
@@ -136,7 +130,7 @@ export function createShareUi(def: GameDef, on: { link(): Promise<string | undef
         watchBar.replaceChildren();
         if (mode === "share") {
           const text = def.share?.text ? renderText(def, state, def.share.text) : "";
-          const label = o.daily ? `${t("daily")} · ${text}` : text;
+          const label = [o.daily ? t("daily") : "", text].filter(Boolean).join(" · ");
           bar.append(button(t("share"), () => void shareNow(label, t)));
         } else if (o.watch) {
           const done = o.watch.done;

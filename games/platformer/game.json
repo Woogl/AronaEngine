@@ -91,7 +91,7 @@
     }
   },
   "share": {"text":"{@shareText}"},
-  "ghost": {"tag":"player","finish":"goal"},
+  "ghost": {"tag":"player","finish":"clear"},
   "startScene": "title",
   "backdrop": {
     "sky": ["#4cc9f0","#a9e4ff","#e0f7ff"],
@@ -384,7 +384,8 @@
         "heal": 30,
         "damage": 20,
         "drain": 3.5,
-        "clutchHp": 20
+        "clutchHp": 20,
+        "clear": "clear"
       }
     },
     {

@@ -90,3 +90,12 @@ test("담기: 씬을 다시 시작하면(씬 틱이 줄면) 새 track", () => {
   assert.equal(again!.ghost.frames.length, (Math.floor(state.sceneTick / GHOST_EVERY) + 1) * GHOST_STRIDE);
   assert.equal(again!.ghost.frames[0], 10, "처음 칸은 처음 담은 모습으로 채운다 (숨김이 아니다)");
 });
+
+test("담기: 담던 씬 위에 씬을 올린 동안(일시정지)은 track 을 버리지 않고 기다린다", () => {
+  const { state, track } = run(9, ["right"]);
+  const frames = track!.ghost.frames.length;
+  const paused = { ...state, scene: "pause", sceneTick: 50, below: [{ ...state, below: undefined } as unknown as State["below"][number]] };
+  assert.equal(sampleGhost(paused, "hero", track), track);
+  assert.equal(track!.ghost.frames.length, frames, "멈춘 동안 담지 않는다");
+  assert.equal(sampleGhost(step(def, systems, state, ["right"]), "hero", track), track, "내려오면 같은 track 으로 이어 담는다");
+});

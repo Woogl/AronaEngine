@@ -44,6 +44,8 @@ export function finishTicks(state: State, track: GhostTrack | undefined, finish:
 /** 이번 틱의 tag 엔티티 모습을 track 에 담는다 (맨 위 씬만, GHOST_EVERY 틱마다). 씬이 바뀌거나 다시 시작했으면 새 track 을 돌려준다 */
 export function sampleGhost(state: State, tag: string, track: GhostTrack | undefined): GhostTrack | undefined {
   const t = state.sceneTick;
+  // 담던 씬 위에 다른 씬(일시정지 등)을 올린 동안은 그 씬의 시계도 멈춰 있다: 버리지 않고 기다린다
+  if (track && track.ghost.scene !== state.scene && state.below.some((b) => b.scene === track?.ghost.scene)) return track;
   if (track && (track.ghost.scene !== state.scene || t < track.last)) track = undefined;
   const found = firstWith(state.ecs, tag);
   if (!track) {
@@ -102,7 +104,9 @@ function ghostStore(def: GameDef, ecs: EcsStore, ghost: Ghost, tick: number): Ec
   const a = (n: number) => f[i * S + n], mix = (n: number) => a(n) + (f[j * S + n] - a(n)) * k;
   const si = a(4), age = a(5);
   const row = ghost.row;
-  const components: RowInit["components"] = { ...row.components, look: { ...row.components.look, angle: mix(7), scale: mix(8), ...GHOST_LOOK } };
+  // 그림에 쓰이지 않거나 고스트에 맞지 않는 것(빛·버튼·글자·화면 고정)은 빼고 그린다
+  const { glow: _g, button: _b, label: _l, screen: _s, ...kept } = row.components;
+  const components: RowInit["components"] = { ...kept, look: { ...row.components.look, angle: mix(7), scale: mix(8), ...GHOST_LOOK } };
   if (components.height) components.height = { ...components.height, z: mix(6) };
   if (components.tilt) {
     // 쿼터니언: 이어서 섞은 뒤 길이를 1 로 (가까운 쪽으로 돌도록 부호를 맞춘다)

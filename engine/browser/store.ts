@@ -72,3 +72,5 @@ function pick(): KeyValueStore {
 
 /** 엔진이 쓰는 저장소 (페이지마다 하나) */
 export const store: KeyValueStore = pick();
+/** 격리 틀 안이라 틀이 넘겨 준 칸(MAX_FRAME_STORE_CHARS)을 쓰는가 */
+export const framed = store !== local;
