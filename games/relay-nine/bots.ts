@@ -64,7 +64,7 @@ export const clearer: Policy = (s, def) => {
   const pt = tables(s, C.player)[0];
   if (!pt || !pt.ids.length) return [];
   const systems = def.scenes?.play?.systems ?? [];
-  const sens = Number(systems.find((x) => x.use === "fpsLook")?.with?.sens);
+  const sens = Number(systems.find((x) => x.use === "lookAround")?.with?.sens);
   const eye = Number(systems.find((x) => x.use === "weapons")?.with?.eye);
   const me: Aim = { x: core(pt).x[0], y: core(pt).y[0], z: eye, half: 0 };
   const walls = tables(s, C.wall);
@@ -83,7 +83,7 @@ export const clearer: Policy = (s, def) => {
   const mx = Math.max(-MOUSE_MAX, Math.min(MOUSE_MAX, Math.trunc(dy / sens))), my = Math.max(-MOUSE_MAX, Math.min(MOUSE_MAX, Math.trunc(dp / sens)));
   if (mx || my) out.push(`^${mx},${my}`);
   const within = angleOf(d, goal.half * AIM_SHARE); // 이 도 안이면 맞는다
-  const want = goal === foe && d < SHOTGUN_WITHIN && v[V.shotgunAmmo] > 0 ? "shotgun" : v[V.rifleAmmo] > 0 ? "rifle" : "blaster";
+  const want = goal === foe && d < SHOTGUN_WITHIN && v[V.hasShotgun] && v[V.shotgunAmmo] > 0 ? "shotgun" : v[V.rifleAmmo] > 0 ? "rifle" : "blaster";
   if (v[V.weapon] !== want && v[V.hasRifle] && s.tick % 2 === 0) out.push("swap");
   else if (Math.abs(dy) < within && Math.abs(dp) < within) out.push("fire");
   return out;

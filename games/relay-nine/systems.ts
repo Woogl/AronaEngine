@@ -1,4 +1,4 @@
-// Relay Nine 전용 시스템 (게임 규칙): 1인칭 시점, 방에서 방으로 저절로 가는 길(레일), 눈 높이 카메라, 히트스캔 무기, 로봇의 길 찾기·공격, 적 탄, 줍기, 방·웨이브·문 진행, 손에 든 총 그림, 타이틀 카메라.
+// Relay Nine 전용 시스템 (게임 규칙): 방에서 방으로 저절로 가는 길(레일), 눈 높이 카메라, 히트스캔 무기, 로봇의 길 찾기·공격, 적 탄, 줍기, 방·웨이브·문 진행, 손에 든 총 그림, 타이틀 카메라.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { angleOf, cosSin } from "../../engine/sim/math.ts";
 import { rayHit, type RowRef } from "../../engine/sim/spatial.ts";
@@ -41,27 +41,14 @@ function aim(yaw: number, pitch: number): V3 {
 /** 플레이어 (첫 엔티티) */
 const playerRow = (ctx: Ctx) => ctx.rows("player")[0];
 
+/** 플레이어가 맞는다. 레일로 가는 동안(웨이브 전, 되찾은 방에서 나가는 중)은 맞지 않는다: 그동안 쓰러지면 갈 길을 건너뛰게 된다 */
 function hurtPlayer(ctx: Ctx, damage: number, event: string) {
   const v = vars(ctx.game);
-  if (v[V.hp] <= 0) return;
+  if (v[V.hp] <= 0 || v[V.wave] < 0) return;
   v[V.hp] = Math.max(0, v[V.hp] - damage);
   v[V.hurt] = v[V.hurtTicks];
   ctx.emit(event);
 }
-
-const fpsLook = system(
-  { sens: num(), turn: num(), pitchMax: num() },
-  "마우스 시점(ctx.mouseLook, 화면 px)으로 yaw·pitch 변수를 돌린다 (px 당 sens 도, 아래로 밀면 내려다본다). lookleft·lookright 를 누르면 초당 turn 도. pitch 는 ±pitchMax",
-  (ctx, p) => {
-    const v = vars(ctx.game);
-    const m = ctx.mouseLook;
-    let yaw = v[V.yaw] + (m ? m.x * p.sens : 0);
-    if (ctx.input.has("lookleft")) yaw -= p.turn * ctx.dt;
-    if (ctx.input.has("lookright")) yaw += p.turn * ctx.dt;
-    v[V.yaw] = ((yaw % 360) + 360) % 360;
-    v[V.pitch] = Math.max(-p.pitchMax, Math.min(p.pitchMax, v[V.pitch] + (m ? m.y * p.sens : 0)));
-  },
-);
 
 const eyeFollow = system({ tag: tags(), who: ref("component"), height: num() }, "tag 엔티티(카메라가 따라가는 눈)를 who 엔티티 발 위 height 에 둔다", (ctx, p) => {
   const who = ctx.rows(p.who)[0];
@@ -94,7 +81,7 @@ const weapons = system(
     markTicks: num(),
     flashTicks: num(),
   },
-  "무기: swap 으로 가진 무기(order 순, owned 가 빈 글이거나 그 불 변수가 참인 것)를 바꾸고, fire 를 누르고 있으면 cooldown 틱마다 쏜다. 한 발은 눈(플레이어 발 + eye)에서 보는 방향으로 range 까지 곧게 가서 처음 닿은 로봇·과녁(foe)·적 탄(orbs)·줍는 것(pickups)이나 벽에 멈춘다 (pellets 발을 ±spread 도로 흩뿌림). 적 탄은 맞으면 터져 사라지고, 줍는 것은 맞으면 pickup.shot 이 참이 된다 (pickups 시스템이 줍는다). " +
+  "무기: swap 으로 가진 무기(order 순, owned 가 빈 글이거나 그 불 변수가 참인 것)를 바꾸고, fire 를 누르고 있으면 cooldown 틱마다 쏜다. 한 발은 눈(플레이어 발 + eye)에서 보는 방향으로 range 까지 곧게 가서 처음 닿은 로봇·과녁(foe)·적 탄(orbs)이나 벽에 멈춘다 (pellets 발을 ±spread 도로 흩뿌림). 적 탄은 맞으면 터져 사라진다. 줍는 것(pickups)은 탄을 막지 않고, 로봇에 닿지 않은 탄이 지나가면 pickup.shot 이 참이 된다 (pickups 시스템이 줍는다). " +
     "쏘면 무기의 event (shotEvents 에 모두 적는다). 로봇은 damage 만큼 hp 가 줄고 push 만큼 밀리며 잠깐 멈칫한다(fsm hurt, 보스 제외). 0 이 되면 쓰러진다 (fsm dead, killEvent). 과녁은 바로 사라진다. 닿은 자리에 spark, 맞히면 hitEvent·markTicks 동안 marker, 맞은 로봇은 flashTicks 동안 하얗다. 적 탄을 맞히면 popEvent. ammo 가 있는 무기는 그 변수를 한 발에 1 씩 쓰고 없으면 emptyEvent",
   (ctx, p) => {
     const v = vars(ctx.game);
@@ -125,7 +112,7 @@ const weapons = system(
       const foes = ctx.rows("foe").filter(({ t, row }) => ctx.alive(t.ids[row]) && fieldCol(t, "fsm.state")?.[row] !== "dead" && (numCol(t, "foe.hp")?.[row] ?? 0) > 0);
       const live = (tag: string | readonly string[]) => ctx.rows(tag).filter(({ t, row }) => ctx.alive(t.ids[row]));
       const orbs = live(p.orbs), loot = live(p.pickups);
-      const shot = rayHit(v3(eye), v3(d), p.range, [...walls, ...foes, ...orbs, ...loot]);
+      const shot = rayHit(v3(eye), v3(d), p.range, [...walls, ...foes, ...orbs]);
       const best = shot?.dist ?? p.range, is = (rows: readonly RowRef[]) => shot !== undefined && rows.some((f) => f.t === shot.t && f.row === shot.row);
       const hit: V3 = [eye[0] + d[0] * best, eye[1] + d[1] * best, eye[2] + d[2] * best];
       const spark = ctx.spawn(p.spark, { pos: { x: hit[0] - d[0] * 4, y: hit[1] - d[1] * 4 } });
@@ -136,11 +123,10 @@ const weapons = system(
         ctx.emit(p.popEvent, shot.t.ids[shot.row]);
         continue;
       }
-      if (shot && is(loot)) {
-        ctx.setField(shot.t.ids[shot.row], "pickup.shot", true);
-        continue;
-      }
       const target = shot && is(foes) ? shot : undefined;
+      // 보급품은 탄을 막지 않는다: 로봇을 노린 탄이 앞의 보급품을 지나가면 줍지 않고, 로봇이 아닌 곳(벽·허공)을 노린 탄만 보급품을 맞혀 줍는다
+      const got = target ? undefined : rayHit(v3(eye), v3(d), best, loot);
+      if (got) ctx.setField(got.t.ids[got.row], "pickup.shot", true);
       if (!target) continue;
       const { t, row } = target, id = t.ids[row];
       const hp = numCol(t, "foe.hp"), flash = numCol(t, "foe.flash"), kind = fieldCol(t, "foe.kind")?.[row];
@@ -540,4 +526,4 @@ const turnCamera = system({ var: ref("numberVar"), speed: num() }, "var(카메�
   ctx.game.vars[p.var] = (Number(ctx.game.vars[p.var]) + p.speed * ctx.dt) % 360;
 });
 
-export const systems: SystemRegistry = { eyeFollow, fpsLook, hurtTint, orbs, pickups, robots, rooms, turnCamera, viewGun, weapons };
+export const systems: SystemRegistry = { eyeFollow, hurtTint, orbs, pickups, robots, rooms, turnCamera, viewGun, weapons };

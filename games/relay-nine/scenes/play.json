@@ -696,7 +696,10 @@
     {"prefab":"veil","pos":{"x":480,"y":270}}
   ],
   "systems": [
-    {"use":"fpsLook","with":{"sens":0.14,"turn":150,"pitchMax":70}},
+    {
+      "use": "lookAround",
+      "with": {"yaw":"yaw","pitch":"pitch","sens":0.14,"turn":150,"left":"lookleft","right":"lookright","pitchMax":70}
+    },
     {
       "use": "weapons",
       "with": {
@@ -859,7 +862,7 @@
             "y0": 1596,
             "x1": 2508,
             "y1": 2556,
-            "path": [{"x":684,"y":2076},{"x":1260,"y":2076},{"x":1260,"y":2220},{"x":1260,"y":2076}],
+            "path": [{"x":684,"y":2076},{"x":1260,"y":2076},{"x":1260,"y":2244},{"x":1260,"y":2076}],
             "sx": 1644,
             "sy": 2076,
             "face": 0,

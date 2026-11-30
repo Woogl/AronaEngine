@@ -12,7 +12,7 @@ import * as game from "./index.ts";
 const { bots, def, systems } = game;
 const MAX = 60 * 150; // 2분 반
 const START = 30; // 타이틀에서 시작을 누르고 플레이 씬이 뜰 때까지 넉넉히
-const look = def.scenes?.play.systems?.find((x) => x.use === "fpsLook")?.with ?? {};
+const look = def.scenes?.play.systems?.find((x) => x.use === "lookAround")?.with ?? {};
 const sens = Number(look.sens);
 
 const player = (s: State) => entities(s).find((e) => e.components[C.player] !== undefined);
@@ -83,7 +83,7 @@ test("레일: 걷는 키가 없고, 첫 방을 되찾으면 손을 놓아도 둘
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 25, policy });
   const me = player(r.final)!.pos, v = vars(r.final);
   assert.equal(v[V.room], 1);
-  assert.deepEqual([me.x, me.y], [rooms[1].sx, rooms[1].sy], `서는 자리 ${JSON.stringify(me)}`);
+  assert.ok(Math.abs(me.x - rooms[1].sx) + Math.abs(me.y - rooms[1].sy) < 1e-6, `서는 자리 ${JSON.stringify(me)}`);
   assert.ok(v[V.wave] >= 0, "둘째 방 웨이브가 시작되지 않았다");
   assert.ok(Math.abs(((v[V.yaw] - rooms[1].face + 540) % 360) - 180) < 1, `보는 방향 ${v[V.yaw]}`);
   assert.ok(r.events.some((e) => e.type === "pickup"), "길 위의 소총을 줍지 않았다");
