@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "undead",
+  "components": {
+    "unit": {
+      "hp": 600,
+      "max": 600,
+      "dmg": 12,
+      "reach": 190,
+      "rate": 160,
+      "speed": 30,
+      "aggro": 230,
+      "mass": 6,
+      "shot": "hex",
+      "splash": 28,
+      "heal": 0,
+      "raise": 8
+    }
+  },
+  "collider": {"shape":"circle","w":16,"h":16},
+  "sprite": "necromancer_idle_s"
+}

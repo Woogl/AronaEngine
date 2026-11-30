@@ -133,3 +133,11 @@
 - 그림: KayKit Furniture Bits 1.0 — Kay Lousberg, https://kaylousberg.itch.io/furniture-bits , CC0 (가구 35 종 glTF 그대로, 파일 이름만 소문자로)
 - 소리: RPG Audio (bookFlip2·cloth1·doorOpen_1·drawKnife1·metalClick·metalLatch) · Interface Sounds (click_002·confirmation_002·drop_002·error_004·open_002·select_003) — Kenney, https://kenney.nl/assets , CC0
 - 음악: Music Loops (Mission Plausible) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/study`)
+
+## games/warhost
+- 그림: KayKit Adventurers · KayKit Skeletons · KayKit Character Animations · KayKit Forest Nature Pack — Kay Lousberg, https://kaylousberg.com/ , CC0
+- 수정: 3D 모델에 애니메이션을 입혀 다섯 방향 스프라이트 시트로 굽고 (서 있기·걷기·치기·쓰러지기) 줄여서 외곽선을 둘렀다. 나무·바위·덤불도 같은 방법으로 한 장씩 구웠다
+- 음악: JRPG Music Pack #1 Exploration (Tha'el Mines `audio/camp`, Military Base `audio/march`) · JRPG Music Pack #5 Evil (Catacombs `audio/dread`) — Juhani Junkala, https://juhanijunkala.com/ , CC0
+- 효과음: RPG Audio (`audio/slash`·`fell`·`draw`·`rustle`) · Impact Sounds (`audio/thud`·`clang`) — Kenney, https://kenney.nl/ , CC0
+- 효과음: Essential Retro Video Game Sound Effects Collection (`audio/blast`) — Juhani Junkala, https://opengameart.org/content/512-sound-effects-8-bit-style , CC0
+- 수정(소리): 소리 크기를 맞추고 Ogg Vorbis 로 다시 인코딩

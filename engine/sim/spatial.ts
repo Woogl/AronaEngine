@@ -132,10 +132,7 @@ export interface NearGrid {
   ys: Float64Array;
 }
 
-/**
- * 테이블들의 엔티티를 한 칸이 cell px 인 격자에 넣는다: 수천 엔티티가 저마다 둘레를 살필 때 (가까운 적 찾기·무리 지어 움직이기) 한 틱에 한 번 만들고 forEachNear 로 묻는다.
- * cell 은 흔히 묻는 반지름쯤. 자리가 유한하지 않은 엔티티는 넣지 않는다. 칸 수가 엔티티 수에 견주어 너무 많으면 칸을 키운다 (결과는 같다)
- */
+/** 테이블들의 엔티티를 한 칸 cell px (묻는 반지름쯤) 격자에 넣는다 (틱마다 한 번, forEachNear 로 묻는다) */
 export function nearGrid(tables: readonly SystemTable[], cell: number): NearGrid {
   let n = 0;
   for (const t of tables) n += t.ids.length;
@@ -173,10 +170,7 @@ export function nearGrid(tables: readonly SystemTable[], cell: number): NearGrid
   return { cell: size, cx0, cy0, cols, rows, start, order, tables: ts, rowOf, xs: xs.subarray(0, k), ys: ys.subarray(0, k) };
 }
 
-/**
- * (x, y) 에서 거리 r 안(같아도 든다)에 있는 엔티티마다 visit(테이블, 행, 거리의 제곱, 격자에 넣은 순번). 차례는 칸의 줄(y)·칸(x) 순, 칸 안은 넣은 순서라 늘 같다 (결정론).
- * 자기 자신도 나오니 부르는 쪽이 거른다. visit 이 true 를 돌려주면 거기서 그만둔다
- */
+/** (x, y) 에서 거리 r 안의 엔티티마다 visit (늘 같은 차례, 자기 자신도 나온다). true 를 돌려주면 그만둔다 */
 export function forEachNear(g: NearGrid, x: number, y: number, r: number, visit: (t: SystemTable, row: number, d2: number, index: number) => boolean | void) {
   if (!g.cols || !(r >= 0)) return;
   const x0 = Math.max(Math.floor((x - r) / g.cell), g.cx0), x1 = Math.min(Math.floor((x + r) / g.cell), g.cx0 + g.cols - 1);

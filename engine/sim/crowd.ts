@@ -9,7 +9,7 @@ import type { SystemRegistry } from "./types.ts";
 export const crowdSystems: SystemRegistry = {
   separate: system(
     { tag: tags(), strength: opt(num(), 1), mass: opt(ref("numberField")), walk: opt(bool(), false) },
-    "무리 흩기: tag 엔티티끼리 몸(collider.w 를 지름으로 본 원)이 겹치면 겹친 만큼 서로 밀어낸다 (막지는 않는다: 빽빽하면 조금씩 겹친 채 흐르고, 한 틱에 제 반지름까지만 밀린다). strength 는 한 틱에 푸는 비율 (0~1), mass 는 무게 필드 (무거운 쪽이 덜 밀린다, 없으면 모두 같다), walk 면 tag 엔티티를 game.json nav 의 걸을 수 있는 칸 안에 둔다 (못 걷는 칸으로 밀려나지 않고, 걸어 들어섰으면 가장 가까운 걸을 수 있는 칸으로 되돌린다: 벽을 따라 미끄러진다)",
+    "무리 흩기: tag 끼리 몸(collider.w 지름의 원)이 겹치면 서로 민다 (strength: 틱마다 푸는 비율, mass: 무게 필드). walk 면 nav 의 걷는 칸 안에 둔다",
     (ctx, p) => {
       const tables = ctx.tables(p.tag);
       let widest = 0;

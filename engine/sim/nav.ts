@@ -50,7 +50,7 @@ export function navMesh(def: GameDef): NavMesh {
 
 function buildMesh(def: GameDef): NavMesh {
   const nav = def.nav;
-  if (!nav) throw new Error("ctx.path: game.json 에 nav 가 없다 (길 찾기를 쓰는 게임·씬에 nav 를 적는다)");
+  if (!nav) throw new Error("길 찾기(ctx.path·ctx.flow·separate 의 walk): game.json 에 nav 가 없다 (길 찾기를 쓰는 게임·씬에 nav 를 적는다. 씬이 world 를 따로 적으면 nav 도 그 씬에)");
   const cell = nav.cell, radius = nav.radius ?? 0, climb = nav.climb ?? 1, step = nav.step ?? 0;
   const { width, height } = def.world;
   const cols = Math.ceil(width / cell), rows = Math.ceil(height / cell);
