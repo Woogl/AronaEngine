@@ -28,9 +28,10 @@ const INSTANCE_FLOATS = 17; // 자리 x·y·z + 배율, 자세 쿼터니언 x·y
 const NO_PAINT = [0, 0, 0, 0];
 /** mesh 명령의 바꾸는 색 (rgb + 정도) */
 const paintOf = (c: MeshCmd) => [...parseColor(c.tint ?? "#fff").slice(0, 3), clamp(c.mix ?? 0, 0, 1)];
-const POINT_AT = 36; // uniform 안 점광원 자리 (vec4 x·y·z·r 와 vec4 r·g·b·세기를 MAX_POINT_LIGHTS 개)
+const SUN_AT = 36; // uniform 안 빛의 색 (vec4 r·g·b·0)
+const POINT_AT = 40; // uniform 안 점광원 자리 (vec4 x·y·z·r 와 vec4 r·g·b·세기를 MAX_POINT_LIGHTS 개)
 const SHADOW_AT = POINT_AT + MAX_POINT_LIGHTS * 8; // uniform 안 그림자 행렬 (빛 쪽에서 본 직교 투영 16) 과 그림자 값 (진하기, 켬, 한 칸 크기, 0)
-const UNIFORM_FLOATS = SHADOW_AT + 20; // viewProj 16 + eye 4 + light 4 + fogColor 4 + fog 4 + 점광원 수 4 + 점광원들 + 그림자
+const UNIFORM_FLOATS = SHADOW_AT + 20; // viewProj 16 + eye 4 + light 4 + fogColor 4 + fog 4 + 점광원 수 4 + 빛의 색 4 + 점광원들 + 그림자
 /** 그림자 지도 한 변 (텍셀). 바라보는 점 둘레 light.shadow.range 네모를 이 크기로 나눈다 */
 const SHADOW_SIZE = 2048;
 /** 그림자 지도의 깊이: 빛 쪽으로 range 의 이 배수만큼 물러난 자리에서 그 두 배 깊이까지 (높은 벽·나무도 그림자를 드리운다) */
@@ -44,7 +45,7 @@ const depthRange = (dist: number): [number, number] => {
 
 const SHADER = /* wgsl */ `
 struct Point { at: vec4f, color: vec4f };
-struct U { viewProj: mat4x4f, eye: vec4f, light: vec4f, fogColor: vec4f, fog: vec4f, count: vec4f, points: array<Point, ${MAX_POINT_LIGHTS}>, shadowProj: mat4x4f, shadow: vec4f };
+struct U { viewProj: mat4x4f, eye: vec4f, light: vec4f, fogColor: vec4f, fog: vec4f, count: vec4f, sun: vec4f, points: array<Point, ${MAX_POINT_LIGHTS}>, shadowProj: mat4x4f, shadow: vec4f };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var shadowMap: texture_depth_2d;
 @group(0) @binding(2) var shadowSamp: sampler_comparison;
@@ -102,7 +103,7 @@ fn sunlit(world: vec3f, n: vec3f) -> f32 {
   let direct = max(dot(n, u.light.xyz), 0.0) * vis;
   let sky = 0.75 + 0.25 * (0.5 + 0.5 * n.z); // 고른 빛: 하늘을 보는 면이 조금 더 밝다
   let base = mix(o.color.rgb * textureSample(tex, samp, o.uv).rgb, o.paint.rgb, o.paint.a); // 2D 의 tint·mix 와 같이 빛 받기 전 색을 바꾼다
-  var light = vec3f(u.light.w * sky + (1.0 - u.light.w) * direct);
+  var light = u.sun.rgb * (u.light.w * sky + (1.0 - u.light.w) * direct); // 빛의 색은 방향 빛·고른 빛에만 (점광원은 제 색)
   // 점광원: 반지름까지 제곱으로 흐려지고, 빛을 등진 면도 조금 받는다 (바닥이 고르게 물든다)
   for (var i = 0u; i < u32(u.count.x); i++) {
     let p = u.points[i];
@@ -124,7 +125,7 @@ fn sunlit(world: vec3f, n: vec3f) -> f32 {
 // 그림자 지도 그리기: 빛 쪽 직교 투영으로 깊이만 적는다 (꼭짓점 배치는 본 셰이더와 같다)
 const SHADOW_SHADER = /* wgsl */ `
 struct Point { at: vec4f, color: vec4f };
-struct U { viewProj: mat4x4f, eye: vec4f, light: vec4f, fogColor: vec4f, fog: vec4f, count: vec4f, points: array<Point, ${MAX_POINT_LIGHTS}>, shadowProj: mat4x4f, shadow: vec4f };
+struct U { viewProj: mat4x4f, eye: vec4f, light: vec4f, fogColor: vec4f, fog: vec4f, count: vec4f, sun: vec4f, points: array<Point, ${MAX_POINT_LIGHTS}>, shadowProj: mat4x4f, shadow: vec4f };
 @group(0) @binding(0) var<uniform> u: U;
 fn spin(q: vec4f, p: vec3f) -> vec3f {
   return p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p);
@@ -317,6 +318,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         if (l.fog) u.set([...parseColor(l.fog.color).slice(0, 3), 1, l.fog.start, l.fog.end, 0, 0], 24);
         const points = (l.points ?? []).slice(0, MAX_POINT_LIGHTS);
         u[32] = points.length;
+        u.set(parseColor(l.color).slice(0, 3), SUN_AT);
         points.forEach((p, k) => u.set([p.x, p.y, p.z, p.r, ...parseColor(p.color).slice(0, 3), p.strength], POINT_AT + k * 8));
         const sm = shade ? shadowProjection(view, shade.range) : undefined;
         if (shade && sm) u.set([...sm, shade.strength, 1, 1 / (SHADOW_SIZE * SHADOW_DEPTH * 2), 0], SHADOW_AT);
