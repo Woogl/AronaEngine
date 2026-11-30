@@ -1,16 +1,13 @@
 // Cinder Oath 전용 시스템 (게임 규칙): 3인칭 시점·자동 겨냥, 기사의 걷기·구르기(무적)·스태미나·공격(화톳불·상자 상호작용 겸), 해골들의 잠·추격·공격·화살 마법, 골렘 분노·내려찍기, 화톳불 쉬기·죽음·부활·승리.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
-import { angleOf, clamp, cosSin, len } from "../../engine/sim/math.ts";
+import { angleOf, clamp, cosSin, len, wrapAngle } from "../../engine/sim/math.ts";
 import { dict, emits, num, obj, ref, str, system, tags } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { V, vars } from "./components.gen.ts";
 
-/** 각도 차이를 -180~180 으로 */
-const wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
-
 /** a 에서 b 쪽으로 최대 step 도 돌린 각도 */
 const turnToward = (a: number, b: number, step: number) => {
-  const d = wrap(b - a);
+  const d = wrapAngle(b - a);
   return a + clamp(d, -step, step);
 };
 
@@ -62,7 +59,7 @@ const aimCam = system(
       v[V.pitch] = clamp(v[V.pitch] + m.y * p.sens, p.pitchMin, p.pitchMax);
     } else if (me && ctx.input.has("up")) {
       const facing = numCol(me.t, "look.angle")?.[me.row] ?? v[V.yaw];
-      if (Math.abs(wrap(facing - v[V.yaw])) <= p.followArc) v[V.yaw] = (((turnToward(v[V.yaw], facing, p.follow * ctx.dt) % 360) + 360) % 360);
+      if (Math.abs(wrapAngle(facing - v[V.yaw])) <= p.followArc) v[V.yaw] = (((turnToward(v[V.yaw], facing, p.follow * ctx.dt) % 360) + 360) % 360);
     }
     let target: Spot | undefined;
     if (me && v[V.hp] > 0) {
@@ -245,7 +242,7 @@ function strike(ctx: Ctx, p: { foes: string; reachZ: number; glintTicks: number;
     if (!state || !hp || !hits || !poise || !mark || !glint || state[row] === "dead" || mark[row] === serial) continue;
     const dx = c.x[row] - x, dy = c.y[row] - y, d = len(dx, dy) - c.w[row] / 2;
     const fz = numCol(t, "height.z")?.[row] ?? 0;
-    if (d > sw.reach || Math.abs(fz - z) > p.reachZ || Math.abs(wrap(angleOf(dx, dy) - angle)) > sw.arc / 2) continue;
+    if (d > sw.reach || Math.abs(fz - z) > p.reachZ || Math.abs(wrapAngle(angleOf(dx, dy) - angle)) > sw.arc / 2) continue;
     const id = t.ids[row];
     mark[row] = serial;
     hp[row] -= sw.dmg;
@@ -422,7 +419,7 @@ const foes = system(
             if (tk === hitAt) castBolt(ctx, p, c.x[r], c.y[r], hz[r] + (tall?.[r] ?? 0) * p.castAt, me, id);
           } else if (tk >= hitAt && tk < hitAt + active[r] && hit[r] === 0) {
             const [ca, sa] = cosSin(angle[r]);
-            const front = Math.abs(wrap(toPlayer - angle[r])) <= p.arc / 2;
+            const front = Math.abs(wrapAngle(toPlayer - angle[r])) <= p.arc / 2;
             if (slam && tk === hitAt) ctx.emit(p.rage.event, id);
             // 내려찍기는 몸 앞쪽 둘레 radius, 휘두르기는 몸 앞 reach + slack
             const sx = c.x[r] + ca * reach[r] / 2, sy = c.y[r] + sa * reach[r] / 2;

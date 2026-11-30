@@ -1,6 +1,6 @@
 // Relay Nine 전용 시스템 (게임 규칙): 방에서 방으로 저절로 가는 길(레일), 눈 높이 카메라, 히트스캔 무기, 로봇의 길 찾기·공격, 적 탄, 줍기, 방·웨이브·문 진행, 손에 든 총 그림, 타이틀 카메라.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
-import { angleOf, clamp, cosSin, len } from "../../engine/sim/math.ts";
+import { angleOf, clamp, cosSin, len, wrapAngle } from "../../engine/sim/math.ts";
 import { rayHit, type RowRef } from "../../engine/sim/spatial.ts";
 import { arr, dict, emits, num, obj, opt, ref, str, system, tags } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
@@ -354,7 +354,7 @@ const room = obj({ x0: num(), y0: num(), x1: num(), y1: num(), path: arr(spot), 
 /** 보는 방향(yaw 변수)을 to 도 쪽으로 이번 틱 최대 step 도 돌린다 */
 function steerYaw(ctx: Ctx, to: number, step: number) {
   const v = vars(ctx.game);
-  const d = ((((to - v[V.yaw]) % 360) + 540) % 360) - 180;
+  const d = wrapAngle(to - v[V.yaw]);
   v[V.yaw] = (((v[V.yaw] + clamp(d, -step, step)) % 360) + 360) % 360;
 }
 
