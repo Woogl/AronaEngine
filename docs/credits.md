@@ -129,7 +129,8 @@
 - 효과음: Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/` 의 휘두르기·맞기·구르기·상자·화톳불 등), Impact Sounds·Sci-Fi Sounds — Kenney, https://kenney.nl/assets , CC0 (`audio/quake`)
 - 수정: 캐릭터는 따로 든 애니메이션 리그 GLB 의 클립을 같은 뼈 이름으로 캐릭터 GLB 에 합치고 무기·방패를 손 뼈(handslot)에 붙여 다시 묶음. 숲·던전 모델은 gltf 그대로 쓰고 파일 이름만 소문자로 바꿈. 소리는 다른 샘플 게임에서 쓰는 같은 파일
 
-## games/locked-study
-- 그림: KayKit Furniture Bits 1.0 — Kay Lousberg, https://kaylousberg.itch.io/furniture-bits , CC0 (가구 35 종 glTF 그대로, 파일 이름만 소문자로)
-- 소리: RPG Audio (bookFlip2·cloth1·doorOpen_1·drawKnife1·metalClick·metalLatch) · Interface Sounds (click_002·confirmation_002·drop_002·error_004·open_002·select_003) — Kenney, https://kenney.nl/assets , CC0
-- 음악: Music Loops (Mission Plausible) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/study`)
+## games/alembic-tower
+- 모델: KayKit Dungeon Remastered 1.0 — Kay Lousberg, https://kaylousberg.itch.io/kaykit-dungeon-remastered , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 소리: RPG Audio · Interface Sounds — Kenney, https://kenney.nl/assets , CC0 (`audio/` 의 paper·latch·door·drop·select·open·wrong·cloth), Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/` 의 fire·chest·heal·drink·cast·unlock)
+- 음악: Generic RPG Pack (Nocturnal Mysteries) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/tower`)
+- 수정: glb 를 텍스처 하나를 함께 쓰는 gltf 로 바꾸고 파일 이름을 소문자로 바꿈. 궤짝 뚜껑과 문짝은 따로 움직이도록 모델을 둘로 나눔. 소리는 다른 샘플 게임에서 쓰는 같은 파일

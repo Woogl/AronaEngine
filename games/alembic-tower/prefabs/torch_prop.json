@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":44,"tall":30},
+    "look": {"angle":0,"tint":"#ffffff","mix":0},
+    "spot": {"id":"torch","say":"횃불 집기"}
+  },
+  "collider": {"w":24,"h":24},
+  "sprite": "torch"
+}
