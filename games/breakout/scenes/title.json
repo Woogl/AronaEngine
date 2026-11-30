@@ -4,7 +4,7 @@
   "systems": [
     {"use":"sceneChange","with":{"action":"start","scene":"stage1"}},
     {"use":"list"},
-    {"use":"achievements","with":{"event":"achieved","log":"trophy_log","row":"trophy_row"}},
+    {"use":"achievements","with":{"event":"achieved","row":"trophy_row","seen":"trophiesSeen"}},
     {"use":"followParent"}
   ],
   "bgm": "title",

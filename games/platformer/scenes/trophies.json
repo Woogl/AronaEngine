@@ -8,7 +8,7 @@
   "systems": [
     {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap"}},
     {"use":"list"},
-    {"use":"achievements","with":{"event":"achieved","log":"trophy_log","row":"trophy_row"}},
+    {"use":"achievements","with":{"event":"achieved","row":"trophy_row","seen":"trophiesSeen"}},
     {"use":"followParent"},
     {"use":"sceneChange","with":{"action":"pause","scene":"title","afterTicks":10}}
   ],

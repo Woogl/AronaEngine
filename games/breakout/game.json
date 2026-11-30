@@ -31,7 +31,8 @@
     "laserMax": 1,
     "slowMax": 1,
     "bestCombo": 0,
-    "reefs": 0
+    "reefs": 0,
+    "trophiesSeen": ""
   },
   "save": {"vars":["best","bestCombo","reefs"]},
   "achievements": {
@@ -147,7 +148,13 @@
     },
     {
       "use": "achievements",
-      "with": {"event":"achieved","log":"trophy_log","toast":"trophy_toast","toastAt":{"x":240,"y":36},"toastGap":58}
+      "with": {
+        "event": "achieved",
+        "toast": "trophy_toast",
+        "toastAt": {"x":240,"y":36},
+        "toastGap": 58,
+        "seen": "trophiesSeen"
+      }
     },
     {"use":"followParent"},
     {"use":"tween","with":{"tag":"pop_in","field":"look.alpha","from":0,"to":1,"seconds":0.3,"ease":"outQuad"}},

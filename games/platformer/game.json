@@ -35,7 +35,8 @@
     "progress": 0,
     "coinsTotal": 0,
     "stompsTotal": 0,
-    "clutch": false
+    "clutch": false,
+    "trophiesSeen": ""
   },
   "save": {"vars":["best","progress","lang","coinsTotal","stompsTotal","clutch"]},
   "achievements": {
@@ -385,7 +386,13 @@
     },
     {
       "use": "achievements",
-      "with": {"event":"achieved","log":"trophy_log","toast":"trophy_toast","toastAt":{"x":240,"y":82},"toastGap":50}
+      "with": {
+        "event": "achieved",
+        "toast": "trophy_toast",
+        "toastAt": {"x":240,"y":82},
+        "toastGap": 50,
+        "seen": "trophiesSeen"
+      }
     },
     {"use":"followParent"},
     {"use":"tween","with":{"tag":"pop_in","field":"look.alpha","from":0,"to":1,"seconds":0.3,"ease":"outQuad"}},

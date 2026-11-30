@@ -1,22 +1,135 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
-  "world": {"width":480,"height":320,"background":"#1b1b2f"},
+  "world": {
+    "width": 480,
+    "height": 320,
+    "background": "#1b1b2f"
+  },
   "initial": [],
   "result": "lost",
   "bgm": "title",
-  "backdrop": {"sky":["#1b1b2f","#3d2c5e"],"stars":{"count":40,"colors":["#ffffff","#ffd6a5"],"size":2}},
+  "backdrop": {
+    "sky": [
+      "#1b1b2f",
+      "#3d2c5e"
+    ],
+    "stars": {
+      "count": 40,
+      "colors": [
+        "#ffffff",
+        "#ffd6a5"
+      ],
+      "size": 2
+    }
+  },
   "systems": [
-    {"use":"focus","with":{"confirm":"jump","event":"select","tap":"tap","moveEvent":"move"}},
-    {"use":"menu","with":{"retry":"retry","stages":["run1","run2","run3"],"select":"stages"}}
+    {
+      "use": "focus",
+      "with": {
+        "confirm": "jump",
+        "event": "select",
+        "tap": "tap",
+        "moveEvent": "move"
+      }
+    },
+    {
+      "use": "menu",
+      "with": {
+        "retry": "retry",
+        "stages": [
+          "run1",
+          "run2",
+          "run3"
+        ],
+        "select": "stages"
+      }
+    },
+    {
+      "use": "achievements",
+      "with": {
+        "event": "achieved",
+        "toast": "trophy_toast",
+        "toastAt": {
+          "x": 240,
+          "y": 34
+        },
+        "toastGap": 50,
+        "seen": "trophiesSeen"
+      }
+    },
+    {
+      "use": "tween",
+      "with": {
+        "tag": "pop_in",
+        "field": "look.alpha",
+        "from": 0,
+        "to": 1,
+        "seconds": 0.3,
+        "ease": "outQuad"
+      }
+    },
+    {
+      "use": "countdown",
+      "with": {
+        "field": "lifespan.ticks",
+        "destroyAtZero": true
+      }
+    },
+    {
+      "use": "followParent"
+    }
   ],
   "hud": [
-    {"text":"{@over}","x":240,"y":110,"align":"center","size":36,"color":"#ef476f"},
-    {"text":"{@score}","x":240,"y":150,"align":"center","size":24,"color":"#ffd166"},
-    {"text":"{coins}","icon":"coin","x":240,"y":180,"align":"center","size":18},
-    {"text":"{@bestScore}","x":240,"y":206,"align":"center","size":14,"color":"#cbd5e1"}
+    {
+      "text": "{@over}",
+      "x": 240,
+      "y": 110,
+      "align": "center",
+      "size": 36,
+      "color": "#ef476f"
+    },
+    {
+      "text": "{@score}",
+      "x": 240,
+      "y": 150,
+      "align": "center",
+      "size": 24,
+      "color": "#ffd166"
+    },
+    {
+      "text": "{coins}",
+      "icon": "coin",
+      "x": 240,
+      "y": 180,
+      "align": "center",
+      "size": 18
+    },
+    {
+      "text": "{@bestScore}",
+      "x": 240,
+      "y": 206,
+      "align": "center",
+      "size": 14,
+      "color": "#cbd5e1"
+    }
   ],
   "widgets": [
-    {"button":{"text":"{@retry}","emit":"retry","focused":true},"x":155,"y":256},
-    {"button":{"text":"{@quit}","goto":"title"},"x":325,"y":256}
+    {
+      "button": {
+        "text": "{@retry}",
+        "emit": "retry",
+        "focused": true
+      },
+      "x": 155,
+      "y": 256
+    },
+    {
+      "button": {
+        "text": "{@quit}",
+        "goto": "title"
+      },
+      "x": 325,
+      "y": 256
+    }
   ]
 }
