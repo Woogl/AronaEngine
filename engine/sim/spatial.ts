@@ -1,5 +1,5 @@
-// 공간 해시: 충돌 쌍 후보를 격자 칸으로 줄인다 (모든 쌍 비교 O(a×b) 대신). 결과 순서는 모든 쌍 비교와 같다 (결정론).
-import { core, type SystemTable } from "./ecs.ts";
+// 공간 질의: 충돌 쌍 후보를 격자 칸으로 줄이는 공간 해시 (결과 순서는 모든 쌍 비교와 같다, 결정론), 3D 광선이 처음 닿는 몸 찾기 (rayHit).
+import { core, numCol, type SystemTable } from "./ecs.ts";
 
 export interface RowRef {
   t: SystemTable;
@@ -110,4 +110,47 @@ export function forEachCandidate(as: RowRef[], bs: RowRef[], visit: (a: RowRef, 
     if (found.length > 1) found.sort((p, q) => p - q);
     for (let k = 0; k < found.length; k++) visit(a, found[k]);
   }
+}
+
+/** 3D 점·방향 (x·y 는 바닥 평면, z 는 위) */
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** rayHit 가 찾은 것: 닿은 행, 거리, 닿은 점 */
+export interface RayHit extends RowRef {
+  id: number;
+  dist: number;
+  at: Vec3;
+}
+
+/**
+ * 광선 집기: from 에서 dir 쪽(길이는 상관없다)으로 range 안에서 처음 닿는 행 (없으면 undefined).
+ * 몸은 collider 바닥 사각형(pos 가운데, w·h) × 높이 height.z ~ z + tall (height 가 없으면 z 0 의 납작한 면) 상자다.
+ * 거리가 range 와 같아도 닿는다. 시작점이 몸 안이면 거리 0. 거리가 같으면 rows 앞쪽. 고를 몸은 부르는 쪽이 거른다 (ctx.rows(...).filter(...)): 1인칭으로 보는 물건 고르기·히트스캔·시야 가림
+ */
+export function rayHit(from: Vec3, dir: Vec3, range: number, rows: readonly RowRef[]): RayHit | undefined {
+  const len = Math.sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+  if (!(len > 0 && Number.isFinite(len))) return undefined;
+  const d = [dir.x / len, dir.y / len, dir.z / len], o = [from.x, from.y, from.z];
+  let best: RayHit | undefined;
+  for (const ref of rows) {
+    const c = core(ref.t), r = ref.row, z = numCol(ref.t, "height.z")?.[r] ?? 0;
+    const lo3 = [c.x[r] - c.w[r] / 2, c.y[r] - c.h[r] / 2, z], hi3 = [c.x[r] + c.w[r] / 2, c.y[r] + c.h[r] / 2, z + (numCol(ref.t, "height.tall")?.[r] ?? 0)];
+    let lo = 0, hi = best ? best.dist : range;
+    for (let k = 0; k < 3 && lo <= hi; k++) {
+      if (d[k] === 0) {
+        if (!(o[k] >= lo3[k] && o[k] <= hi3[k])) lo = Infinity;
+        continue;
+      }
+      const t0 = (lo3[k] - o[k]) / d[k], t1 = (hi3[k] - o[k]) / d[k];
+      lo = Math.max(lo, Math.min(t0, t1));
+      hi = Math.min(hi, Math.max(t0, t1));
+    }
+    if (!(lo <= hi) || (best && lo >= best.dist)) continue; // NaN(자리·크기가 숫자가 아닌 몸)은 닿지 않은 것으로
+    best = { t: ref.t, row: r, id: ref.t.ids[r], dist: lo, at: { x: o[0] + d[0] * lo, y: o[1] + d[1] * lo, z: o[2] + d[2] * lo } };
+  }
+  return best;
 }
