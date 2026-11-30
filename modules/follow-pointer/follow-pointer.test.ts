@@ -29,7 +29,7 @@ const def = withSystemComponents(raw, systems).def; // 조립처럼 chaser 를 �
 
 test("followPointer: 정의가 유효하고, pointer 설정이 없으면 거부한다", () => {
   assert.deepEqual(validateDef(def, systems), []);
-  assert.match(validateDef({ ...def, pointer: undefined }, systems).join("\n"), /followPointer 는 game.json 에 "pointer": true 필요/);
+  assert.match(validateDef({ ...def, pointer: undefined }, systems).join("\n"), /followPointer 는 game\.json\(또는 이 씬\)에 "pointer": true 필요/);
 });
 
 test("followPointer: action 을 누를 때만 포인터 쪽으로 speed*dt, 가까우면 그 자리에 멈춘다", () => {
