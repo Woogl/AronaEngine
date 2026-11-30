@@ -19,7 +19,7 @@
     "use": {"keys":["e","f"],"pad":["A"],"mouse":["left"],"label":"조사"},
     "click": {"keys":[],"mouse":["left"],"label":"누르기"},
     "confirm": {"keys":["Enter"," "],"pad":["A"],"label":"고르기"},
-    "bag": {"keys":["Tab","i","Backspace"],"pad":["Y"],"label":"가방"},
+    "bag": {"keys":["Tab","i"],"pad":["Y"],"label":"가방"},
     "hint": {"keys":["h"],"pad":["X"],"label":"힌트"}
   },
   "vars": {
@@ -55,7 +55,9 @@
     "tilt": 20,
     "dragX": -1,
     "dragY": -1,
-    "faceText": ""
+    "faceText": "",
+    "escaped": false,
+    "codeSeen": false
   },
   "save": {"vars":["best"],"slots":1},
   "startScene": "title",
@@ -104,6 +106,7 @@
     "wrong": "wrong",
     "beep": "beep",
     "joined": "paper",
+    "seen": "paper",
     "press": "select",
     "scene": "open"
   },

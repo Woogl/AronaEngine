@@ -81,7 +81,7 @@ function hitsBlock(blocks: SystemTable[], a: Spot, b: Spot): boolean {
   return false;
 }
 
-/** 쪽지 뒷면에서 읽어 둔 암호 (사람이 외워 두는 흉내, 타이틀에서 비운다) */
+/** 쪽지 뒷면에서 읽어 둔 암호 (사람이 외워 두는 흉내, 타이틀과 뒷면을 보기 전 판에서 비운다) */
 let known = "";
 
 /** 화면에 보이는 숫자 그림을 왼쪽부터 읽는다 (뒷면이 카메라 쪽일 때만: spin 이 뒤쪽) */
@@ -132,6 +132,7 @@ export const solver: Policy = (s, def) => {
     return known ? (odd ? ["bag"] : []) : ["right"];
   }
   if (s.scene !== "play") return [];
+  if (!v[V.codeSeen]) known = "";
   const want = goal(s, spots(s));
   // 가방은 쪽지를 다 모은 뒤 한 번 연다 (맞춘 뒤에는 암호를 안다)
   if (want === "bag" || (want === "keypad" && !known)) return odd ? ["bag"] : [];

@@ -39,6 +39,8 @@
         "drag": "click",
         "sens": 0.5,
         "turn": 120,
+        "tiltMax": 80,
+        "seenEvent": "seen",
         "faces": {
           "note": {"front":"앞면: \"내 서재의 비밀번호는 잊지 않게 뒷면에 적어 둔다\"","back":"뒷면에 숫자 네 개가 적혀 있다!"},
           "noteA": {"front":"찢어진 쪽지의 왼쪽 반. 글이 반만 보인다","back":"뒷면에 숫자의 반쪽이 보인다"},

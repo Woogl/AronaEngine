@@ -23,7 +23,10 @@
         "lookEvent": "look",
         "joins": [{"a":"noteA","b":"noteB","to":"note"}],
         "joinEvent": "joined",
-        "inspect": "inspect"
+        "inspect": "inspect",
+        "joined": {"text":"{a} + {b} → {to}","ticks":120},
+        "picked": "고른 물건: {item}",
+        "none": "물건을 고르세요 (두 개를 차례로 고르면 합쳐 봅니다)"
       }
     },
     {"use":"scenePop","with":{"action":"bag"}}

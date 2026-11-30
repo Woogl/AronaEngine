@@ -30,7 +30,9 @@
         "okEvent": "unlocked",
         "wrongEvent": "wrong",
         "beepEvent": "beep",
-        "door": "door",
+        "clear": "지움",
+        "enter": "확인",
+        "ok": {"text":"철컥! 문이 열렸다","ticks":150},
         "saveSlot": 1
       }
     },

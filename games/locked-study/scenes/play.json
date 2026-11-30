@@ -73,7 +73,18 @@
     },
     {"use":"viewWalk","with":{"tag":"player","speed":170,"accel":14}},
     {"use":"move3d","with":{"tag":"player","blocks":"block","step":12}},
-    {"use":"gaze","with":{"who":"player","eye":78,"reach":150,"blocks":"block","tint":"#fff1b8","mix":0.35}},
+    {
+      "use": "gaze",
+      "with": {
+        "who": "player",
+        "eye": 78,
+        "reach": 150,
+        "blocks": "block",
+        "tint": "#fff1b8",
+        "mix": 0.35,
+        "prompt": "E · 클릭: {say}"
+      }
+    },
     {
       "use": "investigate",
       "with": {
@@ -81,7 +92,7 @@
         "items": {"key":"작은 열쇠","driver":"드라이버","noteA":"쪽지 왼쪽","noteB":"쪽지 오른쪽","note":"맞춘 쪽지"},
         "lines": {
           "pillow": {"text":"쿠션 밑에서 무언가 반짝인다","ticks":120},
-          "got": {"text":"","ticks":90},
+          "got": {"text":"{item} 얻었다","ticks":90},
           "drawerLocked": {"text":"서랍이 잠겨 있다. 작은 열쇠 구멍이 보인다","ticks":150},
           "drawerOpened": {"text":"작은 열쇠로 서랍을 열었다","ticks":120},
           "frameLocked": {"text":"액자가 나사로 단단히 고정돼 있다","ticks":150},
@@ -114,7 +125,7 @@
     {"use":"tween","with":{"tag":"picture","field":"height.z","from":90,"to":0,"seconds":0.8,"ease":"outBounce"}},
     {"use":"tween","with":{"tag":"hinge","field":"hinge.a","from":0,"to":-105,"seconds":1.4,"ease":"inOutSine"}},
     {"use":"pose"},
-    {"use":"escape","with":{"who":"player","exitY":-60,"scene":"clear"}},
+    {"use":"escape","with":{"who":"player","exitY":-60,"scene":"clear","saveSlot":1}},
     {
       "use": "clock",
       "with": {
@@ -134,7 +145,8 @@
         ],
         "hintTicks": 360,
         "nudgeTicks": 5400,
-        "nudge": "막혔나요? H 를 누르면 힌트가 나옵니다"
+        "nudge": "막혔나요? H 를 누르면 힌트가 나옵니다",
+        "hint": "힌트: {text}"
       }
     },
     {"use":"scenePush","with":{"action":"bag","scene":"bag"}}

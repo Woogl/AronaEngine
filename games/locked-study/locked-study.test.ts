@@ -22,7 +22,7 @@ for (const seed of [1, 2]) {
     const r = runHeadless(def, systems, { seed, maxTicks: MAX, policy: bots.solver });
     assert.equal(r.status, "won", `결과 ${r.status}, 단계 ${vars(r.final)[V.stage]}`);
     const types = new Set(r.events.map((e) => e.type));
-    for (const t of ["pickup", "opened", "joined", "beep", "unlocked"]) assert.ok(types.has(t), `${t} 이벤트 없음`);
+    for (const t of ["lifted", "pickup", "opened", "joined", "seen", "beep", "unlocked"]) assert.ok(types.has(t), `${t} 이벤트 없음`);
   });
 }
 
@@ -63,6 +63,7 @@ test("키패드: 틀린 번호를 넣으면 지워지고 문은 잠긴 채다", 
     return s.tick % 2 ? [`@${400 + 80 * (i % 3)},${200 + 70 * Math.floor(i / 3)}`, "click"] : [];
   };
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 10, policy });
-  assert.ok(r.events.some((e) => e.type === "wrong"), "wrong 이벤트 없음");
+  // 틀릴 때마다 지워지므로 같은 틀린 번호를 몇 번이고 다시 넣게 된다
+  assert.ok(r.events.filter((e) => e.type === "wrong").length >= 2, "틀린 번호가 지워지지 않음");
   assert.equal(vars(r.final)[V.doorOpen], false);
 });

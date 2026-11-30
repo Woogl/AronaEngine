@@ -70,7 +70,18 @@
   "widgets": [{"x":480,"y":360,"menu":[{"text":"새로 시작","emit":"fresh"},{"text":"이어하기","emit":"resume"}]}],
   "systems": [
     {"use":"focus","with":{"confirm":"confirm","tap":"click","event":"press"}},
-    {"use":"titleMenu","with":{"slot":1,"continueEvent":"resume","newEvent":"fresh","scene":"play","spin":6}}
+    {
+      "use": "titleMenu",
+      "with": {
+        "slot": 1,
+        "continueEvent": "resume",
+        "newEvent": "fresh",
+        "scene": "play",
+        "spin": 6,
+        "savedText": "이어하기: 저장된 판이 있습니다",
+        "bestText": "최고 기록 {time}"
+      }
+    }
   ],
   "hud": [
     {"text":"Locked Study","x":480,"y":150,"align":"center","size":60},
