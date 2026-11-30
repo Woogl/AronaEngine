@@ -194,4 +194,6 @@ test("rayHit: 광선이 처음 닿는 몸 (collider × height 상자), 거리·�
   const down = rayHit({ x: 0, y: 100, z: 30 }, { x: 0, y: 0, z: -1 }, 500, rows);
   assert.equal(down?.dist, 30, "height 가 없으면 z 0 의 납작한 면");
   assert.equal(rayHit(eye, { x: 0, y: 0, z: 0 }, 500, rows), undefined, "방향이 0 이면 없음");
+  assert.equal(rayHit({ x: NaN, y: 0, z: 20 }, { x: 1, y: 0, z: 0 }, 500, rows), undefined, "숫자가 아닌 자리는 닿지 않는다");
+  assert.equal(rayHit(eye, { x: Infinity, y: 0, z: 0 }, 500, rows), undefined, "끝없는 방향은 없음");
 });
