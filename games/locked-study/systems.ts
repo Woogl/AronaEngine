@@ -332,7 +332,7 @@ const titleMenu = system(
     v[V.titleYaw] = (v[V.titleYaw] + p.spin * ctx.dt) % 360;
     v[V.saveInfo] = saved ? p.savedText : "";
     v[V.bestText] = v[V.best] ? fill(p.bestText, { time: clockText(v[V.best]) }) : "";
-    const fresh = () => ([v[V.code], v[V.inv], v[V.pick], v[V.done], v[V.stage], v[V.seenStage], v[V.seconds], v[V.doorOpen], v[V.escaped]] = ["", "", "", "", 0, 0, 0, false, false], ctx.goto(p.scene));
+    const fresh = () => ([v[V.code], v[V.inv], v[V.pick], v[V.done], v[V.stage], v[V.seenStage], v[V.idle], v[V.seconds], v[V.doorOpen], v[V.escaped]] = ["", "", "", "", 0, 0, 0, 0, false, false], ctx.goto(p.scene));
     if (ctx.events(p.continueEvent).length) saved ? ctx.load(p.slot) : fresh();
     else if (ctx.events(p.newEvent).length) fresh();
   },

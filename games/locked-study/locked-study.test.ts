@@ -94,3 +94,12 @@ test("살펴보기: 맞춘 쪽지를 앞면만 보면 뒷면 보기 단계가 �
   assert.ok(!r.events.some((e) => e.type === "seen"), "앞면만 봤는데 seen");
   assert.equal(vars(r.final)[V.doorOpen], false);
 });
+
+test("저장: 가방·살펴보기에서 끝낸 단계(합치기·뒷면 보기)도 방으로 돌아오면 저장된다", () => {
+  let atKeypad = false;
+  const policy: Policy = (s, d) => ((atKeypad ||= s.scene === "keypad") ? [] : bots.solver(s, d));
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: MAX, policy });
+  assert.ok(atKeypad, "키패드까지 가지 못함");
+  const saved = String(r.final.saves?.[0]?.[V.done] ?? "").split(",");
+  for (const x of ["note", "seen"]) assert.ok(saved.includes(x), `저장에 ${x} 단계 없음`);
+});
