@@ -245,7 +245,8 @@ function cameraReach(def: GameDef, tables: Table[], from: { x: number; y: number
     for (let r = 0; r < t.ids.length; r++) {
       const z0 = zs?.[r] ?? 0, z1 = z0 + (talls?.[r] ?? 0), hw = c.w[r] / 2, hh = c.h[r] / 2;
       // 바라보는 점에서 상자 겉면까지의 거리 (안이면 0): 여유는 그보다 크지 않게
-      const gap = Math.hypot(Math.max(0, Math.abs(o[0] - c.x[r]) - hw), Math.max(0, Math.abs(o[1] - c.y[r]) - hh), Math.max(0, z0 - o[2], o[2] - z1));
+      const gx = Math.max(0, Math.abs(o[0] - c.x[r]) - hw), gy = Math.max(0, Math.abs(o[1] - c.y[r]) - hh), gz = Math.max(0, z0 - o[2], o[2] - z1);
+      const gap = Math.sqrt(gx * gx + gy * gy + gz * gz);
       if (gap <= 0) continue;
       const pad = Math.min(AVOID_PAD, gap * 0.5);
       const lo: V3 = [c.x[r] - hw - pad, c.y[r] - hh - pad, z0 - pad], hi: V3 = [c.x[r] + hw + pad, c.y[r] + hh + pad, z1 + pad];
