@@ -79,8 +79,8 @@ function nearestCar(ctx: Ctx, cars: string | string[], me: Pt, reach: number) {
 }
 
 const ride = system(
-  { tag: tags(), cars: tags(), driving: tags(), blocks: tags(), action: str(), hero: ref("prefab"), reach: num(), slow: num(), door: num(), clear: num(), hint: ref("var"), enterText: str(), leaveText: str(), enter: emits(), leave: emits() },
-  "차 타고 내리기: 걷는 tag 엔티티(하나)가 cars 차(boardable) reach 안에서 action 을 누르면 가장 가까운 차를 그 차의 boardable.ride 프리팹(내가 모는 차)으로 바꾸고 걷는 엔티티는 지운다 (enter 이벤트). 모는 차(wheel)가 slow 보다 느릴 때 누르면 차를 wheel.park 프리팹(세워 둔 차)으로 되돌리고, 왼쪽 door 거리(막혔으면 오른쪽, blocks 상자에서 clear 만큼 떨어진 곳)에 hero 프리팹을 세운다 (leave 이벤트. 둘 다 막혔으면 못 내린다). 탈 수 있으면 hint 변수에 enterText, 내릴 수 있으면 leaveText (아니면 빈 글). 세워 둔 차(driver 가 없는 것)의 몸 상자는 늘 향한 쪽에 맞춘다 (boardable.long·wide)",
+  { tag: tags(), cars: tags(), driving: tags(), blocks: tags(), action: str(), hero: ref("prefab"), reach: num(), slow: num(), door: num(), hint: ref("var"), enterText: str(), leaveText: str(), enter: emits(), leave: emits() },
+  "차 타고 내리기: 걷는 tag 엔티티(하나)가 cars 차(boardable) reach 안에서 action 을 누르면 가장 가까운 차를 그 차의 boardable.ride 프리팹(내가 모는 차)으로 바꾸고 걷는 엔티티는 지운다 (enter 이벤트). 모는 차(wheel)가 slow 보다 느릴 때 누르면 차를 wheel.park 프리팹(세워 둔 차)으로 되돌리고, 왼쪽 door 거리(막혔으면 오른쪽, blocks 상자에서 hero 몸 반지름만큼 떨어진 곳)에 hero 프리팹을 세운다 (leave 이벤트. 둘 다 막혔으면 못 내린다). 탈 수 있으면 hint 변수에 enterText, 내릴 수 있으면 leaveText (아니면 빈 글). 세워 둔 차(driver 가 없는 것)의 몸 상자는 늘 향한 쪽에 맞춘다 (boardable.long·wide)",
   (ctx, p) => {
     // 세워 둔 차: 몸 상자를 향한 쪽에 (몸 상자는 축에 나란하다. 달리는 차는 traffic 이 맞춘다)
     for (const t of ctx.tables(p.cars)) {
@@ -113,9 +113,10 @@ const ride = system(
     const { t, row } = driving, c = core(t), speed = numCol(t, F.wheel.speed)?.[row] ?? 0, angle = numCol(t, F.look.angle)?.[row] ?? 0;
     if (Math.abs(speed) > p.slow) return;
     // 내릴 자리: 왼쪽 문 앞, 막혔으면 오른쪽
+    const clear = (ctx.def.prefabs[p.hero]?.collider?.w ?? 0) / 2;
     const boxes = ctx.rows(p.blocks).map((r) => boxOf(r.t, r.row));
     const [fx, fy] = cosSin(angle);
-    const free = (q: Pt) => boxes.every((b) => q.x < b.x0 - p.clear || q.x > b.x1 + p.clear || q.y < b.y0 - p.clear || q.y > b.y1 + p.clear);
+    const free = (q: Pt) => boxes.every((b) => q.x < b.x0 - clear || q.x > b.x1 + clear || q.y < b.y0 - clear || q.y > b.y1 + clear);
     const spot = [1, -1].map((s) => ({ x: c.x[row] + fy * p.door * s, y: c.y[row] - fx * p.door * s })).find(free);
     const park = ctx.get(t.ids[row])?.components.wheel?.park;
     if (!spot || typeof park !== "string" || !park) return;

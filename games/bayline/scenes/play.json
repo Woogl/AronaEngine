@@ -25,7 +25,6 @@
         "reach": 130,
         "slow": 60,
         "door": 70,
-        "clear": 12,
         "hint": "hint",
         "enterText": "차에 탈 수 있어요",
         "leaveText": "멈췄으니 내릴 수 있어요",
