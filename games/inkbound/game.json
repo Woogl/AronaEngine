@@ -68,6 +68,8 @@
     "meetNpc": ""
   },
   "save": {"vars":["bestFloor","wins"]},
+  "share": {"text":"잉크바운드 {floor}층"},
+  "daily": true,
   "startScene": "title",
   "components": {
     "player": {},

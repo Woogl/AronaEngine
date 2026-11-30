@@ -200,9 +200,9 @@ const race = system(
   {
     tag: tags(), wps: ref("component"), pads: ref("component"), player: ref("component"), reset: ref("action"),
     reach: num(), padReach: num(), kick: num(), padNitro: num(), padCool: num(), wrongSpeed: num(), wrongTicks: num(), wrongText: ref("var"), lift: num(), dnf: num(),
-    lap: emits(), pad: emits(), win: emits(), lose: emits(), reborn: emits(),
+    lap: emits(), pad: emits(), finish: emits(), win: emits(), lose: emits(), reborn: emits(),
   },
-  "레이스: tag 차(racer)가 wps 안내점을 차례로 지나면 (안내점에서 진행 방향 앞쪽으로 넘어섰고 reach 안) racer.passed+1. 출발선 바로 뒤 안내점(0번)을 다시 지나면 한 바퀴 (플레이어는 lap 이벤트, 바퀴 시간·가장 빠른 바퀴 best), laps 바퀴를 돌면 racer.done 과 들어온 틱 racer.finish. 순위(place)는 들어온 차례, 그다음 지난 안내점 수, 그다음 다음 안내점까지 가까운 차례. pads 에 padReach 안으로 지나면 앞쪽으로 kick px/s 를 더하고 (플레이어는 nitro +padNitro, pad 이벤트) padCool 틱 동안 다시 안 받는다. 플레이어가 진행 반대쪽으로 wrongSpeed 넘게 wrongTicks 틱 달리면 notice 에 wrongText 변수 글. reset 을 누르면 플레이어 차를 마지막에 지난 안내점에 길 쪽으로 lift 만큼 띄워 다시 놓는다 (reborn). 플레이어가 다 돌면 1등이면 win 이벤트와 함께 이기고 아니면 lose 와 함께 진다 (a=차, b=순위). 라이벌이 먼저 다 돌고 dnf 초가 지나도 못 들어오면 진다. 출발 뒤(count 0 이하)에만 time·lapText 시계가 돈다",
+  "레이스: tag 차(racer)가 wps 안내점을 차례로 지나면 (안내점에서 진행 방향 앞쪽으로 넘어섰고 reach 안) racer.passed+1. 출발선 바로 뒤 안내점(0번)을 다시 지나면 한 바퀴 (플레이어는 lap 이벤트, 바퀴 시간·가장 빠른 바퀴 best), laps 바퀴를 돌면 racer.done 과 들어온 틱 racer.finish. 순위(place)는 들어온 차례, 그다음 지난 안내점 수, 그다음 다음 안내점까지 가까운 차례. pads 에 padReach 안으로 지나면 앞쪽으로 kick px/s 를 더하고 (플레이어는 nitro +padNitro, pad 이벤트) padCool 틱 동안 다시 안 받는다. 플레이어가 진행 반대쪽으로 wrongSpeed 넘게 wrongTicks 틱 달리면 notice 에 wrongText 변수 글. reset 을 누르면 플레이어 차를 마지막에 지난 안내점에 길 쪽으로 lift 만큼 띄워 다시 놓는다 (reborn). 플레이어가 다 돌면 finish 이벤트 (a=들어온 틱), 1등이면 win 이벤트와 함께 이기고 아니면 lose 와 함께 진다 (a=차, b=순위). 라이벌이 먼저 다 돌고 dnf 초가 지나도 못 들어오면 진다. 출발 뒤(count 0 이하)에만 time·lapText 시계가 돈다",
   (ctx, p) => {
     const v = vars(ctx.game), rate = ctx.def.tickRate, wps = waypoints(ctx, p.wps), n = wps.length;
     if (n < 3) return;
@@ -279,6 +279,7 @@ const race = system(
       v[V.finishText] = clock(mine.finish, rate);
       if (v[V.record] === 0 || mine.finish < v[V.record]) v[V.record] = mine.finish;
       v[V.recordText] = clock(v[V.record], rate);
+      ctx.emit(p.finish, mine.finish);
       ctx.emit(v[V.place] === 1 ? p.win : p.lose, mine.id, v[V.place]);
       ctx.game.status = v[V.place] === 1 ? "won" : "lost";
       return;
