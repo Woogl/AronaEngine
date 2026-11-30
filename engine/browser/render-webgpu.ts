@@ -12,6 +12,9 @@ import { drawText, measurer } from "./text-layer.ts";
 import { BLEND_MODES, type DrawCmd, type Frame, type PostLook } from "../sim/draw.ts";
 import type { Blend } from "../sim/types.ts";
 
+/** 3D 그리기 코드를 싣는가. 빌드가 3D 그림·지형이 없으면 false 를 넣는다 (engine/browser/parts.ts) */
+declare const ARONA_3D: boolean | undefined;
+
 
 /** 섞는 방식 (그리기 명령 blend, 없으면 normal) → 색 섞기 식. 원본 색은 미리 곱한 알파. 파이프라인은 BLEND_MODES 순서 */
 const BLEND_COLOR: Record<Blend, GPUBlendComponent> = {
@@ -91,7 +94,7 @@ export async function createWebGpuRenderer(
     fragment: { module, entryPoint: "fs", targets: [{ format, blend: { color: BLEND_COLOR.add, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } } }] },
     primitive: { topology: "triangle-strip" },
   });
-  const meshes = use3d ? await createMeshRenderer(device, format, samples, models) : null;
+  const meshes = (typeof ARONA_3D === "undefined" || ARONA_3D) && use3d ? await createMeshRenderer(device, format, samples, models) : null;
   const postFx = post ? await createPost(device, format, canvas.width, canvas.height) : null;
   const err = await device.popErrorScope();
   if (err) throw new Error(`WebGPU 파이프라인 오류: ${err.message}`);
@@ -419,6 +422,7 @@ export async function createWebGpuRenderer(
       if (n) device.queue.writeBuffer(vbuf, 0, instances, 0, n * FLOATS);
       if (meshBatches.length) meshes?.prepare(meshBatches, frame.width, frame.height);
       const enc = device.createCommandEncoder();
+      if (meshBatches.length) meshes?.shadows(enc); // 그림자 지도는 본 패스 전에
       // 이번 프레임의 시각을 읽어 올 버퍼 (셋 다 읽는 중이면 이번 프레임은 재지 않는다)
       const stampRead = stamps ? stampReads.find((r) => !r.busy) : undefined;
       let stamped = 0; // 시각을 적은 패스 수 (칸이 모자라면 그 뒤 패스는 재지 않는다)

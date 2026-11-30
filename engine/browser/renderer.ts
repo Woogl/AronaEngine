@@ -5,8 +5,11 @@ import type { DecodedImages } from "./render-atlas.ts";
 import type { DecodedModels } from "./render-mesh.ts";
 import { createWebGpuRenderer } from "./render-webgpu.ts";
 import type { Frame, MeasureText } from "../sim/draw.ts";
-import { is3d } from "../sim/solid.ts";
+import { uses3d } from "./parts.ts";
 import type { GameDef, TransitionDef } from "../sim/types.ts";
+
+/** 3D 그리기 코드를 싣는가. 빌드가 3D 그림·지형이 없으면 false 를 넣는다 (engine/browser/parts.ts) */
+declare const ARONA_3D: boolean | undefined;
 
 export interface Renderer {
   readonly kind: "webgpu";
@@ -38,7 +41,8 @@ async function decodeImages(def: GameDef): Promise<DecodedImages> {
 /** 정의의 models (.glb data URI) 를 풀고, 그 안의 그림(PNG·JPEG)을 브라우저의 디코더로 푼다 */
 async function decodeModels(def: GameDef): Promise<DecodedModels> {
   const out: DecodedModels = {};
-  await Promise.all(
+  if (typeof ARONA_3D === "undefined" || ARONA_3D)
+    await Promise.all(
     Object.entries(def.models ?? {}).map(async ([name, m]) => {
       const gltf = parseGlb(new Uint8Array(await (await fetch(m.src)).arrayBuffer()));
       const images = await Promise.all(gltf.images.map((im) => createImageBitmap(new Blob([im.bytes.slice()], { type: im.mime }), { premultiplyAlpha: "none", colorSpaceConversion: "none" })));
@@ -68,7 +72,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, def: GameDef, on
     // ?present=readback: 캔버스 출력이 안 되는 소프트웨어 GPU(CI 헤드리스)용. 그리기는 똑같이 WebGPU
     const present = new URLSearchParams(location.search).get("present") === "readback" ? "readback" : "canvas";
     const sprites = Object.values(def.sprites ?? {}).flatMap((sp) => ("shapes" in sp || "bones" in sp || "solids" in sp || "model" in sp ? [] : [sp]));
-    const use3d = Object.values(def.sprites ?? {}).some(is3d) || !!def.terrain || Object.values(def.scenes ?? {}).some((sc) => sc.terrain); // 3D 그림·지형이 있는 게임만 깊이 버퍼·멀티샘플을 붙인다
+    const use3d = (typeof ARONA_3D === "undefined" || ARONA_3D) && uses3d(def); // 3D 그림·지형이 있는 게임만 깊이 버퍼·멀티샘플을 붙인다
     const r = await createWebGpuRenderer(canvas, sprites, images, onLost, present, needsPost(def), use3d, models);
     return r ? { renderer: r } : { renderer: null, reason: navigator.gpu ? "WebGPU 어댑터를 얻지 못했다" : "이 브라우저에 WebGPU 가 없다", cause: "webgpu" };
   } catch (e) {

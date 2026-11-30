@@ -199,7 +199,7 @@ export interface View3d {
   eye: [number, number, number];
   target: [number, number, number];
   fov: number;
-  light: { from: [number, number, number]; ambient: number; fog?: { color: string; start: number; end: number }; points?: PointLight[] };
+  light: { from: [number, number, number]; ambient: number; fog?: { color: string; start: number; end: number }; points?: PointLight[]; shadow?: { range: number; strength: number } };
   /** 화면 흔들림: 그린 화면을 이만큼(화면 px) 옮긴다 */
   shift?: Vec;
 }
@@ -221,7 +221,7 @@ const PITCH_DEFAULT = 35, YAW_DEFAULT = -90, FOV_DEFAULT = 40;
 const PITCH_MIN = -89, PITCH_MAX = 89;
 /** 시야각 한계 (0·180 도에서는 화면을 만들 수 없다: 변수 값이 넘으면 자른다) */
 const FOV_MIN = 1, FOV_MAX = 179;
-const LIGHT_FROM: [number, number, number] = [-0.4, 0.5, 0.8], AMBIENT_DEFAULT = 0.45;
+const LIGHT_FROM: [number, number, number] = [-0.4, 0.5, 0.8], AMBIENT_DEFAULT = 0.45, SHADOW_STRENGTH = 0.7;
 
 type V3 = [number, number, number];
 /** orbit 카메라의 눈 방향(바라보는 점 → 눈, 길이 1)과 거리 (변수 값을 읽고 범위를 자른다) */
@@ -307,7 +307,7 @@ export function orbitView(def: GameDef, cam: Camera, vars: Vars): View3d | undef
     eye: [target[0] + dir[0] * dist, target[1] + dir[1] * dist, target[2] + dir[2] * dist],
     target,
     fov: Math.max(FOV_MIN, Math.min(FOV_MAX, fin(valueOf(vars, o.fov, FOV_DEFAULT), FOV_DEFAULT))),
-    light: { from: f && f.length === 3 ? [f[0], f[1], f[2]] : LIGHT_FROM, ambient: l?.ambient ?? AMBIENT_DEFAULT, ...(l?.fog ? { fog: l.fog } : {}) },
+    light: { from: f && f.length === 3 ? [f[0], f[1], f[2]] : LIGHT_FROM, ambient: l?.ambient ?? AMBIENT_DEFAULT, ...(l?.fog ? { fog: l.fog } : {}), ...(l?.shadow ? { shadow: { range: l.shadow.range, strength: l.shadow.strength ?? SHADOW_STRENGTH } } : {}) },
   };
 }
 

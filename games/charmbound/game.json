@@ -3250,7 +3250,6 @@
     "bigchest_open": {"image":"bigchest","frame":[16,0,16,14]},
     "gate": {"image":"gate"},
     "sign": {"image":"signpost"},
-    "dialogbox": {"image":"dialogbox"},
     "emote_emote19": {"image":"emote_emote19"},
     "emote_emote20": {"image":"emote_emote20"},
     "emote_emote25": {"image":"emote_emote25"},

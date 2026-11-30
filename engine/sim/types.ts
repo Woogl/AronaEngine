@@ -149,6 +149,7 @@ export interface UiStyle {
   button?: { w?: number; h?: number; color?: string; sprite?: string; outline?: string; gap?: number }; // sprite: 바탕 그림 (slice 그림, color 대신), outline: 포커스 테두리 색, gap: 메뉴에서 버튼 사이
   panel?: { color?: string; sprite?: string }; // 패널 바탕 (sprite: slice 그림, color 대신)
   slider?: { fill?: string; pad?: number }; // 슬라이더(ui_slider)의 채움 색, 채움과 가장자리 사이
+  tip?: { w?: number; h?: number }; // 설명 상자(ui_tip) 크기 (바탕은 panel)
 }
 
 /** 버튼 위젯: 글 + 고르면 할 일 (goto·push·pop·emit 중 하나) */
@@ -160,6 +161,7 @@ export interface WidgetButton {
   emit?: string; // 이 이벤트를 낸다 (a=버튼). 게임 시스템이 읽어 처리한다
   w?: number; // 너비 (기본: ui.button.w)
   focused?: boolean; // 처음 포커스 (menu 는 첫 버튼)
+  tip?: string; // 포커스된 동안 설명 상자(ui_tip)에 보일 글 ({변수}·{@문자열 키})
 }
 
 /** 슬라이더 위젯: 숫자 변수 하나를 left/right·누르기·끌기로 바꾼다 (소리 크기 등) */
@@ -172,6 +174,7 @@ export interface WidgetSlider {
   emit?: string; // 값이 바뀌면 내는 이벤트 (a=슬라이더)
   w?: number; // 너비 (기본: ui.button.w)
   focused?: boolean; // 처음 포커스
+  tip?: string; // 포커스된 동안 설명 상자(ui_tip)에 보일 글
 }
 
 /** 목록 위젯: 게임이 만든 칸(자식 엔티티)을 줄지어 넘기는 상자 (키트 ui_list, 빌트인 list 컴포넌트·시스템) */
@@ -285,6 +288,14 @@ export interface SceneDef {
   post?: PostDef;
   /** 이 씬의 터치 조작 (없으면 게임의 touch. 버튼 위젯이 있는 씬은 없음: 탭으로 고른다) */
   touch?: TouchDef;
+  /** 이 씬의 마우스 커서 (없으면 게임의 cursor) */
+  cursor?: CursorDef;
+}
+
+/** 마우스 커서 (렌더 전용, 시뮬레이션·해시와 무관): 브라우저 화살표 대신 그림을 포인터 자리에 화면 맨 위로 그린다. 터치·마우스 잠금(mouseLook) 중에는 그리지 않는다 */
+export interface CursorDef {
+  sprite: string; // 기본 그림 (sprites 이름, 원래 크기). 그림의 anchor 가 포인터 끝 (없으면 왼쪽 위)
+  over?: Record<string, string>; // 컴포넌트 → 그림: 포인터가 그 컴포넌트를 가진 엔티티(충돌 상자) 위면 그 그림 (적은 순서대로 먼저 맞는 것, 예: { "button": "hand", "enemy": "sword" })
 }
 
 /** 화면 전환 효과 (렌더 전용, 시뮬레이션·해시와 무관). 씬이 바뀌면 앞 절반 동안 지난 화면을 덮고, 뒤 절반 동안 새 씬을 연다 (같은 씬을 다시 시작할 때도).
@@ -461,6 +472,8 @@ export interface GameDef {
   touch?: TouchDef;
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */
   pointer?: boolean;
+  /** 마우스 커서 그림 (렌더 전용). 없으면 브라우저 기본 화살표 */
+  cursor?: CursorDef;
   /** true 면 캔버스를 누를 때 마우스를 잠그고 (포인터 잠금, Esc 로 풂) 민 거리가 ctx.mouseLook 으로 들어간다. 터치는 캔버스를 끌면 같은 값이 되고 짧게 탭하면 마우스 left 다 (1인칭 시점) */
   mouseLook?: boolean;
   /** 엔티티를 그리는 순서: 늘 프리팹 z 순이고, 같은 z 안에서 "y" 면 발 자리(pos.y + h/2)가 위쪽인 것부터 (아래쪽이 앞을 가린다: 벨트스크롤·탑다운·아이소). 없으면 같은 z 안에서 번호(생성) 순 */
@@ -631,6 +644,8 @@ export interface LightDef {
   from?: number[]; // 빛이 오는 쪽 [x, y, z] (기본 [-0.4, 0.5, 0.8])
   ambient?: number; // 빛을 등진 면의 밝기 0..1 (기본 0.45)
   fog?: { color: string; start: number; end: number }; // 카메라에서 start 부터 흐려져 end 에서 color 가 된다
+  /** 그림자: 바라보는 점 둘레 range(월드 px) 네모 안의 입체가 빛 반대쪽에 그림자를 드리운다. strength 0..1 (기본 0.7) 은 그림자 속에서 줄어드는 빛의 비율 */
+  shadow?: { range: number; strength?: number };
 }
 
 /** 뼈대(스켈레톤) 그림: size 상자 안에 뼈를 잇고, 뼈마다 조각 그림(픽셀아트·PNG·벡터)을 관절 둘레로 돌려 그린다. 뼈대 애니메이션(animations 의 rig)이 뼈를 움직인다. 엔티티 sprite 로만 쓴다 */
