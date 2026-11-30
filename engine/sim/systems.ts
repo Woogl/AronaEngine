@@ -11,6 +11,7 @@ import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
 import { obstacleField } from "./obstacle.ts";
 import { overlappingTiles, platformTiles, slopeStep, slopeSurface, STAND_EPS, tileAt, type PlatformTop } from "./tilemap.ts";
+import { listSystems } from "./list.ts";
 import { uiSystems } from "./ui.ts";
 import { tweenSystems } from "./tween.ts";
 import { spaceSystems } from "./space.ts";
@@ -426,6 +427,7 @@ export const builtinSystems: SystemRegistry = {
   ),
 
   ...uiSystems,
+  ...listSystems,
   ...tweenSystems,
   ...spaceSystems,
 };

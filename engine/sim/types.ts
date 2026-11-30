@@ -172,7 +172,16 @@ export interface WidgetSlider {
   focused?: boolean; // 처음 포커스
 }
 
-/** 위젯: 키트 프리팹을 한 줄로 놓는다 (x, y = 가운데, 월드 좌표). panel·button·menu·slider 중 하나 */
+/** 목록 위젯: 게임이 만든 칸(자식 엔티티)을 줄지어 넘기는 상자 (키트 ui_list, 빌트인 list 컴포넌트·시스템) */
+export interface WidgetList {
+  w: number; // 보이는 상자 크기
+  h: number;
+  cols?: number; // 한 줄 칸 수 (기본 1)
+  gap?: number; // 칸 사이 (기본 8)
+  pad?: number; // 가장자리와 칸 사이 (기본 8)
+}
+
+/** 위젯: 키트 프리팹을 한 줄로 놓는다 (x, y = 가운데, 월드 좌표). panel·button·menu·slider·list 중 하나 */
 export interface WidgetDef {
   x: number;
   y: number;
@@ -180,6 +189,7 @@ export interface WidgetDef {
   button?: WidgetButton;
   menu?: WidgetButton[]; // 버튼 세로 목록: 첫 버튼이 (x, y), 아래로 이어진다
   slider?: WidgetSlider;
+  list?: WidgetList;
 }
 
 export interface HudItem {
@@ -388,9 +398,9 @@ export interface GameDef {
   initial: { prefab: string; pos: Vec; vel?: Partial<Vec>; facing?: number }[]; // vel·facing 은 프리팹 값을 덮어씀
   systems: SystemRef[]; // 매 틱 이 순서대로 실행
   hud?: HudItem[];
-  /** UI 스타일 (글자·버튼·패널·대화창의 크기와 색). 키트 프리팹과 widgets 가 이 모양으로 만들어진다 */
+  /** UI 스타일 (글자·버튼·패널의 크기와 색). 키트 프리팹과 widgets 가 이 모양으로 만들어진다 */
   ui?: UiStyle;
-  /** 키트로 놓는 UI (패널·버튼·메뉴·대화창). 씬에 들어갈 때 initial 다음에 엔티티로 만든다 */
+  /** 키트로 놓는 UI (패널·버튼·메뉴·슬라이더·목록 상자). 씬에 들어갈 때 initial 다음에 엔티티로 만든다 */
   widgets?: WidgetDef[];
   /** 캔버스(화면) 크기. 없으면 world 크기. world 보다 작으면 camera 로 스크롤 */
   view?: {

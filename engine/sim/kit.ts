@@ -1,5 +1,5 @@
-// UI 키트: 엔진이 주는 UI 프리팹(ui_button·ui_panel·ui_slider)과 game.json widgets(패널·버튼·메뉴·슬라이더를 한 줄로 놓기). 모양은 game.json ui(스타일)가 정한다.
-import type { Component, GameDef, PrefabDef, UiStyle, Vec, WidgetButton, WidgetSlider } from "./types.ts";
+// UI 키트: 엔진이 주는 UI 프리팹(ui_button·ui_panel·ui_slider·ui_list)과 game.json widgets(패널·버튼·메뉴·슬라이더·목록 상자를 한 줄로 놓기). 모양은 game.json ui(스타일)가 정한다.
+import type { Component, GameDef, PrefabDef, UiStyle, Vec, WidgetButton, WidgetList, WidgetSlider } from "./types.ts";
 
 /** ui(스타일)에 적지 않은 값 */
 const DEFAULT_STYLE = {
@@ -20,12 +20,13 @@ export function uiStyle(def: GameDef): typeof DEFAULT_STYLE & { button: { sprite
 }
 
 /** 키트 프리팹 이름 (게임은 이 이름으로 프리팹을 만들 수 없다) */
-export const KIT_PREFABS = ["ui_button", "ui_panel", "ui_slider"] as const;
+export const KIT_PREFABS = ["ui_button", "ui_panel", "ui_slider", "ui_list"] as const;
+
 
 /** 키트 프리팹: 이 게임의 스타일로 만든 프리팹 값. 키트 이름이 아니면 undefined */
 export function kitPrefab(def: GameDef, name: string): PrefabDef | undefined {
   const p = kitLook(def, name);
-  // 키트는 모두 unlit: 어두운 씬(dark)에서도 메뉴·대화창은 어둠 위에 제 색으로
+  // 키트는 모두 unlit: 어두운 씬(dark)에서도 메뉴·패널은 어둠 위에 제 색으로
   return p && { ...p, components: { ...p.components, unlit: {} } };
 }
 
@@ -43,6 +44,8 @@ function kitLook(def: GameDef, name: string): PrefabDef | undefined {
     }
     case "ui_panel":
       return { color: s.panel.color, sprite: s.panel.sprite };
+    case "ui_list":
+      return { color: s.panel.color, sprite: s.panel.sprite, components: { list: {} } };
     default:
       return undefined;
   }
@@ -78,6 +81,15 @@ function sliderSpawn(sl: WidgetSlider, pos: Vec): WidgetSpawn {
   return { prefab: "ui_slider", pos, size: sl.w === undefined ? undefined : { w: sl.w }, components: { button, slider, label: { text: sl.text ?? "" } } };
 }
 
+/** 목록 위젯 → list 에 덮어쓸 값 (적은 것만) */
+function listFields(l: WidgetList): Component {
+  const out: Component = {};
+  if (l.cols !== undefined) out.cols = l.cols;
+  if (l.gap !== undefined) out.gap = l.gap;
+  if (l.pad !== undefined) out.pad = l.pad;
+  return out;
+}
+
 /** widgets → 만들 엔티티들 (적은 순서대로: 뒤에 적은 것이 위에 그려진다) */
 export function widgetSpawns(def: GameDef): WidgetSpawn[] {
   const s = uiStyle(def);
@@ -85,6 +97,7 @@ export function widgetSpawns(def: GameDef): WidgetSpawn[] {
   for (const w of def.widgets ?? []) {
     const pos = { x: w.x, y: w.y };
     if (w.panel) out.push({ prefab: "ui_panel", pos, size: { w: w.panel.w, h: w.panel.h }, color: w.panel.color });
+    if (w.list) out.push({ prefab: "ui_list", pos, size: { w: w.list.w, h: w.list.h }, components: { list: listFields(w.list) } });
     if (w.button) out.push(buttonSpawn(w.button, pos, w.button.focused === true));
     // 메뉴: 첫 버튼이 (x, y), 아래로 버튼 높이 + gap 씩. 첫 버튼에 포커스
     for (const [i, b] of (w.menu ?? []).entries()) out.push(buttonSpawn(b, { x: w.x, y: w.y + i * (s.button.h + s.button.gap) }, i === 0));

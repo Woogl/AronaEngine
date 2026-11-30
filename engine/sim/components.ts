@@ -8,6 +8,10 @@ export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
     fields: { focused: false, outline: "#ffd166", goto: "", push: "", pop: false, emit: "" },
     doc: "버튼: focus 시스템이 포커스(focused, outline 색 테두리)를 두고, 고르면 적은 할 일 goto·push·pop·emit(a=버튼) 중 하나를 한다 (docs/rules/game-flow.md)",
   },
+  list: {
+    fields: { cols: 1, gap: 8, pad: 8, scroll: 0 },
+    doc: "목록 상자 (키트 ui_list): 빌트인 시스템 list 가 자식(parent.id 가 이 번호)을 collider 상자 안에 cols 칸씩 gap 간격, 가장자리 pad 안쪽에 늘어놓고 scroll(px)만큼 위로 민다. 상자 밖으로 넘어간 칸은 그리지 않는다 (docs/rules/game-flow.md)",
+  },
   blink: { fields: { ticks: 0 }, doc: "ticks > 0 동안 렌더러가 깜빡여 그림 (보이기만 한다. 피격 무적은 hurt 모듈). countdown 으로 줄인다" },
   fsm: { fields: { state: "", ticks: 0 }, doc: "상태 머신: 지금 상태(state)와 그 상태로 지난 틱 수(ticks, 엔진이 늘림). 바꾸기는 ctx.setFsm 으로만. 프리팹에 처음 상태를 둔다" },
   emitter: { fields: { particles: "", rate: 10, x: 0, y: 0, w: 0, h: 0 }, doc: "파티클을 계속 낸다: 엔티티 자리에서 (x, y) 만큼 옮긴 w×h 상자 안 아무 데서나 particles(game.json particles 이름)를 1초에 rate 개 (연기·불씨·비·발밑 먼지). rate 를 ctx.setField·tween 으로 바꿔 켜고 끈다 (0 = 쉼). 보이기만 한다: 브라우저 전용, 시뮬레이션·해시와 무관 (docs/rules/game-art.md)" },
