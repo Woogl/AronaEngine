@@ -510,7 +510,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     rebind: (action: string, key: string) => keymap.set(action, key),
     /** 바꾼 키를 지우고 기본 키(game.json)로 */
     resetKeys: () => keymap.reset(),
-    /** 지금 보이는 터치 조작 배치 { move, buttons } (터치 화면이 아니면 undefined, ?touch=1 로 켠다) */
+    /** 지금 보이는 터치 조작 배치 { move, stick, buttons, leftButtons } (터치 화면이 아니면 undefined, ?touch=1 로 켠다) */
     touch: () => touchPad?.layout(),
     /** 화면에 떠 있는 파티클 수 */
     particles: () => fx.count,
