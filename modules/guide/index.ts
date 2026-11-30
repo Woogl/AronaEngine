@@ -28,6 +28,7 @@ const guide = system(
       if (alpha) alpha[row] = to ? 1 : 0;
     }
   },
+  { check: (p) => (p.rise !== undefined && !(Number(p.level) > 0) ? "rise 를 쓰면 level(m, 0 보다 크게)도 적는다" : undefined) },
 );
 
 export const systems: SystemRegistry = { guide };

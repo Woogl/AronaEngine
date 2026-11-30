@@ -35,7 +35,7 @@ export function systemsMarkdown(modules: ModuleInfo[], topic?: Topic): string {
     "# 빌트인 시스템 카탈로그 (자동 생성: npm run schema)",
     "",
     `game.json \`systems: [{ use, with }]\` 에 순서대로 적는다. [단계 단계(다루는 엔티티의 파라미터)] 가 있는 시스템은 같은 엔티티를 다루면 ${Object.entries(STAGES).map(([k, d]) => `${k}(${d})`).join(" → ")} 순서로 (검증기가 막는다, 단계 없는 게임 규칙은 어디든).` +
-    " 파라미터 표기: `키?` 선택, `=값` 기본값, `:component`·`:field`(\"컴포넌트.필드\", `numberField` 는 숫자 필드)·`:prefab`·`:scene`·`:action`·`:picture`·`:var` 는 그 이름이 실제로 있어야 함(검증됨), `:event` 는 이 시스템이 발생시키는 이벤트. 키 이름과 종류가 같으면 생략(`{scene}` = `scene:scene`). 원본은 engine/sim/systems.ts 의 system() 정의.",
+    " 파라미터 표기: `키?` 선택, `=값` 기본값, `:component`·`:field`(\"컴포넌트.필드\", `numberField` 는 숫자 필드)·`:prefab`·`:scene`·`:action`·`:picture`·`:var` 는 그 이름이 실제로 있어야 함(검증됨), `:event` 는 이 시스템이 발생시키는 이벤트. 키 이름과 종류가 같으면 생략(`{scene}` = `scene:scene`). 원본은 engine/sim/systems.ts 의 system() 정의. 2D 전용(타일 충돌·2D 강체)은 schema/systems-2d.md, 3D 전용은 schema/systems-3d.md.",
     "",
     ...lines,
     "",

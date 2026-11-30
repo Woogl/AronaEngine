@@ -9,10 +9,10 @@ export type Vars = Record<string, Scalar>;
 
 /** 컴포넌트 하나의 값. 필드 이름 → 값. 필드와 타입은 game.json components (또는 빌트인 컴포넌트) 가 정한다 */
 export type Component = Record<string, Scalar>;
-/** 컴포넌트 선언: 필드 기본값 + 한 줄 설명 (빌트인 컴포넌트와 시스템 전용 컴포넌트) */
 /** 문서 주제: 그 차원의 게임을 만드는 세션만 읽는 카탈로그에 나온다 (없으면 공통) */
 export type Topic = "2d" | "3d";
 
+/** 컴포넌트 선언: 필드 기본값 + 한 줄 설명 (빌트인 컴포넌트와 시스템 전용 컴포넌트) */
 export interface ComponentDecl {
   fields: Component;
   doc: string;
