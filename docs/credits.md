@@ -129,3 +129,10 @@
 - 모델: Food Kit — Kenney, https://kenney.nl/assets/food-kit , CC0 (가게 간판·파는 것·계산대 소품·쓰레기)
 - 음악: Music Loops (Polka Train·Swinging Pants) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/park`·`audio/title`)
 - 수정: 모델은 같은 팔레트 그림(colormap)을 작게 줄여 glb 안에 넣고 안 쓰는 클립을 빼서 다시 묶음. 목록 아이콘은 모델을 엔진으로 찍은 그림. 음악은 -14 LUFS 로 맞추고 Ogg Vorbis 품질 1 로 다시 인코딩
+
+## games/cinder-oath
+- 모델: KayKit Adventurers (Knight), KayKit Character Animations (Rig_Medium 클립), KayKit Skeletons (Minion·Warrior·Rogue·Mage·Golem), KayKit Fantasy Weapons, KayKit Dungeon Remastered, KayKit Forest Nature Pack — Kay Lousberg, https://kaylousberg.itch.io/ , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 음악: JRPG Music Pack #3 Evil (Ancient Evil Awakens) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/title`)
+- 음악: Generic RPG Pack (Foggy Woods·Nocturnal Mysteries) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/woods`·`dawn`)
+- 효과음: Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/` 의 휘두르기·맞기·구르기·마시기·상자·화톳불 등), Impact Sounds·Sci-Fi Sounds — Kenney, https://kenney.nl/assets , CC0 (`audio/clang`·`quake`)
+- 수정: 캐릭터는 따로 든 애니메이션 리그 GLB 의 클립을 같은 뼈 이름으로 캐릭터 GLB 에 합치고 무기·방패를 손 뼈(handslot)에 붙여 다시 묶음. 숲·던전 모델은 gltf 그대로 쓰고 파일 이름만 소문자로 바꿈. 소리는 다른 샘플 게임에서 쓰는 같은 파일
