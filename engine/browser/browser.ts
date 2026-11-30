@@ -456,7 +456,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     hash: () => hashState(state),
     /** 렌더러 상태: "webgpu" | "pending"(만드는 중) | "unsupported"(이 브라우저에 WebGPU 없음) | "lost"(장치를 잃음) */
     renderer: () => rendererState,
-    /** 적응 해상도의 지금 한 변 배율 (1 = 줄이지 않음. GPU 가 벅차면 0.5 까지 내려간다. 자동화 브라우저에서는 늘 1) */
+    /** 적응 해상도의 지금 한 변 배율 (1 = 줄이지 않음. GPU 가 벅차면 0.5 까지 내려가고, 확인하느라 잠깐 0.41 까지 간다. 자동화 브라우저에서는 늘 1) */
     renderScale: () => renderScale,
     /** GPU 가 한 프레임을 그리는 데 쓴 시간 ms (가장 최근에 읽힌 값. 이 기기가 GPU 시각을 못 재거나 아직 없으면 0) */
     gpuMs: () => renderer?.gpuMs() ?? 0,
