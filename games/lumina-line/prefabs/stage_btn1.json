@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "stage_btn",
-  "components": {"stage_btn":{"n":1},"button":{"emit":"launch","focused":true},"label":{"text":"1  벚꽃 광장","size":22}}
-}

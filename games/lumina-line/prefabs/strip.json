@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "collider": {"w":960,"h":110},
-  "color": "#1a1230d0",
-  "z": 45,
-  "components": {"unlit":{}}
-}

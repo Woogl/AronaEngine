@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "kaede",
-  "components": {"ally":{},"unit":{"side":1}},
-  "facing": 1
-}

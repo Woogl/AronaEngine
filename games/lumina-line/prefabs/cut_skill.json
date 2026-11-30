@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"cut_skill":{},"label":{"text":"","size":46,"color":"#fff4a8","align":"left"},"unlit":{}},
-  "collider": {"w":420,"h":50},
-  "color": "#0000",
-  "z": 3
-}

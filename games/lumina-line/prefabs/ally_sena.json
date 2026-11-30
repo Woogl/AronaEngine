@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "sena",
-  "components": {"ally":{},"unit":{"side":1}},
-  "facing": 1
-}
