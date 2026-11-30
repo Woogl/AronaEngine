@@ -935,7 +935,7 @@
         "walls": "block"
       }
     },
-    {"use":"glide","with":{"tag":"player"}},
+    {"use":"glide","with":{"tag":"player","sink":170,"brake":2600,"lift":0.9,"cruise":620,"drag":0.45}},
     {"use":"tether","with":{"tag":"player"}},
     {"use":"move3d","with":{"tag":"player","blocks":"block","step":20,"landEvent":"landed","landSpeed":1300}},
     {

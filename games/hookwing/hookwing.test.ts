@@ -68,11 +68,11 @@ test("줄을 떼면 풀리며 위로 튀어 오르고, 떨어지기 시작하면
   const me = hero(s.state);
   assert.equal(me.components.tether.on, false, "줄이 풀린다");
   assert.ok(num(me, "height.vz") >= rules.fling - 60, `위로 튀어 오른다 (vz ${num(me, "height.vz")})`);
-  s.within(120, (st) => hero(st).components.glide.on === true, "떨어지기 시작하면 날개를 편다", "up");
+  s.within(120, (st) => hero(st).components.courier.glide === true, "떨어지기 시작하면 날개를 편다", "up");
   s.hold("up", 30);
   const g = hero(s.state);
   assert.equal(g.components.courier.pose, "glide");
-  assert.ok(num(g, "height.vz") >= -Number(g.components.glide.sink) - 1, `천천히 내려간다 (vz ${num(g, "height.vz")})`);
+  assert.ok(num(g, "height.vz") >= -withOf("glide").sink - 1, `천천히 내려간다 (vz ${num(g, "height.vz")})`);
   assert.equal(entitiesWith(s.state, C.wing)[0].components.look.alpha, 1, "날개가 보인다");
 });
 
@@ -143,4 +143,32 @@ test("소포를 다 나르면 이기고 남은 초가 최고 기록이 되며, �
   s.within(100 * def.tickRate, (st) => st.scene !== "play", "가만히 있으면 시간이 다 된다");
   assert.equal(s.state.scene, "lost");
   assert.equal(vars(s.state)[V.best], best);
+});
+
+test("날개(glide): 떨어지는 속력을 sink 로 줄이고 줄인 만큼 앞으로 빨라진다, 접으면 빨리 떨어진다", () => {
+  const glider = (on: boolean): GameDef => ({
+    ...def,
+    scenes: undefined,
+    startScene: undefined,
+    stream: undefined,
+    tilemap: undefined,
+    camera: { follow: "player", orbit: { distance: 300 } },
+    prefabs: { hero: { components: { player: {}, courier: { glide: on }, height: { z: 3000, tall: 40 }, look: { angle: 90 } }, collider: { w: 20, h: 20 } } },
+    initial: [{ prefab: "hero", pos: { x: 1000, y: 1000 } }],
+    systems: [
+      { use: "gravity", with: { tag: "player", g: 1500, axis: "z" } },
+      { use: "glide", with: { tag: "player", sink: 120, brake: 3000, lift: 0.8, cruise: 700, drag: 0.6 } },
+      { use: "move3d", with: { tag: "player" } },
+    ],
+  } as GameDef);
+  const after = (on: boolean) => {
+    const sc = scenario({ def: glider(on), systems });
+    sc.hold([], 60);
+    const e = hero(sc.state);
+    return { vz: num(e, "height.vz"), z: num(e, "height.z"), vy: e.vel.y };
+  };
+  const on = after(true), off = after(false);
+  assert.ok(Math.abs(on.vz + 120) < 1e-6, `떨어지는 속력이 sink: ${on.vz}`);
+  assert.ok(on.vy > 100, `look.angle 90 쪽(+y)으로 간다 ${on.vy}`);
+  assert.ok(off.vz < -1400 && on.z > off.z + 500, `날개를 접으면 빨리 떨어진다 (${on.z} / ${off.z})`);
 });

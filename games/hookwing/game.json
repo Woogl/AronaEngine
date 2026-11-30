@@ -36,7 +36,7 @@
   "startScene": "title",
   "components": {
     "player": {},
-    "courier": {"pose":"idle","air":0,"aim":false,"ax":0,"ay":0,"az":0,"climb":false},
+    "courier": {"pose":"idle","air":0,"aim":false,"ax":0,"ay":0,"az":0,"climb":false,"glide":false},
     "wing": {},
     "rope": {},
     "aim": {},
