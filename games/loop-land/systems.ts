@@ -661,7 +661,7 @@ function entry(ctx: Ctx, box: number, key: string, text: string, icon: string, l
   ctx.setField(id, "pick.key", key);
   const ic = ctx.spawn(icon);
   ctx.setField(ic, "parent.id", id);
-  ctx.setField(ic, "parent.ox", -142);
+  ctx.setField(ic, "parent.ox", -133);
   return id;
 }
 /** 물건 목록 창 (도구 막대 1~5) */
@@ -669,6 +669,7 @@ function openMenu(ctx: Ctx, p: P, cat: string) {
   closePanel(ctx);
   const v = vars(ctx.game);
   v[V.mode] = "menu";
+  v[V.msg] = ""; // 안내 글이 창 제목을 덮지 않게
 
   const vw = ctx.def.view?.width ?? 960;
   ctx.spawn("menu_back", { pos: { x: vw / 2, y: 250 } });
@@ -692,17 +693,19 @@ function openMenu(ctx: Ctx, p: P, cat: string) {
 }
 /** 트랙 짓기 팔레트 */
 const PALETTE = "SLRUDHVBOPQW";
-function openBuild(ctx: Ctx, p: P, ride: number) {
+/** coaster: 이번 틱에 지은 역은 ride.kind 가 틱 끝에야 써지므로 직접 넘긴다 */
+function openBuild(ctx: Ctx, p: P, ride: number, coaster = coasterOf(p, getStr(ctx, ride, F.ride.kind))) {
   closePanel(ctx);
   const v = vars(ctx.game);
   v[V.mode] = "build";
   v[V.build] = ride;
   const vw = ctx.def.view?.width ?? 960, vh = ctx.def.view?.height ?? 540;
-  ctx.spawn("palette_back", { pos: { x: vw / 2, y: vh - 62 } });
-  const coaster = coasterOf(p, getStr(ctx, ride, F.ride.kind));
+  // 휴대폰 터치 버튼(왼쪽 아래 방향 키·오른쪽 아래 버튼) 사이에 들어가게 가운데에서 조금 왼쪽에 놓는다
   const keys = [...PALETTE].filter((k) => k !== "O" || coaster?.loops);
-  const cols = 8, w = 112, gap = 4, x0 = vw / 2 - ((cols - 1) * (w + gap)) / 2;
-  const at = (n: number) => ({ x: x0 + (n % cols) * (w + gap), y: vh - 86 + Math.floor(n / cols) * 46 });
+  // 조각 12개 + 할 일 4개 = 4줄 (palette_back 높이가 4줄)
+  const cols = 4, w = 140, gap = 4, row = 40, cx = vw / 2 - 20, x0 = cx - ((cols - 1) * (w + gap)) / 2, top = vh - 64 - 3 * row;
+  ctx.spawn("palette_back", { pos: { x: cx, y: top + 1.5 * row } });
+  const at = (n: number) => ({ x: x0 + (n % cols) * (w + gap), y: top + Math.floor(n / cols) * row });
   keys.forEach((k, i) => {
     const el = ELEMENTS[k];
     const id = ctx.spawn("el_btn", { pos: at(i) });
@@ -1611,7 +1614,7 @@ function placeCoaster(ctx: Ctx, p: P, c: CoasterDef, tx: number, ty: number) {
   v[V.tool] = "";
   const ride = buildStation(ctx, p, lot, c);
   ctx.emit(p.events.build, ride);
-  openBuild(ctx, p, ride);
+  openBuild(ctx, p, ride, c);
   say(ctx, "역에서 트랙을 이어 가 한 바퀴 돌아오세요 (아래 조각 버튼·숫자 키)", 300);
 }
 
@@ -1722,14 +1725,14 @@ const TOOLS: [string, string, string][] = [
 ];
 function spawnToolbar(ctx: Ctx) {
   TOOLS.forEach(([key, name, icon], i) => {
-    const id = ctx.spawn("tool_btn", { pos: { x: 90, y: 116 + i * 50 } });
+    const id = ctx.spawn("tool_btn", { pos: { x: 90, y: 106 + i * 42 } });
     ctx.setField(id, "tool.key", key);
     ctx.setField(id, "label.text", `${name}  ${i + 1} `);
     const ic = ctx.spawn(icon);
     ctx.setField(ic, "parent.id", id);
     ctx.setField(ic, "parent.ox", -56);
-    ctx.setField(ic, "parent.oy", 17);
-    ctx.setField(ic, "look.scale", 0.55);
+    ctx.setField(ic, "parent.oy", 14);
+    ctx.setField(ic, "look.scale", 0.48);
   });
 }
 /** 화면 px 위의 도구 막대 단추 */
