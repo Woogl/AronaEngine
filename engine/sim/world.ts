@@ -217,8 +217,8 @@ const farCache = new WeakMap<GameDef, Map<string, { sig: string; tables: Table[]
  *  둘레의 가운데는 따라가는 엔티티들이고, 없으면 (주인공이 사라진 동안) 카메라가 보는 자리다. def 는 씬이 적용된 정의 */
 export function streamFar(def: GameDef, layer: Pick<State, "ecs" | "stream" | "vars" | "camera">): EcsStore {
   if (!def.stream?.show || !layer.stream) return layer.ecs;
-  const on = followed(def, layer), cam = layer.camera, seen = visibleSize(def, cam.zoom);
-  const shown = streamShown(def, layer, on.length ? on : [cam.look ?? { x: cam.x + seen.width / 2, y: cam.y + seen.height / 2 }]);
+  const on = followed(def, layer), cam = layer.camera, view = visibleSize(def, 1);
+  const shown = streamShown(def, layer, on.length ? on : [cam.look ?? screenToWorld(def, cam, { x: view.width / 2, y: view.height / 2 })]); // 화면 가운데의 월드 자리 (아이소면 바닥 좌표)
   if (!shown.length) return layer.ecs;
   let cache = farCache.get(def);
   if (!cache) farCache.set(def, (cache = new Map()));
