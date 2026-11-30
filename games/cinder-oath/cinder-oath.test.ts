@@ -1,4 +1,4 @@
-// 게임 계약 테스트 + 소울라이크 규칙: 구르기 무적·막기·회복약·화톳불·골렘을 쓰러뜨리면 끝.
+// 게임 계약 테스트 + 소울라이크 규칙: 조작은 이동·공격(상호작용 겸)·구르기. 구르기 무적·처치 회복·상자·화톳불·골렘을 쓰러뜨리면 끝.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { entitiesWith } from "../../engine/sim/ecs.ts";
@@ -51,34 +51,35 @@ test("구르기: 판정 직전에 구르면 무적이라 맞지 않고 스태미
   assert.ok(Number(sc.state.vars.st) < 100, `st ${sc.state.vars.st}`);
 });
 
-test("막기: 앞에서 오는 칼을 방패로 막으면 hp 대신 스태미나가 준다", () => {
-  const sc = arena([at("player", 3000, 1900), at("minion", 3000, 1820)]);
-  sc.within(400, beforeStrike(10), "해골이 휘두르기", "block");
-  sc.hold("block", 20);
-  assert.equal(sc.state.vars.hp, 100);
-  assert.ok(Number(sc.state.vars.st) < 90, `st ${sc.state.vars.st}`);
-});
-
 test("공격: 약공격을 이어 치면 해골이 쓰러진다", () => {
   const sc = arena([at("player", 3000, 1900), at("minion", 3000, 1830)]);
   assert.ok(slashUntil(sc, (s) => field(foeOf(s), "fsm.state") === "dead", 30), "해골이 쓰러지지 않음");
   assert.ok(sc.events.some((e) => e.type === "kill"));
 });
 
-test("회복약: 하나를 마시면 hp 가 차고 회복약이 하나 준다", () => {
-  const sc = arena([at("player", 3000, 1900)], { hp: 40 });
-  sc.tap("heal").wait(100);
-  assert.equal(sc.state.vars.flasks, 2);
-  assert.ok(Number(sc.state.vars.hp) > 80, `hp ${sc.state.vars.hp}`);
+test("처치 회복: 해골을 쓰러뜨리면 hp 가 조금 찬다", () => {
+  const sc = arena([at("player", 3000, 1900), at("minion", 3000, 1830)], { hp: 40 });
+  assert.ok(slashUntil(sc, (s) => field(foeOf(s), "fsm.state") === "dead", 30), "해골이 쓰러지지 않음");
+  assert.ok(Number(sc.state.vars.hp) > 40, `hp ${sc.state.vars.hp}`);
 });
 
-test("화톳불: 불을 붙여 쉬면 hp·회복약이 차고 그 자리가 부활 지점이 된다", () => {
-  const sc = arena([at("player", 3000, 1960), at("bonfire", 3000, 1900), at("flame", 3000, 1900)], { hp: 30, flasks: 0 });
-  assert.equal(sc.state.vars.prompt, "[E] 불 붙이기");
-  sc.tap("use").wait(5);
+test("상자: 공격 버튼으로 열면 최대 hp 가 늘고 다 찬다", () => {
+  const sc = arena([at("player", 3000, 1960), at("chest", 3000, 1880)], { hp: 40 });
+  assert.equal(sc.state.vars.prompt, "공격 버튼: 상자 열기");
+  sc.tap("attack").wait(5);
+  assert.equal(sc.state.vars.maxHp, 125);
+  assert.equal(sc.state.vars.hp, 125);
+  assert.equal(field(entitiesWith(sc.state, "chest")[0], "chest.opened"), true);
+  assert.notEqual(field(knightOf(sc.state), "fsm.state"), "atk1", "상자 앞에서는 휘두르지 않는다");
+});
+
+test("화톳불: 공격 버튼으로 불을 붙여 쉬면 hp 가 차고 그 자리가 부활 지점이 된다", () => {
+  const sc = arena([at("player", 3000, 1960), at("bonfire", 3000, 1900), at("flame", 3000, 1900)], { hp: 30 });
+  assert.equal(sc.state.vars.prompt, "공격 버튼: 불 붙이기");
+  sc.tap("attack").wait(5);
   assert.equal(sc.state.vars.hp, 100);
-  assert.equal(sc.state.vars.flasks, 3);
   assert.equal(field(entitiesWith(sc.state, "bonfire")[0], "bonfire.lit"), true);
+  assert.equal(field(knightOf(sc.state), "fsm.state"), "rest");
   assert.equal(Math.round(Number(sc.state.vars.spawnY)), 1960);
 });
 

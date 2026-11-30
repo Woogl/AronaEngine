@@ -699,19 +699,14 @@
         "foes": "foe",
         "mark": "lockmark",
         "sens": 0.16,
-        "turn": 140,
         "pitchMin": -10,
         "pitchMax": 60,
-        "range": 900,
-        "cone": 80,
-        "ease": 7,
-        "lockPitch": 16,
-        "lift": 34,
-        "event": "lockon",
-        "keep": 1.3,
+        "range": 520,
         "rise": 300,
-        "aimCost": 6,
-        "bob": 6
+        "lift": 34,
+        "bob": 6,
+        "follow": 60,
+        "followArc": 150
       }
     },
     {
@@ -719,14 +714,9 @@
       "with": {
         "tag": "player",
         "foes": "foe",
-        "walk": 190,
-        "run": 330,
-        "guardWalk": 110,
         "accel": 12,
         "turn": 720,
-        "runCost": 14,
         "regen": 45,
-        "guardRegen": 18,
         "regenDelay": 36,
         "roll": {"speed":520,"ticks":30,"safeFrom":2,"safeTo":18,"cost":22,"anim":"k_roll","back":"k_back"},
         "swings": {
@@ -743,8 +733,7 @@
             "push": 200,
             "lunge": 140,
             "chainAt": 26,
-            "next": "atk2",
-            "heavy": "heavy"
+            "next": "atk2"
           },
           "atk2": {
             "anim": "k_atk2",
@@ -759,53 +748,27 @@
             "push": 240,
             "lunge": 160,
             "chainAt": 30,
-            "next": "atk1",
-            "heavy": "heavy"
-          },
-          "heavy": {
-            "anim": "k_heavy",
-            "ticks": 76,
-            "from": 40,
-            "to": 50,
-            "dmg": 52,
-            "reach": 135,
-            "arc": 120,
-            "cost": 30,
-            "poise": 3,
-            "push": 420,
-            "lunge": 220,
-            "chainAt": 58,
-            "next": "atk1",
-            "heavy": ""
+            "next": "atk1"
           }
         },
-        "heal": {"amount":45,"at":56,"ticks":90,"speed":70,"anim":"k_heal"},
-        "anims": {
-          "idle": "k_idle",
-          "walk": "k_walk",
-          "run": "k_run",
-          "block": "k_block",
-          "blockhit": "k_blockhit",
-          "hit": "k_hit",
-          "rest": "k_rest",
-          "dead": "k_die"
-        },
+        "anims": {"idle":"k_idle","walk":"k_walk","run":"k_run","hit":"k_hit","rest":"k_rest","dead":"k_die"},
         "hitTicks": 26,
-        "guardTicks": 20,
         "restTicks": 76,
         "drag": 0.86,
         "swingEvent": "swing",
         "hitEvent": "slash",
         "killEvent": "kill",
         "rollEvent": "roll",
-        "healEvent": "drink",
         "hurtColor": "#ff8a7a",
         "hurtTicks": 10,
         "glintTicks": 10,
         "rollFloor": 0.35,
         "buffer": 6,
         "stepPace": 20,
-        "reachZ": 120
+        "reachZ": 120,
+        "speed": 260,
+        "runAt": 0.8,
+        "drain": 10
       }
     },
     {
@@ -828,8 +791,6 @@
         "drag": 0.86,
         "spread": 4,
         "fadeAfter": 150,
-        "guardCost": 1.6,
-        "guardArc": 140,
         "knock": 260,
         "rage": {
           "at": 0.5,
@@ -847,10 +808,7 @@
         "castEvent": "cast",
         "wakeEvent": "wake",
         "hurtEvent": "hurt",
-        "guardEvent": "guard",
         "dieEvent": "die",
-        "guardWait": 30,
-        "guardKnock": 0.4,
         "turn": 360,
         "homeReach": 40,
         "fadeTicks": 60,
@@ -871,15 +829,10 @@
         "who": "player",
         "graze": 26,
         "lift": 90,
-        "guardCost": 1.6,
-        "guardArc": 140,
         "knock": 200,
         "hurtEvent": "hurt",
-        "guardEvent": "guard",
         "dieEvent": "die",
-        "fizzleEvent": "fizzle",
-        "guardWait": 30,
-        "guardKnock": 0.4
+        "fizzleEvent": "fizzle"
       }
     },
     {"use":"clampToWorld","with":{"tag":["player","foe"]}},
@@ -914,13 +867,13 @@
         "texts": {
           "rest": "화톳불 곁에서 쉬었다. 해골들이 다시 일어난다",
           "light": "화톳불이 타오른다",
-          "prompt": "[E] 쉬기",
-          "promptLight": "[E] 불 붙이기",
+          "prompt": "공격 버튼: 쉬기",
+          "promptLight": "공격 버튼: 불 붙이기",
           "dead": "잿불이 꺼졌다",
           "won": "잿불 맹세를 지켰다",
           "rage": "골렘이 분노한다",
-          "promptChest": "[E] 상자 열기",
-          "chest": "잿불 병을 찾았다: 회복약 +1"
+          "promptChest": "공격 버튼: 상자 열기",
+          "chest": "잿불 심장을 찾았다: 최대 체력 +25"
         },
         "restEvent": "rest",
         "respawnEvent": "respawn",
@@ -929,7 +882,8 @@
         "chestEvent": "chest",
         "flameReach": 60,
         "chestReach": 104,
-        "rageAt": 0.5
+        "rageAt": 0.5,
+        "chestHp": 25
       }
     }
   ],
@@ -938,7 +892,6 @@
     {"bar":{"value":"bossHp","max":"bossMax","w":520,"h":10},"x":220,"y":466,"color":"#c0392b"},
     {"bar":{"value":"hp","max":"maxHp","w":260,"h":12,"back":"#00000080"},"x":24,"y":22,"color":"#c64b3a"},
     {"bar":{"value":"st","max":"maxSt","w":200,"h":8,"back":"#00000080"},"x":24,"y":42,"color":"#6fbf5a"},
-    {"text":"회복약 {flasks}","x":24,"y":496,"size":20,"color":"#ffcf7a"},
     {"text":"{prompt}","x":480,"y":380,"align":"center","size":22},
     {"text":"{msg}","x":480,"y":230,"align":"center","size":40,"color":"#ffd9a0"}
   ],
@@ -948,11 +901,8 @@
     "st": 100,
     "maxSt": 100,
     "stWait": 0,
-    "flasks": 3,
-    "maxFlasks": 3,
     "lock": 0,
     "safe": 0,
-    "guard": 0,
     "swing": 0,
     "msg": "",
     "msgTicks": 0,
