@@ -1,0 +1,1 @@
+{"$schema":"../../../schema/parts/prefabs.schema.json","extends":"lasers","components":{"look":{"angle":90}}}

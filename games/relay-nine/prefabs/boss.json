@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "robot",
+  "color": "#c9a2ff",
+  "sprite": "robot_boss_run",
+  "collider": {"w":96,"h":96},
+  "components": {
+    "giant": {},
+    "height": {"tall":200},
+    "foe": {
+      "kind": "boss",
+      "hp": 90,
+      "speed": 95,
+      "reach": 150,
+      "damage": 30,
+      "windup": 34,
+      "rest": 50,
+      "range": 900,
+      "tint": "#c9a2ff"
+    }
+  }
+}

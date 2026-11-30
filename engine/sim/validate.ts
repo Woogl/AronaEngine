@@ -47,6 +47,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   need(def.id && typeof def.id === "string", "id: 문자열 필요");
   need(def.schemaVersion === undefined || def.schemaVersion === SCHEMA_VERSION, `schemaVersion ${def.schemaVersion}: 지금 버전은 ${SCHEMA_VERSION} (조립을 거치면 올라간다: npm run assemble)`);
   need(def.tickRate > 0, "tickRate: 양수 필요");
+  need(!(def.mouseLook && def.pointer), "mouseLook 과 pointer 는 함께 켜지 않는다 (마우스를 잠그면 포인터 위치가 멈춘다)");
   // 기본 데이터: 게임 목록·링크 미리보기에 쓰인다 (thumbnail 은 선택이고 검사는 봇이 필요해 gameContract 에서)
   need(typeof def.title === "string" && def.title.trim(), "title: 비어 있지 않은 문자열 필요");
   need(typeof def.description === "string" && def.description.trim(), "description: 비어 있지 않은 문자열 필요");
@@ -74,7 +75,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
 
   // 입력
   for (const [name, a] of Object.entries(def.actions ?? {})) {
-    need(!name.startsWith("@") && !name.startsWith("~"), `actions.${name}: "@"·"~" 로 시작하는 이름은 포인터·스틱 입력용으로 예약됨`);
+    need(!/^[@~^]/.test(name), `actions.${name}: "@"·"~"·"^" 로 시작하는 이름은 포인터·스틱·마우스 시점 입력용으로 예약됨`);
     for (const m of a.mouse ?? []) need(["left", "middle", "right", "wheelUp", "wheelDown"].includes(m), `actions.${name}.mouse: left|middle|right|wheelUp|wheelDown 중 하나 ("${m}")`);
     for (const b of a.pad ?? []) need(PAD_BUTTONS.has(b), `actions.${name}.pad: 없는 버튼 "${b}" (가능: ${[...PAD_BUTTONS].join(" ")})`);
     need(a.label === undefined || (typeof a.label === "string" && a.label !== ""), `actions.${name}.label: 비어 있지 않은 글`);

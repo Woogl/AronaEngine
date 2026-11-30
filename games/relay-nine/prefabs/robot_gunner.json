@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "robot",
+  "color": "#8fd4ff",
+  "components": {
+    "small": {},
+    "foe": {
+      "kind": "gunner",
+      "hp": 4,
+      "speed": 120,
+      "reach": 72,
+      "damage": 8,
+      "windup": 30,
+      "rest": 70,
+      "range": 620,
+      "tint": "#8fd4ff"
+    }
+  }
+}

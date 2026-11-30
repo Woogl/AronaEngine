@@ -9,7 +9,7 @@ import { emits, num, ref, system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { validateDef } from "./validate.ts";
 import { createState, parseInput, sceneDef, step, hashState } from "./world.ts";
-import type { FrameAnimDef, GameDef, ParticleDef, SpriteDef } from "./types.ts";
+import type { FrameAnimDef, GameDef, ParticleDef, SpriteDef, SystemRegistry, Vec } from "./types.ts";
 import { numVar } from "./vars.ts";
 
 // 테스트 전용 게임 시스템 (게임 규칙은 게임마다 TS 로 쓴다)
@@ -474,7 +474,7 @@ test("애니메이션: animate 가 sprite 를 바꾸고 프레임은 틱으로 �
 });
 
 test("포인터: '@x,y' 토큰은 ctx.pointer 가 되고 액션이 아니다", () => {
-  assert.deepEqual(parseInput(["steer", "@30,40"])[0], { actions: new Set(["steer"]), pointer: { x: 30, y: 40 }, stick: undefined });
+  assert.deepEqual(parseInput(["steer", "@30,40"])[0], { actions: new Set(["steer"]), pointer: { x: 30, y: 40 }, stick: undefined, mouseLook: undefined });
   const d = { ...base(), scenes: undefined, startScene: undefined };
   let s = createState(d, 1);
   s = step(d, systems, s, ["@30,10"]);
@@ -483,11 +483,29 @@ test("포인터: '@x,y' 토큰은 ctx.pointer 가 되고 액션이 아니다", (
 });
 
 test("스틱: '~x,y' 토큰은 ctx.stick(길이 0~1, 넘으면 1 로 묶음)이 되고 액션이 아니다", () => {
-  assert.deepEqual(parseInput(["left", "~-60,80"])[0], { actions: new Set(["left"]), pointer: undefined, stick: { x: -0.6, y: 0.8 } });
+  assert.deepEqual(parseInput(["left", "~-60,80"])[0], { actions: new Set(["left"]), pointer: undefined, stick: { x: -0.6, y: 0.8 }, mouseLook: undefined });
   const far = parseInput(["~300,400"])[0].stick!;
   assert.ok(Math.abs(far.x - 0.6) < 1e-9 && Math.abs(far.y - 0.8) < 1e-9, `끝을 넘으면 길이 1: ${JSON.stringify(far)}`);
   for (const bad of ["~x,1", "~,", "~0,0", "~0.5,0", "~5,5,9"]) assert.equal(parseInput([bad])[0].stick, undefined, `정수 둘이 아니거나 0,0 인 토큰은 무시: ${bad}`);
-  assert.match(validateDef({ ...base(), actions: { ...base().actions, "~go": { keys: [] } } }, systems).join("\n"), /actions\.~go: "@"·"~" 로 시작하는 이름은/);
+  assert.match(validateDef({ ...base(), actions: { ...base().actions, "~go": { keys: [] } } }, systems).join("\n"), /actions\.~go: "@"·"~"·"\^" 로 시작하는 이름은/);
+});
+
+test("마우스 시점: '^x,y' 토큰은 mouseLook 게임에서만 ctx.mouseLook(민 화면 px)이 되고 액션이 아니다", () => {
+  assert.deepEqual(parseInput(["fire", "^-12,5"])[0], { actions: new Set(["fire"]), pointer: undefined, stick: undefined, mouseLook: { x: -12, y: 5 } });
+  for (const bad of ["^x,1", "^,", "^0,0", "^1.5,0", "^5,5,9"]) assert.equal(parseInput([bad])[0].mouseLook, undefined, `정수 둘이 아니거나 0,0 인 토큰은 무시: ${bad}`);
+  assert.deepEqual(parseInput(["2:^3,4"], 2)[1].mouseLook, { x: 3, y: 4 }, "2번 플레이어의 것");
+  const seen: (Vec | undefined)[] = [];
+  const look: SystemRegistry = { look: system({}, "본 값을 적는다", (ctx) => void seen.push(ctx.mouseLook, ctx.player(1).mouseLook)) };
+  const d = { ...base(), scenes: undefined, startScene: undefined, systems: [{ use: "look" }] };
+  step({ ...d, mouseLook: true }, look, createState(d, 1), ["^7,-2"]);
+  step(d, look, createState(d, 1), ["^7,-2"]);
+  assert.deepEqual(seen, [{ x: 7, y: -2 }, { x: 7, y: -2 }, undefined, undefined], "mouseLook 이 없는 게임에는 들어가지 않는다");
+  assert.match(validateDef({ ...base(), actions: { ...base().actions, "^go": { keys: [] } } }, systems).join("\n"), /actions\.\^go/);
+});
+
+test("마우스 시점과 포인터는 함께 켜면 검증기가 막는다", () => {
+  const errs = validateDef({ ...base(), mouseLook: true, pointer: true }, systems);
+  assert.ok(errs.some((e) => e.includes("mouseLook")), errs.join("\n"));
 });
 
 test("저장: saved 값으로 시작하고 리플레이에 기록된다", () => {

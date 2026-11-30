@@ -461,6 +461,8 @@ export interface GameDef {
   touch?: TouchDef;
   /** true 면 마우스/터치 위치가 ctx.pointer 로 시뮬레이션에 들어간다 (월드 좌표) */
   pointer?: boolean;
+  /** true 면 캔버스를 누를 때 마우스를 잠그고 (포인터 잠금, Esc 로 풂) 민 거리가 ctx.mouseLook 으로 들어간다. 터치는 캔버스를 끌면 같은 값이 되고 짧게 탭하면 마우스 left 다 (1인칭 시점) */
+  mouseLook?: boolean;
   /** 엔티티를 그리는 순서: 늘 프리팹 z 순이고, 같은 z 안에서 "y" 면 발 자리(pos.y + h/2)가 위쪽인 것부터 (아래쪽이 앞을 가린다: 벨트스크롤·탑다운·아이소). 없으면 같은 z 안에서 번호(생성) 순 */
   drawOrder?: "y";
   backdrop?: BackdropDef;
@@ -785,7 +787,7 @@ export interface SpawnOverrides {
 }
 
 /** 한 플레이어의 이번 틱 입력 (ctx.player(n)) */
-export type PlayerInput = Pick<Ctx, "input" | "pressed" | "released" | "pointer" | "stick">;
+export type PlayerInput = Pick<Ctx, "input" | "pressed" | "released" | "pointer" | "stick" | "mouseLook">;
 
 export interface Ctx {
   def: GameDef;
@@ -799,6 +801,8 @@ export interface Ctx {
   pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 는 화면 좌표, 이번 틱 시작의 state.camera 로 월드 좌표를 만든다). pointer·stick 은 플레이어가 여럿이면 가진 플레이어 중 번호가 가장 작은 쪽 것
   /** 아날로그 스틱 (터치 조이스틱·게임패드 왼쪽 스틱을 기울인 방향과 세기, 길이 0~1, 아래가 +y). 기울이지 않았으면 undefined. 방향 액션(left/right/up/down)도 함께 눌린다 */
   stick?: Vec;
+  /** def.mouseLook 일 때 이번 틱에 마우스(포인터 잠금)·터치 끌기로 민 거리 (화면 px, 오른쪽·아래가 +). 안 밀었으면 undefined. 1인칭 시점 돌리기 */
+  mouseLook?: Vec;
   /** n번 플레이어(1부터)만의 입력. 조종 대상을 고르는 시스템은 엔티티의 pawn.player 로 이것을 읽는다 (pawn 이 없는 엔티티는 ctx 의 합친 입력). 없는 번호면 오류 */
   player(n: number): PlayerInput;
   rng: Rng;
