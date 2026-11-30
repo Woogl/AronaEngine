@@ -8,7 +8,7 @@
     {"x":480,"y":330,"menu":[{"text":"계속 운영하기","pop":true},{"text":"처음으로","goto":"title"}]}
   ],
   "hud": [
-    {"text":"축제 대성공!","x":480,"y":180,"size":40,"color":"#ffe27a"},
-    {"text":"{endText}","x":480,"y":230,"size":20}
+    {"text":"축제 대성공!","x":480,"y":180,"size":40,"color":"#ffe27a","align":"center"},
+    {"text":"{endText}","x":480,"y":230,"size":20,"align":"center"}
   ]
 }
