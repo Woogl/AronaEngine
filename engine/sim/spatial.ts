@@ -142,7 +142,7 @@ export function rayHit(from: Vec3, dir: Vec3, range: number, rows: readonly RowR
     let lo = 0, hi = best ? best.dist : range;
     for (let k = 0; k < 3 && lo <= hi; k++) {
       if (d[k] === 0) {
-        if (o[k] < lo3[k] || o[k] > hi3[k]) lo = Infinity;
+        if (!(o[k] >= lo3[k] && o[k] <= hi3[k])) lo = Infinity;
         continue;
       }
       const t0 = (lo3[k] - o[k]) / d[k], t1 = (hi3[k] - o[k]) / d[k];
