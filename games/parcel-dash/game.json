@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "parcel-dash",
   "title": "Neon Rush",
   "description": "네온이 번지는 밤 도심 서킷을 라이벌 셋과 달리는 3D 레이싱.",

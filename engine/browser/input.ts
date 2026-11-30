@@ -30,29 +30,21 @@ const STICK_DEAD = 0.25;
 /** 마우스 시점 게임: 터치는 이만큼(px) 넘게 끌면 시점 돌리기, 그보다 덜 움직이고 TAP_MS 안에 떼면 탭 (마우스 left) */
 const LOOK_DRAG_PX = 8, LOOK_TAP_MS = 300;
 
-/** 터치 시점: 화면 짧은 변을 천천히 끝까지 끌면 마우스로 이만큼(px) 민 것 (sens 0.14 면 약 100도). 폰·태블릿 크기와 상관없이 같은 손놀림이 같은 각도다 */
+/** 터치 시점: 화면 짧은 변을 끝까지 끌면 마우스로 이만큼(px) 민 것 (sens 0.14 면 약 100도). 폰·태블릿 크기와 상관없이 같은 손놀림이 같은 각도다 */
 const TOUCH_LOOK_SPAN = 700;
-/** 빨리 휙 끌면 더 돈다: 짧은 변을 초당 TOUCH_SLOW_SPEED 번 끄는 빠르기까지는 1배 (겨냥이 정밀하다), TOUCH_FAST_SPEED 번부터 TOUCH_FAST_GAIN 배.
- *  빠르기는 TOUCH_SPEED_MS 동안을 고르게 본 값 (이벤트 간격이 들쭉날쭉해도 배율이 떨지 않게) */
-const TOUCH_SLOW_SPEED = 1, TOUCH_FAST_SPEED = 4, TOUCH_FAST_GAIN = 1.6, TOUCH_SPEED_MS = 100;
 /** 틱마다 들어온 터치 이동을 이만큼의 틱에 나눠 내보낸다: 손가락 이벤트가 틱과 어긋나 와서 (한 틱에 둘, 다음 틱에 없음) 시점이 덜컹이는 것을 고르게 한다 */
 const TOUCH_LOOK_TICKS = 2;
 
-/** 터치 끌기 → 시점 이동 (마우스 px 로 환산). 크기 맞추기·빠르기 가속·틱 사이 고르기 */
+/** 터치 끌기 → 시점 이동 (마우스 px 로 환산). 크기 맞추기·틱 사이 고르기. 끈 만큼 그대로 돈다 (가속 없음: 손에 익어 겨냥이 일정하다. 빠르기는 감도 설정으로) */
 export function touchLook() {
   const pending = { x: 0, y: 0 };
   const due = () => Array.from({ length: TOUCH_LOOK_TICKS }, () => ({ x: 0, y: 0 }));
   let ahead = due(); // ahead[i] = i 틱 뒤에 내보낼 몫
-  let speed = 0; // 고르게 본 빠르기 (초당 짧은 변 몇 번)
   return {
-    /** 손가락이 dx·dy(CSS px) 를 ms 동안 움직였다. short = 캔버스 짧은 변 (CSS px) */
-    move(dx: number, dy: number, ms: number, short: number) {
-      const span = Math.max(ms, 1), w = 1 - Math.exp(-span / TOUCH_SPEED_MS);
-      speed += (len(dx, dy) / short / (span / 1000) - speed) * w;
-      const t = Math.min(1, Math.max(0, (speed - TOUCH_SLOW_SPEED) / (TOUCH_FAST_SPEED - TOUCH_SLOW_SPEED)));
-      const k = (TOUCH_LOOK_SPAN / short) * (1 + (TOUCH_FAST_GAIN - 1) * t);
-      pending.x += dx * k;
-      pending.y += dy * k;
+    /** 손가락이 dx·dy(CSS px) 를 움직였다. short = 캔버스 짧은 변 (CSS px) */
+    move(dx: number, dy: number, short: number) {
+      pending.x += (dx * TOUCH_LOOK_SPAN) / short;
+      pending.y += (dy * TOUCH_LOOK_SPAN) / short;
     },
     /** 이번 틱에 내보낼 이동 (정수 아닌 값): 들어온 이동을 이번 틱부터 TOUCH_LOOK_TICKS 틱에 같게 나눈다 */
     next(): { x: number; y: number } {
@@ -62,12 +54,8 @@ export function touchLook() {
       ahead = [...rest, { x: 0, y: 0 }];
       return out;
     },
-    /** 손가락을 새로 댔다: 지난 끌기의 빠르기를 잊는다 (휙 끈 뒤 천천히 겨냥할 때 배율이 남지 않게) */
-    start() {
-      speed = 0;
-    },
     clear() {
-      [pending.x, pending.y, speed] = [0, 0, 0];
+      [pending.x, pending.y] = [0, 0];
       ahead = due();
     },
   };
@@ -128,7 +116,8 @@ function padPressed(gp: Gamepad, b: string): boolean {
 
 /** keyAction: 키 → 액션 (키 설정에서 바꾼 키가 반영된 표, keys.ts) */
 /** mode: 지금 씬의 마우스 쓰는 법 (씬마다 game.json 의 pointer·mouseLook 을 덮어쓴다, 안 주면 게임의 값) */
-export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: (key: string) => string | undefined, onUserGesture: () => void, mode: () => Pick<GameDef, "pointer" | "mouseLook"> = () => def) {
+/** lookSpeed: 지금 시점 감도 % (game.json lookSpeed 변수, 100 = 기본). 마우스·터치 시점 이동에 곱한다 */
+export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: (key: string) => string | undefined, onUserGesture: () => void, mode: () => Pick<GameDef, "pointer" | "mouseLook"> = () => def, lookSpeed: () => number = () => 100) {
   const held = new Set<string>(); // 키보드
   const touchHeld = new Set<string>(); // 터치 조작 (touch.ts): 키보드와 따로 두어 한쪽을 떼도 다른 쪽이 누른 것은 남는다
   let touchStick: string | undefined; // 터치 조이스틱의 스틱 토큰 (기울이는 동안)
@@ -174,7 +163,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
   // 마우스 시점 (def.mouseLook): 잠근 마우스·끄는 손가락이 민 거리를 모았다가 틱마다 정수 토큰으로 내보낸다 (남은 소수는 다음 틱에)
   const look = { x: 0, y: 0 };
   const touchMoves = touchLook();
-  const drags = new Map<number, { x: number; y: number; at: number; last: number; moved: boolean }>(); // 시점을 끄는 손가락 (브라우저 층 상태)
+  const drags = new Map<number, { x: number; y: number; at: number; moved: boolean }>(); // 시점을 끄는 손가락 (브라우저 층 상태)
   let lockJump = false; // 잠근 직후·잠근 채 누르고 뗀 직후의 첫 movement 는 버린다 (Chromium 은 그때 잠기기 전 자리와의 차이를 보내기도 한다: 시점이 홱 돈다)
   const locked = () => document.pointerLockElement === canvas;
   document.addEventListener("pointerlockchange", () => (lockJump = locked()));
@@ -186,14 +175,15 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       // 탭과 끌기를 가르는 처음 LOOK_DRAG_PX 는 돌리지 않는다 (넘는 순간 시점이 홱 튀지 않게): 넘은 자리부터 센다
       if (drag.moved) {
         const r = canvas.getBoundingClientRect();
-        touchMoves.move(dx, dy, e.timeStamp - drag.last, Math.max(1, Math.min(r.width, r.height)));
+        touchMoves.move(dx, dy, Math.max(1, Math.min(r.width, r.height)));
       }
-      [drag.moved, drag.x, drag.y, drag.last] = [true, e.clientX, e.clientY, e.timeStamp];
+      [drag.moved, drag.x, drag.y] = [true, e.clientX, e.clientY];
       return;
     }
     if (mode().mouseLook && document.pointerLockElement === canvas) {
       if (lockJump) return void (lockJump = false);
-      return void ((look.x += e.movementX), (look.y += e.movementY));
+      const k = lookSpeed() / 100;
+      return void ((look.x += e.movementX * k), (look.y += e.movementY * k));
     }
     pointer = toCanvas(e);
     mouse = e.pointerType !== "touch"; // 마우스·펜 (펜은 띄워 든 채로도 움직임이 온다)
@@ -217,8 +207,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
     if (mode().mouseLook && e.pointerType !== "mouse") {
       // 터치는 끌면 시점, 짧게 탭하면 마우스 left (떼는 때 정한다)
       onUserGesture();
-      if (!drags.size) touchMoves.start();
-      drags.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, last: e.timeStamp, moved: false });
+      drags.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, moved: false });
       return void e.preventDefault();
     }
     if (mode().mouseLook && document.pointerLockElement !== canvas) canvas.requestPointerLock?.({ unadjustedMovement: true })?.catch?.(() => canvas.requestPointerLock?.()?.catch?.(() => {})); // OS 가속 없는 movement 로 잠그고, 안 되면 그냥 잠근다. 잠그지 못해도 (권한·지원 없음) 누른 것은 그대로
@@ -302,8 +291,8 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       if (!now.mouseLook && document.pointerLockElement === canvas) document.exitPointerLock?.();
       if (now.pointer && at) list.push(`@${Math.round(at.x)},${Math.round(at.y)}`);
       sticks.forEach((t, n) => t && list.push(tokenOf(n + 1, t)));
-      const t = touchMoves.next();
-      [look.x, look.y] = [look.x + t.x, look.y + t.y];
+      const t = touchMoves.next(), k = lookSpeed() / 100;
+      [look.x, look.y] = [look.x + t.x * k, look.y + t.y * k];
       const lx = Math.trunc(look.x), ly = Math.trunc(look.y);
       if (now.mouseLook && (lx || ly)) (list.push(`^${lx},${ly}`), (look.x -= lx), (look.y -= ly));
       return list;

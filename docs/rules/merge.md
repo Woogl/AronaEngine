@@ -13,11 +13,12 @@
 - **작성자와 분리된 리뷰어**는 작성자의 추론을 이어받지 않는 리뷰(새 서브에이전트, `/code-review` 등)다. 실제 문제는 고치고, PR 에 리뷰 결과(찾은 것·고친 것·남긴 것)를 요약한다.
 - 리뷰어는 반드시 **검증 약화**를 따로 확인하고 결과를 보고한다 (없으면 "없음"): 테스트·단언의 삭제나 완화, 기준치·시드 수 축소, 검사 건너뛰기, CI 단계·린트 규칙·검사 코드(ci.yml·contract.ts·lint.ts·deps.ts·baseline.ts·package.json scripts) 변경 (바뀌었으면 "약화 없음" 인지 근거와 함께), `continue-on-error`·`|| true` 같은 실패 숨기기. **억지 끼워 맞추기**(기존 API 를 돌아가는 어색한 우회, 같은 일을 하는 두 번째 길)도 따로 보고한다.
 - **AI 가 머지한다 (자동 머지):** 독립 리뷰에서 실제 문제가 없거나 모두 고침 + 검증 약화 없음이 확인된 **뒤에만** 자동 머지를 켠다 (`gh pr merge <번호> --auto --merge`, 방식은 merge commit). CI 를 기다리며 폴링하지 않는다. 켠 뒤 **무엇이든** 다시 push 해야 하면 (리뷰 지적·CI 실패·충돌 해결 merge 포함) 먼저 끄고 (`--disable-auto`, GitHub 는 CI 실패·충돌에도 끄지 않는다) push → 새 diff 리뷰가 깨끗하면 다시 켠다. 사람이 "되돌려" 라고 하면 바로 되돌린다.
+- **머지 직전 재검사** (`recheck.yml`): main 이 바뀌면 자동 머지 대기 PR 을 새 main 과 합쳐 빠른 검사를 다시 돌리고, 깨지면 자동 머지를 끄고 댓글을 단다. 그러면 main 을 받아 고친 뒤 위 순서로 다시 켠다.
 - 머지 뒤 main CI 가 깨지면 그 PR 작성자가 다른 작업보다 먼저 고치는 PR 을 낸다.
 - **커뮤니티 게임 PR** (다른 사람이 `community/<id>/` 를 더하거나 고치는 PR, [CONTRIBUTING.md](../../CONTRIBUTING.md)): 독립 리뷰 없이 `community-merge.yml` 이 자동 머지한다. 조건(`tools/community-merge.ts`): 그 PR 최신 커밋의 CI 성공, 바뀐 파일이 모두 `community/<id>/` 하나 안, 새 게임은 author = PR 을 연 사람, 있던 게임은 main 의 author = PR 을 연 사람이고 author 를 안 바꿈. 어긋나면 머지하지 않고 실행 기록에 까닭을 남긴다 (관리자가 본다). AI 는 남의 커뮤니티 PR 에 자동 머지를 켜지 않는다. 남의 테스트·봇은 Node 에서 제한 없이 돌므로 사람의 PC 에서 `npm run check`·`sim` 을 돌리지 않는다 (클라우드 컨테이너나 CI 에서만). 엔진 변경이 커뮤니티 게임을 함께 고치는 것(migrate 등)은 보통 PR 이다. 엔진을 바꿀 때 커뮤니티 게임도 `npm run check` 를 통과해야 하고, 깨지면 그 PR 이 함께 고친다.
 - 예외 (사람 확인 후 머지, 자동 머지도 확인 뒤에 켠다): `baseline-change` 라벨이 필요한 PR, 방향을 바꾸는 변경 (원칙·큰 구조). 확인을 요청할 때는 **어떤 규칙 때문인지**와 그 규칙에 걸린 변경을 함께 적는다. 로드맵([docs/roadmap.md](../roadmap.md))은 작업에 필요하면 AI 가 고치고 PR 과 알림에 무엇을 바꿨는지 적는다.
 
 ## 배포
-main 에 머지되면 CI(`.github/workflows/ci.yml`)가 검사(`check`)를 통과한 커밋을 `site` 가 다시 빌드하고 `deploy` 가 GitHub Pages 에 배포한다 (`/` = 게임 목록, `/<game>.html`). `check` 는 커뮤니티 게임 코드를 실행하므로 `site` 는 게임 코드를 실행하지 않고, `check` 에서 썸네일 PNG·커뮤니티 게임 전용 이벤트 이름만 데이터로 받는다.
-- **댓글** (`tools/comments.ts`, giscus): 게임 목록 맨 아래에만 (Discussions Announcements 분류 토론 `gallery`). 저장소 이름·분류를 바꾸면 https://giscus.app 에서 번호를 다시 받아 `GISCUS` 를 고친다.
-- **사람 플레이 기록 수집** (`tools/records-worker.ts`, Cloudflare Workers + D1): 저장소 변수 `ARONA_RECORDS_URL` 이 있을 때만 게임 페이지가 동의한 사람의 판을 보낸다 (없으면 묻지도 보내지도 않는다). 서버 배포 명령은 `tools/records-worker.ts` 첫머리 (사람의 `CLOUDFLARE_API_TOKEN` 필요). 기록 읽기: `ARONA_RECORDS_URL=… ARONA_RECORDS_TOKEN=… npm run records:get -- <game>` → 그 빌드 커밋에서 `npm run sim -- <game> --replay tmp/records/<game>-<build>.json`.
+main 에 머지되면 CI(`.github/workflows/ci.yml`)가 검사(`check`)를 통과한 커밋을 `site` 가 다시 빌드하고 `deploy` 가 GitHub Pages 에 배포한다 (`/` = 게임 목록, `/<game>.html`). `site` 는 게임 코드를 실행하지 않는다 (까닭은 ci.yml 첫머리).
+- **댓글** (giscus, GitHub Discussions, 게임 목록 맨 아래에만): 설정과 저장소 이름·분류를 바꿀 때 할 일은 `tools/comments.ts` 첫머리.
+- **사람 플레이 기록 수집** (`tools/records-worker.ts`, Cloudflare Workers + D1): 저장소 변수 `ARONA_RECORDS_URL` 이 있을 때만 게임 페이지가 동의한 사람의 판을 보낸다 (없으면 묻지도 보내지도 않는다). 서버 배포 명령은 `tools/records-worker.ts` 첫머리 (사람의 `CLOUDFLARE_API_TOKEN` 필요). 기록 읽기·재현은 `tools/records.ts` 첫머리.

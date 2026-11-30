@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "soft-landing",
   "title": "Soft Landing",
   "description": "줄을 끊고 문을 열고 도미노를 넘어뜨려 외계인을 초록 발판에 내려놓는 물리 퍼즐",

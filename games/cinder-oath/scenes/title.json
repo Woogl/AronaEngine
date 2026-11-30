@@ -1,5 +1,7 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
+  "mouseLook": false,
+  "pointer": true,
   "initial": [
     {"prefab":"knight_demo","pos":{"x":3000,"y":1060}},
     {"prefab":"golem_demo","pos":{"x":3000,"y":760}},
@@ -16,15 +18,18 @@
     {"prefab":"pillar_deco","pos":{"x":3173,"y":283}},
     {"prefab":"pillar_deco","pos":{"x":3453,"y":450}}
   ],
+  "widgets": [
+    {"button":{"text":"게임 시작","goto":"play","focused":true},"x":480,"y":372},
+    {"slider":{"var":"lookSpeed","text":"시점 감도 {lookSpeed}%","min":25,"max":300,"step":25},"x":480,"y":428}
+  ],
   "systems": [
-    {"use":"standOnTerrain","with":{"tag":"prop"}},
-    {"use":"sceneChange","with":{"action":"start","scene":"play"}}
+    {"use":"focus","with":{"confirm":"start","tap":"click","event":"press"}},
+    {"use":"standOnTerrain","with":{"tag":"prop"}}
   ],
   "hud": [
     {"text":"Cinder Oath","x":480,"y":96,"align":"center","size":64,"color":"#ffd9a0"},
     {"text":"잿불 맹세","x":480,"y":150,"align":"center","size":24},
-    {"text":"{@controls}","x":480,"y":470,"align":"center","size":15},
-    {"text":"{@start}","x":480,"y":502,"align":"center","size":22}
+    {"text":"{@controls}","x":480,"y":492,"align":"center","size":15}
   ],
   "bgm": "title",
   "camera": {"follow":"demo","orbit":{"distance":260,"pitch":6,"yaw":282,"fov":46}}

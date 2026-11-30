@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "cinder-oath",
   "title": "Cinder Oath",
   "description": "잿불 맹세를 지키러 해골이 지키는 골짜기와 폐허를 넘는 3D 소울라이크.",
@@ -9,6 +9,8 @@
   "world": {"width":6000,"height":7200,"background":"#9cb7c9"},
   "view": {"width":960,"height":540},
   "mouseLook": true,
+  "lookSpeed": "lookSpeed",
+  "save": {"vars":["lookSpeed"]},
   "actions": {
     "up": {"keys":["w","ArrowUp"],"label":"앞"},
     "down": {"keys":["s","ArrowDown"],"label":"뒤"},
@@ -16,7 +18,8 @@
     "right": {"keys":["d","ArrowRight"],"label":"오른쪽"},
     "roll": {"keys":[" "],"pad":["B"],"label":"구르기"},
     "attack": {"keys":["j","e"],"pad":["RB","X","A"],"mouse":["left"],"label":"공격"},
-    "start": {"keys":["Enter"," "],"pad":["Start","A"],"mouse":["left"],"label":"시작"}
+    "start": {"keys":["Enter"," "],"pad":["Start","A"],"label":"시작"},
+    "click": {"keys":[],"mouse":["left"],"label":"누르기"}
   },
   "vars": {
     "yaw": 270,
@@ -42,7 +45,8 @@
     "raged": false,
     "won": false,
     "deadTicks": 0,
-    "endTicks": 0
+    "endTicks": 0,
+    "lookSpeed": 100
   },
   "locale": {
     "strings": {
@@ -51,7 +55,6 @@
         "touch": "왼쪽 스틱 이동 · 화면을 끌어 시점 · 공격 버튼(쉬기·상자 열기 겸) · 구르기 버튼",
         "pad": "왼쪽 스틱 이동 · RB·X 공격(쉬기·상자 열기 겸) · B 구르기"
       },
-      "start": {"keys":"Enter · 클릭으로 시작","touch":"화면을 탭해서 시작","pad":"A 버튼으로 시작"},
       "toTitle": {"keys":"Enter · 클릭으로 타이틀로","touch":"화면을 탭해서 타이틀로","pad":"A 버튼으로 타이틀로"},
       "promptRest": {"keys":"클릭·J: 쉬기","touch":"공격 버튼: 쉬기","pad":"RB·X: 쉬기"},
       "promptLight": {"keys":"클릭·J: 불 붙이기","touch":"공격 버튼: 불 붙이기","pad":"RB·X: 불 붙이기"},

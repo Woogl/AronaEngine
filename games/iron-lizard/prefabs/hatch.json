@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"spawner":{"prefab":"trooper","everyTicks":600,"atSelf":true}},
-  "collider": {"w":1,"h":1},
+  "components": {"spawner":{"prefab":"trooper","everyTicks":600}},
+  "collider": {"w":0,"h":0},
   "sprite": "hatch"
 }

@@ -63,7 +63,7 @@ export function clipTime(clip: GltfClip, seconds: number, loop: boolean): number
   return loop ? ((seconds % clip.seconds) + clip.seconds) % clip.seconds : clamp(seconds, 0, clip.seconds);
 }
 
-/** 그릴 조각 하나: 꼭짓점 (MESH_VERTEX_FLOATS 씩: 자리·법선·색·UV, 엔진 좌표), 삼각형 번호, 재질 */
+/** 그릴 조각 하나: 꼭짓점 (MESH_VERTEX_FLOATS 씩: 자리·법선·색·UV·거칠기·금속성, 엔진 좌표), 삼각형 번호, 재질 */
 export interface PosedPart {
   vertices: Float32Array;
   indices: Uint32Array;
@@ -116,7 +116,7 @@ export interface PoseFrom {
 }
 
 /** 모델을 clip 의 seconds 초 자세로 (clip 이 없으면 쉬는 자세, from 이 있으면 그 자세에서 섞어) 엔진 좌표의 조각들로 만든다. scale 은 모델 배율 */
-export function poseModel(m: GltfModel, scale: number, clip?: GltfClip, seconds = 0, from?: PoseFrom): PosedPart[] {
+export function poseModel(m: GltfModel, scale: number, clip?: GltfClip, seconds = 0, from?: PoseFrom, surface?: { rough?: number; metal?: number }): PosedPart[] {
   const n = m.nodes.length;
   const pose = nodePose(m, clip, seconds);
   if (from && from.mix < 1) mixPose(m, pose, nodePose(m, from.clip, from.seconds), Math.max(0, from.mix));
@@ -188,6 +188,8 @@ export function poseModel(m: GltfModel, scale: number, clip?: GltfClip, seconds 
         out[o + 8] = mat.color[2] * (p.colors ? p.colors[v * 4 + 2] : 1);
         out[o + 9] = p.uvs ? p.uvs[v * 2] : 0;
         out[o + 10] = p.uvs ? p.uvs[v * 2 + 1] : 0;
+        out[o + 11] = surface?.rough ?? mat.rough;
+        out[o + 12] = surface?.metal ?? mat.metal;
       }
       // 좌표를 바꾸면 손 방향이 뒤집히므로 삼각형의 감는 순서를 바꾼다 (엔진: (b − a) × (c − a) 가 바깥)
       // 거울처럼 뒤집는 노드(배율의 부호가 음수)는 이미 한 번 뒤집혔으니 그대로 둔다 (뼈에 묶인 조각은 노드 행렬을 쓰지 않는다)

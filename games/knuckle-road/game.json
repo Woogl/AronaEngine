@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "knuckle-road",
   "title": "Knuckle Road",
   "description": "주먹 하나로 숲길과 마을을 지나 성문의 악마 군주까지 쓰러뜨리는 벨트스크롤 액션",

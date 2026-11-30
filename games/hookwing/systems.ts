@@ -1,4 +1,4 @@
-// Hookwing 전용 시스템 (게임 규칙): 달리기·뛰기·벽 타기·줄 걸기 조종, 지붕 배달·보석·시간, 줄·날개·조준점 그리기, 길 안내 화살표, 타이틀 카메라 돌리기, 하루의 흐름(낮밤 시계·가로등).
+// Hookwing 전용 시스템 (게임 규칙): 달리기·뛰기·벽 타기·줄 걸기 조종, 활공(날개), 지붕 배달·보석·시간, 줄·날개·조준점 그리기, 길 안내 화살표, 타이틀 카메라 돌리기, 하루의 흐름(낮밤 시계·가로등).
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { angleOf, clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { arr, emits, num, obj, ref, str, system, tags } from "../../engine/sim/params.ts";
@@ -42,7 +42,7 @@ const courier = system(
     for (const t of ctx.tables(p.tag)) {
       const c = core(t), zs = numCol(t, F.height.z), vzs = numCol(t, F.height.vz), talls = numCol(t, F.height.tall), angle = numCol(t, F.look.angle);
       const on = fieldCol(t, F.tether.on), tx = numCol(t, F.tether.x), ty = numCol(t, F.tether.y), tz = numCol(t, F.tether.z), tl = numCol(t, F.tether.length);
-      const gl = fieldCol(t, F.glide.on), pose = fieldCol(t, F.courier.pose), air = numCol(t, F.courier.air), climbing = fieldCol(t, F.courier.climb);
+      const gl = fieldCol(t, F.courier.glide), pose = fieldCol(t, F.courier.pose), air = numCol(t, F.courier.air), climbing = fieldCol(t, F.courier.climb);
       const aim = fieldCol(t, F.courier.aim), ax = numCol(t, F.courier.ax), ay = numCol(t, F.courier.ay), az = numCol(t, F.courier.az);
       if (!zs || !vzs || !talls || !angle || !on || !tx || !ty || !tz || !tl || !gl || !pose || !air || !climbing || !aim || !ax || !ay || !az) continue;
       for (let r = 0; r < t.ids.length; r++) {
@@ -182,7 +182,7 @@ const gear = system(
     const me = ctx.rows(p.tag)[0];
     if (!me) return;
     const { t, row: r } = me, at = feet(t, r);
-    const on = !!fieldCol(t, F.tether.on)?.[r], gliding = !!fieldCol(t, F.glide.on)?.[r], canAim = !!fieldCol(t, F.courier.aim)?.[r];
+    const on = !!fieldCol(t, F.tether.on)?.[r], gliding = !!fieldCol(t, F.courier.glide)?.[r], canAim = !!fieldCol(t, F.courier.aim)?.[r];
     const angle = numCol(t, F.look.angle)?.[r] ?? 0, ground = !!core(t).onGround[r];
     const hand = { x: at.x, y: at.y, z: at.z + p.hand };
     const anchor = { x: numCol(t, F.tether.x)?.[r] ?? 0, y: numCol(t, F.tether.y)?.[r] ?? 0, z: numCol(t, F.tether.z)?.[r] ?? 0 };
@@ -241,6 +241,31 @@ const guide = system(
   },
 );
 
+const glide = system(
+  { tag: tags(), sink: num(), brake: num(), lift: num(), cruise: num(), drag: num() },
+  "날개: courier.glide 이고 공중인 tag 의 낙하 속력을 sink 까지 초당 brake 씩 줄여 그 lift 배를 앞으로 (cruise 까지, 앞은 가로 속도 쪽, 멈춰 있으면 look.angle). cruise 넘는 가로 속력은 초당 drag 비율씩 준다. 중력 뒤·move3d 앞",
+  (ctx, p) => {
+    const dt = ctx.dt;
+    for (const t of ctx.tables(p.tag)) {
+      const c = core(t), on = fieldCol(t, F.courier.glide), vzs = numCol(t, F.height.vz), angle = numCol(t, F.look.angle);
+      if (!on || !vzs) continue;
+      for (let r = 0; r < t.ids.length; r++) {
+        if (!on[r] || c.onGround[r]) continue;
+        let h = len(c.vx[r], c.vy[r]);
+        let fx = 1, fy = 0;
+        if (h > 0) (fx = c.vx[r] / h), (fy = c.vy[r] / h);
+        else if (angle) [fx, fy] = cosSin(angle[r]);
+        const slow = clamp(-p.sink - vzs[r], 0, p.brake * dt); // 이번 틱에 줄일 낙하 속력
+        vzs[r] += slow;
+        if (h < p.cruise) h = Math.min(p.cruise, h + slow * p.lift); // 떨어지는 힘은 cruise 까지만 앞으로 바꾼다 (그보다 빠른 것은 줄·다이빙 몫)
+        else h -= (h - p.cruise) * Math.min(1, p.drag * dt);
+        c.vx[r] = fx * h;
+        c.vy[r] = fy * h;
+      }
+    }
+  },
+);
+
 const pan = system({ yaw: ref("numberVar"), rate: num() }, "yaw 변수(카메라가 보는 쪽)를 초당 rate 도씩 돌린다 (타이틀·결과 화면에서 도시를 천천히 둘러본다)", (ctx, p) => {
   ctx.game.vars[p.yaw] = (Number(ctx.game.vars[p.yaw]) + p.rate * ctx.dt) % 360;
 });
@@ -259,4 +284,4 @@ const daytime = system(
   },
 );
 
-export const systems: SystemRegistry = { courier, deliver, gear, guide, pan, daytime };
+export const systems: SystemRegistry = { courier, deliver, gear, glide, guide, pan, daytime };

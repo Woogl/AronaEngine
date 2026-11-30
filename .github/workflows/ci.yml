@@ -12,10 +12,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# 같은 브랜치의 새 push 가 옛 실행을 취소한다 (main 에서 옛 커밋이 새 커밋 위에 배포되지 않게)
+# PR 브랜치는 새 push 가 옛 실행을 취소한다. main 은 도는 실행을 끝까지 두고 차례로 돈다 (기다리는 것은 가장 새 커밋 하나만 남는다):
+#   머지가 CI 보다 잦아도 배포가 굶지 않고, 차례로 돌아서 옛 커밋이 새 커밋 위에 배포되지도 않는다.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   check:
     runs-on: ubuntu-latest

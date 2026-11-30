@@ -1,4 +1,4 @@
-// spawner 모듈 테스트: 스포너 엔티티마다 everyTicks 마다 위쪽에 스폰, rampPerSpawn 만큼 간격이 줄고 minEveryTicks 아래로는 안 준다.
+// spawner 모듈 테스트: 스포너 엔티티마다 everyTicks 마다 자기 상자 안에 스폰, rampPerSpawn 만큼 간격이 줄고 minEveryTicks 아래로는 안 준다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { has, withSystemComponents } from "../../engine/sim/components.ts";
@@ -32,15 +32,20 @@ const rocks = (s: State) => entities(s).filter((e) => has(e, "rock"));
 
 test("spawner: 정의가 유효하다", () => assert.deepEqual(validateDef(def, systems), []));
 
-test("spawner: 간격 4 → 3 → 2 → 2 틱, 월드 위쪽 안의 x 에 speedY 로", () => {
-  let s: State = createState(def, 7);
+test("spawner: 간격 4 → 3 → 2 → 2 틱, 스포너 상자(월드 폭, 위쪽 밖) 안의 자리에 speedY 로", () => {
+  const d = build([{ prefab: "rock", everyTicks: 4, rampPerSpawn: 1, minEveryTicks: 2, speedYMin: 5, speedYMax: 5 }]);
+  d.prefabs.sp0.collider = { w: 190, h: 0 };
+  d.initial[0].pos = { x: 100, y: -10 };
+  let s: State = createState(d, 7);
   const at: number[] = [];
   for (let t = 1; t <= 12; t++) {
     const before = rocks(s).length;
-    s = step(def, systems, s, []);
+    s = step(d, systems, s, []);
     if (rocks(s).length > before) at.push(t);
   }
   assert.deepEqual(at, [4, 7, 9, 11]);
+  const xs = rocks(s).map((e) => e.pos.x);
+  assert.ok(new Set(xs).size > 1, `상자 안 여러 자리: ${xs}`);
   for (const e of rocks(s)) {
     assert.ok(e.pos.x >= 5 && e.pos.x <= 195, `x=${e.pos.x}`);
     assert.equal(e.pos.y, -10);
@@ -74,8 +79,8 @@ test("spawner: 스포너가 만드는 프리팹에 자식이 있으면 그 씬�
   assert.match(validateDef(d, systems).join("\n"), /자식이 있는 프리팹\(rock\)이 생기므로 followParent 가 필요/);
 });
 
-test("spawner: atSelf 면 스포너 엔티티 자리에 만든다", () => {
-  const d = build([{ prefab: "rock", everyTicks: 2, atSelf: true }]);
+test("spawner: 상자가 0 이면 스포너 엔티티 자리 그대로 만든다", () => {
+  const d = build([{ prefab: "rock", everyTicks: 2 }]);
   d.initial[0].pos = { x: 150, y: 60 };
   let s: State = createState(d, 3);
   for (let t = 0; t < 4; t++) s = step(d, systems, s, []);

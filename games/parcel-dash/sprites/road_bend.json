@@ -1,1 +1,1 @@
-{"$schema":"../../../schema/parts/sprites.schema.json","model":"road_bend","scale":320}
+{"$schema":"../../../schema/parts/sprites.schema.json","model":"road_bend","scale":320,"rough":0.3,"metal":0}

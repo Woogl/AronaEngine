@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "hookwing",
   "title": "Hookwing",
   "description": "줄을 걸어 빌딩 사이를 날고 날개로 활공하며 지붕 위로 소포를 나르는 도시 배달.",
@@ -48,7 +48,7 @@
   "startScene": "title",
   "components": {
     "player": {},
-    "courier": {"pose":"idle","air":0,"aim":false,"ax":0,"ay":0,"az":0,"climb":false},
+    "courier": {"pose":"idle","air":0,"aim":false,"ax":0,"ay":0,"az":0,"climb":false,"glide":false},
     "wing": {},
     "rope": {},
     "aim": {},

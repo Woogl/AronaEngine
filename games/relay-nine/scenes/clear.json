@@ -65,7 +65,7 @@
   ],
   "systems": [
     {"use":"turnCamera","with":{"var":"spin","speed":12}},
-    {"use":"sceneChange","with":{"action":"start","scene":"title","afterTicks":90}}
+    {"use":"sceneChange","with":{"action":["start","click"],"scene":"title","afterTicks":90}}
   ],
   "hud": [
     {"text":"기지 탈환 완료","x":480,"y":90,"align":"center","size":52},

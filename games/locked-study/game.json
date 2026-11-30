@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "locked-study",
   "title": "Locked Study",
   "description": "잠긴 서재에서 단서를 찾아 문을 여는 1인칭 방탈출.",
@@ -9,6 +9,7 @@
   "world": {"width":480,"height":400,"background":"#1a1410"},
   "view": {"width":960,"height":540},
   "mouseLook": true,
+  "lookSpeed": "lookSpeed",
   "actions": {
     "up": {"keys":["w","ArrowUp"],"label":"앞"},
     "down": {"keys":["s","ArrowDown"],"label":"뒤"},
@@ -57,7 +58,8 @@
     "dragY": -1,
     "faceText": "",
     "escaped": false,
-    "done": ""
+    "done": "",
+    "lookSpeed": 100
   },
   "locale": {
     "strings": {
@@ -68,7 +70,7 @@
       "inspectHint": {"keys":"끌거나 방향 키로 돌려 보기","touch":"끌어서 돌려 보기","pad":"십자키로 돌려 보기"}
     }
   },
-  "save": {"vars":["best"],"slots":1},
+  "save": {"vars":["best","lookSpeed"],"slots":1},
   "startScene": "title",
   "components": {
     "player": {},
