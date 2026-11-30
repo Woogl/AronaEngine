@@ -17,6 +17,7 @@ import { FIXED_EVENTS } from "../engine/sim/validate.ts";
 import { MIGRATIONS, migrateDef, SCHEMA_VERSION, type Migration } from "../engine/sim/migrate.ts";
 import { formatJson } from "./format.ts";
 import { asepriteToParts } from "./aseprite.ts";
+import { cityToTilemap } from "./city.ts";
 import { tiledToTilemap } from "./tiled.ts";
 import { parseGlb } from "../engine/browser/gltf.ts";
 import { modelBounds } from "../engine/browser/gltf-pose.ts";
@@ -113,7 +114,7 @@ export function assembleGame(dir: string, migrations: Readonly<Record<number, Mi
   const migrated = errors.length ? { def: src.def, errors: [] } : migrateDef(src.def, migrations, target);
   for (const e of migrated.errors) errors.push(`${dir}/game.json: ${e}`);
   const def = migrated.def;
-  resolveTiled(dir, def, errors);
+  resolveMaps(dir, def, errors);
   resolveImages(dir, def, errors);
   resolveAudio(dir, def, errors);
   resolveModels(dir, def, errors);
@@ -124,23 +125,24 @@ export function assembleGame(dir: string, migrations: Readonly<Record<number, Mi
   return { def: sc.def as unknown as Record<string, unknown>, errors };
 }
 
-/** game.json·씬의 "tilemap": { "tiled": "<이름>" } 을 maps/<이름>.json 을 바꾼 타일맵으로 바꿔 넣는다 */
-function resolveTiled(dir: string, def: Record<string, unknown>, errors: string[]) {
+/** game.json·씬의 "tilemap": { "tiled": "<이름>" } (Tiled 맵) · { "city": "<이름>" } (도시 레시피) 를 maps/<이름>.json 을 바꾼 타일맵으로 바꿔 넣는다. 도시 레시피의 배치(scatter)는 그 정의·씬의 initial 뒤에 붙인다 */
+function resolveMaps(dir: string, def: Record<string, unknown>, errors: string[]) {
   const holders: [string, Record<string, unknown>][] = [["game.json", def]];
   for (const [name, sc] of Object.entries(record(def.scenes))) holders.push([existsSync(join(dir, "scenes", `${name}.json`)) ? `scenes/${name}.json` : `game.json scenes.${name}`, record(sc)]);
   const used = new Set<string>();
   for (const [where, holder] of holders) {
     const tm = record(holder.tilemap);
-    if (!Object.hasOwn(tm, "tiled")) continue;
-    const name = tm.tiled;
+    const kind = Object.hasOwn(tm, "tiled") ? "tiled" : Object.hasOwn(tm, "city") ? "city" : undefined;
+    if (!kind) continue;
+    const name = tm[kind];
     if (typeof name !== "string" || !PART_NAME.test(name) || Object.keys(tm).length !== 1) {
-      errors.push(`${dir}/${where}: tilemap.tiled 는 ${MAPS_DIR}/<이름>.json 의 이름 하나만 쓴다 (예: "tilemap": {"tiled": "stage3"})`);
+      errors.push(`${dir}/${where}: tilemap.${kind} 는 ${MAPS_DIR}/<이름>.json 의 이름 하나만 쓴다 (예: "tilemap": {"${kind}": "stage3"})`);
       continue;
     }
     const path = `${dir}/${MAPS_DIR}/${name}.json`;
     used.add(`${name}.json`);
     if (!existsSync(path)) {
-      errors.push(`${dir}/${where}: tilemap.tiled "${name}": ${path} 가 없다`);
+      errors.push(`${dir}/${where}: tilemap.${kind} "${name}": ${path} 가 없다`);
       continue;
     }
     let raw: unknown;
@@ -150,9 +152,12 @@ function resolveTiled(dir: string, def: Record<string, unknown>, errors: string[
       errors.push(`${path}: JSON 파싱 실패 (${(e as Error).message})`);
       continue;
     }
-    const r = tiledToTilemap(raw);
+    const r = kind === "city" ? cityToTilemap(raw) : { ...tiledToTilemap(raw), initial: [] };
     for (const e of r.errors) errors.push(`${path}: ${e}`);
     if (r.tilemap) holder.tilemap = r.tilemap;
+    // 흩뿌린 프리팹은 그 정의·씬의 initial 에 붙는다. 씬이 있는 게임의 game.json 에 두면 initial 을 따로 적은 씬에서 조용히 사라지므로 씬에 둔다
+    if (r.initial.length && where === "game.json" && Object.keys(record(def.scenes)).length) errors.push(`${dir}/game.json: tilemap.city "${name}" 의 scatter 는 씬이 있는 게임에서는 씬의 tilemap 에 둔다 (씬의 initial 이 game.json 의 것을 덮는다)`);
+    else if (r.initial.length) holder.initial = [...(Array.isArray(holder.initial) ? holder.initial : []), ...r.initial];
   }
   const maps = join(dir, MAPS_DIR);
   if (existsSync(maps)) for (const f of readdirSync(maps).sort()) if (!used.has(f)) errors.push(`${dir}/${MAPS_DIR}/${f}: 어느 tilemap 도 쓰지 않는 맵 (쓰지 않으면 지운다)`);
