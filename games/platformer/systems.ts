@@ -203,7 +203,7 @@ const rope = system(
           if (dx > 0 && d <= bd) [best, bx, by, bd] = [id, h.x[row], h.y[row], d];
         }
         if (!best) continue;
-        [on[r], ax[r], ay[r], length[r], want[r], hang[r]] = [true, bx, by, bd, 0, 1];
+        [on[r], ax[r], ay[r], length[r], want[r], hang[r]] = [true, bx, by, bd, ctx.pressed.has(p.action) ? 1 : 0, 1]; // 잡는 틱에 누른 것도 기억한다
         const id = ctx.spawn(p.line, { pos: { x: (c.x[r] + bx) / 2, y: (c.y[r] + by) / 2 } });
         ctx.setField(id, F.rope_line.owner, t.ids[r]);
         ctx.emit(p.grabEvent, t.ids[r], best);
