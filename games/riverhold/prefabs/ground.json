@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"cell":{}},
-  "collider": {"w":32,"h":32},
-  "sprite": "grass"
-}
