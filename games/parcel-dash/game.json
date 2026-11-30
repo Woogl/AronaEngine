@@ -102,6 +102,19 @@
     "pad": {"file":"pad","volume":0.6},
     "lap": {"file":"lap","volume":0.7}
   },
+  "particles": {
+    "shards": {
+      "count": 28,
+      "speed": [160,420],
+      "lifespan": 3.5,
+      "size": 7,
+      "colors": ["#9fe8ff","#ffffff","#ff4fd8","#3a3f58"],
+      "gravity": 1400,
+      "solid": true,
+      "bounce": 0.35
+    }
+  },
+  "fx": {"crash":"shards"},
   "sfx": {
     "one": "one",
     "two": "two",

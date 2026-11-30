@@ -358,6 +358,8 @@ export interface ParticleDef {
   spread?: number; // 퍼짐 각도(도), 기본 360
   blend?: Blend; // 섞는 방식, 기본 normal. add 면 겹칠수록 밝게 (불꽃·빛)
   stretch?: number; // 3D 씬에서 날아가는 쪽으로 size 의 몇 배 길이로 늘인다 (꼬리·궤적), 기본 1
+  solid?: boolean; // 부딪히는 조각: solid 타일·강체(rigid·rigid3d 의 몸)·3D 바닥과 지형에 부딪혀 튀고 구르다 멈추고, 수명 끝에만 흐려진다 (파편·탄피·돌 부스러기). 화면 연출 전용이라 State·해시와 무관, 조각끼리는 부딪히지 않는다
+  bounce?: number; // solid 조각의 탄성 (0 이면 안 튀고 1 이면 그대로), 기본 0.35
 }
 
 /** 섞는 방식: normal 덮기 (기본), add 더하기 (빛·네온, 겹칠수록 밝다), multiply 곱하기 (그림자·물감, 겹칠수록 어둡다), screen 스크린 (부드러운 빛) */

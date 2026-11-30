@@ -315,6 +315,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(p.speed?.length === 2 && p.speed[0] <= p.speed[1], `particles.${name}.speed: [min, max] 필요`);
     need(p.blend === undefined || BLEND_MODES.includes(p.blend), `particles.${name}.blend: ${BLEND_MODES.join("·")} 중 하나 ("${p.blend}")`);
     need(p.stretch === undefined || p.stretch >= 1, `particles.${name}.stretch: 1 이상 필요`);
+    need(p.bounce === undefined || (p.bounce >= 0 && p.bounce <= 1), `particles.${name}.bounce: 0~1 필요`);
+    need(p.bounce === undefined || p.solid === true, `particles.${name}.bounce: solid 조각에만 쓴다 (solid: true)`);
   }
   for (const [ev, pt] of Object.entries(def.fx ?? {})) {
     need(def.particles?.[pt], `fx.${ev}: 없는 파티클 "${pt}"`);
