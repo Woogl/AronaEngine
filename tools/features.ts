@@ -69,7 +69,7 @@ export function engineFeatures(def: GameDef, files: GameFiles): string[] {
   add(uses("scenePush") || files.pushInCode, "겹치는 씬 (일시정지·메뉴)");
   add(uses("focus"), "UI 버튼");
   add(uses("dialogue"), "대화");
-  add(!!def.locale && def.locale.langs.length > 1, "다국어");
+  add((def.locale?.langs?.length ?? 0) > 1, "다국어");
   // 에셋
   add(!!def.images && Object.keys(def.images).length > 0, "PNG 가져오기");
   add(files.aseprite, "Aseprite 애니메이션");

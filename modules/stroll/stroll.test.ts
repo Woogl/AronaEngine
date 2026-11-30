@@ -76,6 +76,18 @@ test("길을 막은 상자는 길 찾기로 돌아간다", () => {
   assert.ok(across, "건너편 자리에 닿았다");
 });
 
+test("길은 틱마다 다시 찾지 않는다: 향하는 점 (nx, ny) 을 기억해 걷고 fresh 틱 뒤나 그 점에 닿으면 다시 찾는다", () => {
+  const seen: number[] = [];
+  watch(game([{ prefab: "crate", pos: { x: 300, y: 300 } }]), 120, (w) => {
+    const k = w.components.walker;
+    if (k.going !== 1 || k.state !== "walk") return;
+    seen.push(Number(k.fresh));
+    assert.ok(far(w, { x: Number(k.nx), y: Number(k.ny) }) > 0 && Number(k.fresh) >= 0, "향하는 점이 있다");
+  });
+  const found = seen.filter((f, i) => i > 0 && f > seen[i - 1]).length;
+  assert.ok(seen.length > 60 && found >= 2 && found < seen.length / 10, `걷는 ${seen.length} 틱에 길 찾기 ${found} 번`);
+});
+
 test("차가 yield 안에 있으면 멈춰 서고, 멀면 걷는다", () => {
   const near = watch(game([{ prefab: "car", pos: { x: 150, y: 300 } }]), 200);
   assert.ok(far(walker(near), A) < 1, "차 옆에서는 그대로 선다");

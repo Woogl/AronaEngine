@@ -41,6 +41,16 @@
     "nextTitle": "",
     "skipGold": 0
   },
+  "locale": {
+    "strings": {
+      "start": {"keys":"클릭 · Space 로 시작","touch":"탭해서 시작","pad":"A 버튼으로 시작"},
+      "buildHint": {
+        "keys": "빈 풀밭을 클릭해 포탑 짓기 · 1 2 3 으로 고르기",
+        "touch": "빈 풀밭을 탭해 포탑 짓기 · 아래 카드로 고르기",
+        "pad": "십자키로 옮겨 A 로 짓기 · X Y B 로 고르기"
+      }
+    }
+  },
   "startScene": "title",
   "components": {
     "player": {},

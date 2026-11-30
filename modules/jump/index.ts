@@ -19,7 +19,7 @@ const jump = system(
     skipIf: opt(ref("numberField")),
     axis: opt(oneOf(["y", "z"] as const), "y"),
   },
-  "jump 액션으로 위로 jump px/s. 땅(onGround)에 있거나 막 벗어난 지 coyoteTicks 안이면 뛰고, 착지 bufferTicks 전에 누른 것도 기억한다. jumpCut(0~1) 이면 올라가는 중에 떼면 속도에 곱해 낮게 뛴다. airJumps 필드 값만큼 공중에서 더 뛴다. 뛰면 jumpEvent. skipIf 필드 > 0 인 엔티티는 건너뛴다 (뛰지도 낮추지도 않는다, 예: 줄에 매달린 동안). 좌우 이동은 inputMove. axis z 는 3D (height.vz, 땅은 move3d)",
+  "jump 액션으로 위로 jump px/s. 땅(onGround)에 있거나 막 벗어난 지 coyoteTicks 안이면 뛰고, 착지 bufferTicks 전에 누른 것도 기억한다. jumpCut(0~1) 이면 올라가다 떼면 속도에 곱한다. airJumps 필드 값만큼 공중에서 더 뛴다. 뛰면 jumpEvent. skipIf 필드 > 0 이면 안 뛴다. 좌우 이동은 inputMove. axis z 는 3D (height.vz, 땅은 move3d)",
   (ctx, p) => {
     const init = JUMPER.fields;
     for (const t of ctx.tables(p.tag)) {

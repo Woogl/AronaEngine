@@ -37,11 +37,11 @@
   ],
   "hud": [
     {"text":"영혼","x":240,"y":40,"align":"center","size":18,"color":"#e8d9a8"},
-    {"text":"기술 · 하나만 (F)","x":52,"y":62,"size":10,"color":"#62d0ff"},
+    {"text":"{@soulSkill}","x":52,"y":62,"size":10,"color":"#62d0ff"},
     {"text":"늘 켜짐 · {soulSlots}개까지","x":52,"y":134,"size":10,"color":"#62d0ff"},
     {"text":"{soulName}","x":240,"y":208,"align":"center","size":14,"color":"#e8d9a8"},
     {"text":"{soulText}","x":240,"y":223,"align":"center","size":11},
     {"text":"{soulState}","x":240,"y":238,"align":"center","size":10,"color":"#d9a441"},
-    {"text":"방향으로 고르기 · 영혼 메뉴 버튼(Q)으로 닫기","x":240,"y":253,"align":"center","size":9,"color":"#9fb3b0"}
+    {"text":"{@soulsClose}","x":240,"y":253,"align":"center","size":9,"color":"#9fb3b0"}
   ]
 }

@@ -318,7 +318,7 @@ function buildPad(def: GameDef, layout: Required<TouchDef>, root: HTMLElement, s
   let shown = "";
   return {
     labels(vars: Pick<State, "vars" | "players">) {
-      const texts = buttons.map((b) => (b.side ? { left: "◀", right: "▶" }[b.side] : b.label ? renderText(def, vars, b.label) : b.action.slice(0, 4).toUpperCase()));
+      const texts = buttons.map((b) => (b.side ? { left: "◀", right: "▶" }[b.side] : b.label ? renderText(def, vars, b.label, "touch") : b.action.slice(0, 4).toUpperCase()));
       if (texts.join("\n") === shown) return;
       shown = texts.join("\n");
       buttons.forEach((b, i) => (b.node.textContent = texts[i]));

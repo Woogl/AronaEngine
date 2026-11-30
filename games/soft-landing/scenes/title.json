@@ -49,6 +49,6 @@
       "color": "#1b2a41",
       "shadow": false
     },
-    {"text":"클릭 · Space · A 로 시작","x":480,"y":350,"align":"center","size":26,"color":"#1b2a41","shadow":false}
+    {"text":"{@start}","x":480,"y":350,"align":"center","size":26,"color":"#1b2a41","shadow":false}
   ]
 }

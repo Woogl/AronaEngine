@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"hint":{},"label":{"text":"2P 참가: F (온라인은 Space)","size":12,"color":"#ffe600","align":"right"}},
+  "components": {"hint":{},"label":{"text":"{@join}","size":12,"color":"#ffe600","align":"right"}},
   "collider": {"w":200,"h":16},
   "color": "#0000",
   "z": 10

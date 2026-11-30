@@ -7,7 +7,7 @@
   ],
   "hud": [
     {"text":"{deckTitle}","x":40,"y":40,"size":20,"color":"#f4ead3"},
-    {"text":"휠·방향 키로 넘기기","x":480,"y":40,"align":"center","size":14,"color":"#c9b48a"}
+    {"text":"{@deckScroll}","x":480,"y":40,"align":"center","size":14,"color":"#c9b48a"}
   ],
   "touch": {"move":"none","buttons":["scrolldown","scrollup","back"]}
 }
