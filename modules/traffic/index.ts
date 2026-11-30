@@ -36,7 +36,7 @@ const traffic = system(
       const c = core(t), wx = numCol(t, "driver.wx")?.[row] ?? 0, wy = numCol(t, "driver.wy")?.[row] ?? 0;
       const dir = DIRS[(numCol(t, "driver.dir")?.[row] ?? 0) % 4];
       // 밀려서 같은 차로의 문을 지나쳤으면 문에 닿은 것으로 친다 (뒤돌아 문으로 돌아가지 않는다: 돌면 민 차와 마주 보고 서로 막힌다).
-      // 막다른 길에서 돌 때의 문은 맞은편 차로(옆으로 2·lane)라 여기에 들지 않는다
+      // 막다른 길에서 돌 때의 문은 맞은편 차로(옆으로 2·lane)라 여기에 들지 않는다 (lane 이 0 이면 이 처리는 꺼진다)
       const [ax, ay] = [wx - c.x[row], wy - c.y[row]], passed = ax * dir[0] + ay * dir[1] <= 0 && Math.abs(ax * dir[1] - ay * dir[0]) < p.lane;
       const d = passed ? 0 : flat({ x: wx, y: wy }, { x: c.x[row], y: c.y[row] });
       // tx·ty: 지금 지나는 칸 (향하는 문이 있는 칸), nx·ny: 그 문을 지나 들어갈 칸

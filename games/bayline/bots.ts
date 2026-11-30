@@ -99,7 +99,7 @@ export function driveTo(s: State, def: GameDef, to: Pt, pass = false): string[] 
   const turn = wrapAngle(angleOf(aim.x - car.pos.x, aim.y - car.pos.y) - angle);
   // 막혀 서 있으면 (봇은 기억이 없으니 틱으로 나눠) 잠깐 돌며 물러난다
   // 돌 쪽은 번갈아 바꾼다 (같은 쪽으로만 물러나면 같은 자리에 다시 박힌다)
-  // 그래도 막혀 있으면 가끔 내려서 가까운 차를 다시 탄다 (앞뒤가 모두 막혀 끼었을 때: 막은 차를 타고 나온다)
+  // 가끔 내렸다가 가까운 차에 다시 탄다 (끼었는지는 모른다: 다시 타며 방향·자리가 조금 바뀌어 풀릴 때가 있다. 제대로 된 빠져나오기는 월드 QA 봇에서)
   if (speed < 15 && s.held.includes("up") && s.tick % 900 === 0) return ["ride"];
   if (speed < 15 && s.tick % 150 < 60) return ["down", (turn > 0) !== (Math.floor(s.tick / 150) % 3 === 2) ? "left" : "right"];
   // 다음 칸에서 꺾는 길이면 미리 늦춘다 (빠르게 들어가면 모퉁이 건물에 박힌다)
