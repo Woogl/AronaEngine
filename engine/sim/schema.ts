@@ -2,7 +2,7 @@
 // types.ts 의 GameDef 를 바꾸면 여기도 같이 바꾼다. schema.test.ts 가 샘플 게임으로 어긋남을 잡는다.
 import { SCHEMA_VERSION } from "./migrate.ts";
 import { GAME_TAGS, MAX_GAME_TAGS, MIN_GAME_TAGS } from "./game-tags.ts";
-import { systemDoc } from "./params.ts";
+import { dataDecls, systemDoc } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import { EASES } from "./tween.ts";
 import { TRANSITION_KINDS } from "./draw.ts";
@@ -200,7 +200,6 @@ export const widgetsSchema = {
           ...obj({ var: str, text: str, min: num, max: num, step: num, emit: str, w: num, focused: bool }, ["var"]),
           description: "슬라이더: 숫자 변수 var 를 min(0)~max(100) 에서 step(10) 씩 (정수, max - min 은 step 의 배수). 값이 바뀌면 emit 이벤트",
         },
-        dialogue: { enum: [true], description: "대화창(ui_dialogue) + 말하는 이 이름표(ui_speaker)" },
         list: {
           ...obj({ w: num, h: num, cols: num, gap: num, pad: num }, ["w", "h"]),
           description: "목록 상자(ui_list): 보이는 상자 w×h. 게임이 만든 칸(parent.id 가 이 상자)을 cols(1) 칸씩 gap(8)·pad(8) 간격으로 늘어놓고 넘긴다. systems 에 list",
@@ -209,7 +208,7 @@ export const widgetsSchema = {
       ["x", "y"],
     ),
   ),
-  description: "키트로 놓는 UI: panel·button·menu·slider·dialogue·list 중 하나씩 (x, y = 가운데). 씬에 들어갈 때 키트 프리팹(ui_*) 엔티티로 만든다. 버튼·슬라이더가 있으면 systems 에 focus",
+  description: "키트로 놓는 UI: panel·button·menu·slider·list 중 하나씩 (x, y = 가운데). 씬에 들어갈 때 키트 프리팹(ui_*) 엔티티로 만든다. 버튼·슬라이더가 있으면 systems 에 focus",
 };
 /** touch(모바일 터치 조작)의 꼴 (검증기도 이것으로 값의 타입을 본다) */
 export const touchSchema = {
@@ -227,9 +226,8 @@ export const uiSchema = {
     button: obj({ w: num, h: num, color: str, sprite: { ...str, description: "바탕 그림 (slice 그림)" }, outline: { ...str, description: "포커스 테두리 색" }, gap: { ...num, description: "menu 에서 버튼 사이 간격" } }),
     panel: obj({ color: str, sprite: str }),
     slider: obj({ fill: { ...str, description: "슬라이더 채움 색" }, pad: { ...num, description: "채움과 가장자리 사이" } }),
-    dialogue: obj({ w: num, h: num, tag: { ...str, description: "말하는 이 이름표 색" }, tagText: { ...str, description: "이름표 글자 색 (기본 text.color)" }, choiceW: { ...num, description: "선택지 버튼(ui_choice) 너비" } }),
   }),
-  description: "UI 스타일: 키트 프리팹(ui_button·ui_panel·ui_slider·ui_dialogue·ui_speaker·ui_choice·ui_list)과 widgets 의 크기·색. 안 적은 값은 엔진 기본값",
+  description: "UI 스타일: 키트 프리팹(ui_button·ui_panel·ui_slider·ui_list)과 widgets 의 크기·색. 안 적은 값은 엔진 기본값",
 };
 
 /** game.json 스키마. registry = 쓸 수 있는 시스템 (빌트인 + 기능 모듈. tools/schema.ts 가 모듈을 모아 넘긴다) */
@@ -474,26 +472,6 @@ export function gameSchema(registry: SystemRegistry): S {
           ),
           description: "다국어 글",
         },
-        dialogues: {
-          ...map(
-            obj(
-              {
-                lines: arr(
-                  obj(
-                    {
-                      speaker: { ...str, description: "말하는 이 (글, 없으면 빈 칸)" },
-                      text: { ...str, description: "대사. HUD text 처럼 {변수}·{@문자열 키}" },
-                      choices: { ...arr(str), description: "선택지 글 목록 (있으면 고르기를 기다린다)" },
-                    },
-                    ["text"],
-                  ),
-                ),
-              },
-              ["lines"],
-            ),
-          ),
-          description: "대사: 이름 → 줄 목록 (빌트인 시스템 dialogue)",
-        },
         save: obj({ vars: arr(str), slots: num, version: num, from: { ...arr(str), description: "옛 게임 id 들 (id 를 바꿨을 때): 브라우저가 처음 열 때 새 id 에 없는 저장을 옛 id 에서 복사한다" } }, ["vars"]),
         volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
         musicVolume: str,
@@ -510,6 +488,8 @@ export function gameSchema(registry: SystemRegistry): S {
         transition,
         transitionOn,
         post,
+        // 기능 모듈 데이터 (dataMap): 그 모듈을 쓰는 게임만
+        ...Object.fromEntries(dataDecls(registry).map((d) => [d.key, { ...map(d.item.schema()), description: `${d.doc} (기능 모듈 데이터)` }])),
       },
       ["schemaVersion", "id", "title", "description", "tickRate", "world", "actions", "vars", "initial", "systems"],
     ),
