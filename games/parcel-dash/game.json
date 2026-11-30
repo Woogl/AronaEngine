@@ -51,7 +51,6 @@
     "racer": {"passed":0,"done":0,"finish":0,"cool":0,"wrong":0},
     "base": {"power":0,"top":0,"grip":0},
     "helm": {"steer":0},
-    "stuck": {"ticks":0},
     "wedge": {"ticks":0,"back":0},
     "wp": {},
     "pad": {},
@@ -61,7 +60,6 @@
     "lookout": {},
     "spot": {},
     "block": {},
-    "walker": {"to":-1,"at":-1,"rest":0,"state":"idle"},
     "walker_a": {},
     "walker_b": {},
     "walker_c": {}
