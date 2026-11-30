@@ -88,7 +88,10 @@
     "edgeShop": 0,
     "shardWreck": 0,
     "hoardTaken": 0,
-    "breath": 0
+    "breath": 0,
+    "done": 0,
+    "endTitle": "첨탑에 새벽이 온다",
+    "endText": ""
   },
   "locale": {
     "strings": {
@@ -625,6 +628,43 @@
     {"use":"hurt","with":{"on":"ouch","invulnTicks":70,"event":"hurt"}},
     {"use":"knockback","with":{"tag":"hero","on":"hurt","speed":300,"ticks":14,"lift":200,"axes":"x"}},
     {"use":"npcs","with":{"up":"up","talk":"talk"}},
+    {
+      "use": "progress",
+      "with": {
+        "counts": [
+          "hasWing",
+          "hasDash",
+          "hasDagger",
+          "hasClaw",
+          "shardGate",
+          "shardCrypt",
+          "shardForest",
+          "shardCaverns",
+          "shardHall",
+          "shardDeep",
+          "shardWreck",
+          "edgeForest",
+          "edgeHall",
+          "wolfDown",
+          "lampDown",
+          "ogreDown",
+          "dragonDown",
+          "hoardTaken",
+          "shopShard",
+          "shopEdge",
+          "shopVessel"
+        ],
+        "percent": "done",
+        "bossEvent": "bossdown",
+        "endTitle": "endTitle",
+        "endText": "endText",
+        "endings": [
+          {"at":0,"title":"첨탑에 새벽이 온다","text":"악마는 쓰러졌지만 성의 많은 비밀이 아직 어둠 속에 잠들어 있다"},
+          {"at":60,"title":"잿빛 마을에 종이 울린다","text":"되찾은 유물과 영혼이 마을에 다시 불을 밝혔다"},
+          {"at":100,"title":"모든 영혼이 잠들다","text":"성의 비밀을 모두 밝히고 떠도는 영혼을 거두었다. 리아가 첨탑 꼭대기에 새 불을 켠다"}
+        ]
+      }
+    },
     {
       "use": "rules",
       "with": {

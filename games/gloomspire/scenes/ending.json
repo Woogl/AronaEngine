@@ -31,11 +31,21 @@
   },
   "bgm": "title",
   "result": "won",
-  "systems": [{"use":"focus","with":{"confirm":["attack","jump","start"],"tap":"tap","event":"choose"}}],
+  "systems": [
+    {"use":"focus","with":{"confirm":["attack","jump","start"],"tap":"tap","event":"choose"}},
+    {
+      "use": "endingCast",
+      "with": {
+        "percent": "done",
+        "cast": [{"at":60,"prefab":"heroine","x":180,"y":200},{"at":100,"prefab":"dancer","x":304,"y":200}]
+      }
+    }
+  ],
   "widgets": [{"menu":[{"text":"타이틀로","goto":"title","focused":true}],"x":240,"y":168}],
   "hud": [
-    {"text":"첨탑에 새벽이 온다","x":240,"y":70,"align":"center","size":24,"color":"#e8d9a8"},
-    {"text":"걸린 시간 {timeText} · 쓰러진 횟수 {deaths}","x":240,"y":100,"align":"center","size":12},
-    {"text":"최고 기록 {bestText}","x":240,"y":120,"align":"center","size":12,"color":"#c0525a"}
+    {"text":"{endTitle}","x":240,"y":62,"align":"center","size":24,"color":"#e8d9a8"},
+    {"text":"{endText}","x":240,"y":88,"align":"center","size":11,"color":"#c0b08a"},
+    {"text":"탐사율 {done}% · 걸린 시간 {timeText} · 쓰러진 횟수 {deaths}","x":240,"y":110,"align":"center","size":12},
+    {"text":"최고 기록 {bestText}","x":240,"y":128,"align":"center","size":12,"color":"#c0525a"}
   ]
 }

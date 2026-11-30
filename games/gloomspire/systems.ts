@@ -1581,4 +1581,32 @@ const wreckFoes = system(
   },
 );
 
-export const systems: SystemRegistry = { resume, arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, cavernFoes, wreckFoes, swim, ogreAI, lampAI, demonAI, blades, rules, arenas, souls, soulMenu, npcs, talk };
+/**
+ * 탐사율: counts 의 변수(유물·조각·칼날·쓰러뜨린 보스·보물·가게 물건) 중 참인 것과 모은 영혼(souls, soul 컴포넌트가 있는 프리팹 수 중)을 세어 percent 에 0~100 으로 적는다.
+ * bossEvent(마지막 보스가 쓰러짐)가 나면 percent 가 at 이상인 endings 중 마지막 것의 title·text 를 endTitle·endText 에 적는다 (엔딩 화면이 보여 준다). rules 앞에 둔다 (rules 가 그 틱에 엔딩으로 넘어간다)
+ */
+const progress = system(
+  { counts: arr(ref("var")), percent: ref("numberVar"), bossEvent: ref("event"), endings: arr(obj({ at: num(), title: str(), text: str() })), endTitle: ref("var"), endText: ref("var") },
+  "유물·조각·보스·영혼을 모은 비율(탐사율)을 적고, 마지막 보스가 쓰러지면 탐사율에 맞는 엔딩 글을 고른다. rules 앞에 둔다",
+  (ctx, p) => {
+    const g = ctx.game.vars, v = vars(ctx.game);
+    const kinds = Object.keys(ctx.def.prefabs ?? {}).filter((n) => soulOf(ctx, n));
+    const got = p.counts.filter((n) => !!g[n]).length + kinds.filter((n) => listHas(v[V.souls], n)).length;
+    g[p.percent] = Math.floor((100 * got) / (p.counts.length + kinds.length));
+    if (!ctx.events(p.bossEvent).length) return;
+    const end = p.endings.filter((e) => Number(g[p.percent]) >= e.at).pop();
+    if (end) [g[p.endTitle], g[p.endText]] = [end.title, end.text];
+  },
+);
+
+/** 엔딩 화면: 첫 틱에 percent(탐사율)가 at 이상인 cast 의 사람(prefab)을 x·y 에 세운다 (엔딩 씬에 둔다) */
+const endingCast = system(
+  { percent: ref("numberVar"), cast: arr(obj({ at: num(), prefab: ref("prefab"), x: num(), y: num() })) },
+  "엔딩 화면 첫 틱에 탐사율에 맞춰 마을 사람들을 세운다 (엔딩 씬에 둔다)",
+  (ctx, p) => {
+    if (ctx.game.sceneTick !== 0) return;
+    for (const c of p.cast) if (Number(ctx.game.vars[p.percent]) >= c.at) ctx.spawn(c.prefab, { pos: { x: c.x, y: c.y } });
+  },
+);
+
+export const systems: SystemRegistry = { resume, arrive, mapTrack, mapDraw, heroAct, swordFollow, pose, foes, forestFoes, crows, cavernFoes, wreckFoes, swim, ogreAI, lampAI, demonAI, blades, rules, progress, endingCast, arenas, souls, soulMenu, npcs, talk };
