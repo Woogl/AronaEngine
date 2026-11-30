@@ -240,6 +240,106 @@ test("오우거는 다가와 곤봉으로 내려찍고, 쓰러뜨리면 다시 �
   assert.equal(all(scenario(from("crypt", { ogreDown: 1 })).wait(2).state, C.ogre).length, 0);
 });
 
+/** 엔티티 체력을 hp 로 (보스를 빨리 쓰러뜨려 보기) */
+function setHp(s: State, id: number, hp: number) {
+  for (const t of s.ecs.tables) {
+    const r = t.ids.indexOf(id);
+    const col = r >= 0 ? t.cols["foe.hp"] : undefined;
+    if (col) col[r] = hp;
+  }
+}
+/** 보스 방 하나: 들어서면 보스·돌기둥·체력 막대, 기둥은 못 지나가고, 쓰러뜨리면 기둥이 걷히고 유물(kind)이 떨어지며 다시 와도 보스는 없다 */
+function bossRoom(o: { scene: string; v: Record<string, number>; tag: string; name: string; seals: number; at: [number, number]; sealCol: number; kind: number; down: string; dir: "left" | "right" }) {
+  const s = scenario(from(o.scene, { hp: 99, ...o.v })).wait(3);
+  assert.equal(all(s.state, o.tag).length, 0, `${o.name}: 들어서기 전엔 없다`);
+  assert.ok(!all(s.state, C.item).some((e) => e.components.item?.kind === o.kind), `${o.name}: 쓰러뜨리기 전엔 유물이 없다`);
+  for (const f of all(s.state, C.foe)) place(s.state, f.id, 30 * TS, 40 * TS);
+  place(s.state, hero(s.state)!.id, o.at[0] * TS, feet(o.at[1]));
+  s.within(10, (st) => all(st, o.tag).length === 1, `${o.name}: 들어서면 나타난다`);
+  assert.equal(all(s.state, C.seal).length, o.seals, `${o.name}: 돌기둥이 방을 닫는다`);
+  assert.equal(s.state.vars.bossName, o.name);
+  s.wait(60);
+  assert.ok(Number(s.state.vars.bossHp) > 0 && s.state.vars.bossHp === s.state.vars.bossMax, `${o.name}: 체력 막대가 찬다`);
+  // 돌기둥 쪽으로 달려도 못 지나간다
+  for (const f of all(s.state, o.tag)) place(s.state, f.id, o.at[0] * TS, 40 * TS);
+  place(s.state, hero(s.state)!.id, (o.sealCol + (o.dir === "left" ? 2 : -1)) * TS, feet(o.at[1]));
+  s.hold(o.dir, 40);
+  const x = hero(s.state)!.pos.x;
+  assert.ok(o.dir === "left" ? x > (o.sealCol + 1) * TS : x < o.sealCol * TS, `${o.name}: 돌기둥에 막힌다 (x ${x})`);
+  // 체력을 1 로 만들고 베면 쓰러진다
+  const lord = all(s.state, o.tag)[0];
+  setHp(s.state, lord.id, 1);
+  const aim = () => {
+    const l = all(s.state, o.tag)[0];
+    if (!l) return;
+    // 방 가운데 바닥에 보스를 세우고 그 왼쪽에서 오른쪽을 보고 벤다
+    place(s.state, l.id, o.at[0] * TS, o.at[1] * TS - l.collider.h / 2 - 0.5);
+    place(s.state, hero(s.state)!.id, o.at[0] * TS - 40, feet(o.at[1]));
+    s.wait(1).tap("right");
+  };
+  slashUntil(s, 4, (st) => st.vars[o.down] === 1, `${o.name}: 쓰러뜨린다`, aim);
+  s.wait(2);
+  assert.equal(all(s.state, C.seal).length, 0, `${o.name}: 돌기둥이 걷힌다`);
+  assert.equal(s.state.vars.bossName, "", `${o.name}: 막대가 사라진다`);
+  assert.ok(all(s.state, C.item).some((e) => e.components.item?.kind === o.kind), `${o.name}: 유물을 남긴다`);
+  const again = scenario(from(o.scene, { hp: 99, ...o.v, [o.down]: 1 })).wait(3);
+  place(again.state, hero(again.state)!.id, o.at[0] * TS, feet(o.at[1]));
+  again.wait(10);
+  assert.equal(all(again.state, o.tag).length + all(again.state, C.seal).length, 0, `${o.name}: 다시 와도 보스·돌기둥이 없다`);
+  assert.ok(all(again.state, C.item).some((e) => e.components.item?.kind === o.kind), `${o.name}: 줍기 전이면 유물은 그대로`);
+}
+
+test("숲 서쪽 끝 보스 방: 들어서면 피의 늑대 우두머리가 뛰어들고 돌기둥이 닫히며, 쓰러뜨리면 그림자 망토를 남긴다", () => {
+  bossRoom({ scene: "forest", v: { hasWing: 1 }, tag: C.alpha, name: "피의 늑대 우두머리", seals: 3, at: [12, 8], sealCol: 14, kind: 3, down: "wolfDown", dir: "right" });
+});
+
+test("납골당 위층 보스 방: 낮은 틈을 지나면 등불 사신이 솟고 돌기둥이 틈을 막으며, 쓰러뜨리면 갈고리 장갑을 남긴다", () => {
+  bossRoom({ scene: "crypt", v: { hasWing: 1, hasDash: 1 }, tag: C.lamp, name: "등불 사신", seals: 1, at: [40, 8], sealCol: 33, kind: 10, down: "lampDown", dir: "left" });
+});
+
+test("늑대 우두머리는 체력이 절반 아래면 내려앉을 때마다 울부짖어 늑대를 부른다 (둘까지)", () => {
+  const s = scenario(from("forest", { hp: 99, hasWing: 1 })).wait(3);
+  for (const f of all(s.state, C.foe)) place(s.state, f.id, 30 * TS, 40 * TS);
+  place(s.state, hero(s.state)!.id, 12 * TS, feet(8));
+  s.within(10, (st) => all(st, C.alpha).length === 1, "나타난다");
+  s.wait(30);
+  setHp(s.state, all(s.state, C.alpha)[0].id, 5);
+  s.within(400, (st, ev) => ev.some((e) => e.type === "howl"), "울부짖는다");
+  s.wait(600);
+  const wolves = all(s.state, C.pup).length;
+  assert.ok(wolves >= 1 && wolves <= 2, `늑대 ${wolves}`);
+});
+
+test("등불 사신은 솟아오른 뒤 혼불 부채꼴을 쏘고, 땅속으로 꺼졌다가 주인공 곁에서 다시 솟는다", () => {
+  const s = scenario(from("crypt", { hp: 99, hasWing: 1, hasDash: 1 })).wait(3);
+  for (const f of all(s.state, C.foe)) place(s.state, f.id, 30 * TS, 40 * TS);
+  place(s.state, hero(s.state)!.id, 40 * TS, feet(8));
+  s.within(10, (st) => all(st, C.lamp).length === 1, "솟는다");
+  assert.equal(all(s.state, C.lamp)[0].components.fsm?.state, "rise");
+  s.within(300, (st, ev) => ev.some((e) => e.type === "lampcast"), "혼불을 쏜다");
+  assert.ok(all(s.state, C.shot).length >= 3, "부채꼴로 여러 발");
+  s.within(900, (st, ev) => ev.some((e) => e.type === "lampsink"), "꺼졌다 다시 솟는다");
+  const l = all(s.state, C.lamp)[0], h = hero(s.state)!;
+  assert.ok(Math.abs(l.pos.x - h.pos.x) < 160, `주인공 곁 (${l.pos.x} vs ${h.pos.x})`);
+});
+
+test("지도에는 본 칸의 아직 못 쓰러뜨린 보스 자리가 보이고, 쓰러뜨리면 사라진다", () => {
+  const bosses = (v: Record<string, number | string>) => {
+    const s = scenario(from("gate", { mapSeen: "|forest:0,0|crypt:3,0|crypt:2,2|caverns:3,2|", ...v })).wait(3).tap("map").wait(2);
+    return entities(s.state).filter((e) => e.prefab === "map_boss").length;
+  };
+  assert.equal(bosses({}), 4, "숲·납골당 둘·동굴");
+  assert.equal(bosses({ wolfDown: 1, lampDown: 1, ogreDown: 1, dragonDown: 1 }), 0);
+});
+
+test("오우거의 방에 들어서면 돌기둥이 뒤를 닫고 체력 막대가 뜬다", () => {
+  const s = scenario(from("crypt", { hp: 99 })).wait(3);
+  place(s.state, hero(s.state)!.id, 20 * TS, feet(25));
+  s.wait(3);
+  assert.equal(all(s.state, C.seal).length, 2);
+  assert.equal(s.state.vars.bossName, "납골당 오우거");
+});
+
 test("악마를 쓰러뜨리면 무너진 뒤 엔딩(승리) 화면으로 가고 최고 기록이 남는다", () => {
   const s = scenario(from("lair", { hasWing: 1, hasDash: 1, time: 3600 })).wait(3);
   const demon = all(s.state, C.demon)[0];
@@ -710,7 +810,7 @@ function wallClimb(s: ReturnType<typeof scenario>, first: "left" | "right", kick
 }
 
 test("갈고리 장갑: 납골당 위층 낮은 틈 너머에 있고, 벽에 붙으면 천천히 미끄러지며, 대회랑 좁은 굴은 벽을 번갈아 차고 올라 꼭대기 회랑에 닿는다 (장갑 없이는 날개·두꺼비 다리로도 못 닿는다)", () => {
-  const s = scenario(from("crypt", { hp: 99 })).wait(3);
+  const s = scenario(from("crypt", { hp: 99, lampDown: 1 })).wait(3);
   const claw = all(s.state, C.item).find((e) => e.components.item?.kind === 10)!;
   assert.ok(claw && claw.pos.y < 8 * TS && claw.pos.x > 33 * TS, "장갑은 위층 낮은 틈 너머에 있다");
   place(s.state, hero(s.state)!.id, claw.pos.x - 30, feet(8));

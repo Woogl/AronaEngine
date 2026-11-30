@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "arena": {
+      "name": "피의 늑대 우두머리",
+      "room": "1,0,12,7",
+      "seals": "14,7;14,4;14,1",
+      "lord": "alpha",
+      "at": "4,1",
+      "tag": "alpha",
+      "down": "wolfDown",
+      "trophy": "relic_dash"
+    }
+  }
+}

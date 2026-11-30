@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "arena": {
+      "name": "등불 사신",
+      "room": "34,1,58,7",
+      "seals": "33,7",
+      "lord": "lamp",
+      "at": "43,7",
+      "tag": "lamp",
+      "down": "lampDown",
+      "trophy": "relic_claw"
+    }
+  }
+}

@@ -75,7 +75,11 @@
     "broken": "",
     "edgeForest": 0,
     "edgeHall": 0,
-    "shardDeep": 0
+    "shardDeep": 0,
+    "wolfDown": 0,
+    "lampDown": 0,
+    "bossName": "",
+    "bossBack": 0
   },
   "locale": {
     "strings": {
@@ -206,7 +210,12 @@
     "dagger": {},
     "shrine": {},
     "crumble": {},
-    "cover": {"wall":""}
+    "cover": {"wall":""},
+    "arena": {"name":"","room":"","seals":"","lord":"","at":"","tag":"","down":"","trophy":"","on":0},
+    "seal": {},
+    "lamp": {},
+    "alpha": {},
+    "pup": {}
   },
   "initial": [],
   "systems": [
@@ -328,7 +337,13 @@
         "chargeSight": 240,
         "windupTicks": 36,
         "chargeSpeed": 270,
-        "chargeTicks": 60
+        "chargeTicks": 60,
+        "alphaRun": 150,
+        "alphaRest": 28,
+        "angryRest": 14,
+        "pup": "pup",
+        "pups": 2,
+        "howlEvent": "howl"
       }
     },
     {"use":"crows","with":{"sight":120,"flySpeed":70}},
@@ -372,6 +387,26 @@
       "with": {"sight":220,"speed":48,"reach":58,"windup":26,"swing":42,"rest":34,"smash":"smash","smashEvent":"smash"}
     },
     {
+      "use": "lampAI",
+      "with": {
+        "speed": 38,
+        "riseTicks": 54,
+        "castEvery": 110,
+        "angryEvery": 70,
+        "castAt": 18,
+        "castTicks": 40,
+        "count": 3,
+        "angryCount": 5,
+        "spread": 50,
+        "wisp": "wisp",
+        "wispSpeed": 110,
+        "sinkChance": 0.5,
+        "blink": 110,
+        "castEvent": "lampcast",
+        "sinkEvent": "lampsink"
+      }
+    },
+    {
       "use": "demonAI",
       "with": {
         "orb": "orb",
@@ -388,6 +423,7 @@
         "bossEvent": "bossdown"
       }
     },
+    {"use":"arenas","with":{"seal":"seal","poof":"poof","wakeEvent":"lordwake"}},
     {
       "use": "shoot",
       "with": {
@@ -419,8 +455,8 @@
     },
     {"use":"knocked","with":{"tag":["hero","walker","beast"],"axes":"x"}},
     {"use":"knocked","with":{"tag":"flyer"}},
-    {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land","obstacles":["bones","membrane","crumble"]}},
-    {"use":"moveAndCollide","with":{"tag":"walker","obstacles":["bones","membrane","crumble"]}},
+    {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land","obstacles":["bones","membrane","crumble","seal"]}},
+    {"use":"moveAndCollide","with":{"tag":"walker","obstacles":["bones","membrane","crumble","seal"]}},
     {"use":"move","with":{"tag":["flyer","shot","blade","soul_orb"]}},
     {"use":"blades","with":{"hit":"dagger_hit","wallProbe":10,"homeRange":260}},
     {
@@ -477,6 +513,14 @@
         "tag": "ogre",
         "state": "fsm.state",
         "pictures": {"idle":"ogre_idle","walk":"ogre_walk","windup":"ogre_attack","rest":"ogre_idle"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "lamp",
+        "state": "fsm.state",
+        "pictures": {"rise":"lamp_rise","walk":"lamp_walk","cast":"lamp_walk","sink":"lamp_sink"}
       }
     },
     {
@@ -561,7 +605,6 @@
         "bounce": 300,
         "bonesHint": "해골 더미 · 공중에서 ↓+공격으로 찍어 부순다",
         "crackEvent": "shatter",
-        "trophy": "relic_dagger",
         "membraneHint": "살점 막 · 칼이 박히지 않는다. 날붙이를 던져 꿰뚫어야 한다",
         "tossTicks": 14,
         "openEvent": "burst",
@@ -570,11 +613,11 @@
         "soulMenuHint": "{@soulMenuHint}",
         "soulRise": 6,
         "up": "up",
-        "ogreTrophy": "relic_wing",
         "slot": 1,
         "restText": "제단의 불 · 여정을 새겼다",
         "wakeText": "제단의 불 곁에서 깨어났다",
-        "chipEvent": "crumble"
+        "chipEvent": "crumble",
+        "lordEvent": "lorddown"
       }
     },
     {"use":"knockback","with":{"tag":"hero","on":"scald","speed":300,"ticks":14,"axes":"x"}},
@@ -662,10 +705,13 @@
     "burst": "blood",
     "cast": "glow",
     "slide": "dust",
-    "kick": "dust"
+    "kick": "dust",
+    "lorddown": "soul",
+    "lampcast": "glow",
+    "lampsink": "dust"
   },
-  "shake": {"hurt":4,"kill":2,"smash":5,"bossdown":9,"burn":3,"blaze":2,"burst":4},
-  "hitStop": {"kill":50,"smash":80,"hurt":60,"bossdown":200},
+  "shake": {"hurt":4,"kill":2,"smash":5,"bossdown":9,"burn":3,"blaze":2,"burst":4,"lordwake":6,"lorddown":7,"howl":3},
+  "hitStop": {"kill":50,"smash":80,"hurt":60,"bossdown":200,"lorddown":160},
   "vibrate": {"hurt":60,"smash":30,"bossdown":250},
   "sounds": {
     "swing": {"wave":"sawtooth","freq":1400,"freqEnd":300,"duration":0.08,"volume":0.05},
@@ -707,7 +753,12 @@
     "slide": "whoosh",
     "kick": "hop",
     "rest": "chime",
-    "crumble": "thud"
+    "crumble": "thud",
+    "lordwake": "roar",
+    "lorddown": "roar",
+    "howl": "roar",
+    "lampcast": "fire",
+    "lampsink": "thud"
   },
   "music": {
     "title": {"file":"title","volume":0.5},

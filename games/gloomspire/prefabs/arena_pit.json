@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "arena": {
+      "name": "납골당 오우거",
+      "room": "17,18,58,24",
+      "seals": "16,24;16,21",
+      "lord": "",
+      "at": "",
+      "tag": "ogre",
+      "down": "ogreDown",
+      "trophy": "relic_wing"
+    }
+  }
+}

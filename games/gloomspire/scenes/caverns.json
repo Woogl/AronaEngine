@@ -108,7 +108,8 @@
     {"prefab":"shrine","pos":{"x":176,"y":160}},
     {"prefab":"crumble_rock","pos":{"x":432,"y":352}},
     {"prefab":"shard_deep","pos":{"x":304,"y":368}},
-    {"prefab":"cover_caverns","pos":{"x":336,"y":352}}
+    {"prefab":"cover_caverns","pos":{"x":336,"y":352}},
+    {"prefab":"arena_dragon","pos":{"x":0,"y":0}}
   ],
   "backdrop": {
     "sky": ["#120c1c","#1b1426","#221a30"],
@@ -125,6 +126,9 @@
     {"icon":"gem_28","repeat":"hp","x":10,"y":24,"size":12.8},
     {"text":"{banner}","x":240,"y":60,"align":"center","size":20,"color":"#e8d9a8"},
     {"text":"{relics}","x":470,"y":20,"align":"right","size":11,"color":"#9fb3b0"},
+    {"text":"{bossName}","x":240,"y":250,"align":"center","size":12,"color":"#ff9a9a"},
+    {"bar":{"value":"bossBack","max":"bossMax","w":240,"h":6},"x":120,"y":256,"color":"#2a0d12"},
+    {"bar":{"value":"bossHp","max":"bossMax","w":240,"h":6},"x":120,"y":256,"color":"#e0303c"},
     {"text":"{soulLine}","x":10,"y":44,"size":10,"color":"#62d0ff"}
   ]
 }
