@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "sprite": "hl_box",
-  "components": {"hover":{},"look":{"alpha":0.75},"height":{},"unlit":{}}
-}

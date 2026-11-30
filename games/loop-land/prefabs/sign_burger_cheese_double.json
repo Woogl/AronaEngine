@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "burger_cheese_double",
-  "components": {"spin":{},"tween":{}}
-}

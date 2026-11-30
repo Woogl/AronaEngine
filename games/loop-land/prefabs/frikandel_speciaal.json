@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "sprite": "frikandel_speciaal",
-  "components": {"look":{},"height":{}}
-}

@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "sprite": "stall_food",
-  "components": {"ghost":{},"look":{"alpha":0},"height":{}}
-}

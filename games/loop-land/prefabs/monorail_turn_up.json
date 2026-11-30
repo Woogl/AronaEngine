@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "sprite": "monorail_turn_up",
-  "components": {"look":{},"height":{}}
-}
