@@ -20,7 +20,7 @@ import { applySaves, saveInfo, type SaveStore } from "../sim/save.ts";
 import { createState, hashState, musicClock, sceneDef, step } from "../sim/world.ts";
 import { createRecords } from "./records.ts";
 import { createShareUi, dailyDate, decodeShared, encodeShared, SHARE_HASH, type SharedRound } from "./share.ts";
-import { gameSaveKeys, store } from "./store.ts";
+import { framed, gameSaveKeys, store } from "./store.ts";
 import { migrateSaves } from "./save-from.ts";
 import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, unpackRuns, type PlayLog, type PlayRound } from "../sim/playlog.ts";
 import type { GameDef, Scalar, State, SystemRegistry, Vars } from "../sim/types.ts";
@@ -415,8 +415,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   };
   // 기록 공유: 지금 판(끝난 판)을 담은 주소. 값을 고친 판·불러온 판(시작 State 가 크다)·온라인 판·남의 판은 공유하지 않는다
   // 격리 틀 안 커뮤니티 게임은 공유하지 않는다: 틀 안 주소(play/<id>.html)는 밖에서 열면 틀로 돌아가며 #replay 를 잃는다
-  const sandboxed = self.origin === "null" && parent !== self;
-  const canShare = () => !!def.share && !sandboxed && !edited && !online && !watch && at > 0;
+  const canShare = () => !!def.share && !framed && !edited && !online && !watch && at > 0;
   const shareLink = async (): Promise<string | undefined> => {
     if (!canShare()) return undefined;
     const shared: SharedRound = { game: def.id, round: round(), ...(daily ? { daily } : {}) };

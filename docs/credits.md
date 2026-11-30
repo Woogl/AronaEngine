@@ -86,12 +86,12 @@
 - 소리: Synth Voice (카운트다운·GO·승패 목소리) · Sci-Fi Sounds (니트로·패드·바퀴) · Impact Sounds (부딪힘) — Kenney, https://kenney.nl/assets , CC0
 - 수정(소리): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 로 다시 인코딩 (길이·반복 그대로)
 
-## games/sunday-cab
-- 모델: Car Kit 3.1 (taxi·sedan·suv·van·truck·police·cone·box) · City Kit Roads 2.0 (길·횡단보도·포장) · City Kit Suburban 2.0 (집 10채·나무·화분) · City Kit Commercial 2.1 (가게 10채·마천루 5채) — Kenney, https://kenney.nl/assets , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
-- 모델: Mini Characters (character-male-a·female-a·male-c, 서기·걷기 동작) — Kenney, https://kenney.nl/assets , CC0 (`models/walker_a`·`walker_b`·`walker_c`)
+## games/hookwing
+- 모델: Car Kit 3.1 (sedan·suv·van·truck·police·cone·box) · City Kit Roads 2.0 (길·횡단보도·포장) · City Kit Suburban 2.0 (집 10채·나무·화분) · City Kit Commercial 2.1 (가게 10채·마천루 5채) — Kenney, https://kenney.nl/assets , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 모델: Mini Characters (character-female-d 는 주인공 `models/hero`, character-male-a·female-a·male-c 는 행인 `models/walker_a`·`walker_b`·`walker_c`) — Kenney, https://kenney.nl/assets , CC0
 - 수정(모델): 따로 있던 색 그림(`Textures/colormap.png`)을 각 `.glb` 안에 넣었다 (모양·색 그대로)
 - 음악: Music Loops (Cheerful Annoyance, Farm Frolics) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/play`·`audio/title`)
-- 소리: Interface Sounds (타기·바로 서기) · Casino Audio (요금) · Impact Sounds (부딪힘) · Music Jingles (판 끝) — Kenney, https://kenney.nl/assets , CC0
+- 소리: Interface Sounds (줄 걸기·보석) · Casino Audio (배달) · Impact Sounds (착지) · Music Jingles (판 끝) — Kenney, https://kenney.nl/assets , CC0
 - 수정(소리): 소리 크기를 맞추고 Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
 ## modules/rigid
@@ -106,14 +106,6 @@
 
 ## modules/rigid-3d
 - 물리 엔진: Rapier 3D (`@dimforge/rapier3d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0
-
-## games/lumina-line
-- 그림(소녀 8명·보스): VRoid 샘플 모델 Sendagaya Shibu·Sendagaya Shino·Vivi·Vita·Victoria Rubin·HairSample_Female — pixiv (VRoid), https://vroid.com , CC0 (모델 메타데이터의 licenseName). 받은 곳: https://github.com/madjin/vrm-samples
-- 그림(하나·카에데): VRoid 샘플 모델 AvatarSample_A·AvatarSample_B — pixiv (VRoid), https://vroid.com , VRoid 샘플 모델 이용 조건 (무료로 쓰고 고치고 다시 나눌 수 있음, CC0 아님)
-- 수정: Blender 로 3D 모델에 자세를 잡아 툰 셰이딩·외곽선을 넣고 2.5D 스프라이트 시트(대기·걷기·공격·스킬·피격·쓰러짐·승리)와 카드·컷인 초상화로 구움, 무기·배경·기지는 직접 만듦, 그림자 쪽은 같은 소녀를 보라색으로 물들임
-- 음악: Ninja Adventure Asset Pack (31 - Sunny·35 - Adventure·24 - Final Area) — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/title`·`battle`·`boss`)
-- 효과음: Ninja Adventure Asset Pack (Slash·Slash2·Hit5·Impact·Explosion·Explosion4·Magic1·Magic3·Heal·Accept·Cancel·PowerUp1·Move1·LevelUp1·GameOver·Launch·Spirit) — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0
-- 수정(음악·효과음): 음악은 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로, 효과음은 모노 22050Hz Ogg Vorbis 로 다시 인코딩
 
 ## games/relay-nine
 - 모델: Modular Space Kit — Kenney, https://kenney.nl/assets/modular-space-kit , CC0 (방·복도·문·레이저 문·기둥·상자·바닥 장식)
