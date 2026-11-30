@@ -726,8 +726,8 @@ test("갈고리 장갑: 납골당 위층 낮은 틈 너머에 있고, 벽에 붙
   const up = shaft({ hasWing: 1, hasClaw: 1 });
   assert.ok(up.top < 8 * TS, `장갑으로 굴 위 꼭대기 회랑까지 오른다 (가장 높이 y ${up.top})`);
   assert.ok(up.c.events.some((e) => e.type === "kick"));
-  const { best, souls } = bestJump("hall", 11, 20);
-  assert.ok(best > 9 * TS && !souls.includes("soul_hound"), `장갑 없이는 못 오른다 (가장 높이 y ${best})`);
+  const { best } = bestJump("hall", 11, 20);
+  assert.ok(best > 9 * TS, `장갑 없이는 굴 위로 못 오른다 (가장 높이 y ${best})`);
   // 벽에 붙으면 느리게 떨어진다
   const slow = scenario(from("hall", { hp: 99, hasClaw: 1 })).wait(3);
   place(slow.state, hero(slow.state)!.id, 11 * TS, 13 * TS);
@@ -837,4 +837,43 @@ test("이어하기는 저장한 판을 잇고, 새로 시작한 판은 앞 판�
   // 새로 시작: 날개와 쓰러진 횟수가 지워지고, 제단에 닿기 전에 쓰러지면 앞 판의 저장이 아니라 구역 입구에서 다시
   title.tap("up").wait(2).within(40, (st) => st.scene === "gate", "새로 시작", "start").wait(3);
   assert.deepEqual([title.state.vars.hasWing, title.state.vars.deaths], [0, 0]);
+});
+
+test("성의 길: 날개 없이는 성문 서쪽 기둥과 납골당 아래층 턱을 못 오르고, 대회랑 해골 더미를 찍어 부수면 지하로 떨어진다", () => {
+  // 한 번 뛰기 + 턱 잡기로 오를 수 있는 가장 높은 곳 (달린 틱·점프 길이를 훑는다)
+  const highest = (scene: string, x: number, row: number, dir: "left" | "right", wing: number) => {
+    let top = Infinity;
+    for (const run of [0, 8, 16]) for (const j of [6, 12, 20]) {
+      const s = scenario(from(scene, { hp: 99, hasWing: wing })).wait(3);
+      for (const o of all(s.state, C.foe)) place(s.state, o.id, 3 * TS, 2 * TS);
+      place(s.state, hero(s.state)!.id, x, feet(row));
+      s.wait(3).hold(dir, run).hold([dir, "jump"], j).hold([dir], 8).hold([dir, "jump"], 20).hold(dir, 40);
+      top = Math.min(top, hero(s.state)!.pos.y);
+    }
+    return top;
+  };
+  assert.ok(highest("gate", 12 * TS, 8, "left", 0) > feet(8) - 4 * TS + 8, "성문 서쪽 기둥은 날개 없이 못 오른다");
+  assert.ok(highest("gate", 12 * TS, 8, "left", 1) < feet(4) + 2, "날개로는 오른다");
+  assert.ok(highest("crypt", 53 * TS, 25, "right", 0) > feet(21) + 8, "납골당 아래층 동쪽 턱은 날개 없이 못 오른다");
+  // 오우거가 쓰러지기 전엔 날개가 없다
+  assert.ok(!all(scenario(from("crypt")).wait(2).state, C.item).some((e) => e.components.item?.kind === 2));
+  // 대회랑 들머리 층의 해골 더미: 찍어 부수면 지하로
+  const s = scenario(from("hall", { hp: 99 })).wait(3);
+  for (const o of all(s.state, C.foe)) place(s.state, o.id, 70 * TS, 2 * TS);
+  const pile = all(s.state, C.bones)[0];
+  place(s.state, hero(s.state)!.id, pile.pos.x, feet(29) - 100);
+  s.wait(1).hold(["down", "attack"], 1);
+  s.within(30, (st) => all(st, C.bones).length === 0, "찍으면 부서진다", "down");
+  s.within(120, (st) => !!hero(st)?.onGround && hero(st)!.pos.y > 37 * TS, "지하 바닥에 내려선다");
+});
+
+test("납골당 위층 낮은 틈은 선 채로 못 지나고 미끄러져야 지난다", () => {
+  const s = scenario(from("crypt", { hp: 99, hasDash: 1 })).wait(3);
+  for (const o of all(s.state, C.foe)) place(s.state, o.id, 3 * TS, 24 * TS);
+  place(s.state, hero(s.state)!.id, 27 * TS, feet(8));
+  s.wait(3).hold("right", 60);
+  assert.ok(hero(s.state)!.pos.x < 30 * TS, "선 채로는 틈 앞에 막힌다");
+  for (let i = 0; i < 6 && hero(s.state)!.pos.x < 33.5 * TS; i++) s.hold(["down", "right"], 2).hold(["down", "dash"], 1).hold("down", 30);
+  s.hold("right", 20);
+  assert.ok(hero(s.state)!.pos.x > 33 * TS, `미끄러져 지난다 (x ${hero(s.state)!.pos.x})`);
 });
