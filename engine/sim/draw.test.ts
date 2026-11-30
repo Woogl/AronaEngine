@@ -683,3 +683,15 @@ test("screen 엔티티는 카메라·배율과 상관없이 view 좌표 그대�
   assert.equal(rect("#00f"), undefined, "월드 엔티티는 카메라를 따른다 (여기서는 화면 밖)");
   assert.ok(cmds.indexOf(cmds.find((c) => c.k === "rect" && c.color === "#0f0")!) > cmds.findIndex((c) => c.k === "text"), "HUD 위");
 });
+
+test("낮밤(light.cycle): 3D 씬의 하늘은 시계 변수로 섞은 색이고, 정의 검증이 열쇠를 본다", () => {
+  const keys = [{ at: 0, sky: ["#000000", "#000000"], color: "#000000" }, { at: 0.5, sky: ["#ffffff", "#ffffff"] }];
+  const d = def({ vars: { score: 7, clock: 0.25 }, camera: { follow: "hero", orbit: { distance: 100 } }, backdrop: { sky: ["#ffffff", "#ffffff"] }, light: { cycle: { clock: "clock", keys } } });
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  const s = createState(d, 1);
+  const sky = buildFrame(d, s).cmds[0];
+  assert.ok(sky.k === "vgradient");
+  assert.deepEqual(sky.colors, ["#808080", "#808080"]);
+  const bad = validateDef({ ...d, light: { color: "red", cycle: { clock: "nope", keys: [{ at: 0.5 }, { at: 0.2, sky: ["#fff"], color: "blue" }] } } }, builtinSystems).join("\n");
+  for (const want of [/light\.color/, /light\.cycle\.clock/, /keys\[1\]\.at/, /keys\[1\]\.color/, /sky 의 색 수/]) assert.match(bad, want);
+});

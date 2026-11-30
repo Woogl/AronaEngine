@@ -661,6 +661,21 @@ export interface LightDef {
   fog?: { color: string; start: number; end: number }; // 카메라에서 start 부터 흐려져 end 에서 color 가 된다
   /** 그림자: 바라보는 점 둘레 range(월드 px) 네모 안의 입체가 빛 반대쪽에 그림자를 드리운다. strength 0..1 (기본 0.7) 은 그림자 속에서 줄어드는 빛의 비율 */
   shadow?: { range: number; strength?: number };
+  /** 빛의 색 (기본 #fff): 방향 빛과 고른 빛에 곱한다. 점광원(glow)·unlit 은 그대로라 어두운 빛에서 도드라진다 */
+  color?: string;
+  /** 낮밤: 숫자 변수 clock(0..1 을 돈다)의 값에 따라 이웃한 두 열쇠의 값을 섞는다 (마지막 열쇠 다음은 첫 열쇠). 시계는 게임 시스템이 돌린다 */
+  cycle?: { clock: string; keys: LightKey[] };
+}
+
+/** 낮밤의 한 때: at(0 이상 1 미만, 오름차순)에서의 빛. 적지 않은 값은 light 의 값(하늘은 backdrop.sky) */
+export interface LightKey {
+  at: number;
+  from?: number[];
+  color?: string;
+  ambient?: number;
+  fog?: { color: string; start: number; end: number };
+  /** 하늘 그라데이션 (backdrop.sky 를 대신한다. 열쇠끼리 색 수가 같아야 섞인다) */
+  sky?: string[];
 }
 
 /** 뼈대(스켈레톤) 그림: size 상자 안에 뼈를 잇고, 뼈마다 조각 그림(픽셀아트·PNG·벡터)을 관절 둘레로 돌려 그린다. 뼈대 애니메이션(animations 의 rig)이 뼈를 움직인다. 엔티티 sprite 로만 쓴다 */

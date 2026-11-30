@@ -50,7 +50,19 @@ const camera = obj(
   ["follow"],
 );
 const light = {
-  ...obj({ from: { ...arr(num), description: "빛이 오는 쪽 [x,y,z]" }, ambient: { ...num, description: "빛을 등진 면의 밝기 0..1" }, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]), shadow: { ...obj({ range: { ...num, description: "그림자를 그리는 네모 한 변 (월드 px, 바라보는 점 둘레)" }, strength: { ...num, description: "그림자 진하기 0..1 (기본 0.7)" } }, ["range"]), description: "그림자 (빛 from 반대쪽으로 입체·모델·지형이 드리운다)" } }),
+  ...obj({ from: { ...arr(num), description: "빛이 오는 쪽 [x,y,z]" }, ambient: { ...num, description: "빛을 등진 면의 밝기 0..1" }, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]), shadow: { ...obj({ range: { ...num, description: "그림자를 그리는 네모 한 변 (월드 px, 바라보는 점 둘레)" }, strength: { ...num, description: "그림자 진하기 0..1 (기본 0.7)" } }, ["range"]), description: "그림자 (빛 from 반대쪽으로 입체·모델·지형이 드리운다)" },
+    color: { ...str, description: "빛의 색 (glow·unlit 은 그대로)" },
+    cycle: {
+      ...obj(
+        {
+          clock: { ...str, description: "숫자 vars 이름 (0..1 을 돈다)" },
+          keys: { ...arr(obj({ at: num, from: arr(num), color: str, ambient: num, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]), sky: arr(str) }, ["at"])), description: "at(0..1 오름차순) 때의 빛·하늘(backdrop.sky 대신). 이웃한 둘을 섞는다" },
+        },
+        ["clock", "keys"],
+      ),
+      description: "낮밤 (예: games/hookwing)",
+    },
+  }),
   description: "3D 빛과 안개 (camera.orbit 씬)",
   [TOPIC]: "3d",
 };
