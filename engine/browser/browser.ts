@@ -3,6 +3,7 @@
 import { createAdapt } from "./adapt.ts";
 import { dumpState } from "../sim/ecs.ts";
 import { createAudio } from "./audio.ts";
+import { createFeel } from "./feel.ts";
 import { createFx } from "./fx.ts";
 import { createGhosts } from "./ghost.ts";
 import { createInput } from "./input.ts";
@@ -241,10 +242,11 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   let at = 0;
   let edited = false; // 값을 고친 판: 시작 상태(timeline.start)를 리플레이에 함께 남긴다
   const ghosts = createGhosts(def); // 최고 기록 고스트 (game.json ghost)
+  const feel = createFeel(def); // 히트스톱·진동 (game.json hitStop·vibrate)
   // 공유된 판 보기 (주소 #replay=…, game.json share): 입력 대신 그 판의 입력을 틱마다 넣는다. 보는 동안은 저장·기록·고스트를 남기지 않는다
   let watch: { shared: SharedRound; inputs: string[][]; differs: boolean } | undefined;
   let rewound = false; // 이번 판을 되감은 적이 있다 (값을 고친 판·불러온 판과 함께 고스트 기록으로 남기지 않는다)
-  const newRound = (s: State, isEdited: boolean) => ((state = s), (timeline = createTimeline(s)), (at = 0), (edited = isEdited), (rewound = false), ghosts?.clear());
+  const newRound = (s: State, isEdited: boolean) => ((state = s), (timeline = createTimeline(s)), (at = 0), (edited = isEdited), (rewound = false), ghosts?.clear(), feel?.clear());
   let paused = false;
   const audio = createAudio(def);
   const fx = createFx(def);
@@ -398,6 +400,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
           state = next;
           audio.onEvents(events);
           fx.onEvents(events, state, shown);
+          feel?.onEvents(events, performance.now(), { stop: false, buzz: true });
           if (state.below.length !== depth) fx.clearWorld();
         },
         left: () => {
@@ -467,12 +470,13 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     const scale = renderer ? (adapt?.frame(now - last, renderer.gpuMs()) ?? 1) : renderScale;
     if (scale !== renderScale) (renderScale = scale), fit();
     last = now;
-    if (loading) acc = 0;
-    while (!paused && !decoding && acc >= dtMs) {
+    if (loading || feel?.frozen(now)) acc = 0; // 히트스톱 동안 흐른 시간은 따라잡지 않는다 (멈췄다가 그대로 이어 간다)
+    while (!paused && !decoding && acc >= dtMs && !feel?.frozen(now)) {
       if (online) online.tick();
       else if (state.status === "playing") {
         const mine = input.read(); // 공유된 판을 보는 동안에도 읽어 둔다 (누른 순간이 쌓이지 않게)
         tick(watch ? (watch.inputs[at] ?? []) : mine);
+        feel?.onEvents(state.events, now, { stop: true, buzz: !watch });
         // 온라인 방 화면: game.json online 이벤트가 나면 연다 (키 설정 화면과 같은 규칙). 이어지면 온라인 판이 시작된다
         if ((typeof ARONA_ONLINE === "undefined" || ARONA_ONLINE) && !watch && def.online && state.events.some((e) => e.type === def.online)) {
           paused = true;

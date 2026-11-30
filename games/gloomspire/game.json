@@ -609,6 +609,8 @@
     "kick": "dust"
   },
   "shake": {"hurt":4,"kill":2,"smash":5,"bossdown":9,"burn":3,"blaze":2,"burst":4},
+  "hitStop": {"kill":50,"smash":80,"hurt":60,"bossdown":200},
+  "vibrate": {"hurt":60,"smash":30,"bossdown":250},
   "sounds": {
     "swing": {"wave":"sawtooth","freq":1400,"freqEnd":300,"duration":0.08,"volume":0.05},
     "hit": {"wave":"square","freq":300,"freqEnd":90,"duration":0.09,"volume":0.09},

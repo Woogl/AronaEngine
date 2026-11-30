@@ -258,7 +258,7 @@ export function gameSchema(registry: SystemRegistry): S {
         title: { ...str, maxLength: 40, description: "게임 이름 (한 줄 40자 이하)" },
         description: { ...str, maxLength: 120, description: "게임 목록에 보이는 한 문장 소개 (한 줄 120자 이하)" },
         author: { ...str, description: "만든 사람 (게임 목록 카드에 보인다). 커뮤니티 게임(community/<id>)은 필수, 샘플 게임은 쓰지 않는다" },
-        tags: { type: "array", items: { enum: [...GAME_TAGS] }, minItems: MIN_GAME_TAGS, maxItems: MAX_GAME_TAGS, uniqueItems: true, description: `게임 목록 카드의 플레이어용 태그 ${MIN_GAME_TAGS}~${MAX_GAME_TAGS}개 (스팀 태그처럼 장르·시점·그림체·분위기·길이·인원). 공용 어휘(engine/sim/game-tags.ts)에서만 고르고, 엔진 기능 이름은 쓰지 않는다` },
+        tags: { type: "array", items: { enum: [...GAME_TAGS] }, minItems: MIN_GAME_TAGS, maxItems: MAX_GAME_TAGS, uniqueItems: true, description: `게임 목록 카드의 플레이어용 태그 ${MIN_GAME_TAGS}~${MAX_GAME_TAGS}개 (스팀 태그처럼 장르·시점·그림체·분위기·길이·인원). 엔진 기능 이름은 쓰지 않는다` },
         thumbnail: {
           ...obj({
             image: { enum: ["thumbnail.png"], description: "games/<id>/thumbnail.png 를 직접 쓴다 (캡처 필드와 함께 못 씀)" },
@@ -493,7 +493,7 @@ export function gameSchema(registry: SystemRegistry): S {
         volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
         musicVolume: str,
         sfxVolume: str,
-        keySettings: { ...str, description: "키 설정 화면을 여는 이벤트 이름 (설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다" },
+        keySettings: { ...str, description: "키 설정 화면을 여는 이벤트 이름 (설정 메뉴 버튼의 emit). 바꾼 키는 브라우저가 저장한다" },
         share: { ...obj({ text: str }, []), description: "판이 끝나면 기록 공유 버튼" },
         ghost: { ...obj({ tag: str, finish: str }, ["tag", "finish"]), description: "최고 기록 고스트" },
         daily: { ...bool, description: "목록에 오늘의 도전 링크" },
@@ -506,6 +506,8 @@ export function gameSchema(registry: SystemRegistry): S {
         backdrop,
         dark: { ...str, description: "2D 어둠 색 (#rgb·#rrggbb, #fff = 어둠 없음): 월드 층에 곱한다. glow 컴포넌트 엔티티 둘레만 밝다" },
         shake: { ...map(num), description: "이벤트 타입 → 화면 흔들림 px" },
+        hitStop: { ...map(num), description: "이벤트 → 멈춤 ms" },
+        vibrate: { ...map(num), description: "이벤트 → 진동 ms" },
         transition,
         transitionOn,
         post,

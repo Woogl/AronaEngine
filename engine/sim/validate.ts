@@ -778,6 +778,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(componentNames.has(def.ghost.tag), `ghost.tag: 선언되지 않은 컴포넌트 "${def.ghost.tag}"`);
     need(allEvents.has(def.ghost.finish), `ghost.finish: "${def.ghost.finish}" 를 발생시키는 버튼·시스템이 없음`);
   }
+  for (const [e, ms] of Object.entries(def.hitStop ?? {})) need(ms > 0 && ms <= 250, `hitStop.${e}: ${ms}ms 는 1~250 사이여야 한다 (더 길면 멈춘 것처럼 보인다)`);
+  for (const [e, ms] of Object.entries(def.vibrate ?? {})) need(ms > 0 && ms <= 1000, `vibrate.${e}: ${ms}ms 는 1~1000 사이여야 한다`);
   need(def.online === undefined || def.save?.slots === undefined, "online: 온라인 판은 진행 저장을 하지 않으므로 save.slots 와 함께 쓸 수 없다");
   if (def.online !== undefined) need((def.players?.count ?? 1) >= 2, `online: 온라인은 기기마다 한 플레이어라 players.count 가 2 이상이어야 한다`);
   return errs;
@@ -808,7 +810,7 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
   for (const [s, sc] of Object.entries(def.scenes ?? {})) check(`scenes.${s}.vars`, keys(sc?.vars), "camel");
   check("systems", keys(systems), "camel");
   check("actions", keys(def.actions), "word");
-  for (const k of ["sfx", "fx", "shake"] as const) check(k, keys(def[k]), "word");
+  for (const k of ["sfx", "fx", "shake", "hitStop", "vibrate"] as const) check(k, keys(def[k]), "word");
   for (const d of [def, ...Object.values(def.scenes ?? {})]) {
     check("post.ripple", keys(d.post?.ripple), "word");
     check("post.flash", keys(d.post?.flash), "word");
