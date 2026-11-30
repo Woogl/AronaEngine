@@ -123,6 +123,16 @@ test("자세: 뼈 애니메이션은 그 뼈에 묶인 꼭짓점만 옮기고, �
   assert.equal(clipTime(m.clips.Lean, -1, false), 0);
 });
 
+test("자세: 앞 클립에서 넘어가는 중(from)이면 mix 0 은 앞 자세, 1 은 새 자세, 그 사이는 뼈의 자리를 섞는다", () => {
+  const { json, bin } = skinned();
+  const m = parseGlb(makeGlb(json, bin));
+  const blended = (mix: number) => spot(poseModel(m, 1, m.clips.Lean, 1, { clip: m.clips.Lean, seconds: 0, mix })[0].vertices, 3);
+  assert.deepEqual(blended(0), spot(poseModel(m, 1, m.clips.Lean, 0)[0].vertices, 3));
+  assert.deepEqual(blended(1), [0, -3, 1]);
+  const half = blended(0.5), from = blended(0);
+  assert.ok(Math.abs(half[1] - (from[1] - 3) / 2) < 1e-6, `가운데: ${half} (앞 ${from})`);
+});
+
 test("자세: 모프 타깃은 가중치만큼 꼭짓점을 옮기고, 클립이 없으면 메시의 기본 가중치를 쓴다. 재질이 없으면 흰색", () => {
   const { json, bin } = morphed();
   const m = parseGlb(makeGlb(json, bin));

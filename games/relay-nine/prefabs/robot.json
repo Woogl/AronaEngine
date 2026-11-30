@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"foe":{},"height":{"tall":90},"fsm":{"state":"chase"},"look":{}},
+  "components": {"foe":{},"height":{"tall":90},"fsm":{"state":"chase"},"look":{},"crossfade":{"seconds":0.2}},
   "collider": {"w":40,"h":40},
   "sprite": "robot_run"
 }
