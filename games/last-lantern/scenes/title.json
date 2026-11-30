@@ -19,14 +19,7 @@
   "hud": [
     {"text":"LAST LANTERN","x":480,"y":92,"align":"center","size":60,"color":"#ffd98a"},
     {"text":"등불 하나로 새벽까지 버텨라","x":480,"y":130,"align":"center","size":19,"color":"#e6d6b8"},
-    {
-      "text": "주인공을 골라 시작  ·  ← → 와 Enter · 클릭   |   이동 WASD·방향키, 구르기 Space",
-      "x": 480,
-      "y": 172,
-      "align": "center",
-      "size": 15,
-      "color": "#b9a98f"
-    },
+    {"text":"{@controls}","x":480,"y":172,"align":"center","size":15,"color":"#b9a98f"},
     {
       "text": "가장 오래 버틴 기록  {bestText}   ·   새벽을 본 횟수  {wins}",
       "x": 480,

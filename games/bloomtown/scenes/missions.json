@@ -22,7 +22,7 @@
   ],
   "hud": [
     {"text":"미션 목록","x":480,"y":38,"size":26,"align":"center","color":"#fffbe8"},
-    {"text":"M · Esc 로 닫기","x":480,"y":532,"size":14,"align":"center","color":"#c9d8ea"}
+    {"text":"{@missionsClose}","x":480,"y":532,"size":14,"align":"center","color":"#c9d8ea"}
   ],
   "touch": {"move":"none","buttons":["back"]}
 }
