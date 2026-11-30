@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"height":{"tall":0,"z":20},"look":{"angle":40}},
+  "collider": {"w":0,"h":0},
+  "sprite": "mug_a"
+}

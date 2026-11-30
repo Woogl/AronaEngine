@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "mouseLook": false,
+  "pointer": true,
+  "result": "won",
+  "initial": [],
+  "widgets": [
+    {"x":480,"y":270,"panel":{"w":960,"h":540,"color":"#120c08"}},
+    {"x":480,"y":400,"button":{"text":"타이틀로","goto":"title","focused":true}}
+  ],
+  "systems": [{"use":"focus","with":{"confirm":"confirm","tap":"click","event":"press"}}],
+  "hud": [
+    {"text":"탈출 성공!","x":480,"y":200,"align":"center","size":56,"color":"#fff1b8"},
+    {"text":"걸린 시간 {timeText}","x":480,"y":270,"align":"center","size":26}
+  ]
+}

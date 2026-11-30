@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"height":{"tall":3,"z":22},"look":{"angle":30,"alpha":0},"spot":{"id":"key","say":"작은 열쇠 줍기"}},
+  "collider": {"w":14,"h":8},
+  "sprite": "key"
+}

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"height":{"tall":22},"look":{"angle":270},"spot":{"id":"couch","say":"소파 살펴보기"},"block":{}},
+  "collider": {"w":120,"h":64},
+  "sprite": "couch"
+}

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"height":{"tall":22,"z":100},"look":{"angle":0,"alpha":0},"spot":{"id":"noteB","say":"쪽지 떼기"}},
+  "collider": {"w":16,"h":4},
+  "sprite": "note_wall"
+}

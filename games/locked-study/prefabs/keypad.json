@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"height":{"tall":40,"z":95},"look":{"angle":0},"spot":{"id":"keypad","say":"번호 자물쇠 누르기"}},
+  "collider": {"w":28,"h":8},
+  "sprite": "keypad"
+}

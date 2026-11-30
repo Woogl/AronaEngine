@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"height":{"tall":36,"z":104},"look":{"angle":180},"spot":{"id":"books","say":"책 살펴보기"}},
+  "collider": {"w":24,"h":40},
+  "sprite": "book_set"
+}
