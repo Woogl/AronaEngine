@@ -106,7 +106,7 @@ const TEXT = {
 /** 키 설정 화면을 띄운다 (게임 위의 DOM). 열려 있는 동안 키 입력은 이 화면만 받는다. 닫히면 onClose */
 export function openKeySettings(def: GameDef, keymap: ReturnType<typeof createKeymap>, state: Pick<State, "vars" | "players">, onClose: () => void) {
   // 엔진 글은 한국어·영어만: 게임의 지금 언어가 ko 로 시작하면 한국어, 언어 표가 없어도 한국어
-  const lang = def.locale ? (def.locale.langs[langIndex(def, state.vars)].startsWith("ko") ? 0 : 1) : 0;
+  const lang = def.locale?.langs ? (def.locale.langs[langIndex(def, state.vars)].startsWith("ko") ? 0 : 1) : 0;
   const t = (k: keyof typeof TEXT) => TEXT[k][lang];
   const actions = Object.keys(defaultKeys(def));
   const rows = [...actions, "reset", "close"];

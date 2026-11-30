@@ -195,7 +195,7 @@
     {"text":"{next2}","x":880,"y":53,"align":"center","size":13,"color":"#ffffff"},
     {"text":"{next3}","x":928,"y":53,"align":"center","size":13,"color":"#ffffff"},
     {"text":"{next4}","x":976,"y":53,"align":"center","size":13,"color":"#ffffff"},
-    {"text":"빈 풀밭을 눌러 포탑 짓기 · 1 2 3 으로 고르기","x":1008,"y":538,"align":"right","size":15,"color":"#ffffff"},
+    {"text":"{@buildHint}","x":1008,"y":538,"align":"right","size":15,"color":"#ffffff"},
     {"text":"비행기는 길을 무시한다 · 대포는 못 맞힌다","x":1008,"y":562,"align":"right","size":13,"color":"#e6ffe9"}
   ]
 }

@@ -182,6 +182,15 @@
     "leaving": 0,
     "suspendInfo": ""
   },
+  "locale": {
+    "strings": {
+      "controls": {
+        "keys": "주인공을 골라 시작  ·  ← → 와 Enter · 클릭   |   이동 WASD·방향키, 구르기 Space",
+        "touch": "주인공 카드를 탭해서 시작   |   스틱으로 이동, 구르기 버튼",
+        "pad": "주인공을 골라 시작  ·  십자키와 A   |   왼쪽 스틱 이동, B 구르기"
+      }
+    }
+  },
   "save": {"vars":["best","bestText","wins","hero","suspended"],"slots":1},
   "ui": {
     "text": {"size":18,"color":"#f4ead2"},

@@ -33,6 +33,17 @@
     "rise": "",
     "clock": 0.6
   },
+  "locale": {
+    "strings": {
+      "controls": {
+        "keys": "방향키·WASD 달리기 · Space 를 누르고 있으면 뛰어올라 줄을 겁니다 · 떼면 날아오르고 날개를 폅니다",
+        "touch": "스틱으로 달리기 · 줄 버튼을 누르고 있으면 뛰어올라 줄을 겁니다 · 떼면 날아오르고 날개를 폅니다",
+        "pad": "왼쪽 스틱 달리기 · A 를 누르고 있으면 뛰어올라 줄을 겁니다 · 떼면 날아오르고 날개를 폅니다"
+      },
+      "start": {"keys":"Space · 클릭으로 시작","touch":"화면을 탭해서 시작","pad":"A 버튼으로 시작"},
+      "again": {"keys":"Space · 클릭으로 처음으로","touch":"화면을 탭해서 처음으로","pad":"A 버튼으로 처음으로"}
+    }
+  },
   "save": {"vars":["best"]},
   "startScene": "title",
   "components": {

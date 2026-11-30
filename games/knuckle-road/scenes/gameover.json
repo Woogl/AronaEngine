@@ -15,6 +15,6 @@
   "hud": [
     {"text":"GAME OVER","x":480,"y":180,"align":"center","size":64,"color":"#e0303a"},
     {"text":"SCORE {score} · BEST {best}","x":480,"y":240,"align":"center","size":26},
-    {"text":"Space · Enter · 클릭으로 타이틀로","x":480,"y":290,"align":"center","size":20}
+    {"text":"{@toTitle}","x":480,"y":290,"align":"center","size":20}
   ]
 }
