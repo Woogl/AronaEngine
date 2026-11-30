@@ -45,8 +45,9 @@ interface Button extends Box {
   emit: string;
   /** 포커스된 동안 설명 상자에 보일 글 */
   tip: string;
-  /** 지난 틱에 포인터가 이 버튼 위에 있었나 */
-  hover: boolean;
+  /** 이 버튼이 기억하는 지난 틱의 포인터 자리 (-1 = 모름) */
+  px: number;
+  py: number;
 }
 
 /** 슬라이더 값 v 에서 가장 가까운 눈금 (min 에서 step 씩) */
@@ -65,7 +66,7 @@ function buttons(ctx: Ctx): Button[] {
     // 변수 없는 슬라이더(키트 ui_slider 를 그대로 만든 것)는 그냥 버튼이다
     const num = (f: string) => numCol(t, `slider.${f}`)?.[row] ?? 0;
     const slider = typeof v === "string" && v !== "" && num("step") > 0 ? { var: v, min: num("min"), max: num("max"), step: num("step"), held: fieldCol(t, "slider.held")?.[row] === true } : undefined;
-    return { slider, id: t.ids[row], x: c.x[row], y: c.y[row], w: c.w[row], h: c.h[row], focused: fieldCol(t, "button.focused")?.[row] === true, goto: text("goto"), push: text("push"), pop: fieldCol(t, "button.pop")?.[row] === true, emit: text("emit"), tip: text("tip"), hover: fieldCol(t, "button.hover")?.[row] === true };
+    return { slider, id: t.ids[row], x: c.x[row], y: c.y[row], w: c.w[row], h: c.h[row], focused: fieldCol(t, "button.focused")?.[row] === true, goto: text("goto"), push: text("push"), pop: fieldCol(t, "button.pop")?.[row] === true, emit: text("emit"), tip: text("tip"), px: numCol(t, "button.px")?.[row] ?? -1, py: numCol(t, "button.py")?.[row] ?? -1 };
   });
 }
 
@@ -168,9 +169,12 @@ export const uiSystems: SystemRegistry = {
       const clipped = at ? listHidden([...ctx.tables("parent"), ...ctx.tables("list")]) : undefined;
       const under = at && list.find((b) => !clipped?.has(b.id) && inside(b, at));
       const hit = pt && under;
-      // 올라서기(hover): 포인터가 새로 들어온 버튼으로 포커스를 옮긴다 (멈춰 있는 포인터는 방향 키 포커스를 빼앗지 않는다)
-      if (under && !under.hover) to = under;
-      for (const b of list) if (b.hover !== (b === under)) ctx.setField(b.id, "button.hover", b === under);
+      // 올라서기(hover): 포인터가 움직인 틱에만 그 아래 버튼으로 포커스를 옮긴다. 멈춘 포인터 아래로 버튼이 새로 생기거나 넘어와도(씬 시작·목록 넘기기) 키 포커스를 빼앗지 않고,
+      // 누른 채 끄는 동안(슬라이더 끌기·터치)은 옮기지 않는다. 지난 자리는 버튼마다 기억한다 (새로 생긴 버튼은 모른다: 아는 버튼이 하나도 없으면 움직였다고 보지 않는다)
+      const seen = list.find((b) => b.px >= 0);
+      const moved = !!at && !!seen && (at.x !== seen.px || at.y !== seen.py);
+      if (moved && under && p.tap !== undefined && !ctx.input.has(p.tap)) to = under;
+      if (at) for (const b of list) if (b.px !== at.x || b.py !== at.y) (ctx.setField(b.id, "button.px", at.x), ctx.setField(b.id, "button.py", at.y));
       let value: number | undefined; // 슬라이더의 새 값
       if (hit) (to = hit), (chosen = !hit.slider);
       else {

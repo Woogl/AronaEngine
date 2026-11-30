@@ -5,14 +5,14 @@ import type { Component, ComponentDecl, GameDef, SystemRegistry } from "./types.
 /** 엔진이 쓰는 컴포넌트 (선언 없이 쓸 수 있음, 게임이 같은 이름을 선언할 수 없음) */
 export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
   button: {
-    fields: { focused: false, outline: "#ffd166", goto: "", push: "", pop: false, emit: "", tip: "", hover: false },
-    doc: "버튼: focus 시스템이 포커스(focused, outline 색 테두리)를 두고, 고르면 적은 할 일 goto·push·pop·emit(a=버튼) 중 하나를 한다. tip: 포커스된 동안 설명 상자(tooltip)에 보일 글 ({변수}·{@키}). hover: 지난 틱에 포인터가 이 버튼 위에 있었나 (focus 가 쓴다) (docs/rules/game-flow.md)",
+    fields: { focused: false, outline: "#ffd166", goto: "", push: "", pop: false, emit: "", tip: "", px: -1, py: -1 },
+    doc: "버튼: focus 시스템이 포커스(focused, outline 색 테두리)를 두고, 고르면 적은 할 일 goto·push·pop·emit(a=버튼) 중 하나를 한다. tip: 포커스된 동안 설명 상자(tooltip)에 보일 글 ({변수}·{@키}). px·py: focus 가 기억하는 지난 틱의 포인터 자리 (-1 = 모름, 직접 쓰지 않는다) (docs/rules/game-flow.md)",
   },
   list: {
     fields: { cols: 1, gap: 8, pad: 8, scroll: 0 },
     doc: "목록 상자 (키트 ui_list): 빌트인 시스템 list 가 자식(parent.id 가 이 번호)을 collider 상자 안에 cols 칸씩 gap 간격, 가장자리 pad 안쪽에 늘어놓고 scroll(px)만큼 위로 민다. 상자 밖으로 넘어간 칸은 그리지 않는다 (docs/rules/game-flow.md)",
   },
-  tooltip: { fields: {}, doc: "설명 상자 (키트 ui_tip): focus 가 포커스된 버튼의 button.tip 을 이 엔티티의 label 에 쓰고 그 버튼 오른쪽(자리가 없으면 왼쪽·아래·위)에 놓는다. tip 이 없으면 look.alpha 0 으로 숨긴다" },
+  tooltip: { fields: {}, doc: "설명 상자 (키트 ui_tip): focus 가 포커스된 버튼의 button.tip 을 이 엔티티의 label 에 쓰고 그 버튼 오른쪽(자리가 없으면 왼쪽·아래·위)에 놓는다. tip 이 없으면 look.alpha 0 으로 숨긴다. widgets 의 버튼에 tip 이 있으면 엔진이 하나 만들고, 게임 프리팹 버튼에만 tip 을 줄 때는 씬 initial 에 ui_tip 을 놓는다" },
   blink: { fields: { ticks: 0 }, doc: "ticks > 0 동안 렌더러가 깜빡여 그림 (보이기만 한다. 피격 무적은 hurt 모듈). countdown 으로 줄인다" },
   choice: { fields: { index: 0, box: 0, of: "" }, doc: "선택지 버튼: dialogue 시스템이 만든 버튼에 붙이는 번호(index, 0부터)와 어느 대화창(box)의 어느 줄(of)의 선택지인지. 직접 붙이지 않는다" },
   dialogue: { fields: { id: "", line: 0, choice: -1 }, doc: "대화창: 대사(id)의 몇 번째 줄(line, 0부터, -1 이면 쉼)인지와 고른 선택지 번호(choice). label 과 함께 붙이고, 게임 시스템이 ctx.setField 로 id·line 을 바꿔 시작·분기한다" },

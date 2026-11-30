@@ -200,11 +200,12 @@ test("UI 감사: 화면 밖·겹침·방향 키로 닿지 않는 버튼을 알�
 
 test("focus: 포인터가 새로 올라선 버튼으로 포커스를 옮기고(hover), 멈춘 포인터는 방향 키 포커스를 빼앗지 않는다", () => {
   const d = base();
-  const seen = run(d, [[], ["@150,50"], ["@150,50"], ["down", "@150,50"], ["@150,50"], ["@50,120"], ["@10,10"], ["@150,50"]]);
+  // 첫 포인터(@10,10)는 지난 자리를 모르므로 움직임이 아니다. 그 뒤로 움직인 틱에만 그 아래 버튼으로
+  const seen = run(d, [["@150,50"], ["@10,10"], ["@150,50"], ["@150,50"], ["down", "@150,50"], ["@150,50"], ["@50,120"], ["@10,10"], ["@150,50"]]);
   const [a, b, c] = entities(seen[0]).map((e) => e.id);
-  assert.deepEqual(seen.map((s) => focused(s)[0]), [a, b, b, c, c, c, c, b]);
-  assert.deepEqual(events(seen[1], "move"), [b], "hover 도 moveEvent");
-  assert.deepEqual(events(seen[1], "select"), [], "올라서기만으로는 고르지 않는다");
+  assert.deepEqual(seen.map((s) => focused(s)[0]), [a, a, b, b, c, c, c, c, b]);
+  assert.deepEqual(events(seen[2], "move"), [b], "hover 도 moveEvent");
+  assert.deepEqual(events(seen[2], "select"), [], "올라서기만으로는 고르지 않는다");
 });
 
 test("focus: 포커스된 버튼의 tip 을 설명 상자(ui_tip)에 쓰고 버튼 옆(자리가 없으면 아래·위)에 놓으며, tip 이 없으면 숨긴다", () => {
@@ -236,4 +237,14 @@ test("focus: 포커스된 버튼의 tip 을 설명 상자(ui_tip)에 쓰고 버�
   assert.deepEqual(tip(run(wideR, [[], []])[1]).pos.x, 500 - 120 - 6 - 60);
   const none = { ...d, widgets: d.widgets!.map((w) => ({ ...w, button: { ...w.button!, tip: undefined } })) };
   assert.ok(!run(none, [[]])[0].ecs.tables.some((t) => t.cols["tooltip"] !== undefined || Object.keys(t.cols).some((k) => k.startsWith("tooltip"))), "tip 이 없으면 설명 상자도 없다");
+});
+
+test("focus: 멈춘 포인터 아래로 버튼이 생기거나 넘어와도 포커스를 빼앗지 않고, 누른 채 끄는 동안은 옮기지 않는다", () => {
+  const d = base();
+  // 씬 시작: 포인터가 b 위에 가만히 있어도 처음 포커스(a) 그대로
+  const still = run(d, [["@150,50"], ["@150,50"], ["@150,50"]]);
+  assert.deepEqual(still.map((s) => focused(s)[0]), Array(3).fill(entities(still[0])[0].id));
+  // 누른 채(tap) b 위로 끌어도 포커스는 그대로 (슬라이더 끌기를 놓지 않게)
+  const drag = run(d, [["@10,10"], ["tap", "@10,10"], ["tap", "@150,50"], ["tap", "@150,60"]]);
+  assert.deepEqual(drag.map((s) => focused(s)[0]), Array(4).fill(entities(drag[0])[0].id));
 });
