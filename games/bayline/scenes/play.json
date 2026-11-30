@@ -228,6 +228,62 @@
               {"text":"차에 타세요"},
               {"text":"수상한 세단을 놓치지 말고 따라가세요","at":[49,56],"tail":"mark_sedan","dir":0,"seconds":45}
             ]
+          },
+          {
+            "title": "주차 금지 구역",
+            "reward": 300,
+            "time": 60,
+            "start": [37,64],
+            "steps": [
+              {"text":"차는 두고 걸어서 꽃가게 앞으로 (차로는 못 가요)","at":[37,60],"foot":true},
+              {"text":"걸어서 세탁소 앞으로","at":[33,56],"foot":true},
+              {"text":"걸어서 빵집 앞으로","at":[40,51],"foot":true}
+            ]
+          },
+          {
+            "title": "새벽 배송",
+            "reward": 450,
+            "time": 200,
+            "start": [44,51],
+            "steps": [
+              {"text":"차를 타고 창고 앞에 세워 짐을 실으세요","at":[29,44],"car":true,"stop":true,"show":"parcel"},
+              {"text":"첫째 집 앞에 세우세요","at":[33,28],"car":true,"stop":true},
+              {"text":"둘째 집 앞에 세우세요","at":[52,22],"car":true,"stop":true}
+            ]
+          },
+          {
+            "title": "급한 손님",
+            "reward": 600,
+            "time": 100,
+            "start": [72,26],
+            "steps": [
+              {"text":"손님 앞에 차를 세우세요","at":[68,34],"car":true,"stop":true,"show":"fare"},
+              {"text":"배 시간이 급해요! 부두 앞에 내려 주세요","at":[104,47],"car":true,"stop":true,"leave":"walker_c"}
+            ]
+          },
+          {
+            "title": "경찰차 미행",
+            "reward": 700,
+            "start": [100,55],
+            "steps": [
+              {"text":"차에 타세요"},
+              {"text":"순찰차를 들키지 않게 따라가세요","at":[100,58],"tail":"mark_police","dir":1,"seconds":60}
+            ]
+          },
+          {
+            "title": "항구 대질주",
+            "reward": 1000,
+            "time": 300,
+            "start": [116,63],
+            "steps": [
+              {"text":"첫째 깃발 (1/7)","at":[112,91],"car":true},
+              {"text":"둘째 깃발 (2/7)","at":[96,103],"car":true},
+              {"text":"셋째 깃발 (3/7)","at":[72,109],"car":true},
+              {"text":"넷째 깃발 (4/7)","at":[44,107],"car":true},
+              {"text":"다섯째 깃발 (5/7)","at":[20,99],"car":true},
+              {"text":"여섯째 깃발 (6/7)","at":[23,80],"car":true},
+              {"text":"마지막 깃발 (7/7)","at":[30,72],"car":true}
+            ]
           }
         ],
         "offer": "다음 의뢰: ",

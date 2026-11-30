@@ -163,8 +163,8 @@ const dodge = system(
   },
 );
 
-/** 의뢰의 한 단계: at 칸으로 가기 (car 면 차로, stop 이면 서서), at 이 없으면 차에 타기, tail 이면 그 차를 seconds 초 동안 따라가기 */
-const STEP = obj({ text: str(), at: opt(pair(num())), car: opt(bool(), false), stop: opt(bool(), false), show: opt(ref("prefab")), leave: opt(ref("prefab")), tail: opt(ref("prefab")), dir: opt(num(), 0), seconds: opt(num(), 0) });
+/** 의뢰의 한 단계: at 칸으로 가기 (car 면 차로, foot 이면 걸어서, stop 이면 서서), at 이 없으면 차에 타기, tail 이면 그 차를 seconds 초 동안 따라가기 */
+const STEP = obj({ text: str(), at: opt(pair(num())), car: opt(bool(), false), foot: opt(bool(), false), stop: opt(bool(), false), show: opt(ref("prefab")), leave: opt(ref("prefab")), tail: opt(ref("prefab")), dir: opt(num(), 0), seconds: opt(num(), 0) });
 
 const missions = system(
   {
@@ -173,7 +173,7 @@ const missions = system(
     offer: str(), timeout: str(), lost: str(), won: str(), unit: str(), last: str(), left: str(),
     begin: emits(), step: emits(), win: emits(), fail: emits(),
   },
-  "의뢰: list 의 의뢰를 차례로 준다. 다음 의뢰의 시작 칸(start, 타일 좌표)에 start 프리팹을 세우고, tag 엔티티가 radius 안에 오면 시작한다 (begin). 단계마다 goal 문구를 보이고, at 칸에는 goal 프리팹(과 show 프리팹)을 세운다. at 칸 radius 안에 오면 (car 면 driving 차를 몰고, stop 이면 slow 보다 느리게) 다음 단계 (step 이벤트, leave 프리팹을 남긴다). at 이 없으면 차에 타면 된다. tail 단계는 at 칸에 tail 차를 dir(0..3 = 동·남·서·북) 쪽으로 세우고, far 안에서 seconds 초 따라가면 된다 (lose 초 넘게 멀어지거나 차가 사라지면 실패). time 초가 지나도 실패 (fail). 끝나면 money += reward (win). 단계·의뢰가 끝나면 job 엔티티를 지운다. say 초 동안 보이는 알림은 say 변수",
+  "의뢰: list 의 의뢰를 차례로 준다. 다음 의뢰의 시작 칸(start, 타일 좌표)에 start 프리팹을 세우고, tag 엔티티가 radius 안에 오면 시작한다 (begin). 단계마다 goal 문구를 보이고, at 칸에는 goal 프리팹(과 show 프리팹)을 세운다. at 칸 radius 안에 오면 (car 면 driving 차를 몰고, foot 이면 걸어서, stop 이면 slow 보다 느리게) 다음 단계 (step 이벤트, leave 프리팹을 남긴다). at 이 없으면 차에 타면 된다. tail 단계는 at 칸에 tail 차를 dir(0..3 = 동·남·서·북) 쪽으로 세우고, far 안에서 seconds 초 따라가면 된다 (lose 초 넘게 멀어지거나 차가 사라지면 실패). time 초가 지나도 실패 (fail). 끝나면 money += reward (win). 단계·의뢰가 끝나면 job 엔티티를 지운다. say 초 동안 보이는 알림은 say 변수",
   (ctx, p) => {
     const v = vars(ctx.game), rate = ctx.def.tickRate, size = ctx.def.tilemap?.tileSize ?? 1;
     const spot = ([tx, ty]: [number, number]) => ({ x: (tx + 0.5) * size, y: (ty + 0.5) * size });
@@ -249,7 +249,7 @@ const missions = system(
       }
       done = v[V.held] >= (s.seconds ?? 0) * rate;
     } else if (!s.at) done = !!car;
-    else done = flat(at, spot(s.at)) < p.radius && (!s.car || !!car) && (!s.stop || (!!car && speed < p.slow) || !s.car);
+    else done = flat(at, spot(s.at)) < p.radius && (!s.car || !!car) && (!s.foot || !car) && (!s.stop || (!!car && speed < p.slow) || !s.car);
     if (!done) return;
     clear();
     if (s.leave && s.at) ctx.spawn(s.leave, { pos: spot(s.at) });

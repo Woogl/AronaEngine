@@ -17,7 +17,7 @@ const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 
 const traffic = system(
   { tag: tags(), around: ref("component"), yieldTo: tags(), cars: arr(ref("prefab")), roads: arr(ref("prefab")), count: num(), near: num(), far: num(), leave: num(), speed: num(), accel: num(), brake: num(), lane: num(), gap: num(), side: num(), close: num(), back: num(), apart: num(), over: num(), turnRate: num() },
-  "tag 차가 roads 칸의 오른쪽 차로(lane)로 speed 까지 달리며 칸마다 이어진 길을 무작위로 고른다 (막다른 길에서만 돈다). 앞 gap 안(옆 너비/2 + side)의 yieldTo(발 높이 over 미만)·같은 쪽 차(close 안이면 옆으로 벗어나도) 앞에서 brake 로 선다. 갈림길은 먼저 온 한 대씩 (기다리면 back 물러섬). around 둘레 near~far 의 두 갈래 길에 (apart 안이 비면) cars 로 count 대까지 생기고 leave 밖이면 사라진다 (around 없으면 모두 선다). turnRate 도/초로 돈다",
+  "tag 차가 roads 칸의 오른쪽 차로(lane)로 speed 까지 달리며 칸마다 이어진 길을 무작위로 고른다 (막다른 길에서만 돈다). 앞 gap 안(옆 너비/2 + side)의 yieldTo(발 높이 over 미만)·같은 쪽 차(close 안이면 옆으로 벗어나도) 앞에서 brake 로 선다. 갈림길은 먼저 온 한 대씩, 고른 쪽 나갈 자리가 빌 때만 (막혔으면 문에서 서서 다음 틱에 다시 고른다. 기다리면 back 물러섬). around 둘레 near~far 의 두 갈래 길에 (apart 안이 비면) cars 로 count 대까지 생기고 leave 밖이면 사라진다 (around 없으면 모두 선다). turnRate 도/초로 돈다",
   (ctx, p) => {
     const tm = ctx.def.tilemap, me = ctx.rows(p.around)[0];
     if (!tm || !me) {
@@ -33,8 +33,12 @@ const traffic = system(
     const stops = ctx.rows(p.yieldTo).filter(({ t, row }) => (numCol(t, "height.z")?.[row] ?? 0) < p.over).map(({ t, row }) => ({ x: core(t).x[row], y: core(t).y[row] }));
     // 차마다 자리와 가는 쪽 (문을 향한 단위 벡터)
     const cars = ctx.rows(p.tag).map(({ t, row }) => {
-      const c = core(t), wx = numCol(t, "driver.wx")?.[row] ?? 0, wy = numCol(t, "driver.wy")?.[row] ?? 0, d = flat({ x: wx, y: wy }, { x: c.x[row], y: c.y[row] });
+      const c = core(t), wx = numCol(t, "driver.wx")?.[row] ?? 0, wy = numCol(t, "driver.wy")?.[row] ?? 0;
       const dir = DIRS[(numCol(t, "driver.dir")?.[row] ?? 0) % 4];
+      // 밀려서 같은 차로의 문을 지나쳤으면 문에 닿은 것으로 친다 (뒤돌아 문으로 돌아가지 않는다: 돌면 민 차와 마주 보고 서로 막힌다).
+      // 막다른 길에서 돌 때의 문은 맞은편 차로(옆으로 2·lane)라 여기에 들지 않는다 (lane 이 0 이면 이 처리는 꺼진다)
+      const [ax, ay] = [wx - c.x[row], wy - c.y[row]], passed = ax * dir[0] + ay * dir[1] <= 0 && Math.abs(ax * dir[1] - ay * dir[0]) < p.lane;
+      const d = passed ? 0 : flat({ x: wx, y: wy }, { x: c.x[row], y: c.y[row] });
       // tx·ty: 지금 지나는 칸 (향하는 문이 있는 칸), nx·ny: 그 문을 지나 들어갈 칸
       return { t, row, id: t.ids[row], x: c.x[row], y: c.y[row], left: d, half: (numCol(t, "driver.wide")?.[row] ?? 0) / 2, ux: d > 0 ? (wx - c.x[row]) / d : dir[0], uy: d > 0 ? (wy - c.y[row]) / d : dir[1], tx: Math.floor((wx - dir[0]) / size), ty: Math.floor((wy - dir[1]) / size), nx: Math.floor((wx + dir[0]) / size), ny: Math.floor((wy + dir[1]) / size) };
     });
@@ -68,6 +72,16 @@ const traffic = system(
           continue;
         }
         const to = gate(tx, ty, pick);
+        // 갈림길은 빠져나갈 자리(나가는 문 너머 차 한 대 + gap)가 비었을 때만 들어간다: 갈림길 안에 서서 길을 막지 않게 (서로 막혀 모두 서는 것을 막는다)
+        const room = (numCol(t, "driver.long")?.[row] ?? 0) + p.gap;
+        const full = (o: (typeof cars)[number]) => {
+          const along = (o.x - to.x) * DIRS[pick][0] + (o.y - to.y) * DIRS[pick][1], side = (o.x - to.x) * DIRS[pick][1] - (o.y - to.y) * DIRS[pick][0];
+          return o !== car && o.ux * DIRS[pick][0] + o.uy * DIRS[pick][1] > 0.5 && along > -size / 2 && along < room && Math.abs(side) < size / 4;
+        };
+        if (exits(tx, ty).length > 2 && cars.some(full)) {
+          [speed[row], c.vx[row], c.vy[row]] = [0, 0, 0];
+          continue;
+        }
         [dir[row], wx[row], wy[row]] = [pick, to.x, to.y];
         const far = flat(to, car);
         [car.ux, car.uy, car.left] = far > 0 ? [(to.x - car.x) / far, (to.y - car.y) / far, far] : [DIRS[pick][0], DIRS[pick][1], 0];

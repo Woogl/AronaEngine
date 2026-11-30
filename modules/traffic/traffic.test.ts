@@ -101,3 +101,42 @@ test("둘레를 잴 엔티티가 leave 보다 멀어지면 차가 사라지고, 
   const s = run(lone, 1);
   assert.deepEqual(cars(s).map((c) => c.vel), [{ x: 0, y: 0 }]);
 });
+
+// 가운데 칸 (3, 3) 이 네 갈래 갈림길인 십자 길
+const CROSS = ["...#...", "...#...", "...#...", "#######", "...#...", "...#...", "...#..."];
+/** 십자 길 + 동쪽으로 가는 차 프리팹 (문 wx·wy 를 정해 둔다) */
+const cross = (extra: GameDef["initial"], prefabs: GameDef["prefabs"]): GameDef => {
+  const def = game(extra, { count: 0 });
+  return { ...def, tilemap: { ...def.tilemap!, rows: CROSS }, prefabs: { ...def.prefabs, ...prefabs } };
+};
+const east = (wx: number) => ({ components: { driver: { dir: 0, wx, wy: 350 + LANE, long: 40, wide: 24 }, look: {} }, collider: { w: 40, h: 24 } });
+
+test("갈림길은 고른 쪽의 나갈 자리가 비었을 때만 들어간다 (막혔으면 문에서 서서 다른 쪽을 다시 고른다)", () => {
+  // 동쪽 출구 너머에 사람 앞에서 선 차 (b). a 는 서쪽 문 앞에서 갈림길로 온다
+  const def = cross(
+    [{ prefab: "a", pos: { x: 220, y: 350 + LANE } }, { prefab: "b", pos: { x: 430, y: 350 + LANE } }, { prefab: "walker", pos: { x: 480, y: 350 + LANE } }],
+    { a: east(300), b: east(500) },
+  );
+  let through = false;
+  run(def, 600, (s) => {
+    const a = cars(s).find((c) => Math.abs(c.pos.x - 430) > 1 || Math.abs(c.pos.y - 350 - LANE) > 1);
+    if (!a) return;
+    const inside = Math.floor(a.pos.x / SIZE) === 3 && Math.floor(a.pos.y / SIZE) === 3;
+    if (inside) assert.notEqual(Number(a.components.driver.dir), 0, "막힌 동쪽으로는 갈림길에 들어가지 않는다");
+    if (Math.floor(a.pos.y / SIZE) !== 3) through = true;
+  });
+  assert.ok(through, "비어 있는 남·북으로 빠져나간다");
+});
+
+test("뒤에서 밀려 문을 지나친 차는 문에 닿은 것으로 치고 가던 쪽으로 간다 (뒤돌아 민 것과 마주 보지 않는다)", () => {
+  // c 는 서쪽 문(300) 을 10 지나친 자리, 바로 뒤(서쪽)에 사람
+  const def = cross([{ prefab: "c", pos: { x: 310, y: 350 + LANE } }, { prefab: "walker", pos: { x: 260, y: 350 + LANE } }], { c: east(300) });
+  let left = false;
+  run(def, 300, (s) => {
+    const c = cars(s)[0];
+    if (left) return;
+    assert.ok(Math.abs(Number(c.components.look.angle)) < 100, `갈림길을 나갈 때까지 서쪽으로 돌지 않는다 (${c.components.look.angle})`);
+    left = Math.floor(c.pos.x / SIZE) !== 3 || Math.floor(c.pos.y / SIZE) !== 3;
+  });
+  assert.ok(left, "갈림길을 빠져나간다");
+});
