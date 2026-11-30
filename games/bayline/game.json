@@ -1,0 +1,78 @@
+{
+  "$schema": "../../schema/game.schema.json",
+  "schemaVersion": 5,
+  "id": "bayline",
+  "title": "Bayline",
+  "description": "항구 도시를 걸어 다니다 아무 차에나 올라타 거리를 달리는 오픈 월드.",
+  "tags": ["오픈 월드","3D","운전","로우폴리","캐주얼"],
+  "tickRate": 60,
+  "world": {"width":30960,"height":30960,"background":"#9fd0ff"},
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "up": {"keys":["ArrowUp","w"]},
+    "down": {"keys":["ArrowDown","s"]},
+    "ride": {"keys":["e","f","Enter"],"pad":["Y"],"label":"타기"},
+    "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]}
+  },
+  "vars": {"camYaw":270,"camFov":56,"camDist":380,"camPitch":14,"titleYaw":215,"speed":"","hint":""},
+  "startScene": "title",
+  "components": {
+    "player": {},
+    "avatar": {},
+    "stride": {"pose":"idle"},
+    "car": {"ride":"","fit":0},
+    "wheel": {"speed":0,"park":""},
+    "rig": {},
+    "lookout": {},
+    "block": {},
+    "lane": {},
+    "spot": {},
+    "building": {},
+    "walker_a": {},
+    "walker_b": {},
+    "walker_c": {},
+    "ground": {}
+  },
+  "initial": [],
+  "systems": [],
+  "hud": [],
+  "view": {"width":960,"height":540},
+  "light": {
+    "from": [-0.55,0.4,0.6],
+    "color": "#fff4e0",
+    "ambient": 0.52,
+    "fog": {"color":"#cfe3f2","start":2600,"end":5600},
+    "shadow": {"range":3200,"strength":0.5}
+  },
+  "locale": {
+    "strings": {
+      "controls": {
+        "keys": "방향키·WASD 걷기·운전 · E 차에 타고 내리기",
+        "touch": "스틱으로 걷기·운전 · 타기 버튼으로 차에 타고 내리기",
+        "pad": "왼쪽 스틱 걷기·운전 · Y 차에 타고 내리기"
+      },
+      "start": {"keys":"Space · 클릭으로 시작","touch":"화면을 탭해서 시작","pad":"A 버튼으로 시작"},
+      "enter": {"keys":"E 로 타기","touch":"타기 버튼","pad":"Y 로 타기"},
+      "leave": {"keys":"E 로 내리기","touch":"타기 버튼으로 내리기","pad":"Y 로 내리기"}
+    }
+  },
+  "animations": {
+    "walker_a_idle": {"model":"walker_a","clip":"Idle"},
+    "walker_a_walk": {"model":"walker_a","clip":"Walk"},
+    "walker_b_idle": {"model":"walker_b","clip":"Idle"},
+    "walker_b_walk": {"model":"walker_b","clip":"Walk"},
+    "walker_c_idle": {"model":"walker_c","clip":"Idle"},
+    "walker_c_walk": {"model":"walker_c","clip":"Walk"},
+    "hero_idle": {"model":"hero","clip":"Idle"},
+    "hero_walk": {"model":"hero","clip":"Walk"},
+    "hero_run": {"model":"hero","clip":"Run"}
+  },
+  "stream": {"cell":960,"range":1440,"show":5760,"always":["ground","avatar","rig","lookout"]},
+  "nav": {"cell":30,"radius":10,"blocks":["block","lane"]},
+  "backdrop": {"sky":["#3d7fd6","#7fb2ea","#cfe4f7","#f2f6fb"]},
+  "touch": {"move":"stick","stick":"fixed","buttons":["ride"]},
+  "sounds": {"door":{"file":"door","volume":0.7},"shut":{"file":"shut","volume":0.6}},
+  "sfx": {"entered":"door","left":"shut"},
+  "music": {"play":{"file":"play","volume":0.5},"title":{"file":"title","volume":0.5}}
+}

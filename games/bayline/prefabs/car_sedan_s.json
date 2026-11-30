@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "car_sedan",
+  "components": {"look":{"angle":90}},
+  "collider": {"w":50,"h":113}
+}

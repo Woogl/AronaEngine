@@ -7,7 +7,7 @@ import type { ComponentDecl, SystemRegistry } from "../../engine/sim/types.ts";
 /** 이 모듈 전용 컴포넌트 (달리는 차 프리팹에 붙인다) */
 const DRIVER: ComponentDecl = {
   fields: { dir: 0, wx: 0, wy: 0, speed: 0, long: 90, wide: 50 },
-  doc: "traffic 으로 달리는 차: dir 은 가는 쪽(0..3 = 동·남·서·북), (wx, wy) 는 향하는 문(칸 변의 차로 자리), speed 는 지금 속력, long·wide 는 차의 길이·너비 (몸 상자를 향한 쪽에 맞춰 바꾼다)",
+  doc: "traffic 의 차 (long·wide 길이·너비)",
 };
 const flat = (a: { x: number; y: number }, b: { x: number; y: number }) => len(a.x - b.x, a.y - b.y);
 
@@ -16,7 +16,7 @@ const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 
 const traffic = system(
   { tag: tags(), around: ref("component"), yieldTo: tags(), cars: arr(ref("prefab")), roads: arr(ref("prefab")), count: num(), near: num(), far: num(), leave: num(), speed: num(), accel: num(), brake: num(), lane: num(), gap: num(), side: num(), close: num(), back: num(), apart: num(), over: num(), turnRate: num() },
-  "교통: tag 차(driver 컴포넌트)가 타일맵의 도로 칸(roads 프리팹)을 따라 오른쪽 차로(가운데에서 lane 만큼)로 speed 까지 달린다. 칸을 나갈 때마다 다음 칸에서 이어진 길 가운데 하나를 무작위로 고르고 (돌아가기는 막다른 길에서만), 앞 gap 안 (옆으로는 차 너비의 절반 + side) 에 yieldTo 엔티티(발 높이가 over 보다 낮은 것만: 위로 날아가는 것은 막지 않는다)나 같은 쪽으로 가는 차가 있으면 (같은 쪽 차는 앞쪽 close 거리 안이면 옆으로 벗어나 있어도: 길을 돌아 막 들어선 때) brake 로 서고, 갈림길(세 갈래 이상)에는 먼저 닿은 차부터 한 대씩 들어가며 기다리는 차는 문에서 back 만큼 물러서 있다. 차는 around 엔티티 둘레 near~far 거리에 있는 칸 가운데 두 갈래 길에 (apart 안에 차·사람이 없을 때) cars 프리팹 가운데 하나로 count 대까지 생기고 leave 보다 멀어지면 사라진다. 방향은 초당 turnRate 도까지 돈다",
+  "tag 차가 roads 칸의 오른쪽 차로(lane)로 speed 까지 달리며 칸마다 이어진 길을 고른다. 앞 gap 안(옆 너비/2 + side)의 yieldTo(발 높이 over 미만)·같은 쪽 차(close 안) 앞에서 brake 로 선다. 갈림길은 먼저 온 한 대씩 (기다리면 back 물러섬). around 둘레 near~far 길에 (apart 안이 비면) cars 로 count 대까지 생기고 leave 밖이면 사라진다. turnRate 도/초로 돈다",
   (ctx, p) => {
     const tm = ctx.def.tilemap, me = ctx.rows(p.around)[0];
     if (!tm || !me) {

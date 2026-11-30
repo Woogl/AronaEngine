@@ -132,13 +132,15 @@ export function parseGlb(bytes: Uint8Array): GltfModel {
   };
 
   const factor = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
+  /** glTF 의 baseColorFactor 는 선형 값이고 렌더러는 그림(텍스처) 바이트처럼 sRGB 값으로 칠하므로 rgb 를 sRGB 로 바꾼다 (알파는 그대로) */
+  const srgb = (c: number[]) => c.map((v, k) => (k === 3 ? v : v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
   const materials: GltfMaterial[] = list(json.materials).map((m, i) => {
     const pbr = (m.pbrMetallicRoughness ?? {}) as Json;
     const base = pbr.baseColorTexture as Json | undefined;
     if (base && Number(base.texCoord ?? 0) !== 0) throw new Error(`materials[${i}]: 바탕 텍스처는 첫 UV(TEXCOORD_0)만 지원한다`);
     const tex = base?.index;
     const image = typeof tex === "number" ? list(json.textures)[tex]?.source : undefined;
-    return { color: nums(pbr.baseColorFactor, 4, [1, 1, 1, 1]), rough: factor(pbr.roughnessFactor), metal: factor(pbr.metallicFactor), ...(typeof image === "number" ? { image } : {}) };
+    return { color: srgb(nums(pbr.baseColorFactor, 4, [1, 1, 1, 1])), rough: factor(pbr.roughnessFactor), metal: factor(pbr.metallicFactor), ...(typeof image === "number" ? { image } : {}) };
   });
   materials.push({ color: [1, 1, 1, 1], rough: 1, metal: 0 }); // 재질이 없는 조각의 기본 재질 (마지막 번호)
 

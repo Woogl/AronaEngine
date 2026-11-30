@@ -92,7 +92,8 @@ test("glb 읽기: 노드는 부모가 앞 번호가 되게 다시 세우고, 스
   assert.deepEqual(Object.keys(m.clips), ["Lean"]);
   assert.equal(m.clips.Lean.seconds, 1);
   assert.equal(m.clips.Lean.tracks[0].node, tip);
-  assert.deepEqual(m.materials[0].color, [1, 0.5, 0, 1]);
+  // 재질 색: glTF 의 선형 값을 렌더러가 칠하는 sRGB 값으로 (0·1 은 그대로, 선형 0.5 는 sRGB 약 0.735)
+  assert.deepEqual(m.materials[0].color.map((v) => Math.round(v * 1000) / 1000), [1, 0.735, 0, 1]);
   // 재질의 거칠기·금속성: glTF 기본은 둘 다 1, 범위 밖은 자르고, 그림이 적은 값(surface)이 모델 값을 대신한다
   assert.deepEqual([m.materials[0].rough, m.materials[0].metal], [1, 1]);
   const shiny = parseGlb(makeGlb({ ...json, materials: [{ pbrMetallicRoughness: { roughnessFactor: 0.25, metallicFactor: 7 } }] }, bin));
@@ -111,7 +112,7 @@ test("자세: 쉬는 자세는 glTF (X, Y, Z) 를 엔진 (Z, -X, Y) 로 옮기�
   assert.equal(part.vertices.length, 4 * MESH_VERTEX_FLOATS);
   assert.deepEqual([0, 1, 2, 3].map((i) => spot(part.vertices, i)), [[0, 0, 0], [0, -10, 0], [0, 0, 10], [0, -10, 10]]);
   assert.deepEqual(round(part.vertices, 3, 3), [1, 0, 0], "glTF 의 +Z 법선은 엔진의 +x (앞)");
-  assert.deepEqual(round(part.vertices, 6, 5), [1, 0.5, 0, 0, 1], "재질 바탕색과 UV");
+  assert.deepEqual(round(part.vertices, 6, 5), [1, 0.7354, 0, 0, 1], "재질 바탕색 (선형 0.5 → sRGB) 과 UV");
   assert.deepEqual([...part.indices], [0, 2, 1, 2, 3, 1]);
   const [a, b, c] = [0, 1, 2].map((k) => spot(part.vertices, part.indices[k]));
   const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];

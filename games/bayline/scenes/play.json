@@ -1,0 +1,159 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "vars": {"camYaw":270,"camFov":56,"camDist":380,"camPitch":14,"speed":"","hint":""},
+  "camera": {
+    "follow": "rig",
+    "speed": 30,
+    "orbit": {"distance":"camDist","pitch":"camPitch","yaw":"camYaw","fov":"camFov","avoid":"building"}
+  },
+  "tilemap": {"city":"bay"},
+  "initial": [
+    {"prefab":"ground","pos":{"x":15480,"y":15480}},
+    {"prefab":"rig","pos":{"x":15240,"y":15440}},
+    {"prefab":"hero","pos":{"x":15240,"y":15440}}
+  ],
+  "systems": [
+    {
+      "use": "ride",
+      "with": {
+        "tag": "player",
+        "cars": "car",
+        "driving": "wheel",
+        "blocks": "block",
+        "action": "ride",
+        "hero": "hero",
+        "reach": 130,
+        "slow": 60,
+        "door": 70,
+        "long": 113,
+        "wide": 50,
+        "enter": "entered",
+        "leave": "left"
+      }
+    },
+    {"use":"walk","with":{"tag":"player","yaw":"camYaw","run":330,"walkBelow":160,"accel":10,"turnRate":720}},
+    {
+      "use": "drive",
+      "with": {"tag":"wheel","power":520,"top":900,"back":260,"stop":1300,"drag":260,"turn":150,"grip":220}
+    },
+    {
+      "use": "traffic",
+      "with": {
+        "tag": "driver",
+        "around": "avatar",
+        "yieldTo": ["walker","avatar"],
+        "cars": ["drive_sedan","drive_taxi","drive_police","drive_hatch","drive_wagon"],
+        "roads": [
+          "road_ew",
+          "road_ns",
+          "road_x",
+          "road_t_n",
+          "road_t_e",
+          "road_t_s",
+          "road_t_w",
+          "road_ne",
+          "road_es",
+          "road_sw",
+          "road_nw",
+          "zebra_ew",
+          "zebra_ns"
+        ],
+        "count": 70,
+        "near": 1500,
+        "far": 2800,
+        "leave": 3400,
+        "speed": 300,
+        "accel": 240,
+        "brake": 800,
+        "lane": 46,
+        "gap": 170,
+        "side": 22,
+        "close": 130,
+        "back": 70,
+        "apart": 320,
+        "over": 80,
+        "turnRate": 260
+      }
+    },
+    {"use":"move","with":{"tag":"driver"}},
+    {
+      "use": "stroll",
+      "with": {"tag":"walker","spots":"spot","yieldTo":"avatar","speed":70,"rest":90,"reach":30,"yield":170,"roam":900}
+    },
+    {"use":"dodge","with":{"tag":"walker","from":"wheel","ahead":280,"side":70,"speed":240,"slow":60}},
+    {"use":"move","with":{"tag":"walker"}},
+    {"use":"move3d","with":{"tag":["player","wheel"],"blocks":["block","walker"],"step":20}},
+    {
+      "use": "animate",
+      "with": {"tag":"walker_a","state":"walker.state","pictures":{"idle":"walker_a_idle","walk":"walker_a_walk"}}
+    },
+    {
+      "use": "animate",
+      "with": {"tag":"walker_b","state":"walker.state","pictures":{"idle":"walker_b_idle","walk":"walker_b_walk"}}
+    },
+    {
+      "use": "animate",
+      "with": {"tag":"walker_c","state":"walker.state","pictures":{"idle":"walker_c_idle","walk":"walker_c_walk"}}
+    },
+    {"use":"faceVelocity","with":{"tag":"walker"}},
+    {
+      "use": "animate",
+      "with": {
+        "tag": "player",
+        "state": "stride.pose",
+        "pictures": {"idle":"hero_idle","walk":"hero_walk","run":"hero_run"}
+      }
+    },
+    {
+      "use": "chase",
+      "with": {
+        "tag": "wheel",
+        "rig": "rig",
+        "yaw": "camYaw",
+        "view": "camFov",
+        "ahead": 30,
+        "lift": 50,
+        "turnRate": 2.4,
+        "fov": 56,
+        "fovSpeed": 16,
+        "fovRate": 3,
+        "top": 900
+      }
+    },
+    {
+      "use": "frame",
+      "with": {
+        "tag": "player",
+        "dist": "camDist",
+        "pitch": "camPitch",
+        "walkDist": 380,
+        "walkPitch": 14,
+        "driveDist": 560,
+        "drivePitch": 17,
+        "rate": 3,
+        "rig": "rig",
+        "yaw": "camYaw",
+        "lift": 50,
+        "follow": 2
+      }
+    },
+    {
+      "use": "gauge",
+      "with": {
+        "tag": "player",
+        "cars": "car",
+        "driving": "wheel",
+        "near": 130,
+        "slow": 60,
+        "meter": 22,
+        "enter": "차에 탈 수 있어요",
+        "leave": "멈췄으니 내릴 수 있어요"
+      }
+    }
+  ],
+  "hud": [
+    {"text":"{hint}","x":480,"y":470,"align":"center","size":24,"color":"#fff3b0"},
+    {"text":"{speed}","x":932,"y":470,"align":"right","size":44}
+  ],
+  "bgm": "play"
+}

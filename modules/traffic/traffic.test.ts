@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { has, withSystemComponents } from "../../engine/sim/components.ts";
 import { entities } from "../../engine/sim/ecs.ts";
+import { len } from "../../engine/sim/math.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { validateDef } from "../../engine/sim/validate.ts";
@@ -60,7 +61,7 @@ test("둘레에 count 대까지 생기고, 도로 칸 위로만 오른쪽 차로
     most = Math.max(most, cs.length);
     for (const c of cs) {
       assert.ok(onRoad(c), `차 ${c.id} 가 (${Math.round(c.pos.x)}, ${Math.round(c.pos.y)}) 길 밖`);
-      const v = c.vel, sp = Math.hypot(v.x, v.y);
+      const v = c.vel, sp = len(v.x, v.y);
       if (sp < 1) continue;
       moved++;
       // 오른쪽 차로: 칸 가운데에서 가는 쪽의 오른쪽(위에서 보아 시계 방향 90도)으로 LANE 쯤 (굽는 중에는 비스듬하니 곧게 갈 때만 본다)
@@ -79,7 +80,7 @@ test("앞 gap 안에 yieldTo 엔티티가 있으면 서고, 발이 over 보다 �
     let stopped = 0;
     const people = [{ x: 350, y: 70 }, { x: 350, y: 30 }];
     run(game(people.map((pos) => ({ prefab, pos })), { count: 1, near: 0, far: 1000 }), 900, (s) => {
-      for (const c of cars(s)) if (Math.hypot(c.vel.x, c.vel.y) < 1 && people.some((p) => Math.abs(c.pos.y - p.y) < 2 && Math.abs(c.pos.x - p.x) < 80 + 30)) stopped++;
+      for (const c of cars(s)) if (len(c.vel.x, c.vel.y) < 1 && people.some((p) => Math.abs(c.pos.y - p.y) < 2 && Math.abs(c.pos.x - p.x) < 80 + 30)) stopped++;
     });
     return stopped;
   };

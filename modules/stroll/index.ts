@@ -7,14 +7,14 @@ import { len } from "../../engine/sim/math.ts";
 /** 이 모듈 전용 컴포넌트 (걷는 엔티티 프리팹에 붙인다) */
 const WALKER: ComponentDecl = {
   fields: { going: 0, x: 0, y: 0, rest: 0, state: "idle", nx: 0, ny: 0, fresh: 0 },
-  doc: "stroll 로 걷는 엔티티: going 이 1 이면 (x, y) 로 가는 중, rest 는 쉬는 남은 틱, state 는 walk·idle (animate 의 state 로 쓴다). (nx, ny) 는 향하는 점, fresh 는 길을 다시 찾기까지 틱",
+  doc: "stroll 로 걷는 엔티티 (state 는 animate 에 쓴다)",
 };
 /** 길을 다시 찾는 간격 (틱): 향하던 점에 닿으면 바로 다시 찾고, 그 전에는 이만큼 (엔티티마다 조금씩 어긋나게) 지나야 다시 찾는다. 사람이 많아도 틱마다 모두가 길을 찾지 않는다 */
 const REPATH_TICKS = 15;
 
 const stroll = system(
   { tag: tags(), spots: ref("component"), yieldTo: ref("component"), speed: num(), rest: num(), reach: num(), yield: num(), roam: opt(num()) },
-  "tag 엔티티(walker 컴포넌트)가 spots 자리 사이를 걸어 다닌다: 자리에 닿으면 rest 틱 쉬고, 다른 자리 하나를 무작위로 골라 (roam 을 주면 그 거리 안에서만. 길 끝이 reach 안에 닿는 자리만. 자리 엔티티가 사라져도 그 좌표로 간다) 길 찾기(ctx.path)의 첫 점 쪽으로 speed 로 걷는다. yieldTo 엔티티가 yield 안에 있으면 멈춰 선다. walker.state 는 walk·idle",
+  "tag 엔티티가 spots 자리 사이를 길 찾기로 speed 로 걷는다: 닿으면 rest 틱 쉬고 다른 자리를 무작위로 (roam 안, 길 끝이 reach 안에 닿는 곳만) 고른다. yieldTo 가 yield 안에 오면 선다. walker.state 는 walk·idle",
   (ctx, p) => {
     const spots = ctx.rows(p.spots).map(({ t, row }) => ({ x: core(t).x[row], y: core(t).y[row] }));
     const yielders = ctx.rows(p.yieldTo).map(({ t, row }) => ({ x: core(t).x[row], y: core(t).y[row] }));

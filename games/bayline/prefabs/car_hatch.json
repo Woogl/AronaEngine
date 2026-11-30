@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"car":{"ride":"ride_hatch"},"block":{},"height":{"tall":44},"look":{"angle":0}},
+  "collider": {"w":98,"h":50},
+  "sprite": "car_hatchback"
+}

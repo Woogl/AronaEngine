@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"car":{"ride":"ride_wagon"},"block":{},"height":{"tall":44},"look":{"angle":0}},
+  "collider": {"w":113,"h":50},
+  "sprite": "car_stationwagon"
+}
