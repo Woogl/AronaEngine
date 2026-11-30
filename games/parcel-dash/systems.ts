@@ -1,4 +1,4 @@
-// Parcel Dash(Neon Rush) 전용 시스템 (게임 규칙): 출발 신호, 플레이어 차 조종(니트로·드리프트), 라이벌 차 운전, 뒤집힌 차 세우기, 부딪힘 소리, 랩·순위·부스트 패드·되돌리기, 뒤를 따라가는 카메라, 타이틀 카메라 흔들기, 광장 관중 걷기.
+// Parcel Dash(Neon Rush) 전용 시스템 (게임 규칙): 출발 신호, 플레이어 차 조종(니트로·드리프트), 라이벌 차 운전, 랩·순위·부스트 패드·되돌리기, 차에 붙은 빛(전조등·불꽃), 타이틀 카메라 흔들기. (뒤집힌 차 세우기 upright·부딪힘 소리 crash·광장 관중 걷기 stroll·뒤를 따라가는 카메라 chase 는 기능 모듈)
 import { core, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { angleOf, cosSin } from "../../engine/sim/math.ts";
 import { arr, emits, num, ref, system, tags } from "../../engine/sim/params.ts";
@@ -193,39 +193,6 @@ const pilot = system(
   },
 );
 
-const upright = system(
-  { tag: tags(), ticks: num(), lift: num(), event: emits() },
-  "tag 차가 ticks 틱 내내 넘어져 있으면 (바퀴가 하나도 땅에 안 닿거나 옆으로 누웠다) 보던 쪽 그대로 lift 만큼 들어 바로 세우고 event(a=차)",
-  (ctx, p) => {
-    for (const t of ctx.tables(p.tag)) {
-      const c = core(t), stuck = numCol(t, F.stuck.ticks), wheels = numCol(t, F.car.wheels), hz = numCol(t, F.height.z), vz = numCol(t, F.height.vz);
-      const x = numCol(t, F.tilt.x), y = numCol(t, F.tilt.y), z = numCol(t, F.tilt.z), w = numCol(t, F.tilt.w);
-      if (!stuck || !wheels || !hz || !vz || !x || !y || !z || !w) continue;
-      for (let r = 0; r < t.ids.length; r++) {
-        const up = 1 - 2 * (x[r] * x[r] + y[r] * y[r]); // 몸의 위(+z)가 하늘을 보는 정도
-        stuck[r] = wheels[r] === 0 || up < 0.5 ? stuck[r] + 1 : 0;
-        if (stuck[r] < p.ticks) continue;
-        const len = Math.sqrt(z[r] * z[r] + w[r] * w[r]);
-        [x[r], y[r], z[r], w[r]] = len > 0 ? [0, 0, z[r] / len, w[r] / len] : [0, 0, 0, 1];
-        [c.vx[r], c.vy[r], vz[r], stuck[r]] = [0, 0, 0, 0];
-        hz[r] += p.lift;
-        ctx.emit(p.event, t.ids[r]);
-      }
-    }
-  },
-);
-
-const crash = system({ on: ref("event"), tag: ref("component"), speed: num(), event: emits() }, "on 이벤트(두 몸이 닿았다)에 tag 엔티티가 끼어 있고 그 속력이 speed 를 넘으면 event(a=tag 엔티티)를 틱마다 한 번", (ctx, p) => {
-  for (const { a, b } of ctx.events(p.on)) {
-    for (const id of [a, b]) {
-      const e = ctx.get(id);
-      if (!e || !Object.hasOwn(e.components, p.tag) || e.vel.x * e.vel.x + e.vel.y * e.vel.y < p.speed * p.speed) continue;
-      ctx.emit(p.event, id);
-      return;
-    }
-  }
-});
-
 /** 틱 → "분:초.백분의일초" */
 const clock = (ticks: number, rate: number) => {
   const cs = Math.floor((ticks * 100) / rate), m = Math.floor(cs / 6000), s = Math.floor(cs / 100) % 60;
@@ -328,20 +295,14 @@ const race = system(
   },
 );
 
-const chase = system(
-  { tag: tags(), rig: ref("component"), beam: ref("component"), flame: ref("component"), ahead: num(), lift: num(), turnRate: num(), fov: num(), fovSpeed: num(), fovBoost: num(), fovRate: num(), top: num(), beamAhead: num(), flameBack: num(), flameLift: num() },
-  "뒤를 따라가는 카메라: rig 엔티티를 tag 차 앞 ahead·위 lift 에 두고 (카메라가 이것을 따라간다), camYaw 변수를 차가 향한 쪽으로 초당 turnRate 비율씩 돌린다. camFov 는 fov + 속력/top × fovSpeed (니트로 boosting 이면 + fovBoost) 로 초당 fovRate 비율씩 다가간다. beam(전조등 빛)은 차 앞 beamAhead 에, flame(니트로 불꽃)은 차 뒤 flameBack·위 flameLift 에 차가 보는 쪽으로 두고 boosting 일 때만 보인다",
+const lamps = system(
+  { tag: tags(), beam: ref("component"), flame: ref("component"), beamAhead: num(), flameBack: num(), flameLift: num() },
+  "차에 붙은 빛: beam(전조등 빛)은 tag 차 앞 beamAhead 에, flame(니트로 불꽃)은 차 뒤 flameBack·위 flameLift 에 차가 보는 쪽으로 두고 flame 은 boosting 일 때만 보인다",
   (ctx, p) => {
-    const v = vars(ctx.game), dt = ctx.dt;
-    const car = ctx.rows(p.tag)[0];
+    const v = vars(ctx.game), car = ctx.rows(p.tag)[0];
     if (!car) return;
-    const c = core(car.t), r = car.row, f = heading(car.t, r);
-    const z = numCol(car.t, F.height.z)?.[r] ?? 0, speed = Math.abs(numCol(car.t, F.car.speed)?.[r] ?? 0);
-    const want = angleOf(f.x, f.y);
-    const diff = ((((want - v[V.camYaw]) % 360) + 540) % 360) - 180;
-    v[V.camYaw] = ((v[V.camYaw] + diff * Math.min(1, p.turnRate * dt)) % 360 + 360) % 360;
-    const fov = p.fov + (Math.min(speed, p.top) / p.top) * p.fovSpeed + (v[V.boosting] ? p.fovBoost : 0);
-    v[V.camFov] += (fov - v[V.camFov]) * Math.min(1, p.fovRate * dt);
+    const c = core(car.t), r = car.row, f = heading(car.t, r), want = angleOf(f.x, f.y);
+    const z = numCol(car.t, F.height.z)?.[r] ?? 0;
     const place = (tag: string, dist: number, lift: number) => {
       for (const { t, row } of ctx.rows(tag)) {
         const o = core(t);
@@ -354,41 +315,8 @@ const chase = system(
         if (alpha && tag === p.flame) alpha[row] = v[V.boosting] ? 1 : 0;
       }
     };
-    place(p.rig, p.ahead, p.lift);
     place(p.beam, p.beamAhead, 0);
     place(p.flame, -p.flameBack, p.flameLift);
-  },
-);
-
-const stroll = system(
-  { tag: tags(), spots: ref("component"), yieldTo: ref("component"), speed: num(), rest: num(), reach: num(), yield: num() },
-  "tag 행인(광장의 관중)이 spots 자리 사이를 걸어 다닌다: 자리에 닿으면 rest 틱 쉬고 (walker.rest), 걸어서 닿는 다른 자리를 무작위로 골라 (길의 끝이 그 자리에서 reach 안. walker.to 는 고른 자리의 차례, walker.at 은 방금 있던 자리) 길 찾기(ctx.path)의 첫 점 쪽으로 speed 로 걷는다. yieldTo 엔티티(차)가 yield 안에 있으면 멈춰 선다. walker.state 는 walk·idle (몸을 돌리는 것은 faceVelocity)",
-  (ctx, p) => {
-    const spots = ctx.rows(p.spots).map(({ t, row }) => ({ x: core(t).x[row], y: core(t).y[row] }));
-    const cars = ctx.rows(p.yieldTo).map(({ t, row }) => ({ x: core(t).x[row], y: core(t).y[row] }));
-    for (const t of ctx.tables(p.tag)) {
-      const c = core(t), to = numCol(t, F.walker.to), at = numCol(t, F.walker.at), rest = numCol(t, F.walker.rest);
-      if (!to || !at || !rest || spots.length < 2) continue;
-      for (let r = 0; r < t.ids.length; r++) {
-        const me = { x: c.x[r], y: c.y[r] };
-        let next: { x: number; y: number } | undefined; // 이번 틱에 향할 점 (없으면 선다)
-        if (rest[r] > 0) rest[r] -= 1;
-        else if (!spots[to[r]]) {
-          // 다음 자리 고르기: 하나를 뽑아 걸어서 닿으면 정한다 (안 닿으면 다음 틱에 다시 뽑는다)
-          const pick = ctx.rng.int(0, spots.length - 1), path = ctx.path(me, spots[pick]), end = path[path.length - 1];
-          if (pick !== at[r] && end && Math.abs(end.x - spots[pick].x) + Math.abs(end.y - spots[pick].y) < p.reach) to[r] = pick;
-        } else {
-          const path = ctx.path(me, spots[to[r]]), stride = p.speed * ctx.dt;
-          next = path[0];
-          // 다 왔다 (남은 길이 한 걸음보다 짧다): 쉬고 나서 다음 자리를 고른다
-          if (!next || (path.length === 1 && (next.x - me.x) * (next.x - me.x) + (next.y - me.y) * (next.y - me.y) < stride * stride)) [next, at[r], to[r], rest[r]] = [undefined, to[r], -1, p.rest];
-        }
-        if (cars.some((car) => (car.x - me.x) * (car.x - me.x) + (car.y - me.y) * (car.y - me.y) < p.yield * p.yield)) next = undefined;
-        const dx = (next?.x ?? me.x) - me.x, dy = (next?.y ?? me.y) - me.y, len = Math.sqrt(dx * dx + dy * dy);
-        [c.vx[r], c.vy[r]] = next && len > 0 ? [(dx / len) * p.speed, (dy / len) * p.speed] : [0, 0];
-        ctx.setField(t.ids[r], "walker.state", next && len > 0 ? "walk" : "idle");
-      }
-    }
   },
 );
 
@@ -396,4 +324,4 @@ const swing = system({ yaw: ref("numberVar"), center: num(), amplitude: num(), p
   ctx.game.vars[p.yaw] = p.center + p.amplitude * cosSin((360 * (ctx.game.sceneTick % p.periodTicks)) / p.periodTicks)[1];
 });
 
-export const systems: SystemRegistry = { signal, drive, pilot, upright, crash, race, chase, swing, stroll };
+export const systems: SystemRegistry = { signal, drive, pilot, race, lamps, swing };
