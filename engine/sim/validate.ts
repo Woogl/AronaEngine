@@ -47,7 +47,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   need(def.id && typeof def.id === "string", "id: 문자열 필요");
   need(def.schemaVersion === undefined || def.schemaVersion === SCHEMA_VERSION, `schemaVersion ${def.schemaVersion}: 지금 버전은 ${SCHEMA_VERSION} (조립을 거치면 올라간다: npm run assemble)`);
   need(def.tickRate > 0, "tickRate: 양수 필요");
-  need(!(def.mouseLook && def.pointer), "mouseLook 과 pointer 는 함께 켜지 않는다 (마우스를 잠그면 포인터 위치가 멈춘다)");
+  for (const name of [undefined, ...Object.keys(def.scenes ?? {})]) {
+    const d = name === undefined ? def : sceneDef(def, name);
+    need(!(d.mouseLook && d.pointer), `${name === undefined ? "" : `scenes.${name}: `}mouseLook 과 pointer 는 한 씬에서 함께 켜지 않는다 (마우스를 잠그면 포인터 위치가 멈춘다. 메뉴 씬은 "mouseLook": false, "pointer": true)`);
+  }
   // 기본 데이터: 게임 목록·링크 미리보기에 쓰인다 (thumbnail 은 선택이고 검사는 봇이 필요해 gameContract 에서)
   need(typeof def.title === "string" && def.title.trim(), "title: 비어 있지 않은 문자열 필요");
   need(typeof def.description === "string" && def.description.trim(), "description: 비어 있지 않은 문자열 필요");
@@ -575,8 +578,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         const have = def.components && Object.hasOwn(def.components, c) ? def.components[c] : undefined;
         nd(have && JSON.stringify(have) === JSON.stringify(decl.fields), `systems[${n}]: ${s.use} 의 전용 컴포넌트 components.${c} 가 없거나 다르다 (빌트인·모듈 시스템의 전용 컴포넌트는 npm run assemble 이 넣는다. 손으로 만든 정의는 withSystemComponents)`);
       }
-      if (sys.pointer) nd(def.pointer, `systems[${n}]: ${s.use} 는 game.json 에 "pointer": true 필요`);
-      const problem = r.errors.length ? undefined : sys.check?.(s.with ?? {}, def);
+      if (sys.pointer) nd(d.pointer, `systems[${n}]: ${s.use} 는 game.json(또는 이 씬)에 "pointer": true 필요`);
+      const problem = r.errors.length ? undefined : sys.check?.(s.with ?? {}, d);
       nd(!problem, `systems[${n}]: ${s.use} 의 ${problem}`);
     });
     // 이 씬에서 생길 수 있는 프리팹 중 자식이 있으면 이 씬의 systems 에 followParent 가 있어야 한다

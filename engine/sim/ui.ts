@@ -215,7 +215,7 @@ export const uiSystems: SystemRegistry = {
     {
       check: (p, def) =>
         p.tap === undefined ? undefined
-        : !def.pointer ? 'tap 을 쓰려면 game.json 에 "pointer": true 가 필요하다'
+        : !def.pointer ? 'tap 을 쓰려면 game.json(또는 이 씬)에 "pointer": true 가 필요하다'
         : asList(p.confirm).includes(p.tap) ? `tap 은 confirm 과 다른 액션이어야 한다 ("${p.tap}": 버튼 밖을 눌러도 포커스된 버튼이 골라진다)`
         : undefined,
     },

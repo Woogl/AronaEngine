@@ -269,6 +269,9 @@ export interface SceneDef {
   onLose?: string; // status 가 lost 가 되면 이 씬으로 (없으면 게임 패배로 종료). 다른 씬 위에 올린 씬에서는 보지 않는다
   /** 이 씬에서 플레이어 조작이 먹기 시작하는 sceneTick (출발 카운트다운처럼 처음 readyTicks 틱은 일부러 입력에 반응하지 않는다고 알린다. 기본 0). 게임 시스템이 읽어 그동안 조작을 막고, 브라우저 스모크 검사는 이만큼 기다린 뒤 입력 반응을 본다 */
   readyTicks?: number;
+  /** 이 씬에서만 마우스 쓰는 법을 바꾼다 (없으면 게임의 값). 1인칭 게임(mouseLook)의 메뉴·키패드 씬은 "mouseLook": false, "pointer": true 로 마우스를 풀고 버튼을 누른다 */
+  mouseLook?: boolean;
+  pointer?: boolean;
   /** 결과 화면 씬. 헤드리스/봇/sim 은 이 씬에 들어가면 판이 끝난 것으로 보고 이 값을 status 로 보고한다 */
   result?: "won" | "lost";
   backdrop?: BackdropDef;

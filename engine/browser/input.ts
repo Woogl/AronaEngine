@@ -1,5 +1,5 @@
 // 브라우저 입력 → 액션 이름 배열. 키보드·게임패드·마우스·터치가 모두 같은 액션으로 모인다.
-// 시뮬레이션에는 액션 이름과 토큰(def.pointer 일 때 "@x,y" 포인터, 스틱을 기울이면 "~x,y", def.mouseLook 일 때 민 거리 "^x,y")만 들어간다 (멀티플레이/리플레이 경계).
+// 시뮬레이션에는 액션 이름과 토큰(지금 씬의 pointer 일 때 "@x,y" 포인터, 스틱을 기울이면 "~x,y", 지금 씬의 mouseLook 일 때 민 거리 "^x,y")만 들어간다 (멀티플레이/리플레이 경계).
 // 플레이어가 여럿인 게임(game.json players): 키보드는 players.keys 의 키가 2번부터의 것이고, 게임패드는 꽂힌 순서대로 1번·2번…, 마우스·터치는 1번이다. 2번부터의 토큰은 앞에 "2:" 가 붙는다.
 import { screenFrame } from "../sim/camera.ts";
 import { DIR_ACTIONS, type GameDef } from "../sim/types.ts";
@@ -83,7 +83,8 @@ function padPressed(gp: Gamepad, b: string): boolean {
 }
 
 /** keyAction: 키 → 액션 (키 설정에서 바꾼 키가 반영된 표, keys.ts) */
-export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: (key: string) => string | undefined, onUserGesture: () => void) {
+/** mode: 지금 씬의 마우스 쓰는 법 (씬마다 game.json 의 pointer·mouseLook 을 덮어쓴다, 안 주면 게임의 값) */
+export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: (key: string) => string | undefined, onUserGesture: () => void, mode: () => Pick<GameDef, "pointer" | "mouseLook"> = () => def) {
   const held = new Set<string>(); // 키보드
   const touchHeld = new Set<string>(); // 터치 조작 (touch.ts): 키보드와 따로 두어 한쪽을 떼도 다른 쪽이 누른 것은 남는다
   let touchStick: string | undefined; // 터치 조이스틱의 스틱 토큰 (기울이는 동안)
@@ -141,7 +142,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       [look.x, look.y, drag.x, drag.y] = [look.x + dx, look.y + dy, e.clientX, e.clientY];
       return;
     }
-    if (def.mouseLook && document.pointerLockElement === canvas) {
+    if (mode().mouseLook && document.pointerLockElement === canvas) {
       if (lockJump) return void (lockJump = false);
       return void ((look.x += e.movementX), (look.y += e.movementY));
     }
@@ -164,15 +165,15 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
     mouse = e.pointerType !== "touch"; // 손가락으로 누르면 커서 그림을 감춘다
     if (locked()) lockJump = true;
     if (document.pointerLockElement !== canvas) canvas.setPointerCapture?.(e.pointerId); // 마우스를 잠근 동안 잡기(capture)는 오류를 던져 누른 것이 사라진다
-    if (def.mouseLook && e.pointerType !== "mouse") {
+    if (mode().mouseLook && e.pointerType !== "mouse") {
       // 터치는 끌면 시점, 짧게 탭하면 마우스 left (떼는 때 정한다)
       onUserGesture();
       drags.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, moved: false });
       return void e.preventDefault();
     }
-    if (def.mouseLook && document.pointerLockElement !== canvas) canvas.requestPointerLock?.({ unadjustedMovement: true })?.catch?.(() => canvas.requestPointerLock?.()?.catch?.(() => {})); // OS 가속 없는 movement 로 잠그고, 안 되면 그냥 잠근다. 잠그지 못해도 (권한·지원 없음) 누른 것은 그대로
+    if (mode().mouseLook && document.pointerLockElement !== canvas) canvas.requestPointerLock?.({ unadjustedMovement: true })?.catch?.(() => canvas.requestPointerLock?.()?.catch?.(() => {})); // OS 가속 없는 movement 로 잠그고, 안 되면 그냥 잠근다. 잠그지 못해도 (권한·지원 없음) 누른 것은 그대로
     pressAt(e, e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left");
-    if (mouseToAction.size || def.pointer) e.preventDefault();
+    if (mouseToAction.size || mode().pointer) e.preventDefault();
   });
   const up = (e: PointerEvent) => {
     if (locked()) lockJump = true;
@@ -246,10 +247,13 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       const list = [...out].sort(); // 순서 고정 (리플레이 비교가 쉬움)
       const at = tapPoint ?? pointer; // 방금 눌렀으면 누른 자리 (그 뒤로 움직였어도)
       tapPoint = undefined;
-      if (def.pointer && at) list.push(`@${Math.round(at.x)},${Math.round(at.y)}`);
+      const now = mode();
+      // 마우스 시점이 꺼진 씬(메뉴)에 들어오면 잠근 마우스를 풀어 커서로 버튼을 누르게 한다
+      if (!now.mouseLook && document.pointerLockElement === canvas) document.exitPointerLock?.();
+      if (now.pointer && at) list.push(`@${Math.round(at.x)},${Math.round(at.y)}`);
       sticks.forEach((t, n) => t && list.push(tokenOf(n + 1, t)));
       const lx = Math.trunc(look.x), ly = Math.trunc(look.y);
-      if (def.mouseLook && (lx || ly)) (list.push(`^${lx},${ly}`), (look.x -= lx), (look.y -= ly));
+      if (now.mouseLook && (lx || ly)) (list.push(`^${lx},${ly}`), (look.x -= lx), (look.y -= ly));
       return list;
     },
     /** 아무 게임패드 버튼이라도 눌렸는지 (게임 오버 화면 재시작용) */

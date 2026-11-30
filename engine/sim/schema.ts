@@ -464,6 +464,8 @@ export function gameSchema(registry: SystemRegistry): S {
             onWin: str,
             onLose: str,
             readyTicks: { ...num, description: "이 씬에서 플레이어 조작이 먹기 시작하는 sceneTick (출발 카운트다운처럼 처음 n 틱은 일부러 입력에 반응하지 않는다. 기본 0). 게임 시스템이 ctx.def.scenes 에서 읽어 그동안 조작을 막고, 브라우저 스모크 검사는 이만큼 기다린 뒤 입력 반응을 본다" },
+            mouseLook: { ...bool, description: "이 씬에서만 마우스 시점을 켜고 끈다 (없으면 게임의 값). 1인칭 게임의 메뉴·키패드 씬은 false + pointer true 로 마우스를 풀어 버튼을 누른다" },
+            pointer: { ...bool, description: "이 씬에서만 포인터를 켜고 끈다 (없으면 게임의 값)" },
             result: { enum: ["won", "lost"], description: "결과 화면 씬: 헤드리스는 여기서 판 종료" },
             backdrop,
             dark: { ...str, description: "2D 어둠 색 (#rgb·#rrggbb, #fff = 어둠 없음): 월드 층에 곱한다. glow 컴포넌트 엔티티 둘레만 밝다" },
