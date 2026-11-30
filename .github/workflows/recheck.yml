@@ -2,7 +2,8 @@
 # PR 의 CI(ci.yml) 는 그때의 main 과 합친 결과라서, 그 뒤 들어온 다른 PR 과 합쳐지면 깨질 수 있다 (예: 문서 크기 예산, schemaVersion).
 # 하나라도 깨지거나 main 과 충돌하면 자동 머지를 끄고 PR 에 까닭을 댓글로 남긴다 (작성자가 main 을 받아 고치고 리뷰 뒤 다시 켠다).
 # ci.yml 의 검사는 그대로 두고 더하기만 한다. 느린 검사(npm test·브라우저)는 머지 뒤 main CI 가 본다.
-# PR 코드는 읽기 권한만 가진 check 잡에서만 돈다 (npm 캐시도 쓰지 않는다: main 범위 캐시에 PR 이 만든 것이 들어가지 않게).
+# PR 코드는 읽기 권한만 가진 check 잡에서만 돈다. 이 잡은 main 범위에서 돌므로 PR 코드가 마음먹으면 main 범위 캐시를 쓸 수 있다
+#   (npm 캐시를 켜지 않아 저절로 쓰이지는 않는다). 쓰기 권한이 있는 사람의 리뷰된 PR 만 대상이라 받아들이는 위험이다.
 # 자동 머지를 끄는 report 잡은 PR 코드를 받지도 실행하지도 않는다. 같은 저장소 브랜치의 PR 만 본다 (커뮤니티 PR 은 community-merge.yml).
 name: recheck
 on:
@@ -17,6 +18,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   list:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
@@ -64,7 +66,7 @@ jobs:
           if [ ${#failed[@]} -eq 0 ]; then
             if npm ci; then
               for c in "npm run migrate -- --check" "npm run typecheck" "npm run lint" "npm run naming" "npm run format:check" \
-                       "npm run deps" "npm run map -- --check" "npm run layout" "npm run docs:size" "npm run api -- --base $MAIN_SHA"; do
+                       "npm run deps" "npm run map -- --check" "npm run layout" "npm run community" "npm run docs:size" "npm run api -- --base $MAIN_SHA"; do
                 echo "::group::$c"
                 bash -c "$c" || failed+=("$c")
                 echo "::endgroup::"
@@ -84,7 +86,7 @@ jobs:
           path: result
   report:
     needs: [list, check]
-    if: always() && needs.list.outputs.prs != '[]'
+    if: always() && needs.list.result == 'success' && needs.list.outputs.prs != '[]'
     runs-on: ubuntu-latest
     permissions:
       contents: write # 자동 머지 끄기
@@ -93,18 +95,20 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: recheck-*
-          merge-multiple: true
-          path: result
+          path: result # PR 마다 result/recheck-<번호>/ (merge 하지 않는다: 한 PR 의 코드가 다른 PR 의 결과를 덮어쓰지 못하게)
       - name: 깨진 PR 의 자동 머지를 끄고 까닭을 남긴다
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PRS: ${{ needs.list.outputs.prs }}
         shell: bash
         run: |
-          shopt -s nullglob
-          for f in result/*.json; do
-            pr=$(jq -r .pr "$f"); head=$(jq -r .head "$f"); main=$(jq -r .main "$f")
+          # 목록에 있던 PR 마다 그 PR 의 아티팩트에서 그 PR 의 결과만 읽는다 (PR 코드가 남의 번호로 결과를 만들어도 무시된다)
+          for pr in $(jq -r '.[]' <<< "$PRS"); do
+            f="result/recheck-$pr/$pr.json"
+            if [ ! -f "$f" ] || [ "$(jq -r .pr "$f")" != "$pr" ]; then echo "::warning::#$pr 재검사 결과 없음 (잡 실패·취소)"; continue; fi
+            head=$(jq -r .head "$f"); main=$(jq -r .main "$f")
             [ "$(jq '.failed | length' "$f")" -eq 0 ] && { echo "#$pr 통과"; continue; }
             # 재검사 중에 새 커밋을 올렸거나 이미 자동 머지를 껐으면 건드리지 않는다 (새 커밋은 자기 CI 가 본다)
             now=$(gh api "repos/$REPO/pulls/$pr" --jq '[.head.sha, (.auto_merge != null), .state] | @tsv')
