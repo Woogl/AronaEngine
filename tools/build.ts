@@ -12,7 +12,6 @@ import { GEN_FILE } from "./assemble.ts";
 import { partDefines } from "../engine/browser/parts.ts";
 import { embeddedFontFace } from "./font.ts";
 import { buildId } from "./build-id.ts";
-import { gameComments } from "./comments.ts";
 import { escapeHtml, galleryPage, llmsTxt, SITE_TITLE, type GalleryGame } from "./gallery.ts";
 
 mkdirSync("dist", { recursive: true });
@@ -49,12 +48,12 @@ for (const folder of games) {
 ${meta(def.title, def.description, `thumbs/${g}.png`, `${g}.html`)}
 <style>${extraStyle}html,body{margin:0;height:100%;background:#020617;display:flex;align-items:center;justify-content:center}</style></head>
 ${body}</html>`;
-  const gameBody = `<body><script type="module">${community ? guardedScript(g, js) : js}</script>${community ? "" : gameComments(g)}</body>`;
+  const gameBody = `<body><script type="module">${community ? guardedScript(g, js) : js}</script></body>`;
   const html = head(gameBody, await embeddedFontFace(out.outputFiles[0].text));
   if (community) {
     mkdirSync(`dist/${PLAY_DIR}`, { recursive: true });
     writeFileSync(`dist/${PLAY_DIR}/${g}.html`, html);
-    writeFileSync(`dist/${g}.html`, head(frameBody(g, def.title, def.author ?? "", gameComments(g), communityIds), FRAME_STYLE, true));
+    writeFileSync(`dist/${g}.html`, head(frameBody(g, def.title, def.author ?? "", communityIds), FRAME_STYLE, true));
   } else writeFileSync(`dist/${g}.html`, html);
   built.push({ def, root: folder.root, dir });
   console.log(`dist/${g}.html (${(html.length / 1024).toFixed(1)} KB)`);

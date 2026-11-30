@@ -26,6 +26,7 @@ import { migrateSaves } from "./save-from.ts";
 import { addRound, asPlayLog, packInputs, PLAY_LOG_PREFIX, unpackRuns, type PlayLog, type PlayRound } from "../sim/playlog.ts";
 import type { GameDef, Scalar, State, SystemRegistry, Vars } from "../sim/types.ts";
 import { clampTick, createTimeline, record, stateAt, truncate, withField, withVar } from "../sim/timeline.ts";
+import { clamp } from "../sim/math.ts";
 import { numVar } from "../sim/vars.ts";
 
 /** 저장을 localStorage 에 보관: def.save.vars 변수(키 arona:<id>)와 진행 저장 슬롯(키 arona:<id>:slot<n>). 시뮬레이션은 시작할 때 값만 받는다 (리플레이에도 기록) */
@@ -133,8 +134,9 @@ function createPlays(game: string) {
   };
 }
 
-/** __engine.shown() 이 기다리는 프레임 수 상한 (넘으면 그리기가 실패하는 것으로 보고 거부한다) */
-const SHOWN_MAX_FRAMES = 600;
+/** __engine.shown() 이 기다리는 시간 상한 ms (넘으면 그리기가 실패하는 것으로 보고 거부한다).
+ *  프레임 수로 세지 않는다: 소프트웨어 GPU(CI)는 큰 3D 화면 한 장에 몇 초가 걸려, 느릴 뿐인 그리기를 실패로 잘못 본다 */
+const SHOWN_MAX_MS = 60_000;
 /** 캔버스 픽셀 수 상한 (2560×1440) */
 const MAX_CANVAS_PIXELS = 2560 * 1440;
 
@@ -272,7 +274,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     shown = undefined; // 지난 판의 화면이 새 판의 화면 전환에 쓰이지 않게
   };
   const keymap = createKeymap(def);
-  const input = createInput(def, canvas, keymap.actionOf, () => audio.unlock(), () => sceneDef(def, state.scene)); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리. 마우스 쓰는 법은 지금 씬의 것
+  const input = createInput(def, canvas, keymap.actionOf, () => audio.unlock(), () => sceneDef(def, state.scene), () => (def.lookSpeed ? clamp(numVar(state.vars, def.lookSpeed), 10, 400) : 100)); // 브라우저 자동재생 정책: 사용자 입력 후에만 소리. 마우스 쓰는 법은 지금 씬의 것
   // 다시 시작 (R, 끝난 화면의 탭·패드 버튼). 온라인 판은 방을 만든 쪽이 새 판을 열어 둘이 함께 다시 시작한다
   const again = () => (online ? online.again() : watch ? startWatch(watch.shared) : reset((seed + 1) | 0));
   addEventListener("keydown", (e) => {
@@ -554,12 +556,13 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     shown: () =>
       new Promise<void>((done, fail) => {
         // 지금 오르는 중인 프레임은 이전 상태일 수 있다: 그 뒤에 그린 프레임까지 두 장이 오른 다음 프레임에 끝낸다
-        let on = renderer, until = (on?.presented() ?? 0) + 2, frames = 0;
+        let on = renderer, until = (on?.presented() ?? 0) + 2;
+        const since = performance.now();
         const wait = () => {
           if (!renderer) return done(); // 화면을 못 그리는 상태 (안내를 띄웠거나 장치를 다시 만드는 중)
           if (renderer !== on) (on = renderer), (until = on.presented() + 2); // 렌더러를 다시 만들었다: 새 렌더러의 프레임으로 다시 센다
           if (on.presented() >= until) return void requestAnimationFrame(() => done());
-          if (++frames > SHOWN_MAX_FRAMES) return fail(new Error(`shown: ${SHOWN_MAX_FRAMES}프레임을 기다려도 화면에 오르지 않았다 (그리기가 실패하고 있다: 콘솔 오류를 본다)`));
+          if (performance.now() - since > SHOWN_MAX_MS) return fail(new Error(`shown: ${SHOWN_MAX_MS / 1000}초를 기다려도 화면에 오르지 않았다 (그리기가 실패하고 있다: 콘솔 오류를 본다)`));
           requestAnimationFrame(wait);
         };
         wait();

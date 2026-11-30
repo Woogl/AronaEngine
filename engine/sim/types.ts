@@ -470,6 +470,8 @@ export interface GameDef {
   musicVolume?: string;
   /** 효과음만의 소리 크기(0~100)를 담은 vars 이름 (volume 과 곱한다). 브라우저 전용 */
   sfxVolume?: string;
+  /** 시점 감도(%, 100 = 기본, 10~400 으로 잘라 쓴다)를 담은 vars 이름: mouseLook 의 마우스·터치 끌기가 이 배율로 돈다 (설정 화면 슬라이더, save.vars 에 넣으면 남는다). 브라우저가 입력 토큰에 곱해 넣으니 리플레이는 그대로다 */
+  lookSpeed?: string;
   /** 키 설정 화면을 여는 이벤트 이름 (보통 설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다 (시뮬레이션은 멈춰 있고, 입력은 여전히 액션 이름) */
   keySettings?: string;
   /** 기록 공유: 판이 끝나면 브라우저가 "기록 공유" 버튼을 띄운다. 그 판(시드·저장값·입력)을 담은 주소를 연 사람은 같은 판을 그대로 다시 본다. text 는 함께 보내는 글 ({변수}·{@키}) */
@@ -484,7 +486,7 @@ export interface GameDef {
   pointer?: boolean;
   /** 마우스 커서 그림 (렌더 전용). 없으면 브라우저 기본 화살표 */
   cursor?: CursorDef;
-  /** true 면 캔버스를 누를 때 마우스를 잠그고 (포인터 잠금, Esc 로 풂) 민 거리가 ctx.mouseLook 으로 들어간다. 터치는 캔버스를 끌면 같은 값이 되고 (화면 크기에 맞춰 마우스 px 로 환산, 빨리 끌면 더 돈다) 짧게 탭하면 마우스 left 다 (1인칭 시점) */
+  /** true 면 캔버스를 누를 때 마우스를 잠그고 (포인터 잠금, Esc 로 풂) 민 거리가 ctx.mouseLook 으로 들어간다. 터치는 캔버스를 끌면 같은 값이 되고 (화면 크기에 맞춰 마우스 px 로 환산) 짧게 탭하면 마우스 left 다 (1인칭 시점) */
   mouseLook?: boolean;
   /** 엔티티를 그리는 순서: 늘 프리팹 z 순이고, 같은 z 안에서 "y" 면 발 자리(pos.y + h/2)가 위쪽인 것부터 (아래쪽이 앞을 가린다: 벨트스크롤·탑다운·아이소). 없으면 같은 z 안에서 번호(생성) 순 */
   drawOrder?: "y";
@@ -528,6 +530,9 @@ export interface ModelSpriteDef {
   model: string;
   /** 모델 단위 1 이 월드 px 몇인가 (기본 1) */
   scale?: number;
+  /** 모델의 모든 재질의 거칠기·금속성을 이 값으로 바꾼다 (없으면 glTF 재질 값) */
+  rough?: number;
+  metal?: number;
 }
 
 /** 가져온 3D 모델 (생성물: `npm run assemble` 이 `models/` 에서 채운다. game.json 에 직접 쓰지 않는다) */
@@ -553,6 +558,9 @@ export interface SolidPart {
   at?: number[]; // 조각 가운데 [x, y, z] (기본 [0, 0, 0])
   turn?: number[]; // 조각을 가운데 둘레로 돌리는 각도 [x 축, y 축, z 축] (도, x → y → z 순서로)
   color: string;
+  /** 재질: 거칠기 0..1 (기본 1, 낮을수록 빛이 또렷하게 반사된다) 와 금속성 0..1 (기본 0, 높을수록 반사가 제 색을 띠고 하늘을 비춘다) */
+  rough?: number;
+  metal?: number;
 }
 
 /** 카메라 (2D). follow 컴포넌트를 가진 엔티티 모두를 감싼 상자의 가운데를 부드럽게 따라간다 (하나면 그 엔티티).
@@ -660,6 +668,21 @@ export interface LightDef {
   fog?: { color: string; start: number; end: number }; // 카메라에서 start 부터 흐려져 end 에서 color 가 된다
   /** 그림자: 바라보는 점 둘레 range(월드 px) 네모 안의 입체가 빛 반대쪽에 그림자를 드리운다. strength 0..1 (기본 0.7) 은 그림자 속에서 줄어드는 빛의 비율 */
   shadow?: { range: number; strength?: number };
+  /** 빛의 색 (기본 #fff): 방향 빛과 고른 빛에 곱한다. 점광원(glow)·unlit 은 그대로라 어두운 빛에서 도드라진다 */
+  color?: string;
+  /** 낮밤: 숫자 변수 clock(0..1 을 돈다)의 값에 따라 이웃한 두 열쇠의 값을 섞는다 (마지막 열쇠 다음은 첫 열쇠). 시계는 게임 시스템이 돌린다 */
+  cycle?: { clock: string; keys: LightKey[] };
+}
+
+/** 낮밤의 한 때: at(0 이상 1 미만, 오름차순)에서의 빛. 적지 않은 값은 light 의 값(하늘은 backdrop.sky) */
+export interface LightKey {
+  at: number;
+  from?: number[];
+  color?: string;
+  ambient?: number;
+  fog?: { color: string; start: number; end: number };
+  /** 하늘 그라데이션 (backdrop.sky 를 대신한다. 열쇠끼리 색 수가 같아야 섞인다) */
+  sky?: string[];
 }
 
 /** 뼈대(스켈레톤) 그림: size 상자 안에 뼈를 잇고, 뼈마다 조각 그림(픽셀아트·PNG·벡터)을 관절 둘레로 돌려 그린다. 뼈대 애니메이션(animations 의 rig)이 뼈를 움직인다. 엔티티 sprite 로만 쓴다 */
@@ -837,7 +860,7 @@ export interface Ctx {
   pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 는 화면 좌표, 이번 틱 시작의 state.camera 로 월드 좌표를 만든다). pointer·stick 은 플레이어가 여럿이면 가진 플레이어 중 번호가 가장 작은 쪽 것
   /** 아날로그 스틱 (터치 조이스틱·게임패드 왼쪽 스틱을 기울인 방향과 세기, 길이 0~1, 아래가 +y). 기울이지 않았으면 undefined. 방향 액션(left/right/up/down)도 함께 눌린다 */
   stick?: Vec;
-  /** def.mouseLook 일 때 이번 틱에 마우스(포인터 잠금)·터치 끌기로 민 거리 (마우스 px, 터치는 화면 짧은 변을 천천히 끌면 700. 오른쪽·아래가 +). 안 밀었으면 undefined. 1인칭 시점 돌리기 */
+  /** def.mouseLook 일 때 이번 틱에 마우스(포인터 잠금)·터치 끌기로 민 거리 (마우스 px, 터치는 화면 짧은 변을 끌면 700, 둘 다 lookSpeed 배율. 오른쪽·아래가 +). 안 밀었으면 undefined. 1인칭 시점 돌리기 */
   mouseLook?: Vec;
   /** n번 플레이어(1부터)만의 입력. 조종 대상을 고르는 시스템은 엔티티의 pawn.player 로 이것을 읽는다 (pawn 이 없는 엔티티는 ctx 의 합친 입력). 없는 번호면 오류 */
   player(n: number): PlayerInput;

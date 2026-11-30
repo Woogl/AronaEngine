@@ -2,7 +2,7 @@
 // 조립(`npm run assemble`)이 읽을 때마다 메모리에서 올리므로 옛 game.json 도 그대로 돈다. 파일을 고쳐 쓰는 것은 `npm run migrate`.
 
 /** 지금 엔진이 읽는 game.json 형식 버전. 형식을 바꾸는 PR 이 1 올리고 MIGRATIONS 에 그 전 버전에서 올리는 함수를 더한다 */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** 조립 전 정의(game.json + 항목 파일을 합친 것, 가져온 그림·Tiled 맵은 아직 이름만)를 한 버전 올린다. 받은 객체를 고쳐도 된다 */
 export type Migration = (def: Record<string, unknown>) => Record<string, unknown>;
@@ -72,8 +72,28 @@ function dropDaily(def: Record<string, unknown>): Record<string, unknown> {
   return rest;
 }
 
+/** 3 → 4: spawner 는 늘 자기 상자(collider) 안에 만든다 (atSelf·"월드 위쪽" 기본 동작이 없어졌다).
+ *  atSelf 스포너는 상자를 0 으로 (그 자리 그대로), 옛 기본 스포너는 월드 폭 상자로 바꾸고 그 스포너를 놓은 initial 자리를 월드 위쪽 가운데로 옮긴다 (타일맵 마커로 둔 것은 옮기지 못한다) */
+function spawnerBox(def: Record<string, unknown>): Record<string, unknown> {
+  const prefabs = rec(def.prefabs), width = typeof rec(def.world).width === "number" ? (rec(def.world).width as number) : 0;
+  const top: string[] = [];
+  for (const [name, pf] of Object.entries(prefabs)) {
+    const p = rec(pf), sp = rec(rec(p.components).spawner);
+    if (!Object.hasOwn(rec(p.components), "spawner")) continue;
+    const self = sp.atSelf === true;
+    delete sp.atSelf;
+    p.collider = { ...rec(p.collider), w: self ? 0 : width, h: 0 };
+    if (!self) top.push(name);
+  }
+  for (const holder of [def, ...Object.values(rec(def.scenes)).map(rec)]) {
+    if (!Array.isArray(holder.initial)) continue;
+    for (const it of holder.initial as unknown[]) if (top.includes(String(rec(it).prefab))) rec(it).pos = { x: width / 2, y: -8 };
+  }
+  return def;
+}
+
 /** 버전 N → N+1 로 올리는 함수 (키 = N) */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: dialogueKitToPrefabs, 2: dropDaily };
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: dialogueKitToPrefabs, 2: dropDaily, 3: spawnerBox };
 
 /** 정의를 target 버전까지 올린다. 이미 그 버전이면 그대로 돌려준다. 버전이 없거나 엔진보다 새것이거나 올릴 길이 없으면 errors 에 */
 export function migrateDef(

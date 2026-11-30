@@ -68,11 +68,11 @@ test("줄을 떼면 풀리며 위로 튀어 오르고, 떨어지기 시작하면
   const me = hero(s.state);
   assert.equal(me.components.tether.on, false, "줄이 풀린다");
   assert.ok(num(me, "height.vz") >= rules.fling - 60, `위로 튀어 오른다 (vz ${num(me, "height.vz")})`);
-  s.within(120, (st) => hero(st).components.glide.on === true, "떨어지기 시작하면 날개를 편다", "up");
+  s.within(120, (st) => hero(st).components.courier.glide === true, "떨어지기 시작하면 날개를 편다", "up");
   s.hold("up", 30);
   const g = hero(s.state);
   assert.equal(g.components.courier.pose, "glide");
-  assert.ok(num(g, "height.vz") >= -Number(g.components.glide.sink) - 1, `천천히 내려간다 (vz ${num(g, "height.vz")})`);
+  assert.ok(num(g, "height.vz") >= -withOf("glide").sink - 1, `천천히 내려간다 (vz ${num(g, "height.vz")})`);
   assert.equal(entitiesWith(s.state, C.wing)[0].components.look.alpha, 1, "날개가 보인다");
 });
 
@@ -143,4 +143,68 @@ test("소포를 다 나르면 이기고 남은 초가 최고 기록이 되며, �
   s.within(100 * def.tickRate, (st) => st.scene !== "play", "가만히 있으면 시간이 다 된다");
   assert.equal(s.state.scene, "lost");
   assert.equal(vars(s.state)[V.best], best);
+});
+
+/** 날개 시험판: 높이 z 에서 vx 로 가는 배달부 하나 (glide 는 gravity 뒤·move3d 앞, ground 면 move3d 뒤) */
+const glider = (on: boolean, vx = 0, z = 3000, ground = false): GameDef => ({
+    ...def,
+    scenes: undefined,
+    startScene: undefined,
+    stream: undefined,
+    tilemap: undefined,
+    camera: { follow: "player", orbit: { distance: 300 } },
+    prefabs: { hero: { components: { player: {}, courier: { glide: on }, height: { z, tall: 40 }, look: { angle: 90 } }, collider: { w: 20, h: 20 }, vel: { x: vx, y: 0 } } },
+    initial: [{ prefab: "hero", pos: { x: 1000, y: 1000 } }],
+    systems: [
+      { use: "gravity", with: { tag: "player", g: 1500, axis: "z" } },
+      ...(ground ? [{ use: "move3d", with: { tag: "player" } }] : []),
+      { use: "glide", with: { tag: "player", sink: 120, brake: 3000, lift: 0.8, cruise: 700, drag: 0.6 } },
+      ...(ground ? [] : [{ use: "move3d", with: { tag: "player" } }]),
+    ],
+  }) as GameDef;
+
+test("날개(glide): 떨어지는 속력을 sink 로 줄이고 줄인 만큼 앞으로 빨라진다, 접으면 빨리 떨어진다", () => {
+  const after = (on: boolean) => {
+    const sc = scenario({ def: glider(on), systems });
+    sc.hold([], 60);
+    const e = hero(sc.state);
+    return { vz: num(e, "height.vz"), z: num(e, "height.z"), vy: e.vel.y };
+  };
+  const on = after(true), off = after(false);
+  assert.ok(Math.abs(on.vz + 120) < 1e-6, `떨어지는 속력이 sink: ${on.vz}`);
+  assert.ok(on.vy > 100, `look.angle 90 쪽(+y)으로 간다 ${on.vy}`);
+  assert.ok(off.vz < -1400 && on.z > off.z + 500, `날개를 접으면 빨리 떨어진다 (${on.z} / ${off.z})`);
+});
+
+test("날개(glide): 가로 속력이 cruise 보다 빠르면 cruise 쪽으로 줄고, 땅에 서면 아무 일도 안 한다", () => {
+  const run = (d: GameDef, ticks: number) => {
+    const sc = scenario({ def: d, systems });
+    sc.hold([], ticks);
+    return hero(sc.state).vel.x;
+  };
+  const fast = run(glider(true, 2000), 240);
+  assert.ok(fast < 900 && fast > 600, `cruise 근처로 준다 ${fast}`);
+  assert.equal(run(glider(true, 2000, 0, true), 30), 2000, "땅 위에서는 줄이지 않는다");
+});
+
+test("하루가 흐른다: 시계가 한낮에서 시작해 돌고, 해가 지면 가로등이 켜진다 (빛과 하늘은 같은 시계로 light.cycle 이 섞는다)", () => {
+  assert.equal(play.light?.cycle?.clock, V.clock);
+  const s = started(), day = withOf("daytime");
+  const clock = () => Number(vars(s.state)[V.clock]);
+  const lampAlpha = () => Number(entitiesWith(s.state, C.lamp)[0].components.look.alpha);
+  const t0 = clock();
+  assert.ok(t0 > 0.4 && t0 < day.dusk, `한낮에 시작한다 (${t0})`);
+  assert.equal(lampAlpha(), 0);
+  s.hold([], 60);
+  assert.ok(Math.abs(clock() - t0 - 60 / day.dayTicks) < 1e-9, "dayTicks 틱에 한 바퀴");
+  // 해가 진 뒤로 건너뛴다 (시계는 State 의 변수 하나다)
+  vars(s.state)[V.clock] = day.dusk + day.fade;
+  s.hold([], 2);
+  assert.equal(lampAlpha(), 1);
+  const lamps = entitiesWith(s.state, C.lamp);
+  assert.ok(lamps.length > 0 && lamps.every((l) => l.components.look.alpha === 1), `둘레에 올라온 가로등 ${lamps.length}개가 모두 켜진다`);
+  // 새벽이 지나면 꺼진다
+  vars(s.state)[V.clock] = day.dawn + 0.01;
+  s.hold([], 2);
+  assert.equal(lampAlpha(), 0);
 });

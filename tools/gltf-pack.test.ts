@@ -93,6 +93,13 @@ test("glb 읽기: 노드는 부모가 앞 번호가 되게 다시 세우고, 스
   assert.equal(m.clips.Lean.seconds, 1);
   assert.equal(m.clips.Lean.tracks[0].node, tip);
   assert.deepEqual(m.materials[0].color, [1, 0.5, 0, 1]);
+  // 재질의 거칠기·금속성: glTF 기본은 둘 다 1, 범위 밖은 자르고, 그림이 적은 값(surface)이 모델 값을 대신한다
+  assert.deepEqual([m.materials[0].rough, m.materials[0].metal], [1, 1]);
+  const shiny = parseGlb(makeGlb({ ...json, materials: [{ pbrMetallicRoughness: { roughnessFactor: 0.25, metallicFactor: 7 } }] }, bin));
+  assert.deepEqual([shiny.materials[0].rough, shiny.materials[0].metal], [0.25, 1]);
+  const last = (v: Float32Array) => [...v.subarray(MESH_VERTEX_FLOATS - 2, MESH_VERTEX_FLOATS)];
+  assert.deepEqual(last(poseModel(shiny, 1)[0].vertices), [0.25, 1]);
+  assert.deepEqual(last(poseModel(shiny, 1, undefined, 0, undefined, { rough: 0.5 })[0].vertices), [0.5, 1]);
   const prim = m.meshes[0].primitives[0];
   assert.deepEqual([...prim.indices], [0, 1, 2, 2, 1, 3]);
   assert.deepEqual([...(prim.joints ?? [])].slice(8, 12), [1, 0, 0, 0]);

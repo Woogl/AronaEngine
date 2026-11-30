@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "cinder-oath",
   "title": "Cinder Oath",
   "description": "잿불 맹세를 지키러 해골이 지키는 골짜기와 폐허를 넘는 3D 소울라이크.",
@@ -9,6 +9,8 @@
   "world": {"width":6000,"height":7200,"background":"#9cb7c9"},
   "view": {"width":960,"height":540},
   "mouseLook": true,
+  "lookSpeed": "lookSpeed",
+  "save": {"vars":["lookSpeed"]},
   "actions": {
     "up": {"keys":["w","ArrowUp"],"label":"앞"},
     "down": {"keys":["s","ArrowDown"],"label":"뒤"},
@@ -16,7 +18,8 @@
     "right": {"keys":["d","ArrowRight"],"label":"오른쪽"},
     "roll": {"keys":[" "],"pad":["B"],"label":"구르기"},
     "attack": {"keys":["j","e"],"pad":["RB","X","A"],"mouse":["left"],"label":"공격"},
-    "start": {"keys":["Enter"," "],"pad":["Start","A"],"mouse":["left"],"label":"시작"}
+    "start": {"keys":["Enter"," "],"pad":["Start","A"],"label":"시작"},
+    "click": {"keys":[],"mouse":["left"],"label":"누르기"}
   },
   "vars": {
     "yaw": 270,
@@ -42,7 +45,8 @@
     "raged": false,
     "won": false,
     "deadTicks": 0,
-    "endTicks": 0
+    "endTicks": 0,
+    "lookSpeed": 100
   },
   "startScene": "title",
   "components": {
@@ -83,8 +87,8 @@
     "k_idle": {"model":"knight","clip":"Idle_A"},
     "k_walk": {"model":"knight","clip":"Walking_A"},
     "k_run": {"model":"knight","clip":"Running_A","speed":1.1},
-    "k_roll": {"model":"knight","clip":"Dodge_Forward","loop":false,"speed":0.8},
-    "k_back": {"model":"knight","clip":"Dodge_Backward","loop":false,"speed":0.8},
+    "k_roll": {"model":"knight","clip":"Roll_Forward","loop":false},
+    "k_back": {"model":"knight","clip":"Roll_Backward","loop":false},
     "k_atk1": {"model":"knight","clip":"Melee_1H_Attack_Slice_Diagonal","loop":false,"speed":1.25},
     "k_atk2": {"model":"knight","clip":"Melee_1H_Attack_Chop","loop":false,"speed":1.25},
     "k_block": {"model":"knight","clip":"Melee_Blocking"},

@@ -16,7 +16,8 @@ test("eval·인라인 끼워 넣기·바깥 주소 연결을 허용하지 않고
   assert.doesNotMatch(csp, /unsafe-eval/);
   assert.doesNotMatch(/script-src [^;]*/.exec(csp)?.[0] ?? "", /unsafe-inline/);
   assert.match(csp, /default-src 'none'/);
-  assert.match(csp, /connect-src data: blob: https:\/\/giscus\.app(;|$)/);
+  assert.match(csp, /connect-src data: blob:(;|$)/);
+  assert.doesNotMatch(csp, /giscus/);
   assert.match(gamePageCsp("<body></body>", "https://records.example.workers.dev/api"), /connect-src [^;]*https:\/\/records\.example\.workers\.dev(;|$)/);
 });
 

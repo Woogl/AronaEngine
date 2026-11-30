@@ -18,12 +18,15 @@ if (!process.argv[2]) rmSync("dist/thumbs", { recursive: true, force: true }); /
 mkdirSync("dist/thumbs", { recursive: true });
 /** 썸네일이 빈 화면이 아니게 될 때까지 기다리는 최대 시간 */
 const FIRST_FRAME_MS = 10_000;
+/** 해시만 보는 재생의 창 크기 */
+const HASH_VIEW = { width: 640, height: 480 };
 const browser = await launchBrowser();
 let firefox: Browser | undefined;
 
 /** 계획을 브라우저에서 재생해 해시를 비교한다. 결과 문자열이 없으면 통과. shoot 은 페이지를 닫기 전에 부른다 */
 async function check(b: Browser, name: string, id: string, plan: ThumbnailPlan, shoot?: (r: Replay) => Promise<void>): Promise<string | undefined> {
-  const r = await openReplay(b, id, plan.seed);
+  // 썸네일을 찍는 재생만 큰 창으로, 해시만 보는 재생은 작은 창으로 (그리기는 그대로 하되 CI 의 소프트웨어 GPU 가 덜 느리게)
+  const r = await openReplay(b, id, plan.seed, shoot ? {} : { view: HASH_VIEW });
   await r.play(plan.inputs);
   const hash = await r.hash();
   await shoot?.(r);

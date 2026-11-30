@@ -67,7 +67,10 @@
     {"prefab":"frame_on_cabinet","pos":{"x":140,"y":378}},
     {"prefab":"title_eye","pos":{"x":240,"y":220}}
   ],
-  "widgets": [{"x":480,"y":360,"menu":[{"text":"새로 시작","emit":"fresh"},{"text":"이어하기","emit":"resume"}]}],
+  "widgets": [
+    {"x":480,"y":330,"menu":[{"text":"새로 시작","emit":"fresh"},{"text":"이어하기","emit":"resume"}]},
+    {"slider":{"var":"lookSpeed","text":"시점 감도 {lookSpeed}%","min":25,"max":300,"step":25},"x":480,"y":446}
+  ],
   "systems": [
     {"use":"focus","with":{"confirm":"confirm","tap":"click","event":"press"}},
     {
@@ -86,7 +89,7 @@
   "hud": [
     {"text":"Locked Study","x":480,"y":150,"align":"center","size":60},
     {"text":"잠긴 서재에서 탈출하라","x":480,"y":205,"align":"center","size":22,"color":"#fff1b8"},
-    {"text":"{saveInfo}","x":480,"y":470,"align":"center","size":16,"color":"#ffffffaa"},
-    {"text":"{bestText}","x":480,"y":498,"align":"center","size":16,"color":"#ffffffaa"}
+    {"text":"{saveInfo}","x":480,"y":492,"align":"center","size":16,"color":"#ffffffaa"},
+    {"text":"{bestText}","x":480,"y":516,"align":"center","size":16,"color":"#ffffffaa"}
   ]
 }

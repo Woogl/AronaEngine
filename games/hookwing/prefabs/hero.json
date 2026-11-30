@@ -5,7 +5,6 @@
     "courier": {},
     "height": {"tall":60,"z":673},
     "tether": {},
-    "glide": {"sink":170,"brake":2600,"lift":0.9,"cruise":620,"drag":0.45},
     "look": {"angle":270},
     "crossfade": {"seconds":0.12}
   },

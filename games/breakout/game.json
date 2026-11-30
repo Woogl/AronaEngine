@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "breakout",
   "title": "Coral Break",
   "description": "산호초 다섯 스테이지의 벽돌을 아이템과 콤보로 부수는 벽돌깨기.",

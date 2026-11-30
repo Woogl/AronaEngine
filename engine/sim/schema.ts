@@ -50,7 +50,19 @@ const camera = obj(
   ["follow"],
 );
 const light = {
-  ...obj({ from: { ...arr(num), description: "빛이 오는 쪽 [x,y,z]" }, ambient: { ...num, description: "빛을 등진 면의 밝기 0..1" }, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]), shadow: { ...obj({ range: { ...num, description: "그림자를 그리는 네모 한 변 (월드 px, 바라보는 점 둘레)" }, strength: { ...num, description: "그림자 진하기 0..1 (기본 0.7)" } }, ["range"]), description: "그림자 (빛 from 반대쪽으로 입체·모델·지형이 드리운다)" } }),
+  ...obj({ from: { ...arr(num), description: "빛이 오는 쪽 [x,y,z]" }, ambient: { ...num, description: "빛을 등진 면의 밝기 0..1" }, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]), shadow: { ...obj({ range: { ...num, description: "그림자를 그리는 네모 한 변 (월드 px, 바라보는 점 둘레)" }, strength: { ...num, description: "그림자 진하기 0..1 (기본 0.7)" } }, ["range"]), description: "그림자 (빛 from 반대쪽으로 입체·모델·지형이 드리운다)" },
+    color: { ...str, description: "빛의 색 (glow·unlit 은 그대로)" },
+    cycle: {
+      ...obj(
+        {
+          clock: { ...str, description: "숫자 vars 이름 (0..1, 게임 시스템이 돌린다)" },
+          keys: { ...arr(obj({ at: num, from: arr(num), color: str, ambient: num, fog: obj({ color: str, start: num, end: num }, ["color", "start", "end"]), sky: arr(str) }, ["at"])), description: "at(0..1 오름차순) 때의 빛·하늘(backdrop.sky 대신). 이웃한 둘을 섞는다" },
+        },
+        ["clock", "keys"],
+      ),
+      description: "낮밤 (예: games/hookwing)",
+    },
+  }),
   description: "3D 빛과 안개 (camera.orbit 씬)",
   [TOPIC]: "3d",
 };
@@ -332,12 +344,14 @@ export function gameSchema(registry: SystemRegistry): S {
                 description: "뼈대 그림: size 상자 안의 뼈들 (부모가 앞에). 뼈대 애니메이션(animations 의 rig)이 움직인다. 엔티티 sprite 로만",
               },
               solids: {
-                ...arr(obj({ shape: { enum: ["box", "ball", "cylinder", "cone"] }, size: { ...arr(num), description: "감싼 상자 [x,y,z]" }, at: { ...arr(num), description: "가운데 [x,y,z]" }, turn: { ...arr(num), description: "돌리기 [x축,y축,z축] 도" }, color: str }, ["shape", "size", "color"])),
+                ...arr(obj({ shape: { enum: ["box", "ball", "cylinder", "cone"] }, size: { ...arr(num), description: "감싼 상자 [x,y,z]" }, at: { ...arr(num), description: "가운데 [x,y,z]" }, turn: { ...arr(num), description: "돌리기 [x축,y축,z축] 도" }, color: str, rough: { ...num, description: "거칠기 0..1 (낮으면 반짝인다)" }, metal: { ...num, description: "금속성 0..1" } }, ["shape", "size", "color"])),
                 description: "3D 그림: 도형을 쌓은 입체 (x 오른쪽·y 앞·z 위, 원점 = 엔티티 발, 앞 = +x). camera.orbit 씬의 엔티티 sprite 로만 (docs/rules/game-3d.md)",
                 [TOPIC]: "3d",
               },
               model: { ...str, description: "가져온 glTF 모델 (models/<이름>.glb)", [TOPIC]: "3d" },
               scale: { ...num, description: "모델 단위 1 = 몇 px (기본 1)", [TOPIC]: "3d" },
+              rough: { ...num, description: "모델 재질의 거칠기·금속성 (없으면 glTF 값. 둘 다 적는다)", [TOPIC]: "3d" },
+              metal: { ...num, [TOPIC]: "3d" },
               size: { ...vec, description: "벡터 그림 상자 크기 (shapes 좌표계)" },
               shapes: arr(
                 obj(
@@ -494,6 +508,7 @@ export function gameSchema(registry: SystemRegistry): S {
         volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
         musicVolume: str,
         sfxVolume: str,
+        lookSpeed: { ...str, description: "시점 감도(%, 100 = 기본)를 담은 vars 이름 (mouseLook)" },
         keySettings: { ...str, description: "키 설정 화면을 여는 이벤트 이름 (설정 메뉴 버튼의 emit). 바꾼 키는 브라우저가 저장한다" },
         share: { ...obj({ text: str }, []), description: "판이 끝나면 기록 공유 버튼" },
         ghost: { ...obj({ tag: str, finish: str }, ["tag", "finish"]), description: "최고 기록 고스트" },

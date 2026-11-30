@@ -683,3 +683,36 @@ test("screen 엔티티는 카메라·배율과 상관없이 view 좌표 그대�
   assert.equal(rect("#00f"), undefined, "월드 엔티티는 카메라를 따른다 (여기서는 화면 밖)");
   assert.ok(cmds.indexOf(cmds.find((c) => c.k === "rect" && c.color === "#0f0")!) > cmds.findIndex((c) => c.k === "text"), "HUD 위");
 });
+
+test("낮밤(light.cycle): 3D 씬의 하늘은 시계 변수로 섞은 색이고, 정의 검증이 열쇠를 본다", () => {
+  const keys = [{ at: 0, sky: ["#000000", "#000000"], color: "#000000" }, { at: 0.5, sky: ["#ffffff", "#ffffff"] }];
+  const d = def({ vars: { score: 7, clock: 0.25 }, camera: { follow: "hero", orbit: { distance: 100 } }, backdrop: { sky: ["#ffffff", "#ffffff"] }, light: { cycle: { clock: "clock", keys } } });
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  const s = createState(d, 1);
+  const sky = buildFrame(d, s).cmds[0];
+  assert.ok(sky.k === "vgradient");
+  assert.deepEqual(sky.colors, ["#808080", "#808080"]);
+  const bad = validateDef({ ...d, light: { color: "red", cycle: { clock: "nope", keys: [{ at: 0.5 }, { at: 0.2, sky: ["#fff"], color: "blue" }] } } }, builtinSystems).join("\n");
+  for (const want of [/light\.color/, /light\.cycle\.clock/, /keys\[1\]\.at/, /keys\[1\]\.color/, /sky 의 색 수/]) assert.match(bad, want);
+});
+
+test("낮밤 검증: 꼴이 틀린 cycle 은 예외 없이 오류로, 섞다가 튀거나 사라지는 열쇠도 막는다", () => {
+  const base = { vars: { score: 7, clock: 0 }, camera: { follow: "hero", orbit: { distance: 100 } } };
+  const errs = (light: unknown, more: Partial<GameDef> = {}) => validateDef(def({ ...base, ...more, light: light as GameDef["light"] }), builtinSystems).join("\n");
+  assert.match(errs({ cycle: { clock: "clock" } }), /keys: 열쇠 둘 이상/);
+  assert.match(errs({ cycle: { clock: "clock", keys: {} } }), /keys: 열쇠 둘 이상/);
+  assert.match(errs({ cycle: { clock: "clock", keys: [{ at: 0, from: ["a", "b", "c"], ambient: "0.5" }, { at: "0.5" }] } }), /keys\[0\]\.from[\s\S]*keys\[0\]\.ambient[\s\S]*keys\[1\]\.at/);
+  assert.match(errs({ cycle: { clock: "clock", keys: [{ at: 0, fog: { color: "#fff", start: 100, end: 100 } }, { at: 0.5, fog: { color: "#fff", start: 0, end: 10 } }] } }), /keys\[0\]\.fog/);
+  assert.match(errs({ cycle: { clock: "clock", keys: [{ at: 0, from: [1, 0, 0] }, { at: 0.5, from: [-1, 0, 0] }] } }), /정반대/);
+  assert.match(errs({ cycle: { clock: "clock", keys: [{ at: 0, fog: { color: "#fff", start: 0, end: 10 } }, { at: 0.5 }] } }), /fog 를 적으려면/);
+  assert.match(errs({ cycle: { clock: "clock", keys: [{ at: 0, sky: ["#fff"] }, { at: 0.5 }] } }), /sky 를 적으려면/);
+  assert.equal(errs({ fog: { color: "#000", start: 0, end: 9 }, cycle: { clock: "clock", keys: [{ at: 0, sky: ["#fff"], fog: { color: "#fff", start: 0, end: 10 } }, { at: 0.5, from: [1, 0, 1] }] } }, { backdrop: { sky: ["#000"] } }), "");
+});
+
+test("재질 검증: 입체 조각과 모델 그림의 rough·metal 은 0~1", () => {
+  const errs = (sprites: GameDef["sprites"]) => validateDef(def({ sprites: { ...def().sprites, ...sprites } }), builtinSystems).join("\n");
+  assert.match(errs({ s: { solids: [{ shape: "box", size: [1, 1, 1], color: "#fff", rough: 2 }] } }), /solids\[0\]\.rough: 0~1/);
+  assert.match(errs({ s: { solids: [{ shape: "box", size: [1, 1, 1], color: "#fff", metal: -1 }] } }), /solids\[0\]\.metal: 0~1/);
+  assert.doesNotMatch(errs({ s: { solids: [{ shape: "box", size: [1, 1, 1], color: "#fff", rough: 0.3, metal: 1 }] } }), /rough|metal/);
+  assert.match(errs({ m: { model: "car", rough: 2, metal: -0.1 } }), /sprites\.m\.rough: 0~1[\s\S]*sprites\.m\.metal: 0~1/);
+});

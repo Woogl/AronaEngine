@@ -28,9 +28,10 @@ const INSTANCE_FLOATS = 17; // 자리 x·y·z + 배율, 자세 쿼터니언 x·y
 const NO_PAINT = [0, 0, 0, 0];
 /** mesh 명령의 바꾸는 색 (rgb + 정도) */
 const paintOf = (c: MeshCmd) => [...parseColor(c.tint ?? "#fff").slice(0, 3), clamp(c.mix ?? 0, 0, 1)];
-const POINT_AT = 36; // uniform 안 점광원 자리 (vec4 x·y·z·r 와 vec4 r·g·b·세기를 MAX_POINT_LIGHTS 개)
+const SUN_AT = 36; // uniform 안 빛의 색 (vec4 r·g·b·0)
+const POINT_AT = 40; // uniform 안 점광원 자리 (vec4 x·y·z·r 와 vec4 r·g·b·세기를 MAX_POINT_LIGHTS 개)
 const SHADOW_AT = POINT_AT + MAX_POINT_LIGHTS * 8; // uniform 안 그림자 행렬 (빛 쪽에서 본 직교 투영 16) 과 그림자 값 (진하기, 켬, 한 칸 크기, 0)
-const UNIFORM_FLOATS = SHADOW_AT + 20; // viewProj 16 + eye 4 + light 4 + fogColor 4 + fog 4 + 점광원 수 4 + 점광원들 + 그림자
+const UNIFORM_FLOATS = SHADOW_AT + 20; // viewProj 16 + eye 4 + light 4 + fogColor 4 + fog 4 + 점광원 수 4 + 빛의 색 4 + 점광원들 + 그림자
 /** 그림자 지도 한 변 (텍셀). 바라보는 점 둘레 light.shadow.range 네모를 이 크기로 나눈다 */
 const SHADOW_SIZE = 2048;
 /** 그림자 지도의 깊이: 빛 쪽으로 range 의 이 배수만큼 물러난 자리에서 그 두 배 깊이까지 (높은 벽·나무도 그림자를 드리운다) */
@@ -44,7 +45,7 @@ const depthRange = (dist: number): [number, number] => {
 
 const SHADER = /* wgsl */ `
 struct Point { at: vec4f, color: vec4f };
-struct U { viewProj: mat4x4f, eye: vec4f, light: vec4f, fogColor: vec4f, fog: vec4f, count: vec4f, points: array<Point, ${MAX_POINT_LIGHTS}>, shadowProj: mat4x4f, shadow: vec4f };
+struct U { viewProj: mat4x4f, eye: vec4f, light: vec4f, fogColor: vec4f, fog: vec4f, count: vec4f, sun: vec4f, points: array<Point, ${MAX_POINT_LIGHTS}>, shadowProj: mat4x4f, shadow: vec4f };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var shadowMap: texture_depth_2d;
 @group(0) @binding(2) var shadowSamp: sampler_comparison;
@@ -60,8 +61,9 @@ struct VIn {
   @location(6) uv: vec2f,
   @location(7) lit: f32,
   @location(8) paint: vec4f, // 바꾸는 색 rgb + 정도 (0 = 그대로)
+  @location(9) surface: vec2f, // 재질: 거칠기, 금속성
 };
-struct VOut { @builtin(position) clip: vec4f, @location(0) normal: vec3f, @location(1) color: vec4f, @location(2) world: vec3f, @location(3) uv: vec2f, @location(4) lit: f32, @location(5) paint: vec4f };
+struct VOut { @builtin(position) clip: vec4f, @location(0) normal: vec3f, @location(1) color: vec4f, @location(2) world: vec3f, @location(3) uv: vec2f, @location(4) lit: f32, @location(5) paint: vec4f, @location(6) surface: vec2f };
 
 fn spin(q: vec4f, p: vec3f) -> vec3f {
   return p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p);
@@ -77,6 +79,7 @@ fn spin(q: vec4f, p: vec3f) -> vec3f {
   o.uv = v.uv;
   o.lit = v.lit;
   o.paint = v.paint;
+  o.surface = v.surface;
   return o;
 }
 
@@ -96,23 +99,46 @@ fn sunlit(world: vec3f, n: vec3f) -> f32 {
   return select(1.0, mix(sum / 9.0, 1.0, edge), inside);
 }
 
+// 반사광 (블린-퐁): power 가 클수록 좁다. gain 은 fs 가 한 번 계산한 세기 (거칠기 1 이면 0)
+fn shine(n: vec3f, toEye: vec3f, toLight: vec3f, power: f32, gain: f32) -> f32 {
+  let h0 = toEye + toLight;
+  let h = h0 / max(length(h0), 0.000001);
+  return gain * pow(max(dot(n, h), 0.0), power) * max(dot(n, toLight), 0.0);
+}
+
 @fragment fn fs(o: VOut) -> @location(0) vec4f {
   let n = normalize(o.normal);
   let vis = 1.0 - u.shadow.x * (1.0 - sunlit(o.world, n));
   let direct = max(dot(n, u.light.xyz), 0.0) * vis;
   let sky = 0.75 + 0.25 * (0.5 + 0.5 * n.z); // 고른 빛: 하늘을 보는 면이 조금 더 밝다
   let base = mix(o.color.rgb * textureSample(tex, samp, o.uv).rgb, o.paint.rgb, o.paint.a); // 2D 의 tint·mix 와 같이 빛 받기 전 색을 바꾼다
-  var light = vec3f(u.light.w * sky + (1.0 - u.light.w) * direct);
+  // 재질: gloss = 1 − 거칠기. 금속은 반사가 제 색을 띠고, 매끈한 금속일수록 퍼지는 빛(바탕색)이 줄고 둘레를 비춘다
+  let gloss = 1.0 - clamp(o.surface.x, 0.0, 1.0);
+  let metal = clamp(o.surface.y, 0.0, 1.0);
+  let toEye = normalize(u.eye.xyz - o.world);
+  let f0 = mix(vec3f(0.04), base, metal);
+  let power = exp2(1.0 + 7.0 * gloss);
+  let gain = gloss * gloss * (power + 8.0) / 25.0; // 거칠기가 낮을수록 좁고 밝다. 거칠기 1 이면 0 이라 반사 없는 면은 예전 그대로다
+  var light = u.sun.rgb * (u.light.w * sky + (1.0 - u.light.w) * direct); // 빛의 색은 방향 빛·고른 빛에만 (점광원은 제 색)
+  var gleam = u.sun.rgb * ((1.0 - u.light.w) * vis * shine(n, toEye, u.light.xyz, power, gain));
   // 점광원: 반지름까지 제곱으로 흐려지고, 빛을 등진 면도 조금 받는다 (바닥이 고르게 물든다)
   for (var i = 0u; i < u32(u.count.x); i++) {
     let p = u.points[i];
     let d = p.at.xyz - o.world;
     let dist = length(d);
     let fall = clamp(1.0 - dist / max(p.at.w, 0.000001), 0.0, 1.0);
-    let face = 0.35 + 0.65 * max(dot(n, d / max(dist, 0.000001)), 0.0);
+    let toLight = d / max(dist, 0.000001);
+    let face = 0.35 + 0.65 * max(dot(n, toLight), 0.0);
     light += p.color.rgb * (p.color.w * fall * fall * face);
+    gleam += p.color.rgb * (p.color.w * fall * fall * shine(n, toEye, toLight, power, gain));
   }
-  var rgb = base * mix(vec3f(1.0), light, o.lit); // unlit(lit 0) 은 제 색 그대로
+  // 둘레 비침: 비스듬히 볼수록(프레넬) 반사된 쪽의 하늘빛을 띤다 (위를 비추면 밝고 땅을 비추면 어둡다)
+  let bounce = reflect(-toEye, n);
+  let rim = pow(clamp(1.0 - dot(n, toEye), 0.0, 1.0), 5.0);
+  let around = u.sun.rgb * (0.2 + 0.6 * clamp(0.5 + 0.5 * bounce.z, 0.0, 1.0));
+  let mirror = (f0 * 0.6 + (vec3f(1.0) - f0) * rim) * gloss * gloss * around;
+  let lit3 = base * light * (1.0 - 0.5 * metal * gloss) + mix(vec3f(1.0), base, metal) * gleam + mirror;
+  var rgb = mix(base, lit3, o.lit); // unlit(lit 0) 은 제 색 그대로
   if (u.fogColor.a > 0.5) {
     let d = distance(o.world, u.eye.xyz);
     rgb = mix(rgb, u.fogColor.rgb, clamp((d - u.fog.x) / max(u.fog.y - u.fog.x, 0.000001), 0.0, 1.0));
@@ -124,7 +150,7 @@ fn sunlit(world: vec3f, n: vec3f) -> f32 {
 // 그림자 지도 그리기: 빛 쪽 직교 투영으로 깊이만 적는다 (꼭짓점 배치는 본 셰이더와 같다)
 const SHADOW_SHADER = /* wgsl */ `
 struct Point { at: vec4f, color: vec4f };
-struct U { viewProj: mat4x4f, eye: vec4f, light: vec4f, fogColor: vec4f, fog: vec4f, count: vec4f, points: array<Point, ${MAX_POINT_LIGHTS}>, shadowProj: mat4x4f, shadow: vec4f };
+struct U { viewProj: mat4x4f, eye: vec4f, light: vec4f, fogColor: vec4f, fog: vec4f, count: vec4f, sun: vec4f, points: array<Point, ${MAX_POINT_LIGHTS}>, shadowProj: mat4x4f, shadow: vec4f };
 @group(0) @binding(0) var<uniform> u: U;
 fn spin(q: vec4f, p: vec3f) -> vec3f {
   return p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p);
@@ -208,7 +234,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
     module,
     entryPoint: "vs",
     buffers: [
-      { arrayStride: MESH_VERTEX_FLOATS * 4, attributes: [...[0, 1, 2].map((l) => ({ shaderLocation: l, offset: l * 12, format: "float32x3" as GPUVertexFormat })), { shaderLocation: 6, offset: 36, format: "float32x2" as GPUVertexFormat }] },
+      { arrayStride: MESH_VERTEX_FLOATS * 4, attributes: [...[0, 1, 2].map((l) => ({ shaderLocation: l, offset: l * 12, format: "float32x3" as GPUVertexFormat })), { shaderLocation: 6, offset: 36, format: "float32x2" as GPUVertexFormat }, { shaderLocation: 9, offset: 44, format: "float32x2" as GPUVertexFormat }] },
       { arrayStride: INSTANCE_FLOATS * 4, stepMode: "instance", attributes: [...[3, 4, 5].map((l) => ({ shaderLocation: l, offset: (l - 3) * 16, format: "float32x4" as GPUVertexFormat })), { shaderLocation: 7, offset: 48, format: "float32" as GPUVertexFormat }, { shaderLocation: 8, offset: 52, format: "float32x4" as GPUVertexFormat }] },
     ],
   };
@@ -252,18 +278,19 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
     return m;
   };
   // 모델: 삼각형 번호와 텍스처는 모델마다 한 번, 꼭짓점은 자세마다. 자세 버퍼는 프레임마다 다시 쓴다 (slots: 이번 프레임에 쓴 수)
-  const loaded = new Map<string, { textures: GPUBindGroup[]; indices: GPUBuffer[]; rest: Map<number, Part[]>; slots: GPUBuffer[][]; used: number }>();
+  const loaded = new Map<string, { textures: GPUBindGroup[]; indices: GPUBuffer[]; rest: Map<string, Part[]>; slots: GPUBuffer[][]; used: number }>();
   const modelParts = (sp: ModelSpriteDef, pose: MeshCmd["pose"]): Part[] => {
     const src = Object.hasOwn(models, sp.model) ? models[sp.model] : undefined;
     if (!src) return [];
     let m = loaded.get(sp.model);
     if (!m) loaded.set(sp.model, (m = { textures: src.images.map((im) => (im ? textureOf(im) : white)), indices: [], rest: new Map(), slots: [], used: 0 }));
     const scale = sp.scale ?? 1, clip = pose && Object.hasOwn(src.gltf.clips, pose.clip) ? src.gltf.clips[pose.clip] : undefined;
-    const fixed = clip ? undefined : m.rest.get(scale); // 쉬는 자세는 배율마다 한 번만 만든다
+    const surface = { rough: sp.rough, metal: sp.metal }, restKey = `${scale}|${sp.rough}|${sp.metal}`;
+    const fixed = clip ? undefined : m.rest.get(restKey); // 쉬는 자세는 배율·재질마다 한 번만 만든다
     if (fixed) return fixed;
     const fc = clip && pose?.from && Object.hasOwn(src.gltf.clips, pose.from.clip) ? src.gltf.clips[pose.from.clip] : undefined;
     const from = fc && pose?.from ? { clip: fc, seconds: clipTime(fc, pose.from.seconds, pose.from.loop), mix: pose.from.mix } : undefined;
-    const posed = poseModel(src.gltf, scale, clip, clip && pose ? clipTime(clip, pose.seconds, pose.loop) : 0, from);
+    const posed = poseModel(src.gltf, scale, clip, clip && pose ? clipTime(clip, pose.seconds, pose.loop) : 0, from, surface);
     const slot = clip ? (m.slots[m.used] ??= []) : [];
     if (clip) m.used++;
     const parts = posed.map((p, i): Part => {
@@ -272,7 +299,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
       return { buffer: (slot[i] = upload(p.vertices, BUF.VERTEX, slot[i])), count: p.indices.length, index: m.indices[i], texture: image === undefined ? white : (m.textures[image] ?? white) };
     });
     bounds.set(parts, boundOf(posed.map((p) => p.vertices)));
-    if (!clip) m.rest.set(scale, parts);
+    if (!clip) m.rest.set(restKey, parts);
     return parts;
   };
   let instances = new Float32Array(INSTANCE_FLOATS * 256);
@@ -317,6 +344,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         if (l.fog) u.set([...parseColor(l.fog.color).slice(0, 3), 1, l.fog.start, l.fog.end, 0, 0], 24);
         const points = (l.points ?? []).slice(0, MAX_POINT_LIGHTS);
         u[32] = points.length;
+        u.set(parseColor(l.color).slice(0, 3), SUN_AT);
         points.forEach((p, k) => u.set([p.x, p.y, p.z, p.r, ...parseColor(p.color).slice(0, 3), p.strength], POINT_AT + k * 8));
         const sm = shade ? shadowProjection(view, shade.range) : undefined;
         if (shade && sm) u.set([...sm, shade.strength, 1, 1 / (SHADOW_SIZE * SHADOW_DEPTH * 2), 0], SHADOW_AT);
@@ -325,7 +353,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         const draws: Draw[] = [];
         // 묶는 열쇠: 입체·지형은 정의 그 자체, 모델은 그림 + 자세 (같은 시간의 같은 클립이면 꼭짓점을 함께 쓴다)
         const partsOf = (c: MeshCmd) => ("model" in c.mesh ? modelParts(c.mesh, c.pose) : meshOf(c.mesh));
-        const keyOf = (c: MeshCmd): object | string => (!("model" in c.mesh) ? c.mesh : `${c.mesh.model}|${c.mesh.scale ?? 1}|${c.pose ? `${c.pose.clip}|${c.pose.loop}|${Math.round(c.pose.seconds / POSE_STEP)}${c.pose.from ? `|${c.pose.from.clip}|${c.pose.from.loop}|${Math.round(c.pose.from.seconds / POSE_STEP)}|${Math.round(c.pose.from.mix * 32)}` : ""}` : ""}`);
+        const keyOf = (c: MeshCmd): object | string => (!("model" in c.mesh) ? c.mesh : `${c.mesh.model}|${c.mesh.scale ?? 1}|${c.mesh.rough}|${c.mesh.metal}|${c.pose ? `${c.pose.clip}|${c.pose.loop}|${Math.round(c.pose.seconds / POSE_STEP)}${c.pose.from ? `|${c.pose.from.clip}|${c.pose.from.loop}|${Math.round(c.pose.from.seconds / POSE_STEP)}|${Math.round(c.pose.from.mix * 32)}` : ""}` : ""}`);
         const groups = new Map<object | string, MeshCmd[]>();
         for (const c of cmds) groups.get(keyOf(c))?.push(c) ?? groups.set(keyOf(c), [c]);
         const clear: { c: MeshCmd; k: number; far: number }[] = []; // 비치는 입체 (명령, 그 안 번호, 눈에서의 거리²)
