@@ -21,7 +21,6 @@ const walk = (step: (s: State) => string | undefined): Policy => (s, d) => {
 };
 /** 끝낸 단계 수만큼 목록을 따라간다 */
 const chain = (...ids: string[]) => walk((s) => ids[Number(vars(s)[V.stage])]);
-/** 숨은 점 가운데 보이는 것 (깃발 색 → 수) */
 /** 불이 켜져 보이는 색초(flame.of 가 seal…) 이름들 */
 function litSeals(s: State): string[] {
   const out: string[] = [];
@@ -31,6 +30,7 @@ function litSeals(s: State): string[] {
   }
   return out;
 }
+/** 숨은 점 가운데 보이는 것 (깃발 색 → 수) */
 function dots(s: State): Record<string, number> {
   const out: Record<string, number> = {};
   for (const t of s.ecs.tables.filter((x) => x.components.includes(C.mark))) {

@@ -1197,7 +1197,7 @@
     {"text":"우승!","x":480,"y":120,"align":"center","size":72,"color":"#ffe14a"},
     {"text":"기록 {finishText}   가장 빠른 바퀴 {bestText}","x":480,"y":200,"align":"center","size":24},
     {"text":"최고 기록 {recordText}","x":480,"y":236,"align":"center","size":20,"color":"#2ef9ff"},
-    {"text":"Enter · A · 클릭으로 처음으로","x":480,"y":486,"align":"center","size":22}
+    {"text":"{@again}","x":480,"y":486,"align":"center","size":22}
   ],
   "bgm": "title"
 }

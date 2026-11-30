@@ -72,6 +72,6 @@
     {"text":"■ 남은 유물","x":200,"y":206,"align":"center","size":10,"color":"#62d0ff"},
     {"text":"▮ 문","x":265,"y":206,"align":"center","size":10,"color":"#d9a441"},
     {"text":"■ 첨탑의 주인","x":345,"y":206,"align":"center","size":10,"color":"#ff4a3a"},
-    {"text":"지도 버튼(M)으로 닫기","x":240,"y":222,"align":"center","size":10,"color":"#9fb3b0"}
+    {"text":"{@mapClose}","x":240,"y":222,"align":"center","size":10,"color":"#9fb3b0"}
   ]
 }

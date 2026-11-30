@@ -669,6 +669,7 @@ function openMenu(ctx: Ctx, p: P, cat: string) {
   closePanel(ctx);
   const v = vars(ctx.game);
   v[V.mode] = "menu";
+  v[V.menuCat] = cat;
   v[V.msg] = ""; // 안내 글이 창 제목을 덮지 않게
 
   const vw = ctx.def.view?.width ?? 960;
@@ -712,7 +713,7 @@ function openBuild(ctx: Ctx, p: P, ride: number, coaster = coasterOf(p, getStr(c
     ctx.setField(id, "label.text", `${el.key} ${el.name}`);
     ctx.setField(id, "pick.key", `el:${k}`);
   });
-  const extra: [string, string][] = [["undo", "← 되돌리기"], ["finish", "F 완성·개장"], ["leave", "나가기"], ["demolish", "철거"]];
+  const extra: [string, string][] = [["undo", "← 되돌리기"], ["finish", "{@finishBtn}"], ["leave", "나가기"], ["demolish", "철거"]];
   extra.forEach(([k, t], i) => {
     const id = ctx.spawn(k === "finish" ? "el_go" : "el_btn", { pos: at(keys.length + i) });
     ctx.setField(id, "label.text", t);
@@ -1615,7 +1616,7 @@ function placeCoaster(ctx: Ctx, p: P, c: CoasterDef, tx: number, ty: number) {
   const ride = buildStation(ctx, p, lot, c);
   ctx.emit(p.events.build, ride);
   openBuild(ctx, p, ride, c);
-  say(ctx, "역에서 트랙을 이어 가 한 바퀴 돌아오세요 (아래 조각 버튼·숫자 키)", 300);
+  say(ctx, "역에서 트랙을 이어 가 한 바퀴 돌아오세요 ({@trackHow})", 300);
 }
 
 // ───────────────────────── 돈·평점·목표 ─────────────────────────
@@ -1797,7 +1798,7 @@ function worldClick(ctx: Ctx, p: P) {
   const v = vars(ctx.game), tool = String(v[V.tool]), tx = v[V.cx], ty = v[V.cy], tile = p.tile;
   if (tool.startsWith("shop:")) {
     const s = shopOf(p, tool.slice(5));
-    if (s && placeShop(ctx, p, s, tx, ty)) say(ctx, `${s.name} 을(를) 놓았어요 (계속 놓거나 Esc)`);
+    if (s && placeShop(ctx, p, s, tx, ty)) say(ctx, `${s.name} 을(를) 놓았어요 ({@keepOrStop})`);
     return;
   }
   if (tool.startsWith("coaster:")) {
@@ -1866,6 +1867,14 @@ function numberKeys(ctx: Ctx, p: P) {
     } else if (i < TOOLS.length) useTool(ctx, p, TOOLS[i][0]);
   });
 }
+/** 게임패드의 짓기 버튼: 짓기 창이 없으면 첫 짓기 창, 열려 있으면 다음 짓기로 (숫자 키 대신) */
+function nextTool(ctx: Ctx, p: P) {
+  const v = vars(ctx.game);
+  if (v[V.mode] === "build") return;
+  const menus = TOOLS.filter(([k]) => k !== "staff"); // 청소부 고용은 창 없이 바로 돈을 쓰므로 돌아가며 열지 않는다
+  const i = v[V.mode] === "menu" ? menus.findIndex(([k]) => k === v[V.menuCat]) : -1;
+  useTool(ctx, p, menus[(i + 1) % menus.length][0]);
+}
 /** 패널 글 (정보 창은 매 틱 새로) */
 function refreshInfo(ctx: Ctx, p: P) {
   const v = vars(ctx.game);
@@ -1875,10 +1884,10 @@ function refreshInfo(ctx: Ctx, p: P) {
 }
 function hint(ctx: Ctx): string {
   const v = vars(ctx.game), tool = String(v[V.tool]);
-  if (v[V.mode] === "build") return "숫자·Z·X 또는 단추: 트랙 조각 · Backspace: 되돌리기 · F: 완성·개장 · Esc: 나가기";
-  if (v[V.mode]) return "Enter·클릭: 고르기 · Esc: 닫기";
-  if (tool) return "클릭·Space: 놓기 · Esc·오른쪽 클릭: 그만";
-  return "클릭: 살펴보기 · 1~6: 짓기 · Q/E: 돌리기 · 휠: 확대 · Tab: 빠르게 · H: 도움말";
+  if (v[V.mode] === "build") return "{@hintBuild}";
+  if (v[V.mode]) return "{@hintMenu}";
+  if (tool) return "{@hintPlace}";
+  return "{@hintIdle}";
 }
 
 // ───────────────────────── 타이틀 데모 ─────────────────────────
@@ -1930,7 +1939,7 @@ function setupPlay(ctx: Ctx, p: P) {
     const s = shopOf(p, shop);
     if (s) placeShop(ctx, p, s, x, y, true);
   }
-  say(ctx, "어서 와요! 1 키나 왼쪽 단추로 첫 롤러코스터를 지어 보세요", 420);
+  say(ctx, "{@welcome}", 420);
 }
 function resetVars(ctx: Ctx, p: P) {
   const v = vars(ctx.game);
@@ -1959,6 +1968,7 @@ const park = system(
       if (v[V.mode] !== "menu" && v[V.mode] !== "info") moveCursor(ctx, p);
       for (const ev of ctx.events(p.ui.pick)) onPick(ctx, p, getStr(ctx, ev.a, F.pick.key));
       numberKeys(ctx, p);
+      if (ctx.pressed.has("tools")) nextTool(ctx, p);
       if (v[V.mode] === "build" && ctx.pressed.has("undo")) buildAction(ctx, p, "undo");
       if (v[V.mode] === "build" && ctx.pressed.has("done")) buildAction(ctx, p, "finish");
       if (ctx.pressed.has("back")) {

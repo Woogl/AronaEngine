@@ -216,7 +216,7 @@
         "blocks": "block",
         "tint": "#ffe9a0",
         "mix": 0.1,
-        "prompt": "E · 클릭: {say}",
+        "prompt": "{@promptUse}: {say}",
         "says": {
           "cauldronLight": "장작에 불 붙이기",
           "cauldronPour": "솥에 병 붓기",
@@ -333,7 +333,7 @@
           {"text":"문 맞은편 벽의 부러진 검은 헐겁게 걸려 있습니다","until":["blade"]},
           {"text":"부러진 검을 솥 옆 쇠창살 틈에 끼워 보세요","until":["grate"]},
           {"text":"쇠창살 밑의 열쇠를 주우세요","until":["key"]},
-          {"text":"열쇠는 금화 더미 옆 궤짝에 맞습니다","until":["chest"]},
+          {"text":"열쇠는 방 구석의 잠긴 궤짝에 맞습니다","until":["chest"]},
           {"text":"궤짝 안의 양피지를 꺼내 읽어 보세요","until":["recipe"]},
           {"text":"통에 꽂힌 횃불을 집으세요","until":["torch"]},
           {"text":"횃불은 책상의 촛불에 대면 붙습니다","until":["lit"]},
@@ -345,7 +345,7 @@
         ],
         "hintTicks": 420,
         "nudgeTicks": 7200,
-        "nudge": "막혔나요? H 를 누르면 힌트가 나옵니다",
+        "nudge": "{@nudge}",
         "hint": "힌트: {text}",
         "saveSlot": 1
       }
@@ -359,6 +359,6 @@
     {"text":"{hint}","x":480,"y":40,"align":"center","size":18,"color":"#bfe3ff"},
     {"text":"{timeText}","x":940,"y":30,"align":"right","size":18,"color":"#ffffffcc"},
     {"text":"{handText}","x":20,"y":494,"size":16,"color":"#fff1b8"},
-    {"text":"Tab 가방 · H 힌트","x":20,"y":520,"size":15,"color":"#ffffff99"}
+    {"text":"{@keysHud}","x":20,"y":520,"size":15,"color":"#ffffff99"}
   ]
 }

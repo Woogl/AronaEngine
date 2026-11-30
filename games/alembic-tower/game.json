@@ -22,6 +22,13 @@
     "bag": {"keys":["Tab","i"],"pad":["Y"],"label":"가방"},
     "hint": {"keys":["h"],"pad":["X"],"label":"힌트"}
   },
+  "locale": {
+    "strings": {
+      "promptUse": {"keys":"E · 클릭","touch":"조사 버튼","pad":"A"},
+      "nudge": {"keys":"막혔나요? H 를 누르면 힌트가 나옵니다","touch":"막혔나요? 힌트 버튼을 누르면 힌트가 나옵니다","pad":"막혔나요? X 를 누르면 힌트가 나옵니다"},
+      "keysHud": {"keys":"Tab 가방 · H 힌트","touch":"화면을 끌어 둘러보기","pad":"Y 가방 · X 힌트"}
+    }
+  },
   "vars": {
     "yaw": 270,
     "pitch": 8,
