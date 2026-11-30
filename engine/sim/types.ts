@@ -492,6 +492,10 @@ export interface GameDef {
   backdrop?: BackdropDef;
   /** 이벤트 타입 → 화면 흔들림 세기(px). 브라우저 전용 */
   shake?: Record<string, number>;
+  /** 이벤트 타입 → 히트스톱 ms: 그 이벤트가 난 틱 뒤 시뮬레이션을 잠깐 세운다 (때린 순간의 무게. 겹치면 긴 쪽, 온라인 판은 안 한다). 브라우저 전용 */
+  hitStop?: Record<string, number>;
+  /** 이벤트 타입 → 진동 ms (지원하는 휴대폰만, 남의 기록을 볼 때는 안 한다). 브라우저 전용 */
+  vibrate?: Record<string, number>;
   /** 씬이 바뀔 때의 화면 전환 (씬마다 덮어쓸 수 있다). 브라우저 전용 */
   transition?: TransitionDef;
   /** 이벤트 타입 → 그 이벤트가 나면 트는 화면 전환 (죽음·되살아남·스테이지 클리어). 전환 중이면 새로 틀지 않는다. 브라우저 전용 */
