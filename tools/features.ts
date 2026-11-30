@@ -9,7 +9,8 @@ const POST: Record<keyof PostDef, string> = { bloom: "블룸", vignette: "비네
 
 /** 게임 폴더 파일에서만 알 수 있는 것 (게임 목록을 만드는 도구가 읽는다) */
 export interface GameFiles {
-  tiledMaps: boolean; // maps/*.json (Tiled 맵)
+  tiledMaps: boolean; // tilemap {"tiled"} 이 maps/*.json (Tiled 맵) 을 가리킨다
+  cityMaps: boolean; // tilemap {"city"} 이 maps/*.json (도시 레시피) 을 가리킨다
   aseprite: boolean; // images/*.json (Aseprite 내보내기)
   pushInCode: boolean; // 게임 코드(게임 폴더의 *.ts)에 ctx.push( 가 있다 (글자로 찾는 추정: 모듈 안에서 부르는 push 는 못 본다)
 }
@@ -21,7 +22,19 @@ export function gameFiles(dir: string): GameFiles {
     .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
     .map((f) => readFileSync(`${dir}/${f}`, "utf8"))
     .join("\n");
-  return { tiledMaps: json(MAPS_DIR), aseprite: json(IMAGES_DIR), pushInCode: /\bctx\.push\(/.test(code) };
+  // maps/ 의 맵이 어느 꼴인지는 game.json·씬 파일의 tilemap 이 적은 열쇠로 안다
+  const files = [`${dir}/game.json`, ...(existsSync(`${dir}/scenes`) ? readdirSync(`${dir}/scenes`).map((f) => `${dir}/scenes/${f}`) : [])];
+  const holders = files.flatMap((f): unknown[] => {
+    try {
+      const raw = JSON.parse(readFileSync(f, "utf8")) as { tilemap?: unknown; scenes?: Record<string, { tilemap?: unknown }> };
+      return [raw.tilemap, ...Object.values(raw.scenes ?? {}).map((sc) => sc?.tilemap)];
+    } catch {
+      return []; // 깨진 JSON 은 조립이 오류로 알린다
+    }
+  });
+  const keyed = (key: string) => holders.some((t) => typeof t === "object" && t !== null && Object.hasOwn(t, key));
+  const maps = json(MAPS_DIR);
+  return { tiledMaps: maps && keyed("tiled"), cityMaps: maps && keyed("city"), aseprite: json(IMAGES_DIR), pushInCode: /\bctx\.push\(/.test(code) };
 }
 
 /** 게임이 쓰는 엔진 기능 이름들 (목록에 보이는 순서) */
@@ -63,6 +76,7 @@ export function engineFeatures(def: GameDef, files: GameFiles): string[] {
   add(legend.some((t) => t.autotile), "오토타일");
   add(legend.some((t) => [t.sprite, ...(t.autotile?.rules.map((r) => r.sprite) ?? [])].some((n) => n && def.animations?.[n])), "애니메이션 타일");
   add(files.tiledMaps, "Tiled 맵");
+  add(files.cityMaps, "도시 생성기");
   add(withs("overlap", "enterEvent") || withs("overlap", "exitEvent"), "트리거 영역");
   add(withs("shoot", "lineOfSight", (v) => v === true), "시야 판정");
   // 흐름·UI
