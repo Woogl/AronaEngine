@@ -11,7 +11,7 @@ import { pictureCmds, spriteSize, type Look } from "./picture.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { rigCmds, rigPose, type Pose } from "./rig.ts";
 import { sceneDef, scenePost, streamFar } from "./world.ts";
-import type { FrameAnimDef, BackdropDef, Blend, GameDef, PostDef, TransitionDef, HudItem, ImageSpriteDef, IsoDef, ModelSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, TerrainDef, TilemapDef, Vec } from "./types.ts";
+import type { FrameAnimDef, BackdropDef, Blend, GameDef, InputDevice, PostDef, TransitionDef, HudItem, ImageSpriteDef, IsoDef, ModelSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, TerrainDef, TilemapDef, Vec } from "./types.ts";
 
 /** 섞는 방식 이름들 (Blend, 검증기·렌더러가 쓴다) */
 export const BLEND_MODES: readonly Blend[] = ["normal", "add", "multiply", "screen"];
@@ -176,7 +176,7 @@ function backdrop(out: DrawCmd[], def: GameDef, bd: BackdropDef, cam: Vec, zoom:
 export type MeasureText = (text: string, size: number) => number;
 const roughMeasure: MeasureText = (text, size) => text.length * size * 0.6;
 
-function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: MeasureText) {
+function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: MeasureText, device: InputDevice) {
   const num = (name: string) => Number(shownVar(s, name) ?? 0); // 검증기가 숫자 변수만 받는다
   const size = h.size ?? 16;
   const icon = h.icon && def.sprites?.[h.icon];
@@ -195,7 +195,7 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
     if (f > 0) out.push({ k: "rect", x: h.x, y: h.y, w: b.w * f, h: b.h, color: h.color ?? "#fff" });
     return;
   }
-  const text = renderText(def, s, h.text ?? "");
+  const text = renderText(def, s, h.text ?? "", device);
   const tw = measure(text, size) + (icon ? iconW + 4 : 0);
   let x = h.align === "right" ? h.x - tw : h.align === "center" ? h.x - tw / 2 : h.x;
   if (icon) {
@@ -219,15 +219,15 @@ export function cursorCmds(baseDef: GameDef, s: State, pt: Vec, aspect?: number)
 }
 
 /**
- * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.aspect: 창 비율 (가로/세로, view.expand 면 view 둘레를 더 그린다), opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.overlay: 어둠(dark) 위에 그릴 월드 좌표 명령 (디버그 히트박스), opts.measure: 글자 너비.
+ * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.aspect: 창 비율 (가로/세로, view.expand 면 view 둘레를 더 그린다), opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.overlay: 어둠(dark) 위에 그릴 월드 좌표 명령 (디버그 히트박스), opts.measure: 글자 너비, opts.device: 사람이 마지막으로 쓴 입력 장치 (조작 안내 글을 고른다, 기본 keys).
  * 아래에 깔린 씬(s.below)부터 차례로 그리고 현재 씬을 맨 위에 덧그린다. 씬마다 자기 카메라와 자기 시계(sceneTick)를 쓰므로 멈춘 씬의 애니메이션은 멈춘 프레임에 서 있다
  */
-export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; shake?: Vec; world?: DrawCmd[]; overlay?: DrawCmd[]; measure?: MeasureText } = {}): Frame {
+export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; shake?: Vec; world?: DrawCmd[]; overlay?: DrawCmd[]; measure?: MeasureText; device?: InputDevice } = {}): Frame {
   const v = viewSize(baseDef), { width, height, ox, oy } = screenFrame(baseDef, opts.aspect);
   // HUD 를 화면 가장자리에 붙인다 (view 의 1/3 마다 왼쪽·가운데·오른쪽, 위·가운데·아래). 넓히지 않았으면 0
   const edge = (p: number, size: number, o: number) => (p < size / 3 ? 0 : p > (size * 2) / 3 ? 2 * o : o);
   const out: DrawCmd[] = [];
-  const measure = opts.measure ?? roughMeasure;
+  const measure = opts.measure ?? roughMeasure, device = opts.device ?? "keys";
   const layers = [...s.below, s];
   layers.forEach((l, i) => {
     const top = i === layers.length - 1;
@@ -268,7 +268,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
     const dark = i === 0 ? def.dark : own.dark;
     const bright: DrawCmd[] | undefined = dark && !view && !WHITE.test(dark) ? [] : undefined;
     const screen: DrawCmd[] = []; // screen 엔티티: 카메라와 상관없이 화면 층 (HUD 위)
-    entityCmds(out, def, ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view, fronts, bright, { out: screen, x: -ox, y: -oy });
+    entityCmds(out, def, ecs, l.sceneTick, s, device, measure, cx, cy, zoom, width, height, view, fronts, bright, { out: screen, x: -ox, y: -oy });
     // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다. mesh 명령(3D 파티클)은 이 씬의 눈(흔들림 포함)으로 그대로
     const world = (cmds: DrawCmd[] = []) => {
       for (const c of cmds) {
@@ -293,14 +293,14 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
     if (top) world(opts.overlay);
 
     // 화면 층: HUD (값은 지금의 vars)
-    for (const h of own.hud ?? []) hud(out, def, s, ox || oy ? { ...h, x: h.x + edge(h.x, v.width, ox), y: h.y + edge(h.y, v.height, oy) } : h, measure);
+    for (const h of own.hud ?? []) hud(out, def, s, ox || oy ? { ...h, x: h.x + edge(h.x, v.width, ox), y: h.y + edge(h.y, v.height, oy) } : h, measure, device);
     for (const c of screen) out.push(c);
   });
   // 결과 문구
   if (s.status !== "playing") {
     out.push({ k: "rect", x: 0, y: 0, w: width, h: height, color: "#000", alpha: 0.6 });
     out.push({ k: "text", text: s.status === "won" ? "YOU WIN" : "GAME OVER", x: width / 2, y: height / 2, size: 32, color: "#fff", align: "center", shadow: true });
-    out.push({ k: "text", text: "R 키 또는 탭하여 재시작", x: width / 2, y: height / 2 + 32, size: 16, color: "#fff", align: "center", shadow: true });
+    out.push({ k: "text", text: RESTART[device], x: width / 2, y: height / 2 + 32, size: 16, color: "#fff", align: "center", shadow: true });
   }
   // 후처리: 맨 위 씬부터 post 를 적은 첫 씬의 것 (없으면 게임의 post). 이벤트로 켜는 ripple·flash 는 브라우저 연출(fx)이 따로 낸다
   const post = scenePost(baseDef, s);
@@ -310,6 +310,9 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
   }
   return { width, height, ...(ox || oy ? { ox, oy } : {}), cmds: out };
 }
+
+/** 씬 없는 게임이 끝났을 때 엔진이 그리는 다시 하기 안내 (입력 장치마다) */
+const RESTART: Record<InputDevice, string> = { keys: "R 키 또는 클릭하여 재시작", touch: "탭하여 재시작", pad: "아무 버튼이나 눌러 재시작" };
 
 /** 어둠 없음 (곱해도 그대로라 shade 를 내지 않는다) */
 export const WHITE = /^#(fff|ffffff)$/i;
@@ -390,7 +393,7 @@ function tileCmds(out: DrawCmd[], def: GameDef, tm: TilemapDef, rows: string[], 
 /** 엔티티 → 그리기 명령 (화면 좌표). 열을 바로 읽고(엔티티 객체를 만들지 않는다), 프리팹 z 순(같으면 drawOrder "y" 일 때 발 자리 y 순, 그다음 번호 순)으로, 화면 밖은 건너뛴다. tick: 애니메이션·깜빡임 프레임을 고르는 그 씬의 sceneTick.
  *  fronts: 사이사이에 끼워 그릴 앞 타일 층 (z 순). bright: 주면 unlit 엔티티를 out 대신 여기에 (어둠 위에 그릴 것).
  *  screen: 2D 씬의 screen 엔티티를 카메라 없이(배율 1, view 왼쪽 위가 (x, y) 화면 자리) 그려 넣을 곳. 3D 씬은 그림 없는 엔티티가 이미 화면 층이라 그대로 */
-function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined, fronts: Front[], bright?: DrawCmd[], screen?: { out: DrawCmd[]; x: number; y: number }) {
+function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: number, vars: Pick<State, "vars" | "players">, device: InputDevice, measure: MeasureText, cx: number, cy: number, zoom: number, width: number, height: number, view: View3d | undefined, fronts: Front[], bright?: DrawCmd[], screen?: { out: DrawCmd[]; x: number; y: number }) {
   const zBy = new Map<string, number>(); // 프리팹 → z (이 프레임 동안)
   let lastPrefab: string | undefined, lastZ = 0;
   const zOf = (prefab: string) => {
@@ -478,7 +481,7 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     // 어두운 씬: unlit 엔티티는 어둠 위에 그린다 (bright)
     const to = fixed ? screen.out : bright && dc.unlit ? bright : flat;
     const ux = look.px, uy = look.py;
-    if (drawBody(to, def, sp, c, r, tick, at, !!iso && !fixed, ex, ey, ez, width, height, scale, look) && hasUi(t)) uiCmds(to, def, t, r, vars, measure, ux, uy, ez, scale, alpha);
+    if (drawBody(to, def, sp, c, r, tick, at, !!iso && !fixed, ex, ey, ez, width, height, scale, look) && hasUi(t)) uiCmds(to, def, t, r, vars, device, measure, ux, uy, ez, scale, alpha);
   };
   if (sorted) {
     for (const t of ecs.tables) {
@@ -625,7 +628,7 @@ function drawShape(out: DrawCmd[], c: ReturnType<typeof core>, r: number, zoom: 
 const OUTLINE = 3;
 
 /** UI 컴포넌트: 포커스된 버튼(button.focused)의 테두리와 글자(label). 몸 위에, 엔티티 자리의 화면 좌표 (x, y) 를 가운데로 그린다. look 의 배율(scale)·투명도(alpha)는 따르고, 돌리지는 않는다 */
-function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: Pick<State, "vars" | "players">, measure: MeasureText, x: number, y: number, zoom: number, scale: number, alpha: number) {
+function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: Pick<State, "vars" | "players">, device: InputDevice, measure: MeasureText, x: number, y: number, zoom: number, scale: number, alpha: number) {
   const c = core(t), k = zoom * scale;
   const hw = (c.w[r] / 2) * k, hh = (c.h[r] / 2) * k;
   const fade = alpha !== 1 ? { alpha } : {};
@@ -644,7 +647,7 @@ function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: Pick<St
   }
   const text = fieldCol(t, "label.text")?.[r];
   if (typeof text !== "string" || text === "") return;
-  const shown = renderText(def, vars, text);
+  const shown = renderText(def, vars, text, device);
   const size = Number(fieldCol(t, "label.size")?.[r]) * k, align = fieldCol(t, "label.align")?.[r], wrap = fieldCol(t, "label.wrap")?.[r] === true;
   const pad = wrap ? size * LABEL_PAD : 0, gap = size * LINE_HEIGHT;
   const lines = shown.split("\n").flatMap((l) => (wrap ? wrapLine(l, size, hw * 2 - pad * 2, measure) : [l]));

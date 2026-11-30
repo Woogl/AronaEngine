@@ -72,6 +72,43 @@
     "saveInfo": "",
     "rested": 0
   },
+  "locale": {
+    "strings": {
+      "controls": {
+        "keys": "←→ 이동 · Z 점프 · X 공격 · C 대시",
+        "touch": "십자키 이동 · 점프 · 공격 · 대시 버튼",
+        "pad": "십자키 이동 · A 점프 · X 공격 · RB 대시"
+      },
+      "controls2": {
+        "keys": "F 영혼 기술 · Q 영혼 메뉴 · M 지도",
+        "touch": "영혼 기술 · 영혼 메뉴 · 지도 버튼",
+        "pad": "RT 영혼 기술 · LT 영혼 메뉴 · Back 지도"
+      },
+      "soulSkill": {"keys":"기술 · 하나만 (F)","touch":"기술 · 하나만","pad":"기술 · 하나만 (RT)"},
+      "soulsClose": {
+        "keys": "방향으로 고르기 · 영혼 메뉴 버튼(Q)으로 닫기",
+        "touch": "방향으로 고르기 · 영혼 메뉴 버튼으로 닫기",
+        "pad": "방향으로 고르기 · 영혼 메뉴 버튼(LT)으로 닫기"
+      },
+      "mapClose": {"keys":"지도 버튼(M)으로 닫기","touch":"지도 버튼으로 닫기","pad":"지도 버튼(Back)으로 닫기"},
+      "slideHint": {
+        "keys": "낮은 틈 · ↓ 로 숙인 채 대시(C)하면 미끄러져 지난다",
+        "touch": "낮은 틈 · ↓ 로 숙인 채 대시하면 미끄러져 지난다",
+        "pad": "낮은 틈 · ↓ 로 숙인 채 대시(RB)하면 미끄러져 지난다"
+      },
+      "relicDash": {
+        "keys": "C 로 앞으로 순식간에 내달린다 (공중에서도)",
+        "touch": "대시 버튼으로 앞으로 순식간에 내달린다 (공중에서도)",
+        "pad": "RB 로 앞으로 순식간에 내달린다 (공중에서도)"
+      },
+      "relicDagger": {
+        "keys": "V 로 단검을 던진다 (↑ 를 누르며 던지면 위로)",
+        "touch": "단검 버튼으로 던진다 (↑ 를 누르며 던지면 위로)",
+        "pad": "Y 로 단검을 던진다 (↑ 를 누르며 던지면 위로)"
+      },
+      "soulMenuHint": {"keys":"Q 영혼 메뉴에서 바꿔 낄 수 있다","touch":"영혼 메뉴 버튼에서 바꿔 낄 수 있다","pad":"LT 영혼 메뉴에서 바꿔 낄 수 있다"}
+    }
+  },
   "save": {"vars":["best","bestText","souls","soulActive","soulPassive","deaths"],"slots":1},
   "startScene": "title",
   "transition": {"kind":"fade","seconds":0.5,"color":"#000000"},
@@ -522,7 +559,7 @@
         "openEvent": "burst",
         "soulOrb": "soul_orb",
         "soulChance": 0.2,
-        "soulMenuHint": "Q 영혼 메뉴에서 바꿔 낄 수 있다",
+        "soulMenuHint": "{@soulMenuHint}",
         "soulRise": 6,
         "up": "up",
         "ogreTrophy": "relic_claw",

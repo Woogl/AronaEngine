@@ -1,8 +1,9 @@
-// glTF 모델의 자세 잡기 (렌더 전용, CPU): 애니메이션 클립의 시간 t 에서 노드 행렬을 구하고, 모프 타깃을 섞고, 뼈 가중치로 꼭짓점을 옮겨 엔진 좌표의 꼭짓점 배열을 만든다.
+// glTF 모델의 자세 잡기 (렌더 전용): 애니메이션 클립의 시간 t 에서 노드 행렬을 구한다. 움직이는 모델은 꼭짓점을 한 번만 올리고 자세마다 행렬만 내어 GPU 가 옮기고 (rigModel·rigPose), 쉬는 자세와 모프 타깃이 있는 모델은 CPU 에서 꼭짓점을 옮긴다 (poseModel).
 // 좌표 바꾸기: glTF (X 오른쪽, Y 위, Z 앞, 오른손) → 엔진 (x 앞, y 오른쪽의 반대, z 위, 왼손) 은 (x, y, z) = (Z, -X, Y). 그래서 모델의 앞(+Z)이 엔진의 앞(+x)이 된다.
 // 상태·해시와 무관하다 (그리기만): sim 은 클립 이름과 시간만 정한다.
 import type { GltfClip, GltfModel, GltfTrack } from "./gltf.ts";
 import { MESH_VERTEX_FLOATS } from "./mesh-build.ts";
+import type { Sphere } from "./mesh-cull.ts";
 import { clamp } from "../sim/math.ts";
 
 type Mat = Float32Array; // 4x4 열 우선
@@ -115,19 +116,37 @@ export interface PoseFrom {
   mix: number;
 }
 
-/** 모델을 clip 의 seconds 초 자세로 (clip 이 없으면 쉬는 자세, from 이 있으면 그 자세에서 섞어) 엔진 좌표의 조각들로 만든다. scale 은 모델 배율 */
-export function poseModel(m: GltfModel, scale: number, clip?: GltfClip, seconds = 0, from?: PoseFrom, surface?: { rough?: number; metal?: number }): PosedPart[] {
+/** 노드의 모델 공간 행렬 (노드마다 16칸, 부모가 늘 앞 번호) 과 모프 가중치: clip 의 seconds 초 자세 (clip 이 없으면 쉬는 자세, from 이 있으면 그 자세에서 섞는다) */
+function nodeMatrices(m: GltfModel, clip?: GltfClip, seconds = 0, from?: PoseFrom) {
   const n = m.nodes.length;
   const pose = nodePose(m, clip, seconds);
   if (from && from.mix < 1) mixPose(m, pose, nodePose(m, from.clip, from.seconds), Math.max(0, from.mix));
   const { t, r, s, morph } = pose;
-  // 노드의 모델 공간 행렬 (부모가 늘 앞 번호)
   const global = new Float32Array(n * 16), local = new Float32Array(16);
   for (let i = 0; i < n; i++) {
     trs(t[i], r[i], s[i], local);
     if (m.nodes[i].parent < 0) global.set(local, i * 16);
     else mul(global, m.nodes[i].parent * 16, local, 0, global, i * 16);
   }
+  return { global, morph };
+}
+
+/** 노드 ni 의 행렬이 거울처럼 뒤집는가 (배율의 부호가 음수) */
+function mirrored(global: Float32Array, ni: number): boolean {
+  const g = ni * 16;
+  return global[g] * (global[g + 5] * global[g + 10] - global[g + 6] * global[g + 9]) - global[g + 4] * (global[g + 1] * global[g + 10] - global[g + 2] * global[g + 9]) + global[g + 8] * (global[g + 1] * global[g + 6] - global[g + 2] * global[g + 5]) < 0;
+}
+
+/** 삼각형 번호: 좌표를 바꾸면 손 방향이 뒤집히므로 감는 순서를 바꾼다 (엔진: (b − a) × (c − a) 가 바깥). swap 이 false 면 그대로 */
+function wound(src: Uint32Array, swap: boolean): Uint32Array {
+  const indices = new Uint32Array(src.length);
+  for (let i = 0; i + 2 < indices.length; i += 3) (indices[i] = src[i]), (indices[i + 1] = src[i + (swap ? 2 : 1)]), (indices[i + 2] = src[i + (swap ? 1 : 2)]);
+  return indices;
+}
+
+/** 모델을 clip 의 seconds 초 자세로 (clip 이 없으면 쉬는 자세, from 이 있으면 그 자세에서 섞어) 엔진 좌표의 조각들로 만든다. scale 은 모델 배율 */
+export function poseModel(m: GltfModel, scale: number, clip?: GltfClip, seconds = 0, from?: PoseFrom, surface?: { rough?: number; metal?: number }): PosedPart[] {
+  const { global, morph } = nodeMatrices(m, clip, seconds, from);
   const parts: PosedPart[] = [];
   const joint = new Float32Array(16);
   m.nodes.forEach((node, ni) => {
@@ -191,17 +210,122 @@ export function poseModel(m: GltfModel, scale: number, clip?: GltfClip, seconds 
         out[o + 11] = surface?.rough ?? mat.rough;
         out[o + 12] = surface?.metal ?? mat.metal;
       }
-      // 좌표를 바꾸면 손 방향이 뒤집히므로 삼각형의 감는 순서를 바꾼다 (엔진: (b − a) × (c − a) 가 바깥)
-      // 거울처럼 뒤집는 노드(배율의 부호가 음수)는 이미 한 번 뒤집혔으니 그대로 둔다 (뼈에 묶인 조각은 노드 행렬을 쓰지 않는다)
-      const g = ni * 16;
-      const det = global[g] * (global[g + 5] * global[g + 10] - global[g + 6] * global[g + 9]) - global[g + 4] * (global[g + 1] * global[g + 10] - global[g + 2] * global[g + 9]) + global[g + 8] * (global[g + 1] * global[g + 6] - global[g + 2] * global[g + 5]);
-      const swap = bones && p.joints && p.weights ? true : det >= 0;
-      const indices = new Uint32Array(p.indices.length);
-      for (let i = 0; i + 2 < indices.length; i += 3) (indices[i] = p.indices[i]), (indices[i + 1] = p.indices[i + (swap ? 2 : 1)]), (indices[i + 2] = p.indices[i + (swap ? 1 : 2)]);
+      // 거울처럼 뒤집는 노드는 이미 한 번 뒤집혔으니 감는 순서를 그대로 둔다 (뼈에 묶인 조각은 노드 행렬을 쓰지 않는다)
+      const indices = wound(p.indices, bones && p.joints && p.weights ? true : !mirrored(global, ni));
       parts.push({ vertices: out, indices, material: p.material });
     }
   });
   return parts;
+}
+
+/** GPU 가 뼈대로 옮길 조각: vertices 는 poseModel 과 같은 칸이되 자리·법선이 옮기기 전 값 (glTF 좌표), skin 은 꼭짓점마다 행렬 번호 4 + 가중치 4 (합 1) */
+export interface RigPart {
+  vertices: Float32Array;
+  skin: Float32Array;
+  indices: Uint32Array;
+  material: number;
+}
+
+/** 꼭짓점마다 skin 칸 수 (행렬 번호 4 + 가중치 4) */
+export const RIG_SKIN_FLOATS = 8;
+
+/** 뼈대로 옮길 모델: 자세마다 행렬 count 개 (앞은 메시 노드 nodes 의 행렬, 뒤는 스킨 skins 의 뼈 행렬들). reach 는 행렬마다 그 행렬이 옮기는 꼭짓점을 감싸는 공 (x, y, z, r. 없으면 r 이 음수) */
+export interface Rig {
+  parts: RigPart[];
+  count: number;
+  nodes: number[];
+  skins: { skin: number; base: number }[];
+  reach: Float32Array;
+}
+
+/** 모델을 한 번만 올릴 꼭짓점과 자세마다 바뀌는 행렬 자리로 나눈다 (자세는 rigPose 가 행렬로 낸다. 결과는 poseModel 과 같다). 모프 타깃이 있는 모델은 undefined (poseModel 로 옮긴다) */
+export function rigModel(m: GltfModel, surface?: { rough?: number; metal?: number }): Rig | undefined {
+  if (m.meshes.some((mesh) => mesh.primitives.some((p) => p.targets.length > 0))) return undefined;
+  const { global } = nodeMatrices(m);
+  const nodes: number[] = [], skins: Rig["skins"] = [];
+  m.nodes.forEach((node, ni) => node.mesh !== undefined && m.meshes[node.mesh] && nodes.push(ni));
+  let count = nodes.length;
+  for (const ni of nodes) {
+    const si = m.nodes[ni].skin;
+    if (si === undefined || !m.skins[si] || skins.some((k) => k.skin === si)) continue;
+    skins.push({ skin: si, base: count });
+    count += m.skins[si].joints.length;
+  }
+  const box = new Float64Array(count * 6);
+  for (let e = 0; e < count; e++) box.fill(Infinity, e * 6, e * 6 + 3), box.fill(-Infinity, e * 6 + 3, e * 6 + 6);
+  const parts: RigPart[] = [];
+  nodes.forEach((ni, slot) => {
+    const node = m.nodes[ni], mesh = m.meshes[node.mesh ?? -1];
+    const skin = node.skin === undefined ? undefined : m.skins[node.skin], base = skins.find((k) => k.skin === node.skin)?.base ?? 0;
+    for (const p of mesh.primitives) {
+      const n = p.positions.length / 3, mat = m.materials[p.material] ?? m.materials[m.materials.length - 1];
+      const vertices = new Float32Array(n * MESH_VERTEX_FLOATS), skinned = new Float32Array(n * RIG_SKIN_FLOATS);
+      for (let v = 0; v < n; v++) {
+        const o = v * MESH_VERTEX_FLOATS, k = v * RIG_SKIN_FLOATS;
+        for (let c = 0; c < 3; c++) (vertices[o + c] = p.positions[v * 3 + c]), (vertices[o + 3 + c] = p.normals[v * 3 + c]), (vertices[o + 6 + c] = mat.color[c] * (p.colors ? p.colors[v * 4 + c] : 1));
+        vertices[o + 9] = p.uvs ? p.uvs[v * 2] : 0;
+        vertices[o + 10] = p.uvs ? p.uvs[v * 2 + 1] : 0;
+        vertices[o + 11] = surface?.rough ?? mat.rough;
+        vertices[o + 12] = surface?.metal ?? mat.metal;
+        // 뼈 가중치가 있으면 그 뼈 행렬들, 없으면 (가중치 합이 0 이어도) 이 노드의 행렬 하나
+        let total = 0;
+        if (skin && p.joints && p.weights) for (let c = 0; c < 4; c++) if (p.joints[v * 4 + c] < skin.joints.length) total += p.weights[v * 4 + c];
+        if (skin && p.joints && p.weights && total > 0) {
+          for (let c = 0; c < 4; c++) {
+            const w = p.joints[v * 4 + c] < skin.joints.length ? p.weights[v * 4 + c] / total : 0;
+            (skinned[k + c] = w ? base + p.joints[v * 4 + c] : 0), (skinned[k + 4 + c] = w);
+          }
+        } else (skinned[k] = slot), (skinned[k + 4] = 1);
+        for (let c = 0; c < 4; c++) {
+          if (!skinned[k + 4 + c]) continue;
+          const b = skinned[k + c] * 6;
+          for (let a = 0; a < 3; a++) (box[b + a] = Math.min(box[b + a], vertices[o + a])), (box[b + 3 + a] = Math.max(box[b + 3 + a], vertices[o + a]));
+        }
+      }
+      // 뼈에 묶인 조각은 늘 감는 순서를 바꾸고, 아닌 조각은 쉬는 자세의 노드가 거울처럼 뒤집지 않을 때만 바꾼다
+      parts.push({ vertices, skin: skinned, indices: wound(p.indices, skin && p.joints && p.weights ? true : !mirrored(global, ni)), material: p.material });
+    }
+  });
+  const reach = new Float32Array(count * 4);
+  for (let e = 0; e < count; e++) {
+    const b = e * 6, dx = box[b + 3] - box[b], dy = box[b + 4] - box[b + 1], dz = box[b + 5] - box[b + 2];
+    if (!(dx >= 0)) reach[e * 4 + 3] = -1;
+    else reach.set([(box[b] + box[b + 3]) / 2, (box[b + 1] + box[b + 4]) / 2, (box[b + 2] + box[b + 5]) / 2, Math.sqrt(dx * dx + dy * dy + dz * dz) / 2], e * 4);
+  }
+  return { parts, count, nodes, skins, reach };
+}
+
+/**
+ * rig 의 자세 행렬 count 개 (16칸씩, 열 우선) 를 out 의 at 칸부터 쓴다: clip 의 seconds 초 자세 (from 이 있으면 그 자세에서 섞는다).
+ * 행렬은 glTF 좌표의 꼭짓점을 엔진 좌표 (Z, -X, Y) × scale 로 옮긴다. 돌려주는 값은 그 자세의 모델을 감싸는 공 (꼭짓점이 없으면 undefined)
+ */
+export function rigPose(m: GltfModel, rig: Rig, scale: number, clip: GltfClip | undefined, seconds: number, from: PoseFrom | undefined, out: Float32Array, at: number): Sphere | undefined {
+  const { global } = nodeMatrices(m, clip, seconds, from);
+  const one = new Float32Array(16);
+  const put = (src: Float32Array, so: number, e: number) => {
+    const o = at + e * 16;
+    for (let c = 0; c < 4; c++) (out[o + c * 4] = src[so + c * 4 + 2] * scale), (out[o + c * 4 + 1] = -src[so + c * 4] * scale), (out[o + c * 4 + 2] = src[so + c * 4 + 1] * scale), (out[o + c * 4 + 3] = c === 3 ? 1 : 0);
+  };
+  rig.nodes.forEach((ni, e) => put(global, ni * 16, e));
+  for (const { skin, base } of rig.skins) {
+    const sk = m.skins[skin];
+    sk.joints.forEach((j, k) => (mul(global, j * 16, sk.inverseBind, k * 16, one, 0), put(one, 0, base + k)));
+  }
+  const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (let e = 0; e < rig.count; e++) {
+    const r = rig.reach[e * 4 + 3], o = at + e * 16;
+    if (r < 0) continue;
+    const x = rig.reach[e * 4], y = rig.reach[e * 4 + 1], z = rig.reach[e * 4 + 2];
+    // 공의 반지름은 행렬이 늘릴 수 있는 가장 큰 배율만큼 늘린다 (아홉 칸의 제곱합의 제곱근: 축마다 배율이 다르고 비틀려도 모자라지 않다)
+    const grow = Math.hypot(out[o], out[o + 1], out[o + 2], out[o + 4], out[o + 5], out[o + 6], out[o + 8], out[o + 9], out[o + 10]);
+    for (let a = 0; a < 3; a++) {
+      const c = out[o + a] * x + out[o + 4 + a] * y + out[o + 8 + a] * z + out[o + 12 + a];
+      (b[a] = Math.min(b[a], c - r * grow)), (b[a + 3] = Math.max(b[a + 3], c + r * grow));
+    }
+  }
+  if (!(b[0] <= b[3])) return undefined;
+  const dx = b[3] - b[0], dy = b[4] - b[1], dz = b[5] - b[2];
+  return { x: (b[0] + b[3]) / 2, y: (b[1] + b[4]) / 2, z: (b[2] + b[5]) / 2, r: Math.sqrt(dx * dx + dy * dy + dz * dz) / 2 };
 }
 
 /** 쉬는 자세의 감싼 상자 (엔진 좌표, scale 1): [min x, y, z, max x, y, z] */
