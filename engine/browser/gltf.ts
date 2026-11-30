@@ -37,9 +37,11 @@ export interface GltfSkin {
   inverseBind: Float32Array;
 }
 
-/** 재질: 바탕색 [r, g, b, a] (0..1) 과 바탕 텍스처 (images 번호) */
+/** 재질: 바탕색 [r, g, b, a] (0..1), 거칠기·금속성 (0..1, glTF 기본은 둘 다 1), 바탕 텍스처 (images 번호) */
 export interface GltfMaterial {
   color: number[];
+  rough: number;
+  metal: number;
   image?: number;
 }
 
@@ -129,15 +131,16 @@ export function parseGlb(bytes: Uint8Array): GltfModel {
     return { data: out, size };
   };
 
+  const factor = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
   const materials: GltfMaterial[] = list(json.materials).map((m, i) => {
     const pbr = (m.pbrMetallicRoughness ?? {}) as Json;
     const base = pbr.baseColorTexture as Json | undefined;
     if (base && Number(base.texCoord ?? 0) !== 0) throw new Error(`materials[${i}]: 바탕 텍스처는 첫 UV(TEXCOORD_0)만 지원한다`);
     const tex = base?.index;
     const image = typeof tex === "number" ? list(json.textures)[tex]?.source : undefined;
-    return { color: nums(pbr.baseColorFactor, 4, [1, 1, 1, 1]), ...(typeof image === "number" ? { image } : {}) };
+    return { color: nums(pbr.baseColorFactor, 4, [1, 1, 1, 1]), rough: factor(pbr.roughnessFactor), metal: factor(pbr.metallicFactor), ...(typeof image === "number" ? { image } : {}) };
   });
-  materials.push({ color: [1, 1, 1, 1] }); // 재질이 없는 조각의 기본 재질 (마지막 번호)
+  materials.push({ color: [1, 1, 1, 1], rough: 1, metal: 0 }); // 재질이 없는 조각의 기본 재질 (마지막 번호)
 
   const images = list(json.images).map((im, i) => {
     const bv = typeof im.bufferView === "number" ? views[im.bufferView] : undefined;

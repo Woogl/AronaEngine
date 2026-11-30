@@ -344,12 +344,14 @@ export function gameSchema(registry: SystemRegistry): S {
                 description: "뼈대 그림: size 상자 안의 뼈들 (부모가 앞에). 뼈대 애니메이션(animations 의 rig)이 움직인다. 엔티티 sprite 로만",
               },
               solids: {
-                ...arr(obj({ shape: { enum: ["box", "ball", "cylinder", "cone"] }, size: { ...arr(num), description: "감싼 상자 [x,y,z]" }, at: { ...arr(num), description: "가운데 [x,y,z]" }, turn: { ...arr(num), description: "돌리기 [x축,y축,z축] 도" }, color: str }, ["shape", "size", "color"])),
+                ...arr(obj({ shape: { enum: ["box", "ball", "cylinder", "cone"] }, size: { ...arr(num), description: "감싼 상자 [x,y,z]" }, at: { ...arr(num), description: "가운데 [x,y,z]" }, turn: { ...arr(num), description: "돌리기 [x축,y축,z축] 도" }, color: str, rough: { ...num, description: "거칠기 0..1 (낮으면 반짝인다)" }, metal: { ...num, description: "금속성 0..1" } }, ["shape", "size", "color"])),
                 description: "3D 그림: 도형을 쌓은 입체 (x 오른쪽·y 앞·z 위, 원점 = 엔티티 발, 앞 = +x). camera.orbit 씬의 엔티티 sprite 로만 (docs/rules/game-3d.md)",
                 [TOPIC]: "3d",
               },
               model: { ...str, description: "가져온 glTF 모델 (models/<이름>.glb)", [TOPIC]: "3d" },
               scale: { ...num, description: "모델 단위 1 = 몇 px (기본 1)", [TOPIC]: "3d" },
+              rough: { ...num, description: "모델 재질의 거칠기·금속성 (없으면 glTF 값. 둘 다 적는다)", [TOPIC]: "3d" },
+              metal: { ...num, [TOPIC]: "3d" },
               size: { ...vec, description: "벡터 그림 상자 크기 (shapes 좌표계)" },
               shapes: arr(
                 obj(
