@@ -26,8 +26,8 @@ const MOUSE_BUTTON = ["left", "middle", "right"] as const;
  *  방향 액션도 이 데드존부터 눌리니 (움직임과 어긋나지 않게) 쏠림이 이보다 큰 패드는 혼자 걷는다 */
 const STICK_DEAD = 0.25;
 
-/** 마우스 시점 게임: 터치는 이만큼(px) 넘게 끌면 시점 돌리기, 그보다 덜 움직이고 TAP_MS 안에 떼면 탭 (마우스 left). 잠근 마우스가 한 번에 SPIKE_PX 넘게 움직였다고 하면 튄 값으로 버린다 */
-const LOOK_DRAG_PX = 8, LOOK_TAP_MS = 300, LOOK_SPIKE_PX = 300;
+/** 마우스 시점 게임: 터치는 이만큼(px) 넘게 끌면 시점 돌리기, 그보다 덜 움직이고 TAP_MS 안에 떼면 탭 (마우스 left) */
+const LOOK_DRAG_PX = 8, LOOK_TAP_MS = 300;
 
 const WHEEL_NOTCH_PX = 80; // 휠 한 칸으로 치는 거리 (보통 마우스는 한 칸에 100px)
 const WHEEL_LINE_PX = 40; // 줄 단위(deltaMode 1)로 오는 휠의 한 줄
@@ -127,8 +127,9 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
   // 마우스 시점 (def.mouseLook): 잠근 마우스·끄는 손가락이 민 거리를 모았다가 틱마다 정수 토큰으로 내보낸다 (남은 소수는 다음 틱에)
   const look = { x: 0, y: 0 };
   const drags = new Map<number, { x: number; y: number; at: number; moved: boolean }>(); // 시점을 끄는 손가락 (브라우저 층 상태)
-  let lockJump = false;
-  document.addEventListener("pointerlockchange", () => (lockJump = document.pointerLockElement === canvas));
+  let lockJump = false; // 잠근 직후·잠근 채 누르고 뗀 직후의 첫 movement 는 버린다 (Chromium 은 그때 잠기기 전 자리와의 차이를 보내기도 한다: 시점이 홱 돈다)
+  const locked = () => document.pointerLockElement === canvas;
+  document.addEventListener("pointerlockchange", () => (lockJump = locked()));
   canvas.addEventListener("pointermove", (e) => {
     const drag = drags.get(e.pointerId);
     if (drag) {
@@ -139,8 +140,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       return;
     }
     if (def.mouseLook && document.pointerLockElement === canvas) {
-      // 잠근 직후 첫 움직임과 한 번에 LOOK_SPIKE_PX 넘게 튄 값은 버린다 (Chromium 은 누르고 뗄 때 잠기기 전 자리와의 차이를 movement 로 보내기도 한다: 시점이 홱 돈다)
-      if (lockJump || Math.abs(e.movementX) > LOOK_SPIKE_PX || Math.abs(e.movementY) > LOOK_SPIKE_PX) return void (lockJump = false);
+      if (lockJump) return void (lockJump = false);
       return void ((look.x += e.movementX), (look.y += e.movementY));
     }
     pointer = toCanvas(e);
@@ -156,6 +156,7 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
     if (touch) pointer = undefined; // 손가락을 떼면 포인터 없음
   };
   canvas.addEventListener("pointerdown", (e) => {
+    if (locked()) lockJump = true;
     if (document.pointerLockElement !== canvas) canvas.setPointerCapture?.(e.pointerId); // 마우스를 잠근 동안 잡기(capture)는 오류를 던져 누른 것이 사라진다
     if (def.mouseLook && e.pointerType !== "mouse") {
       // 터치는 끌면 시점, 짧게 탭하면 마우스 left (떼는 때 정한다)
@@ -163,11 +164,12 @@ export function createInput(def: GameDef, canvas: HTMLCanvasElement, keyAction: 
       drags.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, moved: false });
       return void e.preventDefault();
     }
-    if (def.mouseLook && document.pointerLockElement !== canvas) canvas.requestPointerLock?.()?.catch?.(() => {}); // 잠그지 못해도 (권한·지원 없음) 누른 것은 그대로
+    if (def.mouseLook && document.pointerLockElement !== canvas) canvas.requestPointerLock?.({ unadjustedMovement: true })?.catch?.(() => canvas.requestPointerLock?.()?.catch?.(() => {})); // OS 가속 없는 movement 로 잠그고, 안 되면 그냥 잠근다. 잠그지 못해도 (권한·지원 없음) 누른 것은 그대로
     pressAt(e, e.pointerType === "mouse" ? MOUSE_BUTTON[e.button] : "left");
     if (mouseToAction.size || def.pointer) e.preventDefault();
   });
   const up = (e: PointerEvent) => {
+    if (locked()) lockJump = true;
     const drag = drags.get(e.pointerId);
     if (drag) {
       drags.delete(e.pointerId);
