@@ -366,10 +366,14 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     const bad = checkSchema(touchSchema, t, where);
     for (const e of bad) need(false, e);
     if (bad.length) continue;
-    const bs = t.buttons ?? [];
-    for (const b of bs) need(Object.hasOwn(def.actions ?? {}, b), `${where}.buttons: 없는 액션 "${b}"`);
-    need(new Set(bs).size === bs.length, `${where}.buttons: 같은 액션을 두 번 적었다`);
-    for (const b of bs) need(!DIR_ACTIONS.includes(b), `${where}.buttons: 방향 액션 "${b}" 은 touch.move 가 누른다`);
+    for (const key of ["buttons", "leftButtons"] as const) {
+      const bs = t[key] ?? [];
+      for (const b of bs) need(Object.hasOwn(def.actions ?? {}, b), `${where}.${key}: 없는 액션 "${b}"`);
+      for (const b of bs) need(!DIR_ACTIONS.includes(b), `${where}.${key}: 방향 액션 "${b}" 은 touch.move 가 누른다`);
+    }
+    const all = [...(t.buttons ?? []), ...(t.leftButtons ?? [])];
+    need(new Set(all).size === all.length, `${where}.buttons·leftButtons: 같은 액션을 두 번 적었다`);
+    need(!t.leftButtons?.length || t.move === "none", `${where}.leftButtons: 왼쪽 아래는 이동 조작 자리라 move 가 "none" 일 때만 쓴다 (지금 "${t.move ?? "자동"}")`);
     need(!t.move || t.move === "none" || dirAction, `${where}.move: "${t.move}" 가 누를 방향 액션(left/right/up/down)이 없다`);
     need(t.move !== "sides" || ["left", "right"].every((d) => Object.hasOwn(def.actions ?? {}, d)), `${where}.move: "sides" 는 left·right 액션이 둘 다 있어야 한다`);
     need(t.stick === undefined || t.move === undefined || t.move === "stick", `${where}.stick: 조이스틱 모양은 move 가 "stick" 일 때만 쓴다 (지금 "${t.move}")`);
