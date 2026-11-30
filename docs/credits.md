@@ -134,7 +134,7 @@
 - 모델: KayKit Adventurers (Knight), KayKit Character Animations (Rig_Medium 클립), KayKit Skeletons (Minion·Warrior·Rogue·Mage·Golem), KayKit Fantasy Weapons, KayKit Dungeon Remastered, KayKit Forest Nature Pack — Kay Lousberg, https://kaylousberg.itch.io/ , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 음악: JRPG Music Pack #3 Evil (Ancient Evil Awakens) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/title`)
 - 음악: Generic RPG Pack (Foggy Woods·Nocturnal Mysteries) — Bakudas · Gabe Fern (Estudio Vaca Roxa), https://bakudas.itch.io/generic-rpg-pack , CC0 (`audio/woods`·`dawn`)
-- 효과음: Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/` 의 휘두르기·맞기·구르기·마시기·상자·화톳불 등), Impact Sounds·Sci-Fi Sounds — Kenney, https://kenney.nl/assets , CC0 (`audio/clang`·`quake`)
+- 효과음: Ninja Adventure Asset Pack — Pixel-boy · AAA, https://pixel-boy.itch.io/ninja-adventure-asset-pack , CC0 (`audio/` 의 휘두르기·맞기·구르기·상자·화톳불 등), Impact Sounds·Sci-Fi Sounds — Kenney, https://kenney.nl/assets , CC0 (`audio/quake`)
 - 수정: 캐릭터는 따로 든 애니메이션 리그 GLB 의 클립을 같은 뼈 이름으로 캐릭터 GLB 에 합치고 무기·방패를 손 뼈(handslot)에 붙여 다시 묶음. 숲·던전 모델은 gltf 그대로 쓰고 파일 이름만 소문자로 바꿈. 소리는 다른 샘플 게임에서 쓰는 같은 파일
 
 ## games/locked-study
