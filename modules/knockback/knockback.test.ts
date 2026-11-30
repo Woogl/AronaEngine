@@ -87,3 +87,11 @@ test("knockback: power 는 b 의 필드로 세기를 곱하고, 0 이면 밀지�
   assert.equal(foe(still).vel.x, 30, "세기 0 이면 그대로 걷는다");
   assert.equal(foe(still).components.knock, undefined);
 });
+
+test("knockback: speed 0 이면 밀지 않고 lift 만 (knocked 없이도 된다)", () => {
+  const d = def({ speed: 0, ticks: 0, lift: 150 });
+  d.systems = d.systems.filter((x) => x.use !== "knocked");
+  const s = run(d, 1);
+  assert.deepEqual(foe(s).vel, { x: 30, y: -150 });
+  assert.equal(foe(s).components.knock, undefined);
+});

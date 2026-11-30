@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "gloomspire",
   "title": "Gloomspire",
   "description": "저주받은 첨탑을 탐험하며 잃어버린 힘을 되찾고 악마를 쓰러뜨리는 고딕 메트로배니아.",
@@ -370,7 +370,8 @@
         "fireEvent": "wisp"
       }
     },
-    {"use":"knocked","with":{"tag":["hero","foe"],"axes":"x"}},
+    {"use":"knocked","with":{"tag":["hero","walker","beast"],"axes":"x"}},
+    {"use":"knocked","with":{"tag":"flyer"}},
     {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land","obstacles":["bones","membrane"]}},
     {"use":"moveAndCollide","with":{"tag":"walker","obstacles":["bones","membrane"]}},
     {"use":"move","with":{"tag":["flyer","shot","blade","soul_orb"]}},
@@ -524,8 +525,8 @@
       }
     },
     {"use":"knockback","with":{"tag":"hero","on":"scald","speed":300,"ticks":14,"axes":"x"}},
-    {"use":"knockback","with":{"tag":"foe","on":"stagger","speed":260,"ticks":18,"axes":"x","push":"facing"}},
-    {"use":"knockback","with":{"tag":"foe","on":"reel","speed":70,"ticks":6,"axes":"x","push":"facing"}},
+    {"use":"knockback","with":{"tag":"foe","on":"stagger","speed":260,"ticks":18,"axes":"x"}},
+    {"use":"knockback","with":{"tag":"foe","on":"reel","speed":70,"ticks":6,"axes":"x"}},
     {
       "use": "souls",
       "with": {

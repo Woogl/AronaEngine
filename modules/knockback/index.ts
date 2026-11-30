@@ -23,7 +23,7 @@ const knockback = system(
     power: opt(ref("numberField")),
     push: opt(oneOf(["away", "facing", "travel"] as const), "away"),
   },
-  "on 이벤트(a=맞은 tag, b=맞힌 것)마다 a 를 밀고 ticks 틱 경직 (knock). 쪽은 push: b 반대(away)·b 가 보는 쪽(facing)·b 가 나는 쪽(travel), 세기 speed × a 의 resist × b 의 power (0 이하면 안 민다). axes x 면 가로만, lift 면 위로. 맞힘을 내는 시스템 뒤에",
+  "on 이벤트(a=맞은 tag, b=맞힌 것)마다 a 를 밀고 ticks 틱 경직 (knock). 쪽은 push: b 반대(away)·b 가 보는 쪽(facing)·b 가 나는 쪽(travel), 세기 speed × a 의 resist × b 의 power (0 이하거나 ticks 0 이면 밀지 않는다). axes x 면 가로만, lift 면 위로 (세기와 따로, axes xy 면 경직 동안 위로 줄며). 맞힘을 내는 시스템 뒤에",
   (ctx, p) => {
     const x = p.axes === "x", tagged = Array.isArray(p.tag) ? p.tag : [p.tag];
     const done: number[] = [];
@@ -34,7 +34,8 @@ const knockback = system(
       done.push(ev.a);
       const c = core(l.t), r = l.row, from = ev.b ? ctx.locate(ev.b) : undefined;
       const push = p.speed * (p.resist ? (numCol(l.t, p.resist)?.[r] ?? 1) : 1) * (p.power && from ? (numCol(from.t, p.power)?.[from.row] ?? 1) : 1);
-      if (!(push > 0)) continue;
+      if (p.lift !== undefined) (c.vy[r] = -p.lift), (c.onGround[r] = false);
+      if (!(push > 0) || !(p.ticks > 0)) continue;
       const b = from && core(from.t), br = from?.row ?? 0;
       const moving = !!b && p.push === "travel" && (b.vx[br] !== 0 || b.vy[br] !== 0);
       let dx = !b ? 0 : p.push === "facing" ? (b.facing[br] ?? 1) : moving ? b.vx[br] : c.x[r] - b.x[br];
@@ -42,15 +43,14 @@ const knockback = system(
       if (x) dx = Math.sign(dx);
       if (!dx && !dy) dx = -(c.facing[r] ?? 1) || -1;
       const d = len(dx, dy);
-      const knock = { ticks: p.ticks, max: p.ticks, vx: (dx / d) * push, vy: x ? 0 : (dy / d) * push };
+      const knock = { ticks: p.ticks, max: p.ticks, vx: (dx / d) * push, vy: x ? 0 : p.lift !== undefined ? -p.lift : (dy / d) * push };
       c.vx[r] = knock.vx;
       if (!x) c.vy[r] = knock.vy;
-      if (p.lift !== undefined) (c.vy[r] = -p.lift), (c.onGround[r] = false);
       if (numCol(l.t, "knock.ticks")) for (const [f, v] of Object.entries(knock)) numCol(l.t, `knock.${f}`)![r] = v;
       else ctx.addComponent(ev.a, "knock", knock);
     }
   },
-  { components: { knock: KNOCK }, check: (_p, def) => (usedSystems(def).includes("knocked") ? undefined : "knockback 은 밀리는 동안의 속도를 정할 knocked 와 함께 쓴다 (조종·AI 뒤·이동 앞)") },
+  { components: { knock: KNOCK }, check: (p, def) => (!(typeof p.ticks === "number" && p.ticks > 0) || usedSystems(def).includes("knocked") ? undefined : "knockback 은 밀리는 동안의 속도를 정할 knocked 와 함께 쓴다 (조종·AI 뒤·이동 앞)") },
 );
 
 const knocked = system(

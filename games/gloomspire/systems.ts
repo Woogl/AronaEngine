@@ -986,8 +986,8 @@ const rules = system(
         core(ol.t).vy[ol.row] = -p.bounce;
       }
       if (hp[l.row] > 0) {
-        // 살아남으면 칼이 향한 쪽으로 밀려나며 멈칫 (knockback 이 받는다, 무거운 적은 덜. 쓰러지는 악마의 무너짐은 덮지 않는다)
-        ctx.emit(Number(ctx.get(e.b)?.components.foe?.heavy) ? p.heavyStaggerEvent : p.staggerEvent, e.b, e.a);
+        // 살아남으면 벤 주인공(던진 것·영혼 기술은 그 자신)에게서 먼 쪽으로 밀려나며 멈칫 (knockback 이 받는다, 무거운 적은 덜. 쓰러지는 악마의 무너짐은 덮지 않는다)
+        ctx.emit(Number(ctx.get(e.b)?.components.foe?.heavy) ? p.heavyStaggerEvent : p.staggerEvent, e.b, s.components.slash && ol ? ownerId : e.a);
         continue;
       }
       const foe = ctx.get(e.b);
@@ -1037,11 +1037,12 @@ const rules = system(
       const l = hl;
       const sx = numCol(l.t, F.hero.safeX), sy = numCol(l.t, F.hero.safeY);
       if (sx && sy) {
-        const c = core(l.t);
+        const c = core(l.t), back = Math.sign(sx[l.row] - c.x[l.row]);
+        if (back) c.facing[l.row] = -back; // 용암 쪽을 보게 해서 돌아온 땅 쪽으로 밀려나게
         [c.x[l.row], c.y[l.row], c.vx[l.row], c.vy[l.row]] = [sx[l.row], sy[l.row], 0, 0];
         ctx.setField(h.id, F.dash.ticks, 0);
         ctx.setField(h.id, F.blink.ticks, 50);
-        ctx.emit(p.scaldEvent, h.id); // 바라보던 쪽(용암)의 반대로 밀려난다 (knockback)
+        ctx.emit(p.scaldEvent, h.id); // 바라보는 쪽(용암)의 반대로 밀려난다 (knockback)
       }
       v[V.hp] -= 1;
       if (v[V.hp] <= 0) down(h.id);
