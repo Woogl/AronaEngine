@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "sprite": "soda_can_crushed",
+  "components": {"look":{},"height":{}}
+}

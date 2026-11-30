@@ -123,6 +123,13 @@
 - 음악: Chiptune Adventures (Stage 1·Stage 2) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/station`·`core`)
 - 수정: 모델은 그림 파일을 glb 안에 넣고 안 쓰는 접선·텍스처 변환·클립을 빼서 다시 묶음, 로봇은 같은 모델을 크기·색만 바꿔 근접·사격·돌격·보스로 씀. 손에 든 총은 Blaster Kit 모델을 엔진으로 찍은 그림(불꽃은 코드로 그린 보조 그림), 구급상자·적 탄·불똥은 엔진 입체. 음악은 -14 LUFS 로 맞추고 Ogg Vorbis 품질 1 로 다시 인코딩
 
+## games/loop-land
+- 모델: Coaster Kit — Kenney, https://kenney.nl/assets/coaster-kit , CC0 (트랙 조각 6종·열차·역·기둥·길·줄·놀이공원 문·가게·나무)
+- 모델: Mini Characters — Kenney, https://kenney.nl/assets/mini-characters , CC0 (손님 12명·휠체어 3종, 클립 걷기·앉기·몸짓 등)
+- 모델: Food Kit — Kenney, https://kenney.nl/assets/food-kit , CC0 (가게 간판·파는 것·계산대 소품·쓰레기)
+- 음악: Music Loops (Polka Train·Swinging Pants) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/park`·`audio/title`)
+- 수정: 모델은 같은 팔레트 그림(colormap)을 작게 줄여 glb 안에 넣고 안 쓰는 클립을 빼서 다시 묶음. 목록 아이콘은 모델을 엔진으로 찍은 그림. 음악은 -14 LUFS 로 맞추고 Ogg Vorbis 품질 1 로 다시 인코딩
+
 ## games/cinder-oath
 - 모델: KayKit Adventurers (Knight), KayKit Character Animations (Rig_Medium 클립), KayKit Skeletons (Minion·Warrior·Rogue·Mage·Golem), KayKit Fantasy Weapons, KayKit Dungeon Remastered, KayKit Forest Nature Pack — Kay Lousberg, https://kaylousberg.itch.io/ , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - 음악: JRPG Music Pack #3 Evil (Ancient Evil Awakens) — Juhani Junkala, https://juhanijunkala.com/ , CC0 (`audio/title`)

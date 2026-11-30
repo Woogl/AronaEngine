@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "entry",
+  "color": "#3b4656",
+  "components": {"label":{"size":15,"align":"right","color":"#a9b4c2"}}
+}

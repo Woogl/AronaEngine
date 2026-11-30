@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "sprite": "monorail_cap_front",
+  "components": {"look":{},"height":{}}
+}

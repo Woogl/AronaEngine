@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "sprite": "cooking_knife_chopping",
+  "components": {"look":{},"height":{}}
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "initial": [
+    {"prefab":"eye","pos":{"x":820,"y":1360}},
+    {"prefab":"hl","pos":{"x":820,"y":1360}},
+    {"prefab":"ghost","pos":{"x":820,"y":1360}}
+  ],
+  "hud": [
+    {"text":"$ {money}","x":20,"y":34,"size":26,"color":"#ffe27a","align":"left"},
+    {"text":"손님 {guests}명 · 평점 {rating}","x":20,"y":62,"size":18,"align":"left"},
+    {"text":"{day}일째 / {days}일 {speedText}","x":940,"y":34,"size":22,"align":"right"},
+    {"bar":{"value":"dayT","max":"dayLen","w":120,"h":6,"back":"#00000055"},"x":880,"y":50,"color":"#ffd166"},
+    {"text":"{goalText}","x":940,"y":76,"size":16,"align":"right","color":"#d9f7c9"},
+    {"text":"{msg}","x":480,"y":112,"size":20,"color":"#ffffff"},
+    {"text":"{voice}","x":480,"y":500,"size":15,"color":"#fff3c4"},
+    {"text":"{hint}","x":480,"y":528,"size":13,"color":"#e8f1ff"}
+  ]
+}
