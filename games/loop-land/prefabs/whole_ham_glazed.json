@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "sprite": "whole_ham_glazed",
+  "components": {"look":{},"height":{}}
+}

@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "sprite": "lot_box",
+  "components": {"lot_mark":{},"look":{"tint":"#b6ff8a"},"height":{}}
+}

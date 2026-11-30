@@ -795,6 +795,7 @@
     "import engine/sim/prefabs.ts resolvePrefab",
     "import engine/sim/spatial.ts forEachCandidate",
     "import engine/sim/spatial.ts rayHit",
+    "import engine/sim/spatial.ts screenRay",
     "import engine/sim/systems.ts builtinSystems",
     "import engine/sim/systems.ts overlaps",
     "import engine/sim/tilemap.ts STAND_EPS",
