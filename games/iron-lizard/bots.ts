@@ -113,7 +113,9 @@ export const commando: Policy = (s, def) => {
   }
   // 권총은 누를 때마다 한 발이라 손가락으로 연타하듯 한 틱씩 떼었다 누른다 (기관총은 누르고 있으면 계속 나간다)
   const out = s.tick % 2 === 0 || inTank || Number(p.components.gun?.ammo ?? 0) > 0 ? ["fire"] : []; // 전차 기관포도 누르고 있으면 계속
-  if (inTank && s.tick % 30 === 0) out.push("dash"); // 전차 포는 대시 버튼을 누를 때마다
+  if (inTank && s.tick % 30 === 0) out.push("bomb"); // 전차 포는 폭탄 버튼을 누를 때마다
+  // 폭탄: 앞쪽 몇 칸 안에 포탑·벽 포대가 있으면 던진다 (같은 높이, 쉬었다가)
+  else if (s.tick % 40 === 0 && Number(p.components.gun?.bombs ?? 0) > 0 && all.some((e) => (has(e, C.turret) || has(e, C.wallgun)) && (e.pos.x - p.pos.x) * (p.facing ?? 1) > ts && Math.abs(e.pos.x - p.pos.x) < ts * 4 && Math.abs(e.pos.y - p.pos.y) < ts)) out.push("bomb");
   if (best[2]) out.push("down");
   // 머리 위 비행 적(비행 로봇·운반기)은 위로 (달리는 중이면 대각선으로) 겨눈다
   // (앞에 몸 높이의 적이 가까우면 그쪽이 먼저)

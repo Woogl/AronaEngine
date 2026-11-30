@@ -16,15 +16,16 @@
     "jump": {"keys":["z"," ","k"],"pad":["A","Start"],"label":"점프"},
     "fire": {"keys":["x","j","Enter"],"pad":["X","B","RT"],"label":"사격"},
     "down": {"keys":["ArrowDown","s"]},
-    "dash": {"keys":["c","Shift","l"],"pad":["RB","LB","Y"],"label":"대시"}
+    "bomb": {"keys":["c","Shift","l"],"pad":["RB","LB","Y"],"label":"폭탄"}
   },
-  "touch": {"move":"dpad","buttons":["jump","fire","dash"]},
+  "touch": {"move":"dpad","buttons":["jump","fire","bomb"]},
   "vars": {
     "score": 0,
     "lives": 5,
     "tankHp": 0,
     "best": 0,
     "ammo": 0,
+    "bombs": 0,
     "bossHp": 0,
     "bossMax": 0,
     "camZoom": 1,
@@ -34,13 +35,13 @@
   "locale": {
     "strings": {
       "controls": {
-        "keys": "←→ 이동 · ↓ 숙이기(공중: 아래 쏘기) · Z 점프 · X 사격 · C 대시 · ↑ 위·대각선",
-        "touch": "십자키 이동 · ↓ 숙이기(공중: 아래 쏘기) · ↑ 위·대각선 · 점프 · 사격 · 대시 버튼",
-        "pad": "십자키 이동 · ↓ 숙이기(공중: 아래 쏘기) · A 점프 · X 사격 · RB 대시 · ↑ 위·대각선"
+        "keys": "←→ 이동 · ↓ 숙이기(공중: 아래 쏘기) · Z 점프 · X 사격 · C 폭탄 · ↑ 위·대각선",
+        "touch": "십자키 이동 · ↓ 숙이기(공중: 아래 쏘기) · ↑ 위·대각선 · 점프 · 사격 · 폭탄 버튼",
+        "pad": "십자키 이동 · ↓ 숙이기(공중: 아래 쏘기) · A 점프 · X 사격 · RB 폭탄 · ↑ 위·대각선"
       },
       "tank": {
         "keys": "중간의 전차에 닿으면 탑승 · X 기관포 · C 주포 · ↓+Z 내리기",
-        "touch": "중간의 전차에 닿으면 탑승 · 사격 버튼 기관포 · 대시 버튼 주포 · ↓+점프 내리기",
+        "touch": "중간의 전차에 닿으면 탑승 · 사격 버튼 기관포 · 폭탄 버튼 주포 · ↓+점프 내리기",
         "pad": "중간의 전차에 닿으면 탑승 · X 기관포 · RB 주포 · ↓+A 내리기"
       }
     }
@@ -125,7 +126,7 @@
     "heavy": {},
     "medkit": {},
     "health": {"hp":1},
-    "gun": {"ammo":0,"fanAmmo":0,"special":0},
+    "gun": {"ammo":0,"fanAmmo":0,"special":0,"bombs":0},
     "wreck": {},
     "bosswreck": {},
     "fuse": {"ticks":0},
@@ -142,7 +143,8 @@
     "wave": {},
     "gate": {},
     "arrival": {},
-    "ghost": {},
+    "frag": {},
+    "bombbox": {},
     "soldier": {},
     "cannonball": {"power":1},
     "tank": {"hp":6},
@@ -201,16 +203,18 @@
       "F": {"prefab":"fan"},
       "+": {"prefab":"medkit"},
       "w": {"prefab":"wallgun"},
+      "b": {"prefab":"bombbox"},
+      "B": {"prefab":"bombbox","sprite":"panel"},
       "S": {"prefab":"hatch"}
     },
     "rows": [
       "                                                                         45555555555555555555555555555555555555555558888888888885",
       "                 c         f              c         f                    4558888888888888888888888888888888888888856#;##;##;##;#4",
       "                                        f                                456=:=====:=====:=====:=====:=Y===:=====:46_O___O___O__4",
-      "                   +                  F                                  456o---{}--Q-G-o---{}--o---o---oG--o{}-o-46_________Z__4",
+      "                   +                  F                                  456o---{}--Q-G-o---{}--o---o---oGB-o{}-o-46_________Z__4",
       "                  ~~~                ~~~              t            ~~~~  456----<>-nnnnnn---<>--------nnnnnn-<>---46_k__________4",
       "              H            g  t                  g 122223                789---v----v----v----v----v----v----v----79uuu_________4",
-      "  P       g  123 g   g t 1222223        g   t  1222555555223   R  g w      D-------------K-M--N--13--G-------T-GK--E___V___V___V4",
+      "  P       g  123 g   g t 1222223   b    g   t  1222555555223   R  g w      D-------------K-M--N--13--G-------T-GK--E___V___V___V4",
       "22222222222225552222222225555555222222222222222555555555555522222222222222222222222222222222222225522222222222222223____________4",
       "555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555552222222222225"
     ]
@@ -290,6 +294,23 @@
         "downSkipIf": "crouch.on"
       }
     },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "soldier",
+        "shot": "frag",
+        "speed": 380,
+        "action": "bomb",
+        "trigger": "press",
+        "aim": "facing",
+        "lift": 40,
+        "muzzle": 8,
+        "pivot": [0,-14],
+        "everyTicks": 20,
+        "onlyIf": "gun.bombs",
+        "fireEvent": "toss"
+      }
+    },
     {"use":"inputMove","with":{"tag":"tank","speed":120,"axes":"x","accel":900,"decel":1400,"airControl":0.5}},
     {"use":"jump","with":{"tag":"tank","jump":470,"jumpCut":0.5,"jumpEvent":"jump"}},
     {
@@ -316,7 +337,7 @@
         "tag": "tank",
         "shot": "tank_shell",
         "speed": 480,
-        "action": "dash",
+        "action": "bomb",
         "trigger": "press",
         "aim": "facing",
         "muzzle": 46,
@@ -484,30 +505,32 @@
     {
       "use": "gravity",
       "with": {
-        "tag": ["player","trooper","turret","wallgun","boss","wreck","heavy","fan","medkit","fallen","vehicle"],
+        "tag": [
+          "player",
+          "trooper",
+          "turret",
+          "wallgun",
+          "boss",
+          "wreck",
+          "heavy",
+          "fan",
+          "medkit",
+          "bombbox",
+          "fallen",
+          "vehicle"
+        ],
         "g": 1500,
         "maxFall": 760
       }
     },
-    {"use":"gravity","with":{"tag":"grenade","g":900,"maxFall":600}},
+    {"use":"gravity","with":{"tag":["grenade","frag"],"g":900,"maxFall":600}},
     {"use":"gravity","with":{"tag":"cannonball","g":520,"maxFall":700}},
-    {
-      "use": "dash",
-      "with": {
-        "tag": "soldier",
-        "action": "dash",
-        "speed": 430,
-        "dashTicks": 12,
-        "cooldownTicks": 24,
-        "ghost": "ghost",
-        "ghostEveryTicks": 3,
-        "skipIf": "crouch.on",
-        "event": "dash"
-      }
-    },
     {"use":"moveAndCollide","with":{"tag":"player","landEvent":"land"}},
-    {"use":"moveAndCollide","with":{"tag":["enemy","wreck","heavy","fan","medkit","wave","fallen","vehicle"]}},
-    {"use":"moveAndCollide","with":{"tag":["grenade","cannonball"]}},
+    {
+      "use": "moveAndCollide",
+      "with": {"tag":["enemy","wreck","heavy","fan","medkit","bombbox","wave","fallen","vehicle"]}
+    },
+    {"use":"moveAndCollide","with":{"tag":["grenade","cannonball","frag"]}},
     {"use":"move","with":{"tag":["shot","bullet"]}},
     {"use":"faceVelocity","with":{"tag":["shot","cannonball"]}},
     {"use":"followParent"},
@@ -544,7 +567,6 @@
         "duck": "hero_duck",
         "diag": "hero_diag",
         "runDiag": "hero_rundiag",
-        "dash": "hero_run4",
         "downAim": "hero_aim_down",
         "downDiag": "hero_aim_diagdown"
       }
@@ -572,12 +594,14 @@
     {"use":"overlap","with":{"a":"player","b":"door","enterEvent":"open"}},
     {"use":"overlap","with":{"a":"shot","b":"enemy","event":"strike"}},
     {"use":"overlap","with":{"a":"cannonball","b":"enemy","event":"strike"}},
+    {"use":"overlap","with":{"a":"frag","b":"enemy","event":"fraghit"}},
     {"use":"overlap","with":{"a":"player","b":"bullet","event":"hit"}},
     {"use":"overlap","with":{"a":"player","b":"explosion","event":"hit"}},
     {"use":"overlap","with":{"a":"player","b":"wave","event":"hit"}},
     {"use":"overlap","with":{"a":"player","b":"heavy","event":"powerup"}},
     {"use":"overlap","with":{"a":"player","b":"fan","event":"spreadup"}},
     {"use":"overlap","with":{"a":"player","b":"medkit","event":"heal"}},
+    {"use":"overlap","with":{"a":"player","b":"bombbox","event":"bombup"}},
     {"use":"overlap","with":{"a":"soldier","b":"vehicle","event":"board"}},
     {"use":"countdown","with":{"tag":"wreck","field":"fuse.ticks","destroyAtZero":true}},
     {"use":"countdown","with":{"tag":"bosswreck","field":"fuse.ticks","destroyAtZero":true,"event":"bossdown"}},
@@ -627,7 +651,13 @@
         "knockbackLift": 1.6,
         "explosionRise": 8,
         "spreadAmmo": 40,
-        "drops": ["heavy","fan","medkit"],
+        "drops": ["heavy","fan","medkit","bombbox"],
+        "fragBoom": "boom_big",
+        "fragRadius": 56,
+        "fragDamage": 5,
+        "fragEvent": "frag",
+        "bombBox": 5,
+        "bombMax": 10,
         "boss": "boss",
         "roomZoom": 0.72,
         "bossName": "MECH",
@@ -642,7 +672,6 @@
     {"use":"phases","with":{"tag":"boss","field":"health.hp","falling":true,"states":["phase1","phase2"],"at":[50]}},
     {"use":"gunPhase","with":{"guns":"bossgun"}},
     {"use":"countdown","with":{"field":["blink.ticks","flash.ticks","kick.ticks","life.safe","vehicle.cool"]}},
-    {"use":"tween","with":{"tag":"ghost","field":"look.alpha","from":0.6,"to":0,"seconds":0.25,"ease":"outQuad"}},
     {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
     {"use":"outside","with":{"tag":"bullet","margin":16,"destroy":true}},
     {"use":"outside","with":{"tag":"carrier","margin":64,"bounds":"view","sides":["left"],"destroy":true}},
@@ -721,7 +750,8 @@
     "spreadup": "glow",
     "quake": "rubble",
     "overheat": "blast",
-    "dash": "dust",
+    "frag": "blast",
+    "bombup": "glow",
     "mount": "glow",
     "tankfire": "dust",
     "tankdown": "scrap"
@@ -736,6 +766,7 @@
     "blast": 5,
     "quake": 7,
     "overheat": 8,
+    "frag": 5,
     "tankfire": 2,
     "tankdown": 6
   },
@@ -774,7 +805,9 @@
     "quake": "thud",
     "overheat": "boom",
     "cannon": "cannon",
-    "dash": "whoosh",
+    "toss": "whoosh",
+    "frag": "boom",
+    "bombup": "power",
     "mount": "door",
     "tankfire": "cannon",
     "vulcan": "mg",
@@ -783,7 +816,8 @@
   "hud": [
     {"icon":"dogtag","repeat":"lives","x":12,"y":26,"size":16},
     {"text":"{weapon}","x":12,"y":50,"size":13,"color":"#8ecae6"},
-    {"icon":"tank_pip","repeat":"tankHp","x":12,"y":72,"size":12},
+    {"icon":"frag","repeat":"bombs","x":12,"y":72,"size":12},
+    {"icon":"tank_pip","repeat":"tankHp","x":12,"y":92,"size":12},
     {"text":"{score}","x":240,"y":30,"align":"center","size":20},
     {"text":"{bossName}","x":340,"y":30,"align":"right","size":13,"color":"#ffb347"},
     {"bar":{"value":"bossHp","max":"bossMax","w":120,"h":8},"x":348,"y":21,"color":"#ff8a48"}
