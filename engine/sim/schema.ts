@@ -506,6 +506,7 @@ export function gameSchema(registry: SystemRegistry): S {
         volume: { ...str, description: "소리 크기(0~100)를 담은 vars 이름 (설정 화면이 그 변수를 바꾼다)" },
         musicVolume: str,
         sfxVolume: str,
+        lookSpeed: { ...str, description: "시점 감도(%, 100 = 기본)를 담은 vars 이름 (mouseLook)" },
         keySettings: { ...str, description: "키 설정 화면을 여는 이벤트 이름 (설정 메뉴 버튼의 emit). 바꾼 키는 브라우저가 저장한다" },
         share: { ...obj({ text: str }, []), description: "판이 끝나면 기록 공유 버튼" },
         ghost: { ...obj({ tag: str, finish: str }, ["tag", "finish"]), description: "최고 기록 고스트" },

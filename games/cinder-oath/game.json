@@ -9,6 +9,8 @@
   "world": {"width":6000,"height":7200,"background":"#9cb7c9"},
   "view": {"width":960,"height":540},
   "mouseLook": true,
+  "lookSpeed": "lookSpeed",
+  "save": {"vars":["lookSpeed"]},
   "actions": {
     "up": {"keys":["w","ArrowUp"],"label":"앞"},
     "down": {"keys":["s","ArrowDown"],"label":"뒤"},
@@ -16,7 +18,8 @@
     "right": {"keys":["d","ArrowRight"],"label":"오른쪽"},
     "roll": {"keys":[" "],"pad":["B"],"label":"구르기"},
     "attack": {"keys":["j","e"],"pad":["RB","X","A"],"mouse":["left"],"label":"공격"},
-    "start": {"keys":["Enter"," "],"pad":["Start","A"],"mouse":["left"],"label":"시작"}
+    "start": {"keys":["Enter"," "],"pad":["Start","A"],"label":"시작"},
+    "click": {"keys":[],"mouse":["left"],"label":"누르기"}
   },
   "vars": {
     "yaw": 270,
@@ -42,7 +45,8 @@
     "raged": false,
     "won": false,
     "deadTicks": 0,
-    "endTicks": 0
+    "endTicks": 0,
+    "lookSpeed": 100
   },
   "startScene": "title",
   "components": {
