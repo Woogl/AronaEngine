@@ -9,6 +9,6 @@
     {"text":"SCORE {score}","x":240,"y":300,"align":"center","size":24},
     {"text":"BOSS {damage}/400","x":240,"y":332,"align":"center","size":16,"color":"#00f0ff"},
     {"text":"1P {p1.score} · 2P {p2.score}","x":240,"y":362,"align":"center","size":14,"color":"#7a5cff"},
-    {"text":"Space · A · 클릭으로 다시","x":240,"y":540,"align":"center","size":16}
+    {"text":"{@again}","x":240,"y":540,"align":"center","size":16}
   ]
 }

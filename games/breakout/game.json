@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 5,
   "id": "breakout",
   "title": "Coral Break",
   "description": "산호초 다섯 스테이지의 벽돌을 아이템과 콤보로 부수는 벽돌깨기.",
@@ -33,6 +33,12 @@
     "bestCombo": 0,
     "reefs": 0,
     "trophiesSeen": ""
+  },
+  "locale": {
+    "strings": {
+      "start": {"keys":"Space · 클릭으로 시작","touch":"화면을 탭해서 시작","pad":"A 버튼으로 시작"},
+      "again": {"keys":"Space · 클릭으로 다시","touch":"화면을 탭해서 다시","pad":"A 버튼으로 다시"}
+    }
   },
   "save": {"vars":["best","bestCombo","reefs"]},
   "achievements": {

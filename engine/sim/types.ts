@@ -358,6 +358,8 @@ export interface ParticleDef {
   spread?: number; // 퍼짐 각도(도), 기본 360
   blend?: Blend; // 섞는 방식, 기본 normal. add 면 겹칠수록 밝게 (불꽃·빛)
   stretch?: number; // 3D 씬에서 날아가는 쪽으로 size 의 몇 배 길이로 늘인다 (꼬리·궤적), 기본 1
+  solid?: boolean; // 부딪히는 조각: solid 타일·강체(rigid·rigid3d 의 몸)·3D 바닥과 지형에 부딪혀 튀고 구르다 멈추고, 수명 끝에만 흐려진다 (파편·탄피·돌 부스러기). 화면 연출 전용이라 State·해시와 무관, 조각끼리는 부딪히지 않는다
+  bounce?: number; // solid 조각의 탄성 (0 이면 안 튀고 1 이면 그대로), 기본 0.35
 }
 
 /** 섞는 방식: normal 덮기 (기본), add 더하기 (빛·네온, 겹칠수록 밝다), multiply 곱하기 (그림자·물감, 겹칠수록 어둡다), screen 스크린 (부드러운 빛) */
@@ -470,6 +472,8 @@ export interface GameDef {
   musicVolume?: string;
   /** 효과음만의 소리 크기(0~100)를 담은 vars 이름 (volume 과 곱한다). 브라우저 전용 */
   sfxVolume?: string;
+  /** 시점 감도(%, 100 = 기본, 10~400 으로 잘라 쓴다)를 담은 vars 이름: mouseLook 의 마우스·터치 끌기가 이 배율로 돈다 (설정 화면 슬라이더, save.vars 에 넣으면 남는다). 브라우저가 입력 토큰에 곱해 넣으니 리플레이는 그대로다 */
+  lookSpeed?: string;
   /** 키 설정 화면을 여는 이벤트 이름 (보통 설정 메뉴 버튼의 emit). 브라우저가 화면을 띄우고 바꾼 키를 저장한다 (시뮬레이션은 멈춰 있고, 입력은 여전히 액션 이름) */
   keySettings?: string;
   /** 기록 공유: 판이 끝나면 브라우저가 "기록 공유" 버튼을 띄운다. 그 판(시드·저장값·입력)을 담은 주소를 연 사람은 같은 판을 그대로 다시 본다. text 는 함께 보내는 글 ({변수}·{@키}) */
@@ -484,7 +488,7 @@ export interface GameDef {
   pointer?: boolean;
   /** 마우스 커서 그림 (렌더 전용). 없으면 브라우저 기본 화살표 */
   cursor?: CursorDef;
-  /** true 면 캔버스를 누를 때 마우스를 잠그고 (포인터 잠금, Esc 로 풂) 민 거리가 ctx.mouseLook 으로 들어간다. 터치는 캔버스를 끌면 같은 값이 되고 (화면 크기에 맞춰 마우스 px 로 환산, 빨리 끌면 더 돈다) 짧게 탭하면 마우스 left 다 (1인칭 시점) */
+  /** true 면 캔버스를 누를 때 마우스를 잠그고 (포인터 잠금, Esc 로 풂) 민 거리가 ctx.mouseLook 으로 들어간다. 터치는 캔버스를 끌면 같은 값이 되고 (화면 크기에 맞춰 마우스 px 로 환산) 짧게 탭하면 마우스 left 다 (1인칭 시점) */
   mouseLook?: boolean;
   /** 엔티티를 그리는 순서: 늘 프리팹 z 순이고, 같은 z 안에서 "y" 면 발 자리(pos.y + h/2)가 위쪽인 것부터 (아래쪽이 앞을 가린다: 벨트스크롤·탑다운·아이소). 없으면 같은 z 안에서 번호(생성) 순 */
   drawOrder?: "y";
@@ -511,13 +515,26 @@ export interface PlayersDef {
   keys?: Record<string, string[]>[];
 }
 
-/** 다국어 글. 글(HUD text)에서 `{@키}` 로 쓰면 지금 언어의 문자열이 나온다. 고른 언어는 문자열 변수(langs 의 언어 코드)다 */
+/** 다국어 글. 글(HUD text)에서 `{@키}` 로 쓰면 지금 언어·지금 입력 장치의 문자열이 나온다. 고른 언어는 문자열 변수(langs 의 언어 코드)다 */
 export interface LocaleDef {
-  langs: string[]; // 언어 코드 (예: ["ko", "en"]). 첫 번째가 기본 언어
-  var: string; // 지금 언어 코드(langs 의 하나)를 담은 문자열 vars 이름. 게임 시스템이 바꾸고, save.vars 에 넣으면 다음에도 남는다
-  /** 키 → 언어별 글 (langs 와 같은 순서·같은 개수). 글 안에 `{변수}` 를 쓸 수 있다 */
-  strings: Record<string, string[]>;
+  langs?: string[]; // 언어 코드 (예: ["ko", "en"]). 첫 번째가 기본 언어. 없으면 언어가 하나라 글을 문자열 하나로 적는다 (var 도 함께 뺀다)
+  var?: string; // 지금 언어 코드(langs 의 하나)를 담은 문자열 vars 이름. 게임 시스템이 바꾸고, save.vars 에 넣으면 다음에도 남는다
+  /** 키 → 글. 글 안에 `{변수}` 를 쓸 수 있다. 입력 장치마다 다른 글(조작 안내)은 { keys, touch, pad } 로 나눈다 */
+  strings: Record<string, LocaleText | DeviceText>;
 }
+
+/** 언어별 글: langs 가 있으면 langs 와 같은 순서·같은 개수의 배열, 없으면 문자열 하나 */
+export type LocaleText = string | string[];
+
+/** 입력 장치마다 다른 글: keys(키보드·마우스)는 꼭, touch·pad 가 없으면 keys 의 글 */
+export interface DeviceText {
+  keys: LocaleText;
+  touch?: LocaleText;
+  pad?: LocaleText;
+}
+
+/** 사람이 마지막으로 쓴 입력 장치: keys = 키보드·마우스, touch = 터치 화면, pad = 게임패드. 브라우저만 알고 State 에는 없다 (보이는 글만 바뀐다) */
+export type InputDevice = "keys" | "touch" | "pad";
 
 /** 그림 하나: 픽셀아트(pixels+palette), 벡터(size+shapes), 가져온 PNG 의 한 조각(image+frame), 뼈대(size+bones), 3D 입체(solids), 또는 3D 모델(model) */
 export type SpriteDef = PixelSpriteDef | VectorSpriteDef | ImageSpriteDef | RigSpriteDef | SolidSpriteDef | ModelSpriteDef;
@@ -858,7 +875,7 @@ export interface Ctx {
   pointer?: Vec; // def.pointer 일 때 마우스/터치 월드 좌표 (입력 토큰 "@x,y" 는 화면 좌표, 이번 틱 시작의 state.camera 로 월드 좌표를 만든다). pointer·stick 은 플레이어가 여럿이면 가진 플레이어 중 번호가 가장 작은 쪽 것
   /** 아날로그 스틱 (터치 조이스틱·게임패드 왼쪽 스틱을 기울인 방향과 세기, 길이 0~1, 아래가 +y). 기울이지 않았으면 undefined. 방향 액션(left/right/up/down)도 함께 눌린다 */
   stick?: Vec;
-  /** def.mouseLook 일 때 이번 틱에 마우스(포인터 잠금)·터치 끌기로 민 거리 (마우스 px, 터치는 화면 짧은 변을 천천히 끌면 700. 오른쪽·아래가 +). 안 밀었으면 undefined. 1인칭 시점 돌리기 */
+  /** def.mouseLook 일 때 이번 틱에 마우스(포인터 잠금)·터치 끌기로 민 거리 (마우스 px, 터치는 화면 짧은 변을 끌면 700, 둘 다 lookSpeed 배율. 오른쪽·아래가 +). 안 밀었으면 undefined. 1인칭 시점 돌리기 */
   mouseLook?: Vec;
   /** n번 플레이어(1부터)만의 입력. 조종 대상을 고르는 시스템은 엔티티의 pawn.player 로 이것을 읽는다 (pawn 이 없는 엔티티는 ctx 의 합친 입력). 없는 번호면 오류 */
   player(n: number): PlayerInput;

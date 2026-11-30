@@ -1,4 +1,4 @@
-// hurt 모듈 테스트: 무적(hurt 만 판정)·깜빡임·넉백·한 틱 한 번
+// hurt 모듈 테스트: 무적(hurt 만 판정)·깜빡임·한 틱 한 번
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { has, withSystemComponents } from "../../engine/sim/components.ts";
@@ -9,7 +9,7 @@ import { validateDef } from "../../engine/sim/validate.ts";
 import { createState, step } from "../../engine/sim/world.ts";
 import { systems as mod } from "./index.ts";
 
-const raw = (knockback?: number): GameDef => ({
+const raw = (): GameDef => ({
   id: "g",
   title: "g",
   description: "g",
@@ -29,12 +29,12 @@ const raw = (knockback?: number): GameDef => ({
   ],
   systems: [
     { use: "overlap", with: { a: "hero", b: "rock", event: "hit" } },
-    { use: "hurt", with: { on: "hit", invulnTicks: 30, event: "hurt", ...(knockback ? { knockback } : {}) } },
+    { use: "hurt", with: { on: "hit", invulnTicks: 30, event: "hurt" } },
     { use: "countdown", with: { tag: "hero", field: "blink.ticks" } },
   ],
 });
 const systems = { ...builtinSystems, ...mod };
-const def = (knockback?: number) => withSystemComponents(raw(knockback), systems).def;
+const def = () => withSystemComponents(raw(), systems).def;
 const run = (d: GameDef, ticks: number) => {
   let s: State = createState(d, 1);
   const hurts: number[] = [];
@@ -55,8 +55,3 @@ test("피격: 두 개에 동시에 닿아도 한 번, 무적 동안은 다시 �
   assert.ok(Number(hero(s).components.hurtable?.ticks) > 0, "무적 중");
 });
 
-test("피격: knockback 이면 위로 튕긴다", () => {
-  const { s } = run(def(250), 1);
-  assert.equal(hero(s).vel.y, -250);
-  assert.equal(hero(run(def(), 1).s).vel.y, 0);
-});

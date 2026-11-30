@@ -77,3 +77,45 @@ test("2 → 3: 오늘의 도전(daily) 필드를 지운다", () => {
   assert.equal(out.schemaVersion, SCHEMA_VERSION);
   assert.equal(out.title, "G");
 });
+
+test("3 → 4: spawner 의 atSelf 는 상자 0 으로, 옛 위쪽 스포너는 월드 폭 상자를 월드 위쪽에", () => {
+  const r = migrateDef({
+    schemaVersion: 3,
+    world: { width: 400, height: 300 },
+    prefabs: { hatch: { components: { spawner: { prefab: "a", atSelf: true } }, collider: { w: 1, h: 1 } }, rain: { components: { spawner: { prefab: "a" } } }, a: {} },
+    initial: [{ prefab: "rain", pos: { x: 0, y: 0 } }, { prefab: "hatch", pos: { x: 50, y: 60 } }],
+  });
+  assert.deepEqual(r.errors, []);
+  const prefabs = r.def.prefabs as Record<string, { components: { spawner: Record<string, unknown> }; collider: unknown }>;
+  assert.deepEqual(prefabs.hatch.components.spawner, { prefab: "a" });
+  assert.deepEqual(prefabs.hatch.collider, { w: 0, h: 0 });
+  assert.deepEqual(prefabs.rain.collider, { w: 400, h: 0 });
+  assert.deepEqual(r.def.initial, [{ prefab: "rain", pos: { x: 200, y: -8 } }, { prefab: "hatch", pos: { x: 50, y: 60 } }]);
+});
+
+test("4 → 5: hurt 의 knockback 은 hurt 뒤 knockback 모듈의 lift 로 (tag 는 on 을 내는 시스템들이 고르는 것)", () => {
+  const r = migrateDef({
+    schemaVersion: 4,
+    systems: [
+      { use: "overlap", with: { a: "hero", b: "spike", enterEvent: "hit" } },
+      { use: "overlap", with: { a: ["hero", "pet"], b: "foe", enterEvent: "hit" } },
+      { use: "hurt", with: { on: "hit", invulnTicks: 60, knockback: 300, event: "hurt" } },
+      { use: "move" },
+    ],
+    scenes: {
+      two: { systems: [{ use: "touchHazard", with: { tag: "diver", event: "zap" } }, { use: "hurt", with: { on: "zap", invulnTicks: 5, knockback: 9, event: "ow" } }] },
+      three: { systems: [{ use: "hurt", with: { on: "nobody", invulnTicks: 5, knockback: 9, event: "ow" } }] },
+    },
+  });
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.def.systems, [
+    { use: "overlap", with: { a: "hero", b: "spike", enterEvent: "hit" } },
+    { use: "overlap", with: { a: ["hero", "pet"], b: "foe", enterEvent: "hit" } },
+    { use: "hurt", with: { on: "hit", invulnTicks: 60, event: "hurt" } },
+    { use: "knockback", with: { tag: ["hero", "pet"], on: "hurt", speed: 0, ticks: 0, lift: 300 } },
+    { use: "move" },
+  ]);
+  const scenes = r.def.scenes as Record<string, { systems: unknown[] }>;
+  assert.deepEqual(scenes.two.systems[2], { use: "knockback", with: { tag: "diver", on: "ow", speed: 0, ticks: 0, lift: 9 } });
+  assert.deepEqual(scenes.three.systems, [{ use: "hurt", with: { on: "nobody", invulnTicks: 5, knockback: 9, event: "ow" } }], "고를 것을 못 찾으면 그대로 둬 검증기가 알린다");
+});

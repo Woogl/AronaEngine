@@ -10,7 +10,7 @@
     {"text":"시간이 다 됐어요","x":480,"y":150,"align":"center","size":60,"color":"#ffd166"},
     {"text":"소포 {parcels}/{quota}개 · 보석 {gems}개","x":480,"y":240,"align":"center","size":32},
     {"text":"줄을 놓는 순간 위로 튀어 오릅니다. 높이를 살려 활공해 보세요","x":480,"y":292,"align":"center","size":20,"color":"#fff3b0"},
-    {"text":"Space · A · 클릭으로 처음으로","x":480,"y":460,"align":"center","size":24}
+    {"text":"{@again}","x":480,"y":460,"align":"center","size":24}
   ],
   "result": "lost",
   "bgm": "title"

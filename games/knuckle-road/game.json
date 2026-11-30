@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 5,
   "id": "knuckle-road",
   "title": "Knuckle Road",
   "description": "주먹 하나로 숲길과 마을을 지나 성문의 악마 군주까지 쓰러뜨리는 벨트스크롤 액션",
@@ -44,6 +44,17 @@
     "weaponText": "",
     "moveText": "",
     "moveTicks": 0
+  },
+  "locale": {
+    "strings": {
+      "controls": {
+        "keys": "이동 ←↑↓→ · 펀치 Z · 점프킥 X · 회전 공격 C · 구르기 Shift · 기술표 Esc",
+        "touch": "스틱으로 이동 · 펀치 · 점프킥 · 회전 공격 · 구르기 버튼 · 기술표는 일시정지 버튼",
+        "pad": "이동 스틱 · 펀치 X · 점프킥 B · 회전 공격 Y · 구르기 RB · 기술표 Back"
+      },
+      "start": {"keys":"Space · Enter · 클릭으로 시작","touch":"화면을 탭해서 시작","pad":"A 버튼으로 시작"},
+      "toTitle": {"keys":"Space · Enter · 클릭으로 타이틀로","touch":"화면을 탭해서 타이틀로","pad":"A 버튼으로 타이틀로"}
+    }
   },
   "save": {"vars":["best"]},
   "startScene": "title",

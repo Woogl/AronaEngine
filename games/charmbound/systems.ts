@@ -25,8 +25,11 @@ function near(ctx: Ctx, tag: string, x: number, y: number, reach: number) {
 /** 지금 언어로 locale 문자열을 꺼내 %a·%b·%c 를 채운다 (전투 기록처럼 이름을 문장 속에 넣는 글) */
 function say(ctx: Ctx, key: string, args: Record<string, string | number> = {}): string {
   const loc = ctx.def.locale;
-  const i = loc ? Math.max(0, loc.langs.indexOf(String(ctx.game.vars[loc.var]))) : 0;
-  const text = loc?.strings[key]?.[i] ?? key;
+  const i = loc?.langs && loc.var ? Math.max(0, loc.langs.indexOf(String(ctx.game.vars[loc.var]))) : 0;
+  const entry = loc && Object.hasOwn(loc.strings, key) ? loc.strings[key] : undefined;
+  // 입력 장치마다 다른 글(뒤로 가는 버튼 안내)은 {@키} 로 남겨 화면이 그 장치·언어의 글로 바꾸게 한다 (%a·%b·%c 를 쓰지 않는 글만)
+  if (entry && typeof entry === "object" && !Array.isArray(entry)) return `{@${key}}`;
+  const text = (Array.isArray(entry) ? entry[i] : entry) ?? key;
   return text.replace(/%([abc])/g, (_, k: string) => String(args[k] ?? ""));
 }
 

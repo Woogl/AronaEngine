@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 5,
   "id": "bastion",
   "title": "바스티온 라인",
   "description": "길을 따라 오는 보병·전차와 하늘로 오는 비행기를 세 가지 포탑으로 막아 내는 타워 디펜스.",
@@ -40,6 +40,16 @@
     "next4": "",
     "nextTitle": "",
     "skipGold": 0
+  },
+  "locale": {
+    "strings": {
+      "start": {"keys":"클릭 · Space 로 시작","touch":"탭해서 시작","pad":"A 버튼으로 시작"},
+      "buildHint": {
+        "keys": "빈 풀밭을 클릭해 포탑 짓기 · 1 2 3 으로 고르기",
+        "touch": "빈 풀밭을 탭해 포탑 짓기 · 아래 카드로 고르기",
+        "pad": "십자키로 옮겨 A 로 짓기 · X Y B 로 고르기"
+      }
+    }
   },
   "startScene": "title",
   "components": {

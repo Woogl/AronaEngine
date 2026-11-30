@@ -1,4 +1,4 @@
-// 줄(tether)·활공(glide) 테스트: 팽팽한 줄은 고정점 둘레로 흔들리고 늘어진 줄은 당기지 않는다, 줄을 줄이면 끌어올린다, 활공은 떨어지는 속력을 sink 로 줄여 앞으로 바꾼다.
+// 줄(tether) 테스트: 팽팽한 줄은 고정점 둘레로 흔들리고 늘어진 줄은 당기지 않는다, 줄을 줄이면 끌어올린다, height 없는 2D 몸도 그네를 탄다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { entities } from "./ecs.ts";
@@ -70,33 +70,21 @@ test("tether: 고정점 바로 아래에 매달리면 줄 길이에 머물고, �
   assert.ok(Math.abs(up.top - 800) < 2, `끌어올렸다 ${JSON.stringify(up)}`);
 });
 
-test("tether: 검증기는 height 없는 엔티티에 쓰면 거부한다", () => {
-  const d = swing();
-  const bad = { ...d, prefabs: { hero: { components: { hero: {} }, collider: { w: 20, h: 20 } } } };
-  assert.ok(validateDef(bad, builtinSystems).some((m) => m.includes("height 컴포넌트가 없다")));
-});
-
-const glider = (on: boolean, vx = 0): GameDef =>
-  def(
-    { components: { hero: {}, height: { z: 3000, tall: 40 }, glide: { on, sink: 120, brake: 3000, lift: 0.8, cruise: 700, drag: 0.6 }, look: { angle: 90 } }, collider: { w: 20, h: 20 }, vel: { x: vx, y: 0 } },
-    [...fall(), { use: "glide", with: { tag: "hero" } }, { use: "move3d", with: { tag: "hero" } }],
+test("tether: height 없는 2D 몸은 자리(x, y)로 고정점 둘레를 흔들린다 (옆에서 보는 판: gravity y)", () => {
+  const flat = def(
+    { components: { hero: {}, tether: { on: true, x: 1000, y: 1000, z: 0, length: 300 } }, collider: { w: 20, h: 20 } },
+    [{ use: "gravity", with: { tag: "hero", g: 1500 } }, { use: "tether", with: { tag: "hero" } }, { use: "move", with: { tag: "hero" } }],
   );
-
-test("glide: 떨어지는 속력을 sink 로 줄이고 줄인 만큼 앞으로 빨라진다 (멈춰 있으면 look.angle 쪽)", () => {
-  const h = hero(run(glider(true), 60));
-  assert.ok(Math.abs(h.vz + 120) < 1e-6, `떨어지는 속력이 sink: ${h.vz}`);
-  assert.ok(Math.abs(h.vx) < 1e-6 && h.vy > 100, `look.angle 90 쪽(+y)으로 간다 ${JSON.stringify(h)}`);
-  const off = hero(run(glider(false), 60));
-  assert.ok(off.vz < -1400, `날개를 접으면 빨리 떨어진다 ${off.vz}`);
-  assert.ok(h.z > off.z + 500, `활공하면 훨씬 덜 떨어진다 (${h.z} / ${off.z})`);
-});
-
-test("glide: 가로 속력이 cruise 보다 빠르면 cruise 쪽으로 줄고, 땅에 서면 아무 일도 안 한다", () => {
-  const fast = hero(run(glider(true, 2000), 240));
-  assert.ok(fast.vx < 900 && fast.vx > 600, `cruise 근처로 준다 ${fast.vx}`);
-  const ground = def(
-    { components: { hero: {}, height: { z: 0, tall: 40 }, glide: { on: true, sink: 120, brake: 3000, lift: 0.8, cruise: 700, drag: 0.6 } }, collider: { w: 20, h: 20 }, vel: { x: 2000, y: 0 } },
-    [...fall(), { use: "move3d", with: { tag: "hero" } }, { use: "glide", with: { tag: "hero" } }],
-  );
-  assert.equal(hero(run(ground, 30)).vx, 2000, "땅 위에서는 줄이지 않는다");
+  const d = { ...flat, camera: undefined, initial: [{ prefab: "hero", pos: { x: 1300, y: 1000 } }] };
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  let lowest = -Infinity, farLeft = Infinity;
+  run(d, 120, (s) => {
+    const e = entities(s).find((x) => "hero" in x.components)!;
+    const r = Math.sqrt((e.pos.x - 1000) ** 2 + (e.pos.y - 1000) ** 2);
+    assert.ok(r <= 300 + 1e-6, `줄 길이 ${r}`);
+    lowest = Math.max(lowest, e.pos.y);
+    farLeft = Math.min(farLeft, e.pos.x);
+  });
+  assert.ok(lowest > 1000 + 290, `고정점 아래로 내려간다 (가장 낮은 y ${lowest})`);
+  assert.ok(farLeft < 1000 - 200, `반대쪽으로 올라간다 (가장 왼쪽 ${farLeft})`);
 });

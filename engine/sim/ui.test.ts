@@ -184,6 +184,24 @@ test("검증: volume 은 vars 에 있는 변수 이름이어야 한다", () => {
   assert.match(validateDef(d, builtinSystems).join("\n"), /소리 크기 변수 "coins" 는 씬이 덮어쓰지 않는다/);
 });
 
+test("검증: lookSpeed 는 mouseLook 게임의 10~400 숫자 변수이고 씬이 덮어쓰지 않는다", () => {
+  const d = base();
+  d.vars.sens = 100;
+  d.lookSpeed = "sens";
+  assert.match(validateDef(d, builtinSystems).join("\n"), /lookSpeed: mouseLook 을 쓰는 게임에만/);
+  d.scenes = { menu: {}, look: { mouseLook: true, pointer: false, systems: [] } };
+  d.startScene = "menu";
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  d.vars.sens = 500;
+  assert.match(validateDef(d, builtinSystems).join("\n"), /lookSpeed: vars\.sens 는 10~400 숫자/);
+  d.lookSpeed = "nope";
+  assert.match(validateDef(d, builtinSystems).join("\n"), /lookSpeed: vars\.nope 는 10~400 숫자/);
+  d.lookSpeed = "sens";
+  d.vars.sens = 100;
+  d.scenes.menu = { vars: { sens: 50 } };
+  assert.match(validateDef(d, builtinSystems).join("\n"), /시점 감도 변수 "sens" 는 씬이 덮어쓰지 않는다/);
+});
+
 test("UI 감사: 화면 밖·겹침·방향 키로 닿지 않는 버튼을 알리고, 바른 배치는 조용하다", () => {
   const d = base();
   assert.deepEqual(uiProblems(createState(d, 1), d), []);

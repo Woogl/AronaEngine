@@ -65,11 +65,11 @@
   ],
   "systems": [
     {"use":"turnCamera","with":{"var":"spin","speed":12}},
-    {"use":"sceneChange","with":{"action":"start","scene":"title","afterTicks":90}}
+    {"use":"sceneChange","with":{"action":["start","click"],"scene":"title","afterTicks":90}}
   ],
   "hud": [
     {"text":"기지 탈환 완료","x":480,"y":90,"align":"center","size":52},
     {"text":"시간 {seconds}초 · 쓰러뜨린 로봇 {kills} · 쓰러진 횟수 {deaths}","x":480,"y":160,"align":"center","size":22},
-    {"text":"클릭 · Enter 로 처음으로","x":480,"y":470,"align":"center","size":22}
+    {"text":"{@again}","x":480,"y":470,"align":"center","size":22}
   ]
 }

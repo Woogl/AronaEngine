@@ -2,7 +2,7 @@
 // 조립(`npm run assemble`)이 읽을 때마다 메모리에서 올리므로 옛 game.json 도 그대로 돈다. 파일을 고쳐 쓰는 것은 `npm run migrate`.
 
 /** 지금 엔진이 읽는 game.json 형식 버전. 형식을 바꾸는 PR 이 1 올리고 MIGRATIONS 에 그 전 버전에서 올리는 함수를 더한다 */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 5;
 
 /** 조립 전 정의(game.json + 항목 파일을 합친 것, 가져온 그림·Tiled 맵은 아직 이름만)를 한 버전 올린다. 받은 객체를 고쳐도 된다 */
 export type Migration = (def: Record<string, unknown>) => Record<string, unknown>;
@@ -72,8 +72,49 @@ function dropDaily(def: Record<string, unknown>): Record<string, unknown> {
   return rest;
 }
 
+/** 3 → 4: spawner 는 늘 자기 상자(collider) 안에 만든다 (atSelf·"월드 위쪽" 기본 동작이 없어졌다).
+ *  atSelf 스포너는 상자를 0 으로 (그 자리 그대로), 옛 기본 스포너는 월드 폭 상자로 바꾸고 그 스포너를 놓은 initial 자리를 월드 위쪽 가운데로 옮긴다 (타일맵 마커로 둔 것은 옮기지 못한다) */
+function spawnerBox(def: Record<string, unknown>): Record<string, unknown> {
+  const prefabs = rec(def.prefabs), width = typeof rec(def.world).width === "number" ? (rec(def.world).width as number) : 0;
+  const top: string[] = [];
+  for (const [name, pf] of Object.entries(prefabs)) {
+    const p = rec(pf), sp = rec(rec(p.components).spawner);
+    if (!Object.hasOwn(rec(p.components), "spawner")) continue;
+    const self = sp.atSelf === true;
+    delete sp.atSelf;
+    p.collider = { ...rec(p.collider), w: self ? 0 : width, h: 0 };
+    if (!self) top.push(name);
+  }
+  for (const holder of [def, ...Object.values(rec(def.scenes)).map(rec)]) {
+    if (!Array.isArray(holder.initial)) continue;
+    for (const it of holder.initial as unknown[]) if (top.includes(String(rec(it).prefab))) rec(it).pos = { x: width / 2, y: -8 };
+  }
+  return def;
+}
+
+/** 4 → 5: hurt 의 knockback(맞으면 위로 튕기기)이 기능 모듈 knockback 으로 옮겨 갔다.
+ *  hurt 에서 지우고 바로 뒤에 hurt 의 event 를 듣는 knockback(밀지 않고 lift 만)을 둔다. tag 는 hurt 의 on 을 내는 시스템들이 고르는 것 */
+function hurtLift(def: Record<string, unknown>): Record<string, unknown> {
+  const holders = [def, ...Object.values(rec(def.scenes)).map(rec)].filter((h) => Array.isArray(h.systems));
+  const all = holders.flatMap((h) => (h.systems as unknown[]).map((x) => rec(rec(x).with)));
+  for (const holder of holders) {
+    const list = holder.systems as unknown[];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const s = rec(list[i]), w = rec(s.with);
+      if (s.use !== "hurt" || typeof w.knockback !== "number") continue;
+      // on 을 내는 시스템(overlap 의 a·touchHazard 의 tag)이 고르는 것을 모두. 못 찾으면 그대로 두어 검증기가 knockback 을 알린다
+      const tag = [...new Set(all.filter((x) => x.enterEvent === w.on || x.event === w.on).flatMap((x) => [x.a ?? x.tag].flat()).filter((n): n is string => typeof n === "string"))];
+      if (!tag.length) continue;
+      const lift = w.knockback;
+      delete w.knockback;
+      list.splice(i + 1, 0, { use: "knockback", with: { tag: tag.length === 1 ? tag[0] : tag, on: w.event, speed: 0, ticks: 0, lift } });
+    }
+  }
+  return def;
+}
+
 /** 버전 N → N+1 로 올리는 함수 (키 = N) */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: dialogueKitToPrefabs, 2: dropDaily };
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: dialogueKitToPrefabs, 2: dropDaily, 3: spawnerBox, 4: hurtLift };
 
 /** 정의를 target 버전까지 올린다. 이미 그 버전이면 그대로 돌려준다. 버전이 없거나 엔진보다 새것이거나 올릴 길이 없으면 errors 에 */
 export function migrateDef(

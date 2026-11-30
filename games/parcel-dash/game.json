@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 5,
   "id": "parcel-dash",
   "title": "Neon Rush",
   "description": "네온이 번지는 밤 도심 서킷을 라이벌 셋과 달리는 3D 레이싱.",
@@ -42,6 +42,17 @@
     "record": 0,
     "recordText": "-:--.--",
     "wrongText": "역주행!"
+  },
+  "locale": {
+    "strings": {
+      "controls": {
+        "keys": "←→ 핸들   ↓ 브레이크·후진   X 니트로   Space 드리프트   Q 되돌리기 (가속은 저절로)",
+        "touch": "스틱 핸들·↓ 브레이크   니트로 · 드리프트 · 되돌리기 버튼 (가속은 저절로)",
+        "pad": "스틱 핸들·↓ 브레이크   X 니트로   B 드리프트   Y 되돌리기 (가속은 저절로)"
+      },
+      "start": {"keys":"Enter · 클릭으로 출발","touch":"화면을 탭해서 출발","pad":"A 버튼으로 출발"},
+      "again": {"keys":"Enter · 클릭으로 처음으로","touch":"화면을 탭해서 처음으로","pad":"A 버튼으로 처음으로"}
+    }
   },
   "save": {"vars":["record","recordText"]},
   "share": {"text":"Neon Rush {place}위 {finishText}"},
@@ -102,6 +113,19 @@
     "pad": {"file":"pad","volume":0.6},
     "lap": {"file":"lap","volume":0.7}
   },
+  "particles": {
+    "shards": {
+      "count": 28,
+      "speed": [160,420],
+      "lifespan": 3.5,
+      "size": 7,
+      "colors": ["#9fe8ff","#ffffff","#ff4fd8","#3a3f58"],
+      "gravity": 1400,
+      "solid": true,
+      "bounce": 0.35
+    }
+  },
+  "fx": {"crash":"shards"},
   "sfx": {
     "one": "one",
     "two": "two",

@@ -55,7 +55,7 @@
     {"use":"scenePop","with":{"action":"bag"}}
   ],
   "hud": [
-    {"text":"끌거나 방향 키로 돌려 보기","x":480,"y":40,"align":"center","size":18,"color":"#ffffffaa"},
+    {"text":"{@inspectHint}","x":480,"y":40,"align":"center","size":18,"color":"#ffffffaa"},
     {"text":"{faceText}","x":480,"y":430,"align":"center","size":22,"color":"#fff1b8"}
   ]
 }

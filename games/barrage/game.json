@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 5,
   "id": "barrage",
   "title": "Barrage",
   "description": "보스가 쏟아내는 탄막을 피하며 맞받아 쏘는 탄막 슈팅.",
@@ -20,6 +20,21 @@
     "music": {"keys":["m"],"label":"음악"}
   },
   "vars": {"score":0,"damage":0,"best":0,"graze":0,"bossHp":400,"bossMax":400,"defeat":0,"musicVol":100},
+  "locale": {
+    "strings": {
+      "start": {"keys":"Space · 클릭으로 시작","touch":"화면을 탭해서 시작","pad":"A 버튼으로 시작"},
+      "again": {"keys":"Space · 클릭으로 다시","touch":"화면을 탭해서 다시","pad":"A 버튼으로 다시"},
+      "precise": {
+        "keys": "Shift 를 누르면 천천히, 판정 점이 보인다",
+        "touch": "손가락을 끌면 기체가 따라온다 · 판정은 가운데 점",
+        "pad": "B·RB 를 누르면 천천히, 판정 점이 보인다"
+      },
+      "duo": {"keys":"둘이서: WASD 로 움직이고 F 로 참가 (G 천천히)","touch":"둘이서 하려면 키보드나 게임패드를 쓴다","pad":"둘이서: 두 번째 패드의 A 로 참가"},
+      "online": {"keys":"멀리 있는 친구와: O 를 눌러 온라인 방 열기","touch":"멀리 있는 친구와: 온라인 버튼으로 방 열기"},
+      "music": {"keys":"M 음악 켜기·끄기","touch":"음악 버튼으로 켜기·끄기"},
+      "join": {"keys":"2P 참가: F (온라인은 Space)","touch":"2P 참가: 온라인에서 탭","pad":"2P 참가: 두 번째 패드의 A"}
+    }
+  },
   "players": {
     "count": 2,
     "vars": {"score":0,"lives":0,"graze":0,"joined":false},

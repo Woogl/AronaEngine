@@ -10,10 +10,10 @@
   "hud": [
     {"text":"Hookwing","x":480,"y":140,"align":"center","size":88,"color":"#ffd166"},
     {"text":"줄을 걸어 빌딩 사이를 날고, 날개로 활공해 지붕 위 빛기둥까지 소포 {quota}개를 나르세요","x":480,"y":238,"align":"center","size":21},
-    {"text":"방향키·WASD 달리기 · Space 를 누르고 있으면 뛰어올라 줄을 겁니다 · 떼면 날아오르고 날개를 폅니다","x":480,"y":276,"align":"center","size":16},
+    {"text":"{@controls}","x":480,"y":276,"align":"center","size":16},
     {"text":"벽을 향해 밀면 기어오르고, 하늘의 보석은 시간을 늘려 줍니다","x":480,"y":302,"align":"center","size":16},
     {"text":"최고 기록 {best}초 남기고 완료","x":480,"y":400,"align":"center","size":22,"color":"#fff3b0"},
-    {"text":"Space · A · 클릭으로 시작","x":480,"y":460,"align":"center","size":24}
+    {"text":"{@start}","x":480,"y":460,"align":"center","size":24}
   ],
   "bgm": "title"
 }

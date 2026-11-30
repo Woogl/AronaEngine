@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 3,
+  "schemaVersion": 5,
   "id": "charmbound",
   "title": "Charmbound",
   "description": "부적으로 요괴와 인연을 맺어 동료로 키우고, 다섯 기운의 상성으로 턴제 겨룸을 이겨 텐구 고개를 넘는 요괴 수집 RPG.",
@@ -252,11 +252,22 @@
       "keyAttack": ["말 걸기 · 고르기","Talk · Select"],
       "keyRoll": ["구르기 (요괴를 피해 지나감)","Roll (slip past spirits)"],
       "keyMenu": ["동료 · 메뉴","Party · Menu"],
-      "hint": [
-        "방향키 걷기   Space 말 걸기·고르기   Shift 구르기   Esc 동료",
-        "Arrows walk   Space talk/select   Shift roll   Esc party"
-      ],
-      "hintMenu": ["Esc 동료","Esc party"],
+      "hint": {
+        "keys": [
+          "방향키 걷기   Space 말 걸기·고르기   Shift 구르기   Esc 동료",
+          "Arrows walk   Space talk/select   Shift roll   Esc party"
+        ],
+        "touch": [
+          "십자키 걷기   말 걸기·고르기 버튼   구르기 버튼   동료·메뉴 버튼",
+          "D-pad walk   Talk/Select button   Roll button   Party/Menu button"
+        ],
+        "pad": ["십자키 걷기   A 말 걸기·고르기   X 구르기   Start 동료","D-pad walk   A talk/select   X roll   Start party"]
+      },
+      "hintMenu": {
+        "keys": ["Esc 동료","Esc party"],
+        "touch": ["동료: 메뉴 버튼","Party: Menu button"],
+        "pad": ["Start 동료","Start party"]
+      },
       "village": ["바람골 마을","Windvale Village"],
       "field": ["해돋이 들판","Sunrise Field"],
       "lake": ["거울 호수","Mirror Lake"],
@@ -468,14 +479,26 @@
       "cmdParty": ["동료","Party"],
       "cmdRun": ["도망","Run"],
       "cmdBack": ["뒤로","Back"],
-      "logBag": ["무엇을 쓸까?\n뒤로: Shift·Esc","Use which item?\nBack: Shift/Esc"],
-      "logParty": ["누구와 바꿀까?\n뒤로: Shift·Esc","Swap in whom?\nBack: Shift/Esc"],
+      "logBag": {
+        "keys": ["무엇을 쓸까?\n뒤로: Shift·Esc","Use which item?\nBack: Shift/Esc"],
+        "touch": ["무엇을 쓸까?\n뒤로: 구르기 버튼","Use which item?\nBack: Roll button"],
+        "pad": ["무엇을 쓸까?\n뒤로: X","Use which item?\nBack: X"]
+      },
+      "logParty": {
+        "keys": ["누구와 바꿀까?\n뒤로: Shift·Esc","Swap in whom?\nBack: Shift/Esc"],
+        "touch": ["누구와 바꿀까?\n뒤로: 구르기 버튼","Swap in whom?\nBack: Roll button"],
+        "pad": ["누구와 바꿀까?\n뒤로: X","Swap in whom?\nBack: X"]
+      },
       "infoMove": ["%a · 세기 %b","%a · Power %b"],
       "infoStrong": ["상대에게 잘 듣는다!","Super effective!"],
       "infoWeak": ["상대에게 잘 안 듣는다","Not very effective"],
       "infoHeal": ["%a · 기운을 %b% 되찾는다","%a · Restores %b% HP"],
       "infoMate": ["%a · 기운 %b/%c","%a · HP %b/%c"],
-      "infoBack": ["뒤로: Shift·Esc","Back: Shift/Esc"],
+      "infoBack": {
+        "keys": ["뒤로: Shift·Esc","Back: Shift/Esc"],
+        "touch": ["뒤로: 구르기 버튼","Back: Roll button"],
+        "pad": ["뒤로: X","Back: X"]
+      },
       "fallen": ["동료가 모두 쓰러졌다…","Your spirits are all down..."],
       "retry": ["마을에서 쉬고 다시","Rest in the village and retry"],
       "won": ["텐구 고개를 넘었다!","You crossed the Tengu Pass!"],
