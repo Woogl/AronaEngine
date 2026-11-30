@@ -1,4 +1,4 @@
-// 게임 계약 테스트: 공통 계약 + 1인칭 슈터 한 판 (숙련 봇이 네 방을 되찾고 보스를 쓰러뜨린다, 가만히 있으면 첫 방 문이 안 열린다, 마우스로 보고 보는 쪽으로 걷는다, 쓰러지면 그 방 처음부터).
+// 게임 계약 테스트: 공통 계약 + 1인칭 레일 슈터 한 판 (숙련 봇이 네 방을 되찾고 보스를 쓰러뜨린다, 가만히 있으면 첫 방 문이 안 열린다, 마우스로 본다, 길은 저절로 간다, 쓰러지면 그 방 처음부터).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { entities } from "../../engine/sim/ecs.ts";
@@ -22,11 +22,11 @@ const play = (inputs: string[][], seed = 1) => runHeadless(def, systems, { seed,
 gameContract(game, { bot: "clearer" });
 
 for (const seed of [1, 2]) {
-  test(`숙련 봇 (seed ${seed}): 과녁을 쏴 문을 열고, 무기를 줍고, 웨이브를 막고, 레이저 방의 보스를 쓰러뜨려 기지를 되찾는다`, () => {
+  test(`숙련 봇 (seed ${seed}): 과녁을 쏴 문을 열고, 레일을 따라가며 무기를 줍고, 적 탄을 쏴 떨구며 웨이브를 막고, 레이저 방의 보스를 쓰러뜨려 기지를 되찾는다`, () => {
     const r = runHeadless(def, systems, { seed, maxTicks: MAX, policy: bots.clearer });
     assert.equal(r.status, "won", `결과 ${r.status}, 방 ${vars(r.final)[V.room]}`);
     const types = new Set(r.events.map((e) => e.type));
-    for (const t of ["kill", "opened", "wave", "pickup", "lasers", "bossup", "shoot", "rapid", "blast"]) assert.ok(types.has(t), `${t} 이벤트 없음`);
+    for (const t of ["kill", "opened", "wave", "pickup", "lasers", "bossup", "shoot", "rapid", "blast", "pop"]) assert.ok(types.has(t), `${t} 이벤트 없음`);
   });
 }
 
@@ -59,7 +59,8 @@ test("과녁: 그림의 아래쪽·가장자리를 겨눠 쏴도 맞고, 셋을 
   const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 10, policy });
   assert.equal(entities(r.final).filter((e) => e.components[C.target] !== undefined).length, 0, "과녁이 남았다");
   assert.equal(vars(r.final)[V.room], 1);
-  assert.ok(!entities(r.final).some((e) => e.components[C.bar] !== undefined && Math.abs(e.pos.y - player(r.final)!.pos.y) < 400), "첫 방 문 빗장이 남았다");
+  const door = (def.scenes?.play.systems?.find((x) => x.use === "rooms")?.with?.rooms as { dx: number; dy: number }[])[0];
+  assert.ok(!entities(r.final).some((e) => e.components[C.bar] !== undefined && Math.abs(e.pos.x - door.dx) + Math.abs(e.pos.y - door.dy) < 1), "첫 방 문 빗장이 남았다");
 });
 
 test("마우스 시점: 민 화면 px 만큼 보는 방향(yaw)이 돌고, 아래로 밀면 내려다보되 pitchMax 에서 멈춘다", () => {
@@ -70,12 +71,22 @@ test("마우스 시점: 민 화면 px 만큼 보는 방향(yaw)이 돌고, 아�
   assert.equal(vars(down)[V.pitch], Number(look.pitchMax));
 });
 
-test("걷기: 앞(up)은 보는 쪽으로, 오른쪽으로 90도 돌면 같은 키가 그 쪽으로 걷는다", () => {
-  const from = player(play([]).final)!.pos;
-  const north = player(play(Array(30).fill(["up"])).final)!.pos; // 처음엔 -y(북쪽)를 본다
-  assert.ok(north.y < from.y - 40 && Math.abs(north.x - from.x) < 4, `북쪽으로 ${JSON.stringify(north)}`);
-  const east = player(play([[`^${Math.round(90 / sens)},0`], ...Array(30).fill(["up"])]).final)!.pos;
-  assert.ok(east.x > from.x + 40 && Math.abs(east.y - from.y) < 4, `동쪽으로 ${JSON.stringify(east)}`);
+test("레일: 걷는 키가 없고, 첫 방을 되찾으면 손을 놓아도 둘째 방 서는 자리까지 저절로 가서 그 방 쪽을 본다", () => {
+  for (const a of ["up", "down", "left", "right", "jump"]) assert.equal(def.actions?.[a], undefined, `${a} 액션이 남았다`);
+  const rooms = def.scenes?.play.systems?.find((x) => x.use === "rooms")?.with?.rooms as { sx: number; sy: number; face: number }[];
+  // 숙련 봇으로 첫 방 과녁을 다 쏜 뒤 손을 놓는다
+  let done = false;
+  const policy: Policy = (s, d) => {
+    if (vars(s)[V.room] >= 1) done = true;
+    return done ? [] : bots.clearer(s, d);
+  };
+  const r = runHeadless(def, systems, { seed: 1, maxTicks: 60 * 25, policy });
+  const me = player(r.final)!.pos, v = vars(r.final);
+  assert.equal(v[V.room], 1);
+  assert.deepEqual([me.x, me.y], [rooms[1].sx, rooms[1].sy], `서는 자리 ${JSON.stringify(me)}`);
+  assert.ok(v[V.wave] >= 0, "둘째 방 웨이브가 시작되지 않았다");
+  assert.ok(Math.abs(((v[V.yaw] - rooms[1].face + 540) % 360) - 180) < 1, `보는 방향 ${v[V.yaw]}`);
+  assert.ok(r.events.some((e) => e.type === "pickup"), "길 위의 소총을 줍지 않았다");
 });
 
 test("쓰러지면: 싸우던 방의 출발 자리에서 피가 다 차서 다시 하고, 그 방 로봇은 처음부터 나온다", () => {
