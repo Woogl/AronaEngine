@@ -3,8 +3,8 @@
   "bgm": "title",
   "initial": [{"prefab":"title_eye","pos":{"x":480,"y":480}}],
   "hud": [
-    {"text":"루프 랜드","x":480,"y":110,"size":64,"color":"#ffe27a"},
-    {"text":"롤러코스터 트랙을 직접 이어 짓는 놀이공원 경영","x":480,"y":160,"size":20}
+    {"text":"루프 랜드","x":480,"y":110,"size":64,"color":"#ffe27a","align":"center"},
+    {"text":"롤러코스터 트랙을 직접 이어 짓는 놀이공원 경영","x":480,"y":160,"size":20,"align":"center"}
   ],
   "widgets": [{"x":480,"y":440,"menu":[{"text":"공원 열기","goto":"play"},{"text":"도움말","push":"help"}]}]
 }

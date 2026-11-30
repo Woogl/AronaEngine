@@ -45,6 +45,8 @@ test("빈 땅을 고르고 코스터를 고르면 역이 생기고 짓기 화면
   assert.equal(sc.state.vars.mode, "build");
   assert.deepEqual(rides(sc.state).map((r) => [r.lot, r.state]), [[0, "build"]]);
   assert.equal(sc.state.vars.money, park.startMoney - 800);
+  const keys = entitiesWith(sc.wait(1).state, "pick").map((e) => (e.components.pick as { key: string }).key);
+  assert.ok(keys.includes("el:O"), "스틸 코스터 짓기 단추에 루프가 있다");
 });
 
 test("트랙이 역 뒤로 돌아와야 완성·개장된다", () => {

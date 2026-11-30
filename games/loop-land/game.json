@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "loop-land",
   "title": "루프 랜드",
   "description": "롤러코스터 트랙을 한 조각씩 이어 짓고 가게를 열어, 축제 날까지 손님 가득한 놀이공원을 만드세요.",
@@ -78,8 +78,8 @@
     "pick": {"keys":["Enter"],"pad":["A"],"label":"고르기"},
     "tap": {"keys":[],"mouse":["left"]},
     "back": {"keys":["Escape"],"mouse":["right"],"pad":["B"],"label":"취소"},
-    "rotl": {"keys":["q"],"pad":["LB"],"label":"왼쪽으로 돌리기"},
-    "rotr": {"keys":["e"],"pad":["RB"],"label":"오른쪽으로 돌리기"},
+    "rotl": {"keys":["q"],"pad":["LB"],"label":"왼쪽 돌리기"},
+    "rotr": {"keys":["e"],"pad":["RB"],"label":"오른쪽 돌리기"},
     "zoomin": {"keys":["="],"mouse":["wheelUp"],"label":"가까이"},
     "zoomout": {"keys":["-"],"mouse":["wheelDown"],"label":"멀리"},
     "undo": {"keys":["Backspace"],"label":"되돌리기"},
@@ -99,6 +99,7 @@
     "eleven": {"keys":["z"]},
     "twelve": {"keys":["x"]}
   },
+  "touch": {"move":"dpad","buttons":["back","rotr","zoomin","zoomout","speed"]},
   "vars": {
     "money": 0,
     "income": 0,

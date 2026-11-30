@@ -269,7 +269,7 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
     const bright: DrawCmd[] | undefined = dark && !view && !WHITE.test(dark) ? [] : undefined;
     const screen: DrawCmd[] = []; // screen 엔티티: 카메라와 상관없이 화면 층 (HUD 위)
     entityCmds(out, def, ecs, l.sceneTick, s, measure, cx, cy, zoom, width, height, view, fronts, bright, { out: screen, x: -ox, y: -oy });
-    // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다
+    // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다. mesh 명령(3D 파티클)은 이 씬의 눈(흔들림 포함)으로 그대로
     const world = (cmds: DrawCmd[] = []) => {
       for (const c of cmds) {
         if (c.k === "post") out.push(c);
@@ -277,7 +277,8 @@ export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; 
           const at = isoProject(iso, c.x, c.y); // 아이소: 명령의 기준점을 바닥에서 투영한 자리로 옮긴다 (모양은 화면 그대로)
           out.push(toScreen(c, cx + c.x - at.x, cy + c.y - at.y, zoom));
         } else if (!view) out.push(toScreen(c, cx, cy, zoom)); // 펼치기(...)는 수만 개에서 스택 한계를 넘는다
-        else if (c.k !== "mesh") {
+        else if (c.k === "mesh") out.push({ ...c, view });
+        else {
           const at = projectPoint(view, { width, height }, c.x, c.y, 0);
           if (at) out.push(toScreen(c, c.x - at.x / at.k, c.y - at.y / at.k, at.k));
         }

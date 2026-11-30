@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "inkbound",
   "title": "잉크바운드",
   "description": "잉크로 그린 카드로 덱을 키우며 갈림길 지도를 지나 탑의 주인을 쓰러뜨리는 덱빌딩 로그라이트.",
@@ -69,7 +69,6 @@
   },
   "save": {"vars":["bestFloor","wins"]},
   "share": {"text":"잉크바운드 {floor}층"},
-  "daily": true,
   "startScene": "title",
   "components": {
     "player": {},

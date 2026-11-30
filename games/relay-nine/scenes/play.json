@@ -704,6 +704,8 @@
       "use": "weapons",
       "with": {
         "eye": 72,
+        "muzzle": {"forward":34,"right":14,"down":16},
+        "boltSpeed": 3200,
         "range": 2400,
         "walls": "wall",
         "orbs": "orb",
@@ -711,7 +713,17 @@
         "spark": "spark",
         "order": ["blaster","rifle","shotgun"],
         "guns": {
-          "blaster": {"name":"블래스터","cooldown":16,"damage":1,"pellets":1,"spread":0,"push":120,"kick":8,"event":"shot"},
+          "blaster": {
+            "name": "블래스터",
+            "cooldown": 16,
+            "damage": 1,
+            "pellets": 1,
+            "spread": 0,
+            "push": 120,
+            "kick": 8,
+            "event": "shot",
+            "tracer": "bolt_blaster"
+          },
           "rifle": {
             "name": "연사 소총",
             "cooldown": 6,
@@ -722,7 +734,8 @@
             "kick": 5,
             "owned": "hasRifle",
             "ammo": "rifleAmmo",
-            "event": "rapid"
+            "event": "rapid",
+            "tracer": "bolt_rifle"
           },
           "shotgun": {
             "name": "산탄총",
@@ -734,13 +747,15 @@
             "kick": 14,
             "owned": "hasShotgun",
             "ammo": "shotgunAmmo",
-            "event": "blast"
+            "event": "blast",
+            "tracer": "bolt_pellet"
           }
         },
         "hitEvent": "hit",
         "killEvent": "kill",
         "emptyEvent": "empty",
         "popEvent": "pop",
+        "impactEvent": "impact",
         "shotEvents": ["shot","rapid","blast"],
         "markTicks": 10,
         "flashTicks": 6
@@ -773,6 +788,7 @@
     },
     {"use":"move3d","with":{"tag":["small","big","giant"],"blocks":"wall"}},
     {"use":"move","with":{"tag":"orb"}},
+    {"use":"move3d","with":{"tag":"bolt"}},
     {"use":"orbs","with":{"tag":"orb","who":"player","walls":"wall","spark":"spark","hurtEvent":"hurt","graze":4}},
     {
       "use": "pickups",
