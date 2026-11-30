@@ -13,14 +13,14 @@
 ## UI (스타일·키트·버튼·글자)
 - **스타일은 game.json `ui`** (안 적은 값은 엔진 기본값). 엔진이 이 모양으로 **키트 프리팹** `ui_button`·`ui_panel`·`ui_slider` 를 만든다. 프리팹 이름처럼 쓰고, 조금 다른 버튼은 게임 프리팹이 `"extends": "ui_button"` 으로 이어받는다 (`ui_*` 이름으로는 만들지 못한다).
 - **화면은 `widgets` 로 놓는다** (게임·씬에, `x`·`y` = 가운데). 씬에 들어갈 때 `initial` 다음에 적은 순서대로 키트 엔티티가 된다 (패널은 z 0, 버튼은 z 1, 같은 z 에서는 뒤에 적은 것이 위. 처음 포커스는 하나만). 슬라이더는 포커스된 동안 left/right 가 값을 바꾸므로 위아래로 놓는다. 화면을 어둡게 덮으려면 화면 크기 `panel` 에 반투명 `color`(`#rrggbbaa`).
-- **버튼의 할 일은 버튼에 적는다**: `goto`·`push`·`pop` 중 하나, 게임만의 일은 `emit` 이벤트를 게임 시스템이 `ctx.events` 로 읽는다. 버튼이 있는 씬에는 시스템 `focus` 가 필요하다. 방향 액션 이름은 `inputMove` 와 같고, 한 키는 한 액션이라 `confirm` 키(예: 점프의 ↑)로는 포커스를 옮기지 못한다. 마우스·터치 게임(`tap`)은 포인터가 새로 올라선 버튼으로도 포커스가 옮겨진다. 설명 상자는 버튼의 `tip` (예: `games/last-lantern` 멈춤 메뉴).
+- **버튼의 할 일은 버튼에 적는다**: `goto`·`push`·`pop` 중 하나, 게임만의 일은 `emit` 이벤트를 게임 시스템이 `ctx.events` 로 읽는다. 버튼이 있는 씬에는 시스템 `focus` 가 필요하다. 방향 액션 이름은 `inputMove` 와 같아 고정이고, 한 키는 한 액션이라 `confirm` 키(예: 점프의 ↑)로는 포커스를 옮기지 못한다. 마우스·터치 게임(`tap`)은 포인터가 새로 올라선 버튼으로도 포커스가 옮겨진다. 설명 상자는 버튼의 `tip` (예: `games/last-lantern` 멈춤 메뉴).
 - **목록(인벤토리·덱·상점)은 `list` 위젯** (키트 `ui_list`, 시스템 `list` 를 `focus` 뒤·`followParent` 앞에): 칸은 게임 TS 가 만들고 `ctx.setField(칸, "parent.id", 상자)` 로 넣는다 (칸 프리팹에 `parent: { "flip": false }`, 고르려면 `button`). 엔진이 번호 순으로 늘어놓고 휠·포커스를 따라 넘기며, 상자 밖 칸은 숨는다 (예: `games/inkbound` 덱 보기).
 - **마우스 커서**는 game.json `cursor` (씬마다 덮어씀, 그림의 `anchor` 가 포인터 끝). `over` 는 포인터를 월드 자리로 바꿔 맞히므로 3D 궤도 카메라 씬에서는 화면 층 UI 만 맞는다 (예: `games/bastion`).
 - UI 는 엔티티다: 키트로 모자라면 프리팹에 빌트인 `button`·`label` 을 직접 붙인다 (자리·크기는 네모 `collider`, 바탕은 `color`·`sprite`, 글만이면 `color` `#0000`). 화면에 붙는 글은 HUD `text`, 엔티티에 붙는 글은 `label`, 게이지는 HUD `bar`.
 - 봇·테스트·리플레이도 메뉴를 액션·토큰으로 누른다 (`["right"]`, `["tap", "@325,200"]`, 버튼은 `button.goto` 같은 필드로 찾는다).
 
 ## 업적
-- 모듈 `achievements`: 목록은 game.json `achievements` (데이터), 달성은 **저장되는 변수**(`save.vars` 의 참거짓·숫자)다. 게임 규칙은 업적을 부르지 않고 그 변수(깬 코스·누적 수·최고 기록·켜는 `true`)만 바꾼다. 숫자 업적은 `goal` 이상이면 달성이고 값이 줄면 다시 잠기니 줄지 않는 기록 변수를 쓴다.
+- 모듈 `achievements`: 목록은 game.json `achievements` (데이터), 달성은 **저장되는 변수**(`save.vars` 의 참거짓·숫자)다. 게임 규칙은 업적을 부르지 않고 그 변수(깬 코스·누적 수·최고 기록, 숨은 업적은 `true` 로 켜는 변수)만 바꾼다. 숫자 업적은 `goal` 이상이면 달성이고 값이 줄면 다시 잠기니 줄지 않는 기록 변수를 쓴다.
 - 알림·목록 칸은 게임 프리팹이다 (`achievement` 바탕 + `achievement_part` 자식 title·text·icon). 스크롤하는 판 위에 뜨는 알림은 빌트인 `screen` 을 붙인다. 목록 화면은 `ui_list` 를 이어받은 상자에 `achievement_list` (예: `games/platformer/scenes/trophies.json`).
 
 ## 입력 화면 (터치 조작·키 재설정)
