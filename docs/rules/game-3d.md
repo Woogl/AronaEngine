@@ -8,7 +8,7 @@
 - **입체(`solids`)는 스프라이트의 한 종류:** 공은 타원체, 원기둥·원뿔은 z 로 서고, `turn` 은 x → y → z 축 순서다. 프리팹 `sprite` 로만 쓰고 (타일·HUD·배경·뼈대 조각은 안 된다) 3D 씬에서만 보인다. `animations.frames` 에 입체를 차례로 넣으면 모양이 바뀐다.
 - **가져온 모델(glTF):** `models/<이름>.glb` (또는 `.gltf`)를 두고 `sprites/<이름>.json` 에 `{ "model": "<이름>", "scale": 0.7 }`. 메시·재질(불투명·한 면)·뼈대·모프 타깃을 읽는다 (압축 확장은 조립 오류). 쓰는 곳·원점은 입체와 같고 모델의 앞(+Z)이 +x 다. 클립은 모델 애니메이션을 `sprite`·`animate` 로 고르고, 빌트인 `crossfade` 로 섞는다. 자세는 그림일 뿐 충돌과 무관하다.
 - **모습:** `look.angle` 은 z 축 둘레로 돌리기(`faceVelocity` 가 움직이는 쪽으로), `look.scale` 은 발 기준 배율, `look.alpha` 는 비치기. 프리팹 `color` 는 입체에 **곱하는 색**이다 (기본 `#fff`). `look.tint`·`mix` 와 `flash` 도 2D 처럼 색을 바꾼다 (빛을 받기 전 색). 입체 엔티티에 붙인 `label` 등 UI 는 그리지 않는다.
-- **기울기:** 빌트인 `tilt` (보통 `rigid3d` 가 쓰고, 고정된 경사로는 프리팹에 적는다).
+- **기울기:** 빌트인 `tilt` (보통 `rigid3d` 가 쓰고, 고정된 경사로는 프리팹에).
 - **화면 층:** 3D 씬에서 입체가 아닌 엔티티(버튼·글자·패널)와 HUD 는 카메라 없이 **화면 좌표** 그대로 입체 위에 그리고, 포인터도 화면 좌표다 (`state.camera` 의 x·y 는 0, 바라보는 점은 `camera.look`). `backdrop` 은 입체 뒤에 그린다. 타일맵은 그리지 않는다.
 - **지형·이동:** `terrain` 높이맵은 그림과 충돌이 같은 면을 쓴다 (`null` 칸은 구멍·섬 가장자리). `move3d` 가 `height` 엔티티를 지형과 상자(`blocks`) 위에서 움직이고, 중력·점프는 `gravity`·`jump` 에 `"axis": "z"`. 나무·바위는 `standOnTerrain`. `overlap` 은 높이도 본다. 빛·안개·그림자·낮밤은 `light`, 둘레를 비추는 점광원은 빌트인 `glow`, 제 색으로 빛나는 네온은 빌트인 `unlit` (`post.bloom` 과 함께면 번진다).
 - **줄:** 빌트인 `tether` (중력 뒤·`move3d` 앞, 예: `games/hookwing`. 활공은 그 게임 규칙 `glide`)

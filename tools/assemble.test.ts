@@ -105,6 +105,30 @@ test("Tiled: game.json·씬의 tilemap.tiled 가 maps/<이름>.json 을 타일�
   }
 });
 
+test("도시 레시피: tilemap.city 가 maps/<이름>.json 을 타일맵으로 바꾸고, 흩뿌린 프리팹은 그 씬의 initial 뒤에 붙는다", () => {
+  const roads = Object.fromEntries(["ew", "ns", "nesw", "esw", "nsw", "new", "nes", "es", "sw", "ne", "nw"].map((k) => [k, "+"]));
+  const city = { tileSize: 10, legend: { "+": { prefab: "road" }, h: { prefab: "house" } }, seed: 1, blocks: [1, 1], lot: [1, 1], roads, zones: [{ north: "h", south: "h", inner: "h" }], scatter: [{ prefab: "lamp", on: "h" }] };
+  const root = fixture({
+    "game.json": JSON.stringify({ schemaVersion: 1, id: "x", scenes: { play: { initial: [{ prefab: "hero", pos: { x: 1, y: 1 } }], tilemap: { city: "town" } } } }),
+    "maps/town.json": JSON.stringify(city),
+  });
+  try {
+    const { def, errors } = assembleGame(root);
+    assert.deepEqual(errors, []);
+    const play = (def.scenes as Record<string, { tilemap: unknown; initial: unknown }>).play;
+    assert.deepEqual(play.tilemap, { tileSize: 10, legend: city.legend, rows: ["+++", "+h+", "+++"] });
+    assert.deepEqual(play.initial, [{ prefab: "hero", pos: { x: 1, y: 1 } }, { prefab: "lamp", pos: { x: 15, y: 15 } }]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  const broken = fixture({ "game.json": JSON.stringify({ schemaVersion: 1, id: "x", tilemap: { city: "town" } }), "maps/town.json": JSON.stringify({ ...city, seed: "a" }) });
+  try {
+    assert.match(assembleGame(broken).errors.join("\n"), /maps\/town\.json: seed: 0 이상의 정수/);
+  } finally {
+    rmSync(broken, { recursive: true, force: true });
+  }
+});
+
 /** 헤더만 있는 PNG (조립은 서명과 IHDR 의 크기만 읽는다) */
 const pngHeader = (width: number, height: number) => {
   const b = Buffer.alloc(33);

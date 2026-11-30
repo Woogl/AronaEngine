@@ -159,7 +159,7 @@ const tilemapRows = obj(
 // Tiled 맵: npm run assemble 이 games/<id>/maps/<이름>.json 을 위 꼴로 바꿔 넣는다 (game.gen.json 에는 늘 rows 꼴)
 /** 언어별 글: langs 가 있으면 언어마다 하나씩인 배열, 없으면 문자열 */
 const localeText = { oneOf: [str, arr(str)] };
-const tilemap = { oneOf: [tilemapRows, obj({ tiled: { ...str, description: "maps/<이름>.json (Tiled JSON 맵) 의 이름" } }, ["tiled"])] };
+const tilemap = { oneOf: [tilemapRows, obj({ tiled: { ...str, description: "maps/<이름>.json (Tiled JSON 맵) 의 이름" } }, ["tiled"]), obj({ city: { ...str, description: "maps/<이름>.json 도시 레시피" } }, ["city"])] };
 // 시스템의 with 는 시스템 정의(params.ts)에서 스키마를 만든다 (에디터 자동완성용, 타입과 같은 원천)
 const systemsSchema = (registry: SystemRegistry) => arr({
   ...obj({ use: { ...str, description: "시스템 이름 (schema/systems.md)" }, with: { type: "object" } }, ["use"]),
