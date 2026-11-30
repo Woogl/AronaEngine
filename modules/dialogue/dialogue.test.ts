@@ -1,17 +1,27 @@
-// 대사: dialogues 데이터, dialogue 시스템(넘기기·선택지·끝), label 의 줄바꿈, 검증.
+// dialogue 모듈 테스트: dialogues 데이터, 넘기기·선택지·끝, 다른 대사로 잇기, 검증.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildFrame } from "./draw.ts";
-import { entities } from "./ecs.ts";
-import { ref, system } from "./params.ts";
-import { builtinSystems } from "./systems.ts";
-import { validateDef } from "./validate.ts";
-import { createState, step } from "./world.ts";
-import type { GameDef, State, SystemRegistry } from "./types.ts";
+import { withSystemComponents } from "../../engine/sim/components.ts";
+import { entities } from "../../engine/sim/ecs.ts";
+import { entry, ref, system } from "../../engine/sim/params.ts";
+import { builtinSystems } from "../../engine/sim/systems.ts";
+import type { GameDef, State, SystemRegistry } from "../../engine/sim/types.ts";
+import { validateDef } from "../../engine/sim/validate.ts";
+import { createState, step } from "../../engine/sim/world.ts";
+import { systems as mod } from "./index.ts";
+
+interface Line {
+  speaker?: string;
+  text: string;
+  choices?: string[];
+}
+/** game.json 의 dialogues 는 모듈 데이터라 GameDef 타입에 없다 */
+type DialogueDef = GameDef & { dialogues: Record<string, { lines: Line[] }> };
 
 const systems: SystemRegistry = {
   ...builtinSystems,
-  branch: system({ chose: ref("event"), yes: ref("dialogue") }, "테스트: 첫 선택지를 고르면 yes 대사로", (ctx, p) => {
+  ...mod,
+  branch: system({ chose: ref("event"), yes: entry("dialogues") }, "테스트: 첫 선택지를 고르면 yes 대사로", (ctx, p) => {
     for (const { a } of ctx.events(p.chose)) {
       const box = ctx.get(a);
       if (box?.components.dialogue.choice !== 0) continue;
@@ -21,7 +31,7 @@ const systems: SystemRegistry = {
   }),
 };
 
-const base = (): GameDef => ({
+const base = (): DialogueDef => ({
   id: "t",
   title: "t",
   description: "t",
@@ -48,20 +58,19 @@ const base = (): GameDef => ({
     { use: "branch", with: { chose: "chose", yes: "glad" } },
   ],
 });
-const withTag = (): GameDef => {
+const withTag = (): DialogueDef => {
   const d = base();
   d.prefabs.name.components = { speaker: {}, label: {} };
   return d;
 };
-const run = (d: GameDef, inputs: string[][]) => {
+/** 조립처럼 모듈 전용 컴포넌트(dialogue·speaker·choice)를 넣는다 */
+const assembled = (d: GameDef) => withSystemComponents(d, systems).def;
+const run = (raw: GameDef, inputs: string[][]) => {
+  const d = assembled(raw);
   let s = createState(d, 1);
   const seen: State[] = [];
   for (const i of inputs) seen.push((s = step(d, systems, s, i)));
   return seen;
-};
-const wrapOf = (d: GameDef, text: string) => {
-  d.prefabs.box.components = { label: { text, align: "left", wrap: true, size: 10 } };
-  return buildFrame(d, createState(d, 1), { measure: (t, size) => t.length * size * 0.6 }).cmds.flatMap((c) => (c.k === "text" ? [c.text] : []));
 };
 const box = (s: State) => entities(s).find((e) => e.prefab === "box")!;
 const texts = (s: State, prefab: string) => entities(s).filter((e) => e.prefab === prefab).map((e) => e.components.label.text);
@@ -69,7 +78,7 @@ const events = (s: State, type: string) => s.events.filter((e) => e.type === typ
 
 test("dialogue: 정의가 유효하고, 첫 줄과 말하는 이를 label 에 쓰고 advance 를 새로 누를 때마다 다음 줄로 간다", () => {
   const d = withTag();
-  assert.deepEqual(validateDef(d, systems), []);
+  assert.deepEqual(validateDef(assembled(d), systems), []);
   const seen = run(d, [[], ["ok"], ["ok"], []]);
   assert.deepEqual(texts(seen[0], "box"), ["one {coins}"]);
   assert.deepEqual(texts(seen[0], "name"), ["Elder"]);
@@ -77,8 +86,6 @@ test("dialogue: 정의가 유효하고, 첫 줄과 말하는 이를 label 에 �
   assert.equal(events(seen[1], "line"), 1);
   assert.equal(box(seen[2]).components.dialogue.line, 1, "누르고 있는 동안은 한 번만");
   assert.deepEqual(texts(seen[3], "name"), [""], "말하는 이가 없는 줄은 빈 칸");
-  const frame = buildFrame(d, seen[0]).cmds.flatMap((c) => (c.k === "text" ? [c.text] : []));
-  assert.ok(frame.includes("one 3"), "글 속의 변수를 채운다");
 });
 
 test("dialogue: 선택지가 있는 줄은 choice 버튼을 choiceAt 부터 아래로 만들고 advance 로는 넘어가지 않는다. 고르면 번호를 적고 choiceEvent 뒤 다음 줄", () => {
@@ -118,8 +125,9 @@ test("dialogue: 선택지가 떠 있을 때 게임이 대사를 바꾸면 지난
     }),
   };
   d.initial.push({ prefab: "box", pos: { x: 200, y: 60 } });
-  let s = createState(d, 1);
-  const go = (i: string[]) => (s = step(d, jumping, s, i));
+  const def = assembled(d);
+  let s = createState(def, 1);
+  const go = (i: string[]) => (s = step(def, jumping, s, i));
   for (const i of [[], ["ok"], [], []]) go(i);
   const picks = () => entities(s).filter((e) => e.prefab === "pick");
   assert.equal(picks().length, 4, "대화창마다 선택지 버튼 두 개");
@@ -130,38 +138,20 @@ test("dialogue: 선택지가 떠 있을 때 게임이 대사를 바꾸면 지난
   assert.deepEqual(boxes.map((e) => e.components.label.text), ["glad", "two"]);
 });
 
-test("label: wrap 이면 collider 폭에 맞춰 띄어쓰기에서(없으면 글자에서) 줄을 바꿔 위에서부터 쓰고, \\n 은 줄을 나눈다", () => {
-  const d = base();
-  d.systems = [];
-  d.dialogues = {};
-  d.prefabs.box.components = { label: { text: "aaaa bbbb cccc\ndddddddddddd", align: "left", wrap: true, size: 10 } };
-  d.prefabs.box.collider = { w: 72, h: 100 }; // 안쪽 폭 72 - 2×6 = 60 = 글자 10개 (글자 하나 6px)
-  d.initial = [{ prefab: "box", pos: { x: 100, y: 100 } }];
-  const cmds = buildFrame(d, createState(d, 1), { measure: (t, size) => t.length * size * 0.6 }).cmds.flatMap((c) => (c.k === "text" ? [c] : []));
-  assert.deepEqual(cmds.map((c) => c.text), ["aaaa bbbb", "cccc", "dddddddddd", "dd"]);
-  assert.deepEqual(wrapOf(d, "aaaaaaaaaa "), ["aaaaaaaaaa"], "넘친 끝의 띄어쓰기는 빈 줄을 만들지 않는다");
-  assert.ok(cmds.every((c) => c.x === 100 - 36 + 6 && c.align === "left"));
-  assert.deepEqual(cmds.map((c) => Math.round(c.y - cmds[0].y)), [0, 14, 28, 42]);
-  assert.ok(cmds[0].y > 50 && cmds[0].y < 70, "상자 위쪽에서 시작");
-  d.prefabs.box.components = { label: { text: "a\nb", size: 10 } };
-  const two = buildFrame(d, createState(d, 1)).cmds.flatMap((c) => (c.k === "text" ? [c.y] : []));
-  assert.equal((two[0] + two[1]) / 2, 100 + 3.5, "wrap 이 아니면 줄 묶음을 가운데에");
-});
-
 test("검증: 없는 대사·빈 대사·없는 문자열 키, 선택지가 있는데 choice 설정이 없는 dialogue 를 거부한다", () => {
-  const errs = (change: (d: GameDef) => void) => {
+  const errs = (change: (d: DialogueDef) => void) => {
     const d = withTag();
     change(d);
-    return validateDef(d, systems).join("\n");
+    return validateDef(assembled(d), systems).join("\n");
   };
-  assert.match(errs((d) => (d.systems[2].with = { chose: "chose", yes: "nope" })), /dialogues 에 없는 대사 "nope"/);
-  assert.match(errs((d) => (d.dialogues!.glad = { lines: [] })), /dialogues\.glad\.lines: 줄이 하나 이상/);
-  assert.match(errs((d) => (d.dialogues!.glad.lines[0].text = "{@nope}")), /dialogues\.glad\.lines\[0\]\.text: locale\.strings 에 없는 문자열/);
-  assert.match(errs((d) => (d.dialogues!.hello.lines[1].choices = ["{nope}"])), /choices\[0\]: 없는 변수/);
+  assert.match(errs((d) => (d.systems[2].with = { chose: "chose", yes: "nope" })), /systems\[2\]\.with\.yes: dialogues 에 없는 항목 "nope"/);
+  assert.match(errs((d) => (d.dialogues.glad = { lines: [] })), /dialogues\.glad: 줄이 하나 이상/);
+  assert.match(errs((d) => (d.dialogues.glad.lines[0].text = "{@nope}")), /dialogues\.glad\.lines\[0\]\.text: locale\.strings 에 없는 문자열/);
+  assert.match(errs((d) => (d.dialogues.hello.lines[1].choices = ["{nope}"])), /choices\[0\]: 없는 변수/);
   assert.match(errs((d) => (d.prefabs.pick.components = { label: {} })), /choice 프리팹 "pick" 에는 button 과 label/);
   assert.match(errs((d) => (d.prefabs.box.components = { dialogue: { id: "nope" }, label: {} })), /dialogue\.id: dialogues 에 없는 대사 "nope"/);
   assert.match(errs((d) => (d.prefabs.box.components = { dialogue: {} })), /dialogue 컴포넌트에는 label 이 함께 필요/);
-  assert.match(errs((d) => (d.dialogues!.hello.lines[1].choices = [""])), /choices\[0\]: 빈 글/);
+  assert.match(errs((d) => (d.dialogues.hello.lines[1].choices = [""])), /choices\[0\]: 빈 글/);
   assert.match(errs((d) => (d.dialogues = { "Bad-Name": { lines: [{ text: "x" }] } })), /dialogues\.Bad-Name: 이름은/);
   const plain = withTag();
   plain.systems[1].with = { advance: "ok", endEvent: "ended" };

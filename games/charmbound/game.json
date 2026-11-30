@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "charmbound",
   "title": "Charmbound",
   "description": "부적으로 요괴와 인연을 맺어 동료로 키우고, 다섯 기운의 상성으로 턴제 겨룸을 이겨 텐구 고개를 넘는 요괴 수집 RPG.",
@@ -530,8 +530,7 @@
   "ui": {
     "text": {"size":24,"color":"#fff4dc"},
     "button": {"w":320,"h":52,"color":"#5a3a2b","outline":"#ffd36b","gap":12},
-    "panel": {"color":"#2b1d17f2"},
-    "dialogue": {"w":720,"h":150,"tag":"#b0582f","tagText":"#fff4dc","choiceW":260}
+    "panel": {"color":"#2b1d17f2"}
   },
   "initial": [],
   "camera": {"follow":"player","zoom":"camZoom"},

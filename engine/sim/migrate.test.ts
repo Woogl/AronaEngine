@@ -34,3 +34,36 @@ test("버전이 없거나 엔진보다 새것이거나 올릴 길이 없으면 �
 test("MIGRATIONS 는 버전 1 부터 지금 버전 바로 전까지 빠짐없이 있다 (1.0 이후의 모든 옛 버전을 올릴 수 있다)", () => {
   assert.deepEqual(Object.keys(MIGRATIONS).map(Number).sort((a, b) => a - b), Array.from({ length: SCHEMA_VERSION - 1 }, (_, i) => i + 1));
 });
+
+test("1 → 2: 키트 대화창(widgets 의 dialogue, ui_choice·ui_dialogue·ui_speaker, ui.dialogue)을 같은 모양의 게임 프리팹과 initial 로 옮긴다", () => {
+  const old = {
+    schemaVersion: 1,
+    ui: { text: { size: 20, color: "#eee" }, button: { h: 40 }, dialogue: { w: 300, h: 100, tag: "#123", choiceW: 150 } },
+    prefabs: { dialogue_box: { color: "#000" }, mine: { extends: "ui_dialogue" } },
+    scenes: {
+      talk: {
+        initial: [{ prefab: "face", pos: { x: 1, y: 2 } }],
+        widgets: [{ dialogue: true, x: 200, y: 200 }],
+        systems: [{ use: "dialogue", with: { advance: "ok", endEvent: "end", choice: "ui_choice" } }],
+      },
+    },
+  };
+  const { def, errors } = migrateDef(structuredClone(old), MIGRATIONS, 2);
+  assert.deepEqual(errors, []);
+  const talk = (def.scenes as Record<string, Record<string, unknown>>).talk;
+  assert.equal(talk.widgets, undefined, "대화창만 있던 widgets 는 지운다");
+  assert.deepEqual(talk.initial, [
+    { prefab: "face", pos: { x: 1, y: 2 } },
+    { prefab: "dialogue_box_2", pos: { x: 200, y: 200 } },
+    { prefab: "dialogue_speaker", pos: { x: 125, y: 132.5 } },
+  ], "키트처럼 이름표는 대화창 왼쪽 위 (글자 20 → 150×35)");
+  assert.deepEqual((talk.systems as { with: Record<string, unknown> }[])[0].with.choice, "dialogue_choice");
+  const prefabs = def.prefabs as Record<string, Record<string, unknown>>;
+  assert.equal(prefabs.mine.extends, "dialogue_box_2", "이미 있는 이름은 피한다");
+  assert.deepEqual(prefabs.dialogue_box_2, { extends: "ui_panel", collider: { w: 300, h: 100 }, components: { dialogue: {}, label: { size: 20, color: "#eee", align: "left", wrap: true } } });
+  assert.deepEqual(prefabs.dialogue_speaker, { collider: { w: 150, h: 35 }, color: "#123", z: 1, components: { speaker: {}, label: { size: 17, color: "#eee" }, unlit: {} } });
+  assert.deepEqual(prefabs.dialogue_choice, { extends: "ui_button", collider: { w: 150, h: 40 } });
+  assert.deepEqual(def.ui, { text: { size: 20, color: "#eee" }, button: { h: 40 } });
+  const plain = migrateDef({ schemaVersion: 1, ui: { dialogue: {} }, prefabs: { a: {} } }, MIGRATIONS, 2).def;
+  assert.deepEqual([plain.ui, plain.prefabs], [undefined, { a: {} }], "대화창을 안 쓰던 게임은 프리팹을 더하지 않는다");
+});

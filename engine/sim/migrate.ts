@@ -2,13 +2,71 @@
 // 조립(`npm run assemble`)이 읽을 때마다 메모리에서 올리므로 옛 game.json 도 그대로 돈다. 파일을 고쳐 쓰는 것은 `npm run migrate`.
 
 /** 지금 엔진이 읽는 game.json 형식 버전. 형식을 바꾸는 PR 이 1 올리고 MIGRATIONS 에 그 전 버전에서 올리는 함수를 더한다 */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** 조립 전 정의(game.json + 항목 파일을 합친 것, 가져온 그림·Tiled 맵은 아직 이름만)를 한 버전 올린다. 받은 객체를 고쳐도 된다 */
 export type Migration = (def: Record<string, unknown>) => Record<string, unknown>;
 
-/** 버전 N → N+1 로 올리는 함수 (키 = N). 1.0 이 첫 버전이라 아직 비어 있다 */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = {};
+const rec = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+/** 1 → 2: 대사가 기능 모듈(modules/dialogue)로 내려가며 엔진 키트의 대화창(ui_dialogue·ui_speaker·ui_choice 프리팹, widgets 의 dialogue, ui.dialogue 스타일)이 없어졌다.
+ *  쓰던 게임에는 그때 키트와 같은 모양의 게임 프리팹(dialogue_box·dialogue_speaker·dialogue_choice)을 만들고, 대화창 위젯은 씬 initial 의 두 엔티티로 바꾼다 */
+function dialogueKitToPrefabs(def: Record<string, unknown>): Record<string, unknown> {
+  const ui = rec(def.ui), style = rec(ui.dialogue), text = rec(ui.text), button = rec(ui.button);
+  const num = (v: unknown, d: number) => (typeof v === "number" ? v : d);
+  const size = num(text.size, 20), textColor = typeof text.color === "string" ? text.color : "#ffffff";
+  const w = num(style.w, 640), h = num(style.h, 120);
+  const tagW = Math.round(size * 7.5), tagH = Math.round(size * 1.75);
+  const prefabs = rec(def.prefabs);
+  const free = (base: string) => {
+    let n = base;
+    for (let i = 2; Object.hasOwn(prefabs, n); i++) n = `${base}_${i}`;
+    return n;
+  };
+  const names: Record<string, string> = { ui_dialogue: free("dialogue_box"), ui_speaker: free("dialogue_speaker"), ui_choice: free("dialogue_choice") };
+  const used = new Set<string>();
+  // 대화창 위젯 → initial 의 대화창 (x, y 가운데) + 그 왼쪽 위의 이름표
+  for (const holder of [def, ...Object.values(rec(def.scenes)).map(rec)]) {
+    if (!Array.isArray(holder.widgets)) continue;
+    const keep: unknown[] = [];
+    for (const wd of holder.widgets as unknown[]) {
+      const r = rec(wd);
+      if (r.dialogue !== true || typeof r.x !== "number" || typeof r.y !== "number") {
+        keep.push(wd);
+        continue;
+      }
+      used.add("ui_dialogue").add("ui_speaker");
+      const initial = Array.isArray(holder.initial) ? holder.initial : (holder.initial = []);
+      (initial as unknown[]).push({ prefab: names.ui_dialogue, pos: { x: r.x, y: r.y } }, { prefab: names.ui_speaker, pos: { x: r.x - w / 2 + tagW / 2, y: r.y - h / 2 - tagH / 2 } });
+    }
+    if (keep.length) holder.widgets = keep;
+    else delete holder.widgets;
+  }
+  // 키트 이름을 가리키던 값(initial·extends·시스템 with 등)을 새 프리팹 이름으로
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string" && Object.hasOwn(names, v)) return used.add(v), names[v];
+    if (Array.isArray(v)) return v.map(walk);
+    if (typeof v === "object" && v !== null) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    return v;
+  };
+  const out = rec(walk(def));
+  if (Object.hasOwn(ui, "dialogue")) {
+    const { dialogue: _d, ...rest } = ui;
+    if (Object.keys(rest).length) out.ui = rest;
+    else delete out.ui;
+  }
+  if (!used.size) return out;
+  const made: Record<string, unknown> = {
+    ui_dialogue: { extends: "ui_panel", collider: { w, h }, components: { dialogue: {}, label: { size, color: textColor, align: "left", wrap: true } } },
+    ui_speaker: { collider: { w: tagW, h: tagH }, color: typeof style.tag === "string" ? style.tag : "#475569", z: 1, components: { speaker: {}, label: { size: Math.round(size * 0.85), color: typeof style.tagText === "string" ? style.tagText : textColor }, unlit: {} } },
+    ui_choice: { extends: "ui_button", collider: { w: num(style.choiceW, 200), h: num(button.h, 44) } },
+  };
+  out.prefabs = { ...rec(out.prefabs), ...Object.fromEntries([...used].map((k) => [names[k], made[k]])) };
+  return out;
+}
+
+/** 버전 N → N+1 로 올리는 함수 (키 = N) */
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: dialogueKitToPrefabs };
 
 /** 정의를 target 버전까지 올린다. 이미 그 버전이면 그대로 돌려준다. 버전이 없거나 엔진보다 새것이거나 올릴 길이 없으면 errors 에 */
 export function migrateDef(

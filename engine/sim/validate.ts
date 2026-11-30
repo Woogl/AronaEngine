@@ -15,7 +15,7 @@ import { navErrors } from "./nav.ts";
 import { streamErrors } from "./stream.ts";
 import { terrainErrors } from "./terrain.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
-import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
+import { CHILDREN_TAG, dataDecls, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
 import { KIT_PREFABS, widgetSpawns } from "./kit.ts";
 import { checkSchema, touchSchema, uiSchema, widgetsSchema } from "./schema.ts";
 import type { Blend, GameDef, SystemRegistry, TouchDef, WidgetButton } from "./types.ts";
@@ -384,27 +384,35 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       }
     }
   for (const [name, act] of Object.entries(def.actions ?? {})) if (typeof act.label === "string") textRefs(need, `actions.${name}.label`, act.label, def.vars);
-  need(def.dialogues === undefined || isPlain(def.dialogues), "dialogues: { 이름: { lines } } 객체여야 함");
-  for (const [name, d] of Object.entries(isPlain(def.dialogues) ? (def.dialogues ?? {}) : {})) {
-    const lines = d?.lines;
-    need(Array.isArray(lines) && lines.length > 0, `dialogues.${name}.lines: 줄이 하나 이상 필요`);
-    for (const [i, l] of (Array.isArray(lines) ? lines : []).entries()) {
-      const at = `dialogues.${name}.lines[${i}]`;
-      need(typeof l?.text === "string" && l.text !== "", `${at}.text: 글이 필요`);
-      need(l?.choices === undefined || (Array.isArray(l.choices) && l.choices.length > 0), `${at}.choices: 선택지가 하나 이상 필요 (없으면 choices 를 뺀다)`);
-      for (const [k, text] of [["text", l?.text], ["speaker", l?.speaker], ...(Array.isArray(l?.choices) ? l.choices : []).map((c, j): [string, unknown] => [`choices[${j}]`, c])] as [string, unknown][])
-        if (typeof text === "string") need(text !== "" || k === "speaker", `${at}.${k}: 빈 글`), textRefs(need, `${at}.${k}`, text, def.vars);
-        else need(text === undefined, `${at}.${k}: 글(문자열)이어야 한다`);
+  // 기능 모듈 데이터 (dataMap): 그 시스템을 쓰는 게임만 갖고, 항목마다 꼴(item)·글({변수}·{@키})·항목 이름·모듈의 check 를 본다
+  const used = new Set(usedSystems(def));
+  const raw = def as unknown as Record<string, unknown>;
+  const entryOk = (key: string, name: string) => isPlain(raw[key]) && Object.hasOwn(raw[key] as object, name);
+  for (const decl of dataDecls(systems)) {
+    const data = raw[decl.key];
+    if (data === undefined) continue;
+    const owners = Object.entries(systems).filter(([, sys]) => sys.data?.includes(decl)).map(([n]) => n);
+    need(owners.some((n) => used.has(n)), `${decl.key}: ${owners.join("·")} 시스템의 데이터다 (systems 에 { "use": "${owners[0]}" } 가 있어야 쓴다)`);
+    if (!isPlain(data)) {
+      need(false, `${decl.key}: { 이름: 값 } 객체여야 함`);
+      continue;
+    }
+    for (const [name, value] of Object.entries(data as Record<string, unknown>)) {
+      const r: Report = { errors: [], refs: [] };
+      decl.item.check(value, `${decl.key}.${name}`, r);
+      for (const e of r.errors) need(false, e);
+      for (const ref of r.refs) {
+        if (ref.kind === "text") textRefs(need, ref.path, ref.name, def.vars);
+        else if (ref.kind === "entry" && ref.of !== undefined) need(entryOk(ref.of, ref.name), `${ref.path}: ${ref.of} 에 없는 항목 "${ref.name}"`);
+        else need(false, `${ref.path}: 모듈 데이터에서는 text()·entry() 말고 다른 이름 참조를 쓸 수 없다 (모듈의 check 로 본다)`);
+      }
+      const problem = r.errors.length ? undefined : decl.check?.(name, value, def);
+      need(!problem, `${decl.key}.${name}: ${problem}`);
     }
   }
   for (const name of prefabs) {
     const comps = extendsChain(def, name).cycle ? undefined : resolvePrefab(def, name)?.components;
     const label = comps?.label;
-    if (comps?.dialogue) {
-      const id = comps.dialogue.id;
-      need(label, `prefabs.${name}: dialogue 컴포넌트에는 label 이 함께 필요하다 (대사를 쓸 곳)`);
-      need(id === undefined || id === "" || (typeof id === "string" && Object.hasOwn(def.dialogues ?? {}, id)), `prefabs.${name}.components.dialogue.id: dialogues 에 없는 대사 "${id}"`);
-    }
     if (comps?.button) buttonRefs(need, `prefabs.${name}.components.button`, comps.button);
     if (comps?.slider && !(KIT_PREFABS as readonly string[]).includes(name)) {
       need(comps.button, `prefabs.${name}: slider 컴포넌트에는 button 이 함께 필요하다 (focus 가 포커스를 둔다)`);
@@ -496,7 +504,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     const widgets = widgetErrs.length ? [] : (d.widgets ?? []);
     widgets.forEach((w, n) => {
       const at2 = `widgets[${n}]`;
-      nd([w.panel, w.button, w.menu, w.slider, w.dialogue].filter((x) => x !== undefined).length === 1, `${at2}: panel·button·menu·slider·dialogue 중 하나만`);
+      nd([w.panel, w.button, w.menu, w.slider].filter((x) => x !== undefined).length === 1, `${at2}: panel·button·menu·slider 중 하나만`);
       if (w.slider) {
         sliderRefs(nd, `${at2}.slider`, w.slider);
         textRefs(nd, `${at2}.slider.text`, w.slider.text ?? "", d.vars);
@@ -519,7 +527,6 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     nd(widgets.filter((w) => w.menu || w.button?.focused || w.slider?.focused).length <= 1, "widgets: 처음 포커스는 하나만 (menu 의 첫 버튼 또는 focused: true 인 버튼·슬라이더 하나)");
     nd(!scenePrefabs.has("ui_slider"), "ui_slider 는 바꿀 변수가 필요하다: widgets 의 slider 로 놓거나 extends 한 프리팹에 slider.var 를 적는다");
     for (const w of widgets.length ? widgetSpawns(d) : []) scenePrefabs.add(w.prefab);
-    if (widgets.some((w) => w.dialogue)) nd(d.systems?.some((x) => x.use === "dialogue"), "widgets: 대화창이 있으므로 systems 에 dialogue 가 필요");
     // 버튼이 고르면 내는 이벤트 (위젯·이 씬에서 생길 수 있는 프리팹의 button.emit)
     for (const b of widgetButtons) if (typeof b.emit === "string" && b.emit !== "") nd(!SAVE_EVENTS.includes(b.emit), `widgets: 버튼의 emit "${b.emit}" 는 진행 저장이 쓰는 이벤트라 낼 수 없음`), events.add(b.emit);
     // vars 는 씬을 넘어 이어지므로 기본 vars + 모든 씬의 vars 를 받는다
@@ -533,7 +540,6 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       scene: [(n) => scenes.has(n), "없는 씬"],
       action: [(n) => Object.hasOwn(def.actions, n), "없는 액션"],
       picture: [isPicture, "없는 스프라이트/애니메이션"],
-      dialogue: [(n) => Object.hasOwn(def.dialogues ?? {}, n), "dialogues 에 없는 대사"],
       var: [(n) => allVars.has(n), "vars 에 없는 변수"],
       numberVar: [isNumberVar, "숫자 vars 가 아님 (없는 변수이거나 처음 값이 number 가 아님)"],
     };
@@ -551,6 +557,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         }
         if (ref.kind === "emits") nd(!SAVE_EVENTS.includes(ref.name), `${ref.path}: "${ref.name}" 는 진행 저장이 쓰는 이벤트라 낼 수 없음 (저장·불러오기는 ctx.save·ctx.load)`), events.add(ref.name);
         else if (ref.kind === "event") listens.push(ref);
+        else if (ref.kind === "text") textRefs(nd, ref.path, ref.name, d.vars);
+        else if (ref.kind === "entry" && ref.of !== undefined) nd(entryOk(ref.of, ref.name), `${ref.path}: ${ref.of} 에 없는 항목 "${ref.name}"`);
+        else if (ref.kind === "entry") nd(false, `${ref.path}: entry 에 데이터 키가 없다`);
         else {
           if (ref.kind === "prefab") scenePrefabs.add(ref.name);
           nd(known[ref.kind][0](ref.name), `${ref.path}: ${known[ref.kind][1]} "${ref.name}"`);
@@ -757,7 +766,8 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
     for (const n of names) if (!NAME_RULES[rule].re.test(n)) errs.push(`${path}.${n}: 이름은 ${NAME_RULES[rule].doc}`);
   };
   const keys = (o: object | undefined) => (o && typeof o === "object" ? Object.keys(o) : []);
-  for (const k of ["components", "prefabs", "sprites", "animations", "scenes", "sounds", "music", "particles", "dialogues"] as const) check(k, keys(def[k]), "snake");
+  for (const k of ["components", "prefabs", "sprites", "animations", "scenes", "sounds", "music", "particles"] as const) check(k, keys(def[k]), "snake");
+  for (const { key } of dataDecls(systems)) check(key, keys((def as unknown as Record<string, object | undefined>)[key]), "snake"); // 기능 모듈 데이터
   check("components", keys(BUILTIN_COMPONENTS), "snake");
   for (const [c, b] of Object.entries(BUILTIN_COMPONENTS)) check(`components.${c}`, keys(b.fields), "camel");
   for (const [c, fields] of Object.entries(def.components ?? {})) check(`components.${c}`, keys(fields), "camel");

@@ -81,18 +81,6 @@ test("키트: 프리팹이 키트 프리팹을 이어받아 고칠 수 있고, �
   assert.equal(stack(run(d, [[], ["ok"]])), "play");
 });
 
-test("키트: dialogue 위젯은 대화창과 그 왼쪽 위의 이름표를 만든다", () => {
-  const d = base();
-  d.ui = { text: { size: 20 }, dialogue: { w: 300, h: 100 } };
-  d.scenes!.play.widgets = [{ dialogue: true, x: 200, y: 200 }];
-  d.scenes!.play.systems = [{ use: "dialogue", with: { advance: "ok", endEvent: "ended" } }];
-  d.startScene = "play";
-  assert.deepEqual(validateDef(d, builtinSystems), []);
-  const [box, tag] = entities(createState(d, 1));
-  assert.deepEqual([box.prefab, box.collider.w, box.collider.h, Object.keys(box.components).sort()], ["ui_dialogue", 300, 100, ["dialogue", "label", "unlit"]]);
-  assert.deepEqual([tag.prefab, tag.pos.x - tag.collider.w / 2, tag.pos.y + tag.collider.h / 2, "speaker" in tag.components], ["ui_speaker", 50, 150, true]);
-});
-
 test("검증: widgets 와 버튼의 할 일, 스타일, 키트 이름", () => {
   const bad = (edit: (d: GameDef) => void) => {
     const d = base();
@@ -105,13 +93,12 @@ test("검증: widgets 와 버튼의 할 일, 스타일, 키트 이름", () => {
   assert.match(bad((d) => (title(d).widgets![1].menu![0].text = "{nope}")), /menu\[0\]\.text: 없는 변수/);
   assert.match(bad((d) => (title(d).widgets![1].menu![0] = { text: "a" })), /고르면 할 일이 없다/);
   assert.match(bad((d) => (title(d).widgets![1].menu![0] = { text: "a", goto: "play", pop: true })), /goto·push·pop 은 하나만/);
-  assert.match(bad((d) => (title(d).widgets![0].button = { text: "a", pop: true })), /panel·button·menu·slider·dialogue 중 하나만/);
+  assert.match(bad((d) => (title(d).widgets![0].button = { text: "a", pop: true })), /panel·button·menu·slider 중 하나만/);
   assert.match(bad((d) => (title(d).systems = [])), /할 일\(goto·push·pop·emit\)이 있는 버튼이 생기므로 focus 가 필요/);
   assert.match(bad((d) => ((d.prefabs.b = { extends: "ui_button", components: { button: { goto: "title" } } }), (d.scenes!.play.initial = [{ prefab: "b", pos: { x: 0, y: 0 } }]))), /scenes\.play: systems: 할 일.*focus 가 필요/);
   assert.match(bad((d) => (title(d).widgets![1].menu![1].push = "title")), /지금 씬 "title" 을 다시 올릴 수 없다/);
   assert.match(bad((d) => (title(d).widgets![1].menu![1] = { text: "a", pop: true })), /시작 씬 "title" 아래에는 깔린 씬이 없다/);
   assert.match(bad((d) => title(d).widgets!.push({ button: { text: "a", pop: true, focused: true }, x: 0, y: 0 })), /처음 포커스는 하나만/);
-  assert.match(bad((d) => (d.scenes!.play.widgets = [{ dialogue: true, x: 0, y: 0 }])), /대화창이 있으므로 systems 에 dialogue 가 필요/);
   // 꼴: 타입이 틀리거나 없는 키는 실행 전에 걸러진다 (State 에 잘못된 값이 들어가지 않게)
   const loose = (v: unknown) => v as never;
   assert.match(bad((d) => (title(d).widgets![1].menu![0].goto = loose(5))), /widgets\[1\]\.menu\[0\]\.goto: string 이어야 함/);

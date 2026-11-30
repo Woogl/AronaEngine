@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "inkbound",
   "title": "잉크바운드",
   "description": "잉크로 그린 카드로 덱을 키우며 갈림길 지도를 지나 탑의 주인을 쓰러뜨리는 덱빌딩 로그라이트.",

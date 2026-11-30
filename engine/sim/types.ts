@@ -143,11 +143,10 @@ export interface SystemRef {
 
 /** UI 스타일: 키트 프리팹(ui_button 등)과 widgets 의 모양. 안 적은 값은 엔진 기본값 */
 export interface UiStyle {
-  text?: { size?: number; color?: string }; // 버튼·대화창 글자
+  text?: { size?: number; color?: string }; // 버튼 글자
   button?: { w?: number; h?: number; color?: string; sprite?: string; outline?: string; gap?: number }; // sprite: 바탕 그림 (slice 그림, color 대신), outline: 포커스 테두리 색, gap: 메뉴에서 버튼 사이
-  panel?: { color?: string; sprite?: string }; // 패널·대화창 바탕 (sprite: slice 그림, color 대신)
+  panel?: { color?: string; sprite?: string }; // 패널 바탕 (sprite: slice 그림, color 대신)
   slider?: { fill?: string; pad?: number }; // 슬라이더(ui_slider)의 채움 색, 채움과 가장자리 사이
-  dialogue?: { w?: number; h?: number; tag?: string; tagText?: string; choiceW?: number }; // tag: 말하는 이 이름표 색, tagText: 그 글자 색 (기본 text.color), choiceW: 선택지 버튼 너비
 }
 
 /** 버튼 위젯: 글 + 고르면 할 일 (goto·push·pop·emit 중 하나) */
@@ -173,7 +172,7 @@ export interface WidgetSlider {
   focused?: boolean; // 처음 포커스
 }
 
-/** 위젯: 키트 프리팹을 한 줄로 놓는다 (x, y = 가운데, 월드 좌표). panel·button·menu·slider·dialogue 중 하나 */
+/** 위젯: 키트 프리팹을 한 줄로 놓는다 (x, y = 가운데, 월드 좌표). panel·button·menu·slider 중 하나 */
 export interface WidgetDef {
   x: number;
   y: number;
@@ -181,7 +180,6 @@ export interface WidgetDef {
   button?: WidgetButton;
   menu?: WidgetButton[]; // 버튼 세로 목록: 첫 버튼이 (x, y), 아래로 이어진다
   slider?: WidgetSlider;
-  dialogue?: true; // 대화창(ui_dialogue) + 말하는 이 이름표(ui_speaker)
 }
 
 export interface HudItem {
@@ -365,14 +363,6 @@ export interface ThumbnailDef {
   seconds?: number;
 }
 
-/** 대사 한 줄. 글은 HUD text 처럼 {변수}·{@문자열 키} 를 쓴다 */
-export interface DialogueLine {
-  speaker?: string; // 말하는 이 (없으면 빈 칸)
-  text: string;
-  /** 선택지 글 목록. 있으면 넘기기 대신 고르기를 기다린다 (무엇으로 이어질지는 게임 시스템이 정한다) */
-  choices?: string[];
-}
-
 export interface GameDef {
   $schema?: string; // 에디터용 JSON Schema 경로
   /** game.json 형식 버전 (engine/sim/migrate.ts 의 SCHEMA_VERSION). game.json 에는 필수이고 조립이 옛 버전을 지금 버전으로 올린다 */
@@ -441,8 +431,6 @@ export interface GameDef {
   scenes?: Record<string, SceneDef>;
   startScene?: string; // scenes 가 있으면 필수
   locale?: LocaleDef;
-  /** 대사: 이름 → 줄 목록. 빌트인 시스템 dialogue 가 대화창 엔티티에 한 줄씩 보여 준다 */
-  dialogues?: Record<string, { lines: DialogueLine[] }>;
   /** 저장. vars: 판이 바뀌어도 남는 변수들 (최고 점수·설정, 다음 판이 이 값으로 시작하고 진행을 불러와도 지금 값이 남는다).
    *  slots: 진행 저장 슬롯 수 (ctx.save·ctx.load 가 판 전체를 슬롯에 저장하고 불러온다). version: 옛 저장을 더는 이어 갈 수 없게 게임을 바꿨을 때 올리는 정수 (기본 1, 다른 버전의 저장은 빈 슬롯이 된다).
    *  from: 이 게임의 옛 id 들 (게임 id 를 바꿨을 때): 브라우저가 처음 열 때 새 id 에 없는 저장(변수·슬롯·키 설정)을 옛 id 에서 복사한다. 브라우저는 localStorage 에 둔다 */
