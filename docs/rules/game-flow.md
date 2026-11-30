@@ -3,11 +3,11 @@
 > 씬(타이틀·스테이지·결과 화면)·씬 겹치기(일시정지·인벤토리·대화창)·UI(버튼·글자)·터치 조작·키 재설정·대사·다국어 글을 쓸 때 읽는다. 필드는 `schema/game.schema.md`, 시스템(`sceneChange`·`focus`·`dialogue` 등)은 `schema/systems.md`. 그 밖의 기능은 [game-2d.md](game-2d.md).
 
 ## 씬
-- `scenes` + `startScene`: 씬은 `world/tilemap/initial/systems/hud/camera/bgm` 등을 덮어쓰고, 들어갈 때 엔티티를 새로 만들고 `vars` 를 덮어쓴다 (나머지 vars 는 이어짐). 전환은 `sceneChange`, 게임 시스템의 `ctx.goto`, 씬의 `onWin`/`onLose` (전환 시 `scene` 이벤트). 씬에 들어온 뒤 `afterTicks`(기본 20) 동안은 `action` 도 받지 않으므로 테스트·봇은 그 뒤에 누른다. 봇은 `state.scene` 을 보고 시작 버튼을 누른다.
+- `scenes` + `startScene`: 씬은 `world/tilemap/initial/systems/hud/camera/bgm` 등을 덮어쓰고, 들어갈 때 엔티티를 새로 만들고 `vars` 를 덮어쓴다 (나머지 vars 는 이어짐). 전환은 `sceneChange`, 게임 시스템의 `ctx.goto`, 씬의 `onWin`/`onLose` (전환 시 `scene` 이벤트). 씬에 들어온 뒤 `afterTicks`(기본 20) 동안은 `action` 도 받지 않으므로 테스트·봇은 그 뒤에 누른다.
 - 결과 화면: 씬에 `result: "won"|"lost"` 를 주면 헤드리스/봇/sim 은 그 씬에서 판을 끝내고 그 값을 status 로 보고한다.
 
 ## 씬 겹치기
-- `scenePush`·`ctx.push(씬)` 이 지금 씬을 멈춰 둔 채 그 위에 씬을 올리고, `scenePop`·`ctx.pop()` 이 내려서 멈춘 자리에서 이어 간다 (`ctx.goto` 는 깔린 씬까지 모두 버린다). 올린 씬의 엔티티·시스템만 돌고, 아래 씬(`state.below`, 맨 아래부터)은 엔티티·카메라·`sceneTick` 이 멈춘 채 화면에 보인다. `vars` 는 씬끼리 함께 쓴다 (올린 씬이 고른 값을 아래 씬이 읽는다).
+- `scenePush`·`ctx.push(씬)` 이 지금 씬을 멈춰 둔 채 그 위에 씬을 올리고, `scenePop`·`ctx.pop()` 이 내려서 멈춘 자리에서 이어 간다 (`ctx.goto` 는 깔린 씬까지 모두 버린다). 올린 씬의 엔티티·시스템만 돌고, 아래 씬(`state.below`, 맨 아래부터)은 엔티티·카메라·`sceneTick` 이 멈춘 채 화면에 보인다. `vars` 는 씬끼리 함께 쓴다.
 - 올린 씬도 `initial`·`systems` 를 직접 적고 (게임에 `tilemap` 이 있으면 `world` 를 적어 떼어 낸다), 화면에는 그 씬에 직접 적은 `backdrop`·`tilemap`·`hud` 만 덧그린다. `bgm` 이 없으면 아래 씬 음악이 이어진다. `onWin`·`onLose` 는 보지 않고 올린 씬에서 승패가 나면 그 자리에서 판이 끝나며, 그 틱의 올리기·내리기는 버린다. `scenePop`·`ctx.pop()` 을 `goto` 로 들어온 씬에서 부르면 오류. 씬 안의 주기·시각은 멈춘 동안 흐르지 않는 `sceneTick` 으로 센다 (`tick` 은 판 전체 시계). 예: `games/platformer/scenes/pause.json`.
 
 ## UI (스타일·키트·버튼·글자)
@@ -15,7 +15,7 @@
 - **화면은 `widgets` 로 놓는다** (게임·씬에, `x`·`y` = 가운데). 씬에 들어갈 때 `initial` 다음에 적은 순서대로 키트 엔티티가 된다 (패널은 z 0, 버튼은 z 1, 같은 z 에서는 뒤에 적은 것이 위. 처음 포커스는 하나만). 슬라이더는 포커스된 동안 left/right 가 값을 바꾸므로 위아래로 놓는다. 화면을 어둡게 덮으려면 화면 크기 `panel` 에 반투명 `color`(`#rrggbbaa`).
 - **버튼의 할 일은 버튼에 적는다**: `goto`·`push`·`pop` 중 하나, 게임만의 일은 `emit` 이벤트를 게임 시스템이 `ctx.events` 로 읽는다. 버튼이 있는 씬에는 시스템 `focus` 가 필요하다. 방향 액션 이름은 `inputMove` 와 같아 고정이고, 한 키는 한 액션이므로 `confirm` 에 쓰는 키(예: 점프의 ↑)로는 포커스를 옮기지 못한다. 마우스·터치 게임(`tap`)은 포인터가 새로 올라선 버튼으로도 포커스가 옮겨진다. 버튼에 `tip` 을 적으면 포커스된 동안 그 옆에 설명 상자(키트 `ui_tip`, 크기는 `ui.tip`)가 뜬다 (예: `games/last-lantern` 멈춤 메뉴).
 - **목록(인벤토리·덱·상점)은 `list` 위젯** (키트 `ui_list`, 시스템 `list` 를 `focus` 뒤·`followParent` 앞에): 칸은 게임 TS 가 만들고 `ctx.setField(칸, "parent.id", 상자)` 로 넣는다 (칸 프리팹에 `parent: { "flip": false }`, 고르려면 `button`). 엔진이 번호 순으로 늘어놓고 휠·포커스를 따라 넘기며, 상자 밖 칸은 숨는다 (예: `games/inkbound` 덱 보기).
-- **마우스 커서**는 game.json `cursor` (씬마다 덮어씀): 기본 그림과 `over`(컴포넌트 → 그림, 예: 버튼·카드 위에서 손 모양). 그림의 `anchor` 가 포인터 끝이다. 브라우저 화살표 대신 화면 맨 위에 그리고, 터치·마우스 잠금 중에는 없다. `over` 는 포인터를 월드 자리로 바꿔 맞히므로 3D 궤도 카메라 씬에서는 화면 층 UI 만 맞는다 (렌더 전용, 예: `games/bastion`).
+- **마우스 커서**는 game.json `cursor` (씬마다 덮어씀): 기본 그림과 `over`(컴포넌트 → 그림, 예: 버튼·카드 위에서 손 모양). 그림의 `anchor` 가 포인터 끝이다. `over` 는 포인터를 월드 자리로 바꿔 맞히므로 3D 궤도 카메라 씬에서는 화면 층 UI 만 맞는다 (렌더 전용, 예: `games/bastion`).
 - UI 는 엔티티다: 키트로 모자라면 프리팹에 빌트인 `button`·`label` 을 직접 붙인다 (자리·크기는 네모 `collider`, 바탕은 `color`·`sprite`, 글만 보이려면 `color` 를 `#0000`). 글이 화면에 붙으면 HUD `text`, 엔티티(버튼·말풍선)에 붙으면 `label`, 게이지는 HUD `bar`.
 - 입력이 액션과 토큰뿐이라 봇·테스트·리플레이가 메뉴를 그대로 조작한다 (`["right"]`, `["tap", "@325,200"]`). 봇은 `button.goto` 같은 필드로 버튼을 찾는다.
 
