@@ -12,7 +12,7 @@
 - **화면 층:** 3D 씬에서 입체가 아닌 엔티티(버튼·글자·패널)와 HUD 는 카메라 없이 **화면 좌표** 그대로 입체 위에 그리고, 포인터도 화면 좌표다 (`state.camera` 의 x·y 는 0, 바라보는 점은 `camera.look`). `backdrop` 은 입체 뒤에 그린다. 타일맵은 그리지 않는다.
 - **지형·이동:** `terrain` 높이맵은 그림과 충돌이 같은 면을 쓴다 (`null` 칸은 구멍·섬 가장자리). `move3d` 가 `height` 엔티티를 지형과 상자(`blocks`) 위에서 움직이고, 중력·점프는 `gravity`·`jump` 에 `"axis": "z"`. 나무·바위는 `standOnTerrain`. `overlap` 은 높이도 본다. 빛·안개·그림자·낮밤은 `light`, 둘레를 비추는 점광원은 빌트인 `glow`, 제 색으로 빛나는 네온은 빌트인 `unlit` (`post.bloom` 과 함께면 번진다).
 - **줄:** 빌트인 `tether` (중력 뒤·`move3d` 앞, 예: `games/hookwing`. 활공은 그 게임 규칙 `glide`)
-- **길 찾기:** `nav` 를 적으면 `ctx.path(from, to)` 가 지형·상자(·타일맵 solid 칸)를 피해 걸어갈 길을 준다 (`climb`·`step` 은 `move3d` 와 같게). 매 틱 불러 첫 점으로 간다. 닿았는지는 마지막 점과 목표의 거리로 본다. 움직이는 장애물·뛸 곳은 모른다. 행인은 모듈 `stroll` (예: `games/hookwing`).
+- **길 찾기:** `nav` 를 적으면 `ctx.path(from, to)` 가 지형·상자(·타일맵 solid 칸)를 피해 걸어갈 길을 준다 (`climb`·`step` 은 `move3d` 와 같게). 매 틱 불러 첫 점으로 간다. 닿았는지는 마지막 점으로 본다. 움직이는 장애물·뛸 곳은 모른다. 행인은 모듈 `stroll`.
 - **광선 집기:** 보는 물건 고르기·히트스캔·시야 가림은 엔진 `rayHit` (몸은 `ctx.rows(...)` 를 걸러 넘긴다).
 - **강체 물리·차:** 쌓이고 구르는 몸, 바퀴 달린 차가 필요할 때만 모듈 `rigid-3d` 를 켠다 (켠 게임만 WASM 3MB. 걷는 캐릭터는 `move3d`). 씬에 `space3d` 하나(중력)와 `body3d` 들(`height` 필수)을 두고 `systems` 에 `{ "use": "rigid3d", "with": { "hitEvent": "bump" } }`. 쓰는 법은 2D `rigid` ([game-tiles.md](game-tiles.md)) 와 같다.
   - 모양·처음 방향·땅은 `body3d` 설명대로이고, 그 뒤로는 물리가 `pos`·`vel`·`height`·`tilt` 를 쓴다.
