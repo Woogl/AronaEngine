@@ -8,6 +8,10 @@ export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
     fields: { focused: false, outline: "#ffd166", goto: "", push: "", pop: false, emit: "" },
     doc: "버튼: focus 시스템이 포커스(focused, outline 색 테두리)를 두고, 고르면 적은 할 일 goto·push·pop·emit(a=버튼) 중 하나를 한다 (docs/rules/game-flow.md)",
   },
+  list: {
+    fields: { cols: 1, gap: 8, pad: 8, scroll: 0 },
+    doc: "목록 상자 (키트 ui_list): 빌트인 시스템 list 가 자식(parent.id 가 이 번호)을 collider 상자 안에 cols 칸씩 gap 간격, 가장자리 pad 안쪽에 늘어놓고 scroll(px)만큼 위로 민다. 상자 밖으로 넘어간 칸은 그리지 않는다 (docs/rules/game-flow.md)",
+  },
   blink: { fields: { ticks: 0 }, doc: "ticks > 0 동안 렌더러가 깜빡여 그림 (보이기만 한다. 피격 무적은 hurt 모듈). countdown 으로 줄인다" },
   choice: { fields: { index: 0, box: 0, of: "" }, doc: "선택지 버튼: dialogue 시스템이 만든 버튼에 붙이는 번호(index, 0부터)와 어느 대화창(box)의 어느 줄(of)의 선택지인지. 직접 붙이지 않는다" },
   dialogue: { fields: { id: "", line: 0, choice: -1 }, doc: "대화창: 대사(id)의 몇 번째 줄(line, 0부터, -1 이면 쉼)인지와 고른 선택지 번호(choice). label 과 함께 붙이고, 게임 시스템이 ctx.setField 로 id·line 을 바꿔 시작·분기한다" },

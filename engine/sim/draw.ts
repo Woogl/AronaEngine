@@ -1,5 +1,6 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그린다 (3D 는 mesh 명령).
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
+import { listHidden } from "./list.ts";
 import { MAX_POINT_LIGHTS, orbitView, projectPoint, screenFrame, viewSize, type PointLight, type View3d } from "./camera.ts";
 import { cosSin, isoProject } from "./math.ts";
 import { is3d } from "./solid.ts";
@@ -393,6 +394,7 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
       (pz = z), (pd = d), (pid = id);
     }
   }
+  const clipped = listHidden(ecs.tables); // 목록 상자 밖으로 넘어간 칸 (list.ts)
   const blinkOff = Math.floor(tick / 4) % 2 === 0; // blink 깜빡임 (보이기만, 피격 무적은 hurt 모듈)
   const ui = new Map<Table, boolean>(); // 테이블 → button·label 이 있는가 (엔티티마다 다시 찾지 않게)
   const hasUi = (t: Table) => {
@@ -416,6 +418,7 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     }
     const c = dc.c;
     if (blinkOff && (dc.blink?.[r] ?? 0) > 0) return;
+    if (clipped.size && clipped.has(t.ids[r])) return;
     // look: 그리는 모습 (돌리기·배율·투명도). 중심은 그림 상자의 가운데 (그림이 없으면 pos, drawBody 가 정한다)
     const scale = dc.scale?.[r] ?? 1, alpha = Math.min(1, dc.alpha?.[r] ?? 1);
     if (alpha <= 0 || scale <= 0) return;

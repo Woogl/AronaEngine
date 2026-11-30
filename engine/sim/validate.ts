@@ -496,7 +496,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     const widgets = widgetErrs.length ? [] : (d.widgets ?? []);
     widgets.forEach((w, n) => {
       const at2 = `widgets[${n}]`;
-      nd([w.panel, w.button, w.menu, w.slider, w.dialogue].filter((x) => x !== undefined).length === 1, `${at2}: panel·button·menu·slider·dialogue 중 하나만`);
+      nd([w.panel, w.button, w.menu, w.slider, w.dialogue, w.list].filter((x) => x !== undefined).length === 1, `${at2}: panel·button·menu·slider·dialogue·list 중 하나만`);
       if (w.slider) {
         sliderRefs(nd, `${at2}.slider`, w.slider);
         textRefs(nd, `${at2}.slider.text`, w.slider.text ?? "", d.vars);
@@ -505,6 +505,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         if (w.slider.emit !== undefined) widgetButtons.push({ text: "", emit: w.slider.emit });
       }
       if (w.panel) nd(w.panel.w > 0 && w.panel.h > 0, `${at2}.panel: w·h 양수 필요`);
+      if (w.list) nd(w.list.w > 0 && w.list.h > 0 && (w.list.cols ?? 1) >= 1 && Number.isInteger(w.list.cols ?? 1), `${at2}.list: w·h 양수, cols 1 이상 정수 필요`);
       if (w.menu) nd(w.menu.length > 0, `${at2}.menu: 버튼이 하나 이상 필요`);
       for (const [i, b] of [...(w.button ? [w.button] : []), ...(w.menu ?? [])].entries()) {
         const where = w.button ? `${at2}.button` : `${at2}.menu[${i}]`;
@@ -519,6 +520,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     nd(widgets.filter((w) => w.menu || w.button?.focused || w.slider?.focused).length <= 1, "widgets: 처음 포커스는 하나만 (menu 의 첫 버튼 또는 focused: true 인 버튼·슬라이더 하나)");
     nd(!scenePrefabs.has("ui_slider"), "ui_slider 는 바꿀 변수가 필요하다: widgets 의 slider 로 놓거나 extends 한 프리팹에 slider.var 를 적는다");
     for (const w of widgets.length ? widgetSpawns(d) : []) scenePrefabs.add(w.prefab);
+    if (widgets.some((w) => w.list)) nd(d.systems?.some((x) => x.use === "list"), "widgets: 목록 상자가 있으므로 systems 에 list 가 필요");
     if (widgets.some((w) => w.dialogue)) nd(d.systems?.some((x) => x.use === "dialogue"), "widgets: 대화창이 있으므로 systems 에 dialogue 가 필요");
     // 버튼이 고르면 내는 이벤트 (위젯·이 씬에서 생길 수 있는 프리팹의 button.emit)
     for (const b of widgetButtons) if (typeof b.emit === "string" && b.emit !== "") nd(!SAVE_EVENTS.includes(b.emit), `widgets: 버튼의 emit "${b.emit}" 는 진행 저장이 쓰는 이벤트라 낼 수 없음`), events.add(b.emit);

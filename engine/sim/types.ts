@@ -173,7 +173,16 @@ export interface WidgetSlider {
   focused?: boolean; // 처음 포커스
 }
 
-/** 위젯: 키트 프리팹을 한 줄로 놓는다 (x, y = 가운데, 월드 좌표). panel·button·menu·slider·dialogue 중 하나 */
+/** 목록 위젯: 게임이 만든 칸(자식 엔티티)을 줄지어 넘기는 상자 (키트 ui_list, 빌트인 list 컴포넌트·시스템) */
+export interface WidgetList {
+  w: number; // 보이는 상자 크기
+  h: number;
+  cols?: number; // 한 줄 칸 수 (기본 1)
+  gap?: number; // 칸 사이 (기본 8)
+  pad?: number; // 가장자리와 칸 사이 (기본 8)
+}
+
+/** 위젯: 키트 프리팹을 한 줄로 놓는다 (x, y = 가운데, 월드 좌표). panel·button·menu·slider·dialogue·list 중 하나 */
 export interface WidgetDef {
   x: number;
   y: number;
@@ -182,6 +191,7 @@ export interface WidgetDef {
   menu?: WidgetButton[]; // 버튼 세로 목록: 첫 버튼이 (x, y), 아래로 이어진다
   slider?: WidgetSlider;
   dialogue?: true; // 대화창(ui_dialogue) + 말하는 이 이름표(ui_speaker)
+  list?: WidgetList;
 }
 
 export interface HudItem {
