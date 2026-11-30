@@ -14,7 +14,7 @@ games/<id>/
   thumbnail.png  선택. game.json 에 "thumbnail": { "image": "thumbnail.png" } 로 선언했을 때만
   prefabs/ scenes/ sprites/ components/ animations/ sounds/ music/ particles/ dialogues/
                  선택. <이름>.json 하나에 항목 하나 (예: prefabs/enemy.json = 프리팹 "enemy"). 첫 줄
-                 "$schema": "../../../schema/parts/prefabs.schema.json" 로 자동완성
+                 "$schema": "../../../schema/parts/prefabs.schema.json" 로 자동완성. dialogues/ 처럼 켠 기능 모듈의 데이터 폴더도 같다
   images/        선택. 가져온 PNG <이름>.png (sprites 에 {"image": "<이름>", "frame": [x,y,w,h]}, game-art.md).
                  옆에 Aseprite 가 내보낸 <이름>.json 을 두면 스프라이트 <이름>_<프레임 번호>·애니메이션 <이름>_<태그> 가 생긴다
   audio/         선택. 소리 <이름>.ogg·mp3·wav (sounds·music 의 {"file": "<이름>"})

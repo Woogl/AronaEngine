@@ -88,6 +88,8 @@ const BUILD = typeof ARONA_BUILD === "string" ? ARONA_BUILD : "dev";
 /** 사람 플레이 기록 수집 서버 주소. 빌드 도구가 환경 변수 ARONA_RECORDS_URL 을 넣는다 (없으면 수집하지 않는다, engine/browser/records.ts) */
 declare const ARONA_RECORDS: string | undefined;
 const RECORDS_URL = typeof ARONA_RECORDS === "string" ? ARONA_RECORDS : "";
+/** 온라인 판 코드를 싣는가. 빌드가 game.json online 이 없으면 false 를 넣는다 (engine/browser/parts.ts) */
+declare const ARONA_ONLINE: boolean | undefined;
 /** 게임 하나의 플레이 기록 글자 수 상한 (넘으면 오래된 판부터 버린다). localStorage 는 사이트 전체가 약 500만 자를 게임 저장과 함께 쓴다 */
 const MAX_PLAY_LOG_CHARS = 300_000;
 
@@ -344,7 +346,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   // 온라인 판 (game.json online, engine/browser/online.ts): 이어지면 틱을 넷플레이 세션이 돌린다. 되감기·값 고치기·플레이 기록은 혼자 하는 판에서만 된다
   let online: Online | undefined;
   const connect = (link: Link, local: number) => {
-    online = createOnline(
+    if (typeof ARONA_ONLINE === "undefined" || ARONA_ONLINE)
+      online = createOnline(
       {
         def,
         systems,
@@ -400,7 +403,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       else if (state.status === "playing") {
         tick(input.read());
         // 온라인 방 화면: game.json online 이벤트가 나면 연다 (키 설정 화면과 같은 규칙). 이어지면 온라인 판이 시작된다
-        if (def.online && state.events.some((e) => e.type === def.online)) {
+        if ((typeof ARONA_ONLINE === "undefined" || ARONA_ONLINE) && def.online && state.events.some((e) => e.type === def.online)) {
           paused = true;
           input.clear();
           touchPad?.reset();

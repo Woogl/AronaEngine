@@ -9,6 +9,7 @@ import { gameFolder, gameFolders, type GameFolder } from "../engine/test/game-di
 import { cspMeta, gamePageCsp } from "./csp.ts";
 import { FRAME_STYLE, frameBody, guardedScript, PLAY_DIR } from "./game-page.ts";
 import { GEN_FILE } from "./assemble.ts";
+import { partDefines } from "../engine/browser/parts.ts";
 import { embeddedFontFace } from "./font.ts";
 import { buildId } from "./build-id.ts";
 import { gameComments } from "./comments.ts";
@@ -38,10 +39,11 @@ for (const folder of games) {
   // 틀 안에서는 저장소를 못 써 기록 동의를 기억할 수 없으므로 플레이 기록을 수집하지 않는 빌드로 만든다
   const community = folder.root === "community";
   const records = community ? "" : recordsUrl;
-  const out = await build({ entryPoints: [`${dir}/main.ts`], bundle: true, minify: true, format: "esm", write: false, target: "es2022", charset: "utf8", define: { ...define, ARONA_RECORDS: JSON.stringify(records) } });
-  const js = out.outputFiles[0].text.replace(/<\/script/g, "<\\/script");
   // 게임 정의는 조립 생성물(JSON)을 읽기만 한다: 빌드는 게임 코드를 실행하지 않는다 (배포용 빌드가 커뮤니티 코드를 돌리지 않게, .github/workflows/ci.yml site)
   const def = JSON.parse(readFileSync(`${dir}/${GEN_FILE}`, "utf8")) as GameDef;
+  // 이 게임이 쓰지 않는 엔진 부분(온라인 판·3D 그리기)은 번들에서 뺀다 (engine/browser/parts.ts)
+  const out = await build({ entryPoints: [`${dir}/main.ts`], bundle: true, minify: true, format: "esm", write: false, target: "es2022", charset: "utf8", define: { ...define, ...partDefines(def), ARONA_RECORDS: JSON.stringify(records) } });
+  const js = out.outputFiles[0].text.replace(/<\/script/g, "<\\/script");
   const head = (body: string, extraStyle: string, frame = false) =>
     `<!doctype html><html lang="ko"><head><meta charset="utf-8">${cspMeta(gamePageCsp(body, records, frame))}<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>${escapeHtml(def.title)}</title>
 ${meta(def.title, def.description, `thumbs/${g}.png`, `${g}.html`)}

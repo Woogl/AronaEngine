@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "bloomtown",
   "title": "블룸타운",
   "description": "길을 깔고 주거·상업·공업 구역을 칠해 작은 마을을 빌딩 숲 대도시로 키우는 도시 시뮬레이션.",

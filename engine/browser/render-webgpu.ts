@@ -12,6 +12,9 @@ import { drawText, measurer } from "./text-layer.ts";
 import { BLEND_MODES, type DrawCmd, type Frame, type PostLook } from "../sim/draw.ts";
 import type { Blend } from "../sim/types.ts";
 
+/** 3D 그리기 코드를 싣는가. 빌드가 3D 그림·지형이 없으면 false 를 넣는다 (engine/browser/parts.ts) */
+declare const ARONA_3D: boolean | undefined;
+
 
 /** 섞는 방식 (그리기 명령 blend, 없으면 normal) → 색 섞기 식. 원본 색은 미리 곱한 알파. 파이프라인은 BLEND_MODES 순서 */
 const BLEND_COLOR: Record<Blend, GPUBlendComponent> = {
@@ -91,7 +94,7 @@ export async function createWebGpuRenderer(
     fragment: { module, entryPoint: "fs", targets: [{ format, blend: { color: BLEND_COLOR.add, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } } }] },
     primitive: { topology: "triangle-strip" },
   });
-  const meshes = use3d ? await createMeshRenderer(device, format, samples, models) : null;
+  const meshes = (typeof ARONA_3D === "undefined" || ARONA_3D) && use3d ? await createMeshRenderer(device, format, samples, models) : null;
   const postFx = post ? await createPost(device, format, canvas.width, canvas.height) : null;
   const err = await device.popErrorScope();
   if (err) throw new Error(`WebGPU 파이프라인 오류: ${err.message}`);

@@ -23,7 +23,10 @@ const SHADOW_FORMAT: GPUTextureFormat = "depth32float";
 
 const BUF = { COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64 };
 const TEX = { COPY_DST: 2, TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 };
-const INSTANCE_FLOATS = 13; // 자리 x·y·z + 배율, 자세 쿼터니언 x·y·z·w, 곱하는 색 r·g·b·a (투명도를 곱한 값), 빛 받기 (1 = 받는다, 0 = unlit)
+const INSTANCE_FLOATS = 17; // 자리 x·y·z + 배율, 자세 쿼터니언 x·y·z·w, 곱하는 색 r·g·b·a (투명도를 곱한 값), 빛 받기 (1 = 받는다, 0 = unlit), 바꾸는 색 r·g·b + 정도 (look.tint·mix)
+const NO_PAINT = [0, 0, 0, 0];
+/** mesh 명령의 바꾸는 색 (rgb + 정도) */
+const paintOf = (c: MeshCmd) => [...parseColor(c.tint ?? "#fff").slice(0, 3), Math.min(1, Math.max(0, c.mix ?? 0))];
 const POINT_AT = 36; // uniform 안 점광원 자리 (vec4 x·y·z·r 와 vec4 r·g·b·세기를 MAX_POINT_LIGHTS 개)
 const SHADOW_AT = POINT_AT + MAX_POINT_LIGHTS * 8; // uniform 안 그림자 행렬 (빛 쪽에서 본 직교 투영 16) 과 그림자 값 (진하기, 켬, 한 칸 크기, 0)
 const UNIFORM_FLOATS = SHADOW_AT + 20; // viewProj 16 + eye 4 + light 4 + fogColor 4 + fog 4 + 점광원 수 4 + 점광원들 + 그림자
@@ -55,8 +58,9 @@ struct VIn {
   @location(5) tint: vec4f,
   @location(6) uv: vec2f,
   @location(7) lit: f32,
+  @location(8) paint: vec4f, // 바꾸는 색 rgb + 정도 (0 = 그대로)
 };
-struct VOut { @builtin(position) clip: vec4f, @location(0) normal: vec3f, @location(1) color: vec4f, @location(2) world: vec3f, @location(3) uv: vec2f, @location(4) lit: f32 };
+struct VOut { @builtin(position) clip: vec4f, @location(0) normal: vec3f, @location(1) color: vec4f, @location(2) world: vec3f, @location(3) uv: vec2f, @location(4) lit: f32, @location(5) paint: vec4f };
 
 fn spin(q: vec4f, p: vec3f) -> vec3f {
   return p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p);
@@ -71,6 +75,7 @@ fn spin(q: vec4f, p: vec3f) -> vec3f {
   o.world = world;
   o.uv = v.uv;
   o.lit = v.lit;
+  o.paint = v.paint;
   return o;
 }
 
@@ -95,7 +100,7 @@ fn sunlit(world: vec3f, n: vec3f) -> f32 {
   let vis = 1.0 - u.shadow.x * (1.0 - sunlit(o.world, n));
   let direct = max(dot(n, u.light.xyz), 0.0) * vis;
   let sky = 0.75 + 0.25 * (0.5 + 0.5 * n.z); // 고른 빛: 하늘을 보는 면이 조금 더 밝다
-  let base = o.color.rgb * textureSample(tex, samp, o.uv).rgb;
+  let base = mix(o.color.rgb * textureSample(tex, samp, o.uv).rgb, o.paint.rgb, o.paint.a); // 2D 의 tint·mix 와 같이 빛 받기 전 색을 바꾼다
   var light = vec3f(u.light.w * sky + (1.0 - u.light.w) * direct);
   // 점광원: 반지름까지 제곱으로 흐려지고, 빛을 등진 면도 조금 받는다 (바닥이 고르게 물든다)
   for (var i = 0u; i < u32(u.count.x); i++) {
@@ -203,7 +208,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
     entryPoint: "vs",
     buffers: [
       { arrayStride: MESH_VERTEX_FLOATS * 4, attributes: [...[0, 1, 2].map((l) => ({ shaderLocation: l, offset: l * 12, format: "float32x3" as GPUVertexFormat })), { shaderLocation: 6, offset: 36, format: "float32x2" as GPUVertexFormat }] },
-      { arrayStride: INSTANCE_FLOATS * 4, stepMode: "instance", attributes: [...[3, 4, 5].map((l) => ({ shaderLocation: l, offset: (l - 3) * 16, format: "float32x4" as GPUVertexFormat })), { shaderLocation: 7, offset: 48, format: "float32" as GPUVertexFormat }] },
+      { arrayStride: INSTANCE_FLOATS * 4, stepMode: "instance", attributes: [...[3, 4, 5].map((l) => ({ shaderLocation: l, offset: (l - 3) * 16, format: "float32x4" as GPUVertexFormat })), { shaderLocation: 7, offset: 48, format: "float32" as GPUVertexFormat }, { shaderLocation: 8, offset: 52, format: "float32x4" as GPUVertexFormat }] },
     ],
   };
   const blend: GPUBlendState = { color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } };
@@ -294,6 +299,8 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         a[o] = at[s], a[o + 1] = at[s + 1], a[o + 2] = at[s + 2], a[o + 3] = at[s + 3];
         a[o + 4] = at[s + 5], a[o + 5] = at[s + 6], a[o + 6] = at[s + 7], a[o + 7] = at[s + 8];
         a[o + 8] = tint[0], a[o + 9] = tint[1], a[o + 10] = tint[2], a[o + 11] = tint[3] * at[s + 4], a[o + 12] = c.unlit ? 0 : 1;
+        const paint = c.mix ? paintOf(c) : NO_PAINT;
+        a[o + 13] = paint[0], a[o + 14] = paint[1], a[o + 15] = paint[2], a[o + 16] = paint[3];
       };
       batches.forEach((cmds, i) => {
         const view = cmds[0].view;

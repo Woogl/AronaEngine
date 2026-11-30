@@ -643,3 +643,32 @@ test("height.z: 2D 그림은 z 만큼 위에 그리고, 그리는 순서는 바�
   const hero = cmds[1];
   assert.equal(hero.k === "sprite" ? hero.y : undefined, -5);
 });
+
+test("label: wrap 이면 collider 폭에 맞춰 띄어쓰기에서(없으면 글자에서) 줄을 바꿔 위에서부터 쓰고, \\n 은 줄을 나눈다", () => {
+  const d: GameDef = {
+    id: "t",
+    title: "t",
+    description: "t",
+    tickRate: 10,
+    world: { width: 400, height: 300, background: "#000" },
+    actions: {},
+    vars: {},
+    prefabs: { box: { collider: { w: 72, h: 100 }, color: "#111", components: { label: { text: "aaaa bbbb cccc\ndddddddddddd", align: "left", wrap: true, size: 10 } } } }, // 안쪽 폭 72 - 2×6 = 60 = 글자 10개 (글자 하나 6px)
+    initial: [{ prefab: "box", pos: { x: 100, y: 100 } }],
+    systems: [],
+  };
+  const measure = (t: string, size: number) => t.length * size * 0.6;
+  const cmds = buildFrame(d, createState(d, 1), { measure }).cmds.flatMap((c) => (c.k === "text" ? [c] : []));
+  assert.deepEqual(cmds.map((c) => c.text), ["aaaa bbbb", "cccc", "dddddddddd", "dd"]);
+  d.prefabs.box.components = { label: { text: "aaaaaaaaaa ", align: "left", wrap: true, size: 10 } };
+  assert.deepEqual(buildFrame(d, createState(d, 1), { measure }).cmds.flatMap((c) => (c.k === "text" ? [c.text] : [])), ["aaaaaaaaaa"], "넘친 끝의 띄어쓰기는 빈 줄을 만들지 않는다");
+  assert.ok(cmds.every((c) => c.x === 100 - 36 + 6 && c.align === "left"));
+  assert.deepEqual(cmds.map((c) => Math.round(c.y - cmds[0].y)), [0, 14, 28, 42]);
+  assert.ok(cmds[0].y > 50 && cmds[0].y < 70, "상자 위쪽에서 시작");
+  d.prefabs.box.components = { label: { text: "a\nb", size: 10 } };
+  const two = buildFrame(d, createState(d, 1)).cmds.flatMap((c) => (c.k === "text" ? [c.y] : []));
+  assert.equal((two[0] + two[1]) / 2, 100 + 3.5, "wrap 이 아니면 줄 묶음을 가운데에");
+  d.vars = { coins: 3 };
+  d.prefabs.box.components = { label: { text: "one {coins}", size: 10 } };
+  assert.deepEqual(buildFrame(d, createState(d, 1)).cmds.flatMap((c) => (c.k === "text" ? [c.text] : [])), ["one 3"], "글 속의 변수를 채운다");
+});
