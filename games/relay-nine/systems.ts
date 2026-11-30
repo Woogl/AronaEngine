@@ -1,4 +1,4 @@
-// Relay Nine 전용 시스템 (게임 규칙): 1인칭 시점·걷기, 눈 높이 카메라, 히트스캔 무기, 로봇의 길 찾기·공격, 적 탄, 줍기, 방·웨이브·문 진행, 손에 든 총 그림, 타이틀 카메라.
+// Relay Nine 전용 시스템 (게임 규칙): 1인칭 걷기, 눈 높이 카메라, 히트스캔 무기, 로봇의 길 찾기·공격, 적 탄, 줍기, 방·웨이브·문 진행, 손에 든 총 그림, 타이틀 카메라.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { angleOf, cosSin } from "../../engine/sim/math.ts";
 import { rayHit, type RowRef } from "../../engine/sim/spatial.ts";
@@ -48,20 +48,6 @@ function hurtPlayer(ctx: Ctx, damage: number, event: string) {
   v[V.hurt] = v[V.hurtTicks];
   ctx.emit(event);
 }
-
-const fpsLook = system(
-  { sens: num(), turn: num(), pitchMax: num() },
-  "마우스 시점(ctx.mouseLook, 화면 px)으로 yaw·pitch 변수를 돌린다 (px 당 sens 도, 아래로 밀면 내려다본다). lookleft·lookright 를 누르면 초당 turn 도. pitch 는 ±pitchMax",
-  (ctx, p) => {
-    const v = vars(ctx.game);
-    const m = ctx.mouseLook;
-    let yaw = v[V.yaw] + (m ? m.x * p.sens : 0);
-    if (ctx.input.has("lookleft")) yaw -= p.turn * ctx.dt;
-    if (ctx.input.has("lookright")) yaw += p.turn * ctx.dt;
-    v[V.yaw] = ((yaw % 360) + 360) % 360;
-    v[V.pitch] = Math.max(-p.pitchMax, Math.min(p.pitchMax, v[V.pitch] + (m ? m.y * p.sens : 0)));
-  },
-);
 
 const fpsWalk = system(
   { tag: tags(), speed: num(), accel: num() },
@@ -515,4 +501,4 @@ const turnCamera = system({ var: ref("numberVar"), speed: num() }, "var(카메�
   ctx.game.vars[p.var] = (Number(ctx.game.vars[p.var]) + p.speed * ctx.dt) % 360;
 });
 
-export const systems: SystemRegistry = { eyeFollow, fpsLook, fpsWalk, hurtTint, orbs, pickups, robots, rooms, turnCamera, viewGun, weapons };
+export const systems: SystemRegistry = { eyeFollow, fpsWalk, hurtTint, orbs, pickups, robots, rooms, turnCamera, viewGun, weapons };
