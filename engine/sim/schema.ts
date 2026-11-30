@@ -27,7 +27,7 @@ const wave = { enum: ["sine", "square", "triangle", "sawtooth"] };
 const world = obj({ width: num, height: num, background: str }, ["width", "height", "background"]);
 const numOrVar = { type: ["number", "string"] };
 const orbit = {
-  ...obj({ distance: numOrVar, pitch: { ...numOrVar, description: "내려다보는 각도 (도, 기본 35)" }, yaw: { ...numOrVar, description: "보는 방향 (도, 0 = +x, 기본 -90 = 2D 화면처럼 -y 쪽)" }, fov: { ...numOrVar, description: "세로 시야각 (도, 기본 40, 1~179 로 자른다)" } }, ["distance"]),
+  ...obj({ distance: numOrVar, pitch: { ...numOrVar, description: "내려다보는 각도 (도, 기본 35)" }, yaw: { ...numOrVar, description: "보는 방향 (도, 0 = +x, 기본 -90 = 2D 화면처럼 -y 쪽)" }, fov: { ...numOrVar, description: "세로 시야각 (도, 기본 40, 1~179 로 자른다)" }, avoid: { ...str, description: "카메라가 뚫지 않을 상자 컴포넌트 이름: 바라보는 점과 눈 사이를 이 상자(collider × height)나 지형이 막으면 그 앞까지 당겼다가 트이면 다시 물러난다 (3인칭)" } }, ["distance"]),
   description: "3D 카메라: follow 엔티티를 distance 만큼 떨어져 내려다본다. 값은 숫자나 숫자 vars 이름. 있으면 그 씬은 3D 로 그린다 (docs/rules/game-3d.md)",
   [TOPIC]: "3d",
 };
