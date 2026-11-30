@@ -12,6 +12,7 @@ import { polyRing, spriteSize } from "./picture.ts";
 import { rigErrors } from "./rig.ts";
 import { is3d, isSolidPicture, solidErrors } from "./solid.ts";
 import { navErrors } from "./nav.ts";
+import { streamErrors } from "./stream.ts";
 import { terrainErrors } from "./terrain.ts";
 import { BUILTIN_COMPONENTS, componentFields, splitField, usedSystems } from "./components.ts";
 import { CHILDREN_TAG, STAGES, type RefKind, type Ref, type Report, type Stage } from "./params.ts";
@@ -35,6 +36,10 @@ const SAVE_EVENTS: readonly string[] = ["save", "load", "loaded"];
 /** 빛·어둠의 색: 투명도 없는 16진 색 (빛 지도에 그대로 더하고 곱한다) */
 const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
+/** 게임 제목·설명 최대 글자 수 (게임 목록 카드·링크 미리보기) */
+const MAX_TITLE = 40;
+const MAX_DESCRIPTION = 120;
+
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const errs: string[] = nameErrors(def, systems);
@@ -46,6 +51,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   // 기본 데이터: 게임 목록·링크 미리보기에 쓰인다 (thumbnail 은 선택이고 검사는 봇이 필요해 gameContract 에서)
   need(typeof def.title === "string" && def.title.trim(), "title: 비어 있지 않은 문자열 필요");
   need(typeof def.description === "string" && def.description.trim(), "description: 비어 있지 않은 문자열 필요");
+  // 카드가 넘치지 않게 길이를 묶는다 (글자 = 코드 포인트, 한글·이모지도 한 글자)
+  if (typeof def.title === "string") need([...def.title].length <= MAX_TITLE && !/[\r\n]/.test(def.title), `title: 한 줄 ${MAX_TITLE}자 이하 (지금 ${[...def.title].length}자)`);
+  if (typeof def.description === "string") need([...def.description].length <= MAX_DESCRIPTION && !/[\r\n]/.test(def.description), `description: 한 줄 ${MAX_DESCRIPTION}자 이하 (지금 ${[...def.description].length}자)`);
   if (def.author !== undefined) need(typeof def.author === "string" && def.author.trim() && def.author.length <= 60, "author: 1~60자 문자열 필요");
   errs.push(...gameTagErrors(def.tags));
   for (const k of KIT_PREFABS) need(!Object.hasOwn(def.prefabs ?? {}, k), `prefabs.${k}: 키트 프리팹 이름이다 (엔진이 ui 스타일로 만든다. 다른 이름으로 만들고 extends 로 이어받는다)`);
@@ -169,6 +177,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   for (const e of solidErrors(def, (n) => sceneDef(def, n))) need(false, e);
   for (const e of terrainErrors(def, (n) => sceneDef(def, n))) need(false, e);
   for (const e of navErrors(def, (n) => sceneDef(def, n))) need(false, e);
+  for (const e of streamErrors(def, (n) => sceneDef(def, n))) need(false, e);
   // 컴포넌트: 선언은 { 필드: 기본값 }, 프리팹은 선언된 컴포넌트·필드만, 값 타입은 기본값과 같아야 함
   const scalarType = (v: unknown) => (["number", "string", "boolean"].includes(typeof v) ? typeof v : undefined);
   const isPlain = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -360,6 +369,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     need(new Set(bs).size === bs.length, `${where}.buttons: 같은 액션을 두 번 적었다`);
     for (const b of bs) need(!DIR_ACTIONS.includes(b), `${where}.buttons: 방향 액션 "${b}" 은 touch.move 가 누른다`);
     need(!t.move || t.move === "none" || dirAction, `${where}.move: "${t.move}" 가 누를 방향 액션(left/right/up/down)이 없다`);
+    need(t.move !== "sides" || ["left", "right"].every((d) => Object.hasOwn(def.actions ?? {}, d)), `${where}.move: "sides" 는 left·right 액션이 둘 다 있어야 한다`);
+    need(t.stick === undefined || t.move === undefined || t.move === "stick", `${where}.stick: 조이스틱 모양은 move 가 "stick" 일 때만 쓴다 (지금 "${t.move}")`);
   }
   // 스타일: 꼴(없는 키·타입)은 스키마로, 크기는 양수
   const uiErrs = def.ui === undefined ? [] : checkSchema(uiSchema, def.ui, "ui");
@@ -449,12 +460,14 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   const slots = def.save?.slots, saveVersion = def.save?.version;
   need(slots === undefined || (Number.isInteger(slots) && slots >= 1 && slots <= MAX_SAVE_SLOTS), `save.slots: 1~${MAX_SAVE_SLOTS} 정수 (${slots})`);
   need(saveVersion === undefined || (Number.isInteger(saveVersion) && saveVersion >= 1), `save.version: 1 이상 정수 (${saveVersion})`);
+  for (const old of def.save?.from ?? []) need(old !== def.id && /^[a-z0-9-]+$/.test(old), `save.from: 옛 게임 id 는 이 게임 id 와 다른 소문자·숫자·- 이름 ("${old}")`);
   // 씬
   if (def.scenes) {
     need(def.startScene && scenes.has(def.startScene), `startScene: scenes 에 있는 이름 필요 ("${def.startScene ?? ""}")`);
     for (const [name, sc] of Object.entries(def.scenes)) {
       for (const k of ["onWin", "onLose"] as const) if (sc[k]) need(scenes.has(sc[k]!), `scenes.${name}.${k}: 없는 씬 "${sc[k]}"`);
       if (sc.bgm) need(music.has(sc.bgm), `scenes.${name}.bgm: 없는 음악 "${sc.bgm}"`);
+      need(sc.readyTicks === undefined || (Number.isInteger(sc.readyTicks) && sc.readyTicks >= 0), `scenes.${name}.readyTicks: 0 이상 정수 (${sc.readyTicks})`);
     }
   } else need(!def.startScene, "startScene: scenes 가 없음");
 
@@ -694,6 +707,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         nd(pos(c.fit.minZoom), `camera.fit.minZoom: 양수 (${c.fit.minZoom})`);
       }
       (c.rooms ?? []).forEach((r, i) => nd(pos(r.width) && pos(r.height), `camera.rooms[${i}]: width·height 는 양수`));
+      if (c.orbit) nd(!def.view?.expand, "view.expand: 3D 씬(camera.orbit)에는 아직 못 쓴다 (2D 만 둘레를 더 그린다)");
       if (c.iso) {
         const iso = c.iso;
         nd([iso.cell, iso.tileW, iso.tileH].every(pos), "camera.iso: cell·tileW·tileH 는 양수");

@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"missile":{"dmg":6},"look":{},"lifespan":{"ticks":150}},
-  "collider": {"shape":"circle","w":8,"h":8},
-  "sprite": "arrow",
-  "z": 6
-}

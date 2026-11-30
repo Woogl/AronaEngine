@@ -93,7 +93,9 @@ test("검증: 없는 씬/애니메이션 프레임/패드 버튼을 잡는다", 
   d.scenes!.menu.onWin = "nope";
   (d.animations!.run as FrameAnimDef).frames.push("zzz");
   d.actions.start.pad = ["Q"];
+  d.scenes!.menu.readyTicks = 1.5;
   const errs = validateDef(d, systems).join("\n");
+  assert.match(errs, /readyTicks: 0 이상 정수 \(1\.5\)/);
   assert.match(errs, /onWin: 없는 씬 "nope"/);
   assert.match(errs, /없는 스프라이트 "zzz"/);
   assert.match(errs, /없는 버튼 "Q"/);
@@ -310,6 +312,31 @@ test("ctx.spawn: 애니메이션 그림은 태어난 틱부터 재생한다 (한
   assert.equal(b.animStart, 5);
   assert.equal(currentSprite(d, "burst", b.animStart ?? null, 5), d.sprites.f0, "태어난 틱에는 첫 칸");
   assert.equal(currentSprite(d, "burst", b.animStart ?? null, 6), d.sprites.f1);
+});
+
+test("애니메이션 시계: 그림을 바꾼 시스템이 무엇이든 바뀐 틱부터, 한 틱에 두 시스템이 덮어써도 매 틱 다시 시작하지 않는다", () => {
+  const d = base();
+  delete d.scenes;
+  delete d.startScene;
+  d.sprites = { ...d.sprites, f0: { pixels: ["a"], palette: { a: "#f00" } }, f1: { pixels: ["a"], palette: { a: "#0f0" } } };
+  d.animations = { ...d.animations, base: { frames: ["f0", "f1"], frameMs: 100 }, aim: { frames: ["f0", "f1"], frameMs: 100 } };
+  d.prefabs.man = { components: {}, sprite: "base" };
+  d.initial = [{ prefab: "man", pos: { x: 1, y: 1 } }];
+  // animate 처럼 매 틱 기본 그림을 쓰고, 뒤의 자세 시스템이 sceneTick 3 부터 다른 그림으로 덮는다 (Iron Lizard 의 pose)
+  const paint = (pic: (tick: number) => string | undefined) =>
+    system({}, "테스트", (ctx) => {
+      const name = pic(ctx.game.sceneTick);
+      if (name) for (const t of ctx.tables()) for (let r = 0; r < t.ids.length; r++) core(t).sprite[r] = name;
+    });
+  const sys = { ...systems, basePic: paint(() => "base"), posePic: paint((k) => (k >= 3 ? "aim" : undefined)) };
+  d.systems = [{ use: "basePic" }, { use: "posePic" }];
+  let s = createState(d, 1);
+  const starts: (number | undefined)[] = [];
+  for (let i = 0; i < 7; i++) {
+    s = step(d, sys, s, []);
+    starts.push(entities(s)[0].animStart);
+  }
+  assert.deepEqual(starts, [0, 0, 0, 3, 3, 3, 3], "base 는 첫 틱부터, aim 은 바뀐 틱(3)부터 이어 돈다");
 });
 
 test("outside bounds: view 면 카메라 화면(state.camera) 밖에서 지운다", () => {

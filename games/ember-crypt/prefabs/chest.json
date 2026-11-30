@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"foe":{"hp":1,"maxHp":1,"dmg":0,"xp":0,"speed":0,"reach":0,"gold":40},"chest":{},"flash":{}},
-  "collider": {"w":28,"h":14},
-  "sprite": "chest",
-  "z": 2
-}

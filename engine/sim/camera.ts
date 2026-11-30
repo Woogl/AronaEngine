@@ -15,6 +15,15 @@ export function viewSize(def: GameDef) {
   return def.view ?? { width: def.world.width, height: def.world.height };
 }
 
+/** 그리는 화면 (view px): 창 비율 aspect(가로/세로)에 맞춰 view 를 넓힌 크기와, 그 안에서 view 가 놓인 자리 (ox, oy).
+ *  view.expand 가 없거나 aspect 를 모르면 view 그대로 (0, 0). 보이기만 한다: 시뮬레이션은 이 값을 모른다 */
+export function screenFrame(def: GameDef, aspect?: number): { width: number; height: number; ox: number; oy: number } {
+  const v = viewSize(def);
+  if (!def.view?.expand || !aspect || !Number.isFinite(aspect) || aspect <= 0) return { width: v.width, height: v.height, ox: 0, oy: 0 };
+  const width = Math.round(Math.max(v.width, v.height * aspect)), height = Math.round(Math.max(v.height, v.width / aspect));
+  return { width, height, ox: Math.round((width - v.width) / 2), oy: Math.round((height - v.height) / 2) };
+}
+
 /** 지금 화면에 보이는 월드 크기 (view / zoom) */
 export function visibleSize(def: GameDef, zoom: number) {
   const v = viewSize(def);
@@ -54,6 +63,20 @@ function first(comp: string, tables: readonly Table[]): { t: Table; row: number 
     if (!best || t.ids[0] < best.t.ids[best.row]) best = { t, row: 0 }; // 테이블 안은 번호 순
   }
   return best;
+}
+
+/** 월드 스트리밍이 둘레를 올릴 엔티티들의 자리: camera.follow 컴포넌트를 가진 것 모두와, camera.focus 변수가 가리키는 것 모두 (연출로 다른 곳을 봐도 주인공 둘레는 남는다) */
+export function followed(def: GameDef, state: Pick<State, "ecs" | "vars">): Vec[] {
+  const cd = def.camera;
+  if (!cd) return [];
+  const tables = state.ecs.tables, focus = targetComponent(cd, tables, state.vars);
+  const out: Vec[] = [];
+  for (const t of tables) {
+    if (!t.components.includes(cd.follow) && !t.components.includes(focus)) continue;
+    const c = core(t);
+    for (let r = 0; r < t.ids.length; r++) out.push({ x: c.x[r], y: c.y[r] });
+  }
+  return out;
 }
 
 interface Box {
@@ -169,14 +192,28 @@ export interface View3d {
   eye: [number, number, number];
   target: [number, number, number];
   fov: number;
-  light: { from: [number, number, number]; ambient: number; fog?: { color: string; start: number; end: number } };
+  light: { from: [number, number, number]; ambient: number; fog?: { color: string; start: number; end: number }; points?: PointLight[] };
   /** 화면 흔들림: 그린 화면을 이만큼(화면 px) 옮긴다 */
   shift?: Vec;
 }
 
+/** 3D 점광원 (빌트인 glow 엔티티): 월드 자리 (x, y, z) 에서 반지름 r 까지 color 빛으로 둘레의 면을 밝힌다. strength: 세기 0..1 (look.alpha) */
+export interface PointLight {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  color: string;
+  strength: number;
+}
+/** 한 화면에 비추는 점광원 수의 한계 (바라보는 점에서 가까운 것부터). 렌더러의 uniform 크기와 같다 */
+export const MAX_POINT_LIGHTS = 16;
+
 const PITCH_DEFAULT = 35, YAW_DEFAULT = -90, FOV_DEFAULT = 40;
 /** 내려다보는 각도 한계 (바로 위·수평 아래에서는 화면의 위쪽을 정할 수 없다) */
 const PITCH_MIN = -89, PITCH_MAX = 89;
+/** 시야각 한계 (0·180 도에서는 화면을 만들 수 없다: 변수 값이 넘으면 자른다) */
+const FOV_MIN = 1, FOV_MAX = 179;
 const LIGHT_FROM: [number, number, number] = [-0.4, 0.5, 0.8], AMBIENT_DEFAULT = 0.45;
 
 /** camera.orbit 이 있는 씬의 눈: 바라보는 점(state.camera.look)에서 yaw 반대쪽으로 distance 만큼 물러나 pitch 만큼 내려다본다. orbit 이 없으면 undefined. def 는 씬이 적용된 정의 */
@@ -193,7 +230,7 @@ export function orbitView(def: GameDef, cam: Camera, vars: Vars): View3d | undef
   return {
     eye: [target[0] - cy * cp * dist, target[1] - sy * cp * dist, target[2] + sp * dist],
     target,
-    fov: o.fov ?? FOV_DEFAULT,
+    fov: Math.max(FOV_MIN, Math.min(FOV_MAX, fin(val(o.fov, FOV_DEFAULT), FOV_DEFAULT))),
     light: { from: f && f.length === 3 ? [f[0], f[1], f[2]] : LIGHT_FROM, ambient: l?.ambient ?? AMBIENT_DEFAULT, ...(l?.fog ? { fog: l.fog } : {}) },
   };
 }

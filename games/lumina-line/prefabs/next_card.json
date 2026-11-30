@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"next_card":{},"look":{"alpha":0.9},"unlit":{}},
+  "collider": {"w":56,"h":56},
+  "sprite": "rin_icon",
+  "z": 51
+}

@@ -13,11 +13,11 @@ export const masher: Policy = (s) => {
   return s.tick % 6 === 0 ? ["right", "attack"] : ["right"];
 };
 
-/** 싸움꾼: 가장 가까운 적과 같은 줄에 서서 그쪽을 보고 콤보를 넣는다. 둘 이상에게 둘러싸이면 회전 공격, 멀리 쏘는 적은 점프킥으로 다가가고, 적이 없으면 아이템을 줍고 오른쪽으로 */
+/** 싸움꾼: 가장 가까운 적과 같은 줄에 서서 그쪽을 보고 콤보를 넣는다. 같은 줄의 먼 적에게는 기공파. 둘 이상에게 둘러싸이면 회전 공격, 멀리 쏘는 적은 점프킥으로 다가가고, 적이 없으면 아이템을 줍고 오른쪽으로 */
 export const brawler: Policy = (s) => {
   const hero = entitiesWith(s, C.hero)[0];
   if (!hero) return s.tick % 30 === 0 ? ["start"] : [];
-  const foes = entitiesWith(s, C.foe).filter((e) => fieldOf(e.components, F.fsm.state) !== "dead" && fieldOf(e.components, F.fsm.state) !== "down");
+  const foes = entitiesWith(s, C.foe).filter((e) => !["dead", "down", "land"].includes(String(fieldOf(e.components, F.fsm.state))));
   const hx = hero.pos.x, hy = hero.pos.y;
   const hstate = fieldOf(hero.components, F.fsm.state);
   const item = entitiesWith(s, C.pickup).sort((a, b) => Math.abs(a.pos.x - hx) - Math.abs(b.pos.x - hx))[0];
@@ -36,6 +36,12 @@ export const brawler: Policy = (s) => {
   const close = foes.filter((e) => Math.abs(e.pos.x - hx) < 80 && Math.abs(e.pos.y - hy) < 26).length;
   const hp = Number(fieldOf(hero.components, F.fighter.hp));
   if (close >= 2 && hp > 30 && s.tick % 40 === 0) return ["special"];
+  // 같은 줄의 먼 적에게는 기공파 (↓ → + 펀치를 두 틱 간격으로)
+  const ready = hstate === "idle" || hstate === "walk";
+  if (ready && Math.abs(dy) < 10 && Math.abs(dx) > 180 && Math.abs(dx) < 420 && s.tick % 40 < 5) {
+    const toward = dx > 0 ? "right" : "left";
+    return [["down"], [], [toward], [], ["attack"]][s.tick % 40];
+  }
   if (Math.abs(dy) > 8) out.push(dy > 0 ? "down" : "up");
   const want = has(f, C.boss) ? 110 : 60;
   if (Math.abs(dx) > want + 10) out.push(dx > 0 ? "right" : "left");

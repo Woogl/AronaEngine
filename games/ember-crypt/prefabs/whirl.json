@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"fx":{"grow":1},"look":{},"lifespan":{"ticks":16}},
-  "collider": {"w":140,"h":140},
-  "sprite": "whirl",
-  "z": 7
-}

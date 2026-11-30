@@ -112,6 +112,49 @@ test("fixed 몸의 look 도 body.angle 을 따른다", () => {
   assert.equal(entities(s).find((e) => e.prefab === "ramp")!.components.look.angle, -18);
 });
 
+const swing = () => {
+  // 천장(fixed)에 핀으로 매단 막대: 가운데가 (130, 100), 왼쪽 끝 (100, 100) 이 축
+  const def = game([{ prefab: "beam", pos: { x: 100, y: 100 } }, { prefab: "rod", pos: { x: 130, y: 100 } }, { prefab: "pin", pos: { x: 100, y: 100 } }]);
+  def.prefabs.beam = { components: { body: { kind: "fixed" } }, collider: { w: 20, h: 20 } };
+  def.prefabs.rod = { components: { crate: {}, body: {}, look: {} }, collider: { w: 80, h: 10 } };
+  def.prefabs.pin = { components: { pin: {} }, collider: { w: 0, h: 0 } };
+  return withSystemComponents(def, systems).def;
+};
+const far = (x: number, y: number) => Math.sqrt((x - 100) * (x - 100) + (y - 100) * (y - 100));
+
+test("pin: 매단 막대가 축을 중심으로 흔들리고 (길이가 그대로), JSON 으로 옮겨도 같은 해시", () => {
+  const def = swing();
+  assert.deepEqual(validateDef(def, systems), []);
+  let s = createState(def, 1), low = 0;
+  for (let i = 0; i < 200; i++) {
+    s = step(def, systems, i === 90 ? (JSON.parse(JSON.stringify(s)) as State) : s, []);
+    const rod = crates(s)[0];
+    assert.ok(Math.abs(far(rod.pos.x, rod.pos.y) - 30) < 1, `틱 ${i}: 축에서 ${far(rod.pos.x, rod.pos.y)}`);
+    low = Math.max(low, rod.pos.y);
+  }
+  assert.ok(low > 125, `아래로 흔들린다 (${low})`);
+  assert.equal(hashState(s), hashState(run(def, 200)));
+  const pin = entities(s).find((e) => e.prefab === "pin")!;
+  assert.ok(Math.abs(pin.pos.x - 100) < 0.01 && Math.abs(pin.pos.y - 100) < 0.01, "핀은 이은 점에 있다");
+});
+
+test("pin: 핀을 지우면 이음이 끊겨 떨어지고, 이은 몸을 지우면 핀도 사라진다", () => {
+  const cut = (prefab: string) =>
+    system({}, "60틱에 그 프리팹 엔티티를 지운다", (ctx) => {
+      if (ctx.game.tick !== 60) return;
+      for (const t of ctx.tables(prefab === "pin" ? "pin" : "crate")) for (const id of t.ids) ctx.destroy(id);
+    });
+  for (const prefab of ["pin", "rod"]) {
+    const all = { ...systems, cut: cut(prefab) };
+    const def = withSystemComponents({ ...swing(), systems: [{ use: "cut" }, { use: "rigid" }] }, all).def;
+    let s = createState(def, 1);
+    for (let i = 0; i < 160; i++) s = step(def, all, s, []);
+    assert.equal(entities(s).filter((e) => e.prefab === "pin").length, 0, prefab);
+    if (prefab === "pin") assert.ok(crates(s)[0].pos.y > 250, `막대가 바닥으로 ${crates(s)[0].pos.y}`);
+    else assert.equal(crates(s).length, 0);
+  }
+});
+
 test("kinematic: 다른 시스템이 옮기는 발판이 위에 놓인 상자를 싣고 간다", () => {
   const def = game([{ prefab: "lift", pos: { x: 100, y: 200 }, vel: { x: 0, y: -30 } }, { prefab: "crate", pos: { x: 100, y: 185 } }], {
     systems: [{ use: "move", with: { tag: "lift" } }, { use: "rigid" }],

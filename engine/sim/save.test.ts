@@ -106,6 +106,20 @@ test("저장 데이터는 JSON 을 거쳐도 같은 판으로 읽힌다", () => 
   assert.deepEqual(readSave(def, JSON.parse(JSON.stringify(data))), { ...at, events: [], held: [], saves: [] });
 });
 
+test("animSprite 열이 없는 옛 저장: 지금 그림으로 채워 불러온 뒤 애니메이션을 처음부터 다시 돌리지 않는다", () => {
+  const def = base(), store = memorySaves();
+  def.sprites = { a: { pixels: ["a"], palette: { a: "#f00" } }, b: { pixels: ["a"], palette: { a: "#0f0" } } };
+  def.animations = { die: { frames: ["a", "b"], frameMs: 100, loop: false } };
+  def.prefabs.hero.sprite = "die";
+  const at = tick(def, run(def, createState(def, 3), store, 6), store, ["sa"]);
+  const old = JSON.parse(JSON.stringify(stored(store, 1)));
+  for (const t of old.state.ecs.tables) delete t.cols.animSprite; // 이 열이 생기기 전의 저장
+  const s = readSave(def, old);
+  assert.ok(s);
+  const hero = (x: State) => entitiesWith(x, "hero")[0];
+  assert.equal(hero(step(def, systems, s, [])).animStart, hero(at).animStart, "불러온 뒤 틱이 지나도 animStart 그대로");
+});
+
 test("깔린 씬도 함께 저장된다: 일시정지 화면에서 저장하고 불러오면 그 화면과 아래 씬이 그대로다", () => {
   const def = base(), store = memorySaves();
   let s = run(def, createState(def, 1), store, 3);
@@ -222,15 +236,17 @@ test("옛 형식의 저장은 한 버전씩 올려 읽고, 올릴 길이 없으�
   tick(def, run(def, createState(def, 1), store, 2), store, ["sa"]);
   const data = stored(store, 1);
   const { rng, ...old } = data.state;
-  const steps = { 1: (s: Record<string, unknown>) => ({ ...s, rng: s.dice }) };
-  const read = readSave(def, { ...data, state: { ...old, dice: rng } }, steps, 2);
+  const steps = { [SAVE_FORMAT]: (s: Record<string, unknown>) => ({ ...s, rng: s.dice }) };
+  const read = readSave(def, { ...data, state: { ...old, dice: rng } }, steps, SAVE_FORMAT + 1);
   assert.equal(read?.rng, rng);
-  assert.equal(readSave(def, data, {}, 2), undefined);
+  assert.equal(readSave(def, data, {}, SAVE_FORMAT + 1), undefined);
+  // 형식 1 (stream 이 생기기 전) 의 저장은 그대로 읽힌다
+  assert.equal(readSave(def, { ...data, format: 1 })?.rng, rng);
 });
 
 test("SAVE_FORMAT 은 State 의 모양이다: State·SceneBelow 의 필드가 바뀌면 SAVE_FORMAT 을 올리고 SAVE_MIGRATIONS·STATE_KEYS·fitState 를 맞춘다", () => {
-  // 있을 때만 생기는 필드(music)도 나오도록 곡이 있는 게임으로 본다
-  const def: GameDef = { ...base(), music: { a: { bpm: 120, voices: [{ wave: "square", notes: "C4" }] } }, bgm: "a" };
+  // 있을 때만 생기는 필드(music·stream)도 나오도록 곡이 있고 월드 스트리밍을 쓰는 게임으로 본다
+  const def: GameDef = { ...base(), music: { a: { bpm: 120, voices: [{ wave: "square", notes: "C4" }] } }, bgm: "a", camera: { follow: "hero" }, stream: { cell: 50, range: 100 } };
   const s = step(def, systems, run(def, createState(def, 1), memorySaves(), 2), ["pause"]);
   assert.deepEqual(Object.keys(s).sort(), [...STATE_KEYS].sort());
   assert.deepEqual(Object.keys(s.below[0]).sort(), [...BELOW_KEYS].sort());

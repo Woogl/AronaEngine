@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "giant",
-  "components": {"foe":{"hp":20},"brute":{"look":"dcyclop","walk":28,"rush":170,"ring":8,"lift":28},"dcyclop":{}},
-  "collider": {"w":30,"h":34},
-  "sprite": "dcyclop_idle"
-}

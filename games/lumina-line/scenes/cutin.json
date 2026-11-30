@@ -1,0 +1,37 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "initial": [
+    {"prefab":"cut_dim","pos":{"x":480,"y":270}},
+    {"prefab":"cut_band","pos":{"x":480,"y":300}},
+    {"prefab":"cut_girl","pos":{"x":-200,"y":260}},
+    {"prefab":"cut_name","pos":{"x":700,"y":262}},
+    {"prefab":"cut_skill","pos":{"x":700,"y":310}}
+  ],
+  "systems": [
+    {
+      "use": "cutin",
+      "with": {
+        "girl": "cut_girl",
+        "name": "cut_name",
+        "skill": "cut_skill",
+        "from": -220,
+        "to": 250,
+        "textFrom": 1000,
+        "textTo": 560,
+        "slide": 12,
+        "hold": 52,
+        "cuts": {
+          "rin": {"picture":"rin_cut","name":"린","skill":"벚꽃 일섬"},
+          "sena": {"picture":"sena_cut","name":"세나","skill":"관통 저격"},
+          "mimi": {"picture":"mimi_cut","name":"미미","skill":"치유의 비"},
+          "ciel": {"picture":"ciel_cut","name":"시엘","skill":"별똥 포격"},
+          "lumi": {"picture":"lumi_cut","name":"루미","skill":"응원 라이브"},
+          "nyx": {"picture":"nyx_cut","name":"닉스","skill":"달그림자"},
+          "hana": {"picture":"hana_cut","name":"하나","skill":"수호 결계"},
+          "kaede": {"picture":"kaede_cut","name":"카에데","skill":"질풍 연타"}
+        }
+      }
+    }
+  ],
+  "hud": []
+}

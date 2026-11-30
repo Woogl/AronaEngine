@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../schema/parts/sprites.schema.json",
+  "size": {"x":22,"y":22},
+  "shapes": [
+    {"circle":[11,11,10],"color":"#aab4bd"},
+    {"circle":[11,11,10],"color":"#3d4852","width":2},
+    {"circle":[11,11,3],"color":"#3d4852"}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "chest": {},
+    "unlit": {},
+    "glow": {"r":44,"color":"#ffd36a"},
+    "emitter": {"particles":"gleam","rate":6,"w":14,"h":10,"y":-8}
+  },
+  "collider": {"w":14,"h":8},
+  "sprite": "dungeon_22",
+  "z": 2
+}

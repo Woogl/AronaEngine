@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "foe": {"hp":24000,"maxHp":24000,"dmg":25,"speed":46,"xp":0,"knock":0},
+    "caster": {"every":170,"count":16,"speed":100,"summon":"imp","n":4},
+    "boss": {},
+    "glow": {"r":90,"color":"#ff6a3a"},
+    "seeker": {}
+  },
+  "collider": {"w":22,"h":12},
+  "sprite": "dungeon_big_demon_run",
+  "facing": -1,
+  "z": 4
+}

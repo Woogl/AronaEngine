@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "giant",
-  "components": {"foe":{"hp":16},"brute":{"look":"squid","walk":18,"rush":120,"ring":10,"lift":40},"squid":{}},
-  "collider": {"w":40,"h":40},
-  "sprite": "squid_idle"
-}

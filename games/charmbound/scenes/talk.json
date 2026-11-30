@@ -1,0 +1,83 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "world": {"width":960,"height":540,"background":"#121618"},
+  "camera": {"follow":"face"},
+  "initial": [{"prefab":"facebox","pos":{"x":130,"y":440}},{"prefab":"face","pos":{"x":130,"y":440}}],
+  "widgets": [{"dialogue":true,"x":570,"y":448}],
+  "systems": [
+    {"use":"focus","with":{"confirm":"attack","event":"select","tap":"tap","moveEvent":"move"}},
+    {
+      "use": "dialogue",
+      "with": {
+        "advance": ["attack","tap"],
+        "endEvent": "ended",
+        "lineEvent": "line",
+        "choice": "ui_choice",
+        "choiceAt": {"x":800,"y":150},
+        "choiceGap": 60,
+        "select": "select",
+        "choiceEvent": "chose"
+      }
+    },
+    {
+      "use": "talk",
+      "with": {
+        "lines": {
+          "kid": "kid",
+          "smith": "smith",
+          "cook": "cook",
+          "fisher": "fisher",
+          "guard": "guard",
+          "granny": "granny",
+          "boy": "boy",
+          "girl": "girl",
+          "trainer": "trainer",
+          "traveler": "traveler",
+          "farmer": "farmer",
+          "farmer2": "farmer2",
+          "noble": "noble",
+          "eskimo": "eskimo",
+          "caveman": "caveman",
+          "pilgrim": "pilgrim",
+          "merchant": "shop",
+          "sign": "sign",
+          "locked_forest": "locked_forest",
+          "locked_grove": "locked_grove",
+          "locked_shrine": "locked_shrine"
+        },
+        "sign": "sign",
+        "elderAsk": "elder_ask",
+        "elderAccept": "elder_accept",
+        "elderHeal": "elder_heal",
+        "starters": ["bamboo","flam","axolot"],
+        "gift": "gift",
+        "healers": {"monk":"monk","princess":"princess","hermit":"hermit"},
+        "slots": [
+          {"sp":"s1sp","lv":"s1lv","hp":"s1hp","xp":"s1xp","max":"s1max","tag":"s1tag"},
+          {"sp":"s2sp","lv":"s2lv","hp":"s2hp","xp":"s2xp","max":"s2max","tag":"s2tag"},
+          {"sp":"s3sp","lv":"s3lv","hp":"s3hp","xp":"s3xp","max":"s3max","tag":"s3tag"},
+          {"sp":"s4sp","lv":"s4lv","hp":"s4hp","xp":"s4xp","max":"s4max","tag":"s4tag"},
+          {"sp":"s5sp","lv":"s5lv","hp":"s5hp","xp":"s5xp","max":"s5max","tag":"s5tag"},
+          {"sp":"s6sp","lv":"s6lv","hp":"s6hp","xp":"s6xp","max":"s6max","tag":"s6tag"}
+        ],
+        "shop": "shop",
+        "shopThanks": "shop_thanks",
+        "shopPoor": "shop_poor",
+        "shopBye": "shop_bye",
+        "wares": [{"price":30,"gives":"charms","amount":5},{"price":12,"gives":"salves","amount":1}],
+        "keepers": {
+          "hunter": {"ask":"hunter_ask","done":"hunter_done","seal":"sealLake"},
+          "sultan": {"ask":"sultan_ask","done":"sultan_done","seal":"sealDesert"},
+          "shaman": {"ask":"shaman_ask","done":"shaman_done","seal":"sealRuins"},
+          "tengu": {"ask":"tengu_ask","done":"tengu_done","seal":"tenguDown"}
+        },
+        "pending": "challenge",
+        "choice": "chose",
+        "end": "ended",
+        "buy": "buy",
+        "cure": "cure"
+      }
+    }
+  ],
+  "hud": []
+}

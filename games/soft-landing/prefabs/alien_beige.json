@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"alien":{},"impact":{},"body":{"density":1,"friction":0.6,"bounce":0.1},"look":{}},
+  "components": {"alien":{},"impact":{},"body":{"density":1,"friction":0.6,"bounce":0.1,"drag":0.25},"look":{}},
   "collider": {"w":66,"h":66},
   "sprite": "alien_beige_square",
   "z": 3

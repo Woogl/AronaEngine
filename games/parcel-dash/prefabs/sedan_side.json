@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "sedan",
-  "color": "#ffe08a",
-  "components": {"look":{"angle":90}}
-}

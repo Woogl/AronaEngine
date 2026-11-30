@@ -7,7 +7,7 @@ import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, F, V, vars } from "./components.gen.ts";
 
 /** 공격 한 가지: ticks 동안 이어지고 hitAt 틱마다 앞쪽 reach[0]~reach[1] px(뒤가 음수)·위아래 depth px 안의 상대를 친다.
- *  once 면 한 상대를 한 번만, launch 면 쓰러뜨린다. step 은 앞으로 나가는 속도(px/s, stepTicks 가 있으면 그 틱까지만).
+ *  once 면 한 상대를 한 번만, launch 면 쓰러뜨리고 lift 면 띄운다. step 은 앞으로 나가는 속도(px/s, stepTicks 가 있으면 그 틱까지만).
  *  shot 이 있으면 hitAt 틱에 그 프리팹을 speed 로 쏘고, 탄이 맞힐 때 이 공격의 값으로 친다 */
 const attack = obj({
   ticks: num(),
@@ -19,6 +19,7 @@ const attack = obj({
   stop: num("맞힌 쪽과 맞은 쪽이 멈추는 틱 (타격 정지)"),
   height: num("맞은 자리 표시를 띄울 높이 (발에서 px)"),
   launch: opt(bool()),
+  lift: opt(num("맞은 적을 이 위쪽 속도(px/s)로 띄운다 (공중 air 상태, 떠 있는 동안 저글링)")),
   once: opt(bool()),
   step: opt(num()),
   stepTicks: opt(num()),
@@ -29,6 +30,15 @@ type Attack = Infer<typeof attack>;
 
 /** 맞은 뒤: hurt 틱 밀려나 서고, down 틱 쓰러져 있다가 getup 틱 동안 일어난다 */
 const recover = obj({ hurt: num(), down: num(), getup: num() });
+
+/** 커맨드 기술: keys 방향을 차례로 (fore·back 은 바라보는 쪽 기준, up·down) 누른 뒤 button 이면 move. from 상태에서만 (공격 상태면 그 첫 타격 뒤에 캔슬), turn 이면 돌아서서 */
+const command = obj({ keys: arr(str()), button: str(), move: str(), label: str(), from: arr(str()), turn: opt(bool()) });
+
+/** 공중 저글링: 띄운 적(air 상태, height.z·vz)은 gravity × (1 + heavier × 공중에서 맞은 수) 로 떨어지고, 떠 있는 동안 맞으면 (어느 공격이든) 다시 lift 로 뜬다.
+ *  공중에서 hits 번 맞으면 땅에 닿을 때까지 맞지 않는다. 공중에서 밀리는 속도는 knock 배, 매 틱 friction 을 곱한다. 맞는 높이: 공격의 height + reach 보다 높이 뜬 적은 닿지 않는다.
+ *  땅에 닿으면 land (누운 자세로 떨어진 down: 쓰러짐 시간·일어나기·KO 는 down 과 같다) */
+const juggle = obj({ gravity: num(), heavier: num(), lift: num(), hits: num(), knock: num(), friction: num(), reach: num() });
+type Command = Infer<typeof command>;
 
 /** 적 종류마다 생각하는 값: speed·speedY 로 다가가 상대와 가로 gap px 에서 멈추고 (위아래는 lane px 안으로), 쉬는 틱 cool 이 끝나면 windup 틱 예비동작 뒤 attack 상태 */
 const brain = obj({ speed: num(), speedY: num(), gap: num(), lane: num(), cool: pair(num()), windup: num(), attack: str() });
@@ -45,12 +55,16 @@ const brawlShape = {
   rollTicks: num(),
   rollSpeed: num(),
   dodge: arr(str(), "주인공이 이 상태면 맞지 않는다 (구르기·점프킥)"),
+  commands: arr(command, "커맨드 기술 (앞에 적은 것부터 맞춰 본다)"),
+  commandGap: num("커맨드의 방향과 방향·마지막 방향과 버튼 사이 최대 틱"),
+  moveTicks: num("커맨드 기술 이름(vars.moveText)을 보여 줄 틱"),
   weapons: dict(obj({ fire: str(), item: ref("prefab"), label: str() }), "주운 무기 (hero.weapon) → 쏘는 상태 fire (공격은 moves 의 hero_<fire>)·쓰러지면 떨굴 아이템·HUD 이름"),
   invuln: num(),
   heroRecover: recover,
   foeRecover: recover,
   friction: pair(num(), "밀려나는 속도에 매 틱 곱하는 값 [hurt, down]"),
   slideStop: num("밀려나는 속도가 이보다 느리면 멈춘다 (px/s)"),
+  air: juggle,
   brains: dict(brain),
   maxAttackers: num(),
   settle: num("목표 자리에서 이만큼(px) 안이면 선다"),
@@ -79,6 +93,7 @@ const brawlShape = {
   smashEvent: emits(),
   shotEvent: emits(),
   heroHitEvent: emits(),
+  commandEvent: emits("커맨드 기술을 냈다 (a=주인공)"),
 } satisfies Shape;
 type Brawl = Resolved<typeof brawlShape>;
 
@@ -152,7 +167,7 @@ function reel(ctx: Ctx, r: Row, p: Brawl, rec: Infer<typeof recover>, done: () =
   if (s === "hurt") {
     slide(r, p, p.friction[0]);
     if (tk >= rec.hurt) done();
-  } else if (s === "down") {
+  } else if (s === "down" || s === "land") {
     slide(r, p, p.friction[1]);
     if (tk >= rec.down && nf(r, F.fighter.hp) > 0) enter(ctx, r, "getup");
     else if (tk === rec.down) onOut();
@@ -163,20 +178,72 @@ function reel(ctx: Ctx, r: Row, p: Brawl, rec: Infer<typeof recover>, done: () =
   return true;
 }
 
+/** 기록할 액션 → 글자 (hero.keys 에 "글자@sceneTick" 을 공백으로 잇는다). 펀치(A)도 적어, 방향 사이에 펀치가 끼면 커맨드가 아니다 */
+const KEYS: Record<string, string> = { left: "L", right: "R", up: "U", down: "D", attack: "A" };
+const KEEP_KEYS = 6;
+
+/** 지금 낼 커맨드 기술: 상태 s 에서 (공격 중이면 그 첫 타격 뒤) 방금 눌린 버튼과 hero.keys 끝 방향들이 맞는 첫 커맨드 */
+function pickCommand(ctx: Ctx, p: Brawl, r: Row, s: string, pressed: (button: string) => boolean): Command | undefined {
+  const mv = p.moves[`hero_${s}`];
+  if (mv && nf(r, F.fighter.t) <= mv.hitAt[0]) return undefined;
+  const face = core(r.t).facing[r.row] || 1;
+  const rel: Record<string, string> = { U: "up", D: "down", R: face > 0 ? "fore" : "back", L: face > 0 ? "back" : "fore" };
+  const hist = String(fieldCol(r.t, F.hero.keys)?.[r.row] ?? "")
+    .split(" ")
+    .filter(Boolean)
+    .map((k) => ({ d: rel[k[0]] ?? k[0], t: Number(k.slice(2)) }));
+  let punchLast = false; // 펀치가 마지막 입력이어야 한다 (펀치 뒤에 누른 방향은 커맨드가 아니다)
+  while (hist.length && hist[hist.length - 1].d === "A") {
+    hist.pop(); // 지금(또는 기억해 둔) 펀치: 그 앞의 방향만 본다
+    punchLast = true;
+  }
+  const now = ctx.game.sceneTick;
+  for (const c of p.commands) {
+    if (!c.from.includes(s) || !pressed(c.button) || hist.length < c.keys.length) continue;
+    if (c.button === "attack" && !punchLast) continue;
+    const tail = hist.slice(hist.length - c.keys.length);
+    const fits = tail.every((h, k) => h.d === c.keys[k] && (k === 0 || h.t - tail[k - 1].t <= p.commandGap));
+    if (fits && now - tail[tail.length - 1].t <= p.commandGap + p.buffer) return c;
+  }
+  return undefined;
+}
+
+/** 커맨드 기술을 시작한다: 방향 기록을 비우고, turn 이면 돌아서서, 이름을 띄운다 */
+function startCommand(ctx: Ctx, p: Brawl, r: Row, c: Command) {
+  const id = r.t.ids[r.row], cr = core(r.t);
+  ctx.setField(id, F.hero.keys, "");
+  setNf(r, F.hero.buffer, 0);
+  if (c.turn) cr.facing[r.row] = -(cr.facing[r.row] || 1);
+  begin(ctx, r, c.move);
+  const g = vars(ctx.game);
+  g[V.moveText] = c.label;
+  g[V.moveTicks] = p.moveTicks;
+  ctx.emit(p.commandEvent, id);
+}
+
 /** 주인공 한 틱: 걷기·콤보·점프킥·회전 공격·구르기 / 맞으면 밀려났다 일어나 invuln 틱 무적 */
 function heroThink(ctx: Ctx, p: Brawl, r: Row) {
   const c = core(r.t), i = r.row, id = r.t.ids[i];
   const inp = ctx.input, hit = ctx.pressed;
   if (hit.has("attack")) setNf(r, F.hero.buffer, p.buffer);
+  const pressedKeys = Object.keys(KEYS).filter((d) => hit.has(d));
+  if (pressedKeys.length) {
+    const old = String(fieldCol(r.t, F.hero.keys)?.[i] ?? "").split(" ").filter(Boolean);
+    const now = pressedKeys.map((d) => `${KEYS[d]}@${ctx.game.sceneTick}`);
+    ctx.setField(id, F.hero.keys, [...old, ...now].slice(-KEEP_KEYS).join(" "));
+  }
   if (frozen(r)) return;
   const s = state(r), tk = nf(r, F.fighter.t), face = c.facing[i] || 1;
   const buf = nf(r, F.hero.buffer);
+  const pressed = (button: string) => hit.has(button) || (button === "attack" && buf > 0);
   const dx = (inp.has("right") ? 1 : 0) - (inp.has("left") ? 1 : 0), dy = (inp.has("down") ? 1 : 0) - (inp.has("up") ? 1 : 0);
   if (s === "idle" || s === "walk") {
     const hp = nf(r, F.fighter.hp);
     halt(r);
     if (dx) c.facing[i] = dx; // 누르고 있는 쪽으로 치고 구른다
-    if (hit.has("special") && hp > p.specialCost) {
+    const cmd = pickCommand(ctx, p, r, s, pressed);
+    if (cmd && !p.weapons[String(fieldCol(r.t, F.hero.weapon)?.[i] ?? "")]) startCommand(ctx, p, r, cmd);
+    else if (hit.has("special") && hp > p.specialCost) {
       setNf(r, F.fighter.hp, hp - p.specialCost);
       ctx.emit(p.specialEvent, id);
       begin(ctx, r, p.special);
@@ -210,7 +277,9 @@ function heroThink(ctx: Ctx, p: Brawl, r: Row) {
   if (mv) {
     c.vx[i] = face * (mv.step ?? 0);
     const at = p.combo.indexOf(s);
-    if (at >= 0 && at + 1 < p.combo.length && buf > 0 && tk > mv.hitAt[0]) {
+    const cmd = pickCommand(ctx, p, r, s, pressed);
+    if (cmd) startCommand(ctx, p, r, cmd);
+    else if (at >= 0 && at + 1 < p.combo.length && buf > 0 && tk > mv.hitAt[0]) {
       setNf(r, F.hero.buffer, 0);
       begin(ctx, r, p.combo[at + 1]);
     } else if (tk >= mv.ticks) idle();
@@ -274,6 +343,25 @@ function bossThink(ctx: Ctx, p: Brawl, r: Row, b: Infer<typeof brain>, at: Scene
   return false;
 }
 
+/** 공중(air) 한 틱: 밀리며 떨어지다 땅에 닿으면 land */
+function fly(ctx: Ctx, p: Brawl, r: Row) {
+  const c = core(r.t), kvx = nf(r, F.fighter.kvx);
+  const vz = nf(r, "height.vz") - p.air.gravity * (1 + p.air.heavier * nf(r, F.fighter.juggle)) * ctx.dt;
+  const z = nf(r, "height.z") + vz * ctx.dt;
+  c.vx[r.row] = kvx;
+  c.vy[r.row] = 0;
+  setNf(r, F.fighter.kvx, kvx * p.air.friction);
+  if (z > 0) {
+    setNf(r, "height.z", z);
+    setNf(r, "height.vz", vz);
+    return;
+  }
+  setNf(r, "height.z", 0);
+  setNf(r, "height.vz", 0);
+  setNf(r, F.fighter.juggle, 0);
+  enter(ctx, r, "land");
+}
+
 /** 적 한 틱: 주인공 옆 gap 자리로 다가가 쉬는 틱이 끝나면 (동시 공격 maxAttackers 명까지) windup → attack / 맞으면 밀려났다 일어나거나 dead. busy 는 지금 공격 중인 적 수 */
 function foeThink(ctx: Ctx, p: Brawl, r: Row, at: Scene, busy: { n: number }) {
   const c = core(r.t), i = r.row, id = r.t.ids[i];
@@ -315,7 +403,8 @@ function foeThink(ctx: Ctx, p: Brawl, r: Row, at: Scene, busy: { n: number }) {
     if (tk >= b.windup) begin(ctx, r, b.attack);
   } else if (s === "dead") {
     halt(r);
-  } else if (mv) {
+  } else if (s === "air") fly(ctx, p, r);
+  else if (mv) {
     c.vx[i] = (c.facing[i] || 1) * (mv.step ?? 0) * (tk < (mv.stepTicks ?? mv.ticks) ? 1 : 0);
     c.vy[i] = 0;
     if (tk >= mv.ticks) rest();
@@ -334,7 +423,8 @@ function hits(ctx: Ctx, p: Brawl) {
   const fighters = ctx.rows(C.fighter);
   const safe = (r: Row) => {
     const s = state(r);
-    return nf(r, F.fighter.inv) > 0 || s === "down" || s === "getup" || s === "dead" || (isHero(r) && p.dodge.includes(s));
+    const spent = s === "air" && (nf(r, F.fighter.juggle) >= p.air.hits || nf(r, F.fighter.hp) <= 0); // 저글링 한도를 넘었거나 쓰러진 채 떠 있다
+    return nf(r, F.fighter.inv) > 0 || s === "down" || s === "land" || s === "getup" || s === "dead" || spent || (isHero(r) && p.dodge.includes(s));
   };
   /** 이 공격의 이 타격(k 번째, once 면 0)에 이미 맞았나: 맞은 쪽이 마지막으로 맞은 공격(누가·몇 번째 휘두름·몇 번째 타격)을 기억한다 */
   const already = (vic: Row, by: number, swing: number, k: number) => nf(vic, F.fighter.lastBy) === by && nf(vic, F.fighter.lastSwing) === swing && nf(vic, F.fighter.lastHit) === k;
@@ -360,7 +450,15 @@ function hits(ctx: Ctx, p: Brawl) {
     const pow = ctx.spawn(p.pow, { pos: { x: cv.x[j], y: cv.y[j] - mv.height } });
     ctx.emit(p.hitEvent, pow, vid);
     const steady = nf(vic, F.fighter.superArmor) > 0; // 슈퍼 아머: 쓰러지지도 움찔하지도 않고 하던 일을 잇는다 (hp 가 0 이 될 때만 쓰러진다)
-    if (hp <= 0 || (mv.launch && !steady)) {
+    const aloft = state(vic) === "air";
+    if (!isHero(vic) && !steady && (aloft || mv.lift)) {
+      // 띄우기·저글링: 공중에서 맞을 때마다 juggle 이 늘어 더 빨리 떨어진다
+      if (aloft) setNf(vic, F.fighter.juggle, nf(vic, F.fighter.juggle) + 1);
+      setNf(vic, "height.vz", aloft ? p.air.lift : (mv.lift ?? 0));
+      setNf(vic, F.fighter.kvx, dir * mv.knock * p.air.knock);
+      enter(ctx, vic, "air");
+      if (!aloft || hp <= 0) ctx.emit(p.smashEvent, vid);
+    } else if (hp <= 0 || (mv.launch && !steady)) {
       setNf(vic, F.fighter.kvx, dir * mv.knock);
       enter(ctx, vic, "down");
       if (isHero(vic)) dropWeapon(vic);
@@ -396,7 +494,7 @@ function hits(ctx: Ctx, p: Brawl) {
       const cv = core(v.t);
       const dx = (cv.x[v.row] - ca.x[a.row]) * face, dy = Math.abs(cv.y[v.row] - ca.y[a.row]);
       const halfW = cv.w[v.row] / 2;
-      if (dy > mv.depth || dx + halfW < mv.reach[0] || dx - halfW > mv.reach[1]) continue;
+      if (dy > mv.depth || dx + halfW < mv.reach[0] || dx - halfW > mv.reach[1] || nf(v, "height.z") > mv.height + p.air.reach) continue;
       strike(a, v, mv, Math.sign(cv.x[v.row] - ca.x[a.row]) || face, hitNo, heroSide);
     }
   }
@@ -409,7 +507,7 @@ function hits(ctx: Ctx, p: Brawl) {
         const mine = !!byHero?.[i];
         if (isHero(v) === mine || safe(v)) continue;
         const cv = core(v.t);
-        if (Math.abs(cv.y[v.row] - c.y[i]) > mv.depth || Math.abs(cv.x[v.row] - c.x[i]) > (cv.w[v.row] + c.w[i]) / 2) continue;
+        if (Math.abs(cv.y[v.row] - c.y[i]) > mv.depth || Math.abs(cv.x[v.row] - c.x[i]) > (cv.w[v.row] + c.w[i]) / 2 || nf(v, "height.z") > mv.height + p.air.reach) continue;
         strike(undefined, v, mv, Math.sign(c.vx[i]) || 1, 0, mine);
         ctx.destroy(t.ids[i]);
         break;
@@ -419,17 +517,21 @@ function hits(ctx: Ctx, p: Brawl) {
   if (g[V.comboTicks] > 0) g[V.comboTicks] -= 1;
   else g[V.combo] = 0;
   g[V.comboText] = g[V.combo] >= 2 ? `${g[V.combo]} HITS` : "";
+  if (g[V.moveTicks] > 0) g[V.moveTicks] -= 1;
+  else g[V.moveText] = "";
 }
 
 /**
  * 싸움: 주인공·적·보스가 한 틱 생각하고 (moves 의 공격 표 하나를 모두가 쓴다) 타격을 판정한다. 각자의 상태 시계는 fighter.t, 타격 정지(fighter.stop) 동안은 멈춘다.
  * 주인공: 걷기, attack 은 combo 순서로 이어 치고 (누른 것을 hero.buffer 틱 기억, 다음 타는 앞 타의 첫 타격 뒤부터), kick 은 점프킥, special 은 hp 를 specialCost 만큼 써서 회전 공격 (hp 가 그보다 많을 때),
- * roll 은 rollTicks 동안 무적으로 구른다. dodge 상태면 맞지 않는다. hurt·down 은 밀려나고 heroRecover 틱 뒤 일어나 invuln 틱 무적, hp 가 없으면 down 끝에 knockoutEvent.
+ * roll 은 rollTicks 동안 무적으로 구른다. 커맨드: 방향 액션을 누를 때마다 hero.keys 에 기록하고, commands 의 keys 를 commandGap 틱 안에 차례로 누른 뒤 button 이면 move 를 낸다
+ * (from 상태에서, 공격 중이면 첫 타격 뒤 캔슬. 버튼이 펀치면 펀치가 마지막 입력일 때만. 무기를 든 채 서 있을 때는 내지 않는다). vars.moveText 에 이름을 moveTicks 틱 띄우고 commandEvent. dodge 상태면 맞지 않는다. hurt·down 은 밀려나고 heroRecover 틱 뒤 일어나 invuln 틱 무적, hp 가 없으면 down 끝에 knockoutEvent.
  * 적: brains[종류] 로 주인공 옆 gap 자리로 걸어가 쉬는 틱(foe.cool)이 끝나고 공격 중인 적이 maxAttackers 보다 적으면 windup → attack, 끝나면 cool 범위에서 쉰다.
  * down 이 끝나면 hp 가 남았으면 getup, 아니면 dead (깜빡이다 사라진다, koEvent). 겹치면 위아래로 밀어 낸다.
  * 보스: chargeEvery 번째 공격마다 돌진(charge: chargeTicks 동안 chargeSpeed 로, 주인공 줄 쪽으로 chargeSteer, 화면 끝에서 멈춤), 아니면 slamRange 안에서 windup → slam.
  * hp 가 summonAt[i] 비율 아래로 처음 내려가면 summon 상태 (summonEvent, 부하는 stage 가 부른다). bossHp·bossMax 변수.
  * 타격: hitAt 틱마다 앞 상자 안 상대 편을 친다 → hp·둘 다 stop 틱 정지·knock 밀림, hp 0 이거나 launch 면 down (superArmor 면 hp 0 일 때만), 아니면 armor·superArmor 가 없을 때 hurt, pow 와 hitEvent(a=pow)·smashEvent·heroHitEvent.
+ * 공중: lift 공격에 맞거나 떠 있는 동안 맞은 적(superArmor 제외)은 air 상태로 뜬다 (air 의 저글링 규칙: 맞을수록 빨리 떨어지고 hits 번 뒤로는 안 맞는다, 땅에 닿으면 down).
  * 주인공의 공격 피해(탄 포함)는 1 + powerBoost × vars.power 배. 주인공이 치면 score += hitScore, comboTicks 안에 다음 타면 combo 를 잇는다. shot 공격은 탄(pellet.move = 공격 이름, byHero)을 쏘고 (shotEvent), 탄은 상대 편과 겹치면 그 공격으로 친다.
  * 무기: hero.weapon 이 weapons 에 있으면 attack 은 그 무기의 fire 상태로 쏘고 hero.ammo 를 하나 쓴다 (마지막 발이면 버린다). 쓰러지면 weapons[무기].item 을 남은 총알(pickup.ammo)과 함께 떨군다.
  * 그림: hero.pose = 무기를 들고 서 있거나 걸으면 "상태_무기", 아니면 fsm.state (animate 가 읽는다). vars.weaponText = "무기 이름 ×총알"
@@ -636,7 +738,7 @@ const rules = system(
           const hx = core(heroRow.t).x[heroRow.row];
           for (const r of ctx.rows(C.foe)) {
             const s = state(r), dx = core(r.t).x[r.row] - hx;
-            if (s === "dead" || s === "down" || nf(r, F.fighter.superArmor) > 0 || Math.abs(dx) > p.blast) continue;
+            if (s === "dead" || s === "down" || s === "land" || s === "air" || nf(r, F.fighter.superArmor) > 0 || Math.abs(dx) > p.blast) continue;
             setNf(r, F.fighter.kvx, (Math.sign(dx) || 1) * p.blastKnock);
             enter(ctx, r, "down");
           }

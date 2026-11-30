@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"enemy":{},"foe":{},"trooper":{},"health":{"hp":2},"flash":{},"fsm":{"state":"wait"}},
+  "collider": {"w":20,"h":40},
+  "sprite": "trooper_stand",
+  "facing": -1
+}

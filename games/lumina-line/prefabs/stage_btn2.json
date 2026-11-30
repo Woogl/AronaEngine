@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "extends": "stage_btn",
+  "components": {"stage_btn":{"n":2},"button":{"emit":"launch","focused":false},"label":{"text":"2  노을 거리","size":22}}
+}

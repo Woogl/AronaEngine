@@ -45,6 +45,14 @@ await page.waitForFunction(() => window.__engine && window.__engine.renderer() !
   }
 }
 const wait = (ms) => page.waitForTimeout(ms);
+/** 지금 씬이 알린 조작 대기(scenes.<씬>.readyTicks, 출발 카운트다운 등)가 끝날 때까지 기다린다. 적지 않은 씬은 바로 넘어간다 (그런 게임의 검사는 그대로) */
+const settle = (p) =>
+  p
+    .waitForFunction(() => {
+      const e = window.__engine, s = e.getState();
+      return s.sceneTick >= (e.def.scenes?.[s.scene]?.readyTicks ?? 0);
+    }, null, { timeout: 20000 })
+    .catch(() => void (checks.ready = false));
 // 지금 판의 틱별 입력 (리플레이의 마지막 판을 틱마다로 푼다)
 const roundInputs = () => window.__engine.exportReplay().rounds.at(-1).runs.flatMap(([n, ...actions]) => Array.from({ length: n }, () => actions));
 const player = () => page.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
@@ -66,6 +74,7 @@ if (startScene && !(await player())) {
   await wait(300);
   checks.keyTapStart = (await page.evaluate(() => window.__engine.getState().scene)) !== startScene;
 }
+await settle(page);
 {
   const rightKey = await page.evaluate(() => window.__engine.def.actions.right?.keys[0]);
   const b0 = await player();
@@ -84,18 +93,27 @@ if (startScene && !(await player())) {
   await wait(600); // 앞 검사에서 움직이던 것이 멈춘 뒤에 잰다 (미끄러짐·한 칸 걷기)
   const p0 = await player();
   if (keys.right && p0) {
+    // 키를 누르지 않아도 저절로 오른쪽으로 가는 player(러너)는 위치로 옛 키·새 키를 가릴 수 없다: 그때는 입력 기록만 본다
+    await wait(300);
+    const selfMoving = ((await player())?.x ?? p0.x) > p0.x;
     await page.evaluate(() => window.__engine.rebind("right", "F8"));
+    const n0 = (await page.evaluate(roundInputs)).length;
     await page.keyboard.down(keyName(keys.right[0]));
     await wait(300);
     await page.keyboard.up(keyName(keys.right[0]));
     const p1 = await player();
+    const n1 = (await page.evaluate(roundInputs)).length;
     await page.keyboard.down("F8");
     await wait(400);
     await page.keyboard.up("F8");
     const p2 = await player();
+    const ins = await page.evaluate(roundInputs);
     await page.evaluate(() => window.__engine.resetKeys());
     const back = await page.evaluate(() => window.__engine.keys());
-    checks.rebind = !!p1 && !!p2 && p1.x <= p0.x && p2.x > p1.x && JSON.stringify(back) === JSON.stringify(keys);
+    // 옛 키로는 입력에 right 가 없고 새 키로는 있다 (+ 서 있는 player 는 옛 키로 안 움직이고 새 키로 움직인다)
+    const heard = ins.slice(n0, n1).every((i) => !i.includes("right")) && ins.slice(n1).some((i) => i.includes("right"));
+    const moved = selfMoving || (!!p1 && !!p2 && p1.x <= p0.x && p2.x > p1.x);
+    checks.rebind = heard && moved && JSON.stringify(back) === JSON.stringify(keys);
   }
 }
 
@@ -126,6 +144,7 @@ if (startScene && !(await player())) {
   await page.evaluate(() => (window.__pad = []));
   checks.padStart = await page.evaluate(() => window.__engine.getState().scene);
 }
+await settle(page);
 const before = await player();
 await page.evaluate(() => (window.__pad = [15])); // D-패드 오른쪽
 await wait(400);
@@ -242,6 +261,7 @@ checks.edit = await page.evaluate(() => {
     await phone.evaluate((ks) => ks.forEach((key) => (dispatchEvent(new KeyboardEvent("keydown", { key })), dispatchEvent(new KeyboardEvent("keyup", { key })))), keys);
     await phone.waitForTimeout(400);
   }
+  await settle(phone);
   // 보여야 할 배치는 엔진이 알려 준다: 이동 조작이 있으면 아래 검사가 반드시 돌아야 한다 (조작이 안 그려지면 건너뛰지 않고 실패)
   const layout = await phone.evaluate(() => window.__engine.touch());
   checks.touchShown = !!layout;
@@ -254,13 +274,14 @@ checks.edit = await page.evaluate(() => {
     const rect = (q) => document.querySelector(q)?.getBoundingClientRect();
     const m = rect("[data-touch]"), b = document.querySelector("[data-touchpad] [data-action]");
     const br = b?.getBoundingClientRect();
-    return m && { kind: document.querySelector("[data-touch]").dataset.touch, m: { x: m.x, y: m.y, w: m.width, h: m.height }, button: b && { action: b.dataset.action, x: br.x + br.width / 2, y: br.y + br.height / 2 } };
+    const t = document.querySelector("[data-touch]");
+    return m && { kind: t.dataset.touch, floating: t.dataset.stick === "floating", m: { x: m.x, y: m.y, w: m.width, h: m.height }, button: b && { action: b.dataset.action, x: br.x + br.width / 2, y: br.y + br.height / 2 } };
   });
   if (layout && layout.move !== "none" && spot && (await hasPlayer())) {
     const cdp = await phone.context().newCDPSession(phone);
     const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
-    // stick: 영역 안 아무 데나 대고 오른쪽으로 민다. dpad: 가운데에서 오른쪽 팔
-    const from = spot.kind === "stick" ? { x: spot.m.x + spot.m.w * 0.3, y: spot.m.y + spot.m.h * 0.7 } : { x: spot.m.x + spot.m.w / 2, y: spot.m.y + spot.m.h / 2 };
+    // 떠 있는 stick: 영역 안 아무 데나 대고 오른쪽으로 민다. 고정 stick·dpad·sides: 가운데에서 오른쪽으로 (고정 조이스틱은 가운데가 아닌 데를 대면 그쪽으로 기운다)
+    const from = spot.kind === "stick" && spot.floating ? { x: spot.m.x + spot.m.w * 0.3, y: spot.m.y + spot.m.h * 0.7 } : { x: spot.m.x + spot.m.w / 2, y: spot.m.y + spot.m.h / 2 };
     const to = { x: from.x + (spot.kind === "stick" ? 70 : spot.m.w * 0.4), y: from.y };
     const phonePlayer = () => phone.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
     const p0 = await phonePlayer();
@@ -316,13 +337,14 @@ const failed = Object.entries(checks).filter(([, v]) => v === false);
 // 스모크 계약 (docs/rules/testing.md): 조종하는 엔티티는 player 컴포넌트를 갖고, player 엔티티가 없으면 시작 화면으로 본다
 const MOVE = "player 컴포넌트를 가진 첫 엔티티가 right 액션(키·D-패드)으로 오른쪽(x 증가)으로 움직여야 한다. 그런 엔티티가 없거나, 시작 화면의 데모 엔티티에 player 가 붙어 시작 버튼을 누르지 않았을 수 있다";
 const WHY = {
+  ready: "씬의 readyTicks(조작 대기)가 20초 안에 끝나야 한다 (sceneTick 이 readyTicks 에 닿지 않았다)",
   keyTapStart: "시작 화면(player 엔티티가 없는 씬)에서 액션 키를 한 틱보다 짧게 탭하면 씬이 바뀌어야 한다 (sceneChange)",
   keyHoldRight: MOVE,
   padRight: MOVE,
   keyPlayerTwo: "players.keys 의 2번 플레이어 키를 누르면 입력에 \"2:액션\" 토큰만 들어가야 한다 (1번의 액션은 누르지 않는다, engine/browser/input.ts)",
   padPlayerTwo: "둘째 게임패드의 D-패드 오른쪽은 \"2:right\" 로만 들어가야 한다 (패드는 꽂힌 순서대로 1번·2번)",
   mouseSteer: "followPointer 게임: 캔버스 위쪽을 누르고 있으면 player 엔티티가 위로(y 감소) 20px 넘게 움직여야 한다",
-  rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 player 엔티티가 오른쪽으로 움직이고, __engine.resetKeys() 가 기본 키로 되돌려야 한다",
+  rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 입력에 right 가 들어가고 (서 있는 player 엔티티는 새 키로만 오른쪽으로 움직이고), __engine.resetKeys() 가 기본 키로 되돌려야 한다",
   font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",
   notBlank: "스모크 스크린샷이 거의 한 색이면 안 된다 (tools/frame-stats.ts). 렌더러가 아무것도 그리지 않았거나 카메라가 빈 곳을 본다",
   playLog: "판을 다시 시작하면(__engine.reset) 끝난 판이 localStorage 의 arona-plays:<게임> 에 PlayLog 로 남아야 한다 (browser.ts createPlays)",

@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../schema/parts/scenes.schema.json",
+  "backdrop": {"layers":[{"sprite":"bg_dusk","y":0,"parallax":0}]},
+  "bgm": "title",
+  "initial": [
+    {"prefab":"stage_btn1","pos":{"x":480,"y":200}},
+    {"prefab":"stage_btn2","pos":{"x":480,"y":280}},
+    {"prefab":"stage_btn3","pos":{"x":480,"y":360}},
+    {"prefab":"win_lumi","pos":{"x":170,"y":345}},
+    {"prefab":"win_rin","pos":{"x":790,"y":345}}
+  ],
+  "widgets": [{"x":480,"y":460,"button":{"text":"타이틀로","goto":"title","w":200}}],
+  "systems": [
+    {"use":"focus","with":{"confirm":"confirm","event":"pick","tap":"tap","moveEvent":"move"}},
+    {"use":"menu","with":{"btn":"stage_btn","stages":["plaza","dusk","rift"],"deny":"deny","pick":"launch"}}
+  ],
+  "hud": [
+    {"text":"스테이지 선택","x":480,"y":120,"align":"center","size":40,"color":"#ffffff"},
+    {
+      "text": "클리어한 스테이지 {cleared} / 3  ·  앞 스테이지를 깨면 다음이 열린다",
+      "x": 480,
+      "y": 150,
+      "align": "center",
+      "size": 16,
+      "color": "#fff4fb"
+    }
+  ]
+}

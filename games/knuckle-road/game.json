@@ -18,9 +18,10 @@
     "kick": {"keys":["x","k"],"pad":["B"],"label":"점프킥"},
     "special": {"keys":["c","l"],"pad":["Y"],"label":"회전 공격"},
     "roll": {"keys":["Shift","i"],"pad":["RB","LB"],"label":"구르기"},
-    "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]}
+    "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]},
+    "pause": {"keys":["Escape","p"],"pad":["Back"],"label":"일시정지"}
   },
-  "touch": {"move":"stick","buttons":["attack","kick","special","roll"]},
+  "touch": {"move":"stick","stick":"fixed","buttons":["attack","kick","special","roll","pause"]},
   "camera": {"follow":"camrig"},
   "vars": {
     "score": 0,
@@ -40,13 +41,15 @@
     "bossHp": 0,
     "bossMax": 1,
     "power": 0,
-    "weaponText": ""
+    "weaponText": "",
+    "moveText": "",
+    "moveTicks": 0
   },
   "save": {"vars":["best"]},
   "startScene": "title",
   "components": {
     "player": {},
-    "hero": {"buffer":0,"weapon":"","ammo":0,"pose":"idle"},
+    "hero": {"buffer":0,"weapon":"","ammo":0,"pose":"idle","keys":""},
     "fighter": {
       "hp": 100,
       "maxHp": 100,
@@ -60,6 +63,7 @@
       "lastBy": 0,
       "lastSwing": 0,
       "lastHit": 0,
+      "juggle": 0,
       "superArmor": 0
     },
     "foe": {"cool":0},
@@ -116,6 +120,7 @@
             "stop": 9,
             "height": 94,
             "launch": true,
+            "lift": 480,
             "step": 40
           },
           "hero_kick": {
@@ -297,6 +302,69 @@
             "launch": true,
             "step": 430,
             "stepTicks": 36
+          },
+          "hero_wave": {
+            "ticks": 26,
+            "hitAt": [8],
+            "reach": [0,56],
+            "depth": 22,
+            "damage": 14,
+            "knock": 200,
+            "stop": 5,
+            "height": 66,
+            "shot": "wave",
+            "speed": 480
+          },
+          "hero_dash": {
+            "ticks": 26,
+            "hitAt": [5,8,11,14],
+            "reach": [0,92],
+            "depth": 22,
+            "damage": 13,
+            "knock": 300,
+            "stop": 7,
+            "height": 70,
+            "launch": true,
+            "once": true,
+            "step": 460,
+            "stepTicks": 14
+          },
+          "hero_rising": {
+            "ticks": 34,
+            "hitAt": [6,10,14],
+            "reach": [-20,96],
+            "depth": 26,
+            "damage": 16,
+            "knock": 260,
+            "stop": 8,
+            "height": 110,
+            "launch": true,
+            "lift": 600,
+            "once": true,
+            "step": 30
+          },
+          "hero_backfist": {
+            "ticks": 20,
+            "hitAt": [6],
+            "reach": [0,95],
+            "depth": 24,
+            "damage": 10,
+            "knock": 220,
+            "stop": 6,
+            "height": 72
+          },
+          "hero_dive": {
+            "ticks": 24,
+            "hitAt": [8,11,14],
+            "reach": [-30,96],
+            "depth": 30,
+            "damage": 16,
+            "knock": 300,
+            "stop": 8,
+            "height": 40,
+            "launch": true,
+            "once": true,
+            "step": 180
           }
         },
         "speed": 230,
@@ -308,7 +376,7 @@
         "specialCost": 8,
         "rollTicks": 24,
         "rollSpeed": 330,
-        "dodge": ["roll","kick"],
+        "dodge": ["roll","kick","rising","dive"],
         "weapons": {
           "pistol": {"fire":"fire_pistol","item":"item_pistol","label":"권총"},
           "shotgun": {"fire":"fire_shotgun","item":"item_shotgun","label":"산탄총"},
@@ -319,6 +387,7 @@
         "foeRecover": {"hurt":20,"down":70,"getup":21},
         "friction": [0.85,0.9],
         "slideStop": 8,
+        "air": {"gravity":1500,"heavier":0.5,"lift":280,"hits":5,"knock":0.35,"friction":0.97,"reach":50},
         "brains": {
           "goblin": {"speed":120,"gap":74,"lane":10,"cool":[40,90],"windup":24,"speedY":84,"attack":"strike"},
           "imp": {"speed":100,"gap":345,"lane":8,"cool":[70,120],"windup":36,"speedY":70,"attack":"shoot"},
@@ -356,7 +425,42 @@
         "smashEvent": "smash",
         "shotEvent": "shot",
         "heroHitEvent": "ouch",
-        "powerBoost": 0.35
+        "powerBoost": 0.35,
+        "commands": [
+          {
+            "keys": ["down","fore"],
+            "button": "attack",
+            "move": "wave",
+            "label": "기공파!",
+            "from": ["idle","walk","jab1","jab2","dash","rising"]
+          },
+          {
+            "keys": ["down","up"],
+            "button": "attack",
+            "move": "rising",
+            "label": "승천 어퍼!",
+            "from": ["idle","walk","jab1","jab2","dash","backfist"]
+          },
+          {
+            "keys": ["fore","fore"],
+            "button": "attack",
+            "move": "dash",
+            "label": "돌진 펀치!",
+            "from": ["idle","walk","jab1","jab2","rising"]
+          },
+          {
+            "keys": ["back"],
+            "button": "attack",
+            "move": "backfist",
+            "label": "백너클!",
+            "from": ["jab1","jab2","wave","dash"],
+            "turn": true
+          },
+          {"keys":["down"],"button":"attack","move":"dive","label":"낙하 찍기!","from":["kick"]}
+        ],
+        "commandGap": 10,
+        "moveTicks": 45,
+        "commandEvent": "command"
       }
     },
     {"use":"move","with":{"tag":["fighter","pellet"]}},
@@ -437,7 +541,12 @@
           "fire_shotgun": "hero_fire_shotgun",
           "idle_rifle": "hero_idle_rifle",
           "walk_rifle": "hero_walk_rifle",
-          "fire_rifle": "hero_fire_rifle"
+          "fire_rifle": "hero_fire_rifle",
+          "wave": "hero_wave",
+          "dash": "hero_dash",
+          "rising": "hero_rising",
+          "backfist": "hero_backfist",
+          "dive": "hero_dive"
         }
       }
     },
@@ -453,8 +562,10 @@
           "strike": "goblin_strike",
           "hurt": "goblin_hurt",
           "down": "goblin_down",
+          "air": "goblin_air",
+          "land": "goblin_land",
           "getup": "goblin_getup",
-          "dead": "goblin_down"
+          "dead": "goblin_land"
         }
       }
     },
@@ -470,8 +581,10 @@
           "strike": "skulk_strike",
           "hurt": "skulk_hurt",
           "down": "skulk_down",
+          "air": "skulk_air",
+          "land": "skulk_land",
           "getup": "skulk_getup",
-          "dead": "skulk_down"
+          "dead": "skulk_land"
         }
       }
     },
@@ -487,8 +600,10 @@
           "strike": "thug_strike",
           "hurt": "thug_hurt",
           "down": "thug_down",
+          "air": "thug_air",
+          "land": "thug_land",
           "getup": "thug_getup",
-          "dead": "thug_down"
+          "dead": "thug_land"
         }
       }
     },
@@ -503,8 +618,10 @@
           "windup": "ram_windup",
           "hurt": "ram_hurt",
           "down": "ram_down",
+          "air": "ram_air",
+          "land": "ram_land",
           "getup": "ram_getup",
-          "dead": "ram_down",
+          "dead": "ram_land",
           "rush": "ram_rush"
         }
       }
@@ -521,8 +638,10 @@
           "shoot": "imp_shoot",
           "hurt": "imp_hurt",
           "down": "imp_down",
+          "air": "imp_air",
+          "land": "imp_land",
           "getup": "imp_getup",
-          "dead": "imp_down"
+          "dead": "imp_land"
         }
       }
     },
@@ -555,8 +674,10 @@
           "slam": "boss_slam",
           "hurt": "boss_hurt",
           "down": "boss_down",
+          "air": "boss_air",
+          "land": "boss_land",
           "getup": "boss_getup",
-          "dead": "boss_down",
+          "dead": "boss_land",
           "charge": "boss_charge",
           "summon": "boss_summon"
         }
@@ -574,8 +695,10 @@
           "shoot": "gunner_shoot",
           "hurt": "gunner_hurt",
           "down": "gunner_down",
+          "air": "gunner_air",
+          "land": "gunner_land",
           "getup": "gunner_getup",
-          "dead": "gunner_down"
+          "dead": "gunner_land"
         }
       }
     },
@@ -591,8 +714,10 @@
           "shoot": "sniper_shoot",
           "hurt": "sniper_hurt",
           "down": "sniper_down",
+          "air": "sniper_air",
+          "land": "sniper_land",
           "getup": "sniper_getup",
-          "dead": "sniper_down"
+          "dead": "sniper_land"
         }
       }
     },
@@ -649,7 +774,8 @@
         "maxPower": 2,
         "pickupEvent": "pickup"
       }
-    }
+    },
+    {"use":"scenePush","with":{"scene":"pause","action":"pause"}}
   ],
   "particles": {
     "spark": {"count":10,"speed":[120,320],"lifespan":0.22,"size":4,"colors":["#ffffff","#ffe066","#ffb21e"]},
@@ -683,9 +809,10 @@
     "revive": "flash",
     "special": "flash",
     "summon": "poof",
-    "pickup": "flash"
+    "pickup": "flash",
+    "command": "flash"
   },
-  "shake": {"hit":2,"smash":5,"ouch":4,"revive":6,"summon":5,"lock":1},
+  "shake": {"hit":2,"smash":5,"ouch":4,"revive":6,"summon":5,"lock":1,"command":3},
   "sounds": {
     "punch": {"wave":"square","freq":220,"freqEnd":70,"duration":0.07,"volume":0.16},
     "thud": {"wave":"triangle","freq":140,"freqEnd":40,"duration":0.25,"volume":0.25},
@@ -695,7 +822,8 @@
     "poof": {"wave":"sine","freq":300,"freqEnd":900,"duration":0.18,"volume":0.1},
     "bell": {"wave":"triangle","freq":880,"freqEnd":1320,"duration":0.25,"volume":0.12},
     "roar": {"wave":"sawtooth","freq":110,"freqEnd":60,"duration":0.6,"volume":0.18},
-    "start": {"wave":"square","freq":262,"freqEnd":784,"duration":0.35,"volume":0.1}
+    "start": {"wave":"square","freq":262,"freqEnd":784,"duration":0.35,"volume":0.1},
+    "swish": {"wave":"sawtooth","freq":300,"freqEnd":1200,"duration":0.2,"volume":0.1}
   },
   "sfx": {
     "hit": "punch",
@@ -710,7 +838,8 @@
     "summon": "roar",
     "charge": "roar",
     "scene": "start",
-    "pickup": "bell"
+    "pickup": "bell",
+    "command": "swish"
   },
   "music": {
     "road": {"file":"road","volume":0.5},
@@ -726,6 +855,7 @@
     {"text":"{weaponText}","x":16,"y":96,"align":"left","size":20,"color":"#ffd23f"},
     {"text":"SCORE {score}","x":944,"y":32,"align":"right","size":24},
     {"text":"{comboText}","x":944,"y":66,"align":"right","size":28,"color":"#ffd23f"},
+    {"text":"{moveText}","x":480,"y":140,"align":"center","size":36,"color":"#ff7a3d"},
     {"text":"{goBlink}","x":930,"y":250,"align":"right","size":46},
     {"text":"{banner}","x":480,"y":190,"align":"center","size":42},
     {"bar":{"value":"bossHp","max":"bossMax","w":440,"h":16},"x":260,"y":512,"color":"#e0303a"}

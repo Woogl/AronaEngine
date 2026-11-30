@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "components": {"card_gem":{},"label":{"text":"","size":17,"color":"#ffffff"},"unlit":{}},
+  "collider": {"w":30,"h":30},
+  "sprite": "gem",
+  "z": 52
+}

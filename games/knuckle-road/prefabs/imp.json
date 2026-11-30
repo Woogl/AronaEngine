@@ -1,6 +1,6 @@
 {
   "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"fighter":{"hp":26,"maxHp":26,"kind":"imp"},"fsm":{"state":"idle"},"foe":{},"imp":{}},
+  "components": {"fighter":{"hp":26,"maxHp":26,"kind":"imp"},"fsm":{"state":"idle"},"foe":{},"height":{},"imp":{}},
   "collider": {"w":46,"h":16},
   "sprite": "imp_idle",
   "children": [{"prefab":"shadow","offset":{"x":0,"y":0}}]
