@@ -3,6 +3,7 @@ import { DEFAULT_COLLIDER, resolvePrefab } from "./prefabs.ts";
 import { floorHeight } from "./terrain.ts";
 import { tileAt, tileSpawns } from "./tilemap.ts";
 import type { GameDef, Vec } from "./types.ts";
+import { len } from "./math.ts";
 
 /** 이웃 사각형으로 넘어가는 문: 맞닿은 변의 한 구간 (a → b 는 좌표가 커지는 쪽) */
 interface Link {
@@ -153,7 +154,7 @@ function buildMesh(def: GameDef): NavMesh {
 }
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
-const dist = (ax: number, ay: number, bx: number, by: number) => Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+const dist = (ax: number, ay: number, bx: number, by: number) => len(bx - ax, by - ay);
 const rectDist = (q: NavRect, x: number, y: number) => dist(x, y, clamp(x, q.x0, q.x1), clamp(y, q.y0, q.y1));
 
 /** 점이 든 사각형과 그 안으로 옮긴 점. 못 걷는 자리면 가장 가까운 사각형 (같으면 번호가 작은 쪽). 메시가 비었으면 undefined */

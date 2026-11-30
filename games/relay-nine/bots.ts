@@ -1,7 +1,7 @@
 // 플레이테스트 봇. idle 은 하한(가만히 있으면 진다), clearer 는 숙련 플레이어 흉내 (마우스로 가까운 로봇을 겨눠 쏘고, 붙으면 물러나며 옆걸음으로 탄을 피하고, 다 잡으면 줍고 다음 방으로 걸어간다).
 import { core, fieldCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
-import { angleOf } from "../../engine/sim/math.ts";
+import { angleOf, clamp, len } from "../../engine/sim/math.ts";
 import type { GameDef, State } from "../../engine/sim/types.ts";
 import { C, V, vars } from "./components.gen.ts";
 
@@ -36,7 +36,7 @@ const SHOTGUN_WITHIN = 260;
 const STRAFE_TICKS = 70;
 
 const tables = (s: State, tag: string) => s.ecs.tables.filter((t) => t.components.includes(tag)) as unknown as SystemTable[];
-const dist = (a: Spot, b: Spot) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+const dist = (a: Spot, b: Spot) => len(a.x - b.x, a.y - b.y);
 
 /** 바닥 위 선분 a→b 가 벽 상자(몸 반지름만큼 부풀림)를 지나는가 */
 function hitsWall(walls: SystemTable[], a: Spot, b: Spot, pad: number): boolean {
@@ -93,7 +93,7 @@ export const clearer: Policy = (s, def) => {
   const look = (p: Spot) => {
     let d = angleOf(p.x - me.x, p.y - me.y) - yaw;
     d = ((d % 360) + 540) % 360 - 180;
-    const px = Math.max(-MOUSE_MAX, Math.min(MOUSE_MAX, Math.trunc(d / sens)));
+    const px = clamp(Math.trunc(d / sens), -MOUSE_MAX, MOUSE_MAX);
     const py = Math.trunc(-(v[V.pitch] as number) / sens);
     if (px || py) out.push(`^${px},${py}`);
     return Math.abs(d);

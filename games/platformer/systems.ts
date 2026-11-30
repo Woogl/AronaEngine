@@ -4,6 +4,7 @@ import { arr, emits, num, opt, ref, str, system } from "../../engine/sim/params.
 import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
+import { clamp } from "../../engine/sim/math.ts";
 
 /** 움직이는 발판: shuttle 속도로 가다가 turnTicks 틱마다 되돌아온다 (위치는 뒤의 move 가 옮긴다) */
 const shuttle = system({}, "shuttle 컴포넌트(vx·vy·turnTicks·ticks)의 속도를 vel 로 두고, ticks 가 turnTicks(0 이면 안 함)에 닿으면 0 으로 돌리고 방향을 뒤집는다. move 앞에 둔다", (ctx) => {
@@ -139,7 +140,7 @@ const menu = system(
   (ctx, p) => {
     const v = vars(ctx.game);
     const count = p.stages.length;
-    const enter = (no: number) => ctx.goto(p.stages[Math.min(Math.max(no, 1), count) - 1]);
+    const enter = (no: number) => ctx.goto(p.stages[clamp(no, 1, count) - 1]);
     const open = Math.min(Math.max(Math.floor(v[V.progress]), 0) + 1, count); // 열린 마지막 코스 (저장값이 이상해도 범위 안)
     if (p.start && ctx.events(p.start).length) v[V.progress] < count ? enter(open) : ctx.goto(p.select);
     for (const { a } of p.pick ? ctx.events(p.pick) : []) {

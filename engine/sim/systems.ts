@@ -5,7 +5,7 @@
 // 생성·삭제·컴포넌트 추가는 시스템이 끝난 뒤 반영된다 (ctx.spawn/destroy/addComponent/setField).
 import { arr, bool, CHILDREN_TAG, dict, either, emits, num, oneOf, opt, ref, stageOf, system, tags } from "./params.ts";
 import { visibleSize } from "./camera.ts";
-import { angleOf, isoProject } from "./math.ts";
+import { angleOf, clamp, isoProject } from "./math.ts";
 import { splitField } from "./components.ts";
 import { core, fieldCol, numCol, type CoreCols } from "./ecs.ts";
 import { forEachCandidate } from "./spatial.ts";
@@ -256,7 +256,7 @@ export const builtinSystems: SystemRegistry = {
                 carry[axis] = 0;
               }
               // 막는 엔티티를 보기 전에 월드 좌우 끝부터: 밖으로 나간 자리에서 판정하면 틱 끝의 되돌리기가 몸을 막는 엔티티 안으로 넣는다
-              if (obs && axis === "x") pos.x = Math.min(def.world.width - half.x, Math.max(half.x, pos.x));
+              if (obs && axis === "x") pos.x = clamp(pos.x, half.x, def.world.width - half.x);
               const hit = obs?.block(axis, id, pos, half, from);
               if (hit) {
                 if (axis === "y" && hit > 0) ground = true;
@@ -299,7 +299,7 @@ export const builtinSystems: SystemRegistry = {
               }
             }
           }
-          pos.x = Math.min(def.world.width - size.x / 2, Math.max(size.x / 2, pos.x));
+          pos.x = clamp(pos.x, size.x / 2, def.world.width - size.x / 2);
           c.x[r] = pos.x;
           c.y[r] = pos.y;
           c.vx[r] = vel.x;

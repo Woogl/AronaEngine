@@ -1,6 +1,6 @@
 // Charmbound 전용 시스템: 닌자 조작(말 걸기·구르기), 필드 요괴 움직임과 마주침, 턴제 요괴 전투(다섯 기운 상성·부적으로 인연 맺기·성장), 동료 표, 사당지기 시련, 대화 분기, 상자·문·출구, 설정. 수치·이름은 game.json 의 with.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
-import { cosSin } from "../../engine/sim/math.ts";
+import { cosSin, len } from "../../engine/sim/math.ts";
 import { arr, dict, emits, num, obj, opt, ref, str, system } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { numVar } from "../../engine/sim/vars.ts";
@@ -11,7 +11,6 @@ const DIR = ["d", "u", "l", "r"] as const;
 const DX = [0, 0, -1, 1], DY = [1, -1, 0, 0];
 
 const dirOf = (vx: number, vy: number, keep: number) => (vx === 0 && vy === 0 ? keep : Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 2 : 3) : vy < 0 ? 1 : 0);
-const len = (x: number, y: number) => Math.sqrt(x * x + y * y);
 
 /** (x, y) 에서 reach 안에 있는 tag 엔티티 중 가장 가까운 것 */
 function near(ctx: Ctx, tag: string, x: number, y: number, reach: number) {

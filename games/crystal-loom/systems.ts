@@ -3,6 +3,7 @@ import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, obj, ref, str, system } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { F, V, vars } from "./components.gen.ts";
+import { clamp } from "../../engine/sim/math.ts";
 
 interface GemCell {
   id: number;
@@ -243,8 +244,8 @@ const matchBoard = system(
     }
 
     const setCursor = (col: number, row: number): void => {
-      cursorCol = Math.max(0, Math.min(p.cols - 1, col));
-      cursorRow = Math.max(0, Math.min(p.rows - 1, row));
+      cursorCol = clamp(col, 0, p.cols - 1);
+      cursorRow = clamp(row, 0, p.rows - 1);
       if (cursorId) {
         const l = ctx.locate(cursorId);
         if (l) {

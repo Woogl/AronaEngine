@@ -1,7 +1,7 @@
 // 그리기 목록: State 를 읽어 "무엇을 어디에 그릴지"만 정한다 (백엔드 무관). WebGPU 렌더러가 그린다 (3D 는 mesh 명령).
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
 import { MAX_POINT_LIGHTS, orbitView, projectPoint, screenFrame, viewSize, type PointLight, type View3d } from "./camera.ts";
-import { cosSin, isoProject } from "./math.ts";
+import { clamp, cosSin, isoProject } from "./math.ts";
 import { is3d } from "./solid.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
 import { renderText, shownVar } from "./locale.ts";
@@ -103,7 +103,7 @@ export function animFrame(an: FrameAnimDef, ms: number): number {
   const n = an.frames.length, d = an.frameMs;
   if (typeof d === "number") {
     const f = Math.floor(ms / d);
-    return an.loop === false ? Math.max(0, Math.min(f, n - 1)) : ((f % n) + n) % n;
+    return an.loop === false ? clamp(n - 1, 0, f) : ((f % n) + n) % n;
   }
   let total = 0;
   for (let i = 0; i < n; i++) total += d[i];
@@ -177,7 +177,7 @@ function hud(out: DrawCmd[], def: GameDef, s: State, h: HudItem, measure: Measur
   }
   if (h.bar) {
     const b = h.bar, max = num(b.max);
-    const f = max > 0 ? Math.min(1, Math.max(0, num(b.value) / max)) : 0;
+    const f = max > 0 ? clamp(num(b.value) / max, 0, 1) : 0;
     if (b.back) out.push({ k: "rect", x: h.x, y: h.y, w: b.w, h: b.h, color: b.back });
     if (f > 0) out.push({ k: "rect", x: h.x, y: h.y, w: b.w * f, h: b.h, color: h.color ?? "#fff" });
     return;
@@ -429,7 +429,7 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
     const b = dc.blend?.[r], blend = b !== "normal" && BLEND_MODES.includes(b as Blend) ? (b as Blend) : undefined;
     // 색 바꾸기: 번쩍이는 동안(flash.ticks > 0)은 flash.color 한 색, 아니면 look.tint 를 look.mix 만큼
     const lit = (dc.flash?.[r] ?? 0) > 0;
-    const mix = lit ? 1 : Math.min(1, Math.max(0, dc.mix?.[r] ?? 0));
+    const mix = lit ? 1 : clamp(dc.mix?.[r] ?? 0, 0, 1);
     // at: 엔티티 자리 (아이소면 바닥 pos 를 투영한 평면 좌표, 아니면 pos) 를 height.z 만큼 위로 (2D 씬의 뜬 몸. 그리는 순서는 바닥 자리 그대로). 아래는 모두 이 점을 월드 좌표처럼 받는다
     const ground = iso ? isoProject(iso, c.x[r], c.y[r]) : { x: c.x[r], y: c.y[r] };
     const at = { x: ground.x, y: ground.y - (view ? 0 : (dc.z?.[r] ?? 0)) };
@@ -591,7 +591,7 @@ function uiCmds(out: DrawCmd[], def: GameDef, t: Table, r: number, vars: Pick<St
   const sv = fieldCol(t, "slider.var")?.[r];
   if (typeof sv === "string") {
     const min = numCol(t, "slider.min")?.[r] ?? 0, max = numCol(t, "slider.max")?.[r] ?? 0;
-    const f = max > min ? Math.min(1, Math.max(0, (Number(shownVar(vars, sv) ?? min) - min) / (max - min))) : 0;
+    const f = max > min ? clamp((Number(shownVar(vars, sv) ?? min) - min) / (max - min), 0, 1) : 0;
     const pad = Math.min((numCol(t, "slider.pad")?.[r] ?? 0) * k, hh / 2);
     if (f > 0) out.push({ k: "rect", x: x - hw + pad, y: y - hh + pad, w: (hw * 2 - pad * 2) * f, h: hh * 2 - pad * 2, color: String(fieldCol(t, "slider.fill")?.[r]), ...fade });
   }

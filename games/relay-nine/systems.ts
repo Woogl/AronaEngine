@@ -1,6 +1,6 @@
 // Relay Nine 전용 시스템 (게임 규칙): 1인칭 시점·걷기, 눈 높이 카메라, 히트스캔 무기, 로봇의 길 찾기·공격, 적 탄, 줍기, 방·웨이브·문 진행, 손에 든 총 그림, 타이틀 카메라.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
-import { angleOf, cosSin } from "../../engine/sim/math.ts";
+import { angleOf, clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { arr, dict, emits, num, obj, opt, ref, str, system, tags } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { V, vars } from "./components.gen.ts";
@@ -69,7 +69,7 @@ const fpsLook = system(
     if (ctx.input.has("lookleft")) yaw -= p.turn * ctx.dt;
     if (ctx.input.has("lookright")) yaw += p.turn * ctx.dt;
     v[V.yaw] = ((yaw % 360) + 360) % 360;
-    v[V.pitch] = Math.max(-p.pitchMax, Math.min(p.pitchMax, v[V.pitch] + (m ? m.y * p.sens : 0)));
+    v[V.pitch] = clamp(v[V.pitch] + (m ? m.y * p.sens : 0), -p.pitchMax, p.pitchMax);
   },
 );
 
@@ -82,8 +82,8 @@ const fpsWalk = system(
     let fwd = (ctx.input.has("up") ? 1 : 0) - (ctx.input.has("down") ? 1 : 0);
     let side = (ctx.input.has("right") ? 1 : 0) - (ctx.input.has("left") ? 1 : 0);
     if (ctx.stick) [fwd, side] = [-ctx.stick.y, ctx.stick.x];
-    const len = Math.sqrt(fwd * fwd + side * side);
-    if (len > 1) [fwd, side] = [fwd / len, side / len];
+    const mag = len(fwd, side);
+    if (mag > 1) [fwd, side] = [fwd / mag, side / mag];
     const tx = (cy * fwd - sy * side) * p.speed, ty = (sy * fwd + cy * side) * p.speed;
     const k = Math.min(1, p.accel * ctx.dt);
     for (const t of ctx.tables(p.tag)) {
@@ -234,7 +234,7 @@ const robots = system(
         if (kind[r] === "target" || !ctx.alive(id)) continue;
         if (flash[r] > 0 && --flash[r] === 0) c.color[r] = String(tint[r]);
         if (timer[r] > 0) timer[r] -= 1;
-        const dx = player.x - c.x[r], dy = player.y - c.y[r], dist = Math.sqrt(dx * dx + dy * dy);
+        const dx = player.x - c.x[r], dy = player.y - c.y[r], dist = len(dx, dy);
         if (state[r] === "dead") {
           [c.vx[r], c.vy[r]] = [0, 0];
           if (ticks[r] >= p.deadTicks) ctx.destroy(id);
@@ -259,8 +259,8 @@ const robots = system(
         const head: V3 = [c.x[r], c.y[r], (hz?.[r] ?? 0) + (tall?.[r] ?? 0) * p.head];
         const eye: V3 = [player.x, player.y, pz + p.eye];
         const to: V3 = [eye[0] - head[0], eye[1] - head[1], eye[2] - head[2]];
-        const len = Math.sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]) || 1;
-        const dir: V3 = [to[0] / len, to[1] / len, to[2] / len];
+        const mag = Math.sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]) || 1;
+        const dir: V3 = [to[0] / mag, to[1] / mag, to[2] / mag];
         if (state[r] === "attack") {
           [c.vx[r], c.vy[r]] = [0, 0];
           if (ticks[r] === windup[r] && dist < reach[r] + p.slack && pz < (tall?.[r] ?? 0)) hurtPlayer(ctx, damage[r], p.hurtEvent);
@@ -290,13 +290,13 @@ const robots = system(
           [c.vx[r], c.vy[r]] = [0, 0];
           continue;
         }
-        if (timer[r] <= 0 && range[r] > 0 && dist < range[r] && dist > reach[r] && !blocked(walls, head, dir, len)) {
+        if (timer[r] <= 0 && range[r] > 0 && dist < range[r] && dist > reach[r] && !blocked(walls, head, dir, mag)) {
           ctx.setFsm(id, "shoot");
           [c.vx[r], c.vy[r]] = [0, 0];
           continue;
         }
         const next = ctx.path({ x: c.x[r], y: c.y[r] }, player)[0];
-        const nx = next ? next.x - c.x[r] : 0, ny = next ? next.y - c.y[r] : 0, nd = Math.sqrt(nx * nx + ny * ny);
+        const nx = next ? next.x - c.x[r] : 0, ny = next ? next.y - c.y[r] : 0, nd = len(nx, ny);
         const stop = dist < reach[r] * p.stopAt;
         [c.vx[r], c.vy[r]] = nd > 0.5 && !stop ? [(nx / nd) * speed[r], (ny / nd) * speed[r]] : [0, 0];
       }

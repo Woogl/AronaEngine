@@ -1,7 +1,7 @@
 // Iron Lizard 전용 시스템: 보스 단계와 게임 규칙(피해·처치와 사망 연출·한 방 사망과 리스폰·아이템·승패). 조작·순찰·밟기·사격·탄막·스폰은 기능 모듈, 수치는 game.json with.
 import { core, fieldCol, numCol, type SystemTable } from "../../engine/sim/ecs.ts";
 import { arr, emits, num, ref, str, system } from "../../engine/sim/params.ts";
-import { cosSin } from "../../engine/sim/math.ts";
+import { clamp, cosSin } from "../../engine/sim/math.ts";
 import { resolvePrefab } from "../../engine/sim/prefabs.ts";
 import { solidAt } from "../../engine/sim/tilemap.ts";
 import type { SystemRegistry } from "../../engine/sim/types.ts";
@@ -71,7 +71,7 @@ const mech = system(
           if (timer[r] >= (heated ? p.leapEveryTicks : p.hopEveryTicks)) {
             timer[r] = 0;
             air[r] = 1;
-            const target = Math.min(hi, Math.max(lo, px));
+            const target = clamp(px, lo, hi);
             c.vy[r] = -(heated ? p.leapSpeed : p.hopSpeed);
             c.vx[r] = heated ? (target - c.x[r]) / (p.leapTicks * ctx.dt) : 0;
           } else {

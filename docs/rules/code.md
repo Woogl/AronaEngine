@@ -21,7 +21,7 @@
 - **게임 코드의 이름·값:** 이름 상수 `C`·`F`·`V`·`E` 는 게임 폴더 `components.gen.ts` (`emits()` 로 받지 않고 `ctx.emit` 한 이름은 `E` 에 없다). 변수는 늘 `vars(ctx.game)[V.x] += 1` (값은 숫자·문자열·참거짓, 타입은 처음 값. 모듈·엔진은 이름으로 받은 숫자 변수를 `numVar`, 파라미터는 `ref("numberVar")`). N틱마다·시각 기록은 `ctx.game.sceneTick`, 승패는 `ctx.game.status`, `emit(종류, a?, b?)` 의 a·b 는 없으면 0. 빈 템플릿 `systems.ts` 에 예시가 있다.
 - **game.json 은 순수 데이터다:** 명령 목록·조건문·수식 언어를 두지 않는다. 게임 규칙(이벤트에 대한 반응: 삭제·점수·목숨·필드 쓰기·생성·씬 전환·승패)은 간단해도 전부 게임 TS 시스템으로 쓴다 (반응용 빌트인은 두지 않는다. 예외는 메뉴 버튼의 `goto`·`push`·`pop` 뿐). 수치·프리팹 이름은 `with` 나 `vars` 로 뺀다. 이번 틱 이벤트는 `ctx.events(E.a, E.b…)` 로만 읽는다 (고른 종류만 난 순서대로, 부른 뒤 난 이벤트는 안 보임). `ctx.setField` 로 실행 중에만 붙이는 컴포넌트는 빌트인의 `tag` 로 고를 수 없으니 (검증기는 프리팹에 붙은 것만 안다) 프리팹에 기본값으로 붙여 둔다.
 - **상태 머신:** 시간에 따라 바뀌는 단계·모드(보스 단계, 순찰→추격)는 빌트인 `fsm` 에 두고 `ctx.setFsm(id, 상태)` 로만 바꾼다 (같은 상태면 그대로라 매 틱 불러도 된다). 언제 바뀌는지는 게임 TS, 또는 값의 구간이면 `phases` 모듈. 다른 모듈은 `fsm.state` 를 읽기만 한다 (예: `shoot` 의 `states`), 그림은 `animate`. 무적 같은 단순 타이머는 `countdown`.
-- **결정론 수학** (`npm run deps`): sim 층·게임 코드는 엔진마다 마지막 자리가 다른 `Math.sin`·`cos`·`atan2`·`exp`·`log`·`pow`·`hypot` 등과 `**` 를 쓰지 않는다. 사칙연산·`Math.sqrt`·`floor`·`round`·`abs`·`min`·`max` 로 풀고, 각도는 `engine/sim/math.ts` 의 `cosSin(도)`.
+- **결정론 수학** (`npm run deps`): sim 층·게임 코드는 엔진마다 마지막 자리가 다른 `Math.sin`·`cos`·`atan2`·`exp`·`log`·`pow`·`hypot` 등과 `**` 를 쓰지 않는다. 사칙연산·`Math.sqrt`·`floor`·`round`·`abs`·`min`·`max` 로 풀고, 각도는 `engine/sim/math.ts` 의 `cosSin(도)`, 범위 자르기·벡터 길이는 같은 파일의 `clamp`·`len` (손으로 다시 짜지 않는다).
 - 클래스 상속·`any` 금지의 대안: 컴포넌트는 순수 데이터, 시스템은 함수, 기본값 공유는 프리팹 `extends`. 모르는 값은 `unknown` 으로 받고 좁힌다.
 
 ## ECS 저장소 (`engine/sim/ecs.ts`)

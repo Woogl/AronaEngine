@@ -1,7 +1,7 @@
 // 블룸타운 전용 시스템 (게임 규칙): 칸 지도 깔기, 카메라 옮기기, 도구로 길·구역·건물 놓기, 달마다 도시 시뮬레이션(연결·전기·오염·땅값·수요·성장·예산·목표), 칸 모습 고르기(길 이음·층 쌓기·보기 모드).
 // 게임 로직은 위에서 본 바닥 칸(col, row)으로만 한다. 마름모로 그리고 층을 들어 올리는 일은 엔진(camera.iso·height.z)이 한다.
 import { core, fieldCol, numCol } from "../../engine/sim/ecs.ts";
-import { isoProject } from "../../engine/sim/math.ts";
+import { clamp, isoProject } from "../../engine/sim/math.ts";
 import { arr, dict, emits, num, obj, opt, pair, ref, str, system } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { C, F, V, vars } from "./components.gen.ts";
@@ -130,8 +130,8 @@ const panCamera = system(
     for (const t of ctx.tables(C.eye)) {
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) {
-        c.x[r] = Math.max(0, Math.min(ctx.def.world.width, c.x[r] + (sx + sy * k) * step));
-        c.y[r] = Math.max(0, Math.min(ctx.def.world.height, c.y[r] + (-sx + sy * k) * step));
+        c.x[r] = clamp(c.x[r] + (sx + sy * k) * step, 0, ctx.def.world.width);
+        c.y[r] = clamp(c.y[r] + (-sx + sy * k) * step, 0, ctx.def.world.height);
       }
     }
     if (ctx.pressed.has(p.zoomIn)) v[V.camZoom] = Math.min(p.zoom[1], Math.round((v[V.camZoom] + p.zoomStep) * 100) / 100);
@@ -421,14 +421,13 @@ const runCity = system(
       if (!cell) return 0;
       const [c, r] = coord(i);
       const raw = 1 + Math.min(p.value.parkMax, has(c, r, "park", p.value.parkRadius)) + Math.min(1, has(c, r, "school", p.value.schoolRadius)) + Math.min(1, has(c, r, "police", p.value.policeRadius)) + Math.min(1, has(c, r, "water", p.value.waterRadius)) - Math.floor(pollution[i] / 2);
-      return Math.max(0, Math.min(p.value.max, raw));
+      return clamp(raw, 0, p.value.max);
     });
     // 수요 (−1 ~ 1): 사람은 일자리를, 상업은 사람을, 공업은 사람과 상업을 따라온다. 세금이 높으면 모두 준다
     const d = p.demand, tax = (d.taxNeutral - v[V.tax]) * d.taxWeight;
-    const clamp = (x: number) => Math.max(-1, Math.min(1, x));
-    const dR = clamp((v[V.jobs] * d.jobsPerPerson + d.base - v[V.pop]) / Math.max(d.base, v[V.pop] * d.scaleR) + tax);
-    const dC = clamp((v[V.pop] * d.shopPerPerson - v[V.jobsC]) / Math.max(d.minSpan, v[V.pop] * d.scaleC) + tax);
-    const dI = clamp((v[V.pop] * d.factoryPerPerson + v[V.jobsC] * d.factoryPerShop - v[V.jobsI]) / Math.max(d.minSpan, v[V.pop] * d.scaleI) + tax);
+    const dR = clamp((v[V.jobs] * d.jobsPerPerson + d.base - v[V.pop]) / Math.max(d.base, v[V.pop] * d.scaleR) + tax, -1, 1);
+    const dC = clamp((v[V.pop] * d.shopPerPerson - v[V.jobsC]) / Math.max(d.minSpan, v[V.pop] * d.scaleC) + tax, -1, 1);
+    const dI = clamp((v[V.pop] * d.factoryPerPerson + v[V.jobsC] * d.factoryPerShop - v[V.jobsI]) / Math.max(d.minSpan, v[V.pop] * d.scaleI) + tax, -1, 1);
     const demandOf = (z: string) => (z === "R" ? dR : z === "C" ? dC : dI);
     // 성장·쇠퇴: 이어지고 전기가 든 구역만 자란다
     const order = g.cells.map((_, i) => i).filter((i) => g.cells[i]?.kind === "zone");
@@ -445,7 +444,7 @@ const runCity = system(
       const ok = linked[i] && powered[i];
       const homeBad = cell.zone === "R" && pollution[i] >= p.pollution.homeLimit;
       // 이 칸이 오를 수 있는 층: 땅값(공업은 그대로), 학교·경찰서, 주거 오염
-      let top = cell.zone === "I" ? p.levels.I : Math.max(1, Math.min(cell.zone === "R" ? p.levels.R : p.levels.C, value[i]));
+      let top = cell.zone === "I" ? p.levels.I : clamp(value[i], 1, cell.zone === "R" ? p.levels.R : p.levels.C);
       if (cell.zone === "R" && top >= p.levels.schoolFor && !has(c, r, "school", p.value.schoolRadius)) top = p.levels.schoolFor - 1;
       if (cell.zone === "C" && top >= p.levels.policeFor && !has(c, r, "police", p.value.policeRadius)) top = p.levels.policeFor - 1;
       if (homeBad) top = 1;

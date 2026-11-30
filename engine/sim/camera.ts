@@ -1,6 +1,6 @@
 // 카메라: 화면 크기, 따라갈 목표 위치·배율, State 의 camera 를 매 틱 부드럽게 옮기기. sim 이 계산해 판정(화면 밖·포인터)과 화면이 같은 값을 쓴다.
 import { core, numCol, type Table } from "./ecs.ts";
-import { cosSin, isoProject } from "./math.ts";
+import { clamp, cosSin, isoProject } from "./math.ts";
 import type { Camera, CameraDef, CameraRoom, GameDef, IsoDef, State, Vars, Vec } from "./types.ts";
 import { numVar } from "./vars.ts";
 
@@ -125,7 +125,7 @@ function boundsOf(def: GameDef, room: number | undefined): Box {
 }
 
 /** 범위 [lo, hi] 안에 크기 size 의 화면 시작점 n 을 가둔다 (범위가 더 작으면 lo 에 붙이고, mid 면(아이소 평면은 왼쪽이 음수라) 가운데에) */
-const clampIn = (n: number, lo: number, hi: number, size: number, mid = false) => (mid && hi - lo < size ? (lo + hi - size) / 2 : Math.max(lo, Math.min(Math.max(lo, hi - size), n)));
+const clampIn = (n: number, lo: number, hi: number, size: number, mid = false) => (mid && hi - lo < size ? (lo + hi - size) / 2 : clamp(n, lo, Math.max(lo, hi - size)));
 
 /** 목표 배율: camera.zoom 변수 값, fit 이면 상자가 화면 안쪽 margin 안에 들도록 더 작게 (minZoom 까지, 범위 bd 보다 넓게 보이지는 않게) */
 function zoomTarget(def: GameDef, vars: Vars, box: Box | undefined, bd: Box): number {
@@ -137,7 +137,7 @@ function zoomTarget(def: GameDef, vars: Vars, box: Box | undefined, bd: Box): nu
   const need = (inner: number, span: number) => (span > 0 ? inner / span : z);
   const fitZ = Math.min(need(view.width - 2 * m, box.x1 - box.x0), need(view.height - 2 * m, box.y1 - box.y0));
   const floor = Math.max(cam.fit.minZoom, view.width / (bd.x1 - bd.x0), view.height / (bd.y1 - bd.y0), MIN_ZOOM);
-  return Math.min(z, Math.max(fitZ, floor));
+  return clamp(floor, fitZ, z);
 }
 
 /** 한 틱 동안 state.camera 를 목표(위치·배율)로 부드럽게 옮긴다 (snap 이면 바로: 씬에 들어갈 때). def 는 씬이 적용된 정의 */
@@ -175,12 +175,12 @@ export function followCamera(def: GameDef, state: Pick<State, "camera" | "ecs" |
   if (cd?.deadzone && !snap) {
     const cx = x + now.width / 2, cy = y + now.height / 2;
     const hw = cd.deadzone.width / zoom / 2, hh = cd.deadzone.height / zoom / 2;
-    to = { x: Math.max(aim.x - hw, Math.min(aim.x + hw, cx)), y: Math.max(aim.y - hh, Math.min(aim.y + hh, cy)) };
+    to = { x: clamp(cx, aim.x - hw, aim.x + hw), y: clamp(cy, aim.y - hh, aim.y + hh) };
   }
   if (cd?.fit && f) {
     // 다 담지 못할 만큼 멀면 주인공(번호가 가장 작은 엔티티)은 화면 안쪽 margin 안에 둔다
     const m = cd.fit.margin / zoom, hw = Math.max(0, now.width / 2 - m), hh = Math.max(0, now.height / 2 - m);
-    to = { x: Math.max(f.lead.x - hw, Math.min(f.lead.x + hw, to.x)), y: Math.max(f.lead.y - hh, Math.min(f.lead.y + hh, to.y)) };
+    to = { x: clamp(to.x, f.lead.x - hw, f.lead.x + hw), y: clamp(to.y, f.lead.y - hh, f.lead.y + hh) };
   }
   const mid = !!cd?.iso, target = { x: clampIn(to.x - now.width / 2, bd.x0, bd.x1, now.width, mid), y: clampIn(to.y - now.height / 2, bd.y0, bd.y1, now.height, mid) };
   if (snap) return void (state.camera = { ...target, zoom, ...inRoom });
@@ -221,7 +221,7 @@ export function orbitView(def: GameDef, cam: Camera, vars: Vars): View3d | undef
   const o = def.camera?.orbit;
   if (!o) return undefined;
   const val = (v: number | string | undefined, d: number) => valueOf(vars, v, d);
-  const pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, fin(val(o.pitch, PITCH_DEFAULT), PITCH_DEFAULT)));
+  const pitch = clamp(fin(val(o.pitch, PITCH_DEFAULT), PITCH_DEFAULT), PITCH_MIN, PITCH_MAX);
   const dist = Math.max(1, fin(val(o.distance, 1), 1));
   const [cy, sy] = cosSin(fin(val(o.yaw, YAW_DEFAULT), YAW_DEFAULT)), [cp, sp] = cosSin(pitch);
   const at = cam.look ?? { x: 0, y: 0, z: 0 };
@@ -230,7 +230,7 @@ export function orbitView(def: GameDef, cam: Camera, vars: Vars): View3d | undef
   return {
     eye: [target[0] - cy * cp * dist, target[1] - sy * cp * dist, target[2] + sp * dist],
     target,
-    fov: Math.max(FOV_MIN, Math.min(FOV_MAX, fin(val(o.fov, FOV_DEFAULT), FOV_DEFAULT))),
+    fov: clamp(fin(val(o.fov, FOV_DEFAULT), FOV_DEFAULT), FOV_MIN, FOV_MAX),
     light: { from: f && f.length === 3 ? [f[0], f[1], f[2]] : LIGHT_FROM, ambient: l?.ambient ?? AMBIENT_DEFAULT, ...(l?.fog ? { fog: l.fog } : {}) },
   };
 }

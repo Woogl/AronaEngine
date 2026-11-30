@@ -1,11 +1,10 @@
 // Coral Break 전용 시스템: 패들 조작(키·마우스), 게임 규칙(반사·벽돌 체력·폭탄·아이템·콤보·서브·승패). 수치는 game.json 의 with 파라미터.
 import { core, numCol } from "../../engine/sim/ecs.ts";
-import { cosSin } from "../../engine/sim/math.ts";
+import { clamp, cosSin, len } from "../../engine/sim/math.ts";
 import { num, ref, str, system, emits, arr, stageOf, tags } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry, Vec } from "../../engine/sim/types.ts";
 import { C, E, F, V, vars } from "./components.gen.ts";
 
-const len = (x: number, y: number) => Math.sqrt(x * x + y * y);
 
 /** 패들: 방향 키를 누르면 keySpeed 로, 마우스·손가락을 움직이면 그 x 를 따라간다 (한 틱에 pointerSpeed/tickRate 까지) */
 const paddleControl = system(
@@ -21,7 +20,7 @@ const paddleControl = system(
       const c = core(t);
       for (let r = 0; r < t.ids.length; r++) {
         if (k) c.vx[r] = k * p.keySpeed;
-        else if (pt && v[V.pointerOn]) c.vx[r] = Math.max(-p.pointerSpeed, Math.min(p.pointerSpeed, (pt.x - c.x[r]) * ctx.def.tickRate));
+        else if (pt && v[V.pointerOn]) c.vx[r] = clamp((pt.x - c.x[r]) * ctx.def.tickRate, -p.pointerSpeed, p.pointerSpeed);
         else c.vx[r] = 0;
       }
     }
@@ -120,7 +119,7 @@ const rules = system(
       if (ev.type === p.paddle) {
         const ball = ctx.get(ev.a), padE = ctx.get(ev.b);
         if (!ball || !padE || ball.vel.y < 0) continue; // 이미 올라가는 공은 무시
-        const off = Math.max(-1, Math.min(1, (ball.pos.x - padE.pos.x) / (padE.collider.w / 2)));
+        const off = clamp((ball.pos.x - padE.pos.x) / (padE.collider.w / 2), -1, 1);
         v[V.rally] += 1;
         v[V.combo] = 0;
         const sp = speedNow(), vx = off * p.maxSideRatio;

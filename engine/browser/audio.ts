@@ -2,6 +2,7 @@
 // 신스 소리와 오디오 파일(def.audio, 단일 HTML 에 data URI 로 들어 있다)을 같은 길로 낸다. 버스: 전체(volume) → 음악(musicVolume)·효과음(sfxVolume).
 import { parseNotes, type Note } from "../sim/music.ts";
 import type { FileMusicDef, GameDef, GameEvent, MusicClock, SoundDef, SynthMusicDef } from "../sim/types.ts";
+import { clamp } from "../sim/math.ts";
 
 /** 곡의 재생 위치가 음악 시계에서 이만큼(초, 세 틱보다는 길게) 벗어나면 시계 자리로 다시 맞춘다 */
 const DRIFT_SEC = 0.1;
@@ -204,7 +205,7 @@ export function createAudio(def: GameDef) {
 
   let tap: MediaStreamAudioDestinationNode | undefined;
   /** 0~100 → 0~1. 숫자가 아니면 그대로 둔다 */
-  const unitOf = (percent: number, now: number) => (Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) / 100 : now);
+  const unitOf = (percent: number, now: number) => (Number.isFinite(percent) ? clamp(percent, 0, 100) / 100 : now);
   return {
     unlock,
     /** 게임 소리 출력(효과음+음악)을 MediaStream 으로 (녹화용). 오디오를 켠다 */
