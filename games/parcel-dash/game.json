@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "parcel-dash",
   "title": "Neon Rush",
   "description": "네온이 번지는 밤 도심 서킷을 라이벌 셋과 달리는 3D 레이싱.",
@@ -102,6 +102,19 @@
     "pad": {"file":"pad","volume":0.6},
     "lap": {"file":"lap","volume":0.7}
   },
+  "particles": {
+    "shards": {
+      "count": 28,
+      "speed": [160,420],
+      "lifespan": 3.5,
+      "size": 7,
+      "colors": ["#9fe8ff","#ffffff","#ff4fd8","#3a3f58"],
+      "gravity": 1400,
+      "solid": true,
+      "bounce": 0.35
+    }
+  },
+  "fx": {"crash":"shards"},
   "sfx": {
     "one": "one",
     "two": "two",

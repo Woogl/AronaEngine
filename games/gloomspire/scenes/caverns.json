@@ -104,7 +104,7 @@
     {"prefab":"weapon_9","pos":{"x":1830,"y":648}},
     {"prefab":"weapon_5","pos":{"x":1700,"y":167}},
     {"prefab":"weapon_1","pos":{"x":1790,"y":179}},
-    {"prefab":"shrine","pos":{"x":304,"y":160}}
+    {"prefab":"shrine","pos":{"x":176,"y":160}}
   ],
   "backdrop": {
     "sky": ["#120c1c","#1b1426","#221a30"],
