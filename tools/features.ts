@@ -23,9 +23,18 @@ export function gameFiles(dir: string): GameFiles {
     .map((f) => readFileSync(`${dir}/${f}`, "utf8"))
     .join("\n");
   // maps/ 의 맵이 어느 꼴인지는 game.json·씬 파일의 tilemap 이 적은 열쇠로 안다
-  const defs = [`${dir}/game.json`, ...(existsSync(`${dir}/scenes`) ? readdirSync(`${dir}/scenes`).map((f) => `${dir}/scenes/${f}`) : [])].map((f) => (existsSync(f) ? readFileSync(f, "utf8") : "")).join("\n");
+  const files = [`${dir}/game.json`, ...(existsSync(`${dir}/scenes`) ? readdirSync(`${dir}/scenes`).map((f) => `${dir}/scenes/${f}`) : [])];
+  const holders = files.flatMap((f): unknown[] => {
+    try {
+      const raw = JSON.parse(readFileSync(f, "utf8")) as { tilemap?: unknown; scenes?: Record<string, { tilemap?: unknown }> };
+      return [raw.tilemap, ...Object.values(raw.scenes ?? {}).map((sc) => sc?.tilemap)];
+    } catch {
+      return []; // 깨진 JSON 은 조립이 오류로 알린다
+    }
+  });
+  const keyed = (key: string) => holders.some((t) => typeof t === "object" && t !== null && Object.hasOwn(t, key));
   const maps = json(MAPS_DIR);
-  return { tiledMaps: maps && /"tiled"\s*:/.test(defs), cityMaps: maps && /"city"\s*:/.test(defs), aseprite: json(IMAGES_DIR), pushInCode: /\bctx\.push\(/.test(code) };
+  return { tiledMaps: maps && keyed("tiled"), cityMaps: maps && keyed("city"), aseprite: json(IMAGES_DIR), pushInCode: /\bctx\.push\(/.test(code) };
 }
 
 /** 게임이 쓰는 엔진 기능 이름들 (목록에 보이는 순서) */

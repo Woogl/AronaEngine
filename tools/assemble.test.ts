@@ -121,9 +121,11 @@ test("도시 레시피: tilemap.city 가 maps/<이름>.json 을 타일맵으로 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-  const broken = fixture({ "game.json": JSON.stringify({ schemaVersion: 1, id: "x", tilemap: { city: "town" } }), "maps/town.json": JSON.stringify({ ...city, seed: "a" }) });
+  const broken = fixture({ "game.json": JSON.stringify({ schemaVersion: 1, id: "x", tilemap: { city: "town" }, scenes: { a: { tilemap: { city: "bad" } } } }), "maps/town.json": JSON.stringify(city), "maps/bad.json": JSON.stringify({ ...city, seed: "a" }) });
   try {
-    assert.match(assembleGame(broken).errors.join("\n"), /maps\/town\.json: seed: 0 이상의 정수/);
+    const errs = assembleGame(broken).errors.join("\n");
+    assert.match(errs, /maps\/bad\.json: seed: 0 이상/);
+    assert.match(errs, /game\.json: tilemap\.city "town" 의 scatter 는 씬이 있는 게임에서는 씬의 tilemap 에 둔다/);
   } finally {
     rmSync(broken, { recursive: true, force: true });
   }

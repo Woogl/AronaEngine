@@ -114,7 +114,7 @@ export function assembleGame(dir: string, migrations: Readonly<Record<number, Mi
   const migrated = errors.length ? { def: src.def, errors: [] } : migrateDef(src.def, migrations, target);
   for (const e of migrated.errors) errors.push(`${dir}/game.json: ${e}`);
   const def = migrated.def;
-  resolveTiled(dir, def, errors);
+  resolveMaps(dir, def, errors);
   resolveImages(dir, def, errors);
   resolveAudio(dir, def, errors);
   resolveModels(dir, def, errors);
@@ -126,7 +126,7 @@ export function assembleGame(dir: string, migrations: Readonly<Record<number, Mi
 }
 
 /** game.json·씬의 "tilemap": { "tiled": "<이름>" } (Tiled 맵) · { "city": "<이름>" } (도시 레시피) 를 maps/<이름>.json 을 바꾼 타일맵으로 바꿔 넣는다. 도시 레시피의 배치(scatter)는 그 정의·씬의 initial 뒤에 붙인다 */
-function resolveTiled(dir: string, def: Record<string, unknown>, errors: string[]) {
+function resolveMaps(dir: string, def: Record<string, unknown>, errors: string[]) {
   const holders: [string, Record<string, unknown>][] = [["game.json", def]];
   for (const [name, sc] of Object.entries(record(def.scenes))) holders.push([existsSync(join(dir, "scenes", `${name}.json`)) ? `scenes/${name}.json` : `game.json scenes.${name}`, record(sc)]);
   const used = new Set<string>();
@@ -155,7 +155,9 @@ function resolveTiled(dir: string, def: Record<string, unknown>, errors: string[
     const r = kind === "city" ? cityToTilemap(raw) : { ...tiledToTilemap(raw), initial: [] };
     for (const e of r.errors) errors.push(`${path}: ${e}`);
     if (r.tilemap) holder.tilemap = r.tilemap;
-    if (r.initial.length) holder.initial = [...(Array.isArray(holder.initial) ? holder.initial : []), ...r.initial];
+    // 흩뿌린 프리팹은 그 정의·씬의 initial 에 붙는다. 씬이 있는 게임의 game.json 에 두면 initial 을 따로 적은 씬에서 조용히 사라지므로 씬에 둔다
+    if (r.initial.length && where === "game.json" && Object.keys(record(def.scenes)).length) errors.push(`${dir}/game.json: tilemap.city "${name}" 의 scatter 는 씬이 있는 게임에서는 씬의 tilemap 에 둔다 (씬의 initial 이 game.json 의 것을 덮는다)`);
+    else if (r.initial.length) holder.initial = [...(Array.isArray(holder.initial) ? holder.initial : []), ...r.initial];
   }
   const maps = join(dir, MAPS_DIR);
   if (existsSync(maps)) for (const f of readdirSync(maps).sort()) if (!used.has(f)) errors.push(`${dir}/${MAPS_DIR}/${f}: 어느 tilemap 도 쓰지 않는 맵 (쓰지 않으면 지운다)`);

@@ -100,4 +100,12 @@ test("도시: 잘못된 레시피는 항목마다 까닭을 알리고 타일맵�
   const text = bad.errors.join("\n");
   for (const re of [/blocks: \[가로, 세로\]/, /seed: 0 이상/, /roads\.ew: legend 에 있는 문자/, /roads\.up: 모르는 열쇠/, /zones\[0\]\.within: 0\.\.1/, /zones\[0\]\.south: 문자를 하나 이상/, /zones\[1\]\.within: 마지막 구역은 적지 않는다/, /merge: 0\.\.1/, /extra: 모르는 항목/]) assert.match(text, re);
   assert.match(cityToTilemap(recipe({ blocks: [200, 2] })).errors.join(), /너무 크다/);
+  assert.match(cityToTilemap(recipe({ seed: 2 ** 32 })).errors.join(), /seed: 0 이상 4294967295 이하/);
+});
+
+test("도시: 한 변 500칸 도시도 1초 안에 만든다 (블록을 모두 합쳐 봐도)", () => {
+  const t = performance.now();
+  const rows = ok(cityToTilemap(recipe({ blocks: [100, 100], lot: [4, 4], merge: 1, zebra: undefined })));
+  assert.equal(rows.length, 501);
+  assert.ok(performance.now() - t < 1000, `${Math.round(performance.now() - t)}ms`);
 });
