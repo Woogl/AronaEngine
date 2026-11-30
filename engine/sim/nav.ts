@@ -3,7 +3,7 @@ import { DEFAULT_COLLIDER, resolvePrefab } from "./prefabs.ts";
 import { floorHeight } from "./terrain.ts";
 import { tileAt, tileSpawns } from "./tilemap.ts";
 import type { GameDef, Vec } from "./types.ts";
-import { len } from "./math.ts";
+import { clamp, len } from "./math.ts";
 
 /** 이웃 사각형으로 넘어가는 문: 맞닿은 변의 한 구간 (a → b 는 좌표가 커지는 쪽) */
 interface Link {
@@ -153,7 +153,6 @@ function buildMesh(def: GameDef): NavMesh {
   return { cell, cols, rows, poly, rects, work };
 }
 
-const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const dist = (ax: number, ay: number, bx: number, by: number) => len(bx - ax, by - ay);
 const rectDist = (q: NavRect, x: number, y: number) => dist(x, y, clamp(x, q.x0, q.x1), clamp(y, q.y0, q.y1));
 

@@ -649,7 +649,7 @@ const stage = system(
     }
     // 주인공을 화면 안에 (잠겼으면 구역 안)
     const left = g[V.locked] && zone ? zone.x - half : ctx.game.camera.x;
-    hc.x[h] = clamp(hc.x[h], left + p.margin, Math.min(left + view, width) - p.margin);
+    hc.x[h] = Math.max(left + p.margin, Math.min(Math.min(left + view, width) - p.margin, hc.x[h])); // 칸이 좁으면 왼쪽 끝 (clamp 는 오른쪽)
     if (g[V.locked] && zone) {
       if (g[V.wave] < zone.waves.length && foes.length <= p.nextAt) {
         call(zone.waves[g[V.wave]], zone.x, g[V.wave]);

@@ -103,7 +103,7 @@ export function animFrame(an: FrameAnimDef, ms: number): number {
   const n = an.frames.length, d = an.frameMs;
   if (typeof d === "number") {
     const f = Math.floor(ms / d);
-    return an.loop === false ? clamp(n - 1, 0, f) : ((f % n) + n) % n;
+    return an.loop === false ? clamp(f, 0, n - 1) : ((f % n) + n) % n;
   }
   let total = 0;
   for (let i = 0; i < n; i++) total += d[i];

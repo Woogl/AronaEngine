@@ -944,7 +944,7 @@ const soulMenu = system(
     if (ctx.pressed.has(p.right)) col += 1;
     if (ctx.pressed.has(p.up)) row = 0;
     if (ctx.pressed.has(p.down)) row = 1;
-    col = clamp(col, 0, rows[row].length - 1);
+    col = Math.max(0, Math.min(rows[row].length - 1, col)); // 빈 목록이면 0 (clamp 는 hi 인 -1)
     v[V.soulPick] = row ? p.actives.length + col : col;
     const name = rows[row][col], sd = soulOf(ctx, name), owned = listHas(v[V.souls], name);
     if (owned && sd && ctx.pressed.has(p.toggle)) {

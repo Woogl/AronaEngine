@@ -5,8 +5,6 @@ import { arr, emits, num, ref, system, tags } from "../../engine/sim/params.ts";
 import type { Ctx, SystemRegistry } from "../../engine/sim/types.ts";
 import { F, V, vars } from "./components.gen.ts";
 
-/** (x, y) 의 길이 (Math.hypot 은 엔진마다 결과가 달라 쓰지 않는다) */
-
 type Pt = { x: number; y: number };
 
 /** 몸의 앞(+x)이 바닥 평면에서 향하는 쪽 (tilt 가 아직 없으면 +x) */
@@ -76,7 +74,7 @@ export function pilotInput(wps: Waypoint[], next: number, at: Pt, face: Pt, spee
     j = nx;
   }
   const over = speed - allowed;
-  return { steer, gas: over < -c.margin ? 1 : 0, brake: over > c.margin ? Math.min(1, over / (4 * c.margin)) : 0, allowed, aimLen: len };
+  return { steer, gas: over < -c.margin ? 1 : 0, brake: over > c.margin ? Math.min(1, over / (4 * c.margin)) : 0, allowed, aimLen: mag };
 }
 
 const waypoints = (ctx: Ctx, tag: string) => course(ctx.rows(tag).map(({ t, row }) => ({ x: core(t).x[row], y: core(t).y[row] })));
