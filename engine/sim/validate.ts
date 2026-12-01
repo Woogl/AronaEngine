@@ -89,7 +89,9 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   if (players) {
     need(Number.isInteger(players.count) && players.count >= 1 && players.count <= MAX_PLAYERS, `players.count: 1~${MAX_PLAYERS} 정수 (${players.count})`);
     need((players.keys ?? []).length < Math.max(players.count, 1), `players.keys: 2번 플레이어부터 한 칸씩이라 ${players.count - 1}칸까지 (${players.keys?.length}칸)`);
-    for (const [k, v] of Object.entries(players.vars ?? {})) need(["number", "string", "boolean"].includes(typeof v), `players.vars.${k}: 숫자·글·참거짓 값 (${JSON.stringify(v)})`);
+    for (const [k, v] of Object.entries(players.vars ?? {})) {
+      need(["number", "string", "boolean"].includes(typeof v), `players.vars.${k}: 숫자·글·참거짓 값 (${JSON.stringify(v)})`);
+    }
     const taken = new Map<string, string>(Object.entries(def.actions ?? {}).flatMap(([name, a]) => (a.keys ?? []).map((k): [string, string] => [k.toLowerCase(), `actions.${name}`])));
     (players.keys ?? []).forEach((map, i) => {
       for (const [action, keys] of Object.entries(map ?? {})) {
@@ -106,9 +108,10 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   }
   for (const [name, sc] of Object.entries(def.scenes ?? {}))
     for (const [k, v] of Object.entries(sc?.players?.vars ?? {})) need(typeof players?.vars?.[k] === typeof v && Object.hasOwn(players?.vars ?? {}, k), `scenes.${name}.players.vars.${k}: players.vars 에 있는 값을 같은 타입으로만 덮어쓴다`);
-  /** 화면이 읽는 이름 ({변수}·HUD repeat·bar): 전역 값이거나 "p1.score" 꼴의 플레이어별 값인가 (number 면 숫자여야 한다) */
+  /** 화면이 읽는 이름 ({변수}·HUD repeat·bar): 전역 값이거나 "p1.score" 꼴의 플레이어별 값이거나 보는 플레이어의 값(플레이어별 값 이름만)인가 (number 면 숫자여야 한다) */
   const shown = (n: string, vars: GameDef["vars"], number = false) => {
     const p = playerRef(n);
+    if (!p && !(n in vars) && Object.hasOwn(players?.vars ?? {}, n)) return !number || typeof players?.vars?.[n] === "number";
     if (!p) return n in vars && (!number || isNumberVar(n));
     const v = Object.hasOwn(players?.vars ?? {}, p.name) ? players?.vars?.[p.name] : undefined;
     return p.player >= 1 && p.player <= playerCount && v !== undefined && (!number || typeof v === "number");
@@ -758,9 +761,13 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     }
     if (d.camera) {
       const c = d.camera, pos = (n: unknown) => typeof n === "number" && n > 0 && Number.isFinite(n);
-      if (c.focus !== undefined) nd(c.focus in d.vars && typeof d.vars[c.focus] === "string", `camera.focus: 문자열 vars 가 아닌 "${c.focus}" (값으로 컴포넌트 이름을 담는 문자열 변수 이름을 적는다)`);
-      if (typeof c.speed === "string") nd(c.speed in d.vars && isNumberVar(c.speed), `camera.speed: 숫자나 숫자 vars 이름 ("${c.speed}")`);
+      // perPlayer 카메라는 플레이어별 값(players.vars) 이름도 읽는다 (그 플레이어의 값)
+      const own = (n: string, type: string) => !!c.perPlayer && Object.hasOwn(players?.vars ?? {}, n) && typeof players?.vars?.[n] === type;
+      if (c.perPlayer) nd(playerCount >= 2, `camera.perPlayer: players.count 가 2 이상인 게임만 (${playerCount})`);
+      if (c.focus !== undefined) nd((c.focus in d.vars && typeof d.vars[c.focus] === "string") || own(c.focus, "string"), `camera.focus: 문자열 vars 가 아닌 "${c.focus}" (값으로 컴포넌트 이름을 담는 문자열 변수 이름을 적는다)`);
+      if (typeof c.speed === "string") nd((c.speed in d.vars && isNumberVar(c.speed)) || own(c.speed, "number"), `camera.speed: 숫자나 숫자 vars 이름 ("${c.speed}")`);
       else if (c.speed !== undefined) nd(pos(c.speed), `camera.speed: 양수 (${c.speed})`);
+      if (c.zoom !== undefined) nd((typeof c.zoom === "string" && c.zoom in d.vars && isNumberVar(c.zoom)) || own(c.zoom, "number"), `camera.zoom: 숫자 vars 가 아닌 "${c.zoom}" (배율 숫자가 아니라 배율을 담은 숫자 변수 이름을 적는다)`);
       for (const k of ["lookahead", "lookdown"] as const) if (c[k] !== undefined) nd(Number.isFinite(c[k]), `camera.${k}: 수 (${c[k]})`);
       if (c.deadzone) nd(c.deadzone.width >= 0 && c.deadzone.height >= 0, `camera.deadzone: width·height 는 0 이상 (화면 px)`);
       if (c.fit) {
@@ -780,7 +787,6 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         nd(!d.dark, "camera.iso: 아직 dark(어둠·빛)를 아이소로 그리지 않는다");
       }
     }
-    if (d.camera?.zoom !== undefined) nd(typeof d.camera.zoom === "string" && d.camera.zoom in d.vars && isNumberVar(d.camera.zoom), `camera.zoom: 숫자 vars 가 아닌 "${d.camera.zoom}" (배율 숫자가 아니라 배율을 담은 숫자 변수 이름을 적는다)`);
     for (const h of d.hud ?? []) {
       nd([h.text, h.repeat, h.bar].filter((x) => x !== undefined).length === 1, "hud: text·repeat·bar 중 하나만");
       textRefs(nd, "hud", h.text ?? "", d.vars);

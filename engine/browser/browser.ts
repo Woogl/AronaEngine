@@ -12,7 +12,7 @@ import { createKeymap, openKeySettings } from "./keys.ts";
 import { openLobby } from "./lobby.ts";
 import type { Link } from "./net.ts";
 import { createOnline, type Online } from "./online.ts";
-import { orbitView, screenFrame, viewSize } from "../sim/camera.ts";
+import { orbitView, screenFrame, seenBy, viewSize } from "../sim/camera.ts";
 import { buildFrame, cursorCmds, type Frame } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
@@ -252,6 +252,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const audio = createAudio(def);
   const fx = createFx(def);
   let shown: Frame | undefined; // 마지막으로 만든 프레임 (화면 전환이 지난 씬의 마지막 화면으로 쓴다)
+  let me = 1; // 이 기기의 플레이어 (온라인이면 방에서 받은 번호): 그 플레이어의 카메라·값으로 그린다
 
   const plays = createPlays(def.id);
   const round = (): PlayRound => ({ build: BUILD, seed, ...(Object.keys(saved).length ? { saved } : {}), ...(slots.some((v) => v) ? { slots } : {}), ...(edited ? { start: timeline.start } : {}), runs: packInputs(timeline.inputs.slice(0, at)), hash: hashState(state) });
@@ -328,7 +329,8 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       const cursor = custom ? input.cursorAt() : undefined;
       const css = custom ? "none" : "";
       if (canvas.style.cursor !== css) canvas.style.cursor = css;
-      shown = buildFrame(def, ghosts && !watch ? ghosts.view(state) : state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(orbitView(sceneDef(def, state.scene), state.camera, state.vars)), overlay: inspector.worldCmds(), measure: renderer.measure, device: device.current() });
+      const eye = seenBy(state, me); // 이 기기의 플레이어 카메라 (camera.perPlayer)
+      shown = buildFrame(def, ghosts && !watch ? ghosts.view(state) : state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(orbitView(sceneDef(def, state.scene), eye.camera, eye.vars)), overlay: inspector.worldCmds(), measure: renderer.measure, device: device.current(), player: me });
       const frame = fx.withScreenFx(shown); // 커서는 전환 연출 위에, 지금 자리에
       renderer.draw(cursor ? { ...frame, cmds: frame.cmds.concat(cursorCmds(def, state, cursor, aspect)) } : frame);
     } catch (e) {
@@ -375,6 +377,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   // 온라인 판 (game.json online, engine/browser/online.ts): 이어지면 틱을 넷플레이 세션이 돌린다. 되감기·값 고치기·플레이 기록은 혼자 하는 판에서만 된다
   let online: Online | undefined;
   const connect = (link: Link, local: number) => {
+    me = local;
     if (typeof ARONA_ONLINE === "undefined" || ARONA_ONLINE)
       online = createOnline(
       {
@@ -401,12 +404,13 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
           const depth = state.below.length;
           state = next;
           audio.onEvents(events);
-          fx.onEvents(events, state, shown);
+          fx.onEvents(events, seenBy(state, me), shown);
           feel?.onEvents(events, performance.now(), { stop: false, buzz: true });
           if (state.below.length !== depth) fx.clearWorld();
         },
         left: () => {
           online = undefined;
+          me = 1;
           saved = save.load(); // 참가한 쪽은 상대의 저장값으로 하던 판이었다: 내 저장값으로 돌아간다
           newRound(fresh(), false);
           fx.clear();
@@ -503,8 +507,9 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     online?.frame(now);
     if (paused || decoding) acc = 0;
     else {
-      fx.emit(state, elapsed / 1000);
-      fx.update(elapsed / 1000, state);
+      const eye = seenBy(state, me);
+      fx.emit(eye, elapsed / 1000);
+      fx.update(elapsed / 1000, eye);
     }
     draw();
     inspector.update(now, rendererState);

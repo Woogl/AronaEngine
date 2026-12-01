@@ -2,7 +2,7 @@
 // DOM 을 모른다 (시뮬레이션과 같은 sim 층).
 import { cursorSprite } from "./cursor.ts";
 import { listHidden } from "./list.ts";
-import { MAX_POINT_LIGHTS, orbitView, projectPoint, screenFrame, screenToWorld, viewSize, type PointLight, type View3d } from "./camera.ts";
+import { MAX_POINT_LIGHTS, orbitView, projectPoint, screenFrame, screenToWorld, seenBy, viewSize, type PointLight, type View3d } from "./camera.ts";
 import { clamp, cosSin, isoProject } from "./math.ts";
 import { is3d } from "./solid.ts";
 import { core, fieldCol, numCol, type Table } from "./ecs.ts";
@@ -220,10 +220,11 @@ export function cursorCmds(baseDef: GameDef, s: State, pt: Vec, aspect?: number)
 }
 
 /**
- * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.aspect: 창 비율 (가로/세로, view.expand 면 view 둘레를 더 그린다), opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.overlay: 어둠(dark) 위에 그릴 월드 좌표 명령 (디버그 히트박스), opts.measure: 글자 너비, opts.device: 사람이 마지막으로 쓴 입력 장치 (조작 안내 글을 고른다, 기본 keys).
+ * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.aspect: 창 비율 (가로/세로, view.expand 면 view 둘레를 더 그린다), opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.overlay: 어둠(dark) 위에 그릴 월드 좌표 명령 (디버그 히트박스), opts.measure: 글자 너비, opts.device: 사람이 마지막으로 쓴 입력 장치 (조작 안내 글을 고른다, 기본 keys), opts.player: 보는 플레이어 (기본 1, seenBy).
  * 아래에 깔린 씬(s.below)부터 차례로 그리고 현재 씬을 맨 위에 덧그린다. 씬마다 자기 카메라와 자기 시계(sceneTick)를 쓰므로 멈춘 씬의 애니메이션은 멈춘 프레임에 서 있다
  */
-export function buildFrame(baseDef: GameDef, s: State, opts: { aspect?: number; shake?: Vec; world?: DrawCmd[]; overlay?: DrawCmd[]; measure?: MeasureText; device?: InputDevice } = {}): Frame {
+export function buildFrame(baseDef: GameDef, state: State, opts: { aspect?: number; shake?: Vec; world?: DrawCmd[]; overlay?: DrawCmd[]; measure?: MeasureText; device?: InputDevice; player?: number } = {}): Frame {
+  const s = seenBy(state, opts.player ?? 1); // 보는 플레이어(온라인이면 이 기기의 플레이어)의 카메라·값으로 그린다
   const v = viewSize(baseDef), { width, height, ox, oy } = screenFrame(baseDef, opts.aspect);
   // HUD 를 화면 가장자리에 붙인다 (view 의 1/3 마다 왼쪽·가운데·오른쪽, 위·가운데·아래). 넓히지 않았으면 0
   const edge = (p: number, size: number, o: number) => (p < size / 3 ? 0 : p > (size * 2) / 3 ? 2 * o : o);
