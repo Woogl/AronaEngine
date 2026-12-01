@@ -54,6 +54,10 @@ test("찾아보기: 파일 상한·생성 문서 상한·전체 합 상한·찾�
   assert.match(referenceErrors([], big, index).errors.join(), /찾아보기 문서 합계가 상한을 1 토큰 넘었다/);
 });
 
+test("상한 값: 꼭 읽을 묶음 10k, 찾아보기 합계 36k (둘을 더해도 예전 묶음 예산 40k 에 가깝게), 파일별 상한", () => {
+  assert.deepEqual([READ_BUDGET, REFERENCE_BUDGET, TOPIC_MAX_TOKENS, GENERATED_MAX_TOKENS], [10_000, 36_000, 4_000, 12_000]);
+});
+
 test("저장소: 묶음이 읽는 문서는 모두 docs/rules 에 있고, 찾아보기 문서는 모두 찾아보기 표에 있다", () => {
   const topics = readdirSync(TOPIC_DIR).filter((f) => f.endsWith(".md"));
   for (const read of Object.values(BUNDLES)) for (const t of read) assert.ok(topics.includes(t), t);

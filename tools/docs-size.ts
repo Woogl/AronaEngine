@@ -13,7 +13,7 @@ import { systemsMarkdown } from "../engine/sim/catalog.ts";
 /** 꼭 읽을 문서 묶음 하나(AGENTS.md·CLAUDE.md + 그 작업의 docs/rules 문서)의 상한 */
 export const READ_BUDGET = 10_000;
 /** 찾아보기(docs/reference/ + 생성 문서 schema/, api.md 제외) 전체 합의 상한 */
-export const REFERENCE_BUDGET = 40_000;
+export const REFERENCE_BUDGET = 36_000;
 /** AGENTS.md 상한: 한 화면 남짓 */
 export const AGENTS_MAX_LINES = 60;
 export const AGENTS_MAX_TOKENS = 2_500;
