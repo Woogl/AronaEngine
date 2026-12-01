@@ -1,49 +1,35 @@
-# 게임 만들기와 game.json
+# 새 게임 만들기
 
-> 게임을 만들거나 `game.json`·항목 파일을 고칠 때 읽는다. 필드는 `schema/game.schema.md`, 기능별 쓰는 법은 맨 아래 문서들.
+> 게임을 만들거나 고칠 때 읽는 문서는 이것과 [code.md](code.md) 뿐이다. 기능마다 쓰는 법은 외우지 않고, 막힐 때 아래 "찾아보기" 에서 찾는다.
 
-## 게임 폴더 구조 (고정, `npm run layout` 이 CI 에서 검사)
-```
-games/<id>/
-  game.json      필수. "id" 는 폴더 이름과 같아야 한다. "schemaVersion" 은 형식 버전 (npm run new 가 적는다, 옛 버전은 npm run migrate)
-  index.ts       필수. 헤드리스/테스트 진입점: { def, systems, bots } export
-  main.ts        필수. 브라우저 진입점: boot(def, systems)
-  bots.ts        필수. 봇 하나 이상
-  <id>.test.ts   필수. gameContract + 게임별 계약
-  systems.ts     선택. 게임 전용 시스템만
-  thumbnail.png  선택. game.json 에 "thumbnail": { "image": "thumbnail.png" } 로 선언했을 때만
-  prefabs/ scenes/ sprites/ components/ animations/ sounds/ music/ particles/ dialogues/
-                 선택. <이름>.json 하나에 항목 하나 (예: prefabs/enemy.json = 프리팹 "enemy"). 첫 줄
-                 "$schema": "../../../schema/parts/prefabs.schema.json" 로 자동완성. dialogues/ 처럼 켠 기능 모듈의 데이터 폴더도 같다
-  images/        선택. 가져온 PNG <이름>.png (sprites 에 {"image": "<이름>", "frame": [x,y,w,h]}, game-art.md).
-                 옆에 Aseprite 가 내보낸 <이름>.json 을 두면 스프라이트 <이름>_<프레임 번호>·애니메이션 <이름>_<태그> 가 생긴다
-  audio/         선택. 소리 <이름>.ogg·mp3·wav (sounds·music 의 {"file": "<이름>"})
-  maps/          선택. Tiled 가 내보낸 JSON 맵 <이름>.json (tilemap 에 {"tiled": "<이름>"}, game-tiles.md)
-  models/        선택. 가져온 glTF <이름>.glb (game-3d.md)
-  game.gen.json  생성물 (커밋 안 함). npm run assemble 이 game.json + 항목 폴더를 합친 것. index.ts·main.ts 가 읽는다
-  components.gen.ts 생성물 (커밋 안 함). 이름 상수 `C.player`·`F.health.hp`·`V.lives`·`E.hit` (code.md)
-```
-같은 이름이 game.json 과 항목 파일 양쪽에 있으면 오류. 새 프리팹·씬·스프라이트는 항목 파일로 만든다 (다른 작업과 충돌하지 않게). `npm test`·`sim`·`build`·`dev` 는 먼저 자동으로 조립한다. 이 밖의 파일·폴더는 거부된다. 폴더 id 는 소문자·숫자·`-` 만.
-같은 구조의 다른 게임 폴더 (도구·검사는 모두 함께 읽고 id 는 겹치지 않는다, `engine/test/game-dirs.ts`):
-- `community/<id>/`: 다른 사람이 올린 **커뮤니티 게임** (올리는 사람용 안내는 [CONTRIBUTING.md](../../CONTRIBUTING.md)). 샘플 규칙(장르마다 하나 등)은 적용하지 않는다. 샘플과 다른 점:
-  - 필수: game.json `author`(게시자 = 올린 사람의 GitHub 아이디, 목록·게임 페이지 위 띠에 보인다)·`tags`, 에셋 출처 `CREDITS.md` (허용 라이선스·크기 상한은 `tools/community.ts`, `npm run community`). 새 게임 PR 은 자기 폴더만 고치고 author 가 PR 을 연 사람이다 (`--base`·`--login`)
-  - 코드: 동적 코드·전역 객체·네트워크·페이지 이동 이름 금지, 테스트는 `node:test`·`node:assert` 만 (`tools/deps.ts`). 글자 검사라 보조일 뿐이다
-  - 배포: 틀 `dist/<id>.html` 안 sandbox iframe 으로 본체 `dist/play/<id>.html` 을 연다 (`tools/game-page.ts`). 사이트 저장소·바깥 페이지·팝업에 닿지 못한다. 저장(최고 점수·슬롯·키 설정)은 틀이 그 게임 id 칸에만 대신 둔다 (`engine/browser/store.ts`). 플레이 기록은 모으지 않는다. 본체를 바로 열면 틀로 보낸다. 모든 게임 페이지에 CSP (`tools/csp.ts`)
-  - 머지·배포: 조건이 맞으면 자동 머지 (`tools/community-merge.ts`, [merge.md](merge.md)). 배포 페이지는 게임 코드를 실행하지 않는 `site` 작업이 만든다 (`ci.yml`). 그래서 `tools/build.ts` 는 게임 코드를 import 하지 않는다
-- `games-local/<id>/`: 라이선스상 공개 저장소·Pages 에 올릴 수 없는 에셋을 쓰는 **로컬 전용 게임**. `.gitignore` 라 커밋되지 않고 (커밋되면 CI 실패) CI·Pages 에는 없다.
+## 재미가 먼저
+- **첫 목표는 재미있는 한 판이다.** 핵심 동작(뛰기·쏘기·맞추기 등) 하나를 먼저 손맛 있게 만들고, 그 위에 쌓는다. 기능 목록을 채우거나 엔진 기능을 많이 보여 주는 것은 목표가 아니다.
+- 플레이어가 무엇을 하고, 무엇이 막고, 왜 한 판 더 하고 싶은지 한 줄씩 적고 시작한다. 만들면서 스크린샷과 봇 플레이로 그 한 줄이 화면에 보이는지 확인한다.
+- 엔진에 맞는 기능이 없으면 게임 `systems.ts` 에 직접 쓴다 (원칙 4). 엔진 기능에 게임을 맞추지 않는다.
 
-## 새 게임 만들기
-샘플 게임은 **장르마다 하나**다. 새 엔진 기능은 새 게임을 만들지 않고 맞는 장르의 샘플에 넣어 보여 준다. 새 게임은 샘플에 없는 장르일 때만 만든다.
-1. `npm run new -- <id> --title "제목"` 으로 만든다. 늘 **빈 템플릿**(타이틀 씬 + 움직이는 자리표시 플레이어, 분홍·검정 체커 그림과 삑 소리)이라 그림·배경·음악·효과음을 게임마다 새로 만든다 (샘플끼리 같아 보이지 않게). 만든 직후 `npm run check`·`smoke` 를 통과한다. 다른 게임을 복사해서 시작하지 않는다: 필요한 기능은 `schema/systems.md` 에서 골라 game.json `systems` 에 넣는다. 다른 게임은 참고로 읽기만 한다.
-2. `game.json` 수정 → `npm run sim -- <id>` 가 정의 오류를 먼저 알려준다.
-3. `bots.ts` 에 게임을 플레이하는 봇 작성: `Policy = (state, def) => 액션 이름[]` (`engine/sim/headless.ts`). 엔티티는 `entities(state)`·`entitiesWith`·`has` 로, 타일은 `def` 로 읽는다.
-4. `<id>.test.ts` 에 `gameContract(game, { bot })` (정의 검증·결정론·리플레이·썸네일·UI 감사 공통 계약. UI 감사는 씬마다 버튼이 화면 안·안 겹침·방향 키로 모두 닿는지 본다) 한 줄과 그 게임만의 동작 계약을 작성.
-   **요청을 규칙 목록으로 먼저 고정한다:** 게임을 만들거나 기능을 더하기 전에 사용자 요청을 "~하면 ~한다" 문장 목록(이기는 법·지는 법·조작·요청에 나온 특징)으로 적어 PR 본문에 두고, 문장마다 `test` 하나(이름 = 그 문장)로 확인한다. 실행·빌드가 된다고 요청대로 만든 것은 아니다. 목록은 구현을 보고 고치지 않는다 (요청이 바뀌었을 때만). 정해진 입력을 주고 결과를 보는 테스트는 `scenario` (`engine/test/scenario.ts`): `scenario(game).tap("start").hold("right", 30).within(60, (s, ev) => ev.some((e) => e.type === "coin"), "오른쪽으로 가면 코인을 먹는다")`, 갈래는 `fork()`. 봇으로 끝까지 도는 테스트는 `runHeadless`.
-5. `title`·`description` 은 필수다 (게임 목록 카드와 링크 미리보기). `description` 은 무슨 게임인지 짧은 한 문장 (조작법·수치·출처는 쓰지 않는다. 가져온 에셋의 출처는 [docs/credits.md](../credits.md)). 샘플 게임은 `tags` 도 단다: **플레이어용** 태그 3~6개를 가장 중요한 것부터 (엔진 기능은 정의에서 뽑혀 llms.txt 에 실리니 태그로 쓰지 않는다). 썸네일은 `thumbnail` 을 안 쓰면 **게임 첫 화면**이고 배포 때마다 다시 찍는다. 봇 플레이 화면이나 직접 그린 그림은 사용자가 원할 때만. `npm run thumbs` 후 `dist/thumbs/<id>.png` 를 직접 열어 확인한다.
+## 순서
+1. `npm run new -- <id> --title "제목"`: 빈 템플릿(타이틀 씬 + 움직이는 자리표시 플레이어)이 생기고 바로 `check`·`smoke` 를 통과한다. 그림·소리는 게임마다 새로 만든다. 다른 게임을 복사해서 시작하지 않는다 (참고로 읽기는 자유).
+2. `game.json`·항목 파일(`prefabs/<이름>.json` 등, 하나에 항목 하나)에 데이터, `systems.ts` 에 게임 규칙. 쓸 수 있는 빌트인·기능 모듈은 `schema/systems.md` 에서 찾아 game.json `systems` 에 `{ "use": 이름, "with": {…} }` 로 켠다.
+3. `npm run sim -- <id>` 가 정의 오류를 이름과 함께 알려 준다. 오류 메시지를 따라 고친다.
+4. `bots.ts` 에 게임을 플레이하는 봇, `<id>.test.ts` 에 `gameContract(game, { bot })` 한 줄 + 요청의 핵심 동작(이기는 법·지는 법·조작)을 `scenario` 테스트로 (`engine/test/scenario.ts`). 테스트 이름은 "~하면 ~한다" 문장으로, PR 본문에 같은 목록을 둔다.
+5. `npm run check` → `smoke` → `thumbs`, 스크린샷은 직접 열어 본다 ([testing.md](testing.md)).
 
-## 레시피
-- **게임에 컴포넌트:** game.json `components` 에 `{ 필드: 기본값 }` → 프리팹 `components` 에 붙임 → 시스템 `tag`·`"이름.필드"` 로 사용 → `npm run sim -- <id>` (검증기가 오타를 잡는다).
-- **기능 모듈 켜기·끄기:** game.json `systems` 에 `{ "use": "patrol", ... }` 를 적으면 켜지고 지우면 꺼진다 (코드는 고치지 않는다).
-- **게임 전용 시스템:** `games/<id>/systems.ts` 에 `system(shape, 설명, run)` → `export const systems: SystemRegistry = { 이름 }` (게임 시스템만) → game.json `systems` 의 맞는 순서에 `{ "use", "with" }` → 게임 계약 테스트. 시스템 작성 규칙은 [code.md](code.md).
+## 꼭 지킬 것 (검사가 막는 것은 오류 메시지가 알려 준다)
+- 샘플 게임은 **장르마다 하나**다. 새 게임은 샘플에 없는 장르일 때만, 새 엔진 기능은 맞는 장르의 샘플에 넣어 보여 준다.
+- `title` 과 짧은 한 문장 `description` (조작법·수치·출처 없이, 가져온 에셋 출처는 [docs/credits.md](../credits.md)). 샘플은 플레이어용 `tags` 3~6개. 썸네일은 따로 원하지 않으면 첫 화면이다.
+- 조종하는 엔티티에 `player` 컴포넌트를 붙인다 (스모크가 `right` 로 움직이는지 본다). 타이틀 화면 엔티티에는 붙이지 않는다.
+- 조작 안내 글은 장치별 글(`{@키}`)로 쓴다 (터치·패드에서도 맞게).
 
-game.json 의 기본 기능(컴포넌트·프리팹·입력)은 [game-2d.md](game-2d.md), 타일맵·2D 물리는 [game-tiles.md](game-tiles.md), 그림·연출은 [game-art.md](game-art.md), 씬·씬 겹치기는 [game-flow.md](game-flow.md).
+## 찾아보기 (필수 아님, 필요한 것만)
+| 궁금한 것 | 어디 |
+|---|---|
+| 시스템·모듈·빌트인 컴포넌트와 파라미터 | `schema/systems.md` (2D 전용 `systems-2d.md`, 3D `systems-3d.md`, 생성물: 없으면 `npm run schema`) |
+| game.json 필드 | `schema/game.schema.md` (3D `game-3d.schema.md`) |
+| `ctx`·엔진 함수 | `schema/api.md` (이름으로 찾기) |
+| 컴포넌트·프리팹·입력·카메라·소리·저장 | [game-2d.md](../reference/game-2d.md) |
+| 타일맵·2D 물리·길찾기 | [game-tiles.md](../reference/game-tiles.md) |
+| 3D 씬 | [game-3d.md](../reference/game-3d.md) |
+| 그림·애니메이션·파티클·후처리·빛 | [game-art.md](../reference/game-art.md) |
+| 씬·일시정지·UI·터치·대사·다국어 | [game-flow.md](../reference/game-flow.md) |
+| 폴더 구조 전체·에셋 가져오기·커뮤니티 게임 | [game-folder.md](../reference/game-folder.md) |
+| 실제로 쓴 예 | 다른 `games/<id>/` (llms.txt 에 게임마다 쓰는 엔진 기능 목록) |

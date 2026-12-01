@@ -43,7 +43,7 @@ export const MODEL_EXTS = [".glb", ".gltf", ".bin", ".png", ".jpg", ".jpeg"];
 export const COMPONENTS_FILE = "components.gen.ts";
 /** 시스템 목록 (생성물): 빌트인 + game.json 이 use 로 켠 기능 모듈만 + 게임 전용 시스템(systems.ts 의 systems). index.ts·main.ts 가 이것을 쓴다 */
 export const SYSTEMS_FILE = "systems.gen.ts";
-export const PART_NAME = /^[a-z0-9_]+$/; // 소문자 snake_case (docs/rules/naming.md, 대소문자만 다른 파일이 OS 마다 다르게 동작하지 않게)
+export const PART_NAME = /^[a-z0-9_]+$/; // 소문자 snake_case (docs/rules/engine.md "이름", 대소문자만 다른 파일이 OS 마다 다르게 동작하지 않게)
 const BOM = /^﻿/;
 
 const readJson = (p: string): unknown => JSON.parse(readFileSync(p, "utf8").replace(BOM, ""));

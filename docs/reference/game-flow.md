@@ -1,6 +1,6 @@
 # 씬과 화면 흐름
 
-> 씬·씬 겹치기(일시정지·인벤토리·대화창)·UI·터치 조작·키 재설정·대사·다국어 글을 쓸 때 읽는다. 필드는 `schema/game.schema.md`, 시스템(`sceneChange`·`focus`·`dialogue` 등)은 `schema/systems.md`. 그 밖의 기능은 [game-2d.md](game-2d.md).
+> **찾아보기 문서 (필수 아님)**: 그 기능에서 막힐 때만 연다. 씬·씬 겹치기(일시정지·인벤토리·대화창)·UI·터치 조작·키 재설정·대사·다국어 글을 쓸 때 읽는다. 필드는 `schema/game.schema.md`, 시스템(`sceneChange`·`focus`·`dialogue` 등)은 `schema/systems.md`. 그 밖의 기능은 [game-2d.md](game-2d.md).
 
 ## 씬
 - `scenes` + `startScene`: 씬은 `world/tilemap/initial/systems/hud/camera/bgm` 등을 덮어쓰고, 들어갈 때 엔티티를 새로 만들고 `vars` 를 덮어쓴다 (나머지 vars 는 이어짐). 전환은 `sceneChange`, 게임 시스템의 `ctx.goto`, 씬의 `onWin`/`onLose` (전환 시 `scene` 이벤트). 씬에 들어온 뒤 `afterTicks`(기본 20) 동안은 `action` 도 받지 않으므로 테스트·봇은 그 뒤에 누른다.

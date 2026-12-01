@@ -1,6 +1,6 @@
 # game.json 그림과 연출
 
-> 스프라이트(픽셀아트·PNG·벡터·뼈대)·모습(`look`)·트윈·애니메이션·파티클·배경 연출·아트 품질. 필드는 `schema/game.schema.md`, 빌트인 컴포넌트(`look`·`flash`·`glow`·`emitter` 등)는 `schema/systems.md`. 나머지는 [game-2d.md](game-2d.md).
+> **찾아보기 문서 (필수 아님)**: 그 기능에서 막힐 때만 연다. 스프라이트(픽셀아트·PNG·벡터·뼈대)·모습(`look`)·트윈·애니메이션·파티클·배경 연출·아트 품질. 필드는 `schema/game.schema.md`, 빌트인 컴포넌트(`look`·`flash`·`glow`·`emitter` 등)는 `schema/systems.md`. 나머지는 [game-2d.md](game-2d.md).
 
 - `sprites` 는 문자 픽셀아트(`pixels` + `palette`), 가져온 PNG 조각(`images/<이름>.png` 의 `frame`), 벡터(`size` 상자 + `shapes`: 선·원·채운 다각형, 네온·플랫용, `games/barrage`·`breakout`), 뼈대 중 하나다. 프리팹/타일의 `sprite` 로 참조한다. 그린 그림·일러스트 PNG 는 `"smooth": true` (없으면 도트처럼 선명하게, 밉맵이 없어 많이 줄이지 않는다). 다각형은 점 3개 이상, 오목 가능, 변 엇갈림·맞닿음 금지.
 - 크기: 타일은 타일 크기로 늘려 그리고, 프리팹은 원래 크기(픽셀아트 격자·PNG `frame`·벡터 `size`) 그대로 collider 의 가로 가운데·아래쪽에 맞춰 그린다 (배율 없음: 다른 크기는 `<이름>_big` 스프라이트를 따로 둔다). 9분할 `slice` 그림은 엔티티 sprite 로만 쓰고 collider 상자를 채운다 (`games/bastion`). 왼쪽으로 움직이면 자동 좌우 반전.

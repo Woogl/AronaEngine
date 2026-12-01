@@ -1,7 +1,7 @@
-// 에이전트 문서 크기 예산 검사 (`npm run docs:size`, CI 에서 실행). 넘으면 실패한다.
-// 예산은 "작업 하나에서 읽는 문서 묶음"(BUNDLES)마다 잰다: AGENTS.md + 그 작업의 생성 문서(시스템 카탈로그·스키마 요약) + 그 작업의 주제 문서.
-// 2D 게임을 만드는 세션은 3D 문서를 읽지 않고, 3D 게임을 만드는 세션은 2D 그림·타일맵 문서와 2D 전용 시스템(schema/systems-2d.md)을 읽지 않는다 (컴포넌트·입력 같은 기본 기능 문서 game-2d.md 는 읽는다). 묶음마다 같은 예산 안이어야 하고, 모든 주제 문서는 어느 묶음엔가 들어야 한다.
-// AGENTS.md 는 핵심 규칙 + 목차만 둔다: 줄 수·토큰 상한을 따로 두고, 목차 링크가 docs/rules/ 의 모든 주제 문서를 가리키는지 본다. 주제 문서는 파일마다 상한도 있다.
+// 에이전트 문서 크기 검사 (`npm run docs:size`, CI 에서 실행). 넘으면 실패한다.
+// 문서는 두 갈래다. "꼭 읽을 문서" = AGENTS.md + docs/rules/ (작업마다 읽는 묶음 BUNDLES, 작게 둔다). "찾아보기" = docs/reference/ + 생성 문서 schema/ (막힐 때 필요한 것만 연다).
+// 꼭 읽을 묶음마다 READ_BUDGET 안이어야 하고 모든 docs/rules 문서는 어느 묶음엔가 든다. 찾아보기는 파일마다 상한과 전체 합 상한(REFERENCE_BUDGET)을 둔다.
+// AGENTS.md 는 핵심 규칙 + 목차만: 줄 수·토큰 상한, 목차가 docs/rules/ 의 모든 문서를 가리키는지 본다. docs/reference/ 의 모든 문서는 docs/rules/game.md 의 찾아보기 표가 가리켜야 한다.
 // 토큰 수는 의존성 없는 근사치다: ASCII 4글자 = 1토큰, 그 밖의 글자(한글 등) 1글자 = 1토큰. 실제 토크나이저보다 약간 넉넉하게(크게) 잡힌다.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -10,14 +10,22 @@ import { allSystems, modules } from "./modules.ts";
 import { apiMarkdown } from "./api-doc.ts";
 import { systemsMarkdown } from "../engine/sim/catalog.ts";
 
-export const BUDGET_TOKENS = 40_000;
-/** AGENTS.md 상한: 한 화면 남짓. 넘으면 자세한 내용을 주제 문서로 옮긴다 */
+/** 꼭 읽을 문서 묶음 하나(AGENTS.md·CLAUDE.md + 그 작업의 docs/rules 문서)의 상한 */
+export const READ_BUDGET = 10_000;
+/** 찾아보기(docs/reference/ + 생성 문서 schema/, api.md 제외) 전체 합의 상한 */
+export const REFERENCE_BUDGET = 40_000;
+/** AGENTS.md 상한: 한 화면 남짓 */
 export const AGENTS_MAX_LINES = 60;
 export const AGENTS_MAX_TOKENS = 2_500;
-/** 주제 문서 하나의 상한. 넘으면 주제를 쪼갠다 */
+/** 문서 하나(docs/rules·docs/reference)의 상한. 넘으면 주제를 쪼갠다 */
 export const TOPIC_MAX_TOKENS = 4_000;
+/** 생성 문서 하나(시스템 카탈로그·스키마 요약)의 상한 */
+export const GENERATED_MAX_TOKENS = 12_000;
 export const TOPIC_DIR = "docs/rules";
-/** API 레퍼런스(schema/api.md) 상한. 이름으로 찾아 필요한 줄만 읽는 표라 예산 합계에는 넣지 않고 따로 막는다 */
+export const REFERENCE_DIR = "docs/reference";
+/** 찾아보기 표가 있는 문서: docs/reference/ 의 모든 문서를 가리켜야 한다 */
+export const REFERENCE_INDEX = "docs/rules/game.md";
+/** API 레퍼런스(schema/api.md) 상한. 이름으로 찾아 필요한 줄만 읽는 표라 찾아보기 합계에는 넣지 않고 따로 막는다 */
 export const API_MAX_TOKENS = 8_000;
 
 export function estimateTokens(text: string): number {
@@ -27,44 +35,53 @@ export function estimateTokens(text: string): number {
   return Math.ceil(ascii / 4) + other;
 }
 
-/** 3D 게임을 만들 때만 읽는 생성 문서 (schema/systems-3d.md·game-3d.schema.md) */
-const GEN_3D = ["3D 시스템 카탈로그 (schema/systems-3d.md)", "3D 스키마 요약 (schema/game-3d.schema.md)"];
-
-/** 2D 게임을 만들 때만 읽는 생성 문서 (schema/systems-2d.md) */
-const GEN_2D = ["2D 시스템 카탈로그 (schema/systems-2d.md)"];
-
-/** 작업 묶음: 이름 → 그 작업에서 읽지 않는 주제 문서(skipTopics)·생성 문서(skipGenerated). 나머지는 모두 읽는다 */
-export const BUNDLES: Record<string, { skipTopics: string[]; skipGenerated: string[] }> = {
-  "2D 게임": { skipTopics: ["game-3d.md"], skipGenerated: GEN_3D },
-  "3D 게임": { skipTopics: ["game-art.md", "game-tiles.md"], skipGenerated: GEN_2D },
+/** 꼭 읽을 묶음: 작업 이름 → 읽는 docs/rules 문서. AGENTS.md·CLAUDE.md 는 모든 묶음에 든다 */
+export const BUNDLES: Record<string, string[]> = {
+  "게임 만들기": ["game.md", "code.md", "testing.md", "merge.md"],
+  "엔진 코드": ["engine.md", "code.md", "testing.md", "merge.md"],
 };
 
-export function docParts(): { name: string; text: string }[] {
+/** 찾아보기 생성 문서 (schema/) */
+export function generatedParts(): { name: string; text: string }[] {
   const schema = gameSchema(allSystems);
   return [
-    { name: "AGENTS.md", text: readFileSync("AGENTS.md", "utf8") },
-    { name: "CLAUDE.md", text: readFileSync("CLAUDE.md", "utf8") },
-    { name: "시스템 카탈로그 (schema/systems.md)", text: systemsMarkdown(modules) },
-    { name: "스키마 요약 (schema/game.schema.md)", text: schemaSummary(schema) },
-    { name: GEN_3D[0], text: systemsMarkdown(modules, "3d") },
-    { name: GEN_3D[1], text: schemaSummary(schema, "3d") },
-    { name: GEN_2D[0], text: systemsMarkdown(modules, "2d") },
+    { name: "schema/systems.md", text: systemsMarkdown(modules) },
+    { name: "schema/game.schema.md", text: schemaSummary(schema) },
+    { name: "schema/systems-3d.md", text: systemsMarkdown(modules, "3d") },
+    { name: "schema/game-3d.schema.md", text: schemaSummary(schema, "3d") },
+    { name: "schema/systems-2d.md", text: systemsMarkdown(modules, "2d") },
   ];
 }
 
-/** 묶음별 합계와 예산 오류. parts = 생성 문서를 포함한 기본 문서 [이름, 토큰], topics = 주제 문서 [파일 이름, 토큰] */
-export function bundleErrors(parts: [string, number][], topics: [string, number][], bundles = BUNDLES): { totals: Record<string, number>; errors: string[] } {
+/** 묶음별 합계와 예산 오류. base = 모든 묶음에 드는 토큰(AGENTS.md·CLAUDE.md), topics = docs/rules 문서 [파일 이름, 토큰] */
+export function bundleErrors(base: number, topics: [string, number][], bundles = BUNDLES): { totals: Record<string, number>; errors: string[] } {
   const totals: Record<string, number> = {};
   const errors: string[] = [];
-  const sum = (list: [string, number][], skip: string[]) => list.reduce((s, [name, tokens]) => (skip.includes(name) ? s : s + tokens), 0);
-  for (const [name, b] of Object.entries(bundles)) {
-    const total = (totals[name] = sum(parts, b.skipGenerated) + sum(topics, b.skipTopics));
-    if (total > BUDGET_TOKENS) errors.push(`"${name}" 작업 묶음의 문서가 예산을 ${total - BUDGET_TOKENS} 토큰 넘었다 (${total} / ${BUDGET_TOKENS}). 중복을 줄이거나 덜 중요한 설명을 코드 주석으로 옮긴다.`);
-    for (const t of b.skipTopics) if (!topics.some(([n]) => n === t)) errors.push(`"${name}" 묶음이 빼는 주제 문서 ${TOPIC_DIR}/${t} 가 없다 (BUNDLES 를 고친다).`);
-    for (const g of b.skipGenerated) if (!parts.some(([n]) => n === g)) errors.push(`"${name}" 묶음이 빼는 생성 문서 "${g}" 가 없다 (BUNDLES 를 고친다).`);
+  for (const [name, read] of Object.entries(bundles)) {
+    let total = base;
+    for (const t of read) {
+      const found = topics.find(([n]) => n === t);
+      if (found) total += found[1];
+      else errors.push(`"${name}" 묶음이 읽는 ${TOPIC_DIR}/${t} 가 없다 (BUNDLES 를 고친다).`);
+    }
+    totals[name] = total;
+    if (total > READ_BUDGET) errors.push(`"${name}" 작업에서 꼭 읽을 문서가 상한을 ${total - READ_BUDGET} 토큰 넘었다 (${total} / ${READ_BUDGET}). 기능 설명은 ${REFERENCE_DIR}/ 나 코드·스키마 설명으로 옮긴다.`);
   }
-  for (const [t] of topics) if (Object.values(bundles).every((b) => b.skipTopics.includes(t))) errors.push(`${TOPIC_DIR}/${t} 가 어느 작업 묶음에도 들어 있지 않다 (예산을 재지 않는 문서가 된다).`);
+  for (const [t] of topics) if (!Object.values(bundles).some((read) => read.includes(t))) errors.push(`${TOPIC_DIR}/${t} 가 어느 작업 묶음에도 들어 있지 않다 (꼭 읽을 문서가 아니면 ${REFERENCE_DIR}/ 로 옮긴다).`);
   return { totals, errors };
+}
+
+/** 찾아보기 오류: 파일마다 상한, 전체 합 상한, 찾아보기 표(index 글)가 모든 docs/reference 문서를 가리키는지. refs = docs/reference 문서 [파일 이름, 토큰], generated = 생성 문서 [이름, 토큰] */
+export function referenceErrors(refs: [string, number][], generated: [string, number][], index: string): { total: number; errors: string[] } {
+  const errors: string[] = [];
+  for (const [n, tokens] of refs) {
+    if (tokens > TOPIC_MAX_TOKENS) errors.push(`${REFERENCE_DIR}/${n} 가 ${tokens} 토큰이다 (상한 ${TOPIC_MAX_TOKENS}). 주제를 쪼갠다.`);
+    if (!index.includes(`(../reference/${n})`)) errors.push(`${REFERENCE_DIR}/${n} 가 ${REFERENCE_INDEX} 의 찾아보기 표에 없다 (찾을 수 있어야 한다).`);
+  }
+  for (const [n, tokens] of generated) if (tokens > GENERATED_MAX_TOKENS) errors.push(`${n} 가 ${tokens} 토큰이다 (상한 ${GENERATED_MAX_TOKENS}). 설명을 짧게 쓴다.`);
+  const total = [...refs, ...generated].reduce((s, [, t]) => s + t, 0);
+  if (total > REFERENCE_BUDGET) errors.push(`찾아보기 문서 합계가 상한을 ${total - REFERENCE_BUDGET} 토큰 넘었다 (${total} / ${REFERENCE_BUDGET}). 중복을 줄인다.`);
+  return { total, errors };
 }
 
 /** AGENTS.md 길이·목차 검사. topics = docs/rules 안의 .md 파일 이름, exists = 링크 대상 경로가 있는지 */
@@ -76,7 +93,7 @@ export function agentsErrors(agents: string, topics: string[], exists: (path: st
   if (tokens > AGENTS_MAX_TOKENS) errs.push(`AGENTS.md 가 ${tokens} 토큰이다 (상한 ${AGENTS_MAX_TOKENS}). 자세한 내용을 ${TOPIC_DIR}/ 주제 문서로 옮긴다.`);
   const links = [...agents.matchAll(/\]\(([^)#\s]+)[^)]*\)/g)].map((m) => m[1]!);
   for (const l of links) if (!exists(l)) errs.push(`AGENTS.md 의 링크 ${l} 가 가리키는 파일이 없다.`);
-  for (const t of topics) if (!links.includes(`${TOPIC_DIR}/${t}`)) errs.push(`${TOPIC_DIR}/${t} 가 AGENTS.md 목차에 없다 (주제 문서는 목차에서 찾을 수 있어야 한다).`);
+  for (const t of topics) if (!links.includes(`${TOPIC_DIR}/${t}`)) errs.push(`${TOPIC_DIR}/${t} 가 AGENTS.md 목차에 없다 (꼭 읽을 문서는 목차에서 찾을 수 있어야 한다).`);
   return errs;
 }
 
@@ -86,23 +103,33 @@ export function topicErrors(name: string, text: string): string[] {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const parts = docParts().map((p) => ({ ...p, tokens: estimateTokens(p.text) }));
-  for (const p of parts) console.log(`${String(p.tokens).padStart(7)}  ${p.name}`);
-  const topics = readdirSync(TOPIC_DIR).filter((f) => f.endsWith(".md")).sort();
-  const errs = agentsErrors(parts[0]!.text, topics, existsSync);
-  console.log(`  AGENTS.md ${parts[0]!.text.split("\n").length}줄 / 상한 ${AGENTS_MAX_LINES}, ${parts[0]!.tokens} 토큰 / 상한 ${AGENTS_MAX_TOKENS}`);
+  const md = (dir: string) => readdirSync(dir).filter((f) => f.endsWith(".md")).sort();
+  const agents = readFileSync("AGENTS.md", "utf8");
+  const base = estimateTokens(agents) + estimateTokens(readFileSync("CLAUDE.md", "utf8"));
+  const topics = md(TOPIC_DIR);
+  const errs = agentsErrors(agents, topics, existsSync);
+  console.log(`  AGENTS.md ${agents.split("\n").length}줄 / 상한 ${AGENTS_MAX_LINES}, ${estimateTokens(agents)} 토큰 / 상한 ${AGENTS_MAX_TOKENS}`);
+  console.log("꼭 읽을 문서");
   const sized: [string, number][] = [];
   for (const t of topics) {
     const text = readFileSync(`${TOPIC_DIR}/${t}`, "utf8");
     sized.push([t, estimateTokens(text)]);
-    console.log(`${String(estimateTokens(text)).padStart(7)}  ${TOPIC_DIR}/${t} (주제 문서, 상한 ${TOPIC_MAX_TOKENS})`);
+    console.log(`${String(estimateTokens(text)).padStart(7)}  ${TOPIC_DIR}/${t} (상한 ${TOPIC_MAX_TOKENS})`);
     errs.push(...topicErrors(t, text));
   }
-  const { totals, errors } = bundleErrors(parts.map((p) => [p.name, p.tokens]), sized);
-  for (const [name, total] of Object.entries(totals)) console.log(`${String(total).padStart(7)}  "${name}" 작업 묶음 합계 / 예산 ${BUDGET_TOKENS} (${Math.round((total / BUDGET_TOKENS) * 100)}%)`);
+  const { totals, errors } = bundleErrors(base, sized);
+  for (const [name, total] of Object.entries(totals)) console.log(`${String(total).padStart(7)}  "${name}" 묶음 합계 (AGENTS.md·CLAUDE.md 포함) / 상한 ${READ_BUDGET}`);
   errs.push(...errors);
+  console.log("찾아보기 (필요할 때만)");
+  const refs: [string, number][] = md(REFERENCE_DIR).map((f) => [f, estimateTokens(readFileSync(`${REFERENCE_DIR}/${f}`, "utf8"))]);
+  const generated: [string, number][] = generatedParts().map((p) => [p.name, estimateTokens(p.text)]);
+  for (const [n, t] of refs) console.log(`${String(t).padStart(7)}  ${REFERENCE_DIR}/${n} (상한 ${TOPIC_MAX_TOKENS})`);
+  for (const [n, t] of generated) console.log(`${String(t).padStart(7)}  ${n} (상한 ${GENERATED_MAX_TOKENS})`);
+  const ref = referenceErrors(refs, generated, readFileSync(REFERENCE_INDEX, "utf8"));
+  console.log(`${String(ref.total).padStart(7)}  찾아보기 합계 / 상한 ${REFERENCE_BUDGET}`);
+  errs.push(...ref.errors);
   const api = estimateTokens(apiMarkdown());
-  console.log(`${String(api).padStart(7)}  schema/api.md (찾아보는 표, 예산 밖, 상한 ${API_MAX_TOKENS})`);
+  console.log(`${String(api).padStart(7)}  schema/api.md (이름으로 찾는 표, 상한 ${API_MAX_TOKENS})`);
   if (api > API_MAX_TOKENS) errs.push(`schema/api.md 가 ${api} 토큰이다 (상한 ${API_MAX_TOKENS}). 공개 API 를 줄이거나 주석을 짧게 쓴다.`);
   if (errs.length) {
     console.error(errs.join("\n"));

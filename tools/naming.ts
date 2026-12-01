@@ -1,11 +1,12 @@
 // 코드 이름 규칙 검사 (`npm run naming`, CI): 파일은 케밥, 타입은 PascalCase, 함수·변수는 camelCase, 모듈 최상위 상수만 UPPER_SNAKE.
-// game.json 데이터 이름(snake_case 등)은 validateDef 가 검사한다 (npm test·sim). 규칙 원본: docs/rules/naming.md.
+// game.json 데이터 이름(snake_case 등)은 validateDef 가 검사한다 (npm test·sim). 규칙 원본: docs/rules/engine.md "이름".
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { GAME_ROOTS } from "../engine/test/game-dirs.ts";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { codeOnly } from "./lint.ts";
-import { NAME_RULES } from "../engine/sim/validate.ts";
+import { NAME_RULES, paramNameErrors } from "../engine/sim/validate.ts";
+import { allSystems } from "./modules.ts";
 
 const PASCAL = /^[A-Z][a-zA-Z0-9]*$/;
 const UPPER_SNAKE = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
@@ -61,8 +62,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       errs.push(...namingErrors(f, readFileSync(f, "utf8")));
     }
   }
+  errs.push(...paramNameErrors(allSystems)); // 빌트인·모든 기능 모듈 (게임 시스템 파라미터 이름은 자유)
   if (errs.length) {
-    console.error(`이름 규칙 오류 ${errs.length}개 (docs/rules/naming.md):\n` + errs.map((e) => `  - ${e}`).join("\n"));
+    console.error(`이름 규칙 오류 ${errs.length}개 (docs/rules/engine.md "이름"):\n` + errs.map((e) => `  - ${e}`).join("\n"));
     process.exit(1);
   }
   console.log("이름 규칙 OK");

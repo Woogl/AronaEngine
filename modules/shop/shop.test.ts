@@ -49,7 +49,7 @@ const def = (id = "shop"): GameDef => ({
         sold: "sold",
         bye: "bye",
         choice: "chose",
-        buy: "buy",
+        buyEvent: "buy",
       },
     },
   ],

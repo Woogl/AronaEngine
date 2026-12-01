@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "cinder-oath",
   "title": "Cinder Oath",
   "description": "잿불 맹세를 지키러 해골이 지키는 골짜기와 폐허를 넘는 3D 소울라이크.",
