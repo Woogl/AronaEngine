@@ -31,7 +31,7 @@
         "sold": "shop_sold",
         "bye": "shop_bye",
         "choice": "chose",
-        "buy": "buy"
+        "buyEvent": "buy"
       }
     },
     {

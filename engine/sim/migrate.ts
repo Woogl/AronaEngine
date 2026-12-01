@@ -2,7 +2,7 @@
 // 조립(`npm run assemble`)이 읽을 때마다 메모리에서 올리므로 옛 game.json 도 그대로 돈다. 파일을 고쳐 쓰는 것은 `npm run migrate`.
 
 /** 지금 엔진이 읽는 game.json 형식 버전. 형식을 바꾸는 PR 이 1 올리고 MIGRATIONS 에 그 전 버전에서 올리는 함수를 더한다 */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /** 조립 전 정의(game.json + 항목 파일을 합친 것, 가져온 그림·Tiled 맵은 아직 이름만)를 한 버전 올린다. 받은 객체를 고쳐도 된다 */
 export type Migration = (def: Record<string, unknown>) => Record<string, unknown>;
@@ -113,8 +113,22 @@ function hurtLift(def: Record<string, unknown>): Record<string, unknown> {
   return def;
 }
 
+/** 5 → 6: 내는 이벤트 파라미터 이름은 `event`·`xxxEvent` 다 (npm run naming 이 검사). shop 의 buy 가 buyEvent 로 바뀌었다 */
+function shopBuyEvent(def: Record<string, unknown>): Record<string, unknown> {
+  for (const holder of [def, ...Object.values(rec(def.scenes)).map(rec)]) {
+    if (!Array.isArray(holder.systems)) continue;
+    for (const x of holder.systems as unknown[]) {
+      const s = rec(x), w = rec(s.with);
+      if (s.use !== "shop" || !Object.hasOwn(w, "buy")) continue;
+      w.buyEvent = w.buy;
+      delete w.buy;
+    }
+  }
+  return def;
+}
+
 /** 버전 N → N+1 로 올리는 함수 (키 = N) */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: dialogueKitToPrefabs, 2: dropDaily, 3: spawnerBox, 4: hurtLift };
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: dialogueKitToPrefabs, 2: dropDaily, 3: spawnerBox, 4: hurtLift, 5: shopBuyEvent };
 
 /** 정의를 target 버전까지 올린다. 이미 그 버전이면 그대로 돌려준다. 버전이 없거나 엔진보다 새것이거나 올릴 길이 없으면 errors 에 */
 export function migrateDef(

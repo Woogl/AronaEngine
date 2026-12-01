@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "bayline",
   "title": "Bayline",
   "description": "항구 도시를 걸어 다니다 아무 차에나 올라타 거리를 달리는 오픈 월드.",

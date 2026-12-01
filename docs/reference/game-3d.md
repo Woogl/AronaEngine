@@ -1,6 +1,6 @@
 # game.json 3D 기능
 
-> 3D 씬을 쓸 때만 읽는다. 필드는 `schema/game-3d.schema.md`, 3D 시스템·컴포넌트는 `schema/systems-3d.md` (생성물). 폴더 구조는 [game.md](game.md), 씬·UI 는 [game-flow.md](game-flow.md).
+> **찾아보기 문서 (필수 아님)**: 그 기능에서 막힐 때만 연다. 필드는 `schema/game-3d.schema.md`, 3D 시스템·컴포넌트는 `schema/systems-3d.md` (생성물). 폴더 구조는 [game.md](../rules/game.md), 씬·UI 는 [game-flow.md](game-flow.md).
 
 - **좌표:** 2D 의 `pos`(x·y)가 그대로 **바닥 평면**이고 높이 z 만 더한다 (위가 +, y 는 카메라 쪽, 단위는 월드 px). 2D 장치([game-2d.md](game-2d.md))를 그대로 쓴다. 각도도 2D 와 같다: 위에서 보아 시계 방향, 0 = +x.
 - **높이는 선택 컴포넌트:** 빌트인 `height` 를 붙인 엔티티만 높이를 갖고, 없으면 바닥(z 0)이다. `pos` 는 가운데지만 `height.z` 는 발이다.

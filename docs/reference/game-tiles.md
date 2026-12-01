@@ -1,6 +1,6 @@
 # game.json 타일맵·2D 물리
 
-> 필드는 `schema/game.schema.md` 의 `tilemap`, 시스템 파라미터는 `schema/systems.md` (`moveAndCollide`·`rigid` 같은 2D 전용은 `schema/systems-2d.md`). 기본 기능은 [game-2d.md](game-2d.md).
+> **찾아보기 문서 (필수 아님)**: 그 기능에서 막힐 때만 연다. 필드는 `schema/game.schema.md` 의 `tilemap`, 시스템 파라미터는 `schema/systems.md` (`moveAndCollide`·`rigid` 같은 2D 전용은 `schema/systems-2d.md`). 기본 기능은 [game-2d.md](game-2d.md).
 
 - `tilemap`: `rows` 문자열 그리드 + `legend`, 한 칸 `tileSize` px. 열 수·줄 수 × `tileSize` = world 크기 (검증기가 확인). 경사(`slope`)는 solid 가 아니고, 오르막 꼭대기 옆에 solid 칸을 두면 걸리지 않고 올라선다. `tags` 는 게임 규칙이 `tileAt(ctx.def, tx, ty).tags` 로 읽는다. 시야 `raycast` (`engine/sim/tilemap.ts`). 벽을 돌아가는 길은 game.json(씬) `nav` + `ctx.path(from, to)`: solid 칸을 피하고, `nav.radius` 는 걷는 몸의 반지름 (`cell` 은 반지름보다 작게, 틈이 좁으면 2~4), 예: `games/last-lantern` 의 seeker. 수천 엔티티가 한 목표로 갈 때는 `ctx.flow(from, to)` (향할 쪽), 겹침 풀기는 빌트인 `separate`, 둘레 찾기는 `nearGrid` (예: `games/warhost`). `prefab` 문자는 시작 시 그 칸 **중심**에 엔티티를 스폰하는 마커 (`sprite`·`color` 를 함께 주면 바닥도 그린다). 타일 `sprite` 는 애니메이션 이름도 된다.
 - 오토타일 `"autotile": { "join": "/", "rules": [{ "if": "0***", "sprite": "grass_top" }] }`: 처음 맞는 규칙의 그림 (없으면 `sprite`). `if` 는 이웃 위·오른쪽·아래·왼쪽 4글자나 위부터 시계 방향 8글자, `1` 같은 무리(같은 문자·`join`·맵 밖)·`0` 아님·`*` 무엇이든.

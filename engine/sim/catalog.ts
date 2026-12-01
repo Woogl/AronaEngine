@@ -29,7 +29,7 @@ export function systemsMarkdown(modules: ModuleInfo[], topic?: Topic): string {
     return own.length ? [`### ${m.name} (\`modules/${m.name}\`) ${m.doc}`, ...own.map(line)] : [];
   });
   const components = `빌트인 컴포넌트 (선언 없이 사용): ${Object.entries(BUILTIN_COMPONENTS).filter(mine).map(([k, c]) => `${k}${JSON.stringify(c.fields)} ${c.doc}`).join(" / ")}`;
-  const intro = { "3d": ["3D", "3D 씬(camera.orbit)에서 쓰는 것만 모았다. 표기와 나머지 시스템은 schema/systems.md, 쓰는 법은 docs/rules/game-3d.md."], "2d": ["2D", "2D 씬(타일맵·2D 물리)에서만 쓰는 것을 모았다 (3D 씬은 move3d·rigid3d). 표기와 나머지 시스템은 schema/systems.md, 쓰는 법은 docs/rules/game-tiles.md."] };
+  const intro = { "3d": ["3D", "3D 씬(camera.orbit)에서 쓰는 것만 모았다. 표기와 나머지 시스템은 schema/systems.md, 쓰는 법은 docs/reference/game-3d.md."], "2d": ["2D", "2D 씬(타일맵·2D 물리)에서만 쓰는 것을 모았다 (3D 씬은 move3d·rigid3d). 표기와 나머지 시스템은 schema/systems.md, 쓰는 법은 docs/reference/game-tiles.md."] };
   if (topic) return [`# ${intro[topic][0]} 시스템 카탈로그 (자동 생성: npm run schema)`, "", intro[topic][1], "", ...lines, ...mods, "", components, ""].join("\n");
   return [
     "# 빌트인 시스템 카탈로그 (자동 생성: npm run schema)",

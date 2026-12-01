@@ -119,3 +119,14 @@ test("4 → 5: hurt 의 knockback 은 hurt 뒤 knockback 모듈의 lift 로 (tag
   assert.deepEqual(scenes.two.systems[2], { use: "knockback", with: { tag: "diver", on: "ow", speed: 0, ticks: 0, lift: 9 } });
   assert.deepEqual(scenes.three.systems, [{ use: "hurt", with: { on: "nobody", invulnTicks: 5, knockback: 9, event: "ow" } }], "고를 것을 못 찾으면 그대로 둬 검증기가 알린다");
 });
+
+test("5 → 6: shop 의 buy 는 buyEvent 로 (게임과 씬의 systems 모두, 다른 시스템의 buy 는 그대로)", () => {
+  const r = migrateDef({
+    schemaVersion: 5,
+    systems: [{ use: "shop", with: { choice: "pick", buy: "bought" } }, { use: "mine", with: { buy: "keep" } }],
+    scenes: { talk: { systems: [{ use: "shop", with: { buy: "paid" } }] } },
+  });
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.def.systems, [{ use: "shop", with: { choice: "pick", buyEvent: "bought" } }, { use: "mine", with: { buy: "keep" } }]);
+  assert.deepEqual(r.def.scenes, { talk: { systems: [{ use: "shop", with: { buyEvent: "paid" } }] } });
+});
