@@ -12,9 +12,9 @@ const BOM = new RegExp("^" + String.fromCharCode(0xfeff)); // 일부 Windows 편
 
 const FOLDERS: Record<string, string> = {
   "engine": "엔진. 폴더가 곧 층: sim/ 결정론 시뮬레이션(DOM 모름) · browser/ 렌더·소리·입력 · test/ 계약 테스트 (tools/deps.ts)",
-  modules: "기능 모듈: 게임 행동 하나씩(점프 조작·순찰·밟기·스폰 등), game.json 의 use 로 켠다 (docs/rules/code.md)",
+  modules: "기능 모듈: 게임 행동 하나씩(점프 조작·순찰·밟기·스폰 등), game.json 의 use 로 켠다 (docs/rules/engine.md)",
   tools: "npm 스크립트로 돌리는 CLI·검사기 (package.json scripts)",
-  games: "샘플 게임: 게임 하나 = 폴더 하나 (구조: docs/rules/game.md 게임 폴더 구조)",
+  games: "샘플 게임: 게임 하나 = 폴더 하나 (구조: docs/reference/game-folder.md)",
   community: "커뮤니티 게임: 다른 사람이 PR 로 올린 게임, 구조는 games/ 와 같다 (CONTRIBUTING.md)",
   "games-local": "로컬 전용 게임: 공개할 수 없는 에셋을 쓰는 게임, 구조는 games/ 와 같다 (.gitignore, 저장소에 없음)",
 };
@@ -69,7 +69,7 @@ export function codeMap(): MapResult {
     out.push(`  ${id}/ — ${String(def.title)}: ${String(def.description)}`);
     }
   }
-  out.push("  (게임 폴더 파일의 역할은 모든 게임이 같다: docs/rules/game.md 게임 폴더 구조)", "");
+  out.push("  (게임 폴더 파일의 역할은 모든 게임이 같다: docs/reference/game-folder.md)", "");
   return { text: out.join("\n"), missing, big };
 }
 

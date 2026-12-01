@@ -5,9 +5,9 @@ import { core, entities } from "./ecs.ts";
 import { runHeadless } from "./headless.ts";
 import { parseNotes } from "./music.ts";
 import { currentSprite } from "./draw.ts";
-import { emits, num, ref, system } from "./params.ts";
+import { arr, emits, num, ref, system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
-import { validateDef } from "./validate.ts";
+import { paramNameErrors, validateDef } from "./validate.ts";
 import { createState, parseInput, sceneDef, step, hashState } from "./world.ts";
 import type { FrameAnimDef, GameDef, ParticleDef, SpriteDef, SystemRegistry, Vec } from "./types.ts";
 import { numVar } from "./vars.ts";
@@ -796,4 +796,13 @@ test("아이소 outside(bounds view): 화면 안팎은 투영한 자리로 잰�
   d.initial = [{ prefab: "cam", pos: { x: 100, y: 100 } }, { prefab: "hero", pos: { x: 140, y: 140 } }];
   const s = step(d, systems, createState(d, 1), []);
   assert.equal(s.events.filter((e) => e.type === "gone").length, 0);
+});
+
+test("이름 규칙: 내는 이벤트(emits) 파라미터 이름은 event 나 xxxEvent (듣는 ref 이벤트는 자유)", () => {
+  const ok = system({ event: emits(), hitEvent: emits(), on: ref("event") }, "ok", () => {});
+  const bad = system({ buy: emits(), all: arr(emits()) }, "bad", () => {});
+  assert.deepEqual(paramNameErrors({ ok }), []);
+  const errs = paramNameErrors({ bad }).join("\n");
+  assert.match(errs, /systems\.bad\.buy: 내는 이벤트/);
+  assert.match(errs, /systems\.bad\.all: 내는 이벤트/);
 });

@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "warhost",
   "title": "Warhost",
   "description": "수백 명씩 묶인 부대를 이끌어 수천의 해골 군세와 맞붙는 실시간 전술 전투.",
