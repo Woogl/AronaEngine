@@ -14,7 +14,7 @@ type Pt = { x: number; y: number };
 export function keysToward(s: State, dx: number, dy: number): string[] {
   const mag = len(dx, dy);
   if (mag < 1) return [];
-  const [fx, fy] = cosSin(Number(s.vars.camYaw));
+  const [fx, fy] = cosSin(Number(s.players[0].vars.camYaw));
   const f = (dx * fx + dy * fy) / mag, r = (dx * -fy + dy * fx) / mag;
   const out: string[] = [];
   if (f > 0.38) out.push("up");

@@ -13,23 +13,17 @@
     "up": {"keys":["ArrowUp","w"]},
     "down": {"keys":["ArrowDown","s"]},
     "ride": {"keys":["e","f","Enter"],"pad":["Y"],"label":"타기"},
-    "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]}
+    "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]},
+    "online": {"keys":["o"],"label":"온라인"}
   },
   "vars": {
-    "camYaw": 270,
-    "camFov": 56,
-    "camDist": 380,
-    "camPitch": 14,
     "titleYaw": 215,
-    "speed": "",
-    "hint": "",
     "money": 0,
     "done": 0,
     "goal": "",
     "clock": "",
     "say": "",
     "sayTicks": 0,
-    "meters": 0,
     "mission": -1,
     "next": 0,
     "step": 0,
@@ -37,6 +31,7 @@
     "lost": 0,
     "held": 0
   },
+  "players": {"count":2,"vars":{"camYaw":270,"camFov":56,"camDist":380,"camPitch":14,"speed":"","hint":"","meters":0}},
   "startScene": "title",
   "components": {
     "player": {},
@@ -78,7 +73,12 @@
       },
       "start": {"keys":"Space · 클릭으로 시작","touch":"화면을 탭해서 시작","pad":"A 버튼으로 시작"},
       "enter": {"keys":"E 로 타기","touch":"타기 버튼","pad":"Y 로 타기"},
-      "leave": {"keys":"E 로 내리기","touch":"타기 버튼으로 내리기","pad":"Y 로 내리기"}
+      "leave": {"keys":"E 로 내리기","touch":"타기 버튼으로 내리기","pad":"Y 로 내리기"},
+      "online": {
+        "keys": "멀리 있는 친구와 함께: O 를 눌러 온라인 방 열기",
+        "touch": "멀리 있는 친구와 함께: 온라인 버튼으로 방 열기",
+        "pad": "멀리 있는 친구와 함께: 키보드 O 로 온라인 방 열기"
+      }
     }
   },
   "animations": {
@@ -105,5 +105,6 @@
     "fail": {"file":"fail","volume":0.6}
   },
   "sfx": {"entered":"door","left":"shut","begun":"begin","stepped":"step","won":"win","failed":"fail"},
-  "music": {"play":{"file":"play","volume":0.5},"title":{"file":"title","volume":0.5}}
+  "music": {"play":{"file":"play","volume":0.5},"title":{"file":"title","volume":0.5}},
+  "online": "online"
 }

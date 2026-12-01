@@ -44,6 +44,7 @@ const camera = obj(
     fit: { ...obj({ margin: num, minZoom: num }, ["margin", "minZoom"]), description: "따라가는 엔티티 모두가 화면 안쪽 margin px 안에 들도록 줌을 줄인다 (minZoom 까지)" },
     rooms: { ...arr(obj({ x: num, y: num, width: num, height: num }, ["x", "y", "width", "height"])), description: "카메라가 머물 방(월드 px 사각형): 따라가는 엔티티(여럿이면 가운데)가 든 방 안에만 (없으면 월드, 겹친 곳에서는 지금 방)" },
     zoom: { ...str, description: "배율을 담은 vars 이름 (2 = 두 배로 크게, 바뀌면 부드럽게 따라감)" },
+    perPlayer: { type: "boolean", description: "플레이어마다 카메라: n번은 pawn.player 가 n 인 follow 엔티티를 따라가고, 변수 이름이 players.vars 면 그 플레이어의 값. 온라인은 기기마다 제 카메라로 그린다" },
     orbit,
     iso,
   },

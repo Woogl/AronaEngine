@@ -1,1 +1,5 @@
-{"$schema":"../../../schema/parts/prefabs.schema.json","collider":{"w":0,"h":0},"components":{"rig":{},"height":{}}}
+{
+  "$schema": "../../../schema/parts/prefabs.schema.json",
+  "collider": {"w":0,"h":0},
+  "components": {"rig":{},"height":{},"pawn":{"player":1}}
+}
