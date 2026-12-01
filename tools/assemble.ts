@@ -22,6 +22,7 @@ import { tiledToTilemap } from "./tiled.ts";
 import { parseGlb } from "../engine/browser/gltf.ts";
 import { modelBounds } from "../engine/browser/gltf-pose.ts";
 import { gltfToGlb } from "./gltf-pack.ts";
+import { modelErrors, pictureErrors } from "./import-check.ts";
 
 /** 파일 하나씩으로 나눌 수 있는 game.json 의 맵 항목 (폴더 이름 = 항목 이름): 엔진 항목 + 기능 모듈 데이터(dataMap, 예: dialogue 의 dialogues) */
 export const PART_DIRS: readonly string[] = ["components", "prefabs", "scenes", "sprites", "animations", "sounds", "music", "particles", ...dataDecls(allSystems).map((d) => d.key)];
@@ -193,6 +194,7 @@ function resolveModels(dir: string, def: Record<string, unknown>, errors: string
           return new Uint8Array(readFileSync(join(sub, uri)));
         });
         const model = parseGlb(bytes);
+        errors.push(...modelErrors(model, bytes.length).map((e) => `${path}: ${e}`));
         const b = modelBounds(model);
         models[name] = {
           src: `data:model/gltf-binary;base64,${Buffer.from(bytes).toString("base64")}`,
@@ -244,6 +246,7 @@ function resolveImages(dir: string, def: Record<string, unknown>, errors: string
         errors.push(`${path}: PNG 파일이 아니다`);
         continue;
       }
+      errors.push(...pictureErrors(new Uint8Array(bytes)).map((e) => `${path}: ${e}`));
       images[name] = { src: `data:image/png;base64,${bytes.toString("base64")}`, width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
     }
   for (const name of sheets) {
