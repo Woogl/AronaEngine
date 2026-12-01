@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { has, withSystemComponents } from "../../engine/sim/components.ts";
 import { entities } from "../../engine/sim/ecs.ts";
-import { len } from "../../engine/sim/math.ts";
+import { cosSin, len } from "../../engine/sim/math.ts";
 import { builtinSystems } from "../../engine/sim/systems.ts";
 import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { validateDef } from "../../engine/sim/validate.ts";
@@ -139,4 +139,36 @@ test("뒤에서 밀려 문을 지나친 차는 문에 닿은 것으로 치고 �
     left = Math.floor(c.pos.x / SIZE) !== 3 || Math.floor(c.pos.y / SIZE) !== 3;
   });
   assert.ok(left, "갈림길을 빠져나간다");
+});
+
+/** 차 c 의 몸(돌아간 long 40 × wide 24)이 (x, y) 의 10 × 10 사람 상자와 겹치는가 (분리축 넷) */
+const overlaps = (c: Entity, x: number, y: number) => {
+  const [c0, s0] = cosSin(Number(c.components.look.angle)), [cos, sin] = [Math.abs(c0), Math.abs(s0)], [dx, dy] = [x - c.pos.x, y - c.pos.y];
+  const along = Math.abs(dx * c0 + dy * s0), side = Math.abs(dy * c0 - dx * s0);
+  return Math.abs(dx) < 20 * cos + 12 * sin + 5 && Math.abs(dy) < 20 * sin + 12 * cos + 5 && along < 20 + 5 * (cos + sin) && side < 12 + 5 * (cos + sin);
+};
+
+test("굽는 차의 몸(돌아간 long × wide)은 사람의 몸 상자로 파고들지 않는다 (앞만 보는 yield 는 굽는 동안 옆에서 닿는 것을 못 본다)", () => {
+  // 왼쪽 세로 길을 북쪽으로 오던 차가 북서 모퉁이 칸에서 동쪽으로 굽는다. 사람은 굽는 안쪽·나가는 차로 가까이에 선다
+  const north = { components: { driver: { dir: 3, wx: 70, wy: 200, long: 40, wide: 24 }, look: { angle: -90 } }, collider: { w: 24, h: 40 } };
+  for (const [x, y] of [[95, 85], [100, 90], [105, 85], [125, 80], [135, 75]]) {
+    const def = game([{ prefab: "n", pos: { x: 70, y: 260 } }, { prefab: "walker", pos: { x, y } }], { count: 0 });
+    run({ ...def, prefabs: { ...def.prefabs, n: north } }, 180, (s) => assert.ok(!overlaps(cars(s)[0], x, y), `사람 (${x}, ${y}) 에 파고들었다`));
+  }
+});
+
+test("yieldTo 앞에 서서 patience 초를 넘게 기다리면 돌아서 맞은편 차로로 간다 (0 이면 계속 기다린다)", () => {
+  // a 는 갈림길 서쪽 칸에서 동쪽으로, 바로 앞 차로에 사람이 비키지 않고 서 있다
+  const go = (patience: number) => {
+    const def = cross([{ prefab: "a", pos: { x: 250, y: 350 + LANE } }, { prefab: "walker", pos: { x: 310, y: 350 + LANE } }], { a: east(300) });
+    let back = false, still = true;
+    run({ ...def, systems: def.systems.map((u) => (u.use === "traffic" ? { ...u, with: { ...u.with, patience } } : u)) }, 180, (s) => {
+      const a = cars(s)[0];
+      if (Math.abs(a.pos.x - 250) > 30) still = false;
+      if (Number(a.components.driver.dir) === 2 && a.pos.x < 200 && Math.abs(a.pos.y - 350 + LANE) < 2) back = true;
+    });
+    return { back, still };
+  };
+  assert.deepEqual(go(0), { back: false, still: true }, "patience 0 이면 계속 기다린다");
+  assert.deepEqual(go(1), { back: true, still: false }, "1초 넘게 기다리면 돌아서 맞은편 차로로 떠난다");
 });
