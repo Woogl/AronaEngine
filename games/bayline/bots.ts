@@ -140,6 +140,18 @@ export const tour: Policy = (s, def) => {
   const tm = def.scenes?.[s.scene]?.tilemap ?? def.tilemap;
   if (!tm || !("rows" in tm)) return [];
   if (entitiesWith(s, C.player).length) return boardNearest(s);
+  const stops = tourStops(tm.rows, tm.tileSize);
+  const to = stops[Math.floor(s.tick / (TOUR_SLOT * def.tickRate)) % stops.length], me = entitiesWith(s, C.avatar)[0];
+  if (!to || !me) return [];
+  return len(to.x - me.pos.x, to.y - me.pos.y) < tm.tileSize ? (Number(me.components.wheel?.speed ?? 0) > 30 ? ["down"] : []) : driveTo(s, def, to);
+};
+
+/** 순회 봇이 들를 곳 (타일맵마다 한 번만 구한다) */
+const tourCache = new WeakMap<readonly string[], Pt[]>();
+function tourStops(rows: readonly string[], size: number): Pt[] {
+  const hit = tourCache.get(rows);
+  if (hit) return hit;
+  const tm = { rows, tileSize: size };
   const stops: Pt[] = [];
   for (let gy = TOUR_STEP / 2, row = 0; gy < tm.rows.length; gy += TOUR_STEP, row++)
     for (let i = 0; i * TOUR_STEP + TOUR_STEP / 2 < tm.rows[0].length; i++) {
@@ -148,10 +160,9 @@ export const tour: Policy = (s, def) => {
       for (let y = gy - 4; y <= gy + 4; y++) for (let x = gx - 4; x <= gx + 4; x++) if (ROAD.test(tm.rows[y]?.[x] ?? " ") && len(x - gx, y - gy) < near) [best, near] = [{ x, y }, len(x - gx, y - gy)];
       if (best) stops.push({ x: (best.x + 0.5) * tm.tileSize, y: (best.y + 0.5) * tm.tileSize });
     }
-  const to = stops[Math.floor(s.tick / (TOUR_SLOT * def.tickRate)) % stops.length], me = entitiesWith(s, C.avatar)[0];
-  if (!to || !me) return [];
-  return len(to.x - me.pos.x, to.y - me.pos.y) < tm.tileSize ? (Number(me.components.wheel?.speed ?? 0) > 30 ? ["down"] : []) : driveTo(s, def, to);
-};
+  tourCache.set(rows, stops);
+  return stops;
+}
 
 type Step = { at?: [number, number]; stop?: boolean; tail?: string; foot?: boolean };
 type Errand = { start: [number, number]; steps: Step[] };

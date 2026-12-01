@@ -61,8 +61,8 @@ export function qaWatch(def: GameDef, options: Partial<QaOptions> = {}) {
   return {
     onTick(state: State) {
       const now = performance.now(), ms = t0 ? now - t0 : 0;
+      if (t0) [total, ticks, worst] = [total + ms, ticks + 1, Math.max(worst, ms)];
       t0 = now;
-      [total, ticks, worst] = [total + ms, ticks + 1, Math.max(worst, ms)];
       const me = watched(state, def);
       if (ms > o.budgetMs && me && state.tick > o.warmupSeconds * def.tickRate) slow.push({ ms, finding: { kind: "slow", tick: state.tick, x: me.pos.x, y: me.pos.y, note: `틱 ${ms.toFixed(1)}ms` } });
       for (const e of entities(state)) {
@@ -72,6 +72,8 @@ export function qaWatch(def: GameDef, options: Partial<QaOptions> = {}) {
           findings.push({ kind: "outside", tick: state.tick, x: e.pos.x, y: e.pos.y, note: `엔티티 ${e.id} (${e.prefab ?? "?"}) 가 월드 밖` });
         }
       }
+      // 지켜보는 엔티티가 없거나 틱이 되돌아가면 (진행 불러오기) 기준을 버린다
+      if (!me || (anchor && state.tick < anchor.tick)) anchor = undefined;
       if (!me) return;
       const cx = Math.floor(me.pos.x / o.cell), cy = Math.floor(me.pos.y / o.cell);
       if (cx >= 0 && cy >= 0 && cx < cols && cy < rows) seen[cy * cols + cx] = 1;
