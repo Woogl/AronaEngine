@@ -259,6 +259,8 @@ export interface SystemDef<T> {
   readonly doc: string;
   /** true 면 game.json 에 "pointer": true 가 있어야 한다 (ctx.pointer 를 읽는다) */
   readonly pointer?: boolean;
+  /** true 면 var·numberVar 파라미터에 플레이어별 값(players.vars) 이름도 받는다: 엔티티마다 그 pawn.player 의 값을 읽고 쓴다 (vars.ts 의 varsOf) */
+  readonly playerVars?: boolean;
   /** 이 시스템만 쓰는 내부 상태 컴포넌트. 조립(withSystemComponents)이 이 시스템을 쓰는 게임의 components 에 넣는다 */
   readonly components?: Record<string, ComponentDecl>;
   /** 이 시스템(모듈)이 갖는 game.json 데이터 맵 (dataMap). 조립이 항목 폴더를 읽고, 검증·스키마·문서가 item 에서 나온다 */
@@ -276,6 +278,7 @@ export interface SystemDef<T> {
 /** system() 의 선택 항목 (SystemDef 의 같은 이름 필드) */
 export interface SystemOptions {
   pointer?: boolean;
+  playerVars?: boolean;
   components?: Record<string, ComponentDecl>;
   data?: readonly DataDecl[];
   check?: (p: Record<string, unknown>, def: GameDef) => string | undefined;

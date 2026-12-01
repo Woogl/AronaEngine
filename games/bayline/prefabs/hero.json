@@ -6,7 +6,8 @@
     "stride": {},
     "height": {"tall":50},
     "look": {"angle":270},
-    "crossfade": {"seconds":0.12}
+    "crossfade": {"seconds":0.12},
+    "pawn": {"player":1}
   },
   "collider": {"shape":"circle","w":24,"h":24},
   "sprite": "hero_idle"

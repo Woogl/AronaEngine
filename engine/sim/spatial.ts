@@ -230,8 +230,8 @@ export function rayHit(from: Vec3, dir: Vec3, range: number, rows: readonly RowR
 
 /**
  * 화면의 점 p (view px: 3D 씬의 ctx.pointer) 를 지나는 눈의 광선: 눈 자리 from 과 보는 쪽 dir (길이 1). orbit 카메라가 없는 씬이면 undefined.
- * 마우스로 가리킨 물건은 rayHit(from, dir, 거리, 행들), 바닥(z 0)의 자리는 dir.z < 0 일 때 from + dir × (−from.z / dir.z). 화면과 같은 눈(지난 틱 끝 카메라)이다.
- * def 는 씬이 적용된 정의 (시스템의 ctx.def), game 은 ctx.game. view.expand 로 넓힌 화면의 둘레는 view 밖이라 고를 수 없다
+ * 가리킨 물건은 rayHit(from, dir, 거리, 행들), 바닥(z 0)은 dir.z < 0 일 때 from + dir × (−from.z / dir.z). 눈은 지난 틱 끝 카메라 (perPlayer 면 1번).
+ * def 는 ctx.def, game 은 ctx.game. view.expand 로 넓힌 둘레는 고를 수 없다
  */
 export function screenRay(def: GameDef, game: Pick<State, "camera" | "vars">, p: Vec): { from: Vec3; dir: Vec3 } | undefined {
   const view = orbitView(def, game.camera, game.vars);

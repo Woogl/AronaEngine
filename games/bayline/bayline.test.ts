@@ -1,4 +1,4 @@
-// 게임 계약 테스트: 공통 계약 + Bayline 의 규칙 (요청을 고정한 문장마다 테스트 하나): 걷기·차 타고 내리기·운전·부딪힘·교통·행인 비키기.
+// 게임 계약 테스트: 공통 계약 + Bayline 의 규칙 (요청을 고정한 문장마다 테스트 하나): 걷기·차 타고 내리기·운전·부딪힘·교통·행인 비키기·둘이 하기.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { entitiesWith } from "../../engine/sim/ecs.ts";
@@ -33,14 +33,14 @@ const board = (sc: Scenario) => {
 test("주인공은 주차장 옆에서 시작하고, 세워 둔 차 가까이 가면 차에 탈 수 있다는 안내가 뜬다 (걸을 때는 속력이 안 보인다)", () => {
   const sc = started().wait(1);
   assert.ok(hero(sc.state));
-  assert.equal(sc.state.vars.hint, "");
-  for (let i = 0; i < 240 && sc.state.vars.hint === ""; i++) sc.hold(boardNearest(sc.state).filter((a) => a !== "ride"), 1);
-  assert.equal(sc.state.vars.hint, "차에 탈 수 있어요");
-  assert.equal(sc.state.vars.speed, "");
+  assert.equal(sc.state.players[0].vars.hint, "");
+  for (let i = 0; i < 240 && sc.state.players[0].vars.hint === ""; i++) sc.hold(boardNearest(sc.state).filter((a) => a !== "ride"), 1);
+  assert.equal(sc.state.players[0].vars.hint, "차에 탈 수 있어요");
+  assert.equal(sc.state.players[0].vars.speed, "");
 });
 
 test("방향키는 카메라가 보는 쪽 기준으로 걷는다 (아래 = 카메라 쪽)", () => {
-  const sc = started(), [fx, fy] = cosSin(Number(sc.state.vars.camYaw)), from = hero(sc.state)!.pos;
+  const sc = started(), [fx, fy] = cosSin(Number(sc.state.players[0].vars.camYaw)), from = hero(sc.state)!.pos;
   const to = hero(sc.hold("down", 20).state)!.pos;
   assert.ok((to.x - from.x) * fx + (to.y - from.y) * fy < -50, "카메라 쪽으로 50px 넘게");
 });
@@ -53,7 +53,7 @@ test("차 가까이에서 타기를 누르면 그 세워 둔 차를 몰게 되�
   assert.ok(sc.events.some((e) => e.type === "entered"), "entered 이벤트 (문 소리)");
   sc.hold("down", 40);
   assert.ok(speedOf(sc.state) > 100, "아래 방향키는 후진");
-  assert.match(String(sc.state.vars.speed), /^\d+ km\/h$/);
+  assert.match(String(sc.state.players[0].vars.speed), /^\d+ km\/h$/);
 });
 
 test("달리는 차에서는 못 내리고, 멈춘 차에서 타기를 누르면 문 옆에 내리고 차는 그 자리에 세워져 다시 탈 수 있다", () => {
@@ -161,4 +161,20 @@ test("시간이 다 되면 의뢰가 실패하고 (failed) 시작 자리에서 �
   tail.wait(60 * lose - 10);
   assert.equal(tail.state.vars.mission, 0, `${lose}초까지는 기다린다`);
   tail.within(30, (s) => s.vars.say === "놓쳤어요. 의뢰 실패", "멀리 있는 차는 놓친 것");
+});
+
+test("둘이 하기: 2번은 아무 키나 누르면 1번 옆에 나타나 제 키로 따로 걷고, 화면(카메라·안내 글)은 플레이어마다 제 것이다", () => {
+  const sc = started().wait(1);
+  const two = (s: State) => entitiesWith(s, C.player).find((e) => e.components.pawn?.player === 2);
+  assert.equal(two(sc.state), undefined, "2번은 누르기 전에는 없다");
+  assert.equal(sc.state.players[1].vars.hint, "아무 키나 누르면 함께 달려요");
+  assert.deepEqual(sc.state.camera.players?.[0].look, sc.state.camera.look, "참가 전 2번 화면은 1번 화면");
+  sc.tap("2:ride").wait(2);
+  const at = two(sc.state)?.pos, one = hero(sc.state)!.pos;
+  assert.ok(at && far(at, one) < 1, "1번 자리에 나타난다");
+  assert.equal(sc.state.players[1].vars.hint, "", "참가하면 안내 글이 사라진다");
+  sc.hold(["2:down"], 30);
+  assert.ok(far(two(sc.state)!.pos, at) > 50 && far(hero(sc.state)!.pos, one) < 1, "2번 키로 2번만 걷는다");
+  const look = sc.state.camera.players?.[0].look;
+  assert.ok(look && far(look, two(sc.state)!.pos) < far(look, hero(sc.state)!.pos), "2번 카메라는 2번을 본다");
 });

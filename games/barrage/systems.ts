@@ -49,11 +49,6 @@ const preciseMove = system(
   { stages: stageOf("steer") },
 );
 
-/** 온라인 방 열기: 타이틀에서 action 을 새로 누르면 event 를 낸다 (game.json online 이 그 이벤트로 방 화면을 띄운다) */
-const invite = system({ action: ref("action"), event: emits() }, "action 을 새로 누르면 event 발생", (ctx, p) => {
-  if (ctx.pressed.has(p.action)) ctx.emit(p.event);
-});
-
 /** 소리 켜고 끄기: action 을 새로 누르면 var(소리 크기 0~100, game.json musicVolume·sfxVolume 이 가리키는 변수)를 0 ↔ on 으로 바꾼다 */
 const soundToggle = system({ action: ref("action"), var: ref("numberVar"), on: num() }, "action 을 새로 누르면 var 가 0 보다 크면 0, 아니면 on", (ctx, p) => {
   if (!ctx.pressed.has(p.action)) return;
@@ -155,4 +150,4 @@ const rules = system(
   },
 );
 
-export const systems: SystemRegistry = { sway, trackX, preciseMove, invite, soundToggle, rules };
+export const systems: SystemRegistry = { sway, trackX, preciseMove, soundToggle, rules };

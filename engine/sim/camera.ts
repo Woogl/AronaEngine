@@ -6,6 +6,9 @@ import { terrainHeight } from "./terrain.ts";
 import type { Camera, CameraDef, CameraRoom, GameDef, IsoDef, OrbitDef, State, Vars, Vec } from "./types.ts";
 import { numVar } from "./vars.ts";
 
+/** 엔티티를 가진 플레이어 번호: pawn.player (pawn 이 없으면 1번) */
+const playerOf = (t: Table, r: number) => numCol(t, "pawn.player")?.[r] ?? 1;
+
 /** 목표로 다가가는 빠르기 기본값 (초당, camera.speed). 한 틱에 남은 거리의 rate*dt/(1+rate*dt) 만큼 간다 (지수 함수 없이 결정론) */
 const FOLLOW_RATE = 10;
 /** 배율 범위 (변수 값이 0 이하·NaN·무한대여도 화면이 뒤집히거나 카메라가 NaN 이 되지 않게) */
@@ -59,7 +62,7 @@ function targetComponent(cam: CameraDef, tables: readonly Table[], vars: Vars): 
 
 /** 카메라가 따라갈 수 있는 엔티티인가: 누구의 카메라도 아니면 (undefined) 모두, n번 플레이어 카메라면 pawn.player 가 n 인 것 (pawn 이 없으면 1번 것) */
 type Owner = number | undefined;
-const owns = (who: Owner, t: Table, r: number) => who === undefined || (numCol(t, "pawn.player")?.[r] ?? 1) === who;
+const owns = (who: Owner, t: Table, r: number) => who === undefined || playerOf(t, r) === who;
 
 /** comp 컴포넌트를 가진 (who 의) 엔티티 중 번호가 가장 작은 것 */
 function first(comp: string, tables: readonly Table[], who: Owner): { t: Table; row: number } | undefined {
@@ -160,13 +163,16 @@ export function seenBy<S extends Pick<State, "camera" | "vars" | "players" | "be
   return { ...state, camera: pick(state.camera), below: state.below.map((b) => ({ ...b, camera: pick(b.camera) })), vars: playerView(state, n) };
 }
 
-/** 한 틱 동안 state.camera 를 목표(위치·배율)로 부드럽게 옮긴다 (snap 이면 바로: 씬에 들어갈 때). camera.perPlayer 면 플레이어마다 (2번부터는 state.camera.players). def 는 씬이 적용된 정의 */
+/** 한 틱 동안 state.camera 를 목표(위치·배율)로 부드럽게 옮긴다 (snap 이면 바로: 씬에 들어갈 때). camera.perPlayer 면 플레이어마다 (2번부터는 state.camera.players, 제 엔티티가 없으면 1번과 같은 화면). def 는 씬이 적용된 정의 */
 export function followCamera(def: GameDef, state: Pick<State, "camera" | "ecs" | "vars" | "players">, snap = false) {
   if (!def.camera?.perPlayer) return void (state.camera = moveCamera(def, state.camera, state.ecs.tables, state.vars, snap, undefined));
-  const was = state.camera.players ?? [];
-  const [mine, ...rest] = state.players.map((_, i) => {
-    const from = i === 0 ? state.camera : was[i - 1];
-    return moveCamera(def, from ?? state.camera, state.ecs.tables, playerView(state, i + 1), snap || !from, i + 1); // 처음 생긴 카메라는 바로 맞춘다
+  const was = state.camera.players ?? [], tables = state.ecs.tables;
+  const mine = moveCamera(def, state.camera, tables, playerView(state, 1), snap, 1);
+  const rest = state.players.slice(1).map((_, i) => {
+    const n = i + 2, from = was[i];
+    // 따라갈 제 엔티티가 아직 없는 플레이어(참가 전)는 1번 화면을 본다. 처음 생긴 카메라는 바로 맞춘다
+    if (!first(targetComponent(def.camera!, tables, playerView(state, n)), tables, n)) return { ...mine };
+    return moveCamera(def, from ?? mine, tables, playerView(state, n), snap || !from, n);
   });
   state.camera = { ...mine, players: rest };
 }

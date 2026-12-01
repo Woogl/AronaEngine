@@ -605,7 +605,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
         else if (ref.kind === "entry") nd(false, `${ref.path}: entry 에 데이터 키가 없다`);
         else {
           if (ref.kind === "prefab") scenePrefabs.add(ref.name);
-          nd(known[ref.kind][0](ref.name), `${ref.path}: ${known[ref.kind][1]} "${ref.name}"`);
+          const mine = !!sys.playerVars && (ref.kind === "var" || ref.kind === "numberVar") && Object.hasOwn(players?.vars ?? {}, ref.name) && (ref.kind === "var" || typeof players?.vars?.[ref.name] === "number");
+          nd(mine || known[ref.kind][0](ref.name), `${ref.path}: ${known[ref.kind][1]} "${ref.name}"`);
         }
       }
       for (const [c, decl] of Object.entries(sys.components ?? {})) {

@@ -124,6 +124,9 @@ test("플레이어마다 카메라 (camera.perPlayer): n번 카메라는 pawn n 
   assert.deepEqual(seenBy(s, 2).camera, s.camera.players?.[0]);
   assert.deepEqual(seenBy(s, 1).camera, s.camera);
   assert.notEqual(hashState(s), hashState({ ...s, camera: { ...s.camera, players: [{ ...s.camera.players![0], x: 1 }] } }), "2번 카메라도 해시에 들어간다");
+  const alone = { ...d, initial: d.initial.filter((e) => e.prefab !== "two") };
+  const a0 = createState(alone, 1);
+  assert.deepEqual(a0.camera.players, [{ x: a0.camera.x, y: a0.camera.y, zoom: a0.camera.zoom }], "제 엔티티가 없는 2번(참가 전)은 1번 화면을 본다");
 });
 
 test("플레이어마다 3D 카메라: 바라보는 점은 제 pawn, orbit 변수는 제 값", () => {

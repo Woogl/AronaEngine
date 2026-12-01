@@ -5,13 +5,16 @@
   "initial": [{"prefab":"ground","pos":{"x":15480,"y":15480}},{"prefab":"lookout","pos":{"x":15240,"y":15440}}],
   "systems": [
     {"use":"pan","with":{"yaw":"titleYaw","rate":6}},
-    {"use":"sceneChange","with":{"action":"start","scene":"play"}}
+    {"use":"sceneChange","with":{"action":"start","scene":"play"}},
+    {"use":"invite","with":{"action":"online","event":"online"}}
   ],
   "hud": [
     {"text":"Bayline","x":480,"y":140,"align":"center","size":88,"color":"#ffd166"},
     {"text":"항구 도시를 걸어 다니다 아무 차에나 올라타 거리를 달리세요","x":480,"y":238,"align":"center","size":21},
     {"text":"{@controls}","x":480,"y":276,"align":"center","size":16},
-    {"text":"{@start}","x":480,"y":460,"align":"center","size":24}
+    {"text":"{@start}","x":480,"y":460,"align":"center","size":24},
+    {"text":"{@online}","x":480,"y":500,"align":"center","size":15,"color":"#9fe3ff"}
   ],
-  "bgm": "title"
+  "bgm": "title",
+  "touch": {"move":"none","buttons":["online"]}
 }
