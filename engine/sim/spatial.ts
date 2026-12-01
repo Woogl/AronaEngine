@@ -1,5 +1,5 @@
 // 공간 질의: 충돌 쌍 후보를 격자 칸으로 줄이는 공간 해시 (결과 순서는 모든 쌍 비교와 같다, 결정론), 한 점 둘레의 엔티티 찾기 (nearGrid·forEachNear), 3D 광선이 처음 닿는 몸 찾기 (rayHit), 화면의 점을 지나는 눈의 광선 (screenRay).
-import { orbitView, viewAxes, viewSize } from "./camera.ts";
+import { orbitView, playerView, viewAxes, viewSize } from "./camera.ts";
 import { core, numCol, type SystemTable } from "./ecs.ts";
 import type { GameDef, State, Vec } from "./types.ts";
 
@@ -233,8 +233,8 @@ export function rayHit(from: Vec3, dir: Vec3, range: number, rows: readonly RowR
  * 가리킨 물건은 rayHit(from, dir, 거리, 행들), 바닥(z 0)은 dir.z < 0 일 때 from + dir × (−from.z / dir.z). 눈은 지난 틱 끝 카메라 (perPlayer 면 1번).
  * def 는 ctx.def, game 은 ctx.game. view.expand 로 넓힌 둘레는 고를 수 없다
  */
-export function screenRay(def: GameDef, game: Pick<State, "camera" | "vars">, p: Vec): { from: Vec3; dir: Vec3 } | undefined {
-  const view = orbitView(def, game.camera, game.vars);
+export function screenRay(def: GameDef, game: Pick<State, "camera" | "vars" | "players">, p: Vec): { from: Vec3; dir: Vec3 } | undefined {
+  const view = orbitView(def, game.camera, playerView(game, 1)); // perPlayer 면 1번 카메라·1번 값
   if (!view) return undefined;
   const { width, height } = viewSize(def), { right, up, forward, t } = viewAxes(view);
   const half = height / 2, rx = (p.x - width / 2) / (t * half), uy = (half - p.y) / (t * half); // projectPoint 의 거꾸로: 깊이 1 에서 화면 오른쪽·위로 간 거리

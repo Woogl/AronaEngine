@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { orbitView, seenBy } from "./camera.ts";
 import { buildFrame } from "./draw.ts";
+import { readSave, saveData } from "./save.ts";
 import { system } from "./params.ts";
 import { builtinSystems } from "./systems.ts";
 import type { GameDef } from "./types.ts";
@@ -124,6 +125,7 @@ test("플레이어마다 카메라 (camera.perPlayer): n번 카메라는 pawn n 
   assert.deepEqual(seenBy(s, 2).camera, s.camera.players?.[0]);
   assert.deepEqual(seenBy(s, 1).camera, s.camera);
   assert.notEqual(hashState(s), hashState({ ...s, camera: { ...s.camera, players: [{ ...s.camera.players![0], x: 1 }] } }), "2번 카메라도 해시에 들어간다");
+  assert.deepEqual(readSave(d, saveData(d, s))?.camera, s.camera, "저장·불러오기도 2번 카메라를 지닌다");
   const alone = { ...d, initial: d.initial.filter((e) => e.prefab !== "two") };
   const a0 = createState(alone, 1);
   assert.deepEqual(a0.camera.players, [{ x: a0.camera.x, y: a0.camera.y, zoom: a0.camera.zoom }], "제 엔티티가 없는 2번(참가 전)은 1번 화면을 본다");

@@ -202,7 +202,7 @@ test("rayHit: 광선이 처음 닿는 몸 (collider × height 상자), 거리·�
 
 test("screenRay: 화면에 보이는 점을 지나는 광선은 그 월드 점을 지나고, 화면 가운데는 바라보는 점을 향한다. orbit 이 없으면 undefined", () => {
   const def = { world: { width: 2000, height: 2000, background: "#000" }, view: { width: 960, height: 540 }, camera: { follow: "x", orbit: { distance: 600, pitch: 50, yaw: -70, fov: 45 } } } as unknown as GameDef;
-  const game = { camera: { x: 0, y: 0, zoom: 1, look: { x: 400, y: 300, z: 20 } }, vars: {} };
+  const game = { camera: { x: 0, y: 0, zoom: 1, look: { x: 400, y: 300, z: 20 } }, vars: {}, players: [] };
   const view = orbitView(def, game.camera, game.vars)!;
   for (const w of [{ x: 400, y: 300, z: 20 }, { x: 520, y: 180, z: 0 }, { x: 250, y: 420, z: 75 }]) {
     const at = projectPoint(view, { width: 960, height: 540 }, w.x, w.y, w.z)!;

@@ -338,9 +338,9 @@ const frame = system(
 
 /** n번 플레이어의 카메라 거리·높이·보는 쪽과 rig (frame 의 본문) */
 function look(ctx: Ctx, p: Resolved<typeof frameShape>, n: number, me: { t: SystemTable; row: number } | undefined) {
-  const v = varsOf(ctx.game, p.dist, n), k = Math.min(1, p.rate * ctx.dt);
-  v[p.dist] = Number(v[p.dist]) + ((me ? p.walkDist : p.driveDist) - Number(v[p.dist])) * k;
-  v[p.pitch] = Number(v[p.pitch]) + ((me ? p.walkPitch : p.drivePitch) - Number(v[p.pitch])) * k;
+  const d = varsOf(ctx.game, p.dist, n), h = varsOf(ctx.game, p.pitch, n), v = varsOf(ctx.game, p.yaw, n), k = Math.min(1, p.rate * ctx.dt);
+  d[p.dist] = Number(d[p.dist]) + ((me ? p.walkDist : p.driveDist) - Number(d[p.dist])) * k;
+  h[p.pitch] = Number(h[p.pitch]) + ((me ? p.walkPitch : p.drivePitch) - Number(h[p.pitch])) * k;
   if (!me) return;
   const c = core(me.t), z = numCol(me.t, F.height.z)?.[me.row] ?? 0;
   for (const { t, row } of ctx.rows(p.rig)) {

@@ -253,6 +253,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
   const fx = createFx(def);
   let shown: Frame | undefined; // 마지막으로 만든 프레임 (화면 전환이 지난 씬의 마지막 화면으로 쓴다)
   let me = 1; // 이 기기의 플레이어 (온라인이면 방에서 받은 번호): 그 플레이어의 카메라·값으로 그린다
+  const ownView = !!def.camera?.perPlayer || Object.values(def.scenes ?? {}).some((sc) => !!sc?.camera?.perPlayer); // camera.perPlayer: 기기마다 제 플레이어 화면
 
   const plays = createPlays(def.id);
   const round = (): PlayRound => ({ build: BUILD, seed, ...(Object.keys(saved).length ? { saved } : {}), ...(slots.some((v) => v) ? { slots } : {}), ...(edited ? { start: timeline.start } : {}), runs: packInputs(timeline.inputs.slice(0, at)), hash: hashState(state) });
@@ -367,7 +368,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     setPaused: (p) => void (paused = p),
     stepOnce: () => {
       if (state.status !== "playing" || online) return;
-      const mine = input.read();
+      const mine = input.read(ownView ? 1 : undefined);
       tick(watch ? (watch.inputs[at] ?? []) : mine);
       fx.emit(state, 1 / def.tickRate);
       fx.update(1 / def.tickRate, state);
@@ -480,7 +481,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
     while (!paused && !decoding && acc >= dtMs && !feel?.frozen(now)) {
       if (online) online.tick();
       else if (state.status === "playing") {
-        const mine = input.read(); // 공유된 판을 보는 동안에도 읽어 둔다 (누른 순간이 쌓이지 않게)
+        const mine = input.read(ownView ? 1 : undefined); // 공유된 판을 보는 동안에도 읽어 둔다 (누른 순간이 쌓이지 않게). 기기마다 제 화면인 게임은 혼자 할 때 한 명뿐이다 (둘째 패드가 안 보이는 2번이 되지 않게)
         tick(watch ? (watch.inputs[at] ?? []) : mine);
         feel?.onEvents(state.events, now, { stop: true, buzz: !watch });
         // 온라인 방 화면: game.json online 이벤트가 나면 연다 (키 설정 화면과 같은 규칙). 이어지면 온라인 판이 시작된다

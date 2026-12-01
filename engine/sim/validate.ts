@@ -86,6 +86,8 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   // 여러 플레이어: 수, 플레이어별 값, 2번부터의 키, 씬이 덮어쓰는 값, 프리팹의 pawn 번호
   const players = def.players;
   const playerCount = players?.count ?? 1;
+  /** 보는 플레이어가 있는 게임 (어느 씬이든 camera.perPlayer): 화면 글에 플레이어별 값 이름만 써도 된다 */
+  const perPlayer = !!def.camera?.perPlayer || Object.values(def.scenes ?? {}).some((sc) => !!sc?.camera?.perPlayer);
   if (players) {
     need(Number.isInteger(players.count) && players.count >= 1 && players.count <= MAX_PLAYERS, `players.count: 1~${MAX_PLAYERS} 정수 (${players.count})`);
     need((players.keys ?? []).length < Math.max(players.count, 1), `players.keys: 2번 플레이어부터 한 칸씩이라 ${players.count - 1}칸까지 (${players.keys?.length}칸)`);
@@ -111,7 +113,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   /** 화면이 읽는 이름 ({변수}·HUD repeat·bar): 전역 값이거나 "p1.score" 꼴의 플레이어별 값이거나 보는 플레이어의 값(플레이어별 값 이름만)인가 (number 면 숫자여야 한다) */
   const shown = (n: string, vars: GameDef["vars"], number = false) => {
     const p = playerRef(n);
-    if (!p && !(n in vars) && Object.hasOwn(players?.vars ?? {}, n)) return !number || typeof players?.vars?.[n] === "number";
+    if (!p && !(n in vars) && perPlayer && Object.hasOwn(players?.vars ?? {}, n)) return !number || typeof players?.vars?.[n] === "number";
     if (!p) return n in vars && (!number || isNumberVar(n));
     const v = Object.hasOwn(players?.vars ?? {}, p.name) ? players?.vars?.[p.name] : undefined;
     return p.player >= 1 && p.player <= playerCount && v !== undefined && (!number || typeof v === "number");
@@ -765,6 +767,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       // perPlayer 카메라는 플레이어별 값(players.vars) 이름도 읽는다 (그 플레이어의 값)
       const own = (n: string, type: string) => !!c.perPlayer && Object.hasOwn(players?.vars ?? {}, n) && typeof players?.vars?.[n] === type;
       if (c.perPlayer) nd(playerCount >= 2, `camera.perPlayer: players.count 가 2 이상인 게임만 (${playerCount})`);
+      if (c.perPlayer) nd(!d.pointer, "camera.perPlayer: 아직 pointer 와 함께 못 쓴다 (포인터는 1번 카메라로 월드 좌표를 만든다)");
       if (c.focus !== undefined) nd((c.focus in d.vars && typeof d.vars[c.focus] === "string") || own(c.focus, "string"), `camera.focus: 문자열 vars 가 아닌 "${c.focus}" (값으로 컴포넌트 이름을 담는 문자열 변수 이름을 적는다)`);
       if (typeof c.speed === "string") nd((c.speed in d.vars && isNumberVar(c.speed)) || own(c.speed, "number"), `camera.speed: 숫자나 숫자 vars 이름 ("${c.speed}")`);
       else if (c.speed !== undefined) nd(pos(c.speed), `camera.speed: 양수 (${c.speed})`);
