@@ -13,9 +13,9 @@ const shop = system(
     sold: opt(entry("dialogues")),
     bye: entry("dialogues"),
     choice: ref("event"),
-    buy: emits(),
+    buyEvent: emits(),
   },
-  "shop 대사의 i 번째 선택지면 wares[i]: once 가 참이면 sold, 돈이 모자라면 poor, 아니면 사고(once=1) buy·thanks. 그 밖은 bye",
+  "shop 대사의 i 번째 선택지면 wares[i]: once 가 참이면 sold, 돈이 모자라면 poor, 아니면 사고(once=1) buyEvent·thanks. 그 밖은 bye",
   (ctx, p) => {
     const g = ctx.game.vars;
     const say = (box: number, id: string) => (ctx.setField(box, "dialogue.id", id), ctx.setField(box, "dialogue.line", 0));
@@ -30,7 +30,7 @@ const shop = system(
         g[p.money] = numVar(g, p.money) - w.price;
         g[w.gives] = numVar(g, w.gives) + w.amount;
         if (w.once) g[w.once] = 1;
-        ctx.emit(p.buy, a);
+        ctx.emit(p.buyEvent, a);
         say(a, p.thanks);
       }
     }

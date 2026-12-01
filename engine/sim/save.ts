@@ -86,11 +86,23 @@ function fitCamera(raw: unknown): Camera | undefined {
   const look = raw.look, room = raw.room;
   if (room !== undefined && !isCount(room)) return undefined;
   const cam: Camera = { x: raw.x, y: raw.y, zoom: raw.zoom, ...(room === undefined ? {} : { room }) };
-  if (look === undefined) return cam;
+  // camera.perPlayer: 2번부터의 카메라
+  let others: Camera[] | undefined;
+  if (raw.players !== undefined) {
+    if (!Array.isArray(raw.players)) return undefined;
+    others = [];
+    for (const o of raw.players as unknown[]) {
+      const c = fitCamera(o);
+      if (!c) return undefined;
+      others.push(c);
+    }
+  }
+  const more = others ? { players: others } : {};
+  if (look === undefined) return { ...cam, ...more };
   if (!isRec(look) || !isNum(look.x) || !isNum(look.y) || !isNum(look.z)) return undefined;
   const reach = raw.reach;
   if (reach !== undefined && (!isNum(reach) || reach < 0)) return undefined;
-  return { ...cam, look: { x: look.x, y: look.y, z: look.z }, ...(reach === undefined ? {} : { reach }) };
+  return { ...cam, look: { x: look.x, y: look.y, z: look.z }, ...(reach === undefined ? {} : { reach }), ...more };
 }
 
 function fitTouching(raw: unknown): State["touching"] | undefined {

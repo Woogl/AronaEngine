@@ -78,6 +78,8 @@ export interface Camera {
   look?: { x: number; y: number; z: number };
   /** camera.orbit.avoid 가 있는 씬에서만: 벽·땅에 막혀 당긴 눈까지의 거리 (막히지 않으면 orbit.distance) */
   reach?: number;
+  /** camera.perPlayer 씬에서만: 2번부터의 플레이어 카메라 (n번은 players[n - 2]). 이 카메라는 1번 플레이어의 것이다 */
+  players?: Camera[];
 }
 
 export interface GameEvent {
@@ -604,6 +606,9 @@ export interface CameraDef {
   rooms?: CameraRoom[];
   /** 배율을 담은 vars 이름 (값 2 = 두 배로 크게, 게임 시스템이 그 변수를 바꾸면 부드럽게 따라간다. 없으면 1) */
   zoom?: string;
+  /** 플레이어마다 카메라 (players.count 2 이상): n번 카메라는 pawn.player 가 n 인 follow 엔티티를 따라가고 (pawn 이 없으면 1번 것), speed·zoom·orbit 의 변수 이름이 players.vars 이름이면 그 플레이어의 값을 쓴다.
+   *  1번은 state.camera, 2번부터는 state.camera.players. 온라인에서는 기기마다 제 플레이어의 카메라로 그린다 (화면 밖 판정·포인터는 1번 카메라) */
+  perPlayer?: boolean;
   orbit?: OrbitDef;
   iso?: IsoDef;
 }

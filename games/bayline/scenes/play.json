@@ -1,19 +1,12 @@
 {
   "$schema": "../../../schema/parts/scenes.schema.json",
   "vars": {
-    "camYaw": 270,
-    "camFov": 56,
-    "camDist": 380,
-    "camPitch": 14,
-    "speed": "",
-    "hint": "",
     "money": 0,
     "done": 0,
     "goal": "",
     "clock": "",
     "say": "",
     "sayTicks": 0,
-    "meters": 0,
     "mission": -1,
     "next": 0,
     "step": 0,
@@ -21,10 +14,12 @@
     "lost": 0,
     "held": 0
   },
+  "players": {"vars":{"camYaw":270,"camFov":56,"camDist":380,"camPitch":14,"speed":"","hint":"","meters":0}},
   "camera": {
     "follow": "rig",
     "speed": 30,
-    "orbit": {"distance":"camDist","pitch":"camPitch","yaw":"camYaw","fov":"camFov","avoid":"building"}
+    "orbit": {"distance":"camDist","pitch":"camPitch","yaw":"camYaw","fov":"camFov","avoid":"building"},
+    "perPlayer": true
   },
   "tilemap": {"city":"bay"},
   "initial": [
@@ -42,7 +37,6 @@
         "driving": "wheel",
         "blocks": "block",
         "action": "ride",
-        "hero": "hero",
         "reach": 130,
         "slow": 60,
         "door": 70,
@@ -50,7 +44,19 @@
         "enterText": "차에 탈 수 있어요",
         "leaveText": "멈췄으니 내릴 수 있어요",
         "enter": "entered",
-        "leave": "left"
+        "leave": "left",
+        "heroes": ["hero","hero_two"]
+      }
+    },
+    {
+      "use": "join",
+      "with": {
+        "tag": "avatar",
+        "near": "avatar",
+        "spawn": ["hero_two","rig","arrow"],
+        "hint": "hint",
+        "text": "아무 키나 누르면 함께 달려요",
+        "joined": "joined"
       }
     },
     {

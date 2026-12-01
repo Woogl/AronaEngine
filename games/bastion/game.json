@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "bastion",
   "title": "바스티온 라인",
   "description": "길을 따라 오는 보병·전차와 하늘로 오는 비행기를 세 가지 포탑으로 막아 내는 타워 디펜스.",

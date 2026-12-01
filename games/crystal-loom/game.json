@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "crystal-loom",
   "title": "크리스탈 룸",
   "description": "결정을 맞바꿔 셋 이상 잇고 연쇄 점수로 스테이지를 넘는 매치-3 퍼즐.",

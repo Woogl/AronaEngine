@@ -26,14 +26,14 @@ function touches(x: number, y: number, angle: number, long: number, wide: number
 
 const traffic = system(
   { tag: tags(), around: ref("component"), yieldTo: tags(), cars: arr(ref("prefab")), roads: arr(ref("prefab")), count: num(), near: num(), far: num(), leave: num(), speed: num(), accel: num(), brake: num(), lane: num(), gap: num(), side: num(), close: num(), back: num(), apart: num(), over: num(), turnRate: num(), patience: opt(num(), 0) },
-  "tag 차가 roads 칸의 오른쪽 차로(lane)로 speed 까지 달리며 칸마다 이어진 길을 무작위로 고른다 (막다른 길에서만 돈다). 앞 gap 안(옆 너비/2 + side)의 yieldTo(발 높이 over 미만)·같은 쪽(60도 안)으로 가는 차(close 안이면 옆으로 벗어나도) 앞에서 brake 로 선다. 차 몸(돌아간 long × wide)은 yieldTo 의 몸 상자로 파고들지 않는다 (나아가거나 돌면 파고들 때는 그 자리에 선다). yieldTo 앞에 서서 patience 초를 넘게 기다리면 (곧은 길 칸이고 apart 안에 뒤에 줄 선 차 말고 다른 차가 없을 때) 돌아서 왔던 쪽 맞은편 차로로 간다 (0 이면 계속 기다린다). 갈림길은 먼저 온 한 대씩, 고른 쪽 나갈 자리가 빌 때만 (막혔으면 문에서 서서 다음 틱에 다시 고른다. 기다리면 back 물러섬). around 둘레 near~far 의 두 갈래 길에 (apart 안이 비면) cars 로 count 대까지 생기고 leave 밖이면 사라진다 (around 없으면 모두 선다). turnRate 도/초로 돈다",
+  "tag 차가 roads 칸의 오른쪽 차로(lane)로 speed 까지 달리며 칸마다 이어진 길을 무작위로 고른다 (막다른 길에서만 돈다). 앞 gap 안(옆 너비/2 + side)의 yieldTo(발 높이 over 미만)·같은 쪽(60도 안)으로 가는 차(close 안이면 옆으로 벗어나도) 앞에서 brake 로 선다. 차 몸(돌아간 long × wide)은 yieldTo 의 몸 상자로 파고들지 않는다 (나아가거나 돌면 파고들 때는 그 자리에 선다). yieldTo 앞에 서서 patience 초를 넘게 기다리면 (곧은 길 칸이고 apart 안에 뒤에 줄 선 차 말고 다른 차가 없을 때) 돌아서 왔던 쪽 맞은편 차로로 간다 (0 이면 계속 기다린다). 갈림길은 먼저 온 한 대씩, 고른 쪽 나갈 자리가 빌 때만 (막혔으면 문에서 서서 다음 틱에 다시 고른다. 기다리면 back 물러섬). around 엔티티(여럿이면 틱마다 돌아가며) 둘레 near~far 의 두 갈래 길에 (apart 안이 비면) cars 로 around 하나당 count 대까지 생기고 모든 around 에서 leave 밖이면 사라진다 (around 없으면 모두 선다). turnRate 도/초로 돈다",
   (ctx, p) => {
-    const tm = ctx.def.tilemap, me = ctx.rows(p.around)[0];
-    if (!tm || !me) {
+    const tm = ctx.def.tilemap, hubs = ctx.rows(p.around).map(({ t, row }) => ({ x: core(t).x[row], y: core(t).y[row] }));
+    if (!tm || !hubs.length) {
       for (const { t, row } of ctx.rows(p.tag)) [core(t).vx[row], core(t).vy[row]] = [0, 0]; // 둘레를 잴 엔티티가 없으면 모두 선다
       return;
     }
-    const size = tm.tileSize, hub = { x: core(me.t).x[me.row], y: core(me.t).y[me.row] };
+    const size = tm.tileSize, hub = hubs[ctx.game.tick % hubs.length]; // 새 차는 틱마다 around 엔티티를 돌아가며 그 둘레에
     const road = (tx: number, ty: number) => p.roads.includes(tm.legend[tm.rows[ty]?.[tx] ?? ""]?.prefab ?? "");
     /** 칸 (tx, ty) 에서 나갈 수 있는 쪽들 (from 쪽으로 들어왔으면 돌아가는 쪽은 뺀다) */
     const exits = (tx: number, ty: number, from = -1) => [0, 1, 2, 3].filter((d) => (from < 0 || d !== (from + 2) % 4) && road(tx + DIRS[d][0], ty + DIRS[d][1]));
@@ -64,7 +64,7 @@ const traffic = system(
       const { t, row } = car, c = core(t);
       const dir = numCol(t, "driver.dir"), wx = numCol(t, "driver.wx"), wy = numCol(t, "driver.wy"), speed = numCol(t, "driver.speed"), angle = numCol(t, "look.angle");
       if (!dir || !wx || !wy || !speed || !angle) continue;
-      if (flat(car, hub) > p.leave) {
+      if (hubs.every((h) => flat(car, h) > p.leave)) {
         ctx.destroy(car.id);
         continue;
       }
@@ -124,7 +124,7 @@ const traffic = system(
       [c.w[row], c.h[row]] = [Math.abs(cos) * long + Math.abs(sin) * wide, Math.abs(sin) * long + Math.abs(cos) * wide];
     }
     // 모자라면 틱마다 한 대: 둘레의 한 점을 골라 그 칸이 두 갈래 길이고 apart 안에 다른 차·사람이 없으면 세운다
-    if (cars.length >= p.count) return;
+    if (cars.length >= p.count * hubs.length) return;
     const [cos, sin] = cosSin(ctx.rng.range(0, 360)), far = ctx.rng.range(p.near, p.far), kind = p.cars[ctx.rng.int(0, p.cars.length - 1)];
     const tx = Math.floor((hub.x + cos * far) / size), ty = Math.floor((hub.y + sin * far) / size), ways = road(tx, ty) ? exits(tx, ty) : [];
     if (ways.length !== 2 || !kind) return;

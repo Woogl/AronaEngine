@@ -64,7 +64,7 @@ export function solidErrors(def: GameDef, sceneOf: (name: string) => GameDef): s
     const o: OrbitDef | undefined = d.camera?.orbit;
     if (o) {
       const value = (k: "distance" | "pitch" | "yaw" | "fov", v: unknown) =>
-        need(isNum(v) || (typeof v === "string" && typeof d.vars[v] === "number"), `${where}camera.orbit.${k}: 숫자나 숫자 vars 이름 (${JSON.stringify(v)})`);
+        need(isNum(v) || (typeof v === "string" && (typeof d.vars[v] === "number" || (!!d.camera?.perPlayer && typeof def.players?.vars?.[v] === "number"))), `${where}camera.orbit.${k}: 숫자나 숫자 vars 이름 (perPlayer 면 players.vars 이름도) (${JSON.stringify(v)})`);
       value("distance", o.distance);
       if (isNum(o.distance)) need(o.distance > 0, `${where}camera.orbit.distance: 양수 필요`);
       if (o.pitch !== undefined) value("pitch", o.pitch);

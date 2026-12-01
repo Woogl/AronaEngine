@@ -3,7 +3,7 @@ import type { DeviceText, GameDef, InputDevice, LocaleText, Scalar, State } from
 
 /** 글 속의 문자열 키 `{@키}` */
 export const STRING_REF = /\{@(\w+)\}/g;
-/** 글 속의 변수 `{변수}`, 플레이어별 값은 `{p1.변수}` */
+/** 글 속의 변수 `{변수}`, 플레이어별 값은 `{p1.변수}` (플레이어별 값 이름만 쓰면 보는 플레이어의 값) */
 export const VAR_REF = /\{((?:p\d+\.)?\w+)\}/g;
 
 /** 지금 언어가 langs 의 몇 번째인지: vars[locale.var] 의 언어 코드 (langs 에 없으면 첫 언어) */
@@ -22,10 +22,10 @@ export function playerRef(name: string): { player: number; name: string } | unde
   return m ? { player: Number(m[1]), name: m[2] } : undefined;
 }
 
-/** 화면(HUD·글자)이 읽는 값: 이름이 "p2.score" 꼴이면 그 플레이어의 값, 아니면 전역 값 (없으면 undefined) */
+/** 화면(HUD·글자)이 읽는 값: 이름이 "p2.score" 꼴이면 그 플레이어의 값, 전역 값 이름이면 그 값, 플레이어별 값 이름만이면 보는 플레이어의 값 (s 가 seenBy 로 얹은 값, 아니면 1번. 없으면 undefined) */
 export function shownVar(s: Pick<State, "vars" | "players">, name: string): Scalar | undefined {
   const p = playerRef(name);
-  const vars = p ? s.players[p.player - 1]?.vars : s.vars;
+  const vars = p ? s.players[p.player - 1]?.vars : Object.hasOwn(s.vars, name) ? s.vars : s.players[0]?.vars;
   const key = p ? p.name : name;
   return vars && Object.hasOwn(vars, key) ? vars[key] : undefined;
 }
