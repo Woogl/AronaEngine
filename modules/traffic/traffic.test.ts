@@ -171,4 +171,13 @@ test("yieldTo 앞에 서서 patience 초를 넘게 기다리면 돌아서 맞은
   };
   assert.deepEqual(go(0), { back: false, still: true }, "patience 0 이면 계속 기다린다");
   assert.deepEqual(go(1), { back: true, still: false }, "1초 넘게 기다리면 돌아서 맞은편 차로로 떠난다");
+  // 굽은 길 칸 (북서 모퉁이: 동·남으로 이어진다) 에서는 왔던 쪽 맞은편이 길이 아니니 돌지 않고 기다린다 (길 밖으로 나가 사라지지 않는다)
+  const north = { components: { driver: { dir: 3, wx: 70, wy: 200, long: 40, wide: 24 }, look: { angle: -90 } }, collider: { w: 24, h: 40 } };
+  for (const [x, y] of [[110, 70], [100, 72]]) {
+    const def = game([{ prefab: "n", pos: { x: 70, y: 260 } }, { prefab: "walker", pos: { x, y } }], { count: 0, patience: 1 });
+    run({ ...def, prefabs: { ...def.prefabs, n: north } }, 600, (s) => {
+      const c = cars(s)[0];
+      assert.ok(c && onRoad(c), `사람 (${x}, ${y}) 앞 굽은 길의 차가 길 위에 남는다`);
+    });
+  }
 });
