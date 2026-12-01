@@ -1,6 +1,6 @@
 {
   "$schema": "../../schema/game.schema.json",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "barrage",
   "title": "Barrage",
   "description": "보스가 쏟아내는 탄막을 피하며 맞받아 쏘는 탄막 슈팅.",

@@ -818,7 +818,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   return errs;
 }
 
-/** 이름 규칙 (docs/rules/naming.md). 코드 이름 검사(tools/naming.ts)도 같은 표를 쓴다 */
+/** 이름 규칙 (docs/rules/engine.md "이름"). 코드 이름 검사(tools/naming.ts)도 같은 표를 쓴다 */
 export const NAME_RULES = {
   snake: { re: /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/, doc: "소문자 snake_case (예: rock_big)" },
   camel: { re: /^[a-z][a-zA-Z0-9]*$/, doc: "camelCase (예: jumpBuf)" },
@@ -848,6 +848,25 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
     check("post.ripple", keys(d.post?.ripple), "word");
     check("post.flash", keys(d.post?.flash), "word");
     check("transitionOn", keys(d.transitionOn), "word");
+  }
+  return errs;
+}
+
+/** 시스템이 내는 이벤트 파라미터(emits())의 이름은 `event` 하나거나 `xxxEvent` (듣는 쪽 이름과 눈으로 구분되게) */
+export const EMITS_PARAM = /^(event|[a-z][a-zA-Z0-9]*Event)$/;
+
+/** 시스템 파라미터 이름 규칙: 내는 이벤트 파라미터 이름 (docs/rules/engine.md "이름" 를 대신하는 검사, tools/naming.ts 도 부른다) */
+export function paramNameErrors(systems: SystemRegistry): string[] {
+  const errs: string[] = [];
+  for (const [name, sys] of Object.entries(systems)) {
+    for (const [k, p] of Object.entries(sys.shape)) {
+      const emits = [ "x", ["x"] ].some((v) => {
+        const r: Report = { errors: [], refs: [] };
+        p.check(v, k, r);
+        return r.refs.some((ref) => ref.kind === "emits");
+      });
+      if (emits && !EMITS_PARAM.test(k)) errs.push(`systems.${name}.${k}: 내는 이벤트(emits) 파라미터 이름은 event 나 xxxEvent (예: hitEvent)`);
+    }
   }
   return errs;
 }

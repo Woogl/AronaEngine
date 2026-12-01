@@ -1,4 +1,4 @@
-// 게임 폴더 구조 검사기 (`npm run layout`, CI 에서 실행): games/<id>/ (샘플) 와 community/<id>/ (커뮤니티 게임, 출처 표기 CREDITS.md 가 더 필수). 규칙은 docs/rules/game.md "게임 폴더 구조".
+// 게임 폴더 구조 검사기 (`npm run layout`, CI 에서 실행): games/<id>/ (샘플) 와 community/<id>/ (커뮤니티 게임, 출처 표기 CREDITS.md 가 더 필수). 규칙은 docs/reference/game-folder.md.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { GAME_ROOTS } from "../engine/test/game-dirs.ts";

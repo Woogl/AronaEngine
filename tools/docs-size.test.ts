@@ -1,8 +1,8 @@
-// docs-size 검사: AGENTS.md 길이 상한·목차 링크·주제 문서 상한
+// docs-size 검사: AGENTS.md 길이 상한·목차 링크·꼭 읽을 묶음 상한·찾아보기 상한과 찾아보기 표
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readdirSync } from "node:fs";
-import { AGENTS_MAX_LINES, AGENTS_MAX_TOKENS, agentsErrors, BUDGET_TOKENS, bundleErrors, BUNDLES, docParts, TOPIC_DIR, TOPIC_MAX_TOKENS, topicErrors } from "./docs-size.ts";
+import { readdirSync, readFileSync } from "node:fs";
+import { AGENTS_MAX_LINES, AGENTS_MAX_TOKENS, agentsErrors, bundleErrors, BUNDLES, GENERATED_MAX_TOKENS, generatedParts, READ_BUDGET, REFERENCE_BUDGET, REFERENCE_DIR, REFERENCE_INDEX, referenceErrors, TOPIC_DIR, TOPIC_MAX_TOKENS, topicErrors } from "./docs-size.ts";
 
 const yes = () => true;
 
@@ -28,38 +28,46 @@ test("주제 문서 상한", () => {
   assert.equal(topicErrors("a.md", "가".repeat(TOPIC_MAX_TOKENS + 1)).length, 1);
 });
 
-test("작업 묶음: 묶음마다 뺀 문서를 빼고 더해 예산을 넘으면 실패하고, 넘지 않으면 통과", () => {
-  const bundles = { a: { skipTopics: ["y.md"], skipGenerated: ["gen-b"] }, b: { skipTopics: ["x.md"], skipGenerated: [] } };
-  const parts: [string, number][] = [["base", 10_000], ["gen-b", 5_000]];
-  const ok = bundleErrors(parts, [["x.md", 30_000], ["y.md", 25_000]], bundles);
-  assert.deepEqual(ok, { totals: { a: 40_000, b: 40_000 }, errors: [] });
-  const over = bundleErrors(parts, [["x.md", 30_001], ["y.md", 25_000]], bundles);
+test("꼭 읽을 묶음: AGENTS.md·CLAUDE.md + 읽는 문서의 합이 상한을 넘으면 실패하고, 넘지 않으면 통과", () => {
+  const bundles = { a: ["x.md"], b: ["x.md", "y.md"] };
+  const ok = bundleErrors(1_000, [["x.md", 4_000], ["y.md", READ_BUDGET - 5_000]], bundles);
+  assert.deepEqual(ok, { totals: { a: 5_000, b: READ_BUDGET }, errors: [] });
+  const over = bundleErrors(1_000, [["x.md", 4_000], ["y.md", READ_BUDGET - 4_999]], bundles);
   assert.equal(over.errors.length, 1);
-  assert.match(over.errors[0], /"a" 작업 묶음.*1 토큰 넘었다/);
+  assert.match(over.errors[0], /"b" 작업에서 꼭 읽을 문서가 상한을 1 토큰 넘었다/);
 });
 
-test("작업 묶음: 어느 묶음에도 없는 주제 문서와 없는 문서를 빼는 묶음을 잡는다", () => {
-  const bundles = { a: { skipTopics: ["y.md", "gone.md"], skipGenerated: ["nope"] }, b: { skipTopics: ["y.md"], skipGenerated: [] } };
-  const errs = bundleErrors([["base", 1]], [["x.md", 1], ["y.md", 1]], bundles).errors.join("\n");
+test("꼭 읽을 묶음: 어느 묶음에도 없는 문서와 없는 문서를 읽는 묶음을 잡는다", () => {
+  const errs = bundleErrors(1, [["x.md", 1], ["y.md", 1]], { a: ["x.md", "gone.md"] }).errors.join("\n");
   assert.match(errs, /y\.md 가 어느 작업 묶음에도 들어 있지 않다/);
   assert.match(errs, /gone\.md 가 없다/);
-  assert.match(errs, /"nope" 가 없다/);
-  assert.equal(BUDGET_TOKENS, 40_000);
 });
 
-test("저장소의 작업 묶음은 있는 문서만 빼고, 기본 문서(AGENTS·카탈로그·스키마 요약)는 모든 묶음에 든다 (빼는 생성 문서는 2D·3D 전용뿐)", () => {
+test("찾아보기: 파일 상한·생성 문서 상한·전체 합 상한·찾아보기 표에 없는 문서를 잡는다", () => {
+  const index = "| [a](../reference/a.md) |";
+  assert.deepEqual(referenceErrors([["a.md", 10]], [["schema/x.md", 10]], index), { total: 20, errors: [] });
+  const errs = referenceErrors([["a.md", TOPIC_MAX_TOKENS + 1], ["b.md", 1]], [["schema/x.md", GENERATED_MAX_TOKENS + 1]], index).errors.join("\n");
+  assert.match(errs, /a\.md 가 \d+ 토큰이다/);
+  assert.match(errs, /b\.md 가 docs\/rules\/game\.md 의 찾아보기 표에 없다/);
+  assert.match(errs, /schema\/x\.md 가 \d+ 토큰이다/);
+  const big: [string, number][] = [["schema/x.md", GENERATED_MAX_TOKENS], ["schema/y.md", GENERATED_MAX_TOKENS], ["schema/z.md", GENERATED_MAX_TOKENS], ["schema/w.md", REFERENCE_BUDGET - 3 * GENERATED_MAX_TOKENS + 1]];
+  assert.match(referenceErrors([], big, index).errors.join(), /찾아보기 문서 합계가 상한을 1 토큰 넘었다/);
+});
+
+test("상한 값: 꼭 읽을 묶음 10k, 찾아보기 합계 36k (둘을 더해도 예전 묶음 예산 40k 에 가깝게), 파일별 상한", () => {
+  assert.deepEqual([READ_BUDGET, REFERENCE_BUDGET, TOPIC_MAX_TOKENS, GENERATED_MAX_TOKENS], [10_000, 36_000, 4_000, 12_000]);
+});
+
+test("저장소: 묶음이 읽는 문서는 모두 docs/rules 에 있고, 찾아보기 문서는 모두 찾아보기 표에 있다", () => {
   const topics = readdirSync(TOPIC_DIR).filter((f) => f.endsWith(".md"));
-  const names = docParts().map((p) => p.name);
-  for (const b of Object.values(BUNDLES)) {
-    for (const t of b.skipTopics) assert.ok(topics.includes(t), t);
-    // 뺄 수 있는 생성 문서는 한 차원 전용(3D·2D 카탈로그·요약)뿐: 공통 카탈로그·스키마 요약은 늘 든다
-    for (const g of b.skipGenerated) assert.ok(names.includes(g) && /^[23]D /.test(g), g);
-  }
+  for (const read of Object.values(BUNDLES)) for (const t of read) assert.ok(topics.includes(t), t);
+  const index = readFileSync(REFERENCE_INDEX, "utf8");
+  for (const f of readdirSync(REFERENCE_DIR).filter((f) => f.endsWith(".md"))) assert.ok(index.includes(`(../reference/${f})`), f);
 });
 
 test("카탈로그 주제: 2D 전용 시스템은 schema/systems-2d.md 에만, 3D 전용은 systems-3d.md 에만, 나머지는 공통 카탈로그에 나온다", () => {
-  const part = (name: string) => docParts().find((p) => p.name.includes(name))?.text ?? "";
-  const [common, two, three] = [part("(schema/systems.md)"), part("(schema/systems-2d.md)"), part("(schema/systems-3d.md)")];
+  const part = (name: string) => generatedParts().find((p) => p.name === name)?.text ?? "";
+  const [common, two, three] = [part("schema/systems.md"), part("schema/systems-2d.md"), part("schema/systems-3d.md")];
   const has = (text: string, system: string) => text.includes(`- **${system}** `);
   assert.deepEqual([has(common, "moveAndCollide"), has(two, "moveAndCollide"), has(three, "moveAndCollide")], [false, true, false]);
   assert.deepEqual([has(common, "rigid"), has(two, "rigid"), has(three, "rigid")], [false, true, false]);

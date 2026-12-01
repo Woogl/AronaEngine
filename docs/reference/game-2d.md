@@ -1,6 +1,6 @@
 # game.json 기본 기능
 
-> game.json 의 기본 기능(컴포넌트·프리팹·입력·화면·소리·저장)을 쓸 때 읽는다 (2D·3D 공통). 필드 하나하나는 `schema/game.schema.md`, 시스템 파라미터는 `schema/systems.md`. 타일맵·2D 물리는 [game-tiles.md](game-tiles.md), 3D 는 [game-3d.md](game-3d.md), 그림은 [game-art.md](game-art.md), 씬은 [game-flow.md](game-flow.md), 폴더 구조는 [game.md](game.md).
+> **찾아보기 문서 (필수 아님)**: 그 기능에서 막힐 때만 연다. game.json 의 기본 기능(컴포넌트·프리팹·입력·화면·소리·저장)을 쓸 때 읽는다 (2D·3D 공통). 필드 하나하나는 `schema/game.schema.md`, 시스템 파라미터는 `schema/systems.md`. 타일맵·2D 물리는 [game-tiles.md](game-tiles.md), 3D 는 [game-3d.md](game-3d.md), 그림은 [game-art.md](game-art.md), 씬은 [game-flow.md](game-flow.md), 폴더 구조는 [game.md](../rules/game.md).
 
 - 컴포넌트: `components: { "health": { "hp": 3 }, "player": {} }` 로 선언 (값 = 기본값, 그 타입이 필드 타입, `{}` 는 태그). 프리팹은 `"components": { "health": { "hp": 5 } }` 처럼 붙이고 일부 필드만 덮어쓴다. 시스템의 `tag`·`a`·`b` 파라미터는 컴포넌트 이름, 필드는 `"health.hp"`. 선언 안 된 이름·틀린 타입은 검증기가 거부한다. 빌트인 컴포넌트는 선언하지 않는다 (`schema/systems.md` 끝). 엔티티 고정 필드는 `pos vel collider color sprite facing onGround animStart` 이고 `pos` 가 collider 가운데다.
 - 프리팹 상속·자식: `"extends": "enemy"` 로 이어받아 일부만 덮어쓴다 (components 는 필드별로 합침, 최대 2단계, 덤프의 `prefabs` 에 풀린 최종 값). `children` 은 부모와 함께 생성되어 빌트인 `parent` 를 받고, `followParent` 시스템(이동·충돌 뒤)이 부모를 따라가게 하며 부모를 지우면 함께 지워진다. 그리는 순서는 프리팹 `z`(클수록 위, 같으면 생성 순), `"drawOrder": "y"` 면 같은 z 안에서 발이 아래인 엔티티가 앞. 벨트스크롤의 뜬 몸(띄운 적·점프)은 빌트인 `height.z` 만큼 위에 그려지고 순서·충돌은 바닥 pos 그대로다 (게임이 z 를 움직인다, 예: knuckle-road).

@@ -33,7 +33,7 @@
         "poor": "shop_poor",
         "bye": "shop_bye",
         "choice": "chose",
-        "buy": "buy"
+        "buyEvent": "buy"
       }
     },
     {

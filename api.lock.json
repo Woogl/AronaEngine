@@ -1176,7 +1176,7 @@
     "system shoot.windupEvent",
     "system shoot.windupTicks",
     "system shop",
-    "system shop.buy",
+    "system shop.buyEvent",
     "system shop.bye",
     "system shop.choice",
     "system shop.money",

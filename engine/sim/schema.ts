@@ -28,10 +28,10 @@ const world = obj({ width: num, height: num, background: str }, ["width", "heigh
 const numOrVar = { type: ["number", "string"] };
 const orbit = {
   ...obj({ distance: numOrVar, pitch: { ...numOrVar, description: "내려다보는 각도 (도, 기본 35)" }, yaw: { ...numOrVar, description: "보는 방향 (도, 0 = +x, 기본 -90 = 2D 화면처럼 -y 쪽)" }, fov: { ...numOrVar, description: "세로 시야각 (도, 기본 40, 1~179 로 자른다)" }, avoid: { ...str, description: "카메라가 뚫지 않을 상자 컴포넌트 이름: 바라보는 점과 눈 사이를 이 상자(collider × height)나 지형이 막으면 그 앞까지 당겼다가 트이면 다시 물러난다 (3인칭)" } }, ["distance"]),
-  description: "3D 카메라: follow 엔티티를 distance 만큼 떨어져 내려다본다. 값은 숫자나 숫자 vars 이름. 있으면 그 씬은 3D 로 그린다 (docs/rules/game-3d.md)",
+  description: "3D 카메라: follow 엔티티를 distance 만큼 떨어져 내려다본다. 값은 숫자나 숫자 vars 이름. 있으면 그 씬은 3D 로 그린다 (docs/reference/game-3d.md)",
   [TOPIC]: "3d",
 };
-const iso = { ...obj({ cell: num, tileW: num, tileH: num }, ["cell", "tileW", "tileH"]), description: "아이소메트릭 투영 (docs/rules/game-2d.md)" };
+const iso = { ...obj({ cell: num, tileW: num, tileH: num }, ["cell", "tileW", "tileH"]), description: "아이소메트릭 투영 (docs/reference/game-2d.md)" };
 const camera = obj(
   {
     follow: { ...str, description: "따라갈 엔티티의 컴포넌트 이름 (2D 는 가진 엔티티 모두를 감싼 가운데)" },
@@ -147,7 +147,7 @@ const post = {
   description: "화면 후처리 (렌더 전용, 2D·3D 모두)",
 };
 const initial = arr(obj({ prefab: str, pos: vec, vel: { ...vec, description: "프리팹 vel 을 덮어씀" }, facing: { enum: [-1, 1], description: "프리팹 facing 을 덮어씀" } }, ["prefab", "pos"]));
-const autotile = obj({ join: str, rules: arr(obj({ if: str, sprite: str }, ["if", "sprite"])) }, ["rules"]); // 뜻은 docs/rules/game-2d.md
+const autotile = obj({ join: str, rules: arr(obj({ if: str, sprite: str }, ["if", "sprite"])) }, ["rules"]); // 뜻은 docs/reference/game-2d.md
 const tilemapRows = obj(
   {
     tileSize: num,
@@ -348,7 +348,7 @@ export function gameSchema(registry: SystemRegistry): S {
               },
               solids: {
                 ...arr(obj({ shape: { enum: ["box", "ball", "cylinder", "cone"] }, size: { ...arr(num), description: "감싼 상자 [x,y,z]" }, at: { ...arr(num), description: "가운데 [x,y,z]" }, turn: { ...arr(num), description: "돌리기 [x축,y축,z축] 도" }, color: str, rough: { ...num, description: "거칠기 0..1 (낮으면 반짝인다)" }, metal: { ...num, description: "금속성 0..1" } }, ["shape", "size", "color"])),
-                description: "3D 그림: 도형을 쌓은 입체 (x 오른쪽·y 앞·z 위, 원점 = 엔티티 발, 앞 = +x). camera.orbit 씬의 엔티티 sprite 로만 (docs/rules/game-3d.md)",
+                description: "3D 그림: 도형을 쌓은 입체 (x 오른쪽·y 앞·z 위, 원점 = 엔티티 발, 앞 = +x). camera.orbit 씬의 엔티티 sprite 로만 (docs/reference/game-3d.md)",
                 [TOPIC]: "3d",
               },
               model: { ...str, description: "가져온 glTF 모델 (models/<이름>.glb)", [TOPIC]: "3d" },
@@ -619,7 +619,7 @@ export function schemaSummary(schema: S, topic?: "3d"): string {
       for (const alt of (s.oneOf ?? []) as S[]) if (alt[TOPIC] === topic && !seen.has(alt)) out.push(`${path.slice(0, -1)}: ${t(alt)}${note(alt)}`), seen.add(alt);
     };
     walk(schema, "");
-    return `${head("game.json 스키마 요약: 3D 필드", "나머지 필드는 game.schema.md, 쓰는 법은 docs/rules/game-3d.md.")}${out.join("\n")}\n\`\`\`\n`;
+    return `${head("game.json 스키마 요약: 3D 필드", "나머지 필드는 game.schema.md, 쓰는 법은 docs/reference/game-3d.md.")}${out.join("\n")}\n\`\`\`\n`;
   }
   const req = (schema.required ?? []) as string[];
   const lines = Object.entries(schema.properties as Record<string, S>)

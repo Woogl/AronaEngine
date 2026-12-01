@@ -31,20 +31,23 @@ export interface GalleryGame {
 /** 커뮤니티 게임을 올리는 법 (저장소 문서. 게임 목록이 GitHub 의 이 문서로 링크한다) */
 export const CONTRIBUTING_URL = `${REPO}/blob/main/CONTRIBUTING.md`;
 
-/** 배포 사이트의 llms.txt: 이 엔진으로 일하려는 AI 가 먼저 읽을 문서(AGENTS.md·docs/rules/ 주제 문서)와 게임 목록 */
+/** 배포 사이트의 llms.txt: 이 엔진으로 일하려는 AI 가 먼저 읽을 문서(AGENTS.md·docs/rules/), 찾아보기 문서(docs/reference/)와 게임 목록 */
 export function llmsTxt(games: GalleryGame[]): string {
   const doc = (path: string) => `- [${readFileSync(path, "utf8").split("\n")[0].replace(/^#\s*/, "")}](${REPO}/blob/main/${path})`;
-  const rules = readdirSync("docs/rules").filter((f) => f.endsWith(".md")).sort().map((f) => doc(`docs/rules/${f}`));
+  const list = (dir: string) => readdirSync(dir).filter((f) => f.endsWith(".md")).sort().map((f) => doc(`${dir}/${f}`));
   return [
     "# AronaEngine",
     "",
     "> AI 가 100% 작성·검증하는 브라우저 2D 게임 엔진. 게임은 game.json(데이터) + systems.ts(규칙), 시뮬레이션은 결정론적이라 봇·리플레이·해시로 검증한다. 사람용 에디터는 없다.",
     "",
-    "작업 규칙은 AGENTS.md(핵심 원칙 + 목차)에서 시작해, 하는 일에 맞는 주제 문서만 읽는다. 검증은 전부 npm 스크립트다 (`npm run check`, `npm run -s sim -- <game> --json`).",
+    "작업 규칙은 AGENTS.md(핵심 원칙 + 목차)에서 시작해, 하는 일에 맞는 규칙 문서만 읽는다. 기능마다 쓰는 법은 찾아보기 문서에서 필요할 때만 찾는다. 검증은 전부 npm 스크립트다 (`npm run check`, `npm run -s sim -- <game> --json`).",
     "",
     "## 작업 규칙",
     doc("AGENTS.md"),
-    ...rules,
+    ...list("docs/rules"),
+    "",
+    "## 찾아보기 (필요할 때만)",
+    ...list("docs/reference"),
     "",
     "## 게임",
     ...games.filter((g) => g.root === "games").map(llmsItem),
