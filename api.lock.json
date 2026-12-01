@@ -1230,6 +1230,7 @@
     "system traffic.leave",
     "system traffic.near",
     "system traffic.over",
+    "system traffic.patience",
     "system traffic.roads",
     "system traffic.side",
     "system traffic.speed",

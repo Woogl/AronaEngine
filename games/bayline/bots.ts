@@ -2,7 +2,7 @@
 import { entitiesWith } from "../../engine/sim/ecs.ts";
 import { angleOf, cosSin, len, wrapAngle } from "../../engine/sim/math.ts";
 import type { Policy } from "../../engine/sim/headless.ts";
-import type { GameDef, State } from "../../engine/sim/types.ts";
+import type { Entity, GameDef, State } from "../../engine/sim/types.ts";
 import { C } from "./components.gen.ts";
 
 /** 시작만 누르고 아무것도 안 함 */
@@ -24,6 +24,12 @@ export function keysToward(s: State, dx: number, dy: number): string[] {
   return out;
 }
 
+/** 걸어서 막혀 서 있을 때 (봇은 기억이 없으니 틱으로 나눠) 가려던 쪽 (dx, dy) 의 옆으로 비켜 걷는다: 왼쪽·오른쪽을 번갈아 (한쪽도 막혔으면 다른 쪽으로. 선 차·사람을 돌아간다) */
+function aside(s: State, dx: number, dy: number): string[] {
+  const side = Math.floor(s.tick / 120) % 2 ? 1 : -1;
+  return keysToward(s, -dy * side, dx * side);
+}
+
 /** 걸어서 가장 가까운 차로 가 올라탄다 (타기는 한 틱 걸러 누른다: 새로 누른 것만 먹는다) */
 export function boardNearest(s: State): string[] {
   const me = entitiesWith(s, C.player)[0];
@@ -36,8 +42,7 @@ export function boardNearest(s: State): string[] {
   if (!best) return [];
   if (near < 120) return s.tick % 2 ? ["ride"] : [];
   const [dx, dy] = [best.x - me.pos.x, best.y - me.pos.y];
-  // 막혀 서 있으면 잠깐 옆으로 비켜 걷는다 (walkTo 와 같음)
-  return len(me.vel.x, me.vel.y) < 20 && s.tick % 120 < 40 ? keysToward(s, dx - dy, dy + dx) : keysToward(s, dx, dy);
+  return len(me.vel.x, me.vel.y) < 20 && s.tick % 120 < 40 ? aside(s, dx, dy) : keysToward(s, dx, dy);
 }
 
 /** 길 칸 사이의 가장 짧은 길 (네 방향, 너비 우선): from 칸에서 to 칸(길 아니면 가장 가까운 길 칸)까지 칸 목록, 없으면 빈 목록 */
@@ -96,6 +101,7 @@ export function driveTo(s: State, def: GameDef, to: Pt, pass = false): string[] 
     const dx = Math.sign(next.x - from.x), dy = Math.sign(next.y - from.y);
     aim = { x: (next.x + 0.5) * size - dy * side, y: (next.y + 0.5) * size + dx * side };
   }
+  aim = around(s, car, aim);
   const turn = wrapAngle(angleOf(aim.x - car.pos.x, aim.y - car.pos.y) - angle);
   // 막혀 서 있으면 (봇은 기억이 없으니 틱으로 나눠) 잠깐 돌며 물러난다
   // 돌 쪽은 번갈아 바꾼다 (같은 쪽으로만 물러나면 같은 자리에 다시 박힌다)
@@ -110,16 +116,35 @@ export function driveTo(s: State, def: GameDef, to: Pt, pass = false): string[] 
   return keys;
 }
 
+/** 이만큼 (px) 앞까지 가는 길을 막은 차를 본다 */
+const AVOID = 260;
+/** me(모는 차·걷는 주인공)가 겨눈 곳으로 가는 곧은 길 앞 AVOID 안에 선 차(세워 둔 차, 서 있거나 마주 오는 교통 차)가 있으면 그 차 옆을 겨눈다:
+ *  길 오른쪽에 있으면 왼쪽으로, 아니면 오른쪽으로 내 몸 반 + 그 차 몸 반 + 여유만큼 비킨다 (앞에 선 차를 들이받고 서로 기다리지 않게) */
+function around(s: State, me: Entity, aim: Pt): Pt {
+  const d = len(aim.x - me.pos.x, aim.y - me.pos.y);
+  if (d < 1) return aim;
+  const [ux, uy] = [(aim.x - me.pos.x) / d, (aim.y - me.pos.y) / d], mine = Math.max(me.collider.w, me.collider.h) / 2;
+  let hit: { o: Entity; side: number; reach: number } | undefined, near = Math.min(d + mine, AVOID);
+  for (const o of entitiesWith(s, C.boardable)) {
+    if (o.id === me.id || o.components.beacon || o.vel.x * ux + o.vel.y * uy > 60) continue; // 따라갈 차(beacon)·같은 쪽으로 달려가는 차는 따라간다
+    const [rx, ry] = [o.pos.x - me.pos.x, o.pos.y - me.pos.y], along = rx * ux + ry * uy, side = ry * ux - rx * uy;
+    const reach = Math.abs(uy) * (o.collider.w / 2) + Math.abs(ux) * (o.collider.h / 2) + mine + 12;
+    if (along > 0 && along < near && Math.abs(side) < reach) [hit, near] = [{ o, side, reach }, along];
+  }
+  if (!hit) return aim;
+  const way = hit.side > 0 ? -1 : 1; // 오른쪽(+)에 있으면 왼쪽으로
+  return { x: hit.o.pos.x - uy * way * hit.reach, y: hit.o.pos.y + ux * way * hit.reach };
+}
+
 /** 걸어서 to 로 간다: 길 칸의 가장 짧은 길을 따라 다음 칸 가운데로 (마지막 칸에서는 곧장) */
 export function walkTo(s: State, def: GameDef, to: Pt): string[] {
   const me = entitiesWith(s, C.player)[0], tm = def.scenes?.[s.scene]?.tilemap ?? def.tilemap;
   if (!me || !tm || !("rows" in tm)) return [];
   const size = tm.tileSize, here = { x: Math.floor(me.pos.x / size), y: Math.floor(me.pos.y / size) };
   const path = roadPath(tm.rows, here, { x: Math.floor(to.x / size), y: Math.floor(to.y / size) });
-  const next = path.length > 1 ? { x: (path[1].x + 0.5) * size, y: (path[1].y + 0.5) * size } : to;
+  const next = around(s, me, path.length > 1 ? { x: (path[1].x + 0.5) * size, y: (path[1].y + 0.5) * size } : to);
   const [dx, dy] = [next.x - me.pos.x, next.y - me.pos.y];
-  // 막혀 서 있으면 (봇은 기억이 없으니 틱으로 나눠) 잠깐 옆으로 비켜 걷는다 (선 차·사람을 돌아간다)
-  if (len(me.vel.x, me.vel.y) < 20 && s.tick % 120 < 40) return keysToward(s, dx - dy, dy + dx);
+  if (len(me.vel.x, me.vel.y) < 20 && s.tick % 120 < 40) return aside(s, dx, dy);
   return keysToward(s, dx, dy);
 }
 
@@ -180,7 +205,7 @@ export const errands: Policy = (s, def) => {
     const m = use.list[Number(s.vars.next)];
     if (!m) return [];
     to = spot(m.start);
-    if (walking && len(to.x - me.pos.x, to.y - me.pos.y) < 600) return keysToward(s, to.x - me.pos.x, to.y - me.pos.y);
+    if (walking && len(to.x - me.pos.x, to.y - me.pos.y) < 600) return walkTo(s, def, to);
   } else {
     const st = use.list[mission].steps[Number(s.vars.step)];
     if (st.foot && st.at) {

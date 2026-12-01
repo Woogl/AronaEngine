@@ -103,7 +103,8 @@
         "back": 70,
         "apart": 320,
         "over": 80,
-        "turnRate": 260
+        "turnRate": 260,
+        "patience": 4
       }
     },
     {"use":"move","with":{"tag":"driver"}},
