@@ -6,7 +6,7 @@
 ```
 npm run check              # 한 번에: 생성물(schema) → 조립 → 타입 → CI 가 막는 검사(AGENTS.md) → 테스트 → 빌드 dist/<game>.html
 npm test                   # 정의 검증 + 결정론 + 리플레이 + 게임 계약
-npm run sim -- <game> --seeds 1-20   # 봇 플레이 통계 (--bot <이름>, 없으면 썸네일 봇. --json: 결과·오류를 JSON 하나로, npm run -s sim. --profile: 시스템별 틱당 ms. --dump: 상태)
+npm run sim -- <game> --seeds 1-20   # 봇 플레이 통계 (--bot <이름>, 없으면 썸네일 봇. --json: 결과·오류를 JSON 하나로, npm run -s sim. --profile: 시스템별 틱당 ms. --dump: 상태. --qa: 월드 QA, 끼임·월드 밖·느린 틱 자리와 지나간 칸 지도)
 npm run smoke -- <game>    # 실제 브라우저에서 실행 + 스크린샷 (dist/<game>-smoke.png, 빌드가 먼저 필요)
 npm run smoke:online -- barrage   # 브라우저 두 쪽을 온라인 방으로 이어 같은 판·같은 해시인지 (online 이 있는 게임)
 npm run thumbs             # 썸네일 dist/thumbs/<id>.png + 모든 게임·봇 플레이 해시가 Node = Chromium = Firefox 인지

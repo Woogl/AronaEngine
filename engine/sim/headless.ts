@@ -29,7 +29,7 @@ export interface RunResult {
 export function runHeadless(
   def: GameDef,
   systems: SystemRegistry,
-  opts: { seed: number; maxTicks: number; policy?: Policy; inputs?: string[][]; saved?: Vars },
+  opts: { seed: number; maxTicks: number; policy?: Policy; inputs?: string[][]; saved?: Vars; onTick?: (state: State) => void },
 ): RunResult {
   let state = createState(def, opts.seed, opts.saved);
   const events: GameEvent[] = [];
@@ -43,6 +43,7 @@ export function runHeadless(
     state = step(def, systems, state, input);
     events.push(...state.events);
     state = applySaves(def, state, saves);
+    opts.onTick?.(state);
   }
   return {
     status: result(state) ?? state.status,

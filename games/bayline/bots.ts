@@ -130,6 +130,40 @@ export const joyride: Policy = (s, def) => {
   return driveTo(s, def, { x: def.world.width * 0.15, y: def.world.height * 0.15 });
 };
 
+/** 순회 봇의 들를 곳 간격 (칸) 과 한 곳에 주는 시간 (초: QA 의 stuck 기준 30초보다 짧게, 일찍 닿아 기다려도 끼임으로 잡히지 않게) */
+const TOUR_STEP = 16, TOUR_SLOT = 25;
+
+/** 도시 순회 봇 (월드 QA, npm run sim -- bayline --bot tour --qa): 도시를 TOUR_STEP 칸 격자로 나눈 들를 곳(가장 가까운 길 칸)을
+ *  뱀 꼴 순서로 TOUR_SLOT 초씩 차례로 몰고 간다 (기억 없이 틱으로 지금 들를 곳을 정한다. 일찍 닿으면 그 자리에서 기다린다) */
+export const tour: Policy = (s, def) => {
+  if (s.scene !== "play") return ["start"];
+  const tm = def.scenes?.[s.scene]?.tilemap ?? def.tilemap;
+  if (!tm || !("rows" in tm)) return [];
+  if (entitiesWith(s, C.player).length) return boardNearest(s);
+  const stops = tourStops(tm.rows, tm.tileSize);
+  const to = stops[Math.floor(s.tick / (TOUR_SLOT * def.tickRate)) % stops.length], me = entitiesWith(s, C.avatar)[0];
+  if (!to || !me) return [];
+  return len(to.x - me.pos.x, to.y - me.pos.y) < tm.tileSize ? (Number(me.components.wheel?.speed ?? 0) > 30 ? ["down"] : []) : driveTo(s, def, to);
+};
+
+/** 순회 봇이 들를 곳 (타일맵마다 한 번만 구한다) */
+const tourCache = new WeakMap<readonly string[], Pt[]>();
+function tourStops(rows: readonly string[], size: number): Pt[] {
+  const hit = tourCache.get(rows);
+  if (hit) return hit;
+  const tm = { rows, tileSize: size };
+  const stops: Pt[] = [];
+  for (let gy = TOUR_STEP / 2, row = 0; gy < tm.rows.length; gy += TOUR_STEP, row++)
+    for (let i = 0; i * TOUR_STEP + TOUR_STEP / 2 < tm.rows[0].length; i++) {
+      const gx = (row % 2 ? Math.floor((tm.rows[0].length - TOUR_STEP / 2 - 1) / TOUR_STEP) - i : i) * TOUR_STEP + TOUR_STEP / 2;
+      let best: Pt | undefined, near = Infinity;
+      for (let y = gy - 4; y <= gy + 4; y++) for (let x = gx - 4; x <= gx + 4; x++) if (ROAD.test(tm.rows[y]?.[x] ?? " ") && len(x - gx, y - gy) < near) [best, near] = [{ x, y }, len(x - gx, y - gy)];
+      if (best) stops.push({ x: (best.x + 0.5) * tm.tileSize, y: (best.y + 0.5) * tm.tileSize });
+    }
+  tourCache.set(rows, stops);
+  return stops;
+}
+
 type Step = { at?: [number, number]; stop?: boolean; tail?: string; foot?: boolean };
 type Errand = { start: [number, number]; steps: Step[] };
 
@@ -172,4 +206,4 @@ export const errands: Policy = (s, def) => {
   return driveTo(s, def, to, tail);
 };
 
-export const bots = { idle, joyride, errands };
+export const bots = { idle, joyride, tour, errands }; // 마지막(errands)이 썸네일·sim 기본 봇
