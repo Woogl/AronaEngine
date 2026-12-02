@@ -33,6 +33,7 @@ test("규칙 위반을 잡는다 (층은 폴더로)", () => {
   assert.equal(violation("games/sample/a/a.test.ts", "./view.ts"), undefined);
   assert.match(violation("games/sample/a/systems.ts", "./view.ts") ?? "", /main\.ts 와 테스트만/);
   assert.match(violation("games/sample/a/helpers.ts", "./view.ts") ?? "", /main\.ts 와 테스트만/);
+  assert.match(violation("games/sample/a/systems.ts", "./view.js") ?? "", /main\.ts 와 테스트만/);
   assert.equal(violation("games/sample/a/view.ts", "../../../engine/sim/draw.ts"), undefined);
   assert.match(violation("games/sample/a/systems.ts", "../../../engine/sim/draw.ts") ?? "", /공개 API 가 아니다/);
   assert.ok(isViewFile("games/community/a/view.ts") && !isViewFile("games/sample/a/views.ts") && !isViewFile("engine/sim/view.ts"));

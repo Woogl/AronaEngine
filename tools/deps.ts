@@ -111,7 +111,7 @@ export function violation(f: string, spec: string): string | undefined {
     if (isNode && root === "games/community" && isTest && !COMMUNITY_NODE.includes(spec)) return `커뮤니티 게임 테스트는 node: 모듈 중 ${COMMUNITY_NODE.join("·")} 만 쓴다`;
     if (isNode) return isTest ? undefined : "게임 코드는 node: 모듈을 쓰지 않는다 (테스트 제외)";
     if (isPkg) return "게임 코드는 npm 패키지를 import 하지 않는다";
-    if (target === `${root}/${id}/${VIEW_FILE}` && name !== "main.ts" && !isTest) return `${VIEW_FILE} 는 main.ts 와 테스트만 import 한다 (그리기는 브라우저 전용이라 시뮬레이션 코드가 기대면 안 된다)`;
+    if (target.replace(/\.js$/, ".ts") === `${root}/${id}/${VIEW_FILE}` && name !== "main.ts" && !isTest) return `${VIEW_FILE} 는 main.ts 와 테스트만 import 한다 (그리기는 브라우저 전용이라 시뮬레이션 코드가 기대면 안 된다)`;
     if (target.startsWith(`${root}/${id}/`)) return undefined;
     if (target.startsWith("games/")) return "다른 게임을 import 하지 않는다 (두 게임이 쓰는 기능은 engine/modules/ 로 올린다)";
     if (target.startsWith("engine/modules/")) return name === SYSTEMS_FILE && /^engine\/modules\/[^/]+\/index\.ts$/.test(target) ? undefined : `게임은 기능 모듈을 import 하지 않는다 (game.json systems 의 use 로 켜면 조립이 ${SYSTEMS_FILE} 에서 import 한다)`;
