@@ -56,65 +56,82 @@ const settle = (p) =>
 // 지금 판의 틱별 입력 (리플레이의 마지막 판을 틱마다로 푼다)
 const roundInputs = () => window.__engine.exportReplay().rounds.at(-1).runs.flatMap(([n, ...actions]) => Array.from({ length: n }, () => actions));
 const player = () => page.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
+/** 지금 판이 from 틱에서 n 틱 넘게 돌 때까지 기다린다 (첫 화면이 그림·모델을 읽는 동안에는 틱이 멈춰 있다) */
+const ticksPast = (p, [round, from], n) =>
+  p.waitForFunction(([round, from, n]) => { const r = window.__engine.exportReplay().rounds; return r.length !== round || r.at(-1).runs.reduce((k, [m]) => k + m, 0) > from + n; }, [round, from, n], { timeout: 20000 }).catch(() => {});
+/** from 틱 뒤 입력에서 action 이 든 틱 수 (누르고 있는 동안 틱마다 들어간다) */
+const heldTicks = async (p, from, action) => (await p.evaluate(roundInputs)).slice(from).filter((i) => i.includes(action)).length;
+/** 입력이 게임을 바꿨는가 (장르와 무관하게): from 틱부터 지금까지 실제로 넣은 입력의 결과 State 와, from 으로 되감아 같은 틱 수를 입력 없이 돌린 State 를
+ *  비교한다 (눌린 액션 기록 held 는 빼고). 저절로 움직이는 게임도 입력 없는 쪽과 견주니 가려진다. 끝나면 실제 입력을 다시 넣어 원래 판으로 돌려놓고 이어 돈다.
+ *  at = mark() 로 잰 [판 수, 틱]. 그 사이 새 판이 열렸으면 (새로 하기·저장 지우기) 게임이 반응한 것이다 */
+const mark = (p) => p.evaluate(() => [window.__engine.exportReplay().rounds.length, window.__engine.exportReplay().rounds.at(-1).runs.reduce((k, [m]) => k + m, 0)]);
+const reacted = (p, [round, from]) =>
+  p.evaluate(([round, from]) => {
+    const e = window.__engine;
+    if (e.exportReplay().rounds.length !== round) return true;
+    e.pause();
+    const world = (s) => JSON.stringify({ ...s, held: [] });
+    const real = e.exportReplay().rounds.at(-1).runs.flatMap(([n, ...actions]) => Array.from({ length: n }, () => actions)).slice(from);
+    const done = world(e.getState());
+    e.seek(from);
+    const idle = world(e.step(real.length, []));
+    e.seek(from);
+    for (const actions of real) e.step(1, actions);
+    e.resume();
+    return real.length > 0 && done !== idle && world(e.getState()) === done;
+  }, [round, from]);
 
-// 0) 실제 키보드: 사람처럼 아주 짧게 탭(한 틱보다 짧음)해서 시작하고, 길게 눌러 움직인다
+// 0) 실제 키보드: 사람처럼 아주 짧게 탭(한 틱보다 짧음)해도 첫 화면에서 무언가 일어나고 (시작·발사·선택 등), right 를 길게 누르면 누르는 동안 틱마다 right 가 들어간다
 await page.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
 const startScene = await page.evaluate(() => window.__engine.getState().scene);
 const keyName = (k) => (k === " " ? "Space" : k); // Playwright 키 이름
-if (startScene && !(await player())) {
+{
   await wait(600); // 시작 화면의 sceneChange afterTicks 대기
   const keys = await page.evaluate(() =>
     Object.entries(window.__engine.def.actions)
       .filter(([n]) => !["left", "right", "up", "down"].includes(n))
-      .map(([, a]) => a.keys[0])
+      // R 은 엔진의 다시 시작 키라 새 판이 열려 반응으로 잘못 친다
+      .map(([, a]) => a.keys.find((k) => k.toLowerCase() !== "r"))
       .filter(Boolean),
   );
   // down 과 up 을 같은 작업 안에서 보낸다 = 한 틱보다 짧은 탭 (Playwright keyboard.press 는 두 호출 사이가 벌어져 이 경우를 못 만든다)
-  await page.evaluate((ks) => ks.forEach((key) => (dispatchEvent(new KeyboardEvent("keydown", { key })), dispatchEvent(new KeyboardEvent("keyup", { key })))), keys);
-  await wait(300);
-  checks.keyTapStart = (await page.evaluate(() => window.__engine.getState().scene)) !== startScene;
+  const at = await mark(page);
+  if (keys.length) await page.evaluate((ks) => ks.forEach((key) => (dispatchEvent(new KeyboardEvent("keydown", { key })), dispatchEvent(new KeyboardEvent("keyup", { key })))), keys);
+  await ticksPast(page, at, 15);
+  if (keys.length) checks.keyTap = await reacted(page, at);
 }
 await settle(page);
 {
   const rightKey = await page.evaluate(() => window.__engine.def.actions.right?.keys[0]);
-  const b0 = await player();
-  if (rightKey && !b0) checks.keyHoldRight = false; // 시작 화면을 지났는데 player 엔티티가 없다
-  if (rightKey && b0) {
+  if (rightKey) {
+    const n0 = (await page.evaluate(roundInputs)).length;
     await page.keyboard.down(keyName(rightKey));
     await wait(400);
     await page.keyboard.up(keyName(rightKey));
-    const b1 = await player();
-    checks.keyHoldRight = !!b1 && b1.x > b0.x;
+    checks.keyHoldRight = (await heldTicks(page, n0, "right")) >= 10;
   }
 }
 
-// 키 설정: right 의 키를 바꾸면 새 키로 움직이고 옛 키는 듣지 않는다. 끝나면 기본 키로 되돌린다
+// 키 설정: right 의 키를 바꾸면 옛 키는 듣지 않고 새 키로 right 가 들어간다. 끝나면 기본 키로 되돌린다
 {
   const keys = await page.evaluate(() => window.__engine.keys());
   await wait(600); // 앞 검사에서 움직이던 것이 멈춘 뒤에 잰다 (미끄러짐·한 칸 걷기)
-  const p0 = await player();
-  if (keys.right && p0) {
-    // 키를 누르지 않아도 저절로 오른쪽으로 가는 player(러너)는 위치로 옛 키·새 키를 가릴 수 없다: 그때는 입력 기록만 본다
-    await wait(300);
-    const selfMoving = ((await player())?.x ?? p0.x) > p0.x;
+  if (keys.right) {
     await page.evaluate(() => window.__engine.rebind("right", "F8"));
     const n0 = (await page.evaluate(roundInputs)).length;
     await page.keyboard.down(keyName(keys.right[0]));
     await wait(300);
     await page.keyboard.up(keyName(keys.right[0]));
-    const p1 = await player();
     const n1 = (await page.evaluate(roundInputs)).length;
     await page.keyboard.down("F8");
     await wait(400);
     await page.keyboard.up("F8");
-    const p2 = await player();
     const ins = await page.evaluate(roundInputs);
     await page.evaluate(() => window.__engine.resetKeys());
     const back = await page.evaluate(() => window.__engine.keys());
-    // 옛 키로는 입력에 right 가 없고 새 키로는 있다 (+ 서 있는 player 는 옛 키로 안 움직이고 새 키로 움직인다)
+    // 옛 키로는 입력에 right 가 없고 새 키로는 있다
     const heard = ins.slice(n0, n1).every((i) => !i.includes("right")) && ins.slice(n1).some((i) => i.includes("right"));
-    const moved = selfMoving || (!!p1 && !!p2 && p1.x <= p0.x && p2.x > p1.x);
-    checks.rebind = heard && moved && JSON.stringify(back) === JSON.stringify(keys);
+    checks.rebind = heard && JSON.stringify(back) === JSON.stringify(keys);
   }
 }
 
@@ -137,22 +154,24 @@ await settle(page);
   }
 }
 
-// 1) 실시간 입력 검사 (게임패드 → 액션). 시작 화면이 있으면 A 버튼으로 시작
+// 1) 실시간 입력 검사 (게임패드 → 액션). 첫 화면에서 A·Start 버튼이 무언가 하고 (시작 화면이면 시작), D-패드 오른쪽을 누르는 동안 right 가 들어간다
 await page.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
-if (startScene && !(await player())) {
-  await page.evaluate(() => (window.__pad = [0]));
+{
+  const at = await mark(page);
+  await page.evaluate(() => (window.__pad = [0, 9])); // A + Start
   await wait(600);
   await page.evaluate(() => (window.__pad = []));
-  checks.padStart = await page.evaluate(() => window.__engine.getState().scene);
+  await ticksPast(page, at, 15);
+  checks.padA = await reacted(page, at);
 }
 await settle(page);
-const before = await player();
-await page.evaluate(() => (window.__pad = [15])); // D-패드 오른쪽
-await wait(400);
-await page.evaluate(() => (window.__pad = []));
-const after = await player();
-// 움직이는 right 액션이 없는 게임(레일 슈터처럼 걷지 않는 게임)은 위 keyHoldRight 처럼 건너뛴다
-if (await page.evaluate(() => !!window.__engine.def.actions.right)) checks.padRight = !!before && !!after && after.x > before.x;
+if (await page.evaluate(() => !!window.__engine.def.actions.right)) {
+  const n0 = (await page.evaluate(roundInputs)).length;
+  await page.evaluate(() => (window.__pad = [15])); // D-패드 오른쪽
+  await wait(400);
+  await page.evaluate(() => (window.__pad = []));
+  checks.padRight = (await heldTicks(page, n0, "right")) >= 10;
+}
 // 게임패드 왼쪽 스틱을 살짝(0.4) 기울이면 아날로그 스틱 토큰 "~x,0" 과 같은 쪽 방향 액션 right 가 함께 들어간다 (데드존·8방향이 터치 조이스틱과 같다)
 {
   const n0 = (await page.evaluate(roundInputs)).length;
@@ -280,8 +299,7 @@ checks.edit = await page.evaluate(() => {
   await phone.goto("file://" + resolve(enginePage(game)) + "?seed=42&touch=1" + present);
   await phone.waitForFunction(() => window.__engine && window.__engine.renderer() !== "pending");
   await phone.evaluate(() => (window.__engine.reset(42), window.__engine.mute()));
-  const hasPlayer = () => phone.evaluate(() => window.__engine.dump().entities.some((e) => "player" in e.components));
-  if (startScene && !(await hasPlayer())) {
+  if (startScene) {
     await phone.waitForTimeout(600);
     const keys = await phone.evaluate(() => Object.entries(window.__engine.def.actions).filter(([n]) => !["left", "right", "up", "down"].includes(n)).map(([, a]) => a.keys[0]).filter(Boolean));
     await phone.evaluate((ks) => ks.forEach((key) => (dispatchEvent(new KeyboardEvent("keydown", { key })), dispatchEvent(new KeyboardEvent("keyup", { key })))), keys);
@@ -303,14 +321,12 @@ checks.edit = await page.evaluate(() => {
     const t = document.querySelector("[data-touch]");
     return m && { kind: t.dataset.touch, floating: t.dataset.stick === "floating", m: { x: m.x, y: m.y, w: m.width, h: m.height }, button: b && { action: b.dataset.action, x: br.x + br.width / 2, y: br.y + br.height / 2 } };
   });
-  if (layout && layout.move !== "none" && spot && (await hasPlayer())) {
+  if (layout && layout.move !== "none" && spot) {
     const cdp = await phone.context().newCDPSession(phone);
     const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
     // 떠 있는 stick: 영역 안 아무 데나 대고 오른쪽으로 민다. 고정 stick·dpad·sides: 가운데에서 오른쪽으로 (고정 조이스틱은 가운데가 아닌 데를 대면 그쪽으로 기운다)
     const from = spot.kind === "stick" && spot.floating ? { x: spot.m.x + spot.m.w * 0.3, y: spot.m.y + spot.m.h * 0.7 } : { x: spot.m.x + spot.m.w / 2, y: spot.m.y + spot.m.h / 2 };
     const to = { x: from.x + (spot.kind === "stick" ? 70 : spot.m.w * 0.4), y: from.y };
-    const phonePlayer = () => phone.evaluate(() => window.__engine.dump().entities.find((e) => "player" in e.components)?.pos);
-    const p0 = await phonePlayer();
     const n0 = (await phone.evaluate(roundInputs)).length;
     await touch("touchStart", [{ x: from.x, y: from.y, id: 1 }]);
     await touch("touchMove", [{ x: to.x, y: to.y, id: 1 }]);
@@ -321,9 +337,8 @@ checks.edit = await page.evaluate(() => {
     await phone.waitForTimeout(250);
     await touch("touchEnd", []);
     await phone.waitForTimeout(100);
-    const p1 = await phonePlayer();
     const ins = (await phone.evaluate(roundInputs)).slice(n0);
-    checks.touchMove = !!p0 && !!p1 && p1.x > p0.x && ins.some((i) => i.includes("right"));
+    checks.touchMove = ins.some((i) => i.includes("right"));
     if (spot.kind === "stick") checks.touchStick = ins.some((i) => i.some((t) => /^~\d+,-?\d+$/.test(t) && Number(t.slice(1).split(",")[0]) > 0));
     if (spot.button) checks.touchMulti = ins.some((i) => i.includes("right") && i.includes(spot.button.action));
     checks.touchRelease = ((await phone.evaluate(roundInputs)).at(-1) ?? []).filter((a) => !a.startsWith("@")).length === 0;
@@ -361,17 +376,18 @@ console.log(JSON.stringify({ ...r, checks, errors }));
 if (r.renderer !== "webgpu") errors.push(`렌더러가 ${r.renderer} 다 (이 브라우저에서 WebGPU 를 쓸 수 없다)`);
 const failed = Object.entries(checks).filter(([, v]) => v === false);
 // 스모크 계약 (docs/reference/testing.md): 조종하는 엔티티는 player 컴포넌트를 갖고, player 엔티티가 없으면 시작 화면으로 본다
-const MOVE = "player 컴포넌트를 가진 첫 엔티티가 right 액션(키·D-패드)으로 오른쪽(x 증가)으로 움직여야 한다. 그런 엔티티가 없거나, 시작 화면의 데모 엔티티에 player 가 붙어 시작 버튼을 누르지 않았을 수 있다";
+const MOVE = "right 액션의 키·D-패드를 400ms 누르고 있으면 그동안 입력에 right 가 10틱 넘게 들어가야 한다 (engine/browser/input.ts)";
 const WHY = {
   ready: "씬의 readyTicks(조작 대기)가 20초 안에 끝나야 한다 (sceneTick 이 readyTicks 에 닿지 않았다)",
-  keyTapStart: "시작 화면(player 엔티티가 없는 씬)에서 액션 키를 한 틱보다 짧게 탭하면 씬이 바뀌어야 한다 (sceneChange)",
+  keyTap: "첫 화면에서 방향이 아닌 액션 키를 모두 한 틱보다 짧게 탭하면 게임이 바뀌어야 한다 (시작 화면이면 시작). 같은 틱 수를 입력 없이 돌린 State 와 같았다 (또는 되감아 실제 입력을 다시 넣은 State 가 처음과 달랐다: 비결정론)",
+  padA: "첫 화면에서 게임패드 A·Start 버튼을 누르면 게임이 바뀌어야 한다 (시작 화면이면 시작, 액션의 pad 에 \"A\"·\"Start\"). 같은 틱 수를 입력 없이 돌린 State 와 같았다",
   keyHoldRight: MOVE,
   mouseLookClick: "mouseLook 게임: 캔버스를 누르면 마우스가 잠기고, 잠근 뒤 누르면 마우스 left 액션이 입력에 들어가고, 누르고 떼기만 해서는 시점 토큰 \"^x,y\" 이 생기지 않아야 한다 (engine/browser/input.ts)",
   padRight: MOVE,
   keyPlayerTwo: "players.keys 의 2번 플레이어 키를 누르면 입력에 \"2:액션\" 토큰만 들어가야 한다 (1번의 액션은 누르지 않는다, engine/browser/input.ts)",
   padPlayerTwo: "둘째 게임패드의 D-패드 오른쪽은 \"2:right\" 로만 들어가야 한다 (패드는 꽂힌 순서대로 1번·2번)",
   mouseSteer: "followPointer 게임: 캔버스 위쪽을 누르고 있으면 player 엔티티가 위로(y 감소) 20px 넘게 움직여야 한다",
-  rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 입력에 right 가 들어가고 (서 있는 player 엔티티는 새 키로만 오른쪽으로 움직이고), __engine.resetKeys() 가 기본 키로 되돌려야 한다",
+  rebind: "__engine.rebind(\"right\", 키) 뒤에는 새 키로만 입력에 right 가 들어가고, __engine.resetKeys() 가 기본 키로 되돌려야 한다",
   font: "빌드가 HTML 에 넣은 묶음 글꼴(Noto Sans KR, tools/font.ts)이 읽혀야 한다. @font-face 의 이름이 text-layer.ts 의 FONT_FAMILY 와 같은지 본다",
   notBlank: "스모크 스크린샷이 거의 한 색이면 안 된다 (tools/frame-stats.ts). 렌더러가 아무것도 그리지 않았거나 카메라가 빈 곳을 본다",
   playLog: "판을 다시 시작하면(__engine.reset) 끝난 판이 localStorage 의 arona-plays:<게임> 에 PlayLog 로 남아야 한다 (browser.ts createPlays)",
@@ -383,7 +399,7 @@ const WHY = {
   padDriftIgnored: "패드 D-패드 왼쪽을 누른 채 스틱이 오른쪽으로 0.3 쏠려 있으면 입력에 left 만 있고 스틱 토큰·right 는 없어야 한다 (input.ts 다른 장치 방향 우선)",
   touchStick: "?touch=1 조이스틱(stick)을 오른쪽으로 밀면 입력에 x 가 양수인 스틱 토큰 \"~x,y\" 이 들어가야 한다",
   touchShown: "?touch=1 휴대폰 화면에서 터치 조작이 만들어져야 한다 (__engine.touch() 가 배치를 돌려준다)",
-  touchMove: "?touch=1 휴대폰 화면: 이동 조작이 있는 씬에 player 엔티티와 이동 조작([data-touch])이 있어야 하고, 그것을 오른쪽으로 밀면 입력에 right 가 들어가고 player 엔티티가 오른쪽으로 가야 한다 (touch.ts)",
+  touchMove: "?touch=1 휴대폰 화면: 이동 조작이 있는 씬에 이동 조작([data-touch])이 있어야 하고, 그것을 오른쪽으로 밀면 입력에 right 가 들어가야 한다 (touch.ts)",
   touchMulti: "?touch=1: 이동 조작을 민 채 다른 손가락으로 첫 버튼을 누르면 같은 틱 입력에 right 와 그 버튼 액션이 함께 있어야 한다 (멀티터치)",
   touchRelease: "?touch=1: 손가락을 모두 떼면 다음 틱 입력에 누른 액션이 남지 않아야 한다",
   frameWebgpu: "커뮤니티 게임 틀(dist/<id>.html)의 sandbox iframe 안에서 게임이 WebGPU 로 떠야 한다 (tools/game-page.ts 의 SANDBOX·FRAME_ALLOW)",
