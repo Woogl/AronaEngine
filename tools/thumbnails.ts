@@ -1,6 +1,6 @@
 // 게임 썸네일 생성 + 브라우저 결정론 확인: dist/thumbs/<id>.png (`npm run build` 다음에 `npm run thumbs`).
 //   썸네일: game.json thumbnail 이 없으면 게임 첫 화면, { bot, seed, seconds } 면 봇 플레이 화면을 Chromium(WebGPU) 캔버스에서 찍고,
-//   { image } 면 게임 폴더의 thumbnail.png 를 복사한다. 샘플(games/)과 커뮤니티(games/community/) 게임 모두.
+//   { image } 면 게임 폴더의 thumbnail.png 를 복사한다. 샘플(games/sample/)과 커뮤니티(games/community/) 게임 모두.
 //   결정론: 썸네일 계획 + 봇마다 긴 플레이(replayPlans)를 Chromium(그리며)·Firefox(시뮬레이션만)에서 재생해,
 //   끝 해시가 헤드리스(Node)와 셋 다 같은지 본다. 하나라도 다르면 실패. 찍은 썸네일이 빈 화면(tools/frame-stats.ts)이어도 실패.
 // 처음 한 번: npx playwright install chromium firefox

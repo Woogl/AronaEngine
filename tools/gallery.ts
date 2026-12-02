@@ -2,7 +2,7 @@
 // 썸네일은 thumbs/<id>.png 를 가리키고, 그림이 없으면(로컬에서 thumbs 전) 그림 칸만 숨긴다.
 // 제목은 한 줄, 설명은 세 줄에서 말줄임 (길이 자체는 validate.ts 가 40자·120자로 묶는다).
 // 카드 아래에 game.json tags(플레이어용 태그: 장르·시점·그림체 등)를 칩으로 보여 준다.
-// 샘플 게임(games/)과 커뮤니티 게임(games/community/: 다른 사람이 PR 로 올린 게임, 카드에 게시자 author = GitHub 아이디)은 칸을 나눈다. 커뮤니티 칸에는 올리는 법(CONTRIBUTING.md) 링크.
+// 샘플 게임(games/sample/)과 커뮤니티 게임(games/community/: 다른 사람이 PR 로 올린 게임, 카드에 게시자 author = GitHub 아이디)은 칸을 나눈다. 커뮤니티 칸에는 올리는 법(CONTRIBUTING.md) 링크.
 // 목록 위 찾기 줄: 검색(제목·만든 사람·설명·태그), 샘플·커뮤니티 고르기, 태그 칩(여럿 고르면 모두 가진 게임만). 카드의 data-* 를 브라우저에서 거르고, 고른 조건은 주소 ?q=&kind=&tag= 에 남는다 (서버 없음, 스크립트가 없으면 찾기 줄 없이 전부 보인다).
 // 같은 목록을 AI 가 읽는 llms.txt(https://llmstxt.org 형식: 제목·요약·링크 목록)로도 낸다: 작업 규칙 문서와 게임 링크, 게임마다 볼 수 있는 엔진 기능(tools/features.ts 가 정의에서 뽑는다).
 import { readdirSync, readFileSync } from "node:fs";

@@ -1,5 +1,5 @@
 // 커뮤니티 게임 검사 (`npm run community`, check·CI 에서 실행): games/community/<id>/ (다른 사람이 PR 로 올린 게임) 가 목록에 오를 조건.
-//   - game.json: 게시자(author = 올린 사람의 GitHub 아이디)와 플레이어용 태그(tags) 필수. 샘플 게임(games/)은 author 를 쓰지 않는다
+//   - game.json: 게시자(author = 올린 사람의 GitHub 아이디)와 플레이어용 태그(tags) 필수. 샘플 게임(games/sample/)은 author 를 쓰지 않는다
 //   - CREDITS.md: 그림·소리·모델 파일마다 "- <경로>: <라이선스> (<출처 주소>)" 한 줄. 라이선스는 ALLOWED_LICENSES 만, 직접 만들지 않았으면 출처 주소 필수
 //   - 크기: 파일 하나·폴더 전체 상한 (저장소와 배포 페이지가 무거워지지 않게)
 //   - 폴더 안에 심볼릭 링크를 두지 않는다 (빌드가 폴더 밖 파일을 끌어오지 않게)
@@ -83,7 +83,7 @@ export function communityErrors(base = "."): string[] {
       continue; // JSON 오류는 layout·assemble 이 알린다
     }
     if (g.root !== "games/community") {
-      // 샘플(games/)과 로컬 전용(games/local/)은 커뮤니티 규칙 대상이 아니다
+      // 샘플(games/sample/)과 로컬 전용(games/local/)은 커뮤니티 규칙 대상이 아니다
       if (def.author !== undefined) errs.push(`${where}/game.json: author 는 커뮤니티 게임(games/community/)만 쓴다`);
       continue;
     }

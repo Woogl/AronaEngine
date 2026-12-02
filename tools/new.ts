@@ -85,7 +85,7 @@ import type { SystemRegistry } from "../../../engine/sim/types.ts";
 
 // 게임 규칙 예시 (ctx 멤버는 schema/api.md). game.json 에 vars.score 와 overlap 이벤트를 두고
 // systems 에 { "use": "collect", "with": { "on": "pickup" } } 로 켠다:
-//   import { ref, system } from "../../../../engine/sim/params.ts";
+//   import { ref, system } from "../../../engine/sim/params.ts";
 //   import { V, vars } from "./components.gen.ts";
 //   const collect = system({ on: ref("event") }, "on 이벤트(a=플레이어, b=코인)마다 b 를 지우고 score+1", (ctx, p) => {
 //     for (const { b } of ctx.events(p.on)) {

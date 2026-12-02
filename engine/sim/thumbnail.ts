@@ -32,7 +32,7 @@ export function thumbnailErrors(def: GameDef, bots: Record<string, Policy>): str
   if (!t || typeof t !== "object" || Array.isArray(t)) return ['thumbnail: 객체 필요 (첫 화면이면 thumbnail 을 빼고, 직접 이미지면 { "image": "thumbnail.png" })'];
   const errs: string[] = [];
   if (t.image !== undefined) {
-    if (t.image !== "thumbnail.png") errs.push(`thumbnail.image: "thumbnail.png" 만 가능 (games/${def.id}/thumbnail.png)`);
+    if (t.image !== "thumbnail.png") errs.push(`thumbnail.image: "thumbnail.png" 만 가능 (games/<분류>/${def.id}/thumbnail.png)`);
     if (isCapture(def)) errs.push("thumbnail: image 와 캡처 필드(bot/seed/seconds)는 함께 쓸 수 없음");
     return errs;
   }
