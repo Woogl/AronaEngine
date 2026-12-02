@@ -214,23 +214,23 @@ function plantFeet(m: GltfModel, global: Float32Array, feet: Feet) {
   for (const { foot, knee, hip, lift } of legs) {
     const rise = lift - drop;
     if (rise < 1e-6) continue;
-    const A = at3(global, hip), B = at3(global, knee), C = at3(global, foot);
-    const ab = sub3(B, A), a = Math.hypot(ab[0], ab[1], ab[2]), b = Math.hypot(C[0] - B[0], C[1] - B[1], C[2] - B[2]);
-    const toT = [C[0] - A[0], C[1] + rise - A[1], C[2] - A[2]], dir = unit3(toT);
+    const hipAt = at3(global, hip), kneeAt = at3(global, knee), footAt = at3(global, foot);
+    const ab = sub3(kneeAt, hipAt), a = Math.hypot(ab[0], ab[1], ab[2]), b = Math.hypot(footAt[0] - kneeAt[0], footAt[1] - kneeAt[1], footAt[2] - kneeAt[2]);
+    const toT = [footAt[0] - hipAt[0], footAt[1] + rise - hipAt[1], footAt[2] - hipAt[2]], dir = unit3(toT);
     if (!dir || a < 1e-9 || b < 1e-9) continue;
     const d = Math.min(Math.max(Math.hypot(toT[0], toT[1], toT[2]), Math.abs(a - b) + 1e-6), a + b - 1e-6);
     // 무릎이 굽는 쪽: 지금 무릎이 엉덩이·발 선에서 벗어난 방향 (곧게 펴졌으면 모델의 앞 +Z)
     const off = (v: number[]) => unit3(sub3(v, dir.map((x) => x * dot3(v, dir))));
     const bend = off(ab) ?? off([0, 0, 1]) ?? [1, 0, 0];
     const cos = (a * a + d * d - b * b) / (2 * a * d), sin = Math.sqrt(Math.max(0, 1 - cos * cos));
-    const knee2 = [0, 1, 2].map((k) => A[k] + a * (cos * dir[k] + sin * bend[k])), T = [0, 1, 2].map((k) => A[k] + d * dir[k]);
-    const r1 = turn(ab, sub3(knee2, A));
-    spin(global, subtree(m, hip), A, r1);
-    const r2 = turn(sub3(at3(global, foot), knee2), sub3(T, knee2));
+    const knee2 = [0, 1, 2].map((k) => hipAt[k] + a * (cos * dir[k] + sin * bend[k])), goal = [0, 1, 2].map((k) => hipAt[k] + d * dir[k]);
+    const r1 = turn(ab, sub3(knee2, hipAt));
+    spin(global, subtree(m, hip), hipAt, r1);
+    const r2 = turn(sub3(at3(global, foot), knee2), sub3(goal, knee2));
     spin(global, subtree(m, knee), knee2, r2);
     // 발은 처음 방향 그대로: 두 번 돌린 것(r2·r1)을 되돌린다 (돌리기의 역은 전치)
     const both = [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => r2[r * 3] * r1[c] + r2[r * 3 + 1] * r1[3 + c] + r2[r * 3 + 2] * r1[6 + c]));
-    spin(global, subtree(m, foot), T, [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => both[c * 3 + r])));
+    spin(global, subtree(m, foot), goal, [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => both[c * 3 + r])));
   }
 }
 
