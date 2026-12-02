@@ -72,8 +72,9 @@ export function solidErrors(def: GameDef, sceneOf: (name: string) => GameDef): s
     const p = resolvePrefab(def, name), layer = p?.components?.layer;
     if (!layer) continue;
     const model = modelOf(p.sprite), bones = model && Object.hasOwn(models, model) ? (models[model].bones ?? []) : [];
-    need(model, `prefabs.${name}.components.layer: 그림(sprite)이 모델이어야 한다`);
-    if (model && layer.bone !== undefined) need(typeof layer.bone === "string" && bones.includes(layer.bone), `prefabs.${name}.components.layer.bone: 모델 "${model}" 의 뼈 이름 (가능: ${bones.join(", ") || "없음"})`);
+    const an = typeof p.sprite === "string" && Object.hasOwn(def.animations ?? {}, p.sprite) ? def.animations?.[p.sprite] : undefined;
+    need(model && an && "clip" in an, `prefabs.${name}.components.layer: 그림(sprite)이 모델의 클립 애니메이션이어야 한다 (멈춘 모델에는 겹칠 자세가 없다)`);
+    if (model) need(typeof layer.bone === "string" && bones.includes(layer.bone), `prefabs.${name}.components.layer.bone: 모델 "${model}" 의 뼈 이름 (가능: ${bones.join(", ") || "없음"})`);
     if (model && layer.sprite) need(modelOf(layer.sprite) === model && Object.hasOwn(def.animations ?? {}, String(layer.sprite)), `prefabs.${name}.components.layer.sprite: 모델 "${model}" 의 클립 애니메이션 이름`);
   }
   const scenes: [string, GameDef][] = [["", def], ...Object.keys(def.scenes ?? {}).map((n): [string, GameDef] => [`scenes.${n}.`, sceneOf(n)])];

@@ -137,7 +137,7 @@ const knight = system(
     if (v[V.stWait] > 0) v[V.stWait] -= 1;
     for (const t of ctx.tables(p.tag)) {
       const c = core(t), state = fieldCol(t, "fsm.state"), ticks = numCol(t, "fsm.ticks"), angle = numCol(t, "look.angle"), queued = fieldCol(t, "player.queued"), upper = fieldCol(t, "layer.sprite");
-      if (!state || !ticks || !angle || !queued || !upper) continue;
+      if (!state || !ticks || !angle || !queued) continue;
       for (let r = 0; r < t.ids.length; r++) {
         const id = t.ids[r], tk = ticks[r];
         let s = String(state[r]);
@@ -171,7 +171,7 @@ const knight = system(
           ctx.emit(p.rollEvent, id);
         };
         c.color[r] = s === "hit" && tk < p.hurtTicks ? p.hurtColor : "#ffffff";
-        if (s !== "drink") upper[r] = "";
+        if (s !== "drink" && upper) upper[r] = "";
         if (s === "dead") {
           [c.vx[r], c.vy[r]] = [0, 0];
           c.sprite[r] = p.anims.dead;
@@ -210,8 +210,12 @@ const knight = system(
           else continue;
         } else if (s === "drink") {
           if (tk === p.drink.at) ((v[V.hp] = Math.min(v[V.maxHp], v[V.hp] + p.drink.heal)), ctx.emit(p.drinkEvent, id));
-          if (tk >= p.drink.ticks) ((upper[r] = ""), ctx.setFsm(id, "idle"), (s = "idle"));
-          else {
+          if (tk >= p.drink.ticks) {
+            // 끝난 틱에는 다시 마시지 않는다 (겹친 애니메이션이 한 틱 꺼져야 처음부터 다시 돈다)
+            if (upper) upper[r] = "";
+            ctx.setFsm(id, "idle");
+            continue;
+          } else {
             // 마시는 동안: 상체는 마시고 다리는 천천히 걷는다
             const k = Math.min(1, p.accel * ctx.dt), slow = p.drink.speed;
             [c.vx[r], c.vy[r]] = [c.vx[r] + ((moving ? mx * slow : 0) - c.vx[r]) * k, c.vy[r] + ((moving ? my * slow : 0) - c.vy[r]) * k];
@@ -236,7 +240,7 @@ const knight = system(
         c.sprite[r] = pace > p.speed * p.runAt ? p.anims.run : pace > p.stepPace ? p.anims.walk : p.anims.idle;
         if (ctx.pressed.has("heal") && v[V.flasks] > 0) {
           v[V.flasks] -= 1;
-          upper[r] = p.drink.anim;
+          if (upper) upper[r] = p.drink.anim;
           ctx.setFsm(id, "drink");
         } else if (!ready) continue;
         else if (ctx.pressed.has("roll")) startRoll();

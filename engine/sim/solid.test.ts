@@ -299,6 +299,11 @@ test("layer: 같은 모델의 클립 애니메이션을 겹치면 pose.layer 가
   s = step(d, builtinSystems, s, []);
   const off = layer();
   assert.ok(off && off.mix > 0 && off.mix < 1, `끄는 중: ${off?.mix}`);
+  // 꺼지는 중에 다시 켜면 그때의 비중에서 이어 섞는다 (0 으로 떨어지지 않는다)
+  const fork = structuredClone(s);
+  fork.ecs.tables.find((x) => x.components.includes("layer"))!.cols["layer.sprite"][0] = "fox_wave";
+  const again = buildFrame(d, step(d, builtinSystems, fork, [])).cmds.flatMap((c) => (c.k === "mesh" && c.pose ? [c.pose] : []))[0].layer;
+  assert.ok(again && again.mix >= off.mix - 0.2 && again.seconds === 0.1, `이어 섞기: ${again?.mix} (끄던 비중 ${off.mix})`);
   for (let i = 0; i < 3; i++) s = step(d, builtinSystems, s, []);
   assert.equal(layer(), undefined, "fade 가 지나면 없다");
   assert.equal(s.ecs.tables.find((x) => x.components.includes("layer"))!.cols["layer.shown"][0], "");

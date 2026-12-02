@@ -10,7 +10,7 @@ import { renderText, shownVar } from "./locale.ts";
 import { pictureCmds, spriteSize, type Look } from "./picture.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { rigCmds, rigPose, type Pose } from "./rig.ts";
-import { sceneDef, scenePost, streamFar } from "./world.ts";
+import { layerMix, sceneDef, scenePost, streamFar } from "./world.ts";
 import { terrainHeight } from "./terrain.ts";
 import type { FrameAnimDef, BackdropDef, Blend, GameDef, InputDevice, PostDef, TransitionDef, HudItem, ImageSpriteDef, IsoDef, ModelSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, TerrainDef, TilemapDef, Vec } from "./types.ts";
 
@@ -116,20 +116,19 @@ export function currentClip(def: GameDef, sprite: string | null, animStart: numb
   return pose;
 }
 
-/** 빌트인 layer: 보이는 겹친 애니메이션 shown 을 같은 모델이면 pose.layer 로 (켤 때 fade 초 동안 비중 0 → 1, 끈 뒤(stop) fade 초 동안 1 → 0) */
-function layerPose(def: GameDef, pose: ModelPose, sp: ModelSpriteDef, shown: string, bone: string, fade: number, start: number, stop: number, tick: number) {
+/** 빌트인 layer: 보이는 겹친 애니메이션 shown 을 같은 모델(glb)이면 pose.layer 로 (비중은 layerMix) */
+function layerPose(def: GameDef, pose: ModelPose, sp: ModelSpriteDef, shown: string, bone: string, fade: number, start: number, stop: number, startMix: number, tick: number) {
   const an = Object.hasOwn(def.animations ?? {}, shown) ? def.animations?.[shown] : undefined;
-  if (!an || !("clip" in an) || !bone || !Object.hasOwn(def.sprites ?? {}, an.model) || def.sprites?.[an.model] !== sp) return;
-  const ease = (ticks: number) => {
-    const k = fade > 0 ? clamp(ticks / def.tickRate / fade, 0, 1) : 1;
-    return k * k * (3 - 2 * k);
-  };
-  const mix = ease(tick - start) * (stop >= 0 ? 1 - ease(tick - stop) : 1);
+  const of = an && "clip" in an && Object.hasOwn(def.sprites ?? {}, an.model) ? def.sprites?.[an.model] : undefined;
+  if (!an || !("clip" in an) || !bone || !of || !("model" in of) || of.model !== sp.model) return;
+  const mix = layerMix(fade, start, stop, startMix, tick, def.tickRate);
   if (mix > 0) pose.layer = { clip: an.clip, seconds: ((tick - start) / def.tickRate) * (an.speed ?? 1), loop: an.loop !== false, bone, mix };
 }
 
 /** 발 맞추기에 쓰는 비탈을 재는 거리 (월드 px, 앞뒤·양옆으로 이만큼) */
 const FEET_SPAN = 16;
+/** 발 맞추기가 따르는 가장 가파른 비탈 (이보다 가파르면 이 비탈로 본다) */
+const FEET_SLOPE = 0.6;
 
 /** 지형 위에 선 (발 높이가 지형 높이와 같은) 모델의 비탈: 모델의 앞·옆 방향으로 FEET_SPAN 만큼 앞뒤 높이 차이를 재서 pose.ground 로 (평평하면 두지 않는다) */
 function groundPose(t: TerrainDef, pose: ModelPose, x: number, y: number, z: number, angle: number) {
@@ -137,8 +136,8 @@ function groundPose(t: TerrainDef, pose: ModelPose, x: number, y: number, z: num
   if (here === undefined || Math.abs(z - here) > 1) return;
   const [cos, sin] = cosSin(angle);
   const at = (dx: number, dy: number) => terrainHeight(t, x + dx * FEET_SPAN, y + dy * FEET_SPAN) ?? here;
-  // 비탈은 1/64 단위로 맞춘다 (같은 비탈의 같은 자세를 렌더러가 한 번만 계산하게)
-  const step = (v: number) => Math.round(v * 64) / 64;
+  // 비탈은 ±FEET_SLOPE 로 묶고 (절벽 가장자리에서 발이 땅에 박히지 않게) 1/64 단위로 맞춘다 (같은 비탈의 같은 자세를 렌더러가 한 번만 계산하게)
+  const step = (v: number) => Math.round(clamp(v, -FEET_SLOPE, FEET_SLOPE) * 64) / 64;
   const forward = step((at(cos, sin) - at(-cos, -sin)) / (2 * FEET_SPAN)), side = step((at(-sin, cos) - at(sin, -cos)) / (2 * FEET_SPAN));
   if (forward || side) pose.ground = { forward, side };
 }
@@ -489,7 +488,7 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
       const z = dc.z?.[r] ?? 0, tw = dc.tiltW?.[r];
       if (pose && "model" in sp) {
         const shown = String(dc.layerShown?.[r] ?? "");
-        if (shown) layerPose(def, pose, sp, shown, String(dc.layerBone?.[r] ?? ""), dc.layerFade?.[r] ?? 0, dc.layerStart?.[r] ?? 0, dc.layerStop?.[r] ?? -1, tick);
+        if (shown) layerPose(def, pose, sp, shown, String(dc.layerBone?.[r] ?? ""), dc.layerFade?.[r] ?? 0, dc.layerStart?.[r] ?? 0, dc.layerStop?.[r] ?? -1, dc.layerStartMix?.[r] ?? 0, tick);
         if (sp.feet?.length && def.terrain && tw === undefined) groundPose(def.terrain, pose, c.x[r], c.y[r], z, angle);
       }
       // 색 바꾸기는 2D 와 같다: 번쩍이는 동안은 flash.color 한 색, 아니면 look.tint 를 look.mix 만큼 (보는 물건 강조·맞은 몸 번쩍임)
@@ -627,6 +626,7 @@ const drawCols = (t: Table) => ({
   layerFade: numCol(t, "layer.fade"),
   layerStart: numCol(t, "layer.start"),
   layerStop: numCol(t, "layer.stop"),
+  layerStartMix: numCol(t, "layer.startMix"),
 });
 
 /** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 그림 상자의 가운데(그림이 없으면 pos)를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */

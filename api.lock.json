@@ -80,6 +80,7 @@
     "component layer.shown",
     "component layer.sprite",
     "component layer.start",
+    "component layer.startMix",
     "component layer.stop",
     "component lifespan",
     "component lifespan.ticks",

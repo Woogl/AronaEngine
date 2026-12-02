@@ -267,7 +267,7 @@ test("발 맞추기 (IK): 비탈만큼 발을 올리고 내리며, 몸은 가장
   const feet = [bone("foot.l"), bone("foot.r")];
   const at = (g: Float32Array, i: number) => [g[i * 16 + 12], g[i * 16 + 13], g[i * 16 + 14]];
   const gap = (a: number[], c: number[]) => Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]);
-  for (const [clip, seconds, forward, side] of [["Idle_A", 0.3, 0, 0.4], ["Walking_A", 0.2, 0.35, -0.15], ["Walking_A", 0.7, -0.3, 0.25]] as const) {
+  for (const [clip, seconds, forward, side] of [["Idle_A", 0.3, 0, 0.4], ["Walking_A", 0.2, 0.35, -0.15], ["Walking_A", 0.7, -0.3, 0.25], ["Walking_A", 0.4, 0.4, 0], ["Walking_A", 0.4, 0.6, 0.3]] as const) {
     const flat = nodeMatrices(m, m.clips[clip], seconds).global, slope = nodeMatrices(m, m.clips[clip], seconds, { feet: { bones: feet, forward, side } }).global;
     // glTF 좌표: 엔진 앞 x = Z, 엔진 y = -X 라 땅이 오르는 높이는 forward·Z − side·X
     const lifts = feet.map((f) => forward * at(flat, f)[2] - side * at(flat, f)[0]);
@@ -280,6 +280,12 @@ test("발 맞추기 (IK): 비탈만큼 발을 올리고 내리며, 몸은 가장
       const knee = m.nodes[f].parent, hip = m.nodes[knee].parent;
       assert.ok(Math.abs(gap(at(slope, knee), at(slope, hip)) - gap(at(flat, knee), at(flat, hip))) < 1e-4, "넓적다리 길이");
       assert.ok(Math.abs(gap(at(slope, f), at(slope, knee)) - gap(at(flat, f), at(flat, knee))) < 1e-4, "정강이 길이");
+      // 무릎은 처음 굽던 쪽으로 굽는다: 엉덩이→무릎 × 엉덩이→발 의 옆(X) 성분 부호가 처음과 같다 (반대면 무릎이 뒤로 꺾인 것)
+      const bent = (g: Float32Array) => {
+        const h = at(g, hip), kn = at(g, knee), ft = at(g, f);
+        return (kn[1] - h[1]) * (ft[2] - h[2]) - (kn[2] - h[2]) * (ft[1] - h[1]);
+      };
+      if (Math.abs(bent(flat)) > 1e-3) assert.ok(Math.sign(bent(slope)) === Math.sign(bent(flat)), `${clip} ${seconds}: 무릎 ${k} 이 뒤로 꺾였다 (${bent(flat)} → ${bent(slope)})`);
     });
     const drop = Math.min(0, ...lifts), hips = bone("hips");
     assert.ok(Math.abs(at(slope, hips)[1] - at(flat, hips)[1] - drop) < 1e-5, `${clip}: 엉덩이는 가장 낮은 발만큼 내려간다`);

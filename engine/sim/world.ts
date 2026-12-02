@@ -11,7 +11,7 @@ import { streamGone, streamPlan, streamShown, streamStart, streamTick } from "./
 import { tileSpawns } from "./tilemap.ts";
 import { widgetSpawns } from "./kit.ts";
 import type { Component, Ctx, Entity, GameDef, MusicClock, PlayerInput, PostDef, SpawnOverrides, State, Status, System, SystemRef, SystemRegistry, Vars, Vec } from "./types.ts";
-import { len } from "./math.ts";
+import { clamp, len } from "./math.ts";
 
 const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
 
@@ -19,6 +19,15 @@ const sceneCache = new WeakMap<GameDef, Map<string, GameDef>>();
 const hasAny = (t: Table, c: string | readonly string[]) => (typeof c === "string" ? t.components.includes(c) : c.some((x) => t.components.includes(x)));
 
 /** 씬이 적용된 유효 게임 정의. 시스템·렌더러·봇은 항상 이것을 본다. scenes 가 없으면 def 그대로 */
+/** 빌트인 layer 의 비중 (0..1): 켠(start) 뒤 fade 초 동안 startMix 에서 1 로, 끈(stop ≥ 0) 뒤 fade 초 동안 그 값에서 0 으로 (부드러운 곡선) */
+export function layerMix(fade: number, start: number, stop: number, startMix: number, tick: number, tickRate: number): number {
+  const ease = (ticks: number) => {
+    const k = fade > 0 ? clamp(ticks / tickRate / fade, 0, 1) : 1;
+    return k * k * (3 - 2 * k);
+  };
+  return (startMix + (1 - startMix) * ease(tick - start)) * (stop >= 0 ? 1 - ease(tick - stop) : 1);
+}
+
 export function sceneDef(def: GameDef, scene: string): GameDef {
   const sc = def.scenes?.[scene];
   if (!sc) return def;
@@ -551,10 +560,14 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       if (sp !== null && Object.hasOwn(anims, sp)) c.animStart[r] = state.sceneTick;
     }
     // layer: 겹친 애니메이션을 켜거나 바꾸면 이 틱부터 다시 재생하고, 끄면 끈 틱을 남겼다가 fade 초 뒤에 지운다
-    const want = fieldCol(t, "layer.sprite"), shown = fieldCol(t, "layer.shown"), start = numCol(t, "layer.start"), stop = numCol(t, "layer.stop"), fade = numCol(t, "layer.fade");
-    if (want && shown && start && stop && fade)
+    const want = fieldCol(t, "layer.sprite"), shown = fieldCol(t, "layer.shown"), start = numCol(t, "layer.start"), stop = numCol(t, "layer.stop"), fade = numCol(t, "layer.fade"), startMix = numCol(t, "layer.startMix");
+    if (want && shown && start && stop && fade && startMix)
       for (let r = 0; r < t.ids.length; r++) {
-        if (want[r] !== "" && (want[r] !== shown[r] || stop[r] >= 0)) (shown[r] = want[r]), (start[r] = state.sceneTick), (stop[r] = -1);
+        if (want[r] !== "" && (want[r] !== shown[r] || stop[r] >= 0)) {
+          // 섞는 중(켜지거나 꺼지는 중)에 바꾸면 그때의 비중에서 이어 섞는다 (툭 끊기지 않게)
+          startMix[r] = shown[r] === "" ? 0 : layerMix(fade[r], start[r], stop[r], startMix[r], state.sceneTick, def.tickRate);
+          (shown[r] = want[r]), (start[r] = state.sceneTick), (stop[r] = -1);
+        }
         else if (want[r] === "" && shown[r] !== "" && stop[r] < 0) stop[r] = state.sceneTick;
         else if (want[r] === "" && shown[r] !== "" && state.sceneTick - stop[r] >= fade[r] * def.tickRate) (shown[r] = ""), (stop[r] = -1);
       }

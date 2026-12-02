@@ -220,8 +220,10 @@ function plantFeet(m: GltfModel, global: Float32Array, feet: Feet) {
     if (!dir || a < 1e-9 || b < 1e-9) continue;
     const d = Math.min(Math.max(Math.hypot(toT[0], toT[1], toT[2]), Math.abs(a - b) + 1e-6), a + b - 1e-6);
     // 무릎이 굽는 쪽: 지금 무릎이 엉덩이·발 선에서 벗어난 방향 (곧게 펴졌으면 모델의 앞 +Z)
-    const off = (v: number[]) => unit3(sub3(v, dir.map((x) => x * dot3(v, dir))));
-    const bend = off(ab) ?? off([0, 0, 1]) ?? [1, 0, 0];
+    // 처음 자세의 엉덩이→발 선에서 무릎이 벗어난 쪽을, 그 선이 새 목표로 돈 만큼 돌려 쓴다 (발을 들어도 무릎이 뒤로 꺾이지 않게)
+    const was = unit3(sub3(footAt, hipAt)) ?? dir, off = (v: number[], d: number[]) => unit3(sub3(v, d.map((x) => x * dot3(v, d))));
+    const w = off(ab, was) ?? off([0, 0, 1], was) ?? [1, 0, 0], rot = turn(was, dir);
+    const bend = off([0, 1, 2].map((k) => rot[k * 3] * w[0] + rot[k * 3 + 1] * w[1] + rot[k * 3 + 2] * w[2]), dir) ?? off([0, 0, 1], dir) ?? [1, 0, 0];
     const cos = (a * a + d * d - b * b) / (2 * a * d), sin = Math.sqrt(Math.max(0, 1 - cos * cos));
     const knee2 = [0, 1, 2].map((k) => hipAt[k] + a * (cos * dir[k] + sin * bend[k])), goal = [0, 1, 2].map((k) => hipAt[k] + d * dir[k]);
     const r1 = turn(ab, sub3(knee2, hipAt));
