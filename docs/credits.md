@@ -145,3 +145,10 @@
 - 소리: Impact Sounds (impactMetal_heavy_001·light_002, 차 문) — Kenney, https://kenney.nl/assets/impact-sounds , CC0
 - 소리: Interface Sounds (maximize_006·confirmation_001·confirmation_004·error_006, 의뢰 시작·단계·완료·실패) — Kenney, https://kenney.nl/assets/interface-sounds , CC0
 - 수정(소리): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
+
+## games/windmill-putt
+- 모델: Minigolf Kit 3.1 (코스 조각·풍차·성·터널·문·받침·깃발·공) — Kenney, https://kenney.nl/assets/minigolf-kit , CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+- 수정(모델): 따로 있던 색 그림(`Textures/colormap.png`)을 각 `.glb` 안에 넣었다 (모양·색 그대로). 풍차는 몸통(`models/windmill`)과 날개(`models/windmill_blades`)로 나눠 날개만 돌린다
+- 음악: Music Loops (Swinging Pants, Wacky Waiting) — Kenney, https://kenney.nl/assets/music-loops , CC0 (`audio/play`·`audio/title`)
+- 소리: Impact Sounds (impactWood_medium_000·light_000, 치기·부딪힘) · Foley Sounds (drip1, 물에 빠짐) · Music Jingles (jingles-steel_09, 컵에 들어감) — Kenney, https://kenney.nl/assets , CC0
+- 수정(음악·소리): 소리 크기를 맞추고 Ogg Vorbis 로 다시 인코딩 (길이·반복 그대로)
