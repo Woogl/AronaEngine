@@ -1,7 +1,7 @@
 // 의존 방향 검사 (`npm run deps`, CI 에서 실행). 구조가 무너지지 않게 누가 누구를 import 할 수 있는지 막는다.
 //   - 엔진 파일의 층은 폴더로 정한다: engine/sim/ (결정론 시뮬레이션), engine/browser/ (렌더·소리·입력), engine/test/ (계약). *.test.ts 는 test 층. 기능 모듈 engine/modules/<이름>/ 은 층이 아니라 아래 모듈 규칙을 따르고, 엔진 핵심(층)은 모듈을 import 하지 않는다
 //   - sim 층은 sim 층만 import 하고 DOM 전역(window·document 등)을 쓰지 않는다 (시뮬레이션은 Canvas/DOM/소리와 분리, 나중에 3D·멀티플레이가 같은 코어를 쓴다)
-//   - engine 은 games·tools·npm 패키지를 모르고, node: 모듈은 test 층(계약·테스트)만 쓴다
+//   - 엔진 핵심(층)은 games·tools·npm 패키지를 모르고, node: 모듈은 test 층(계약·테스트)만 쓴다
 //   - 게임은 엔진 공개 API(GAME_API, main.ts 는 MAIN_API)만 쓰고 다른 게임·tools 를 모른다. 기능 모듈은 game.json 의 use 로만 켜고, import 는 조립 생성물 systems.gen.ts 만 한다
 //   - 기능 모듈(engine/modules/<이름>/)은 엔진 공개 API(GAME_API)만 쓰고 다른 모듈·게임·tools 를 모른다 (npm 패키지는 MODULE_PACKAGES 에 적힌 모듈·패키지 쌍만). 엔진은 모듈을 모른다
 //   - 엔진 우회 금지: sim 층과 게임·모듈 코드는 난수·시계·타이머·DOM 을 직접 쓰지 않는다 (ctx.rng, ctx.dt/state.tick, 시스템, 렌더러를 쓴다)
@@ -121,7 +121,7 @@ const IGNORED_DIRS = ["node_modules", "dist", ".git", "schema", ".github", ".cla
 
 export function checkDeps(): string[] {
   const errs: string[] = [];
-  // 코드는 engine·modules·games·tools 에만 둔다 (다른 최상위 폴더의 코드는 어떤 검사도 받지 않으므로 막는다)
+  // 코드는 engine·games·tools 에만 둔다 (다른 최상위 폴더의 코드는 어떤 검사도 받지 않으므로 막는다)
   for (const top of readdirSync(".").sort()) {
     if (CODE_DIRS.includes(top) || IGNORED_DIRS.includes(top) || !statSync(top).isDirectory()) continue;
     for (const f of files(top)) errs.push(`${f}: 코드는 engine/·games/·tools/ 에만 둔다 (새 폴더면 tools/deps.ts 규칙부터)`);
