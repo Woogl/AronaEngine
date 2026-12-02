@@ -103,7 +103,7 @@ export function withSystemComponents(def: GameDef, systems: SystemRegistry): { d
   return { def: owner.size ? { ...def, components } : def, errors };
 }
 
-/** 스모크 계약의 표시 컴포넌트: 엔진 밖(브라우저 스모크)이 읽는다 (docs/rules/testing.md) */
+/** 스모크 계약의 표시 컴포넌트: 엔진 밖(브라우저 스모크)이 읽는다 (docs/reference/testing.md) */
 const MARKER_COMPONENTS = ["player"];
 
 /**
