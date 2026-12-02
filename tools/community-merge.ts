@@ -2,7 +2,7 @@
 // PR 코드는 받지도 실행하지도 않는다: 바뀐 파일 목록과 PR 의 game.json 은 GitHub API 로 데이터로만 읽는다.
 // 머지하는 조건 (하나라도 어긋나면 머지하지 않고 까닭을 남긴다. 그 PR 은 관리자가 직접 본다):
 //   - 그 PR 의 최신 커밋에서 CI 가 성공했다 (커뮤니티 검사·크기·출처·봇 플레이·스모크 포함)
-//   - 바뀐 파일이 모두 community/<id>/ 하나 안이다 (엔진·검사·워크플로·다른 게임을 건드리지 않는다)
+//   - 바뀐 파일이 모두 games/community/<id>/ 하나 안이다 (엔진·검사·워크플로·다른 게임을 건드리지 않는다)
 //   - 새 게임이면 game.json author 가 PR 을 연 사람의 GitHub 아이디다. 있던 게임이면 main 의 author 가 PR 을 연 사람이고 author 를 바꾸지 않는다
 // 머지한 뒤에는 CI 를 main 에서 다시 돌린다 (워크플로 토큰으로 머지한 push 는 CI 를 깨우지 않는다. workflow_dispatch 만 깨운다) → 그 CI 가 배포한다.
 import { execFileSync } from "node:child_process";
@@ -40,8 +40,8 @@ export function mergeDecision(input: MergeInput): { id: string } | { reason: str
   const paths = input.files.flatMap((f) => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]);
   if (!input.files.length) return { reason: "바뀐 파일이 없다" };
   if (input.files.length !== input.changedFiles || input.changedFiles >= MAX_LISTED_FILES) return { reason: `파일 목록이 전부가 아니다 (목록 ${input.files.length}개, PR ${input.changedFiles}개)` };
-  const ids = new Set(paths.map((p) => /^community\/([a-z0-9][a-z0-9-]*)\/.+/.exec(p)?.[1] ?? ""));
-  if (ids.has("") || ids.size !== 1) return { reason: `커뮤니티 게임 폴더 하나(community/<id>/)만 고친 PR 이 아니다: ${paths.filter((p) => !p.startsWith("community/")).slice(0, 5).join(", ") || [...ids].join(", ")}` };
+  const ids = new Set(paths.map((p) => /^games\/community\/([a-z0-9][a-z0-9-]*)\/.+/.exec(p)?.[1] ?? ""));
+  if (ids.has("") || ids.size !== 1) return { reason: `커뮤니티 게임 폴더 하나(games/community/<id>/)만 고친 PR 이 아니다: ${paths.filter((p) => !p.startsWith("games/community/")).slice(0, 5).join(", ") || [...ids].join(", ")}` };
   const id = [...ids][0];
   if (!input.existed) {
     if (!same(input.headAuthor, input.login)) return { reason: `새 게임의 game.json author("${input.headAuthor ?? ""}")가 PR 을 연 사람의 GitHub 아이디(${input.login})가 아니다` };
@@ -75,9 +75,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   else {
     const files = json<ChangedFile[][]>(`repos/${repo}/pulls/${pr.number}/files?per_page=100`, "--paginate", "--slurp").flat();
     const changed = json<{ changed_files: number }>(`repos/${repo}/pulls/${pr.number}`).changed_files;
-    const id = /^community\/([a-z0-9][a-z0-9-]*)\//.exec(files[0]?.filename ?? "")?.[1];
-    const basePath = `community/${id}/game.json`;
-    const existed = id !== undefined && existsSync(`community/${id}`);
+    const id = /^games\/community\/([a-z0-9][a-z0-9-]*)\//.exec(files[0]?.filename ?? "")?.[1];
+    const basePath = `games/community/${id}/game.json`;
+    const existed = id !== undefined && existsSync(`games/community/${id}`);
     let headAuthor: string | undefined;
     if (id !== undefined) {
       try {
@@ -93,7 +93,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       // sha: 검사한 커밋 그대로일 때만 머지된다 (그 사이 새 커밋이 오면 GitHub 가 거절한다)
       gh("api", "-X", "PUT", `repos/${repo}/pulls/${pr.number}/merge`, "-f", `sha=${sha}`, "-f", "merge_method=merge");
       gh("workflow", "run", "ci.yml", "--repo", repo, "--ref", "main");
-      say(`#${pr.number} (community/${d.id}) 자동 머지 + main CI(배포) 시작`);
+      say(`#${pr.number} (games/community/${d.id}) 자동 머지 + main CI(배포) 시작`);
     }
   }
 }

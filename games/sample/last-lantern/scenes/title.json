@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "world": {"width":960,"height":540,"background":"#0b0910"},
+  "camera": {"follow":"card"},
+  "dark": "#fff",
+  "backdrop": {"sky":["#0b0910","#171221","#2b1f35"]},
+  "initial": [
+    {"prefab":"card_knight","pos":{"x":104,"y":352}},
+    {"prefab":"card_elf","pos":{"x":292,"y":352}},
+    {"prefab":"card_dwarf","pos":{"x":480,"y":352}},
+    {"prefab":"card_wizard","pos":{"x":668,"y":352}},
+    {"prefab":"card_lizard","pos":{"x":856,"y":352}},
+    {"prefab":"pic_knight","pos":{"x":104,"y":405}},
+    {"prefab":"pic_elf","pos":{"x":292,"y":405}},
+    {"prefab":"pic_dwarf","pos":{"x":480,"y":405}},
+    {"prefab":"pic_wizard","pos":{"x":668,"y":405}},
+    {"prefab":"pic_lizard","pos":{"x":856,"y":405}}
+  ],
+  "hud": [
+    {"text":"LAST LANTERN","x":480,"y":92,"align":"center","size":60,"color":"#ffd98a"},
+    {"text":"등불 하나로 새벽까지 버텨라","x":480,"y":130,"align":"center","size":19,"color":"#e6d6b8"},
+    {"text":"{@controls}","x":480,"y":172,"align":"center","size":15,"color":"#b9a98f"},
+    {
+      "text": "가장 오래 버틴 기록  {bestText}   ·   새벽을 본 횟수  {wins}",
+      "x": 480,
+      "y": 516,
+      "align": "center",
+      "size": 15,
+      "color": "#b9a98f"
+    }
+  ],
+  "systems": [
+    {"use":"focus","with":{"confirm":"confirm","event":"pick","tap":"tap","moveEvent":"move"}},
+    {"use":"heroSelect","with":{"heroes":["knight","elf","dwarf","wizard","lizard"],"pick":"pick","scene":"play"}},
+    {"use":"resumeRun","with":{"slot":1,"resume":"resume","text":"{heroName} · {clock} · Lv {lvl}"}}
+  ],
+  "widgets": [{"button":{"text":"이어 하기  ·  {suspendInfo}","emit":"resume","w":380},"x":480,"y":462}],
+  "bgm": "title"
+}

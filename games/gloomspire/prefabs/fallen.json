@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"player":{},"walker":{}},
-  "collider": {"w":16,"h":38},
-  "sprite": "knight_hurt",
-  "z": 5
-}

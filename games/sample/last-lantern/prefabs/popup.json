@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "label": {"text":"","size":7,"color":"#fff7e0"},
+    "lifespan": {"ticks":32},
+    "unlit": {},
+    "look": {"alpha":1},
+    "tween": {"ticks":0},
+    "pop": {}
+  },
+  "collider": {"w":30,"h":9},
+  "color": "#0000",
+  "vel": {"x":0,"y":-26},
+  "z": 9
+}

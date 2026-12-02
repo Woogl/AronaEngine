@@ -1,4 +1,4 @@
-# 커뮤니티 게임 PR 자동 머지: PR 의 CI 가 성공하면 main 의 tools/community-merge.ts 가 조건(자기 community/<id>/ 폴더만, 올린 사람 = author)을 보고 머지한다.
+# 커뮤니티 게임 PR 자동 머지: PR 의 CI 가 성공하면 main 의 tools/community-merge.ts 가 조건(자기 games/community/<id>/ 폴더만, 올린 사람 = author)을 보고 머지한다.
 # workflow_run 은 main 의 이 파일로 돈다 (PR 이 이 파일·검사 코드를 고쳐도 소용없다). PR 코드는 받지도 실행하지도 않는다 (checkout 은 main).
 name: community-merge
 on:

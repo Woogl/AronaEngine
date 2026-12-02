@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"bombbox":{}},
-  "collider": {"w":19,"h":19},
-  "sprite": "item_b"
-}

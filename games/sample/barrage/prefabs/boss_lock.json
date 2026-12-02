@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"boss_lock":{},"tween":{},"look":{"blend":"add"}},
+  "collider": {"w":160,"h":160},
+  "sprite": "boss_lock",
+  "z": -1
+}

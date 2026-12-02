@@ -1,4 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"soul":{"name":"해골의 분노","text":"칼 피해 +1","foe":"skull","effect":"edge","power":1}}
-}

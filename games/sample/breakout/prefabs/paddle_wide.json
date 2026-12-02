@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "paddle",
+  "components": {"wide":{}},
+  "collider": {"w":120,"h":14},
+  "sprite": "paddle_wide"
+}

@@ -1,0 +1,634 @@
+{
+  "$schema": "../../../schema/game.schema.json",
+  "schemaVersion": 6,
+  "id": "windmill-putt",
+  "title": "Windmill Putt",
+  "description": "공을 당겼다 놓아 풍차와 언덕을 넘기며 호수 위 열여덟 홀을 도는 미니 골프.",
+  "tags": ["아케이드","3D","로우폴리","캐주얼","귀여운"],
+  "tickRate": 60,
+  "world": {"width":8000,"height":8000,"background":"#8fd3ff"},
+  "view": {"width":960,"height":540},
+  "pointer": true,
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "putt": {"keys":[" ","Enter"],"pad":["A"],"label":"치기"},
+    "aim": {"keys":[],"mouse":["left"],"label":"당기기"},
+    "start": {"keys":[" ","Enter"],"pad":["A","Start"],"mouse":["left"]}
+  },
+  "vars": {
+    "hole": 1,
+    "holes": 3,
+    "par": 2,
+    "strokes": 0,
+    "total": 0,
+    "parSum": 0,
+    "diff": "E",
+    "card": "",
+    "best": 0,
+    "holeTitle": "",
+    "banner": "",
+    "phase": "aim",
+    "wait": 0,
+    "aimX": 0,
+    "aimY": -1,
+    "power": 0,
+    "powerMax": 100,
+    "charge": 0,
+    "turnHeld": 0,
+    "dragOn": false,
+    "dragX": 0,
+    "dragY": 0,
+    "titleYaw": 300,
+    "camDist": 1500,
+    "midX": 4000,
+    "midY": 4000,
+    "camYaw": -90,
+    "turnDir": 0
+  },
+  "locale": {
+    "strings": {
+      "controls": {
+        "keys": "마우스로 당겼다 놓기 · 또는 ← → 로 겨누고 Space 를 눌렀다 떼기",
+        "touch": "화면을 당겼다 놓으면 반대쪽으로 굴러갑니다",
+        "pad": "왼쪽 스틱으로 겨누고 A 를 눌렀다 떼기"
+      },
+      "start": {"keys":"Space · 클릭으로 시작","touch":"화면을 탭해서 시작","pad":"A 버튼으로 시작"},
+      "again": {"keys":"Space · 클릭으로 처음으로","touch":"화면을 탭해서 처음으로","pad":"A 버튼으로 처음으로"}
+    }
+  },
+  "save": {"vars":["best"]},
+  "startScene": "title",
+  "components": {
+    "player": {},
+    "piece": {},
+    "ball": {"nx":0,"ny":0,"nz":1,"ground":false,"still":0,"rolled":0,"rx":0,"ry":0,"rz":0},
+    "cup": {},
+    "rig": {},
+    "dot": {"i":0},
+    "water": {},
+    "spin": {"rate":0,"angle":0,"yaw":0,"flat":false},
+    "slide": {"dx":0,"dy":0,"period":120,"phase":0,"hx":0,"hy":0,"set":false}
+  },
+  "backdrop": {"sky":["#4aa3f0","#8fd3ff","#d8f3ff"]},
+  "light": {"from":[-0.45,0.6,0.8],"ambient":0.6,"shadow":{"range":2400,"strength":0.45}},
+  "camera": {"follow":"rig","speed":5,"orbit":{"distance":"camDist","pitch":52,"yaw":"camYaw","fov":36}},
+  "initial": [],
+  "systems": [
+    {
+      "use": "course",
+      "with": {
+        "tile": 200,
+        "level": 100,
+        "origin": {"x":4000,"y":4000},
+        "ball": "ball",
+        "cups": ["p_hole_round","p_hole_square","p_hole_open"],
+        "cupLift": 12.6,
+        "ballLift": 24,
+        "dot": "dot",
+        "dots": 7,
+        "marker": "marker",
+        "sunkTicks": 110,
+        "coverTicks": 18,
+        "maxStrokes": 9,
+        "next": "cleared",
+        "done": "card",
+        "results": {
+          "ace": "홀인원!",
+          "eagle": "이글!",
+          "birdie": "버디!",
+          "par": "파",
+          "bogey": "보기",
+          "double": "더블 보기",
+          "over": "아쉬워요",
+          "limit": "다음 홀로",
+          "even": "E"
+        },
+        "holes": [
+          {
+            "title": "첫 인사",
+            "par": 2,
+            "tee": [0,3],
+            "aim": -90,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":3,"r":90,"z":0},
+              {"p":"p_start","x":0,"y":2,"r":90,"z":0},
+              {"p":"p_straight","x":0,"y":1,"r":90,"z":0},
+              {"p":"p_hole_round","x":0,"y":0,"r":270,"z":0}
+            ],
+            "route": [{"x":0,"y":3,"z":0},{"x":0,"y":0,"z":0}],
+            "movers": []
+          },
+          {
+            "title": "모퉁이",
+            "par": 2,
+            "tee": [0,2],
+            "aim": -90,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":2,"r":90,"z":0},
+              {"p":"p_straight","x":0,"y":1,"r":90,"z":0},
+              {"p":"p_square_corner_a","x":0,"y":0,"r":270,"z":0},
+              {"p":"p_split_start","x":1,"y":0,"r":0,"z":0},
+              {"p":"p_split","x":2,"y":0,"r":0,"z":0},
+              {"p":"p_hole_square","x":3,"y":0,"r":0,"z":0}
+            ],
+            "route": [
+              {"x":0,"y":2,"z":0},
+              {"x":0,"y":0.25,"z":0},
+              {"x":1,"y":0.25,"z":0},
+              {"x":2.6,"y":0.25,"z":0},
+              {"x":3,"y":0,"z":0}
+            ],
+            "movers": []
+          },
+          {
+            "title": "방지턱",
+            "par": 2,
+            "tee": [0,0],
+            "aim": 0,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":0,"r":180,"z":0},
+              {"p":"p_straight","x":1,"y":0,"r":0,"z":0},
+              {"p":"p_hill_round","x":2,"y":0,"r":0,"z":0},
+              {"p":"p_bump_walls","x":3,"y":0,"r":0,"z":0},
+              {"p":"p_ramp_sharp","x":4,"y":0,"r":0,"z":0},
+              {"p":"p_hole_round","x":5,"y":0,"r":0,"z":0}
+            ],
+            "route": [{"x":0,"y":0,"z":0},{"x":5,"y":0,"z":0}],
+            "movers": []
+          },
+          {
+            "title": "풍차",
+            "par": 3,
+            "tee": [0,5],
+            "aim": -90,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":5,"r":90,"z":0},
+              {"p":"p_straight","x":0,"y":4,"r":90,"z":0},
+              {"p":"p_windmill","x":0,"y":3,"r":270,"z":0},
+              {"p":"p_ramp_low","x":0,"y":2,"r":270,"z":0},
+              {"p":"p_ramp_low","x":0,"y":1,"r":90,"z":0},
+              {"p":"p_hole_round","x":0,"y":0,"r":270,"z":0}
+            ],
+            "route": [{"x":0,"y":5,"z":0},{"x":0,"y":0,"z":0}],
+            "movers": []
+          },
+          {
+            "title": "굽잇길",
+            "par": 3,
+            "tee": [0,2],
+            "aim": 0,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":2,"r":180,"z":0},
+              {"p":"p_straight","x":1,"y":2,"r":0,"z":0},
+              {"p":"p_round_corner_a","x":2,"y":2,"r":90,"z":0},
+              {"p":"p_round_corner_b","x":2,"y":1,"r":270,"z":0},
+              {"p":"p_straight","x":3,"y":1,"r":0,"z":0},
+              {"p":"p_round_corner_c","x":4,"y":1,"r":90,"z":0},
+              {"p":"p_round_corner_a","x":4,"y":0,"r":270,"z":0},
+              {"p":"p_straight","x":5,"y":0,"r":0,"z":0},
+              {"p":"p_hole_round","x":6,"y":0,"r":0,"z":0}
+            ],
+            "route": [
+              {"x":0,"y":2,"z":0},
+              {"x":1.8,"y":2,"z":0},
+              {"x":2.2,"y":1,"z":0},
+              {"x":3.8,"y":1,"z":0},
+              {"x":4.2,"y":0,"z":0},
+              {"x":6,"y":0,"z":0}
+            ],
+            "movers": []
+          },
+          {
+            "title": "성문",
+            "par": 3,
+            "tee": [0,0],
+            "aim": 0,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":0,"r":180,"z":0},
+              {"p":"p_straight","x":1,"y":0,"r":0,"z":0},
+              {"p":"p_narrow_round","x":2,"y":0,"r":0,"z":0},
+              {"p":"p_narrow_block","x":3,"y":0,"r":0,"z":0},
+              {"p":"p_castle","x":4,"y":0,"r":0,"z":0},
+              {"p":"p_crest","x":5,"y":0,"r":0,"z":0},
+              {"p":"p_hole_square","x":6,"y":0,"r":0,"z":0}
+            ],
+            "route": [{"x":0,"y":0,"z":0},{"x":6,"y":0,"z":0}],
+            "movers": []
+          },
+          {
+            "title": "웅덩이",
+            "par": 4,
+            "tee": [0,0],
+            "aim": 0,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":0,"r":180,"z":0},
+              {"p":"p_straight","x":1,"y":0,"r":0,"z":0},
+              {"p":"p_gap","x":2,"y":0,"r":0,"z":0},
+              {"p":"p_straight","x":3,"y":0,"r":0,"z":0},
+              {"p":"p_bump_down_walls","x":4,"y":0,"r":0,"z":0},
+              {"p":"p_gap","x":5,"y":0,"r":0,"z":0},
+              {"p":"p_hole_round","x":6,"y":0,"r":0,"z":0}
+            ],
+            "route": [
+              {"x":0,"y":0,"z":0},
+              {"x":1.2,"y":0.31,"z":0},
+              {"x":2.8,"y":0.31,"z":0},
+              {"x":4.2,"y":0.31,"z":0},
+              {"x":5.6,"y":0.31,"z":0},
+              {"x":6,"y":0,"z":0}
+            ],
+            "movers": []
+          },
+          {
+            "title": "언덕 위",
+            "par": 3,
+            "tee": [0,0],
+            "aim": 0,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":0,"r":180,"z":0},
+              {"p":"p_straight","x":1,"y":0,"r":0,"z":0},
+              {"p":"p_ramp_high","x":2,"y":0,"r":0,"z":0},
+              {"p":"p_straight","x":3,"y":0,"r":0,"z":1},
+              {"p":"p_hole_square","x":4,"y":0,"r":0,"z":1},
+              {"p":"p_supports_low","x":3,"y":0,"r":0,"z":0},
+              {"p":"p_supports_low","x":4,"y":0,"r":0,"z":0}
+            ],
+            "route": [{"x":0,"y":0,"z":0},{"x":4,"y":0,"z":1}],
+            "movers": []
+          },
+          {
+            "title": "갈림길",
+            "par": 3,
+            "tee": [0,1],
+            "aim": 0,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":1,"r":180,"z":0},
+              {"p":"p_straight","x":1,"y":1,"r":0,"z":0},
+              {"p":"p_split_t","x":2,"y":1,"r":0,"z":0},
+              {"p":"p_corner","x":2,"y":0,"r":270,"z":0},
+              {"p":"p_narrow_square","x":3,"y":0,"r":0,"z":0},
+              {"p":"p_corner","x":4,"y":0,"r":0,"z":0},
+              {"p":"p_corner","x":2,"y":2,"r":180,"z":0},
+              {"p":"p_hill_square","x":3,"y":2,"r":0,"z":0},
+              {"p":"p_corner","x":4,"y":2,"r":90,"z":0},
+              {"p":"p_split_t","x":4,"y":1,"r":180,"z":0},
+              {"p":"p_hole_round","x":5,"y":1,"r":0,"z":0}
+            ],
+            "route": [
+              {"x":0,"y":1,"z":0},
+              {"x":2,"y":1,"z":0},
+              {"x":2,"y":0,"z":0},
+              {"x":4,"y":0,"z":0},
+              {"x":4,"y":1,"z":0},
+              {"x":5,"y":1,"z":0}
+            ],
+            "movers": []
+          },
+          {
+            "title": "넓은 잔디",
+            "par": 3,
+            "tee": [-1,1],
+            "aim": 0,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":-1,"y":1,"r":180,"z":0},
+              {"p":"p_hill_corner","x":0,"y":0,"r":270,"z":0},
+              {"p":"p_side","x":1,"y":0,"r":0,"z":0},
+              {"p":"p_side","x":2,"y":0,"r":0,"z":0},
+              {"p":"p_side","x":3,"y":0,"r":0,"z":0},
+              {"p":"p_side","x":4,"y":0,"r":0,"z":0},
+              {"p":"p_hill_corner","x":5,"y":0,"r":0,"z":0},
+              {"p":"p_split_walls_to_open","x":0,"y":1,"r":0,"z":0},
+              {"p":"p_bump","x":1,"y":1,"r":0,"z":0},
+              {"p":"p_obstacle_diamond","x":2,"y":1,"r":0,"z":0},
+              {"p":"p_obstacle_triangle","x":3,"y":1,"r":0,"z":0},
+              {"p":"p_hole_open","x":4,"y":1,"r":0,"z":0},
+              {"p":"p_side","x":5,"y":1,"r":90,"z":0},
+              {"p":"p_corner","x":0,"y":2,"r":180,"z":0},
+              {"p":"p_side","x":1,"y":2,"r":180,"z":0},
+              {"p":"p_side","x":2,"y":2,"r":180,"z":0},
+              {"p":"p_side","x":3,"y":2,"r":180,"z":0},
+              {"p":"p_side","x":4,"y":2,"r":180,"z":0},
+              {"p":"p_corner","x":5,"y":2,"r":90,"z":0}
+            ],
+            "route": [
+              {"x":-1,"y":1,"z":0},
+              {"x":0,"y":1.2,"z":0},
+              {"x":1,"y":1.6,"z":0},
+              {"x":3,"y":1.7,"z":0},
+              {"x":4,"y":1,"z":0}
+            ],
+            "movers": [{"p":"pillar","x":3,"y":0.2,"z":0,"dx":0,"dy":1.6,"period":200,"phase":0}]
+          },
+          {
+            "title": "내리막",
+            "par": 3,
+            "tee": [0,0],
+            "aim": 0,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":0,"r":180,"z":2},
+              {"p":"p_ramp","x":1,"y":0,"r":180,"z":1},
+              {"p":"p_corner","x":2,"y":0,"r":0,"z":1},
+              {"p":"p_ramp_side","x":2,"y":1,"r":270,"z":0},
+              {"p":"p_corner","x":2,"y":2,"r":180,"z":0},
+              {"p":"p_straight","x":3,"y":2,"r":0,"z":0},
+              {"p":"p_hole_round","x":4,"y":2,"r":0,"z":0},
+              {"p":"p_support","x":0,"y":0,"r":0,"z":0},
+              {"p":"p_support_bottom","x":0,"y":0,"r":0,"z":0},
+              {"p":"p_support_low","x":1,"y":0,"r":0,"z":0},
+              {"p":"p_supports_low_bottom","x":2,"y":0,"r":0,"z":0}
+            ],
+            "route": [{"x":0,"y":0,"z":2},{"x":2,"y":0,"z":1},{"x":2,"y":2,"z":0},{"x":4,"y":2,"z":0}],
+            "movers": []
+          },
+          {
+            "title": "쌍풍차",
+            "par": 3,
+            "tee": [0,0],
+            "aim": 0,
+            "yaw": -50,
+            "pieces": [
+              {"p":"p_end","x":0,"y":0,"r":180,"z":0},
+              {"p":"p_straight","x":1,"y":0,"r":0,"z":0},
+              {"p":"p_windmill","x":2,"y":0,"r":0,"z":0},
+              {"p":"p_straight","x":3,"y":0,"r":0,"z":0},
+              {"p":"p_structure_gate_building","x":3,"y":0,"r":0,"z":0},
+              {"p":"p_windmill","x":4,"y":0,"r":0,"z":0},
+              {"p":"p_straight","x":5,"y":0,"r":0,"z":0},
+              {"p":"p_hole_round","x":6,"y":0,"r":0,"z":0}
+            ],
+            "route": [{"x":0,"y":0,"z":0},{"x":6,"y":0,"z":0}],
+            "movers": []
+          },
+          {
+            "title": "터널 셋",
+            "par": 4,
+            "tee": [0,0],
+            "aim": 0,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":0,"r":180,"z":0},
+              {"p":"p_tunnel_wide","x":1,"y":0,"r":0,"z":0},
+              {"p":"p_straight","x":2,"y":0,"r":0,"z":0},
+              {"p":"p_tunnel_double","x":3,"y":0,"r":0,"z":0},
+              {"p":"p_straight","x":4,"y":0,"r":0,"z":0},
+              {"p":"p_tunnel_narrow","x":5,"y":0,"r":0,"z":0},
+              {"p":"p_hole_square","x":6,"y":0,"r":0,"z":0}
+            ],
+            "route": [
+              {"x":0,"y":0,"z":0},
+              {"x":2,"y":0,"z":0},
+              {"x":2.4,"y":0.2,"z":0},
+              {"x":3.6,"y":0.2,"z":0},
+              {"x":4.3,"y":0,"z":0},
+              {"x":6,"y":0,"z":0}
+            ],
+            "movers": []
+          },
+          {
+            "title": "섬",
+            "par": 3,
+            "tee": [0,0],
+            "aim": 0,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":0,"r":180,"z":0},
+              {"p":"p_straight","x":1,"y":0,"r":0,"z":0},
+              {"p":"p_ramp_medium","x":2,"y":0,"r":0,"z":0},
+              {"p":"p_straight","x":3.6,"y":0,"r":0,"z":0},
+              {"p":"p_straight","x":4.6,"y":0,"r":0,"z":0},
+              {"p":"p_straight","x":5.6,"y":0,"r":0,"z":0},
+              {"p":"p_hole_round","x":6.6,"y":0,"r":0,"z":0}
+            ],
+            "route": [{"x":0,"y":0,"z":0},{"x":6.6,"y":0,"z":0}],
+            "movers": []
+          },
+          {
+            "title": "미는 기둥",
+            "par": 3,
+            "tee": [-1,1],
+            "aim": 0,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":-1,"y":1,"r":180,"z":0},
+              {"p":"p_skew_corner","x":0,"y":0,"r":270,"z":0},
+              {"p":"p_side","x":1,"y":0,"r":0,"z":0},
+              {"p":"p_side","x":2,"y":0,"r":0,"z":0},
+              {"p":"p_side","x":3,"y":0,"r":0,"z":0},
+              {"p":"p_side","x":4,"y":0,"r":0,"z":0},
+              {"p":"p_side","x":5,"y":0,"r":0,"z":0},
+              {"p":"p_skew_corner","x":6,"y":0,"r":0,"z":0},
+              {"p":"p_walls_to_open","x":0,"y":1,"r":0,"z":0},
+              {"p":"p_inner_corner","x":1,"y":1,"r":0,"z":0},
+              {"p":"p_bump_down","x":2,"y":1,"r":0,"z":0},
+              {"p":"p_open","x":3,"y":1,"r":0,"z":0},
+              {"p":"p_open","x":4,"y":1,"r":0,"z":0},
+              {"p":"p_hole_open","x":5,"y":1,"r":0,"z":0},
+              {"p":"p_side","x":6,"y":1,"r":90,"z":0},
+              {"p":"p_skew_corner","x":0,"y":2,"r":180,"z":0},
+              {"p":"p_side","x":1,"y":2,"r":180,"z":0},
+              {"p":"p_side","x":2,"y":2,"r":180,"z":0},
+              {"p":"p_side","x":3,"y":2,"r":180,"z":0},
+              {"p":"p_side","x":4,"y":2,"r":180,"z":0},
+              {"p":"p_side","x":5,"y":2,"r":180,"z":0},
+              {"p":"p_skew_corner","x":6,"y":2,"r":90,"z":0}
+            ],
+            "route": [{"x":-1,"y":1,"z":0},{"x":5,"y":1,"z":0}],
+            "movers": [
+              {"p":"pillar","x":1.6,"y":0,"z":0,"dx":0,"dy":2,"period":150,"phase":0},
+              {"p":"pillar","x":2.8,"y":2,"z":0,"dx":0,"dy":-2,"period":150,"phase":0},
+              {"p":"pillar","x":4,"y":0,"z":0,"dx":0,"dy":2,"period":110,"phase":0.3}
+            ]
+          },
+          {
+            "title": "큰 굽이",
+            "par": 3,
+            "tee": [4,3],
+            "aim": -90,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":4,"y":3,"r":90,"z":0},
+              {"p":"p_obstacle_block","x":4,"y":2,"r":90,"z":0},
+              {"p":"p_round_large_corner","x":3.5,"y":0.5,"r":0,"z":0},
+              {"p":"p_wall_right","x":2,"y":0,"r":0,"z":0},
+              {"p":"p_wall_left","x":1,"y":0,"r":0,"z":0},
+              {"p":"p_hole_round","x":0,"y":0,"r":180,"z":0}
+            ],
+            "route": [
+              {"x":4,"y":3,"z":0},
+              {"x":4.25,"y":2.4,"z":0},
+              {"x":4.25,"y":1.5,"z":0},
+              {"x":3.56,"y":0.44,"z":0},
+              {"x":2.5,"y":0,"z":0},
+              {"x":1.4,"y":-0.22,"z":0},
+              {"x":0.62,"y":0.22,"z":0},
+              {"x":0,"y":0,"z":0}
+            ],
+            "movers": []
+          },
+          {
+            "title": "구름다리",
+            "par": 4,
+            "tee": [0,0],
+            "aim": 0,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":0,"r":180,"z":0},
+              {"p":"p_ramp_large","x":1.5,"y":0,"r":0,"z":0},
+              {"p":"p_straight","x":3,"y":0,"r":0,"z":1},
+              {"p":"p_structure_gate_wide","x":3,"y":0,"r":0,"z":1},
+              {"p":"p_corner","x":4,"y":0,"r":0,"z":1},
+              {"p":"p_bump_walls","x":4,"y":1,"r":90,"z":1},
+              {"p":"p_corner","x":4,"y":2,"r":90,"z":1},
+              {"p":"p_ramp_large_side","x":2.5,"y":2,"r":0,"z":0},
+              {"p":"p_ramp_square","x":1,"y":2,"r":180,"z":0},
+              {"p":"p_hole_square","x":0,"y":2,"r":180,"z":0},
+              {"p":"p_supports_low","x":3,"y":0,"r":0,"z":0},
+              {"p":"p_supports_low_bottom","x":4,"y":0,"r":0,"z":0},
+              {"p":"p_support_low","x":4,"y":1,"r":0,"z":0},
+              {"p":"p_support_low_bottom","x":4,"y":1,"r":0,"z":0},
+              {"p":"p_supports_low","x":4,"y":2,"r":0,"z":0}
+            ],
+            "route": [
+              {"x":0,"y":0,"z":0},
+              {"x":3,"y":0,"z":1},
+              {"x":4,"y":0,"z":1},
+              {"x":4,"y":2,"z":1},
+              {"x":1.3,"y":2,"z":0},
+              {"x":0,"y":2,"z":0}
+            ],
+            "movers": []
+          },
+          {
+            "title": "풍차 성",
+            "par": 4,
+            "tee": [0,0],
+            "aim": 0,
+            "yaw": -90,
+            "pieces": [
+              {"p":"p_end","x":0,"y":0,"r":180,"z":0},
+              {"p":"p_straight","x":1,"y":0,"r":0,"z":0},
+              {"p":"p_windmill","x":2,"y":0,"r":0,"z":0},
+              {"p":"p_straight","x":3,"y":0,"r":0,"z":0},
+              {"p":"p_ramp_high","x":4,"y":0,"r":0,"z":0},
+              {"p":"p_straight","x":5,"y":0,"r":0,"z":1},
+              {"p":"p_castle","x":6,"y":0,"r":0,"z":1},
+              {"p":"p_hole_round","x":7,"y":0,"r":0,"z":1},
+              {"p":"p_supports_low","x":5,"y":0,"r":0,"z":0},
+              {"p":"p_supports_low_bottom","x":6,"y":0,"r":0,"z":0},
+              {"p":"p_supports_low","x":7,"y":0,"r":0,"z":0},
+              {"p":"p_block","x":0,"y":-1,"r":0,"z":0},
+              {"p":"p_flag_large_red","x":0,"y":-1,"r":0,"z":0.3},
+              {"p":"p_block","x":0,"y":1,"r":0,"z":0},
+              {"p":"p_flag_large_blue","x":0,"y":1,"r":0,"z":0.3}
+            ],
+            "route": [{"x":0,"y":0,"z":0},{"x":3,"y":0,"z":0},{"x":5,"y":0,"z":1},{"x":7,"y":0,"z":1}],
+            "movers": []
+          }
+        ],
+        "attach": {"p_windmill":{"p":"blades","x":-89.2,"y":0,"z":191.3}},
+        "fit": {"wide":1.02,"deep":1.5,"margin":260},
+        "flags": ["flag_red","flag_blue","flag_green"]
+      }
+    },
+    {
+      "use": "swing",
+      "with": {
+        "left": "left",
+        "right": "right",
+        "putt": "putt",
+        "aim": "aim",
+        "turn": 110,
+        "turnSlow": 14,
+        "slowTicks": 14,
+        "charge": 90,
+        "maxSpeed": 1150,
+        "minPower": 6,
+        "dragFull": 420,
+        "dragDead": 14,
+        "event": "putt"
+      }
+    },
+    {"use":"spin"},
+    {"use":"slide"},
+    {
+      "use": "roll",
+      "with": {
+        "g": 2400,
+        "roll": 230,
+        "drag": 0.12,
+        "wallBounce": 0.72,
+        "floorBounce": 0.3,
+        "minBounce": 90,
+        "radius": 8,
+        "skin": 0.6,
+        "restSpeed": 9,
+        "restTicks": 14,
+        "maxTicks": 1200,
+        "cupRadius": 8,
+        "cupDrop": 2.5,
+        "fallZ": -60,
+        "knockSpeed": 140,
+        "knock": "knock",
+        "rest": "rest",
+        "sunk": "sunk",
+        "splash": "splash",
+        "maxStrokes": 9
+      }
+    },
+    {"use":"sight","with":{"dot":"dot","marker":"player","reach":26,"gap":13,"stretch":0.34,"markerGap":20,"lift":3}},
+    {"use":"frame","with":{"rig":"rig","follow":0.12}}
+  ],
+  "sounds": {
+    "putt": {"file":"putt","volume":0.8},
+    "knock": {"file":"knock","volume":0.5},
+    "sunk": {"file":"sunk","volume":0.8},
+    "splash": {"file":"splash","volume":0.9}
+  },
+  "sfx": {"putt":"putt","knock":"knock","sunk":"sunk","splash":"splash"},
+  "transitionOn": {"cleared":{"kind":"iris","seconds":0.6,"color":"#0b3a5c"}},
+  "hud": [
+    {"text":"{hole}번 홀 · {holeTitle}","x":24,"y":28,"size":24},
+    {"text":"파 {par} · {strokes}타","x":24,"y":60,"size":20,"color":"#fff3b0"},
+    {"text":"합계 {total}타 ({diff})","x":936,"y":28,"align":"right","size":20},
+    {"text":"{banner}","x":480,"y":150,"align":"center","size":64,"color":"#ffd166"},
+    {"bar":{"value":"power","max":"powerMax","w":240,"h":14,"back":"#00000066"},"x":360,"y":500,"color":"#ffd166"}
+  ],
+  "music": {"play":{"file":"play","volume":0.45,"loopEnd":24.21},"title":{"file":"title","volume":0.45}},
+  "particles": {
+    "splash": {
+      "count": 18,
+      "speed": [60,200],
+      "lifespan": 0.6,
+      "size": 5,
+      "colors": ["#ffffff","#bfe6ff","#7cc4f5"],
+      "gravity": 500,
+      "angle": -90,
+      "spread": 70
+    },
+    "sunk": {
+      "count": 24,
+      "speed": [80,240],
+      "lifespan": 0.9,
+      "size": 5,
+      "colors": ["#ffd166","#ff7b6b","#7ce0a1","#ffffff"],
+      "gravity": 300,
+      "angle": -90,
+      "spread": 100
+    },
+    "knock": {"count":4,"speed":[30,90],"lifespan":0.25,"size":3,"colors":["#fff3d6"],"gravity":200}
+  },
+  "fx": {"splash":"splash","sunk":"sunk","knock":"knock"},
+  "shake": {"splash":3}
+}

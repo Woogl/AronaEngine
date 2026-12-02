@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"look":{"scale":4},"unlit":{},"icon":{"picture":""}},
-  "collider": {"w":2,"h":2},
-  "sprite": "dungeon_weapon_knife",
-  "z": 3
-}

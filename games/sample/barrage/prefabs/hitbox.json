@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"hitbox":{},"look":{"alpha":0}},
+  "collider": {"shape":"circle","w":6,"h":6},
+  "sprite": "dot",
+  "z": 5
+}

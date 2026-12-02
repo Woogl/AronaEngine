@@ -250,7 +250,7 @@ test("자세: 겹친 클립(layer)은 그 뼈와 아래만 mix 만큼 덮는다"
 });
 
 test("자세: 샘플 기사가 걸으며 상체만 아이템 쓰기를 겹치면 다리는 걷는 자세 그대로다", () => {
-  const b = readFileSync("games/cinder-oath/models/knight.glb"), m = parseGlb(new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
+  const b = readFileSync("games/sample/cinder-oath/models/knight.glb"), m = parseGlb(new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
   const bone = (name: string) => m.nodes.findIndex((n) => n.name === name), chest = bone("chest");
   const walk = nodeMatrices(m, m.clips.Walking_A, 0.4).global;
   const both = (mix: number) => nodeMatrices(m, m.clips.Walking_A, 0.4, { layer: { clip: m.clips.Use_Item, seconds: 0.5, bone: chest, mix } }).global;
@@ -262,7 +262,7 @@ test("자세: 샘플 기사가 걸으며 상체만 아이템 쓰기를 겹치면
 });
 
 test("발 맞추기 (IK): 비탈만큼 발을 올리고 내리며, 몸은 가장 낮은 발만큼 내려앉고, 뼈 길이와 발 방향은 그대로다", () => {
-  const b = readFileSync("games/cinder-oath/models/knight.glb"), m = parseGlb(new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
+  const b = readFileSync("games/sample/cinder-oath/models/knight.glb"), m = parseGlb(new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
   const bone = (name: string) => m.nodes.findIndex((n) => n.name === name);
   const feet = [bone("foot.l"), bone("foot.r")];
   const at = (g: Float32Array, i: number) => [g[i * 16 + 12], g[i * 16 + 13], g[i * 16 + 14]];
@@ -295,7 +295,7 @@ test("발 맞추기 (IK): 비탈만큼 발을 올리고 내리며, 몸은 가장
 });
 
 test("뼈대로 옮기기 (GPU): 샘플 게임의 움직이는 모델도 CPU 자세와 같다", () => {
-  for (const [file, clip] of [["games/hookwing/models/walker_a.glb", "walk"], ["games/cinder-oath/models/knight.glb", "Running_A"]]) {
+  for (const [file, clip] of [["games/sample/hookwing/models/walker_a.glb", "walk"], ["games/sample/cinder-oath/models/knight.glb", "Running_A"]]) {
     const b = readFileSync(file), m = parseGlb(new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
     for (const seconds of [0, 0.31]) {
       const { gap, outside, bound } = rigGap(m, 20, clip, seconds, { from: { clip: m.clips[Object.keys(m.clips)[1]], seconds: 0.2, mix: 0.6 } });

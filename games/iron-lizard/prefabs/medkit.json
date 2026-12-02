@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"medkit":{}},
-  "collider": {"w":20,"h":18},
-  "sprite": "medkit"
-}

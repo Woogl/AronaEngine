@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "collider": {"w":0,"h":0},
-  "sprite": "curb_bend",
-  "color": "#2ef9ff",
-  "components": {"unlit":{},"look":{"angle":180}}
-}

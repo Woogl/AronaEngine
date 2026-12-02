@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"debris":{},"lifespan":{"ticks":30},"look":{"scale":0.6}},
-  "collider": {"w":12,"h":12},
-  "sprite": "link",
-  "z": 4
-}

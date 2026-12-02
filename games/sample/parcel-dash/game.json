@@ -1,0 +1,144 @@
+{
+  "$schema": "../../../schema/game.schema.json",
+  "schemaVersion": 6,
+  "id": "parcel-dash",
+  "title": "Neon Rush",
+  "description": "네온이 번지는 밤 도심 서킷을 라이벌 셋과 달리는 3D 레이싱.",
+  "tags": ["레이싱","아케이드","3D","네온","SF","짧은"],
+  "tickRate": 60,
+  "world": {"width":7360,"height":6080,"background":"#07040f"},
+  "view": {"width":960,"height":540},
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "down": {"keys":["ArrowDown","s"],"label":"브레이크"},
+    "nitro": {"keys":["x","c"],"pad":["X","RB","RT"],"label":"니트로"},
+    "drift": {"keys":[" ","z"],"pad":["B","LB"],"label":"드리프트"},
+    "reset": {"keys":["q"],"pad":["Y"],"label":"되돌리기"},
+    "start": {"keys":["Enter"],"pad":["A","Start"],"mouse":["left"]}
+  },
+  "vars": {
+    "count": 0,
+    "notice": "",
+    "lap": 1,
+    "laps": 3,
+    "place": 1,
+    "racers": 4,
+    "time": 0,
+    "lapStart": 0,
+    "best": 0,
+    "timeText": "0:00.00",
+    "bestText": "-:--.--",
+    "lapText": "0:00.00",
+    "speed": 0,
+    "nitro": 0,
+    "nitroMax": 100,
+    "boosting": 0,
+    "drifting": 0,
+    "camYaw": 0,
+    "camFov": 52,
+    "titleYaw": 0,
+    "finishText": "",
+    "record": 0,
+    "recordText": "-:--.--",
+    "wrongText": "역주행!"
+  },
+  "locale": {
+    "strings": {
+      "controls": {
+        "keys": "←→ 핸들   ↓ 브레이크·후진   X 니트로   Space 드리프트   Q 되돌리기 (가속은 저절로)",
+        "touch": "스틱 핸들·↓ 브레이크   니트로 · 드리프트 · 되돌리기 버튼 (가속은 저절로)",
+        "pad": "스틱 핸들·↓ 브레이크   X 니트로   B 드리프트   Y 되돌리기 (가속은 저절로)"
+      },
+      "start": {"keys":"Enter · 클릭으로 출발","touch":"화면을 탭해서 출발","pad":"A 버튼으로 출발"},
+      "again": {"keys":"Enter · 클릭으로 처음으로","touch":"화면을 탭해서 처음으로","pad":"A 버튼으로 처음으로"}
+    }
+  },
+  "save": {"vars":["record","recordText"]},
+  "share": {"text":"Neon Rush {place}위 {finishText}"},
+  "ghost": {"tag":"player","finish":"finish"},
+  "startScene": "title",
+  "components": {
+    "player": {},
+    "rival": {"lane":0},
+    "racer": {"passed":0,"done":0,"finish":0,"cool":0,"wrong":0},
+    "base": {"power":0,"top":0,"grip":0},
+    "helm": {"steer":0},
+    "wedge": {"ticks":0,"back":0},
+    "wp": {},
+    "pad": {},
+    "rig": {},
+    "beam": {},
+    "flame": {},
+    "lookout": {},
+    "spot": {},
+    "block": {},
+    "walker_a": {},
+    "walker_b": {},
+    "walker_c": {}
+  },
+  "animations": {
+    "walker_a_idle": {"model":"walker_a","clip":"idle"},
+    "walker_a_walk": {"model":"walker_a","clip":"walk"},
+    "walker_b_idle": {"model":"walker_b","clip":"idle"},
+    "walker_b_walk": {"model":"walker_b","clip":"walk"},
+    "walker_c_idle": {"model":"walker_c","clip":"idle"},
+    "walker_c_walk": {"model":"walker_c","clip":"walk"}
+  },
+  "nav": {"cell":30,"radius":18,"blocks":["block"]},
+  "initial": [],
+  "systems": [],
+  "light": {"from":[-0.4,0.3,0.8],"ambient":0.32,"fog":{"color":"#1a0b30","start":1400,"end":6200}},
+  "backdrop": {"sky":["#04020c","#160833","#3d0f4a","#6a1a5a"]},
+  "post": {
+    "bloom": {"strength":1.1,"threshold":0.55,"radius":10},
+    "vignette": 0.35,
+    "aberration": 0.6,
+    "grade": {"saturation":1.15,"contrast":1.08},
+    "flash": {
+      "crash": {"color":"#ff3df2","strength":0.25,"seconds":0.2},
+      "boost": {"color":"#2ef9ff","strength":0.2,"seconds":0.25}
+    }
+  },
+  "music": {"race":{"file":"race","volume":0.55},"title":{"file":"title","volume":0.55}},
+  "sounds": {
+    "three": {"file":"three"},
+    "two": {"file":"two"},
+    "one": {"file":"one"},
+    "go": {"file":"go"},
+    "victory": {"file":"victory"},
+    "lose": {"file":"lose"},
+    "crash": {"file":"crash","volume":0.6},
+    "nitro": {"file":"nitro","volume":0.5},
+    "pad": {"file":"pad","volume":0.6},
+    "lap": {"file":"lap","volume":0.7}
+  },
+  "particles": {
+    "shards": {
+      "count": 28,
+      "speed": [160,420],
+      "lifespan": 3.5,
+      "size": 7,
+      "colors": ["#9fe8ff","#ffffff","#ff4fd8","#3a3f58"],
+      "gravity": 1400,
+      "solid": true,
+      "bounce": 0.35
+    }
+  },
+  "fx": {"crash":"shards"},
+  "sfx": {
+    "one": "one",
+    "two": "two",
+    "three": "three",
+    "go": "go",
+    "crash": "crash",
+    "boost": "pad",
+    "nitro": "nitro",
+    "lap": "lap",
+    "reborn": "lap",
+    "victory": "victory",
+    "defeat": "lose"
+  },
+  "hud": [],
+  "touch": {"move":"stick","buttons":["nitro","drift","reset"]}
+}

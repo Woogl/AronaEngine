@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "foe": {
+      "kind": "wa",
+      "hp": 110,
+      "dmg": 20,
+      "reach": 110,
+      "speed": 120,
+      "windup": 38,
+      "active": 12,
+      "atk": 75,
+      "rest": 50,
+      "sight": 650,
+      "poise": 2
+    },
+    "height": {"tall":92},
+    "look": {},
+    "crossfade": {"seconds":0.15},
+    "fsm": {"state":"sleep"}
+  },
+  "collider": {"w":40,"h":40},
+  "sprite": "wa_idle"
+}

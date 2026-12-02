@@ -54,7 +54,7 @@ const asmErrs = assembleAll();
 if (asmErrs.length) fail("assemble", "게임 정의 조립 오류", asmErrs);
 let game: { def: GameDef; systems: SystemRegistry; bots: Record<string, Policy> };
 const folder = gameFolder(name);
-if (!folder) fail("game", "게임 오류", [`게임 "${name}" 가 games/·community/ 에 없다`]);
+if (!folder) fail("game", "게임 오류", [`게임 "${name}" 가 games/<분류>/ 에 없다`]);
 try {
   game = await import(`../${folder.dir}/index.ts`);
 } catch (e) {

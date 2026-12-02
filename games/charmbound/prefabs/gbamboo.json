@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "lord",
-  "components": {"lord":{"down":"gbambooDown"},"body":{"look":"gbamboo","pose":"gbamboo_d"}},
-  "collider": {"w":30,"h":34},
-  "sprite": "gbamboo_idle"
-}

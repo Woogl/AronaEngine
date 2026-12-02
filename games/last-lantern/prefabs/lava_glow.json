@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"glow":{"r":70,"color":"#ff6a2a"},"emitter":{"particles":"lava_spark","rate":5,"w":10,"h":4}},
-  "collider": {"w":2,"h":2},
-  "color": "#0000",
-  "z": 0
-}

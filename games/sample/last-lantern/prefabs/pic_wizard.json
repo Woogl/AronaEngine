@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"look":{"scale":4},"unlit":{}},
+  "collider": {"w":2,"h":2},
+  "sprite": "dungeon_wizzard_f_idle",
+  "z": 3
+}

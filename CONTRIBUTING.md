@@ -7,12 +7,12 @@ AronaEngine 으로 만든 게임을 올리면 [게임 목록](https://woogl.gith
 2. 게임 폴더 만들기: `npm run new -- <id> --community --title "제목" --author <내 GitHub 아이디>`
    (`<id>` 는 영어 소문자·숫자·`-`, 예: `star-hop`)
    `game.json` 의 제목(`title`)은 40자 이하, 설명(`description`)은 120자 이하의 짧은 한 문장, 태그(`tags`)는 [태그 목록](engine/sim/game-tags.ts)에서 3~6개
-3. `community/<id>/` 안에서 게임을 만든다. 만드는 법은 [AGENTS.md](AGENTS.md) (AI 에게 맡기면 이 파일부터 읽게 한다)
+3. `games/community/<id>/` 안에서 게임을 만든다. 만드는 법은 [AGENTS.md](AGENTS.md) (AI 에게 맡기면 이 파일부터 읽게 한다)
 4. `npm run check` 가 통과하는지 보고, `npm run dev` 로 직접 해 본다 (막히면 오류 메시지대로 고친다)
 5. PR 을 연다 (PR 주소 끝에 `?template=community.md` 를 붙이면 확인 목록이 채워진다). 검사를 모두 통과하면 자동으로 머지되고 몇 분 뒤 게임 목록에 올라간다
 
 ## 지킬 것
-- `community/<id>/` 폴더 하나만 고친다 (밖의 파일을 고치면 자동으로 올라가지 않고 관리자가 본다)
+- `games/community/<id>/` 폴더 하나만 고친다 (밖의 파일을 고치면 자동으로 올라가지 않고 관리자가 본다)
 - `game.json` 의 `author` 는 PR 을 여는 내 GitHub 아이디로 쓴다. 게임 목록과 게임 페이지에 게시자로 나온다
 - 그림·소리·모델 파일과 `thumbnail.png` 마다 `CREDITS.md` 에 한 줄씩 적는다 (직접 만든 것도). 가져온 것은 출처 주소도:
   ```

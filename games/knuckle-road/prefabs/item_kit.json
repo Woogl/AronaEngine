@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"pickup":{"heal":100,"power":0},"look":{},"tween":{}},
-  "collider": {"w":44,"h":16},
-  "sprite": "item_kit",
-  "children": [{"prefab":"shadow","offset":{"x":0,"y":0}}]
-}

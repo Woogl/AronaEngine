@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"bosswreck":{},"fuse":{"ticks":110},"blink":{"ticks":110}},
-  "collider": {"w":110,"h":180},
-  "sprite": "mech_hot_stand"
-}

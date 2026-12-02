@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "orb": {},
+    "height": {"z":60,"tall":28},
+    "look": {},
+    "lifespan": {"ticks":240},
+    "emitter": {"particles":"orb_trail","rate":50}
+  },
+  "collider": {"w":28,"h":28},
+  "sprite": "orb"
+}

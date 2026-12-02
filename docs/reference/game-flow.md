@@ -8,31 +8,31 @@
 
 ## 씬 겹치기
 - `scenePush`·`ctx.push(씬)` 이 지금 씬을 멈춰 둔 채 그 위에 씬을 올리고, `scenePop`·`ctx.pop()` 이 내려서 멈춘 자리에서 이어 간다 (`ctx.goto` 는 깔린 씬까지 모두 버린다). 올린 씬의 엔티티·시스템만 돌고, 아래 씬(`state.below`, 맨 아래부터)은 엔티티·카메라·`sceneTick` 이 멈춘 채 화면에 보인다. `vars` 는 씬끼리 함께 쓴다.
-- 올린 씬도 `initial`·`systems` 를 직접 적고 (게임에 `tilemap` 이 있으면 `world` 를 적어 떼어 낸다), 화면에는 그 씬에 직접 적은 `backdrop`·`tilemap`·`hud` 만 덧그린다. `bgm` 이 없으면 아래 씬 음악이 이어진다. 올린 씬에서 승패가 나면 (`onWin`·`onLose` 없이) 판이 끝나고 그 틱의 올리기·내리기는 버린다. `scenePop`·`ctx.pop()` 을 `goto` 로 들어온 씬에서 부르면 오류. 씬 안의 주기·시각은 멈춘 동안 흐르지 않는 `sceneTick` 으로 센다 (`tick` 은 판 전체 시계). 예: `games/platformer/scenes/pause.json`.
+- 올린 씬도 `initial`·`systems` 를 직접 적고 (게임에 `tilemap` 이 있으면 `world` 를 적어 떼어 낸다), 화면에는 그 씬에 직접 적은 `backdrop`·`tilemap`·`hud` 만 덧그린다. `bgm` 이 없으면 아래 씬 음악이 이어진다. 올린 씬에서 승패가 나면 (`onWin`·`onLose` 없이) 판이 끝나고 그 틱의 올리기·내리기는 버린다. `scenePop`·`ctx.pop()` 을 `goto` 로 들어온 씬에서 부르면 오류. 씬 안의 주기·시각은 멈춘 동안 흐르지 않는 `sceneTick` 으로 센다 (`tick` 은 판 전체 시계). 예: `games/sample/platformer/scenes/pause.json`.
 
 ## UI (스타일·키트·버튼·글자)
 - **스타일은 game.json `ui`** (안 적은 값은 엔진 기본값). 엔진이 이 모양으로 **키트 프리팹** `ui_button`·`ui_panel`·`ui_slider` 를 만든다. 프리팹 이름처럼 쓰고, 조금 다른 버튼은 게임 프리팹이 `"extends": "ui_button"` 으로 이어받는다 (`ui_*` 이름으로는 만들지 못한다).
 - **화면은 `widgets` 로 놓는다** (게임·씬에, `x`·`y` = 가운데). 씬에 들어갈 때 `initial` 다음에 적은 순서대로 키트 엔티티가 된다 (패널은 z 0, 버튼은 z 1, 같은 z 에서는 뒤에 적은 것이 위. 처음 포커스는 하나만). 슬라이더는 포커스된 동안 left/right 가 값을 바꾸므로 위아래로 놓는다. 화면을 어둡게 덮으려면 화면 크기 `panel` 에 반투명 `color`(`#rrggbbaa`).
-- **버튼의 할 일은 버튼에 적는다**: `goto`·`push`·`pop` 중 하나, 게임만의 일은 `emit` 이벤트를 게임 시스템이 `ctx.events` 로 읽는다. 버튼이 있는 씬에는 시스템 `focus` 가 필요하다. 방향 액션 이름은 `inputMove` 와 같아 고정이고, 한 키는 한 액션이라 `confirm` 키(예: 점프의 ↑)로는 포커스를 옮기지 못한다. 마우스·터치 게임(`tap`)은 포인터가 새로 올라선 버튼으로도 포커스가 옮겨진다. 설명 상자는 버튼의 `tip` (예: `games/last-lantern` 멈춤 메뉴).
-- **목록(인벤토리·덱·상점)은 `list` 위젯** (키트 `ui_list`, 시스템 `list` 를 `focus` 뒤·`followParent` 앞에): 칸은 게임 TS 가 만들고 `ctx.setField(칸, "parent.id", 상자)` 로 넣는다 (칸 프리팹에 `parent: { "flip": false }`, 고르려면 `button`). 엔진이 번호 순으로 늘어놓고 휠·포커스를 따라 넘기며, 상자 밖 칸은 숨는다 (예: `games/inkbound` 덱 보기).
-- **마우스 커서**는 game.json `cursor` (씬마다 덮어씀, 그림의 `anchor` 가 포인터 끝). `over` 는 포인터를 월드 자리로 바꿔 맞히므로 3D 궤도 카메라 씬에서는 화면 층 UI 만 맞는다 (예: `games/bastion`).
+- **버튼의 할 일은 버튼에 적는다**: `goto`·`push`·`pop` 중 하나, 게임만의 일은 `emit` 이벤트를 게임 시스템이 `ctx.events` 로 읽는다. 버튼이 있는 씬에는 시스템 `focus` 가 필요하다. 방향 액션 이름은 `inputMove` 와 같아 고정이고, 한 키는 한 액션이라 `confirm` 키(예: 점프의 ↑)로는 포커스를 옮기지 못한다. 마우스·터치 게임(`tap`)은 포인터가 새로 올라선 버튼으로도 포커스가 옮겨진다. 설명 상자는 버튼의 `tip` (예: `games/sample/last-lantern` 멈춤 메뉴).
+- **목록(인벤토리·덱·상점)은 `list` 위젯** (키트 `ui_list`, 시스템 `list` 를 `focus` 뒤·`followParent` 앞에): 칸은 게임 TS 가 만들고 `ctx.setField(칸, "parent.id", 상자)` 로 넣는다 (칸 프리팹에 `parent: { "flip": false }`, 고르려면 `button`). 엔진이 번호 순으로 늘어놓고 휠·포커스를 따라 넘기며, 상자 밖 칸은 숨는다 (예: `games/sample/inkbound` 덱 보기).
+- **마우스 커서**는 game.json `cursor` (씬마다 덮어씀, 그림의 `anchor` 가 포인터 끝). `over` 는 포인터를 월드 자리로 바꿔 맞히므로 3D 궤도 카메라 씬에서는 화면 층 UI 만 맞는다 (예: `games/sample/bastion`).
 - UI 는 엔티티다: 키트로 모자라면 프리팹에 빌트인 `button`·`label` 을 직접 붙인다 (자리·크기는 네모 `collider`, 바탕은 `color`·`sprite`, 글만이면 `color` `#0000`). 화면에 붙는 글은 HUD `text`, 엔티티에 붙는 글은 `label`, 게이지는 HUD `bar`.
 - 봇·테스트·리플레이도 메뉴를 액션·토큰으로 누른다 (`["right"]`, `["tap", "@325,200"]`, 버튼은 `button.goto` 같은 필드로 찾는다).
 
 ## 업적
 - 모듈 `achievements`: 목록은 game.json `achievements` (데이터), 달성은 **저장되는 변수**(`save.vars` 의 참거짓·숫자)다. 게임 규칙은 업적을 부르지 않고 그 변수(깬 코스·누적 수·최고 기록, 숨은 업적은 `true` 로 켜는 변수)만 바꾼다. 숫자 업적은 `goal` 이상이면 달성이고 값이 줄면 다시 잠기니 줄지 않는 기록 변수를 쓴다.
-- 알림·목록 칸은 게임 프리팹이다 (`achievement` 바탕 + `achievement_part` 자식 title·text·icon). 스크롤하는 판 위에 뜨는 알림은 빌트인 `screen` 을 붙인다. 목록 화면은 `ui_list` 를 이어받은 상자에 `achievement_list` (예: `games/platformer/scenes/trophies.json`).
+- 알림·목록 칸은 게임 프리팹이다 (`achievement` 바탕 + `achievement_part` 자식 title·text·icon). 스크롤하는 판 위에 뜨는 알림은 빌트인 `screen` 을 붙인다. 목록 화면은 `ui_list` 를 이어받은 상자에 `achievement_list` (예: `games/sample/platformer/scenes/trophies.json`).
 
 ## 입력 화면 (터치 조작·키 재설정)
-- 터치 조작: 터치 기기(`?touch=1`)에서 엔진이 `touch` 대로 띄운다. 이동은 게임에 맞게: 마구 돌아다니면 `stick` `floating`, 정확한 방향·운전은 `fixed`, 방향이 또렷해야 하면 `dpad`(`games/charmbound`), 좌우만이면 `sides`(`games/breakout`), 손가락 끌기면 `{ "move": "none", "buttons": [] }`(`games/barrage`). 두 손으로 나눠 누르면 `leftButtons`.
+- 터치 조작: 터치 기기(`?touch=1`)에서 엔진이 `touch` 대로 띄운다. 이동은 게임에 맞게: 마구 돌아다니면 `stick` `floating`, 정확한 방향·운전은 `fixed`, 방향이 또렷해야 하면 `dpad`(`games/sample/charmbound`), 좌우만이면 `sides`(`games/sample/breakout`), 손가락 끌기면 `{ "move": "none", "buttons": [] }`(`games/sample/barrage`). 두 손으로 나눠 누르면 `leftButtons`.
 - 키 재설정: `"keySettings": 이벤트` 를 설정 메뉴 버튼이 `emit` 하면 엔진이 키 설정 화면(DOM)을 띄운다 (이름은 액션 `label`, 바꾼 키는 이 브라우저에만, 그동안 시뮬레이션은 멈춤).
 
 ## 대사
-- 기능 모듈 `dialogue` (`{ "use": "dialogue" }` 로 켠다). 대사 내용은 그 모듈의 데이터 `dialogues/<이름>.json` (글은 `{변수}`·`{@키}`). 대화창은 보통 올린 씬(`ctx.push`)의 `initial` 에 놓는 게임 프리팹이다: 대화창은 `"extends": "ui_panel"` 에 모듈 컴포넌트 `dialogue` 와 `label`(긴 글은 `"wrap": true, "align": "left"`), 말하는 이 이름표는 `speaker` 와 `label`, 선택지 버튼은 `"extends": "ui_button"` 을 시스템의 `choice` 에 (예: `games/charmbound/prefabs/dialogue_*.json`).
+- 기능 모듈 `dialogue` (`{ "use": "dialogue" }` 로 켠다). 대사 내용은 그 모듈의 데이터 `dialogues/<이름>.json` (글은 `{변수}`·`{@키}`). 대화창은 보통 올린 씬(`ctx.push`)의 `initial` 에 놓는 게임 프리팹이다: 대화창은 `"extends": "ui_panel"` 에 모듈 컴포넌트 `dialogue` 와 `label`(긴 글은 `"wrap": true, "align": "left"`), 말하는 이 이름표는 `speaker` 와 `label`, 선택지 버튼은 `"extends": "ui_button"` 을 시스템의 `choice` 에 (예: `games/sample/charmbound/prefabs/dialogue_*.json`).
 - 시스템 순서는 `focus` → `dialogue` → 게임 시스템. 글은 줄이 바뀐 다음 틱에 보인다.
 - **분기는 게임 TS**: 게임 시스템이 씬 첫 틱에 `ctx.setField(대화창, "dialogue.id", 이름)`·`"dialogue.line", 0` 으로 대사를 걸고, `choiceEvent`·`endEvent` 를 보고 대사를 바꾸거나 `ctx.pop()` 한다. 말 상대는 문자열 변수(예: `talk` = npc 의 `who`), 대사 이름은 `with` 의 `entry("dialogues")`. 가게 선택지는 모듈 `shop`.
 
 ## 다국어·장치별 글
 - `locale.strings` 의 글을 HUD `text`·`label.text`·대사에서 `{@paused}` 로 쓴다 (문자열 안에는 `{변수}` 만). 씬 없는 게임의 YOU WIN·GAME OVER 덮개는 번역되지 않는다.
-- **조작 안내(키·버튼 이름이 든 글)는 장치별 글로** 적고 HUD·라벨에 키 이름을 바로 쓰지 않는다 (터치는 화면 버튼 이름·탭·끌기, 패드는 A·B·스틱). 게임 TS 가 고르는 안내는 변수에 `"{@키}"` 를 넣는다 (예: `games/charmbound`).
+- **조작 안내(키·버튼 이름이 든 글)는 장치별 글로** 적고 HUD·라벨에 키 이름을 바로 쓰지 않는다 (터치는 화면 버튼 이름·탭·끌기, 패드는 A·B·스틱). 게임 TS 가 고르는 안내는 변수에 `"{@키}"` 를 넣는다 (예: `games/sample/charmbound`).
 - 지금 언어는 `vars[locale.var]` (언어 버튼은 `language` 모듈, 남기려면 `save.vars`, 씬 `vars` 로 덮어쓰지 않는다).

@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"cam":{}},
-  "collider": {"w":1,"h":1},
-  "sprite": "blank"
-}

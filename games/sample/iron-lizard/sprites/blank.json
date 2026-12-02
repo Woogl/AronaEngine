@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/sprites.schema.json",
+  "palette": {"k":"#000000"},
+  "pixels": [
+    "."
+  ]
+}

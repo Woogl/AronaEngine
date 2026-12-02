@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "foe",
+  "components": {"foe":{"hp":6,"heavy":1},"walker":{},"nightmare":{},"fsm":{"state":"idle"}},
+  "collider": {"w":70,"h":50},
+  "sprite": "nightmare_idle"
+}

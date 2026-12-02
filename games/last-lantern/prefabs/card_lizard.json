@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "ui_button",
-  "components": {"card":{"slot":4},"label":{"text":"도마뱀\n\n등불 파동을 낸다\n적을 밀어낸다","size":17,"wrap":true,"align":"center"}},
-  "collider": {"w":168,"h":250}
-}

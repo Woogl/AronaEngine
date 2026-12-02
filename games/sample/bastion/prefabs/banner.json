@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"pop":{},"tween":{},"look":{},"lifespan":{"ticks":110},"label":{"size":26,"color":"#ffffff"}},
+  "collider": {"w":192,"h":64},
+  "sprite": "card",
+  "z": 30
+}

@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "ui_button",
-  "components": {"option":{"what":"remove"},"label":{"text":"카드 없애기"}}
-}

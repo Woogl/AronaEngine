@@ -1,0 +1,191 @@
+{
+  "$schema": "../../../schema/game.schema.json",
+  "schemaVersion": 6,
+  "id": "crystal-loom",
+  "title": "크리스탈 룸",
+  "description": "결정을 맞바꿔 셋 이상 잇고 연쇄 점수로 스테이지를 넘는 매치-3 퍼즐.",
+  "tags": ["퍼즐","매치 3","캐주얼","짧은"],
+  "tickRate": 60,
+  "world": {"width":960,"height":540,"background":"#0b1026"},
+  "pointer": true,
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"],"label":"왼쪽"},
+    "right": {"keys":["ArrowRight","d"],"label":"오른쪽"},
+    "up": {"keys":["ArrowUp","w"],"label":"위"},
+    "down": {"keys":["ArrowDown","s"],"label":"아래"},
+    "select": {"keys":[" ","Enter"],"pad":["A","Start"],"label":"선택"},
+    "tap": {"keys":[],"mouse":["left"],"label":"클릭"}
+  },
+  "vars": {
+    "score": 0,
+    "best": 0,
+    "target": 0,
+    "moves": 0,
+    "stage": 1,
+    "lastStage": 0,
+    "stageScore": 0,
+    "combo": 0,
+    "maxCombo": 0,
+    "selCol": -1,
+    "selRow": -1,
+    "swapA": 0,
+    "swapB": 0,
+    "sound": 80
+  },
+  "locale": {
+    "strings": {
+      "ctl1": {"keys":"방향키 · WASD","touch":"결정을 탭","pad":"십자키 · 왼쪽 스틱"},
+      "ctl1Do": {"keys":"커서 이동","touch":"고르기","pad":"커서 이동"},
+      "ctl2": {"keys":"Space · Enter","touch":"옆 결정을 탭","pad":"A 버튼"},
+      "ctl2Do": {"keys":"결정 선택 · 교환","touch":"맞바꾸기","pad":"결정 선택 · 교환"},
+      "ctl3": {"keys":"마우스 클릭","touch":"다른 칸을 탭","pad":"옆 칸에서 다시 A"},
+      "ctl3Do": {"keys":"칸 바로 선택 · 교환","touch":"다시 고르기","pad":"맞바꾸기"}
+    }
+  },
+  "volume": "sound",
+  "save": {"vars":["best","sound"]},
+  "startScene": "title",
+  "components": {
+    "player": {},
+    "cursor": {"col":2,"row":3},
+    "gem": {"kind":0,"col":0,"row":0,"matched":false},
+    "ring": {},
+    "spark": {},
+    "crest": {}
+  },
+  "initial": [],
+  "systems": [
+    {
+      "use": "matchBoard",
+      "with": {
+        "cols": 8,
+        "rows": 8,
+        "cellSize": 54,
+        "originX": 264,
+        "originY": 54,
+        "swapTicks": 8,
+        "clearTicks": 10,
+        "fallSpeed": 9,
+        "baseScore": 100,
+        "bonusScore": 150,
+        "comboStep": 0.5,
+        "stages": [
+          {"target":5000,"moves":12,"kinds":5},
+          {"target":8000,"moves":12,"kinds":5},
+          {"target":9000,"moves":18,"kinds":6},
+          {"target":10500,"moves":19,"kinds":6},
+          {"target":12000,"moves":20,"kinds":6}
+        ],
+        "moveBonus": 200,
+        "stageNotice": "스테이지 클리어!",
+        "shuffleNotice": "다시 섞기",
+        "noticePrefab": "notice",
+        "noticeY": 512,
+        "fadeTo": 0.1,
+        "gemPrefabs": ["gem_ruby","gem_sapphire","gem_emerald","gem_amber","gem_amethyst","gem_opal"],
+        "sparkPrefab": "spark",
+        "cellPrefab": "cell_bg",
+        "cursorTag": "cursor",
+        "gemTag": "gem",
+        "ringTag": "ring",
+        "selectAction": "select",
+        "tapAction": "tap",
+        "moveEvent": "move",
+        "selectEvent": "select",
+        "swapEvent": "swap",
+        "invalidEvent": "invalid",
+        "matchEvent": "match",
+        "comboEvent": "combo",
+        "shuffleEvent": "shuffle",
+        "stageEvent": "stage"
+      }
+    },
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
+    {"use":"tween","with":{"tag":"spark","field":"look.scale","from":0.6,"to":1.8,"seconds":0.23,"ease":"outQuad"}},
+    {"use":"tween","with":{"tag":"spark","field":"look.alpha","from":1,"to":0,"seconds":0.23,"ease":"inQuad"}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "cursor",
+        "field": "look.scale",
+        "from": 0.95,
+        "to": 1.05,
+        "seconds": 0.7,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    }
+  ],
+  "ui": {
+    "text": {"size":20,"color":"#f8fafc"},
+    "button": {"w":220,"h":48,"color":"#262354","outline":"#ffd166","gap":16},
+    "panel": {"color":"#111633cc"}
+  },
+  "backdrop": {
+    "sky": ["#090d20","#151a3a","#261844"],
+    "stars": {"count":48,"colors":["#ffffff","#a5f3fc","#f9a8d4","#fde68a"],"speed":10,"size":2}
+  },
+  "sounds": {
+    "move": {"wave":"triangle","freq":520,"freqEnd":620,"duration":0.04,"volume":0.08},
+    "select": {"wave":"sine","freq":660,"freqEnd":880,"duration":0.07,"volume":0.12},
+    "swap": {"wave":"triangle","freq":360,"freqEnd":540,"duration":0.09,"volume":0.1},
+    "invalid": {"wave":"sawtooth","freq":210,"freqEnd":140,"duration":0.12,"volume":0.1},
+    "match": {"wave":"sine","freq":587,"freqEnd":1174,"duration":0.14,"volume":0.16},
+    "combo": {"wave":"triangle","freq":880,"freqEnd":1760,"duration":0.2,"volume":0.18},
+    "shuffle": {"wave":"sine","freq":330,"freqEnd":990,"duration":0.22,"volume":0.12},
+    "stage": {"wave":"triangle","freq":523,"freqEnd":1568,"duration":0.35,"volume":0.18},
+    "click": {"wave":"sine","freq":520,"freqEnd":780,"duration":0.06,"volume":0.12}
+  },
+  "sfx": {
+    "move": "move",
+    "select": "select",
+    "swap": "swap",
+    "invalid": "invalid",
+    "match": "match",
+    "combo": "combo",
+    "shuffle": "shuffle",
+    "stage": "stage",
+    "click": "click"
+  },
+  "particles": {
+    "gem_pop": {
+      "count": 14,
+      "speed": [60,180],
+      "lifespan": 0.35,
+      "size": 5,
+      "colors": ["#ffffff","#fde047","#67e8f9","#f472b6"],
+      "gravity": 120,
+      "blend": "add"
+    },
+    "combo_burst": {
+      "count": 24,
+      "speed": [90,240],
+      "lifespan": 0.45,
+      "size": 6,
+      "colors": ["#fde047","#38bdf8","#c084fc","#34d399"],
+      "gravity": 80,
+      "blend": "add"
+    },
+    "shimmer": {
+      "count": 18,
+      "speed": [30,110],
+      "lifespan": 0.5,
+      "size": 4,
+      "colors": ["#e0f2fe","#fde68a","#ddd6fe"],
+      "blend": "screen"
+    }
+  },
+  "fx": {"match":"gem_pop","combo":"combo_burst","shuffle":"shimmer","stage":"combo_burst"},
+  "shake": {"combo":4,"invalid":3},
+  "transition": {"kind":"dissolve","seconds":0.5,"color":"#090d20"},
+  "post": {
+    "bloom": {"strength":0.35,"threshold":0.65,"radius":6},
+    "vignette": 0.25,
+    "ripple": {"combo":8},
+    "flash": {"combo":{"color":"#fff6d5","strength":0.18,"seconds":0.3}}
+  },
+  "transitionOn": {"stage":{"kind":"iris","seconds":0.9,"color":"#090d20"}},
+  "music": {"loom_bgm":{"file":"loom_bgm","volume":0.5}},
+  "bgm": "loom_bgm",
+  "hud": []
+}

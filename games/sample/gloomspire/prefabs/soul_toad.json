@@ -1,0 +1,4 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"soul":{"name":"두꺼비 다리","text":"더 높이 뛴다","foe":"toad","effect":"spring","power":1.18}}
+}

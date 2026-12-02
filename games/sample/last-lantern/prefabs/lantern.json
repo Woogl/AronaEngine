@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"lantern":{},"glow":{"r":120,"color":"#ffd9a0"},"unlit":{}},
+  "collider": {"w":8,"h":2},
+  "sprite": "lantern",
+  "z": 6
+}

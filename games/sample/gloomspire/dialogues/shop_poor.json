@@ -1,0 +1,4 @@
+{
+  "$schema": "../../../../schema/parts/dialogues.schema.json",
+  "lines": [{"speaker":"보석 상인 세라","text":"보석이 모자라요. 괴물을 쓰러뜨리면 가끔 떨어뜨려요."}]
+}

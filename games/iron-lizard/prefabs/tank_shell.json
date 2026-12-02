@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"cannonball":{"power":5}},
-  "collider": {"w":14,"h":8},
-  "sprite": "shell"
-}

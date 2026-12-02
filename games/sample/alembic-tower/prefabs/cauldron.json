@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":0,"tall":54},
+    "look": {"angle":0,"tint":"#ffffff","mix":0},
+    "block": {},
+    "spot": {"id":"cauldron","say":"솥 살펴보기"}
+  },
+  "collider": {"w":64,"h":64},
+  "sprite": "cauldron"
+}

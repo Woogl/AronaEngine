@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "npc",
-  "components": {"npc":{"who":"dancer"},"hint":{"text":"보석 상인 세라 · ↑ 말 걸기"}},
-  "sprite": "dancer_hips"
-}

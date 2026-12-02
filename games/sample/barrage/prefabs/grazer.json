@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"grazer":{}},
+  "collider": {"shape":"circle","w":34,"h":34},
+  "color": "#0000"
+}

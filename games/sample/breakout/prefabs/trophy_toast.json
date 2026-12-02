@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "ui_panel",
+  "components": {"achievement":{},"screen":{},"pop_in":{},"tween":{},"look":{"alpha":0},"lifespan":{"ticks":200}},
+  "collider": {"w":214,"h":52},
+  "color": "#15171f",
+  "z": 10,
+  "children": [
+    {"prefab":"trophy_toast_icon","offset":{"x":-85,"y":0}},
+    {"prefab":"trophy_toast_title","offset":{"x":22,"y":-8}},
+    {"prefab":"trophy_toast_text","offset":{"x":22,"y":9}}
+  ]
+}

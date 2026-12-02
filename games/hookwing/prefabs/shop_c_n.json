@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"block":{},"height":{"z":-3,"tall":182},"look":{"angle":270},"building":{}},
-  "collider": {"w":170,"h":209},
-  "sprite": "shop_c"
-}

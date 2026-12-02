@@ -1,0 +1,50 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "world": {"width":480,"height":320,"background":"#07080a"},
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "1": {"prefab":"door_lair_hall"},
+      "=": {"solid":true,"sprite":"t_stone"},
+      "x": {"solid":true,"sprite":"t_brick"},
+      "G": {"solid":true,"sprite":"t_gold1"},
+      "H": {"solid":true,"sprite":"t_gold3"},
+      "J": {"solid":true,"sprite":"t_gold6"},
+      "-": {"platform":true,"sprite":"t_ledge"},
+      "@": {"prefab":"hero"},
+      "D": {"prefab":"demon"}
+    },
+    "rows": [
+      "GGJHGGJHGGJHGGJ",
+      "G.............H",
+      "J......D......G",
+      "H.....---.....G",
+      "G.............J",
+      "G.---.....---.H",
+      "..............G",
+      "1.@...........G",
+      "===============",
+      "xxxxxxxxxxxxxxx"
+    ]
+  },
+  "initial": [],
+  "backdrop": {
+    "sky": ["#2a1630","#3b1a2c"],
+    "layers": [
+      {"sprite":"bg_lair","y":30,"parallax":0.15,"fillBelow":"#c8452b"},
+      {"sprite":"bg_rocks","y":30,"parallax":0.3,"gap":180}
+    ]
+  },
+  "bgm": "boss",
+  "vars": {"area":"lair"},
+  "hud": [
+    {"icon":"gem_29","repeat":"maxHp","x":10,"y":24,"size":12.8},
+    {"icon":"gem_28","repeat":"hp","x":10,"y":24,"size":12.8},
+    {"text":"{banner}","x":240,"y":60,"align":"center","size":20,"color":"#e8d9a8"},
+    {"text":"{relics}","x":470,"y":20,"align":"right","size":11,"color":"#9fb3b0"},
+    {"text":"어둠의 군주","x":240,"y":250,"align":"center","size":12,"color":"#ff9a9a"},
+    {"bar":{"value":"bossHp","max":"bossMax","w":240,"h":6,"back":"#2a0d12"},"x":120,"y":256,"color":"#e0303c"},
+    {"text":"{soulLine}","x":10,"y":44,"size":10,"color":"#62d0ff"},
+    {"icon":"jade_0","text":"{jades}","x":10,"y":62,"size":10,"color":"#62e0c0"}
+  ]
+}

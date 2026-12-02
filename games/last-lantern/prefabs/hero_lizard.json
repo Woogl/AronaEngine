@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "hero",
-  "components": {"lizard":{}},
-  "sprite": "dungeon_lizard_m_idle"
-}

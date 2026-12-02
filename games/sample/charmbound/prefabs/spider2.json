@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "foe",
+  "components": {"walker":{},"chaser":{},"foe":{"speed":68,"sight":120},"body":{"look":"spider2","pose":"spider2_d"}},
+  "sprite": "spider2_d"
+}

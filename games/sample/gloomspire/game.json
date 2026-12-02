@@ -1,0 +1,925 @@
+{
+  "$schema": "../../../schema/game.schema.json",
+  "schemaVersion": 6,
+  "id": "gloomspire",
+  "title": "Gloomspire",
+  "description": "저주받은 첨탑을 탐험하며 잃어버린 힘을 되찾고 악마를 쓰러뜨리는 고딕 메트로배니아.",
+  "tags": ["메트로배니아","액션","횡스크롤","픽셀 그래픽","다크 판타지"],
+  "tickRate": 60,
+  "world": {"width":480,"height":288,"background":"#07080a"},
+  "view": {"width":480,"height":270},
+  "camera": {"follow":"player","lookahead":48,"lookdown":40,"deadzone":{"width":40,"height":56}},
+  "actions": {
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "up": {"keys":["ArrowUp","w"]},
+    "down": {"keys":["ArrowDown","s"]},
+    "jump": {"keys":["z"," ","k"],"pad":["A"],"label":"점프"},
+    "attack": {"keys":["x","j"],"pad":["X","B"],"label":"공격"},
+    "dash": {"keys":["c","Shift","l"],"pad":["RB","LB"],"label":"대시"},
+    "start": {"keys":["Enter"],"pad":["Start"],"label":"시작"},
+    "throw": {"keys":["v","i"],"pad":["Y"],"label":"단검"},
+    "map": {"keys":["m","Tab"],"pad":["Back"],"label":"지도"},
+    "skill": {"keys":["f","u"],"pad":["RT"],"label":"영혼 기술"},
+    "souls": {"keys":["q","o"],"pad":["LT"],"label":"영혼 메뉴"},
+    "tap": {"keys":[],"mouse":["left"]}
+  },
+  "pointer": true,
+  "touch": {"move":"dpad","buttons":["jump","attack","dash","throw","skill","map","souls"]},
+  "vars": {
+    "hp": 5,
+    "maxHp": 5,
+    "entry": 0,
+    "area": "",
+    "banner": "",
+    "relics": "",
+    "bannerT": 0,
+    "hasWing": 0,
+    "hasDash": 0,
+    "shardGate": 0,
+    "shardCrypt": 0,
+    "ogreDown": 0,
+    "relicName": "",
+    "relicText": "",
+    "bossHp": 0,
+    "bossMax": 0,
+    "time": 0,
+    "deaths": 0,
+    "downT": 0,
+    "timeText": "",
+    "best": 0,
+    "bestText": "-",
+    "mapSeen": "",
+    "mapHere": "",
+    "areaName": "",
+    "shardForest": 0,
+    "hasDagger": 0,
+    "shardCaverns": 0,
+    "dragonDown": 0,
+    "membraneOpen": 0,
+    "souls": "",
+    "soulActive": "",
+    "soulPassive": "",
+    "soulSlots": 2,
+    "heartOn": 0,
+    "soulNose": 0,
+    "soulName": "",
+    "soulText": "",
+    "soulState": "",
+    "soulLine": "",
+    "soulPick": 0,
+    "hasClaw": 0,
+    "saveInfo": "",
+    "rested": 0,
+    "shardHall": 0,
+    "broken": "",
+    "edgeForest": 0,
+    "edgeHall": 0,
+    "shardDeep": 0,
+    "wolfDown": 0,
+    "lampDown": 0,
+    "bossName": "",
+    "bossRoom": 0,
+    "talk": "",
+    "jades": 0,
+    "shopShard": 0,
+    "shopEdge": 0,
+    "shopVessel": 0,
+    "edgeShop": 0,
+    "shardWreck": 0,
+    "hoardTaken": 0,
+    "breath": 0,
+    "done": 0,
+    "endTitle": "첨탑에 새벽이 온다",
+    "endText": "악마는 쓰러졌지만 성의 많은 비밀이 아직 어둠 속에 잠들어 있다",
+    "runSouls": ""
+  },
+  "locale": {
+    "strings": {
+      "controls": {
+        "keys": "←→ 이동 · Z 점프 · X 공격 · C 대시",
+        "touch": "십자키 이동 · 점프 · 공격 · 대시 버튼",
+        "pad": "십자키 이동 · A 점프 · X 공격 · RB 대시"
+      },
+      "controls2": {
+        "keys": "F 영혼 기술 · Q 영혼 메뉴 · M 지도",
+        "touch": "영혼 기술 · 영혼 메뉴 · 지도 버튼",
+        "pad": "RT 영혼 기술 · LT 영혼 메뉴 · Back 지도"
+      },
+      "soulSkill": {"keys":"기술 · 하나만 (F)","touch":"기술 · 하나만","pad":"기술 · 하나만 (RT)"},
+      "soulsClose": {
+        "keys": "방향으로 고르기 · 영혼 메뉴 버튼(Q)으로 닫기",
+        "touch": "방향으로 고르기 · 영혼 메뉴 버튼으로 닫기",
+        "pad": "방향으로 고르기 · 영혼 메뉴 버튼(LT)으로 닫기"
+      },
+      "mapClose": {"keys":"지도 버튼(M)으로 닫기","touch":"지도 버튼으로 닫기","pad":"지도 버튼(Back)으로 닫기"},
+      "slideHint": {
+        "keys": "낮은 틈 · ↓ 로 숙인 채 대시(C)하면 미끄러져 지난다",
+        "touch": "낮은 틈 · ↓ 로 숙인 채 대시하면 미끄러져 지난다",
+        "pad": "낮은 틈 · ↓ 로 숙인 채 대시(RB)하면 미끄러져 지난다"
+      },
+      "relicDash": {
+        "keys": "C 로 앞으로 순식간에 내달린다 (공중에서도)",
+        "touch": "대시 버튼으로 앞으로 순식간에 내달린다 (공중에서도)",
+        "pad": "RB 로 앞으로 순식간에 내달린다 (공중에서도)"
+      },
+      "relicDagger": {
+        "keys": "V 로 단검을 던진다 (↑ 를 누르며 던지면 위로)",
+        "touch": "단검 버튼으로 던진다 (↑ 를 누르며 던지면 위로)",
+        "pad": "Y 로 단검을 던진다 (↑ 를 누르며 던지면 위로)"
+      },
+      "soulMenuHint": {"keys":"Q 영혼 메뉴에서 바꿔 낄 수 있다","touch":"영혼 메뉴 버튼에서 바꿔 낄 수 있다","pad":"LT 영혼 메뉴에서 바꿔 낄 수 있다"}
+    }
+  },
+  "save": {"vars":["best","bestText","souls","soulActive","soulPassive","deaths"],"slots":1,"version":4},
+  "startScene": "title",
+  "transition": {"kind":"fade","seconds":0.5,"color":"#000000"},
+  "post": {"bloom":{"strength":0.5,"threshold":0.72,"radius":6},"vignette":0.45},
+  "components": {
+    "player": {},
+    "hero": {
+      "atk": 0,
+      "cd": 0,
+      "pose": "idle",
+      "arrived": 0,
+      "wing": 0,
+      "dash": 0,
+      "safeX": 0,
+      "safeY": 0,
+      "dead": 0,
+      "aim": 0,
+      "combo": 0,
+      "queued": 0,
+      "crouch": 0,
+      "climb": 0,
+      "fromX": 0,
+      "fromY": 0,
+      "toX": 0,
+      "toY": 0,
+      "knife": 0,
+      "toss": 0,
+      "soulCd": 0,
+      "edge": 0,
+      "fins": 0,
+      "slide": 0,
+      "tossAim": 0,
+      "claw": 0,
+      "cling": 0,
+      "clingT": 0,
+      "kick": 0
+    },
+    "slash": {"owner":0,"dmg":1},
+    "foe": {"hp":1,"hitBy":0,"homeX":0,"homeY":0,"t":0,"heavy":0,"pierceCd":0},
+    "harm": {},
+    "shot": {},
+    "walker": {},
+    "flyer": {},
+    "hound": {},
+    "creeper": {},
+    "skull": {},
+    "ghost": {},
+    "eye": {},
+    "beast": {},
+    "ogre": {},
+    "demon": {},
+    "item": {"kind":0},
+    "veil": {},
+    "door": {"to":"","entry":0,"id":0,"side":1},
+    "trail": {},
+    "crow": {"awake":0},
+    "map_here": {},
+    "wolf": {},
+    "werewolf": {},
+    "bird": {},
+    "nightmare": {},
+    "bones": {},
+    "hint": {"text":""},
+    "toad": {},
+    "spirit": {},
+    "meerman": {},
+    "dragon": {},
+    "blade": {"dmg":1,"pierce":0,"spin":1,"rehit":0},
+    "membrane": {},
+    "soul": {
+      "name": "",
+      "text": "",
+      "active": 0,
+      "foe": "",
+      "shot": "",
+      "count": 1,
+      "speed": 0,
+      "spread": 0,
+      "cooldown": 60,
+      "effect": "",
+      "power": 0
+    },
+    "soul_orb": {"soul":"","free":0},
+    "homing": {"turn":0},
+    "orbit": {"r":0,"turn":0,"a":0},
+    "soul_card": {},
+    "soul_cursor": {},
+    "soul_mark": {},
+    "soul_icon": {"soul":""},
+    "dagger": {},
+    "shrine": {},
+    "crumble": {},
+    "cover": {"wall":""},
+    "seal": {},
+    "lamp": {},
+    "alpha": {},
+    "pup": {},
+    "npc": {"who":""},
+    "diver": {}
+  },
+  "initial": [],
+  "systems": [
+    {
+      "use": "arrive",
+      "with": {
+        "spawnGap": 56,
+        "names": {
+          "gate": "성문 앞 · 잿빛 마을",
+          "hall": "대회랑",
+          "crypt": "지하 납골당",
+          "lair": "첨탑 꼭대기",
+          "forest": "유령 숲",
+          "caverns": "지하 동굴",
+          "wreck": "가라앉은 배 무덤",
+          "hoard": "물밑 보물 동굴"
+        }
+      }
+    },
+    {"use":"mapTrack","with":{"cellW":15,"cellH":9}},
+    {"use":"inputMove","with":{"tag":"hero","speed":135,"axes":"x","accel":1400,"decel":1900,"airControl":0.85}},
+    {"use":"jump","with":{"tag":"hero","jump":445,"jumpCut":0.45,"airJumps":"hero.wing","jumpEvent":"jump"}},
+    {
+      "use": "heroAct",
+      "with": {
+        "attack": "attack",
+        "up": "up",
+        "down": "down",
+        "left": "left",
+        "right": "right",
+        "slash": "slash",
+        "attackTicks": 20,
+        "strikeAt": 5,
+        "cooldownTicks": 24,
+        "standH": 38,
+        "crouchH": 24,
+        "plungeFall": 420,
+        "grabTop": 12,
+        "grabBottom": 36,
+        "climbTicks": 14,
+        "swingEvent": "swing",
+        "climbEvent": "climb",
+        "dash": "dash",
+        "slideSpeed": 300,
+        "slideTicks": 24,
+        "slideEvent": "slide",
+        "jump": "jump",
+        "wallFall": 80,
+        "wallJump": 420,
+        "wallKick": 260,
+        "kickTicks": 12,
+        "clingGrace": 6,
+        "wallEvent": "kick",
+        "slideEnd": 0.4,
+        "slideRest": 18
+      }
+    },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "hero",
+        "shot": "dagger",
+        "speed": 420,
+        "action": "throw",
+        "trigger": "press",
+        "aim": "facing",
+        "upAction": "up",
+        "everyTicks": 26,
+        "muzzle": 10,
+        "pivot": [0,-6],
+        "onlyIf": "hero.knife",
+        "skipIf": "knock.ticks",
+        "fireEvent": "toss"
+      }
+    },
+    {"use":"gravity","with":{"tag":"hero","g":1100,"maxFall":520}},
+    {"use":"gravity","with":{"tag":"walker","g":1100,"maxFall":520}},
+    {
+      "use": "dash",
+      "with": {
+        "tag": "hero",
+        "action": "dash",
+        "speed": 340,
+        "dashTicks": 14,
+        "cooldownTicks": 22,
+        "ghost": "afterimage",
+        "ghostEveryTicks": 3,
+        "onlyIf": "hero.dash",
+        "event": "dash",
+        "skipIf": "hero.crouch"
+      }
+    },
+    {
+      "use": "swim",
+      "with": {
+        "jump": "jump",
+        "deepAreas": ["wreck"],
+        "sink": 70,
+        "speed": 105,
+        "stroke": 210,
+        "breathTicks": 90,
+        "chokeText": "숨이 막힌다 · 인어 비늘 영혼을 끼어야 물속에서 숨 쉰다",
+        "strokeEvent": "stroke",
+        "choke": "choke",
+        "lift": 700,
+        "leap": 430
+      }
+    },
+    {"use":"patrol","with":{"tag":"hound","speed":55}},
+    {"use":"patrol","with":{"tag":"creeper","speed":32}},
+    {"use":"patrol","with":{"tag":"wolf","speed":110}},
+    {
+      "use": "foes",
+      "with": {
+        "houndSight": 150,
+        "houndSpeed": 190,
+        "skullSpeed": 34,
+        "ghostSight": 110,
+        "ghostSpeed": 46,
+        "eyeSpeed": 60,
+        "eyeRange": 90
+      }
+    },
+    {
+      "use": "forestFoes",
+      "with": {
+        "sight": 200,
+        "runSpeed": 120,
+        "leapRange": 110,
+        "leapSpeed": 210,
+        "leapJump": 360,
+        "restTicks": 45,
+        "birdSight": 130,
+        "diveSpeed": 170,
+        "diveTicks": 45,
+        "riseSpeed": 80,
+        "chargeSight": 240,
+        "windupTicks": 36,
+        "chargeSpeed": 270,
+        "chargeTicks": 60,
+        "alphaRun": 150,
+        "alphaRest": 28,
+        "angryRest": 14,
+        "pup": "pup",
+        "pups": 2,
+        "howlEvent": "howl",
+        "pupGap": 40
+      }
+    },
+    {"use":"crows","with":{"sight":120,"flySpeed":70}},
+    {
+      "use": "cavernFoes",
+      "with": {
+        "toadSight": 180,
+        "hopEvery": 50,
+        "hopSpeed": 100,
+        "hopJump": 300,
+        "tongueRange": 60,
+        "tongueAt": 14,
+        "attackTicks": 40,
+        "tongue": "tongue",
+        "spiritBob": 18,
+        "leapRange": 90,
+        "leapSpeed": 640,
+        "leapDrift": 40,
+        "lurkTicks": 80,
+        "waterFall": 1100,
+        "dragonSight": 330,
+        "breathEvery": 80,
+        "breathAt": 20,
+        "breathTicks": 44,
+        "tailAt": 14,
+        "tailTicks": 38,
+        "flame": "flame",
+        "sweep": "sweep",
+        "fire": "fireball",
+        "fireSpeed": 170,
+        "blazeEvent": "blaze",
+        "lashEvent": "lash",
+        "toadHeight": 64,
+        "hopLook": 56,
+        "dragonHeight": 160,
+        "turnGap": 24
+      }
+    },
+    {"use":"wreckFoes","with":{"bob":10,"sight":170,"speed":62,"lungeEvery":80,"lungeTicks":16,"lungeSpeed":190}},
+    {
+      "use": "ogreAI",
+      "with": {"sight":220,"speed":48,"reach":58,"windup":26,"swing":42,"rest":34,"smash":"smash","smashEvent":"smash"}
+    },
+    {
+      "use": "lampAI",
+      "with": {
+        "speed": 38,
+        "riseTicks": 54,
+        "castEvery": 110,
+        "angryEvery": 70,
+        "castAt": 18,
+        "castTicks": 40,
+        "count": 3,
+        "angryCount": 5,
+        "spread": 50,
+        "wisp": "wisp",
+        "wispSpeed": 110,
+        "sinkChance": 0.5,
+        "blink": 110,
+        "castEvent": "lampcast",
+        "sinkEvent": "lampsink",
+        "muzzle": [16,-10],
+        "holdGap": 20
+      }
+    },
+    {
+      "use": "demonAI",
+      "with": {
+        "orb": "orb",
+        "minion": "skull",
+        "poof": "poof",
+        "orbSpeed": 120,
+        "everyTicks": 150,
+        "fastEveryTicks": 95,
+        "count": 5,
+        "fastCount": 7,
+        "spread": 70,
+        "dyingTicks": 150,
+        "volleyEvent": "volley",
+        "bossEvent": "bossdown"
+      }
+    },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "beast",
+        "shot": "fireball",
+        "speed": 150,
+        "everyTicks": 140,
+        "aimAt": "player",
+        "reach": 260,
+        "lineOfSight": true,
+        "muzzle": 18,
+        "pivot": [0,-14],
+        "fireEvent": "breath"
+      }
+    },
+    {
+      "use": "shoot",
+      "with": {
+        "tag": "spirit",
+        "shot": "wisp",
+        "speed": 85,
+        "everyTicks": 150,
+        "aimAt": "player",
+        "reach": 220,
+        "lineOfSight": true,
+        "muzzle": 10,
+        "fireEvent": "wisp"
+      }
+    },
+    {"use":"knocked","with":{"tag":["hero","walker","beast"],"axes":"x"}},
+    {"use":"knocked","with":{"tag":["flyer","diver"]}},
+    {"use":"moveAndCollide","with":{"tag":"hero","landEvent":"land","obstacles":["bones","membrane","crumble","seal"]}},
+    {"use":"moveAndCollide","with":{"tag":"walker","obstacles":["bones","membrane","crumble","seal"]}},
+    {"use":"moveAndCollide","with":{"tag":"diver","obstacles":["membrane","crumble","seal"]}},
+    {"use":"move","with":{"tag":["flyer","shot","blade","soul_orb"]}},
+    {"use":"blades","with":{"hit":"dagger_hit","wallProbe":10,"homeRange":260}},
+    {
+      "use": "swordFollow",
+      "with": {"reach":22,"rise":4,"upReach":6,"upRise":34,"lowRise":-6,"downRise":-26,"thrustReach":34}
+    },
+    {"use":"motionState","with":{"tag":"hero"}},
+    {"use":"pose","with":{"tag":"hero"}},
+    {
+      "use": "animate",
+      "with": {
+        "tag": "hero",
+        "state": "hero.pose",
+        "pictures": {
+          "idle": "knight_idle",
+          "run": "knight_run",
+          "jump": "knight_jump",
+          "fall": "knight_fall",
+          "slash": "knight_slash",
+          "airslash": "knight_airslash",
+          "hurt": "knight_hurt",
+          "dash": "knight_dash",
+          "crouch": "knight_crouch",
+          "crouchslash": "knight_crouchslash",
+          "crouchthrust": "knight_crouchthrust",
+          "upslash": "knight_upslash",
+          "thrust": "knight_thrust",
+          "plunge": "knight_plunge",
+          "climb": "knight_climb",
+          "throw": "knight_throw",
+          "throwup": "knight_throwup",
+          "crouchthrow": "knight_crouchthrow",
+          "slide": "knight_slide",
+          "wallslide": "knight_wallslide"
+        }
+      }
+    },
+    {"use":"animate","with":{"tag":"hound","state":"fsm.state","pictures":{"walk":"hound_walk","run":"hound_run"}}},
+    {
+      "use": "animate",
+      "with": {
+        "tag": "ghost",
+        "state": "fsm.state",
+        "pictures": {"idle":"ghost_idle","appear":"ghost_appear","chase":"ghost_chase"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {"tag":"beast","state":"fsm.state","pictures":{"idle":"beast_idle","breath":"beast_breath"}}
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "ogre",
+        "state": "fsm.state",
+        "pictures": {"idle":"ogre_idle","walk":"ogre_walk","windup":"ogre_attack","rest":"ogre_idle"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "lamp",
+        "state": "fsm.state",
+        "pictures": {"rise":"lamp_rise","walk":"lamp_walk","cast":"lamp_walk","sink":"lamp_sink"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "demon",
+        "state": "fsm.state",
+        "pictures": {"hover":"demon_idle","attack":"demon_attack","dying":"demon_idle"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "werewolf",
+        "state": "fsm.state",
+        "pictures": {
+          "idle": "werewolf_idle",
+          "run": "werewolf_run",
+          "jump": "werewolf_jump",
+          "fall": "werewolf_fall",
+          "rest": "werewolf_idle"
+        }
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "nightmare",
+        "state": "fsm.state",
+        "pictures": {"idle":"nightmare_idle","windup":"nightmare_idle","run":"nightmare_run","rest":"nightmare_idle"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "toad",
+        "state": "fsm.state",
+        "pictures": {"idle":"toad_idle","jump":"toad_jump","attack":"toad_attack"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "dragon",
+        "state": "fsm.state",
+        "pictures": {"idle":"dragon_idle","breath":"dragon_breath","tail":"dragon_tail"}
+      }
+    },
+    {
+      "use": "animate",
+      "with": {
+        "tag": "diver",
+        "state": "fsm.state",
+        "pictures": {"idle":"meerman_swim","chase":"meerman_swim","lunge":"meerman_swim"}
+      }
+    },
+    {"use":"overlap","with":{"a":"slash","b":"foe","event":"strike"}},
+    {"use":"overlap","with":{"a":"slash","b":"bones","event":"crack"}},
+    {"use":"overlap","with":{"a":"slash","b":"crumble","enterEvent":"chip"}},
+    {"use":"overlap","with":{"a":"blade","b":"foe","event":"strike"}},
+    {"use":"overlap","with":{"a":"dagger","b":"membrane","enterEvent":"pierce"}},
+    {"use":"overlap","with":{"a":"slash","b":"membrane","enterEvent":"nick"}},
+    {"use":"overlap","with":{"a":"hero","b":"hint","enterEvent":"hint"}},
+    {"use":"overlap","with":{"a":"hero","b":"harm","event":"ouch"}},
+    {"use":"overlap","with":{"a":"hero","b":"item","enterEvent":"pickup"}},
+    {"use":"overlap","with":{"a":"hero","b":"shrine","enterEvent":"rest"}},
+    {"use":"overlap","with":{"a":"hero","b":"door","enterEvent":"travel"}},
+    {"use":"overlap","with":{"a":"hero","b":"veil","event":"veil"}},
+    {"use":"touchHazard","with":{"tag":"hero","event":"burn"}},
+    {"use":"hurt","with":{"on":"ouch","invulnTicks":70,"event":"hurt"}},
+    {"use":"knockback","with":{"tag":"hero","on":"hurt","speed":300,"ticks":14,"lift":200,"axes":"x"}},
+    {"use":"npcs","with":{"up":"up","talk":"talk"}},
+    {
+      "use": "progress",
+      "with": {
+        "counts": [
+          "hasWing",
+          "hasDash",
+          "hasDagger",
+          "hasClaw",
+          "shardGate",
+          "shardCrypt",
+          "shardForest",
+          "shardCaverns",
+          "shardHall",
+          "shardDeep",
+          "shardWreck",
+          "edgeForest",
+          "edgeHall",
+          "wolfDown",
+          "lampDown",
+          "ogreDown",
+          "dragonDown",
+          "hoardTaken",
+          "shopShard",
+          "shopEdge",
+          "shopVessel"
+        ],
+        "percent": "done",
+        "bossEvent": "bossdown",
+        "endTitle": "endTitle",
+        "endText": "endText",
+        "endings": [
+          {"at":0,"title":"첨탑에 새벽이 온다","text":"악마는 쓰러졌지만 성의 많은 비밀이 아직 어둠 속에 잠들어 있다"},
+          {"at":60,"title":"잿빛 마을에 종이 울린다","text":"되찾은 유물과 영혼이 마을에 다시 불을 밝혔다"},
+          {"at":100,"title":"모든 영혼이 잠들다","text":"성의 비밀을 모두 밝히고 떠도는 영혼을 거두었다. 리아가 첨탑 꼭대기에 새 불을 켠다"}
+        ]
+      }
+    },
+    {
+      "use": "rules",
+      "with": {
+        "poof": "poof",
+        "spark": "spark",
+        "fallen": "fallen",
+        "heal": "heal",
+        "healChance": 0.25,
+        "deathTicks": 100,
+        "bannerTicks": 160,
+        "relic": "relic",
+        "ending": "ending",
+        "killEvent": "kill",
+        "bossEvent": "bossdown",
+        "veilHint": "그림자 장막 · 내달려야 지난다",
+        "staggerEvent": "stagger",
+        "heavyStaggerEvent": "reel",
+        "scaldEvent": "scald",
+        "bounce": 300,
+        "bonesHint": "해골 더미 · 공중에서 ↓+공격으로 찍어 부순다",
+        "crackEvent": "shatter",
+        "membraneHint": "살점 막 · 칼이 박히지 않는다. 날붙이를 던져 꿰뚫어야 한다",
+        "tossTicks": 14,
+        "openEvent": "burst",
+        "soulOrb": "soul_orb",
+        "soulChance": 0.2,
+        "soulMenuHint": "{@soulMenuHint}",
+        "soulRise": 6,
+        "up": "up",
+        "slot": 1,
+        "restText": "제단의 불 · 여정을 새겼다",
+        "wakeText": "제단의 불 곁에서 깨어났다",
+        "chipEvent": "crumble",
+        "jade": "jade",
+        "jadeChance": 0.35,
+        "jadeRise": 8,
+        "hoardJades": 25,
+        "choke": "choke"
+      }
+    },
+    {
+      "use": "arenas",
+      "with": {
+        "rooms": [
+          {
+            "area": "forest",
+            "name": "피의 늑대 우두머리",
+            "room": [1,0,12,7],
+            "seals": [[14,7],[14,4],[14,1]],
+            "lord": "alpha",
+            "at": [4,1],
+            "tag": "alpha",
+            "down": "wolfDown",
+            "trophy": "relic_dash",
+            "drop": [5,7]
+          },
+          {
+            "area": "crypt",
+            "name": "등불 사신",
+            "room": [34,1,58,7],
+            "seals": [[33,7]],
+            "lord": "lamp",
+            "at": [43,7],
+            "tag": "lamp",
+            "down": "lampDown",
+            "trophy": "relic_claw",
+            "drop": [55,7]
+          },
+          {
+            "area": "crypt",
+            "name": "납골당 오우거",
+            "room": [17,18,58,24],
+            "seals": [[16,24],[16,21]],
+            "tag": "ogre",
+            "down": "ogreDown",
+            "trophy": "relic_wing",
+            "drop": [50,24]
+          },
+          {
+            "area": "caverns",
+            "name": "동굴 드래곤",
+            "room": [47,9,58,20],
+            "seals": [],
+            "tag": "dragon",
+            "down": "dragonDown",
+            "trophy": "relic_dagger",
+            "drop": [54,20]
+          }
+        ],
+        "seal": "seal",
+        "heal": "heal",
+        "poof": "poof",
+        "wakeEvent": "lordwake",
+        "downEvent": "lordfall",
+        "jade": "jade",
+        "jades": 8,
+        "jadeGap": 14,
+        "jadeRise": 14,
+        "soulOrb": "soul_orb"
+      }
+    },
+    {"use":"knockback","with":{"tag":"hero","on":"scald","speed":300,"ticks":14,"axes":"x"}},
+    {"use":"knockback","with":{"tag":"foe","on":"stagger","speed":260,"ticks":18,"axes":"x"}},
+    {"use":"knockback","with":{"tag":"foe","on":"reel","speed":70,"ticks":6,"axes":"x"}},
+    {
+      "use": "souls",
+      "with": {
+        "action": "skill",
+        "tossTicks": 14,
+        "castEvent": "cast",
+        "ready": "· F",
+        "wait": "· …",
+        "killEvent": "kill",
+        "jumpEvent": "jump",
+        "muzzle": [14,-6],
+        "pull": 120
+      }
+    },
+    {"use":"scenePush","with":{"scene":"map","action":"map"}},
+    {"use":"scenePush","with":{"scene":"souls","action":"souls"}},
+    {"use":"outside","with":{"tag":["shot","blade"],"margin":16,"destroy":true}},
+    {"use":"countdown","with":{"field":"foe.pierceCd"}},
+    {"use":"countdown","with":{"field":"blink.ticks"}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "item",
+        "field": "look.scale",
+        "from": 1,
+        "to": 1.15,
+        "seconds": 0.7,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
+    {"use":"tween","with":{"tag":"trail","field":"look.alpha","from":0.5,"to":0,"seconds":0.2}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "veil",
+        "field": "look.alpha",
+        "from": 0.55,
+        "to": 0.95,
+        "seconds": 1.1,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    }
+  ],
+  "particles": {
+    "embers": {
+      "count": 10,
+      "speed": [30,110],
+      "lifespan": 0.5,
+      "size": 2,
+      "colors": ["#ffb347","#ff5e3a","#ffe9a8"],
+      "gravity": -60,
+      "blend": "add"
+    },
+    "dust": {"count":6,"speed":[20,70],"lifespan":0.3,"size":2,"colors":["#8b8574","#c9bfa3"],"angle":-90,"spread":160},
+    "blood": {"count":14,"speed":[60,180],"lifespan":0.45,"size":2,"colors":["#c0303c","#ff8080"],"gravity":400},
+    "glow": {
+      "count": 22,
+      "speed": [30,130],
+      "lifespan": 0.8,
+      "size": 2,
+      "colors": ["#9be7ff","#ffffff","#e8d9a8"],
+      "angle": -90,
+      "spread": 170,
+      "blend": "add"
+    },
+    "soul": {"count":30,"speed":[40,200],"lifespan":1,"size":3,"colors":["#4fd8ff","#ffffff","#7a2bd6"],"blend":"add"}
+  },
+  "fx": {
+    "strike": "embers",
+    "land": "dust",
+    "hurt": "blood",
+    "burn": "embers",
+    "pickup": "glow",
+    "kill": "soul",
+    "dash": "dust",
+    "bossdown": "soul",
+    "burst": "blood",
+    "cast": "glow",
+    "slide": "dust",
+    "kick": "dust",
+    "lampcast": "glow",
+    "lampsink": "dust"
+  },
+  "shake": {"hurt":4,"kill":2,"smash":5,"bossdown":9,"burn":3,"blaze":2,"burst":4,"lordwake":6,"howl":3,"lordfall":7},
+  "hitStop": {"kill":50,"smash":80,"hurt":60,"bossdown":200,"lordfall":160},
+  "vibrate": {"hurt":60,"smash":30,"bossdown":250},
+  "sounds": {
+    "swing": {"wave":"sawtooth","freq":1400,"freqEnd":300,"duration":0.08,"volume":0.05},
+    "hit": {"wave":"square","freq":300,"freqEnd":90,"duration":0.09,"volume":0.09},
+    "kill": {"wave":"sawtooth","freq":220,"freqEnd":40,"duration":0.3,"volume":0.12},
+    "ouch": {"wave":"square","freq":480,"freqEnd":120,"duration":0.25,"volume":0.12},
+    "hop": {"wave":"triangle","freq":300,"freqEnd":560,"duration":0.08,"volume":0.07},
+    "whoosh": {"wave":"sawtooth","freq":900,"freqEnd":160,"duration":0.16,"volume":0.06},
+    "chime": {"wave":"triangle","freq":660,"freqEnd":1760,"duration":0.45,"volume":0.14},
+    "door": {"wave":"sawtooth","freq":70,"freqEnd":160,"duration":0.35,"volume":0.07},
+    "fire": {"wave":"sawtooth","freq":160,"freqEnd":60,"duration":0.25,"volume":0.06},
+    "thud": {"wave":"triangle","freq":140,"freqEnd":50,"duration":0.22,"volume":0.16},
+    "roar": {"wave":"sawtooth","freq":90,"freqEnd":30,"duration":0.9,"volume":0.16},
+    "sizzle": {"wave":"square","freq":900,"freqEnd":200,"duration":0.3,"volume":0.08},
+    "select": {"wave":"triangle","freq":440,"freqEnd":880,"duration":0.12,"volume":0.08}
+  },
+  "sfx": {
+    "swing": "swing",
+    "strike": "hit",
+    "kill": "kill",
+    "hurt": "ouch",
+    "jump": "hop",
+    "dash": "whoosh",
+    "pickup": "chime",
+    "travel": "door",
+    "breath": "fire",
+    "smash": "thud",
+    "bossdown": "roar",
+    "burn": "sizzle",
+    "choose": "select",
+    "volley": "fire",
+    "shatter": "thud",
+    "toss": "whoosh",
+    "burst": "thud",
+    "blaze": "fire",
+    "lash": "whoosh",
+    "wisp": "fire",
+    "cast": "whoosh",
+    "slide": "whoosh",
+    "kick": "hop",
+    "rest": "chime",
+    "crumble": "thud",
+    "lordwake": "roar",
+    "howl": "roar",
+    "lampcast": "fire",
+    "lampsink": "thud",
+    "lordfall": "roar",
+    "buy": "chime",
+    "stroke": "hop",
+    "choke": "ouch"
+  },
+  "music": {
+    "title": {"file":"title","volume":0.5},
+    "gate": {"file":"gate","volume":0.5},
+    "hall": {"file":"hall","volume":0.5},
+    "crypt": {"file":"crypt","volume":0.5},
+    "boss": {"file":"boss","volume":0.5}
+  },
+  "ui": {
+    "text": {"size":14,"color":"#e8d9a8"},
+    "button": {"w":150,"h":30,"color":"#2a1418","outline":"#c0525a","gap":8},
+    "panel": {"color":"#14100cf0"}
+  },
+  "hud": []
+}

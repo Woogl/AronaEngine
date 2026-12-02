@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "lamp": {},
+    "height": {"z":160,"tall":8},
+    "unlit": {},
+    "glow": {"r":520,"color":"#ffcf8a"},
+    "look": {"alpha":0}
+  },
+  "collider": {"w":0,"h":0},
+  "sprite": "lamp"
+}

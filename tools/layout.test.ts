@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { checkAllLayouts, checkLayout, requiredFiles } from "./layout.ts";
 
-test("저장소의 games/·community/ 가 폴더 구조 규칙을 지킨다", () => {
+test("저장소의 games/<분류>/ 가 폴더 구조 규칙을 지킨다", () => {
   assert.deepEqual(checkAllLayouts(), []);
 });
 
@@ -41,7 +41,7 @@ test("빠진 필수 파일, 모르는 파일/폴더, id 불일치, 잘못된 폴
     assert.match(errs, /demo\/assets: 모르는 폴더/);
     assert.match(errs, /demo\/game\.json: "id" 는 폴더 이름/);
     assert.match(errs, /Bad_Name: 게임 id 는/);
-    assert.match(errs, /stray\.txt: games\/ 에는 게임 폴더만/);
+    assert.match(errs, /stray\.txt: .+\/ 에는 게임 폴더만/);
   } finally {
     rmSync(root, { recursive: true });
   }
@@ -110,14 +110,16 @@ test("Tiled 맵 폴더 maps/ 는 허용, 안에는 <이름>.json 만 (.tmx·.tsx
 
 test("커뮤니티 게임은 CREDITS.md 가 필수이고, 샘플과 id 가 겹치거나 사이트가 쓰는 이름이면 실패", () => {
   const files = ok("demo");
-  const root = fixture({ ...Object.fromEntries(Object.entries(files).map(([k, v]) => [`games/${k}`, v])), ...Object.fromEntries(Object.entries(files).map(([k, v]) => [`community/${k}`, v])) });
-  mkdirSync(join(root, "community/index"));
+  const root = fixture({ ...Object.fromEntries(Object.entries(files).map(([k, v]) => [`games/sample/${k}`, v])), ...Object.fromEntries(Object.entries(files).map(([k, v]) => [`games/community/${k}`, v])) });
+  mkdirSync(join(root, "games/community/index"));
+  mkdirSync(join(root, "games/demo")); // 분류 폴더 없이 games/ 바로 아래 둔 게임
   try {
     const errs = checkAllLayouts(root).join("\n");
-    assert.match(errs, /community\/demo\/CREDITS\.md: 필수 파일이 없음/);
-    assert.match(errs, /community\/demo: games\/demo 와 id 가 겹친다/);
-    assert.match(errs, /community\/index: "index" 는 배포 사이트가 쓰는 이름/);
-    assert.doesNotMatch(errs, /games\/demo\/CREDITS/, "샘플은 docs/credits.md 를 쓴다");
+    assert.match(errs, /games\/community\/demo\/CREDITS\.md: 필수 파일이 없음/);
+    assert.match(errs, /games\/community\/demo: games\/sample\/demo 와 id 가 겹친다/);
+    assert.match(errs, /games\/demo: games\/ 에는 분류 폴더\(sample·community·local\)만 둔다/);
+    assert.match(errs, /games\/community\/index: "index" 는 배포 사이트가 쓰는 이름/);
+    assert.doesNotMatch(errs, /games\/sample\/demo\/CREDITS/, "샘플은 docs/credits.md 를 쓴다");
   } finally {
     rmSync(root, { recursive: true });
   }

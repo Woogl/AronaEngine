@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "world": {"width":960,"height":540,"background":"#0b0910"},
+  "camera": {"follow":"card"},
+  "initial": [],
+  "widgets": [
+    {"panel":{"w":960,"h":540,"color":"#0b0910c8"},"x":480,"y":270},
+    {"menu":[{"text":"다시 하기","goto":"play"},{"text":"주인공 고르기","goto":"title"}],"x":480,"y":340}
+  ],
+  "hud": [
+    {"text":"{endTitle}","x":480,"y":190,"align":"center","size":44,"color":"#ff8a6a"},
+    {"text":"{endLine}","x":480,"y":246,"align":"center","size":20,"color":"#f4ead2"},
+    {"text":"가장 오래 버틴 기록  {bestText}","x":480,"y":280,"align":"center","size":16,"color":"#b9a98f"}
+  ],
+  "systems": [{"use":"focus","with":{"confirm":"confirm","event":"select","tap":"tap","moveEvent":"move"}}],
+  "result": "lost"
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "mouseLook": false,
+  "pointer": true,
+  "result": "won",
+  "initial": [],
+  "widgets": [
+    {"x":480,"y":270,"panel":{"w":960,"h":540,"color":"#0b1020"}},
+    {"x":480,"y":410,"button":{"text":"타이틀로","goto":"title","focused":true}}
+  ],
+  "systems": [{"use":"focus","with":{"confirm":"confirm","tap":"click","event":"press","moveEvent":"move"}}],
+  "hud": [
+    {"text":"탑을 빠져나왔다","x":480,"y":180,"align":"center","size":52,"color":"#bfe9ff"},
+    {"text":"계단 끝에 달빛이, 그리고 스승의 발자국이 이어져 있다","x":480,"y":245,"align":"center","size":20},
+    {"text":"걸린 시간 {timeText}","x":480,"y":300,"align":"center","size":26,"color":"#fff1b8"}
+  ]
+}

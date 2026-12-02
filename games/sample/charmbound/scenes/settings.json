@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "world": {"width":960,"height":540,"background":"#121618"},
+  "camera": {"follow":"face"},
+  "initial": [],
+  "widgets": [
+    {"panel":{"w":960,"h":540,"color":"#0b0806aa"},"x":480,"y":270},
+    {"panel":{"w":440,"h":420},"x":480,"y":290},
+    {
+      "menu": [
+        {"text":"{@langName}","emit":"lang"},
+        {"text":"{@sound}","emit":"volume"},
+        {"text":"{@keys}","emit":"keys"},
+        {"text":"{@back}","pop":true}
+      ],
+      "x": 480,
+      "y": 186
+    }
+  ],
+  "systems": [
+    {"use":"scenePop","with":{"action":"menu"}},
+    {"use":"focus","with":{"confirm":"attack","event":"select","tap":"tap","moveEvent":"move"}},
+    {"use":"language","with":{"on":"lang"}},
+    {"use":"settings","with":{"volume":"volume","volumeStep":20}}
+  ],
+  "hud": [
+    {"text":"{@settings}","x":480,"y":136,"align":"center","size":36,"color":"#ffd36b"},
+    {"bar":{"value":"volume","max":"volumeMax","w":320,"h":8,"back":"#3a2a22"},"x":320,"y":274,"color":"#ffd36b"}
+  ]
+}

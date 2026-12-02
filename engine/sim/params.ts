@@ -261,7 +261,8 @@ export interface SystemDef<T> {
   readonly pointer?: boolean;
   /** true 면 var·numberVar 파라미터에 플레이어별 값(players.vars) 이름도 받는다: 엔티티마다 그 pawn.player 의 값을 읽고 쓴다 (vars.ts 의 varsOf) */
   readonly playerVars?: boolean;
-  /** 이 시스템만 쓰는 내부 상태 컴포넌트. 조립(withSystemComponents)이 이 시스템을 쓰는 게임의 components 에 넣는다 */
+  /** 이 시스템만 쓰는 내부 상태 컴포넌트. 조립(withSystemComponents)이 이 시스템을 쓰는 게임의 components 에 넣는다.
+   *  엔티티 없이 도는 기능이면 설정·상태를 가진 엔티티를 씬 initial 에 둔다. 엔티티는 씬마다 지워지므로 씬을 넘어 남을 상태만 게임이 선언한 변수를 ref("var") 파라미터로 받는다 (예: achievements 의 seen) */
   readonly components?: Record<string, ComponentDecl>;
   /** 이 시스템(모듈)이 갖는 game.json 데이터 맵 (dataMap). 조립이 항목 폴더를 읽고, 검증·스키마·문서가 item 에서 나온다 */
   readonly data?: readonly DataDecl[];

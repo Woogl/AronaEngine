@@ -1,8 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"enemy":{},"boss":{},"mech":{"air":2},"health":{"hp":100},"flash":{},"fsm":{"state":"phase1"}},
-  "collider": {"w":110,"h":180},
-  "sprite": "mech_aim",
-  "facing": -1,
-  "children": [{"prefab":"boss_cannon","offset":{"x":110,"y":-38}},{"prefab":"boss_gatling","offset":{"x":0,"y":-86}}]
-}

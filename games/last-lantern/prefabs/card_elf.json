@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "ui_button",
-  "components": {"card":{"slot":1},"label":{"text":"엘프\n\n화살로 꿰뚫는다\n발이 빠르다","size":17,"wrap":true,"align":"center"}},
-  "collider": {"w":168,"h":250}
-}

@@ -157,7 +157,7 @@ const tilemapRows = obj(
   },
   ["tileSize", "legend", "rows"],
 );
-// Tiled 맵: npm run assemble 이 games/<id>/maps/<이름>.json 을 위 꼴로 바꿔 넣는다 (game.gen.json 에는 늘 rows 꼴)
+// Tiled 맵: npm run assemble 이 games/<분류>/<id>/maps/<이름>.json 을 위 꼴로 바꿔 넣는다 (game.gen.json 에는 늘 rows 꼴)
 /** 언어별 글: langs 가 있으면 언어마다 하나씩인 배열, 없으면 문자열 */
 const localeText = { oneOf: [str, arr(str)] };
 const tilemap = { oneOf: [tilemapRows, obj({ tiled: { ...str, description: "maps/<이름>.json (Tiled JSON 맵) 의 이름" } }, ["tiled"]), obj({ city: { ...str, description: "maps/<이름>.json (도시)" } }, ["city"])] };
@@ -269,14 +269,14 @@ export function gameSchema(registry: SystemRegistry): S {
       {
         $schema: str,
         schemaVersion: { ...num, description: `game.json 형식 버전 (지금 ${SCHEMA_VERSION}). 옛 버전은 조립이 읽을 때 올리고 npm run migrate 가 파일을 고쳐 쓴다` },
-        id: { ...str, description: "게임 id (= games/<id>·community/<id> 폴더 이름)" },
+        id: { ...str, description: "게임 id (= games/<분류>/<id> 폴더 이름)" },
         title: { ...str, maxLength: 40, description: "게임 이름 (한 줄 40자 이하)" },
         description: { ...str, maxLength: 120, description: "게임 목록에 보이는 한 문장 소개 (한 줄 120자 이하)" },
-        author: { ...str, description: "만든 사람 (게임 목록 카드에 보인다). 커뮤니티 게임(community/<id>)은 필수, 샘플 게임은 쓰지 않는다" },
+        author: { ...str, description: "만든 사람 (게임 목록 카드에 보인다). 커뮤니티 게임(games/community/<id>)은 필수, 샘플 게임은 쓰지 않는다" },
         tags: { type: "array", items: { enum: [...GAME_TAGS] }, minItems: MIN_GAME_TAGS, maxItems: MAX_GAME_TAGS, uniqueItems: true, description: `게임 목록 카드의 플레이어용 태그 ${MIN_GAME_TAGS}~${MAX_GAME_TAGS}개 (스팀 태그처럼 장르·시점·그림체·분위기·길이·인원). 엔진 기능 이름은 쓰지 않는다` },
         thumbnail: {
           ...obj({
-            image: { enum: ["thumbnail.png"], description: "games/<id>/thumbnail.png 를 직접 쓴다 (캡처 필드와 함께 못 씀)" },
+            image: { enum: ["thumbnail.png"], description: "games/<분류>/<id>/thumbnail.png 를 직접 쓴다 (캡처 필드와 함께 못 씀)" },
             bot: { ...str, description: "자동 캡처 때 플레이할 봇 (기본: idle 이 아닌 마지막 봇)" },
             seed: { ...num, description: "기본 1" },
             seconds: { ...num, description: "캡처 시점(초), 기본 3" },

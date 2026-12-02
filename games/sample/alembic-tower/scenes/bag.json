@@ -1,0 +1,55 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "mouseLook": false,
+  "pointer": true,
+  "initial": [],
+  "widgets": [
+    {"x":480,"y":270,"panel":{"w":960,"h":540,"color":"#0c0a10f4"}},
+    {"x":480,"y":150,"button":{"text":"{slot1}","emit":"slot","w":300,"focused":true}},
+    {"x":480,"y":202,"button":{"text":"{slot2}","emit":"slot","w":300}},
+    {"x":480,"y":254,"button":{"text":"{slot3}","emit":"slot","w":300}},
+    {"x":480,"y":306,"button":{"text":"{slot4}","emit":"slot","w":300}},
+    {"x":480,"y":358,"button":{"text":"{slot5}","emit":"slot","w":300}},
+    {"x":480,"y":480,"button":{"text":"닫기","pop":true,"w":170}}
+  ],
+  "systems": [
+    {"use":"focus","with":{"confirm":"confirm","tap":"click","event":"press","moveEvent":"move"}},
+    {
+      "use": "inventory",
+      "with": {
+        "items": {
+          "torch": "횃불",
+          "blade": "부러진 검",
+          "key": "궤짝 열쇠",
+          "note": "스승의 쪽지",
+          "recipe": "조리법 양피지",
+          "bBed": "침대맡의 병",
+          "bCoins": "금화 속의 병",
+          "bMoon": "창가의 병",
+          "bKeg": "술통 밑의 병",
+          "bFeast": "식탁의 병",
+          "bShield": "방패 밑의 병"
+        },
+        "about": {
+          "torch": "기름 먹인 횃불. 불씨만 있으면 된다",
+          "torchWarm": "불붙은 횃불. 둘레가 환하다",
+          "torchCold": "차가운 불이 붙은 횃불. 뜨겁지 않고, 숨은 것을 비춘다",
+          "blade": "방패 장식에서 떼어 낸 부러진 검. 길고 납작해서 틈에 끼우기 좋다",
+          "key": "쇠창살 밑에서 건진 열쇠"
+        },
+        "pages": ["note","recipe"],
+        "slots": ["slot1","slot2","slot3","slot4","slot5"],
+        "slot": "{item}",
+        "empty": "—",
+        "pickEvent": "slot",
+        "read": "read",
+        "none": "물건을 고르면 설명이 나옵니다. 쪽지는 다시 읽을 수 있습니다"
+      }
+    },
+    {"use":"scenePop","with":{"action":"bag"}}
+  ],
+  "hud": [
+    {"text":"가방","x":480,"y":80,"align":"center","size":34},
+    {"text":"{pickName}","x":480,"y":425,"align":"center","size":18,"color":"#fff1b8"}
+  ]
+}

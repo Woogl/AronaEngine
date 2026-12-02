@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"eye":{},"height":{"tall":0}},
+  "collider": {"w":2,"h":2},
+  "color": "#0000"
+}

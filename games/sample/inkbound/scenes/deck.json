@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "initial": [],
+  "widgets": [
+    {"panel":{"w":960,"h":540,"color":"#1b140de6"},"x":480,"y":270},
+    {"list":{"w":800,"h":470,"cols":6,"gap":8,"pad":20},"x":480,"y":305}
+  ],
+  "hud": [
+    {"text":"{deckTitle}","x":40,"y":40,"size":20,"color":"#f4ead3"},
+    {"text":"{@deckScroll}","x":480,"y":40,"align":"center","size":14,"color":"#c9b48a"}
+  ],
+  "touch": {"move":"none","buttons":["scrolldown","scrollup","back"]}
+}

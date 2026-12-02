@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "robot",
+  "color": "#ff8a6b",
+  "sprite": "robot_big_run",
+  "collider": {"w":54,"h":54},
+  "components": {
+    "big": {},
+    "height": {"tall":118},
+    "foe": {"kind":"brute","hp":14,"speed":120,"reach":90,"damage":25,"windup":30,"rest":45,"tint":"#ff8a6b"}
+  }
+}

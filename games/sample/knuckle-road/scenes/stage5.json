@@ -1,0 +1,37 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "world": {"width":2600,"height":540,"background":"#cdeefe"},
+  "backdrop": {
+    "sky": ["#cdeefe"],
+    "layers": [
+      {"sprite":"bg_snow","y":0,"parallax":1},
+      {"sprite":"prop_cloud8","x":40,"y":30,"parallax":0.25,"gap":480,"drift":6,"scale":0.7},
+      {"sprite":"prop_cloud2","x":280,"y":96,"parallax":0.4,"gap":580,"drift":10,"scale":0.55}
+    ]
+  },
+  "vars": {"zone":0,"wave":0,"locked":false,"go":"","banner":"STAGE 5 · 설원","bossHp":0},
+  "initial": [
+    {"prefab":"camrig","pos":{"x":480,"y":270}},
+    {"prefab":"hero","pos":{"x":180,"y":450},"facing":1},
+    {"prefab":"tree_snow","pos":{"x":80,"y":356}},
+    {"prefab":"tree_pine_snow","pos":{"x":292,"y":356}},
+    {"prefab":"tree_frozen","pos":{"x":541,"y":356}},
+    {"prefab":"fence_iron","pos":{"x":737,"y":356}},
+    {"prefab":"tree_long_snow","pos":{"x":970,"y":356}},
+    {"prefab":"house_alt1","pos":{"x":1150,"y":356}},
+    {"prefab":"tree_pine_frozen","pos":{"x":1367,"y":356}},
+    {"prefab":"tree_long_frozen","pos":{"x":1621,"y":356}},
+    {"prefab":"tree_snow","pos":{"x":1822,"y":356}},
+    {"prefab":"bush_alt4","pos":{"x":2060,"y":356}},
+    {"prefab":"tree_snow","pos":{"x":2245,"y":356}},
+    {"prefab":"tree_pine_snow","pos":{"x":2467,"y":356}},
+    {"prefab":"fence_iron","pos":{"x":120,"y":600}},
+    {"prefab":"fence_iron","pos":{"x":486,"y":600}},
+    {"prefab":"fence_iron","pos":{"x":873,"y":600}},
+    {"prefab":"fence_iron","pos":{"x":1281,"y":600}},
+    {"prefab":"fence_iron","pos":{"x":1710,"y":600}},
+    {"prefab":"fence_iron","pos":{"x":2070,"y":600}},
+    {"prefab":"fence_iron","pos":{"x":2451,"y":600}}
+  ],
+  "bgm": "road"
+}

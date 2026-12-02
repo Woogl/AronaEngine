@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"boss":{},"fsm":{"state":"phase1"}},
+  "collider": {"w":72,"h":44},
+  "sprite": "boss_spin",
+  "children": [{"prefab":"boss_lock","offset":{"x":0,"y":0}}]
+}

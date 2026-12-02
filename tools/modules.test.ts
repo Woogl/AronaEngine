@@ -22,10 +22,10 @@ test("모듈 데이터 키가 엔진 game.json 항목이나 다른 모듈과 겹
     assert.match(errs, /modules\/two: 데이터 키 "notes" 가 modules\/one 와 겹친다/);
     assert.match(errs, /modules\/three: 데이터 키 "prefabs" 가 엔진 game.json 항목 와 겹친다/);
     assert.doesNotMatch(errs, /modules\/one:/);
-    mkdirSync(join(root, "games", "g"), { recursive: true });
-    writeFileSync(join(root, "games", "g", "game.json"), "{}");
-    writeFileSync(join(root, "games", "g", "systems.ts"), withData("gameSys", "memo"));
-    assert.match((await gameSystemErrors(root)).join("\n"), /games\/g\/systems.ts: 시스템 gameSys 의 data 는 기능 모듈만 쓴다/);
+    mkdirSync(join(root, "games", "sample", "g"), { recursive: true });
+    writeFileSync(join(root, "games", "sample", "g", "game.json"), "{}");
+    writeFileSync(join(root, "games", "sample", "g", "systems.ts"), withData("gameSys", "memo"));
+    assert.match((await gameSystemErrors(root)).join("\n"), /games\/sample\/g\/systems.ts: 시스템 gameSys 의 data 는 기능 모듈만 쓴다/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

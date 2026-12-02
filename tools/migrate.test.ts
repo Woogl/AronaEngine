@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { runHeadless } from "../engine/sim/headless.ts";
 import { SCHEMA_VERSION, type Migration } from "../engine/sim/migrate.ts";
 import type { GameDef } from "../engine/sim/types.ts";
-import { bots, def as platformer, systems } from "../games/platformer/index.ts";
+import { bots, def as platformer, systems } from "../games/sample/platformer/index.ts";
 import { assembleGame, COMPONENTS_FILE, gameDirs, GEN_FILE, SYSTEMS_FILE } from "./assemble.ts";
 import { formatJson, jsonFiles } from "./format.ts";
 import { migrateGame } from "./migrate.ts";
@@ -74,7 +74,7 @@ for (const dir of gameDirs()) {
 }
 
 test("옛 형식의 platformer 를 올린 정의로 봇이 플레이하면 지금 게임과 끝 상태 해시가 같다", () => {
-  const tmp = oldCopy("games/platformer");
+  const tmp = oldCopy("games/sample/platformer");
   try {
     const old = assembleGame(tmp, trial);
     assert.deepEqual(old.errors, []);
@@ -89,7 +89,7 @@ test("옛 형식의 platformer 를 올린 정의로 봇이 플레이하면 지�
 });
 
 test("마이그레이션이 지운 항목의 파일은 지우고, 새 항목은 항목 폴더에 파일로 쓴다", () => {
-  const tmp = oldCopy("games/platformer");
+  const tmp = oldCopy("games/sample/platformer");
   try {
     const moved: Record<number, Migration> = {
       [OLD]: (def) => {
@@ -100,7 +100,7 @@ test("마이그레이션이 지운 항목의 파일은 지우고, 새 항목은 
     assert.ok(existsSync(join(tmp, "prefabs/coin.json")));
     assert.deepEqual(migrateGame(tmp, true, moved).errors, []);
     assert.ok(!existsSync(join(tmp, "prefabs/coin.json")));
-    assert.equal(readFileSync(join(tmp, "prefabs/coin_new.json"), "utf8"), readFileSync("games/platformer/prefabs/coin.json", "utf8"));
+    assert.equal(readFileSync(join(tmp, "prefabs/coin_new.json"), "utf8"), readFileSync("games/sample/platformer/prefabs/coin.json", "utf8"));
     assert.ok(!("prefabs" in JSON.parse(readFileSync(join(tmp, "game.json"), "utf8"))));
   } finally {
     rmSync(tmp, { recursive: true });

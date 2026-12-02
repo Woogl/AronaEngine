@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "robot",
+  "components": {"small":{},"foe":{"kind":"melee","hp":4,"speed":175,"reach":72,"damage":9,"windup":22,"rest":36}}
+}

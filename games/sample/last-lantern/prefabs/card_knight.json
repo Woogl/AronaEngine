@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "ui_button",
+  "components": {"card":{"slot":0},"label":{"text":"기사\n\n단검을 던진다\n체력이 많다","size":17,"wrap":true,"align":"center"}},
+  "collider": {"w":168,"h":250}
+}

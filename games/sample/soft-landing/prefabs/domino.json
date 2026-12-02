@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "block": {"worn":"domino_1","cracked":"domino_2","debris":"debris_wood"},
+    "impact": {},
+    "flash": {},
+    "body": {"density":0.6,"friction":0.7,"bounce":0},
+    "look": {}
+  },
+  "collider": {"w":40,"h":200},
+  "sprite": "domino_0",
+  "z": 2
+}

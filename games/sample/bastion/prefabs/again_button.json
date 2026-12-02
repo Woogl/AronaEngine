@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "start_button",
+  "components": {"label":{"text":"처음으로"}}
+}

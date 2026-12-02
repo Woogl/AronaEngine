@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "foe",
+  "components": {"foe":{"hp":2},"flyer":{},"spirit":{},"glow":{"r":56,"color":"#c070ff"}},
+  "collider": {"w":22,"h":26},
+  "sprite": "spirit_float"
+}

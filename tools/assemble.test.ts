@@ -225,7 +225,7 @@ test("시스템 목록: game.json(씬 포함)이 use 로 켠 기능 모듈만 im
   const def = { systems: [{ use: "move" }, { use: "inputMove" }], scenes: { play: { systems: [{ use: "jump" }, { use: "rules" }] } } };
   assert.deepEqual(usedModules(def), ["input-move", "jump"]);
   const src = systemsSource(def, true);
-  assert.match(src, /import \{ systems as inputMoveModule \} from "\.\.\/\.\.\/modules\/input-move\/index\.ts";/);
+  assert.match(src, /import \{ systems as inputMoveModule \} from "\.\.\/\.\.\/\.\.\/modules\/input-move\/index\.ts";/);
   assert.match(src, /import \{ systems as own \} from "\.\/systems\.ts";/);
   assert.match(src, /\{ \.\.\.builtinSystems, \.\.\.inputMoveModule, \.\.\.jumpModule, \.\.\.own \}/);
   assert.doesNotMatch(src, /modules\/patrol/);
@@ -287,10 +287,10 @@ test("배포 빌드 조립(siteEvents): 커뮤니티 게임의 systems.ts 를 �
   const root = mkdtempSync(join(tmpdir(), "arona-site-"));
   try {
     newGame(root, "hop", "Hop", { author: "someone" });
-    writeFileSync(join(root, "community/hop/systems.ts"), 'throw new Error("커뮤니티 코드가 실행됐다");\n');
+    writeFileSync(join(root, "games/community/hop/systems.ts"), 'throw new Error("커뮤니티 코드가 실행됐다");\n');
     assert.match(assembleAll(root).join(), /커뮤니티 코드가 실행됐다/, "보통 조립은 systems.ts 를 읽는다");
     assert.deepEqual(assembleAll(root, false, { hop: ["hopLanded", 3] }), []);
-    assert.match(readFileSync(join(root, "community/hop/components.gen.ts"), "utf8"), /"hopLanded": "hopLanded"/);
+    assert.match(readFileSync(join(root, "games/community/hop/components.gen.ts"), "utf8"), /"hopLanded": "hopLanded"/);
   } finally {
     rmSync(root, { recursive: true });
   }

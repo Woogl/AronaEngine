@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "initial": [
+    {"prefab":"space","pos":{"x":0,"y":0}},
+    {"prefab":"ground","pos":{"x":480,"y":865}},
+    {"prefab":"bush","pos":{"x":-255,"y":795}},
+    {"prefab":"bush","pos":{"x":-45,"y":795}},
+    {"prefab":"bush","pos":{"x":865,"y":795}},
+    {"prefab":"bush","pos":{"x":1005,"y":795}},
+    {"prefab":"pad","pos":{"x":380,"y":795}},
+    {"prefab":"flag","pos":{"x":445,"y":725}},
+    {"prefab":"wood_sq","pos":{"x":375,"y":725}},
+    {"prefab":"wood_sq","pos":{"x":375,"y":655}},
+    {"prefab":"alien_green","pos":{"x":373,"y":587}},
+    {"prefab":"wood_sq","pos":{"x":655,"y":795}},
+    {"prefab":"cursor","pos":{"x":480,"y":450}}
+  ],
+  "vars": {
+    "level": 1,
+    "par": 2,
+    "next": "level2",
+    "hint": "나무 상자를 그어 베세요",
+    "cuts": 0,
+    "phase": 0,
+    "timer": 0,
+    "calm": 0,
+    "stars": 0,
+    "notice": ""
+  },
+  "backdrop": {
+    "sky": ["#8fd3ff","#d8f2ff"],
+    "layers": [{"sprite":"grass","y":830,"parallax":1,"gap":0,"fillBelow":"#7a5a3a"}]
+  }
+}
