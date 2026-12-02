@@ -12,6 +12,7 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.auto_merge != null
     runs-on: ubuntu-latest
     permissions:
+      contents: write # 자동 머지 끄기 (recheck.yml 과 같다)
       pull-requests: write
     steps:
       - env:

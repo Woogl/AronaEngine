@@ -31,13 +31,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const ids = gameFolders().map((g) => g.id);
   const asked = process.argv.slice(2).filter((a) => !a.startsWith("-"));
   for (const id of asked) if (!ids.includes(id)) throw new Error(`없는 게임 id "${id}" (있는 게임: ${ids.join(", ")})`);
-  if (!run("npm", ["run", "check"])) {
-    console.error("\nverify 실패: 위 check 오류 메시지를 보고 고친 뒤 다시 npm run verify");
-    process.exit(1);
-  }
   const base = git(["merge-base", "HEAD", "origin/main"])[0];
   if (!base && !asked.length) {
     console.error("\nverify 실패: origin/main 과 갈라진 곳을 못 찾아 바뀐 게임을 고를 수 없다. git fetch origin main 뒤 다시 하거나, 볼 게임을 npm run verify -- <id> 로 준다");
+    process.exit(1);
+  }
+  if (!run("npm", ["run", "check"])) {
+    console.error("\nverify 실패: 위 check 오류 메시지를 보고 고친 뒤 다시 npm run verify");
     process.exit(1);
   }
   const paths = [...(base ? git(["diff", "--name-only", base]) : []), ...git(["ls-files", "--others", "--exclude-standard"])];
