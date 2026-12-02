@@ -159,7 +159,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 - 스키마 버전을 하나 올린 시험 마이그레이션으로, 이전 버전 game.json 이 그대로 동작함을 테스트가 확인한다.
 - 완성 게임이 처음부터 끝까지 봇으로 클리어되고 Pages 에 공개.
 
-**완료 (2026-11-29):** 버전 1.0.0. 시험 마이그레이션 테스트는 `tools/migrate.test.ts`, 완성 게임의 봇 완주는 `games/sample/platformer/platformer.test.ts` 가 확인한다 (CI 봇 통계에도 보인다). 사람 플레이 기록은 코드까지이고, 수집 서버 배포(사람의 Cloudflare 토큰 필요)와 저장소 변수 `ARONA_RECORDS_URL` 이 있어야 모이기 시작한다 (docs/rules/merge.md "배포").
+**완료 (2026-11-29):** 버전 1.0.0. 시험 마이그레이션 테스트는 `tools/migrate.test.ts`, 완성 게임의 봇 완주는 `games/sample/platformer/platformer.test.ts` 가 확인한다 (CI 봇 통계에도 보인다). 사람 플레이 기록은 코드까지이고, 수집 서버 배포(사람의 Cloudflare 토큰 필요)와 저장소 변수 `ARONA_RECORDS_URL` 이 있어야 모이기 시작한다 (docs/reference/debug-ops.md "배포").
 
 **쇼케이스:** [Arona Run](https://woogl.github.io/AronaEngine/platformer.html): M2 액션 플랫포머를 키운 완성 게임. 월드 셋(스테이지 일곱), 타이틀 메뉴·스테이지 선택·다시 도전, 진행 저장, 보스 그림자 소녀.
 
