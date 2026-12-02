@@ -20,8 +20,8 @@ function fixture(files: Record<string, string>): string {
 }
 const ok = (id: string) => Object.fromEntries(requiredFiles(id).map((f) => [`${id}/${f}`, f === "game.json" ? JSON.stringify({ id }) : ""]));
 
-test("규칙대로면 통과, systems.ts 는 선택", () => {
-  const root = fixture({ ...ok("demo"), "demo/systems.ts": "" });
+test("규칙대로면 통과, systems.ts 와 나눈 코드 파일 <이름>.ts 는 선택", () => {
+  const root = fixture({ ...ok("demo"), "demo/systems.ts": "", "demo/boss_ai.ts": "", "demo/helpers.ts": "" });
   try {
     assert.deepEqual(checkLayout(root), []);
   } finally {
@@ -32,12 +32,13 @@ test("규칙대로면 통과, systems.ts 는 선택", () => {
 test("빠진 필수 파일, 모르는 파일/폴더, id 불일치, 잘못된 폴더 이름을 잡는다", () => {
   const files = ok("demo");
   delete files["demo/bots.ts"];
-  const root = fixture({ ...files, "demo/helpers.ts": "", "demo/assets/x.txt": "", "Bad_Name/game.json": "{}", "stray.txt": "" });
+  const root = fixture({ ...files, "demo/Helpers.ts": "", "demo/extra.test.ts": "", "demo/assets/x.txt": "", "Bad_Name/game.json": "{}", "stray.txt": "" });
   writeFileSync(join(root, "demo/game.json"), JSON.stringify({ id: "other" }));
   try {
     const errs = checkLayout(root).join("\n");
     assert.match(errs, /demo\/bots\.ts: 필수 파일이 없음/);
-    assert.match(errs, /demo\/helpers\.ts: 모르는 파일/);
+    assert.match(errs, /demo\/Helpers\.ts: 모르는 파일/);
+    assert.match(errs, /demo\/extra\.test\.ts: 모르는 파일/);
     assert.match(errs, /demo\/assets: 모르는 폴더/);
     assert.match(errs, /demo\/game\.json: "id" 는 폴더 이름/);
     assert.match(errs, /Bad_Name: 게임 id 는/);
