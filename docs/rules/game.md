@@ -3,16 +3,10 @@
 > 게임을 만들거나 고칠 때 꼭 읽는 문서는 이것과 [code.md](code.md) 뿐이다. 나머지는 막힐 때 아래 찾아보기에서 찾는다.
 
 ## 순서
-1. `npm run new -- <id> --title "제목"`: 빈 템플릿이 바로 `check`·`smoke` 를 통과한다. 그림·소리는 이 게임에 맞게 새로 만든다 (다른 게임은 참고로 읽기만).
+1. `npm run new -- <id> --title "제목"`: 빈 템플릿이 바로 `check`·`smoke` 를 통과한다. 그림·소리는 이 게임에 맞게 새로 만들거나 가져온다 (가져온 것의 출처는 [docs/credits.md](../credits.md), 다른 게임은 참고로 읽기만).
 2. 데이터는 `game.json`·항목 파일(`prefabs/<이름>.json` 등), 규칙은 `systems.ts` (엔진에 맞는 기능이 없으면 여기에 직접 쓴다). 빌트인·기능 모듈은 `schema/systems.md` 에서 찾아 `systems` 에 `{ "use": 이름, "with": {…} }`.
-3. `npm run sim -- <id>`: 정의 오류를 메시지대로 고친다.
-4. `bots.ts` 에 봇, `<id>.test.ts` 에 `gameContract(game, { bot })` + 요청을 만들기 전에 "~하면 ~한다" 문장으로 적어 문장마다 `scenario` 테스트 하나 (목록은 PR 본문에, 구현에 맞춰 고치지 않는다).
-5. `npm run check` → `npm run smoke -- <id>` → `npm run thumbs`. `dist/` 스크린샷은 직접 열어 본다. 사람처럼 해 보려면 `npm run dev`.
-
-## 검사가 못 보는 것
-- 조종하는 엔티티에 `player` 컴포넌트를 붙이고 타이틀 화면 엔티티에는 붙이지 않는다 (스모크가 `player` 로 조작을 확인한다).
-- 조작 안내 글은 장치별 글(`{@키}`)로 쓴다 (터치·패드에서도 맞게).
-- `description` 은 무슨 게임인지 짧은 한 문장 (조작법·수치 없이). 가져온 에셋 출처는 [docs/credits.md](../credits.md).
+3. `bots.ts` 에 봇, `<id>.test.ts` 에 `gameContract(game, { bot })` + 요청을 만들기 전에 "~하면 ~한다" 문장으로 적어 문장마다 `scenario` 테스트 하나 (목록은 PR 본문에, 구현에 맞춰 고치지 않는다).
+4. `npm run verify` 가 통과할 때까지 고친다 (정의 오류·스모크 실패는 메시지대로). 출력한 스크린샷은 직접 열어 본다. 봇 플레이 통계는 `npm run sim -- <id>`, 사람처럼 해 보려면 `npm run dev`.
 
 ## 찾아보기 (필수 아님, 필요한 것만)
 | 궁금한 것 | 어디 |

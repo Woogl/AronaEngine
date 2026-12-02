@@ -38,7 +38,6 @@ echo 게임 목록: http://localhost:8000  (브라우저가 곧 열립니다)
 echo 브라우저의 게임 탭을 모두 닫으면 이 창도 닫힙니다 (Ctrl+C 로도 끌 수 있어요).
 echo.
 rem 브라우저에서 게임 페이지를 모두 닫으면 서버가 스스로 꺼지고 이 창도 닫힌다
-set ARONA_EXIT_WHEN_CLOSED=1
 call npm run dev
 if %errorlevel% neq 0 goto fail
 exit /b 0

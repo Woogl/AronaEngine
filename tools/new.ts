@@ -94,10 +94,17 @@ import type { SystemRegistry } from "../../../engine/sim/types.ts";
 //     }
 //   });
 //   그리고 아래 systems 에 collect 를 더한다.
+// 쓰는 법 (짧게):
+//   - system(shape, 설명, run): shape 가 with 검증·타입·문서를 만든다. 이름 파라미터는 ref("prefab") 처럼, 이 시스템이 ctx.emit 할 이벤트는 emits() 로 받아 with 에 적는다 (그래야 E 상수가 생긴다)
+//   - 이름 상수 C·F·V·E 는 components.gen.ts. 변수 vars(ctx.game)[V.x], 승패 ctx.game.status, 이번 틱 이벤트 ctx.events(E.a, …)
+//   - 엔티티 순회: for (const t of ctx.tables(C.enemy)) { const c = core(t); for (let r = 0; r < t.ids.length; r++) … } (번호 t.ids[r], 숫자 필드 numCol(t, F.health.hp)). 순서가 결과를 바꾸면 번호 순 ctx.rows(...). 번호 하나는 ctx.locate(id), 읽기만 하면 ctx.get(id)
+//   - ctx.spawn·destroy·addComponent·setField 는 시스템이 끝날 때 반영된다 (같은 시스템에서 지운 행은 ctx.alive 로 거른다). 실행 중에만 붙이는 컴포넌트는 tag 가 못 고르니 프리팹에 기본값으로 붙여 둔다
+//   - 단계·모드(보스 단계, 순찰→추격)는 빌트인 fsm + ctx.setFsm, 단순 타이머는 countdown
 
 export const systems: SystemRegistry = {};
 `,
     "bots.ts": `// 플레이테스트 봇 (하한 → 상한 순). 타이틀(플레이어가 없는 씬)에서는 start 로 시작한다. 게임 규칙을 만들면 숙련 봇으로 바꾼다.
+// 봇·테스트는 State 를 entities(state)·entitiesWith(state, 이름)·has(e, 이름) (engine/sim/ecs.ts) 으로 읽는다.
 import type { Policy } from "../../../engine/sim/headless.ts";
 
 /** 시작만 누르고 아무것도 안 함 */
