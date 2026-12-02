@@ -1,5 +1,5 @@
 // 3D 그림(입체 solids·가져온 모델 model)과 모델 애니메이션, 3D 카메라(camera.orbit)·빛(light)의 검증. 그리기는 draw.ts 가 mesh 명령으로 내고 렌더러(render-mesh.ts)가 도형을 삼각형으로 만든다.
-import { resolvePrefab } from "./prefabs.ts";
+import { extendsChain, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
 import type { GameDef, LightDef, ModelSpriteDef, OrbitDef, SolidSpriteDef, SpriteDef } from "./types.ts";
 
@@ -69,7 +69,7 @@ export function solidErrors(def: GameDef, sceneOf: (name: string) => GameDef): s
     return sp && "model" in sp ? sp.model : undefined;
   };
   for (const name of Object.keys(def.prefabs ?? {})) {
-    const p = resolvePrefab(def, name), layer = p?.components?.layer;
+    const p = extendsChain(def, name).cycle ? undefined : resolvePrefab(def, name), layer = p?.components?.layer; // 순환은 프리팹 검증이 알린다
     if (!layer) continue;
     const model = modelOf(p.sprite), bones = model && Object.hasOwn(models, model) ? (models[model].bones ?? []) : [];
     const an = typeof p.sprite === "string" && Object.hasOwn(def.animations ?? {}, p.sprite) ? def.animations?.[p.sprite] : undefined;
