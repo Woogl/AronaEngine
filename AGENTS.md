@@ -18,17 +18,15 @@
 |---|---|
 | 게임을 만들거나 고칠 때 | [docs/rules/game.md](docs/rules/game.md) + [docs/rules/code.md](docs/rules/code.md) |
 | engine·modules·tools 코드를 고칠 때 | [docs/rules/engine.md](docs/rules/engine.md) + [docs/rules/code.md](docs/rules/code.md) |
-| 검사 명령·브라우저 스모크 (버그 재현·디버그 API 는 찾아보기 debug-ops.md) | [docs/rules/testing.md](docs/rules/testing.md) |
-| 작업 시작(선점·worktree)·PR·리뷰·머지·배포 | [docs/rules/merge.md](docs/rules/merge.md) |
+| 작업 시작(선점·worktree)·PR·리뷰·머지 | [docs/rules/merge.md](docs/rules/merge.md) |
 
-기능 쓰는 법(그림·씬·UI·타일·3D 등)과 시스템·필드·`ctx` 목록은 **찾아보기**다: [game.md](docs/rules/game.md) 끝의 표에서 필요한 것만 연다.
+기능 쓰는 법(그림·씬·UI·타일·3D 등), 시스템·필드·`ctx` 목록, 검사 명령 전체는 **찾아보기**다: [game.md](docs/rules/game.md) 끝의 표에서 필요한 것만 연다.
 
 ## 매번 지킬 것
-- **시작 전:** `gh issue list --label in-progress` 로 겹치는 작업을 보고, 이슈로 선점하고, 최신 main 에서 브랜치 하나 + 새 폴더(worktree) 하나로 일한다.
 - **바꿀 때마다:** `npm run check` + `sim`·`smoke`·`thumbs`. 스크린샷은 직접 열어 본다. 어디를 볼지 모르면 `npm run map`.
-- **머지 전:** 작성자와 분리된 리뷰어가 **검증 약화**와 **억지 끼워 맞추기**를 따로 보고한다. 깨끗하면 자동 머지를 켜고 머지되면 한 줄로 알린다 (예외는 merge.md).
+- **시작·머지:** 이슈로 선점하고 최신 main 에서 브랜치 + worktree 하나로 일한다. 작성자와 분리된 리뷰어가 **검증 약화**와 **억지 끼워 맞추기**를 따로 보고하고, 깨끗하면 자동 머지를 켠다. 머지되면 한 줄로 알린다 ([merge.md](docs/rules/merge.md)).
 - **테스트 뒤:** 띄운 브라우저·탭·개발 서버는 닫는다.
-- **문서:** 꼭 읽을 문서에 기능 하나하나의 설명을 더하지 않는다 (찾아보기 문서나 코드·스키마 설명에 쓴다). 생성 문서에 있는 설명은 다시 쓰지 않는다.
+- **문서:** 꼭 읽을 문서에 기능 하나하나의 설명을 더하지 않는다 (찾아보기 문서나 코드·스키마 설명에 쓴다).
 
 ## CI 가 막는 것
 `npm run check` 가 돌리는 검사(lint·deps·naming·map·layout·format·docs:size·api·baseline)는 규칙을 문서 대신 오류 메시지로 알려 준다. 메시지를 보고 고친다 (JSON 모양은 `npm run format`). 검사가 못 보는 이름 규칙 하나: 같은 개념은 엔진·game.json·문서에서 같은 이름.

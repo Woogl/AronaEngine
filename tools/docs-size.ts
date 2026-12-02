@@ -37,8 +37,9 @@ export function estimateTokens(text: string): number {
 
 /** 꼭 읽을 묶음: 작업 이름 → 읽는 docs/rules 문서. AGENTS.md·CLAUDE.md 는 모든 묶음에 든다 */
 export const BUNDLES: Record<string, string[]> = {
-  "게임 만들기": ["game.md", "code.md", "testing.md", "merge.md"],
-  "엔진 코드": ["engine.md", "code.md", "testing.md", "merge.md"],
+  "게임 만들기": ["game.md", "code.md"],
+  "엔진 코드": ["engine.md", "code.md"],
+  "PR·머지": ["merge.md"],
 };
 
 /** 찾아보기 생성 문서 (schema/) */

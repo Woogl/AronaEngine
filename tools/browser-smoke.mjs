@@ -359,7 +359,7 @@ console.log(JSON.stringify({ ...r, checks, errors }));
 }
 if (r.renderer !== "webgpu") errors.push(`렌더러가 ${r.renderer} 다 (이 브라우저에서 WebGPU 를 쓸 수 없다)`);
 const failed = Object.entries(checks).filter(([, v]) => v === false);
-// 스모크 계약 (docs/rules/testing.md): 조종하는 엔티티는 player 컴포넌트를 갖고, player 엔티티가 없으면 시작 화면으로 본다
+// 스모크 계약 (docs/reference/testing.md): 조종하는 엔티티는 player 컴포넌트를 갖고, player 엔티티가 없으면 시작 화면으로 본다
 const MOVE = "player 컴포넌트를 가진 첫 엔티티가 right 액션(키·D-패드)으로 오른쪽(x 증가)으로 움직여야 한다. 그런 엔티티가 없거나, 시작 화면의 데모 엔티티에 player 가 붙어 시작 버튼을 누르지 않았을 수 있다";
 const WHY = {
   ready: "씬의 readyTicks(조작 대기)가 20초 안에 끝나야 한다 (sceneTick 이 readyTicks 에 닿지 않았다)",
