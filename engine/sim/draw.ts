@@ -10,7 +10,8 @@ import { renderText, shownVar } from "./locale.ts";
 import { pictureCmds, spriteSize, type Look } from "./picture.ts";
 import { resolvePrefab } from "./prefabs.ts";
 import { rigCmds, rigPose, type Pose } from "./rig.ts";
-import { sceneDef, scenePost, streamFar } from "./world.ts";
+import { layerMix, sceneDef, scenePost, streamFar } from "./world.ts";
+import { terrainHeight } from "./terrain.ts";
 import type { FrameAnimDef, BackdropDef, Blend, GameDef, InputDevice, PostDef, TransitionDef, HudItem, ImageSpriteDef, IsoDef, ModelSpriteDef, PixelSpriteDef, SolidSpriteDef, SpriteDef, State, TerrainDef, TilemapDef, Vec } from "./types.ts";
 
 /** 섞는 방식 이름들 (Blend, 검증기·렌더러가 쓴다) */
@@ -94,6 +95,10 @@ export interface ModelPose {
   loop: boolean;
   /** 넘어가는 중이면 앞 클립의 자세와 이 클립의 비중 (0 = 앞 클립 그대로, 1 = 이 클립만). 빌트인 crossfade 가 정한다 */
   from?: { clip: string; seconds: number; loop: boolean; mix: number };
+  /** 겹친 클립 (빌트인 layer): 뼈 bone 과 그 아래만 이 클립으로 mix 만큼 덮는다 */
+  layer?: { clip: string; seconds: number; loop: boolean; bone: string; mix: number };
+  /** 땅 비탈 (모델 그림에 feet 가 있고 지형 위에 섰을 때): 모델의 앞(+x)·옆(+y)으로 한 단위 갈 때 땅이 오르는 높이. 렌더러가 발을 맞춘다 */
+  ground?: { forward: number; side: number };
 }
 
 /** sprite 가 모델 애니메이션이면 지금 틀 클립과 시간 (아니면 undefined: 모델은 쉬는 자세) */
@@ -109,6 +114,32 @@ export function currentClip(def: GameDef, sprite: string | null, animStart: numb
     pose.from = { clip: prev.clip, seconds: ((tick - fade!.fromStart) / def.tickRate) * (prev.speed ?? 1), loop: prev.loop !== false, mix };
   }
   return pose;
+}
+
+/** 빌트인 layer: 보이는 겹친 애니메이션 shown 을 같은 모델(glb)이면 pose.layer 로 (비중은 layerMix) */
+function layerPose(def: GameDef, pose: ModelPose, sp: ModelSpriteDef, shown: string, bone: string, fade: number, start: number, stop: number, startMix: number, tick: number) {
+  const an = Object.hasOwn(def.animations ?? {}, shown) ? def.animations?.[shown] : undefined;
+  const of = an && "clip" in an && Object.hasOwn(def.sprites ?? {}, an.model) ? def.sprites?.[an.model] : undefined;
+  if (!an || !("clip" in an) || !bone || !of || !("model" in of) || of.model !== sp.model) return;
+  const mix = layerMix(fade, start, stop, startMix, tick, def.tickRate);
+  if (mix > 0) pose.layer = { clip: an.clip, seconds: ((tick - start) / def.tickRate) * (an.speed ?? 1), loop: an.loop !== false, bone, mix };
+}
+
+/** 발 맞추기에 쓰는 비탈을 재는 거리 (월드 px, 앞뒤·양옆으로 이만큼) */
+const FEET_SPAN = 16;
+/** 발 맞추기가 따르는 가장 가파른 비탈 (이보다 가파르면 이 비탈로 본다) */
+const FEET_SLOPE = 0.6;
+
+/** 지형 위에 선 (발 높이가 지형 높이와 같은) 모델의 비탈: 모델의 앞·옆 방향으로 FEET_SPAN 만큼 앞뒤 높이 차이를 재서 pose.ground 로 (평평하면 두지 않는다) */
+function groundPose(t: TerrainDef, pose: ModelPose, x: number, y: number, z: number, angle: number) {
+  const here = terrainHeight(t, x, y);
+  if (here === undefined || Math.abs(z - here) > 1) return;
+  const [cos, sin] = cosSin(angle);
+  const at = (dx: number, dy: number) => terrainHeight(t, x + dx * FEET_SPAN, y + dy * FEET_SPAN) ?? here;
+  // 비탈은 ±FEET_SLOPE 로 묶고 (절벽 가장자리에서 발이 땅에 박히지 않게) 1/64 단위로 맞춘다 (같은 비탈의 같은 자세를 렌더러가 한 번만 계산하게)
+  const step = (v: number) => Math.round(clamp(v, -FEET_SLOPE, FEET_SLOPE) * 64) / 64;
+  const forward = step((at(cos, sin) - at(-cos, -sin)) / (2 * FEET_SPAN)), side = step((at(-sin, cos) - at(sin, -cos)) / (2 * FEET_SPAN));
+  if (forward || side) pose.ground = { forward, side };
 }
 
 /** 애니메이션을 시작한 지 ms 가 지났을 때의 프레임 번호. loop 가 false 면 마지막 프레임에서 멈춘다 */
@@ -455,6 +486,11 @@ function entityCmds(out: DrawCmd[], def: GameDef, ecs: State["ecs"], tick: numbe
       const fs = dc.fadeSeconds?.[r];
       const pose = "model" in sp ? currentClip(def, c.sprite[r], c.animStart[r], tick, fs ? { seconds: fs, from: String(dc.fadeFrom?.[r] ?? ""), fromStart: dc.fadeStart?.[r] ?? 0 } : undefined) : undefined;
       const z = dc.z?.[r] ?? 0, tw = dc.tiltW?.[r];
+      if (pose && "model" in sp) {
+        const shown = String(dc.layerShown?.[r] ?? "");
+        if (shown) layerPose(def, pose, sp, shown, String(dc.layerBone?.[r] ?? ""), dc.layerFade?.[r] ?? 0, dc.layerStart?.[r] ?? 0, dc.layerStop?.[r] ?? -1, dc.layerStartMix?.[r] ?? 0, tick);
+        if (sp.feet?.length && def.terrain && tw === undefined) groundPose(def.terrain, pose, c.x[r], c.y[r], z, angle);
+      }
       // 색 바꾸기는 2D 와 같다: 번쩍이는 동안은 flash.color 한 색, 아니면 look.tint 를 look.mix 만큼 (보는 물건 강조·맞은 몸 번쩍임)
       const lit = (dc.flash?.[r] ?? 0) > 0, mix = lit ? 1 : clamp(dc.mix?.[r] ?? 0, 0, 1);
       const paint = mix > 0 ? { tint: String((lit ? dc.flashColor : dc.tint)?.[r]), mix } : undefined;
@@ -534,8 +570,9 @@ function meshBatcher() {
       let b = last;
       // 바로 앞 입체와 같은 묶음이면 찾지 않는다 (자세가 있는 모델은 시간까지 같아야 하므로 늘 찾는다)
       if (!b || b.mesh !== mesh || b.color !== color || b.unlit !== unlit || paint || b.paint || pose || b.pose) {
-        const f = pose?.from;
-        const key = `${unlit ? "unlit|" : ""}${paint ? `${paint.tint}|${paint.mix}|` : ""}${pose ? `${color}|${pose.clip}|${pose.loop}|${pose.seconds}${f ? `|${f.clip}|${f.loop}|${f.seconds}|${f.mix}` : ""}` : color}`;
+        const f = pose?.from, ly = pose?.layer, g = pose?.ground;
+        const more = `${f ? `|${f.clip}|${f.loop}|${f.seconds}|${f.mix}` : ""}${ly ? `|${ly.clip}|${ly.loop}|${ly.seconds}|${ly.bone}|${ly.mix}` : ""}${g ? `|${g.forward}|${g.side}` : ""}`;
+        const key = `${unlit ? "unlit|" : ""}${paint ? `${paint.tint}|${paint.mix}|` : ""}${pose ? `${color}|${pose.clip}|${pose.loop}|${pose.seconds}${more}` : color}`;
         let m = byMesh.get(mesh);
         if (!m) byMesh.set(mesh, (m = new Map()));
         b = m.get(key);
@@ -584,6 +621,12 @@ const drawCols = (t: Table) => ({
   fadeSeconds: numCol(t, "crossfade.seconds"),
   fadeFrom: fieldCol(t, "crossfade.prev"),
   fadeStart: numCol(t, "crossfade.prevStart"),
+  layerShown: fieldCol(t, "layer.shown"),
+  layerBone: fieldCol(t, "layer.bone"),
+  layerFade: numCol(t, "layer.fade"),
+  layerStart: numCol(t, "layer.start"),
+  layerStop: numCol(t, "layer.stop"),
+  layerStartMix: numCol(t, "layer.startMix"),
 });
 
 /** 엔티티의 몸(그림, 없으면 collider 모양)을 그린다. scale·look 은 그림 상자의 가운데(그림이 없으면 pos)를 중심으로 키우고 돌린다. 화면 밖이라 건너뛰었으면 false */

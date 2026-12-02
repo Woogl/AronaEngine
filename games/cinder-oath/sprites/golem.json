@@ -1,1 +1,1 @@
-{"$schema":"../../../schema/parts/sprites.schema.json","model":"golem","scale":46}
+{"$schema":"../../../schema/parts/sprites.schema.json","model":"golem","scale":46,"feet":["foot.l","foot.r"]}

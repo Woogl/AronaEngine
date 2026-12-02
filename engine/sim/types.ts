@@ -553,6 +553,8 @@ export interface ModelSpriteDef {
   /** 모델의 모든 재질의 거칠기·금속성을 이 값으로 바꾼다 (없으면 glTF 재질 값) */
   rough?: number;
   metal?: number;
+  /** 발 맞추기 (IK): 발 뼈 이름들. 지형 비탈에 선 엔티티는 그리는 자세에서 발을 땅 높이에 맞추고 엉덩이를 내린다 (다리는 발의 부모·조부모 뼈, 그리기만) */
+  feet?: string[];
 }
 
 /** 가져온 3D 모델 (생성물: `npm run assemble` 이 `models/` 에서 채운다. game.json 에 직접 쓰지 않는다) */
@@ -563,6 +565,8 @@ export interface ModelDef {
   clips: Record<string, number>;
   /** 쉬는 자세의 크기 [x, y, z] (엔진 좌표, 모델 단위) */
   size: number[];
+  /** 뼈(노드) 이름들 */
+  bones: string[];
 }
 
 /** 3D 그림: 도형(상자·공·원기둥·원뿔)을 쌓아 만든 입체. 좌표는 x 오른쪽·y 앞(2D 화면의 아래쪽)·z 위이고, 원점은 엔티티의 발(pos 의 바닥)이다. 앞은 +x (look.angle 0).

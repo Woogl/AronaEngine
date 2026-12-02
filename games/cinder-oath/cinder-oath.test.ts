@@ -1,4 +1,4 @@
-// 게임 계약 테스트 + 소울라이크 규칙: 조작은 이동·공격(상호작용 겸)·구르기. 구르기 무적·처치 회복·상자·화톳불·골렘을 쓰러뜨리면 끝.
+// 게임 계약 테스트 + 소울라이크 규칙: 조작은 이동·공격(상호작용 겸)·구르기·회복약. 구르기 무적·처치 회복·회복약·상자·화톳불·골렘을 쓰러뜨리면 끝.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { entitiesWith } from "../../engine/sim/ecs.ts";
@@ -122,4 +122,32 @@ test("부활 뒤에도 기사를 쓰러뜨린 해골의 칼은 다시 맞는다"
   sc.within(600, (s) => field(foeOf(s), "fsm.state") === "atk", "해골이 다시 휘두름");
   sc.within(200, (s) => field(foeOf(s), "fsm.state") !== "atk", "휘두르기 끝");
   assert.ok(Number(sc.state.vars.hp) < 100, `hp ${sc.state.vars.hp}`);
+});
+
+test("회복약: 걸으며 마시면 상체만 마시는 동작(layer)이고 다리는 걷는다. hp 가 차고 약이 하나 줄며, 화톳불에서 쉬면 다시 찬다", () => {
+  const sc = arena([at("player", 3000, 1900)], { hp: 30 });
+  sc.hold("up", 10).hold(["up", "heal"], 1).hold("up", 20);
+  const k = knightOf(sc.state);
+  assert.equal(field(k, "fsm.state"), "drink");
+  assert.equal(field(k, "layer.sprite"), "k_drink");
+  assert.equal(field(k, "layer.shown"), "k_drink");
+  assert.equal(k.sprite, "k_walk", "다리는 걷는다");
+  assert.equal(sc.state.vars.flasks, 2);
+  sc.hold("up", 30).wait(40);
+  assert.equal(sc.state.vars.hp, 70, "40 이 찼다");
+  assert.equal(field(knightOf(sc.state), "fsm.state"), "idle");
+  assert.equal(field(knightOf(sc.state), "layer.sprite"), "");
+  assert.ok(sc.events.some((e) => e.type === "drink"));
+  sc.tap("heal").wait(90).tap("heal").wait(90).tap("heal").wait(30);
+  assert.equal(sc.state.vars.flasks, 0, "셋을 다 마시면 더 없다");
+  assert.equal(field(knightOf(sc.state), "fsm.state"), "idle");
+});
+
+test("회복약: 마시다 맞으면 끊기고 상체 겹치기도 꺼진다", () => {
+  const sc = arena([at("player", 3000, 1900), at("minion", 3000, 1820)], { hp: 60 });
+  sc.within(400, beforeStrike(20), "해골이 휘두르기");
+  sc.tap("heal").wait(25);
+  assert.equal(field(knightOf(sc.state), "fsm.state"), "hit");
+  assert.equal(field(knightOf(sc.state), "layer.sprite"), "");
+  assert.ok(Number(sc.state.vars.hp) < 60, `회복 전에 맞았다: ${sc.state.vars.hp}`);
 });

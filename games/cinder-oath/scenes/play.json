@@ -719,6 +719,8 @@
         "regen": 45,
         "regenDelay": 36,
         "roll": {"speed":520,"ticks":30,"safeFrom":2,"safeTo":18,"cost":22,"anim":"k_roll","back":"k_back"},
+        "drink": {"anim":"k_drink","ticks":80,"at":46,"heal":40,"speed":110},
+        "drinkEvent": "drink",
         "swings": {
           "atk1": {
             "anim": "k_atk1",
@@ -892,6 +894,7 @@
     {"bar":{"value":"bossHp","max":"bossMax","w":520,"h":10},"x":220,"y":466,"color":"#c0392b"},
     {"bar":{"value":"hp","max":"maxHp","w":260,"h":12,"back":"#00000080"},"x":24,"y":22,"color":"#c64b3a"},
     {"bar":{"value":"st","max":"maxSt","w":200,"h":8,"back":"#00000080"},"x":24,"y":42,"color":"#6fbf5a"},
+    {"repeat":"flasks","icon":"flask","x":24,"y":66},
     {"text":"{prompt}","x":480,"y":380,"align":"center","size":22},
     {"text":"{msg}","x":480,"y":230,"align":"center","size":40,"color":"#ffd9a0"}
   ],
@@ -900,6 +903,8 @@
     "maxHp": 100,
     "st": 100,
     "maxSt": 100,
+    "flasks": 3,
+    "maxFlasks": 3,
     "stWait": 0,
     "lock": 0,
     "safe": 0,

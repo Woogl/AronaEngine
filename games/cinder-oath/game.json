@@ -17,6 +17,7 @@
     "left": {"keys":["a","ArrowLeft"],"label":"왼쪽"},
     "right": {"keys":["d","ArrowRight"],"label":"오른쪽"},
     "roll": {"keys":[" "],"pad":["B"],"label":"구르기"},
+    "heal": {"keys":["r","q"],"pad":["Y","LB"],"label":"회복약"},
     "attack": {"keys":["j","e"],"pad":["RB","X","A"],"mouse":["left"],"label":"공격"},
     "start": {"keys":["Enter"," "],"pad":["Start","A"],"label":"시작"},
     "click": {"keys":[],"mouse":["left"],"label":"누르기"}
@@ -29,6 +30,8 @@
     "maxHp": 100,
     "st": 100,
     "maxSt": 100,
+    "flasks": 3,
+    "maxFlasks": 3,
     "stWait": 0,
     "lock": 0,
     "safe": 0,
@@ -51,9 +54,9 @@
   "locale": {
     "strings": {
       "controls": {
-        "keys": "WASD 이동 · 마우스 시점 · 클릭/J 공격(쉬기·상자 열기 겸) · Space 구르기",
-        "touch": "왼쪽 스틱 이동 · 화면을 끌어 시점 · 공격 버튼(쉬기·상자 열기 겸) · 구르기 버튼",
-        "pad": "왼쪽 스틱 이동 · RB·X 공격(쉬기·상자 열기 겸) · B 구르기"
+        "keys": "WASD 이동 · 마우스 시점 · 클릭/J 공격(쉬기·상자 열기 겸) · Space 구르기 · R 회복약",
+        "touch": "왼쪽 스틱 이동 · 화면을 끌어 시점 · 공격 버튼(쉬기·상자 열기 겸) · 구르기 버튼 · 회복약 버튼",
+        "pad": "왼쪽 스틱 이동 · RB·X 공격(쉬기·상자 열기 겸) · B 구르기 · Y 회복약"
       },
       "toTitle": {"keys":"Enter · 클릭으로 타이틀로","touch":"화면을 탭해서 타이틀로","pad":"A 버튼으로 타이틀로"},
       "promptRest": {"keys":"클릭·J: 쉬기","touch":"공격 버튼: 쉬기","pad":"RB·X: 쉬기"},
@@ -108,6 +111,7 @@
     "k_hit": {"model":"knight","clip":"Hit_A","loop":false,"speed":1.2},
     "k_die": {"model":"knight","clip":"Death_A","loop":false},
     "k_rest": {"model":"knight","clip":"Interact","loop":false},
+    "k_drink": {"model":"knight","clip":"Use_Item","loop":false,"speed":1.2},
     "mi_idle": {"model":"minion","clip":"Skeletons_Idle"},
     "mi_sleep": {"model":"minion","clip":"Skeletons_Idle"},
     "mi_run": {"model":"minion","clip":"Running_A"},
@@ -175,6 +179,7 @@
     "chest": "open",
     "die": "sad",
     "rest": "unlock",
+    "drink": "unlock",
     "win": "win",
     "quake": "quake",
     "hurt": "hurt",
@@ -2298,5 +2303,5 @@
   },
   "music": {"title":{"file":"title"},"woods":{"file":"woods"},"dawn":{"file":"dawn"}},
   "bgm": "woods",
-  "touch": {"move":"stick","buttons":["attack","roll"]}
+  "touch": {"move":"stick","buttons":["attack","roll","heal"]}
 }

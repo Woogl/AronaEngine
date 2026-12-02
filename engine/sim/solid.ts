@@ -1,5 +1,5 @@
 // 3D 그림(입체 solids·가져온 모델 model)과 모델 애니메이션, 3D 카메라(camera.orbit)·빛(light)의 검증. 그리기는 draw.ts 가 mesh 명령으로 내고 렌더러(render-mesh.ts)가 도형을 삼각형으로 만든다.
-import { resolvePrefab } from "./prefabs.ts";
+import { extendsChain, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
 import type { GameDef, LightDef, ModelSpriteDef, OrbitDef, SolidSpriteDef, SpriteDef } from "./types.ts";
 
@@ -29,13 +29,15 @@ export function solidErrors(def: GameDef, sceneOf: (name: string) => GameDef): s
   const need = (cond: unknown, msg: string) => void (!cond && errs.push(msg));
   const models = def.models ?? {};
   for (const [name, m] of Object.entries(models))
-    need(typeof m?.src === "string" && m.src.startsWith("data:model/gltf-binary;base64,") && typeof m.clips === "object" && m.clips !== null && triple(m.size), `models.${name}: { src, clips, size } (npm run assemble 이 models/ 에서 채운다)`);
+    need(typeof m?.src === "string" && m.src.startsWith("data:model/gltf-binary;base64,") && typeof m.clips === "object" && m.clips !== null && triple(m.size) && Array.isArray(m.bones), `models.${name}: { src, clips, size, bones } (npm run assemble 이 models/ 에서 채운다)`);
   for (const [name, sp] of Object.entries(def.sprites ?? {})) {
     if ("model" in sp) {
       need(!("pixels" in sp) && !("shapes" in sp) && !("image" in sp) && !("bones" in sp) && !("solids" in sp), `sprites.${name}: 3D 모델(model)은 다른 그림 종류와 함께 못 씀`);
       need(typeof sp.model === "string" && Object.hasOwn(models, sp.model), `sprites.${name}.model: 없는 모델 "${sp.model}" (models/${sp.model}.glb)`);
       need(sp.scale === undefined || (isNum(sp.scale) && sp.scale > 0), `sprites.${name}.scale: 양수`);
       for (const k of ["rough", "metal"] as const) need(sp[k] === undefined || unit(sp[k]), `sprites.${name}.${k}: 0~1`);
+      const bones = Object.hasOwn(models, sp.model) ? (models[sp.model].bones ?? []) : undefined;
+      if (sp.feet !== undefined) need(Array.isArray(sp.feet) && sp.feet.length > 0 && sp.feet.every((b) => !bones || bones.includes(b)), `sprites.${name}.feet: 모델의 발 뼈 이름 배열 (가능: ${bones?.join(", ") || "없음"})`);
       continue;
     }
     if (!("solids" in sp)) continue;
@@ -58,6 +60,22 @@ export function solidErrors(def: GameDef, sceneOf: (name: string) => GameDef): s
     need(sp && "model" in sp, `animations.${name}.model: 모델 그림(sprites 의 model)이 아닌 "${an.model}"`);
     if (model) need(typeof an.clip === "string" && Object.hasOwn(model.clips, an.clip), `animations.${name}.clip: 모델에 없는 클립 "${an.clip}" (가능: ${Object.keys(model.clips).join(", ") || "없음"})`);
     need(an.speed === undefined || (isNum(an.speed) && an.speed > 0), `animations.${name}.speed: 양수`);
+  }
+  // layer: 프리팹이 적은 뼈는 그 프리팹 그림의 모델에 있어야 하고, 겹칠 애니메이션은 같은 모델의 클립 애니메이션
+  const modelOf = (picture: unknown) => {
+    const name = typeof picture === "string" && Object.hasOwn(def.animations ?? {}, picture) ? def.animations?.[picture] : undefined;
+    const sprite = name && "clip" in name ? name.model : picture;
+    const sp = typeof sprite === "string" && Object.hasOwn(def.sprites ?? {}, sprite) ? def.sprites?.[sprite] : undefined;
+    return sp && "model" in sp ? sp.model : undefined;
+  };
+  for (const name of Object.keys(def.prefabs ?? {})) {
+    const p = extendsChain(def, name).cycle ? undefined : resolvePrefab(def, name), layer = p?.components?.layer; // 순환은 프리팹 검증이 알린다
+    if (!layer) continue;
+    const model = modelOf(p.sprite), bones = model && Object.hasOwn(models, model) ? (models[model].bones ?? []) : [];
+    const an = typeof p.sprite === "string" && Object.hasOwn(def.animations ?? {}, p.sprite) ? def.animations?.[p.sprite] : undefined;
+    need(model && an && "clip" in an, `prefabs.${name}.components.layer: 그림(sprite)이 모델의 클립 애니메이션이어야 한다 (멈춘 모델에는 겹칠 자세가 없다)`);
+    if (model) need(typeof layer.bone === "string" && bones.includes(layer.bone), `prefabs.${name}.components.layer.bone: 모델 "${model}" 의 뼈 이름 (가능: ${bones.join(", ") || "없음"})`);
+    if (model && layer.sprite) need(modelOf(layer.sprite) === model && Object.hasOwn(def.animations ?? {}, String(layer.sprite)), `prefabs.${name}.components.layer.sprite: 모델 "${model}" 의 클립 애니메이션 이름`);
   }
   const scenes: [string, GameDef][] = [["", def], ...Object.keys(def.scenes ?? {}).map((n): [string, GameDef] => [`scenes.${n}.`, sceneOf(n)])];
   for (const [where, d] of scenes) {

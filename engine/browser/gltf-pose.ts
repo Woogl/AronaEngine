@@ -87,17 +87,21 @@ function nodePose(m: GltfModel, clip: GltfClip | undefined, seconds: number) {
   return { t, r, s, morph };
 }
 
-/** 앞 클립에서 넘어가는 중: 앞 자세(from)를 mix 만큼 이 자세(to)로 섞어 to 에 쓴다 (자리·배율·모프는 직선, 돌리기는 가까운 쪽으로 섞어 길이 1) */
+/** 노드 i 의 자리·돌리기·배율을 to 에서 from 쪽으로 w 만큼 섞어 to 에 쓴다 (자리·배율은 직선, 돌리기는 가까운 쪽으로 섞어 길이 1) */
+function lerpNode(to: ReturnType<typeof nodePose>, from: ReturnType<typeof nodePose>, i: number, w: number) {
+  const a = 1 - w;
+  for (let c = 0; c < 3; c++) (to.t[i][c] = to.t[i][c] * a + from.t[i][c] * w), (to.s[i][c] = to.s[i][c] * a + from.s[i][c] * w);
+  const q = to.r[i], p = from.r[i];
+  const sign = p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3] < 0 ? -1 : 1;
+  for (let c = 0; c < 4; c++) q[c] = q[c] * a + p[c] * w * sign;
+  const len = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+  for (let c = 0; c < 4; c++) q[c] /= len;
+}
+
+/** 앞 클립에서 넘어가는 중: 앞 자세(from)를 mix 만큼 이 자세(to)로 섞어 to 에 쓴다 (모프는 직선) */
 function mixPose(m: GltfModel, to: ReturnType<typeof nodePose>, from: ReturnType<typeof nodePose>, mix: number) {
   const a = 1 - mix;
-  for (let i = 0; i < m.nodes.length; i++) {
-    for (let c = 0; c < 3; c++) (to.t[i][c] = from.t[i][c] * a + to.t[i][c] * mix), (to.s[i][c] = from.s[i][c] * a + to.s[i][c] * mix);
-    const q = to.r[i], p = from.r[i];
-    const sign = p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3] < 0 ? -1 : 1;
-    for (let c = 0; c < 4; c++) q[c] = p[c] * a + q[c] * mix * sign;
-    const len = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
-    for (let c = 0; c < 4; c++) q[c] /= len;
-  }
+  for (let i = 0; i < m.nodes.length; i++) lerpNode(to, from, i, a);
   for (const [node, wf] of from.morph) {
     const wt = to.morph.get(node) ?? m.meshes[m.nodes[node].mesh ?? -1]?.weights ?? [];
     to.morph.set(node, wf.map((w, k) => w * a + (wt[k] ?? 0) * mix));
@@ -109,6 +113,15 @@ function mixPose(m: GltfModel, to: ReturnType<typeof nodePose>, from: ReturnType
   }
 }
 
+/** 노드 root 와 그 아래 모든 노드인가 (부모가 늘 앞 번호라 한 번 훑으면 된다) */
+function subtree(m: GltfModel, root: number): boolean[] {
+  const inside = m.nodes.map(() => false);
+  if (root < 0 || root >= m.nodes.length) return inside;
+  inside[root] = true;
+  for (let i = root + 1; i < m.nodes.length; i++) inside[i] = m.nodes[i].parent >= 0 && inside[m.nodes[i].parent];
+  return inside;
+}
+
 /** 넘어가는 중인 앞 클립: 그 클립의 seconds 초 자세를 mix(0 = 앞 자세 그대로, 1 = 새 자세만)만큼 새 자세로 섞는다 */
 export interface PoseFrom {
   clip: GltfClip;
@@ -116,11 +129,31 @@ export interface PoseFrom {
   mix: number;
 }
 
-/** 노드의 모델 공간 행렬 (노드마다 16칸, 부모가 늘 앞 번호) 과 모프 가중치: clip 의 seconds 초 자세 (clip 이 없으면 쉬는 자세, from 이 있으면 그 자세에서 섞는다) */
-function nodeMatrices(m: GltfModel, clip?: GltfClip, seconds = 0, from?: PoseFrom) {
+/** 기본 자세에 더하는 것: from 앞 클립에서 넘어가기, layer 뼈 bone 과 그 아래만 다른 클립으로 mix 만큼 덮기, feet 발을 비탈에 맞추기 (IK) */
+export interface PoseMore {
+  from?: PoseFrom;
+  layer?: { clip: GltfClip; seconds: number; bone: number; mix: number };
+  feet?: Feet;
+}
+
+/** 발 맞추기: 발 뼈 번호들과 땅의 비탈 (모델의 앞 +x·옆 +y 로 한 단위 갈 때 땅이 오르는 높이, 엔진 좌표) */
+export interface Feet {
+  bones: number[];
+  forward: number;
+  side: number;
+}
+
+/** 노드의 모델 공간 행렬 (노드마다 16칸, 부모가 늘 앞 번호) 과 모프 가중치: clip 의 seconds 초 자세 (clip 이 없으면 쉬는 자세, more 를 더한다) */
+export function nodeMatrices(m: GltfModel, clip?: GltfClip, seconds = 0, more?: PoseMore) {
   const n = m.nodes.length;
   const pose = nodePose(m, clip, seconds);
+  const from = more?.from;
   if (from && from.mix < 1) mixPose(m, pose, nodePose(m, from.clip, from.seconds), Math.max(0, from.mix));
+  const layer = more?.layer;
+  if (layer && layer.mix > 0) {
+    const over = nodePose(m, layer.clip, layer.seconds), inside = subtree(m, layer.bone);
+    for (let i = 0; i < n; i++) if (inside[i]) lerpNode(pose, over, i, Math.min(1, layer.mix));
+  }
   const { t, r, s, morph } = pose;
   const global = new Float32Array(n * 16), local = new Float32Array(16);
   for (let i = 0; i < n; i++) {
@@ -128,7 +161,79 @@ function nodeMatrices(m: GltfModel, clip?: GltfClip, seconds = 0, from?: PoseFro
     if (m.nodes[i].parent < 0) global.set(local, i * 16);
     else mul(global, m.nodes[i].parent * 16, local, 0, global, i * 16);
   }
+  if (more?.feet) plantFeet(m, global, more.feet);
   return { global, morph };
+}
+
+/** 세 칸 벡터 셈 */
+const sub3 = (a: number[], b: number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot3 = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit3 = (a: number[]) => {
+  const l = Math.hypot(a[0], a[1], a[2]);
+  return l > 1e-9 ? [a[0] / l, a[1] / l, a[2] / l] : undefined;
+};
+const at3 = (g: Float32Array, i: number) => [g[i * 16 + 12], g[i * 16 + 13], g[i * 16 + 14]];
+const NO_TURN = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+/** u 방향을 v 방향으로 가장 짧게 돌리는 3x3 (행 우선) */
+function turn(u: number[], v: number[]): number[] {
+  const a = unit3(u), b = unit3(v);
+  const k = a && b ? unit3(cross3(a, b)) : undefined;
+  if (!a || !b || !k) return NO_TURN;
+  const cos = dot3(a, b), sin = Math.sqrt(Math.max(0, 1 - cos * cos)), c1 = 1 - cos, [x, y, z] = k;
+  return [cos + x * x * c1, x * y * c1 - z * sin, x * z * c1 + y * sin, y * x * c1 + z * sin, cos + y * y * c1, y * z * c1 - x * sin, z * x * c1 - y * sin, z * y * c1 + x * sin, cos + z * z * c1];
+}
+
+/** inside 인 노드의 행렬을 점 p 둘레로 rot(3x3 행 우선)만큼 돌린다 */
+function spin(global: Float32Array, inside: boolean[], p: number[], rot: number[]) {
+  for (let i = 0; i < inside.length; i++) {
+    if (!inside[i]) continue;
+    const o = i * 16;
+    for (let c = 0; c < 4; c++) {
+      const x = global[o + c * 4] - (c === 3 ? p[0] : 0), y = global[o + c * 4 + 1] - (c === 3 ? p[1] : 0), z = global[o + c * 4 + 2] - (c === 3 ? p[2] : 0);
+      for (let r = 0; r < 3; r++) global[o + c * 4 + r] = rot[r * 3] * x + rot[r * 3 + 1] * y + rot[r * 3 + 2] * z + (c === 3 ? p[r] : 0);
+    }
+  }
+}
+
+/**
+ * 발 맞추기 (두 뼈 IK): 발마다 그 자리의 땅 높이(비탈)만큼 발을 올리거나 내린다. 가장 많이 내려가는 발만큼 온몸을 내리고 (엉덩이가 내려앉는다),
+ * 다리마다 넓적다리(발의 조부모)·정강이(부모)를 무릎이 굽던 쪽으로 굽혀 발을 맞추고, 발은 처음 방향을 지킨다. 좌표는 glTF (Y 위, Z 앞, 엔진 y = -X)
+ */
+function plantFeet(m: GltfModel, global: Float32Array, feet: Feet) {
+  const legs = feet.bones.flatMap((foot) => {
+    const knee = m.nodes[foot]?.parent ?? -1, hip = knee >= 0 ? m.nodes[knee].parent : -1;
+    if (hip < 0) return [];
+    const p = at3(global, foot);
+    return [{ foot, knee, hip, lift: feet.forward * p[2] - feet.side * p[0] }];
+  });
+  if (!legs.length) return;
+  const drop = Math.min(0, ...legs.map((l) => l.lift));
+  if (drop < 0) for (let i = 0; i < m.nodes.length; i++) global[i * 16 + 13] += drop;
+  for (const { foot, knee, hip, lift } of legs) {
+    const rise = lift - drop;
+    if (rise < 1e-6) continue;
+    const hipAt = at3(global, hip), kneeAt = at3(global, knee), footAt = at3(global, foot);
+    const ab = sub3(kneeAt, hipAt), a = Math.hypot(ab[0], ab[1], ab[2]), b = Math.hypot(footAt[0] - kneeAt[0], footAt[1] - kneeAt[1], footAt[2] - kneeAt[2]);
+    const toT = [footAt[0] - hipAt[0], footAt[1] + rise - hipAt[1], footAt[2] - hipAt[2]], dir = unit3(toT);
+    if (!dir || a < 1e-9 || b < 1e-9) continue;
+    const d = Math.min(Math.max(Math.hypot(toT[0], toT[1], toT[2]), Math.abs(a - b) + 1e-6), a + b - 1e-6);
+    // 무릎이 굽는 쪽: 지금 무릎이 엉덩이·발 선에서 벗어난 방향 (곧게 펴졌으면 모델의 앞 +Z)
+    // 처음 자세의 엉덩이→발 선에서 무릎이 벗어난 쪽을, 그 선이 새 목표로 돈 만큼 돌려 쓴다 (발을 들어도 무릎이 뒤로 꺾이지 않게)
+    const was = unit3(sub3(footAt, hipAt)) ?? dir, off = (v: number[], d: number[]) => unit3(sub3(v, d.map((x) => x * dot3(v, d))));
+    const w = off(ab, was) ?? off([0, 0, 1], was) ?? [1, 0, 0], rot = turn(was, dir);
+    const bend = off([0, 1, 2].map((k) => rot[k * 3] * w[0] + rot[k * 3 + 1] * w[1] + rot[k * 3 + 2] * w[2]), dir) ?? off([0, 0, 1], dir) ?? [1, 0, 0];
+    const cos = (a * a + d * d - b * b) / (2 * a * d), sin = Math.sqrt(Math.max(0, 1 - cos * cos));
+    const knee2 = [0, 1, 2].map((k) => hipAt[k] + a * (cos * dir[k] + sin * bend[k])), goal = [0, 1, 2].map((k) => hipAt[k] + d * dir[k]);
+    const r1 = turn(ab, sub3(knee2, hipAt));
+    spin(global, subtree(m, hip), hipAt, r1);
+    const r2 = turn(sub3(at3(global, foot), knee2), sub3(goal, knee2));
+    spin(global, subtree(m, knee), knee2, r2);
+    // 발은 처음 방향 그대로: 두 번 돌린 것(r2·r1)을 되돌린다 (돌리기의 역은 전치)
+    const both = [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => r2[r * 3] * r1[c] + r2[r * 3 + 1] * r1[3 + c] + r2[r * 3 + 2] * r1[6 + c]));
+    spin(global, subtree(m, foot), goal, [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => both[c * 3 + r])));
+  }
 }
 
 /** 노드 ni 의 행렬이 거울처럼 뒤집는가 (배율의 부호가 음수) */
@@ -144,9 +249,9 @@ function wound(src: Uint32Array, swap: boolean): Uint32Array {
   return indices;
 }
 
-/** 모델을 clip 의 seconds 초 자세로 (clip 이 없으면 쉬는 자세, from 이 있으면 그 자세에서 섞어) 엔진 좌표의 조각들로 만든다. scale 은 모델 배율 */
-export function poseModel(m: GltfModel, scale: number, clip?: GltfClip, seconds = 0, from?: PoseFrom, surface?: { rough?: number; metal?: number }): PosedPart[] {
-  const { global, morph } = nodeMatrices(m, clip, seconds, from);
+/** 모델을 clip 의 seconds 초 자세로 (clip 이 없으면 쉬는 자세, more 를 더해) 엔진 좌표의 조각들로 만든다. scale 은 모델 배율 */
+export function poseModel(m: GltfModel, scale: number, clip?: GltfClip, seconds = 0, more?: PoseMore, surface?: { rough?: number; metal?: number }): PosedPart[] {
+  const { global, morph } = nodeMatrices(m, clip, seconds, more);
   const parts: PosedPart[] = [];
   const joint = new Float32Array(16);
   m.nodes.forEach((node, ni) => {
@@ -296,11 +401,11 @@ export function rigModel(m: GltfModel, surface?: { rough?: number; metal?: numbe
 }
 
 /**
- * rig 의 자세 행렬 count 개 (16칸씩, 열 우선) 를 out 의 at 칸부터 쓴다: clip 의 seconds 초 자세 (from 이 있으면 그 자세에서 섞는다).
+ * rig 의 자세 행렬 count 개 (16칸씩, 열 우선) 를 out 의 at 칸부터 쓴다: clip 의 seconds 초 자세 (more 를 더한다).
  * 행렬은 glTF 좌표의 꼭짓점을 엔진 좌표 (Z, -X, Y) × scale 로 옮긴다. 돌려주는 값은 그 자세의 모델을 감싸는 공 (꼭짓점이 없으면 undefined)
  */
-export function rigPose(m: GltfModel, rig: Rig, scale: number, clip: GltfClip | undefined, seconds: number, from: PoseFrom | undefined, out: Float32Array, at: number): Sphere | undefined {
-  const { global } = nodeMatrices(m, clip, seconds, from);
+export function rigPose(m: GltfModel, rig: Rig, scale: number, clip: GltfClip | undefined, seconds: number, more: PoseMore | undefined, out: Float32Array, at: number): Sphere | undefined {
+  const { global } = nodeMatrices(m, clip, seconds, more);
   const one = new Float32Array(16);
   const put = (src: Float32Array, so: number, e: number) => {
     const o = at + e * 16;

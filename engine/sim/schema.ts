@@ -355,6 +355,7 @@ export function gameSchema(registry: SystemRegistry): S {
               scale: { ...num, description: "모델 단위 1 = 몇 px (기본 1)", [TOPIC]: "3d" },
               rough: { ...num, description: "모델 재질의 거칠기·금속성 (없으면 glTF 값. 둘 다 적는다)", [TOPIC]: "3d" },
               metal: { ...num, [TOPIC]: "3d" },
+              feet: { ...arr(str), description: "발 맞추기(IK): 발 뼈 이름들 (지형 비탈에서 발을 땅에 맞춘다, 그리기만)", [TOPIC]: "3d" },
               size: { ...vec, description: "벡터 그림 상자 크기 (shapes 좌표계)" },
               shapes: arr(
                 obj(
@@ -375,7 +376,7 @@ export function gameSchema(registry: SystemRegistry): S {
           description: "그림: 픽셀아트(pixels+palette), 벡터(size+shapes), PNG 조각(image+frame), 뼈대(size+bones), 또는 3D 입체(solids)",
         },
         images: { ...map(obj({ src: str, width: num, height: num }, ["src", "width", "height"])), description: "생성물: npm run assemble 이 images/<이름>.png 에서 채운다 (game.json 에 쓰지 않는다)" },
-        models: { ...map(obj({ src: str, clips: map(num), size: arr(num) }, ["src", "clips", "size"])), description: "생성물 (직접 쓰지 않는다)", [TOPIC]: "3d" },
+        models: { ...map(obj({ src: str, clips: map(num), size: arr(num), bones: arr(str) }, ["src", "clips", "size", "bones"])), description: "생성물 (직접 쓰지 않는다)", [TOPIC]: "3d" },
         prefabs: map(
           obj({
             extends: { ...str, description: "이어받을 프리팹. 적은 값만 덮어쓰고 components 는 필드별로 합침" },

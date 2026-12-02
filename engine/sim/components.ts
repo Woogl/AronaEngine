@@ -22,6 +22,11 @@ export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
   unlit: { fields: {}, doc: "빛·어둠을 받지 않는다: 2D 는 어두운 씬(dark)에서 이 엔티티를 어둠 위에 그린다 (빛도 받지 않고 제 색 그대로, unlit 끼리는 z 순). 키트 프리팹(ui_*)은 모두 가진다. 어둠 속에서도 또렷해야 하는 표지·말풍선에 붙인다. 3D 씬에서는 입체를 빛(light·glow) 없이 제 색으로 그린다 (네온·불빛·화면, 안개는 받는다)" },
   height: { fields: { z: 0, vz: 0, tall: 0 }, doc: "높이: 발 높이 z(위가 +), 위쪽 속도 vz, 몸 높이 tall. 없는 엔티티는 바닥(z 0). 2D 그림은 z 만큼 위에 그린다 (그리는 순서·충돌은 바닥 pos 그대로, height 없는 자식 그림자는 바닥에: 벨트스크롤에서 띄운 적)" },
   crossfade: { topic: "3d", fields: { seconds: 0.15, prev: "", prevStart: 0 }, doc: "모델 애니메이션 넘기기: 그림(sprite)을 같은 모델의 다른 클립 애니메이션으로 바꾸면 seconds 초 동안 앞 자세에서 새 자세로 부드럽게 섞는다 (툭 끊기지 않게). prev·prevStart 는 엔진이 쓴다 (앞 애니메이션 이름과 그 시작 sceneTick). 섞는 도중에 또 바꾸면 바로 앞 클립에서 다시 섞는다. 보이기만 하고 sim 의 클립 시계(animStart)는 바꾼 틱부터 센다" },
+  layer: {
+    topic: "3d",
+    fields: { sprite: "", bone: "", fade: 0.15, shown: "", start: 0, stop: -1, startMix: 0 },
+    doc: "모델 애니메이션 겹치기 (상·하체 나눠 섞기): sprite 에 같은 모델의 클립 애니메이션 이름을 두면 뼈 bone 과 그 아래만 그 애니메이션으로 덮는다 (다리는 그림대로 걷고 상체는 마신다). 켤 때와 \"\" 로 끌 때 fade 초 동안 섞는다 (섞는 중에 바꾸면 그때의 비중에서 이어 섞는다). 같은 애니메이션을 처음부터 다시 하려면 한 틱 이상 끈다. shown·start·stop·startMix 는 엔진이 쓴다 (보이는 애니메이션, 켠·끈 sceneTick (안 끄면 -1), 켤 때의 비중). 애니메이션하는 모델(sprite 가 클립 애니메이션)에서만 보이고, 보이기만 한다",
+  },
   tilt: { topic: "3d", fields: { x: 0, y: 0, z: 0, w: 1 }, doc: "3D 자세 (쿼터니언 x·y·z·w, 기본은 안 돌린 0·0·0·1): 입체를 몸 가운데(발에서 height.tall 의 절반 위) 둘레로 아무 축으로나 돌려 그린다 (구르는 상자·비탈의 차). 있으면 look.angle 대신 쓴다. rigid3d 가 매 틱 쓰고, 손으로 적을 때는 길이가 1 이어야 한다 (z 축 둘레 a 도 = 0·0·sin(a/2)·cos(a/2))" },
   tether: { fields: { on: false, x: 0, y: 0, z: 0, length: 0 }, doc: "줄: 시스템 tether 의 고정점 (x, y, z, 2D 는 z 무시)·길이 length·걸림 on. 게임이 쓴다 (length 를 조금씩 줄이면 끌어올린다)" },
   label: { fields: { text: "", size: 16, color: "#fff", align: "center", wrap: false, shadow: true }, doc: "글자: 엔티티 자리에 text({변수}·{@키}, 줄바꿈 \\n)를 그린다. align 은 collider 의 그 변, wrap 이면 collider 폭에서 줄을 바꾼다, shadow 가 false 면 그림자 없이 (밝은 바탕의 어두운 글) (docs/reference/game-flow.md)" },
