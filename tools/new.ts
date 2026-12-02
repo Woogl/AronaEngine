@@ -29,7 +29,7 @@ function templateFiles(id: string, title: string, community?: CommunityOpts): Re
       title,
       description: `${title}: 빈 템플릿에서 시작한 새 게임 (설명을 고친다)`,
       ...(community ? { author: community.author } : {}),
-      tags: ["아케이드", "캐주얼", "짧은"], // 자리표시: 게임에 맞는 플레이어용 태그로 고친다 (docs/rules/game.md)
+      tags: ["아케이드", "캐주얼", "짧은"], // 자리표시: 게임에 맞는 플레이어용 태그로 고친다 (engine/sim/game-tags.ts)
       tickRate: 60,
       world: { width: 960, height: 540, background: "#202020" },
       actions: {

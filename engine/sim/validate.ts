@@ -862,7 +862,7 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
 export const EMITS_PARAM = /^(event|[a-z][a-zA-Z0-9]*Event)$/;
 
 /** 화면 글에 박아 넣은 키 이름 (터치·패드에서 틀린 안내가 된다) */
-export const KEY_NAME = /(?<![A-Za-z])(Space|Spacebar|Shift|Ctrl|Esc|WASD|[A-Z0-9] ?키)(?![a-z])|스페이스|방향키|화살표 ?키|시프트|엔터 ?키/;
+export const KEY_NAME = /(?<![A-Za-z])(Space|Spacebar|Shift|Ctrl|Esc|WASD|[A-Z] ?키(?:[로를]|(?![가-힣])))(?![a-z])|스페이스|방향키|화살표 ?키|시프트|엔터 ?키/;
 /** 조작 안내는 장치별 글(locale.strings 의 keys·touch·pad, 화면에는 {@키})로 쓴다 */
 function keyNameCheck(ok: (cond: unknown, msg: string) => void, where: string, text: string): void {
   const m = KEY_NAME.exec(text);

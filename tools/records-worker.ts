@@ -1,6 +1,6 @@
 // 사람 플레이 기록 수집 서버 (Cloudflare Workers 무료 플랜 + D1). 게임 페이지(engine/browser/records.ts)가 동의한 사람의 판을 POST 로 보내면 저장하고,
 // 읽기 토큰을 가진 `npm run records:get` 에 GET 으로 내준다. 입력 리플레이만 받는다: IP·쿠키·헤더 등 보낸 사람에 대한 것은 읽지도 저장하지도 않는다.
-// 설정은 tools/records-worker.toml, 표는 tools/records-worker.sql. 배포 (사람의 Cloudflare 토큰 CLOUDFLARE_API_TOKEN 필요, 수집을 켜는 법은 docs/rules/merge.md "배포"):
+// 설정은 tools/records-worker.toml, 표는 tools/records-worker.sql. 배포 (사람의 Cloudflare 토큰 CLOUDFLARE_API_TOKEN 필요, 수집을 켜는 법은 docs/reference/debug-ops.md "배포"):
 //   npx wrangler d1 create arona-records   (나온 id 를 tools/records-worker.toml 에)
 //   npx wrangler d1 execute arona-records --remote --config tools/records-worker.toml --file tools/records-worker.sql
 //   npx wrangler deploy --config tools/records-worker.toml

@@ -18,7 +18,7 @@
 |---|---|
 | 게임을 만들거나 고칠 때 | [docs/rules/game.md](docs/rules/game.md) + [docs/rules/code.md](docs/rules/code.md) |
 | engine·modules·tools 코드를 고칠 때 | [docs/rules/engine.md](docs/rules/engine.md) + [docs/rules/code.md](docs/rules/code.md) |
-| 검사 명령·브라우저 스모크·버그 재현·디버그 API | [docs/rules/testing.md](docs/rules/testing.md) |
+| 검사 명령·브라우저 스모크 (버그 재현·디버그 API 는 찾아보기 debug-ops.md) | [docs/rules/testing.md](docs/rules/testing.md) |
 | 작업 시작(선점·worktree)·PR·리뷰·머지·배포 | [docs/rules/merge.md](docs/rules/merge.md) |
 
 기능 쓰는 법(그림·씬·UI·타일·3D 등)과 시스템·필드·`ctx` 목록은 **찾아보기**다: [game.md](docs/rules/game.md) 끝의 표에서 필요한 것만 연다.
