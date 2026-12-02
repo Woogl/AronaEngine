@@ -10,7 +10,7 @@
 인스펙터(사람용): F2 또는 `?inspect`. 히트박스·상태 패널·한 틱 진행·되감기·값 고치기. AI 는 위 API 를 쓴다.
 
 ## 커뮤니티 게임 PR 자동 머지
-남이 `games/community/<id>/` 를 더하거나 고친 PR 은 독립 리뷰 없이 `community-merge.yml` 이 자동 머지한다 (조건은 `tools/community-merge.ts` 첫머리: CI 성공, 바뀐 파일이 그 게임 폴더 하나, author = PR 을 연 사람). 남의 테스트·봇은 클라우드 컨테이너나 CI 에서만 돌린다. 엔진을 바꿀 때 커뮤니티 게임도 `npm run check` 를 통과해야 하고, 깨지면 그 PR 이 함께 고친다.
+남이 `games/community/<id>/` 를 더하거나 고친 PR 은 독립 리뷰 없이 `community-merge.yml` 이 자동 머지한다 (조건은 `tools/community-merge.ts` 첫머리: CI 성공, 바뀐 파일이 그 게임 폴더 하나, author = PR 을 연 사람). 남의 테스트·봇은 클라우드 컨테이너나 CI 에서만 돌린다.
 
 ## 릴리스 (버전 올리기)
 버전은 따로 낸 **release PR** 이 올린다: 최신 main 에서 `npm run release` (가장 큰 단계만큼 버전을 올리고 CHANGELOG.md 에 넣은 뒤 조각을 지운다) → 이 변경만 담은 PR (리뷰는 diff 가 release 결과뿐인지만 본다). 조각이 쌓이면 예약 작업이나 아무 스레드가 낸다.

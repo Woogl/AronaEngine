@@ -164,7 +164,7 @@ function* sourceFiles(dir: string): Generator<string> {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const dirs = ["engine", "modules", ...GAME_ROOTS, "tools"].filter((d) => existsSync(d));
+  const dirs = ["engine", ...GAME_ROOTS, "tools"].filter((d) => existsSync(d));
   const errs = dirs.flatMap((d) =>
     [...sourceFiles(d)].flatMap((f) => {
       const name = f.replaceAll("\\", "/");

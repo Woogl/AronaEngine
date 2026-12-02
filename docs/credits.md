@@ -94,7 +94,7 @@
 - 소리: Interface Sounds (줄 걸기·보석) · Casino Audio (배달) · Impact Sounds (착지) · Music Jingles (판 끝) — Kenney, https://kenney.nl/assets , CC0
 - 수정(소리): 소리 크기를 맞추고 Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
-## modules/rigid
+## engine/modules/rigid
 - 물리 엔진: Rapier 2D (`@dimforge/rapier2d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0
 
 ## games/sample/bloomtown
@@ -104,7 +104,7 @@
 - 소리: Music Jingles (pizzicato 10) — Kenney, https://kenney.nl/assets/music-jingles , CC0 (`audio/milestone`, 인구 단계 팡파르)
 - 수정(음악·소리): 소리 크기를 맞추고(-14 LUFS) Ogg Vorbis 품질 1 로 다시 인코딩 (길이·반복 그대로)
 
-## modules/rigid-3d
+## engine/modules/rigid-3d
 - 물리 엔진: Rapier 3D (`@dimforge/rapier3d-deterministic-compat`) — Dimforge, https://rapier.rs , Apache-2.0
 
 ## games/sample/relay-nine

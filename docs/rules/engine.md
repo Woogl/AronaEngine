@@ -1,6 +1,6 @@
 # 엔진·도구·기능 모듈 코드
 
-> `engine/`·`modules/`·`tools/` 코드를 고칠 때 읽는다 (게임만 만들 때는 읽지 않는다). 게임 코드 필수 규칙은 [code.md](code.md).
+> `engine/`(기능 모듈 `engine/modules/` 포함)·`tools/` 코드를 고칠 때 읽는다 (게임만 만들 때는 읽지 않는다). 게임 코드 필수 규칙은 [code.md](code.md).
 
 ## 원칙의 자세한 뜻 (AGENTS.md 원칙 4·5·6)
 - 엔진 핵심·기능 모듈·게임 규칙을 나누는 기준은 쓰는 게임 수가 아니라 **장치냐 행동이냐**다. 핵심 = 어느 장르든 그 위에 짓는 장치(이동·충돌·중력·타일 충돌·애니메이션·부모 따라가기·`ctx.spawn`·그리기), 모듈 = 게임 행동 하나(점프 조작·순찰·밟기·스폰·탄막 패턴), 게임 규칙 = 점수·승패·맞으면 생기는 일. 장르 이름은 따지지 않는다.
@@ -14,7 +14,7 @@
 ## 레시피
 - **빌트인 컴포넌트 (엔진 핵심이 쓰는 것만):** `engine/sim/components.ts` `BUILTIN_COMPONENTS` 에 fields·doc → 쓰는 시스템 → `npm run schema` → 테스트.
 - **빌트인 시스템 (장치만, AGENTS.md 원칙 4):** `engine/sim/systems.ts` `builtinSystems` → `gameplay.test.ts`·`features.test.ts` 에 단위 테스트 → `npm run schema`.
-- **기능 모듈 (두 번째 게임이 같은 기능을 쓸 때 올리기):** `modules/<케밥 이름>/index.ts` 첫 줄 `// 기능 모듈 <시스템 이름>: 하는 일 한 문장`, `export const systems: SystemRegistry = { 이름 }` + 옆에 `<이름>.test.ts`, 쓰던 게임의 옛 시스템은 지운다 (game.json `use` 는 그대로). 이벤트 이름은 고정하지 않고 `emits()` 파라미터로 받는다. 내부 상태는 모듈 컴포넌트(`system()` 의 `components`)에 두고 `vars` 에 숨기지 않는다. 그 밖의 선택(`pointer`·`playerVars`·모듈 데이터 `dataMap`)은 `engine/sim/params.ts`·`schema/api.md`.
+- **기능 모듈 (두 번째 게임이 같은 기능을 쓸 때 올리기):** `engine/modules/<케밥 이름>/index.ts` 첫 줄 `// 기능 모듈 <시스템 이름>: 하는 일 한 문장`, `export const systems: SystemRegistry = { 이름 }` + 옆에 `<이름>.test.ts`, 쓰던 게임의 옛 시스템은 지운다 (game.json `use` 는 그대로). 이벤트 이름은 고정하지 않고 `emits()` 파라미터로 받는다. 내부 상태는 모듈 컴포넌트(`system()` 의 `components`)에 두고 `vars` 에 숨기지 않는다. 그 밖의 선택(`pointer`·`playerVars`·모듈 데이터 `dataMap`)은 `engine/sim/params.ts`·`schema/api.md`.
 - **game.json 필드:** `types.ts` → `schema.ts` → 필요하면 `validate.ts` → `npm run schema` → 테스트.
 - **game.json 형식 바꾸기 (이름 바꾸기·지우기·뜻 바꾸기):** `engine/sim/migrate.ts` 의 `SCHEMA_VERSION` 을 1 올리고 `MIGRATIONS` 에 그 전 버전에서 올리는 함수를 더한다 → `npm run migrate` 로 저장소 게임을 고쳐 쓴다 → 옛 형식 조각을 올리는 테스트. 선택 필드를 더하기만 하면 버전을 올리지 않는다.
 
