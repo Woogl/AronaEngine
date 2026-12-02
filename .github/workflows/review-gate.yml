@@ -7,6 +7,8 @@ on:
     types: [synchronize]
 permissions:
   contents: read
+concurrency:
+  group: review-gate-${{ github.event.pull_request.number }}
 jobs:
   reset:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.auto_merge != null
@@ -21,5 +23,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          # 빠른 연속 push 로 뒤 job 이 돌 때는 이미 꺼져 있을 수 있다: 켜져 있을 때만 끄고 댓글을 단다
+          if [ "$(gh api "repos/$REPO/pulls/$PR" --jq '.auto_merge != null')" != "true" ]; then exit 0; fi
           gh pr merge "$PR" -R "$REPO" --disable-auto
           gh pr comment "$PR" -R "$REPO" --body "새 커밋(${SHA:0:8})이 올라와 자동 머지를 껐습니다. 리뷰 뒤에 바뀐 diff 를 작성자와 분리된 리뷰어가 다시 보고 깨끗하면 자동 머지를 다시 켭니다."
