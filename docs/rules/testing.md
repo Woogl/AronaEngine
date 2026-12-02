@@ -27,9 +27,4 @@ PR CI 는 같은 검사를 돌려 스크린샷을 아티팩트로 올리고, 요
 - 테스트 기준치(한계값 등)는 `baseline.json` 에 두고 테스트는 `baseline(id)`(`contract.ts`)로 읽는다. 기존 값을 바꾸거나 지우면 CI 가 `baseline-change` 라벨을 요구한다 (새 값 추가는 그냥 통과, 라벨은 사람만).
 - 검증을 정하는 코드(ci.yml·`engine/test/contract.ts`·`tools/lint.ts`·`tools/deps.ts`·`tools/baseline.ts`·package.json scripts)와 테스트 파일의 단언은 라벨 없이 고칠 수 있다. 대신 독립 리뷰가 검사를 약화하지 않는지 따로 확인하고 결과를 적는다 ([merge.md](merge.md)).
 
-## 버그 재현
-브라우저는 판마다 입력을 빌드 번호와 함께 그 브라우저에 기록한다. 콘솔 `copy(JSON.stringify(__engine.exportReplay()))` 로 받은 기록을 파일로 저장해 `npm run sim -- <game> --replay file.json` 에 주면 판마다 끝 상태와 `reproduced`(기록한 해시와 같음)가 나온다. `sameBuild` 가 false 면 기록의 `build` 커밋에서 돌린다. 재현되면 테스트로 박제한 뒤 고친다 (`unpackRuns`·`replayRound`, `engine/sim/playlog.ts`).
-
-## 브라우저 디버그 API (`window.__engine`)
-목록은 `schema/api.md` 의 `__engine` 절. 자주 쓰는 것: `pause()` `reset(seed)` `step(n, actions)` `dump(id?)` `shown()`(스크린샷 전에 기다린다) `seek(틱)`(되감기) `setVar(이름, 값)`·`setField(id, 경로, 값)`(고친 State 가 새 리플레이의 시작이 된다) `exportReplay()`. `step()` 도 효과음을 내므로 조용히 돌릴 때는 먼저 `mute()`.
-인스펙터(사람용): F2 또는 `?inspect`. 히트박스·상태 패널·한 틱 진행·되감기·값 고치기. AI 는 위 API 를 쓴다.
+버그 재현(리플레이 받기)·브라우저 디버그 API(`window.__engine`)는 [debug-ops.md](../reference/debug-ops.md).

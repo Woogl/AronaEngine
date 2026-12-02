@@ -2,10 +2,8 @@
 
 > 게임 규칙 `systems.ts`·봇·테스트 코드를 쓸 때 읽는다. 엔진·모듈 코드는 [engine.md](engine.md). `ctx` 멤버·엔진 함수는 외우지 않고 `schema/api.md` 에서 이름으로 찾는다. 빈 템플릿 `systems.ts` 와 다른 게임의 `systems.ts` 가 가장 좋은 예다.
 
-## 꼭 지킬 것
+## 꼭 지킬 것 (결정론·`any`·클래스 상속은 `deps`·`lint` 가 막고, 메시지가 대신 쓸 것을 알려 준다)
 - **game.json 은 순수 데이터, 규칙은 TS:** 이벤트에 대한 반응(삭제·점수·목숨·생성·씬 전환·승패)은 간단해도 게임 시스템으로 쓴다. 수치·프리팹 이름은 game.json `with`·`vars` 로 빼고 코드에 매직 넘버를 두지 않는다.
-- **결정론** (`npm run deps` 가 막는다): `Math.random`·`Date`·타이머·DOM 대신 `ctx.rng`·`ctx.game.sceneTick`. `Math.sin`·`cos`·`atan2`·`pow`·`hypot`·`**` 대신 `engine/sim/math.ts` 의 `cosSin(도)`·`len`·`clamp` 와 사칙연산·`Math.sqrt`.
-- 클래스 상속·`any` 금지: 컴포넌트는 순수 데이터, 시스템은 함수, 기본값 공유는 프리팹 `extends`, 모르는 값은 `unknown` 으로 받고 좁힌다.
 
 ## 시스템 쓰는 법 (짧게)
 - `system(shape, 설명, run)` (`engine/sim/params.ts`): shape 가 `with` 검증·타입·문서를 함께 만든다. 이름 파라미터는 `ref("prefab")` 처럼, 내는 이벤트는 `emits()` 로 받아 `with` 에 적는다 (그래야 `E` 상수가 생긴다). `export const systems: SystemRegistry = { 이름 }` 하고 game.json `systems` 의 맞는 자리에 `{ "use", "with" }`.

@@ -138,7 +138,7 @@ export function checkDeps(): string[] {
       const by = BYPASS.exec(code);
       if (by) errs.push(`${f}: ${who}가 엔진을 우회한다 (${by[1]}): 난수는 ctx.rng, 시간은 ctx.dt/state.tick, 지연은 countdown 같은 시스템으로`);
       const nd = NONDET_MATH.exec(code);
-      if (nd) errs.push(`${f}: ${who}가 엔진마다 결과가 다른 연산 ${nd[1]} 을 쓴다 (리플레이 해시가 갈린다): 곱셈·Math.sqrt 로 풀거나 engine/sim/math.ts 의 cosSin 을 쓴다`);
+      if (nd) errs.push(`${f}: ${who}가 엔진마다 결과가 다른 연산 ${nd[1]} 을 쓴다 (리플레이 해시가 갈린다): 곱셈·Math.sqrt 로 풀거나 engine/sim/math.ts 의 cosSin(도)·len·clamp 를 쓴다`);
       const cb = community && !f.endsWith(".gen.ts") ? COMMUNITY_BANNED.exec(code) : null;
       if (cb) errs.push(`${f}: 커뮤니티 게임 코드가 ${cb[1].replace(/\s+/g, "")} 을 쓴다 (동적 코드·전역 객체·네트워크·페이지 이동은 막는다. 게임은 ctx 와 엔진 함수만 쓴다, docs/reference/game-folder.md)`);
       const ck = community && !f.endsWith(".gen.ts") ? COMMUNITY_BANNED_KEYS.exec(src) : null;

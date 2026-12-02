@@ -28,8 +28,7 @@
 - **바꿀 때마다:** `npm run check` + `sim`·`smoke`·`thumbs`. 스크린샷은 직접 열어 본다. 어디를 볼지 모르면 `npm run map`.
 - **머지 전:** 작성자와 분리된 리뷰어가 **검증 약화**와 **억지 끼워 맞추기**를 따로 보고한다. 깨끗하면 자동 머지를 켜고 머지되면 한 줄로 알린다 (예외는 merge.md).
 - **테스트 뒤:** 띄운 브라우저·탭·개발 서버는 닫는다.
-- **이름·형식은 검사가 맡는다:** `npm run naming`·검증기·`npm run format` 이 막는 것은 오류 메시지를 보고 고친다. 같은 개념은 엔진·game.json·문서에서 같은 이름.
 - **문서:** 꼭 읽을 문서에 기능 하나하나의 설명을 더하지 않는다 (찾아보기 문서나 코드·스키마 설명에 쓴다). 생성 문서에 있는 설명은 다시 쓰지 않는다.
 
-## CI 가 막는 것 (메시지를 보고 고친다)
-`lint`(any·억제 주석·테스트 건너뛰기·클래스 상속) · `deps`(의존 방향·결정론) · `naming` · `map -- --check`(새 파일 첫 줄 `// 하는 일`) · `layout`(게임 폴더 구조) · `format:check` · `docs:size` · `api`(공개 이름이 바뀌면 `--update` + `changes/<이름>.md`, PR 은 버전·CHANGELOG 를 안 고친다) · `baseline`.
+## CI 가 막는 것
+`npm run check` 가 돌리는 검사(lint·deps·naming·map·layout·format·docs:size·api·baseline)는 규칙을 문서 대신 오류 메시지로 알려 준다. 메시지를 보고 고친다 (JSON 모양은 `npm run format`). 검사가 못 보는 이름 규칙 하나: 같은 개념은 엔진·game.json·문서에서 같은 이름.

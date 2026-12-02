@@ -81,6 +81,17 @@
   },
   "initial": [],
   "systems": [],
+  "locale": {
+    "strings": {
+      "help": {
+        "keys": "끌어서 부대 고르기 · 땅을 눌러 이동 · 1~8 부대 · Space 전군 · WASD 화면",
+        "touch": "끌어서 부대 고르기 · 땅을 눌러 이동 · 전군 버튼",
+        "pad": "스틱 화면 · Y 전군"
+      },
+      "chargeHint": {"keys":"Q 돌격","touch":"돌격","pad":"X 돌격"},
+      "volleyHint": {"keys":"E 화살비","touch":"화살비","pad":"B 화살비"}
+    }
+  },
   "touch": {"move":"stick","stick":"floating","buttons":["charge","volley","all"]},
   "particles": {
     "spark": {

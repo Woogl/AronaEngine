@@ -14,11 +14,8 @@
 4. `bots.ts` 에 게임을 플레이하는 봇, `<id>.test.ts` 에 `gameContract(game, { bot })` 한 줄 + 요청의 핵심 동작(이기는 법·지는 법·조작)을 `scenario` 테스트로 (`engine/test/scenario.ts`). 만들기 전에 요청을 "~하면 ~한다" 문장 목록으로 적어 PR 본문에 두고, 문장마다 테스트 하나(이름 = 그 문장). 목록은 구현을 보고 고치지 않는다 (요청이 바뀌었을 때만). 돌아간다고 요청대로 만든 것은 아니다.
 5. `npm run check` → `smoke` → `thumbs`, 스크린샷은 직접 열어 본다 ([testing.md](testing.md)).
 
-## 꼭 지킬 것 (검사가 막는 것은 오류 메시지가 알려 준다)
-- 샘플 게임은 **장르마다 하나**다. 새 게임은 샘플에 없는 장르일 때만, 새 엔진 기능은 맞는 장르의 샘플에 넣어 보여 준다.
-- `title` 과 짧은 한 문장 `description` (조작법·수치·출처 없이, 가져온 에셋 출처는 [docs/credits.md](../credits.md)). 샘플은 플레이어용 `tags` 3~6개 (엔진 기능 이름은 태그가 아니다). 썸네일은 따로 원하지 않으면 첫 화면이다.
-- 조종하는 엔티티에 `player` 컴포넌트를 붙인다 (스모크가 `right` 로 움직이는지 본다). 타이틀 화면 엔티티에는 붙이지 않는다.
-- 조작 안내 글은 장치별 글(`{@키}`)로 쓴다 (터치·패드에서도 맞게).
+## 꼭 지킬 것 (그 밖은 검사·스모크가 오류 메시지로 알려 준다)
+- `description` 은 짧은 한 문장으로 무슨 게임인지만 (조작법·수치·출처 없이, 가져온 에셋 출처는 [docs/credits.md](../credits.md)).
 
 ## 찾아보기 (필수 아님, 필요한 것만)
 | 궁금한 것 | 어디 |
@@ -32,4 +29,5 @@
 | 그림·애니메이션·파티클·후처리·빛 | [game-art.md](../reference/game-art.md) |
 | 씬·일시정지·UI·터치·대사·다국어 | [game-flow.md](../reference/game-flow.md) |
 | 폴더 구조 전체·에셋 가져오기·커뮤니티 게임 | [game-folder.md](../reference/game-folder.md) |
+| 버그 재현·디버그 API·배포·커뮤니티 PR 머지 | [debug-ops.md](../reference/debug-ops.md) |
 | 실제로 쓴 예 | 다른 `games/<id>/` (llms.txt 에 게임마다 쓰는 엔진 기능 목록) |

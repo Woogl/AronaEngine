@@ -6,11 +6,10 @@
 - 엔진 핵심·기능 모듈·게임 규칙을 나누는 기준은 쓰는 게임 수가 아니라 **장치냐 행동이냐**다. 핵심 = 어느 장르든 그 위에 짓는 장치(이동·충돌·중력·타일 충돌·애니메이션·부모 따라가기·`ctx.spawn`·그리기), 모듈 = 게임 행동 하나(점프 조작·순찰·밟기·스폰·탄막 패턴), 게임 규칙 = 점수·승패·맞으면 생기는 일. 장르 이름은 따지지 않는다.
 - `engine/sim/draw.ts` 가 그리기 목록을 만들고 렌더러는 WebGPU 하나다 (폴백 없음). 새 그림은 draw.ts 의 기존 명령 조합으로, 3D 는 `mesh` 명령 하나로 낸다.
 - game.json 은 순수 데이터다: 명령 목록·조건문·수식 언어를 두지 않고, 이벤트에 반응하는 빌트인(삭제·점수·생성·씬 전환·승패)을 만들지 않는다 (예외는 메뉴 버튼의 `goto`·`push`·`pop` 뿐). 반응은 게임 TS 시스템이다.
-- 공개 이름이 사라지면 major, 생기면 minor (`npm run api` + `changes/` 조각, [merge.md](merge.md)).
 
 ## 코드 구조
-- **어디를 볼지 모르면 먼저 `npm run map`.** engine·tools 의 새 파일은 첫 줄에 `// 하는 일` 한 줄 주석 (없으면 CI 실패). 400줄을 넘으면 경고: 역할별로 쪼갠다.
-- **의존 방향** (`tools/deps.ts`): 엔진 파일의 층(sim/browser/test)은 `engine/` 아래 폴더다. sim 은 sim 만 import 하고 DOM 전역을 쓰지 않는다. engine → modules·games·tools·npm 패키지 금지, `node:` 는 test 층만. 기능 모듈은 `GAME_API`(테스트는 `MODULE_TEST_API` 도)만 쓰고 다른 모듈·게임을 모른다 (npm 패키지는 `MODULE_PACKAGES` 표의 쌍만: `rigid` 의 Rapier). 게임은 `GAME_API`(main.ts 는 `MAIN_API`, 테스트는 `contract.ts` 도)만 import 한다. 넓혀야 하면 그 표만 고치는 작은 PR 을 따로 연다.
+- **어디를 볼지 모르면 먼저 `npm run map`.**
+- 의존 방향·층(sim/browser/test)은 `npm run deps` 가 막는다 (규칙은 `tools/deps.ts` 첫머리). 허용 표(`GAME_API` 등)를 넓혀야 하면 그 표만 고치는 작은 PR 을 따로 연다.
 - **멀티플레이 대비:** 사람·봇·리플레이 입력이 모두 같은 길(액션·토큰 배열 = Controller)로 들어가고, 조종 대상은 조작 모듈의 `tag`(= Pawn)다. 시뮬레이션 안에서 DOM·시간·네트워크에 직접 닿지 않는다.
 
 ## 레시피
@@ -24,11 +23,9 @@
 - **실행 단계:** 엔티티의 속도·위치를 다루는 빌트인·모듈 시스템은 `{ stages: stageOf("move") }` 처럼 단계를 적는다: `steer`(속도) → `move`(위치) → `place`(옮긴 위치 고치기) → `sense`(옮긴 뒤 읽기). 검증기가 같은 프리팹을 다루는 시스템의 순서를 막으니 설명에 "X 뒤에 둔다" 를 쓰지 않는다. 게임 규칙 시스템은 단계 없이 어디든 둔다.
 - 파라미터: `num() str() bool() scalar() oneOf([...]) arr(p) pair(p) dict(p) either(a, b) obj({...}) opt(p, 기본값?)`. 다른 정의의 이름은 `ref("component"|"field"|"numberField"|"prefab"|"scene"|"action"|"picture"|"var"|"numberVar"|"event")`, 기능 모듈 데이터의 항목은 `entry("dialogues")` (없는 이름이면 실행 전에 거부). 화면 글은 `text()` ({변수}·{@키} 를 검사). 시스템이 내는 이벤트는 `emits()`: 게임 시스템도 `ctx.emit` 할 이름을 `emits()` 로 받아 `with` 에 적는다 (그래야 `E` 상수가 생기고 듣는 쪽이 검증을 통과한다).
 
-## ECS 저장소 (`engine/sim/ecs.ts`)
-- 같은 컴포넌트 조합의 엔티티는 같은 테이블(아키타입)에, 필드마다 배열 하나(SoA). 시스템은 열을 행 번호로 순회한다: `for (const t of ctx.tables("enemy")) { const c = core(t); const hp = numCol(t, "health.hp"); for (let r = 0; r < t.ids.length; r++) ... }` (엔티티 번호는 `t.ids[r]`). 테이블 안은 번호 순, 테이블끼리는 아키타입 생성 순이라 순서가 결과를 바꾸면(충돌 쌍, "첫 번째" 대상) 번호 순 `ctx.rows(...)`. 쌍 검사는 `forEachCandidate(as, bs, visit)`(`engine/sim/spatial.ts`, 공간 해시, 순서는 모든 쌍 비교와 같다). 테이블·열은 구조가 읽기 전용이다 (값 쓰기만, push·splice 는 타입 오류).
-- 생성(`ctx.spawn`)·삭제(`ctx.destroy`)·컴포넌트 추가(`ctx.addComponent`, 없는 컴포넌트에 `ctx.setField`)는 명령 버퍼에 쌓였다가 시스템이 끝날 때 반영된다. 그 전에도 `ctx.get(id)`·`ctx.alive(id)` 는 최신 상태다 (같은 시스템에서 destroy 한 행은 아직 테이블에 있으니 `ctx.alive` 로 거른다).
-- **번호 하나의 값:** `const l = ctx.locate(id); if (l) core(l.t).vx[l.row] = 0;`, 숫자 필드는 `numCol(l.t, "health.hp")`. 실행 중 그림 바꾸기도 `core(l.t).sprite[l.row]` (그림이 바뀌거나 `ctx.spawn` 으로 태어난 엔티티의 애니메이션은 엔진이 그 틱부터 돌린다. 같은 그림을 다시 처음부터는 `animStart[l.row] = ctx.game.sceneTick`). 읽기만 하면 `ctx.get(id)` 복사본과 `fieldOf(e.components, "health.hp")`. 없을 수도 있는 컴포넌트에 쓰려면 `ctx.setField`.
-- 엔티티 번호는 재사용하지 않는다. 봇·테스트는 `entities(state)`·`entitiesWith(state, 이름)`·`has(e, 이름)` 으로 읽는다 (읽기 전용 복사본).
+## ECS 저장소 (`engine/sim/ecs.ts`, 순회·명령 버퍼는 [code.md](code.md))
+- 같은 컴포넌트 조합의 엔티티는 같은 테이블(아키타입)에, 필드마다 배열 하나(SoA). 테이블 안은 번호 순, 테이블끼리는 아키타입 생성 순이라 순서가 결과를 바꾸면(충돌 쌍, "첫 번째" 대상) 번호 순 `ctx.rows(...)`. 쌍 검사는 `forEachCandidate(as, bs, visit)`(`engine/sim/spatial.ts`, 공간 해시, 순서는 모든 쌍 비교와 같다).
+- 번호 하나의 값: `const l = ctx.locate(id); if (l) core(l.t).vx[l.row] = 0;`. 실행 중 그림 바꾸기도 `core(l.t).sprite[l.row]` (바뀐 그림·새로 태어난 엔티티의 애니메이션은 그 틱부터 돈다. 같은 그림을 처음부터는 `animStart[l.row] = ctx.game.sceneTick`). 엔티티 번호는 재사용하지 않는다.
 
 ## 이름 (검사가 못 보는 것만)
-파일·타입·함수·상수·game.json 이름과 빌트인·모듈 시스템이 내는 이벤트 파라미터(`event`·`xxxEvent`)는 `npm run naming`·검증기가 막는다. 그 밖의 시스템 파라미터: 틱 길이·주기는 `xxxTicks`(초가 아니라 틱), 다룰 엔티티를 고르는 컴포넌트는 `tag`(두 엔티티의 짝이면 `a`·`b`), 비율 `xxxRatio`, 각도(도)는 접미사 없이. 같은 개념은 엔진·game.json·문서에서 같은 이름.
+다룰 엔티티를 고르는 컴포넌트 파라미터는 `tag`, 두 엔티티의 짝이면 `a`·`b`.
