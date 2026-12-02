@@ -1,4 +1,4 @@
-// 여러 플레이어: 플레이어별 입력 토큰("2:jump"), ctx.player·합친 입력, 플레이어별 값(players.vars)과 HUD {p1.score}·{보는 플레이어의 값}, 플레이어마다 카메라, 검증. (pawn 으로 고르는 조종 대상은 modules/ 의 조작 모듈 테스트)
+// 여러 플레이어: 플레이어별 입력 토큰("2:jump"), ctx.player·합친 입력, 플레이어별 값(players.vars)과 HUD {p1.score}·{보는 플레이어의 값}, 플레이어마다 카메라, 검증. (pawn 으로 고르는 조종 대상은 engine/modules/ 의 조작 모듈 테스트)
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { orbitView, seenBy } from "./camera.ts";

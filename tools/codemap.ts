@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { layerOf, SOURCE_FILE } from "./deps.ts";
+import { MODULES_DIR } from "./modules.ts";
 import { GAME_ROOTS, gameFolders } from "../engine/test/game-dirs.ts";
 
 /** 이 줄 수를 넘으면 쪼개라고 경고한다 (실패는 아님) */
@@ -12,7 +13,7 @@ const BOM = new RegExp("^" + String.fromCharCode(0xfeff)); // 일부 Windows 편
 
 const FOLDERS: Record<string, string> = {
   "engine": "엔진. 폴더가 곧 층: sim/ 결정론 시뮬레이션(DOM 모름) · browser/ 렌더·소리·입력 · test/ 계약 테스트 (tools/deps.ts)",
-  modules: "기능 모듈: 게임 행동 하나씩(점프 조작·순찰·밟기·스폰 등), game.json 의 use 로 켠다 (docs/rules/engine.md)",
+  [MODULES_DIR]: "기능 모듈: 게임 행동 하나씩(점프 조작·순찰·밟기·스폰 등), game.json 의 use 로 켠다 (docs/rules/engine.md)",
   tools: "npm 스크립트로 돌리는 CLI·검사기 (package.json scripts)",
   "games/sample": "샘플 게임: 게임 하나 = 폴더 하나 (구조: docs/reference/game-folder.md)",
   "games/community": "커뮤니티 게임: 다른 사람이 PR 로 올린 게임, 구조는 games/sample/ 와 같다 (CONTRIBUTING.md)",
@@ -26,9 +27,11 @@ export function headerOf(src: string): string | undefined {
   return m ? m[1] : undefined;
 }
 
+/** dir 아래 코드 파일. 기능 모듈(engine/modules/)은 엔진 절에서 빼고 따로 적는다 */
 function files(dir: string): string[] {
   return readdirSync(dir).sort().flatMap((n) => {
     const p = join(dir, n).replaceAll("\\", "/");
+    if (p === MODULES_DIR) return [];
     return statSync(p).isDirectory() ? files(p) : SOURCE_FILE.test(n) ? [p] : [];
   });
 }
@@ -53,7 +56,7 @@ export function codeMap(): MapResult {
     }
   };
   section("engine", FOLDERS["engine"]);
-  if (existsSync("modules")) section("modules", FOLDERS.modules);
+  if (existsSync(MODULES_DIR)) section(MODULES_DIR, FOLDERS[MODULES_DIR]);
   section("tools", FOLDERS.tools);
   for (const root of GAME_ROOTS) {
     if (!existsSync(root)) continue;

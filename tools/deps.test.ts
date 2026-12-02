@@ -25,7 +25,7 @@ test("규칙 위반을 잡는다 (층은 폴더로)", () => {
   assert.match(violation("engine/sim/world.ts", "../test/contract.ts") ?? "", /sim 은 sim 만/);
   assert.match(violation("engine/browser/fx.ts", "../test/contract.ts") ?? "", /browser 층이 test 층/);
   assert.match(violation("engine/sim/world.ts", "../world.ts") ?? "", /층 폴더 밖/);
-  assert.match(violation("engine/new.ts", "./sim/types.ts") ?? "", /바로 아래에 둔다/);
+  assert.match(violation("engine/new.ts", "./sim/types.ts") ?? "", /바로 아래 \(폴더가 곧 층\)/);
   assert.match(violation("games/sample/a/bots.ts", "../../../engine/test/contract.ts") ?? "", /공개 API 가 아니다/);
   assert.equal(violation("games/sample/a/a.test.ts", "../../../engine/test/contract.ts"), undefined);
   assert.match(violation("engine/sim/world.ts", "node:fs") ?? "", /test 층만/);
@@ -33,9 +33,9 @@ test("규칙 위반을 잡는다 (층은 폴더로)", () => {
   assert.match(violation("engine/sim/world.ts", "../../games/sample/last-lantern/index.ts") ?? "", /engine 밖/);
   assert.match(violation("engine/sim/world.ts", "esbuild") ?? "", /npm 패키지/);
   // 모듈의 npm 패키지는 MODULE_PACKAGES 에 적힌 그 모듈·그 패키지만
-  assert.equal(violation("modules/rigid/index.ts", "@dimforge/rapier2d-deterministic-compat"), undefined);
-  assert.match(violation("modules/jump/index.ts", "@dimforge/rapier2d-deterministic-compat") ?? "", /npm 패키지/);
-  assert.match(violation("modules/rigid/index.ts", "esbuild") ?? "", /npm 패키지/);
+  assert.equal(violation("engine/modules/rigid/index.ts", "@dimforge/rapier2d-deterministic-compat"), undefined);
+  assert.match(violation("engine/modules/jump/index.ts", "@dimforge/rapier2d-deterministic-compat") ?? "", /npm 패키지/);
+  assert.match(violation("engine/modules/rigid/index.ts", "esbuild") ?? "", /npm 패키지/);
   assert.match(violation("games/sample/a/systems.ts", "@dimforge/rapier2d-deterministic-compat") ?? "", /npm 패키지/);
   assert.match(violation("games/sample/a/bots.ts", "../b/bots.ts") ?? "", /다른 게임/);
   // 로컬 전용 게임(games/local)도 같은 규칙: 자기 폴더·엔진 공개 API 만, 다른 뿌리의 게임과 서로 import 하지 않는다
@@ -72,18 +72,21 @@ test("엔진마다 결과가 다른 Math 함수와 ** 를 잡는다 (sqrt·floor
 });
 
 test("기능 모듈: 엔진 공개 API 만 쓰고, 다른 모듈·게임을 모르며, 엔진은 모듈을 모른다. 게임은 모듈을 import 하지 않고 조립 생성물 systems.gen.ts 만 모듈의 index.ts 를", () => {
-  assert.equal(violation("modules/patrol/index.ts", "../../engine/sim/ecs.ts"), undefined);
-  assert.equal(violation("modules/patrol/index.ts", "./helper.ts"), undefined);
-  assert.match(violation("modules/patrol/index.ts", "../stomp/index.ts") ?? "", /모듈끼리/);
-  assert.match(violation("modules/patrol/index.ts", "../../games/sample/last-lantern/systems.ts") ?? "", /엔진\(engine\)만/);
-  assert.match(violation("modules/patrol/index.ts", "../../engine/sim/world.ts") ?? "", /공개 API 가 아니다/);
-  assert.equal(violation("modules/patrol/patrol.test.ts", "../../engine/sim/world.ts"), undefined);
-  assert.match(violation("modules/patrol/index.ts", "node:fs") ?? "", /node:/);
-  assert.match(violation("engine/sim/systems.ts", "../../modules/patrol/index.ts") ?? "", /engine 밖/);
-  assert.equal(violation("games/sample/last-lantern/systems.gen.ts", "../../../modules/spawner/index.ts"), undefined);
-  assert.match(violation("games/sample/last-lantern/systems.gen.ts", "../../../modules/spawner/other.ts") ?? "", /use 로 켜면/);
-  assert.match(violation("games/sample/last-lantern/systems.ts", "../../../modules/spawner/index.ts") ?? "", /use 로 켜면/);
-  assert.match(violation("games/sample/last-lantern/bots.ts", "../../../modules/spawner/index.ts") ?? "", /use 로 켜면/);
+  assert.equal(violation("engine/modules/patrol/index.ts", "../../sim/ecs.ts"), undefined);
+  assert.equal(violation("engine/modules/patrol/index.ts", "./helper.ts"), undefined);
+  assert.match(violation("engine/modules/patrol/index.ts", "../stomp/index.ts") ?? "", /모듈끼리/);
+  assert.match(violation("engine/modules/patrol/index.ts", "../../../games/sample/last-lantern/systems.ts") ?? "", /엔진\(engine\)만/);
+  assert.match(violation("engine/modules/patrol/index.ts", "../../sim/world.ts") ?? "", /공개 API 가 아니다/);
+  assert.equal(violation("engine/modules/patrol/patrol.test.ts", "../../sim/world.ts"), undefined);
+  assert.match(violation("engine/modules/patrol/index.ts", "node:fs") ?? "", /node:/);
+  assert.match(violation("engine/sim/systems.ts", "../modules/patrol/index.ts") ?? "", /기능 모듈\(engine\/modules\/\)을 모른다/);
+  assert.match(violation("engine/browser/browser.ts", "../modules/rigid/index.ts") ?? "", /기능 모듈\(engine\/modules\/\)을 모른다/);
+  assert.match(violation("engine/test/contract.ts", "../modules/patrol/index.ts") ?? "", /기능 모듈\(engine\/modules\/\)을 모른다/);
+  assert.match(violation("engine/sim/world.test.ts", "../modules/patrol/index.ts") ?? "", /기능 모듈\(engine\/modules\/\)을 모른다/);
+  assert.equal(violation("games/sample/last-lantern/systems.gen.ts", "../../../engine/modules/spawner/index.ts"), undefined);
+  assert.match(violation("games/sample/last-lantern/systems.gen.ts", "../../../engine/modules/spawner/other.ts") ?? "", /use 로 켜면/);
+  assert.match(violation("games/sample/last-lantern/systems.ts", "../../../engine/modules/spawner/index.ts") ?? "", /use 로 켜면/);
+  assert.match(violation("games/sample/last-lantern/bots.ts", "../../../engine/modules/spawner/index.ts") ?? "", /use 로 켜면/);
 });
 
 test("커뮤니티 게임 코드: 동적 코드·전역 객체·네트워크·페이지 이동으로 가는 이름을 잡고, 같은 글자의 속성·객체 키는 둔다", () => {

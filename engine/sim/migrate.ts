@@ -9,7 +9,7 @@ export type Migration = (def: Record<string, unknown>) => Record<string, unknown
 
 const rec = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
-/** 1 → 2: 대사가 기능 모듈(modules/dialogue)로 내려가며 엔진 키트의 대화창(ui_dialogue·ui_speaker·ui_choice 프리팹, widgets 의 dialogue, ui.dialogue 스타일)이 없어졌다.
+/** 1 → 2: 대사가 기능 모듈(engine/modules/dialogue)로 내려가며 엔진 키트의 대화창(ui_dialogue·ui_speaker·ui_choice 프리팹, widgets 의 dialogue, ui.dialogue 스타일)이 없어졌다.
  *  쓰던 게임에는 그때 키트와 같은 모양의 게임 프리팹(dialogue_box·dialogue_speaker·dialogue_choice)을 만들고, 대화창 위젯은 씬 initial 의 두 엔티티로 바꾼다 */
 function dialogueKitToPrefabs(def: Record<string, unknown>): Record<string, unknown> {
   const ui = rec(def.ui), style = rec(ui.dialogue), text = rec(ui.text), button = rec(ui.button);

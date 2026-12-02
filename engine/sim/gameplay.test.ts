@@ -1,4 +1,4 @@
-// 게임플레이 빌트인 단위 테스트: 카운트다운, 결과 화면 씬. (점프·순찰·밟기는 modules/ 의 각 모듈 테스트)
+// 게임플레이 빌트인 단위 테스트: 카운트다운, 결과 화면 씬. (점프·순찰·밟기는 engine/modules/ 의 각 모듈 테스트)
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runHeadless } from "./headless.ts";

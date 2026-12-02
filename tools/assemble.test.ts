@@ -225,7 +225,7 @@ test("시스템 목록: game.json(씬 포함)이 use 로 켠 기능 모듈만 im
   const def = { systems: [{ use: "move" }, { use: "inputMove" }], scenes: { play: { systems: [{ use: "jump" }, { use: "rules" }] } } };
   assert.deepEqual(usedModules(def), ["input-move", "jump"]);
   const src = systemsSource(def, true);
-  assert.match(src, /import \{ systems as inputMoveModule \} from "\.\.\/\.\.\/\.\.\/modules\/input-move\/index\.ts";/);
+  assert.match(src, /import \{ systems as inputMoveModule \} from "\.\.\/\.\.\/\.\.\/engine\/modules\/input-move\/index\.ts";/);
   assert.match(src, /import \{ systems as own \} from "\.\/systems\.ts";/);
   assert.match(src, /\{ \.\.\.builtinSystems, \.\.\.inputMoveModule, \.\.\.jumpModule, \.\.\.own \}/);
   assert.doesNotMatch(src, /modules\/patrol/);

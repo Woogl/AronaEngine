@@ -4,7 +4,7 @@ import { BUILTIN_COMPONENTS } from "./components.ts";
 import { builtinSystems } from "./systems.ts";
 import type { SystemRegistry, Topic } from "./types.ts";
 
-/** 기능 모듈 하나 (modules/<name>/index.ts). 엔진은 모듈을 모르고, tools 가 모아서 넘긴다 */
+/** 기능 모듈 하나 (engine/modules/<name>/index.ts). 엔진은 모듈을 모르고, tools 가 모아서 넘긴다 */
 export interface ModuleInfo {
   name: string;
   doc: string;
@@ -26,7 +26,7 @@ export function systemsMarkdown(modules: ModuleInfo[], topic?: Topic): string {
   const lines = Object.entries(builtinSystems).filter(mine).map(line);
   const mods = modules.flatMap((m) => {
     const own = Object.entries(m.systems).filter(mine);
-    return own.length ? [`### ${m.name} (\`modules/${m.name}\`) ${m.doc}`, ...own.map(line)] : [];
+    return own.length ? [`### ${m.name} (\`engine/modules/${m.name}\`) ${m.doc}`, ...own.map(line)] : [];
   });
   const components = `빌트인 컴포넌트 (선언 없이 사용): ${Object.entries(BUILTIN_COMPONENTS).filter(mine).map(([k, c]) => `${k}${JSON.stringify(c.fields)} ${c.doc}`).join(" / ")}`;
   const intro = { "3d": ["3D", "3D 씬(camera.orbit)에서 쓰는 것만 모았다. 표기와 나머지 시스템은 schema/systems.md, 쓰는 법은 docs/reference/game-3d.md."], "2d": ["2D", "2D 씬(타일맵·2D 물리)에서만 쓰는 것을 모았다 (3D 씬은 move3d·rigid3d). 표기와 나머지 시스템은 schema/systems.md, 쓰는 법은 docs/reference/game-tiles.md."] };

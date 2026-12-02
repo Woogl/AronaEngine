@@ -24,7 +24,7 @@ engine/            폴더가 곧 의존 층 (tools/deps.ts 가 검사)
   sim/             결정론 시뮬레이션 (DOM·난수·시계 모름. 아래 "엔진 sim" 절)
   browser/         브라우저 전용 (아래 "엔진 browser" 절)
   test/            contract: 모든 게임이 지키는 공통 계약 테스트
-modules/           기능 모듈 (게임 행동 하나씩, game.json 의 use 로 켠다. 아래 "기능 모듈" 절)
+  modules/         기능 모듈 (게임 행동 하나씩, game.json 의 use 로 켠다. 엔진 핵심은 모듈을 모른다. 아래 "기능 모듈" 절)
 games/sample/      샘플 게임 (목록과 플레이는 위 링크, 그림 출처는 docs/credits.md)
 games/community/   커뮤니티 게임 (다른 사람이 PR 로 올린 게임. 올리는 법은 CONTRIBUTING.md)
 tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · gallery.ts(게임 목록 페이지, 배포·개발 서버 공용 + 배포 사이트의 AI 용 안내 llms.txt) · schema.ts(schema/ 생성, 커밋 안 함) · assemble.ts(game.json + 항목 폴더 → game.gen.json) · format.ts(JSON 정규 포맷) · deps.ts(의존 방향) · codemap.ts(코드 지도, `npm run map`) · layout.ts(폴더 구조 검사) · docs-size.ts(문서 예산·AGENTS.md 길이 상한) · browser-smoke.mjs(실브라우저 검증) · thumbnails.ts(게임 썸네일 캡처) · migrate.ts(옛 schemaVersion 게임 올려 쓰기) · api-surface.ts(공개 API 잠금 api.lock.json)
@@ -35,7 +35,7 @@ docs/reference/    찾아보기 문서 (기능마다 쓰는 법. 필요할 때�
 ```
 
 ## 기능 모듈
-게임이 골라 켜는 행동 하나씩 (`modules/<이름>/`). 장르에 묶이지 않아 자유롭게 섞는다. 설정값은 `schema/systems.md` (`npm run schema` 로 생성).
+게임이 골라 켜는 행동 하나씩 (`engine/modules/<이름>/`). 장르에 묶이지 않아 자유롭게 섞는다. 설정값은 `schema/systems.md` (`npm run schema` 로 생성).
 
 | 모듈 | 하는 일 |
 |---|---|
