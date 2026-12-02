@@ -66,9 +66,13 @@ const heldTicks = async (p, from, action) => (await p.evaluate(roundInputs)).sli
  *  at = mark() 로 잰 [판 수, 틱]. 그 사이 새 판이 열렸으면 (새로 하기·저장 지우기) 게임이 반응한 것이다 */
 const mark = (p) => p.evaluate(() => [window.__engine.exportReplay().rounds.length, window.__engine.exportReplay().rounds.at(-1).runs.reduce((k, [m]) => k + m, 0)]);
 const reacted = (p, [round, from]) =>
-  p.evaluate(([round, from]) => {
+  p.evaluate(async ([round, from]) => {
     const e = window.__engine;
     if (e.exportReplay().rounds.length !== round) return true;
+    const ticks = () => e.exportReplay().rounds.at(-1).runs.reduce((k, [m]) => k + m, 0);
+    const t0 = ticks();
+    await new Promise((r) => setTimeout(r, 150));
+    const was = ticks() === t0; // 탭이 연 화면(키 설정 등)이 판을 멈춰 두었으면 끝나도 멈춘 채로 둔다
     e.pause();
     const world = (s) => JSON.stringify({ ...s, held: [] });
     const real = e.exportReplay().rounds.at(-1).runs.flatMap(([n, ...actions]) => Array.from({ length: n }, () => actions)).slice(from);
@@ -77,7 +81,7 @@ const reacted = (p, [round, from]) =>
     const idle = world(e.step(real.length, []));
     e.seek(from);
     for (const actions of real) e.step(1, actions);
-    e.resume();
+    if (!was) e.resume();
     return real.length > 0 && done !== idle && world(e.getState()) === done;
   }, [round, from]);
 
@@ -90,7 +94,8 @@ const keyName = (k) => (k === " " ? "Space" : k); // Playwright 키 이름
   const keys = await page.evaluate(() =>
     Object.entries(window.__engine.def.actions)
       .filter(([n]) => !["left", "right", "up", "down"].includes(n))
-      .map(([, a]) => a.keys[0])
+      // R 은 엔진의 다시 시작 키라 새 판이 열려 반응으로 잘못 친다
+      .map(([, a]) => a.keys.find((k) => k.toLowerCase() !== "r"))
       .filter(Boolean),
   );
   // down 과 up 을 같은 작업 안에서 보낸다 = 한 틱보다 짧은 탭 (Playwright keyboard.press 는 두 호출 사이가 벌어져 이 경우를 못 만든다)
@@ -378,7 +383,7 @@ const failed = Object.entries(checks).filter(([, v]) => v === false);
 const MOVE = "right 액션의 키·D-패드를 400ms 누르고 있으면 그동안 입력에 right 가 10틱 넘게 들어가야 한다 (engine/browser/input.ts)";
 const WHY = {
   ready: "씬의 readyTicks(조작 대기)가 20초 안에 끝나야 한다 (sceneTick 이 readyTicks 에 닿지 않았다)",
-  keyTap: "첫 화면에서 방향이 아닌 액션 키를 모두 한 틱보다 짧게 탭하면 게임이 바뀌어야 한다 (시작 화면이면 시작). 같은 틱 수를 입력 없이 돌린 State 와 같았다",
+  keyTap: "첫 화면에서 방향이 아닌 액션 키를 모두 한 틱보다 짧게 탭하면 게임이 바뀌어야 한다 (시작 화면이면 시작). 같은 틱 수를 입력 없이 돌린 State 와 같았다 (또는 되감아 실제 입력을 다시 넣은 State 가 처음과 달랐다: 비결정론)",
   padA: "첫 화면에서 게임패드 A·Start 버튼을 누르면 게임이 바뀌어야 한다 (시작 화면이면 시작, 액션의 pad 에 \"A\"·\"Start\"). 같은 틱 수를 입력 없이 돌린 State 와 같았다",
   keyHoldRight: MOVE,
   mouseLookClick: "mouseLook 게임: 캔버스를 누르면 마우스가 잠기고, 잠근 뒤 누르면 마우스 left 액션이 입력에 들어가고, 누르고 떼기만 해서는 시점 토큰 \"^x,y\" 이 생기지 않아야 한다 (engine/browser/input.ts)",
