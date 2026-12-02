@@ -438,18 +438,11 @@
     {"text":"아군 {allies}","x":24,"y":36,"size":24,"color":"#9fd0ff"},
     {"text":"적 {foes}","x":1256,"y":36,"align":"right","size":24,"color":"#e0b0ff"},
     {"text":"다음 물결 {waveIn}초 · 남은 물결 {wavesLeft}","x":640,"y":60,"align":"center","size":16,"color":"#e8e0c8"},
-    {"text":"Q 돌격","x":24,"y":690,"size":16},
+    {"text":"{@chargeHint}","x":24,"y":690,"size":16},
     {"bar":{"value":"chargeCd","max":"chargeMax","w":90,"h":8,"back":"#00000066"},"x":84,"y":678,"color":"#ffb347"},
-    {"text":"E 화살비","x":200,"y":690,"size":16},
+    {"text":"{@volleyHint}","x":200,"y":690,"size":16},
     {"bar":{"value":"volleyCd","max":"volleyMax","w":90,"h":8,"back":"#00000066"},"x":272,"y":678,"color":"#9fd0ff"},
-    {
-      "text": "끌어서 부대 고르기 · 땅을 눌러 이동 · 1~8 부대 · Space 전군 · WASD 화면",
-      "x": 1256,
-      "y": 700,
-      "align": "right",
-      "size": 14,
-      "color": "#e8e0c8"
-    }
+    {"text":"{@help}","x":1256,"y":700,"align":"right","size":14,"color":"#e8e0c8"}
   ],
   "onWin": "victory",
   "onLose": "defeat",

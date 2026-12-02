@@ -25,6 +25,6 @@ test("정의·파일에서 기능을 뽑는다", async () => {
 test("샘플 게임마다 목록 카드에 보일 플레이어용 태그를 단다", async () => {
   for (const id of readdirSync("games/sample").filter((g) => existsSync(`games/sample/${g}/main.ts`))) {
     const tags = (await load(id)).tags;
-    assert.ok(tags && tags.length > 0, `[${id}] game.json tags 가 없다 (docs/rules/game.md: 공용 어휘에서 3~6개)`);
+    assert.ok(tags && tags.length > 0, `[${id}] game.json tags 가 없다 (engine/sim/game-tags.ts 공용 어휘에서 3~6개)`);
   }
 });

@@ -28,7 +28,7 @@ games/<분류>/<id>/
 ## 분류 폴더
 `<분류>` 는 아래 셋이다. 분류는 폴더뿐이라 (game.json 에 분류 필드가 없다) 다른 분류로 옮길 때는 폴더만 옮긴다. id 는 분류 사이에서도 겹치지 않고 플레이 주소·리플레이 링크는 id 로만 만든다 (`engine/test/game-dirs.ts`). 커뮤니티로 옮기면 아래 필수 항목(`author`·`CREDITS.md`)을 채우고, 샘플로 옮기면 `author` 를 지운다.
 - `sample/<id>/`: **샘플 게임** (엔진의 얼굴)
-- `community/<id>/`: 다른 사람이 올린 **커뮤니티 게임** (올리는 사람용 안내는 [CONTRIBUTING.md](../../CONTRIBUTING.md)). 샘플 규칙(장르마다 하나 등)은 적용하지 않는다. 샘플과 다른 점:
+- `community/<id>/`: 다른 사람이 올린 **커뮤니티 게임** (올리는 사람용 안내는 [CONTRIBUTING.md](../../CONTRIBUTING.md)). 샘플과 다른 점:
   - 필수: game.json `author`(게시자 = 올린 사람의 GitHub 아이디, 목록·게임 페이지 위 띠에 보인다)·`tags`, 에셋 출처 `CREDITS.md` (허용 라이선스·크기 상한은 `tools/community.ts`, `npm run community`). 새 게임 PR 은 자기 폴더만 고치고 author 가 PR 을 연 사람이다 (`--base`·`--login`)
   - 코드: 동적 코드·전역 객체·네트워크·페이지 이동 이름 금지, 테스트는 `node:test`·`node:assert` 만 (`tools/deps.ts`). 글자 검사라 보조일 뿐이다
   - 배포: 틀 `dist/<id>.html` 안 sandbox iframe 으로 본체 `dist/play/<id>.html` 을 연다 (`tools/game-page.ts`). 사이트 저장소·바깥 페이지·팝업에 닿지 못한다. 저장(최고 점수·슬롯·키 설정)은 틀이 그 게임 id 칸에만 대신 둔다 (`engine/browser/store.ts`). 플레이 기록은 모으지 않는다. 본체를 바로 열면 틀로 보낸다. 모든 게임 페이지에 CSP (`tools/csp.ts`)

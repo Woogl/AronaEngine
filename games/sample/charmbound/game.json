@@ -344,7 +344,14 @@
         "동쪽: 해돋이 들판 (그 북쪽 거울 호수, 동쪽 해넘이 사막) · 북쪽: 대숲 (인장 둘부터)",
         "East: Sunrise Field (Mirror Lake north of it, Dusk Desert east) · North: Bamboo Grove (two seals needed)"
       ],
-      "sign2": ["Shift 로 구르면 그동안은 요괴에 닿아도 겨루지 않고 지나간다.","Roll with Shift to slip past spirits without a battle."],
+      "sign2": {
+        "keys": ["Shift 로 구르면 그동안은 요괴에 닿아도 겨루지 않고 지나간다.","Roll with Shift to slip past spirits without a battle."],
+        "touch": [
+          "구르기 버튼으로 구르면 그동안은 요괴에 닿아도 겨루지 않고 지나간다.",
+          "Roll with the Roll button to slip past spirits without a battle."
+        ],
+        "pad": ["X 로 구르면 그동안은 요괴에 닿아도 겨루지 않고 지나간다.","Roll with X to slip past spirits without a battle."]
+      },
       "lockedForest1": [
         "굳게 닫혀 있다. 사당지기 셋의 인장이 있어야 열린다고 했지.",
         "Shut tight. It opens only for the seals of three keepers."

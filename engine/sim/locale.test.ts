@@ -140,3 +140,17 @@ test("변수 값이 {@키} 면 (게임 TS 가 고른 안내) 그 문자열도 �
   assert.equal(renderText(d, s, "> {hint}"), "> Z 로 점프 2");
   assert.equal(renderText(d, s, "{loop}"), "{hint}", "변수 속 변수는 더 풀지 않는다");
 });
+
+test("조작 안내: 화면 글에 박힌 키 이름은 오류, 장치별 글의 keys 만 허용", () => {
+  const d = base();
+  d.locale!.strings.jump = { keys: ["Space 로 점프", "Space to jump"], touch: ["점프 버튼", "Jump button"] };
+  d.locale!.strings.roll = ["Shift 구르기", "Shift to roll"];
+  d.locale!.strings.padHint = { keys: ["Z키로 쏘기", "Z key fires"], pad: ["방향키로 움직인다", "Arrows move"] };
+  d.locale!.strings.fine = ["레벨 3 키우기 · Escape 탈출", "Grow to level 3 · Escape"];
+  d.hud = [{ text: "WASD 이동 {@jump}", x: 0, y: 0 }];
+  const errs = validateDef(d, systems).join("\n");
+  assert.match(errs, /locale\.strings\.roll: 화면 글에 키 이름 "Shift"/);
+  assert.match(errs, /locale\.strings\.padHint\.pad: 화면 글에 키 이름 "방향키"/);
+  assert.match(errs, /hud: 화면 글에 키 이름 "WASD"/);
+  assert.doesNotMatch(errs, /locale\.strings\.(jump|fine)|padHint\.keys/);
+});
