@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"rope_line":{},"look":{}},
+  "collider": {"w":3,"h":10},
+  "color": "#7c4a1e",
+  "z": -1
+}

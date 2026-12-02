@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "player": {},
+    "height": {"tall":90},
+    "look": {"angle":270},
+    "crossfade": {"seconds":0.12},
+    "layer": {"bone":"chest","fade":0.15},
+    "fsm": {"state":"idle"}
+  },
+  "collider": {"w":34,"h":34},
+  "sprite": "k_idle"
+}

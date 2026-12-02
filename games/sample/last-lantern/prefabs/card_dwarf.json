@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "ui_button",
+  "components": {
+    "card": {"slot":2},
+    "label": {"text":"드워프\n\n도끼가 둘레를 돈다\n가장 튼튼하다","size":17,"wrap":true,"align":"center"}
+  },
+  "collider": {"w":168,"h":250}
+}

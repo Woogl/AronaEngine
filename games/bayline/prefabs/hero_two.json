@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "hero",
-  "components": {"pawn":{"player":2},"look":{"angle":270,"tint":"#4fb3ff","mix":0.3}}
-}

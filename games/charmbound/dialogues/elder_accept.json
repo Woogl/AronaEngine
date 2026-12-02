@@ -1,8 +1,0 @@
-{
-  "$schema": "../../../schema/parts/dialogues.schema.json",
-  "lines": [
-    {"speaker":"{@elder}","text":"{@elderAccept1}"},
-    {"speaker":"{@elder}","text":"{@elderAccept2}"},
-    {"speaker":"{@elder}","text":"{@elderAccept3}"}
-  ]
-}

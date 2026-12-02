@@ -1,4 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"soul":{"name":"사냥개의 코","text":"지도에 못 가 본 곳의 유물도 보인다","foe":"hound","effect":"nose","power":0}}
-}

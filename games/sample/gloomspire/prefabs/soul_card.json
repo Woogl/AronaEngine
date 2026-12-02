@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"soul_card":{}},
+  "collider": {"w":52,"h":52},
+  "color": "#241a2c",
+  "z": 1
+}

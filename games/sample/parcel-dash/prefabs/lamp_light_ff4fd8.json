@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "collider": {"w":0,"h":0},
+  "components": {"glow":{"r":520,"color":"#ff4fd8"},"height":{"z":190}}
+}

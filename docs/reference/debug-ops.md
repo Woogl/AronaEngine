@@ -10,7 +10,7 @@
 인스펙터(사람용): F2 또는 `?inspect`. 히트박스·상태 패널·한 틱 진행·되감기·값 고치기. AI 는 위 API 를 쓴다.
 
 ## 커뮤니티 게임 PR 자동 머지
-커뮤니티 게임 PR (다른 사람이 `community/<id>/` 를 더하거나 고치는 PR, [CONTRIBUTING.md](../../CONTRIBUTING.md)): 독립 리뷰 없이 `community-merge.yml` 이 자동 머지한다. 조건(`tools/community-merge.ts`): 그 PR 최신 커밋의 CI 성공, 바뀐 파일이 모두 `community/<id>/` 하나 안, 새 게임은 author = PR 을 연 사람, 있던 게임은 main 의 author = PR 을 연 사람이고 author 를 안 바꿈. 어긋나면 머지하지 않고 실행 기록에 까닭을 남긴다 (관리자가 본다). AI 는 남의 커뮤니티 PR 에 자동 머지를 켜지 않는다. 남의 테스트·봇은 Node 에서 제한 없이 돌므로 사람의 PC 에서 `npm run check`·`sim` 을 돌리지 않는다 (클라우드 컨테이너나 CI 에서만). 엔진 변경이 커뮤니티 게임을 함께 고치는 것(migrate 등)은 보통 PR 이다. 엔진을 바꿀 때 커뮤니티 게임도 `npm run check` 를 통과해야 하고, 깨지면 그 PR 이 함께 고친다.
+커뮤니티 게임 PR (다른 사람이 `games/community/<id>/` 를 더하거나 고치는 PR, [CONTRIBUTING.md](../../CONTRIBUTING.md)): 독립 리뷰 없이 `community-merge.yml` 이 자동 머지한다. 조건(`tools/community-merge.ts`): 그 PR 최신 커밋의 CI 성공, 바뀐 파일이 모두 `community/<id>/` 하나 안, 새 게임은 author = PR 을 연 사람, 있던 게임은 main 의 author = PR 을 연 사람이고 author 를 안 바꿈. 어긋나면 머지하지 않고 실행 기록에 까닭을 남긴다 (관리자가 본다). AI 는 남의 커뮤니티 PR 에 자동 머지를 켜지 않는다. 남의 테스트·봇은 Node 에서 제한 없이 돌므로 사람의 PC 에서 `npm run check`·`sim` 을 돌리지 않는다 (클라우드 컨테이너나 CI 에서만). 엔진 변경이 커뮤니티 게임을 함께 고치는 것(migrate 등)은 보통 PR 이다. 엔진을 바꿀 때 커뮤니티 게임도 `npm run check` 를 통과해야 하고, 깨지면 그 PR 이 함께 고친다.
 
 ## 배포
 main 에 머지되면 CI(`.github/workflows/ci.yml`)가 검사(`check`)를 통과한 커밋을 `site` 가 다시 빌드하고 `deploy` 가 GitHub Pages 에 배포한다 (`/` = 게임 목록, `/<game>.html`). `site` 는 게임 코드를 실행하지 않는다 (까닭은 ci.yml 첫머리).

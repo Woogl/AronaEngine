@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"look":{"angle":0}},
+  "sprite": "template_floor_detail_a"
+}

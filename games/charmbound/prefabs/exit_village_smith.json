@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "exit",
-  "collider": {"w":16,"h":22},
-  "components": {"exit":{"to":"house_smith","x":168,"y":120}}
-}

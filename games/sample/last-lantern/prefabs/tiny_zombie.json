@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"foe":{"hp":8,"maxHp":8,"dmg":5,"speed":36,"xp":1,"knock":1}},
+  "collider": {"w":10,"h":8},
+  "sprite": "dungeon_tiny_zombie_run",
+  "facing": -1,
+  "z": 4
+}

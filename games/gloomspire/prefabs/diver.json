@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "foe",
-  "components": {"foe":{"hp":2},"diver":{},"fsm":{"state":"idle"}},
-  "collider": {"w":18,"h":28},
-  "sprite": "meerman_swim"
-}

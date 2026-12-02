@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "foe": {"hp":1400,"maxHp":1400,"dmg":18,"speed":40,"xp":40,"knock":0.05},
+    "caster": {"every":260,"summon":"tiny_zombie","n":6},
+    "elite": {},
+    "glow": {"r":60,"color":"#c9a0ff"},
+    "seeker": {}
+  },
+  "collider": {"w":22,"h":12},
+  "sprite": "dungeon_big_zombie_run",
+  "facing": -1,
+  "z": 4
+}

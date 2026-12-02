@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "tower",
+  "components": {"gun":{},"tower":{"range":140,"everyTicks":14}},
+  "sprite": "gun_head",
+  "children": [{"prefab":"gun_pad","flip":false}]
+}

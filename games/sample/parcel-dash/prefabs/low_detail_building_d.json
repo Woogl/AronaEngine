@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "collider": {"w":0,"h":0},
+  "sprite": "low_detail_building_d",
+  "color": "#8c86d6"
+}

@@ -1,0 +1,74 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "world": {"width":1920,"height":608,"background":"#07080a"},
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "1": {"prefab":"door_forest_gate"},
+      "4": {"prefab":"shard_forest"},
+      "5": {"prefab":"door_forest_caverns"},
+      "#": {"solid":true,"sprite":"f_grass"},
+      "d": {"solid":true,"sprite":"f_dirt"},
+      "=": {"platform":true,"sprite":"f_log"},
+      "~": {"hazard":true,"sprite":"f_water","tags":["water"]},
+      "w": {"solid":true,"hazard":true,"sprite":"f_waterfill","tags":["water"]},
+      "?": {"prefab":"hint_bones"},
+      "@": {"prefab":"hero"},
+      "W": {"prefab":"wolf"},
+      "F": {"prefab":"werewolf"},
+      "b": {"prefab":"bird"},
+      "N": {"prefab":"nightmare"},
+      "T": {"platform":true,"sprite":"f_grass"},
+      "o": {"prefab":"orb_eye"},
+      "s": {"prefab":"hint_slide"},
+      "D": {"prefab":"relic_dash"}
+    },
+    "rows": [
+      "d..........................................................d",
+      "d..........................................................d",
+      "d..........................................................d",
+      "d......................b................b..................d",
+      "d...............................................b..........d",
+      "d..........................................................d",
+      "d..........................===..............................",
+      "d....D..............W..........N..?.......W..F...........@.1",
+      "##################~~################..##############TT######",
+      "ddddddddddddddddddwwdddddddddddddddd..dddddddddddddd..dddddd",
+      "dddddddddddddddddddddddddddddddddddd..dddddddddddd..==dddddd",
+      "dddddddddddddddddddddddddddd............................dddd",
+      "dddddddddddddddddddddddddddd........................==..dddd",
+      "dddddddddddddddddddddddddddd............................dddd",
+      "ddddddddddd.....dddddddddddd......................##....dddd",
+      "ddddddddddd.........dddddddd......................dd........",
+      "ddddddddddd.......o............s........F.......4.dd.......5",
+      "dddddddddddddddddddddddddddd############################dddd",
+      "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ]
+  },
+  "initial": [
+    {"prefab":"bones","pos":{"x":1184,"y":304}},
+    {"prefab":"shrine","pos":{"x":1744,"y":224}},
+    {"prefab":"crumble_dirt","pos":{"x":528,"y":512}},
+    {"prefab":"edge_forest","pos":{"x":400,"y":528}},
+    {"prefab":"cover_forest","pos":{"x":432,"y":496}}
+  ],
+  "backdrop": {
+    "sky": ["#0d0716","#1d1030","#2a1640"],
+    "layers": [
+      {"sprite":"bg_forest_back","y":20,"parallax":0.1,"fillBelow":"#05040a"},
+      {"sprite":"bg_forest_middle","y":40,"parallax":0.3,"fillBelow":"#06080c"}
+    ]
+  },
+  "bgm": "gate",
+  "vars": {"area":"forest"},
+  "hud": [
+    {"icon":"gem_29","repeat":"maxHp","x":10,"y":24,"size":12.8},
+    {"icon":"gem_28","repeat":"hp","x":10,"y":24,"size":12.8},
+    {"text":"{banner}","x":240,"y":60,"align":"center","size":20,"color":"#e8d9a8"},
+    {"text":"{relics}","x":470,"y":20,"align":"right","size":11,"color":"#9fb3b0"},
+    {"text":"{bossName}","x":240,"y":250,"align":"center","size":12,"color":"#ff9a9a"},
+    {"bar":{"value":"bossHp","max":"bossMax","w":240,"h":6,"back":"#2a0d12"},"x":120,"y":256,"color":"#e0303c"},
+    {"text":"{soulLine}","x":10,"y":44,"size":10,"color":"#62d0ff"},
+    {"icon":"jade_0","text":"{jades}","x":10,"y":62,"size":10,"color":"#62e0c0"}
+  ]
+}

@@ -31,4 +31,4 @@
 | 씬·일시정지·UI·터치·대사·다국어 | [game-flow.md](../reference/game-flow.md) |
 | 폴더 구조 전체·에셋 가져오기·커뮤니티 게임 | [game-folder.md](../reference/game-folder.md) |
 | 버그 재현·디버그 API·배포·커뮤니티 PR 머지 | [debug-ops.md](../reference/debug-ops.md) |
-| 실제로 쓴 예 | 다른 `games/<id>/` (llms.txt 에 게임마다 쓰는 엔진 기능 목록) |
+| 실제로 쓴 예 | 다른 `games/<분류>/<id>/` (llms.txt 에 게임마다 쓰는 엔진 기능 목록) |

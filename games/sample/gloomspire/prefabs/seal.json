@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"seal":{}},
+  "collider": {"w":32,"h":96},
+  "sprite": "seal",
+  "z": 3
+}

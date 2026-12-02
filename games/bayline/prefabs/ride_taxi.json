@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"avatar":{},"wheel":{"park":"car_taxi"},"height":{"tall":44},"look":{"angle":0},"pawn":{"player":1}},
-  "collider": {"w":70,"h":70},
-  "sprite": "car_taxi"
-}

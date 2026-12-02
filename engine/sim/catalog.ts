@@ -41,7 +41,7 @@ export function systemsMarkdown(modules: ModuleInfo[], topic?: Topic): string {
     "",
     "## 기능 모듈",
     "",
-    "빌트인처럼 game.json `systems` 에 `{ use, with }` 로 적기만 하면 켜진다 (import 없음, 조립이 쓰는 모듈만 `games/<id>/systems.gen.ts` 에 넣는다).",
+    "빌트인처럼 game.json `systems` 에 `{ use, with }` 로 적기만 하면 켜진다 (import 없음, 조립이 쓰는 모듈만 `games/<분류>/<id>/systems.gen.ts` 에 넣는다).",
     "",
     ...mods,
     "",

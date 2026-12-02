@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "fighter": {"hp":34,"maxHp":34,"kind":"sniper"},
+    "fsm": {"state":"idle"},
+    "foe": {},
+    "height": {},
+    "sniper": {}
+  },
+  "collider": {"w":46,"h":16},
+  "sprite": "sniper_idle",
+  "children": [{"prefab":"shadow","offset":{"x":0,"y":0}}]
+}

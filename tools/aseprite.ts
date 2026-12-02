@@ -1,5 +1,5 @@
 // Aseprite 내보내기 가져오기: Aseprite 의 "Export Sprite Sheet" 가 PNG 와 함께 쓰는 JSON(프레임·태그) → 스프라이트·애니메이션 (npm run assemble 이 game.gen.json 에 합친다).
-//   games/<id>/images/<이름>.png 옆에 <이름>.json 을 둔다. 그 파일이 원본이라 같은 프레임을 game.json 에 다시 적지 않는다.
+//   games/<분류>/<id>/images/<이름>.png 옆에 <이름>.json 을 둔다. 그 파일이 원본이라 같은 프레임을 game.json 에 다시 적지 않는다.
 //   프레임 n (0부터) = 스프라이트 "<이름>_<n>" ({ image, frame }), 태그 = 애니메이션 "<이름>_<태그>" (frameMs 는 프레임마다의 duration).
 //   태그 direction: forward·reverse·pingpong·pingpong_reverse 를 프레임 순서로 펼친다 (Aseprite 가 재생하는 순서). repeat 가 1 이면 loop: false, 없으면 반복.
 //   지원하지 않는 것(Trim·Extrude·회전으로 크기가 달라진 프레임, 1 이 아닌 repeat, pingpong 의 repeat, 규칙에 어긋난 태그 이름)은 오류로 알린다.

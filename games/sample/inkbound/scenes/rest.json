@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "backdrop": {"sky":["#f1e6c8","#e9d9b2","#dcc699"]},
+  "initial": [
+    {"prefab":"motes","pos":{"x":480,"y":270}},
+    {"prefab":"pic_rest","pos":{"x":480,"y":245}},
+    {"prefab":"rest_heal","pos":{"x":350,"y":340}},
+    {"prefab":"rest_upgrade","pos":{"x":610,"y":340}}
+  ],
+  "hud": [
+    {"text":"모닥불","x":480,"y":44,"align":"center","size":36,"color":"#2b2118","shadow":false},
+    {"text":"체력 {hp}/{maxHp}","x":480,"y":282,"align":"center","size":18,"color":"#7a1010","shadow":false},
+    {
+      "text": "쉬면 최대 체력의 30%를 되찾고, 다듬으면 카드 한 장이 강해집니다",
+      "x": 480,
+      "y": 420,
+      "align": "center",
+      "size": 15,
+      "color": "#5a4a3a",
+      "shadow": false
+    }
+  ],
+  "bgm": "calm"
+}

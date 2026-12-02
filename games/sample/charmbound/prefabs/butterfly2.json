@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "foe",
+  "components": {
+    "flyer": {},
+    "swayer": {},
+    "foe": {"speed":46,"sight":120},
+    "body": {"look":"butterfly2","pose":"butterfly2_d"}
+  },
+  "sprite": "butterfly2_d",
+  "z": 8
+}

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"foe":{"kind":"target","hp":1,"speed":0},"target":{},"height":{"z":40,"tall":65},"look":{}},
+  "collider": {"w":66,"h":20},
+  "sprite": "target_large"
+}

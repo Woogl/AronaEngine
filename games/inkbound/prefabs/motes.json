@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"emitter":{"particles":"mote","rate":5,"x":0,"y":0,"w":960,"h":540}},
-  "collider": {"w":2,"h":2},
-  "color": "#0000",
-  "z": 0
-}

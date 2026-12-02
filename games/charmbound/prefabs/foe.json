@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"foe":{},"body":{},"look":{"tint":"#ff3a2a"}},
-  "collider": {"w":12,"h":10},
-  "facing": 1,
-  "z": 4
-}

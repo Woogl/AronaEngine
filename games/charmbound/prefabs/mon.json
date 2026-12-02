@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"mon":{},"look":{},"flash":{}},
-  "sprite": "slime_d",
-  "z": 2
-}

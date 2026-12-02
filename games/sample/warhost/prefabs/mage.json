@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "soldier",
+  "components": {
+    "unit": {
+      "hp": 20,
+      "max": 20,
+      "dmg": 16,
+      "reach": 180,
+      "rate": 130,
+      "speed": 46,
+      "aggro": 210,
+      "mass": 1,
+      "shot": "fireball",
+      "splash": 36,
+      "heal": 0,
+      "raise": 0
+    }
+  },
+  "collider": {"shape":"circle","w":13,"h":13},
+  "sprite": "mage_idle_e"
+}

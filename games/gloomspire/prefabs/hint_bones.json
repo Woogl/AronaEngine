@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"hint":{"text":"해골 더미 · 공중에서 ↓+공격으로 찍어 부순다"}},
-  "collider": {"w":48,"h":96},
-  "color": "#0000"
-}

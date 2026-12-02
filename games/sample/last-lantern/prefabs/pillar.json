@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"pillar":{}},
+  "collider": {"w":14,"h":10},
+  "sprite": "dungeon_column",
+  "z": 3
+}

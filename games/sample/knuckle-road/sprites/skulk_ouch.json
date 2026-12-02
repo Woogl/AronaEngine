@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schema/parts/sprites.schema.json",
+  "size": {"x":240,"y":210},
+  "bones": [
+    {"name":"root","x":120,"y":208},
+    {"name":"core","parent":"root","x":0,"y":-28.1},
+    {"name":"footB","parent":"core","x":-7.6,"y":23,"sprite":"skulk_foot_b","pivot":[7.5,5],"z":-2},
+    {"name":"body","parent":"core","x":0,"y":17.9,"sprite":"skulk_body","pivot":[15.4,32.8]},
+    {"name":"footF","parent":"core","x":10.9,"y":23,"sprite":"skulk_foot_f","pivot":[7.5,5],"z":1},
+    {"name":"head","parent":"body","x":-0.5,"y":-25.5,"sprite":"skulk_head","pivot":[37,67.7],"z":2},
+    {"name":"eyes","parent":"head","x":12.3,"y":-30.3,"sprite":"skulk_eyes_ouch","pivot":[10,4.5],"z":3},
+    {"name":"mouth","parent":"head","x":7.5,"y":-8.4,"sprite":"skulk_mouth_ouch","pivot":[10,3],"z":3},
+    {"name":"horns","parent":"head","x":9.5,"y":-66,"sprite":"skulk_horns","pivot":[26,23.5],"z":5},
+    {"name":"handB","parent":"body","x":-25.8,"y":-12.3,"sprite":"skulk_hand_b","pivot":[11.5,11.5],"z":-3},
+    {"name":"handF","parent":"body","x":25.8,"y":-12.5,"sprite":"skulk_hand_f","pivot":[11.5,11.5],"z":7}
+  ]
+}

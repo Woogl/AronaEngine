@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":40,"tall":40},
+    "look": {"angle":0,"tint":"#ffffff","mix":0},
+    "spot": {"id":"candle","say":"촛불 살펴보기"},
+    "glow": {"r":230,"color":"#ffc070"},
+    "flame": {"of":"candle","r":230,"on":true}
+  },
+  "collider": {"w":20,"h":20},
+  "sprite": "candle_lit"
+}

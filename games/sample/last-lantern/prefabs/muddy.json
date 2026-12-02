@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"foe":{"hp":60,"maxHp":60,"dmg":10,"speed":26,"xp":3,"knock":0.4}},
+  "collider": {"w":14,"h":10},
+  "sprite": "dungeon_muddy",
+  "facing": -1,
+  "z": 4
+}

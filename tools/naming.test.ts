@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { fileNameError, namingErrors } from "./naming.ts";
 import { validateDef } from "../engine/sim/validate.ts";
 import { builtinSystems } from "../engine/sim/systems.ts";
-import * as lantern from "../games/last-lantern/index.ts";
+import * as lantern from "../games/sample/last-lantern/index.ts";
 import type { GameDef } from "../engine/sim/types.ts";
 
 const names = (src: string) => namingErrors("x.ts", src).map((e) => e.replace(/^x\.ts:\d+: /, ""));

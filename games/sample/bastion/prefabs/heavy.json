@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "enemy",
+  "components": {"enemy":{"hp":130,"armor":4,"bounty":28},"walk":{"speed":32},"wreck":{},"blink":{}},
+  "collider": {"w":64,"h":64},
+  "sprite": "heavy",
+  "children": [{"prefab":"hp_bar_wide","offset":{"x":0,"y":-36},"flip":false}]
+}

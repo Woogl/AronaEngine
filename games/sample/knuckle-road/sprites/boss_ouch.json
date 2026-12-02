@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../schema/parts/sprites.schema.json",
+  "size": {"x":500,"y":400},
+  "bones": [
+    {"name":"root","x":250,"y":398},
+    {"name":"core","parent":"root","x":0,"y":-56.1},
+    {"name":"footB","parent":"core","x":-15.1,"y":46.1,"sprite":"boss_foot_b","pivot":[15.5,10],"z":-2},
+    {"name":"body","parent":"core","x":0,"y":35.7,"sprite":"boss_body","pivot":[30.8,64.6]},
+    {"name":"footF","parent":"core","x":21.8,"y":45.9,"sprite":"boss_foot_f","pivot":[15,10],"z":1},
+    {"name":"head","parent":"body","x":-1,"y":-51,"sprite":"boss_head","pivot":[74,134.4],"z":2},
+    {"name":"eyes","parent":"head","x":24.7,"y":-60.5,"sprite":"boss_eyes_ouch","pivot":[20,9],"z":3},
+    {"name":"mouth","parent":"head","x":15,"y":-16.8,"sprite":"boss_mouth_ouch","pivot":[20,5.5],"z":3},
+    {"name":"horns","parent":"head","x":19,"y":-132.1,"sprite":"boss_horns","pivot":[51.5,47.5],"z":5},
+    {"name":"handB","parent":"body","x":-51.5,"y":-24.7,"sprite":"boss_hand_b","pivot":[23,23],"z":-3},
+    {"name":"handF","parent":"body","x":51.7,"y":-25,"sprite":"boss_hand_f","pivot":[23,23.5],"z":7},
+    {"name":"wingB","parent":"body","x":-55.1,"y":-121,"sprite":"boss_wing_b","pivot":[103.8,148.6],"z":-4},
+    {"name":"wingF","parent":"body","x":51.3,"y":-125.8,"sprite":"boss_wing_f","pivot":[10.2,72.6],"z":6}
+  ]
+}

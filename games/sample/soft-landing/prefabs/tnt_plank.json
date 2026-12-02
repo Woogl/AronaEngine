@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "block": {"worn":"tnt_plank_1","cracked":"tnt_plank_2","debris":"debris_wood"},
+    "impact": {},
+    "flash": {},
+    "body": {"density":1,"friction":0.7,"bounce":0.05},
+    "look": {},
+    "tnt": {}
+  },
+  "collider": {"w":220,"h":70},
+  "sprite": "tnt_plank_0",
+  "z": 2
+}

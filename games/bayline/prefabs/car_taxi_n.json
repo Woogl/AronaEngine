@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "car_taxi",
-  "components": {"look":{"angle":270}},
-  "collider": {"w":50,"h":113}
-}

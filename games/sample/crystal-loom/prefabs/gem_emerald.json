@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "gem_base",
+  "components": {"gem":{"kind":2}},
+  "sprite": "gem_emerald"
+}

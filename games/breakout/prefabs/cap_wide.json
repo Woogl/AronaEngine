@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "capsule",
-  "components": {"wide":{}},
-  "sprite": "cap_wide"
-}

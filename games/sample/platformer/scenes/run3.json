@@ -1,0 +1,60 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "world": {"width":12000,"height":320,"background":"#2b1b4f"},
+  "vars": {"hp":100,"coins":0,"score":0,"dist":0,"camZoom":1.1,"course":3,"speed":260,"topSpeed":330},
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "#": {
+        "solid": true,
+        "sprite": "sand",
+        "autotile": {
+          "rules": [
+            {"if":"00*0","sprite":"sand_top_lr"},
+            {"if":"0**0","sprite":"sand_top_l"},
+            {"if":"00**","sprite":"sand_top_r"},
+            {"if":"0***","sprite":"sand_top"},
+            {"if":"*0*0","sprite":"sand_lr"},
+            {"if":"***0","sprite":"sand_l"},
+            {"if":"*0**","sprite":"sand_r"}
+          ]
+        }
+      },
+      "=": {"solid":true,"sprite":"brick"},
+      "-": {"platform":true,"sprite":"ledge"},
+      "^": {"hazard":true,"sprite":"thorn"},
+      "P": {"prefab":"player"},
+      "o": {"prefab":"coin"},
+      "h": {"prefab":"honey"},
+      "H": {"prefab":"bramble"},
+      "e": {"prefab":"foe_c"},
+      "F": {"prefab":"flag"}
+    },
+    "rows": [
+      "                                                                                                                                                                                                                                                                                                                                                                                       ",
+      "                                                                                                                                                                                                                                                                                                                                                                                       ",
+      "                                                                                                                                                                                                                                                                                                                                                                                       ",
+      "                                                                 oo                                                                   o                                    oo                                                                                       oo                                            o                                     oo                             ",
+      "                 o                                              o  o       oo       o                                                o o               oooooooooooo       o  o                                    oo                           o                   o  o                                          o o                   oo              o  o                            ",
+      "                o o      oo      oo         oo                                     o o                           oo         oo                 oo      ------------                                     ooo      o  o      oo         oo      o o                                    oo      oo         oo                                                                             ",
+      "                                                    HHHHH      o    o      ==                      HHHHHHHH                         o   o                                o    o             HHHHHH                                                     HHHHH      o    o                                        o   o      HHHHHH      ==             o    o                           ",
+      "P     oooooooooo   oooooo^^oooooo  ooooeoooo  ooooooooooooooooo      oooooo==oooooo^^^oooooohoooooooooooooooooooo  ooooeoooo  oooooo     oooooo^^oooooo ^^^^^^^^^^ oooooo      oooooohoooooooooooooooooo===oooooo    oooooo  ooooeoooo  oooooo^^^ooooooooooooooooo      oooooohoooooo^^oooooo  ooooeoooo  oooooo     oooooooooooooooooo==oooooohoooooo      ooooooooooooF              ",
+      "################   ##############  #########  #################      ############################################  #########  ######     ################################      ##################################    ######  #########  ##########################      #####################  #########  ######     #################################      ###########################",
+      "################   ##############  #########  #################      ############################################  #########  ######     ################################      ##################################    ######  #########  ##########################      #####################  #########  ######     #################################      ###########################"
+    ]
+  },
+  "bgm": "dash",
+  "backdrop": {
+    "sky": ["#2b1b4f","#8a3a78","#e2685f","#ffb36b"],
+    "stars": {"count":30,"colors":["#fff7d6","#ffd6a5","#c9b6ff"],"size":2},
+    "layers": [
+      {"sprite":"sun","x":330,"y":64,"scale":5,"parallax":0,"gap":4000},
+      {"sprite":"mesa","y":66,"scale":2,"parallax":0.12,"fillBelow":"#3b2358"},
+      {"sprite":"dunes","y":140,"scale":2,"parallax":0.4,"fillBelow":"#6e2f45"}
+    ]
+  },
+  "transition": {"kind":"wipe","seconds":0.5,"color":"#2b1b4f"},
+  "onWin": "finish",
+  "onLose": "result",
+  "camera": {"follow":"cam","lookahead":120,"zoom":"camZoom"}
+}

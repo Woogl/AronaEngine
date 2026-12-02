@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "foe",
-  "components": {"flyer":{},"chaser":{},"foe":{"speed":20,"sight":130},"body":{"look":"lantern","pose":"lantern_d"}},
-  "sprite": "lantern_d",
-  "z": 8
-}

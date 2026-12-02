@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "npc",
-  "components": {"npc":{"who":"fisher"}},
-  "sprite": "fisher_d0"
-}

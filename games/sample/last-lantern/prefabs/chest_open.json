@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"lifespan":{"ticks":60},"unlit":{}},
+  "collider": {"w":14,"h":8},
+  "sprite": "chest_opening",
+  "z": 2
+}

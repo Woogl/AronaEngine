@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"walker":{},"walker_b":{},"height":{"tall":62},"look":{}},
+  "collider": {"shape":"circle","w":22,"h":22},
+  "sprite": "walker_b_idle"
+}

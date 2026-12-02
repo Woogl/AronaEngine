@@ -1,5 +1,5 @@
-// 커뮤니티 게임 검사 (`npm run community`, check·CI 에서 실행): community/<id>/ (다른 사람이 PR 로 올린 게임) 가 목록에 오를 조건.
-//   - game.json: 게시자(author = 올린 사람의 GitHub 아이디)와 플레이어용 태그(tags) 필수. 샘플 게임(games/)은 author 를 쓰지 않는다
+// 커뮤니티 게임 검사 (`npm run community`, check·CI 에서 실행): games/community/<id>/ (다른 사람이 PR 로 올린 게임) 가 목록에 오를 조건.
+//   - game.json: 게시자(author = 올린 사람의 GitHub 아이디)와 플레이어용 태그(tags) 필수. 샘플 게임(games/sample/)은 author 를 쓰지 않는다
 //   - CREDITS.md: 그림·소리·모델 파일마다 "- <경로>: <라이선스> (<출처 주소>)" 한 줄. 라이선스는 ALLOWED_LICENSES 만, 직접 만들지 않았으면 출처 주소 필수
 //   - 크기: 파일 하나·폴더 전체 상한 (저장소와 배포 페이지가 무거워지지 않게)
 //   - 폴더 안에 심볼릭 링크를 두지 않는다 (빌드가 폴더 밖 파일을 끌어오지 않게)
@@ -82,9 +82,9 @@ export function communityErrors(base = "."): string[] {
     } catch {
       continue; // JSON 오류는 layout·assemble 이 알린다
     }
-    if (g.root !== "community") {
-      // 샘플(games/)과 로컬 전용(games-local/)은 커뮤니티 규칙 대상이 아니다
-      if (def.author !== undefined) errs.push(`${where}/game.json: author 는 커뮤니티 게임(community/)만 쓴다`);
+    if (g.root !== "games/community") {
+      // 샘플(games/sample/)과 로컬 전용(games/local/)은 커뮤니티 규칙 대상이 아니다
+      if (def.author !== undefined) errs.push(`${where}/game.json: author 는 커뮤니티 게임(games/community/)만 쓴다`);
       continue;
     }
     if (typeof def.author !== "string" || !GITHUB_LOGIN.test(def.author)) errs.push(`${where}/game.json: 게시자 "author" 에 올리는 사람의 GitHub 아이디를 쓴다 (지금 ${JSON.stringify(def.author ?? null)})`);
@@ -105,9 +105,9 @@ export function scopeErrors(changed: string[], added: string[], login?: string, 
   if (added.length === 0) return [];
   if (added.length > 1) return [`새 커뮤니티 게임은 PR 하나에 하나씩 올린다 (지금 ${added.join(", ")})`];
   const errs: string[] = [];
-  const outside = changed.filter((f) => !f.startsWith(`community/${added[0]}/`));
-  if (outside.length) errs.push(`새 커뮤니티 게임 PR 은 community/${added[0]}/ 만 고친다. 밖의 파일: ${outside.join(", ")} (엔진·검사·다른 게임 변경은 따로 PR 을 연다)`);
-  if (login !== undefined && (typeof author !== "string" || author.toLowerCase() !== login.toLowerCase())) errs.push(`community/${added[0]}/game.json: author 는 PR 을 연 사람의 GitHub 아이디 "${login}" 로 쓴다 (지금 ${JSON.stringify(author ?? null)})`);
+  const outside = changed.filter((f) => !f.startsWith(`games/community/${added[0]}/`));
+  if (outside.length) errs.push(`새 커뮤니티 게임 PR 은 games/community/${added[0]}/ 만 고친다. 밖의 파일: ${outside.join(", ")} (엔진·검사·다른 게임 변경은 따로 PR 을 연다)`);
+  if (login !== undefined && (typeof author !== "string" || author.toLowerCase() !== login.toLowerCase())) errs.push(`games/community/${added[0]}/game.json: author 는 PR 을 연 사람의 GitHub 아이디 "${login}" 로 쓴다 (지금 ${JSON.stringify(author ?? null)})`);
   return errs;
 }
 
@@ -118,11 +118,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const errs = communityErrors();
   if (values.base) {
     const changed = git("diff", "--name-only", values.base, "HEAD");
-    const before = new Set(git("ls-tree", "--name-only", values.base, "community/").map((p) => p.replace(/^community\//, "")));
-    const added = gameFolders(".", ["community"]).map((g) => g.id).filter((id) => !before.has(id));
+    const before = new Set(git("ls-tree", "--name-only", values.base, "games/community/").map((p) => p.replace(/^games\/community\//, "")));
+    const added = gameFolders(".", ["games/community"]).map((g) => g.id).filter((id) => !before.has(id));
     let author: unknown;
     try {
-      if (added.length === 1) author = (JSON.parse(readFileSync(`community/${added[0]}/game.json`, "utf8")) as { author?: unknown }).author;
+      if (added.length === 1) author = (JSON.parse(readFileSync(`games/community/${added[0]}/game.json`, "utf8")) as { author?: unknown }).author;
     } catch {
       /* JSON 오류는 layout·assemble 이 알린다 */
     }
@@ -132,5 +132,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error(`커뮤니티 게임 검사 오류 ${errs.length}개 (CONTRIBUTING.md):\n` + errs.map((e) => `  - ${e}`).join("\n"));
     process.exit(1);
   }
-  console.log(`커뮤니티 게임 검사 OK (${gameFolders(".", ["community"]).length}개)`);
+  console.log(`커뮤니티 게임 검사 OK (${gameFolders(".", ["games/community"]).length}개)`);
 }

@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "fighter": {"hp":60,"maxHp":60,"kind":"thug","armor":1},
+    "fsm": {"state":"idle"},
+    "foe": {},
+    "height": {},
+    "thug": {}
+  },
+  "collider": {"w":52,"h":18},
+  "sprite": "thug_idle",
+  "children": [{"prefab":"shadow","offset":{"x":0,"y":0}}]
+}

@@ -1,4 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"soul":{"name":"흡혈 눈","text":"적을 쓰러뜨리면 가끔 체력을 되찾는다","foe":"eye","effect":"leech","power":0.3}}
-}

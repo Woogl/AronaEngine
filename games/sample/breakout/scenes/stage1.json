@@ -1,0 +1,43 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "vars": {"stage":1,"serveIn":0,"armed":0,"rally":0,"combo":0,"wideT":0,"laserT":0,"slowT":0,"score":0,"lives":3},
+  "initial": [{"prefab":"paddle","pos":{"x":240,"y":600}}],
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "r": {"prefab":"brick_red"},
+      "o": {"prefab":"brick_orange"},
+      "y": {"prefab":"brick_yellow"},
+      "g": {"prefab":"brick_green"},
+      "b": {"prefab":"brick"},
+      "T": {"prefab":"brick_tough"},
+      "B": {"prefab":"brick_bomb"},
+      "S": {"prefab":"brick_steel"}
+    },
+    "rows": [
+      "...............",
+      "...............",
+      "...............",
+      "rrrrrrrrrrrrrrr",
+      "ooooooooooooooo",
+      "yyyyyyyBByyyyyy",
+      "ggggggggggggggg",
+      "bbbbbbbbbbbbbbb",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "..............."
+    ]
+  },
+  "transition": {"kind":"pixelate","seconds":0.8,"color":"#021a24"},
+  "onLose": "gameover",
+  "onWin": "stage2"
+}

@@ -1,0 +1,35 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "initial": [
+    {"prefab":"space","pos":{"x":0,"y":0}},
+    {"prefab":"ground","pos":{"x":480,"y":865}},
+    {"prefab":"bush","pos":{"x":-155,"y":795}},
+    {"prefab":"bush","pos":{"x":55,"y":795}},
+    {"prefab":"bush","pos":{"x":1035,"y":795}},
+    {"prefab":"pad","pos":{"x":480,"y":795}},
+    {"prefab":"metal_tall","pos":{"x":345,"y":760}},
+    {"prefab":"metal_tall","pos":{"x":615,"y":760}},
+    {"prefab":"glass_plank","pos":{"x":480,"y":655}},
+    {"prefab":"alien_beige","pos":{"x":425,"y":587}},
+    {"prefab":"wood_post","pos":{"x":540,"y":510}},
+    {"prefab":"stone_sq","pos":{"x":540,"y":365}},
+    {"prefab":"flag","pos":{"x":730,"y":795}},
+    {"prefab":"cursor","pos":{"x":480,"y":450}}
+  ],
+  "vars": {
+    "level": 7,
+    "par": 1,
+    "next": "level8",
+    "hint": "유리는 세게 맞으면 깨져요",
+    "cuts": 0,
+    "phase": 0,
+    "timer": 0,
+    "calm": 0,
+    "stars": 0,
+    "notice": ""
+  },
+  "backdrop": {
+    "sky": ["#8fd3ff","#d8f2ff"],
+    "layers": [{"sprite":"grass","y":830,"parallax":1,"gap":0,"fillBelow":"#7a5a3a"}]
+  }
+}

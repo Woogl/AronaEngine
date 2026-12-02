@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"achievement_part":{"part":"icon"},"screen":{},"pop_in":{},"tween":{},"look":{"alpha":0}},
+  "color": "#0000",
+  "z": 11,
+  "collider": {"w":28,"h":28}
+}

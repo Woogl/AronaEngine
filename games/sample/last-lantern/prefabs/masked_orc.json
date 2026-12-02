@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"foe":{"hp":80,"maxHp":80,"dmg":12,"speed":48,"xp":3,"knock":0.5}},
+  "collider": {"w":12,"h":8},
+  "sprite": "dungeon_masked_orc_run",
+  "facing": -1,
+  "z": 4
+}

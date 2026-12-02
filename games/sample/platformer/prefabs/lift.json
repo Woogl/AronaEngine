@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"platform":{},"shuttle":{"vx":0,"vy":36,"turnTicks":70,"ticks":0}},
+  "collider": {"w":64,"h":12},
+  "sprite": "lift"
+}

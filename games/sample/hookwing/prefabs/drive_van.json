@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "van",
+  "components": {"driver":{"long":98},"look":{}}
+}

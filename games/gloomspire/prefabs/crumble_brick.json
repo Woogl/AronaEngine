@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"crumble":{}},
-  "collider": {"w":32,"h":64},
-  "sprite": "crumble_brick",
-  "z": 3
-}

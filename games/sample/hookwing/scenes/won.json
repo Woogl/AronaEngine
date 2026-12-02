@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "camera": {"follow":"lookout","orbit":{"distance":3000,"pitch":30,"yaw":"titleYaw","fov":48}},
+  "initial": [{"prefab":"ground","pos":{"x":11160,"y":11160}},{"prefab":"lookout","pos":{"x":11160,"y":11160}}],
+  "systems": [
+    {"use":"pan","with":{"yaw":"titleYaw","rate":6}},
+    {"use":"sceneChange","with":{"action":"start","scene":"title"}}
+  ],
+  "hud": [
+    {"text":"오늘 배달 끝!","x":480,"y":150,"align":"center","size":64,"color":"#86efac"},
+    {"text":"소포 {parcels}개 · 보석 {gems}개 · {seconds}초 남김","x":480,"y":240,"align":"center","size":32},
+    {"text":"최고 기록 {best}초","x":480,"y":292,"align":"center","size":22,"color":"#fff3b0"},
+    {"text":"{@again}","x":480,"y":460,"align":"center","size":24}
+  ],
+  "result": "won",
+  "bgm": "title"
+}

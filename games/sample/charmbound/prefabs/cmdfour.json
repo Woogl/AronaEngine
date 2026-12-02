@@ -1,0 +1,1 @@
+{"$schema":"../../../../schema/parts/prefabs.schema.json","extends":"cmd","components":{"button":{"emit":"cmdfour"}}}

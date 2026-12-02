@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "lord",
+  "components": {"lord":{"down":"gfrogDown"},"body":{"look":"gfrog","pose":"gfrog_d"}},
+  "collider": {"w":28,"h":24},
+  "sprite": "gfrog_idle"
+}

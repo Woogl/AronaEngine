@@ -46,7 +46,7 @@ export function gameContract(game: GameModule, opts: { bot: string; ticks?: numb
   test(`[${def.id}] 게임 정의가 유효하다`, () => assert.deepEqual(validateDef(def, systems), []));
   test(`[${def.id}] 안 쓰이는 컴포넌트가 없다`, () => {
     const folder = gameFolder(def.id, fileURLToPath(new URL("../../", import.meta.url)));
-    assert.ok(folder, `게임 폴더 ${def.id} 가 games/·community/ 에 없다`);
+    assert.ok(folder, `게임 폴더 ${def.id} 가 games/<분류>/ 에 없다`);
     const code = readdirSync(folder.dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".gen.ts")).map((f) => readFileSync(`${folder.dir}/${f}`, "utf8"));
     assert.deepEqual(unusedComponents(def, systems, code.join("\n")), []);
   });

@@ -1,7 +1,7 @@
 // 게임 페이지의 콘텐츠 보안 정책(CSP, <meta http-equiv>): 게임 코드가 엔진이 쓰는 것 밖으로 나가지 못하게 브라우저가 막는다.
 //   - 스크립트는 빌드가 넣은 인라인 스크립트(해시로 고정)만. eval·new Function·나중에 끼워 넣은 스크립트는 실행되지 않는다 (번들이 WASM 을 쓰면 WASM 컴파일만 허용: wasm-unsafe-eval)
 //   - 네트워크는 엔진이 쓰는 data:·blob: 와 플레이 기록 수집 서버(있을 때)만. 다른 주소로 fetch·WebSocket·이미지 요청을 못 보낸다
-// 같은 사이트(GitHub Pages 한 출처)에서 커뮤니티 게임(community/<id>)도 돌기 때문에 모든 게임 페이지에 같은 정책을 건다. GitHub Pages 는 응답 헤더를 못 바꾸므로 meta 로 넣는다.
+// 같은 사이트(GitHub Pages 한 출처)에서 커뮤니티 게임(games/community/<id>)도 돌기 때문에 모든 게임 페이지에 같은 정책을 건다. GitHub Pages 는 응답 헤더를 못 바꾸므로 meta 로 넣는다.
 import { createHash } from "node:crypto";
 
 /** html 안 인라인 <script>…</script> 본문들 (게임 번들은 <script type="module">, src 가 있는 script 는 빼고). 빌드가 만든 페이지라 본문 속 </script 는 이미 <\/script 로 바뀌어 있다 */

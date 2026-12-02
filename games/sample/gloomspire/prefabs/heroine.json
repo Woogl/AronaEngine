@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "npc",
+  "components": {"npc":{"who":"heroine"},"hint":{"text":"다리지기 리아 · ↑ 말 걸기"}},
+  "sprite": "heroine_idle"
+}

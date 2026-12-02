@@ -1,6 +1,6 @@
-// 게임 폴더 구조 검사기 (`npm run layout`, CI 에서 실행): games/<id>/ (샘플) 와 community/<id>/ (커뮤니티 게임, 출처 표기 CREDITS.md 가 더 필수). 규칙은 docs/reference/game-folder.md.
+// 게임 폴더 구조 검사기 (`npm run layout`, CI 에서 실행): games/sample/<id>/ (샘플)·games/community/<id>/ (커뮤니티 게임, 출처 표기 CREDITS.md 가 더 필수). 규칙은 docs/reference/game-folder.md.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { GAME_ROOTS } from "../engine/test/game-dirs.ts";
 import { fileURLToPath } from "node:url";
 import { AUDIO_DIR, AUDIO_EXTS, COMPONENTS_FILE, GEN_FILE, SYSTEMS_FILE, IMAGES_DIR, MAPS_DIR, MODELS_DIR, MODEL_EXTS, PART_DIRS, PART_NAME } from "./assemble.ts";
@@ -18,15 +18,14 @@ export const optionalFiles = ["systems.ts", "thumbnail.png", GEN_FILE, COMPONENT
 export const optionalDirs: readonly string[] = [...PART_DIRS, MAPS_DIR, IMAGES_DIR, MODELS_DIR, AUDIO_DIR];
 
 /** 규칙 위반 목록을 돌려준다 (없으면 []). */
-/** gamesDir 아래 게임 폴더들의 구조. community: 커뮤니티 게임 폴더(community/)라 CREDITS.md 가 더 필수 */
-export function checkLayout(gamesDir = "games", community = false): string[] {
+/** gamesDir 아래 게임 폴더들의 구조. community: 커뮤니티 게임 폴더(games/community/)라 CREDITS.md 가 더 필수 */
+export function checkLayout(gamesDir = "games/sample", community = false): string[] {
   const errs: string[] = [];
   if (!existsSync(gamesDir)) return [`${gamesDir}/ 폴더가 없음`];
-  const top = community ? "community/" : "games/";
   for (const id of readdirSync(gamesDir).sort()) {
     const dir = join(gamesDir, id);
     if (!statSync(dir).isDirectory()) {
-      errs.push(`${gamesDir}/${id}: ${top} 에는 게임 폴더만 둔다`);
+      errs.push(`${gamesDir}/${id}: ${gamesDir}/ 에는 게임 폴더만 둔다`);
       continue;
     }
     if (!GAME_ID.test(id)) errs.push(`${gamesDir}/${id}: 게임 id 는 소문자·숫자·'-' 만 쓴다`);
@@ -64,10 +63,15 @@ export function checkLayout(gamesDir = "games", community = false): string[] {
   return errs;
 }
 
-/** 저장소의 모든 게임 폴더 (games/·community/) 구조 + 두 곳 사이 id 겹침 (같은 id 면 dist/<id>.html·댓글 토론이 겹친다) */
+/** 저장소의 모든 게임 폴더 (games/sample·community·local) 구조 + 분류 폴더 사이 id 겹침 (같은 id 면 dist/<id>.html·댓글 토론이 겹친다). games/ 바로 아래에는 분류 폴더만 둔다 */
 export function checkAllLayouts(base = "."): string[] {
-  const roots = GAME_ROOTS.filter((r) => r === "games" || existsSync(join(base, r)));
-  const errs = roots.flatMap((r) => checkLayout(join(base, r), r === "community"));
+  const kinds = GAME_ROOTS.map((r) => r.slice("games/".length));
+  const stray = existsSync(join(base, "games")) ? readdirSync(join(base, "games")).filter((k) => !kinds.includes(k)) : [];
+  const roots = GAME_ROOTS.filter((r) => r === GAME_ROOTS[0] || existsSync(join(base, r)));
+  const errs = [
+    ...stray.map((k) => `games/${k}: games/ 에는 분류 폴더(${kinds.join("·")})만 둔다. 게임은 games/<분류>/<id>/`),
+    ...roots.flatMap((r) => checkLayout(join(base, r), r === "games/community")),
+  ];
   const seen = new Map<string, string>();
   for (const r of roots)
     for (const id of existsSync(join(base, r)) ? readdirSync(join(base, r)) : []) {
@@ -79,7 +83,7 @@ export function checkAllLayouts(base = "."): string[] {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const errs = process.argv[2] ? checkLayout(process.argv[2], basename(process.argv[2]) === "community") : checkAllLayouts();
+  const errs = process.argv[2] ? checkLayout(process.argv[2], process.argv[2].replaceAll("\\", "/").replace(/\/$/, "") === "games/community") : checkAllLayouts();
   if (errs.length) {
     console.error(`게임 폴더 구조 오류 ${errs.length}개:\n` + errs.map((e) => `  - ${e}`).join("\n"));
     process.exit(1);

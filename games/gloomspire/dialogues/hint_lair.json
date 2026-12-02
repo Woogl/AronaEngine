@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/dialogues.schema.json",
-  "lines": [
-    {"speaker":"다리지기 리아","text":"이제 남은 건 첨탑 꼭대기야. 대회랑 꼭대기 회랑의 살점 막을 단검으로 뚫고 올라가."},
-    {"speaker":"다리지기 리아","text":"어둠의 군주를 쓰러뜨리고 돌아와. 기다릴게."}
-  ]
-}

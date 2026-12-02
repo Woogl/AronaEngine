@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "result": "won",
+  "initial": [],
+  "systems": [{"use":"sceneChange","with":{"action":["start","click"],"scene":"title","afterTicks":60}}],
+  "hud": [
+    {"text":"잿불 맹세를 지켰다","x":480,"y":220,"align":"center","size":48,"color":"#ffd9a0"},
+    {"text":"골짜기의 해골들이 마침내 잠들었다","x":480,"y":280,"align":"center","size":22},
+    {"text":"{@toTitle}","x":480,"y":460,"align":"center","size":18}
+  ],
+  "bgm": "dawn"
+}

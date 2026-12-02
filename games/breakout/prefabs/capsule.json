@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"capsule":{}},
-  "collider": {"w":26,"h":13},
-  "vel": {"x":0,"y":120},
-  "sprite": "cap_wide"
-}

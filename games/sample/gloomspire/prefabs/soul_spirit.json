@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "soul": {
+      "name": "혼령 방패",
+      "text": "둘레를 도는 혼령 둘이 닿는 적을 벤다",
+      "active": 1,
+      "foe": "spirit",
+      "shot": "ward",
+      "count": 2,
+      "speed": 0,
+      "spread": 0,
+      "cooldown": 240
+    }
+  }
+}

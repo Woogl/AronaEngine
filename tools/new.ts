@@ -1,5 +1,5 @@
 // 새 게임 만들기 (`npm run new -- <id> [--title "제목"] [--community --author <GitHub 아이디>]`): 바로 `npm run check` 를 통과하는 빈 템플릿 게임 폴더를 만든다.
-//   - --community: 샘플(games/) 대신 커뮤니티 게임(community/<id>/, CONTRIBUTING.md)으로 만든다. game.json author 와 출처 표기 CREDITS.md 가 함께 생긴다
+//   - --community: 샘플(games/sample/) 대신 커뮤니티 게임(games/community/<id>/, CONTRIBUTING.md)으로 만든다. game.json author 와 출처 표기 CREDITS.md 가 함께 생긴다
 //   - 타이틀 씬 + 움직이는 자리표시 플레이어, 교체용 자리표시 그림·소리. 다른 게임을 복사하지 않고, 필요한 기능 모듈은 game.json systems 의 use 로 켠다
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -20,10 +20,10 @@ export interface CommunityOpts {
 /** 빈 템플릿: 게임이 check·smoke 를 통과하는 데 필요한 것만. 그림·소리는 눈에 띄는 자리표시라 바꿔야 한다 */
 function templateFiles(id: string, title: string, community?: CommunityOpts): Record<string, string> {
   const json = (v: unknown) => formatJson(v);
-  const part = (dir: string) => `../../../schema/parts/${dir}.schema.json`;
+  const part = (dir: string) => `../../../../schema/parts/${dir}.schema.json`;
   return {
     "game.json": json({
-      $schema: "../../schema/game.schema.json",
+      $schema: "../../../schema/game.schema.json",
       schemaVersion: SCHEMA_VERSION,
       id,
       title,
@@ -68,24 +68,24 @@ function templateFiles(id: string, title: string, community?: CommunityOpts): Re
     }),
     "index.ts": `// 게임 모듈 진입점 (헤드리스/테스트/CLI 용). 모든 게임은 { def, systems, bots } 를 export 한다.
 import json from "./game.gen.json" with { type: "json" };
-import type { GameDef } from "../../engine/sim/types.ts";
+import type { GameDef } from "../../../engine/sim/types.ts";
 export { systems } from "./systems.gen.ts";
 export { bots } from "./bots.ts";
 export const def = json as GameDef;
 `,
     "main.ts": `import def from "./game.gen.json" with { type: "json" };
-import { boot } from "../../engine/browser/browser.ts";
-import type { GameDef } from "../../engine/sim/types.ts";
+import { boot } from "../../../engine/browser/browser.ts";
+import type { GameDef } from "../../../engine/sim/types.ts";
 import { systems } from "./systems.gen.ts";
 
 boot(def as GameDef, systems);
 `,
     "systems.ts": `// ${title.replace(/\s+/g, " ")} 전용 시스템 (게임 규칙). 빌트인·기능 모듈은 game.json systems 의 use 로만 켠다 (조립이 systems.gen.ts 에서 합친다).
-import type { SystemRegistry } from "../../engine/sim/types.ts";
+import type { SystemRegistry } from "../../../engine/sim/types.ts";
 
 // 게임 규칙 예시 (ctx 멤버는 schema/api.md). game.json 에 vars.score 와 overlap 이벤트를 두고
 // systems 에 { "use": "collect", "with": { "on": "pickup" } } 로 켠다:
-//   import { ref, system } from "../../engine/sim/params.ts";
+//   import { ref, system } from "../../../engine/sim/params.ts";
 //   import { V, vars } from "./components.gen.ts";
 //   const collect = system({ on: ref("event") }, "on 이벤트(a=플레이어, b=코인)마다 b 를 지우고 score+1", (ctx, p) => {
 //     for (const { b } of ctx.events(p.on)) {
@@ -98,7 +98,7 @@ import type { SystemRegistry } from "../../engine/sim/types.ts";
 export const systems: SystemRegistry = {};
 `,
     "bots.ts": `// 플레이테스트 봇 (하한 → 상한 순). 타이틀(플레이어가 없는 씬)에서는 start 로 시작한다. 게임 규칙을 만들면 숙련 봇으로 바꾼다.
-import type { Policy } from "../../engine/sim/headless.ts";
+import type { Policy } from "../../../engine/sim/headless.ts";
 
 /** 시작만 누르고 아무것도 안 함 */
 export const idle: Policy = (s) => (s.scene === "title" ? ["start"] : []);
@@ -121,10 +121,10 @@ export const bots = { idle, wander };
     [`${id}.test.ts`]: `// 게임 계약 테스트. 게임 규칙을 만들면 이겨야 하는 조건·져야 하는 조건을 테스트로 더한다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { runHeadless } from "../../engine/sim/headless.ts";
-import { gameContract } from "../../engine/test/contract.ts";
-import { has } from "../../engine/sim/components.ts";
-import { entities } from "../../engine/sim/ecs.ts";
+import { runHeadless } from "../../../engine/sim/headless.ts";
+import { gameContract } from "../../../engine/test/contract.ts";
+import { has } from "../../../engine/sim/components.ts";
+import { entities } from "../../../engine/sim/ecs.ts";
 import { C } from "./components.gen.ts";
 import * as game from "./index.ts";
 
@@ -142,13 +142,13 @@ test("조작: 시작 후 right 를 누르면 플레이어가 오른쪽으로 움
   };
 }
 
-/** root 아래 games/<id> (community 면 community/<id>) 에 빈 템플릿 게임을 만든다. 만든 파일 목록을 돌려준다 */
+/** root 아래 games/sample/<id> (community 면 games/community/<id>) 에 빈 템플릿 게임을 만든다. 만든 파일 목록을 돌려준다 */
 export function newGame(root: string, id: string, title?: string, community?: CommunityOpts): string[] {
   if (!GAME_ID.test(id)) throw new Error(`게임 id "${id}": 소문자·숫자·'-' 만 쓴다`);
   const taken = gameFolder(id, root);
   if (taken) throw new Error(`${taken.root}/${id} 가 이미 있다`);
-  const dst = join(root, community ? "community" : "games", id);
-  if (existsSync(dst)) throw new Error(`${community ? "community" : "games"}/${id} 폴더가 이미 있다`); // game.json 이 없는 폴더도 덮어쓰지 않는다
+  const dst = join(root, community ? "games/community" : "games/sample", id);
+  if (existsSync(dst)) throw new Error(`${community ? "games/community" : "games/sample"}/${id} 폴더가 이미 있다`); // game.json 이 없는 폴더도 덮어쓰지 않는다
   const made: string[] = [];
   try {
     for (const [rel, text] of Object.entries(templateFiles(id, title ?? id, community))) {
@@ -169,7 +169,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const id = positionals[0];
   if (!id) throw new Error('사용법: npm run new -- <id> [--title "제목"] [--community --author <GitHub 아이디>]');
   if (values.community && !GITHUB_LOGIN.test(values.author?.trim() ?? "")) throw new Error("--community 는 --author <GitHub 아이디> 가 필요하다 (PR 을 여는 계정)");
-  const dir = `${values.community ? "community" : "games"}/${id}`;
+  const dir = `${values.community ? "games/community" : "games/sample"}/${id}`;
   newGame(".", id, values.title, values.community ? { author: (values.author ?? "").trim() } : undefined);
   const errs = assembleAll();
   if (errs.length) {

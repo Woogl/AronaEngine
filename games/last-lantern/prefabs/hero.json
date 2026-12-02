@@ -1,8 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"player":{},"cam":{},"hero":{}},
-  "collider": {"w":10,"h":8},
-  "facing": 1,
-  "z": 5,
-  "children": [{"prefab":"lantern","offset":{"x":7,"y":-4}}]
-}

@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":0,"tall":82},
+    "look": {"angle":180,"tint":"#ffffff","mix":0},
+    "block": {},
+    "spot": {"id":"keg","say":"술통 살펴보기"}
+  },
+  "collider": {"w":80,"h":72},
+  "sprite": "keg"
+}

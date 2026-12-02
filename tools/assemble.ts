@@ -1,5 +1,5 @@
 // 게임 정의 조립 (`npm run assemble`, install·test·sim·build·check 앞에서 자동으로 돈다).
-// 게임 폴더(games/<id>·community/<id>)의 game.json + 항목 폴더(prefabs/·scenes/·sprites/ … 의 <이름>.json 하나씩)를 합쳐 그 폴더의 game.gen.json 을 만든다.
+// 게임 폴더(games/<분류>/<id>)의 game.json + 항목 폴더(prefabs/·scenes/·sprites/ … 의 <이름>.json 하나씩)를 합쳐 그 폴더의 game.gen.json 을 만든다.
 // 함께 components.gen.ts (컴포넌트 이름·필드 경로·변수·이벤트 이름 상수)도 만든다.
 // 항목을 파일 하나씩으로 나누면 여러 작업이 다른 프리팹·씬을 고쳐도 충돌하지 않는다. game.gen.json 은 생성물이라 커밋하지 않는다.
 //   npm run assemble            모든 게임 조립
@@ -334,7 +334,7 @@ function resolveAudio(dir: string, def: Record<string, unknown>, errors: string[
   if (Object.keys(audio).length) def.audio = audio;
 }
 
-/** 모든 게임 폴더 경로 (games/<id> 샘플과 community/<id> 커뮤니티 게임, engine/test/game-dirs.ts). base 는 저장소 루트 */
+/** 모든 게임 폴더 경로 (games/sample/<id> 샘플과 games/community/<id> 커뮤니티 게임, engine/test/game-dirs.ts). base 는 저장소 루트 */
 export const gameDirs = (base = ".") => gameFolders(base).map((g) => g.dir);
 
 type LooseSystem = { use?: unknown; with?: unknown };
@@ -382,9 +382,9 @@ export function systemsSource(def: Record<string, unknown>, ownFile: boolean): s
   const mods = usedModules(def);
   return [
     "// 생성물 (npm run assemble, 커밋 안 함): 이 게임의 시스템 목록 = 빌트인 + game.json 이 use 로 켠 기능 모듈만 + 게임 전용 시스템(systems.ts). 모듈을 켜고 끄려면 game.json 의 systems 만 고친다.",
-    'import { builtinSystems } from "../../engine/sim/systems.ts";',
-    'import type { SystemRegistry } from "../../engine/sim/types.ts";',
-    ...mods.map((m) => `import { systems as ${camel(m)} } from "../../modules/${m}/index.ts";`),
+    'import { builtinSystems } from "../../../engine/sim/systems.ts";',
+    'import type { SystemRegistry } from "../../../engine/sim/types.ts";',
+    ...mods.map((m) => `import { systems as ${camel(m)} } from "../../../modules/${m}/index.ts";`),
     ...(ownFile ? ['import { systems as own } from "./systems.ts";'] : []),
     "",
     `export const systems: SystemRegistry = { ${["builtinSystems", ...mods.map(camel), ...(ownFile ? ["own"] : [])].map((n) => `...${n}`).join(", ")} };`,
@@ -440,7 +440,7 @@ const writeIfChanged = (path: string, text: string, check: boolean, errs: string
 };
 
 const requireHere = createRequire(import.meta.url);
-/** games/<id>/systems.ts 의 게임 전용 시스템 (없으면 {}). 읽지 못하면 errs 에 */
+/** games/<분류>/<id>/systems.ts 의 게임 전용 시스템 (없으면 {}). 읽지 못하면 errs 에 */
 function ownSystems(dir: string, errs: string[]): SystemRegistry {
   const path = join(dir, "systems.ts");
   if (!existsSync(path)) return {};
@@ -475,7 +475,7 @@ export function assembleAll(base = ".", check = false, siteEvents?: Record<strin
     const beforeEvents = (src: string) => src.slice(0, src.indexOf("export const E ="));
     const first = componentsSource(def);
     if (!check && (!existsSync(compPath) || beforeEvents(readFileSync(compPath, "utf8")) !== beforeEvents(first))) writeFileSync(compPath, first);
-    const site = siteEvents !== undefined && root === "community";
+    const site = siteEvents !== undefined && root === "games/community";
     const given = site ? siteEvents[id] : undefined;
     const extra = Array.isArray(given) ? given.filter((n): n is string => typeof n === "string") : [];
     const own = site ? {} : ownSystems(dir, errs);
@@ -488,7 +488,7 @@ export function assembleAll(base = ".", check = false, siteEvents?: Record<strin
 /** 커뮤니티 게임마다 게임 전용 이벤트 이름 (배포 빌드에 데이터로 넘긴다, --write-events) */
 export function communityEvents(base = "."): Record<string, string[]> {
   const out: Record<string, string[]> = {};
-  for (const { id, dir } of gameFolders(base, ["community"])) {
+  for (const { id, dir } of gameFolders(base, ["games/community"])) {
     const { def, errors } = assembleGame(dir);
     if (!errors.length) out[id] = ownEventNames(def, ownSystems(dir, []));
   }

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "ui_button",
+  "components": {"card":{"slot":3},"label":{"text":"마법사\n\n불꽃 병을 던진다\n공격이 세다","size":17,"wrap":true,"align":"center"}},
+  "collider": {"w":168,"h":250}
+}

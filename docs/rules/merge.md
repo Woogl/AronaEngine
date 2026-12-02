@@ -15,7 +15,7 @@
 - **AI 가 머지한다 (자동 머지):** 독립 리뷰에서 실제 문제가 없거나 모두 고침 + 검증 약화 없음이 확인된 **뒤에만** 자동 머지를 켠다 (`gh pr merge <번호> --auto --merge`, 방식은 merge commit). CI 를 기다리며 폴링하지 않는다. 켠 뒤 **무엇이든** 다시 push 해야 하면 (리뷰 지적·CI 실패·충돌 해결 merge 포함) 먼저 끄고 (`--disable-auto`, GitHub 는 CI 실패·충돌에도 끄지 않는다) push → 새 diff 리뷰가 깨끗하면 다시 켠다. 사람이 "되돌려" 라고 하면 바로 되돌린다.
 - **머지 직전 재검사** (`recheck.yml`): main 이 바뀌면 자동 머지 대기 PR 을 새 main 과 합쳐 빠른 검사를 다시 돌리고, 깨지면 자동 머지를 끄고 댓글을 단다. 그러면 main 을 받아 고친 뒤 위 순서로 다시 켠다.
 - 머지 뒤 main CI 가 깨지면 그 PR 작성자가 다른 작업보다 먼저 고치는 PR 을 낸다.
-- **커뮤니티 게임 PR** (남이 `community/<id>/` 만 고친 PR) 은 `community-merge.yml` 이 조건을 보고 자동 머지한다. AI 는 남의 커뮤니티 PR 에 자동 머지를 켜지 않고, 남의 코드를 사람의 PC 에서 돌리지 않는다 (자세히는 [debug-ops.md](../reference/debug-ops.md)).
+- **커뮤니티 게임 PR** (남이 `games/community/<id>/` 만 고친 PR) 은 `community-merge.yml` 이 조건을 보고 자동 머지한다. AI 는 남의 커뮤니티 PR 에 자동 머지를 켜지 않고, 남의 코드를 사람의 PC 에서 돌리지 않는다 (자세히는 [debug-ops.md](../reference/debug-ops.md)).
 - 예외 (사람 확인 후 머지, 자동 머지도 확인 뒤에 켠다): `baseline-change` 라벨이 필요한 PR, 방향을 바꾸는 변경 (원칙·큰 구조). 확인을 요청할 때는 **어떤 규칙 때문인지**와 그 규칙에 걸린 변경을 함께 적는다. 로드맵([docs/roadmap.md](../roadmap.md))은 작업에 필요하면 AI 가 고치고 PR 과 알림에 무엇을 바꿨는지 적는다.
 
 배포·댓글·플레이 기록 수집은 [debug-ops.md](../reference/debug-ops.md).

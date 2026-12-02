@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"foe":{"hp":12,"maxHp":12,"dmg":6,"speed":62,"xp":1,"knock":1}},
+  "collider": {"w":10,"h":8},
+  "sprite": "dungeon_imp_run",
+  "facing": -1,
+  "z": 4
+}

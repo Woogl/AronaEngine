@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "bullet",
+  "collider": {"w":6,"h":6},
+  "sprite": "orb_gold"
+}

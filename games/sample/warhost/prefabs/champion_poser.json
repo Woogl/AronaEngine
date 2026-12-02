@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "sprite": "champion_idle_e",
+  "collider": {"shape":"circle","w":26,"h":26},
+  "z": 2
+}

@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "ui_button",
-  "components": {"option":{"what":"skip"},"label":{"text":"건너뛰기"}}
-}

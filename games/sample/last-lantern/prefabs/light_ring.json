@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "lifespan": {"ticks":22},
+    "look": {"scale":0.2,"blend":"add","alpha":1},
+    "unlit": {},
+    "ring": {"size":1,"ticks":22},
+    "glow": {"r":70,"color":"#ffe2a0"}
+  },
+  "collider": {"w":2,"h":2},
+  "sprite": "light_ring",
+  "z": 8
+}
