@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "hero_body",
+  "components": {"player":{},"cam":{},"runner":{},"tether":{}},
+  "facing": 1
+}

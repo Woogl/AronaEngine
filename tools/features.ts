@@ -15,7 +15,7 @@ export interface GameFiles {
   pushInCode: boolean; // 게임 코드(게임 폴더의 *.ts)에 ctx.push( 가 있다 (글자로 찾는 추정: 모듈 안에서 부르는 push 는 못 본다)
 }
 
-/** dir: 게임 폴더 (games/<id> 또는 community/<id>) */
+/** dir: 게임 폴더 (games/<분류>/<id>) */
 export function gameFiles(dir: string): GameFiles {
   const json = (sub: string) => existsSync(`${dir}/${sub}`) && readdirSync(`${dir}/${sub}`).some((f) => f.endsWith(".json"));
   const code = readdirSync(dir)

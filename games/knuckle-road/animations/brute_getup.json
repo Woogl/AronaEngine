@@ -1,8 +1,0 @@
-{
-  "$schema": "../../../schema/parts/animations.schema.json",
-  "rig": "brute",
-  "seconds": 0.35,
-  "loop": false,
-  "ease": "linear",
-  "bones": {"core":{"angle":[[0,-90],[1,0]],"y":[[0,39.8],[0.6,-9.2],[1,0]]}}
-}

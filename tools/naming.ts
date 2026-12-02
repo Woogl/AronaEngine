@@ -56,7 +56,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const errs: string[] = [];
   for (const dir of ["engine", "modules", "tools", ...GAME_ROOTS].filter((d) => existsSync(d))) {
     for (const f of sourceFiles(dir)) {
-      // 게임 폴더(games/·community/)의 파일 이름은 npm run layout 이 정한다 (index.ts, <id>.test.ts …)
+      // 게임 폴더(games/<분류>/)의 파일 이름은 npm run layout 이 정한다 (index.ts, <id>.test.ts …)
       const fe = (GAME_ROOTS as readonly string[]).includes(dir) ? undefined : fileNameError(f);
       if (fe) errs.push(fe);
       errs.push(...namingErrors(f, readFileSync(f, "utf8")));

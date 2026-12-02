@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "exit",
+  "components": {"exit":{"to":"field","x":40,"y":280}}
+}

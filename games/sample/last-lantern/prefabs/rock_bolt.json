@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"bolt":{"dmg":14},"lifespan":{"ticks":300},"glow":{"r":22,"color":"#a07cff"},"unlit":{}},
+  "collider": {"shape":"circle","w":7,"h":7},
+  "sprite": "rock_bolt",
+  "z": 7
+}

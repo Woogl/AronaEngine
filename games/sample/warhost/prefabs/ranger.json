@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "soldier",
+  "components": {
+    "unit": {
+      "hp": 24,
+      "max": 24,
+      "dmg": 11,
+      "reach": 210,
+      "rate": 84,
+      "speed": 50,
+      "aggro": 240,
+      "mass": 1,
+      "shot": "arrow",
+      "splash": 0,
+      "heal": 0,
+      "raise": 0
+    },
+    "archer": {}
+  },
+  "collider": {"shape":"circle","w":13,"h":13},
+  "sprite": "ranger_idle_e"
+}

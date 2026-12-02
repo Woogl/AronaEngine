@@ -1,0 +1,56 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "world": {"width":480,"height":270,"background":"#000"},
+  "initial": [{"prefab":"talk_box","pos":{"x":240,"y":222}},{"prefab":"talk_speaker","pos":{"x":104,"y":176}}],
+  "systems": [
+    {"use":"focus","with":{"confirm":["attack","jump"],"tap":"tap","event":"select"}},
+    {
+      "use": "dialogue",
+      "with": {
+        "advance": ["attack","jump","tap"],
+        "endEvent": "ended",
+        "choice": "talk_choice",
+        "choiceAt": {"x":360,"y":94},
+        "choiceGap": 26,
+        "select": "select",
+        "choiceEvent": "chose"
+      }
+    },
+    {
+      "use": "shop",
+      "with": {
+        "shop": "shop",
+        "money": "jades",
+        "wares": [
+          {"price":30,"gives":"maxHp","amount":1,"once":"shopShard"},
+          {"price":40,"gives":"edgeShop","amount":1,"once":"shopEdge"},
+          {"price":25,"gives":"soulSlots","amount":1,"once":"shopVessel"}
+        ],
+        "thanks": "shop_thanks",
+        "poor": "shop_poor",
+        "sold": "shop_sold",
+        "bye": "shop_bye",
+        "choice": "chose",
+        "buyEvent": "buy"
+      }
+    },
+    {
+      "use": "talk",
+      "with": {
+        "guide": "heroine",
+        "hints": [
+          {"until":"hasWing","say":"hint_wing"},
+          {"until":"hasDash","say":"hint_dash"},
+          {"until":"hasClaw","say":"hint_claw"},
+          {"until":"hasDagger","say":"hint_dagger"}
+        ],
+        "lastHint": "hint_lair",
+        "lines": {"dancer":"shop"},
+        "buy": "buy",
+        "end": "ended"
+      }
+    }
+  ],
+  "widgets": [{"panel":{"w":480,"h":270,"color":"#00000080"},"x":240,"y":135}],
+  "hud": [{"text":"보석 {jades}","x":470,"y":20,"align":"right","size":11,"color":"#62e0c0"}]
+}

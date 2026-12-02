@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "lord",
+  "components": {"lord":{"down":"samuraiDown"},"body":{"look":"samurai","pose":"samurai_d"}},
+  "collider": {"w":24,"h":30},
+  "sprite": "samurai_idle"
+}

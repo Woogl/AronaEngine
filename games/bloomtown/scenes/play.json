@@ -1,4 +1,0 @@
-{
-  "$schema": "../../../schema/parts/scenes.schema.json",
-  "initial": [{"prefab":"cursor","pos":{"x":0,"y":0}},{"prefab":"ghost","pos":{"x":0,"y":0}}]
-}

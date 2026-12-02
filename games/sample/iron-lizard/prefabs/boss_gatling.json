@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"bossgun":{},"gatling":{},"fsm":{"state":"phase1"}},
+  "collider": {"w":1,"h":1},
+  "sprite": "blank"
+}

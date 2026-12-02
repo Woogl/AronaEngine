@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "ui_button",
-  "components": {"option":{"what":"heal"},"label":{"text":"쉬기: 체력 회복"}}
-}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"squad":{"side":2}},
+  "collider": {"w":18,"h":18},
+  "sprite": "foe_banner",
+  "z": 4
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "hero_body",
+  "components": {"ghost":{},"cam":{}},
+  "sprite": "hero_hurt",
+  "vel": {"x":0,"y":-480}
+}

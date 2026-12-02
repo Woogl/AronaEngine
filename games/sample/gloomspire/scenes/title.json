@@ -1,0 +1,49 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "world": {"width":480,"height":288,"background":"#07080a"},
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {"=":{"solid":true,"sprite":"t_stone"},"x":{"solid":true,"sprite":"t_brick"}},
+    "rows": [
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "...............",
+      "===============",
+      "xxxxxxxxxxxxxxx"
+    ]
+  },
+  "initial": [{"prefab":"knight_demo","pos":{"x":150,"y":205}},{"prefab":"crow","pos":{"x":380,"y":209}}],
+  "backdrop": {
+    "sky": ["#0b1416","#14262a","#1f3a3c"],
+    "layers": [
+      {"sprite":"bg_sky","y":0,"parallax":0.02},
+      {"sprite":"bg_clouds","y":0,"parallax":0.06,"drift":6},
+      {"sprite":"bg_mountains","y":30,"parallax":0.1},
+      {"sprite":"bg_lights","y":30,"parallax":0.1},
+      {"sprite":"bg_buildings","y":150,"parallax":0.2},
+      {"sprite":"bg_forest","y":140,"parallax":0.3},
+      {"sprite":"bg_town","y":150,"parallax":0.45,"fillBelow":"#0c1515"}
+    ]
+  },
+  "bgm": "title",
+  "vars": {"area":"title"},
+  "systems": [
+    {"use":"focus","with":{"confirm":["attack","jump","start"],"tap":"tap","event":"choose"}},
+    {"use":"resume","with":{"slot":1,"resume":"resume","fresh":"fresh","start":"gate"}}
+  ],
+  "widgets": [
+    {"button":{"text":"어둠 속으로","emit":"fresh","focused":true,"w":220},"x":240,"y":172},
+    {"button":{"text":"이어하기 · {saveInfo}","emit":"resume","w":220},"x":240,"y":204}
+  ],
+  "hud": [
+    {"text":"GLOOMSPIRE","x":240,"y":78,"align":"center","size":40,"color":"#e8d9a8"},
+    {"text":"글룸스파이어 · 저주받은 첨탑","x":240,"y":102,"align":"center","size":13,"color":"#c0525a"},
+    {"text":"{@controls}","x":240,"y":132,"align":"center","size":11,"color":"#9fb3b0"},
+    {"text":"{@controls2}","x":240,"y":146,"align":"center","size":10,"color":"#9fb3b0"},
+    {"text":"최고 기록 {bestText}","x":240,"y":262,"align":"center","size":10,"color":"#9fb3b0"}
+  ]
+}

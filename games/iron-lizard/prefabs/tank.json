@@ -1,8 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"player":{},"tank":{"hp":6},"gun":{},"blink":{},"life":{}},
-  "collider": {"w":90,"h":42},
-  "sprite": "tank_idle",
-  "facing": 1,
-  "children": [{"prefab":"camrig"}]
-}

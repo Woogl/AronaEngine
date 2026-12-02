@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"rock":{}},
-  "collider": {"w":16,"h":10},
-  "sprite": "rock_a",
-  "z": 2
-}

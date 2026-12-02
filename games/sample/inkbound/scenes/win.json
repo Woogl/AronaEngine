@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "backdrop": {"sky":["#f1e6c8","#e9d9b2","#dcc699"]},
+  "result": "won",
+  "widgets": [{"button":{"text":"처음으로","goto":"title","focused":true},"x":480,"y":470}],
+  "hud": [
+    {"text":"탑 꼭대기에 닿았다","x":480,"y":86,"align":"center","size":40,"color":"#2b2118","shadow":false},
+    {"text":"{floor}층 · 덱을 끝까지 믿었습니다","x":480,"y":128,"align":"center","size":18,"color":"#5a4a3a","shadow":false}
+  ],
+  "initial": [{"prefab":"pic_win","pos":{"x":480,"y":400}}]
+}

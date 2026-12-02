@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"hint":{"text":"{@slideHint}"}},
+  "collider": {"w":48,"h":96},
+  "color": "#0000"
+}

@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"body":{"kind":"fixed","friction":0.8}},
-  "collider": {"w":220,"h":70},
-  "sprite": "metal_plank_0",
-  "z": 1
-}

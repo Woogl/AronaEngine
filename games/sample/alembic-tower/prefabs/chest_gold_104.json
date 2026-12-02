@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":0,"tall":52},
+    "look": {"angle":270,"tint":"#ffffff","mix":0},
+    "block": {},
+    "spot": {"id":"coins","say":"금화 더미 살펴보기"}
+  },
+  "collider": {"w":68,"h":58},
+  "sprite": "chest_gold"
+}

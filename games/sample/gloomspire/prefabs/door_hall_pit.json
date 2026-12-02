@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "door",
+  "components": {"door":{"to":"crypt","entry":3,"id":5,"side":-1}}
+}

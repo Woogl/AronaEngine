@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/sprites.schema.json",
+  "image": "city",
+  "frame": [0,1108,67,57],
+  "smooth": true,
+  "anchor": [33.33,41.33]
+}

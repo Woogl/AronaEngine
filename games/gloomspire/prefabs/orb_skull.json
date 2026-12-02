@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "soul_orb",
-  "components": {"soul_orb":{"soul":"soul_skull"}}
-}

@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../schema/parts/animations.schema.json",
+  "rig": "gunner",
+  "seconds": 0.4,
+  "loop": false,
+  "ease": "linear",
+  "bones": {
+    "handF": {"x":[[0,0],[0.5,8.9],[1,8.9]],"y":[[0,0],[0.5,-11.2],[1,-11.2]]},
+    "weapon": {"angle":[[0,20],[0.5,0],[1,0]]},
+    "body": {"angle":[[0,0],[0.5,-5],[1,-5]]},
+    "head": {"angle":[[0,0],[0.5,4],[1,4]]}
+  }
+}

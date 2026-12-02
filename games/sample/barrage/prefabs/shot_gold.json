@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"shot":{},"owner":{"player":2}},
+  "collider": {"w":4,"h":14},
+  "color": "#fff3a0"
+}

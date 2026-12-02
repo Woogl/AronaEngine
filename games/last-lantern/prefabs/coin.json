@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"gem":{"xp":1,"pull":0},"unlit":{}},
-  "collider": {"w":6,"h":6},
-  "sprite": "dungeon_coin",
-  "z": 2
-}

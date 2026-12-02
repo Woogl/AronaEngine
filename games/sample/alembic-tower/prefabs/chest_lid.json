@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":20,"tall":0},
+    "look": {"angle":0},
+    "lid": {"a":0,"yaw":0},
+    "tilt": {"x":0,"y":0,"z":0,"w":1},
+    "tween": {"ticks":-100000000}
+  },
+  "collider": {"w":0,"h":0},
+  "sprite": "chest_lid_part"
+}

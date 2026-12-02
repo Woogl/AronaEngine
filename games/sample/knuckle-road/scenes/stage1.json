@@ -1,0 +1,37 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "world": {"width":2400,"height":540,"background":"#cdeefe"},
+  "backdrop": {
+    "sky": ["#cdeefe"],
+    "layers": [
+      {"sprite":"bg_forest","y":0,"parallax":1},
+      {"sprite":"prop_sun","x":780,"y":60,"parallax":0.05,"gap":4000},
+      {"sprite":"prop_cloud1","x":0,"y":30,"parallax":0.25,"gap":460,"drift":6,"scale":0.7},
+      {"sprite":"prop_cloud3","x":230,"y":96,"parallax":0.4,"gap":560,"drift":10,"scale":0.55}
+    ]
+  },
+  "vars": {"zone":0,"wave":0,"locked":false,"go":"","banner":"STAGE 1 · 숲길","bossHp":0},
+  "initial": [
+    {"prefab":"camrig","pos":{"x":480,"y":270}},
+    {"prefab":"hero","pos":{"x":180,"y":450},"facing":1},
+    {"prefab":"tree_pine","pos":{"x":80,"y":356}},
+    {"prefab":"tree_small_green1","pos":{"x":324,"y":361}},
+    {"prefab":"tree","pos":{"x":515,"y":356}},
+    {"prefab":"bush1","pos":{"x":743,"y":356}},
+    {"prefab":"tree_long","pos":{"x":918,"y":356}},
+    {"prefab":"tree_small_green_alt2","pos":{"x":1130,"y":350}},
+    {"prefab":"fence","pos":{"x":1379,"y":356}},
+    {"prefab":"tree_small_green3","pos":{"x":1575,"y":358}},
+    {"prefab":"bush_alt1","pos":{"x":1808,"y":356}},
+    {"prefab":"tree_small_green2","pos":{"x":1988,"y":348}},
+    {"prefab":"tree_small_green_alt1","pos":{"x":2205,"y":361}},
+    {"prefab":"bush2","pos":{"x":120,"y":566}},
+    {"prefab":"bush3","pos":{"x":481,"y":566}},
+    {"prefab":"bush_alt2","pos":{"x":879,"y":566}},
+    {"prefab":"tree_small_green_alt3","pos":{"x":1224,"y":566}},
+    {"prefab":"bush2","pos":{"x":1606,"y":566}},
+    {"prefab":"bush3","pos":{"x":2025,"y":566}},
+    {"prefab":"bush_alt2","pos":{"x":2391,"y":566}}
+  ],
+  "bgm": "road"
+}

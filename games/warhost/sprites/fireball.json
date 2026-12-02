@@ -1,5 +1,0 @@
-{
-  "$schema": "../../../schema/parts/sprites.schema.json",
-  "size": {"x":16,"y":16},
-  "shapes": [{"circle":[8,8,7],"color":"#ff7b1c"},{"circle":[9,8,4],"color":"#ffe27a"}]
-}

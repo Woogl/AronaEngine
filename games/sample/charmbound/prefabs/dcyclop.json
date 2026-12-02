@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "lord",
+  "components": {"lord":{"down":"dcyclopDown"},"body":{"look":"dcyclop","pose":"dcyclop_d"}},
+  "collider": {"w":30,"h":32},
+  "sprite": "dcyclop_idle"
+}

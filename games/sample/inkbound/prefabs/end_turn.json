@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"end_turn":{},"label":{"text":"{@endTurn}","size":15,"color":"#f4ead3"}},
+  "collider": {"w":124,"h":44},
+  "color": "#5a3e2b",
+  "z": 6
+}

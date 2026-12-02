@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"gem":{"kind":0,"col":0,"row":0,"matched":false},"look":{"scale":1,"alpha":1}},
+  "collider": {"w":48,"h":48},
+  "z": 2
+}

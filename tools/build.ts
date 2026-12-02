@@ -1,4 +1,4 @@
-// 각 게임(샘플 games/<id> 와 커뮤니티 community/<id>)을 단일 HTML 파일(dist/<game>.html)로 빌드. 서버 없이 더블클릭으로 플레이 가능.
+// 각 게임(샘플 games/sample/<id> 와 커뮤니티 games/community/<id>)을 단일 HTML 파일(dist/<game>.html)로 빌드. 서버 없이 더블클릭으로 플레이 가능.
 // 커뮤니티 게임은 격리 틀(tools/game-page.ts) 안에서 돈다. 게임 페이지마다 콘텐츠 보안 정책(tools/csp.ts)을 걸어 게임 코드가 엔진 밖의 네트워크·스크립트를 쓰지 못하게 한다.
 // 게임 코드는 실행하지 않는다 (esbuild 는 묶기만 하고, 게임 정의는 game.gen.json 을 읽는다). 썸네일(dist/thumbs/<id>.png)은 `npm run thumbs` 가 만든다. 목록 카드와 og:image 가 그 경로를 가리킨다.
 // SITE_URL(예: https://woogl.github.io/AronaEngine/) 을 주면 og:image·og:url 을 절대 주소로 쓴다 (링크 미리보기는 절대 주소가 필요).
@@ -17,7 +17,7 @@ import { escapeHtml, galleryPage, llmsTxt, SITE_TITLE, type GalleryGame } from "
 mkdirSync("dist", { recursive: true });
 const only = process.argv[2];
 const one = only ? gameFolder(only) : undefined;
-if (only && !one) throw new Error(`게임 "${only}" 가 games/·community/ 에 없다`);
+if (only && !one) throw new Error(`게임 "${only}" 가 games/<분류>/ 에 없다`);
 const games: GameFolder[] = (one ? [one] : gameFolders()).filter((g) => existsSync(`${g.dir}/main.ts`));
 if (!only) rmSync(`dist/${PLAY_DIR}`, { recursive: true, force: true }); // 지운 커뮤니티 게임의 옛 본체 제거
 const site = process.env.SITE_URL ? process.env.SITE_URL.replace(/\/?$/, "/") : "";
@@ -31,12 +31,12 @@ const recordsUrl = process.env.ARONA_RECORDS_URL ?? "";
 const define = { ARONA_BUILD: JSON.stringify(buildId()), ARONA_RECORDS: JSON.stringify(recordsUrl) };
 const built: GalleryGame[] = [];
 /** 모든 커뮤니티 게임 id (틀이 커뮤니티 게임 저장 합계를 잴 때 쓴다). 한 게임만 빌드해도 전부 */
-const communityIds = gameFolders(".", ["community"]).map((g) => g.id);
+const communityIds = gameFolders(".", ["games/community"]).map((g) => g.id);
 for (const folder of games) {
   const { id: g, dir } = folder;
   // 커뮤니티 게임은 격리 틀(dist/<id>.html, 댓글) 안 iframe 으로 dist/play/<id>.html 을 연다 (tools/game-page.ts).
   // 틀 안에서는 저장소를 못 써 기록 동의를 기억할 수 없으므로 플레이 기록을 수집하지 않는 빌드로 만든다
-  const community = folder.root === "community";
+  const community = folder.root === "games/community";
   const records = community ? "" : recordsUrl;
   // 게임 정의는 조립 생성물(JSON)을 읽기만 한다: 빌드는 게임 코드를 실행하지 않는다 (배포용 빌드가 커뮤니티 코드를 돌리지 않게, .github/workflows/ci.yml site)
   const def = JSON.parse(readFileSync(`${dir}/${GEN_FILE}`, "utf8")) as GameDef;

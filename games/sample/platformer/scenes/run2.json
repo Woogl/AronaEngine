@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "world": {"width":13312,"height":320,"background":"#f77f00"},
+  "vars": {"hp":100,"coins":0,"score":0,"dist":0,"camZoom":1.1,"course":2,"speed":245,"topSpeed":300},
+  "tilemap": {"tiled":"hills"},
+  "backdrop": {
+    "sky": ["#f77f00","#fcbf49","#ffe5b4"],
+    "layers": [
+      {"sprite":"mountains_dusk","y":104,"scale":4,"parallax":0.05,"fillBelow":"#d68f9b"},
+      {"sprite":"cloud_dusk","y":40,"scale":3,"parallax":0.1,"gap":160,"drift":6},
+      {"sprite":"hill_far_dusk","y":150,"scale":6,"parallax":0.2,"fillBelow":"#e29578"},
+      {"sprite":"hill_near_dusk","y":205,"scale":4,"parallax":0.4,"fillBelow":"#b5677d"},
+      {"sprite":"treeline_dusk","y":226,"scale":3,"parallax":0.7,"fillBelow":"#7d4a68"},
+      {"sprite":"water","y":282,"scale":2,"parallax":1,"drift":14,"fillBelow":"#1d4e89"}
+    ]
+  },
+  "transition": {"kind":"wipe","seconds":0.5,"color":"#7d4a68"},
+  "onWin": "finish",
+  "onLose": "result",
+  "camera": {"follow":"cam","lookahead":120,"zoom":"camZoom"}
+}

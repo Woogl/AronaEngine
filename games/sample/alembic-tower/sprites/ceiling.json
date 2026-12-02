@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../../schema/parts/sprites.schema.json",
+  "solids": [
+    {"shape":"box","size":[720,560,8],"at":[0,0,4],"color":"#2a1f19"},
+    {"shape":"box","size":[720,14,12],"at":[0,-192,-4],"color":"#3b2a20"},
+    {"shape":"box","size":[720,14,12],"at":[0,-96,-4],"color":"#3b2a20"},
+    {"shape":"box","size":[720,14,12],"at":[0,0,-4],"color":"#3b2a20"},
+    {"shape":"box","size":[720,14,12],"at":[0,96,-4],"color":"#3b2a20"},
+    {"shape":"box","size":[720,14,12],"at":[0,192,-4],"color":"#3b2a20"}
+  ]
+}

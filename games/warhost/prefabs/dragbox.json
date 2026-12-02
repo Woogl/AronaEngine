@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"dragbox":{}},
-  "collider": {"w":4,"h":4},
-  "color": "#fff8e044",
-  "z": 5
-}

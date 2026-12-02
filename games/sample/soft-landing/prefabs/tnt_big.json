@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "block": {"worn":"tnt_big_1","cracked":"tnt_big_2","debris":"debris_wood"},
+    "impact": {},
+    "flash": {},
+    "body": {"density":1,"friction":0.7,"bounce":0.05},
+    "look": {},
+    "tnt": {}
+  },
+  "collider": {"w":140,"h":140},
+  "sprite": "tnt_big_0",
+  "z": 2
+}

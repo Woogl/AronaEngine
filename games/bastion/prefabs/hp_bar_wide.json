@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "hp_bar",
-  "components": {"meter":{"w":44}},
-  "collider": {"w":44,"h":5}
-}

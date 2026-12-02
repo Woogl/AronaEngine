@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":25,"tall":125},
+    "look": {"angle":0,"tint":"#ffffff","mix":0},
+    "spot": {"id":"bannerYellow","say":"노란 깃발 살펴보기"}
+  },
+  "collider": {"w":62,"h":60},
+  "color": "#0000"
+}

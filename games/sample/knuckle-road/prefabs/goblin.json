@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "fighter": {"hp":32,"maxHp":32,"kind":"goblin"},
+    "fsm": {"state":"idle"},
+    "foe": {},
+    "height": {},
+    "goblin": {}
+  },
+  "collider": {"w":46,"h":16},
+  "sprite": "goblin_idle",
+  "children": [{"prefab":"shadow","offset":{"x":0,"y":0}}]
+}

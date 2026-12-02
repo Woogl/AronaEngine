@@ -1,0 +1,4 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"soul":{"name":"오우거의 심장","text":"최대 체력 +2","foe":"ogre","effect":"heart","power":2}}
+}

@@ -1,5 +1,5 @@
 // 도시 생성기: 도시 레시피(블록 수·구역·길 문자) → 타일맵 { tileSize, legend, rows } 과 배치(initial) (npm run assemble 이 game.gen.json 에 합친다).
-//   game.json·씬의 "tilemap": { "city": "<이름>" } 이 games/<id>/maps/<이름>.json 을 가리킨다. 그 파일이 원본이고 rows 는 조립할 때마다 seed 로 똑같이 만든다 (sim 은 만들어진 rows 만 읽는다).
+//   game.json·씬의 "tilemap": { "city": "<이름>" } 이 games/<분류>/<id>/maps/<이름>.json 을 가리킨다. 그 파일이 원본이고 rows 는 조립할 때마다 seed 로 똑같이 만든다 (sim 은 만들어진 rows 만 읽는다).
 //   도시: 길로 둘러싸인 블록의 격자. 블록 하나는 lot 칸이고 블록 사이·둘레에 길이 한 칸씩 있다 (전체 가로 = 블록 수 × (lot 가로 + 1) + 1).
 //   길 칸의 문자는 이어진 쪽으로 정한다 (roads 의 열쇠 = 이어진 쪽을 n·e·s·w 순서로 적은 것: "ew" 곧은 길, "nesw" 네거리, "esw" 북쪽이 막힌 세 갈래, "es" 굽은 길).
 //   merge: 이웃한 두 블록 사이의 길 조각을 그 확률로 없애 두 블록을 하나로 만든다 (양 끝이 네거리일 때만: 세 갈래 이상이 남아 길이 모두 이어지고 막다른 길이 없다. 둘레 길은 그대로).

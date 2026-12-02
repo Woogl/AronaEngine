@@ -35,7 +35,7 @@ export function migrateGame(dir: string, write: boolean, migrations: Readonly<Re
         continue;
       }
       // 항목 파일은 첫 줄 "$schema" 를 원래 값 그대로 (없었으면 없이, 새 파일에는 붙인다)
-      const schemaLine = file ? file.schemaLine : `../../../schema/parts/${part}.schema.json`;
+      const schemaLine = file ? file.schemaLine : `../../../../schema/parts/${part}.schema.json`;
       const isObject = typeof value === "object" && value !== null && !Array.isArray(value);
       const body = isObject && schemaLine !== undefined ? { $schema: schemaLine, ...value } : value;
       mkdirSync(sub, { recursive: true });

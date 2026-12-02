@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "foe",
-  "components": {"enemy":{"corpse":"foe_c_cry"}},
-  "sprite": "foe_c_walk"
-}

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "item",
+  "components": {"item":{"kind":1},"lifespan":{"ticks":600}},
+  "sprite": "gem_heal"
+}

@@ -1,0 +1,475 @@
+{
+  "$schema": "../../../schema/game.schema.json",
+  "schemaVersion": 6,
+  "id": "platformer",
+  "title": "Arona Run",
+  "description": "저절로 달리는 아로나가 뛰고 미끄러지며 코인을 모으고, 꿀단지로 체력을 채워 끝까지 달리는 러너.",
+  "tags": ["러너","액션","횡스크롤","픽셀 그래픽","귀여운","캐주얼"],
+  "tickRate": 60,
+  "world": {"width":14016,"height":320,"background":"#a9e4ff"},
+  "view": {"width":480,"height":320},
+  "camera": {"follow":"cam","lookahead":120},
+  "pointer": true,
+  "actions": {
+    "jump": {"keys":["ArrowUp","w"," ","z","Enter"],"pad":["A"],"label":"{@btnJump}"},
+    "slide": {"keys":["ArrowDown","s","x","Shift"],"pad":["B"],"label":"{@btnSlide}"},
+    "left": {"keys":["ArrowLeft","a"]},
+    "right": {"keys":["ArrowRight","d"]},
+    "pause": {"keys":["Escape","p"],"pad":["Start"],"label":"{@btnPause}"},
+    "tap": {"keys":[],"mouse":["left"]}
+  },
+  "touch": {"move":"none","buttons":["slide","pause"],"leftButtons":["jump"]},
+  "vars": {
+    "camZoom": 1,
+    "coins": 0,
+    "score": 0,
+    "best": 0,
+    "lang": "ko",
+    "dist": 0,
+    "goal": 388,
+    "hp": 100,
+    "hpMax": 100,
+    "speed": 230,
+    "topSpeed": 280,
+    "course": 1,
+    "progress": 0,
+    "coinsTotal": 0,
+    "stompsTotal": 0,
+    "clutch": false,
+    "trophiesSeen": ""
+  },
+  "save": {"vars":["best","progress","lang","coinsTotal","stompsTotal","clutch"]},
+  "achievements": {
+    "first_finish": {"title":"{@achFirst}","text":"{@achFirstText}","var":"progress","goal":1,"icon":"flower"},
+    "all_courses": {"title":"{@achAll}","text":"{@achAllText}","var":"progress","goal":3,"icon":"sun"},
+    "coin_hoarder": {"title":"{@achCoins}","text":"{@achCoinsText}","var":"coinsTotal","goal":500,"icon":"coin"},
+    "stomp_pro": {"title":"{@achStomp}","text":"{@achStompText}","var":"stompsTotal","goal":30,"icon":"thorn"},
+    "high_score": {"title":"{@achScore}","text":"{@achScoreText}","var":"best","goal":3000,"icon":"honey"},
+    "by_a_hair": {"title":"{@achClutch}","text":"{@achClutchText}","var":"clutch","icon":"heart","hidden":true}
+  },
+  "locale": {
+    "langs": ["ko","en"],
+    "var": "lang",
+    "strings": {
+      "shareText": ["Arona Run {score}점","Arona Run: {score} pts"],
+      "tagline": ["저절로 달린다! 뛰고 미끄러지며 끝까지 가자","Auto-running! Jump, slide, and make it to the end"],
+      "help": {
+        "keys": ["점프 ↑·Space (공중에서 한 번 더) · 미끄러지기 ↓","Jump ↑/Space (again in the air) · Slide ↓"],
+        "touch": ["점프 버튼 (공중에서 한 번 더) · 미끄러지기 버튼","Jump button (again in the air) · Slide button"],
+        "pad": ["점프 A (공중에서 한 번 더) · 미끄러지기 B","Jump A (again in the air) · Slide B"]
+      },
+      "helpRope": ["고리로 뛰어오르면 줄을 잡고 흔들려 건넌다","Jump into a ring to grab a rope and swing across"],
+      "paused": ["일시정지","PAUSED"],
+      "resume": ["계속","Resume"],
+      "quit": ["타이틀로","Title"],
+      "btnJump": ["점프","Jump"],
+      "btnSlide": ["슬라이드","Slide"],
+      "btnPause": ["멈춤","Pause"],
+      "start": ["달리기","Run"],
+      "stages": ["코스","Courses"],
+      "language": ["English","한국어"],
+      "pickStage": ["코스 선택","Select a course"],
+      "back": ["뒤로","Back"],
+      "world1": ["초원","Meadow"],
+      "world2": ["노을 언덕","Sunset Hills"],
+      "world3": ["사막","Desert"],
+      "go": ["출발","Go"],
+      "retry": ["다시 달리기","Run again"],
+      "next": ["다음 코스","Next course"],
+      "over": ["아쉬워요!","So close!"],
+      "clear": ["코스 완주!","Course complete!"],
+      "score": ["점수 {score}","SCORE {score}"],
+      "bestScore": ["최고 {best}","BEST {best}"],
+      "trophies": ["업적","Achievements"],
+      "achFirst": ["첫 완주","First Finish"],
+      "achFirstText": ["초원 코스 끝까지 달리기","Finish the Meadow course"],
+      "achAll": ["세 코스 정복","Course Master"],
+      "achAllText": ["세 코스 모두 깨기","Clear all three courses"],
+      "achCoins": ["동전 부자","Coin Hoarder"],
+      "achCoinsText": ["동전 합쳐서 500개 모으기","Collect 500 coins in total"],
+      "achStomp": ["밟기 달인","Stomp Pro"],
+      "achStompText": ["적 합쳐서 30번 밟기","Stomp 30 foes in total"],
+      "achScore": ["고득점","High Scorer"],
+      "achScoreText": ["한 판에 3000점 넘기기","Score 3000 in one run"],
+      "achClutch": ["아슬아슬","By a Hair"],
+      "achClutchText": ["체력 20 미만으로 골인","Reach the goal under 20 HP"]
+    }
+  },
+  "share": {"text":"{@shareText}"},
+  "ghost": {"tag":"player","finish":"clear"},
+  "startScene": "title",
+  "backdrop": {
+    "sky": ["#4cc9f0","#a9e4ff","#e0f7ff"],
+    "layers": [
+      {"sprite":"mountains","y":96,"scale":4,"parallax":0.05,"fillBelow":"#a3bde3"},
+      {"sprite":"cloud","y":30,"scale":3,"parallax":0.1,"gap":140,"drift":6},
+      {"sprite":"cloud","y":90,"scale":2,"parallax":0.2,"gap":230,"drift":10},
+      {"sprite":"hill_far","y":150,"scale":6,"parallax":0.2,"fillBelow":"#b7e4d4"},
+      {"sprite":"hill_near","y":205,"scale":4,"parallax":0.4,"fillBelow":"#86d19d"},
+      {"sprite":"treeline","y":226,"scale":3,"parallax":0.7,"fillBelow":"#4f9e6a"},
+      {"sprite":"water","y":282,"scale":2,"parallax":1,"drift":14,"fillBelow":"#1d4e89"}
+    ]
+  },
+  "bgm": "level",
+  "music": {
+    "dash": {
+      "bpm": 168,
+      "voices": [
+        {
+          "wave": "square",
+          "volume": 0.035,
+          "notes": "A4 - C5 - E5 D5 C5 - A4 - G4 - A4 - - - C5 - E5 - G5 E5 D5 - C5 - D5 - E5 - - - A4 - C5 - E5 D5 C5 - A4 - G4 - E4 - - - F4 - A4 - C5 A4 G4 - E4 - G4 - A4 - - -"
+        },
+        {
+          "wave": "triangle",
+          "volume": 0.13,
+          "notes": "A2 - A2 A2 - A2 E3 - A2 - A2 A2 - A2 G2 - C3 - C3 C3 - C3 G2 - C3 - C3 C3 - C3 E3 - A2 - A2 A2 - A2 E3 - A2 - A2 A2 - A2 G2 - F2 - F2 F2 - F2 C3 - E2 - E2 E2 - E2 A2 -"
+        },
+        {"wave":"sine","volume":0.05,"notes":"- - E4 - - - E4 - - - E4 - - - E4 -"}
+      ]
+    },
+    "title": {
+      "bpm": 100,
+      "voices": [
+        {
+          "wave": "triangle",
+          "volume": 0.1,
+          "notes": "E5 G5 C6 G5 D5 G5 B5 G5 C5 E5 A5 E5 D5 F5 B5 _ E5 G5 C6 G5 F5 A5 C6 A5 E5 G5 C6 E6 D6 _ C6 _"
+        },
+        {
+          "wave": "sine",
+          "volume": 0.13,
+          "notes": "C3 _ _ _ G2 _ _ _ A2 _ _ _ G2 _ _ _ C3 _ _ _ F2 _ _ _ C3 _ G2 _ C3 _ _ _"
+        }
+      ]
+    },
+    "level": {
+      "bpm": 150,
+      "voices": [
+        {
+          "wave": "square",
+          "volume": 0.035,
+          "notes": "C5 - E5 G5 - E5 C5 - D5 - F5 A5 - F5 D5 - E5 - G5 C6 - G5 E5 - F5 E5 D5 C5 - - G4 - C5 - E5 G5 - E5 C5 - D5 - F5 A5 - C6 A5 - G5 - E5 C5 - D5 - C5 - - - - - - -"
+        },
+        {
+          "wave": "triangle",
+          "volume": 0.13,
+          "notes": "C3 - C3 - G2 - G2 - D3 - D3 - A2 - A2 - E3 - E3 - C3 - C3 - F2 - G2 - C3 - - - C3 - C3 - G2 - G2 - D3 - D3 - A2 - A2 - G2 - G2 - G2 - G2 - C3 - G2 - C3 - - -"
+        },
+        {"wave":"sine","volume":0.05,"notes":"- - C4 - - - C4 - - - C4 - - - C4 - - - C4 - - - C4 - - - C4 - - - C4 -"}
+      ]
+    }
+  },
+  "animations": {
+    "tuft_sway": {"frames":["tuft_a","tuft_b"],"frameMs":500},
+    "foe_a_walk": {"frames":["foe_a1","foe_a2"],"frameMs":250},
+    "foe_b_walk": {"frames":["foe_b1","foe_b2"],"frameMs":250},
+    "foe_c_walk": {"frames":["foe_c1","foe_c2"],"frameMs":250},
+    "foe_a_sob": {"frames":["foe_a3","foe_a4"],"frameMs":110},
+    "foe_b_sob": {"frames":["foe_b3","foe_b4"],"frameMs":110},
+    "foe_c_sob": {"frames":["foe_c3","foe_c4"],"frameMs":110},
+    "coin_spin": {"frames":["coin","coin","coin","coin_thin","coin_edge","coin_thin"],"frameMs":125},
+    "flag_wave": {"frames":["flag1","flag2"],"frameMs":250}
+  },
+  "particles": {
+    "sparkle": {
+      "count": 12,
+      "speed": [60,160],
+      "lifespan": 0.5,
+      "size": 3,
+      "colors": ["#fcd34d","#fffbeb","#ffffff"],
+      "gravity": 200
+    },
+    "dust": {"count":8,"speed":[30,90],"lifespan":0.3,"size":3,"colors":["#f8fafc","#e2e8f0"],"angle":90,"spread":170},
+    "pop": {
+      "count": 16,
+      "speed": [60,200],
+      "lifespan": 0.5,
+      "size": 4,
+      "colors": ["#8ac926","#e9ffd0","#5a9216"],
+      "gravity": 400,
+      "angle": -90,
+      "spread": 200
+    },
+    "burst": {
+      "count": 28,
+      "speed": [80,240],
+      "lifespan": 0.8,
+      "size": 4,
+      "colors": ["#ef476f","#ffd166","#ffffff"],
+      "gravity": 300
+    },
+    "confetti": {
+      "count": 40,
+      "speed": [120,320],
+      "lifespan": 1.2,
+      "size": 4,
+      "colors": ["#ef476f","#ffd166","#06d6a0","#118ab2"],
+      "gravity": 300,
+      "angle": -90,
+      "spread": 120
+    },
+    "honey": {
+      "count": 14,
+      "speed": [40,140],
+      "lifespan": 0.6,
+      "size": 3,
+      "colors": ["#ffd166","#ef476f","#fff1c1"],
+      "gravity": -60
+    }
+  },
+  "fx": {"pickup":"sparkle","sip":"honey","jump":"dust","land":"dust","stomp":"pop","hurt":"burst","goal":"confetti"},
+  "shake": {"stomp":3,"hurt":7,"fell":5,"land":1.5},
+  "transition": {"kind":"iris","seconds":0.6,"color":"#0f172a"},
+  "components": {
+    "player": {},
+    "cam": {},
+    "ghost": {},
+    "enemy": {"corpse":""},
+    "flee": {},
+    "coin": {},
+    "honey": {},
+    "bramble": {},
+    "goal": {},
+    "platform": {},
+    "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0},
+    "runner": {"airJumps":1,"sliding":0,"pose":"run","release":0,"hang":0},
+    "hook": {},
+    "rope_line": {"owner":0},
+    "stage_button": {"stage":0},
+    "pop_in": {}
+  },
+  "ui": {"text":{"size":18},"button":{"w":150,"h":40,"color":"#1e293b"}},
+  "initial": [],
+  "tilemap": {
+    "tileSize": 32,
+    "legend": {
+      "#": {
+        "solid": true,
+        "sprite": "dirt",
+        "autotile": {
+          "join": "/\\",
+          "rules": [
+            {"if":"00*0","sprite":"grass_lr"},
+            {"if":"0**0","sprite":"grass_l"},
+            {"if":"00**","sprite":"grass_r"},
+            {"if":"0***","sprite":"grass"},
+            {"if":"*0*0","sprite":"dirt_lr"},
+            {"if":"***0","sprite":"dirt_l"},
+            {"if":"*0**","sprite":"dirt_r"}
+          ]
+        }
+      },
+      "=": {"solid":true,"sprite":"brick"},
+      "-": {"platform":true,"sprite":"plank"},
+      "^": {"hazard":true,"sprite":"spike"},
+      "/": {"slope":"up","sprite":"grass_up"},
+      "\\": {"slope":"down","sprite":"grass_down"},
+      "P": {"prefab":"player"},
+      "o": {"prefab":"coin"},
+      "h": {"prefab":"honey"},
+      "H": {"prefab":"bramble"},
+      "e": {"prefab":"foe_a"},
+      "L": {"prefab":"lift"},
+      "R": {"prefab":"hook"},
+      "F": {"prefab":"flag"},
+      "b": {"sprite":"bush"},
+      "f": {"sprite":"flower"},
+      "t": {"sprite":"tuft_sway"}
+    },
+    "rows": [
+      "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+      "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+      "                                                                                                                                                                                                                                                                                                                                                                            R      R      R                                                           ",
+      "                                                                                                                                                                      oo                                                                                                                                                      oo                                                                   oo                                                 ",
+      "                                                                                                            o                                                        o  o         oooooooo                          o                                                                 oo                          oo         o  o                                        ooo     oo    oo                              o                              ",
+      "                  o          oo                       oo         oo                     oo                 o o        ooo                      oo         oo                      --------                         o o                                          oo         oo        o  o      oo                                         oo         oo                 o                                             o o                             ",
+      "                                         ooooo                               H                                                   HHHH                               o    o                               oooo                                     HHHHHH                                                          ==        o    o                                     o       oo   oo     oo            HHHHH                                        ",
+      "P     oooooooooooo^oooooooooo  oooooooooo/###\\oooooooo  ooooeoooo  ooooooooooooooooooooo^^oooooooohoooooooo   oooooooo===oooooooooooooooooooooo  ooooeoooo  oooooooo      oooooooo ^^^^^^ oooooohoooooooo/##\\oooooo^^^oooooooooo   L  L   oooooooooooooooooooooo  ooooeoooo  oooooooo    oooooo^^oooooooohoooooooo==oooooooo      oooooooo  ooooeoooo  oooooooohoooooooo                      oooooooooooooooooooooooo^^^ooooooooooooooF              ",
+      "#############################  #######################  #########  ########################################   #################################  #########  ########      ######################################################          ######################  #########  ########    ###################################      ########  #########  #################                     #########################################################",
+      "#############################  #######################  #########  ########################################   #################################  #########  ########      ######################################################          ######################  #########  ########    ###################################      ########  #########  #################                     #########################################################"
+    ],
+    "layers": [
+      {
+        "rows": [
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "   b                                                                                                                                                                              f      b                                                                                                                                                                                                                                                    b      f",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      "
+        ],
+        "z": -1
+      },
+      {
+        "rows": [
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "     t                                                                                                                                                                                                                                                                                                                                                                                                                                   t          t ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      ",
+          "                                                                                                                                                                                                                                                                                                                                                                                                                                                      "
+        ],
+        "z": 1
+      }
+    ]
+  },
+  "sounds": {
+    "jump": {"wave":"square","freq":320,"freqEnd":700,"duration":0.12,"volume":0.12},
+    "coin": {"wave":"triangle","freq":988,"freqEnd":1568,"duration":0.12,"volume":0.2},
+    "stomp": {"wave":"square","freq":600,"freqEnd":150,"duration":0.12,"volume":0.15},
+    "hurt": {"wave":"sawtooth","freq":300,"freqEnd":60,"duration":0.5,"volume":0.18},
+    "land": {"wave":"sine","freq":120,"freqEnd":60,"duration":0.08,"volume":0.15},
+    "flag": {"wave":"triangle","freq":523,"freqEnd":1046,"duration":0.3,"volume":0.18},
+    "win": {"wave":"square","freq":523,"freqEnd":1568,"duration":0.6,"volume":0.15},
+    "start": {"wave":"triangle","freq":440,"freqEnd":880,"duration":0.25},
+    "deny": {"wave":"square","freq":180,"freqEnd":120,"duration":0.12,"volume":0.1},
+    "pick": {"wave":"triangle","freq":660,"freqEnd":880,"duration":0.06,"volume":0.12},
+    "sip": {"wave":"sine","freq":520,"freqEnd":1040,"duration":0.18,"volume":0.18},
+    "slide": {"wave":"triangle","freq":260,"freqEnd":180,"duration":0.1,"volume":0.1},
+    "achieved": {"wave":"triangle","freq":784,"freqEnd":1568,"duration":0.35,"volume":0.2},
+    "grab": {"wave":"triangle","freq":440,"freqEnd":660,"duration":0.08,"volume":0.14}
+  },
+  "sfx": {
+    "jump": "jump",
+    "pickup": "coin",
+    "sip": "sip",
+    "stomp": "stomp",
+    "hurt": "hurt",
+    "fell": "hurt",
+    "land": "land",
+    "goal": "win",
+    "scene": "start",
+    "locked": "deny",
+    "move": "pick",
+    "achieved": "achieved",
+    "grab": "grab"
+  },
+  "systems": [
+    {"use":"shuttle"},
+    {"use":"move","with":{"tag":"shuttle"}},
+    {"use":"autoRun","with":{"tag":"player","finish":"goal","accel":4,"groundZoom":1.1,"airZoom":1}},
+    {
+      "use": "rope",
+      "with": {
+        "tag": "player",
+        "hooks": "hook",
+        "reach": 170,
+        "action": "jump",
+        "fling": 420,
+        "letGo": 0.8,
+        "line": "rope_line",
+        "grabEvent": "grab"
+      }
+    },
+    {
+      "use": "jump",
+      "with": {
+        "tag": "player",
+        "jump": 600,
+        "jumpCut": 0.5,
+        "airJumps": "runner.airJumps",
+        "jumpEvent": "jump",
+        "skipIf": "runner.hang"
+      }
+    },
+    {"use":"patrol","with":{"tag":"enemy","speed":40}},
+    {"use":"gravity","with":{"tag":["player","enemy"],"g":1500,"maxFall":760}},
+    {"use":"gravity","with":{"tag":"ghost","g":1500}},
+    {"use":"tether","with":{"tag":"player"}},
+    {"use":"moveAndCollide","with":{"tag":"player","platforms":"platform","landEvent":"land"}},
+    {"use":"ropeLine","with":{"hand":10}},
+    {"use":"runnerBody","with":{"tag":"runner","action":"slide","tall":28,"low":14,"hurtAbove":40}},
+    {"use":"touchHazard","with":{"tag":"player","event":"hit"}},
+    {"use":"outside","with":{"tag":"player","sides":["bottom"],"margin":14,"event":"fell"}},
+    {"use":"moveAndCollide","with":{"tag":"enemy"}},
+    {"use":"move","with":{"tag":["ghost","flee"]}},
+    {
+      "use": "animate",
+      "with": {
+        "tag": "player",
+        "state": "runner.pose",
+        "pictures": {"run":"hero_run","jump":"hero_air","fall":"hero_fall","slide":"hero_slide","hurt":"hero_hurt"}
+      }
+    },
+    {"use":"stomp","with":{"a":"player","b":"enemy","stompEvent":"stomp","hitEvent":"hit","bounce":420}},
+    {"use":"overlap","with":{"a":"player","b":"bramble","enterEvent":"hit"}},
+    {"use":"overlap","with":{"a":"player","b":"coin","event":"pickup"}},
+    {"use":"overlap","with":{"a":"player","b":"honey","event":"sip"}},
+    {"use":"overlap","with":{"a":"player","b":"goal","event":"goal"}},
+    {"use":"hurt","with":{"on":"hit","invulnTicks":60,"event":"hurt"}},
+    {
+      "use": "rules",
+      "with": {
+        "player": "player",
+        "ghost": "ghost",
+        "ghosts": "ghost",
+        "coinScore": 10,
+        "stompScore": 50,
+        "hpScore": 5,
+        "fleeSpeed": 150,
+        "heal": 30,
+        "damage": 20,
+        "drain": 3.5,
+        "clutchHp": 20,
+        "clear": "clear"
+      }
+    },
+    {
+      "use": "achievements",
+      "with": {
+        "event": "achieved",
+        "toast": "trophy_toast",
+        "toastAt": {"x":240,"y":82},
+        "toastGap": 50,
+        "seen": "trophiesSeen"
+      }
+    },
+    {"use":"followParent"},
+    {"use":"tween","with":{"tag":"pop_in","field":"look.alpha","from":0,"to":1,"seconds":0.3,"ease":"outQuad"}},
+    {
+      "use": "tween",
+      "with": {
+        "tag": "coin",
+        "field": "look.scale",
+        "from": 1,
+        "to": 1.2,
+        "seconds": 0.6,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
+    {
+      "use": "tween",
+      "with": {
+        "tag": "honey",
+        "field": "look.scale",
+        "from": 1,
+        "to": 1.15,
+        "seconds": 0.4,
+        "ease": "inOutSine",
+        "repeat": "pingpong"
+      }
+    },
+    {"use":"tween","with":{"tag":"flee","field":"look.alpha","from":1,"to":0,"seconds":0.9,"ease":"inQuad"}},
+    {"use":"countdown","with":{"field":"lifespan.ticks","destroyAtZero":true}},
+    {"use":"countdown","with":{"field":"blink.ticks"}},
+    {"use":"outside","with":{"tag":"ghost","margin":48,"destroy":true}},
+    {"use":"scenePush","with":{"scene":"pause","action":"pause"}}
+  ],
+  "hud": [
+    {"text":"","icon":"heart","x":12,"y":30,"size":16},
+    {"bar":{"value":"hp","max":"hpMax","w":120,"h":12,"back":"#1b1b2f"},"x":36,"y":14,"color":"#ef476f"},
+    {"text":"{coins}","icon":"coin","x":240,"y":30,"align":"center","size":18},
+    {"text":"{score}","x":468,"y":30,"align":"right","size":18},
+    {"bar":{"value":"dist","max":"goal","w":160,"h":5,"back":"#1b1b2f"},"x":160,"y":42,"color":"#ffd166"}
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"beacon":{},"job":{},"height":{},"look":{"alpha":0.4},"unlit":{}},
+  "collider": {"w":0,"h":0},
+  "sprite": "beam_start"
+}

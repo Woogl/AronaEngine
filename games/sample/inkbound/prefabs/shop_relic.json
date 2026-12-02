@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "ui_button",
+  "components": {"option":{"what":"relic"},"label":{"text":"유물 사기"}}
+}

@@ -1,5 +1,5 @@
 // Tiled 맵 가져오기: Tiled 가 내보낸 JSON 맵(타일 층·오브젝트 층) → 타일맵 { tileSize, legend, rows } (npm run assemble 이 game.gen.json 에 합친다).
-//   game.json·씬의 "tilemap": { "tiled": "<이름>" } 이 games/<id>/maps/<이름>.json 을 가리킨다. 그 파일이 원본이라 같은 맵을 두 형식으로 두지 않는다.
+//   game.json·씬의 "tilemap": { "tiled": "<이름>" } 이 games/<분류>/<id>/maps/<이름>.json 을 가리킨다. 그 파일이 원본이라 같은 맵을 두 형식으로 두지 않는다.
 //   타일: 타일셋 타일의 사용자 속성(solid·platform·hazard bool, slope "up"/"down"·sprite·tags(쉼표로 나눈) string, color 는 string 이나 color 형) = legend 한 칸.
 //   오브젝트: type(Tiled 1.9 JSON 은 class)이 프리팹 이름, 그 중심이 든 칸에 프리팹 마커 (엔티티는 칸 중심에 생긴다).
 //   층: 사용자 속성 z(숫자)가 없는 타일 층들은 본 층 rows 하나로 합치고, z 가 있는 타일 층은 그리기 전용 층 layers 하나씩 (parallaxx = parallaxy → parallax).

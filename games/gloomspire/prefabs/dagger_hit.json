@@ -1,7 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"lifespan":{"ticks":12}},
-  "collider": {"w":24,"h":24},
-  "sprite": "dagger_hit_pop",
-  "z": 6
-}

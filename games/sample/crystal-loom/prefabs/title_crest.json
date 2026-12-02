@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"crest":{},"look":{"angle":0,"scale":1},"tween":{"ticks":0}},
+  "collider": {"w":120,"h":120},
+  "sprite": "title_crest",
+  "z": 1
+}

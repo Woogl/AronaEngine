@@ -65,7 +65,7 @@ export async function moduleErrors(root = "."): Promise<string[]> {
   return errs;
 }
 
-/** 게임 전용 시스템(games/<id>/systems.ts 의 systems) 이름이 빌트인·기능 모듈 시스템과 겹치지 않는가 (겹치면 systems.gen.ts 에서 조용히 덮어쓴다) */
+/** 게임 전용 시스템(games/<분류>/<id>/systems.ts 의 systems) 이름이 빌트인·기능 모듈 시스템과 겹치지 않는가 (겹치면 systems.gen.ts 에서 조용히 덮어쓴다) */
 export async function gameSystemErrors(root = "."): Promise<string[]> {
   const errs: string[] = [];
   const owner = new Map<string, string>(Object.keys(builtinSystems).map((k) => [k, "빌트인"]));

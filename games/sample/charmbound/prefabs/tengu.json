@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "npc",
+  "components": {"npc":{"who":"tengu"}},
+  "collider": {"w":24,"h":20},
+  "sprite": "tengu_idle"
+}

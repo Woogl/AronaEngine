@@ -1,0 +1,1 @@
+{"$schema":"../../../../schema/parts/prefabs.schema.json","extends":"hero_body","sprite":"hero_run","facing":1}

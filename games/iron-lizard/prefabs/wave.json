@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"wave":{},"lifespan":{"ticks":150},"look":{"blend":"add"}},
-  "collider": {"w":32,"h":26},
-  "sprite": "wave_burn"
-}

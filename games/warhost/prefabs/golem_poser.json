@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "sprite": "golem_idle_e",
-  "collider": {"shape":"circle","w":30,"h":30},
-  "z": 2
-}

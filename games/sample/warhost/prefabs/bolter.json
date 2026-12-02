@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "undead",
+  "components": {
+    "unit": {
+      "hp": 16,
+      "max": 16,
+      "dmg": 5,
+      "reach": 180,
+      "rate": 110,
+      "speed": 46,
+      "aggro": 210,
+      "mass": 1,
+      "shot": "bolt",
+      "splash": 0,
+      "heal": 0,
+      "raise": 0
+    }
+  },
+  "collider": {"shape":"circle","w":13,"h":13},
+  "sprite": "bolter_idle_s"
+}

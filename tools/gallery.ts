@@ -2,7 +2,7 @@
 // 썸네일은 thumbs/<id>.png 를 가리키고, 그림이 없으면(로컬에서 thumbs 전) 그림 칸만 숨긴다.
 // 제목은 한 줄, 설명은 세 줄에서 말줄임 (길이 자체는 validate.ts 가 40자·120자로 묶는다).
 // 카드 아래에 game.json tags(플레이어용 태그: 장르·시점·그림체 등)를 칩으로 보여 준다.
-// 샘플 게임(games/)과 커뮤니티 게임(community/: 다른 사람이 PR 로 올린 게임, 카드에 게시자 author = GitHub 아이디)은 칸을 나눈다. 커뮤니티 칸에는 올리는 법(CONTRIBUTING.md) 링크.
+// 샘플 게임(games/)과 커뮤니티 게임(games/community/: 다른 사람이 PR 로 올린 게임, 카드에 게시자 author = GitHub 아이디)은 칸을 나눈다. 커뮤니티 칸에는 올리는 법(CONTRIBUTING.md) 링크.
 // 목록 위 찾기 줄: 검색(제목·만든 사람·설명·태그), 샘플·커뮤니티 고르기, 태그 칩(여럿 고르면 모두 가진 게임만). 카드의 data-* 를 브라우저에서 거르고, 고른 조건은 주소 ?q=&kind=&tag= 에 남는다 (서버 없음, 스크립트가 없으면 찾기 줄 없이 전부 보인다).
 // 같은 목록을 AI 가 읽는 llms.txt(https://llmstxt.org 형식: 제목·요약·링크 목록)로도 낸다: 작업 규칙 문서와 게임 링크, 게임마다 볼 수 있는 엔진 기능(tools/features.ts 가 정의에서 뽑는다).
 import { readdirSync, readFileSync } from "node:fs";
@@ -50,11 +50,11 @@ export function llmsTxt(games: GalleryGame[]): string {
     ...list("docs/reference"),
     "",
     "## 게임",
-    ...games.filter((g) => g.root === "games").map(llmsItem),
+    ...games.filter((g) => g.root === "games/sample").map(llmsItem),
     "",
     "## 커뮤니티 게임",
-    `> 다른 사람이 PR 로 올린 게임 (community/<id>/). 올리는 법: ${CONTRIBUTING_URL}`,
-    ...games.filter((g) => g.root === "community").map(llmsItem),
+    `> 다른 사람이 PR 로 올린 게임 (games/community/<id>/). 올리는 법: ${CONTRIBUTING_URL}`,
+    ...games.filter((g) => g.root === "games/community").map(llmsItem),
     "",
   ].join("\n");
 }
@@ -140,7 +140,7 @@ export function galleryPage(games: GalleryGame[], records: boolean, head: string
     const s = [g.title, g.author ?? "", g.description, ...(g.tags ?? [])].join(" ").toLowerCase();
     return `<li data-k="${root}" data-s="${escapeHtml(s)}" data-t="${escapeHtml((g.tags ?? []).join("|"))}"><a href="${g.id}.html"><img src="thumbs/${g.id}.png" alt="${escapeHtml(g.title)} 플레이 화면" loading="lazy" onerror="this.remove()"><b>${escapeHtml(g.title)}</b></a>${by}<p>${escapeHtml(g.description)}</p>${chips ? `<div class="f">${chips}</div>` : ""}</li>`;
   };
-  const items = games.filter((g) => g.root === "games").map(card).join("");
+  const items = games.filter((g) => g.root === "games/sample").map(card).join("");
   // 태그 칩은 목록에 있는 게임이 쓰는 태그만, 공용 어휘 순서(장르 → 시점 → 그림체 …)로
   const used = new Set(games.flatMap((g) => g.def.tags ?? []));
   const tagChips = GAME_TAGS.filter((t) => used.has(t)).map((t) => `<button type="button" data-t="${escapeHtml(t)}" aria-pressed="false">${escapeHtml(t)}</button>`).join("");
@@ -150,10 +150,10 @@ export function galleryPage(games: GalleryGame[], records: boolean, head: string
     `<div class="g" id="kind" role="group" aria-label="게임 종류">${kinds}</div>` +
     (tagChips ? `<div class="g" id="tags" role="group" aria-label="태그">${tagChips}</div>` : "") +
     `<p id="count" aria-live="polite"></p></form><p class="lead" id="none" hidden>조건에 맞는 게임이 없습니다. <button type="button" id="reset">조건 지우기</button></p>`;
-  const community = games.filter((g) => g.root === "community").map(card).join("");
-  // 로컬 전용 게임(games-local/)은 그 PC 의 빌드·개발 서버에만 있다 (CI·Pages 에는 폴더가 없어 칸도 없다)
-  const local = games.filter((g) => g.root === "games-local").map(card).join("");
-  const localHtml = local ? `<section id="local"><h2>로컬 전용 게임</h2><p class="lead">이 PC 에만 있는 게임입니다 (games-local/, 저장소·사이트에 올리지 않음).</p><ul>${local}</ul></section>` : "";
+  const community = games.filter((g) => g.root === "games/community").map(card).join("");
+  // 로컬 전용 게임(games/local/)은 그 PC 의 빌드·개발 서버에만 있다 (CI·Pages 에는 폴더가 없어 칸도 없다)
+  const local = games.filter((g) => g.root === "games/local").map(card).join("");
+  const localHtml = local ? `<section id="local"><h2>로컬 전용 게임</h2><p class="lead">이 PC 에만 있는 게임입니다 (games/local/, 저장소·사이트에 올리지 않음).</p><ul>${local}</ul></section>` : "";
   const communityHtml =
     `<section id="community"><h2>커뮤니티 게임</h2><p class="lead">다른 사람이 Arona Engine 으로 만들어 올린 게임입니다. <a class="d" href="${CONTRIBUTING_URL}">내 게임 올리기</a></p>` +
     (community ? `<ul>${community}</ul>` : `<p class="lead">아직 올라온 게임이 없습니다. 첫 게임을 올려 주세요.</p>`) +

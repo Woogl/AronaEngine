@@ -1,8 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "components": {"player":{},"hero":{},"blink":{},"dash":{},"knock":{},"glow":{"r":150,"color":"#ffe6c0"}},
-  "collider": {"w":16,"h":38},
-  "sprite": "knight_idle",
-  "facing": 1,
-  "z": 5
-}

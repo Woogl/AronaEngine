@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"player":{},"height":{"tall":84}},
+  "collider": {"w":30,"h":30},
+  "color": "#0000"
+}

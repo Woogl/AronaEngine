@@ -1,0 +1,20 @@
+{
+  "$schema": "../../../../schema/parts/scenes.schema.json",
+  "result": "lost",
+  "backdrop": {
+    "sky": ["#cdeefe"],
+    "layers": [
+      {"sprite":"bg_castle","y":0,"parallax":1},
+      {"sprite":"prop_moon_full","x":160,"y":70,"parallax":0.05,"gap":4000},
+      {"sprite":"prop_cloud8","x":300,"y":50,"parallax":0.3,"gap":600,"drift":6,"scale":0.6}
+    ]
+  },
+  "bgm": "title",
+  "initial": [{"prefab":"show_hero_ko","pos":{"x":480,"y":470},"facing":1}],
+  "systems": [{"use":"sceneChange","with":{"action":"start","scene":"title","afterTicks":60}},{"use":"followParent"}],
+  "hud": [
+    {"text":"GAME OVER","x":480,"y":180,"align":"center","size":64,"color":"#e0303a"},
+    {"text":"SCORE {score} · BEST {best}","x":480,"y":240,"align":"center","size":26},
+    {"text":"{@toTitle}","x":480,"y":290,"align":"center","size":20}
+  ]
+}

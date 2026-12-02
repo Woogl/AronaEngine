@@ -14,7 +14,7 @@ writeFileSync("schema/game-3d.schema.md", schemaSummary(schema, "3d"));
 writeFileSync("schema/systems-3d.md", systemsMarkdown(modules, "3d"));
 writeFileSync("schema/systems-2d.md", systemsMarkdown(modules, "2d"));
 writeFileSync("schema/api.md", apiMarkdown());
-// 항목별 파일(games/<id>/prefabs/x.json 등)용 스키마: 각 파일 첫 줄 "$schema": "../../../schema/parts/prefabs.schema.json"
+// 항목별 파일(games/<분류>/<id>/prefabs/x.json 등)용 스키마: 각 파일 첫 줄 "$schema": "../../../../schema/parts/prefabs.schema.json"
 mkdirSync("schema/parts", { recursive: true });
 const props = schema.properties as Record<string, { additionalProperties?: Record<string, unknown> }>;
 for (const part of PART_DIRS) {

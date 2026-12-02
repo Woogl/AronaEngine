@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":40,"tall":38},
+    "look": {"angle":0,"tint":"#ffffff","mix":0},
+    "spot": {"id":"sealGreen","say":"초록 초에 불 붙이기"}
+  },
+  "collider": {"w":18,"h":22},
+  "sprite": "candle",
+  "color": "#35c96a"
+}

@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "extends": "critter",
+  "components": {"body":{"look":"an_cat2","pose":"an_cat2_d"}},
+  "sprite": "an_cat2"
+}

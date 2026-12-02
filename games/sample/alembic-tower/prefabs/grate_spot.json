@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {
+    "height": {"z":-6,"tall":8},
+    "look": {"angle":0,"tint":"#ffffff","mix":0},
+    "spot": {"id":"grate","say":"쇠창살 살펴보기"}
+  },
+  "collider": {"w":150,"h":150},
+  "color": "#0000"
+}

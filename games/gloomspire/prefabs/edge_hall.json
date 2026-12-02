@@ -1,6 +1,0 @@
-{
-  "$schema": "../../../schema/parts/prefabs.schema.json",
-  "extends": "item",
-  "components": {"item":{"kind":13},"glow":{"r":60,"color":"#ffd28a"}},
-  "sprite": "weapon_7"
-}

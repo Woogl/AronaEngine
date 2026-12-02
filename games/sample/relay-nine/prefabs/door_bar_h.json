@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../schema/parts/prefabs.schema.json",
+  "components": {"bar":{},"wall":{},"height":{"tall":204}},
+  "collider": {"w":110,"h":24},
+  "color": "#0000"
+}
