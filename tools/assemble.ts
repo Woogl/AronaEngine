@@ -164,10 +164,10 @@ function resolveMaps(dir: string, def: Record<string, unknown>, errors: string[]
   if (existsSync(maps)) for (const f of readdirSync(maps).sort()) if (!used.has(f)) errors.push(`${dir}/${MAPS_DIR}/${f}: 어느 tilemap 도 쓰지 않는 맵 (쓰지 않으면 지운다)`);
 }
 
-/** models/<이름>.glb·.gltf 를 정의의 models 에 넣는다 (.glb data URI + 클립 이름과 길이 + 쉬는 자세의 크기). 읽지 못하는 모델·쓰지 않는 모델은 오류 */
+/** models/<이름>.glb·.gltf 를 정의의 models 에 넣는다 (.glb data URI + 클립 이름과 길이 + 쉬는 자세의 크기 + 뼈 이름). 읽지 못하는 모델·쓰지 않는 모델은 오류 */
 function resolveModels(dir: string, def: Record<string, unknown>, errors: string[]) {
   if (def.models !== undefined) errors.push(`${dir}/game.json: models 는 직접 쓰지 않는다 (${MODELS_DIR}/<이름>.glb 를 두면 조립이 채운다)`);
-  const models: Record<string, { src: string; clips: Record<string, number>; size: number[] }> = {};
+  const models: Record<string, { src: string; clips: Record<string, number>; size: number[]; bones: string[] }> = {};
   const sub = join(dir, MODELS_DIR);
   const sides = new Set<string>(), read = new Set<string>(); // .gltf 옆 파일(.bin·그림)과 그 가운데 .gltf 가 읽은 것
   if (existsSync(sub))
@@ -200,10 +200,11 @@ function resolveModels(dir: string, def: Record<string, unknown>, errors: string
           src: `data:model/gltf-binary;base64,${Buffer.from(bytes).toString("base64")}`,
           clips: Object.fromEntries(Object.entries(model.clips).map(([k, c]) => [k, c.seconds])),
           size: [b[3] - b[0], b[4] - b[1], b[5] - b[2]],
+          bones: model.nodes.map((n) => n.name),
         };
       } catch (e) {
         errors.push(`${path}: 모델을 읽지 못했다 (${(e as Error).message})`);
-        models[name] = { src: "", clips: {}, size: [0, 0, 0] }; // 아래에서 "없는 모델" 로 한 번 더 알리지 않게 자리만 둔다
+        models[name] = { src: "", clips: {}, size: [0, 0, 0], bones: [] }; // 아래에서 "없는 모델" 로 한 번 더 알리지 않게 자리만 둔다
       }
     }
   for (const file of sides) if (!read.has(file)) errors.push(`${dir}/${MODELS_DIR}/${file}: 어느 .gltf 도 가리키지 않는 파일 (쓰지 않으면 지운다)`);

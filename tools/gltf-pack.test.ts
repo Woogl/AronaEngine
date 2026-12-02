@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parseGlb, type GltfModel } from "../engine/browser/gltf.ts";
-import { clipTime, modelBounds, poseModel, RIG_SKIN_FLOATS, rigModel, rigPose, type PoseFrom } from "../engine/browser/gltf-pose.ts";
+import { clipTime, modelBounds, nodeMatrices, poseModel, RIG_SKIN_FLOATS, rigModel, rigPose, type PoseMore } from "../engine/browser/gltf-pose.ts";
 import { MESH_VERTEX_FLOATS } from "../engine/browser/mesh-build.ts";
 import { assembleGame } from "./assemble.ts";
 import { gltfToGlb, makeGlb } from "./gltf-pack.ts";
@@ -134,7 +134,7 @@ test("자세: 뼈 애니메이션은 그 뼈에 묶인 꼭짓점만 옮기고, �
 test("자세: 앞 클립에서 넘어가는 중(from)이면 mix 0 은 앞 자세, 1 은 새 자세, 그 사이는 뼈의 자리를 섞는다", () => {
   const { json, bin } = skinned();
   const m = parseGlb(makeGlb(json, bin));
-  const blended = (mix: number) => spot(poseModel(m, 1, m.clips.Lean, 1, { clip: m.clips.Lean, seconds: 0, mix })[0].vertices, 3);
+  const blended = (mix: number) => spot(poseModel(m, 1, m.clips.Lean, 1, { from: { clip: m.clips.Lean, seconds: 0, mix } })[0].vertices, 3);
   assert.deepEqual(blended(0), spot(poseModel(m, 1, m.clips.Lean, 0)[0].vertices, 3));
   assert.deepEqual(blended(1), [0, -3, 1]);
   const half = blended(0.5), from = blended(0);
@@ -200,12 +200,12 @@ test("자세: 거울처럼 뒤집는 노드의 삼각형은 감는 순서를 한
 });
 
 /** rigModel·rigPose 의 결과를 GPU 셰이더와 같은 식으로 옮겨 (행렬을 가중치로 섞는다) poseModel 과 견준다. 돌려주는 값은 가장 큰 자리 차이와 감싸는 공 밖으로 나간 거리 */
-function rigGap(m: GltfModel, scale: number, clip: string | undefined, seconds: number, from?: PoseFrom) {
+function rigGap(m: GltfModel, scale: number, clip: string | undefined, seconds: number, more?: PoseMore) {
   const rig = rigModel(m, { rough: 0.5 });
   assert.ok(rig);
   const out = new Float32Array(16 + rig.count * 16), at = 16;
-  const bound = rigPose(m, rig, scale, clip ? m.clips[clip] : undefined, seconds, from, out, at);
-  const cpu = poseModel(m, scale, clip ? m.clips[clip] : undefined, seconds, from, { rough: 0.5 });
+  const bound = rigPose(m, rig, scale, clip ? m.clips[clip] : undefined, seconds, more, out, at);
+  const cpu = poseModel(m, scale, clip ? m.clips[clip] : undefined, seconds, more, { rough: 0.5 });
   assert.equal(rig.parts.length, cpu.length);
   let gap = 0, outside = 0;
   rig.parts.forEach((part, i) => {
@@ -226,7 +226,7 @@ function rigGap(m: GltfModel, scale: number, clip: string | undefined, seconds: 
 
 test("뼈대로 옮기기 (GPU): rigModel 의 꼭짓점을 rigPose 의 행렬로 옮기면 poseModel 과 같고, 감싸는 공이 모든 꼭짓점을 덮는다", () => {
   const lean = parseGlb(makeGlb(skinned().json, skinned().bin));
-  for (const [seconds, from] of [[0, undefined], [0.5, undefined], [1, { clip: lean.clips.Lean, seconds: 0, mix: 0.25 }]] as const) {
+  for (const [seconds, from] of [[0, undefined], [0.5, undefined], [1, { from: { clip: lean.clips.Lean, seconds: 0, mix: 0.25 } }]] as const) {
     const { gap, outside, count } = rigGap(lean, 3, "Lean", seconds, from);
     assert.ok(gap < 1e-5 && outside < 1e-5, `${seconds} 초: 차이 ${gap}, 공 밖 ${outside}`);
     assert.equal(count, 3, "메시 노드 1 + 뼈 2");
@@ -238,11 +238,61 @@ test("뼈대로 옮기기 (GPU): rigModel 의 꼭짓점을 rigPose 의 행렬로
   assert.equal(rigModel(parseGlb(makeGlb(json, bin))), undefined, "모프 타깃이 있는 모델은 poseModel 로 옮긴다");
 });
 
+test("자세: 겹친 클립(layer)은 그 뼈와 아래만 mix 만큼 덮는다", () => {
+  const { json, bin } = skinned();
+  const m = parseGlb(makeGlb(json, bin)), tip = m.nodes.findIndex((n) => n.name === "tip"), root = m.nodes.findIndex((n) => n.name === "root");
+  const over = (bone: number, mix: number) => spot(poseModel(m, 1, undefined, 0, { layer: { clip: m.clips.Lean, seconds: 1, bone, mix } })[0].vertices, 3);
+  assert.deepEqual(over(tip, 1), [0, -3, 1], "tip 은 Lean 1초 자세");
+  assert.deepEqual(over(tip, 0), spot(poseModel(m, 1)[0].vertices, 3), "mix 0 은 그대로");
+  assert.ok(Math.abs(over(tip, 0.5)[1] + 2) < 1e-6, "가운데는 반만");
+  assert.deepEqual(over(root, 1), [0, -3, 1], "root 를 고르면 그 아래 tip 도 덮는다");
+  assert.deepEqual(spot(poseModel(m, 1, undefined, 0, { layer: { clip: m.clips.Lean, seconds: 1, bone: tip, mix: 1 } })[0].vertices, 0), [0, 0, 0], "root 에 묶인 꼭짓점은 그대로");
+});
+
+test("자세: 샘플 기사가 걸으며 상체만 아이템 쓰기를 겹치면 다리는 걷는 자세 그대로다", () => {
+  const b = readFileSync("games/cinder-oath/models/knight.glb"), m = parseGlb(new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
+  const bone = (name: string) => m.nodes.findIndex((n) => n.name === name), chest = bone("chest");
+  const walk = nodeMatrices(m, m.clips.Walking_A, 0.4).global;
+  const both = (mix: number) => nodeMatrices(m, m.clips.Walking_A, 0.4, { layer: { clip: m.clips.Use_Item, seconds: 0.5, bone: chest, mix } }).global;
+  const node = (g: Float32Array, name: string) => [...g.subarray(bone(name) * 16, bone(name) * 16 + 16)];
+  for (const leg of ["foot.l", "lowerleg.r", "hips", "spine"]) assert.deepEqual(node(both(1), leg), node(walk, leg), `${leg} 은 걷는 자세`);
+  assert.deepEqual(node(both(0), "hand.r"), node(walk, "hand.r"));
+  const hand = node(both(1), "hand.r"), was = node(walk, "hand.r");
+  assert.ok(Math.hypot(hand[12] - was[12], hand[13] - was[13], hand[14] - was[14]) > 0.05, "손은 아이템 쓰기 자세로 옮겨 간다");
+});
+
+test("발 맞추기 (IK): 비탈만큼 발을 올리고 내리며, 몸은 가장 낮은 발만큼 내려앉고, 뼈 길이와 발 방향은 그대로다", () => {
+  const b = readFileSync("games/cinder-oath/models/knight.glb"), m = parseGlb(new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
+  const bone = (name: string) => m.nodes.findIndex((n) => n.name === name);
+  const feet = [bone("foot.l"), bone("foot.r")];
+  const at = (g: Float32Array, i: number) => [g[i * 16 + 12], g[i * 16 + 13], g[i * 16 + 14]];
+  const gap = (a: number[], c: number[]) => Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]);
+  for (const [clip, seconds, forward, side] of [["Idle_A", 0.3, 0, 0.4], ["Walking_A", 0.2, 0.35, -0.15], ["Walking_A", 0.7, -0.3, 0.25]] as const) {
+    const flat = nodeMatrices(m, m.clips[clip], seconds).global, slope = nodeMatrices(m, m.clips[clip], seconds, { feet: { bones: feet, forward, side } }).global;
+    // glTF 좌표: 엔진 앞 x = Z, 엔진 y = -X 라 땅이 오르는 높이는 forward·Z − side·X
+    const lifts = feet.map((f) => forward * at(flat, f)[2] - side * at(flat, f)[0]);
+    assert.ok(Math.max(...lifts) - Math.min(...lifts) > 0.02, `${clip}: 두 발의 높이가 달라야 시험이 된다 (${lifts})`);
+    feet.forEach((f, k) => {
+      const want = at(flat, f);
+      want[1] += lifts[k];
+      assert.ok(gap(at(slope, f), want) < 1e-4, `${clip}: 발 ${k} 가 땅에 (${at(slope, f)} ≠ ${want})`);
+      for (let e = 0; e < 11; e++) if (e % 4 !== 3) assert.ok(Math.abs(slope[f * 16 + e] - flat[f * 16 + e]) < 1e-4, `${clip}: 발 방향은 그대로`);
+      const knee = m.nodes[f].parent, hip = m.nodes[knee].parent;
+      assert.ok(Math.abs(gap(at(slope, knee), at(slope, hip)) - gap(at(flat, knee), at(flat, hip))) < 1e-4, "넓적다리 길이");
+      assert.ok(Math.abs(gap(at(slope, f), at(slope, knee)) - gap(at(flat, f), at(flat, knee))) < 1e-4, "정강이 길이");
+    });
+    const drop = Math.min(0, ...lifts), hips = bone("hips");
+    assert.ok(Math.abs(at(slope, hips)[1] - at(flat, hips)[1] - drop) < 1e-5, `${clip}: 엉덩이는 가장 낮은 발만큼 내려간다`);
+    assert.ok(gap(at(slope, bone("head")), at(flat, bone("head"))) - Math.abs(drop) < 1e-5, "상체는 그만큼만 옮겨 간다");
+  }
+  assert.deepEqual(nodeMatrices(m, m.clips.Idle_A, 0.3, { feet: { bones: feet, forward: 0, side: 0 } }).global, nodeMatrices(m, m.clips.Idle_A, 0.3).global, "평평하면 그대로");
+});
+
 test("뼈대로 옮기기 (GPU): 샘플 게임의 움직이는 모델도 CPU 자세와 같다", () => {
   for (const [file, clip] of [["games/hookwing/models/walker_a.glb", "walk"], ["games/cinder-oath/models/knight.glb", "Running_A"]]) {
     const b = readFileSync(file), m = parseGlb(new Uint8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
     for (const seconds of [0, 0.31]) {
-      const { gap, outside, bound } = rigGap(m, 20, clip, seconds, { clip: m.clips[Object.keys(m.clips)[1]], seconds: 0.2, mix: 0.6 });
+      const { gap, outside, bound } = rigGap(m, 20, clip, seconds, { from: { clip: m.clips[Object.keys(m.clips)[1]], seconds: 0.2, mix: 0.6 } });
       assert.ok(gap < 2e-3 && outside < 1e-3 && bound, `${file} ${seconds} 초: 차이 ${gap}, 공 밖 ${outside}`);
     }
   }

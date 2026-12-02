@@ -97,6 +97,8 @@ const knight = system(
     regen: num(),
     regenDelay: num(),
     roll: obj({ speed: num(), ticks: num(), safeFrom: num(), safeTo: num(), cost: num(), anim: ref("picture"), back: ref("picture") }),
+    drink: obj({ anim: ref("picture"), ticks: num(), at: num(), heal: num(), speed: num() }),
+    drinkEvent: emits(),
     swings: dict(swing),
     anims: obj({ idle: ref("picture"), walk: ref("picture"), run: ref("picture"), hit: ref("picture"), rest: ref("picture"), dead: ref("picture") }),
     hitTicks: num(),
@@ -116,7 +118,8 @@ const knight = system(
     killEvent: emits(),
     rollEvent: emits(),
   },
-  "기사(tag): 조작은 이동·attack·roll 셋. up/down/left/right 로 카메라(yaw) 기준 speed 로 걷고(손을 떼면 초당 accel 배로 멈춤), 몸은 움직이는 쪽으로 초당 turn 도 돈다. " +
+  "기사(tag): 조작은 이동·attack·roll·heal. up/down/left/right 로 카메라(yaw) 기준 speed 로 걷고(손을 떼면 초당 accel 배로 멈춤), 몸은 움직이는 쪽으로 초당 turn 도 돈다. " +
+    "heal 은 회복약(vars.flasks)이 있으면 하나 마신다: drink.ticks 동안 상체만 drink.anim (빌트인 layer) 이고 다리는 drink.speed 로 걸으며, drink.at 틱에 hp 를 drink.heal 채운다 (drinkEvent). 맞으면 마시기가 끊긴다. " +
     "roll 은 roll.cost 스태미나로 누른 쪽(안 누르면 뒤로) 구른다: roll.ticks 동안 빠르기가 rollFloor 배까지 줄며, safeFrom~safeTo 틱은 무적(vars.safe = 1). attack 은 swings 의 atk1 을 휘두른다 (겨냥 대상 vars.lock 이 있으면 그쪽으로 돌아서): from~to 틱에 몸 앞 reach 안 ±arc/2 도·높이 차 reachZ 안의 foes 에 dmg (한 번 휘두르기에 한 번), poise 만큼 쌓여 버티기를 넘으면 그 적이 멈칫하며(fsm hit) push 로 밀린다. 맞은 적은 glintTicks 동안 물든다. 적을 쓰러뜨리면 hp 가 drain 만큼 찬다. " +
     "휘두르는 중 from - buffer 틱부터 다시 누르면 chainAt 틱부터 next 로 이어 치고, to 틱 뒤에는 구르기로 끊는다. 화톳불·상자 앞(vars.prompt 가 있을 때)에서는 attack 이 휘두르기 대신 상호작용(fate)이다. 스태미나는 쓰고 regenDelay 틱 뒤 초당 regen 차오른다. hit 은 hitTicks 동안 밀려나며(틱마다 drag 배) 굳고 hurtTicks 동안 hurtColor 로 물든다. rest 는 restTicks 쉰다. 빠르기가 stepPace 아래면 서 있는 그림, speed × runAt 위면 달리는 그림",
   (ctx, p) => {
@@ -133,8 +136,8 @@ const knight = system(
     v[V.safe] = 0;
     if (v[V.stWait] > 0) v[V.stWait] -= 1;
     for (const t of ctx.tables(p.tag)) {
-      const c = core(t), state = fieldCol(t, "fsm.state"), ticks = numCol(t, "fsm.ticks"), angle = numCol(t, "look.angle"), queued = fieldCol(t, "player.queued");
-      if (!state || !ticks || !angle || !queued) continue;
+      const c = core(t), state = fieldCol(t, "fsm.state"), ticks = numCol(t, "fsm.ticks"), angle = numCol(t, "look.angle"), queued = fieldCol(t, "player.queued"), upper = fieldCol(t, "layer.sprite");
+      if (!state || !ticks || !angle || !queued || !upper) continue;
       for (let r = 0; r < t.ids.length; r++) {
         const id = t.ids[r], tk = ticks[r];
         let s = String(state[r]);
@@ -168,6 +171,7 @@ const knight = system(
           ctx.emit(p.rollEvent, id);
         };
         c.color[r] = s === "hit" && tk < p.hurtTicks ? p.hurtColor : "#ffffff";
+        if (s !== "drink") upper[r] = "";
         if (s === "dead") {
           [c.vx[r], c.vy[r]] = [0, 0];
           c.sprite[r] = p.anims.dead;
@@ -204,6 +208,17 @@ const knight = system(
           c.sprite[r] = p.anims.hit;
           if (tk >= p.hitTicks) (ctx.setFsm(id, "idle"), (s = "idle"));
           else continue;
+        } else if (s === "drink") {
+          if (tk === p.drink.at) ((v[V.hp] = Math.min(v[V.maxHp], v[V.hp] + p.drink.heal)), ctx.emit(p.drinkEvent, id));
+          if (tk >= p.drink.ticks) ((upper[r] = ""), ctx.setFsm(id, "idle"), (s = "idle"));
+          else {
+            // 마시는 동안: 상체는 마시고 다리는 천천히 걷는다
+            const k = Math.min(1, p.accel * ctx.dt), slow = p.drink.speed;
+            [c.vx[r], c.vy[r]] = [c.vx[r] + ((moving ? mx * slow : 0) - c.vx[r]) * k, c.vy[r] + ((moving ? my * slow : 0) - c.vy[r]) * k];
+            if (moving) faceTo(angleOf(mx, my), p.turn * ctx.dt);
+            c.sprite[r] = len(c.vx[r], c.vy[r]) > p.stepPace ? p.anims.walk : p.anims.idle;
+            continue;
+          }
         } else if (s === "rest") {
           [c.vx[r], c.vy[r]] = [0, 0];
           c.sprite[r] = p.anims.rest;
@@ -219,8 +234,12 @@ const knight = system(
         if (s !== "idle") ctx.setFsm(id, "idle");
         const pace = len(c.vx[r], c.vy[r]);
         c.sprite[r] = pace > p.speed * p.runAt ? p.anims.run : pace > p.stepPace ? p.anims.walk : p.anims.idle;
-        if (!ready) continue;
-        if (ctx.pressed.has("roll")) startRoll();
+        if (ctx.pressed.has("heal") && v[V.flasks] > 0) {
+          v[V.flasks] -= 1;
+          upper[r] = p.drink.anim;
+          ctx.setFsm(id, "drink");
+        } else if (!ready) continue;
+        else if (ctx.pressed.has("roll")) startRoll();
         else if (ctx.pressed.has("attack") && !v[V.prompt]) startSwing("atk1");
       }
     }
@@ -540,8 +559,8 @@ const fate = system(
     respawnEvent: emits(),
     winEvent: emits(),
   },
-  "판의 흐름: 화톳불(fire) reach 안에서 서 있으면 쉬기 안내(vars.prompt), attack 을 누르면 (기사는 안내가 떠 있으면 휘두르지 않는다) 불을 붙이고(flame 표시·glow) 쉰다: hp·스태미나를 채우고 그 자리를 부활 지점(spawnX·spawnY·spawnZ)으로, boss 가 쓰러진 뒤가 아니면 모든 적(쓰러진 것도)을 처음 자리로 되살려 재운다 (restEvent). 열지 않은 상자(chest) chestReach 안에서 (같은 틱에 쉬지 않았으면) attack 은 상자를 열어 최대 hp 를 chestHp 늘리고 다 채운다 (chestEvent). " +
-    "기사가 쓰러지면 deadTicks 뒤 부활 지점에서 다시 일어나고 적도 되살아난다 (respawnEvent). boss 종류가 깨면 이름·hp 를 보스 막대 변수(bossName·bossHp·bossMax)에, hp 가 rageAt 비율 아래로 내려가면 rage 글, 쓰러지면 won 글과 winEvent, winTicks 뒤 end 씬. 알림(vars.msg)은 msgTicks 뒤 지운다",
+  "판의 흐름: 화톳불(fire) reach 안에서 서 있으면 쉬기 안내(vars.prompt), attack 을 누르면 (기사는 안내가 떠 있으면 휘두르지 않는다) 불을 붙이고(flame 표시·glow) 쉰다: hp·스태미나·회복약(flasks 를 maxFlasks 로)을 채우고 그 자리를 부활 지점(spawnX·spawnY·spawnZ)으로, boss 가 쓰러진 뒤가 아니면 모든 적(쓰러진 것도)을 처음 자리로 되살려 재운다 (restEvent). 열지 않은 상자(chest) chestReach 안에서 (같은 틱에 쉬지 않았으면) attack 은 상자를 열어 최대 hp 를 chestHp 늘리고 다 채운다 (chestEvent). " +
+    "기사가 쓰러지면 deadTicks 뒤 부활 지점에서 (hp·스태미나·회복약을 채워) 다시 일어나고 적도 되살아난다 (respawnEvent). boss 종류가 깨면 이름·hp 를 보스 막대 변수(bossName·bossHp·bossMax)에, hp 가 rageAt 비율 아래로 내려가면 rage 글, 쓰러지면 won 글과 winEvent, winTicks 뒤 end 씬. 알림(vars.msg)은 msgTicks 뒤 지운다",
   (ctx, p) => {
     const v = vars(ctx.game);
     const me = ctx.rows(p.who)[0];
@@ -588,7 +607,7 @@ const fate = system(
         }
       }
       say(lit ? p.texts.rest : p.texts.light);
-      [v[V.hp], v[V.st]] = [v[V.maxHp], v[V.maxSt]];
+      [v[V.hp], v[V.st], v[V.flasks]] = [v[V.maxHp], v[V.maxSt], v[V.maxFlasks]];
       [v[V.spawnX], v[V.spawnY], v[V.spawnZ]] = [c.x[r], c.y[r], hz?.[r] ?? 0];
       v[V.lock] = 0;
       [c.vx[r], c.vy[r]] = [0, 0];
@@ -617,7 +636,7 @@ const fate = system(
         v[V.deadTicks] = 0;
         [c.x[r], c.y[r], c.vx[r], c.vy[r]] = [v[V.spawnX], v[V.spawnY], 0, 0];
         if (hz) hz[r] = v[V.spawnZ];
-        [v[V.hp], v[V.st]] = [v[V.maxHp], v[V.maxSt]];
+        [v[V.hp], v[V.st], v[V.flasks]] = [v[V.maxHp], v[V.maxSt], v[V.maxFlasks]];
         ctx.setFsm(id, "idle");
         revive();
         ctx.emit(p.respawnEvent, id);

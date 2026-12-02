@@ -204,7 +204,7 @@ test("3D 카메라 값이 NaN 이 되어도 눈 자리는 유한하다", () => {
 const withModel = (patch: Partial<GameDef> = {}): GameDef => {
   const base = def();
   return def({
-    models: { fox: { src: "data:model/gltf-binary;base64,AAAA", clips: { Run: 2 }, size: [10, 4, 6] } },
+    models: { fox: { src: "data:model/gltf-binary;base64,AAAA", clips: { Run: 2 }, size: [10, 4, 6], bones: ["hips", "foot"] } },
     sprites: { ...base.sprites, fox: { model: "fox", scale: 0.5 } },
     animations: { fox_run: { model: "fox", clip: "Run", speed: 2 }, fox_once: { model: "fox", clip: "Run", loop: false } },
     prefabs: { ...base.prefabs, box: { sprite: "fox" }, hero: { ...base.prefabs.hero, sprite: "fox_run" } },
@@ -217,7 +217,7 @@ test("검증: 모델 그림은 models 에 있는 모델만, 모델 애니메이�
   const bad = (patch: Partial<GameDef>, part: string) => assert.ok(validateDef(withModel(patch), builtinSystems).some((e) => e.includes(part)), `${part} 오류가 없다: ${validateDef(withModel(patch), builtinSystems).join(" / ")}`);
   const base = withModel();
   bad({ models: {} }, 'sprites.fox.model: 없는 모델 "fox"');
-  bad({ models: { fox: { src: "fox.glb", clips: {}, size: [1, 1, 1] } } }, "models.fox");
+  bad({ models: { fox: { src: "fox.glb", clips: {}, size: [1, 1, 1], bones: [] } } }, "models.fox");
   bad({ sprites: { ...base.sprites, fox: { model: "fox", scale: 0 } } }, "sprites.fox.scale");
   bad({ animations: { fox_run: { model: "fox", clip: "Fly" } } }, 'animations.fox_run.clip: 모델에 없는 클립 "Fly" (가능: Run)');
   bad({ animations: { fox_run: { model: "crate", clip: "Run" } } }, "animations.fox_run.model");
@@ -245,7 +245,7 @@ test("그리기 목록: 모델은 mesh 명령으로, 모델 애니메이션은 �
 test("crossfade: 같은 모델의 다른 클립으로 바꾸면 seconds 동안 앞 클립 자세(pose.from)에서 비중 mix 를 0 → 1 로 옮긴다", () => {
   const base = withModel();
   const d = withModel({
-    models: { fox: { src: "data:model/gltf-binary;base64,AAAA", clips: { Run: 2, Idle: 1 }, size: [10, 4, 6] } },
+    models: { fox: { src: "data:model/gltf-binary;base64,AAAA", clips: { Run: 2, Idle: 1 }, size: [10, 4, 6], bones: ["hips", "spine"] } },
     animations: { ...base.animations, fox_idle: { model: "fox", clip: "Idle" } },
     prefabs: { ...base.prefabs, box: { sprite: "crate" }, hero: { ...base.prefabs.hero, sprite: "fox_run", components: { ...base.prefabs.hero.components, crossfade: { seconds: 0.4 } } } },
   });
@@ -265,6 +265,61 @@ test("crossfade: 같은 모델의 다른 클립으로 바꾸면 seconds 동안 �
   assert.ok(p.from && p.from.mix > 0 && p.from.mix < 1, `넘어가는 중: ${p.from?.mix}`);
   for (let i = 0; i < 4; i++) s = step(d, builtinSystems, s, []);
   assert.equal(heroPose().from, undefined, "seconds 가 지나면 새 클립만");
+});
+
+test("layer: 같은 모델의 클립 애니메이션을 겹치면 pose.layer 가 fade 동안 0 → 1, 끄면 1 → 0 으로 가고 다 꺼지면 지운다", () => {
+  const base = withModel();
+  const d = withModel({
+    animations: { ...base.animations, fox_wave: { model: "fox", clip: "Run", loop: false } },
+    prefabs: { ...base.prefabs, hero: { ...base.prefabs.hero, components: { ...base.prefabs.hero.components, layer: { bone: "hips", fade: 0.3 } } } },
+  });
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  const wrong = (layer: Record<string, string>, part: string) => {
+    const errs = validateDef(withModel({ ...d, prefabs: { ...d.prefabs, hero: { ...d.prefabs.hero, components: { ...d.prefabs.hero.components, layer } } } }), builtinSystems);
+    assert.ok(errs.some((e) => e.includes(part)), errs.join(" / "));
+  };
+  wrong({ bone: "tail" }, 'layer.bone: 모델 "fox" 의 뼈 이름 (가능: hips, foot)');
+  wrong({ bone: "hips", sprite: "dot" }, "layer.sprite");
+  let s = createState(d, 1);
+  s = step(d, builtinSystems, s, []);
+  const layer = () => buildFrame(d, s).cmds.flatMap((c) => (c.k === "mesh" && c.pose ? [c.pose] : []))[0].layer;
+  assert.equal(layer(), undefined, "켜기 전");
+  const t = s.ecs.tables.find((x) => x.components.includes("layer"))!;
+  t.cols["layer.sprite"][0] = "fox_wave";
+  s = step(d, builtinSystems, s, []);
+  s = step(d, builtinSystems, s, []);
+  const on = layer();
+  assert.equal(on?.clip, "Run");
+  assert.equal(on?.bone, "hips");
+  assert.ok(on && on.mix > 0 && on.mix < 1 && on.seconds === 0.2 && on.loop === false, JSON.stringify(on));
+  for (let i = 0; i < 3; i++) s = step(d, builtinSystems, s, []);
+  assert.equal(layer()?.mix, 1);
+  s.ecs.tables.find((x) => x.components.includes("layer"))!.cols["layer.sprite"][0] = "";
+  s = step(d, builtinSystems, s, []);
+  s = step(d, builtinSystems, s, []);
+  const off = layer();
+  assert.ok(off && off.mix > 0 && off.mix < 1, `끄는 중: ${off?.mix}`);
+  for (let i = 0; i < 3; i++) s = step(d, builtinSystems, s, []);
+  assert.equal(layer(), undefined, "fade 가 지나면 없다");
+  assert.equal(s.ecs.tables.find((x) => x.components.includes("layer"))!.cols["layer.shown"][0], "");
+});
+
+test("발 맞추기: 모델 그림에 feet 가 있고 지형 위에 서 있으면 모델의 앞·옆으로 잰 비탈을 pose.ground 에 담는다 (떠 있거나 평평하면 없다)", () => {
+  const base = withModel();
+  // x 로 갈수록 0.5 씩 오른다. 영웅은 (120, 40) 에서 look.angle 90 으로 +y 를 본다: 앞으로는 평평하고 옆(+y 쪽 = 월드 -x)으로는 내려간다
+  const ramp = { cell: 100, heights: [[0, 50, 100], [0, 50, 100]], color: "#484" };
+  const d = withModel({ terrain: ramp, sprites: { ...base.sprites, fox: { model: "fox", scale: 0.5, feet: ["foot"] } }, prefabs: { ...base.prefabs, hero: { ...base.prefabs.hero, components: { ...base.prefabs.hero.components, height: { z: 60, tall: 20 } } } } });
+  assert.deepEqual(validateDef(d, builtinSystems), []);
+  assert.ok(validateDef(withModel({ ...d, sprites: { ...d.sprites, fox: { model: "fox", feet: ["paw"] } } }), builtinSystems).some((e) => e.includes("sprites.fox.feet")));
+  const ground = (dd: GameDef, z?: number) => {
+    const s = createState(dd, 1);
+    if (z !== undefined) s.ecs.tables.find((x) => x.components.includes("hero"))!.cols["height.z"][0] = z;
+    return buildFrame(dd, s).cmds.flatMap((c) => (c.k === "mesh" && c.pose ? [c.pose] : []))[0].ground;
+  };
+  assert.deepEqual(ground(d), { forward: 0, side: -0.5 });
+  assert.equal(ground(d, 90), undefined, "떠 있으면 없다");
+  assert.equal(ground(withModel({ ...d, terrain: { ...ramp, heights: [[60, 60, 60], [60, 60, 60]] } })), undefined, "평평하면 없다");
+  assert.equal(ground(withModel({ ...d, sprites: { ...d.sprites, fox: { model: "fox", scale: 0.5 } } })), undefined, "feet 가 없으면 없다");
 });
 
 test("그리기 목록: 3D 입체도 look.tint·mix 와 flash 로 색을 바꾼다 (따로 묶이고 mesh 명령에 tint·mix 가 실린다)", () => {

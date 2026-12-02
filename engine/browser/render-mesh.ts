@@ -2,7 +2,7 @@
 // 가져온 모델(glTF)이 움직이면 꼭짓점은 한 번만 올리고 자세(클립·시간)마다 뼈 행렬만 올려 GPU 가 옮긴다: 자세가 달라도 같은 모델은 인스턴스로 한 번에 그린다 (군중). 쉬는 자세와 모프 타깃이 있는 모델은 CPU 에서 옮겨 올린다 (gltf-pose.ts). 텍스처는 재질의 바탕 텍스처 하나.
 // 빛은 한 방향 빛 + 고른 빛(하늘 쪽 면이 조금 더 밝다) + 점광원(glow, 가까운 MAX_POINT_LIGHTS 개) + 안개, unlit 은 빛 없이 제 색. 눈의 축은 sim 의 viewAxes 와 같은 값을 쓴다 (판정과 화면이 어긋나지 않게).
 import type { GltfModel } from "./gltf.ts";
-import { clipTime, poseModel, RIG_SKIN_FLOATS, rigModel, rigPose, type Rig } from "./gltf-pose.ts";
+import { clipTime, poseModel, RIG_SKIN_FLOATS, rigModel, rigPose, type PoseMore, type Rig } from "./gltf-pose.ts";
 import { buildMesh, MESH_VERTEX_FLOATS } from "./mesh-build.ts";
 import { boundOf, frustum, type Sphere } from "./mesh-cull.ts";
 import { parseColor } from "./render-atlas.ts";
@@ -309,8 +309,25 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
     const image = src.gltf.materials[material]?.image;
     return image === undefined ? white : (m.textures[image] ?? white);
   };
-  /** 자세를 나누는 열쇠: 클립과 POSE_STEP 으로 나눈 시간 (넘어가는 중이면 앞 클립까지) */
-  const poseKey = (p: NonNullable<MeshCmd["pose"]>) => `${p.clip}|${p.loop}|${Math.round(p.seconds / POSE_STEP)}${p.from ? `|${p.from.clip}|${p.from.loop}|${Math.round(p.from.seconds / POSE_STEP)}|${Math.round(p.from.mix * 32)}` : ""}`;
+  /** 자세를 나누는 열쇠: 클립과 POSE_STEP 으로 나눈 시간 (넘어가는 중이면 앞 클립, 겹친 클립, 발 맞추기 비탈까지) */
+  const poseKey = (p: NonNullable<MeshCmd["pose"]>) => {
+    const f = p.from, l = p.layer, g = p.ground;
+    return `${p.clip}|${p.loop}|${Math.round(p.seconds / POSE_STEP)}${f ? `|${f.clip}|${f.loop}|${Math.round(f.seconds / POSE_STEP)}|${Math.round(f.mix * 32)}` : ""}${l ? `|${l.clip}|${l.loop}|${Math.round(l.seconds / POSE_STEP)}|${l.bone}|${Math.round(l.mix * 32)}` : ""}${g ? `|${g.forward}|${g.side}` : ""}`;
+  };
+  /** 모델의 뼈 이름 → 번호 (없으면 -1) */
+  const boneOf = (g: GltfModel, name: string) => g.nodes.findIndex((n) => n.name === name);
+  /** sim 의 자세에서 기본 클립 밖의 것 (앞 클립·겹친 클립·발 맞추기) 을 모델의 클립·뼈 번호로 */
+  const moreOf = (sp: ModelSpriteDef, g: GltfModel, pose: MeshCmd["pose"]): PoseMore | undefined => {
+    if (!pose) return undefined;
+    const clipOf = (name: string) => (Object.hasOwn(g.clips, name) ? g.clips[name] : undefined);
+    const f = pose.from, fc = f && clipOf(f.clip), l = pose.layer, lc = l && clipOf(l.clip), bone = l ? boneOf(g, l.bone) : -1;
+    const feet = pose.ground && sp.feet ? sp.feet.map((b) => boneOf(g, b)).filter((i) => i >= 0) : [];
+    return {
+      ...(f && fc ? { from: { clip: fc, seconds: clipTime(fc, f.seconds, f.loop), mix: f.mix } } : {}),
+      ...(l && lc && bone >= 0 ? { layer: { clip: lc, seconds: clipTime(lc, l.seconds, l.loop), bone, mix: l.mix } } : {}),
+      ...(pose.ground && feet.length ? { feet: { bones: feet, forward: pose.ground.forward, side: pose.ground.side } } : {}),
+    };
+  };
   let bones = new Float32Array(BONES_START * 16), boneCount = 0;
   let bbuf = device.createBuffer({ size: bones.byteLength, usage: BUF.STORAGE | BUF.COPY_DST });
   const bonesBind = () => device.createBindGroup({ layout: boneLayout, entries: [{ binding: 0, resource: { buffer: bbuf } }] });
@@ -330,7 +347,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
   type Shape = { parts: Part[]; bound?: Sphere; bone: number };
   /** 뼈대로 옮기는 모델의 이 자세: 이번 프레임에 처음 나온 자세면 뼈 행렬을 bones 에 이어 쓴다 */
   const rigShape = (sp: ModelSpriteDef, pose: NonNullable<MeshCmd["pose"]>, src: DecodedModels[string], r: { rig: Rig; parts: Part[] }): Shape => {
-    const m = loadedOf(sp.model, src), scale = sp.scale ?? 1, key = `${scale}|${poseKey(pose)}`;
+    const m = loadedOf(sp.model, src), scale = sp.scale ?? 1, key = `${scale}|${pose.ground ? sp.feet : ""}|${poseKey(pose)}`;
     let at = m.poses.get(key);
     if (!at) {
       if ((boneCount + r.rig.count) * 16 > bones.length) {
@@ -338,9 +355,8 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
         bigger.set(bones);
         bones = bigger;
       }
-      const clip = src.gltf.clips[pose.clip], fc = pose.from && Object.hasOwn(src.gltf.clips, pose.from.clip) ? src.gltf.clips[pose.from.clip] : undefined;
-      const from = fc && pose.from ? { clip: fc, seconds: clipTime(fc, pose.from.seconds, pose.from.loop), mix: pose.from.mix } : undefined;
-      m.poses.set(key, (at = { bone: boneCount, bound: rigPose(src.gltf, r.rig, scale, clip, clipTime(clip, pose.seconds, pose.loop), from, bones, boneCount * 16) }));
+      const clip = src.gltf.clips[pose.clip];
+      m.poses.set(key, (at = { bone: boneCount, bound: rigPose(src.gltf, r.rig, scale, clip, clipTime(clip, pose.seconds, pose.loop), moreOf(sp, src.gltf, pose), bones, boneCount * 16) }));
       boneCount += r.rig.count;
     }
     return { parts: r.parts, ...at };
@@ -354,9 +370,7 @@ export async function createMeshRenderer(device: GPUDevice, format: GPUTextureFo
     const surface = { rough: sp.rough, metal: sp.metal }, restKey = `${scale}|${sp.rough}|${sp.metal}`;
     const fixed = clip ? undefined : m.rest.get(restKey); // 쉬는 자세는 배율·재질마다 한 번만 만든다
     if (fixed) return fixed;
-    const fc = clip && pose?.from && Object.hasOwn(src.gltf.clips, pose.from.clip) ? src.gltf.clips[pose.from.clip] : undefined;
-    const from = fc && pose?.from ? { clip: fc, seconds: clipTime(fc, pose.from.seconds, pose.from.loop), mix: pose.from.mix } : undefined;
-    const posed = poseModel(src.gltf, scale, clip, clip && pose ? clipTime(clip, pose.seconds, pose.loop) : 0, from, surface);
+    const posed = poseModel(src.gltf, scale, clip, clip && pose ? clipTime(clip, pose.seconds, pose.loop) : 0, clip ? moreOf(sp, src.gltf, pose) : undefined, surface);
     const slot = clip ? (m.slots[m.used] ??= []) : [];
     if (clip) m.used++;
     const parts = posed.map((p, i): Part => {

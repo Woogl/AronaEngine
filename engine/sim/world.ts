@@ -550,6 +550,14 @@ export function step(baseDef: GameDef, systems: SystemRegistry, prev: State, inp
       c.animSprite[r] = sp;
       if (sp !== null && Object.hasOwn(anims, sp)) c.animStart[r] = state.sceneTick;
     }
+    // layer: 겹친 애니메이션을 켜거나 바꾸면 이 틱부터 다시 재생하고, 끄면 끈 틱을 남겼다가 fade 초 뒤에 지운다
+    const want = fieldCol(t, "layer.sprite"), shown = fieldCol(t, "layer.shown"), start = numCol(t, "layer.start"), stop = numCol(t, "layer.stop"), fade = numCol(t, "layer.fade");
+    if (want && shown && start && stop && fade)
+      for (let r = 0; r < t.ids.length; r++) {
+        if (want[r] !== "" && (want[r] !== shown[r] || stop[r] >= 0)) (shown[r] = want[r]), (start[r] = state.sceneTick), (stop[r] = -1);
+        else if (want[r] === "" && shown[r] !== "" && stop[r] < 0) stop[r] = state.sceneTick;
+        else if (want[r] === "" && shown[r] !== "" && state.sceneTick - stop[r] >= fade[r] * def.tickRate) (shown[r] = ""), (stop[r] = -1);
+      }
     // 상태 머신·트윈 시계: 이번 틱을 지냈다 (바꾼 틱이 끝나면 1)
     for (const field of ["fsm.ticks", "tween.ticks"]) {
       const ticks = numCol(t, field);
