@@ -25,7 +25,7 @@ export const BUILTIN_COMPONENTS: Record<string, ComponentDecl> = {
   layer: {
     topic: "3d",
     fields: { sprite: "", bone: "", fade: 0.15, shown: "", start: 0, stop: -1, startMix: 0 },
-    doc: "모델 애니메이션 겹치기 (상·하체 나눠 섞기): sprite 에 같은 모델의 클립 애니메이션 이름을 두면 뼈 bone 과 그 아래만 그 애니메이션으로 덮는다 (다리는 그림대로 걷고 상체는 마신다). 켤 때와 \"\" 로 끌 때 fade 초 동안 섞는다 (섞는 중에 바꾸면 그때의 비중에서 이어 섞는다). 같은 애니메이션을 처음부터 다시 하려면 한 틱 이상 끈다. shown·start·stop·startMix 는 엔진이 쓴다 (보이는 애니메이션, 켠·끈 sceneTick (안 끄면 -1), 켤 때의 비중). 애니메이션하는 모델(sprite 가 클립 애니메이션)에서만 보이고, 보이기만 한다",
+    doc: "모델 애니메이션 겹치기 (상·하체 나눠 섞기): sprite 에 같은 모델의 클립 애니메이션 이름을 두면 뼈 bone 과 그 아래만 그 애니메이션으로 덮는다 (다리는 그림대로 걷고 상체는 다른 동작). 켤 때와 \"\" 로 끌 때 fade 초 동안 섞는다 (섞는 중에 바꾸면 그때의 비중에서 이어 섞는다). 같은 애니메이션을 처음부터 다시 하려면 한 틱 이상 끈다. shown·start·stop·startMix 는 엔진이 쓴다 (보이는 애니메이션, 켠·끈 sceneTick (안 끄면 -1), 켤 때의 비중). 애니메이션하는 모델(sprite 가 클립 애니메이션)에서만 보이고, 보이기만 한다",
   },
   tilt: { topic: "3d", fields: { x: 0, y: 0, z: 0, w: 1 }, doc: "3D 자세 (쿼터니언 x·y·z·w, 기본은 안 돌린 0·0·0·1): 입체를 몸 가운데(발에서 height.tall 의 절반 위) 둘레로 아무 축으로나 돌려 그린다 (구르는 상자·비탈의 차). 있으면 look.angle 대신 쓴다. rigid3d 가 매 틱 쓰고, 손으로 적을 때는 길이가 1 이어야 한다 (z 축 둘레 a 도 = 0·0·sin(a/2)·cos(a/2))" },
   tether: { fields: { on: false, x: 0, y: 0, z: 0, length: 0 }, doc: "줄: 시스템 tether 의 고정점 (x, y, z, 2D 는 z 무시)·길이 length·걸림 on. 게임이 쓴다 (length 를 조금씩 줄이면 끌어올린다)" },

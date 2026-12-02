@@ -61,7 +61,7 @@ const light = {
         },
         ["clock", "keys"],
       ),
-      description: "낮밤 (예: games/hookwing)",
+      description: "낮밤: clock 변수로 하루의 빛·하늘이 바뀐다",
     },
   }),
   description: "3D 빛과 안개 (camera.orbit 씬)",
