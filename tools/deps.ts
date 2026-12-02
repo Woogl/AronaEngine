@@ -1,9 +1,9 @@
 // 의존 방향 검사 (`npm run deps`, CI 에서 실행). 구조가 무너지지 않게 누가 누구를 import 할 수 있는지 막는다.
-//   - 엔진 파일의 층은 폴더로 정한다: engine/sim/ (결정론 시뮬레이션), engine/browser/ (렌더·소리·입력), engine/test/ (계약). *.test.ts 는 test 층
+//   - 엔진 파일의 층은 폴더로 정한다: engine/sim/ (결정론 시뮬레이션), engine/browser/ (렌더·소리·입력), engine/test/ (계약). *.test.ts 는 test 층. 기능 모듈 engine/modules/<이름>/ 은 층이 아니라 아래 모듈 규칙을 따르고, 엔진 핵심(층)은 모듈을 import 하지 않는다
 //   - sim 층은 sim 층만 import 하고 DOM 전역(window·document 등)을 쓰지 않는다 (시뮬레이션은 Canvas/DOM/소리와 분리, 나중에 3D·멀티플레이가 같은 코어를 쓴다)
 //   - engine 은 games·tools·npm 패키지를 모르고, node: 모듈은 test 층(계약·테스트)만 쓴다
 //   - 게임은 엔진 공개 API(GAME_API, main.ts 는 MAIN_API)만 쓰고 다른 게임·tools 를 모른다. 기능 모듈은 game.json 의 use 로만 켜고, import 는 조립 생성물 systems.gen.ts 만 한다
-//   - 기능 모듈(modules/<이름>/)은 엔진 공개 API(GAME_API)만 쓰고 다른 모듈·게임·tools 를 모른다 (npm 패키지는 MODULE_PACKAGES 에 적힌 모듈·패키지 쌍만). 엔진은 모듈을 모른다
+//   - 기능 모듈(engine/modules/<이름>/)은 엔진 공개 API(GAME_API)만 쓰고 다른 모듈·게임·tools 를 모른다 (npm 패키지는 MODULE_PACKAGES 에 적힌 모듈·패키지 쌍만). 엔진은 모듈을 모른다
 //   - 엔진 우회 금지: sim 층과 게임·모듈 코드는 난수·시계·타이머·DOM 을 직접 쓰지 않는다 (ctx.rng, ctx.dt/state.tick, 시스템, 렌더러를 쓴다)
 //   - 커뮤니티 게임(games/community/<id>/, 다른 사람이 PR 로 올린 코드)은 게임 규칙에 더해: 동적 코드·전역 객체로 가는 길(eval·Function·this·constructor 등)과
 //     네트워크·페이지 이동 API 를 쓰지 않고, 테스트도 node:test·node:assert 만 쓴다. 글자 검사라 우회가 있으므로 실제 방어는 격리 iframe(tools/game-page.ts)·CSP(tools/csp.ts)·사람의 리뷰다
@@ -29,7 +29,7 @@ export function layerOf(path: string): Layer | undefined {
 export const GAME_API = ["sim/types.ts", "sim/params.ts", "sim/systems.ts", "sim/ecs.ts", "sim/math.ts", "sim/spatial.ts", "sim/prefabs.ts", "sim/components.ts", "sim/headless.ts", "sim/tilemap.ts", "sim/vars.ts"];
 /** 게임 테스트(<id>.test.ts)만 추가로 쓸 수 있는 엔진 모듈 */
 export const GAME_TEST_API = ["test/contract.ts", "test/scenario.ts"];
-/** 모듈 테스트(modules/<이름>/*.test.ts)가 추가로 쓸 수 있는 엔진 모듈 (시스템 단위 테스트: 한 틱씩 돌리고 정의를 검증한다) */
+/** 모듈 테스트(engine/modules/<이름>/*.test.ts)가 추가로 쓸 수 있는 엔진 모듈 (시스템 단위 테스트: 한 틱씩 돌리고 정의를 검증한다) */
 export const MODULE_TEST_API = ["test/contract.ts", "sim/world.ts", "sim/validate.ts"];
 /** 기능 모듈이 import 해도 되는 npm 패키지 (모듈 이름 → 패키지). 직접 만들지 않기로 한 것만: 강체 물리는 검증된 결정론 라이브러리를 들인다 (ROADMAP 물리 방침) */
 export const MODULE_PACKAGES: Record<string, readonly string[]> = { rigid: ["@dimforge/rapier2d-deterministic-compat"], "rigid-3d": ["@dimforge/rapier3d-deterministic-compat"] };
@@ -75,24 +75,25 @@ export function violation(f: string, spec: string): string | undefined {
   const isPkg = !isNode && !spec.startsWith(".");
   const engine = target.startsWith("engine/") ? target.slice("engine/".length) : undefined;
   const isTest = f.endsWith(".test.ts");
-  if (f.startsWith("engine/")) {
+  const mod = /^engine\/modules\/([^/]+)\//.exec(f);
+  if (f.startsWith("engine/") && !mod) {
     const layer = layerOf(f);
-    if (!layer) return "엔진 파일은 engine/sim/·engine/browser/·engine/test/ 바로 아래에 둔다 (폴더가 곧 층)";
+    if (!layer) return "엔진 파일은 engine/sim/·engine/browser/·engine/test/ 바로 아래 (폴더가 곧 층), 기능 모듈은 engine/modules/<이름>/ 에 둔다";
     if (isPkg) return "엔진은 npm 패키지를 import 하지 않는다";
     if (isNode) return layer === "test" ? undefined : "node: 모듈은 test 층만 쓴다 (sim 은 브라우저에서도 돈다)";
-    if (!engine) return "엔진은 engine 밖(modules·games·tools)을 모른다";
+    if (!engine) return "엔진은 engine 밖(games·tools)을 모른다";
+    if (engine.startsWith("modules/")) return "엔진 핵심은 기능 모듈(engine/modules/)을 모른다 (게임이 game.json 의 use 로 켜고 조립이 잇는다)";
     const to = layerOf(target);
     if (!to) return `층 폴더 밖의 엔진 파일(${engine})을 import 한다`;
     if (layer === "sim" && to !== "sim") return `sim 층이 ${to} 층(${engine})을 import 한다 (sim 은 sim 만)`;
     if (layer === "browser" && to === "test") return `browser 층이 test 층(${engine})을 import 한다`;
     return undefined;
   }
-  const mod = /^modules\/([^/]+)\//.exec(f);
   if (mod) {
     if (isNode) return isTest ? undefined : "모듈 코드는 node: 모듈을 쓰지 않는다 (테스트 제외)";
     if (isPkg) return MODULE_PACKAGES[mod[1]]?.includes(spec) ? undefined : "모듈 코드는 npm 패키지를 import 하지 않는다 (예외는 MODULE_PACKAGES 에 모듈·패키지를 하나씩 적는다)";
-    if (target.startsWith(`modules/${mod[1]}/`)) return undefined;
-    if (target.startsWith("modules/")) return "모듈끼리 import 하지 않는다 (모듈 하나 = 하는 일 하나. 함께 쓰려면 게임이 둘 다 켠다)";
+    if (target.startsWith(`engine/modules/${mod[1]}/`)) return undefined;
+    if (target.startsWith("engine/modules/")) return "모듈끼리 import 하지 않는다 (모듈 하나 = 하는 일 하나. 함께 쓰려면 게임이 둘 다 켠다)";
     if (!engine) return "모듈은 엔진(engine)만 쓴다 (게임·tools 를 모른다)";
     const api = isTest ? [...GAME_API, ...MODULE_TEST_API] : GAME_API;
     if (!api.includes(engine)) return `${engine} 은 모듈이 쓸 수 있는 엔진 공개 API 가 아니다 (허용: ${api.join(", ")})`;
@@ -105,8 +106,8 @@ export function violation(f: string, spec: string): string | undefined {
     if (isNode) return isTest ? undefined : "게임 코드는 node: 모듈을 쓰지 않는다 (테스트 제외)";
     if (isPkg) return "게임 코드는 npm 패키지를 import 하지 않는다";
     if (target.startsWith(`${root}/${id}/`)) return undefined;
-    if (target.startsWith("games/")) return "다른 게임을 import 하지 않는다 (두 게임이 쓰는 기능은 modules/ 로 올린다)";
-    if (target.startsWith("modules/")) return name === SYSTEMS_FILE && /^modules\/[^/]+\/index\.ts$/.test(target) ? undefined : `게임은 기능 모듈을 import 하지 않는다 (game.json systems 의 use 로 켜면 조립이 ${SYSTEMS_FILE} 에서 import 한다)`;
+    if (target.startsWith("games/")) return "다른 게임을 import 하지 않는다 (두 게임이 쓰는 기능은 engine/modules/ 로 올린다)";
+    if (target.startsWith("engine/modules/")) return name === SYSTEMS_FILE && /^engine\/modules\/[^/]+\/index\.ts$/.test(target) ? undefined : `게임은 기능 모듈을 import 하지 않는다 (game.json systems 의 use 로 켜면 조립이 ${SYSTEMS_FILE} 에서 import 한다)`;
     if (!engine) return "게임은 엔진(engine) 외에 import 하지 않는다";
     const api = name === "main.ts" ? MAIN_API : isTest ? [...GAME_API, ...GAME_TEST_API] : GAME_API;
     if (!api.includes(engine)) return `${engine} 은 게임용 공개 API 가 아니다 (허용: ${api.join(", ")}). 필요하면 공개 API 를 넓히는 PR 을 따로 연다`;
@@ -115,7 +116,7 @@ export function violation(f: string, spec: string): string | undefined {
   return undefined; // tools 는 무엇이든 쓸 수 있다
 }
 
-export const CODE_DIRS = ["engine", "modules", "games", "tools"];
+export const CODE_DIRS = ["engine", "games", "tools"];
 const IGNORED_DIRS = ["node_modules", "dist", ".git", "schema", ".github", ".claude"];
 
 export function checkDeps(): string[] {
@@ -123,14 +124,15 @@ export function checkDeps(): string[] {
   // 코드는 engine·modules·games·tools 에만 둔다 (다른 최상위 폴더의 코드는 어떤 검사도 받지 않으므로 막는다)
   for (const top of readdirSync(".").sort()) {
     if (CODE_DIRS.includes(top) || IGNORED_DIRS.includes(top) || !statSync(top).isDirectory()) continue;
-    for (const f of files(top)) errs.push(`${f}: 코드는 engine/·modules/·games/·tools/ 에만 둔다 (새 폴더면 tools/deps.ts 규칙부터)`);
+    for (const f of files(top)) errs.push(`${f}: 코드는 engine/·games/·tools/ 에만 둔다 (새 폴더면 tools/deps.ts 규칙부터)`);
   }
   for (const f of CODE_DIRS.flatMap(files)) {
     const src = readFileSync(f, "utf8");
     const sim = layerOf(f) === "sim";
     const community = f.startsWith("games/community/");
     const game = f.startsWith("games/");
-    if (sim || game || f.startsWith("modules/")) {
+    const mod = f.startsWith("engine/modules/");
+    if (sim || game || mod) {
       const code = codeOnly(src);
       const who = sim ? "sim 층" : game ? "게임 코드" : "모듈 코드";
       const dom = DOM_GLOBALS.exec(code);
@@ -149,7 +151,7 @@ export function checkDeps(): string[] {
       if (why) errs.push(`${f} → ${spec}: ${why}`);
     }
   }
-  for (const f of files("engine")) if (!layerOf(f)) errs.push(`${f}: 엔진 파일은 engine/sim/·engine/browser/·engine/test/ 바로 아래에 둔다`);
+  for (const f of files("engine")) if (!layerOf(f) && !f.startsWith("engine/modules/")) errs.push(`${f}: 엔진 파일은 engine/sim/·engine/browser/·engine/test/ 바로 아래 (기능 모듈은 engine/modules/<이름>/) 에 둔다`);
   return errs;
 }
 

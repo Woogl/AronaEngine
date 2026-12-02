@@ -15,11 +15,11 @@ test("모듈 데이터 키가 엔진 game.json 항목이나 다른 모듈과 겹
   const root = mkdtempSync(join(tmpdir(), "arona-modules-"));
   try {
     for (const [dir, body] of [["one", withData("oneSys", "notes")], ["two", withData("twoSys", "notes")], ["three", withData("threeSys", "prefabs")]]) {
-      mkdirSync(join(root, "modules", dir), { recursive: true });
-      writeFileSync(join(root, "modules", dir, "index.ts"), body);
+      mkdirSync(join(root, "engine", "modules", dir), { recursive: true });
+      writeFileSync(join(root, "engine", "modules", dir, "index.ts"), body);
     }
     const errs = (await moduleErrors(root)).join("\n");
-    assert.match(errs, /modules\/two: 데이터 키 "notes" 가 modules\/one 와 겹친다/);
+    assert.match(errs, /engine\/modules\/two: 데이터 키 "notes" 가 engine\/modules\/one 와 겹친다/);
     assert.match(errs, /modules\/three: 데이터 키 "prefabs" 가 엔진 game.json 항목 와 겹친다/);
     assert.doesNotMatch(errs, /modules\/one:/);
     mkdirSync(join(root, "games", "sample", "g"), { recursive: true });

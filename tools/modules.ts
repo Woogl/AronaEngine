@@ -1,4 +1,4 @@
-// 기능 모듈 목록: modules/<이름>/index.ts 를 모두 읽는다 (카탈로그·스키마·생성 상수·검사용. 게임은 켠 모듈만 import 한다).
+// 기능 모듈 목록: engine/modules/<이름>/index.ts 를 모두 읽는다 (카탈로그·스키마·생성 상수·검사용. 게임은 켠 모듈만 import 한다).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,7 +8,7 @@ import { builtinSystems } from "../engine/sim/systems.ts";
 import type { SystemRegistry } from "../engine/sim/types.ts";
 import { gameFolders } from "../engine/test/game-dirs.ts";
 
-export const MODULES_DIR = "modules";
+export const MODULES_DIR = "engine/modules";
 /** 모듈 폴더 이름: 글자로 시작하는 소문자 케밥 (생성 코드의 import 이름이 된다) */
 export const MODULE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
@@ -40,7 +40,7 @@ export async function moduleErrors(root = "."): Promise<string[]> {
   const errs: string[] = [];
   const dir = join(root, MODULES_DIR);
   if (!existsSync(dir)) return errs;
-  for (const n of readdirSync(dir).sort()) if (!statSync(join(dir, n)).isDirectory()) errs.push(`${MODULES_DIR}/${n}: modules/ 에는 모듈 폴더만 둔다`);
+  for (const n of readdirSync(dir).sort()) if (!statSync(join(dir, n)).isDirectory()) errs.push(`${MODULES_DIR}/${n}: ${MODULES_DIR}/ 에는 모듈 폴더만 둔다`);
   const owner = new Map<string, string>(Object.keys(builtinSystems).map((k) => [k, "빌트인"]));
   for (const name of folders(root)) {
     if (!MODULE_NAME.test(name)) errs.push(`${MODULES_DIR}/${name}: 모듈 폴더 이름은 글자로 시작하는 소문자 케밥`);
@@ -53,13 +53,13 @@ export async function moduleErrors(root = "."): Promise<string[]> {
     for (const sys of Object.values(m.systems))
       for (const { key } of sys.data ?? []) {
         const prev = dataOwner.get(key);
-        if (prev && prev !== `modules/${m.name}`) errs.push(`${MODULES_DIR}/${m.name}: 데이터 키 "${key}" 가 ${prev} 와 겹친다`);
-        dataOwner.set(key, `modules/${m.name}`);
+        if (prev && prev !== `${MODULES_DIR}/${m.name}`) errs.push(`${MODULES_DIR}/${m.name}: 데이터 키 "${key}" 가 ${prev} 와 겹친다`);
+        dataOwner.set(key, `${MODULES_DIR}/${m.name}`);
       }
     for (const k of Object.keys(m.systems)) {
       const prev = owner.get(k);
       if (prev) errs.push(`${MODULES_DIR}/${m.name}: 시스템 이름 "${k}" 가 ${prev} 와 겹친다`);
-      owner.set(k, `modules/${m.name}`);
+      owner.set(k, `${MODULES_DIR}/${m.name}`);
     }
   }
   return errs;
@@ -69,7 +69,7 @@ export async function moduleErrors(root = "."): Promise<string[]> {
 export async function gameSystemErrors(root = "."): Promise<string[]> {
   const errs: string[] = [];
   const owner = new Map<string, string>(Object.keys(builtinSystems).map((k) => [k, "빌트인"]));
-  for (const m of await load(root)) for (const k of Object.keys(m.systems)) owner.set(k, `modules/${m.name}`);
+  for (const m of await load(root)) for (const k of Object.keys(m.systems)) owner.set(k, `${MODULES_DIR}/${m.name}`);
   for (const { dir } of gameFolders(root)) {
     const id = relative(root, dir).replaceAll("\\", "/");
     const entry = join(dir, "systems.ts");

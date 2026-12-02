@@ -384,7 +384,7 @@ export function systemsSource(def: Record<string, unknown>, ownFile: boolean): s
     "// 생성물 (npm run assemble, 커밋 안 함): 이 게임의 시스템 목록 = 빌트인 + game.json 이 use 로 켠 기능 모듈만 + 게임 전용 시스템(systems.ts). 모듈을 켜고 끄려면 game.json 의 systems 만 고친다.",
     'import { builtinSystems } from "../../../engine/sim/systems.ts";',
     'import type { SystemRegistry } from "../../../engine/sim/types.ts";',
-    ...mods.map((m) => `import { systems as ${camel(m)} } from "../../../modules/${m}/index.ts";`),
+    ...mods.map((m) => `import { systems as ${camel(m)} } from "../../../engine/modules/${m}/index.ts";`),
     ...(ownFile ? ['import { systems as own } from "./systems.ts";'] : []),
     "",
     `export const systems: SystemRegistry = { ${["builtinSystems", ...mods.map(camel), ...(ownFile ? ["own"] : [])].map((n) => `...${n}`).join(", ")} };`,
