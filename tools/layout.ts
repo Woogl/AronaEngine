@@ -13,9 +13,13 @@ export const COMMUNITY_CREDITS = "CREDITS.md";
 export const requiredFiles = (id: string, community = false) => ["game.json", "index.ts", "main.ts", "bots.ts", `${id}.test.ts`, ...(community ? [COMMUNITY_CREDITS] : [])];
 /** 게임 id 로 쓸 수 없는 이름 (배포 사이트의 다른 파일 dist/<이름>.html·폴더와 겹친다) */
 export const RESERVED_IDS = ["index", "docs", "thumbs", "llms", "records", "dev"];
+<<<<<<< HEAD
 /** 게임 코드를 나눈 파일 <이름>.ts (소문자·숫자·_). 게임 전용 시스템 목록은 systems.ts 의 systems 하나로 모으고, 나머지 파일은 거기서 import 한다 */
 export const CODE_FILE = /^[a-z0-9_]+\.ts$/;
 export const optionalFiles = ["systems.ts", "thumbnail.png", GEN_FILE, COMPONENTS_FILE, SYSTEMS_FILE]; // thumbnail.png 는 game.json 에 thumbnail.image 로 선언했을 때만. game.gen.json 은 조립 생성물
+=======
+export const optionalFiles = ["systems.ts", "thumbnail.png", GEN_FILE, COMPONENTS_FILE, SYSTEMS_FILE]; // thumbnail.png 는 game.json 에 thumbnail.image 로 선언했을 때만. game.gen.json 은 조립 생성물
+>>>>>>> 4b28f77f (게임이 직접 그리는 view.ts (GameView): 씬 층마다 State 를 읽어 back·front·screen 그리기 명령)
 /** 항목별 파일 폴더 (prefabs/ 등)와 Tiled 맵 폴더 maps/ 는 안에 <이름>.json 만, 가져온 그림 폴더 images/ 는 <이름>.png 와 Aseprite 의 <이름>.json 만, 가져온 모델 폴더 models/ 는 glTF 파일만, 오디오 폴더 audio/ 는 <이름>.ogg·mp3·wav 만 (npm run assemble 도 검사) */
 export const optionalDirs: readonly string[] = [...PART_DIRS, MAPS_DIR, IMAGES_DIR, MODELS_DIR, AUDIO_DIR];
 

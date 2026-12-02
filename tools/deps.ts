@@ -7,6 +7,7 @@
 //   - 엔진 우회 금지: sim 층과 게임·모듈 코드는 난수·시계·타이머·DOM 을 직접 쓰지 않는다 (ctx.rng, ctx.dt/state.tick, 시스템, 렌더러를 쓴다)
 //   - 커뮤니티 게임(games/community/<id>/, 다른 사람이 PR 로 올린 코드)은 게임 규칙에 더해: 동적 코드·전역 객체로 가는 길(eval·Function·this·constructor 등)과
 //     네트워크·페이지 이동 API 를 쓰지 않고, 테스트도 node:test·node:assert 만 쓴다. 글자 검사라 우회가 있으므로 실제 방어는 격리 iframe(tools/game-page.ts)·CSP(tools/csp.ts)·사람의 리뷰다
+//   - 게임 그리기(games/<분류>/<id>/view.ts)는 브라우저에서 State 를 읽기만 하므로 결정론 수학 제한이 없다. 시뮬레이션이 그림에 기대지 않게 main.ts 와 테스트만 view.ts 를 import 한다
 //   - 결정론 수학: sim 층과 게임·모듈 코드는 엔진마다 결과가 다른 Math 함수(sin·exp·pow·hypot 등)와 ** 를 쓰지 않는다 (engine/sim/math.ts)
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
@@ -47,6 +48,11 @@ export const COMMUNITY_BANNED = /((?<![\w$.])(?!(?<=[{,]\s*)(?:eval|Function|thi
 export const COMMUNITY_BANNED_KEYS = /["'`](constructor|prototype|__proto__)["'`]/;
 /** 커뮤니티 게임 테스트가 쓸 수 있는 node: 모듈 (CI 에서 남의 코드가 파일·프로세스·네트워크에 닿지 않게) */
 export const COMMUNITY_NODE = ["node:test", "node:assert", "node:assert/strict"];
+/** 게임 그리기 파일 (games/<분류>/<id>/view.ts, 엔진의 GameView). 엔진 API 는 게임 API 에 그리기 명령(sim/draw.ts)을 더한 것 */
+export const VIEW_FILE = "view.ts";
+export const VIEW_API = [...GAME_API, "sim/draw.ts"];
+/** 결정론 수학 제한을 받지 않는 게임 그리기 파일인가 */
+export const isViewFile = (f: string) => /^games\/[^/]+\/[^/]+\/view\.ts$/.test(f);
 /** games/<분류>/<id>/main.ts 가 import 할 수 있는 엔진 모듈 */
 export const MAIN_API = ["browser/browser.ts", "sim/types.ts"];
 
@@ -105,11 +111,12 @@ export function violation(f: string, spec: string): string | undefined {
     if (isNode && root === "games/community" && isTest && !COMMUNITY_NODE.includes(spec)) return `커뮤니티 게임 테스트는 node: 모듈 중 ${COMMUNITY_NODE.join("·")} 만 쓴다`;
     if (isNode) return isTest ? undefined : "게임 코드는 node: 모듈을 쓰지 않는다 (테스트 제외)";
     if (isPkg) return "게임 코드는 npm 패키지를 import 하지 않는다";
+    if (target === `${root}/${id}/${VIEW_FILE}` && name !== "main.ts" && !isTest) return `${VIEW_FILE} 는 main.ts 와 테스트만 import 한다 (그리기는 브라우저 전용이라 시뮬레이션 코드가 기대면 안 된다)`;
     if (target.startsWith(`${root}/${id}/`)) return undefined;
     if (target.startsWith("games/")) return "다른 게임을 import 하지 않는다 (두 게임이 쓰는 기능은 engine/modules/ 로 올린다)";
     if (target.startsWith("engine/modules/")) return name === SYSTEMS_FILE && /^engine\/modules\/[^/]+\/index\.ts$/.test(target) ? undefined : `게임은 기능 모듈을 import 하지 않는다 (game.json systems 의 use 로 켜면 조립이 ${SYSTEMS_FILE} 에서 import 한다)`;
     if (!engine) return "게임은 엔진(engine) 외에 import 하지 않는다";
-    const api = name === "main.ts" ? MAIN_API : isTest ? [...GAME_API, ...GAME_TEST_API] : GAME_API;
+    const api = name === "main.ts" ? MAIN_API : name === VIEW_FILE ? VIEW_API : isTest ? [...GAME_API, ...GAME_TEST_API] : GAME_API;
     if (!api.includes(engine)) return `${engine} 은 게임용 공개 API 가 아니다 (허용: ${api.join(", ")}). 필요하면 공개 API 를 넓히는 PR 을 따로 연다`;
     return undefined;
   }
@@ -139,7 +146,7 @@ export function checkDeps(): string[] {
       if (dom) errs.push(`${f}: ${who}가 브라우저 전역 ${dom[1]} 을 쓴다 (${sim ? "browser 층으로 옮긴다" : "렌더러·입력 액션·save.vars 같은 엔진 기능을 쓴다"})`);
       const by = BYPASS.exec(code);
       if (by) errs.push(`${f}: ${who}가 엔진을 우회한다 (${by[1]}): 난수는 ctx.rng, 시간은 ctx.dt/state.tick, 지연은 countdown 같은 시스템으로`);
-      const nd = NONDET_MATH.exec(code);
+      const nd = isViewFile(f) ? null : NONDET_MATH.exec(code);
       if (nd) errs.push(`${f}: ${who}가 엔진마다 결과가 다른 연산 ${nd[1]} 을 쓴다 (리플레이 해시가 갈린다): 곱셈·Math.sqrt 로 풀거나 engine/sim/math.ts 의 cosSin(도)·len·clamp 를 쓴다`);
       const cb = community && !f.endsWith(".gen.ts") ? COMMUNITY_BANNED.exec(code) : null;
       if (cb) errs.push(`${f}: 커뮤니티 게임 코드가 ${cb[1].replace(/\s+/g, "")} 을 쓴다 (동적 코드·전역 객체·네트워크·페이지 이동은 막는다. 게임은 ctx 와 엔진 함수만 쓴다, docs/reference/game-folder.md)`);

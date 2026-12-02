@@ -13,7 +13,7 @@ import { openLobby } from "./lobby.ts";
 import type { Link } from "./net.ts";
 import { createOnline, type Online } from "./online.ts";
 import { orbitView, screenFrame, seenBy, viewSize } from "../sim/camera.ts";
-import { buildFrame, cursorCmds, type Frame } from "../sim/draw.ts";
+import { buildFrame, cursorCmds, type Frame, type GameView } from "../sim/draw.ts";
 import { createRenderer, type Renderer } from "./renderer.ts";
 import { FONT_FAMILY, fontReady } from "./text-layer.ts";
 import { blockPageZoom, createTouchPad, shouldShowTouch } from "./touch.ts";
@@ -141,7 +141,9 @@ const SHOWN_MAX_MS = 60_000;
 /** 캔버스 픽셀 수 상한 (2560×1440) */
 const MAX_CANVAS_PIXELS = 2560 * 1440;
 
-export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: number } = {}) {
+/** view: 게임이 직접 그리는 것 (games/<분류>/<id>/view.ts 의 view, 없으면 엔진 그림만) */
+export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: number; view?: GameView } = {}) {
+  const opened = performance.now();
   try {
     migrateSaves(def, store); // id 를 바꾼 게임: 새 id 에 아직 없는 저장을 옛 id 에서 옮겨 온다 (저장·키 설정을 읽기 전에, 이미 있으면 아무것도 안 한다)
   } catch {
@@ -331,7 +333,7 @@ export function boot(def: GameDef, systems: SystemRegistry, opts: { seed?: numbe
       const css = custom ? "none" : "";
       if (canvas.style.cursor !== css) canvas.style.cursor = css;
       const eye = seenBy(state, me); // 이 기기의 플레이어 카메라 (camera.perPlayer)
-      shown = buildFrame(def, ghosts && !watch ? ghosts.view(state) : state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(orbitView(sceneDef(def, state.scene), eye.camera, eye.vars)), overlay: inspector.worldCmds(), measure: renderer.measure, device: device.current(), player: me });
+      shown = buildFrame(def, ghosts && !watch ? ghosts.view(state) : state, { aspect, shake: fx.shakeOffset(), world: fx.cmds(orbitView(sceneDef(def, state.scene), eye.camera, eye.vars)), overlay: inspector.worldCmds(), view: opts.view && ((l) => opts.view!(l, { seconds: (performance.now() - opened) / 1000 })), measure: renderer.measure, device: device.current(), player: me });
       const frame = fx.withScreenFx(shown); // 커서는 전환 연출 위에, 지금 자리에
       renderer.draw(cursor ? { ...frame, cmds: frame.cmds.concat(cursorCmds(def, state, cursor, aspect)) } : frame);
     } catch (e) {

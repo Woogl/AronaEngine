@@ -11,6 +11,7 @@ games/<분류>/<id>/
   bots.ts        필수. 봇 하나 이상
   <id>.test.ts   필수. gameContract + 게임별 계약
   systems.ts     선택. 게임 전용 시스템만
+  view.ts        선택. 직접 그리기 (game-art.md)
   <이름>.ts      선택. 나눈 게임 코드
   thumbnail.png  선택. game.json 에 "thumbnail": { "image": "thumbnail.png" } 로 선언했을 때만
   prefabs/ scenes/ sprites/ components/ animations/ sounds/ music/ particles/ dialogues/
@@ -24,10 +25,10 @@ games/<분류>/<id>/
   game.gen.json  생성물 (커밋 안 함). npm run assemble 이 game.json + 항목 폴더를 합친 것. index.ts·main.ts 가 읽는다
   components.gen.ts 생성물 (커밋 안 함). 이름 상수 `C.player`·`F.health.hp`·`V.lives`·`E.hit` (../rules/code.md)
 ```
-같은 이름이 game.json 과 항목 파일 양쪽에 있으면 오류. 새 프리팹·씬·스프라이트는 항목 파일로 만든다 (다른 작업과 충돌하지 않게). `npm test`·`sim`·`build`·`dev` 는 먼저 자동으로 조립한다. 폴더 id 는 소문자·숫자·`-` 만.
+새 프리팹·씬·스프라이트는 항목 파일로 만든다 (다른 작업과 충돌하지 않게).
 
 ## 분류 폴더
-`<분류>` 는 아래 셋이다. 분류는 폴더뿐이라 (game.json 에 분류 필드가 없다) 다른 분류로 옮길 때는 폴더만 옮긴다. id 는 분류 사이에서도 겹치지 않고 플레이 주소·리플레이 링크는 id 로만 만든다 (`engine/test/game-dirs.ts`). 커뮤니티로 옮기면 아래 필수 항목(`author`·`CREDITS.md`)을 채우고, 샘플로 옮기면 `author` 를 지운다.
+`<분류>` 는 아래 셋이고 폴더뿐이라 옮길 때는 폴더만 옮긴다. 플레이 주소·리플레이 링크는 id 로만 만든다 (`engine/test/game-dirs.ts`). 커뮤니티로 옮기면 아래 필수 항목(`author`·`CREDITS.md`)을 채우고, 샘플로 옮기면 `author` 를 지운다.
 - `sample/<id>/`: **샘플 게임** (엔진의 얼굴)
 - `community/<id>/`: 다른 사람이 올린 **커뮤니티 게임** (올리는 사람용 안내는 [CONTRIBUTING.md](../../CONTRIBUTING.md)). 샘플과 다른 점:
   - 필수: game.json `author`(게시자 = 올린 사람의 GitHub 아이디, 목록·게임 페이지 위 띠에 보인다)·`tags`, 에셋 출처 `CREDITS.md` (허용 라이선스·크기 상한은 `tools/community.ts`, `npm run community`). 새 게임 PR 은 자기 폴더만 고치고 author 가 PR 을 연 사람이다 (`--base`·`--login`)
