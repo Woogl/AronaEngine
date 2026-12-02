@@ -78,6 +78,7 @@ await settle(page);
 {
   const rightKey = await page.evaluate(() => window.__engine.def.actions.right?.keys[0]);
   const b0 = await player();
+  if (rightKey && !b0) checks.keyHoldRight = false; // 시작 화면을 지났는데 player 엔티티가 없다
   if (rightKey && b0) {
     await page.keyboard.down(keyName(rightKey));
     await wait(400);

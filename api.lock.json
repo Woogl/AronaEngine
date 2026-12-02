@@ -948,6 +948,7 @@
     "npm run test",
     "npm run thumbs",
     "npm run typecheck",
+    "npm run verify",
     "system achievements",
     "system achievements.event",
     "system achievements.lockedAlpha",

@@ -5,7 +5,7 @@
 ## 명령
 ```
 npm run check              # 생성물 → 조립 → 타입 → CI 검사 → 테스트 → 빌드 dist/<game>.html
-npm test                   # 정의 검증 + 결정론 + 리플레이 + 게임 계약
+npm run verify [-- <id>]   # check + 바뀐 게임 스모크 + 볼 스크린샷 목록
 npm run sim -- <game> --seeds 1-20   # 봇 플레이 통계 (--bot 이름, --json, --profile 시스템별 ms, --dump 상태, --qa 끼임·월드 밖·느린 틱 지도)
 npm run smoke -- <game>    # 실제 브라우저에서 실행 + 스크린샷 (dist/<game>-smoke.png, 빌드가 먼저 필요)
 npm run smoke:online -- <game>    # online 게임: 두 브라우저가 같은 판·같은 해시인지

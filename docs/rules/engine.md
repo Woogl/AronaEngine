@@ -9,6 +9,7 @@
 
 ## 코드 구조
 - **어디를 볼지 모르면 먼저 `npm run map`.**
+- **문서:** 꼭 읽을 문서(AGENTS.md·`docs/rules/`)는 작게 둔다 (`npm run docs:size`). 기능 설명은 찾아보기(`docs/reference/`)나 코드·스키마 설명에 쓰고, `CLAUDE.md` 등 도구별 파일은 AGENTS.md 를 가리키기만 한다.
 - 의존 방향·층(sim/browser/test)은 `npm run deps` 가 막는다 (규칙은 `tools/deps.ts` 첫머리). 허용 표(`GAME_API` 등)를 넓혀야 하면 그 표만 고치는 작은 PR 을 따로 연다.
 
 ## 레시피
@@ -22,7 +23,7 @@
 - **실행 단계:** 엔티티의 속도·위치를 다루는 빌트인·모듈 시스템은 `{ stages: stageOf("move") }` 처럼 단계를 적는다: `steer`(속도) → `move`(위치) → `place`(옮긴 위치 고치기) → `sense`(옮긴 뒤 읽기). 검증기가 같은 프리팹을 다루는 시스템의 순서를 막으니 설명에 "X 뒤에 둔다" 를 쓰지 않는다. 게임 규칙 시스템은 단계 없이 어디든 둔다.
 - 파라미터 꼴(`num()`·`ref("prefab")`·`entry()`·`text()`·`emits()` 등)은 `engine/sim/params.ts`·`schema/api.md`. 시스템이 내는 이벤트 이름은 게임 시스템도 `emits()` 로 받아 `with` 에 적는다 (그래야 `E` 상수가 생기고 듣는 쪽이 검증을 통과한다).
 
-## ECS 저장소 (`engine/sim/ecs.ts`, 순회·명령 버퍼는 [code.md](code.md))
+## ECS 저장소 (`engine/sim/ecs.ts`, 순회·생성 시점은 `tools/new.ts` 의 systems.ts 템플릿 주석)
 - 같은 컴포넌트 조합의 엔티티는 같은 테이블(아키타입)에, 필드마다 배열 하나(SoA). 테이블 안은 번호 순, 테이블끼리는 아키타입 생성 순이라 순서가 결과를 바꾸면(충돌 쌍, "첫 번째" 대상) 번호 순 `ctx.rows(...)`. 쌍 검사는 `forEachCandidate(as, bs, visit)`(`engine/sim/spatial.ts`, 공간 해시, 순서는 모든 쌍 비교와 같다).
 - 번호 하나의 값: `const l = ctx.locate(id); if (l) core(l.t).vx[l.row] = 0;`. 실행 중 그림 바꾸기도 `core(l.t).sprite[l.row]` (바뀐 그림·새로 태어난 엔티티의 애니메이션은 그 틱부터 돈다. 같은 그림을 처음부터는 `animStart[l.row] = ctx.game.sceneTick`). 엔티티 번호는 재사용하지 않는다.
 

@@ -1,4 +1,4 @@
-# 사람 플레이 기록 수집 서버 배포 설정 (Cloudflare Workers 무료 플랜). 순서는 docs/rules/merge.md "배포".
+# 사람 플레이 기록 수집 서버 배포 설정 (Cloudflare Workers 무료 플랜). 순서는 docs/reference/debug-ops.md "배포".
 name = "arona-records"
 main = "records-worker.ts"
 compatibility_date = "2026-11-01"

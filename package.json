@@ -8,6 +8,7 @@
     "sim": "node tools/sim.ts",
     "build": "node tools/build.ts",
     "check": "npm run schema && npm run migrate -- --check && npm run assemble && npm run typecheck && npm run lint && npm run naming && npm run format:check && npm run deps && npm run map -- --check && npm run layout && npm run community && npm run docs:size && npm run api && npm test && npm run build",
+    "verify": "node tools/verify.ts",
     "dev": "node tools/dev.ts",
     "smoke": "node tools/browser-smoke.mjs",
     "smoke:online": "node tools/online-smoke.mjs",

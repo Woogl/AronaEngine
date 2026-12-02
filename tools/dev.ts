@@ -1,6 +1,6 @@
 // 개발 서버: 파일을 저장하면 다시 번들하고 브라우저가 자동 새로고침된다.
 //   npm run dev        → http://localhost:8000
-// 앞에 작은 프록시를 둬 모든 HTML 에 연결 유지 스크립트를 붙인다. ARONA_EXIT_WHEN_CLOSED=1(run_arona.bat)이면 열린 페이지가 하나도 없게 된 뒤 잠시 지나 서버가 꺼진다.
+// 앞에 작은 프록시를 둬 모든 HTML 에 연결 유지 스크립트를 붙인다. 열린 페이지가 하나도 없게 되면 잠시 뒤, 켠 뒤 페이지가 한 번도 열리지 않으면 NO_PAGE_MS 뒤 서버가 스스로 꺼진다 (띄워 두고 잊어도 남지 않는다).
 import { context } from "esbuild";
 import { cpSync, existsSync, mkdirSync, watch, writeFileSync } from "node:fs";
 import { createServer, request, type ServerResponse } from "node:http";
@@ -48,12 +48,16 @@ const ALIVE_PATH = "/__alive";
 const CLOSE_GRACE_MS = 5000;
 const KEEPALIVE_MS = 15000;
 const aliveScript = `<script>new EventSource("${ALIVE_PATH}")</script>`;
-const exitWhenClosed = process.env.ARONA_EXIT_WHEN_CLOSED === "1";
+/** 켠 뒤 페이지가 한 번도 열리지 않을 때 기다리는 시간 */
+const NO_PAGE_MS = 10 * 60_000;
 const pages = new Set<ServerResponse>();
-let closeTimer: NodeJS.Timeout | undefined;
+let closeTimer: NodeJS.Timeout | undefined = setTimeout(() => {
+  console.log("페이지가 열리지 않아 개발 서버를 끕니다.");
+  process.exit(0);
+}, NO_PAGE_MS);
 const onPageClosed = (res: ServerResponse) => {
   pages.delete(res);
-  if (!exitWhenClosed || pages.size > 0) return;
+  if (pages.size > 0) return;
   closeTimer = setTimeout(() => {
     console.log("열린 페이지가 없어 개발 서버를 끕니다.");
     process.exit(0);
