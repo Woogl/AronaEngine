@@ -354,6 +354,7 @@ const course = system(
       if (v[V.wait] >= p.sunkTicks) {
         if (v[V.hole] >= count) {
           if (v[V.best] === 0 || v[V.total] < v[V.best]) v[V.best] = v[V.total];
+          v[V.hole] = 1;
           ctx.goto(p.done);
         } else {
           ctx.emit(p.next);
@@ -476,9 +477,11 @@ const roll = system(
         if (v[V.phase] === PHASE.aim && v[V.strokes] >= p.maxStrokes) v[V.phase] = PHASE.sunk;
         if (v[V.phase] !== PHASE.roll) continue;
         const speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
-        still[r] = b.ground && speed < p.restSpeed ? still[r] + 1 : 0;
+        // 선 것으로 치는 곳: 구름 마찰이 붙잡는 완만한 바닥 (가파른 비탈에서 방향을 바꾸는 순간은 아니다)
+        const holds = b.ground && p.g * Math.sqrt(Math.max(0, 1 - b.nz * b.nz)) < p.roll;
+        still[r] = holds && speed < p.restSpeed ? still[r] + 1 : 0;
         rolled[r] += 1;
-        if (still[r] >= p.restTicks || (rolled[r] >= p.maxTicks && b.ground)) {
+        if (still[r] >= p.restTicks || rolled[r] >= p.maxTicks) {
           stop();
           [rx[r], ry[r], rz[r]] = [b.x, b.y, b.z];
           v[V.phase] = PHASE.aim;
