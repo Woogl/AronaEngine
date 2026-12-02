@@ -36,6 +36,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(1);
   }
   const base = git(["merge-base", "HEAD", "origin/main"])[0];
+  if (!base && !asked.length) {
+    console.error("\nverify 실패: origin/main 과 갈라진 곳을 못 찾아 바뀐 게임을 고를 수 없다. git fetch origin main 뒤 다시 하거나, 볼 게임을 npm run verify -- <id> 로 준다");
+    process.exit(1);
+  }
   const paths = [...(base ? git(["diff", "--name-only", base]) : []), ...git(["ls-files", "--others", "--exclude-standard"])];
   const games = asked.length ? asked : changedGames(paths, ids);
   if (!games.length) console.log("\n바뀐 게임이 없어 브라우저 스모크는 건너뛴다 (PR CI 가 모든 게임을 본다). 게임 하나를 보려면 npm run verify -- <id>");
