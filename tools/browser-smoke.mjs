@@ -66,13 +66,9 @@ const heldTicks = async (p, from, action) => (await p.evaluate(roundInputs)).sli
  *  at = mark() 로 잰 [판 수, 틱]. 그 사이 새 판이 열렸으면 (새로 하기·저장 지우기) 게임이 반응한 것이다 */
 const mark = (p) => p.evaluate(() => [window.__engine.exportReplay().rounds.length, window.__engine.exportReplay().rounds.at(-1).runs.reduce((k, [m]) => k + m, 0)]);
 const reacted = (p, [round, from]) =>
-  p.evaluate(async ([round, from]) => {
+  p.evaluate(([round, from]) => {
     const e = window.__engine;
     if (e.exportReplay().rounds.length !== round) return true;
-    const ticks = () => e.exportReplay().rounds.at(-1).runs.reduce((k, [m]) => k + m, 0);
-    const t0 = ticks();
-    await new Promise((r) => setTimeout(r, 150));
-    const was = ticks() === t0; // 탭이 연 화면(키 설정 등)이 판을 멈춰 두었으면 끝나도 멈춘 채로 둔다
     e.pause();
     const world = (s) => JSON.stringify({ ...s, held: [] });
     const real = e.exportReplay().rounds.at(-1).runs.flatMap(([n, ...actions]) => Array.from({ length: n }, () => actions)).slice(from);
@@ -81,7 +77,7 @@ const reacted = (p, [round, from]) =>
     const idle = world(e.step(real.length, []));
     e.seek(from);
     for (const actions of real) e.step(1, actions);
-    if (!was) e.resume();
+    e.resume();
     return real.length > 0 && done !== idle && world(e.getState()) === done;
   }, [round, from]);
 
