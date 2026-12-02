@@ -340,13 +340,14 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       if (typeof lv === "string" && Object.hasOwn(def.vars, lv)) need(typeof def.vars[lv] === "string" && langs?.includes(String(def.vars[lv])), `locale.var: vars.${lv} 의 값은 langs 의 언어 코드 (${langs?.join("·")}) ("${def.vars[lv]}")`);
       for (const [name, sc] of Object.entries(def.scenes ?? {})) need(!(typeof lv === "string" && sc?.vars && Object.hasOwn(sc.vars, lv)), `scenes.${name}.vars: 언어 변수 "${lv}" 는 씬이 덮어쓰지 않는다 (고른 언어가 사라진다)`);
     }
-    /** 언어별 글 하나: langs 가 있으면 언어마다 하나씩인 배열, 없으면 문자열 하나 */
-    const texts = (where: string, t: unknown) => {
+    /** 언어별 글 하나: langs 가 있으면 언어마다 하나씩인 배열, 없으면 문자열 하나. keyboard = 키보드 장치 글(keys)이라 키 이름을 써도 된다 */
+    const texts = (where: string, t: unknown, keyboard = false) => {
       const list = langs ? (Array.isArray(t) ? t : []) : [t];
       const full = (x: unknown) => typeof x === "string" && x !== "";
       need(langs ? Array.isArray(t) && t.length === langs.length && t.every(full) : full(t), langs ? `${where}: 언어마다 글 하나씩 필요 (langs ${langs.length}개)` : `${where}: 언어가 하나(langs 없음)면 글은 빈 글이 아닌 문자열 하나`);
       for (const x of list) {
         need(typeof x !== "string" || !x.includes("{@"), `${where}: 문자열 안에서 다른 문자열({@키})을 쓰지 않는다`);
+        if (!keyboard && typeof x === "string") keyNameCheck(need, where, x);
         for (const m of typeof x === "string" ? x.matchAll(VAR_REF) : []) need(shown(m[1], def.vars), `${where}: 없는 변수 {${m[1]}}`);
       }
     };
@@ -359,7 +360,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       need(t.keys !== undefined, `locale.strings.${k}: 장치별 글은 keys(키보드·마우스)의 글이 꼭 있다`);
       for (const [d, dt] of Object.entries(t)) {
         need(DEVICES.includes(d as InputDevice), `locale.strings.${k}.${d}: 입력 장치는 ${DEVICES.join("·")}`);
-        texts(`locale.strings.${k}.${d}`, dt);
+        texts(`locale.strings.${k}.${d}`, dt, d === "keys");
       }
     }
   }
@@ -368,6 +369,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const m of text.matchAll(VAR_REF)) ok(shown(m[1], vars), `${where}: 없는 변수 {${m[1]}}`);
     for (const m of text.matchAll(STRING_REF)) ok(strings.has(m[1]), `${where}: locale.strings 에 없는 문자열 {@${m[1]}}`);
     ok(text.replace(STRING_REF, "").indexOf("{@") < 0, `${where}: 잘못 쓴 문자열 참조 "${text}" ({@키} 꼴로)`);
+    keyNameCheck(ok, where, text.replace(STRING_REF, ""));
   };
   /** 버튼의 할 일(goto·push·pop·emit): 있는 씬·이벤트 이름 규칙, 씬으로 가는 일은 하나만 */
   const buttonRefs = (ok: (cond: unknown, msg: string) => void, where: string, b: { goto?: unknown; push?: unknown; pop?: unknown; emit?: unknown }) => {
@@ -859,7 +861,22 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
 /** 시스템이 내는 이벤트 파라미터(emits())의 이름은 `event` 하나거나 `xxxEvent` (듣는 쪽 이름과 눈으로 구분되게) */
 export const EMITS_PARAM = /^(event|[a-z][a-zA-Z0-9]*Event)$/;
 
-/** 시스템 파라미터 이름 규칙: 내는 이벤트 파라미터 이름 (docs/rules/engine.md "이름" 를 대신하는 검사, tools/naming.ts 도 부른다) */
+/** 화면 글에 박아 넣은 키 이름 (터치·패드에서 틀린 안내가 된다) */
+export const KEY_NAME = /(?<![A-Za-z])(Space|Spacebar|Shift|Ctrl|Esc|WASD|[A-Z] ?키(?:[로를]|(?![가-힣])))(?![a-z])|스페이스|방향키|화살표 ?키|시프트|엔터 ?키/;
+/** 조작 안내는 장치별 글(locale.strings 의 keys·touch·pad, 화면에는 {@키})로 쓴다 */
+function keyNameCheck(ok: (cond: unknown, msg: string) => void, where: string, text: string): void {
+  const m = KEY_NAME.exec(text);
+  ok(!m, `${where}: 화면 글에 키 이름 "${m?.[0]}" 이 박혀 있다. 조작 안내는 장치별 글로 쓴다 (locale.strings.<키> = { keys, touch, pad }, 글에는 {@키}, docs/reference/game-flow.md)`);
+}
+
+/** 시간·각도·비율 파라미터의 단위는 이름 하나로: 틱 길이·주기는 xxxTicks (초·밀리초·프레임이 아니다), 각도는 도라 접미사 없이, 비율은 xxxRatio */
+export const PARAM_UNIT_SUFFIX: [RegExp, string][] = [
+  [/(Seconds|Secs|Sec|Ms|Millis|Frames|Time)$/, "시간은 틱: xxxTicks (예: cooldownTicks)"],
+  [/(Deg|Degrees|Rad|Radians|Angle)$/, "각도는 도, 접미사 없이 (예: turn·spread)"],
+  [/(Percent|Pct|Fraction|Frac|Factor)$/, "비율은 xxxRatio"],
+];
+
+/** 시스템 파라미터 이름 규칙: 내는 이벤트 파라미터 이름, 단위 접미사 (tools/naming.ts 가 부른다) */
 export function paramNameErrors(systems: SystemRegistry): string[] {
   const errs: string[] = [];
   for (const [name, sys] of Object.entries(systems)) {
@@ -870,6 +887,7 @@ export function paramNameErrors(systems: SystemRegistry): string[] {
         return r.refs.some((ref) => ref.kind === "emits");
       });
       if (emits && !EMITS_PARAM.test(k)) errs.push(`systems.${name}.${k}: 내는 이벤트(emits) 파라미터 이름은 event 나 xxxEvent (예: hitEvent)`);
+      for (const [re, rule] of PARAM_UNIT_SUFFIX) if (re.test(k)) errs.push(`systems.${name}.${k}: ${rule}`);
     }
   }
   return errs;

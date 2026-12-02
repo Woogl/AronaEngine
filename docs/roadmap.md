@@ -23,7 +23,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 
 ## 현재
 결정론적 `step(state, input)`(새 State 를 돌려준다), game.json + 항목 폴더 SSOT, 정통 ECS(아키타입 + 열 배열, 명령 버퍼), 타입 있는 컴포넌트와 생성 상수(`C`·`F`·`V`·`E`), 프리팹 상속·부모/자식, 공간 해시 충돌, WebGPU 렌더러, 헤드리스 봇 시뮬레이션, 리플레이·해시, 스프라이트(문자 픽셀아트·벡터 그림), 타일맵, 중력/점프, 카메라, 효과음·BGM(신스·음표 문자열), 키보드·터치·게임패드·마우스 입력, 애니메이션, 파티클, 화면 흔들림, 후처리(블룸·비네트 등), 패럴랙스 배경(`backdrop`), 씬, 저장, 인스펙터(되감기·값 고치기), 사람 플레이 기록(`__engine.exportReplay()`), `npm run new`, CI, Pages 배포, 결정론 수학(엔진마다 다른 `Math` 함수·`**` 금지, 각도는 `cosSin`), 터널링 없는 이동·쓸어 보는 겹침·원/사각 정확 판정, 원웨이 타일, 레이캐스트(`raycast`), 겹침 진입/이탈 이벤트, Tiled 맵 가져오기, Node·Chromium·Firefox 해시 일치 CI. 기능 모듈: `inputMove`·`followPointer`·`jump`·`patrol`·`stomp`·`spawner`·`hurt`·`shoot`. 게임 규칙은 각 게임의 `systems.ts`(TypeScript)에 있다.
-샘플 (장르마다 하나): `platformer`(Arona Run, 러너), `iron-lizard`, `barrage`, `breakout`, `last-lantern`(서바이버류), `bastion`, `crystal-loom`, `soft-landing`(물리 퍼즐). 바로 플레이: https://woogl.github.io/AronaEngine/
+샘플: `platformer`(Arona Run, 러너), `iron-lizard`, `barrage`, `breakout`, `last-lantern`(서바이버류), `bastion`, `crystal-loom`, `soft-landing`(물리 퍼즐). 바로 플레이: https://woogl.github.io/AronaEngine/
 
 ---
 
@@ -159,7 +159,7 @@ AronaEngine 을 "AI가 혼자서 완성 게임을 만들 수 있는 엔진"으�
 - 스키마 버전을 하나 올린 시험 마이그레이션으로, 이전 버전 game.json 이 그대로 동작함을 테스트가 확인한다.
 - 완성 게임이 처음부터 끝까지 봇으로 클리어되고 Pages 에 공개.
 
-**완료 (2026-11-29):** 버전 1.0.0. 시험 마이그레이션 테스트는 `tools/migrate.test.ts`, 완성 게임의 봇 완주는 `games/platformer/platformer.test.ts` 가 확인한다 (CI 봇 통계에도 보인다). 사람 플레이 기록은 코드까지이고, 수집 서버 배포(사람의 Cloudflare 토큰 필요)와 저장소 변수 `ARONA_RECORDS_URL` 이 있어야 모이기 시작한다 (docs/rules/merge.md "배포").
+**완료 (2026-11-29):** 버전 1.0.0. 시험 마이그레이션 테스트는 `tools/migrate.test.ts`, 완성 게임의 봇 완주는 `games/platformer/platformer.test.ts` 가 확인한다 (CI 봇 통계에도 보인다). 사람 플레이 기록은 코드까지이고, 수집 서버 배포(사람의 Cloudflare 토큰 필요)와 저장소 변수 `ARONA_RECORDS_URL` 이 있어야 모이기 시작한다 (docs/reference/debug-ops.md "배포").
 
 **쇼케이스:** [Arona Run](https://woogl.github.io/AronaEngine/platformer.html): M2 액션 플랫포머를 키운 완성 게임. 월드 셋(스테이지 일곱), 타이틀 메뉴·스테이지 선택·다시 도전, 진행 저장, 보스 그림자 소녀.
 

@@ -806,3 +806,11 @@ test("이름 규칙: 내는 이벤트(emits) 파라미터 이름은 event 나 xx
   assert.match(errs, /systems\.bad\.buy: 내는 이벤트/);
   assert.match(errs, /systems\.bad\.all: 내는 이벤트/);
 });
+
+test("이름 규칙: 시간 파라미터는 xxxTicks, 각도는 접미사 없이, 비율은 xxxRatio", () => {
+  const ok = system({ cooldownTicks: num(), turn: num(), fillRatio: num() }, "ok", () => {});
+  const bad = system({ delaySeconds: num(), waitMs: num(), spinDeg: num(), fillPercent: num() }, "bad", () => {});
+  assert.deepEqual(paramNameErrors({ ok }), []);
+  const errs = paramNameErrors({ bad }).join("\n");
+  for (const k of ["delaySeconds", "waitMs", "spinDeg", "fillPercent"]) assert.match(errs, new RegExp(`systems\\.bad\\.${k}: `));
+});
