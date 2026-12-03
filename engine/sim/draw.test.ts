@@ -67,6 +67,26 @@ test("그리기 목록: 배경 → 월드(스프라이트·원) → HUD 순서, 
   assert.ok(tx.k === "text" && tx.text === "SCORE 7" && tx.x === 90 - 35, "오른쪽 정렬은 측정한 너비만큼 왼쪽에서 시작");
 });
 
+test("게임 그리기(view): back 은 엔티티 밑·front 는 엔티티 위에 카메라를 빼고, screen 은 HUD 위에 그대로. 올린 씬 밑의 층은 그 씬의 State 로 부른다", () => {
+  const d = def({ view: { width: 50, height: 40 }, scenes: { play: {}, pause: {} }, startScene: "play" });
+  const s = createState(d, 1);
+  s.camera = { x: 5, y: 4, zoom: 1 };
+  const seen: string[] = [];
+  const view = (l: State) => {
+    seen.push(l.scene);
+    return { back: [{ k: "line" as const, x: 10, y: 10, x2: 20, y2: 10, width: 2, color: "#fff" }], front: [{ k: "circle" as const, x: 30, y: 20, r: 3, color: "#f0f" }], screen: [{ k: "rect" as const, x: 1, y: 2, w: 3, h: 4, color: "#000" }] };
+  };
+  const f = buildFrame(d, s, { view, measure: (t) => t.length * 5 });
+  assert.deepEqual(f.cmds.map((c) => c.k), ["rect", "line", "sprite", "circle", "circle", "text", "rect"]);
+  assert.ok(f.cmds[1].k === "line" && f.cmds[1].x === 5 && f.cmds[1].y === 6, "월드 좌표에서 카메라를 뺀다");
+  assert.ok(f.cmds[4].k === "circle" && f.cmds[4].color === "#f0f", "front 는 엔티티 뒤에");
+  assert.deepEqual(f.cmds.at(-1), { k: "rect", x: 1, y: 2, w: 3, h: 4, color: "#000" });
+  const paused: State = { ...s, scene: "pause", below: [{ scene: "play", sceneTick: 3, camera: s.camera, ecs: s.ecs, touching: {}, held: [] }] };
+  seen.length = 0;
+  buildFrame(d, paused, { view });
+  assert.deepEqual(seen, ["play", "pause"]);
+});
+
 test("그리기 목록: 카메라는 월드 층만 옮기고, 끝난 판은 덮개 위에 문구", () => {
   const d = def({ view: { width: 50, height: 40 } });
   const s = createState(d, 1);

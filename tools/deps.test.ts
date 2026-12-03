@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { codeOnly } from "./lint.ts";
-import { BYPASS, COMMUNITY_BANNED, COMMUNITY_BANNED_KEYS, NONDET_MATH, checkDeps, importsOf, layerOf, violation } from "./deps.ts";
+import { BYPASS, COMMUNITY_BANNED, COMMUNITY_BANNED_KEYS, NONDET_MATH, checkDeps, importsOf, isViewFile, layerOf, violation } from "./deps.ts";
 
 test("저장소가 의존 방향 규칙을 지킨다", () => {
   assert.deepEqual(checkDeps(), []);
@@ -28,6 +28,15 @@ test("규칙 위반을 잡는다 (층은 폴더로)", () => {
   assert.match(violation("engine/new.ts", "./sim/types.ts") ?? "", /바로 아래 \(폴더가 곧 층\)/);
   assert.match(violation("games/sample/a/bots.ts", "../../../engine/test/contract.ts") ?? "", /공개 API 가 아니다/);
   assert.equal(violation("games/sample/a/a.test.ts", "../../../engine/test/contract.ts"), undefined);
+  // 게임 그리기 view.ts: main.ts·테스트만 import 하고, 그리기 명령(sim/draw.ts)을 쓸 수 있다
+  assert.equal(violation("games/sample/a/main.ts", "./view.ts"), undefined);
+  assert.equal(violation("games/sample/a/a.test.ts", "./view.ts"), undefined);
+  assert.match(violation("games/sample/a/systems.ts", "./view.ts") ?? "", /main\.ts 와 테스트만/);
+  assert.match(violation("games/sample/a/helpers.ts", "./view.ts") ?? "", /main\.ts 와 테스트만/);
+  assert.match(violation("games/sample/a/systems.ts", "./view.js") ?? "", /main\.ts 와 테스트만/);
+  assert.equal(violation("games/sample/a/view.ts", "../../../engine/sim/draw.ts"), undefined);
+  assert.match(violation("games/sample/a/systems.ts", "../../../engine/sim/draw.ts") ?? "", /공개 API 가 아니다/);
+  assert.ok(isViewFile("games/community/a/view.ts") && !isViewFile("games/sample/a/views.ts") && !isViewFile("engine/sim/view.ts"));
   assert.match(violation("engine/sim/world.ts", "node:fs") ?? "", /test 층만/);
   assert.equal(violation("engine/sim/world.test.ts", "node:fs"), undefined);
   assert.match(violation("engine/sim/world.ts", "../../games/sample/last-lantern/index.ts") ?? "", /engine 밖/);

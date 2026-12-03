@@ -7,6 +7,7 @@ import { scenario } from "../../../engine/test/scenario.ts";
 import type { Entity, GameDef, State } from "../../../engine/sim/types.ts";
 import * as game from "./index.ts";
 import { vars } from "./components.gen.ts";
+import { view } from "./view.ts";
 
 const { bots, def, systems } = game;
 const COURSES = ["run1", "run2", "run3"];
@@ -180,6 +181,8 @@ function ropePit(): GameDef {
   const cut = rows.map((r, y) => (y === 7 ? "P" + r.slice(at + 1, at + w) : r.slice(at, at + w)));
   return { ...def, startScene: "run1", world: { ...def.world, width: w * 32 }, tilemap: { ...def.tilemap!, rows: cut, layers: undefined } };
 }
+/** view.ts 가 그리는 밧줄 수 */
+const ropes = (s: State) => (view(s, { seconds: 0 }).back ?? []).length;
 /** 구덩이 끝(땅 4칸)에서 뛰고, 매달린 동안 press(누르는 틱 고르기)대로 점프를 눌러 본다. 건너편 땅에 서면 멈춘다 */
 function swing(press: (tick: number) => boolean) {
   const d = ropePit(), sc = scenario({ def: d, systems });
@@ -191,10 +194,10 @@ function swing(press: (tick: number) => boolean) {
     if (!p) break;
     if (p.pos.x > 25 * 32 && p.onGround) break;
     if (p.pos.x > 21 * 32) top = Math.min(top, p.pos.y);
-    lines = Math.max(lines, entities(sc.state).filter((e) => "rope_line" in e.components).length);
+    lines = Math.max(lines, ropes(sc.state));
     sc.hold(p.components.tether?.on && press(i) ? ["jump"] : [], 1);
   }
-  return { player: find(sc.state, "player"), grabs: count(sc, "grab"), top, lines, coins: vars(sc.state).coins, left: entities(sc.state).filter((e) => "rope_line" in e.components).length };
+  return { player: find(sc.state, "player"), grabs: count(sc, "grab"), top, lines, coins: vars(sc.state).coins, left: ropes(sc.state) };
 }
 
 test("줄 구덩이: 뛰어서 고리에 닿으면 저절로 줄을 잡고, 달리는 힘으로 감아 올라 다음 고리로 넘어가 건넌다 (줄은 매달린 동안만 보인다)", () => {
