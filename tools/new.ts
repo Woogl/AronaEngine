@@ -103,7 +103,7 @@ import type { SystemRegistry } from "../../../engine/sim/types.ts";
 
 export const systems: SystemRegistry = {};
 `,
-    "bots.ts": `// 플레이테스트 봇 (하한 → 상한 순). 타이틀(플레이어가 없는 씬)에서는 start 로 시작한다. 게임 규칙을 만들면 숙련 봇으로 바꾼다.
+    "bots.ts": `// 플레이테스트 봇 (약한 봇 → 숙련 봇 순, 마지막 봇이 썸네일을 찍는다). 타이틀(플레이어가 없는 씬)에서는 start 로 시작한다. 게임 규칙을 만들면 숙련 봇으로 바꾼다.
 // 봇·테스트는 State 를 entities(state)·entitiesWith(state, 이름)·has(e, 이름) (engine/sim/ecs.ts) 으로 읽는다.
 import type { Policy } from "../../../engine/sim/headless.ts";
 

@@ -1,4 +1,4 @@
-// 플레이테스트 봇 (하한 → 상한 순). 타이틀에서는 build 로 시작한다. 조작은 사람과 같다: 숫자 키로 타워를 고르고 tap + 포인터 토큰으로 칸을 누른다.
+// 플레이테스트 봇 (약한 봇 → 숙련 봇 순). 타이틀에서는 build 로 시작한다. 조작은 사람과 같다: 숫자 키로 타워를 고르고 tap + 포인터 토큰으로 칸을 누른다.
 import { has } from "../../../engine/sim/components.ts";
 import { entities } from "../../../engine/sim/ecs.ts";
 import type { Policy } from "../../../engine/sim/headless.ts";

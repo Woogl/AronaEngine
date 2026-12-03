@@ -1,4 +1,4 @@
-// 플레이테스트 봇 (하한 → 상한 순). 메뉴 씬(타이틀·주인공 고르기·강화 카드)에서는 confirm 을 번갈아 눌러 첫 버튼을 고른다.
+// 플레이테스트 봇 (약한 봇 → 숙련 봇 순). 메뉴 씬(타이틀·주인공 고르기·강화 카드)에서는 confirm 을 번갈아 눌러 첫 버튼을 고른다.
 import { entitiesWith } from "../../../engine/sim/ecs.ts";
 import type { Policy } from "../../../engine/sim/headless.ts";
 import type { GameDef, State } from "../../../engine/sim/types.ts";

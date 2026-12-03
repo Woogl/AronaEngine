@@ -1,7 +1,7 @@
 // 에이전트 문서 크기 검사 (`npm run docs:size`, CI 에서 실행). 넘으면 실패한다.
 // 문서는 두 갈래다. "꼭 읽을 문서" = AGENTS.md + docs/rules/ (작업마다 읽는 묶음 BUNDLES, 작게 둔다). "찾아보기" = docs/reference/ + 생성 문서 schema/ (막힐 때 필요한 것만 연다).
 // 꼭 읽을 묶음마다 READ_BUDGET 안이어야 하고 모든 docs/rules 문서는 어느 묶음엔가 든다. 찾아보기는 파일마다 상한과 전체 합 상한(REFERENCE_BUDGET)을 둔다.
-// AGENTS.md 는 핵심 규칙 + 목차만: 줄 수·토큰 상한, 목차가 docs/rules/ 의 모든 문서를 가리키는지 본다. docs/reference/ 의 모든 문서는 docs/rules/game.md 의 찾아보기 표가 가리켜야 한다.
+// AGENTS.md 는 핵심 규칙 + 목차만: 줄 수·토큰 상한, 목차가 docs/rules/ 의 모든 문서를 가리키는지 본다. docs/reference/ 의 모든 문서는 찾아보기 표(게임 game.md, 엔진 engine.md) 중 하나가 가리켜야 한다.
 // 토큰 수는 의존성 없는 근사치다: ASCII 4글자 = 1토큰, 그 밖의 글자(한글 등) 1글자 = 1토큰. 실제 토크나이저보다 약간 넉넉하게(크게) 잡힌다.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -23,8 +23,8 @@ export const TOPIC_MAX_TOKENS = 4_000;
 export const GENERATED_MAX_TOKENS = 12_000;
 export const TOPIC_DIR = "docs/rules";
 export const REFERENCE_DIR = "docs/reference";
-/** 찾아보기 표가 있는 문서: docs/reference/ 의 모든 문서를 가리켜야 한다 */
-export const REFERENCE_INDEX = "docs/rules/game.md";
+/** 찾아보기 표가 있는 문서: docs/reference/ 의 모든 문서를 이 중 하나가 가리켜야 한다 */
+export const REFERENCE_INDEXES = ["docs/rules/game.md", "docs/rules/engine.md"];
 /** API 레퍼런스(schema/api.md) 상한. 이름으로 찾아 필요한 줄만 읽는 표라 찾아보기 합계에는 넣지 않고 따로 막는다 */
 export const API_MAX_TOKENS = 8_000;
 
@@ -72,12 +72,12 @@ export function bundleErrors(base: number, topics: [string, number][], bundles =
   return { totals, errors };
 }
 
-/** 찾아보기 오류: 파일마다 상한, 전체 합 상한, 찾아보기 표(index 글)가 모든 docs/reference 문서를 가리키는지. refs = docs/reference 문서 [파일 이름, 토큰], generated = 생성 문서 [이름, 토큰] */
+/** 찾아보기 오류: 파일마다 상한, 전체 합 상한, 찾아보기 표(index = 찾아보기 표 문서들을 이은 글)가 모든 docs/reference 문서를 가리키는지. refs = docs/reference 문서 [파일 이름, 토큰], generated = 생성 문서 [이름, 토큰] */
 export function referenceErrors(refs: [string, number][], generated: [string, number][], index: string): { total: number; errors: string[] } {
   const errors: string[] = [];
   for (const [n, tokens] of refs) {
     if (tokens > TOPIC_MAX_TOKENS) errors.push(`${REFERENCE_DIR}/${n} 가 ${tokens} 토큰이다 (상한 ${TOPIC_MAX_TOKENS}). 주제를 쪼갠다.`);
-    if (!index.includes(`(../reference/${n})`)) errors.push(`${REFERENCE_DIR}/${n} 가 ${REFERENCE_INDEX} 의 찾아보기 표에 없다 (찾을 수 있어야 한다).`);
+    if (!index.includes(`(../reference/${n})`)) errors.push(`${REFERENCE_DIR}/${n} 가 찾아보기 표(${REFERENCE_INDEXES.join("·")})에 없다 (찾을 수 있어야 한다).`);
   }
   for (const [n, tokens] of generated) if (tokens > GENERATED_MAX_TOKENS) errors.push(`${n} 가 ${tokens} 토큰이다 (상한 ${GENERATED_MAX_TOKENS}). 설명을 짧게 쓴다.`);
   const total = [...refs, ...generated].reduce((s, [, t]) => s + t, 0);
@@ -126,7 +126,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const generated: [string, number][] = generatedParts().map((p) => [p.name, estimateTokens(p.text)]);
   for (const [n, t] of refs) console.log(`${String(t).padStart(7)}  ${REFERENCE_DIR}/${n} (상한 ${TOPIC_MAX_TOKENS})`);
   for (const [n, t] of generated) console.log(`${String(t).padStart(7)}  ${n} (상한 ${GENERATED_MAX_TOKENS})`);
-  const ref = referenceErrors(refs, generated, readFileSync(REFERENCE_INDEX, "utf8"));
+  const ref = referenceErrors(refs, generated, REFERENCE_INDEXES.map((f) => readFileSync(f, "utf8")).join("\n"));
   console.log(`${String(ref.total).padStart(7)}  찾아보기 합계 / 상한 ${REFERENCE_BUDGET}`);
   errs.push(...ref.errors);
   const api = estimateTokens(apiMarkdown());
