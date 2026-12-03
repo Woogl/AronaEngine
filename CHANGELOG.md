@@ -9,6 +9,15 @@ ctx 멤버 · 게임이 import 하는 엔진 함수 · `__engine` · 시스템�
 
 PR 은 이 파일과 버전을 고치지 않고 `changes/<이름>.md` 조각을 더한다. release PR 의 `npm run release` 가 쌓인 조각을 모아 여기 항목을 넣는다 ([merge.md](docs/rules/merge.md)).
 
+## 3.2.0
+- 기능 모듈 폴더를 `modules/<이름>/` 에서 `engine/modules/<이름>/` 으로 옮겼다. 엔진 핵심(sim·browser·test)은 여전히 모듈을 import 하지 못하고, 게임은 game.json 의 `use` 로만 켠다.
+- 게임 폴더에 길어진 게임 코드를 나눈 `<이름>.ts` 파일(소문자·숫자·_)을 둘 수 있다. 게임 전용 시스템 목록은 여전히 `systems.ts` 의 `systems` 하나로 모은다.
+- 브라우저 스모크가 장르를 가정하지 않는다: `player` 엔티티가 `right` 로 오른쪽에 가는지 대신, 첫 화면의 액션 키 탭·패드 A/Start 가 게임을 바꾸는지(입력 없이 같은 틱을 돌린 State 와 비교) 본다. `right` 키·패드·터치·키 재설정은 입력에 `right` 가 들어가는지 본다.
+- 새 게임을 만들 때 읽는 문서를 줄였다: 겹치는 규칙·과정 안내를 빼고, 엔진 작업 원칙(세 층·한 가지 방법)은 docs/rules/engine.md 로 옮겼다.
+- `npm run verify [-- <id>]`: 검사 전체(`check`) + 바뀐 게임 브라우저 스모크 + 열어 볼 스크린샷 목록을 한 번에.
+- 개발 서버(`npm run dev`)는 열린 페이지가 없으면 늘 스스로 꺼진다 (`ARONA_EXIT_WHEN_CLOSED` 없앰). 켠 뒤 10분 동안 페이지가 안 열려도 꺼진다.
+- 브라우저 스모크: `right` 액션이 있는데 시작 화면을 지난 뒤 `player` 엔티티가 없으면 실패한다.
+
 ## 3.1.0
 - 게임 폴더를 분류 폴더로 나눴다: 샘플 `games/sample/<id>/`, 커뮤니티 게임 `games/community/<id>/` (예전 `community/<id>/`), 로컬 전용 `games/local/<id>/` (예전 `games-local/<id>/`). 분류는 폴더뿐이라 game.json 은 그대로이고, 게임 id·플레이 주소·리플레이 링크도 그대로다.
 - 빌트인 컴포넌트 `layer` (상·하체 나눠 섞기): `layer.sprite` 에 같은 모델의 클립 애니메이션 이름을 두면 뼈 `layer.bone` 과 그 아래만 그 애니메이션으로 덮는다. 켤 때와 `""` 로 끌 때 `layer.fade` 초 동안 섞는다 (`shown`·`start`·`stop` 은 엔진이 쓴다).
