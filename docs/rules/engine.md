@@ -1,7 +1,6 @@
 # 엔진·도구·기능 모듈 코드
 
 > `engine/`(기능 모듈 `engine/modules/` 포함)·`tools/` 코드를 고칠 때 읽는다 (게임만 만들 때는 읽지 않는다). 게임 코드 필수 규칙은 [code.md](code.md).
-> 찾아보기: 검사·sim·스모크 명령 전체와 스모크가 보는 것은 [testing.md](../reference/testing.md), 버그 재현·디버그 API·배포·릴리스·커뮤니티 PR 머지는 [debug-ops.md](../reference/debug-ops.md).
 
 ## 엔진 원칙
 - **엔진 핵심 · 기능 모듈 · 게임 규칙.** 핵심 = 어느 장르든 쓰는 장치, 모듈 = 게임 행동 하나(`engine/modules/<이름>/`, game.json `{ "use": 이름 }` 으로 켬), 게임 규칙 = 그 게임만 (`systems.ts`). **처음엔 늘 게임에 쓰고, 두 번째 게임이 같은 기능을 쓸 때 모듈로 올린다.**

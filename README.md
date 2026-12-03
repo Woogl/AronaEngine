@@ -30,7 +30,7 @@ games/community/   커뮤니티 게임 (다른 사람이 PR 로 올린 게임. �
 tools/             sim.ts(CLI) · build.ts(단일 HTML) · dev.ts(개발 서버) · gallery.ts(게임 목록 페이지, 배포·개발 서버 공용 + 배포 사이트의 AI 용 안내 llms.txt) · schema.ts(schema/ 생성, 커밋 안 함) · assemble.ts(game.json + 항목 폴더 → game.gen.json) · format.ts(JSON 정규 포맷) · deps.ts(의존 방향) · codemap.ts(코드 지도, `npm run map`) · layout.ts(폴더 구조 검사) · docs-size.ts(문서 예산·AGENTS.md 길이 상한) · browser-smoke.mjs(실브라우저 검증) · thumbnails.ts(게임 썸네일 캡처) · migrate.ts(옛 schemaVersion 게임 올려 쓰기) · api-surface.ts(공개 API 잠금 api.lock.json)
 .github/workflows/ ci.yml(PR 검증, main 은 GitHub Pages 배포까지)
 AGENTS.md          에이전트 작업 규칙: 핵심 원칙 + 목차 (원본. CLAUDE.md 는 이것을 가리킴)
-docs/rules/        꼭 읽을 작업 규칙 (game·code·engine·testing·merge. AGENTS.md 목차에서 그 작업일 때만)
+docs/rules/        꼭 읽을 작업 규칙 (game·code·engine·merge. AGENTS.md 목차에서 그 작업일 때만)
 docs/reference/    찾아보기 문서 (기능마다 쓰는 법. 필요할 때만)
 ```
 

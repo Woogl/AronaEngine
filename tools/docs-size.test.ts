@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { AGENTS_MAX_LINES, AGENTS_MAX_TOKENS, agentsErrors, bundleErrors, BUNDLES, GENERATED_MAX_TOKENS, generatedParts, READ_BUDGET, REFERENCE_BUDGET, REFERENCE_DIR, REFERENCE_INDEXES, referenceErrors, TOPIC_DIR, TOPIC_MAX_TOKENS, topicErrors } from "./docs-size.ts";
+import { AGENTS_MAX_LINES, AGENTS_MAX_TOKENS, agentsErrors, bundleErrors, BUNDLES, GENERATED_MAX_TOKENS, generatedParts, READ_BUDGET, REFERENCE_BUDGET, REFERENCE_DIR, REFERENCE_INDEX, referenceErrors, TOPIC_DIR, TOPIC_MAX_TOKENS, topicErrors } from "./docs-size.ts";
 
 const yes = () => true;
 
@@ -48,7 +48,7 @@ test("찾아보기: 파일 상한·생성 문서 상한·전체 합 상한·찾�
   assert.deepEqual(referenceErrors([["a.md", 10]], [["schema/x.md", 10]], index), { total: 20, errors: [] });
   const errs = referenceErrors([["a.md", TOPIC_MAX_TOKENS + 1], ["b.md", 1]], [["schema/x.md", GENERATED_MAX_TOKENS + 1]], index).errors.join("\n");
   assert.match(errs, /a\.md 가 \d+ 토큰이다/);
-  assert.match(errs, /b\.md 가 찾아보기 표\(docs\/rules\/game\.md·docs\/rules\/engine\.md\)에 없다/);
+  assert.match(errs, /b\.md 가 docs\/rules\/game\.md 의 찾아보기 표에 없다/);
   assert.match(errs, /schema\/x\.md 가 \d+ 토큰이다/);
   const big: [string, number][] = [["schema/x.md", GENERATED_MAX_TOKENS], ["schema/y.md", GENERATED_MAX_TOKENS], ["schema/z.md", GENERATED_MAX_TOKENS], ["schema/w.md", REFERENCE_BUDGET - 3 * GENERATED_MAX_TOKENS + 1]];
   assert.match(referenceErrors([], big, index).errors.join(), /찾아보기 문서 합계가 상한을 1 토큰 넘었다/);
@@ -61,7 +61,7 @@ test("상한 값: 꼭 읽을 묶음 10k, 찾아보기 합계 36k (둘을 더해�
 test("저장소: 묶음이 읽는 문서는 모두 docs/rules 에 있고, 찾아보기 문서는 모두 찾아보기 표에 있다", () => {
   const topics = readdirSync(TOPIC_DIR).filter((f) => f.endsWith(".md"));
   for (const read of Object.values(BUNDLES)) for (const t of read) assert.ok(topics.includes(t), t);
-  const index = REFERENCE_INDEXES.map((f) => readFileSync(f, "utf8")).join("\n");
+  const index = readFileSync(REFERENCE_INDEX, "utf8");
   for (const f of readdirSync(REFERENCE_DIR).filter((f) => f.endsWith(".md"))) assert.ok(index.includes(`(../reference/${f})`), f);
 });
 

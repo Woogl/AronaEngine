@@ -20,4 +20,6 @@
 | 그림·애니메이션·파티클·후처리·빛 | [game-art.md](../reference/game-art.md) |
 | 씬·일시정지·UI·터치·대사·다국어 | [game-flow.md](../reference/game-flow.md) |
 | 폴더 구조 전체·에셋 가져오기·커뮤니티 게임 | [game-folder.md](../reference/game-folder.md) |
+| sim 옵션·스모크가 보는 것 | [testing.md](../reference/testing.md) |
+| 버그 재현·디버그 API | [debug-ops.md](../reference/debug-ops.md) |
 | 실제로 쓴 예 | 다른 `games/<분류>/<id>/` (llms.txt 에 게임마다 쓰는 엔진 기능 목록) |
