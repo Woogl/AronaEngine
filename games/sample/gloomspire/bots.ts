@@ -1,4 +1,4 @@
-// 플레이테스트 봇 (하한 → 상한 순). 타이틀·설명 화면에서는 시작 버튼을 누른다.
+// 플레이테스트 봇 (약한 봇 → 숙련 봇 순). 타이틀·설명 화면에서는 시작 버튼을 누른다.
 import { has } from "../../../engine/sim/components.ts";
 import { entities } from "../../../engine/sim/ecs.ts";
 import type { Policy } from "../../../engine/sim/headless.ts";

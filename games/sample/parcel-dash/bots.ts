@@ -1,4 +1,4 @@
-// 플레이테스트 봇 (하한 → 상한 순). 타이틀·결과 화면(플레이어가 없는 씬)에서는 start 로 넘어간다.
+// 플레이테스트 봇 (약한 봇 → 숙련 봇 순). 타이틀·결과 화면(플레이어가 없는 씬)에서는 start 로 넘어간다.
 import { has } from "../../../engine/sim/components.ts";
 import { viewRow } from "../../../engine/sim/ecs.ts";
 import type { Policy } from "../../../engine/sim/headless.ts";

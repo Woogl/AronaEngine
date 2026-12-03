@@ -1,4 +1,4 @@
-// 플레이테스트 봇 (하한 → 상한 순). 타이틀에서는 start 로 시작한다.
+// 플레이테스트 봇 (약한 봇 → 숙련 봇 순). 타이틀에서는 start 로 시작한다.
 import { entitiesWith } from "../../../engine/sim/ecs.ts";
 import { fieldOf } from "../../../engine/sim/components.ts";
 import type { Policy } from "../../../engine/sim/headless.ts";

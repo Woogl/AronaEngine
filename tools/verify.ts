@@ -42,7 +42,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const paths = [...(base ? git(["diff", "--name-only", base]) : []), ...git(["ls-files", "--others", "--exclude-standard"])];
   const games = asked.length ? asked : changedGames(paths, ids);
-  if (!games.length) console.log("\n바뀐 게임이 없어 브라우저 스모크는 건너뛴다 (PR CI 가 모든 게임을 본다). 게임 하나를 보려면 npm run verify -- <id>");
+  if (!games.length) console.log("\n바뀐 게임이 없어 브라우저 스모크는 건너뛴다. 게임 하나를 보려면 npm run verify -- <id>");
   const failed = games.filter((id) => !run("node", ["tools/browser-smoke.mjs", id]));
   const shots = games.flatMap((id) => [`dist/${id}-smoke.png`, `dist/${id}-touch.png`]).filter((f) => existsSync(f));
   if (shots.length) console.log(`\n스크린샷을 직접 열어 본다:\n  ${shots.join("\n  ")}`);

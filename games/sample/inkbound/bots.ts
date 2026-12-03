@@ -1,4 +1,4 @@
-// 플레이테스트 봇 (하한 → 상한 순). idle 은 원정만 시작하고, player 는 의도를 읽고 막을지 칠지 고르며 지도·보상·휴식·상점을 지나간다.
+// 플레이테스트 봇 (약한 봇 → 숙련 봇 순). idle 은 원정만 시작하고, player 는 의도를 읽고 막을지 칠지 고르며 지도·보상·휴식·상점을 지나간다.
 import type { Policy } from "../../../engine/sim/headless.ts";
 import { entitiesWith } from "../../../engine/sim/ecs.ts";
 import { fieldOf, has } from "../../../engine/sim/components.ts";

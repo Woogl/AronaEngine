@@ -1,4 +1,4 @@
-// 플레이테스트 봇 (하한 → 상한 순). 타이틀에서는 select 로 시작한다. casual 은 처음 보이는 매치를, matcher 는 떨어진 뒤의 연쇄까지 따져 가장 많이 지워지는 교환을 고른다.
+// 플레이테스트 봇 (약한 봇 → 숙련 봇 순). 타이틀에서는 select 로 시작한다. casual 은 처음 보이는 매치를, matcher 는 떨어진 뒤의 연쇄까지 따져 가장 많이 지워지는 교환을 고른다.
 import { fieldOf } from "../../../engine/sim/components.ts";
 import { entitiesWith } from "../../../engine/sim/ecs.ts";
 import type { Policy } from "../../../engine/sim/headless.ts";

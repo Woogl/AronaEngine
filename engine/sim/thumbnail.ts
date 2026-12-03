@@ -20,7 +20,7 @@ export const REPLAY_SECONDS = 40;
 /** 봇 플레이 캡처인가 (bot·seed·seconds 중 하나라도 쓰면) */
 const isCapture = (def: GameDef) => !!def.thumbnail && (def.thumbnail.bot !== undefined || def.thumbnail.seed !== undefined || def.thumbnail.seconds !== undefined);
 
-/** 캡처·기록에 쓸 봇: thumbnail.bot, 없으면 idle 이 아닌 마지막 봇 (bots.ts 는 하한 → 상한 순으로 쓴다) */
+/** 캡처·기록에 쓸 봇: thumbnail.bot, 없으면 idle 이 아닌 마지막 봇 (bots.ts 는 약한 봇 → 숙련 봇 순으로 쓴다) */
 export function thumbnailBot(def: GameDef, bots: Record<string, Policy>): string | undefined {
   return def.thumbnail?.bot ?? Object.keys(bots).filter((b) => b !== "idle").at(-1) ?? Object.keys(bots).at(-1);
 }
