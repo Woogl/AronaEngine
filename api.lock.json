@@ -890,7 +890,6 @@
     "import engine/sim/params.ts withDefaults",
     "import engine/sim/prefabs.ts DEFAULT_COLLIDER",
     "import engine/sim/prefabs.ts MAX_CHILD_DEPTH",
-    "import engine/sim/prefabs.ts MAX_EXTENDS_DEPTH",
     "import engine/sim/prefabs.ts extendsChain",
     "import engine/sim/prefabs.ts heightProblem",
     "import engine/sim/prefabs.ts resolvePrefab",

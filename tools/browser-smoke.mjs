@@ -1,11 +1,12 @@
 // 실제 브라우저(Chromium)에서 빌드 결과를 열어 __engine API로 조작하고 스크린샷을 남긴다.
 //   node tools/browser-smoke.mjs breakout
-// 확인하는 것: 커뮤니티 게임은 격리 틀까지, 페이지 오류 없음, 빈 화면 아님, 결정론적 스텝, 씬 전환(시작 버튼), 파티클, 게임패드 입력, 마우스 입력(followPointer 게임)
+// 확인하는 것: 커뮤니티 게임은 격리 틀까지, 페이지 오류 없음, 빈 화면 아님, 결정론적 스텝, 씬 전환(시작 버튼), 파티클, 게임패드 입력, 마우스 입력(followPointer 게임). 첫 화면 키·패드 반응(keyTap·padA)과 followPointer 이동(mouseSteer)은 경고만 (WARN_ONLY)
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright"); // 처음 한 번: npx playwright install chromium
 import { resolve } from "node:path";
 import { blankReason, frameStats } from "./frame-stats.ts";
 import { enginePage } from "./game-page.ts";
+import { warn } from "../engine/test/warnings.ts";
 const game = process.argv[2] ?? "breakout";
 // 렌더러는 WebGPU 하나다. CI(리눅스)는 Playwright Chromium 의 소프트웨어 WebGPU(SwiftShader), Windows 는 설치된 Edge 로 돈다
 // (Playwright 기본 headless 브라우저는 Windows 에서 WebGPU 장치를 만들지 못한다). ARONA_BROWSER=chrome 등으로 바꿀 수 있다
@@ -374,7 +375,9 @@ console.log(JSON.stringify({ ...r, checks, errors }));
   await browser.close();
 }
 if (r.renderer !== "webgpu") errors.push(`렌더러가 ${r.renderer} 다 (이 브라우저에서 WebGPU 를 쓸 수 없다)`);
-const failed = Object.entries(checks).filter(([, v]) => v === false);
+/** 게임이 일부러 다르게 할 수 있는 반응 (첫 화면이 키를 기다리지 않는 연출, 포인터를 다르게 쓰는 조작 등): 실패 대신 경고 */
+const WARN_ONLY = new Set(["keyTap", "padA", "mouseSteer"]);
+const failed = Object.entries(checks).filter(([k, v]) => v === false && !WARN_ONLY.has(k));
 // 스모크 계약 (docs/reference/testing.md): 조종하는 엔티티는 player 컴포넌트를 갖고, player 엔티티가 없으면 시작 화면으로 본다
 const MOVE = "right 액션의 키·D-패드를 400ms 누르고 있으면 그동안 입력에 right 가 10틱 넘게 들어가야 한다 (engine/browser/input.ts)";
 const WHY = {
@@ -406,6 +409,7 @@ const WHY = {
   frameIsolated: "커뮤니티 게임 틀의 iframe 안에서는 localStorage 와 top.location 이 막혀야 한다 (sandbox 에 allow-same-origin 이 없다)",
   frameSave: "커뮤니티 게임 틀 안에서 바꾼 키 설정이 틀의 사이트 저장소(arona:<id>:keys)에 남아야 한다 (engine/browser/store.ts 저장 연결, tools/game-page.ts frameBody)",
 };
+warn(`${game}-smoke`, Object.entries(checks).filter(([k, v]) => v === false && WARN_ONLY.has(k)).map(([k]) => `${game} 스모크 ${k}: ${WHY[k]}`));
 if (errors.length || failed.length) {
   console.error(["스모크 실패:", ...failed.map(([k]) => ` - ${k}: ${WHY[k] ?? ""}`), ...errors].join("\n"));
   process.exit(1);

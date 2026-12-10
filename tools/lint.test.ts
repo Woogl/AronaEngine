@@ -1,7 +1,7 @@
 // 강타입 린트(any·억제 주석·테스트 건너뛰기 금지) 테스트.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lintSource, lintSuppress } from "./lint.ts";
+import { anyLines, lintSource, lintSuppress } from "./lint.ts";
 
 const lint = (src: string) => lintSource("x.ts", src);
 
@@ -58,4 +58,11 @@ test("린트: 클래스 상속을 잡는다 (ECS: 컴포넌트는 데이터, 시
   assert.equal(lint("const A = class extends B {};").length, 1);
   assert.equal(lint("export default class extends B {}").length, 1);
   assert.deepEqual(lint("let a = 1;\nclass Foo\n  extends Bar {}"), ["x.ts:2: 클래스 상속 금지 (ECS: 컴포넌트는 데이터, 시스템은 함수. 데이터 기본값은 프리팹 extends)"]);
+});
+
+test("린트: 게임 코드는 any·클래스 상속을 막지 않고 억제 주석·테스트 건너뛰기만 막는다", () => {
+  assert.deepEqual(lintSource("g.ts", "let a: any = 1; class Tank extends Enemy {}", true), []);
+  assert.equal(lintSource("g.ts", "// @ts-ignore\nlet a = 1;", true).length, 1);
+  assert.equal(lintSource("g.test.ts", "test.skip('x', () => {});", true).length, 1);
+  assert.equal(anyLines("g.ts", "let a: any = 1;").length, 1);
 });

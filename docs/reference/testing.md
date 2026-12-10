@@ -13,5 +13,5 @@ npm run thumbs             # 썸네일 dist/thumbs/<id>.png + 모든 게임·봇
 ```
 사람이 볼 때는 `npm run dev` (http://localhost:8000, 저장하면 자동 새로고침). 녹화: 빌드 뒤 `npm run record -- <game> [--bot 이름] [--seed 1] [--seconds 10] [--gif]` → `dist/records/<game>.webm`·`.gif`.
 브라우저 스모크(`tools/browser-smoke.mjs`, 실패 이유를 출력)는 키보드·게임패드·마우스·휴대폰 터치(`?touch=1`, `dist/<game>-touch.png`) 입력, 시작 화면 통과, WebGPU, 묶음 글꼴을 본다. 직접 찍는 Playwright 스크린샷은 `?present=readback` 을 붙인다 (리눅스는 없으면 빈 화면). 처음 한 번 `npx playwright install chromium firefox`.
-**스모크 계약:** 첫 화면에서 방향이 아닌 액션 키 탭과 패드 A·Start 가 게임을 바꿔야 한다 (입력 없이 같은 틱을 돌린 State 와 비교, 장르 무관). `followPointer` 게임은 캔버스 위쪽을 누르면 `player` 의 y 가 20px 넘게 줄어야 한다. 스모크 스크린샷과 썸네일이 빈 화면(한 색이 99.5% 이상, `tools/frame-stats.ts`)이면 실패한다.
+페이지 오류·빈 화면(한 색 99.5% 이상, 썸네일도)·입력 장치 고장은 실패다. 게임마다 일부러 다를 수 있는 것(첫 화면 키 반응, 안 쓰이는 컴포넌트, UI 감사, 화면 글의 키 이름, 게임 코드 `any` 등)은 `dist/warnings/` 에 경고로 남고 `npm run verify` 가 끝에 보여 준다.
 PR CI 는 같은 검사를 돌려 스크린샷을 아티팩트로 올리고, 요약에 main 과 달라진 스크린샷 목록을 낸다 (`npm run shots:diff`, 막지 않는다). 일회용 Playwright 스크립트는 저장소 안 `tmp/`(커밋 안 됨)에 두고 쓴 뒤 바로 지운다 (남아 있으면 `deps` 가 막는다).

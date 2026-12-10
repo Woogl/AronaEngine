@@ -106,7 +106,6 @@ test("검증: widgets 와 버튼의 할 일, 스타일, 키트 이름", () => {
   assert.match(bad((d) => (title(d).widgets = loose([{ panel: { w: 10, h: 10 } }]))), /widgets\[0\]\.x: 필수/);
   assert.match(bad((d) => (d.ui = loose({ text: { size: "big" } }))), /ui\.text\.size: number 이어야 함/);
   assert.match(bad((d) => (d.ui = loose({ buton: {} }))), /ui\.buton: 스키마에 없는 필드/);
-  assert.match(bad((d) => ((d.prefabs.a = { extends: "ui_button" }), (d.prefabs.b = { extends: "a" }), (d.prefabs.c = { extends: "b" }))), /prefabs\.c\.extends: 상속이 3단계/);
   assert.match(bad((d) => (d.ui = { button: { w: 0 } })), /ui\.button\.w: 양수 필요/);
   assert.match(bad((d) => (d.prefabs.ui_button = {})), /prefabs\.ui_button: 키트 프리팹 이름/);
   assert.match(bad((d) => (d.prefabs.b = { components: { button: { push: "nope" } } })), /prefabs\.b\.components\.button\.push: 없는 씬 "nope"/);
