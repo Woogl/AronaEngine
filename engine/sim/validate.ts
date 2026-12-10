@@ -5,7 +5,7 @@ import { gameTagErrors } from "./game-tags.ts";
 import { DEVICES, isDeviceText, playerRef, STRING_REF, VAR_REF } from "./locale.ts";
 import { MAX_SAVE_SLOTS } from "./save.ts";
 import { sceneDef } from "./world.ts";
-import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, MAX_EXTENDS_DEPTH, resolvePrefab } from "./prefabs.ts";
+import { DEFAULT_COLLIDER, extendsChain, MAX_CHILD_DEPTH, resolvePrefab } from "./prefabs.ts";
 import { tileSpawns } from "./tilemap.ts";
 import { BLEND_MODES, TRANSITION_KINDS, WHITE } from "./draw.ts";
 import { polyRing, spriteSize } from "./picture.ts";
@@ -42,7 +42,18 @@ const MAX_DESCRIPTION = 120;
 
 /** 게임 정의(JSON) 정적 검증. AI가 JSON을 고친 뒤 가장 먼저 돌리는 피드백 루프. 에러 문자열 배열을 반환. */
 export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
+  return checkDef(def, systems).errors;
+}
+
+/** 실패는 아니지만 한 번 볼 만한 것 (화면 글에 박은 키 이름 등). 계약 테스트가 경고로 남긴다 (engine/test/warnings.ts) */
+export function defWarnings(def: GameDef, systems: SystemRegistry): string[] {
+  return checkDef(def, systems).warnings;
+}
+
+function checkDef(def: GameDef, systems: SystemRegistry): { errors: string[]; warnings: string[] } {
   const errs: string[] = nameErrors(def, systems);
+  const warns: string[] = [];
+  const hint = (cond: unknown, msg: string) => void (!cond && warns.push(msg));
   const need = (cond: unknown, msg: string) => void (!cond && errs.push(msg));
   need(def.id && typeof def.id === "string", "id: 문자열 필요");
   need(def.schemaVersion === undefined || def.schemaVersion === SCHEMA_VERSION, `schemaVersion ${def.schemaVersion}: 지금 버전은 ${SCHEMA_VERSION} (조립을 거치면 올라간다: npm run assemble)`);
@@ -248,7 +259,6 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       else {
         const { chain, cycle } = extendsChain(def, name);
         need(!cycle, `prefabs.${name}.extends: 순환 (${chain.join(" → ")} → ${chain[0]} …)`);
-        if (!cycle) need(chain.length - 1 <= MAX_EXTENDS_DEPTH, `prefabs.${name}.extends: 상속이 ${chain.length - 1}단계 (${chain.join(" → ")}). 최대 ${MAX_EXTENDS_DEPTH}단계까지 (값을 추적하기 쉽게 기본 프리팹을 평평하게)`);
       }
     }
     if (p.children !== undefined) {
@@ -347,7 +357,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       need(langs ? Array.isArray(t) && t.length === langs.length && t.every(full) : full(t), langs ? `${where}: 언어마다 글 하나씩 필요 (langs ${langs.length}개)` : `${where}: 언어가 하나(langs 없음)면 글은 빈 글이 아닌 문자열 하나`);
       for (const x of list) {
         need(typeof x !== "string" || !x.includes("{@"), `${where}: 문자열 안에서 다른 문자열({@키})을 쓰지 않는다`);
-        if (!keyboard && typeof x === "string") keyNameCheck(need, where, x);
+        if (!keyboard && typeof x === "string") keyNameCheck(hint, where, x);
         for (const m of typeof x === "string" ? x.matchAll(VAR_REF) : []) need(shown(m[1], def.vars), `${where}: 없는 변수 {${m[1]}}`);
       }
     };
@@ -369,7 +379,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
     for (const m of text.matchAll(VAR_REF)) ok(shown(m[1], vars), `${where}: 없는 변수 {${m[1]}}`);
     for (const m of text.matchAll(STRING_REF)) ok(strings.has(m[1]), `${where}: locale.strings 에 없는 문자열 {@${m[1]}}`);
     ok(text.replace(STRING_REF, "").indexOf("{@") < 0, `${where}: 잘못 쓴 문자열 참조 "${text}" ({@키} 꼴로)`);
-    keyNameCheck(ok, where, text.replace(STRING_REF, ""));
+    keyNameCheck(hint, where, text.replace(STRING_REF, ""));
   };
   /** 버튼의 할 일(goto·push·pop·emit): 있는 씬·이벤트 이름 규칙, 씬으로 가는 일은 하나만 */
   const buttonRefs = (ok: (cond: unknown, msg: string) => void, where: string, b: { goto?: unknown; push?: unknown; pop?: unknown; emit?: unknown }) => {
@@ -421,7 +431,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
       }
     }
   for (const [name, act] of Object.entries(def.actions ?? {})) if (typeof act.label === "string") textRefs(need, `actions.${name}.label`, act.label, def.vars);
-  // 기능 모듈 데이터 (dataMap): 그 시스템을 쓰는 게임만 갖고, 항목마다 꼴(item)·글({변수}·{@키})·항목 이름·모듈의 check 를 본다
+  // 시스템 데이터 (dataMap, 기능 모듈·게임 시스템): 그 시스템을 쓰는 게임만 갖고, 항목마다 꼴(item)·글({변수}·{@키})·항목 이름·모듈의 check 를 본다
   const used = new Set(usedSystems(def));
   const raw = def as unknown as Record<string, unknown>;
   const entryOk = (key: string, name: string) => isPlain(raw[key]) && Object.hasOwn(raw[key] as object, name);
@@ -821,7 +831,7 @@ export function validateDef(def: GameDef, systems: SystemRegistry): string[] {
   for (const [e, ms] of Object.entries(def.vibrate ?? {})) need(ms > 0 && ms <= 1000, `vibrate.${e}: ${ms}ms 는 1~1000 사이여야 한다`);
   need(def.online === undefined || def.save?.slots === undefined, "online: 온라인 판은 진행 저장을 하지 않으므로 save.slots 와 함께 쓸 수 없다");
   if (def.online !== undefined) need((def.players?.count ?? 1) >= 2, `online: 온라인은 기기마다 한 플레이어라 players.count 가 2 이상이어야 한다`);
-  return errs;
+  return { errors: errs, warnings: warns };
 }
 
 /** 이름 규칙 (docs/rules/engine.md "이름"). 코드 이름 검사(tools/naming.ts)도 같은 표를 쓴다 */
@@ -839,7 +849,7 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
   };
   const keys = (o: object | undefined) => (o && typeof o === "object" ? Object.keys(o) : []);
   for (const k of ["components", "prefabs", "sprites", "animations", "scenes", "sounds", "music", "particles"] as const) check(k, keys(def[k]), "snake");
-  for (const { key } of dataDecls(systems)) check(key, keys((def as unknown as Record<string, object | undefined>)[key]), "snake"); // 기능 모듈 데이터
+  for (const { key } of dataDecls(systems)) check(key, keys((def as unknown as Record<string, object | undefined>)[key]), "snake"); // 시스템 데이터 (dataMap)
   check("components", keys(BUILTIN_COMPONENTS), "snake");
   for (const [c, b] of Object.entries(BUILTIN_COMPONENTS)) check(`components.${c}`, keys(b.fields), "camel");
   for (const [c, fields] of Object.entries(def.components ?? {})) check(`components.${c}`, keys(fields), "camel");

@@ -47,7 +47,7 @@ export async function moduleErrors(root = "."): Promise<string[]> {
     if (!existsSync(join(dir, name, "index.ts"))) errs.push(`${MODULES_DIR}/${name}: index.ts 가 없다 (systems 를 export 한다)`);
   }
   // 모듈 데이터(dataMap) 키는 game.json 최상위 이름이라 엔진 항목·다른 모듈과 겹치지 않는다
-  const dataOwner = new Map<string, string>(Object.keys((gameSchema(builtinSystems) as { properties: object }).properties).map((k) => [k, "엔진 game.json 항목"]));
+  const dataOwner = engineDataKeys();
   for (const m of await load(root)) {
     if (!Object.keys(m.systems).length) errs.push(`${MODULES_DIR}/${m.name}/index.ts: systems 를 export 하지 않는다`);
     for (const sys of Object.values(m.systems))
@@ -65,11 +65,21 @@ export async function moduleErrors(root = "."): Promise<string[]> {
   return errs;
 }
 
-/** 게임 전용 시스템(games/<분류>/<id>/systems.ts 의 systems) 이름이 빌트인·기능 모듈 시스템과 겹치지 않는가 (겹치면 systems.gen.ts 에서 조용히 덮어쓴다) */
+/** game.json 최상위 이름 → 주인 (엔진 항목) */
+function engineDataKeys(): Map<string, string> {
+  return new Map<string, string>(Object.keys((gameSchema(builtinSystems) as { properties: object }).properties).map((k) => [k, "엔진 game.json 항목"]));
+}
+
+/** 게임 전용 시스템(games/<분류>/<id>/systems.ts 의 systems) 이름이 빌트인·기능 모듈 시스템과 겹치지 않는가 (겹치면 systems.gen.ts 에서 조용히 덮어쓴다).
+ *  게임 시스템의 data 키도 game.json 최상위 이름이라 엔진 항목·모듈 데이터와 겹치지 않는다 (게임 data 는 game.json 안에 적는다. 항목 폴더로 나누기는 모듈 data 만) */
 export async function gameSystemErrors(root = "."): Promise<string[]> {
   const errs: string[] = [];
   const owner = new Map<string, string>(Object.keys(builtinSystems).map((k) => [k, "빌트인"]));
-  for (const m of await load(root)) for (const k of Object.keys(m.systems)) owner.set(k, `${MODULES_DIR}/${m.name}`);
+  const dataOwner = engineDataKeys();
+  for (const m of await load(root)) {
+    for (const k of Object.keys(m.systems)) owner.set(k, `${MODULES_DIR}/${m.name}`);
+    for (const sys of Object.values(m.systems)) for (const { key } of sys.data ?? []) dataOwner.set(key, `${MODULES_DIR}/${m.name}`);
+  }
   for (const { dir } of gameFolders(root)) {
     const id = relative(root, dir).replaceAll("\\", "/");
     const entry = join(dir, "systems.ts");
@@ -79,8 +89,13 @@ export async function gameSystemErrors(root = "."): Promise<string[]> {
       errs.push(`${id}/systems.ts: 게임 전용 시스템을 systems 로 export 한다 (빌트인·모듈은 넣지 않는다, assemble 이 systems.gen.ts 에서 합친다)`);
       continue;
     }
+    const mine = new Map<string, string>(); // 이 게임 안: 데이터 키 → 시스템
     for (const [k, sys] of Object.entries(mod.systems)) {
-      if (sys.data?.length) errs.push(`${id}/systems.ts: 시스템 ${k} 의 data 는 기능 모듈만 쓴다 (게임 데이터는 vars·with·프리팹에, 두 번째 게임이 쓰면 모듈로 올린다)`);
+      for (const { key } of sys.data ?? []) {
+        const prev = dataOwner.get(key) ?? (mine.has(key) ? `시스템 ${mine.get(key)}` : undefined);
+        if (prev) errs.push(`${id}/systems.ts: 시스템 ${k} 의 데이터 키 "${key}" 가 ${prev} 와 겹친다`);
+        mine.set(key, k);
+      }
       const prev = owner.get(k);
       if (prev) errs.push(`${id}/systems.ts: 시스템 이름 "${k}" 가 ${prev} 와 겹친다 (빌트인·모듈은 game.json 의 use 만으로 켜진다. 게임 시스템이면 이름을 바꾼다)`);
     }

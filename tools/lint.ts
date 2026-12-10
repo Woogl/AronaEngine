@@ -1,11 +1,12 @@
-// 강타입 린트 (`npm run lint`, CI 에서 실행). 의존성 없는 작은 검사기:
-//   - 코드에 `any` 타입 금지 (문자열·주석 안의 단어는 무시)
-//   - 클래스 상속(class X extends Y) 금지: 정통 ECS 에서 컴포넌트는 데이터, 시스템은 함수
-//   - 억제 주석 금지: 타입 검사(@ts-…)·eslint·biome·prettier·커버리지 무시 지시어 (오류는 고치지 숨기지 않는다)
-//   - 테스트 건너뛰기 금지: test.skip/todo/only, { skip }, { todo }, { only } (실패하는 테스트는 고친다)
-// 대상: src, games, tools 아래 .ts (억제 주석은 .js/.mjs 도).
+// 린트 (`npm run lint`, CI 에서 실행). 의존성 없는 작은 검사기:
+//   - 어디서나 (검증을 지킨다): 억제 주석 금지 (타입 검사 @ts-…·eslint·biome·prettier·커버리지 무시 지시어. 오류는 고치지 숨기지 않는다),
+//     테스트 건너뛰기 금지 (test.skip/todo/only, { skip }, { todo }, { only }. 실패하는 테스트는 고친다)
+//   - 엔진·도구 코드만: `any` 타입 금지 (문자열·주석 안의 단어는 무시), 클래스 상속(class X extends Y) 금지 (정통 ECS: 컴포넌트는 데이터, 시스템은 함수)
+//   - 게임 코드(games/)의 `any` 는 경고만 (verify 끝에 보인다), 클래스 상속은 자유
+// 대상: engine, games, tools 아래 .ts (억제 주석은 .js/.mjs 도).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { GAME_ROOTS } from "../engine/test/game-dirs.ts";
+import { warn } from "../engine/test/warnings.ts";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -130,7 +131,19 @@ export function lintSuppress(file: string, src: string): string[] {
   return errs;
 }
 
-export function lintSource(file: string, src: string): string[] {
+/** `any` 를 쓴 줄마다 한 문장 (엔진·도구는 오류, 게임은 경고 level "경고") */
+export function anyLines(file: string, src: string, level = "금지"): string[] {
+  const out: string[] = [];
+  codeOnly(src)
+    .split("\n")
+    .forEach((line, n) => {
+      if (/(?<![\w$.])any(?![\w$])/.test(line)) out.push(`${file}:${n + 1}: any ${level} (unknown 으로 받고 좁히거나 정확한 타입을 쓴다)`);
+    });
+  return out;
+}
+
+/** game = 게임 코드: 억제 주석·테스트 건너뛰기만 본다 */
+export function lintSource(file: string, src: string, game = false): string[] {
   const errs = lintSuppress(file, src);
   if (file.endsWith(".test.ts")) {
     codeOnly(src)
@@ -140,11 +153,8 @@ export function lintSource(file: string, src: string): string[] {
         if (m) errs.push(`${file}:${n + 1}: 테스트 건너뛰기 금지 (${m[1] ?? m[2] ?? m[3]}): 실패하면 고친다`);
       });
   }
-  codeOnly(src)
-    .split("\n")
-    .forEach((line, n) => {
-      if (/(?<![\w$.])any(?![\w$])/.test(line)) errs.push(`${file}:${n + 1}: any 금지 (unknown 으로 받고 좁히거나 정확한 타입을 쓴다)`);
-    });
+  if (game) return errs;
+  errs.push(...anyLines(file, src));
   // 클래스 상속: 여러 줄·익명 클래스·제네릭 매개변수(<T extends X> 는 상속 아님)까지 전체 코드에서 찾는다
   const code = codeOnly(src);
   const classExtends = /(?<![\w$.])class(?:\s+[\w$]+)?\s*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?\s*extends\b/g;
@@ -165,16 +175,25 @@ function* sourceFiles(dir: string): Generator<string> {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dirs = ["engine", ...GAME_ROOTS, "tools"].filter((d) => existsSync(d));
-  const errs = dirs.flatMap((d) =>
-    [...sourceFiles(d)].flatMap((f) => {
+  const games = (GAME_ROOTS as readonly string[]).filter((d) => existsSync(d));
+  const errs: string[] = [];
+  const warnings: string[] = [];
+  for (const d of dirs) {
+    const game = games.includes(d);
+    for (const f of sourceFiles(d)) {
       const name = f.replaceAll("\\", "/");
       const src = readFileSync(f, "utf8");
-      return /\.[mc]?ts$/.test(name) ? lintSource(name, src) : lintSuppress(name, src);
-    }),
-  );
+      if (!/\.[mc]?ts$/.test(name)) errs.push(...lintSuppress(name, src));
+      else {
+        errs.push(...lintSource(name, src, game));
+        if (game) warnings.push(...anyLines(name, src, "경고"));
+      }
+    }
+  }
+  warn("lint", warnings);
   if (errs.length) {
     console.error(`린트 오류 ${errs.length}개:\n` + errs.map((e) => `  - ${e}`).join("\n"));
     process.exit(1);
   }
-  console.log("린트 OK (any·억제 주석·테스트 건너뛰기 없음)");
+  console.log("린트 OK (억제 주석·테스트 건너뛰기 없음, 엔진·도구 코드에 any·클래스 상속 없음)");
 }

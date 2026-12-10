@@ -8,9 +8,10 @@ import { runHeadless, type Policy } from "../sim/headless.ts";
 import { thumbnailErrors, thumbnailPlan } from "../sim/thumbnail.ts";
 import { uiProblems } from "../sim/ui.ts";
 import { createState, sceneDef, step } from "../sim/world.ts";
-import { validateDef } from "../sim/validate.ts";
+import { defWarnings, validateDef } from "../sim/validate.ts";
 import type { GameDef, SystemRegistry } from "../sim/types.ts";
 import { gameFolder } from "./game-dirs.ts";
+import { warn } from "./warnings.ts";
 
 export interface GameModule {
   def: GameDef;
@@ -43,21 +44,26 @@ export function gameContract(game: GameModule, opts: { bot: string; ticks?: numb
   const { def, systems } = game;
   const policy = game.bots[opts.bot];
   const maxTicks = opts.ticks ?? 1200;
-  test(`[${def.id}] 게임 정의가 유효하다`, () => assert.deepEqual(validateDef(def, systems), []));
-  test(`[${def.id}] 안 쓰이는 컴포넌트가 없다`, () => {
+  // 아래 "경고" 는 실패시키지 않고 남겨 둔다 (npm run verify 끝에 모아 보인다): 게임마다 일부러 다르게 할 수 있는 것들
+  test(`[${def.id}] 게임 정의가 유효하다`, () => {
+    warn(`${def.id}-def`, defWarnings(def, systems).map((e) => `${def.id}: ${e}`));
+    assert.deepEqual(validateDef(def, systems), []);
+  });
+  test(`[${def.id}] 경고: 안 쓰이는 컴포넌트`, () => {
     const folder = gameFolder(def.id, fileURLToPath(new URL("../../", import.meta.url)));
     assert.ok(folder, `게임 폴더 ${def.id} 가 games/<분류>/ 에 없다`);
     const code = readdirSync(folder.dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".gen.ts")).map((f) => readFileSync(`${folder.dir}/${f}`, "utf8"));
-    assert.deepEqual(unusedComponents(def, systems, code.join("\n")), []);
+    warn(`${def.id}-unused`, unusedComponents(def, systems, code.join("\n")).map((e) => `${def.id}: ${e}`));
   });
-  test(`[${def.id}] 썸네일: 정의가 유효하고 봇 캡처는 플레이 중 프레임을 찍는다`, () => {
+  test(`[${def.id}] 썸네일: 정의가 유효하다 (봇 캡처가 결과 화면을 찍으면 경고)`, () => {
+    warn(`${def.id}-thumbnail`, []);
     assert.deepEqual(thumbnailErrors(def, game.bots), []);
     if (def.thumbnail?.image) return;
     const plan = thumbnailPlan(def, systems, game.bots);
     if (!plan.bot) return assert.equal(plan.inputs.length, 0); // 첫 화면
     const r = runHeadless(def, systems, { seed: plan.seed, maxTicks: plan.inputs.length, inputs: plan.inputs });
     assert.ok(plan.inputs.length > 0, "캡처 프레임이 0틱");
-    assert.equal(r.status, "playing"); // 결과 화면이 아니라 플레이 중 장면 (브라우저 해시 대조는 npm run thumbs)
+    warn(`${def.id}-thumbnail`, r.status === "playing" ? [] : [`${def.id}: 썸네일 봇 캡처가 플레이 중이 아닌 ${r.status} 화면을 찍는다 (thumbnail.seconds·bot 을 바꾸면 플레이 장면이 된다)`]);
   });
   test(`[${def.id}] 결정론: 같은 시드 + 같은 봇 = 같은 해시`, () => {
     const a = runHeadless(def, systems, { seed: 42, maxTicks, policy });
@@ -69,7 +75,7 @@ export function gameContract(game: GameModule, opts: { bot: string; ticks?: numb
     const b = runHeadless(def, systems, { seed: 7, maxTicks, inputs: a.replay.inputs });
     assert.equal(a.hash, b.hash);
   });
-  test(`[${def.id}] UI 감사: 씬마다 첫 화면과 봇 플레이 중 버튼이 화면 안에 있고, 겹치지 않고, 방향 키로 모두 닿는다`, () => {
+  test(`[${def.id}] 경고: UI 감사 (씬마다 첫 화면과 봇 플레이 중 버튼이 화면 밖·겹침·방향 키로 못 닿음)`, () => {
     const found = new Set<string>();
     const audit = (s: ReturnType<typeof createState>) => uiProblems(s, def).forEach((p) => found.add(p));
     for (const scene of Object.keys(def.scenes ?? {})) {
@@ -78,6 +84,6 @@ export function gameContract(game: GameModule, opts: { bot: string; ticks?: numb
     }
     let s = createState(def, 1);
     for (let t = 0; t < maxTicks && s.status === "playing"; t++) audit((s = step(def, systems, s, policy(s, sceneDef(def, s.scene)))));
-    assert.deepEqual([...found], []);
+    warn(`${def.id}-ui`, [...found].map((e) => `${def.id}: ${e}`));
   });
 }

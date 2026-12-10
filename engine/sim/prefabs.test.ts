@@ -152,12 +152,12 @@ test("검증: 잘못된 children 모양은 던지지 않고 오류로 보고, fo
   assert.match(errs, /scenes\.a: systems: 자식이 있는 프리팹\(ship\)이 생기므로 followParent 가 필요/);
 });
 
-test("extends: 깊이는 2단계까지, 덤프는 상속이 풀린 최종 값을 보여 준다", () => {
+test("extends: 깊이 한도는 없고, 덤프는 상속이 풀린 최종 값을 보여 준다", () => {
   const d = def();
-  d.prefabs.boss = { extends: "tank", color: "#00f" }; // boss → tank → base (2단계)
+  d.prefabs.boss = { extends: "tank", color: "#00f" }; // boss → tank → base
+  d.prefabs.megaboss = { extends: "boss" }; // 3단계도 된다
   assert.deepEqual(validateDef(d, builtinSystems), []);
-  d.prefabs.megaboss = { extends: "boss" }; // 3단계
-  assert.match(validateDef(d, builtinSystems).join("\n"), /prefabs\.megaboss\.extends: 상속이 3단계 \(megaboss → boss → tank → base\)/);
+  assert.equal(dumpState(createState(d, 1), d).prefabs?.megaboss.color, "#00f");
   delete d.prefabs.megaboss;
   const dump = dumpState(createState(d, 1), d);
   assert.deepEqual(dump.prefabs?.boss.from, ["tank", "base"]);
