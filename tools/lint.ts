@@ -131,13 +131,13 @@ export function lintSuppress(file: string, src: string): string[] {
   return errs;
 }
 
-/** `any` 를 쓴 줄마다 한 문장 (엔진·도구는 오류, 게임은 경고) */
-export function anyLines(file: string, src: string): string[] {
+/** `any` 를 쓴 줄마다 한 문장 (엔진·도구는 오류, 게임은 경고 level "경고") */
+export function anyLines(file: string, src: string, level = "금지"): string[] {
   const out: string[] = [];
   codeOnly(src)
     .split("\n")
     .forEach((line, n) => {
-      if (/(?<![\w$.])any(?![\w$])/.test(line)) out.push(`${file}:${n + 1}: any 금지 (unknown 으로 받고 좁히거나 정확한 타입을 쓴다)`);
+      if (/(?<![\w$.])any(?![\w$])/.test(line)) out.push(`${file}:${n + 1}: any ${level} (unknown 으로 받고 좁히거나 정확한 타입을 쓴다)`);
     });
   return out;
 }
@@ -186,7 +186,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (!/\.[mc]?ts$/.test(name)) errs.push(...lintSuppress(name, src));
       else {
         errs.push(...lintSource(name, src, game));
-        if (game) warnings.push(...anyLines(name, src).map((w) => w.replace("any 금지 (", "any (경고, ")));
+        if (game) warnings.push(...anyLines(name, src, "경고"));
       }
     }
   }

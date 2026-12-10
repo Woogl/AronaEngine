@@ -264,7 +264,7 @@ export interface SystemDef<T> {
   /** 이 시스템만 쓰는 내부 상태 컴포넌트. 조립(withSystemComponents)이 이 시스템을 쓰는 게임의 components 에 넣는다.
    *  엔티티 없이 도는 기능이면 설정·상태를 가진 엔티티를 씬 initial 에 둔다. 엔티티는 씬마다 지워지므로 씬을 넘어 남을 상태만 게임이 선언한 변수를 ref("var") 파라미터로 받는다 (예: achievements 의 seen) */
   readonly components?: Record<string, ComponentDecl>;
-  /** 이 시스템(모듈)이 갖는 game.json 데이터 맵 (dataMap). 조립이 항목 폴더를 읽고, 검증·스키마·문서가 item 에서 나온다 */
+  /** 이 시스템이 갖는 game.json 데이터 맵 (dataMap). 검증이 item 에서 나온다. 기능 모듈 데이터는 조립이 항목 폴더도 읽고 스키마·문서에 나오며, 게임 시스템 데이터는 game.json 안에 적는다 */
   readonly data?: readonly DataDecl[];
   /** 파라미터 하나하나의 타입으로는 못 잡는 조건 (파라미터끼리·game.json 과의 관계). game.json 의 with 를 그대로 받아 문제를 글로 돌려주면 검증 오류가 된다 */
   readonly check?: (p: Record<string, unknown>, def: GameDef) => string | undefined;

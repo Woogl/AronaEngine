@@ -431,7 +431,7 @@ function checkDef(def: GameDef, systems: SystemRegistry): { errors: string[]; wa
       }
     }
   for (const [name, act] of Object.entries(def.actions ?? {})) if (typeof act.label === "string") textRefs(need, `actions.${name}.label`, act.label, def.vars);
-  // 기능 모듈 데이터 (dataMap): 그 시스템을 쓰는 게임만 갖고, 항목마다 꼴(item)·글({변수}·{@키})·항목 이름·모듈의 check 를 본다
+  // 시스템 데이터 (dataMap, 기능 모듈·게임 시스템): 그 시스템을 쓰는 게임만 갖고, 항목마다 꼴(item)·글({변수}·{@키})·항목 이름·모듈의 check 를 본다
   const used = new Set(usedSystems(def));
   const raw = def as unknown as Record<string, unknown>;
   const entryOk = (key: string, name: string) => isPlain(raw[key]) && Object.hasOwn(raw[key] as object, name);
@@ -849,7 +849,7 @@ function nameErrors(def: GameDef, systems: SystemRegistry): string[] {
   };
   const keys = (o: object | undefined) => (o && typeof o === "object" ? Object.keys(o) : []);
   for (const k of ["components", "prefabs", "sprites", "animations", "scenes", "sounds", "music", "particles"] as const) check(k, keys(def[k]), "snake");
-  for (const { key } of dataDecls(systems)) check(key, keys((def as unknown as Record<string, object | undefined>)[key]), "snake"); // 기능 모듈 데이터
+  for (const { key } of dataDecls(systems)) check(key, keys((def as unknown as Record<string, object | undefined>)[key]), "snake"); // 시스템 데이터 (dataMap)
   check("components", keys(BUILTIN_COMPONENTS), "snake");
   for (const [c, b] of Object.entries(BUILTIN_COMPONENTS)) check(`components.${c}`, keys(b.fields), "camel");
   for (const [c, fields] of Object.entries(def.components ?? {})) check(`components.${c}`, keys(fields), "camel");

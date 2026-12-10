@@ -46,8 +46,8 @@ export function gameContract(game: GameModule, opts: { bot: string; ticks?: numb
   const maxTicks = opts.ticks ?? 1200;
   // 아래 "경고" 는 실패시키지 않고 남겨 둔다 (npm run verify 끝에 모아 보인다): 게임마다 일부러 다르게 할 수 있는 것들
   test(`[${def.id}] 게임 정의가 유효하다`, () => {
+    warn(`${def.id}-def`, defWarnings(def, systems).map((e) => `${def.id}: ${e}`));
     assert.deepEqual(validateDef(def, systems), []);
-    warn(`${def.id}-def`, defWarnings(def, systems));
   });
   test(`[${def.id}] 경고: 안 쓰이는 컴포넌트`, () => {
     const folder = gameFolder(def.id, fileURLToPath(new URL("../../", import.meta.url)));
@@ -56,6 +56,7 @@ export function gameContract(game: GameModule, opts: { bot: string; ticks?: numb
     warn(`${def.id}-unused`, unusedComponents(def, systems, code.join("\n")).map((e) => `${def.id}: ${e}`));
   });
   test(`[${def.id}] 썸네일: 정의가 유효하다 (봇 캡처가 결과 화면을 찍으면 경고)`, () => {
+    warn(`${def.id}-thumbnail`, []);
     assert.deepEqual(thumbnailErrors(def, game.bots), []);
     if (def.thumbnail?.image) return;
     const plan = thumbnailPlan(def, systems, game.bots);

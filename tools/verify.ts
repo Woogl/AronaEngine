@@ -1,4 +1,4 @@
-// 바꾼 뒤 확인 한 번에 (`npm run verify [-- <게임 id>…]`): game.json 서식 맞추기 → npm run check(검사·테스트·빌드) → 바뀐 게임마다 브라우저 스모크 → 경고와 열어 볼 스크린샷 목록.
+// 바꾼 뒤 확인 한 번에 (`npm run verify [-- <게임 id>…]`): games/ 의 JSON 서식 맞추기 → npm run check(검사·테스트·빌드) → 바뀐 게임마다 브라우저 스모크 → 경고와 열어 볼 스크린샷 목록.
 // 경고(engine/test/warnings.ts)는 실패가 아니다: 시작할 때 비우고 끝에 모아 보인다.
 // 바뀐 게임 = main 과 갈라진 뒤 커밋했거나 아직 커밋하지 않은 파일이 든 게임 폴더. id 를 주면 그 게임만. 썸네일·모든 게임 스모크·브라우저 간 해시는 PR CI 가 본다.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -44,7 +44,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (w.length) console.log(`\n경고 ${w.length}개 (실패 아님. 읽어 보고 일부러 그런 것이면 둔다):\n  ${w.join("\n  ")}`);
   };
   if (!run("npm", ["run", "format"])) {
-    console.error("\nverify 실패: game.json 서식을 맞추지 못했다 (위 오류: JSON 문법을 고친다)");
+    console.error("\nverify 실패: games/ 의 JSON 서식을 맞추지 못했다 (위 오류: JSON 문법을 고친다)");
     process.exit(1);
   }
   if (!run("npm", ["run", "check"])) {

@@ -89,10 +89,12 @@ export async function gameSystemErrors(root = "."): Promise<string[]> {
       errs.push(`${id}/systems.ts: 게임 전용 시스템을 systems 로 export 한다 (빌트인·모듈은 넣지 않는다, assemble 이 systems.gen.ts 에서 합친다)`);
       continue;
     }
+    const mine = new Map<string, string>(); // 이 게임 안: 데이터 키 → 시스템
     for (const [k, sys] of Object.entries(mod.systems)) {
       for (const { key } of sys.data ?? []) {
-        const prev = dataOwner.get(key);
+        const prev = dataOwner.get(key) ?? (mine.has(key) ? `시스템 ${mine.get(key)}` : undefined);
         if (prev) errs.push(`${id}/systems.ts: 시스템 ${k} 의 데이터 키 "${key}" 가 ${prev} 와 겹친다`);
+        mine.set(key, k);
       }
       const prev = owner.get(k);
       if (prev) errs.push(`${id}/systems.ts: 시스템 이름 "${k}" 가 ${prev} 와 겹친다 (빌트인·모듈은 game.json 의 use 만으로 켜진다. 게임 시스템이면 이름을 바꾼다)`);

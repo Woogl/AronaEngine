@@ -22,14 +22,14 @@ test("모듈·게임 시스템 데이터 키가 엔진 game.json 항목이나 �
     assert.match(errs, /engine\/modules\/two: 데이터 키 "notes" 가 engine\/modules\/one 와 겹친다/);
     assert.match(errs, /modules\/three: 데이터 키 "prefabs" 가 엔진 game.json 항목 와 겹친다/);
     assert.doesNotMatch(errs, /modules\/one:/);
-    mkdirSync(join(root, "games", "sample", "g"), { recursive: true });
-    writeFileSync(join(root, "games", "sample", "g", "game.json"), "{}");
-    writeFileSync(join(root, "games", "sample", "g", "systems.ts"), withData("gameSys", "memo"));
-    assert.deepEqual(await gameSystemErrors(root), []); // 게임 시스템도 data 를 가질 수 있다
-    mkdirSync(join(root, "games", "sample", "h"), { recursive: true }); // 다른 파일: 같은 경로는 import 캐시가 옛 모듈을 돌려준다
-    writeFileSync(join(root, "games", "sample", "h", "game.json"), "{}");
-    writeFileSync(join(root, "games", "sample", "h", "systems.ts"), withData("otherSys", "notes"));
-    assert.match((await gameSystemErrors(root)).join("\n"), /games\/sample\/h\/systems.ts: 시스템 otherSys 의 데이터 키 "notes" 가 engine\/modules\/(one|two) 와 겹친다/);
+    for (const [g, body] of [["g", withData("gameSys", "memo")], ["h", withData("otherSys", "notes")]]) {
+      mkdirSync(join(root, "games", "sample", g), { recursive: true });
+      writeFileSync(join(root, "games", "sample", g, "game.json"), "{}");
+      writeFileSync(join(root, "games", "sample", g, "systems.ts"), body);
+    }
+    const gameErrs = (await gameSystemErrors(root)).join("\n");
+    assert.doesNotMatch(gameErrs, /sample\/g\//); // 게임 시스템도 data 를 가질 수 있다
+    assert.match(gameErrs, /games\/sample\/h\/systems.ts: 시스템 otherSys 의 데이터 키 "notes" 가 engine\/modules\/(one|two) 와 겹친다/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
