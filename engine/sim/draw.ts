@@ -62,6 +62,17 @@ export interface Light {
 /** mesh 명령의 at 에서 입체 하나가 차지하는 칸 수: x, y, z, scale, alpha, 쿼터니언 x, y, z, w */
 export const MESH_STRIDE = 9;
 
+/** 게임이 그리는 것 (games/<분류>/<id>/view.ts): back 은 엔티티 밑(타일 위)·front 는 엔티티 위(어둠·HUD 밑)의 월드 좌표, screen 은 HUD 위의 view 좌표 */
+export interface ViewCmds {
+  back?: DrawCmd[];
+  front?: DrawCmd[];
+  screen?: DrawCmd[];
+}
+/** 게임 그리기 (브라우저 전용, 시뮬레이션·해시와 무관): 씬 층마다 그 층의 State 를 읽기만 하고 그리기 명령을 돌려준다 (올린 씬 밑의 층은 그 씬의 scene·ecs·camera).
+ *  seconds: 페이지를 연 뒤 흐른 실제 시간 (틱 사이에도 흐른다, 멈춰도 흐른다). 엔진 기능으로 그리기 어려운 것만 여기서 그린다.
+ *  State 는 시뮬레이션의 것 그대로라 고치면 안 된다 (고치면 브라우저 리플레이 해시가 Node 와 갈린다). 3D·아이소 씬의 월드 명령은 파티클처럼 기준점(x, y)만 바닥에 투영한다 */
+export type GameView = (s: State, t: { seconds: number }) => ViewCmds;
+
 /** 한 프레임. 명령은 순서대로 그린다 (뒤가 위) */
 export interface Frame {
   width: number;
@@ -254,7 +265,7 @@ export function cursorCmds(baseDef: GameDef, s: State, pt: Vec, aspect?: number)
  * 상태 → 그리기 목록 (읽기 전용). 카메라는 s.camera, opts.aspect: 창 비율 (가로/세로, view.expand 면 view 둘레를 더 그린다), opts.shake: 화면 흔들림 오프셋, opts.world: 현재 씬의 월드 좌표로 추가할 명령 (파티클), opts.overlay: 어둠(dark) 위에 그릴 월드 좌표 명령 (디버그 히트박스), opts.measure: 글자 너비, opts.device: 사람이 마지막으로 쓴 입력 장치 (조작 안내 글을 고른다, 기본 keys), opts.player: 보는 플레이어 (기본 1, seenBy).
  * 아래에 깔린 씬(s.below)부터 차례로 그리고 현재 씬을 맨 위에 덧그린다. 씬마다 자기 카메라와 자기 시계(sceneTick)를 쓰므로 멈춘 씬의 애니메이션은 멈춘 프레임에 서 있다
  */
-export function buildFrame(baseDef: GameDef, state: State, opts: { aspect?: number; shake?: Vec; world?: DrawCmd[]; overlay?: DrawCmd[]; measure?: MeasureText; device?: InputDevice; player?: number } = {}): Frame {
+export function buildFrame(baseDef: GameDef, state: State, opts: { aspect?: number; shake?: Vec; world?: DrawCmd[]; overlay?: DrawCmd[]; view?: (s: State) => ViewCmds; measure?: MeasureText; device?: InputDevice; player?: number } = {}): Frame {
   const s = seenBy(state, opts.player ?? 1); // 보는 플레이어(온라인이면 이 기기의 플레이어)의 카메라·값으로 그린다
   const v = viewSize(baseDef), { width, height, ox, oy } = screenFrame(baseDef, opts.aspect);
   // HUD 를 화면 가장자리에 붙인다 (view 의 1/3 마다 왼쪽·가운데·오른쪽, 위·가운데·아래). 넓히지 않았으면 0
@@ -301,7 +312,6 @@ export function buildFrame(baseDef: GameDef, state: State, opts: { aspect?: numb
     const dark = i === 0 ? def.dark : own.dark;
     const bright: DrawCmd[] | undefined = dark && !view && !WHITE.test(dark) ? [] : undefined;
     const screen: DrawCmd[] = []; // screen 엔티티: 카메라와 상관없이 화면 층 (HUD 위)
-    entityCmds(out, def, ecs, l.sceneTick, s, device, measure, cx, cy, zoom, width, height, view, fronts, bright, { out: screen, x: -ox, y: -oy });
     // 월드 좌표 명령: 3D 씬에서는 바닥(z 0)에 놓인 것으로 보고 그 자리가 보이는 화면 자리에 그 깊이의 배율로 그린다. mesh 명령(3D 파티클)은 이 씬의 눈(흔들림 포함)으로 그대로
     const world = (cmds: DrawCmd[] = []) => {
       for (const c of cmds) {
@@ -317,6 +327,10 @@ export function buildFrame(baseDef: GameDef, state: State, opts: { aspect?: numb
         }
       }
     };
+    const game = opts.view?.(top ? s : { ...s, ...l, below: s.below.slice(0, i) });
+    world(game?.back);
+    entityCmds(out, def, ecs, l.sceneTick, s, device, measure, cx, cy, zoom, width, height, view, fronts, bright, { out: screen, x: -ox, y: -oy });
+    world(game?.front);
     if (top) world(opts.world);
 
     if (dark && bright) {
@@ -328,6 +342,7 @@ export function buildFrame(baseDef: GameDef, state: State, opts: { aspect?: numb
     // 화면 층: HUD (값은 지금의 vars)
     for (const h of own.hud ?? []) hud(out, def, s, ox || oy ? { ...h, x: h.x + edge(h.x, v.width, ox), y: h.y + edge(h.y, v.height, oy) } : h, measure, device);
     for (const c of screen) out.push(c);
+    for (const c of game?.screen ?? []) out.push(ox || oy ? toScreen(c, -ox, -oy, 1) : c);
   });
   // 결과 문구
   if (s.status !== "playing") {

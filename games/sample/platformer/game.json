@@ -235,7 +235,6 @@
     "shuttle": {"vx":0,"vy":0,"turnTicks":0,"ticks":0},
     "runner": {"airJumps":1,"sliding":0,"pose":"run","release":0,"hang":0},
     "hook": {},
-    "rope_line": {"owner":0},
     "stage_button": {"stage":0},
     "pop_in": {}
   },
@@ -359,16 +358,7 @@
     {"use":"autoRun","with":{"tag":"player","finish":"goal","accel":4,"groundZoom":1.1,"airZoom":1}},
     {
       "use": "rope",
-      "with": {
-        "tag": "player",
-        "hooks": "hook",
-        "reach": 170,
-        "action": "jump",
-        "fling": 420,
-        "letGo": 0.8,
-        "line": "rope_line",
-        "grabEvent": "grab"
-      }
+      "with": {"tag":"player","hooks":"hook","reach":170,"action":"jump","fling":420,"letGo":0.8,"grabEvent":"grab"}
     },
     {
       "use": "jump",
@@ -386,7 +376,6 @@
     {"use":"gravity","with":{"tag":"ghost","g":1500}},
     {"use":"tether","with":{"tag":"player"}},
     {"use":"moveAndCollide","with":{"tag":"player","platforms":"platform","landEvent":"land"}},
-    {"use":"ropeLine","with":{"hand":10}},
     {"use":"runnerBody","with":{"tag":"runner","action":"slide","tall":28,"low":14,"hurtAbove":40}},
     {"use":"touchHazard","with":{"tag":"player","event":"hit"}},
     {"use":"outside","with":{"tag":"player","sides":["bottom"],"margin":14,"event":"fell"}},
